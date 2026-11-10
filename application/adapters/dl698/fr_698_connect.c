@@ -64,12 +64,12 @@ struct connect_request_t get_default_connect_para(uint8_t channel)
 {
     struct connect_request_t default_connect_para;
     ndv_memcopy((uint8_t *)&default_connect_para,  (uint8_t *)&default_connect, sizeof(struct connect_request_t));
-    if(channel == chl_ir_698)
+    if(channel == FR_698_CHL_IR)
     {
         default_connect_para.send_frm_size = 200;
         default_connect_para.recv_frm_size = 200;
     }
-    else if(channel == chl_PLC_698)
+    else if(channel == FR_698_CHL_PLC)
     {
         default_connect_para.send_frm_size = 255; //
         default_connect_para.recv_frm_size = 255;
@@ -214,7 +214,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
     int ret = DL698_SEC_SUCCESS;
     uint8_t channel = 0;
     
-    if((ctx)&&(ctx->channel < chl_NUM))
+    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }
@@ -344,7 +344,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
     uint8_t *p_connect_timeout = cache->buf_ptr;
     uint8_t channel = 0;
     
-    if((ctx)&&(ctx->channel < chl_NUM))
+    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }
@@ -577,7 +577,7 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
     uint16_t offset= 0;
     uint8_t channel = 0;
     
-    if((ctx)&&(ctx->channel < chl_NUM))
+    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }
@@ -632,7 +632,7 @@ int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, 
     uint16_t offset = 0;
     uint8_t channel = 0;
     
-    if((ctx)&&(ctx->channel < chl_NUM))
+    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }

@@ -221,6 +221,7 @@ infra 实现这些端口。target 在组合根里注入。
 52. application/apps 平台依赖清理：产品专用的 `app_meter_base_entry.c` 和 `display.c` 移到 `targets/stategrid_meter`，`app_msta` 移到 `targets/msta/apps`。`app_698_server` 测试用例、`test_app_meter_base_entry.c` 和 `test_resource.c` 移到 `tests/legacy`。application/apps 里不再有平台 include 或 RTOS 调用。staging 依赖从 116 条降到 18 条，剩余集中在 `application/adapters/dl645/fr_645.c` 和 domain legacy。165/165 编译链接通过，41/41 主机测试通过。
 53. staging 清零：新增 `domain/common/runtime` 和 `domain/common/timer` 端口，target 分别绑定到 `mcu_delay_us`/`mcu_clear_watchdog` 和 `ndv_timer_start_one`。`gs_record` 的记录消息改为 target 实现的 `nd_record_message_send`。`electrical_measurement.c` 移到 target。domain 里的 event、freeze、tariff、metering 代码改用 `ND_EVENT_*`、`ND_AC_POWER_ON` 和领域端口。平台边界检查 staging 从 18 条降到 0，非 staging 仍为 0。170/170 编译链接通过，43/43 主机测试通过。
 54. 内核头边界 ratchet：`tools/check_platform_boundary.py` 扩展到 `nidavellir.h`、`kernel/*` 和 `nidavellir/*`。当前 80 条 legacy kernel 头依赖记录在 `tools/platform_boundary_baseline.txt`，新增违规直接失败。主要债务在 `domain/events/legacy`、dl698/dl645 适配器和 `application/apps`。170/170 编译链接通过，43/43 主机测试通过。
+55. dl645/dl698 第一批：`fr_645_report.c` 移到 target，dl645 的 channel/flag/object 常量本地化，dl698 去掉未使用的 object 和 `kernel/channel.h`。kernel baseline 从 62 条降到 55 条，剩余 dl645 4 条（instance、legacy control block、pids、fifo），dl698 9 条。170/170 编译链接通过，43/43 主机测试通过。
 
 ## 7. 未完成与下一步
 

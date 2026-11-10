@@ -477,27 +477,27 @@ int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, 
     switch(pipeline->id)
     {
         case pid_ir_rx_698: 
-            ctx->channel = chl_ir_698;
+            ctx->channel = FR_698_CHL_IR;
             break;
         case pid_rx_698: 
-            ctx->channel = chl_RS485_1_698;
+            ctx->channel = FR_698_CHL_RS485_1;
             break;
         case pid_plc_rx_698: 
-            ctx->channel = chl_PLC_698;
+            ctx->channel = FR_698_CHL_PLC;
             break;
         case pid_4852_rx_698: 
-            ctx->channel = chl_RS485_2_698;
+            ctx->channel = FR_698_CHL_RS485_2;
             break;
         default:
-            ctx->channel = chl_ir_698;
+            ctx->channel = FR_698_CHL_IR;
     }
     
-    if((ctx->channel == chl_ir_698) || (ctx->channel == chl_RS485_1_698))
+    if((ctx->channel == FR_698_CHL_IR) || (ctx->channel == FR_698_CHL_RS485_1))
     {
-        if(ctx->channel == chl_ir_698)  nd_mb_backlight_tmr(instance) = 2* (nd_mb_lcd_autodis_list_num(instance)) * (nd_mb_lcd_autodis_keep_sec(instance));
+        if(ctx->channel == FR_698_CHL_IR)  nd_mb_backlight_tmr(instance) = 2* (nd_mb_lcd_autodis_list_num(instance)) * (nd_mb_lcd_autodis_keep_sec(instance));
         nd_mb_commdisp_ir485(instance) = 2;
     }
-    else if(ctx->channel == chl_PLC_698)
+    else if(ctx->channel == FR_698_CHL_PLC)
     {
         nd_mb_commdisp_plc(instance) = 2;
     }
@@ -725,7 +725,7 @@ int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, n
     uint8_t channel = 0, cilent_index = 0;
     struct connect_request_t connect;
 
-    if((ctx)&&(ctx->channel < chl_NUM))
+    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }

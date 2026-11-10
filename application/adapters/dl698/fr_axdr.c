@@ -1496,7 +1496,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
         }
     }
 
-    if((p_ctx)&&(p_ctx->channel < chl_NUM))
+    if((p_ctx)&&(p_ctx->channel < FR_698_CHL_NUM))
     {
         channel = p_ctx->channel;
     }

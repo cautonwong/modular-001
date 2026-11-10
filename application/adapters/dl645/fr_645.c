@@ -1,7 +1,5 @@
 #include "kernel/instance.h"
 #include "kernel/pids.h"
-#include "kernel/channel.h"
-#include "kernel/flags.h"
 #include "type_def.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
@@ -11,6 +9,11 @@
 #include "application/adapters/dl645/ctl_other.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
+#define FR_645_CHL_IR 0
+#define FR_645_CHL_RS485_1 1
+#define FR_645_CHL_PLC 2
+#define FR_645_CHL_RS485_2 3
+#define FR_645_PASSWORD_EN 0x0002
 
 
 extern signed char ft_adj_set_meter(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);
@@ -700,12 +703,12 @@ unsigned char Dl645_IR_chl_Check(struct instance_t* instance, uint32_t id, uint8
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i;
-    if(chl != chl_ir_698)
+    if(chl != FR_645_CHL_IR)
     {
         return true;
     }
 
-    if(((mbase_cb->metertype & F_Password_En) == 0) && (mbase_cb->infrared_auth_timeout == 0) && (mbase_cb->factor_mode == false))//红外通道必须在红外认证有效期间进行操作。
+    if(((mbase_cb->metertype & FR_645_PASSWORD_EN) == 0) && (mbase_cb->infrared_auth_timeout == 0) && (mbase_cb->factor_mode == false))//红外通道必须在红外认证有效期间进行操作。
     {
         
         if (0x00000000 == (id & 0xFF0000FF))
@@ -871,27 +874,27 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     switch(pipeline->id)
     {
         case pid_ir_rx_698: 
-            ctx->channel = chl_ir_698;
+            ctx->channel = FR_645_CHL_IR;
             break;
         case pid_rx_698: 
-            ctx->channel = chl_RS485_1_698;
+            ctx->channel = FR_645_CHL_RS485_1;
             break;
         case pid_plc_rx_698: 
-            ctx->channel = chl_PLC_698;
+            ctx->channel = FR_645_CHL_PLC;
             break;
         case pid_4852_rx_698: 
-            ctx->channel = chl_RS485_2_698;
+            ctx->channel = FR_645_CHL_RS485_2;
             break;
         default:
-            ctx->channel = chl_ir_698;
+            ctx->channel = FR_645_CHL_IR;
     }
     
-    if((ctx->channel == chl_ir_698) || (ctx->channel == chl_RS485_1_698))
+    if((ctx->channel == FR_645_CHL_IR) || (ctx->channel == FR_645_CHL_RS485_1))
     {
-        if(ctx->channel == chl_ir_698)  mbase_cb->BackLightTmr = 2* (mbase_cb->lcd_autodis_list_num) * (mbase_cb->lcd_autodis_keep_sec);
+        if(ctx->channel == FR_645_CHL_IR)  mbase_cb->BackLightTmr = 2* (mbase_cb->lcd_autodis_list_num) * (mbase_cb->lcd_autodis_keep_sec);
         mbase_cb->commdisp_ir485 = 2;
     }
-    else if(ctx->channel == chl_PLC_698)
+    else if(ctx->channel == FR_645_CHL_PLC)
     {
         mbase_cb->commdisp_plc = 2;
     }

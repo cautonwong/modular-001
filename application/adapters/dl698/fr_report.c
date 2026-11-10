@@ -253,13 +253,13 @@ static dl698_parameter_t report_3320_key(uint16_t channel)
 {
     switch (channel)
     {
-    case chl_ir_698:
+    case FR_698_CHL_IR:
         return DL698_PARAM_REPORT_3320_LIST_IR;
-    case chl_RS485_1_698:
+    case FR_698_CHL_RS485_1:
         return DL698_PARAM_REPORT_3320_LIST_RS485_1;
-    case chl_PLC_698:
+    case FR_698_CHL_PLC:
         return DL698_PARAM_REPORT_3320_LIST_PLC;
-    case chl_RS485_2_698:
+    case FR_698_CHL_RS485_2:
         return DL698_PARAM_REPORT_3320_LIST_RS485_2;
     default:
         return DL698_PARAM_COUNT;
@@ -313,22 +313,22 @@ uint8_t report_channel_check(struct instance_t* instance, uint16_t channel)
     {
         oad = buf_to_uint32_lsb(p);
 
-        if (channel == chl_ir_698 && oad == 0xF2020201)
+        if (channel == FR_698_CHL_IR && oad == 0xF2020201)
         {
             return true;
         }
 
-        if (channel == chl_RS485_1_698 && oad == 0xF2010201)
+        if (channel == FR_698_CHL_RS485_1 && oad == 0xF2010201)
         {
             return true;
         }
 
-        if (channel == chl_PLC_698 && oad == 0xF2090201)
+        if (channel == FR_698_CHL_PLC && oad == 0xF2090201)
         {
             return true;
         }
 
-        if (channel == chl_RS485_2_698 && oad == 0xF2010202)
+        if (channel == FR_698_CHL_RS485_2 && oad == 0xF2010202)
         {
             return true;
         }
@@ -385,7 +385,7 @@ void EventOut_698_check(struct instance_t* instance)
     }
 
     //是否是上报通道
-    if (false == report_channel_check(instance, chl_PLC_698))
+    if (false == report_channel_check(instance, FR_698_CHL_PLC))
     {
         nd_platform_event_output_set(false);
         return;
@@ -393,12 +393,12 @@ void EventOut_698_check(struct instance_t* instance)
 
     count = 0;
 
-    if(0x00000000 != follow_report_3320List_Latest_oad_get(instance, chl_PLC_698))
+    if(0x00000000 != follow_report_3320List_Latest_oad_get(instance, FR_698_CHL_PLC))
     {
         count = 1;  
     }
     
-    mask = nd_mb_report_2015_state(instance)[chl_PLC_698];
+    mask = nd_mb_report_2015_state(instance)[FR_698_CHL_PLC];
 
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
     if(rptmode != 1 )
@@ -457,7 +457,7 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
         return 0;
     }
 
-    if(ctx->channel != chl_PLC_698)//RS485是1061，模块是1062
+    if(ctx->channel != FR_698_CHL_PLC)//RS485是1061，模块是1062
     {
          return 0;
     }
@@ -483,7 +483,7 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
         else if(oad == 0x30110201)
         {           
             
-            if(report_3320list_confirmed(instance, chl_PLC_698, oad&0xFFFFFF00, 0))
+            if(report_3320list_confirmed(instance, FR_698_CHL_PLC, oad&0xFFFFFF00, 0))
             {
                 //nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END; //挪report_3320list_confirmed里面
                 //nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
@@ -492,11 +492,11 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
         }
         else if(oad == 0x20150200)
         {            
-            if(nd_mb_report_2015_state(instance)[chl_PLC_698] == 0)//确认2015时没有要确认的数据，则不做后续处理
+            if(nd_mb_report_2015_state(instance)[FR_698_CHL_PLC] == 0)//确认2015时没有要确认的数据，则不做后续处理
             {                       
                 return 0;
             }
-            nd_mb_report_2015_state(instance)[chl_PLC_698] = 0;
+            nd_mb_report_2015_state(instance)[FR_698_CHL_PLC] = 0;
             nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_2015;
             nd_mb_active_report_retry_cnt(instance)[R_2015] = 0;
             need_report_piid = true;   
@@ -543,7 +543,7 @@ void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint
 
 
     
-    if(chn == chl_PLC_698) 
+    if(chn == FR_698_CHL_PLC) 
     {
         if(setType)//3320
         {  
@@ -664,7 +664,7 @@ uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t
 void report_3320list_add(struct instance_t* instance,uint32_t oad)
 {
     uint8_t i;
-    uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
+    uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
 
     uint8_t Schem = 0,rptflag = 0;
     int ret;
@@ -711,7 +711,7 @@ uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉
     uint8_t i = 0, removed = 0;
     uint8_t rptmode;
 
-    if (dl698_report_list_read(chl_PLC_698, tmpbuf, 241) != 0)
+    if (dl698_report_list_read(FR_698_CHL_PLC, tmpbuf, 241) != 0)
     {
         return false;
     }
@@ -743,7 +743,7 @@ uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉
     {
         return false;
     }
-    return dl698_report_list_write(chl_PLC_698, tmpbuf, 241) == 0;
+    return dl698_report_list_write(FR_698_CHL_PLC, tmpbuf, 241) == 0;
 }
 
 
@@ -766,7 +766,7 @@ uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t chn, uint
 
     report_stat_reset_from_3320_698(instance, oad);
 
-    if (chn == chl_PLC_698)
+    if (chn == FR_698_CHL_PLC)
     {
         if(0x3011 == get_OAD_OI(oad)) // 3320中确认3011，同步也要确认停电上报事件
         {
@@ -783,7 +783,7 @@ uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t chn, uint
 uint8_t report_3320list_confirmed_All_channel(struct instance_t* instance, uint32_t oad)
 {
     uint8_t i, j, oadClass;
-    uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
+    uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
 
 
     for (i = 0; i< (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
@@ -811,7 +811,7 @@ uint8_t report_3320list_confirmed_All_channel(struct instance_t* instance, uint3
 //2015上报状态字更新                调用地方  
 uint8_t report_2015state_update(struct instance_t* instance, uint32_t mask)
 {
-    uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
+    uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
     uint8_t i, rptmode;
 
     if(nd_mb_report_2015_mode(instance) & mask)
@@ -819,12 +819,12 @@ uint8_t report_2015state_update(struct instance_t* instance, uint32_t mask)
         for (i = 0; i< (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
         {
             nd_mb_report_2015_state(instance)[i] |= mask;
-            if(comm_chn[i] == chl_PLC_698)
+            if(comm_chn[i] == FR_698_CHL_PLC)
             {
                 rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
                 if(rptmode == 0)// 主动上报
                 {
-                    active_report_normal_CMD_set(instance, chl_PLC_698, 0);
+                    active_report_normal_CMD_set(instance, FR_698_CHL_PLC, 0);
                 }
             }
         }
@@ -917,7 +917,7 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
         return 0;
     }
     
-    if (false == report_channel_check(instance, chl_PLC_698)) 
+    if (false == report_channel_check(instance, FR_698_CHL_PLC)) 
     {
         return 0;
     }
@@ -1065,7 +1065,7 @@ uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipelin
         return 0;
     }
 
-    value = nd_mb_report_2015_state(instance)[chn%4];  //chl_PLC_698
+    value = nd_mb_report_2015_state(instance)[chn%4];  //FR_698_CHL_PLC
 
     return value;
 }
@@ -1087,7 +1087,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
         return 0;
     }
 
-    if (false == report_channel_check(instance, chl_PLC_698))
+    if (false == report_channel_check(instance, FR_698_CHL_PLC))
     {
         return 0;
     }
@@ -1129,7 +1129,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     {
         if ((nd_mb_active_report_retry_dly(instance)[R_3320] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_2015] < 3))//已发送，主站未确认，等待超时
         {
-            value = report_2015_get(instance, pipeline, mesg, chl_PLC_698, ACTIVE_RPT);// 获取模块通道 需上报 2015
+            value = report_2015_get(instance, pipeline, mesg, FR_698_CHL_PLC, ACTIVE_RPT);// 获取模块通道 需上报 2015
             
             if (value != 0)
             {

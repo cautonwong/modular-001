@@ -429,7 +429,7 @@ int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipel
     uint8_t i;
 
 
-    if (ctx->channel != chl_ir_698 || (nd_mb_infrared_auth_timeout(instance) != 0) || (nd_mb_factor_mode(instance) == true))
+    if (ctx->channel != FR_698_CHL_IR || (nd_mb_infrared_auth_timeout(instance) != 0) || (nd_mb_factor_mode(instance) == true))
     {
         return 1;
     }
@@ -681,7 +681,7 @@ static int __security_mode_word_check(struct instance_t* instance, struct pipeli
     }
 
 
-    if (ctx->channel == chl_ir_698)//红外    
+    if (ctx->channel == FR_698_CHL_IR)//红外    
     {
         if (client_index == 1)//拒绝终端通过红外访问
         {
@@ -847,7 +847,7 @@ uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pi
     //struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
 
     uint8_t rlt = 0, i;
-    uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
+    uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
 
     if(!nd_mb_valid(instance))
     {
@@ -950,7 +950,7 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
             {
                 if( nd_mb_auth_on(instance) && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false))
                 {
-                    if (ctx->channel == chl_ir_698) //红外情况下，有红外认证，不判断身份认证开启和关闭
+                    if (ctx->channel == FR_698_CHL_IR) //红外情况下，有红外认证，不判断身份认证开启和关闭
                     {
                         if(nd_mb_infrared_auth_timeout(instance) == 0)//红外认证失效，明文失败
                         {
@@ -1041,7 +1041,7 @@ uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pip
     uint8_t i = 0;
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
 
-    uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
+    uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
     
     for (i = 0; i < (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
     {
@@ -1065,7 +1065,7 @@ uint8_t fr_698_current_channel_num_get(struct instance_t* instance, struct pipel
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
 
     uint8_t client_index = 0;
-    uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
+    uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
    
     
     if (CA_TYPE_TER(ctx->CA))//终端

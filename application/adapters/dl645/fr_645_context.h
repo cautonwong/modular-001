@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "kernel/object.h"
 #include "kernel/fifo.h"
+
 #include "fr_645_message.h"
 
 struct pipeline_t;
@@ -50,7 +50,6 @@ struct context_645_t
     uint8_t password[4];
 
     //接收和发送都要用的状态
-    struct object_t object;//对象标识
     struct pipeline_t *pipeline;//to-be-deleted
     nd_dl645_send_fn forward;
 };

@@ -4,8 +4,6 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "kernel/object.h"
-#include "kernel/channel.h"
 #include "kernel/pids.h"
 #include "fr_698_message.h"
 #include "components/core/buf/nd_buf.h"
@@ -18,6 +16,12 @@ struct pipeline_t;
 #define Max698len       544
 #define Max698_apdu     2000
 #define Max698_apdu_rx  2048
+
+#define FR_698_CHL_IR 0
+#define FR_698_CHL_RS485_1 1
+#define FR_698_CHL_PLC 2
+#define FR_698_CHL_RS485_2 3
+#define FR_698_CHL_NUM 4
 
 
 #define pl_tx_698_len   128
@@ -107,7 +111,6 @@ struct context_698_t
 
    
     //接收和发送都要用的状态
-    struct object_t object;//对象标识
     struct pipeline_t* pipeline;//to-be-deleted
     nd_dl698_send_fn send;
 

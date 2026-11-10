@@ -1,4 +1,5 @@
 #include "kernel/instance.h"
+#include "kernel/channel.h"
 #include "application/ports/platform.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
