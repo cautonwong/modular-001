@@ -20,23 +20,6 @@ struct nd_dl698 {
 
 static nd_dl698_t instances[ND_DL698_INSTANCES];
 
-static void process_tx_messages(nd_dl698_t *self)
-{
-    struct pipeline_t pipeline = { 0 };
-    struct message_t mesg = { 0 };
-
-    if ((self->config.tx_messages == NULL)
-        || (fifoBuf_getUsed(self->config.tx_messages) < sizeof(struct message_t))) {
-        return;
-    }
-
-    pipeline.id = self->config.tx_pid;
-    pipeline.ctx = self->config.context;
-    pipeline.in_queue = self->config.tx_messages;
-    pipeline.out_queue = self->tx_fifo;
-    fr_tx_698_entry(self->config.instance, &pipeline, &mesg);
-}
-
 nd_dl698_t *nd_dl698_create(const nd_dl698_config_t *config)
 {
     size_t i;
@@ -68,6 +51,21 @@ nd_dl698_t *nd_dl698_create(const nd_dl698_config_t *config)
     return NULL;
 }
 
+int nd_dl698_send(nd_dl698_t *self, nd_dl698_msg_t *mesg)
+{
+    struct pipeline_t pipeline = { 0 };
+
+    if ((self == NULL) || !self->used || (mesg == NULL)) {
+        return -1;
+    }
+
+    pipeline.id = self->config.pid;
+    pipeline.ctx = self->config.context;
+    pipeline.out_queue = self->tx_fifo;
+    fr_tx_698_entry(self->config.instance, &pipeline, mesg);
+    return 0;
+}
+
 void nd_dl698_destroy(nd_dl698_t *self)
 {
     if (self != NULL) {
@@ -78,7 +76,7 @@ void nd_dl698_destroy(nd_dl698_t *self)
 int nd_dl698_poll(nd_dl698_t *self)
 {
     struct pipeline_t pipeline = { 0 };
-    struct message_t mesg = { 0 };
+    nd_dl698_msg_t mesg = { 0 };
 
     if ((self == NULL) || !self->used) {
         return -1;
@@ -89,7 +87,7 @@ int nd_dl698_poll(nd_dl698_t *self)
     pipeline.in_queue = self->rx_fifo;
     pipeline.out_queue = self->tx_fifo;
 
-    if ((fr_uart_timeout(self->config.instance, &pipeline, &mesg) != 0)
+    if ((fr_uart_timeout(self->config.instance, &pipeline) != 0)
         && (fifoBuf_getUsed(self->rx_fifo) >= 12)) {
         self->config.context->fr_err = 0;
         self->config.context->fr_err = fr_rx_698_entry(self->config.instance,
@@ -109,6 +107,5 @@ int nd_dl698_poll(nd_dl698_t *self)
         }
     }
 
-    process_tx_messages(self);
     return 1;
 }

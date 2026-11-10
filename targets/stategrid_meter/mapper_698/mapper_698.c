@@ -2942,7 +2942,7 @@ void fr_698_MeterWr_program_judge(struct instance_t* instance, struct pipeline_t
 // 协议相关 、应用链接相关----------------start
 
 //更新（重新计数）应用连接超时时间
-void update_connect_timeout_cnt(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+void update_connect_timeout_cnt(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;

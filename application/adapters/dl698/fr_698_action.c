@@ -10,7 +10,7 @@
 #define ActionThenGetRequestNormalList  3
 
 
-static int __fr_handle_one_object(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __fr_handle_one_object(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -92,7 +92,7 @@ static int __fr_handle_one_object(struct instance_t* instance, struct pipeline_t
     return r;
 }
 
-int fr_handle_action_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_handle_action_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;

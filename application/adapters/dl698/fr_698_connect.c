@@ -1,5 +1,6 @@
 #include "kernel/instance.h"
 #include "fr_698.h"
+#include "domain/events/legacy/gs_record.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "meter_base_view.h"
@@ -95,10 +96,10 @@ struct connect_request_t cfg_connect = {
     
 
 
-static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 
 
 #define Security_FUNC   \
@@ -116,7 +117,7 @@ enum connect_mode_e
     Security_MAX
 };
 
-typedef int(*pFunc_security_process)(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+typedef int(*pFunc_security_process)(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
      
 const pFunc_security_process Func_security[] = 
 {
@@ -126,7 +127,7 @@ const pFunc_security_process Func_security[] =
 };
 
 
-static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -192,7 +193,7 @@ static int __common_process(struct instance_t* instance, struct pipeline_t* pipe
 
 }
 
-static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
 
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
@@ -309,7 +310,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
         nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] = 0;
 
         
-        MeterWr_obj_list_clear(instance, pipeline, mesg);
+        MeterWr_obj_list_clear(instance, pipeline, NULL);
         return DL698_SEC_SUCCESS;        
     }
     else
@@ -327,7 +328,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
    
 }
 
-static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
@@ -458,7 +459,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
 //        nd_mb_clientaddr(instance) = ctx->CA;
 
         
-        MeterWr_obj_list_clear(instance, pipeline, mesg);
+        MeterWr_obj_list_clear(instance, pipeline, NULL);
         return DAR_SUCCESS;
     }
     else
@@ -474,7 +475,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
     }
 }
 
-static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -567,7 +568,7 @@ static void ___get_consult_info(struct connect_request_t *connect, struct connec
 }
 
 
-int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     uint8_t cilent_index = 0;
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
@@ -601,7 +602,7 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
     
     if ((nd_mb_connect_status(instance)[ctx->channel][0] == false)&& (nd_mb_connect_status(instance)[ctx->channel][1] == false))
     {
-        MeterWr_obj_list_clear(instance, pipeline, mesg);
+        MeterWr_obj_list_clear(instance, pipeline, NULL);
     }
     
     //复位ESAM
@@ -618,7 +619,7 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
 
 
 
-int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     //struct fifo_t* cache = ctx->apdu;
@@ -705,7 +706,7 @@ int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, 
 }
 
 
-int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint16_t len = 0;
@@ -756,7 +757,7 @@ int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipe
 //给定通道号的 断开应用链接
 int fr_handle_disconnect2(struct instance_t* instance,  struct pipeline_t* pipeline,  uint8_t cilent_index, uint8_t channel)
 {
-    struct message_t mesg;
+    nd_dl698_msg_t mesg;
     //uint8_t result = DAR_SUCCESS;
    
     if (cilent_index > 1)//终端
@@ -776,7 +777,7 @@ int fr_handle_disconnect2(struct instance_t* instance,  struct pipeline_t* pipel
     
     if ((nd_mb_connect_status(instance)[channel][0] == false)&& (nd_mb_connect_status(instance)[channel][1] == false))
     {
-        MeterWr_obj_list_clear(instance, pipeline, &mesg);
+        MeterWr_obj_list_clear(instance, pipeline, NULL);
     }
     
     //复位ESAM

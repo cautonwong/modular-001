@@ -9,13 +9,11 @@
 #include "types.h"
 #include "list.h"
 #include "fifo.h"
-#include "message.h"
 #include "resource_ids.h"
 #include "mlog.h"
 #include "pipeline.h"
 
 struct recipe_t;
-struct message_t;
 struct pipeline_t;
 
 #ifdef __DEBUG_ASSERT__
@@ -94,7 +92,6 @@ uint16_t nd_get_crc16(uint8_t *buf, size_t len);
 void irq_transform_to_instance(struct instance_t *instance);
 int16_t nd_get(struct instance_t *instance, uint32_t id, uint8_t *buf,
                uint16_t buf_size, void *ctx);
-int fr_uart_timeout(struct instance_t *instance, struct pipeline_t *pipeline,
-                    struct message_t *mesg);
+int fr_uart_timeout(struct instance_t *instance, struct pipeline_t *pipeline);
 
 #endif

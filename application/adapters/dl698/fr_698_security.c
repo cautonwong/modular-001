@@ -6,10 +6,10 @@
 #include "meter_base_view.h"
 #include "domain/common/status.h"
 
-static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-static int __verification_SID(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+static int __verification_SID(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 
 static int fr_698_security_request_check(struct instance_t* instance, struct pipeline_t* pipeline);
 
@@ -28,7 +28,7 @@ enum verification_choice_e
     verification_choice_MAX
 };
 
-typedef int(*pFunc_verification_choice)(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+typedef int(*pFunc_verification_choice)(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
      
 const pFunc_verification_choice Func_verification[] = 
 {
@@ -74,7 +74,7 @@ static int ___verification_handle(struct instance_t* instance, struct esam_698_i
 }
 
 
-static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -115,7 +115,7 @@ static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t
 
 }
 extern int check_upreport_esam_rn_mac(struct instance_t* instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
-static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -186,7 +186,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
     return ret;
 }
 
-static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -232,7 +232,7 @@ static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t*
     return ret;
 }
 
-static int __verification_SID(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int __verification_SID(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -270,7 +270,7 @@ static int __verification_SID(struct instance_t* instance, struct pipeline_t* pi
 }
 
 
-int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -310,7 +310,7 @@ int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline
 }
 
 
-static int ___get_encode_and_mac(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static int ___get_encode_and_mac(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -362,7 +362,7 @@ static int ___get_encode_and_mac(struct instance_t* instance, struct pipeline_t*
 }
 
 
-int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;

@@ -329,7 +329,7 @@ struct pipeline_t* get_pipeline(struct instance_t* instance, pid_t id)
     return NULL;
 }
 
-int fr_uart_timeout(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_uart_timeout(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     int ret = 0;
     uint8_t index = 0xff;
@@ -444,7 +444,7 @@ int nidavellir_run_baremetal(struct instance_t* instance)
             continue;
         }
 
-        if(fr_uart_timeout(instance, pipeline, &mesg) == 0){
+        if(fr_uart_timeout(instance, pipeline) == 0){
             continue;               
         }
         

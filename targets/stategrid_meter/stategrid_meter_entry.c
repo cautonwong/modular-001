@@ -89,8 +89,8 @@ struct pipeline_t pl_rx_698 =
     NULL,//serial driver isr put byte into this 
     NULL,//pl_rx_698 put apdu into this 
     app_rx_server_698_entry,
-    sizeof(fr_rx_698) / sizeof(fr_rx_698[0]),
-    fr_rx_698,
+    0,
+    NULL,
 };
 
 struct pipeline_t pl_plc_rx_698 =
@@ -101,8 +101,8 @@ struct pipeline_t pl_plc_rx_698 =
     NULL,
     NULL,
     app_rx_server_698_entry,
-    sizeof(fr_rx_698) / sizeof(fr_rx_698[0]),
-    fr_rx_698,
+    0,
+    NULL,
 };
 
 struct pipeline_t pl_ir_rx_698 =
@@ -113,8 +113,8 @@ struct pipeline_t pl_ir_rx_698 =
     NULL,
     NULL,
     app_rx_server_698_entry,
-    sizeof(fr_rx_698) / sizeof(fr_rx_698[0]),
-    fr_rx_698,
+    0,
+    NULL,
 };
 
 
@@ -194,9 +194,9 @@ struct pipeline_t pl_lowpower_wakeup =
 
 struct pipeline_t* pipelines[] =
 {
-    &pl_tx_698,
-    &pl_plc_tx_698,
-    &pl_ir_tx_698,
+    &pl_rx_698,
+    &pl_plc_rx_698,
+    &pl_ir_rx_698,
     &pl_meter_base,
     &pl_resource_manager,
     &pl_lowpower_wakeup,
@@ -226,11 +226,24 @@ int update_instance_rtc(struct instance_t* instance)
 }
 
 static nd_dl698_t *dl698_components[3];
+static nd_dl698_t *dl698_plc_component;
 static size_t dl698_component_count;
 static nd_fifo_channel_t dl698_input_storage[3];
 static nd_fifo_channel_t dl698_output_storage[3];
 static nd_channel_t dl698_input_channel[3];
 static nd_channel_t dl698_output_channel[3];
+
+static int stategrid_dl698_send(struct instance_t *instance,
+                                struct pipeline_t *pipeline,
+                                nd_dl698_msg_t *mesg)
+{
+    (void)instance;
+    (void)pipeline;
+    if (dl698_plc_component == NULL) {
+        return -1;
+    }
+    return nd_dl698_send(dl698_plc_component, mesg);
+}
 
 int communication_channel_init(struct instance_t* p_instance, struct pipeline_t *pl_rx, struct pipeline_t *pl_tx, uint8_t chl_type)
 {
@@ -250,8 +263,7 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
 
     //初始化pl_tx_698初始化
     pl_tx->ctx = ctx_698;
-    pl_tx->in_queue = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
-    fifoBuf_init(pl_tx->in_queue, nd_malloc(p_instance, control_block_698_name, pl_tx_698_len), pl_tx_698_len);
+    pl_tx->in_queue = NULL;
     pl_tx->out_queue = pl_rx->out_queue;
     
     if(chl_type<4){
@@ -275,14 +287,17 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
         config.instance = p_instance;
         config.context = pl_rx->ctx;
         config.pid = (uint8_t)pl_rx->id;
-        config.tx_pid = (uint8_t)pl_tx->id;
         config.input = &dl698_input_channel[index];
         config.output = &dl698_output_channel[index];
-        config.tx_messages = (struct fifo_t*)pl_tx->in_queue;
+        config.context->send = stategrid_dl698_send;
 
         dl698_components[index] = nd_dl698_create(&config);
         if (dl698_components[index] != NULL)
         {
+            if (pl_rx->id == pid_plc_rx_698)
+            {
+                dl698_plc_component = dl698_components[index];
+            }
             dl698_component_count++;
         }
     }

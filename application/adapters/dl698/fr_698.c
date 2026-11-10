@@ -2,20 +2,20 @@
 #include "fr_698.h"
 #include "meter_base_view.h"
 
-extern int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int fr_handle_get_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int fr_handle_set_action_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+extern int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int fr_handle_get_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int fr_handle_set_action_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 
-extern int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+extern int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 
-extern int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int get_GET_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int get_SET_and_ACTION_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+extern int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int get_GET_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int get_SET_and_ACTION_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 
-extern int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-extern int update_plc_baut_tick(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+extern int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+extern int update_plc_baut_tick(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 extern void app_handle_mac_suspend(struct instance_t* instance, uint32_t oad);
 
 uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI)
@@ -217,7 +217,7 @@ int __matcher_698(void* pctx, uint8_t* b)
 }
 
 
-int fr_pack_698_head(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_698_head(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
@@ -249,7 +249,7 @@ int fr_pack_698_head(struct instance_t* instance, struct pipeline_t* pipeline, s
     return 1;
 }
 
-int fr_pack_698_tx_head(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_698_tx_head(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
@@ -276,14 +276,14 @@ int fr_pack_698_tx_head(struct instance_t* instance, struct pipeline_t* pipeline
     return 1;
 }
 
-int fr_pack_698_apdu(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_698_apdu(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     fifo_popData(ctx->apdu, mesg->len, __pack_apdu_byte, pipeline);
     return 1;
 }
 
-int fr_pack_698_tail(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_698_tail(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
@@ -297,7 +297,7 @@ int fr_pack_698_tail(struct instance_t* instance, struct pipeline_t* pipeline, s
     return 1;
 }
 
-static void __fr_rx_698_check(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static void __fr_rx_698_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* ififo = (struct fifo_t*)pipeline->in_queue;
@@ -310,7 +310,7 @@ static void __fr_rx_698_check(struct instance_t* instance, struct pipeline_t* pi
     n_assert(tail == 0x16);
 }
 
-int fr_rx_698_end(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_rx_698_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     //__fr_rx_698_check(instance, pipeline, mesg);
 
@@ -323,7 +323,7 @@ int fr_rx_698_end(struct instance_t* instance, struct pipeline_t* pipeline, stru
 }
 
 
-int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -393,7 +393,7 @@ int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline, s
     return 1;
 }
 
-int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t i = 0;
@@ -445,7 +445,7 @@ int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, str
     return 1;
 }
 
-int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -506,7 +506,7 @@ int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, 
 }
 
 
-int fr_apdu_effective_check(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_apdu_effective_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
 
@@ -529,7 +529,7 @@ int fr_apdu_effective_check(struct instance_t* instance, struct pipeline_t* pipe
     return 1;
 }
 
-int fr_timeTag_optional(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_timeTag_optional(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -564,7 +564,7 @@ int __get_apdu_data_len(struct context_698_t* ctx){
     return ctx->min_len - 4 - (SA_LEN(ctx->SA) + 1) - 5;
 }
 
-int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -644,7 +644,7 @@ int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline,
     return -1;//异常
 }
 
-int handle_scrambler(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int handle_scrambler(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     int i = 0;
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
@@ -658,7 +658,7 @@ int handle_scrambler(struct instance_t* instance, struct pipeline_t* pipeline, s
     return 1;
 }
 
-int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t data[2]={0};
@@ -730,7 +730,7 @@ int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, s
     return 0;
 }
 
-int __fr_segment_tx_handle(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int __fr_segment_tx_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -763,7 +763,7 @@ int __fr_segment_tx_handle(struct instance_t* instance, struct pipeline_t* pipel
     return 0;
 }
 
-int fr_check_service_and_choice(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_check_service_and_choice(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -793,7 +793,7 @@ int fr_check_service_and_choice(struct instance_t* instance, struct pipeline_t* 
     return 0;
 }
 
-int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     ctx->apdu_len_valid = 0;
@@ -806,7 +806,7 @@ int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline, struc
 }
 
 //struct fifo_t* s_fifo;
-int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1046,7 +1046,7 @@ int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pip
     return 0;
 }
 
-int fr_gatekeeper_698_client(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_gatekeeper_698_client(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1144,7 +1144,7 @@ int fr_gatekeeper_698_client(struct instance_t* instance, struct pipeline_t* pip
 }
 
 
-int fr_rx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_rx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1172,15 +1172,16 @@ int fr_rx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, st
     return r;
 }
 
-int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo_out = (struct fifo_t*)pipeline->out_queue;
     struct fifo_t* cache = ctx->apdu;
-    uint8_t payload[4];
     int len = 0;
     //client  或者 主动上报 或者 延时读取发送
-    if (recv_mesg_v2(instance, pipeline, mesg, payload, 4) >= MESG_V2_OK){
+    if ((mesg->len >= 4) && (mesg->payload != NULL)){
+
+        uint8_t *payload = mesg->payload;
 
         ctx->ctrl = 0x83;        
         ctx->CA = 0x00;

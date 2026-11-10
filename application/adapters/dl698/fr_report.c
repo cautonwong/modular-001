@@ -12,7 +12,7 @@ extern void report_3320list_add(struct instance_t* instance,uint32_t oad);
 extern uint8_t active_report_3320list_confirmed(struct instance_t* instance);
 extern uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t cnl, uint32_t oad, uint8_t confirm_SUB_event);
 extern uint8_t report_3320list_confirmed_All_channel(struct instance_t* instance, uint32_t oad);
-extern int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+extern int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 extern void EventOut_698_check(struct instance_t* instance);
 
 extern uint8_t report_channel_check(struct instance_t* instance, uint16_t channel);
@@ -33,7 +33,7 @@ uint8_t rep_data[72] = {
 0x00, 0x00
 };
 
-int _fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t get_data)
+int _fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     if(get_data == 0){
@@ -155,7 +155,7 @@ uint8_t follow_report_enable_get(struct instance_t* instance)
 
 
 //跟随上报相关
-int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -440,7 +440,7 @@ void report_3320list_2015state_clear(struct instance_t* instance)
 
 
 //上报应答
-int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {  
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t i,need_report_piid = false;
@@ -836,7 +836,7 @@ uint8_t report_2015state_update(struct instance_t* instance, uint32_t mask)
 }
 
 //主动上报 使能 检查
-uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     int ret;
 #if 1
@@ -857,7 +857,7 @@ uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_
 //3011事件的主动上报方式和标识  检查    
 //eventtype: 0掉电发生，1掉电恢复
 //返回true 上报， false 不上报
-uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t *buf, uint8_t eventtype)
+uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t *buf, uint8_t eventtype)
 {
     uint8_t rptflag, rptmode;
 
@@ -898,7 +898,7 @@ uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t*
 }
 
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
-int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t eventtype)
+int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)
 {
     uint8_t data_buf[500]={0};
     uint8_t *ptr_cache, *ptr = data_buf;//instance->apdu_cache;    // 500字节
@@ -1018,7 +1018,7 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
 
 //获取模块通道 3320上报列表中主动上报 oad
 //函数返回值为主动上报oad个数，    传入buf空间需保证300字节 
-uint8_t active_report_3320list_get(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t* buf)
+uint8_t active_report_3320list_get(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t* buf)
 {
     nd_report_list_t list;
     uint8_t tmp_buf[241];
@@ -1052,7 +1052,7 @@ uint8_t active_report_3320list_get(struct instance_t* instance, struct pipeline_
 }
 //2015跟随上报状态字  检查是否需要上报，及获取状态字
 //mode: 0 主动上报， 1跟随上报
-uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint16_t chn, enum report_mode_t mode)
+uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint16_t chn, enum report_mode_t mode)
 {
     uint32_t value;
 
@@ -1071,7 +1071,7 @@ uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipelin
 }
 // 常规的3320和2015 主动上报组帧(apdu)
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
-int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t get_data)
+int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
 {
     uint8_t* p, * apdu, num, flag, count, need_report_piid = false;
     uint32_t value;
@@ -1221,7 +1221,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
 
 uint16_t report_flag = 0;
 //掉电后 上报处理 每秒调用
-int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t get_data)
+int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
 {
     int len = 0;
     uint8_t start_time = 1;
@@ -1258,7 +1258,7 @@ int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline
 // 主动上报处理  每秒调用   
 // 主动上报apdu数据存instance->apdu_cache， 返回值len为上报apdu数据长度。 获取一次上报内容，相应消耗一次上报次数。
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
-int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t get_data)
+int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
 {
     int len;
 
@@ -1354,29 +1354,33 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
     }
 }
 
-int active_report_handle(struct instance_t* instance, struct pipeline_t* p_pipeline, struct message_t* mesg)
+int active_report_handle(struct instance_t* instance)
 {
-    struct pipeline_t pipeline = {0};
+    nd_dl698_msg_t mesg = { 0 };
+    struct context_698_t *ctx;
     uint8_t buf[4];
-    int len = _fr_active_report_pro(instance, p_pipeline, mesg, 0);//只判断是否有主动上报
-    if(len > 0 ){
+    int len = _fr_active_report_pro(instance, NULL, &mesg, 0);//只判断是否有主动上报
+
+    if (len > 0) {
         buf[0] = 0x88;
         buf[1] = 0x01;
-        buf[2] = len>>8;
-        buf[3] = len;        
-        mesg->len = 4;
-        mesg->payload = buf;
-        mesg->to = pid_plc_tx_698;
-        mesg->from = pid_plc_tx_698;
-        pipeline.id = pid_plc_rx_698;//pid_plc_rx_698;
+        buf[2] = len >> 8;
+        buf[3] = len;
+        mesg.len = 4;
+        mesg.payload = buf;
+        mesg.to = pid_plc_tx_698;
+        mesg.from = pid_plc_tx_698;
 
-        send_mesg(instance, &pipeline, mesg);
+        ctx = (struct context_698_t*)get_pipeline_ctx(instance, pid_plc_rx_698);
+        if ((ctx != NULL) && (ctx->send != NULL)) {
+            ctx->send(instance, NULL, &mesg);
+        }
     }
     return 0;
 }
 
 
-int get_report_apdu(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int get_report_apdu(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     return _fr_active_report_pro(instance, pipeline, mesg, 1);
 }

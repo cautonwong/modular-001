@@ -2,5 +2,5 @@ name: protocol.dl698
 version: 0.1.0
 layer: protocol
 paths: [components/protocol/dl698]
-dependencies: [application.adapters.dl698, nd_channel]
+dependencies: [application.adapters.dl698, nd_bus, nd_channel]
 legacy: true

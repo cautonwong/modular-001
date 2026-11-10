@@ -252,6 +252,13 @@ Cross-cutting:
       are skipped by the kernel loop. Received frames publish
       `ND_EVENT_DL698_FRAME` on the bus. 148/148 compile and link, 37/37 host
       tests.
+- [x] Unit 12e: dl698 message_t removal. `fr_698_message.h` defines the
+      protocol-local `nd_dl698_msg_t`; every dl698 entry, handler and callback
+      uses it. `send_mesg`, `recv_mesg_v2` and `message_t` no longer appear in
+      the 698 adapter. Active reports call `nd_dl698_send` through
+      `context_698_t.send`; the tx pipelines are out of the recipe and their
+      input FIFOs are no longer allocated. 148/148 compile and link, 37/37 host
+      tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

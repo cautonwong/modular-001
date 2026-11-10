@@ -208,7 +208,7 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
         
     }
     
-    active_report_handle(instance, NULL, &mesg); // 上电每秒调用  下电前X秒调用
+    active_report_handle(instance); // 上电每秒调用  下电前X秒调用
 }
 
 // !!!在此app中不做IO操作!!!
