@@ -381,11 +381,11 @@ Cross-cutting:
 - Keep the semantic `board_io` API small. Add consumer ports only when an
   application or domain module needs a capability; kernel and target code can
   call `board_io` directly.
-- Add `infra/rtos/baremetal` around the current nidavellir scheduler and a
-  Zephyr RTOS adapter. Add a minimal Zephyr product skeleton and devicetree
-  overlay to prove board and RTOS replacement.
-- Add a fake board implementation and a fake RTOS implementation so business
-  tests do not need hardware or a real scheduler.
+- Do not add a generic RTOS adapter now. When a Zephyr target is real, port
+  the scheduler entry, tick, sleep and interrupt delivery in that target and
+  infra, and keep domain/application free of Zephyr headers.
+- Add a fake board implementation for host tests. A fake RTOS is not needed
+  while domain and application stay scheduler-free.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.

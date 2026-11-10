@@ -160,10 +160,10 @@ domain 变体不是复制整套代码，而是组合和参数化。
 
 新增 RTOS：
 
-1. 在 `infra/rtos/<rtos>/` 实现任务、互斥、信号量、时间和中断封装。
-2. platform 端口只暴露语义，不暴露 RTOS 句柄。
-3. 在 target 组合根里选择 RTOS。
-4. 不改 domain 和 application。
+1. 不强制新增通用 RTOS adapter。先在 target 和 infra 里替换调度入口、节拍、休眠和中断投递。
+2. 需要内核对象时直接使用该 RTOS 的 API，不把 `k_*` 或 RTOS 句柄带进 domain 和 application。
+3. platform 端口只暴露语义，不暴露 RTOS 句柄。
+4. 只在出现两个以上真实 RTOS target 且重复代码足够大时，再按实际调用面抽 adapter。
 
 新增 domain 或协议：
 
@@ -193,8 +193,8 @@ domain 变体不是复制整套代码，而是组合和参数化。
 1. 把 `application/adapters/dl698` 从 `nidavellir.h` 伞头解耦，改成显式包含领域和端口头。
 2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。~~ 引脚头已删除，线级操作在私有 pin 模块里，语义接口走 `board_io`。
 3. ~~保持 `board_io` 的 stategrid 专用定位，把 IIC、SPI、UART 线级操作移到 board 驱动私有头。~~ 已完成。应用和领域需要的共享能力通过消费者端口进入。
-4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`，并定义 RTOS adapter。
-5. 建立最小 Zephyr 组合根和一块 Zephyr 支持板的 overlay，只跑背光和秒节拍，先证明 board backend 和 RTOS adapter 能替换。
+4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`，不定义通用 RTOS adapter。
+5. 建立最小 Zephyr 组合根和一块 Zephyr 支持板的 overlay，只跑背光和秒节拍，先证明 board 实现和调度入口能替换。
 6. 把 `infra/soc/v85xxp` 的启动、寄存器、厂商库和 SoC 外设整理成可替换目录。
 7. 建立 `domain/profiles/single_phase`，把当前国网单相表的量测、事件和对象组合显式化。
 8. 为三相和 DLMS 各建 profile 和协议适配器骨架，先用 host 测试锁定规则。
@@ -205,7 +205,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - domain 和 application 的 include 图里没有 `infra/soc`、`infra/board`、`infra/rtos`、`targets`，也没有 Zephyr、devicetree 或 `CONFIG_*` 平台宏。
 - 新增一个 SoC 只新增 `infra/soc/<soc>` 和对应 board 实现，不改 domain 和 application。
 - 新增一个 board 只新增 `infra/board/<board>`、devicetree overlay 和 target 配置，不改 SoC 和上层。
-- 新增一个 RTOS 只新增 `infra/rtos/<rtos>`，不改 domain、application 和协议适配器。
-- Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board backend、RTOS adapter 和构建文件。
+- 新增一个 RTOS 只改 infra 和 target，不改 domain、application 和协议适配器。不强制新增通用 adapter。
+- Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、调度入口和构建文件。
 - 新增一个 domain profile 不改变已有 profile 的持久化和上报行为。
 - 旧持久化切片、事件记录和冻结记录的字节回归测试持续通过。
