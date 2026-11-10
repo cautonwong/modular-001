@@ -564,6 +564,57 @@ int __get_apdu_data_len(struct context_698_t* ctx){
     return ctx->min_len - 4 - (SA_LEN(ctx->SA) + 1) - 5;
 }
 
+#define ND_698_RX_FRAMES 6
+
+static void fr_rx_block_reset(struct context_698_t* ctx)
+{
+    nd_block_init(&ctx->rx_block);
+    ctx->rx_frame_count = 0;
+    ctx->apdu_rx_len = 0;
+}
+
+static int fr_rx_block_append(struct context_698_t* ctx, uint16_t offset,
+                              uint16_t length)
+{
+    nd_frame_t* frame;
+
+    if (ctx->rx_frame_count >= ND_698_RX_FRAMES) {
+        return -1;
+    }
+    if (offset != ctx->rx_block.total_len) {
+        return -1;
+    }
+
+    frame = &ctx->rx_frames[ctx->rx_frame_count++];
+    frame->data = ctx->apdu_d_rx + offset;
+    frame->len = length;
+    frame->next = NULL;
+    frame->owner = NULL;
+    frame->release = NULL;
+    if (nd_block_append(&ctx->rx_block, frame) != 0) {
+        ctx->rx_frame_count--;
+        return -1;
+    }
+    ctx->apdu_rx_len = (uint16_t)ctx->rx_block.total_len;
+    return 0;
+}
+
+static void fr_rx_block_truncate(struct context_698_t* ctx, uint16_t length)
+{
+    nd_frame_t* frame;
+    uint8_t count = 0;
+
+    if (nd_block_truncate(&ctx->rx_block, length) != 0) {
+        fr_rx_block_reset(ctx);
+        return;
+    }
+    for (frame = ctx->rx_block.first; frame != NULL; frame = frame->next) {
+        count++;
+    }
+    ctx->rx_frame_count = count;
+    ctx->apdu_rx_len = (uint16_t)ctx->rx_block.total_len;
+}
+
 int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
@@ -583,16 +634,19 @@ int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline,
         data_len = __get_apdu_data_len(ctx) - 2;
         
         if(is_first_segment(s)){
-            ctx->apdu_rx_len = 0;
+            fr_rx_block_reset(ctx);
             ctx->segment_no = 1;
-            fifoBuf_getData(fifo, apdu_rx + ctx->apdu_rx_len,  data_len);
-            ctx->apdu_rx_len = data_len;  
+            fifoBuf_getData(fifo, apdu_rx, data_len);
+            if (fr_rx_block_append(ctx, 0, data_len) != 0) {
+                fr_rx_block_reset(ctx);
+                return -1;
+            }
             log_info("segments0: first.\n");
         }else if((get_segment_no(s) == ctx->segment_no) || (get_segment_no(s) == ctx->last_segment)){
             if((is_middle_segment(s) || is_last_segment(s))){
                 if(get_segment_no(s) == ctx->last_segment){
                     ctx->segment_no = ctx->last_segment;
-                    ctx->apdu_rx_len = ctx->apdu_l_len;
+                    fr_rx_block_truncate(ctx, ctx->apdu_l_len);
                     log_info("segments1: %d.\n", ctx->segment_no);
                 }
                 if(get_segment_no(s) == ctx->segment_no){
@@ -605,18 +659,22 @@ int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline,
                 if(is_last_segment(s)){
                     ctx->segment_no = 0;
                 }
-                offset =  ctx->apdu_rx_len;
-                ctx->apdu_rx_len += data_len;
-                if(ctx->apdu_rx_len > Max698_apdu_rx){
+                offset =  ctx->rx_block.total_len;
+                if(offset + data_len > Max698_apdu_rx){
                     log_info("segments4: %d.\n", ctx->segment_no);
                     fifoBuf_update_rd(fifo, data_len, 1);
+                    fr_rx_block_reset(ctx);
                     return -1;
                 }           
                 fifoBuf_getData(fifo, apdu_rx + offset,  data_len);
+                if (fr_rx_block_append(ctx, (uint16_t)offset, data_len) != 0) {
+                    fr_rx_block_reset(ctx);
+                    return -1;
+                }
             }
         }else{
-            fifoBuf_getData(fifo, apdu_rx + ctx->apdu_rx_len,  data_len);
-            ctx->apdu_rx_len = 0;
+            fifoBuf_getData(fifo, apdu_rx, data_len);
+            fr_rx_block_reset(ctx);
             ctx->segment_no = 0;
             log_info("segments5: %d.\n", ctx->segment_no);
         }

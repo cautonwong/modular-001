@@ -30,6 +30,7 @@ typedef struct nd_cursor {
 
 void nd_block_init(nd_block_t *block);
 int nd_block_append(nd_block_t *block, nd_frame_t *frame);
+int nd_block_truncate(nd_block_t *block, size_t length);
 size_t nd_block_copy(const nd_block_t *block, uint8_t *dst, size_t capacity);
 void nd_block_release(nd_block_t *block);
 

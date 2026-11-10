@@ -208,6 +208,7 @@ infra 实现这些端口。target 在组合根里注入。
 37. 迁移 dl645：新增 `fr_645_message.h`，定义 `nd_dl645_msg_t`，布局与旧 `message_t` 头部一致，保证 master 路径写入 `instance->cache` 的偏移不变。dl645 源码不再出现 `message_t`、`send_mesg`、`recv_mesg`；master 转发改为 `context_645_t.forward` 回调，tx 入口不再从 FIFO 读消息。新增 `components/protocol/dl645/nd_dl645.{h,c}`，用 `nd_channel` 零拷贝访问现有 FIFO，轮询 `fr_rx_645_entry` 和 `fr_gatekeeper_645_server`，收到完整帧时发布 `ND_EVENT_DL645_FRAME`。645 组件暂未接入选定的单相产品，因为该产品的 recipe 没有 645 context；645 产品实例化组件即可。149/149 编译链接通过，37/37 主机测试通过。
 38. 迁移 dlms：新增 `fr_dlms_message.h`，定义只含 len/ctrl 的 `nd_dlms_msg_t`，`pkg_dlms.c` 和 `user_information.c` 不再出现 `message_t`。修正 DLMS 的 include 路径、内部声明和 `fifoBuf_putByte/putData` 调用，补上安全上下文 extern，删除未在 IAR 和 vcxproj 中使用、且与 `pkg_dlms.c` 重复的 `application_context_name.c`。两个 DLMS 源文件现在可以单独通过语法检查，但 DLMS 仍不在产品构建里，暂无运行时接线。缓冲策略写入 `docs/buffer-strategy.md`：当前不引入 lwIP pbuf 作为协议内部缓冲，IP 产品再把 lwIP 作为 infra 传输组件接入。
 39. 多层协议缓冲组件：新增 `components/core/buf/nd_buf.{h,c}`，提供 `nd_frame`、`nd_block`、`nd_cursor`。帧可以引用现有缓冲并带 release 回调，块由多帧链接而成，游标支持跨帧读取和跳过，只有显式 `nd_block_copy` 才线性化。7 个 host 测试覆盖跨帧读、跳过、容量截断、释放和非法链入。当前 150/150 编译链接通过，38/38 主机测试通过。协议解析器尚未切换到该组件，698/DLMS 的分段重组仍复制到固定数组。
+40. 698 分段重组改用 `nd_block`：`context_698_t` 增加 `rx_block` 和 6 个 `rx_frame` 节点。首帧、中间帧、末帧都通过 `nd_block_append` 追加，末帧序号回退时用 `nd_block_truncate` 截断，`apdu_rx_len` 由块总长同步。帧节点指向现有 `apdu_d_rx` 存储，不新增分片缓冲；当前仍是连续 APDU 视图上的链，下一步可以把帧节点指向独立接收缓冲并用 `nd_cursor` 解析。150/150 编译链接通过，38/38 主机测试通过。
 
 ## 7. 未完成与下一步
 

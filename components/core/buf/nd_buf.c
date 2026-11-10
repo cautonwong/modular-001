@@ -28,6 +28,42 @@ int nd_block_append(nd_block_t *block, nd_frame_t *frame)
     return 0;
 }
 
+int nd_block_truncate(nd_block_t *block, size_t length)
+{
+    nd_frame_t *frame;
+    size_t remaining;
+
+    if (block == NULL) {
+        return -1;
+    }
+    if (length >= block->total_len) {
+        return 0;
+    }
+
+    if (length == 0) {
+        block->first = NULL;
+        block->last = NULL;
+        block->total_len = 0;
+        return 0;
+    }
+
+    frame = block->first;
+    remaining = length;
+    while ((frame != NULL) && (remaining > frame->len)) {
+        remaining -= frame->len;
+        frame = frame->next;
+    }
+    if (frame == NULL) {
+        return -1;
+    }
+
+    frame->len = remaining;
+    frame->next = NULL;
+    block->last = frame;
+    block->total_len = length;
+    return 0;
+}
+
 size_t nd_block_copy(const nd_block_t *block, uint8_t *dst, size_t capacity)
 {
     size_t copied = 0;

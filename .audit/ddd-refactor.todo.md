@@ -280,6 +280,14 @@ Cross-cutting:
       tests. The strategy document now distinguishes transport, link and
       application buffers and keeps pbuf as an optional IP-side backend.
       150/150 compile and link, 38/38 host tests.
+- [x] Unit 12i: 698 segmentation on `nd_block`. `context_698_t` now owns
+      `rx_block` and six `nd_frame` slots. First, middle and last segments
+      append through `nd_block_append`; last-segment rewind truncates through
+      `nd_block_truncate`; `apdu_rx_len` mirrors the block total. Frames point
+      into the existing `apdu_d_rx` storage, so no new slice buffers are
+      allocated. The block is still a chain over a contiguous APDU view; the
+      next step is separate RX buffers plus cursor-based parsing.
+      150/150 compile and link, 38/38 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

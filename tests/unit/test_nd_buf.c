@@ -107,6 +107,28 @@ static void test_cursor_skip_moves_across_frames(void)
     TEST_ASSERT_EQUAL_UINT8(8, out[3]);
 }
 
+static void test_block_truncate_keeps_prefix(void)
+{
+    nd_frame_t frames[3];
+    nd_block_t block;
+    nd_cursor_t cursor;
+    uint8_t out[5] = { 0 };
+
+    make_chain(frames, &block);
+    TEST_ASSERT_EQUAL_INT(0, nd_block_truncate(&block, 4));
+    TEST_ASSERT_EQUAL_INT(4, block.total_len);
+    TEST_ASSERT_EQUAL_INT(4, nd_block_copy(&block, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_MEMORY(data_a, out, 3);
+    TEST_ASSERT_EQUAL_UINT8(4, out[3]);
+
+    nd_block_cursor(&block, &cursor);
+    TEST_ASSERT_EQUAL_INT(4, nd_cursor_remaining(&cursor));
+
+    TEST_ASSERT_EQUAL_INT(0, nd_block_truncate(&block, 0));
+    TEST_ASSERT_EQUAL_INT(0, block.total_len);
+    TEST_ASSERT_NULL(block.first);
+}
+
 static void test_block_copy_honors_capacity(void)
 {
     nd_frame_t frames[3];
@@ -152,6 +174,7 @@ int main(void)
     RUN_TEST(test_cursor_reads_across_frames);
     RUN_TEST(test_cursor_read_is_bounded_by_remaining);
     RUN_TEST(test_cursor_skip_moves_across_frames);
+    RUN_TEST(test_block_truncate_keeps_prefix);
     RUN_TEST(test_block_copy_honors_capacity);
     RUN_TEST(test_release_walks_the_chain);
     RUN_TEST(test_append_rejects_linked_frame);

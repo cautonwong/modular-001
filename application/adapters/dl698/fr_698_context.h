@@ -8,6 +8,7 @@
 #include "kernel/channel.h"
 #include "kernel/pids.h"
 #include "fr_698_message.h"
+#include "components/core/buf/nd_buf.h"
 
 struct connect_cfg_info_t;
 struct factory_version_t;
@@ -109,6 +110,10 @@ struct context_698_t
     struct object_t object;//对象标识
     struct pipeline_t* pipeline;//to-be-deleted
     nd_dl698_send_fn send;
+
+    nd_block_t rx_block;
+    nd_frame_t rx_frames[6];
+    uint8_t rx_frame_count;
 };
 
 extern struct context_698_t ctx_698;
