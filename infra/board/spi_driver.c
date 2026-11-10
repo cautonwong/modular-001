@@ -6,10 +6,12 @@
  * @file
  *
  */
+#include "target.h"
+#include "core_cm0.h"
 #include "cpu_surport.h"
 #include "nidavellir.h"
 #include "type_def.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 
 
 
@@ -22,25 +24,25 @@
 int spi_bus_init(size_t index)
 {  
     //开漏
-    SPI_CS_ATT();
+    nd_board_spi_cs_attention();
     
-    SPI_CLK_ATT();
+    nd_board_spi_clk_attention();
     
-    SPI_MOSI_ATT();
+    nd_board_spi_mosi_attention();
   
-    SPI_MISO_IN();
+    nd_board_spi_miso_input();
     
-    SPI_MOSI_OUT();
+    nd_board_spi_mosi_output();
 
-    DO_MOSI_HIGH();
+    nd_board_spi_mosi_set(1);
     
-    SPI_SCK_OUT();
+    nd_board_spi_sck_output();
     
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(0);
     
     
     
-    if (DO_MISO_RD())
+    if (nd_board_spi_miso_read())
     {
         return true;
     }
@@ -52,93 +54,93 @@ int spi_bus_init(size_t index)
 
 int spi_send_byte(uint8_t byte  , size_t index)
 {
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x80)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x40)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x20)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x10)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x08)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }    
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x04)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }    
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x02)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     SPI_DELAY();
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     if (byte & 0x01)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     } 
-    DO_CLK_LOW();    
+    nd_board_spi_sck_set(0);    
     SPI_DELAY();
 
     return true;
@@ -149,73 +151,73 @@ int spi_recive_byte(uint8_t* byte , size_t index)
 {
     register uint32_t rcv_byte = 0;
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x80;
     }
     
     
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x40;
     }
     
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x20;
     }
     
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x10;
     }
     
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x08;
     }
     
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x04;
     }
     
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x02;
     }
     
 
-    DO_CLK_HIGH();
+    nd_board_spi_sck_set(1);
     SPI_DELAY();
-    DO_CLK_LOW();
-    if(DO_MISO_RD())
+    nd_board_spi_sck_set(0);
+    if(nd_board_spi_miso_read())
     {
         rcv_byte |= 0x01;
     }
@@ -233,87 +235,87 @@ int spi_recive_byte(uint8_t* byte , size_t index)
 int spi_send_byte_mode3(uint8_t byte  , size_t index)
 {
     register uint32_t send_byte = byte;
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x80)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x40)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x20)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x10)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x08)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }    
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x04)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }    
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x02)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     }
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
     if (send_byte & 0x01)
     {
-        DO_MOSI_HIGH();
+        nd_board_spi_mosi_set(1);
     }
     else
     {
-        DO_MOSI_LOW();
+        nd_board_spi_mosi_set(0);
     } 
-    DO_CLK_HIGH();
-    DO_CLK_LOW();
+    nd_board_spi_sck_set(1);
+    nd_board_spi_sck_set(0);
 
     return true;
 }
@@ -323,37 +325,37 @@ int spi_recive_byte_mode3(uint8_t* byte , size_t index)
 {
     register uint32_t rcv_byte = 0;
     
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 7);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 7);
+    nd_board_spi_sck_set(0);
  
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 6);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 6);
+    nd_board_spi_sck_set(0);
 
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 5);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 5);
+    nd_board_spi_sck_set(0);
  
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 4);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 4);
+    nd_board_spi_sck_set(0);
 
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 3);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 3);
+    nd_board_spi_sck_set(0);
  
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 2);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 2);
+    nd_board_spi_sck_set(0);
 
-    DO_SCK_HIGH();
-    rcv_byte += (DO_MISO_RD() << 1);
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += (nd_board_spi_miso_read() << 1);
+    nd_board_spi_sck_set(0);
  
-    DO_SCK_HIGH();
-    rcv_byte += DO_MISO_RD();
-    DO_SCK_LOW();
+    nd_board_spi_sck_set(1);
+    rcv_byte += nd_board_spi_miso_read();
+    nd_board_spi_sck_set(0);
     
     *byte = rcv_byte & 0x000000ff;
     
@@ -368,12 +370,12 @@ void spi_ctrl(uint8_t ctrl , size_t index)
     switch(ctrl)
     {
         case START:
-              DO_SCK_LOW();
-              DO_CS_LOW();
+              nd_board_spi_sck_set(0);
+              nd_board_spi_cs_set(0);
               break;
         case STOP:
-              DO_CS_HIGH();
-              DO_SCK_LOW();
+              nd_board_spi_cs_set(1);
+              nd_board_spi_sck_set(0);
               break;
         default:
           break;

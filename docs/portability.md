@@ -184,12 +184,12 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - `infra/board/meter_status.h` 声明 board 和 security 需要的表类型、计量芯片故障和 ESAM 电源状态，target 的 `meter_status_adapter.c` 在旧控制块上实现。`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c` 不再直接读写这些字段。
 - `infra/security/esam/esam_status.h` 声明 ESAM 芯片异常、密钥、认证开关、表号和认证超时状态，target 的 `esam_status_adapter.c` 负责映射和保存。`fr_698_esam.c` 不再直接访问旧控制块。
 - `infra/board/meter_config.h` 固定表类型、计量校准和自热补偿参数 ID。`infra/` 目录已经不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 也不再 include `cpu_surport.h`。
-- `infra/board/stategrid_meter/board_io.{h,c}` 提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键、RS485 方向以及 ADC/UART 通道的语义接口。application、domain legacy 和 target 不再直接调用这些 GPIO 宏，原始引脚宏只留给 board 驱动自身。
+- `infra/board/stategrid_meter/board_io.{h,c}` 提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键、RS485 方向、EEPROM/IIC、SPI Flash、RN8209、ESAM 以及 ADC/UART 通道的语义接口。application、domain legacy、target、SoC 和所有 board 驱动都通过该接口访问引脚，只有 `board_io.c` 还 include 原始引脚宏。
 
 ## 9. 迁移顺序
 
 1. 把 `application/adapters/dl698` 从 `nidavellir.h` 伞头解耦，改成显式包含领域和端口头。
-2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。~~ 文件已迁移，背光、PLC、继电器、表盖、按键和 RS485 已有 `board_io` 语义接口；EEPROM、SPI、RN8209、ESAM 仍由 board 驱动直接使用引脚宏。
+2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。~~ 文件已迁移，所有外设和 board 驱动都走 `board_io`，原始引脚宏只剩 `board_io.c` 一个消费者。
 3. 把 `infra/soc/v85xxp` 的启动、寄存器、厂商库和 SoC 外设整理成可替换目录。
 4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`。
 5. 建立 `domain/profiles/single_phase`，把当前国网单相表的量测、事件和对象组合显式化。

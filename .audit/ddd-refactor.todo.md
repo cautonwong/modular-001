@@ -322,6 +322,13 @@ Cross-cutting:
       now call those functions; `fr_645_report.c` uses the application platform
       port for PLC events. Only board drivers and `board_io.c` include the pin
       header. 153/153 compile and link, 38/38 host tests.
+- [x] Unit 12o: board driver pin closure. `board_io` now owns EEPROM power and
+      IIC lines, SPI flash power and bus lines, RS485 direction, relay coils,
+      RN8209 reset and TX lines, and ESAM chip select and power. The IIC, SPI,
+      NOR flash, UART, relay, RN8209 and ESAM board drivers call those
+      functions. Only `board_io.c` includes `pin_function_def.h`; no other
+      source uses the raw pin macros. 153/153 compile and link, 38/38 host
+      tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -338,8 +345,8 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Keep splitting the remaining board drivers behind semantic ports. EEPROM/IIC,
-  SPI flash, RN8209 and ESAM board drivers still use raw pin macros.
+- Fold `pin_function_def.h` into `board_io.c`, or split `board_io` into
+  per-peripheral pin modules, and add a host-testable fake pin layer.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.

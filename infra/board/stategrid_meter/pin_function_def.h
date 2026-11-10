@@ -2,6 +2,8 @@
 #include "type_def.h"
 #define __PIN_H__
 
+/* Private to board_io.c. Board drivers use board_io.h instead. */
+
 
 #include "target.h"
 #include "lib_gpio.h"

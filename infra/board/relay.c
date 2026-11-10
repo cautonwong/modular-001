@@ -1,7 +1,7 @@
 
 #include "nidavellir.h"
 #include "type_def.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 #include "time_link.h"
 
 #define   RELAY_PLUSE_WD  8
@@ -9,8 +9,8 @@
 
 static uint8_t shut_pluse_driver(void *ptr)
 {
-    REALY_ON_DIS_ACTIVE();
-    REALY_OFF_DIS_ACTIVE();
+    nd_board_relay_on_pulse(0);
+    nd_board_relay_off_pulse(0);
     
     //(void*)ptr;
     
@@ -39,7 +39,7 @@ uint8_t Magnetic_hold_relay_Init(void)
 uint8_t Magnetic_hold_relay_connect(void)
 {
     
-    REALY_ON_ACTIVE();
+    nd_board_relay_on_pulse(1);
     
     ndv_timer_start_one(RELAY_TM, RELAY_PLUSE_WD);
     
@@ -50,7 +50,7 @@ uint8_t Magnetic_hold_relay_connect(void)
 
 uint8_t Magnetic_hold_relay_disconnect(void)
 {
-    REALY_OFF_ACTIVE();
+    nd_board_relay_off_pulse(1);
   
     ndv_timer_start_one(RELAY_TM, RELAY_PLUSE_WD);
     

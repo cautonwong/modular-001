@@ -5,7 +5,7 @@
 #include "cpu_surport.h"
 #include "ndvh_rn8209.h"
 #include "lib_ana.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 
 struct Rn8209AdjK_t Rn8209Adj_K;
 
@@ -213,16 +213,16 @@ unsigned char Rn8209InitConfig(struct instance_t* instance, const struct dev_inf
 
 void ResetRn8209(void)
 {
-    PIN_RN8209_RX_OUT_MODE();
-    PIN_RN8209_RX_OUT_HIGH();
+    nd_board_rn8209_reset_line_output();
+    nd_board_rn8209_reset_line_set(1);
     mcu_clear_watchdog();
     mcu_delay_us(30000);
-    PIN_RN8209_RX_OUT_LOW();
+    nd_board_rn8209_reset_line_set(0);
     mcu_clear_watchdog();
     mcu_delay_us(30000);
-    PIN_RN8209_RX_OUT_HIGH();
+    nd_board_rn8209_reset_line_set(1);
     mcu_delay_us(10000);
-    PIN_RN8209_RX_IN_MODE();
+    nd_board_rn8209_reset_line_input();
     mcu_clear_watchdog();
     mcu_delay_us(50000);
     mcu_clear_watchdog();
@@ -407,8 +407,8 @@ int Rn8209_control(struct instance_t* instance, const struct dev_info_t* dev , u
     {
         case AC_POWER_ON:
             ResetRn8209();
-            PIN_RN8209_TX_OUT_MODE();
-            PIN_RN8209_TX_OUT_HIGH();
+            nd_board_rn8209_tx_line_output();
+            nd_board_rn8209_tx_line_set(1);
             
             bus_ops->init((size_t)dev->cfg);
             if (true == Rn8209DeviceIDCheck(dev))

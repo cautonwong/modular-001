@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 
 #define   ESAM698_MAX_BUF_SIZE    2000
 
@@ -48,7 +48,7 @@ static uint8 tx_esam(uint8 *tx_apdu , uint8 *tx_data , uint16 len)
     uint16 i;
 
     
-    ESAM_CS_LOW();
+    nd_board_esam_cs_set(0);
     
     len1 = (uint8)(len>>8);
     len2 = (uint8)len;
@@ -85,7 +85,7 @@ static uint8 tx_esam(uint8 *tx_apdu , uint8 *tx_data , uint16 len)
     ENABLE_ALL_INT();
 
     mcu_delay_us(15);
-    ESAM_CS_HIGH();
+    nd_board_esam_cs_set(1);
     mcu_delay_us(55);
 
     return true;
@@ -106,7 +106,7 @@ static uint16 rx_esam(uint8 *rx_data , uint16 *len )
         err     = true;
         timeout = 2000;//1000;
         
-        ESAM_CS_LOW();
+        nd_board_esam_cs_set(0);
         
         mcu_delay_us(120);
         //��Ҫѭ��������                       int (*rx)(uint8_t* byte , size_t index )
@@ -159,7 +159,7 @@ static uint16 rx_esam(uint8 *rx_data , uint16 *len )
             mcu_delay_us(120);
         }
         
-        ESAM_CS_HIGH();
+        nd_board_esam_cs_set(1);
         mcu_delay_us(20);
     }while((cnt <= 3)&&(err));
 
@@ -252,7 +252,7 @@ static uint8 tx_esam_nolen(uint8 *tx_apdu , uint8 *tx_data , uint16 len)
     uint16 i;
 
     
-    ESAM_CS_LOW();
+    nd_board_esam_cs_set(0);
     
     len1 = (uint8)(len>>8);
     len2 = (uint8)len;
@@ -289,7 +289,7 @@ static uint8 tx_esam_nolen(uint8 *tx_apdu , uint8 *tx_data , uint16 len)
     ENABLE_ALL_INT();
 
     mcu_delay_us(15);
-    ESAM_CS_HIGH();
+    nd_board_esam_cs_set(1);
     mcu_delay_us(55);
 
     return true;
@@ -311,15 +311,15 @@ static void esam_698_power_ctrl(uint8_t power)
 {
     if(power)
     {
-        ESAM_CS_HIGH();
-        ESAM_POWER_CTRL_ON();
+        nd_board_esam_cs_set(1);
+        nd_board_esam_power_set(1);
         mcu_spi_ops.ctrl(START , 0);
         mcu_spi_ops.init(0);
         
     }
     else
     {
-        ESAM_POWER_CTRL_OFF();
+        nd_board_esam_power_set(0);
         mcu_spi_ops.ctrl(STOP , 0); 
         
     }
