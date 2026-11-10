@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 # Compile domain and application for Cortex-M0 to keep them free of host libc.
+# Legacy application adapters still depend on kernel headers and are skipped.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -I"$root")
 skipped=(
-    "$root/domain/metering/legacy"
-    "$root/domain/tariff/legacy"
-    "$root/domain/freeze/legacy"
-    "$root/domain/load_control/legacy"
-    "$root/domain/display/legacy"
     "$root/application/adapters"
 )
 
@@ -32,5 +28,5 @@ while IFS= read -r -d '' header; do
     arm-none-eabi-gcc "${flags[@]}" -x c -fsyntax-only "$header" || status=1
 done < <(find "$root/domain" "$root/application" -name '*.h' -print0 2>/dev/null)
 
-echo "skip: legacy domain contexts and legacy application modules (nidavellir.h dependency)"
+echo "skip: legacy application adapters (nidavellir.h dependency)"
 exit "$status"

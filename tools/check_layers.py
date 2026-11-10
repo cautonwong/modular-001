@@ -22,11 +22,6 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 
 # Not yet split into bounded contexts. Remove entries as each module migrates.
 STAGING = (
-    os.path.join("domain", "metering", "legacy"),
-    os.path.join("domain", "tariff", "legacy"),
-    os.path.join("domain", "freeze", "legacy"),
-    os.path.join("domain", "load_control", "legacy"),
-    os.path.join("domain", "display", "legacy"),
     os.path.join("application", "adapters"),
 )
 

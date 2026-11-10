@@ -1,4 +1,4 @@
-#include "kernel/instance.h"
+#include "fr_dlms_pipeline.h"
 #include "fr_dlms_message.h"
 #include "__enums__.h"
 #include "__errorcodes__.h"

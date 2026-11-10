@@ -2532,10 +2532,10 @@
                 <name>$PROJ_DIR$\..\metering\electrical_measurement.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\metering\legacy\energy.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\metering\legacy\energy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\display\legacy\gs_backlight_ctrl.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\display\legacy\gs_backlight_ctrl.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\events\legacy\gs_cover_event.c</name>
@@ -2586,7 +2586,7 @@
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\events\legacy\gs_emu_err_event.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\freeze\legacy\gs_freeze.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\freeze\legacy\gs_freeze.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\freeze\schedule.c</name>
@@ -2625,7 +2625,7 @@
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\events\legacy\gs_rtc_err_event.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\load_control\legacy\relay_control.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\load_control\legacy\relay_control.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\load_control\load_control.c</name>
@@ -2634,10 +2634,10 @@
                 <name>$PROJ_DIR$\..\..\..\domain\load_control\relay_status.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\metering\legacy\runstatus.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\metering\legacy\runstatus.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\tariff\legacy\touFee.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\tariff\legacy\touFee.c</name>
             </file>
         </group>
         <group>

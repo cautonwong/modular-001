@@ -39,10 +39,10 @@ files=(
     targets/stategrid_meter/rtos/time_link.c
     targets/stategrid_meter/rtos/nidavellir.c
     infra/kernel/rtc.c
-    domain/metering/legacy/energy.c
-    domain/tariff/legacy/touFee.c
-    domain/load_control/legacy/relay_control.c
-    domain/metering/legacy/runstatus.c
+    targets/stategrid_meter/metering/legacy/energy.c
+    targets/stategrid_meter/tariff/legacy/touFee.c
+    targets/stategrid_meter/load_control/legacy/relay_control.c
+    targets/stategrid_meter/metering/legacy/runstatus.c
     targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
     targets/stategrid_meter/apps/app_meter_base_entry.c
     targets/stategrid_meter/metering_energy_adapter.c

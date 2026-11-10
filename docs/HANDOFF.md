@@ -150,20 +150,11 @@ infra 实现这些端口。target 在组合根里注入。
 
 ### 5.5 迁移暂存区
 
-以下目录暂存未完成的 legacy 代码，检查和测试显式跳过：
+以下目录仍暂存未完成的 legacy 代码，层检查或 ARM 检查显式跳过：
 
-- `domain/metering/legacy`
-- `domain/tariff/legacy`
-- `domain/events/legacy`（已只剩接口头文件，实现已移到 target，不再跳过检查）
-- `domain/freeze/legacy`
-- `domain/load_control/legacy`
-- `domain/display/legacy`
-- `application/apps`
 - `application/adapters`
-- `application/upgrade`
 
-跳过名单在 `tools/check_layers.py` 的 `STAGING` 和 `tools/check-arm.sh` 的 `skipped` 里。
-每迁移完一个目录，就从名单里删掉。
+`domain/*/legacy` 现在只保留接口头文件，实现文件已移到 `targets/stategrid_meter/*/legacy`，不再跳过检查。跳过名单在 `tools/check_layers.py` 的 `STAGING` 和 `tools/check-arm.sh` 的 `skipped` 里。每迁移完一个目录，就从名单里删掉。
 
 ## 6. 已完成的工作
 
@@ -225,20 +216,18 @@ infra 实现这些端口。target 在组合根里注入。
 56. dl645 归零：新增 `fr_645_env` 访问器，target 用 `fr_645_env_adapter.c` 提供旧控制块字段、APDU cache、密码索引和 pipeline 视图。`fr_645.c` 不再 include instance、legacy control block 或 pids。`fr_645_context.h` 的 APDU FIFO 改成私有 `fr_645_fifo_t`，操作语义按原 kernel FIFO 复制。dl645 的平台边界条目为 0，整体 baseline 从 55 条降到 51 条。171/171 编译链接通过，43/43 主机测试通过。
 57. dl698 归零：新增 `fr_698_env` 访问器，target 用 `fr_698_env_adapter.c` 提供时间、APDU cache、电源状态、复位标志、断电计时和 pipeline 视图。dl698 适配器不再 include `kernel/instance.h`，`fr_698_context.h` 不再 include pids，pid 常量本地化。`protocol.dl698` 组件增加 `now_ms` 回调，不再直接读 instance。整体 baseline 从 51 条降到 41 条。172/172 编译链接通过，43/43 主机测试通过。
 58. domain/events/legacy 归零：11 个事件/记录实现文件移到 `targets/stategrid_meter/events/legacy`，IAR 工程路径同步更新。原因是这些实现直接操作单体控制块、EEPROM 记录地址和 kernel 消息，属于产品目标代码，不属于可复用领域层。`domain/events/legacy` 只保留 `events_applications.h` 和 `gs_record.h` 两个接口头。该目录从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 41 条降到 19 条。172/172 编译链接通过，43/43 主机测试通过。
+59. 剩余 19 条归零：display、freeze、load_control、metering、tariff 的 9 个 legacy 实现文件移到 `targets/stategrid_meter/<context>/legacy`，IAR 工程和 `tools/check-legacy.sh` 路径同步。dlms 增加本地 `struct pipeline_t` 视图，不再 include kernel/instance；`nd_dl645` 也改为本地 pipeline 视图，并用 `now_ms` 回调读取时间。domain 下的 legacy 目录只剩接口头，全部从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 19 条降到 0。172/172 编译链接通过，43/43 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续把 dl698 变成真正的适配器：
-   - 单体控制块已收口到 `meter_base_view`，dl698 四个主文件不再直接访问它的字段。
-   - dl698 已不再直接 include 任何 target、SoC 或 `nidavellir.h` 伞头，改用 `kernel/instance.h`、`kernel/message.h` 和 `fr_698_context.h`。
-   - 平台看门狗和事件输出已走 `application/ports/platform.h`，后续按 `docs/portability.md` 继续拆 board 引脚和 SoC 外设。
-   - `kernel_core.h` 仍在，主要给未迁移的 apps 和旧 kernel 代码使用；下一步可以继续把 device、tasklet、rtc 等段拆成更小的头。
-2. 把 `application/apps`、`application/adapters`、`application/upgrade` 从 staging 逐步移出。
+1. 继续局部实现重写：`fr_report.c`、`fr_698_security.c` 里还有大段解析和状态判断可以按领域模型拆开；每步保持持久化字节不变并补主机测试。
+2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
 3. 清理根目录失效的 solution 文件。
-4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
-5. 继续局部实现重写：`fr_report.c`、`fr_698_security.c` 里还有大段解析和状态判断可以按领域模型拆开；每步保持持久化字节不变并补主机测试。
+4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
+5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
+6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
 
 ## 8. 已知问题与风险
 

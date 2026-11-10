@@ -14,6 +14,7 @@ typedef struct nd_dl645 nd_dl645_t;
 typedef struct {
     struct instance_t *instance;
     struct context_645_t *context;
+    uint32_t (*now_ms)(struct instance_t *instance);
     uint8_t pid;
     nd_channel_t *input;
     nd_channel_t *output;

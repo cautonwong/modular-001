@@ -1,20 +1,2 @@
 # Known platform-boundary debt. Remove entries as they are migrated.
-application/adapters/dlms/pkg_dlms.c kernel/instance.h
-application/adapters/dlms/user_information.c kernel/instance.h
-components/protocol/dl645/nd_dl645.c kernel/instance.h
-domain/display/legacy/gs_backlight_ctrl.c kernel/legacy_control_block.h
-domain/display/legacy/gs_backlight_ctrl.c nidavellir.h
-domain/freeze/legacy/gs_freeze.c kernel/legacy_control_block.h
-domain/freeze/legacy/gs_freeze.c nidavellir.h
-domain/load_control/legacy/relay_control.c kernel/legacy_control_block.h
-domain/load_control/legacy/relay_control.c nidavellir.h
-domain/metering/legacy/demand.c kernel/legacy_control_block.h
-domain/metering/legacy/demand.c nidavellir.h
-domain/metering/legacy/energy.c kernel/legacy_control_block.h
-domain/metering/legacy/energy.c nidavellir.h
-domain/metering/legacy/runstatus.c kernel/legacy_control_block.h
-domain/metering/legacy/runstatus.c nidavellir.h
-domain/tariff/legacy/gs_month_bill.c kernel/legacy_control_block.h
-domain/tariff/legacy/gs_step_bill.c kernel/legacy_control_block.h
-domain/tariff/legacy/touFee.c kernel/legacy_control_block.h
-domain/tariff/legacy/touFee.c nidavellir.h
+

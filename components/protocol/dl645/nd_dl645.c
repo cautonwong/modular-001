@@ -3,12 +3,25 @@
 #include <string.h>
 
 #include "components/core/bus/nd_bus.h"
-#include "kernel/instance.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "infra/channel/fifo_channel.h"
 #include "infra/kernel/fifo.h"
 
 #define ND_DL645_INSTANCES 3
+
+struct pipeline_t {
+    uint8_t id;
+    char *name;
+    void *ctx;
+    void *in_queue;
+    void *out_queue;
+    int (*on_work)(struct instance_t *instance, struct pipeline_t *pipeline,
+                   struct message_t *mesg);
+    size_t filter_n;
+    const void *filters;
+};
+
+
 
 struct nd_dl645 {
     nd_dl645_config_t config;
@@ -81,7 +94,8 @@ int nd_dl645_poll(nd_dl645_t *self)
             fr_gatekeeper_645_server(self->config.instance, &pipeline, &mesg);
 
             event.topic = ND_EVENT_DL645_FRAME;
-            event.timestamp_ms = self->config.instance->ms;
+            event.timestamp_ms = (self->config.now_ms != NULL)
+                ? self->config.now_ms(self->config.instance) : 0;
             event.data.frame.channel = self->config.context->channel;
             event.data.frame.length = self->config.context->min_len;
             nd_bus_publish(&event);

@@ -396,6 +396,13 @@ Cross-cutting:
       kernel messages. `domain/events/legacy` keeps only the two interface
       headers and is no longer in STAGING or the ARM skip list. Kernel baseline
       drops from 41 to 19 entries. 172/172 compile and link, 43/43 host tests.
+- [x] Unit 12ab: remaining kernel baseline cleared. Moved the display, freeze,
+      load-control, metering and tariff legacy implementations to
+      `targets/stategrid_meter/*/legacy`. Gave the dlms files a local pipeline
+      view header and the dl645 component a local pipeline view plus a `now_ms`
+      callback. Domain legacy directories now hold only interface headers and
+      leave STAGING and the ARM skip list. Kernel baseline drops from 19 to 0.
+      172/172 compile and link, 43/43 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
