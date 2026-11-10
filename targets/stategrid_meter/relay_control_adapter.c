@@ -4,7 +4,7 @@
 #include "fr_645_report.h"
 #include "fr_698.h"
 #include "gs_record.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 
 #include "domain/load_control/load_control.h"
 #include "infra/memory/arena.h"
@@ -12,8 +12,6 @@
 #include "domain/metering/legacy/metering_applications.h"
 #include "infra/board/relay_config.h"
 #include "kernel/legacy_control_block.h"
-
-#define KeyPortCheck (GPIOA->STS & BIT2)
 
 extern uint16_t relay_off_chk, relay_on_chk;
 extern uint8_t Magnetic_hold_relay_connect(void);
@@ -54,7 +52,7 @@ void relay_control_second(struct instance_t *instance)
     inputs.protection_current = mbase_cb->I_Prot;
     inputs.protection_minutes = mbase_cb->Prot_time;
     inputs.factory_mode = mbase_cb->factor_mode;
-    inputs.key_pressed = (uint8_t)(KeyPortCheck == 0);
+    inputs.key_pressed = (uint8_t)nd_board_key_pressed();
 
     load_control_set_timers(state, mbase_cb->alarmmin, mbase_cb->imaxmin,
                             mbase_cb->limitmin);
@@ -113,7 +111,7 @@ void relay_control_led(struct instance_t *instance)
     nd_load_feedback_t feedback;
 
     if (mbase_cb->Page_ID == 0xFFFF) {
-        RELAY_LED_OPEN();
+        nd_board_relay_led_set(1);
         return;
     }
     if (state == NULL) {
@@ -133,9 +131,9 @@ void relay_control_led(struct instance_t *instance)
 
     mbase_cb->relay_true_sta = load_control_relay_true(state);
     if (feedback.led_on) {
-        RELAY_LED_OPEN();
+        nd_board_relay_led_set(1);
     } else {
-        RELAY_LED_CLOSE();
+        nd_board_relay_led_set(0);
     }
     if (feedback.led_blink) {
         return;

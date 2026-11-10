@@ -2,7 +2,7 @@
 
 #include "nidavellir.h"
 #include "infra/soc/v85xxp/v85xxp_system.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 
 #include "application/ports/platform.h"
 
@@ -18,11 +18,11 @@ static void platform_event_output_set(void *ctx, bool enable)
 
     if (enable)
     {
-        PLC_EVENOUT_EN();
+        nd_board_plc_event_set(1);
     }
     else
     {
-        PLC_EVENOUT_DIS();
+        nd_board_plc_event_set(0);
     }
 }
 

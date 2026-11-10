@@ -1,7 +1,7 @@
 #include "target.h"
 #include "string.h"
 #include "nidavellir.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
 #include "application/apps/display_applications.h"
@@ -227,8 +227,6 @@ extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8
 #define		P_RELAY_ON			1;		
 
 //按键
-#define     KeyPortIn           {GPIOA->OEN |=BIT2; GPIOA->IE |=BIT2;}
-#define     KeyPortCheck        (GPIOA->STS & BIT2)
 
 
 //Info16bit定义
@@ -277,8 +275,6 @@ unsigned char 		Lcdcon[MaxLcd];
 unsigned char         Buffer[40];
 
 //按键
-#define KeyPortIn       {GPIOA->OEN |=BIT2; GPIOA->IE |=BIT2;}
-#define KeyPortCheck    (GPIOA->STS & BIT2)
 
 //空表格
 const unsigned char  SIGN_NULL[9] = { Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
@@ -677,7 +673,7 @@ void AllDisplayLCD(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 	
-    LCD_BACK_LIGHT_OPEN();
+    nd_board_backlight_set(1);
 	if((mbase_control_block->lcd_poweron_all_dis_time > 30) || (mbase_control_block->lcd_poweron_all_dis_time == 0))
 		mbase_control_block->AutoInv = 5;
     else
@@ -710,7 +706,7 @@ void Key_Display(struct instance_t* instance, struct pipeline_t* pipeline, uint8
         if( instance->ac_power_statue == AC_POWER_ON )
         {
             mbase_control_block->BackLightTmr = mbase_control_block->backlight_key_time;//按键时,背光点亮
-            LCD_BACK_LIGHT_OPEN(); // 这里打开背光,保证显示与背光相对同步，测试提出显示与背光没有同步
+            nd_board_backlight_set(1); // 这里打开背光,保证显示与背光相对同步，测试提出显示与背光没有同步
         }
         else
         {

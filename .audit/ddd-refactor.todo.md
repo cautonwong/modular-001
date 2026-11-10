@@ -315,6 +315,13 @@ Cross-cutting:
       consumers and both IAR project files use the new path. Content is
       unchanged; the next step is splitting the GPIO macros into semantic board
       ports. 152/152 compile and link, 38/38 host tests.
+- [x] Unit 12n: semantic board port. `infra/board/stategrid_meter/board_io.{h,c}`
+      wraps backlight, PLC event output, relay LED and feedback, cover input,
+      key input and RS485 receiver enable, plus ADC and UART channel ids.
+      Application, domain legacy, target, SoC ISR and ESAM security consumers
+      now call those functions; `fr_645_report.c` uses the application platform
+      port for PLC events. Only board drivers and `board_io.c` include the pin
+      header. 153/153 compile and link, 38/38 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -331,8 +338,8 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Split `infra/board/stategrid_meter/pin_function_def.h` into semantic board
-  ports. Board drivers still use `cpu_surport.h` and raw GPIO register macros.
+- Keep splitting the remaining board drivers behind semantic ports. EEPROM/IIC,
+  SPI flash, RN8209 and ESAM board drivers still use raw pin macros.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.

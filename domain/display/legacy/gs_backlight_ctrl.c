@@ -1,7 +1,7 @@
 #include "nidavellir.h"
 #include "pipeline.h"
 #include "port.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 #include "application/apps/app_config.h"
 #include "application/apps/display_applications.h"
 #include "kernel/legacy_control_block.h"
@@ -79,19 +79,19 @@ int backlight_pro(struct instance_t* instance, struct pipeline_t* task, struct m
     
     if(mbase_cb->Page_ID == 0xFFFF)    //全屏
     {
-        LCD_BACK_LIGHT_OPEN(); // 打开背光
+        nd_board_backlight_set(1); // 打开背光
         return 1;
     }
     
     if (mbase_cb->sta & F_RemoteAlarm)   //远程告警
     {
-        LCD_BACK_LIGHT_OPEN(); // 打开背光
+        nd_board_backlight_set(1); // 打开背光
         return 1;
     }
 
     if ((mbase_cb->alarmmin > 0) || (mbase_cb->imaxmin > 0))   // 跳闸延时
     {
-        LCD_BACK_LIGHT_OPEN(); // 打开背光
+        nd_board_backlight_set(1); // 打开背光
         return 1;
     }    
 
@@ -107,11 +107,11 @@ int backlight_pro(struct instance_t* instance, struct pipeline_t* task, struct m
 
     if(mbase_cb->BackLightTmr == 0)
     {
-        LCD_BACK_LIGHT_CLOSE();
+        nd_board_backlight_set(0);
     }
     else
     {
-        LCD_BACK_LIGHT_OPEN(); // 打开背光
+        nd_board_backlight_set(1); // 打开背光
     }
     return 1;
 }

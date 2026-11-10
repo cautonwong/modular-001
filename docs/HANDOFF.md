@@ -76,7 +76,7 @@ tools/         checks and probes
 ## 4. 已验证的东西
 
 - 38 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `152/152`。
+- 旧工程 ARM GCC 编译基线 `153/153`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -107,7 +107,7 @@ python3 tools/legacy_baseline.py
 预期输出：
 
 - `ctest` 显示 `100% tests passed, 0 tests failed out of 38`
-- `legacy_baseline.py` 显示 `sources=152 ok=152 failed=0 missing_files=0` 和 `link_undefined=0`
+- `legacy_baseline.py` 显示 `sources=153 ok=153 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -213,6 +213,7 @@ infra 实现这些端口。target 在组合根里注入。
 42. ESAM 状态端口：新增 `infra/security/esam/esam_status.h`，声明计量芯片异常、密钥状态、认证开关、表号更新和认证超时挂起；`targets/stategrid_meter/esam_status_adapter.c` 在旧控制块上实现，表号更新仍在变化时保存到原来的静态 EEPROM 切片。`infra/security/esam/fr_698_esam.c` 不再 include `kernel/legacy_control_block.h`，也不再直接访问 `mbase_cb`；ESAM 电源开关和关闭延时继续走 `meter_status` 端口。152/152 编译链接通过，38/38 主机测试通过。
 43. 基础设施目标头清理：删除未在 IAR 工程中的 Windows 专用 `infra/board/esam698_win.c`。新增 `infra/board/meter_config.h`，把表类型、计量校准和自热补偿参数 ID 固定为 `ND_*_PARAM_ID`。`infra/board/ndv_RN8209.c` 和 `infra/kernel/nidavellir.c` 不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 不再 include `cpu_surport.h`，改用 `domain/common/status.h` 的 `ND_AC_POWER_ON`。`infra/` 下已没有 `port.h` 引用。152/152 编译链接通过，38/38 主机测试通过。
 44. 引脚宏迁移：`targets/stategrid_meter/pin_function_def.h` 移到 `infra/board/stategrid_meter/pin_function_def.h`，23 个消费文件的 include 和 IAR 工程路径同步更新，旧路径删除。文件内容未改，板级引脚仍直接暴露 GPIO 寄存器宏；下一步按外设拆成语义 board 端口。152/152 编译链接通过，38/38 主机测试通过。
+45. 语义 board 端口：新增 `infra/board/stategrid_meter/board_io.{h,c}`，提供背光、PLC 事件输出、继电器 LED、继电器反馈、表盖输入、按键输入和 RS485 接收使能，以及 ADC 和 UART 通道常量。`display.c`、`gs_backlight_ctrl.c`、`electrical_measurement.c`、`runstatus.c`、`driver_entry.c`、`mapper_698.c`、`platform_adapter.c`、`relay_control_adapter.c` 和 `nidavellir.c` 改走语义接口。`fr_645_report.c` 的 PLC 事件改用 `application/ports/platform.h`。`infra/soc/v85xxp/cpu_v85xxp_isr.c` 和 ESAM 安全代码也不再 include 引脚头。现在只有 board 驱动和 `board_io.c` 使用原始引脚宏。153/153 编译链接通过，38/38 主机测试通过。
 
 ## 7. 未完成与下一步
 

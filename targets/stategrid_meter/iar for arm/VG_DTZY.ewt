@@ -2783,6 +2783,9 @@
         <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\pin_function_def.h</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\board_io.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\port.h</name>
     </file>
     <file>

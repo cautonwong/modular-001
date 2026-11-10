@@ -1,7 +1,6 @@
 #include "type_def.h"
 #include "nidavellir.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
 

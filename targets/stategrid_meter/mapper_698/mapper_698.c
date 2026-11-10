@@ -2,7 +2,7 @@
 #include "fr_698.h"
 #include "fr_645_report.h"
 #include "gs_record.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 #include "application/apps/app_config.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "domain/events/legacy/gs_record.h"
@@ -2835,8 +2835,8 @@ int auto_parameter_inital(struct instance_t* instance)
     uint16_t check_id[3] = {KeyDisplayList, Report_channel, OverCurrentAS_oad  }; //mbase_block_parameter 区参数   按键显示项、上报通道、过流事件关联对象
 
 
-    METER_COVER_INPUT();
-    if(METER_COVER_GET_DIN() != METER_COVER_OPEN_LEVE)//开盖下
+    nd_board_cover_input_enable();
+    if(!nd_board_cover_closed())//开盖下
     {
         ret = nd_get_index_e2p(instance, buf, mbase_block_parameter, ParaInitFinish_Flag, 2);  //判断 完成标志
         if((ret > 0) && ((buf[0] == 0x55) || (buf[1] == 0x55) || (buf[2] == 0xaa) || (buf[1] != 0xaa)) )

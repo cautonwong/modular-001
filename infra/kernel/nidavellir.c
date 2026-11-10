@@ -12,7 +12,7 @@ extern const uint8_t init_Meter_Type[];
 #define AC_POWER_OFF 0x55
 #endif 
 
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
 extern int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)
@@ -155,7 +155,7 @@ int fr_sw_key(struct instance_t* instance, struct pipeline_t* pipeline, struct m
             {
                 for(keydly=0; keydly<keydlymax; keydly++)
                 {
-                    if(DISPLAY_KEY_GET_DIN() == 1)    //消抖，按键抬起的时候不进入唤醒
+                    if(nd_board_key_released())    //消抖，按键抬起的时候不进入唤醒
                     {
                         keydly = 0;
                         return 0;

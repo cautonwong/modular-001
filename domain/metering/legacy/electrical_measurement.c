@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include <math.h>
 #include "ndvh_rn8209.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 #include "cpu_surport.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"
@@ -1159,9 +1159,9 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     
     /****************** 温度采样 ******************/
     temp = 0;
-    if(true == mcu_adc_start_once(ADC_CHL_TEMP))
+    if(true == mcu_adc_start_once(ND_ADC_CHANNEL_TEMPERATURE))
     {
-        if(true == read_mcu_adc_measure_value(ADC_CHL_TEMP , (int32_t *)&temp))
+        if(true == read_mcu_adc_measure_value(ND_ADC_CHANNEL_TEMPERATURE , (int32_t *)&temp))
         {
             mbase_control_block->temperature = temp/100;
         }
@@ -1169,9 +1169,9 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     
     /****************** 电池采样 ******************/
     temp = 0;
-    if(true == mcu_adc_start_once(ADC_CHL_BATTER))
+    if(true == mcu_adc_start_once(ND_ADC_CHANNEL_BATTERY))
     {
-        if(true == read_mcu_adc_measure_value(ADC_CHL_BATTER , (int32_t *)&temp))
+        if(true == read_mcu_adc_measure_value(ND_ADC_CHANNEL_BATTERY , (int32_t *)&temp))
         {
             mbase_control_block->voltage_battery = temp/100;
             if(temp < 26000)

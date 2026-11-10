@@ -4,7 +4,7 @@
 #include "type_def.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 
 
 #define IS_ACPOWER_OFF  1
@@ -116,8 +116,8 @@ void SysTick_Handler(void) //10ms
         Isr_Function[IRQ_SYSTICK].IsrFunctionRegister(Isr_Function[IRQ_SYSTICK].para);
     }
     
-    RELAY_CHECK_IN();
-    if(RELAY_CHECK())   //拉闸状态
+    nd_board_relay_feedback_input_enable();
+    if(nd_board_relay_is_off())   //拉闸状态
     {
          if(relay_off_chk < Relay_Ck_Time)  relay_off_chk++;
          relay_on_chk = 0;

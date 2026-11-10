@@ -2304,6 +2304,9 @@
                 <name>$PROJ_DIR$\..\..\..\infra\board\relay.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\board_io.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\infra\board\spi_driver.c</name>
             </file>
             <file>

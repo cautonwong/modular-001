@@ -1,8 +1,8 @@
 #include "kernel/instance.h"
+#include "application/ports/platform.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
 #include "645id_table.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "fr_698.h"
 #include "utils.h"
 #include "infra/kernel/resource_blocks.h"
@@ -69,11 +69,11 @@ void event_out_check(struct instance_t* instance)
     {
         if (0 == mem_compare(tmp, mbase_cb->report_stat_645, 12))
         {
-            PLC_EVENOUT_DIS(); //关闭
+            nd_platform_event_output_set(false); //关闭
         } 
         else
         {
-            PLC_EVENOUT_EN();   //打开 置高  
+            nd_platform_event_output_set(true);   //打开 置高  
         }
     }
 #endif    

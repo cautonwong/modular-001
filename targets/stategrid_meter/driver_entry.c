@@ -4,7 +4,7 @@
 #include "time_link.h"
 #include "uart_driver.h"
 #include "ndvh_rn8209.h"
-#include "infra/board/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/board_io.h"
 #include "application/apps/app_config.h"
 #include "application/apps/display_applications.h"
 #include "application/adapters/dl698/fr_698_esam.h"
@@ -312,7 +312,7 @@ void baud_update(void *CallBackSendPara)
 
 void rs485_send_timeout(void *CallBackSendPara)
 {
-    RS485_RCV_EN();
+    nd_board_rs485_receiver_enable();
     //这里是发送结束最后一个字节后调用的函数，可以在这里判断是否有波特率修改，并调用修改波特率函数，注意该函数是在中断调用，因此要简洁
     baud_update(CallBackSendPara);
 }
@@ -338,19 +338,19 @@ void communication_chlx_init(struct fifo_t* txfifo , struct fifo_t* rxfifo , uin
     {
         case UART_RS4851_CHL:
              chl_init.uart_cfg = (const void*)&Uart_InitType_485;
-             chl_init.mcu_uart_index = UART_RS4851_AT_MCU_UART_INDEX;
+             chl_init.mcu_uart_index = ND_UART_RS4851;
              chl_init.CallBackReceiveTimeOut = rs485_receive_timeout;
              chl_init.CallBackSendTimeOut = rs485_send_timeout; 
              break;
         case UART_IR_CHL:
              chl_init.uart_cfg = (const void*)&Uart_InitType_ir;
-             chl_init.mcu_uart_index = UART_IR_AT_MCU_UART_INDEX;
+             chl_init.mcu_uart_index = ND_UART_IR;
              chl_init.CallBackReceiveTimeOut = ir_receive_timeout;
              chl_init.CallBackSendTimeOut = ir_send_timeout;
             break;
         case UART_MODULE_CHL:
              chl_init.uart_cfg = (const void*)&Uart_InitType_module;
-             chl_init.mcu_uart_index = UART_MODULE_AT_MCU_UART_INDEX;
+             chl_init.mcu_uart_index = ND_UART_MODULE;
              chl_init.CallBackReceiveTimeOut = plc_receive_timeout;
              chl_init.CallBackSendTimeOut = plc_send_timeout;
             break;
@@ -470,7 +470,7 @@ void dev_init(struct instance_t* instance, uint8_t power_mode)
     
     eeprom_dev.dev_driver_ops->dev_initialize(instance, &eeprom_dev);
     
-    DISPLAY_KEY_INPUT();
+    nd_board_key_input_enable();
     
     rn8209_dev.dev_driver_ops->dev_initialize(instance,&rn8209_dev);
     
@@ -715,7 +715,7 @@ void reset_all_channel_baud(struct instance_t* instance)
     mcu_main_frequency_mode(1);
     gpio_configuration_AC();
     
-    RELAY_LED_OPEN();                   //拉闸灯
+    nd_board_relay_led_set(1);                   //拉闸灯
     lcd_init(AC_POWER_ON);
     AllDisplayLCD(instance, pipeline);
     
@@ -1014,7 +1014,7 @@ void gpio_configuration_AC(void)
 
 static uint8_t IOState(void *ptr)
 {
-    if(METER_COVER_GET_DIN() == METER_COVER_OPEN_LEVE)
+    if(nd_board_cover_closed())
     {
         if(meter_cover_cnt < 50)
         {
@@ -1071,13 +1071,13 @@ void IOStateCheck(struct instance_t* instance, struct pipeline_t* pipeline)
     GPIO_InitType GPIO_InitStruct;
     
     
-    METER_COVER_INPUT();
+    nd_board_cover_input_enable();
 
 
     if( instance->ac_power_statue == AC_POWER_OFF ) 
     {
         //开盖
-        if(METER_COVER_GET_DIN() == METER_COVER_OPEN_LEVE)
+        if(nd_board_cover_closed())
         {
             mbase_control_block->CoverOpenS_status = EVENT_RESET;
         }
