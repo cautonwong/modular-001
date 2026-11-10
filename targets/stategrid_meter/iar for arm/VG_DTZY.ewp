@@ -2273,6 +2273,9 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd_dl698.c</name>
             </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\nd_dl645.c</name>
+            </file>
         </group>
         <group>
             <name>drivers</name>

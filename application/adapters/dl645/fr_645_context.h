@@ -6,6 +6,7 @@
 
 #include "kernel/object.h"
 #include "kernel/fifo.h"
+#include "fr_645_message.h"
 
 struct pipeline_t;
 
@@ -51,6 +52,7 @@ struct context_645_t
     //接收和发送都要用的状态
     struct object_t object;//对象标识
     struct pipeline_t *pipeline;//to-be-deleted
+    nd_dl645_send_fn forward;
 };
 
 extern struct context_645_t ctx_msta_rx_from_meter;//rx ctx
@@ -68,5 +70,12 @@ extern struct context_645_t ctx_bt_rx_from_msta;//rx ctx
 extern struct context_645_t ctx_bt_tx_to_msta;
 extern struct context_645_t ctx_msta_proxy_to_bt;
 extern struct context_645_t ctx_proxy;
+
+
+int fr_rx_645_entry(struct instance_t *instance, struct pipeline_t *pipeline,
+                    nd_dl645_msg_t *mesg);
+int fr_gatekeeper_645_server(struct instance_t *instance,
+                             struct pipeline_t *pipeline,
+                             nd_dl645_msg_t *mesg);
 
 #endif

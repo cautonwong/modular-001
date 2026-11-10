@@ -259,6 +259,13 @@ Cross-cutting:
       `context_698_t.send`; the tx pipelines are out of the recipe and their
       input FIFOs are no longer allocated. 148/148 compile and link, 37/37 host
       tests.
+- [x] Unit 12f: dl645 migration. `fr_645_message.h` defines
+      `nd_dl645_msg_t` with the old message header layout, so master cache
+      offsets are unchanged. The 645 adapter has no `message_t`, `send_mesg`
+      or `recv_mesg`; master forwarding uses `context_645_t.forward`.
+      `protocol.dl645` consumes channel-backed FIFOs zero-copy and publishes
+      `ND_EVENT_DL645_FRAME`. It is not wired into the single-phase product,
+      which has no 645 context. 149/149 compile and link, 37/37 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

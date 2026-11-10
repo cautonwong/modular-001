@@ -14,6 +14,7 @@ typedef enum {
     ND_EVENT_KEY,
     ND_EVENT_ALARM,
     ND_EVENT_DL698_FRAME,
+    ND_EVENT_DL645_FRAME,
     ND_EVENT_TOPIC_COUNT
 } nd_event_topic_t;
 
