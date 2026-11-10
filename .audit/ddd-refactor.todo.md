@@ -220,6 +220,13 @@ Cross-cutting:
       adapters no longer include the umbrella. Every new header compiles
       standalone, and `instance_t`/`message_t` layouts match the old header
       byte for byte. 144/144 compile and link, 34/34 host tests.
+- [x] Unit 11c: `kernel_core.h` split. The 450-line core is now a 62-line
+      compatibility bundle over tasklet, rtc, log object, device, environment,
+      ipc globals, serial, work-type, resource-map and flag headers. The packed
+      `recipe_t` layout is preserved. `instance_t`, `message_t`, `tasklet_t`,
+      `rtc_context_t`, `dev_info_t`, `recipe_t` and `irp_t` sizes and key
+      offsets match the original header. 144/144 compile and link, 34/34 host
+      tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -232,9 +239,10 @@ Cross-cutting:
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
   staging with real adapters over the domain. They still include infra/target
   headers directly; the layer check stages those directories for now.
-- Split `kernel_core.h` further into device, tasklet and rtc headers, and
-  migrate the remaining application apps off the legacy `nidavellir.h`
-  compatibility wrapper.
+- Migrate the remaining application apps off the legacy `nidavellir.h`
+  compatibility wrapper and onto the focused kernel headers.
+- Reduce `kernel_core.h` to an explicit include list used only by legacy code,
+  or remove it once the last app includes the focused headers directly.
 - Move the board pin macros in `targets/stategrid_meter/pin_function_def.h`
   into `infra/board/stategrid_meter` and expose them through board ports.
 - Rewrite the remaining local implementations in `fr_report.c` and
