@@ -147,8 +147,8 @@ domain 变体不是复制整套代码，而是组合和参数化。
 新增 SoC：
 
 1. 在 `infra/soc/<soc>/` 放启动文件、寄存器定义、厂商库和 SoC 外设实现。
-2. 实现 `platform`、`gpio`、`uart` 等端口。
-3. 新增一个 target 组合根，选择和绑定这些实现。
+2. 具体实现可以直接 include 寄存器头和厂商库，不抽通用 HAL。需要被共享业务代码使用的能力通过消费者端口进入。
+3. product/target 显式选择这些实现，组合根直接调用具体函数。
 4. 不改 domain 和 application。
 
 新增 board：
@@ -160,10 +160,10 @@ domain 变体不是复制整套代码，而是组合和参数化。
 
 新增 RTOS：
 
-1. 不强制新增通用 RTOS adapter。先在 target 和 infra 里替换调度入口、节拍、休眠和中断投递。
-2. 需要内核对象时直接使用该 RTOS 的 API，不把 `k_*` 或 RTOS 句柄带进 domain 和 application。
-3. platform 端口只暴露语义，不暴露 RTOS 句柄。
-4. 只在出现两个以上真实 RTOS target 且重复代码足够大时，再按实际调用面抽 adapter。
+1. product/target 显式选择具体 RTOS 并直接 include 它的头。不新增通用 RTOS adapter。
+2. 需要内核对象时直接使用该 RTOS 的 API，不把 `k_*` 或 RTOS 句柄带进 domain、application 和共享组件。
+3. `infra/rtos/<rtos>` 可以存放具体实现，但不是共享抽象层，只被对应 product 选中。
+4. 换 RTOS 时复制 product target 和构建配置，改具体依赖。不做 adapter。前提是共享 application/domain 不 include 具体 RTOS 头。
 
 新增 domain 或协议：
 
@@ -205,7 +205,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - domain 和 application 的 include 图里没有 `infra/soc`、`infra/board`、`infra/rtos`、`targets`，也没有 Zephyr、devicetree 或 `CONFIG_*` 平台宏。
 - 新增一个 SoC 只新增 `infra/soc/<soc>` 和对应 board 实现，不改 domain 和 application。
 - 新增一个 board 只新增 `infra/board/<board>`、devicetree overlay 和 target 配置，不改 SoC 和上层。
-- 新增一个 RTOS 只改 infra 和 target，不改 domain、application 和协议适配器。不强制新增通用 adapter。
+- 新增一个 RTOS 复制 product target 和构建配置，改具体依赖。共享 domain、application 和协议适配器不改。不做通用 adapter。
 - Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、调度入口和构建文件。
 - 新增一个 domain profile 不改变已有 profile 的持久化和上报行为。
 - 旧持久化切片、事件记录和冻结记录的字节回归测试持续通过。

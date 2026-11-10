@@ -58,6 +58,8 @@ void product_init(void)
 - host 测试链接假的 board 实现文件，不引入函数表。
 - 如果将来真的出现同一 board 服务多个产品，优先编译期复用加不同 target 配置，而不是运行期切换。运行期接口只在确实需要热切换时再引入。
 
+SoC 同理。product/target 显式选择 `infra/soc/<soc>`。SoC 实现文件可以直接 include 寄存器头、厂商库和启动代码。不抽通用 HAL，也不做运行期 SoC 探测。domain、application 和共享组件不 include SoC 头。
+
 ## 3. 应用端口与 board
 
 应用层需要背光、继电器、表盖、按键这类能力时，声明自己的端口。
@@ -116,21 +118,23 @@ Zephyr board 实现只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成�
 
 ## 5. RTOS 选择
 
-这一层不做通用 RTOS adapter。
+这一层不做通用 RTOS adapter，也不做 `nd_rtos_*` 抽象。
 
-当前只有一套实际运行的调度器，`nidavellir` 的 tasklet、定时器和主循环。没有第二个 RTOS target 需要同时维护。现在抽 `nd_thread_create`、`nd_mutex_lock`、`nd_msgq_send` 这类接口，只是把未来可能用到的 API 先猜一遍，成本高，收益为零。
+具体 RTOS 的选择和绑定只在 product/target。一个 product 选定一个 RTOS 后就不换。product 的 target 文件可以直接 include 具体 RTOS 头，直接调用具体 API。这是有意的显式依赖。
 
-Zephyr 自己有完整的内核对象和设备模型。再包一层只会增加间接，而且很容易把 `k_*` 语义压扁成不够用的抽象。
+当前只有一套实际运行的调度器，`nidavellir` 的 tasklet、定时器和主循环。Zephyr 有自己的内核对象和设备模型。现在抽一层通用接口，等于先把未来 API 猜一遍，成本高，收益为零。
 
 规则。
 
-- RTOS 调用只出现在 infra 和 target，不进入 domain、application 和协议适配器。
-- 当前 baremetal 目标继续直接使用 `nidavellir`。
+- product/target 是唯一选择和绑定具体 RTOS 的地方。target 可以显式 include `nidavellir` 或 Zephyr 头。
+- `infra/rtos/<rtos>` 可以作为具体实现的存放目录，但它不是共享抽象层，也不暴露通用句柄。只有被该 product 的 target 选中时才参与构建。
+- domain、application 和共享组件不 include 具体 RTOS 头。共享组件需要定时、互斥、队列时，由 target 传回调或绑定消费者端口。
+- 当前 baremetal target 继续直接使用 `nidavellir`。
 - Zephyr target 如果真的落地，优先把现有主循环放进一个 Zephyr 线程，只替换节拍、休眠、中断投递这些入口。需要内核对象时，在 Zephyr target 或对应 infra 模块里直接调用 `k_*`。
-- 只有出现两个以上真实 RTOS target，并且重复代码已经大到值得收口时，再按实际调用面抽 adapter。抽的时候以真实代码为准，不提前设计。
+- 某个 product 要换 RTOS 时，复制该 product 的 target 和构建配置，改具体依赖即可。不做 adapter。这个做法便宜的前提是共享 application/domain 里没有具体 RTOS 头；所以规则是先把 RTOS 依赖关在 target 里。
 - 中断里只做投递，不在中断里跑领域逻辑。这条约束与 RTOS 无关，现在就要遵守。
 
-这样做放弃了“一份代码零改动换 RTOS”的说法，但保留了一个更重要的约束，domain 和 application 不依赖任何 RTOS 头。真正换 RTOS 时，改动范围限定在 infra 和 target。
+当前遗留代码里，`application/apps` 还有不少 `ndv_timer`、`send_mesg` 这类调用。这是 staging 债。按新规则，它们离开 staging 前要改成 target 注入的回调或消费者端口。新代码不再引入这类依赖。
 
 ## 6. 构建与产品选择
 
@@ -144,6 +148,10 @@ board: stategrid_meter
 rtos: baremetal
 ```
 
+产品要换 SoC、board 或 RTOS 时，复制 `targets/<product>` 和构建配置，改具体的 include、源文件列表和初始化代码。复制 product 是预期的分叉方式，不需要在共享代码里加适配层。
+
+这个分叉便宜的前提是 domain、application 和共享组件不 include 具体平台头。只要它们保持干净，换平台只需要改 target 和对应 infra 实现。
+
 Zephyr 产品另建组合根。
 
 ```
@@ -156,6 +164,7 @@ targets/<product>/zephyr/
 
 规则。
 
+- `product.yaml` 和 target 是唯一命名 `soc + board + rtos` 组合的地方。具体实现直接编译进该 product，不做运行期选择，也不做通用平台适配层。
 - Zephyr 工程用 `find_package(Zephyr)` 和 `zephyr_library()` 组织组件。
 - 一份产品可以同时保留 IAR 和 Zephyr 构建，业务源码共用。
 - host 测试只编译 domain、application 和纯 infra，链接假 board 实现。不需要假 RTOS。
@@ -165,7 +174,7 @@ targets/<product>/zephyr/
 
 1. ~~保持 `board_io` 的 board 专用身份，不拆通用 board 接口。把 IIC、SPI、UART 的线级函数从公开头移到 board 驱动私有头。~~ 已完成，线级操作在 `*_pins` 私有模块。
 2. 给应用和领域需要的共享能力补消费者端口，target 直接调用 board 函数实现这些端口。背光、继电器反馈和计量输入已经落地，继续按真实消费者补。
-3. 不做通用 RTOS adapter。Zephyr target 先把现有主循环放进一个 Zephyr 线程，只替换节拍、休眠和中断投递入口。
+3. 不做通用 RTOS adapter。Zephyr 版本复制 product target，改构建和依赖，先把现有主循环放进一个 Zephyr 线程，只替换节拍、休眠和中断投递入口。
 4. 为一块 Zephyr 支持的板做最小 board 实现和产品骨架，只跑背光和秒节拍，证明构建期替换可行。
 5. 把 UART、I2C、SPI、ADC 驱动逐个换成 Zephyr 设备实现。
 6. 增加主机假 board 实现，给应用端口补测试。RTOS 侧只测纯 domain/application，不需要假 RTOS。
@@ -176,7 +185,7 @@ targets/<product>/zephyr/
 - 不存在运行期 board 函数表，也不存在全局 board 绑定。
 - 当前每个 target 链接一份 board 实现。新增 board 只新增 `infra/board/<board>`、board 实现和 target 绑定，不改 domain 和 application。board 源文件可以在多个产品间复用，但每个产品显式选择自己的实现。
 - 新增 SoC 只新增 `infra/soc/<soc>` 和该 SoC 的 board 实现，不改上层。
-- 新增 RTOS 只改 infra 和 target，不改 domain、application 和协议适配器。不强制新增通用 RTOS adapter。
+- 新增 RTOS 复制 product target 和构建配置，改具体依赖。共享 domain、application 和协议适配器不改。不做通用 RTOS adapter。
 - domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`infra/board`、`infra/rtos` 或 `targets`，也没有 `CONFIG_*` 平台宏。
 - Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、调度入口和构建文件。
 - host 测试可以在没有板子和 RTOS 的情况下运行全部业务规则。
@@ -188,5 +197,6 @@ targets/<product>/zephyr/
 - 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
 - `nidavellir` 仍是实际调度器。这是有意保留的，不计划先抽通用 RTOS adapter。
+- `application/apps` 里还有约 50 个文件直接调用 `ndv_timer`、`send_mesg` 或 tasklet。它们还没有遵守“RTOS 选择只在 target”的规则，离开 staging 时要逐个收口。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。
 - 还没有主机假 board 实现。

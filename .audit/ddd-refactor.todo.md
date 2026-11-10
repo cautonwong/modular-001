@@ -381,9 +381,10 @@ Cross-cutting:
 - Keep the semantic `board_io` API small. Add consumer ports only when an
   application or domain module needs a capability; kernel and target code can
   call `board_io` directly.
-- Do not add a generic RTOS adapter now. When a Zephyr target is real, port
-  the scheduler entry, tick, sleep and interrupt delivery in that target and
-  infra, and keep domain/application free of Zephyr headers.
+- Do not add a generic RTOS adapter. A product that changes RTOS copies its
+  target and build configuration and changes the concrete dependency. The
+  copying stays cheap only while domain/application keep Zephyr and other
+  RTOS headers out.
 - Add a fake board implementation for host tests. A fake RTOS is not needed
   while domain and application stay scheduler-free.
 - Rewrite the remaining local implementations in `fr_report.c` and
