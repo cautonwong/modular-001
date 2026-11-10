@@ -273,6 +273,13 @@ Cross-cutting:
       `application_context_name.c` is deleted. DLMS is still not in a product
       build. `docs/buffer-strategy.md` records the decision not to use lwIP
       pbuf as the internal protocol buffer.
+- [x] Unit 12h: layered buffer component. `components/core/buf` defines
+      `nd_frame`, `nd_block` and `nd_cursor` for link-frame chains and
+      application blocks. Cursors read and skip across frames without
+      linearizing; `nd_block_copy` is the explicit contiguous path. 7 host
+      tests. The strategy document now distinguishes transport, link and
+      application buffers and keeps pbuf as an optional IP-side backend.
+      150/150 compile and link, 38/38 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

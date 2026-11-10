@@ -30,6 +30,7 @@ target_include_directories(blade_domain PUBLIC ${BLADE_ROOT})
 
 add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/bus/nd_bus.c
+    ${BLADE_ROOT}/components/core/buf/nd_buf.c
     ${BLADE_ROOT}/components/services/channel/nd_channel.c
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})

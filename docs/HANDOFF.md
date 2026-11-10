@@ -207,6 +207,7 @@ infra 实现这些端口。target 在组合根里注入。
 36. 移除 698 对 `message_t` 的依赖：新增 `fr_698_message.h`，定义 698 私有的 `nd_dl698_msg_t`，dl698 所有收发、处理和回调签名改用它，源码里不再出现 `message_t`、`send_mesg`、`recv_mesg`。主动上报改为通过 `context_698_t.send` 直接调用 `nd_dl698_send`，tx pipeline 从 recipe 删除，`pl_tx->in_queue` 不再分配。rx pipeline 只保留 context 和 FIFO 供上下文查找，内核循环通过无 filter 判断跳过。148/148 编译链接通过，37/37 主机测试通过。
 37. 迁移 dl645：新增 `fr_645_message.h`，定义 `nd_dl645_msg_t`，布局与旧 `message_t` 头部一致，保证 master 路径写入 `instance->cache` 的偏移不变。dl645 源码不再出现 `message_t`、`send_mesg`、`recv_mesg`；master 转发改为 `context_645_t.forward` 回调，tx 入口不再从 FIFO 读消息。新增 `components/protocol/dl645/nd_dl645.{h,c}`，用 `nd_channel` 零拷贝访问现有 FIFO，轮询 `fr_rx_645_entry` 和 `fr_gatekeeper_645_server`，收到完整帧时发布 `ND_EVENT_DL645_FRAME`。645 组件暂未接入选定的单相产品，因为该产品的 recipe 没有 645 context；645 产品实例化组件即可。149/149 编译链接通过，37/37 主机测试通过。
 38. 迁移 dlms：新增 `fr_dlms_message.h`，定义只含 len/ctrl 的 `nd_dlms_msg_t`，`pkg_dlms.c` 和 `user_information.c` 不再出现 `message_t`。修正 DLMS 的 include 路径、内部声明和 `fifoBuf_putByte/putData` 调用，补上安全上下文 extern，删除未在 IAR 和 vcxproj 中使用、且与 `pkg_dlms.c` 重复的 `application_context_name.c`。两个 DLMS 源文件现在可以单独通过语法检查，但 DLMS 仍不在产品构建里，暂无运行时接线。缓冲策略写入 `docs/buffer-strategy.md`：当前不引入 lwIP pbuf 作为协议内部缓冲，IP 产品再把 lwIP 作为 infra 传输组件接入。
+39. 多层协议缓冲组件：新增 `components/core/buf/nd_buf.{h,c}`，提供 `nd_frame`、`nd_block`、`nd_cursor`。帧可以引用现有缓冲并带 release 回调，块由多帧链接而成，游标支持跨帧读取和跳过，只有显式 `nd_block_copy` 才线性化。7 个 host 测试覆盖跨帧读、跳过、容量截断、释放和非法链入。当前 150/150 编译链接通过，38/38 主机测试通过。协议解析器尚未切换到该组件，698/DLMS 的分段重组仍复制到固定数组。
 
 ## 7. 未完成与下一步
 

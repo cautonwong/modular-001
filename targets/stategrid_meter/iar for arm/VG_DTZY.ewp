@@ -2268,6 +2268,9 @@
                 <name>$PROJ_DIR$\..\..\..\components\core\bus\nd_bus.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\components\core\buf\nd_buf.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\components\services\channel\nd_channel.c</name>
             </file>
             <file>
