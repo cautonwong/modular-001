@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Compile domain and application for Cortex-M0 to keep them free of host libc.
-# application/upgrade is skipped until its legacy nidavellir.h dependency is
-# replaced; the legacy baseline still compiles it.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,8 +11,6 @@ skipped=(
     "$root/domain/freeze/legacy"
     "$root/domain/load_control/legacy"
     "$root/domain/display/legacy"
-    "$root/application/apps"
-    "$root/application/upgrade"
     "$root/application/adapters"
 )
 

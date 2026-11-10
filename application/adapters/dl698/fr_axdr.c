@@ -1,5 +1,5 @@
 #include "kernel/instance.h"
-#include "application/apps/app_resource_tool/resource_tool.h"
+#include "application/apps/resource_access.h"
 #include "fr_698.h"
 #include "application/ports/platform.h"
 #include "domain/events/legacy/gs_record.h"

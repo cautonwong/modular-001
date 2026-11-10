@@ -1,6 +1,0 @@
-name: application.upgrade
-version: 0.1.0
-layer: application
-paths: [application/upgrade]
-dependencies: []
-legacy: true

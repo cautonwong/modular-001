@@ -25,10 +25,10 @@ includes=(
     -I "$root/domain/freeze/legacy"
     -I "$root/domain/load_control/legacy"
     -I "$root/domain/display/legacy"
-    -I "$root/application/apps/app_resource_tool"
-    -I "$root/application/apps/app_645_server"
-    -I "$root/application/apps/app_698_server"
-    -I "$root/application/apps/app_meter_base"
+    -I "$root/targets/stategrid_meter/tools/app_resource_tool"
+    -I "$root/targets/stategrid_meter/apps/legacy/app_645_server"
+    -I "$root/targets/stategrid_meter/apps/legacy/app_698_server"
+    -I "$root/targets/stategrid_meter/apps"
 )
 # -fpermissive keeps GCC 14 from promoting the old code's implicit
 # declarations to errors; GCC 10 only warned.
@@ -43,7 +43,7 @@ files=(
     domain/tariff/legacy/touFee.c
     domain/load_control/legacy/relay_control.c
     domain/metering/legacy/runstatus.c
-    application/apps/app_resource_tool/resource_tool.c
+    targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
     targets/stategrid_meter/apps/app_meter_base_entry.c
     targets/stategrid_meter/metering_energy_adapter.c
     targets/stategrid_meter/relay_control_adapter.c

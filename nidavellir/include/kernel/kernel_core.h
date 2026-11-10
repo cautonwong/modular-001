@@ -48,7 +48,6 @@
 #include "infra/kernel/resource_blocks.h"
 #include "infra/kernel/key_config.h"
 #ifndef WIN32
-#include "resource_tool.h"
 #endif
 
 /*

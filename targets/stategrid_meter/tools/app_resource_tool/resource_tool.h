@@ -1,5 +1,6 @@
 ﻿#ifndef __RESOURCE_TOOL_H__
 #define __RESOURCE_TOOL_H__
+#include <stdint.h>
 
 //内存管理的对齐
 #define RES_ALIGN_TYPE  uint32_t

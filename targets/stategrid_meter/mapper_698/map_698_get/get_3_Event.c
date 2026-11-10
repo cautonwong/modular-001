@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/apps/resource_access.h"
 #include "fr_698.h"
 #include "gs_record.h"
 #include "cpu_surport.h"
