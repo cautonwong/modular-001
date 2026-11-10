@@ -2,6 +2,8 @@
 
 状态：2026-11-10 草案。
 
+本文只覆盖平台可移植性，包括 SoC、board、RTOS 和 domain profile。整体组件化 monorepo 设计，包括水表、燃气表、通信模块和协议组件，见 `docs/monorepo.md`。两者冲突时以 `docs/monorepo.md` 为准。
+
 目标是一套核心代码支持多种产品组合：
 
 - 不同 SoC，例如当前 v85xxp，后续其它计量 MCU。

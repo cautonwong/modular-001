@@ -97,7 +97,7 @@ codec 不覆盖它们。<br>
 
 ## 2.3 可移植性
 
-顶层设计见 `docs/portability.md`。核心约定：
+整体组件化 monorepo 设计见 `docs/monorepo.md`，平台可移植性细节见 `docs/portability.md`。核心约定：
 
 - 产品 = domain profile + protocol adapters + platform(soc + board + rtos)。
 - 平台差异放在 `infra/soc/<soc>`、`infra/board/<board>`、`infra/rtos/<rtos>`。

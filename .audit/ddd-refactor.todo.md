@@ -227,6 +227,12 @@ Cross-cutting:
       `rtc_context_t`, `dev_info_t`, `recipe_t` and `irp_t` sizes and key
       offsets match the original header. 144/144 compile and link, 34/34 host
       tests.
+- [x] Unit 12a: monorepo architecture. `docs/monorepo.md` defines the
+      component model, product matrix (electricity, water, gas, PLC and RF
+      modules), protocol convergence, and the replacement of
+      pipeline/filter/message with a typed event bus, channel ports and direct
+      use-case interfaces. The existing domain modules are recorded as
+      component candidates, not finished components.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
