@@ -1,6 +1,10 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "port.h"
 
 uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t *len)
 {

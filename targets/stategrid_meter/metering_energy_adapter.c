@@ -1,10 +1,10 @@
 #include "targets/stategrid_meter/metering_energy_adapter.h"
 
 #include "nidavellir.h"
-#include "applications.h"
 
 #include "domain/metering/metering.h"
 #include "infra/memory/arena.h"
+#include "kernel/legacy_control_block.h"
 
 /* shortcut: one energy book per firmware. Move it into the target composition
  * root when the target owns instance state. */

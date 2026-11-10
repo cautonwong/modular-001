@@ -1,11 +1,12 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "pin_function_def.h"
-#include "cpu_surport.h"
 #include "lib_clk.h"
 #include "lib_uart.h"
 #include "fr_645_report.h"
+#include "cpu_surport.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 extern uint8_t DEVICE_ERR;
 extern void report_3320list_add(struct instance_t* instance,uint32_t oad);

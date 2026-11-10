@@ -1,6 +1,8 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "targets/stategrid_meter/relay_control_adapter.h"
+#include "domain/load_control/legacy/load_control_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 /* Relay check counters are advanced by the GPIO interrupt handler. */
 uint16_t relay_off_chk, relay_on_chk;

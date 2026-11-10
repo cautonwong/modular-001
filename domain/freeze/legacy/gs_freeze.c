@@ -1,11 +1,18 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "gs_record.h"
 #include "fr_698.h"
 #include "lib_ana.h"
 #include "domain/freeze/schedule.h"
 #include "domain/freeze/backfill.h"
 #include "domain/freeze/sequence.h"
+#include "application/apps/app_config.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/freeze/legacy/freeze_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
 
 static void freeze_stored_datetime(const uint8_t* p, nd_datetime_t* out)

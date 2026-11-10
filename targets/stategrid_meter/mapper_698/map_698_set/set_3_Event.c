@@ -1,7 +1,12 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "fr_645_report.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/freeze/legacy/freeze_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 
 // 设置事件上报标识或上报方式   mode  0: 上报标识      1:上报方式 (无tag)
 int set_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t value, uint8_t mode)

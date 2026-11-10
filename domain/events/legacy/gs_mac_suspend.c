@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "applications.h"
+#include "kernel/legacy_control_block.h"
 
 void mac_err_cnt_add(struct instance_t* instance)
 {

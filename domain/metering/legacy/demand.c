@@ -8,7 +8,9 @@
  */
 
 #include "nidavellir.h"
-#include "applications.h"
+#include "cpu_surport.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "kernel/legacy_control_block.h"
 
 //每秒执行
 uint8_t scond_execute_for_demand(struct mbase_control_block_t* mbase_block)

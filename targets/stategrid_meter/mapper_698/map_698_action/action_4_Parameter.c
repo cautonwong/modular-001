@@ -1,8 +1,11 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #ifndef WIN32
 #include "gs_record.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 #endif // !WIN32
 
 

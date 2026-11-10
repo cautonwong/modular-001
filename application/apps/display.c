@@ -1,9 +1,14 @@
 #include "target.h"
 #include "string.h"
 #include "nidavellir.h"
-#include "applications.h"
 #include "pin_function_def.h"
 #include "lib_conf.h"
+#include "cpu_surport.h"
+#include "application/apps/display_applications.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "kernel/legacy_control_block.h"
 
 extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize);
 

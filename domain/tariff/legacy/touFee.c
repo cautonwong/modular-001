@@ -1,10 +1,14 @@
 
 #include "nidavellir.h"
-#include "applications.h"
 #include "fr_698.h"
 #include "time_link.h"
 #include "gs_record.h"
 #include "targets/stategrid_meter/tariff_lookup.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 //dependencies
     //1.user define
     //2.mesg[秒]

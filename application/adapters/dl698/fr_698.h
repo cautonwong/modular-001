@@ -475,4 +475,7 @@ extern int MeterWr_obj_list_clear(struct instance_t* instance, struct pipeline_t
 extern uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI);
 extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize);
 extern int check_record_table_oad__support(struct instance_t* instance, uint32_t oad);
+int fr_handle_disconnect_all_channel(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index);
+int fr_handle_disconnect2(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index, uint8_t channel);
+int check_oad(uint32_t oad);
 #endif //__FR_698_H__

@@ -1,7 +1,11 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 #include "ndvh_rn8209.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 extern unsigned char GetCommTable( unsigned long ID );
 struct factor_adj_meter_t factory3;

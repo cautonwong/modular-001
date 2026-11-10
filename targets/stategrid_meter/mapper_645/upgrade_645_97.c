@@ -1,6 +1,8 @@
-#include "applications.h"
 #include "upgrade_645_97.h"
 #include "target.h"
+#include "domain/events/legacy/gs_record.h"
+#include "kernel/legacy_control_block.h"
+#include "port.h"
 
 //待调整     函数名替换
 

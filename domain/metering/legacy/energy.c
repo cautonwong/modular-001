@@ -1,6 +1,5 @@
 
 #include "nidavellir.h"
-#include "applications.h"
 
 
 #define Max_tou_fee 12
@@ -10,6 +9,9 @@
 #define  ADD_NEG    0x20
 #define  DEC_NEG    0x10
 #include "targets/stategrid_meter/metering_energy_adapter.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 static uint32_t ec_pluse_cnt = 0;
 

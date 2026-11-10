@@ -1,7 +1,10 @@
-﻿#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "fr_698_esam.h"
+#include "cpu_surport.h"
+#include "application/adapters/dl698/fr_698_esam.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);

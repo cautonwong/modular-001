@@ -1,10 +1,12 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 #include "gs_record.h"
 #include "fr_axdr.h"
 #include "fr_698.h"
 #include "ctl_03_SafeAuthen.h"
+#include "application/adapters/dl698/fr_698_esam.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 
 

@@ -25,5 +25,19 @@ int64_t Get_Active_Energy_TABC(struct mbase_control_block_t *mbase_cb,
                                uint8_t pn);
 void Energy_clr(struct instance_t *instance);
 void Meter_Run_State(struct instance_t *instance, struct pipeline_t *pipeline);
+uint8_t scond_execute_for_demand(struct mbase_control_block_t *mbase_block);
+uint8_t minute_execute_for_demand(struct mbase_control_block_t *mbase_block);
+int8_t add_demand_action(struct mbase_control_block_t *mbase_block,
+                         uint32_t *import, uint32_t output, uint8_t max_slide,
+                         uint8_t mode);
+
+#define MAX_VOLTAGE 4000
+#define MIN_VOLTAGE 500
+#define UN_VOLTAGE 2200
+#define MAX_CURRENT 120000
+#define MIN_CURRENT 17
+#define AS_Un 2200
+#define AS_Ib 5000
+#define AS_P 11000
 
 #endif

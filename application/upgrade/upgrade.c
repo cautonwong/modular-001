@@ -1,5 +1,5 @@
-#include "applications.h"
 #include "nidavellir.h"
+#include "kernel/legacy_control_block.h"
 
 //测试某位是否为1
 #define	TEST_BIT_BYTE(a,x)	((a)[(x)/8] & (1<<((x)%8)))

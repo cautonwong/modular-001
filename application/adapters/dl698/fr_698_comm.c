@@ -1,7 +1,8 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "fr_axdr.h"
 #include "fr_698.h"
+#include "application/adapters/dl698/fr_698.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 
 
 #ifdef WIN32_U_TEST

@@ -1,7 +1,11 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "gs_record.h"
+#include "application/adapters/dl698/fr_698.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/freeze/legacy/freeze_applications.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 
 
 int freeze_add_one_capture(struct instance_t* instance, uint32_t oad, uint8_t* buf, uint8_t* dar)

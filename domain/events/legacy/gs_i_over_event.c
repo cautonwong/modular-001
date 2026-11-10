@@ -1,7 +1,8 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "gs_record.h"
 #include "domain/events/over_current.h"
+#include "domain/events/legacy/events_applications.h"
+#include "kernel/legacy_control_block.h"
 
 // 上电运行期间 每秒的调用
 // 过流事件 判断:  返回1:记录发生                0:不记录        -1:记录结束

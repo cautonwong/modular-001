@@ -1,4 +1,5 @@
 #ifndef __PIN_H__
+#include "type_def.h"
 #define __PIN_H__
 
 

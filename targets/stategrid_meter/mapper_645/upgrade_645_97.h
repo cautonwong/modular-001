@@ -1,4 +1,5 @@
 #ifndef __UPGRADE_645_97__H_
+#include "type_def.h"
 #define  __UPGRADE_645_97__H_
 
 #include "nidavellir.h"

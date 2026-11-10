@@ -1,6 +1,9 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 
 typedef struct 
 {

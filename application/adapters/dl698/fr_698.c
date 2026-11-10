@@ -1,6 +1,6 @@
-﻿#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "kernel/legacy_control_block.h"
 
 extern int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
 extern int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);

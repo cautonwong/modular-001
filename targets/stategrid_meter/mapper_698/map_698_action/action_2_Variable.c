@@ -1,9 +1,9 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #ifndef WIN32
 #include "gs_record.h"
 #include "fr_645_report.h"
+#include "kernel/legacy_control_block.h"
 #endif // !WIN32
 
 

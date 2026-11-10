@@ -1,8 +1,11 @@
-﻿#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
+#include "cpu_surport.h"
+#include "application/adapters/dl698/fr_698_esam.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 enum verification_choice_e
 {

@@ -191,15 +191,15 @@ infra 实现这些端口。target 在组合根里注入。
 20. `applications.h` 第一次拆分：35 个函数声明移到 metering、tariff、load control、freeze、events、display 六个上下文头文件；单体 `mbase_control_block_t` 移到 `nidavellir/include/kernel/legacy_control_block.h`。伞头从 708 行降到 282 行，`tools/legacy_probe.c` 的持久化偏移不变。
 21. 内核解耦：`nidavellir.h` 不再 include `applications.h`。资源块 ID、设备枚举、继电器反馈阈值和按键延时宏移到 `infra/kernel/resource_blocks.h`、`infra/board/relay_config.h`、`infra/kernel/key_config.h`。44 个 application/target 调用方改为显式 include `applications.h`，137/137 编译链接通过。
 22. 记录组迁移：`applications.h` 里的记录结构体、枚举和 13 个函数声明移到 `domain/events/legacy/gs_record.h`，头文件补齐 `stdint.h` 和前置声明。伞头从 282 行降到 213 行。
+23. 删除 `applications.h`：77 个 include 点改为具体 owner 头。剩余声明分别归入 `app_config.h`、`app_entry.h`、`driver_entry.h`、`mapper_698/resource_map.h`、`fr_698_esam.h`、`v85xxp_system.h`、`devices.h`、`ctl_other.h`。`pin_function_def.h` 补 `type_def.h`，修复 `BIT` 未定义。`check_layers.py` 明确把 `application/adapters` 和 `application/upgrade` 列为 staging。伞头已从仓库删除，137/137 编译链接通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续收尾 `applications.h`：记录组已经迁到 `gs_record.h`。下一步把协议/ESAM 组迁到 `application/adapters` 和 `infra/security`，把板级/显示组迁到对应头，然后删除伞头。
-2. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
-3. 清理根目录失效的 solution 文件。
-4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
+1. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。它们现在仍是 staging，适配器直接 include infra/targets 头。
+2. 清理根目录失效的 solution 文件。
+3. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
 
 ## 8. 已知问题与风险
 
@@ -217,7 +217,7 @@ infra 实现这些端口。target 在组合根里注入。
 8. `domain/tariff/legacy/touFee.c` 现在从 legacy 暂存区 include `targets/stategrid_meter/tariff_lookup.h`，是阶段性反向依赖；调用方迁出 legacy 后删除。费率表和负荷控制状态都是文件级静态单实例，target 有组合根后再改为实例持有。
 9. `relay_control_adapter.c` 和 `relay_control.c` 通过静态状态持有 `load_control_state_t`，并用 `infra/memory/arena` 分配。`metering_energy_adapter.c` 用同样的方式持有 `metering_state_t`。多实例产品必须先改成组合根持有。
 10. 电能迁移后旧数组仍是持久化镜像：每次累加先导入、再累加、再导出。校验和、双备份和停电保存仍由旧代码处理。后续可以把这些也搬到 target 持久化适配器里。
-11. `nidavellir.h` 已不再 include `applications.h`，但 infra 仍有几处直接 include `port.h` 和 `kernel/legacy_control_block.h`：`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c`。层检查看不到这些字面路径，但依赖还在。下一步用端口/访问器替换，或者把这些硬件参数 ID 移到 infra 配置头。
+11. `applications.h` 已删除，`nidavellir.h` 也不再 include 它。剩余耦合：adapters 仍是 staging，直接 include infra/targets 头；infra 的 `ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c` 仍读 `port.h` 和 `kernel/legacy_control_block.h`。层检查对前两条用 staging 跳过，最后一条靠字面路径没有层前缀而不报。
 
 ## 9. 死文件清单
 

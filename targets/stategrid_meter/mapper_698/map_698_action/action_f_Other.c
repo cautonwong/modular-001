@@ -1,6 +1,12 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "application/apps/display_applications.h"
+#include "application/adapters/dl698/fr_698.h"
+#include "application/adapters/dl698/fr_698_esam.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 #define PROGRAMEND1	0x03FFFF	//程序空间1结束地址
 #define PROGRAMPROZ	0x03FFFF//0x03F800	//程序保护区起始地址

@@ -1,5 +1,4 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "resource_tool.h"
 #include "target.h"
 #include "lib_clk.h"
@@ -8,6 +7,21 @@
 #include "gs_record.h"
 #include "pin_function_def.h"
 #include "utils.h"
+#include "cpu_surport.h"
+#include "application/apps/app_config.h"
+#include "application/apps/app_entry.h"
+#include "application/apps/display_applications.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/freeze/legacy/freeze_applications.h"
+#include "domain/load_control/legacy/load_control_applications.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/board/relay_config.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/driver_entry.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 extern int16_t Check_para_Pro(struct instance_t* instance);
 extern void Poffset_adj_oneself(struct instance_t* instance);
 //#define     P_BACKLIGHT_ON      GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT |= 0x10; //推挽输出高

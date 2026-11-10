@@ -13,8 +13,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
+#include "kernel/legacy_control_block.h"
 
-#include "applications.h"
 
 #define PRINT_OFFSET(field) \
     printf("%-40s %5zu\n", #field, offsetof(struct mbase_control_block_t, field))

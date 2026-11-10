@@ -1,6 +1,13 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "resource_tool.h"
+#include "cpu_surport.h"
+#include "application/apps/app_entry.h"
+#include "infra/board/devices.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/driver_entry.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "time_link.h"
 
 
 extern int CSTACK$$Base;            /* symbol created by the IAR linker */

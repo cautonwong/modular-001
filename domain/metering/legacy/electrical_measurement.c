@@ -1,10 +1,13 @@
 
 #include "nidavellir.h"
-#include "applications.h"
 #include <math.h>
 #include "ndvh_rn8209.h"
-#include "cpu_surport.h"
 #include "pin_function_def.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 
 extern const struct dev_info_t rn8209_dev;

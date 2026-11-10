@@ -1,10 +1,13 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 #include "port.h"
 #include "utils.h"
 #include "gs_record.h"
 #include "fr_645_report.h"
+#include "cpu_surport.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 typedef uint8_t (*data_check_fun)(struct instance_t* instance, uint32_t addr, uint8_t *, uint8_t *);
 extern uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len);

@@ -1,8 +1,10 @@
 #include "nidavellir.h"
 #include "pipeline.h"
-#include "applications.h"
 #include "port.h"
 #include "pin_function_def.h"
+#include "application/apps/app_config.h"
+#include "application/apps/display_applications.h"
+#include "kernel/legacy_control_block.h"
 
 struct alarm_t
 {

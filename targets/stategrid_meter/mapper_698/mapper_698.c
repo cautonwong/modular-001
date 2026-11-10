@@ -1,9 +1,17 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "fr_645_report.h"
 #include "gs_record.h"
 #include "pin_function_def.h"
+#include "application/apps/app_config.h"
+#include "application/adapters/dl698/fr_698.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/freeze/legacy/freeze_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/driver_entry.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 //参数初始化  
 extern const uint8_t  init_MinuteFreeze_oad[];
 extern const uint8_t  init_HourFreeze_oad[];

@@ -1,9 +1,12 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "gs_record.h"
 #include "645id_table.h"
 #include "fr_645_report.h"
 #include "utils.h"
+#include "cpu_surport.h"
+#include "application/adapters/dl645/ctl_other.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 
 extern signed char ft_adj_set_meter(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);

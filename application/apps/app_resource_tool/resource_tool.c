@@ -1,6 +1,7 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "resource_tool.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b
 

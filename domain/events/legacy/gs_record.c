@@ -1,9 +1,15 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "gs_record.h"
 #include "fr_698.h"
 #include "resource_tool.h"
 #include "fr_645_report.h"
+#include "cpu_surport.h"
+#include "application/apps/app_config.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 #define U32toBufLSB(x)  ((uint8_t)(x)), ((uint8_t)(x>>8)), ((uint8_t)(x>>16)), ((uint8_t)(x>>24))
 #define U32toBufMSB(x)  ((uint8_t)(x>>24)),((uint8_t)(x>>16)), ((uint8_t)(x>>8)), ((uint8_t)(x))

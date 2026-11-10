@@ -1,10 +1,14 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 #include "gs_record.h"
 #include "fr_axdr.h"
 #include "fr_698.h"
 #include "ctl_11_record.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/gs_record.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "kernel/legacy_control_block.h"
 
 
 

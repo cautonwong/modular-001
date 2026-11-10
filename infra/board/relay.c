@@ -1,5 +1,4 @@
 
-#include "cpu_surport.h"
 #include "nidavellir.h"
 #include "type_def.h"
 #include "pin_function_def.h"

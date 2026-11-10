@@ -29,6 +29,8 @@ STAGING = (
     os.path.join("domain", "load_control", "legacy"),
     os.path.join("domain", "display", "legacy"),
     os.path.join("application", "apps"),
+    os.path.join("application", "adapters"),
+    os.path.join("application", "upgrade"),
 )
 
 

@@ -1,7 +1,11 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "gs_record.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/gs_record.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/mapper_698/resource_map.h"
 
 //extern uint8_t read_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t mode);
 

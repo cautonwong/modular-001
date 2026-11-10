@@ -2,8 +2,11 @@
 #include <stddef.h>
 #include <setjmp.h>
 #include "cmocka.h"
-#include "applications.h"
 #include "resource_tool.h"
+#include "cpu_surport.h"
+#include "infra/board/devices.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 int generate_data(uint8_t* data, size_t n, size_t len, size_t type)
 {

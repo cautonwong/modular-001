@@ -1,6 +1,10 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "application/apps/app_config.h"
+#include "application/apps/display_applications.h"
+#include "application/adapters/dl698/fr_698_esam.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 extern int read_esam_info(struct instance_t* instance, uint8_t *esam_info, uint8_t index);
 

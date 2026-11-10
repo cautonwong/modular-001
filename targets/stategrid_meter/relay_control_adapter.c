@@ -1,7 +1,6 @@
 #include "targets/stategrid_meter/relay_control_adapter.h"
 
 #include "nidavellir.h"
-#include "applications.h"
 #include "fr_645_report.h"
 #include "fr_698.h"
 #include "gs_record.h"
@@ -9,6 +8,10 @@
 
 #include "domain/load_control/load_control.h"
 #include "infra/memory/arena.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "infra/board/relay_config.h"
+#include "kernel/legacy_control_block.h"
 
 #define KeyPortCheck (GPIOA->STS & BIT2)
 

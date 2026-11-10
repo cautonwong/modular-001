@@ -1,9 +1,14 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 #include "utils.h"
 #include "gs_record.h"
 #include "ctl_03_SafeAuthen.h"
+#include "cpu_surport.h"
+#include "application/apps/app_config.h"
+#include "domain/events/legacy/gs_record.h"
+#include "domain/tariff/legacy/tariff_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 extern unsigned char Cmp_RemoteCtlTime( struct instance_t* instance, uint8_t* Addr );
 extern void save_relay_state(struct instance_t* instance);

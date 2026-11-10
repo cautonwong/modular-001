@@ -1,7 +1,8 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "gs_record.h"
 #include "domain/events/power_off.h"
+#include "domain/events/legacy/events_applications.h"
+#include "kernel/legacy_control_block.h"
 
 #define PHASE_NUM 1   //单相或三相 支持1或3
 

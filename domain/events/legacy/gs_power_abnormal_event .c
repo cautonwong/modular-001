@@ -1,8 +1,9 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "gs_record.h"
 #include "cpu_surport.h" //只包含事件状态宏
 #include "domain/events/generic.h"
+#include "domain/events/legacy/events_applications.h"
+#include "kernel/legacy_control_block.h"
 
 
 

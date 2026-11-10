@@ -171,6 +171,12 @@ Cross-cutting:
       `domain/events/legacy/gs_record.h`: the three record structs, two enums
       and 13 record prototypes. `gs_record.h` is now self-contained with
       stdint and forward declarations. Umbrella 282 -> 213 lines.
+- [x] Unit 9e: `applications.h` deleted. 77 includers rewritten to specific
+      owner headers: app config/entry, driver entry, mapper_698 resource map,
+      fr_698_esam, v85xxp system, devices, ctl_other. `pin_function_def.h`
+      made self-contained for `BIT`. `check_layers.py` now stages
+      `application/adapters` and `application/upgrade`. 137/137 compile and
+      link, probe offsets unchanged.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -180,15 +186,12 @@ Cross-cutting:
   decision; no billing handler in the current firmware)
 
 ## Remaining
-- Finish removing `applications.h`: the kernel link is cut, but 44
-  application/target callers include it explicitly. Move the remaining record,
-  protocol and display declarations to their contexts, then delete the
-  umbrella.
+- Replace `application/apps`, `application/adapters` and `application/upgrade`
+  staging with real adapters over the domain. They still include infra/target
+  headers directly; the layer check stages those directories for now.
 - Replace the remaining infra reads of target headers (`port.h`,
   `kernel/legacy_control_block.h` in `ndv_RN8209.c`, `esam_pro.c`,
   `nidavellir.c`) with ports or infra config headers.
-- Replace `application/apps` and `application/adapters` staging with real
-  adapters over the domain.
 - When demand or billing is scheduled, port the legacy behavior into
   `domain/metering/demand` and `domain/tariff` before enabling it.
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,

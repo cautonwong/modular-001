@@ -1,6 +1,7 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 extern void save_relay_state(struct instance_t* instance);
 

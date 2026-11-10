@@ -1,7 +1,11 @@
 #include "nidavellir.h"
-#include "applications.h"
 #include "fr_698.h"
 #include "pin_function_def.h"
+#include "cpu_surport.h"
+#include "domain/events/legacy/events_applications.h"
+#include "domain/metering/legacy/metering_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "kernel/legacy_control_block.h"
 
 extern uint16_t do_block_static_checksum(struct instance_t* instance);
 

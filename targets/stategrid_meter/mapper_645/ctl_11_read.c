@@ -1,7 +1,9 @@
-#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 #include "ndvh_rn8209.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "kernel/legacy_control_block.h"
     
 extern const struct dev_info_t rn8209_dev;
 extern unsigned char rn8209c_get( struct instance_t* instance, uint8_t *p_rx, uint8_t* p_tx);

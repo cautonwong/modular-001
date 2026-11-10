@@ -1,6 +1,8 @@
-﻿#include "applications.h"
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "application/adapters/dl698/fr_698.h"
+#include "application/adapters/dl698/fr_698_esam.h"
+#include "kernel/legacy_control_block.h"
 
 
 
