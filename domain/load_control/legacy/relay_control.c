@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "targets/stategrid_meter/relay_control_adapter.h"
+#include "domain/load_control/relay_control_port.h"
 #include "domain/load_control/legacy/load_control_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

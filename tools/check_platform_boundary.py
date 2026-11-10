@@ -5,9 +5,7 @@ Vendor SoC HAL and RTOS code may live unchanged under infra/soc or infra/rtos
 and include their own headers. The product target may include and call them to
 adapt component ports. Shared application, domain and component code must stay
 platform-free, and only target/infra implementation code may call RTOS
-scheduling APIs directly. Legacy application and domain directories are
-reported as staging debt, not failed, until they leave the staging list.
-"""
+scheduling APIs directly."""
 import os
 import re
 import sys
@@ -36,17 +34,6 @@ PLATFORM_IMPLEMENTATION = (
     os.path.join("infra", "rtos"),
     os.path.join("infra", "boot"),
 )
-STAGING = (
-    os.path.join("application", "apps"),
-    os.path.join("application", "adapters"),
-    os.path.join("application", "upgrade"),
-    os.path.join("domain", "metering", "legacy"),
-    os.path.join("domain", "tariff", "legacy"),
-    os.path.join("domain", "events", "legacy"),
-    os.path.join("domain", "freeze", "legacy"),
-    os.path.join("domain", "load_control", "legacy"),
-    os.path.join("domain", "display", "legacy"),
-)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 RTOS_CALL = re.compile(
     r"\b(ndv_timer_\w+|ndv_tasklet\w*|send_mesg|recv_mesg|"
@@ -65,7 +52,6 @@ def in_paths(path, roots):
 
 def main():
     failures = []
-    staging = []
     for layer in LAYERS:
         for dirpath, _dirs, files in os.walk(os.path.join(ROOT, layer)):
             rel_dir = os.path.relpath(dirpath, ROOT)
@@ -82,14 +68,10 @@ def main():
                         rtos = RTOS_CALL.search(line)
                         if (match and is_platform(match.group(1))) or rtos:
                             what = match.group(1) if match and is_platform(match.group(1)) else rtos.group(1)
-                            entry = f"{rel}:{number}: {what}"
-                            if in_paths(rel_dir, STAGING):
-                                staging.append(entry)
-                            else:
-                                failures.append(entry)
+                            failures.append(f"{rel}:{number}: {what}")
     for entry in failures:
         print(f"FAIL {entry}")
-    print(f"platform boundary ok ({len(staging)} staging include(s))")
+    print("platform boundary ok")
     return 1 if failures else 0
 
 

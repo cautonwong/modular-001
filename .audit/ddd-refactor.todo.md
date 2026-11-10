@@ -357,7 +357,7 @@ Cross-cutting:
       time_link, SoC ISR and ESAM sources into target `rtos`, `soc` and
       `security` directories. Added `tools/check_platform_boundary.py`, wired
       into `check-legacy.sh`; non-staging platform includes and RTOS calls now
-      fail. 18 staged legacy includes/calls remain in the dl645 adapter and domain legacy.
+      fail. Platform boundary staging is now zero.
       165/165 compile and link, 41/41 host tests.
 - [x] Unit 12u: application/apps platform cleanup. Moved the product entry and
       display files to `targets/stategrid_meter`, moved app_msta to
@@ -365,6 +365,13 @@ Cross-cutting:
       application/apps no longer includes platform headers or calls RTOS APIs.
       Staging debt dropped from 116 to 18 entries, all in the dl645 adapter and
       domain legacy. 165/165 compile and link, 41/41 host tests.
+- [x] Unit 12v: platform boundary staging cleared. Added domain runtime and
+      timer ports, a record-message port, and target adapters for each. Moved
+      electrical_measurement to target. Replaced platform event and power
+      macros with domain constants, and removed the remaining dl645, event,
+      freeze and tariff platform includes. The platform boundary checker
+      reports zero staging and zero non-staging violations. 170/170 compile and
+      link, 43/43 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

@@ -8,7 +8,7 @@
 #define  DEC_POS    0x40
 #define  ADD_NEG    0x20
 #define  DEC_NEG    0x10
-#include "targets/stategrid_meter/metering_energy_adapter.h"
+#include "domain/metering/metering_energy_port.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

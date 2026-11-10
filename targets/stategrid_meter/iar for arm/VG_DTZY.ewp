@@ -2529,7 +2529,7 @@
                 <name>$PROJ_DIR$\..\apps\app_meter_base_entry.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\metering\legacy\electrical_measurement.c</name>
+                <name>$PROJ_DIR$\..\metering\electrical_measurement.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\metering\legacy\energy.c</name>
@@ -2542,6 +2542,12 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\calendar.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\runtime.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\display\backlight.c</name>
@@ -2682,6 +2688,15 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\backlight_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\runtime_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\timer_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\record_message_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\relay_status_adapter.c</name>

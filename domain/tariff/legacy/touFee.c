@@ -1,10 +1,10 @@
 
 #include "nidavellir.h"
+#include "domain/common/status.h"
 #include "fr_698.h"
-#include "time_link.h"
 #include "gs_record.h"
-#include "targets/stategrid_meter/tariff_lookup.h"
-#include "cpu_surport.h"
+#include "domain/tariff/tariff_lookup.h"
+#include "domain/common/timer.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/tariff/legacy/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
@@ -296,7 +296,7 @@ void TouFeePro(struct instance_t* instance, struct pipeline_t* pipeline)
     if( (mbase_cb->PortTouCut) && (mbase_cb->MulPortMode == F_PortTouCut) )
     {
         opreate_second_pluse(2);
-        ndv_timer_start_one(MULTIFUNCTION_PORT, 8);
+        nd_timer_start_one(ND_TIMER_MULTIFUNCTION_PORT, 8);
     }
 }
 
@@ -307,7 +307,7 @@ void Rtc_Prossecc(struct instance_t* instance, struct pipeline_t* pipeline)
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
     
-    if( instance->ac_power_statue == AC_POWER_ON )
+    if( instance->ac_power_statue == ND_AC_POWER_ON )
     {
         if(instance->time.tm_sec != 20)//每分鐘的20秒對時
         {

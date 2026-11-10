@@ -1,7 +1,8 @@
 #include "nidavellir.h"
+#include "type_def.h"
+#include "domain/common/status.h"
 #include "fr_698.h"
 #include "domain/load_control/relay_status.h"
-#include "cpu_surport.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
@@ -71,7 +72,7 @@ void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
 	else
 		mbase_cb->run_state[1] &= ~Status_RelayErr;
 	
-	if( mbase_cb->esam_chip_abnormal == EVENT_SET ) //ESAM错误
+	if( mbase_cb->esam_chip_abnormal == ND_EVENT_SET ) //ESAM错误
 		mbase_cb->run_state[1] |= Status_EsamErr;
 	else
 		mbase_cb->run_state[1] &= ~Status_EsamErr;

@@ -74,7 +74,7 @@ tools/         checks and probes
 ## 4. 已验证的东西
 
 - 38 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `165/165`。
+- 旧工程 ARM GCC 编译基线 `170/170`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -104,8 +104,8 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 41`
-- `legacy_baseline.py` 显示 `sources=165 ok=165 failed=0 missing_files=0` 和 `link_undefined=0`
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 43`
+- `legacy_baseline.py` 显示 `sources=170 ok=170 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -219,6 +219,7 @@ infra 实现这些端口。target 在组合根里注入。
 50. 线级引脚模块拆分：`board_io.h` 只保留背光、PLC 事件、继电器 LED 和反馈、表盖、按键这些语义操作。新增私有头 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`relay_pins`、`esam_pins`，对应驱动只 include 自己需要的私有头。公共头不再暴露 IIC、SPI、UART、RN8209、ESAM 和继电器线圈的线级函数。`ND_ADC_CHANNEL_*` 移到 `meter_config.h`，`ND_UART_*` 移到 `uart_driver.h`。165/165 编译链接通过，41/41 主机测试通过。
 51. 平台边界收敛：`infra/board` 合并到 `targets/stategrid_meter/board`。依赖 board 的 `nidavellir.c`、`time_link.c`、`cpu_v85xxp_isr.c`、`esam_pro.c`、`fr_698_esam.c` 一并移到 target 的 `rtos`、`soc`、`security` 子目录。新增 `tools/check_platform_boundary.py`，只允许 target 和平台实现目录 include SoC、board、RTOS、Zephyr 头，并把 application/domain 里的 legacy 依赖计为 staging 债。当前 116 条 staging include/调用，非 staging 违规为 0。165/165 编译链接通过，41/41 主机测试通过。
 52. application/apps 平台依赖清理：产品专用的 `app_meter_base_entry.c` 和 `display.c` 移到 `targets/stategrid_meter`，`app_msta` 移到 `targets/msta/apps`。`app_698_server` 测试用例、`test_app_meter_base_entry.c` 和 `test_resource.c` 移到 `tests/legacy`。application/apps 里不再有平台 include 或 RTOS 调用。staging 依赖从 116 条降到 18 条，剩余集中在 `application/adapters/dl645/fr_645.c` 和 domain legacy。165/165 编译链接通过，41/41 主机测试通过。
+53. staging 清零：新增 `domain/common/runtime` 和 `domain/common/timer` 端口，target 分别绑定到 `mcu_delay_us`/`mcu_clear_watchdog` 和 `ndv_timer_start_one`。`gs_record` 的记录消息改为 target 实现的 `nd_record_message_send`。`electrical_measurement.c` 移到 target。domain 里的 event、freeze、tariff、metering 代码改用 `ND_EVENT_*`、`ND_AC_POWER_ON` 和领域端口。平台边界检查 staging 从 18 条降到 0，非 staging 仍为 0。170/170 编译链接通过，43/43 主机测试通过。
 
 ## 7. 未完成与下一步
 

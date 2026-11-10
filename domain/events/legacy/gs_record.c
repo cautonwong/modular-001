@@ -3,7 +3,8 @@
 #include "fr_698.h"
 #include "resource_tool.h"
 #include "fr_645_report.h"
-#include "cpu_surport.h"
+#include "domain/common/status.h"
+#include "domain/events/record_message.h"
 #include "application/apps/app_config.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
@@ -290,20 +291,8 @@ void clr_recordflag(struct instance_t* instance, uint16_t RecordId)
 //发送记录标识
 void send_recordflag_mesg(struct instance_t* instance, struct pipeline_t* task, uint16_t RecordId, uint8_t* payload)
 {
-    struct message_t mesg;
-
-    mesg.from = kernel;
-    mesg.to = pid_resource_manager;
-    mesg.ctrl = 0;
-    mesg.qos = 0;
-    mesg.id = RecordId;
-    mesg.oad_n = 1;
-    mesg.payload = payload;
-    mesg.len = 0;
-
-    set_recordflag(instance, mesg.id);
-
-    send_mesg(instance, NULL, &mesg);
+    set_recordflag(instance, RecordId);
+    nd_record_message_send(instance, task, RecordId, payload);
 }
 
 //事件记录接口-发消息
@@ -1450,7 +1439,7 @@ int recv_record_process(struct instance_t* instance, struct pipeline_t* pipeline
         report_3320list_add(instance,Oad|(event_scheme<<13)); 
         if(PowerOffS == mesg->id)
         {
-            if(( instance->ac_power_statue == AC_POWER_ON ) && (mbase_cb->power_on_sec_accum >= mbase_cb->active_report_sec_limit))
+            if(( instance->ac_power_statue == ND_AC_POWER_ON ) && (mbase_cb->power_on_sec_accum >= mbase_cb->active_report_sec_limit))
             {
                 mbase_cb->active_report_CMDtype |= ACTIVE_REPORT_3011_START;
                 mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_3011_END;

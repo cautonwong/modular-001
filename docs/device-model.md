@@ -207,7 +207,7 @@ targets/<product>/zephyr/
 - 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
 - `infra/board` 已合并到 `targets/stategrid_meter/board`，依赖 board 的 nidavellir、time_link、SoC ISR 和 ESAM 源文件也移到 target。非 staging 的平台 include 和 RTOS 调用为 0。
-- application/apps 已经清零，domain legacy 和 dl645 adapter 里还有 18 条平台 include 或 RTOS 调度调用。`tools/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
+- application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
 - `nidavellir` 仍是实际调度器。这是有意保留的，不计划先抽通用 RTOS adapter。
 - `application/apps` 里还有约 50 个文件直接调用 `ndv_timer`、`send_mesg` 或 tasklet。它们还没有遵守“RTOS 选择只在 target”的规则，离开 staging 时要逐个收口。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。

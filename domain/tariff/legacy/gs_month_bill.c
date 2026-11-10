@@ -1,6 +1,5 @@
 #include "kernel\nidavellir.h"
 #include "kernel\task.h"
-#include "cpu_surport.h"
 #include "kernel/legacy_control_block.h"
 
 

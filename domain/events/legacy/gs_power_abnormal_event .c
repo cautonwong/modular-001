@@ -1,6 +1,6 @@
 #include "nidavellir.h"
+#include "domain/common/status.h"
 #include "gs_record.h"
-#include "cpu_surport.h" //只包含事件状态宏
 #include "domain/events/generic.h"
 #include "domain/events/legacy/events_applications.h"
 #include "kernel/legacy_control_block.h"
@@ -59,7 +59,7 @@ void PowerAbnormal_LowPower_pro(struct instance_t* instance, struct pipeline_t* 
     {
         if(( ctrl_block->power_abnormal_tick == 5 ))
         {
-            if (ctrl_block->PowerAbnormalS_status == EVENT_SET)
+            if (ctrl_block->PowerAbnormalS_status == ND_EVENT_SET)
             {
                 nd_event_duration_t debounce = { 0 };
 

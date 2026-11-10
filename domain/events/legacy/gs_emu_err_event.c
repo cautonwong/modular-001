@@ -1,7 +1,7 @@
 #include "nidavellir.h"
+#include "domain/common/status.h"
 #include "gs_record.h"
 #include "domain/events/generic.h"
-#include "cpu_surport.h"
 #include "domain/events/legacy/events_applications.h"
 #include "kernel/legacy_control_block.h"
 
@@ -19,7 +19,7 @@ int EmuErr_event_judge(struct instance_t* instance, struct pipeline_t* task, str
         },
         .accumulated_seconds = ctrl_block->EmuErrS_acc_time,
     };
-    uint8_t condition = (ctrl_block->EmuErrS_status == EVENT_SET);
+    uint8_t condition = (ctrl_block->EmuErrS_status == ND_EVENT_SET);
 
     nd_event_transition_t result =
         nd_generic_event_step(&state, ctrl_block->EmuErrS_duration_para, condition);

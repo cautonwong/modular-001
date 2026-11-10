@@ -1,6 +1,6 @@
 #include "nidavellir.h"
+#include "domain/common/status.h"
 #include "gs_record.h"
-#include "cpu_surport.h" //只包含事件状态宏
 #include "domain/events/cover_open.h"
 #include "domain/events/legacy/events_applications.h"
 #include "kernel/legacy_control_block.h"
@@ -24,7 +24,7 @@ int CoverOpen_event_judge(struct instance_t* instance, struct pipeline_t* task, 
         .accumulated_low_power_seconds = 0,
     };
 
-    uint8_t cover_open = (ctrl_block->CoverOpenS_status == EVENT_SET);
+    uint8_t cover_open = (ctrl_block->CoverOpenS_status == ND_EVENT_SET);
     nd_event_transition_t result = nd_cover_open_step(&state, &rule, cover_open, 0);
 
     ctrl_block->CoverOpenS_duration = state.debounce.duration;
@@ -62,7 +62,7 @@ int CoverOpen_event_LowPower_pro(struct instance_t* instance, struct pipeline_t*
             .accumulated_low_power_seconds = ctrl_block->CoverOpenS_time_low_power_cnt,
         };
 
-        uint8_t cover_open = (ctrl_block->CoverOpenS_status == EVENT_SET);
+        uint8_t cover_open = (ctrl_block->CoverOpenS_status == ND_EVENT_SET);
         nd_event_transition_t transition = nd_cover_open_step(&state, &rule, cover_open, 1);
 
         ctrl_block->CoverOpenS_duration = state.debounce.duration;

@@ -5,14 +5,13 @@
 #include "domain/freeze/schedule.h"
 #include "domain/freeze/backfill.h"
 #include "domain/freeze/sequence.h"
+#include "domain/common/runtime.h"
 #include "application/apps/app_config.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "infra/kernel/resource_blocks.h"
-#include "infra/soc/v85xxp/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
-#include "targets/stategrid_meter/mapper_698/resource_map.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
 
 static void freeze_stored_datetime(const uint8_t* p, nd_datetime_t* out)
@@ -426,7 +425,7 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
             {
                 return 1;
             }
-            mcu_clear_watchdog();
+            nd_runtime_watchdog_clear();
             ret = get_record_id_info(instance, TabOAD[i], &record_id_info);
             if (ret <= 0)
             {
@@ -571,7 +570,7 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
             {
                 return 1;
             }
-            mcu_clear_watchdog();
+            nd_runtime_watchdog_clear();
             ret = get_record_id_info(instance, TabOAD[i], &record_id_info);
             if (ret <= 0)
             {
@@ -834,7 +833,7 @@ int day_freeze_power_on_pro(struct instance_t* instance, struct pipeline_t* task
         rtc_format_change_from_tm(&record_tm,tmp);
         mem_swap_cpy(&payload[6], &tmp[0], 7);
         recv_record_process(instance, task, &mesg_tmp, payload);
-        v85xxp_clear_watchdog();//清看门狗
+        nd_runtime_watchdog_clear();//清看门狗
     }
 
 
@@ -927,7 +926,7 @@ int bill_freeze_power_on_pro(struct instance_t* instance, struct pipeline_t* tas
          // 记录1次结算       需根据i判断需量结算是否填空，
         // 第1结算日过后，最大需量清零                是否需要发送消息？             待添加
         recv_record_process(instance, task, &mesg_tmp, payload);
-        v85xxp_clear_watchdog();
+        nd_runtime_watchdog_clear();
     }
 
     return 0;
