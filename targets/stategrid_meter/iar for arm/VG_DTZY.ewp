@@ -2232,7 +2232,7 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\security\esam\fr_698_esam.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_get.c</name>

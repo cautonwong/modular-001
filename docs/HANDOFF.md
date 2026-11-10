@@ -192,14 +192,18 @@ infra 实现这些端口。target 在组合根里注入。
 21. 内核解耦：`nidavellir.h` 不再 include `applications.h`。资源块 ID、设备枚举、继电器反馈阈值和按键延时宏移到 `infra/kernel/resource_blocks.h`、`infra/board/relay_config.h`、`infra/kernel/key_config.h`。44 个 application/target 调用方改为显式 include `applications.h`，137/137 编译链接通过。
 22. 记录组迁移：`applications.h` 里的记录结构体、枚举和 13 个函数声明移到 `domain/events/legacy/gs_record.h`，头文件补齐 `stdint.h` 和前置声明。伞头从 282 行降到 213 行。
 23. 删除 `applications.h`：77 个 include 点改为具体 owner 头。剩余声明分别归入 `app_config.h`、`app_entry.h`、`driver_entry.h`、`mapper_698/resource_map.h`、`fr_698_esam.h`、`v85xxp_system.h`、`devices.h`、`ctl_other.h`。`pin_function_def.h` 补 `type_def.h`，修复 `BIT` 未定义。`check_layers.py` 明确把 `application/adapters` 和 `application/upgrade` 列为 staging。伞头已从仓库删除，137/137 编译链接通过。
+24. dl698 第一步解耦：`fr_698_comm.c` 改用通用 `nd_get`/`nd_set`/`nd_action`，不再 include target 的 `resource_map.h`。硬件 ESAM 实现从 `application/adapters/dl698/fr_698_esam.c` 移到 `infra/security/esam/fr_698_esam.c`，应用侧头文件保留为消费者声明。IAR 工程路径已更新。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。它们现在仍是 staging，适配器直接 include infra/targets 头。
-2. 清理根目录失效的 solution 文件。
-3. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
+1. 继续把 dl698 变成真正的适配器：
+   - `fr_698_security.c`、`fr_axdr.c`、`fr_report.c` 仍直接 include `infra/kernel/resource_blocks.h`、`infra/soc/v85xxp/v85xxp_system.h`、`port.h`，并直接操作单体控制块。
+   - 下一步先引入参数存储端口，替换 `mbase_block_parameter` 的直接访问；再给单体控制块加访问器或端口。
+2. 把 `application/apps`、`application/adapters`、`application/upgrade` 从 staging 逐步移出。
+3. 清理根目录失效的 solution 文件。
+4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
 
 ## 8. 已知问题与风险
 

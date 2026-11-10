@@ -177,6 +177,12 @@ Cross-cutting:
       made self-contained for `BIT`. `check_layers.py` now stages
       `application/adapters` and `application/upgrade`. 137/137 compile and
       link, probe offsets unchanged.
+- [x] Unit 10a: dl698 first decoupling. `fr_698_comm.c` uses the generic
+      `nd_get`/`nd_set`/`nd_action` map accessors instead of the target
+      `resource_map_698`, so the target include is gone. The hardware ESAM
+      implementation moved from `application/adapters/dl698/fr_698_esam.c` to
+      `infra/security/esam/fr_698_esam.c`; the application header stays as the
+      consumer-declared interface. IAR project updated, 137/137 link clean.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
