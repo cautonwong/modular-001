@@ -62,7 +62,7 @@ infra/         基础设施层
   boot/        bootloader
 targets/       组合根
   host/        host composition root
-  stategrid_meter/ legacy entry plus persistence adapters
+  stategrid_meter/ legacy entry, control block and persistence adapters
   msta/        msta instance
 tests/         unit, support, third_party/unity, legacy
 nidavellir/    legacy SDK headers and docs
@@ -75,7 +75,7 @@ tools/         checks and probes
 
 ## 4. 已验证的东西
 
-- 29 个 Unity 测试二进制，全绿。
+- 30 个 Unity 测试二进制，全绿。
 - 旧工程 ARM GCC 编译基线 `137/137`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
@@ -106,7 +106,7 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 29`
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 30`
 - `legacy_baseline.py` 显示 `sources=137 ok=137 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
@@ -187,12 +187,14 @@ infra 实现这些端口。target 在组合根里注入。
 16. 计量能量已迁移：`targets/stategrid_meter/metering_energy_adapter.c` 在旧电能数组和 `metering_state_t` 之间导入导出；`Energy_Meter`、停电刷新、清零、设置和两个 int64 取数函数已改用聚合。电能账本现在在零脉冲调用时也会进位，组合取数先合并原始整数和脉冲再换算，与旧公式一致。
 17. 死文件核查：10 个文件都不在 IAR 工程且无编译引用。删除了 7 个重复或未使用文件，保留 `demand.c` 和两个 bill 文件等产品范围确认。`application/meterbase` 暂存目录已清空。
 18. 用户确认保留需量和月/阶梯结算。三处文件留在 staging，当前固件没有接线：`get_1_Demand.c` 返回 `OBJECT_NOT_EXIST`，也没有账单处理函数调用两个 bill 文件。恢复功能时先迁进对应限界上下文。
+19. 需量应用层：`application/metering/demand_registry.c` 用固定数组持有多路需量对象、功率来源和输出 OAD，替代旧 `demand.c` 的链表和 malloc 接线。4 个主机测试。旧 `demand.c` 仅作为 staging 参考保留。
+20. `applications.h` 第一次拆分：35 个函数声明移到 metering、tariff、load control、freeze、events、display 六个上下文头文件；单体 `mbase_control_block_t` 移到 `targets/stategrid_meter/legacy_control_block.h`。伞头从 708 行降到 314 行，`tools/legacy_probe.c` 的持久化偏移不变。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 处理 `nidavellir/include` 的公共头，逐步删除旧伞头 `applications.h`。
+1. 继续拆 `applications.h`：从 `nidavellir.h` 去掉它，让调用方直接 include 上下文头，最后删除伞头。
 2. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
@@ -213,6 +215,7 @@ infra 实现这些端口。target 在组合根里注入。
 8. `domain/tariff/legacy/touFee.c` 现在从 legacy 暂存区 include `targets/stategrid_meter/tariff_lookup.h`，是阶段性反向依赖；调用方迁出 legacy 后删除。费率表和负荷控制状态都是文件级静态单实例，target 有组合根后再改为实例持有。
 9. `relay_control_adapter.c` 和 `relay_control.c` 通过静态状态持有 `load_control_state_t`，并用 `infra/memory/arena` 分配。`metering_energy_adapter.c` 用同样的方式持有 `metering_state_t`。多实例产品必须先改成组合根持有。
 10. 电能迁移后旧数组仍是持久化镜像：每次累加先导入、再累加、再导出。校验和、双备份和停电保存仍由旧代码处理。后续可以把这些也搬到 target 持久化适配器里。
+11. `applications.h` 仍然 include `targets/stategrid_meter/legacy_control_block.h`，`nidavellir.h` 仍然 include `applications.h`。内核伞头对外宣称应用符号的问题还在，下一步要先断这条 include 链，再逐个调用方补上下文头。
 
 ## 9. 死文件清单
 

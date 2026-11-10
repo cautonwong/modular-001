@@ -152,6 +152,15 @@ Cross-cutting:
       duplicates or unused files; kept demand.c and the two bill files because
       they hold behavior the new contexts do not model yet. Removed the
       `application/meterbase` staging entries from both check skip lists.
+- [x] Unit 2d: `application/metering/demand_registry` owns a fixed set of
+      demand registers with their power pointers and output OADs, replacing the
+      legacy linked-list wiring; 4 tests. The kept legacy `demand.c` is now
+      superseded at the application layer.
+- [x] Unit 9b: `applications.h` split. 35 prototypes moved to six context-owned
+      headers under the metering, tariff, load control, freeze, events and
+      display contexts. The monolith `mbase_control_block_t` moved to
+      `targets/stategrid_meter/legacy_control_block.h`. Umbrella 708 -> 314
+      lines. `tools/legacy_probe.c` offsets are unchanged.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -161,8 +170,8 @@ Cross-cutting:
   decision; no billing handler in the current firmware)
 
 ## Remaining
-- Move `nidavellir/include` public headers into their layers and remove the
-  `applications.h` umbrella.
+- Finish removing `applications.h`: take it out of `nidavellir.h`, make call
+  sites include the context headers directly, then delete the umbrella.
 - Replace `application/apps` and `application/adapters` staging with real
   adapters over the domain.
 - When demand or billing is scheduled, port the legacy behavior into
