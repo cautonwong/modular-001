@@ -1,5 +1,5 @@
-#include "infra/board/stategrid_meter/board_io.h"
-#include "infra/board/stategrid_meter/pin_ops.h"
+#include "targets/stategrid_meter/board/board_io.h"
+#include "targets/stategrid_meter/board/pin_ops.h"
 #include "target.h"
 #include "type_def.h"
 

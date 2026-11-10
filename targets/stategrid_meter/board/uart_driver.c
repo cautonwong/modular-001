@@ -10,7 +10,7 @@
 #include "nidavellir.h"
 #include "type_def.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/uart_pins.h"
+#include "targets/stategrid_meter/board/uart_pins.h"
 #include "uart_driver.h"
 
 

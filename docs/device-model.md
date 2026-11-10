@@ -30,13 +30,21 @@ Zephyr 的 `struct device`、devicetree、`gpio_dt_spec` 和 `k_*` 只留在 inf
 
 出现前三种情况时，仍优先用编译期选择和不同 target 配置。只有最后一种才考虑运行期接口。应用端口仍然保留，因为它解决的是业务代码和产品装配的依赖方向，不是板子切换。
 
+### 1.3 厂商 HAL 和 RTOS 原样放 infra
+
+厂商给的 SoC HAL、SDK 和 RTOS 可以原封不动放在 `infra/soc/<soc>`、`infra/rtos/<rtos>`。这些目录是平台实现，允许 include 自己的头，也允许保留厂商的文件结构和构建方式。
+
+product/target 直接 include 这些厂商头，直接调用厂商 API，用来实现组件需要的端口。例如 target 的 `metering_input_adapter.c` 调用厂商 ADC，`backlight_adapter.c` 调用 board 的 GPIO。这层适配是产品装配，不是通用抽象。
+
+规则只有一条，共享 application、domain 和 components 不 include 厂商头，也不调用具体 RTOS API。需要平台能力时，由 target 实现对应端口。
+
 ## 2. 构建期选择
 
 每个产品一个 target 组合根。组合根选择 board 实现文件，直接调用 board 函数。
 
 ```c
 /* targets/<product>/main.c */
-#include "infra/board/stategrid_meter/board_io.h"
+#include "targets/stategrid_meter/board/board_io.h"
 #include "application/ports/display.h"
 
 static const nd_display_port_t display = {
@@ -150,6 +158,8 @@ rtos: baremetal
 
 产品要换 SoC、board 或 RTOS 时，复制 `targets/<product>` 和构建配置，改具体的 include、源文件列表和初始化代码。复制 product 是预期的分叉方式，不需要在共享代码里加适配层。
 
+换平台时只需要改 target 里实现端口的那些适配函数。端口接口本身不变，共享 application、domain 和 components 也不变。厂商 SoC HAL 和 RTOS 可以原样放在 `infra/soc`、`infra/rtos`，target 直接 include 和调用它们来完成这些适配。
+
 这个分叉便宜的前提是 domain、application 和共享组件不 include 具体平台头。只要它们保持干净，换平台只需要改 target 和对应 infra 实现。
 
 Zephyr 产品另建组合根。
@@ -183,10 +193,10 @@ targets/<product>/zephyr/
 ## 8. 验收标准
 
 - 不存在运行期 board 函数表，也不存在全局 board 绑定。
-- 当前每个 target 链接一份 board 实现。新增 board 只新增 `infra/board/<board>`、board 实现和 target 绑定，不改 domain 和 application。board 源文件可以在多个产品间复用，但每个产品显式选择自己的实现。
+- 当前每个 target 链接一份 board 实现。新增 board 只新增 `targets/<product>/board`、board 实现和 target 绑定，不改 domain 和 application。board 源文件可以在多个产品间复用，但每个产品显式选择自己的实现。
 - 新增 SoC 只新增 `infra/soc/<soc>` 和该 SoC 的 board 实现，不改上层。
 - 新增 RTOS 复制 product target 和构建配置，改具体依赖。共享 domain、application 和协议适配器不改。不做通用 RTOS adapter。
-- domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`infra/board`、`infra/rtos` 或 `targets`，也没有 `CONFIG_*` 平台宏。
+- domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`targets/stategrid_meter/board`、`infra/rtos` 或 `targets`，也没有 `CONFIG_*` 平台宏。
 - Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、调度入口和构建文件。
 - host 测试可以在没有板子和 RTOS 的情况下运行全部业务规则。
 - 旧持久化切片、事件记录和冻结记录的字节回归测试持续通过。
@@ -196,6 +206,8 @@ targets/<product>/zephyr/
 - `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
 - 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
+- `infra/board` 已合并到 `targets/stategrid_meter/board`，依赖 board 的 nidavellir、time_link、SoC ISR 和 ESAM 源文件也移到 target。非 staging 的平台 include 和 RTOS 调用为 0。
+- `application/apps` 和 domain legacy 里还有 116 条平台 include 或 RTOS 调度调用。`tools/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
 - `nidavellir` 仍是实际调度器。这是有意保留的，不计划先抽通用 RTOS adapter。
 - `application/apps` 里还有约 50 个文件直接调用 `ndv_timer`、`send_mesg` 或 tasklet。它们还没有遵守“RTOS 选择只在 target”的规则，离开 staging 时要逐个收口。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。

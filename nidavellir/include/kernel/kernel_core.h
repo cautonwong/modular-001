@@ -47,9 +47,7 @@
 #include "memory.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/kernel/key_config.h"
-#include "infra/board/relay_config.h"
 #ifndef WIN32
-#include "uart_driver.h"
 #include "resource_tool.h"
 #endif
 

@@ -352,6 +352,13 @@ Cross-cutting:
       operations live in private `*_pins.h` headers with their own source files.
       ADC channel ids moved to `meter_config.h`; UART index ids moved to
       `uart_driver.h`. 165/165 compile and link, 41/41 host tests.
+- [x] Unit 12t: platform boundary. Moved `infra/board` to
+      `targets/stategrid_meter/board`. Moved the board-dependent nidavellir,
+      time_link, SoC ISR and ESAM sources into target `rtos`, `soc` and
+      `security` directories. Added `tools/check_platform_boundary.py`, wired
+      into `check-legacy.sh`; non-staging platform includes and RTOS calls now
+      fail. 116 staged legacy includes/calls remain in application/domain.
+      165/165 compile and link, 41/41 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -369,6 +376,10 @@ Cross-cutting:
   functions directly. Zephyr mapping uses `gpio_dt_spec` and Zephyr devices
   inside the board implementation; domain/application never see Zephyr or
   devicetree headers.
+- Vendor SoC HAL and RTOS code may stay unchanged under `infra/soc` and
+  `infra/rtos`; the product target includes and calls them directly to
+  implement consumer ports. `tools/check_platform_boundary.py` allows platform
+  implementation directories and fails shared code that reaches into them.
 
 ## Remaining
 - Replace `application/apps`, `application/adapters` and `application/upgrade`

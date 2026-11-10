@@ -9,7 +9,7 @@
 #include "type_def.h"
 #include "nidavellir.h"
 #include "cpu_surport.h"
-#include "infra/board/stategrid_meter/spi_pins.h"
+#include "targets/stategrid_meter/board/spi_pins.h"
 
 
 /******************************************************************************

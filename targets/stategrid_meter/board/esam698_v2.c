@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/esam_pins.h"
+#include "targets/stategrid_meter/board/esam_pins.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
 #include "lib_ana.h"

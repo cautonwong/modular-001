@@ -4,7 +4,7 @@
 #include "cpu_surport.h"
 #include "nidavellir.h"
 #include "type_def.h"
-#include "infra/board/stategrid_meter/iic_pins.h"
+#include "targets/stategrid_meter/board/iic_pins.h"
 
 
 

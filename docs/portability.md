@@ -59,13 +59,14 @@ infra/
   comms/
   security/
   soc/<soc>/              寄存器、启动文件、厂商库、SoC 外设
-  board/<board>/          引脚表、板级初始化、器件连接
-  rtos/<rtos>/            调度、互斥、时间、任务封装
 targets/
   <product>/              组合根、产品配置、IAR/CMake 工程
+    board/                引脚表、板级驱动、器件连接
+    rtos/                 具体调度入口和时间实现
+    soc/                  产品专用的 SoC 胶水代码
 ```
 
-`domain/profiles` 只组合 domain 内的值对象和规则，不直接操作硬件。`infra/soc`、`infra/board`、`infra/rtos` 都实现上层定义的端口。
+`domain/profiles` 只组合 domain 内的值对象和规则，不直接操作硬件。`infra/soc` 是 SoC 实现；board 和产品专用 RTOS 代码放在 `targets/<product>`。共享业务代码通过消费者端口访问它们。
 
 ## 3. 依赖规则
 
@@ -81,7 +82,7 @@ targets/
 补充约束：
 
 - domain 不 include infra、targets、协议包或厂商头。
-- application 不 include `infra/soc`、`infra/board`、`infra/rtos` 的具体头。
+- application、domain 和共享组件不 include `infra/soc`、`targets/<product>/board`、具体 RTOS 或 Zephyr 头。
 - infra 的通用部分不 include 某个 target 的产品配置。
 - target 可以 include 全部，但 target 代码里不写业务规则。
 - 协议适配器只做编码解码和对象映射，不直接读引脚、不直接写寄存器。
@@ -109,6 +110,8 @@ targets/
 - `time_source`：日历、秒脉冲、校时。
 
 端口命名以消费者为中心。例如 dl698 用 `parameter_port` 和 `meter_base_view`，计量用 `metering_energy_store`，显示用 `display_port`。同一个硬件能力可以有多个消费者端口，target 负责把它们绑到同一个实现上。
+
+厂商 SoC HAL 和 RTOS 可以原样放在 `infra/soc`、`infra/rtos`，保留厂商头文件结构和构建方式。product/target 直接 include 和调用它们来实现这些端口。共享 application、domain 和 components 不 include 厂商头，也不调用具体 RTOS API。
 
 ## 5. 组合根与构建
 
@@ -153,7 +156,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 
 新增 board：
 
-1. 在 `infra/board/<board>/` 放引脚表、器件描述和板级初始化。
+1. 在 `targets/<product>/board/` 放引脚表、器件描述和板级初始化。
 2. 复用 SoC 实现，只替换引脚和外设连接。
 3. 在 target 组合根里选择 board。
 4. 不改 domain、application 和 SoC。
@@ -181,19 +184,20 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - `domain/common/status.h` 提供与平台无关的电源和事件状态值。
 - dl698 目录不再直接 include `port.h`、`v85xxp_system.h`、`cpu_surport.h`、`pin_function_def.h`、`lib_clk.h`、`lib_uart.h` 或 `infra/kernel/resource_blocks.h`。
 - `meter_base_view` 把旧单体控制块收口到 target 适配器，dl698 不再直接访问其字段。
-- `infra/board/meter_status.h` 声明 board 和 security 需要的表类型、计量芯片故障和 ESAM 电源状态，target 的 `meter_status_adapter.c` 在旧控制块上实现。`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c` 不再直接读写这些字段。
+- `targets/stategrid_meter/board/meter_status.h` 声明 board 和 security 需要的表类型、计量芯片故障和 ESAM 电源状态，target 的 `meter_status_adapter.c` 在旧控制块上实现。`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c` 不再直接读写这些字段。
 - `infra/security/esam/esam_status.h` 声明 ESAM 芯片异常、密钥、认证开关、表号和认证超时状态，target 的 `esam_status_adapter.c` 负责映射和保存。`fr_698_esam.c` 不再直接访问旧控制块。
-- `infra/board/meter_config.h` 固定表类型、计量校准和自热补偿参数 ID。`infra/` 目录已经不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 也不再 include `cpu_surport.h`。
-- `infra/board/stategrid_meter/board_io.{h,c}` 只提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键这些语义接口。IIC、SPI、UART/RS485、RN8209、ESAM 和继电器线圈的线级操作在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins`、`relay_pins` 私有头里，对应驱动只 include 自己需要的那个。原 `pin_function_def.h` 已删除，寄存器访问只在 board 实现文件里。`board_io` 是 stategrid 专用实现，不计划抽通用 board 接口。按 `docs/device-model.md`，board 在构建期选定，组合根直接调用具体 board 函数。
+- `targets/stategrid_meter/board/meter_config.h` 固定表类型、计量校准和自热补偿参数 ID。`infra/` 目录已经不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 也不再 include `cpu_surport.h`。
+- `targets/stategrid_meter/board/board_io.{h,c}` 只提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键这些语义接口。IIC、SPI、UART/RS485、RN8209、ESAM 和继电器线圈的线级操作在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins`、`relay_pins` 私有头里，对应驱动只 include 自己需要的那个。原 `pin_function_def.h` 已删除，寄存器访问只在 board 实现文件里。`board_io` 是 stategrid 专用实现，不计划抽通用 board 接口。按 `docs/device-model.md`，board 在构建期选定，组合根直接调用具体 board 函数。
 - `domain/display/backlight.h` 和 `domain/load_control/relay_status.h` 是消费者定义的端口。显示和运行状态代码不再 include `board_io.h`，stategrid target 在组合根里把端口直接绑到 `board_io`。host 测试用假实现验证绑定和调用。
 - `domain/metering/metering_input.h` 提供温度和电池输入，返回旧 ADC 原始值。stategrid target 的 `metering_input_adapter.c` 负责映射到板级 ADC 通道，计量 legacy 代码不再直接调用 MCU ADC。
+- `infra/board` 已合并到 `targets/stategrid_meter/board`。依赖 board 的 `nidavellir.c`、`time_link.c`、`cpu_v85xxp_isr.c`、`esam_pro.c`、`fr_698_esam.c` 移到 target 的 `rtos`、`soc`、`security`。`tools/check_platform_boundary.py` 已接入 `check-legacy.sh`，共享代码里的平台 include 和 RTOS 调度调用会失败；当前 116 条 legacy staging 依赖记录在案。
 
 ## 9. 迁移顺序
 
 1. 把 `application/adapters/dl698` 从 `nidavellir.h` 伞头解耦，改成显式包含领域和端口头。
-2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。~~ 引脚头已删除，线级操作在私有 pin 模块里，语义接口走 `board_io`。
+2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 board 层，由 board 端口暴露语义。~~ 引脚头已删除，线级操作在私有 pin 模块里，语义接口走 `board_io`。
 3. ~~保持 `board_io` 的 stategrid 专用定位，把 IIC、SPI、UART 线级操作移到 board 驱动私有头。~~ 已完成。应用和领域需要的共享能力通过消费者端口进入。
-4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`，不定义通用 RTOS adapter。
+4. 把 `infra/kernel` 里依赖 target 的部分收口到 `targets/<product>/rtos` 或对应平台实现，不定义通用 RTOS adapter。
 5. 建立最小 Zephyr 组合根和一块 Zephyr 支持板的 overlay，只跑背光和秒节拍，先证明 board 实现和调度入口能替换。
 6. 把 `infra/soc/v85xxp` 的启动、寄存器、厂商库和 SoC 外设整理成可替换目录。
 7. 建立 `domain/profiles/single_phase`，把当前国网单相表的量测、事件和对象组合显式化。
@@ -202,9 +206,9 @@ domain 变体不是复制整套代码，而是组合和参数化。
 
 验收标准：
 
-- domain 和 application 的 include 图里没有 `infra/soc`、`infra/board`、`infra/rtos`、`targets`，也没有 Zephyr、devicetree 或 `CONFIG_*` 平台宏。
+- domain、application 和共享组件的 include 图里没有 `infra/soc`、`targets/<product>/board`、具体 RTOS、Zephyr、devicetree 或 `CONFIG_*` 平台宏。
 - 新增一个 SoC 只新增 `infra/soc/<soc>` 和对应 board 实现，不改 domain 和 application。
-- 新增一个 board 只新增 `infra/board/<board>`、devicetree overlay 和 target 配置，不改 SoC 和上层。
+- 新增一个 board 只新增 `targets/<product>/board`、devicetree overlay 和 target 配置，不改 SoC 和上层。
 - 新增一个 RTOS 复制 product target 和构建配置，改具体依赖。共享 domain、application 和协议适配器不改。不做通用 adapter。
 - Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、调度入口和构建文件。
 - 新增一个 domain profile 不改变已有 profile 的持久化和上报行为。

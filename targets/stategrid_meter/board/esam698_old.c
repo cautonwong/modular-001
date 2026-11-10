@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/esam_pins.h"
+#include "targets/stategrid_meter/board/esam_pins.h"
 
 #define   ESAM698_MAX_BUF_SIZE    2000
 

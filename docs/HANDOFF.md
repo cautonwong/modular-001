@@ -56,13 +56,12 @@ infra/         基础设施层
   kernel/      fifo, list, bitarithm, runtime
   memory/      arena, byte_store, parameter_store
   soc/         cm0, v85xxp
-  board/       eeprom, rnorflash, rn8209, relay, uart, iic, spi, esam698
   os/          baremetal
   security/    esam, crypto
   boot/        bootloader
 targets/       组合根
   host/        host composition root
-  stategrid_meter/ legacy entry, control block and persistence adapters
+  stategrid_meter/ legacy entry, board/, rtos/, soc/, security/, persistence adapters
   msta/        msta instance
 tests/         unit, support, third_party/unity, legacy
 nidavellir/    legacy SDK headers and docs
@@ -70,8 +69,7 @@ docs/          architecture and this handoff
 tools/         checks and probes
 ```
 
-依赖方向只向内。`targets -> application -> domain <- infra`。
-接口由消费者声明，infra 在组合根里实现。
+依赖方向只向内。`targets -> application -> domain <- infra`。board、具体 RTOS 入口和产品专用 SoC 胶水代码放在 `targets/<product>`，由组合根直接选择和调用。domain、application 和共享组件不 include 平台头。
 
 ## 4. 已验证的东西
 
@@ -219,6 +217,7 @@ infra 实现这些端口。target 在组合根里注入。
 48. 应用端口第一批：新增 `domain/display/backlight.h` 和 `domain/load_control/relay_status.h`，分别表达背光开关和继电器反馈。`application/apps/display.c`、`domain/display/legacy/gs_backlight_ctrl.c` 和 `domain/metering/legacy/runstatus.c` 不再 include `board_io.h`。target 的 `backlight_adapter.c` 和 `relay_status_adapter.c` 在组合根里绑定到 `board_io`，绑定发生在 `dev_init` 之前，保证初始化期间显示和继电器状态可用。各加一个 host 测试。157/157 编译链接通过，40/40 主机测试通过。
 49. 计量输入端口：新增 `domain/metering/metering_input.h`，表达温度和电池两路输入，返回值仍是旧 ADC 原始值。`domain/metering/legacy/electrical_measurement.c` 不再 include `board_io.h`，也不再直接调用 `mcu_adc_start_once` 和 `read_mcu_adc_measure_value`。target 的 `metering_input_adapter.c` 负责把端口映射到 `ND_ADC_CHANNEL_TEMPERATURE` 和 `ND_ADC_CHANNEL_BATTERY`，并在组合根绑定。159/159 编译链接通过，41/41 主机测试通过。
 50. 线级引脚模块拆分：`board_io.h` 只保留背光、PLC 事件、继电器 LED 和反馈、表盖、按键这些语义操作。新增私有头 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`relay_pins`、`esam_pins`，对应驱动只 include 自己需要的私有头。公共头不再暴露 IIC、SPI、UART、RN8209、ESAM 和继电器线圈的线级函数。`ND_ADC_CHANNEL_*` 移到 `meter_config.h`，`ND_UART_*` 移到 `uart_driver.h`。165/165 编译链接通过，41/41 主机测试通过。
+51. 平台边界收敛：`infra/board` 合并到 `targets/stategrid_meter/board`。依赖 board 的 `nidavellir.c`、`time_link.c`、`cpu_v85xxp_isr.c`、`esam_pro.c`、`fr_698_esam.c` 一并移到 target 的 `rtos`、`soc`、`security` 子目录。新增 `tools/check_platform_boundary.py`，只允许 target 和平台实现目录 include SoC、board、RTOS、Zephyr 头，并把 application/domain 里的 legacy 依赖计为 staging 债。当前 116 条 staging include/调用，非 staging 违规为 0。165/165 编译链接通过，41/41 主机测试通过。
 
 ## 7. 未完成与下一步
 

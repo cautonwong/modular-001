@@ -1,11 +1,11 @@
 #include "type_def.h"
 #include "nidavellir.h"
-#include "infra/board/meter_config.h"
-#include "infra/board/meter_status.h"
+#include "targets/stategrid_meter/board/meter_config.h"
+#include "targets/stategrid_meter/board/meter_status.h"
 #include "cpu_surport.h"
 #include "ndvh_rn8209.h"
 #include "lib_ana.h"
-#include "infra/board/stategrid_meter/rn8209_pins.h"
+#include "targets/stategrid_meter/board/rn8209_pins.h"
 
 struct Rn8209AdjK_t Rn8209Adj_K;
 

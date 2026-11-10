@@ -4,7 +4,8 @@
 #include "type_def.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "targets/stategrid_meter/board/board_io.h"
+#include "targets/stategrid_meter/board/relay_config.h"
 
 
 #define IS_ACPOWER_OFF  1

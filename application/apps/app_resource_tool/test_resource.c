@@ -4,7 +4,7 @@
 #include "cmocka.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
-#include "infra/board/devices.h"
+#include "targets/stategrid_meter/board/devices.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 

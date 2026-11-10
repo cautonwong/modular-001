@@ -14,7 +14,7 @@ includes=(
     -I "$root/targets/stategrid_meter/mapper_645"
     -I "$root/application/adapters/dl645"
     -I "$root/application/adapters/dl698"
-    -I "$root/infra/board"
+    -I "$root/targets/stategrid_meter/board"
     -I "$root/infra/soc"
     -I "$root/infra/soc/cm0"
     -I "$root/infra/soc/v85xxp inc"
@@ -36,8 +36,8 @@ flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w -fpermissive "${incl
 
 files=(
     infra/kernel/utils.c
-    infra/kernel/time_link.c
-    infra/kernel/nidavellir.c
+    targets/stategrid_meter/rtos/time_link.c
+    targets/stategrid_meter/rtos/nidavellir.c
     infra/kernel/rtc.c
     domain/metering/legacy/energy.c
     domain/tariff/legacy/touFee.c
@@ -65,6 +65,9 @@ for rel in "${files[@]}"; do
 done
 rm -f "$errors"
 if ! python3 "$root/tools/check_components.py"; then
+    status=1
+fi
+if ! python3 "$root/tools/check_platform_boundary.py"; then
     status=1
 fi
 exit "$status"

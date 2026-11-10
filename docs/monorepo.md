@@ -61,7 +61,7 @@ components/<category>/<name>/
 - 公开头只暴露不透明句柄、值对象和函数，不暴露结构体布局。
 - 组件不读全局可变状态。实例状态由调用方持有并传入。
 - 组件之间只通过公开头和端口交互，不 include 对方 `src/`。
-- 组件不直接 include `infra/soc`、`infra/board`、`infra/rtos` 或 `products/`。
+- 组件不直接 include `infra/soc`、`targets/<product>/board`、`infra/rtos` 或 `products/`。
 - 持久化格式属于产品适配层，不进入 domain 组件的值对象。
 - 每个组件有独立测试目标，可以单独编译和运行。
 

@@ -50,7 +50,7 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
    不再 include 它。
 5. 接口已经漂移：`applications/app_698_server/stub.c` 的 `read_esam_data` 和
    `display_oad_to_id` 签名与旧 `applications.h` 的声明不一致，靠近似符号名链接。
-6. target 关注点散在 `driver_entry.c`、`os_entry.c`、`port.h`、`infra/board/stategrid_meter/board_io.c`
+6. target 关注点散在 `driver_entry.c`、`os_entry.c`、`port.h`、`targets/stategrid_meter/board/board_io.c`
    和 v85xxp arch 头里，没有单一组合根。
 
 ## 2.1 兼容复刻约束（硬约束）
@@ -100,7 +100,7 @@ codec 不覆盖它们。<br>
 整体组件化 monorepo 设计见 `docs/monorepo.md`，平台可移植性细节见 `docs/portability.md`。核心约定：
 
 - 产品 = domain profile + protocol adapters + platform(soc + board + rtos)。
-- 平台差异放在 `infra/soc/<soc>`、`infra/board/<board>`、`infra/rtos/<rtos>`。
+- 平台差异放在 `infra/soc/<soc>`、`targets/<product>/board`、`infra/rtos/<rtos>`。
 - domain 和 application 不出现具体 SoC、board、RTOS 的 include 或条件编译。
 - 端口由消费者定义，target 组合根负责绑定。
 - 新增 SoC、board、RTOS 或 domain 只新增目录和组合根，不改已有业务规则。
