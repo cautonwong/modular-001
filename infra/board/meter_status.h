@@ -16,5 +16,8 @@ void nd_meter_status_emu_error_set(struct instance_t *instance, int is_error);
 uint8_t nd_meter_status_esam_power(struct instance_t *instance);
 void nd_meter_status_esam_power_set(struct instance_t *instance, uint8_t on,
                                     uint16_t close_delay);
+uint16_t nd_meter_status_esam_close_delay(struct instance_t *instance);
+void nd_meter_status_esam_close_delay_set(struct instance_t *instance,
+                                         uint16_t close_delay);
 
 #endif

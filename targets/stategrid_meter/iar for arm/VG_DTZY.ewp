@@ -2651,6 +2651,9 @@
         <name>$PROJ_DIR$\..\meter_status_adapter.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\esam_status_adapter.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\platform_adapter.c</name>
     </file>
     <file>

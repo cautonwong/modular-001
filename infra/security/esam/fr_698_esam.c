@@ -4,8 +4,8 @@
 #include "io_type.h"
 #include "cpu_surport.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
+#include "infra/board/meter_status.h"
+#include "infra/security/esam/esam_status.h"
 
 enum verification_choice_e
 {
@@ -131,7 +131,6 @@ int read_esam_no(struct instance_t* instance, uint8_t *esam_info)
     struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
-    struct mbase_control_block_t* mbase_cb;
     uint8_t tmpbuf[64] = {0};
     int ret;
 
@@ -147,8 +146,7 @@ int read_esam_no(struct instance_t* instance, uint8_t *esam_info)
     ret = esam_pro_handle(instance, fd, request, (void *)&param);
 
     
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    mbase_cb->esam_chip_abnormal = output.esam_chip_abnormal;
+    nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
     if (ret < 0)
     {
@@ -164,7 +162,6 @@ int read_esam_data(struct instance_t* instance, uint32_t addr, uint8_t *buf, uin
     struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
-    struct mbase_control_block_t* mbase_cb;
     uint8_t tmpbuf[164] = {0};
     int ret = 0;
     
@@ -182,8 +179,7 @@ int read_esam_data(struct instance_t* instance, uint32_t addr, uint8_t *buf, uin
     param.input  = (struct esam_698_input_t *)&input;
     param.output = (struct esam_698_output_t *)&output;
     ret = esam_pro_handle(instance, fd, request, (void *)&param);
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    mbase_cb->esam_chip_abnormal = output.esam_chip_abnormal;
+    nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
     if (ret < 0)
     {
@@ -263,7 +259,6 @@ int read_esam_info(struct instance_t* instance, uint8_t *esam_info, uint8_t inde
     struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
-    struct mbase_control_block_t* mbase_cb;
     uint8_t tmpbuf[64] = {0};
     int ret;
     
@@ -279,8 +274,7 @@ int read_esam_info(struct instance_t* instance, uint8_t *esam_info, uint8_t inde
     param.output = (struct esam_698_output_t *)&output;    
     ret = esam_pro_handle(instance, fd, request, (void *)&param);
 
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    mbase_cb->esam_chip_abnormal = output.esam_chip_abnormal;
+    nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
     if(ret < 0)
     {
@@ -323,56 +317,45 @@ void esam_698_init(struct instance_t* instance, uint8_t power_mode)
 
 void esam_698_power_on(struct instance_t* instance)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint8_t esam_inf[45] = {0}; 
-    uint32_t addr = 0;
+    uint8_t esam_inf[45] = {0};
     int ret = 0;
 
-    mbase_cb->key_state = get_key_status(instance);//获取秘钥状态   
+    nd_esam_status_key_state_set(instance, get_key_status(instance));//获取秘钥状态
 
-    ret = read_esam_info(instance, esam_inf,8); 
+    ret = read_esam_info(instance, esam_inf,8);
     if (ret < 0)
     {
         esam_inf[0] = 0;
     }
-    mbase_cb->AuthOn = esam_inf[0];
+    nd_esam_status_auth_on_set(instance, esam_inf[0]);
 
-    
-    memset(esam_inf, 0, sizeof(esam_inf)); 
+
+    memset(esam_inf, 0, sizeof(esam_inf));
     ret = read_esam_no(instance, esam_inf);   // 获取表号   //ndv_memcopy(p, esam_inf+7, 6);
     if (ret > 0)
-    {        
-        if (mem_compare(mbase_cb->meterNo, &esam_inf[7], 6)) //优先使用 esam内部表号  
-        {
-            ndv_memcopy(mbase_cb->meterNo, &esam_inf[7], 6);  
-            addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-            offsetof(struct mbase_control_block_t, meterNo));
-            nd_set_offset(instance, addr, mbase_cb->meterNo, 6);     
-        }
+    {
+        nd_esam_status_meter_no_update(instance, &esam_inf[7]); //优先使用 esam内部表号
     }
-    mbase_cb->esam_power_close_dly = 2; // 上电获取表号后 即可关闭电源
+    nd_meter_status_esam_close_delay_set(instance, 2); // 上电获取表号后 即可关闭电源
 }
 
 //esam 电源控制(关闭)   秒调用 
 void esam_698_power_supply_ctrl(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-
     int fd = 0;
     int request = 0;
     struct esam_698_data_t param;
 
 
-    if (mbase_cb->esam_power_status == 0) //电源未开启
+    if (nd_meter_status_esam_power(instance) == 0) //电源未开启
     {
         return;
     }
-    
-    if ((fr_698_current_connect_status_get(instance, pipeline, 0)== true) 
-        || (fr_698_current_connect_status_get(instance, pipeline, 1)== true) 
-        || (mbase_cb->term_auth_timeout != 0) || (mbase_cb->infrared_auth_timeout != 0)
-        || (mbase_cb->auth_timeout_645 != 0)
-        || (mbase_cb->esam_power_close_dly != 0))
+
+    if ((fr_698_current_connect_status_get(instance, pipeline, 0)== true)
+        || (fr_698_current_connect_status_get(instance, pipeline, 1)== true)
+        || nd_esam_status_auth_pending(instance)
+        || (nd_meter_status_esam_close_delay(instance) != 0))
     {
         return;
     }
@@ -381,8 +364,8 @@ void esam_698_power_supply_ctrl(struct instance_t* instance, struct pipeline_t* 
     //关闭电源
     request = esam_type_poweroff_cmd;
     esam_pro_handle(instance, fd, request, (void *)&param);
-    mbase_cb->esam_power_status = 0;
-    //mbase_cb->esam_power_close_dly = 0;
+    nd_meter_status_esam_power_set(instance, 0,
+                                   nd_meter_status_esam_close_delay(instance));
 }
 
 int esam_self_check(struct instance_t* instance, struct pipeline_t* pipeline)
@@ -470,8 +453,6 @@ int fr_698_handle_esam(struct instance_t* instance, struct esam_698_input_t *p_i
 //主动上报  
 uint8_t get_upreport_esam_rn_mac(struct instance_t* instance, uint8_t *apdu, uint8_t apdu_len , uint8_t *dst)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    
     int fd = 0;
     int request = esam_type_upreport_cmd;
     struct esam_698_data_t param;
@@ -490,7 +471,7 @@ uint8_t get_upreport_esam_rn_mac(struct instance_t* instance, uint8_t *apdu, uin
     param.output = &output;
     
     ret = esam_pro_handle(instance, fd, request, (void *)&param);
-    mbase_cb->esam_power_close_dly = 15;
+    nd_meter_status_esam_close_delay_set(instance, 15);
     return ret;
 }
 //主动上报验证
@@ -521,12 +502,12 @@ int check_upreport_esam_rn_mac(struct instance_t* instance, struct esam_698_inpu
 //esam模块上电期间 秒处理. 电源控制 和  esam自检(间隔15分，每02、17、32、47分的第35秒 )。
 void esam_sec_pro(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    uint16_t close_delay = nd_meter_status_esam_close_delay(instance);
     uint32_t s_addr;
-    
-    if (mbase_cb->esam_power_close_dly > 0)   
+
+    if (close_delay > 0)
     {
-        mbase_cb->esam_power_close_dly--;
+        nd_meter_status_esam_close_delay_set(instance, close_delay - 1);
     }
 
     esam_698_power_supply_ctrl(instance, pipeline);

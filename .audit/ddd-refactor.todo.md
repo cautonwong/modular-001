@@ -295,6 +295,14 @@ Cross-cutting:
       and `nidavellir.c` no longer include `kernel/legacy_control_block.h` or
       touch `mbase_cb` for these fields. 151/151 compile and link, 38/38 host
       tests.
+- [x] Unit 12k: ESAM status port. `infra/security/esam/esam_status.h`
+      declares chip abnormal, key state, auth-on, meter number update and the
+      three auth timeouts. `targets/stategrid_meter/esam_status_adapter.c`
+      implements them over the legacy block and keeps the meter number save at
+      the old static EEPROM slice. `fr_698_esam.c` no longer includes
+      `kernel/legacy_control_block.h` or touches `mbase_cb`; ESAM power and
+      close delay use the meter status port. 152/152 compile and link, 38/38
+      host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -317,8 +325,8 @@ Cross-cutting:
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
 - Replace the remaining infra reads of target headers and the monolith.
-  `fr_698_esam.c` and `esam698_win.c` still read `mbase_cb`; `ndv_RN8209.c`,
-  `esam_pro.c` and `nidavellir.c` still include `port.h` for unrelated pins.
+  `esam698_win.c` still reads `mbase_cb`; `ndv_RN8209.c`, `esam_pro.c` and
+  `nidavellir.c` still include `port.h` for unrelated pins.
 - When demand or billing is scheduled, port the legacy behavior into
   `domain/metering/demand` and `domain/tariff` before enabling it.
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,

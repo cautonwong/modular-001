@@ -76,7 +76,7 @@ tools/         checks and probes
 ## 4. 已验证的东西
 
 - 38 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `151/151`。
+- 旧工程 ARM GCC 编译基线 `152/152`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -107,7 +107,7 @@ python3 tools/legacy_baseline.py
 预期输出：
 
 - `ctest` 显示 `100% tests passed, 0 tests failed out of 38`
-- `legacy_baseline.py` 显示 `sources=151 ok=151 failed=0 missing_files=0` 和 `link_undefined=0`
+- `legacy_baseline.py` 显示 `sources=152 ok=152 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -210,6 +210,7 @@ infra 实现这些端口。target 在组合根里注入。
 39. 多层协议缓冲组件：新增 `components/core/buf/nd_buf.{h,c}`，提供 `nd_frame`、`nd_block`、`nd_cursor`。帧可以引用现有缓冲并带 release 回调，块由多帧链接而成，游标支持跨帧读取和跳过，只有显式 `nd_block_copy` 才线性化。7 个 host 测试覆盖跨帧读、跳过、容量截断、释放和非法链入。当前 150/150 编译链接通过，38/38 主机测试通过。协议解析器尚未切换到该组件，698/DLMS 的分段重组仍复制到固定数组。
 40. 698 分段重组改用 `nd_block`：`context_698_t` 增加 `rx_block` 和 6 个 `rx_frame` 节点。首帧、中间帧、末帧都通过 `nd_block_append` 追加，末帧序号回退时用 `nd_block_truncate` 截断，`apdu_rx_len` 由块总长同步。帧节点指向现有 `apdu_d_rx` 存储，不新增分片缓冲；当前仍是连续 APDU 视图上的链，下一步可以把帧节点指向独立接收缓冲并用 `nd_cursor` 解析。150/150 编译链接通过，38/38 主机测试通过。
 41. 基础设施状态端口：新增 `infra/board/meter_status.h`，由消费者声明表类型、计量芯片故障状态和 ESAM 电源状态；`targets/stategrid_meter/meter_status_adapter.c` 在旧控制块上实现。`infra/board/ndv_RN8209.c`、`infra/security/esam/esam_pro.c`、`infra/kernel/nidavellir.c` 不再 include `kernel/legacy_control_block.h`，也不再直接读写 `mbase_cb` 的这些字段。151/151 编译链接通过，38/38 主机测试通过。
+42. ESAM 状态端口：新增 `infra/security/esam/esam_status.h`，声明计量芯片异常、密钥状态、认证开关、表号更新和认证超时挂起；`targets/stategrid_meter/esam_status_adapter.c` 在旧控制块上实现，表号更新仍在变化时保存到原来的静态 EEPROM 切片。`infra/security/esam/fr_698_esam.c` 不再 include `kernel/legacy_control_block.h`，也不再直接访问 `mbase_cb`；ESAM 电源开关和关闭延时继续走 `meter_status` 端口。152/152 编译链接通过，38/38 主机测试通过。
 
 ## 7. 未完成与下一步
 

@@ -55,3 +55,21 @@ void nd_meter_status_esam_power_set(struct instance_t *instance, uint8_t on,
         block->esam_power_close_dly = (uint8_t)close_delay;
     }
 }
+
+uint16_t nd_meter_status_esam_close_delay(struct instance_t *instance)
+{
+    struct mbase_control_block_t *block = mb(instance);
+
+    return block != NULL ? block->esam_power_close_dly : 0;
+}
+
+void nd_meter_status_esam_close_delay_set(struct instance_t *instance,
+                                         uint16_t close_delay)
+{
+    struct mbase_control_block_t *block = mb(instance);
+
+    if (block != NULL)
+    {
+        block->esam_power_close_dly = (uint8_t)close_delay;
+    }
+}
