@@ -125,6 +125,9 @@ Cross-cutting:
       IAR project compiles 125 sources
 - [x] Unit 4g: `nd_event_duration_start` for the power-down path; power-off and
       power-abnormal low-power handlers no longer set active flags themselves
+- [x] Unit 6a: `legacy_baseline.py` now relocatable-links the whole IAR object set
+      and rejects internal undefined symbols; it found `domain/common/calendar.c`
+      missing from the .ewp, which is now added. 126 sources, 0 undefined.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
