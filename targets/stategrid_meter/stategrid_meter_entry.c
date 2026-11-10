@@ -2,6 +2,8 @@
 #include "application/adapters/dl698/fr_698_context.h"
 #include "targets/stategrid_meter/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/platform_adapter.h"
+#include "targets/stategrid_meter/backlight_adapter.h"
+#include "targets/stategrid_meter/relay_status_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "application/apps/app_entry.h"
@@ -482,15 +484,18 @@ int main(int argc, char** argv)
     {
         return -1;
     }
+    dl698_parameter_bind(instance);
+    stategrid_platform_bind(instance);
+    stategrid_backlight_bind();
+    stategrid_relay_status_bind();
+
     //初始化硬件
     dev_init(instance, AC_POWER_OFF);
 
     //初始化固件
-    irq_system_init(); 
+    irq_system_init();
 #endif // !WIN32
 
-    dl698_parameter_bind(instance);
-    stategrid_platform_bind(instance);
     baremetal_instance_entry_main(instance, argc, argv);
 }
 

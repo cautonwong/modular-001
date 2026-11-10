@@ -1,6 +1,6 @@
 #include "nidavellir.h"
 #include "fr_698.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "domain/load_control/relay_status.h"
 #include "cpu_surport.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/metering/legacy/metering_applications.h"
@@ -133,7 +133,7 @@ void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
     else
         mbase_cb->run_state[3] &= ~Status_BaoDian;
     
-	if( nd_board_relay_is_off()) //继电器状态
+	if( nd_relay_status_is_off()) //继电器状态
 		mbase_cb->run_state[3] |= Status_RelayOff;
 	else 
 		mbase_cb->run_state[3] &= ~Status_RelayOff;

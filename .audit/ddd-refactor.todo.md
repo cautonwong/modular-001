@@ -335,6 +335,12 @@ Cross-cutting:
       explicit pin numbers per peripheral. The IAR header entries are gone.
       `board_io.c` is now the only source that touches GPIO registers.
       153/153 compile and link, 38/38 host tests.
+- [x] Unit 12q: first consumer ports. `domain/display/backlight` exposes
+      `nd_backlight_set`; `domain/load_control/relay_status` exposes
+      `nd_relay_status_is_off`. Display and runstatus code no longer include
+      `board_io.h`. The stategrid target binds both ports to `board_io` before
+      `dev_init`, and host tests cover bound and unbound dispatch.
+      157/157 compile and link, 40/40 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

@@ -76,7 +76,7 @@ tools/         checks and probes
 ## 4. 已验证的东西
 
 - 38 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `153/153`。
+- 旧工程 ARM GCC 编译基线 `157/157`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -106,8 +106,8 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 38`
-- `legacy_baseline.py` 显示 `sources=153 ok=153 failed=0 missing_files=0` 和 `link_undefined=0`
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 40`
+- `legacy_baseline.py` 显示 `sources=157 ok=157 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -216,6 +216,7 @@ infra 实现这些端口。target 在组合根里注入。
 45. 语义 board 端口：新增 `infra/board/stategrid_meter/board_io.{h,c}`，提供背光、PLC 事件输出、继电器 LED、继电器反馈、表盖输入、按键输入和 RS485 接收使能，以及 ADC 和 UART 通道常量。`display.c`、`gs_backlight_ctrl.c`、`electrical_measurement.c`、`runstatus.c`、`driver_entry.c`、`mapper_698.c`、`platform_adapter.c`、`relay_control_adapter.c` 和 `nidavellir.c` 改走语义接口。`fr_645_report.c` 的 PLC 事件改用 `application/ports/platform.h`。`infra/soc/v85xxp/cpu_v85xxp_isr.c` 和 ESAM 安全代码也不再 include 引脚头。现在只有 board 驱动和 `board_io.c` 使用原始引脚宏。153/153 编译链接通过，38/38 主机测试通过。
 46. board 驱动内部收口：`board_io` 增加 EEPROM 电源和 IIC 线、SPI Flash 电源和 SPI 线、RS485 方向、继电器线圈、RN8209 复位和 TX 线、ESAM 片选和电源接口。`iic_driver.c`、`spi_driver.c`、`ndv_Norflash.c`、`uart_driver.c`、`relay.c`、`ndv_RN8209.c` 和 `esam698*.c` 全部改走这些接口。这一步后只有 `board_io.c` include `pin_function_def.h`，其他源码不再出现原始引脚宏。153/153 编译链接通过，38/38 主机测试通过。
 47. 引脚头折叠：删除 `infra/board/stategrid_meter/pin_function_def.h`。`board_io.c` 直接持有位带地址、寄存器置位/清零、位读写辅助函数和全部板级引脚操作，IAR 工程里的旧头文件条目也已移除。现在仓库里没有单独的引脚宏头，只有 `board_io.c` 接触 GPIO 寄存器。153/153 编译链接通过，38/38 主机测试通过。
+48. 应用端口第一批：新增 `domain/display/backlight.h` 和 `domain/load_control/relay_status.h`，分别表达背光开关和继电器反馈。`application/apps/display.c`、`domain/display/legacy/gs_backlight_ctrl.c` 和 `domain/metering/legacy/runstatus.c` 不再 include `board_io.h`。target 的 `backlight_adapter.c` 和 `relay_status_adapter.c` 在组合根里绑定到 `board_io`，绑定发生在 `dev_init` 之前，保证初始化期间显示和继电器状态可用。各加一个 host 测试。157/157 编译链接通过，40/40 主机测试通过。
 
 ## 7. 未完成与下一步
 

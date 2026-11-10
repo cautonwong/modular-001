@@ -1,7 +1,7 @@
 #include "target.h"
 #include "string.h"
 #include "nidavellir.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "domain/display/backlight.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
 #include "application/apps/display_applications.h"
@@ -673,7 +673,7 @@ void AllDisplayLCD(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 	
-    nd_board_backlight_set(1);
+    nd_backlight_set(1);
 	if((mbase_control_block->lcd_poweron_all_dis_time > 30) || (mbase_control_block->lcd_poweron_all_dis_time == 0))
 		mbase_control_block->AutoInv = 5;
     else
@@ -706,7 +706,7 @@ void Key_Display(struct instance_t* instance, struct pipeline_t* pipeline, uint8
         if( instance->ac_power_statue == AC_POWER_ON )
         {
             mbase_control_block->BackLightTmr = mbase_control_block->backlight_key_time;//按键时,背光点亮
-            nd_board_backlight_set(1); // 这里打开背光,保证显示与背光相对同步，测试提出显示与背光没有同步
+            nd_backlight_set(1); // 这里打开背光,保证显示与背光相对同步，测试提出显示与背光没有同步
         }
         else
         {

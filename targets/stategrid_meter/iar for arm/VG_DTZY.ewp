@@ -2526,6 +2526,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\calendar.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\display\backlight.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\tariff\tariff.c</name>
             </file>
             <file>
@@ -2601,6 +2604,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\load_control\load_control.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\load_control\relay_status.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\metering\legacy\runstatus.c</name>
             </file>
             <file>
@@ -2652,6 +2658,12 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\esam_status_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\backlight_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\relay_status_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\platform_adapter.c</name>

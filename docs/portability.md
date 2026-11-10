@@ -185,6 +185,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - `infra/security/esam/esam_status.h` 声明 ESAM 芯片异常、密钥、认证开关、表号和认证超时状态，target 的 `esam_status_adapter.c` 负责映射和保存。`fr_698_esam.c` 不再直接访问旧控制块。
 - `infra/board/meter_config.h` 固定表类型、计量校准和自热补偿参数 ID。`infra/` 目录已经不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 也不再 include `cpu_surport.h`。
 - `infra/board/stategrid_meter/board_io.{h,c}` 提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键、RS485 方向、EEPROM/IIC、SPI Flash、RN8209、ESAM 以及 ADC/UART 通道的语义接口。application、domain legacy、target、SoC 和所有 board 驱动都通过该接口访问引脚。原 `pin_function_def.h` 已删除，只有 `board_io.c` 直接接触 GPIO 寄存器。`board_io` 是 stategrid 专用实现，不计划抽通用 board 接口。按 `docs/device-model.md`，board 在构建期选定，组合根直接调用具体 board 函数。
+- `domain/display/backlight.h` 和 `domain/load_control/relay_status.h` 是消费者定义的端口。显示和运行状态代码不再 include `board_io.h`，stategrid target 在组合根里把端口直接绑到 `board_io`。host 测试用假实现验证绑定和调用。
 
 ## 9. 迁移顺序
 
