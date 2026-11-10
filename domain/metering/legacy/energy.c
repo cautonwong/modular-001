@@ -9,6 +9,7 @@
 #define  DEC_POS    0x40
 #define  ADD_NEG    0x20
 #define  DEC_NEG    0x10
+#include "targets/stategrid_meter/metering_energy_adapter.h"
 
 static uint32_t ec_pluse_cnt = 0;
 
@@ -242,151 +243,56 @@ int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode
 
 
 
+static void merge_update(nd_energy_update_t *total, nd_energy_update_t part)
+{
+    total->energy_changed |= part.energy_changed;
+    total->month_changed |= part.month_changed;
+    total->energy_save_due |= part.energy_save_due;
+    total->month_save_due |= part.month_save_due;
+}
+
 void Energy_Meter(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint8_t SaveData_flag = 0; // BIT0:第1个电能校验   BIT1:第2个电能校验  。。。。
-    uint8_t Updata_flag = 0;   // BIT0:第1个电能校验   BIT1:第2个电能校验  。。。。
-    
-    uint8_t fee_index = 0;
-    uint32_t i,s_index, ec_add =0;
-    uint32_t meter_const =  mbase_cb->meter_const/100;
+    nd_energy_update_t update = {0};
+    nd_energy_update_t part;
 
-    if (meter_const == 0)
+    if ((mbase_cb->meter_const / 100) == 0)
     {
         return;
     }
-    if ((mbase_cb->EC_SaveDiff < 30) || (mbase_cb->EC_SaveDiff > 1000))  // 0.3~10.00kwh 
+    if ((mbase_cb->EC_SaveDiff < 30) || (mbase_cb->EC_SaveDiff > 1000))
     {
-        mbase_cb->EC_SaveDiff = 200;    //单相 默认2度1存
+        mbase_cb->EC_SaveDiff = 200;
     }
 
     Check_EC_recover(instance, 0, 1);
     Check_EC_recover(instance, 1, 1);
 
-    if((mbase_cb->TOUNo == 0) || (mbase_cb->TOUNo> Max_tou_fee))
-    {
-        fee_index = 1;
-    }
-    else
-    {
-        fee_index = mbase_cb->TOUNo;
-    }
-    
-    if(mbase_cb->p_pluse > 0)
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_p_dec[0] += mbase_cb->p_pluse;
-        mbase_cb->active_p_dec[fee_index] += mbase_cb->p_pluse;
-        if(mbase_cb->active_energy_cal_word & ADD_POS)
-        {
-            Updata_flag |= BIT1;
-            mbase_cb->MonthEnegery_dec += mbase_cb->p_pluse;
-        }
-        mbase_cb->p_pluse = 0;
-    }
+    part = metering_energy_add(instance, ND_ENERGY_FORWARD, mbase_cb->p_pluse);
+    merge_update(&update, part);
+    mbase_cb->p_pluse = 0;
 
-    //费率正电能，月度费率电能
-    ec_add = mbase_cb->active_p_dec[fee_index] / meter_const; //0.01
-    if(ec_add > 0)  //if(mbase_cb->active_p_dec[fee_index] >= meter_const)
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_p[fee_index] += ec_add;
-        mbase_cb->active_p_dec[fee_index] -= (meter_const*ec_add); 
-    }    
-    //总正电能，总月度电能
-    ec_add = mbase_cb->active_p_dec[0] / meter_const;
-    if(ec_add > 0)    
-    {
-        Updata_flag |= BIT0; 
-        mbase_cb->active_p_dec[0] -= (meter_const*ec_add);
-        for(i = 0; i < ec_add; i++)
-        {
-            mbase_cb->active_p[0] += 1;
-            if((mbase_cb->active_p[0] % mbase_cb->EC_SaveDiff)==0)
-            {
-                SaveData_flag |= BIT0;
-            }
-        }
-    }
-    //-------   
-    if(mbase_cb->n_pluse > 0)
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_n_dec[0] += mbase_cb->n_pluse;
-        mbase_cb->active_n_dec[fee_index] += mbase_cb->n_pluse;
-        if(mbase_cb->active_energy_cal_word & ADD_NEG)
-        {
-            Updata_flag |= BIT1;
-            mbase_cb->MonthEnegery_dec += mbase_cb->n_pluse;
-        }
-        mbase_cb->n_pluse = 0;
-    }
+    part = metering_energy_add(instance, ND_ENERGY_REVERSE, mbase_cb->n_pluse);
+    merge_update(&update, part);
+    mbase_cb->n_pluse = 0;
 
-    ec_add = mbase_cb->active_n_dec[fee_index] / meter_const;
-    if(ec_add > 0) 
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_n[fee_index] += ec_add;
-        mbase_cb->active_n_dec[fee_index] -= (meter_const*ec_add);
-    }
-    
-    ec_add = mbase_cb->active_n_dec[0] / meter_const;
-    if(ec_add > 0)    
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_n_dec[0] -= (meter_const*ec_add);
-        for(i = 0; i < ec_add; i++)
-        {
-            mbase_cb->active_n[0] += 1;
-            if((mbase_cb->active_n[0] % mbase_cb->EC_SaveDiff)==0)
-            {
-                SaveData_flag |= BIT0;
-            }
-        }
-    }
-
-    //--------
-    ec_add = mbase_cb->MonthEnegery_dec / meter_const;
-    if(ec_add > 0) //if(mbase_cb->MonthEnegery_dec >= (mbase_cb->meter_const/100))
-    {
-        Updata_flag |= BIT1;
-        mbase_cb->MonthEnegery_dec -= (meter_const*ec_add);
-        for(i = 0; i < ec_add; i++)
-        {
-            mbase_cb->MonthEnegery += 1;
-            if((mbase_cb->MonthEnegery % (mbase_cb->EC_SaveDiff)==0))
-            {
-                SaveData_flag |= BIT1;
-            }   
-        }    
-    }
-
-    //------
-    
-    if (Updata_flag & BIT0)
+    if (update.energy_changed)
     {
         updata_EC_checksum(instance, 0);
     }
-
-    if (Updata_flag & BIT1)
+    if (update.month_changed)
     {
         updata_EC_checksum(instance, 1);
     }
-
-
-
-    if (SaveData_flag & BIT0)
+    if (update.energy_save_due)
     {
         Save_EC2(instance, 0);
     }
-
-    if (SaveData_flag & BIT1)
+    if (update.month_save_due)
     {
         Save_EC2(instance, 1);
     }
-
-
 }
 
 void Energy_Meter_PowerON(struct instance_t* instance, struct pipeline_t* pipeline)
@@ -424,68 +330,39 @@ void Energy_Meter_PowerON(struct instance_t* instance, struct pipeline_t* pipeli
 void Energy_Meter_PowerOFF(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint8_t Updata_flag = 0;   // BIT0:第1个电能校验   BIT1:第2个电能校验  。。。。
+    nd_energy_update_t update = {0};
+    nd_energy_update_t part;
     uint8_t i = 0;
-    uint8_t fee_index = 0;
     int ret = 0;
-    mbase_cb->ec_save_success = 0;
 
-    //EC0 //校验异常时，不处理
-    for(i=0; i < 2; i++)
+    mbase_cb->ec_save_success = 0;
+    for(i = 0; i < 2; i++)
     {
         ret = judge_EC_checksum(instance, i);
-        if (ret < 0) 
+        if (ret < 0)
         {
             return;
         }
     }
 
-    if((mbase_cb->TOUNo == 0) || (mbase_cb->TOUNo > Max_tou_fee))
-    {
-        fee_index = 1;
-    }
-    else
-    {
-        fee_index = mbase_cb->TOUNo;
-    }
-    
-    Energy_Pluse_Count(instance, pipeline); //刷新脉冲尾数
+    Energy_Pluse_Count(instance, pipeline);
 
-    if(mbase_cb->p_pluse > 0)
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_p_dec[0] += mbase_cb->p_pluse;
-        mbase_cb->active_p_dec[fee_index] += mbase_cb->p_pluse;
-        if(mbase_cb->active_energy_cal_word & ADD_POS)
-        {
-            Updata_flag |= BIT1;
-            mbase_cb->MonthEnegery_dec += mbase_cb->p_pluse;
-        }
-        mbase_cb->p_pluse = 0;
-    }  
-    
-    if(mbase_cb->n_pluse > 0)
-    {
-        Updata_flag |= BIT0;
-        mbase_cb->active_n_dec[0] += mbase_cb->n_pluse;
-        mbase_cb->active_n_dec[fee_index] += mbase_cb->n_pluse;
-        if(mbase_cb->active_energy_cal_word & ADD_NEG)
-        {
-            Updata_flag |= BIT1;
-            mbase_cb->MonthEnegery_dec += mbase_cb->n_pluse;
-        }
-        mbase_cb->n_pluse = 0;
-    }    
+    part = metering_energy_add(instance, ND_ENERGY_FORWARD, mbase_cb->p_pluse);
+    merge_update(&update, part);
+    mbase_cb->p_pluse = 0;
 
-    if (Updata_flag & BIT0)
+    part = metering_energy_add(instance, ND_ENERGY_REVERSE, mbase_cb->n_pluse);
+    merge_update(&update, part);
+    mbase_cb->n_pluse = 0;
+
+    if (update.energy_changed)
     {
         updata_EC_checksum(instance, 0);
     }
-
-    if (Updata_flag & BIT1)
+    if (update.month_changed)
     {
         updata_EC_checksum(instance, 1);
-    }    
+    }
 }
 
 int32_t Get_Cal_Active_Energy(struct mbase_control_block_t* mbase_cb, uint8_t index , uint8_t type)
@@ -579,100 +456,37 @@ int32_t Get_Active_Energy(struct mbase_control_block_t* mbase_cb, uint8_t index 
 //FeeNo: 0:总,  1-12: F1-F12
 //type: 0:4字节hex(x.xx), 1:8字节hex(x.xxxx)
 //pn:   0:正,   1:反
+//有功 电能获取
+//phase: 0/1/2/3 : t/a/b/c
+//FeeNo: 0:总,  1-12: F1-F12
+//type: 0:4字节hex(x.xx), 1:8字节hex(x.xxxx)
+//pn:   0:正,   1:反
 int64_t Get_Active_Energy_TABC(struct mbase_control_block_t* mbase_cb, uint8_t phase, uint8_t FeeNo , uint8_t type , uint8_t pn)
 {
-    int64_t energy_kwh = 0;
-    int64_t energy_pulse = 0;
-    
-    if((mbase_cb->meter_const==0) || (FeeNo>Max_tou_fee)
-    ||((phase != 0)))    //单相
+    if((mbase_cb->meter_const == 0) || (FeeNo > Max_tou_fee) || (phase != 0))
     {
         return 0;
     }
 
-    if(pn ==0)
-    {
-        energy_kwh += mbase_cb->active_p[FeeNo];
-        energy_pulse += mbase_cb->active_p_dec[FeeNo];
-    }
-    else
-    {
-        energy_kwh += mbase_cb->active_n[FeeNo];
-        energy_pulse += mbase_cb->active_n_dec[FeeNo];
-    }        
-    
-    energy_kwh = (energy_kwh*100) + (energy_pulse*10000 / mbase_cb->meter_const);  //0.0001kwh
-    
-    switch(type)
-    {
-        case 0://hex(x.xx)
-            energy_kwh /= 100;// 0.01 kwh
-            break;
-        case 1://hex(x.xxxx)
-            
-            break;
-        default:
-            break;
-    }
-    
-    return energy_kwh;
+    return metering_energy_read(mbase_cb,
+                                pn ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD,
+                                FeeNo,
+                                type ? ND_ENERGY_RES_0_0001_KWH : ND_ENERGY_RES_0_01_KWH);
 }
-
-
 //组合有功 电能获取
 //FeeNo: 0:总,  1-12: F1-F12
 //type: 0:4字节hex(x.xx), 1:8字节hex(x.xxxx)
 int64_t Get_Cal_Active_Energy_T(struct mbase_control_block_t* mbase_cb, uint8_t FeeNo , uint8_t type)
 {
-    int64_t energy_kwh = 0;
-    int64_t energy_pulse = 0;
-    uint8_t word = mbase_cb->active_energy_cal_word;
-    
-    if((mbase_cb->meter_const==0) || (FeeNo>Max_tou_fee))
+    if((mbase_cb->meter_const == 0) || (FeeNo > Max_tou_fee))
     {
         return 0;
     }
 
-    if(word & ADD_POS)
-    {
-        energy_kwh += mbase_cb->active_p[FeeNo];
-        energy_pulse += mbase_cb->active_p_dec[FeeNo];
-    }
-    if(word & DEC_POS)
-    {
-        energy_kwh -= mbase_cb->active_p[FeeNo];
-        energy_pulse -= mbase_cb->active_p_dec[FeeNo];
-    }
-    if(word & ADD_NEG)
-    {
-        energy_kwh += mbase_cb->active_n[FeeNo];
-        energy_pulse += mbase_cb->active_n_dec[FeeNo];
-    }
-    if(word & DEC_NEG)
-    {
-        energy_kwh -= mbase_cb->active_n[FeeNo];
-        energy_pulse -= mbase_cb->active_n_dec[FeeNo];
-    }
-
-
-    energy_kwh = (energy_kwh*100) + (energy_pulse*10000 / mbase_cb->meter_const);  //0.0001kwh
-    
-    switch(type)
-    {
-        case 0://hex(x.xx)
-            energy_kwh /= 100;// 0.01 kwh
-            break;
-        case 1://hex(x.xxxx)
-            
-            break;
-        default:
-            break;
-    }
-    
-    return energy_kwh;
+    return metering_energy_read_combined(
+        mbase_cb, FeeNo,
+        type ? ND_ENERGY_RES_0_0001_KWH : ND_ENERGY_RES_0_01_KWH);
 }
-
-
 void Energy_Pluse_Count(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
@@ -702,32 +516,18 @@ void Energy_Pluse_Add(void)
 
 void Energy_clr(struct instance_t* instance)
 {
-    uint8_t fee_index = 0;
     uint32_t s_index;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint16_t block_len = (offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, active_p[0]));
 
-    
-    for(fee_index = 0; fee_index < (MAX_FEE_NO+1) ; fee_index++)
-    {
-        mbase_cb->active_n[fee_index] = 0x00;
-        mbase_cb->active_n_dec[fee_index] = 0x00;
-        
-        mbase_cb->active_p[fee_index] = 0x00;
-        mbase_cb->active_p_dec[fee_index] = 0x00;
-          
-    }
-
-    mbase_cb->MonthEnegery = 0;
-    mbase_cb->MonthEnegery_dec = 0;
+    metering_energy_clear(instance);
 
     updata_EC_checksum(instance, 0);
     updata_EC_checksum(instance, 1);
-    
+
     Save_EC2(instance, 0);
     Save_EC2(instance, 1);
-
-    //清 EC1 
+    //清 EC1
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
     offsetof(struct mbase_control_block_t, active_p) -  offsetof(struct mbase_control_block_t, persistent_section_start));
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_p, block_len);
@@ -735,46 +535,23 @@ void Energy_clr(struct instance_t* instance)
 
 void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir)
 {
-    uint8_t fee_index = 0;
     uint32_t s_index;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint16_t block_len = (offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, active_p[0]));
 
     if(mbase_cb->factor_mode == false)  return;
-      
-    if(dir == 0) //正向
-    {
-        for(fee_index = 0; fee_index < (MAX_FEE_NO+1) ; fee_index++)
-        {
-            mbase_cb->active_p[fee_index] = 0x00;
-            mbase_cb->active_p_dec[fee_index] = 0x00;
-        }
-        mbase_cb->active_p[0] = basedata;
-        mbase_cb->active_p[1] = basedata;
-    }
-    else    //反向
-    {
-        for(fee_index = 0; fee_index < (MAX_FEE_NO+1) ; fee_index++)
-        {
-            mbase_cb->active_n[fee_index] = 0x00;
-            mbase_cb->active_n_dec[fee_index] = 0x00;
-        }
-        mbase_cb->active_n[0] = basedata;
-        mbase_cb->active_n[1] = basedata;
-    }
 
-    mbase_cb->MonthEnegery = 0;
-    mbase_cb->MonthEnegery_dec = 0;
+    metering_energy_set_total(instance,
+                              dir == 0 ? ND_ENERGY_FORWARD : ND_ENERGY_REVERSE,
+                              basedata);
 
     updata_EC_checksum(instance, 0);
     updata_EC_checksum(instance, 1);
-    
+
     Save_EC2(instance, 0);
     Save_EC2(instance, 1);
-
-    //清 EC1 
+    //清 EC1
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
     offsetof(struct mbase_control_block_t, active_p) -  offsetof(struct mbase_control_block_t, persistent_section_start));
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_p, block_len);
 }
-

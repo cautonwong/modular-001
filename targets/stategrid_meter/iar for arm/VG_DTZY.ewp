@@ -2493,6 +2493,12 @@
                 <name>$PROJ_DIR$\..\..\..\domain\tariff\tariff.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\metering\energy.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\metering\metering.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
@@ -2595,6 +2601,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\infra\memory\arena.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\metering_energy_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\relay_control_adapter.c</name>

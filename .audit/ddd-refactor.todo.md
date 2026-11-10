@@ -139,6 +139,14 @@ Cross-cutting:
       `do_relay`/`relay_led_ctl` now call it and `Relay_Sec_Task` is deleted;
       domain gained the transition flag, limit getter and relay-state getter;
       IAR project compiles 134 sources
+- [x] Unit 2c: metering energy migrated to `metering_state_t`;
+      `targets/stategrid_meter/metering_energy_adapter.c` imports and exports
+      the legacy arrays, and `Energy_Meter`, power-off, clear, set and the two
+      int64 getters now use the aggregate. The book now carries pending
+      fractions and pending month fractions on zero-pulse calls, and the
+      combined read sums raw components before converting, matching legacy.
+      `metering_configure` keeps meter constant, cal word and save step live.
+      IAR project compiles 137 sources.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
