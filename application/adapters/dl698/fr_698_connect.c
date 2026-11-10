@@ -2,7 +2,7 @@
 #include "fr_698.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "kernel/legacy_control_block.h"
+#include "meter_base_view.h"
 
 
 
@@ -128,7 +128,6 @@ const pFunc_security_process Func_security[] =
 
 static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
@@ -196,7 +195,6 @@ static int __common_process(struct instance_t* instance, struct pipeline_t* pipe
 static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
 
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
@@ -295,20 +293,20 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
 
         if (esam_session_timeout == 0)
         {
-            esam_session_timeout = mbase_cb->connect_timeout[channel][cilent_index];
+            esam_session_timeout = nd_mb_connect_timeout(instance)[channel][cilent_index];
         }
 
-        if (mbase_cb->connect_timeout[channel][cilent_index] > esam_session_timeout)
+        if (nd_mb_connect_timeout(instance)[channel][cilent_index] > esam_session_timeout)
         {
-            mbase_cb->connect_timeout[channel][cilent_index] = esam_session_timeout;
-            mem_swap_cpy(p_connect_timeout, (uint8_t*)&mbase_cb->connect_timeout[channel][cilent_index], 4);     //期望的应用连接超时时间    
+            nd_mb_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
+            mem_swap_cpy(p_connect_timeout, (uint8_t*)&nd_mb_connect_timeout(instance)[channel][cilent_index], 4);     //期望的应用连接超时时间
         }
         
-        mbase_cb->esam_connect_timeout[channel][cilent_index] = esam_session_timeout;
+        nd_mb_esam_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
         
-        mbase_cb->current_connect_channel[cilent_index] = channel;
-        mbase_cb->connect_status[channel][cilent_index] = true;
-        mbase_cb->connect_timeout_cnt[channel][cilent_index] = 0;
+        nd_mb_current_connect_channel(instance)[cilent_index] = channel;
+        nd_mb_connect_status(instance)[channel][cilent_index] = true;
+        nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] = 0;
 
         
         MeterWr_obj_list_clear(instance, pipeline, mesg);
@@ -331,9 +329,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
 
 static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb;
     
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
@@ -393,7 +389,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
     mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg_connect.connect_time, 4);     //期望的应用连接超时时间    
     cache->wr = cache->wr + 4;
 
-    mbase_cb->connect_timeout[channel][cilent_index] = cfg_connect.connect_time;
+    nd_mb_connect_timeout(instance)[channel][cilent_index] = cfg_connect.connect_time;
 
 
     len_len = esam_consult_key(instance, CA_TYPE_TER(ctx->CA) , buf+1 );
@@ -438,28 +434,28 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
 
         if (esam_session_timeout == 0)
         {
-            esam_session_timeout = mbase_cb->connect_timeout[channel][cilent_index];
+            esam_session_timeout = nd_mb_connect_timeout(instance)[channel][cilent_index];
         }
 
-        if (mbase_cb->connect_timeout[channel][cilent_index] > esam_session_timeout)
+        if (nd_mb_connect_timeout(instance)[channel][cilent_index] > esam_session_timeout)
         {
-            mbase_cb->connect_timeout[channel][cilent_index] = esam_session_timeout;
-            mem_swap_cpy(p_connect_timeout, (uint8_t*)&mbase_cb->connect_timeout[channel][cilent_index], 4);     //期望的应用连接超时时间    
+            nd_mb_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
+            mem_swap_cpy(p_connect_timeout, (uint8_t*)&nd_mb_connect_timeout(instance)[channel][cilent_index], 4);     //期望的应用连接超时时间
         }
         
-        mbase_cb->esam_connect_timeout[channel][cilent_index] = esam_session_timeout;
+        nd_mb_esam_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
         
-        mbase_cb->current_connect_channel[cilent_index] = channel;
-        mbase_cb->connect_status[channel][cilent_index] = true;
-        mbase_cb->connect_timeout_cnt[channel][cilent_index] = 0;
+        nd_mb_current_connect_channel(instance)[cilent_index] = channel;
+        nd_mb_connect_status(instance)[channel][cilent_index] = true;
+        nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] = 0;
 
         
         if(1 == cilent_index)//建立终端应用链接时，要失效终端身份认证
         {
-            mbase_cb->term_auth_timeout = 0;
+            nd_mb_term_auth_timeout(instance) = 0;
         }
 
-//        mbase_cb->clientaddr = ctx->CA;
+//        nd_mb_clientaddr(instance) = ctx->CA;
 
         
         MeterWr_obj_list_clear(instance, pipeline, mesg);
@@ -472,15 +468,14 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
         *(p_apdu+cache->wr) = 0;//认证附加信息
         cache->wr++;
 
-        mbase_cb->connect_status[channel][cilent_index] = false;
-        mbase_cb->connect_timeout[channel][cilent_index]   = 0;
+        nd_mb_connect_status(instance)[channel][cilent_index] = false;
+        nd_mb_connect_timeout(instance)[channel][cilent_index]   = 0;
         return DAR_ESAM_CHECK_FAILED;
     }
 }
 
 static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
@@ -574,7 +569,6 @@ static void ___get_consult_info(struct connect_request_t *connect, struct connec
 
 int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb;
     uint8_t cilent_index = 0;
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
@@ -589,7 +583,6 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
 
 
     
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
    
     
     if (CA_TYPE_TER(ctx->CA))//终端
@@ -602,11 +595,11 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
     }
     
         
-    mbase_cb->connect_timeout[ctx->channel][cilent_index] = 0;  
-    mbase_cb->esam_connect_timeout[ctx->channel][cilent_index] = 0;
-    mbase_cb->connect_status[ctx->channel][cilent_index] = false;
+    nd_mb_connect_timeout(instance)[ctx->channel][cilent_index] = 0;
+    nd_mb_esam_connect_timeout(instance)[ctx->channel][cilent_index] = 0;
+    nd_mb_connect_status(instance)[ctx->channel][cilent_index] = false;
     
-    if ((mbase_cb->connect_status[ctx->channel][0] == false)&& (mbase_cb->connect_status[ctx->channel][1] == false))
+    if ((nd_mb_connect_status(instance)[ctx->channel][0] == false)&& (nd_mb_connect_status(instance)[ctx->channel][1] == false))
     {
         MeterWr_obj_list_clear(instance, pipeline, mesg);
     }
@@ -627,7 +620,6 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
 
 int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     //struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -698,7 +690,7 @@ int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, 
             result = Func_security[connect.connect_mode](instance, pipeline, mesg);
             if (result == DL698_SEC_SUCCESS)
             {
-                mbase_cb->clientaddr[channel] = ctx->CA;
+                nd_mb_clientaddr(instance)[channel] = ctx->CA;
                 //mbase_cb->connect_mode[ctx->channel] = cfg_connect.connect_mode;
             }
             else
@@ -766,8 +758,6 @@ int fr_handle_disconnect2(struct instance_t* instance,  struct pipeline_t* pipel
 {
     struct message_t mesg;
     //uint8_t result = DAR_SUCCESS;
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
    
     if (cilent_index > 1)//终端
     {
@@ -780,11 +770,11 @@ int fr_handle_disconnect2(struct instance_t* instance,  struct pipeline_t* pipel
     }
 
      
-    mbase_cb->connect_timeout[channel][cilent_index] = 0;  
-    mbase_cb->esam_connect_timeout[channel][cilent_index] = 0;
-    mbase_cb->connect_status[channel][cilent_index] = false;
+    nd_mb_connect_timeout(instance)[channel][cilent_index] = 0;
+    nd_mb_esam_connect_timeout(instance)[channel][cilent_index] = 0;
+    nd_mb_connect_status(instance)[channel][cilent_index] = false;
     
-    if ((mbase_cb->connect_status[channel][0] == false)&& (mbase_cb->connect_status[channel][1] == false))
+    if ((nd_mb_connect_status(instance)[channel][0] == false)&& (nd_mb_connect_status(instance)[channel][1] == false))
     {
         MeterWr_obj_list_clear(instance, pipeline, &mesg);
     }

@@ -2,13 +2,13 @@
 #include "fr_698.h"
 #include "parameter_port.h"
 #include "report_list.h"
+#include "meter_base_view.h"
 #include "pin_function_def.h"
 #include "lib_clk.h"
 #include "lib_uart.h"
 #include "fr_645_report.h"
 #include "cpu_surport.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
 
 extern uint8_t DEVICE_ERR;
 extern void report_3320list_add(struct instance_t* instance,uint32_t oad);
@@ -58,19 +58,18 @@ int _fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeli
 //每秒调用
 void report_2015state_judge(struct instance_t* instance)
 {
-    struct mbase_control_block_t* mbase_cb= (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     static uint8_t   rtc_cnt = 0;
 
 
-    if( mbase_cb->voltage_battery < 300 ) //电池电压低
+    if( nd_mb_voltage_battery(instance) < 300 ) //电池电压低
     {
         
         if(rtc_cnt > 2)
         {
-            if (!(mbase_cb->report_2015state_cache & RPT_2015_RTC_BATTERY_LOW))
+            if (!(nd_mb_report_2015_cache(instance) & RPT_2015_RTC_BATTERY_LOW))
             {
-                mbase_cb->report_2015state_cache |= RPT_2015_RTC_BATTERY_LOW;
+                nd_mb_report_2015_cache(instance) |= RPT_2015_RTC_BATTERY_LOW;
                 report_645state_judge(instance, RPT_2015_RTC_BATTERY_LOW);
                 report_2015state_update(instance, RPT_2015_RTC_BATTERY_LOW);
             }
@@ -80,25 +79,25 @@ void report_2015state_judge(struct instance_t* instance)
             rtc_cnt++;
         }
     }
-    else if( mbase_cb->voltage_battery > 305 ) //电池电压低
+    else if( nd_mb_voltage_battery(instance) > 305 ) //电池电压低
     {
         rtc_cnt = 0;
-        mbase_cb->report_2015state_cache &=~RPT_2015_RTC_BATTERY_LOW;
+        nd_mb_report_2015_cache(instance) &=~RPT_2015_RTC_BATTERY_LOW;
     }
 
     //ESAM故障
-    if ( mbase_cb->esam_chip_abnormal == EVENT_SET )
+    if ( nd_mb_esam_chip_abnormal(instance) == EVENT_SET )
     {
-        if (!(mbase_cb->report_2015state_cache & RPT_2015_ESAM_ERR))
+        if (!(nd_mb_report_2015_cache(instance) & RPT_2015_ESAM_ERR))
         {
-            mbase_cb->report_2015state_cache |= RPT_2015_ESAM_ERR;
+            nd_mb_report_2015_cache(instance) |= RPT_2015_ESAM_ERR;
             report_645state_judge(instance, RPT_2015_ESAM_ERR);
             report_2015state_update(instance, RPT_2015_ESAM_ERR);
         }
     }
     else
     {
-        mbase_cb->report_2015state_cache &=~RPT_2015_ESAM_ERR;
+        nd_mb_report_2015_cache(instance) &=~RPT_2015_ESAM_ERR;
     }
 
 
@@ -106,30 +105,30 @@ void report_2015state_judge(struct instance_t* instance)
     //存储器故障
     if ( DEVICE_ERR & BIT1 )
     {
-        if (!(mbase_cb->report_2015state_cache & RPT_2015_MEMORIZER_ERR))
+        if (!(nd_mb_report_2015_cache(instance) & RPT_2015_MEMORIZER_ERR))
         {
-            mbase_cb->report_2015state_cache |= RPT_2015_MEMORIZER_ERR;
+            nd_mb_report_2015_cache(instance) |= RPT_2015_MEMORIZER_ERR;
             report_645state_judge(instance, RPT_2015_MEMORIZER_ERR);
             report_2015state_update(instance, RPT_2015_MEMORIZER_ERR);
         }
     }
     else
     {
-        mbase_cb->report_2015state_cache &=~RPT_2015_MEMORIZER_ERR;
+        nd_mb_report_2015_cache(instance) &=~RPT_2015_MEMORIZER_ERR;
     }
 
       
 #if 0  ////拉合闸成功
-    if ( mbase_cb->switch_on_succees == 0x5A   ) 
+    if ( nd_mb_switch_on_success(instance) == 0x5A   )
     {
-        mbase_cb->switch_on_succees = 0;
+        nd_mb_switch_on_success(instance) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_ON_SUCCEES);
         report_2015state_update(instance, RPT_2015_SWITCH_ON_SUCCEES);
     }
 
-    if ( mbase_cb->switch_off_succees == 0x5A   )
+    if ( nd_mb_switch_off_success(instance) == 0x5A   )
     {
-        mbase_cb->switch_off_succees = 0;
+        nd_mb_switch_off_success(instance) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_OFF_SUCCEES);
         report_2015state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES);
     }
@@ -162,7 +161,6 @@ uint8_t follow_report_enable_get(struct instance_t* instance)
 int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct fifo_t* cache = ctx->apdu;
     uint8_t* dst = cache->buf_ptr + cache->wr; 
     uint8_t* p = instance->apdu_cache; //临时缓冲区 
@@ -172,7 +170,7 @@ int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pi
     uint8_t num = 0, flag = 0, rptmode = 0;
 
 
-    if((ctx == NULL) || (mbase_cb == NULL))
+    if((ctx == NULL) || !nd_mb_valid(instance))
     {
         return 0;
     }
@@ -195,7 +193,7 @@ int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pi
         flag |= 0x01;
     }
 
-    mask = mbase_cb->report_2015state[ctx->channel];
+    mask = nd_mb_report_2015_state(instance)[ctx->channel];
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
     if(rptmode != 1 )
     {
@@ -374,7 +372,6 @@ uint32_t follow_report_3320List_Latest_oad_get(struct instance_t* instance, uint
 //模块上报引脚 EventOut处理    
 void EventOut_698_check(struct instance_t* instance)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t rptmode, count, buf[5];
     uint32_t mask;
     uint32_t ret;
@@ -404,7 +401,7 @@ void EventOut_698_check(struct instance_t* instance)
         count = 1;  
     }
     
-    mask = mbase_cb->report_2015state[chl_PLC_698];
+    mask = nd_mb_report_2015_state(instance)[chl_PLC_698];
 
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
     if(rptmode != 1 )
@@ -425,24 +422,20 @@ void EventOut_698_check(struct instance_t* instance)
 //清除3320和2015事件清零时调用 
 void report_3320list_2015state_clear(struct instance_t* instance)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i, buf[5];
-    uint32_t addr;
     
     for (i = 0; i< 4; i++)
     {
-        mbase_cb->report_2015state[i] = 0;      
+        nd_mb_report_2015_state(instance)[i] = 0;
 
         buf[0] = 0;
         dl698_report_list_write((uint16_t)i, buf, 1);
     }
     //跟随上报状态字 存e2p
-    addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-    offsetof(struct mbase_control_block_t, report_2015state[0])) -  offsetof(struct mbase_control_block_t, persistent_section_start);
-    nd_set_offset(instance, addr, (uint8_t*)&mbase_cb->report_2015state[0], 4*4);
+    nd_mb_save_report_2015_state(instance);
 
 
-    mbase_cb->report_2015state_cache = 0;
+    nd_mb_report_2015_cache(instance) = 0;
 
 
     EventOut_698_check(instance);
@@ -453,7 +446,6 @@ void report_3320list_2015state_clear(struct instance_t* instance)
 int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {  
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i,need_report_piid = false;
     uint8_t num,flag;
     uint32_t oad, State2015_reset = 0xFFFFFFFF;
@@ -486,8 +478,8 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
         {            
             if(active_report_3320list_confirmed(instance))
             {
-                mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_3320;
-                mbase_cb->active_report_retry_cnt[R_3320] = 0;
+                nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3320;
+                nd_mb_active_report_retry_cnt(instance)[R_3320] = 0;
                 need_report_piid = true;
             }               
         }
@@ -496,20 +488,20 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
             
             if(report_3320list_confirmed(instance, chl_PLC_698, oad&0xFFFFFF00, 0))
             {
-                //mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_3011_END; //挪report_3320list_confirmed里面
-                //mbase_cb->active_report_retry_cnt[R_3011_END] = 0;
+                //nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END; //挪report_3320list_confirmed里面
+                //nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
                 need_report_piid = true;
             }                
         }
         else if(oad == 0x20150200)
         {            
-            if(mbase_cb->report_2015state[chl_PLC_698] == 0)//确认2015时没有要确认的数据，则不做后续处理
+            if(nd_mb_report_2015_state(instance)[chl_PLC_698] == 0)//确认2015时没有要确认的数据，则不做后续处理
             {                       
                 return 0;
             }
-            mbase_cb->report_2015state[chl_PLC_698] = 0;           
-            mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_2015;
-            mbase_cb->active_report_retry_cnt[R_2015] = 0;
+            nd_mb_report_2015_state(instance)[chl_PLC_698] = 0;
+            nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_2015;
+            nd_mb_active_report_retry_cnt(instance)[R_2015] = 0;
             need_report_piid = true;   
 
             State2015_reset = 0xFFFFFFFF;
@@ -517,7 +509,7 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
         }
     }
     if(need_report_piid)
-        mbase_cb->report_piid++;
+        nd_mb_report_piid(instance)++;
 
     EventOut_698_check(instance);    
     return 0;
@@ -532,17 +524,16 @@ int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pi
 //清主动上报 重发次数 和 间隔时间
 void clear_active_report_time_count(struct instance_t* instance, enum active_report_type_t type) 
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    mbase_cb->active_report_retry_dly[type] = 0;  
-    mbase_cb->active_report_retry_cnt[type] = 0;
+    nd_mb_active_report_retry_dly(instance)[type] = 0;
+    nd_mb_active_report_retry_cnt(instance)[type] = 0;
 
     if ((type == R_3011_START)||(type == R_3011_END))
     {
-        mbase_cb->active_report_retry_dly[R_3011_START] = 0;  
-        mbase_cb->active_report_retry_cnt[R_3011_START] = 0;
-        mbase_cb->active_report_retry_dly[R_3011_END] = 0;  
-        mbase_cb->active_report_retry_cnt[R_3011_END] = 0;
+        nd_mb_active_report_retry_dly(instance)[R_3011_START] = 0;
+        nd_mb_active_report_retry_cnt(instance)[R_3011_START] = 0;
+        nd_mb_active_report_retry_dly(instance)[R_3011_END] = 0;
+        nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
     }
 
 }
@@ -552,20 +543,18 @@ void clear_active_report_time_count(struct instance_t* instance, enum active_rep
 //setType: 0 开启2015主动上报   1   开启3320主动上报
 void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint8_t setType)
 {   
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint8_t buf[10] = {0};
-    uint32_t s_addr = 0, len = 0, ret=0;  
+
 
     
     if(chn == chl_PLC_698) 
     {
         if(setType)//3320
         {  
-            mbase_cb->active_report_CMDtype |= ACTIVE_REPORT_3320;
+            nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_3320;
         }
         else//2015
         {
-            mbase_cb->active_report_CMDtype |= ACTIVE_REPORT_2015;
+            nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_2015;
         }
         
         //3320和2015 可合并上报，可分开确认
@@ -574,10 +563,7 @@ void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint
 
         if (instance->ac_power_statue == AC_POWER_OFF)
         {
-            s_addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            offsetof(struct mbase_control_block_t, active_report_CMDtype)  -  offsetof(struct mbase_control_block_t, persistent_section_start));
-            len = offsetof(struct mbase_control_block_t, active_report_retry_cnt) - offsetof(struct mbase_control_block_t, active_report_CMDtype) + sizeof(mbase_cb->active_report_retry_cnt);
-            nd_set_offset(instance, s_addr, (uint8_t*)&mbase_cb->active_report_CMDtype, len);
+            nd_mb_save_active_report_state(instance);
         }
     }
 }
@@ -680,7 +666,6 @@ uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t
 //事件记录处调用
 void report_3320list_add(struct instance_t* instance,uint32_t oad)
 {
-    struct mbase_control_block_t* mbase_cb  = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i;
     uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
 
@@ -702,7 +687,7 @@ void report_3320list_add(struct instance_t* instance,uint32_t oad)
     if (get_OAD_OI(oad) == 0x3013)
     {
         //测试秘钥状态0-私钥 1-公钥
-        if ( mbase_cb->key_state == true ) 
+        if ( nd_mb_key_state(instance) == true )
         {
             return;
         }
@@ -769,7 +754,6 @@ uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉
 //confirm_SUB_event:0,  只确认单个oad               0xFF:确认分项事件所有6/7/8/9属性
 uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t chn, uint32_t oad, uint8_t confirm_SUB_event)
 {
-    struct mbase_control_block_t*  mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t add_or_del = 0;
 
     //新增事件列表
@@ -789,8 +773,8 @@ uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t chn, uint
     {
         if(0x3011 == get_OAD_OI(oad)) // 3320中确认3011，同步也要确认停电上报事件
         {
-            mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_3011_END;
-            mbase_cb->active_report_retry_cnt[R_3011_END] = 0;
+            nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END;
+            nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
         }
      
     }
@@ -830,15 +814,14 @@ uint8_t report_3320list_confirmed_All_channel(struct instance_t* instance, uint3
 //2015上报状态字更新                调用地方  
 uint8_t report_2015state_update(struct instance_t* instance, uint32_t mask)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
     uint8_t i, rptmode;
 
-    if(mbase_cb->report_2015mode & mask)
+    if(nd_mb_report_2015_mode(instance) & mask)
     {
         for (i = 0; i< (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
         {
-            mbase_cb->report_2015state[i] |= mask;
+            nd_mb_report_2015_state(instance)[i] |= mask;
             if(comm_chn[i] == chl_PLC_698)
             {
                 rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
@@ -920,7 +903,6 @@ uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t*
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
 int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t eventtype)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t data_buf[500]={0};
     uint8_t *ptr_cache, *ptr = data_buf;//instance->apdu_cache;    // 500字节
     uint8_t* tmp_buff = instance->apdu_cache + 500; //保证300字节空间
@@ -960,7 +942,7 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
     esam_apdu_p = ptr_cache;
     *ptr_cache++ = 0x88;
     *ptr_cache++ = 0x02;
-    *ptr_cache++ = mbase_cb->report_piid & 0x3F;
+    *ptr_cache++ = nd_mb_report_piid(instance) & 0x3F;
     *ptr_cache++ = 0x01;
 
     oad = 0x30110201;
@@ -1013,7 +995,7 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
         *ptr_cache++ = 0x02;//RN+MAC
         *ptr_cache++ = 0x0c;//RN长度
 
-        if (mbase_cb->esam_chip_abnormal == EVENT_SET)
+        if (nd_mb_esam_chip_abnormal(instance) == EVENT_SET)
         {
             data_len = 12 + 5;
             memset(ptr_cache, 0xFF, data_len);
@@ -1027,7 +1009,7 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
             ndv_move_buffer(ptr_cache+12, ptr_cache+13, 4);
             *(ptr_cache+12) = 0x04;       
         }
-        ndv_memcopy(mbase_cb->report_random_data, ptr_cache, 12); 
+        ndv_memcopy(nd_mb_report_random_data(instance), ptr_cache, 12);
         ptr_cache += data_len;
     }
 
@@ -1078,7 +1060,6 @@ uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipelin
     uint32_t value;
 
     uint8_t rptmode = 0;
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
 
@@ -1087,7 +1068,7 @@ uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipelin
         return 0;
     }
 
-    value = mbase_cb->report_2015state[chn%4];  //chl_PLC_698
+    value = nd_mb_report_2015_state(instance)[chn%4];  //chl_PLC_698
 
     return value;
 }
@@ -1100,7 +1081,6 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     uint16_t encry_len = 0, len_apdu = 0;
 
 
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t data_buf[500]={0};
     uint8_t *ptr = data_buf; //instance->apdu_cache;    // 500字节
     uint8_t* tmp_buff = instance->apdu_cache + 500; //保证300字节空间
@@ -1120,9 +1100,9 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     num = 0;
     flag = 0;
 
-    if (mbase_cb->active_report_CMDtype & ACTIVE_REPORT_3320)
+    if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3320)
     {
-        if ((mbase_cb->active_report_retry_dly[R_3320] == 0) && (mbase_cb->active_report_retry_cnt[R_3320] < 3))//已发送，主站未确认，等待超时
+        if ((nd_mb_active_report_retry_dly(instance)[R_3320] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_3320] < 3))//已发送，主站未确认，等待超时
         {
             count = active_report_3320list_get(instance, pipeline, mesg, &tmp_buff[0]);
 
@@ -1132,8 +1112,8 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
                 num++;
                 if(get_data)
                 {
-                    mbase_cb->active_report_retry_cnt[R_3320]++;
-                    if (3 == mbase_cb->active_report_retry_cnt[R_3320])
+                    nd_mb_active_report_retry_cnt(instance)[R_3320]++;
+                    if (3 == nd_mb_active_report_retry_cnt(instance)[R_3320])
                         need_report_piid = true;
                 }
 
@@ -1142,15 +1122,15 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
             {
                 if(get_data)
                 {
-                    mbase_cb->active_report_CMDtype &= ~ACTIVE_REPORT_3320;
+                    nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3320;
                 }
             }
         }
     }
 
-    if (mbase_cb->active_report_CMDtype & ACTIVE_REPORT_2015)
+    if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_2015)
     {
-        if ((mbase_cb->active_report_retry_dly[R_3320] == 0) && (mbase_cb->active_report_retry_cnt[R_2015] < 3))//已发送，主站未确认，等待超时
+        if ((nd_mb_active_report_retry_dly(instance)[R_3320] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_2015] < 3))//已发送，主站未确认，等待超时
         {
             value = report_2015_get(instance, pipeline, mesg, chl_PLC_698, ACTIVE_RPT);// 获取模块通道 需上报 2015
             
@@ -1160,8 +1140,8 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
                 num++;
                 if(get_data)
                 {
-                    mbase_cb->active_report_retry_cnt[R_2015]++;
-                    if (3 == mbase_cb->active_report_retry_cnt[R_2015])
+                    nd_mb_active_report_retry_cnt(instance)[R_2015]++;
+                    if (3 == nd_mb_active_report_retry_cnt(instance)[R_2015])
                         need_report_piid = true;
                 }        
             }
@@ -1169,7 +1149,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
             {
                 if(get_data)
                 {
-                    mbase_cb->active_report_CMDtype &= ~ACTIVE_REPORT_2015;
+                    nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_2015;
                 }
             }
         }
@@ -1184,7 +1164,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     apdu = p;
     *p++ = 0x88;
     *p++ = 0x01;
-    *p++ = mbase_cb->report_piid & 0x3F;
+    *p++ = nd_mb_report_piid(instance) & 0x3F;
     *p++ = num;
 
     if (flag & 0x01)
@@ -1218,7 +1198,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     *p++ = 0x02;//RN+MAC
     *p++ = 0x0c;//RN长度
 
-    if (mbase_cb->esam_chip_abnormal == EVENT_SET)
+    if (nd_mb_esam_chip_abnormal(instance) == EVENT_SET)
     {
         encry_len = 12 + 5;
         memset(p, 0xFF, encry_len);
@@ -1231,11 +1211,11 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
         ndv_move_buffer(p+12, p+13, 4);
         *(p+12) = 0x04;       
     }
-    ndv_memcopy(mbase_cb->report_random_data, p, 12); //拷贝随机数
+    ndv_memcopy(nd_mb_report_random_data(instance), p, 12); //拷贝随机数
     p += encry_len;
 
     if (need_report_piid)
-        mbase_cb->report_piid++;
+        nd_mb_report_piid(instance)++;
 
     ndv_memcopy(instance->apdu_cache, data_buf, (len_apdu + encry_len + 5));
     
@@ -1246,7 +1226,6 @@ uint16_t report_flag = 0;
 //掉电后 上报处理 每秒调用
 int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t get_data)
 {
-    struct mbase_control_block_t*  mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     int len = 0;
     uint8_t start_time = 1;
     CLK_InitTypeDef CLK_Struct;
@@ -1260,7 +1239,7 @@ int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline
     start_time = 1;
     if ((instance->ac_power_off_sec_cnt >= start_time) && (instance->ac_power_off_sec_cnt <= (start_time+2)))
     {
-        if ((mbase_cb->power_on_sec_accum >= mbase_cb->active_report_sec_limit) && (mbase_cb->active_report_retry_cnt[R_3011_START] < 3)) // 上电超过1小时 进行掉电期间上报
+        if ((nd_mb_power_on_sec_accum(instance) >= nd_mb_active_report_sec_limit(instance)) && (nd_mb_active_report_retry_cnt(instance)[R_3011_START] < 3)) // 上电超过1小时 进行掉电期间上报
         {
             len = active_report_3011_pro(instance, pipeline, mesg, 0);
             if(len > 0)
@@ -1270,7 +1249,7 @@ int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline
                 if(get_data)
                 {
                     report_port_open(instance);
-                    mbase_cb->active_report_retry_cnt[R_3011_START]++;
+                    nd_mb_active_report_retry_cnt(instance)[R_3011_START]++;
                     report_flag = 0xa55a;
                 }
                 //协议发送
@@ -1286,7 +1265,6 @@ int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
 int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t get_data)
 {
-    struct mbase_control_block_t*  mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     int len;
 
 
@@ -1297,13 +1275,13 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
     }
     else //上电
     {    
-        if (mbase_cb->poweron_active_report_dly < 5)
+        if (nd_mb_poweron_active_report_dly(instance) < 5)
         {
             return -1;
         }
-        if (mbase_cb->active_report_CMDtype & ACTIVE_REPORT_3011_END) 
+        if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3011_END)
         {
-            if ((mbase_cb->active_report_retry_dly[R_3011_END] == 0) && (mbase_cb->active_report_retry_cnt[R_3011_END] < 3))//已发送，主站未确认，等待超时
+            if ((nd_mb_active_report_retry_dly(instance)[R_3011_END] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_3011_END] < 3))//已发送，主站未确认，等待超时
             {
                 len = active_report_3011_pro(instance, pipeline, mesg, 1);
                 
@@ -1311,11 +1289,11 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
                 {
                     if (get_data)
                     {
-                        mbase_cb->active_report_retry_dly[R_3011_END] = 10;//  若无响应 10秒后重发       
-                        mbase_cb->active_report_retry_cnt[R_3011_END]++;
+                        nd_mb_active_report_retry_dly(instance)[R_3011_END] = 10;//  若无响应 10秒后重发
+                        nd_mb_active_report_retry_cnt(instance)[R_3011_END]++;
 
-                        if (3 == mbase_cb->active_report_retry_cnt[R_3011_END])
-                            mbase_cb->report_piid++;
+                        if (3 == nd_mb_active_report_retry_cnt(instance)[R_3011_END])
+                            nd_mb_report_piid(instance)++;
                     }
                     return len;
 
@@ -1324,14 +1302,14 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
                 {
                     if (get_data)
                     {
-                        mbase_cb->active_report_CMDtype &= ~ACTIVE_REPORT_3011_END;
+                        nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3011_END;
                     }
                 }
 
             }
         }
         //不完全掉电时 掉电发生上报
-        else if (mbase_cb->active_report_CMDtype & ACTIVE_REPORT_3011_START)
+        else if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3011_START)
         {
             len = active_report_3011_pro(instance, pipeline, mesg, 0);
 
@@ -1339,11 +1317,11 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
             {
                 if (get_data)
                 {
-                    mbase_cb->active_report_retry_cnt[R_3011_START]++;
-                    if (3 == mbase_cb->active_report_retry_cnt[R_3011_START])
+                    nd_mb_active_report_retry_cnt(instance)[R_3011_START]++;
+                    if (3 == nd_mb_active_report_retry_cnt(instance)[R_3011_START])
                     {
-                        mbase_cb->report_piid++;
-                        mbase_cb->active_report_CMDtype &= ~ACTIVE_REPORT_3011_START;
+                        nd_mb_report_piid(instance)++;
+                        nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3011_START;
                     }
                 }
                 return len;
@@ -1352,18 +1330,18 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
             {
                 if (get_data)
                 {
-                    mbase_cb->active_report_CMDtype &= ~ACTIVE_REPORT_3011_START;
+                    nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3011_START;
                 }
             }
         }
         
-        if ((mbase_cb->active_report_CMDtype & ACTIVE_REPORT_3011_END) && (mbase_cb->active_report_retry_cnt[R_3011_END] < 3))
+        if ((nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3011_END) && (nd_mb_active_report_retry_cnt(instance)[R_3011_END] < 3))
         {
             return 0;
         }
-        if (mbase_cb->active_report_retry_dly[R_3011_END])
+        if (nd_mb_active_report_retry_dly(instance)[R_3011_END])
             return 0;
-        if (mbase_cb->active_report_CMDtype & (ACTIVE_REPORT_3320 | ACTIVE_REPORT_2015))//有上报请求
+        if (nd_mb_active_report_cmdtype(instance) & (ACTIVE_REPORT_3320 | ACTIVE_REPORT_2015))//有上报请求
         {
             len = active_report_normal_pro(instance, pipeline, mesg, get_data);
             
@@ -1371,8 +1349,8 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
             {
                 if (get_data)
                 {
-                    mbase_cb->active_report_retry_dly[R_3320] = 10;//  10秒无响应重发     
-                    mbase_cb->active_report_retry_dly[R_2015] = 10;//  10秒无响应重发   
+                    nd_mb_active_report_retry_dly(instance)[R_3320] = 10;//  10秒无响应重发
+                    nd_mb_active_report_retry_dly(instance)[R_2015] = 10;//  10秒无响应重发
                 }
                 return len;
             }

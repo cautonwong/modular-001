@@ -2621,6 +2621,9 @@
         <name>$PROJ_DIR$\..\dl698_parameter_adapter.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\meter_base_adapter.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\tariff_lookup.c</name>
     </file>
     <file>

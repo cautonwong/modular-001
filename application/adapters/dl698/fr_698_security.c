@@ -4,7 +4,7 @@
 #include "parameter_port.h"
 #include "cpu_surport.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "kernel/legacy_control_block.h"
+#include "meter_base_view.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
@@ -117,7 +117,6 @@ static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t
 extern int check_upreport_esam_rn_mac(struct instance_t* instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -125,7 +124,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
     uint16_t len = 0;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
-    uint8_t rn_buf[12+4] = {0};  // ndv_memcopy(mbase_cb->report_random_data, ptr_cache, 12); 
+    uint8_t rn_buf[12+4] = {0};  // ndv_memcopy(nd_mb_report_random_data(instance), ptr_cache, 12);
     uint8_t mac_buf[5] = {0};
     int ret = 0;
 
@@ -143,7 +142,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     
-    ndv_memcopy(rn_buf, mbase_cb->report_random_data, 12);
+    ndv_memcopy(rn_buf, nd_mb_report_random_data(instance), 12);
     ndv_memcopy(mac_buf, apdu_rx + offset + 1, 4);
 
     ctx->RN_len = input.RN_Data_len;
@@ -159,7 +158,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
             input.MAC_len = 4;
             input.MAC_data = mac_buf;
             ret = check_upreport_esam_rn_mac(instance, &input, &output);
-            if (mbase_cb->esam_chip_abnormal == EVENT_SET)   //ESAM错误的情况下  不验证MAC 直接返回成功
+            if (nd_mb_esam_chip_abnormal(instance) == EVENT_SET)   //ESAM错误的情况下  不验证MAC 直接返回成功
             {
                 ret = 1; 
             }
@@ -394,17 +393,16 @@ const uint32_t fr_698_infrared_read_infinitize_oad[] =
 int fr_698_esam_plain_read_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index, uint32_t oad)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i;
     uint16_t oi;
 
 
-    if ((0 == ctrl_block->AuthOn) || (true == fr_698_current_connect_status_get(instance, pipeline, client_index))) //身份认证未启用或当前客户机应用链接状态
+    if ((0 == nd_mb_auth_on(instance)) || (true == fr_698_current_connect_status_get(instance, pipeline, client_index))) //身份认证未启用或当前客户机应用链接状态
     {
         return 1;
     }
 
-    if ((1 == client_index) && ctrl_block->term_auth_timeout)//终端
+    if ((1 == client_index) && nd_mb_term_auth_timeout(instance))//终端
     {
         return 1;
     }
@@ -428,11 +426,10 @@ int fr_698_esam_plain_read_check(struct instance_t* instance, struct pipeline_t*
 int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i;
 
 
-    if (ctx->channel != chl_ir_698 || (mbase_cb->infrared_auth_timeout != 0) || (mbase_cb->factor_mode == true))
+    if (ctx->channel != chl_ir_698 || (nd_mb_infrared_auth_timeout(instance) != 0) || (nd_mb_factor_mode(instance) == true))
     {
         return 1;
     }
@@ -602,7 +599,6 @@ int __explicit_security_mode(struct instance_t* instance, struct pipeline_t* pip
 uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, uint8_t* tmp_buf)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t flag = 0;
     uint16_t i, oi, mode = 0;
     uint32_t num;
@@ -664,7 +660,6 @@ uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t
 static int __security_mode_word_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     uint8_t *tmp_buf = instance->apdu_cache;
     uint8_t client_index = 0; 
@@ -680,7 +675,7 @@ static int __security_mode_word_check(struct instance_t* instance, struct pipeli
         client_index = 0;
     }
 
-    if (ctrl_block->factor_mode == true)
+    if (nd_mb_factor_mode(instance) == true)
     {
         return 1;
     }
@@ -692,7 +687,7 @@ static int __security_mode_word_check(struct instance_t* instance, struct pipeli
         {
             return -DAR_RW_REJECT;
         }
-        if (ctrl_block->infrared_auth_timeout == 0) 
+        if (nd_mb_infrared_auth_timeout(instance) == 0)
         {
             return 1;
         }
@@ -850,19 +845,18 @@ int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pip
 uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index)
 {
     //struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     uint8_t rlt = 0, i;
     uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
 
-    if(ctrl_block == NULL)
+    if(!nd_mb_valid(instance))
     {
         return 0;
     }
 
     for (i = 0; i < (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
     {
-        if (ctrl_block->current_connect_channel[client_index] == comm_chn[i]) 
+        if (nd_mb_current_connect_channel(instance)[client_index] == comm_chn[i])
         {
             break;
         }
@@ -872,7 +866,7 @@ uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pi
         return 0;
     }
 
-    rlt |= ctrl_block->connect_status[i][client_index];
+    rlt |= nd_mb_connect_status(instance)[i][client_index];
 
     return rlt;
 }
@@ -894,7 +888,6 @@ static int fr_698_al_security_error(uint8_t* apdu, uint8_t dar)
 static int fr_698_security_request_check(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     uint8_t* apdu_rx = ctx->apdu_d_rx;  // apdu_rx[ctx->apdu_rx_offset++];
 
@@ -935,7 +928,7 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
         {
             if ((fr_698_current_connect_status_get(instance, pipeline, 0)== true) 
                 || (fr_698_current_connect_status_get(instance, pipeline, 1)== true) 
-                || (ctrl_block->term_auth_timeout != 0))
+                || (nd_mb_term_auth_timeout(instance) != 0))
             {
                 judge = false; 
             }
@@ -955,11 +948,11 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
         {
             if(client_index == 0)//主站
             {
-                if( ctrl_block->AuthOn && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false))
+                if( nd_mb_auth_on(instance) && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false))
                 {
                     if (ctx->channel == chl_ir_698) //红外情况下，有红外认证，不判断身份认证开启和关闭
                     {
-                        if(ctrl_block->infrared_auth_timeout == 0)//红外认证失效，明文失败
+                        if(nd_mb_infrared_auth_timeout(instance) == 0)//红外认证失效，明文失败
                         {
                             //要求回复密码未授权，2020补充说明
                             return -DAR_UNAUTHORIZED;
@@ -974,7 +967,7 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
             }
             else//终端
             {
-                if( ctrl_block->AuthOn && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false) && (ctrl_block->term_auth_timeout == 0))
+                if( nd_mb_auth_on(instance) && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false) && (nd_mb_term_auth_timeout(instance) == 0))
                 {
                     //要求回复密码未授权，2020补充说明
                     return -DAR_UNAUTHORIZED;
@@ -1035,10 +1028,9 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
 int fr698_inital(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-    ctrl_block->current_connect_channel[0] = 0;
-    ctrl_block->current_connect_channel[1] = 0;
+    nd_mb_current_connect_channel(instance)[0] = 0;
+    nd_mb_current_connect_channel(instance)[1] = 0;
     return 1;
 }
 #endif
@@ -1048,13 +1040,12 @@ uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pip
 {
     uint8_t i = 0;
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
     
     for (i = 0; i < (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
     {
-        if (ctrl_block->current_connect_channel[client_index] == comm_chn[i]) 
+        if (nd_mb_current_connect_channel(instance)[client_index] == comm_chn[i])
         {
             break;
         }
@@ -1065,14 +1056,13 @@ uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pip
         return 0;
     }
     
-    return ctrl_block->esam_connect_timeout[i][client_index];
+    return nd_mb_esam_connect_timeout(instance)[i][client_index];
 }
 
 uint8_t fr_698_current_channel_num_get(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     uint8_t i = 0;
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     uint8_t client_index = 0;
     uint8_t comm_chn[4] = { chl_ir_698, chl_RS485_1_698,  chl_PLC_698,  chl_RS485_2_698 };
@@ -1089,7 +1079,7 @@ uint8_t fr_698_current_channel_num_get(struct instance_t* instance, struct pipel
     
     for (i = 0; i < (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
     {
-        if (ctrl_block->current_connect_channel[client_index] == comm_chn[i]) // 应用连接时 
+        if (nd_mb_current_connect_channel(instance)[client_index] == comm_chn[i]) // 应用连接时
         {
             break;
         }

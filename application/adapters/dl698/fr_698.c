@@ -1,6 +1,6 @@
 #include "nidavellir.h"
 #include "fr_698.h"
-#include "kernel/legacy_control_block.h"
+#include "meter_base_view.h"
 
 extern int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
 extern int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
@@ -396,7 +396,6 @@ int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline, s
 int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    struct mbase_control_block_t* mbase_cb;
     uint8_t i = 0;
     
     if (2 == get_addr_type(ctx->SA)) {
@@ -408,13 +407,12 @@ int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, str
         return 0;
     }
     
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    if(NULL == mbase_cb){
+    if(!nd_mb_valid(instance)){
         return 0;
     }
     //uint8_t tsa[16] = {0};
-    //mem_swap_cpy(tsa, mbase_cb->tsa, SA_LEN(ctx->SA) + 1);
-    uint8_t *tsa = mbase_cb->tsa;
+    //mem_swap_cpy(tsa, nd_mb_tsa(instance), SA_LEN(ctx->SA) + 1);
+    uint8_t *tsa = nd_mb_tsa(instance);
 #if 1 
     if(0 == get_addr_type(ctx->SA)){
         if (0 != mem_compare(ctx->addr, tsa, SA_LEN(ctx->SA) + 1)){
@@ -434,7 +432,7 @@ int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, str
                 }
             }
         }
-        memcpy(ctx->addr, mbase_cb->tsa, SA_LEN(ctx->SA) + 1);
+        memcpy(ctx->addr, nd_mb_tsa(instance), SA_LEN(ctx->SA) + 1);
     }else if(3 == get_addr_type(ctx->SA)){
         if(!((1 == (SA_LEN(ctx->SA) + 1)) && (ctx->addr[0] == 0xaa))){
             return 0;
@@ -452,10 +450,8 @@ int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, 
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
     //struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)pipeline->ctx;
-    struct mbase_control_block_t* mbase_cb;
     
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    if(mbase_cb == NULL)
+    if(!nd_mb_valid(instance))
     {
         return -1;
     }
@@ -498,12 +494,12 @@ int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, 
     
     if((ctx->channel == chl_ir_698) || (ctx->channel == chl_RS485_1_698))
     {
-        if(ctx->channel == chl_ir_698)  mbase_cb->BackLightTmr = 2* (mbase_cb->lcd_autodis_list_num) * (mbase_cb->lcd_autodis_keep_sec);
-        mbase_cb->commdisp_ir485 = 2;
+        if(ctx->channel == chl_ir_698)  nd_mb_backlight_tmr(instance) = 2* (nd_mb_lcd_autodis_list_num(instance)) * (nd_mb_lcd_autodis_keep_sec(instance));
+        nd_mb_commdisp_ir485(instance) = 2;
     }
     else if(ctx->channel == chl_PLC_698)
     {
-        mbase_cb->commdisp_plc = 2;
+        nd_mb_commdisp_plc(instance) = 2;
     }
     
     return 1;
@@ -670,7 +666,6 @@ int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, s
     uint16_t apdu_len = fifoBuf_getUsed(ctx->apdu);
     uint8_t channel = 0, cilent_index = 0;
     struct connect_request_t connect;
-    struct mbase_control_block_t* mbase_cb  = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     if((ctx)&&(ctx->channel < chl_NUM))
     {
@@ -687,7 +682,7 @@ int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, s
     }
 
 
-    if(0 != mbase_cb->connect_timeout[channel][cilent_index])
+    if(0 != nd_mb_connect_timeout(instance)[channel][cilent_index])
     {
         ndv_memcopy(&connect, &cfg_connect, sizeof(cfg_connect));
     }
@@ -813,7 +808,6 @@ int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline, struc
 //struct fifo_t* s_fifo;
 int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -953,7 +947,7 @@ int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pip
 
     
     //mac挂起判断
-    if((mbase_cb->mac_suspend_state == true) && ((service == SECURITY_Request) || (ctx->service == SET_Request) || (ctx->service == ACTION_Request))) 
+    if((nd_mb_mac_suspend_state(instance) == true) && ((service == SECURITY_Request) || (ctx->service == SET_Request) || (ctx->service == ACTION_Request)))
     {
         //ctx->service = SECURITY_Response;
         //service = SECURITY_Response;
@@ -1180,8 +1174,6 @@ int fr_rx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, st
 
 int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct fifo_t* fifo_out = (struct fifo_t*)pipeline->out_queue;
     struct fifo_t* cache = ctx->apdu;
@@ -1194,7 +1186,7 @@ int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, st
         ctx->CA = 0x00;
         ctx->SA = 0x05;
         ctx->addr[0] = 0x08;
-        mem_swap_cpy(ctx->addr, mbase_cb->tsa, SA_LEN(ctx->SA) + 1);
+        mem_swap_cpy(ctx->addr, nd_mb_tsa(instance), SA_LEN(ctx->SA) + 1);
         mesg->from = pid_plc_tx_698;
         mesg->len = (payload[2]<<8) + payload[3];
         
