@@ -60,7 +60,10 @@ def main():
     defines = collect_option(configuration, "CCDefines")
     sources = collect_sources(tree)
 
-    flags = ["-std=gnu11", "-mcpu=cortex-m0", "-mthumb", "-ffreestanding", "-w", "-I", ROOT]
+    # -fpermissive keeps GCC 14 from promoting the old code's implicit
+    # declarations to errors; GCC 10 only warned.
+    flags = ["-std=gnu11", "-mcpu=cortex-m0", "-mthumb", "-ffreestanding", "-w",
+             "-fpermissive", "-I", ROOT]
     for path in includes:
         flags += ["-I", path]
     for define in defines:

@@ -30,7 +30,9 @@ includes=(
     -I "$root/application/apps/app_698_server"
     -I "$root/application/apps/app_meter_base"
 )
-flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w "${includes[@]}")
+# -fpermissive keeps GCC 14 from promoting the old code's implicit
+# declarations to errors; GCC 10 only warned.
+flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w -fpermissive "${includes[@]}")
 
 files=(
     infra/kernel/utils.c
