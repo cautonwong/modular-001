@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/apps/resource_access.h"
 #include "type_def.h"
 #include "domain/common/status.h"
 #include "fr_698.h"

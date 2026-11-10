@@ -1,7 +1,7 @@
 #include "nidavellir.h"
 #include "gs_record.h"
 #include "fr_698.h"
-#include "resource_tool.h"
+#include "application/apps/resource_access.h"
 #include "fr_645_report.h"
 #include "domain/common/status.h"
 #include "domain/events/record_message.h"
