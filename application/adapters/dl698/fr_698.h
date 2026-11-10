@@ -1,6 +1,7 @@
 #ifndef __FR_698_H__
 #define __FR_698_H__
 
+#include "fr_698_context.h"
 #include "fr_axdr.h"
 #include "fr_698_comm.h"
 

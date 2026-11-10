@@ -1,4 +1,5 @@
-#include "nidavellir.h"
+#include "kernel/instance.h"
+#include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
 #include "645id_table.h"
 #include "pin_function_def.h"

@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/adapters/dl698/fr_698_context.h"
 #include "targets/stategrid_meter/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/platform_adapter.h"
 #include "resource_tool.h"

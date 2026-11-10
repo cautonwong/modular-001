@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/adapters/dl645/fr_645_context.h"
 
 extern int fr_tx_645_entry(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
 extern int fr_pack_tx_645_head(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);

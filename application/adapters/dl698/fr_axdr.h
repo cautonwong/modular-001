@@ -1,6 +1,10 @@
 ﻿#ifndef __FR_AXDR_H__
 #define __FR_AXDR_H__
 
+struct instance_t;
+struct context_698_t;
+struct pipeline_t;
+
 
 
 typedef enum 

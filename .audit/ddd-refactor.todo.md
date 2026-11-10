@@ -212,6 +212,14 @@ Cross-cutting:
       values. dl698 has no direct target or SoC includes left. The top-level
       design for multiple SoC, board, RTOS and domain variants is in
       `docs/portability.md`. 144/144 compile and link, 34/34 host tests.
+- [x] Unit 11b: `nidavellir.h` split. The 783-line umbrella is now an
+      11-line compatibility wrapper over `kernel_core.h`. Instance, message,
+      object, channel, pid and block-id definitions moved to focused kernel
+      headers; `context_698_t` moved to `fr_698_context.h` and
+      `context_645_t` moved to `fr_645_context.h`. dl698 and the protocol
+      adapters no longer include the umbrella. Every new header compiles
+      standalone, and `instance_t`/`message_t` layouts match the old header
+      byte for byte. 144/144 compile and link, 34/34 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -224,9 +232,9 @@ Cross-cutting:
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
   staging with real adapters over the domain. They still include infra/target
   headers directly; the layer check stages those directories for now.
-- Split `nidavellir.h` for the dl698 adapter into the explicit kernel and
-  domain headers it actually needs, so application no longer depends on the
-  legacy umbrella.
+- Split `kernel_core.h` further into device, tasklet and rtc headers, and
+  migrate the remaining application apps off the legacy `nidavellir.h`
+  compatibility wrapper.
 - Move the board pin macros in `targets/stategrid_meter/pin_function_def.h`
   into `infra/board/stategrid_meter` and expose them through board ports.
 - Rewrite the remaining local implementations in `fr_report.c` and

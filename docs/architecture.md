@@ -105,6 +105,8 @@ codec 不覆盖它们。<br>
 - 端口由消费者定义，target 组合根负责绑定。
 - 新增 SoC、board、RTOS 或 domain 只新增目录和组合根，不改已有业务规则。
 
+当前落地：`application/ports/platform` 已承接看门狗和事件输出；`nidavellir.h` 已拆成 11 行兼容包装，`kernel/instance.h`、`kernel/message.h`、`kernel/object.h`、`kernel/channel.h`、`kernel/pids.h`、`kernel/resource_ids.h` 承接 kernel 内容，`fr_698_context.h` 和 `fr_645_context.h` 承接协议上下文。dl698 和协议适配器不再 include 伞头。
+
 ## 3. 有界上下文
 
 | 上下文 | 职责 | 现状来源 |

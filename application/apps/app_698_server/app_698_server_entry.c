@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/adapters/dl698/fr_698_context.h"
 #include "lib_ana.h"
 
 int fr_rx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);

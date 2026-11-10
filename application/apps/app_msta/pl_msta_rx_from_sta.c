@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/adapters/dl645/fr_645_context.h"
 extern int fr_rx_645_entry(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
 extern int fr_decode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t *mesg);
 extern int fr_decode_645_11(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);

@@ -1,4 +1,4 @@
-#include "nidavellir.h"
+#include "kernel/instance.h"
 #include "fr_698.h"
 
 #define SetRequestNormal            1

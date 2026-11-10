@@ -1,6 +1,8 @@
 #ifndef __FR_698_COMM_H__
 #define __FR_698_COMM_H__
 
+struct instance_t;
+
 
 #ifndef WIN32_U_TEST
 #include "dl698_time.h"

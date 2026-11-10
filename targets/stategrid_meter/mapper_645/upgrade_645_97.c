@@ -1,4 +1,5 @@
 #include "upgrade_645_97.h"
+#include "application/adapters/dl645/fr_645_context.h"
 #include "target.h"
 #include "domain/events/legacy/gs_record.h"
 #include "kernel/legacy_control_block.h"

@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
 #include "ndvh_rn8209.h"
 #include "infra/kernel/resource_blocks.h"
