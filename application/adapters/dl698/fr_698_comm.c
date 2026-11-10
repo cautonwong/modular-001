@@ -1,4 +1,7 @@
-#include "kernel/instance.h"
+#include <stdbool.h>
+#include "infra/kernel/fifo.h"
+#include "application/adapters/dl698/fr_698_env.h"
+struct instance_t;
 #include "fr_axdr.h"
 #include "fr_698.h"
 #include "application/adapters/dl698/fr_698.h"

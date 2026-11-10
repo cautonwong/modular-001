@@ -1,4 +1,7 @@
-#include "kernel/instance.h"
+#include <stdbool.h>
+#include "infra/kernel/fifo.h"
+#include "application/adapters/dl698/fr_698_env.h"
+struct instance_t;
 #include "fr_698.h"
 #include "domain/events/legacy/gs_record.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -129,7 +132,7 @@ const pFunc_security_process Func_security[] =
 
 static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -196,7 +199,7 @@ static int __common_process(struct instance_t* instance, struct pipeline_t* pipe
 static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
 
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     
@@ -331,7 +334,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
 static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -477,7 +480,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
 
 static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -571,7 +574,7 @@ static void ___get_consult_info(struct connect_request_t *connect, struct connec
 int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     uint8_t cilent_index = 0;
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     uint16_t offset= 0;
@@ -621,7 +624,7 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
 
 int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     //struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct connect_request_t connect = {0};
@@ -708,7 +711,7 @@ int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, 
 
 int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint16_t len = 0;
     int offset = 0;
     uint8_t *apdu = ctx->apdu_d_rx + ctx->apdu_rx_offset;

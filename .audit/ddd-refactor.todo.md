@@ -374,7 +374,7 @@ Cross-cutting:
       link, 43/43 host tests.
 - [x] Unit 12w: kernel-header boundary ratchet. Extended the platform
       boundary checker to `nidavellir.h`, `kernel/*` and `nidavellir/*`.
-      Recorded the current 51 legacy kernel-header dependencies in
+      Recorded the current 41 legacy kernel-header dependencies in
       `tools/platform_boundary_baseline.txt`; new violations fail. Debt is
       concentrated in domain/events legacy, dl698/dl645 adapters and the
       remaining application apps. 170/170 compile and link, 43/43 host tests.
@@ -382,8 +382,14 @@ Cross-cutting:
       legacy control block, APDU cache, password index and pipeline view, with
       a target adapter implementation. Replaced the context FIFO with a private
       `fr_645_fifo_t`. The dl645 adapter has no kernel/platform include left.
-      Kernel baseline drops from 55 to 51 entries. 171/171 compile and link,
+      Kernel baseline drops from 55 to 41 entries. 171/171 compile and link,
       43/43 host tests.
+- [x] Unit 12z: dl698 adapter decoupled. Added `fr_698_env` accessors and
+      target adapter for time, APDU cache, power/reset state, power-off counter
+      and pipeline view. Localized dl698 pids and removed the component's direct
+      instance field access via a `now_ms` config callback. The dl698 adapter
+      and component have no kernel/instance/pids include left. Kernel baseline
+      drops from 51 to 41 entries. 172/172 compile and link, 43/43 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

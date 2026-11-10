@@ -17,6 +17,7 @@ typedef struct {
     struct instance_t *instance;
     struct context_698_t *context;
     uint8_t pid;
+    uint32_t (*now_ms)(struct instance_t *instance);
     nd_channel_t *input;
     nd_channel_t *output;
 } nd_dl698_config_t;

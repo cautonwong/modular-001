@@ -2702,6 +2702,9 @@
         <name>$PROJ_DIR$\..\fr_645_env_adapter.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\fr_698_env_adapter.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\relay_status_adapter.c</name>
     </file>
     <file>

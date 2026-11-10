@@ -16,7 +16,7 @@ extern int GET_record_sel_9(struct instance_t* instance, uint32_t oad, uint8_t* 
 
 int get_GET_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint16_t tmp_num = 1, rsd_len = 0, rcsd_len = 0;
     int len = 0;
     int i = 0;
@@ -59,7 +59,7 @@ int get_GET_Request_len(struct instance_t* instance, struct pipeline_t* pipeline
 
 int fr_get_one_object(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
@@ -126,7 +126,7 @@ int fr_get_one_object(struct instance_t* instance, struct pipeline_t* pipeline, 
 
 static int __fr_handle_get_normal_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
@@ -162,7 +162,7 @@ static int __fr_handle_get_normal_request(struct instance_t* instance, struct pi
 
 static int __fr_handle_get_record_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -284,7 +284,7 @@ uint8_t cnt = 0;
 
 static int __fr_handle_get_next_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     
     // 恢复上一个读取上下文信息
@@ -318,7 +318,7 @@ static int __fr_handle_get_simplify_record_request(struct instance_t* instance, 
 
 int fr_handle_get_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t data[16] = {0};
     uint8_t next_choice = 0; 

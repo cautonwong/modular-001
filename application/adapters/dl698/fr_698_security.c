@@ -1,4 +1,7 @@
-#include "kernel/instance.h"
+#include <stdbool.h>
+#include "infra/kernel/fifo.h"
+#include "application/adapters/dl698/fr_698_env.h"
+struct instance_t;
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "parameter_port.h"
@@ -76,7 +79,7 @@ static int ___verification_handle(struct instance_t* instance, struct esam_698_i
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t offset = 0; 
@@ -95,7 +98,7 @@ static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t
     input.MAC_len  = get_octet_string(ctx, &offset, &len);
     input.MAC_data = apdu_rx + offset;
 
-    input.data_buf      = instance->apdu_cache; //临时缓冲区
+    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data         = ctx->security_data;
@@ -117,7 +120,7 @@ static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t
 extern int check_upreport_esam_rn_mac(struct instance_t* instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t offset = 0;
@@ -138,7 +141,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
     input.RN_Data_len   = get_octet_string(ctx, &offset, &len);
     input.RN_Data       = apdu_rx + offset;
 
-    input.data_buf      = instance->apdu_cache; //临时缓冲区
+    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     
@@ -188,7 +191,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
 
 static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t offset = 0; 
@@ -216,7 +219,7 @@ static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t*
         ctx->RN_len = 64;
     memcpy(ctx->RN_data, input.RN_Data, ctx->RN_len);
     
-    input.data_buf      = instance->apdu_cache; //临时缓冲区
+    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.MAC_data = cache->buf_ptr + ctx->security_data_len + 3;
@@ -234,7 +237,7 @@ static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t*
 
 static int __verification_SID(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
@@ -247,7 +250,7 @@ static int __verification_SID(struct instance_t* instance, struct pipeline_t* pi
     input.data_len              = ctx->security_data_len;
     
     ___get_sid(ctx, &input);
-    input.data_buf      = instance->apdu_cache; //临时缓冲区
+    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data     = ctx->security_data;
@@ -272,7 +275,7 @@ static int __verification_SID(struct instance_t* instance, struct pipeline_t* pi
 
 int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t len  = 0;
     int ret = 0;
@@ -312,7 +315,7 @@ int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline
 
 static int ___get_encode_and_mac(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
@@ -328,7 +331,7 @@ static int ___get_encode_and_mac(struct instance_t* instance, struct pipeline_t*
 
     input.RN_Data_len           = ctx->RN_len;
     input.RN_Data               = ctx->RN_data;
-    input.data_buf              = instance->apdu_cache; //临时缓冲区
+    input.data_buf              = nd_fr698_apdu_cache(instance); //临时缓冲区
     input.data_buf_len          = cache_max;            //临时缓冲长度
     if (CA_TYPE_TER(ctx->CA))
         input.from_type = 1;
@@ -364,7 +367,7 @@ static int ___get_encode_and_mac(struct instance_t* instance, struct pipeline_t*
 
 int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
         
     if(ctx->verification_choice > verification_choice_SID){
@@ -392,7 +395,7 @@ const uint32_t fr_698_infrared_read_infinitize_oad[] =
 
 int fr_698_esam_plain_read_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t i;
     uint16_t oi;
 
@@ -425,7 +428,7 @@ int fr_698_esam_plain_read_check(struct instance_t* instance, struct pipeline_t*
 //红外通道 认证检查
 int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t i;
 
 
@@ -449,7 +452,7 @@ int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipel
     if (cmd == 2)
     {
 
-        if( instance->ac_power_statue != ND_AC_POWER_ON ) //停电下不支持红外认证
+        if( *nd_fr698_power_state(instance) != ND_AC_POWER_ON ) //停电下不支持红外认证
         {
             return -DAR_SECURITY_AUTH_FAILED;
         }
@@ -598,7 +601,7 @@ int __explicit_security_mode(struct instance_t* instance, struct pipeline_t* pip
 
 uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, uint8_t* tmp_buf)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t flag = 0;
     uint16_t i, oi, mode = 0;
     uint32_t num;
@@ -659,9 +662,9 @@ uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t
 // cmd : 0 get, 1 set, 2 action
 static int __security_mode_word_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
-    uint8_t *tmp_buf = instance->apdu_cache;
+    uint8_t *tmp_buf = nd_fr698_apdu_cache(instance);
     uint8_t client_index = 0; 
     uint16_t security_mode = 0;
     int ret;
@@ -822,7 +825,7 @@ static int __security_mode_word_check(struct instance_t* instance, struct pipeli
 //安全模式
 int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     int r;   
 
     r = __security_mode_word_check(instance, pipeline, cmd, oad);
@@ -844,7 +847,7 @@ int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pip
 
 uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index)
 {
-    //struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    //struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     uint8_t rlt = 0, i;
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
@@ -887,7 +890,7 @@ static int fr_698_al_security_error(uint8_t* apdu, uint8_t dar)
 //返回 : 1 成功；     0 不需要应答；     ＜ 0 错误dar ；
 static int fr_698_security_request_check(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     uint8_t* apdu_rx = ctx->apdu_d_rx;  // apdu_rx[ctx->apdu_rx_offset++];
 
@@ -1027,7 +1030,7 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
 //上电初始化
 int fr698_inital(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     nd_mb_current_connect_channel(instance)[0] = 0;
     nd_mb_current_connect_channel(instance)[1] = 0;
@@ -1039,7 +1042,7 @@ int fr698_inital(struct instance_t* instance, struct pipeline_t* pipeline)
 uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index)
 {
     uint8_t i = 0;
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
     
@@ -1062,7 +1065,7 @@ uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pip
 uint8_t fr_698_current_channel_num_get(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     uint8_t i = 0;
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     uint8_t client_index = 0;
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };

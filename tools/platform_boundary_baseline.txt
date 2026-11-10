@@ -1,17 +1,7 @@
 # Known platform-boundary debt. Remove entries as they are migrated.
-application/adapters/dl698/fr_698.c kernel/instance.h
-application/adapters/dl698/fr_698_action.c kernel/instance.h
-application/adapters/dl698/fr_698_comm.c kernel/instance.h
-application/adapters/dl698/fr_698_connect.c kernel/instance.h
-application/adapters/dl698/fr_698_context.h kernel/pids.h
-application/adapters/dl698/fr_698_security.c kernel/instance.h
-application/adapters/dl698/fr_698_set.c kernel/instance.h
-application/adapters/dl698/fr_axdr.c kernel/instance.h
-application/adapters/dl698/fr_report.c kernel/instance.h
 application/adapters/dlms/pkg_dlms.c kernel/instance.h
 application/adapters/dlms/user_information.c kernel/instance.h
 components/protocol/dl645/nd_dl645.c kernel/instance.h
-components/protocol/dl698/nd_dl698.c kernel/instance.h
 domain/display/legacy/gs_backlight_ctrl.c kernel/legacy_control_block.h
 domain/display/legacy/gs_backlight_ctrl.c nidavellir.h
 domain/events/legacy/gs_cover_event.c kernel/legacy_control_block.h

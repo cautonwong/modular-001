@@ -223,6 +223,7 @@ infra 实现这些端口。target 在组合根里注入。
 54. 内核头边界 ratchet：`tools/check_platform_boundary.py` 扩展到 `nidavellir.h`、`kernel/*` 和 `nidavellir/*`。当前 80 条 legacy kernel 头依赖记录在 `tools/platform_boundary_baseline.txt`，新增违规直接失败。主要债务在 `domain/events/legacy`、dl698/dl645 适配器和 `application/apps`。170/170 编译链接通过，43/43 主机测试通过。
 55. dl645/dl698 第一批：`fr_645_report.c` 移到 target，dl645 的 channel/flag/object 常量本地化，dl698 去掉未使用的 object 和 `kernel/channel.h`。kernel baseline 从 62 条降到 55 条，剩余 dl645 4 条（instance、legacy control block、pids、fifo），dl698 9 条。170/170 编译链接通过，43/43 主机测试通过。
 56. dl645 归零：新增 `fr_645_env` 访问器，target 用 `fr_645_env_adapter.c` 提供旧控制块字段、APDU cache、密码索引和 pipeline 视图。`fr_645.c` 不再 include instance、legacy control block 或 pids。`fr_645_context.h` 的 APDU FIFO 改成私有 `fr_645_fifo_t`，操作语义按原 kernel FIFO 复制。dl645 的平台边界条目为 0，整体 baseline 从 55 条降到 51 条。171/171 编译链接通过，43/43 主机测试通过。
+57. dl698 归零：新增 `fr_698_env` 访问器，target 用 `fr_698_env_adapter.c` 提供时间、APDU cache、电源状态、复位标志、断电计时和 pipeline 视图。dl698 适配器不再 include `kernel/instance.h`，`fr_698_context.h` 不再 include pids，pid 常量本地化。`protocol.dl698` 组件增加 `now_ms` 回调，不再直接读 instance。整体 baseline 从 51 条降到 41 条。172/172 编译链接通过，43/43 主机测试通过。
 
 ## 7. 未完成与下一步
 

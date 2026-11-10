@@ -239,6 +239,11 @@ static nd_fifo_channel_t dl698_output_storage[3];
 static nd_channel_t dl698_input_channel[3];
 static nd_channel_t dl698_output_channel[3];
 
+static uint32_t dl698_now_ms(struct instance_t *instance)
+{
+    return instance != NULL ? instance->ms : 0;
+}
+
 static int stategrid_dl698_send(struct instance_t *instance,
                                 struct pipeline_t *pipeline,
                                 nd_dl698_msg_t *mesg)
@@ -293,6 +298,7 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
         config.instance = p_instance;
         config.context = pl_rx->ctx;
         config.pid = (uint8_t)pl_rx->id;
+        config.now_ms = dl698_now_ms;
         config.input = &dl698_input_channel[index];
         config.output = &dl698_output_channel[index];
         config.context->send = stategrid_dl698_send;

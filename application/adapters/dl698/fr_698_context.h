@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "kernel/pids.h"
 #include "fr_698_message.h"
 #include "components/core/buf/nd_buf.h"
 
@@ -16,6 +15,13 @@ struct pipeline_t;
 #define Max698len       544
 #define Max698_apdu     2000
 #define Max698_apdu_rx  2048
+
+#define FR_698_PID_RX 14
+#define FR_698_PID_TX 15
+#define FR_698_PID_PLC_RX 24
+#define FR_698_PID_PLC_TX 25
+#define FR_698_PID_IR_RX 26
+#define FR_698_PID_4852_RX 28
 
 #define FR_698_CHL_IR 0
 #define FR_698_CHL_RS485_1 1

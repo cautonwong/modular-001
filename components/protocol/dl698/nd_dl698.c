@@ -1,9 +1,20 @@
 #include "components/protocol/dl698/nd_dl698.h"
+struct pipeline_t {
+    uint8_t id;
+    char *name;
+    void *ctx;
+    void *in_queue;
+    void *out_queue;
+    int (*on_work)(struct instance_t *instance, struct pipeline_t *pipeline,
+                   struct message_t *mesg);
+    size_t filter_n;
+    const void *filters;
+};
+
 
 #include <string.h>
 
 #include "components/core/bus/nd_bus.h"
-#include "kernel/instance.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_context.h"
 #include "infra/channel/fifo_channel.h"
@@ -96,7 +107,8 @@ int nd_dl698_poll(nd_dl698_t *self)
             nd_event_t event = { 0 };
 
             event.topic = ND_EVENT_DL698_FRAME;
-            event.timestamp_ms = self->config.instance->ms;
+            event.timestamp_ms = self->config.now_ms != NULL
+                ? self->config.now_ms(self->config.instance) : 0;
             event.data.frame.channel = self->config.context->channel;
             event.data.frame.length =
                 (uint16_t)(self->config.context->min_len + 2);

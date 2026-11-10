@@ -1,4 +1,7 @@
-#include "kernel/instance.h"
+#include <stdbool.h>
+#include "infra/kernel/fifo.h"
+#include "application/adapters/dl698/fr_698_env.h"
+struct instance_t;
 #include "application/apps/resource_access.h"
 #include "fr_698.h"
 #include "application/ports/platform.h"
@@ -478,9 +481,9 @@ uint8_t check_698DateTime_valid(uint8_t *p)
 // 方法1 事件rsd解析
 int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache; //当临时缓存
+    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
     uint32_t rsd_oad = 0;
     uint16_t data_len = 0;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -572,10 +575,10 @@ int frz_selector_1_add_period(struct instance_t* instance, struct pipeline_t* pi
 
 int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad,  struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache; //当临时缓存
+    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
     uint32_t rsd_oad;
     uint16_t data_len = 0;
     uint16_t rx_offset_cache = 0;
@@ -628,10 +631,10 @@ int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t*
 
 int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache;//当临时缓存
+    uint8_t* p = nd_fr698_apdu_cache(instance);//当临时缓存
     uint16_t value;
     uint32_t rsd_oad;
     uint16_t oi = get_OAD_OI(oad);
@@ -793,10 +796,10 @@ int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t*
 
 int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache; //当临时缓存
+    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
 
     uint16_t value=0, data_len = 0;
     uint32_t rsd_oad = 0;
@@ -944,10 +947,10 @@ int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* 
 
 int decode_rsd_selector_9(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache; //当临时缓存
+    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
 
     *p = apdu_rx[ctx->apdu_rx_offset++];
     rsd_info->last_no = *p;
@@ -1167,10 +1170,10 @@ int record_package_01(struct instance_t* instance,  uint8_t *des, uint8_t *src, 
 //rsd 解析
 int rsd_decode(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache; //当临时缓存
+    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
     int ret = -DAR_RW_REJECT; //0;
     uint8_t dar;
     uint8_t oad_type = (uint8_t)(oad>>28);
@@ -1224,7 +1227,7 @@ int rsd_decode(struct instance_t* instance, struct pipeline_t* pipeline, uint32_
 //rcsd 解析   到rcsd_list[]. 第一个元素为 rcsd个数
 int rcsd_decode(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad,  uint32_t *rcsd_list)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
@@ -1468,7 +1471,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
     struct record_storage_id_info_t record_id_info; 
     struct circular_info_t circular_info = {0};
     uint32_t *rcsd_req = (uint32_t *)rcsd_info; // 待定
-    uint8_t *ptr_tmp = instance->apdu_cache;   
+    uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance);   
     uint32_t rcsd_src[REQ_RCSD_MAXNUM];//设置的关联对象，用于与请求的关联对象作比对筛选
     uint16_t i, read_num, number = 0;
     uint16_t judge_size, one_len = 0,len = 0;
