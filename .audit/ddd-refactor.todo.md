@@ -329,6 +329,12 @@ Cross-cutting:
       functions. Only `board_io.c` includes `pin_function_def.h`; no other
       source uses the raw pin macros. 153/153 compile and link, 38/38 host
       tests.
+- [x] Unit 12p: pin header folded. Deleted
+      `infra/board/stategrid_meter/pin_function_def.h` and moved its register
+      access into `board_io.c` as bit-band, set/clear and bit read helpers plus
+      explicit pin numbers per peripheral. The IAR header entries are gone.
+      `board_io.c` is now the only source that touches GPIO registers.
+      153/153 compile and link, 38/38 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -345,8 +351,8 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Fold `pin_function_def.h` into `board_io.c`, or split `board_io` into
-  per-peripheral pin modules, and add a host-testable fake pin layer.
+- Split `board_io.c` into per-peripheral pin modules and add a host-testable
+  fake register backend for pin-level tests.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.

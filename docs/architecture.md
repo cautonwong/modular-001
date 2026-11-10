@@ -50,7 +50,7 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
    不再 include 它。
 5. 接口已经漂移：`applications/app_698_server/stub.c` 的 `read_esam_data` 和
    `display_oad_to_id` 签名与旧 `applications.h` 的声明不一致，靠近似符号名链接。
-6. target 关注点散在 `driver_entry.c`、`os_entry.c`、`port.h`、`infra/board/stategrid_meter/pin_function_def.h`
+6. target 关注点散在 `driver_entry.c`、`os_entry.c`、`port.h`、`infra/board/stategrid_meter/board_io.c`
    和 v85xxp arch 头里，没有单一组合根。
 
 ## 2.1 兼容复刻约束（硬约束）
