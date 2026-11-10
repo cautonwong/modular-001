@@ -4,6 +4,7 @@
 #include "targets/stategrid_meter/platform_adapter.h"
 #include "targets/stategrid_meter/backlight_adapter.h"
 #include "targets/stategrid_meter/relay_status_adapter.h"
+#include "targets/stategrid_meter/metering_input_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "application/apps/app_entry.h"
@@ -488,6 +489,7 @@ int main(int argc, char** argv)
     stategrid_platform_bind(instance);
     stategrid_backlight_bind();
     stategrid_relay_status_bind();
+    stategrid_metering_input_bind();
 
     //初始化硬件
     dev_init(instance, AC_POWER_OFF);

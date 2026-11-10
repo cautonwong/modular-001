@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include <math.h>
 #include "ndvh_rn8209.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "domain/metering/metering_input.h"
 #include "cpu_surport.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"
@@ -1159,25 +1159,19 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     
     /****************** 温度采样 ******************/
     temp = 0;
-    if(true == mcu_adc_start_once(ND_ADC_CHANNEL_TEMPERATURE))
+    if (nd_metering_input_read(ND_METERING_INPUT_TEMPERATURE, &temp))
     {
-        if(true == read_mcu_adc_measure_value(ND_ADC_CHANNEL_TEMPERATURE , (int32_t *)&temp))
-        {
-            mbase_control_block->temperature = temp/100;
-        }
+        mbase_control_block->temperature = temp/100;
     }
     
     /****************** 电池采样 ******************/
     temp = 0;
-    if(true == mcu_adc_start_once(ND_ADC_CHANNEL_BATTERY))
+    if (nd_metering_input_read(ND_METERING_INPUT_BATTERY, &temp))
     {
-        if(true == read_mcu_adc_measure_value(ND_ADC_CHANNEL_BATTERY , (int32_t *)&temp))
+        mbase_control_block->voltage_battery = temp/100;
+        if(temp < 26000)
         {
-            mbase_control_block->voltage_battery = temp/100;
-            if(temp < 26000)
-            {
-                mbase_control_block->voltage_battery = 0;
-            }
+            mbase_control_block->voltage_battery = 0;
         }
     }    
 

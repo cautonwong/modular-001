@@ -188,7 +188,7 @@ targets/<product>/zephyr/
 
 - `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
 - `board_io.h` 仍暴露 IIC、SPI、UART 线级函数，下一步移到 board 驱动私有头。
-- 显示和运行状态已经改走端口。`domain/metering/legacy/electrical_measurement.c` 还直接 include `board_io.h` 取 ADC 通道常量，离开 staging 前要改成计量输入端口。
+- 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
 - `nidavellir` 仍是实际调度器，`infra/rtos/baremetal` 还不存在。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。
 - 还没有主机假 board 和假 RTOS 实现。

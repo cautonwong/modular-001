@@ -2535,6 +2535,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\metering\energy.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\metering\metering_input.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\metering\metering.c</name>
             </file>
             <file>
@@ -2664,6 +2667,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\relay_status_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\metering_input_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\platform_adapter.c</name>

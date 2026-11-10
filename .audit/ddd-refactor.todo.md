@@ -341,6 +341,12 @@ Cross-cutting:
       `board_io.h`. The stategrid target binds both ports to `board_io` before
       `dev_init`, and host tests cover bound and unbound dispatch.
       157/157 compile and link, 40/40 host tests.
+- [x] Unit 12r: metering input port. `domain/metering/metering_input` exposes
+      temperature and battery reads with the old raw ADC values. The stategrid
+      adapter maps them to the board ADC channels and is bound in the
+      composition root. `electrical_measurement.c` no longer includes board_io
+      or calls the MCU ADC functions. 159/159 compile and link, 41/41 host
+      tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
