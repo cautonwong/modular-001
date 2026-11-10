@@ -266,6 +266,13 @@ Cross-cutting:
       `protocol.dl645` consumes channel-backed FIFOs zero-copy and publishes
       `ND_EVENT_DL645_FRAME`. It is not wired into the single-phase product,
       which has no 645 context. 149/149 compile and link, 37/37 host tests.
+- [x] Unit 12g: dlms cleanup and buffer decision. `fr_dlms_message.h`
+      defines a local `nd_dlms_msg_t`; the DLMS sources no longer use
+      `message_t`. Include paths, internal declarations and the
+      `fifoBuf_putByte` call are fixed, and the stale duplicate
+      `application_context_name.c` is deleted. DLMS is still not in a product
+      build. `docs/buffer-strategy.md` records the decision not to use lwIP
+      pbuf as the internal protocol buffer.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

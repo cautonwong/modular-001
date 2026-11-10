@@ -236,6 +236,8 @@ typedef struct nd_channel {
 
 UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，不看见 fifo 和 pipeline。
 
+缓冲和零拷贝策略见 `docs/buffer-strategy.md`。当前不把 lwIP pbuf 作为协议内部缓冲；IP 传输产品再把 lwIP 作为 infra 组件接入。
+
 ### 8.3 直接用例接口
 
 同步操作直接调用 application 组件的函数，例如 `nd_metering_on_energy(...)`、`nd_reporting_add_oad(...)`。不经过消息总线，不构造 `message_t`。
@@ -289,7 +291,7 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 - 落地 `components/core/bus` 和 `components/services/channel`，带 host 测试。
 - 旧 kernel 机制保持运行。
 
-当前进度：`components/core/bus/nd_bus` 和 `components/services/channel/nd_channel` 已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。通道是非阻塞字节端口，提供 read、write、flush。`infra/channel/fifo_channel` 已把旧 FIFO 包装成通道端口。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/check_components.py` 会检查组件 include 方向和产品引用。`protocol.dl698` 组件已经接管三个 698 通道的收发，收到完整帧时发布 `ND_EVENT_DL698_FRAME`，旧 rx pipeline 已从 recipe 移除。dl698 已不再引用 `message_t`，改用私有的 `nd_dl698_msg_t`，主动上报直接调用组件发送，tx pipeline 已删除。`protocol.dl645` 也已完成私有消息类型和通道组件，645 产品可以直接实例化；当前单相产品没有 645 context，因此尚未接线。
+当前进度：`components/core/bus/nd_bus` 和 `components/services/channel/nd_channel` 已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。通道是非阻塞字节端口，提供 read、write、flush。`infra/channel/fifo_channel` 已把旧 FIFO 包装成通道端口。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/check_components.py` 会检查组件 include 方向和产品引用。`protocol.dl698` 组件已经接管三个 698 通道的收发，收到完整帧时发布 `ND_EVENT_DL698_FRAME`，旧 rx pipeline 已从 recipe 移除。dl698 已不再引用 `message_t`，改用私有的 `nd_dl698_msg_t`，主动上报直接调用组件发送，tx pipeline 已删除。`protocol.dl645` 也已完成私有消息类型和通道组件，645 产品可以直接实例化；当前单相产品没有 645 context，因此尚未接线。dlms 适配器已移除 `message_t` 并通过独立语法检查，但 DLMS 仍不在产品构建里。缓冲策略见 `docs/buffer-strategy.md`，当前不引入 lwIP pbuf。
 
 阶段 3：协议收敛
 

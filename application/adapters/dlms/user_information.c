@@ -1,10 +1,13 @@
 #include "kernel/instance.h"
+#include "fr_dlms_message.h"
 #include "__enums__.h"
 #include "__errorcodes__.h"
 #include "__internal_api__.h"
-#include "dlms\nx_dlms.h"
+#include "dlms/nx_dlms.h"
 
-int _parseUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+static const uint8_t EMPTY_SYSTEM_TITLE[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+
+int _parseUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -256,7 +259,7 @@ int _parseUserInformation(struct instance_t* instance, struct pipeline_t* pipeli
     return 0;
 }
 
-int _getUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int _getUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;

@@ -1,8 +1,9 @@
 #include "kernel/instance.h"
+#include "fr_dlms_message.h"
 #include "__enums__.h"
 #include "__errorcodes__.h"
 #include "__internal_api__.h"
-#include "dlms\nx_dlms.h"
+#include "dlms/nx_dlms.h"
 
 uint8_t hlp_swapBits(uint8_t value)
 {
@@ -381,7 +382,7 @@ int __hdlc_filter(struct hdlc_control_block_t* ctx, uint8_t* b)
 }
 
 
-int fr_pack_hdlc_head(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_hdlc_head(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
@@ -405,7 +406,7 @@ int fr_pack_hdlc_head(struct instance_t* instance, struct pipeline_t* pipeline, 
     return 1;
 }
 
-int fr_pack_hdlc_apdu(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_hdlc_apdu(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
 
@@ -413,7 +414,7 @@ int fr_pack_hdlc_apdu(struct instance_t* instance, struct pipeline_t* pipeline, 
     return 1;
 }
 
-int fr_pack_hdlc_tail(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int fr_pack_hdlc_tail(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
@@ -427,7 +428,7 @@ int fr_pack_hdlc_tail(struct instance_t* instance, struct pipeline_t* pipeline, 
     return 1;
 }
 
-int apdu_parseUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int apdu_parseUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -679,7 +680,7 @@ int apdu_parseUserInformation(struct instance_t* instance, struct pipeline_t* pi
     return 0;
 }
 
-int apdu_parseApplicationContextName(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int apdu_parseApplicationContextName(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -761,7 +762,7 @@ uint8_t isCiphered(ciphering* cipher)
     return cipher->security != DLMS_SECURITY_NONE;
 }
 
-int apdu_generateApplicationContextName(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int apdu_generateApplicationContextName(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -832,7 +833,7 @@ int apdu_setConformanceToArray(uint32_t value, struct fifo_t* data)
     return 0;
 }
 
-int apdu_getUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int apdu_getUserInformation(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -891,7 +892,7 @@ int apdu_getUserInformation(struct instance_t* instance, struct pipeline_t* pipe
     return ret;
 }
 
-int apdu_generateAARE(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int apdu_generateAARE(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -942,7 +943,7 @@ int apdu_generateAARE(struct instance_t* instance, struct pipeline_t* pipeline, 
         fifoBuf_putByte(cache, 2 + 8);
         fifoBuf_putByte(cache, BER_TYPE_OCTET_STRING);
         fifoBuf_putByte(cache, 8);
-        fifoBuf_putByte(cache, cipher.systemTitle, 8);
+        fifoBuf_putData(cache, cipher.systemTitle, 8);
     }
 #endif //LMS_IGNORE_HIGH_GMAC
 
@@ -1019,7 +1020,7 @@ int apdu_generateAARE(struct instance_t* instance, struct pipeline_t* pipeline, 
     return 0;
 }
 
-int serve_aarq(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int serve_aarq(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1480,7 +1481,7 @@ int serve_aarq(struct instance_t* instance, struct pipeline_t* pipeline, struct 
     return 1;
 }
 
-int serve_GetRequest(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int serve_GetRequest(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1551,7 +1552,7 @@ int serve_GetRequest(struct instance_t* instance, struct pipeline_t* pipeline, s
     return 1;
 }
 
-int serve_iframe(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int serve_iframe(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1599,7 +1600,7 @@ int serve_iframe(struct instance_t* instance, struct pipeline_t* pipeline, struc
     return 1;
 }
 
-int serve_snrm(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int serve_snrm(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1693,7 +1694,7 @@ int serve_snrm(struct instance_t* instance, struct pipeline_t* pipeline, struct 
     return 1;
 }
 
-int serve_disc(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int serve_disc(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
@@ -1754,7 +1755,7 @@ int serve_disc(struct instance_t* instance, struct pipeline_t* pipeline, struct 
     return 1;
 }
 
-int serve_release_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int serve_release_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dlms_msg_t* mesg)
 {
     struct hdlc_control_block_t* ctx = (struct hdlc_control_block_t*)pipeline->ctx;
     struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
