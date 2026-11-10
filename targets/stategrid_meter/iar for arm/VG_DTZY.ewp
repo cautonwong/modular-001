@@ -2238,6 +2238,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_list.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\ports\platform.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
             </file>
             <file>
@@ -2622,6 +2625,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\meter_base_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\platform_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\tariff_lookup.c</name>

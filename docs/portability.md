@@ -1,0 +1,199 @@
+# Blade 可移植性顶层设计
+
+状态：2026-11-10 草案。
+
+目标是一套核心代码支持多种产品组合：
+
+- 不同 SoC，例如当前 v85xxp，后续其它计量 MCU。
+- 不同 board，按原理图变化引脚、外设和器件。
+- 不同 RTOS，裸机、FreeRTOS、Zephyr 或厂商调度器。
+- 不同 domain，当前国网单相表，后续国网三相表、外销 DLMS 表等。
+
+硬约束仍然是旧持久化字节逐字节兼容。
+
+## 1. 产品组合模型
+
+一个产品由四部分组成。
+
+```
+product = domain profile + protocol adapters + platform(soc + board + rtos)
+```
+
+- domain profile 决定计量量、费率模型、事件集合、对象模型和结算规则。
+- protocol adapters 决定对外协议，例如 DL/T 698.45、DL/T 645、DLMS/COSEM。
+- platform 决定代码跑在什么硬件和什么调度器上。
+- targets 是组合根，只做选择、绑定和启动，不实现业务规则。
+
+domain 和 application 不出现 `#ifdef SOC_V85XXP`、`#ifdef BOARD_XXX` 或 `#ifdef RTOS_FREERTOS`。产品差异通过编译期选择实现文件和运行期绑定端口来表达。
+
+## 2. 目录布局
+
+保持现有四层，不增加第五层。平台差异放进 infra 的子目录。
+
+```
+domain/
+  common/                 通用值对象和规则
+  metering/
+  tariff/
+  freeze/
+  events/
+  load_control/
+  profiles/
+    single_phase/         国网单相表的量测和对象组合
+    three_phase/          国网三相表
+    dlms_export/          外销 DLMS 表
+application/
+  ports/                  消费者定义的端口
+  metering/               应用用例
+  apps/                   产品应用入口
+  adapters/
+    dl698/                国网 698 协议适配
+    dl645/                国网 645 协议适配
+    dlms/                 外销 DLMS 适配
+infra/
+  kernel/                 队列、FIFO、链表、内存等通用原语
+  memory/
+  storage/
+  comms/
+  security/
+  soc/<soc>/              寄存器、启动文件、厂商库、SoC 外设
+  board/<board>/          引脚表、板级初始化、器件连接
+  rtos/<rtos>/            调度、互斥、时间、任务封装
+targets/
+  <product>/              组合根、产品配置、IAR/CMake 工程
+```
+
+`domain/profiles` 只组合 domain 内的值对象和规则，不直接操作硬件。`infra/soc`、`infra/board`、`infra/rtos` 都实现上层定义的端口。
+
+## 3. 依赖规则
+
+依赖方向只向内，沿用四层规则。
+
+| 源层 | 允许 include |
+|---|---|
+| domain | domain |
+| application | domain, application |
+| infra | domain, application, infra |
+| targets | domain, application, infra, targets |
+
+补充约束：
+
+- domain 不 include infra、targets、协议包或厂商头。
+- application 不 include `infra/soc`、`infra/board`、`infra/rtos` 的具体头。
+- infra 的通用部分不 include 某个 target 的产品配置。
+- target 可以 include 全部，但 target 代码里不写业务规则。
+- 协议适配器只做编码解码和对象映射，不直接读引脚、不直接写寄存器。
+
+## 4. 端口目录
+
+端口由消费者定义，实现放在 infra 或 target。端口只暴露值对象和不透明句柄，不暴露结构体布局。
+
+平台服务端口：
+
+- `platform`：看门狗、事件输出、系统节拍、复位、低功耗。
+- `gpio`：按键、继电器反馈、LED、告警输出。
+- `uart`、`spi`、`i2c`：通信外设。
+- `flash`、`eeprom`：参数和记录存储。
+- `adc`、`meter_frontend`：电压、电流、脉冲、计量芯片。
+- `lcd`、`key`：显示和按键。
+- `relay`：继电器输出和反馈。
+
+业务服务端口：
+
+- `parameter_store`：参数读写，按参数 ID 或领域键。
+- `record_store`：事件和冻结记录。
+- `security`：ESAM、认证、随机数和 MAC。
+- `comm_channel`：通道发送、接收和通道状态。
+- `time_source`：日历、秒脉冲、校时。
+
+端口命名以消费者为中心。例如 dl698 用 `parameter_port` 和 `meter_base_view`，计量用 `metering_energy_store`，显示用 `display_port`。同一个硬件能力可以有多个消费者端口，target 负责把它们绑到同一个实现上。
+
+## 5. 组合根与构建
+
+每个产品一个组合根，放在 `targets/<product>/`。
+
+组合根负责：
+
+1. 选择 domain profile。
+2. 选择协议适配器集合。
+3. 绑定 platform、storage、security、comms、display 等端口。
+4. 初始化板级和 SoC。
+5. 创建实例并进入主循环或 RTOS 任务。
+
+产品差异只在组合根和构建文件里出现。建议每个产品提供一个 `product_config.h`，只包含产品选择宏，不包含实现细节。
+
+构建方式：
+
+- IAR 工程按产品一份，例如 `targets/<product>/iar/<product>.ewp`。
+- CMake 用 preset 或 cache 变量选择 product、soc、board、rtos。
+- host 测试只编译 domain、application 和纯 infra，不编译 SoC 和 board。
+
+## 6. Domain 变体
+
+domain 变体不是复制整套代码，而是组合和参数化。
+
+- `domain/metering` 提供单相和三相共用的能量、需量、功率方向规则。
+- `domain/profiles/single_phase` 选择单相量测、单相事件集合和国网对象映射。
+- `domain/profiles/three_phase` 增加分相量测、相序、缺相、三相不平衡等规则。
+- `domain/profiles/dlms_export` 选择 DLMS 对象模型、费率结构和外销事件集合。
+- 协议适配器只依赖 domain 的值对象和用例接口，不知道具体 profile。
+
+新增一个 domain 时，优先新增 profile 和协议适配器，不改已有 profile 的行为。
+
+## 7. 新增 SoC、board、RTOS 的步骤
+
+新增 SoC：
+
+1. 在 `infra/soc/<soc>/` 放启动文件、寄存器定义、厂商库和 SoC 外设实现。
+2. 实现 `platform`、`gpio`、`uart` 等端口。
+3. 新增一个 target 组合根，选择和绑定这些实现。
+4. 不改 domain 和 application。
+
+新增 board：
+
+1. 在 `infra/board/<board>/` 放引脚表、器件描述和板级初始化。
+2. 复用 SoC 实现，只替换引脚和外设连接。
+3. 在 target 组合根里选择 board。
+4. 不改 domain、application 和 SoC。
+
+新增 RTOS：
+
+1. 在 `infra/rtos/<rtos>/` 实现任务、互斥、信号量、时间和中断封装。
+2. platform 端口只暴露语义，不暴露 RTOS 句柄。
+3. 在 target 组合根里选择 RTOS。
+4. 不改 domain 和 application。
+
+新增 domain 或协议：
+
+1. 在 `domain/profiles/<profile>/` 组合领域规则和对象模型。
+2. 在 `application/adapters/<protocol>/` 实现新的协议适配器。
+3. 在 target 组合根里选择和绑定。
+4. 已有 domain 规则尽量复用，不复制。
+
+## 8. 当前落地
+
+这一轮已经落下第一批可移植性接缝。
+
+- `application/ports/platform.h` 和 `platform.c` 定义平台服务端口，包含看门狗和事件输出。
+- `targets/stategrid_meter/platform_adapter.c` 把 v85xxp 看门狗和 PLC 事件引脚接到端口，启动时由组合根绑定。
+- `domain/common/status.h` 提供与平台无关的电源和事件状态值。
+- dl698 目录不再直接 include `port.h`、`v85xxp_system.h`、`cpu_surport.h`、`pin_function_def.h`、`lib_clk.h`、`lib_uart.h` 或 `infra/kernel/resource_blocks.h`。
+- `meter_base_view` 把旧单体控制块收口到 target 适配器，dl698 不再直接访问其字段。
+
+## 9. 迁移顺序
+
+1. 把 `application/adapters/dl698` 从 `nidavellir.h` 伞头解耦，改成显式包含领域和端口头。
+2. 把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。
+3. 把 `infra/soc/v85xxp` 的启动、寄存器、厂商库和 SoC 外设整理成可替换目录。
+4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`。
+5. 建立 `domain/profiles/single_phase`，把当前国网单相表的量测、事件和对象组合显式化。
+6. 为三相和 DLMS 各建 profile 和协议适配器骨架，先用 host 测试锁定规则。
+7. 每个产品建立独立组合根和 IAR 工程，host 测试保持一套。
+
+验收标准：
+
+- domain 和 application 的 include 图里没有 `infra/soc`、`infra/board`、`infra/rtos`、`targets`。
+- 新增一个 SoC 只新增 `infra/soc/<soc>` 和 target，不改 domain 和 application。
+- 新增一个 board 只新增 `infra/board/<board>` 和 target 配置，不改 SoC。
+- 新增一个 domain profile 不改变已有 profile 的持久化和上报行为。
+- 旧持久化切片、事件记录和冻结记录的字节回归测试持续通过。

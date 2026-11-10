@@ -1,9 +1,8 @@
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "application/ports/platform.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/tariff/legacy/tariff_applications.h"
-#include "infra/soc/v85xxp/v85xxp_system.h"
-#include "port.h"
 
 uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t *len)
 {
@@ -1603,7 +1602,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
     read_num = circular_info.valid_num;
     for (i = circular_info.curr_num; i < read_num; i++)
     {
-        v85xxp_clear_watchdog();
+        nd_platform_watchdog_kick();
         //获取1条记录内容
         ret = nd_log_output(instance, record_id_info.save_index,  ptr_tmp, circular_info.unit_size, &circular_info);
         if(ret < 0)

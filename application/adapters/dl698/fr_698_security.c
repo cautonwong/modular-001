@@ -2,9 +2,9 @@
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "parameter_port.h"
-#include "cpu_surport.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "meter_base_view.h"
+#include "domain/common/status.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
@@ -158,7 +158,7 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
             input.MAC_len = 4;
             input.MAC_data = mac_buf;
             ret = check_upreport_esam_rn_mac(instance, &input, &output);
-            if (nd_mb_esam_chip_abnormal(instance) == EVENT_SET)   //ESAM错误的情况下  不验证MAC 直接返回成功
+            if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)   //ESAM错误的情况下  不验证MAC 直接返回成功
             {
                 ret = 1; 
             }
@@ -449,7 +449,7 @@ int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipel
     if (cmd == 2)
     {
 
-        if( instance->ac_power_statue != AC_POWER_ON ) //停电下不支持红外认证
+        if( instance->ac_power_statue != ND_AC_POWER_ON ) //停电下不支持红外认证
         {
             return -DAR_SECURITY_AUTH_FAILED;
         }

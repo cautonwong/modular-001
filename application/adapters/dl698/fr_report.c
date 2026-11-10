@@ -3,12 +3,9 @@
 #include "parameter_port.h"
 #include "report_list.h"
 #include "meter_base_view.h"
-#include "pin_function_def.h"
-#include "lib_clk.h"
-#include "lib_uart.h"
+#include "application/ports/platform.h"
+#include "domain/common/status.h"
 #include "fr_645_report.h"
-#include "cpu_surport.h"
-#include "infra/kernel/resource_blocks.h"
 
 extern uint8_t DEVICE_ERR;
 extern void report_3320list_add(struct instance_t* instance,uint32_t oad);
@@ -86,7 +83,7 @@ void report_2015state_judge(struct instance_t* instance)
     }
 
     //ESAM故障
-    if ( nd_mb_esam_chip_abnormal(instance) == EVENT_SET )
+    if ( nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET )
     {
         if (!(nd_mb_report_2015_cache(instance) & RPT_2015_ESAM_ERR))
         {
@@ -103,7 +100,7 @@ void report_2015state_judge(struct instance_t* instance)
 
     
     //存储器故障
-    if ( DEVICE_ERR & BIT1 )
+    if ( DEVICE_ERR & (1u << 1) )
     {
         if (!(nd_mb_report_2015_cache(instance) & RPT_2015_MEMORIZER_ERR))
         {
@@ -382,7 +379,7 @@ void EventOut_698_check(struct instance_t* instance)
     {
         if (0 == follow_report_enable_get(instance))//是否打开跟随上报
         {
-            PLC_EVENOUT_DIS();
+            nd_platform_event_output_set(false);
             return;
         }
     }
@@ -390,7 +387,7 @@ void EventOut_698_check(struct instance_t* instance)
     //是否是上报通道
     if (false == report_channel_check(instance, chl_PLC_698))
     {
-        PLC_EVENOUT_DIS();
+        nd_platform_event_output_set(false);
         return;
     }
 
@@ -411,11 +408,11 @@ void EventOut_698_check(struct instance_t* instance)
 
     if ((count == 0) && (mask == 0))
     {
-        PLC_EVENOUT_DIS(); //关闭
+        nd_platform_event_output_set(false); //关闭
     }
     else
     {
-        PLC_EVENOUT_EN();   //打开 置高    
+        nd_platform_event_output_set(true);   //打开 置高    
     }
 }
 
@@ -561,7 +558,7 @@ void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint
         clear_active_report_time_count(instance, R_3320);
         clear_active_report_time_count(instance, R_2015);
 
-        if (instance->ac_power_statue == AC_POWER_OFF)
+        if (instance->ac_power_statue == ND_AC_POWER_OFF)
         {
             nd_mb_save_active_report_state(instance);
         }
@@ -995,7 +992,7 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
         *ptr_cache++ = 0x02;//RN+MAC
         *ptr_cache++ = 0x0c;//RN长度
 
-        if (nd_mb_esam_chip_abnormal(instance) == EVENT_SET)
+        if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
         {
             data_len = 12 + 5;
             memset(ptr_cache, 0xFF, data_len);
@@ -1198,7 +1195,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     *p++ = 0x02;//RN+MAC
     *p++ = 0x0c;//RN长度
 
-    if (nd_mb_esam_chip_abnormal(instance) == EVENT_SET)
+    if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
     {
         encry_len = 12 + 5;
         memset(p, 0xFF, encry_len);
@@ -1228,8 +1225,6 @@ int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline
 {
     int len = 0;
     uint8_t start_time = 1;
-    CLK_InitTypeDef CLK_Struct;
-    uint32_t Periphral = 0;
 
     if( instance->reset_flag == 0x5A ) //复位后 不停电上报。
     {
@@ -1269,7 +1264,7 @@ int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipelin
 
 
     //停电
-    if(( instance->ac_power_statue != AC_POWER_ON )) // 
+    if(( instance->ac_power_statue != ND_AC_POWER_ON )) // 
     { 
          return powerOff_report_pro(instance, pipeline, mesg, get_data);
     }

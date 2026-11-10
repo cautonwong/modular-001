@@ -197,6 +197,7 @@ infra 实现这些端口。target 在组合根里注入。
 26. dl698 上报参数：跟随上报、上报通道、主动上报和四路上报列表全部走参数端口，读写共用同一套键。`get_3320_save_addr` 已删除，`get_3_Event.c` 改用共享列表访问器。
 27. 上报列表模型：`report_list.c` 用固定 60 项数组表达旧布局（1 字节计数加 4 字节小端 OAD），提供解析、编码、查找、删除和头插。更新、最新跟随项、确认回写、主动上报过滤和 3011 存在性检查已改写到模型上，不再用指针搬移持久化缓冲。7 个主机测试，33/33 通过。
 28. 单体控制块访问器：`application/adapters/dl698/meter_base_view.h` 用带类型的指针访问器暴露 dl698 需要的字段，`targets/stategrid_meter/meter_base_adapter.c` 负责绑定旧控制块并保存两个持久化切片。`fr_698.c`、`fr_698_connect.c`、`fr_698_security.c`、`fr_report.c` 不再 include `kernel/legacy_control_block.h`，也不再直接访问 `mbase_cb->`/`ctrl_block->` 字段。142/142 编译链接通过，偏移探针不变。
+29. 可移植性第一批接缝：新增 `application/ports/platform.{h,c}`，把看门狗和 PLC 事件输出收成平台端口；`targets/stategrid_meter/platform_adapter.c` 绑定 v85xxp 实现。`domain/common/status.h` 提供与平台无关的电源和事件状态值。dl698 目录不再直接 include `port.h`、`v85xxp_system.h`、`cpu_surport.h`、`pin_function_def.h`、`lib_clk.h`、`lib_uart.h` 或 `infra/kernel/resource_blocks.h`。顶层设计写入 `docs/portability.md`，覆盖多 SoC、多 board、多 RTOS、多 domain 的目录、端口、组合根和迁移顺序。144/144 编译链接通过，34/34 主机测试通过。
 
 ## 7. 未完成与下一步
 
@@ -204,7 +205,8 @@ infra 实现这些端口。target 在组合根里注入。
 
 1. 继续把 dl698 变成真正的适配器：
    - 单体控制块已收口到 `meter_base_view`，dl698 四个主文件不再直接访问它的字段。
-   - 剩余直接依赖是 `infra/soc/v85xxp/v85xxp_system.h` 和 `port.h` 里的少量宏，下一步把这些也换成端口或配置头。
+   - dl698 已不再直接 include 任何 target 或 SoC 头。剩余的大依赖是 `nidavellir.h` 伞头，下一步把它拆成显式的 kernel 和领域头。
+   - 平台看门狗和事件输出已走 `application/ports/platform.h`，后续按 `docs/portability.md` 继续拆 board 引脚和 SoC 外设。
 2. 把 `application/apps`、`application/adapters`、`application/upgrade` 从 staging 逐步移出。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。

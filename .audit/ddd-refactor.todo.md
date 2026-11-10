@@ -205,6 +205,13 @@ Cross-cutting:
       files no longer include `kernel/legacy_control_block.h` or touch
       `mbase_cb->`/`ctrl_block->` directly. 142/142 compile and link, probe
       offsets unchanged.
+- [x] Unit 11a: portability seams. `application/ports/platform` owns the
+      watchdog and event-output port, implemented by
+      `targets/stategrid_meter/platform_adapter.c` and bound at startup.
+      `domain/common/status.h` holds the platform-neutral power and event
+      values. dl698 has no direct target or SoC includes left. The top-level
+      design for multiple SoC, board, RTOS and domain variants is in
+      `docs/portability.md`. 144/144 compile and link, 34/34 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -217,8 +224,11 @@ Cross-cutting:
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
   staging with real adapters over the domain. They still include infra/target
   headers directly; the layer check stages those directories for now.
-- Replace the remaining `port.h` and `v85xxp_system.h` includes in the dl698
-  adapter with ports or small config headers.
+- Split `nidavellir.h` for the dl698 adapter into the explicit kernel and
+  domain headers it actually needs, so application no longer depends on the
+  legacy umbrella.
+- Move the board pin macros in `targets/stategrid_meter/pin_function_def.h`
+  into `infra/board/stategrid_meter` and expose them through board ports.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.

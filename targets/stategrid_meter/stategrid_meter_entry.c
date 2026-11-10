@@ -1,5 +1,6 @@
 #include "nidavellir.h"
 #include "targets/stategrid_meter/dl698_parameter_adapter.h"
+#include "targets/stategrid_meter/platform_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "application/apps/app_entry.h"
@@ -430,6 +431,7 @@ int main(int argc, char** argv)
 #endif // !WIN32
 
     dl698_parameter_bind(instance);
+    stategrid_platform_bind(instance);
     baremetal_instance_entry_main(instance, argc, argv);
 }
 

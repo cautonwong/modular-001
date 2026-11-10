@@ -95,6 +95,16 @@ codec 不覆盖它们。<br>
 
 新的资源契约只保留一条路径：聚合构造时注入分配端口，返回清零内存，释放带 size。
 
+## 2.3 可移植性
+
+顶层设计见 `docs/portability.md`。核心约定：
+
+- 产品 = domain profile + protocol adapters + platform(soc + board + rtos)。
+- 平台差异放在 `infra/soc/<soc>`、`infra/board/<board>`、`infra/rtos/<rtos>`。
+- domain 和 application 不出现具体 SoC、board、RTOS 的 include 或条件编译。
+- 端口由消费者定义，target 组合根负责绑定。
+- 新增 SoC、board、RTOS 或 domain 只新增目录和组合根，不改已有业务规则。
+
 ## 3. 有界上下文
 
 | 上下文 | 职责 | 现状来源 |
