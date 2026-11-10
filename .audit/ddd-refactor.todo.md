@@ -343,6 +343,12 @@ Cross-cutting:
 - domain/tariff/legacy: gs_month_bill.c, gs_step_bill.c (kept by user
   decision; no billing handler in the current firmware)
 
+## Portability design record
+- `docs/device-model.md` records the board services, board backend and RTOS
+  adapter seams. `board_io` is the current stategrid backend, not the portable
+  interface. Zephyr mapping uses `gpio_dt_spec` and Zephyr devices inside the
+  board backend; domain/application never see Zephyr or devicetree headers.
+
 ## Remaining
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
   staging with real adapters over the domain. They still include infra/target
@@ -351,8 +357,13 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Split `board_io.c` into per-peripheral pin modules and add a host-testable
-  fake register backend for pin-level tests.
+- Split `board_io` into generic board services, a stategrid backend and a
+  private pin layer. Move IIC/SPI/UART line operations out of the semantic API.
+- Add `infra/rtos/baremetal` around the current nidavellir scheduler and a
+  Zephyr RTOS adapter. Add a minimal Zephyr product skeleton and devicetree
+  overlay to prove board and RTOS replacement.
+- Add host fakes for board services and the RTOS adapter so business tests do
+  not need hardware or a real scheduler.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
