@@ -5,7 +5,9 @@ Vendor SoC HAL and RTOS code may live unchanged under infra/soc or infra/rtos
 and include their own headers. The product target may include and call them to
 adapt component ports. Shared application, domain and component code must stay
 platform-free, and only target/infra implementation code may call RTOS
-scheduling APIs directly."""
+scheduling APIs directly. Known legacy kernel-header debt is tracked in
+tools/platform_boundary_baseline.txt; new violations fail."""
+import collections
 import os
 import re
 import sys
@@ -17,6 +19,8 @@ PLATFORM_PREFIXES = (
     "infra/rtos/",
     "targets/",
     "zephyr/",
+    "kernel/",
+    "nidavellir/",
 )
 PLATFORM_HEADERS = {
     "zephyr.h",
@@ -27,13 +31,17 @@ PLATFORM_HEADERS = {
     "lib_clk.h",
     "rn8318.h",
     "rn8209.h",
+    "nidavellir.h",
 }
 # Platform implementations are allowed to include their own SDK headers.
 PLATFORM_IMPLEMENTATION = (
     os.path.join("infra", "soc"),
     os.path.join("infra", "rtos"),
+    os.path.join("infra", "kernel"),
+    os.path.join("infra", "security"),
     os.path.join("infra", "boot"),
 )
+BASELINE = os.path.join(ROOT, "tools", "platform_boundary_baseline.txt")
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 RTOS_CALL = re.compile(
     r"\b(ndv_timer_\w+|ndv_tasklet\w*|send_mesg|recv_mesg|"
@@ -50,8 +58,22 @@ def in_paths(path, roots):
     return any(path == root or path.startswith(root + os.sep) for root in roots)
 
 
+def load_baseline():
+    counts = collections.Counter()
+    if not os.path.exists(BASELINE):
+        return counts
+    with open(BASELINE, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                counts[line] += 1
+    return counts
+
+
 def main():
-    failures = []
+    baseline = load_baseline()
+    failed = []
+    baselined = 0
     for layer in LAYERS:
         for dirpath, _dirs, files in os.walk(os.path.join(ROOT, layer)):
             rel_dir = os.path.relpath(dirpath, ROOT)
@@ -63,16 +85,22 @@ def main():
                 path = os.path.join(dirpath, name)
                 rel = os.path.relpath(path, ROOT)
                 with open(path, encoding="utf-8", errors="replace") as handle:
-                    for number, line in enumerate(handle, 1):
+                    for line in handle:
                         match = INCLUDE.match(line)
                         rtos = RTOS_CALL.search(line)
                         if (match and is_platform(match.group(1))) or rtos:
                             what = match.group(1) if match and is_platform(match.group(1)) else rtos.group(1)
-                            failures.append(f"{rel}:{number}: {what}")
-    for entry in failures:
+                            key = f"{rel} {what}"
+                            if baseline[key] > 0:
+                                baseline[key] -= 1
+                                baselined += 1
+                            else:
+                                failed.append(key)
+    for entry in failed:
         print(f"FAIL {entry}")
-    print("platform boundary ok")
-    return 1 if failures else 0
+    stale = sum(baseline.values())
+    print(f"platform boundary ok ({baselined} baselined, {stale} stale)")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -372,6 +372,12 @@ Cross-cutting:
       freeze and tariff platform includes. The platform boundary checker
       reports zero staging and zero non-staging violations. 170/170 compile and
       link, 43/43 host tests.
+- [x] Unit 12w: kernel-header boundary ratchet. Extended the platform
+      boundary checker to `nidavellir.h`, `kernel/*` and `nidavellir/*`.
+      Recorded the current 80 legacy kernel-header dependencies in
+      `tools/platform_boundary_baseline.txt`; new violations fail. Debt is
+      concentrated in domain/events legacy, dl698/dl645 adapters and the
+      remaining application apps. 170/170 compile and link, 43/43 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
