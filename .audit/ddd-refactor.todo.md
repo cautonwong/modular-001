@@ -183,6 +183,22 @@ Cross-cutting:
       implementation moved from `application/adapters/dl698/fr_698_esam.c` to
       `infra/security/esam/fr_698_esam.c`; the application header stays as the
       consumer-declared interface. IAR project updated, 137/137 link clean.
+- [x] Unit 10b: dl698 time and security parameters. `dl698_time` reimplements
+      the date checks, interval conversion and epoch conversion on the calendar
+      domain, fixing wildcard days, leap days, 24/60/60 field acceptance and the
+      unit-0 multiplier; 6 tests. The parameter port carries the explicit
+      security mode and security enable reads, bound at startup by
+      `dl698_parameter_adapter.c`. The unreachable frozen-period read is gone.
+      140/140 compile and link.
+- [x] Unit 10c: dl698 report parameters. Follow-report, report channel, active
+      report and the four 3320 lists all read and write through the parameter
+      port. `get_3320_save_addr` is deleted; `get_3_Event.c` uses the shared
+      list accessor.
+- [x] Unit 10d: report list model. `report_list.c` models the legacy layout as
+      a 60-entry fixed array with parse, encode, find, remove and insert-front.
+      The update, latest-follow, confirmation and active-filter functions are
+      rewritten on it, so no pointer compaction of the persistence buffer is
+      left. 7 tests, 33/33 host tests pass.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -195,6 +211,11 @@ Cross-cutting:
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
   staging with real adapters over the domain. They still include infra/target
   headers directly; the layer check stages those directories for now.
+- Add an accessor or port over the monolith control block so the remaining
+  dl698 files stop touching its fields directly.
+- Rewrite the remaining local implementations in `fr_report.c` and
+  `fr_698_security.c` against domain models, keeping the persisted byte layout
+  unchanged and adding host tests for each extracted rule.
 - Replace the remaining infra reads of target headers (`port.h`,
   `kernel/legacy_control_block.h` in `ndv_RN8209.c`, `esam_pro.c`,
   `nidavellir.c`) with ports or infra config headers.

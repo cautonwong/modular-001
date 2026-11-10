@@ -193,17 +193,21 @@ infra 实现这些端口。target 在组合根里注入。
 22. 记录组迁移：`applications.h` 里的记录结构体、枚举和 13 个函数声明移到 `domain/events/legacy/gs_record.h`，头文件补齐 `stdint.h` 和前置声明。伞头从 282 行降到 213 行。
 23. 删除 `applications.h`：77 个 include 点改为具体 owner 头。剩余声明分别归入 `app_config.h`、`app_entry.h`、`driver_entry.h`、`mapper_698/resource_map.h`、`fr_698_esam.h`、`v85xxp_system.h`、`devices.h`、`ctl_other.h`。`pin_function_def.h` 补 `type_def.h`，修复 `BIT` 未定义。`check_layers.py` 明确把 `application/adapters` 和 `application/upgrade` 列为 staging。伞头已从仓库删除，137/137 编译链接通过。
 24. dl698 第一步解耦：`fr_698_comm.c` 改用通用 `nd_get`/`nd_set`/`nd_action`，不再 include target 的 `resource_map.h`。硬件 ESAM 实现从 `application/adapters/dl698/fr_698_esam.c` 移到 `infra/security/esam/fr_698_esam.c`，应用侧头文件保留为消费者声明。IAR 工程路径已更新。
+25. dl698 时间与安全参数：`dl698_time.c` 用日历领域函数重写日期检查、时间间隔和纪元换算，修掉了通配日、闰日、24 点/60 分/60 秒和单位 0 乘法等旧缺陷，6 个主机测试。`parameter_port` 把显式安全模式、安全使能和上报参数从 EEPROM 地址计算里拿出来，`dl698_parameter_adapter.c` 在启动时绑定；旧的不可达冻结周期读取已删除。140/140 编译链接通过。
+26. dl698 上报参数：跟随上报、上报通道、主动上报和四路上报列表全部走参数端口，读写共用同一套键。`get_3320_save_addr` 已删除，`get_3_Event.c` 改用共享列表访问器。
+27. 上报列表模型：`report_list.c` 用固定 60 项数组表达旧布局（1 字节计数加 4 字节小端 OAD），提供解析、编码、查找、删除和头插。更新、最新跟随项、确认回写和主动上报过滤四个函数已改写到模型上，不再用指针搬移持久化缓冲。7 个主机测试，33/33 通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
 1. 继续把 dl698 变成真正的适配器：
-   - `fr_698_security.c`、`fr_axdr.c`、`fr_report.c` 仍直接 include `infra/kernel/resource_blocks.h`、`infra/soc/v85xxp/v85xxp_system.h`、`port.h`，并直接操作单体控制块。
-   - 下一步先引入参数存储端口，替换 `mbase_block_parameter` 的直接访问；再给单体控制块加访问器或端口。
+   - `fr_698_security.c`、`fr_axdr.c`、`fr_report.c` 仍直接 include `infra/soc/v85xxp/v85xxp_system.h`、`port.h`，并直接操作单体控制块。
+   - 参数存储端口已经接入，下一步给单体控制块加访问器或端口，去掉剩余的直接字段访问。
 2. 把 `application/apps`、`application/adapters`、`application/upgrade` 从 staging 逐步移出。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
+5. 继续局部实现重写：`fr_report.c`、`fr_698_security.c` 里还有大段解析和状态判断可以按领域模型拆开；每步保持持久化字节不变并补主机测试。
 
 ## 8. 已知问题与风险
 
