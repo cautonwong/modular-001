@@ -4,9 +4,20 @@
 #include "fr_698.h"
 #include "time_link.h"
 #include "gs_record.h"
+#include "targets/stategrid_meter/tariff_lookup.h"
 //dependencies
     //1.user define
     //2.mesg[秒]
+
+static void tariff_now_datetime(const struct tm* time, nd_datetime_t* out)
+{
+    out->second = time->tm_sec;
+    out->minute = time->tm_min;
+    out->hour = time->tm_hour;
+    out->day = time->tm_mday;
+    out->month = (uint8_t)(time->tm_mon + 1);
+    out->year = (uint16_t)(time->tm_year + 1900);
+}
 
 const unsigned char  MonTab[13] = {	0,31,28,31,30,31,30,31,31,30,31,30,31};
 
@@ -196,218 +207,59 @@ void FeeTable_Change(struct instance_t* instance, struct pipeline_t* pipeline)
 }
 
 
-unsigned char FeeTable_CmpFind( struct instance_t* instance, struct pipeline_t* pipeline, unsigned char Num, unsigned char Table ,uint8_t * Buf)
-{
-	unsigned char i;
-	unsigned int Now,Int,Int1;
-    struct mbase_control_block_t* mbase_cb;
-    static uint8_t LastDayTouNum = 0;
-    
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-
-	//获取当前时间
-	if( Table == 0 )
-		Now = ((unsigned int)(instance->time.tm_mon+1)<<8) + (unsigned int)instance->time.tm_mday;
-	else 
-		Now = ((unsigned int)instance->time.tm_hour<<8) + (unsigned int)instance->time.tm_min;
-
-	//比较查找
-	for( i=0;i<Num;i++ )
-	{
-		Int = ((unsigned int)Buf[3*i]<<8) + (unsigned int)Buf[3*i+1];
-		Int1 = ((unsigned int)Buf[3*((i+1)%Num)]<<8) + (unsigned int)Buf[3*((i+1)%Num)+1];
-		if( Int < Int1 )
-        {
-            if( (Now >= Int) && (Now < Int1) )
-                break;
-        }
-        else if( Int == Int1 )
-        {
-            if( Now >= Int )
-                break;
-        }
-        else
-        {
-            if( (Now >= Int) || (Now < Int1) )//过0点判断
-                break;
-        }
-	}
-	if( i >= Num)
-		i = Num - 1;	
-	//时段投切信号
-	if( Table == 1 )
-	{
-		if( Num == 1 )	
-			mbase_cb->TouBefNo = Buf[2];
-		else
-			mbase_cb->TouBefNo = Buf[3*i+2];
-		//时段发生变化
-		if( ((LastDayTouNum != i) || (Now == Int) || (mbase_cb->TouBefNo != mbase_cb->TOUNo)) && (mbase_cb->MulPortMode == F_PortTouCut))
-		{
-            mbase_cb->PortTouCut = 1;
-		}
-		LastDayTouNum = i;
-	}
-	
-	if( Num == 1 ) return 0;
-	else return i;
-}
-
-
 void GetFeeTab(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-	uint8_t i,Weekstate,Num0, Num_DayTable = 0;
-	uint32_t Num=0,Num1=0;
-    uint32_t s_index= 0;
-    uint16_t year=0;
     struct mbase_control_block_t* mbase_cb;
-    uint8_t Buf[200];
-    
+    nd_datetime_t now;
+    uint8_t day_table;
+
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-	//时段表个数
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 1);
-    nd_get_index(instance, s_index, (uint8_t*)&Num_DayTable, 1); 
+    tariff_now_datetime(&instance->time, &now);
+    if (tariff_lookup_reload(instance) != 0)
+    {
+        return;
+    }
 
-
-	//公假日表
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 4);
-    nd_get_index(instance, s_index, (uint8_t*)&Num, 1); 
-	if( Num > MaxHolidayNum ) Num = MaxHolidayNum;
-	while( Num > 0 )
-	{
-		if( Num > 25 )
-			Num0 = 25;
-		else
-			Num0 = (unsigned char)Num;
-        
-        for(i=0; i<Num0; i++)
-        {
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + HoliDay_Table + i);
-            nd_get_index(instance, s_index, (uint8_t*)&Buf[i*6], 6); 
-        }
-        
-		for( i=0;i<Num0;i++ )
-		{
-            mem_swap_cpy((uint8_t*)&year, (uint8_t*)&Buf[6*i+0], 2);
-			if( (year == (instance->time.tm_year+1900)) && (Buf[6*i+2] == (instance->time.tm_mon+1)) && (Buf[6*i+3] == instance->time.tm_mday) )
-			{
-
-                if ((Buf[6*i+5] == 0) || (Buf[6*i+5] > MaxTouTabNum) || (Buf[6*i+5] > Num_DayTable))
-                {
-                    Buf[6*i+5] = 1;
-                } 
-                
-			    if(mbase_cb->DayTableNo != Buf[6*i+5])
-			    {
-                    mbase_cb->PortTouCut = 1;
-			    }
-				mbase_cb->DayTableNo = Buf[6*i+5];//年月日相同，获取日时段表号
-                mbase_cb->Fee |= F_TOUChange;
-				return;
-			}
-		}
-		Num -= Num0;
-		Num1 += Num0;
-	}
-
-	//周休日表
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Weekend);
-    nd_get_index(instance, s_index, (uint8_t*)&Buf[0], 1);
-	Weekstate = 0x80;
-	Weekstate >>= instance->time.tm_wday;
-	if( (Weekstate & Buf[0]) == 0 )//0表示休息日
-	{
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + WeekendFee);//周休日表
-        nd_get_index(instance, s_index, (uint8_t*)&Buf[1], 1);
-
-        if ((Buf[1] == 0) || (Buf[1] > MaxTouTabNum) || (Buf[1] > Num_DayTable))
-        {
-            Buf[1] = 1;
-        } 
-
-        if(mbase_cb->DayTableNo != Buf[1])
-        {
-            mbase_cb->PortTouCut = 1;
-        }
-
-	  	mbase_cb->DayTableNo = Buf[1];
-        mbase_cb->Fee |= F_TOUChange;
-	    return;
-	}
-
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);//读取时区表个数
-    nd_get_index(instance, s_index, (uint8_t*)&Num, 1);
-    
-    if(Num>MaxSeasonNum) Num = MaxSeasonNum;
-	if( Num == 0 )
-		mbase_cb->DayTableNo = 1;
-	else
-	{
-		if( Num > MaxSeasonNum ) Num = MaxSeasonNum;
-        
-        for(i=0; i<Num; i++)
-        {
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table0+i);  //读取当前时区表
-            nd_get_index(instance, s_index, (uint8_t*)&Buf[i*3], 3);
-        }
-        
-		i = FeeTable_CmpFind( instance, pipeline, (unsigned char)Num, 0 ,&Buf[0]);//比较查找时区表		
-
-        if ((Buf[3*i+2] == 0) || (Buf[3*i+2] > MaxTouTabNum) || (Buf[3*i+2] > Num_DayTable))
-        {
-            Buf[3*i+2] = 1;
-        } 	
-
-        if(mbase_cb->DayTableNo != Buf[3*i+2])
-        {
-            mbase_cb->PortTouCut = 1;
-        }
-
-		mbase_cb->DayTableNo = Buf[3*i+2];
-		
-	}
+    day_table = tariff_lookup_day_table(&now);
+    if (mbase_cb->DayTableNo != day_table)
+    {
+        mbase_cb->PortTouCut = 1;
+    }
+    mbase_cb->DayTableNo = day_table;
+    mbase_cb->Fee |= F_TOUChange;
 }
-
 
 void GetTOUFee(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    uint8_t i,Num[2]={0,};
-    uint32_t s_index=0;
     struct mbase_control_block_t* mbase_cb;
-    uint8_t Buf[50]={0}, temp = 1;
-    
+    nd_datetime_t now;
+    uint8_t fee, period_changed;
+
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    
-	if( mbase_cb->DayTableNo == 0 ) mbase_cb->DayTableNo = 1;
-	if( mbase_cb->DayTableNo > MaxTouTabNum ) mbase_cb->DayTableNo = MaxTouTabNum;
-    
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 2);    //读取日时段个数
-    nd_get_index(instance, s_index, (uint8_t*)Num, 2);
-    
-	if( Num[0] == 0 )
-		mbase_cb->TOUNo = 1;
-	else
-	{
-		if( Num[0] > MaxTouNum ) Num[0] = MaxTouNum;
-        
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Day_Table00 + (mbase_cb->DayTableNo-1));
-        nd_get_index(instance, s_index, Buf, 3*Num[0]);//读取当前日时段表
-        
-		i = FeeTable_CmpFind( instance, pipeline, Num[0], 1, &Buf[0] );//比较查找日时段表
 
-        temp = BCD_BYTE(Buf[3*i+2]);
-		if( (temp == 0) || (temp > MaxFeeNum) || (temp > Num[1]) ) //若时段表中费率号超出，则按照尖费率处理
-			temp = 1;    
-			
-        if(mbase_cb->TOUNo != temp)
-        {
-            mbase_cb->PortTouCut = 1;
-        }
+    if (mbase_cb->DayTableNo == 0) mbase_cb->DayTableNo = 1;
+    if (mbase_cb->DayTableNo > MaxTouTabNum) mbase_cb->DayTableNo = MaxTouTabNum;
 
-        mbase_cb->TOUNo = temp;
+    tariff_now_datetime(&instance->time, &now);
+    if (tariff_lookup_reload(instance) != 0)
+    {
+        return;
+    }
 
-	}
+    fee = tariff_lookup_fee(mbase_cb->DayTableNo, &now, &period_changed);
+    mbase_cb->TouBefNo = fee;
+
+    if (mbase_cb->TOUNo != fee)
+    {
+        mbase_cb->PortTouCut = 1;
+    }
+    mbase_cb->TOUNo = fee;
+
+    if (period_changed && (mbase_cb->MulPortMode == F_PortTouCut))
+    {
+        mbase_cb->PortTouCut = 1;
+    }
 }
 
 void TouFeePro(struct instance_t* instance, struct pipeline_t* pipeline)

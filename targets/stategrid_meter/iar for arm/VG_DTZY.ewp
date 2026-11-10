@@ -2490,6 +2490,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\calendar.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\tariff\tariff.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
@@ -2583,6 +2586,15 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\port.h</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\persistence\legacy_tariff_parser.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\tariff_lookup.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\tariff_lookup_eeprom.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\stategrid_meter_entry.c</name>

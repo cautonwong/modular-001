@@ -43,6 +43,7 @@ add_library(blade_target_stategrid STATIC
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_codec.c
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_store.c
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_tariff_parser.c
+    ${BLADE_ROOT}/targets/stategrid_meter/tariff_lookup.c
 )
 target_link_libraries(blade_target_stategrid PUBLIC blade_domain)
 

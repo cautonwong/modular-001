@@ -128,6 +128,11 @@ Cross-cutting:
       missing from the .ewp, which is now added. 127 sources, 0 undefined.
 - [x] Unit 4h: `domain/freeze/sequence` rollback and recovery rules + 6 tests;
       `gs_freeze.c` sequence paths now call them
+- [x] Unit 3d: tariff lookup migrated to `nd_tariff_table_t`;
+      `targets/stategrid_meter/tariff_lookup.c` selects through the domain,
+      `tariff_lookup_eeprom.c` supplies the EEPROM parameter store;
+      `GetFeeTab`/`GetTOUFee` now call it and `FeeTable_CmpFind` is deleted;
+      4 adapter tests; IAR project compiles 131 sources
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
