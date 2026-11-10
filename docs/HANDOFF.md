@@ -251,6 +251,15 @@ infra 实现这些端口。target 在组合根里注入。
 ## 11. 关键提交
 
 ```
+3e91536b Delete the applications umbrella
+64a1ea3a Move the record group into gs_record.h
+6b815622 Cut the kernel umbrella's dependency on applications
+405ddc56 Tolerate non-UTF-8 compiler output in the baseline
+31c956a0 Move the first applications.h declarations and the control block into layers
+3f108114 Add the demand registry to the application layer
+ead99a6a Move energy accumulation onto the metering aggregate
+75dac290 Move the freeze sequence rules into the domain
+5fdb1b37 Update the handoff for the freeze and link units
 66204a0c Link the legacy object set and check for undefined symbols
 f4ac485a Route the power-down path through the event state machine
 71738849 Rewrite the freeze power-on catch-up as a domain planner
