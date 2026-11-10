@@ -5,6 +5,7 @@
 #include "uart_driver.h"
 #include "ndvh_rn8209.h"
 #include "infra/board/stategrid_meter/board_io.h"
+#include "infra/board/stategrid_meter/uart_pins.h"
 #include "application/apps/app_config.h"
 #include "application/apps/display_applications.h"
 #include "application/adapters/dl698/fr_698_esam.h"
@@ -312,7 +313,7 @@ void baud_update(void *CallBackSendPara)
 
 void rs485_send_timeout(void *CallBackSendPara)
 {
-    nd_board_rs485_receiver_enable();
+    nd_uart_rs485_receiver_enable();
     //这里是发送结束最后一个字节后调用的函数，可以在这里判断是否有波特率修改，并调用修改波特率函数，注意该函数是在中断调用，因此要简洁
     baud_update(CallBackSendPara);
 }

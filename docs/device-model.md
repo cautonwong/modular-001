@@ -165,8 +165,8 @@ targets/<product>/zephyr/
 
 ## 7. 迁移顺序
 
-1. 保持 `board_io` 的 board 专用身份，不拆通用 board 接口。把 IIC、SPI、UART 的线级函数从公开头移到 board 驱动私有头。
-2. 给应用和领域需要的共享能力补消费者端口，target 直接调用 board 函数实现这些端口。
+1. ~~保持 `board_io` 的 board 专用身份，不拆通用 board 接口。把 IIC、SPI、UART 的线级函数从公开头移到 board 驱动私有头。~~ 已完成，线级操作在 `*_pins` 私有模块。
+2. 给应用和领域需要的共享能力补消费者端口，target 直接调用 board 函数实现这些端口。背光、继电器反馈和计量输入已经落地，继续按真实消费者补。
 3. 定义 `nd_rtos_*` 接口，先做 baremetal 实现，包住现有 `nidavellir`。
 4. 为一块 Zephyr 支持的板做最小 board 实现和产品骨架，只跑背光和秒节拍，证明构建期替换可行。
 5. 把 UART、I2C、SPI、ADC 驱动逐个换成 Zephyr 设备实现。
@@ -187,7 +187,7 @@ targets/<product>/zephyr/
 ## 9. 当前差距
 
 - `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
-- `board_io.h` 仍暴露 IIC、SPI、UART 线级函数，下一步移到 board 驱动私有头。
+- 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
 - `nidavellir` 仍是实际调度器，`infra/rtos/baremetal` 还不存在。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。

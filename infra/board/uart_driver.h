@@ -2,6 +2,10 @@
 #ifndef UART_DRV_H_
 #define UART_DRV_H_
 
+#define ND_UART_RS4851 0
+#define ND_UART_MODULE 4
+#define ND_UART_IR 5
+
 
 enum uart_chl_t
 {

@@ -76,7 +76,7 @@ tools/         checks and probes
 ## 4. 已验证的东西
 
 - 38 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `159/159`。
+- 旧工程 ARM GCC 编译基线 `165/165`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -107,7 +107,7 @@ python3 tools/legacy_baseline.py
 预期输出：
 
 - `ctest` 显示 `100% tests passed, 0 tests failed out of 41`
-- `legacy_baseline.py` 显示 `sources=159 ok=159 failed=0 missing_files=0` 和 `link_undefined=0`
+- `legacy_baseline.py` 显示 `sources=165 ok=165 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -218,6 +218,7 @@ infra 实现这些端口。target 在组合根里注入。
 47. 引脚头折叠：删除 `infra/board/stategrid_meter/pin_function_def.h`。`board_io.c` 直接持有位带地址、寄存器置位/清零、位读写辅助函数和全部板级引脚操作，IAR 工程里的旧头文件条目也已移除。现在仓库里没有单独的引脚宏头，只有 `board_io.c` 接触 GPIO 寄存器。153/153 编译链接通过，38/38 主机测试通过。
 48. 应用端口第一批：新增 `domain/display/backlight.h` 和 `domain/load_control/relay_status.h`，分别表达背光开关和继电器反馈。`application/apps/display.c`、`domain/display/legacy/gs_backlight_ctrl.c` 和 `domain/metering/legacy/runstatus.c` 不再 include `board_io.h`。target 的 `backlight_adapter.c` 和 `relay_status_adapter.c` 在组合根里绑定到 `board_io`，绑定发生在 `dev_init` 之前，保证初始化期间显示和继电器状态可用。各加一个 host 测试。157/157 编译链接通过，40/40 主机测试通过。
 49. 计量输入端口：新增 `domain/metering/metering_input.h`，表达温度和电池两路输入，返回值仍是旧 ADC 原始值。`domain/metering/legacy/electrical_measurement.c` 不再 include `board_io.h`，也不再直接调用 `mcu_adc_start_once` 和 `read_mcu_adc_measure_value`。target 的 `metering_input_adapter.c` 负责把端口映射到 `ND_ADC_CHANNEL_TEMPERATURE` 和 `ND_ADC_CHANNEL_BATTERY`，并在组合根绑定。159/159 编译链接通过，41/41 主机测试通过。
+50. 线级引脚模块拆分：`board_io.h` 只保留背光、PLC 事件、继电器 LED 和反馈、表盖、按键这些语义操作。新增私有头 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`relay_pins`、`esam_pins`，对应驱动只 include 自己需要的私有头。公共头不再暴露 IIC、SPI、UART、RN8209、ESAM 和继电器线圈的线级函数。`ND_ADC_CHANNEL_*` 移到 `meter_config.h`，`ND_UART_*` 移到 `uart_driver.h`。165/165 编译链接通过，41/41 主机测试通过。
 
 ## 7. 未完成与下一步
 

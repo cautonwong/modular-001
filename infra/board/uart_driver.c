@@ -10,7 +10,7 @@
 #include "nidavellir.h"
 #include "type_def.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "infra/board/stategrid_meter/uart_pins.h"
 #include "uart_driver.h"
 
 
@@ -112,7 +112,7 @@ uint8_t uart_time_process(void *tickpara)
         mcu_uart_recive_enable(1 , chl->mcu_uart_index);
         if(chl->chl_type == UART_RS4851_CHL)
         {
-            nd_board_rs485_receiver_enable();
+            nd_uart_rs485_receiver_enable();
         }
     }
     
@@ -125,7 +125,7 @@ uint8_t uart_time_process(void *tickpara)
     {
         if(chl->chl_type == UART_RS4851_CHL)
         {
-            nd_board_rs485_receiver_disable();
+            nd_uart_rs485_receiver_disable();
         }
         chl->tx_time_out = UART_TX_TIME_OUT;
         send_data = fifoBuf_getByte(chl->tx_fifo);
@@ -164,10 +164,10 @@ int uart_chl_initialize(struct uart_chl_init_t *uart_chl)
         switch(uart_chl->chl_type)
         {
             case UART_RS4851_CHL:
-                 nd_board_rs485_receiver_enable();
-                 nd_board_rs485_rx_input();
-                 nd_board_rs485_tx_output();
-                 nd_board_rs485_tx_set(1);
+                 nd_uart_rs485_receiver_enable();
+                 nd_uart_rs485_rx_input();
+                 nd_uart_rs485_tx_output();
+                 nd_uart_rs485_tx_set(1);
                  tm.tm_id = RS4851_TM;
                  break;
             case UART_IR_CHL:
@@ -214,10 +214,10 @@ int uart_chl_open(uint8_t chl_type)
               switch(chl_type)
               {
                   case UART_RS4851_CHL:
-                       nd_board_rs485_receiver_enable();
-                       nd_board_rs485_rx_input();
-                       nd_board_rs485_tx_output();
-                       nd_board_rs485_tx_set(1);
+                       nd_uart_rs485_receiver_enable();
+                       nd_uart_rs485_rx_input();
+                       nd_uart_rs485_tx_output();
+                       nd_uart_rs485_tx_set(1);
                        tm.tm_id = RS4851_TM;
                        break;
                   case UART_IR_CHL:

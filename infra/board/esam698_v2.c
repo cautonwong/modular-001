@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "infra/board/stategrid_meter/esam_pins.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
 #include "lib_ana.h"
@@ -38,7 +38,7 @@ static uint8_t tx_esam(uint8_t *tx_apdu , uint8_t *tx_data , uint16_t len , cons
     uint16_t i;
 
     
-    nd_board_esam_cs_set(0);
+    nd_esam_cs_set(0);
     
     len1 = (uint8_t)(len>>8);
     len2 = (uint8_t)len;
@@ -75,7 +75,7 @@ static uint8_t tx_esam(uint8_t *tx_apdu , uint8_t *tx_data , uint16_t len , cons
     ENABLE_ALL_INT();
 
     mcu_delay_us(15);
-    nd_board_esam_cs_set(1);
+    nd_esam_cs_set(1);
     mcu_delay_us(55);
 
     return true;
@@ -96,7 +96,7 @@ static uint16_t rx_esam(uint8_t *rx_data , uint16_t *len , const struct esam_hal
         err     = true;
         timeout = 2000;//1000;
         
-        nd_board_esam_cs_set(0);
+        nd_esam_cs_set(0);
         
         mcu_delay_us(120);
         //需要循环检查掉电                       int (*rx)(uint8_t* byte , size_t index )
@@ -153,7 +153,7 @@ static uint16_t rx_esam(uint8_t *rx_data , uint16_t *len , const struct esam_hal
             mcu_delay_us(120);
         }
         
-        nd_board_esam_cs_set(1);
+        nd_esam_cs_set(1);
         mcu_delay_us(50);
     }while((cnt <= 3)&&(err));
     *sw = ((uint16_t)ret[0]<<8) + ret[1];
@@ -172,8 +172,8 @@ static uint16_t rx_esam(uint8_t *rx_data , uint16_t *len , const struct esam_hal
 
 static int _esam_power_ctrl_on(struct esam_data_t *para, void *esam_hal)
 {
-    nd_board_esam_cs_set(1);
-    nd_board_esam_power_set(1);
+    nd_esam_cs_set(1);
+    nd_esam_power_set(1);
     mcu_spi_ops.ctrl(START , 0);
     mcu_spi_ops.init(0);
     //补充 esam电源打开后的 100ms延时
@@ -184,7 +184,7 @@ static int _esam_power_ctrl_on(struct esam_data_t *para, void *esam_hal)
 
 static int _esam_power_ctrl_off(struct esam_data_t *para, void *esam_hal)
 {
-    nd_board_esam_power_set(0);
+    nd_esam_power_set(0);
     mcu_spi_ops.ctrl(STOP , 0);    
     return 1;
 }

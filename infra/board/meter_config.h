@@ -7,4 +7,8 @@
 #define ND_ADJ_PGAIN0_PARAM_ID 1103
 #define ND_HEAT_CMP_VALUE_PARAM_ID 1107
 
+/* Board ADC channels. */
+#define ND_ADC_CHANNEL_BATTERY 2
+#define ND_ADC_CHANNEL_TEMPERATURE 10
+
 #endif

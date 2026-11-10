@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "infra/board/stategrid_meter/esam_pins.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
 
@@ -52,7 +52,7 @@ static uint8 tx_esam(uint8 *tx_apdu , uint8 *tx_data , uint16 len , const struct
     uint16 i;
 
     
-    nd_board_esam_cs_set(0);
+    nd_esam_cs_set(0);
     
     len1 = (uint8)(len>>8);
     len2 = (uint8)len;
@@ -89,7 +89,7 @@ static uint8 tx_esam(uint8 *tx_apdu , uint8 *tx_data , uint16 len , const struct
     ENABLE_ALL_INT();
 
     mcu_delay_us(15);
-    nd_board_esam_cs_set(1);
+    nd_esam_cs_set(1);
     mcu_delay_us(55);
 
     return true;
@@ -110,7 +110,7 @@ static uint16 rx_esam(uint8 *rx_data , uint16 *len , const struct esam_hal_t *es
         err     = true;
         timeout = 2000;//1000;
         
-        nd_board_esam_cs_set(0);
+        nd_esam_cs_set(0);
         
         mcu_delay_us(120);
         //��Ҫѭ��������                       int (*rx)(uint8_t* byte , size_t index )
@@ -163,7 +163,7 @@ static uint16 rx_esam(uint8 *rx_data , uint16 *len , const struct esam_hal_t *es
             mcu_delay_us(120);
         }
         
-        nd_board_esam_cs_set(1);
+        nd_esam_cs_set(1);
         mcu_delay_us(50);
     }while((cnt <= 3)&&(err));
     *sw = ((uint16)ret[0]<<8) + ret[1];
@@ -464,15 +464,15 @@ static void esam_698_power_ctrl(uint8_t power)
 {
     if(power)
     {
-        nd_board_esam_cs_set(1);
-        nd_board_esam_power_set(1);
+        nd_esam_cs_set(1);
+        nd_esam_power_set(1);
         mcu_spi_ops.ctrl(START , 0);
         mcu_spi_ops.init(0);
         
     }
     else
     {
-        nd_board_esam_power_set(0);
+        nd_esam_power_set(0);
         mcu_spi_ops.ctrl(STOP , 0); 
         
     }

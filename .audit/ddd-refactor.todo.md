@@ -347,6 +347,11 @@ Cross-cutting:
       composition root. `electrical_measurement.c` no longer includes board_io
       or calls the MCU ADC functions. 159/159 compile and link, 41/41 host
       tests.
+- [x] Unit 12s: private pin modules. `board_io.h` now exposes only semantic
+      operations. IIC, SPI, UART/RS485, RN8209, relay coil and ESAM line
+      operations live in private `*_pins.h` headers with their own source files.
+      ADC channel ids moved to `meter_config.h`; UART index ids moved to
+      `uart_driver.h`. 165/165 compile and link, 41/41 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -373,9 +378,9 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Keep `board_io` board-specific. Move IIC/SPI/UART line operations out of
-  its public header and into board-driver private headers. Add consumer ports
-  for shared application/domain capabilities and bind them in the target.
+- Keep the semantic `board_io` API small. Add consumer ports only when an
+  application or domain module needs a capability; kernel and target code can
+  call `board_io` directly.
 - Add `infra/rtos/baremetal` around the current nidavellir scheduler and a
   Zephyr RTOS adapter. Add a minimal Zephyr product skeleton and devicetree
   overlay to prove board and RTOS replacement.

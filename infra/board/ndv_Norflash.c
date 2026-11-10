@@ -9,7 +9,7 @@
 #include "type_def.h"
 #include "nidavellir.h"
 #include "cpu_surport.h"
-#include "infra/board/stategrid_meter/board_io.h"
+#include "infra/board/stategrid_meter/spi_pins.h"
 
 
 /******************************************************************************
@@ -419,7 +419,7 @@ int flash_init(struct instance_t* instance, const struct dev_info_t *dev)
 {
     const struct bus_ops_t *bus_ops = dev->dev_bus_ops;
     
-    nd_board_flash_power_set(1);
+    nd_spi_flash_power_set(1);
     
     bus_ops->init(0);
     

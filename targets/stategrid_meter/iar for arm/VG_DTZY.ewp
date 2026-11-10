@@ -2307,6 +2307,24 @@
                 <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\board_io.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\iic_pins.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\spi_pins.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\uart_pins.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\rn8209_pins.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\esam_pins.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\board\stategrid_meter\relay_pins.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\infra\board\spi_driver.c</name>
             </file>
             <file>
