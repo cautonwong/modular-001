@@ -28,6 +28,12 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
 add_library(blade_domain STATIC ${DOMAIN_SOURCES})
 target_include_directories(blade_domain PUBLIC ${BLADE_ROOT})
 
+add_library(blade_components STATIC
+    ${BLADE_ROOT}/components/core/bus/nd_bus.c
+    ${BLADE_ROOT}/components/services/channel/nd_channel.c
+)
+target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
+
 add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/kernel/bitarithm.c
     ${BLADE_ROOT}/infra/kernel/fifo.c
@@ -61,7 +67,7 @@ target_link_libraries(blade_application PUBLIC blade_domain)
 add_library(blade_target_host STATIC
     ${BLADE_ROOT}/targets/host/composition.c
 )
-target_link_libraries(blade_target_host PUBLIC blade_application blade_infra blade_target_stategrid)
+target_link_libraries(blade_target_host PUBLIC blade_application blade_infra blade_target_stategrid blade_components)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c")
 foreach(src ${TEST_SOURCES})

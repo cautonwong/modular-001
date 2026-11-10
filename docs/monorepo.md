@@ -279,6 +279,8 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 - 落地 `components/core/bus` 和 `components/services/channel`，带 host 测试。
 - 旧 kernel 机制保持运行。
 
+当前进度：`components/core/bus/nd_bus` 和 `components/services/channel/nd_channel` 已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。通道是非阻塞字节端口，提供 read、write、flush。两者尚未接入固件。
+
 阶段 3：协议收敛
 
 - 把 698/645/DLMS 应用入口改成协议组件。

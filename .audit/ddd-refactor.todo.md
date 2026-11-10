@@ -233,6 +233,11 @@ Cross-cutting:
       pipeline/filter/message with a typed event bus, channel ports and direct
       use-case interfaces. The existing domain modules are recorded as
       component candidates, not finished components.
+- [x] Unit 12b: bus and channel components. `nd_bus` is a fixed-topic,
+      fixed-subscriber, synchronous event bus with no allocation; `nd_channel`
+      is a non-blocking read/write/flush byte port. Both have component
+      metadata, host tests, a `blade_components` CMake target and an IAR
+      project group. 146/146 compile and link, 36/36 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

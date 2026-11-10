@@ -2263,6 +2263,15 @@
             </file>
         </group>
         <group>
+            <name>components</name>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\core\bus\nd_bus.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\services\channel\nd_channel.c</name>
+            </file>
+        </group>
+        <group>
             <name>drivers</name>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\board\eeprom.c</name>
