@@ -45,7 +45,10 @@ files=(
     domain/metering/legacy/runstatus.c
     application/apps/app_resource_tool/resource_tool.c
     application/apps/app_meter_base/app_meter_base_entry.c
+    targets/stategrid_meter/relay_control_adapter.c
     targets/stategrid_meter/stategrid_meter_entry.c
+    targets/stategrid_meter/tariff_lookup.c
+    targets/stategrid_meter/tariff_lookup_eeprom.c
 )
 
 errors="$(mktemp)"

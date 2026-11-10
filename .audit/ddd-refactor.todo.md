@@ -133,6 +133,12 @@ Cross-cutting:
       `tariff_lookup_eeprom.c` supplies the EEPROM parameter store;
       `GetFeeTab`/`GetTOUFee` now call it and `FeeTable_CmpFind` is deleted;
       4 adapter tests; IAR project compiles 131 sources
+- [x] Unit 5c: load control migrated to `load_control_state_t`;
+      `targets/stategrid_meter/relay_control_adapter.c` bridges the legacy
+      control block, the relay outputs, LEDs, events and 645 reports;
+      `do_relay`/`relay_led_ctl` now call it and `Relay_Sec_Task` is deleted;
+      domain gained the transition flag, limit getter and relay-state getter;
+      IAR project compiles 134 sources
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

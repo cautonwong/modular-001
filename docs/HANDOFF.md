@@ -77,7 +77,7 @@ tools/         checks and probes
 ## 4. 已验证的东西
 
 - 29 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `131/131`。
+- 旧工程 ARM GCC 编译基线 `134/134`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -108,7 +108,7 @@ python3 tools/legacy_baseline.py
 预期输出：
 
 - `ctest` 显示 `100% tests passed, 0 tests failed out of 29`
-- `legacy_baseline.py` 显示 `sources=131 ok=131 failed=0 missing_files=0` 和 `link_undefined=0`
+- `legacy_baseline.py` 显示 `sources=134 ok=134 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -181,16 +181,17 @@ infra 实现这些端口。target 在组合根里注入。
 8. host 组合根，一个秒循环串起计量、需量、费率、负荷控制和持久化。
 9. 应用层一秒用例，target 只负责装配。
 10. 目录迁移：kernel、drivers、boot、baremetal、esam、crypto、upgrade、meterbase、协议包、applications、instances 全部归位。
-11. 旧工程 ARM GCC 编译基线从 11 个文件扩到全工程 131 个文件，并加入整体链接检查。
+11. 旧工程 ARM GCC 编译基线从 11 个文件扩到全工程 134 个文件，并加入整体链接检查。
 12. 冻结上下文的周期、月、结算、瞬时触发、上电补冻结和序号规则已重写为 `domain/freeze/{schedule,backfill,sequence}`，旧调用点已接入。
 13. 掉电、电源异常的下电路径改走 `nd_event_duration_start`，不再直接操作活动标志。
 14. 费率查找已迁移：`targets/stategrid_meter/tariff_lookup.c` 通过 `nd_tariff_table_t` 选择日表和费率，`tariff_lookup_eeprom.c` 提供 EEPROM 参数存储；`GetFeeTab`/`GetTOUFee` 已接入，旧 `FeeTable_CmpFind` 已删除。
+15. 负荷控制已迁移：`targets/stategrid_meter/relay_control_adapter.c` 把旧控制块、继电器输出、LED、事件和 645 上报桥接到 `load_control_state_t`；`do_relay`/`relay_led_ctl` 已接入，`Relay_Sec_Task` 已删除。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 迁移旧调用方到新聚合：计量能量、负荷控制。需量在旧工程里没有编译，先确认是否要恢复。
+1. 迁移计量能量调用方到 `metering_state_t`。需量在旧工程里没有编译，先确认是否要恢复。
 2. 处理死文件。清单见第 9 节。
 3. 把 `nidavellir/include` 的公共头归入各层，删除旧伞头 `applications.h`。
 4. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
@@ -212,7 +213,8 @@ infra 实现这些端口。target 在组合根里注入。
 5. 已有整体重定位链接检查，但没有带链接脚本和启动文件的固件链接；中断向量表、IAR 运行时和段布局仍未验证。
 6. 持久化兼容是硬约束。任何改动旧结构体字段顺序的行为都要先跑 `tools/legacy_probe.c` 并更新静态断言。
 7. 所有提交只在本地，用户要求不 push 远端；工作副本丢失则本轮提交全部丢失。
-8. `domain/tariff/legacy/touFee.c` 现在从 legacy 暂存区 include `targets/stategrid_meter/tariff_lookup.h`，是阶段性反向依赖；调用方迁出 legacy 后删除。费率表适配器目前是文件级静态单实例，target 有组合根后再改为实例持有。
+8. `domain/tariff/legacy/touFee.c` 现在从 legacy 暂存区 include `targets/stategrid_meter/tariff_lookup.h`，是阶段性反向依赖；调用方迁出 legacy 后删除。费率表和负荷控制状态都是文件级静态单实例，target 有组合根后再改为实例持有。
+9. `relay_control_adapter.c` 和 `relay_control.c` 通过静态状态持有 `load_control_state_t`，并用 `infra/memory/arena` 分配。多实例产品必须先改成组合根持有。
 
 ## 9. 死文件清单
 
