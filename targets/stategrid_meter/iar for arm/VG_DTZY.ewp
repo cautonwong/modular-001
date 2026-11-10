@@ -2526,7 +2526,7 @@
         <group>
             <name>meterbase</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\apps\app_meter_base\app_meter_base_entry.c</name>
+                <name>$PROJ_DIR$\..\apps\app_meter_base_entry.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\metering\legacy\electrical_measurement.c</name>
@@ -2648,7 +2648,7 @@
         <name>$PROJ_DIR$\..\..\..\infra\soc\cpu_surport.h</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\..\..\application\apps\display.c</name>
+        <name>$PROJ_DIR$\..\display.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\driver_entry.c</name>

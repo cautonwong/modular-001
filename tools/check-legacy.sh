@@ -44,7 +44,7 @@ files=(
     domain/load_control/legacy/relay_control.c
     domain/metering/legacy/runstatus.c
     application/apps/app_resource_tool/resource_tool.c
-    application/apps/app_meter_base/app_meter_base_entry.c
+    targets/stategrid_meter/apps/app_meter_base_entry.c
     targets/stategrid_meter/metering_energy_adapter.c
     targets/stategrid_meter/relay_control_adapter.c
     targets/stategrid_meter/stategrid_meter_entry.c
