@@ -2229,6 +2229,12 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_comm.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\dl698_time.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\parameter_port.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
             </file>
             <file>
@@ -2607,6 +2613,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\relay_control_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\dl698_parameter_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\tariff_lookup.c</name>

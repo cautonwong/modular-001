@@ -46,7 +46,6 @@
 #define ignore_OAD_Schem(oad)   (uint32_t)((oad)&0xFFFF1FFF)
 
 
-#define TIME_WILDCARD   1
 
 
 /** data-assess-result */

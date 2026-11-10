@@ -1,9 +1,9 @@
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "fr_698_esam.h"
+#include "parameter_port.h"
 #include "cpu_surport.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
@@ -562,13 +562,15 @@ int __explicit_security_mode(struct instance_t* instance, struct pipeline_t* pip
 {
     uint8_t* tmp, i, count, maxnum;
     uint16_t oi2;
-    uint32_t addr;
 
     *mode = 0xffff;
     tmp = tmp_buf;
 
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
-    nd_get_index(instance, addr, tmp, SecurityMode_EXData_LEN);
+    if (dl698_parameter_read(DL698_PARAM_SECURITY_MODE_EXDATA, tmp,
+                             SecurityMode_EXData_LEN) != 0)
+    {
+        return -1;
+    }
 
     count = *tmp++;
     maxnum = (SecurityMode_EXData_LEN - 1) / 4;
@@ -603,11 +605,13 @@ uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t
     struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t flag = 0;
     uint16_t i, oi, mode = 0;
-    uint32_t num, addr;
+    uint32_t num;
 
     flag = 0;
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_En);
-    nd_get_index(instance, addr, &flag, 1);
+    if (dl698_parameter_read(DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0)
+    {
+        return 0xffff;
+    }
 
     if (flag != 1)
     {

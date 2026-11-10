@@ -2,7 +2,6 @@
 #include "fr_698.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/tariff/legacy/tariff_applications.h"
-#include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v85xxp_system.h"
 #include "port.h"
 
@@ -553,33 +552,13 @@ uint8_t frz_non_period_type_judge(uint16_t oi)
 
     return 1;        //非周期性冻结
 }
-struct frz_period_t
-{
-    uint16_t oi;
-    uint16_t period_id;
-    uint32_t one_period;// 秒
-};
-const struct frz_period_t frz_period_tab[] =
-{
-    {0x5002, MinuteFreeze_period,   1 * 60,             },
-    {0x5003, HourFreeze_period,     1 * 60 * 60,        }, 
-    {0x5004, DayFreeze_period,      1 * 60 * 60 * 24,   },
-};
-
-
 //周期性冻结(除去月冻结) 用方法1 时间点筛选时 给予时间点开始再加一个周期的时间范围搜索
 int frz_selector_1_add_period(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    struct fifo_t* cache = ctx->apdu;
-    uint8_t* p = instance->apdu_cache; //当临时缓存
+    uint16_t frz_oi = (uint16_t)((oad & 0xFFFF0000) >> 16);
 
-    uint32_t rcsd, range_sec = 0,index;
-    uint16_t frz_oi = (uint16_t)((oad&0xFFFF0000) >> 16);
-    uint16_t PeriodId = 0xFFFF;
-    uint8_t period_buf[24], scheme = 0, i, period = 0, rcsd_num = 0;
-    int ret;
+    (void)instance;
+    (void)pipeline;
 
     //判断是否为周期冻结
     if ((1 == frz_non_period_type_judge(frz_oi)) || (frz_oi == 0x5006))
@@ -589,50 +568,6 @@ int frz_selector_1_add_period(struct instance_t* instance, struct pipeline_t* pi
 
     rsd_info->end_mark = 0xFFFFFFFF;
     return 1;
-#if 0   
-    //根据冻结 获取冻结周期
-    for (i = 0; i < sizeof(frz_period_tab) / sizeof(frz_period_tab[0]); i++)
-    {
-        if (frz_oi == frz_period_tab[i].oi)
-        {
-            PeriodId = frz_period_tab[i].period_id;
-            range_sec = frz_period_tab[i].one_period;
-            break;
-        }
-    }
-
-    if (PeriodId == 0xFFFF)
-    {
-        return -DAR_TYPE_NOT_MATCH;
-    }
-
-    //获取捕获周期
-    index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodId);
-    nd_get_index(instance, index, &period_buf[0], sizeof(period_buf));
-
-    memcpy(p, apdu_rx + ctx->apdu_rx_offset, 15);
-      
-    rcsd_num = *(p+0); 
-    if (rcsd_num)
-    {
-        rcsd = buf_to_uint32_msb(p + 2);//暂取第一个rcsd
-        scheme = get_OAD_Schem(rcsd);
-    }
-
-    if (scheme > 7)
-    {
-        scheme = 0;
-    }
-
-    if (period_buf[scheme * 3] != 0)
-    {
-        period = period_buf[scheme * 3 + 2];
-    }
-    range_sec = range_sec * period ;
-    // 结束时间  增加 周期s的时间
-    rsd_info->end_mark += (range_sec);
-    return 1;
-#endif    
 }
 
 int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad,  struct rsd_info_t* rsd_info)

@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/dl698_parameter_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "application/apps/app_entry.h"
@@ -428,6 +429,7 @@ int main(int argc, char** argv)
     irq_system_init(); 
 #endif // !WIN32
 
+    dl698_parameter_bind(instance);
     baremetal_instance_entry_main(instance, argc, argv);
 }
 
