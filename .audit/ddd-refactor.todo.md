@@ -123,6 +123,8 @@ Cross-cutting:
 - [x] Unit 4f: `domain/freeze/backfill` day and settlement catch-up + 12 tests and
       `nd_calendar_from_total_day`; legacy power-on handlers now call them;
       IAR project compiles 125 sources
+- [x] Unit 4g: `nd_event_duration_start` for the power-down path; power-off and
+      power-abnormal low-power handlers no longer set active flags themselves
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

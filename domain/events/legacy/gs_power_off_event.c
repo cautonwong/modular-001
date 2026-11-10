@@ -50,7 +50,11 @@ void PowerOff_LowPower_pro(struct instance_t* instance, struct pipeline_t* task,
     struct message_t mesg_tmp;
 
     if (instance->ac_power_off_sec_cnt == 1) {
-        if (false == get_activeflag(instance, RecordId)) {
+        nd_event_duration_t debounce = {
+            .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
+        };
+
+        if (nd_event_duration_start(&debounce) == ND_EVENT_STARTED) {
             set_activeflag(instance, RecordId);
             ctrl_block->pd_active_flag_update = 0x5A;
 
