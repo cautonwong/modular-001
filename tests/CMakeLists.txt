@@ -49,6 +49,7 @@ target_link_libraries(blade_target_stategrid PUBLIC blade_domain)
 
 add_library(blade_application STATIC
     ${BLADE_ROOT}/application/metering/application.c
+    ${BLADE_ROOT}/application/metering/demand_registry.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_application PUBLIC blade_domain)
