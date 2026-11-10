@@ -12,7 +12,7 @@ extern const uint8_t init_Meter_Type[];
 #define AC_POWER_OFF 0x55
 #endif 
 
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
 extern int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)

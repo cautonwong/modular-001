@@ -1,7 +1,7 @@
 #include "target.h"
 #include "string.h"
 #include "nidavellir.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
 #include "application/apps/display_applications.h"

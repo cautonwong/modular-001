@@ -4,7 +4,7 @@
 #include "fr_645_report.h"
 #include "fr_698.h"
 #include "gs_record.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 
 #include "domain/load_control/load_control.h"
 #include "infra/memory/arena.h"

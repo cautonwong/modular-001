@@ -2,7 +2,7 @@
 
 #include "nidavellir.h"
 #include "infra/soc/v85xxp/v85xxp_system.h"
-#include "targets/stategrid_meter/pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 
 #include "application/ports/platform.h"
 

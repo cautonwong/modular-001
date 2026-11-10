@@ -2,7 +2,7 @@
 #include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
 #include "645id_table.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "fr_698.h"
 #include "utils.h"
 #include "infra/kernel/resource_blocks.h"

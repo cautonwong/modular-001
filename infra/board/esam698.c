@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
 
@@ -42,7 +42,7 @@ struct esam_error_apdu_t esam_error_apdu;
 
 
 
-/*µ÷ÊÔ½×¶ÎÔÝ²»½øÐÐ´úÂëµÄ¾«¼òºÍºÏ²¢*/
+/*ï¿½ï¿½ï¿½Ô½×¶ï¿½ï¿½Ý²ï¿½ï¿½ï¿½ï¿½Ð´ï¿½ï¿½ï¿½Ä¾ï¿½ï¿½ï¿½ÍºÏ²ï¿½*/
 
 static uint8 tx_esam(uint8 *tx_apdu , uint8 *tx_data , uint16 len , const struct esam_hal_t *esam_hal)
 {
@@ -113,10 +113,10 @@ static uint16 rx_esam(uint8 *rx_data , uint16 *len , const struct esam_hal_t *es
         ESAM_CS_LOW();
         
         mcu_delay_us(120);
-        //ÐèÒªÑ­»·¼ì²éµôµç                       int (*rx)(uint8_t* byte , size_t index )
+        //ï¿½ï¿½ÒªÑ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                       int (*rx)(uint8_t* byte , size_t index )
         while((busy != 0x55)&&(timeout--))
         {
-            //ÐèÒªÑ­»·¼ì²éµôµç
+            //ï¿½ï¿½ÒªÑ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
             mcu_clear_watchdog();
             mcu_spi_ops.rx(&busy , 0);
             
@@ -233,7 +233,7 @@ int16_t f_esam_type_meet_consult(uint8_t type , struct esam_698_input_t *esam_in
     uint16_t len , sw;
     int16_t ret;
     
-    if(type == 1)//ÖÕ¶Ë»á»°
+    if(type == 1)//ï¿½Õ¶Ë»á»°
     {
 	head[0] = 0x82;
     }
@@ -245,7 +245,7 @@ int16_t f_esam_type_meet_consult(uint8_t type , struct esam_698_input_t *esam_in
 
     ret = rx_esam(com_data , &len , esam_hal , &sw);
     if(sw == 0x9000){
-        if(type == 1)//ÖÕ¶Ë»á»°
+        if(type == 1)//ï¿½Õ¶Ë»á»°
         {
             memcpy(esam_out->data, com_data , 64);
             esam_out->data_len = 64;
@@ -273,7 +273,7 @@ int16_t f_esam_type_read_meter(uint8_t type , struct esam_698_input_t *esam_in ,
     uint16_t offset = 0;
     if(type == 0)
     {
-        head[1] = 0x0E;  //µç±í¼ÆËãÃ÷ÎÄ+MAC
+        head[1] = 0x0E;  //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½+MAC
         if(esam_in->RN_Data_len){
             memcpy(esam_in->data_buf , esam_in->RN_Data , esam_in->RN_Data_len);
             offset += esam_in->RN_Data_len;
@@ -286,11 +286,11 @@ int16_t f_esam_type_read_meter(uint8_t type , struct esam_698_input_t *esam_in ,
     }
     else if(type == 1)
     {
-	head[1] = 0x0A;  //µç±í¼ÆËãÃÜÎÄ
+	head[1] = 0x0A;  //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     }
     else
     {
-	head[1] = 0x10;  //µç±í¼ÆËãÃÜÎÄ+MAC
+	head[1] = 0x10;  //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½+MAC
     }
 
     tx_esam(head , esam_in->data_buf , offset , esam_hal);
@@ -299,19 +299,19 @@ int16_t f_esam_type_read_meter(uint8_t type , struct esam_698_input_t *esam_in ,
     if(sw == 0x9000){
         if(type == 0)
         {
-            memcpy(esam_out->MAC_data, esam_in->data_buf , 4); //µç±í¼ÆËãÃ÷ÎÄ+MAC
+            memcpy(esam_out->MAC_data, esam_in->data_buf , 4); //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½+MAC
             esam_out->MAC_len = 4;
         }
         else if(type == 1)
         {
-            memcpy(esam_out->data, esam_in->data_buf , len); //µç±í¼ÆËãÃÜÎÄ
+            memcpy(esam_out->data, esam_in->data_buf , len); //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
             esam_out->data_len = len;
         }
         else
         {
-            memcpy(esam_out->data, esam_in->data_buf , len-4); //µç±í¼ÆËãÃÜÎÄ
+            memcpy(esam_out->data, esam_in->data_buf , len-4); //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
             esam_out->data_len = len - 4;
-            memcpy(esam_out->MAC_data, &esam_in->data_buf[len-4] , 4); //µç±í¼ÆËãÃÜÎÄ+MAC
+            memcpy(esam_out->MAC_data, &esam_in->data_buf[len-4] , 4); //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½+MAC
             esam_out->MAC_len = 4;
         }
     }
@@ -355,7 +355,7 @@ int16_t f_esam_type_point_get_data2(uint8_t type , struct esam_698_input_t *esam
     len = esam_in->AttachData_len;
     memcpy(&esam_in->data_buf[len] , esam_in->data , esam_in->data_len);
     len += esam_in->data_len;
-    if(esam_in->cmd_type == 1)//Êý¾ÝÑéÖ¤ÐÅÏ¢ÎªSID_MAC
+    if(esam_in->cmd_type == 1)//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¤ï¿½ï¿½Ï¢ÎªSID_MAC
     {
         memcpy(&esam_in->data_buf[len] , esam_in->MAC_data , esam_in->MAC_len);
         len += esam_in->MAC_len;
@@ -490,8 +490,8 @@ enum verification_choice_e
 
 enum sec
 {
-    SECURITY_CHOICE_0_Plaintext  = 0,    //Ã÷ÎÄÊý¾Ýµ¥Ôª
-    SECURITY_CHOICE_1_Ciphertext = 1,    //ÃÜÎÄÊý¾Ýµ¥Ôª
+    SECURITY_CHOICE_0_Plaintext  = 0,    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ýµï¿½Ôª
+    SECURITY_CHOICE_1_Ciphertext = 1,    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ýµï¿½Ôª
 };
 
 

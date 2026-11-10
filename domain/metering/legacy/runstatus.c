@@ -1,6 +1,6 @@
 #include "nidavellir.h"
 #include "fr_698.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "cpu_surport.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/metering/legacy/metering_applications.h"

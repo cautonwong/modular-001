@@ -5,7 +5,7 @@
 #include "cpu_surport.h"
 #include "ndvh_rn8209.h"
 #include "lib_ana.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 
 struct Rn8209AdjK_t Rn8209Adj_K;
 

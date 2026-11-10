@@ -188,7 +188,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 ## 9. 迁移顺序
 
 1. 把 `application/adapters/dl698` 从 `nidavellir.h` 伞头解耦，改成显式包含领域和端口头。
-2. 把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。
+2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。~~ 文件已迁移，下一步按外设拆成语义 board 端口。
 3. 把 `infra/soc/v85xxp` 的启动、寄存器、厂商库和 SoC 外设整理成可替换目录。
 4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`。
 5. 建立 `domain/profiles/single_phase`，把当前国网单相表的量测、事件和对象组合显式化。

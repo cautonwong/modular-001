@@ -2,7 +2,7 @@
 #include "fr_698.h"
 #include "fr_645_report.h"
 #include "gs_record.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "application/apps/app_config.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "domain/events/legacy/gs_record.h"

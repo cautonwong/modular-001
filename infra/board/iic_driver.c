@@ -2,7 +2,7 @@
 #include "cpu_surport.h"
 #include "nidavellir.h"
 #include "type_def.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 
 
 

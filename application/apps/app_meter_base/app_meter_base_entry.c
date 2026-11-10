@@ -5,7 +5,7 @@
 #include "lib_conf.h"
 #include "fr_698.h"
 #include "gs_record.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "utils.h"
 #include "cpu_surport.h"
 #include "application/apps/app_config.h"

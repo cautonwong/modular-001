@@ -4,7 +4,7 @@
 #include "type_def.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 
 
 #define IS_ACPOWER_OFF  1

@@ -310,6 +310,11 @@ Cross-cutting:
       including the target `port.h`; `fr_698_esam.c` stopped including
       `cpu_surport.h` and uses `ND_AC_POWER_ON`. No infra file includes
       `port.h` now. 152/152 compile and link, 38/38 host tests.
+- [x] Unit 12m: pin header move. `targets/stategrid_meter/pin_function_def.h`
+      now lives at `infra/board/stategrid_meter/pin_function_def.h`. The 23
+      consumers and both IAR project files use the new path. Content is
+      unchanged; the next step is splitting the GPIO macros into semantic board
+      ports. 152/152 compile and link, 38/38 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -326,14 +331,11 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Move the board pin macros in `targets/stategrid_meter/pin_function_def.h`
-  into `infra/board/stategrid_meter` and expose them through board ports.
+- Split `infra/board/stategrid_meter/pin_function_def.h` into semantic board
+  ports. Board drivers still use `cpu_surport.h` and raw GPIO register macros.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
-- Replace the remaining infra reads of target headers. Board drivers still
-  include `cpu_surport.h` and `pin_function_def.h` for pins; move the pin
-  macros into `infra/board/stategrid_meter` and expose semantic board ports.
 - When demand or billing is scheduled, port the legacy behavior into
   `domain/metering/demand` and `domain/tariff` before enabling it.
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,

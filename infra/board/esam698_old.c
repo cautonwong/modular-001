@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 
 #define   ESAM698_MAX_BUF_SIZE    2000
 
@@ -11,13 +11,13 @@ extern const struct bus_ops_t mcu_spi_ops;
 extern void power_off_special_hook(void *ptr);
 
 
-//»ñÈ¡4×Ö½ÚµÄËæ»úÊı,ÓÃÓÚMAC¼ÆËã¡£
+//ï¿½ï¿½È¡4ï¿½Ö½Úµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½,ï¿½ï¿½ï¿½ï¿½MACï¿½ï¿½ï¿½ã¡£
 const unsigned char  Cmd_Get_ESMA_Rand4[5] = { 0x00, 0x84, 0x00, 0x00, 0x04 };
-//±íºÅ·ÖÉ¢µÃµ½ÁÙÊ±ÃÜÔ¿
+//ï¿½ï¿½ï¿½Å·ï¿½É¢ï¿½Ãµï¿½ï¿½ï¿½Ê±ï¿½ï¿½Ô¿
 const unsigned char  Cmd_ESAM_Key_Scatter[5] = { 0x80, 0xFA, 0x00, 0x03, 0x08 };
-//¶ÁESAM ĞòÁĞºÅ
+//ï¿½ï¿½ESAM ï¿½ï¿½ï¿½Ğºï¿½
 const unsigned char  Cmd_Get_ESAM_SEQ[5] = { 0x00, 0xB0, 0x99, 0x01, 0x08 };
-//ESAMÄ£¿é¼ÓÃÜ
+//ESAMÄ£ï¿½ï¿½ï¿½ï¿½ï¿½
 const unsigned char  Cmd_Card_ESAM_Encrypt[5] = { 0x80, 0xFA, 0x00, 0x00, 0x08 };
 
 uint8_t esam_test[256];
@@ -38,7 +38,7 @@ struct esam_error_apdu_t esam_error_apdu;
 
 
 
-/*µ÷ÊÔ½×¶ÎÔİ²»½øĞĞ´úÂëµÄ¾«¼òºÍºÏ²¢*/
+/*ï¿½ï¿½ï¿½Ô½×¶ï¿½ï¿½İ²ï¿½ï¿½ï¿½ï¿½Ğ´ï¿½ï¿½ï¿½Ä¾ï¿½ï¿½ï¿½ÍºÏ²ï¿½*/
 
 static uint8 tx_esam(uint8 *tx_apdu , uint8 *tx_data , uint16 len)
 {
@@ -109,10 +109,10 @@ static uint16 rx_esam(uint8 *rx_data , uint16 *len )
         ESAM_CS_LOW();
         
         mcu_delay_us(120);
-        //ĞèÒªÑ­»·¼ì²éµôµç                       int (*rx)(uint8_t* byte , size_t index )
+        //ï¿½ï¿½ÒªÑ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                       int (*rx)(uint8_t* byte , size_t index )
         while((busy != 0x55)&&(timeout--))
         {
-            //ĞèÒªÑ­»·¼ì²éµôµç
+            //ï¿½ï¿½ÒªÑ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
             mcu_clear_watchdog();
             mcu_spi_ops.rx(&busy , 0);
             
@@ -363,11 +363,11 @@ void GetKeyStatus(struct instance_t* instance, struct pipeline_t* pipeline)
 	uint8_t Buf[16];
     uint32_t keystate=0;
 	
-	read_esam_info(Buf,0X04);//¶ÁÃÜÔ¿×´Ì¬
+	read_esam_info(Buf,0X04);//ï¿½ï¿½ï¿½ï¿½Ô¿×´Ì¬
     memcpy((uint8_t*)&keystate, (uint8_t*)&Buf[0], 4);
 
 	if( (keystate >= 0x7FFFFFFF) && (Buf[4] >= 0xF0) ) 
-        mbase_control_block->key_state = false; //ĞŞ¸Ä35ÌõÃÜÔ¿ÒÔÉÏ£¬ÎªË½Ô¿×´Ì¬
+        mbase_control_block->key_state = false; //ï¿½Ş¸ï¿½35ï¿½ï¿½ï¿½ï¿½Ô¿ï¿½ï¿½ï¿½Ï£ï¿½ÎªË½Ô¿×´Ì¬
 	else 
         mbase_control_block->key_state = true;
 		

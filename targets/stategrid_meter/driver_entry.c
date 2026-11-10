@@ -4,7 +4,7 @@
 #include "time_link.h"
 #include "uart_driver.h"
 #include "ndvh_rn8209.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "application/apps/app_config.h"
 #include "application/apps/display_applications.h"
 #include "application/adapters/dl698/fr_698_esam.h"

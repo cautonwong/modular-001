@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include <math.h>
 #include "ndvh_rn8209.h"
-#include "pin_function_def.h"
+#include "infra/board/stategrid_meter/pin_function_def.h"
 #include "cpu_surport.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"
