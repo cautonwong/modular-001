@@ -1,3 +1,4 @@
+#include "applications.h"
 #include "nidavellir.h"
 
 //测试某位是否为1

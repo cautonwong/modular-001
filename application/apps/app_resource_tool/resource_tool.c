@@ -1,3 +1,4 @@
+#include "applications.h"
 #include "nidavellir.h"
 #include "resource_tool.h"
 

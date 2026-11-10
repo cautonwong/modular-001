@@ -1,5 +1,7 @@
 #include "type_def.h"
 #include "nidavellir.h"
+#include "port.h"
+#include "kernel/legacy_control_block.h"
 #include "cpu_surport.h"
 #include "ndvh_rn8209.h"
 #include "lib_ana.h"

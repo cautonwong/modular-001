@@ -12,6 +12,9 @@
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "domain/events/legacy/events_applications.h"
 #include "application/apps/display_applications.h"
+#include "infra/kernel/resource_blocks.h"
+#include "infra/kernel/key_config.h"
+#include "infra/board/relay_config.h"
 
 
 #define _DEBUG_TEST 0
@@ -72,33 +75,7 @@
 #define RtcBat_Low_Level_Up    300     //电池欠压阈值上限
 
 
-#include "targets/stategrid_meter/legacy_control_block.h"
-
-enum resourenc_block_name
-{
-    resource_block_name = 0x01,
-    control_block_cache,
-    control_block_698_name,
-    mbase_control_block_name,
-    mbase_block_static,
-    mbase_block_static_eprom,           //主区   
-    mbase_block_static_eprom_bp,        //备份 需跟在主区后面 
-    mbase_block_cache,
-    mbase_block_persistent,
-    mbase_block_persistent_eprom,
-    mbase_block_event,
-    mbase_block_parameter,              //不带备份 
-    mbase_block_parameter_1,            //双备份-主区 
-    mbase_block_parameter_1_bp,         //双备份-备区 需跟在主区后面
-    mbase_block_event_flash1,           //和升级共用，必须为flash首个块
-    mbase_block_event_flash2,
-    public_block_flash,
-};
-
-enum resourenc_map_name
-{
-    res_map_698 = 0x01,
-};
+#include "kernel/legacy_control_block.h"
 
 uint8_t scond_execute_for_demand(struct mbase_control_block_t* mbase_block);
 uint8_t minute_execute_for_demand(struct mbase_control_block_t* mbase_block);
@@ -132,13 +109,6 @@ void IOStateCheck(struct instance_t* instance, struct pipeline_t* pipeline);
 extern const struct dev_info_t eeprom_dev;
 extern const struct dev_info_t nor_flash_dev;
 
-enum device_id_t
-{
-    DEV_EEPROM        = 1,
-    DEV_FLASH         ,
-    DEV_EMU           ,
-    DEV_RAM           ,
-};
 
 
 
@@ -216,10 +186,8 @@ struct format_conversion_t
 #define		F_ChangeTmOn        0x08
 
 //relay
-#define     Relay_Ck_Time       200    //2秒
 
 //key
-#define     keydlymax           100     
 
 #define     MAX_VOLTAGE     4000 //400.0v
 #define     MIN_VOLTAGE     500 //50.0v

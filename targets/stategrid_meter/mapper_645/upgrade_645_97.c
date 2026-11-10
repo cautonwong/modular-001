@@ -1,3 +1,4 @@
+#include "applications.h"
 #include "upgrade_645_97.h"
 #include "target.h"
 

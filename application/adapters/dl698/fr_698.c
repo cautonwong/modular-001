@@ -1,4 +1,5 @@
-﻿#include "nidavellir.h"
+﻿#include "applications.h"
+#include "nidavellir.h"
 #include "fr_698.h"
 
 extern int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);

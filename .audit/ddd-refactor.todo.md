@@ -159,8 +159,14 @@ Cross-cutting:
 - [x] Unit 9b: `applications.h` split. 35 prototypes moved to six context-owned
       headers under the metering, tariff, load control, freeze, events and
       display contexts. The monolith `mbase_control_block_t` moved to
-      `targets/stategrid_meter/legacy_control_block.h`. Umbrella 708 -> 314
+      `nidavellir/include/kernel/legacy_control_block.h`. Umbrella 708 -> 282
       lines. `tools/legacy_probe.c` offsets are unchanged.
+- [x] Unit 9c: Kernel decoupling. `nidavellir.h` no longer includes
+      `applications.h`. Resource block ids, device enums, `Relay_Ck_Time` and
+      `keydlymax` moved to `infra/kernel/resource_blocks.h`,
+      `infra/board/relay_config.h` and `infra/kernel/key_config.h`. 44
+      application/target callers now include `applications.h` explicitly.
+      137/137 compile and link.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -170,11 +176,13 @@ Cross-cutting:
   decision; no billing handler in the current firmware)
 
 ## Remaining
-- Finish removing `applications.h`: first move the resource block ids, device
-  enums and relay macros used by infra into infra headers. Removing the
-  umbrella from `nidavellir.h` currently breaks 50 of 137 sources, including
-  `infra/soc/v85xxp/cpu_v85xxp_isr.c`, `infra/board/ndv_RN8209.c`,
-  `infra/kernel/nidavellir.c` and `infra/kernel/utils.c`.
+- Finish removing `applications.h`: the kernel link is cut, but 44
+  application/target callers include it explicitly. Move the remaining record,
+  protocol and display declarations to their contexts, then delete the
+  umbrella.
+- Replace the remaining infra reads of target headers (`port.h`,
+  `kernel/legacy_control_block.h` in `ndv_RN8209.c`, `esam_pro.c`,
+  `nidavellir.c`) with ports or infra config headers.
 - Replace `application/apps` and `application/adapters` staging with real
   adapters over the domain.
 - When demand or billing is scheduled, port the legacy behavior into

@@ -188,16 +188,14 @@ infra 实现这些端口。target 在组合根里注入。
 17. 死文件核查：10 个文件都不在 IAR 工程且无编译引用。删除了 7 个重复或未使用文件，保留 `demand.c` 和两个 bill 文件等产品范围确认。`application/meterbase` 暂存目录已清空。
 18. 用户确认保留需量和月/阶梯结算。三处文件留在 staging，当前固件没有接线：`get_1_Demand.c` 返回 `OBJECT_NOT_EXIST`，也没有账单处理函数调用两个 bill 文件。恢复功能时先迁进对应限界上下文。
 19. 需量应用层：`application/metering/demand_registry.c` 用固定数组持有多路需量对象、功率来源和输出 OAD，替代旧 `demand.c` 的链表和 malloc 接线。4 个主机测试。旧 `demand.c` 仅作为 staging 参考保留。
-20. `applications.h` 第一次拆分：35 个函数声明移到 metering、tariff、load control、freeze、events、display 六个上下文头文件；单体 `mbase_control_block_t` 移到 `targets/stategrid_meter/legacy_control_block.h`。伞头从 708 行降到 314 行，`tools/legacy_probe.c` 的持久化偏移不变。
+20. `applications.h` 第一次拆分：35 个函数声明移到 metering、tariff、load control、freeze、events、display 六个上下文头文件；单体 `mbase_control_block_t` 移到 `nidavellir/include/kernel/legacy_control_block.h`。伞头从 708 行降到 282 行，`tools/legacy_probe.c` 的持久化偏移不变。
+21. 内核解耦：`nidavellir.h` 不再 include `applications.h`。资源块 ID、设备枚举、继电器反馈阈值和按键延时宏移到 `infra/kernel/resource_blocks.h`、`infra/board/relay_config.h`、`infra/kernel/key_config.h`。44 个 application/target 调用方改为显式 include `applications.h`，137/137 编译链接通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续拆 `applications.h`，顺序是：
-   - 把 infra 用到的资源块 ID、设备枚举和继电器宏搬到 infra 头。
-   - 让调用方直接 include 上下文头和 `legacy_control_block.h`。
-   - 从 `nidavellir.h` 去掉 `applications.h`，最后删除伞头。
+1. 继续收尾 `applications.h`：内核 `nidavellir.h` 已经不再 include 它，但 44 个 application/target 调用方改为显式 include。下一步把剩余的记录/协议/显示声明迁到各自上下文，再删除伞头。
 2. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
@@ -218,7 +216,7 @@ infra 实现这些端口。target 在组合根里注入。
 8. `domain/tariff/legacy/touFee.c` 现在从 legacy 暂存区 include `targets/stategrid_meter/tariff_lookup.h`，是阶段性反向依赖；调用方迁出 legacy 后删除。费率表和负荷控制状态都是文件级静态单实例，target 有组合根后再改为实例持有。
 9. `relay_control_adapter.c` 和 `relay_control.c` 通过静态状态持有 `load_control_state_t`，并用 `infra/memory/arena` 分配。`metering_energy_adapter.c` 用同样的方式持有 `metering_state_t`。多实例产品必须先改成组合根持有。
 10. 电能迁移后旧数组仍是持久化镜像：每次累加先导入、再累加、再导出。校验和、双备份和停电保存仍由旧代码处理。后续可以把这些也搬到 target 持久化适配器里。
-11. `applications.h` 仍然 include `targets/stategrid_meter/legacy_control_block.h`，`nidavellir.h` 仍然 include `applications.h`。实测把 `applications.h` 从 `nidavellir.h` 移走后 137 个源文件里有 50 个编不过，其中 4 个在 infra：`cpu_v85xxp_isr.c`、`ndv_RN8209.c`、`nidavellir.c`、`utils.c`。下一步要先把这些 infra 用到的资源块 ID、设备枚举和继电器宏搬到 infra 头，再断 include 链。
+11. `nidavellir.h` 已不再 include `applications.h`，但 infra 仍有几处直接 include `port.h` 和 `kernel/legacy_control_block.h`：`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c`。层检查看不到这些字面路径，但依赖还在。下一步用端口/访问器替换，或者把这些硬件参数 ID 移到 infra 配置头。
 
 ## 9. 死文件清单
 

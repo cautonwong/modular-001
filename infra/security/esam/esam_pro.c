@@ -1,5 +1,6 @@
 #include "type_def.h"
 #include "nidavellir.h"
+#include "kernel/legacy_control_block.h"
 #include "cpu_surport.h"
 #include "time_link.h"
 #include "pin_function_def.h"

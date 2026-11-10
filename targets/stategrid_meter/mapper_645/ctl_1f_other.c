@@ -1,3 +1,4 @@
+#include "applications.h"
 #include "nidavellir.h"
 #include "645id_table.h"
 

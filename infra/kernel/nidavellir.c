@@ -1,4 +1,7 @@
 #include "nidavellir.h"
+#include "port.h"
+#include "kernel/legacy_control_block.h"
+extern const uint8_t init_Meter_Type[];
 #ifndef WIN32
 #include "cpu_surport.h"
 #endif // !WIN32
