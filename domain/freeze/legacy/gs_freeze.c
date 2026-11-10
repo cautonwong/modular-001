@@ -4,7 +4,28 @@
 #include "fr_698.h"
 #include "lib_ana.h"
 #include "domain/freeze/schedule.h"
+#include "domain/freeze/backfill.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
+
+static void freeze_stored_datetime(const uint8_t* p, nd_datetime_t* out)
+{
+    out->second = p[0];
+    out->minute = p[1];
+    out->hour = p[2];
+    out->day = p[3];
+    out->month = (p[4] < 1) ? 1 : p[4];
+    out->year = (uint16_t)(p[5] + 2000);
+}
+
+static void freeze_to_legacy_tm(const nd_datetime_t* in, struct tm* out)
+{
+    out->tm_sec = in->second;
+    out->tm_min = in->minute;
+    out->tm_hour = in->hour;
+    out->tm_mday = in->day;
+    out->tm_mon = in->month - 1;
+    out->tm_year = in->year - 1900;
+}
 
 static void freeze_now_datetime(const struct tm* time, nd_datetime_t* out)
 {
@@ -741,14 +762,16 @@ int day_freeze_power_on_pro(struct instance_t* instance, struct pipeline_t* task
 
     struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    uint8_t tmp[10]; 
-    uint32_t  now,pd,last,recently;
-    struct tm now_tm,pd_tm, last_time;
+    uint8_t tmp[10];
+    struct tm pd_tm;
+    nd_datetime_t now_dt, pd_dt, last_dt;
+    nd_datetime_t dates[ND_FREEZE_DAY_CATCH_UP_MAX];
     uint32_t s_index, tmp_u32;
     uint8_t payload[20] = {0};
     //uint8_t *p = payload;
     struct message_t mesg_tmp;
     uint16_t    period;
+    uint8_t count, i;
     int ret;
 
     //获取周期 天
@@ -779,80 +802,42 @@ int day_freeze_power_on_pro(struct instance_t* instance, struct pipeline_t* task
         }
     }
 
-    ndv_memcopy((uint8_t *)&now_tm,(uint8_t *)&instance->time, sizeof(now_tm));
-    now_tm.tm_sec = 0;
-    pd_tm.tm_sec = 0;
-
+    freeze_now_datetime(&instance->time, &now_dt);
+    freeze_now_datetime(&pd_tm, &pd_dt);
 
     s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastDayFreezTime);
     nd_get_index(instance, s_index, &tmp[0], 6);
-    last_time.tm_sec  = tmp[0];
-    last_time.tm_min  = tmp[1];
-    last_time.tm_hour = tmp[2];
-    last_time.tm_mday = tmp[3];
-    last_time.tm_mon  = CONVERT_TM_MONTH(tmp[4]);
-    last_time.tm_year = tmp[5] + 2000 - 1900;
+    freeze_stored_datetime(tmp, &last_dt);
 
+    count = nd_freeze_day_backfill(&now_dt, &pd_dt, &last_dt, period,
+                                   dates, ND_FREEZE_DAY_CATCH_UP_MAX);
 
-
-    now = rtc_mktime(&now_tm)/86400;
-    pd  = rtc_mktime(&pd_tm)/86400;          //earliest
-    last = rtc_mktime(&last_time)/86400;    //lasted
-
-    recently = pd;
-
-    // 以上电时刻为准，补最近7个日冻结数据
-    if ((now - recently) / period > 7)
+    for (i = 0; i < count; i++)
     {
-        pd  =  now - 7 * period + 1;
-        
-        recently  =  pd;
-    }
-    else
-    {
-        recently += period;
-    }
-        
-    while(recently <= now)
-    {
-        if(now == 0)
-        {
-            return 0;
-        }
-        if (recently > last)
-        {
-            last = recently;
-            
-            rtc_localtime(recently * 86400, &last_time);
-            last_time.tm_min = 0;
-            last_time.tm_sec = 0;
+        struct tm record_tm;
 
+        freeze_to_legacy_tm(&dates[i], &record_tm);
 
-            //日冻结数据补数据 相关处理 
+        // 刷新最近一次时间
+        tmp[0] = dates[i].second;
+        tmp[1] = dates[i].minute;
+        tmp[2] = dates[i].hour;
+        tmp[3] = dates[i].day;
+        tmp[4] = dates[i].month;
+        tmp[5] = (uint8_t)(dates[i].year - 2000);
 
+        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastDayFreezTime);
+        nd_set_index(instance, s_index, &tmp[0], 6);
 
-            // 刷新最近一次时间
-            tmp[0] = last_time.tm_sec ;
-            tmp[1] = last_time.tm_min ;
-            tmp[2] = last_time.tm_hour;
-            tmp[3] = last_time.tm_mday;
-            tmp[4] = last_time.tm_mon + 1;
-            tmp[5] = (uint8_t)((last_time.tm_year + 1900)-2000);
-            
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastDayFreezTime);
-            nd_set_index(instance, s_index, &tmp[0], 6);
-            
-            // 本条记录存储的时间
-            mesg_tmp.id = DayFreeze;
-            uint32_to_buf_msb(0x20210200, &payload[0]);
-            payload[4] = 8; //data len
-            payload[5] = 28;//TYPE_date_time_s;
-            rtc_format_change_from_tm(&last_time,tmp);
-            mem_swap_cpy(&payload[6], &tmp[0], 7);
-            recv_record_process(instance, task, &mesg_tmp, payload);  
-            v85xxp_clear_watchdog();//清看门狗
-        }
-        recently += period;
+        // 本条记录存储的时间
+        mesg_tmp.id = DayFreeze;
+        uint32_to_buf_msb(0x20210200, &payload[0]);
+        payload[4] = 8; //data len
+        payload[5] = 28;//TYPE_date_time_s;
+        rtc_format_change_from_tm(&record_tm,tmp);
+        mem_swap_cpy(&payload[6], &tmp[0], 7);
+        recv_record_process(instance, task, &mesg_tmp, payload);
+        v85xxp_clear_watchdog();//清看门狗
     }
 
 
@@ -866,14 +851,16 @@ int bill_freeze_power_on_pro(struct instance_t* instance, struct pipeline_t* tas
 {
     struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    uint8_t cnt, i, tmp[10]; 
-    uint32_t  now,pd,last,recently;
-    struct tm now_tm,pd_tm, last_time;
+    uint8_t tmp[10];
+    struct tm pd_tm;
+    nd_datetime_t now_dt, pd_dt, last_dt;
+    nd_freeze_bill_date_t bill_dates[ND_FREEZE_BILL_DATES];
+    nd_freeze_bill_event_t events[ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS];
     uint32_t s_index, tmp_u32;
-    uint8_t billdate[3][2];
     uint8_t payload[20] = {0};
     //uint8_t *p = payload;
     struct message_t mesg_tmp;
+    uint8_t count, i;
     int ret = 0;
 
     ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&ctrl_block->v_powerdown_tm), sizeof(ctrl_block->v_powerdown_tm));
@@ -893,118 +880,60 @@ int bill_freeze_power_on_pro(struct instance_t* instance, struct pipeline_t* tas
         }
     }
 
-    ndv_memcopy((uint8_t *)&now_tm,(uint8_t *)&instance->time, sizeof(now_tm));
-    now_tm.tm_sec = 0;
-    pd_tm.tm_sec = 0;
+    freeze_now_datetime(&instance->time, &now_dt);
+    freeze_now_datetime(&pd_tm, &pd_dt);
 
-
-    
     s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillingTime);
     nd_get_index(instance, s_index, &tmp[0], 6);
-    last_time.tm_sec  = tmp[0];
-    last_time.tm_min  = tmp[1];
-    last_time.tm_hour = tmp[2];
-    last_time.tm_mday = tmp[3];
-    last_time.tm_mon  = CONVERT_TM_MONTH(tmp[4]);
-    last_time.tm_year = tmp[5] + 2000 - 1900;
+    freeze_stored_datetime(tmp, &last_dt);
 
-
-    for(i=0;i<3;i++)
+    for(i=0;i<ND_FREEZE_BILL_DATES;i++)
     {
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + i);
-        nd_get_index(instance, s_index, tmp, 2); 
-        billdate[i][0] = tmp[0];
-        billdate[i][1] = tmp[1];
+        nd_get_index(instance, s_index, tmp, 2);
+        bill_dates[i].day = tmp[0];
+        bill_dates[i].hour = tmp[1];
     }
 
-    cnt     =   0;
+    count = nd_freeze_bill_backfill(&now_dt, &pd_dt, &last_dt, bill_dates, events,
+                                    ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS);
 
-    now = rtc_mktime(&now_tm);
-    pd  = rtc_mktime(&pd_tm);
-    last = rtc_mktime(&last_time);    
-
-    recently  = pd;
-
-    while(recently <= now)
+    for (i = 0; i < count; i++)
     {
-        for (i = 0; i < 3; i++)
+        struct tm record_tm;
+
+        freeze_to_legacy_tm(&events[i].when, &record_tm);
+
+        if (events[i].slot == 0)
         {
-            pd_tm.tm_min = 0;
-            pd_tm.tm_mday = billdate[i][0];
-            pd_tm.tm_hour = billdate[i][1];
-            
-            if ((pd_tm.tm_mday == 0x63) && (pd_tm.tm_hour == 0x63)
-                || (pd_tm.tm_mday == 0x99) && (pd_tm.tm_hour == 0x99)
-                || (pd_tm.tm_mday == 0xFF) && (pd_tm.tm_hour == 0xFF))
-            {
-                continue;
-            }
-            
-            last   =  rtc_mktime(&last_time);  
-            recently =  rtc_mktime(&pd_tm); 
-            if (recently <= now)
-            {
-                if ((recently > last)&&(recently >= pd))
-                {
-                    if(i == 0)
-                    {
-                        ctrl_block->first_MbillDay_flag = 0x5A;
-                    }
-                
-                    // 刷新最近一次结算时间
-                    tmp[0] = pd_tm.tm_sec ;
-                    tmp[1] = pd_tm.tm_min ;
-                    tmp[2] = pd_tm.tm_hour;
-                    tmp[3] = pd_tm.tm_mday;
-                    tmp[4] = pd_tm.tm_mon + 1;
-                    tmp[5] = (uint8_t)((pd_tm.tm_year + 1900)-2000);
-    
-                    ndv_memcopy((uint8_t *)&last_time,(uint8_t *)(&pd_tm), sizeof(pd_tm));
-                    
-                    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillingTime);
-                    nd_set_index(instance, s_index, &tmp[0], 6);
-                    
-                    // 本条记录存储的时间
-                    mesg_tmp.id = BillFreeze;
-                    uint32_to_buf_msb(0x20210200, &payload[0]);
-                    payload[4] = 8; //data len
-                    payload[5] = 28;//TYPE_date_time_s;
-                    rtc_format_change_from_tm(&pd_tm,tmp);
-                    mem_swap_cpy(&payload[6], &tmp[0], 7);
-                     // 记录1次结算       需根据i判断需量结算是否填空，
-                    // 第1结算日过后，最大需量清零                是否需要发送消息？             待添加
-                    recv_record_process(instance, task, &mesg_tmp, payload);                    
+            ctrl_block->first_MbillDay_flag = 0x5A;
+        }
 
+        // 刷新最近一次结算时间
+        tmp[0] = events[i].when.second;
+        tmp[1] = events[i].when.minute;
+        tmp[2] = events[i].when.hour;
+        tmp[3] = events[i].when.day;
+        tmp[4] = events[i].when.month;
+        tmp[5] = (uint8_t)(events[i].when.year - 2000);
 
+        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillingTime);
+        nd_set_index(instance, s_index, &tmp[0], 6);
 
-                }
-            }
-            else
-            {
-                return 0;
-            }
-        }    
-
-        //CLEAR_WATCH_DOG();  清看门狗  
+        // 本条记录存储的时间
+        mesg_tmp.id = BillFreeze;
+        uint32_to_buf_msb(0x20210200, &payload[0]);
+        payload[4] = 8; //data len
+        payload[5] = 28;//TYPE_date_time_s;
+        rtc_format_change_from_tm(&record_tm,tmp);
+        mem_swap_cpy(&payload[6], &tmp[0], 7);
+         // 记录1次结算       需根据i判断需量结算是否填空，
+        // 第1结算日过后，最大需量清零                是否需要发送消息？             待添加
+        recv_record_process(instance, task, &mesg_tmp, payload);
         v85xxp_clear_watchdog();
-        if (pd_tm.tm_mon < 11)
-        {
-            pd_tm.tm_mon++;
-        }
-        else
-        {
-            pd_tm.tm_mon  = 0x00;
-            pd_tm.tm_year  += 0x01;
-        }
-
-        /*最多补5年的数据*/
-        if (++cnt > 12)
-        {
-            return 0;
-        }  
     }
 
-    return 0; 
+    return 0;
 }
 
 #endif

@@ -36,9 +36,12 @@ uint8_t nd_freeze_month_due(const nd_datetime_t *now)
                      && now->day == 1);
 }
 
-static uint8_t bill_disabled(const nd_freeze_bill_date_t *bill)
+uint8_t nd_freeze_bill_date_valid(const nd_freeze_bill_date_t *bill)
 {
-    return (uint8_t)(bill->day == 0x63 || bill->day == 0x99 || bill->day == 0xFF);
+    if (bill->day == 0x63 || bill->day == 0x99 || bill->day == 0xFF) {
+        return 0;
+    }
+    return (uint8_t)(bill->day >= 1 && bill->day <= 31 && bill->hour <= 23);
 }
 
 static uint32_t hour_index(const nd_datetime_t *datetime)
@@ -54,7 +57,7 @@ uint8_t nd_freeze_bill_due(const nd_datetime_t *now,
     nd_datetime_t scheduled;
     uint32_t scheduled_hour;
 
-    if (bill_disabled(bill) || bill->day < 1 || bill->day > 31 || bill->hour > 23) {
+    if (!nd_freeze_bill_date_valid(bill)) {
         return 0;
     }
     if (now->second != 0 || now->minute != 0) {

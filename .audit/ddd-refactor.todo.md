@@ -120,6 +120,9 @@ Cross-cutting:
       migrated too; `event_duration_pro` removed; IAR project compiles 123 sources
 - [x] Unit 4e: `domain/freeze/schedule` periodic, month, bill and instant triggers
       + 13 tests; legacy judges now call them; IAR project compiles 124 sources
+- [x] Unit 4f: `domain/freeze/backfill` day and settlement catch-up + 12 tests and
+      `nd_calendar_from_total_day`; legacy power-on handlers now call them;
+      IAR project compiles 125 sources
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

@@ -60,6 +60,29 @@ uint32_t nd_calendar_total_day(uint8_t day, uint8_t month, uint16_t year)
     return result;
 }
 
+void nd_calendar_from_total_day(uint32_t total_day, nd_datetime_t *out)
+{
+    uint32_t day = total_day > 0 ? total_day - 1 : 0;
+    uint16_t year = 2000;
+    uint8_t month = 1;
+
+    while (day >= (uint32_t)(is_leap(year) ? 366 : 365)) {
+        day -= is_leap(year) ? 366 : 365;
+        year++;
+    }
+    while (day >= nd_calendar_days_in_month(month, year)) {
+        day -= nd_calendar_days_in_month(month, year);
+        month++;
+    }
+
+    out->second = 0;
+    out->minute = 0;
+    out->hour = 0;
+    out->day = (uint8_t)(day + 1);
+    out->month = month;
+    out->year = year;
+}
+
 uint32_t nd_calendar_total_minutes(const nd_datetime_t *datetime)
 {
     uint32_t days = nd_calendar_total_day(datetime->day, datetime->month, datetime->year);

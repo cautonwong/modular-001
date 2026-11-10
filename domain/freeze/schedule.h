@@ -22,6 +22,8 @@ typedef struct {
     uint8_t hour;
 } nd_freeze_bill_date_t;
 
+uint8_t nd_freeze_bill_date_valid(const nd_freeze_bill_date_t *bill);
+
 typedef struct {
     uint16_t remaining;
     uint8_t armed;

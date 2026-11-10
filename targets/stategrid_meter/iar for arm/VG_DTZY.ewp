@@ -2514,6 +2514,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\freeze\schedule.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\freeze\backfill.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\legacy\gs_i_over_event.c</name>
             </file>
             <file>
