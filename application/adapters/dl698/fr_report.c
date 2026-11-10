@@ -1,6 +1,7 @@
 #include "nidavellir.h"
 #include "fr_698.h"
 #include "parameter_port.h"
+#include "report_list.h"
 #include "pin_function_def.h"
 #include "lib_clk.h"
 #include "lib_uart.h"
@@ -345,27 +346,24 @@ uint8_t report_channel_check(struct instance_t* instance, uint16_t channel)
 //获取3320中最新的 跟随上报 oad
 uint32_t follow_report_3320List_Latest_oad_get(struct instance_t* instance, uint8_t chn)
 {
-    uint8_t buf[241],num,i,*p, rptmode;
-    uint32_t oad = 0;
-    int ret;
-    ret = dl698_report_list_read((uint16_t)chn, buf, 241);
-    if(ret < 0)
+    nd_report_list_t list;
+    uint8_t buf[241], i, rptmode;
+
+    if (dl698_report_list_read((uint16_t)chn, buf, sizeof(buf)) != 0)
     {
         return 0;
     }
-    
-    num = buf[0];
-    if(num > 60)
-        num = 60;
-    p = buf+1;
-    for (i = 0; i < num; i++)
+    if (nd_report_list_parse(&list, buf, sizeof(buf)) != 0)
     {
-        oad = buf_to_uint32_lsb(p);
-        p += 4;
-        rptmode = read_event_report_flag_mode(instance, oad, 1);
-        if(rptmode == 1)//跟随上报
+        return 0;
+    }
+
+    for (i = 0; i < list.count; i++)
+    {
+        rptmode = read_event_report_flag_mode(instance, list.oad[i], 1);
+        if (rptmode == 1) //跟随上报
         {
-            return oad;
+            return list.oad[i];
         }
     }
     return 0;
@@ -626,103 +624,55 @@ int report_flag_schem_check(uint8_t rptflag, uint8_t Schem)
 //chn通道
 uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t add_or_del, uint32_t oad)
 {
-    uint8_t  rptmode = 0, i, wflag = 0,  count, maxnum, *p, buf[300];
-    uint16_t id, len, len2;
-    uint32_t data;
-    uint8_t cnt = 1, k = 0;
-    uint8_t Schem = 0;
-    int ret;
+    nd_report_list_t list;
+    uint8_t buf[241];
+    uint8_t variants = 1, k, wflag = 0;
+    uint32_t masked_oad = oad & 0xffff1fff;
+    uint8_t rptmode;
 
-    Schem = get_OAD_Schem(oad);
-
-    ret = dl698_report_list_read((uint16_t)chn, buf, 241);
-
-
-    cnt = 1;
-    if(add_or_del == 0xFF) //针对分项事件清零           删除
+    if (dl698_report_list_read((uint16_t)chn, buf, sizeof(buf)) != 0)
     {
-        cnt = 4;
+        return false;
     }
-   
-    for(k = 0; k < cnt; k++)
+    if (nd_report_list_parse(&list, buf, sizeof(buf)) != 0)
     {
-        p = buf;
-
-        count = *p++;
-        len = 1 + count * 4;
-
-        maxnum = 60;  //固定60个
-        if (count > maxnum)
-        {
-            return false;
-        }
-
-        oad += (0x00000100 * k);
-        oad &= 0xffff1fff;
-
-        for (i = 0; i < count; i++)
-        {
-            //delete the same oad
-            data = buf_to_uint32_lsb(p);
-
-            if (oad == data)
-            {
-                len2 = len - ((p - buf) + 4);
-                ndv_memcopy(p, p + 4, len2);
-                len -= 4;
-                count--;
-                buf[0] = count;
-                wflag = 1;
-                break;
-            }
-
-            p += 4;
-        }
+        return false;
     }
 
+    if (add_or_del == 0xFF) //针对分项事件清零 删除属性6/7/8/9
+    {
+        variants = 4;
+    }
+
+    for (k = 0; k < variants; k++)
+    {
+        if (nd_report_list_remove(&list, (masked_oad + 0x100u * k) & 0xffff1fff))
+        {
+            wflag = 1;
+        }
+    }
 
     if (add_or_del == 1)
     {
-        //add new oad
-        if (count > 0)
-        {
-            ndv_memcopy(buf + 5, buf + 1, len - 1);
-        }
-
-        if (count < maxnum)
-        {
-            count++;
-        }
-
-        uint32_to_buf_lsb(oad, buf + 1);
+        nd_report_list_insert_front(&list, masked_oad);
         wflag = 1;
 
-        rptmode = read_event_report_flag_mode(instance, oad, 1);
-
-        if(rptmode == 0)//上报方式为主动上报
+        rptmode = read_event_report_flag_mode(instance, masked_oad, 1);
+        if ((rptmode == 0) && (masked_oad != 0x30110200))
         {
-            if(oad == 0x30110200)// //停电事件 主动上报时 才需要根据上电时间 判断是否加入3320。停电发生事件 主动上报不加入3320(不接受确认的)
-            {
-
-            }
-            else
-            {
-                active_report_normal_CMD_set(instance, chn, 1);
-            }
+            active_report_normal_CMD_set(instance, chn, 1);
         }
     }
 
-    if (wflag != 0)
+    if (!wflag)
     {
-        buf[0] = count;
-        ret = dl698_report_list_write((uint16_t)chn, buf, 241);
-        if (ret < 0)
-        {
-            return false;
-        }
+        return true;
     }
-
-    return true;
+    if (nd_report_list_encode(&list, buf, sizeof(buf)) == 0)
+    {
+        return false;
+    }
+    return dl698_report_list_write((uint16_t)chn, buf, sizeof(buf)) == 0;
 }
 
 
@@ -774,49 +724,44 @@ void report_3320list_add(struct instance_t* instance,uint32_t oad)
 //上报列表中只确认主动上报oad 
 uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉3320里面处于主动上报的OAD
 {
-    uint8_t count,i,*p,num, rptmode = 0;
-    uint16_t len,len2;
-    uint32_t oad = 0;
+    nd_report_list_t list;
     uint8_t *tmpbuf = instance->apdu_cache;
-    int ret;
+    uint8_t i = 0, removed = 0;
+    uint8_t rptmode;
 
-    ret = dl698_report_list_read(chl_PLC_698, tmpbuf, 241);
-
-    p = tmpbuf;
-    count = *p++;
-    num = count;    
-    len = count * 4;
-    for (i = 0; i < num; i++)
+    if (dl698_report_list_read(chl_PLC_698, tmpbuf, 241) != 0)
     {
-        oad = buf_to_uint32_lsb(p);
-        rptmode = read_event_report_flag_mode(instance, oad, 1);
-        if((rptmode == 0) && (oad != 0x30110200))
+        return false;
+    }
+    if (nd_report_list_parse(&list, tmpbuf, 241) != 0)
+    {
+        return false;
+    }
+
+    while (i < list.count)
+    {
+        rptmode = read_event_report_flag_mode(instance, list.oad[i], 1);
+        if ((rptmode == 0) && (list.oad[i] != 0x30110200))
         {
-            len2 = (num - 1-i) * 4;
-            ndv_memcopy(p, p + 4, len2);
-            count--;
-            report_stat_reset_from_3320_698(instance, oad);
+            report_stat_reset_from_3320_698(instance, list.oad[i]);
+            nd_report_list_remove_at(&list, i);
+            removed = 1;
         }
         else
         {
-            p += 4;
+            i++;
         }
     }
-    if(num == count)//没有OAD被确认，无需处理后续响应
-    {        
-        return false;
-    }
-    tmpbuf[0] = count;
-    len = 1 + count * 4;
-    
-    ret = dl698_report_list_write(chl_PLC_698, tmpbuf, 241);
-    if (ret < 0)
+
+    if (!removed)
     {
         return false;
     }
-
-    
-    return true ;    
+    if (nd_report_list_encode(&list, tmpbuf, 241) == 0)
+    {
+        return false;
+    }
+    return dl698_report_list_write(chl_PLC_698, tmpbuf, 241) == 0;
 }
 
 
@@ -1113,54 +1058,33 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
 //函数返回值为主动上报oad个数，    传入buf空间需保证300字节 
 uint8_t active_report_3320list_get(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t* buf)
 {
-    uint8_t count, i, * p, num, tmp_buf[241];
-    uint16_t len, len2;
-    uint32_t oad = 0;
+    nd_report_list_t list;
+    uint8_t tmp_buf[241];
+    uint8_t i, count = 0, rptmode;
+    uint8_t *p = buf;
 
-
-    int ret;
-    uint8_t rptmode = 0;
-
-    ret = dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf, 241);
-
-    if (ret < 0)
+    if (dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf,
+                             sizeof(tmp_buf)) != 0)
     {
-        return false;
+        return 0;
+    }
+    if (nd_report_list_parse(&list, tmp_buf, sizeof(tmp_buf)) != 0)
+    {
+        return 0;
     }
 
-    p = tmp_buf;
-    count = *p++;
-    if (count > 60)
-        count = 60;
-    num = count;
-    len = 1 + count * 4ul;
-    for (i = 0; i < num; i++)
+    for (i = 0; i < list.count; i++)
     {
-        oad = buf_to_uint32_lsb(p);
-        rptmode = read_event_report_flag_mode(instance, oad, 1);
-        if ((rptmode == FOLLOW_RPT) || (oad == 0x30110200))//非主动上报 不放在列表中,   3011也不放主动上报OAD中  //改为有其他上报时 再带上3011
+        rptmode = read_event_report_flag_mode(instance, list.oad[i], 1);
+        if ((rptmode == FOLLOW_RPT) || (list.oad[i] == 0x30110200))
         {
-            len2 = len - ((p - tmp_buf) + 4);
-            ndv_memcopy(p, p + 4, len2);
-            //len -= 4;
-            count--;
+            continue;
         }
-        else
-            p += 4;
-    }
-#if 0    
-    //有其他上报时 再带上3011
-    if((count == 1)&&(oad == 0x30110200))
-    {
-        count = 0;
-    }
-#endif    
-    p = buf;
-    for (i = 0; i < count; i++)
-    {
+
         *p++ = TYPE_OAD;
-        mem_swap_cpy(p, &tmp_buf[1 + i * 4], 4);
+        mem_swap_cpy(p, &tmp_buf[1 + (size_t)i * 4], 4);
         p += 4;
+        count++;
     }
     return count;
 }

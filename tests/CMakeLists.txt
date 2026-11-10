@@ -52,6 +52,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/metering/demand_registry.c
     ${BLADE_ROOT}/application/adapters/dl698/dl698_time.c
     ${BLADE_ROOT}/application/adapters/dl698/parameter_port.c
+    ${BLADE_ROOT}/application/adapters/dl698/report_list.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_application PUBLIC blade_domain)
