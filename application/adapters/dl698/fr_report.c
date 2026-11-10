@@ -879,59 +879,42 @@ uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_
 //返回true 上报， false 不上报
 uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t *buf, uint8_t eventtype)
 {
-    uint8_t count, i, * p;
-    uint32_t oad = 0;
-    int ret;
-
-    uint8_t rptflag = 0, rptmode = 0;
+    uint8_t rptflag, rptmode;
 
     if (eventtype == 1) //恢复
     {
-        ret = dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, buf, 241);
+        nd_report_list_t list;
 
-        if (ret < 0)
+        if (dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, buf, 241) != 0)
         {
             return false;
         }
-
-        p = buf;
-        count = *p++;
-        if (count > 60)
-            count = 60;
-
-        for (i = 0; i < count; i++)
+        if (nd_report_list_parse(&list, buf, 241) != 0)
         {
-            oad = buf_to_uint32_lsb(p);
-            if (oad == 0x30110200)//
-            {
-            
-                rptflag = read_event_report_flag_mode(instance, 0x30110200, 0);
-                rptmode = read_event_report_flag_mode(instance, 0x30110200, 1);
-                if (((rptflag == END_RPT) || (rptflag == ALL_RPT)))//掉电上报标识为事件恢复上报
-                {
-                    if (rptmode == ACTIVE_RPT)
-                    {
-                        return true;
-                    }
-                }
-            }
-            p += 4;
+            return false;
+        }
+        if (nd_report_list_find(&list, 0x30110200) < 0)
+        {
+            return false;
         }
     }
-    else // 发生
+
+    rptflag = read_event_report_flag_mode(instance, 0x30110200, 0);
+    rptmode = read_event_report_flag_mode(instance, 0x30110200, 1);
+
+    if (eventtype == 1)
     {
-        rptflag = read_event_report_flag_mode(instance, 0x30110200, 0);
-        rptmode = read_event_report_flag_mode(instance, 0x30110200, 1);
-        if (((rptflag == START_RPT) || (rptflag == ALL_RPT)))//掉电上报标识为事件发生上报
+        if ((rptflag != END_RPT) && (rptflag != ALL_RPT))
         {
-            if (rptmode == ACTIVE_RPT)
-            {
-                return true;
-            }
+            return false;
         }
-
     }
-    return false;
+    else if ((rptflag != START_RPT) && (rptflag != ALL_RPT))
+    {
+        return false;
+    }
+
+    return rptmode == ACTIVE_RPT;
 }
 
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
