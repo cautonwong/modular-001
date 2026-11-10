@@ -85,6 +85,7 @@ struct instance_t *create_nidavellir(struct recipe_t *recipe);
 int nidavellir_loop(struct instance_t *instance);
 int nidavellir_n_loop(struct instance_t **instances, size_t n);
 int nidavellir_run(struct instance_t *instance);
+int nidavellir_run_baremetal(struct instance_t *instance);
 int nidavellir_loop_n(struct instance_t *instance, int n);
 int nidavellir_loop_n_with_rtc_running(struct instance_t *instance, int n);
 struct pipeline_t *get_pipeline(struct instance_t *instance, pid_t id);
@@ -93,5 +94,7 @@ uint16_t nd_get_crc16(uint8_t *buf, size_t len);
 void irq_transform_to_instance(struct instance_t *instance);
 int16_t nd_get(struct instance_t *instance, uint32_t id, uint8_t *buf,
                uint16_t buf_size, void *ctx);
+int fr_uart_timeout(struct instance_t *instance, struct pipeline_t *pipeline,
+                    struct message_t *mesg);
 
 #endif

@@ -275,6 +275,10 @@ int nidavellir_run(struct instance_t *instance)
     for (size_t i = 0; i < pipeline_n; i++)
     {
         pipeline = recipe->pipelines[i];
+        if ((pipeline->filters == NULL) || (pipeline->filter_n == 0))
+        {
+            continue;
+        }
         while(fifoBuf_getUsed(pipeline->in_queue) >= sizeof(struct message_t ))//waitmesg
         {
             filter = pipeline->filters;
@@ -434,6 +438,11 @@ int nidavellir_run_baremetal(struct instance_t* instance)
     for (size_t i = 0; i < pipeline_n; i++)
     {
         pipeline = recipe->pipelines[i];
+
+        if ((pipeline->filters == NULL) || (pipeline->filter_n == 0))
+        {
+            continue;
+        }
 
         if(fr_uart_timeout(instance, pipeline, &mesg) == 0){
             continue;               

@@ -2270,6 +2270,9 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\services\channel\nd_channel.c</name>
             </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd_dl698.c</name>
+            </file>
         </group>
         <group>
             <name>drivers</name>

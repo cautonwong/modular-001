@@ -11,6 +11,8 @@
 #include "targets/stategrid_meter/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "time_link.h"
+#include "components/protocol/dl698/nd_dl698.h"
+#include "infra/channel/fifo_channel.h"
 
 
 extern int CSTACK$$Base;            /* symbol created by the IAR linker */
@@ -144,9 +146,9 @@ struct pipeline_t pl_tx_698 =
     NULL,
     NULL,
     NULL,
-    app_tx_server_698_entry,
-    sizeof(fr_tx_698) / sizeof(fr_tx_698[0]),
-    fr_tx_698,
+    NULL,
+    0,
+    NULL,
 };
 
 struct pipeline_t pl_plc_tx_698 =
@@ -156,9 +158,9 @@ struct pipeline_t pl_plc_tx_698 =
     NULL,
     NULL,
     NULL,
-    app_tx_server_698_entry,
-    sizeof(fr_tx_698) / sizeof(fr_tx_698[0]),
-    fr_tx_698,
+    NULL,
+    0,
+    NULL,
 };
 
 struct pipeline_t pl_ir_tx_698 =
@@ -168,9 +170,9 @@ struct pipeline_t pl_ir_tx_698 =
     NULL,
     NULL,
     NULL,
-    app_tx_server_698_entry,
-    sizeof(fr_tx_698) / sizeof(fr_tx_698[0]),
-    fr_tx_698,
+    NULL,
+    0,
+    NULL,
 };
 
 const struct filter_t fr_lowpower[1] =
@@ -192,11 +194,8 @@ struct pipeline_t pl_lowpower_wakeup =
 
 struct pipeline_t* pipelines[] =
 {
-    &pl_rx_698,
     &pl_tx_698,
-    &pl_plc_rx_698,
     &pl_plc_tx_698,
-    &pl_ir_rx_698,
     &pl_ir_tx_698,
     &pl_meter_base,
     &pl_resource_manager,
@@ -226,6 +225,13 @@ int update_instance_rtc(struct instance_t* instance)
     return 0;
 }
 
+static nd_dl698_t *dl698_components[3];
+static size_t dl698_component_count;
+static nd_fifo_channel_t dl698_input_storage[3];
+static nd_fifo_channel_t dl698_output_storage[3];
+static nd_channel_t dl698_input_channel[3];
+static nd_channel_t dl698_output_channel[3];
+
 int communication_channel_init(struct instance_t* p_instance, struct pipeline_t *pl_rx, struct pipeline_t *pl_tx, uint8_t chl_type)
 {
     struct context_698_t* ctx_698 = NULL;
@@ -253,6 +259,33 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
         fifoBuf_init(&p_instance->pipe_uart[chl_type], buf, 8);
     }
     communication_chlx_init((struct fifo_t*)pl_tx->out_queue, (struct fifo_t*)pl_rx->in_queue, chl_type , p_instance);
+
+    if (dl698_component_count < 3)
+    {
+        size_t index = dl698_component_count;
+        nd_dl698_config_t config;
+
+        nd_fifo_channel_init(&dl698_input_channel[index],
+                             &dl698_input_storage[index],
+                             (struct fifo_t*)pl_rx->in_queue);
+        nd_fifo_channel_init(&dl698_output_channel[index],
+                             &dl698_output_storage[index],
+                             (struct fifo_t*)pl_tx->out_queue);
+
+        config.instance = p_instance;
+        config.context = pl_rx->ctx;
+        config.pid = (uint8_t)pl_rx->id;
+        config.tx_pid = (uint8_t)pl_tx->id;
+        config.input = &dl698_input_channel[index];
+        config.output = &dl698_output_channel[index];
+        config.tx_messages = (struct fifo_t*)pl_tx->in_queue;
+
+        dl698_components[index] = nd_dl698_create(&config);
+        if (dl698_components[index] != NULL)
+        {
+            dl698_component_count++;
+        }
+    }
     return true;
 }
 
@@ -403,7 +436,17 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     instance->ac_power_statue = AC_POWER_OFF; // 初始化为停电模式
     
     
-    return baremetal_instance_entry(instance);
+    for (;;)
+    {
+        size_t i;
+
+        for (i = 0; i < dl698_component_count; i++)
+        {
+            nd_dl698_poll(dl698_components[i]);
+        }
+        nidavellir_run_baremetal(instance);
+    }
+    return 0;
 }
 
 #include "log.h"

@@ -12,4 +12,6 @@ typedef struct {
 void nd_fifo_channel_init(nd_channel_t *channel, nd_fifo_channel_t *storage,
                           struct fifo_t *fifo);
 
+struct fifo_t *nd_fifo_channel_fifo(const nd_channel_t *channel);
+
 #endif

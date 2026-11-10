@@ -43,3 +43,11 @@ void nd_fifo_channel_init(nd_channel_t *channel, nd_fifo_channel_t *storage,
     channel->write = fifo_channel_write;
     channel->flush = fifo_channel_flush;
 }
+
+struct fifo_t *nd_fifo_channel_fifo(const nd_channel_t *channel)
+{
+    if ((channel == NULL) || (channel->read != fifo_channel_read)) {
+        return NULL;
+    }
+    return ((nd_fifo_channel_t *)channel->ctx)->fifo;
+}

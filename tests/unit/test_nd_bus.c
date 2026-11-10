@@ -93,6 +93,20 @@ static void test_subscribers_run_in_registration_order(void)
     TEST_ASSERT_EQUAL_INT(2, call_order[1]);
 }
 
+static void test_dl698_frame_payload_is_carried(void)
+{
+    nd_event_t event = { ND_EVENT_DL698_FRAME, 88, { 0 } };
+
+    event.data.frame.channel = 2;
+    event.data.frame.length = 42;
+    nd_bus_subscribe(ND_EVENT_DL698_FRAME, key_handler, &key_calls);
+    TEST_ASSERT_EQUAL_INT(1, nd_bus_publish(&event));
+    TEST_ASSERT_EQUAL_INT(ND_EVENT_DL698_FRAME, last_event.topic);
+    TEST_ASSERT_EQUAL_UINT32(88, last_event.timestamp_ms);
+    TEST_ASSERT_EQUAL_INT(2, last_event.data.frame.channel);
+    TEST_ASSERT_EQUAL_INT(42, last_event.data.frame.length);
+}
+
 static void test_subscribe_rejects_invalid_arguments(void)
 {
     int i;
@@ -150,6 +164,7 @@ int main(void)
     RUN_TEST(test_publish_without_subscribers_returns_zero);
     RUN_TEST(test_subscribe_dispatches_only_matching_topic);
     RUN_TEST(test_subscribers_run_in_registration_order);
+    RUN_TEST(test_dl698_frame_payload_is_carried);
     RUN_TEST(test_subscribe_rejects_invalid_arguments);
     RUN_TEST(test_publish_rejects_invalid_event);
     RUN_TEST(test_reset_clears_subscriptions);

@@ -203,6 +203,7 @@ infra 实现这些端口。target 在组合根里注入。
 32. 顶层设计升级为组件化 monorepo，写入 `docs/monorepo.md`。协议应用收敛到 `components/protocol`，不再保留独立可执行形态。pipeline/filter/message 计划替换为类型化事件总线、通道端口和直接用例接口，分阶段迁移后删除旧机制。产品矩阵扩展到单相/三相电表、水表、燃气表、载波模块和 RF 模块。现有 domain 模块被定义为组件候选，还需要补公开契约、去除 legacy 类型和单相假设。
 33. 组件化第一批落地：`components/core/bus/nd_bus` 提供固定主题枚举、固定订阅表、同步发布、无 malloc；`components/services/channel/nd_channel` 提供非阻塞字节通道端口，包含 read、write、flush。两个组件都有 `component.yaml` 和 host 测试，`blade_components` 已接入 CMake，IAR 工程新增 `components` 组。当前 7 个 bus 测试和 4 个 channel 测试通过，146/146 编译链接通过，36/36 主机测试通过。组件尚未接到固件，下一步做旧 `send_mesg`/`recv_mesg` 的适配层。
 34. 组件化第二批：domain、application、infra 的关键模块补了 `component.yaml`，`products/` 下建立单相电表、水表、燃气表、PLC 模块和 RF 模块的产品描述。新增 `tools/check_components.py`，检查组件元数据、组件 include 方向和产品引用的组件是否存在，并接入 `tools/check-legacy.sh`。`infra/kernel/nidavellir.c` 在秒变化和电源变化时向 `nd_bus` 发布事件，旧 pipeline 路径保持不变。新增 `infra/channel/fifo_channel.c`，把旧 FIFO 包装成 `nd_channel` 端口，带 host 测试。当前 147/147 编译链接通过，37/37 主机测试通过。
+35. dl698 协议组件迁移：新增 `components/protocol/dl698/nd_dl698.{h,c}`，用 `nd_channel` 接管三个 698 通道的收发。组件通过 `nd_fifo_channel_fifo` 零拷贝访问现有 UART FIFO，不新增 RAM。三个 rx pipeline 从 recipe 移除，三个 tx pipeline 改成只保留 `in_queue` 的路由管道，由组件轮询 `send_mesg` 写入的消息并调用 `fr_tx_698_entry`。收到完整帧时向 `nd_bus` 发布 `ND_EVENT_DL698_FRAME`。148/148 编译链接通过，37/37 主机测试通过。
 
 ## 7. 未完成与下一步
 

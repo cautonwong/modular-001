@@ -245,6 +245,13 @@ Cross-cutting:
       runs from `check-legacy.sh`. The kernel tick path publishes second and
       power events, and `infra/channel/fifo_channel` bridges legacy FIFOs to
       `nd_channel`. 147/147 compile and link, 37/37 host tests.
+- [x] Unit 12d: dl698 component migration. `protocol.dl698` owns the three
+      698 channel contexts through `nd_channel`. FIFO-backed channels are
+      accessed zero-copy, so no new RAM is allocated. The three rx pipelines
+      are out of the recipe; the tx pipelines keep only their message FIFO and
+      are skipped by the kernel loop. Received frames publish
+      `ND_EVENT_DL698_FRAME` on the bus. 148/148 compile and link, 37/37 host
+      tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
