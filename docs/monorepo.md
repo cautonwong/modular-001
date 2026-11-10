@@ -65,6 +65,16 @@ components/<category>/<name>/
 - 持久化格式属于产品适配层，不进入 domain 组件的值对象。
 - 每个组件有独立测试目标，可以单独编译和运行。
 
+## 3.1 遗留隔离
+
+旧 kernel 的 pipeline、filter、message 和全局 fifo 不删除，但被标记为 legacy，只允许 legacy 组件使用。
+
+- `infra/kernel` 和 `nidavellir/include/kernel` 的组件清单标记 `legacy: true`。
+- `application/adapters/dl698`、`dl645`、`dlms`、`application/apps` 在完成协议组件迁移前标记 legacy。
+- `tools/check_components.py` 禁止 core、domain、application、protocol、services 组件 include `kernel/` 或 `nidavellir/`。
+- 新组件只能依赖公开组件和端口，不能依赖 legacy 头。
+- 遗留代码在阶段 5 删除，届时 legacy 清单和 `kernel_core.h` 一起移除。
+
 ## 4. 目录布局
 
 ```
@@ -279,7 +289,7 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 - 落地 `components/core/bus` 和 `components/services/channel`，带 host 测试。
 - 旧 kernel 机制保持运行。
 
-当前进度：`components/core/bus/nd_bus` 和 `components/services/channel/nd_channel` 已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。通道是非阻塞字节端口，提供 read、write、flush。两者尚未接入固件。
+当前进度：`components/core/bus/nd_bus` 和 `components/services/channel/nd_channel` 已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。通道是非阻塞字节端口，提供 read、write、flush。`infra/channel/fifo_channel` 已把旧 FIFO 包装成通道端口。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/check_components.py` 会检查组件 include 方向和产品引用。
 
 阶段 3：协议收敛
 

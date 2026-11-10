@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "components/core/bus/nd_bus.h"
 #include "port.h"
 #include "kernel/legacy_control_block.h"
 extern const uint8_t init_Meter_Type[];
@@ -81,6 +82,27 @@ struct instance_t *create_nidavellir(struct recipe_t *recipe)
     return NULL;
 }
 
+
+static void publish_event(struct instance_t *instance, nd_event_topic_t topic)
+{
+    nd_event_t event = { 0 };
+
+    event.topic = topic;
+    event.timestamp_ms = instance->ms;
+    nd_bus_publish(&event);
+}
+
+
+static void publish_power_event(struct instance_t *instance, uint8_t on)
+{
+    nd_event_t event = { 0 };
+
+    event.topic = ND_EVENT_POWER_CHANGE;
+    event.timestamp_ms = instance->ms;
+    event.data.power.on = on;
+    nd_bus_publish(&event);
+}
+
 int fr_sw_rtc(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
     if (fifoBuf_getUsed(&instance->pipe_rtc) > 0)
@@ -105,6 +127,7 @@ int fr_sw_rtc(struct instance_t* instance, struct pipeline_t* pipeline, struct m
             mesg->id = 0x0000001;
             mesg->len = 0;
             send_mesg(instance, NULL, mesg);
+            publish_event(instance, ND_EVENT_TICK_SECOND);
         }
     }
     return 0;
@@ -186,6 +209,7 @@ int fr_sw_ac_power(struct instance_t* instance, struct pipeline_t* pipeline, str
             //mesg->len = 0;
             //send_mesg(instance, NULL, mesg);
             instance->ac_power_statue = AC_POWER_OFF;
+            publish_power_event(instance, 0);
 
         }
     }
@@ -218,6 +242,7 @@ int fr_sw_ac_power(struct instance_t* instance, struct pipeline_t* pipeline, str
             //mesg->len = 0;
             //send_mesg(instance, NULL, mesg);
             instance->ac_power_statue = AC_POWER_ON;
+            publish_power_event(instance, 1);
             
         }
     }

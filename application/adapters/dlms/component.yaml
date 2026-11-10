@@ -1,0 +1,6 @@
+name: application.adapters.dlms
+version: 0.1.0
+layer: protocol
+paths: [application/adapters/dlms]
+dependencies: []
+legacy: true

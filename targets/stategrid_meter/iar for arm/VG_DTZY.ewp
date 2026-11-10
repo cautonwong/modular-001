@@ -2316,6 +2316,9 @@
                 <name>$PROJ_DIR$\..\..\..\infra\kernel\fifo.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\infra\channel\fifo_channel.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\infra\kernel\list.c</name>
             </file>
             <file>

@@ -1,0 +1,4 @@
+name: meter_electricity_single_phase_cn
+version: 0.1.0
+components: [domain.common, domain.metering, domain.tariff, domain.freeze, domain.events, domain.load_control, application.metering, application.ports, application.adapters.dl698, nd_bus, nd_channel]
+notes: current State Grid single-phase meter assembly

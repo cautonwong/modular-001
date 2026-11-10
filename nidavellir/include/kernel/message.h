@@ -1,5 +1,6 @@
 #ifndef ND_KERNEL_MESSAGE_H
 #define ND_KERNEL_MESSAGE_H
+/* Legacy message mechanism. New components use nd_bus and nd_channel. */
 
 #include <stdint.h>
 

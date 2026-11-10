@@ -1,0 +1,6 @@
+name: infra.kernel
+version: 0.1.0
+layer: infra
+paths: [infra/kernel]
+dependencies: []
+legacy: true

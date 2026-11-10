@@ -238,6 +238,13 @@ Cross-cutting:
       is a non-blocking read/write/flush byte port. Both have component
       metadata, host tests, a `blade_components` CMake target and an IAR
       project group. 146/146 compile and link, 36/36 host tests.
+- [x] Unit 12c: component manifests, products and wiring. Domain, application
+      and infra modules have component manifests; `products/` describes the
+      single-phase meter, water, gas, PLC and RF assemblies;
+      `tools/check_components.py` enforces metadata and include direction and
+      runs from `check-legacy.sh`. The kernel tick path publishes second and
+      power events, and `infra/channel/fifo_channel` bridges legacy FIFOs to
+      `nd_channel`. 147/147 compile and link, 37/37 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

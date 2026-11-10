@@ -1,0 +1,6 @@
+name: infra.memory
+version: 0.1.0
+layer: infra
+paths: [infra/memory]
+dependencies: []
+legacy: true

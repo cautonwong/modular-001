@@ -1,0 +1,6 @@
+name: infra.soc
+version: 0.1.0
+layer: infra
+paths: [infra/soc]
+dependencies: []
+legacy: true

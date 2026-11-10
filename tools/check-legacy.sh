@@ -64,4 +64,7 @@ for rel in "${files[@]}"; do
     fi
 done
 rm -f "$errors"
+if ! python3 "$root/tools/check_components.py"; then
+    status=1
+fi
 exit "$status"

@@ -1,0 +1,6 @@
+name: infra.board
+version: 0.1.0
+layer: infra
+paths: [infra/board]
+dependencies: []
+legacy: true
