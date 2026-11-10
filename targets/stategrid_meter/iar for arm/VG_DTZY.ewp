@@ -2648,6 +2648,9 @@
         <name>$PROJ_DIR$\..\meter_base_adapter.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\meter_status_adapter.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\platform_adapter.c</name>
     </file>
     <file>

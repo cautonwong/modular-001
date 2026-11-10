@@ -75,8 +75,8 @@ tools/         checks and probes
 
 ## 4. 已验证的东西
 
-- 30 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `137/137`。
+- 38 个 Unity 测试二进制，全绿。
+- 旧工程 ARM GCC 编译基线 `151/151`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -106,8 +106,8 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 30`
-- `legacy_baseline.py` 显示 `sources=137 ok=137 failed=0 missing_files=0` 和 `link_undefined=0`
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 38`
+- `legacy_baseline.py` 显示 `sources=151 ok=151 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -209,6 +209,7 @@ infra 实现这些端口。target 在组合根里注入。
 38. 迁移 dlms：新增 `fr_dlms_message.h`，定义只含 len/ctrl 的 `nd_dlms_msg_t`，`pkg_dlms.c` 和 `user_information.c` 不再出现 `message_t`。修正 DLMS 的 include 路径、内部声明和 `fifoBuf_putByte/putData` 调用，补上安全上下文 extern，删除未在 IAR 和 vcxproj 中使用、且与 `pkg_dlms.c` 重复的 `application_context_name.c`。两个 DLMS 源文件现在可以单独通过语法检查，但 DLMS 仍不在产品构建里，暂无运行时接线。缓冲策略写入 `docs/buffer-strategy.md`：当前不引入 lwIP pbuf 作为协议内部缓冲，IP 产品再把 lwIP 作为 infra 传输组件接入。
 39. 多层协议缓冲组件：新增 `components/core/buf/nd_buf.{h,c}`，提供 `nd_frame`、`nd_block`、`nd_cursor`。帧可以引用现有缓冲并带 release 回调，块由多帧链接而成，游标支持跨帧读取和跳过，只有显式 `nd_block_copy` 才线性化。7 个 host 测试覆盖跨帧读、跳过、容量截断、释放和非法链入。当前 150/150 编译链接通过，38/38 主机测试通过。协议解析器尚未切换到该组件，698/DLMS 的分段重组仍复制到固定数组。
 40. 698 分段重组改用 `nd_block`：`context_698_t` 增加 `rx_block` 和 6 个 `rx_frame` 节点。首帧、中间帧、末帧都通过 `nd_block_append` 追加，末帧序号回退时用 `nd_block_truncate` 截断，`apdu_rx_len` 由块总长同步。帧节点指向现有 `apdu_d_rx` 存储，不新增分片缓冲；当前仍是连续 APDU 视图上的链，下一步可以把帧节点指向独立接收缓冲并用 `nd_cursor` 解析。150/150 编译链接通过，38/38 主机测试通过。
+41. 基础设施状态端口：新增 `infra/board/meter_status.h`，由消费者声明表类型、计量芯片故障状态和 ESAM 电源状态；`targets/stategrid_meter/meter_status_adapter.c` 在旧控制块上实现。`infra/board/ndv_RN8209.c`、`infra/security/esam/esam_pro.c`、`infra/kernel/nidavellir.c` 不再 include `kernel/legacy_control_block.h`，也不再直接读写 `mbase_cb` 的这些字段。151/151 编译链接通过，38/38 主机测试通过。
 
 ## 7. 未完成与下一步
 

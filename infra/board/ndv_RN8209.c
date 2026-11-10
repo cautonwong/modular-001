@@ -1,7 +1,7 @@
 #include "type_def.h"
 #include "nidavellir.h"
 #include "port.h"
-#include "kernel/legacy_control_block.h"
+#include "infra/board/meter_status.h"
 #include "cpu_surport.h"
 #include "ndvh_rn8209.h"
 #include "lib_ana.h"
@@ -247,9 +247,9 @@ unsigned char Rn8209DeviceIDCheck(const struct dev_info_t* dev)
 
 unsigned char Rn8209AdjParaSet(struct instance_t* instance, struct Rn8209AdjSet_t* Set , const struct dev_info_t* dev)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t addr = 0, data=0, i;
-    uint16_t temp=0,metertype=0;
+    uint16_t temp=0;
+    uint16_t metertype = nd_meter_status_metertype(instance);
     uint16_t defaultdata[9]={0x3E40, 0x3F41, 0x4042, 0x4143, 0x4244, 0x4345, 0x4446, 0x4547, 0x4648};
     
     CmdRn8209(CMD_WR_EN , dev );
@@ -294,7 +294,7 @@ unsigned char Rn8209AdjParaSet(struct instance_t* instance, struct Rn8209AdjSet_
         return false;
     }
     
-    if((mbase_cb->metertype & F_Compen_En) == F_Compen_En)    //开启自热补偿功能
+    if((metertype & F_Compen_En) == F_Compen_En)    //开启自热补偿功能
     {
         data = 0;
         addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Cmp_Value);
@@ -399,9 +399,7 @@ int Rn8209_control(struct instance_t* instance, const struct dev_info_t* dev , u
 {
     const struct bus_ops_t *bus_ops = dev->dev_bus_ops;
     int err=0;
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    
+
     struct Rn8209AdjSet_t *set_test= (struct Rn8209AdjSet_t*)ctrl_parameter;
 
     
@@ -417,11 +415,11 @@ int Rn8209_control(struct instance_t* instance, const struct dev_info_t* dev , u
             {
                 Rn8209InitConfig(instance, dev);
                 Rn8209AdjParaSet(instance, set_test , dev);
-                mbase_cb->EmuErrS_status = EVENT_RESET;
+                nd_meter_status_emu_error_set(instance, 0);
             }
             else
             {
-                mbase_cb->EmuErrS_status = EVENT_SET;
+                nd_meter_status_emu_error_set(instance, 1);
             }
             break;
         case AC_POWER_OFF:
