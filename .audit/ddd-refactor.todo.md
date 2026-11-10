@@ -199,6 +199,12 @@ Cross-cutting:
       The update, latest-follow, confirmation and active-filter functions are
       rewritten on it, so no pointer compaction of the persistence buffer is
       left. 7 tests, 33/33 host tests pass.
+- [x] Unit 10e: monolith accessor. `meter_base_view.h` exposes typed pointer
+      accessors for every dl698-used field, and `meter_base_adapter.c` binds
+      the legacy block and owns the two persistent slice saves. The four dl698
+      files no longer include `kernel/legacy_control_block.h` or touch
+      `mbase_cb->`/`ctrl_block->` directly. 142/142 compile and link, probe
+      offsets unchanged.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -211,8 +217,8 @@ Cross-cutting:
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
   staging with real adapters over the domain. They still include infra/target
   headers directly; the layer check stages those directories for now.
-- Add an accessor or port over the monolith control block so the remaining
-  dl698 files stop touching its fields directly.
+- Replace the remaining `port.h` and `v85xxp_system.h` includes in the dl698
+  adapter with ports or small config headers.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
