@@ -76,8 +76,8 @@ tools/         checks and probes
 
 ## 4. 已验证的东西
 
-- 27 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `126/126`。
+- 28 个 Unity 测试二进制，全绿。
+- 旧工程 ARM GCC 编译基线 `127/127`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -107,8 +107,8 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 27`
-- `legacy_baseline.py` 显示 `sources=126 ok=126 failed=0 missing_files=0` 和 `link_undefined=0`
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 28`
+- `legacy_baseline.py` 显示 `sources=127 ok=127 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
@@ -181,7 +181,7 @@ infra 实现这些端口。target 在组合根里注入。
 8. host 组合根，一个秒循环串起计量、需量、费率、负荷控制和持久化。
 9. 应用层一秒用例，target 只负责装配。
 10. 目录迁移：kernel、drivers、boot、baremetal、esam、crypto、upgrade、meterbase、协议包、applications、instances 全部归位。
-11. 旧工程 ARM GCC 编译基线从 11 个文件扩到全工程 126 个文件，并加入整体链接检查。
+11. 旧工程 ARM GCC 编译基线从 11 个文件扩到全工程 127 个文件，并加入整体链接检查。
 12. 冻结上下文的周期、月、结算、瞬时触发和上电补冻结已重写为 `domain/freeze/{schedule,backfill}`，旧调用点已接入。
 13. 掉电、电源异常的下电路径改走 `nd_event_duration_start`，不再直接操作活动标志。
 

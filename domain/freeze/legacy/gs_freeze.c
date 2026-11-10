@@ -5,6 +5,7 @@
 #include "lib_ana.h"
 #include "domain/freeze/schedule.h"
 #include "domain/freeze/backfill.h"
+#include "domain/freeze/sequence.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
 
 static void freeze_stored_datetime(const uint8_t* p, nd_datetime_t* out)
@@ -333,19 +334,8 @@ int rollback_sequence(struct instance_t* instance, uint32_t oad,  uint16_t rollb
     circular_info.mode =   0;
     ret = nd_log_output(instance, record_id_info.save_index,  tmpbuf, 1, &circular_info);
 
-    if ((circular_info.valid_num == 0))
-    {
-        sequence = 0;
-    }
-
-    if (sequence <  rollback_num)
-    {
-        sequence = 0;
-    }
-    else
-    {
-        sequence -= rollback_num;
-    }
+    sequence = nd_freeze_sequence_rollback(sequence, rollback_num,
+                                           (uint8_t)(circular_info.valid_num != 0));
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
@@ -1093,10 +1083,8 @@ int recover_minFreeze_sequence(struct instance_t* instance)
         if(ret > 0)
         {
             sequence = buf_to_uint32_msb(buf + 1 + CIRCULAR_OFFSET_SEQUENCE);
-            if((mbase_cb->minute_freeze_seq[i] < (sequence + 1)) &&  (sequence != 0xFFFFFFFF))
-            {
-                mbase_cb->minute_freeze_seq[i] = sequence + 1;  
-            }
+            mbase_cb->minute_freeze_seq[i] =
+                nd_freeze_sequence_recover(mbase_cb->minute_freeze_seq[i], sequence);
         }
     }
     return 0;

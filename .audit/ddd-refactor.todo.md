@@ -125,7 +125,9 @@ Cross-cutting:
       power-abnormal low-power handlers no longer set active flags themselves
 - [x] Unit 6a: `legacy_baseline.py` now relocatable-links the whole IAR object set
       and rejects internal undefined symbols; it found `domain/common/calendar.c`
-      missing from the .ewp, which is now added. 126 sources, 0 undefined.
+      missing from the .ewp, which is now added. 127 sources, 0 undefined.
+- [x] Unit 4h: `domain/freeze/sequence` rollback and recovery rules + 6 tests;
+      `gs_freeze.c` sequence paths now call them
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
