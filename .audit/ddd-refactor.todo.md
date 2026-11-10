@@ -9,11 +9,9 @@ Build: `arm-none-eabi-gcc` for target code, host gcc + Unity for tests.
 Persistence must stay byte-compatible with existing meters.
 
 ## Branch and worktree
-- work branch: `refactor/ddd-clean-arch`
-- integration branch: `modular`
-- working copy: `/tmp/blade-refactor`
+- work branch: `main` in `/home/edge/modular-001`
 - publishing repo: `https://github.com/cautonwong/modular-001`, `main`
-  (push blocked by the auto-mode classifier; operator runs it with the `!` prefix)
+  (the operator requires local commits only; never push)
 - `main` is never touched in the source repo
 
 ## Layer decision

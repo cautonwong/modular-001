@@ -1,6 +1,6 @@
 # Blade DDD / Clean Architecture 交接文档
 
-更新于 2026-11-09。新会话从这里接着干。
+更新于 2026-11-10。新会话从这里接着干。
 
 ## 1. 目标
 
@@ -20,11 +20,11 @@
 
 ## 2. 仓库与分支
 
-- 工作副本：`/tmp/blade-refactor`
-- 工作分支：`refactor/ddd-clean-arch`
+- 工作副本：`/home/edge/modular-001`
+- 工作分支：`main`（本项目直接在 `main` 上累积提交）
 - 发布仓库：`https://github.com/cautonwong/modular-001`，`main` 分支
 - 源仓库：`https://github.com/nanshan0708/Blade`，`main` 从未改动
-- 当前远端 `main` 头：`9d4ed9b3`
+- 本地 `main` 已包含本轮提交；用户明确要求只 commit，不 push 远端
 
 新会话建议直接克隆发布仓库：
 
@@ -76,8 +76,9 @@ tools/         checks and probes
 
 ## 4. 已验证的东西
 
-- 25 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `123/123`。
+- 27 个 Unity 测试二进制，全绿。
+- 旧工程 ARM GCC 编译基线 `126/126`。
+- 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
 - 快速旧代码检查通过。
@@ -106,13 +107,13 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 25`
-- `legacy_baseline.py` 显示 `sources=123 ok=123 failed=0 missing_files=0`
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 27`
+- `legacy_baseline.py` 显示 `sources=126 ok=126 failed=0 missing_files=0` 和 `link_undefined=0`
 - 三个脚本退出码为 0
 
 ### 4.2 工具说明
 
-- `tools/legacy_baseline.py` 解析 `targets/stategrid_meter/iar for arm/VG_DTZY.ewp`，收集源文件、include 路径和宏定义，用 ARM GCC 逐个编译，按错误归类。每次移动目录后都要跑。
+- `tools/legacy_baseline.py` 解析 `targets/stategrid_meter/iar for arm/VG_DTZY.ewp`，收集源文件、include 路径和宏定义，用 ARM GCC 逐个编译，再把全部目标文件重定位链接，用 `nm -u` 检查内部未定义符号，按错误归类。每次移动目录后都要跑。
 - `tools/legacy_probe.c` 从旧头文件实测持久化偏移。修改旧结构体时重跑，并更新 `targets/stategrid_meter/persistence/legacy_energy_record.h` 的静态断言。
 - `tools/check-legacy.sh` 是快速子集，适合频繁迭代。
 - `tools/check-layers.sh` 检查 include 方向和 domain 内的直接分配。
@@ -180,20 +181,20 @@ infra 实现这些端口。target 在组合根里注入。
 8. host 组合根，一个秒循环串起计量、需量、费率、负荷控制和持久化。
 9. 应用层一秒用例，target 只负责装配。
 10. 目录迁移：kernel、drivers、boot、baremetal、esam、crypto、upgrade、meterbase、协议包、applications、instances 全部归位。
-11. 旧工程 ARM GCC 编译基线从 11 个文件扩到全工程 123 个文件。
+11. 旧工程 ARM GCC 编译基线从 11 个文件扩到全工程 126 个文件，并加入整体链接检查。
+12. 冻结上下文的周期、月、结算、瞬时触发和上电补冻结已重写为 `domain/freeze/{schedule,backfill}`，旧调用点已接入。
+13. 掉电、电源异常的下电路径改走 `nd_event_duration_start`，不再直接操作活动标志。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 重写 `freeze` 上下文，`domain/freeze/legacy/gs_freeze.c`。
-2. 收掉掉电和电源异常的下电路径，它们仍直接操作活动标志。
-3. 迁移旧调用方到新聚合：计量能量、需量、费率查找、负荷控制。迁移后删除 legacy 文件和转发头。
-4. 处理死文件。清单见第 9 节。
-5. 把 `nidavellir/include` 的公共头归入各层，删除旧伞头 `applications.h`。
-6. 给 ARM 基线补链接步骤，目前只验证到编译。
-7. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
-8. 清理根目录失效的 solution 文件。
+1. 收尾冻结上下文：`rollback_sequence`、`record_rollback_after_set_time`、`recover_minFreeze_sequence` 仍在 `gs_freeze.c`，其中纯序号规则可以抽成小模块。
+2. 迁移旧调用方到新聚合：计量能量、需量、费率查找、负荷控制。迁移后删除 legacy 文件和转发头。
+3. 处理死文件。清单见第 9 节。
+4. 把 `nidavellir/include` 的公共头归入各层，删除旧伞头 `applications.h`。
+5. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
+6. 清理根目录失效的 solution 文件。
 
 ## 8. 已知问题与风险
 
@@ -208,9 +209,9 @@ infra 实现这些端口。target 在组合根里注入。
 2. 旧注释多为 GBK 编码，改动时注意不要破坏编码。
 3. 部分文件名带空格，例如 `electrical measurement.c`、`gs_power_abnormal_event .c`，脚本和命令要加引号。
 4. MSVC `.vcxproj` 多数已失效，IAR `.ewp` 是当前可信构建。ARM GCC 基线是新验证手段。
-5. 没有链接基线。编译通过不代表能链接成固件。
+5. 已有整体重定位链接检查，但没有带链接脚本和启动文件的固件链接；中断向量表、IAR 运行时和段布局仍未验证。
 6. 持久化兼容是硬约束。任何改动旧结构体字段顺序的行为都要先跑 `tools/legacy_probe.c` 并更新静态断言。
-7. `/tmp/blade-refactor` 可能丢失，发布仓库是唯一可靠副本。
+7. 所有提交只在本地，用户要求不 push 远端；工作副本丢失则本轮提交全部丢失。
 
 ## 9. 死文件清单
 
@@ -235,23 +236,18 @@ infra 实现这些端口。target 在组合根里注入。
 2. 读 `docs/architecture.md` 和 `.audit/ddd-refactor.todo.md`。
 3. 跑一遍全部验证命令，确认基线。
 4. 从第 7 节第一项开始。
-5. 每完成一个单元，更新 `.audit/ddd-refactor.todo.md`，提交，推送 `modular001`。
+5. 每完成一个单元，更新 `.audit/ddd-refactor.todo.md`，在本地提交。
 
-推送命令：
-
-```bash
-git push modular001 main
-```
-
-如果本地分支不是 `main`，用：
-
-```bash
-git push modular001 refactor/ddd-clean-arch:main
-```
+用户要求只 commit，不 push 远端。不要执行 `git push`，也不要建议推送。
 
 ## 11. 关键提交
 
 ```
+66204a0c Link the legacy object set and check for undefined symbols
+f4ac485a Route the power-down path through the event state machine
+71738849 Rewrite the freeze power-on catch-up as a domain planner
+25ad0903 Rewrite the freeze triggers as a domain module
+946a24b2 Keep the legacy compile checks working on GCC 14
 9d4ed9b3 Finish the event migration and remove event_duration_pro
 f1b49ccd Route the legacy event call sites through the new domain modules
 895ccf13 Rewrite the over-current, cover-open and power-off events
