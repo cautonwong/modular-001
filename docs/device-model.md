@@ -1,54 +1,87 @@
 # SoC、board 与 RTOS 设备模型
 
-状态：2026-11-10 设计约束。本文说明换 SoC、换 board、换到 Zephyr 这类带设备驱动模型的 RTOS 时，现有代码怎么分层，哪些接缝必须保留。
+状态：2026-11-10 设计约束。本文说明换 SoC、换 board、换到 Zephyr 这类带设备驱动模型的 RTOS 时，现有代码怎么分层。
 
 ## 1. 核心判断
 
-不要把 Zephyr 的设备模型复制到 domain 和 application。Zephyr 的 `struct device`、devicetree、`gpio_dt_spec`、`k_timer` 都留在 infra 和 target 里。上层只看到消费者定义的端口和不透明句柄。
+当前产品线按一个 board 服务一个产品来构建，board 在构建期选定。不引入运行期 board 抽象，也不做 `nd_board_ops_t` 这类函数表。这个假设不是永久约束。通信模块板、板卡修订和测试固件都可能打破它，所以 board 实现仍要保持边界，不做全局单例。
 
-需要三个接缝。
+组合根本来就同时看见 domain、application、infra 和 board，直接调用具体 board 函数即可。运行期多态只会增加一层没有收益的间接。
 
-1. board services：应用和 target 需要的语义操作，例如背光、继电器、表盖、按键、PLC 事件。
-2. board backend：某个具体 board 的实现，可以用寄存器、Zephyr GPIO 设备或主机假实现。
-3. RTOS adapter：任务、定时器、互斥、消息队列、工作队列。裸机和 Zephyr 各一份。
+但应用层和领域层不能因此直接 include 某个 board 的头。业务代码需要的能力仍由消费者定义的端口表达，target 在组合根里把端口绑到具体 board 函数。这不是 board 抽象，是业务代码和产品装配之间的依赖倒置。
 
-SoC HAL 不是第四套驱动模型。非 Zephyr 平台上，board backend 直接使用 SoC 寄存器或厂商库。Zephyr 平台上，board backend 直接使用 Zephyr 的 GPIO、UART、I2C、SPI、ADC 设备 API。两条路实现同一个 board services 接口。
+应用端口不是运行期 board 工厂。它只表达业务需要的一个动作，例如背光开关、继电器反馈、表盖状态。端口按业务能力增长，不按板子数量增长。target 可以只写几行适配函数，直接调用 board 实现，不需要通用 `board_ops`。
 
-## 2. board services
+Zephyr 的 `struct device`、devicetree、`gpio_dt_spec` 和 `k_*` 只留在 infra 和 target。domain、application 和协议适配器不出现 Zephyr 头，也不出现 `CONFIG_*` 平台宏。
 
-应用层和 target 只依赖语义接口，不依赖具体引脚。
+### 1.1 为什么不做运行期 board 接口
+
+- 当前 board 和产品基本一对一，不存在运行期换板需求。函数表只会增加间接和全局状态。
+- Zephyr 本身已经提供设备模型。再包一层 `nd_board_ops` 等于重复实现，而且会把 Zephyr 设备指针泄漏到上层。
+- 组合根同时看见所有层，直接调用具体 board 函数最清楚，编译期就能发现缺失实现。
+- host 测试用链接期替换假 board 实现即可，不需要运行期注入。
+
+### 1.2 这个假设什么时候失效
+
+- 同一块通信板被多个表型复用。仓库里的 `products/comm_plc` 和 `products/comm_rf` 已经接近这种情况。
+- 同一产品有多个板卡修订，需要按版本选择不同实现。
+- 测试固件、bootloader 和生产工装复用同一块板，但产品逻辑不同。
+- 将来需要运行时热切换板级配置，例如一台设备接不同背板。
+
+出现前三种情况时，仍优先用编译期选择和不同 target 配置。只有最后一种才考虑运行期接口。应用端口仍然保留，因为它解决的是业务代码和产品装配的依赖方向，不是板子切换。
+
+## 2. 构建期选择
+
+每个产品一个 target 组合根。组合根选择 board 实现文件，直接调用 board 函数。
 
 ```c
-typedef struct nd_board_ops {
-    void *ctx;
-    void (*backlight_set)(void *ctx, int on);
-    void (*plc_event_set)(void *ctx, int on);
-    void (*relay_led_set)(void *ctx, int on);
-    int  (*relay_is_off)(void *ctx);
-    void (*cover_input_enable)(void *ctx);
-    int  (*cover_closed)(void *ctx);
-    void (*key_input_enable)(void *ctx);
-    int  (*key_pressed)(void *ctx);
-    void (*rs485_receiver_enable)(void *ctx);
-} nd_board_ops_t;
+/* targets/<product>/main.c */
+#include "infra/board/stategrid_meter/board_io.h"
+#include "application/ports/display.h"
 
-void nd_board_bind(const nd_board_ops_t *ops);
+static const nd_display_port_t display = {
+    .ctx = NULL,
+    .backlight_set = board_backlight_set_adapter,
+};
+
+void product_init(void)
+{
+    nd_display_bind(&display);
+}
 ```
 
 约束。
 
-- `ctx` 由调用方提供，通常是 target 里的静态对象，不用 malloc。
-- board services 只暴露语义，不暴露 GPIO 编号、寄存器地址、Zephyr 设备指针。
-- 同一个产品只绑定一个 board 实现。host 测试绑定假实现。
-- 当前 `infra/board/stategrid_meter/board_io.{h,c}` 是 stategrid 的 backend，不是通用接口。下一步把它拆成 `board_services` 接口和 stategrid 实现。
+- board 头由 target、board 驱动和 board 实现使用。应用层和领域层不 include。
+- 每个 target 只链接一份 board 实现。不同产品可以复用同一份 board 源文件，但每个产品仍通过自己的组合根显式选择，不共享运行期全局状态。
+- `products/comm_plc` 和 `products/comm_rf` 已经说明同一类通信板可能被多个产品复用。即使今天是一对一，也不把 board 实现做成全局单例。
+- host 测试链接假的 board 实现文件，不引入函数表。
+- 如果将来真的出现同一 board 服务多个产品，优先编译期复用加不同 target 配置，而不是运行期切换。运行期接口只在确实需要热切换时再引入。
 
-IIC、SPI、UART 的线级操作不属于 board services。它们属于 board 驱动内部，或者由 Zephyr 的外设设备直接提供。应用层不应该看到 `nd_board_iic_sda_set` 这类函数。
+## 3. 应用端口与 board
 
-## 3. Zephyr 映射
+应用层需要背光、继电器、表盖、按键这类能力时，声明自己的端口。
 
-Zephyr 板上，board backend 用 devicetree 和 Zephyr 驱动实现同一组语义。
+```c
+typedef struct nd_display_port {
+    void *ctx;
+    void (*backlight_set)(void *ctx, int on);
+} nd_display_port_t;
 
-| board service | Zephyr 实现 |
+void nd_display_bind(const nd_display_port_t *port);
+```
+
+target 实现端口时可以只写一层很薄的适配，直接调用 `board_io` 的 board 函数。没有通用的 `board_ops`，也没有全局 board 绑定。
+
+协议适配器只做编解码和对象映射，不直接读引脚。计量、显示、负荷控制等具体能力通过各自端口进入。
+
+IIC、SPI、UART 的线级操作不属于应用端口。它们属于 board 驱动内部，或者由 Zephyr 的外设设备直接提供。应用层不应该看到 `nd_board_iic_sda_set` 这类函数。
+
+## 4. Zephyr 映射
+
+Zephyr 板上，board 实现文件用 devicetree 和 Zephyr 驱动实现同样的 board 函数。构建时用 Zephyr 的 board 实现替换 stategrid 的寄存器实现，不经过运行期分发。
+
+| 能力 | Zephyr 实现 |
 |---|---|
 | 背光、继电器 LED、PLC 事件 | `gpio_dt_spec` + `gpio_pin_configure_dt` / `gpio_pin_set_dt` |
 | 继电器反馈、表盖、按键 | `gpio_dt_spec` + `gpio_pin_get_dt` |
@@ -77,21 +110,21 @@ devicetree 只描述板级连接。
 };
 ```
 
-board backend 只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成头。domain、application 和协议适配器不 include Zephyr 头，也不出现 `CONFIG_*` 平台宏。
+Zephyr board 实现只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成头。domain、application 和协议适配器不 include Zephyr 头。
 
-自定义器件也走同一规则。RN8209 计量前端可以用 Zephyr 驱动模型注册成设备，ESAM 也可以作为 SPI 或 I2C 客户端设备。上层只依赖 `meter_frontend` 和 `security` 端口，不直接拿 `struct device *`。如果器件只是板级粘连逻辑，也可以留在 board backend 里，不强行做成 Zephyr 驱动。
+自定义器件也走同一规则。RN8209 计量前端可以用 Zephyr 驱动模型注册成设备，ESAM 也可以作为 SPI 或 I2C 客户端设备。上层只依赖 `meter_frontend` 和 `security` 端口，不直接拿 `struct device *`。如果器件只是板级粘连逻辑，也可以留在 board 实现里，不强行做成 Zephyr 驱动。
 
-## 4. RTOS adapter
+## 5. RTOS adapter
 
-现有 `nd_bus`、`nd_channel` 和领域代码不依赖具体调度器。RTOS 差异收在 `infra/rtos/<rtos>/`。
+RTOS 差异也放在构建期选择。`infra/rtos/<rtos>/` 提供同一组 `nd_rtos_*` 函数，链接时只取一个实现。不需要运行期函数表。
 
-建议的抽象面。
+建议的接口面。
 
 - `nd_thread_create`、`nd_thread_sleep`。
 - `nd_timer_start/stop`，回调在系统节拍上下文。
 - `nd_mutex_lock/unlock`。
 - `nd_msgq_send/recv`，容量由调用方提供。
-- `nd_work_submit`，用于把中断上下文的工作推到线程上下文。
+- `nd_work_submit`，把中断上下文的工作推到线程上下文。
 
 实现。
 
@@ -99,9 +132,9 @@ board backend 只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成头。d
 - `infra/rtos/zephyr`：映射到 `k_thread`、`k_timer`、`k_mutex`、`k_msgq`、`k_work_delayable`。
 - `infra/rtos/freertos`：后续按同样接口补。
 
-中断里只做投递，不在中断里跑领域逻辑。现有 `send_mesg` 的路径也要按这个规则收口。
+中断里只做投递，不在中断里跑领域逻辑。
 
-## 5. 构建与产品选择
+## 6. 构建与产品选择
 
 `products/<product>/product.yaml` 增加平台选择，只做描述，不写实现。
 
@@ -127,34 +160,35 @@ targets/<product>/zephyr/
 
 - Zephyr 工程用 `find_package(Zephyr)` 和 `zephyr_library()` 组织组件。
 - 一份产品可以同时保留 IAR 和 Zephyr 构建，业务源码共用。
-- host 测试只编译 domain、application 和纯 infra，绑定假 board 和假 RTOS。
-- Zephyr 侧关闭堆，或把堆留给外部模块；核心路径只用调用方提供的静态内存。
+- host 测试只编译 domain、application 和纯 infra，链接假 board 实现和假 RTOS 实现。
+- Zephyr 侧关闭堆，或把堆留给外部模块。核心路径只用调用方提供的静态内存。
 
-## 6. 迁移顺序
+## 7. 迁移顺序
 
-1. 把 `board_io.h` 拆成 `board_services` 接口和 stategrid backend。应用和 target 只 include 接口。
-2. 把 IIC、SPI、UART 的线级操作移出 board services，放进 board 驱动私有头。
-3. 定义 RTOS adapter，先做 baremetal 实现，包住现有 `nidavellir`。
-4. 为 STM32 或 nRF 这类 Zephyr 支持的板子做最小 Zephyr 骨架，只点亮背光和跑秒节拍，先证明组合根和 board backend 能替换。
+1. 保持 `board_io` 的 board 专用身份，不拆通用 board 接口。把 IIC、SPI、UART 的线级函数从公开头移到 board 驱动私有头。
+2. 给应用和领域需要的共享能力补消费者端口，target 直接调用 board 函数实现这些端口。
+3. 定义 `nd_rtos_*` 接口，先做 baremetal 实现，包住现有 `nidavellir`。
+4. 为一块 Zephyr 支持的板做最小 board 实现和产品骨架，只跑背光和秒节拍，证明构建期替换可行。
 5. 把 UART、I2C、SPI、ADC 驱动逐个换成 Zephyr 设备实现。
-6. 增加 host 假 board 和假 RTOS，给 board services 和 RTOS adapter 补主机测试。
+6. 增加主机假 board 和假 RTOS 实现，给应用端口和 RTOS adapter 补测试。
 7. 最后迁移协议组件和存储，保持持久化字节布局不变。
 
-## 7. 验收标准
+## 8. 验收标准
 
-- 新增一个 board 只新增 `infra/board/<board>`、devicetree overlay 和 target 绑定，不改 domain、application 和 board services 接口。
-- 新增一个 SoC 只新增 `infra/soc/<soc>` 和该 SoC 的 board backend，不改上层。
-- 新增一个 RTOS 只新增 `infra/rtos/<rtos>`，不改 domain、application 和协议适配器。
-- domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`infra/board`、`infra/rtos` 或 `targets`。
+- 不存在运行期 board 函数表，也不存在全局 board 绑定。
+- 当前每个 target 链接一份 board 实现。新增 board 只新增 `infra/board/<board>`、board 实现和 target 绑定，不改 domain 和 application。board 源文件可以在多个产品间复用，但每个产品显式选择自己的实现。
+- 新增 SoC 只新增 `infra/soc/<soc>` 和该 SoC 的 board 实现，不改上层。
+- 新增 RTOS 只新增 `infra/rtos/<rtos>`，不改 domain、application 和协议适配器。
+- domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`infra/board`、`infra/rtos` 或 `targets`，也没有 `CONFIG_*` 平台宏。
+- Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、RTOS 实现和构建文件。
 - host 测试可以在没有板子和 RTOS 的情况下运行全部业务规则。
 - 旧持久化切片、事件记录和冻结记录的字节回归测试持续通过。
 
-## 8. 当前差距
+## 9. 当前差距
 
-- `board_io` 还是 stategrid 专用实现，直接操作寄存器，没有 `nd_board_ops` 绑定。
-- IIC、SPI、UART 的线级函数和语义服务混在同一个头文件里。
+- `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
+- `board_io.h` 仍暴露 IIC、SPI、UART 线级函数，下一步移到 board 驱动私有头。
+- application 和 domain 里还有 legacy 代码直接调用 `board_io` 函数，离开 staging 前要改成端口。
 - `nidavellir` 仍是实际调度器，`infra/rtos/baremetal` 还不存在。
-- 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board backend。
-- 还没有 board services 和 RTOS adapter 的主机假实现。
-
-这些差距不会阻塞当前固件，但下一次换板或接 Zephyr 前必须先完成第 1 到第 4 步。
+- 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。
+- 还没有主机假 board 和假 RTOS 实现。

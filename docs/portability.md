@@ -184,13 +184,13 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - `infra/board/meter_status.h` 声明 board 和 security 需要的表类型、计量芯片故障和 ESAM 电源状态，target 的 `meter_status_adapter.c` 在旧控制块上实现。`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c` 不再直接读写这些字段。
 - `infra/security/esam/esam_status.h` 声明 ESAM 芯片异常、密钥、认证开关、表号和认证超时状态，target 的 `esam_status_adapter.c` 负责映射和保存。`fr_698_esam.c` 不再直接访问旧控制块。
 - `infra/board/meter_config.h` 固定表类型、计量校准和自热补偿参数 ID。`infra/` 目录已经不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 也不再 include `cpu_surport.h`。
-- `infra/board/stategrid_meter/board_io.{h,c}` 提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键、RS485 方向、EEPROM/IIC、SPI Flash、RN8209、ESAM 以及 ADC/UART 通道的语义接口。application、domain legacy、target、SoC 和所有 board 驱动都通过该接口访问引脚。原 `pin_function_def.h` 已删除，只有 `board_io.c` 直接接触 GPIO 寄存器。当前 `board_io` 是 stategrid backend，不是通用接口，下一步按 `docs/device-model.md` 拆成 board services 和具体 board 实现。
+- `infra/board/stategrid_meter/board_io.{h,c}` 提供背光、PLC 事件、继电器 LED 和反馈、表盖、按键、RS485 方向、EEPROM/IIC、SPI Flash、RN8209、ESAM 以及 ADC/UART 通道的语义接口。application、domain legacy、target、SoC 和所有 board 驱动都通过该接口访问引脚。原 `pin_function_def.h` 已删除，只有 `board_io.c` 直接接触 GPIO 寄存器。`board_io` 是 stategrid 专用实现，不计划抽通用 board 接口。按 `docs/device-model.md`，board 在构建期选定，组合根直接调用具体 board 函数。
 
 ## 9. 迁移顺序
 
 1. 把 `application/adapters/dl698` 从 `nidavellir.h` 伞头解耦，改成显式包含领域和端口头。
 2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 `infra/board/stategrid_meter/`，由 board 端口暴露语义。~~ 引脚头已删除，所有外设和 board 驱动都走 `board_io`，寄存器访问只在 `board_io.c`。
-3. 按 `docs/device-model.md` 把 `board_io` 拆成通用 board services、stategrid backend 和私有 pin 层。IIC、SPI、UART 线级操作移出语义接口。
+3. 保持 `board_io` 的 stategrid 专用定位，把 IIC、SPI、UART 线级操作移到 board 驱动私有头。应用和领域需要的共享能力通过消费者端口进入。
 4. 把 `infra/kernel` 里依赖 target 的部分收口到 `infra/rtos/baremetal`，并定义 RTOS adapter。
 5. 建立最小 Zephyr 组合根和一块 Zephyr 支持板的 overlay，只跑背光和秒节拍，先证明 board backend 和 RTOS adapter 能替换。
 6. 把 `infra/soc/v85xxp` 的启动、寄存器、厂商库和 SoC 外设整理成可替换目录。
@@ -201,7 +201,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 验收标准：
 
 - domain 和 application 的 include 图里没有 `infra/soc`、`infra/board`、`infra/rtos`、`targets`，也没有 Zephyr、devicetree 或 `CONFIG_*` 平台宏。
-- 新增一个 SoC 只新增 `infra/soc/<soc>` 和 target，不改 domain、application 和 board services。
+- 新增一个 SoC 只新增 `infra/soc/<soc>` 和对应 board 实现，不改 domain 和 application。
 - 新增一个 board 只新增 `infra/board/<board>`、devicetree overlay 和 target 配置，不改 SoC 和上层。
 - 新增一个 RTOS 只新增 `infra/rtos/<rtos>`，不改 domain、application 和协议适配器。
 - Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board backend、RTOS adapter 和构建文件。

@@ -344,10 +344,14 @@ Cross-cutting:
   decision; no billing handler in the current firmware)
 
 ## Portability design record
-- `docs/device-model.md` records the board services, board backend and RTOS
-  adapter seams. `board_io` is the current stategrid backend, not the portable
-  interface. Zephyr mapping uses `gpio_dt_spec` and Zephyr devices inside the
-  board backend; domain/application never see Zephyr or devicetree headers.
+- `docs/device-model.md` records the build-time board and RTOS selection. The
+  current product line assumes one board per product, so there is no runtime
+  board vtable and no global board binding. The assumption is not permanent;
+  shared communication boards and board revisions keep the board implementation
+  reusable but still selected per target. The composition root calls board
+  functions directly. Zephyr mapping uses `gpio_dt_spec` and Zephyr devices
+  inside the board implementation; domain/application never see Zephyr or
+  devicetree headers.
 
 ## Remaining
 - Replace `application/apps`, `application/adapters` and `application/upgrade`
@@ -357,13 +361,14 @@ Cross-cutting:
   compatibility wrapper and onto the focused kernel headers.
 - Reduce `kernel_core.h` to an explicit include list used only by legacy code,
   or remove it once the last app includes the focused headers directly.
-- Split `board_io` into generic board services, a stategrid backend and a
-  private pin layer. Move IIC/SPI/UART line operations out of the semantic API.
+- Keep `board_io` board-specific. Move IIC/SPI/UART line operations out of
+  its public header and into board-driver private headers. Add consumer ports
+  for shared application/domain capabilities and bind them in the target.
 - Add `infra/rtos/baremetal` around the current nidavellir scheduler and a
   Zephyr RTOS adapter. Add a minimal Zephyr product skeleton and devicetree
   overlay to prove board and RTOS replacement.
-- Add host fakes for board services and the RTOS adapter so business tests do
-  not need hardware or a real scheduler.
+- Add a fake board implementation and a fake RTOS implementation so business
+  tests do not need hardware or a real scheduler.
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
