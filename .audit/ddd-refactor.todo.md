@@ -167,6 +167,10 @@ Cross-cutting:
       `infra/board/relay_config.h` and `infra/kernel/key_config.h`. 44
       application/target callers now include `applications.h` explicitly.
       137/137 compile and link.
+- [x] Unit 9d: Record group moved out of `applications.h` into
+      `domain/events/legacy/gs_record.h`: the three record structs, two enums
+      and 13 record prototypes. `gs_record.h` is now self-contained with
+      stdint and forward declarations. Umbrella 282 -> 213 lines.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

@@ -190,12 +190,13 @@ infra 实现这些端口。target 在组合根里注入。
 19. 需量应用层：`application/metering/demand_registry.c` 用固定数组持有多路需量对象、功率来源和输出 OAD，替代旧 `demand.c` 的链表和 malloc 接线。4 个主机测试。旧 `demand.c` 仅作为 staging 参考保留。
 20. `applications.h` 第一次拆分：35 个函数声明移到 metering、tariff、load control、freeze、events、display 六个上下文头文件；单体 `mbase_control_block_t` 移到 `nidavellir/include/kernel/legacy_control_block.h`。伞头从 708 行降到 282 行，`tools/legacy_probe.c` 的持久化偏移不变。
 21. 内核解耦：`nidavellir.h` 不再 include `applications.h`。资源块 ID、设备枚举、继电器反馈阈值和按键延时宏移到 `infra/kernel/resource_blocks.h`、`infra/board/relay_config.h`、`infra/kernel/key_config.h`。44 个 application/target 调用方改为显式 include `applications.h`，137/137 编译链接通过。
+22. 记录组迁移：`applications.h` 里的记录结构体、枚举和 13 个函数声明移到 `domain/events/legacy/gs_record.h`，头文件补齐 `stdint.h` 和前置声明。伞头从 282 行降到 213 行。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续收尾 `applications.h`：内核 `nidavellir.h` 已经不再 include 它，但 44 个 application/target 调用方改为显式 include。下一步把剩余的记录/协议/显示声明迁到各自上下文，再删除伞头。
+1. 继续收尾 `applications.h`：记录组已经迁到 `gs_record.h`。下一步把协议/ESAM 组迁到 `application/adapters` 和 `infra/security`，把板级/显示组迁到对应头，然后删除伞头。
 2. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。

@@ -12,6 +12,7 @@
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "domain/events/legacy/events_applications.h"
 #include "application/apps/display_applications.h"
+#include "domain/events/legacy/gs_record.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/kernel/key_config.h"
 #include "infra/board/relay_config.h"
@@ -114,63 +115,6 @@ extern const struct dev_info_t nor_flash_dev;
 
 
 
-// GS-----start
-struct record_storage_id_info_t
-{
-    uint32_t save_index;    // 记录存储地址
-    uint32_t sequence_index;// 序号存储地址
-    uint32_t capture_index; // 关联对象存储地址
-    uint32_t period_index;  // 周期存储地址
-    uint32_t depth_index;   // 深度存储地址
-    uint16_t capture_len;   // 关联对象存储长度
-    uint16_t period_len;    // 周期存储长度
-    uint16_t depth_len;     // 深度存储长度
-    uint32_t rpt_flag;      // 上报标识
-    uint32_t rpt_mode;      // 上报方式
-    uint32_t *acc_time;     // 事件累计时间   使用前需判断是否位null
-    const uint32_t *record_head;  // 记录头
-};
-
-enum package_type_645 //
-{
-    PACKAGE645_NORMAL = 0,   //事件&结算&冻结  不打包的
-    PACKAGE645_FREEZE,      //冻结   //AA打包
-    PACKAGE645_LOAD,        //负荷
-};
-
-
-
-struct record_storage_645_id_info_t
-{
-    struct record_storage_id_info_t id_info;
-    uint32_t oad698;
-    uint8_t package_type;// package_type:  0  表示事件;  1   冻结;  2 负荷记录
-    uint8_t package_num; // package_type为1时,package_num表示AA打包个数。
-                         // package_type为其他时，package_num表示是否支持块内单个数据项抄读等信息，  0，不支持，1:支持 且 子项id从1开始。  0xFF:支持,子项id从0开始
-    uint8_t mark_para;  //模式字
-    uint8_t mark_bit;   //类/通道 如负荷记录   0-5类
-    const uint32_t *rd_645obj;  //关联对象 //首字节个数
-    const uint16_t *rd_645obj_len;     //关联对象数据内容长度，首字节总长           
-    const uint16_t *rd_645obj_package_len;   //冻结AA打包长度，   BIT15: 长度变长      BIT14:单相不支持
-};
-
-
-enum format_conversion_mode // record_change_format
-{
-    RFC_WRITE,           //存储写入转换
-    RFC_READ,            //协议读出转换
-    RFC_GET_ORIGINAL_LEN,//获取原协议格式len
-    RFC_GET_STORE_LEN,   //获取存储格式len
-};
-
-struct format_conversion_t
-{
-    uint32_t oad;
-    uint16_t original_len; // ffff 由format_fun处理  按照tag格式解析        或  特殊处理    
-    uint16_t store_len;    // ffff 由format_fun处理     按照tag格式解析        或  特殊处理 
-    int (*format_fun)(struct instance_t* instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc);
-};
-
 
 #define     MaxSeasonNum    		14
 #define 	MaxTouNum     			14
@@ -185,10 +129,6 @@ struct format_conversion_t
 #define		F_TOUFeeChangeTm    0x04
 #define		F_ChangeTmOn        0x08
 
-//relay
-
-//key
-
 #define     MAX_VOLTAGE     4000 //400.0v
 #define     MIN_VOLTAGE     500 //50.0v
 #define     UN_VOLTAGE      2200 //220.0v
@@ -200,19 +140,11 @@ struct format_conversion_t
 #define     AS_P       11000
 
 
-extern int get_record_id_info(struct instance_t* instance, uint32_t oad, struct record_storage_id_info_t* info);
-extern int record_change_format(struct instance_t* instance, uint8_t *des,  uint8_t* src, uint32_t oad_req,uint32_t oad_src, enum format_conversion_mode mode);
-extern int clr_record(struct instance_t* instance, uint32_t oad);
-extern int para_init(struct instance_t* instance );
-extern int sync_data_record(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
 //GS----end
 
 
 
 
-extern int period_check1(uint16_t oi, uint16_t* capture_period);
-extern int period_check2(uint8_t scheme, uint16_t period, uint8_t* period_buf);
-extern uint8_t capture_check(uint32_t oad, uint8_t* oad_buf);
 
 extern int check_metertype_OI_valid(struct instance_t* instance, uint16_t OI);
 
@@ -247,13 +179,8 @@ extern uint16_t software_esam_check(struct instance_t* instance, uint8_t *key, u
 extern int esam_key_updata(struct instance_t* instance, uint8_t *buf, uint16_t len);
 extern uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index);
 
-extern int modify_capture_clr_pro(struct instance_t* instance, uint32_t oad);
 extern int fr_set_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t* buf, uint8_t mode);
-extern int meter_clr(struct instance_t* instance);
-extern void meteric_para_clr(struct instance_t* instance, uint8_t *p_rx);
-extern int event_clear_omd_add(struct instance_t* instance, uint32_t omd, uint16_t chn);
 extern int get_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t* buf, uint8_t mode);
-extern int MeterWr_obj_list_add(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg, uint32_t oad, uint8_t tag);
 extern void fr_dl698_power_on(struct instance_t* instance,  struct pipeline_t* pipeline);
 extern void fr_dl698_sec_task(struct instance_t* instance,  struct pipeline_t* pipeline);
 //extern int GET_record_sel_9(struct instance_t* instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info,  void *ctx);
