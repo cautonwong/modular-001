@@ -186,16 +186,16 @@ infra 实现这些端口。target 在组合根里注入。
 15. 负荷控制已迁移：`targets/stategrid_meter/relay_control_adapter.c` 把旧控制块、继电器输出、LED、事件和 645 上报桥接到 `load_control_state_t`；`do_relay`/`relay_led_ctl` 已接入，`Relay_Sec_Task` 已删除。
 16. 计量能量已迁移：`targets/stategrid_meter/metering_energy_adapter.c` 在旧电能数组和 `metering_state_t` 之间导入导出；`Energy_Meter`、停电刷新、清零、设置和两个 int64 取数函数已改用聚合。电能账本现在在零脉冲调用时也会进位，组合取数先合并原始整数和脉冲再换算，与旧公式一致。
 17. 死文件核查：10 个文件都不在 IAR 工程且无编译引用。删除了 7 个重复或未使用文件，保留 `demand.c` 和两个 bill 文件等产品范围确认。`application/meterbase` 暂存目录已清空。
+18. 用户确认保留需量和月/阶梯结算。三处文件留在 staging，当前固件没有接线：`get_1_Demand.c` 返回 `OBJECT_NOT_EXIST`，也没有账单处理函数调用两个 bill 文件。恢复功能时先迁进对应限界上下文。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 处理死文件。清单见第 9 节。
-2. 把 `nidavellir/include` 的公共头归入各层，删除旧伞头 `applications.h`。
-3. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
-4. 清理根目录失效的 solution 文件。
-5. 确认需量功能是否要恢复；旧 `demand.c` 不在 IAR 工程里。
+1. 处理 `nidavellir/include` 的公共头，逐步删除旧伞头 `applications.h`。
+2. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
+3. 清理根目录失效的 solution 文件。
+4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
 
 ## 8. 已知问题与风险
 
@@ -226,12 +226,12 @@ infra 实现这些端口。target 在组合根里注入。
 - `application/meterbase/unbuilt/tasklet.c`（重复 `infra/kernel/tasklet.c`）
 - `application/meterbase/unbuilt/meterbase.h`
 
-仍保留，等确认产品范围：
+仍保留，2026-11-10 用户确认保留：
 
-- `domain/metering/legacy/demand.c`：需量检测的旧实现。新 `domain/metering/demand` 覆盖滑差模型，但旧文件里的多需量对象和 OAD 动作映射还没有应用层替代。
-- `domain/tariff/legacy/gs_month_bill.c`、`gs_step_bill.c`：月结算和阶梯结算的旧实现，新费率上下文还没有对应模型。
+- `domain/metering/legacy/demand.c`：需量检测的旧实现。当前固件没有启用需量，`get_1_Demand.c` 直接返回 `OBJECT_NOT_EXIST`，也没有任何调用方创建需量对象。保留作未来范围的参考。
+- `domain/tariff/legacy/gs_month_bill.c`、`gs_step_bill.c`：月结算和阶梯结算的旧实现。当前固件没有接这两个文件，保留作未来范围的参考。
 
-删除这三个之前，先把要保留的行为迁到对应限界上下文，或者确认这些功能不在产品范围内。
+恢复这些功能时，先把行为迁进 `domain/metering/demand` 和 `domain/tariff`，再删除 staging 文件；不要直接把它们重新编进 IAR 工程。
 
 ## 10. 新会话启动清单
 

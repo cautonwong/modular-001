@@ -155,18 +155,18 @@ Cross-cutting:
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
-- domain/metering/legacy: demand.c (unique multi-demand action wiring)
-- domain/tariff/legacy: gs_month_bill.c, gs_step_bill.c (billing logic)
+- domain/metering/legacy: demand.c (kept by user decision; demand is not wired
+  in the current firmware, get_1_Demand returns OBJECT_NOT_EXIST)
+- domain/tariff/legacy: gs_month_bill.c, gs_step_bill.c (kept by user
+  decision; no billing handler in the current firmware)
 
 ## Remaining
-- Decide whether demand and month/step billing are in product scope. Port the
-  behavior into `domain/metering/demand` and `domain/tariff`, or delete the
-  three files.
-- Migrate the remaining legacy callers, then delete forwarder headers and
-  `applications.h`.
-- Move `nidavellir/include` public headers into their layers.
+- Move `nidavellir/include` public headers into their layers and remove the
+  `applications.h` umbrella.
 - Replace `application/apps` and `application/adapters` staging with real
   adapters over the domain.
+- When demand or billing is scheduled, port the legacy behavior into
+  `domain/metering/demand` and `domain/tariff` before enabling it.
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,
       tariff, arena, byte store and parameter store + host integration tests
 - [ ] Unit 9: delete legacy surfaces (`applications.h`, `port.h` field macros, monolith)
@@ -176,10 +176,9 @@ Cross-cutting:
   through headers and calls. `gs_record.h` is a cross-package declaration hub.
 - Many domain files are in no MSVC project (energy.c, display.c, relay_control.c,
   touFee.c). IAR VG_DTZY.ewp is the build that actually compiles meterbase.
-- `demand_list` is dereferenced but never declared. `iv_data.c:166` calls `mallos`.
-  `iv_data.c:234` has a full-width comma.
+- `demand_list` is dereferenced but never declared. `demand.c` is the only
+  remaining raw-malloc user in the metering staging area.
 - crypto has 57 .c files and zero .h, plus a missing `inc/` directory. Not compilable.
-- No `free` anywhere in meterbase. Raw malloc only in `demand.c` and `iv_data.c`.
 
 ## Unit 2 record
 - `domain/metering/energy.{h,c}`: pure energy book. No allocation, no globals.
