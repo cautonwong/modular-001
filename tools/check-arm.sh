@@ -14,7 +14,6 @@ skipped=(
     "$root/domain/load_control/legacy"
     "$root/domain/display/legacy"
     "$root/application/apps"
-    "$root/application/meterbase"
     "$root/application/upgrade"
     "$root/application/adapters"
 )

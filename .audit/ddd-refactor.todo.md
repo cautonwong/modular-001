@@ -147,24 +147,26 @@ Cross-cutting:
       combined read sums raw components before converting, matching legacy.
       `metering_configure` keeps meter constant, cal word and save step live.
       IAR project compiles 137 sources.
+- [x] Unit 9a: Dead-file audit. All ten candidates are outside the IAR project
+      and have no compiled include or symbol reference. Deleted seven pure
+      duplicates or unused files; kept demand.c and the two bill files because
+      they hold behavior the new contexts do not model yet. Removed the
+      `application/meterbase` staging entries from both check skip lists.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
-- domain/metering/legacy: demand.c, "electrical measurement.c", iv/iv_data.c
-- domain/tariff/legacy: gs_month_bill.c, gs_step_bill.c
-- domain/display/legacy: display.c
-- application/meterbase/unbuilt: factory.c, parainit.c, tasklet.c, meterbase.h
+- domain/metering/legacy: demand.c (unique multi-demand action wiring)
+- domain/tariff/legacy: gs_month_bill.c, gs_step_bill.c (billing logic)
 
 ## Remaining
-- Split `domain/meterbase` into metering, tariff, events, freeze, display,
-  load_control and delete the staging entries from the check skip lists.
-- Migrate legacy callers onto the new aggregates, then delete forwarder headers
-  and `applications.h`.
+- Decide whether demand and month/step billing are in product scope. Port the
+  behavior into `domain/metering/demand` and `domain/tariff`, or delete the
+  three files.
+- Migrate the remaining legacy callers, then delete forwarder headers and
+  `applications.h`.
 - Move `nidavellir/include` public headers into their layers.
 - Replace `application/apps` and `application/adapters` staging with real
   adapters over the domain.
-- Link step for the ARM baseline (object compile is green, linking not yet set
-  up).
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,
       tariff, arena, byte store and parameter store + host integration tests
 - [ ] Unit 9: delete legacy surfaces (`applications.h`, `port.h` field macros, monolith)

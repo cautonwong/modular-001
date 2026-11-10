@@ -52,7 +52,6 @@ application/   应用层
   adapters/    dl698, dl645, dlms (staging)
   apps/        legacy applications (staging)
   upgrade/     legacy upgrade (staging)
-  meterbase/   unbuilt legacy application files
 infra/         基础设施层
   kernel/      fifo, list, bitarithm, runtime
   memory/      arena, byte_store, parameter_store
@@ -164,7 +163,6 @@ infra 实现这些端口。target 在组合根里注入。
 - `application/apps`
 - `application/adapters`
 - `application/upgrade`
-- `application/meterbase`
 
 跳过名单在 `tools/check_layers.py` 的 `STAGING` 和 `tools/check-arm.sh` 的 `skipped` 里。
 每迁移完一个目录，就从名单里删掉。
@@ -187,6 +185,7 @@ infra 实现这些端口。target 在组合根里注入。
 14. 费率查找已迁移：`targets/stategrid_meter/tariff_lookup.c` 通过 `nd_tariff_table_t` 选择日表和费率，`tariff_lookup_eeprom.c` 提供 EEPROM 参数存储；`GetFeeTab`/`GetTOUFee` 已接入，旧 `FeeTable_CmpFind` 已删除。
 15. 负荷控制已迁移：`targets/stategrid_meter/relay_control_adapter.c` 把旧控制块、继电器输出、LED、事件和 645 上报桥接到 `load_control_state_t`；`do_relay`/`relay_led_ctl` 已接入，`Relay_Sec_Task` 已删除。
 16. 计量能量已迁移：`targets/stategrid_meter/metering_energy_adapter.c` 在旧电能数组和 `metering_state_t` 之间导入导出；`Energy_Meter`、停电刷新、清零、设置和两个 int64 取数函数已改用聚合。电能账本现在在零脉冲调用时也会进位，组合取数先合并原始整数和脉冲再换算，与旧公式一致。
+17. 死文件核查：10 个文件都不在 IAR 工程且无编译引用。删除了 7 个重复或未使用文件，保留 `demand.c` 和两个 bill 文件等产品范围确认。`application/meterbase` 暂存目录已清空。
 
 ## 7. 未完成与下一步
 
@@ -202,14 +201,11 @@ infra 实现这些端口。target 在组合根里注入。
 
 1. 旧代码质量低，已知缺陷：
    - `demand.c` 滑差寄存器从不写入，平均值指针类型错误。
-   - `electrical measurement.c` 与 `electrical_measurement.c` 是重复文件，前者未编译。
-   - `display.c` 使用文件级 `struct instance_t*` 全局变量，多实例失效。
    - `resource.c` 的枚举定义在结构体使用之后，本身编不过。
    - `tasklet.c` 主体在 `#if 0` 里。
-   - `iv/iv_data.c` 有 `mallos` 拼写错误和全角逗号。
    - crypto 缺整个 `inc/` 目录。
 2. 旧注释多为 GBK 编码，改动时注意不要破坏编码。
-3. 部分文件名带空格，例如 `electrical measurement.c`、`gs_power_abnormal_event .c`，脚本和命令要加引号。
+3. 部分文件名带空格，例如 `gs_power_abnormal_event .c`，脚本和命令要加引号。
 4. MSVC `.vcxproj` 多数已失效，IAR `.ewp` 是当前可信构建。ARM GCC 基线是新验证手段。
 5. 已有整体重定位链接检查，但没有带链接脚本和启动文件的固件链接；中断向量表、IAR 运行时和段布局仍未验证。
 6. 持久化兼容是硬约束。任何改动旧结构体字段顺序的行为都要先跑 `tools/legacy_probe.c` 并更新静态断言。
@@ -220,20 +216,22 @@ infra 实现这些端口。target 在组合根里注入。
 
 ## 9. 死文件清单
 
-已确认不在 IAR 工程里，但暂时保留：
+2026-11-10 核查：10 个文件都不在 IAR 工程里，也没有任何编译源 include 或引用。已删除 7 个：
 
-- `domain/metering/legacy/demand.c`
-- `domain/metering/legacy/electrical measurement.c`
-- `domain/metering/legacy/iv/iv_data.c`
-- `domain/tariff/legacy/gs_month_bill.c`
-- `domain/tariff/legacy/gs_step_bill.c`
-- `domain/display/legacy/display.c`
+- `domain/metering/legacy/electrical measurement.c`（重复，正式版是 `electrical_measurement.c`）
+- `domain/metering/legacy/iv/iv_data.c`（重复 `baremetal_instance_entry`，本身含语法错误）
+- `domain/display/legacy/display.c`（被 `application/apps/display.c` 取代）
 - `application/meterbase/unbuilt/factory.c`
 - `application/meterbase/unbuilt/parainit.c`
-- `application/meterbase/unbuilt/tasklet.c`
+- `application/meterbase/unbuilt/tasklet.c`（重复 `infra/kernel/tasklet.c`）
 - `application/meterbase/unbuilt/meterbase.h`
 
-删除前先确认没有外部引用。用户对删除死文件尚未表态。
+仍保留，等确认产品范围：
+
+- `domain/metering/legacy/demand.c`：需量检测的旧实现。新 `domain/metering/demand` 覆盖滑差模型，但旧文件里的多需量对象和 OAD 动作映射还没有应用层替代。
+- `domain/tariff/legacy/gs_month_bill.c`、`gs_step_bill.c`：月结算和阶梯结算的旧实现，新费率上下文还没有对应模型。
+
+删除这三个之前，先把要保留的行为迁到对应限界上下文，或者确认这些功能不在产品范围内。
 
 ## 10. 新会话启动清单
 
