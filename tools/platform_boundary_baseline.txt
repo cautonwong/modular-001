@@ -1,8 +1,4 @@
 # Known platform-boundary debt. Remove entries as they are migrated.
-application/adapters/dl645/fr_645.c kernel/instance.h
-application/adapters/dl645/fr_645.c kernel/legacy_control_block.h
-application/adapters/dl645/fr_645.c kernel/pids.h
-application/adapters/dl645/fr_645_context.h kernel/fifo.h
 application/adapters/dl698/fr_698.c kernel/instance.h
 application/adapters/dl698/fr_698_action.c kernel/instance.h
 application/adapters/dl698/fr_698_comm.c kernel/instance.h

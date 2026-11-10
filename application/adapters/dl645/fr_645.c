@@ -1,6 +1,11 @@
-#include "kernel/instance.h"
-#include "kernel/pids.h"
 #include "type_def.h"
+#include <stdbool.h>
+
+#ifndef n_assert
+#define n_assert(x) ((void)0)
+#endif
+#include "application/adapters/dl645/fr_645_env.h"
+#include "infra/kernel/fifo.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
 #include "645id_table.h"
@@ -8,7 +13,15 @@
 #include "utils.h"
 #include "application/adapters/dl645/ctl_other.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
+struct instance_t;
+struct pipeline_t;
+#define FR_645_PID_MSTA 12
+#define FR_645_PID_RX_698 14
+#define FR_645_PID_TX_698 15
+#define FR_645_PID_PLC_RX 24
+#define FR_645_PID_PLC_TX 25
+#define FR_645_PID_IR_RX 26
+#define FR_645_PID_4852_RX 28
 #define FR_645_CHL_IR 0
 #define FR_645_CHL_RS485_1 1
 #define FR_645_CHL_PLC 2
@@ -27,6 +40,79 @@ extern signed char Comm_Write(struct instance_t* instance, uint8_t *p_rx, uint8_
 extern int8_t safe_Authen03_645(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);
 extern int8_t dlt645_image_transfer(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);
 extern int8_t dlt645_image_read(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);
+
+static uint16_t fr645_fifo_used(const fr_645_fifo_t *fifo)
+{
+    uint16_t rd = fifo->rd;
+    uint16_t wr = fifo->wr;
+    uint16_t size = fifo->buf_size;
+
+    return wr < rd ? (uint16_t)((size - rd) + wr) : (uint16_t)(wr - rd);
+}
+
+static void fr645_fifo_init(fr_645_fifo_t *fifo, const void *buffer,
+                            uint16_t size)
+{
+    fifo->buf_ptr = (uint8_t *)buffer;
+    fifo->rd = 0;
+    fifo->wr = 0;
+    fifo->buf_size = size;
+}
+
+static void fr645_fifo_update_rd(fr_645_fifo_t *fifo, uint16_t len,
+                                 uint8_t forward)
+{
+    uint16_t rd = fifo->rd;
+
+    if (forward)
+    {
+        rd = (uint16_t)(rd + len);
+        if (rd >= fifo->buf_size)
+        {
+            rd = (uint16_t)(rd - fifo->buf_size);
+        }
+    }
+    else if (rd >= len)
+    {
+        rd = (uint16_t)(rd - len);
+    }
+    else
+    {
+        rd = (uint16_t)(fifo->buf_size - len - rd);
+    }
+    fifo->rd = rd;
+}
+
+static uint16_t fr645_fifo_pop_data(fr_645_fifo_t *fifo, uint16_t len,
+                                    int (*callback)(void *, uint8_t *),
+                                    void *ctx)
+{
+    uint16_t rd = fifo->rd;
+    uint16_t left;
+    uint16_t copied = 0;
+
+    if (fr645_fifo_used(fifo) < len)
+    {
+        return 0;
+    }
+    left = len;
+    while (left > 0)
+    {
+        if (callback != NULL)
+        {
+            callback(ctx, fifo->buf_ptr + rd);
+        }
+        copied++;
+        left--;
+        if (++rd >= fifo->buf_size)
+        {
+            rd = 0;
+        }
+    }
+    fifo->rd = rd;
+    return copied;
+}
+
 int __update_cs(void* pctx, uint8_t* byte)
 {
     struct context_645_t* ctx = pctx;
@@ -46,8 +132,8 @@ int __update_scrambler_and_cs(void* pctx, uint8_t* byte)
 int __pack_apdu_byte_645(void* pctx, uint8_t* byte)
 {
     struct pipeline_t* pipeline = pctx;
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline);
 
     append_byte(fifo, *byte, __update_scrambler_and_cs, ctx);
     return 0;
@@ -55,8 +141,8 @@ int __pack_apdu_byte_645(void* pctx, uint8_t* byte)
 
 int fr_pack_645_apdu(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    fifo_popData(&ctx->apdu, mesg->len, __pack_apdu_byte_645, pipeline);
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    fr645_fifo_pop_data(&ctx->apdu, mesg->len, __pack_apdu_byte_645, pipeline);
     return 1;
 }
 
@@ -132,7 +218,7 @@ int __matcher_645(void* pctx, uint8_t* b)
         }
         ctx->len = byte;
         ctx->min_len = byte + 12;
-        //if (ctx->min_len > fifoBuf_getUsed(pipeline->in_queue))
+        //if (ctx->min_len > fifoBuf_getUsed((struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline)))
         {
     //            return 2;//���Ȳ���  �´�����
         }
@@ -170,10 +256,10 @@ int __matcher_645(void* pctx, uint8_t* b)
 int fr_decode_645_11(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
 #if 0
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     int r = 0;
-    mesg->from = pipeline->id;
+    mesg->from = nd_fr645_pipeline_id(pipeline);
     mesg->to = sta_rx_from_msta;
     mesg->ctrl = 0x91;
     mesg->id = 0x00;//��ʱû��
@@ -221,14 +307,14 @@ int fr_decode_645_11(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_encode_645_11(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-//    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-//    struct fifo_t* fifo = pipeline->in_queue;
+//    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+//    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     //memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
-    uint8_t* p= instance->apdu_cache + sizeof(nd_dl645_msg_t);//���������ʼ
+    uint8_t* p= nd_fr645_apdu_cache(instance) + sizeof(nd_dl645_msg_t);//���������ʼ
     uint32_to_buf_lsb(mesg->id, p);
     if (mesg->len > 4)
     {
-        fifoBuf_getData(pipeline->in_queue, p + 4, mesg->len - 4);
+        fifoBuf_getData((struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline), p + 4, mesg->len - 4);
     }
 
     return 1;
@@ -236,15 +322,15 @@ int fr_encode_645_11(struct instance_t* instance, struct pipeline_t* pipeline, n
 int fr_decode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
 #if 0
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint8_t len = ctx->min_len - 12;
     uint8_t* p = instance->cache + sizeof(nd_dl645_msg_t);
     fifoBuf_getData(fifo, p, len);
     fifoBuf_getByte(fifo);
     fifoBuf_getByte(fifo);
 
-    if (pipeline->id == 10)
+    if (nd_fr645_pipeline_id(pipeline) == 10)
     {
         struct tm t;
         array_0_to_time(&t, p, len);
@@ -258,7 +344,7 @@ int fr_decode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, n
     {
         mesg->ctrl = 0x08;
         mesg->id = 0x00000001;
-        mesg->to = pid_msta;
+        mesg->to = FR_645_PID_MSTA;
         mesg->len = len + 4;
         mesg->payload = p;
         if ((ctx != NULL) && (ctx->forward != NULL)) { ctx->forward(instance, pipeline, mesg); }
@@ -270,14 +356,14 @@ int fr_decode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, n
 int fr_encode_645_86(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
 #if 0
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
     uint8_t* p = instance->cache + sizeof(nd_dl645_msg_t);//���������ʼ
     uint32_to_buf_lsb(mesg->id, p);
     if (mesg->len > 4)
     {
-        fifoBuf_getData(pipeline->in_queue, p + 4, mesg->len - 4);
+        fifoBuf_getData((struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline), p + 4, mesg->len - 4);
     }
     else
     {
@@ -291,10 +377,10 @@ int fr_encode_645_86(struct instance_t* instance, struct pipeline_t* pipeline, n
 int fr_decode_645_86(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
 #if 0
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint32_t id;
-    mesg->from = pipeline->id;
+    mesg->from = nd_fr645_pipeline_id(pipeline);
     mesg->ctrl = 0x06;
     mesg->len = 0;//������ĳ���
     memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
@@ -318,7 +404,7 @@ int fr_encode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, n
     memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
     uint8_t* p = instance->cache + sizeof(nd_dl645_msg_t);
     mesg->len -= 4;//�㲥��ʱ  û�����ֽ�ID
-    fifoBuf_getData(pipeline->in_queue, p, mesg->len);
+    fifoBuf_getData((struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline), p, mesg->len);
     return 1;
 }
 
@@ -327,16 +413,16 @@ int fr_encode_645_14(struct instance_t* instance, struct pipeline_t* pipeline, n
     memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
     uint8_t* p = instance->cache + sizeof(nd_dl645_msg_t);
     uint32_to_buf_lsb(mesg->id, p);
-    fifoBuf_getData(pipeline->in_queue, p + 4, mesg->len - 4);
+    fifoBuf_getData((struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline), p + 4, mesg->len - 4);
     return 1;
 }
 
 int fr_decode_645_14(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     int r = 0;
-    mesg->from = pipeline->id;
+    mesg->from = nd_fr645_pipeline_id(pipeline);
     mesg->to = sta_rx_from_msta;
     mesg->ctrl = 0x91;
     mesg->id = 0x00;
@@ -354,7 +440,7 @@ int fr_decode_645_14(struct instance_t* instance, struct pipeline_t* pipeline, n
         //4�ֽ�:FC0FC1FC2FC3 ����
         if (((instance->upgrade_info.info >> 7) == 1) &&
             instance->upgrade_info.pid != 0 &&
-            instance->upgrade_info.pid != pipeline->id)
+            instance->upgrade_info.pid != nd_fr645_pipeline_id(pipeline))
         {
             return 0;//���ͨ����������
         }
@@ -380,7 +466,7 @@ int fr_decode_645_14(struct instance_t* instance, struct pipeline_t* pipeline, n
 
         bit_set(seq, instance->upgrade_info.bits);
         instance->upgrade_info.info |= 1 << 7;//������
-        instance->upgrade_info.pid = pipeline->id;
+        instance->upgrade_info.pid = nd_fr645_pipeline_id(pipeline);
     }
     else if (id == 0x07fb0201)//�·�֤��
     {
@@ -402,8 +488,8 @@ int fr_decode_645_14(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_645_decode_91_from_meter(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint32_t id;
 
     uint8_t len = ctx->min_len - 12;//�յ���������ĳ���
@@ -413,7 +499,7 @@ int fr_645_decode_91_from_meter(struct instance_t* instance, struct pipeline_t* 
 
     fifoBuf_getByte(fifo); fifoBuf_getByte(fifo);
 
-    mesg->to = pid_msta;
+    mesg->to = FR_645_PID_MSTA;
     mesg->ctrl = 0x91;
     mesg->id = id;
     mesg->len = len + 4;
@@ -439,10 +525,10 @@ int fr_encode_645_13(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_decode_645_13(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     int r = 0;
-    mesg->from = pipeline->id;
+    mesg->from = nd_fr645_pipeline_id(pipeline);
     mesg->to = msta_rx_from_meter;
     mesg->ctrl = 0x93;
     mesg->id = 0x04000401;
@@ -459,10 +545,10 @@ int fr_decode_645_13(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_msta_decode_645_13(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     int r = 0;
-    mesg->from = pipeline->id;
+    mesg->from = nd_fr645_pipeline_id(pipeline);
     mesg->to = msta_tx_to_sta;
     mesg->ctrl = 0x93;
     mesg->id = 0x04000401;
@@ -480,14 +566,14 @@ int fr_msta_decode_645_13(struct instance_t* instance, struct pipeline_t* pipeli
 
 int fr_645_decode_93_from_meter(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
 
     uint8_t len = ctx->min_len - 12;//�յ���������ĳ���
     uint8_t* p = instance->cache + sizeof(nd_dl645_msg_t);//���������ʼ
     fifoBuf_getData(fifo, p, len);
     fifoBuf_getByte(fifo); fifoBuf_getByte(fifo);
-    mesg->to = pid_msta;
+    mesg->to = FR_645_PID_MSTA;
     mesg->ctrl = 0x93;
     mesg->id = 0x04000401;
     mesg->len = len + 4;
@@ -500,8 +586,8 @@ int fr_645_decode_93_from_meter(struct instance_t* instance, struct pipeline_t* 
 
 int fr_645_decode_91(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint32_t id;
 
     uint8_t len = ctx->min_len - 12;//�յ���������ĳ���
@@ -520,10 +606,8 @@ int fr_645_decode_91(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_pack_645_head(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->out_queue;
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline);
     ctx->cs = 0;
     ctx->tx_len = 0;
     uint8_t buf[6];
@@ -544,7 +628,7 @@ int fr_pack_645_head(struct instance_t* instance, struct pipeline_t* pipeline, n
     }
     else
     {
-        memcpy(buf, mbase_cb->tsa, 6);
+        memcpy(buf, nd_fr645_tsa(instance), 6);
         //memcpy(buf, &msta_context.addr, 6);
     }
     append_data(fifo, buf, 6, __update_cs, ctx);
@@ -554,8 +638,8 @@ int fr_pack_645_head(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_pack_645_data(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->out_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline);
     uint8_t len = mesg->len; 
 
     if ((ctx->segment_tx) && (ctx->segment_tx_no != 0)) //后续帧情况下 发帧序号
@@ -582,8 +666,8 @@ int fr_pack_645_data(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_pack_645_tail(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = pipeline->out_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline);
     fifoBuf_putByte(fifo, ctx->cs);
     fifoBuf_putByte(fifo, 0x16);
     ctx->tx_len += 2;
@@ -593,8 +677,8 @@ int fr_pack_645_tail(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_rx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* ififo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
 
     //uint8_t cs = fifoBuf_getByte(ififo);
     //n_assert(ctx->cs == cs);
@@ -610,17 +694,9 @@ int fr_rx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_d
 
 int fr_pack_645_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-//    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-//    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
-    struct mbase_control_block_t* mbase_cb;
-    
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    if(mbase_cb == NULL)
-    {
-        return -1;
-    }
-    
-    return 1;
+    (void)pipeline;
+    (void)mesg;
+    return nd_fr645_mbase_valid(instance) ? 1 : -1;
 }
 
 unsigned char Addr_9_9( unsigned char* Addr )
@@ -649,20 +725,18 @@ unsigned char Addr_A_A( unsigned char* Addr )
 unsigned char Cmp_MeterAddr( struct instance_t* instance, unsigned char* Addr, unsigned char mode )
 {
 	unsigned char i;
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     if( mode == 1 )
 	{
 		for( i=0;i<6;i++ )
 		{
 	    	if( *(Addr+5-i) == 0xAA )
-	    		*(Addr+5-i) = mbase_cb->tsa[5-i];
+	    		*(Addr+5-i) = nd_fr645_tsa(instance)[5-i];
 			else
 				break;
 		}
 	}
-	if( memcmp( Addr, mbase_cb->tsa, 6 ) == 0 )
+	if( memcmp( Addr, nd_fr645_tsa(instance), 6 ) == 0 )
 	{
 		return 0;
 	}
@@ -676,10 +750,7 @@ unsigned char Password_Check(struct instance_t* instance, unsigned char* Pass )
     uint32_t s_index = 0;
     uint8_t Buf[4]={0,};
 	
-    if(*Pass == 0x02)
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_02Password);
-    else if(*Pass == 0x04)
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_04Password);
+    s_index = nd_fr645_password_index(instance, *Pass);
     
     nd_get_index(instance, s_index, (uint8_t*)&Buf[0], 4);
     if( memcmp( Pass+1, Buf+1, 3 ) == 0 )
@@ -701,14 +772,13 @@ const uint32_t CODE dl645_ir_readable_id[] =
 //红外权限判断  
 unsigned char Dl645_IR_chl_Check(struct instance_t* instance, uint32_t id, uint8_t chl)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i;
     if(chl != FR_645_CHL_IR)
     {
         return true;
     }
 
-    if(((mbase_cb->metertype & FR_645_PASSWORD_EN) == 0) && (mbase_cb->infrared_auth_timeout == 0) && (mbase_cb->factor_mode == false))//红外通道必须在红外认证有效期间进行操作。
+    if(((*nd_fr645_metertype(instance) & FR_645_PASSWORD_EN) == 0) && (*nd_fr645_infrared_auth_timeout(instance) == 0) && (*nd_fr645_factor_mode(instance) == false))//红外通道必须在红外认证有效期间进行操作。
     {
         
         if (0x00000000 == (id & 0xFF0000FF))
@@ -739,37 +809,35 @@ unsigned char Dl645_IR_chl_Check(struct instance_t* instance, uint32_t id, uint8
 
 unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr )
 {
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-    if((mbase_cb->factor_mode == true ))
+    if((*nd_fr645_factor_mode(instance) == true ))
     {
         return 0; 
     }
     
-	if( (*Addr == 0x02) && (mbase_cb->Pass02Err_Cnt < 3) )
+	if( (*Addr == 0x02) && (*nd_fr645_pass02_err_cnt(instance) < 3) )
 	{
 		if( Password_Check( instance, Addr ) == 1 )
 		{
-			mbase_cb->Pass02Err_Cnt++;
+			(*nd_fr645_pass02_err_cnt(instance))++;
 			return 1;
 		}
 		else
 		{
-			mbase_cb->Pass02Err_Cnt = 0;
+			*nd_fr645_pass02_err_cnt(instance) = 0;
 			return 0;
 		}
 	}
-	else if( (*Addr == 0x04) && (mbase_cb->Pass04Err_Cnt < 3) )
+	else if( (*Addr == 0x04) && (*nd_fr645_pass04_err_cnt(instance) < 3) )
 	{
 		if( Password_Check( instance, Addr ) == 1 )
 		{
-			mbase_cb->Pass04Err_Cnt++;
+			(*nd_fr645_pass04_err_cnt(instance))++;
 			return 1;
 		}
 		else
 		{
-			mbase_cb->Pass04Err_Cnt = 0;
+			*nd_fr645_pass04_err_cnt(instance) = 0;
 			return 0;
 		}
 	}
@@ -778,8 +846,8 @@ unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr )
 }
 int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t type = 0;
     uint8_t segment_no = 0;
@@ -806,9 +874,9 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
         {
             ctx->segment_tx_no++;
             ctx->segment_tx = 1;
-            if (fifoBuf_getUsed(&ctx->apdu)  >= 0)
+            if (fr645_fifo_used(&ctx->apdu)  >= 0)
             {
-                mesg->len = fifoBuf_getUsed(&ctx->apdu);
+                mesg->len = fr645_fifo_used(&ctx->apdu);
                 mesg->ctrl =  ctx->ctrl | 0x80;
                 if (mesg->len > ctx->follow_segment_MaxLen)//后续帧  
                 {   
@@ -821,7 +889,7 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
                     //ctx->segment_tx = 1;
                 }
 
-                fifoBuf_update_rd(&ctx->apdu, 4, 0);          
+                fr645_fifo_update_rd(&ctx->apdu, 4, 0);          
                 mesg->len+=4;
                 memcpy(ctx->apdu.buf_ptr + ctx->apdu.rd, data, 4);
                 
@@ -853,15 +921,13 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
 
 int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     int8_t ERRBYTE=0;//data[8]={0}, 
     uint16_t tx_len = 0, RemotCtrResult=0;
     uint32_t ID=0,s_index=0;
     uint8_t buffer[10] = {0};
-    struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     int ret = 0;
 
 //    int err_no = 0;
@@ -871,18 +937,18 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
         return -1;
     }
     
-    switch(pipeline->id)
+    switch(nd_fr645_pipeline_id(pipeline))
     {
-        case pid_ir_rx_698: 
+        case FR_645_PID_IR_RX: 
             ctx->channel = FR_645_CHL_IR;
             break;
-        case pid_rx_698: 
+        case FR_645_PID_RX_698: 
             ctx->channel = FR_645_CHL_RS485_1;
             break;
-        case pid_plc_rx_698: 
+        case FR_645_PID_PLC_RX: 
             ctx->channel = FR_645_CHL_PLC;
             break;
-        case pid_4852_rx_698: 
+        case FR_645_PID_4852_RX: 
             ctx->channel = FR_645_CHL_RS485_2;
             break;
         default:
@@ -891,12 +957,12 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     
     if((ctx->channel == FR_645_CHL_IR) || (ctx->channel == FR_645_CHL_RS485_1))
     {
-        if(ctx->channel == FR_645_CHL_IR)  mbase_cb->BackLightTmr = 2* (mbase_cb->lcd_autodis_list_num) * (mbase_cb->lcd_autodis_keep_sec);
-        mbase_cb->commdisp_ir485 = 2;
+        if(ctx->channel == FR_645_CHL_IR)  *nd_fr645_backlight_tmr(instance) = 2* (*nd_fr645_lcd_autodis_list_num(instance)) * (*nd_fr645_lcd_autodis_keep_sec(instance));
+        *nd_fr645_commdisp_ir485(instance) = 2;
     }
     else if(ctx->channel == FR_645_CHL_PLC)
     {
-        mbase_cb->commdisp_plc = 2;
+        *nd_fr645_commdisp_plc(instance) = 2;
     }
 
 
@@ -915,7 +981,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
 
     if ((ctx->ctrl != 0x12) || (ctx->apdu.buf_ptr == NULL))
     {
-        fifoBuf_init(&ctx->apdu, ctx->apdu_tx, max_apdu_cache_645);
+        fr645_fifo_init(&ctx->apdu, ctx->apdu_tx, max_apdu_cache_645);
         ctx->segment_tx_no = 0;
         ctx->segment_tx = 0;
         ctx->report_stat_follow_flag = 0;
@@ -987,7 +1053,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
         case 0x13://读地址
             if((Addr_A_A( (unsigned char*)&apdu_rx[1] ) == 0) && (apdu_rx[9] == 0))
             {
-                memcpy(ctx->apdu_tx, mbase_cb->tsa, 6);
+                memcpy(ctx->apdu_tx, nd_fr645_tsa(instance), 6);
                 tx_len = 6;
                 ERRBYTE = 0;
             }
@@ -996,7 +1062,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
             break;
         case 0x14:  //写数据
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10 + 4, 4);//拷贝密码
-            memcpy((unsigned char*)mbase_cb->handler_code, apdu_rx + 10 + 4 + 4, 4); 
+            memcpy((unsigned char*)nd_fr645_handler_code(instance), apdu_rx + 10 + 4 + 4, 4); 
             if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 0 ) == 0 )
             {
                 ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
@@ -1128,8 +1194,8 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     tx_len = tx_len;
     ctx->apdu.wr = tx_len;
     ctx->ctrl = mesg->ctrl;
-    if (fifoBuf_getUsed(&ctx->apdu)  >= 0){
-        mesg->len = fifoBuf_getUsed(&ctx->apdu);
+    if (fr645_fifo_used(&ctx->apdu)  >= 0){
+        mesg->len = fr645_fifo_used(&ctx->apdu);
         if (mesg->len > ctx->first_segment_MaxLen){   //后续帧
             mesg->len = ctx->first_segment_MaxLen ;
             mesg->ctrl |= FOLLOW_FRAM_FLAG;
@@ -1159,8 +1225,8 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
 
 int fr_rx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-    struct fifo_t* fifo = (struct fifo_t*)pipeline->in_queue;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     ctx->step = 0;
     uint16_t rd = fifo->rd;
     int r = ringbuffer_filter(fifo, __matcher_645, ctx);
@@ -1181,7 +1247,7 @@ int fr_rx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd
 
 int fr_tx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
+    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
 
     //todo  ���Ƿ�Ҫ����
     fr_pack_645_head(instance, pipeline, mesg);
@@ -1192,8 +1258,8 @@ int fr_tx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_d
     if (ctx->tx_len > 0)
     {
         uint8_t buf[256];
-        printf("                   {%s,send", get_pipeline_name(instance, pipeline->id));
-        uint16_t len = fifoBuf_getDataPeek(pipeline->out_queue, buf, ctx->tx_len);
+        printf("                   {%s,send", get_pipeline_name(instance, nd_fr645_pipeline_id(pipeline)));
+        uint16_t len = fifoBuf_getDataPeek((struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline), buf, ctx->tx_len);
         printf(",");
         for (size_t i = 0; i < len; i++)
         {
@@ -1209,8 +1275,8 @@ int fr_tx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_d
 
 int fr_tx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-//    struct context_645_t* ctx = (struct context_645_t*)pipeline->ctx;
-//    struct fifo_t* ififo = (struct fifo_t*)pipeline->in_queue;
+//    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+//    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
 //    uint16_t len = 0;
 
     if (mesg != NULL)

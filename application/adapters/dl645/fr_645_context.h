@@ -4,11 +4,17 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "kernel/fifo.h"
 
 #include "fr_645_message.h"
 
 struct pipeline_t;
+
+typedef struct fr_645_fifo {
+    uint8_t *buf_ptr;
+    volatile uint16_t rd;
+    volatile uint16_t wr;
+    uint16_t buf_size;
+} fr_645_fifo_t;
 
 #define max_apdu_cache_645  1200 
 struct context_645_t
@@ -34,7 +40,7 @@ struct context_645_t
     uint8_t seconds;//超时时间
     uint16_t tx_len;
     
-    struct fifo_t apdu;
+    fr_645_fifo_t apdu;
     
     uint8_t apdu_tx[max_apdu_cache_645]; 
     
