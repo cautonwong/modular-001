@@ -3,7 +3,18 @@
 #include "gs_record.h"
 #include "fr_698.h"
 #include "lib_ana.h"
+#include "domain/freeze/schedule.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
+
+static void freeze_now_datetime(const struct tm* time, nd_datetime_t* out)
+{
+    out->second = time->tm_sec;
+    out->minute = time->tm_min;
+    out->hour = time->tm_hour;
+    out->day = time->tm_mday;
+    out->month = time->tm_mon + 1;
+    out->year = (uint16_t)(time->tm_year + 1900);
+}
 //计算记录型配置关联对象时  总长度是否超预留空间，  入参关联对象、深度，  事件无深度，需传Null.
 //并且计算保存分钟冻结8个方案中每个方案的空间大小偏移(扇区)
 int cal_record_size_sectors(struct instance_t* instance, uint8_t *capture_ptr, uint8_t *depth_ptr, uint32_t oad)
@@ -205,61 +216,13 @@ int freez_size_sectors_init(struct instance_t* instance, uint32_t oad)
 }
 
 
-int freeze_judge(struct instance_t* instance, uint8_t* pperiod, uint16_t unit, struct tm *record_time)
-{
-    uint8_t valid;
-    uint16_t timeinv = 0;
-    uint32_t min, value, ref_min;
-    struct tm ref_time;//
-
-    if (instance->time.tm_sec != 0)
-    {
-        return -1;
-    }
-
-    //2000年1月1日0时0分
-    ref_time.tm_year = 0 + 2000 - 1900;;
-    ref_time.tm_mon = 1 - 1;
-    ref_time.tm_mday = 1;
-    ref_time.tm_hour = 0;
-    ref_time.tm_min = 0;
-    ref_time.tm_sec = 0;
-
-    ref_min = rtc_mktime(&ref_time);
-    min = rtc_mktime(&instance->time);
-    if (min >= ref_min)
-    {
-        min -= ref_min;
-    }
-    
-    min = min / 60;
-    valid = pperiod[0];
-    mem_swap_cpy((uint8_t*)&timeinv, (pperiod+1), 0x02);
-
-    value = (uint32_t)timeinv * unit;
-
-    if (valid && value)
-    {
-        if (0x00 == (min % value))
-        {
-            if (record_time != NULL) // 拷贝当前时间
-            {
-                memcpy((uint8_t*)&record_time->tm_sec, (uint8_t*)&instance->time.tm_sec, sizeof(struct tm));
-            }
-            return 1;
-        }
-    }
-    return -1;
-
-}
-
 int instant_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg)
 {
     struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    struct tm record_time;
+    nd_freeze_instant_t instant;
 
     uint16_t FlagID = InstantFreeze;
-    uint8_t tmp[10] = {0}; 
+    uint8_t tmp[10] = {0};
     uint8_t payload[20] = {0};
     struct message_t mesg_tmp;
 
@@ -269,32 +232,30 @@ int instant_freeze_judge(struct instance_t* instance, struct pipeline_t* task, s
         return -1;
     }
 
-    if (ctrl_block->trigger_insfreeze_delay_sec > 0)
+    instant.remaining = ctrl_block->trigger_insfreeze_delay_sec;
+    instant.armed = 1;
+
+    if (!nd_freeze_instant_step(&instant))
     {
-        ctrl_block->trigger_insfreeze_delay_sec--;
+        ctrl_block->trigger_insfreeze_delay_sec = instant.remaining;
+        return -1;
     }
 
-    if (ctrl_block->trigger_insfreeze_delay_sec == 0)
-    {
-        ctrl_block->trigger_insfreeze_delay_sec = 0xFFFF;
-        
+    ctrl_block->trigger_insfreeze_delay_sec = 0xFFFF;
 
-        mesg_tmp.id = FlagID;
-        uint32_to_buf_msb(0x20210200, &payload[0]);
-        payload[4] = 8; //data len
-        payload[5] = 0x1C;//TYPE_date_time_s;
-        rtc_format_change_from_tm(&instance->time,tmp);
-        tmp[0] = 0; //sec = 0;
-        mem_swap_cpy(&payload[6], &tmp[0], 7);
-        recv_record_process(instance, NULL, &mesg_tmp, payload);  
+    mesg_tmp.id = FlagID;
+    uint32_to_buf_msb(0x20210200, &payload[0]);
+    payload[4] = 8; //data len
+    payload[5] = 0x1C;//TYPE_date_time_s;
+    rtc_format_change_from_tm(&instance->time,tmp);
+    tmp[0] = 0; //sec = 0;
+    mem_swap_cpy(&payload[6], &tmp[0], 7);
+    recv_record_process(instance, NULL, &mesg_tmp, payload);
 
 
-        //memcpy((uint8_t*)&record_time.tm_sec, (uint8_t*)&instance->time.tm_sec, sizeof(struct tm));
-        //send_recordflag_mesg(instance, task,  (FlagID), NULL);
-        return 1;
-    }
-
-    return -1;
+    //memcpy((uint8_t*)&record_time.tm_sec, (uint8_t*)&instance->time.tm_sec, sizeof(struct tm));
+    //send_recordflag_mesg(instance, task,  (FlagID), NULL);
+    return 1;
 }
 
 void rtc_normal_to_tm(struct tm* time, uint8_t* p)
@@ -624,10 +585,9 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
 #endif
 int minute_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i, period[24];
     uint32_t index;
-    struct tm record_time;
+    nd_datetime_t now;
     uint16_t PeriodID = MinuteFreeze_period;
     uint16_t FlagID = MinuteFreeze1;
     struct message_t mesg_tmp;
@@ -637,16 +597,22 @@ int minute_freeze_judge(struct instance_t* instance, struct pipeline_t* task, st
         return -1;
     }
     memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
-    
+
     // 周期
     index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
     nd_get_index(instance, index, &period[0], sizeof(period));
 
+    freeze_now_datetime(&instance->time, &now);
+
     for (i = 0; i < 8; i++)
     {
-        if (1 == freeze_judge(instance, &period[3 * i], 1, &record_time))
+        nd_freeze_period_t freeze_period;
+
+        freeze_period.valid = period[3 * i];
+        freeze_period.interval = buf_to_uint16_msb(&period[3 * i + 1]);
+
+        if (nd_freeze_period_due(&now, &freeze_period, 1))
         {
-            //send_recordflag_mesg(instance, task,  (FlagID + i), NULL);
             mesg_tmp.id = FlagID + i;
             recv_record_process(instance, NULL, &mesg_tmp, NULL);
         }
@@ -655,11 +621,10 @@ int minute_freeze_judge(struct instance_t* instance, struct pipeline_t* task, st
 }
 int hour_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t period[24];
-    //uint16_t timeinv = 0;
     uint32_t index;
-    struct tm record_time;
+    nd_datetime_t now;
+    nd_freeze_period_t freeze_period;
     uint16_t PeriodID = HourFreeze_period;
     uint16_t FlagID = HourFreeze;
     struct message_t mesg_tmp;
@@ -675,9 +640,12 @@ int hour_freeze_judge(struct instance_t* instance, struct pipeline_t* task, stru
     index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
     nd_get_index(instance, index, &period[0], sizeof(period));
 
-    if (1 == freeze_judge(instance, &period[0], 60, &record_time))
+    freeze_now_datetime(&instance->time, &now);
+    freeze_period.valid = period[0];
+    freeze_period.interval = buf_to_uint16_msb(&period[1]);
+
+    if (nd_freeze_period_due(&now, &freeze_period, 60))
     {
-        //send_recordflag_mesg(instance, task,  FlagID, NULL);
         mesg_tmp.id = FlagID;
         recv_record_process(instance, NULL, &mesg_tmp, NULL);
     }
@@ -687,10 +655,10 @@ int hour_freeze_judge(struct instance_t* instance, struct pipeline_t* task, stru
 
 int day_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t period[24]= {0}, tmp[10] = {0};
     uint32_t index;
-    struct tm record_time;
+    nd_datetime_t now;
+    nd_freeze_period_t freeze_period;
     uint16_t PeriodID = DayFreeze_period;
     uint16_t FlagID = DayFreeze;
     struct message_t mesg_tmp;
@@ -708,7 +676,11 @@ int day_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struc
     index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
     nd_get_index(instance, index, &period[0], sizeof(period));
 
-    if (1 == freeze_judge(instance, &period[0], 60*24, &record_time))
+    freeze_now_datetime(&instance->time, &now);
+    freeze_period.valid = period[0];
+    freeze_period.interval = buf_to_uint16_msb(&period[1]);
+
+    if (nd_freeze_period_due(&now, &freeze_period, 60*24))
     {
             //保存 结算时间
         tmp[0] = instance->time.tm_sec ;
@@ -732,11 +704,12 @@ int day_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struc
 //月冻结
 int month_freeze_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    nd_datetime_t now;
     uint16_t FlagID = MonthFreeze;
     struct message_t mesg_tmp;
 
-    if ((instance->time.tm_sec != 0) || (instance->time.tm_min != 0) || (instance->time.tm_hour != 0) || (instance->time.tm_mday != 1))
+    freeze_now_datetime(&instance->time, &now);
+    if (!nd_freeze_month_due(&now))
     {
         return -1;
     }
@@ -1041,16 +1014,14 @@ int bill_freeze_judge(struct instance_t* instance, struct pipeline_t* task, stru
 {
         struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
         uint32_t s_index;
-        struct tm last_time, bill_time, record_time;//
+        nd_datetime_t now, last_bill;
         uint8_t tmp[20];
         uint8_t billdate[3][2];
         uint16_t LastBillTimeID = LastBillingTime;
-        uint16_t FlagID = BillFreeze;   
+        uint16_t FlagID = BillFreeze;
         uint8_t  i;
-        uint32_t cur_hour, last_hour, bill_hour;
-        int ret;
         struct message_t mesg_tmp;
-    
+
         if ((instance->time.tm_sec != 0) || (instance->time.tm_min != 0))
         {
             return -1;
@@ -1058,79 +1029,60 @@ int bill_freeze_judge(struct instance_t* instance, struct pipeline_t* task, stru
         memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
 
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillTimeID);
-        ret = nd_get_index(instance, s_index, &tmp[0], 6);
+        nd_get_index(instance, s_index, &tmp[0], 6);
 
-        last_time.tm_sec  = tmp[0];
-        last_time.tm_min  = tmp[1];
-        last_time.tm_hour = tmp[2];
-        last_time.tm_mday = tmp[3];
-        last_time.tm_mon  = CONVERT_TM_MONTH(tmp[4]);
-        last_time.tm_year = tmp[5] + 2000 - 1900;
-        
-        cur_hour = rtc_mktime(&instance->time);
-        cur_hour = cur_hour / 60 /60;
-
-        last_hour = rtc_mktime(&last_time);
-        last_hour = cur_hour / 60 /60;
-
+        last_bill.second = tmp[0];
+        last_bill.minute = tmp[1];
+        last_bill.hour = tmp[2];
+        last_bill.day = tmp[3];
+        last_bill.month = (tmp[4] < 1) ? 1 : tmp[4];
+        last_bill.year = (uint16_t)(tmp[5] + 2000);
 
         for(i=0;i<3;i++)
         {
             s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + i);
-            nd_get_index(instance, s_index, tmp, 2); 
+            nd_get_index(instance, s_index, tmp, 2);
             billdate[i][0] = tmp[0];
             billdate[i][1] = tmp[1];
         }
-        
-        ndv_memcopy((uint8_t *)&bill_time, (uint8_t *)&instance->time, sizeof(struct tm));
+
+        freeze_now_datetime(&instance->time, &now);
 
         ctrl_block->first_MbillDay_flag = 0;
         for (i = 0; i < 3; i++)
         {
-            bill_time.tm_mday = billdate[i][0];
-            bill_time.tm_hour = billdate[i][1];
-            
-            
-            if ((bill_time.tm_mday == 0x63) && (bill_time.tm_hour == 0x63)
-                || (bill_time.tm_mday == 0x99) && (bill_time.tm_hour == 0x99)
-                || (bill_time.tm_mday == 0xFF) && (bill_time.tm_hour == 0xFF))
+            nd_freeze_bill_date_t bill;
+
+            bill.day = billdate[i][0];
+            bill.hour = billdate[i][1];
+
+            if (!nd_freeze_bill_due(&now, &last_bill, &bill))
             {
                 continue;
             }
 
-
-            bill_hour = rtc_mktime(&bill_time);
-            bill_hour = bill_hour / 60 /60;
-    
-            
-            if ((cur_hour == bill_hour)&&(last_hour != bill_hour))
+            //第二、第三结算日时需量需要清成FF
+            if (i == 0x00)
             {
-                
-                //第二、第三结算日时需量需要清成FF       
-                if (i == 0x00)
-                {
-                    ctrl_block->first_MbillDay_flag = 0x5A;
-                }
-
-                //保存 结算时间
-                tmp[0] = bill_time.tm_sec ;
-                tmp[1] = bill_time.tm_min ;
-                tmp[2] = bill_time.tm_hour;
-                tmp[3] = bill_time.tm_mday;
-                tmp[4] = bill_time.tm_mon + 1;
-                tmp[5] = (uint8_t)((bill_time.tm_year + 1900)-2000);
-
-                s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillTimeID);
-                nd_set_index(instance, s_index, &tmp[0], 6);
-   
-                ndv_memcopy((uint8_t *)&record_time, (uint8_t *)&instance->time, sizeof(struct tm));   
-                //send_recordflag_mesg(instance, task,  FlagID, NULL);
-                mesg_tmp.id = FlagID;
-                recv_record_process(instance, NULL, &mesg_tmp, NULL);
-                last_hour = bill_hour;
+                ctrl_block->first_MbillDay_flag = 0x5A;
             }
+
+            //保存 结算时间
+            tmp[0] = now.second;
+            tmp[1] = now.minute;
+            tmp[2] = now.hour;
+            tmp[3] = now.day;
+            tmp[4] = now.month;
+            tmp[5] = (uint8_t)(now.year - 2000);
+
+            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillTimeID);
+            nd_set_index(instance, s_index, &tmp[0], 6);
+
+            mesg_tmp.id = FlagID;
+            recv_record_process(instance, NULL, &mesg_tmp, NULL);
+            last_bill = now;
         }
-    
+
         return false;
 
 }

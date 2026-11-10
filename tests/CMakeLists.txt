@@ -23,6 +23,7 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
     "${BLADE_ROOT}/domain/tariff/*.c"
     "${BLADE_ROOT}/domain/load_control/*.c"
     "${BLADE_ROOT}/domain/events/*.c"
+    "${BLADE_ROOT}/domain/freeze/*.c"
 )
 add_library(blade_domain STATIC ${DOMAIN_SOURCES})
 target_include_directories(blade_domain PUBLIC ${BLADE_ROOT})
