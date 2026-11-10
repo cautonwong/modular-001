@@ -1,6 +1,6 @@
 #include "type_def.h"
 #include "nidavellir.h"
-#include "port.h"
+#include "infra/board/meter_config.h"
 #include "infra/board/meter_status.h"
 #include "cpu_surport.h"
 #include "ndvh_rn8209.h"
@@ -174,7 +174,7 @@ unsigned char Rn8209InitConfig(struct instance_t* instance, const struct dev_inf
     unsigned long s_index=0;
     unsigned char buf[4]={0,};
     
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);//写入脉冲速率
+    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_ADJ_OTHER_PARAM_ID);//写入脉冲速率
     nd_get_index(instance, s_index, buf, 4);
     memcpy((unsigned char*)&Pstart, buf, 2);
     memcpy((unsigned char*)&Hfconst, buf+2, 2);
@@ -297,7 +297,7 @@ unsigned char Rn8209AdjParaSet(struct instance_t* instance, struct Rn8209AdjSet_
     if((metertype & F_Compen_En) == F_Compen_En)    //开启自热补偿功能
     {
         data = 0;
-        addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Cmp_Value);
+        addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_HEAT_CMP_VALUE_PARAM_ID);
         nd_get_index(instance, addr, (uint8_t*)&data, 2);//读取自热补偿值
         
         for(i=0; i<9; i++)
@@ -340,7 +340,7 @@ int Rn8209c_Para_Chk(struct instance_t* instance, const struct dev_info_t* dev)
     struct Rn8209AdjSet_t adj_set;
     uint8_t adj_buf[8] = {0,};
         
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
+    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_ADJ_OTHER_PARAM_ID);
     nd_get_index(instance, addr, (uint8_t*)&temp, 4);
     
     hfconst = (uint16_t)(temp>>16);
@@ -350,7 +350,7 @@ int Rn8209c_Para_Chk(struct instance_t* instance, const struct dev_info_t* dev)
         hfconst = Hfconst_default;
     }
     
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
+    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_ADJ_PGAIN0_PARAM_ID);
     nd_get_index(instance, addr, (uint8_t*)adj_buf, 8);
     memcpy((uint8_t*)&adj_set, (uint8_t*)adj_buf, 8);
 	

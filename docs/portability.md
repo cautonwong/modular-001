@@ -183,6 +183,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 - `meter_base_view` 把旧单体控制块收口到 target 适配器，dl698 不再直接访问其字段。
 - `infra/board/meter_status.h` 声明 board 和 security 需要的表类型、计量芯片故障和 ESAM 电源状态，target 的 `meter_status_adapter.c` 在旧控制块上实现。`ndv_RN8209.c`、`esam_pro.c`、`nidavellir.c` 不再直接读写这些字段。
 - `infra/security/esam/esam_status.h` 声明 ESAM 芯片异常、密钥、认证开关、表号和认证超时状态，target 的 `esam_status_adapter.c` 负责映射和保存。`fr_698_esam.c` 不再直接访问旧控制块。
+- `infra/board/meter_config.h` 固定表类型、计量校准和自热补偿参数 ID。`infra/` 目录已经不再 include `targets/stategrid_meter/port.h`，`fr_698_esam.c` 也不再 include `cpu_surport.h`。
 
 ## 9. 迁移顺序
 

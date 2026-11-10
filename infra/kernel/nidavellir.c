@@ -1,6 +1,6 @@
 #include "nidavellir.h"
 #include "components/core/bus/nd_bus.h"
-#include "port.h"
+#include "infra/board/meter_config.h"
 #include "infra/board/meter_status.h"
 extern const uint8_t init_Meter_Type[];
 #ifndef WIN32
@@ -217,7 +217,7 @@ int fr_sw_ac_power(struct instance_t* instance, struct pipeline_t* pipeline, str
         if(true == ac_power_on_monitor())
         {
             //获取电表类型
-            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Meter_Type);
+            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_METER_TYPE_PARAM_ID);
             ret = nd_get_index(instance, addr, (uint8_t*)&metertype, 2);
             if(ret < 0) //校验错误
             {

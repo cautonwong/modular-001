@@ -303,6 +303,13 @@ Cross-cutting:
       `kernel/legacy_control_block.h` or touches `mbase_cb`; ESAM power and
       close delay use the meter status port. 152/152 compile and link, 38/38
       host tests.
+- [x] Unit 12l: infra target-header cleanup. Deleted the Windows-only
+      `infra/board/esam698_win.c`, which was in no project. Added
+      `infra/board/meter_config.h` for the meter type, calibration and heat
+      compensation parameter ids. `ndv_RN8209.c` and `nidavellir.c` stopped
+      including the target `port.h`; `fr_698_esam.c` stopped including
+      `cpu_surport.h` and uses `ND_AC_POWER_ON`. No infra file includes
+      `port.h` now. 152/152 compile and link, 38/38 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
@@ -324,9 +331,9 @@ Cross-cutting:
 - Rewrite the remaining local implementations in `fr_report.c` and
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
-- Replace the remaining infra reads of target headers and the monolith.
-  `esam698_win.c` still reads `mbase_cb`; `ndv_RN8209.c`, `esam_pro.c` and
-  `nidavellir.c` still include `port.h` for unrelated pins.
+- Replace the remaining infra reads of target headers. Board drivers still
+  include `cpu_surport.h` and `pin_function_def.h` for pins; move the pin
+  macros into `infra/board/stategrid_meter` and expose semantic board ports.
 - When demand or billing is scheduled, port the legacy behavior into
   `domain/metering/demand` and `domain/tariff` before enabling it.
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,
