@@ -7,7 +7,6 @@ flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -I"
 skipped=(
     "$root/domain/metering/legacy"
     "$root/domain/tariff/legacy"
-    "$root/domain/events/legacy"
     "$root/domain/freeze/legacy"
     "$root/domain/load_control/legacy"
     "$root/domain/display/legacy"

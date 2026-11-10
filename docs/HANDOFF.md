@@ -154,7 +154,7 @@ infra 实现这些端口。target 在组合根里注入。
 
 - `domain/metering/legacy`
 - `domain/tariff/legacy`
-- `domain/events/legacy`
+- `domain/events/legacy`（已只剩接口头文件，实现已移到 target，不再跳过检查）
 - `domain/freeze/legacy`
 - `domain/load_control/legacy`
 - `domain/display/legacy`
@@ -224,6 +224,7 @@ infra 实现这些端口。target 在组合根里注入。
 55. dl645/dl698 第一批：`fr_645_report.c` 移到 target，dl645 的 channel/flag/object 常量本地化，dl698 去掉未使用的 object 和 `kernel/channel.h`。kernel baseline 从 62 条降到 55 条，剩余 dl645 4 条（instance、legacy control block、pids、fifo），dl698 9 条。170/170 编译链接通过，43/43 主机测试通过。
 56. dl645 归零：新增 `fr_645_env` 访问器，target 用 `fr_645_env_adapter.c` 提供旧控制块字段、APDU cache、密码索引和 pipeline 视图。`fr_645.c` 不再 include instance、legacy control block 或 pids。`fr_645_context.h` 的 APDU FIFO 改成私有 `fr_645_fifo_t`，操作语义按原 kernel FIFO 复制。dl645 的平台边界条目为 0，整体 baseline 从 55 条降到 51 条。171/171 编译链接通过，43/43 主机测试通过。
 57. dl698 归零：新增 `fr_698_env` 访问器，target 用 `fr_698_env_adapter.c` 提供时间、APDU cache、电源状态、复位标志、断电计时和 pipeline 视图。dl698 适配器不再 include `kernel/instance.h`，`fr_698_context.h` 不再 include pids，pid 常量本地化。`protocol.dl698` 组件增加 `now_ms` 回调，不再直接读 instance。整体 baseline 从 51 条降到 41 条。172/172 编译链接通过，43/43 主机测试通过。
+58. domain/events/legacy 归零：11 个事件/记录实现文件移到 `targets/stategrid_meter/events/legacy`，IAR 工程路径同步更新。原因是这些实现直接操作单体控制块、EEPROM 记录地址和 kernel 消息，属于产品目标代码，不属于可复用领域层。`domain/events/legacy` 只保留 `events_applications.h` 和 `gs_record.h` 两个接口头。该目录从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 41 条降到 19 条。172/172 编译链接通过，43/43 主机测试通过。
 
 ## 7. 未完成与下一步
 

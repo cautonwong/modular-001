@@ -4,28 +4,6 @@ application/adapters/dlms/user_information.c kernel/instance.h
 components/protocol/dl645/nd_dl645.c kernel/instance.h
 domain/display/legacy/gs_backlight_ctrl.c kernel/legacy_control_block.h
 domain/display/legacy/gs_backlight_ctrl.c nidavellir.h
-domain/events/legacy/gs_cover_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_cover_event.c nidavellir.h
-domain/events/legacy/gs_emu_err_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_emu_err_event.c nidavellir.h
-domain/events/legacy/gs_i_over_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_i_over_event.c nidavellir.h
-domain/events/legacy/gs_mac_suspend.c kernel/legacy_control_block.h
-domain/events/legacy/gs_mac_suspend.c nidavellir.h
-domain/events/legacy/gs_meter_program_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_meter_program_event.c nidavellir.h
-domain/events/legacy/gs_neutral_current _err_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_neutral_current _err_event.c nidavellir.h
-domain/events/legacy/gs_power_abnormal_event .c kernel/legacy_control_block.h
-domain/events/legacy/gs_power_abnormal_event .c nidavellir.h
-domain/events/legacy/gs_power_off_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_power_off_event.c nidavellir.h
-domain/events/legacy/gs_record.c kernel/legacy_control_block.h
-domain/events/legacy/gs_record.c nidavellir.h
-domain/events/legacy/gs_relay_err_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_relay_err_event.c nidavellir.h
-domain/events/legacy/gs_rtc_err_event.c kernel/legacy_control_block.h
-domain/events/legacy/gs_rtc_err_event.c nidavellir.h
 domain/freeze/legacy/gs_freeze.c kernel/legacy_control_block.h
 domain/freeze/legacy/gs_freeze.c nidavellir.h
 domain/load_control/legacy/relay_control.c kernel/legacy_control_block.h

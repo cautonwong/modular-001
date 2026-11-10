@@ -390,6 +390,12 @@ Cross-cutting:
       instance field access via a `now_ms` config callback. The dl698 adapter
       and component have no kernel/instance/pids include left. Kernel baseline
       drops from 51 to 41 entries. 172/172 compile and link, 43/43 host tests.
+- [x] Unit 12aa: domain/events/legacy cleared. The 11 event and record
+      implementation files moved to `targets/stategrid_meter/events/legacy`
+      because they directly use the monolith block, EEPROM record addresses and
+      kernel messages. `domain/events/legacy` keeps only the two interface
+      headers and is no longer in STAGING or the ARM skip list. Kernel baseline
+      drops from 41 to 19 entries. 172/172 compile and link, 43/43 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
