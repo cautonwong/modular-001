@@ -464,7 +464,8 @@ extern uint8_t fr_698_current_connect_status_get(struct instance_t* instance, st
 extern struct connect_request_t get_default_connect_para(uint8_t channel);
 
 
-extern uint32_t get_3320_save_addr(struct instance_t* instance, uint16_t chn);
+int dl698_report_list_read(uint16_t channel, uint8_t* buffer, uint16_t length);
+int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t length);
 extern int get_capture_list(struct instance_t* instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
 extern uint8_t read_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t mode);
 extern int get_capture_list(struct instance_t* instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);

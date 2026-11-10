@@ -15,3 +15,12 @@ int dl698_parameter_read(dl698_parameter_t parameter, uint8_t *buffer,
     }
     return bound->read(bound->ctx, parameter, buffer, length);
 }
+
+int dl698_parameter_write(dl698_parameter_t parameter,
+                          const uint8_t *buffer, size_t length)
+{
+    if (bound == NULL || bound->write == NULL || parameter >= DL698_PARAM_COUNT) {
+        return -1;
+    }
+    return bound->write(bound->ctx, parameter, buffer, length);
+}

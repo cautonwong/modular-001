@@ -1,5 +1,6 @@
 #include "nidavellir.h"
 #include "fr_698.h"
+#include "parameter_port.h"
 #include "pin_function_def.h"
 #include "lib_clk.h"
 #include "lib_uart.h"
@@ -143,12 +144,11 @@ void report_2015state_judge(struct instance_t* instance)
 //获取跟随上报使能开关
 uint8_t follow_report_enable_get(struct instance_t* instance)
 {
-    uint32_t addr, ret;
-    uint8_t buf[5];
+    int ret;
+    uint8_t buf[5] = {0};
 
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + FollowReport_en);
-    ret = nd_get_index(instance, addr, buf, 1); 
-    if (1 == buf[0])//是否打开跟随上报
+    ret = dl698_parameter_read(DL698_PARAM_REPORT_FOLLOW_EN, buf, 1);
+    if ((ret == 0) && (1 == buf[0]))//是否打开跟随上报
     {
         return 1;
     }
@@ -253,43 +253,53 @@ int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pi
     return (uint16_t)len;
 
 }
-uint32_t get_3320_save_addr(struct instance_t* instance, uint16_t chn)
+static dl698_parameter_t report_3320_key(uint16_t channel)
 {
-    uint32_t addr; 
-    
-    switch (chn)
+    switch (channel)
     {
-    case chl_ir_698: 
-        addr = Report3320_OADList1;
-        break;
-    case chl_RS485_1_698: 
-        addr = Report3320_OADList2;
-        break;
-
-    case chl_PLC_698: 
-        addr = Report3320_OADList3;
-        break;
-    case chl_RS485_2_698: 
-        addr = Report3320_OADList4;
-        break;
-
+    case chl_ir_698:
+        return DL698_PARAM_REPORT_3320_LIST_IR;
+    case chl_RS485_1_698:
+        return DL698_PARAM_REPORT_3320_LIST_RS485_1;
+    case chl_PLC_698:
+        return DL698_PARAM_REPORT_3320_LIST_PLC;
+    case chl_RS485_2_698:
+        return DL698_PARAM_REPORT_3320_LIST_RS485_2;
     default:
-        return 0;
-        break;
+        return DL698_PARAM_COUNT;
     }
-
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr); 
-    return addr;
 }
+
+int dl698_report_list_read(uint16_t channel, uint8_t* buffer, uint16_t length)
+{
+    dl698_parameter_t key = report_3320_key(channel);
+
+    if (key == DL698_PARAM_COUNT)
+    {
+        return -1;
+    }
+    return dl698_parameter_read(key, buffer, length);
+}
+
+int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t length)
+{
+    dl698_parameter_t key = report_3320_key(channel);
+
+    if (key == DL698_PARAM_COUNT)
+    {
+        return -1;
+    }
+    return dl698_parameter_write(key, buffer, length);
+}
+
 // 上报通道使能检查
 uint8_t report_channel_check(struct instance_t* instance, uint16_t channel)
 {
     int ret;
-    uint32_t addr, oad;
+    uint32_t oad;
     uint8_t i, * p, buf[13] = {0};
 
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Report_channel); 
-    ret = nd_get_index(instance, addr, buf, 13);
+    ret = dl698_parameter_read(DL698_PARAM_REPORT_CHANNEL, buf, 13);
 
     if (ret < 0)
     {
@@ -337,10 +347,8 @@ uint32_t follow_report_3320List_Latest_oad_get(struct instance_t* instance, uint
 {
     uint8_t buf[241],num,i,*p, rptmode;
     uint32_t oad = 0;
-    uint32_t addr;
     int ret;
-    addr = get_3320_save_addr(instance, chn);
-    ret = nd_get_index(instance, addr, buf, 241);
+    ret = dl698_report_list_read((uint16_t)chn, buf, 241);
     if(ret < 0)
     {
         return 0;
@@ -371,7 +379,7 @@ void EventOut_698_check(struct instance_t* instance)
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t rptmode, count, buf[5];
     uint32_t mask;
-    uint32_t addr, ret;
+    uint32_t ret;
  
                   
     //eventout受43000700允许跟随上报开关影响             //后续做成可配
@@ -421,15 +429,14 @@ void report_3320list_2015state_clear(struct instance_t* instance)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint8_t i, buf[5];
-    uint32_t addr, ret;
+    uint32_t addr;
     
     for (i = 0; i< 4; i++)
     {
         mbase_cb->report_2015state[i] = 0;      
 
         buf[0] = 0;
-        addr = get_3320_save_addr(instance, i);
-        nd_set_index(instance, addr, buf, 1);
+        dl698_report_list_write((uint16_t)i, buf, 1);
     }
     //跟随上报状态字 存e2p
     addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
@@ -624,14 +631,11 @@ uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t
     uint32_t data;
     uint8_t cnt = 1, k = 0;
     uint8_t Schem = 0;
-    uint32_t addr;
     int ret;
-
 
     Schem = get_OAD_Schem(oad);
 
-    addr = get_3320_save_addr(instance, chn);
-    ret = nd_get_index(instance, addr, buf, 241);
+    ret = dl698_report_list_read((uint16_t)chn, buf, 241);
 
 
     cnt = 1;
@@ -711,7 +715,7 @@ uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t
     if (wflag != 0)
     {
         buf[0] = count;
-        ret = nd_set_index(instance, addr, buf, 241);
+        ret = dl698_report_list_write((uint16_t)chn, buf, 241);
         if (ret < 0)
         {
             return false;
@@ -773,12 +777,10 @@ uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉
     uint8_t count,i,*p,num, rptmode = 0;
     uint16_t len,len2;
     uint32_t oad = 0;
-    uint32_t addr;
     uint8_t *tmpbuf = instance->apdu_cache;
     int ret;
 
-    addr = get_3320_save_addr(instance, chl_PLC_698);
-    ret = nd_get_index(instance, addr, tmpbuf, 241);
+    ret = dl698_report_list_read(chl_PLC_698, tmpbuf, 241);
 
     p = tmpbuf;
     count = *p++;
@@ -807,7 +809,7 @@ uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉
     tmpbuf[0] = count;
     len = 1 + count * 4;
     
-    ret = nd_set_index(instance, addr, tmpbuf, 241);
+    ret = dl698_report_list_write(chl_PLC_698, tmpbuf, 241);
     if (ret < 0)
     {
         return false;
@@ -912,12 +914,10 @@ uint8_t report_2015state_update(struct instance_t* instance, uint32_t mask)
 uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
     int ret;
-    uint32_t addr;
 #if 1
     uint8_t flag = 0;
 
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ActiveReport_en);
-    ret = nd_get_index(instance, addr, &flag, 1);
+    ret = dl698_parameter_read(DL698_PARAM_REPORT_ACTIVE_EN, &flag, 1);
 
 
     if ((ret < 0) || (flag == 0))
@@ -937,14 +937,12 @@ uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t*
     uint8_t count, i, * p;
     uint32_t oad = 0;
     int ret;
-    uint32_t addr;
 
     uint8_t rptflag = 0, rptmode = 0;
 
     if (eventtype == 1) //恢复
     {
-        addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Report3320_OADList3); // 读取模块通道的 上报列表
-        ret = nd_get_index(instance, addr, buf, 241);
+        ret = dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, buf, 241);
 
         if (ret < 0)
         {
@@ -1121,11 +1119,9 @@ uint8_t active_report_3320list_get(struct instance_t* instance, struct pipeline_
 
 
     int ret;
-    uint32_t addr;
     uint8_t rptmode = 0;
 
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Report3320_OADList3); //读取模块通道的 上报列表
-    ret = nd_get_index(instance, addr, tmp_buf, 241);
+    ret = dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf, 241);
 
     if (ret < 0)
     {
