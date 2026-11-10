@@ -170,8 +170,11 @@ Cross-cutting:
   decision; no billing handler in the current firmware)
 
 ## Remaining
-- Finish removing `applications.h`: take it out of `nidavellir.h`, make call
-  sites include the context headers directly, then delete the umbrella.
+- Finish removing `applications.h`: first move the resource block ids, device
+  enums and relay macros used by infra into infra headers. Removing the
+  umbrella from `nidavellir.h` currently breaks 50 of 137 sources, including
+  `infra/soc/v85xxp/cpu_v85xxp_isr.c`, `infra/board/ndv_RN8209.c`,
+  `infra/kernel/nidavellir.c` and `infra/kernel/utils.c`.
 - Replace `application/apps` and `application/adapters` staging with real
   adapters over the domain.
 - When demand or billing is scheduled, port the legacy behavior into

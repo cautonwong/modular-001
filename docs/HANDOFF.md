@@ -194,7 +194,10 @@ infra 实现这些端口。target 在组合根里注入。
 
 建议顺序：
 
-1. 继续拆 `applications.h`：从 `nidavellir.h` 去掉它，让调用方直接 include 上下文头，最后删除伞头。
+1. 继续拆 `applications.h`，顺序是：
+   - 把 infra 用到的资源块 ID、设备枚举和继电器宏搬到 infra 头。
+   - 让调用方直接 include 上下文头和 `legacy_control_block.h`。
+   - 从 `nidavellir.h` 去掉 `applications.h`，最后删除伞头。
 2. 把 `application/apps`、`application/adapters`、`application/upgrade` 改成真正的适配器。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算已确认保留，但不在当前固件构建里。排期恢复时先迁进对应限界上下文。
@@ -215,7 +218,7 @@ infra 实现这些端口。target 在组合根里注入。
 8. `domain/tariff/legacy/touFee.c` 现在从 legacy 暂存区 include `targets/stategrid_meter/tariff_lookup.h`，是阶段性反向依赖；调用方迁出 legacy 后删除。费率表和负荷控制状态都是文件级静态单实例，target 有组合根后再改为实例持有。
 9. `relay_control_adapter.c` 和 `relay_control.c` 通过静态状态持有 `load_control_state_t`，并用 `infra/memory/arena` 分配。`metering_energy_adapter.c` 用同样的方式持有 `metering_state_t`。多实例产品必须先改成组合根持有。
 10. 电能迁移后旧数组仍是持久化镜像：每次累加先导入、再累加、再导出。校验和、双备份和停电保存仍由旧代码处理。后续可以把这些也搬到 target 持久化适配器里。
-11. `applications.h` 仍然 include `targets/stategrid_meter/legacy_control_block.h`，`nidavellir.h` 仍然 include `applications.h`。内核伞头对外宣称应用符号的问题还在，下一步要先断这条 include 链，再逐个调用方补上下文头。
+11. `applications.h` 仍然 include `targets/stategrid_meter/legacy_control_block.h`，`nidavellir.h` 仍然 include `applications.h`。实测把 `applications.h` 从 `nidavellir.h` 移走后 137 个源文件里有 50 个编不过，其中 4 个在 infra：`cpu_v85xxp_isr.c`、`ndv_RN8209.c`、`nidavellir.c`、`utils.c`。下一步要先把这些 infra 用到的资源块 ID、设备枚举和继电器宏搬到 infra 头，再断 include 链。
 
 ## 9. 死文件清单
 

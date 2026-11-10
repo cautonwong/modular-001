@@ -98,6 +98,7 @@ def main():
                 ["arm-none-eabi-gcc", *flags, "-c", source, "-o", obj],
                 capture_output=True,
                 text=True,
+                errors="replace",
                 timeout=30,
             )
         except subprocess.TimeoutExpired:
@@ -117,6 +118,7 @@ def main():
             ["arm-none-eabi-ld", "-r", "-o", combined, *objects],
             capture_output=True,
             text=True,
+            errors="replace",
         )
         if link.returncode != 0:
             link_error = link.stderr.strip()
