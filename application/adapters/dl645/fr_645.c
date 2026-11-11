@@ -14,6 +14,7 @@
 #include "application/adapters/dl645/ctl_other.h"
 #include "application/adapters/dl645/fr_645_matcher.h"
 #include "application/adapters/dl645/fr_645_pack.h"
+#include "application/adapters/dl645/fr_645_data.h"
 struct instance_t;
 struct pipeline_t;
 #define FR_645_PID_MSTA 12
@@ -385,11 +386,8 @@ int fr_645_decode_91_from_meter(struct instance_t* instance, struct pipeline_t* 
 
     fifoBuf_getByte(fifo); fifoBuf_getByte(fifo);
 
-    mesg->to = FR_645_PID_MSTA;
-    mesg->ctrl = 0x91;
-    mesg->id = id;
-    mesg->len = len + 4;
-    mesg->payload = p+4;
+    (void)id;
+    fr_645_parse_91_data(p, len, mesg, FR_645_PID_MSTA);
     if (len == 5)
     {
         // return 1;//������ todo

@@ -236,13 +236,14 @@ infra 实现这些端口。target 在组合根里注入。
 78. 698 组帧主机测试：`fr_698_pack.c` 承接 698 帧头、APDU 字节和帧尾打包，matcher 之外再拆出一个可独立测试的模块。主机测试校验头长度、控制字、地址、APDU 数据和 `0x16` 帧尾。192/192 编译链接通过，53/53 主机测试通过。
 79. 645 组帧主机测试：`fr_645_pack.c` 承接 645 帧头、APDU、数据域和帧尾打包，包含本地 FIFO 弹出和校验和回调。主机测试校验地址域、控制字、长度、校验和、`0x16` 帧尾，以及 APDU 的扰码。193/193 编译链接通过，54/54 主机测试通过。
 80. 698 APDU 解析测试：`axdr_decode`、`axdr_len_encode` 和 `axdr_get_len` 移到 `fr_axdr_codec.c`，与协议上下文解耦。主机测试覆盖短/长长度形式、长度编码边界、标量、字符串、位串和数组 TLV 长度。194/194 编译链接通过，55/55 主机测试通过。
+81. 645 数据域解析测试：`fr_645_parse_91_data` 负责从 91 数据域解析 LSB ID、长度和 payload 偏移，`fr_645_decode_91_from_meter` 改为调用它。主机测试覆盖 ID 字节序、payload 长度和偏移。195/195 编译链接通过，56/56 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
 1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`，并补客户端转发的主机测试。
-2. `application/adapters` 的层依赖已清空，645/698 matcher、pack 和 698 AXDR 解析已有主机测试。下一步补 645 数据域解析样本，并让 adapters 通过 ARM 头文件检查。
+2. `application/adapters` 的层依赖已清空，645/698 matcher、pack、645 数据域和 698 AXDR 解析已有主机测试。下一步让 adapters 通过 ARM 头文件检查。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。

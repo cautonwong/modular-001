@@ -499,6 +499,9 @@ Cross-cutting:
       and `axdr_get_len` into `fr_axdr_codec`, with host tests for length forms,
       encode boundaries and TLV sizes. 194/194 compile and link, 55/55 host
       tests.
+- [x] Unit 12ax: 645 data field parsing tests. Added `fr_645_parse_91_data`
+      and used it in the 91 decode path; host tests cover ID byte order, payload
+      offset and length. 195/195 compile and link, 56/56 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
