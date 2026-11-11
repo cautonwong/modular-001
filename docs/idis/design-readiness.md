@@ -15,7 +15,7 @@
 | Walking skeleton | `test_idis_port_skeleton.c` | GET -> port -> clock 类 -> A-XDR，3 个测试通过 |
 | Profile store 原型 | `nd_profile_store.c`、`profile-store-design.md` | append/read/reopen/回绕/reset/CRC，4 个测试通过 |
 | Demand snapshot 加法 API | `nd_demand_snapshot`、`nd_demand_reset`、`nd_demand_next_period` | 快照/reset/next period，1 个测试通过 |
-| DLMS association/security 原型 | `nd_dlms_assoc.c`、`nd_dlms_security.c`、`dlms-assoc-design.md` | 状态机、HLS 验证点、SAP、重放，6 个测试通过 |
+| DLMS association/security 原型 | `nd_dlms_assoc.c`、`nd_dlms_security.c`、`nd_dlms_apdu.c`、`dlms-assoc-design.md` | 状态机、AARQ 标准向量、SAP、重放，11 个测试通过 |
 | Alarm state 原型 | `nd_alarm_state.c`、`nd_idis_event_map.c`、`alarm-state-design.md` | 52 位/57 事件码、filter、clear，4 个测试通过 |
 
 ## 2. 待完成
@@ -23,7 +23,7 @@
 ### P0
 
 1. **DLMS association/security 原型（状态机 v0.1 已完成）**  
-   产出：状态机、HLS 验证点、SAP、帧计数器已完成；AARQ/AARE 和 GCM 待做。  
+   产出：状态机、HLS 验证点、SAP、帧计数器、AARQ 编解码已完成；AARE 和 GCM 待做。  
    退出：标准向量通过，重放被拒，错误码正确。
 
 2. **Profile store 原型（已完成 v0.1）**  

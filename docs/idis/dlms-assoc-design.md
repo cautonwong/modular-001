@@ -56,31 +56,43 @@ uint32_t nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx);
 
 `next_tx` 返回当前 TX 计数再递增。到达 `UINT32_MAX` 后停在最大值，调用方必须重新关联或换密钥。
 
-## 5. 测试
+## 5. AARQ 编码
 
-`tests/unit/test_dlms_assoc.c`：
+`nd_dlms_apdu_encode_aarq` 和 `nd_dlms_apdu_decode_aarq` 实现 LN referencing、no ciphering 的 AARQ：
 
-1. NONE 直接关联。
-2. HLS 进入 challenge，验证后关联。
-3. HLS 拒绝回到 IDLE。
-4. release 和非法 AARQ。
-5. 单播/广播重放拒绝。
-6. TX 计数递增。
+- application-context-name：`A1 09 06 07 60 85 74 05 08 01 01`
+- LLS/HLS：`8A 02 07 80`、`8B 07 ...`、`AC 0A 80 08` + 8 字节认证值
+- user-information：`BE 10 04 0E` + 14 字节 InitiateRequest
+- 认证机制 OID 最后字节：LLS 1，HLS GMAC 5，HLS SHA-256 6，HLS ECDSA 7
+- max PDU 编码在 InitiateRequest 最后两字节
 
-结果：6/6 通过。
+编码结果和 Green Book Ed10 表 119 的三组向量逐字节一致：
 
-## 6. 未做
+1. 无安全：31 字节。
+2. LLS：54 字节，密码 `12345678`。
+3. HLS GMAC：54 字节，challenge `K56iVagY`。
 
-1. AARQ/AARE APDU 编解码。
+解码支持上述三类 AARQ，并拒绝短帧和错误 tag。
+
+## 6. 测试
+
+`tests/unit/test_dlms_assoc.c`：6 个状态机/计数器测试。
+`tests/unit/test_dlms_apdu.c`：5 个 AARQ 向量/往返/错误帧测试。
+
+合计 11 个测试通过。
+
+## 7. 未做
+
+1. AARE 编解码。
 2. HLS GMAC/SHA-256/ECDSA 真实计算。
 3. AES-GCM 加解密和密钥派生。
 4. 密钥传输/key agreement。
 5. SAP 表和 Association LN 对象。
 6. 安全策略到访问权限的完整矩阵。
 
-## 7. 下一步
+## 8. 下一步
 
-1. 用 `nd_axdr` 写 AARQ/AARE 最小 TLV。
+1. 写 AARE 最小 TLV。
 2. 把 `nd_crypto_port_t` 注入关联，完成 HLS challenge/response。
 3. 用标准向量验证 GCM 和帧计数器。
 4. 把 `nd_dlms_assoc_can_access` 接到 `nd_cosem_port` 的 GET/SET/ACTION 前。

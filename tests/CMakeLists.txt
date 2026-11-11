@@ -41,6 +41,7 @@ target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_axdr.c
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_server.c
+    ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_apdu.c
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_assoc.c
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_security.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_cosem_port.c
@@ -92,7 +93,7 @@ foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
-    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state")
+    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state" OR name STREQUAL "test_dlms_apdu")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
     endif()
     add_test(NAME ${name} COMMAND ${name})

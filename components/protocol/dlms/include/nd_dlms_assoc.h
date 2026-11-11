@@ -29,6 +29,8 @@ typedef struct {
     uint16_t max_rx_pdu;
     uint16_t max_tx_pdu;
     uint8_t client_system_title[8];
+    uint8_t auth_value[8];
+    uint8_t auth_value_len;
 } nd_dlms_aarq_t;
 
 typedef struct {
