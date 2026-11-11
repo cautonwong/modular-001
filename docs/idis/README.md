@@ -47,6 +47,7 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `state-ownership.md` | domain/target/persistence 状态所有权和掉电恢复 |
 | `design-readiness.md` | 开工前准备清单、风险切片和阻塞项 |
 | `profile-store-design.md` | Profile store 记录格式、环形状态、CRC 和测试 |
+| `demand-snapshot-design.md` | 需量 snapshot/reset/next_period 和 IC5 映射 |
 | `script_tables.csv` | 67 条脚本动作，含脚本表、script id、service、目标对象和参数 |
 | `script_tables.md` | 同上，按脚本表分组 |
 | `script_target_check.md` | 67 条脚本动作的目标检查，当前 0 problems |
