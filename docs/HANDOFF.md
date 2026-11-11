@@ -73,8 +73,8 @@ tools/         checks and probes
 
 ## 4. 已验证的东西
 
-- 38 个 Unity 测试二进制，全绿。
-- 旧工程 ARM GCC 编译基线 `170/170`。
+- 73 个 Unity 测试二进制，全绿。
+- 旧工程 ARM GCC 编译基线 `205/205`。
 - 旧工程整体重定位链接，内部未定义符号为 0。
 - 层依赖检查通过。
 - 新代码 Cortex-M0 编译检查通过。
@@ -104,9 +104,11 @@ python3 tools/legacy_baseline.py
 
 预期输出：
 
-- `ctest` 显示 `100% tests passed, 0 tests failed out of 43`
-- `legacy_baseline.py` 显示 `sources=170 ok=170 failed=0 missing_files=0` 和 `link_undefined=0`
-- 三个脚本退出码为 0
+- `ctest` 显示 `100% tests passed, 0 tests failed out of 73`
+- `legacy_baseline.py` 显示 `sources=205 ok=205 failed=0 missing_files=0` 和 `link_undefined=0`
+- `check-firmware-link.py` 显示 `firmware link ok`
+- `check_components.py` 显示 `components ok (52 manifests)`
+- 其余检查脚本退出码为 0
 
 ### 4.2 工具说明
 
@@ -115,6 +117,9 @@ python3 tools/legacy_baseline.py
 - `tools/check-legacy.sh` 是快速子集，适合频繁迭代。
 - `tools/check-layers.sh` 检查 include 方向和 domain 内的直接分配。
 - `tools/check-arm.sh` 检查新代码在 Cortex-M0 下可编译且不依赖宿主 libc。
+- `tools/check-firmware-link.py` 按产品选择过滤 EWP 源表，链接出 V85XXP 最终 ELF。
+- `tools/check-persistence.sh` 断言旧持久化结构大小和偏移不变。
+- `tools/check_instance_boundary.py` 禁止 domain/application 看到 instance 和 mbase 布局。
 
 ## 5. 关键设计决策
 
