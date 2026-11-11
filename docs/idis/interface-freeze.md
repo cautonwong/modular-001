@@ -54,7 +54,7 @@
 | `domain/metering/demand_history.h` | draft | 掉电恢复、reset 语义 |
 | `domain/tariff/activity_calendar.h` | draft | 容量、activation 原子性 |
 
-Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、无动态分配、有 host 测试。
+Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、无动态分配、有 host 测试。`tools/check_domain_contracts.py` 检查 domain 头文件是否泄漏 COSEM/DLMS/target。
 
 ## 4. 冻结检查表
 

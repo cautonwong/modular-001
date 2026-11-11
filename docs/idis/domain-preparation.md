@@ -276,7 +276,7 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 ## 5. 验收
 
 1. 1979 条成员每条有 domain 或非 domain 的明确 owner，见 `domain_member_coverage.csv`。
-2. domain 头文件不出现 OBIS、class_id、A-XDR。
+2. domain 头文件不出现 OBIS、class_id、A-XDR，由 `tools/check_domain_contracts.py` 检查。
 3. P1 头文件能单独编译，有 host 测试。
 4. 105 的测量和电能形状有结构体或明确 blocked。
 5. C1、Q1 到 Q9 没关闭的，标 blocked，不假装完成。
