@@ -2,6 +2,14 @@
 
 状态：2026-11-11。目标是在批量实现前，把架构和风险切片验证到可开工。
 
+## 0. 当前结论
+
+准备工作没有全部完成。
+
+已经达到“可以开始阶段 1 和阶段 2”的最低门槛：架构基线、状态所有权、接口骨架、walking skeleton、profile store、demand snapshot、AARQ/AARE、alarm register、基本 measurement 都有可编译可测试的原型。
+
+还没有达到“可以全面铺开阶段 4 到阶段 9”的程度：HLS/GCM、Alarm Descriptor/Monitor/Push、Profile 掉电恢复、105 三相真实数据、网络/M-Bus fake 栈、CI 接入和硬件/标准前置条件仍未完成。
+
 ## 1. 已完成
 
 | 项 | 产物 | 验证 |
@@ -19,25 +27,26 @@
 | Alarm state 原型 | `nd_alarm_state.c`、`nd_idis_event_map.c`、`alarm-state-design.md` | 52 位/57 事件码、filter、clear，4 个测试通过 |
 | Measurement 设计 | `measurement-design.md` | 数据形状、legacy 换算、104/105 OBIS 映射 |
 | Measurement 原型 | `nd_ic_register.c`、`nd_axdr` u32 | 104 电压、105 相电压/电流、功率、PF、频率，3 个测试通过 |
+| 当前验证 | `ctest`、`check_components.py`、`check-layers.sh` | 52/52 测试，30 manifest，层规则通过 |
 
 ## 2. 待完成
 
 ### P0
 
-1. **DLMS association/security 原型（状态机 v0.1 已完成）**  
-   产出：状态机、HLS 验证点、SAP、帧计数器、AARQ/AARE 编解码已完成；GCM 待做。  
-   退出：标准向量通过，重放被拒，错误码正确。
+1. **DLMS association/security（状态机、AARQ/AARE 已完成 v0.1）**  
+   待做：HLS GMAC/SHA-256/ECDSA 实际计算、AES-GCM、key transfer、密钥派生。  
+   退出：HLS 和 GCM 标准向量通过。
 
-2. **Profile store 原型（已完成 v0.1）**  
-   产出：record 编码、append、reset、CRC、回绕。  
-   退出：13/240/960/1152 容量待逐 profile 扩展；掉电恢复和双备份待补。
+2. **Profile store（已完成 v0.1）**  
+   待做：13/240/960/1152 容量逐 profile 验证、掉电恢复、metadata 双备份、版本迁移、flash 块擦除。  
+   退出：容量和掉电测试通过。
 
-3. **Measurement + demand 原型（demand 部分已完成 v0.1）**  
-   产出：demand snapshot/reset/next_period 已加；单相/三相 measurement port、max/last demand 待做。  
-   退出：104/105 fake 数据下 IC3/4/5 属性正确。
+3. **Measurement + demand（基础部分已完成 v0.1）**  
+   待做：max/last demand、无功/视在功率、总电流、反向功率、真实 105 三相 adapter。  
+   退出：104/105 fake 和真实 board 数据下 IC3/4/5 属性正确。
 
-4. **事件/告警/Push 原型（alarm state 已完成 v0.1）**  
-   产出：event code map、Alarm Register/Descriptor/Monitor、Data Notification。  
+4. **事件/告警/Push（alarm register 已完成 v0.1）**  
+   待做：Alarm Descriptor、Alarm Monitor、Push setup、Data Notification、剩余事件码映射。  
    退出：告警链和 Push 报文在 host 上跑通。
 
 ### P1
