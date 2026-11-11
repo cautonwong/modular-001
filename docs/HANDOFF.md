@@ -252,6 +252,7 @@ infra 实现这些端口。target 在组合根里注入。
 94. 组件归属闭环：给 `targets/stategrid_meter` 根文件、`targets/msta`、`targets/host`、`nidavellir/include`、`infra/boot`、`infra/os/baremetal` 补组件清单，`tools/check_components.py` 新增“每个 .c/.h 必须属于某个组件路径”和“include 其他组件必须声明 dependencies”两项检查。组件清单从 27 增至 33，654 个源文件全部有归属，检查通过。
 95. 组件依赖图补真：`resource_access.h` 从 `application/apps` 移到 `application/ports`，8 个 include 全部更新；dl645、dl698、application.metering、domain.load_control 的 `dependencies` 按真实 include 补齐。`check_components.py` 修掉相对路径解析漏洞后，跨组件未声明依赖从 44 条降为 0。64/64 主机测试、197/197 编译链接、ARM 与平台边界检查通过。
 96. 开关误动作事件迁移：新增 `domain/events/switch_err.c`，把 hold 期间只累计、不推进去抖的规则从 `gs_relay_err_event.c` 移到 domain，legacy 只保留 mbase 和事件上报。4 个主机测试覆盖去抖启动、hold 累计、hold 未激活和 hold 期间结束。65/65 主机测试、198/198 编译链接通过。
+97. MAC 挂起规则迁移：新增 `domain/events/mac_suspend.c`，把每日 200 次上限、挂起日期、跨日/零点/挂起日期变化清零和密码计数跨日重置判断移到 domain；legacy 只同步 mbase。5 个主机测试覆盖计数上限、零点清零、日期变化、挂起日期变化和同日保持。66/66 主机测试、199/199 编译链接通过。
 
 ## 7. 未完成与下一步
 
@@ -263,7 +264,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单（按单元推进）：事件侧的 MAC 200 次/天挂起、编程对象列表 10 条上限与首条规则、RTC 默认时间/上电检查/每日快照、上电事件恢复、记录采集 OAD 映射与方案可见性、记录 id 到 OAD 目录；冻结侧的记录空间换算和回滚判定。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作的 hold 规则已完成。
+7. 下阶段局部重构清单（按单元推进）：事件侧的编程对象列表 10 条上限与首条规则、RTC 默认时间/上电检查/每日快照、上电事件恢复、记录采集 OAD 映射与方案可见性、记录 id 到 OAD 目录；冻结侧的记录空间换算和回滚判定。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作和 MAC 挂起规则已完成。
 
 ## 8. 已知问题与风险
 
