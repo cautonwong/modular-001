@@ -1,5 +1,7 @@
 #include "unity.h"
 
+#include <string.h>
+
 #include "infra/memory/byte_store.h"
 #include "targets/idis_ip_meter/cosem/nd_profile_store.h"
 
@@ -9,6 +11,7 @@ static nd_profile_store_t profile;
 
 void setUp(void)
 {
+    memset(memory, 0, sizeof(memory));
     nd_byte_store_init(&store, memory, sizeof(memory));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &store.port, 0, 3,
                                                    64));
@@ -90,9 +93,29 @@ static void test_corrupt_record_is_rejected(void)
     nd_datetime_t time = time_at(1);
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
                                                      record, sizeof(record)));
-    memory[32 + 20] ^= 0x01;
+    memory[64 + 20] ^= 0x01;
     TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_read(&profile, 0, out, sizeof(out),
                                                     &length));
+}
+
+static void test_backup_metadata_recovers_after_primary_corruption(void)
+{
+    uint8_t record[] = {0x44, 0x55};
+    uint8_t out[4] = {0};
+    size_t length = 0;
+    nd_datetime_t time = time_at(2);
+
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                     record, sizeof(record)));
+    memory[0] ^= 0xFF;
+
+    nd_profile_store_t reopened;
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
+                                                   64));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&reopened));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
+                                                   &length));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(record, out, sizeof(record));
 }
 
 int main(void)
@@ -102,5 +125,6 @@ int main(void)
     RUN_TEST(test_ring_wraps_and_keeps_newest_records);
     RUN_TEST(test_reset_clears_entries);
     RUN_TEST(test_corrupt_record_is_rejected);
+    RUN_TEST(test_backup_metadata_recovers_after_primary_corruption);
     return UNITY_END();
 }

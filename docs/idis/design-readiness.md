@@ -21,7 +21,7 @@
 | 状态所有权 | `state-ownership.md` | domain/target/persistence 表 |
 | 接口骨架 | `nd_axdr.h`、`nd_cosem_port.h`、`nd_dlms_server.h`、`nd_dlms_security.h`、`nd_ip_port.h`、`nd_mbus.h`、`nd_measurement_port.h`、`nd_clock_port.h`、`nd_profile_store.h` | host 编译 |
 | Walking skeleton | `test_idis_port_skeleton.c` | GET -> port -> clock 类 -> A-XDR，3 个测试通过 |
-| Profile store 原型 | `nd_profile_store.c`、`profile-store-design.md` | append/read/reopen/回绕/reset/CRC，4 个测试通过 |
+| Profile store 原型 | `nd_profile_store.c`、`profile-store-design.md` | append/read/reopen/回绕/reset/CRC/主备 metadata，5 个测试通过 |
 | Demand snapshot 加法 API | `nd_demand_snapshot`、`nd_demand_reset`、`nd_demand_next_period` | 快照/reset/next period，1 个测试通过 |
 | DLMS association/security 原型 | `nd_dlms_assoc.c`、`nd_dlms_security.c`、`nd_dlms_apdu.c`、`dlms-assoc-design.md` | 状态机、AARQ/AARE 标准向量、SAP、重放，14 个测试通过 |
 | Alarm state 原型 | `nd_alarm_state.c`、`nd_idis_event_map.c`、`alarm-state-design.md` | 52 位/57 事件码、filter、clear，4 个测试通过 |
@@ -38,7 +38,7 @@
    退出：HLS 和 GCM 标准向量通过。
 
 2. **Profile store（已完成 v0.1）**  
-   待做：13/240/960/1152 容量逐 profile 验证、掉电恢复、metadata 双备份、版本迁移、flash 块擦除。  
+   待做：13/240/960/1152 容量逐 profile 验证、版本迁移、flash 块擦除。  
    退出：容量和掉电测试通过。
 
 3. **Measurement + demand（基础部分已完成 v0.1）**  

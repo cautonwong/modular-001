@@ -10,9 +10,10 @@
 
 ```text
 base_offset
-  +0    metadata block (32 bytes)
-  +32   slot 0 (slot_size bytes)
-  +32+slot_size   slot 1
+  +0    metadata copy 0 (32 bytes)
+  +32   metadata copy 1 (32 bytes)
+  +64   slot 0 (slot_size bytes)
+  +64+slot_size   slot 1
   ...
 ```
 
@@ -21,7 +22,7 @@ base_offset
 | 偏移 | 长度 | 内容 |
 |---|---|---|
 | 0 | 4 | magic `IDP1`，大端 |
-| 4 | 1 | version = 1 |
+| 4 | 1 | version = 2 |
 | 5 | 2 | slot_size |
 | 7 | 2 | capacity |
 | 9 | 2 | head，下一个写槽 |
@@ -34,7 +35,7 @@ base_offset
 | 偏移 | 长度 | 内容 |
 |---|---|---|
 | 0 | 4 | magic `REC1`，大端 |
-| 4 | 1 | version = 1 |
+| 4 | 1 | version = 2 |
 | 5 | 1 | profile status |
 | 6 | 2 | year |
 | 8 | 1 | month |
@@ -64,9 +65,9 @@ append：
 2. 写 record header 和 payload 到 `head`。
 3. `head = (head + 1) % capacity`。
 4. `entries = min(entries + 1, capacity)`。
-5. 写 metadata。
+5. 写 metadata 主副本和备份副本。
 
-metadata 最后写。掉电发生在步骤 2 和 5 之间时，record 是孤儿，metadata 仍指向旧状态；读路径按 entries 忽略它。
+metadata 最后写。掉电发生在步骤 2 和 5 之间时，record 是孤儿，metadata 仍指向旧状态；读路径按 entries 忽略它。主副本损坏时，init 读备份并修复主副本。
 
 read：
 
@@ -114,8 +115,9 @@ init：
 2. 容量 3 写 4 条，保留最新 3 条。
 3. reset 清空。
 4. 篡改 payload，CRC 拒绝。
+5. 篡改主 metadata，init 从备份恢复。
 
-结果：4/4 通过。
+结果：5/5 通过。
 
 ## 7. 未决问题
 
@@ -123,5 +125,4 @@ init：
 2. flash 块擦除由 `nd_store_t` 还是 target flash 驱动负责。
 3. profile status 的 8 位定义。
 4. 时间戳是否需要时区/毫秒。
-5. metadata 双备份和掉电恢复策略。
-6. record 迁移和版本升级。
+5. record 迁移和版本升级。

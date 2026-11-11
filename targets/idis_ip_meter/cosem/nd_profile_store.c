@@ -4,8 +4,10 @@
 
 #define PROFILE_META_MAGIC 0x49445031u
 #define PROFILE_RECORD_MAGIC 0x52454331u
-#define PROFILE_VERSION 1u
+#define PROFILE_VERSION 2u
 #define PROFILE_META_SIZE 32u
+#define PROFILE_META_COPIES 2u
+#define PROFILE_META_AREA (PROFILE_META_SIZE * PROFILE_META_COPIES)
 #define PROFILE_RECORD_HEADER_SIZE 20u
 
 static void put_u16(uint8_t *out, uint16_t value)
@@ -51,7 +53,7 @@ static uint16_t crc16(const uint8_t *data, size_t length)
     return crc16_update(0xFFFFu, data, length);
 }
 
-static int write_meta(const nd_profile_store_t *profile)
+static int write_meta_at(const nd_profile_store_t *profile, uint32_t offset)
 {
     uint8_t meta[PROFILE_META_SIZE] = {0};
     put_u32(&meta[0], PROFILE_META_MAGIC);
@@ -61,15 +63,21 @@ static int write_meta(const nd_profile_store_t *profile)
     put_u16(&meta[9], profile->head);
     put_u16(&meta[11], profile->entries);
     put_u16(&meta[30], crc16(meta, 30));
-    return nd_store_write(profile->store, profile->base_offset, meta,
-                          sizeof(meta));
+    return nd_store_write(profile->store, offset, meta, sizeof(meta));
 }
 
-static int read_meta(nd_profile_store_t *profile)
+static int write_meta(const nd_profile_store_t *profile)
+{
+    if (write_meta_at(profile, profile->base_offset) != 0) {
+        return -1;
+    }
+    return write_meta_at(profile, profile->base_offset + PROFILE_META_SIZE);
+}
+
+static int read_meta_at(nd_profile_store_t *profile, uint32_t offset)
 {
     uint8_t meta[PROFILE_META_SIZE];
-    if (nd_store_read(profile->store, profile->base_offset, meta,
-                      sizeof(meta)) != 0) {
+    if (nd_store_read(profile->store, offset, meta, sizeof(meta)) != 0) {
         return -1;
     }
     if (get_u32(&meta[0]) != PROFILE_META_MAGIC
@@ -79,13 +87,25 @@ static int read_meta(nd_profile_store_t *profile)
         || get_u16(&meta[30]) != crc16(meta, 30)) {
         return -1;
     }
-    profile->head = get_u16(&meta[9]);
-    profile->entries = get_u16(&meta[11]);
-    if (profile->head >= profile->capacity
-        || profile->entries > profile->capacity) {
+    uint16_t head = get_u16(&meta[9]);
+    uint16_t entries = get_u16(&meta[11]);
+    if (head >= profile->capacity || entries > profile->capacity) {
         return -1;
     }
+    profile->head = head;
+    profile->entries = entries;
     return 0;
+}
+
+static int read_meta(nd_profile_store_t *profile)
+{
+    if (read_meta_at(profile, profile->base_offset) == 0) {
+        return 0;
+    }
+    if (read_meta_at(profile, profile->base_offset + PROFILE_META_SIZE) != 0) {
+        return -1;
+    }
+    return write_meta_at(profile, profile->base_offset);
 }
 
 int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
@@ -110,7 +130,7 @@ int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
 
 static uint32_t slot_offset(const nd_profile_store_t *profile, uint16_t index)
 {
-    return profile->base_offset + PROFILE_META_SIZE
+    return profile->base_offset + PROFILE_META_AREA
         + (uint32_t)index * profile->slot_size;
 }
 
