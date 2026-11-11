@@ -7,6 +7,8 @@ struct instance_t;
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "meter_base_view.h"
 #include "domain/common/status.h"
+#include "domain/security/esam_result.h"
+#include "fr_698_esam_input.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
@@ -41,36 +43,17 @@ const pFunc_verification_choice Func_verification[] =
 
 
 
-static int ___get_sid(struct context_698_t* ctx, struct esam_698_input_t *input)
-{
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint16_t offset = 0;
-    uint16_t len = 0;
-    
-    input->sid_id        = buf_to_uint32_msb(apdu_rx+ctx->apdu_rx_offset);
-    ctx->apdu_rx_offset += 4;
-    input->AttachData_len = get_octet_string(ctx, &offset, &len);
-    input->AttachData     = apdu_rx + offset;
-    ctx->apdu_len_valid += 4 + len + input->AttachData_len;
-    return 1;
-}
-
 static int ___verification_handle(struct instance_t* instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output, uint8_t type)
 {
-    int ret = fr_698_handle_esam(instance, p_input, p_output);
+    int mac_matches = 1;
 
-    if((0 == type)&&(0x9000 == p_output->esam_err_no)){
-        return 1;
+    fr_698_handle_esam(instance, p_input, p_output);
+    if (type == 1) {
+        mac_matches = (0 == mem_compare(p_output->MAC_data, p_input->MAC_data, 4));
     }
 
-    if((1 == type)&&(0x9000 == p_output->esam_err_no)){
-        if(0 == mem_compare(p_output->MAC_data, p_input->MAC_data, 4)){
-            return 1;
-        }else{
-            return 1; //return -1; //临时屏蔽mac 验证不过   //待调整
-        }
-    }
-    return -1; 
+    /* MAC enforcement stays disabled to match the legacy field behavior. */
+    return nd_esam_result(p_output->esam_err_no, type, mac_matches, 0);
 }
 
 
@@ -78,25 +61,17 @@ static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint16_t offset = 0; 
+    uint16_t offset = 0;
     uint16_t len = 0;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
     int ret = 0;
-    
-    input.cmd_type              = 1;
-    input.security_choice       = ctx->security_choice;
-    input.verification_choice   = ctx->verification_choice;
-    input.data                  = ctx->security_data;
-    input.data_len              = ctx->security_data_len;
-   
-    ___get_sid(ctx, &input);
-    input.MAC_len  = get_octet_string(ctx, &offset, &len);
-    input.MAC_data = apdu_rx + offset;
 
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
+    fr_698_esam_input_init(ctx, &input, 1);
+    fr_698_esam_input_sid(ctx, &input);
+    input.MAC_len = fr_698_esam_input_octet(ctx, &offset, &input.MAC_data,
+                                            &len);
+    fr_698_esam_input_buffers(instance, &input);
     
     output.data         = ctx->security_data;
     output.data_len     = Max698_apdu_rx - 5;
@@ -129,26 +104,16 @@ static int __verification_RN(struct instance_t* instance, struct pipeline_t* pip
     int ret = 0;
 
     
-    input.cmd_type              = 2;
-    input.security_choice       = ctx->security_choice;
-    input.verification_choice   = ctx->verification_choice;
-    input.data                  = ctx->security_data;
-    input.data_len              = ctx->security_data_len;
-
-    input.RN_Data_len   = get_octet_string(ctx, &offset, &len);
-    input.RN_Data       = apdu_rx + offset;
-
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
+    fr_698_esam_input_init(ctx, &input, 2);
+    input.RN_Data_len = fr_698_esam_input_octet(ctx, &offset,
+                                                &input.RN_Data, &len);
+    fr_698_esam_input_buffers(instance, &input);
     
     
     ndv_memcopy(rn_buf, nd_mb_report_random_data(instance), 12);
     ndv_memcopy(mac_buf, apdu_rx + offset + 1, 4);
 
-    ctx->RN_len = input.RN_Data_len;
-    if(ctx->RN_len > 64)
-        ctx->RN_len = 64;
-    ndv_memcopy(ctx->RN_data, input.RN_Data, ctx->RN_len);
+    fr_698_esam_input_store_rn(ctx, input.RN_Data, input.RN_Data_len);
     if(ctx->service == SECURITY_Response){
         if ((*ctx->security_data) == REPORT_Response) // 上报确认
         {
@@ -190,34 +155,24 @@ static int __verification_RN_MAC(struct instance_t* instance, struct pipeline_t*
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint16_t offset = 0; 
+    uint16_t offset = 0;
     uint16_t len = 0;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
     int ret = 0;
-    
-    input.cmd_type              = 3;
-    input.security_choice       = ctx->security_choice;
-    input.verification_choice   = ctx->verification_choice;
-    input.data                  = ctx->security_data;
-    input.data_len              = ctx->security_data_len;
 
-    input.RN_Data_len = get_octet_string(ctx, &offset, &len);
-    input.RN_Data     = apdu_rx + offset;
+    fr_698_esam_input_init(ctx, &input, 3);
+
+    input.RN_Data_len = fr_698_esam_input_octet(ctx, &offset,
+                                                &input.RN_Data, &len);
     ctx->apdu_len_valid += len + input.RN_Data_len;
-      
-    input.MAC_len     = get_octet_string(ctx, &offset, &len);
-    input.MAC_data    = apdu_rx + offset;
+
+    input.MAC_len = fr_698_esam_input_octet(ctx, &offset, &input.MAC_data,
+                                            &len);
     ctx->apdu_len_valid += len + input.MAC_len;
-    
-    ctx->RN_len = input.RN_Data_len;
-    if(ctx->RN_len > 64)
-        ctx->RN_len = 64;
-    memcpy(ctx->RN_data, input.RN_Data, ctx->RN_len);
-    
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
+
+    fr_698_esam_input_store_rn(ctx, input.RN_Data, input.RN_Data_len);
+    fr_698_esam_input_buffers(instance, &input);
     
     output.MAC_data = cache->buf_ptr + ctx->security_data_len + 3;
     output.MAC_len = 0;
@@ -240,15 +195,9 @@ static int __verification_SID(struct instance_t* instance, struct pipeline_t* pi
     struct esam_698_output_t output = {0};
     int ret = 0;
     
-    input.cmd_type              = 4;
-    input.security_choice       = ctx->security_choice;
-    input.verification_choice   = ctx->verification_choice;
-    input.data                  = ctx->security_data;
-    input.data_len              = ctx->security_data_len;
-    
-    ___get_sid(ctx, &input);
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
+    fr_698_esam_input_init(ctx, &input, 4);
+    fr_698_esam_input_sid(ctx, &input);
+    fr_698_esam_input_buffers(instance, &input);
     
     output.data     = ctx->security_data;
     output.data_len = Max698_apdu_rx - 5;

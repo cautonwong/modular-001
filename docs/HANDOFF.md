@@ -220,12 +220,13 @@ infra 实现这些端口。target 在组合根里注入。
 60. fr_report 和 fr_698_security 局部重写：新增 `domain/report/report_policy`，把上报标识匹配、通道使能、2015 掩码、3011 主动上报条件和 3320 属性变体收成纯函数；新增 `domain/security/security_mode`，把安全模式表和权限判断从适配器移出，并集中明文读 OAD 白名单。适配器改为调用这两个领域模块，删掉重复表、死代码和 `#if 0` 样本。新增 10 个主机测试。174/174 编译链接通过，45/45 主机测试通过。
 61. 3011/3320 组帧与重发状态机拆分：`domain/report/report_retry` 管理主动上报命令位、重试延迟/次数、PIID 和上电/掉电窗口判断；`fr_report_frames.c` 只负责 3011 和 3320/2015 的 APDU 组帧；`fr_report.c` 保留列表维护、应答处理和调用编排。重试状态机有 8 个主机测试。176/176 编译链接通过，46/46 主机测试通过。
 62. ESAM RN/MAC 流程拆分：`fr_698_esam_flow.c` 负责 SID_MAC、RN、RN_MAC、SID 四种验证处理、SID 解析和 ESAM 结果判定，`fr_698_security.c` 只保留安全传输参数解析、请求权限检查和编码入口。177/177 编译链接通过，46/46 主机测试通过。
+63. ESAM 输入解析和结果映射拆分：`fr_698_esam_input.c` 负责公共输入初始化、SID/octet 解析、临时缓冲绑定和 RN 保存；`domain/security/esam_result` 负责 ESAM 状态与验证结果映射，并显式保留 `enforce_mac` 开关。当前适配器仍传 0，保持旧代码“MAC 不匹配也放行”的行为，后续现场验证后再打开。179/179 编译链接通过，47/47 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续局部实现重写：`fr_report_frames.c` 的 APDU 编码还可以按对象/数组编码器拆；`fr_698_esam_flow.c` 里的 ESAM 调用还可以按“输入解析、ESAM 调用、结果映射”拆，并给纯决策补测试。
+1. 继续局部实现重写：`fr_report_frames.c` 的 APDU 编码还可以按对象/数组编码器拆；ESAM MAC 校验目前仍被显式关闭，现场验证后应把 `enforce_mac` 打开并补兼容性测试。
 2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。

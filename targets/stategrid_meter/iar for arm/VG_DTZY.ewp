@@ -2256,6 +2256,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_flow.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_input.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_set.c</name>
             </file>
             <file>
@@ -2581,6 +2584,9 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\security\esam_result.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\over_current.c</name>

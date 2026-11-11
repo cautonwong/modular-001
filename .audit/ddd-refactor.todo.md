@@ -420,6 +420,12 @@ Cross-cutting:
       SID_MAC, RN, RN_MAC and SID handlers, SID parsing and ESAM result mapping.
       `fr_698_security.c` keeps security parameter parsing, request permission
       checks and the encode entry. 177/177 compile and link, 46/46 host tests.
+- [x] Unit 12af: ESAM input and result split. `fr_698_esam_input.c` owns the
+      common input setup, SID/octet parsing, temporary buffer binding and RN
+      copy. `domain/security/esam_result` owns ESAM status and verification
+      result mapping, with an explicit MAC enforcement flag. The adapter keeps
+      enforcement off to preserve legacy behavior. 179/179 compile and link,
+      47/47 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
