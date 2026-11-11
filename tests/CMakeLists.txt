@@ -54,6 +54,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_calendar.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_average.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_pq.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profile.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_capture.c
     ${BLADE_ROOT}/targets/idis_ip_meter/mapper_idis/nd_idis_energy.c
@@ -62,6 +63,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_profile_store.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_alarm_state.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event_map.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event_desc.c
 )
 target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 
@@ -113,7 +115,7 @@ foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
-    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state" OR name STREQUAL "test_dlms_apdu" OR name STREQUAL "test_idis_register" OR name STREQUAL "test_idis_profile_path" OR name STREQUAL "test_idis_event_path" OR name STREQUAL "test_idis_demand" OR name STREQUAL "test_idis_disconnect" OR name STREQUAL "test_idis_calendar" OR name STREQUAL "test_idis_extended")
+    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state" OR name STREQUAL "test_dlms_apdu" OR name STREQUAL "test_idis_register" OR name STREQUAL "test_idis_profile_path" OR name STREQUAL "test_idis_event_path" OR name STREQUAL "test_idis_demand" OR name STREQUAL "test_idis_disconnect" OR name STREQUAL "test_idis_calendar" OR name STREQUAL "test_idis_extended" OR name STREQUAL "test_idis_clock" OR name STREQUAL "test_event_desc" OR name STREQUAL "test_idis_pq")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
     endif()
     add_test(NAME ${name} COMMAND ${name})

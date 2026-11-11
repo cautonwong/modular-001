@@ -479,6 +479,37 @@ static void test_profile_compresses_repeated_values(void)
 }
 
 
+static void after_capture_count(void *ctx)
+{
+    (*(unsigned int *)ctx)++;
+}
+
+static void test_profile_after_capture_callback(void)
+{
+    static uint8_t memory[2048];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.read = fake_clock_read};
+    nd_measurement_port_t measurement = {.read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 0, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    unsigned int calls = 0;
+    profile->after_capture = after_capture_count;
+    profile->after_capture_ctx = &calls;
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_idis_profile_capture(profile, &port, 16, &now));
+    TEST_ASSERT_EQUAL_UINT(1, calls);
+}
+
 static void test_axdr_skip_value_handles_nested_values(void)
 {
     uint8_t buffer[32];
@@ -700,6 +731,7 @@ int main(void)
     RUN_TEST(test_profile_encodes_delta_values);
     RUN_TEST(test_profile_delta_falls_back_on_decrease);
     RUN_TEST(test_axdr_skip_value_handles_nested_values);
+    RUN_TEST(test_profile_after_capture_callback);
     RUN_TEST(test_capture_adapter_preserves_signed_register);
     return UNITY_END();
 }

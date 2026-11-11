@@ -50,6 +50,10 @@ int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code);
 int nd_idis_event_raise_ex(nd_idis_event_state_t *state, uint16_t event_code,
                            uint8_t source, uint8_t severity,
                            uint32_t duration_seconds, int32_t value);
+int nd_idis_event_raise_kind(nd_idis_event_state_t *state,
+                             nd_event_kind_t kind, uint16_t event_code,
+                             uint8_t source, uint8_t severity,
+                             uint32_t duration_seconds, int32_t value);
 
 int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset);

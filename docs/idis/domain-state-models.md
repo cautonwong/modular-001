@@ -155,6 +155,9 @@ typedef struct {
 2. deviation 的符号和范围。
 3. 时钟设置权限和时钟同步事件由谁产生。
 
+## 4.1 PQ 检测
+`domain/events/pq.h` 按秒输入三相电压和频率，输出暂降、暂升、频率低/高、电压不平衡事件。阈值和 debounce 在 `nd_pq_config_t`，事件记录写 `nd_event_record_t`，target 再映射到 IDIS event code。
+
 ## 5. Event Log
 
 ```c

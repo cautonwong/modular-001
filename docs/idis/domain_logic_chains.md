@@ -19,11 +19,11 @@
 | 需量寄存器 | `1-0:1.6.0.255` | metering.demand -> history -> EEPROM | `demand.h` + `demand_history.h` | 更新+持久化 |
 | 结算 profile | `0-0:98.1.0.255` | freeze -> metering/tariff/clock -> capture -> profile store | `capture.h` + `nd_profile_store` | partial |
 | 负荷 profile | `1-0:99.1.0.255` | freeze -> metering/measurement -> capture -> profile store | `capture.h` | partial |
-| PQ profile/log | `1-0:99.14.0.255` | measurement average -> capture -> profile store | `capture.h` + `measurement_average.h` | 纵向切片 |
+| PQ profile/log | `1-0:99.14.0.255` | PQ detector -> event engine；measurement average -> profile | `pq.h` + `capture.h` | 检测器 + profile 纵向切片 |
 | 事件和告警 | `0-0:96.11.*`、`0-0:97.98.*` | events -> target event engine -> alarm/profile | `event_record.h` | 日志/状态/持久化 |
 | 日历和脚本 | `0-0:13.0.0.255` | tariff -> script table -> target action | `activity_calendar.h` | partial |
 | 拉闸和限流 | `0-0:96.3.10.255`、`0-0:17.0.0.255` | load_control -> disconnect -> relay | `disconnect.h` | partial/blocked |
-| 时钟和本地时间 | `0-0:1.0.0.255` | clock port -> calendar -> RTC | `clock_value.h` | partial |
+| 时钟和本地时间 | `0-0:1.0.0.255` | clock config -> DST -> calendar -> RTC | `clock.h` + `clock_value.h` | 属性 1..9、方法 1..6 |
 | M-Bus | `0-1:24.*` | M-Bus link -> client -> value/profile | `nd_mbus.h` | new |
 | 关联和安全 | `0-0:43.0.0.255` | DLMS assoc/security -> crypto port -> ESAM | `nd_dlms_security.h` | new |
 | 固件升级 | `0-0:44.0.0.255` | image -> flash -> bootloader | `nd_image_port_t` | new |

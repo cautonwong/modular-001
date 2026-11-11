@@ -102,11 +102,15 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
     if (writer.len == 0 || !nd_axdr_writer_ok(&writer)) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
-    return nd_profile_store_append(&profile->store, &snapshot.capture_time.time,
-                                   snapshot.status, profile->record,
-                                   writer.len) == 0
-               ? ND_OK
-               : ND_ERR_OPERATION_NOT_POSSIBLE;
+    if (nd_profile_store_append(&profile->store, &snapshot.capture_time.time,
+                                snapshot.status, profile->record,
+                                writer.len) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    if (profile->after_capture != NULL) {
+        profile->after_capture(profile->after_capture_ctx);
+    }
+    return ND_OK;
 }
 int nd_idis_profile_on_second(nd_idis_profile_state_t *profile,
                               const nd_cosem_port_t *port, uint8_t client_sap,

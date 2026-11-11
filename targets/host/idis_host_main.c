@@ -75,14 +75,37 @@ static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
                                  nd_measurement_value_t *out)
 {
     (void)ctx;
-    (void)quantity;
+    int64_t value = 2300 + phase * 10;
+    int8_t scaler = -1;
+    nd_measurement_unit_t unit = ND_MEASUREMENT_UNIT_VOLT;
+    if (quantity == ND_MEASURE_FREQUENCY) {
+        value = 5001;
+        scaler = -2;
+        unit = ND_MEASUREMENT_UNIT_HERTZ;
+    } else if (quantity == ND_MEASURE_CURRENT) {
+        value = 100 * phase;
+        scaler = -2;
+        unit = ND_MEASUREMENT_UNIT_AMPERE;
+    } else if (quantity == ND_MEASURE_ACTIVE_POWER) {
+        value = 5000;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_POWER_FACTOR) {
+        value = 950;
+        scaler = -3;
+        unit = ND_MEASUREMENT_UNIT_NONE;
+    }
     *out = (nd_measurement_value_t){
-        .value = 2300 + phase,
-        .scaler = -1,
-        .unit = ND_MEASUREMENT_UNIT_VOLT,
+        .value = value,
+        .scaler = scaler,
+        .unit = unit,
         .phase = phase,
     };
     return 0;
+}
+
+static void pq_after_capture(void *ctx)
+{
+    nd_idis_average_reset(ctx);
 }
 
 static void usage(const char *name)
@@ -143,12 +166,22 @@ int main(int argc, char **argv)
     };
 
     nd_idis_objects_t objects = {0};
-    objects.clock.port = &clock_port;
+    nd_idis_clock_init(&objects.clock, &clock_port);
     objects.reg.measurement = &measurement;
     objects.reg.energy = &objects.energy;
     objects.reg.average = &objects.average;
     nd_energy_set_init(&objects.energy, 2000);
     nd_idis_average_init(&objects.average, &measurement);
+    nd_pq_config_t pq_config = {
+        .voltage_sag = 2000,
+        .voltage_swell = 2500,
+        .frequency_min = 4900,
+        .frequency_max = 5100,
+        .unbalance_permille = 50,
+        .debounce_seconds = 1,
+        .phase_count = 3,
+    };
+    nd_idis_pq_init(&objects.pq, &pq_config);
     (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                    1, 4000);
     objects.demand[0].current = (nd_demand_snapshot_t){
@@ -278,11 +311,19 @@ int main(int argc, char **argv)
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
         &port, &clock_port, 16);
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
+    nd_idis_profile_state_t *pq =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_PROFILE);
+    if (pq != NULL) {
+        pq->after_capture = pq_after_capture;
+        pq->after_capture_ctx = &objects.average;
+    }
 
     for (unsigned second = 0; second < seconds; second++) {
         host_clock_tick(&clock_state);
         nd_clock_value_t now = host_clock_value(&clock_state);
         (void)nd_idis_average_on_second(&objects.average);
+        (void)nd_idis_pq_on_second(&objects.pq, &measurement, &objects.event,
+                                   &now.time);
         (void)nd_idis_calendar_tick(&objects.calendar, &now.time);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");

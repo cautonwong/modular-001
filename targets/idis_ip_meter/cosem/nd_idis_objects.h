@@ -8,6 +8,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_average.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_pq.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
 #include "domain/metering/energy_set.h"
@@ -28,6 +29,7 @@ typedef struct {
     nd_idis_calendar_state_t calendar;
     nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];
     nd_idis_average_state_t average;
+    nd_pq_state_t pq;
 } nd_idis_objects_t;
 
 #endif

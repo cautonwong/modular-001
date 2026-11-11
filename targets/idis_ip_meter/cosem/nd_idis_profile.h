@@ -29,6 +29,8 @@ typedef struct {
     uint8_t compressed;
     uint8_t delta;
     uint8_t status; /* profile status captured as a normal column */
+    void (*after_capture)(void *ctx);
+    void *after_capture_ctx;
     uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
 } nd_idis_profile_state_t;
 

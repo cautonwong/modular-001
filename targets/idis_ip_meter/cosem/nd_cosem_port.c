@@ -64,6 +64,10 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_calendar_set(&objects->calendar, client_sap, ln,
                                   attribute_id, in);
     }
+    if (class_id == ND_IC_CLOCK) {
+        return nd_ic_clock_set(&objects->clock, client_sap, ln, attribute_id,
+                               in);
+    }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
@@ -91,6 +95,10 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_ACTIVITY_CALENDAR) {
         return nd_ic_calendar_action(&objects->calendar, client_sap, ln,
                                      method_id, in, out);
+    }
+    if (class_id == ND_IC_CLOCK) {
+        return nd_ic_clock_action(&objects->clock, client_sap, ln, method_id,
+                                  in, out);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

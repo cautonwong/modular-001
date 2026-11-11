@@ -1,4 +1,5 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event_desc.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -33,6 +34,19 @@ void nd_idis_event_bind_log(nd_idis_event_state_t *state,
     state->client_sap = client_sap;
 }
 
+void nd_idis_event_bind_profiles(nd_idis_event_state_t *state,
+                                 nd_idis_profiles_t *profiles)
+{
+    if (state != NULL) {
+        state->profiles = profiles;
+        for (uint8_t index = 0; profiles != NULL && index < profiles->count;
+             index++) {
+            nd_idis_profile_set_status(&profiles->items[index],
+                                       state->profile_status);
+        }
+    }
+}
+
 static uint8_t status_bits_for_code(uint16_t event_code)
 {
     switch (event_code) {
@@ -54,51 +68,27 @@ static uint8_t status_bits_for_code(uint16_t event_code)
     }
 }
 
-static nd_event_kind_t kind_for_code(uint16_t event_code)
-{
-    switch (event_code) {
-    case 1:
-        return ND_EVENT_POWER_OFF;
-    case 39:
-    case 43:
-        return ND_EVENT_COVER_OPEN;
-    case 88:
-        return ND_EVENT_NEUTRAL_CURRENT;
-    default:
-        return ND_EVENT_GENERIC;
-    }
-}
-
-void nd_idis_event_bind_profiles(nd_idis_event_state_t *state,
-                                 nd_idis_profiles_t *profiles)
-{
-    if (state != NULL) {
-        state->profiles = profiles;
-        for (uint8_t index = 0; profiles != NULL && index < profiles->count;
-             index++) {
-            nd_idis_profile_set_status(&profiles->items[index],
-                                       state->profile_status);
-        }
-    }
-}
-
-int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code)
-{
-    return nd_idis_event_raise_ex(state, event_code, 0, 0, 0, event_code);
-}
-
-int nd_idis_event_raise_ex(nd_idis_event_state_t *state, uint16_t event_code,
-                           uint8_t source, uint8_t severity,
-                           uint32_t duration_seconds, int32_t value)
+static int raise_impl(nd_idis_event_state_t *state, uint16_t event_code,
+                      nd_event_kind_t kind, int use_descriptor, uint8_t source,
+                      uint8_t severity, uint32_t duration_seconds,
+                      int32_t value)
 {
     if (state == NULL) {
         return -1;
+    }
+    const nd_idis_event_descriptor_t *descriptor =
+        nd_idis_event_describe(event_code);
+    if (use_descriptor) {
+        source = descriptor != NULL ? descriptor->source : 0;
+        severity = descriptor != NULL ? descriptor->severity : 0;
     }
     nd_dlms_datetime_t now = {0};
     int have_now = state->clock != NULL && state->clock->read != NULL
         && state->clock->read(state->clock->ctx, &now) == 0;
     nd_event_record_t record = {
-        .kind = kind_for_code(event_code),
+        .kind = kind != ND_EVENT_NONE
+                    ? kind
+                    : (descriptor != NULL ? descriptor->kind : ND_EVENT_GENERIC),
         .source = source,
         .severity = severity,
         .duration_seconds = duration_seconds,
@@ -110,7 +100,7 @@ int nd_idis_event_raise_ex(nd_idis_event_state_t *state, uint16_t event_code,
             .month = now.month,
             .year = now.year,
         },
-        .value = value,
+        .value = use_descriptor ? event_code : value,
     };
     (void)nd_event_log_append(&state->log, &record);
     uint8_t bits = status_bits_for_code(event_code);
@@ -148,6 +138,28 @@ int nd_idis_event_raise_ex(nd_idis_event_state_t *state, uint16_t event_code,
                                       state->client_sap, &clock);
     }
     return 0;
+}
+
+int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code)
+{
+    return raise_impl(state, event_code, ND_EVENT_NONE, 1, 0, 0, 0, 0);
+}
+
+int nd_idis_event_raise_ex(nd_idis_event_state_t *state, uint16_t event_code,
+                           uint8_t source, uint8_t severity,
+                           uint32_t duration_seconds, int32_t value)
+{
+    return raise_impl(state, event_code, ND_EVENT_NONE, 0, source, severity,
+                      duration_seconds, value);
+}
+
+int nd_idis_event_raise_kind(nd_idis_event_state_t *state,
+                             nd_event_kind_t kind, uint16_t event_code,
+                             uint8_t source, uint8_t severity,
+                             uint32_t duration_seconds, int32_t value)
+{
+    return raise_impl(state, event_code, kind, 0, source, severity,
+                      duration_seconds, value);
 }
 
 int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
