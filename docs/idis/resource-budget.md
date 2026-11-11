@@ -14,8 +14,11 @@
 | `nd_dlms_datetime_t` | 14 B |
 | `nd_profile_store_t` | 24 B |
 | `nd_alarm_state_t` | 32 B |
-| `nd_measurement_value_t` | 16 B |
 | `nd_demand_snapshot_t` | 16 B |
+| `nd_measurement_value_t` | 16 B |
+| `nd_event_record_t` | 24 B |
+| `nd_clock_value_t` | 14 B |
+| `nd_disconnect_snapshot_t` | 20 B |
 
 ## 2. RAM 预算
 

@@ -48,6 +48,8 @@
 | `domain/metering/energy.h` | existing | 四象限、分相、结算快照 |
 | `domain/tariff/tariff.h` | existing | Activity Calendar 动作和激活 |
 | `domain/load_control/load_control.h` | existing | 语义拉闸状态，不复用 command 位 |
+| `domain/load_control/disconnect.h` | draft | control_mode 矩阵、本地触发优先级 |
+| `domain/common/clock_value.h` | draft | 时区/DST、deviation 符号 |
 
 Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、无动态分配、有 host 测试。
 

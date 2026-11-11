@@ -45,6 +45,7 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `domain_extension_points.md` | 每个 domain 的现有契约、扩展点、建议接口和开闭原则分类 |
 | `architecture-baseline.md` | 概要设计：组件、port、运行模型、状态、持久化、测试 |
 | `domain-preparation.md` | domain 缺口量化、语义契约、准备顺序 |
+| `domain-state-models.md` | Activity Calendar、需量历史、拉闸、时钟、事件日志状态模型 |
 | `domain_coverage.csv` | 按 domain 聚合的成员、对象、support 和缺口 |
 | `domain_coverage.md` | 同上，可读版本 |
 | `axdr-contract.md` | A-XDR 类型标签、长度和最小向量 |

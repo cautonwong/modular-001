@@ -54,6 +54,8 @@ domain 是语义来源。target 的 COSEM 类只做三件事：按 OBIS 选对�
 3. 一个属性如果需要跨多个 domain，target 做组合，domain 不互相 include。
 4. domain 新增只做加法，不改旧结构、旧默认值、旧持久化布局。
 
+状态模型和转换见 `domain-state-models.md`。
+
 ## 3. 各 domain 的缺口
 
 ### 3.1 电能计量

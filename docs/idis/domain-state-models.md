@@ -1,0 +1,188 @@
+# IDIS P3 domain 状态模型
+
+状态：2026-11-11。本文定义 domain 需要维护的状态和转换，不实现完整业务。
+
+## 1. Activity Calendar
+
+IDIS 用 class 20。Blue Book 区分 active/passive 两组属性。
+
+| 组 | 内容 |
+|---|---|
+| active | calendar_name、season_profile、week_profile_table、day_profile_table |
+| passive | 同名字段，等待激活 |
+| 激活 | `activate_passive_calendar_time` + `activate_passive_calendar` 方法 |
+
+状态：
+
+```c
+typedef struct {
+    uint8_t name_len;
+    uint8_t name[16];
+} nd_calendar_name_t;
+
+typedef struct {
+    nd_calendar_name_t name;
+    nd_datetime_t start;
+    nd_calendar_name_t week_name;
+} nd_season_profile_t;
+
+typedef struct {
+    nd_calendar_name_t name;
+    uint8_t day_ids[7]; /* Monday..Sunday */
+} nd_week_profile_t;
+
+typedef struct {
+    uint8_t day_id;
+    uint8_t action_count;
+    struct {
+        uint8_t start_hour;
+        uint8_t start_minute;
+        uint8_t script_name_len;
+        uint8_t script_name[16];
+        uint16_t script_selector;
+    } actions[8];
+} nd_day_profile_t;
+
+typedef struct {
+    nd_calendar_name_t name;
+    nd_season_profile_t seasons[4];
+    nd_week_profile_t weeks[4];
+    nd_day_profile_t days[8];
+} nd_calendar_bank_t;
+
+typedef struct {
+    nd_calendar_bank_t active;
+    nd_calendar_bank_t passive;
+    nd_datetime_t activate_time;
+    uint8_t has_passive;
+} nd_activity_calendar_t;
+```
+
+容量 4/4/8 是占位，必须按 IDIS 对象模型和 RAM 预算确认后再定。
+
+转换：
+
+1. 设置 passive 不改变当前执行。
+2. `activate_time` 到点或收到方法，整组 passive 复制到 active。
+3. 选择顺序：日期 -> season -> weekday -> day_id -> start_time -> script。
+4. 跨季、跨日、夏令时由 clock 提供本地时间。
+5. 激活必须原子：先写新 active 的持久化副本，再切指针/标志。
+
+## 2. Demand 历史
+
+现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。
+
+```c
+typedef struct {
+    uint32_t last_value;
+    uint32_t last_fee_value;
+    nd_datetime_t last_capture_time;
+    nd_datetime_t period_start;
+    uint8_t status;
+} nd_demand_history_t;
+```
+
+转换：
+
+1. 周期结束：`last = current`，`last_capture_time = now`，`period_start = now`，current 清零。
+2. `reset`：current 清零，last 不变，记录 reset 时间。
+3. `next_period`：立即结束当前周期，按 1 处理。
+4. 掉电恢复：last 和 period_start 必须持久化；current 可按配置重建或清零。
+
+## 3. Disconnect Control
+
+Blue Book class 70 只有三个状态：
+
+| 值 | 状态 | output_state |
+|---|---|---|
+| 0 | Disconnected | FALSE |
+| 1 | Connected | TRUE |
+| 2 | Ready_for_reconnection | FALSE |
+
+触发：
+
+| 触发 | 来源 |
+|---|---|
+| remote_disconnect | 远程 |
+| remote_reconnect | 远程 |
+| manual_disconnect | 按钮 |
+| manual_reconnect | 按钮 |
+| local_disconnect | limiter/prepayment |
+| local_reconnect | limiter/prepayment |
+
+`control_mode` 0 到 6 决定哪些触发允许。完整矩阵以 Blue Book 表 25 为准，未确认前不实现自动转换。
+
+状态：
+
+```c
+typedef struct {
+    uint8_t control_state; /* 0/1/2 */
+    uint8_t output_state;  /* physical relay feedback */
+    uint8_t control_mode;  /* 0..6 */
+    uint8_t last_trigger;
+    nd_datetime_t last_change;
+} nd_disconnect_snapshot_t;
+```
+
+Domain 只维护状态和允许性；继电器动作由 target `relay_control_port` 执行。C1 熔丝监督冲突未决，不把 IC21/IC5 逻辑塞进这个状态。
+
+## 4. Clock 值
+
+现有 `nd_datetime_t` 没有 hundredths/deviation/status。
+
+```c
+typedef struct {
+    nd_datetime_t time;
+    uint8_t hundredths;
+    int16_t deviation; /* minutes from UTC */
+    uint8_t status;    /* invalid, doubtful, DST, etc. */
+} nd_clock_value_t;
+```
+
+待定：
+
+1. 时区/DST 归 domain 还是 target clock port。
+2. deviation 的符号和范围。
+3. 时钟设置权限和时钟同步事件由谁产生。
+
+## 5. Event Log
+
+```c
+#define ND_EVENT_LOG_CAPACITY 100
+
+typedef struct {
+    nd_event_record_t records[ND_EVENT_LOG_CAPACITY];
+    uint16_t head;
+    uint16_t count;
+    uint32_t total_counter;
+} nd_event_log_t;
+```
+
+规则：
+
+1. 只有任务上下文写日志，ISR 投递事件。
+2. 日志满时覆盖最旧记录，total_counter 不回绕。
+3. 事件码和告警位由 target 映射，domain 只存 kind/time/source/severity。
+4. 掉电恢复由 target 持久化，domain 不直接写 flash。
+
+容量按日志类型不同，Billing/Event/Communication 各自配置，不能共用一个常量。
+
+## 6. 这些状态支撑的 OBIS
+
+| 状态 | 主要 OBIS/IC |
+|---|---|
+| Activity Calendar | IC20、IC11 的费率切换 |
+| Demand history | IC5、IC4 需量属性 |
+| Disconnect | IC70、IC71 |
+| Clock value | IC8、IC1 时间属性 |
+| Event log | IC1 事件计数器、IC7 Profile |
+| Measurement | IC3、IC4、IC3 的瞬时量 |
+| Energy value | IC3 电能寄存器 |
+
+## 7. 待确认
+
+1. Activity Calendar 的容量和脚本选择器范围。
+2. Disconnect control_mode 完整矩阵和本地触发优先级。
+3. Demand 掉电后 current 重建策略。
+4. Clock 时区/DST 归属。
+5. Event log 每类容量和持久化分区。
