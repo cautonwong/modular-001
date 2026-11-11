@@ -476,6 +476,16 @@ Cross-cutting:
       `apdu_d_rx`, fills the protocol message and invokes it; unbound contexts
       keep the old drop behavior. No target binding yet. 189/189 compile and
       link, 50/50 host tests.
+- [x] Unit 12ar: DLMS moved to a protocol component. The files live under
+      `components/protocol/dlms` with a local `nx_dlms.h`, so the component no
+      longer takes its structure definitions from `kernel/object.h`. It remains
+      legacy and outside the product build. Staging is now limited to dl645 and
+      dl698. 189/189 compile and link, 50/50 host tests.
+- [x] Unit 12as: dl645/dl698 layer migration. Added an application-owned FIFO
+      interface, moved the 645 ID table header to the adapter, and removed the
+      remaining kernel/target includes. STAGING is empty. 189/189 compile and
+      link, 50/50 host tests. ARM still skips adapters because the legacy
+      headers are not self-contained.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

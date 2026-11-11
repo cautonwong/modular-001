@@ -21,9 +21,7 @@ FORBIDDEN_ALLOC = re.compile(r"\b(malloc|calloc|realloc|free|strdup)\s*\(")
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 
 # Not yet split into bounded contexts. Remove entries as each module migrates.
-STAGING = (
-    os.path.join("application", "adapters"),
-)
+STAGING = ()
 
 
 def layer_of(rel_path):

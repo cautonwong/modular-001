@@ -49,9 +49,9 @@ domain/        领域层，纯 C，不依赖平台
   display/     legacy/
 application/   应用层
   metering/    one-second use case
-  adapters/    dl698, dl645, dlms (staging)
+  adapters/    dl698, dl645 (layer-clean)
   apps/        legacy applications (staging)
-  upgrade/     legacy upgrade (staging)
+  upgrade/     legacy upgrade
 infra/         基础设施层
   kernel/      fifo, list, bitarithm, runtime
   memory/      arena, byte_store, parameter_store
@@ -150,11 +150,9 @@ infra 实现这些端口。target 在组合根里注入。
 
 ### 5.5 迁移暂存区
 
-以下目录仍暂存未完成的 legacy 代码，层检查或 ARM 检查显式跳过：
+`tools/check_layers.py` 的 STAGING 现在为空。`application/adapters/dl645` 和 `dl698` 已去掉 kernel/target include，层检查按 application 规则扫描。ARM 检查仍跳过 adapters，因为部分旧头文件不能单独做语法检查。
 
-- `application/adapters`
-
-`domain/*/legacy` 现在只保留接口头文件，实现文件已移到 `targets/stategrid_meter/*/legacy`，不再跳过检查。跳过名单在 `tools/check_layers.py` 的 `STAGING` 和 `tools/check-arm.sh` 的 `skipped` 里。每迁移完一个目录，就从名单里删掉。
+`domain/*/legacy` 现在只保留接口头文件，实现在 `targets/stategrid_meter/*/legacy`。
 
 ## 6. 已完成的工作
 
@@ -232,13 +230,15 @@ infra 实现这些端口。target 在组合根里注入。
 72. 发送状态机拆分：`fr_698_tx.c` 承接发送分段、连接参数选择、帧打包调用和 `fr_tx_698_entry`。`fr_698.c` 只剩 `fr_rx_698_entry`，36 行。187/187 编译链接通过，50/50 主机测试通过。
 73. 客户端转发和协议状态拆分：`fr_698_client.c` 承接客户端 gatekeeper，删除其中整段失效的 `#if 0` 转发代码；`fr_698_state.c` 承接 `fr_ctx_clear` 和 `fr698_inital`。`fr_698_gatekeeper.c` 从 389 行降到 284 行。189/189 编译链接通过，50/50 主机测试通过。
 74. 客户端转发回调：`context_698_t` 增加 `forward` 回调。客户端 gatekeeper 解析 service/choice/PIID 后，把剩余 APDU 复制到 `ctx->apdu_d_rx`，填充 `nd_dl698_msg_t` 并调用回调；没有绑定回调时仍按原逻辑丢弃。目标侧还没有注册具体转发目标。189/189 编译链接通过，50/50 主机测试通过。
+75. DLMS 迁移到协议组件：`application/adapters/dlms` 移到 `components/protocol/dlms`，组件名改为 `protocol.dlms`。新增本地 `nx_dlms.h`，不再通过 `kernel/object.h` 取得结构定义。DLMS 仍未进入产品构建，组件清单保留 `legacy: true`。`application/adapters` 的 staging 现在只剩 dl645 和 dl698。189/189 编译链接通过，50/50 主机测试通过。
+76. dl645/dl698 迁移到 application 规则：新增 `application/ports/fifo.h` 作为 FIFO 消费接口，`infra/kernel/fifo.h` 改为引用它。dl645 去掉 `utils.h`、`resource_blocks.h` 和 target 头依赖，`645id_table.h` 移到 adapter 目录；dl698 全部改用 `application/ports/fifo.h`，`fr_698_get` 改用 `nd_fr698_apdu_cache` 访问器。`check_layers.py` 的 STAGING 清空。189/189 编译链接通过，50/50 主机测试通过。ARM 检查仍跳过 adapters。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
 1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`，并补客户端转发的主机测试。
-2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
+2. `application/adapters` 的层依赖已清空，下一步给 dl645/dl698 补协议报文主机测试，并让 adapters 通过 ARM 头文件检查。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。

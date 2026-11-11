@@ -1,5 +1,5 @@
 #include <stdbool.h>
-#include "infra/kernel/fifo.h"
+#include "application/ports/fifo.h"
 #include "application/adapters/dl698/fr_698_env.h"
 struct instance_t;
 #include "application/apps/resource_access.h"

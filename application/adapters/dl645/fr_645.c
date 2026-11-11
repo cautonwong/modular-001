@@ -5,14 +5,13 @@
 #define n_assert(x) ((void)0)
 #endif
 #include "application/adapters/dl645/fr_645_env.h"
-#include "infra/kernel/fifo.h"
+#include "application/ports/fifo.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "gs_record.h"
 #include "645id_table.h"
 #include "fr_645_report.h"
-#include "utils.h"
+#include <string.h>
 #include "application/adapters/dl645/ctl_other.h"
-#include "infra/kernel/resource_blocks.h"
 struct instance_t;
 struct pipeline_t;
 #define FR_645_PID_MSTA 12
@@ -27,6 +26,7 @@ struct pipeline_t;
 #define FR_645_CHL_PLC 2
 #define FR_645_CHL_RS485_2 3
 #define FR_645_PASSWORD_EN 0x0002
+#define eleof(x) (sizeof(x) / sizeof((x)[0]))
 
 
 extern signed char ft_adj_set_meter(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);
@@ -40,6 +40,21 @@ extern signed char Comm_Write(struct instance_t* instance, uint8_t *p_rx, uint8_
 extern int8_t safe_Authen03_645(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);
 extern int8_t dlt645_image_transfer(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);
 extern int8_t dlt645_image_read(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);
+
+static uint8_t uint32_to_buf_lsb(uint32_t data, uint8_t *buf)
+{
+    buf[0] = (uint8_t)data;
+    buf[1] = (uint8_t)(data >> 8);
+    buf[2] = (uint8_t)(data >> 16);
+    buf[3] = (uint8_t)(data >> 24);
+    return 4;
+}
+
+static uint32_t buf_to_uint32_lsb(uint8_t *buf)
+{
+    return (uint32_t)buf[0] | ((uint32_t)buf[1] << 8)
+           | ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
+}
 
 static uint16_t fr645_fifo_used(const fr_645_fifo_t *fifo)
 {
@@ -186,7 +201,7 @@ int __matcher_645(void* pctx, uint8_t* b)
             ctx->ver = 1;
         }
         else {
-            ctx->step = 5;    
+            ctx->step = 5;
             ctx->ver = 0;
         }
         return 0;
@@ -199,7 +214,7 @@ int __matcher_645(void* pctx, uint8_t* b)
     case 4:
         if(ctx->ctrl == 0xfa){
             ctx->len += (byte<<8);
-            ctx->min_len = ctx->len + 13;          
+            ctx->min_len = ctx->len + 13;
             if (ctx->len > 1024)
             {
                 ctx->step = 0;
@@ -238,7 +253,7 @@ int __matcher_645(void* pctx, uint8_t* b)
             return 0;
         }
         ctx->cs += byte;
-        
+
         ctx->addr_n++;
         return 0;
     case 7:
@@ -611,7 +626,7 @@ int fr_pack_645_head(struct instance_t* instance, struct pipeline_t* pipeline, n
     ctx->cs = 0;
     ctx->tx_len = 0;
     uint8_t buf[6];
-    
+
 
     for(int i = 0; i < 4; i ++){
         fifoBuf_putByte(fifo, 0xfe);
@@ -640,7 +655,7 @@ int fr_pack_645_data(struct instance_t* instance, struct pipeline_t* pipeline, n
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline);
-    uint8_t len = mesg->len; 
+    uint8_t len = mesg->len;
 
     if ((ctx->segment_tx) && (ctx->segment_tx_no != 0)) //后续帧情况下 发帧序号
     {
@@ -653,9 +668,9 @@ int fr_pack_645_data(struct instance_t* instance, struct pipeline_t* pipeline, n
 
     if(mesg->len)
         fr_pack_645_apdu(instance, pipeline, mesg);
-    
+
     //append_data(fifo, ctx->apdu_tx, mesg->len, __update_scrambler_and_cs, ctx);
-    
+
     if ((ctx->segment_tx)&&(ctx->segment_tx_no != 0)) //后续帧情况下 发帧序号
     {
         append_data(fifo, &ctx->segment_tx_no, 1, __update_scrambler_and_cs, ctx);
@@ -682,7 +697,7 @@ int fr_rx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_d
 
     //uint8_t cs = fifoBuf_getByte(ififo);
     //n_assert(ctx->cs == cs);
-    
+
     //uint8_t tail = fifoBuf_getByte(ififo);
     //n_assert(tail == 0x16);
 
@@ -707,14 +722,14 @@ unsigned char Addr_9_9( unsigned char* Addr )
 	{
 		if( *(Addr+i) != 0x99 ) return 1;
 	}
-	
+
 	return 0;
 }
 
-unsigned char Addr_A_A( unsigned char* Addr ) 
+unsigned char Addr_A_A( unsigned char* Addr )
 {
 	unsigned char i;
-    
+
 	for( i=0;i<6;i++ )
 	{
 		if( *(Addr+i) != 0xAA ) return 1;
@@ -749,9 +764,9 @@ unsigned char Password_Check(struct instance_t* instance, unsigned char* Pass )
 {
     uint32_t s_index = 0;
     uint8_t Buf[4]={0,};
-	
+
     s_index = nd_fr645_password_index(instance, *Pass);
-    
+
     nd_get_index(instance, s_index, (uint8_t*)&Buf[0], 4);
     if( memcmp( Pass+1, Buf+1, 3 ) == 0 )
         return 0;
@@ -769,7 +784,7 @@ const uint32_t CODE dl645_ir_readable_id[] =
     0x00900200, /*当前剩余金额*/
 };
 
-//红外权限判断  
+//红外权限判断
 unsigned char Dl645_IR_chl_Check(struct instance_t* instance, uint32_t id, uint8_t chl)
 {
     uint8_t i;
@@ -780,7 +795,7 @@ unsigned char Dl645_IR_chl_Check(struct instance_t* instance, uint32_t id, uint8
 
     if(((*nd_fr645_metertype(instance) & FR_645_PASSWORD_EN) == 0) && (*nd_fr645_infrared_auth_timeout(instance) == 0) && (*nd_fr645_factor_mode(instance) == false))//红外通道必须在红外认证有效期间进行操作。
     {
-        
+
         if (0x00000000 == (id & 0xFF0000FF))
         {
             return true;
@@ -812,9 +827,9 @@ unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr )
 
     if((*nd_fr645_factor_mode(instance) == true ))
     {
-        return 0; 
+        return 0;
     }
-    
+
 	if( (*Addr == 0x02) && (*nd_fr645_pass02_err_cnt(instance) < 3) )
 	{
 		if( Password_Check( instance, Addr ) == 1 )
@@ -853,8 +868,8 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
     uint8_t segment_no = 0;
     uint8_t segment = 0;
     uint8_t data[10] ={0};
-    uint8_t data_id[4] = {0x01, 0x15, 0x00, 0x04}; 
-    
+    uint8_t data_id[4] = {0x01, 0x15, 0x00, 0x04};
+
     if((ctx->ctrl == 0x12) && (ctx->segment_tx)){
         //fifoBuf_getData(fifo, apdu_rx,  2);
         //handle_scrambler(instance, pipeline, mesg);
@@ -868,8 +883,8 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
             memcpy((unsigned char*)&data[0], apdu_rx+10, 4);
         }
         segment_no = apdu_rx[10 + 4];
-        
-        
+
+
         if(segment_no == (ctx->segment_tx_no + 1))
         {
             ctx->segment_tx_no++;
@@ -878,8 +893,8 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
             {
                 mesg->len = fr645_fifo_used(&ctx->apdu);
                 mesg->ctrl =  ctx->ctrl | 0x80;
-                if (mesg->len > ctx->follow_segment_MaxLen)//后续帧  
-                {   
+                if (mesg->len > ctx->follow_segment_MaxLen)//后续帧
+                {
                     mesg->len = ctx->follow_segment_MaxLen;
                     mesg->ctrl |= FOLLOW_FRAM_FLAG;
                 }
@@ -889,10 +904,10 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
                     //ctx->segment_tx = 1;
                 }
 
-                fr645_fifo_update_rd(&ctx->apdu, 4, 0);          
+                fr645_fifo_update_rd(&ctx->apdu, 4, 0);
                 mesg->len+=4;
                 memcpy(ctx->apdu.buf_ptr + ctx->apdu.rd, data, 4);
-                
+
                 fr_rx_645_end(instance, pipeline, mesg);
             }
 
@@ -908,14 +923,14 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
             *ctx->apdu_tx = 1+0x33;
             fr_rx_645_end(instance, pipeline, mesg);
         }
-        
+
     }
     ctx->segment_tx = 0;
     ctx->segment_tx_no = 0;
     ctx->report_stat_follow_flag = 0;
     ctx->first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
-    ctx->follow_segment_MaxLen = MAX_READ_DATAFILED_LEN;    
-    
+    ctx->follow_segment_MaxLen = MAX_READ_DATAFILED_LEN;
+
     return 0;
 }
 
@@ -924,7 +939,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    int8_t ERRBYTE=0;//data[8]={0}, 
+    int8_t ERRBYTE=0;//data[8]={0},
     uint16_t tx_len = 0, RemotCtrResult=0;
     uint32_t ID=0,s_index=0;
     uint8_t buffer[10] = {0};
@@ -936,25 +951,25 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
         fifoBuf_removeData(fifo, ctx->min_len + 2);
         return -1;
     }
-    
+
     switch(nd_fr645_pipeline_id(pipeline))
     {
-        case FR_645_PID_IR_RX: 
+        case FR_645_PID_IR_RX:
             ctx->channel = FR_645_CHL_IR;
             break;
-        case FR_645_PID_RX_698: 
+        case FR_645_PID_RX_698:
             ctx->channel = FR_645_CHL_RS485_1;
             break;
-        case FR_645_PID_PLC_RX: 
+        case FR_645_PID_PLC_RX:
             ctx->channel = FR_645_CHL_PLC;
             break;
-        case FR_645_PID_4852_RX: 
+        case FR_645_PID_4852_RX:
             ctx->channel = FR_645_CHL_RS485_2;
             break;
         default:
             ctx->channel = FR_645_CHL_IR;
     }
-    
+
     if((ctx->channel == FR_645_CHL_IR) || (ctx->channel == FR_645_CHL_RS485_1))
     {
         if(ctx->channel == FR_645_CHL_IR)  *nd_fr645_backlight_tmr(instance) = 2* (*nd_fr645_lcd_autodis_list_num(instance)) * (*nd_fr645_lcd_autodis_keep_sec(instance));
@@ -970,7 +985,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     ctx->apdu_rx_len = ctx->len;
 
     int len_tail = fifoBuf_getUsed(fifo);
-    if(ctx->ver)    
+    if(ctx->ver)
         fifoBuf_getData(fifo, apdu_rx,  len_tail/*ctx->apdu_rx_len+11*/);
     else
         fifoBuf_getData(fifo, apdu_rx,  len_tail/*ctx->apdu_rx_len+10*/);
@@ -985,16 +1000,16 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
         ctx->segment_tx_no = 0;
         ctx->segment_tx = 0;
         ctx->report_stat_follow_flag = 0;
-        
+
         ctx->first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
-        ctx->follow_segment_MaxLen = MAX_READ_DATAFILED_LEN;        
+        ctx->follow_segment_MaxLen = MAX_READ_DATAFILED_LEN;
     }
-       
+
     for(int i = 0; i < ctx->apdu_rx_len; i++){
         apdu_rx[i+10] = apdu_rx[i+10] - 0x33;
     }
 
-     ndv_memcopy(buffer, apdu_rx+1 , 6); 
+     memcpy(buffer, apdu_rx + 1, 6);
     //地址信息
     if(( Cmp_MeterAddr( instance, buffer , 0 ) == 0 ))
     {
@@ -1002,7 +1017,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     }
     else if(( Cmp_MeterAddr( instance, buffer , 1 ) == 0 ))
     {
-        ctx->SA = SA_TYPE_GENERAL645;  //通配 
+        ctx->SA = SA_TYPE_GENERAL645;  //通配
     }
     else if((Addr_9_9( buffer ) == 0))
     {
@@ -1015,12 +1030,12 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
 
 
     memcpy((unsigned char*)&ID, apdu_rx+10, 4);
-    
+
     switch (ctx->ctrl)
     {
         case 0x01:  //97读 升级
             ERRBYTE = dlt645_image_read(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
-            break;    
+            break;
         case 0x04:  //97写 升级
             ERRBYTE = dlt645_image_transfer(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
             break;
@@ -1062,7 +1077,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
             break;
         case 0x14:  //写数据
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10 + 4, 4);//拷贝密码
-            memcpy((unsigned char*)nd_fr645_handler_code(instance), apdu_rx + 10 + 4 + 4, 4); 
+            memcpy((unsigned char*)nd_fr645_handler_code(instance), apdu_rx + 10 + 4 + 4, 4);
             if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 0 ) == 0 )
             {
                 ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
@@ -1079,7 +1094,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
             }
             else if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 1 ) == 0 )   //支持全A进厂内
             {
-                
+
                 if(ID == 0xA8000100)
                 {
                     ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
@@ -1162,7 +1177,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
             ERRBYTE = RS_ERR_ID;
             break;
     }
-    
+
     if(ERRBYTE == 0)
     {
         mesg->ctrl = ctx->ctrl | 0x80;
@@ -1182,15 +1197,15 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
         }
         else if ((ctx->ctrl == 0x03)) //长度及错误字内部已处理
         {
-                
+
         }
-        else 
+        else
         {
             tx_len = 1;
             *ctx->apdu_tx = ERRBYTE;
         }
     }
-            
+
     tx_len = tx_len;
     ctx->apdu.wr = tx_len;
     ctx->ctrl = mesg->ctrl;
@@ -1216,11 +1231,11 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
                 mesg->ctrl |= FOLLOW_FRAM_FLAG;
             }
         }
-        
+
         fr_rx_645_end(instance, pipeline, mesg);
     }
     return 0;
-    
+
 }
 
 int fr_rx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
@@ -1240,7 +1255,7 @@ int fr_rx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd
         fifo->rd = rd;
     }
     return r;
-    
+
 }
 
 

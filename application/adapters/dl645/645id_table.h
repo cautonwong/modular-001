@@ -1,3 +1,6 @@
+#include <stdint.h>
+struct instance_t;
+struct context_645_t;
 
 #define data_max_len 222
 

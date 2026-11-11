@@ -3,4 +3,4 @@ version: 0.1.0
 layer: protocol
 paths: [application/adapters/dl698]
 dependencies: []
-legacy: true
+legacy: false
