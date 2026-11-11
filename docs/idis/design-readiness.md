@@ -48,6 +48,7 @@
 | 逻辑链 | `obis_logic_chains.md`、`obis_logic_chains_objects.md` | 362 对象索引 |
 | Domain 扩展点 | `domain_extension_points.md` | 25 个 domain 标签全覆盖 |
 | Domain 缺口 | `domain-preparation.md` | 1979 行按 domain 量化，指出非 domain 标签 |
+| 成员级覆盖 | `domain_member_coverage.csv` | 1121 条 domain、475 条 M-Bus、383 条 target/protocol |
 | Domain 状态 | `domain-state-models.md` | Calendar、需量、拉闸、时钟、事件日志 |
 | Domain 契约头 | `measurement.h`、`event_record.h`、`clock_value.h`、`disconnect.h`、`energy_set.h`、`demand_history.h`、`activity_calendar.h`、`capture.h` | host 编译和契约测试 |
 | A-XDR 契约 | `axdr-contract.md` | 类型标签、长度、8 组最小向量 |

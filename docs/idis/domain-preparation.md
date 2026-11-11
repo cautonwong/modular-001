@@ -263,7 +263,7 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 
 1. 每个 OBIS 成员标 domain 调用或 target/协议归属。
 2. 目标类只做 OBIS 到 domain 的 `switch`。
-3. 已生成 `domain_coverage.csv` 按 domain 聚合；逐成员 owner 表待做。
+3. 已生成 `domain_coverage.csv` 按 domain 聚合，`domain_member_coverage.csv` 逐成员 owner。
 
 ### P4 可行性
 
@@ -275,7 +275,7 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 
 ## 5. 验收
 
-1. 1979 条成员每条有 domain 或非 domain 的明确 owner。
+1. 1979 条成员每条有 domain 或非 domain 的明确 owner，见 `domain_member_coverage.csv`。
 2. domain 头文件不出现 OBIS、class_id、A-XDR。
 3. P1 头文件能单独编译，有 host 测试。
 4. 105 的测量和电能形状有结构体或明确 blocked。

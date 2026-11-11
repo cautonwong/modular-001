@@ -31,3 +31,5 @@
 | `display/protocol` | target/protocol | 4 | 2 | 0 | 0 | 4 | 0 | 1 | review ownership |
 
 合计 1979 行，362 个对象计数，25 个 domain 标签。
+
+逐成员 owner 见 `domain_member_coverage.csv`。

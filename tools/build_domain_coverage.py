@@ -116,6 +116,8 @@ def main():
         f"{sum(r['objects'] for r in out)} 个对象计数，"
         f"{len(out)} 个 domain 标签。"
     )
+    lines.append("")
+    lines.append("逐成员 owner 见 `domain_member_coverage.csv`。")
     OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

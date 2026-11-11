@@ -48,6 +48,8 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `domain-state-models.md` | Activity Calendar、需量历史、拉闸、时钟、事件日志状态模型 |
 | `domain_coverage.csv` | 按 domain 聚合的成员、对象、support 和缺口 |
 | `domain_coverage.md` | 同上，可读版本 |
+| `domain_member_coverage.csv` | 1979 条成员逐行 owner 和契约 |
+| `domain_member_coverage.md` | 成员级覆盖汇总 |
 | `axdr-contract.md` | A-XDR 类型标签、长度和最小向量 |
 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程准备的跟踪表 |
 | `security-profile.md` | 安全上下文、密钥所有权、帧计数器、crypto 边界 |
