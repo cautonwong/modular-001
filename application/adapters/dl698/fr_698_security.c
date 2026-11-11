@@ -121,7 +121,7 @@ int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipel
 
 #if 1
 
-int __explicit_security_mode(struct instance_t* instance, struct pipeline_t* pipeline, uint16_t oi, uint16_t* mode, uint8_t* tmp_buf)
+int __explicit_security_mode(struct instance_t*, struct pipeline_t*, uint16_t oi, uint16_t* mode, uint8_t* tmp_buf)
 {
     uint8_t* tmp, i, count, maxnum;
     uint16_t oi2;
@@ -301,7 +301,7 @@ int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pip
 
 
 
-uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index)
+uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pipeline_t*, uint8_t client_index)
 {
     //struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
@@ -389,7 +389,7 @@ static int fr_698_security_request_check(struct instance_t* instance, struct pip
 #endif
 
 
-uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index)
+uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pipeline_t*, uint8_t client_index)
 {
     uint8_t i = 0;
 

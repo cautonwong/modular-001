@@ -117,7 +117,7 @@ void report_2015state_judge(struct instance_t* instance)
 
 
 //获取跟随上报使能开关
-uint8_t follow_report_enable_get(struct instance_t* instance)
+uint8_t follow_report_enable_get(struct instance_t*)
 {
     int ret;
     uint8_t buf[5] = {0};
@@ -133,7 +133,7 @@ uint8_t follow_report_enable_get(struct instance_t* instance)
 
 
 //跟随上报相关
-int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
@@ -267,7 +267,7 @@ int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t le
 }
 
 // 上报通道使能检查
-uint8_t report_channel_check(struct instance_t* instance, uint16_t channel)
+uint8_t report_channel_check(struct instance_t*, uint16_t channel)
 {
     uint8_t buf[13] = {0};
 
@@ -379,7 +379,7 @@ void report_3320list_2015state_clear(struct instance_t* instance)
 
 
 //上报应答
-int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {  
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 uint8_t need_report_piid = false;
@@ -740,7 +740,7 @@ uint8_t report_2015state_update(struct instance_t* instance, uint32_t mask)
 }
 
 //主动上报 使能 检查
-uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+uint8_t active_report_enable_check(struct instance_t*, struct pipeline_t*, nd_dl698_msg_t*)
 {
     int ret;
 #if 1
@@ -761,7 +761,7 @@ uint8_t active_report_enable_check(struct instance_t* instance, struct pipeline_
 //3011事件的主动上报方式和标识  检查    
 //eventtype: 0掉电发生，1掉电恢复
 //返回true 上报， false 不上报
-uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t *buf, uint8_t eventtype)
+uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t*, nd_dl698_msg_t*, uint8_t *buf, uint8_t eventtype)
 {
     uint8_t rptflag, rptmode;
     int has_start_record = 1;

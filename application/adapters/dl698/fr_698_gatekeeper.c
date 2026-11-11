@@ -6,7 +6,7 @@ struct instance_t;
 #include "meter_base_view.h"
 #include "fr_698_internal.h"
 
-int fr_check_service_and_choice(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int fr_check_service_and_choice(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;

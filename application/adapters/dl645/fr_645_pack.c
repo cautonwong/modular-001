@@ -63,7 +63,7 @@ int __pack_apdu_byte_645(void* pctx, uint8_t* byte)
     append_byte(fifo, *byte, __update_scrambler_and_cs, ctx);
     return 0;
 }
-int fr_pack_645_apdu(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_pack_645_apdu(struct instance_t*, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
     fr645_fifo_pop_data(&ctx->apdu, mesg->len, __pack_apdu_byte_645, pipeline);
@@ -127,7 +127,7 @@ int fr_pack_645_data(struct instance_t* instance, struct pipeline_t* pipeline, n
 
     return 1;
 }
-int fr_pack_645_tail(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_pack_645_tail(struct instance_t*, struct pipeline_t* pipeline, nd_dl645_msg_t*)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_out_queue(pipeline);

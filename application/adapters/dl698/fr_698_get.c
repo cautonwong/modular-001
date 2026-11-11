@@ -16,7 +16,7 @@ extern int GET_record_sel_1(struct instance_t* instance, uint32_t oad, uint8_t* 
 extern int GET_record_sel_2(struct instance_t* instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size,  void *ctx);
 extern int GET_record_sel_9(struct instance_t* instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size,  void *ctx);
 
-int get_GET_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int get_GET_Request_len(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint16_t tmp_num = 1, rsd_len = 0, rcsd_len = 0;
@@ -283,7 +283,7 @@ static int __fr_handle_get_record_request(struct instance_t* instance, struct pi
 
 uint8_t cnt = 0;
 
-static int __fr_handle_get_next_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __fr_handle_get_next_request(struct instance_t*, struct pipeline_t*, nd_dl698_msg_t*)
 {
 
     // 恢复上一个读取上下文信息
@@ -305,12 +305,12 @@ static int __fr_handle_get_next_request(struct instance_t* instance, struct pipe
     return 1;
 }
 
-static int __fr_handle_get_md5_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __fr_handle_get_md5_request(struct instance_t*, struct pipeline_t*, nd_dl698_msg_t*)
 {
     return 1;
 }
 
-static int __fr_handle_get_simplify_record_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __fr_handle_get_simplify_record_request(struct instance_t*, struct pipeline_t*, nd_dl698_msg_t*)
 {
     return 1;
 }

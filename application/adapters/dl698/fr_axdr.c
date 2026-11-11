@@ -204,7 +204,7 @@ uint8_t check_698DateTime_valid(uint8_t *p)
 
 
 // 方法1 事件rsd解析
-int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
+int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
@@ -516,7 +516,7 @@ int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t*
     return (1);
 }
 
-int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
+int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -664,7 +664,7 @@ int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* 
     return (1);
 }
 
-int decode_rsd_selector_9(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
+int decode_rsd_selector_9(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;

@@ -105,7 +105,7 @@ static void fr645_fifo_update_rd(fr_645_fifo_t *fifo, uint16_t len,
 
 
 
-int fr_decode_645_11(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_decode_645_11(struct instance_t*, struct pipeline_t*, nd_dl645_msg_t*)
 {
 #if 0
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
@@ -171,7 +171,7 @@ int fr_encode_645_11(struct instance_t* instance, struct pipeline_t* pipeline, n
 
     return 1;
 }
-int fr_decode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_decode_645_08(struct instance_t*, struct pipeline_t*, nd_dl645_msg_t*)
 {
 #if 0
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
@@ -205,7 +205,7 @@ int fr_decode_645_08(struct instance_t* instance, struct pipeline_t* pipeline, n
     return 0;
 }
 
-int fr_encode_645_86(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_encode_645_86(struct instance_t*, struct pipeline_t*, nd_dl645_msg_t*)
 {
 #if 0
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
@@ -226,7 +226,7 @@ int fr_encode_645_86(struct instance_t* instance, struct pipeline_t* pipeline, n
     return 1;
 }
 
-int fr_decode_645_86(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_decode_645_86(struct instance_t*, struct pipeline_t*, nd_dl645_msg_t*)
 {
 #if 0
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
@@ -998,7 +998,7 @@ uint32_t ID=0;
 
 }
 
-int fr_rx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_rx_645_entry(struct instance_t*, struct pipeline_t* pipeline, nd_dl645_msg_t*)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
@@ -1047,7 +1047,7 @@ int fr_tx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_d
     return 0;
 }
 
-int fr_tx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+int fr_tx_645_entry(struct instance_t*, struct pipeline_t*, nd_dl645_msg_t* mesg)
 {
 //    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
 //    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);

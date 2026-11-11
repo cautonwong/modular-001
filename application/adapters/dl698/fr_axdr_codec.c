@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include "application/adapters/dl698/fr_axdr_codec.h"
 
-uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t *len)
+uint8_t axdr_decode(uint8_t, const uint8_t *buf, uint16_t *len)
 {
     if (buf[0] < 128)
     {

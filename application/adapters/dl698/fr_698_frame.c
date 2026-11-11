@@ -105,7 +105,7 @@ int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline, n
     return 1;
 }
 
-int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t i = 0;
@@ -218,7 +218,7 @@ int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, 
 }
 
 
-int fr_apdu_effective_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int fr_apdu_effective_check(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 

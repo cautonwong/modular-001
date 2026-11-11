@@ -130,7 +130,7 @@ const pFunc_security_process Func_security[] =
 };
 
 
-static int __common_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __common_process(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -182,7 +182,7 @@ static int __common_process(struct instance_t* instance, struct pipeline_t* pipe
 
 }
 
-static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __password_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
 
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -315,7 +315,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
    
 }
 
-static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -462,7 +462,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
     }
 }
 
-static int __signature_process(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int __signature_process(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -541,7 +541,7 @@ static void ___get_consult_info(struct connect_request_t *connect, struct connec
 }
 
 
-int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     uint8_t cilent_index = 0;
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -668,7 +668,7 @@ int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, 
 }
 
 
-int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int get_CONNECT_Request_len(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint16_t len = 0;

@@ -148,7 +148,7 @@ int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline,
     return -1;//异常
 }
 
-int handle_scrambler(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+int handle_scrambler(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
 {
     int i = 0;
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
