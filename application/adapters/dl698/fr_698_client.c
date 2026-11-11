@@ -35,7 +35,29 @@ int fr_gatekeeper_698_client(struct instance_t* instance, struct pipeline_t* pip
     ctx->choice = fifoBuf_getByte(fifo);
     ctx->PIID = fifoBuf_getByte(fifo);
     //ctx->PIID |= (1 << 6);//PIID-ACD
-    fifoBuf_removeData(fifo, (fifo->wr - fifo->rd));
+
+    if (ctx->forward != NULL) {
+        uint16_t len = fifoBuf_getUsed(fifo);
+
+        if (len > Max698_apdu_rx) {
+            len = Max698_apdu_rx;
+        }
+        fifoBuf_getData(fifo, ctx->apdu_d_rx, len);
+        if (fifoBuf_getUsed(fifo) > 0) {
+            fifoBuf_removeData(fifo, fifoBuf_getUsed(fifo));
+        }
+        ctx->apdu_rx_len = len;
+        mesg->len = len;
+        mesg->payload = ctx->apdu_d_rx;
+        mesg->oad_n = 0;
+        mesg->ctrl = ctx->ctrl;
+        mesg->qos = ctx->choice;
+        mesg->id = 0;
+        mesg->from = nd_fr698_pipeline_id(pipeline);
+        ctx->forward(instance, pipeline, mesg);
+    } else {
+        fifoBuf_removeData(fifo, (fifo->wr - fifo->rd));
+    }
 
     return 0;
 }

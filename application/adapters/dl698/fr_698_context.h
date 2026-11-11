@@ -119,6 +119,7 @@ struct context_698_t
     //接收和发送都要用的状态
     struct pipeline_t* pipeline;//to-be-deleted
     nd_dl698_send_fn send;
+    nd_dl698_send_fn forward;
 
     nd_block_t rx_block;
     nd_frame_t rx_frames[6];

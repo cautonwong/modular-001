@@ -231,12 +231,13 @@ infra 实现这些端口。target 在组合根里注入。
 71. gatekeeper 和分帧状态机拆分：`fr_698_segment.c` 承接接收块重组、分帧处理、扰码和分帧发送；`fr_698_gatekeeper.c` 承接服务检查、上下文清理、服务端和客户端 gatekeeper。`fr_698.c` 只剩发送处理和两个入口，170 行。186/186 编译链接通过，50/50 主机测试通过。
 72. 发送状态机拆分：`fr_698_tx.c` 承接发送分段、连接参数选择、帧打包调用和 `fr_tx_698_entry`。`fr_698.c` 只剩 `fr_rx_698_entry`，36 行。187/187 编译链接通过，50/50 主机测试通过。
 73. 客户端转发和协议状态拆分：`fr_698_client.c` 承接客户端 gatekeeper，删除其中整段失效的 `#if 0` 转发代码；`fr_698_state.c` 承接 `fr_ctx_clear` 和 `fr698_inital`。`fr_698_gatekeeper.c` 从 389 行降到 284 行。189/189 编译链接通过，50/50 主机测试通过。
+74. 客户端转发回调：`context_698_t` 增加 `forward` 回调。客户端 gatekeeper 解析 service/choice/PIID 后，把剩余 APDU 复制到 `ctx->apdu_d_rx`，填充 `nd_dl698_msg_t` 并调用回调；没有绑定回调时仍按原逻辑丢弃。目标侧还没有注册具体转发目标。189/189 编译链接通过，50/50 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以给客户端转发补真实回调或主机测试。
+1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`，并补客户端转发的主机测试。
 2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。

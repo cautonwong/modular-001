@@ -471,6 +471,11 @@ Cross-cutting:
       `fr_698_state.c` owns context reset and channel initialization.
       `fr_698_gatekeeper.c` is down to 284 lines. 189/189 compile and link,
       50/50 host tests.
+- [x] Unit 12aq: client forward callback. `context_698_t` gains a nullable
+      `forward` callback. The client gatekeeper copies the remaining APDU into
+      `apdu_d_rx`, fills the protocol message and invokes it; unbound contexts
+      keep the old drop behavior. No target binding yet. 189/189 compile and
+      link, 50/50 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
