@@ -98,6 +98,14 @@ python3 tools/validate_scripts.py
 
 `tools/parse_idis_om.py` 依赖 `pdftotext -layout` 的列位置。每页表头列宽不同，脚本按页读取表头定位列。主表在第 8 到 43 页；第 44 页以后是事件日志和扩展表，脚本不解析这些表。
 
+## 验证
+
+```bash
+./tools/check-idis-prep.sh
+```
+
+脚本会配置 host 构建、跑全部 ctest、检查组件清单和层规则。
+
 ## 已知解析缺口
 
 1. 少数跨页换行的对象行会漏掉。`all_obis.csv` 用全文 token 做集合校验，能保证 OBIS 不漏；`object_model.csv` 是结构化对象模型，用于生成 `nd_idis_ids.h` 和成员矩阵，两者互补。

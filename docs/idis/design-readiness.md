@@ -28,6 +28,7 @@
 | Measurement 设计 | `measurement-design.md` | 数据形状、legacy 换算、104/105 OBIS 映射 |
 | Measurement 原型 | `nd_ic_register.c`、`nd_axdr` u32 | 104 电压、105 相电压/电流、功率、PF、频率，3 个测试通过 |
 | 当前验证 | `ctest`、`check_components.py`、`check-layers.sh` | 52/52 测试，30 manifest，层规则通过 |
+| 准备检查脚本 | `tools/check-idis-prep.sh` | 一条命令配置、构建、ctest、组件和层检查 |
 
 ## 2. 待完成
 

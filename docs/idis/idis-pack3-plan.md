@@ -2001,6 +2001,7 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `tools/build_obis_logic_chains.py`
 - `tools/build_script_tables.py`
 - `tools/gen_idis_alarm_map.py`
+- `tools/check-idis-prep.sh`
 - `tools/validate_scripts.py`
 - `tools/validate_bluebook.py`
 - `tools/validate_objects.py`
