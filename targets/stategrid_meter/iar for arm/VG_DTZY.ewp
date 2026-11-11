@@ -2568,6 +2568,12 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\report\report_policy.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\over_current.c</name>
             </file>
             <file>

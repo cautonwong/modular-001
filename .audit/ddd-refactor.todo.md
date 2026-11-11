@@ -403,6 +403,13 @@ Cross-cutting:
       callback. Domain legacy directories now hold only interface headers and
       leave STAGING and the ARM skip list. Kernel baseline drops from 19 to 0.
       172/172 compile and link, 43/43 host tests.
+- [x] Unit 12ac: report and security policies extracted. `domain/report`
+      owns report flag matching, channel enable parsing, 2015 masking, 3011
+      active-report eligibility and 3320 attribute variants. `domain/security`
+      owns the exact/wildcard security-mode tables, the permission decision and
+      the plain-read OAD allowlists. The adapters keep protocol framing and
+      instance access. Ten host tests cover the extracted rules. 174/174 compile
+      and link, 45/45 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

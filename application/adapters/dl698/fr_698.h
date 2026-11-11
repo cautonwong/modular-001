@@ -361,11 +361,6 @@ struct event_para_pack_t
     uint8_t para_num;
 };
 
-struct security_mode_t
-{
-    uint16_t oi;
-    uint16_t mode;
-};
 enum auth_type_t
 {
     AUTH_SID_MAC = 0,

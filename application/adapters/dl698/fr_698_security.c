@@ -8,6 +8,7 @@ struct instance_t;
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "meter_base_view.h"
 #include "domain/common/status.h"
+#include "domain/security/security_mode.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
@@ -383,23 +384,11 @@ int fr_security_encode(struct instance_t* instance, struct pipeline_t* pipeline,
 }
 
 
-const uint32_t fr_698_infrared_read_infinitize_oad[] =
-{
-    0x202c0200,
-    0x40000200,
-    0x40010200,
-    0x40020200,
-    0x41110200,
-};
+
 
 
 int fr_698_esam_plain_read_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    uint8_t i;
-    uint16_t oi;
-
-
     if ((0 == nd_mb_auth_on(instance)) || (true == fr_698_current_connect_status_get(instance, pipeline, client_index))) //身份认证未启用或当前客户机应用链接状态
     {
         return 1;
@@ -410,28 +399,13 @@ int fr_698_esam_plain_read_check(struct instance_t* instance, struct pipeline_t*
         return 1;
     }
 
-    oi = get_OAD_OI(oad);
-    if ((0x0000 == (oi & 0xFF00)) || (0xF100 == oi))
-    {
-        return 1;
-    }
-    for (i = 0; i < (sizeof(fr_698_infrared_read_infinitize_oad) / sizeof(fr_698_infrared_read_infinitize_oad[0])); i++)
-    {
-        if ((oad & 0xffffff00) == fr_698_infrared_read_infinitize_oad[i])
-        {
-            return 1;
-        }
-    }
-    return -1;
+    return nd_security_plain_read_allowed(oad) ? 1 : -1;
 }
 
 //红外通道 认证检查
 int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    uint8_t i;
-
-
     if (ctx->channel != FR_698_CHL_IR || (nd_mb_infrared_auth_timeout(instance) != 0) || (nd_mb_factor_mode(instance) == true))
     {
         return 1;
@@ -470,91 +444,15 @@ int fr_infrared_auth_check(struct instance_t* instance, struct pipeline_t* pipel
         return 1;
     }
 
-    for (i = 0; i < (sizeof(fr_698_infrared_read_infinitize_oad) / sizeof(fr_698_infrared_read_infinitize_oad[0])); i++)
+    if (nd_security_infrared_oad_allowed(oad))
     {
-        if ((oad & 0xffffff00) == fr_698_infrared_read_infinitize_oad[i])
-        {
-            return 1;
-        }
+        return 1;
     }
-
 
     return -DAR_RW_REJECT;
 }
 
 #if 1   //----698安全模式字-----------------------------开始
-
-#define TEST_RIGHT                      0x0000      // 测试用的权限 
-#define GET_PLAIN						0x8000      // 读明文 
-#define GET_PLAIN_MAC					0x4000      // 读明文+mac 
-#define GET_CIPHER						0x2000      // 读密文 
-#define GET_CIPHER_MAC					0x1000      // 读密文+mac 
-#define SET_PLAIN						0x0800      // 设置明文 
-#define SET_PLAIN_MAC					0x0400      // 设置明文+mac 
-#define SET_CIPHER						0x0200      // 设置密文 
-#define SET_CIPHER_MAC					0x0100      // 设置密文+mac 
-#define ACTION_PLAIN					0x0080      // 执行明文 
-#define ACTION_PLAIN_MAC				0x0040      // 执行明文+mac 
-#define ACTION_CIPHER					0x0020      // 执行密文 
-#define ACTION_CIPHER_MAC				0x0010      // 执行密文+mac 
-#define PROXY_GET						0x0004      // 代理读 
-#define PROXY_SET						0x0002      // 代理写 
-#define PROXY_ACTION					0x0001      // 代理执行 
-
-
-
-const struct security_mode_t security_mode_match_all_tab[] =
-{
-    { 0x2015, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_PLAIN) },
-	{ 0x202C, (TEST_RIGHT | GET_PLAIN | PROXY_GET) },
-	{ 0x202F, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_PLAIN) },
-	{ 0x4000, (TEST_RIGHT | GET_PLAIN | SET_CIPHER_MAC | ACTION_PLAIN | PROXY_GET) },
-	{ 0x4001, (TEST_RIGHT | GET_PLAIN | SET_CIPHER_MAC | PROXY_GET) },
-	{ 0x4002, (TEST_RIGHT | GET_PLAIN | SET_PLAIN_MAC | PROXY_GET) },
-	{ 0x4003, (TEST_RIGHT | GET_PLAIN_MAC | SET_PLAIN_MAC) },
-	{ 0x400A, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC) },
-	{ 0x400B, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC) },
-	{ 0x401C, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC) },
-	{ 0x401D, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC) },
-	{ 0x401E, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC) },
-	{ 0x4018, (TEST_RIGHT | GET_PLAIN_MAC) },
-	{ 0x4019, (TEST_RIGHT | GET_PLAIN_MAC | SET_PLAIN_MAC) },
-	{ 0x401A, (TEST_RIGHT | GET_PLAIN_MAC) },
-	{ 0x401B, (TEST_RIGHT | GET_PLAIN_MAC | SET_PLAIN_MAC) },
-	{ 0x4111, (TEST_RIGHT | GET_PLAIN | SET_CIPHER_MAC | PROXY_GET) },
-    { 0x5000, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_PLAIN_MAC) },
-	{ 0xF000, (TEST_RIGHT | GET_PLAIN | SET_CIPHER_MAC | ACTION_CIPHER_MAC) },
-	{ 0xF001, (TEST_RIGHT | GET_PLAIN | SET_CIPHER | ACTION_CIPHER) },
-	{ 0xF002, (TEST_RIGHT | GET_PLAIN | SET_PLAIN | ACTION_PLAIN) },
-	{ 0xF100, (TEST_RIGHT | GET_PLAIN | SET_PLAIN_MAC | /*ACTION_CIPHER |*/ACTION_CIPHER_MAC| PROXY_GET) },
-	{ 0xF101, (TEST_RIGHT | GET_PLAIN | SET_CIPHER_MAC | ACTION_CIPHER | PROXY_GET) },
-    { 0xFFFE, (TEST_RIGHT | GET_CIPHER_MAC | SET_CIPHER_MAC | ACTION_CIPHER_MAC) },
-    { 0xFFFF, (TEST_RIGHT | GET_PLAIN | SET_PLAIN | ACTION_PLAIN) },
-    { 0x4500, (TEST_RIGHT | GET_PLAIN | SET_PLAIN | ACTION_PLAIN) },
-};
-
-const struct security_mode_t security_mode_match_high_byte_tab[] =
-{
-	{ 0x50FF, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_CIPHER_MAC) },
-	{ 0x60FF, (TEST_RIGHT | GET_PLAIN | SET_PLAIN | ACTION_PLAIN | PROXY_GET | PROXY_SET | PROXY_ACTION) },
-	{ 0x70FF, (TEST_RIGHT | GET_PLAIN | ACTION_PLAIN | PROXY_GET | PROXY_ACTION) },
-	{ 0x80FF, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_CIPHER_MAC) },
-	{ 0xF2FF, (TEST_RIGHT | GET_PLAIN | SET_PLAIN | ACTION_PLAIN | PROXY_GET | PROXY_SET | PROXY_ACTION) },
-};
-
-const struct security_mode_t security_mode_match_high_half_byte_tab[] =
-{
-	{ 0x0FFF, (TEST_RIGHT | GET_PLAIN | PROXY_GET) },
-	{ 0x1FFF, (TEST_RIGHT | GET_PLAIN_MAC) },
-	{ 0x2FFF, (TEST_RIGHT | GET_PLAIN_MAC | ACTION_PLAIN_MAC) },
-	{ 0x3FFF, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_CIPHER_MAC) },
-	{ 0x4FFF, (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_CIPHER_MAC) },
-};
-
-const uint16_t security_default_mode = (TEST_RIGHT | GET_PLAIN_MAC | SET_CIPHER_MAC | ACTION_CIPHER_MAC);
-
-
-
 
 #if 1
 
@@ -601,12 +499,12 @@ int __explicit_security_mode(struct instance_t* instance, struct pipeline_t* pip
 
 uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, uint8_t* tmp_buf)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t flag = 0;
-    uint16_t i, oi, mode = 0;
-    uint32_t num;
+    uint16_t oi;
+    uint16_t mode = 0;
 
-    flag = 0;
+    (void)pipeline;
+
     if (dl698_parameter_read(DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0)
     {
         return 0xffff;
@@ -619,42 +517,12 @@ uint16_t __security_mode_word_get(struct instance_t* instance, struct pipeline_t
 
     oi = get_OAD_OI(oad);
 
-    if (true == __explicit_security_mode(instance, pipeline, oi, &mode, tmp_buf))
+    if (__explicit_security_mode(instance, pipeline, oi, &mode, tmp_buf))
     {
         return mode;
     }
 
-    num = sizeof(security_mode_match_all_tab) / sizeof(security_mode_match_all_tab[0]);
-
-    for (i = 0; i < num; i++)
-    {
-        if (security_mode_match_all_tab[i].oi == oi)
-        {
-            return security_mode_match_all_tab[i].mode;
-        }
-    }
-
-    num = sizeof(security_mode_match_high_byte_tab) / sizeof(security_mode_match_high_byte_tab[0]);
-
-    for (i = 0; i < num; i++)
-    {
-        if (security_mode_match_high_byte_tab[i].oi == (oi | 0x00ff))
-        {
-            return security_mode_match_high_byte_tab[i].mode;
-        }
-    }
-
-    num = sizeof(security_mode_match_high_half_byte_tab) / sizeof(security_mode_match_high_half_byte_tab[0]);
-
-    for (i = 0; i < num; i++)
-    {
-        if (security_mode_match_high_half_byte_tab[i].oi == (oi | 0x0fff))
-        {
-            return security_mode_match_high_half_byte_tab[i].mode;
-        }
-    }
-
-    return security_default_mode;
+    return nd_security_mode_lookup(oi);
 }
 
 
@@ -726,107 +594,30 @@ static int __security_mode_word_check(struct instance_t* instance, struct pipeli
         return 1;
     }
 
-    if (cmd == 1)
+    if ((ctx->security_choice == 0xFF)
+        && (cmd != ND_SECURITY_CMD_GET)
+        && ((oad == 0xF1000B00) || (oad == 0xF1000C00)))
     {
-        security_mode <<= 4;
-    }
-
-    if (cmd == 2)
-    {
-        security_mode <<= 8;
-    }
-
-    if (0xFF != ctx->security_choice)// 安全传输
-    {
-        if (ctx->security_choice  == 1)
-        {
-            if (ctx->verification_choice == AUTH_SID_MAC)
-            {
-                return 1;
-            }
-            else if (ctx->verification_choice == AUTH_SID)
-            {
-                if (security_mode & 0x1000U)
-                {
-                    return -DAR_SECURITY_AUTH_NOT_MATCH;
-                }
-
-                return 1;
-            }
-        }
-        else
-        {
-            if ((ctx->verification_choice == AUTH_RN_MAC) || (ctx->verification_choice == AUTH_SID_MAC))
-            {
-                if (security_mode & 0x3000U)
-                {
-                    return -DAR_SECURITY_AUTH_NOT_MATCH;
-                }
-
-                return 1;
-            }
-
-            if (ctx->verification_choice == AUTH_RN)
-            {
-                if (cmd == 0)//get
-                {
-
-                    if (security_mode & 0xc000U)
-                    {
-                        return 1;
-                    }
-                    else
-                    {
-                        return -DAR_SECURITY_AUTH_NOT_MATCH;
-                    }
-                }
-
-                if (security_mode & 0x7000U)
-                {
-                    return -DAR_SECURITY_AUTH_NOT_MATCH;
-                }
-
-                return 1;
-            }
-        }
-    }
-    else
-    {
-
-        if (cmd == 0)
-        {
-            if ((security_mode & 0x8000) != 0x8000)
-            {
-                return -DAR_SECURITY_AUTH_NOT_MATCH;
-            }
-            else
-            {
-                ret = fr_698_esam_plain_read_check(instance, pipeline, client_index, oad);
-                if (ret >= 0)
-                    return 1;
-                else
-                    return -DAR_SECURITY_AUTH_NOT_MATCH;
-            }
-        }
-        if ((oad == 0xF1000B00) || (oad == 0xF1000C00))//执行终端身份认证时，可以明文执行
-        {
-            return 1;
-        }
-        if (security_mode & 0x7000U)
-        {
-            return -DAR_SECURITY_AUTH_NOT_MATCH;
-        }
-
         return 1;
     }
 
-    return -DAR_SECURITY_AUTH_NOT_MATCH;
+    ret = nd_security_mode_check(security_mode, cmd, ctx->security_choice,
+                                 ctx->verification_choice);
+    if (ret == ND_SECURITY_NEED_PLAIN_CHECK)
+    {
+        ret = fr_698_esam_plain_read_check(instance, pipeline, client_index, oad);
+        return (ret >= 0) ? 1 : -DAR_SECURITY_AUTH_NOT_MATCH;
+    }
+    if (ret == ND_SECURITY_DENY_AUTH)
+    {
+        return -DAR_SECURITY_AUTH_NOT_MATCH;
+    }
+    return 1;
 }
 //安全模式
 int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    int r;   
+    int r;
 
     r = __security_mode_word_check(instance, pipeline, cmd, oad);
     if(r < 0)

@@ -223,7 +223,7 @@ int main(void)
 | 1 | `domain/common`、allocator/resources 端口 | host 单元测试 |
 | 2 | `domain/metering` 不透明聚合 + 序列化 | Unity 测试 + ARM 编译 |
 | 3 | `domain/tariff` | Unity 测试 |
-| 4 | `domain/events` + `domain/freeze` | Unity 测试 |
+| 4 | `domain/events` + `domain/freeze` + `domain/report` + `domain/security` | Unity 测试 |
 | 5 | `domain/load_control` | Unity 测试 |
 | 6 | `application/adapters` 协议迁移 | 报文样本测试 |
 | 7 | `infra` 目录重排 + 资源提供者实现 | ARM 编译 + 层检查 |

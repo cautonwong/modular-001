@@ -25,6 +25,8 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
     "${BLADE_ROOT}/domain/events/*.c"
     "${BLADE_ROOT}/domain/freeze/*.c"
     "${BLADE_ROOT}/domain/display/*.c"
+    "${BLADE_ROOT}/domain/report/*.c"
+    "${BLADE_ROOT}/domain/security/*.c"
 )
 add_library(blade_domain STATIC ${DOMAIN_SOURCES})
 target_include_directories(blade_domain PUBLIC ${BLADE_ROOT})

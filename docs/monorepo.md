@@ -146,6 +146,8 @@ docs/
 | `domain/metering` 能量账本 | 中，电能语义强 | 抽象成 quantity/accumulator，支持 kWh、m3、脉冲 |
 | `domain/freeze` | 高，周期快照通用 | 与具体记录布局解耦，记录 codec 留给产品 |
 | `domain/events` | 高，事件去抖和持续时间通用 | 事件集合由产品 profile 选择 |
+| `domain/report` | 高，上报策略与协议无关 | 通道和对象列表由产品适配器提供 |
+| `domain/security` | 中，698 安全模式语义强 | 权限表和安全模式由产品参数配置 |
 | `domain/load_control` | 中，继电器语义强 | 抽象成 actuator，支持继电器、阀门、告警输出 |
 | `domain/display` | 中，电表页面强 | 页面模型和产品页面内容分离 |
 | `domain/common/parameter_store` | 高，通用键值存储契约 | 保持为端口，不绑定 EEPROM 布局 |
