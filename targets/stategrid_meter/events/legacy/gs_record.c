@@ -949,95 +949,31 @@ uint32_t record_capture_change(struct instance_t* instance, uint32_t obj, uint16
 //mode 0-7 为冻结方案， 10为 事件发生 11为 结束
 uint8_t check_scheme(enum scheme_mode mode, uint32_t obj, uint16_t record_id)
 {
-    uint8_t scheme, scheme_valid;
-    scheme = (uint8_t)(0x07 & (uint8_t)(obj >> 13));
-    scheme_valid = true;
-    //记录头
-    switch (obj)
-    {
-    case 0x20210200: //冻结时间
-    case 0x20230200: //冻结记录
-        break;
-        
-    case 0x33020206: //事件编程    //特殊处理      发生和结束时都更新
-    case 0xFFFE0000: //编程列表 645   
-        break;
+    nd_record_kind_t kind = ND_RECORD_KIND_DEFAULT;
 
-    case 0x33110206: //退费金额 事件记录用  
-    case 0x33100206: //卡序列号    octet-string 事件记录用  
-    case 0x33100207: //插卡错误信息字    unsigned 事件记录用  
-    case 0x33100208: //插卡操作命令头    octet-string 事件记录用  
-    case 0x33100209: //插卡错误响应状态  long-unsigned 事件记录用  
-    case 0x33150206: //编程节假日对象  事件记录用
-    case 0x33150207: //编程前节假日内容 事件记录用
-    case 0x33140206: //编程时段表对象  事件记录用
-    case 0x33140207: //编程前时段表 事件记录用
-    case 0x330C0206: //事件清零
-    case 0x20220200: //事件记录序号
-    case 0xFFFE0001: //操作者代码 645  
-        if (mode == END_MODE)  //发生的时候更新
-        {
-            scheme_valid = false;
-        }
+    switch (record_id)
+    {
+    case MeterWrS:
+        kind = ND_RECORD_KIND_METER_WR;
         break;
-    case 0x33000200: //通道上报状态
-    case 0x20240200: //事件发生源
-    case 0x201E0200: //事件发生时间
-        if (mode == END_MODE)
-        {
-            scheme_valid = false;
-        }
+    case MeterWr645S:
+        kind = ND_RECORD_KIND_METER_WR_645;
         break;
-    case 0x20200200: //事件结束时间
-        if (mode == START_MODE)
-        {
-            scheme_valid = false;
-        }
-        if ((record_id == MeterWrS) || (record_id == MeterWr645S)  )
-        {
-            scheme_valid = false;
-        }
+    case MeterWrR:
+        kind = ND_RECORD_KIND_METER_WR_R;
         break;
-        
+    case MeterWr645R:
+        kind = ND_RECORD_KIND_METER_WR_645_R;
+        break;
+    case SetTimeS:
+    case BroadcastTimeS:
+        kind = ND_RECORD_KIND_SET_TIME;
+        break;
     default:
-        //配置关联对象
-        switch (mode)
-        {
-        case START_MODE:    //发生
-            if ((scheme == 0) || (scheme == 3) || (scheme == 4))
-            {
-                scheme_valid = false;
-            }
-            break;
-        case END_MODE:      //结束
-            if ((scheme == 0) || (scheme == 1) || (scheme == 2))
-            {
-                scheme_valid = false;
-            }
-            
-            if((record_id == MeterWrR) || (record_id == MeterWr645R)) 
-            {
-                scheme_valid = false;
-            }
-                        
-            break;
-        default:
-            if (mode != scheme)
-            {
-                scheme_valid = false;
-            }
-            break;
-        }
         break;
     }
 
-    if((record_id == SetTimeS) || (record_id == BroadcastTimeS)) 
-    {
-        scheme_valid = true;
-    }
-    
-    return scheme_valid;
-
+    return nd_record_capture_visible((uint8_t)mode, obj, kind);
 }
 
 //获取当前序号值 序号累加 分钟冻结序号 存ram，掉电存e2p
