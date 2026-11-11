@@ -16,6 +16,7 @@
 #include "application/adapters/dl645/fr_645_pack.h"
 #include "application/adapters/dl645/fr_645_data.h"
 #include "application/adapters/dl645/fr_645_addr.h"
+#include "application/adapters/dl645/fr_645_password.h"
 #include "application/apps/resource_access.h"
 struct instance_t;
 struct pipeline_t;
@@ -493,10 +494,7 @@ unsigned char Password_Check(struct instance_t* instance, unsigned char* Pass )
     s_index = nd_fr645_password_index(instance, *Pass);
 
     nd_get_index(instance, s_index, (uint8_t*)&Buf[0], 4);
-    if( memcmp( Pass+1, Buf+1, 3 ) == 0 )
-        return 0;
-    else
-        return 1;
+    return fr_645_password_matches(Pass, Buf);
 }
 const uint32_t CODE dl645_ir_readable_id[] =
 {
