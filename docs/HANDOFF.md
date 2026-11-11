@@ -262,6 +262,8 @@ infra 实现这些端口。target 在组合根里注入。
 104. 记录方案可见性迁移：`domain/events/record_capture` 新增 `nd_record_capture_visible`，承接只结束对象、事件起止时间、方案 0-7 分档和 MeterWr/SetTime 覆盖规则。`check_scheme` 只映射 record id。新增 4 个可见性测试，共 8 个。71/71 主机测试、204/204 编译链接通过。
 105. 事件目录迁移：记录 id 和冻结 id 移到 `domain/events/event_id.h`，`targets/stategrid_meter/port.h` 改为 include 该头；新增 `domain/events/event_catalog.c`，承接事件 id 到 OAD、模式（冻结方案 0-7、发生 10、结束 11）的完整目录。`recv_record_process` 只调用 `nd_event_catalog_lookup`，删除 140 行 switch 和未使用的 `pairs_event`。5 个主机测试覆盖事件对、单事件、表组、冻结组和未映射 id。72/72 主机测试、205/205 编译链接通过。
 106. 计量端口不透明化：`metering_energy_port.h` 只暴露 `nd_energy_ledger_t`，不再出现 `instance_t` 或 `mbase_control_block_t`；target 适配器提供 `metering_energy_ledger_from_instance/from_mbase`，legacy 调用点只负责换句柄。新增 `tools/check_instance_boundary.py`，禁止 domain/application include `kernel/instance.h`、`legacy_control_block.h` 或定义这两个布局。72/72 主机测试、205/205 编译链接、ARM/layers/components 通过。
+107. 产品清单闭环：`check_components.py` 增加产品依赖闭包检查，五个 `product.yaml` 补齐缺失组件；新增 `tools/product_manifest.py`，按 product.yaml 解析组件闭包并生成确定性的 CMake 源清单。宿主构建新增 `products_check` 目标，每次构建校验产品清单。51 个组件清单，产品闭包检查通过。
+108. target 兜底组件拆分：`targets/stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项；18 个子目录各自建立 `target.stategrid_meter.<dir>` legacy 清单。组件清单从 33 增至 51，所有源文件仍有归属。
 
 ## 7. 未完成与下一步
 

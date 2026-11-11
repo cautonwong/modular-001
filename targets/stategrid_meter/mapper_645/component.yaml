@@ -1,0 +1,6 @@
+name: target.stategrid_meter.mapper_645
+version: 0.1.0
+layer: product
+paths: [targets/stategrid_meter/mapper_645]
+dependencies: []
+legacy: true

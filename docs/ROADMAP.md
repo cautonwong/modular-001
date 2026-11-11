@@ -91,22 +91,18 @@
 
 ## 5. P2 组件与产品化
 
-### P2.1 产品清单驱动构建
+### P2.1 产品清单驱动构建（部分完成）
 
-- 让 `products/*/product.yaml` 选择组件、生成组合根源文件和构建目标。
-- `component.yaml` 的 `dependencies` 成为构建期依赖，不再只是检查脚本输入。
-- 先做一个产品闭环，再推广到其他产品。
+- `check_components.py` 校验产品选择的组件依赖闭包，五个产品清单已补齐。
+- `tools/product_manifest.py` 按 product.yaml 解析闭包并生成确定性的 CMake 源清单。
+- 宿主构建的 `products_check` 目标每次校验产品清单。
+- 尚未完成：真正用生成的源清单替代 IAR/CMake 固件源文件表；组合根仍手写。
 
-验收：删除手写源文件列表后，产品仍能构建并通过现有测试。
+### P2.2 拆掉兜底组件（部分完成）
 
-### P2.2 拆掉兜底组件
-
-- `target.stategrid_meter` 当前是宽路径加排除项的过渡清单。
-- 按事件、冻结、计量、费率、显示、协议映射拆成真实组件。
-- `legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 逐步缩小或明确为 legacy 边界。
-- legacy 组件也要检查 include 内容，不能永久豁免。
-
-验收：没有宽路径兜底清单；每个组件对应一个可解释的限界上下文或基础设施边界。
+- `target.stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项。
+- 18 个 target 子目录各自建立清单，组件总数 51。
+- 尚未完成：子组件仍标 `legacy: true`，include 内容检查仍豁免；`legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 还没有缩小。
 
 ### P2.3 协议适配器归位
 

@@ -193,9 +193,29 @@ def main():
             rel = os.path.relpath(path, ROOT)
             if "name" not in data:
                 errors.append(f"{rel}: missing name")
-            for component in data.get("components", []):
+            selected = data.get("components", [])
+            for component in selected:
                 if component not in names:
                     errors.append(f"{rel}: unknown component {component}")
+
+            # A product must select the full dependency closure, otherwise a
+            # generated build would miss headers or implementations.
+            seen = set()
+            pending = [name for name in selected if name in names]
+            while pending:
+                name = pending.pop()
+                if name in seen:
+                    continue
+                seen.add(name)
+                for dependency in names[name].get("dependencies", []):
+                    if dependency not in names:
+                        continue
+                    if dependency not in selected:
+                        errors.append(
+                            f"{rel}: component {name} needs {dependency}, "
+                            f"but the product does not select it"
+                        )
+                    pending.append(dependency)
 
     for error in errors:
         print(error)

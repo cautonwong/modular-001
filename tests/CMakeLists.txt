@@ -8,6 +8,12 @@ enable_testing()
 
 set(BLADE_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_custom_target(products_check ALL
+    COMMAND ${Python3_EXECUTABLE} ${BLADE_ROOT}/tools/product_manifest.py --check-all
+    COMMENT "Checking product component closures"
+)
+
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity PUBLIC third_party/unity/src)
 
