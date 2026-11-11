@@ -17,6 +17,8 @@ typedef struct {
     nd_capture_object_t captures[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint8_t capture_count;
     uint16_t capture_period;
+    uint8_t compressed;
+    uint8_t delta;
 } nd_idis_profile_config_t;
 
 typedef struct {

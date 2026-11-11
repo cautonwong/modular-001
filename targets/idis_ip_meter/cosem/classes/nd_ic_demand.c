@@ -1,0 +1,155 @@
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_demand.h"
+
+#include "domain/common/calendar.h"
+#include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+
+#define ND_IDIS_DEMAND_MAGIC 0x44454D31u
+
+typedef struct {
+    uint32_t magic;
+    nd_idis_demand_state_t items[ND_IDIS_DEMAND_MAX];
+} nd_idis_demand_record_t;
+
+static void put_datetime_octets(nd_axdr_writer_t *out,
+                                const nd_datetime_t *time)
+{
+    uint8_t buffer[12] = {0};
+    buffer[0] = (uint8_t)(time->year >> 8);
+    buffer[1] = (uint8_t)time->year;
+    buffer[2] = time->month;
+    buffer[3] = time->day;
+    buffer[5] = time->hour;
+    buffer[6] = time->minute;
+    buffer[7] = time->second;
+    nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(out, sizeof(buffer));
+    nd_axdr_put_octets(out, buffer, sizeof(buffer));
+}
+
+static nd_idis_demand_state_t *demand_state(void *ctx, const nd_obis_t *ln)
+{
+    if (ctx == NULL || ln == NULL || ln->a != 1 || ln->b != 0 || ln->d != 4
+        || ln->e != 0 || ln->f != 255 || ln->c < 1
+        || ln->c > ND_IDIS_DEMAND_MAX) {
+        return NULL;
+    }
+    return &((nd_idis_demand_state_t *)ctx)[ln->c - 1];
+}
+
+int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                     uint8_t attribute_id,
+                     const nd_axdr_reader_t *selector,
+                     nd_axdr_writer_t *out)
+{
+    nd_idis_demand_state_t *state = demand_state(ctx, ln);
+    (void)client_sap;
+    (void)selector;
+    if (state == NULL || out == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    switch (attribute_id) {
+    case 1:
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, 6);
+        nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
+        break;
+    case 2:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, state->current.current_value);
+        break;
+    case 3:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, state->history.last_value);
+        break;
+    case 4:
+        nd_axdr_put_structure_header(out, 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, 0);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
+        nd_axdr_put_u8(out, 27); /* W */
+        break;
+    case 5:
+        nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+        nd_axdr_put_u8(out, state->history.status);
+        break;
+    case 6:
+        put_datetime_octets(out, &state->history.last_capture_time);
+        break;
+    case 7:
+        put_datetime_octets(out, &state->history.period_start);
+        break;
+    case 8:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, state->current.period_seconds);
+        break;
+    case 9:
+        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+        nd_axdr_put_u16(out, state->current.periods);
+        break;
+    default:
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    return nd_axdr_writer_ok(out) ? ND_OK
+                                  : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                        uint8_t method_id, nd_axdr_reader_t *in,
+                        nd_axdr_writer_t *out)
+{
+    nd_idis_demand_state_t *state = demand_state(ctx, ln);
+    (void)client_sap;
+    (void)in;
+    (void)out;
+    if (state == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (method_id == 1) {
+        state->current = (nd_demand_snapshot_t){0};
+        nd_demand_history_reset(&state->history);
+        return ND_OK;
+    }
+    if (method_id == 2) {
+        nd_datetime_t capture = state->history.last_capture_time;
+        nd_datetime_t start = state->history.period_start;
+        if (nd_demand_history_capture(&state->history, &state->current,
+                                      &capture, &start, 0) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        state->current.current_value = 0;
+        state->current.current_fee_value = 0;
+        return ND_OK;
+    }
+    return ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_ic_demand_save(const nd_idis_demand_state_t *states, nd_store_t *store,
+                      uint32_t offset)
+{
+    if (states == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_demand_record_t record = {.magic = ND_IDIS_DEMAND_MAGIC};
+    for (uint8_t index = 0; index < ND_IDIS_DEMAND_MAX; index++) {
+        record.items[index] = states[index];
+    }
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+int nd_ic_demand_load(nd_idis_demand_state_t *states, nd_store_t *store,
+                      uint32_t offset)
+{
+    if (states == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_demand_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_DEMAND_MAGIC) {
+        return -1;
+    }
+    for (uint8_t index = 0; index < ND_IDIS_DEMAND_MAX; index++) {
+        states[index] = record.items[index];
+    }
+    return 0;
+}

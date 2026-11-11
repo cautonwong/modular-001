@@ -121,10 +121,46 @@ init：
 
 结果：5/5 通过。
 
-## 7. 未决问题
+## 7. Selective access 和压缩
+
+`nd_ic_profile_generic_get(attr=2)` 接受一个 selector。selector 按 Green Book 的 `Selective-Access-Descriptor` 编码：
+
+```text
+SEQUENCE {
+    access-selector    Unsigned8,
+    access-parameters  Data
+}
+```
+
+A-XDR 是 `structure(2) { unsigned(selector), <parameter> }`。
+
+| selector | 参数 | 行为 |
+|---|---|---|
+| 1 | range_descriptor | 按限制对象的值范围选行；`selected_values` 选列 |
+| 2 | entry_descriptor | 按 1-based 行号 `from_entry..to_entry` 选行，按列号选列 |
+
+range_descriptor 的限制对象必须在本 profile 的 capture 列表里，支持 date-time、整数、无符号整数、octet-string。行边界包含在内。列号从 1 开始，`to_entry=0` 表示最后一条，`to_selected_value=0` 表示最后一列。没有 selector 时返回全部行和全部列。
+
+压缩是 profile 的可选行为，`nd_idis_profile_config_t.compressed` 控制：
+
+- 普通值：与上一条已传值相同，写 `null-data`。
+- 时钟：`date_time(k) == date_time(k-1) + capture_period` 时写 `null-data`。
+- 状态：profile status 作为普通 capture 列（`0-0:96.10.1.255`、`.2`、`.4`），值相同写 `null-data`。
+- 压缩只作用于同一响应内选中的行；第一条始终完整。
+
+`nd_idis_profile_config_t.delta` 打开 Green Book 的 delta-value encoding：
+
+- 有符号值按差值选 `delta-integer`、`delta-long`、`delta-double-long`。
+- 无符号值只在非负差值时选 `delta-unsigned`、`delta-long-unsigned`、`delta-double-long-unsigned`。
+- 差值放不进对应类型时退回完整值。
+- delta 与 null-data 同时开启时，先判断 null-data，再尝试 delta。
+
+selector 的解析在 target 类里，DLMS 组件只转交原始字节。APDU 的 GET 解析仍未实现，当前测试直接构造 selector。
+
+## 8. 未决问题
 
 1. 固定槽大小按哪个 profile 定，是否需要可变槽。
 2. flash 块擦除由 `nd_store_t` 还是 target flash 驱动负责。
-3. profile status 的 8 位定义。
+3. profile status 的 8 位定义按 IDIS 表 20；当前只透传字节，不解释位。
 4. 时间戳是否需要时区/毫秒。
 5. record 迁移和版本升级。

@@ -60,6 +60,8 @@ domain 是语义来源。target 的 COSEM 类只做三件事：按 OBIS 选对�
 
 ### 3.1 电能计量
 
+已落地：`nd_energy_set_t` 及 `nd_energy_set_init/add_pulses/read`，支持 active import/export、Q1 到 Q4、apparent；reactive import/export 由 Q1+Q2、Q3+Q4 派生。
+
 现有：
 
 - `nd_energy_book_t`：forward/reverse、13 个费率、combined、month。
@@ -84,6 +86,7 @@ typedef struct {
     nd_energy_channel_t reactive_q4;
     nd_energy_channel_t apparent_import;
     nd_energy_channel_t apparent_export;
+    uint32_t meter_const;
 } nd_energy_set_t;
 ```
 
@@ -107,6 +110,8 @@ typedef struct {
 - 换算和单位选择放 domain。
 
 ### 3.3 需量
+
+已落地：`nd_demand_history_t` 及 `nd_demand_history_init/capture/reset`，保存 last value、last fee、capture time、period start、status。
 
 现有：`nd_demand_snapshot_t` 只有 current/fee/period/periods。
 
@@ -257,7 +262,7 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 3. 已完成：`domain/load_control/disconnect.h` 拉闸状态。
 4. 已完成：`domain/common/clock_value.h` 时间偏差和状态。
 
-每个状态模型先写状态表和转换图，再写头文件。P2 的类型已落地，转换函数和持久化仍待实现。
+每个状态模型先写状态表和转换图，再写头文件。P2 的类型和主要转换函数已落地；持久化仍待实现。
 
 ### P3 映射
 
@@ -289,4 +294,4 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 4. 已完成：`tools/build_domain_coverage.py` 生成 `domain_coverage.csv`。
 5. 已完成：`domain/freeze/capture.h` 的 capture 值和快照。
 
-这些步骤不实现完整业务，只把 domain 契约立起来。状态转换函数和 profile 取值适配还没完成。
+这些步骤已经包含主要状态转换函数和 profile domain capture 适配；持久化和部分 OBIS 映射仍待完成。

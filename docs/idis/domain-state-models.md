@@ -79,7 +79,7 @@ typedef struct {
 
 ## 2. Demand 历史
 
-现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。契约在 `domain/metering/demand_history.h`。
+现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。target 保留 4 个 IC5 demand register 实例。契约在 `domain/metering/demand_history.h`。`nd_demand_history_capture()` 在需量周期结束时复制 current 到 last，并记录 capture_time、period_start、status。
 
 ```c
 typedef struct {
@@ -96,7 +96,7 @@ typedef struct {
 1. 周期结束：`last = current`，`last_capture_time = now`，`period_start = now`，current 清零。
 2. `reset`：current 清零，last 不变，记录 reset 时间。
 3. `next_period`：立即结束当前周期，按 1 处理。
-4. 掉电恢复：last 和 period_start 必须持久化；current 可按配置重建或清零。
+4. 掉电恢复：last 和 period_start 必须持久化；current 可按配置重建或清零。`nd_ic_demand_save/load` 持久化 4 个 IC5 实例。
 
 ## 3. Disconnect Control
 
@@ -119,7 +119,7 @@ typedef struct {
 | local_disconnect | limiter/prepayment |
 | local_reconnect | limiter/prepayment |
 
-`control_mode` 0 到 6 决定哪些触发允许。完整矩阵以 Blue Book 表 25 为准，未确认前不实现自动转换。
+`control_mode` 0 到 6 决定哪些触发允许。完整矩阵以 Blue Book 表 25 为准，已按表实现 `nd_disconnect_request`。
 
 状态：
 
@@ -172,9 +172,15 @@ typedef struct {
 1. 只有任务上下文写日志，ISR 投递事件。
 2. 日志满时覆盖最旧记录，total_counter 不回绕。
 3. 事件码和告警位由 target 映射，domain 只存 kind/time/source/severity。
-4. 掉电恢复由 target 持久化，domain 不直接写 flash。
+4. 掉电恢复由 target 持久化，domain 不直接写 flash。`nd_idis_event_save/load` 已持久化 ring、counters、profile_status。
 
 容量按日志类型不同，Billing/Event/Communication 各自配置，不能共用一个常量。
+
+## 5.1 Activity Calendar 转换
+已落地 `activity_calendar.c`：季节按 start 最晚且不晚于当前时间选择；week 按 weekday 取 day_id；special day 优先于 week；day action 取 start 最晚且不晚于当前时间；`set_passive`/`activate`/`activation_due` 完成 active/passive 切换。
+
+## 5.2 Disconnect 转换
+已落地 `disconnect.c`。`control_mode` 0..6 按 Blue Book 表 25 过滤触发；remote_disconnect 从 Connected/Ready 进 Disconnected，manual/local disconnect 从 Connected 进 Ready，remote reconnect 在 mode 2/4 直接进 Connected，其余 mode 进 Ready，manual/local reconnect 从 Ready 进 Connected。`nd_disconnect_set_output` 只更新物理反馈，不改控制状态。
 
 ## 6. Profile capture
 
@@ -182,7 +188,7 @@ typedef struct {
 
 - `nd_capture_value_t` 是标签联合：signed、unsigned、clock、scaler_unit、octets、structure、array。
 - `nd_capture_snapshot_t` 带 capture_time、status、count 和按 capture 对象顺序排列的 values。
-- target 负责按 capture_objects 取值；profile store 只序列化和持久化。
+- target `nd_idis_capture.c` 把 port 的 A-XDR 值解析成 `nd_capture_value_t`，profile 填 `nd_capture_snapshot_t` 后再序列化；profile store 只存字节。
 - capture 顺序必须与 profile 的 capture_objects 顺序一致，不能按 OBIS 排序。
 
 ## 7. 这些状态支撑的 OBIS

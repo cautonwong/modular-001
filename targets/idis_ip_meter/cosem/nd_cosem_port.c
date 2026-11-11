@@ -1,6 +1,10 @@
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_demand.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
@@ -28,9 +32,21 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_PROFILE_GENERIC:
         return nd_ic_profile_generic_get(&objects->profiles, client_sap, ln,
                                          attribute_id, selector, out);
+    case ND_IC_DEMAND_REGISTER:
+        return nd_ic_demand_get(objects->demand, client_sap, ln, attribute_id,
+                                selector, out);
+    case ND_IC_DISCONNECT_CONTROL:
+        return nd_ic_disconnect_get(objects, client_sap, ln, attribute_id,
+                                    selector, out);
+    case ND_IC_ACTIVITY_CALENDAR:
+        return nd_ic_calendar_get(&objects->calendar, client_sap, ln,
+                                  attribute_id, selector, out);
+    case ND_IC_EXTENDED_REGISTER:
+        return nd_ic_extended_get(objects->max_demand, client_sap, ln,
+                                  attribute_id, selector, out);
     case ND_IC_DATA:
-        return nd_ic_data_get(&objects->event, client_sap, ln, attribute_id,
-                              selector, out);
+        return nd_ic_data_get(objects, client_sap, ln, attribute_id, selector,
+                              out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -40,12 +56,14 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
                       const nd_obis_t *ln, uint8_t attribute_id,
                       nd_axdr_reader_t *in)
 {
-    (void)ctx;
-    (void)client_sap;
-    (void)class_id;
-    (void)ln;
-    (void)attribute_id;
-    (void)in;
+    nd_idis_objects_t *objects = ctx;
+    if (objects == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (class_id == ND_IC_ACTIVITY_CALENDAR) {
+        return nd_ic_calendar_set(&objects->calendar, client_sap, ln,
+                                  attribute_id, in);
+    }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
@@ -61,6 +79,18 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_PROFILE_GENERIC) {
         return nd_ic_profile_generic_action(&objects->profiles, client_sap, ln,
                                             method_id, in, out);
+    }
+    if (class_id == ND_IC_DEMAND_REGISTER) {
+        return nd_ic_demand_action(objects->demand, client_sap, ln, method_id,
+                                   in, out);
+    }
+    if (class_id == ND_IC_DISCONNECT_CONTROL) {
+        return nd_ic_disconnect_action(objects, client_sap, ln, method_id, in,
+                                       out);
+    }
+    if (class_id == ND_IC_ACTIVITY_CALENDAR) {
+        return nd_ic_calendar_action(&objects->calendar, client_sap, ln,
+                                     method_id, in, out);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

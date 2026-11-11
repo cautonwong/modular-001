@@ -1,4 +1,5 @@
 #include "unity.h"
+#include "infra/memory/byte_store.h"
 
 #include "infra/memory/byte_store.h"
 
@@ -64,10 +65,15 @@ static void test_event_log_uses_profile_store(void)
         &objects.event,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
         &port, &clock_port, 16);
+    nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 1));
+    TEST_ASSERT_TRUE(nd_profile_status_has(objects.profiles.items[0].status,
+                                           ND_PROFILE_STATUS_PDN));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 68));
+    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(&objects.event.log));
     TEST_ASSERT_EQUAL_UINT16(
-        1, nd_profile_store_entries(
+        2, nd_profile_store_entries(
                &objects.profiles.items[0].store));
 }
 
@@ -79,7 +85,11 @@ static void test_event_raise_updates_object_alarm_and_counter(void)
 
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 7));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 100));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 1));
+    TEST_ASSERT_TRUE(nd_profile_status_has(objects.event.profile_status,
+                                           ND_PROFILE_STATUS_PDN));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 68));
+    TEST_ASSERT_EQUAL_UINT16(4, nd_event_log_count(&objects.event.log));
 
     uint8_t buffer[16] = {0};
     nd_axdr_writer_t out;
@@ -109,9 +119,35 @@ static void test_event_raise_updates_object_alarm_and_counter(void)
                                             &ND_OBIS_EVENT_COUNTER_1, 2, NULL,
                                             &out));
     TEST_ASSERT_EQUAL_UINT8(0x06, buffer[0]);
-    TEST_ASSERT_EQUAL_UINT32(3, ((uint32_t)buffer[1] << 24)
+    TEST_ASSERT_EQUAL_UINT32(4, ((uint32_t)buffer[1] << 24)
                                     | ((uint32_t)buffer[2] << 16)
                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+}
+
+
+static void test_event_state_persists_log_and_status(void)
+{
+    static uint8_t memory[1024];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_idis_objects_t objects = {0};
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 7));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_save(&objects.event,
+                                                nd_byte_store_port(&store), 0));
+
+    nd_idis_objects_t restored = {0};
+    nd_idis_event_init(&restored.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_load(&restored.event,
+                                                nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT8(7, restored.event.latest_event_code);
+    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(&restored.event.log));
+    TEST_ASSERT_EQUAL_UINT32(2, restored.event.counters[0]);
+    TEST_ASSERT_TRUE(nd_profile_status_has(restored.event.profile_status,
+                                           ND_PROFILE_STATUS_PDN));
 }
 
 int main(void)
@@ -119,5 +155,6 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_event_log_uses_profile_store);
     RUN_TEST(test_event_raise_updates_object_alarm_and_counter);
+    RUN_TEST(test_event_state_persists_log_and_status);
     return UNITY_END();
 }

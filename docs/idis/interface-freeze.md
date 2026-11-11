@@ -57,7 +57,12 @@
 | `targets/idis_ip_meter/cosem/nd_idis_profiles.h` | draft | 22 profile 容器、配置表、绑定 port |
 | `targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h` | draft | class 7 属性/方法覆盖 |
 | `targets/idis_ip_meter/cosem/nd_idis_event.h` | draft | event code/counter/log 语义 |
-| `targets/idis_ip_meter/cosem/classes/nd_ic_data.h` | draft | event object/alarm register 映射 |
+| `targets/idis_ip_meter/cosem/classes/nd_ic_data.h` | draft | event object/alarm register/status 映射 |
+| `domain/events/event_log.h` | draft | 容量、持久化、覆盖策略 |
+| `domain/common/profile_status.h` | draft | IDIS 表 20 位定义 |
+| `targets/idis_ip_meter/cosem/nd_idis_capture.h` | draft | A-XDR 到 domain capture 的适配 |
+| `targets/idis_ip_meter/cosem/classes/nd_ic_demand.h` | draft | IC5 属性/方法覆盖 |
+| `targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.h` | draft | IC70 属性/方法覆盖 |
 
 Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、无动态分配、有 host 测试。`tools/check_domain_contracts.py` 检查 domain 头文件是否泄漏 COSEM/DLMS/target。
 
@@ -74,7 +79,7 @@ Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、�
 
 ## 5. 当前不能冻结的原因
 
-1. A-XDR 还没有 tag，`nd_axdr.h` 的公开语义不完整。
+1. A-XDR 已有 tag 和 skip 语义，仍需补完整复杂类型和 delta 编解码测试。
 2. `nd_cosem_port_t` 的 `ctx` 是单指针，clock/register 等类需要不同状态；target 对象容器还没定。
 3. 安全边界未定，`nd_dlms_security.h` 的密钥所有权和 GCM 接口不能冻结。
 4. 105 和网络/M-Bus 硬件未定，相关 port 只能保持 draft。

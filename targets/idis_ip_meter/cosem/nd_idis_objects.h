@@ -3,7 +3,13 @@
 
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
+#include "domain/load_control/disconnect.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_demand.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
+#include "domain/metering/energy_set.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 
 /*
@@ -15,6 +21,11 @@ typedef struct {
     nd_idis_register_state_t reg;
     nd_idis_profiles_t profiles;
     nd_idis_event_state_t event;
+    nd_energy_set_t energy;
+    nd_idis_demand_state_t demand[ND_IDIS_DEMAND_MAX];
+    nd_disconnect_snapshot_t disconnect;
+    nd_idis_calendar_state_t calendar;
+    nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];
 } nd_idis_objects_t;
 
 #endif

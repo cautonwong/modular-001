@@ -26,6 +26,9 @@ typedef struct {
     nd_capture_object_t captures[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint8_t capture_count;
     uint16_t capture_period; /* seconds, 0 = manual only */
+    uint8_t compressed;
+    uint8_t delta;
+    uint8_t status; /* profile status captured as a normal column */
     uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
 } nd_idis_profile_state_t;
 
@@ -34,8 +37,11 @@ int nd_idis_profile_init(nd_idis_profile_state_t *profile, nd_store_t *store,
                          uint16_t slot_size, const nd_obis_t *ln,
                          const nd_clock_port_t *clock,
                          const nd_capture_object_t *captures,
-                         uint8_t capture_count, uint16_t capture_period);
+                         uint8_t capture_count, uint16_t capture_period,
+                         uint8_t compressed, uint8_t delta);
 
+void nd_idis_profile_set_status(nd_idis_profile_state_t *profile,
+                                uint8_t status);
 int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
                             const nd_cosem_port_t *port, uint8_t client_sap,
                             const nd_clock_value_t *now);

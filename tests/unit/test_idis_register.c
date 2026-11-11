@@ -5,6 +5,7 @@
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "domain/metering/energy_set.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 void setUp(void) {}
@@ -126,11 +127,68 @@ static void test_unknown_register_is_rejected(void)
                                             &unknown, 2, NULL, &out));
 }
 
+
+static void test_energy_register_mapping(void)
+{
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
+    nd_energy_set_t energy;
+    nd_energy_set_init(&energy, 2000);
+    TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
+                                 &energy, ND_ENERGY_ACTIVE_IMPORT, 1, 4000));
+    TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
+                                 &energy, ND_ENERGY_ACTIVE_EXPORT, 1, 2000));
+    nd_idis_objects_t objects = {
+        .reg = {.measurement = &measurement, .energy = &energy},
+        .energy = energy,
+    };
+    objects.reg.energy = &objects.energy;
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_ENERGY_IMPORT, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT32(2, ((uint32_t)buffer[1] << 24)
+                                  | ((uint32_t)buffer[2] << 16)
+                                  | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_ENERGY_IMPORT, 3,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x02, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x0F, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x16, buffer[4]);
+    TEST_ASSERT_EQUAL_UINT8(30, buffer[5]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_ENERGY_COMBINED, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(3, ((uint32_t)buffer[1] << 24)
+                                  | ((uint32_t)buffer[2] << 16)
+                                  | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_ENERGY_NET, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(0x05, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT32(1, ((uint32_t)buffer[1] << 24)
+                                  | ((uint32_t)buffer[2] << 16)
+                                  | ((uint32_t)buffer[3] << 8) | buffer[4]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_voltage_l1_value_and_scaler);
     RUN_TEST(test_phase_and_quantity_mapping);
     RUN_TEST(test_unknown_register_is_rejected);
+    RUN_TEST(test_energy_register_mapping);
     return UNITY_END();
 }

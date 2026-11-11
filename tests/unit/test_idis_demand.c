@@ -1,0 +1,112 @@
+#include "unity.h"
+#include "infra/memory/byte_store.h"
+
+#include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
+#include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+
+static nd_idis_objects_t objects;
+
+void setUp(void)
+{
+    objects = (nd_idis_objects_t){0};
+    objects.demand[0].current = (nd_demand_snapshot_t){
+        .current_value = 100,
+        .current_fee_value = 200,
+        .period_seconds = 900,
+        .periods = 15,
+    };
+    objects.demand[0].history = (nd_demand_history_t){
+        .last_value = 50,
+        .last_fee_value = 60,
+        .last_capture_time = {.year = 2026, .month = 11, .day = 11},
+        .period_start = {.year = 2026, .month = 11, .day = 11},
+        .status = 4,
+    };
+}
+
+void tearDown(void) {}
+
+static uint32_t read_u32(uint8_t attribute_id)
+{
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER,
+                                            &ND_OBIS_DEMAND_ACTIVE_IMPORT,
+                                            attribute_id, NULL, &out));
+    return ((uint32_t)buffer[1] << 24) | ((uint32_t)buffer[2] << 16)
+        | ((uint32_t)buffer[3] << 8) | buffer[4];
+}
+
+static void test_demand_attributes(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(100, read_u32(2));
+    TEST_ASSERT_EQUAL_UINT32(50, read_u32(3));
+    TEST_ASSERT_EQUAL_UINT32(900, read_u32(8));
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER,
+                                            &ND_OBIS_DEMAND_ACTIVE_IMPORT, 5,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x11, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(4, buffer[1]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER,
+                                            &ND_OBIS_DEMAND_ACTIVE_IMPORT, 9,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x12, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(15, buffer[2]);
+}
+
+static void test_demand_reset_and_next_period(void)
+{
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER,
+                                               &ND_OBIS_DEMAND_ACTIVE_IMPORT, 1,
+                                               NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(0, objects.demand[0].current.current_value);
+    TEST_ASSERT_EQUAL_UINT32(0, objects.demand[0].history.last_value);
+    objects.demand[0].current.current_value = 7;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER,
+                                               &ND_OBIS_DEMAND_ACTIVE_IMPORT, 2,
+                                               NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(7, objects.demand[0].history.last_value);
+}
+
+
+static void test_demand_state_persists(void)
+{
+    static uint8_t memory[512];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_demand_save(objects.demand,
+                                                nd_byte_store_port(&store), 0));
+    nd_idis_objects_t restored = {0};
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_demand_load(restored.demand,
+                                                nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT32(100, restored.demand[0].current.current_value);
+    TEST_ASSERT_EQUAL_UINT32(50, restored.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT8(4, restored.demand[0].history.status);
+}
+
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_demand_attributes);
+    RUN_TEST(test_demand_reset_and_next_period);
+    RUN_TEST(test_demand_state_persists);
+    return UNITY_END();
+}

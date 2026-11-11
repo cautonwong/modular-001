@@ -2,10 +2,12 @@
 #define ND_IC_REGISTER_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "domain/metering/energy_set.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 
 typedef struct {
     const nd_measurement_port_t *measurement;
+    const nd_energy_set_t *energy;
 } nd_idis_register_state_t;
 
 int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,

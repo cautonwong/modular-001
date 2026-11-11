@@ -28,4 +28,13 @@ typedef struct {
     nd_datetime_t last_change;
 } nd_disconnect_snapshot_t;
 
+
+void nd_disconnect_init(nd_disconnect_snapshot_t *snapshot, uint8_t control_mode,
+                        const nd_datetime_t *now);
+int nd_disconnect_request(nd_disconnect_snapshot_t *snapshot,
+                          nd_disconnect_trigger_t trigger,
+                          const nd_datetime_t *now);
+int nd_disconnect_set_output(nd_disconnect_snapshot_t *snapshot,
+                             uint8_t output_state);
+
 #endif

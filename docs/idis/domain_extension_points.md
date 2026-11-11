@@ -82,7 +82,7 @@
 
 | 有界上下文 | 现有契约 | 扩展点 | 建议接口 | OCP 方式 |
 |---|---|---|---|---|
-| 电能计量 | `nd_energy_book_t`、`metering_read*` | target OBIS 映射和持久化 | 无新 domain API | target adapter |
+| 电能计量 | `nd_energy_book_t`、`metering_read*` | target OBIS 映射和持久化 | `nd_energy_set_t` 读写/派生象限 | 新模块 + target adapter |
 | 瞬时量测量 | legacy `mbase_control_block_t` | `nd_measurement_port_t` | `nd_measurement_port_t.read` | 新模块 |
 | 需量 | `nd_demand_t` | snapshot/reset/next_period | `nd_demand_snapshot_t` | 加法 API |
 | 费率/日历 | `nd_tariff_table_t` | 四层日历、特殊日、激活 | `nd_activity_calendar_t` | 新模块 |

@@ -16,6 +16,7 @@ typedef struct {
     nd_energy_channel_t reactive_q4;
     nd_energy_channel_t apparent_import;
     nd_energy_channel_t apparent_export;
+    uint32_t meter_const; /* pulses per kWh, same convention as energy.h */
 } nd_energy_set_t;
 
 typedef enum {
@@ -28,7 +29,17 @@ typedef enum {
     ND_ENERGY_REACTIVE_Q3,
     ND_ENERGY_REACTIVE_Q4,
     ND_ENERGY_APPARENT_IMPORT,
-    ND_ENERGY_APPARENT_EXPORT
+    ND_ENERGY_APPARENT_EXPORT,
+    ND_ENERGY_ACTIVE_COMBINED_SUM,
+    ND_ENERGY_ACTIVE_COMBINED_NET
 } nd_energy_kind_t;
+
+
+void nd_energy_set_init(nd_energy_set_t *set, uint32_t meter_const);
+/* Derived kinds (reactive import/export, combined) are read-only. */
+int nd_energy_set_add_pulses(nd_energy_set_t *set, nd_energy_kind_t kind,
+                             uint8_t tariff, uint32_t pulses);
+int64_t nd_energy_set_read(const nd_energy_set_t *set, nd_energy_kind_t kind,
+                           uint8_t tariff, nd_energy_resolution_t resolution);
 
 #endif

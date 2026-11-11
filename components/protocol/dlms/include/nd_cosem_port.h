@@ -17,6 +17,8 @@ typedef enum {
 /*
  * Consumer-defined COSEM port. DLMS passes the wire fields through; the target
  * implementation dispatches by class_id and never exposes an object table.
+ * selector is NULL for a normal GET, otherwise it holds the Green Book
+ * Selective-Access-Descriptor: structure { access-selector, access-parameters }.
  */
 typedef struct nd_cosem_port {
     void *ctx;

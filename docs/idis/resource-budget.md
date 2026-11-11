@@ -19,13 +19,16 @@
 | `nd_event_record_t` | 24 B |
 | `nd_clock_value_t` | 14 B |
 | `nd_disconnect_snapshot_t` | 20 B |
-| `nd_energy_set_t` | 832 B |
+| `nd_energy_set_t` | 836 B |
 | `nd_demand_history_t` | 28 B |
-| `nd_activity_calendar_t` | 96 B |
-| `nd_calendar_bank_t` | 40 B |
+| `nd_activity_calendar_t` | 128 B |
+| `nd_calendar_bank_t` | 56 B |
 | `nd_idis_profile_state_t` | 360 B |
 | `nd_idis_profiles_t` | 7928 B |
-| `nd_idis_event_state_t` | 104 B |
+| `nd_idis_event_state_t` | 520 B |
+| `nd_event_log_t` | 412 B |
+| `nd_idis_objects_t` | 11392 B |
+| `nd_idis_demand_state_t` | 44 B |
 | `nd_capture_value_t` | 32 B |
 | `nd_capture_snapshot_t` | 24 B |
 

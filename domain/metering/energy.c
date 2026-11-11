@@ -111,6 +111,8 @@ int64_t nd_energy_read_amount(const nd_energy_book_t *book,
 
     if (resolution == ND_ENERGY_RES_0_01_KWH) {
         value /= 100;
+    } else if (resolution == ND_ENERGY_RES_1_KWH) {
+        value /= 10000;
     }
     return value;
 }
@@ -159,6 +161,43 @@ int64_t nd_energy_read_combined(const nd_energy_book_t *book, uint8_t tariff,
     }
     if (resolution == ND_ENERGY_RES_0_01_KWH) {
         value /= 100;
+    } else if (resolution == ND_ENERGY_RES_1_KWH) {
+        value /= 10000;
+    }
+    return value;
+}
+
+uint32_t nd_energy_channel_add_pulses(nd_energy_channel_t *channel,
+                                      uint8_t tariff, uint32_t pulses,
+                                      uint32_t meter_const)
+{
+    if (channel == NULL || meter_const < 100) {
+        return 0;
+    }
+    uint32_t step = meter_const / 100;
+    if (step == 0) {
+        return 0;
+    }
+    tariff = valid_tariff(tariff);
+    uint32_t carry = carry_into(&channel->slots[tariff], pulses, step);
+    carry_into(&channel->slots[ND_TARIFF_TOTAL], pulses, step);
+    return carry;
+}
+
+int64_t nd_energy_channel_read(const nd_energy_channel_t *channel,
+                               uint8_t tariff, uint32_t meter_const,
+                               nd_energy_resolution_t resolution)
+{
+    if (channel == NULL || tariff >= ND_TARIFF_SLOTS || meter_const == 0) {
+        return 0;
+    }
+    int64_t value = (int64_t)channel->slots[tariff].integer * 100;
+    value += (int64_t)channel->slots[tariff].fraction * 10000
+        / (int64_t)meter_const;
+    if (resolution == ND_ENERGY_RES_0_01_KWH) {
+        value /= 100;
+    } else if (resolution == ND_ENERGY_RES_1_KWH) {
+        value /= 10000;
     }
     return value;
 }

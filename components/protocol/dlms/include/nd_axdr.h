@@ -56,6 +56,12 @@ typedef enum {
     ND_AXDR_DATE_TIME = 0x19,
     ND_AXDR_DATE = 0x1A,
     ND_AXDR_TIME = 0x1B,
+    ND_AXDR_DELTA_INTEGER = 0x1C,
+    ND_AXDR_DELTA_LONG = 0x1D,
+    ND_AXDR_DELTA_DOUBLE_LONG = 0x1E,
+    ND_AXDR_DELTA_UNSIGNED = 0x1F,
+    ND_AXDR_DELTA_LONG_UNSIGNED = 0x20,
+    ND_AXDR_DELTA_DOUBLE_LONG_UNSIGNED = 0x21,
     ND_AXDR_DONT_CARE = 0xFF
 } nd_axdr_tag_t;
 
@@ -95,6 +101,8 @@ uint16_t nd_axdr_get_u16(nd_axdr_reader_t *reader);
 uint32_t nd_axdr_get_u32(nd_axdr_reader_t *reader);
 int16_t nd_axdr_get_i16(nd_axdr_reader_t *reader);
 void nd_axdr_get_octets(nd_axdr_reader_t *reader, uint8_t *out, size_t length);
+/* Advances over exactly one A-XDR value; returns 0 on success. */
+int nd_axdr_skip_value(nd_axdr_reader_t *reader);
 size_t nd_axdr_remaining(const nd_axdr_reader_t *reader);
 int nd_axdr_reader_ok(const nd_axdr_reader_t *reader);
 

@@ -3,25 +3,34 @@
 
 #include <stdint.h>
 
+#include "domain/common/profile_status.h"
+#include "domain/events/event_log.h"
 #include "targets/idis_ip_meter/cosem/nd_alarm_state.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_profile.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 
-#define ND_IDIS_EVENT_MAGIC 0x45564E31u
+#define ND_IDIS_EVENT_MAGIC 0x45564E32u
 
 typedef struct {
     uint32_t magic;
     uint8_t latest_event_code;
-    uint8_t reserved[3];
+    uint8_t profile_status;
+    uint8_t log_count;
+    uint8_t log_head;
     uint32_t counters[8];
     uint32_t registers[2];
     uint32_t filters[2];
+    nd_event_record_t log[ND_EVENT_LOG_MAX];
 } nd_idis_event_record_t;
 
 typedef struct {
     nd_alarm_state_t alarm;
+    nd_event_log_t log;
+    uint8_t profile_status;
     uint8_t latest_event_code;
     uint32_t counters[8];
     nd_idis_profile_state_t *log_profile;
+    nd_idis_profiles_t *profiles;
     const nd_cosem_port_t *port;
     const nd_clock_port_t *clock;
     uint8_t client_sap;
@@ -34,6 +43,8 @@ void nd_idis_event_bind_log(nd_idis_event_state_t *state,
                             nd_idis_profile_state_t *log_profile,
                             const nd_cosem_port_t *port,
                             const nd_clock_port_t *clock, uint8_t client_sap);
+void nd_idis_event_bind_profiles(nd_idis_event_state_t *state,
+                                 nd_idis_profiles_t *profiles);
 
 int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code);
 

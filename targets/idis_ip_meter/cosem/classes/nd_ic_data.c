@@ -1,5 +1,6 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
 
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 static void put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
@@ -9,20 +10,44 @@ static void put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
     nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
 }
 
+static nd_idis_profile_state_t *status_profile(nd_idis_objects_t *objects,
+                                                const nd_obis_t *ln)
+{
+    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_1)) {
+        return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_LOAD_PROFILE_1);
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_2)) {
+        return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_LOAD_PROFILE_2);
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_PQ)) {
+        return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_PQ_PROFILE);
+    }
+    return NULL;
+}
+
 int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                    uint8_t attribute_id,
                    const nd_axdr_reader_t *selector,
                    nd_axdr_writer_t *out)
 {
-    nd_idis_event_state_t *state = ctx;
+    nd_idis_objects_t *objects = ctx;
     (void)client_sap;
     (void)selector;
-
-    if (state == NULL || ln == NULL || out == NULL) {
+    if (objects == NULL || ln == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-
-    if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_STANDARD)) {
+    nd_idis_event_state_t *state = &objects->event;
+    nd_idis_profile_state_t *profile = status_profile(objects, ln);
+    if (profile != NULL) {
+        if (attribute_id == 1) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2) {
+            nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+            nd_axdr_put_u8(out, profile->status);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_STANDARD)) {
         if (attribute_id == 1) {
             put_logical_name(out, ln);
         } else if (attribute_id == 2) {
@@ -52,7 +77,6 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     } else {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-
     return nd_axdr_writer_ok(out) ? ND_OK
                                   : ND_ERR_OPERATION_NOT_POSSIBLE;
 }

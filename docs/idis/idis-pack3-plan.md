@@ -230,6 +230,8 @@ C1、S1、S2、S4 是硬阻塞。C2 到 C8 是工作假设，可以按备注先�
 | `domain/tariff/activity_calendar.h` | `nd_activity_calendar_t`、`nd_calendar_bank_t` | IC20、IC11、IC9 |
 | `domain/freeze/capture.h` | `nd_capture_value_t`、`nd_capture_snapshot_t` | Billing、LP、PQ、日志 |
 | `domain/events/event_record.h` | `nd_event_record_t` | 事件、告警、日志 |
+| `domain/events/event_log.h` | `nd_event_log_t` | 事件日志、计数器 |
+| `domain/common/profile_status.h` | IDIS 表 20 状态位 | Profile status |
 | `domain/load_control/disconnect.h` | `nd_disconnect_snapshot_t` | IC70、IC71 |
 | `domain/common/clock_value.h` | `nd_clock_value_t` | Clock、Local Time、时间戳 |
 
@@ -635,29 +637,29 @@ class_id 常量在 `targets/idis_ip_meter/cosem/nd_cosem_classes.h`。类处理�
 
 ### 4.4 Profile Generic 存储
 
-`nd_capture_object_t` 和 `nd_cosem_profile_t` 是 target 的 Profile 类内部类型，放在 `targets/idis_ip_meter/cosem/`，不进组件。
+`nd_capture_object_t` 和 `nd_idis_profile_state_t` 是 target 的 Profile 类内部类型，放在 `targets/idis_ip_meter/cosem/`，不进组件。
 
 ```c
 typedef struct {
-    uint16_t ic;
-    nd_obis_t logical_name;
-    uint8_t attr;
+    uint16_t class_id;
+    nd_obis_t ln;
+    uint8_t attribute_id;
     uint16_t data_index;
 } nd_capture_object_t;
 
 typedef struct {
-    uint32_t capture_period;
-    uint16_t profile_entries;
-    uint16_t entries_in_use;
-    uint8_t sort_method;
-    nd_capture_object_t sort_object;
-    const nd_capture_object_t *capture;
+    nd_profile_store_t store;
+    nd_obis_t ln;
+    const nd_clock_port_t *clock;
+    const nd_cosem_port_t *port;
+    nd_capture_object_t captures[4];
     uint8_t capture_count;
-    nd_store_t *store;
-    uint32_t base_offset;
-    uint16_t head;
-    uint16_t tail;
-} nd_cosem_profile_t;
+    uint16_t capture_period;
+    uint8_t compressed;
+    uint8_t delta;
+    uint8_t status;
+    uint8_t record[256];
+} nd_idis_profile_state_t;
 ```
 
 每条记录先写固定头，再写各捕获对象的值。
@@ -671,6 +673,8 @@ typedef struct {
     uint16_t length;
 } nd_profile_entry_header_t;
 ```
+
+选择性访问在 `nd_ic_profile_generic_get(attr=2)` 内解析 Green Book 的 `Selective-Access-Descriptor`：selector 1 是 range_descriptor，按限制对象的值范围选行；selector 2 是 entry_descriptor，按 1-based 行号和列号选行。`compressed=1` 时，重复值、可推导时钟和 profile status 写 `null-data`；`delta=1` 时，数值列按 Green Book delta-value 编码。
 
 Load Profile 1 的容量按 960 条设计。每条 12 字节时间、1 字节 status、2 个寄存器值。按 32 到 40 字节估算，约 30 到 38 KB。Load Profile 2 按 240 条，约 8 到 10 KB。Billing Profile 按 13 条，约 1 KB。事件日志按 100 条，约 2 KB。Power Quality Profile 按 8 天 10 分钟，1152 条，12 个捕获对象，约 70 到 80 KB。SPI flash 是 MX25L3206E，4 MB，空间足够。
 
@@ -715,8 +719,8 @@ typedef struct {
 |---|---|---|---|---|---|---|
 | 参数区 | 8 KB | `nd_tariff_table_t`、`nd_activity_calendar_t`、`nd_demand_config_t` | product config、IP/Push/脚本参数 | 协议/工装 | EEPROM | CRC + 双副本 |
 | 电能区 | 4 KB | `nd_energy_set_t`、`metering_state_t` | IDIS 电能快照 | 秒任务/冻结 | EEPROM | 双副本 |
-| 需量区 | 2 KB | `nd_demand_history_t` | demand history | 分钟/冻结 | EEPROM | CRC + 双副本 |
-| 告警区 | 4 KB | `nd_alarm_state_t` | 事件计数器、Alarm Descriptor | 事件任务 | EEPROM | 双副本 |
+| 需量区 | 2 KB | `nd_demand_history_t` | 4 个 IC5 demand state | 分钟/冻结 | EEPROM | CRC + 双副本 |
+| 告警区 | 4 KB | `nd_alarm_state_t`、`nd_event_log_t`、profile status | 事件日志 ring、计数器、Alarm Descriptor | 事件任务 | EEPROM | 双副本 |
 | 控制区 | 1 KB | `nd_disconnect_snapshot_t` | relay state、function flags | 协议/秒任务 | EEPROM | CRC |
 | 安全区 | 2 KB | `nd_dlms_security_ctx_t` | key store、frame counters | 安全任务 | ESAM 优先，EEPROM 备份 | 双副本 |
 | 事件日志区 | 8 KB | `nd_event_record_t` | profile store | 事件任务 | SPI flash | record CRC |

@@ -15,7 +15,8 @@ typedef enum {
     ND_EVENT_COVER_OPEN,
     ND_EVENT_OVER_CURRENT,
     ND_EVENT_NEUTRAL_CURRENT,
-    ND_EVENT_GENERIC
+    ND_EVENT_GENERIC,
+    ND_EVENT_KIND_COUNT
 } nd_event_kind_t;
 
 typedef struct {

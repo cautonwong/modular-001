@@ -18,7 +18,8 @@ int nd_idis_profiles_init(nd_idis_profiles_t *profiles,
                                  config->base_offset, config->capacity,
                                  config->slot_size, &config->ln, config->clock,
                                  config->captures, config->capture_count,
-                                 config->capture_period) != 0) {
+                                 config->capture_period, config->compressed,
+                                 config->delta) != 0) {
             return -1;
         }
     }

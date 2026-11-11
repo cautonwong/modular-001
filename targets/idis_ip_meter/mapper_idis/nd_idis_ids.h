@@ -16,10 +16,24 @@ static const nd_obis_t ND_OBIS_POWER_FACTOR = {1, 0, 13, 7, 0, 255};
 static const nd_obis_t ND_OBIS_FREQUENCY = {1, 0, 14, 7, 0, 255};
 static const nd_obis_t ND_OBIS_BILLING_PROFILE = {0, 0, 98, 1, 0, 255};
 static const nd_obis_t ND_OBIS_LOAD_PROFILE_1 = {1, 0, 99, 1, 0, 255};
+static const nd_obis_t ND_OBIS_LOAD_PROFILE_2 = {1, 0, 99, 2, 0, 255};
+static const nd_obis_t ND_OBIS_PQ_PROFILE = {1, 0, 99, 14, 0, 255};
 static const nd_obis_t ND_OBIS_EVENT_OBJECT_STANDARD = {0, 0, 96, 11, 0, 255};
 static const nd_obis_t ND_OBIS_ALARM_REGISTER_1 = {0, 0, 97, 98, 0, 255};
 static const nd_obis_t ND_OBIS_EVENT_COUNTER_1 = {0, 0, 96, 15, 0, 255};
 static const nd_obis_t ND_OBIS_STANDARD_EVENT_LOG = {0, 0, 99, 98, 0, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_1 = {0, 0, 96, 10, 1, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_2 = {0, 0, 96, 10, 2, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_PQ = {0, 0, 96, 10, 4, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_ENERGY_IMPORT = {1, 0, 1, 8, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_ENERGY_EXPORT = {1, 0, 2, 8, 0, 255};
+static const nd_obis_t ND_OBIS_REACTIVE_ENERGY_IMPORT = {1, 0, 3, 8, 0, 255};
+static const nd_obis_t ND_OBIS_REACTIVE_ENERGY_EXPORT = {1, 0, 4, 8, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_ENERGY_COMBINED = {1, 0, 15, 8, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_ENERGY_NET = {1, 0, 16, 8, 0, 255};
+static const nd_obis_t ND_OBIS_DEMAND_ACTIVE_IMPORT = {1, 0, 1, 4, 0, 255};
+static const nd_obis_t ND_OBIS_DISCONNECT_CONTROL = {0, 0, 96, 3, 10, 255};
+static const nd_obis_t ND_OBIS_ACTIVITY_CALENDAR = {0, 0, 13, 0, 0, 255};
 
 static inline int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)
 {

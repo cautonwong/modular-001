@@ -16,6 +16,8 @@
 #define FLASH_LP1 4096u
 #define FLASH_EVENT_LOG 8192u
 #define EEPROM_EVENT 0u
+#define EEPROM_DEMAND 1024u
+#define EEPROM_DISCONNECT 2048u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -139,14 +141,37 @@ int main(int argc, char **argv)
     nd_idis_objects_t objects = {0};
     objects.clock.port = &clock_port;
     objects.reg.measurement = &measurement;
+    objects.reg.energy = &objects.energy;
+    nd_energy_set_init(&objects.energy, 2000);
+    (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_ACTIVE_IMPORT,
+                                   1, 4000);
+    objects.demand[0].current = (nd_demand_snapshot_t){
+        .current_value = 100,
+        .current_fee_value = 200,
+        .period_seconds = 900,
+        .periods = 15,
+    };
+    objects.demand[0].history = (nd_demand_history_t){
+        .last_value = 90,
+        .last_fee_value = 180,
+        .status = 0,
+    };
+    nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_idis_calendar_init(&objects.calendar);
+    (void)nd_ic_demand_load(objects.demand, nd_file_store_port(&eeprom),
+                            EEPROM_DEMAND);
+    (void)nd_ic_disconnect_load(&objects.disconnect,
+                                nd_file_store_port(&eeprom),
+                                EEPROM_DISCONNECT);
 
     const nd_capture_object_t billing_captures[] = {
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_VOLTAGE_L1, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0},
     };
     const nd_capture_object_t lp_captures[] = {
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_VOLTAGE_L1, 2, 0},
+        {ND_IC_DATA, ND_OBIS_PROFILE_STATUS_1, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0},
     };
     const nd_capture_object_t event_captures[] = {
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
@@ -162,6 +187,7 @@ int main(int argc, char **argv)
             .clock = &clock_port,
             .capture_count = 2,
             .capture_period = 0,
+            .compressed = 1,
         },
         {
             .ln = ND_OBIS_LOAD_PROFILE_1,
@@ -170,8 +196,10 @@ int main(int argc, char **argv)
             .capacity = 8,
             .slot_size = 128,
             .clock = &clock_port,
-            .capture_count = 2,
+            .capture_count = 3,
             .capture_period = 60,
+            .compressed = 1,
+            .delta = 1,
         },
         {
             .ln = ND_OBIS_STANDARD_EVENT_LOG,
@@ -182,6 +210,7 @@ int main(int argc, char **argv)
             .clock = &clock_port,
             .capture_count = 2,
             .capture_period = 0,
+            .compressed = 0,
         },
     };
     memcpy(configs[0].captures, billing_captures, sizeof(billing_captures));
@@ -208,10 +237,12 @@ int main(int argc, char **argv)
         &objects.event,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
         &port, &clock_port, 16);
+    nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
     for (unsigned second = 0; second < seconds; second++) {
         host_clock_tick(&clock_state);
         nd_clock_value_t now = host_clock_value(&clock_state);
+        (void)nd_idis_calendar_tick(&objects.calendar, &now.time);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;
@@ -228,8 +259,13 @@ int main(int argc, char **argv)
         (void)nd_idis_profile_capture(billing, &port, 16, &now);
     }
     if (nd_idis_event_save(&objects.event, nd_file_store_port(&eeprom),
-                           EEPROM_EVENT) != 0) {
-        fprintf(stderr, "event save failed\n");
+                           EEPROM_EVENT) != 0
+        || nd_ic_demand_save(objects.demand, nd_file_store_port(&eeprom),
+                             EEPROM_DEMAND) != 0
+        || nd_ic_disconnect_save(&objects.disconnect,
+                                 nd_file_store_port(&eeprom),
+                                 EEPROM_DISCONNECT) != 0) {
+        fprintf(stderr, "state save failed\n");
         return 1;
     }
 

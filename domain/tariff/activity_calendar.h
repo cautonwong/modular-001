@@ -2,6 +2,7 @@
 #define ND_DOMAIN_TARIFF_ACTIVITY_CALENDAR_H
 
 #include <stdint.h>
+#include "domain/common/calendar.h"
 
 #define ND_CALENDAR_NAME_MAX 8
 
@@ -58,6 +59,11 @@ typedef struct {
     const nd_calendar_action_t *actions;
 } nd_calendar_day_t;
 
+typedef struct {
+    nd_calendar_datetime_t day;
+    uint8_t day_id;
+} nd_calendar_special_day_t;
+
 /*
  * A bank is a view over target-owned storage. The domain never allocates the
  * season/week/day arrays; activation copies one bank to the other.
@@ -70,6 +76,8 @@ typedef struct {
     const nd_calendar_season_t *seasons;
     const nd_calendar_week_t *weeks;
     const nd_calendar_day_t *days;
+    uint8_t special_day_count;
+    const nd_calendar_special_day_t *special_days;
 } nd_calendar_bank_t;
 
 typedef struct {
@@ -78,5 +86,26 @@ typedef struct {
     nd_calendar_datetime_t activate_time;
     uint8_t has_passive;
 } nd_activity_calendar_t;
+
+int nd_calendar_match_datetime(const nd_calendar_datetime_t *pattern,
+                               const nd_datetime_t *now);
+int nd_calendar_match_date(const nd_calendar_datetime_t *pattern,
+                           const nd_datetime_t *now);
+const nd_calendar_season_t *nd_calendar_active_season(
+    const nd_activity_calendar_t *calendar, const nd_datetime_t *now);
+const nd_calendar_week_t *nd_calendar_find_week(const nd_calendar_bank_t *bank,
+                                                const nd_calendar_name_t *name);
+uint8_t nd_calendar_day_id(const nd_calendar_bank_t *bank,
+                           const nd_datetime_t *now);
+const nd_calendar_day_t *nd_calendar_find_day(const nd_calendar_bank_t *bank,
+                                              uint8_t day_id);
+const nd_calendar_action_t *nd_calendar_select_action(
+    const nd_calendar_day_t *day, const nd_datetime_t *now);
+int nd_calendar_set_passive(nd_activity_calendar_t *calendar,
+                            const nd_calendar_bank_t *passive,
+                            const nd_calendar_datetime_t *activate_time);
+int nd_calendar_activate(nd_activity_calendar_t *calendar);
+int nd_calendar_activation_due(const nd_activity_calendar_t *calendar,
+                               const nd_datetime_t *now);
 
 #endif

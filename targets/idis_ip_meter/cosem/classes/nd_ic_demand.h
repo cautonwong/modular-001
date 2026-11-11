@@ -1,0 +1,27 @@
+#ifndef ND_IC_DEMAND_H
+#define ND_IC_DEMAND_H
+
+#include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "domain/common/store.h"
+#include "domain/metering/demand_history.h"
+
+#define ND_IDIS_DEMAND_MAX 4
+
+typedef struct {
+    nd_demand_snapshot_t current;
+    nd_demand_history_t history;
+} nd_idis_demand_state_t;
+
+int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                     uint8_t attribute_id,
+                     const nd_axdr_reader_t *selector,
+                     nd_axdr_writer_t *out);
+int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                        uint8_t method_id, nd_axdr_reader_t *in,
+                        nd_axdr_writer_t *out);
+int nd_ic_demand_save(const nd_idis_demand_state_t *states, nd_store_t *store,
+                      uint32_t offset);
+int nd_ic_demand_load(nd_idis_demand_state_t *states, nd_store_t *store,
+                      uint32_t offset);
+
+#endif

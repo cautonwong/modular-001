@@ -51,7 +51,9 @@
 | 内存测量 | `.bss/.data/stack/heap` 有基线 | open |
 | Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | IDIS host runner | `idis_host_runner --backup-files` 跑通 profile/event | done |
-| IDIS 纵向切片 | 多 profile + 自动 event log | done，host runner 验证 |
+| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC70 拉闸、IC20 日历 | done，单元测试覆盖 |
+| Domain 逻辑 | 电能集合、需量历史、事件日志、状态位、日历、拉闸 | done，含事件/需量/拉闸持久化 |
+| IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |

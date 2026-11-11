@@ -17,8 +17,8 @@
 | 电能账本 | `domain/metering` | `metering_state_t`，`nd_energy_book_t` | 进程级 | 约 0.5 KB/实例 | EEPROM 电能区 | 秒任务 |
 | 需量 | `domain/metering/demand` | `nd_demand_t` 不透明 | 进程级 | 约 100 B/实例 | EEPROM/SPI | 秒/分钟任务 |
 | 费率表 | `domain/tariff` | `nd_tariff_table_t` | 进程级 | 约 1 KB | EEPROM | 秒任务 |
-| 负荷控制 | `domain/load_control` | `load_control_state_t` | 进程级 | 约 64 B | EEPROM | 秒任务 |
-| 事件检测器 | `domain/events` | `nd_*_state_t` | 进程级 | 几十 B/检测器 | 不持久化 | 秒任务 |
+| 负荷控制 | `domain/load_control` | `load_control_state_t`、`nd_disconnect_snapshot_t` | 进程级 | 约 84 B | EEPROM（snapshot） | 秒任务 |
+| 事件检测器 | `domain/events` | `nd_*_state_t`、`nd_event_log_t` | 进程级 | 512 B | 不持久化 | 秒任务 |
 | 冻结调度 | `domain/freeze` | `nd_freeze_*` 纯函数 + 调用方状态 | 进程级 | 调用方 | 调用方 | 秒任务 |
 | 日历 | `domain/common/calendar` | 纯函数，`nd_datetime_t` | 无状态 | 0 | 无 | 任意 |
 
@@ -27,21 +27,21 @@
 | 状态 | 所有者 | 建议类型 | 生命周期 | RAM | 持久化 | 并发 |
 |---|---|---|---|---|---|---|
 | IDIS 类状态 | `targets/idis_ip_meter/cosem/classes` | 每类一个 `nd_idis_*_state_t` | 进程级 | TBD | 按类 | 协议任务 |
-| 需量历史 | `domain/metering` | `nd_demand_history_t` | 进程级 | 28 B | EEPROM | 秒任务 |
-| Activity Calendar | `domain/tariff` | `nd_activity_calendar_t` | 进程级 | 96 B | EEPROM | 协议/秒任务 |
+| 需量历史 | `domain/metering` | `nd_demand_history_t` | 进程级 | 28 B/实例 | EEPROM（4 实例） | 秒任务 |
+| Activity Calendar | `domain/tariff` | `nd_activity_calendar_t` | 进程级 | 128 B | EEPROM | 协议/秒任务 |
 | Special Days | target calendar | `nd_special_day_t[]` | 进程级 | TBD | EEPROM | 协议任务 |
 | Register Activation | target tariff | `nd_register_activation_t` | 进程级 | TBD | EEPROM | 协议任务 |
 | Alarm Register/Filter/Descriptor | target alarm engine | `nd_alarm_state_t` | 进程级 | TBD | EEPROM | 秒/协议任务 |
-| Event counters | target event engine | `uint32_t[]` | 进程级 | TBD | EEPROM | 秒任务 |
+| Event counters | target event engine | `uint32_t[]`、`nd_event_log_t` | 进程级 | 520 B | EEPROM（含 ring/status） | 秒任务 |
 | Event code map | target event engine | 静态 `nd_idis_event_rule_t[]` | 编译期 | flash | 无 | 只读 |
-| Profile ring | target profile store | `nd_cosem_profile_t` | 进程级 | TBD | SPI flash | 协议/冻结任务 |
+| Profile ring | target profile store | `nd_idis_profile_state_t` | 进程级 | 360 B/profile | SPI flash | 协议/冻结任务 |
 | Script tables | target script engine | `nd_script_table_t` | 启动加载 | TBD | EEPROM | 协议/调度任务 |
 | Scheduler | target scheduler | `nd_single_action_schedule_t` | 进程级 | TBD | EEPROM | 秒任务 |
 | Push config | target push engine | `nd_push_setup_t` | 启动加载 | TBD | EEPROM | 协议任务 |
 | Function flags | target function control | `nd_function_state_t[]` | 进程级 | 几 B | EEPROM | 协议/秒任务 |
 | Network config | target net adapters | `nd_ip_config_t` 等 | 启动加载 | TBD | EEPROM | 协议任务 |
 | M-Bus client | target M-Bus | `nd_mbus_client_t` | 进程级 | TBD | EEPROM | M-Bus 任务 |
-| M-Bus value/profile | target M-Bus | `nd_mbus_value_t`/`nd_cosem_profile_t` | 进程级 | TBD | EEPROM/SPI | M-Bus 任务 |
+| M-Bus value/profile | target M-Bus | `nd_mbus_value_t`/`nd_idis_profile_state_t` | 进程级 | TBD | EEPROM/SPI | M-Bus 任务 |
 | Security counters/keys | target security | `nd_dlms_security_ctx_t` + key store | 进程级 | TBD | EEPROM/ESAM | 协议任务 |
 | Product config | target product | `nd_product_config_t` | 启动加载 | 几十 B | EEPROM | 只读 |
 | Clock config | target clock | `nd_clock_config_t` | 启动加载 | 几十 B | EEPROM | 协议/秒任务 |
