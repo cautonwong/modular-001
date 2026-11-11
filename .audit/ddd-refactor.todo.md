@@ -410,6 +410,12 @@ Cross-cutting:
       the plain-read OAD allowlists. The adapters keep protocol framing and
       instance access. Ten host tests cover the extracted rules. 174/174 compile
       and link, 45/45 host tests.
+- [x] Unit 12ad: report retry and framing split. `domain/report/report_retry`
+      owns command bits, retry delays and counts, PIID, and power-on/off
+      eligibility. `fr_report_frames.c` owns the 3011 and 3320/2015 APDU frame
+      construction. `fr_report.c` keeps list maintenance, response handling and
+      orchestration. Eight host tests cover the retry decisions and updates.
+      176/176 compile and link, 46/46 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

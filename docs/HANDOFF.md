@@ -218,12 +218,13 @@ infra 实现这些端口。target 在组合根里注入。
 58. domain/events/legacy 归零：11 个事件/记录实现文件移到 `targets/stategrid_meter/events/legacy`，IAR 工程路径同步更新。原因是这些实现直接操作单体控制块、EEPROM 记录地址和 kernel 消息，属于产品目标代码，不属于可复用领域层。`domain/events/legacy` 只保留 `events_applications.h` 和 `gs_record.h` 两个接口头。该目录从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 41 条降到 19 条。172/172 编译链接通过，43/43 主机测试通过。
 59. 剩余 19 条归零：display、freeze、load_control、metering、tariff 的 9 个 legacy 实现文件移到 `targets/stategrid_meter/<context>/legacy`，IAR 工程和 `tools/check-legacy.sh` 路径同步。dlms 增加本地 `struct pipeline_t` 视图，不再 include kernel/instance；`nd_dl645` 也改为本地 pipeline 视图，并用 `now_ms` 回调读取时间。domain 下的 legacy 目录只剩接口头，全部从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 19 条降到 0。172/172 编译链接通过，43/43 主机测试通过。
 60. fr_report 和 fr_698_security 局部重写：新增 `domain/report/report_policy`，把上报标识匹配、通道使能、2015 掩码、3011 主动上报条件和 3320 属性变体收成纯函数；新增 `domain/security/security_mode`，把安全模式表和权限判断从适配器移出，并集中明文读 OAD 白名单。适配器改为调用这两个领域模块，删掉重复表、死代码和 `#if 0` 样本。新增 10 个主机测试。174/174 编译链接通过，45/45 主机测试通过。
+61. 3011/3320 组帧与重发状态机拆分：`domain/report/report_retry` 管理主动上报命令位、重试延迟/次数、PIID 和上电/掉电窗口判断；`fr_report_frames.c` 只负责 3011 和 3320/2015 的 APDU 组帧；`fr_report.c` 保留列表维护、应答处理和调用编排。重试状态机有 8 个主机测试。176/176 编译链接通过，46/46 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续局部实现重写：`fr_report.c` 里还剩 3011/3320 组帧和重发状态机可以拆；`fr_698_security.c` 里还剩 ESAM RN/MAC 流程可以拆。每步保持持久化字节不变并补主机测试。
+1. 继续局部实现重写：`fr_report_frames.c` 的 APDU 编码还可以按对象/数组编码器拆；`fr_698_security.c` 里还剩 ESAM RN/MAC 流程可以拆。每步保持持久化字节不变并补主机测试。
 2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。

@@ -9,7 +9,9 @@ struct instance_t;
 #include "application/ports/platform.h"
 #include "domain/common/status.h"
 #include "domain/report/report_policy.h"
+#include "domain/report/report_retry.h"
 #include "fr_645_report.h"
+#include "fr_report_frames.h"
 
 extern uint8_t DEVICE_ERR;
 extern void report_3320list_add(struct instance_t* instance, uint32_t oad);
@@ -794,460 +796,108 @@ uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t*
 }
 
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
-int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)
+uint16_t report_flag = 0;
+
+static void report_retry_load(struct instance_t* instance,
+                              nd_report_retry_t* retry)
 {
-    uint8_t data_buf[500]={0};
-    uint8_t *ptr_cache, *ptr = data_buf;//nd_fr698_apdu_cache(instance);    // 500字节
-    uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500; //保证300字节空间
-    uint32_t rcsd_list[(REQ_RCSD_MAXNUM + 1)];
-    uint32_t oad;
     uint8_t i;
-    uint16_t  data_len = 0;
-    uint8_t* esam_apdu_p;
-    
-    struct rsd_info_t rsd_info;
-    int ret;
 
-    if (false == active_report_enable_check(instance, pipeline, mesg))
+    retry->cmdtype = nd_mb_active_report_cmdtype(instance);
+    retry->piid = nd_mb_report_piid(instance);
+    for (i = 0; i < ND_REPORT_RETRY_COUNT; i++)
     {
-        return 0;
+        retry->retry_dly[i] = nd_mb_active_report_retry_dly(instance)[i];
+        retry->retry_cnt[i] = nd_mb_active_report_retry_cnt(instance)[i];
     }
-    
-    if (false == report_channel_check(instance, FR_698_CHL_PLC)) 
+}
+
+static void report_retry_store(struct instance_t* instance,
+                               const nd_report_retry_t* retry)
+{
+    uint8_t i;
+
+    nd_mb_active_report_cmdtype(instance) = retry->cmdtype;
+    nd_mb_report_piid(instance) = retry->piid;
+    for (i = 0; i < ND_REPORT_RETRY_COUNT; i++)
     {
-        return 0;
+        nd_mb_active_report_retry_dly(instance)[i] = retry->retry_dly[i];
+        nd_mb_active_report_retry_cnt(instance)[i] = retry->retry_cnt[i];
     }
+}
 
-    if (false == active_report_check_3011(instance, pipeline, mesg, tmp_buff, eventtype)) 
-    {
-        return 0;
-    }
+int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
+{
+    nd_report_retry_t retry;
+    nd_report_retry_input_t input = { 0 };
+    nd_report_action_t action;
+    int len = 0;
 
-    if (eventtype)
-    {
-        ptr_cache = ptr + 3;
-    }
-    else
-    {
-        ptr_cache = ptr;
-    }
+    report_retry_load(instance, &retry);
 
-    esam_apdu_p = ptr_cache;
-    *ptr_cache++ = 0x88;
-    *ptr_cache++ = 0x02;
-    *ptr_cache++ = nd_mb_report_piid(instance) & 0x3F;
-    *ptr_cache++ = 0x01;
+    input.power_on = (*nd_fr698_power_state(instance) == ND_AC_POWER_ON);
+    input.reset_flag = *nd_fr698_reset_flag(instance);
+    input.ac_power_off_sec = *nd_fr698_ac_power_off_sec_cnt(instance);
+    input.power_on_sec = nd_mb_power_on_sec_accum(instance);
+    input.power_on_sec_limit = nd_mb_active_report_sec_limit(instance);
+    input.power_on_report_delay = nd_mb_poweron_active_report_dly(instance);
 
-    oad = 0x30110201;
-    ptr_cache += uint32_to_buf_msb(oad, ptr_cache); //oad
+    action = nd_report_retry_next(&retry, &input);
 
-    oad = 0x30110200;
-    get_capture_list(instance, oad, rcsd_list, 3);
-
-    *ptr_cache++ = rcsd_list[0]; // rcsd个数
-    if (rcsd_list[0] > REQ_RCSD_MAXNUM)
+    if (action == ND_REPORT_ACTION_WAIT)
     {
         return -1;
     }
 
-    for (i = 0; i < rcsd_list[0]; i++)
+    if (action == ND_REPORT_ACTION_3011_START)
     {
-        *ptr_cache++ = 0; // rcsd:oad
-        ptr_cache += uint32_to_buf_msb(rcsd_list[1 + i], ptr_cache);
-    }
-
-    *ptr_cache++ = 1; // 数据
-
-
-    memset((uint8_t *)&rsd_info, 0, sizeof(rsd_info));
-    rsd_info.select = 9;
-    rsd_info.last_no = 1;
-    rsd_info.start_mark = 0;
-    rsd_info.end_mark = 0xffffffffU;
-    rsd_info.mode = 0;
-
-    ret = record_data_package(instance, oad, tmp_buff, &rsd_info, rcsd_list,  300,  NULL);
-    if (ret < 0)
-    {
-        return 0;
-    }
-    data_len = ret;
-    ndv_memcopy(ptr_cache, tmp_buff, data_len);
-    ptr_cache += data_len;
-
-    *ptr_cache++ = 0; //跟随上报
-    *ptr_cache++ = 0; //timeTag
-    
-    if (eventtype)
-    {
-        data_len = ptr_cache - ptr - 3;
-        ptr[0] = 0x10;
-        ptr[1] = 0x00;
-        ptr[2] = data_len;   
-
-        *ptr_cache++ = 0x02;//RN+MAC
-        *ptr_cache++ = 0x0c;//RN长度
-
-        if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
+        len = active_report_3011_pro(instance, pipeline, mesg, 0);
+        if (input.power_on)
         {
-            data_len = 12 + 5;
-            memset(ptr_cache, 0xFF, data_len);
-            *(ptr_cache + 12) = 0x04;
+            nd_report_retry_3011_sent(&retry, 0, get_data, len > 0);
         }
         else
         {
-            get_upreport_esam_rn_mac(instance, esam_apdu_p, data_len , ptr_cache);
-            
-            data_len = 12 + 5;
-            ndv_move_buffer(ptr_cache+12, ptr_cache+13, 4);
-            *(ptr_cache+12) = 0x04;       
+            nd_report_retry_3011_start_off_sent(&retry, get_data, len > 0);
+            if ((len > 0) && get_data)
+            {
+                report_port_open(instance);
+                report_flag = 0xa55a;
+            }
         }
-        ndv_memcopy(nd_mb_report_random_data(instance), ptr_cache, 12);
-        ptr_cache += data_len;
+    }
+    else if (action == ND_REPORT_ACTION_3011_END)
+    {
+        len = active_report_3011_pro(instance, pipeline, mesg, 1);
+        nd_report_retry_3011_sent(&retry, 1, get_data, len > 0);
     }
 
-    
-    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, (ptr_cache - ptr));
-    return (ptr_cache - ptr);
-
-}
-
-//获取模块通道 3320上报列表中主动上报 oad
-//函数返回值为主动上报oad个数，    传入buf空间需保证300字节 
-uint8_t active_report_3320list_get(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t* buf)
-{
-    nd_report_list_t list;
-    uint8_t tmp_buf[241];
-    uint8_t i, count = 0, rptmode;
-    uint8_t *p = buf;
-
-    if (dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf,
-                             sizeof(tmp_buf)) != 0)
+    if ((len <= 0) && input.power_on && (action != ND_REPORT_ACTION_NORMAL))
     {
-        return 0;
-    }
-    if (nd_report_list_parse(&list, tmp_buf, sizeof(tmp_buf)) != 0)
-    {
-        return 0;
-    }
+        nd_report_retry_t probe = retry;
 
-    for (i = 0; i < list.count; i++)
-    {
-        rptmode = read_event_report_flag_mode(instance, list.oad[i], 1);
-        if ((rptmode == FOLLOW_RPT) || (list.oad[i] == 0x30110200))
+        probe.cmdtype &= (uint16_t)~ND_REPORT_CMD_3011_START;
+        action = nd_report_retry_next(&probe, &input);
+        if (action == ND_REPORT_ACTION_NORMAL)
         {
-            continue;
+            len = active_report_normal_pro(instance, pipeline, mesg, get_data,
+                                           &retry);
+            nd_report_retry_normal_sent(&retry, get_data, len > 0);
         }
-
-        *p++ = TYPE_OAD;
-        mem_swap_cpy(p, &tmp_buf[1 + (size_t)i * 4], 4);
-        p += 4;
-        count++;
-    }
-    return count;
-}
-//2015跟随上报状态字  检查是否需要上报，及获取状态字
-//mode: 0 主动上报， 1跟随上报
-uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint16_t chn, enum report_mode_t mode)
-{
-    uint32_t value;
-
-    uint8_t rptmode = 0;
-
-    rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
-
-    if (rptmode != mode)//上报方式为跟随上报，才能跟随上报
-    {
-        return 0;
-    }
-
-    value = nd_mb_report_2015_state(instance)[chn%4];  //FR_698_CHL_PLC
-
-    return value;
-}
-// 常规的3320和2015 主动上报组帧(apdu)
-// get_data:0 只判断是否需要上报。  其他:获取一次上报内容
-int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
-{
-    uint8_t* p, * apdu, num, flag, count, need_report_piid = false;
-    uint32_t value;
-    uint16_t encry_len = 0, len_apdu = 0;
-
-
-    uint8_t data_buf[500]={0};
-    uint8_t *ptr = data_buf; //nd_fr698_apdu_cache(instance);    // 500字节
-    uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500; //保证300字节空间
-
-    if (false == active_report_enable_check(instance, pipeline, mesg))
-    {
-        return 0;
-    }
-
-    if (false == report_channel_check(instance, FR_698_CHL_PLC))
-    {
-        return 0;
-    }
-
-
-    p = ptr;
-    num = 0;
-    flag = 0;
-
-    if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3320)
-    {
-        if ((nd_mb_active_report_retry_dly(instance)[R_3320] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_3320] < 3))//已发送，主站未确认，等待超时
+        else
         {
-            count = active_report_3320list_get(instance, pipeline, mesg, &tmp_buff[0]);
-
-            if (count)
-            {
-                flag |= 0x01;
-                num++;
-                if(get_data)
-                {
-                    nd_mb_active_report_retry_cnt(instance)[R_3320]++;
-                    if (3 == nd_mb_active_report_retry_cnt(instance)[R_3320])
-                        need_report_piid = true;
-                }
-
-            }
-            else
-            {
-                if(get_data)
-                {
-                    nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3320;
-                }
-            }
+            len = 0;
         }
     }
-
-    if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_2015)
+    else if (action == ND_REPORT_ACTION_NORMAL)
     {
-        if ((nd_mb_active_report_retry_dly(instance)[R_3320] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_2015] < 3))//已发送，主站未确认，等待超时
-        {
-            value = report_2015_get(instance, pipeline, mesg, FR_698_CHL_PLC, ACTIVE_RPT);// 获取模块通道 需上报 2015
-            
-            if (value != 0)
-            {
-                flag |= 0x02;
-                num++;
-                if(get_data)
-                {
-                    nd_mb_active_report_retry_cnt(instance)[R_2015]++;
-                    if (3 == nd_mb_active_report_retry_cnt(instance)[R_2015])
-                        need_report_piid = true;
-                }        
-            }
-            else
-            {
-                if(get_data)
-                {
-                    nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_2015;
-                }
-            }
-        }
-    }
-    if (num == 0)
-    {
-        return 0;
-    }
-    *p++ = 0x10;
-    *p++ = 0x00;
-    *p++ = len_apdu;
-    apdu = p;
-    *p++ = 0x88;
-    *p++ = 0x01;
-    *p++ = nd_mb_report_piid(instance) & 0x3F;
-    *p++ = num;
-
-    if (flag & 0x01)
-    {
-        *p++ = 0x33;
-        *p++ = 0x20;
-        *p++ = 0x02;
-        *p++ = 0x00;
-        *p++ = 0x01;
-        *p++ = TYPE_array;
-        *p++ = count;
-        ndv_memcopy(p, &tmp_buff[0], 5ul * count);
-        p += 5ul * count;
+        len = active_report_normal_pro(instance, pipeline, mesg, get_data,
+                                       &retry);
+        nd_report_retry_normal_sent(&retry, get_data, len > 0);
     }
 
-    if (flag & 0x02)
-    {
-        *p++ = 0x20;
-        *p++ = 0x15;
-        *p++ = 0x02;
-        *p++ = 0x00;
-        *p++ = 1;
-        *p++ = TYPE_bit_string;
-        *p++ = 0x20;
-        p += uint32_to_buf_msb(value, p);
-    }
-    *p++ = 0;
-    *p++ = 0;
-    len_apdu = p - apdu;
-    *(apdu - 1) = len_apdu;
-    *p++ = 0x02;//RN+MAC
-    *p++ = 0x0c;//RN长度
-
-    if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
-    {
-        encry_len = 12 + 5;
-        memset(p, 0xFF, encry_len);
-        *(p + 12) = 0x04;
-    }
-    else
-    {
-        get_upreport_esam_rn_mac(instance, apdu, len_apdu , p);
-        encry_len = 12 + 5;
-        ndv_move_buffer(p+12, p+13, 4);
-        *(p+12) = 0x04;       
-    }
-    ndv_memcopy(nd_mb_report_random_data(instance), p, 12); //拷贝随机数
-    p += encry_len;
-
-    if (need_report_piid)
-        nd_mb_report_piid(instance)++;
-
-    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, (len_apdu + encry_len + 5));
-    
-    return (len_apdu + encry_len + 5);
-}
-
-uint16_t report_flag = 0;
-//掉电后 上报处理 每秒调用
-int powerOff_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
-{
-    int len = 0;
-    uint8_t start_time = 1;
-
-    if( *nd_fr698_reset_flag(instance) == 0x5A ) //复位后 不停电上报。
-    {
-        return 0;
-    }
-    
-    start_time = 1;
-    if ((*nd_fr698_ac_power_off_sec_cnt(instance) >= start_time) && (*nd_fr698_ac_power_off_sec_cnt(instance) <= (start_time+2)))
-    {
-        if ((nd_mb_power_on_sec_accum(instance) >= nd_mb_active_report_sec_limit(instance)) && (nd_mb_active_report_retry_cnt(instance)[R_3011_START] < 3)) // 上电超过1小时 进行掉电期间上报
-        {
-            len = active_report_3011_pro(instance, pipeline, mesg, 0);
-            if(len > 0)
-            {
-                //打开vcc 时间？
-                //配置io口 初始化模块uart 
-                if(get_data)
-                {
-                    report_port_open(instance);
-                    nd_mb_active_report_retry_cnt(instance)[R_3011_START]++;
-                    report_flag = 0xa55a;
-                }
-                //协议发送
-            }
-        }
-    }
+    report_retry_store(instance, &retry);
     return len;
-    
-}
-
-// 主动上报处理  每秒调用   
-// 主动上报apdu数据存nd_fr698_apdu_cache(instance)， 返回值len为上报apdu数据长度。 获取一次上报内容，相应消耗一次上报次数。
-// get_data:0 只判断是否需要上报。  其他:获取一次上报内容
-int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
-{
-    int len;
-
-
-    //停电
-    if(( *nd_fr698_power_state(instance) != ND_AC_POWER_ON )) // 
-    { 
-         return powerOff_report_pro(instance, pipeline, mesg, get_data);
-    }
-    else //上电
-    {    
-        if (nd_mb_poweron_active_report_dly(instance) < 5)
-        {
-            return -1;
-        }
-        if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3011_END)
-        {
-            if ((nd_mb_active_report_retry_dly(instance)[R_3011_END] == 0) && (nd_mb_active_report_retry_cnt(instance)[R_3011_END] < 3))//已发送，主站未确认，等待超时
-            {
-                len = active_report_3011_pro(instance, pipeline, mesg, 1);
-                
-                if (len > 0)
-                {
-                    if (get_data)
-                    {
-                        nd_mb_active_report_retry_dly(instance)[R_3011_END] = 10;//  若无响应 10秒后重发
-                        nd_mb_active_report_retry_cnt(instance)[R_3011_END]++;
-
-                        if (3 == nd_mb_active_report_retry_cnt(instance)[R_3011_END])
-                            nd_mb_report_piid(instance)++;
-                    }
-                    return len;
-
-                }
-                else
-                {
-                    if (get_data)
-                    {
-                        nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3011_END;
-                    }
-                }
-
-            }
-        }
-        //不完全掉电时 掉电发生上报
-        else if (nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3011_START)
-        {
-            len = active_report_3011_pro(instance, pipeline, mesg, 0);
-
-            if (len > 0)
-            {
-                if (get_data)
-                {
-                    nd_mb_active_report_retry_cnt(instance)[R_3011_START]++;
-                    if (3 == nd_mb_active_report_retry_cnt(instance)[R_3011_START])
-                    {
-                        nd_mb_report_piid(instance)++;
-                        nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3011_START;
-                    }
-                }
-                return len;
-            }
-            else
-            {
-                if (get_data)
-                {
-                    nd_mb_active_report_cmdtype(instance) &= ~ACTIVE_REPORT_3011_START;
-                }
-            }
-        }
-        
-        if ((nd_mb_active_report_cmdtype(instance) & ACTIVE_REPORT_3011_END) && (nd_mb_active_report_retry_cnt(instance)[R_3011_END] < 3))
-        {
-            return 0;
-        }
-        if (nd_mb_active_report_retry_dly(instance)[R_3011_END])
-            return 0;
-        if (nd_mb_active_report_cmdtype(instance) & (ACTIVE_REPORT_3320 | ACTIVE_REPORT_2015))//有上报请求
-        {
-            len = active_report_normal_pro(instance, pipeline, mesg, get_data);
-            
-            if (len > 0)
-            {
-                if (get_data)
-                {
-                    nd_mb_active_report_retry_dly(instance)[R_3320] = 10;//  10秒无响应重发
-                    nd_mb_active_report_retry_dly(instance)[R_2015] = 10;//  10秒无响应重发
-                }
-                return len;
-            }
-        }
-        return 0;
-    }
 }
 
 int active_report_handle(struct instance_t* instance)
