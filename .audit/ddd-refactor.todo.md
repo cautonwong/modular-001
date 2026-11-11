@@ -589,3 +589,13 @@ Cross-cutting:
   active_p 0, active_n 52, active_p_dec 104, active_n_dec 130, energy_checksum
   156, month_energy_dec 160, month_energy 164, use_energy_checksum 168, size 172.
   Inside the persistent block, active_p starts at byte 3.
+
+## P1-P3 execution record
+- [x] P1.1/P1.2: opaque `nd_energy_ledger_t`, instance/mbase boundary checker.
+- [x] P2.1: product dependency closure, source generator, firmware link filtered by product.
+- [x] P2.2: 52 component manifests, no target catch-all, all components check includes/layers.
+- [x] P2.3: FIFO channel port; adapters do not include target. 698 client forward remains unbound (no consumer).
+- [x] P3.3: `tools/ci.sh` and GitHub workflow.
+- [ ] P3.1: hardware ESAM/report/power-cycle regression.
+- [ ] P3.2: field captures for the corpus (harness exists).
+- [ ] P3.4: validated GNU runtime/startup and board initialization.
