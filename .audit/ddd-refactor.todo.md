@@ -416,6 +416,10 @@ Cross-cutting:
       construction. `fr_report.c` keeps list maintenance, response handling and
       orchestration. Eight host tests cover the retry decisions and updates.
       176/176 compile and link, 46/46 host tests.
+- [x] Unit 12ae: ESAM RN/MAC flow split. `fr_698_esam_flow.c` now owns the
+      SID_MAC, RN, RN_MAC and SID handlers, SID parsing and ESAM result mapping.
+      `fr_698_security.c` keeps security parameter parsing, request permission
+      checks and the encode entry. 177/177 compile and link, 46/46 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

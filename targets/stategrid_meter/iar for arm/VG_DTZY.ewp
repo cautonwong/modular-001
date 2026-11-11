@@ -2253,6 +2253,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_security.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_flow.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_set.c</name>
             </file>
             <file>
