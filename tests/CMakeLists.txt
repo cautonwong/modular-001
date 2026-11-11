@@ -106,3 +106,6 @@ target_sources(test_fr_698_get_len PRIVATE
 target_sources(test_fr_698_set_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_set.c
 )
+target_sources(test_fr_698_client PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/fr_698_client.c
+)
