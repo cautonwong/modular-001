@@ -4,7 +4,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_profile.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 
 /*
  * Single target-owned container for COSEM class state. The port passes the
@@ -13,7 +13,7 @@
 typedef struct {
     nd_idis_clock_state_t clock;
     nd_idis_register_state_t reg;
-    nd_idis_profile_state_t profile;
+    nd_idis_profiles_t profiles;
     nd_idis_event_state_t event;
 } nd_idis_objects_t;
 

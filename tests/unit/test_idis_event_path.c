@@ -40,25 +40,35 @@ static void test_event_log_uses_profile_store(void)
     objects.clock.port = &clock_port;
     nd_idis_event_init(&objects.event, nd_idis_event_rules,
                        nd_idis_event_rule_count);
-    TEST_ASSERT_EQUAL_INT(
-        0, nd_idis_profile_init(&objects.profile, nd_byte_store_port(&store), 0,
-                                4, 128, &ND_OBIS_STANDARD_EVENT_LOG,
-                                &clock_port, captures, 2, 0));
+    nd_idis_profile_config_t config = {
+        .ln = ND_OBIS_STANDARD_EVENT_LOG,
+        .store = nd_byte_store_port(&store),
+        .base_offset = 0,
+        .capacity = 4,
+        .slot_size = 128,
+        .clock = &clock_port,
+        .capture_count = 2,
+        .capture_period = 0,
+    };
+    config.captures[0] = captures[0];
+    config.captures[1] = captures[1];
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
-    objects.profile.port = &port;
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_event_bind_log(
+        &objects.event,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
+        &port, &clock_port, 16);
 
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 68));
-    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11,
-                                     .hour = 12, .minute = 0, .second = 0}};
-    TEST_ASSERT_EQUAL_INT(ND_OK,
-                          nd_idis_profile_capture(&objects.profile, &port, 16,
-                                                  &now));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profile.store));
+    TEST_ASSERT_EQUAL_UINT16(
+        1, nd_profile_store_entries(
+               &objects.profiles.items[0].store));
 }
 
 static void test_event_raise_updates_object_alarm_and_counter(void)

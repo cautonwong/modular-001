@@ -50,6 +50,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_data.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profile.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profiles.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_profile_store.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_alarm_state.c
@@ -96,6 +97,9 @@ target_link_libraries(blade_target_host PUBLIC blade_application blade_infra bla
 
 add_executable(host_runner ${BLADE_ROOT}/targets/host/host_main.c)
 target_link_libraries(host_runner PRIVATE blade_target_host)
+
+add_executable(idis_host_runner ${BLADE_ROOT}/targets/host/idis_host_main.c)
+target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_infra)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c")
 foreach(src ${TEST_SOURCES})

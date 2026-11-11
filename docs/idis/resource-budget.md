@@ -23,6 +23,9 @@
 | `nd_demand_history_t` | 28 B |
 | `nd_activity_calendar_t` | 96 B |
 | `nd_calendar_bank_t` | 40 B |
+| `nd_idis_profile_state_t` | 360 B |
+| `nd_idis_profiles_t` | 7928 B |
+| `nd_idis_event_state_t` | 104 B |
 | `nd_capture_value_t` | 32 B |
 | `nd_capture_snapshot_t` | 24 B |
 
@@ -31,7 +34,7 @@
 | 块 | 估计 | 依据 | 状态 |
 |---|---|---|---|
 | domain 状态 | 2 到 4 KB | metering 512 B、tariff 约 1 KB、demand、load control、event 检测器 | 待逐项 sizeof |
-| IDIS target 状态 | 4 到 8 KB | 类状态、alarm、counter、script、push、product | 待实现后测 |
+| IDIS target 状态 | 8 到 12 KB | 22 个 profile 约 7.9 KB，加 alarm/event/脚本/push | 待实现后测 |
 | profile metadata | 1.5 KB | 22 个 profile × 64 B | 已知 |
 | security | 116 B + 会话缓冲 | `nd_dlms_security_ctx_t` | 已知结构，缓冲待定 |
 | 协议栈 RAM | 8 到 32 KB | lwIP/G3/PPP 另算 | 选型后测 |

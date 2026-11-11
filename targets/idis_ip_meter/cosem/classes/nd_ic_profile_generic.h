@@ -2,7 +2,7 @@
 #define ND_IC_PROFILE_GENERIC_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_profile.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 
 int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
                               const nd_obis_t *ln, uint8_t attribute_id,

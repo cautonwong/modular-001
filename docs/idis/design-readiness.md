@@ -69,8 +69,10 @@
 | Alarm spike | `nd_alarm_state.c`、`nd_idis_event_map.c` | 52 位/57 事件码、filter、clear |
 | Measurement spike | `nd_ic_register.c` | 104/105 相电压/电流、功率、PF、频率 |
 | 验证底座 | `tools/check-idis-prep.sh` | 56/56 测试，30 manifest，层规则，domain 契约检查 |
+| 产品线隔离 | `monorepo-isolation.md` | 组件边界、semver、BOM、发布门禁、D16 |
 | Host 备份 | `infra/memory/file_store.c`、`targets/host/host_main.c` | `--backup-files DIR` 持久化 EEPROM/flash，重启读回 |
-| IDIS 纵向切片 | `nd_idis_profile.c`、`nd_ic_profile_generic.c`、`nd_ic_data.c`、`nd_idis_event.c` | freeze due -> capture -> store -> GET；event -> alarm/event object/log |
+| IDIS 纵向切片 | `nd_idis_profile.c`、`nd_idis_profiles.c`、`nd_ic_profile_generic.c`、`nd_ic_data.c`、`nd_idis_event.c` | 多 profile、freeze due -> capture -> store -> GET；event -> alarm/event object/auto log |
+| IDIS host | `targets/host/idis_host_main.c` | `--backup-files` 持久化 3 个 profile 和事件状态，重启读回 |
 
 ## 3. 仍需完成的准备
 

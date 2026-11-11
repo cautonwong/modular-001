@@ -55,24 +55,33 @@ static void test_profile_action_capture_and_get(void)
     nd_idis_objects_t objects = {0};
     objects.clock.port = &clock_port;
     objects.reg.measurement = &measurement;
-    TEST_ASSERT_EQUAL_INT(
-        0, nd_idis_profile_init(&objects.profile, nd_byte_store_port(&store), 0,
-                                4, 128, &ND_OBIS_BILLING_PROFILE, &clock_port,
-                                captures, 2, 0));
+    nd_idis_profile_config_t config = {
+        .ln = ND_OBIS_BILLING_PROFILE,
+        .store = nd_byte_store_port(&store),
+        .base_offset = 0,
+        .capacity = 4,
+        .slot_size = 128,
+        .clock = &clock_port,
+        .capture_count = 2,
+        .capture_period = 0,
+    };
+    config.captures[0] = captures[0];
+    config.captures[1] = captures[1];
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
-    objects.profile.port = &port;
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
 
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
                                                ND_IC_PROFILE_GENERIC,
                                                &ND_OBIS_BILLING_PROFILE, 2,
                                                NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profile.store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profiles.items[0].store));
 
     uint8_t buffer[64] = {0};
     nd_axdr_writer_t out;
@@ -111,26 +120,87 @@ static void test_profile_on_second_uses_capture_period(void)
     };
     nd_idis_objects_t objects = {0};
     objects.clock.port = &clock_port;
-    TEST_ASSERT_EQUAL_INT(
-        0, nd_idis_profile_init(&objects.profile, nd_byte_store_port(&store), 0,
-                                4, 128, &ND_OBIS_LOAD_PROFILE_1, &clock_port,
-                                captures, 1, 60));
+    nd_idis_profile_config_t config = {
+        .ln = ND_OBIS_LOAD_PROFILE_1,
+        .store = nd_byte_store_port(&store),
+        .base_offset = 0,
+        .capacity = 4,
+        .slot_size = 128,
+        .clock = &clock_port,
+        .capture_count = 1,
+        .capture_period = 60,
+    };
+    config.captures[0] = captures[0];
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
-    objects.profile.port = &port;
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
 
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11,
                                      .hour = 0, .minute = 0, .second = 0}};
-    TEST_ASSERT_EQUAL_INT(1, nd_idis_profile_on_second(&objects.profile, &port,
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_on_second(&objects.profiles, &port,
                                                        16, &now));
     now.time.second = 1;
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profile_on_second(&objects.profile, &port,
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_on_second(&objects.profiles, &port,
                                                        16, &now));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profile.store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profiles.items[0].store));
+}
+
+static void test_multiple_profiles_are_independent(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    const nd_capture_object_t captures[] = {
+        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
+    };
+    nd_idis_profile_config_t configs[2] = {
+        {.ln = ND_OBIS_BILLING_PROFILE,
+         .store = nd_byte_store_port(&store),
+         .base_offset = 0,
+         .capacity = 2,
+         .slot_size = 128,
+         .clock = &clock_port,
+         .capture_count = 1,
+         .capture_period = 0},
+        {.ln = ND_OBIS_LOAD_PROFILE_1,
+         .store = nd_byte_store_port(&store),
+         .base_offset = 1024,
+         .capacity = 2,
+         .slot_size = 128,
+         .clock = &clock_port,
+         .capture_count = 1,
+         .capture_period = 0},
+    };
+    configs[0].captures[0] = captures[0];
+    configs[1].captures[0] = captures[0];
+
+    nd_idis_objects_t objects = {0};
+    objects.clock.port = &clock_port;
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs, 2));
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
+
+    nd_idis_profile_state_t *billing =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
+    nd_idis_profile_state_t *lp =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_LOAD_PROFILE_1);
+    TEST_ASSERT_NOT_NULL(billing);
+    TEST_ASSERT_NOT_NULL(lp);
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_idis_profile_capture(billing, &port, 16, &now));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&lp->store));
 }
 
 int main(void)
@@ -138,5 +208,6 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_profile_action_capture_and_get);
     RUN_TEST(test_profile_on_second_uses_capture_period);
+    RUN_TEST(test_multiple_profiles_are_independent);
     return UNITY_END();
 }

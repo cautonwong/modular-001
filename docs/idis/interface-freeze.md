@@ -54,6 +54,7 @@
 | `domain/metering/demand_history.h` | draft | 掉电恢复、reset 语义 |
 | `domain/tariff/activity_calendar.h` | draft | 容量、activation 原子性 |
 | `targets/idis_ip_meter/cosem/nd_idis_profile.h` | draft | capture 列表、slot、period |
+| `targets/idis_ip_meter/cosem/nd_idis_profiles.h` | draft | 22 profile 容器、配置表、绑定 port |
 | `targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h` | draft | class 7 属性/方法覆盖 |
 | `targets/idis_ip_meter/cosem/nd_idis_event.h` | draft | event code/counter/log 语义 |
 | `targets/idis_ip_meter/cosem/classes/nd_ic_data.h` | draft | event object/alarm register 映射 |

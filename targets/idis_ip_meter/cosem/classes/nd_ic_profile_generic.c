@@ -1,12 +1,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h"
 
+#include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
-
-static int profile_matches(const nd_idis_profile_state_t *profile,
-                           const nd_obis_t *ln)
-{
-    return profile != NULL && ln != NULL && nd_obis_eq(ln, &profile->ln);
-}
 
 static void put_capture_object(nd_axdr_writer_t *out,
                                const nd_capture_object_t *capture)
@@ -28,11 +23,11 @@ int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
                               const nd_axdr_reader_t *selector,
                               nd_axdr_writer_t *out)
 {
-    nd_idis_profile_state_t *profile = ctx;
+    nd_idis_profile_state_t *profile = nd_idis_profiles_find(ctx, ln);
     (void)client_sap;
     (void)selector;
 
-    if (!profile_matches(profile, ln) || out == NULL) {
+    if (profile == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
 
@@ -94,12 +89,12 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
                                  const nd_obis_t *ln, uint8_t method_id,
                                  nd_axdr_reader_t *in, nd_axdr_writer_t *out)
 {
-    nd_idis_profile_state_t *profile = ctx;
+    nd_idis_profile_state_t *profile = nd_idis_profiles_find(ctx, ln);
     (void)client_sap;
     (void)in;
     (void)out;
 
-    if (!profile_matches(profile, ln)) {
+    if (profile == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
 

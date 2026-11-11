@@ -2,7 +2,7 @@
 
 状态：2026-11-11。本文把 `obis_logic_chains.csv` 的链路落到具体 domain 数据结构、现有代码入口和 target 落点。
 
-当前 worktree 已有最小纵向切片：`targets/idis_ip_meter/cosem/nd_idis_profile.c`、`classes/nd_ic_profile_generic.c`、`nd_idis_event.c`、`classes/nd_ic_data.c`，测试 `tests/unit/test_idis_profile_path.c`、`test_idis_event_path.c`。链路仍按本文的计划扩展。
+当前 worktree 已有纵向切片：`nd_idis_profile.c`、`nd_idis_profiles.c`、`classes/nd_ic_profile_generic.c`、`nd_idis_event.c`、`classes/nd_ic_data.c`，测试 `test_idis_profile_path.c`、`test_idis_event_path.c`，host `targets/host/idis_host_main.c`。多 profile 和自动 event log 已接上。
 
 配套：
 

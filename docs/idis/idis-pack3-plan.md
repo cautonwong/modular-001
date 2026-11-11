@@ -747,7 +747,7 @@ host runner 接受 `--backup-files DIR`：
 - `nd_store_t` 文件后端按偏移读写，`save` 后 flush/fsync。
 - 重启测试重新打开同一目录，验证电能、需量、告警、profile 恢复。
 - 参数区用 EEPROM offset；profile 用 flash offset。
-- 已实现的文件后端：`infra/memory/file_store.c`；host 入口：`targets/host/host_main.c`；测试：`tests/unit/test_file_store.c`。
+- 已实现的文件后端：`infra/memory/file_store.c`；698 host 入口：`targets/host/host_main.c`；IDIS host 入口：`targets/host/idis_host_main.c`；测试：`tests/unit/test_file_store.c`。
 - `--seconds N` 控制跑多少个一秒 tick，默认 60；不带 `--backup-files` 时用 RAM。
 
 host 测试至少覆盖：
@@ -790,6 +790,8 @@ host 测试至少覆盖：
 - `nd_ic_profile_generic.c`：class 7 的 attr 1/2/3/4/5/7/8 和 method 1/2。
 - `nd_idis_event.c`、`nd_ic_data.c`：event -> alarm/event object/counter；事件日志复用 profile 路径。
 - `test_idis_profile_path.c`、`test_idis_event_path.c`：host 测试。
+- `nd_idis_profiles.c`：22 个 profile 容器，按 OBIS 查找。
+- `idis_host_main.c`：`--backup-files` 持久化 profile/event，重启读回。
 
 ## 5. ID 清单
 
@@ -2165,6 +2167,7 @@ MVP 是阶段 0 到 3（含 2A domain），加上阶段 6a 的计量映射，约
 - `docs/idis/axdr-contract.md`
 - `docs/idis/security-profile.md`
 - `docs/idis/preparation-tracker.md`
+- `docs/idis/monorepo-isolation.md`
 - `docs/idis/architecture-baseline.md`
 - `docs/idis/decisions.md`
 - `docs/idis/interface-freeze.md`

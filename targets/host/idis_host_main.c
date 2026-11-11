@@ -1,0 +1,247 @@
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "infra/memory/file_store.h"
+#include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
+#include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+
+#define EEPROM_SIZE (64u * 1024u)
+#define FLASH_SIZE (4u * 1024u * 1024u)
+#define FLASH_BILLING 0u
+#define FLASH_LP1 4096u
+#define FLASH_EVENT_LOG 8192u
+#define EEPROM_EVENT 0u
+
+typedef struct {
+    nd_dlms_datetime_t now;
+} host_idis_clock_t;
+
+static int host_clock_read(void *ctx, nd_dlms_datetime_t *now)
+{
+    host_idis_clock_t *clock = ctx;
+    *now = clock->now;
+    return 0;
+}
+
+static int host_clock_write(void *ctx, const nd_dlms_datetime_t *now)
+{
+    host_idis_clock_t *clock = ctx;
+    clock->now = *now;
+    return 0;
+}
+
+static void host_clock_tick(host_idis_clock_t *clock)
+{
+    if (++clock->now.second < 60) {
+        return;
+    }
+    clock->now.second = 0;
+    if (++clock->now.minute < 60) {
+        return;
+    }
+    clock->now.minute = 0;
+    clock->now.hour = (uint8_t)((clock->now.hour + 1) % 24);
+}
+
+static nd_clock_value_t host_clock_value(const host_idis_clock_t *clock)
+{
+    return (nd_clock_value_t){
+        .time = {
+            .second = clock->now.second,
+            .minute = clock->now.minute,
+            .hour = clock->now.hour,
+            .day = clock->now.day,
+            .month = clock->now.month,
+            .year = clock->now.year,
+        },
+        .deviation = clock->now.deviation,
+        .status = clock->now.status,
+    };
+}
+
+static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
+                                 uint8_t phase,
+                                 nd_measurement_value_t *out)
+{
+    (void)ctx;
+    (void)quantity;
+    *out = (nd_measurement_value_t){
+        .value = 2300 + phase,
+        .scaler = -1,
+        .unit = 0x1B,
+        .phase = phase,
+    };
+    return 0;
+}
+
+static void usage(const char *name)
+{
+    printf("usage: %s [--backup-files DIR] [--seconds N]\n", name);
+    printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
+    printf("  --seconds N         run N one-second ticks (default 60)\n");
+}
+
+int main(int argc, char **argv)
+{
+    const char *backup_dir = NULL;
+    unsigned seconds = 60;
+    for (int index = 1; index < argc; index++) {
+        if (strcmp(argv[index], "--backup-files") == 0 && index + 1 < argc) {
+            backup_dir = argv[++index];
+        } else if (strcmp(argv[index], "--seconds") == 0 && index + 1 < argc) {
+            seconds = (unsigned)strtoul(argv[++index], NULL, 10);
+        } else if (strcmp(argv[index], "--help") == 0) {
+            usage(argv[0]);
+            return 0;
+        } else {
+            usage(argv[0]);
+            return 2;
+        }
+    }
+
+    nd_file_store_t eeprom;
+    nd_file_store_t flash;
+    char eeprom_path[512];
+    char flash_path[512];
+    if (backup_dir != NULL) {
+        snprintf(eeprom_path, sizeof(eeprom_path), "%s/eeprom.bin", backup_dir);
+        snprintf(flash_path, sizeof(flash_path), "%s/flash.bin", backup_dir);
+        if (nd_file_store_open(&eeprom, eeprom_path, EEPROM_SIZE) != 0
+            || nd_file_store_open(&flash, flash_path, FLASH_SIZE) != 0) {
+            fprintf(stderr, "cannot open backup files in %s\n", backup_dir);
+            return 1;
+        }
+        printf("backup: %s, %s\n", eeprom_path, flash_path);
+    } else {
+        fprintf(stderr, "--backup-files DIR is required for the IDIS host\n");
+        return 2;
+    }
+
+    host_idis_clock_t clock_state = {
+        .now = {.year = 2026, .month = 11, .day = 11, .hour = 0, .minute = 0,
+                .second = 0},
+    };
+    nd_clock_port_t clock_port = {
+        .ctx = &clock_state,
+        .read = host_clock_read,
+        .write = host_clock_write,
+    };
+    nd_measurement_port_t measurement = {
+        .ctx = NULL,
+        .read = host_measurement_read,
+    };
+
+    nd_idis_objects_t objects = {0};
+    objects.clock.port = &clock_port;
+    objects.reg.measurement = &measurement;
+
+    const nd_capture_object_t billing_captures[] = {
+        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_VOLTAGE_L1, 2, 0},
+    };
+    const nd_capture_object_t lp_captures[] = {
+        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_VOLTAGE_L1, 2, 0},
+    };
+    const nd_capture_object_t event_captures[] = {
+        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
+        {ND_IC_DATA, ND_OBIS_EVENT_OBJECT_STANDARD, 2, 0},
+    };
+    nd_idis_profile_config_t configs[] = {
+        {
+            .ln = ND_OBIS_BILLING_PROFILE,
+            .store = nd_file_store_port(&flash),
+            .base_offset = FLASH_BILLING,
+            .capacity = 4,
+            .slot_size = 128,
+            .clock = &clock_port,
+            .capture_count = 2,
+            .capture_period = 0,
+        },
+        {
+            .ln = ND_OBIS_LOAD_PROFILE_1,
+            .store = nd_file_store_port(&flash),
+            .base_offset = FLASH_LP1,
+            .capacity = 8,
+            .slot_size = 128,
+            .clock = &clock_port,
+            .capture_count = 2,
+            .capture_period = 60,
+        },
+        {
+            .ln = ND_OBIS_STANDARD_EVENT_LOG,
+            .store = nd_file_store_port(&flash),
+            .base_offset = FLASH_EVENT_LOG,
+            .capacity = 8,
+            .slot_size = 128,
+            .clock = &clock_port,
+            .capture_count = 2,
+            .capture_period = 0,
+        },
+    };
+    memcpy(configs[0].captures, billing_captures, sizeof(billing_captures));
+    memcpy(configs[1].captures, lp_captures, sizeof(lp_captures));
+    memcpy(configs[2].captures, event_captures, sizeof(event_captures));
+    if (nd_idis_profiles_init(&objects.profiles, configs, 3) != 0) {
+        fprintf(stderr, "profile init failed\n");
+        return 1;
+    }
+
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
+
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+    (void)nd_idis_event_load(&objects.event, nd_file_store_port(&eeprom),
+                             EEPROM_EVENT);
+    nd_idis_event_bind_log(
+        &objects.event,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
+        &port, &clock_port, 16);
+
+    for (unsigned second = 0; second < seconds; second++) {
+        host_clock_tick(&clock_state);
+        nd_clock_value_t now = host_clock_value(&clock_state);
+        if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
+            fprintf(stderr, "profile capture failed\n");
+            return 1;
+        }
+        if (second == 5) {
+            (void)nd_idis_event_raise(&objects.event, 7);
+        }
+    }
+
+    nd_idis_profile_state_t *billing =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
+    nd_clock_value_t now = host_clock_value(&clock_state);
+    if (billing != NULL) {
+        (void)nd_idis_profile_capture(billing, &port, 16, &now);
+    }
+    if (nd_idis_event_save(&objects.event, nd_file_store_port(&eeprom),
+                           EEPROM_EVENT) != 0) {
+        fprintf(stderr, "event save failed\n");
+        return 1;
+    }
+
+    printf("billing=%u lp1=%u event_log=%u event=%u counter=%" PRIu32
+           " alarm=0x%08" PRIX32 "\n",
+           nd_profile_store_entries(&objects.profiles.items[0].store),
+           nd_profile_store_entries(&objects.profiles.items[1].store),
+           nd_profile_store_entries(&objects.profiles.items[2].store),
+           objects.event.latest_event_code, objects.event.counters[0],
+           nd_alarm_bits(&objects.event.alarm, 0));
+
+    nd_file_store_close(&eeprom);
+    nd_file_store_close(&flash);
+    return 0;
+}
