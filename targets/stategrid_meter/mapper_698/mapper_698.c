@@ -2879,7 +2879,7 @@ int auto_parameter_inital(struct instance_t* instance)
 //编程记录 判断  协议set和 action 调用
 //set (OAD)
 //action   类7  24 的 方法 4/5(OMD)；    类9 的 方法 4/5/7/8(OMD);    类21 的方法4（OAD）/7(OMD = 0xF1000700)/9（OMD = 0xF1000900）
-void fr_698_MeterWr_program_judge(struct instance_t* instance, struct pipeline_t* pipeline,  struct message_t* mesg)
+void fr_698_MeterWr_program_judge(struct instance_t* instance, struct pipeline_t* pipeline,  struct nd_dl698_msg* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;
     struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
@@ -3091,7 +3091,7 @@ void fr_dl698_power_on(struct instance_t* instance,  struct pipeline_t* pipeline
 
 
 
-int update_plc_baut_tick(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int update_plc_baut_tick(struct instance_t* instance, struct pipeline_t* pipeline, struct nd_dl698_msg* mesg)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     struct context_698_t* ctx = (struct context_698_t*)pipeline->ctx;

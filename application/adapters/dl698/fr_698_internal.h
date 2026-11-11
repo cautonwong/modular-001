@@ -21,6 +21,30 @@ int fr698_inital(struct instance_t* instance, struct pipeline_t* pipeline);
 int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline,
                  nd_dl698_msg_t* mesg);
 
+int fr_security_request(struct instance_t* instance, struct pipeline_t* pipeline,
+                        nd_dl698_msg_t* mesg);
+int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline,
+                      nd_dl698_msg_t* mesg);
+int fr_handle_disconnect(struct instance_t* instance,
+                         struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+int fr_handle_get_request(struct instance_t* instance,
+                          struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+int fr_handle_set_action_request(struct instance_t* instance,
+                                 struct pipeline_t* pipeline,
+                                 nd_dl698_msg_t* mesg);
+int fr_follow_report_optional(struct instance_t* instance,
+                              struct pipeline_t* pipeline,
+                              nd_dl698_msg_t* mesg);
+int get_CONNECT_Request_len(struct instance_t* instance,
+                            struct pipeline_t* pipeline,
+                            nd_dl698_msg_t* mesg);
+int get_GET_Request_len(struct instance_t* instance,
+                        struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+int get_SET_and_ACTION_Request_len(struct instance_t* instance,
+                                   struct pipeline_t* pipeline,
+                                   nd_dl698_msg_t* mesg);
+int support_broadcast_addr_cmd_check(uint8_t cmd, uint32_t oad);
+
 int __matcher_698(void* pctx, uint8_t* b);
 int __pack_apdu_byte(void* pctx, uint8_t* byte);
 int fr_pack_698_head(struct instance_t* instance, struct pipeline_t* pipeline,

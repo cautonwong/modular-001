@@ -3,6 +3,7 @@
 #include "application/adapters/dl698/fr_698_env.h"
 struct instance_t;
 #include "fr_698.h"
+#include "fr_698_internal.h"
 
 #define SetRequestNormal            1
 #define SetRequestNormalList        2

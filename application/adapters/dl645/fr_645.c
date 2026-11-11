@@ -15,6 +15,7 @@
 #include "application/adapters/dl645/fr_645_matcher.h"
 #include "application/adapters/dl645/fr_645_pack.h"
 #include "application/adapters/dl645/fr_645_data.h"
+#include "application/apps/resource_access.h"
 struct instance_t;
 struct pipeline_t;
 #define FR_645_PID_MSTA 12

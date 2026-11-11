@@ -1,4 +1,5 @@
 #include "application/adapters/dl645/fr_645_pack.h"
+#include <string.h>
 #include "application/adapters/dl645/fr_645_context.h"
 #include "application/adapters/dl645/fr_645_env.h"
 #include "application/ports/fifo.h"

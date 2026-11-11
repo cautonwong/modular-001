@@ -1,6 +1,7 @@
 ﻿#include "application/ports/fifo.h"
 #include "fr_698_env.h"
 #include "fr_698.h"
+#include "fr_698_esam.h"
 
 #define GetRequestNormal            1
 #define GetRequestNormalList        2

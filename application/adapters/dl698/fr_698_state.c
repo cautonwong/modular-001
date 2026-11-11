@@ -1,4 +1,6 @@
 #include <stdbool.h>
+#include "application/ports/fifo.h"
+#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "meter_base_view.h"

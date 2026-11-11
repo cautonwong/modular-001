@@ -6,6 +6,7 @@
 struct instance_t;
 struct pipeline_t;
 struct message_t;
+struct nd_dl698_msg;
 
 int16_t supply_parameter_info(struct instance_t *instance, uint16_t id,
                               uint32_t *addr, uint32_t *size, uint32_t *offset);
@@ -34,6 +35,6 @@ int get_event_report_flag_mode(struct instance_t *instance, uint32_t oad,
                                uint8_t *buf, uint8_t mode);
 void fr_698_MeterWr_program_judge(struct instance_t *instance,
                                   struct pipeline_t *pipeline,
-                                  struct message_t *mesg);
+                                  struct nd_dl698_msg *mesg);
 
 #endif
