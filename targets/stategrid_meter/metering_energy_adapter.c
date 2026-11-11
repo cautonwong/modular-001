@@ -12,10 +12,31 @@ static uint8_t state_buffer[512];
 static nd_arena_t state_arena;
 static metering_state_t *energy;
 
+struct nd_energy_ledger
+{
+    struct mbase_control_block_t *mbase_cb;
+};
+
+static struct nd_energy_ledger ledger;
+
 static struct mbase_control_block_t *control_block(struct instance_t *instance)
 {
     return (struct mbase_control_block_t *)get_pipeline_ctx(instance,
                                                             pid_meter_base);
+}
+
+nd_energy_ledger_t *metering_energy_ledger_from_instance(
+    struct instance_t *instance)
+{
+    ledger.mbase_cb = control_block(instance);
+    return &ledger;
+}
+
+nd_energy_ledger_t *metering_energy_ledger_from_mbase(
+    struct mbase_control_block_t *mbase_cb)
+{
+    ledger.mbase_cb = mbase_cb;
+    return &ledger;
 }
 
 static void configure(metering_state_t *state,
@@ -81,13 +102,19 @@ static metering_state_t *energy_state(struct mbase_control_block_t *mbase_cb)
     return energy;
 }
 
-nd_energy_update_t metering_energy_add(struct instance_t *instance,
+nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
                                        nd_energy_direction_t direction,
                                        uint32_t pulses)
 {
     nd_energy_update_t update = {0};
-    struct mbase_control_block_t *mbase_cb = control_block(instance);
-    metering_state_t *state = energy_state(mbase_cb);
+    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
+        ? NULL : ledger_handle->mbase_cb;
+    metering_state_t *state;
+
+    if (mbase_cb == NULL) {
+        return update;
+    }
+    state = energy_state(mbase_cb);
 
     if (state == NULL) {
         return update;
@@ -100,10 +127,16 @@ nd_energy_update_t metering_energy_add(struct instance_t *instance,
     return update;
 }
 
-void metering_energy_clear(struct instance_t *instance)
+void metering_energy_clear(nd_energy_ledger_t *ledger_handle)
 {
-    struct mbase_control_block_t *mbase_cb = control_block(instance);
-    metering_state_t *state = energy_state(mbase_cb);
+    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
+        ? NULL : ledger_handle->mbase_cb;
+    metering_state_t *state;
+
+    if (mbase_cb == NULL) {
+        return;
+    }
+    state = energy_state(mbase_cb);
 
     if (state == NULL) {
         return;
@@ -114,12 +147,18 @@ void metering_energy_clear(struct instance_t *instance)
     export_arrays(state, mbase_cb);
 }
 
-void metering_energy_set_total(struct instance_t *instance,
+void metering_energy_set_total(nd_energy_ledger_t *ledger_handle,
                                nd_energy_direction_t direction,
                                uint32_t integer)
 {
-    struct mbase_control_block_t *mbase_cb = control_block(instance);
-    metering_state_t *state = energy_state(mbase_cb);
+    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
+        ? NULL : ledger_handle->mbase_cb;
+    metering_state_t *state;
+
+    if (mbase_cb == NULL) {
+        return;
+    }
+    state = energy_state(mbase_cb);
 
     if (state == NULL) {
         return;
@@ -130,11 +169,18 @@ void metering_energy_set_total(struct instance_t *instance,
     export_arrays(state, mbase_cb);
 }
 
-int64_t metering_energy_read(struct mbase_control_block_t *mbase_cb,
+int64_t metering_energy_read(nd_energy_ledger_t *ledger_handle,
                              nd_energy_direction_t direction, uint8_t tariff,
                              nd_energy_resolution_t resolution)
 {
-    metering_state_t *state = energy_state(mbase_cb);
+    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
+        ? NULL : ledger_handle->mbase_cb;
+    metering_state_t *state;
+
+    if (mbase_cb == NULL) {
+        return 0;
+    }
+    state = energy_state(mbase_cb);
 
     if (state == NULL) {
         return 0;
@@ -144,11 +190,18 @@ int64_t metering_energy_read(struct mbase_control_block_t *mbase_cb,
     return metering_read(state, direction, tariff, resolution);
 }
 
-int64_t metering_energy_read_combined(struct mbase_control_block_t *mbase_cb,
+int64_t metering_energy_read_combined(nd_energy_ledger_t *ledger_handle,
                                       uint8_t tariff,
                                       nd_energy_resolution_t resolution)
 {
-    metering_state_t *state = energy_state(mbase_cb);
+    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
+        ? NULL : ledger_handle->mbase_cb;
+    metering_state_t *state;
+
+    if (mbase_cb == NULL) {
+        return 0;
+    }
+    state = energy_state(mbase_cb);
 
     if (state == NULL) {
         return 0;

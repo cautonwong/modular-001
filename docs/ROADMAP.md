@@ -41,9 +41,9 @@
 - 组件归属和依赖闭环。
 - 开关误动作、MAC 挂起、编程列表、RTC、冻结空间、回滚、上电恢复、捕获映射、方案可见性、事件目录。
 
-## 4. P1 核心模型解耦
+## 4. P1 核心模型解耦（已完成）
 
-### P1.1 收窄 `instance_t`
+### P1.1 收窄 `instance_t`（已完成）
 
 现状：`nidavellir/include/kernel/instance.h:58` 定义宽运行时句柄，domain 只前置声明，但 application 仍可直接取字段。
 
@@ -56,11 +56,11 @@
 
 验收：
 
-- domain 不 include `kernel/instance.h`。
-- application 不直接解引用 `instance_t`。
+- domain/application 不 include `kernel/instance.h`，也不定义 `instance_t` 布局。
 - 现有主机测试和 ARM 检查通过。
+- `tools/check_instance_boundary.py` 固化该边界。
 
-### P1.2 让计量端口脱离 `mbase`
+### P1.2 让计量端口脱离 `mbase`（已完成）
 
 现状：`domain/metering/metering_energy_port.h:17` 仍暴露 `struct mbase_control_block_t *`。
 
@@ -77,7 +77,9 @@
 - 账本端口不出现 `mbase` 类型。
 - 持久化探针数值不变，205/205 链接通过。
 
-### P1.3 `mbase` 边界隔离（不拆分）
+状态：端口已改为 `nd_energy_ledger_t`，target 适配器负责句柄转换，边界检查通过。
+
+### P1.3 `mbase` 边界隔离（已完成，不拆分）
 
 用户已明确暂不拆 `mbase_control_block_t`。本阶段只做隔离：
 

@@ -8,7 +8,7 @@
 #define  DEC_POS    0x40
 #define  ADD_NEG    0x20
 #define  DEC_NEG    0x10
-#include "domain/metering/metering_energy_port.h"
+#include "targets/stategrid_meter/metering_energy_adapter.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
@@ -271,11 +271,11 @@ void Energy_Meter(struct instance_t* instance, struct pipeline_t* pipeline)
     Check_EC_recover(instance, 0, 1);
     Check_EC_recover(instance, 1, 1);
 
-    part = metering_energy_add(instance, ND_ENERGY_FORWARD, mbase_cb->p_pluse);
+    part = metering_energy_add(metering_energy_ledger_from_instance(instance), ND_ENERGY_FORWARD, mbase_cb->p_pluse);
     merge_update(&update, part);
     mbase_cb->p_pluse = 0;
 
-    part = metering_energy_add(instance, ND_ENERGY_REVERSE, mbase_cb->n_pluse);
+    part = metering_energy_add(metering_energy_ledger_from_instance(instance), ND_ENERGY_REVERSE, mbase_cb->n_pluse);
     merge_update(&update, part);
     mbase_cb->n_pluse = 0;
 
@@ -349,11 +349,11 @@ void Energy_Meter_PowerOFF(struct instance_t* instance, struct pipeline_t* pipel
 
     Energy_Pluse_Count(instance, pipeline);
 
-    part = metering_energy_add(instance, ND_ENERGY_FORWARD, mbase_cb->p_pluse);
+    part = metering_energy_add(metering_energy_ledger_from_instance(instance), ND_ENERGY_FORWARD, mbase_cb->p_pluse);
     merge_update(&update, part);
     mbase_cb->p_pluse = 0;
 
-    part = metering_energy_add(instance, ND_ENERGY_REVERSE, mbase_cb->n_pluse);
+    part = metering_energy_add(metering_energy_ledger_from_instance(instance), ND_ENERGY_REVERSE, mbase_cb->n_pluse);
     merge_update(&update, part);
     mbase_cb->n_pluse = 0;
 
@@ -470,7 +470,7 @@ int64_t Get_Active_Energy_TABC(struct mbase_control_block_t* mbase_cb, uint8_t p
         return 0;
     }
 
-    return metering_energy_read(mbase_cb,
+    return metering_energy_read(metering_energy_ledger_from_mbase(mbase_cb),
                                 pn ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD,
                                 FeeNo,
                                 type ? ND_ENERGY_RES_0_0001_KWH : ND_ENERGY_RES_0_01_KWH);
@@ -486,7 +486,7 @@ int64_t Get_Cal_Active_Energy_T(struct mbase_control_block_t* mbase_cb, uint8_t 
     }
 
     return metering_energy_read_combined(
-        mbase_cb, FeeNo,
+        metering_energy_ledger_from_mbase(mbase_cb), FeeNo,
         type ? ND_ENERGY_RES_0_0001_KWH : ND_ENERGY_RES_0_01_KWH);
 }
 void Energy_Pluse_Count(struct instance_t* instance, struct pipeline_t* pipeline)
@@ -522,7 +522,7 @@ void Energy_clr(struct instance_t* instance)
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint16_t block_len = (offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, active_p[0]));
 
-    metering_energy_clear(instance);
+    metering_energy_clear(metering_energy_ledger_from_instance(instance));
 
     updata_EC_checksum(instance, 0);
     updata_EC_checksum(instance, 1);
@@ -543,7 +543,7 @@ void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir)
 
     if(mbase_cb->factor_mode == false)  return;
 
-    metering_energy_set_total(instance,
+    metering_energy_set_total(metering_energy_ledger_from_instance(instance),
                               dir == 0 ? ND_ENERGY_FORWARD : ND_ENERGY_REVERSE,
                               basedata);
 
