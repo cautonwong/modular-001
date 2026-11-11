@@ -2214,6 +2214,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_matcher.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_pack.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\adapters\fr_645_report.c</name>
             </file>
         </group>

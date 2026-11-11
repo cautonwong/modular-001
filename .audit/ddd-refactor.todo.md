@@ -492,6 +492,9 @@ Cross-cutting:
 - [x] Unit 12au: 698 frame packing tests. Extracted `fr_698_pack`, added
       host coverage for the frame header, APDU payload and tail. 192/192
       compile and link, 53/53 host tests.
+- [x] Unit 12av: 645 frame packing tests. Extracted `fr_645_pack`, added
+      host coverage for the address/control/length/checksum/tail and APDU
+      scrambling. 193/193 compile and link, 54/54 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
