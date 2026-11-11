@@ -57,7 +57,7 @@
 | A-XDR 契约 | `axdr-contract.md` | 类型标签、长度、8 组最小向量 |
 | 准备跟踪 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程项 |
 | 架构基线 | `architecture-baseline.md` | 组件、运行模型、状态所有权、持久化 |
-| 决策记录 | `decisions.md` | D1 到 D15 已记录，Q1 到 Q9 待关闭 |
+| 决策记录 | `decisions.md` | D1 到 D16 已记录，Q1 到 Q9 待关闭 |
 | 接口冻结 | `interface-freeze.md` | 11 个头文件的状态和冻结顺序 |
 | 资源预算 | `resource-budget.md` | 结构体大小、RAM/flash、持久化顺序 |
 | 状态所有权 | `state-ownership.md` | domain/target/persistence 表 |
@@ -68,8 +68,9 @@
 | DLMS APDU spike | `nd_dlms_assoc.c`、`nd_dlms_apdu.c` | 关联状态机、AARQ/AARE 标准向量、重放 |
 | Alarm spike | `nd_alarm_state.c`、`nd_idis_event_map.c` | 52 位/57 事件码、filter、clear |
 | Measurement spike | `nd_ic_register.c` | 104/105 相电压/电流、功率、PF、频率 |
-| 验证底座 | `tools/check-idis-prep.sh` | 54/54 测试，30 manifest，层规则，domain 契约检查 |
+| 验证底座 | `tools/check-idis-prep.sh` | 56/56 测试，30 manifest，层规则，domain 契约检查 |
 | Host 备份 | `infra/memory/file_store.c`、`targets/host/host_main.c` | `--backup-files DIR` 持久化 EEPROM/flash，重启读回 |
+| IDIS 纵向切片 | `nd_idis_profile.c`、`nd_ic_profile_generic.c`、`nd_ic_data.c`、`nd_idis_event.c` | freeze due -> capture -> store -> GET；event -> alarm/event object/log |
 
 ## 3. 仍需完成的准备
 

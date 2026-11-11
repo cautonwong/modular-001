@@ -57,11 +57,14 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 
     switch (attribute_id) {
     case 2:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
         nd_axdr_put_u32(out, (uint32_t)value.value);
         break;
     case 3:
-        /* shortcut: skeleton writes scaler/unit without A-XDR structure tags. */
+        nd_axdr_put_structure_header(out, 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
         nd_axdr_put_u8(out, (uint8_t)value.scaler);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
         nd_axdr_put_u8(out, value.unit);
         break;
     default:

@@ -2,6 +2,8 @@
 
 状态：2026-11-11。本文把 `obis_logic_chains.csv` 的链路落到具体 domain 数据结构、现有代码入口和 target 落点。
 
+当前 worktree 已有最小纵向切片：`targets/idis_ip_meter/cosem/nd_idis_profile.c`、`classes/nd_ic_profile_generic.c`、`nd_idis_event.c`、`classes/nd_ic_data.c`，测试 `tests/unit/test_idis_profile_path.c`、`test_idis_event_path.c`。链路仍按本文的计划扩展。
+
 配套：
 
 - `obis_domain_embedding.csv`：362 个 OBIS 的对象级数据结构、domain 组件、现有代码、嵌入方式和缺口。

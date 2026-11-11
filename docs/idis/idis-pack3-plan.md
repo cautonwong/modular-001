@@ -454,6 +454,8 @@ domain 不 include target、infra、components/protocol/dlms
 4. 持久化格式在 target，domain 结构体是可序列化的定长值。
 5. target adapter 只做硬件/存储/协议绑定，不写业务判断。
 6. 新 domain 代码只加法，不改旧结构体布局和默认值。
+7. 组件按 component.yaml 和版本发布；IDIS 代码只进 `targets/idis_ip_meter` 和新增 domain 契约，不改 698/645 target。
+8. 共享组件只做加法 API；旧产品用旧 API 和旧默认值，回归测试独立。
 
 ## 4. 数据模型
 
@@ -781,6 +783,13 @@ host 测试至少覆盖：
 3. 跨 domain 组合在 target 做，domain 不互相 include。
 4. profile store 只序列化 `nd_capture_snapshot_t`，不取值。
 5. 事件码、告警位、IDIS 记录格式只在 target。
+
+当前 worktree 已有最小纵向切片：
+
+- `nd_idis_profile.c`：按 capture_objects 顺序调用 port，写 `nd_profile_store`。
+- `nd_ic_profile_generic.c`：class 7 的 attr 1/2/3/4/5/7/8 和 method 1/2。
+- `nd_idis_event.c`、`nd_ic_data.c`：event -> alarm/event object/counter；事件日志复用 profile 路径。
+- `test_idis_profile_path.c`、`test_idis_event_path.c`：host 测试。
 
 ## 5. ID 清单
 

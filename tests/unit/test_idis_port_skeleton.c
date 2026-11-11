@@ -52,19 +52,20 @@ static void test_clock_get_writes_twelve_byte_datetime(void)
                                     2, NULL, &out);
 
     TEST_ASSERT_EQUAL_INT(ND_OK, result);
-    TEST_ASSERT_EQUAL_size_t(12, out.len);
-    TEST_ASSERT_EQUAL_UINT8(0x07, buffer[0]);
-    TEST_ASSERT_EQUAL_UINT8(0xEA, buffer[1]);
-    TEST_ASSERT_EQUAL_UINT8(11, buffer[2]);
+    TEST_ASSERT_EQUAL_size_t(13, out.len);
+    TEST_ASSERT_EQUAL_UINT8(0x19, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x07, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(0xEA, buffer[2]);
     TEST_ASSERT_EQUAL_UINT8(11, buffer[3]);
-    TEST_ASSERT_EQUAL_UINT8(3, buffer[4]);
-    TEST_ASSERT_EQUAL_UINT8(8, buffer[5]);
-    TEST_ASSERT_EQUAL_UINT8(30, buffer[6]);
-    TEST_ASSERT_EQUAL_UINT8(0, buffer[7]);
+    TEST_ASSERT_EQUAL_UINT8(11, buffer[4]);
+    TEST_ASSERT_EQUAL_UINT8(3, buffer[5]);
+    TEST_ASSERT_EQUAL_UINT8(8, buffer[6]);
+    TEST_ASSERT_EQUAL_UINT8(30, buffer[7]);
     TEST_ASSERT_EQUAL_UINT8(0, buffer[8]);
     TEST_ASSERT_EQUAL_UINT8(0, buffer[9]);
     TEST_ASSERT_EQUAL_UINT8(0, buffer[10]);
     TEST_ASSERT_EQUAL_UINT8(0, buffer[11]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[12]);
 }
 
 static void test_clock_logical_name_is_six_bytes(void)
@@ -79,13 +80,15 @@ static void test_clock_logical_name_is_six_bytes(void)
                                    NULL, &out);
 
     TEST_ASSERT_EQUAL_INT(ND_OK, result);
-    TEST_ASSERT_EQUAL_size_t(6, out.len);
-    TEST_ASSERT_EQUAL_UINT8(0, buffer[0]);
-    TEST_ASSERT_EQUAL_UINT8(0, buffer[1]);
-    TEST_ASSERT_EQUAL_UINT8(1, buffer[2]);
+    TEST_ASSERT_EQUAL_size_t(8, out.len);
+    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(6, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[2]);
     TEST_ASSERT_EQUAL_UINT8(0, buffer[3]);
-    TEST_ASSERT_EQUAL_UINT8(0, buffer[4]);
-    TEST_ASSERT_EQUAL_UINT8(255, buffer[5]);
+    TEST_ASSERT_EQUAL_UINT8(1, buffer[4]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[5]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[6]);
+    TEST_ASSERT_EQUAL_UINT8(255, buffer[7]);
 }
 
 static void test_unknown_class_and_attribute_return_dlms_errors(void)

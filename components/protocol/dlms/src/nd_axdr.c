@@ -1,6 +1,5 @@
 #include "components/protocol/dlms/include/nd_axdr.h"
 
-/* shortcut: skeleton writes scalar bytes without A-XDR tags; phase 1 adds tags. */
 void nd_axdr_writer_init(nd_axdr_writer_t *writer, uint8_t *buf, size_t cap)
 {
     writer->buf = buf;
@@ -16,6 +15,33 @@ static int reserve(nd_axdr_writer_t *writer, size_t length)
         return 0;
     }
     return 1;
+}
+
+void nd_axdr_put_tag(nd_axdr_writer_t *writer, uint8_t tag)
+{
+    nd_axdr_put_u8(writer, tag);
+}
+
+void nd_axdr_put_length(nd_axdr_writer_t *writer, uint16_t length)
+{
+    if (length < 0x80) {
+        nd_axdr_put_u8(writer, (uint8_t)length);
+    } else {
+        nd_axdr_put_u8(writer, 0x81);
+        nd_axdr_put_u8(writer, (uint8_t)length);
+    }
+}
+
+void nd_axdr_put_array_header(nd_axdr_writer_t *writer, uint16_t count)
+{
+    nd_axdr_put_tag(writer, ND_AXDR_ARRAY);
+    nd_axdr_put_length(writer, count);
+}
+
+void nd_axdr_put_structure_header(nd_axdr_writer_t *writer, uint16_t count)
+{
+    nd_axdr_put_tag(writer, ND_AXDR_STRUCTURE);
+    nd_axdr_put_length(writer, count);
 }
 
 void nd_axdr_put_u8(nd_axdr_writer_t *writer, uint8_t value)
@@ -80,6 +106,24 @@ static int take(nd_axdr_reader_t *reader, size_t length)
         return 0;
     }
     return 1;
+}
+
+uint8_t nd_axdr_get_tag(nd_axdr_reader_t *reader)
+{
+    return nd_axdr_get_u8(reader);
+}
+
+uint16_t nd_axdr_get_length(nd_axdr_reader_t *reader)
+{
+    uint8_t first = nd_axdr_get_u8(reader);
+    if (first < 0x80) {
+        return first;
+    }
+    if (first == 0x81) {
+        return nd_axdr_get_u8(reader);
+    }
+    reader->err = 1;
+    return 0;
 }
 
 uint8_t nd_axdr_get_u8(nd_axdr_reader_t *reader)

@@ -58,20 +58,25 @@ static void test_voltage_l1_value_and_scaler(void)
                           nd_dlms_server_get(&server, 16, ND_IC_REGISTER,
                                              &ND_OBIS_VOLTAGE_L1, 2, NULL,
                                              &out));
-    TEST_ASSERT_EQUAL_size_t(4, out.len);
-    TEST_ASSERT_EQUAL_UINT8(0x00, buffer[0]);
+    TEST_ASSERT_EQUAL_size_t(5, out.len);
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[0]);
     TEST_ASSERT_EQUAL_UINT8(0x00, buffer[1]);
-    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[2]);
-    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[4]);
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_dlms_server_get(&server, 16, ND_IC_REGISTER,
                                              &ND_OBIS_VOLTAGE_L1, 3, NULL,
                                              &out));
-    TEST_ASSERT_EQUAL_size_t(2, out.len);
-    TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x1B, buffer[1]);
+    TEST_ASSERT_EQUAL_size_t(6, out.len);
+    TEST_ASSERT_EQUAL_UINT8(0x02, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x0F, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x16, buffer[4]);
+    TEST_ASSERT_EQUAL_UINT8(0x1B, buffer[5]);
 }
 
 static void test_phase_and_quantity_mapping(void)
@@ -79,7 +84,7 @@ static void test_phase_and_quantity_mapping(void)
     nd_measurement_port_t measurement = {.ctx = NULL,
                                          .read = fake_measurement};
     nd_idis_objects_t objects = {.reg = {.measurement = &measurement}};
-    uint8_t buffer[4];
+    uint8_t buffer[8];
     nd_axdr_writer_t out;
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -87,24 +92,24 @@ static void test_phase_and_quantity_mapping(void)
                           nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_VOLTAGE_L2, 2, NULL,
                                             &out));
-    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[2]);
-    TEST_ASSERT_EQUAL_UINT8(0x10, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x10, buffer[4]);
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_CURRENT_L3, 2, NULL,
                                             &out));
-    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[2]);
-    TEST_ASSERT_EQUAL_UINT8(0x2C, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x2C, buffer[4]);
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_ACTIVE_POWER_IMPORT, 2,
                                             NULL, &out));
-    TEST_ASSERT_EQUAL_UINT8(0x13, buffer[2]);
-    TEST_ASSERT_EQUAL_UINT8(0x88, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x13, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x88, buffer[4]);
 }
 
 static void test_unknown_register_is_rejected(void)

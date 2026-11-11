@@ -34,6 +34,8 @@ int nd_ic_clock_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     case 1: {
         const uint8_t logical_name[6] = {ln->a, ln->b, ln->c,
                                          ln->d, ln->e, ln->f};
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, sizeof(logical_name));
         nd_axdr_put_octets(out, logical_name, sizeof(logical_name));
         break;
     }
@@ -43,6 +45,7 @@ int nd_ic_clock_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                                                            &now) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
+        nd_axdr_put_tag(out, ND_AXDR_DATE_TIME);
         put_datetime(out, &now);
         break;
     }

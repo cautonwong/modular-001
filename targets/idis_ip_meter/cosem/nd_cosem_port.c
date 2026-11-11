@@ -1,6 +1,8 @@
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
@@ -23,6 +25,12 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_REGISTER:
         return nd_ic_register_get(&objects->reg, client_sap, ln, attribute_id,
                                   selector, out);
+    case ND_IC_PROFILE_GENERIC:
+        return nd_ic_profile_generic_get(&objects->profile, client_sap, ln,
+                                         attribute_id, selector, out);
+    case ND_IC_DATA:
+        return nd_ic_data_get(&objects->event, client_sap, ln, attribute_id,
+                              selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -45,12 +53,14 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                          const nd_obis_t *ln, uint8_t method_id,
                          nd_axdr_reader_t *in, nd_axdr_writer_t *out)
 {
-    (void)ctx;
-    (void)client_sap;
-    (void)class_id;
-    (void)ln;
-    (void)method_id;
-    (void)in;
-    (void)out;
+    nd_idis_objects_t *objects = ctx;
+
+    if (objects == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (class_id == ND_IC_PROFILE_GENERIC) {
+        return nd_ic_profile_generic_action(&objects->profile, client_sap, ln,
+                                            method_id, in, out);
+    }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
