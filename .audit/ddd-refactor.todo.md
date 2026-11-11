@@ -448,6 +448,10 @@ Cross-cutting:
       owns application-link, auth, infrared, terminal-timeout, broadcast/group and
       broadcast-time rules. The adapter only gathers request state and maps
       results. Seven permission tests. 181/181 compile and link, 49/49 host tests.
+- [x] Unit 12al: 698 security encode split. `fr_698_esam_encode.c` owns the
+      ESAM call and secure response tail assembly. `security_encoder.c` owns the
+      01/00/04/MAC or 00 tail encoding with bounds checks. Three encoder tests.
+      183/183 compile and link, 50/50 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

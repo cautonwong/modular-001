@@ -65,6 +65,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/adapters/dl698/parameter_port.c
     ${BLADE_ROOT}/application/adapters/dl698/report_list.c
     ${BLADE_ROOT}/application/adapters/dl698/report_encoder.c
+    ${BLADE_ROOT}/application/adapters/dl698/security_encoder.c
     ${BLADE_ROOT}/application/ports/platform.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})

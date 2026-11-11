@@ -2259,6 +2259,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_input.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_encode.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_set.c</name>
             </file>
             <file>
@@ -2272,6 +2275,9 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_encoder.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\security_encoder.c</name>
             </file>
         </group>
         <group>
