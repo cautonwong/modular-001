@@ -48,11 +48,10 @@ static int ___verification_handle(struct instance_t* instance, struct esam_698_i
     int mac_matches = 1;
 
     fr_698_handle_esam(instance, p_input, p_output);
-    if ((type == 1) && (p_input->MAC_data != NULL)
-        && (p_output->MAC_data != NULL) && (p_input->MAC_len >= 4)
-        && (p_output->MAC_len >= 4)) {
-        mac_matches = (0 == mem_compare(p_output->MAC_data,
-                                        p_input->MAC_data, 4));
+    if (type == 1) {
+        mac_matches = nd_esam_mac_optional_matches(
+            p_output->MAC_data, p_output->MAC_len,
+            p_input->MAC_data, p_input->MAC_len);
     }
 
     return nd_esam_result(p_output->esam_err_no, type, mac_matches, 1);

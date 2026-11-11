@@ -436,6 +436,10 @@ Cross-cutting:
       long enough, and passes `enforce_mac = 1` to the result mapper. Plain RN
       requests without a MAC remain accepted. 180/180 compile and link, 48/48
       host tests.
+- [x] Unit 12ai: ESAM host compatibility validation. Added an optional-MAC
+      matcher that accepts a plain RN with no MAC but rejects missing, short or
+      mismatched MACs. Recorded the host matrix and the remaining hardware
+      checks in `docs/esam-compatibility.md`. 48/48 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

@@ -10,5 +10,8 @@ enum {
 
 int nd_esam_result(int err_no, uint8_t verification_type, int mac_matches,
                    int enforce_mac);
+int nd_esam_mac_optional_matches(const uint8_t *expected,
+                                 uint16_t expected_len,
+                                 const uint8_t *actual, uint16_t actual_len);
 
 #endif

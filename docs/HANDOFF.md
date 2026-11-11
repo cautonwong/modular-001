@@ -223,6 +223,7 @@ infra 实现这些端口。target 在组合根里注入。
 63. ESAM 输入解析和结果映射拆分：`fr_698_esam_input.c` 负责公共输入初始化、SID/octet 解析、临时缓冲绑定和 RN 保存；`domain/security/esam_result` 负责 ESAM 状态与验证结果映射，并显式保留 `enforce_mac` 开关。适配器现在传 1，MAC 不匹配会拒绝验证；没有 MAC 字段的 RN 流程不误判。179/179 编译链接通过，47/47 主机测试通过。
 64. fr_report_frames 编码拆分：`report_encoder.c` 提供 3011 头/RCSD 列表、普通上报头、3320 数组项、2015 位串项、长度回填和边界检查，`fr_report_frames.c` 只保留数据采集、ESAM 尾部和缓存拷贝。新增 4 个编码测试。180/180 编译链接通过，48/48 主机测试通过。
 65. ESAM MAC 校验打开：`fr_698_esam_flow.c` 对 RN_MAC 等带 MAC 的验证调用改为 `enforce_mac = 1`，只有输入和输出 MAC 都存在且长度足够时才比较；纯 RN 流程没有 MAC 字段，不会误拒绝。ESAM 结果映射测试覆盖强制模式。180/180 编译链接通过，48/48 主机测试通过。
+66. ESAM 主机侧兼容性验证：新增 `docs/esam-compatibility.md`，覆盖 ESAM 状态错误、SID/SID_MAC、RN_MAC 正确和错误、纯 RN、MAC 缺失或过短。`nd_esam_mac_optional_matches` 已由主机测试覆盖，当前 48/48 通过。真实 ESAM、误码 MAC、断线重连和掉电重启仍需硬件验证。
 
 ## 7. 未完成与下一步
 

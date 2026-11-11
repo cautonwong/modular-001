@@ -35,6 +35,21 @@ static void test_unknown_verification_type_fails(void)
                           nd_esam_result(0x9000, 2, 0, 0));
 }
 
+static void test_optional_mac_accepts_absent_or_matching_mac(void)
+{
+    uint8_t expected[4] = {1, 2, 3, 4};
+    uint8_t actual[4] = {1, 2, 3, 4};
+    uint8_t wrong[4] = {1, 2, 3, 5};
+
+    TEST_ASSERT_TRUE(nd_esam_mac_optional_matches(NULL, 0, NULL, 0));
+    TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, NULL, 0));
+    TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(NULL, 0, actual, 4));
+    TEST_ASSERT_TRUE(nd_esam_mac_optional_matches(expected, 4, actual, 4));
+    TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, wrong, 4));
+    TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 3, actual, 4));
+    TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, actual, 3));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -42,5 +57,6 @@ int main(void)
     RUN_TEST(test_type_zero_ignores_mac);
     RUN_TEST(test_type_one_can_enforce_or_skip_mac);
     RUN_TEST(test_unknown_verification_type_fails);
+    RUN_TEST(test_optional_mac_accepts_absent_or_matching_mac);
     return UNITY_END();
 }
