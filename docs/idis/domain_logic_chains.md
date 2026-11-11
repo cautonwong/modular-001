@@ -64,7 +64,7 @@ GET 1-0:1.8.1.255 attr 2
 
 - IDIS target 新建自己的 `metering_state_t`，内部用 `nd_energy_set_t`，不复用 `mbase_control_block_t`。
 - 现有 `metering_state_t` 只支持 forward/reverse，不改布局；IDIS 用新集合。
-- 费率、象限、apparent 的 OBIS 到 `nd_energy_kind_t` 的映射放 target `nd_idis_energy_map`。
+- 费率、象限、apparent 的 OBIS 到物理通道组合的映射放 target `nd_idis_energy_map`；derived import/export/combined 在 target 组合。
 - 持久化用 EEPROM 电能区，记录 `nd_energy_set_t` 的定长快照。
 - `meter_const` 和 scaler/unit 必须进状态或 target 配置，否则 fraction 无法换算。
 

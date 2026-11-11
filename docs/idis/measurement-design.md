@@ -23,7 +23,7 @@ typedef enum {
     ND_MEASURE_POWER_FACTOR,
     ND_MEASURE_FREQUENCY,
     ND_MEASURE_TOTAL_ACTIVE_POWER
-} nd_measure_quantity_t;
+} nd_measure_quantity_t; /* target port, not domain */
 
 typedef struct {
     int64_t value;

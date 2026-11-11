@@ -224,7 +224,7 @@ C1、S1、S2、S4 是硬阻塞。C2 到 C8 是工作假设，可以按备注先�
 
 | 契约 | 数据结构 | 支撑对象 |
 |---|---|---|
-| `domain/metering/energy_set.h` | `nd_energy_set_t`、`nd_energy_kind_t` | 电能 228 条 |
+| `domain/metering/energy_set.h` | `nd_energy_set_t`、物理通道 | 电能 228 条 |
 | `domain/metering/measurement.h` | `nd_measurement_value_t` | 瞬时量 122 条 |
 | `domain/metering/demand_history.h` | `nd_demand_history_t` | 需量历史和状态 |
 | `domain/tariff/activity_calendar.h` | `nd_activity_calendar_t`、`nd_calendar_bank_t` | IC20、IC11、IC9 |
@@ -562,7 +562,7 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (nd_obis_eq(ln, ND_OBIS_REACTIVE_ENERGY_IMPORT)) {
         if (!nd_ic_access(ln, attr, ND_ACCESS_GET, client_sap))
             return ND_ERR_ACCESS_DENIED;
-        return nd_domain_energy_get(ctx, ND_ENERGY_REACTIVE_IMPORT, attr, out);
+        return nd_domain_energy_get(ctx, ND_ENERGY_CHANNEL_REACTIVE_Q1, attr, out);
     }
     return ND_ERR_OBJECT_UNDEFINED;
 }

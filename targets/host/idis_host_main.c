@@ -6,6 +6,7 @@
 #include "infra/memory/file_store.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
@@ -144,7 +145,7 @@ int main(int argc, char **argv)
     objects.reg.measurement = &measurement;
     objects.reg.energy = &objects.energy;
     nd_energy_set_init(&objects.energy, 2000);
-    (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_ACTIVE_IMPORT,
+    (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                    1, 4000);
     objects.demand[0].current = (nd_demand_snapshot_t){
         .current_value = 100,

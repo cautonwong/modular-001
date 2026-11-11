@@ -55,8 +55,13 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (state->energy == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
-        int64_t value = nd_energy_set_read(state->energy, map.kind, map.tariff,
+        int64_t value = nd_energy_set_read(state->energy, map.first, map.tariff,
                                            map.resolution);
+        if (map.combine != 0) {
+            int64_t second = nd_energy_set_read(state->energy, map.second,
+                                                map.tariff, map.resolution);
+            value += map.combine * second;
+        }
         if (attribute_id == 2) {
             if (map.signed_value) {
                 nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG);

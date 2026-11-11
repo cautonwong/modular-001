@@ -134,9 +134,9 @@ static void test_energy_register_mapping(void)
     nd_energy_set_t energy;
     nd_energy_set_init(&energy, 2000);
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
-                                 &energy, ND_ENERGY_ACTIVE_IMPORT, 1, 4000));
+                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1, 4000));
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
-                                 &energy, ND_ENERGY_ACTIVE_EXPORT, 1, 2000));
+                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_EXPORT, 1, 2000));
     nd_idis_objects_t objects = {
         .reg = {.measurement = &measurement, .energy = &energy},
         .energy = energy,

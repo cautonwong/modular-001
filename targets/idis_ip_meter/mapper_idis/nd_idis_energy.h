@@ -5,7 +5,9 @@
 #include "domain/metering/energy_set.h"
 
 typedef struct {
-    nd_energy_kind_t kind;
+    nd_energy_channel_id_t first;
+    nd_energy_channel_id_t second;
+    int8_t combine; /* 0 = first only, 1 = first+second, -1 = first-second */
     uint8_t tariff;
     nd_energy_resolution_t resolution;
     uint8_t signed_value;

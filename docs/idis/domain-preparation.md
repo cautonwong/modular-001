@@ -105,7 +105,7 @@ typedef struct {
 
 建议契约：
 
-- `domain/metering/measurement.h`：`nd_measure_quantity_t`、`nd_measurement_value_t`。
+- `domain/metering/measurement.h`：`nd_measurement_value_t`；`nd_measure_quantity_t` 属于 target 测量端口。
 - target `nd_measurement_port_t` 只负责从 RN8209/三相前端填值。
 - 换算和单位选择放 domain。
 
