@@ -502,6 +502,9 @@ Cross-cutting:
 - [x] Unit 12ax: 645 data field parsing tests. Added `fr_645_parse_91_data`
       and used it in the 91 decode path; host tests cover ID byte order, payload
       offset and length. 195/195 compile and link, 56/56 host tests.
+- [x] Unit 12ay: adapters under ARM check. `check-arm.sh` now compiles the
+      adapter sources and headers for Cortex-M0 with permissive legacy flags
+      while domain remains strict. 195/195 compile and link, 56/56 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

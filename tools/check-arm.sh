@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compile domain and application for Cortex-M0 to keep them free of host libc.
-# Legacy application adapters still depend on kernel headers and are skipped.
+# Domain stays strict. Legacy adapters use permissive syntax-only flags.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -I"$root")
+flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -I"$root" -I"$root/nidavellir/include")
+adapter_flags=("${flags[@]}" -w -fpermissive -include stdint.h -include string.h -I"$root/domain/events/legacy" -I"$root/application/adapters/dl645" -I"$root/application/adapters/dl698")
 skipped=(
-    "$root/application/adapters"
 )
 
 is_skipped() {
@@ -20,13 +20,21 @@ is_skipped() {
 status=0
 while IFS= read -r -d '' src; do
     is_skipped "$src" && continue
-    arm-none-eabi-gcc "${flags[@]}" -c "$src" -o /dev/null || status=1
+    if [[ "$src" == "$root/application/adapters"/* ]]; then
+        arm-none-eabi-gcc "${adapter_flags[@]}" -c "$src" -o /dev/null || status=1
+    else
+        arm-none-eabi-gcc "${flags[@]}" -c "$src" -o /dev/null || status=1
+    fi
 done < <(find "$root/domain" "$root/application" -name '*.c' -print0 2>/dev/null)
 
 while IFS= read -r -d '' header; do
     is_skipped "$header" && continue
-    arm-none-eabi-gcc "${flags[@]}" -x c -fsyntax-only "$header" || status=1
+    if [[ "$header" == "$root/application/adapters"/* ]]; then
+        arm-none-eabi-gcc "${adapter_flags[@]}" -x c -fsyntax-only "$header" || status=1
+    else
+        arm-none-eabi-gcc "${flags[@]}" -x c -fsyntax-only "$header" || status=1
+    fi
 done < <(find "$root/domain" "$root/application" -name '*.h' -print0 2>/dev/null)
 
-echo "skip: legacy application adapters (nidavellir.h dependency)"
+echo "strict domain headers; legacy adapters compiled with permissive flags"
 exit "$status"
