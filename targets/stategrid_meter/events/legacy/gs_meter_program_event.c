@@ -2,6 +2,7 @@
 #include "gs_record.h"
 #include "application/ports/resource_access.h"
 #include "domain/events/legacy/gs_record.h"
+#include "domain/events/program_list.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
@@ -46,33 +47,26 @@ int MeterWr_obj_list_add(struct instance_t* instance, struct pipeline_t* task, s
         tempbuf[1] = 0;
     }
 
-    if (tempbuf[1] > 10)
-    {
-        tempbuf[1] = 0;
-    }
+    tempbuf[1] = nd_program_list_insert_count(tempbuf[1]);
 
-    if (tempbuf[1] == 10)
-    {
-        tempbuf[1] = 9;
-    }
-    
     ndv_memcopy(&tempbuf[7], &tempbuf[2], sizeof(tempbuf) - 7);
 
     ofset = 2;
     tempbuf[ofset] = tag;
 
     uint32_to_buf_msb(oad, tempbuf + ofset + 1);
+    uint8_t first = nd_program_list_is_first(tempbuf[1]);
     tempbuf[1]++;
 
     index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + MeterWr_List);;
     ret = nd_set_index(instance, index, &tempbuf[0], sizeof(tempbuf));
 
-    if (tempbuf[1] <= 1) //
+    if (first) //
     {
-        ctrl_block->MeterWr_SetTime_flag = 0; 
-        if (oad == 0x40000200)  //若第一个编程为校时,则编程开始时间取校时前时间
+        ctrl_block->MeterWr_SetTime_flag = 0;
+        if (nd_program_list_sets_time_698(oad))  //若第一个编程为校时,则编程开始时间取校时前时间
         {
-            ctrl_block->MeterWr_SetTime_flag = 0x5A; 
+            ctrl_block->MeterWr_SetTime_flag = 0x5A;
         }
         record_event_no_mesg_pro(instance, task, MeterWrS, payload, 1);
     }
@@ -122,15 +116,7 @@ int MeterWr645_obj_list_add(struct instance_t* instance, struct pipeline_t* task
         tempbuf[1] = 0;
     }
 
-    if (tempbuf[1] > 10)
-    {
-        tempbuf[1] = 0;
-    }
-
-    if (tempbuf[1] == 10)
-    {
-        tempbuf[1] = 9;
-    }
+    tempbuf[1] = nd_program_list_insert_count(tempbuf[1]);
     
     ndv_memcopy(&tempbuf[7], &tempbuf[2], sizeof(tempbuf) - 7);
 
@@ -138,17 +124,18 @@ int MeterWr645_obj_list_add(struct instance_t* instance, struct pipeline_t* task
     tempbuf[ofset] = tag;
 
     uint32_to_buf_msb(oad, tempbuf + ofset + 1);
+    uint8_t first = nd_program_list_is_first(tempbuf[1]);
     tempbuf[1]++;
 
     index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + MeterWr645_List);;
     ret = nd_set_index(instance, index, &tempbuf[0], sizeof(tempbuf));
 
-    if (tempbuf[1] <= 1) //
+    if (first) //
     {
-        ctrl_block->MeterWr_SetTime_flag = 0; 
-        if ((oad == 0x04000101) || (oad == 0x04000102) || (oad == 0x0400010C))  //若第一个编程为校时,则编程开始时间取校时前时间
+        ctrl_block->MeterWr_SetTime_flag = 0;
+        if (nd_program_list_sets_time_645(oad))  //若第一个编程为校时,则编程开始时间取校时前时间
         {
-            ctrl_block->MeterWr_SetTime_flag = 0x5A; 
+            ctrl_block->MeterWr_SetTime_flag = 0x5A;
         }
         record_event_no_mesg_pro(instance, task, MeterWr645S, payload, 1);
     }
