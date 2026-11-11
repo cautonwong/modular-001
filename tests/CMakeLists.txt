@@ -93,3 +93,6 @@ endforeach()
 target_sources(test_fr_698_frame PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_frame.c
 )
+target_sources(test_fr_698_segment PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/fr_698_segment.c
+)
