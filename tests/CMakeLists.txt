@@ -60,6 +60,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/channel/fifo_channel.c
     ${BLADE_ROOT}/infra/memory/arena.c
     ${BLADE_ROOT}/infra/memory/byte_store.c
+    ${BLADE_ROOT}/infra/memory/file_store.c
     ${BLADE_ROOT}/infra/memory/parameter_store.c
 )
 target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
@@ -88,6 +89,9 @@ add_library(blade_target_host STATIC
     ${BLADE_ROOT}/targets/host/composition.c
 )
 target_link_libraries(blade_target_host PUBLIC blade_application blade_infra blade_target_stategrid blade_components)
+
+add_executable(host_runner ${BLADE_ROOT}/targets/host/host_main.c)
+target_link_libraries(host_runner PRIVATE blade_target_host)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c")
 foreach(src ${TEST_SOURCES})

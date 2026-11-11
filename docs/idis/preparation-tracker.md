@@ -49,6 +49,7 @@
 | CI 接入 `tools/check-idis-prep.sh` | 每次提交跑测试、manifest、层规则 | open |
 | 目标板编译 | 104 目标可编译、可链接、可烧录 | partial |
 | 内存测量 | `.bss/.data/stack/heap` 有基线 | open |
+| Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |

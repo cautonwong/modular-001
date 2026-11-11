@@ -68,7 +68,8 @@
 | DLMS APDU spike | `nd_dlms_assoc.c`、`nd_dlms_apdu.c` | 关联状态机、AARQ/AARE 标准向量、重放 |
 | Alarm spike | `nd_alarm_state.c`、`nd_idis_event_map.c` | 52 位/57 事件码、filter、clear |
 | Measurement spike | `nd_ic_register.c` | 104/105 相电压/电流、功率、PF、频率 |
-| 验证底座 | `tools/check-idis-prep.sh` | 53/53 测试，30 manifest，层规则，domain 契约检查 |
+| 验证底座 | `tools/check-idis-prep.sh` | 54/54 测试，30 manifest，层规则，domain 契约检查 |
+| Host 备份 | `infra/memory/file_store.c`、`targets/host/host_main.c` | `--backup-files DIR` 持久化 EEPROM/flash，重启读回 |
 
 ## 3. 仍需完成的准备
 

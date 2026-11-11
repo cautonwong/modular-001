@@ -210,6 +210,31 @@ C1、S1、S2、S4 是硬阻塞。C2 到 C8 是工作假设，可以按备注先�
 | `targets` 产品配置 | Device ID `0-0:96.1.*`、LDN `0-0:42.0.0.255`、System Title | 工装/参数区 → `nd_idis_system` |
 | 新 M-Bus 组件 | 扩展 M `0-x:24.*` 等 475 行 | M-Bus 驱动 → M-Bus client/values/profiles，首期实现 |
 
+### 2.2 domain 契约和缺口
+
+`obis_domain_embedding.csv` 和 `domain_member_coverage.csv` 把 1979 条成员逐条标到 domain、M-Bus 或 target/protocol。只有 230 条是现有 domain 纯复用，703 条部分复用，1001 条需要新实现，45 条被 C1 阻塞。
+
+| owner | 成员 | 含义 |
+|---|---:|---|
+| domain | 1121 | 由现有或新增 domain 状态支撑 |
+| M-Bus 有界上下文 | 475 | 独立 M-Bus 模型，不塞进 metering |
+| target/protocol | 383 | 网络、Push、关联、安全、产品、显示、升级 |
+
+新增 domain 契约：
+
+| 契约 | 数据结构 | 支撑对象 |
+|---|---|---|
+| `domain/metering/energy_set.h` | `nd_energy_set_t`、`nd_energy_kind_t` | 电能 228 条 |
+| `domain/metering/measurement.h` | `nd_measurement_value_t` | 瞬时量 122 条 |
+| `domain/metering/demand_history.h` | `nd_demand_history_t` | 需量历史和状态 |
+| `domain/tariff/activity_calendar.h` | `nd_activity_calendar_t`、`nd_calendar_bank_t` | IC20、IC11、IC9 |
+| `domain/freeze/capture.h` | `nd_capture_value_t`、`nd_capture_snapshot_t` | Billing、LP、PQ、日志 |
+| `domain/events/event_record.h` | `nd_event_record_t` | 事件、告警、日志 |
+| `domain/load_control/disconnect.h` | `nd_disconnect_snapshot_t` | IC70、IC71 |
+| `domain/common/clock_value.h` | `nd_clock_value_t` | Clock、Local Time、时间戳 |
+
+逐 OBIS 的数据结构、domain 组件、现有代码锚点和缺口见 `obis_domain_embedding.csv`。跨 domain 链见 `domain_logic_chains.md`，链路模板见 `chain_templates.csv`。
+
 ## 3. 目标架构
 
 ### 3.1 组件划分
@@ -383,16 +408,52 @@ M-Bus 不是第七个 medium。它是扩展 M，打开 `extensions` 的 M 位，
 
 具体约定：
 
-- `nd_demand_t` 不新增 IDIS 专用字段；新增 `nd_demand_snapshot_t` 和 `nd_demand_reset`。
-- 瞬时量新建 `domain/metering/measurement`，不把 IDIS 字段塞进 `mbase_control_block_t`。
-- 完整 Activity Calendar 新建 `nd_activity_calendar_t` 或 target state，旧 `nd_tariff_table_t` 保持给现有产品。
+- `nd_demand_t` 不新增 IDIS 专用字段；已有 `nd_demand_snapshot_t`、`nd_demand_reset`、`nd_demand_next_period`，新增 `nd_demand_history_t`。
+- 瞬时量已建立 `domain/metering/measurement.h`，不把 IDIS 字段塞进 `mbase_control_block_t`。
+- 完整 Activity Calendar 已建立 `domain/tariff/activity_calendar.h` 的 `nd_activity_calendar_t`，旧 `nd_tariff_table_t` 保持给现有产品。
 - IDIS 事件码、告警位、Alarm Register/Descriptor/Monitor 放 target event engine，不进 `domain/events`。
 - IDIS profile 记录格式放 target profile store，不改 698 冻结记录。
-- IC70 的 output/control state 在 target 做映射，不改 `load_control_state_t` 的语义。
+- IC70 用 `domain/load_control/disconnect.h`，target 只做 relay 和 COSEM 映射，不改 `load_control_state_t` 的语义。
 - 新组件 `protocol.dlms`、`protocol.mbus`、`services.ip` 从第一天按通用契约设计，不出现 IDIS 专用代码。
 - target 类处理器可以直接调 `infra` 的 board、EEPROM、SPI flash、ESAM、RN8209；如果要跨 target 复用或 host 测试，再加 adapter/port。`components/`、`domain/`、`application/` 仍然不能 include `infra` 或 `targets`。
 
 共享组件改动必须同时满足：能力对所有产品成立；旧函数、旧结构、旧默认值、旧持久化布局不变；全部产品契约测试通过。否则用 adapter、新模块或 target state。
+
+### 3.5 domain 组件和嵌入
+
+依赖方向：
+
+```text
+target COSEM class
+  -> domain 语义 API
+  -> domain/common 基础类型
+
+target COSEM class
+  -> port（measurement/clock/profile/mbus/ip/crypto）
+  -> target adapter
+  -> infra / board
+
+domain 不 include target、infra、components/protocol/dlms
+```
+
+| domain 组件 | 现有代码 | 新增契约 | 主要调用者 |
+|---|---|---|---|
+| `domain/metering` | `metering.h`、`energy.h` | `energy_set.h`、`measurement.h` | IC3/4/5、profile capture |
+| `domain/metering/demand` | `demand.h` | `demand_history.h` | IC4/5 |
+| `domain/tariff` | `tariff.h` | `activity_calendar.h` | IC20/11/9、IC3 tariff slots |
+| `domain/events` | 检测器 | `event_record.h` | IC1 event、IC7 log、Alarm |
+| `domain/freeze` | `schedule.h`、`backfill.h`、`sequence.h` | `capture.h` | Billing、LP、PQ |
+| `domain/load_control` | `load_control.h`、`relay_status.h` | `disconnect.h` | IC70/71 |
+| `domain/common` | `calendar.h`、`store.h`、`parameter_store.h` | `clock_value.h` | 所有时间/持久化 |
+
+嵌入规则：
+
+1. 类处理器按 `ND_OBIS_*` 选择 domain 操作，不自己算电能、需量、费率、事件。
+2. 一个属性跨多个 domain 时，target 做组合，domain 不互相 include。
+3. domain 返回语义值或 snapshot，A-XDR 编码只在 target 类。
+4. 持久化格式在 target，domain 结构体是可序列化的定长值。
+5. target adapter 只做硬件/存储/协议绑定，不写业务判断。
+6. 新 domain 代码只加法，不改旧结构体布局和默认值。
 
 ## 4. 数据模型
 
@@ -648,18 +709,51 @@ typedef struct {
 
 建议分区，按 4 MB SPI flash 和 64 KB EEPROM 设计。具体偏移在 target 里定，不进入协议组件。
 
-| 区 | 大小 | 内容 | 介质 |
-|---|---|---|---|
-| 参数区 | 8 KB | System Title、LDN、安全密钥、IP 配置、Push 配置、功能开关、告警过滤 | EEPROM |
-| 告警区 | 4 KB | Alarm Register 1/2、Descriptor 1/2、Event Object、Event Counter | EEPROM + 备份 |
-| 事件日志区 | 8 KB | Standard/Fraud/Communication/PQ 日志，各 100 条 | SPI flash |
-| 账单区 | 4 KB | Billing Profile 13 条 | SPI flash |
-| LP1 区 | 48 KB | Load Profile 1，960 条 | SPI flash |
-| LP2 区 | 16 KB | Load Profile 2，240 条 | SPI flash |
-| PQ 区 | 128 KB | Power Quality Profile，1152 条，12 个捕获对象 | SPI flash |
-| 固件区 | 剩余 | Image Transfer 暂存和签名 | SPI flash |
+| 区 | 大小 | domain/数据结构 | target 结构 | 写者 | 介质 | 恢复 |
+|---|---|---|---|---|---|---|
+| 参数区 | 8 KB | `nd_tariff_table_t`、`nd_activity_calendar_t`、`nd_demand_config_t` | product config、IP/Push/脚本参数 | 协议/工装 | EEPROM | CRC + 双副本 |
+| 电能区 | 4 KB | `nd_energy_set_t`、`metering_state_t` | IDIS 电能快照 | 秒任务/冻结 | EEPROM | 双副本 |
+| 需量区 | 2 KB | `nd_demand_history_t` | demand history | 分钟/冻结 | EEPROM | CRC + 双副本 |
+| 告警区 | 4 KB | `nd_alarm_state_t` | 事件计数器、Alarm Descriptor | 事件任务 | EEPROM | 双副本 |
+| 控制区 | 1 KB | `nd_disconnect_snapshot_t` | relay state、function flags | 协议/秒任务 | EEPROM | CRC |
+| 安全区 | 2 KB | `nd_dlms_security_ctx_t` | key store、frame counters | 安全任务 | ESAM 优先，EEPROM 备份 | 双副本 |
+| 事件日志区 | 8 KB | `nd_event_record_t` | profile store | 事件任务 | SPI flash | record CRC |
+| 账单区 | 4 KB | `nd_capture_snapshot_t` | profile store，13 条 | 冻结 | SPI flash | record CRC |
+| LP1 区 | 48 KB | 电能、状态、时钟 | profile store，960 条 | 冻结 | SPI flash | record CRC |
+| LP2 区 | 16 KB | 电能、状态、时钟 | profile store，240 条 | 冻结 | SPI flash | record CRC |
+| PQ 区 | 128 KB | event record、measurement | profile store，1152 条 | PQ 事件 | SPI flash | record CRC |
+| M-Bus profile 区 | 16 KB | M-Bus values | 4 通道 profile store | M-Bus 任务 | SPI flash | record CRC |
+| 固件区 | 剩余 | 无 | image slot + signature | 升级 | SPI flash | 双分区/签名 |
 
-每条记录带 CRC16 和版本字节。写新记录成功后再更新头指针，掉电最多丢最后一条。环形缓冲按块擦除，不在每条记录上擦除。
+每条 profile 记录带 CRC16 和版本字节。写新记录成功后再更新头指针，掉电最多丢最后一条。环形缓冲按块擦除，不在每条记录上擦除。
+
+持久化顺序：
+
+1. 参数先写新副本，校验通过后切主副本。
+2. 电能/需量/告警先写快照，再写 CRC。
+3. Profile 先写 record，再写 metadata 主副本，最后写备份。
+4. 帧计数器 TX 发送前持久化，RX 认证后、处理前持久化。
+5. 镜像校验签名后切启动标志。
+
+#### 4.6.1 Host 备份文件
+
+host runner 接受 `--backup-files DIR`：
+
+- `DIR/eeprom.bin` 64 KB，模拟 EEPROM。
+- `DIR/flash.bin` 4 MB，模拟 SPI flash。
+- 不带参数时用 RAM/tmp，进程退出即丢。
+- `nd_store_t` 文件后端按偏移读写，`save` 后 flush/fsync。
+- 重启测试重新打开同一目录，验证电能、需量、告警、profile 恢复。
+- 参数区用 EEPROM offset；profile 用 flash offset。
+- 已实现的文件后端：`infra/memory/file_store.c`；host 入口：`targets/host/host_main.c`；测试：`tests/unit/test_file_store.c`。
+- `--seconds N` 控制跑多少个一秒 tick，默认 60；不带 `--backup-files` 时用 RAM。
+
+host 测试至少覆盖：
+
+- [ ] 启动、写电能、保存、重启、读回。
+- [ ] 写 profile、回绕、重启、entries 和 CRC 正确。
+- [ ] 主 metadata 损坏、备份恢复。
+- [ ] 记录写完但 metadata 未更新时掉电，最多丢最后一条。
 
 ## 5. ID 清单
 
@@ -1311,6 +1405,44 @@ M-Bus 安全。
 
 验收：`ctest -R axdr` 全绿；ARM Cortex-M0 编译。
 
+### 阶段 2A domain 状态和契约（1 到 2 周，与阶段 2 并行）
+
+阶段 2 的类处理器不能自己算业务。本阶段先把 domain 状态和纯函数做出来，类处理器只做 OBIS 映射和 A-XDR。
+
+文件：
+
+- `domain/metering/measurement.h`
+- `domain/metering/energy_set.h`、`energy_set.c`
+- `domain/metering/demand_history.h`、`demand_history.c`
+- `domain/tariff/activity_calendar.h`、`activity_calendar.c`
+- `domain/freeze/capture.h`、`capture.c`
+- `domain/events/event_record.h`、`event_record.c`
+- `domain/load_control/disconnect.h`、`disconnect.c`
+- `domain/common/clock_value.h`
+- `tests/unit/test_domain_contracts.c`、`test_energy_set.c`、`test_demand_history.c`、`test_activity_calendar.c`、`test_capture.c`
+
+实现：
+
+- [ ] `nd_energy_read_set`：active import/export、reactive Q1 到 Q4、apparent，`+R/-R` 和 combined 派生。
+- [ ] `nd_energy_set` 加 `meter_const`，fraction 能换算。
+- [ ] `nd_demand_history_on_period`：last/current/capture_time/period_start 滚动。
+- [ ] `nd_activity_calendar_activate`：passive -> active 原子切换。
+- [ ] `nd_activity_calendar_select`：日期 -> season -> weekday -> day_id -> start_time。
+- [ ] `nd_capture_snapshot` 的 count/type/status 校验。
+- [ ] `nd_disconnect_apply`：按 Blue Book 表 25 的 control_mode 矩阵做状态转换。
+- [ ] `nd_clock_value` 和 `nd_datetime_t` 的转换。
+
+测试：
+
+- [ ] 电能四象限和 combined 的边界值。
+- [ ] 需量周期滚动、reset、next_period。
+- [ ] 日历激活原子性、跨季、跨日、通配字段。
+- [ ] capture 类型和顺序。
+- [ ] disconnect 六种触发、control_mode 0 到 6。
+- [ ] 所有 domain 头文件通过 `tools/check_domain_contracts.py`。
+
+验收：`ctest -R domain` 全绿；阶段 2 的类处理器只调用 domain API，不出现电能/需量/费率计算。
+
 ### 阶段 2 COSEM 核心和基础类（2 到 3 周）
 
 本阶段实现 DLMS 的 port 声明，以及 target 的 COSEM 分派和基础类处理器。对象级成员在 `obis_members.csv` 的 phase 3、4、5、6a、6b、6c 中，按下面的类表逐项接。
@@ -1462,11 +1594,13 @@ M-Bus 安全。
 - `targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.c`
 - `targets/idis_ip_meter/cosem/nd_cosem_profile_store.c`
 - `targets/idis_ip_meter/cosem/nd_cosem_log.c`
+- `targets/idis_ip_meter/cosem/nd_idis_capture.c`
 - `tests/unit/test_profile_generic.c`
 
 实现：
 
 - [ ] capture_objects 解析和编码，按 5.5.1 的 22 个 profile 容量。
+- [ ] capture dispatcher 用 `domain/freeze/capture.h` 的 `nd_capture_snapshot_t`，按 capture_objects 顺序取值。
 - [ ] capture_period 0、300、600、900、1800、3600、86400。
 - [ ] 环形缓冲，entries_in_use、profile_entries。
 - [ ] sort_method 1 和 4。
@@ -1520,11 +1654,12 @@ M-Bus 安全。
 - [ ] System Title 生成和校验，T1 按 104 或 105。
 - [ ] 逻辑设备名 16 字节，T1 用 `104` 或 `105`。
 - [ ] 设备 ID 1..6。
-- [ ] 电能寄存器 1-0:1.8.x、2.8.x、3.8.x、4.8.x、5-8.8.x、15/16.8.x 在 register 类里调用 `domain/metering` energy API。
-- [ ] 无功、视在、费率寄存器映射。
+- [ ] 电能寄存器 1-0:1.8.x、2.8.x、3.8.x、4.8.x、5-8.8.x、15/16.8.x 在 register 类里调用 `nd_energy_set_t` 和 `nd_energy_read_set`。
+- [ ] 无功、视在、费率寄存器映射；Q1 到 Q4 存 domain，`+R/-R` 和 combined 由 domain 派生。
 - [ ] 瞬时量、平均量、需量映射。
 - [ ] 时钟读写映射。
 - [ ] 当前费率映射。
+- [ ] Activity Calendar 用 `nd_activity_calendar_select`，输出 script logical name + selector。
 - [ ] 脚本引擎核心 `nd_script_execute`，通过 `nd_cosem_port_t` 执行 SET 和 ACTION。
 - [ ] 费率脚本表 `0-0:10.0.100.255`，脚本 1..4，动作按 `script_tables.md`。
 - [ ] MDI reset 脚本表 `0-0:10.0.1.255`，脚本 1，动作待确认。
@@ -1554,6 +1689,7 @@ M-Bus 安全。
 
 实现：
 
+- [ ] `domain/events` 检测器输出 `nd_event_record_t`，target event engine 映射 event code、counter、alarm bit。
 - [ ] Alarm Register 1/2 的 32 位。
 - [ ] Alarm Filter 1/2。
 - [ ] Alarm Descriptor 1/2。
@@ -1602,7 +1738,8 @@ M-Bus 安全。
 - [ ] Push on alarm `0-4:25.9.0.255`。
 - [ ] Push on installation `0-7:25.9.0.255`。
 - [ ] 功能控制 `0-0:44.1.0.255` 和脚本 1..8，参数按 `script_tables.md`。
-- [ ] 拉闸控制 `0-0:96.3.10.255` 的 0/1/2 状态。
+- [ ] 拉闸控制 `0-0:96.3.10.255` 用 `nd_disconnect_snapshot_t`，target relay adapter 执行。
+- [ ] 拉闸控制 0/1/2 状态和 control_mode 0 到 6。
 - [ ] 拉闸脚本 1..4。
 - [ ] 负荷管理脚本表 `0-0:10.0.103.255`，继电器 k 的脚本 `(k-1)*4+1..4`。
 - [ ] 拉闸和负荷管理脚本的远程 `execute` 拒绝。
@@ -1932,6 +2069,7 @@ M-Bus 是扩展 M，首期实现。它独立于三种 IP medium，可以装在 1
 |---|---|
 | 0 文档和数据底座 | 2 到 3 天 |
 | 1 A-XDR | 3 到 5 天 |
+| 2A domain 状态和契约 | 1 到 2 周 |
 | 2 COSEM 基础类 | 2 到 3 周 |
 | 3 APDU 和关联 | 2 到 3 周 |
 | 4 安全 | 3 到 4 周 |
@@ -1942,7 +2080,7 @@ M-Bus 是扩展 M，首期实现。它独立于三种 IP medium，可以装在 1
 | 9 M-Bus 扩展 M | 8 到 12 周，wired 和 wireless 都做 |
 | 合计 | 约 10 到 16 个月 |
 
-MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这个版本只能本地光口、少量对象、不能认证，但能证明架构和工具链。
+MVP 是阶段 0 到 3（含 2A domain），加上阶段 6a 的计量映射，约 7 到 11 周。这个版本只能本地光口、少量对象、不能认证，但能证明架构和工具链。
 
 104/105 和三种 medium 是并行支线。阶段 6a 之后，Ethernet、G3、GPRS 可以由三个人并行推进，但共用 `nd_ip_port_t` 和 `nd_cosem_port_t` 必须先冻结。
 
@@ -1954,6 +2092,8 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 4. 确认 MDI reset 脚本 1、镜像激活脚本 1、费率脚本表 `*` 占位和 M-Bus profile 控制脚本的真实动作。
 5. 阶段 0 和阶段 1 暂缓。当前只做需求分析和计划打磨，等范围确认后再开工。
 6. 阶段 2 开始前，把 `nd_cosem_port_t` 的签名和 `obis_members.csv` 的 domain 映射定稿。
+7. 阶段 2A 开始前，把 `energy_set`、`demand_history`、`activity_calendar`、`capture` 的纯函数和 host 测试补齐。
+8. host runner 的 `--backup-files DIR` 先接 EEPROM，再接 SPI flash；重启测试覆盖电能、需量、告警和 profile。
 
 ## 附录 A. 生成物
 
