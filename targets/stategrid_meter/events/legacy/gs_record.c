@@ -6,6 +6,7 @@
 #include "domain/common/status.h"
 #include "domain/events/record_message.h"
 #include "application/apps/app_config.h"
+#include "domain/events/power_event.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"
@@ -748,7 +749,7 @@ int event_PowerOn_pro(struct instance_t* instance, struct pipeline_t* pipeline, 
 {
 
     struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint8_t payload[20] ={0}, tmp[15]={0}, judeFlag = 0;
+    uint8_t payload[20] ={0}, tmp[15]={0};
     uint16_t i, RecordId;
     struct record_storage_id_info_t info;
     struct message_t mesg_tmp;
@@ -767,9 +768,7 @@ int event_PowerOn_pro(struct instance_t* instance, struct pipeline_t* pipeline, 
             continue;
         }
 
-        judeFlag = (uint8_t)(power_grid_event_oad[i]&0x000000FF);
-        
-        if (judeFlag == 0xAA)
+        if (nd_event_close_uses_poweron(power_grid_event_oad[i]))
         {
             ndv_memcopy((uint8_t *)&tmpTM, (uint8_t *)&instance->time, sizeof(struct tm));
         }
@@ -799,13 +798,22 @@ int event_PowerOn_pro(struct instance_t* instance, struct pipeline_t* pipeline, 
     
 
     //停电下的累计时间 保存。
-    ctrl_block->PowerOffS_acc_time += ctrl_block->PowerOffS_time_low_power_cnt;
-    ctrl_block->CoverOpenS_acc_time += ctrl_block->CoverOpenS_time_low_power_cnt;
-    ctrl_block->PowerAbnormalS_acc_time += ctrl_block->PowerAbnormalS_time_low_power_cnt;
+    nd_event_power_resume_state_t resume = {
+        .power_off_acc = ctrl_block->PowerOffS_acc_time,
+        .power_off_low = ctrl_block->PowerOffS_time_low_power_cnt,
+        .cover_open_acc = ctrl_block->CoverOpenS_acc_time,
+        .cover_open_low = ctrl_block->CoverOpenS_time_low_power_cnt,
+        .power_abnormal_acc = ctrl_block->PowerAbnormalS_acc_time,
+        .power_abnormal_low = ctrl_block->PowerAbnormalS_time_low_power_cnt,
+    };
 
-    ctrl_block->PowerOffS_time_low_power_cnt = 0;  
-    ctrl_block->CoverOpenS_time_low_power_cnt = 0;        
-    ctrl_block->PowerAbnormalS_time_low_power_cnt = 0; 
+    nd_event_power_resume(&resume);
+    ctrl_block->PowerOffS_acc_time = resume.power_off_acc;
+    ctrl_block->CoverOpenS_acc_time = resume.cover_open_acc;
+    ctrl_block->PowerAbnormalS_acc_time = resume.power_abnormal_acc;
+    ctrl_block->PowerOffS_time_low_power_cnt = resume.power_off_low;
+    ctrl_block->CoverOpenS_time_low_power_cnt = resume.cover_open_low;
+    ctrl_block->PowerAbnormalS_time_low_power_cnt = resume.power_abnormal_low;
 
     
     return true;
