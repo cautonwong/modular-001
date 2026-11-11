@@ -61,6 +61,8 @@ int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline,
                      nd_dl698_msg_t* mesg);
 int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline,
                       nd_dl698_msg_t* mesg);
+int fr_addr_handle(struct instance_t* instance, struct pipeline_t* pipeline,
+                   nd_dl698_msg_t* mesg);
 int fr_apdu_effective_check(struct instance_t* instance,
                             struct pipeline_t* pipeline,
                             nd_dl698_msg_t* mesg);

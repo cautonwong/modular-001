@@ -89,3 +89,7 @@ foreach(src ${TEST_SOURCES})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+target_sources(test_fr_698_frame PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/fr_698_frame.c
+)
