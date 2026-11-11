@@ -60,6 +60,7 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `security-profile.md` | 安全上下文、密钥所有权、帧计数器、crypto 边界 |
 | `monorepo-isolation.md` | 组件边界、版本、发布和跨产品隔离规则 |
 | `domain-enum-audit.md` | domain enum 的归属和清理规则 |
+| `event_descriptor_map.csv` | 180 个 IDIS event code 的 kind/source/severity |
 | `decisions.md` | 设计决策记录和待确认问题 |
 | `interface-freeze.md` | 接口冻结规则、当前状态和顺序 |
 | `resource-budget.md` | 结构体大小、RAM/flash 和持久化预算 |

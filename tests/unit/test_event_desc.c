@@ -25,7 +25,7 @@ static void test_describes_known_events(void)
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_VOLTAGE, voltage->kind);
 
     const nd_idis_event_descriptor_t *neutral =
-        nd_idis_event_describe(88);
+        nd_idis_event_describe(89);
     TEST_ASSERT_NOT_NULL(neutral);
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_NEUTRAL_CURRENT, neutral->kind);
     const nd_idis_event_descriptor_t *over =
