@@ -68,6 +68,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/adapters/dl698/security_encoder.c
     ${BLADE_ROOT}/application/adapters/dl645/fr_645_matcher.c
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_matcher.c
+    ${BLADE_ROOT}/application/adapters/dl698/fr_698_pack.c
     ${BLADE_ROOT}/application/ports/platform.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})

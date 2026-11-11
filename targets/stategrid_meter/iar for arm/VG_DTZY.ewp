@@ -2229,6 +2229,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_frame.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_pack.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_matcher.c</name>
             </file>
             <file>

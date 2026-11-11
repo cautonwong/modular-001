@@ -489,6 +489,9 @@ Cross-cutting:
 - [x] Unit 12at: protocol matcher host tests. Extracted `fr_645_matcher` and
       `fr_698_matcher`, added valid-frame tests plus bad 645 checksum and bad
       698 HCS cases. 191/191 compile and link, 52/52 host tests.
+- [x] Unit 12au: 698 frame packing tests. Extracted `fr_698_pack`, added
+      host coverage for the frame header, APDU payload and tail. 192/192
+      compile and link, 53/53 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
