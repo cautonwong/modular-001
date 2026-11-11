@@ -33,6 +33,16 @@ void nd_axdr_put_u16(nd_axdr_writer_t *writer, uint16_t value)
     }
 }
 
+void nd_axdr_put_u32(nd_axdr_writer_t *writer, uint32_t value)
+{
+    if (reserve(writer, 4)) {
+        writer->buf[writer->len++] = (uint8_t)(value >> 24);
+        writer->buf[writer->len++] = (uint8_t)(value >> 16);
+        writer->buf[writer->len++] = (uint8_t)(value >> 8);
+        writer->buf[writer->len++] = (uint8_t)value;
+    }
+}
+
 void nd_axdr_put_i16(nd_axdr_writer_t *writer, int16_t value)
 {
     nd_axdr_put_u16(writer, (uint16_t)value);
@@ -88,6 +98,19 @@ uint16_t nd_axdr_get_u16(nd_axdr_reader_t *reader)
     uint16_t value = (uint16_t)((uint16_t)reader->buf[reader->pos] << 8);
     value |= reader->buf[reader->pos + 1];
     reader->pos += 2;
+    return value;
+}
+
+uint32_t nd_axdr_get_u32(nd_axdr_reader_t *reader)
+{
+    if (!take(reader, 4)) {
+        return 0;
+    }
+    uint32_t value = (uint32_t)reader->buf[reader->pos] << 24;
+    value |= (uint32_t)reader->buf[reader->pos + 1] << 16;
+    value |= (uint32_t)reader->buf[reader->pos + 2] << 8;
+    value |= reader->buf[reader->pos + 3];
+    reader->pos += 4;
     return value;
 }
 

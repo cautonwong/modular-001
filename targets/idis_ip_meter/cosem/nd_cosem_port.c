@@ -1,6 +1,7 @@
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 
 int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
@@ -12,6 +13,9 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_CLOCK:
         return nd_ic_clock_get(ctx, client_sap, ln, attribute_id, selector,
                                out);
+    case ND_IC_REGISTER:
+        return nd_ic_register_get(ctx, client_sap, ln, attribute_id, selector,
+                                  out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }

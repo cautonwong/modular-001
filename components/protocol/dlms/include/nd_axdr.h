@@ -49,6 +49,7 @@ typedef struct {
 void nd_axdr_writer_init(nd_axdr_writer_t *writer, uint8_t *buf, size_t cap);
 void nd_axdr_put_u8(nd_axdr_writer_t *writer, uint8_t value);
 void nd_axdr_put_u16(nd_axdr_writer_t *writer, uint16_t value);
+void nd_axdr_put_u32(nd_axdr_writer_t *writer, uint32_t value);
 void nd_axdr_put_i16(nd_axdr_writer_t *writer, int16_t value);
 void nd_axdr_put_octets(nd_axdr_writer_t *writer, const uint8_t *data,
                         size_t length);
@@ -58,6 +59,7 @@ void nd_axdr_reader_init(nd_axdr_reader_t *reader, const uint8_t *buf,
                          size_t length);
 uint8_t nd_axdr_get_u8(nd_axdr_reader_t *reader);
 uint16_t nd_axdr_get_u16(nd_axdr_reader_t *reader);
+uint32_t nd_axdr_get_u32(nd_axdr_reader_t *reader);
 int16_t nd_axdr_get_i16(nd_axdr_reader_t *reader);
 void nd_axdr_get_octets(nd_axdr_reader_t *reader, uint8_t *out, size_t length);
 size_t nd_axdr_remaining(const nd_axdr_reader_t *reader);

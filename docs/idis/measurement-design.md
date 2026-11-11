@@ -94,8 +94,22 @@ scalers 用 IDIS 对象模型的 `scaler_unit`，不要在每个类里重复换�
 5. 测量值更新周期和缓存一致性。
 6. 瞬时量的 scaler 是否按对象固定，还是按测量芯片动态。
 
-## 8. 下一步
+## 8. 当前原型
 
-1. 在 target 实现 fake measurement port。
-2. 写 `nd_ic_register.c` 的电压/电流/功率分支。
+`targets/idis_ip_meter/cosem/classes/nd_ic_register.c` 已实现电压 L1：
+
+- attr 2 返回 `double-long-unsigned` 值。
+- attr 3 返回 scaler/unit 两个字节。
+- `tests/unit/test_idis_register.c` 用 fake measurement port 验证 2300 -> 0x000008FC，scaler -1，unit 0x1B。
+
+限制：
+
+1. scaler_unit 还是原始两字节，没有 A-XDR structure tag。阶段 1 补 tag。
+2. 只实现电压 L1，电流/功率/105 三相未接。
+3. port ctx 还是单一指针，后续需要 target 对象容器。
+
+## 9. 下一步
+
+1. 给 scaler_unit 加 A-XDR structure 编码。
+2. 扩展 register 类到电流、功率、功率因数、频率。
 3. 等 105 硬件确认后补三相 adapter。

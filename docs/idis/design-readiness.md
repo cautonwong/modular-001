@@ -18,6 +18,7 @@
 | DLMS association/security 原型 | `nd_dlms_assoc.c`、`nd_dlms_security.c`、`nd_dlms_apdu.c`、`dlms-assoc-design.md` | 状态机、AARQ/AARE 标准向量、SAP、重放，14 个测试通过 |
 | Alarm state 原型 | `nd_alarm_state.c`、`nd_idis_event_map.c`、`alarm-state-design.md` | 52 位/57 事件码、filter、clear，4 个测试通过 |
 | Measurement 设计 | `measurement-design.md` | 数据形状、legacy 换算、104/105 OBIS 映射 |
+| Measurement 原型 | `nd_ic_register.c`、`nd_axdr` u32 | 电压 L1 value/scaler，2 个测试通过 |
 
 ## 2. 待完成
 
