@@ -248,6 +248,7 @@ infra 实现这些端口。target 在组合根里注入。
 90. 698 SET/ACTION 请求解析测试：`fr_698_set.c` 纳入主机测试，覆盖单个 OAD、SET 列表、ACTION 列表的选择器和值长度、未知 choice。62/62 主机测试通过。
 91. 698 客户端转发测试：`fr_698_client.c` 纳入主机测试，覆盖 DIR=0 请求帧丢弃、分帧帧忽略、响应帧经 `forward` 回调和无回调时排空 payload。63/63 主机测试通过。
 92. 645 密码校验测试：抽出 `fr_645_password.c`，`Password_Check` 改为调用 `fr_645_password_matches`。主机测试覆盖忽略首字节、后三字节匹配和失配。64/64 主机测试通过，197/197 编译链接通过。
+93. 落位清理：删除未进入任何工程的 `targets/stategrid_meter/apps/legacy/app_698_server/stub.c`，以及 `domain/events/legacy/gs_record.h` 中已无定义的 `event_duration_pro` 原型。事件和冻结的 legacy 实现全部留在 `targets/stategrid_meter/{events,freeze}/legacy`，domain 侧只保留接口头。64/64 主机测试通过，197/197 编译链接通过。
 
 ## 7. 未完成与下一步
 
@@ -259,6 +260,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
+7. 下阶段局部重构清单（当前阶段只落位，不搬这些规则）：事件侧的开关错误保持分支、MAC 200 次/天挂起、编程对象列表 10 条上限与首条规则、RTC 默认时间/上电检查/每日快照、上电事件恢复、记录采集 OAD 映射与方案可见性、记录 id 到 OAD 目录；冻结侧的记录空间换算和回滚判定。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。
 
 ## 8. 已知问题与风险
 
