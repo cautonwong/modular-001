@@ -431,6 +431,11 @@ Cross-cutting:
       item, length backfill and bounds checks. `fr_report_frames.c` keeps data
       collection, ESAM tails and cache copies. Four encoder tests. 180/180
       compile and link, 48/48 host tests.
+- [x] Unit 12ah: ESAM MAC enforcement enabled. The verification handler now
+      compares MACs only when both input and output MAC buffers are present and
+      long enough, and passes `enforce_mac = 1` to the result mapper. Plain RN
+      requests without a MAC remain accepted. 180/180 compile and link, 48/48
+      host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
