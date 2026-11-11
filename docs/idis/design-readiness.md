@@ -48,6 +48,7 @@
 | 逻辑链 | `obis_logic_chains.md`、`obis_logic_chains_objects.md` | 362 对象索引 |
 | Domain 扩展点 | `domain_extension_points.md` | 25 个 domain 标签全覆盖 |
 | Domain 缺口 | `domain-preparation.md` | 1979 行按 domain 量化，指出非 domain 标签 |
+| Domain 状态 | `domain-state-models.md` | Calendar、需量、拉闸、时钟、事件日志 |
 | A-XDR 契约 | `axdr-contract.md` | 类型标签、长度、8 组最小向量 |
 | 准备跟踪 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程项 |
 | 架构基线 | `architecture-baseline.md` | 组件、运行模型、状态所有权、持久化 |

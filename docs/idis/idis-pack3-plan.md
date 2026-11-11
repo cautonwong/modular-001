@@ -372,7 +372,7 @@ M-Bus 不是第七个 medium。它是扩展 M，打开 `extensions` 的 M 位，
 
 ### 3.4 现有组件的扩展规则
 
-逐 domain 的现有契约、扩展点、建议接口和开闭原则分类见 `docs/idis/domain_extension_points.md`。本节只给总规则。
+逐 domain 的现有契约、扩展点、建议接口和开闭原则分类见 `docs/idis/domain_extension_points.md`。缺口量化见 `docs/idis/domain-preparation.md`，状态模型见 `docs/idis/domain-state-models.md`。本节只给总规则。
 
 现有 `domain/*` 和 `components/*` 被 698/645 产品使用，IDIS 只做扩展，不改它们的默认行为、结构体大小、持久化布局和协议默认值。优先级：
 
@@ -1975,6 +1975,8 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `docs/idis/obis_logic_chains.csv`
 - `docs/idis/obis_logic_chains_objects.md`
 - `docs/idis/domain_extension_points.md`
+- `docs/idis/domain-preparation.md`
+- `docs/idis/domain-state-models.md`
 - `docs/idis/architecture-baseline.md`
 - `docs/idis/decisions.md`
 - `docs/idis/interface-freeze.md`
