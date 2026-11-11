@@ -1979,6 +1979,7 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `docs/idis/profile-store-design.md`
 - `docs/idis/demand-snapshot-design.md`
 - `docs/idis/dlms-assoc-design.md`
+- `docs/idis/alarm-state-design.md`
 - `docs/idis/script_tables.csv`
 - `docs/idis/script_tables.md`
 - `docs/idis/script_target_check.md`

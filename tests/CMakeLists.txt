@@ -46,6 +46,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_cosem_port.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_clock.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_profile_store.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_alarm_state.c
 )
 target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 
@@ -90,7 +91,7 @@ foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
-    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc")
+    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
     endif()
     add_test(NAME ${name} COMMAND ${name})
