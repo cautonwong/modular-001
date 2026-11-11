@@ -1,0 +1,61 @@
+# IDIS P3 准备跟踪表
+
+状态：2026-11-11。只列准备工作，不列功能实现。
+
+## 1. 待确认问题
+
+| ID | 问题 | 负责角色 | 需要的证据 | 关闭条件 | 状态 |
+|---|---|---|---|---|---|
+| Q1 | ESAM 容量和命令集 | 安全/硬件 | ESAM 数据手册、命令响应样例 | 主密钥、全局密钥、认证密钥、ECDSA 都有位置和命令 | open |
+| Q2 | Cortex-M0 上 AES-GCM/SHA-256/ECDSA 时间和 RAM | 固件 | 目标板 benchmark，记录周期和栈峰值 | 满足关联和报文时延预算 | open |
+| Q3 | HLS GMAC/SHA-256/ECDSA 的密钥派生和 challenge 流程 | 协议/安全 | Green Book 9.2.7.4 逐条对照和测试向量 | pass 3/4 状态机、密钥、错误码确定 | open |
+| Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | open |
+| Q5 | 105 三相硬件和校准 | 硬件 | 板卡、采样前端、校准工装 | 105 目标可编译、可测 | blocked |
+| Q6 | Ethernet/G3/GPRS/M-Bus 模块和栈 | 硬件/平台 | 模块型号、驱动、协议栈许可 | 六个 target 的链路层选定 | blocked |
+| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | open |
+| Q8 | C1 熔丝监督 IC21/IC5 冲突 | 产品/标准 | Hexing/IDIS 书面确认 | OBIS 和类归属唯一 | blocked |
+| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | blocked |
+
+## 2. 契约冻结
+
+| 项 | 负责角色 | 关闭条件 | 状态 |
+|---|---|---|---|
+| `nd_cosem_port.h` | 架构 | `ctx` 容器、错误码、selector 语义确定 | in progress |
+| `nd_axdr.h` | 协议 | 标签、长度、日期时间、错误码补齐 | in progress |
+| `nd_clock_port.h` | 架构 | 时区/DST 归属确定 | open |
+| `nd_measurement_port.h` | 架构 | 105 相量、无功/视在、校准确定 | open |
+| `nd_profile_store.h` | 存储 | slot、容量、迁移、擦除确定 | open |
+| `nd_dlms_security.h` | 安全 | 密钥所有权、GCM 接口、FC 持久化确定 | open |
+| `nd_ip_port.h` | 平台 | endpoint、连接生命周期确定 | open |
+| `nd_mbus.h` | 平台 | wired/wireless 帧、超时、缓冲确定 | open |
+
+## 3. 可行性切片
+
+| 切片 | 目的 | 退出条件 | 状态 |
+|---|---|---|---|
+| A-XDR 标签层 | 证明属性编码可逆 | 第 6 节向量全部通过 | not started |
+| 关联 HLS 状态机 | 证明 GMAC/SHA-256/ECDSA 流程可落地 | 测试向量和错误路径通过 | not started |
+| Profile 掉电恢复 | 证明双 metadata 和 CRC 可恢复 | 断电注入测试通过 | not started |
+| 105 采样适配 | 证明三相数据形状 | 105 目标读到三相值 | blocked |
+| 网络/M-Bus 链路 | 证明 port 抽象够用 | fake 链路 + 真链路各跑通一次 | not started |
+
+## 4. 工程准备
+
+| 项 | 关闭条件 | 状态 |
+|---|---|---|
+| CI 接入 `tools/check-idis-prep.sh` | 每次提交跑测试、manifest、层规则 | open |
+| 目标板编译 | 104 目标可编译、可链接、可烧录 | partial |
+| 内存测量 | `.bss/.data/stack/heap` 有基线 | open |
+| 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
+| 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
+| 一致性测试 | IDIS 测试套件或等价脚本 | blocked |
+
+## 5. 准备完成的判定
+
+1. Q1 到 Q9 有结论或书面阻塞说明。
+2. 前五个头文件 frozen，ABI 记录在 `resource-budget.md`。
+3. 可行性切片有通过/失败证据，不是口头判断。
+4. 104 目标能编译，CI 能跑。
+5. 105、网络、M-Bus 的硬件和标准缺口有明确采购/获取计划。
+
+不满足以上条件，不进入阶段 4 到 9。

@@ -47,6 +47,9 @@
 | 需求追踪 | `obis_members.csv`、`obis_logic_chains.csv` | 362 OBIS、1979 行、0 空链路 |
 | 逻辑链 | `obis_logic_chains.md`、`obis_logic_chains_objects.md` | 362 对象索引 |
 | Domain 扩展点 | `domain_extension_points.md` | 25 个 domain 标签全覆盖 |
+| Domain 缺口 | `domain-preparation.md` | 1979 行按 domain 量化，指出非 domain 标签 |
+| A-XDR 契约 | `axdr-contract.md` | 类型标签、长度、8 组最小向量 |
+| 准备跟踪 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程项 |
 | 架构基线 | `architecture-baseline.md` | 组件、运行模型、状态所有权、持久化 |
 | 决策记录 | `decisions.md` | D1 到 D14 已记录，Q1 到 Q9 待关闭 |
 | 接口冻结 | `interface-freeze.md` | 11 个头文件的状态和冻结顺序 |
@@ -77,6 +80,7 @@
 1. 评审并冻结 `nd_cosem_port.h`、`nd_dlms_server.h`、`nd_dlms_assoc.h`、`nd_dlms_apdu.h`、`nd_dlms_security.h`。
 2. 评审并冻结 `nd_ip_port.h`、`nd_mbus.h`、`nd_clock_port.h`、`nd_measurement_port.h`、`nd_profile_store.h`。
 3. 确认 `nd_axdr` 的 tag 编码，替换当前 skeleton 原始字节。
+4. 确认 domain 语义契约：`measurement`、`event_record`、`capture`、`energy_value`、`activity_calendar`、`disconnect_state`。
 4. 确认 `nd_cosem_result_t` 错误码到 DLMS 错误码的映射。
 
 ### 3.3 可行性 spike

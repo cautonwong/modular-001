@@ -38,6 +38,19 @@
 5. `nd_dlms_assoc.h`、`nd_dlms_apdu.h` 在安全决策后冻结。
 6. `nd_axdr.h` 在 A-XDR tag 实现后冻结。
 
+## 3.1 Domain 契约
+
+| 头文件 | 状态 | 未决问题 |
+|---|---|---|
+| `domain/metering/measurement.h` | draft | 105 相量、无功/视在、校准 |
+| `domain/events/event_record.h` | draft | 事件 kind 枚举、severity、日志 |
+| `domain/freeze/capture.h` | 未建 | capture 类型和值联合 |
+| `domain/metering/energy.h` | existing | 四象限、分相、结算快照 |
+| `domain/tariff/tariff.h` | existing | Activity Calendar 动作和激活 |
+| `domain/load_control/load_control.h` | existing | 语义拉闸状态，不复用 command 位 |
+
+Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、无动态分配、有 host 测试。
+
 ## 4. 冻结检查表
 
 - [ ] 头文件能单独编译。

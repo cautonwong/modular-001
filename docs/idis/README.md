@@ -44,6 +44,12 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `obis_logic_chains.md` | 类级、domain 级和跨 domain 的逻辑链分析 |
 | `domain_extension_points.md` | 每个 domain 的现有契约、扩展点、建议接口和开闭原则分类 |
 | `architecture-baseline.md` | 概要设计：组件、port、运行模型、状态、持久化、测试 |
+| `domain-preparation.md` | domain 缺口量化、语义契约、准备顺序 |
+| `domain_coverage.csv` | 按 domain 聚合的成员、对象、support 和缺口 |
+| `domain_coverage.md` | 同上，可读版本 |
+| `axdr-contract.md` | A-XDR 类型标签、长度和最小向量 |
+| `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程准备的跟踪表 |
+| `security-profile.md` | 安全上下文、密钥所有权、帧计数器、crypto 边界 |
 | `decisions.md` | 设计决策记录和待确认问题 |
 | `interface-freeze.md` | 接口冻结规则、当前状态和顺序 |
 | `resource-budget.md` | 结构体大小、RAM/flash 和持久化预算 |

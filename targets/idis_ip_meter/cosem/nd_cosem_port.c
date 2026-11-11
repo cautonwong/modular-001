@@ -3,19 +3,26 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 
 int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
                       const nd_obis_t *ln, uint8_t attribute_id,
                       const nd_axdr_reader_t *selector,
                       nd_axdr_writer_t *out)
 {
+    nd_idis_objects_t *objects = ctx;
+
+    if (objects == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+
     switch (class_id) {
     case ND_IC_CLOCK:
-        return nd_ic_clock_get(ctx, client_sap, ln, attribute_id, selector,
-                               out);
+        return nd_ic_clock_get(&objects->clock, client_sap, ln, attribute_id,
+                               selector, out);
     case ND_IC_REGISTER:
-        return nd_ic_register_get(ctx, client_sap, ln, attribute_id, selector,
-                                  out);
+        return nd_ic_register_get(&objects->reg, client_sap, ln, attribute_id,
+                                  selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }

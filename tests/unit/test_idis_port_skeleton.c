@@ -4,6 +4,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 void setUp(void) {}
@@ -27,10 +28,10 @@ static int fake_clock_read(void *ctx, nd_dlms_datetime_t *now)
     return 0;
 }
 
-static nd_cosem_port_t make_port(nd_idis_clock_state_t *clock)
+static nd_cosem_port_t make_port(nd_idis_objects_t *objects)
 {
     return (nd_cosem_port_t){
-        .ctx = clock,
+        .ctx = objects,
         .get = nd_cosem_port_get,
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
@@ -40,8 +41,8 @@ static nd_cosem_port_t make_port(nd_idis_clock_state_t *clock)
 static void test_clock_get_writes_twelve_byte_datetime(void)
 {
     nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
-    nd_idis_clock_state_t clock = {.port = &clock_port};
-    nd_cosem_port_t port = make_port(&clock);
+    nd_idis_objects_t objects = {.clock = {.port = &clock_port}};
+    nd_cosem_port_t port = make_port(&objects);
     nd_dlms_server_t server = {.port = &port};
     uint8_t buffer[32] = {0};
     nd_axdr_writer_t out;
@@ -69,12 +70,12 @@ static void test_clock_get_writes_twelve_byte_datetime(void)
 static void test_clock_logical_name_is_six_bytes(void)
 {
     nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
-    nd_idis_clock_state_t clock = {.port = &clock_port};
+    nd_idis_objects_t objects = {.clock = {.port = &clock_port}};
     uint8_t buffer[8] = {0};
     nd_axdr_writer_t out;
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
-    int result = nd_cosem_port_get(&clock, 16, ND_IC_CLOCK, &ND_OBIS_CLOCK, 1,
+    int result = nd_cosem_port_get(&objects, 16, ND_IC_CLOCK, &ND_OBIS_CLOCK, 1,
                                    NULL, &out);
 
     TEST_ASSERT_EQUAL_INT(ND_OK, result);
@@ -90,16 +91,16 @@ static void test_clock_logical_name_is_six_bytes(void)
 static void test_unknown_class_and_attribute_return_dlms_errors(void)
 {
     nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
-    nd_idis_clock_state_t clock = {.port = &clock_port};
+    nd_idis_objects_t objects = {.clock = {.port = &clock_port}};
     uint8_t buffer[8] = {0};
     nd_axdr_writer_t out;
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
-                          nd_cosem_port_get(&clock, 16, 999, &ND_OBIS_CLOCK,
+                          nd_cosem_port_get(&objects, 16, 999, &ND_OBIS_CLOCK,
                                             2, NULL, &out));
     TEST_ASSERT_EQUAL_INT(ND_ERR_ATTRIBUTE_UNDEFINED,
-                          nd_cosem_port_get(&clock, 16, ND_IC_CLOCK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_CLOCK,
                                             &ND_OBIS_CLOCK, 99, NULL, &out));
 }
 

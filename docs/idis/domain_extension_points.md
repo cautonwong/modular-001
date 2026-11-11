@@ -6,6 +6,7 @@
 
 配套：
 
+- `docs/idis/domain-preparation.md`：按 domain 量化的缺口和准备顺序。
 - `docs/idis/obis_logic_chains.md`：逐 OBIS、逐成员的逻辑链。
 - `docs/idis/obis_logic_chains.csv`：1979 行逐成员矩阵。
 - `docs/idis/idis-pack3-plan.md:370`：组件扩展规则。

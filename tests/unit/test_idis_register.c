@@ -4,6 +4,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 void setUp(void) {}
@@ -41,9 +42,9 @@ static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
 static void test_voltage_l1_value_and_scaler(void)
 {
     nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
-    nd_idis_register_state_t state = {.measurement = &measurement};
+    nd_idis_objects_t objects = {.reg = {.measurement = &measurement}};
     nd_cosem_port_t port = {
-        .ctx = &state,
+        .ctx = &objects,
         .get = nd_cosem_port_get,
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
@@ -77,13 +78,13 @@ static void test_phase_and_quantity_mapping(void)
 {
     nd_measurement_port_t measurement = {.ctx = NULL,
                                          .read = fake_measurement};
-    nd_idis_register_state_t state = {.measurement = &measurement};
+    nd_idis_objects_t objects = {.reg = {.measurement = &measurement}};
     uint8_t buffer[4];
     nd_axdr_writer_t out;
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
-                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_VOLTAGE_L2, 2, NULL,
                                             &out));
     TEST_ASSERT_EQUAL_UINT8(0x09, buffer[2]);
@@ -91,7 +92,7 @@ static void test_phase_and_quantity_mapping(void)
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
-                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_CURRENT_L3, 2, NULL,
                                             &out));
     TEST_ASSERT_EQUAL_UINT8(0x01, buffer[2]);
@@ -99,7 +100,7 @@ static void test_phase_and_quantity_mapping(void)
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
-                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_ACTIVE_POWER_IMPORT, 2,
                                             NULL, &out));
     TEST_ASSERT_EQUAL_UINT8(0x13, buffer[2]);
@@ -109,14 +110,14 @@ static void test_phase_and_quantity_mapping(void)
 static void test_unknown_register_is_rejected(void)
 {
     nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
-    nd_idis_register_state_t state = {.measurement = &measurement};
+    nd_idis_objects_t objects = {.reg = {.measurement = &measurement}};
     nd_obis_t unknown = {1, 0, 99, 7, 0, 255};
     uint8_t buffer[4];
     nd_axdr_writer_t out;
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
-                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &unknown, 2, NULL, &out));
 }
 
