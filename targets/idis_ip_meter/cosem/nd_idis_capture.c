@@ -108,12 +108,12 @@ int nd_idis_capture_read(const nd_capture_object_t *capture,
             || nd_axdr_get_tag(&reader) != ND_AXDR_INTEGER) {
             return -1;
         }
-        value->type = ND_CAPTURE_SCALER_UNIT;
-        value->value.scaler_unit.scaler = (int8_t)nd_axdr_get_u8(&reader);
+        value->type = ND_CAPTURE_MEASUREMENT;
+        value->value.measurement.scaler = (int8_t)nd_axdr_get_u8(&reader);
         if (nd_axdr_get_tag(&reader) != ND_AXDR_ENUM) {
             return -1;
         }
-        value->value.scaler_unit.unit = nd_axdr_get_u8(&reader);
+        value->value.measurement.unit = nd_axdr_get_u8(&reader);
         return nd_axdr_reader_ok(&reader) ? 0 : -1;
     }
     if (capture->class_id == ND_IC_DATA && capture->attribute_id == 2) {
@@ -161,12 +161,12 @@ int nd_idis_capture_write(const nd_capture_object_t *capture,
         return 0;
     }
     if (capture->class_id == ND_IC_REGISTER && capture->attribute_id == 3
-        && value->type == ND_CAPTURE_SCALER_UNIT) {
+        && value->type == ND_CAPTURE_MEASUREMENT) {
         nd_axdr_put_structure_header(out, 2);
         nd_axdr_put_tag(out, ND_AXDR_INTEGER);
-        nd_axdr_put_u8(out, (uint8_t)value->value.scaler_unit.scaler);
+        nd_axdr_put_u8(out, (uint8_t)value->value.measurement.scaler);
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, value->value.scaler_unit.unit);
+        nd_axdr_put_u8(out, value->value.measurement.unit);
         return 0;
     }
     if (capture->class_id == ND_IC_DATA && capture->attribute_id == 2
@@ -180,11 +180,11 @@ int nd_idis_capture_write(const nd_capture_object_t *capture,
         }
         return 0;
     }
-    if (value->type == ND_CAPTURE_OCTETS) {
+    if (value->type == ND_CAPTURE_BYTES) {
         nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
-        nd_axdr_put_length(out, value->value.octets.len);
-        nd_axdr_put_octets(out, value->value.octets.data,
-                           value->value.octets.len);
+        nd_axdr_put_length(out, value->value.bytes.len);
+        nd_axdr_put_octets(out, value->value.bytes.data,
+                           value->value.bytes.len);
         return 0;
     }
     return -1;

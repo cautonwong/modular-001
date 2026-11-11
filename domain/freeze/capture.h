@@ -5,25 +5,18 @@
 
 #include "domain/common/clock_value.h"
 
-#define ND_CAPTURE_OCTETS_MAX 16
+#define ND_CAPTURE_BYTES_MAX 16
 
 typedef enum {
     ND_CAPTURE_NONE = 0,
     ND_CAPTURE_SIGNED,
     ND_CAPTURE_UNSIGNED,
     ND_CAPTURE_CLOCK,
-    ND_CAPTURE_SCALER_UNIT,
-    ND_CAPTURE_OCTETS,
-    ND_CAPTURE_STRUCTURE,
-    ND_CAPTURE_ARRAY
+    ND_CAPTURE_MEASUREMENT,
+    ND_CAPTURE_BYTES
 } nd_capture_type_t;
 
 typedef struct nd_capture_value nd_capture_value_t;
-
-typedef struct {
-    uint8_t count;
-    const nd_capture_value_t *items;
-} nd_capture_list_t;
 
 /*
  * One captured value, in capture-object order. The target fills the variant;
@@ -39,12 +32,11 @@ struct nd_capture_value {
         struct {
             int8_t scaler;
             uint8_t unit;
-        } scaler_unit;
+        } measurement;
         struct {
             uint8_t len;
-            uint8_t data[ND_CAPTURE_OCTETS_MAX];
-        } octets;
-        nd_capture_list_t list;
+            uint8_t data[ND_CAPTURE_BYTES_MAX];
+        } bytes;
     } value;
 };
 

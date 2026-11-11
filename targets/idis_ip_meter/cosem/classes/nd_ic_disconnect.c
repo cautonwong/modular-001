@@ -10,6 +10,20 @@ typedef struct {
     nd_disconnect_snapshot_t snapshot;
 } nd_idis_disconnect_record_t;
 
+static uint8_t wire_state(nd_disconnect_state_t state)
+{
+    switch (state) {
+    case ND_DISCONNECT_DISCONNECTED:
+        return 0;
+    case ND_DISCONNECT_CONNECTED:
+        return 1;
+    case ND_DISCONNECT_READY_FOR_RECONNECTION:
+        return 2;
+    default:
+        return 0;
+    }
+}
+
 static void read_now(nd_idis_objects_t *objects, nd_datetime_t *now)
 {
     *now = (nd_datetime_t){0};
@@ -50,7 +64,7 @@ int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 3:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, objects->disconnect.control_state);
+        nd_axdr_put_u8(out, wire_state(objects->disconnect.control_state));
         break;
     case 4:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
