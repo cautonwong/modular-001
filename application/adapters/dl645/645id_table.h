@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include "application/adapters/dl645/fr_645_addr.h"
 struct instance_t;
 struct context_645_t;
 
@@ -150,10 +151,7 @@ extern signed char chg_baut(struct instance_t* instance, uint8_t* p_rx, struct c
 extern signed char CommRemoteCtl_Process(struct instance_t* instance,  uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx,  uint16_t RemotCtrResult);
 extern int upgrade_file_handle(struct instance_t* instance, uint8_t *data, uint16_t len, uint8_t *data_tx, uint8_t *tx_len);
 extern signed char ft_adj_get_meter(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);
-extern unsigned char Addr_9_9( unsigned char* Addr );
 extern unsigned long GetTotalSec( unsigned char* Addr );
-extern unsigned char Addr_A_A( unsigned char* Addr ) ;
-extern unsigned char Cmp_MeterAddr( struct instance_t* instance, unsigned char* Addr, unsigned char mode );
 extern unsigned char ChangeTime_Format_Check( unsigned char* Addr );
 extern unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr );
 extern signed char ctl_freeze(struct instance_t* instance, uint8_t chl, uint8_t* p_rx);

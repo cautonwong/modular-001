@@ -15,6 +15,7 @@
 #include "application/adapters/dl645/fr_645_matcher.h"
 #include "application/adapters/dl645/fr_645_pack.h"
 #include "application/adapters/dl645/fr_645_data.h"
+#include "application/adapters/dl645/fr_645_addr.h"
 #include "application/apps/resource_access.h"
 struct instance_t;
 struct pipeline_t;
@@ -482,50 +483,6 @@ int fr_pack_645_check(struct instance_t* instance, struct pipeline_t* pipeline, 
     return nd_fr645_mbase_valid(instance) ? 1 : -1;
 }
 
-unsigned char Addr_9_9( unsigned char* Addr )
-{
-	unsigned char i;
-
-	for( i=0;i<6;i++ )
-	{
-		if( *(Addr+i) != 0x99 ) return 1;
-	}
-
-	return 0;
-}
-
-unsigned char Addr_A_A( unsigned char* Addr )
-{
-	unsigned char i;
-
-	for( i=0;i<6;i++ )
-	{
-		if( *(Addr+i) != 0xAA ) return 1;
-	}
-	return 0;
-}
-
-unsigned char Cmp_MeterAddr( struct instance_t* instance, unsigned char* Addr, unsigned char mode )
-{
-	unsigned char i;
-
-    if( mode == 1 )
-	{
-		for( i=0;i<6;i++ )
-		{
-	    	if( *(Addr+5-i) == 0xAA )
-	    		*(Addr+5-i) = nd_fr645_tsa(instance)[5-i];
-			else
-				break;
-		}
-	}
-	if( memcmp( Addr, nd_fr645_tsa(instance), 6 ) == 0 )
-	{
-		return 0;
-	}
-	else
-		return 1;
-}
 
 
 unsigned char Password_Check(struct instance_t* instance, unsigned char* Pass )
@@ -773,15 +730,15 @@ uint32_t ID=0;
 
      memcpy(buffer, apdu_rx + 1, 6);
     //地址信息
-    if(( Cmp_MeterAddr( instance, buffer , 0 ) == 0 ))
+    if(( fr_645_addr_match(buffer, nd_fr645_tsa(instance), 0) == 0 ))
     {
         ctx->SA = SA_TYPE_SINGLE645;  //实际地址
     }
-    else if(( Cmp_MeterAddr( instance, buffer , 1 ) == 0 ))
+    else if(( fr_645_addr_match(buffer, nd_fr645_tsa(instance), 1) == 0 ))
     {
         ctx->SA = SA_TYPE_GENERAL645;  //通配
     }
-    else if((Addr_9_9( buffer ) == 0))
+    else if((fr_645_addr_all(buffer, 0x99) == 0))
     {
         ctx->SA = SA_TYPE_BROADECAST645;  //  99 广播
     }
@@ -809,7 +766,7 @@ uint32_t ID=0;
             ERRBYTE = Broadcast_timeadj(instance, ctx->channel, apdu_rx);//无需应答
             break;
         case 0x11:  //读数据
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 1 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
             {
                 ERRBYTE = Comm_Read(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
             }
@@ -817,7 +774,7 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0x12: //后续帧
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 0 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
                 if(__fr_segment_tx_645_handle(instance, pipeline, mesg))
                 {
@@ -828,7 +785,7 @@ uint32_t ID=0;
             return 0;
             break;
         case 0x13://读地址
-            if((Addr_A_A( (unsigned char*)&apdu_rx[1] ) == 0) && (apdu_rx[9] == 0))
+            if((fr_645_addr_all( (unsigned char*)&apdu_rx[1], 0xAA ) == 0) && (apdu_rx[9] == 0))
             {
                 memcpy(ctx->apdu_tx, nd_fr645_tsa(instance), 6);
                 tx_len = 6;
@@ -840,7 +797,7 @@ uint32_t ID=0;
         case 0x14:  //写数据
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10 + 4, 4);//拷贝密码
             memcpy((unsigned char*)nd_fr645_handler_code(instance), apdu_rx + 10 + 4 + 4, 4);
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 0 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
                 ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
                 if(ERRBYTE == 0)
@@ -854,7 +811,7 @@ uint32_t ID=0;
                     *ctx->apdu_tx = ERRBYTE;
                 }
             }
-            else if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 1 ) == 0 )   //支持全A进厂内
+            else if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )   //支持全A进厂内
             {
 
                 if(ID == 0xA8000100)
@@ -903,7 +860,7 @@ uint32_t ID=0;
             ERRBYTE = MulPort_set(instance, ctx->channel, apdu_rx);
             break;
         case 0x1F:  //飞腾扩展
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 0 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
                 ERRBYTE = Comm_Other(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len);
             }
@@ -911,7 +868,7 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0xfa:
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 0 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
                 ERRBYTE = upgrade_file_handle(instance, apdu_rx+11,  ctx->apdu_rx_len, ctx->apdu_tx, (uint8_t*)&tx_len);
             }
@@ -919,7 +876,7 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0x60:  //ft校表读命令
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 1 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
             {
                 ERRBYTE = ft_adj_get_meter(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len);
             }
@@ -928,7 +885,7 @@ uint32_t ID=0;
             break;
             break;
         case 0x61:  //ft校表写命令
-            if( Cmp_MeterAddr( instance, (unsigned char*)&apdu_rx[1], 1 ) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
             {
                 ERRBYTE = ft_adj_set_meter(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len);
             }
