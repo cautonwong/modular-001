@@ -2232,6 +2232,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_gatekeeper.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_tx.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_action.c</name>
             </file>
             <file>

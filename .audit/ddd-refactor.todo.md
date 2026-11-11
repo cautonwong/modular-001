@@ -462,6 +462,10 @@ Cross-cutting:
       `fr_698_gatekeeper.c` owns service checks, context reset and server/client
       gatekeepers. `fr_698.c` is down to send handling and the two entries.
       186/186 compile and link, 50/50 host tests.
+- [x] Unit 12ao: transmit state split. `fr_698_tx.c` owns send segmentation,
+      connection parameter selection, frame packing calls and the transmit
+      entry. `fr_698.c` keeps only the receive entry. 187/187 compile and link,
+      50/50 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
