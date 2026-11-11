@@ -80,6 +80,20 @@ def target_layer(include):
 def main():
     errors = []
     components = discover()
+    owned_components = [
+        (os.path.join(ROOT, path), component)
+        for component in components
+        for path in component.get("paths", [])
+    ]
+
+    def component_for(path):
+        match = None
+        for owned, component in owned_components:
+            if path == owned or path.startswith(owned + os.sep):
+                if match is None or len(owned) > len(match[0]):
+                    match = (owned, component)
+        return match[1] if match else None
+
     names = {}
     for component in components:
         rel = os.path.relpath(component["_file"], ROOT)
@@ -121,12 +135,26 @@ def main():
                                 continue
                             include = match.group(1)
                             target = target_layer(include)
-                            if target is None or target == layer:
-                                continue
-                            if target in FORBIDDEN.get(layer, set()):
+                            if target is not None and target != layer:
+                                if target in FORBIDDEN.get(layer, set()):
+                                    errors.append(
+                                        f"{rel_source}:{number}: {layer} component "
+                                        f"may not include {include} ({target})"
+                                    )
+                            dependency = None
+                            for candidate in (include, os.path.normpath(
+                                    os.path.join(dirpath, include))):
+                                dependency = component_for(candidate)
+                                if dependency is not None:
+                                    break
+                            if (dependency is not None
+                                    and dependency is not component
+                                    and dependency.get("name") not in component.get(
+                                        "dependencies", [])):
                                 errors.append(
-                                    f"{rel_source}:{number}: {layer} component "
-                                    f"may not include {include} ({target})"
+                                    f"{rel_source}:{number}: undeclared component "
+                                    f"dependency {dependency.get('name')} "
+                                    f"for {include}"
                                 )
 
     for component in components:
