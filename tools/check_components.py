@@ -135,6 +135,24 @@ def main():
             if dependency not in names:
                 errors.append(f"{rel}: unknown dependency {dependency}")
 
+    owned_roots = [
+        os.path.join(ROOT, path)
+        for component in components
+        for path in component.get("paths", [])
+    ]
+    for base in COMPONENT_ROOTS:
+        for dirpath, _dirs, files in os.walk(os.path.join(ROOT, base)):
+            for filename in files:
+                if not SOURCE.search(filename):
+                    continue
+                source = os.path.join(dirpath, filename)
+                if not any(
+                    source == owned or source.startswith(owned + os.sep)
+                    for owned in owned_roots
+                ):
+                    rel_source = os.path.relpath(source, ROOT)
+                    errors.append(f"{rel_source}: source is not owned by any component")
+
     # Product descriptors may only select components that exist.
     products_root = os.path.join(ROOT, "products")
     if os.path.isdir(products_root):

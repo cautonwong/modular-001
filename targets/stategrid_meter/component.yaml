@@ -1,0 +1,7 @@
+name: target.stategrid_meter
+version: 0.1.0
+layer: product
+paths: [targets/stategrid_meter]
+exclude: [targets/stategrid_meter/adapters, targets/stategrid_meter/apps, targets/stategrid_meter/board, targets/stategrid_meter/build, targets/stategrid_meter/display, targets/stategrid_meter/events, targets/stategrid_meter/freeze, targets/stategrid_meter/iar for arm, targets/stategrid_meter/iar for arm-boot, targets/stategrid_meter/load_control, targets/stategrid_meter/mapper_645, targets/stategrid_meter/mapper_698, targets/stategrid_meter/metering, targets/stategrid_meter/persistence, targets/stategrid_meter/rtos, targets/stategrid_meter/security, targets/stategrid_meter/soc, targets/stategrid_meter/tariff, targets/stategrid_meter/tools, targets/stategrid_meter/upgrade]
+dependencies: []
+legacy: false

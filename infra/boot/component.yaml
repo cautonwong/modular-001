@@ -1,0 +1,6 @@
+name: infra.boot
+version: 0.1.0
+layer: infra
+paths: [infra/boot]
+dependencies: []
+legacy: true
