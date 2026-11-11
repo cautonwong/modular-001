@@ -495,6 +495,10 @@ Cross-cutting:
 - [x] Unit 12av: 645 frame packing tests. Extracted `fr_645_pack`, added
       host coverage for the address/control/length/checksum/tail and APDU
       scrambling. 193/193 compile and link, 54/54 host tests.
+- [x] Unit 12aw: AXDR codec tests. Extracted `axdr_decode`, `axdr_len_encode`
+      and `axdr_get_len` into `fr_axdr_codec`, with host tests for length forms,
+      encode boundaries and TLV sizes. 194/194 compile and link, 55/55 host
+      tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

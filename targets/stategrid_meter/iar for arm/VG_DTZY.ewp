@@ -2298,6 +2298,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_axdr.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_axdr_codec.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_report.c</name>
             </file>
             <file>
