@@ -10,6 +10,7 @@ cmake --build "${build}"
 ctest --test-dir "${build}" --output-on-failure
 
 python3 "${root}/tools/legacy_baseline.py"
+python3 "${root}/tools/check-firmware-link.py"
 "${root}/tools/check-arm.sh"
 python3 "${root}/tools/check_layers.py"
 python3 "${root}/tools/check_components.py"
