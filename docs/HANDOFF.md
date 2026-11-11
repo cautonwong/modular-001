@@ -264,6 +264,7 @@ infra 实现这些端口。target 在组合根里注入。
 106. 计量端口不透明化：`metering_energy_port.h` 只暴露 `nd_energy_ledger_t`，不再出现 `instance_t` 或 `mbase_control_block_t`；target 适配器提供 `metering_energy_ledger_from_instance/from_mbase`，legacy 调用点只负责换句柄。新增 `tools/check_instance_boundary.py`，禁止 domain/application include `kernel/instance.h`、`legacy_control_block.h` 或定义这两个布局。72/72 主机测试、205/205 编译链接、ARM/layers/components 通过。
 107. 产品清单闭环：`check_components.py` 增加产品依赖闭包检查，五个 `product.yaml` 补齐缺失组件；新增 `tools/product_manifest.py`，按 product.yaml 解析组件闭包并生成确定性的 CMake 源清单。宿主构建新增 `products_check` 目标，每次构建校验产品清单。51 个组件清单，产品闭包检查通过。
 108. target 兜底组件拆分：`targets/stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项；18 个子目录各自建立 `target.stategrid_meter.<dir>` legacy 清单。组件清单从 33 增至 51，所有源文件仍有归属。
+109. 持续集成：新增 `tools/ci.sh`，一次跑宿主构建和测试、旧工程编译链接基线、ARM/layer/component/instance/platform 边界以及产品闭包检查；新增 `.github/workflows/ci.yml` 在 Ubuntu 上安装 `cmake`、`ninja`、`gcc-arm-none-eabi` 后执行同一脚本。本地脚本全绿。
 
 ## 7. 未完成与下一步
 

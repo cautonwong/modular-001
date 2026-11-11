@@ -128,10 +128,11 @@
 - 把现场报文做成主机回归样本，覆盖正常、异常、边界长度。
 - 样本进入 `tests/`，不只依赖单元构造。
 
-### P3.3 持续集成
+### P3.3 持续集成（已完成）
 
-- `ctest`、`legacy_baseline`、`check-arm`、`check-layers`、`check-components`、`check_platform_boundary` 全部接入 CI。
-- 失败时保留编译日志和探针输出。
+- `tools/ci.sh` 串起 `ctest`、`legacy_baseline`、`check-arm`、`check-layers`、`check-components`、`check_instance_boundary`、`check_platform_boundary` 和产品闭包检查。
+- `.github/workflows/ci.yml` 在 Ubuntu 上安装工具链后执行同一脚本。
+- 失败时保留构建日志和命令输出。
 
 ### P3.4 固件链接
 
