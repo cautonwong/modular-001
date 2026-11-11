@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Compile domain and application for Cortex-M0 to keep them free of host libc.
-# Domain stays strict. Legacy adapters use permissive syntax-only flags.
+# Domain stays strict. Legacy adapters suppress only selected legacy warnings.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -I"$root" -I"$root/nidavellir/include")
-adapter_flags=("${flags[@]}" -w -fpermissive -include stdint.h -include string.h -I"$root/domain/events/legacy" -I"$root/application/adapters/dl645" -I"$root/application/adapters/dl698")
+adapter_flags=("${flags[@]}" -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-sign-compare -Wno-missing-braces -Wno-implicit-function-declaration -Wno-unused-function -Wno-type-limits -Wno-tautological-compare -I"$root/domain/events/legacy" -I"$root/application/adapters/dl645" -I"$root/application/adapters/dl698")
 skipped=(
 )
 
@@ -36,5 +36,5 @@ while IFS= read -r -d '' header; do
     fi
 done < <(find "$root/domain" "$root/application" -name '*.h' -print0 2>/dev/null)
 
-echo "strict domain headers; legacy adapters compiled with permissive flags"
+echo "strict domain; legacy adapters compiled with selected warning suppressions"
 exit "$status"
