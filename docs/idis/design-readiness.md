@@ -73,7 +73,7 @@
 | Host 备份 | `infra/memory/file_store.c`、`targets/host/host_main.c` | `--backup-files DIR` 持久化 EEPROM/flash，重启读回 |
 | Domain 逻辑 | `energy_set.c`、`demand_history.c`、`event_log.c`、`profile_status.c`、`activity_calendar.c`、`disconnect.c` | 电能集合/需量历史/事件日志/状态位/日历激活/拉闸状态机 |
 | IDIS 纵向切片 | `nd_idis_profile.c`、`nd_idis_profiles.c`、`nd_ic_profile_generic.c`、`nd_ic_data.c`、`nd_idis_event.c`、`nd_idis_capture.c` | 多 profile、Green Book selective access、null-data/status/delta、domain snapshot capture、event -> alarm/log |
-| Target 映射 | `nd_ic_register.c`、`nd_ic_demand.c`、`nd_ic_extended_register.c`、`nd_ic_disconnect.c`、`nd_ic_calendar.c` | 电能 IC3、需量 IC5、最大需量 IC4、拉闸 IC70、日历 IC20 |
+| Target 映射 | `nd_ic_register.c`、`nd_ic_demand.c`、`nd_ic_extended_register.c`、`nd_ic_disconnect.c`、`nd_ic_calendar.c` | 电能 IC3、需量 IC5、最大需量 IC4（更新+持久化）、拉闸 IC70、日历 IC20 |
 | IDIS host | `targets/host/idis_host_main.c` | `--backup-files` 持久化 3 个 profile、事件日志/状态、需量、拉闸，重启读回 |
 
 ## 3. 仍需完成的准备

@@ -84,6 +84,7 @@ static void test_demand_reset_and_next_period(void)
                                                &ND_OBIS_DEMAND_ACTIVE_IMPORT, 2,
                                                NULL, NULL));
     TEST_ASSERT_EQUAL_UINT32(7, objects.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(7, objects.max_demand[0].value);
 }
 
 

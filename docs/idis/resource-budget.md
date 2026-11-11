@@ -29,6 +29,7 @@
 | `nd_event_log_t` | 412 B |
 | `nd_idis_objects_t` | 11392 B |
 | `nd_idis_demand_state_t` | 44 B |
+| `nd_idis_extended_state_t` | 16 B |
 | `nd_capture_value_t` | 32 B |
 | `nd_capture_snapshot_t` | 24 B |
 

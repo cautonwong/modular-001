@@ -1,6 +1,8 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_demand.h"
 
 #include "domain/common/calendar.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 #define ND_IDIS_DEMAND_MAGIC 0x44454D31u
@@ -26,14 +28,15 @@ static void put_datetime_octets(nd_axdr_writer_t *out,
     nd_axdr_put_octets(out, buffer, sizeof(buffer));
 }
 
-static nd_idis_demand_state_t *demand_state(void *ctx, const nd_obis_t *ln)
+static nd_idis_demand_state_t *demand_state(nd_idis_objects_t *objects,
+                                            const nd_obis_t *ln)
 {
-    if (ctx == NULL || ln == NULL || ln->a != 1 || ln->b != 0 || ln->d != 4
+    if (objects == NULL || ln == NULL || ln->a != 1 || ln->b != 0 || ln->d != 4
         || ln->e != 0 || ln->f != 255 || ln->c < 1
         || ln->c > ND_IDIS_DEMAND_MAX) {
         return NULL;
     }
-    return &((nd_idis_demand_state_t *)ctx)[ln->c - 1];
+    return &objects->demand[ln->c - 1];
 }
 
 int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
@@ -97,7 +100,8 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                         uint8_t method_id, nd_axdr_reader_t *in,
                         nd_axdr_writer_t *out)
 {
-    nd_idis_demand_state_t *state = demand_state(ctx, ln);
+    nd_idis_objects_t *objects = ctx;
+    nd_idis_demand_state_t *state = demand_state(objects, ln);
     (void)client_sap;
     (void)in;
     (void)out;
@@ -116,6 +120,9 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                                       &capture, &start, 0) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
+        (void)nd_idis_extended_update(objects->max_demand, 1, 0,
+                                      state->history.last_value,
+                                      state->history.status, &capture);
         state->current.current_value = 0;
         state->current.current_fee_value = 0;
         return ND_OK;

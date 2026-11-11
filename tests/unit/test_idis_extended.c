@@ -1,4 +1,5 @@
 #include "unity.h"
+#include "infra/memory/byte_store.h"
 
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -69,10 +70,52 @@ static void test_last_max_demand_index(void)
                                      | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
+
+static void test_max_demand_update_keeps_maximum(void)
+{
+    nd_idis_extended_state_t states[ND_IDIS_MAX_DEMAND] = {0};
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_extended_update(states, 1, 0, 100, 0,
+                                                     &time));
+    TEST_ASSERT_EQUAL_UINT32(100, states[0].value);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_extended_update(states, 1, 0, 90, 0,
+                                                     &time));
+    TEST_ASSERT_EQUAL_UINT32(100, states[0].value);
+    time.day = 12;
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_extended_update(states, 1, 0, 120, 4,
+                                                     &time));
+    TEST_ASSERT_EQUAL_UINT32(120, states[0].value);
+    TEST_ASSERT_EQUAL_UINT8(4, states[0].status);
+    TEST_ASSERT_EQUAL_UINT8(12, states[0].capture_time.day);
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_extended_update(states, 4, 4, 7, 0,
+                                                     &time));
+    TEST_ASSERT_EQUAL_UINT32(7, states[19].value);
+}
+
+static void test_max_demand_persists(void)
+{
+    static uint8_t memory[1024];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_idis_extended_state_t states[ND_IDIS_MAX_DEMAND] = {0};
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_extended_update(states, 2, 3, 99, 1,
+                                                     &time));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_extended_save(states,
+                                                  nd_byte_store_port(&store), 0));
+    nd_idis_extended_state_t restored[ND_IDIS_MAX_DEMAND] = {0};
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_extended_load(restored,
+                                                  nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT32(99, restored[8].value);
+    TEST_ASSERT_EQUAL_UINT8(1, restored[8].status);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_max_demand_attributes);
     RUN_TEST(test_last_max_demand_index);
+    RUN_TEST(test_max_demand_update_keeps_maximum);
+    RUN_TEST(test_max_demand_persists);
     return UNITY_END();
 }

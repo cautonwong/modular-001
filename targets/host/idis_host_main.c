@@ -18,6 +18,7 @@
 #define EEPROM_EVENT 0u
 #define EEPROM_DEMAND 1024u
 #define EEPROM_DISCONNECT 2048u
+#define EEPROM_MAX_DEMAND 3072u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -156,6 +157,11 @@ int main(int argc, char **argv)
         .last_fee_value = 180,
         .status = 0,
     };
+    objects.max_demand[0] = (nd_idis_extended_state_t){
+        .value = 110,
+        .status = 0,
+        .capture_time = {.year = 2026, .month = 11, .day = 11},
+    };
     nd_disconnect_init(&objects.disconnect, 2, NULL);
     nd_idis_calendar_init(&objects.calendar);
     (void)nd_ic_demand_load(objects.demand, nd_file_store_port(&eeprom),
@@ -163,6 +169,8 @@ int main(int argc, char **argv)
     (void)nd_ic_disconnect_load(&objects.disconnect,
                                 nd_file_store_port(&eeprom),
                                 EEPROM_DISCONNECT);
+    (void)nd_ic_extended_load(objects.max_demand, nd_file_store_port(&eeprom),
+                              EEPROM_MAX_DEMAND);
 
     const nd_capture_object_t billing_captures[] = {
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
@@ -264,7 +272,10 @@ int main(int argc, char **argv)
                              EEPROM_DEMAND) != 0
         || nd_ic_disconnect_save(&objects.disconnect,
                                  nd_file_store_port(&eeprom),
-                                 EEPROM_DISCONNECT) != 0) {
+                                 EEPROM_DISCONNECT) != 0
+        || nd_ic_extended_save(objects.max_demand,
+                               nd_file_store_port(&eeprom),
+                               EEPROM_MAX_DEMAND) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }

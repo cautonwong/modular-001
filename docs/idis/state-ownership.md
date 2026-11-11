@@ -28,6 +28,7 @@
 |---|---|---|---|---|---|---|
 | IDIS 类状态 | `targets/idis_ip_meter/cosem/classes` | 每类一个 `nd_idis_*_state_t` | 进程级 | TBD | 按类 | 协议任务 |
 | 需量历史 | `domain/metering` | `nd_demand_history_t` | 进程级 | 28 B/实例 | EEPROM（4 实例） | 秒任务 |
+| Max demand | target extended register | `nd_idis_extended_state_t` | 进程级 | 16 B/实例，20 实例 | EEPROM | 分钟/冻结任务 |
 | Activity Calendar | `domain/tariff` | `nd_activity_calendar_t` | 进程级 | 128 B | EEPROM | 协议/秒任务 |
 | Special Days | target calendar | `nd_special_day_t[]` | 进程级 | TBD | EEPROM | 协议任务 |
 | Register Activation | target tariff | `nd_register_activation_t` | 进程级 | TBD | EEPROM | 协议任务 |

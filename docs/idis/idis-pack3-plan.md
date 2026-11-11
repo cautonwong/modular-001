@@ -719,7 +719,7 @@ typedef struct {
 |---|---|---|---|---|---|---|
 | 参数区 | 8 KB | `nd_tariff_table_t`、`nd_activity_calendar_t`、`nd_demand_config_t` | product config、IP/Push/脚本参数 | 协议/工装 | EEPROM | CRC + 双副本 |
 | 电能区 | 4 KB | `nd_energy_set_t`、`metering_state_t` | IDIS 电能快照 | 秒任务/冻结 | EEPROM | 双副本 |
-| 需量区 | 2 KB | `nd_demand_history_t` | 4 个 IC5 demand state | 分钟/冻结 | EEPROM | CRC + 双副本 |
+| 需量区 | 2 KB | `nd_demand_history_t` | 4 个 IC5 demand state、20 个 IC4 max demand | 分钟/冻结 | EEPROM | CRC + 双副本 |
 | 告警区 | 4 KB | `nd_alarm_state_t`、`nd_event_log_t`、profile status | 事件日志 ring、计数器、Alarm Descriptor | 事件任务 | EEPROM | 双副本 |
 | 控制区 | 1 KB | `nd_disconnect_snapshot_t` | relay state、function flags | 协议/秒任务 | EEPROM | CRC |
 | 安全区 | 2 KB | `nd_dlms_security_ctx_t` | key store、frame counters | 安全任务 | ESAM 优先，EEPROM 备份 | 双副本 |

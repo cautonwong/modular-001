@@ -2,6 +2,13 @@
 
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
+#define ND_IDIS_EXTENDED_MAGIC 0x45585431u
+
+typedef struct {
+    uint32_t magic;
+    nd_idis_extended_state_t items[ND_IDIS_MAX_DEMAND];
+} nd_idis_extended_record_t;
+
 static void put_datetime(nd_axdr_writer_t *out, const nd_datetime_t *time)
 {
     uint8_t data[12] = {0};
@@ -66,4 +73,53 @@ int nd_ic_extended_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     return nd_axdr_writer_ok(out) ? ND_OK
                                   : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_idis_extended_update(nd_idis_extended_state_t *states, uint8_t group,
+                            uint8_t rate, uint32_t value, uint8_t status,
+                            const nd_datetime_t *capture_time)
+{
+    if (states == NULL || capture_time == NULL || group < 1 || group > 4
+        || rate > 4) {
+        return 0;
+    }
+    nd_idis_extended_state_t *state = &states[(group - 1) * 5 + rate];
+    if (state->capture_time.year != 0 && value <= state->value) {
+        return 0;
+    }
+    state->value = value;
+    state->status = status;
+    state->capture_time = *capture_time;
+    return 1;
+}
+
+int nd_ic_extended_save(const nd_idis_extended_state_t *states,
+                        nd_store_t *store, uint32_t offset)
+{
+    if (states == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_extended_record_t record = {.magic = ND_IDIS_EXTENDED_MAGIC};
+    for (uint8_t index = 0; index < ND_IDIS_MAX_DEMAND; index++) {
+        record.items[index] = states[index];
+    }
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+int nd_ic_extended_load(nd_idis_extended_state_t *states, nd_store_t *store,
+                        uint32_t offset)
+{
+    if (states == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_extended_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_EXTENDED_MAGIC) {
+        return -1;
+    }
+    for (uint8_t index = 0; index < ND_IDIS_MAX_DEMAND; index++) {
+        states[index] = record.items[index];
+    }
+    return 0;
 }

@@ -33,7 +33,7 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_profile_generic_get(&objects->profiles, client_sap, ln,
                                          attribute_id, selector, out);
     case ND_IC_DEMAND_REGISTER:
-        return nd_ic_demand_get(objects->demand, client_sap, ln, attribute_id,
+        return nd_ic_demand_get(objects, client_sap, ln, attribute_id,
                                 selector, out);
     case ND_IC_DISCONNECT_CONTROL:
         return nd_ic_disconnect_get(objects, client_sap, ln, attribute_id,
@@ -81,7 +81,7 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                                             method_id, in, out);
     }
     if (class_id == ND_IC_DEMAND_REGISTER) {
-        return nd_ic_demand_action(objects->demand, client_sap, ln, method_id,
+        return nd_ic_demand_action(objects, client_sap, ln, method_id,
                                    in, out);
     }
     if (class_id == ND_IC_DISCONNECT_CONTROL) {
