@@ -23,6 +23,29 @@ static uint8_t wire_unit(nd_measurement_unit_t unit)
     }
 }
 
+static int average_channel_for(const nd_obis_t *ln)
+{
+    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_VOLTAGE_L1)) {
+        return 0;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_VOLTAGE_L2)) {
+        return 1;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_VOLTAGE_L3)) {
+        return 2;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_CURRENT_L1)) {
+        return 3;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_CURRENT_L2)) {
+        return 4;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_CURRENT_L3)) {
+        return 5;
+    }
+    return -1;
+}
+
 static int measurement_for(const nd_obis_t *ln, nd_measure_quantity_t *quantity,
                            uint8_t *phase)
 {
@@ -69,6 +92,31 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     (void)selector;
     if (state == NULL || ln == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
+    }
+    int average_channel = average_channel_for(ln);
+    if (average_channel >= 0) {
+        if (state->average == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        nd_measurement_value_t value;
+        if (nd_idis_average_get(state->average, (uint8_t)average_channel,
+                                &value) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        if (attribute_id == 2) {
+            nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+            nd_axdr_put_u32(out, (uint32_t)value.value);
+        } else if (attribute_id == 3) {
+            nd_axdr_put_structure_header(out, 2);
+            nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+            nd_axdr_put_u8(out, (uint8_t)value.scaler);
+            nd_axdr_put_tag(out, ND_AXDR_ENUM);
+            nd_axdr_put_u8(out, wire_unit(value.unit));
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+        return nd_axdr_writer_ok(out) ? ND_OK
+                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     nd_idis_energy_map_t map;
     if (nd_idis_energy_map(ln, &map) == 0) {

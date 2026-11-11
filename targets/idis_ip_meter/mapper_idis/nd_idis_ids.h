@@ -34,6 +34,12 @@ static const nd_obis_t ND_OBIS_ACTIVE_ENERGY_NET = {1, 0, 16, 8, 0, 255};
 static const nd_obis_t ND_OBIS_DEMAND_ACTIVE_IMPORT = {1, 0, 1, 4, 0, 255};
 static const nd_obis_t ND_OBIS_DISCONNECT_CONTROL = {0, 0, 96, 3, 10, 255};
 static const nd_obis_t ND_OBIS_ACTIVITY_CALENDAR = {0, 0, 13, 0, 0, 255};
+static const nd_obis_t ND_OBIS_AVERAGE_VOLTAGE_L1 = {1, 0, 32, 24, 0, 255};
+static const nd_obis_t ND_OBIS_AVERAGE_VOLTAGE_L2 = {1, 0, 52, 24, 0, 255};
+static const nd_obis_t ND_OBIS_AVERAGE_VOLTAGE_L3 = {1, 0, 72, 24, 0, 255};
+static const nd_obis_t ND_OBIS_AVERAGE_CURRENT_L1 = {1, 0, 31, 24, 0, 255};
+static const nd_obis_t ND_OBIS_AVERAGE_CURRENT_L2 = {1, 0, 51, 24, 0, 255};
+static const nd_obis_t ND_OBIS_AVERAGE_CURRENT_L3 = {1, 0, 71, 24, 0, 255};
 
 static inline int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)
 {

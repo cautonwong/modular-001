@@ -183,6 +183,35 @@ static void test_energy_register_mapping(void)
                                   | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
+
+static void test_average_voltage_register(void)
+{
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
+    nd_idis_objects_t objects = {0};
+    objects.reg.measurement = &measurement;
+    objects.reg.average = &objects.average;
+    nd_idis_average_init(&objects.average, &measurement);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_average_on_second(&objects.average));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_average_on_second(&objects.average));
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_AVERAGE_VOLTAGE_L1, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT32(2310, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_AVERAGE_VOLTAGE_L1, 3,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(35, buffer[5]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -190,5 +219,6 @@ int main(void)
     RUN_TEST(test_phase_and_quantity_mapping);
     RUN_TEST(test_unknown_register_is_rejected);
     RUN_TEST(test_energy_register_mapping);
+    RUN_TEST(test_average_voltage_register);
     return UNITY_END();
 }

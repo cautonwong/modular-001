@@ -150,11 +150,29 @@ static void test_event_state_persists_log_and_status(void)
                                            ND_PROFILE_STATUS_PDN));
 }
 
+
+static void test_event_raise_ex_keeps_business_fields(void)
+{
+    nd_idis_objects_t objects = {0};
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise_ex(&objects.event, 1, 2, 3,
+                                                    120, -45));
+    const nd_event_record_t *record = nd_event_log_latest(&objects.event.log);
+    TEST_ASSERT_NOT_NULL(record);
+    TEST_ASSERT_EQUAL_UINT8(2, record->source);
+    TEST_ASSERT_EQUAL_UINT8(3, record->severity);
+    TEST_ASSERT_EQUAL_UINT32(120, record->duration_seconds);
+    TEST_ASSERT_EQUAL_INT32(-45, record->value);
+    TEST_ASSERT_EQUAL_UINT8(ND_EVENT_POWER_OFF, record->kind);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_event_log_uses_profile_store);
     RUN_TEST(test_event_raise_updates_object_alarm_and_counter);
     RUN_TEST(test_event_state_persists_log_and_status);
+    RUN_TEST(test_event_raise_ex_keeps_business_fields);
     return UNITY_END();
 }

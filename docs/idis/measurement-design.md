@@ -129,3 +129,22 @@ scalers 用 IDIS 对象模型的 `scaler_unit`，不要在每个类里重复换�
 1. 给 scaler_unit 加 A-XDR structure 编码。
 2. 扩展 register 类到无功/视在功率、总电流、反向功率。
 3. 等 105 硬件确认后补三相 adapter。
+
+## 6. 平均值链路
+
+`domain/metering/measurement_average.h` 提供固定点累加器：
+
+```c
+void nd_measurement_average_init(nd_measurement_average_t *average);
+int nd_measurement_average_add(nd_measurement_average_t *average,
+                               const nd_measurement_value_t *value);
+int nd_measurement_average_value(const nd_measurement_average_t *average,
+                                 nd_measurement_value_t *out);
+```
+
+约定：
+
+- 样本必须同 scaler/unit/phase，否则拒绝。
+- status 按位 OR，保留任一样本异常。
+- 平均值使用整数除法，不引入浮点。
+- target `nd_idis_average.c` 按秒采样 Va/Vb/Vc、Ia/Ib/Ic，IC3 平均量 OBIS `*.24.0.255` 从这里取值。

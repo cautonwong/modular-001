@@ -145,7 +145,9 @@ int main(int argc, char **argv)
     objects.clock.port = &clock_port;
     objects.reg.measurement = &measurement;
     objects.reg.energy = &objects.energy;
+    objects.reg.average = &objects.average;
     nd_energy_set_init(&objects.energy, 2000);
+    nd_idis_average_init(&objects.average, &measurement);
     (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                    1, 4000);
     objects.demand[0].current = (nd_demand_snapshot_t){
@@ -252,6 +254,7 @@ int main(int argc, char **argv)
     for (unsigned second = 0; second < seconds; second++) {
         host_clock_tick(&clock_state);
         nd_clock_value_t now = host_clock_value(&clock_state);
+        (void)nd_idis_average_on_second(&objects.average);
         (void)nd_idis_calendar_tick(&objects.calendar, &now.time);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");

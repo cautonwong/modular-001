@@ -84,6 +84,13 @@ void nd_idis_event_bind_profiles(nd_idis_event_state_t *state,
 
 int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code)
 {
+    return nd_idis_event_raise_ex(state, event_code, 0, 0, 0, event_code);
+}
+
+int nd_idis_event_raise_ex(nd_idis_event_state_t *state, uint16_t event_code,
+                           uint8_t source, uint8_t severity,
+                           uint32_t duration_seconds, int32_t value)
+{
     if (state == NULL) {
         return -1;
     }
@@ -92,6 +99,9 @@ int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code)
         && state->clock->read(state->clock->ctx, &now) == 0;
     nd_event_record_t record = {
         .kind = kind_for_code(event_code),
+        .source = source,
+        .severity = severity,
+        .duration_seconds = duration_seconds,
         .time = {
             .second = now.second,
             .minute = now.minute,
@@ -100,7 +110,7 @@ int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code)
             .month = now.month,
             .year = now.year,
         },
-        .value = event_code,
+        .value = value,
     };
     (void)nd_event_log_append(&state->log, &record);
     uint8_t bits = status_bits_for_code(event_code);
