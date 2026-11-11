@@ -466,6 +466,11 @@ Cross-cutting:
       connection parameter selection, frame packing calls and the transmit
       entry. `fr_698.c` keeps only the receive entry. 187/187 compile and link,
       50/50 host tests.
+- [x] Unit 12ap: client forwarding and protocol state split. `fr_698_client.c`
+      owns the client gatekeeper with its dead `#if 0` block removed.
+      `fr_698_state.c` owns context reset and channel initialization.
+      `fr_698_gatekeeper.c` is down to 284 lines. 189/189 compile and link,
+      50/50 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

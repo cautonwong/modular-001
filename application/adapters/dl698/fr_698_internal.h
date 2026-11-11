@@ -16,6 +16,8 @@ int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline,
 int fr_check_service_and_choice(struct instance_t* instance,
                                 struct pipeline_t* pipeline,
                                 nd_dl698_msg_t* mesg);
+int fr698_inital(struct instance_t* instance, struct pipeline_t* pipeline);
+
 int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline,
                  nd_dl698_msg_t* mesg);
 
