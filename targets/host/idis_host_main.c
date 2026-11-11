@@ -25,6 +25,7 @@
 #define EEPROM_ENERGY 4096u
 #define EEPROM_CLOCK 5120u
 #define EEPROM_PQ 5632u
+#define EEPROM_CALENDAR 6144u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -218,6 +219,8 @@ int main(int argc, char **argv)
     (void)nd_idis_clock_load(&objects.clock, nd_file_store_port(&eeprom),
                              EEPROM_CLOCK);
     (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
+    (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
+                                EEPROM_CALENDAR);
 
     const nd_capture_object_t billing_captures[] = {
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
@@ -364,7 +367,10 @@ int main(int argc, char **argv)
         || nd_idis_clock_save(&objects.clock, nd_file_store_port(&eeprom),
                               EEPROM_CLOCK) != 0
         || nd_idis_pq_save(&objects.pq, nd_file_store_port(&eeprom),
-                           EEPROM_PQ) != 0) {
+                           EEPROM_PQ) != 0
+        || nd_idis_calendar_save(&objects.calendar,
+                                 nd_file_store_port(&eeprom),
+                                 EEPROM_CALENDAR) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }

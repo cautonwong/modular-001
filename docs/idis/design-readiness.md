@@ -74,7 +74,7 @@
 | Domain 逻辑 | `energy_set.c`、`demand_history.c`、`measurement_average.c`、`event_log.c`、`event_desc.c`、`profile_status.c`、`activity_calendar.c`、`disconnect.c`、`clock.c`、`pq.c` | 电能/需量/平均/事件映射/状态/日历/拉闸/时钟/PQ |
 | IDIS 纵向切片 | `nd_idis_profile.c`、`nd_idis_profiles.c`、`nd_ic_profile_generic.c`、`nd_ic_data.c`、`nd_idis_event.c`、`nd_idis_capture.c` | 多 profile、Green Book selective access、null-data/status/delta、domain snapshot capture、event -> alarm/log |
 | Target 映射 | `nd_ic_register.c`、`nd_ic_demand.c`、`nd_ic_extended_register.c`、`nd_ic_disconnect.c`、`nd_ic_calendar.c`、`nd_ic_clock.c`、`nd_idis_pq.c` | IC3/IC4/IC5/IC8/IC11/IC20/IC70、平均量、PQ 事件 |
-| IDIS host | `targets/host/idis_host_main.c` | `--backup-files` 持久化 4 个 profile、事件日志/状态、电能、需量/最大需量、时钟、PQ、拉闸，重启读回 |
+| IDIS host | `targets/host/idis_host_main.c` | `--backup-files` 持久化 4 个 profile、事件日志/状态、电能、需量/最大需量、时钟、PQ、日历、拉闸，重启读回 |
 
 ## 3. 仍需完成的准备
 

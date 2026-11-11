@@ -1,4 +1,5 @@
 #include "unity.h"
+#include "infra/memory/byte_store.h"
 
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -96,10 +97,40 @@ static void test_delete_and_get_entries(void)
     TEST_ASSERT_EQUAL_UINT8(0, objects.calendar.special_day_count);
 }
 
+
+static void test_special_days_persist(void)
+{
+    uint8_t buffer[32];
+    size_t length = make_insert(buffer, sizeof(buffer), 1, 2026, 11, 11, 2);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, length);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_SPECIAL_DAYS,
+                                               &ND_OBIS_SPECIAL_DAYS, 1, &in,
+                                               NULL));
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_calendar_save(
+                                 &objects.calendar, nd_byte_store_port(&store),
+                                 0));
+    nd_idis_calendar_state_t restored;
+    nd_idis_calendar_init(&restored);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_calendar_load(
+                                 &restored, nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT8(1, restored.special_day_count);
+    TEST_ASSERT_EQUAL_UINT8(2, restored.special_days[0].day_id);
+    nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_UINT8(2,
+                            nd_calendar_day_id(&restored.calendar.active, &now));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_insert_overrides_and_selects_day);
     RUN_TEST(test_delete_and_get_entries);
+    RUN_TEST(test_special_days_persist);
     return UNITY_END();
 }

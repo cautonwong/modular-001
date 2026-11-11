@@ -1,5 +1,6 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
@@ -369,6 +370,78 @@ int nd_ic_calendar_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     deep_activate(state);
     return ND_OK;
+}
+
+#define ND_IDIS_CALENDAR_MAGIC 0x43414C31u
+
+typedef struct {
+    uint32_t magic;
+    nd_idis_calendar_bank_t active;
+    nd_idis_calendar_bank_t passive;
+    nd_calendar_datetime_t activate_time;
+    uint8_t has_passive;
+    nd_calendar_special_day_t special_days[ND_IDIS_SPECIAL_DAYS_MAX];
+    uint16_t special_index[ND_IDIS_SPECIAL_DAYS_MAX];
+    uint8_t special_day_count;
+} nd_idis_calendar_record_t;
+
+static void flatten_bank(nd_idis_calendar_bank_t *bank)
+{
+    for (uint8_t index = 0; index < ND_IDIS_CAL_MAX_DAYS; index++) {
+        bank->days[index].actions = NULL;
+    }
+}
+
+int nd_idis_calendar_save(const nd_idis_calendar_state_t *state,
+                          nd_store_t *store, uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_calendar_record_t record = {
+        .magic = ND_IDIS_CALENDAR_MAGIC,
+        .active = state->active,
+        .passive = state->passive,
+        .activate_time = state->calendar.activate_time,
+        .has_passive = state->calendar.has_passive,
+        .special_day_count = state->special_day_count,
+    };
+    memcpy(record.special_days, state->special_days,
+           sizeof(record.special_days));
+    memcpy(record.special_index, state->special_index,
+           sizeof(record.special_index));
+    flatten_bank(&record.active);
+    flatten_bank(&record.passive);
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+int nd_idis_calendar_load(nd_idis_calendar_state_t *state, nd_store_t *store,
+                          uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_calendar_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_CALENDAR_MAGIC
+        || record.special_day_count > ND_IDIS_SPECIAL_DAYS_MAX) {
+        return -1;
+    }
+    state->active = record.active;
+    state->passive = record.passive;
+    state->calendar.activate_time = record.activate_time;
+    state->calendar.has_passive = record.has_passive;
+    state->special_day_count = record.special_day_count;
+    memcpy(state->special_days, record.special_days,
+           sizeof(state->special_days));
+    memcpy(state->special_index, record.special_index,
+           sizeof(state->special_index));
+    bind_days(&state->active);
+    bind_days(&state->passive);
+    state->calendar.active = bank_view(state, &state->active);
+    state->calendar.passive = bank_view(state, &state->passive);
+    return 0;
 }
 
 int nd_idis_calendar_tick(nd_idis_calendar_state_t *state,

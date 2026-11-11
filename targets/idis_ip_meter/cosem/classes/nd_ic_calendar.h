@@ -2,6 +2,7 @@
 #define ND_IC_CALENDAR_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "domain/common/store.h"
 #include "domain/tariff/activity_calendar.h"
 
 #define ND_IDIS_CAL_MAX_SEASONS 4
@@ -43,6 +44,10 @@ int nd_ic_calendar_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                           nd_axdr_writer_t *out);
 int nd_idis_calendar_tick(nd_idis_calendar_state_t *state,
                           const nd_datetime_t *now);
+int nd_idis_calendar_save(const nd_idis_calendar_state_t *state,
+                          nd_store_t *store, uint32_t offset);
+int nd_idis_calendar_load(nd_idis_calendar_state_t *state, nd_store_t *store,
+                          uint32_t offset);
 int nd_ic_special_days_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                            uint8_t attribute_id,
                            const nd_axdr_reader_t *selector,
