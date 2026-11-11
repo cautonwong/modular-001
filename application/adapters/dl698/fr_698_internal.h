@@ -1,0 +1,30 @@
+#ifndef ND_APPLICATION_DL698_FR_698_INTERNAL_H
+#define ND_APPLICATION_DL698_FR_698_INTERNAL_H
+
+#include <stdint.h>
+#include "fr_698.h"
+
+int __matcher_698(void* pctx, uint8_t* b);
+int __pack_apdu_byte(void* pctx, uint8_t* byte);
+int fr_pack_698_head(struct instance_t* instance, struct pipeline_t* pipeline,
+                     nd_dl698_msg_t* mesg);
+int fr_pack_698_tx_head(struct instance_t* instance,
+                        struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+int fr_pack_698_apdu(struct instance_t* instance, struct pipeline_t* pipeline,
+                     nd_dl698_msg_t* mesg);
+int fr_pack_698_tail(struct instance_t* instance, struct pipeline_t* pipeline,
+                     nd_dl698_msg_t* mesg);
+int fr_rx_698_end(struct instance_t* instance, struct pipeline_t* pipeline,
+                  nd_dl698_msg_t* mesg);
+int fr_timetag_check(struct instance_t* instance, struct pipeline_t* pipeline,
+                     nd_dl698_msg_t* mesg);
+int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline,
+                      nd_dl698_msg_t* mesg);
+int fr_apdu_effective_check(struct instance_t* instance,
+                            struct pipeline_t* pipeline,
+                            nd_dl698_msg_t* mesg);
+int fr_timeTag_optional(struct instance_t* instance,
+                        struct pipeline_t* pipeline,
+                        nd_dl698_msg_t* mesg);
+
+#endif

@@ -452,6 +452,11 @@ Cross-cutting:
       ESAM call and secure response tail assembly. `security_encoder.c` owns the
       01/00/04/MAC or 00 tail encoding with bounds checks. Three encoder tests.
       183/183 compile and link, 50/50 host tests.
+- [x] Unit 12am: fr_698 frame split. `fr_698_frame.c` owns header/tail packing,
+      the matcher, timetag, address handling, APDU checks and length checks.
+      `fr_698_internal.h` holds adapter-internal prototypes. `fr_698.c` keeps
+      segmentation, send, gatekeeper and entry points. 184/184 compile and link,
+      50/50 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
