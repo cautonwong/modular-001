@@ -86,6 +86,7 @@ python3 tools/build_obis_inventory.py
 python3 tools/build_obis_members.py
 python3 tools/build_obis_logic_chains.py
 python3 tools/build_script_tables.py
+python3 tools/gen_idis_alarm_map.py
 python3 tools/validate_bluebook.py
 python3 tools/extract_event_data.py
 python3 tools/validate_objects.py

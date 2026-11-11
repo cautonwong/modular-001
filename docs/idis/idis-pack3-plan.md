@@ -1273,6 +1273,7 @@ M-Bus 安全。
 - [x] 建 `nd_cosem_port`、`nd_dlms_server`、`nd_axdr`、`nd_ip_port`、`nd_mbus`、clock/measurement/profile 接口骨架。
 - [x] host walking skeleton：`test_idis_port_skeleton.c`，GET 走通 port、clock 类和 A-XDR。
 - [x] 写 `tools/build_script_tables.py`，整理 67 条脚本动作。
+- [x] 写 `tools/gen_idis_alarm_map.py`，从 `alarm_bits.csv` 生成 52 位、57 个事件码的告警映射。
 - [x] 写 `tools/validate_bluebook.py`，对照 Blue Book 类定义，补上 `capture` 和 Profile v0 方法。
 - [x] 写 `tools/extract_event_data.py`，整理 180 个事件码和 52 个告警位。
 - [x] 写 `docs/idis/README.md` 和 `edition-deltas.md`。
@@ -1997,6 +1998,7 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `tools/build_obis_members.py`
 - `tools/build_obis_logic_chains.py`
 - `tools/build_script_tables.py`
+- `tools/gen_idis_alarm_map.py`
 - `tools/validate_scripts.py`
 - `tools/validate_bluebook.py`
 - `tools/validate_objects.py`

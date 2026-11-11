@@ -47,6 +47,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_clock.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_profile_store.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_alarm_state.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event_map.c
 )
 target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 

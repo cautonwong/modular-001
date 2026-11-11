@@ -16,7 +16,7 @@
 | Profile store 原型 | `nd_profile_store.c`、`profile-store-design.md` | append/read/reopen/回绕/reset/CRC，4 个测试通过 |
 | Demand snapshot 加法 API | `nd_demand_snapshot`、`nd_demand_reset`、`nd_demand_next_period` | 快照/reset/next period，1 个测试通过 |
 | DLMS association/security 原型 | `nd_dlms_assoc.c`、`nd_dlms_security.c`、`dlms-assoc-design.md` | 状态机、HLS 验证点、SAP、重放，6 个测试通过 |
-| Alarm state 原型 | `nd_alarm_state.c`、`alarm-state-design.md` | 事件位、filter、clear，3 个测试通过 |
+| Alarm state 原型 | `nd_alarm_state.c`、`nd_idis_event_map.c`、`alarm-state-design.md` | 52 位/57 事件码、filter、clear，4 个测试通过 |
 
 ## 2. 待完成
 

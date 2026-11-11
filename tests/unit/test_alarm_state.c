@@ -1,6 +1,7 @@
 #include "unity.h"
 
 #include "targets/idis_ip_meter/cosem/nd_alarm_state.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -48,11 +49,25 @@ static void test_invalid_register_index_is_rejected(void)
     TEST_ASSERT_EQUAL_UINT32(0, nd_alarm_bits(&state, 2));
 }
 
+static void test_generated_event_map_sets_known_bits(void)
+{
+    nd_alarm_state_t state;
+    nd_alarm_init(&state, nd_idis_event_rules, nd_idis_event_rule_count);
+
+    TEST_ASSERT_EQUAL_INT(0, nd_alarm_raise(&state, 7));
+    TEST_ASSERT_EQUAL_UINT32(1u << 1, nd_alarm_bits(&state, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_alarm_raise(&state, 100));
+    TEST_ASSERT_EQUAL_UINT32((1u << 1) | (1u << 16), nd_alarm_bits(&state, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_alarm_raise(&state, 68));
+    TEST_ASSERT_EQUAL_UINT32(1u << 31, nd_alarm_bits(&state, 1));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_raise_sets_register_bits);
     RUN_TEST(test_filter_blocks_and_clear_removes);
     RUN_TEST(test_invalid_register_index_is_rejected);
+    RUN_TEST(test_generated_event_map_sets_known_bits);
     return UNITY_END();
 }
