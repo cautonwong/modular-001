@@ -1,44 +1,51 @@
 #include "nidavellir.h"
 #include "gs_record.h"
 #include "domain/events/duration.h"
+#include "domain/events/rtc.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
 
+static void tm_to_datetime(const struct tm *t, nd_datetime_t *d)
+{
+    d->second = (uint8_t)t->tm_sec;
+    d->minute = (uint8_t)t->tm_min;
+    d->hour = (uint8_t)t->tm_hour;
+    d->day = (uint8_t)t->tm_mday;
+    d->month = (uint8_t)(t->tm_mon + 1);
+    d->year = (uint16_t)(t->tm_year + 1900);
+}
+
+static void datetime_to_tm(const nd_datetime_t *d, struct tm *t)
+{
+    t->tm_sec = d->second;
+    t->tm_min = d->minute;
+    t->tm_hour = d->hour;
+    t->tm_mday = d->day;
+    t->tm_mon = (int)(d->month - 1);
+    t->tm_year = (int)(d->year - 1900);
+}
+
 //22年8月8日，8时8分8秒
 void set_default_rtc(struct tm *t)
 {
+    nd_datetime_t value;
 
-    t->tm_sec = 8;
-    t->tm_min = 8;
-    t->tm_hour = 8;
-    t->tm_mday  = 8;
-    t->tm_mon = 8;
-    t->tm_year = 2022 - 1900;  
+    nd_rtc_default_datetime(&value);
+    datetime_to_tm(&value, t);
 }
 
 
 
 void tm_to_mcu_rtc_bcd(struct tm t, uint8_t *des)
 {
-    
-    uint8_t year = 0 ,  timer[8] = {0};
+    nd_datetime_t value;
 
-    year = (uint8_t)(t.tm_year + 1900 - 2000);
-
-    timer[0] = t.tm_mday;
-    timer[1] = (t.tm_mon + 1);
-    timer[2] = (year);
-    
-    des[6] = GetWeek(&timer[0]);
-    des[5] = BYTE_BCD(year);//年
-    des[4] = BYTE_BCD((t.tm_mon + 1));//月
-    des[3] = BYTE_BCD(t.tm_mday);//日
-    des[2] = BYTE_BCD(t.tm_hour);//时
-    des[1] = BYTE_BCD(t.tm_min);//分
-    des[0] = BYTE_BCD(t.tm_sec);//秒
+    tm_to_datetime(&t, &value);
+    nd_calendar_to_rtc_bcd(&value, des);
+    des[6] = nd_calendar_weekday(value.day, value.month, value.year);
 }
 
 //保存时钟电池工作时间
@@ -69,27 +76,18 @@ int rtc_check_poweron(struct instance_t* instance)
 
     //------------------
 
-    //检查系统时间是否合法
-    if (false == rtc_tm_valid(&instance->time))   //可能时间不对，但合法
-    {
-        mark = 0x5A;       
-    }
-
     //检查上一次停电时间
     ndv_memcopy(&temp_tm, &ctrl_block->powerdown_tm, sizeof(struct tm));
-    if (false == rtc_tm_valid(&temp_tm))   
+    if (false == rtc_tm_valid(&temp_tm))
     {
         set_default_rtc(&temp_tm);//优化 可取上一次分钟冻结的时间 待调整
     }
 
     t_now = rtc_mktime(&instance->time);
-    t_pd  = rtc_mktime(&temp_tm); 
+    t_pd  = rtc_mktime(&temp_tm);
 
-    if (t_now < t_pd)
-    {
-        mark = 0x5A;    
-    }    
-    else if((t_now  - t_pd) > 86400000) // 1000 day
+    if (nd_rtc_poweron_fault((uint8_t)(rtc_tm_valid(&instance->time) ? 1 : 0),
+                             t_now, t_pd))
     {
         mark = 0x5A;
     }
@@ -147,7 +145,10 @@ void write_powerdown_time(struct instance_t* instance)
 //上电运行 期间 定时保存停电时间  每日12点1分35秒 保存停电时间  --每秒调用，
 void updata_powerdown_time(struct instance_t* instance)
 {
-    if ((instance->time.tm_sec == 35) && (instance->time.tm_min == 1) && (instance->time.tm_hour == 12)) 
+    nd_datetime_t now;
+
+    tm_to_datetime(&instance->time, &now);
+    if (nd_rtc_snapshot_due(&now))
     {
         write_powerdown_time(instance);
     }

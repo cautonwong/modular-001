@@ -2664,6 +2664,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\program_list.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\events\rtc.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\neutral_current.c</name>
             </file>
             <file>
