@@ -165,6 +165,7 @@ static void test_event_raise_ex_keeps_business_fields(void)
     TEST_ASSERT_EQUAL_UINT32(120, record->duration_seconds);
     TEST_ASSERT_EQUAL_INT32(-45, record->value);
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_POWER_OFF, record->kind);
+    TEST_ASSERT_EQUAL_UINT16(1, objects.event.log_codes[0]);
 }
 
 int main(void)

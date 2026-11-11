@@ -42,6 +42,10 @@ def describe(code: int, name: str):
         kind, source, severity = "ND_EVENT_ERROR", SRC_MEMORY, 2
     elif "fraud" in text or "tamper" in text or code in (49, 50, 51, 103, 113, 123, 133):
         kind, source, severity = "ND_EVENT_FRAUD", SRC_SECURITY, 3
+    elif code in (88, 89):
+        kind, source, severity = "ND_EVENT_NEUTRAL_CURRENT", SRC_VOLTAGE, 1
+    elif code == 91:
+        kind, source, severity = "ND_EVENT_OVER_CURRENT", SRC_VOLTAGE, 1
     elif 76 <= code <= 94:
         kind, source, severity = "ND_EVENT_VOLTAGE", SRC_VOLTAGE, 1
     elif 60 <= code <= 69 or 95 <= code <= 96 or 160 <= code <= 196:
@@ -52,10 +56,6 @@ def describe(code: int, name: str):
         kind, source, severity = "ND_EVENT_MBUS", SRC_MBUS, 1
     elif 140 <= code <= 159 or code in (100, 101, 110, 111, 120, 121, 130, 131):
         kind, source, severity = "ND_EVENT_COMMUNICATION", SRC_NET, 1
-    elif code in (88, 89):
-        kind, source, severity = "ND_EVENT_NEUTRAL_CURRENT", SRC_VOLTAGE, 1
-    elif code == 91:
-        kind, source, severity = "ND_EVENT_OVER_CURRENT", SRC_VOLTAGE, 1
     return kind, source, severity
 
 

@@ -2,6 +2,13 @@
 
 #include <string.h>
 
+#define ND_IDIS_PQ_MAGIC 0x50513131u
+
+typedef struct {
+    uint32_t magic;
+    nd_pq_config_t config;
+} nd_idis_pq_record_t;
+
 void nd_idis_pq_init(nd_pq_state_t *state, const nd_pq_config_t *config)
 {
     nd_pq_init(state, config);
@@ -59,4 +66,32 @@ int nd_idis_pq_on_second(nd_pq_state_t *state,
         }
     }
     return count;
+}
+
+int nd_idis_pq_save(const nd_pq_state_t *state, nd_store_t *store,
+                    uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_pq_record_t record = {
+        .magic = ND_IDIS_PQ_MAGIC,
+        .config = state->config,
+    };
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+int nd_idis_pq_load(nd_pq_state_t *state, nd_store_t *store, uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_pq_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_PQ_MAGIC) {
+        return -1;
+    }
+    state->config = record.config;
+    return 0;
 }

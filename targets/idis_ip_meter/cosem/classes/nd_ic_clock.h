@@ -3,6 +3,7 @@
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 #include "domain/common/clock.h"
+#include "domain/common/store.h"
 #include "targets/idis_ip_meter/cosem/nd_clock_port.h"
 
 typedef struct {
@@ -22,5 +23,9 @@ int nd_ic_clock_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 int nd_ic_clock_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                        uint8_t method_id, nd_axdr_reader_t *in,
                        nd_axdr_writer_t *out);
+int nd_idis_clock_save(const nd_idis_clock_state_t *state, nd_store_t *store,
+                       uint32_t offset);
+int nd_idis_clock_load(nd_idis_clock_state_t *state, nd_store_t *store,
+                       uint32_t offset);
 
 #endif

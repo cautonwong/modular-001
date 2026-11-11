@@ -7,6 +7,7 @@
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
@@ -21,6 +22,9 @@
 #define EEPROM_DEMAND 1024u
 #define EEPROM_DISCONNECT 2048u
 #define EEPROM_MAX_DEMAND 3072u
+#define EEPROM_ENERGY 4096u
+#define EEPROM_CLOCK 5120u
+#define EEPROM_PQ 5632u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -209,6 +213,11 @@ int main(int argc, char **argv)
                                 EEPROM_DISCONNECT);
     (void)nd_ic_extended_load(objects.max_demand, nd_file_store_port(&eeprom),
                               EEPROM_MAX_DEMAND);
+    (void)nd_idis_energy_load(&objects.energy, nd_file_store_port(&eeprom),
+                              EEPROM_ENERGY);
+    (void)nd_idis_clock_load(&objects.clock, nd_file_store_port(&eeprom),
+                             EEPROM_CLOCK);
+    (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
 
     const nd_capture_object_t billing_captures[] = {
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
@@ -349,7 +358,13 @@ int main(int argc, char **argv)
                                  EEPROM_DISCONNECT) != 0
         || nd_ic_extended_save(objects.max_demand,
                                nd_file_store_port(&eeprom),
-                               EEPROM_MAX_DEMAND) != 0) {
+                               EEPROM_MAX_DEMAND) != 0
+        || nd_idis_energy_save(&objects.energy, nd_file_store_port(&eeprom),
+                               EEPROM_ENERGY) != 0
+        || nd_idis_clock_save(&objects.clock, nd_file_store_port(&eeprom),
+                              EEPROM_CLOCK) != 0
+        || nd_idis_pq_save(&objects.pq, nd_file_store_port(&eeprom),
+                           EEPROM_PQ) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }

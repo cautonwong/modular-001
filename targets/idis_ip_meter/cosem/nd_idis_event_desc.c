@@ -86,10 +86,10 @@ static const nd_idis_event_descriptor_t descriptors[] = {
     {85, ND_EVENT_VOLTAGE, 10, 1}, /* Voltage L1 normal */
     {86, ND_EVENT_VOLTAGE, 10, 1}, /* Voltage L2 normal */
     {87, ND_EVENT_VOLTAGE, 10, 1}, /* Voltage L3 normal */
-    {88, ND_EVENT_VOLTAGE, 10, 1}, /* Phase sequence reversal */
-    {89, ND_EVENT_VOLTAGE, 10, 1}, /* Missing neutral */
+    {88, ND_EVENT_NEUTRAL_CURRENT, 10, 1}, /* Phase sequence reversal */
+    {89, ND_EVENT_NEUTRAL_CURRENT, 10, 1}, /* Missing neutral */
     {90, ND_EVENT_VOLTAGE, 10, 1}, /* Phase Asymmetry */
-    {91, ND_EVENT_VOLTAGE, 10, 1}, /* Current Reversal */
+    {91, ND_EVENT_OVER_CURRENT, 10, 1}, /* Current Reversal */
     {92, ND_EVENT_VOLTAGE, 10, 1}, /* Bad Voltage Quality L1 */
     {93, ND_EVENT_VOLTAGE, 10, 1}, /* Bad Voltage Quality L2 */
     {94, ND_EVENT_VOLTAGE, 10, 1}, /* Bad Voltage Quality L3 */

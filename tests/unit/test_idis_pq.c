@@ -1,4 +1,5 @@
 #include "unity.h"
+#include "infra/memory/byte_store.h"
 
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_pq.h"
@@ -50,9 +51,35 @@ static void test_sag_raises_domain_event(void)
     TEST_ASSERT_EQUAL_UINT8(76, events.latest_event_code);
 }
 
+
+static void test_pq_config_persists(void)
+{
+    static uint8_t memory[128];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_pq_state_t pq;
+    nd_pq_config_t config = {
+        .voltage_sag = 2000,
+        .voltage_swell = 2500,
+        .frequency_min = 4900,
+        .frequency_max = 5100,
+        .unbalance_permille = 50,
+        .debounce_seconds = 3,
+        .phase_count = 3,
+    };
+    nd_idis_pq_init(&pq, &config);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_pq_save(&pq, nd_byte_store_port(&store), 0));
+    nd_pq_state_t restored;
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_pq_load(&restored,
+                                              nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_INT32(2000, restored.config.voltage_sag);
+    TEST_ASSERT_EQUAL_UINT16(3, restored.config.debounce_seconds);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_sag_raises_domain_event);
+    RUN_TEST(test_pq_config_persists);
     return UNITY_END();
 }

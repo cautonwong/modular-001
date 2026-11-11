@@ -176,7 +176,7 @@ typedef struct {
 1. 只有任务上下文写日志，ISR 投递事件。
 2. 日志满时覆盖最旧记录，total_counter 不回绕。
 3. 事件码和告警位由 target 映射，domain 只存 kind/time/source/severity。
-4. 掉电恢复由 target 持久化，domain 不直接写 flash。`nd_idis_event_save/load` 已持久化 ring、counters、profile_status。
+4. 掉电恢复由 target 持久化，domain 不直接写 flash。`nd_idis_event_save/load` 已持久化 ring、event code、counters、profile_status。
 
 容量按日志类型不同，Billing/Event/Communication 各自配置，不能共用一个常量。
 

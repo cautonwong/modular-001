@@ -1,4 +1,5 @@
 #include "unity.h"
+#include "infra/memory/byte_store.h"
 
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -106,11 +107,32 @@ static void test_clock_preset_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(7, now.minute);
 }
 
+
+static void test_clock_config_persists(void)
+{
+    static uint8_t memory[256];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    objects.clock.config.time_zone = 120;
+    objects.clock.config.daylight_deviation = 60;
+    objects.clock.config.clock_base = 2;
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_clock_save(
+                                 &objects.clock, nd_byte_store_port(&store), 0));
+    nd_idis_clock_state_t restored = {0};
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_clock_load(
+                                 &restored, nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_INT16(120, restored.config.time_zone);
+    TEST_ASSERT_EQUAL_INT16(60, restored.config.daylight_deviation);
+    TEST_ASSERT_EQUAL_UINT8(2, restored.config.clock_base);
+    TEST_ASSERT_EQUAL_UINT16(900, restored.measuring_period);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_clock_config_attributes_and_set);
     RUN_TEST(test_clock_adjust_methods);
     RUN_TEST(test_clock_preset_round_trip);
+    RUN_TEST(test_clock_config_persists);
     return UNITY_END();
 }

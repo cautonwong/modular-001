@@ -4,6 +4,16 @@
 
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
+#define ND_IDIS_CLOCK_MAGIC 0x434C4B31u
+
+typedef struct {
+    uint32_t magic;
+    nd_clock_config_t config;
+    nd_datetime_t preset_time;
+    uint16_t measuring_period;
+    uint16_t reserved;
+} nd_idis_clock_record_t;
+
 static void put_datetime(nd_axdr_writer_t *out, const nd_dlms_datetime_t *time)
 {
     nd_axdr_put_tag(out, ND_AXDR_DATE_TIME);
@@ -354,4 +364,37 @@ int nd_ic_clock_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     return write_time(state, &time, status) == 0
                ? ND_OK
                : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_idis_clock_save(const nd_idis_clock_state_t *state, nd_store_t *store,
+                       uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_clock_record_t record = {
+        .magic = ND_IDIS_CLOCK_MAGIC,
+        .config = state->config,
+        .preset_time = state->preset_time,
+        .measuring_period = state->measuring_period,
+    };
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+int nd_idis_clock_load(nd_idis_clock_state_t *state, nd_store_t *store,
+                       uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_clock_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_CLOCK_MAGIC) {
+        return -1;
+    }
+    state->config = record.config;
+    state->preset_time = record.preset_time;
+    state->measuring_period = record.measuring_period;
+    return 0;
 }

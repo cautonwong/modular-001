@@ -103,6 +103,9 @@ static int raise_impl(nd_idis_event_state_t *state, uint16_t event_code,
         .value = use_descriptor ? event_code : value,
     };
     (void)nd_event_log_append(&state->log, &record);
+    uint16_t newest = (uint16_t)((state->log.head + ND_EVENT_LOG_MAX - 1)
+                                 % ND_EVENT_LOG_MAX);
+    state->log_codes[newest] = event_code;
     uint8_t bits = status_bits_for_code(event_code);
     if (bits != 0) {
         nd_profile_status_set(&state->profile_status, bits);
@@ -176,6 +179,7 @@ int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
         .log_head = (uint8_t)state->log.head,
     };
     memcpy(record.log, state->log.entries, sizeof(record.log));
+    memcpy(record.log_codes, state->log_codes, sizeof(record.log_codes));
     memcpy(record.counters, state->counters, sizeof(record.counters));
     memcpy(record.registers, state->alarm.registers,
            sizeof(record.registers));
@@ -201,6 +205,7 @@ int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
                                                              : ND_EVENT_LOG_MAX;
     state->log.head = record.log_head < ND_EVENT_LOG_MAX ? record.log_head : 0;
     memcpy(state->log.entries, record.log, sizeof(record.log));
+    memcpy(state->log_codes, record.log_codes, sizeof(record.log_codes));
     memcpy(state->counters, record.counters, sizeof(state->counters));
     memcpy(state->alarm.registers, record.registers,
            sizeof(state->alarm.registers));
