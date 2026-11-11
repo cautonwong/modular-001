@@ -6,6 +6,7 @@
 
 - `obis_domain_embedding.csv`：362 个 OBIS 的对象级数据结构、domain 组件、现有代码、嵌入方式和缺口。
 - `domain_member_coverage.csv`：1979 条成员的 owner、契约、data_structure、domain_components。
+- `chain_templates.csv`：74 个链路模板的索引。
 - `domain-preparation.md`：domain 缺口和准备顺序。
 
 ## 1. 链路索引

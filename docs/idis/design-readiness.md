@@ -51,6 +51,7 @@
 | 成员级覆盖 | `domain_member_coverage.csv` | 1121 条 domain、475 条 M-Bus、383 条 target/protocol |
 | 跨 domain 链 | `domain_logic_chains.md` | 电能、需量、Billing、LP、PQ、事件、日历、拉闸、时钟、M-Bus、安全、升级 |
 | 逐对象嵌入 | `obis_domain_embedding.csv` | 362 对象，数据结构、domain 组件、代码锚点、缺口 |
+| 链路模板 | `chain_templates.csv` | 74 模板覆盖 1979 成员 |
 | Domain 状态 | `domain-state-models.md` | Calendar、需量、拉闸、时钟、事件日志 |
 | Domain 契约头 | `measurement.h`、`event_record.h`、`clock_value.h`、`disconnect.h`、`energy_set.h`、`demand_history.h`、`activity_calendar.h`、`capture.h` | host 编译和契约测试 |
 | A-XDR 契约 | `axdr-contract.md` | 类型标签、长度、8 组最小向量 |

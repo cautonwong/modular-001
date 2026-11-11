@@ -1984,6 +1984,8 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `docs/idis/domain_logic_chains.md`
 - `docs/idis/obis_domain_embedding.csv`
 - `docs/idis/obis_domain_embedding.md`
+- `docs/idis/chain_templates.csv`
+- `docs/idis/chain_templates.md`
 - `docs/idis/axdr-contract.md`
 - `docs/idis/security-profile.md`
 - `docs/idis/preparation-tracker.md`

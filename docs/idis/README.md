@@ -53,6 +53,8 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `domain_logic_chains.md` | 12 条跨 domain 逻辑链和代码嵌入 |
 | `obis_domain_embedding.csv` | 362 个 OBIS 的对象级数据结构、domain 组件、代码锚点和缺口 |
 | `obis_domain_embedding.md` | 同上，汇总 |
+| `chain_templates.csv` | 74 个链路模板的成员、domain 组件、数据结构和缺口 |
+| `chain_templates.md` | 同上，索引 |
 | `axdr-contract.md` | A-XDR 类型标签、长度和最小向量 |
 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程准备的跟踪表 |
 | `security-profile.md` | 安全上下文、密钥所有权、帧计数器、crypto 边界 |

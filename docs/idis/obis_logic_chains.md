@@ -15,6 +15,7 @@
 | `docs/idis/domain_extension_points.md` | 每个 domain 的现有契约、扩展点、建议接口和 OCP 分类 |
 | `docs/idis/domain_logic_chains.md` | 12 条跨 domain 链和代码嵌入 |
 | `docs/idis/obis_domain_embedding.csv` | 362 个 OBIS 的对象级数据结构、domain 组件和代码锚点 |
+| `docs/idis/chain_templates.csv` | 74 个链路模板索引 |
 | `docs/idis/idis-pack3-plan.md` | 开发和阶段计划 |
 | `docs/idis/obis_members.csv` | 原始成员矩阵，本文的输入 |
 
