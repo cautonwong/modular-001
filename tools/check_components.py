@@ -114,9 +114,10 @@ def main():
             if not os.path.exists(os.path.join(ROOT, path)):
                 errors.append(f"{rel}: exclude path does not exist: {path}")
 
-        if component.get("legacy") or layer == "product":
+        if layer == "product":
             continue
 
+        legacy = component.get("legacy", False)
         excludes = [os.path.join(ROOT, path) for path in component.get("exclude", [])]
         for owned in component.get("paths", []):
             owned_root = os.path.join(ROOT, owned)
@@ -135,7 +136,8 @@ def main():
                                 continue
                             include = match.group(1)
                             target = target_layer(include)
-                            if target is not None and target != layer:
+                            if (target is not None and target != layer
+                                    and not legacy):
                                 if target in FORBIDDEN.get(layer, set()):
                                     errors.append(
                                         f"{rel_source}:{number}: {layer} component "

@@ -267,6 +267,7 @@ infra 实现这些端口。target 在组合根里注入。
 109. 持续集成：新增 `tools/ci.sh`，一次跑宿主构建和测试、旧工程编译链接基线、ARM/layer/component/instance/platform 边界以及产品闭包检查；新增 `.github/workflows/ci.yml` 在 Ubuntu 上安装 `cmake`、`ninja`、`gcc-arm-none-eabi` 后执行同一脚本。本地脚本全绿。
 110. 固件最终链接：新增 `targets/stategrid_meter/firmware/gnu/{startup.c,link_stubs.c,link.ld}` 和 `tools/check-firmware-link.py`，按 EWP 源表加 `-Os`、函数/数据分段和 `--gc-sections`，用 V85XXP 的 256K flash / 32K RAM 映射链接出最终 ELF。207 个对象，`nm -u` 为 0。`link_stubs.c` 的 `__CALL` 和 CSTACK 符号只是链接桩；启动文件只有复位向量和默认异常处理，不是已验证的 IAR 运行时替代。
 111. 协议样本库骨架：新增 `tests/corpus/README.md` 和 `tests/unit/test_protocol_corpus.c`，用原始字节回放 645/698 matcher，覆盖有效帧和坏校验帧。当前四条是回归种子，不是现场抓包；现场报文到位后按 README 格式追加。73/73 主机测试通过。
+112. legacy 组件 include 检查：`check_components.py` 不再跳过 legacy 组件的依赖检查，只对 legacy 组件豁免层方向判定。补齐 protocol.dlms/dl645/dl698、infra.kernel、infra.memory、legacy.kernel_headers 的真实依赖声明。组件清单 52 个，未声明依赖 0。
 
 ## 7. 未完成与下一步
 

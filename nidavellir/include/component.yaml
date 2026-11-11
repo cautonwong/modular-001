@@ -2,5 +2,5 @@ name: legacy.kernel_headers
 version: 0.1.0
 layer: infra
 paths: [nidavellir/include]
-dependencies: []
+dependencies: [infra.kernel]
 legacy: true

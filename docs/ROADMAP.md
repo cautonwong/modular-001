@@ -102,7 +102,8 @@
 
 - `target.stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项。
 - 18 个 target 子目录各自建立清单，组件总数 51。
-- 尚未完成：子组件仍标 `legacy: true`，include 内容检查仍豁免；`legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 还没有缩小。
+- legacy 组件仍做 include 依赖检查，只豁免层方向判定；protocol/infra/kernel header 的依赖已补齐。
+- 尚未完成：legacy 组件的层方向豁免仍存在；`legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 还没有缩小。
 
 ### P2.3 协议适配器归位
 

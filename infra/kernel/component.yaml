@@ -2,5 +2,5 @@ name: infra.kernel
 version: 0.1.0
 layer: infra
 paths: [infra/kernel]
-dependencies: []
+dependencies: [application.ports]
 legacy: true
