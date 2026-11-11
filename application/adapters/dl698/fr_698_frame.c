@@ -24,23 +24,8 @@ uint16_t get_crc16(uint16_t cs)
     return cs;
 }
 
-static void __fr_rx_698_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
-{
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
-    uint8_t tail = 0;
-    
-    uint16_t crc = fifoBuf_getByte(ififo) + (fifoBuf_getByte(ififo) << 8);//fcs-0
-    n_assert(ctx->fcs == crc);
-    tail = fifoBuf_getByte(ififo);
-    //请排查消耗数据map长度是否正确
-    n_assert(tail == 0x16);
-}
-
 int fr_rx_698_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    //__fr_rx_698_check(instance, pipeline, mesg);
-
     fr_pack_698_head(instance, pipeline, mesg);
     if(mesg->len)
         fr_pack_698_apdu(instance, pipeline, mesg);

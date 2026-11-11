@@ -53,12 +53,6 @@ static uint8_t uint32_to_buf_lsb(uint32_t data, uint8_t *buf)
     return 4;
 }
 
-static uint32_t buf_to_uint32_lsb(uint8_t *buf)
-{
-    return (uint32_t)buf[0] | ((uint32_t)buf[1] << 8)
-           | ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
-}
-
 static uint16_t fr645_fifo_used(const fr_645_fifo_t *fifo)
 {
     uint16_t rd = fifo->rd;
@@ -99,36 +93,6 @@ static void fr645_fifo_update_rd(fr_645_fifo_t *fifo, uint16_t len,
         rd = (uint16_t)(fifo->buf_size - len - rd);
     }
     fifo->rd = rd;
-}
-
-static uint16_t fr645_fifo_pop_data(fr_645_fifo_t *fifo, uint16_t len,
-                                    int (*callback)(void *, uint8_t *),
-                                    void *ctx)
-{
-    uint16_t rd = fifo->rd;
-    uint16_t left;
-    uint16_t copied = 0;
-
-    if (fr645_fifo_used(fifo) < len)
-    {
-        return 0;
-    }
-    left = len;
-    while (left > 0)
-    {
-        if (callback != NULL)
-        {
-            callback(ctx, fifo->buf_ptr + rd);
-        }
-        copied++;
-        left--;
-        if (++rd >= fifo->buf_size)
-        {
-            rd = 0;
-        }
-    }
-    fifo->rd = rd;
-    return copied;
 }
 
 

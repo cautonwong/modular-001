@@ -330,18 +330,6 @@ uint8_t fr_698_current_connect_status_get(struct instance_t* instance, struct pi
     return rlt;
 }
 
-
-//安全传输异常错误 组帧
-static int fr_698_al_security_error(uint8_t* apdu, uint8_t dar)
-{
-    *apdu++ = 0x90;
-    *apdu++ = 0x02; /**< 异常错误 */
-    *apdu++ = dar;
-    *apdu++ = 0x00; /**< 数据验证信息 */
-
-    return 4;
-}
-
 #if 1 //--698 安全传输权限判断
 //返回 : 1 成功；     0 不需要应答；     ＜ 0 错误dar ；
 static int fr_698_security_request_check(struct instance_t* instance, struct pipeline_t* pipeline)

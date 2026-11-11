@@ -275,6 +275,5 @@ int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pip
         __fr_send_handle(instance, pipeline, mesg);
         return 0;
     }
-    //__fr_rx_698_check(instance, pipeline, mesg); 
     return 0;
 }
