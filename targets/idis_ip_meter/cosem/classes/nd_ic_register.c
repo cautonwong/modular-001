@@ -3,6 +3,26 @@
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_energy.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
+static uint8_t wire_unit(nd_measurement_unit_t unit)
+{
+    switch (unit) {
+    case ND_MEASUREMENT_UNIT_VOLT:
+        return 35;
+    case ND_MEASUREMENT_UNIT_AMPERE:
+        return 33;
+    case ND_MEASUREMENT_UNIT_WATT:
+        return 27;
+    case ND_MEASUREMENT_UNIT_VAR:
+        return 29;
+    case ND_MEASUREMENT_UNIT_VA:
+        return 28;
+    case ND_MEASUREMENT_UNIT_HERTZ:
+        return 44;
+    default:
+        return 0xFF;
+    }
+}
+
 static int measurement_for(const nd_obis_t *ln, nd_measure_quantity_t *quantity,
                            uint8_t *phase)
 {
@@ -55,12 +75,15 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (state->energy == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
-        int64_t value = nd_energy_set_read(state->energy, map.first, map.tariff,
-                                           map.resolution);
+        int64_t value = nd_energy_set_read_raw(state->energy, map.first,
+                                               map.tariff);
         if (map.combine != 0) {
-            int64_t second = nd_energy_set_read(state->energy, map.second,
-                                                map.tariff, map.resolution);
+            int64_t second = nd_energy_set_read_raw(state->energy, map.second,
+                                                    map.tariff);
             value += map.combine * second;
+        }
+        if (map.divisor != 0) {
+            value /= map.divisor;
         }
         if (attribute_id == 2) {
             if (map.signed_value) {
@@ -105,7 +128,7 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         nd_axdr_put_tag(out, ND_AXDR_INTEGER);
         nd_axdr_put_u8(out, (uint8_t)value.scaler);
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, value.unit);
+        nd_axdr_put_u8(out, wire_unit(value.unit));
         break;
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;

@@ -60,7 +60,7 @@ domain 是语义来源。target 的 COSEM 类只做三件事：按 OBIS 选对�
 
 ### 3.1 电能计量
 
-已落地：`nd_energy_set_t` 及 `nd_energy_set_init/add_pulses/read`，支持 active import/export、Q1 到 Q4、apparent；reactive import/export 由 Q1+Q2、Q3+Q4 派生。
+已落地：`nd_energy_set_t` 及 `nd_energy_set_init/add_pulses/read/read_raw`，支持 active import/export、Q1 到 Q4、apparent；派生组合由 target 负责。
 
 现有：
 
@@ -111,7 +111,7 @@ typedef struct {
 
 ### 3.3 需量
 
-已落地：`nd_demand_history_t` 及 `nd_demand_history_init/capture/reset`，保存 last value、last fee、capture time、period start、status。
+已落地：`nd_demand_history_t` 及 `nd_demand_history_init/capture/reset`，保存 last value、last fee、capture time、period start、status；period_start 可由 domain 自动计算。
 
 现有：`nd_demand_snapshot_t` 只有 current/fee/period/periods。
 

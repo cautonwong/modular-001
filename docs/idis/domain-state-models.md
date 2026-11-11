@@ -79,7 +79,7 @@ typedef struct {
 
 ## 2. Demand 历史
 
-现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。target 保留 4 个 IC5 demand register 实例。契约在 `domain/metering/demand_history.h`。`nd_demand_history_capture()` 在需量周期结束时复制 current 到 last，并记录 capture_time、period_start、status。
+现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。target 保留 4 个 IC5 demand register 实例。契约在 `domain/metering/demand_history.h`。`nd_demand_history_capture()` 在需量周期结束时复制 current 到 last，并记录 capture_time、period_start、status；period_start 传 NULL 时由 domain 用 capture_time - period_seconds 计算。
 
 ```c
 typedef struct {
@@ -142,6 +142,7 @@ Domain 只维护状态和允许性；继电器动作由 target `relay_control_po
 ```c
 typedef struct {
     nd_datetime_t time;
+    uint8_t day_of_week;
     uint8_t hundredths;
     int16_t deviation; /* minutes from UTC */
     uint8_t status;    /* invalid, doubtful, DST, etc. */

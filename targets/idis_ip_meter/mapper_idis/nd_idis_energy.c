@@ -75,7 +75,7 @@ int nd_idis_energy_map(const nd_obis_t *ln, nd_idis_energy_map_t *map)
         return -1;
     }
     map->tariff = ln->e;
-    map->resolution = ND_ENERGY_RES_1_KWH;
+    map->divisor = 10000;
     map->signed_value = ln->c == 16;
     return 0;
 }

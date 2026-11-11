@@ -130,6 +130,7 @@ int nd_idis_event_raise(nd_idis_event_state_t *state, uint16_t event_code)
                 .month = now.month,
                 .year = now.year,
             },
+            .day_of_week = now.day_of_week,
             .deviation = now.deviation,
             .status = now.status,
         };

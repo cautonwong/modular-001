@@ -17,22 +17,22 @@ static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
     (void)ctx;
     int64_t value = 0;
     int8_t scaler = -1;
-    uint8_t unit = 0x1B;
+    nd_measurement_unit_t unit = ND_MEASUREMENT_UNIT_VOLT;
     if (quantity == ND_MEASURE_VOLTAGE) {
         value = 2300 + phase * 10;
     } else if (quantity == ND_MEASURE_CURRENT) {
         value = 100 * phase;
-        unit = 0x23;
+        unit = ND_MEASUREMENT_UNIT_AMPERE;
     } else if (quantity == ND_MEASURE_ACTIVE_POWER) {
         value = 5000;
-        unit = 0x27;
+        unit = ND_MEASUREMENT_UNIT_WATT;
     } else if (quantity == ND_MEASURE_POWER_FACTOR) {
         value = 950;
         scaler = -3;
     } else if (quantity == ND_MEASURE_FREQUENCY) {
         value = 5001;
         scaler = -2;
-        unit = 0x2C;
+        unit = ND_MEASUREMENT_UNIT_HERTZ;
     }
     *out = (nd_measurement_value_t){.value = value, .scaler = scaler,
                                     .unit = unit, .phase = phase,
@@ -77,7 +77,7 @@ static void test_voltage_l1_value_and_scaler(void)
     TEST_ASSERT_EQUAL_UINT8(0x0F, buffer[2]);
     TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[3]);
     TEST_ASSERT_EQUAL_UINT8(0x16, buffer[4]);
-    TEST_ASSERT_EQUAL_UINT8(0x1B, buffer[5]);
+    TEST_ASSERT_EQUAL_UINT8(35, buffer[5]);
 }
 
 static void test_phase_and_quantity_mapping(void)

@@ -41,7 +41,7 @@ static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
     *out = (nd_measurement_value_t){
         .value = fake_measurement_base + phase,
         .scaler = -1,
-        .unit = 0x1B,
+        .unit = ND_MEASUREMENT_UNIT_VOLT,
         .phase = phase,
     };
     return 0;

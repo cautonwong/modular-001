@@ -673,6 +673,7 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
                 .month = now.month,
                 .year = now.year,
             },
+            .day_of_week = now.day_of_week,
             .deviation = now.deviation,
             .status = now.status,
         };

@@ -9,7 +9,7 @@ typedef struct {
     nd_energy_channel_id_t second;
     int8_t combine; /* 0 = first only, 1 = first+second, -1 = first-second */
     uint8_t tariff;
-    nd_energy_resolution_t resolution;
+    uint16_t divisor; /* raw 1e-4 kWh -> wire unit */
     uint8_t signed_value;
     uint8_t unit;
 } nd_idis_energy_map_t;

@@ -25,10 +25,20 @@ typedef enum {
     ND_MEASURE_TOTAL_ACTIVE_POWER
 } nd_measure_quantity_t; /* target port, not domain */
 
+typedef enum {
+    ND_MEASUREMENT_UNIT_NONE = 0,
+    ND_MEASUREMENT_UNIT_VOLT,
+    ND_MEASUREMENT_UNIT_AMPERE,
+    ND_MEASUREMENT_UNIT_WATT,
+    ND_MEASUREMENT_UNIT_VAR,
+    ND_MEASUREMENT_UNIT_VA,
+    ND_MEASUREMENT_UNIT_HERTZ
+} nd_measurement_unit_t;
+
 typedef struct {
     int64_t value;
     int8_t scaler;
-    uint8_t unit;
+    nd_measurement_unit_t unit; /* semantic; target maps to DLMS unit code */
     uint8_t phase;      /* 0 total, 1..3 L1..L3 */
     uint8_t status;
 } nd_measurement_value_t;

@@ -89,3 +89,17 @@ int64_t nd_energy_set_read(const nd_energy_set_t *set,
     }
     return nd_energy_channel_read(target, tariff, set->meter_const, resolution);
 }
+
+int64_t nd_energy_set_read_raw(const nd_energy_set_t *set,
+                               nd_energy_channel_id_t channel,
+                               uint8_t tariff)
+{
+    if (set == NULL) {
+        return 0;
+    }
+    const nd_energy_channel_t *target = channel_for_read(set, channel);
+    if (target == NULL) {
+        return 0;
+    }
+    return nd_energy_channel_read_raw(target, tariff, set->meter_const);
+}

@@ -38,5 +38,8 @@ int nd_energy_set_add_pulses(nd_energy_set_t *set,
 int64_t nd_energy_set_read(const nd_energy_set_t *set,
                            nd_energy_channel_id_t channel, uint8_t tariff,
                            nd_energy_resolution_t resolution);
+/* Base unit: 1e-4 kWh. Presentation scaling belongs to the target. */
+int64_t nd_energy_set_read_raw(const nd_energy_set_t *set,
+                               nd_energy_channel_id_t channel, uint8_t tariff);
 
 #endif

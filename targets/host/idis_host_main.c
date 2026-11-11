@@ -63,6 +63,7 @@ static nd_clock_value_t host_clock_value(const host_idis_clock_t *clock)
             .month = clock->now.month,
             .year = clock->now.year,
         },
+        .day_of_week = clock->now.day_of_week,
         .deviation = clock->now.deviation,
         .status = clock->now.status,
     };
@@ -77,7 +78,7 @@ static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
     *out = (nd_measurement_value_t){
         .value = 2300 + phase,
         .scaler = -1,
-        .unit = 0x1B,
+        .unit = ND_MEASUREMENT_UNIT_VOLT,
         .phase = phase,
     };
     return 0;

@@ -15,14 +15,21 @@ int nd_demand_history_capture(nd_demand_history_t *history,
                               const nd_datetime_t *period_start,
                               uint8_t status)
 {
-    if (history == NULL || snapshot == NULL || capture_time == NULL
-        || period_start == NULL) {
+    if (history == NULL || snapshot == NULL || capture_time == NULL) {
+        return -1;
+    }
+    nd_datetime_t start;
+    if (period_start != NULL) {
+        start = *period_start;
+    } else if (nd_calendar_add_seconds(capture_time,
+                                       -(int32_t)snapshot->period_seconds,
+                                       &start) != 0) {
         return -1;
     }
     history->last_value = snapshot->current_value;
     history->last_fee_value = snapshot->current_fee_value;
     history->last_capture_time = *capture_time;
-    history->period_start = *period_start;
+    history->period_start = start;
     history->status = status;
     return 0;
 }

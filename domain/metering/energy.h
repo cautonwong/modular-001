@@ -68,6 +68,8 @@ int64_t nd_energy_read_combined(const nd_energy_book_t *book, uint8_t tariff,
 uint32_t nd_energy_channel_add_pulses(nd_energy_channel_t *channel,
                                       uint8_t tariff, uint32_t pulses,
                                       uint32_t meter_const);
+int64_t nd_energy_channel_read_raw(const nd_energy_channel_t *channel,
+                                   uint8_t tariff, uint32_t meter_const);
 int64_t nd_energy_channel_read(const nd_energy_channel_t *channel,
                                uint8_t tariff, uint32_t meter_const,
                                nd_energy_resolution_t resolution);

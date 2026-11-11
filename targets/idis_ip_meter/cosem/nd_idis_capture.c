@@ -50,7 +50,7 @@ static int read_clock(nd_axdr_reader_t *in, nd_clock_value_t *clock)
     clock->time.year = nd_axdr_get_u16(in);
     clock->time.month = nd_axdr_get_u8(in);
     clock->time.day = nd_axdr_get_u8(in);
-    (void)nd_axdr_get_u8(in); /* day_of_week is derived on write */
+    clock->day_of_week = nd_axdr_get_u8(in);
     clock->time.hour = nd_axdr_get_u8(in);
     clock->time.minute = nd_axdr_get_u8(in);
     clock->time.second = nd_axdr_get_u8(in);
@@ -133,8 +133,11 @@ int nd_idis_capture_write(const nd_capture_object_t *capture,
     if (capture->class_id == ND_IC_CLOCK && capture->attribute_id == 2
         && value->type == ND_CAPTURE_CLOCK) {
         const nd_clock_value_t *clock = &value->value.clock;
-        uint8_t weekday = nd_calendar_weekday(clock->time.day, clock->time.month,
-                                              clock->time.year);
+        uint8_t weekday = clock->day_of_week;
+        if (weekday == 0) {
+            weekday = nd_calendar_weekday(clock->time.day, clock->time.month,
+                                          clock->time.year);
+        }
         nd_axdr_put_tag(out, ND_AXDR_DATE_TIME);
         nd_axdr_put_u16(out, clock->time.year);
         nd_axdr_put_u8(out, clock->time.month);

@@ -17,7 +17,7 @@ static void test_measurement_value_keeps_semantics(void)
     nd_measurement_value_t value = {
         .value = -1234,
         .scaler = -2,
-        .unit = 0x1B,
+        .unit = ND_MEASUREMENT_UNIT_VOLT,
         .phase = ND_MEASURE_PHASE_L2,
         .status = 0,
     };

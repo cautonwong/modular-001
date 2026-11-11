@@ -24,6 +24,9 @@ static void test_active_import_total_and_tariff(void)
     TEST_ASSERT_EQUAL_INT64(20000, nd_energy_set_read(
                                        &set, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
                                        ND_ENERGY_RES_0_0001_KWH));
+    TEST_ASSERT_EQUAL_INT64(20000, nd_energy_set_read_raw(
+                                       &set, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                       1));
     TEST_ASSERT_EQUAL_INT64(0, nd_energy_set_read(
                                     &set, ND_ENERGY_CHANNEL_ACTIVE_EXPORT, 1,
                                     ND_ENERGY_RES_0_01_KWH));
