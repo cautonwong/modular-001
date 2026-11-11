@@ -50,6 +50,7 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `demand-snapshot-design.md` | 需量 snapshot/reset/next_period 和 IC5 映射 |
 | `dlms-assoc-design.md` | 关联状态机、HLS 验证点、帧计数器和重放 |
 | `alarm-state-design.md` | 事件码到告警位、filter、clear 的原型 |
+| `measurement-design.md` | 瞬时量数据形状、legacy 换算、104/105 OBIS 映射 |
 | `script_tables.csv` | 67 条脚本动作，含脚本表、script id、service、目标对象和参数 |
 | `script_tables.md` | 同上，按脚本表分组 |
 | `script_target_check.md` | 67 条脚本动作的目标检查，当前 0 problems |
