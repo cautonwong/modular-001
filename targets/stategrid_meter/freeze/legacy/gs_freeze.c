@@ -11,6 +11,7 @@
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/freeze/legacy/freeze_applications.h"
+#include "domain/freeze/storage.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
@@ -49,7 +50,7 @@ static void freeze_now_datetime(const struct tm* time, nd_datetime_t* out)
 int cal_record_size_sectors(struct instance_t* instance, uint8_t *capture_ptr, uint8_t *depth_ptr, uint32_t oad)
 {
     uint8_t scheme = 0,obj_num, scheme_num, tmpbuf[220] = {0};
-    uint16_t i, k,  t_num = 0 , recordID = 0;
+    uint16_t i, k, recordID = 0;
     uint16_t sector_size[9];
     int16_t single_len = 0;
     uint32_t offset = 0, obj , addr_index = 0, sectorMax = 0, sector = 0;
@@ -167,20 +168,11 @@ int cal_record_size_sectors(struct instance_t* instance, uint8_t *capture_ptr, u
         if (device_type == 1) // 存flash
         {
             sector_size[i] = sector;
-            if (depth != 0)
-            {
-                t_num = 0x1000 / offset; //一个扇区多少条
-                t_num = (depth % t_num) ? (depth / t_num + 1) : (depth / t_num);
-                sector += 0x01 + t_num; //预留1个扇区
-                
-            }
         }
-        else // 存e2p   byte num
+
+        if (depth != 0)
         {
-            if (depth != 0)
-            {
-                sector = offset * depth + 1; //预留1个字节
-            }
+            sector += nd_freeze_scheme_units(device_type == 1, offset, depth);
         }
     }
     

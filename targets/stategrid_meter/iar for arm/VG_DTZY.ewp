@@ -2685,6 +2685,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\freeze\sequence.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\freeze\storage.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\events\legacy\gs_i_over_event.c</name>
             </file>
             <file>
