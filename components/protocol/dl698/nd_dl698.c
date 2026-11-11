@@ -17,8 +17,8 @@ struct pipeline_t {
 #include "components/core/bus/nd_bus.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_context.h"
-#include "infra/channel/fifo_channel.h"
-#include "infra/kernel/fifo.h"
+#include "application/ports/fifo_channel.h"
+#include "application/ports/fifo.h"
 
 #define ND_DL698_INSTANCES 3
 

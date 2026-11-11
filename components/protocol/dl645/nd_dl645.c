@@ -4,8 +4,8 @@
 
 #include "components/core/bus/nd_bus.h"
 #include "application/adapters/dl645/fr_645_context.h"
-#include "infra/channel/fifo_channel.h"
-#include "infra/kernel/fifo.h"
+#include "application/ports/fifo_channel.h"
+#include "application/ports/fifo.h"
 
 #define ND_DL645_INSTANCES 3
 

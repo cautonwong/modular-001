@@ -79,15 +79,16 @@
 
 状态：端口已改为 `nd_energy_ledger_t`，target 适配器负责句柄转换，边界检查通过。
 
-### P1.3 `mbase` 边界隔离（已完成，不拆分）
+### P1.3 `mbase` 边界隔离（边界完成，target 内部未收口）
 
 用户已明确暂不拆 `mbase_control_block_t`。本阶段只做隔离：
 
-- 所有字段访问经 target 侧访问器。
+- domain/application 不 include 布局，账本端口不出现 `mbase` 类型。
+- target legacy 仍直接访问字段，尚未全部收进 target 访问器。
 - 持久化仍按原结构偏移读写。
 - 在 `docs/architecture.md` 保留违规记录。
 
-决策门：只有用户明确同意后才启动结构体拆分。
+决策门：只有用户明确同意后才启动结构体拆分；target 内部访问器是后续可选项，不影响分层边界。
 
 ## 5. P2 组件与产品化
 
@@ -98,26 +99,26 @@
 - 宿主构建的 `products_check` 目标每次校验产品清单。
 - 尚未完成：真正用生成的源清单替代 IAR/CMake 固件源文件表；组合根仍手写。
 
-### P2.2 拆掉兜底组件（部分完成）
+### P2.2 拆掉兜底组件（检查完成，容器缩小待续）
 
 - `target.stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项。
-- 18 个 target 子目录各自建立清单，组件总数 51。
-- legacy 组件仍做 include 依赖检查，只豁免层方向判定；protocol/infra/kernel header 的依赖已补齐。
-- 尚未完成：legacy 组件的层方向豁免仍存在；`legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 还没有缩小。
+- 18 个 target 子目录各自建立清单，组件总数 52。
+- 52 个组件全部检查 include 依赖和层方向，legacy 不再豁免；协议组件通过 `application/ports/fifo_channel.h` 脱离 infra 头。
+- 尚未完成：`legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 这些 legacy 容器还没有按内容拆小。
 
-### P2.3 协议适配器归位
+### P2.3 协议适配器归位（依赖完成，forward 未绑定）
 
-- `application/adapters/dl645`、`dl698` 按端口和上下文重新组织。
-- 目标组合根注册 698 客户端 `forward` 回调。
+- `application/adapters/dl645`、`dl698` 已按组件归位，组件依赖检查确认不 include target。
 - DLMS 组件保持独立，不进入当前产品构建。
+- 698 客户端 `forward` 仍未绑定：当前 target 没有客户端消息消费者，绑一个空回调会改变协议行为；留待真正接入客户端业务时注册。
 
-验收：适配器只依赖 application 端口和协议组件，不依赖 target。
+验收：适配器只依赖 application 端口和协议组件，不依赖 target。已满足。
 
 ## 6. P3 验证与交付
 
-### P3.1 真机回归（可立即开始）
+### P3.1 真机回归（待硬件）
 
-按 `docs/esam-compatibility.md` 验证：
+需要设备或现场环境，按 `docs/esam-compatibility.md` 验证：
 
 - 正确 MAC 通过，篡改 MAC 被拒，纯 RN 通过。
 - 上报确认、断线重连、掉电重启后的重发状态。

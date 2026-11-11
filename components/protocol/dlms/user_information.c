@@ -1,4 +1,4 @@
-#include "infra/kernel/fifo.h"
+#include "application/ports/fifo.h"
 #include "fr_dlms_pipeline.h"
 #include "fr_dlms_message.h"
 #include "__enums__.h"

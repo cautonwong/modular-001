@@ -117,7 +117,6 @@ def main():
         if layer == "product":
             continue
 
-        legacy = component.get("legacy", False)
         excludes = [os.path.join(ROOT, path) for path in component.get("exclude", [])]
         for owned in component.get("paths", []):
             owned_root = os.path.join(ROOT, owned)
@@ -136,8 +135,7 @@ def main():
                                 continue
                             include = match.group(1)
                             target = target_layer(include)
-                            if (target is not None and target != layer
-                                    and not legacy):
+                            if target is not None and target != layer:
                                 if target in FORBIDDEN.get(layer, set()):
                                     errors.append(
                                         f"{rel_source}:{number}: {layer} component "

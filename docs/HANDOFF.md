@@ -268,6 +268,8 @@ infra 实现这些端口。target 在组合根里注入。
 110. 固件最终链接：新增 `targets/stategrid_meter/firmware/gnu/{startup.c,link_stubs.c,link.ld}` 和 `tools/check-firmware-link.py`，按 EWP 源表加 `-Os`、函数/数据分段和 `--gc-sections`，用 V85XXP 的 256K flash / 32K RAM 映射链接出最终 ELF。207 个对象，`nm -u` 为 0。`link_stubs.c` 的 `__CALL` 和 CSTACK 符号只是链接桩；启动文件只有复位向量和默认异常处理，不是已验证的 IAR 运行时替代。
 111. 协议样本库骨架：新增 `tests/corpus/README.md` 和 `tests/unit/test_protocol_corpus.c`，用原始字节回放 645/698 matcher，覆盖有效帧和坏校验帧。当前四条是回归种子，不是现场抓包；现场报文到位后按 README 格式追加。73/73 主机测试通过。
 112. legacy 组件 include 检查：`check_components.py` 不再跳过 legacy 组件的依赖检查，只对 legacy 组件豁免层方向判定。补齐 protocol.dlms/dl645/dl698、infra.kernel、infra.memory、legacy.kernel_headers 的真实依赖声明。组件清单 52 个，未声明依赖 0。
+113. 阶段收口：P1.1/P1.2 和 P3.3 完成；P2.1 完成产品闭包校验和源清单生成，但固件构建仍用 IAR 源表；P2.2 完成根清单拆分和全部组件 include/层方向检查；P2.3 适配器依赖已归位，698 客户端 `forward` 因无消费者仍未绑定；P3.1 需真机；P3.2 只有回归种子；P3.4 已能链接最终 ELF，但启动文件和运行时未验证。
+114. 协议端口收口：新增 `application/ports/fifo_channel.h`，把 `nd_fifo_channel_t` 和 FIFO 通道接口从 infra 头移到消费者端口；`infra/channel/fifo_channel.h` 只转引端口。dl645/dl698/dlms 改 include `application/ports/fifo.h` 和 `fifo_channel.h`。`check_components.py` 删除 legacy 的层方向豁免，52 个组件全部检查 include 依赖和层方向，0 违规。
 
 ## 7. 未完成与下一步
 
@@ -279,7 +281,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。后续按 `docs/ROADMAP.md` 的 P1、P2、P3 推进。
+7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。后续按 `docs/ROADMAP.md`：真机回归、产品源清单替代 IAR 源表、legacy 层方向收口、698 客户端消费者接入。
 
 ## 8. 已知问题与风险
 
