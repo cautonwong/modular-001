@@ -15,13 +15,43 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         || state->measurement->read == NULL || ln == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (!nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L1)) {
+
+    nd_measure_quantity_t quantity;
+    uint8_t phase;
+    if (nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L1)) {
+        quantity = ND_MEASURE_VOLTAGE;
+        phase = 1;
+    } else if (nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L2)) {
+        quantity = ND_MEASURE_VOLTAGE;
+        phase = 2;
+    } else if (nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L3)) {
+        quantity = ND_MEASURE_VOLTAGE;
+        phase = 3;
+    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_L1)) {
+        quantity = ND_MEASURE_CURRENT;
+        phase = 1;
+    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_L2)) {
+        quantity = ND_MEASURE_CURRENT;
+        phase = 2;
+    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_L3)) {
+        quantity = ND_MEASURE_CURRENT;
+        phase = 3;
+    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_IMPORT)) {
+        quantity = ND_MEASURE_ACTIVE_POWER;
+        phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR)) {
+        quantity = ND_MEASURE_POWER_FACTOR;
+        phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_FREQUENCY)) {
+        quantity = ND_MEASURE_FREQUENCY;
+        phase = 0;
+    } else {
         return ND_ERR_OBJECT_UNDEFINED;
     }
 
     nd_measurement_value_t value;
-    if (state->measurement->read(state->measurement->ctx, ND_MEASURE_VOLTAGE,
-                                 1, &value) != 0) {
+    if (state->measurement->read(state->measurement->ctx, quantity, phase,
+                                 &value) != 0) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
 

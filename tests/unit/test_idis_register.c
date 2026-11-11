@@ -9,25 +9,38 @@
 void setUp(void) {}
 void tearDown(void) {}
 
-static int fake_voltage(void *ctx, nd_measure_quantity_t quantity,
-                        uint8_t phase, nd_measurement_value_t *out)
+static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
+                            uint8_t phase, nd_measurement_value_t *out)
 {
     (void)ctx;
-    (void)quantity;
-    (void)phase;
-    *out = (nd_measurement_value_t){
-        .value = 2300,
-        .scaler = -1,
-        .unit = 0x1B,
-        .phase = 1,
-        .status = 0,
-    };
+    int64_t value = 0;
+    int8_t scaler = -1;
+    uint8_t unit = 0x1B;
+    if (quantity == ND_MEASURE_VOLTAGE) {
+        value = 2300 + phase * 10;
+    } else if (quantity == ND_MEASURE_CURRENT) {
+        value = 100 * phase;
+        unit = 0x23;
+    } else if (quantity == ND_MEASURE_ACTIVE_POWER) {
+        value = 5000;
+        unit = 0x27;
+    } else if (quantity == ND_MEASURE_POWER_FACTOR) {
+        value = 950;
+        scaler = -3;
+    } else if (quantity == ND_MEASURE_FREQUENCY) {
+        value = 5001;
+        scaler = -2;
+        unit = 0x2C;
+    }
+    *out = (nd_measurement_value_t){.value = value, .scaler = scaler,
+                                    .unit = unit, .phase = phase,
+                                    .status = 0};
     return 0;
 }
 
 static void test_voltage_l1_value_and_scaler(void)
 {
-    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_voltage};
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
     nd_idis_register_state_t state = {.measurement = &measurement};
     nd_cosem_port_t port = {
         .ctx = &state,
@@ -47,8 +60,8 @@ static void test_voltage_l1_value_and_scaler(void)
     TEST_ASSERT_EQUAL_size_t(4, out.len);
     TEST_ASSERT_EQUAL_UINT8(0x00, buffer[0]);
     TEST_ASSERT_EQUAL_UINT8(0x00, buffer[1]);
-    TEST_ASSERT_EQUAL_UINT8(0x08, buffer[2]);
-    TEST_ASSERT_EQUAL_UINT8(0xFC, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[3]);
 
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_OK,
@@ -60,9 +73,42 @@ static void test_voltage_l1_value_and_scaler(void)
     TEST_ASSERT_EQUAL_UINT8(0x1B, buffer[1]);
 }
 
+static void test_phase_and_quantity_mapping(void)
+{
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_register_state_t state = {.measurement = &measurement};
+    uint8_t buffer[4];
+    nd_axdr_writer_t out;
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_VOLTAGE_L2, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x10, buffer[3]);
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_CURRENT_L3, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x2C, buffer[3]);
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&state, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_POWER_IMPORT, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x13, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x88, buffer[3]);
+}
+
 static void test_unknown_register_is_rejected(void)
 {
-    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_voltage};
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
     nd_idis_register_state_t state = {.measurement = &measurement};
     nd_obis_t unknown = {1, 0, 99, 7, 0, 255};
     uint8_t buffer[4];
@@ -78,6 +124,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_voltage_l1_value_and_scaler);
+    RUN_TEST(test_phase_and_quantity_mapping);
     RUN_TEST(test_unknown_register_is_rejected);
     return UNITY_END();
 }

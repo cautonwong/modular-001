@@ -96,20 +96,24 @@ scalers 用 IDIS 对象模型的 `scaler_unit`，不要在每个类里重复换�
 
 ## 8. 当前原型
 
-`targets/idis_ip_meter/cosem/classes/nd_ic_register.c` 已实现电压 L1：
+`targets/idis_ip_meter/cosem/classes/nd_ic_register.c` 已实现：
 
+- 电压 L1/L2/L3。
+- 电流 L1/L2/L3。
+- 有功功率、功率因数、频率。
 - attr 2 返回 `double-long-unsigned` 值。
 - attr 3 返回 scaler/unit 两个字节。
-- `tests/unit/test_idis_register.c` 用 fake measurement port 验证 2300 -> 0x000008FC，scaler -1，unit 0x1B。
+- `tests/unit/test_idis_register.c` 用 fake measurement port 验证 104 电压、105 相电压/电流和功率映射。
 
 限制：
 
 1. scaler_unit 还是原始两字节，没有 A-XDR structure tag。阶段 1 补 tag。
-2. 只实现电压 L1，电流/功率/105 三相未接。
+2. 105 仍用 fake port，没有真实三相 adapter。
 3. port ctx 还是单一指针，后续需要 target 对象容器。
+4. 无功/视在功率、总电流、反向功率还没接。
 
 ## 9. 下一步
 
 1. 给 scaler_unit 加 A-XDR structure 编码。
-2. 扩展 register 类到电流、功率、功率因数、频率。
+2. 扩展 register 类到无功/视在功率、总电流、反向功率。
 3. 等 105 硬件确认后补三相 adapter。
