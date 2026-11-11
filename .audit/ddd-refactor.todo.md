@@ -444,6 +444,10 @@ Cross-cutting:
       emits the 0x02/0x0c marker, random bytes, 0x04 and the four ESAM MAC
       bytes, or FF fill on ESAM failure. Both 3011 and normal reports use it.
       Three tail tests added. 180/180 compile and link, 48/48 host tests.
+- [x] Unit 12ak: 698 request permission split. `domain/security/security_request`
+      owns application-link, auth, infrared, terminal-timeout, broadcast/group and
+      broadcast-time rules. The adapter only gathers request state and maps
+      results. Seven permission tests. 181/181 compile and link, 49/49 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

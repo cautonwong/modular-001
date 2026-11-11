@@ -9,6 +9,7 @@ struct instance_t;
 #include "meter_base_view.h"
 #include "domain/common/status.h"
 #include "domain/security/security_mode.h"
+#include "domain/security/security_request.h"
 #include "fr_698_esam_flow.h"
 
 static int fr_698_security_request_check(struct instance_t* instance, struct pipeline_t* pipeline);
@@ -419,136 +420,49 @@ static int fr_698_al_security_error(uint8_t* apdu, uint8_t dar)
 static int fr_698_security_request_check(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    nd_security_request_t request = {0};
+    uint8_t* data = ctx->security_data;
+    int result;
 
-    uint8_t* apdu_rx = ctx->apdu_d_rx;  // apdu_rx[ctx->apdu_rx_offset++];
+    request.security_choice = ctx->security_choice;
+    request.verification_choice = ctx->verification_choice;
+    request.client_index = CA_TYPE_TER(ctx->CA) ? 1 : 0;
+    request.sa_type = (uint8_t)SA_TYPE(ctx->SA);
+    request.channel_is_ir = (ctx->channel == FR_698_CHL_IR);
+    request.connected = fr_698_current_connect_status_get(
+        instance, pipeline, request.client_index);
+    request.auth_on = nd_mb_auth_on(instance);
+    request.term_auth_timeout = nd_mb_term_auth_timeout(instance);
+    request.infrared_auth_timeout = nd_mb_infrared_auth_timeout(instance);
+    request.report_response = (ctx->service == SECURITY_Response)
+                              && (data[0] == REPORT_Response);
+    request.get_request = (data[0] == GET_Request);
+    request.oad = ((uint32_t)data[3] << 24) | ((uint32_t)data[4] << 16)
+                  | ((uint32_t)data[5] << 8) | data[6];
 
-    uint8_t  judge = 1;
-    //uint16_t len;
-    //uint32_t broadcast_sid  = 0;
-
-    uint32_t oad = 0;
-    uint8_t  *tmp;
-    uint8_t client_index,cipher_sidmac = 0;
-    int ret = 0;
-
-    
-    if (CA_TYPE_TER(ctx->CA))//终端
-    {
-        client_index = 1;
+    if ((request.security_choice == ND_SECURITY_CHOICE_PLAIN)
+        && (request.verification_choice == ND_SECURITY_AUTH_RN)
+        && request.get_request) {
+        request.plain_read_allowed =
+            fr_698_esam_plain_read_check(instance, pipeline,
+                                         request.client_index,
+                                         request.oad) > 0;
+        request.any_connected =
+            fr_698_current_connect_status_get(instance, pipeline, 0)
+            || fr_698_current_connect_status_get(instance, pipeline, 1);
     }
-    else
-    {
-        client_index = 0;
+
+    result = nd_security_request_check(&request);
+    if (result == ND_SECURITY_REQUEST_ALLOW) {
+        return 1;
     }
-
-#if 1 
-    judge = true;
-    if(((ctx->service == SECURITY_Response) && ((*ctx->security_data) == REPORT_Response)) 
-    ||((SA_TYPE(ctx->SA) == 0x03) || (SA_TYPE(ctx->SA) == 0x02))) //广播地址，组地址  无需判断 应用链接
-    {
-        judge = false; // 不需要判断
-    }   
-
-    if ((ctx->security_choice == 0) && (ctx->verification_choice == AUTH_RN) && ((*ctx->security_data) == GET_Request) ) // 明文 +rn 读  纯明文权限的数据 只要有一个应用连接在就返回成功
-    {
-        tmp = ctx->security_data;
-        oad =   (tmp[3] << 24) + (tmp[4] << 16) + (tmp[5] << 8) + tmp[6]; 
-
-        ret = fr_698_esam_plain_read_check(instance, pipeline, client_index, oad);
-        if (ret > 0)
-        {
-            if ((fr_698_current_connect_status_get(instance, pipeline, 0)== true) 
-                || (fr_698_current_connect_status_get(instance, pipeline, 1)== true) 
-                || (nd_mb_term_auth_timeout(instance) != 0))
-            {
-                judge = false; 
-            }
-        }
+    if (result == ND_SECURITY_REQUEST_SILENT) {
+        return 0;
     }
-  
-
-    if(judge == true)
-    {            
-        if (((ctx->security_choice == 1) || (ctx->verification_choice == AUTH_SID_MAC) || (ctx->verification_choice == AUTH_RN_MAC) || (ctx->verification_choice == AUTH_SID))
-        && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false))
-        {
-            return -DAR_UNAUTHORIZED;
-        }
-
-        if (ctx->security_choice == 0) // 明文    
-        {
-            if(client_index == 0)//主站
-            {
-                if( nd_mb_auth_on(instance) && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false))
-                {
-                    if (ctx->channel == FR_698_CHL_IR) //红外情况下，有红外认证，不判断身份认证开启和关闭
-                    {
-                        if(nd_mb_infrared_auth_timeout(instance) == 0)//红外认证失效，明文失败
-                        {
-                            //要求回复密码未授权，2020补充说明
-                            return -DAR_UNAUTHORIZED;
-                        }
-                    }
-                    else//其他通道，开启了身份认证，无链接情况下，明文失败
-                    {
-                        //要求回复密码未授权，2020补充说明
-                        return -DAR_UNAUTHORIZED;
-                    }
-                }
-            }
-            else//终端
-            {
-                if( nd_mb_auth_on(instance) && (fr_698_current_connect_status_get(instance, pipeline, client_index)== false) && (nd_mb_term_auth_timeout(instance) == 0))
-                {
-                    //要求回复密码未授权，2020补充说明
-                    return -DAR_UNAUTHORIZED;
-                }
-            }    
-        }
+    if (result == ND_SECURITY_REQUEST_REJECTED) {
+        return -DAR_RW_REJECT;
     }
-#endif
-
-    tmp = ctx->security_data;
-    oad =   (tmp[3] << 24) + (tmp[4] << 16) + (tmp[5] << 8) + tmp[6]; 
-        
-    if(oad == 0x40007f00)//  广播校时     // 注意 明文或密文+RN方式拦截再 广播校时操作函数内
-    {
-        cipher_sidmac = 0;
-        if ((ctx->security_choice == 1) && (ctx->verification_choice == AUTH_SID_MAC))
-        {
-            cipher_sidmac=1; // 密文+ SID_MAC
-        }
-
-        if (SA_TYPE(ctx->SA) == 0x00)  // 单地址 
-        {
-            // 广播校时 安全传输时 应判断应用连接状态,且为密文+SID_MAC, 其他情况都返回拒绝。
-            if ((fr_698_current_connect_status_get(instance, pipeline, client_index)== false) || (cipher_sidmac == 0 ))
-            {
-                return -DAR_RW_REJECT;
-            }
-        }
-        else if (SA_TYPE(ctx->SA) == 0x03) //广播地址
-        {
-            //广播校时 安全传输时,应为密文+SID_MAC,其他安全方式不处理，不应答
-            if (cipher_sidmac == 0 )
-            {
-                return 0;
-            }
-        }
-        else if (SA_TYPE(ctx->SA) == 0x01) //通配地址
-        {
-            // 不支持 返回否定应答
-            //*length = dl698_al_security_error(tx_apdu, DAR_RW_REJECT);
-            return -DAR_RW_REJECT;
-        }
-        else // 组地址
-        {
-            // 不支持 不应答
-            //*length = 0;
-            return 0;
-        }
-    }
-    return 1;
+    return -DAR_UNAUTHORIZED;
 }
 #endif
 

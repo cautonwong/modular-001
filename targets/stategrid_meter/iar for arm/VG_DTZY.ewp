@@ -2592,6 +2592,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\security\esam_result.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\security\security_request.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\over_current.c</name>
             </file>
             <file>
