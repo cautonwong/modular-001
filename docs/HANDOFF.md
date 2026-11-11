@@ -258,6 +258,7 @@ infra 实现这些端口。target 在组合根里注入。
 100. 冻结空间换算迁移：新增 `domain/freeze/storage.c`，把 flash 扇区向上取整加预留扇区、EEPROM 字节数加预留字节的规则从 `cal_record_size_sectors` 移到 domain；target 只负责读取深度和累加方案。4 个主机测试覆盖零深度、flash 取整、EEPROM 字节和大记录。69/69 主机测试、202/202 编译链接通过。
 101. 冻结回滚判定迁移：`domain/freeze/sequence` 新增 `nd_freeze_rollback_required`，`record_rollback_after_set_time` 不再直接比较时间戳。新增 1 个边界测试，冻结序列测试共 7 个。69/69 主机测试、202/202 编译链接通过。
 102. 上电事件恢复迁移：新增 `domain/events/power_event.c`，承接 0xAA 结束时间选择和停电累计时间合并清零；`event_PowerOn_pro` 只做记录查找、活动标志和上报。2 个主机测试覆盖结束时间选择与累计合并。70/70 主机测试、203/203 编译链接通过。
+103. 记录捕获 OAD 映射迁移：新增 `domain/events/record_capture.c`，承接校时/编程/默认三类捕获对象映射和普通电能量 OAD 转高精度。`record_capture_change` 只把 record id 映射为类别。4 个主机测试覆盖起止时间、编程首条、默认映射和高精度转换。71/71 主机测试、204/204 编译链接通过。
 
 ## 7. 未完成与下一步
 
@@ -269,7 +270,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单（按单元推进）：事件侧剩余记录采集 OAD 映射与方案可见性、记录 id 到 OAD 目录；冻结侧已完成。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作、MAC 挂起、编程列表、RTC 策略、冻结空间换算、回滚判定和上电事件恢复已完成。
+7. 下阶段局部重构清单（按单元推进）：剩余 `check_scheme` 的方案可见性和 `recv_record_process` 的事件 id 到 OAD 目录，两者都与记录目录常量绑定，建议单独一轮迁移。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作、MAC 挂起、编程列表、RTC 策略、冻结空间换算、回滚判定、上电事件恢复和捕获 OAD 映射已完成。
 
 ## 8. 已知问题与风险
 

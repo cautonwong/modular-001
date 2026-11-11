@@ -7,6 +7,7 @@
 #include "domain/events/record_message.h"
 #include "application/apps/app_config.h"
 #include "domain/events/power_event.h"
+#include "domain/events/record_capture.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"
@@ -925,45 +926,24 @@ int read_record_head(struct instance_t* instance, uint8_t* databuf, const uint32
 uint32_t record_capture_change(struct instance_t* instance, uint32_t obj, uint16_t record_id)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    nd_record_capture_kind_t kind = ND_RECORD_CAPTURE_DEFAULT;
+
     switch (record_id)
     {
     case BroadcastTimeS:
-    case SetTimeS:    
-        if (obj == 0x201E0200)
-        {
-            obj = 0x40002200;
-        }
-        else if (obj == 0x20200200)
-        {
-            obj = 0x40008200;
-        }
+    case SetTimeS:
+        kind = ND_RECORD_CAPTURE_SET_TIME;
         break;
-    case MeterWr645S: 
-    case MeterWrS: //若第一个编程为校时,则编程开始时间取校时前时间
-        if ((obj == 0x201E0200)&&(mbase_cb->MeterWr_SetTime_flag == 0x5A))
-        {
-            obj = 0x40002200;
-        }
+    case MeterWr645S:
+    case MeterWrS:
+        kind = ND_RECORD_CAPTURE_PROGRAM;
         break;
     default:
-        if (obj == 0x40002200)
-        {
-            obj = 0x201E0200; // 发生时间
-        }
-        else if (obj == 0x40008200)
-        {
-            obj = 0x20200200; // 结束时间
-        }
         break;
     }
 
-
-    if((obj & 0xF0000F00) == 0x00000200) // 普通电能oad  转高精度 存储  // 事件 冻结
-    {
-        obj += 0x00000200;
-    }
-
-    return obj;
+    return nd_record_capture_oad(kind, obj,
+                                 mbase_cb->MeterWr_SetTime_flag == 0x5A);
 }
 //方案号 & 属性特征 判断
 //mode 0-7 为冻结方案， 10为 事件发生 11为 结束
