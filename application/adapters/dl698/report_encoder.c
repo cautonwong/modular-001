@@ -183,3 +183,33 @@ int nd_report_encoder_end_normal(nd_report_encoder_t *encoder)
     encoder->buffer[encoder->length_offset] = (uint8_t)length;
     return 0;
 }
+
+int nd_report_encoder_rn_mac_tail(nd_report_encoder_t *encoder,
+                                  const uint8_t *random12,
+                                  const uint8_t *esam_tail,
+                                  int esam_abnormal)
+{
+    uint8_t mac[4] = {0xFFu, 0xFFu, 0xFFu, 0xFFu};
+    uint8_t marker = 0x04;
+
+    if ((encoder == NULL) || (random12 == NULL)) {
+        return -1;
+    }
+    if (!esam_abnormal) {
+        if (esam_tail == NULL) {
+            return -1;
+        }
+        mac[0] = esam_tail[13];
+        mac[1] = esam_tail[14];
+        mac[2] = esam_tail[15];
+        mac[3] = esam_tail[16];
+    }
+
+    if ((put_byte(encoder, 0x02) != 0) || (put_byte(encoder, 0x0C) != 0)
+        || (nd_report_encoder_append(encoder, random12, 12) != 0)
+        || (put_byte(encoder, marker) != 0)
+        || (nd_report_encoder_append(encoder, mac, sizeof(mac)) != 0)) {
+        return -1;
+    }
+    return 0;
+}

@@ -440,6 +440,10 @@ Cross-cutting:
       matcher that accepts a plain RN with no MAC but rejects missing, short or
       mismatched MACs. Recorded the host matrix and the remaining hardware
       checks in `docs/esam-compatibility.md`. 48/48 host tests.
+- [x] Unit 12aj: ESAM RN/MAC tail encoding. `nd_report_encoder_rn_mac_tail`
+      emits the 0x02/0x0c marker, random bytes, 0x04 and the four ESAM MAC
+      bytes, or FF fill on ESAM failure. Both 3011 and normal reports use it.
+      Three tail tests added. 180/180 compile and link, 48/48 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

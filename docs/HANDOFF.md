@@ -224,12 +224,13 @@ infra 实现这些端口。target 在组合根里注入。
 64. fr_report_frames 编码拆分：`report_encoder.c` 提供 3011 头/RCSD 列表、普通上报头、3320 数组项、2015 位串项、长度回填和边界检查，`fr_report_frames.c` 只保留数据采集、ESAM 尾部和缓存拷贝。新增 4 个编码测试。180/180 编译链接通过，48/48 主机测试通过。
 65. ESAM MAC 校验打开：`fr_698_esam_flow.c` 对 RN_MAC 等带 MAC 的验证调用改为 `enforce_mac = 1`，只有输入和输出 MAC 都存在且长度足够时才比较；纯 RN 流程没有 MAC 字段，不会误拒绝。ESAM 结果映射测试覆盖强制模式。180/180 编译链接通过，48/48 主机测试通过。
 66. ESAM 主机侧兼容性验证：新增 `docs/esam-compatibility.md`，覆盖 ESAM 状态错误、SID/SID_MAC、RN_MAC 正确和错误、纯 RN、MAC 缺失或过短。`nd_esam_mac_optional_matches` 已由主机测试覆盖，当前 48/48 通过。真实 ESAM、误码 MAC、断线重连和掉电重启仍需硬件验证。
+67. ESAM RN/MAC 尾部编码：`report_encoder` 增加 `nd_report_encoder_rn_mac_tail`，统一生成 `0x02 0x0c`、12 字节随机数、`0x04` 和 4 字节 MAC。ESAM 异常时 MAC 填 `0xFF`，正常时取 ESAM 返回的第 13 到 16 字节。3011 和普通上报都改用该函数，删掉两处重复的指针搬移。新增 3 个尾部编码测试。180/180 编译链接通过，48/48 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 继续局部实现重写：`fr_report_frames.c` 里的 ESAM RN/MAC 尾部还可以用编码器统一；ESAM MAC 校验已打开，仍需要真实 ESAM 和主站报文做兼容性验证。
+1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。
 2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。

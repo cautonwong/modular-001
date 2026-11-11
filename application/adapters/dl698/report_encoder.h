@@ -27,5 +27,9 @@ int nd_report_encoder_3320(nd_report_encoder_t *encoder, const uint8_t *items,
                            uint8_t count);
 int nd_report_encoder_2015(nd_report_encoder_t *encoder, uint32_t value);
 int nd_report_encoder_end_normal(nd_report_encoder_t *encoder);
+int nd_report_encoder_rn_mac_tail(nd_report_encoder_t *encoder,
+                                  const uint8_t *random12,
+                                  const uint8_t *esam_tail,
+                                  int esam_abnormal);
 
 #endif

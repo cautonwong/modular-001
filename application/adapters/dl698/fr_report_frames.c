@@ -18,8 +18,8 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
     uint32_t oad;
     uint16_t data_len = 0;
     uint16_t apdu_len = 0;
-    uint8_t *ptr;
     uint8_t *esam_apdu_p;
+    uint8_t esam_tail[17] = {0};
     uint8_t data_tag = 1;
     uint8_t end_tag[2] = {0, 0};
     struct rsd_info_t rsd_info;
@@ -102,27 +102,21 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
 
     if (eventtype)
     {
-        ptr = data_buf + encoder.offset;
-        *ptr++ = 0x02;
-        *ptr++ = 0x0c;
+        int esam_abnormal = (nd_mb_esam_chip_abnormal(instance)
+                             == ND_EVENT_SET);
 
-        if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
+        if (!esam_abnormal)
         {
-            data_len = 12 + 5;
-            memset(ptr, 0xFF, data_len);
-            *(ptr + 12) = 0x04;
+            get_upreport_esam_rn_mac(instance, esam_apdu_p, apdu_len,
+                                     esam_tail);
         }
-        else
+        if (nd_report_encoder_rn_mac_tail(&encoder,
+                                          nd_mb_report_random_data(instance),
+                                          esam_abnormal ? NULL : esam_tail,
+                                          esam_abnormal) != 0)
         {
-            get_upreport_esam_rn_mac(instance, esam_apdu_p, apdu_len, ptr);
-
-            data_len = 12 + 5;
-            ndv_move_buffer(ptr + 12, ptr + 13, 4);
-            *(ptr + 12) = 0x04;
+            return 0;
         }
-        ndv_memcopy(nd_mb_report_random_data(instance), ptr, 12);
-        ptr += data_len;
-        encoder.offset = (size_t)(ptr - data_buf);
     }
 
     ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, encoder.offset);
@@ -186,11 +180,12 @@ uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipelin
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
 int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data, nd_report_retry_t* retry)
 {
-    uint8_t* p, * apdu, num, count = 0;
+    uint8_t* apdu, num, count = 0;
     uint32_t value = 0;
-    uint16_t encry_len = 0, len_apdu = 0;
+    uint16_t len_apdu = 0;
     int include_3320 = 0, include_2015 = 0;
     uint8_t data_buf[500] = {0};
+    uint8_t esam_tail[17] = {0};
     uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500;
 
     if (false == active_report_enable_check(instance, pipeline, mesg))
@@ -264,26 +259,26 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
 
     apdu = data_buf + encoder.apdu_start;
     len_apdu = (uint16_t)(encoder.offset - encoder.apdu_start);
-    p = data_buf + encoder.offset;
-    *p++ = 0x02;
-    *p++ = 0x0c;
 
     if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
     {
-        encry_len = 12 + 5;
-        memset(p, 0xFF, encry_len);
-        *(p + 12) = 0x04;
+        if (nd_report_encoder_rn_mac_tail(&encoder,
+                                          nd_mb_report_random_data(instance),
+                                          NULL, 1) != 0)
+        {
+            return 0;
+        }
     }
     else
     {
-        get_upreport_esam_rn_mac(instance, apdu, len_apdu, p);
-        encry_len = 12 + 5;
-        ndv_move_buffer(p + 12, p + 13, 4);
-        *(p + 12) = 0x04;
+        get_upreport_esam_rn_mac(instance, apdu, len_apdu, esam_tail);
+        if (nd_report_encoder_rn_mac_tail(&encoder,
+                                          nd_mb_report_random_data(instance),
+                                          esam_tail, 0) != 0)
+        {
+            return 0;
+        }
     }
-    ndv_memcopy(nd_mb_report_random_data(instance), p, 12);
-    p += encry_len;
-    encoder.offset = (size_t)(p - data_buf);
 
     ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, encoder.offset);
 

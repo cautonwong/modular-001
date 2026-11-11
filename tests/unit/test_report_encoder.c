@@ -112,6 +112,68 @@ static void test_encoder_rejects_overflow(void)
     TEST_ASSERT_EQUAL_INT(-1, nd_report_encoder_init(&encoder, NULL, 4));
 }
 
+static void test_rn_mac_tail_uses_esam_bytes_and_random(void)
+{
+    uint8_t buffer[32];
+    uint8_t random12[12];
+    uint8_t esam_tail[17];
+    nd_report_encoder_t encoder;
+    uint8_t i;
+
+    for (i = 0; i < sizeof(random12); i++) {
+        random12[i] = (uint8_t)(0x20u + i);
+    }
+    for (i = 0; i < sizeof(esam_tail); i++) {
+        esam_tail[i] = (uint8_t)(0x40u + i);
+    }
+
+    TEST_ASSERT_EQUAL_INT(0, nd_report_encoder_init(&encoder, buffer,
+                                                     sizeof(buffer)));
+    TEST_ASSERT_EQUAL_INT(0, nd_report_encoder_rn_mac_tail(
+        &encoder, random12, esam_tail, 0));
+    TEST_ASSERT_EQUAL_INT(19, encoder.offset);
+    TEST_ASSERT_EQUAL_UINT8(0x02, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x0C, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x20, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x2B, buffer[13]);
+    TEST_ASSERT_EQUAL_UINT8(0x04, buffer[14]);
+    TEST_ASSERT_EQUAL_UINT8(0x4D, buffer[15]);
+    TEST_ASSERT_EQUAL_UINT8(0x50, buffer[18]);
+}
+
+static void test_rn_mac_tail_fills_ff_when_esam_is_abnormal(void)
+{
+    uint8_t buffer[32];
+    uint8_t random12[12] = {0};
+    nd_report_encoder_t encoder;
+    uint8_t i;
+
+    TEST_ASSERT_EQUAL_INT(0, nd_report_encoder_init(&encoder, buffer,
+                                                     sizeof(buffer)));
+    TEST_ASSERT_EQUAL_INT(0, nd_report_encoder_rn_mac_tail(
+        &encoder, random12, NULL, 1));
+    for (i = 15; i < 19; i++) {
+        TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[i]);
+    }
+    TEST_ASSERT_EQUAL_UINT8(0x04, buffer[14]);
+}
+
+static void test_rn_mac_tail_rejects_missing_inputs(void)
+{
+    uint8_t buffer[4];
+    uint8_t random12[12] = {0};
+    nd_report_encoder_t encoder;
+
+    TEST_ASSERT_EQUAL_INT(0, nd_report_encoder_init(&encoder, buffer,
+                                                     sizeof(buffer)));
+    TEST_ASSERT_EQUAL_INT(-1, nd_report_encoder_rn_mac_tail(
+        &encoder, random12, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(-1, nd_report_encoder_rn_mac_tail(
+        &encoder, NULL, NULL, 1));
+    TEST_ASSERT_EQUAL_INT(-1, nd_report_encoder_rn_mac_tail(
+        &encoder, random12, NULL, 1));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -119,5 +181,8 @@ int main(void)
     RUN_TEST(test_3011_restore_frame_writes_length_prefix);
     RUN_TEST(test_normal_frame_encodes_items_and_backfills_length);
     RUN_TEST(test_encoder_rejects_overflow);
+    RUN_TEST(test_rn_mac_tail_uses_esam_bytes_and_random);
+    RUN_TEST(test_rn_mac_tail_fills_ff_when_esam_is_abnormal);
+    RUN_TEST(test_rn_mac_tail_rejects_missing_inputs);
     return UNITY_END();
 }
