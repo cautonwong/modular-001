@@ -1,9 +1,10 @@
+#include "infra/kernel/fifo.h"
 #include "fr_dlms_pipeline.h"
 #include "fr_dlms_message.h"
 #include "__enums__.h"
 #include "__errorcodes__.h"
 #include "__internal_api__.h"
-#include "dlms/nx_dlms.h"
+#include "nx_dlms.h"
 
 static const uint8_t EMPTY_SYSTEM_TITLE[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 

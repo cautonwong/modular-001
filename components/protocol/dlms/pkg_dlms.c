@@ -1,9 +1,16 @@
+#include <assert.h>
+#include "infra/kernel/fifo.h"
 #include "fr_dlms_pipeline.h"
 #include "fr_dlms_message.h"
 #include "__enums__.h"
 #include "__errorcodes__.h"
 #include "__internal_api__.h"
-#include "dlms/nx_dlms.h"
+#include "nx_dlms.h"
+
+static uint16_t get_crc16(uint16_t cs)
+{
+    return (uint16_t)(cs ^ 0xffffu);
+}
 
 uint8_t hlp_swapBits(uint8_t value)
 {

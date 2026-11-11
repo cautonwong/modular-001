@@ -2,7 +2,7 @@
 #define __INTERNAL_API_H__
 
 #include "fr_dlms_message.h"
-#include "dlms/nx_dlms.h"
+#include "nx_dlms.h"
 extern uint8_t sourceSystemTitle[8];
 extern uint8_t *expectedClientSystemTitle;
 extern uint8_t expectedSecuritySuite;
