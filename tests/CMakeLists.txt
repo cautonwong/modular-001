@@ -38,6 +38,14 @@ add_library(blade_components STATIC
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 
+add_library(blade_idis_skeleton STATIC
+    ${BLADE_ROOT}/components/protocol/dlms/src/nd_axdr.c
+    ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_server.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_cosem_port.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_clock.c
+)
+target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
+
 add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/kernel/bitarithm.c
     ${BLADE_ROOT}/infra/kernel/fifo.c
@@ -79,5 +87,8 @@ foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
+    if(name STREQUAL "test_idis_port_skeleton")
+        target_link_libraries(${name} PRIVATE blade_idis_skeleton)
+    endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
