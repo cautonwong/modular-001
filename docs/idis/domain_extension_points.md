@@ -344,10 +344,18 @@ const nd_idis_event_rule_t *nd_idis_event_rule(uint16_t source_event);
 
 ```c
 /* targets/idis_ip_meter/cosem/nd_profile_store.h */
-typedef struct nd_profile_store nd_profile_store_t;
+typedef struct {
+    nd_store_t *store;
+    uint32_t base_offset;
+    uint16_t capacity;
+    uint16_t slot_size;
+    uint16_t head;
+    uint16_t entries;
+} nd_profile_store_t;
 
-nd_profile_store_t *nd_profile_store_create(
-    nd_store_t *store, uint32_t base_offset, uint16_t capacity);
+int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
+                          uint32_t base_offset, uint16_t capacity,
+                          uint16_t slot_size);
 
 int nd_profile_store_append(nd_profile_store_t *profile,
                             const nd_datetime_t *time, uint8_t status,

@@ -13,6 +13,7 @@
 | 状态所有权 | `state-ownership.md` | domain/target/persistence 表 |
 | 接口骨架 | `nd_axdr.h`、`nd_cosem_port.h`、`nd_dlms_server.h`、`nd_dlms_security.h`、`nd_ip_port.h`、`nd_mbus.h`、`nd_measurement_port.h`、`nd_clock_port.h`、`nd_profile_store.h` | host 编译 |
 | Walking skeleton | `test_idis_port_skeleton.c` | GET -> port -> clock 类 -> A-XDR，3 个测试通过 |
+| Profile store 原型 | `nd_profile_store.c`、`profile-store-design.md` | append/read/reopen/回绕/reset/CRC，4 个测试通过 |
 
 ## 2. 待完成
 
@@ -22,9 +23,9 @@
    产出：AARQ/AARE、HLS、GCM、帧计数器的最小 host 原型。  
    退出：标准向量通过，重放被拒，错误码正确。
 
-2. **Profile store 原型**  
-   产出：record 编码、append、reset、CRC、掉电恢复。  
-   退出：13/240/960/1152 容量，回绕和掉电测试通过。
+2. **Profile store 原型（已完成 v0.1）**  
+   产出：record 编码、append、reset、CRC、回绕。  
+   退出：13/240/960/1152 容量待逐 profile 扩展；掉电恢复和双备份待补。
 
 3. **Measurement + demand 原型**  
    产出：单相/三相 measurement port、demand snapshot、max/last demand。  
