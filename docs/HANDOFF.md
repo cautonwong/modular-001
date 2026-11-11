@@ -256,6 +256,7 @@ infra 实现这些端口。target 在组合根里注入。
 98. 编程列表规则迁移：新增 `domain/events/program_list.c`，把 10 条上限计数、首条判断和 698/645 校时 OAD 判定移到 domain；`gs_meter_program_event.c` 只保留 52 字节 EEPROM 列表搬运。4 个主机测试覆盖计数归一、首条判断和两协议校时 OAD。67/67 主机测试、200/200 编译链接通过。
 99. RTC 策略迁移：新增 `domain/events/rtc.c`，承接默认时间、每日 12:01:35 快照判断和上电回退/超时判定；`tm_to_mcu_rtc_bcd` 改用 `nd_calendar_to_rtc_bcd` 和 `nd_calendar_weekday`。3 个主机测试覆盖默认值、快照时刻、回退和 1000 天边界。68/68 主机测试、201/201 编译链接通过。
 100. 冻结空间换算迁移：新增 `domain/freeze/storage.c`，把 flash 扇区向上取整加预留扇区、EEPROM 字节数加预留字节的规则从 `cal_record_size_sectors` 移到 domain；target 只负责读取深度和累加方案。4 个主机测试覆盖零深度、flash 取整、EEPROM 字节和大记录。69/69 主机测试、202/202 编译链接通过。
+101. 冻结回滚判定迁移：`domain/freeze/sequence` 新增 `nd_freeze_rollback_required`，`record_rollback_after_set_time` 不再直接比较时间戳。新增 1 个边界测试，冻结序列测试共 7 个。69/69 主机测试、202/202 编译链接通过。
 
 ## 7. 未完成与下一步
 
@@ -267,7 +268,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单（按单元推进）：事件侧的编程对象列表首条规则已完成，剩余上电事件恢复、记录采集 OAD 映射与方案可见性、记录 id 到 OAD 目录；冻结侧的记录空间换算已完成，剩余回滚判定。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作、MAC 挂起、编程列表、RTC 策略和冻结空间换算已完成。
+7. 下阶段局部重构清单（按单元推进）：事件侧剩余上电事件恢复、记录采集 OAD 映射与方案可见性、记录 id 到 OAD 目录；冻结侧的空间换算和回滚判定已完成。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作、MAC 挂起、编程列表、RTC 策略、冻结空间换算和回滚判定已完成。
 
 ## 8. 已知问题与风险
 

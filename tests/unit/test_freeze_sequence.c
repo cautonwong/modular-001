@@ -40,6 +40,13 @@ static void test_recover_ignores_the_erased_sentinel(void)
     TEST_ASSERT_EQUAL_UINT32(12, nd_freeze_sequence_recover(12, 0xFFFFFFFFu));
 }
 
+static void test_rollback_required_only_for_backwards_clock(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_rollback_required(100, 100));
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_rollback_required(100, 101));
+    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_rollback_required(100, 99));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -49,5 +56,6 @@ int main(void)
     RUN_TEST(test_recover_takes_the_last_record_when_it_is_ahead);
     RUN_TEST(test_recover_keeps_the_counter_when_it_is_ahead);
     RUN_TEST(test_recover_ignores_the_erased_sentinel);
+    RUN_TEST(test_rollback_required_only_for_backwards_clock);
     return UNITY_END();
 }

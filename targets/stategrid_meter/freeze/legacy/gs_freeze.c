@@ -378,7 +378,7 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
 
     curr_timesec = dt_buf_to_second(buffer);
 
-    if (curr_timesec < last_timesec)
+    if (nd_freeze_rollback_required(last_timesec, curr_timesec))
     {
         // 非检查 情况下 保存回退标志 
         if (finish_check != 0x5A)

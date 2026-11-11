@@ -12,4 +12,8 @@ uint32_t nd_freeze_sequence_rollback(uint32_t current, uint16_t rolled_back,
  * reset cannot append over records that are still in storage. */
 uint32_t nd_freeze_sequence_recover(uint32_t current, uint32_t last_record);
 
+/* True when the clock moved backwards and stored records must be rolled back. */
+uint8_t nd_freeze_rollback_required(uint32_t before_seconds,
+                                    uint32_t after_seconds);
+
 #endif

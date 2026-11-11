@@ -16,3 +16,9 @@ uint32_t nd_freeze_sequence_recover(uint32_t current, uint32_t last_record)
     }
     return current < last_record + 1 ? last_record + 1 : current;
 }
+
+uint8_t nd_freeze_rollback_required(uint32_t before_seconds,
+                                    uint32_t after_seconds)
+{
+    return (uint8_t)(after_seconds < before_seconds);
+}
