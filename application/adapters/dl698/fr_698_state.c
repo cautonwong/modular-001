@@ -16,7 +16,6 @@ int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl
 }
 int fr698_inital(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
     nd_mb_current_connect_channel(instance)[0] = 0;
     nd_mb_current_connect_channel(instance)[1] = 0;

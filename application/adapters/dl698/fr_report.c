@@ -141,7 +141,7 @@ int fr_follow_report_optional(struct instance_t* instance, struct pipeline_t* pi
     uint8_t* p = nd_fr698_apdu_cache(instance); //临时缓冲区 
     uint8_t* p_tmp = nd_fr698_apdu_cache(instance); //临时缓冲区 
     uint32_t oad = 0, mask = 0;
-    uint16_t offset = 0, len = 0;
+uint16_t len = 0;
     uint8_t num = 0, flag = 0, rptmode = 0;
 
 
@@ -309,9 +309,8 @@ uint32_t follow_report_3320List_Latest_oad_get(struct instance_t* instance, uint
 //模块上报引脚 EventOut处理    
 void EventOut_698_check(struct instance_t* instance)
 {
-    uint8_t rptmode, count, buf[5];
+uint8_t rptmode, count;
     uint32_t mask;
-    uint32_t ret;
  
                   
     //eventout受43000700允许跟随上报开关影响             //后续做成可配
@@ -383,11 +382,10 @@ void report_3320list_2015state_clear(struct instance_t* instance)
 int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {  
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    uint8_t i,need_report_piid = false;
+uint8_t need_report_piid = false;
     uint8_t num,flag;
     uint32_t oad, State2015_reset = 0xFFFFFFFF;
     uint8_t *p;
-    uint8_t *buf = nd_fr698_apdu_cache(instance);
     uint8_t *apdu_rx = (ctx->apdu_d_rx + ctx->apdu_rx_offset);
 
     
@@ -658,7 +656,6 @@ uint8_t active_report_3320list_confirmed(struct instance_t* instance)//确认掉
 //confirm_SUB_event:0,  只确认单个oad               0xFF:确认分项事件所有6/7/8/9属性
 uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t chn, uint32_t oad, uint8_t confirm_SUB_event)
 {
-    uint8_t add_or_del = 0;
 
     //新增事件列表
     if(confirm_SUB_event != 0xFF) // 非 ff 即0 
@@ -689,7 +686,7 @@ uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t chn, uint
 
 uint8_t report_3320list_confirmed_All_channel(struct instance_t* instance, uint32_t oad)
 {
-    uint8_t i, j, oadClass;
+uint8_t i, oadClass;
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
 
 

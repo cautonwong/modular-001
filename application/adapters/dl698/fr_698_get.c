@@ -19,7 +19,6 @@ int get_GET_Request_len(struct instance_t* instance, struct pipeline_t* pipeline
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint16_t tmp_num = 1, rsd_len = 0, rcsd_len = 0;
-    int len = 0;
     int i = 0;
     uint8_t list = 0;
 
@@ -285,8 +284,6 @@ uint8_t cnt = 0;
 
 static int __fr_handle_get_next_request(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* cache = ctx->apdu;
 
     // 恢复上一个读取上下文信息
 

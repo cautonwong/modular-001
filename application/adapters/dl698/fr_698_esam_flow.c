@@ -61,7 +61,6 @@ static int ___verification_handle(struct instance_t* instance, struct esam_698_i
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* cache = ctx->apdu;
     uint16_t offset = 0;
     uint16_t len = 0;
     struct esam_698_input_t input = {0};
@@ -94,7 +93,6 @@ extern int check_upreport_esam_rn_mac(struct instance_t* instance, struct esam_6
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t offset = 0;
     uint16_t len = 0;

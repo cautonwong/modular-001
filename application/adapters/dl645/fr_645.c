@@ -461,8 +461,6 @@ int fr_645_decode_91(struct instance_t* instance, struct pipeline_t* pipeline, n
 
 int fr_rx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
-    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
 
     //uint8_t cs = fifoBuf_getByte(ififo);
     //n_assert(ctx->cs == cs);
@@ -631,11 +629,8 @@ unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr )
 int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t type = 0;
     uint8_t segment_no = 0;
-    uint8_t segment = 0;
     uint8_t data[10] ={0};
     uint8_t data_id[4] = {0x01, 0x15, 0x00, 0x04};
 
@@ -707,7 +702,7 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     int8_t ERRBYTE=0;//data[8]={0},
     uint16_t tx_len = 0, RemotCtrResult=0;
-    uint32_t ID=0,s_index=0;
+uint32_t ID=0;
     uint8_t buffer[10] = {0};
     int ret = 0;
 
@@ -1026,7 +1021,6 @@ int fr_rx_645_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd
 
 int fr_tx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
 
     //todo  ���Ƿ�Ҫ����
     fr_pack_645_head(instance, pipeline, mesg);

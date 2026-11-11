@@ -80,8 +80,6 @@ int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline, n
 int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo_out = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_out_queue(pipeline);
-    struct fifo_t* cache = ctx->apdu;
     int len = 0;
     //client  或者 主动上报 或者 延时读取发送
     if ((mesg->len >= 4) && (mesg->payload != NULL)){

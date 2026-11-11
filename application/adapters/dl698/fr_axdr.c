@@ -207,7 +207,6 @@ uint8_t check_698DateTime_valid(uint8_t *p)
 int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* cache = ctx->apdu;
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
     uint32_t rsd_oad = 0;
     uint16_t data_len = 0;
@@ -302,7 +301,6 @@ int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t*
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    struct fifo_t* cache = ctx->apdu;
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
     uint32_t rsd_oad;
     uint16_t data_len = 0;
@@ -358,7 +356,6 @@ int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t*
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    struct fifo_t* cache = ctx->apdu;
     uint8_t* p = nd_fr698_apdu_cache(instance);//当临时缓存
     uint16_t value;
     uint32_t rsd_oad;
@@ -523,13 +520,10 @@ int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* 
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    struct fifo_t* cache = ctx->apdu;
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
 
     uint16_t value=0, data_len = 0;
     uint32_t rsd_oad = 0;
-    uint16_t oi = get_OAD_OI(oad);
-    int dar = 0;
     uint16_t rx_offset_cache = 0;
 
     
@@ -674,7 +668,6 @@ int decode_rsd_selector_9(struct instance_t* instance, struct pipeline_t* pipeli
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    struct fifo_t* cache = ctx->apdu;
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
 
     *p = apdu_rx[ctx->apdu_rx_offset++];
@@ -778,7 +771,7 @@ int _record_data_package_01(struct instance_t* instance,  uint8_t *des, uint8_t 
 {
     uint32_t i, k, n;
     uint8_t *p_des = des, *p_src = src;
-    int single_len, store_len, orig_len;
+int single_len, orig_len;
     uint8_t tmpbuf[200];//单个oad最大长度
     
     for(i=1; i < (rcsd_req[0] + 1); i++)
@@ -897,10 +890,8 @@ int rsd_decode(struct instance_t* instance, struct pipeline_t* pipeline, uint32_
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    struct fifo_t* cache = ctx->apdu;
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
     int ret = -DAR_RW_REJECT; //0;
-    uint8_t dar;
     uint8_t oad_type = (uint8_t)(oad>>28);
 
     memset((uint8_t *)rsd_info, 0, sizeof(struct rsd_info_t));
@@ -1088,7 +1079,7 @@ uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
 //2: 方法2按时间检索条件满足,或无需协议层筛选的都返回2; 
 uint8_t select_record_time_check(uint8_t *src, uint8_t non_period, struct rsd_info_t *rsd_info)
 {
-    uint8_t *p, v, buf[7];
+uint8_t *p, v;
     uint16_t selec_mode;
     uint32_t row_start, row_end, cur_data;
 
@@ -1130,7 +1121,7 @@ uint8_t select_record_time_check(uint8_t *src, uint8_t non_period, struct rsd_in
 //获取间隔搜索的基值
 uint32_t get_interval_basic_value(uint8_t *src, struct rsd_info_t *rsd_info)
 {
-    uint8_t *p, buf[8];
+uint8_t *p;
     uint32_t value = 0xffffffffU;
 
     p = src;

@@ -138,9 +138,6 @@ static int __common_process(struct instance_t* instance, struct pipeline_t* pipe
 
     uint8_t *p_apdu = cache->buf_ptr;
     uint8_t buf[70];
-    uint8_t  rn_len = 0;
-    uint32_t esam_session_timeout = 0xffffffffU;
-    int len_len = 0;
     uint8_t *p_connect_timeout = cache->buf_ptr;
 
     memcpy(buf, apdu_rx + ctx->apdu_rx_offset, 38);
@@ -194,10 +191,8 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
     
     uint8_t *p_apdu = cache->buf_ptr;
     uint8_t buf[70];
-    uint8_t  rn_len = 0;
     uint8_t cilent_index = 0;
     uint32_t esam_session_timeout = 0xffffffffU;
-    int len_len = 0;
     uint8_t *p_connect_timeout = cache->buf_ptr;
 
     uint8_t *p_password = cache->buf_ptr;
@@ -475,9 +470,6 @@ static int __signature_process(struct instance_t* instance, struct pipeline_t* p
 
     uint8_t *p_apdu = cache->buf_ptr;
     uint8_t buf[70];
-    uint8_t  rn_len = 0;
-    uint32_t esam_session_timeout = 0xffffffffU;
-    int len_len = 0;
     uint8_t *p_connect_timeout = cache->buf_ptr;
 
     memcpy(buf, apdu_rx + ctx->apdu_rx_offset, 38);
@@ -599,7 +591,6 @@ int fr_handle_connect(struct instance_t* instance, struct pipeline_t* pipeline, 
     struct connect_request_t default_connect_para = {0};
     struct connect_request_t cfg_connect_cache = {0};
     int result = DAR_OTHERS_ERROR;
-    uint32_t temp=0;
     uint16_t offset = 0;
     uint8_t channel = 0;
     
@@ -728,7 +719,6 @@ int get_CONNECT_Request_len(struct instance_t* instance, struct pipeline_t* pipe
 //给定通道号的 断开应用链接
 int fr_handle_disconnect2(struct instance_t* instance,  struct pipeline_t* pipeline,  uint8_t cilent_index, uint8_t channel)
 {
-    nd_dl698_msg_t mesg;
     //uint8_t result = DAR_SUCCESS;
    
     if (cilent_index > 1)//终端
