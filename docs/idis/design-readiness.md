@@ -48,6 +48,9 @@
 | 逻辑链 | `obis_logic_chains.md`、`obis_logic_chains_objects.md` | 362 对象索引 |
 | Domain 扩展点 | `domain_extension_points.md` | 25 个 domain 标签全覆盖 |
 | 架构基线 | `architecture-baseline.md` | 组件、运行模型、状态所有权、持久化 |
+| 决策记录 | `decisions.md` | D1 到 D14 已记录，Q1 到 Q9 待关闭 |
+| 接口冻结 | `interface-freeze.md` | 11 个头文件的状态和冻结顺序 |
+| 资源预算 | `resource-budget.md` | 结构体大小、RAM/flash、持久化顺序 |
 | 状态所有权 | `state-ownership.md` | domain/target/persistence 表 |
 | 接口骨架 | A-XDR、COSEM port、DLMS server/assoc/apdu/security、IP、M-Bus、clock、measurement、profile | host 编译 |
 | Walking skeleton | `test_idis_port_skeleton.c` | GET -> port -> Clock 类 -> A-XDR |

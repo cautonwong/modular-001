@@ -44,6 +44,9 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `obis_logic_chains.md` | 类级、domain 级和跨 domain 的逻辑链分析 |
 | `domain_extension_points.md` | 每个 domain 的现有契约、扩展点、建议接口和开闭原则分类 |
 | `architecture-baseline.md` | 概要设计：组件、port、运行模型、状态、持久化、测试 |
+| `decisions.md` | 设计决策记录和待确认问题 |
+| `interface-freeze.md` | 接口冻结规则、当前状态和顺序 |
+| `resource-budget.md` | 结构体大小、RAM/flash 和持久化预算 |
 | `state-ownership.md` | domain/target/persistence 状态所有权和掉电恢复 |
 | `design-readiness.md` | 开工前准备清单、风险切片和阻塞项 |
 | `profile-store-design.md` | Profile store 记录格式、环形状态、CRC 和测试 |
