@@ -2655,6 +2655,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\generic.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\events\switch_err.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\neutral_current.c</name>
             </file>
             <file>

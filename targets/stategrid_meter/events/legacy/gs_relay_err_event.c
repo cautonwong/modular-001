@@ -1,6 +1,6 @@
 #include "nidavellir.h"
 #include "gs_record.h"
-#include "domain/events/generic.h"
+#include "domain/events/switch_err.h"
 #include "domain/events/legacy/events_applications.h"
 #include "kernel/legacy_control_block.h"
 
@@ -13,31 +13,30 @@ int SwitchErr_event_judge(struct instance_t* instance, struct pipeline_t* task, 
     uint8_t err_flag = ctrl_block->SwitchErrS_status;
     nd_event_transition_t result = ND_EVENT_NONE;
 
-    if ((ctrl_block->relayerr_record == 0x5A) || (err_flag == false)) {
-        nd_generic_event_state_t state = {
+    nd_switch_err_state_t state = {
+        .event = {
             .debounce = {
                 .duration = ctrl_block->SwitchErrS_duration,
                 .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
             },
             .accumulated_seconds = ctrl_block->SwitchErrS_acc_time,
-        };
+        },
+    };
 
-        result = nd_generic_event_step(&state, 3, err_flag);
+    result = nd_switch_err_step(&state, 3, err_flag,
+                                ctrl_block->relayerr_record != 0x5A);
 
-        ctrl_block->SwitchErrS_duration = state.debounce.duration;
-        ctrl_block->SwitchErrS_acc_time = state.accumulated_seconds;
-        if (result == ND_EVENT_STARTED) {
-            set_activeflag(instance, RecordId);
-        } else if (result == ND_EVENT_ENDED) {
-            clr_activeflag(instance, RecordId);
-        }
+    ctrl_block->SwitchErrS_duration = state.event.debounce.duration;
+    ctrl_block->SwitchErrS_acc_time = state.event.accumulated_seconds;
+    if (result == ND_EVENT_STARTED) {
+        set_activeflag(instance, RecordId);
+    } else if (result == ND_EVENT_ENDED) {
+        clr_activeflag(instance, RecordId);
+    }
 
-        if (result != ND_EVENT_NONE) {
-            send_event_mesg_pro(instance, task, RecordId, NULL, (int)result);
-            ctrl_block->relayerr_record = 0;
-        }
-    } else if (true == get_activeflag(instance, RecordId)) {
-        ctrl_block->SwitchErrS_acc_time++;
+    if (result != ND_EVENT_NONE) {
+        send_event_mesg_pro(instance, task, RecordId, NULL, (int)result);
+        ctrl_block->relayerr_record = 0;
     }
 
     return (int)result;
