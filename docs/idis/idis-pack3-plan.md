@@ -219,6 +219,7 @@ components/protocol/dlms/      DLMS 线上协议
   include/nd_axdr.h            A-XDR 流式编解码
   include/nd_cosem_port.h      COSEM port：get/set/action、nd_obis_t
   include/nd_dlms_server.h     关联、APDU、服务分发、错误码
+  include/nd_dlms_assoc.h      关联状态机、HLS 验证点、SAP 访问
   include/nd_dlms_security.h   安全上下文和密码端口
   include/nd_dlms_link.h       HDLC / wrapper 链路端口
   src/...                      APDU、关联、安全、链路；没有类实现，没有对象表
@@ -636,6 +637,8 @@ typedef struct {
     uint32_t fc_tx;
     uint32_t fc_rx_unicast;
     uint32_t fc_rx_broadcast;
+    uint8_t fc_rx_unicast_valid;
+    uint8_t fc_rx_broadcast_valid;
     uint8_t hls_secret[16];
 } nd_dlms_security_ctx_t;
 ```
@@ -1370,6 +1373,7 @@ M-Bus 安全。
 文件：
 
 - `components/protocol/dlms/include/nd_dlms_server.h`
+- `components/protocol/dlms/include/nd_dlms_assoc.h`
 - `nd_dlms_apdu.{h,c}`
 - `src/nd_dlms_assoc.c`
 - `src/nd_dlms_get.c`
@@ -1974,6 +1978,7 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `docs/idis/design-readiness.md`
 - `docs/idis/profile-store-design.md`
 - `docs/idis/demand-snapshot-design.md`
+- `docs/idis/dlms-assoc-design.md`
 - `docs/idis/script_tables.csv`
 - `docs/idis/script_tables.md`
 - `docs/idis/script_target_check.md`

@@ -35,7 +35,16 @@ typedef struct {
     uint32_t fc_tx;
     uint32_t fc_rx_unicast;
     uint32_t fc_rx_broadcast;
+    uint8_t fc_rx_unicast_valid;
+    uint8_t fc_rx_broadcast_valid;
     uint8_t hls_secret[16];
 } nd_dlms_security_ctx_t;
+
+/* Prototype replay window. Returns 0 on accept, -1 on replay. */
+int nd_dlms_security_accept_fc(nd_dlms_security_ctx_t *ctx, uint32_t frame_counter,
+                               int broadcast);
+
+/* Returns the current TX counter, then increments it. */
+uint32_t nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx);
 
 #endif
