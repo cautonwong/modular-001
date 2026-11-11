@@ -800,14 +800,14 @@ int _record_data_package_01(struct instance_t* instance,  uint8_t *des, uint8_t 
                 if (single_len > 0)
                 {
                     // 个别数据仍需特殊处理
-                    for (n = 0; n < single_len; n++) // 数据全f时 转空
+                    for (n = 0; n < (uint32_t)single_len; n++) // 数据全f时 转空
                     {
                         if (p_src[n] != 0xff)
                         {
                             break;
                         }
                     }
-                    if (n >= single_len)
+                    if (n >= (uint32_t)single_len)
                     {
                         if (mode)
                         {
@@ -1007,7 +1007,7 @@ int rcsd_decode(struct instance_t* instance, struct pipeline_t* pipeline, uint32
                         schemNo = get_OAD_Schem( rcsd_list[1 + i]);
                     }
                     
-                    if ((schemNo == 0xFF) && ((i+1) == rcsd_list[0]))
+                    if ((schemNo == 0xFF) && ((uint32_t)(i+1) == rcsd_list[0]))
                     {
                         schemNo = get_OAD_Schem( rcsd_list[1 + i]);
                     }

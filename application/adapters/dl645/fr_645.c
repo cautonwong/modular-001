@@ -658,27 +658,24 @@ int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* p
         {
             ctx->segment_tx_no++;
             ctx->segment_tx = 1;
-            if (fr645_fifo_used(&ctx->apdu)  >= 0)
+            mesg->len = fr645_fifo_used(&ctx->apdu);
+            mesg->ctrl =  ctx->ctrl | 0x80;
+            if (mesg->len > ctx->follow_segment_MaxLen)//后续帧
             {
-                mesg->len = fr645_fifo_used(&ctx->apdu);
-                mesg->ctrl =  ctx->ctrl | 0x80;
-                if (mesg->len > ctx->follow_segment_MaxLen)//后续帧
-                {
-                    mesg->len = ctx->follow_segment_MaxLen;
-                    mesg->ctrl |= FOLLOW_FRAM_FLAG;
-                }
-                else //结束
-                {
-                    //ctx->segment_tx_no = 0;
-                    //ctx->segment_tx = 1;
-                }
-
-                fr645_fifo_update_rd(&ctx->apdu, 4, 0);
-                mesg->len+=4;
-                memcpy(ctx->apdu.buf_ptr + ctx->apdu.rd, data, 4);
-
-                fr_rx_645_end(instance, pipeline, mesg);
+                mesg->len = ctx->follow_segment_MaxLen;
+                mesg->ctrl |= FOLLOW_FRAM_FLAG;
             }
+            else //结束
+            {
+                //ctx->segment_tx_no = 0;
+                //ctx->segment_tx = 1;
+            }
+
+            fr645_fifo_update_rd(&ctx->apdu, 4, 0);
+            mesg->len+=4;
+            memcpy(ctx->apdu.buf_ptr + ctx->apdu.rd, data, 4);
+
+            fr_rx_645_end(instance, pipeline, mesg);
 
             return 1;
         }
@@ -978,31 +975,29 @@ int fr_gatekeeper_645_server(struct instance_t* instance, struct pipeline_t* pip
     tx_len = tx_len;
     ctx->apdu.wr = tx_len;
     ctx->ctrl = mesg->ctrl;
-    if (fr645_fifo_used(&ctx->apdu)  >= 0){
-        mesg->len = fr645_fifo_used(&ctx->apdu);
-        if (mesg->len > ctx->first_segment_MaxLen){   //后续帧
-            mesg->len = ctx->first_segment_MaxLen ;
-            mesg->ctrl |= FOLLOW_FRAM_FLAG;
-            ctx->segment_tx_no = 0;
-            ctx->segment_tx = 1;
-        }
-        else
-        {
-            ctx->segment_tx_no = 0;
-            ctx->segment_tx = 0;
-
-            ret = report_push_data_judge(instance, &ctx->apdu_tx[tx_len],  ctx);
-            if(ret > 0)
-            {
-                ctx->apdu.wr += ret;
-                ctx->segment_tx = 1;
-                ctx->report_stat_follow_flag = 1;
-                mesg->ctrl |= FOLLOW_FRAM_FLAG;
-            }
-        }
-
-        fr_rx_645_end(instance, pipeline, mesg);
+    mesg->len = fr645_fifo_used(&ctx->apdu);
+    if (mesg->len > ctx->first_segment_MaxLen){   //后续帧
+        mesg->len = ctx->first_segment_MaxLen ;
+        mesg->ctrl |= FOLLOW_FRAM_FLAG;
+        ctx->segment_tx_no = 0;
+        ctx->segment_tx = 1;
     }
+    else
+    {
+        ctx->segment_tx_no = 0;
+        ctx->segment_tx = 0;
+
+        ret = report_push_data_judge(instance, &ctx->apdu_tx[tx_len],  ctx);
+        if(ret > 0)
+        {
+            ctx->apdu.wr += ret;
+            ctx->segment_tx = 1;
+            ctx->report_stat_follow_flag = 1;
+            mesg->ctrl |= FOLLOW_FRAM_FLAG;
+        }
+    }
+
+    fr_rx_645_end(instance, pipeline, mesg);
     return 0;
 
 }

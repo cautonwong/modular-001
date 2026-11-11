@@ -102,7 +102,6 @@ int fr_handle_action_request(struct instance_t* instance, struct pipeline_t* pip
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
 
-    uint8_t then_get_delay = 0; 
     uint32_t get_oad = 0;
     uint16_t offset = 0;
     uint8_t oad_n = mesg->oad_n;
@@ -139,7 +138,7 @@ int fr_handle_action_request(struct instance_t* instance, struct pipeline_t* pip
                 cache->wr += 4;
                 ctx->apdu_rx_offset += 4;
             
-                then_get_delay = apdu_rx[ctx->apdu_rx_offset++];
+                ctx->apdu_rx_offset++;
                 //延时                
                 
                 r = security_mode_word_check(instance, pipeline, 0, get_oad);

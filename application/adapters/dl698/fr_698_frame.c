@@ -168,7 +168,7 @@ int fr_pack_698_check(struct instance_t* instance, struct pipeline_t* pipeline, 
         return -1;
     }
 
-    if ((ctx->ctrl & (1 << 7)) == 1){   //合法性和一致性判断
+    if (DIR(ctx->ctrl)) {   //合法性和一致性判断
         fifoBuf_removeData(fifo, ctx->min_len + 2);
         return 0;
     }

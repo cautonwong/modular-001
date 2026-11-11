@@ -52,9 +52,9 @@ struct factory_version_t
 //通道顺序 :红外、485-1，载波，485-2；
 const struct connect_request_t default_connect = 
 {
-    0x0016, 
-    0xFF,0xFF,0xFF,0xff,0xc0,0x00,0x00,0x00,
-    0xFF,0xFE,0xC4,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+    0x0016,
+    {0xFF,0xFF,0xFF,0xff,0xc0,0x00,0x00,0x00},
+    {0xFF,0xFE,0xC4,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00},
     0x0200,
     0x0200,
     0x01,
@@ -85,9 +85,9 @@ struct connect_request_t get_default_connect_para(uint8_t channel)
 
 
 struct connect_request_t cfg_connect = {
-    0x0016, 
-    0xFF,0xFF,0xFF,0xff,0xc0,0x00,0x00,0x00,
-    0xFF,0xFE,0xC4,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+    0x0016,
+    {0xFF,0xFF,0xFF,0xff,0xc0,0x00,0x00,0x00},
+    {0xFF,0xFE,0xC4,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00},
     0x0200,
     0x0200,
     0x01,
@@ -139,21 +139,10 @@ static int __common_process(struct instance_t* instance, struct pipeline_t* pipe
     uint8_t *p_apdu = cache->buf_ptr;
     uint8_t buf[70];
     uint8_t  rn_len = 0;
-    uint8_t cilent_index = 0;
     uint32_t esam_session_timeout = 0xffffffffU;
     int len_len = 0;
     uint8_t *p_connect_timeout = cache->buf_ptr;
 
-
-    if (CA_TYPE_TER(ctx->CA))//from 终端
-    {
-        cilent_index = 1;
-    }
-    else
-    {
-        cilent_index = 0;
-    }
-    
     memcpy(buf, apdu_rx + ctx->apdu_rx_offset, 38);
     ctx->apdu_rx_offset += 38;
     
@@ -487,21 +476,10 @@ static int __signature_process(struct instance_t* instance, struct pipeline_t* p
     uint8_t *p_apdu = cache->buf_ptr;
     uint8_t buf[70];
     uint8_t  rn_len = 0;
-    uint8_t cilent_index = 0;
     uint32_t esam_session_timeout = 0xffffffffU;
     int len_len = 0;
     uint8_t *p_connect_timeout = cache->buf_ptr;
 
-
-    if (CA_TYPE_TER(ctx->CA))//from 终端
-    {
-        cilent_index = 1;
-    }
-    else
-    {
-        cilent_index = 0;
-    }
-    
     memcpy(buf, apdu_rx + ctx->apdu_rx_offset, 38);
     ctx->apdu_rx_offset += 38;
     
@@ -578,17 +556,7 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     uint16_t offset= 0;
-    uint8_t channel = 0;
-    
-    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
-    {
-        channel = ctx->channel;
-    }
 
-
-    
-   
-    
     if (CA_TYPE_TER(ctx->CA))//终端
     {
         cilent_index = 1;
