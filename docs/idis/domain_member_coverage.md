@@ -1,6 +1,6 @@
 # IDIS P3 成员级 domain 覆盖
 
-由 `tools/build_domain_member_coverage.py` 生成。每行是 `obis_logic_chains.csv` 的一条成员。
+由 `tools/build_domain_member_coverage.py` 生成。每行是 `obis_logic_chains.csv` 的一条成员，带 owner、契约、data_structure 和 domain_components。
 
 - 成员总数：1979
 - domain owner：1121

@@ -50,6 +50,9 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `domain_coverage.md` | 同上，可读版本 |
 | `domain_member_coverage.csv` | 1979 条成员逐行 owner 和契约 |
 | `domain_member_coverage.md` | 成员级覆盖汇总 |
+| `domain_logic_chains.md` | 12 条跨 domain 逻辑链和代码嵌入 |
+| `obis_domain_embedding.csv` | 362 个 OBIS 的对象级数据结构、domain 组件、代码锚点和缺口 |
+| `obis_domain_embedding.md` | 同上，汇总 |
 | `axdr-contract.md` | A-XDR 类型标签、长度和最小向量 |
 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程准备的跟踪表 |
 | `security-profile.md` | 安全上下文、密钥所有权、帧计数器、crypto 边界 |

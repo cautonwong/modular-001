@@ -29,6 +29,34 @@ DOMAIN_CONTRACT = {
     "display": "target display model",
 }
 
+DOMAIN_COMPONENTS = {
+    "metering": "domain/metering/energy.h + energy_set.h",
+    "metering.measurement": "domain/metering/measurement.h + target measurement port",
+    "metering.demand": "domain/metering/demand.h + demand_history.h",
+    "metering.demand+freeze": "demand.h + demand_history.h + freeze/schedule.h + freeze/capture.h",
+    "metering+freeze": "energy_set.h + freeze/schedule.h + freeze/capture.h",
+    "metering+load_control": "blocked: C1",
+    "events": "domain/events/* + event_record.h",
+    "events/freeze": "event_record.h + freeze/capture.h + target profile store",
+    "events+freeze": "event_record.h + freeze/capture.h + target profile store",
+    "freeze": "domain/freeze/schedule.h + capture.h + target profile store",
+    "tariff": "domain/tariff/tariff.h + activity_calendar.h",
+    "load_control": "domain/load_control/load_control.h + disconnect.h + target relay adapter",
+    "common.clock": "domain/common/calendar.h + clock_value.h + target clock port",
+    "common.clock+services.time": "clock_value.h + target NTP",
+    "m-bus": "components/protocol/mbus + target M-Bus client + profile store",
+    "network": "target net adapters + nd_ip_port_t",
+    "protocol.push": "target push engine + nd_cosem_port + nd_ip_port",
+    "protocol.link": "target HDLC/local port + nd_dlms_link_t",
+    "protocol.function": "target function state",
+    "association": "components/protocol/dlms association + target association class",
+    "security": "components/protocol/dlms security + target security/ESAM",
+    "product": "target product config",
+    "display": "target display model",
+    "display/protocol": "target display/CIP state",
+    "upgrade": "target image state + flash/bootloader",
+}
+
 NON_DOMAIN = {
     "network",
     "protocol.push",
@@ -67,6 +95,12 @@ def main():
                 "id": row["id"],
                 "member": row["member"],
                 "support": row["support"],
+                "data_structure": row["data_structure"],
+                "domain_components": DOMAIN_COMPONENTS.get(
+                    row["domain"], "review ownership"
+                ),
+                "embedding": row["embedding"],
+                "persistence": row["persistence"],
                 "gap": row["gap"],
             }
         )
@@ -82,7 +116,7 @@ def main():
     lines = [
         "# IDIS P3 成员级 domain 覆盖",
         "",
-        "由 `tools/build_domain_member_coverage.py` 生成。每行是 `obis_logic_chains.csv` 的一条成员。",
+        "由 `tools/build_domain_member_coverage.py` 生成。每行是 `obis_logic_chains.csv` 的一条成员，带 owner、契约、data_structure 和 domain_components。",
         "",
         f"- 成员总数：{len(out)}",
         f"- domain owner：{owners.get('domain', 0)}",

@@ -13,6 +13,8 @@
 | `docs/idis/obis_logic_chains.csv` | 1979 行，逐 OBIS、逐属性/方法一行，22 列 |
 | `docs/idis/obis_logic_chains_objects.md` | 362 个 OBIS 的对象级索引，按 domain 分组 |
 | `docs/idis/domain_extension_points.md` | 每个 domain 的现有契约、扩展点、建议接口和 OCP 分类 |
+| `docs/idis/domain_logic_chains.md` | 12 条跨 domain 链和代码嵌入 |
+| `docs/idis/obis_domain_embedding.csv` | 362 个 OBIS 的对象级数据结构、domain 组件和代码锚点 |
 | `docs/idis/idis-pack3-plan.md` | 开发和阶段计划 |
 | `docs/idis/obis_members.csv` | 原始成员矩阵，本文的输入 |
 
