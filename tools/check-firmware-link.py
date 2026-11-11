@@ -12,7 +12,9 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_components
 import legacy_baseline as baseline
+import product_manifest
 
 ROOT = Path(baseline.ROOT)
 GNU_DIR = ROOT / "targets/stategrid_meter/firmware/gnu"
@@ -31,7 +33,21 @@ def compile_one(source: Path, obj: Path, flags: list[str]) -> subprocess.Complet
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--product")
     args = parser.parse_args()
+
+    selected = None
+    if args.product:
+        product_file = ROOT / "products" / args.product / "product.yaml"
+        if not product_file.exists():
+            print(f"unknown product: {args.product}")
+            return 1
+        ordered, errors = product_manifest.closure(
+            product_file, product_manifest.component_index())
+        if errors:
+            print("\n".join(errors))
+            return 1
+        selected = set(ordered)
 
     import xml.etree.ElementTree as ET
 
@@ -41,6 +57,34 @@ def main() -> int:
                 for path in baseline.collect_option(configuration, "CCIncludePath2")]
     defines = baseline.collect_option(configuration, "CCDefines")
     sources = baseline.collect_sources(tree)
+
+    owners = []
+    for component in check_components.discover():
+        for owned in component.get("paths", []):
+            owners.append((os.path.join(check_components.ROOT, owned), component))
+
+    def owner_of(source):
+        match = None
+        for owned, component in owners:
+            if source == owned or source.startswith(owned + os.sep):
+                if match is None or len(owned) > len(match[0]):
+                    match = (owned, component)
+        return match[1].get("name") if match else None
+
+    if selected is not None:
+        skipped = []
+        kept = []
+        for source in sources:
+            if owner_of(source) in selected:
+                kept.append(source)
+            else:
+                skipped.append(os.path.relpath(source, ROOT))
+        if skipped:
+            print(f"product {args.product} does not select {len(skipped)} sources:")
+            for rel in skipped[:20]:
+                print("  " + rel)
+            return 1
+        sources = kept
 
     flags = [
         "-std=gnu11",

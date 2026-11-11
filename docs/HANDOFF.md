@@ -270,6 +270,7 @@ infra 实现这些端口。target 在组合根里注入。
 112. legacy 组件 include 检查：`check_components.py` 不再跳过 legacy 组件的依赖检查，只对 legacy 组件豁免层方向判定。补齐 protocol.dlms/dl645/dl698、infra.kernel、infra.memory、legacy.kernel_headers 的真实依赖声明。组件清单 52 个，未声明依赖 0。
 113. 阶段收口：P1.1/P1.2 和 P3.3 完成；P2.1 完成产品闭包校验和源清单生成，但固件构建仍用 IAR 源表；P2.2 完成根清单拆分和全部组件 include/层方向检查；P2.3 适配器依赖已归位，698 客户端 `forward` 因无消费者仍未绑定；P3.1 需真机；P3.2 只有回归种子；P3.4 已能链接最终 ELF，但启动文件和运行时未验证。
 114. 协议端口收口：新增 `application/ports/fifo_channel.h`，把 `nd_fifo_channel_t` 和 FIFO 通道接口从 infra 头移到消费者端口；`infra/channel/fifo_channel.h` 只转引端口。dl645/dl698/dlms 改 include `application/ports/fifo.h` 和 `fifo_channel.h`。`check_components.py` 删除 legacy 的层方向豁免，52 个组件全部检查 include 依赖和层方向，0 违规。
+115. 产品清单驱动固件链接：`meter_electricity_single_phase_cn` 选择 39 个组件，覆盖 EWP 的全部 205 个源文件；`tools/check-firmware-link.py --product` 先按组件归属过滤 EWP 源表，任何未选中的源文件都会失败。CI 用该产品名链接，207 个对象（含启动和桩）通过。
 
 ## 7. 未完成与下一步
 

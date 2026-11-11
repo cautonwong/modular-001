@@ -92,12 +92,13 @@
 
 ## 5. P2 组件与产品化
 
-### P2.1 产品清单驱动构建（部分完成）
+### P2.1 产品清单驱动构建（固件链接已接入）
 
 - `check_components.py` 校验产品选择的组件依赖闭包，五个产品清单已补齐。
 - `tools/product_manifest.py` 按 product.yaml 解析闭包并生成确定性的 CMake 源清单。
 - 宿主构建的 `products_check` 目标每次校验产品清单。
-- 尚未完成：真正用生成的源清单替代 IAR/CMake 固件源文件表；组合根仍手写。
+- 固件链接使用 `--product meter_electricity_single_phase_cn`，按组件归属过滤 EWP 源表；39 个组件覆盖全部 205 个源文件。
+- 尚未完成：IAR 工程本身仍以 `.ewp` 为准，组合根仍手写。
 
 ### P2.2 拆掉兜底组件（检查完成，容器缩小待续）
 
