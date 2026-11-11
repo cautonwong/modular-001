@@ -232,13 +232,14 @@ infra 实现这些端口。target 在组合根里注入。
 74. 客户端转发回调：`context_698_t` 增加 `forward` 回调。客户端 gatekeeper 解析 service/choice/PIID 后，把剩余 APDU 复制到 `ctx->apdu_d_rx`，填充 `nd_dl698_msg_t` 并调用回调；没有绑定回调时仍按原逻辑丢弃。目标侧还没有注册具体转发目标。189/189 编译链接通过，50/50 主机测试通过。
 75. DLMS 迁移到协议组件：`application/adapters/dlms` 移到 `components/protocol/dlms`，组件名改为 `protocol.dlms`。新增本地 `nx_dlms.h`，不再通过 `kernel/object.h` 取得结构定义。DLMS 仍未进入产品构建，组件清单保留 `legacy: true`。`application/adapters` 的 staging 现在只剩 dl645 和 dl698。189/189 编译链接通过，50/50 主机测试通过。
 76. dl645/dl698 迁移到 application 规则：新增 `application/ports/fifo.h` 作为 FIFO 消费接口，`infra/kernel/fifo.h` 改为引用它。dl645 去掉 `utils.h`、`resource_blocks.h` 和 target 头依赖，`645id_table.h` 移到 adapter 目录；dl698 全部改用 `application/ports/fifo.h`，`fr_698_get` 改用 `nd_fr698_apdu_cache` 访问器。`check_layers.py` 的 STAGING 清空。189/189 编译链接通过，50/50 主机测试通过。ARM 检查仍跳过 adapters。
+77. 协议报文主机测试：`__matcher_645` 和 `__matcher_698` 从各自适配器文件中移出，新增 `fr_645_matcher` / `fr_698_matcher`。主机测试直接喂入真实 645 和 698 帧，覆盖正常帧、645 校验和错误和 698 HCS 错误。191/191 编译链接通过，52/52 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
 1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`，并补客户端转发的主机测试。
-2. `application/adapters` 的层依赖已清空，下一步给 dl645/dl698 补协议报文主机测试，并让 adapters 通过 ARM 头文件检查。
+2. `application/adapters` 的层依赖已清空，协议 matcher 已有主机测试。下一步补 698/645 组帧和解析的样本测试，并让 adapters 通过 ARM 头文件检查。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。

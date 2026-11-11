@@ -486,6 +486,9 @@ Cross-cutting:
       remaining kernel/target includes. STAGING is empty. 189/189 compile and
       link, 50/50 host tests. ARM still skips adapters because the legacy
       headers are not self-contained.
+- [x] Unit 12at: protocol matcher host tests. Extracted `fr_645_matcher` and
+      `fr_698_matcher`, added valid-frame tests plus bad 645 checksum and bad
+      698 HCS cases. 191/191 compile and link, 52/52 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
