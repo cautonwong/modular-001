@@ -4,7 +4,7 @@
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include <string.h>
 
-#define PROFILE_SELECT_MAX 4
+#define PROFILE_SELECT_MAX 16
 /* Range values are copied whole; 16 bytes covers clock and numeric columns. */
 #define PROFILE_VALUE_MAX 16
 

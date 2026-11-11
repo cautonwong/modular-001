@@ -19,7 +19,7 @@
 | 需量寄存器 | `1-0:1.6.0.255` | metering.demand -> history -> EEPROM | `demand.h` + `demand_history.h` | 更新+持久化 |
 | 结算 profile | `0-0:98.1.0.255` | freeze -> metering/tariff/clock -> capture -> profile store | `capture.h` + `nd_profile_store` | partial |
 | 负荷 profile | `1-0:99.1.0.255` | freeze -> metering/measurement -> capture -> profile store | `capture.h` | partial |
-| PQ profile/log | `1-0:99.14.0.255` | events/measurement -> capture -> profile store | `event_record.h` + `capture.h` | new |
+| PQ profile/log | `1-0:99.14.0.255` | measurement average -> capture -> profile store | `capture.h` + `measurement_average.h` | 纵向切片 |
 | 事件和告警 | `0-0:96.11.*`、`0-0:97.98.*` | events -> target event engine -> alarm/profile | `event_record.h` | 日志/状态/持久化 |
 | 日历和脚本 | `0-0:13.0.0.255` | tariff -> script table -> target action | `activity_calendar.h` | partial |
 | 拉闸和限流 | `0-0:96.3.10.255`、`0-0:17.0.0.255` | load_control -> disconnect -> relay | `disconnect.h` | partial/blocked |

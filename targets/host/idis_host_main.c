@@ -16,6 +16,7 @@
 #define FLASH_BILLING 0u
 #define FLASH_LP1 4096u
 #define FLASH_EVENT_LOG 8192u
+#define FLASH_PQ 12288u
 #define EEPROM_EVENT 0u
 #define EEPROM_DEMAND 1024u
 #define EEPROM_DISCONNECT 2048u
@@ -189,6 +190,20 @@ int main(int argc, char **argv)
         {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
         {ND_IC_DATA, ND_OBIS_EVENT_OBJECT_STANDARD, 2, 0},
     };
+    const nd_capture_object_t pq_captures[] = {
+        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
+        {ND_IC_DATA, ND_OBIS_PROFILE_STATUS_PQ, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_AVERAGE_VOLTAGE_L1, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_AVERAGE_VOLTAGE_L2, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_AVERAGE_VOLTAGE_L3, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_AVERAGE_CURRENT_L1, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_AVERAGE_CURRENT_L2, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_AVERAGE_CURRENT_L3, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_EXPORT, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_REACTIVE_ENERGY_IMPORT, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_REACTIVE_ENERGY_EXPORT, 2, 0},
+    };
     nd_idis_profile_config_t configs[] = {
         {
             .ln = ND_OBIS_BILLING_PROFILE,
@@ -224,11 +239,24 @@ int main(int argc, char **argv)
             .capture_period = 0,
             .compressed = 0,
         },
+        {
+            .ln = ND_OBIS_PQ_PROFILE,
+            .store = nd_file_store_port(&flash),
+            .base_offset = FLASH_PQ,
+            .capacity = 8,
+            .slot_size = 128,
+            .clock = &clock_port,
+            .capture_count = 12,
+            .capture_period = 60,
+            .compressed = 1,
+            .delta = 1,
+        },
     };
     memcpy(configs[0].captures, billing_captures, sizeof(billing_captures));
     memcpy(configs[1].captures, lp_captures, sizeof(lp_captures));
     memcpy(configs[2].captures, event_captures, sizeof(event_captures));
-    if (nd_idis_profiles_init(&objects.profiles, configs, 3) != 0) {
+    memcpy(configs[3].captures, pq_captures, sizeof(pq_captures));
+    if (nd_idis_profiles_init(&objects.profiles, configs, 4) != 0) {
         fprintf(stderr, "profile init failed\n");
         return 1;
     }
@@ -285,11 +313,12 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    printf("billing=%u lp1=%u event_log=%u event=%u counter=%" PRIu32
+    printf("billing=%u lp1=%u event_log=%u pq=%u event=%u counter=%" PRIu32
            " alarm=0x%08" PRIX32 "\n",
            nd_profile_store_entries(&objects.profiles.items[0].store),
            nd_profile_store_entries(&objects.profiles.items[1].store),
            nd_profile_store_entries(&objects.profiles.items[2].store),
+           nd_profile_store_entries(&objects.profiles.items[3].store),
            objects.event.latest_event_code, objects.event.counters[0],
            nd_alarm_bits(&objects.event.alarm, 0));
 

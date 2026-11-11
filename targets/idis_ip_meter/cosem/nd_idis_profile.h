@@ -8,7 +8,7 @@
 #include "targets/idis_ip_meter/cosem/nd_clock_port.h"
 #include "targets/idis_ip_meter/cosem/nd_profile_store.h"
 
-#define ND_IDIS_PROFILE_MAX_CAPTURES 4
+#define ND_IDIS_PROFILE_MAX_CAPTURES 16
 #define ND_IDIS_PROFILE_RECORD_MAX 256
 
 typedef struct {
