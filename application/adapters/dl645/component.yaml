@@ -2,5 +2,5 @@ name: application.adapters.dl645
 version: 0.1.0
 layer: protocol
 paths: [application/adapters/dl645]
-dependencies: []
+dependencies: [application.ports]
 legacy: false

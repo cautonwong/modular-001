@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "application/apps/resource_access.h"
+#include "application/ports/resource_access.h"
 #include "gs_record.h"
 #include "fr_698.h"
 #include "lib_ana.h"

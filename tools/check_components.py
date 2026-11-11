@@ -142,8 +142,9 @@ def main():
                                         f"may not include {include} ({target})"
                                     )
                             dependency = None
-                            for candidate in (include, os.path.normpath(
-                                    os.path.join(dirpath, include))):
+                            for candidate in (
+                                    os.path.join(ROOT, include),
+                                    os.path.normpath(os.path.join(dirpath, include))):
                                 dependency = component_for(candidate)
                                 if dependency is not None:
                                     break

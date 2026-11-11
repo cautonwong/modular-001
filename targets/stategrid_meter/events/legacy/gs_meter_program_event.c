@@ -1,6 +1,6 @@
 #include "nidavellir.h"
 #include "gs_record.h"
-#include "application/apps/resource_access.h"
+#include "application/ports/resource_access.h"
 #include "domain/events/legacy/gs_record.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

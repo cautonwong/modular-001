@@ -17,7 +17,7 @@
 #include "application/adapters/dl645/fr_645_data.h"
 #include "application/adapters/dl645/fr_645_addr.h"
 #include "application/adapters/dl645/fr_645_password.h"
-#include "application/apps/resource_access.h"
+#include "application/ports/resource_access.h"
 struct instance_t;
 struct pipeline_t;
 #define FR_645_PID_MSTA 12

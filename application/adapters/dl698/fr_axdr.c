@@ -2,7 +2,7 @@
 #include "application/ports/fifo.h"
 #include "application/adapters/dl698/fr_698_env.h"
 struct instance_t;
-#include "application/apps/resource_access.h"
+#include "application/ports/resource_access.h"
 #include "fr_698.h"
 #include "fr_axdr_codec.h"
 #include "application/ports/platform.h"

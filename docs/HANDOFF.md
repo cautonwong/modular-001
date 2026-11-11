@@ -250,6 +250,7 @@ infra 实现这些端口。target 在组合根里注入。
 92. 645 密码校验测试：抽出 `fr_645_password.c`，`Password_Check` 改为调用 `fr_645_password_matches`。主机测试覆盖忽略首字节、后三字节匹配和失配。64/64 主机测试通过，197/197 编译链接通过。
 93. 落位清理：删除未进入任何工程的 `targets/stategrid_meter/apps/legacy/app_698_server/stub.c`，以及 `domain/events/legacy/gs_record.h` 中已无定义的 `event_duration_pro` 原型。事件和冻结的 legacy 实现全部留在 `targets/stategrid_meter/{events,freeze}/legacy`，domain 侧只保留接口头。64/64 主机测试通过，197/197 编译链接通过。
 94. 组件归属闭环：给 `targets/stategrid_meter` 根文件、`targets/msta`、`targets/host`、`nidavellir/include`、`infra/boot`、`infra/os/baremetal` 补组件清单，`tools/check_components.py` 新增“每个 .c/.h 必须属于某个组件路径”和“include 其他组件必须声明 dependencies”两项检查。组件清单从 27 增至 33，654 个源文件全部有归属，检查通过。
+95. 组件依赖图补真：`resource_access.h` 从 `application/apps` 移到 `application/ports`，8 个 include 全部更新；dl645、dl698、application.metering、domain.load_control 的 `dependencies` 按真实 include 补齐。`check_components.py` 修掉相对路径解析漏洞后，跨组件未声明依赖从 44 条降为 0。64/64 主机测试、197/197 编译链接、ARM 与平台边界检查通过。
 
 ## 7. 未完成与下一步
 
