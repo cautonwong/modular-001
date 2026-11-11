@@ -122,78 +122,7 @@
                                     
                                     
 //------------------------事件ID 新定义
-enum record_flag_id_t
-{
-    //顺序间隔不能改变
-    //class24
-    OverCurrentAS = 11,             //  0x3005    A过流发生 
-    OverCurrentAE = 12,             //  0x3005    A过流结束 
-
-    PowerOffS                    ,  //  0x3011    电能表掉电事件                                               
-    PowerOffE                    ,  //  0x3011    电能表掉电事件                                               
-    MeterWrS                     ,  //  0x3012    电能表编程事件       
-    MeterWrR                     ,  //  0x3012    电能表编程事件 特殊 用于更新编程列表   
-    MeterClrS                    ,  //  0x3013    电能表清零事件                                                        
-    EventClrS                    ,  //  0x3015    电能表事件清零事件                                
-    SetTimeS                     ,  //  0x3016    电能表校时事件                                    
-    DayTabWrS                    ,  //  0x3017    电能表时段表编程事件                                        
-    SeasonTabWrS                 ,  //  0x3018    电能表时区表编程事件                                
-    WeekTabWrS                   ,  //  0x3019    电能表周休日编程事件                                              
-    BillDayWrS                   ,  //  0x301A    电能表结算日编程事件  
-    CoverOpenS                   ,  //  0x301B    电能表开盖事件                                      
-    CoverOpenE                   ,  //  0x301B    电能表开盖事件 
-    SwitchOffS                   ,  //  0x301F    电能表跳闸事件                                                                           
-    SwitchOnS                    ,  //  0x3020    电能表合闸事件                                          
-    HolidayWrS                   ,  //  0x3021    电能表节假日编程事件                                                
-    ActCombWrS                   ,  //  0x3022    电能表有功组合方式编程事件                                            
-    FeeTabWrS                    ,  //  0x3024    电能表费率参数表编程事件                                    
-    StepTabWrS                   ,  //  0x3025    电能表阶梯表编程事件                                           
-    SecretKeyWrS                 ,  //  0x3026    电能表密钥更新事件 
-    ErrPlugCardS                 ,  //  0x3027    电能表异常插卡事件                                           
-    RechargeS                    ,  //  0x3028    电能表购电记录                                       
-    RefundS                      ,  //  0x3029    电能表退费记录  
-    SwitchErrS                   ,  //  0x302B    电能表负荷开关误动作事件                                               
-    SwitchErrE                   ,  //  0x302B    电能表负荷开关误动作事件                                            
-    PowerAbnormalS               ,  //  0x302C    电能表电源异常事件 
-    PowerAbnormalE               ,  //  0x302C    电能表电源异常事件 
-    RTCErrS                      ,  //  0x302E    电能表时钟故障事件 
-    RTCErrE                      ,  //  0x302E    电能表时钟故障事件 
-    EmuErrS                      ,  //  0x302F    电能表计量芯片故障事件
-    EmuErrE                      ,  //  0x302F    电能表计量芯片故障事件
-    BroadcastTimeS               ,  //  0x303C    广播校时事件 
-    ZeroLineErrS                 ,  //  0x3040    零线电流异常事件  
-    ZeroLineErrE                 ,  //  0x3040    零线电流异常事件
-    
-    MeterWr645S                  ,  //  0xFF31    电能表编程事件645       
-    MeterWr645R                  ,  //  0xFF31    电能表编程事件645 特殊 用于更新编程列表   
-
-  
-};
-
-//冻结     需连续
-#define    MinuteFreeze1                170     //分钟冻结记录方案1 
-#define    MinuteFreeze2                171     //分钟冻结记录方案2
-#define    MinuteFreeze3                172     //分钟冻结记录方案3
-#define    MinuteFreeze4                173     //分钟冻结记录方案4
-#define    MinuteFreeze5                174     //分钟冻结记录方案5
-#define    MinuteFreeze6                175     //分钟冻结记录方案6
-#define    MinuteFreeze7                176     //分钟冻结记录方案7
-#define    MinuteFreeze8                177     //分钟冻结记录方案8
-#define    HourFreeze                   178     //小时冻结
-#define    DayFreeze                    179     //日冻结
-#define    BillFreeze                   180     //结算日冻结
-#define    MonthFreeze                  181     //月冻结
-#define    YearFreeze                   182     //年冻结 （不要求，但需占用位置）
-#define    SeasonTabCutFreeze           183     //时区表切换冻结
-#define    DayTabCutFreeze              184     //日时段表切换冻结
-#define    FeePriceCutFreeze            185     //费率电价切换冻结
-#define    StepCutFreeze                186     //阶梯切换冻结
-#define    StepBillFreeze               187     //阶梯结算冻结
-#define    InstantFreeze                188     //瞬时冻结
-
-#define    RECORD_ID_END                200   
-//-----------------------------------------------------------------------
-
+#include "domain/events/event_id.h"
 //mbase_block_parameter  E2P存储ID------开始
 //从201后开始  前200用于冻结或事件记录的存储id，e2p管理区id 
 enum block_parameter_item_id_t

@@ -557,6 +557,18 @@ Cross-cutting:
       tariff, arena, byte store and parameter store + host integration tests
 - [ ] Unit 9: delete legacy surfaces (`applications.h`, `port.h` field macros, monolith)
 
+## Unit 13 record catalog
+- [x] Moved record/freeze ids to `domain/events/event_id.h`; `targets/stategrid_meter/port.h`
+      includes it instead of defining the enum and freeze macros.
+- [x] `domain/events/event_catalog.c` maps every handled event id to its record OAD and
+      mode (freeze 0-7, start 10, end 11). `recv_record_process` now calls the lookup and
+      keeps only storage and reporting glue.
+- [x] 5 host tests cover event pairs, single events, table groups, freeze groups and
+      unmapped ids. `ctest` 72/72, baseline 205/205, ARM/layers/components clean.
+- `docs/ROADMAP.md` records the next phases: narrow `instance_t`, detach the metering
+  port from `mbase`, product-manifest build, then hardware validation. `mbase` split
+  remains deferred by user decision.
+
 ## Domain ground findings
 - meterbase is 29 files / 10,858 lines. Cycle: meterbase <-> dl698 <-> dl645
   through headers and calls. `gs_record.h` is a cross-package declaration hub.

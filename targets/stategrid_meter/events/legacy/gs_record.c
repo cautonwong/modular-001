@@ -7,6 +7,7 @@
 #include "domain/events/record_message.h"
 #include "application/apps/app_config.h"
 #include "domain/events/power_event.h"
+#include "domain/events/event_catalog.h"
 #include "domain/events/record_capture.h"
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
@@ -1146,169 +1147,18 @@ int recv_record_process(struct instance_t* instance, struct pipeline_t* pipeline
     uint32_t sequence = 0,Oad;
     uint32_t CaptureList[50 + 1] = { 0 };
     struct record_storage_id_info_t record_id_info; 
-    uint8_t pairs_event = 0;
-    uint8_t freez_scheme = 0,event_scheme = START_MODE;
+    nd_event_catalog_entry_t catalog_entry;
+    uint8_t event_scheme = START_MODE;
     uint32_t s_index, last_poweron_time = 0;
     int ret;
     uint8_t report_updata = 0;
-    
 
-    Oad = 0xFFFFFFFF;
-    //if (r == 2)//payload exist
-    //{
-        //有消息内容，已经获取到payload中
-    //}
-    switch (mesg->id)
-    {
-        case OverCurrentAE:         //过流事件结束
-        case OverCurrentAS:         //过流事件发生
-            Oad = 0x30050700;
-            mode = START_MODE + (mesg->id - OverCurrentAS); 
-            pairs_event = 1;
-            break;
-        case PowerOffE:             //电能表掉电事件结束
-        case PowerOffS:             //电能表掉电事件发生
-            Oad = 0x30110200;
-            mode = START_MODE + (mesg->id - PowerOffS);
-            pairs_event = 1;
-            break;
-        case MeterWrS:             //电能表编程事件  
-        case MeterWrR:
-            Oad = 0x30120200;
-            mode = START_MODE + (mesg->id - MeterWrS);
-            pairs_event = 1;
-            break;
-        case MeterWr645S:             //电能表编程事件645  
-        case MeterWr645R:
-            Oad = 0xFF310000;
-            mode = START_MODE + (mesg->id - MeterWr645S);
-            pairs_event = 1;
-            break;            
-        case MeterClrS:      
-            Oad = 0x30130200;
-            mode = START_MODE;
-            break;
-        case EventClrS:
-            Oad = 0x30150200;
-            mode = START_MODE;
-            break;
-        case SetTimeS:
-            Oad = 0x30160200;
-            mode = START_MODE;
-            break;
-        
-        case DayTabWrS:
-        case SeasonTabWrS:
-        case WeekTabWrS:
-        case BillDayWrS:
-            Oad = 0x30170200 + ((mesg->id - DayTabWrS) << 16);
-            mode = START_MODE ;
-            break;
-
-        case CoverOpenE:            //开盖事件结束
-        case CoverOpenS:            //开盖事件发生
-            Oad = 0x301B0200;
-            mode = START_MODE + (mesg->id - CoverOpenS);
-            pairs_event = 1;
-            break;
-
-        case SwitchOffS:
-        case SwitchOnS:
-        case HolidayWrS:
-        case ActCombWrS:
-            Oad = 0x301F0200 + ((mesg->id - SwitchOffS) << 16);
-            mode = START_MODE;
-            break;
-
-        case FeeTabWrS:
-        case StepTabWrS:
-        case SecretKeyWrS:
-        case ErrPlugCardS:
-        case RechargeS:
-        case RefundS:
-            Oad = 0x30240200 + ((mesg->id - FeeTabWrS) << 16);
-            mode = START_MODE;
-            break;
-
-        case SwitchErrE:            
-        case SwitchErrS:            
-            Oad = 0x302B0200;
-            mode = START_MODE + (mesg->id - SwitchErrS);
-            pairs_event = 1;
-            break;
-        case PowerAbnormalE:
-        case PowerAbnormalS:
-            Oad = 0x302C0200;
-            mode = START_MODE + (mesg->id - PowerAbnormalS);
-            pairs_event = 1;
-            break;
-        case RTCErrE:
-        case RTCErrS:
-            Oad = 0x302E0200;
-            mode = START_MODE + (mesg->id - RTCErrS);
-            pairs_event = 1;
-            break;
-        case EmuErrE:
-        case EmuErrS:
-            Oad = 0x302F0200;
-            mode = START_MODE + (mesg->id - EmuErrS);
-            pairs_event = 1;
-            break;
-
-        case BroadcastTimeS:
-            Oad = 0x303C0200;
-            mode = START_MODE;
-            break;
-        case ZeroLineErrE:
-        case ZeroLineErrS:
-            Oad = 0x30400200;
-            mode = START_MODE + (mesg->id - ZeroLineErrS);
-            pairs_event = 1;
-            break;
-
-        case InstantFreeze:         //瞬时冻结
-            Oad = 0x50000200;
-            mode = FRZ_1;
-            break;
-
-        case MinuteFreeze1: //分钟冻结记录方案1
-        case MinuteFreeze2: //分钟冻结记录方案2
-        case MinuteFreeze3: //分钟冻结记录方案3
-        case MinuteFreeze4: //分钟冻结记录方案4
-        case MinuteFreeze5: //分钟冻结记录方案5
-        case MinuteFreeze6: //分钟冻结记录方案6
-        case MinuteFreeze7: //分钟冻结记录方案7
-        case MinuteFreeze8: //分钟冻结记录方案8 
-            freez_scheme = (mesg->id - MinuteFreeze1);//(uint8_t)(0x07 & (uint8_t)(oad >> 13))
-            Oad = 0x50020200 + (freez_scheme<<13);
-            mode = FRZ_1 + freez_scheme;                
-            break;     
-
-        case SeasonTabCutFreeze:    //时区表切换冻结
-        case DayTabCutFreeze:       //日时段表切换冻结
-        case FeePriceCutFreeze:     //费率电价切换冻结
-        case StepCutFreeze:         //阶梯切换冻结
-        case MonthFreeze:           //月冻结
-        case BillFreeze:            //结算日冻结
-        case DayFreeze:             //日冻结
-        case HourFreeze:            //小时冻结
-            Oad = 0x50030200 + ((mesg->id - HourFreeze)<<16);
-            mode = FRZ_1;
-            break;
-
-        case StepBillFreeze:        //阶梯结算冻结
-            Oad = 0x50110200;
-            mode = FRZ_1;
-            break;
-        default:
-
-            break;
-    }
-
-    if (Oad == 0xFFFFFFFF)
+    if (!nd_event_catalog_lookup((uint16_t)mesg->id, &catalog_entry))
     {
         return 0;
     }
+    Oad = catalog_entry.oad;
+    mode = catalog_entry.mode;
     //以下部分共用
     //获取 存储地址信息
     ret = get_record_id_info(instance, Oad, &record_id_info);

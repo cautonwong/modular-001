@@ -260,18 +260,19 @@ infra 实现这些端口。target 在组合根里注入。
 102. 上电事件恢复迁移：新增 `domain/events/power_event.c`，承接 0xAA 结束时间选择和停电累计时间合并清零；`event_PowerOn_pro` 只做记录查找、活动标志和上报。2 个主机测试覆盖结束时间选择与累计合并。70/70 主机测试、203/203 编译链接通过。
 103. 记录捕获 OAD 映射迁移：新增 `domain/events/record_capture.c`，承接校时/编程/默认三类捕获对象映射和普通电能量 OAD 转高精度。`record_capture_change` 只把 record id 映射为类别。4 个主机测试覆盖起止时间、编程首条、默认映射和高精度转换。71/71 主机测试、204/204 编译链接通过。
 104. 记录方案可见性迁移：`domain/events/record_capture` 新增 `nd_record_capture_visible`，承接只结束对象、事件起止时间、方案 0-7 分档和 MeterWr/SetTime 覆盖规则。`check_scheme` 只映射 record id。新增 4 个可见性测试，共 8 个。71/71 主机测试、204/204 编译链接通过。
+105. 事件目录迁移：记录 id 和冻结 id 移到 `domain/events/event_id.h`，`targets/stategrid_meter/port.h` 改为 include 该头；新增 `domain/events/event_catalog.c`，承接事件 id 到 OAD、模式（冻结方案 0-7、发生 10、结束 11）的完整目录。`recv_record_process` 只调用 `nd_event_catalog_lookup`，删除 140 行 switch 和未使用的 `pairs_event`。5 个主机测试覆盖事件对、单事件、表组、冻结组和未映射 id。72/72 主机测试、205/205 编译链接通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`，并补客户端转发的主机测试。
-2. 协议解析主机测试已覆盖 645/698 matcher、pack、645 数据域与地址与密码、698 AXDR、698 帧检查、698 分帧、698 连接/GET/SET/ACTION 请求和 698 客户端转发。adapters 已进入 ARM 检查且不再抑制警告。剩余协议验证需要真机回归：698 服务端 DIR 过滤、目标钩子消息类型、ESAM MAC/RN 和分帧末帧。下一步转回架构：拆 `mbase_control_block_t` 聚合边界，先把 `metering_energy_port` 从 `mbase` 指针改为不透明账本句柄。
+1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`。
+2. 协议解析主机测试已覆盖 645/698 matcher、pack、645 数据域与地址与密码、698 AXDR、698 帧检查、698 分帧、698 连接/GET/SET/ACTION 请求和 698 客户端转发。adapters 已进入 ARM 检查且不再抑制警告。剩余协议验证需要真机回归：698 服务端 DIR 过滤、目标钩子消息类型、ESAM MAC/RN 和分帧末帧。下一步按 `docs/ROADMAP.md` 走 P1：收窄 `instance_t` 和计量端口，`mbase` 拆分仍暂缓。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单（按单元推进）：剩余 `recv_record_process` 的事件 id 到 OAD 目录，它与记录目录常量绑定，建议单独一轮迁移。审计已确认这些规则目前仍在 target legacy 中，迁移时先补 domain 测试再删旧实现。开关误动作、MAC 挂起、编程列表、RTC 策略、冻结空间换算、回滚判定、上电事件恢复、捕获 OAD 映射和方案可见性已完成。
+7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。后续按 `docs/ROADMAP.md` 的 P1、P2、P3 推进。
 
 ## 8. 已知问题与风险
 
@@ -314,7 +315,7 @@ infra 实现这些端口。target 在组合根里注入。
 ## 10. 新会话启动清单
 
 1. 克隆或进入仓库。
-2. 读 `docs/architecture.md` 和 `.audit/ddd-refactor.todo.md`。
+2. 读 `docs/architecture.md`、`docs/ROADMAP.md` 和 `.audit/ddd-refactor.todo.md`。
 3. 跑一遍全部验证命令，确认基线。
 4. 从第 7 节第一项开始。
 5. 每完成一个单元，更新 `.audit/ddd-refactor.todo.md`，在本地提交。

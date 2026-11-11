@@ -1,0 +1,153 @@
+# 下一阶段路线图
+
+日期：2026-11-11  
+基线：`fe0f58b3` 之后加入事件目录迁移
+
+## 1. 目标
+
+把 `modular-001` 从“按目录分层”推进到“按限界上下文和端口组织”的可复用组件仓库：
+
+- 领域层只表达业务规则，不暴露 `mbase_control_block_t`、`instance_t` 的布局。
+- application 只依赖消费者定义的端口，不依赖具体存储、协议或板级实现。
+- target 只做组合根、硬件适配和持久化兼容。
+- product 清单驱动构建和组合，而不是只做说明。
+- 所有迁移保持旧持久化字节兼容。
+
+硬约束：只做本地提交，不 push 远端。
+
+## 2. 当前基线
+
+- 33 个组件清单，源文件全部有归属，跨组件未声明依赖为 0。
+- `check_layers` 0，platform boundary 0。
+- `legacy_baseline` 205/205 编译链接，`link_undefined=0`。
+- `ctest` 72/72。
+- domain/application 在 Cortex-M0 下严格编译。
+- 事件、冻结、记录捕获共 10 组规则已迁入 domain。
+
+## 3. P0 收尾迁移（已完成）
+
+验收标准：
+
+- 每个 `.c/.h` 有组件归属。
+- 跨组件 include 必须声明 dependency。
+- domain/application 通过严格 ARM 编译。
+- 每项业务规则迁移都有主机测试。
+- 旧实现从 target 删除，不只做转发壳。
+
+已完成：
+
+- adapter 警告抑制全部删除，并修正 698 DIR 判断和消息类型偏移。
+- 645/698 matcher、组帧、AXDR、地址、密码、连接/GET/SET/ACTION、分帧、客户端转发测试。
+- 组件归属和依赖闭环。
+- 开关误动作、MAC 挂起、编程列表、RTC、冻结空间、回滚、上电恢复、捕获映射、方案可见性、事件目录。
+
+## 4. P1 核心模型解耦
+
+### P1.1 收窄 `instance_t`
+
+现状：`nidavellir/include/kernel/instance.h:58` 定义宽运行时句柄，domain 只前置声明，但 application 仍可直接取字段。
+
+工作：
+
+1. 盘点 domain/application 对 `instance_t` 的实际访问，按用途分组。
+2. 为每组定义消费者端口，例如计量账本、事件存储、时钟、上报队列。
+3. target 在组合根实现端口，application 只接收端口句柄。
+4. 删除 application 对 `kernel/instance.h` 的直接 include。
+
+验收：
+
+- domain 不 include `kernel/instance.h`。
+- application 不直接解引用 `instance_t`。
+- 现有主机测试和 ARM 检查通过。
+
+### P1.2 让计量端口脱离 `mbase`
+
+现状：`domain/metering/metering_energy_port.h:17` 仍暴露 `struct mbase_control_block_t *`。
+
+工作：
+
+1. 定义不透明账本句柄和读写函数，覆盖当前计量端口实际使用的字段。
+2. 把 `mbase` 字段访问收进 target/infra 适配器。
+3. 保持 `sizeof(struct mbase_control_block_t) = 1368`、`persistent_section_start = 849`、`active_p = 852` 不变。
+4. 用 `tools/legacy_probe.c` 和静态断言守住偏移。
+
+验收：
+
+- `domain/metering` 不 include `kernel/legacy_control_block.h`。
+- 账本端口不出现 `mbase` 类型。
+- 持久化探针数值不变，205/205 链接通过。
+
+### P1.3 `mbase` 边界隔离（不拆分）
+
+用户已明确暂不拆 `mbase_control_block_t`。本阶段只做隔离：
+
+- 所有字段访问经 target 侧访问器。
+- 持久化仍按原结构偏移读写。
+- 在 `docs/architecture.md` 保留违规记录。
+
+决策门：只有用户明确同意后才启动结构体拆分。
+
+## 5. P2 组件与产品化
+
+### P2.1 产品清单驱动构建
+
+- 让 `products/*/product.yaml` 选择组件、生成组合根源文件和构建目标。
+- `component.yaml` 的 `dependencies` 成为构建期依赖，不再只是检查脚本输入。
+- 先做一个产品闭环，再推广到其他产品。
+
+验收：删除手写源文件列表后，产品仍能构建并通过现有测试。
+
+### P2.2 拆掉兜底组件
+
+- `target.stategrid_meter` 当前是宽路径加排除项的过渡清单。
+- 按事件、冻结、计量、费率、显示、协议映射拆成真实组件。
+- `legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 逐步缩小或明确为 legacy 边界。
+- legacy 组件也要检查 include 内容，不能永久豁免。
+
+验收：没有宽路径兜底清单；每个组件对应一个可解释的限界上下文或基础设施边界。
+
+### P2.3 协议适配器归位
+
+- `application/adapters/dl645`、`dl698` 按端口和上下文重新组织。
+- 目标组合根注册 698 客户端 `forward` 回调。
+- DLMS 组件保持独立，不进入当前产品构建。
+
+验收：适配器只依赖 application 端口和协议组件，不依赖 target。
+
+## 6. P3 验证与交付
+
+### P3.1 真机回归（可立即开始）
+
+按 `docs/esam-compatibility.md` 验证：
+
+- 正确 MAC 通过，篡改 MAC 被拒，纯 RN 通过。
+- 上报确认、断线重连、掉电重启后的重发状态。
+- 广播校时和红外权限分支。
+- 698 服务端 DIR 过滤、分帧末帧、目标钩子消息类型。
+
+### P3.2 协议样本库
+
+- 把现场报文做成主机回归样本，覆盖正常、异常、边界长度。
+- 样本进入 `tests/`，不只依赖单元构造。
+
+### P3.3 持续集成
+
+- `ctest`、`legacy_baseline`、`check-arm`、`check-layers`、`check-components`、`check_platform_boundary` 全部接入 CI。
+- 失败时保留编译日志和探针输出。
+
+### P3.4 固件链接
+
+- 增加链接脚本、启动文件和中断向量表。
+- 从“整体重定位链接”推进到可烧录镜像。
+- 真机运行验证放在这一项之后或并行。
+
+## 7. 推荐顺序
+
+1. P3.1 真机 ESAM 回归，先消除最大未知。
+2. P1.1 收窄 `instance_t`。
+3. P1.2 计量端口脱离 `mbase`。
+4. P2.1 产品清单驱动构建。
+5. P2.2 拆兜底组件。
+6. P3.2 至 P3.4 持续补强。
+
+P0 已完成。P1.3 的 `mbase` 拆分是决策门，不默认启动。需量、月结、阶梯结算仍按用户要求保留在 legacy，恢复时先迁语义再删旧文件。
