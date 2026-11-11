@@ -426,6 +426,11 @@ Cross-cutting:
       result mapping, with an explicit MAC enforcement flag. The adapter keeps
       enforcement off to preserve legacy behavior. 179/179 compile and link,
       47/47 host tests.
+- [x] Unit 12ag: report frame encoding split. `report_encoder.c` owns the
+      3011 header/RCSD list, normal header, 3320 array item, 2015 bit-string
+      item, length backfill and bounds checks. `fr_report_frames.c` keeps data
+      collection, ESAM tails and cache copies. Four encoder tests. 180/180
+      compile and link, 48/48 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

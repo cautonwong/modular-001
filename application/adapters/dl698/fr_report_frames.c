@@ -8,18 +8,20 @@
 #include "domain/common/status.h"
 #include "domain/report/report_policy.h"
 #include "domain/report/report_retry.h"
+#include "report_encoder.h"
 
 int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)
 {
-    uint8_t data_buf[500]={0};
-    uint8_t *ptr_cache, *ptr = data_buf;//nd_fr698_apdu_cache(instance);    // 500字节
-    uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500; //保证300字节空间
+    uint8_t data_buf[500] = {0};
+    nd_report_encoder_t encoder;
     uint32_t rcsd_list[(REQ_RCSD_MAXNUM + 1)];
     uint32_t oad;
-    uint8_t i;
-    uint16_t  data_len = 0;
-    uint8_t* esam_apdu_p;
-    
+    uint16_t data_len = 0;
+    uint16_t apdu_len = 0;
+    uint8_t *ptr;
+    uint8_t *esam_apdu_p;
+    uint8_t data_tag = 1;
+    uint8_t end_tag[2] = {0, 0};
     struct rsd_info_t rsd_info;
     int ret;
 
@@ -27,52 +29,45 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
     {
         return 0;
     }
-    
-    if (false == report_channel_check(instance, FR_698_CHL_PLC)) 
+
+    if (false == report_channel_check(instance, FR_698_CHL_PLC))
     {
         return 0;
     }
 
-    if (false == active_report_check_3011(instance, pipeline, mesg, tmp_buff, eventtype)) 
+    if (false == active_report_check_3011(instance, pipeline, mesg,
+                                          nd_fr698_apdu_cache(instance) + 500,
+                                          eventtype))
     {
         return 0;
     }
 
-    if (eventtype)
+    if (nd_report_encoder_init(&encoder, data_buf, sizeof(data_buf)) != 0)
     {
-        ptr_cache = ptr + 3;
+        return 0;
     }
-    else
+    if (nd_report_encoder_begin_3011(&encoder, nd_mb_report_piid(instance),
+                                     eventtype) != 0)
     {
-        ptr_cache = ptr;
+        return 0;
     }
-
-    esam_apdu_p = ptr_cache;
-    *ptr_cache++ = 0x88;
-    *ptr_cache++ = 0x02;
-    *ptr_cache++ = nd_mb_report_piid(instance) & 0x3F;
-    *ptr_cache++ = 0x01;
-
-    oad = 0x30110201;
-    ptr_cache += uint32_to_buf_msb(oad, ptr_cache); //oad
+    esam_apdu_p = data_buf + encoder.apdu_start;
 
     oad = 0x30110200;
     get_capture_list(instance, oad, rcsd_list, 3);
-
-    *ptr_cache++ = rcsd_list[0]; // rcsd个数
     if (rcsd_list[0] > REQ_RCSD_MAXNUM)
     {
         return -1;
     }
-
-    for (i = 0; i < rcsd_list[0]; i++)
+    if (nd_report_encoder_3011_rcsd(&encoder, &rcsd_list[1],
+                                    (uint8_t)rcsd_list[0]) != 0)
     {
-        *ptr_cache++ = 0; // rcsd:oad
-        ptr_cache += uint32_to_buf_msb(rcsd_list[1 + i], ptr_cache);
+        return 0;
     }
-
-    *ptr_cache++ = 1; // 数据
-
+    if (nd_report_encoder_append(&encoder, &data_tag, 1) != 0)
+    {
+        return 0;
+    }
 
     memset((uint8_t *)&rsd_info, 0, sizeof(rsd_info));
     rsd_info.select = 9;
@@ -81,50 +76,57 @@ int active_report_3011_pro(struct instance_t* instance, struct pipeline_t* pipel
     rsd_info.end_mark = 0xffffffffU;
     rsd_info.mode = 0;
 
-    ret = record_data_package(instance, oad, tmp_buff, &rsd_info, rcsd_list,  300,  NULL);
+    ret = record_data_package(instance, oad, nd_fr698_apdu_cache(instance) + 500,
+                              &rsd_info, rcsd_list, 300, NULL);
     if (ret < 0)
     {
         return 0;
     }
     data_len = ret;
-    ndv_memcopy(ptr_cache, tmp_buff, data_len);
-    ptr_cache += data_len;
+    if (nd_report_encoder_append(&encoder,
+                                 nd_fr698_apdu_cache(instance) + 500,
+                                 data_len) != 0)
+    {
+        return 0;
+    }
+    if (nd_report_encoder_append(&encoder, end_tag, sizeof(end_tag)) != 0)
+    {
+        return 0;
+    }
 
-    *ptr_cache++ = 0; //跟随上报
-    *ptr_cache++ = 0; //timeTag
-    
+    apdu_len = encoder.offset - encoder.apdu_start;
+    if (nd_report_encoder_finish_3011(&encoder) != 0)
+    {
+        return 0;
+    }
+
     if (eventtype)
     {
-        data_len = ptr_cache - ptr - 3;
-        ptr[0] = 0x10;
-        ptr[1] = 0x00;
-        ptr[2] = data_len;   
-
-        *ptr_cache++ = 0x02;//RN+MAC
-        *ptr_cache++ = 0x0c;//RN长度
+        ptr = data_buf + encoder.offset;
+        *ptr++ = 0x02;
+        *ptr++ = 0x0c;
 
         if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
         {
             data_len = 12 + 5;
-            memset(ptr_cache, 0xFF, data_len);
-            *(ptr_cache + 12) = 0x04;
+            memset(ptr, 0xFF, data_len);
+            *(ptr + 12) = 0x04;
         }
         else
         {
-            get_upreport_esam_rn_mac(instance, esam_apdu_p, data_len , ptr_cache);
-            
+            get_upreport_esam_rn_mac(instance, esam_apdu_p, apdu_len, ptr);
+
             data_len = 12 + 5;
-            ndv_move_buffer(ptr_cache+12, ptr_cache+13, 4);
-            *(ptr_cache+12) = 0x04;       
+            ndv_move_buffer(ptr + 12, ptr + 13, 4);
+            *(ptr + 12) = 0x04;
         }
-        ndv_memcopy(nd_mb_report_random_data(instance), ptr_cache, 12);
-        ptr_cache += data_len;
+        ndv_memcopy(nd_mb_report_random_data(instance), ptr, 12);
+        ptr += data_len;
+        encoder.offset = (size_t)(ptr - data_buf);
     }
 
-    
-    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, (ptr_cache - ptr));
-    return (ptr_cache - ptr);
-
+    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, encoder.offset);
+    return (int)encoder.offset;
 }
 
 //获取模块通道 3320上报列表中主动上报 oad
@@ -184,15 +186,12 @@ uint32_t report_2015_get(struct instance_t* instance, struct pipeline_t* pipelin
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
 int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data, nd_report_retry_t* retry)
 {
-    uint8_t* p, * apdu, num, flag, count = 0;
+    uint8_t* p, * apdu, num, count = 0;
     uint32_t value = 0;
     uint16_t encry_len = 0, len_apdu = 0;
     int include_3320 = 0, include_2015 = 0;
-
-
-    uint8_t data_buf[500]={0};
-    uint8_t *ptr = data_buf; //nd_fr698_apdu_cache(instance);    // 500字节
-    uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500; //保证300字节空间
+    uint8_t data_buf[500] = {0};
+    uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500;
 
     if (false == active_report_enable_check(instance, pipeline, mesg))
     {
@@ -205,9 +204,7 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     }
 
 
-    p = ptr;
     num = 0;
-    flag = 0;
 
     if (retry->cmdtype & ND_REPORT_CMD_3320)
     {
@@ -228,12 +225,10 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
 
     if (include_3320)
     {
-        flag |= 0x01;
         num++;
     }
     if (include_2015)
     {
-        flag |= 0x02;
         num++;
     }
 
@@ -241,45 +236,37 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     {
         return 0;
     }
-    *p++ = 0x10;
-    *p++ = 0x00;
-    *p++ = len_apdu;
-    apdu = p;
-    *p++ = 0x88;
-    *p++ = 0x01;
-    *p++ = nd_mb_report_piid(instance) & 0x3F;
-    *p++ = num;
+    nd_report_encoder_t encoder;
 
-    if (flag & 0x01)
+    if (nd_report_encoder_init(&encoder, data_buf, sizeof(data_buf)) != 0)
     {
-        *p++ = 0x33;
-        *p++ = 0x20;
-        *p++ = 0x02;
-        *p++ = 0x00;
-        *p++ = 0x01;
-        *p++ = TYPE_array;
-        *p++ = count;
-        ndv_memcopy(p, &tmp_buff[0], 5ul * count);
-        p += 5ul * count;
+        return 0;
+    }
+    if (nd_report_encoder_begin_normal(&encoder,
+                                       nd_mb_report_piid(instance), num) != 0)
+    {
+        return 0;
+    }
+    if (include_3320
+        && (nd_report_encoder_3320(&encoder, &tmp_buff[0], count) != 0))
+    {
+        return 0;
+    }
+    if (include_2015
+        && (nd_report_encoder_2015(&encoder, value) != 0))
+    {
+        return 0;
+    }
+    if (nd_report_encoder_end_normal(&encoder) != 0)
+    {
+        return 0;
     }
 
-    if (flag & 0x02)
-    {
-        *p++ = 0x20;
-        *p++ = 0x15;
-        *p++ = 0x02;
-        *p++ = 0x00;
-        *p++ = 1;
-        *p++ = TYPE_bit_string;
-        *p++ = 0x20;
-        p += uint32_to_buf_msb(value, p);
-    }
-    *p++ = 0;
-    *p++ = 0;
-    len_apdu = p - apdu;
-    *(apdu - 1) = len_apdu;
-    *p++ = 0x02;//RN+MAC
-    *p++ = 0x0c;//RN长度
+    apdu = data_buf + encoder.apdu_start;
+    len_apdu = (uint16_t)(encoder.offset - encoder.apdu_start);
+    p = data_buf + encoder.offset;
+    *p++ = 0x02;
+    *p++ = 0x0c;
 
     if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
     {
@@ -289,16 +276,17 @@ int active_report_normal_pro(struct instance_t* instance, struct pipeline_t* pip
     }
     else
     {
-        get_upreport_esam_rn_mac(instance, apdu, len_apdu , p);
+        get_upreport_esam_rn_mac(instance, apdu, len_apdu, p);
         encry_len = 12 + 5;
-        ndv_move_buffer(p+12, p+13, 4);
-        *(p+12) = 0x04;       
+        ndv_move_buffer(p + 12, p + 13, 4);
+        *(p + 12) = 0x04;
     }
-    ndv_memcopy(nd_mb_report_random_data(instance), p, 12); //拷贝随机数
+    ndv_memcopy(nd_mb_report_random_data(instance), p, 12);
     p += encry_len;
+    encoder.offset = (size_t)(p - data_buf);
 
-    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, (len_apdu + encry_len + 5));
-    
-    return (len_apdu + encry_len + 5);
+    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, encoder.offset);
+
+    return (int)encoder.offset;
 }
 

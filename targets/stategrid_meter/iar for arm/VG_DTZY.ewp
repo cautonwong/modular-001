@@ -2270,6 +2270,9 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_report_frames.c</name>
             </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_encoder.c</name>
+            </file>
         </group>
         <group>
             <name>components</name>
