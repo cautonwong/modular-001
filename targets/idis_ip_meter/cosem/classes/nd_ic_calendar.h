@@ -21,10 +21,15 @@ typedef struct {
     uint8_t action_count[ND_IDIS_CAL_MAX_DAYS];
 } nd_idis_calendar_bank_t;
 
+#define ND_IDIS_SPECIAL_DAYS_MAX 16
+
 typedef struct {
     nd_activity_calendar_t calendar;
     nd_idis_calendar_bank_t active;
     nd_idis_calendar_bank_t passive;
+    nd_calendar_special_day_t special_days[ND_IDIS_SPECIAL_DAYS_MAX];
+    uint16_t special_index[ND_IDIS_SPECIAL_DAYS_MAX];
+    uint8_t special_day_count;
 } nd_idis_calendar_state_t;
 
 void nd_idis_calendar_init(nd_idis_calendar_state_t *state);
@@ -38,5 +43,12 @@ int nd_ic_calendar_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                           nd_axdr_writer_t *out);
 int nd_idis_calendar_tick(nd_idis_calendar_state_t *state,
                           const nd_datetime_t *now);
+int nd_ic_special_days_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                           uint8_t attribute_id,
+                           const nd_axdr_reader_t *selector,
+                           nd_axdr_writer_t *out);
+int nd_ic_special_days_action(void *ctx, uint8_t client_sap,
+                              const nd_obis_t *ln, uint8_t method_id,
+                              nd_axdr_reader_t *in, nd_axdr_writer_t *out);
 
 #endif

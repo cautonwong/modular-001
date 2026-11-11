@@ -4,7 +4,8 @@
 
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
-static nd_calendar_bank_t bank_view(nd_idis_calendar_bank_t *storage)
+static nd_calendar_bank_t bank_view(nd_idis_calendar_state_t *state,
+                                    nd_idis_calendar_bank_t *storage)
 {
     return (nd_calendar_bank_t){
         .name = storage->name,
@@ -14,8 +15,8 @@ static nd_calendar_bank_t bank_view(nd_idis_calendar_bank_t *storage)
         .seasons = storage->seasons,
         .weeks = storage->weeks,
         .days = storage->days,
-        .special_day_count = 0,
-        .special_days = NULL,
+        .special_day_count = state->special_day_count,
+        .special_days = state->special_days,
     };
 }
 
@@ -35,16 +36,16 @@ void nd_idis_calendar_init(nd_idis_calendar_state_t *state)
     memset(state, 0, sizeof(*state));
     bind_days(&state->active);
     bind_days(&state->passive);
-    state->calendar.active = bank_view(&state->active);
-    state->calendar.passive = bank_view(&state->passive);
+    state->calendar.active = bank_view(state, &state->active);
+    state->calendar.passive = bank_view(state, &state->passive);
 }
 
 static void deep_activate(nd_idis_calendar_state_t *state)
 {
     state->active = state->passive;
     bind_days(&state->active);
-    state->calendar.active = bank_view(&state->active);
-    state->calendar.passive = bank_view(&state->passive);
+    state->calendar.active = bank_view(state, &state->active);
+    state->calendar.passive = bank_view(state, &state->passive);
     state->calendar.has_passive = 0;
 }
 
@@ -329,7 +330,7 @@ int nd_ic_calendar_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (read_name(in, &state->passive.name) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->calendar.passive = bank_view(&state->passive);
+        state->calendar.passive = bank_view(state, &state->passive);
         state->calendar.has_passive = 1;
         return ND_OK;
     }
@@ -344,7 +345,7 @@ int nd_ic_calendar_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (read_bank(in, &state->passive, attribute_id) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->calendar.passive = bank_view(&state->passive);
+        state->calendar.passive = bank_view(state, &state->passive);
         state->calendar.has_passive = 1;
         return ND_OK;
     }
@@ -381,4 +382,162 @@ int nd_idis_calendar_tick(nd_idis_calendar_state_t *state,
     }
     deep_activate(state);
     return 1;
+}
+
+static int read_special_date(nd_axdr_reader_t *in, nd_calendar_datetime_t *out)
+{
+    if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING
+        || nd_axdr_get_length(in) != 5) {
+        return -1;
+    }
+    uint8_t data[5];
+    nd_axdr_get_octets(in, data, sizeof(data));
+    *out = (nd_calendar_datetime_t){0};
+    if (data[0] == 0xFF && data[1] == 0xFF) {
+        out->wildcard_mask |= ND_CALENDAR_WILD_YEAR;
+    } else {
+        out->year = (uint16_t)((uint16_t)data[0] << 8 | data[1]);
+    }
+    if (data[2] == 0xFF) {
+        out->wildcard_mask |= ND_CALENDAR_WILD_MONTH;
+    } else {
+        out->month = data[2];
+    }
+    if (data[3] == 0xFF) {
+        out->wildcard_mask |= ND_CALENDAR_WILD_DAY;
+    } else {
+        out->day = data[3];
+    }
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
+static void put_special_date(nd_axdr_writer_t *out,
+                             const nd_calendar_datetime_t *date)
+{
+    uint8_t data[5] = {0};
+    data[0] = (uint8_t)(date->year >> 8);
+    data[1] = (uint8_t)date->year;
+    data[2] = date->month;
+    data[3] = date->day;
+    if (date->wildcard_mask & ND_CALENDAR_WILD_YEAR) {
+        data[0] = data[1] = 0xFF;
+    }
+    if (date->wildcard_mask & ND_CALENDAR_WILD_MONTH) {
+        data[2] = 0xFF;
+    }
+    if (date->wildcard_mask & ND_CALENDAR_WILD_DAY) {
+        data[3] = 0xFF;
+    }
+    nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(out, sizeof(data));
+    nd_axdr_put_octets(out, data, sizeof(data));
+}
+
+static int same_special_date(const nd_calendar_datetime_t *left,
+                             const nd_calendar_datetime_t *right)
+{
+    return left->year == right->year && left->month == right->month
+        && left->day == right->day
+        && left->wildcard_mask == right->wildcard_mask;
+}
+
+int nd_ic_special_days_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                           uint8_t attribute_id,
+                           const nd_axdr_reader_t *selector,
+                           nd_axdr_writer_t *out)
+{
+    nd_idis_calendar_state_t *state = ctx;
+    (void)client_sap;
+    (void)selector;
+    if (state == NULL || ln == NULL || out == NULL
+        || !nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS)) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (attribute_id == 1) {
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, 6);
+        nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
+    } else if (attribute_id == 2) {
+        nd_axdr_put_array_header(out, state->special_day_count);
+        for (uint8_t index = 0; index < state->special_day_count; index++) {
+            nd_axdr_put_structure_header(out, 3);
+            nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+            nd_axdr_put_u16(out, state->special_index[index]);
+            put_special_date(out, &state->special_days[index].day);
+            nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+            nd_axdr_put_u8(out, state->special_days[index].day_id);
+        }
+    } else {
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    return nd_axdr_writer_ok(out) ? ND_OK
+                                  : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_ic_special_days_action(void *ctx, uint8_t client_sap,
+                              const nd_obis_t *ln, uint8_t method_id,
+                              nd_axdr_reader_t *in, nd_axdr_writer_t *out)
+{
+    nd_idis_calendar_state_t *state = ctx;
+    (void)client_sap;
+    (void)out;
+    if (state == NULL || ln == NULL || in == NULL
+        || !nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS)) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (method_id == 1) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+            || nd_axdr_get_length(in) != 3
+            || nd_axdr_get_tag(in) != ND_AXDR_LONG_UNSIGNED) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint16_t entry_index = nd_axdr_get_u16(in);
+        nd_calendar_datetime_t date;
+        if (read_special_date(in, &date) != 0
+            || nd_axdr_get_tag(in) != ND_AXDR_UNSIGNED) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint8_t day_id = nd_axdr_get_u8(in);
+        int slot = -1;
+        for (uint8_t index = 0; index < state->special_day_count; index++) {
+            if (state->special_index[index] == entry_index
+                || same_special_date(&state->special_days[index].day, &date)) {
+                slot = index;
+                break;
+            }
+        }
+        if (slot < 0) {
+            if (state->special_day_count >= ND_IDIS_SPECIAL_DAYS_MAX) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+            slot = state->special_day_count++;
+        }
+        state->special_index[slot] = entry_index;
+        state->special_days[slot].day = date;
+        state->special_days[slot].day_id = day_id;
+        state->calendar.active = bank_view(state, &state->active);
+        state->calendar.passive = bank_view(state, &state->passive);
+        return ND_OK;
+    }
+    if (method_id == 2) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_LONG_UNSIGNED) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint16_t entry_index = nd_axdr_get_u16(in);
+        for (uint8_t index = 0; index < state->special_day_count; index++) {
+            if (state->special_index[index] == entry_index) {
+                for (uint8_t move = index; move + 1 < state->special_day_count;
+                     move++) {
+                    state->special_index[move] = state->special_index[move + 1];
+                    state->special_days[move] = state->special_days[move + 1];
+                }
+                state->special_day_count--;
+                state->calendar.active = bank_view(state, &state->active);
+                state->calendar.passive = bank_view(state, &state->passive);
+                return ND_OK;
+            }
+        }
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

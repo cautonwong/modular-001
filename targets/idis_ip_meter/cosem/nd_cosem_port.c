@@ -41,6 +41,9 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_ACTIVITY_CALENDAR:
         return nd_ic_calendar_get(&objects->calendar, client_sap, ln,
                                   attribute_id, selector, out);
+    case ND_IC_SPECIAL_DAYS:
+        return nd_ic_special_days_get(&objects->calendar, client_sap, ln,
+                                      attribute_id, selector, out);
     case ND_IC_EXTENDED_REGISTER:
         return nd_ic_extended_get(objects->max_demand, client_sap, ln,
                                   attribute_id, selector, out);
@@ -99,6 +102,10 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_CLOCK) {
         return nd_ic_clock_action(&objects->clock, client_sap, ln, method_id,
                                   in, out);
+    }
+    if (class_id == ND_IC_SPECIAL_DAYS) {
+        return nd_ic_special_days_action(&objects->calendar, client_sap, ln,
+                                         method_id, in, out);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

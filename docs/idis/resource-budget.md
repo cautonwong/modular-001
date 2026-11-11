@@ -20,6 +20,7 @@
 | `nd_idis_average_state_t` | 152 B |
 | `nd_idis_clock_state_t` | 40 B |
 | `nd_pq_state_t` | 40 B |
+| `nd_idis_calendar_state_t` | 1768 B |
 | `nd_event_record_t` | 24 B |
 | `nd_clock_value_t` | 14 B |
 | `nd_disconnect_snapshot_t` | 20 B |
@@ -31,7 +32,7 @@
 | `nd_idis_profiles_t` | 11096 B |
 | `nd_idis_event_state_t` | 616 B |
 | `nd_event_log_t` | 412 B |
-| `nd_idis_objects_t` | 15240 B |
+| `nd_idis_objects_t` | 15440 B |
 | `nd_idis_demand_state_t` | 44 B |
 | `nd_idis_extended_state_t` | 16 B |
 | `nd_capture_value_t` | 32 B |

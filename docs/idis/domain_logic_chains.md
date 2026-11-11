@@ -21,7 +21,7 @@
 | 负荷 profile | `1-0:99.1.0.255` | freeze -> metering/measurement -> capture -> profile store | `capture.h` | partial |
 | PQ profile/log | `1-0:99.14.0.255` | PQ detector -> event engine；measurement average -> profile | `pq.h` + `capture.h` | 检测器 + profile 纵向切片 |
 | 事件和告警 | `0-0:96.11.*`、`0-0:97.98.*` | events -> target event engine -> alarm/profile | `event_record.h` | 日志/状态/持久化 |
-| 日历和脚本 | `0-0:13.0.0.255` | tariff -> script table -> target action | `activity_calendar.h` | partial |
+| 日历和脚本 | `0-0:13.0.0.255` | tariff -> special days -> calendar -> target action | `activity_calendar.h` | IC11/IC20 已接，脚本执行待补 |
 | 拉闸和限流 | `0-0:96.3.10.255`、`0-0:17.0.0.255` | load_control -> disconnect -> relay | `disconnect.h` | partial/blocked |
 | 时钟和本地时间 | `0-0:1.0.0.255` | clock config -> DST -> calendar -> RTC | `clock.h` + `clock_value.h` | 属性 1..9、方法 1..6 |
 | M-Bus | `0-1:24.*` | M-Bus link -> client -> value/profile | `nd_mbus.h` | new |
