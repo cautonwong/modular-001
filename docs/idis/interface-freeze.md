@@ -44,12 +44,15 @@
 |---|---|---|
 | `domain/metering/measurement.h` | draft | 105 相量、无功/视在、校准 |
 | `domain/events/event_record.h` | draft | 事件 kind 枚举、severity、日志 |
-| `domain/freeze/capture.h` | 未建 | capture 类型和值联合 |
+| `domain/freeze/capture.h` | draft | capture 类型覆盖、嵌套结构、profile 顺序 |
 | `domain/metering/energy.h` | existing | 四象限、分相、结算快照 |
 | `domain/tariff/tariff.h` | existing | Activity Calendar 动作和激活 |
 | `domain/load_control/load_control.h` | existing | 语义拉闸状态，不复用 command 位 |
 | `domain/load_control/disconnect.h` | draft | control_mode 矩阵、本地触发优先级 |
 | `domain/common/clock_value.h` | draft | 时区/DST、deviation 符号 |
+| `domain/metering/energy_set.h` | draft | 四象限、apparent、结算快照 |
+| `domain/metering/demand_history.h` | draft | 掉电恢复、reset 语义 |
+| `domain/tariff/activity_calendar.h` | draft | 容量、activation 原子性 |
 
 Domain 契约冻结前必须满足同样的规则：单独编译、无 OBIS、无动态分配、有 host 测试。
 

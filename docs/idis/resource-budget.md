@@ -19,6 +19,12 @@
 | `nd_event_record_t` | 24 B |
 | `nd_clock_value_t` | 14 B |
 | `nd_disconnect_snapshot_t` | 20 B |
+| `nd_energy_set_t` | 832 B |
+| `nd_demand_history_t` | 28 B |
+| `nd_activity_calendar_t` | 96 B |
+| `nd_calendar_bank_t` | 40 B |
+| `nd_capture_value_t` | 32 B |
+| `nd_capture_snapshot_t` | 24 B |
 
 ## 2. RAM 预算
 

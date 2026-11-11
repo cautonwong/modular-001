@@ -9,10 +9,10 @@
 | Q1 | ESAM 容量和命令集 | 安全/硬件 | ESAM 数据手册、命令响应样例 | 主密钥、全局密钥、认证密钥、ECDSA 都有位置和命令 | open |
 | Q2 | Cortex-M0 上 AES-GCM/SHA-256/ECDSA 时间和 RAM | 固件 | 目标板 benchmark，记录周期和栈峰值 | 满足关联和报文时延预算 | open |
 | Q3 | HLS GMAC/SHA-256/ECDSA 的密钥派生和 challenge 流程 | 协议/安全 | Green Book 9.2.7.4 逐条对照和测试向量 | pass 3/4 状态机、密钥、错误码确定 | open |
-| Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | open |
+| Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | open；capture 值契约已定 |
 | Q5 | 105 三相硬件和校准 | 硬件 | 板卡、采样前端、校准工装 | 105 目标可编译、可测 | blocked |
 | Q6 | Ethernet/G3/GPRS/M-Bus 模块和栈 | 硬件/平台 | 模块型号、驱动、协议栈许可 | 六个 target 的链路层选定 | blocked |
-| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | open |
+| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；类型已定 |
 | Q8 | C1 熔丝监督 IC21/IC5 冲突 | 产品/标准 | Hexing/IDIS 书面确认 | OBIS 和类归属唯一 | blocked |
 | Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | blocked |
 
@@ -26,6 +26,9 @@
 | `nd_measurement_port.h` | 架构 | 105 相量、无功/视在、校准确定 | open |
 | `nd_profile_store.h` | 存储 | slot、容量、迁移、擦除确定 | open |
 | `nd_dlms_security.h` | 安全 | 密钥所有权、GCM 接口、FC 持久化确定 | open |
+| `domain/freeze/capture.h` | domain | capture 类型覆盖、profile 顺序确定 | in progress |
+| `domain/tariff/activity_calendar.h` | domain | 激活原子性、容量确定 | in progress |
+| `domain/metering/energy_set.h` | domain | 四象限和 apparent 确认 | in progress |
 | `nd_ip_port.h` | 平台 | endpoint、连接生命周期确定 | open |
 | `nd_mbus.h` | 平台 | wired/wireless 帧、超时、缓冲确定 | open |
 

@@ -11,6 +11,8 @@
 
 ## 2. 数据形状
 
+定义在 `domain/metering/measurement.h`，target port 只引用它。
+
 ```c
 typedef enum {
     ND_MEASURE_VOLTAGE,
@@ -32,7 +34,7 @@ typedef struct {
 } nd_measurement_value_t;
 ```
 
-104 用 phase 1；105 用 phase 1..3，合计量用 phase 0。
+104 用 phase 1；105 用 phase 1..3，合计量用 `ND_MEASURE_PHASE_TOTAL`。
 
 ## 3. Target port
 

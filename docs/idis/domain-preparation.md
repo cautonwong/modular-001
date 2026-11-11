@@ -68,30 +68,26 @@ domain 是语义来源。target 的 COSEM 类只做三件事：按 OBIS 选对�
 缺口：
 
 1. IDIS 的四象限 Q1 到 Q4、net、export/import 组合。
-2. 105 的分相电能和分相需量。
+2. 105 的三相总电能和分相测量；IDIS 没有分相电能寄存器。
 3. 结算快照：上一结算值、结算时间、结算周期。
 4. 分辨率 0.01/0.0001 kWh 之外的 IDIS 单位。
 
-建议契约：
+建议契约：`domain/metering/energy_set.h`。
 
 ```c
-typedef enum {
-    ND_ENERGY_Q1 = 1,
-    ND_ENERGY_Q2,
-    ND_ENERGY_Q3,
-    ND_ENERGY_Q4
-} nd_energy_quadrant_t;
-
 typedef struct {
-    nd_energy_direction_t direction;
-    nd_energy_quadrant_t quadrant;
-    uint8_t tariff;
-    uint8_t phase; /* 0 = total, 1..3 */
-    nd_energy_amount_t amount;
-} nd_energy_value_t;
+    nd_energy_channel_t active_import;
+    nd_energy_channel_t active_export;
+    nd_energy_channel_t reactive_q1;
+    nd_energy_channel_t reactive_q2;
+    nd_energy_channel_t reactive_q3;
+    nd_energy_channel_t reactive_q4;
+    nd_energy_channel_t apparent_import;
+    nd_energy_channel_t apparent_export;
+} nd_energy_set_t;
 ```
 
-先确认 IDIS 实际需要哪些象限和分相，再定结构。不要一次加满。
+存储 Q1 到 Q4，`+R`/`-R`、active combined/净值由 domain 计算，不重复持久化。105 没有分相电能寄存器，分相数据只用于瞬时量。
 
 ### 3.2 瞬时量测量
 
@@ -124,7 +120,8 @@ typedef struct {
 建议契约：
 
 - 不改 `nd_demand_snapshot_t`。
-- 新增 `nd_demand_status_t` 和 `nd_demand_history_t`，或 target 维护历史。
+- 新增 `domain/metering/demand_history.h` 的 `nd_demand_history_t`。
+- target 维护历史和持久化。
 - 明确 IC5 的 last/status/capture_time 来源。
 
 ### 3.4 费率与日历
@@ -140,7 +137,7 @@ typedef struct {
 
 建议契约：
 
-- 新增 `nd_activity_calendar_t` 状态模型，保存原始日历条目和激活时间。
+- 新增 `domain/tariff/activity_calendar.h` 的 `nd_activity_calendar_t`，保存 active/passive 原始条目和激活时间。
 - `nd_tariff_table_t` 作为运行时展开结果，不直接持久化 IDIS 结构。
 - domain 提供 `nd_calendar_activate` 和 `nd_calendar_select`。
 
@@ -154,11 +151,11 @@ typedef struct {
 2. 没有事件日志、事件计数器、最近事件。
 3. IDIS 事件码和告警位映射在 target，domain 只应产生语义事件。
 
-建议契约：
+已落地契约：`domain/events/event_record.h`。
 
 ```c
 typedef struct {
-    uint16_t kind;        /* domain event kind, not IDIS code */
+    nd_event_kind_t kind; /* domain event kind, not IDIS code */
     nd_datetime_t time;
     uint8_t source;
     uint8_t severity;
@@ -180,10 +177,10 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 3. 没有 capture_time、capture_period、sort method、entries 的语义。
 4. 没有事件触发冻结和 PQ capture。
 
-建议契约：
+已落地契约：`domain/freeze/capture.h`。
 
-- `nd_capture_value_t`：source id、类型、值、状态、时间。
-- `nd_capture_snapshot_t`：时间 + 值数组。
+- `nd_capture_value_t`：类型、状态、值联合。
+- `nd_capture_snapshot_t`：capture_time + 值数组。
 - target profile store 只负责记录格式和持久化，不负责取值。
 - 取值由 target 按 capture_objects 调 domain/port。
 
@@ -246,27 +243,27 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 
 ### P1 值契约
 
-1. `domain/metering/measurement.h`：测量值类型。
-2. `domain/events/event_record.h`：事件记录。
-3. `domain/freeze/capture.h`：capture 值和快照。
-4. `nd_energy_value_t`：四象限/分相值。
+1. 已完成：`domain/metering/measurement.h` 测量值类型。
+2. 已完成：`domain/events/event_record.h` 事件记录。
+3. 已完成：`domain/metering/energy_set.h` 四象限和 apparent 值。
+4. 待做：`domain/freeze/capture.h` capture 值和快照。
 
 每个只加类型和只读契约，不加业务逻辑，不加 OBIS。
 
 ### P2 状态模型
 
-1. `nd_activity_calendar_t`：日历动作和激活。
-2. `nd_demand_status_t`：last/status/capture_time。
-3. `nd_disconnect_state_t`：拉闸状态。
-4. `nd_clock_value_t`：时间偏差和状态。
+1. 已完成：`domain/tariff/activity_calendar.h` 类型；active/passive 激活逻辑待评审。
+2. 已完成：`domain/metering/demand_history.h` last/status/capture_time。
+3. 已完成：`domain/load_control/disconnect.h` 拉闸状态。
+4. 已完成：`domain/common/clock_value.h` 时间偏差和状态。
 
-每个状态模型先写状态表和转换图，再写头文件。
+每个状态模型先写状态表和转换图，再写头文件。P2 的类型已落地，转换函数和持久化仍待实现。
 
 ### P3 映射
 
 1. 每个 OBIS 成员标 domain 调用或 target/协议归属。
 2. 目标类只做 OBIS 到 domain 的 `switch`。
-3. 生成 `domain_contract_coverage.csv`，逐成员检查。
+3. 已生成 `domain_coverage.csv` 按 domain 聚合；逐成员 owner 表待做。
 
 ### P4 可行性
 
@@ -286,9 +283,10 @@ target 把 `kind` 映射到 IDIS event code 和 alarm bit。domain 不 include I
 
 ## 6. 现在先做
 
-1. 把 `nd_measurement_value_t` 从 target 移到 `domain/metering/measurement.h`，target 只保留 port。
-2. 增加 `nd_event_record_t` 头和 host 测试。
-3. 增加 `nd_capture_value_t` 头。
-4. 用现有 CSV 生成 domain 覆盖表。
+1. 已完成：`nd_measurement_value_t` 移到 `domain/metering/measurement.h`，target 只保留 port。
+2. 已完成：`domain/events/event_record.h` 和 host 测试。
+3. 已完成：`domain/tariff/activity_calendar.h`、`domain/metering/energy_set.h`、`domain/metering/demand_history.h`。
+4. 已完成：`tools/build_domain_coverage.py` 生成 `domain_coverage.csv`。
+5. 已完成：`domain/freeze/capture.h` 的 capture 值和快照。
 
-这四步不实现完整业务，只把 domain 契约立起来。
+这些步骤不实现完整业务，只把 domain 契约立起来。状态转换函数和 profile 取值适配还没完成。

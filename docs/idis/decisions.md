@@ -20,6 +20,7 @@
 | D12 | 105 用 phase 1..3，合计用 phase 0 | 104/105 共用 measurement 形状 | 105 需要真实三相 adapter |
 | D13 | 网络/M-Bus 只通过 `nd_ip_port_t`/`nd_mbus_link_t` 暴露 | COSEM 类不依赖具体栈 | target 绑定 lwIP/G3/PPP/M-Bus |
 | D14 | AARQ/AARE 先支持 LN/no ciphering | 先满足 IDIS 当前路径，SPN/加密后续加 | 不声称完整 ACSE 一致性 |
+| D15 | domain 拥有语义状态和契约，target 只做 OBIS 到 domain 的映射 | 1979 条成员里 1749 条需要 domain 语义；只做 DLMS 会让属性和方法没有状态来源 | domain 不出现 OBIS/class_id/A-XDR；target 类只调用 domain/port |
 
 ## 2. 待确认
 
@@ -45,4 +46,4 @@
 
 ## 4. 对准备工作的含义
 
-准备工作到 D1 到 D14 有书面结论、Q1 到 Q9 有 owner 和证据计划时，才算完成。现在 D1 到 D14 已记录，Q1 到 Q9 仍未关闭。
+准备工作到 D1 到 D15 有书面结论、Q1 到 Q9 有 owner 和证据计划时，才算完成。现在 D1 到 D15 已记录，Q1 到 Q9 仍未关闭。

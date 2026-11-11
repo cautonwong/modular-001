@@ -1,5 +1,7 @@
 # Profile Store 详细设计
 
+捕获值由 `domain/freeze/capture.h` 的 `nd_capture_snapshot_t` 提供；store 只序列化，不取值。
+
 状态：原型 v0.1，2026-11-11。代码在 `targets/idis_ip_meter/cosem/nd_profile_store.c`。
 
 ## 1. 目标

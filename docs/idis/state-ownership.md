@@ -27,8 +27,8 @@
 | 状态 | 所有者 | 建议类型 | 生命周期 | RAM | 持久化 | 并发 |
 |---|---|---|---|---|---|---|
 | IDIS 类状态 | `targets/idis_ip_meter/cosem/classes` | 每类一个 `nd_idis_*_state_t` | 进程级 | TBD | 按类 | 协议任务 |
-| 需量历史 | target demand adapter | `nd_demand_history_t` | 进程级 | TBD | EEPROM | 秒任务 |
-| Activity Calendar | target calendar | `nd_activity_calendar_t` 或新 domain 模块 | 进程级 | TBD | EEPROM | 协议/秒任务 |
+| 需量历史 | `domain/metering` | `nd_demand_history_t` | 进程级 | 28 B | EEPROM | 秒任务 |
+| Activity Calendar | `domain/tariff` | `nd_activity_calendar_t` | 进程级 | 96 B | EEPROM | 协议/秒任务 |
 | Special Days | target calendar | `nd_special_day_t[]` | 进程级 | TBD | EEPROM | 协议任务 |
 | Register Activation | target tariff | `nd_register_activation_t` | 进程级 | TBD | EEPROM | 协议任务 |
 | Alarm Register/Filter/Descriptor | target alarm engine | `nd_alarm_state_t` | 进程级 | TBD | EEPROM | 秒/协议任务 |
@@ -45,6 +45,7 @@
 | Security counters/keys | target security | `nd_dlms_security_ctx_t` + key store | 进程级 | TBD | EEPROM/ESAM | 协议任务 |
 | Product config | target product | `nd_product_config_t` | 启动加载 | 几十 B | EEPROM | 只读 |
 | Clock config | target clock | `nd_clock_config_t` | 启动加载 | 几十 B | EEPROM | 协议/秒任务 |
+| Clock value | `domain/common` | `nd_clock_value_t` | 进程级 | 14 B | RTC + EEPROM | 秒任务 |
 
 ## 3. 持久化映射
 

@@ -15,50 +15,59 @@ IDIS 用 class 20。Blue Book 区分 active/passive 两组属性。
 状态：
 
 ```c
+/* domain/tariff/activity_calendar.h */
 typedef struct {
-    uint8_t name_len;
-    uint8_t name[16];
+    uint8_t len;
+    uint8_t data[ND_CALENDAR_NAME_MAX]; /* 8, per object model */
 } nd_calendar_name_t;
 
 typedef struct {
+    uint16_t year;
+    uint8_t month, day, hour, minute, second;
+    uint8_t wildcard_mask; /* ND_CALENDAR_WILD_* */
+} nd_calendar_datetime_t;
+
+typedef struct {
     nd_calendar_name_t name;
-    nd_datetime_t start;
-    nd_calendar_name_t week_name;
-} nd_season_profile_t;
+    nd_calendar_datetime_t start;
+    nd_calendar_name_t week;
+} nd_calendar_season_t;
 
 typedef struct {
     nd_calendar_name_t name;
     uint8_t day_ids[7]; /* Monday..Sunday */
-} nd_week_profile_t;
+} nd_calendar_week_t;
+
+typedef struct {
+    nd_time_of_day_t start;
+    uint8_t script_ln[6];
+    uint16_t script_selector;
+} nd_calendar_action_t;
 
 typedef struct {
     uint8_t day_id;
     uint8_t action_count;
-    struct {
-        uint8_t start_hour;
-        uint8_t start_minute;
-        uint8_t script_name_len;
-        uint8_t script_name[16];
-        uint16_t script_selector;
-    } actions[8];
-} nd_day_profile_t;
+    const nd_calendar_action_t *actions;
+} nd_calendar_day_t;
 
 typedef struct {
     nd_calendar_name_t name;
-    nd_season_profile_t seasons[4];
-    nd_week_profile_t weeks[4];
-    nd_day_profile_t days[8];
+    uint8_t season_count, week_count, day_count;
+    const nd_calendar_season_t *seasons;
+    const nd_calendar_week_t *weeks;
+    const nd_calendar_day_t *days;
 } nd_calendar_bank_t;
 
 typedef struct {
     nd_calendar_bank_t active;
     nd_calendar_bank_t passive;
-    nd_datetime_t activate_time;
+    nd_calendar_datetime_t activate_time;
     uint8_t has_passive;
 } nd_activity_calendar_t;
 ```
 
-容量 4/4/8 是占位，必须按 IDIS 对象模型和 RAM 预算确认后再定。
+数组由 target 提供存储，domain 不分配。容量由对象模型和 RAM 预算决定，不在头文件里写死。
+
 
 转换：
 
@@ -70,7 +79,7 @@ typedef struct {
 
 ## 2. Demand 历史
 
-现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。
+现有 `nd_demand_snapshot_t` 只有 current。IDIS 还需要 last/status/capture_time/period_start。契约在 `domain/metering/demand_history.h`。
 
 ```c
 typedef struct {
@@ -91,7 +100,7 @@ typedef struct {
 
 ## 3. Disconnect Control
 
-Blue Book class 70 只有三个状态：
+契约在 `domain/load_control/disconnect.h`。Blue Book class 70 只有三个状态：
 
 | 值 | 状态 | output_state |
 |---|---|---|
@@ -128,7 +137,7 @@ Domain 只维护状态和允许性；继电器动作由 target `relay_control_po
 
 ## 4. Clock 值
 
-现有 `nd_datetime_t` 没有 hundredths/deviation/status。
+契约在 `domain/common/clock_value.h`。现有 `nd_datetime_t` 没有 hundredths/deviation/status。
 
 ```c
 typedef struct {
@@ -167,7 +176,16 @@ typedef struct {
 
 容量按日志类型不同，Billing/Event/Communication 各自配置，不能共用一个常量。
 
-## 6. 这些状态支撑的 OBIS
+## 6. Profile capture
+
+契约在 `domain/freeze/capture.h`。
+
+- `nd_capture_value_t` 是标签联合：signed、unsigned、clock、scaler_unit、octets、structure、array。
+- `nd_capture_snapshot_t` 带 capture_time、status、count 和按 capture 对象顺序排列的 values。
+- target 负责按 capture_objects 取值；profile store 只序列化和持久化。
+- capture 顺序必须与 profile 的 capture_objects 顺序一致，不能按 OBIS 排序。
+
+## 7. 这些状态支撑的 OBIS
 
 | 状态 | 主要 OBIS/IC |
 |---|---|
@@ -179,7 +197,7 @@ typedef struct {
 | Measurement | IC3、IC4、IC3 的瞬时量 |
 | Energy value | IC3 电能寄存器 |
 
-## 7. 待确认
+## 8. 待确认
 
 1. Activity Calendar 的容量和脚本选择器范围。
 2. Disconnect control_mode 完整矩阵和本地触发优先级。

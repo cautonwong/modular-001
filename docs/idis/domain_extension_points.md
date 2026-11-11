@@ -4,6 +4,18 @@
 
 文中的新接口是建议形状，不是已冻结 ABI；实现前要按现有产品契约、内存预算和 IDIS 一致性测试再定稿。
 
+已落地的 domain 契约以头文件为准：
+
+| 领域 | 已落地契约 |
+|---|---|
+| 测量 | `domain/metering/measurement.h` |
+| 电能 | `domain/metering/energy_set.h` |
+| 需量 | `domain/metering/demand_history.h` |
+| 费率/日历 | `domain/tariff/activity_calendar.h` |
+| 事件 | `domain/events/event_record.h` |
+| 时钟 | `domain/common/clock_value.h` |
+| 拉闸 | `domain/load_control/disconnect.h` |
+
 配套：
 
 - `docs/idis/domain-preparation.md`：按 domain 量化的缺口和准备顺序。
@@ -127,9 +139,13 @@ int nd_idis_energy_map(const nd_obis_t *ln, nd_idis_energy_map_t *map);
 
 `1-0:1.8.x`、`1-0:2.8.x`、`1-0:3/4.8.x`、`1-0:5..8.8.x`、`1-0:15/16.8.x` 和 `1-0:9/10.8.x` 都走同一个 `metering_read`/`metering_read_combined`。
 
+### 已落地契约
+
+`domain/metering/energy_set.h` 新增 IDIS 电能集合：active import/export、reactive Q1 到 Q4、apparent import/export。`+R`/`-R` 和 combined 由 domain 计算，不重复持久化。
+
 ### OCP 分类
 
-**target adapter**。不改 `nd_energy_book_t`、`metering_state_t` 和现有 698 持久化。
+**target adapter + domain 新类型**。不改 `nd_energy_book_t`、`metering_state_t` 和现有 698 持久化。
 
 ## 2.2 瞬时量测量（metering.measurement）
 
@@ -142,7 +158,7 @@ int nd_idis_energy_map(const nd_obis_t *ln, nd_idis_energy_map_t *map);
 
 ### 扩展点
 
-新建 `domain/metering/measurement.h`，只放值对象和只读 API；target 用 RN8209 或三相计量前端实现。
+已建立 `domain/metering/measurement.h`，只放值对象；target 用 RN8209 或三相计量前端实现 port。
 
 ### 建议接口
 
@@ -179,7 +195,7 @@ typedef struct {
 
 ### IDIS 用法
 
-`1-0:(1/2/3/4/9/10).7`、`1-0:(31/32/51/52/71/72/90).7`、`1-0:13.7`、`1-0:14.7` 都走 measurement port。105 用 phase 1..3；合计值用 phase 0。
+`1-0:(1/2/3/4/9/10).7`、`1-0:(31/32/51/52/71/72/90).7`、`1-0:13.7`、`1-0:14.7` 都走 measurement port。105 用 phase 1..3；合计值用 `ND_MEASURE_PHASE_TOTAL`。
 
 ### OCP 分类
 
@@ -197,7 +213,7 @@ typedef struct {
 
 1. **只读 snapshot**：current/fee/config。
 2. **reset / next_period**：IC5 方法。
-3. **last/status/capture_time/period start**：IDIS 需要，但现有 `nd_demand_t` 不存；放 target `nd_demand_history_t`，或新建 domain 模块。
+3. **last/status/capture_time/period start**：IDIS 需要，但现有 `nd_demand_t` 不存；已放 `domain/metering/demand_history.h`，target 维护历史。
 
 ### 建议接口
 
@@ -215,18 +231,19 @@ int nd_demand_reset(nd_demand_t *demand);
 int nd_demand_next_period(nd_demand_t *demand);
 ```
 
-last/status/time 不放进 `nd_demand_t`，放 target：
+last/status/time 不放进 `nd_demand_t`。已落地 `domain/metering/demand_history.h`：
 
 ```c
-/* targets/idis_ip_meter/cosem/nd_demand_history.h */
 typedef struct {
     uint32_t last_value;
     uint32_t last_fee_value;
+    nd_datetime_t last_capture_time;
+    nd_datetime_t period_start;
     uint8_t status;
-    nd_datetime_t capture_time;
-    nd_datetime_t start_time;
 } nd_demand_history_t;
 ```
+
+历史由 target 维护和持久化。
 
 ### IDIS 用法
 
@@ -252,40 +269,11 @@ IC5 当前/上次平均值、status、capture_time、period、number_of_periods�
 3. **Register Activation**：assignment、mask_list、active_mask。
 4. **Active Tariff**：当前费率缓存。
 
-### 建议接口
+### 已落地契约
 
-```c
-/* domain/tariff/activity_calendar.h */
-typedef struct nd_activity_calendar nd_activity_calendar_t;
+`domain/tariff/activity_calendar.h` 定义 active/passive 两组 `nd_calendar_bank_t`，包含 season、week、day/action。数组由 target 提供存储，domain 不分配。
 
-nd_activity_calendar_t *nd_activity_calendar_create(
-    nd_allocator_t *allocator, const nd_activity_calendar_config_t *config);
-void nd_activity_calendar_destroy(nd_activity_calendar_t *calendar,
-                                  nd_allocator_t *allocator);
-
-int nd_activity_calendar_set_passive(nd_activity_calendar_t *calendar,
-                                     const nd_calendar_profile_t *profile);
-int nd_activity_calendar_activate(nd_activity_calendar_t *calendar);
-int nd_activity_calendar_select(const nd_activity_calendar_t *calendar,
-                                const nd_datetime_t *now,
-                                uint8_t *day_table, uint8_t *fee);
-
-/* domain/tariff/special_days.h */
-typedef struct {
-    uint8_t day_id;
-    uint8_t month;
-    uint8_t day;
-} nd_special_day_t;
-
-/* domain/tariff/register_activation.h */
-typedef struct {
-    nd_register_assignment_t assignment[32];
-    nd_mask_entry_t mask_list[8];
-    uint8_t active_mask[8];
-} nd_register_activation_t;
-```
-
-`nd_activity_calendar_select` 可以输出到现有 `nd_tariff_table_t`，让 `tariff_lookup` 继续工作；也可以直接供 IDIS 类调用。
+早期提议的 `nd_activity_calendar_create/destroy` 不采用。是否提供 `select` 和 `activate` 函数，等状态机评审后再定。
 
 ### OCP 分类
 
@@ -306,9 +294,9 @@ typedef struct {
 3. **告警位**：事件码 -> Alarm Register 位。
 4. **事件日志**：事件码 + 时间 + 参数 -> Profile Generic。
 
-### 建议接口
+### 已落地契约
 
-target 内部静态规则，不是 domain API：
+`domain/events/event_record.h` 定义 `nd_event_record_t` 和 `nd_event_kind_t`。target 内部静态规则：
 
 ```c
 /* targets/idis_ip_meter/cosem/nd_idis_event_map.h */
@@ -338,8 +326,9 @@ const nd_idis_event_rule_t *nd_idis_event_rule(uint16_t source_event);
 ### 扩展点
 
 1. **IDIS Profile Generic 存储**：环形缓冲、记录头、status、null-data。
-2. **capture dispatcher**：按 `nd_capture_object_t` 调 `nd_cosem_port.get`。
-3. **Billing/LP/PQ/Event/M-Bus profile**：共用 store，不同 capture/容量。
+2. **capture 值**：`domain/freeze/capture.h` 的 `nd_capture_snapshot_t`；target 按 capture_objects 调 domain/port 填值。
+3. **capture dispatcher**：按 `nd_capture_object_t` 调 `nd_cosem_port.get`。
+4. **Billing/LP/PQ/Event/M-Bus profile**：共用 store，不同 capture/容量。
 
 ### 建议接口
 
@@ -384,17 +373,20 @@ int nd_profile_store_reset(nd_profile_store_t *profile);
 
 1. **IC70 Disconnect Control**：output_state、control_state、control_mode。
 2. **IC71 Limiter**：threshold、duration、emergency profile、actions。
-3. **脚本/远程命令**：IC70 方法落到 `load_control_set_command`。
+3. **脚本/远程命令**：IC70 方法映射到 `domain/load_control/disconnect.h` 状态转换；不复用 legacy command 位。
 
 ### 建议接口
 
+已落地 `domain/load_control/disconnect.h`：
+
 ```c
-/* targets/idis_ip_meter/cosem/nd_disconnect_state.h */
 typedef struct {
-    bool output_state;
-    uint8_t control_state;  /* connected / ready / disconnected */
-    uint8_t control_mode;
-} nd_disconnect_state_t;
+    nd_disconnect_state_t control_state;
+    uint8_t output_state;
+    uint8_t control_mode; /* 0..6 */
+    nd_disconnect_trigger_t last_trigger;
+    nd_datetime_t last_change;
+} nd_disconnect_snapshot_t;
 
 /* domain/load_control/limiter.h (optional new module) */
 typedef struct nd_limiter nd_limiter_t;
@@ -405,7 +397,7 @@ void nd_limiter_on_second(nd_limiter_t *limiter, const nd_load_inputs_t *inputs)
 
 ### OCP 分类
 
-**target adapter** + 可选 **新模块**。`load_control_state_t` 不改语义；IC70/IC71 的 IDIS 状态在 target 或新 limiter 模块。
+**domain 新状态 + target adapter**。`load_control_state_t` 不改语义；IC70 用 `domain/load_control/disconnect.h`，IC71 的 limiter 状态仍待定。
 
 熔丝监视 `1-0:31/51/71.4.0.255` 同时被标成 IC21 Register Monitor 和 IC5 Demand Register，是标准冲突 C1。解决前不建类、不建接口，`obis_logic_chains.csv` 标 `blocked`。
 
@@ -420,8 +412,9 @@ void nd_limiter_on_second(nd_limiter_t *limiter, const nd_load_inputs_t *inputs)
 ### 扩展点
 
 1. **Clock port**：读/写 RTC 到 `nd_datetime_t`。
-2. **时区/DST**：target clock config。
-3. **NTP**：`services.time` 新模块，成功后写 clock port。
+2. **Clock value**：`domain/common/clock_value.h` 增加 hundredths/deviation/status。
+3. **时区/DST**：target clock config。
+4. **NTP**：`services.time` 新模块，成功后写 clock port。
 
 ### 建议接口
 

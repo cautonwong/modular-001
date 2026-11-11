@@ -49,10 +49,11 @@
 | Domain 扩展点 | `domain_extension_points.md` | 25 个 domain 标签全覆盖 |
 | Domain 缺口 | `domain-preparation.md` | 1979 行按 domain 量化，指出非 domain 标签 |
 | Domain 状态 | `domain-state-models.md` | Calendar、需量、拉闸、时钟、事件日志 |
+| Domain 契约头 | `measurement.h`、`event_record.h`、`clock_value.h`、`disconnect.h`、`energy_set.h`、`demand_history.h`、`activity_calendar.h`、`capture.h` | host 编译和契约测试 |
 | A-XDR 契约 | `axdr-contract.md` | 类型标签、长度、8 组最小向量 |
 | 准备跟踪 | `preparation-tracker.md` | Q1 到 Q9、契约、spike、工程项 |
 | 架构基线 | `architecture-baseline.md` | 组件、运行模型、状态所有权、持久化 |
-| 决策记录 | `decisions.md` | D1 到 D14 已记录，Q1 到 Q9 待关闭 |
+| 决策记录 | `decisions.md` | D1 到 D15 已记录，Q1 到 Q9 待关闭 |
 | 接口冻结 | `interface-freeze.md` | 11 个头文件的状态和冻结顺序 |
 | 资源预算 | `resource-budget.md` | 结构体大小、RAM/flash、持久化顺序 |
 | 状态所有权 | `state-ownership.md` | domain/target/persistence 表 |
@@ -63,7 +64,7 @@
 | DLMS APDU spike | `nd_dlms_assoc.c`、`nd_dlms_apdu.c` | 关联状态机、AARQ/AARE 标准向量、重放 |
 | Alarm spike | `nd_alarm_state.c`、`nd_idis_event_map.c` | 52 位/57 事件码、filter、clear |
 | Measurement spike | `nd_ic_register.c` | 104/105 相电压/电流、功率、PF、频率 |
-| 验证底座 | `tools/check-idis-prep.sh` | 52/52 测试，30 manifest，层规则通过 |
+| 验证底座 | `tools/check-idis-prep.sh` | 53/53 测试，30 manifest，层规则通过 |
 
 ## 3. 仍需完成的准备
 
@@ -74,15 +75,16 @@
 3. **并发/ISR**。确认秒任务、协议任务、M-Bus 任务、ISR 之间共享的状态和临界区。
 4. **105 三相**。确认计量前端、采样率、相电压/电流/功率数据形状。
 5. **网络/M-Bus**。确认 lwIP/G3/PPP/M-Bus 栈选型、RAM 预算和 fake port 形状。
-6. **Activity Calendar/Script**。确认 passive/active 日历和脚本表的数据模型。
+6. **Activity Calendar/Script**。类型已落地，确认 passive/active 激活原子性和脚本表执行语义。
 
 ### 3.2 契约冻结
 
 1. 评审并冻结 `nd_cosem_port.h`、`nd_dlms_server.h`、`nd_dlms_assoc.h`、`nd_dlms_apdu.h`、`nd_dlms_security.h`。
 2. 评审并冻结 `nd_ip_port.h`、`nd_mbus.h`、`nd_clock_port.h`、`nd_measurement_port.h`、`nd_profile_store.h`。
 3. 确认 `nd_axdr` 的 tag 编码，替换当前 skeleton 原始字节。
-4. 确认 domain 语义契约：`measurement`、`event_record`、`capture`、`energy_value`、`activity_calendar`、`disconnect_state`。
-4. 确认 `nd_cosem_result_t` 错误码到 DLMS 错误码的映射。
+4. 确认 domain 语义契约：`measurement`、`event_record`、`energy_set`、`demand_history`、`activity_calendar`、`clock_value`、`disconnect`。
+5. 确认 `domain/freeze/capture.h` 的 capture 类型覆盖和 profile 顺序。
+6. 确认 `nd_cosem_result_t` 错误码到 DLMS 错误码的映射。
 
 ### 3.3 可行性 spike
 

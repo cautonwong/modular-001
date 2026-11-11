@@ -1977,6 +1977,11 @@ MVP 是阶段 0 到 3，加上阶段 6a 的计量映射，约 6 到 10 周。这
 - `docs/idis/domain_extension_points.md`
 - `docs/idis/domain-preparation.md`
 - `docs/idis/domain-state-models.md`
+- `docs/idis/domain_coverage.csv`
+- `docs/idis/domain_coverage.md`
+- `docs/idis/axdr-contract.md`
+- `docs/idis/security-profile.md`
+- `docs/idis/preparation-tracker.md`
 - `docs/idis/architecture-baseline.md`
 - `docs/idis/decisions.md`
 - `docs/idis/interface-freeze.md`

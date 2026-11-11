@@ -81,10 +81,13 @@ DLMS APDU
 |---|---|---|---|
 | `metering_state_t` | domain/metering | 进程级 | EEPROM 电能区 |
 | `nd_demand_t` | domain/metering/demand | 进程级 | EEPROM/SPI |
-| demand history | target demand adapter | 进程级 | EEPROM |
+| `nd_demand_history_t` | domain/metering | 进程级 | EEPROM，target 写 |
 | `nd_tariff_table_t` | domain/tariff | 进程级 | EEPROM |
-| activity calendar | target/新 domain 模块 | 进程级 | EEPROM |
+| `nd_activity_calendar_t` | domain/tariff | 进程级 | EEPROM，target 写 |
 | event detector state | domain/events | 进程级 | 不持久化 |
+| `nd_measurement_value_t` | domain/metering | 瞬时 | 不持久化 |
+| `nd_energy_set_t` | domain/metering | 进程级 | EEPROM，target 写 |
+| `nd_capture_snapshot_t` | domain/freeze | 一次冻结 | 由 profile store 写 |
 | event counters/alarm state | target event engine | 进程级 | EEPROM |
 | profile ring | target profile store | 进程级 | SPI flash |
 | script tables/schedulers | target script engine | 进程级 | EEPROM |
@@ -156,8 +159,8 @@ DLMS APDU
 
 ## 10. 待定决策
 
-1. `nd_demand_snapshot` 是否进 domain，还是只放 target history。
-2. 完整 Activity Calendar 是新 domain 模块还是 target 状态。
+1. `nd_demand_history_t` 已进 domain；掉电恢复和 current 重建策略待定。
+2. `nd_activity_calendar_t` 已进 domain；激活原子性和容量待定。
 3. profile record 的具体二进制布局和压缩规则。
 4. 事件码映射表的所有者和生成方式。
 5. 105 三相 board、Ethernet/G3/GPRS 模块、M-Bus 收发器型号。

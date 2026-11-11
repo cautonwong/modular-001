@@ -41,11 +41,11 @@ int nd_demand_next_period(nd_demand_t *demand);
 | IC5 属性 | 来源 |
 |---|---|
 | current_average_value | `snapshot.current_value` |
-| last_average_value | target `nd_demand_history_t`，不在本次 API |
+| last_average_value | `domain/metering/demand_history.h`，不在本次 API |
 | scaler_unit | target 配置 |
-| status | target `nd_demand_history_t` |
-| capture_time | target `nd_demand_history_t` |
-| start_time_current | target `nd_demand_history_t` |
+| status | `domain/metering/demand_history.h` |
+| capture_time | `domain/metering/demand_history.h` |
+| start_time_current | `domain/metering/demand_history.h` 的 `period_start` |
 | period | `snapshot.period_seconds` |
 | number_of_periods | `snapshot.periods` |
 
@@ -64,6 +64,6 @@ IC4 最大需量还需要 target 侧的 max value/capture_time/status，下一�
 ## 6. 未决问题
 
 1. `next_period` 是否要强制切窗，还是只按分钟推进。
-2. last/status/capture_time 放 target history 还是扩 domain 结构。
+2. last/status/capture_time 已放 `domain/metering/demand_history.h`，掉电恢复策略待定。
 3. 105 三相需量是按相独立实例还是共享总需量。
 4. reset 是否要同时清 EEPROM。

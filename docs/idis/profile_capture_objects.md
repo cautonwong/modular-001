@@ -1,6 +1,6 @@
 # IC 7 Profile 捕获对象
 
-本文是 22 个 Profile Generic 对象的捕获定义，按对象模型和 IP profile 整理。
+本文是 22 个 Profile Generic 对象的捕获定义，按对象模型和 IP profile 整理。取值契约见 `domain/freeze/capture.h`，存储格式见 `profile-store-design.md`。
 `{class, OBIS, 属性号, data_index}` 是标准 capture_object_definition。
 标为“简写”的是对象模型只给 OBIS 的捕获项，实现时按所在类的默认属性和 data_index 补全。
 
