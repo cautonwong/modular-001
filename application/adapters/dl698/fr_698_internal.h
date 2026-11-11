@@ -4,6 +4,21 @@
 #include <stdint.h>
 #include "fr_698.h"
 
+int __get_apdu_data_len(struct context_698_t* ctx);
+int fr_segments_handle(struct instance_t* instance, struct pipeline_t* pipeline,
+                       nd_dl698_msg_t* mesg);
+int handle_scrambler(struct instance_t* instance, struct pipeline_t* pipeline,
+                     nd_dl698_msg_t* mesg);
+int __fr_segment_tx_handle(struct instance_t* instance,
+                           struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+int __fr_send_handle(struct instance_t* instance, struct pipeline_t* pipeline,
+                     nd_dl698_msg_t* mesg);
+int fr_check_service_and_choice(struct instance_t* instance,
+                                struct pipeline_t* pipeline,
+                                nd_dl698_msg_t* mesg);
+int fr_ctx_clear(struct instance_t* instance, struct pipeline_t* pipeline,
+                 nd_dl698_msg_t* mesg);
+
 int __matcher_698(void* pctx, uint8_t* b);
 int __pack_apdu_byte(void* pctx, uint8_t* byte);
 int fr_pack_698_head(struct instance_t* instance, struct pipeline_t* pipeline,

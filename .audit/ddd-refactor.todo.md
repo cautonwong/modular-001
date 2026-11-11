@@ -457,6 +457,11 @@ Cross-cutting:
       `fr_698_internal.h` holds adapter-internal prototypes. `fr_698.c` keeps
       segmentation, send, gatekeeper and entry points. 184/184 compile and link,
       50/50 host tests.
+- [x] Unit 12an: gatekeeper and segmentation split. `fr_698_segment.c` owns
+      receive block assembly, segmentation, scrambler and segment transmission.
+      `fr_698_gatekeeper.c` owns service checks, context reset and server/client
+      gatekeepers. `fr_698.c` is down to send handling and the two entries.
+      186/186 compile and link, 50/50 host tests.
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)

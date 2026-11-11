@@ -2226,6 +2226,12 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_frame.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_segment.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_gatekeeper.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_action.c</name>
             </file>
             <file>

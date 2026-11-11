@@ -228,12 +228,13 @@ infra 实现这些端口。target 在组合根里注入。
 68. 698 权限检查拆分：新增 `domain/security/security_request`，把应用链接、身份认证、红外认证、终端认证超时、广播/组地址和广播校时权限判断收成纯函数。`fr_698_security.c` 只负责填请求状态并映射返回码。新增 7 个权限测试。181/181 编译链接通过，49/49 主机测试通过。
 69. 698 安全编码拆分：`fr_698_esam_encode.c` 负责安全响应的 ESAM 调用和尾部拼装，`security_encoder.c` 只负责 `01 00 04 MAC` 或 `00` 尾部的纯编码和边界检查。`fr_698_security.c` 不再包含编码实现。新增 3 个编码测试。183/183 编译链接通过，50/50 主机测试通过。
 70. fr_698.c 帧层拆分：`fr_698_frame.c` 承接帧头/帧尾打包、matcher、时间标签、地址处理、APDU 检查和长度检查；`fr_698.c` 缩减到 746 行，保留分帧、发送、gatekeeper 和入口。新增 `fr_698_internal.h` 管理适配器内部原型。184/184 编译链接通过，50/50 主机测试通过。
+71. gatekeeper 和分帧状态机拆分：`fr_698_segment.c` 承接接收块重组、分帧处理、扰码和分帧发送；`fr_698_gatekeeper.c` 承接服务检查、上下文清理、服务端和客户端 gatekeeper。`fr_698.c` 只剩发送处理和两个入口，170 行。186/186 编译链接通过，50/50 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
-1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 还可以继续拆 gatekeeper 和分帧状态机。
+1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄，后续可以按协议层继续拆发送状态机和客户端。
 2. 缩小 `application/adapters` 最后一个 staging 目录：dlms、dl645、dl698 已去掉 kernel 依赖，但还没有全部组件化和主机测试。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
