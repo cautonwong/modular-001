@@ -117,6 +117,71 @@ static void test_aarq_decode_rejects_short_or_bad_frame(void)
                                                        &decoded));
 }
 
+
+static void test_aare_success_matches_green_book(void)
+{
+    static const uint8_t expected[] = {
+        0x61, 0x29, 0xA1, 0x09, 0x06, 0x07, 0x60, 0x85, 0x74,
+        0x05, 0x08, 0x01, 0x01, 0xA2, 0x03, 0x02, 0x01, 0x00,
+        0xA3, 0x05, 0xA1, 0x03, 0x02, 0x01, 0x00, 0xBE, 0x10,
+        0x04, 0x0E, 0x08, 0x00, 0x06, 0x5F, 0x1F, 0x04, 0x00,
+        0x00, 0x50, 0x1F, 0x01, 0xF4, 0x00, 0x07,
+    };
+    nd_dlms_aare_t aare = {.result = 0, .diagnostic = 0,
+                           .auth = ND_DLMS_AUTH_NONE};
+    uint8_t buffer[96];
+    size_t length = 0;
+
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aare(&aare, buffer,
+                                                      sizeof(buffer), &length));
+    TEST_ASSERT_EQUAL_size_t(sizeof(expected), length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buffer, sizeof(expected));
+}
+
+static void test_aare_hls_matches_green_book(void)
+{
+    static const uint8_t expected[] = {
+        0x61, 0x42, 0xA1, 0x09, 0x06, 0x07, 0x60, 0x85, 0x74,
+        0x05, 0x08, 0x01, 0x01, 0xA2, 0x03, 0x02, 0x01, 0x00,
+        0xA3, 0x05, 0xA1, 0x03, 0x02, 0x01, 0x0E, 0x88, 0x02,
+        0x07, 0x80, 0x89, 0x07, 0x60, 0x85, 0x74, 0x05, 0x08,
+        0x02, 0x05, 0xAA, 0x0A, 0x80, 0x08, 0x50, 0x36, 0x77,
+        0x52, 0x4A, 0x32, 0x31, 0x46, 0xBE, 0x10, 0x04, 0x0E,
+        0x08, 0x00, 0x06, 0x5F, 0x1F, 0x04, 0x00, 0x00, 0x50,
+        0x1F, 0x01, 0xF4, 0x00, 0x07,
+    };
+    nd_dlms_aare_t aare = {.result = 0, .diagnostic = 0x0E,
+                           .auth = ND_DLMS_AUTH_HLS_GMAC,
+                           .auth_value_len = 8};
+    uint8_t buffer[96];
+    size_t length = 0;
+
+    memcpy(aare.auth_value, "P6wRJ21F", 8);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aare(&aare, buffer,
+                                                      sizeof(buffer), &length));
+    TEST_ASSERT_EQUAL_size_t(sizeof(expected), length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buffer, sizeof(expected));
+}
+
+static void test_aare_decode_roundtrip(void)
+{
+    nd_dlms_aare_t encoded = {.result = 0, .diagnostic = 0x0E,
+                              .auth = ND_DLMS_AUTH_HLS_GMAC,
+                              .auth_value_len = 8};
+    nd_dlms_aare_t decoded;
+    uint8_t buffer[96];
+    size_t length = 0;
+
+    memcpy(encoded.auth_value, "P6wRJ21F", 8);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aare(&encoded, buffer,
+                                                      sizeof(buffer), &length));
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_decode_aare(buffer, length, &decoded));
+    TEST_ASSERT_EQUAL_UINT8(0, decoded.result);
+    TEST_ASSERT_EQUAL_UINT8(0x0E, decoded.diagnostic);
+    TEST_ASSERT_EQUAL_UINT8(ND_DLMS_AUTH_HLS_GMAC, decoded.auth);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(encoded.auth_value, decoded.auth_value, 8);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -125,5 +190,8 @@ int main(void)
     RUN_TEST(test_aarq_hls_matches_green_book);
     RUN_TEST(test_aarq_decode_roundtrip);
     RUN_TEST(test_aarq_decode_rejects_short_or_bad_frame);
+    RUN_TEST(test_aare_success_matches_green_book);
+    RUN_TEST(test_aare_hls_matches_green_book);
+    RUN_TEST(test_aare_decode_roundtrip);
     return UNITY_END();
 }

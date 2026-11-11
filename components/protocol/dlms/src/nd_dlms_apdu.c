@@ -201,3 +201,158 @@ int nd_dlms_apdu_decode_aarq(const uint8_t *buffer, size_t length,
     }
     return 0;
 }
+
+int nd_dlms_apdu_encode_aare(const nd_dlms_aare_t *aare, uint8_t *buffer,
+                             size_t capacity, size_t *length)
+{
+    if (aare == NULL || buffer == NULL || length == NULL
+        || aare->result > 1 || aare->diagnostic > 0x0E) {
+        return -1;
+    }
+
+    uint8_t content[128];
+    size_t used = 0;
+    const uint8_t app_context[] = {0xA1, 0x09, 0x06, 0x07, 0x60, 0x85,
+                                   0x74, 0x05, 0x08, 0x01, 0x01};
+    const uint8_t result[] = {0xA2, 0x03, 0x02, 0x01, aare->result};
+    const uint8_t diagnostic[] = {0xA3, 0x05, 0xA1, 0x03, 0x02, 0x01,
+                                  aare->diagnostic};
+    if (append(content, sizeof(content), &used, app_context,
+               sizeof(app_context)) != 0
+        || append(content, sizeof(content), &used, result, sizeof(result)) != 0
+        || append(content, sizeof(content), &used, diagnostic,
+                  sizeof(diagnostic)) != 0) {
+        return -1;
+    }
+
+    if (aare->auth != ND_DLMS_AUTH_NONE) {
+        int mechanism = auth_mechanism(aare->auth);
+        if (mechanism < 0 || aare->auth_value_len != 8) {
+            return -1;
+        }
+        const uint8_t acse[] = {0x88, 0x02, 0x07, 0x80};
+        const uint8_t mechanism_oid[] = {0x89, 0x07, 0x60, 0x85,
+                                         0x74, 0x05, 0x08, 0x02,
+                                         (uint8_t)mechanism};
+        const uint8_t auth_tag[] = {0xAA, 0x0A, 0x80, 0x08};
+        if (append(content, sizeof(content), &used, acse, sizeof(acse)) != 0
+            || append(content, sizeof(content), &used, mechanism_oid,
+                      sizeof(mechanism_oid)) != 0
+            || append(content, sizeof(content), &used, auth_tag,
+                      sizeof(auth_tag)) != 0
+            || append(content, sizeof(content), &used, aare->auth_value, 8)
+                   != 0) {
+            return -1;
+        }
+    }
+
+    const uint8_t user_info[] = {0xBE, 0x10, 0x04, 0x0E, 0x08, 0x00, 0x06,
+                                 0x5F, 0x1F, 0x04, 0x00, 0x00, 0x50, 0x1F,
+                                 0x01, 0xF4, 0x00, 0x07};
+    if (append(content, sizeof(content), &used, user_info,
+               sizeof(user_info)) != 0
+        || used > 127) {
+        return -1;
+    }
+
+    size_t total = 0;
+    if (append_byte(buffer, capacity, &total, 0x61) != 0
+        || append_byte(buffer, capacity, &total, (uint8_t)used) != 0
+        || append(buffer, capacity, &total, content, used) != 0) {
+        return -1;
+    }
+    *length = total;
+    return 0;
+}
+
+int nd_dlms_apdu_decode_aare(const uint8_t *buffer, size_t length,
+                             nd_dlms_aare_t *aare)
+{
+    if (buffer == NULL || aare == NULL || length < 2 || buffer[0] != 0x61) {
+        return -1;
+    }
+    size_t content_length = buffer[1];
+    if ((content_length & 0x80) != 0 || content_length + 2 != length) {
+        return -1;
+    }
+
+    memset(aare, 0, sizeof(*aare));
+    const uint8_t *cursor = buffer + 2;
+    size_t remaining = content_length;
+    int have_context = 0;
+    int have_result = 0;
+    int have_diagnostic = 0;
+    int have_auth_value = 0;
+
+    while (remaining > 0) {
+        uint8_t tag;
+        const uint8_t *value;
+        size_t value_length;
+        if (read_tlv(&cursor, &remaining, &tag, &value, &value_length) != 0) {
+            return -1;
+        }
+        switch (tag) {
+        case 0xA1:
+            if (value_length != 9 || value[0] != 0x06 || value[1] != 7
+                || memcmp(&value[2], app_context_ln, sizeof(app_context_ln))
+                       != 0) {
+                return -1;
+            }
+            have_context = 1;
+            break;
+        case 0xA2:
+            if (value_length != 3 || value[0] != 0x02 || value[1] != 1) {
+                return -1;
+            }
+            aare->result = value[2];
+            have_result = 1;
+            break;
+        case 0xA3:
+            if (value_length != 5 || value[0] != 0xA1 || value[1] != 3
+                || value[2] != 0x02 || value[3] != 1) {
+                return -1;
+            }
+            aare->diagnostic = value[4];
+            have_diagnostic = 1;
+            break;
+        case 0x88:
+            break;
+        case 0x89:
+            if (value_length != 7 || value[0] != 0x60 || value[1] != 0x85
+                || value[2] != 0x74 || value[3] != 0x05
+                || value[4] != 0x08 || value[5] != 0x02) {
+                return -1;
+            }
+            if (value[6] == 5) {
+                aare->auth = ND_DLMS_AUTH_HLS_GMAC;
+            } else if (value[6] == 6) {
+                aare->auth = ND_DLMS_AUTH_HLS_SHA256;
+            } else if (value[6] == 7) {
+                aare->auth = ND_DLMS_AUTH_HLS_ECDSA;
+            } else {
+                return -1;
+            }
+            break;
+        case 0xAA:
+            if (value_length != 10 || value[0] != 0x80 || value[1] != 8) {
+                return -1;
+            }
+            memcpy(aare->auth_value, &value[2], 8);
+            aare->auth_value_len = 8;
+            have_auth_value = 1;
+            break;
+        case 0xBE:
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (!have_context || !have_result || !have_diagnostic) {
+        return -1;
+    }
+    if (aare->auth != ND_DLMS_AUTH_NONE && !have_auth_value) {
+        return -1;
+    }
+    return 0;
+}
