@@ -245,13 +245,14 @@ infra 实现这些端口。target 在组合根里注入。
 87. 645 地址解析测试：抽出 `fr_645_addr.c`，用 `fr_645_addr_all` 和 `fr_645_addr_match` 替代 `Addr_9_9`、`Addr_A_A`、`Cmp_MeterAddr`，并迁移 `fr_645.c` 与 `ctl_other.c` 的全部调用。主机测试覆盖全 99/AA 地址、精确匹配、尾部 AA 通配填充、非尾部 AA 不填充、非通配模式不改写地址。59/59 主机测试通过，196/196 编译链接通过。
 88. 698 连接请求解析测试：`fr_698_connect.c` 纳入主机测试，覆盖空安全、密码安全、对称安全和未知安全选择下的 APDU 偏移计算。60/60 主机测试通过。
 89. 698 GET 请求解析测试：`fr_698_get.c` 纳入主机测试，覆盖单个 OAD、OAD 列表、记录选择、记录列表、空选择器拒绝、GetNext 和未知 choice。61/61 主机测试通过。
+90. 698 SET/ACTION 请求解析测试：`fr_698_set.c` 纳入主机测试，覆盖单个 OAD、SET 列表、ACTION 列表的选择器和值长度、未知 choice。62/62 主机测试通过。
 
 ## 7. 未完成与下一步
 
 建议顺序：
 
 1. 按 `docs/esam-compatibility.md` 做真实硬件验证：正确 MAC 通过、篡改 MAC 被拒、纯 RN 通过、上报确认、断线重连和掉电重启。权限检查的广播校时和红外分支、以及安全响应尾部编码也需要真机回归。`fr_698.c` 现在已经很薄。协议层状态和客户端路径已分开，后续可以在目标组合根里注册 `forward`，并补客户端转发的主机测试。
-2. `application/adapters` 的层依赖已清空，645/698 matcher、pack、645 数据域与地址、698 AXDR、698 帧检查、698 分帧、698 连接请求和 698 GET 请求已有主机测试，adapters 也已进入 ARM 检查且不再抑制警告。下一步补 645 密码校验测试和 698 SET/ACTION 请求解析样本，并安排真机回归上面两处协议行为修正（698 服务端 DIR 过滤、目标钩子消息类型）。
+2. `application/adapters` 的层依赖已清空，645/698 matcher、pack、645 数据域与地址、698 AXDR、698 帧检查、698 分帧、698 连接请求、698 GET 请求和 698 SET/ACTION 请求已有主机测试，adapters 也已进入 ARM 检查且不再抑制警告。下一步补 645 密码校验测试和 698 安全请求解析样本，并安排真机回归上面两处协议行为修正（698 服务端 DIR 过滤、目标钩子消息类型）。
 3. 清理根目录失效的 solution 文件。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
