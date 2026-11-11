@@ -755,6 +755,33 @@ host 测试至少覆盖：
 - [ ] 主 metadata 损坏、备份恢复。
 - [ ] 记录写完但 metadata 未更新时掉电，最多丢最后一条。
 
+### 4.7 domain 逻辑链
+
+逐 OBIS 的完整链路在 `domain_logic_chains.md` 和 `obis_domain_embedding.csv`。这里是必须进入计划的跨 domain 链：
+
+| 链 | 数据 | 经过的 domain/组件 | 目标 |
+|---|---|---|---|
+| 电能寄存器 | `nd_energy_set_t` | metering -> target register -> EEPROM | IC3 |
+| 需量寄存器 | `nd_demand_t`、`nd_demand_history_t` | demand -> history -> EEPROM | IC4/5 |
+| Billing Profile | `nd_capture_snapshot_t` | freeze -> metering/tariff/clock -> capture -> profile store | IC7 |
+| Load Profile | `nd_capture_snapshot_t` | freeze -> metering/measurement -> capture -> profile store | IC7 |
+| PQ Profile/日志 | `nd_event_record_t`、measurement | events/measurement -> capture -> profile/alarm | IC7/1 |
+| 事件和告警 | `nd_event_record_t`、`nd_alarm_state_t` | events -> target event engine -> alarm/profile | IC1/21 |
+| Calendar/Script | `nd_activity_calendar_t` | tariff/calendar -> script table -> target action | IC20/9/22 |
+| Disconnect/Limiter | `nd_disconnect_snapshot_t` | IC70/71 -> load_control -> relay | IC70/71 |
+| 时钟 | `nd_clock_value_t` | clock port -> calendar -> RTC | IC8 |
+| M-Bus | `nd_mbus_link_t` | link -> client -> value/profile | 扩展 M |
+| 关联和安全 | `nd_dlms_security_ctx_t` | assoc/security -> crypto port -> ESAM | IC15/64 |
+| 固件升级 | image state | image -> flash -> bootloader | IC18 |
+
+实现规则：
+
+1. target 类是唯一把 OBIS 映射到 domain 操作的地方。
+2. domain 只返回语义值，不编码 A-XDR。
+3. 跨 domain 组合在 target 做，domain 不互相 include。
+4. profile store 只序列化 `nd_capture_snapshot_t`，不取值。
+5. 事件码、告警位、IDIS 记录格式只在 target。
+
 ## 5. ID 清单
 
 ### 5.0 OBIS 成员矩阵
