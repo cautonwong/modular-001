@@ -1,5 +1,5 @@
 #include "application/adapters/dl645/fr_645_env.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"
 #include "kernel/resource_ids.h"

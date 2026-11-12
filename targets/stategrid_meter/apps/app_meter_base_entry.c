@@ -19,7 +19,7 @@
 #include "targets/stategrid_meter/board/relay_config.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 extern int16_t Check_para_Pro(struct instance_t* instance);

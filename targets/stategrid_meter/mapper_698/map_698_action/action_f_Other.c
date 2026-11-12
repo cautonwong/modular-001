@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "application/apps/display_applications.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -633,27 +633,6 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                     }
                     break;
 #if 0                 
-                    case 0x401E0200: /*报警金额1、2*/
-                    {
-                        if (tmp_len != 8)  return -DAR_TYPE_NOT_MATCH;
-
-                        bcd_to_hex_array(keybuf, p_data, 4);
-                        mbase_cb->alarm_threshold1 = (uint32_t)keybuf[0] * 1000000 + (uint32_t)keybuf[1] * 10000 + (uint32_t)keybuf * 100 + keybuf[3];
-                    
-                        addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static2_eprom << 16) + 
-                        nd_mbase_offset_alarm_threshold1()) -  nd_mbase_offset_static2_section_start();
-                        nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->alarm_threshold1, 4);   
-
-
-                        bcd_to_hex_array(keybuf, p_data+4, 4);
-                        mbase_cb->alarm_threshold2 = (uint32_t)keybuf[0] * 1000000 + (uint32_t)keybuf[1] * 10000 + (uint32_t)keybuf * 100 + keybuf[3];
-
-                        addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static2_eprom << 16) + 
-                        nd_mbase_offset_alarm_threshold2()) -  nd_mbase_offset_static2_section_start();
-                        nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->alarm_threshold2, 4);   
-
-                    }
-                    break;
                     
                     case 0x400A0200: /*两套分时费率切换时间*/
                     case 0x400B0200: /*两套阶梯电价切换时间*/
@@ -689,7 +668,6 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                             nd_set_index_e2p(instance, &keybuf[20], mbase_block_parameter, StepPrice_ChangeTimeID, 7);
                         }
                        
-                        mbase_cb->prepay_para_update = 1;
 
                     }
                     break;

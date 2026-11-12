@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "645id_table.h"
 #include "port.h"
 #include "utils.h"

@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "application/ports/resource_access.h"
 #include "type_def.h"
 #include "domain/common/status.h"

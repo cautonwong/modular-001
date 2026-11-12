@@ -1,5 +1,5 @@
 #include "type_def.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"

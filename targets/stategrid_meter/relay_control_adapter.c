@@ -1,5 +1,5 @@
 #include "targets/stategrid_meter/relay_control_adapter.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 
 #include "nidavellir.h"
 #include "fr_645_report.h"

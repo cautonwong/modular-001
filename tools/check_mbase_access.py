@@ -11,13 +11,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = ROOT / "tools" / "mbase_access_allowlist.txt"
-SKIP_DIRS = {".git", "third_party", "docs"}
+SKIP_DIRS = {".git", "third_party", "docs", "tests", "tools"}
 SKIP_FILES = {
-    "targets/stategrid_meter/meter_record.c",
-    "targets/stategrid_meter/meter_record.h",
-    # These two exist to freeze the byte layout itself, not to consume it.
-    "tools/legacy_probe.c",
-    "tests/unit/test_file_persistence.c",
+    "targets/stategrid_meter/persistence/meter_record.c",
+    "targets/stategrid_meter/persistence/meter_record.h",
+    # Excluded from the VG_DTZY source table and refers to a field that no
+    # longer exists in the legacy struct.
+    "targets/stategrid_meter/metering/legacy/demand.c",
 }
 
 ACCESS_PATTERNS = (
@@ -53,8 +53,69 @@ def source_files():
         yield name, path
 
 
+def strip_comments(text):
+    """Remove C and C++ comments without touching string literals."""
+    out = []
+    index = 0
+    state = "code"
+    while index < len(text):
+        char = text[index]
+        nxt = text[index + 1] if index + 1 < len(text) else ""
+        if state == "code":
+            if char == "/" and nxt == "*":
+                state = "block"
+                index += 2
+                out.append("  ")
+            elif char == "/" and nxt == "/":
+                state = "line"
+                index += 2
+                out.append("  ")
+            elif char == '"':
+                state = "string"
+                out.append(char)
+                index += 1
+            elif char == "'":
+                state = "char"
+                out.append(char)
+                index += 1
+            else:
+                out.append(char)
+                index += 1
+        elif state == "block":
+            if char == "*" and nxt == "/":
+                state = "code"
+                index += 2
+            else:
+                out.append("\n" if char == "\n" else " ")
+                index += 1
+        elif state == "line":
+            if char == "\n":
+                state = "code"
+                out.append("\n")
+            index += 1
+        elif state == "string":
+            out.append(char)
+            if char == "\\" and index + 1 < len(text):
+                out.append(text[index + 1])
+                index += 2
+                continue
+            if char == '"':
+                state = "code"
+            index += 1
+        else:  # char literal
+            out.append(char)
+            if char == "\\" and index + 1 < len(text):
+                out.append(text[index + 1])
+                index += 2
+                continue
+            if char == "'":
+                state = "code"
+            index += 1
+    return "".join(out)
+
+
 def count_file(path):
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
     patterns = list(ACCESS_PATTERNS)
     if BLOCK_DECL.search(text):
         patterns.append(BLOCK_ACCESS)

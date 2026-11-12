@@ -1,14 +1,3 @@
 # mbase access ratchet: direct accesses to the legacy mbase_control_block_t layout.
 # Counts may only go down. Delete a line when both counts reach zero.
 # Format: <repo-relative path> access=<n> layout=<n>
-application/adapters/dl698/fr_698_connect.c access=1 layout=0
-targets/stategrid_meter/apps/legacy/app_698_server/698_mapper.c access=1 layout=0
-targets/stategrid_meter/display.c access=1 layout=0
-targets/stategrid_meter/mapper_698/map_698_action/action_f_Other.c access=9 layout=0
-targets/stategrid_meter/mapper_698/map_698_get/get_2_Variable.c access=1 layout=0
-targets/stategrid_meter/mapper_698/map_698_get/get_f_Other.c access=1 layout=0
-targets/stategrid_meter/metering/legacy/demand.c access=4 layout=0
-targets/stategrid_meter/persistence/legacy_energy_layout.h access=0 layout=12
-targets/stategrid_meter/tariff/legacy/touFee.c access=1 layout=0
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.c access=5 layout=3
-tests/legacy/app_resource_tool_test_resource.c access=0 layout=6

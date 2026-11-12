@@ -1,5 +1,5 @@
 #include "targets/stategrid_meter/metering_energy_adapter.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 
 #include "nidavellir.h"
 

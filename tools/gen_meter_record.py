@@ -18,7 +18,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "targets" / "stategrid_meter" / "meter_record.h"
+OUTPUT = ROOT / "targets" / "stategrid_meter" / "persistence" / "meter_record.h"
 STRUCT = "mbase_control_block_t"
 INCLUDES = [
     "-I",

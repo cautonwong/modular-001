@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "gs_record.h"
 #include "domain/events/duration.h"
 #include "domain/events/rtc.h"

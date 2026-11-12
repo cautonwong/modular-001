@@ -14,7 +14,7 @@
 #include "targets/stategrid_meter/board/devices.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
-#include "targets/stategrid_meter/meter_record.h"
+#include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "time_link.h"
