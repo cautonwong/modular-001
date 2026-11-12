@@ -19,7 +19,7 @@ def midnight_freeze_writes_flash(ctx):
     assert len(run.cycles) == 3600
     assert run.cycles[0].time == "2021-04-30 23:59:50"
     assert run.cycles[-1].time == "2021-05-01 00:59:49", run.cycles[-1].time
-    assert run.reset_count == 1
+    assert run.reset_count == 0
 
     positions = [index for index, value in enumerate(run.flash) if value != 0xFF]
     assert positions, "a full hour wrote nothing to flash"

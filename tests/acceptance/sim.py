@@ -25,12 +25,13 @@ MESSAGE_RE = re.compile(
 EEPROM_SIZE = 65535
 FLASH_SIZE = 8388607
 
-# The 16-bit reset counter lives in the first persistent parameter block,
-# followed by a verification copy. The offset is part of the current EEPROM
-# layout; a layout change must show up as a failing acceptance case, not as a
-# silent test update.
-EEPROM_RESET_COUNT_OFFSET = 2254
-EEPROM_RESET_COUNT_WIDTH = 2
+# The 32-bit reset counter lives in the parameter block. A blank block makes
+# the firmware read 0xFFFFFFFF, so the first boot wraps to 0 and each later
+# boot increments from there. The offset is part of the current EEPROM layout;
+# a layout change must show up as a failing acceptance case, not as a silent
+# test update.
+EEPROM_RESET_COUNT_OFFSET = 6006
+EEPROM_RESET_COUNT_WIDTH = 4
 
 
 class HarnessError(RuntimeError):

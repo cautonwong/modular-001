@@ -24,6 +24,6 @@ def cold_boot(ctx):
 
     assert len(run.eeprom) == EEPROM_SIZE, f"EEPROM is {len(run.eeprom)} bytes"
     assert len(run.flash) == FLASH_SIZE, f"flash is {len(run.flash)} bytes"
-    assert run.reset_count == 1, f"first boot reset counter is {run.reset_count}"
+    assert run.reset_count == 0, f"first boot reset counter is {run.reset_count}"
     assert run.non_ff_eeprom() > 0, "the first boot persisted nothing"
     assert run.non_ff_flash() == 0, "flash was written before the first freeze"

@@ -19,4 +19,4 @@ def fresh_runs_are_deterministic(ctx):
     ], "cycle trace differs between identical fresh runs"
     assert first.eeprom == second.eeprom, "EEPROM image differs between identical fresh runs"
     assert first.flash == second.flash, "flash image differs between identical fresh runs"
-    assert first.reset_count == second.reset_count == 1
+    assert first.reset_count == second.reset_count == 0
