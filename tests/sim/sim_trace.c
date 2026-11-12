@@ -10,6 +10,7 @@
 
 sim_config_t g_sim = {
     .cycles = 10,
+    .arena_size = 24u * 1024u,
     .eeprom_path = "backupfiles/firmware_eeprom.bin",
     .flash_path = "backupfiles/firmware_flash.bin",
     .trace_path = NULL,

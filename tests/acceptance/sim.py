@@ -132,6 +132,7 @@ class SimContext:
         seed_flash: bytes | None = None,
         scenario: str | None = None,
         start_time: str | None = None,
+        extra_args: tuple[str, ...] = (),
     ) -> SimRun:
         result = self.harness.run(
             self.case_dir,
@@ -141,6 +142,7 @@ class SimContext:
             seed_flash=seed_flash,
             scenario=scenario,
             start_time=start_time,
+            extra_args=extra_args,
         )
         self.runs.append(result)
         return result
@@ -163,6 +165,7 @@ class SimHarness:
         seed_flash: bytes | None,
         scenario: str | None = None,
         start_time: str | None = None,
+        extra_args: tuple[str, ...] = (),
     ) -> SimRun:
         if not self.binary.is_file():
             raise HarnessError(
@@ -219,6 +222,7 @@ class SimHarness:
             command.extend(["--scenario", str(scenario_path)])
         if start_time is not None:
             command.extend(["--start-time", start_time])
+        command.extend(extra_args)
         if verbose:
             command.append("--verbose")
 

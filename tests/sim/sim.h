@@ -10,6 +10,7 @@ struct message_t;
 
 typedef struct {
     unsigned cycles;
+    unsigned arena_size;
     const char *eeprom_path;
     const char *flash_path;
     const char *trace_path;

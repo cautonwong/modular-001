@@ -111,7 +111,7 @@ static void usage(const char *program)
            "[--trace PATH] [--scenario PATH] [--start-time "
            "'YYYY-MM-DD HH:MM:SS'] [--uart-tx PATH] [--uart-tx-hex PATH] "
            "[--relay-log PATH] [--backlight-log PATH] [--lcd-log PATH] "
-           "[--verbose]\n",
+           "[--arena-size BYTES] [--verbose]\n",
            program);
 }
 
@@ -167,6 +167,12 @@ static int parse_args(int argc, char **argv)
             g_sim.backlight_log_path = argv[++i];
         } else if (strcmp(argv[i], "--lcd-log") == 0 && i + 1 < argc) {
             g_sim.lcd_log_path = argv[++i];
+        } else if (strcmp(argv[i], "--arena-size") == 0 && i + 1 < argc) {
+            g_sim.arena_size = (unsigned)strtoul(argv[++i], NULL, 0);
+            if (g_sim.arena_size == 0) {
+                fprintf(stderr, "firmware_sim: --arena-size must be positive\n");
+                return -1;
+            }
         } else if (strcmp(argv[i], "--verbose") == 0) {
             g_sim.verbose = 1;
         } else if (strcmp(argv[i], "--help") == 0) {
@@ -222,9 +228,9 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    arena = sim_arena_map(SIM_ARENA_SIZE);
+    arena = sim_arena_map(g_sim.arena_size);
     if (arena == NULL) {
-        fprintf(stderr, "firmware_sim: cannot map the 24 KiB low arena\n");
+        fprintf(stderr, "firmware_sim: cannot map the low arena\n");
         sim_devices_close();
         sim_script_close();
         sim_trace_close();
@@ -232,11 +238,11 @@ int main(int argc, char **argv)
     }
 
     instance = create_instance(RES_DEV_RAM, (uint32_t)(uintptr_t)arena,
-                               SIM_ARENA_SIZE, SIM_RESOURCE_BLOCK_SIZE,
+                               g_sim.arena_size, SIM_RESOURCE_BLOCK_SIZE,
                                resource_block_name);
     if (instance == NULL) {
         fprintf(stderr, "firmware_sim: create_instance failed\n");
-        sim_arena_unmap(arena, SIM_ARENA_SIZE);
+        sim_arena_unmap(arena, g_sim.arena_size);
         sim_devices_close();
         sim_script_close();
         sim_trace_close();
@@ -272,10 +278,14 @@ int main(int argc, char **argv)
 
     int ret = baremetal_instance_entry_main(instance, 0, NULL);
 
-    sim_trace_printf("[sim] done cycles=%u", g_sim.cycles);
+    if (ret != 0) {
+        sim_trace_printf("[sim] init failed ret=%d", ret);
+    } else {
+        sim_trace_printf("[sim] done cycles=%u", g_sim.cycles);
+    }
     sim_devices_close();
     sim_script_close();
     sim_trace_close();
-    sim_arena_unmap(arena, SIM_ARENA_SIZE);
+    sim_arena_unmap(arena, g_sim.arena_size);
     return ret;
 }
