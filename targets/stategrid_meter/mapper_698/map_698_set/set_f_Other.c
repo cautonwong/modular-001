@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "fr_698.h"
 #include "cpu_surport.h"
 #include "application/apps/display_applications.h"
@@ -135,7 +136,7 @@ int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ct
 #if 0
                 mbase_cb->SafeEn = *p++;
                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                offsetof(struct mbase_control_block_t, SafeEn) + 1);
+                nd_mbase_offset_SafeEn() + 1);
                 nd_set_offset(instance, s_index, p, 1);
 #endif                
                 return (p-buf);
@@ -225,8 +226,8 @@ int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ct
                                     mbase_cb->lcd_keydis_list_maxnum = 99;
                                 
                                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                                offsetof(struct mbase_control_block_t, lcd_autodis_list_num));
-                                len = offsetof(struct mbase_control_block_t, Baut_rs485) - offsetof(struct mbase_control_block_t, lcd_keydis_keep_sec);
+                                nd_mbase_offset_lcd_autodis_list_num());
+                                len = nd_mbase_offset_Baut_rs485() - nd_mbase_offset_lcd_keydis_keep_sec();
                                 nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_autodis_list_num, len);
                                 return (p-buf);
                                 break;*/
@@ -240,14 +241,14 @@ int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ct
                                 {
                                     mbase_cb->lcd_autodis_list_num = *p++;
                                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                                                offsetof(struct mbase_control_block_t, lcd_autodis_list_num));
+                                                nd_mbase_offset_lcd_autodis_list_num());
                                     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_autodis_list_num, 1);
                                 }
                                 else
                                 {
                                     mbase_cb->lcd_keydis_list_num = *p++;
                                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                                                offsetof(struct mbase_control_block_t, lcd_keydis_list_num));
+                                                nd_mbase_offset_lcd_keydis_list_num());
                                     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_keydis_list_num, 1);
                                 }
                                 return (p-buf);
@@ -268,14 +269,14 @@ int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ct
                                 if((displayid < 5) || (displayid > 20))   return -DAR_BUFFER_OVERFLOW;
                                 mem_swap_cpy((unsigned char*)&mbase_cb->lcd_autodis_keep_sec, p, 2);
                                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                                            offsetof(struct mbase_control_block_t, lcd_autodis_keep_sec));
+                                            nd_mbase_offset_lcd_autodis_keep_sec());
                                 nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_autodis_keep_sec, 2);
                             }
                             else
                             {
                                 mem_swap_cpy((unsigned char*)&mbase_cb->lcd_keydis_keep_sec, p, 2);
                                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                                            offsetof(struct mbase_control_block_t, lcd_keydis_keep_sec));
+                                            nd_mbase_offset_lcd_keydis_keep_sec());
                                 nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_keydis_keep_sec, 2);
                             }
                             p = p + 2;
@@ -313,7 +314,7 @@ int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ct
                     }
 
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                    offsetof(struct mbase_control_block_t, factor_mode));
+                    nd_mbase_offset_factor_mode());
                     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->factor_mode, sizeof(mbase_cb->factor_mode));
                 }
                 return (p-buf);

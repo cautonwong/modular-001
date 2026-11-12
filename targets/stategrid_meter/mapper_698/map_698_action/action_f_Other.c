@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "fr_698.h"
 #include "application/apps/display_applications.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -588,7 +589,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         }
                         ndv_memcopy(mbase_cb->meterNo, &buffer[5+ tmp_len - 6], 6);  
                         addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, meterNo));
+                        nd_mbase_offset_meterNo());
                         nd_set_offset(instance, addr, mbase_cb->meterNo, 6);     
                     }
                     break;
@@ -611,7 +612,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         mbase_cb->ct = (uint32_t)keybuf[0] * 10000 + (uint32_t)keybuf[1] * 100 + keybuf[2];
                             
                         addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, ct));
+                        nd_mbase_offset_ct());
                         nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->ct, 4);  
                         */
                     }
@@ -626,7 +627,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         mbase_cb->pt = (uint32_t)keybuf[0] * 10000 + (uint32_t)keybuf[1] * 100 + keybuf[2];
                             
                         addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, pt));
+                        nd_mbase_offset_pt());
                         nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->pt, 4);    
                         */
                     }
@@ -640,7 +641,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         mbase_cb->alarm_threshold1 = (uint32_t)keybuf[0] * 1000000 + (uint32_t)keybuf[1] * 10000 + (uint32_t)keybuf * 100 + keybuf[3];
                     
                         addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static2_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, alarm_threshold1)) -  offsetof(struct mbase_control_block_t, static2_section_start);
+                        nd_mbase_offset_alarm_threshold1()) -  nd_mbase_offset_static2_section_start();
                         nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->alarm_threshold1, 4);   
 
 
@@ -648,7 +649,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         mbase_cb->alarm_threshold2 = (uint32_t)keybuf[0] * 1000000 + (uint32_t)keybuf[1] * 10000 + (uint32_t)keybuf * 100 + keybuf[3];
 
                         addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static2_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, alarm_threshold2)) -  offsetof(struct mbase_control_block_t, static2_section_start);
+                        nd_mbase_offset_alarm_threshold2()) -  nd_mbase_offset_static2_section_start();
                         nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->alarm_threshold2, 4);   
 
                     }
@@ -977,7 +978,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                     mbase_cb->baud_chg = 0x01;
                     
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                    offsetof(struct mbase_control_block_t, Baut_rs485));
+                    nd_mbase_offset_Baut_rs485());
                     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Baut_rs485, 1);
                 }
                 
@@ -1083,7 +1084,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         mbase_cb->baud_chg = 0x02;
                         
                         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, Baut_plc));
+                        nd_mbase_offset_Baut_plc());
                         nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Baut_plc, 1);
                     }
                 }

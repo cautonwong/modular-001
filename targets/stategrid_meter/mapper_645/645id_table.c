@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "645id_table.h"
 #include "port.h"
 #include "utils.h"
@@ -679,7 +680,7 @@ static uint8_t dl645wt_meteraddr(struct instance_t* instance, uint32_t addr, uin
     memcpy(mbase_cb->tsa, prx, 6);
     
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-            offsetof(struct mbase_control_block_t, tsa));
+            nd_mbase_offset_tsa());
     nd_set_offset(instance, s_index, mbase_cb->tsa, 6); 
     
     return 0;
@@ -784,38 +785,38 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
         case 0x04000301:    //轮显屏数
             mbase_cb->lcd_autodis_list_num = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, lcd_autodis_list_num));
+                        nd_mbase_offset_lcd_autodis_list_num());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_autodis_list_num, 1);
             break;
         case 0x04000302:    //轮显每屏时间
             memcpy((uint8_t*)&temp, databuf, 2);
             mbase_cb->lcd_autodis_keep_sec = word_bcd_to_hex(temp);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, lcd_autodis_keep_sec));
+                        nd_mbase_offset_lcd_autodis_keep_sec());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_autodis_keep_sec, 2);
             break;
         case 0x04000303:    //电能小数位数
             mbase_cb->energy_point = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, energy_point));
+                        nd_mbase_offset_energy_point());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->energy_point, 1);
             break;
         case 0x04000304:    //功率小数尾数
             mbase_cb->power_point = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, power_point));
+                        nd_mbase_offset_power_point());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->power_point, 1);
             break;
         case 0x04000305:    //按显屏数
             mbase_cb->lcd_keydis_list_num = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, lcd_keydis_list_num));
+                        nd_mbase_offset_lcd_keydis_list_num());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_keydis_list_num, 1);
             break;
         case 0x04000308:    //全显时间
             mbase_cb->lcd_poweron_all_dis_time = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time));
+                        nd_mbase_offset_lcd_poweron_all_dis_time());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_poweron_all_dis_time, 1);
             break;
         case 0x04000701:    //紅外波特率設置無效
@@ -843,7 +844,7 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
                     break;
             }
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, Baut_plc));
+                        nd_mbase_offset_Baut_plc());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Baut_plc, 1);
             mbase_cb->baud_chg = 0x02;  //更新串口波特率  
             break;
@@ -870,7 +871,7 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
                     break;
             }
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, Baut_rs485));
+                        nd_mbase_offset_Baut_rs485());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Baut_rs485, 1);
             mbase_cb->baud_chg = 0x01;  //更新串口波特率
             break;
@@ -878,7 +879,7 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
             ndv_memcopy(mbase_cb->report_mode_645, databuf, sizeof(mbase_cb->report_mode_645));
             //保存 645上报模式字
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-            offsetof(struct mbase_control_block_t, report_mode_645));
+            nd_mbase_offset_report_mode_645());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->report_mode_645, sizeof(mbase_cb->report_mode_645));
 
             report_mode_set_from_645(instance, databuf);
@@ -888,13 +889,13 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
             temp = word_bcd_to_hex(dt);
             mbase_cb->OverCurrent_threshold = temp*1000;
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, OverCurrent_threshold));
+                        nd_mbase_offset_OverCurrent_threshold());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->OverCurrent_threshold, 4);
             break;
         case 0x04090802:    //过流事件阈值
             mbase_cb->OverCurrent_duration_para = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, OverCurrent_duration_para));
+                        nd_mbase_offset_OverCurrent_duration_para());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->OverCurrent_duration_para, 1);
             break;
             
@@ -902,7 +903,7 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
             memcpy((uint8_t*)&temp, databuf, 2);
             mbase_cb->lcd_keydis_keep_sec = word_bcd_to_hex(temp);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, lcd_keydis_keep_sec));
+                        nd_mbase_offset_lcd_keydis_keep_sec());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_keydis_keep_sec, 2);
             break;
         case 0xA8F00002:    //背光报警配置字
@@ -919,13 +920,13 @@ static uint8_t dl645wt_ram(struct instance_t* instance, uint32_t addr, uint8_t *
         case 0xA8F00051://掉电主动上报的阈值时间(秒)hex  0x0E10
             memcpy(&mbase_cb->active_report_sec_limit, databuf, 2);                
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, active_report_sec_limit));
+                        nd_mbase_offset_active_report_sec_limit());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_report_sec_limit, 2);//存储至EE  
             break;  
         case 0xA8F00052://工频防潜开关
             mbase_cb->no_filt = *databuf;
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, no_filt));
+                        nd_mbase_offset_no_filt());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->no_filt, 1);//存储至EE  
             break;
         case 0xA8F00055: //电能定量保存阈值hex       --0.01kwh  
@@ -1000,7 +1001,7 @@ static uint8_t dl645wt_runbyte(struct instance_t* instance, uint32_t addr, uint8
         mbase_cb->relay_ctl_mode = 1;
 
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, relay_ctl_mode));
+    nd_mbase_offset_relay_ctl_mode());
     nd_set_offset(instance, s_index, &mbase_cb->relay_ctl_mode, sizeof(mbase_cb->relay_ctl_mode));  
 
     
@@ -1010,7 +1011,7 @@ static uint8_t dl645wt_runbyte(struct instance_t* instance, uint32_t addr, uint8
         mbase_cb->lcd_12_mean = 0;
 
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, lcd_12_mean));
+    nd_mbase_offset_lcd_12_mean());
     nd_set_offset(instance, s_index, &mbase_cb->lcd_12_mean, sizeof(mbase_cb->lcd_12_mean));  
 
    
@@ -1046,7 +1047,7 @@ static uint8_t dl645wt_hex_string(struct instance_t* instance, uint32_t addr, ui
 
             mbase_cb->active_energy_cal_word = word;
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, active_energy_cal_word));
+                        nd_mbase_offset_active_energy_cal_word());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_energy_cal_word, 1);
 
             record_event_no_mesg_pro(instance, NULL, ActCombWrS, NULL, 1);// 

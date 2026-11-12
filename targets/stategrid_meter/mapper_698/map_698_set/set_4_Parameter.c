@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "fr_698.h"
 #include "port.h"
 #include "gs_record.h"
@@ -609,7 +610,7 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
                         p++;
                         mem_swap_cpy((uint8_t*)&mbase_cb->Limit_T_Min, p, 2);
                         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, Limit_T_Min));
+                        nd_mbase_offset_Limit_T_Min());
                         nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Limit_T_Min, 2);
                         p = p + 2;
                     }
@@ -618,7 +619,7 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
                         p++;
                         mem_swap_cpy((uint8_t*)&mbase_cb->Limit_T_Max, p, 2);
                         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, Limit_T_Max));
+                        nd_mbase_offset_Limit_T_Max());
                         nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Limit_T_Max, 2);
                         p = p + 2;
                     }
@@ -655,7 +656,7 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
                 {
                     mem_swap_cpy(mbase_cb->tsa, buffer, 6);
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                    offsetof(struct mbase_control_block_t, tsa));
+                    nd_mbase_offset_tsa());
                     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->tsa, 6);
                 }
                 else
@@ -735,8 +736,8 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
                     }
                     
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                    offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time));
-                    uint16_t s_len = offsetof(struct mbase_control_block_t, lcd_autodis_list_num) - offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time);
+                    nd_mbase_offset_lcd_poweron_all_dis_time());
+                    uint16_t s_len = nd_mbase_offset_lcd_autodis_list_num() - nd_mbase_offset_lcd_poweron_all_dis_time();
                     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->lcd_poweron_all_dis_time, s_len);
                     
                     return (p-buf);
@@ -761,7 +762,7 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
                     mem_swap_cpy((uint8_t*)idbuf[index-1], p, lens[index-1]);
                     
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                    offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time) + offset[index-1]);
+                    nd_mbase_offset_lcd_poweron_all_dis_time() + offset[index-1]);
                     nd_set_offset(instance, s_index, (uint8_t*)idbuf[index-1], lens[index-1]);
                     
                     p = p + lens[index-1];
@@ -1149,7 +1150,7 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
             mbase_cb->active_energy_cal_word = *(p+2);
             
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, active_energy_cal_word));
+                        nd_mbase_offset_active_energy_cal_word());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_energy_cal_word, 1);
             
             record_event_no_mesg_pro(instance, NULL, ActCombWrS, NULL, 1);// 

@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
 #include "ndvh_rn8209.h"
@@ -785,7 +786,7 @@ signed char Comm_Write(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx
         if(Err_Byte == 0)
         {
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        offsetof(struct mbase_control_block_t, factor_mode));
+                        nd_mbase_offset_factor_mode());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->factor_mode, 1);//存储至EE
             return 0;
         }

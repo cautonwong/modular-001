@@ -1,4 +1,5 @@
 #include "infra/security/esam/esam_status.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"
 #include "infra/kernel/resource_blocks.h"
@@ -69,7 +70,7 @@ int nd_esam_status_meter_no_update(struct instance_t *instance,
     }
     addr = ((uint32_t)(RES_DEV_EEPROM << 24)
             + ((uint32_t)mbase_block_static_eprom << 16)
-            + offsetof(struct mbase_control_block_t, meterNo));
+            + nd_mbase_offset_meterNo());
     nd_set_offset(instance, addr, block->meterNo, 6);
     return 1;
 }

@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "application/ports/resource_access.h"
 #include "type_def.h"
 #include "domain/common/status.h"
@@ -161,7 +162,7 @@ int16_t Check_para_Pro(struct instance_t* instance)
     struct mbase_control_block_t* mbase_cb;
     uint32_t check_sum[2] = {0,};
     uint32_t addr = 0x00,s_index;
-    size_t mbase_block_static_size = offsetof(struct mbase_control_block_t, static_section_end) - offsetof(struct mbase_control_block_t, static_section_start) + 1;
+    size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
     
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     

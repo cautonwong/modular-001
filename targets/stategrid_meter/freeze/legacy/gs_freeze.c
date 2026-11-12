@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "application/ports/resource_access.h"
 #include "gs_record.h"
 #include "fr_698.h"
@@ -321,7 +322,7 @@ int rollback_sequence(struct instance_t* instance, uint32_t oad,  uint16_t rollb
         mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq] = sequence;
 
         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-        offsetof(struct mbase_control_block_t, minute_freeze_seq[0])) + ((SeqId - MinuteFreeze1_seq) * 4) -  offsetof(struct mbase_control_block_t, persistent_section_start);
+        nd_mbase_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mbase_offset_persistent_section_start();
         nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq], 4);
     }
     else
@@ -386,7 +387,7 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
             mbase_cb->record_rollback_flag = 0x5A;
             
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            offsetof(struct mbase_control_block_t, record_rollback_flag)) -  offsetof(struct mbase_control_block_t, persistent_section_start);
+            nd_mbase_offset_record_rollback_flag()) -  nd_mbase_offset_persistent_section_start();
             nd_set_offset(instance, addr, (uint8_t*)&mbase_cb->record_rollback_flag, sizeof(mbase_cb->record_rollback_flag));
         }
         
@@ -419,7 +420,7 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
             mbase_cb->record_rollback_flag = 0;
             
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            offsetof(struct mbase_control_block_t, record_rollback_flag)) -  offsetof(struct mbase_control_block_t, persistent_section_start);
+            nd_mbase_offset_record_rollback_flag()) -  nd_mbase_offset_persistent_section_start();
             nd_set_offset(instance, addr, (uint8_t*)&mbase_cb->record_rollback_flag, sizeof(mbase_cb->record_rollback_flag));
         }
     }

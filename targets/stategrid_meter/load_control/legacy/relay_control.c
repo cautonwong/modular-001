@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "domain/load_control/relay_control_port.h"
 #include "domain/load_control/legacy/load_control_applications.h"
 #include "infra/kernel/resource_blocks.h"
@@ -13,8 +14,8 @@ void save_relay_state(struct instance_t* instance)
     uint32_t s_addr = 0, len = 0;
 
     s_addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-    offsetof(struct mbase_control_block_t, cmd)  -  offsetof(struct mbase_control_block_t, persistent_section_start));
-    len = offsetof(struct mbase_control_block_t, sta) - offsetof(struct mbase_control_block_t, cmd) + sizeof(mbase_cb->sta);
+    nd_mbase_offset_cmd()  -  nd_mbase_offset_persistent_section_start());
+    len = nd_mbase_offset_sta() - nd_mbase_offset_cmd() + sizeof(mbase_cb->sta);
     nd_set_offset(instance, s_addr, (uint8_t*)&mbase_cb->cmd, len);
 }
 

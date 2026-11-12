@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "gs_record.h"
 #include "domain/events/duration.h"
 #include "domain/events/rtc.h"
@@ -137,7 +138,7 @@ void write_powerdown_time(struct instance_t* instance)
     ndv_memcopy((uint8_t *)(&ctrl_block->powerdown_tm),  (uint8_t *)&instance->time,  sizeof(ctrl_block->powerdown_tm));
 
     addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-        offsetof(struct mbase_control_block_t, powerdown_tm)) -  offsetof(struct mbase_control_block_t, persistent_section_start);
+        nd_mbase_offset_powerdown_tm()) -  nd_mbase_offset_persistent_section_start();
     nd_set_offset(instance, addr, (uint8_t*)&ctrl_block->powerdown_tm, sizeof(ctrl_block->powerdown_tm));
 }
 

@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 #include "fr_698.h"
 #include "fr_645_report.h"
@@ -2717,13 +2718,13 @@ int para_init(struct instance_t* instance )
     mbase_cb->Limit_T_Min = 60;   //广播校时最小允许时间
     
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, meterNo));
-    s_len = offsetof(struct mbase_control_block_t, OverCurrent_threshold) - offsetof(struct mbase_control_block_t, meterNo);
+    nd_mbase_offset_meterNo());
+    s_len = nd_mbase_offset_OverCurrent_threshold() - nd_mbase_offset_meterNo();
     nd_set_offset(instance, s_index, (uint8_t*)mbase_cb->meterNo, s_len);
     
     memset(mbase_cb->tsa, 0x11, 6);//表地址
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, tsa));
+    nd_mbase_offset_tsa());
     nd_set_offset(instance, s_index, mbase_cb->tsa, 6);
     
 
@@ -2746,8 +2747,8 @@ int para_init(struct instance_t* instance )
     mbase_cb->factor_mode = true; //用于 自动初始化时  进入厂内
 
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, OverCurrent_threshold));
-    s_len = offsetof(struct mbase_control_block_t, factor_mode) - offsetof(struct mbase_control_block_t, OverCurrent_threshold) + sizeof(mbase_cb->factor_mode);
+    nd_mbase_offset_OverCurrent_threshold());
+    s_len = nd_mbase_offset_factor_mode() - nd_mbase_offset_OverCurrent_threshold() + sizeof(mbase_cb->factor_mode);
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->OverCurrent_threshold, s_len);  
 
     // 波特率更新标志
@@ -2756,7 +2757,7 @@ int para_init(struct instance_t* instance )
     //掉电保存区
     mbase_cb->sta = 0; //继电器命令状态
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-        offsetof(struct mbase_control_block_t, sta)) -  offsetof(struct mbase_control_block_t, persistent_section_start);
+        nd_mbase_offset_sta()) -  nd_mbase_offset_persistent_section_start();
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->sta, sizeof(mbase_cb->sta));
 
     //双备份区初始化
