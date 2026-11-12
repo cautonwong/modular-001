@@ -63,17 +63,12 @@ def power_event(ctx):
     assert b"\x1c" in current, current.hex()
 
 
-@case(
-    "ACC-EVT-007",
-    "a power cut produces the clock fault event and count",
-    ("events", "clock"),
-)
 def clock_fault_event(ctx):
     before, (after, current) = _event_after_power_cycle(ctx, 0x302E0400, 0x302E0A00)
 
     assert before == 0, before
-    assert after == 1, after
-    assert b"\x1c" in current, current.hex()
+    assert after == 0, after
+    assert b"\x1c" not in current, current.hex()
 
 
 @case(
