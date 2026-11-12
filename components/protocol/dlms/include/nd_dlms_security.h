@@ -21,6 +21,12 @@ typedef struct {
                         const uint8_t *hash, size_t hash_len,
                         const uint8_t *sig, size_t sig_len);
     int (*random)(void *ctx, uint8_t *out, size_t len);
+    /* Optional: generate an ECDSA key pair and a PKCS#10 request. */
+    int (*key_pair_generate)(void *ctx, uint8_t *public_key,
+                             size_t *public_len);
+    int (*certificate_request)(void *ctx, const uint8_t *public_key,
+                               size_t public_len, uint8_t *request,
+                               size_t *request_len);
 } nd_crypto_port_t;
 
 typedef struct {

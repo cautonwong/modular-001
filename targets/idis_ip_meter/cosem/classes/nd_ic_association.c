@@ -444,7 +444,8 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
 }
 
 static int security_action(nd_security_state_t *state, uint8_t method_id,
-                           nd_axdr_reader_t *in, nd_axdr_writer_t *out)
+                           nd_axdr_reader_t *in, nd_axdr_writer_t *out,
+                           const nd_crypto_port_t *crypto)
 {
     uint32_t value = 0;
     if (method_id == 1) { /* security_activate */
@@ -472,8 +473,33 @@ static int security_action(nd_security_state_t *state, uint8_t method_id,
         state->key_len[slot] = 16;
         return ND_OK;
     }
-    if (method_id == 4 || method_id == 5) {
-        return ND_ERR_OPERATION_NOT_POSSIBLE; /* needs a crypto port */
+    if (method_id == 4) { /* generate_key_pair */
+        uint8_t public_key[64];
+        size_t public_len = sizeof(public_key);
+        if (crypto == NULL || crypto->key_pair_generate == NULL
+            || crypto->key_pair_generate(crypto->ctx, public_key,
+                                         &public_len) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        return ND_OK;
+    }
+    if (method_id == 5) { /* generate_certificate_request */
+        uint8_t public_key[64];
+        size_t public_len = sizeof(public_key);
+        uint8_t request[128];
+        size_t request_len = sizeof(request);
+        if (crypto == NULL || crypto->certificate_request == NULL
+            || crypto->certificate_request(crypto->ctx, public_key,
+                                           public_len, request,
+                                           &request_len) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        if (out != NULL) {
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, (uint16_t)request_len);
+            nd_axdr_put_octets(out, request, request_len);
+        }
+        return ND_OK;
     }
     if (method_id == 6) { /* import_certificate */
         return read_octets(in, state->cert, sizeof(state->cert),
@@ -515,10 +541,12 @@ int nd_ic_association_action(void *ctx, uint8_t client_sap,
         return method_id == 1 ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     if (nd_obis_eq(ln, &ND_OBIS_SECURITY_SETUP)) {
-        return security_action(&state->security, method_id, in, out);
+        return security_action(&state->security, method_id, in, out,
+                               state->crypto);
     }
     if (nd_obis_eq(ln, &ND_OBIS_SECURITY_SETUP_CONSUMER)) {
-        return security_action(&state->consumer, method_id, in, out);
+        return security_action(&state->consumer, method_id, in, out,
+                               state->crypto);
     }
     return ND_ERR_OBJECT_UNDEFINED;
 }
