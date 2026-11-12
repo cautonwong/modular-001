@@ -2,5 +2,7 @@ name: platform.stategrid_board
 version: 0.1.0
 layer: product
 paths: [targets/stategrid_meter/board]
+# Owned but not in the VG_DTZY firmware source table.
+exclude: [targets/stategrid_meter/board/eeprom_win.c, targets/stategrid_meter/board/esam698.c, targets/stategrid_meter/board/esam698_old.c]
 dependencies: []
 legacy: true

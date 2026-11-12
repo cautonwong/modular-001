@@ -277,6 +277,7 @@ infra 实现这些端口。target 在组合根里注入。
 114. 协议端口收口：新增 `application/ports/fifo_channel.h`，把 `nd_fifo_channel_t` 和 FIFO 通道接口从 infra 头移到消费者端口；`infra/channel/fifo_channel.h` 只转引端口。dl645/dl698/dlms 改 include `application/ports/fifo.h` 和 `fifo_channel.h`。`check_components.py` 删除 legacy 的层方向豁免，52 个组件全部检查 include 依赖和层方向，0 违规。
 115. 产品清单驱动固件链接：`meter_electricity_single_phase_cn` 选择 39 个组件，覆盖 EWP 的全部 205 个源文件；`tools/check-firmware-link.py --product` 先按组件归属过滤 EWP 源表，任何未选中的源文件都会失败。CI 用该产品名链接，207 个对象（含启动和桩）通过。
 116. 持久化探针进 CI：新增 `tools/check-persistence.sh`，编译并运行 `tools/legacy_probe.c`，断言结构体大小 1368、`persistent_section_start` 849、`active_p` 852、`active_n` 904。`tools/ci.sh` 已调用。
+117. 产品源清单锁定 IAR 源表：`product_manifest.component_sources` 只输出 `.c`，并修复 `exclude` 对显式文件路径不生效的问题；13 个组件清单补记 55 个未参与 VG_DTZY 构建的 owned 源文件（Windows 驱动、RTOS 内核、legacy 应用/需量/月结、测试用例等）。`check-firmware-link.py --product` 改为按 product.yaml 闭包编译源文件，并要求闭包与 `.ewp` 源表双向一致，只在一侧出现的源文件直接失败。CI 全绿：205 个源文件加启动和桩共 207 个对象，`nm -u=0`。
 
 ## 7. 未完成与下一步
 
@@ -288,7 +289,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。后续按 `docs/ROADMAP.md`：真机回归、产品源清单替代 IAR 源表、legacy 层方向收口、698 客户端消费者接入。
+7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。产品源清单已成为固件链接输入并与 `.ewp` 双向锁定；后续按 `docs/ROADMAP.md`：真机回归、由清单生成 IAR 工程或组合根、legacy 容器收口、698 客户端消费者接入。
 
 ## 8. 已知问题与风险
 

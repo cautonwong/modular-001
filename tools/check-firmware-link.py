@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link the IAR source list into a final GNU ELF using the V85XXP map."""
+"""Link a product source list into a final GNU ELF using the V85XXP map."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_components
 import legacy_baseline as baseline
 import product_manifest
 
@@ -36,18 +35,25 @@ def main() -> int:
     parser.add_argument("--product")
     args = parser.parse_args()
 
-    selected = None
+    product_sources = None
     if args.product:
         product_file = ROOT / "products" / args.product / "product.yaml"
         if not product_file.exists():
             print(f"unknown product: {args.product}")
             return 1
-        ordered, errors = product_manifest.closure(
-            product_file, product_manifest.component_index())
+        index = product_manifest.component_index()
+        ordered, errors = product_manifest.closure(product_file, index)
         if errors:
             print("\n".join(errors))
             return 1
-        selected = set(ordered)
+        product_sources = []
+        seen = set()
+        for name in ordered:
+            for source in product_manifest.component_sources(index[name]):
+                key = os.path.normpath(str(source))
+                if key not in seen:
+                    seen.add(key)
+                    product_sources.append(key)
 
     import xml.etree.ElementTree as ET
 
@@ -58,33 +64,23 @@ def main() -> int:
     defines = baseline.collect_option(configuration, "CCDefines")
     sources = baseline.collect_sources(tree)
 
-    owners = []
-    for component in check_components.discover():
-        for owned in component.get("paths", []):
-            owners.append((os.path.join(check_components.ROOT, owned), component))
-
-    def owner_of(source):
-        match = None
-        for owned, component in owners:
-            if source == owned or source.startswith(owned + os.sep):
-                if match is None or len(owned) > len(match[0]):
-                    match = (owned, component)
-        return match[1].get("name") if match else None
-
-    if selected is not None:
-        skipped = []
-        kept = []
-        for source in sources:
-            if owner_of(source) in selected:
-                kept.append(source)
-            else:
-                skipped.append(os.path.relpath(source, ROOT))
-        if skipped:
-            print(f"product {args.product} does not select {len(skipped)} sources:")
-            for rel in skipped[:20]:
-                print("  " + rel)
+    if product_sources is not None:
+        ewp_sources = {os.path.normpath(source) for source in sources}
+        missing = sorted(set(product_sources) - ewp_sources)
+        extra = sorted(ewp_sources - set(product_sources))
+        if missing or extra:
+            if missing:
+                print(f"product {args.product} sources missing from the IAR project:")
+                for source in missing:
+                    print("  " + os.path.relpath(source, ROOT))
+            if extra:
+                print(f"IAR project sources outside product {args.product}:")
+                for source in extra:
+                    print("  " + os.path.relpath(source, ROOT))
+            print("the product source list and the .ewp must match; "
+                  "update the manifest or the IAR project")
             return 1
-        sources = kept
+        sources = product_sources
 
     flags = [
         "-std=gnu11",

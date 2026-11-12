@@ -95,10 +95,11 @@
 ### P2.1 产品清单驱动构建（固件链接已接入）
 
 - `check_components.py` 校验产品选择的组件依赖闭包，五个产品清单已补齐。
-- `tools/product_manifest.py` 按 product.yaml 解析闭包并生成确定性的 CMake 源清单。
+- `tools/product_manifest.py` 按 product.yaml 解析闭包并生成确定性的 CMake 源清单（只收 `.c`）。
 - 宿主构建的 `products_check` 目标每次校验产品清单。
-- 固件链接使用 `--product meter_electricity_single_phase_cn`，按组件归属过滤 EWP 源表；39 个组件覆盖全部 205 个源文件。
-- 尚未完成：IAR 工程本身仍以 `.ewp` 为准，组合根仍手写。
+- 固件链接使用 `--product meter_electricity_single_phase_cn`：源清单来自 product.yaml 闭包，`check-firmware-link.py` 要求它与 `.ewp` 源表双向完全一致，只在一侧出现的源文件直接失败。
+- 未参与构建的 owned 源文件通过组件的 `exclude` 显式记录；39 个组件共 205 个 `.c` 与 EWP 完全一致。
+- 尚未完成：IAR 工程本身仍手写，清单不生成 `.ewp`；组合根仍手写。
 
 ### P2.2 拆掉兜底组件（检查完成，容器缩小待续）
 
@@ -141,7 +142,7 @@
 ### P3.4 固件链接（链接完成，硬件未验证）
 
 - 增加 GNU 链接脚本、复位向量启动文件和 `__CALL`/CSTACK 链接桩。
-- `tools/check-firmware-link.py` 按 EWP 源表链接出 V85XXP 256K flash / 32K RAM 的最终 ELF，`nm -u` 为 0。
+- `tools/check-firmware-link.py` 用产品源清单（并与 EWP 源表双向锁定）链接出 V85XXP 256K flash / 32K RAM 的最终 ELF，`nm -u` 为 0。
 - 尚未完成：启动文件只有复位向量和默认异常处理，没有 IAR 运行时、完整向量表和板级初始化；不能当作已验证的烧录镜像。
 - 真机运行验证仍待硬件。
 
@@ -151,7 +152,7 @@
 
 已完成主体、仍有外部依赖：
 
-1. P2.1：产品清单已驱动固件源文件过滤；IAR 工程和组合根仍手写。
+1. P2.1：产品清单已驱动固件源清单并与 EWP 双向锁定；IAR 工程生成和组合根仍手写。
 2. P2.2：52 个组件全部检查 include 依赖和层方向；legacy 容器尚未按内容拆小。
 3. P2.3：适配器不依赖 target；698 客户端 `forward` 仍无消费者。
 4. P3.2：回放骨架已就位；现场抓包待补。

@@ -54,7 +54,8 @@ def component_sources(component) -> list[Path]:
     for owned in component.get("paths", []):
         root = ROOT / owned
         if root.is_file():
-            paths.append(root)
+            if root.suffix == ".c" and root not in excludes:
+                paths.append(root)
             continue
         if not root.is_dir():
             continue
