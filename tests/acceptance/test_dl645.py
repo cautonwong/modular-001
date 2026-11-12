@@ -290,3 +290,54 @@ def password_checked(ctx):
     assert address == "ffffffffffff", address
     assert control == 0x9B, hex(control)
     assert data == b"", data.hex()
+
+
+@case(
+    "ACC-645-009",
+    "a writable parameter (DI 04000207, step count) accepts a factory-mode "
+    "write, reads back with the value in the response, and keeps the value "
+    "after a restart (ctl_14_write.c Comm_Write and GetCommTable)",
+    ("645", "parameter"),
+)
+def write_parameter_survives_restart(ctx):
+    factory = _frame(
+        BLANK_ADDRESS,
+        0x14,
+        protocol.data_id_bytes("A8000100")
+        + b"\x02\x00\x00\x00"
+        + b"\x00\x00\x00\x00"
+        + b"\xfb",
+    )
+    write = _frame(
+        BLANK_ADDRESS,
+        0x14,
+        protocol.data_id_bytes("04000207")
+        + b"\x02\x00\x00\x00"
+        + b"\x00\x00\x00\x00"
+        + b"\x01",
+    )
+    read = _frame(BLANK_ADDRESS, 0x11, protocol.data_id_bytes("04000207"))
+
+    first = _run(ctx, [factory, write, read], cycles=8)
+    assert first.exit_code == 0, f"firmware_sim exited {first.exit_code}"
+    frames = protocol.iter_645_frames(first.uart_tx)
+    assert len(frames) == 3, f"expected three responses: {first.uart_tx.hex()}"
+
+    for frame in frames[:2]:
+        _, control, data = _decode(frame)
+        assert control == 0x94, hex(control)
+        assert data == b"", data.hex()
+
+    _, control, data = _decode(frames[2])
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("04000207"), data.hex()
+    assert data[4:] == b"\x01", data.hex()
+
+    second = _run(ctx, [read], cycles=4, seed_eeprom=first.eeprom)
+    assert second.exit_code == 0, f"restart exited {second.exit_code}"
+    frames = protocol.iter_645_frames(second.uart_tx)
+    assert len(frames) == 1, f"no read after restart: {second.uart_tx.hex()}"
+    _, control, data = _decode(frames[0])
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("04000207"), data.hex()
+    assert data[4:] == b"\x01", data.hex()
