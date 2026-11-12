@@ -293,6 +293,47 @@ static void test_measurement_period_register(void)
     TEST_ASSERT_EQUAL_UINT32(0, objects.reg.measurement_period_3);
 }
 
+static void test_register_logical_name_and_reset(void)
+{
+    nd_energy_set_t energy;
+    nd_energy_set_init(&energy, 2000);
+    TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
+                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
+                                 4000));
+    nd_idis_objects_t objects = {.energy = energy};
+    objects.reg.energy = &objects.energy;
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_ENERGY_IMPORT, 1,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x09, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, buffer[3]);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[4]);
+    TEST_ASSERT_EQUAL_UINT8(0x08, buffer[5]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, buffer[6]);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[7]);
+    uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16, ND_IC_REGISTER,
+                                               &ND_OBIS_ACTIVE_ENERGY_IMPORT, 1,
+                                               &in, NULL));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_ACTIVE_ENERGY_IMPORT, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(0, ((uint32_t)buffer[1] << 24)
+                                  | ((uint32_t)buffer[2] << 16)
+                                  | ((uint32_t)buffer[3] << 8) | buffer[4]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -303,5 +344,6 @@ int main(void)
     RUN_TEST(test_average_voltage_register);
     RUN_TEST(test_directional_power_and_sum_registers);
     RUN_TEST(test_measurement_period_register);
+    RUN_TEST(test_register_logical_name_and_reset);
     return UNITY_END();
 }

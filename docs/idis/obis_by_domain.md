@@ -12,16 +12,16 @@
 
 状态由 `docs/idis/obis_status.csv` 维护，按当前代码映射核对。
 
-合计：✅ 311，◐ 16，○ 0，⛔ 31，✕ 4。
+合计：✅ 297，◐ 30，○ 0，⛔ 31，✕ 4。
 
 | domain | OBIS | ✅ | ◐ | ○ | ⛔ | ✕ |
 |---|---:|---:|---:|---:|---:|---:|
 | m-bus | 77 | 69 | 4 | 0 | 0 | 4 |
 | metering | 57 | 57 | 0 | 0 | 0 | 0 |
 | metering.demand+freeze | 30 | 30 | 0 | 0 | 0 | 0 |
-| events | 56 | 56 | 0 | 0 | 0 | 0 |
+| events | 56 | 48 | 8 | 0 | 0 | 0 |
 | network | 14 | 0 | 0 | 0 | 14 | 0 |
-| metering.measurement | 26 | 26 | 0 | 0 | 0 | 0 |
+| metering.measurement | 26 | 22 | 4 | 0 | 0 | 0 |
 | protocol.push | 13 | 5 | 8 | 0 | 0 | 0 |
 | metering.demand | 13 | 13 | 0 | 0 | 0 | 0 |
 | events/freeze | 12 | 12 | 0 | 0 | 0 | 0 |
@@ -31,7 +31,7 @@
 | protocol.link | 4 | 0 | 0 | 0 | 4 | 0 |
 | upgrade | 9 | 1 | 2 | 0 | 6 | 0 |
 | security | 4 | 0 | 0 | 0 | 4 | 0 |
-| display | 2 | 2 | 0 | 0 | 0 | 0 |
+| display | 2 | 0 | 2 | 0 | 0 | 0 |
 | association | 2 | 0 | 0 | 0 | 2 | 0 |
 | metering+freeze | 2 | 2 | 0 | 0 | 0 | 0 |
 | common.clock | 4 | 4 | 0 | 0 | 0 | 0 |
@@ -260,7 +260,7 @@
 
 成员行 156，OBIS 56 个。
 
-状态：✅ 56 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 48 / ◐ 8 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
@@ -285,8 +285,8 @@
 | `0-0:96.15.7.255` | Event Counter Object 8 – M-Bus Device 2 Load Profile Reading Total | ✅ 已实现 | Data 对象映射到事件计数器 |
 | `0-0:96.15.8.255` | Event Counter Object 9 – M-Bus Device 3 Billing Total | ✅ 已实现 | Data 对象映射到事件计数器 |
 | `0-0:96.15.9.255` | Event Counter Object 10 – M-Bus Device 3 Load Profile Reading Total | ✅ 已实现 | Data 对象映射到事件计数器 |
-| `0-0:96.7.19.255` | Duration of last long power failure in any phase | ✅ 已实现 | power_failure 域状态：次数/长时次数/时长/阈值 |
-| `0-0:96.7.20.255` | Time threshold for long power failure | ✅ 已实现 | power_failure 域状态：次数/长时次数/时长/阈值 |
+| `0-0:96.7.19.255` | Duration of last long power failure in any phase | ◐ 部分 | 时长/阈值可读写；reset 方法未定义默认值 |
+| `0-0:96.7.20.255` | Time threshold for long power failure | ◐ 部分 | 时长/阈值可读写；reset 方法未定义默认值 |
 | `0-0:96.7.21.255` | Number of power failures in any phase | ✅ 已实现 | power_failure 域状态：次数/长时次数/时长/阈值 |
 | `0-0:96.7.9.255` | Number of long power failures in any phase | ✅ 已实现 | power_failure 域状态：次数/长时次数/时长/阈值 |
 | `0-0:97.97.0.255` | Error Register / Error Register14 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
@@ -296,12 +296,12 @@
 | `0-0:97.98.11.255` | Alarm Filter 2 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
 | `0-0:97.98.20.255` | Alarm Descriptor 1 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
 | `0-0:97.98.21.255` | Alarm Descriptor 2 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
-| `1-0:12.31.0.255` | Threshold for voltage sag | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:12.35.0.255` | Threshold for voltage swell | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:12.39.0.255` | Threshold for missing voltage (voltage cut) | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:12.43.0.255` | Time threshold for voltage sag | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:12.44.0.255` | Time threshold for voltage swell | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:12.45.0.255` | Time threshold for voltage cut | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
+| `1-0:12.31.0.255` | Threshold for voltage sag | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
+| `1-0:12.35.0.255` | Threshold for voltage swell | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
+| `1-0:12.39.0.255` | Threshold for missing voltage (voltage cut) | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
+| `1-0:12.43.0.255` | Time threshold for voltage sag | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
+| `1-0:12.44.0.255` | Time threshold for voltage swell | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
+| `1-0:12.45.0.255` | Time threshold for voltage cut | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
 | `1-0:32.32.0.255` | Number of voltage sags in phase L1 | ✅ 已实现 | PQ 按相统计（计数/时间/幅值） |
 | `1-0:32.33.0.255` | Duration of last voltage sag in phase L1 | ✅ 已实现 | PQ 按相统计（计数/时间/幅值） |
 | `1-0:32.34.0.255` | Magnitude of last voltage sag in phase L1 | ✅ 已实现 | PQ 按相统计（计数/时间/幅值） |
@@ -363,19 +363,19 @@
 
 成员行 122，OBIS 26 个。
 
-状态：✅ 26 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 22 / ◐ 4 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
 | `1-0:1.7.0.255` | Instantaneous active import power (+A) | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `1-0:10.7.0.255` | Instantaneous apparent export power (-VA) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
-| `1-0:13.3.0.255` | Minimum Power factor (+A/+VA) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
-| `1-0:13.5.0.255` | Last Average Power factor (+A/+VA) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
+| `1-0:13.3.0.255` | Minimum Power factor (+A/+VA) | ◐ 部分 | attr1-3 与 reset 可用；status/capture_time(4/5) 未建模 |
+| `1-0:13.5.0.255` | Last Average Power factor (+A/+VA) | ◐ 部分 | attr1-3 与 reset 可用；status/capture_time(4/5) 未建模 |
 | `1-0:13.7.0.255` | Instantaneous Power factor (+A/+VA) | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `1-0:14.7.0.255` | Instantaneous net frequency; any phase | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:15.24.0.255` | Average Total Power (\|+A\|+\|-A\|) / Average Instantaneous Total Power (\|+A\|+\|-A\|) | ✅ 已实现 | average power 已实现（测量端口） |
+| `1-0:15.24.0.255` | Average Total Power (\|+A\|+\|-A\|) / Average Instantaneous Total Power (\|+A\|+\|-A\|) | ◐ 部分 | 瞬时 average power 可读；reset/next_period 方法未建模 |
 | `1-0:15.7.0.255` | Instantaneous active power (\|+A\|+\|-A\|) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
-| `1-0:16.24.0.255` | Average Net Power (\|+A\|-\|-A\|) / Average Instantaneous Net Power (\|+A\|-\|-A\|) | ✅ 已实现 | average power 已实现（测量端口） |
+| `1-0:16.24.0.255` | Average Net Power (\|+A\|-\|-A\|) / Average Instantaneous Net Power (\|+A\|-\|-A\|) | ◐ 部分 | 瞬时 average power 可读；reset/next_period 方法未建模 |
 | `1-0:2.7.0.255` | Instantaneous active export power (-A) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
 | `1-0:3.7.0.255` | Instantaneous reactive import power (+R) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
 | `1-0:31.24.0.255` | Average current L1 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
@@ -618,12 +618,12 @@
 
 成员行 24，OBIS 2 个。
 
-状态：✅ 2 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 0 / ◐ 2 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:21.0.1.255` | General display | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `0-0:21.0.2.255` | Alternate display | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
+| `0-0:21.0.1.255` | General display | ◐ 部分 | 属性/1-4 方法：sort/reset/capture 可用；get_buffer_by_range/index 未实现 |
+| `0-0:21.0.2.255` | Alternate display | ◐ 部分 | 属性/1-4 方法：sort/reset/capture 可用；get_buffer_by_range/index 未实现 |
 
 生命周期链路样例。
 

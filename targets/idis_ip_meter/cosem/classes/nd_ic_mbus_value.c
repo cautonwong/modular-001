@@ -103,3 +103,26 @@ int nd_ic_mbus_value_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     value->unit = unit;
     return ND_OK;
 }
+
+int nd_ic_mbus_value_action(void *ctx, uint8_t client_sap,
+                            const nd_obis_t *ln, uint8_t method_id,
+                            nd_axdr_reader_t *in, nd_axdr_writer_t *out)
+{
+    nd_idis_mbus_value_t *value = value_for(ctx, ln);
+    (void)client_sap;
+    (void)out;
+    if (value == NULL || in == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (method_id != 1) { /* reset */
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    if (nd_axdr_get_tag(in) != ND_AXDR_INTEGER || nd_axdr_get_u8(in) != 0
+        || !nd_axdr_reader_ok(in)) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    value->value = 0;
+    value->status = 0;
+    value->capture_time = (nd_datetime_t){0};
+    return ND_OK;
+}

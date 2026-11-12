@@ -90,6 +90,41 @@ int64_t nd_energy_set_read(const nd_energy_set_t *set,
     return nd_energy_channel_read(target, tariff, set->meter_const, resolution);
 }
 
+void nd_energy_set_reset(nd_energy_set_t *set, nd_energy_channel_id_t channel)
+{
+    if (set == NULL) {
+        return;
+    }
+    switch (channel) {
+    case ND_ENERGY_CHANNEL_ACTIVE_IMPORT:
+        memset(&set->active_import, 0, sizeof(set->active_import));
+        break;
+    case ND_ENERGY_CHANNEL_ACTIVE_EXPORT:
+        memset(&set->active_export, 0, sizeof(set->active_export));
+        break;
+    case ND_ENERGY_CHANNEL_REACTIVE_Q1:
+        memset(&set->reactive_q1, 0, sizeof(set->reactive_q1));
+        break;
+    case ND_ENERGY_CHANNEL_REACTIVE_Q2:
+        memset(&set->reactive_q2, 0, sizeof(set->reactive_q2));
+        break;
+    case ND_ENERGY_CHANNEL_REACTIVE_Q3:
+        memset(&set->reactive_q3, 0, sizeof(set->reactive_q3));
+        break;
+    case ND_ENERGY_CHANNEL_REACTIVE_Q4:
+        memset(&set->reactive_q4, 0, sizeof(set->reactive_q4));
+        break;
+    case ND_ENERGY_CHANNEL_APPARENT_IMPORT:
+        memset(&set->apparent_import, 0, sizeof(set->apparent_import));
+        break;
+    case ND_ENERGY_CHANNEL_APPARENT_EXPORT:
+        memset(&set->apparent_export, 0, sizeof(set->apparent_export));
+        break;
+    default:
+        break;
+    }
+}
+
 int64_t nd_energy_set_read_raw(const nd_energy_set_t *set,
                                nd_energy_channel_id_t channel,
                                uint8_t tariff)

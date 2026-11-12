@@ -174,6 +174,14 @@ static int pq_stat_for(const nd_obis_t *ln, const nd_pq_state_t *pq,
     return -1;
 }
 
+static int put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
+{
+    nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(out, 6);
+    nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
+    return nd_axdr_writer_ok(out) ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
 static int get_param(nd_idis_register_state_t *state, param_kind_t kind,
                      uint8_t attribute_id, nd_axdr_writer_t *out)
 {
@@ -313,6 +321,24 @@ static int measurement_for(const nd_obis_t *ln, nd_measure_quantity_t *quantity,
     return 0;
 }
 
+int nd_ic_pq_stat_matches(const nd_obis_t *ln)
+{
+    if (ln == NULL) {
+        return 0;
+    }
+    for (uint8_t phase = 0; phase < 3; phase++) {
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                        uint8_t attribute_id,
                        const nd_axdr_reader_t *selector,
@@ -326,6 +352,9 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     param_kind_t param = param_kind_for(ln);
     if (param != PARAM_NONE) {
+        if (attribute_id == 1) {
+            return put_logical_name(out, ln);
+        }
         return get_param(state, param, attribute_id, out);
     }
     if (state->pq != NULL) {
@@ -335,6 +364,9 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         int has_unit = 0;
         if (pq_stat_for(ln, state->pq, &value, &scaler, &unit, &has_unit)
             == 0) {
+            if (attribute_id == 1) {
+                return put_logical_name(out, ln);
+            }
             if (attribute_id == 2) {
                 nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
                 nd_axdr_put_u16(out, (uint16_t)value);
@@ -353,6 +385,9 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     int average_channel = average_channel_for(ln);
     if (average_channel >= 0) {
+        if (attribute_id == 1) {
+            return put_logical_name(out, ln);
+        }
         if (state->average == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
@@ -378,6 +413,9 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     nd_idis_energy_map_t map;
     if (nd_idis_energy_map(ln, &map) == 0) {
+        if (attribute_id == 1) {
+            return put_logical_name(out, ln);
+        }
         if (state->energy == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
@@ -417,6 +455,12 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     nd_measure_quantity_t quantity;
     uint8_t phase;
     if (measurement_for(ln, &quantity, &phase) != 0) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (attribute_id == 1) {
+        return put_logical_name(out, ln);
+    }
+    if (state->measurement == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     nd_measurement_value_t value;
@@ -513,6 +557,32 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     return ND_OK;
 }
 
+static void reset_pq_phase(nd_pq_state_t *pq, const nd_obis_t *ln)
+{
+    for (uint8_t phase = 0; phase < 3; phase++) {
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])) {
+            pq->sag_phase_count[phase] = 0;
+            pq->sag_phase_duration[phase] = 0;
+            pq->sag_phase_magnitude[phase] = 0;
+            pq->sag_phase_timer[phase] = 0;
+            pq->sag_phase_active[phase] = 0;
+            return;
+        }
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
+            pq->swell_phase_count[phase] = 0;
+            pq->swell_phase_duration[phase] = 0;
+            pq->swell_phase_magnitude[phase] = 0;
+            pq->swell_phase_timer[phase] = 0;
+            pq->swell_phase_active[phase] = 0;
+            return;
+        }
+    }
+}
+
 int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                           uint8_t method_id, nd_axdr_reader_t *in,
                           nd_axdr_writer_t *out)
@@ -531,6 +601,38 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     if (method_id == 1 && nd_obis_eq(ln, &ND_OBIS_MEASUREMENT_PERIOD_3)) {
         state->measurement_period_3 = 0;
+        return ND_OK;
+    }
+    if (method_id != 1) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    if (state->pq != NULL) {
+        int32_t value = 0;
+        int8_t scaler = 0;
+        uint8_t unit = 0;
+        int has_unit = 0;
+        if (pq_stat_for(ln, state->pq, &value, &scaler, &unit, &has_unit) == 0) {
+            reset_pq_phase(state->pq, ln);
+            return ND_OK;
+        }
+    }
+    if (average_channel_for(ln) >= 0) {
+        return ND_OK; /* instantaneous average has no accumulator */
+    }
+    nd_measure_quantity_t quantity;
+    uint8_t phase;
+    if (measurement_for(ln, &quantity, &phase) == 0) {
+        return ND_OK; /* instantaneous value has no accumulator */
+    }
+    nd_idis_energy_map_t map;
+    if (nd_idis_energy_map(ln, &map) == 0) {
+        if (state->energy == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        nd_energy_set_reset(state->energy, map.first);
+        if (map.combine != 0) {
+            nd_energy_set_reset(state->energy, map.second);
+        }
         return ND_OK;
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;

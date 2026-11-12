@@ -139,6 +139,22 @@ static void test_max_demand_persists(void)
     TEST_ASSERT_EQUAL_UINT8(1, restored[8].status);
 }
 
+static void test_max_demand_reset(void)
+{
+    const nd_obis_t first = {1, 0, 1, 6, 0, 255};
+    uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_EXTENDED_REGISTER, &first,
+                                               1, &in, NULL));
+    TEST_ASSERT_EQUAL_UINT32(0, objects.max_demand[0].value);
+    TEST_ASSERT_EQUAL_UINT8(0, objects.max_demand[0].status);
+    /* resetting one rate leaves the other objects alone */
+    TEST_ASSERT_EQUAL_UINT32(20, objects.max_demand[19].value);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -147,5 +163,6 @@ int main(void)
     RUN_TEST(test_group_and_rate_select_the_register);
     RUN_TEST(test_max_demand_update_keeps_maximum);
     RUN_TEST(test_max_demand_persists);
+    RUN_TEST(test_max_demand_reset);
     return UNITY_END();
 }

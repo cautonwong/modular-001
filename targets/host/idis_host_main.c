@@ -14,6 +14,8 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "tests/gen/obis_audit_table.h"
+#include "tests/gen/obis_audit_methods.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 #define EEPROM_SIZE (64u * 1024u)
@@ -239,22 +241,37 @@ static int host_install_script_override(nd_idis_objects_t *objects)
                              &ND_OBIS_SCRIPT_DISCONNECT, 2, &in);
 }
 
+static int parse_obis(const char *text, nd_obis_t *ln)
+{
+    unsigned a, b, c, d, e, f;
+    if (sscanf(text, "%u-%u:%u.%u.%u.%u", &a, &b, &c, &d, &e, &f) != 6) {
+        return -1;
+    }
+    *ln = (nd_obis_t){(uint8_t)a, (uint8_t)b, (uint8_t)c, (uint8_t)d,
+                      (uint8_t)e, (uint8_t)f};
+    return 0;
+}
+
 static void usage(const char *name)
 {
-    printf("usage: %s [--backup-files DIR] [--seconds N]\n", name);
+    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit]\n", name);
     printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
     printf("  --seconds N         run N one-second ticks (default 60)\n");
+    printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
 }
 
 int main(int argc, char **argv)
 {
     const char *backup_dir = NULL;
     unsigned seconds = 60;
+    int audit = 0;
     for (int index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--backup-files") == 0 && index + 1 < argc) {
             backup_dir = argv[++index];
         } else if (strcmp(argv[index], "--seconds") == 0 && index + 1 < argc) {
             seconds = (unsigned)strtoul(argv[++index], NULL, 10);
+        } else if (strcmp(argv[index], "--audit") == 0) {
+            audit = 1;
         } else if (strcmp(argv[index], "--help") == 0) {
             usage(argv[0]);
             return 0;
@@ -647,6 +664,61 @@ int main(int argc, char **argv)
     nd_axdr_reader_init(&push_in, push_parameter, sizeof(push_parameter));
     (void)nd_cosem_port_action(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
                                1, &push_in, NULL);
+
+    if (audit) {
+        static uint8_t buffer[4096];
+        size_t ok = 0;
+        size_t fail = 0;
+        for (size_t index = 0; index < OBIS_AUDIT_COUNT; index++) {
+            nd_obis_t ln;
+            if (parse_obis(obis_audit_entries[index].ln, &ln) != 0) {
+                continue;
+            }
+            nd_axdr_writer_t out;
+            nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+            int result = nd_cosem_port_get(
+                &objects, 16, obis_audit_entries[index].ic, &ln,
+                obis_audit_entries[index].attr, NULL, &out);
+            if (result == ND_OK) {
+                ok++;
+            } else {
+                fail++;
+            }
+            printf("AUDIT %u %s %u %d\n", obis_audit_entries[index].ic,
+                   obis_audit_entries[index].ln, obis_audit_entries[index].attr,
+                   result);
+        }
+        printf("AUDIT SUMMARY ok=%zu fail=%zu total=%zu\n", ok, fail,
+               ok + fail);
+        size_t mok = 0;
+        size_t mfail = 0;
+        for (size_t index = 0; index < OBIS_METHOD_COUNT; index++) {
+            nd_obis_t ln;
+            if (parse_obis(obis_method_entries[index].ln, &ln) != 0) {
+                continue;
+            }
+            uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
+            nd_axdr_reader_t in;
+            nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+            uint8_t result_buffer[256];
+            nd_axdr_writer_t out;
+            nd_axdr_writer_init(&out, result_buffer, sizeof(result_buffer));
+            int result = nd_cosem_port_action(
+                &objects, 16, obis_method_entries[index].ic, &ln,
+                obis_method_entries[index].method, &in, &out);
+            if (result == ND_OK) {
+                mok++;
+            } else {
+                mfail++;
+            }
+            printf("METHOD %u %s %u %d\n", obis_method_entries[index].ic,
+                   obis_method_entries[index].ln,
+                   obis_method_entries[index].method, result);
+        }
+        printf("METHOD SUMMARY ok=%zu other=%zu total=%zu\n", mok, mfail,
+               mok + mfail);
+        return 0;
+    }
 
     relays[0] = objects.load_control_1;
     relays[1] = objects.load_control_2;

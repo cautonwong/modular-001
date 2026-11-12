@@ -81,6 +81,12 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
             return nd_ic_mbus_value_get(&objects->mbus, client_sap, ln,
                                         attribute_id, selector, out);
         }
+        if (ln != NULL
+            && (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_MIN)
+                || nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_AVG))) {
+            return nd_ic_register_get(&objects->reg, client_sap, ln,
+                                      attribute_id, selector, out);
+        }
         if (ln != NULL && ln->d == 5) {
             return nd_ic_demand_last_get(objects, client_sap, ln, attribute_id,
                                          selector, out);
@@ -88,6 +94,10 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_extended_get(objects->max_demand, client_sap, ln,
                                   attribute_id, selector, out);
     case ND_IC_DATA:
+        if (nd_ic_pq_stat_matches(ln)) {
+            return nd_ic_register_get(&objects->reg, client_sap, ln,
+                                      attribute_id, selector, out);
+        }
         return nd_ic_data_get(objects, client_sap, ln, attribute_id, selector,
                               out);
     case ND_IC_SCRIPT_TABLE:
@@ -203,6 +213,20 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_DEMAND_REGISTER) {
         return nd_ic_demand_action(objects, client_sap, ln, method_id,
                                    in, out);
+    }
+    if (class_id == ND_IC_EXTENDED_REGISTER
+        && (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_MIN)
+            || nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_AVG))) {
+        return nd_ic_register_action(&objects->reg, client_sap, ln, method_id,
+                                     in, out);
+    }
+    if (class_id == ND_IC_EXTENDED_REGISTER && ln != NULL && ln->d == 6) {
+        return nd_ic_extended_action(objects->max_demand, client_sap, ln,
+                                     method_id, in, out);
+    }
+    if (class_id == ND_IC_EXTENDED_REGISTER && nd_ic_mbus_value_matches(ln)) {
+        return nd_ic_mbus_value_action(&objects->mbus, client_sap, ln,
+                                       method_id, in, out);
     }
     if (class_id == ND_IC_EXTENDED_REGISTER && ln != NULL && ln->d == 5) {
         return nd_ic_demand_last_action(objects, client_sap, ln, method_id,
