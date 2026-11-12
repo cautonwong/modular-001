@@ -62,6 +62,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_mbus_client.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_mbus_value.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_mbus_port_setup.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_single_action.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_mbus.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_average.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_pq.c
@@ -128,7 +129,7 @@ foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
-    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state" OR name STREQUAL "test_dlms_apdu" OR name STREQUAL "test_idis_register" OR name STREQUAL "test_idis_profile_path" OR name STREQUAL "test_idis_event_path" OR name STREQUAL "test_idis_demand" OR name STREQUAL "test_idis_disconnect" OR name STREQUAL "test_idis_calendar" OR name STREQUAL "test_idis_extended" OR name STREQUAL "test_idis_clock" OR name STREQUAL "test_event_desc" OR name STREQUAL "test_idis_pq" OR name STREQUAL "test_idis_energy_store" OR name STREQUAL "test_idis_special_days" OR name STREQUAL "test_idis_profile_table" OR name STREQUAL "test_idis_script_table" OR name STREQUAL "test_idis_scheduler" OR name STREQUAL "test_idis_pq_params" OR name STREQUAL "test_idis_mbus" OR name STREQUAL "test_idis_push")
+    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state" OR name STREQUAL "test_dlms_apdu" OR name STREQUAL "test_idis_register" OR name STREQUAL "test_idis_profile_path" OR name STREQUAL "test_idis_event_path" OR name STREQUAL "test_idis_demand" OR name STREQUAL "test_idis_disconnect" OR name STREQUAL "test_idis_calendar" OR name STREQUAL "test_idis_extended" OR name STREQUAL "test_idis_clock" OR name STREQUAL "test_event_desc" OR name STREQUAL "test_idis_pq" OR name STREQUAL "test_idis_energy_store" OR name STREQUAL "test_idis_special_days" OR name STREQUAL "test_idis_profile_table" OR name STREQUAL "test_idis_script_table" OR name STREQUAL "test_idis_scheduler" OR name STREQUAL "test_idis_pq_params" OR name STREQUAL "test_idis_mbus" OR name STREQUAL "test_idis_push" OR name STREQUAL "test_idis_single_action")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
     endif()
     add_test(NAME ${name} COMMAND ${name})

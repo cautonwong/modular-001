@@ -136,6 +136,17 @@ static const nd_obis_t ND_OBIS_SCRIPT_MBUS_DISCONNECT = {0, 1, 10, 0, 106, 255};
 static const nd_obis_t ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL = {0, 1, 10, 0, 111, 255};
 static const nd_obis_t ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL = {0, 11, 10, 0, 110, 255};
 
+/* Single action schedules (IC22). */
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_BILLING = {0, 0, 15, 0, 0, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_DISCONNECT = {0, 0, 15, 0, 1, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_IMAGE = {0, 0, 15, 0, 2, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_FUNCTION = {0, 0, 15, 0, 7, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_MBUS_DISCONNECT = {0, 1, 15, 0, 1, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_MBUS_FUNCTION = {0, 1, 15, 0, 7, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_PUSH_1 = {0, 1, 15, 0, 4, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_PUSH_2 = {0, 2, 15, 0, 4, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_PUSH_3 = {0, 3, 15, 0, 4, 255};
+static const nd_obis_t ND_OBIS_SINGLE_ACTION_PUSH_4 = {0, 4, 15, 0, 4, 255};
 /* Parameter registers: clock shift limit and power quality thresholds. */
 static const nd_obis_t ND_OBIS_CLOCK_SHIFT_LIMIT = {1, 0, 0, 9, 11, 255};
 static const nd_obis_t ND_OBIS_PQ_SAG_THRESHOLD = {1, 0, 12, 31, 0, 255};

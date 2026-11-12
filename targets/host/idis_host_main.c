@@ -29,6 +29,7 @@
 #define EEPROM_MBUS 7168u
 #define EEPROM_PUSH 9216u
 #define EEPROM_SCRIPT 15360u
+#define EEPROM_SINGLE_ACTION 22528u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -393,12 +394,16 @@ int main(int argc, char **argv)
         .action = nd_cosem_port_action,
     };
     nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_single_action_init(&objects.single_action);
     nd_idis_script_init(&objects.scripts);
     nd_idis_script_bind_port(&objects.scripts, &port);
     nd_idis_script_bind_store(&objects.scripts, nd_file_store_port(&eeprom),
                               EEPROM_SCRIPT);
     (void)nd_idis_script_load(&objects.scripts, nd_file_store_port(&eeprom),
                               EEPROM_SCRIPT);
+    (void)nd_idis_single_action_load(&objects.single_action,
+                                     nd_file_store_port(&eeprom),
+                                     EEPROM_SINGLE_ACTION);
     /* Install one script override on first boot; later runs load it. */
     if (host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT) != 1) {
         (void)host_install_script_override(&objects);
@@ -453,6 +458,9 @@ int main(int argc, char **argv)
                                           &objects.calendar, &objects.scripts,
                                           &port, 16, &now.time);
         (void)nd_push_on_second(&objects.push.state, &now.time);
+        (void)nd_idis_single_action_on_second(&objects.single_action, &port,
+                                              &objects.scripts, 16,
+                                              &now.time);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;
@@ -588,7 +596,10 @@ int main(int argc, char **argv)
         || nd_idis_push_save(&objects.push, nd_file_store_port(&eeprom),
                              EEPROM_PUSH) != 0
         || nd_idis_script_save(&objects.scripts, nd_file_store_port(&eeprom),
-                               EEPROM_SCRIPT) != 0) {
+                               EEPROM_SCRIPT) != 0
+        || nd_idis_single_action_save(&objects.single_action,
+                                      nd_file_store_port(&eeprom),
+                                      EEPROM_SINGLE_ACTION) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }

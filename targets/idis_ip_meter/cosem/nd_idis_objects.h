@@ -14,6 +14,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register_activation.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_function_control.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_push.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "domain/metering/energy_set.h"
@@ -38,6 +39,7 @@ typedef struct {
     nd_register_activation_t activation;
     nd_function_control_t functions;
     nd_idis_push_t push;
+    nd_single_action_t single_action;
     nd_idis_mbus_t mbus;
     nd_idis_calendar_state_t calendar;
     nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];

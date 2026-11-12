@@ -15,6 +15,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_client.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_value.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_port_setup.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 
@@ -79,6 +80,9 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_MBUS_PORT_SETUP:
         return nd_ic_mbus_port_setup_get(&objects->mbus, client_sap, ln,
                                          attribute_id, selector, out);
+    case ND_IC_SINGLE_ACTION:
+        return nd_ic_single_action_get(objects, client_sap, ln, attribute_id,
+                                       selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -125,6 +129,10 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
     }
     if (class_id == ND_IC_PUSH_SETUP) {
         return nd_ic_push_set(objects, client_sap, ln, attribute_id, in);
+    }
+    if (class_id == ND_IC_SINGLE_ACTION) {
+        return nd_ic_single_action_set(objects, client_sap, ln, attribute_id,
+                                       in);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
