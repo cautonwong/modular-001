@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "threadx\tx_api.h"
+#include "threadx/tx_api.h"
 #include <stdio.h>
 #include "cpu_surport.h"
 #include "application/apps/app_entry.h"

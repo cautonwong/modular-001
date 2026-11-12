@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "dlms\nx_dlms.h"
+#include "dlms/nx_dlms.h"
 
 /*
 ## 资源消耗情况

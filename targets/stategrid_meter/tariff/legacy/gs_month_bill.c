@@ -1,5 +1,5 @@
-#include "kernel\nidavellir.h"
-#include "kernel\task.h"
+#include "kernel/nidavellir.h"
+#include "kernel/task.h"
 #include "kernel/legacy_control_block.h"
 
 

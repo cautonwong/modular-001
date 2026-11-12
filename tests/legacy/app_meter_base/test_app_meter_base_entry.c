@@ -2,7 +2,7 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <setjmp.h>
-#include "testutil\cmocka.h"
+#include "testutil/cmocka.h"
 #include <stdio.h>
 #include "cpu_surport.h"
 #include "application/apps/app_entry.h"
