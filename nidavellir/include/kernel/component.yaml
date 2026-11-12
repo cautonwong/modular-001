@@ -1,0 +1,6 @@
+name: legacy.kernel_headers
+version: 0.1.0
+layer: infra
+paths: [nidavellir/include/kernel]
+dependencies: [infra.kernel, legacy.base_headers, legacy.test_support]
+legacy: true

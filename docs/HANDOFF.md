@@ -107,7 +107,7 @@ python3 tools/legacy_baseline.py
 - `ctest` 显示 `100% tests passed, 0 tests failed out of 73`
 - `legacy_baseline.py` 显示 `sources=205 ok=205 failed=0 missing_files=0` 和 `link_undefined=0`
 - `check-firmware-link.py` 显示 `firmware link ok`
-- `check_components.py` 显示 `components ok (52 manifests)`
+- `check_components.py` 显示 `components ok (59 manifests)`
 - 其余检查脚本退出码为 0
 
 ### 4.2 工具说明
@@ -117,7 +117,7 @@ python3 tools/legacy_baseline.py
 - `tools/check-legacy.sh` 是快速子集，适合频繁迭代。
 - `tools/check-layers.sh` 检查 include 方向和 domain 内的直接分配。
 - `tools/check-arm.sh` 检查新代码在 Cortex-M0 下可编译且不依赖宿主 libc。
-- `tools/check-firmware-link.py` 按产品选择过滤 EWP 源表，链接出 V85XXP 最终 ELF。
+- `tools/check-firmware-link.py` 按产品源清单编译并链接，同时要求与 EWP 源表双向一致，链接出 V85XXP 最终 ELF。
 - `tools/check-persistence.sh` 断言旧持久化结构大小和偏移不变。
 - `tools/check_instance_boundary.py` 禁止 domain/application 看到 instance 和 mbase 布局。
 
@@ -278,6 +278,7 @@ infra 实现这些端口。target 在组合根里注入。
 115. 产品清单驱动固件链接：`meter_electricity_single_phase_cn` 选择 39 个组件，覆盖 EWP 的全部 205 个源文件；`tools/check-firmware-link.py --product` 先按组件归属过滤 EWP 源表，任何未选中的源文件都会失败。CI 用该产品名链接，207 个对象（含启动和桩）通过。
 116. 持久化探针进 CI：新增 `tools/check-persistence.sh`，编译并运行 `tools/legacy_probe.c`，断言结构体大小 1368、`persistent_section_start` 849、`active_p` 852、`active_n` 904。`tools/ci.sh` 已调用。
 117. 产品源清单锁定 IAR 源表：`product_manifest.component_sources` 只输出 `.c`，并修复 `exclude` 对显式文件路径不生效的问题；13 个组件清单补记 55 个未参与 VG_DTZY 构建的 owned 源文件（Windows 驱动、RTOS 内核、legacy 应用/需量/月结、测试用例等）。`check-firmware-link.py --product` 改为按 product.yaml 闭包编译源文件，并要求闭包与 `.ewp` 源表双向一致，只在一侧出现的源文件直接失败。CI 全绿：205 个源文件加启动和桩共 207 个对象，`nm -u=0`。
+118. legacy 容器拆分：`infra.boot` 拆为 `infra.boot.app`、`infra.boot.drivers`、`infra.boot.hd`、`infra.boot.updata`；`legacy.kernel_headers` 拆为 `legacy.kernel_headers`（kernel 头）、`legacy.base_headers`、`legacy.dlms_headers`、`legacy.test_support`；`target.msta` 拆出 `target.msta.apps`。`infra.os.baremetal` 只有一个源文件，保持原组件。依赖按真实 include 声明，组件清单从 52 增至 59，其余检查项不变。
 
 ## 7. 未完成与下一步
 
@@ -289,7 +290,7 @@ infra 实现这些端口。target 在组合根里注入。
 4. 需量和月/阶梯结算的 legacy 实现已随本轮移到 `targets/stategrid_meter/*/legacy`，不在当前固件构建里。排期恢复时把语义迁进 `domain/metering/demand` 和 `domain/tariff`，不要直接复活旧实现。
 5. 内核头还可以继续按 device、tasklet、rtc 拆小；当前 `kernel_core.h` 是兼容包。
 6. 增加带链接脚本和启动文件的固件链接，以及真实硬件上的运行验证。
-7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。产品源清单已成为固件链接输入并与 `.ewp` 双向锁定；后续按 `docs/ROADMAP.md`：真机回归、由清单生成 IAR 工程或组合根、legacy 容器收口、698 客户端消费者接入。
+7. 下阶段局部重构清单已清空：事件 id 到 OAD 目录已迁入 `domain/events/event_catalog`。产品源清单已成为固件链接输入并与 `.ewp` 双向锁定，legacy 容器已按目录拆开；后续按 `docs/ROADMAP.md`：真机回归、由清单生成 IAR 工程或组合根、698 客户端消费者接入。
 
 ## 8. 已知问题与风险
 

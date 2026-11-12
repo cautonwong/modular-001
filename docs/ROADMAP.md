@@ -104,9 +104,9 @@
 ### P2.2 拆掉兜底组件（检查完成，容器缩小待续）
 
 - `target.stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项。
-- 18 个 target 子目录各自建立清单，组件总数 52。
-- 52 个组件全部检查 include 依赖和层方向，legacy 不再豁免；协议组件通过 `application/ports/fifo_channel.h` 脱离 infra 头。
-- 尚未完成：`legacy.kernel_headers`、`infra.boot`、`infra.os.baremetal`、`target.msta` 这些 legacy 容器还没有按内容拆小。
+- 18 个 target 子目录各自建立清单，组件总数 59。
+- 59 个组件全部检查 include 依赖和层方向，legacy 不再豁免；协议组件通过 `application/ports/fifo_channel.h` 脱离 infra 头。
+- legacy 容器已按目录拆开：`infra.boot` 拆成 app/drivers/hd/updata，`legacy.kernel_headers` 拆成 kernel/base/dlms/test 头，`target.msta` 拆出 apps；`infra.os.baremetal` 只有单个源文件，保持原样。
 
 ### P2.3 协议适配器归位（依赖完成，forward 未绑定）
 
@@ -153,7 +153,7 @@
 已完成主体、仍有外部依赖：
 
 1. P2.1：产品清单已驱动固件源清单并与 EWP 双向锁定；IAR 工程生成和组合根仍手写。
-2. P2.2：52 个组件全部检查 include 依赖和层方向；legacy 容器尚未按内容拆小。
+2. P2.2：59 个组件全部检查 include 依赖和层方向；legacy 容器已按目录拆开（`infra.os.baremetal` 为单文件，保持原样）。
 3. P2.3：适配器不依赖 target；698 客户端 `forward` 仍无消费者。
 4. P3.2：回放骨架已就位；现场抓包待补。
 5. P3.4：已链接最终 ELF；启动文件和运行时未在硬件验证。
