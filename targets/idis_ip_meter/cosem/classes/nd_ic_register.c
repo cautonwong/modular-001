@@ -3,6 +3,102 @@
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_energy.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
+/* Parameter registers backed by target configuration. */
+typedef enum {
+    PARAM_NONE = 0,
+    PARAM_CLOCK_SHIFT,
+    PARAM_PQ_SAG,
+    PARAM_PQ_SWELL,
+    PARAM_PQ_SAG_TIME,
+    PARAM_PQ_SWELL_TIME
+} param_kind_t;
+
+static param_kind_t param_kind_for(const nd_obis_t *ln)
+{
+    if (nd_obis_eq(ln, &ND_OBIS_CLOCK_SHIFT_LIMIT)) {
+        return PARAM_CLOCK_SHIFT;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_THRESHOLD)) {
+        return PARAM_PQ_SAG;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_THRESHOLD)) {
+        return PARAM_PQ_SWELL;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_TIME)) {
+        return PARAM_PQ_SAG_TIME;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_TIME)) {
+        return PARAM_PQ_SWELL_TIME;
+    }
+    return PARAM_NONE;
+}
+
+static int read_unsigned_value(nd_axdr_reader_t *in, uint32_t *value)
+{
+    uint8_t tag = nd_axdr_get_tag(in);
+    if (tag == ND_AXDR_UNSIGNED) {
+        *value = nd_axdr_get_u8(in);
+    } else if (tag == ND_AXDR_LONG_UNSIGNED) {
+        *value = nd_axdr_get_u16(in);
+    } else if (tag == ND_AXDR_DOUBLE_LONG_UNSIGNED) {
+        *value = nd_axdr_get_u32(in);
+    } else {
+        return -1;
+    }
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
+static int32_t param_value(const nd_idis_register_state_t *state,
+                           param_kind_t kind, int8_t *scaler, uint8_t *unit)
+{
+    *scaler = -1;
+    *unit = 35; /* V, in 0.1 V */
+    switch (kind) {
+    case PARAM_CLOCK_SHIFT:
+        *scaler = 0;
+        *unit = 7; /* seconds */
+        return state->clock != NULL ? state->clock->time_shift_limit : 0;
+    case PARAM_PQ_SAG:
+        return state->pq != NULL ? state->pq->config.voltage_sag : 0;
+    case PARAM_PQ_SWELL:
+        return state->pq != NULL ? state->pq->config.voltage_swell : 0;
+    case PARAM_PQ_SAG_TIME:
+    case PARAM_PQ_SWELL_TIME:
+        /* shortcut: both time thresholds map to the single debounce_seconds
+         * field; split the domain config when separate times are required. */
+        *scaler = 0;
+        *unit = 7;
+        return state->pq != NULL ? state->pq->config.debounce_seconds : 0;
+    default:
+        return 0;
+    }
+}
+
+static int get_param(nd_idis_register_state_t *state, param_kind_t kind,
+                     uint8_t attribute_id, nd_axdr_writer_t *out)
+{
+    if ((kind == PARAM_CLOCK_SHIFT && state->clock == NULL)
+        || (kind != PARAM_CLOCK_SHIFT && state->pq == NULL)) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    int8_t scaler;
+    uint8_t unit;
+    int32_t value = param_value(state, kind, &scaler, &unit);
+    if (attribute_id == 2) {
+        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+        nd_axdr_put_u16(out, (uint16_t)value);
+    } else if (attribute_id == 3) {
+        nd_axdr_put_structure_header(out, 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, (uint8_t)scaler);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
+        nd_axdr_put_u8(out, unit);
+    } else {
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    return nd_axdr_writer_ok(out) ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
 static uint8_t wire_unit(nd_measurement_unit_t unit)
 {
     switch (unit) {
@@ -92,6 +188,10 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     (void)selector;
     if (state == NULL || ln == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
+    }
+    param_kind_t param = param_kind_for(ln);
+    if (param != PARAM_NONE) {
+        return get_param(state, param, attribute_id, out);
     }
     int average_channel = average_channel_for(ln);
     if (average_channel >= 0) {
@@ -183,4 +283,71 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     return nd_axdr_writer_ok(out) ? ND_OK
                                   : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                       uint8_t attribute_id, nd_axdr_reader_t *in)
+{
+    nd_idis_register_state_t *state = ctx;
+    (void)client_sap;
+    if (state == NULL || ln == NULL || in == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    param_kind_t kind = param_kind_for(ln);
+    if (kind == PARAM_NONE) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (attribute_id != 2) {
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    uint32_t value;
+    if (read_unsigned_value(in, &value) != 0) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    if (kind == PARAM_CLOCK_SHIFT) {
+        if (state->clock == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        if (value > 3600) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        state->clock->time_shift_limit = (uint16_t)value;
+        return ND_OK;
+    }
+    if (state->pq == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (value > 65535) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    if (kind == PARAM_PQ_SAG) {
+        state->pq->config.voltage_sag = (int32_t)value;
+    } else if (kind == PARAM_PQ_SWELL) {
+        state->pq->config.voltage_swell = (int32_t)value;
+    } else {
+        if (value > 3600) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        state->pq->config.debounce_seconds = (uint16_t)value;
+    }
+    return ND_OK;
+}
+
+int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                          uint8_t method_id, nd_axdr_reader_t *in,
+                          nd_axdr_writer_t *out)
+{
+    nd_idis_register_state_t *state = ctx;
+    (void)client_sap;
+    (void)in;
+    (void)out;
+    if (state == NULL || ln == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (method_id == 1 && state->clock != NULL
+        && nd_obis_eq(ln, &ND_OBIS_CLOCK_SHIFT_LIMIT)) {
+        state->clock->time_shift_limit = 60;
+        return ND_OK;
+    }
+    return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

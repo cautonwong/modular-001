@@ -130,6 +130,10 @@ int nd_idis_capture_write(const nd_capture_object_t *capture,
     if (capture == NULL || value == NULL || out == NULL) {
         return -1;
     }
+    if (value->type == ND_CAPTURE_NONE) {
+        nd_axdr_put_tag(out, ND_AXDR_NULL);
+        return 0;
+    }
     if (capture->class_id == ND_IC_CLOCK && capture->attribute_id == 2
         && value->type == ND_CAPTURE_CLOCK) {
         const nd_clock_value_t *clock = &value->value.clock;

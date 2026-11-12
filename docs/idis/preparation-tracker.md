@@ -9,12 +9,12 @@
 | Q1 | ESAM 容量和命令集 | 安全/硬件 | ESAM 数据手册、命令响应样例 | 主密钥、全局密钥、认证密钥、ECDSA 都有位置和命令 | open |
 | Q2 | Cortex-M0 上 AES-GCM/SHA-256/ECDSA 时间和 RAM | 固件 | 目标板 benchmark，记录周期和栈峰值 | 满足关联和报文时延预算 | open |
 | Q3 | HLS GMAC/SHA-256/ECDSA 的密钥派生和 challenge 流程 | 协议/安全 | Green Book 9.2.7.4 逐条对照和测试向量 | pass 3/4 状态机、密钥、错误码确定 | open |
-| Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | open；capture 值契约已定 |
+| Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | partial；22 个 profile 的容量和 128 B slot 已进表，擦除/寿命未测 |
 | Q5 | 105 三相硬件和校准 | 硬件 | 板卡、采样前端、校准工装 | 105 目标可编译、可测 | blocked |
 | Q6 | Ethernet/G3/GPRS/M-Bus 模块和栈 | 硬件/平台 | 模块型号、驱动、协议栈许可 | 六个 target 的链路层选定 | blocked |
-| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；类型已定 |
+| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；IC9 表和调度执行已实现，脚本表 SET 未做 |
 | Q8 | C1 熔丝监督 IC21/IC5 冲突 | 产品/标准 | Hexing/IDIS 书面确认 | OBIS 和类归属唯一 | blocked |
-| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | blocked |
+| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | partial；10 张表 67 条动作已编码，MDI/image 参数和 M-Bus profile control 表仍缺原文 |
 
 ## 2. 契约冻结
 
@@ -54,6 +54,10 @@
 | Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC70 拉闸、IC20 日历、IC11 特殊日 | done，单元测试覆盖 |
 | Domain 逻辑 | 电能、需量、平均、事件映射、状态、日历、拉闸、时钟、PQ | done，含事件/电能/需量/最大需量/时钟/PQ/日历/拉闸持久化 |
 | IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |
+| 22 profile 配置表 | 22 个 profile 的 OBIS、捕获对象、容量、周期、flash 区域 | done，`nd_idis_profile_table.c`，单元测试覆盖全部捕获 |
+| 事件日志分流 | Standard/Fraud/Disconnector/M-Bus/PQ/Communication/Power failure 各写各的 profile | done，`nd_idis_event_bind_category_log` |
+| Script/Scheduler | IC9 属性 1/2 + execute，Activity Calendar 到脚本执行 | done，disconnector 链路端到端测试 |
+| 参数对象 | Clock time shift limit、PQ sag/swell/时间阈值可读写 | done，cut 阈值和频率/不平衡阈值仍无对象 |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |

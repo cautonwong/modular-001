@@ -11,6 +11,9 @@ typedef struct {
     nd_clock_config_t config;
     nd_datetime_t preset_time;
     uint16_t measuring_period;
+    /* shortcut: shift limit is not persisted; add a parameter-store entry
+     * when the CTI requires it across reboots. */
+    uint16_t time_shift_limit; /* seconds, object 1-0:0.9.11.255 */
 } nd_idis_clock_state_t;
 
 void nd_idis_clock_init(nd_idis_clock_state_t *state,

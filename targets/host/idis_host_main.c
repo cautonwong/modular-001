@@ -4,8 +4,11 @@
 #include <string.h>
 
 #include "infra/memory/file_store.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_profile_table.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
@@ -14,10 +17,6 @@
 
 #define EEPROM_SIZE (64u * 1024u)
 #define FLASH_SIZE (4u * 1024u * 1024u)
-#define FLASH_BILLING 0u
-#define FLASH_LP1 4096u
-#define FLASH_EVENT_LOG 8192u
-#define FLASH_PQ 12288u
 #define EEPROM_EVENT 0u
 #define EEPROM_DEMAND 1024u
 #define EEPROM_DISCONNECT 2048u
@@ -222,86 +221,13 @@ int main(int argc, char **argv)
     (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
                                 EEPROM_CALENDAR);
 
-    const nd_capture_object_t billing_captures[] = {
-        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0},
-    };
-    const nd_capture_object_t lp_captures[] = {
-        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
-        {ND_IC_DATA, ND_OBIS_PROFILE_STATUS_1, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0},
-    };
-    const nd_capture_object_t event_captures[] = {
-        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
-        {ND_IC_DATA, ND_OBIS_EVENT_OBJECT_STANDARD, 2, 0},
-    };
-    const nd_capture_object_t pq_captures[] = {
-        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
-        {ND_IC_DATA, ND_OBIS_PROFILE_STATUS_PQ, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_AVERAGE_VOLTAGE_L1, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_AVERAGE_VOLTAGE_L2, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_AVERAGE_VOLTAGE_L3, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_AVERAGE_CURRENT_L1, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_AVERAGE_CURRENT_L2, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_AVERAGE_CURRENT_L3, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_EXPORT, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_REACTIVE_ENERGY_IMPORT, 2, 0},
-        {ND_IC_REGISTER, ND_OBIS_REACTIVE_ENERGY_EXPORT, 2, 0},
-    };
-    nd_idis_profile_config_t configs[] = {
-        {
-            .ln = ND_OBIS_BILLING_PROFILE,
-            .store = nd_file_store_port(&flash),
-            .base_offset = FLASH_BILLING,
-            .capacity = 4,
-            .slot_size = 128,
-            .clock = &clock_port,
-            .capture_count = 2,
-            .capture_period = 0,
-            .compressed = 1,
-        },
-        {
-            .ln = ND_OBIS_LOAD_PROFILE_1,
-            .store = nd_file_store_port(&flash),
-            .base_offset = FLASH_LP1,
-            .capacity = 8,
-            .slot_size = 128,
-            .clock = &clock_port,
-            .capture_count = 3,
-            .capture_period = 60,
-            .compressed = 1,
-            .delta = 1,
-        },
-        {
-            .ln = ND_OBIS_STANDARD_EVENT_LOG,
-            .store = nd_file_store_port(&flash),
-            .base_offset = FLASH_EVENT_LOG,
-            .capacity = 8,
-            .slot_size = 128,
-            .clock = &clock_port,
-            .capture_count = 2,
-            .capture_period = 0,
-            .compressed = 0,
-        },
-        {
-            .ln = ND_OBIS_PQ_PROFILE,
-            .store = nd_file_store_port(&flash),
-            .base_offset = FLASH_PQ,
-            .capacity = 8,
-            .slot_size = 128,
-            .clock = &clock_port,
-            .capture_count = 12,
-            .capture_period = 60,
-            .compressed = 1,
-            .delta = 1,
-        },
-    };
-    memcpy(configs[0].captures, billing_captures, sizeof(billing_captures));
-    memcpy(configs[1].captures, lp_captures, sizeof(lp_captures));
-    memcpy(configs[2].captures, event_captures, sizeof(event_captures));
-    memcpy(configs[3].captures, pq_captures, sizeof(pq_captures));
-    if (nd_idis_profiles_init(&objects.profiles, configs, 4) != 0) {
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    int profile_count = nd_idis_profile_table_build(
+        configs, ND_IDIS_PROFILE_TABLE_COUNT, nd_file_store_port(&flash),
+        &clock_port);
+    if (profile_count < 0
+        || nd_idis_profiles_init(&objects.profiles, configs,
+                                 (uint8_t)profile_count) != 0) {
         fprintf(stderr, "profile init failed\n");
         return 1;
     }
@@ -313,6 +239,11 @@ int main(int argc, char **argv)
         .action = nd_cosem_port_action,
     };
     nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_script_init(&objects.scripts);
+    nd_idis_script_bind_port(&objects.scripts, &port);
+    nd_idis_scheduler_init(&objects.scheduler);
+    objects.reg.clock = &objects.clock;
+    objects.reg.pq = &objects.pq;
 
     nd_idis_event_init(&objects.event, nd_idis_event_rules,
                        nd_idis_event_rule_count);
@@ -322,6 +253,25 @@ int main(int argc, char **argv)
         &objects.event,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
         &port, &clock_port, 16);
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_FRAUD,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_FRAUD_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_DISCONNECTOR,
+        nd_idis_profiles_find(&objects.profiles,
+                              &ND_OBIS_DISCONNECTOR_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_MBUS,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_MBUS_EVENT_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_PQ,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_COMMUNICATION,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_COMM_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_POWER_FAILURE,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
     nd_idis_profile_state_t *pq =
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_PROFILE);
@@ -337,6 +287,9 @@ int main(int argc, char **argv)
         (void)nd_idis_pq_on_second(&objects.pq, &measurement, &objects.event,
                                    &now.time);
         (void)nd_idis_calendar_tick(&objects.calendar, &now.time);
+        (void)nd_idis_scheduler_on_second(&objects.scheduler,
+                                          &objects.calendar, &objects.scripts,
+                                          &port, 16, &now.time);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;
@@ -375,14 +328,18 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    printf("billing=%u lp1=%u event_log=%u pq=%u event=%u counter=%" PRIu32
-           " alarm=0x%08" PRIX32 "\n",
+    printf("profiles=%u billing=%u lp1=%u lp2=%u pq=%u event_log=%u "
+           "event=%u counter=%" PRIu32 " alarm=0x%08" PRIX32
+           " scripts=%" PRIu32 "\n",
+           objects.profiles.count,
            nd_profile_store_entries(&objects.profiles.items[0].store),
            nd_profile_store_entries(&objects.profiles.items[1].store),
            nd_profile_store_entries(&objects.profiles.items[2].store),
            nd_profile_store_entries(&objects.profiles.items[3].store),
+           nd_profile_store_entries(&objects.profiles.items[4].store),
            objects.event.latest_event_code, objects.event.counters[0],
-           nd_alarm_bits(&objects.event.alarm, 0));
+           nd_alarm_bits(&objects.event.alarm, 0),
+           objects.scheduler.executed);
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

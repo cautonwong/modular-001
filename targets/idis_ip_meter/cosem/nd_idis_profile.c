@@ -13,7 +13,7 @@ int nd_idis_profile_init(nd_idis_profile_state_t *profile, nd_store_t *store,
                          uint16_t slot_size, const nd_obis_t *ln,
                          const nd_clock_port_t *clock,
                          const nd_capture_object_t *captures,
-                         uint8_t capture_count, uint16_t capture_period,
+                         uint8_t capture_count, uint32_t capture_period,
                          uint8_t compressed, uint8_t delta)
 {
     if (profile == NULL || store == NULL || ln == NULL
@@ -74,6 +74,14 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
         int result = port->get(port->ctx, client_sap, capture->class_id,
                                &capture->ln, capture->attribute_id, NULL,
                                &raw);
+        /*
+         * shortcut: capture objects without a target handler (M-Bus, limiter,
+         * power failure duration) store null-data instead of failing capture.
+         */
+        if (result == ND_ERR_OBJECT_UNDEFINED) {
+            values[index].type = ND_CAPTURE_NONE;
+            continue;
+        }
         if (result != ND_OK || !nd_axdr_writer_ok(&raw)) {
             return result != ND_OK ? result : ND_ERR_OPERATION_NOT_POSSIBLE;
         }

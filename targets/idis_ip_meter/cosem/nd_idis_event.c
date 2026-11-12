@@ -29,9 +29,75 @@ void nd_idis_event_bind_log(nd_idis_event_state_t *state,
         return;
     }
     state->log_profile = log_profile;
+    state->category_logs[ND_IDIS_EVENT_LOG_STANDARD] = log_profile;
     state->port = port;
     state->clock = clock;
     state->client_sap = client_sap;
+}
+
+void nd_idis_event_bind_category_log(nd_idis_event_state_t *state,
+                                     nd_idis_event_log_category_t category,
+                                     nd_idis_profile_state_t *log_profile)
+{
+    if (state == NULL || category >= ND_IDIS_EVENT_LOG_CATEGORY_COUNT) {
+        return;
+    }
+    state->category_logs[category] = log_profile;
+    if (category == ND_IDIS_EVENT_LOG_STANDARD) {
+        state->log_profile = log_profile;
+    }
+}
+
+nd_idis_event_log_category_t
+nd_idis_event_category_for_kind(nd_event_kind_t kind)
+{
+    switch (kind) {
+    case ND_EVENT_POWER_OFF:
+    case ND_EVENT_POWER_UP:
+        return ND_IDIS_EVENT_LOG_POWER_FAILURE;
+    case ND_EVENT_FRAUD:
+        return ND_IDIS_EVENT_LOG_FRAUD;
+    case ND_EVENT_DISCONNECT:
+    case ND_EVENT_LOAD_CONTROL:
+        return ND_IDIS_EVENT_LOG_DISCONNECTOR;
+    case ND_EVENT_MBUS:
+        return ND_IDIS_EVENT_LOG_MBUS;
+    case ND_EVENT_VOLTAGE_SAG:
+    case ND_EVENT_VOLTAGE_SWELL:
+    case ND_EVENT_FREQUENCY_LOW:
+    case ND_EVENT_FREQUENCY_HIGH:
+    case ND_EVENT_VOLTAGE_UNBALANCE:
+        return ND_IDIS_EVENT_LOG_PQ;
+    case ND_EVENT_COMMUNICATION:
+        return ND_IDIS_EVENT_LOG_COMMUNICATION;
+    default:
+        return ND_IDIS_EVENT_LOG_STANDARD;
+    }
+}
+
+uint8_t nd_idis_event_latest_code(const nd_idis_event_state_t *state,
+                                  nd_idis_event_log_category_t category)
+{
+    if (state == NULL) {
+        return 255;
+    }
+    if (category == ND_IDIS_EVENT_LOG_STANDARD) {
+        return state->latest_event_code;
+    }
+    uint16_t count = state->log.count;
+    if (count > ND_EVENT_LOG_MAX) {
+        count = ND_EVENT_LOG_MAX;
+    }
+    for (uint16_t offset = 0; offset < count; offset++) {
+        uint16_t index = (uint16_t)((state->log.head + ND_EVENT_LOG_MAX - 1
+                                     - offset)
+                                    % ND_EVENT_LOG_MAX);
+        if (nd_idis_event_category_for_kind(state->log.entries[index].kind)
+            == category) {
+            return (uint8_t)state->log_codes[index];
+        }
+    }
+    return 255;
 }
 
 void nd_idis_event_bind_profiles(nd_idis_event_state_t *state,
@@ -123,7 +189,7 @@ static int raise_impl(nd_idis_event_state_t *state, uint16_t event_code,
     state->counters[0]++;
     (void)nd_alarm_raise(&state->alarm, event_code);
 
-    if (have_now && state->log_profile != NULL && state->port != NULL) {
+    if (have_now && state->port != NULL) {
         nd_clock_value_t clock = {
             .time = {
                 .second = now.second,
@@ -137,8 +203,18 @@ static int raise_impl(nd_idis_event_state_t *state, uint16_t event_code,
             .deviation = now.deviation,
             .status = now.status,
         };
-        (void)nd_idis_profile_capture(state->log_profile, state->port,
-                                      state->client_sap, &clock);
+        if (state->log_profile != NULL) {
+            (void)nd_idis_profile_capture(state->log_profile, state->port,
+                                          state->client_sap, &clock);
+        }
+        nd_idis_event_log_category_t category =
+            nd_idis_event_category_for_kind(record.kind);
+        if (category != ND_IDIS_EVENT_LOG_STANDARD
+            && state->category_logs[category] != NULL) {
+            (void)nd_idis_profile_capture(state->category_logs[category],
+                                          state->port, state->client_sap,
+                                          &clock);
+        }
     }
     return 0;
 }

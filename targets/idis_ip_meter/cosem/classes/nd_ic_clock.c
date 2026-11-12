@@ -169,6 +169,7 @@ void nd_idis_clock_init(nd_idis_clock_state_t *state,
     memset(state, 0, sizeof(*state));
     state->port = port;
     state->measuring_period = 900;
+    state->time_shift_limit = 60;
     nd_clock_config_init(&state->config);
 }
 

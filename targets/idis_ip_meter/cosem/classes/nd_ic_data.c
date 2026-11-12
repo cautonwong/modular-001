@@ -25,6 +25,29 @@ static nd_idis_profile_state_t *status_profile(nd_idis_objects_t *objects,
     return NULL;
 }
 
+static int event_object_category(const nd_obis_t *ln,
+                                 nd_idis_event_log_category_t *category)
+{
+    if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_STANDARD)) {
+        *category = ND_IDIS_EVENT_LOG_STANDARD;
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_FRAUD)) {
+        *category = ND_IDIS_EVENT_LOG_FRAUD;
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_DISCONNECTOR)) {
+        *category = ND_IDIS_EVENT_LOG_DISCONNECTOR;
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_MBUS)) {
+        *category = ND_IDIS_EVENT_LOG_MBUS;
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_PQ)) {
+        *category = ND_IDIS_EVENT_LOG_PQ;
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_COMM)) {
+        *category = ND_IDIS_EVENT_LOG_COMMUNICATION;
+    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_COMM_DETAILS)) {
+        *category = ND_IDIS_EVENT_LOG_COMMUNICATION;
+    } else {
+        return -1;
+    }
+    return 0;
+}
+
 int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                    uint8_t attribute_id,
                    const nd_axdr_reader_t *selector,
@@ -38,6 +61,7 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     nd_idis_event_state_t *state = &objects->event;
     nd_idis_profile_state_t *profile = status_profile(objects, ln);
+    nd_idis_event_log_category_t category;
     if (profile != NULL) {
         if (attribute_id == 1) {
             put_logical_name(out, ln);
@@ -47,12 +71,12 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_STANDARD)) {
+    } else if (event_object_category(ln, &category) == 0) {
         if (attribute_id == 1) {
             put_logical_name(out, ln);
         } else if (attribute_id == 2) {
             nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-            nd_axdr_put_u8(out, state->latest_event_code);
+            nd_axdr_put_u8(out, nd_idis_event_latest_code(state, category));
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }

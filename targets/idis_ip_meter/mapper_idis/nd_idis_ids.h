@@ -42,6 +42,104 @@ static const nd_obis_t ND_OBIS_AVERAGE_CURRENT_L1 = {1, 0, 31, 24, 0, 255};
 static const nd_obis_t ND_OBIS_AVERAGE_CURRENT_L2 = {1, 0, 51, 24, 0, 255};
 static const nd_obis_t ND_OBIS_AVERAGE_CURRENT_L3 = {1, 0, 71, 24, 0, 255};
 
+/* Remaining Pack3 profile objects. */
+static const nd_obis_t ND_OBIS_FRAUD_LOG = {0, 0, 99, 98, 1, 255};
+static const nd_obis_t ND_OBIS_DISCONNECTOR_LOG = {0, 0, 99, 98, 2, 255};
+static const nd_obis_t ND_OBIS_MBUS_EVENT_LOG = {0, 0, 99, 98, 3, 255};
+static const nd_obis_t ND_OBIS_PQ_LOG = {0, 0, 99, 98, 4, 255};
+static const nd_obis_t ND_OBIS_COMM_LOG = {0, 0, 99, 98, 5, 255};
+static const nd_obis_t ND_OBIS_COMM_DETAILS_LOG = {0, 0, 99, 98, 6, 255};
+static const nd_obis_t ND_OBIS_POWER_FAILURE_LOG = {1, 0, 99, 97, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_LOAD_PROFILE_1 = {0, 1, 24, 3, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_LOAD_PROFILE_2 = {0, 2, 24, 3, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_LOAD_PROFILE_3 = {0, 3, 24, 3, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_LOAD_PROFILE_4 = {0, 4, 24, 3, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_CONTROL_LOG_1 = {0, 1, 24, 5, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_CONTROL_LOG_2 = {0, 2, 24, 5, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_CONTROL_LOG_3 = {0, 3, 24, 5, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_CONTROL_LOG_4 = {0, 4, 24, 5, 0, 255};
+static const nd_obis_t ND_OBIS_DISPLAY_GENERAL = {0, 0, 21, 0, 1, 255};
+static const nd_obis_t ND_OBIS_DISPLAY_ALTERNATE = {0, 0, 21, 0, 2, 255};
+
+/* Event objects captured by the event log profiles. */
+static const nd_obis_t ND_OBIS_EVENT_OBJECT_FRAUD = {0, 0, 96, 11, 1, 255};
+static const nd_obis_t ND_OBIS_EVENT_OBJECT_DISCONNECTOR = {0, 0, 96, 11, 2, 255};
+static const nd_obis_t ND_OBIS_EVENT_OBJECT_MBUS = {0, 0, 96, 11, 3, 255};
+static const nd_obis_t ND_OBIS_EVENT_OBJECT_PQ = {0, 0, 96, 11, 4, 255};
+static const nd_obis_t ND_OBIS_EVENT_OBJECT_COMM = {0, 0, 96, 11, 5, 255};
+static const nd_obis_t ND_OBIS_EVENT_OBJECT_COMM_DETAILS = {0, 0, 96, 11, 6, 255};
+static const nd_obis_t ND_OBIS_POWER_FAILURE_DURATION = {0, 0, 96, 7, 19, 255};
+
+/* M-Bus profile status registers, one per channel. */
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_MBUS_1 = {0, 1, 96, 10, 3, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_MBUS_2 = {0, 2, 96, 10, 3, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_MBUS_3 = {0, 3, 96, 10, 3, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_MBUS_4 = {0, 4, 96, 10, 3, 255};
+
+/* M-Bus value registers captured by the M-Bus load profiles. */
+#define ND_OBIS_CONST(name, a_, b_, c_, d_, e_, f_) \
+    static const nd_obis_t name = {a_, b_, c_, d_, e_, f_}
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_1_1, 0, 1, 24, 2, 1, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_1_2, 0, 1, 24, 2, 2, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_1_3, 0, 1, 24, 2, 3, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_1_4, 0, 1, 24, 2, 4, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_2_1, 0, 2, 24, 2, 1, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_2_2, 0, 2, 24, 2, 2, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_2_3, 0, 2, 24, 2, 3, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_2_4, 0, 2, 24, 2, 4, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_3_1, 0, 3, 24, 2, 1, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_3_2, 0, 3, 24, 2, 2, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_3_3, 0, 3, 24, 2, 3, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_3_4, 0, 3, 24, 2, 4, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_4_1, 0, 4, 24, 2, 1, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_4_2, 0, 4, 24, 2, 2, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_4_3, 0, 4, 24, 2, 3, 255);
+ND_OBIS_CONST(ND_OBIS_MBUS_VALUE_4_4, 0, 4, 24, 2, 4, 255);
+#undef ND_OBIS_CONST
+
+/* Script tables (IC9) and their targets. */
+static const nd_obis_t ND_OBIS_SCRIPT_TARIFF = {0, 0, 10, 0, 100, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_MDI = {0, 0, 10, 0, 1, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_DISCONNECT = {0, 0, 10, 0, 106, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_LOAD_MGMT = {0, 0, 10, 0, 103, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_IMAGE = {0, 0, 10, 0, 107, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_PUSH = {0, 0, 10, 0, 108, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_FUNCTION_CONTROL = {0, 0, 10, 0, 111, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_MBUS_DISCONNECT = {0, 1, 10, 0, 106, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL = {0, 1, 10, 0, 111, 255};
+static const nd_obis_t ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL = {0, 11, 10, 0, 110, 255};
+
+/* Parameter registers: clock shift limit and power quality thresholds. */
+static const nd_obis_t ND_OBIS_CLOCK_SHIFT_LIMIT = {1, 0, 0, 9, 11, 255};
+static const nd_obis_t ND_OBIS_PQ_SAG_THRESHOLD = {1, 0, 12, 31, 0, 255};
+static const nd_obis_t ND_OBIS_PQ_SAG_TIME = {1, 0, 12, 43, 0, 255};
+static const nd_obis_t ND_OBIS_PQ_SWELL_THRESHOLD = {1, 0, 12, 35, 0, 255};
+static const nd_obis_t ND_OBIS_PQ_SWELL_TIME = {1, 0, 12, 44, 0, 255};
+static const nd_obis_t ND_OBIS_PQ_CUT_THRESHOLD = {1, 0, 12, 39, 0, 255};
+static const nd_obis_t ND_OBIS_PQ_CUT_TIME = {1, 0, 12, 45, 0, 255};
+
+/* Unimplemented targets referenced by the script tables. */
+static const nd_obis_t ND_OBIS_MBUS_DISCONNECT_1 = {0, 1, 24, 4, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_DISCONNECT_2 = {0, 2, 24, 4, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_DISCONNECT_3 = {0, 3, 24, 4, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_DISCONNECT_4 = {0, 4, 24, 4, 0, 255};
+static const nd_obis_t ND_OBIS_MBUS_FUNCTION_CONTROL = {0, 1, 44, 1, 0, 255};
+static const nd_obis_t ND_OBIS_FUNCTION_CONTROL = {0, 0, 44, 1, 0, 255};
+static const nd_obis_t ND_OBIS_TARIFF_ACTIVE_MASK_1 = {0, 0, 14, 0, 1, 255};
+static const nd_obis_t ND_OBIS_TARIFF_ACTIVE_MASK_2 = {0, 0, 14, 0, 2, 255};
+static const nd_obis_t ND_OBIS_LOAD_CONTROL_1 = {0, 1, 96, 3, 10, 255};
+static const nd_obis_t ND_OBIS_LOAD_CONTROL_2 = {0, 2, 96, 3, 10, 255};
+static const nd_obis_t ND_OBIS_LIMITER = {0, 0, 17, 0, 0, 255};
+static const nd_obis_t ND_OBIS_IMAGE_TRANSFER = {0, 0, 44, 0, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_0 = {0, 0, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_1 = {0, 1, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_2 = {0, 2, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_3 = {0, 3, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_4 = {0, 4, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_5 = {0, 5, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_6 = {0, 6, 25, 9, 0, 255};
+static const nd_obis_t ND_OBIS_PUSH_7 = {0, 7, 25, 9, 0, 255};
+
 static inline int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)
 {
     return left->a == right->a && left->b == right->b && left->c == right->c

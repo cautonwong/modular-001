@@ -18,7 +18,7 @@
 | `nd_measurement_value_t` | 16 B |
 | `nd_measurement_average_t` | 24 B |
 | `nd_idis_average_state_t` | 152 B |
-| `nd_idis_clock_state_t` | 40 B |
+| `nd_idis_clock_state_t` | 48 B |
 | `nd_pq_state_t` | 40 B |
 | `nd_idis_calendar_state_t` | 1768 B |
 | `nd_event_record_t` | 24 B |
@@ -28,11 +28,14 @@
 | `nd_demand_history_t` | 28 B |
 | `nd_activity_calendar_t` | 128 B |
 | `nd_calendar_bank_t` | 56 B |
-| `nd_idis_profile_state_t` | 504 B |
-| `nd_idis_profiles_t` | 11096 B |
-| `nd_idis_event_state_t` | 616 B |
+| `nd_idis_profile_config_t` | 240 B |
+| `nd_idis_profile_state_t` | 528 B |
+| `nd_idis_profiles_t` | 11624 B |
+| `nd_idis_event_state_t` | 672 B |
+| `nd_script_state_t` | 24 B |
+| `nd_idis_scheduler_state_t` | 12 B |
 | `nd_event_log_t` | 412 B |
-| `nd_idis_objects_t` | 15440 B |
+| `nd_idis_objects_t` | 15736 B |
 | `nd_idis_demand_state_t` | 44 B |
 | `nd_idis_extended_state_t` | 16 B |
 | `nd_capture_value_t` | 32 B |
@@ -60,14 +63,17 @@
 | 电能区 | 1 KB | `metering_state_t` 快照 |
 | 告警区 | 4 KB | Alarm Register/Filter/Descriptor、事件计数器 |
 | Billing | 4 KB | 13 条 |
-| LP1 | 48 KB | 960 条，约 32 到 40 B/条 |
-| LP2 | 16 KB | 240 条 |
-| PQ | 128 KB | 1152 条，12 个捕获对象 |
-| 事件日志 | 8 KB | Standard/Fraud/Disconnector/M-Bus/PQ/Communication |
-| M-Bus profile/control | 16 KB | 240/10 条 |
+| LP1 | 128 KB | 960 条，128 B slot |
+| LP2 | 32 KB | 240 条，128 B slot |
+| PQ | 160 KB | 1152 条，128 B slot，12 个捕获对象 |
+| 事件日志 | 7 x 16 KB | Standard/Fraud/Disconnector/M-Bus/PQ/Communication/Communication details |
+| Power failure log | 4 KB | 10 条 |
+| M-Bus load profile | 4 x 32 KB | 4 通道，240 条 |
+| M-Bus control log | 4 x 4 KB | 4 通道，10 条 |
+| Display profile | 2 x 4 KB | 2 个显示 profile |
 | 固件 | 剩余 | MX25L3206E 4 MB |
 
-Profile 总计约 220 KB，SPI flash 4 MB 足够。具体 slot size 和擦除块大小待定。
+Profile 区域总计约 592 KB（`nd_idis_profile_table.c` 的固定偏移），SPI flash 4 MB 足够。128 B slot 是当前统一值，擦除块和写入寿命待测。
 
 ## 4. 持久化顺序
 

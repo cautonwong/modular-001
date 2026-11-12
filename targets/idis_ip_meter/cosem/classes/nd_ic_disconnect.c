@@ -77,6 +77,48 @@ int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                                   : ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
+int nd_ic_disconnect_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                         uint8_t attribute_id, nd_axdr_reader_t *in)
+{
+    nd_idis_objects_t *objects = ctx;
+    (void)client_sap;
+    if (objects == NULL || ln == NULL || in == NULL
+        || !nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (nd_axdr_get_tag(in) != ND_AXDR_ENUM) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    uint8_t value = nd_axdr_get_u8(in);
+    if (attribute_id == 4) {
+        if (value > 6) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        objects->disconnect.control_mode = value;
+        return ND_OK;
+    }
+    if (attribute_id == 3) {
+        /* 2 = local disconnect (ready for reconnection), 1 = local reconnect,
+         * 0 = direct remote disconnect. */
+        nd_disconnect_trigger_t trigger;
+        if (value == 0) {
+            trigger = ND_DISCONNECT_REMOTE_DISCONNECT;
+        } else if (value == 1) {
+            trigger = ND_DISCONNECT_LOCAL_RECONNECT;
+        } else if (value == 2) {
+            trigger = ND_DISCONNECT_LOCAL_DISCONNECT;
+        } else {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        nd_datetime_t now;
+        read_now(objects, &now);
+        return nd_disconnect_request(&objects->disconnect, trigger, &now) == 0
+                   ? ND_OK
+                   : ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    return ND_ERR_ATTRIBUTE_UNDEFINED;
+}
+
 int nd_ic_disconnect_action(void *ctx, uint8_t client_sap,
                             const nd_obis_t *ln, uint8_t method_id,
                             nd_axdr_reader_t *in, nd_axdr_writer_t *out)

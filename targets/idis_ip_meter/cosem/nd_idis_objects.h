@@ -7,10 +7,12 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_demand.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_average.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_pq.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "domain/metering/energy_set.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 
@@ -30,6 +32,8 @@ typedef struct {
     nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];
     nd_idis_average_state_t average;
     nd_pq_state_t pq;
+    nd_script_state_t scripts;
+    nd_idis_scheduler_state_t scheduler;
 } nd_idis_objects_t;
 
 #endif
