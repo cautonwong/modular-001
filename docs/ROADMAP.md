@@ -106,6 +106,7 @@
 - `target.stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项。
 - 18 个 target 子目录各自建立清单，组件总数 59。
 - 59 个组件全部检查 include 依赖和层方向，legacy 不再豁免；协议组件通过 `application/ports/fifo_channel.h` 脱离 infra 头。
+- `check_components.py` 解析全部 `.ewp` 的 include 路径，按所属工程的搜索顺序解析裸头名；未构建（`exclude`）的源文件不参与依赖检查。
 - legacy 容器已按目录拆开：`infra.boot` 拆成 app/drivers/hd/updata，`legacy.kernel_headers` 拆成 kernel/base/dlms/test 头，`target.msta` 拆出 apps；`infra.os.baremetal` 只有单个源文件，保持原样。
 
 ### P2.3 协议适配器归位（依赖完成，forward 未绑定）

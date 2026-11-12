@@ -120,6 +120,7 @@ python3 tools/legacy_baseline.py
 - `tools/check-firmware-link.py` 按产品源清单编译并链接，同时要求与 EWP 源表双向一致，链接出 V85XXP 最终 ELF。
 - `tools/check-persistence.sh` 断言旧持久化结构大小和偏移不变。
 - `tools/check_instance_boundary.py` 禁止 domain/application 看到 instance 和 mbase 布局。
+- `tools/check_components.py` 校验组件归属、include 依赖和层方向；include 按仓库内 IAR 工程的搜索路径解析。
 
 ## 5. 关键设计决策
 
@@ -279,6 +280,7 @@ infra 实现这些端口。target 在组合根里注入。
 116. 持久化探针进 CI：新增 `tools/check-persistence.sh`，编译并运行 `tools/legacy_probe.c`，断言结构体大小 1368、`persistent_section_start` 849、`active_p` 852、`active_n` 904。`tools/ci.sh` 已调用。
 117. 产品源清单锁定 IAR 源表：`product_manifest.component_sources` 只输出 `.c`，并修复 `exclude` 对显式文件路径不生效的问题；13 个组件清单补记 55 个未参与 VG_DTZY 构建的 owned 源文件（Windows 驱动、RTOS 内核、legacy 应用/需量/月结、测试用例等）。`check-firmware-link.py --product` 改为按 product.yaml 闭包编译源文件，并要求闭包与 `.ewp` 源表双向一致，只在一侧出现的源文件直接失败。CI 全绿：205 个源文件加启动和桩共 207 个对象，`nm -u=0`。
 118. legacy 容器拆分：`infra.boot` 拆为 `infra.boot.app`、`infra.boot.drivers`、`infra.boot.hd`、`infra.boot.updata`；`legacy.kernel_headers` 拆为 `legacy.kernel_headers`（kernel 头）、`legacy.base_headers`、`legacy.dlms_headers`、`legacy.test_support`；`target.msta` 拆出 `target.msta.apps`。`infra.os.baremetal` 只有一个源文件，保持原组件。依赖按真实 include 声明，组件清单从 52 增至 59，其余检查项不变。
+119. include 搜索路径检查：`check_components.py` 解析仓库内全部 `.ewp` 的 `CCIncludePath2`，按所属 IAR 工程的文件目录、include 路径、仓库根顺序解析 include；文件级 `exclude` 现在也从检查中跳过。补记真实依赖：dl645→domain.events/legacy.base_headers，dl698→dl645，infra.kernel/soc/security→legacy 头，infra.security→dl698；产品清单同步选择（electricity 42、comm_plc 12）。`legacy.kernel_headers` 通过 `port.h` 反向依赖 `target.stategrid_meter`，已显式声明并注释；尝试把 mbase 段标记宏移出 port.h 会让 40 个文件丢失传递 include，暂不拆分。
 
 ## 7. 未完成与下一步
 

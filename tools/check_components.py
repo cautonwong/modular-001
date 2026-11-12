@@ -9,6 +9,9 @@ components are checked for metadata only.
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
+
+import legacy_baseline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_ROOTS = ("components", "domain", "application", "infra", "nidavellir", "targets")
@@ -77,9 +80,68 @@ def target_layer(include):
     return None
 
 
+def ewp_projects():
+    """Include directories and source lists of every IAR project in the tree."""
+    projects = []
+    for dirpath, dirs, files in os.walk(ROOT):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        for filename in sorted(files):
+            if not filename.endswith(".ewp"):
+                continue
+            path = os.path.join(dirpath, filename)
+            tree = ET.parse(path)
+            configuration = legacy_baseline.first_configuration(tree)
+            project_dir = os.path.dirname(path)
+            includes = []
+            for raw in legacy_baseline.collect_option(configuration, "CCIncludePath2"):
+                resolved = os.path.normpath(
+                    raw.replace("$PROJ_DIR$", project_dir).replace("\\", "/"))
+                if os.path.isdir(resolved):
+                    includes.append(resolved)
+            sources = set()
+            for element in tree.getroot().iter("name"):
+                text = element.text or ""
+                if text.endswith(".c"):
+                    sources.add(os.path.normpath(
+                        text.replace("$PROJ_DIR$", project_dir).replace("\\", "/")))
+            projects.append({"ewp": path, "includes": includes, "sources": sources})
+    return sorted(projects, key=lambda project: project["ewp"])
+
+
+def projects_for_source(path, projects):
+    """Projects whose include trail reaches the file, most specific first."""
+    best_length = -1
+    best = []
+    for project in projects:
+        if path in project["sources"]:
+            return [project]
+        for include_dir in project["includes"]:
+            if path == include_dir or path.startswith(include_dir + os.sep):
+                if len(include_dir) > best_length:
+                    best_length = len(include_dir)
+                    best = [project]
+                elif len(include_dir) == best_length and project not in best:
+                    best.append(project)
+    return best
+
+
+def resolve_include(source, include, projects):
+    include = include.replace("\\", "/")
+    candidates = [os.path.join(os.path.dirname(source), include)]
+    for project in projects_for_source(source, projects):
+        candidates.extend(os.path.join(base, include) for base in project["includes"])
+    candidates.append(os.path.join(ROOT, include))
+    for candidate in candidates:
+        candidate = os.path.normpath(candidate)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def main():
     errors = []
     components = discover()
+    projects = ewp_projects()
     owned_components = [
         (os.path.join(ROOT, path), component)
         for component in components
@@ -127,6 +189,8 @@ def main():
                     if not SOURCE.search(filename):
                         continue
                     source = os.path.join(dirpath, filename)
+                    if any(source == ex for ex in excludes):
+                        continue
                     rel_source = os.path.relpath(source, ROOT)
                     with open(source, encoding="utf-8", errors="replace") as handle:
                         for number, line in enumerate(handle, 1):
@@ -142,12 +206,9 @@ def main():
                                         f"may not include {include} ({target})"
                                     )
                             dependency = None
-                            for candidate in (
-                                    os.path.join(ROOT, include),
-                                    os.path.normpath(os.path.join(dirpath, include))):
-                                dependency = component_for(candidate)
-                                if dependency is not None:
-                                    break
+                            resolved = resolve_include(source, include, projects)
+                            if resolved is not None:
+                                dependency = component_for(resolved)
                             if (dependency is not None
                                     and dependency is not component
                                     and dependency.get("name") not in component.get(
