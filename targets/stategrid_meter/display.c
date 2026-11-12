@@ -11,6 +11,12 @@
 #include "infra/soc/v85xxp/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
 
+#ifdef ND_FIRMWARE_SIM
+static LCD_TypeDef sim_lcd;
+#undef LCD
+#define LCD (&sim_lcd)
+#endif
+
 extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize);
 
 /**********************************************************************/
@@ -257,7 +263,7 @@ typedef struct
     unsigned long   Oad; //oad
     unsigned char   Sequ;//序号
 	unsigned int    Info;//数据信息
-	unsigned int    Sign;//显示内容信息
+	uintptr_t       Sign;//显示内容信息（指向显示符号表）
 } DISPLAYTAB;
 
  
@@ -307,23 +313,23 @@ struct pipeline_t* pipeline;
 const  DISPLAYTAB DisplayTab[] =
 {
     //当前时间
-    0xA001,     0x40000200,     0x00,   DispData_RAM + 3,					                    (unsigned int)SIGN_RIQI,//日期
-    0xA002,     0x40000200,     0x00,   DispData_RAM + 3,					                    (unsigned int)SIGN_SHIJIAN,//时间
-    0xA003,     0x20000201,     0x00,   DispData_RAM + DispData_HEX + 2,						(unsigned int)SIGN_DIANYA,//电压
-    0xA006,     0x20010201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(unsigned int)SIGN_DIANLIU,//火线电流
-    0xA009,     0x20010400,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(unsigned int)SIGN_LINGXIANDIANLIU,//零线电流
-    0xA00A,     0x20040201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(unsigned int)SIGN_GONGLV,//A相功率
-    0xA00B,     0x20040202,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +3,		    (unsigned int)SIGN_GONGLV,//A相功率
-    0xA012,     0x200A0201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +2,		    (unsigned int)SIGN_GONGLVYINSU,//A相功率因数
-    0xA013,     0x200A0202,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 2,		(unsigned int)SIGN_GONGLVYINSU,//A相功率因数
+    0xA001,     0x40000200,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_RIQI,//日期
+    0xA002,     0x40000200,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_SHIJIAN,//时间
+    0xA003,     0x20000201,     0x00,   DispData_RAM + DispData_HEX + 2,						(uintptr_t)SIGN_DIANYA,//电压
+    0xA006,     0x20010201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_DIANLIU,//火线电流
+    0xA009,     0x20010400,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_LINGXIANDIANLIU,//零线电流
+    0xA00A,     0x20040201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_GONGLV,//A相功率
+    0xA00B,     0x20040202,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +3,		    (uintptr_t)SIGN_GONGLV,//A相功率
+    0xA012,     0x200A0201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +2,		    (uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
+    0xA013,     0x200A0202,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 2,		(uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
     
-    0xB001,		0x40010200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(unsigned int)SIGN_NULL,//表地址高4位
-    0xB002,		0x40010200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(unsigned int)SIGN_NULL,//表地址低8位
-    0xB003,		0x40020200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(unsigned int)SIGN_BIAOHAO,//表号高4位
-    0xB004,		0x40020200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(unsigned int)SIGN_BIAOHAO,//表号低8位
-    0xB005,		0x40030200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(unsigned int)SIGN_HUHAO,//客户编号高4位
-    0xB006,		0x40030200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(unsigned int)SIGN_HUHAO,//客户编号低8位
-    0xB007,		0x41090200,     0x00,   DispData_E2PROM + DispData_HEX +4,						(unsigned int)SIGN_CHANGSHU,//电表有功常数  
+    0xB001,		0x40010200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_NULL,//表地址高4位
+    0xB002,		0x40010200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_NULL,//表地址低8位
+    0xB003,		0x40020200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_BIAOHAO,//表号高4位
+    0xB004,		0x40020200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_BIAOHAO,//表号低8位
+    0xB005,		0x40030200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_HUHAO,//客户编号高4位
+    0xB006,		0x40030200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_HUHAO,//客户编号低8位
+    0xB007,		0x41090200,     0x00,   DispData_E2PROM + DispData_HEX +4,						(uintptr_t)SIGN_CHANGSHU,//电表有功常数  
 #if 0    
     //正向电能量
     //0xC0FF,     0xC000~0xC00C:总，费率1~12;   0xC000~0xC180:当前~上24月正向总电能

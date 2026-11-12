@@ -108,7 +108,7 @@ struct context_645_t;
 typedef struct
 {
 	const unsigned long	ID;//通讯ID
-	unsigned int	Addr;//数据地址
+	uintptr_t	Addr;//数据地址（可能是资源偏移，也可能是指向版本字符串的地址）
     unsigned short format;   //格式
 	const unsigned long    Info;//数据信息
 }COMMTAB;

@@ -30,6 +30,11 @@ extern const uint32_t baud_table[11];
 
 extern int baremetal_instance_entry(struct instance_t* instance);
 
+#ifdef ND_FIRMWARE_SIM
+int nd_sim_should_stop(struct instance_t* instance);
+void nd_sim_after_run(struct instance_t* instance);
+#endif
+
 
 struct mbase_control_block_t* mbase_cb_do_not_operation;//只用于仿真调试监控
 
@@ -214,11 +219,15 @@ struct pipeline_t* pipelines[] =
 
 void csstack_base_init(void)
 {
+#ifdef ND_FIRMWARE_SIM
+    return;
+#else
     uint8_t *p = (uint8_t *)&CSTACK$$Base;
-    
+
     char *stack_check = "stack overflow\n";
-    
+
     ndv_memcopy(p,stack_check,15);
+#endif
 }
 
 
@@ -468,11 +477,20 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     {
         size_t i;
 
+#ifdef ND_FIRMWARE_SIM
+        if (nd_sim_should_stop(instance))
+        {
+            break;
+        }
+#endif
         for (i = 0; i < dl698_component_count; i++)
         {
             nd_dl698_poll(dl698_components[i]);
         }
         nidavellir_run_baremetal(instance);
+#ifdef ND_FIRMWARE_SIM
+        nd_sim_after_run(instance);
+#endif
     }
     return 0;
 }

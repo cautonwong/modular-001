@@ -137,7 +137,7 @@ const COMMTAB  CommTab[] =
 	0xA8000100,	0xFFFF,							FORMAT_08,      CommData_WR + CommData_RAM + 1,	    //工厂模式
 	0xA8000105, 0xFFFF,							FORMAT_00,      CommData_W + CommData_FACTORY + 0,  //默认参数初始化
 	
-	0xA8001001,	(unsigned int)FirmWareVersion,  FORMAT_00,      CommData_R + CommData_RAM + 20,//厂家内部软件版本号    
+	0xA8001001,	(uintptr_t)FirmWareVersion,  FORMAT_00,      CommData_R + CommData_RAM + 20,//厂家内部软件版本号
 	0xA8F00002,	0xFFFF,					        FORMAT_08,      CommData_WR + CommData_E2PROM + 4,	//背光报警控制字
 	0xA8F00003,	0xFFFF,						    FORMAT_08,      CommData_WR + CommData_RAM + 2,	//电能表类型、功能配置字
 	0xA8F00051,	0xFFFF,							FORMAT_08,      CommData_WR + 2,	//掉电主动上报的阈值时间

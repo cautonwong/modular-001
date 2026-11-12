@@ -121,3 +121,59 @@ target_sources(test_fr_698_set_len PRIVATE
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_client.c
 )
+
+# ---------------------------------------------------------------------------
+# Whole-firmware host simulation
+#
+# Builds the stategrid_meter application, domain, mapper and resource-manager
+# sources from the authoritative IAR project, replacing the board/SOC layers
+# with tests/sim stubs and file-backed EEPROM/flash devices. The entry point
+# still runs the real baremetal loop; its infinite loop is bounded by
+# nd_sim_should_stop().
+# ---------------------------------------------------------------------------
+
+option(BLADE_FIRMWARE_SIM_PROFILE "Build firmware_sim with gprof instrumentation" OFF)
+
+set(FIRMWARE_SIM_MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/firmware_sim_manifest.cmake")
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} ${BLADE_ROOT}/tools/firmware_sim_manifest.py --cmake
+    OUTPUT_FILE ${FIRMWARE_SIM_MANIFEST}
+    RESULT_VARIABLE FIRMWARE_SIM_MANIFEST_RESULT
+)
+if(NOT FIRMWARE_SIM_MANIFEST_RESULT EQUAL 0)
+    message(FATAL_ERROR "cannot generate firmware simulation manifest")
+endif()
+include(${FIRMWARE_SIM_MANIFEST})
+
+add_executable(firmware_sim
+    ${FIRMWARE_SIM_SOURCES}
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_main.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_trace.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_devices.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_stubs.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/support/file_store.c
+)
+target_include_directories(firmware_sim PRIVATE ${FIRMWARE_SIM_INCLUDES})
+target_compile_definitions(firmware_sim PRIVATE ND_FIRMWARE_SIM)
+target_compile_options(firmware_sim PRIVATE
+    -fcommon
+    -fno-stack-protector
+    -w
+    -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
+)
+target_link_options(firmware_sim PRIVATE -no-pie)
+target_link_libraries(firmware_sim PRIVATE m)
+set_source_files_properties(
+    ${BLADE_ROOT}/targets/stategrid_meter/stategrid_meter_entry.c
+    PROPERTIES COMPILE_DEFINITIONS "main=nd_firmware_main"
+)
+if(BLADE_FIRMWARE_SIM_PROFILE)
+    target_compile_options(firmware_sim PRIVATE -pg)
+    target_link_options(firmware_sim PRIVATE -pg)
+endif()
+
+add_test(NAME firmware_sim
+    COMMAND firmware_sim --cycles 3
+            --eeprom ${CMAKE_CURRENT_BINARY_DIR}/backupfiles/test_eeprom.bin
+            --flash ${CMAKE_CURRENT_BINARY_DIR}/backupfiles/test_flash.bin
+)

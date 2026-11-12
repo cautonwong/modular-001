@@ -13,6 +13,10 @@ extern const uint8_t init_Meter_Type[];
 #endif 
 
 #include "targets/stategrid_meter/board/board_io.h"
+#ifdef ND_FIRMWARE_SIM
+void nd_sim_filter(struct instance_t* instance, struct pipeline_t* pipeline, const struct filter_t* filter, int ret);
+void nd_sim_message(struct instance_t* instance, struct message_t* mesg);
+#endif
 extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
 extern int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)
@@ -287,6 +291,9 @@ int nidavellir_run(struct instance_t *instance)
             do
             {
                 ret = filter->on_work(instance, pipeline, &mesg);
+#ifdef ND_FIRMWARE_SIM
+                nd_sim_filter(instance, pipeline, filter, ret);
+#endif
                 if (ret > 1)
                 {
                     filter = id_to_filter(pipeline->filters, n, ret);
@@ -456,6 +463,9 @@ int nidavellir_run_baremetal(struct instance_t* instance)
             do
             {
                 ret = filter->on_work(instance, pipeline, &mesg);
+#ifdef ND_FIRMWARE_SIM
+                nd_sim_filter(instance, pipeline, filter, ret);
+#endif
                 if (ret > 1)
                 {
                     filter = id_to_filter(pipeline->filters, n, ret);
@@ -560,6 +570,9 @@ int send_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct mes
     }   
     mesg->magic = MSG_MAGIC;
     mesg->check = nd_get_crc16((uint8_t*)mesg, sizeof(struct message_t) - 2);
+#ifdef ND_FIRMWARE_SIM
+    nd_sim_message(instance, mesg);
+#endif
 #if 0
     log_info(": Free=%d.from=%d.to=%d.ctrl=%d.\n", fifoBuf_getFree(fifo), mesg->from, mesg->to, mesg->ctrl);
 #endif

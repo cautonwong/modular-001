@@ -24,6 +24,12 @@
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 extern int16_t Check_para_Pro(struct instance_t* instance);
 extern void Poffset_adj_oneself(struct instance_t* instance);
+#ifdef ND_FIRMWARE_SIM
+void nd_sim_stage(const char *name);
+#define ND_SIM_STAGE(name) nd_sim_stage(name)
+#else
+#define ND_SIM_STAGE(name)
+#endif
 //#define     P_BACKLIGHT_ON      GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT |= 0x10; //推挽输出高
 //#define     P_BACKLIGHT_OFF     GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT &=~0x10; //推挽输出低
 
@@ -246,31 +252,45 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
           //controlData(instance,pipeline,mesg);
           break;
       case MSG_SECOND:
-      
+
+            ND_SIM_STAGE("SecTick_Task");
             SecTick_Task(instance, pipeline);
 
+            ND_SIM_STAGE("Rtc_Prossecc");
             Rtc_Prossecc(instance, pipeline);
+            ND_SIM_STAGE("TouFeePro");
             TouFeePro(instance, pipeline);
-            
+
+            ND_SIM_STAGE("Electrical_measurement");
             Electrical_measurement(instance, pipeline);
 
+            ND_SIM_STAGE("Energy_Pluse_Count");
             Energy_Pluse_Count(instance, pipeline);
 
+            ND_SIM_STAGE("Energy_Meter");
             Energy_Meter(instance, pipeline);
 
+            ND_SIM_STAGE("freeze_pro");
             freeze_pro(instance, pipeline, mesg);
 
+            ND_SIM_STAGE("event_pro");
             event_pro(instance, pipeline, mesg);
 
+            ND_SIM_STAGE("Key_Display");
             Key_Display(instance, pipeline, 0);
+            ND_SIM_STAGE("Display");
             Display(instance, pipeline);
 
+            ND_SIM_STAGE("backlight_pro");
             backlight_pro(instance, pipeline, mesg);
 
+            ND_SIM_STAGE("do_relay");
             do_relay(instance, pipeline);
 
+            ND_SIM_STAGE("relay_led_ctl");
             relay_led_ctl(instance, pipeline);
 
+            ND_SIM_STAGE("IOStateCheck");
             IOStateCheck(instance, pipeline);
 
             instance->reset_flag = 0x00; //走完一圈秒任务后 复位标志清零
