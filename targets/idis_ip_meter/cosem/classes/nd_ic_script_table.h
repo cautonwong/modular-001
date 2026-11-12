@@ -78,6 +78,10 @@ int nd_ic_script_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                         nd_axdr_writer_t *out);
 
 /* Runs every action of one script through the COSEM port. */
+int nd_idis_script_count(const nd_script_state_t *state,
+                         const nd_obis_t *table_ln);
+int nd_idis_script_id(const nd_script_state_t *state, const nd_obis_t *table_ln,
+                      uint8_t index);
 int nd_idis_script_execute(const nd_script_state_t *state,
                            const nd_cosem_port_t *port, uint8_t client_sap,
                            const nd_obis_t *table_ln, uint16_t script_id);

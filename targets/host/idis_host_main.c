@@ -261,6 +261,53 @@ static void usage(const char *name)
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
 }
 
+static const char *obis_text(const nd_obis_t *ln, char *buffer,
+                             size_t length)
+{
+    snprintf(buffer, length, "%u-%u:%u.%u.%u.%u", ln->a, ln->b, ln->c, ln->d,
+             ln->e, ln->f);
+    return buffer;
+}
+
+static void host_configure_push(nd_idis_objects_t *objects,
+                                const nd_obis_t *ln)
+{
+    uint8_t push_buffer[64];
+    nd_axdr_writer_t push_out;
+    nd_axdr_reader_t push_in;
+    nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
+    nd_axdr_put_array_header(&push_out, 1);
+    nd_axdr_put_structure_header(&push_out, 5);
+    nd_axdr_put_tag(&push_out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&push_out, ND_IC_REGISTER);
+    nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&push_out, 6);
+    nd_axdr_put_octets(&push_out,
+                       (const uint8_t *)&ND_OBIS_ACTIVE_ENERGY_IMPORT, 6);
+    nd_axdr_put_tag(&push_out, ND_AXDR_INTEGER);
+    nd_axdr_put_u8(&push_out, 2);
+    nd_axdr_put_tag(&push_out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&push_out, 0);
+    nd_axdr_put_structure_header(&push_out, 2);
+    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&push_out, 0);
+    nd_axdr_put_tag(&push_out, ND_AXDR_NULL);
+    nd_axdr_reader_init(&push_in, push_buffer, push_out.len);
+    (void)nd_cosem_port_set(objects, 16, ND_IC_PUSH_SETUP, ln, 2, &push_in);
+
+    nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
+    nd_axdr_put_structure_header(&push_out, 3);
+    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&push_out, 0); /* TCP */
+    nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&push_out, 9);
+    nd_axdr_put_octets(&push_out, (const uint8_t *)"192.0.2.1", 9);
+    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&push_out, 4); /* A-XDR encoded APDU */
+    nd_axdr_reader_init(&push_in, push_buffer, push_out.len);
+    (void)nd_cosem_port_set(objects, 16, ND_IC_PUSH_SETUP, ln, 3, &push_in);
+}
+
 int main(int argc, char **argv)
 {
     const char *backup_dir = NULL;
@@ -550,6 +597,13 @@ int main(int argc, char **argv)
         pq->after_capture_ctx = &objects.average;
     }
 
+    static const nd_obis_t push_setups[8] = {
+        ND_OBIS_PUSH_0, ND_OBIS_PUSH_1, ND_OBIS_PUSH_2, ND_OBIS_PUSH_3,
+        ND_OBIS_PUSH_4, ND_OBIS_PUSH_5, ND_OBIS_PUSH_6, ND_OBIS_PUSH_7};
+    for (uint8_t index = 0; index < 8; index++) {
+        host_configure_push(&objects, &push_setups[index]);
+    }
+
     for (unsigned second = 0; second < seconds; second++) {
         host_clock_tick(&clock_state);
         nd_clock_value_t now = host_clock_value(&clock_state);
@@ -572,6 +626,9 @@ int main(int argc, char **argv)
                                         &objects.scripts, 16);
         (void)nd_idis_limiter_on_second(&objects.limiter, &port,
                                         &objects.scripts, 16);
+        /* Simulated meter input: one active-import pulse per second. */
+        (void)nd_energy_set_add_pulses(&objects.energy,
+                                       ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1, 1);
         for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
             (void)nd_idis_mbus_on_second(&objects.mbus, channel);
         }
@@ -640,51 +697,15 @@ int main(int argc, char **argv)
             (void)nd_idis_profile_capture(profile, &port, 16, &now);
         }
     }
-    /* Push setup 1: one register plus a destination, then a push. */
-    uint8_t push_buffer[64];
-    nd_axdr_writer_t push_out;
-    nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
-    nd_axdr_put_array_header(&push_out, 1);
-    nd_axdr_put_structure_header(&push_out, 5);
-    nd_axdr_put_tag(&push_out, ND_AXDR_LONG_UNSIGNED);
-    nd_axdr_put_u16(&push_out, ND_IC_REGISTER);
-    nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
-    nd_axdr_put_length(&push_out, 6);
-    nd_axdr_put_octets(&push_out,
-                       (const uint8_t *)&ND_OBIS_ACTIVE_ENERGY_IMPORT, 6);
-    nd_axdr_put_tag(&push_out, ND_AXDR_INTEGER);
-    nd_axdr_put_u8(&push_out, 2);
-    nd_axdr_put_tag(&push_out, ND_AXDR_LONG_UNSIGNED);
-    nd_axdr_put_u16(&push_out, 0);
-    nd_axdr_put_structure_header(&push_out, 2);
-    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
-    nd_axdr_put_u8(&push_out, 0);
-    nd_axdr_put_tag(&push_out, ND_AXDR_NULL);
-    nd_axdr_reader_t push_in;
-    nd_axdr_reader_init(&push_in, push_buffer, push_out.len);
-    (void)nd_cosem_port_set(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
-                            2, &push_in);
-
-    nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
-    nd_axdr_put_structure_header(&push_out, 3);
-    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
-    nd_axdr_put_u8(&push_out, 0); /* TCP */
-    nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
-    nd_axdr_put_length(&push_out, 9);
-    nd_axdr_put_octets(&push_out, (const uint8_t *)"192.0.2.1", 9);
-    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
-    nd_axdr_put_u8(&push_out, 4); /* A-XDR encoded APDU */
-    nd_axdr_reader_init(&push_in, push_buffer, push_out.len);
-    (void)nd_cosem_port_set(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
-                            3, &push_in);
-
     uint8_t push_parameter[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_t push_in;
     nd_axdr_reader_init(&push_in, push_parameter, sizeof(push_parameter));
     (void)nd_cosem_port_action(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
                                1, &push_in, NULL);
 
     if (audit) {
         static uint8_t buffer[4096];
+        char script_buf[32];
         size_t ok = 0;
         size_t fail = 0;
         for (size_t index = 0; index < OBIS_AUDIT_COUNT; index++) {
@@ -735,6 +756,41 @@ int main(int argc, char **argv)
         }
         printf("METHOD SUMMARY ok=%zu other=%zu total=%zu\n", mok, mfail,
                mok + mfail);
+        const nd_obis_t *script_tables[] = {
+            &ND_OBIS_SCRIPT_TARIFF, &ND_OBIS_SCRIPT_MDI,
+            &ND_OBIS_SCRIPT_DISCONNECT, &ND_OBIS_SCRIPT_LOAD_MGMT,
+            &ND_OBIS_SCRIPT_IMAGE, &ND_OBIS_SCRIPT_PUSH,
+            &ND_OBIS_SCRIPT_FUNCTION_CONTROL,
+            &ND_OBIS_SCRIPT_MBUS_DISCONNECT,
+            &ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL,
+            &ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL};
+        size_t sok = 0;
+        size_t sfail = 0;
+        for (size_t table = 0;
+             table < sizeof(script_tables) / sizeof(script_tables[0]);
+             table++) {
+            int count = nd_idis_script_count(&objects.scripts,
+                                             script_tables[table]);
+            for (int index = 0; index < count; index++) {
+                int id = nd_idis_script_id(&objects.scripts,
+                                           script_tables[table],
+                                           (uint8_t)index);
+                int result = nd_idis_script_execute(
+                    &objects.scripts, &port, 16, script_tables[table],
+                    (uint16_t)id);
+                if (result == ND_OK) {
+                    sok++;
+                } else {
+                    sfail++;
+                }
+                printf("SCRIPT %s %d %d\n",
+                       obis_text(script_tables[table], script_buf,
+                                 sizeof(script_buf)),
+                       id, result);
+            }
+        }
+        printf("SCRIPT SUMMARY ok=%zu fail=%zu total=%zu\n", sok, sfail,
+               sok + sfail);
         return 0;
     }
 
@@ -821,6 +877,10 @@ int main(int argc, char **argv)
             mbus_installed++;
         }
     }
+    printf("energy_raw=%lld\n",
+           (long long)nd_energy_set_read_raw(&objects.energy,
+                                             ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                             1));
     printf("mbus=%u values=%u\n", mbus_installed,
            objects.mbus.values[0][0].value);
     printf("push=%" PRIu32 "\n", objects.push.state.setups[1].pushes);

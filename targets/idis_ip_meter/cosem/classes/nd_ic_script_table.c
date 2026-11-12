@@ -118,7 +118,7 @@ static const nd_script_t load_scripts[] = {
 
 /* Image activation. */
 static const nd_script_action_t image_actions[] = {
-    A_EMPTY(2, ND_IC_IMAGE_TRANSFER, ND_OBIS_IMAGE_TRANSFER, 4),
+    A_ACT(ND_IC_IMAGE_TRANSFER, ND_OBIS_IMAGE_TRANSFER, 4, 2, 0x0F, 0x00),
 };
 static const nd_script_t image_scripts[] = {
     {1, 1, image_actions},
@@ -171,29 +171,29 @@ static const nd_script_action_t fc_actions_2[] = {
           0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '2', 0x03, 0x00),
 };
 static const nd_script_action_t fc_actions_3[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 13,
-          0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '1', 0x03, 0x01),
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 15,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '1', 0x03, 0x01),
 };
 static const nd_script_action_t fc_actions_4[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 13,
-          0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '1', 0x03, 0x00),
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 15,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '1', 0x03, 0x00),
 };
 static const nd_script_action_t fc_actions_5[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 13,
-          0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '2', 0x03, 0x01),
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 15,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '2', 0x03, 0x01),
 };
 static const nd_script_action_t fc_actions_6[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 13,
-          0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '2', 0x03, 0x00),
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 15,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 'L', 'P', 'C', 'A', 'P', '_', '2', 0x03, 0x00),
 };
 static const nd_script_action_t fc_actions_7[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'I', 'F', '_', 'L', 'O', '_', '2', 'W',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'I', 'F', '_', 'L', 'O', '_', '2', 'W',
           0x03, 0x01),
 };
 static const nd_script_action_t fc_actions_8[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'I', 'F', '_', 'L', 'O', '_', '2', 'W',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'I', 'F', '_', 'L', 'O', '_', '2', 'W',
           0x03, 0x00),
 };
 static const nd_script_t fc_scripts[] = {
@@ -237,43 +237,43 @@ static const nd_script_t mbus_disc_scripts[] = {
 
 /* M-Bus function control script table. */
 static const nd_script_action_t mbus_fc_actions_1[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '1',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '1',
           0x03, 0x01),
 };
 static const nd_script_action_t mbus_fc_actions_2[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '1',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '1',
           0x03, 0x00),
 };
 static const nd_script_action_t mbus_fc_actions_3[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '2',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '2',
           0x03, 0x01),
 };
 static const nd_script_action_t mbus_fc_actions_4[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '2',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '2',
           0x03, 0x00),
 };
 static const nd_script_action_t mbus_fc_actions_5[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '3',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '3',
           0x03, 0x01),
 };
 static const nd_script_action_t mbus_fc_actions_6[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '3',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '3',
           0x03, 0x00),
 };
 static const nd_script_action_t mbus_fc_actions_7[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '4',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '4',
           0x03, 0x01),
 };
 static const nd_script_action_t mbus_fc_actions_8[] = {
-    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 14,
-          0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '4',
+    A_ACT(ND_IC_FUNCTION_CONTROL, ND_OBIS_MBUS_FUNCTION_CONTROL, 1, 16,
+          0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 'L', 'P', 'C', 'A', 'P', '_', 'M', '4',
           0x03, 0x00),
 };
 static const nd_script_t mbus_fc_scripts[] = {
@@ -689,6 +689,29 @@ int nd_ic_script_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     return ND_OK;
+}
+
+int nd_idis_script_count(const nd_script_state_t *state,
+                         const nd_obis_t *table_ln)
+{
+    if (state == NULL || table_ln == NULL) {
+        return -1;
+    }
+    int table = find_table_index(state, table_ln);
+    return table < 0 ? -1 : table_script_count(state, (uint8_t)table);
+}
+
+int nd_idis_script_id(const nd_script_state_t *state, const nd_obis_t *table_ln,
+                      uint8_t index)
+{
+    if (state == NULL || table_ln == NULL) {
+        return -1;
+    }
+    int table = find_table_index(state, table_ln);
+    if (table < 0 || index >= table_script_count(state, (uint8_t)table)) {
+        return -1;
+    }
+    return (int)table_script_id(state, (uint8_t)table, index);
 }
 
 int nd_idis_script_execute(const nd_script_state_t *state,
