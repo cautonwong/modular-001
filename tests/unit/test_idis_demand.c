@@ -176,6 +176,51 @@ static void test_last_average_and_apparent_groups(void)
     TEST_ASSERT_EQUAL_UINT32(0, objects.demand[4].history.last_value);
 }
 
+static int fake_power(void *ctx, nd_measure_quantity_t quantity,
+                      uint8_t phase, nd_measurement_value_t *out)
+{
+    (void)ctx;
+    (void)phase;
+    *out = (nd_measurement_value_t){
+        .value = quantity == ND_MEASURE_TOTAL_ACTIVE_POWER ? 6000 : 4000,
+        .scaler = 0,
+        .unit = ND_MEASUREMENT_UNIT_WATT,
+    };
+    return 0;
+}
+
+static void test_average_total_and_net_power(void)
+{
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_power};
+    objects.reg.measurement = &measurement;
+    const nd_obis_t total = {1, 0, 15, 24, 0, 255};
+    const nd_obis_t net = {1, 0, 16, 24, 0, 255};
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER, &total, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(6000, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER, &net, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(4000, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER, &total, 4,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(27, buffer[5]); /* W */
+}
+
 static void test_demand_state_persists(void)
 {
     static uint8_t memory[512];
@@ -199,6 +244,7 @@ int main(void)
     RUN_TEST(test_capture_updates_active_rate);
     RUN_TEST(test_capture_updates_reactive_group);
     RUN_TEST(test_last_average_and_apparent_groups);
+    RUN_TEST(test_average_total_and_net_power);
     RUN_TEST(test_demand_state_persists);
     return UNITY_END();
 }

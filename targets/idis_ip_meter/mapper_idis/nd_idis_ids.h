@@ -24,6 +24,11 @@ static const nd_obis_t ND_OBIS_POWER_FACTOR_MIN = {1, 0, 13, 3, 0, 255};
 static const nd_obis_t ND_OBIS_POWER_FACTOR_AVG = {1, 0, 13, 5, 0, 255};
 static const nd_obis_t ND_OBIS_MEASUREMENT_PERIOD_3 = {1, 0, 0, 8, 2, 255};
 static const nd_obis_t ND_OBIS_LDN = {0, 0, 42, 0, 0, 255};
+static const nd_obis_t ND_OBIS_LOCAL_TIME = {1, 0, 0, 9, 1, 255};
+static const nd_obis_t ND_OBIS_LOCAL_DATE = {1, 0, 0, 9, 2, 255};
+static const nd_obis_t ND_OBIS_CONSUMER_TEXT = {0, 0, 96, 13, 0, 255};
+static const nd_obis_t ND_OBIS_CONSUMER_CODE = {0, 0, 96, 13, 1, 255};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_PQ_ALT = {1, 0, 96, 10, 1, 255};
 static const nd_obis_t ND_OBIS_DEVICE_IDS[6] = {
     {0, 0, 96, 1, 0, 255}, {0, 0, 96, 1, 1, 255},
     {0, 0, 96, 1, 2, 255}, {0, 0, 96, 1, 3, 255},
@@ -97,7 +102,15 @@ static const nd_obis_t ND_OBIS_DEMAND_REACTIVE_IMPORT = {1, 0, 3, 4, 0, 255};
 static const nd_obis_t ND_OBIS_DEMAND_REACTIVE_EXPORT = {1, 0, 4, 4, 0, 255};
 static const nd_obis_t ND_OBIS_DISCONNECT_CONTROL = {0, 0, 96, 3, 10, 255};
 static const nd_obis_t ND_OBIS_ACTIVITY_CALENDAR = {0, 0, 13, 0, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVITY_CALENDARS[4] = {
+    {0, 0, 13, 0, 0, 255}, {0, 0, 13, 0, 1, 255},
+    {0, 0, 13, 0, 2, 255}, {0, 1, 13, 0, 1, 255},
+};
 static const nd_obis_t ND_OBIS_SPECIAL_DAYS = {0, 0, 11, 0, 0, 255};
+static const nd_obis_t ND_OBIS_SPECIAL_DAYS_TABLES[4] = {
+    {0, 0, 11, 0, 0, 255}, {0, 0, 11, 0, 1, 255},
+    {0, 0, 11, 0, 2, 255}, {0, 1, 11, 0, 1, 255},
+};
 static const nd_obis_t ND_OBIS_AVERAGE_VOLTAGE_L1 = {1, 0, 32, 24, 0, 255};
 static const nd_obis_t ND_OBIS_AVERAGE_VOLTAGE_L2 = {1, 0, 52, 24, 0, 255};
 static const nd_obis_t ND_OBIS_AVERAGE_VOLTAGE_L3 = {1, 0, 72, 24, 0, 255};

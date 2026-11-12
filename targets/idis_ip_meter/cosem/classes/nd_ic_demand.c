@@ -68,14 +68,101 @@ static nd_idis_demand_state_t *demand_state(nd_idis_objects_t *objects,
     return index < 0 ? NULL : &objects->demand[index];
 }
 
+static uint8_t power_wire_unit(nd_measurement_unit_t unit)
+{
+    switch (unit) {
+    case ND_MEASUREMENT_UNIT_WATT:
+        return 27;
+    case ND_MEASUREMENT_UNIT_VAR:
+        return 31;
+    case ND_MEASUREMENT_UNIT_VA:
+        return 32;
+    case ND_MEASUREMENT_UNIT_AMPERE:
+        return 33;
+    case ND_MEASUREMENT_UNIT_VOLT:
+        return 35;
+    default:
+        return 0;
+    }
+}
+
+static int average_power_get(nd_idis_objects_t *objects, const nd_obis_t *ln,
+                             uint8_t attribute_id, nd_axdr_writer_t *out)
+{
+    if (objects->reg.measurement == NULL
+        || objects->reg.measurement->read == NULL) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    nd_measure_quantity_t quantity = ln->c == 15
+        ? ND_MEASURE_TOTAL_ACTIVE_POWER
+        : ND_MEASURE_ACTIVE_POWER_NET;
+    nd_measurement_value_t value;
+    if (objects->reg.measurement->read(objects->reg.measurement->ctx, quantity,
+                                       0, &value) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    switch (attribute_id) {
+    case 1:
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, 6);
+        nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
+        break;
+    case 2:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, (uint32_t)value.value);
+        break;
+    case 3:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, 0);
+        break;
+    case 4:
+        nd_axdr_put_structure_header(out, 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, (uint8_t)value.scaler);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
+        nd_axdr_put_u8(out, power_wire_unit(value.unit));
+        break;
+    case 5:
+        nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+        nd_axdr_put_u8(out, value.status);
+        break;
+    case 6:
+    case 7: {
+        uint8_t empty[12] = {0};
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, sizeof(empty));
+        nd_axdr_put_octets(out, empty, sizeof(empty));
+        break;
+    }
+    case 8:
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, 0);
+        break;
+    case 9:
+        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+        nd_axdr_put_u16(out, 0);
+        break;
+    default:
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    return nd_axdr_writer_ok(out) ? ND_OK
+                                  : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
 int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                      uint8_t attribute_id,
                      const nd_axdr_reader_t *selector,
                      nd_axdr_writer_t *out)
 {
-    nd_idis_demand_state_t *state = demand_state(ctx, ln);
+    nd_idis_objects_t *objects = ctx;
     (void)client_sap;
     (void)selector;
+    if (ln != NULL && ln->a == 1 && ln->b == 0 && ln->d == 24
+        && (ln->c == 15 || ln->c == 16)) {
+        return out != NULL ? average_power_get(objects, ln, attribute_id, out)
+                           : ND_ERR_OBJECT_UNDEFINED;
+    }
+    nd_idis_demand_state_t *state = demand_state(objects, ln);
     if (state == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }

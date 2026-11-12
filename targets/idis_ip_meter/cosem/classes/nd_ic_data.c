@@ -77,7 +77,8 @@ static nd_idis_profile_state_t *status_profile(nd_idis_objects_t *objects,
     if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_2)) {
         return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_LOAD_PROFILE_2);
     }
-    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_PQ)) {
+    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_PQ)
+        || nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_PQ_ALT)) {
         return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_PQ_PROFILE);
     }
     for (uint8_t channel = 0; channel < 4; channel++) {
@@ -214,6 +215,50 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
+    } else if (nd_obis_eq(ln, &ND_OBIS_LOCAL_TIME)
+               || nd_obis_eq(ln, &ND_OBIS_LOCAL_DATE)) {
+        if (attribute_id == 1) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2) {
+            nd_dlms_datetime_t now = {0};
+            if (objects->clock.port != NULL
+                && objects->clock.port->read != NULL) {
+                (void)objects->clock.port->read(objects->clock.port->ctx,
+                                                &now);
+            }
+            if (nd_obis_eq(ln, &ND_OBIS_LOCAL_TIME)) {
+                uint8_t time[4] = {now.hour, now.minute, now.second,
+                                   now.hundredths};
+                nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+                nd_axdr_put_length(out, sizeof(time));
+                nd_axdr_put_octets(out, time, sizeof(time));
+            } else {
+                uint8_t date[5] = {(uint8_t)(now.year >> 8),
+                                   (uint8_t)now.year, now.month, now.day,
+                                   now.day_of_week};
+                nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+                nd_axdr_put_length(out, sizeof(date));
+                nd_axdr_put_octets(out, date, sizeof(date));
+            }
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+    } else if (nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT)
+               || nd_obis_eq(ln, &ND_OBIS_CONSUMER_CODE)) {
+        if (attribute_id == 1) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2) {
+            int text = nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT);
+            const uint8_t *data =
+                text ? objects->consumer_text : objects->consumer_code;
+            uint8_t length =
+                text ? objects->consumer_text_len : objects->consumer_code_len;
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, length);
+            nd_axdr_put_octets(out, data, length);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
     } else if (nd_obis_eq(ln, &ND_OBIS_LDN)) {
         if (attribute_id == 1) {
             put_logical_name(out, ln);
@@ -297,6 +342,28 @@ int nd_ic_data_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             objects->mbus.device_id_len[channel][id] = (uint8_t)length;
             return ND_OK;
         }
+    }
+    if (objects != NULL
+        && (nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT)
+            || nd_obis_eq(ln, &ND_OBIS_CONSUMER_CODE))) {
+        int text = nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT);
+        uint8_t *data = text ? objects->consumer_text : objects->consumer_code;
+        uint8_t *length = text ? &objects->consumer_text_len
+                               : &objects->consumer_code_len;
+        if (attribute_id != 2 || in == NULL
+            || nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint16_t size = nd_axdr_get_length(in);
+        if (size > 64) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        nd_axdr_get_octets(in, data, size);
+        if (!nd_axdr_reader_ok(in)) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        *length = (uint8_t)size;
+        return ND_OK;
     }
     uint32_t *target = objects != NULL ? u32_object(objects, ln) : NULL;
     if (target == NULL || in == NULL) {

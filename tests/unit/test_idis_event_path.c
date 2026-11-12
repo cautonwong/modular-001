@@ -1,4 +1,6 @@
 #include "unity.h"
+
+#include <string.h>
 #include "infra/memory/byte_store.h"
 
 #include "infra/memory/byte_store.h"
@@ -252,6 +254,20 @@ static void test_event_data_objects(void)
                                             &out));
     TEST_ASSERT_EQUAL_UINT8(8, buffer[1]);
     TEST_ASSERT_EQUAL_MEMORY("DEV00001", buffer + 2, 8);
+
+    uint8_t text[] = {ND_AXDR_OCTET_STRING, 5, 'H', 'E', 'L', 'L', 'O'};
+    nd_axdr_reader_init(&in, text, sizeof(text));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_CONSUMER_TEXT, 2, &in));
+    TEST_ASSERT_EQUAL_UINT8(5, objects.consumer_text_len);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_CONSUMER_TEXT, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(5, buffer[1]);
+    TEST_ASSERT_EQUAL_MEMORY("HELLO", buffer + 2, 5);
 
     uint8_t mbus_id[] = {ND_AXDR_OCTET_STRING, 4, 'M', 'B', '1', '0'};
     nd_axdr_reader_init(&in, mbus_id, sizeof(mbus_id));

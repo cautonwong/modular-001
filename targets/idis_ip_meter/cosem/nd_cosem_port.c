@@ -16,8 +16,25 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_value.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_port_setup.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_register_monitor.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_limiter.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+
+static nd_idis_calendar_state_t *calendar_state_for(
+    nd_idis_objects_t *objects, const nd_obis_t *ln)
+{
+    for (uint8_t index = 0; index < 4; index++) {
+        if (nd_obis_eq(ln, &ND_OBIS_ACTIVITY_CALENDARS[index])
+            || nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS_TABLES[index])) {
+            return index == 0 ? &objects->calendar
+                              : &objects->calendar_extra[index - 1];
+        }
+    }
+    return NULL;
+}
 
 int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
                       const nd_obis_t *ln, uint8_t attribute_id,
@@ -47,11 +64,18 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_disconnect_get(objects, client_sap, ln, attribute_id,
                                     selector, out);
     case ND_IC_ACTIVITY_CALENDAR:
-        return nd_ic_calendar_get(&objects->calendar, client_sap, ln,
-                                  attribute_id, selector, out);
-    case ND_IC_SPECIAL_DAYS:
-        return nd_ic_special_days_get(&objects->calendar, client_sap, ln,
-                                      attribute_id, selector, out);
+    case ND_IC_SPECIAL_DAYS: {
+        nd_idis_calendar_state_t *state = calendar_state_for(objects, ln);
+        if (state == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        if (class_id == ND_IC_ACTIVITY_CALENDAR) {
+            return nd_ic_calendar_get(state, client_sap, ln, attribute_id,
+                                      selector, out);
+        }
+        return nd_ic_special_days_get(state, client_sap, ln, attribute_id,
+                                      selector, out);
+    }
     case ND_IC_EXTENDED_REGISTER:
         if (nd_ic_mbus_value_matches(ln)) {
             return nd_ic_mbus_value_get(&objects->mbus, client_sap, ln,
@@ -87,6 +111,15 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_SINGLE_ACTION:
         return nd_ic_single_action_get(objects, client_sap, ln, attribute_id,
                                        selector, out);
+    case ND_IC_REGISTER_MONITOR:
+        return nd_ic_register_monitor_get(&objects->monitors, client_sap, ln,
+                                          attribute_id, selector, out);
+    case ND_IC_LIMITER:
+        return nd_ic_limiter_get(&objects->limiter, client_sap, ln,
+                                 attribute_id, selector, out);
+    case ND_IC_IMAGE_TRANSFER:
+        return nd_ic_image_get(&objects->image, client_sap, ln, attribute_id,
+                               selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -101,8 +134,10 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (class_id == ND_IC_ACTIVITY_CALENDAR) {
-        return nd_ic_calendar_set(&objects->calendar, client_sap, ln,
-                                  attribute_id, in);
+        nd_idis_calendar_state_t *state = calendar_state_for(objects, ln);
+        return state != NULL
+                   ? nd_ic_calendar_set(state, client_sap, ln, attribute_id, in)
+                   : ND_ERR_OBJECT_UNDEFINED;
     }
     if (class_id == ND_IC_CLOCK) {
         return nd_ic_clock_set(&objects->clock, client_sap, ln, attribute_id,
@@ -141,6 +176,14 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_DATA) {
         return nd_ic_data_set(objects, client_sap, ln, attribute_id, in);
     }
+    if (class_id == ND_IC_REGISTER_MONITOR) {
+        return nd_ic_register_monitor_set(&objects->monitors, client_sap, ln,
+                                          attribute_id, in);
+    }
+    if (class_id == ND_IC_LIMITER) {
+        return nd_ic_limiter_set(&objects->limiter, client_sap, ln,
+                                 attribute_id, in);
+    }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
@@ -170,16 +213,26 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                                        out);
     }
     if (class_id == ND_IC_ACTIVITY_CALENDAR) {
-        return nd_ic_calendar_action(&objects->calendar, client_sap, ln,
-                                     method_id, in, out);
+        nd_idis_calendar_state_t *state = calendar_state_for(objects, ln);
+        return state != NULL
+                   ? nd_ic_calendar_action(state, client_sap, ln, method_id, in,
+                                           out)
+                   : ND_ERR_OBJECT_UNDEFINED;
     }
     if (class_id == ND_IC_CLOCK) {
         return nd_ic_clock_action(&objects->clock, client_sap, ln, method_id,
                                   in, out);
     }
+    if (class_id == ND_IC_IMAGE_TRANSFER) {
+        return nd_ic_image_action(&objects->image, client_sap, ln, method_id,
+                                  in, out);
+    }
     if (class_id == ND_IC_SPECIAL_DAYS) {
-        return nd_ic_special_days_action(&objects->calendar, client_sap, ln,
-                                         method_id, in, out);
+        nd_idis_calendar_state_t *state = calendar_state_for(objects, ln);
+        return state != NULL
+                   ? nd_ic_special_days_action(state, client_sap, ln, method_id,
+                                               in, out)
+                   : ND_ERR_OBJECT_UNDEFINED;
     }
     if (class_id == ND_IC_SCRIPT_TABLE) {
         return nd_ic_script_action(&objects->scripts, client_sap, ln,

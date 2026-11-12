@@ -29,6 +29,26 @@ static void bind_days(nd_idis_calendar_bank_t *storage)
     }
 }
 
+static int is_calendar_ln(const nd_obis_t *ln)
+{
+    for (uint8_t index = 0; index < 4; index++) {
+        if (nd_obis_eq(ln, &ND_OBIS_ACTIVITY_CALENDARS[index])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int is_special_days_ln(const nd_obis_t *ln)
+{
+    for (uint8_t index = 0; index < 4; index++) {
+        if (nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS_TABLES[index])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void nd_idis_calendar_init(nd_idis_calendar_state_t *state)
 {
     if (state == NULL) {
@@ -203,7 +223,7 @@ int nd_ic_calendar_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     (void)client_sap;
     (void)selector;
     if (state == NULL || ln == NULL || out == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_ACTIVITY_CALENDAR)) {
+        || !is_calendar_ln(ln)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (attribute_id == 1) {
@@ -324,7 +344,7 @@ int nd_ic_calendar_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     nd_idis_calendar_state_t *state = ctx;
     (void)client_sap;
     if (state == NULL || ln == NULL || in == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_ACTIVITY_CALENDAR)) {
+        || !is_calendar_ln(ln)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (attribute_id == 6) {
@@ -362,7 +382,7 @@ int nd_ic_calendar_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     (void)in;
     (void)out;
     if (state == NULL || ln == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_ACTIVITY_CALENDAR)) {
+        || !is_calendar_ln(ln)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (method_id != 1 || !state->calendar.has_passive) {
@@ -523,7 +543,7 @@ int nd_ic_special_days_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     (void)client_sap;
     (void)selector;
     if (state == NULL || ln == NULL || out == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS)) {
+        || !is_special_days_ln(ln)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (attribute_id == 1) {
@@ -555,7 +575,7 @@ int nd_ic_special_days_action(void *ctx, uint8_t client_sap,
     (void)client_sap;
     (void)out;
     if (state == NULL || ln == NULL || in == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS)) {
+        || !is_special_days_ln(ln)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (method_id == 1) {

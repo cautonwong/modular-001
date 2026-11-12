@@ -11,6 +11,9 @@ void setUp(void)
 {
     objects = (nd_idis_objects_t){0};
     nd_idis_calendar_init(&objects.calendar);
+    for (uint8_t index = 0; index < 3; index++) {
+        nd_idis_calendar_init(&objects.calendar_extra[index]);
+    }
 }
 
 void tearDown(void) {}
@@ -181,10 +184,50 @@ static void test_time_activation(void)
     TEST_ASSERT_EQUAL_INT(0, nd_idis_calendar_tick(&objects.calendar, &now));
 }
 
+static void test_extra_calendar_and_special_day_instances(void)
+{
+    uint8_t buffer[64];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_ACTIVITY_CALENDAR,
+                                            &ND_OBIS_ACTIVITY_CALENDARS[1], 1,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_OCTET_STRING, buffer[0]);
+    TEST_ASSERT_EQUAL_MEMORY(&ND_OBIS_ACTIVITY_CALENDARS[1], buffer + 2, 6);
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_SPECIAL_DAYS,
+                                            &ND_OBIS_SPECIAL_DAYS_TABLES[2], 1,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_MEMORY(&ND_OBIS_SPECIAL_DAYS_TABLES[2], buffer + 2, 6);
+
+    /* The main and the first extra calendar are distinct state instances. */
+    objects.calendar_extra[0].active.name.len = 5;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_ACTIVITY_CALENDAR,
+                                            &ND_OBIS_ACTIVITY_CALENDARS[1], 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(5, buffer[1]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_ACTIVITY_CALENDAR,
+                                            &ND_OBIS_ACTIVITY_CALENDARS[0], 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[1]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_passive_activation_and_get);
     RUN_TEST(test_time_activation);
+    RUN_TEST(test_extra_calendar_and_special_day_instances);
     return UNITY_END();
 }

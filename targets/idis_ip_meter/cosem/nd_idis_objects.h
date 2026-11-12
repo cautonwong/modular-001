@@ -15,6 +15,9 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_function_control.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_push.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_register_monitor.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_limiter.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "domain/metering/energy_set.h"
@@ -42,12 +45,20 @@ typedef struct {
     nd_idis_push_t push;
     nd_single_action_t single_action;
     nd_power_failure_state_t power_failure;
+    nd_idis_monitors_t monitors;
+    nd_limiter_state_t limiter;
+    nd_image_state_t image;
     uint8_t ldn_len;
     uint8_t ldn[16];
     uint8_t device_id_len[6];
     uint8_t device_id[6][16];
+    uint8_t consumer_text_len;
+    uint8_t consumer_text[64];
+    uint8_t consumer_code_len;
+    uint8_t consumer_code[64];
     nd_idis_mbus_t mbus;
     nd_idis_calendar_state_t calendar;
+    nd_idis_calendar_state_t calendar_extra[3];
     nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];
     nd_idis_average_state_t average;
     nd_pq_state_t pq;

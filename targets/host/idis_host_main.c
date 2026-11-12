@@ -32,6 +32,10 @@
 #define EEPROM_SCRIPT 15360u
 #define EEPROM_SINGLE_ACTION 22528u
 #define EEPROM_POWER 23552u
+#define EEPROM_CALENDAR_EXTRA 32768u
+#define EEPROM_MONITOR 40960u
+#define EEPROM_LIMITER 42496u
+#define EEPROM_IMAGE 43008u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -365,6 +369,9 @@ int main(int argc, char **argv)
     };
     nd_mbus_bind_port(&objects.mbus.state, &mbus_port);
     nd_idis_calendar_init(&objects.calendar);
+    for (uint8_t index = 0; index < 3; index++) {
+        nd_idis_calendar_init(&objects.calendar_extra[index]);
+    }
     (void)nd_ic_demand_load(objects.demand, nd_file_store_port(&eeprom),
                             EEPROM_DEMAND);
     (void)nd_ic_disconnect_load(&objects.disconnect,
@@ -381,6 +388,11 @@ int main(int argc, char **argv)
                              nd_file_store_port(&eeprom), EEPROM_POWER);
     (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
                                 EEPROM_CALENDAR);
+    for (uint8_t index = 0; index < 3; index++) {
+        (void)nd_idis_calendar_load(&objects.calendar_extra[index],
+                                    nd_file_store_port(&eeprom),
+                                    EEPROM_CALENDAR_EXTRA + index * 2048u);
+    }
     (void)nd_idis_mbus_load(&objects.mbus, nd_file_store_port(&eeprom),
                             EEPROM_MBUS);
     if (objects.ldn_len == 0) {
@@ -444,6 +456,9 @@ int main(int argc, char **argv)
     };
     nd_idis_profiles_bind_port(&objects.profiles, &port);
     nd_idis_single_action_init(&objects.single_action);
+    nd_idis_monitors_init(&objects.monitors);
+    nd_idis_limiter_init(&objects.limiter);
+    nd_idis_image_init(&objects.image);
     nd_idis_script_init(&objects.scripts);
     nd_idis_script_bind_port(&objects.scripts, &port);
     nd_idis_script_bind_store(&objects.scripts, nd_file_store_port(&eeprom),
@@ -453,6 +468,12 @@ int main(int argc, char **argv)
     (void)nd_idis_single_action_load(&objects.single_action,
                                      nd_file_store_port(&eeprom),
                                      EEPROM_SINGLE_ACTION);
+    (void)nd_idis_monitor_load(&objects.monitors, nd_file_store_port(&eeprom),
+                               EEPROM_MONITOR);
+    (void)nd_idis_limiter_load(&objects.limiter, nd_file_store_port(&eeprom),
+                               EEPROM_LIMITER);
+    (void)nd_idis_image_load(&objects.image, nd_file_store_port(&eeprom),
+                             EEPROM_IMAGE);
     /* Install one script override on first boot; later runs load it. */
     if (host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT) != 1) {
         (void)host_install_script_override(&objects);
@@ -504,6 +525,10 @@ int main(int argc, char **argv)
         (void)nd_idis_pq_on_second(&objects.pq, &measurement, &objects.event,
                                    &now.time);
         (void)nd_idis_calendar_tick(&objects.calendar, &now.time);
+        for (uint8_t index = 0; index < 3; index++) {
+            (void)nd_idis_calendar_tick(&objects.calendar_extra[index],
+                                        &now.time);
+        }
         (void)nd_idis_scheduler_on_second(&objects.scheduler,
                                           &objects.calendar, &objects.scripts,
                                           &port, 16, &now.time);
@@ -511,6 +536,10 @@ int main(int argc, char **argv)
         (void)nd_idis_single_action_on_second(&objects.single_action, &port,
                                               &objects.scripts, 16,
                                               &now.time);
+        (void)nd_idis_monitor_on_second(&objects.monitors, &port,
+                                        &objects.scripts, 16);
+        (void)nd_idis_limiter_on_second(&objects.limiter, &port,
+                                        &objects.scripts, 16);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;
@@ -643,6 +672,15 @@ int main(int argc, char **argv)
         || nd_idis_calendar_save(&objects.calendar,
                                  nd_file_store_port(&eeprom),
                                  EEPROM_CALENDAR) != 0
+        || nd_idis_calendar_save(&objects.calendar_extra[0],
+                                 nd_file_store_port(&eeprom),
+                                 EEPROM_CALENDAR_EXTRA) != 0
+        || nd_idis_calendar_save(&objects.calendar_extra[1],
+                                 nd_file_store_port(&eeprom),
+                                 EEPROM_CALENDAR_EXTRA + 2048u) != 0
+        || nd_idis_calendar_save(&objects.calendar_extra[2],
+                                 nd_file_store_port(&eeprom),
+                                 EEPROM_CALENDAR_EXTRA + 4096u) != 0
         || nd_ic_relays_save(relays, nd_file_store_port(&eeprom),
                              EEPROM_RELAYS) != 0
         || nd_idis_mbus_save(&objects.mbus, nd_file_store_port(&eeprom),
@@ -656,7 +694,15 @@ int main(int argc, char **argv)
                                       EEPROM_SINGLE_ACTION) != 0
         || nd_idis_power_save(&objects.power_failure,
                               nd_file_store_port(&eeprom),
-                              EEPROM_POWER) != 0) {
+                              EEPROM_POWER) != 0
+        || nd_idis_monitor_save(&objects.monitors,
+                                nd_file_store_port(&eeprom),
+                                EEPROM_MONITOR) != 0
+        || nd_idis_limiter_save(&objects.limiter,
+                                nd_file_store_port(&eeprom),
+                                EEPROM_LIMITER) != 0
+        || nd_idis_image_save(&objects.image, nd_file_store_port(&eeprom),
+                              EEPROM_IMAGE) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }
