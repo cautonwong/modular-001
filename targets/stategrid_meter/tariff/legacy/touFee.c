@@ -1,5 +1,6 @@
 
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "domain/common/status.h"
 #include "fr_698.h"
 #include "gs_record.h"
@@ -139,7 +140,7 @@ void FeeTable_Change(struct instance_t* instance, struct pipeline_t* pipeline)
         mem_swap_cpy((uint8_t*)&Buf[7], (uint8_t*)&Buf[1], 5);
 		ChangeTime = GetTotalMin( (uint8_t*)&Buf[7] );//min,hour,day,mon,year
 
-        mbase_cb->Disp12 = 0;
+        nd_mbase_Disp12(mbase_cb) = 0;
 		if(( Time_Format_Check( (uint8_t*)&Buf[4] ) ) || (Date_Format_Check((uint8_t*)&Buf[9])))//切换时间合法性判断
 			continue;
 		if( CurrentTime >= ChangeTime )
@@ -158,7 +159,7 @@ void FeeTable_Change(struct instance_t* instance, struct pipeline_t* pipeline)
                     recv_record_process(instance, NULL, &mesg_tmp, payload);  
                     //send_event_mesg_pro(instance, NULL, SeasonTabCutFreeze, NULL, 1);
 					
-					mbase_cb->Fee |= (F_TOUChange+F_DAYTABChange);
+					nd_mbase_Fee(mbase_cb) |= (F_TOUChange+F_DAYTABChange);
                     for(j=0; j<14; j++)
                     {
                         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table1+j);  //读取备用套时区表
@@ -167,7 +168,7 @@ void FeeTable_Change(struct instance_t* instance, struct pipeline_t* pipeline)
                         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table0+j);  //覆盖当前时区表
                         nd_set_index(instance, s_index, (uint8_t*)&Buf[j*3], 3);
                     }
-                    mbase_cb->PortTouCut = 1;
+                    nd_mbase_PortTouCut(mbase_cb) = 1;
 					break;
 				case 1:
 				    //记录 日时段表切换冻结
@@ -181,7 +182,7 @@ void FeeTable_Change(struct instance_t* instance, struct pipeline_t* pipeline)
                     recv_record_process(instance, NULL, &mesg_tmp, payload);  
 					//send_event_mesg_pro(instance, NULL, , NULL, 1);
 					
-					mbase_cb->Fee |= F_TOUChange;
+					nd_mbase_Fee(mbase_cb) |= F_TOUChange;
                     for(j=0; j<8; j++)
                     {
                         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Day_Table10 + j);
@@ -204,7 +205,7 @@ void FeeTable_Change(struct instance_t* instance, struct pipeline_t* pipeline)
         {
             if(i == 1)  
             {   
-                mbase_cb->Disp12 = 1;    //时段表切换时间是未来时
+                nd_mbase_Disp12(mbase_cb) = 1;    //时段表切换时间是未来时
             }
         }
 	}
@@ -226,12 +227,12 @@ void GetFeeTab(struct instance_t* instance, struct pipeline_t* pipeline)
     }
 
     day_table = tariff_lookup_day_table(&now);
-    if (mbase_cb->DayTableNo != day_table)
+    if (nd_mbase_DayTableNo(mbase_cb) != day_table)
     {
-        mbase_cb->PortTouCut = 1;
+        nd_mbase_PortTouCut(mbase_cb) = 1;
     }
-    mbase_cb->DayTableNo = day_table;
-    mbase_cb->Fee |= F_TOUChange;
+    nd_mbase_DayTableNo(mbase_cb) = day_table;
+    nd_mbase_Fee(mbase_cb) |= F_TOUChange;
 }
 
 void GetTOUFee(struct instance_t* instance, struct pipeline_t* pipeline)
@@ -242,8 +243,8 @@ void GetTOUFee(struct instance_t* instance, struct pipeline_t* pipeline)
 
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-    if (mbase_cb->DayTableNo == 0) mbase_cb->DayTableNo = 1;
-    if (mbase_cb->DayTableNo > MaxTouTabNum) mbase_cb->DayTableNo = MaxTouTabNum;
+    if (nd_mbase_DayTableNo(mbase_cb) == 0) nd_mbase_DayTableNo(mbase_cb) = 1;
+    if (nd_mbase_DayTableNo(mbase_cb) > MaxTouTabNum) nd_mbase_DayTableNo(mbase_cb) = MaxTouTabNum;
 
     tariff_now_datetime(&instance->time, &now);
     if (tariff_lookup_reload(instance) != 0)
@@ -251,18 +252,18 @@ void GetTOUFee(struct instance_t* instance, struct pipeline_t* pipeline)
         return;
     }
 
-    fee = tariff_lookup_fee(mbase_cb->DayTableNo, &now, &period_changed);
-    mbase_cb->TouBefNo = fee;
+    fee = tariff_lookup_fee(nd_mbase_DayTableNo(mbase_cb), &now, &period_changed);
+    nd_mbase_TouBefNo(mbase_cb) = fee;
 
-    if (mbase_cb->TOUNo != fee)
+    if (nd_mbase_TOUNo(mbase_cb) != fee)
     {
-        mbase_cb->PortTouCut = 1;
+        nd_mbase_PortTouCut(mbase_cb) = 1;
     }
-    mbase_cb->TOUNo = fee;
+    nd_mbase_TOUNo(mbase_cb) = fee;
 
-    if (period_changed && (mbase_cb->MulPortMode == F_PortTouCut))
+    if (period_changed && (nd_mbase_MulPortMode(mbase_cb) == F_PortTouCut))
     {
-        mbase_cb->PortTouCut = 1;
+        nd_mbase_PortTouCut(mbase_cb) = 1;
     }
 }
 
@@ -272,28 +273,28 @@ void TouFeePro(struct instance_t* instance, struct pipeline_t* pipeline)
     
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    mbase_cb->PortTouCut = 0;
+    nd_mbase_PortTouCut(mbase_cb) = 0;
     
-    if( mbase_cb->Fee & F_ChangeTmOn )
+    if( nd_mbase_Fee(mbase_cb) & F_ChangeTmOn )
 	{
-		mbase_cb->Fee &= ~F_ChangeTmOn;
+		nd_mbase_Fee(mbase_cb) &= ~F_ChangeTmOn;
 		FeeTable_Change(instance, pipeline);
 	}
 
-	if( mbase_cb->Fee & F_DAYTABChange )
+	if( nd_mbase_Fee(mbase_cb) & F_DAYTABChange )
 	{
-		mbase_cb->Fee &= ~F_DAYTABChange;
+		nd_mbase_Fee(mbase_cb) &= ~F_DAYTABChange;
 		GetFeeTab(instance, pipeline);
 	}
 
-    if(mbase_cb->Fee & F_TOUChange)
+    if(nd_mbase_Fee(mbase_cb) & F_TOUChange)
     {
-        mbase_cb->Fee &= ~F_TOUChange;
+        nd_mbase_Fee(mbase_cb) &= ~F_TOUChange;
         GetTOUFee(instance, pipeline);
     }
 
    
-    if( (mbase_cb->PortTouCut) && (mbase_cb->MulPortMode == F_PortTouCut) )
+    if( (nd_mbase_PortTouCut(mbase_cb)) && (nd_mbase_MulPortMode(mbase_cb) == F_PortTouCut) )
     {
         opreate_second_pluse(2);
         nd_timer_start_one(ND_TIMER_MULTIFUNCTION_PORT, 8);
@@ -322,7 +323,7 @@ void Rtc_Prossecc(struct instance_t* instance, struct pipeline_t* pipeline)
         
         if(instance->time.tm_sec == 0)
         {
-            mbase_cb->Fee |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+            nd_mbase_Fee(mbase_cb) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
         }
     }
     else
@@ -333,7 +334,7 @@ void Rtc_Prossecc(struct instance_t* instance, struct pipeline_t* pipeline)
     
     if((instance->time.tm_hour == 0) && (instance->time.tm_min == 0) && (instance->time.tm_sec == 0))
     {
-        mbase_cb->boardadjtime = 0;
+        nd_mbase_boardadjtime(mbase_cb) = 0;
         if(instance->time.tm_year == 200) //2100年时立即归为2000年
         {
             instance->time.tm_year = 100;
@@ -341,7 +342,7 @@ void Rtc_Prossecc(struct instance_t* instance, struct pipeline_t* pipeline)
     }
 /*    if(instance->time.tm_min == 0)
     {
-        mbase_cb->Fee |= F_ChangeTmOn + F_DAYTABChange;
+        nd_mbase_Fee(mbase_cb) |= F_ChangeTmOn + F_DAYTABChange;
     }*/
 }
 

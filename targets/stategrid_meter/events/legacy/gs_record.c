@@ -146,8 +146,8 @@ int get_event_para_pack(struct instance_t* instance, uint32_t oad, struct event_
         {
             struct para_698_tag_t OverCurrentAS_para[2] =
             {
-                {TYPE_double_long,      (uint8_t*)&mbase_cb->OverCurrent_threshold,      4},
-                {TYPE_unsigned,         (uint8_t*)&mbase_cb->OverCurrent_duration_para,  1},
+                {TYPE_double_long,      (uint8_t*)&nd_mbase_OverCurrent_threshold(mbase_cb),      4},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_OverCurrent_duration_para(mbase_cb),  1},
             };
             
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)OverCurrentAS_para , sizeof(OverCurrentAS_para));
@@ -159,7 +159,7 @@ int get_event_para_pack(struct instance_t* instance, uint32_t oad, struct event_
         {
             struct para_698_tag_t PowerOffS_para[1] =
             {
-                {TYPE_unsigned,         (uint8_t*)&mbase_cb->PowerOffS_duration_para,        1},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_PowerOffS_duration_para(mbase_cb),        1},
             };
           
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)PowerOffS_para, sizeof(PowerOffS_para));
@@ -171,7 +171,7 @@ int get_event_para_pack(struct instance_t* instance, uint32_t oad, struct event_
         {
             struct para_698_tag_t EmuErrS__para[1] =
             {
-                {TYPE_unsigned,         (uint8_t*)&mbase_cb->EmuErrS_duration_para,        1},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_EmuErrS_duration_para(mbase_cb),        1},
             };
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)EmuErrS__para, sizeof(EmuErrS__para));
             para_pack->para_num = sizeof(EmuErrS__para) / sizeof(EmuErrS__para[0]);
@@ -182,9 +182,9 @@ int get_event_para_pack(struct instance_t* instance, uint32_t oad, struct event_
         {
             struct para_698_tag_t ZeroLineErrS_para[3] =
             {
-                {TYPE_double_long,      (uint8_t*)&mbase_cb->ZeroLineErrS_Current_threshold,    4},
-                {TYPE_long_unsigned,    (uint8_t*)&mbase_cb->ZeroLineErrS_rate_threshold,       2},
-                {TYPE_unsigned,         (uint8_t*)&mbase_cb->ZeroLineErrS_duration_para,        1},
+                {TYPE_double_long,      (uint8_t*)&nd_mbase_ZeroLineErrS_Current_threshold(mbase_cb),    4},
+                {TYPE_long_unsigned,    (uint8_t*)&nd_mbase_ZeroLineErrS_rate_threshold(mbase_cb),       2},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_ZeroLineErrS_duration_para(mbase_cb),        1},
             };
 
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)ZeroLineErrS_para, sizeof(ZeroLineErrS_para));
@@ -353,11 +353,11 @@ void clr_sequence(struct instance_t* instance, uint32_t sequence_index)
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq] = 0;
+        nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq] = 0;
 
         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mbase_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mbase_offset_persistent_section_start();
-        nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq], 4);
+        nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq], 4);
     }
     else
     {
@@ -415,12 +415,12 @@ int clr_record(struct instance_t* instance, uint32_t oad)
             {
                 if (get_OAD_OI(oad) == 0x301F)
                 {
-                    mbase_cb->report_2015state[i] &= ~RPT_2015_SWITCH_OFF_SUCCEES;
+                    nd_mbase_report_2015state(mbase_cb)[i] &= ~RPT_2015_SWITCH_OFF_SUCCEES;
                     report_stat_reset_from_698(instance,  RPT_2015_SWITCH_OFF_SUCCEES);
                 }
                 else
                 {
-                    mbase_cb->report_2015state[i] &= ~RPT_2015_SWITCH_ON_SUCCEES;
+                    nd_mbase_report_2015state(mbase_cb)[i] &= ~RPT_2015_SWITCH_ON_SUCCEES;
                     report_stat_reset_from_698(instance,  RPT_2015_SWITCH_ON_SUCCEES);
                 }
             }
@@ -433,7 +433,7 @@ int clr_record(struct instance_t* instance, uint32_t oad)
             memset(tmpbuf, 0, sizeof(tmpbuf));
             s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
             nd_set_index(instance, s_index, &tmpbuf[0], 3);
-            mbase_cb->RTCErrS_status = 0; //清时钟故障标志   
+            nd_mbase_RTCErrS_status(mbase_cb) = 0; //清时钟故障标志   
         }
             break;
         case 0xFF31://电能表编程事件645 
@@ -606,7 +606,7 @@ int meter_clr(struct instance_t* instance)
     clr_record(instance, 0x30150200); //事件清零事件 清零
     clr_last_bill_time(instance, LastBillingTime);
     clr_last_bill_time(instance, LastDayFreezTime);
-    if ((mbase_cb->factor_mode == true)) //电表清零事件 清零
+    if ((nd_mbase_factor_mode(mbase_cb) == true)) //电表清零事件 清零
     {
         clr_record(instance, 0x30130200);
 
@@ -615,13 +615,13 @@ int meter_clr(struct instance_t* instance)
     }
 
     //其他清零    待添加
-    mbase_cb->disp_borrow = 0;   //显示借位清零
-    mbase_cb->sta &= F_RemoteRelayOn;  //清除控制命令状态,保留保电状态
-    mbase_cb->cmd_errstate = 0;        //错误信息字
+    nd_mbase_disp_borrow(mbase_cb) = 0;   //显示借位清零
+    nd_mbase_sta(mbase_cb) &= F_RemoteRelayOn;  //清除控制命令状态,保留保电状态
+    nd_mbase_cmd_errstate(mbase_cb) = 0;        //错误信息字
     mac_suspend_reset(instance);
-    mbase_cb->password_err_cnt = 0;     //密码锁清零
-    mbase_cb->cmd_dostate = 0;          //控制命令执行状态字清零
-    mbase_cb->meterclear = 0x5a;
+    nd_mbase_password_err_cnt(mbase_cb) = 0;     //密码锁清零
+    nd_mbase_cmd_dostate(mbase_cb) = 0;          //控制命令执行状态字清零
+    nd_mbase_meterclear(mbase_cb) = 0x5a;
 
 #if RESET_INFO    
     resetinfo_file = 0;
@@ -636,8 +636,8 @@ int clr_MonthEC(struct instance_t* instance)
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t s_index;
     
-    mbase_cb->MonthEnegery_dec = 0;
-    mbase_cb->MonthEnegery = 0;
+    nd_mbase_MonthEnegery_dec(mbase_cb) = 0;
+    nd_mbase_MonthEnegery(mbase_cb) = 0;
 
     updata_EC_checksum(instance, 1);
 
@@ -701,18 +701,18 @@ int event_poweroff_save(struct instance_t* instance, struct pipeline_t* pipeline
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t s_index, s_len; 
     
-    mbase_cb->pd_cover_EndRecord_flag = 0;
+    nd_mbase_pd_cover_EndRecord_flag(mbase_cb) = 0;
     
     
     
     //s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     //nd_mbase_offset_active_flag());
-    //nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_flag[0], 100);     
+    //nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_active_flag(mbase_cb)[0], 100);     
 
     //s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     //nd_mbase_offset_active_flag());
     //s_len = nd_mbase_offset_v_powerdown_tm() - nd_mbase_offset_active_flag();
-    //nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_flag[0], s_len);  
+    //nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_active_flag(mbase_cb)[0], s_len);  
     return 1;
 }
 
@@ -945,7 +945,7 @@ uint32_t record_capture_change(struct instance_t* instance, uint32_t obj, uint16
     }
 
     return nd_record_capture_oad(kind, obj,
-                                 mbase_cb->MeterWr_SetTime_flag == 0x5A);
+                                 nd_mbase_MeterWr_SetTime_flag(mbase_cb) == 0x5A);
 }
 //方案号 & 属性特征 判断
 //mode 0-7 为冻结方案， 10为 事件发生 11为 结束
@@ -987,8 +987,8 @@ void get_record_sequence_add(struct instance_t* instance, uint32_t sequence_inde
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        mem_swap_cpy(dst, (uint8_t*)&mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq], 4);
-        mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq]++;
+        mem_swap_cpy(dst, (uint8_t*)&nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq], 4);
+        nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq]++;
     }
     else
     {
@@ -1214,15 +1214,15 @@ int recv_record_process(struct instance_t* instance, struct pipeline_t* pipeline
         report_3320list_add(instance,Oad|(event_scheme<<13)); 
         if(PowerOffS == mesg->id)
         {
-            if(( instance->ac_power_statue == ND_AC_POWER_ON ) && (mbase_cb->power_on_sec_accum >= mbase_cb->active_report_sec_limit))
+            if(( instance->ac_power_statue == ND_AC_POWER_ON ) && (nd_mbase_power_on_sec_accum(mbase_cb) >= nd_mbase_active_report_sec_limit(mbase_cb)))
             {
-                mbase_cb->active_report_CMDtype |= ACTIVE_REPORT_3011_START;
-                mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_3011_END;
+                nd_mbase_active_report_CMDtype(mbase_cb) |= ACTIVE_REPORT_3011_START;
+                nd_mbase_active_report_CMDtype(mbase_cb) &=~ ACTIVE_REPORT_3011_END;
                 clear_active_report_time_count(instance, R_3011_START);
                 
                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                 nd_mbase_offset_power_on_sec_accum()) -  nd_mbase_offset_persistent_section_start();
-                nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->power_on_sec_accum, 4);
+                nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_power_on_sec_accum(mbase_cb), 4);
             }
         }
         else if(PowerOffE == mesg->id)
@@ -1231,11 +1231,11 @@ int recv_record_process(struct instance_t* instance, struct pipeline_t* pipeline
             nd_mbase_offset_power_on_sec_accum())  -  nd_mbase_offset_persistent_section_start();
             nd_get_offset(instance, s_index, (uint8_t*)&last_poweron_time, 4);
         
-            mbase_cb->active_report_CMDtype &=~ ACTIVE_REPORT_3011_START;
+            nd_mbase_active_report_CMDtype(mbase_cb) &=~ ACTIVE_REPORT_3011_START;
             
-            if (last_poweron_time >= mbase_cb->active_report_sec_limit)
+            if (last_poweron_time >= nd_mbase_active_report_sec_limit(mbase_cb))
             {
-                mbase_cb->active_report_CMDtype |= ACTIVE_REPORT_3011_END;
+                nd_mbase_active_report_CMDtype(mbase_cb) |= ACTIVE_REPORT_3011_END;
                 clear_active_report_time_count(instance, R_3011_END);
             }
 
@@ -1249,10 +1249,10 @@ int recv_record_process(struct instance_t* instance, struct pipeline_t* pipeline
     //结算日
     if(BillFreeze == mesg->id)
     {
-        if(mbase_cb->first_MbillDay_flag == 0x5A)
+        if(nd_mbase_first_MbillDay_flag(mbase_cb) == 0x5A)
         {
             clr_MonthEC(instance);
-            mbase_cb->first_MbillDay_flag = 0;
+            nd_mbase_first_MbillDay_flag(mbase_cb) = 0;
         }
     }
 

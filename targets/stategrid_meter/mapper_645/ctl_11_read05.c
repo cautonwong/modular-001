@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "application/ports/resource_access.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
@@ -799,7 +800,7 @@ int get_record_645_id_info(struct instance_t* instance, uint32_t ID, struct reco
                 case 0x05050000: //两套费率电价切换
                 case 0x05070000: //两套阶梯电价切换
                 {
-                    if(!(mbase_cb->metertype & BIT3))
+                    if(!(nd_mbase_metertype(mbase_cb) & BIT3))
                     {
                         return -1;
                     }

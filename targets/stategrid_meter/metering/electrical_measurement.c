@@ -1,5 +1,6 @@
 
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "cpu_surport.h"
 #include <math.h>
 #include "targets/stategrid_meter/board/ndvh_rn8209.h"
@@ -80,7 +81,7 @@ void heat_compensate(struct instance_t* instance, struct pipeline_t* pipeline)
 	uint16_t tmp[15],value=0,nowtime=0;
     uint32_t s_index=0;
     	
-    if(abs(mbase_control_block->current_l) > 570000)
+    if(abs(nd_mbase_current_l(mbase_control_block)) > 570000)
 	{
 		for(i=0;i<15;i++)
 		{
@@ -136,19 +137,19 @@ void voltage_compensate(struct instance_t* instance, struct pipeline_t* pipeline
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
         nd_get_index(instance, s_index, (uint8_t *)&emu_voltage_adj.un80_offset, 8); //读取EE中的补偿值
 
-		if(mbase_control_block->voltage_ac > 1750)
+		if(nd_mbase_voltage_ac(mbase_control_block) > 1750)
 		{
 			tmp = emu_voltage_adj.un80_offset;
 		}
-		if(mbase_control_block->voltage_ac > 1970)
+		if(nd_mbase_voltage_ac(mbase_control_block) > 1970)
 		{
 			tmp = emu_voltage_adj.un90_offset;
 		}
-		if(mbase_control_block->voltage_ac > 2410)
+		if(nd_mbase_voltage_ac(mbase_control_block) > 2410)
 		{
 			tmp = emu_voltage_adj.un110_offset;
 		}
-		if(mbase_control_block->voltage_ac > 2520)
+		if(nd_mbase_voltage_ac(mbase_control_block) > 2520)
 		{
 			tmp = emu_voltage_adj.un115_offset;
 		}
@@ -438,7 +439,7 @@ void Poffset_adj_oneself(struct instance_t* instance)
     if(adj_poffset.tick < 10)
     {
         adj_poffset.tick ++;
-        adj_poffset.power_avg += mbase_control_block->active_power;//获取功率
+        adj_poffset.power_avg += nd_mbase_active_power(mbase_control_block);//获取功率
         if(adj_poffset.tick == 10)
         {
             if(adj_poffset.power_avg < 0)   adj_poffset.power_avg = ~adj_poffset.power_avg+1;
@@ -771,7 +772,7 @@ void meteric_para_clr(struct instance_t* instance, uint8_t *p_rx)
     s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
     nd_set_index(instance, s_index, (uint8_t*)&Rn8209Adj_K.u, 16);//存储至EE
     
-    if((mbase_control_block->metertype & F_Compen_En) == F_Compen_En)    //开启补偿功能
+    if((nd_mbase_metertype(mbase_control_block) & F_Compen_En) == F_Compen_En)    //开启补偿功能
     {
         memset(buf, 0x00, 8);
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
@@ -992,12 +993,12 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     int32_t temp = 0;
     float pf , pa , u , i ;
     
-    if(mbase_control_block->meter_start_cnt > 0)
+    if(nd_mbase_meter_start_cnt(mbase_control_block) > 0)
     {
-        mbase_control_block->meter_start_cnt--;
+        nd_mbase_meter_start_cnt(mbase_control_block)--;
     }
     
-    if(mbase_control_block->meter_start_cnt == 1)
+    if(nd_mbase_meter_start_cnt(mbase_control_block) == 1)
     {
        start_emu_signal_pro();
     }
@@ -1005,93 +1006,93 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , DEVICEID , 3 , &temp);
     if(temp != 0x00820900)
     {
-        mbase_control_block->EmuErrS_status = EVENT_SET;
+        nd_mbase_EmuErrS_status(mbase_control_block) = EVENT_SET;
         return;
     }
-    mbase_control_block->EmuErrS_status = EVENT_RESET;
+    nd_mbase_EmuErrS_status(mbase_control_block) = EVENT_RESET;
    
     
     //读计量芯片电压
     temp = 0;
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , URMS , 3 , &temp);
     
-    mbase_control_block->voltage_ac = (uint32_t)(Rn8209Adj_K.u * temp)/10;
-    if(mbase_control_block->voltage_ac > MAX_VOLTAGE)
+    nd_mbase_voltage_ac(mbase_control_block) = (uint32_t)(Rn8209Adj_K.u * temp)/10;
+    if(nd_mbase_voltage_ac(mbase_control_block) > MAX_VOLTAGE)
     {
-        mbase_control_block->voltage_ac = UN_VOLTAGE;
+        nd_mbase_voltage_ac(mbase_control_block) = UN_VOLTAGE;
     }
-    if(mbase_control_block->voltage_ac < MIN_VOLTAGE)
+    if(nd_mbase_voltage_ac(mbase_control_block) < MIN_VOLTAGE)
     {
-        mbase_control_block->voltage_ac = 0;
+        nd_mbase_voltage_ac(mbase_control_block) = 0;
     }
     
     //读计量芯片电流
     temp = 0;
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , IARMS , 3 , &temp);
-    mbase_control_block->current_l = (int32_t)(Rn8209Adj_K.il * temp)/10;
+    nd_mbase_current_l(mbase_control_block) = (int32_t)(Rn8209Adj_K.il * temp)/10;
     
     //视在功率
-    mbase_control_block->apparent_power = mbase_control_block->current_l * mbase_control_block->voltage_ac/1000;
+    nd_mbase_apparent_power(mbase_control_block) = nd_mbase_current_l(mbase_control_block) * nd_mbase_voltage_ac(mbase_control_block)/1000;
     
     //读计量芯片功率
     temp = 0;
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , POWERPA , 4 , &temp);
-    mbase_control_block->active_power = (int32_t)(Rn8209Adj_K.p * temp);
+    nd_mbase_active_power(mbase_control_block) = (int32_t)(Rn8209Adj_K.p * temp);
     
-    if( mbase_control_block->no_filt != 0xAA)   //0xAA关闭启动一下过滤功能，用于调试工频
+    if( nd_mbase_no_filt(mbase_control_block) != 0xAA)   //0xAA关闭启动一下过滤功能，用于调试工频
     {
-        if(abs(mbase_control_block->current_l) < mbase_control_block->curt_33)
+        if(abs(nd_mbase_current_l(mbase_control_block)) < nd_mbase_curt_33(mbase_control_block))
         {
-            mbase_control_block->current_l = 0;
-            mbase_control_block->active_power = 0;
-            mbase_control_block->apparent_power = 0;
+            nd_mbase_current_l(mbase_control_block) = 0;
+            nd_mbase_active_power(mbase_control_block) = 0;
+            nd_mbase_apparent_power(mbase_control_block) = 0;
         }
         
-        if(abs(mbase_control_block->active_power) < mbase_control_block->power_33)
+        if(abs(nd_mbase_active_power(mbase_control_block)) < nd_mbase_power_33(mbase_control_block))
         {
-            mbase_control_block->active_power = 0;
+            nd_mbase_active_power(mbase_control_block) = 0;
         }
     }
 
-    if (abs(mbase_control_block->active_power) > mbase_control_block->apparent_power) //有功大于视在时   视在等于有功 为何有功会大于视在？
+    if (abs(nd_mbase_active_power(mbase_control_block)) > nd_mbase_apparent_power(mbase_control_block)) //有功大于视在时   视在等于有功 为何有功会大于视在？
     {
-        mbase_control_block->apparent_power = abs(mbase_control_block->active_power);
+        nd_mbase_apparent_power(mbase_control_block) = abs(nd_mbase_active_power(mbase_control_block));
     }
 
-    if(mbase_control_block->avg_cal_start_flag < 60)  //前60s 赋值当前瞬时值
+    if(nd_mbase_avg_cal_start_flag(mbase_control_block) < 60)  //前60s 赋值当前瞬时值
     {
-        mbase_control_block->avg_cal_start_flag++;
-        mbase_control_block->active_avg_power = mbase_control_block->active_power;
+        nd_mbase_avg_cal_start_flag(mbase_control_block)++;
+        nd_mbase_active_avg_power(mbase_control_block) = nd_mbase_active_power(mbase_control_block);
     } 
 
     if(avg_activepower_cnt < 60)
     {
-        avg_activepower_sum += mbase_control_block->active_power;
+        avg_activepower_sum += nd_mbase_active_power(mbase_control_block);
         avg_activepower_cnt++;
     }
     else
     {
-        mbase_control_block->active_avg_power = avg_activepower_sum/avg_activepower_cnt;
+        nd_mbase_active_avg_power(mbase_control_block) = avg_activepower_sum/avg_activepower_cnt;
         avg_activepower_cnt = 0;
         avg_activepower_sum = 0;
     }
 
     
-    if(mbase_control_block->apparent_power < abs(mbase_control_block->active_power))    //视在功率小于有功功率，视在=有功
+    if(nd_mbase_apparent_power(mbase_control_block) < abs(nd_mbase_active_power(mbase_control_block)))    //视在功率小于有功功率，视在=有功
     {
-       mbase_control_block->apparent_power = abs(mbase_control_block->active_power);
+       nd_mbase_apparent_power(mbase_control_block) = abs(nd_mbase_active_power(mbase_control_block));
     }
 
-    if(mbase_control_block->active_power < 0)
+    if(nd_mbase_active_power(mbase_control_block) < 0)
     {
-        mbase_control_block->power_dir = 1;
+        nd_mbase_power_dir(mbase_control_block) = 1;
     }
     else
     {
-        mbase_control_block->power_dir = 0;
+        nd_mbase_power_dir(mbase_control_block) = 0;
     }
     
-    if(abs(mbase_control_block->current_l) > 70000)
+    if(abs(nd_mbase_current_l(mbase_control_block)) > 70000)
     {
         over_Imax = 0x55;
     }
@@ -1104,50 +1105,50 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     //读计量芯片频率 
     temp = 0;
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , UFREQ , 2 , &temp);
-    mbase_control_block->frequency = (uint32_t)((44744312.5/temp)*Fr_K);
+    nd_mbase_frequency(mbase_control_block) = (uint32_t)((44744312.5/temp)*Fr_K);
     
     //读计量芯片零线电流
     temp = 0;
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , IBRMS , 3 , &temp);
-    mbase_control_block->current_n = (int32_t)(Rn8209Adj_K.in * temp);
+    nd_mbase_current_n(mbase_control_block) = (int32_t)(Rn8209Adj_K.in * temp);
     //读计量芯片零线电流功率
     temp = 0;
     rn8209_dev.dev_driver_ops->dev_read(instance, &rn8209_dev , POWERPB , 4 , &temp);
     if(temp < 0)
     {
-        mbase_control_block->current_n = -mbase_control_block->current_n;
+        nd_mbase_current_n(mbase_control_block) = -nd_mbase_current_n(mbase_control_block);
     }
-    if(abs(mbase_control_block->current_n) < MIN_CURRENT)
+    if(abs(nd_mbase_current_n(mbase_control_block)) < MIN_CURRENT)
     {
-        mbase_control_block->current_n = 0;
+        nd_mbase_current_n(mbase_control_block) = 0;
     }   
     //計算功率因數
-    if((mbase_control_block->voltage_ac != 0) && (mbase_control_block->current_l != 0))
+    if((nd_mbase_voltage_ac(mbase_control_block) != 0) && (nd_mbase_current_l(mbase_control_block) != 0))
     {
-        u = (float)mbase_control_block->voltage_ac/10;
-        i = (float)mbase_control_block->current_l/1000;
-        pa = (float)mbase_control_block->active_power/10;
+        u = (float)nd_mbase_voltage_ac(mbase_control_block)/10;
+        i = (float)nd_mbase_current_l(mbase_control_block)/1000;
+        pa = (float)nd_mbase_active_power(mbase_control_block)/10;
         pf = pa / (u*i);
         if(pf>1) pf = 1;
         if(pf<-1) pf = -1;
-        mbase_control_block->power_factor = (int32_t)(pf * 1000);
+        nd_mbase_power_factor(mbase_control_block) = (int32_t)(pf * 1000);
     }
     else
     {
-        mbase_control_block->power_factor = 1000;
+        nd_mbase_power_factor(mbase_control_block) = 1000;
     }
     
-    if(mbase_control_block->power_dir == 1) 
+    if(nd_mbase_power_dir(mbase_control_block) == 1) 
     {
-        mbase_control_block->current_l = -mbase_control_block->current_l;
+        nd_mbase_current_l(mbase_control_block) = -nd_mbase_current_l(mbase_control_block);
     }
     
     /****************** 补偿功能 ******************/
-    if((mbase_control_block->metertype & F_Compen_En) == F_Compen_En)
+    if((nd_mbase_metertype(mbase_control_block) & F_Compen_En) == F_Compen_En)
     {
         //heat_compensate(instance, pipeline);    //自热补偿
         
-        if((mbase_control_block->voltage_ac < 19900) || (mbase_control_block->voltage_ac > 23900))
+        if((nd_mbase_voltage_ac(mbase_control_block) < 19900) || (nd_mbase_voltage_ac(mbase_control_block) > 23900))
         {
             voltage_compensate(instance, pipeline, compensate_start);
         }
@@ -1161,17 +1162,17 @@ void Electrical_measurement(struct instance_t* instance, struct pipeline_t* pipe
     temp = 0;
     if (nd_metering_input_read(ND_METERING_INPUT_TEMPERATURE, &temp))
     {
-        mbase_control_block->temperature = temp/100;
+        nd_mbase_temperature(mbase_control_block) = temp/100;
     }
     
     /****************** 电池采样 ******************/
     temp = 0;
     if (nd_metering_input_read(ND_METERING_INPUT_BATTERY, &temp))
     {
-        mbase_control_block->voltage_battery = temp/100;
+        nd_mbase_voltage_battery(mbase_control_block) = temp/100;
         if(temp < 26000)
         {
-            mbase_control_block->voltage_battery = 0;
+            nd_mbase_voltage_battery(mbase_control_block) = 0;
         }
     }    
 
@@ -1188,15 +1189,15 @@ void Electrical_measurement_poweron(struct instance_t* instance, struct pipeline
     uint8_t adj_buf[8];
 //    int32_t temp = 0;
     
-    mbase_control_block->voltage_ac = 0;
-    mbase_control_block->current_l = 0;
-    mbase_control_block->active_power = 0;
-    mbase_control_block->current_n = 0;
-    mbase_control_block->frequency = 0;
-    mbase_control_block->power_factor = 1000;
+    nd_mbase_voltage_ac(mbase_control_block) = 0;
+    nd_mbase_current_l(mbase_control_block) = 0;
+    nd_mbase_active_power(mbase_control_block) = 0;
+    nd_mbase_current_n(mbase_control_block) = 0;
+    nd_mbase_frequency(mbase_control_block) = 0;
+    nd_mbase_power_factor(mbase_control_block) = 1000;
     
-    mbase_control_block->p_pluse = 0;
-    mbase_control_block->n_pluse = 0;
+    nd_mbase_p_pluse(mbase_control_block) = 0;
+    nd_mbase_n_pluse(mbase_control_block) = 0;
     
     
     addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
@@ -1208,7 +1209,7 @@ void Electrical_measurement_poweron(struct instance_t* instance, struct pipeline
     
     rn8209_dev.dev_driver_ops->dev_control(instance, &rn8209_dev , AC_POWER_ON , &adj_set);
     
-    mbase_control_block->meter_start_cnt = 3;
+    nd_mbase_meter_start_cnt(mbase_control_block) = 3;
     
     /********* 自热 *********/
     adj_std_source.countstart = 0;
@@ -1220,16 +1221,16 @@ void Electrical_measurement_poweron(struct instance_t* instance, struct pipeline
     
     avg_activepower_cnt = 0;
     avg_activepower_sum = 0;
-    mbase_control_block->active_avg_power = 0;
-    mbase_control_block->avg_cal_start_flag = 0;
+    nd_mbase_active_avg_power(mbase_control_block) = 0;
+    nd_mbase_avg_cal_start_flag(mbase_control_block) = 0;
     
     /********* 各类门限 *********/
-    mbase_control_block->volt_60 = AS_Un*0.6;   //60%电压
-    mbase_control_block->volt_78 = AS_Un*0.78;   //78%电压
-    mbase_control_block->volt_120 = AS_Un*1.20;  //120%电压
+    nd_mbase_volt_60(mbase_control_block) = AS_Un*0.6;   //60%电压
+    nd_mbase_volt_78(mbase_control_block) = AS_Un*0.78;   //78%电压
+    nd_mbase_volt_120(mbase_control_block) = AS_Un*1.20;  //120%电压
     
-    mbase_control_block->curt_33 = (uint32_t)(AS_Ib*0.0033);  //0.3%电流
-    mbase_control_block->power_33 = (uint32_t)(AS_P*0.0033);  //启动功率0.33%*P
+    nd_mbase_curt_33(mbase_control_block) = (uint32_t)(AS_Ib*0.0033);  //0.3%电流
+    nd_mbase_power_33(mbase_control_block) = (uint32_t)(AS_P*0.0033);  //启动功率0.33%*P
 }
 
 

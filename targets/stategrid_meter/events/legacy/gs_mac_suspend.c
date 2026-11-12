@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "kernel/legacy_control_block.h"
 #include "domain/events/mac_suspend.h"
 
@@ -17,23 +18,23 @@ static void now_datetime(struct instance_t *instance, nd_datetime_t *now)
 static void state_from_mbase(struct mbase_control_block_t *mbase_cb,
                              nd_mac_suspend_state_t *state)
 {
-    state->error_count = mbase_cb->mac_err_cnt;
-    state->suspended = mbase_cb->mac_suspend_state;
-    state->suspend_date_set = mbase_cb->mac_suspend_date[0] != 0;
-    state->suspend_day = mbase_cb->mac_suspend_date[0];
-    state->suspend_month = mbase_cb->mac_suspend_date[1];
-    state->suspend_year = (uint16_t)(mbase_cb->mac_suspend_date[2] + 1900);
+    state->error_count = nd_mbase_mac_err_cnt(mbase_cb);
+    state->suspended = nd_mbase_mac_suspend_state(mbase_cb);
+    state->suspend_date_set = nd_mbase_mac_suspend_date(mbase_cb)[0] != 0;
+    state->suspend_day = nd_mbase_mac_suspend_date(mbase_cb)[0];
+    state->suspend_month = nd_mbase_mac_suspend_date(mbase_cb)[1];
+    state->suspend_year = (uint16_t)(nd_mbase_mac_suspend_date(mbase_cb)[2] + 1900);
 }
 
 static void state_to_mbase(struct mbase_control_block_t *mbase_cb,
                            const nd_mac_suspend_state_t *state)
 {
-    mbase_cb->mac_err_cnt = (uint8_t)state->error_count;
-    mbase_cb->mac_suspend_state = state->suspended;
+    nd_mbase_mac_err_cnt(mbase_cb) = (uint8_t)state->error_count;
+    nd_mbase_mac_suspend_state(mbase_cb) = state->suspended;
     if (state->suspend_date_set) {
-        mbase_cb->mac_suspend_date[0] = state->suspend_day;
-        mbase_cb->mac_suspend_date[1] = state->suspend_month;
-        mbase_cb->mac_suspend_date[2] = (uint8_t)(state->suspend_year - 1900);
+        nd_mbase_mac_suspend_date(mbase_cb)[0] = state->suspend_day;
+        nd_mbase_mac_suspend_date(mbase_cb)[1] = state->suspend_month;
+        nd_mbase_mac_suspend_date(mbase_cb)[2] = (uint8_t)(state->suspend_year - 1900);
     }
 }
 
@@ -54,11 +55,11 @@ void mac_suspend_reset(struct instance_t* instance)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-    mbase_cb->mac_suspend_state = false;
-    mbase_cb->mac_suspend_date[0] = 0;
-    mbase_cb->mac_suspend_date[1] = 0;
-    mbase_cb->mac_suspend_date[2] = 0;
-    mbase_cb->mac_err_cnt = 0;
+    nd_mbase_mac_suspend_state(mbase_cb) = false;
+    nd_mbase_mac_suspend_date(mbase_cb)[0] = 0;
+    nd_mbase_mac_suspend_date(mbase_cb)[1] = 0;
+    nd_mbase_mac_suspend_date(mbase_cb)[2] = 0;
+    nd_mbase_mac_err_cnt(mbase_cb) = 0;
     sec_state.error_count = 0;
     sec_state.suspended = 0;
     sec_state.suspend_date_set = 0;
@@ -73,7 +74,7 @@ void mac_suspend_sec_pro(struct instance_t* instance, struct pipeline_t* task)
     now_datetime(instance, &now);
     state_from_mbase(mbase_cb, &sec_state);
     if (nd_mac_suspend_step(&sec_state, 200, &now)) {
-        mbase_cb->password_err_cnt = 0;
+        nd_mbase_password_err_cnt(mbase_cb) = 0;
     }
     state_to_mbase(mbase_cb, &sec_state);
 }

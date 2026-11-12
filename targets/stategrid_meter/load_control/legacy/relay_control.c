@@ -15,8 +15,8 @@ void save_relay_state(struct instance_t* instance)
 
     s_addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
     nd_mbase_offset_cmd()  -  nd_mbase_offset_persistent_section_start());
-    len = nd_mbase_offset_sta() - nd_mbase_offset_cmd() + sizeof(mbase_cb->sta);
-    nd_set_offset(instance, s_addr, (uint8_t*)&mbase_cb->cmd, len);
+    len = nd_mbase_offset_sta() - nd_mbase_offset_cmd() + sizeof(nd_mbase_sta(mbase_cb));
+    nd_set_offset(instance, s_addr, (uint8_t*)&nd_mbase_cmd(mbase_cb), len);
 }
 
 //每秒调用

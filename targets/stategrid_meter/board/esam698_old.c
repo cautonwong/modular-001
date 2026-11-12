@@ -1,4 +1,5 @@
 #include "type_def.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include "time_link.h"
@@ -367,8 +368,8 @@ void GetKeyStatus(struct instance_t* instance, struct pipeline_t* pipeline)
     memcpy((uint8_t*)&keystate, (uint8_t*)&Buf[0], 4);
 
 	if( (keystate >= 0x7FFFFFFF) && (Buf[4] >= 0xF0) ) 
-        mbase_control_block->key_state = false; //�޸�35����Կ���ϣ�Ϊ˽Կ״̬
+        nd_mbase_key_state(mbase_control_block) = false; //�޸�35����Կ���ϣ�Ϊ˽Կ״̬
 	else 
-        mbase_control_block->key_state = true;
+        nd_mbase_key_state(mbase_control_block) = true;
 		
 }

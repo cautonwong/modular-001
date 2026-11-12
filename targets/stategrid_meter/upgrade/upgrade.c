@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "kernel/legacy_control_block.h"
 
 //测试某位是否为1
@@ -46,7 +47,7 @@ int upgrade_file_handle(struct instance_t* instance, uint8_t *data, uint16_t len
     
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    if(mbase_cb->factor_mode == true){
+    if(nd_mbase_factor_mode(mbase_cb) == true){
         factor_mode = true;
     }
     
@@ -127,7 +128,7 @@ int upgrade_check_handle(struct instance_t* instance)
     
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    if(mbase_cb->factor_mode == true){
+    if(nd_mbase_factor_mode(mbase_cb) == true){
         factor_mode = true;
     }
     

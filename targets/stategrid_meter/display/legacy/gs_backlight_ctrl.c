@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "pipeline.h"
 #include "port.h"
 #include "domain/display/backlight.h"
@@ -38,11 +39,11 @@ void check_RtcBat_volt(struct instance_t* instance)
     static uint8_t cnt = 0;
 
 
-    if(mbase_cb->voltage_battery <= RtcBat_Low_Level_Dwn)
+    if(nd_mbase_voltage_battery(mbase_cb) <= RtcBat_Low_Level_Dwn)
     {
         value = 1;
     }
-    else  if(mbase_cb->voltage_battery >= RtcBat_Low_Level_Up)
+    else  if(nd_mbase_voltage_battery(mbase_cb) >= RtcBat_Low_Level_Up)
     {
         value = 0;
     }
@@ -51,7 +52,7 @@ void check_RtcBat_volt(struct instance_t* instance)
         value = 0xFF;
     }
 
-    if((value != 0xFF) && (mbase_cb->RtcBat_UnderV_state != value))
+    if((value != 0xFF) && (nd_mbase_RtcBat_UnderV_state(mbase_cb) != value))
     {
         cnt++;
     }
@@ -62,7 +63,7 @@ void check_RtcBat_volt(struct instance_t* instance)
 
     if(cnt >= 3)
     {
-        mbase_cb->RtcBat_UnderV_state = value;
+        nd_mbase_RtcBat_UnderV_state(mbase_cb) = value;
         cnt = 0;
     }
 
@@ -75,37 +76,37 @@ int backlight_pro(struct instance_t* instance, struct pipeline_t* task, struct m
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
 
-    if(mbase_cb->BackLightTmr > 0)    mbase_cb->BackLightTmr--;
+    if(nd_mbase_BackLightTmr(mbase_cb) > 0)    nd_mbase_BackLightTmr(mbase_cb)--;
     
-    if(mbase_cb->Page_ID == 0xFFFF)    //全屏
+    if(nd_mbase_Page_ID(mbase_cb) == 0xFFFF)    //全屏
     {
         nd_backlight_set(1); // 打开背光
         return 1;
     }
     
-    if (mbase_cb->sta & F_RemoteAlarm)   //远程告警
+    if (nd_mbase_sta(mbase_cb) & F_RemoteAlarm)   //远程告警
     {
         nd_backlight_set(1); // 打开背光
         return 1;
     }
 
-    if ((mbase_cb->alarmmin > 0) || (mbase_cb->imaxmin > 0))   // 跳闸延时
+    if ((nd_mbase_alarmmin(mbase_cb) > 0) || (nd_mbase_imaxmin(mbase_cb) > 0))   // 跳闸延时
     {
         nd_backlight_set(1); // 打开背光
         return 1;
     }    
 
-    if((mbase_cb->blt_alarm & 0x00400000) == 0x00400000)    //电池欠压，开启背光
+    if((nd_mbase_blt_alarm(mbase_cb) & 0x00400000) == 0x00400000)    //电池欠压，开启背光
     {
-        if(mbase_cb->RtcBat_UnderV_state == true) 
+        if(nd_mbase_RtcBat_UnderV_state(mbase_cb) == true) 
         {
-            mbase_cb->BackLightTmr = 3;
+            nd_mbase_BackLightTmr(mbase_cb) = 3;
         }
     }
     
     
 
-    if(mbase_cb->BackLightTmr == 0)
+    if(nd_mbase_BackLightTmr(mbase_cb) == 0)
     {
         nd_backlight_set(0);
     }

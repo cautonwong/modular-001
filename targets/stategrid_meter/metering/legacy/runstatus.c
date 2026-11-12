@@ -52,108 +52,108 @@ void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
     /***************** 运行状态字1.2 *****************/
-	if( mbase_cb->voltage_battery < 300 ) //电池电压低
-		mbase_cb->run_state[1] |= Status_BatLow;
+	if( nd_mbase_voltage_battery(mbase_cb) < 300 ) //电池电压低
+		nd_mbase_run_state(mbase_cb)[1] |= Status_BatLow;
 	else
-		mbase_cb->run_state[1] &= ~Status_BatLow;
+		nd_mbase_run_state(mbase_cb)[1] &= ~Status_BatLow;
 	
-	if( mbase_cb->power_dir == 1 ) //有功功率反向
+	if( nd_mbase_power_dir(mbase_cb) == 1 ) //有功功率反向
 	{
-		mbase_cb->run_state[1] |= Status_Reverse;
-		mbase_cb->run_state[2] |= Status_Negative;
+		nd_mbase_run_state(mbase_cb)[1] |= Status_Reverse;
+		nd_mbase_run_state(mbase_cb)[2] |= Status_Negative;
 	}
 	else
 	{
-		mbase_cb->run_state[1] &= ~Status_Reverse;
-		mbase_cb->run_state[2] &= ~Status_Negative;
+		nd_mbase_run_state(mbase_cb)[1] &= ~Status_Reverse;
+		nd_mbase_run_state(mbase_cb)[2] &= ~Status_Negative;
 	}
 	
 	//if (true == get_activeflag(instance, SwitchErrS)) 
-    if(mbase_cb->SwitchErrS_status == 1)//控制回路错误
-		mbase_cb->run_state[1] |= Status_RelayErr;
+    if(nd_mbase_SwitchErrS_status(mbase_cb) == 1)//控制回路错误
+		nd_mbase_run_state(mbase_cb)[1] |= Status_RelayErr;
 	else
-		mbase_cb->run_state[1] &= ~Status_RelayErr;
+		nd_mbase_run_state(mbase_cb)[1] &= ~Status_RelayErr;
 	
-	if( mbase_cb->esam_chip_abnormal == ND_EVENT_SET ) //ESAM错误
-		mbase_cb->run_state[1] |= Status_EsamErr;
+	if( nd_mbase_esam_chip_abnormal(mbase_cb) == ND_EVENT_SET ) //ESAM错误
+		nd_mbase_run_state(mbase_cb)[1] |= Status_EsamErr;
 	else
-		mbase_cb->run_state[1] &= ~Status_EsamErr;
+		nd_mbase_run_state(mbase_cb)[1] &= ~Status_EsamErr;
 	
 	if( DEVICE_ERR & BIT1 ) //存储器故障
-		mbase_cb->run_state[1] |= Status_E2promErr;
+		nd_mbase_run_state(mbase_cb)[1] |= Status_E2promErr;
 	else
-		mbase_cb->run_state[1] &= ~Status_E2promErr;
+		nd_mbase_run_state(mbase_cb)[1] &= ~Status_E2promErr;
 	
-	if( mbase_cb->RTCErrS_status == 1 ) //时钟故障
-		mbase_cb->run_state[1] |= Status_ClockErr;
+	if( nd_mbase_RTCErrS_status(mbase_cb) == 1 ) //时钟故障
+		nd_mbase_run_state(mbase_cb)[1] |= Status_ClockErr;
 	else
-		mbase_cb->run_state[1] &= ~Status_ClockErr;
+		nd_mbase_run_state(mbase_cb)[1] &= ~Status_ClockErr;
 	
 
     /***************** 运行状态字4 *****************/
 	if (true == get_activeflag(instance, OverCurrentAS))  //过流
-		mbase_cb->run_state[4] |= Status_ImaxOver;
+		nd_mbase_run_state(mbase_cb)[4] |= Status_ImaxOver;
 	else
-		mbase_cb->run_state[4] &= ~Status_ImaxOver;  
+		nd_mbase_run_state(mbase_cb)[4] &= ~Status_ImaxOver;  
     
     /***************** 运行状态字3 *****************/
-	if( mbase_cb->infrared_auth_timeout > 0 )    //红外认证
-		mbase_cb->run_state[3] |= Status_IrAuthen;
+	if( nd_mbase_infrared_auth_timeout(mbase_cb) > 0 )    //红外认证
+		nd_mbase_run_state(mbase_cb)[3] |= Status_IrAuthen;
 	else
-		mbase_cb->run_state[3] &= ~Status_IrAuthen;
+		nd_mbase_run_state(mbase_cb)[3] &= ~Status_IrAuthen;
 
-    if( mbase_cb->term_auth_timeout > 0 )    //终端身份认证
-		mbase_cb->run_state[3] |= Status_TermIdentityAuthen;
+    if( nd_mbase_term_auth_timeout(mbase_cb) > 0 )    //终端身份认证
+		nd_mbase_run_state(mbase_cb)[3] |= Status_TermIdentityAuthen;
 	else
-		mbase_cb->run_state[3] &= ~Status_TermIdentityAuthen;
+		nd_mbase_run_state(mbase_cb)[3] &= ~Status_TermIdentityAuthen;
     
     if((fr_698_current_connect_status_get(instance, NULL, 1)== true) )    //终端安全认证
-		mbase_cb->run_state[3] |= Status_TermAuthen;
+		nd_mbase_run_state(mbase_cb)[3] |= Status_TermAuthen;
 	else
-		mbase_cb->run_state[3] &= ~Status_TermAuthen;
+		nd_mbase_run_state(mbase_cb)[3] &= ~Status_TermAuthen;
     
-    if((fr_698_current_connect_status_get(instance, NULL, 0)== true) || (mbase_cb->auth_timeout_645) )    //主站安全认证 应用链接
-		mbase_cb->run_state[3] |= Status_Authen;
+    if((fr_698_current_connect_status_get(instance, NULL, 0)== true) || (nd_mbase_auth_timeout_645(mbase_cb)) )    //主站安全认证 应用链接
+		nd_mbase_run_state(mbase_cb)[3] |= Status_Authen;
 	else
-		mbase_cb->run_state[3] &= ~Status_Authen;
+		nd_mbase_run_state(mbase_cb)[3] &= ~Status_Authen;
     
-    //if(mbase_cb->sta & 0x18)	    //预跳闸
-    if(mbase_cb->sta & F_RemoteAlarm)
-		mbase_cb->run_state[3] |= Status_RelayAlm;
+    //if(nd_mbase_sta(mbase_cb) & 0x18)	    //预跳闸
+    if(nd_mbase_sta(mbase_cb) & F_RemoteAlarm)
+		nd_mbase_run_state(mbase_cb)[3] |= Status_RelayAlm;
 	else
-		mbase_cb->run_state[3] &= ~Status_RelayAlm;	
+		nd_mbase_run_state(mbase_cb)[3] &= ~Status_RelayAlm;	
     
-	if( mbase_cb->sta & REMOTE_CMD_REALAY_OFF_STA )  //继电器命令状态
-		mbase_cb->run_state[3] |= Status_RelayCmd;
+	if( nd_mbase_sta(mbase_cb) & REMOTE_CMD_REALAY_OFF_STA )  //继电器命令状态
+		nd_mbase_run_state(mbase_cb)[3] |= Status_RelayCmd;
 	else
-	   	mbase_cb->run_state[3] &= ~Status_RelayCmd;
+	   	nd_mbase_run_state(mbase_cb)[3] &= ~Status_RelayCmd;
     
-    if(mbase_cb->sta & 0x01)    //保电
+    if(nd_mbase_sta(mbase_cb) & 0x01)    //保电
     {
-        mbase_cb->run_state[3] |= Status_BaoDian;
-        mbase_cb->run_state[3] &= ~Status_RelayCmd;
+        nd_mbase_run_state(mbase_cb)[3] |= Status_BaoDian;
+        nd_mbase_run_state(mbase_cb)[3] &= ~Status_RelayCmd;
     }
     else
-        mbase_cb->run_state[3] &= ~Status_BaoDian;
+        nd_mbase_run_state(mbase_cb)[3] &= ~Status_BaoDian;
     
 	if( nd_relay_status_is_off()) //继电器状态
-		mbase_cb->run_state[3] |= Status_RelayOff;
+		nd_mbase_run_state(mbase_cb)[3] |= Status_RelayOff;
 	else 
-		mbase_cb->run_state[3] &= ~Status_RelayOff;
+		nd_mbase_run_state(mbase_cb)[3] &= ~Status_RelayOff;
     
-//    mbase_cb->run_state[3] |= Status_KaiHuBen;  //本地未开户
-//    mbase_cb->run_state[3] |= Status_KaiHuYuan; //远程未开户
+//    nd_mbase_run_state(mbase_cb)[3] |= Status_KaiHuBen;  //本地未开户
+//    nd_mbase_run_state(mbase_cb)[3] |= Status_KaiHuYuan; //远程未开户
     
     /***************** 运行状态字7 *****************/
 	if (true == get_activeflag(instance, CoverOpenS))   //开表盖
-		mbase_cb->run_state[7] |= Status_Open;
+		nd_mbase_run_state(mbase_cb)[7] |= Status_Open;
 	else
-		mbase_cb->run_state[7] &= ~Status_Open;
+		nd_mbase_run_state(mbase_cb)[7] &= ~Status_Open;
     
     if (true == get_activeflag(instance, PowerOffS))   //掉电
-		mbase_cb->run_state[7] |= Status_Poweroff;
+		nd_mbase_run_state(mbase_cb)[7] |= Status_Poweroff;
 	else
-		mbase_cb->run_state[7] &= ~Status_Poweroff;
+		nd_mbase_run_state(mbase_cb)[7] &= ~Status_Poweroff;
 }
 
 //static 参数校验
@@ -169,18 +169,18 @@ int16_t Check_para_Pro(struct instance_t* instance)
     /******************* mbase_control_block_t *******************/
     check_sum[0] = do_block_static_checksum(instance);
     
-    if(mbase_cb->static_chksum != check_sum[0]) //RAM异常
+    if(nd_mbase_static_chksum(mbase_cb) != check_sum[0]) //RAM异常
     {
         get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
         uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
         nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size); //从EE主区获取，覆盖至RAM
         check_sum[0] = do_block_static_checksum(instance);
-        if(mbase_cb->static_chksum != check_sum[0])    //主区效验错误
+        if(nd_mbase_static_chksum(mbase_cb) != check_sum[0])    //主区效验错误
         {
             res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size);//从EE备份区获取，覆盖至RAM
             check_sum[0] = do_block_static_checksum(instance);
-            if(mbase_cb->static_chksum == check_sum[0])    //备份正确
+            if(nd_mbase_static_chksum(mbase_cb) == check_sum[0])    //备份正确
             {
                 //备份区覆盖主区   
                 res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
@@ -197,7 +197,7 @@ int16_t Check_para_Pro(struct instance_t* instance)
             res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size);//从EE备份区获取，覆盖至RAM
             check_sum[0] = do_block_static_checksum(instance);
-            if(mbase_cb->static_chksum != check_sum[0])    //备份错误
+            if(nd_mbase_static_chksum(mbase_cb) != check_sum[0])    //备份错误
             {
                 //主区覆盖备份区
                 res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);

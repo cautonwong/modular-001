@@ -36,19 +36,19 @@ signed char Comm_Other(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx
     switch(rx_len)
 	{
 		case 0x03:
-            if((mbase_cb->CoverOpenS_status != EVENT_SET) && (*(p_rx+1) == 0x55) && (mbase_cb->key_state == false))  return RS_ERR_PASS;    //开盖或公钥下允许进入
+            if((nd_mbase_CoverOpenS_status(mbase_cb) != EVENT_SET) && (*(p_rx+1) == 0x55) && (nd_mbase_key_state(mbase_cb) == false))  return RS_ERR_PASS;    //开盖或公钥下允许进入
             
 			if(*(p_rx+1) == 0x55)
-                mbase_cb->factor_mode = true;
+                nd_mbase_factor_mode(mbase_cb) = true;
             else if(*(p_rx+1) == 0xAA)
-                mbase_cb->factor_mode = false;
+                nd_mbase_factor_mode(mbase_cb) = false;
             else
                 Err_Byte = RS_ERR_OTHERS;
             if(Err_Byte == 0)
             {
                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                             nd_mbase_offset_factor_mode());
-                nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->factor_mode, 1);//存储至EE
+                nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_factor_mode(mbase_cb), 1);//存储至EE
             }
             break;
             

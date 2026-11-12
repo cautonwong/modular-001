@@ -1,4 +1,5 @@
 #include "cpu_surport.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "nidavellir.h"
 #include "lib_conf.h"
 #include "time_link.h"
@@ -268,11 +269,11 @@ void baud_update(void *CallBackSendPara)
     struct instance_t* instance = (struct instance_t*)CallBackSendPara;
     struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-    if(mbase_control_block->baud_chg & 0x01)    //485
+    if(nd_mbase_baud_chg(mbase_control_block) & 0x01)    //485
     {
         for(i=0;i<11;i++)
         {
-            if(mbase_control_block->Baut_rs485 == i)
+            if(nd_mbase_Baut_rs485(mbase_control_block) == i)
             {
                 baud = baud_table[i];
                 break;
@@ -282,11 +283,11 @@ void baud_update(void *CallBackSendPara)
 
         mcu_uart_set_baud(baud, 0);
     }
-    if(mbase_control_block->baud_chg & 0x02)    //plc
+    if(nd_mbase_baud_chg(mbase_control_block) & 0x02)    //plc
     {
         for(i=0;i<11;i++)
         {
-            if(mbase_control_block->Baut_plc == i)
+            if(nd_mbase_Baut_plc(mbase_control_block) == i)
             {
                 baud = baud_table[i];
                 break;
@@ -295,11 +296,11 @@ void baud_update(void *CallBackSendPara)
 
         mcu_uart_set_baud(baud, 4);
     }
-    if(mbase_control_block->baud_chg & (0x04 + 0x02))    //plc协商    只要协商存在，始终以协商为准
+    if(nd_mbase_baud_chg(mbase_control_block) & (0x04 + 0x02))    //plc协商    只要协商存在，始终以协商为准
     {
         for(i=0;i<11;i++)
         {
-            if(mbase_control_block->Baut_plc_neg == i)
+            if(nd_mbase_Baut_plc_neg(mbase_control_block) == i)
             {
                 baud = baud_table[i];
                 break;
@@ -308,7 +309,7 @@ void baud_update(void *CallBackSendPara)
 
         mcu_uart_set_baud(baud, 4);
     }
-    mbase_control_block->baud_chg = 0; 
+    nd_mbase_baud_chg(mbase_control_block) = 0; 
 }
 
 void rs485_send_timeout(void *CallBackSendPara)
@@ -510,14 +511,14 @@ void report_port_open(struct instance_t* instance)
     cm0_systick_init(1);
     uart_chl_open(UART_MODULE_CHL);
 
-    if(mbase_cb->Baut_plc_neg <= 10)
+    if(nd_mbase_Baut_plc_neg(mbase_cb) <= 10)
     {
-        Baut = mbase_cb->Baut_plc_neg;    //载波波特率
+        Baut = nd_mbase_Baut_plc_neg(mbase_cb);    //载波波特率
     }
     else 
     {   
-        if(mbase_cb->Baut_plc <= 10)
-            Baut = mbase_cb->Baut_plc;    //载波波特率
+        if(nd_mbase_Baut_plc(mbase_cb) <= 10)
+            Baut = nd_mbase_Baut_plc(mbase_cb);    //载波波特率
     }    
     
     mcu_uart_set_baud(baud_table[Baut], 4);
@@ -686,7 +687,7 @@ void rs485_init(struct instance_t* instance, struct pipeline_t* pipeline)
 
     for(i=0;i<11;i++)
     {
-        if(mbase_cb->Baut_rs485 == i)
+        if(nd_mbase_Baut_rs485(mbase_cb) == i)
         {
             baud = baud_table[i];
             break;
@@ -702,7 +703,7 @@ void reset_all_channel_baud(struct instance_t* instance)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
-    mbase_cb->baud_chg = 0xFF; 
+    nd_mbase_baud_chg(mbase_cb) = 0xFF; 
     baud_update((void *)instance);
 }
 
@@ -729,7 +730,7 @@ void reset_all_channel_baud(struct instance_t* instance)
 
     opreate_second_pluse(1);
     
-    mbase_cb->MulPortMode = 0;  //上电默认为秒信号
+    nd_mbase_MulPortMode(mbase_cb) = 0;  //上电默认为秒信号
 
     multifunction_port_Init();
  }
@@ -758,7 +759,7 @@ void cpu_sleep_manage(struct instance_t* instance, struct pipeline_t* pipeline)
     PMU_LowPWRTypeDef LowPower_InitStruct;
     GPIO_InitType GPIO_InitStruct;
     
-    if(((mbase_cb->Key & F_KeyAwake) == 0))
+    if(((nd_mbase_Key(mbase_cb) & F_KeyAwake) == 0))
     {
         //LCD_InitType lcd_init_para;
         //LCD_IOInitType lcd_io_para;
@@ -1080,16 +1081,16 @@ void IOStateCheck(struct instance_t* instance, struct pipeline_t* pipeline)
         //开盖
         if(nd_board_cover_closed())
         {
-            mbase_control_block->CoverOpenS_status = EVENT_RESET;
+            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_RESET;
         }
         else
         {
-            mbase_control_block->CoverOpenS_status = EVENT_SET;
+            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_SET;
         }
         
-        if(mbase_control_block->power_abnormal_tick <= 5)
+        if(nd_mbase_power_abnormal_tick(mbase_control_block) <= 5)
         {
-            mbase_control_block->power_abnormal_tick++;
+            nd_mbase_power_abnormal_tick(mbase_control_block)++;
             
             //开启电源异常检测
             CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
@@ -1104,22 +1105,22 @@ void IOStateCheck(struct instance_t* instance, struct pipeline_t* pipeline)
             
             if((GPIOC->STS & BIT8) == 0)    //检测到信号
             {
-                if(mbase_control_block->power_abnormal_tick1 < 3)   
+                if(nd_mbase_power_abnormal_tick1(mbase_control_block) < 3)   
                 {            
-                    mbase_control_block->power_abnormal_tick1++;
-                    if(mbase_control_block->power_abnormal_tick1 >= 3)
+                    nd_mbase_power_abnormal_tick1(mbase_control_block)++;
+                    if(nd_mbase_power_abnormal_tick1(mbase_control_block) >= 3)
                     {                   
-                        mbase_control_block->PowerAbnormalS_status = EVENT_SET;  //电源异常发生
+                        nd_mbase_PowerAbnormalS_status(mbase_control_block) = EVENT_SET;  //电源异常发生
                     }
                 }
             }
             else
             {
-                mbase_control_block->power_abnormal_tick1 = 0;
-                mbase_control_block->PowerAbnormalS_status = EVENT_RESET;
+                nd_mbase_power_abnormal_tick1(mbase_control_block) = 0;
+                nd_mbase_PowerAbnormalS_status(mbase_control_block) = EVENT_RESET;
             }
             
-            if(mbase_control_block->power_abnormal_tick >= 5)
+            if(nd_mbase_power_abnormal_tick(mbase_control_block) >= 5)
             {
 //                GPIOC->DAT &= ~BIT6;
                 GPIO_InitStruct.GPIO_Mode = GPIO_Mode_FORBIDDEN;
@@ -1133,11 +1134,11 @@ void IOStateCheck(struct instance_t* instance, struct pipeline_t* pipeline)
     {
         if(meter_cover_cnt==50)
         {
-            mbase_control_block->CoverOpenS_status = EVENT_RESET;
+            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_RESET;
         }
         else if(meter_cover_cnt==0)
         {
-            mbase_control_block->CoverOpenS_status = EVENT_SET;
+            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_SET;
         }
     }
     

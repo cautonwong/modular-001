@@ -37,7 +37,7 @@
 //Flag.Run
 #define		F_Disp              0x01
 
-//mbase_cb->sta //继电器命令状态
+//继电器命令状态
 #define     F_RemoteNull            0x00    //合闸
 #define		F_RemoteRelayOn  	    0x01	//保电
 #define		F_RemoteRelayOff 	    0x02    //拉闸
@@ -47,7 +47,7 @@
 #define     F_RemoteRelayOnAllow    0x20    //合闸允许
 #define     F_RemoteRelayOnDirect   0x40    //直接允许
 
-//mbase_cb->metertype   多功能配置字
+//多功能配置字
 #define     F_Plc_En                0x0001  //带模块
 #define     F_Password_En           0x0002  //645明文模式
 #define     F_RelayonAuto_En        0x0004  //自动合闸

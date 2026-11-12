@@ -58,11 +58,11 @@ int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline
     
     //掉电需要保存数据
     //先刷新停电时间ram
-    ndv_memcopy((uint8_t *)(&mbase_cb->powerdown_tm),  (uint8_t *)&instance->time,  sizeof(mbase_cb->powerdown_tm));
+    ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_cb)),  (uint8_t *)&instance->time,  sizeof(nd_mbase_powerdown_tm(mbase_cb)));
 
     Energy_Meter_PowerOFF(instance, pipeline); 
 
-    mbase_cb->ec_save_success = 0x5AA5;  //保存前 置 标志  
+    nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志  
 
     //获取对应的RAM地址
     get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
@@ -70,35 +70,35 @@ int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline
     nd_set_block(instance, res, (uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;   
 
     //保存 冻结停电时间
-    if (mbase_cb->frz_replenish_end == 0x5A)
+    if (nd_mbase_frz_replenish_end(mbase_cb) == 0x5A)
     {
-        tmp_u32 = rtc_mktime((&mbase_cb->powerdown_tm));
+        tmp_u32 = rtc_mktime((&nd_mbase_powerdown_tm(mbase_cb)));
         addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
         nd_set_index(instance, addr, (uint8_t *)(&tmp_u32), 4);
-        mbase_cb->frz_replenish_end = 0;
+        nd_mbase_frz_replenish_end(mbase_cb) = 0;
     }
 
-    mbase_cb->ec_save_success = 0;       //保存后 清 标志
+    nd_mbase_ec_save_success(mbase_cb) = 0;       //保存后 清 标志
     
     instance->ac_power_off_sec_cnt = 0;
    
     //掉电清空显示相关内容
-    memset((uint8_t *)&mbase_cb->voltage_ac, 0x00, 32);
-    memset((uint8_t *)&mbase_cb->AutoPtr, 0x00, 10);
+    memset((uint8_t *)&nd_mbase_voltage_ac(mbase_cb), 0x00, 32);
+    memset((uint8_t *)&nd_mbase_AutoPtr(mbase_cb), 0x00, 10);
     //清空电池工作时间累加器
-    mbase_cb->battery_used_time_cnt = 0;
-    mbase_cb->PowerOffS_time_low_power_cnt = 0;  
-    mbase_cb->CoverOpenS_time_low_power_cnt = 0;        
-    mbase_cb->PowerAbnormalS_time_low_power_cnt = 0; 
+    nd_mbase_battery_used_time_cnt(mbase_cb) = 0;
+    nd_mbase_PowerOffS_time_low_power_cnt(mbase_cb) = 0;  
+    nd_mbase_CoverOpenS_time_low_power_cnt(mbase_cb) = 0;        
+    nd_mbase_PowerAbnormalS_time_low_power_cnt(mbase_cb) = 0; 
 
 
-    mbase_cb->voltage_ac = 0;
-    mbase_cb->current_l = 0;
-    mbase_cb->active_power = 0;
-    mbase_cb->current_n = 0;
-    mbase_cb->power_factor = 0;
-    mbase_cb->power_abnormal_tick1 = 0;
-    mbase_cb->power_abnormal_tick = 0;
+    nd_mbase_voltage_ac(mbase_cb) = 0;
+    nd_mbase_current_l(mbase_cb) = 0;
+    nd_mbase_active_power(mbase_cb) = 0;
+    nd_mbase_current_n(mbase_cb) = 0;
+    nd_mbase_power_factor(mbase_cb) = 0;
+    nd_mbase_power_abnormal_tick1(mbase_cb) = 0;
+    nd_mbase_power_abnormal_tick(mbase_cb) = 0;
     event_poweroff_save(instance,pipeline,mesg);
 
 
@@ -121,9 +121,9 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
    
     memset(&mesg, 0, sizeof(struct message_t));
     
-    if(mbase_cb->AutoInv > 0)   mbase_cb->AutoInv--;
+    if(nd_mbase_AutoInv(mbase_cb) > 0)   nd_mbase_AutoInv(mbase_cb)--;
     
-    if(mbase_cb->KeyInv > 0)    mbase_cb->KeyInv--;
+    if(nd_mbase_KeyInv(mbase_cb) > 0)    nd_mbase_KeyInv(mbase_cb)--;
 
     if( instance->ac_power_statue != AC_POWER_ON ) //低功耗
     {
@@ -135,23 +135,23 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
 
         if(ANA_GetStatus(ANA_STATUS_COMP1))//判断电池是否存在
         {
-            mbase_cb->battery_used_time_cnt++;   //电池使用时间 sec
+            nd_mbase_battery_used_time_cnt(mbase_cb)++;   //电池使用时间 sec
         }
 
     }
     else
     {
-        if(mbase_cb->commdisp_ir485 > 0) mbase_cb->commdisp_ir485--;
+        if(nd_mbase_commdisp_ir485(mbase_cb) > 0) nd_mbase_commdisp_ir485(mbase_cb)--;
     
-        if(mbase_cb->commdisp_plc > 0)   mbase_cb->commdisp_plc--;   
+        if(nd_mbase_commdisp_plc(mbase_cb) > 0)   nd_mbase_commdisp_plc(mbase_cb)--;   
         
-        if( mbase_cb->plc_baut_tick > 0)   //载波通道1小时不通讯，复位载波口 
+        if( nd_mbase_plc_baut_tick(mbase_cb) > 0)   //载波通道1小时不通讯，复位载波口 
         {
-            mbase_cb->plc_baut_tick--;
-            if( mbase_cb->plc_baut_tick == 0)
+            nd_mbase_plc_baut_tick(mbase_cb)--;
+            if( nd_mbase_plc_baut_tick(mbase_cb) == 0)
             {
-                mbase_cb->Baut_plc_neg =0xfe;
-                baud = mbase_cb->Baut_plc;
+                nd_mbase_Baut_plc_neg(mbase_cb) =0xfe;
+                baud = nd_mbase_Baut_plc(mbase_cb);
                 if(baud > 10)
                 {
                     baud = DEF_BAUT_PLC; 
@@ -163,9 +163,9 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
         Meter_Run_State(instance, pipeline);//运行状态字刷新        
         check_RtcBat_volt(instance);
 
-        if((mbase_cb->voltage_ac) >= (mbase_cb->volt_60))  //电压＞60%Un   才累加上电时间//三相
+        if((nd_mbase_voltage_ac(mbase_cb)) >= (nd_mbase_volt_60(mbase_cb)))  //电压＞60%Un   才累加上电时间//三相
         {
-            mbase_cb->power_on_sec_accum++; 
+            nd_mbase_power_on_sec_accum(mbase_cb)++; 
         }
         
         fr_dl698_sec_task(instance, pipeline);
@@ -176,7 +176,7 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
             Check_para_Pro(instance);
         }
         
-        if(((instance->time.tm_sec == 44) || (instance->time.tm_sec == 14)) && (mbase_cb->meter_start_cnt == 0))//每半分钟做计量监测，发现故障立即复位计量芯片
+        if(((instance->time.tm_sec == 44) || (instance->time.tm_sec == 14)) && (nd_mbase_meter_start_cnt(mbase_cb) == 0))//每半分钟做计量监测，发现故障立即复位计量芯片
         {
             if(false == rn8209_dev.dev_driver_ops->dev_control(instance, &rn8209_dev , METERCHIP_CHK , 0))
             {
@@ -188,9 +188,9 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
         {
             if((instance->time.tm_min == 0) || (instance->time.tm_min == 15) || (instance->time.tm_min == 30) || (instance->time.tm_min == 45))
             {
-                if(mbase_cb->relay_do == 0)
+                if(nd_mbase_relay_do(mbase_cb) == 0)
                 {
-                    mbase_cb->relay_do = 0x5A; //远程命令有动作时应先执行，再后补
+                    nd_mbase_relay_do(mbase_cb) = 0x5A; //远程命令有动作时应先执行，再后补
                 }
             }
         }
@@ -199,7 +199,7 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
         esam_sec_pro(instance, pipeline);   //esam电源关闭 和esam自检
         mac_suspend_sec_pro(instance, pipeline);//mac挂起处理
         
-        if(mbase_cb->factor_mode == true) 
+        if(nd_mbase_factor_mode(mbase_cb) == true) 
         {
             Poffset_adj_oneself(instance);//小信号修正
         }
@@ -289,7 +289,7 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
             //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                 nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
-            nd_get_offset(instance, addr, (uint8_t*)&mbase_cb->persistent_energy_EC_label, (mbase_block_persistent_size - persitent_ec_size));           
+            nd_get_offset(instance, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_cb), (mbase_block_persistent_size - persitent_ec_size));           
             //获取对应的RAM地址
             //get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
             //nd_get_block(instance,RES_DEV_EEPROM, mbase_block_persistent_eprom,(uint8_t *)(addr + persitent_ec_size),(mbase_block_persistent_size - persitent_ec_size)); //将EPROM中的数据恢复到RAM;        
@@ -312,38 +312,38 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
             Magnetic_hold_relay_Init();
             fr_dl698_power_on(instance, pipeline);
             fr_dl645_power_on(instance, pipeline);
-            mbase_cb->power_on_sec_accum = 0;
-            mbase_cb->Fee |= (F_TOUChange+F_ChangeTmOn+F_DAYTABChange);    //获取当前时区时段费率
-            mbase_cb->cmd_dostate = 0;  //上电清除控制命令状态字和错误状态字
-            mbase_cb->cmd_errstate = 0;
-            mbase_cb->relayerr_record = 0;  //继电器误动作记录起始标志
-            if(mbase_cb->relay_do == 0)
+            nd_mbase_power_on_sec_accum(mbase_cb) = 0;
+            nd_mbase_Fee(mbase_cb) |= (F_TOUChange+F_ChangeTmOn+F_DAYTABChange);    //获取当前时区时段费率
+            nd_mbase_cmd_dostate(mbase_cb) = 0;  //上电清除控制命令状态字和错误状态字
+            nd_mbase_cmd_errstate(mbase_cb) = 0;
+            nd_mbase_relayerr_record(mbase_cb) = 0;  //继电器误动作记录起始标志
+            if(nd_mbase_relay_do(mbase_cb) == 0)
             {
-                mbase_cb->relay_do = 0x5A; //远程命令有动作时应先执行，再后补
+                nd_mbase_relay_do(mbase_cb) = 0x5A; //远程命令有动作时应先执行，再后补
             }
-            mbase_cb->alarmmin = 0;     //上电后清零
-            mbase_cb->limitmin = 0;     //上电后清零
-            mbase_cb->imaxmin = 0;     //上电后清零
-            mbase_cb->Baut_plc_neg = 0xfe;
-            //mbase_cb->Baut_plc = DEF_BAUT_PLC;//6;  上电从e2p恢复
-            mbase_cb->disp_borrow = 0; //借位
-            mbase_cb->baud_chg = (BIT0|BIT1);               // 上电 更新波特率标志  
-            mbase_cb->plc_baut_tick = 1; 
+            nd_mbase_alarmmin(mbase_cb) = 0;     //上电后清零
+            nd_mbase_limitmin(mbase_cb) = 0;     //上电后清零
+            nd_mbase_imaxmin(mbase_cb) = 0;     //上电后清零
+            nd_mbase_Baut_plc_neg(mbase_cb) = 0xfe;
+            //nd_mbase_Baut_plc(mbase_cb) = DEF_BAUT_PLC;//6;  上电从e2p恢复
+            nd_mbase_disp_borrow(mbase_cb) = 0; //借位
+            nd_mbase_baud_chg(mbase_cb) = (BIT0|BIT1);               // 上电 更新波特率标志  
+            nd_mbase_plc_baut_tick(mbase_cb) = 1; 
             //获取防潜开关
             addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Pstart_En);
-            nd_get_index(instance, addr, (uint8_t*)&mbase_cb->no_filt, 1);
+            nd_get_index(instance, addr, (uint8_t*)&nd_mbase_no_filt(mbase_cb), 1);
             
             //背光配置字
             addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Blt_Alarm_Byte);
-            nd_get_index(instance, addr, (uint8_t*)&mbase_cb->blt_alarm, 4);
+            nd_get_index(instance, addr, (uint8_t*)&nd_mbase_blt_alarm(mbase_cb), 4);
             
             //大电流延时时间赋值
             addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectValue);
             nd_get_index(instance, addr, tmp, 4); 
-            mem_swap_cpy((uint8_t*)&mbase_cb->I_Prot, tmp, 4);
+            mem_swap_cpy((uint8_t*)&nd_mbase_I_Prot(mbase_cb), tmp, 4);
             addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectTime);
             nd_get_index(instance, addr, tmp, 2); 
-            mem_swap_cpy((uint8_t*)&mbase_cb->Prot_time, tmp, 2);
+            mem_swap_cpy((uint8_t*)&nd_mbase_Prot_time(mbase_cb), tmp, 2);
             
             freeze_power_on_pro(instance, pipeline, mesg);
             //事件
@@ -360,20 +360,20 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
           
             //掉电需要保存数据
             //刷新停电时间ram
-            ndv_memcopy((uint8_t *)(&mbase_control_block->powerdown_tm),  (uint8_t *)&instance->time,  sizeof(mbase_control_block->powerdown_tm));
+            ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_control_block)),  (uint8_t *)&instance->time,  sizeof(nd_mbase_powerdown_tm(mbase_control_block)));
 
-            mbase_cb->ec_save_success = 0x5AA5;  //保存前 置 标志   
+            nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志   
             get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
             nd_set_block(instance,RES_DEV_EEPROM, mbase_block_persistent_eprom,(uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;      
-            mbase_cb->ec_save_success = 0;       //保存后 清 标志
+            nd_mbase_ec_save_success(mbase_cb) = 0;       //保存后 清 标志
             instance->ac_power_off_sec_cnt = 0;
 
             event_poweroff_save(instance,pipeline,mesg);
 
             
             //掉电清空显示相关内容
-            memset((uint8_t *)&mbase_control_block->voltage_ac, 0x00, 32);
-            memset((uint8_t *)&mbase_control_block->AutoPtr, 0x00, 10);
+            memset((uint8_t *)&nd_mbase_voltage_ac(mbase_control_block), 0x00, 32);
+            memset((uint8_t *)&nd_mbase_AutoPtr(mbase_control_block), 0x00, 10);
             //读取电池使用时间
 */
             break;
@@ -415,7 +415,7 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
             //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                 nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
-            nd_get_offset(instance, addr, (uint8_t*)&mbase_control_block->persistent_energy_EC_label, (mbase_block_persistent_size - persitent_ec_size));           
+            nd_get_offset(instance, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_control_block), (mbase_block_persistent_size - persitent_ec_size));           
         
             rtc_check_poweron(instance);
             Energy_Meter_PowerON(instance, pipeline);
@@ -433,7 +433,7 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
                 
                 Key_Display(instance, pipeline, MSG_SECOND);
 
-                if(mbase_control_block->Key & F_KeyAwake)
+                if(nd_mbase_Key(mbase_control_block) & F_KeyAwake)
                 {
                     Display(instance, pipeline);
                 }

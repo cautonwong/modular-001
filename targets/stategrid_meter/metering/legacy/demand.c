@@ -8,6 +8,7 @@
  */
 
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "kernel/legacy_control_block.h"
 

@@ -302,7 +302,7 @@ int rollback_sequence(struct instance_t* instance, uint32_t oad,  uint16_t rollb
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        sequence = mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq];
+        sequence = nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq];
     }
     else
     {
@@ -319,11 +319,11 @@ int rollback_sequence(struct instance_t* instance, uint32_t oad,  uint16_t rollb
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq] = sequence;
+        nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq] = sequence;
 
         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mbase_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mbase_offset_persistent_section_start();
-        nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->minute_freeze_seq[SeqId - MinuteFreeze1_seq], 4);
+        nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq], 4);
     }
     else
     {
@@ -353,7 +353,7 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
 
     if (finish_check == 0x5A)
     {
-        if (mbase_cb->record_rollback_flag != 0x5A)
+        if (nd_mbase_record_rollback_flag(mbase_cb) != 0x5A)
         {
             return 1;
         }
@@ -384,11 +384,11 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
         // 非检查 情况下 保存回退标志 
         if (finish_check != 0x5A)
         {
-            mbase_cb->record_rollback_flag = 0x5A;
+            nd_mbase_record_rollback_flag(mbase_cb) = 0x5A;
             
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
             nd_mbase_offset_record_rollback_flag()) -  nd_mbase_offset_persistent_section_start();
-            nd_set_offset(instance, addr, (uint8_t*)&mbase_cb->record_rollback_flag, sizeof(mbase_cb->record_rollback_flag));
+            nd_set_offset(instance, addr, (uint8_t*)&nd_mbase_record_rollback_flag(mbase_cb), sizeof(nd_mbase_record_rollback_flag(mbase_cb)));
         }
         
         num = 0;
@@ -417,11 +417,11 @@ int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_c
         if (i >= (sizeof(TabOAD) / sizeof(TabOAD[0])))
         {
             //清除回退标志
-            mbase_cb->record_rollback_flag = 0;
+            nd_mbase_record_rollback_flag(mbase_cb) = 0;
             
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
             nd_mbase_offset_record_rollback_flag()) -  nd_mbase_offset_persistent_section_start();
-            nd_set_offset(instance, addr, (uint8_t*)&mbase_cb->record_rollback_flag, sizeof(mbase_cb->record_rollback_flag));
+            nd_set_offset(instance, addr, (uint8_t*)&nd_mbase_record_rollback_flag(mbase_cb), sizeof(nd_mbase_record_rollback_flag(mbase_cb)));
         }
     }
 
@@ -917,8 +917,8 @@ int recover_minFreeze_sequence(struct instance_t* instance)
         if(ret > 0)
         {
             sequence = buf_to_uint32_msb(buf + 1 + CIRCULAR_OFFSET_SEQUENCE);
-            mbase_cb->minute_freeze_seq[i] =
-                nd_freeze_sequence_recover(mbase_cb->minute_freeze_seq[i], sequence);
+            nd_mbase_minute_freeze_seq(mbase_cb)[i] =
+                nd_freeze_sequence_recover(nd_mbase_minute_freeze_seq(mbase_cb)[i], sequence);
         }
     }
     return 0;

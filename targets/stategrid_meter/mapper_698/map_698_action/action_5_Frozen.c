@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "fr_698.h"
 #include "gs_record.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -554,7 +555,7 @@ int ACTION_5_Frozen(struct instance_t* instance, uint32_t id, uint8_t* buf, void
             return -DAR_TYPE_NOT_MATCH;
         }
         p++;
-        mbase_cb->trigger_insfreeze_delay_sec = buf_to_uint16_msb(p);
+        nd_mbase_trigger_insfreeze_delay_sec(mbase_cb) = buf_to_uint16_msb(p);
         return (int)(p - buf);
 
     case 4: // 添加一个冻结关联对象属性 

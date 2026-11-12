@@ -405,8 +405,8 @@ int connect_failture(struct instance_t* instance, uint8_t* req_buf, struct conte
         cilent_index = 0;
     }
 
-    mbase_cb->connect_timeout[channel][cilent_index] = 0;
-    mbase_cb->esam_connect_timeout[channel][cilent_index] = 0;
+    nd_mbase_connect_timeout(mbase_cb)[channel][cilent_index] = 0;
+    nd_mbase_esam_connect_timeout(mbase_cb)[channel][cilent_index] = 0;
 
     p_res = p_res + 2;
     *p_res++ = TYPE_date_time_s;
@@ -581,16 +581,16 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         if((tmp_len < 5) || (tmp_len > 32))    return -DAR_TYPE_NOT_MATCH;
                         if(BCD_Check((uint8_t*)&buffer[5], tmp_len) == 1)    return -DAR_TYPE_NOT_MATCH;
 
-                        if(mbase_cb->key_state == 0)    return -DAR_OTHERS_ERROR; // 私钥不允许改表号
+                        if(nd_mbase_key_state(mbase_cb) == 0)    return -DAR_OTHERS_ERROR; // 私钥不允许改表号
 
                         if ((tmp_len < 6))
                         {
                             tmp_len = 6;
                         }
-                        ndv_memcopy(mbase_cb->meterNo, &buffer[5+ tmp_len - 6], 6);  
+                        ndv_memcopy(nd_mbase_meterNo(mbase_cb), &buffer[5+ tmp_len - 6], 6);  
                         addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mbase_offset_meterNo());
-                        nd_set_offset(instance, addr, mbase_cb->meterNo, 6);     
+                        nd_set_offset(instance, addr, nd_mbase_meterNo(mbase_cb), 6);     
                     }
                     break;
 
@@ -753,7 +753,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 if(rxlen > 0){
                     p = p + rxlen + 3;
 
-                    mbase_cb->key_state = get_key_status(instance);//获取秘钥状态
+                    nd_mbase_key_state(mbase_cb) = get_key_status(instance);//获取秘钥状态
                     send_event_mesg_pro(instance, NULL, SecretKeyWrS, NULL, 1);//成功后 再触发 密钥更新事件
                 }
                 return (p-buf);
@@ -792,10 +792,10 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 {
                     if(0 < (read_esam_info(instance, keybuf, 0x08)))
                     {
-                        mbase_cb->AuthOn = keybuf[0];
+                        nd_mbase_AuthOn(mbase_cb) = keybuf[0];
                     }
                     else      
-                        mbase_cb->AuthOn = 0;
+                        nd_mbase_AuthOn(mbase_cb) = 0;
                 }
                 return (p-buf);
             }
@@ -874,7 +874,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 cache->buf_ptr[cache->wr++] = 8;
                 memcpy((uint8_t*)&cache->buf_ptr[cache->wr], (uint8_t*)&keybuf[24], 8);//随机数2
                 cache->wr = cache->wr + 8;
-                mbase_cb->esam_power_close_dly = 60;
+                nd_mbase_esam_power_close_dly(mbase_cb) = 60;
                 return (p-buf);
             }
             else if(method == 0x0C) //红外认证
@@ -908,11 +908,11 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                    
                     if(cilent_index )
                     {
-                        mbase_cb->term_auth_timeout = temp * 60;
+                        nd_mbase_term_auth_timeout(mbase_cb) = temp * 60;
                     }
                     else
                     {
-                        mbase_cb->infrared_auth_timeout = temp * 60;
+                        nd_mbase_infrared_auth_timeout(mbase_cb) = temp * 60;
                     }                
                     
                     if(cilent_index)//终端需断开所有应用链接
@@ -971,15 +971,15 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 {
                     return -DAR_BUFFER_OVERFLOW;
                 }
-                mbase_cb->baud_chg = 0;
-                if(mbase_cb->Baut_rs485 != *p)
+                nd_mbase_baud_chg(mbase_cb) = 0;
+                if(nd_mbase_Baut_rs485(mbase_cb) != *p)
                 {
-                    mbase_cb->Baut_rs485 = *p;
-                    mbase_cb->baud_chg = 0x01;
+                    nd_mbase_Baut_rs485(mbase_cb) = *p;
+                    nd_mbase_baud_chg(mbase_cb) = 0x01;
                     
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mbase_offset_Baut_rs485());
-                    nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Baut_rs485, 1);
+                    nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_Baut_rs485(mbase_cb), 1);
                 }
                 
                 p = p + 7;
@@ -1013,7 +1013,7 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 {
                     return -DAR_BUFFER_OVERFLOW;
                 }
-                mbase_cb->relay_ctl_mode = *p++;
+                nd_mbase_relay_ctl_mode(mbase_cb) = *p++;
             }
             else
             {
@@ -1034,8 +1034,8 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 {
                     return -DAR_OTHERS_ERROR;//return -DAR_BUFFER_OVERFLOW;
                 }
-                mbase_cb->MulPortMode = *p++;
-                if(F_PortTouCut == mbase_cb->MulPortMode)    
+                nd_mbase_MulPortMode(mbase_cb) = *p++;
+                if(F_PortTouCut == nd_mbase_MulPortMode(mbase_cb))    
                 {
                     opreate_second_pluse(3);    //切换至多功能口
                 }
@@ -1066,26 +1066,26 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 {
                     return -DAR_COMM_SPEED_CANNOT_CHANGE;
                 }
-                mbase_cb->baud_chg = 0;
+                nd_mbase_baud_chg(mbase_cb) = 0;
                 if(temp == 0xF20902FD)  //协商
                 {
                     if(channel != chl_PLC_698)     return -DAR_RW_REJECT; 
-                    if(mbase_cb->Baut_plc_neg != *p)
+                    if(nd_mbase_Baut_plc_neg(mbase_cb) != *p)
                     {
-                        mbase_cb->Baut_plc_neg = *p;
-                        mbase_cb->baud_chg = 0x04;
+                        nd_mbase_Baut_plc_neg(mbase_cb) = *p;
+                        nd_mbase_baud_chg(mbase_cb) = 0x04;
                     }
                 }
                 else
                 {
-                    if(mbase_cb->Baut_plc != *p)
+                    if(nd_mbase_Baut_plc(mbase_cb) != *p)
                     {
-                        mbase_cb->Baut_plc = *p;
-                        mbase_cb->baud_chg = 0x02;
+                        nd_mbase_Baut_plc(mbase_cb) = *p;
+                        nd_mbase_baud_chg(mbase_cb) = 0x02;
                         
                         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mbase_offset_Baut_plc());
-                        nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->Baut_plc, 1);
+                        nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_Baut_plc(mbase_cb), 1);
                     }
                 }
                 p = p + 5;
@@ -1104,52 +1104,52 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                     if(0 != p[0]){
                         return -DAR_TYPE_NOT_MATCH;
                     }
-                    if(mbase_cb->lcd_keydis_list_num > 0)
+                    if(nd_mbase_lcd_keydis_list_num(mbase_cb) > 0)
                     {
-                        if( mbase_cb->KeyPtr >= (mbase_cb->lcd_keydis_list_num-1) )
-                            mbase_cb->KeyPtr = 0;
+                        if( nd_mbase_KeyPtr(mbase_cb) >= (nd_mbase_lcd_keydis_list_num(mbase_cb)-1) )
+                            nd_mbase_KeyPtr(mbase_cb) = 0;
                         else
-                            mbase_cb->KeyPtr++;
+                            nd_mbase_KeyPtr(mbase_cb)++;
                     }
                     else
                     {
-                        mbase_cb->KeyPtr = 0;
+                        nd_mbase_KeyPtr(mbase_cb) = 0;
                     }
-                    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + mbase_cb->KeyPtr);
+                    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mbase_KeyPtr(mbase_cb));
                     nd_get_index(instance, s_index, (uint8_t*)&pageid, 2); 
                     if(pageid == 0xFFFF)
                     {
                         pageid = 0xFFFE; //避免上下翻出现全屏
                     }
-                    mbase_cb->Page_ID = pageid;
-                    mbase_cb->AutoInv = mbase_cb->lcd_keydis_keep_sec+1;
-                    mbase_cb->BackLightTmr = 60;
+                    nd_mbase_Page_ID(mbase_cb) = pageid;
+                    nd_mbase_AutoInv(mbase_cb) = nd_mbase_lcd_keydis_keep_sec(mbase_cb)+1;
+                    nd_mbase_BackLightTmr(mbase_cb) = 60;
                     return 1;
             case 0x04://上翻
                     if(oad == 0xF300)   return -DAR_RW_REJECT;;
                     if(0 != p[0]){
                         return -DAR_TYPE_NOT_MATCH;
                     }
-                    if(mbase_cb->lcd_keydis_list_num > 0)
+                    if(nd_mbase_lcd_keydis_list_num(mbase_cb) > 0)
                     {
-                        if( mbase_cb->KeyPtr == 0 )
-                            mbase_cb->KeyPtr = mbase_cb->lcd_keydis_list_num-1;
+                        if( nd_mbase_KeyPtr(mbase_cb) == 0 )
+                            nd_mbase_KeyPtr(mbase_cb) = nd_mbase_lcd_keydis_list_num(mbase_cb)-1;
                         else
-                            mbase_cb->KeyPtr--;
+                            nd_mbase_KeyPtr(mbase_cb)--;
                     }
                     else
                     {
-                        mbase_cb->KeyPtr = 0;
+                        nd_mbase_KeyPtr(mbase_cb) = 0;
                     }
-                    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + mbase_cb->KeyPtr);
+                    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mbase_KeyPtr(mbase_cb));
                     nd_get_index(instance, s_index, (uint8_t*)&pageid, 2); 
                     if(pageid == 0xFFFF)
                     {
                         pageid = 0xFFFE; //避免上下翻出现全屏
                     }
-                    mbase_cb->Page_ID = pageid;
-                    mbase_cb->AutoInv = mbase_cb->lcd_keydis_keep_sec + 1;
-                    mbase_cb->BackLightTmr = 60;
+                    nd_mbase_Page_ID(mbase_cb) = pageid;
+                    nd_mbase_AutoInv(mbase_cb) = nd_mbase_lcd_keydis_keep_sec(mbase_cb) + 1;
+                    nd_mbase_BackLightTmr(mbase_cb) = 60;
                     return 1;
                 case 0x05://显示查看
                     p=p+2;
@@ -1184,24 +1184,24 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                     p = p + 2;
                     displayid = display_oad_to_id((uint8_t*)&displayoad1, (uint8_t*)&displayoad2, disp_sequ, len);
                     if(displayid == 0)  return -DAR_BUFFER_OVERFLOW;
-                    mbase_cb->Page_ID = displayid;
-                    mem_swap_cpy((uint8_t*)&mbase_cb->AutoInv, p, 2);//持续时间
+                    nd_mbase_Page_ID(mbase_cb) = displayid;
+                    mem_swap_cpy((uint8_t*)&nd_mbase_AutoInv(mbase_cb), p, 2);//持续时间
                     p=p+2;  
-                    mbase_cb->AutoInv += 1; 
-                    mbase_cb->BackLightTmr = mbase_cb->lcd_checkdis_keep_sec + 1;
+                    nd_mbase_AutoInv(mbase_cb) += 1; 
+                    nd_mbase_BackLightTmr(mbase_cb) = nd_mbase_lcd_checkdis_keep_sec(mbase_cb) + 1;
                     return (p-buf);
                     break;
                 case 0x06://全屏显示
-                    mbase_cb->AutoPtr = 0xFF;
-                    mbase_cb->Page_ID = 0xFFFF;
+                    nd_mbase_AutoPtr(mbase_cb) = 0xFF;
+                    nd_mbase_Page_ID(mbase_cb) = 0xFFFF;
                     p++;
-                    mem_swap_cpy((uint8_t*)&mbase_cb->AutoInv, p, 2);
+                    mem_swap_cpy((uint8_t*)&nd_mbase_AutoInv(mbase_cb), p, 2);
                     p = p + 2;
-                    mbase_cb->AutoInv += 1; 
-                    if((mbase_cb->AutoInv > 30) || (mbase_cb->AutoInv == 0))
-                        mbase_cb->BackLightTmr = 5;
+                    nd_mbase_AutoInv(mbase_cb) += 1; 
+                    if((nd_mbase_AutoInv(mbase_cb) > 30) || (nd_mbase_AutoInv(mbase_cb) == 0))
+                        nd_mbase_BackLightTmr(mbase_cb) = 5;
                     else
-                        mbase_cb->BackLightTmr = mbase_cb->AutoInv;
+                        nd_mbase_BackLightTmr(mbase_cb) = nd_mbase_AutoInv(mbase_cb);
                     return (p-buf);
                 default:
                     return -DAR_RW_REJECT;
