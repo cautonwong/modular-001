@@ -59,6 +59,8 @@ struct circular_info_t
     uint16_t curr_num;                        //已经读了多少条
     uint16_t valid_num;                       //符合的条数
 };
+#pragma pack()
+
 struct instance_t* create_instance(uint8_t device_name, uint32_t first_addr, uint32_t size, uint32_t resource_blok_size, uint8_t resource_block_name);
 
 int16_t nd_get_block(struct instance_t* instance, uint32_t res, uint8_t* buf,uint32_t buf_size);
