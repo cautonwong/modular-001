@@ -160,5 +160,5 @@ def clock_fault_after_backward_jump(ctx):
 # Defect pin, not an acceptance case: recovery from the clock-fault event
 # needs a 698 time SET, which crashes the twin before any response is sent.
 # The acceptance row stays blocked until set_4_Parameter.c survives that path.
-# @case("ACC-EVT-007-BLOCKED", ...)
+# probe: ACC-EVT-007-BLOCKED, not registered
 # scenario: at 10 uart 0 SET 0x40000200 1c07ea0b0c0c0000 -> exit -11 (SIGSEGV)
