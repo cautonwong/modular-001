@@ -104,7 +104,7 @@ ctest 增加 `firmware_acceptance`，直接调用同一个运行器。退出码�
 `test_flash.py` 里的命名常量。布局变化会让 acceptance 明确失败，而不是被测试
 悄悄跟随。
 
-全量业务能力矩阵在 `docs/firmware-acceptance-matrix.md`。矩阵按域拆成 121 行，
+全量业务能力矩阵在 `docs/firmware-acceptance-matrix.md`。矩阵按域拆成 122 行，
 每行有稳定 ID、验收判据、状态、优先级和阻塞项。当前有 6 行到 A，其余是
 C/D/E；后续按矩阵补观测面和激励，而不是按文件补测试。
 
