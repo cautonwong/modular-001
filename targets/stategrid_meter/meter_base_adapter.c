@@ -4,6 +4,7 @@
 
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/meter_record.h"
 
 static struct mbase_control_block_t *mb(struct instance_t *instance)
 {
@@ -186,10 +187,8 @@ void nd_mb_save_report_2015_state(struct instance_t *instance)
     struct mbase_control_block_t *mbase_cb = mb(instance);
     uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)
                     + ((uint32_t)mbase_block_persistent_eprom << 16)
-                    + offsetof(struct mbase_control_block_t,
-                               report_2015state[0])
-                    - offsetof(struct mbase_control_block_t,
-                               persistent_section_start);
+                    + nd_mbase_offset_report_2015state()
+                    - nd_mbase_offset_persistent_section_start();
 
     nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->report_2015state[0],
                   4 * 4);
@@ -200,14 +199,10 @@ void nd_mb_save_active_report_state(struct instance_t *instance)
     struct mbase_control_block_t *mbase_cb = mb(instance);
     uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)
                     + ((uint32_t)mbase_block_persistent_eprom << 16)
-                    + offsetof(struct mbase_control_block_t,
-                               active_report_CMDtype)
-                    - offsetof(struct mbase_control_block_t,
-                               persistent_section_start);
-    uint32_t len = offsetof(struct mbase_control_block_t,
-                            active_report_retry_cnt)
-                   - offsetof(struct mbase_control_block_t,
-                              active_report_CMDtype)
+                    + nd_mbase_offset_active_report_CMDtype()
+                    - nd_mbase_offset_persistent_section_start();
+    uint32_t len = nd_mbase_offset_active_report_retry_cnt()
+                   - nd_mbase_offset_active_report_CMDtype()
                    + sizeof(mbase_cb->active_report_retry_cnt);
 
     nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->active_report_CMDtype,

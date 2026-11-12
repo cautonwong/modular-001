@@ -9,6 +9,7 @@
 #include "utils.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/meter_record.h"
 //参数  
 //0x04001405  主动上报状态字自动复位延时时间     //默认30min
 //0x04001104   8字节 主动上报模式字
@@ -244,7 +245,7 @@ void report_mode_set_from_645(struct instance_t* instance, uint8_t* report_mode)
             } 
             
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-            offsetof(struct mbase_control_block_t, report_2015mode));
+            nd_mbase_offset_report_2015mode());
             nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->report_2015mode, 4);
         }
 
@@ -322,7 +323,7 @@ void report_2015mode_set_from_698(struct instance_t* instance)
 
     //保存 645上报模式字
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, report_mode_645));
+    nd_mbase_offset_report_mode_645());
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->report_mode_645, sizeof(mbase_cb->report_mode_645));
 
     EventOut_698_check(instance);  
@@ -392,7 +393,7 @@ void report_3320flag_set_from_698(struct instance_t* instance, uint32_t oad, uin
     
     //保存 645上报模式字
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, report_mode_645));
+    nd_mbase_offset_report_mode_645());
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->report_mode_645, sizeof(mbase_cb->report_mode_645));
 
     EventOut_698_check(instance);  
@@ -441,7 +442,7 @@ void report_3320mode_set_from_698(struct instance_t* instance, uint32_t oad, uin
     
     //保存 645上报模式字
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    offsetof(struct mbase_control_block_t, report_mode_645));
+    nd_mbase_offset_report_mode_645());
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->report_mode_645, sizeof(mbase_cb->report_mode_645));
 
     EventOut_698_check(instance);  

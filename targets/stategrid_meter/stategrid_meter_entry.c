@@ -14,6 +14,7 @@
 #include "targets/stategrid_meter/board/devices.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "targets/stategrid_meter/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "time_link.h"
@@ -389,7 +390,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
         return -1;
     }
     //初始化pl_meter_base初始化
-    pl_meter_base.ctx = nd_calloc(instance, mbase_control_block_name, sizeof(struct mbase_control_block_t));
+    pl_meter_base.ctx = nd_calloc(instance, mbase_control_block_name, nd_mbase_size());
     pl_meter_base.in_queue = nd_malloc(instance, mbase_control_block_name, sizeof(struct fifo_t));
     fifoBuf_init(pl_meter_base.in_queue, nd_malloc(instance, mbase_control_block_name, 256), 256);
     pl_meter_base.out_queue = NULL;
@@ -399,15 +400,15 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     pl_lowpower_wakeup.out_queue = NULL;
     //mbase分三个区
     //mbase_block_static
-    size_t mbase_block_static_size = offsetof(struct mbase_control_block_t, static_section_end) - offsetof(struct mbase_control_block_t, static_section_start) + 1;
+    size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
     uint32_t static_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_static, mbase_block_static_size, 0x00);
     memset((uint8_t*)static_block, 0x00, mbase_block_static_size);
     //mbase_block_cache
-    size_t mbase_block_cache_size = offsetof(struct mbase_control_block_t, cache_section_end) -  offsetof(struct mbase_control_block_t, cache_section_start) + 1;
+    size_t mbase_block_cache_size = nd_mbase_offset_cache_section_end() -  nd_mbase_offset_cache_section_start() + 1;
     uint32_t cache_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_cache, mbase_block_cache_size, mbase_block_static_size);
     memset((uint8_t*)cache_block, 0x00, mbase_block_cache_size);
     //mbase_block_persistent
-    size_t mbase_block_persistent_size = offsetof(struct mbase_control_block_t, persistent_section_end) - offsetof(struct mbase_control_block_t, persistent_section_start) + 1;
+    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     uint32_t persistent_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_persistent, mbase_block_persistent_size, mbase_block_static_size + mbase_block_cache_size);
 
     //注册EPROM  

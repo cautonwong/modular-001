@@ -19,6 +19,7 @@
 #include "targets/stategrid_meter/board/relay_config.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "targets/stategrid_meter/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 extern int16_t Check_para_Pro(struct instance_t* instance);
@@ -42,7 +43,7 @@ int sync_data(struct instance_t* instance, struct pipeline_t* pipeline, struct m
 int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg)
 {
 //    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
-    size_t mbase_block_persistent_size = offsetof(struct mbase_control_block_t, persistent_section_end) - offsetof(struct mbase_control_block_t, persistent_section_start) + 1;
+    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     uint32_t addr = 0;
     uint32_t res = 0, tmp_u32;
     struct mbase_control_block_t* mbase_cb;
@@ -214,9 +215,9 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
 int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
 //    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
-    size_t mbase_block_persistent_size = offsetof(struct mbase_control_block_t, persistent_section_end) - offsetof(struct mbase_control_block_t, persistent_section_start) + 1;
-    size_t mbase_block_static_size = offsetof(struct mbase_control_block_t, static_section_end) - offsetof(struct mbase_control_block_t, static_section_start) + 1;
-    size_t persitent_ec_size = offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, persistent_section_start);
+    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
+    size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
+    size_t persitent_ec_size = nd_mbase_offset_persistent_energy_EC_label() - nd_mbase_offset_persistent_section_start();
     uint32_t addr = 0;
     uint32_t res = 0;
     int ret;
@@ -287,7 +288,7 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
 
             //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                offsetof(struct mbase_control_block_t, persistent_energy_EC_label)  -  offsetof(struct mbase_control_block_t, persistent_section_start));
+                nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
             nd_get_offset(instance, addr, (uint8_t*)&mbase_cb->persistent_energy_EC_label, (mbase_block_persistent_size - persitent_ec_size));           
             //获取对应的RAM地址
             //get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
@@ -389,9 +390,9 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
 //    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
     struct mbase_control_block_t* mbase_control_block;
     uint32_t addr = 0;
-    size_t mbase_block_persistent_size = offsetof(struct mbase_control_block_t, persistent_section_end) - offsetof(struct mbase_control_block_t, persistent_section_start) + 1;
-    size_t mbase_block_static_size = offsetof(struct mbase_control_block_t, static_section_end) - offsetof(struct mbase_control_block_t, static_section_start) + 1;
-    size_t persitent_ec_size = offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, persistent_section_start);
+    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
+    size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
+    size_t persitent_ec_size = nd_mbase_offset_persistent_energy_EC_label() - nd_mbase_offset_persistent_section_start();
 
     mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
@@ -413,7 +414,7 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
         {
             //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                offsetof(struct mbase_control_block_t, persistent_energy_EC_label)  -  offsetof(struct mbase_control_block_t, persistent_section_start));
+                nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
             nd_get_offset(instance, addr, (uint8_t*)&mbase_control_block->persistent_energy_EC_label, (mbase_block_persistent_size - persitent_ec_size));           
         
             rtc_check_poweron(instance);

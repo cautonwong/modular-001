@@ -3,8 +3,8 @@
 # Format: <repo-relative path> access=<n> layout=<n>
 application/adapters/dl698/fr_698_connect.c access=1 layout=0
 nidavellir/include/kernel/flags.h access=2 layout=0
-targets/stategrid_meter/adapters/fr_645_report.c access=89 layout=4
-targets/stategrid_meter/apps/app_meter_base_entry.c access=69 layout=18
+targets/stategrid_meter/adapters/fr_645_report.c access=89 layout=0
+targets/stategrid_meter/apps/app_meter_base_entry.c access=69 layout=0
 targets/stategrid_meter/apps/legacy/app_698_server/698_mapper.c access=10 layout=0
 targets/stategrid_meter/board/esam698_old.c access=2 layout=0
 targets/stategrid_meter/display.c access=125 layout=0
@@ -44,7 +44,7 @@ targets/stategrid_meter/mapper_698/map_698_set/set_4_Parameter.c access=40 layou
 targets/stategrid_meter/mapper_698/map_698_set/set_8_Control.c access=10 layout=0
 targets/stategrid_meter/mapper_698/map_698_set/set_f_Other.c access=20 layout=9
 targets/stategrid_meter/mapper_698/mapper_698.c access=91 layout=9
-targets/stategrid_meter/meter_base_adapter.c access=36 layout=6
+targets/stategrid_meter/meter_base_adapter.c access=36 layout=0
 targets/stategrid_meter/meter_status_adapter.c access=8 layout=0
 targets/stategrid_meter/metering/electrical_measurement.c access=87 layout=0
 targets/stategrid_meter/metering/legacy/demand.c access=4 layout=0
@@ -53,7 +53,6 @@ targets/stategrid_meter/metering/legacy/runstatus.c access=55 layout=2
 targets/stategrid_meter/metering_energy_adapter.c access=19 layout=0
 targets/stategrid_meter/persistence/legacy_energy_layout.h access=0 layout=12
 targets/stategrid_meter/relay_control_adapter.c access=33 layout=0
-targets/stategrid_meter/stategrid_meter_entry.c access=0 layout=7
 targets/stategrid_meter/tariff/legacy/touFee.c access=33 layout=0
 targets/stategrid_meter/tools/app_resource_tool/resource_tool.c access=5 layout=3
 targets/stategrid_meter/upgrade/upgrade.c access=2 layout=0
