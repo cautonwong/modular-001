@@ -5,13 +5,21 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
-#define ND_IDIS_PUSH_MAGIC 0x50555331u
+#define ND_IDIS_PUSH_MAGIC 0x50555332u
 
 typedef struct {
     uint32_t magic;
     nd_push_setup_t setups[ND_PUSH_SETUPS];
     uint8_t object_count[ND_PUSH_SETUPS];
     nd_idis_push_object_t objects[ND_PUSH_SETUPS][ND_IDIS_PUSH_OBJECTS_MAX];
+    uint8_t window_count[ND_PUSH_SETUPS];
+    nd_idis_push_window_t windows[ND_PUSH_SETUPS][ND_IDIS_PUSH_WINDOWS_MAX];
+    uint8_t protection_count[ND_PUSH_SETUPS];
+    uint8_t protection_len[ND_PUSH_SETUPS][ND_IDIS_PUSH_PROTECTION_MAX];
+    uint8_t protection[ND_PUSH_SETUPS][ND_IDIS_PUSH_PROTECTION_MAX]
+                     [ND_IDIS_PUSH_WINDOW_LEN];
+    uint8_t gateway_len[ND_PUSH_SETUPS];
+    uint8_t gateway[ND_PUSH_SETUPS][ND_IDIS_PUSH_GATEWAY_LEN];
 } nd_idis_push_record_t;
 
 void nd_idis_push_init(nd_idis_push_t *push)
@@ -127,7 +135,19 @@ int nd_ic_push_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         nd_axdr_put_u8(out, setup->destination.message_type);
         break;
     case 4:
-        nd_axdr_put_array_header(out, 0);
+        nd_axdr_put_array_header(out, objects->push.window_count[index]);
+        for (uint8_t window = 0;
+             window < objects->push.window_count[index]; window++) {
+            const nd_idis_push_window_t *item =
+                &objects->push.windows[index][window];
+            nd_axdr_put_structure_header(out, 2);
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, item->start_len);
+            nd_axdr_put_octets(out, item->start, item->start_len);
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, item->end_len);
+            nd_axdr_put_octets(out, item->end, item->end_len);
+        }
         break;
     case 5:
         nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
@@ -159,7 +179,20 @@ int nd_ic_push_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         nd_axdr_put_u8(out, setup->push_client_sap);
         break;
     case 10:
-        nd_axdr_put_array_header(out, 0);
+        nd_axdr_put_array_header(out, objects->push.protection_count[index]);
+        for (uint8_t item = 0;
+             item < objects->push.protection_count[index]; item++) {
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, objects->push.protection_len[index][item]);
+            nd_axdr_put_octets(out, objects->push.protection[index][item],
+                               objects->push.protection_len[index][item]);
+        }
+        break;
+    case 11:
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, objects->push.gateway_len[index]);
+        nd_axdr_put_octets(out, objects->push.gateway[index],
+                           objects->push.gateway_len[index]);
         break;
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
@@ -282,10 +315,85 @@ int nd_ic_push_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                                                : ND_ERR_TYPE_MISMATCH;
     }
     if (attribute_id == 4) {
-        if (nd_axdr_get_tag(in) != ND_AXDR_ARRAY
-            || nd_axdr_get_length(in) != 0) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_ARRAY) {
             return ND_ERR_TYPE_MISMATCH;
         }
+        uint16_t count = nd_axdr_get_length(in);
+        if (count > ND_IDIS_PUSH_WINDOWS_MAX) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        nd_idis_push_window_t windows[ND_IDIS_PUSH_WINDOWS_MAX] = {0};
+        for (uint16_t window = 0; window < count; window++) {
+            if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+                || nd_axdr_get_length(in) < 2) {
+                return ND_ERR_TYPE_MISMATCH;
+            }
+            for (uint8_t field = 0; field < 2; field++) {
+                if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
+                    return ND_ERR_TYPE_MISMATCH;
+                }
+                uint16_t length = nd_axdr_get_length(in);
+                if (length > ND_IDIS_PUSH_WINDOW_LEN) {
+                    return ND_ERR_TYPE_MISMATCH;
+                }
+                if (field == 0) {
+                    nd_axdr_get_octets(in, windows[window].start, length);
+                    windows[window].start_len = (uint8_t)length;
+                } else {
+                    nd_axdr_get_octets(in, windows[window].end, length);
+                    windows[window].end_len = (uint8_t)length;
+                }
+            }
+        }
+        if (!nd_axdr_reader_ok(in)) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        memcpy(objects->push.windows[index], windows, sizeof(windows));
+        objects->push.window_count[index] = (uint8_t)count;
+        return ND_OK;
+    }
+    if (attribute_id == 10) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_ARRAY) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint16_t count = nd_axdr_get_length(in);
+        if (count > ND_IDIS_PUSH_PROTECTION_MAX) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint8_t values[ND_IDIS_PUSH_PROTECTION_MAX][ND_IDIS_PUSH_WINDOW_LEN] = {0};
+        uint8_t lengths[ND_IDIS_PUSH_PROTECTION_MAX] = {0};
+        for (uint16_t item = 0; item < count; item++) {
+            if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
+                return ND_ERR_TYPE_MISMATCH;
+            }
+            uint16_t length = nd_axdr_get_length(in);
+            if (length > ND_IDIS_PUSH_WINDOW_LEN) {
+                return ND_ERR_TYPE_MISMATCH;
+            }
+            nd_axdr_get_octets(in, values[item], length);
+            lengths[item] = (uint8_t)length;
+        }
+        if (!nd_axdr_reader_ok(in)) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        memcpy(objects->push.protection[index], values, sizeof(values));
+        memcpy(objects->push.protection_len[index], lengths, sizeof(lengths));
+        objects->push.protection_count[index] = (uint8_t)count;
+        return ND_OK;
+    }
+    if (attribute_id == 11) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint16_t length = nd_axdr_get_length(in);
+        if (length > ND_IDIS_PUSH_GATEWAY_LEN) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        nd_axdr_get_octets(in, objects->push.gateway[index], length);
+        if (!nd_axdr_reader_ok(in)) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        objects->push.gateway_len[index] = (uint8_t)length;
         return ND_OK;
     }
     if (attribute_id == 8) {
@@ -304,7 +412,7 @@ int nd_ic_push_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         memcpy(setup->port_reference, reference, sizeof(reference));
         return ND_OK;
     }
-    if (attribute_id == 1 || attribute_id == 10 || attribute_id == 13) {
+    if (attribute_id == 1 || attribute_id == 13) {
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
     uint32_t value = 0;
@@ -373,6 +481,17 @@ int nd_idis_push_save(const nd_idis_push_t *push, nd_store_t *store,
         for (uint8_t object = 0; object < ND_IDIS_PUSH_OBJECTS_MAX; object++) {
             record.objects[index][object] = push->objects[index][object];
         }
+        record.window_count[index] = push->window_count[index];
+        memcpy(record.windows[index], push->windows[index],
+               sizeof(record.windows[index]));
+        record.protection_count[index] = push->protection_count[index];
+        memcpy(record.protection_len[index], push->protection_len[index],
+               sizeof(record.protection_len[index]));
+        memcpy(record.protection[index], push->protection[index],
+               sizeof(record.protection[index]));
+        record.gateway_len[index] = push->gateway_len[index];
+        memcpy(record.gateway[index], push->gateway[index],
+               sizeof(record.gateway[index]));
     }
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
@@ -394,6 +513,17 @@ int nd_idis_push_load(nd_idis_push_t *push, nd_store_t *store, uint32_t offset)
         for (uint8_t object = 0; object < ND_IDIS_PUSH_OBJECTS_MAX; object++) {
             push->objects[index][object] = record.objects[index][object];
         }
+        push->window_count[index] = record.window_count[index];
+        memcpy(push->windows[index], record.windows[index],
+               sizeof(push->windows[index]));
+        push->protection_count[index] = record.protection_count[index];
+        memcpy(push->protection_len[index], record.protection_len[index],
+               sizeof(push->protection_len[index]));
+        memcpy(push->protection[index], record.protection[index],
+               sizeof(push->protection[index]));
+        push->gateway_len[index] = record.gateway_len[index];
+        memcpy(push->gateway[index], record.gateway[index],
+               sizeof(push->gateway[index]));
     }
     return 0;
 }

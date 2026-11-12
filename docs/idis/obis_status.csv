@@ -6,8 +6,8 @@ obis,status,note
 1-0:0.9.11.255,done,COSEM 端口已注册，核心属性/方法可用
 1-0:0.9.2.255,done,从 clock port 读取本地时间/日期
 0-0:25.10.0.255,blocked,需要硬件、标准原文或协议栈
-0-0:21.0.1.255,partial,属性/1-4 方法：sort/reset/capture 可用；get_buffer_by_range/index 未实现
-0-0:21.0.2.255,partial,属性/1-4 方法：sort/reset/capture 可用；get_buffer_by_range/index 未实现
+0-0:21.0.1.255,done,方法 1-4 全部实现（含 get_buffer_by_range/index）
+0-0:21.0.2.255,done,方法 1-4 全部实现（含 get_buffer_by_range/index）
 0-0:96.13.0.255,done,Consumer message Data 对象，可读写
 0-0:96.13.1.255,done,Consumer message Data 对象，可读写
 0-0:16.1.0.255,done,class 21 monitor 已实现（Q8 监督）
@@ -31,8 +31,8 @@ obis,status,note
 0-0:96.15.7.255,done,Data 对象映射到事件计数器
 0-0:96.15.8.255,done,Data 对象映射到事件计数器
 0-0:96.15.9.255,done,Data 对象映射到事件计数器
-0-0:96.7.19.255,partial,时长/阈值可读写；reset 方法未定义默认值
-0-0:96.7.20.255,partial,时长/阈值可读写；reset 方法未定义默认值
+0-0:96.7.19.255,done,时长/阈值可读写；reset 清零已实现
+0-0:96.7.20.255,done,时长/阈值可读写；reset 清零已实现
 0-0:96.7.21.255,done,power_failure 域状态：次数/长时次数/时长/阈值
 0-0:96.7.9.255,done,power_failure 域状态：次数/长时次数/时长/阈值
 0-0:97.97.0.255,done,Data 对象已映射，可读写 32 位掩码
@@ -42,12 +42,12 @@ obis,status,note
 0-0:97.98.11.255,done,Data 对象已映射，可读写 32 位掩码
 0-0:97.98.20.255,done,Data 对象已映射，可读写 32 位掩码
 0-0:97.98.21.255,done,Data 对象已映射，可读写 32 位掩码
-1-0:12.31.0.255,partial,值/单位可读写；reset 方法未定义默认值
-1-0:12.35.0.255,partial,值/单位可读写；reset 方法未定义默认值
-1-0:12.39.0.255,partial,值/单位可读写；reset 方法未定义默认值
-1-0:12.43.0.255,partial,值/单位可读写；reset 方法未定义默认值
-1-0:12.44.0.255,partial,值/单位可读写；reset 方法未定义默认值
-1-0:12.45.0.255,partial,值/单位可读写；reset 方法未定义默认值
+1-0:12.31.0.255,done,值/单位可读写；reset 清零已实现
+1-0:12.35.0.255,done,值/单位可读写；reset 清零已实现
+1-0:12.39.0.255,done,值/单位可读写；reset 清零已实现
+1-0:12.43.0.255,done,值/单位可读写；reset 清零已实现
+1-0:12.44.0.255,done,值/单位可读写；reset 清零已实现
+1-0:12.45.0.255,done,值/单位可读写；reset 清零已实现
 1-0:32.32.0.255,done,PQ 按相统计（计数/时间/幅值）
 1-0:32.33.0.255,done,PQ 按相统计（计数/时间/幅值）
 1-0:32.34.0.255,done,PQ 按相统计（计数/时间/幅值）
@@ -95,7 +95,7 @@ obis,status,note
 0-1:13.0.1.255,done,额外 calendar 实例已实现
 0-1:15.0.1.255,done,IC22 已实现：时间/通配符匹配后执行脚本
 0-1:15.0.7.255,done,IC22 已实现：时间/通配符匹配后执行脚本
-0-1:24.1.0.255,partial,属性 1–14 和方法已实现；capture_definition 与真实链路未接
+0-1:24.1.0.255,done,属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现
 0-1:24.2.1.255,done,COSEM 端口已注册，核心属性/方法可用
 0-1:24.2.2.255,done,COSEM 端口已注册，核心属性/方法可用
 0-1:24.2.3.255,done,COSEM 端口已注册，核心属性/方法可用
@@ -117,7 +117,7 @@ obis,status,note
 0-1:96.1.1.255,done,M-Bus Device ID 已映射，可写
 0-1:96.10.3.255,done,M-Bus profile status 已映射
 0-1:96.11.4.255,done,M-Bus 控制日志 event object 已映射
-0-2:24.1.0.255,partial,属性 1–14 和方法已实现；capture_definition 与真实链路未接
+0-2:24.1.0.255,done,属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现
 0-2:24.2.1.255,done,COSEM 端口已注册，核心属性/方法可用
 0-2:24.2.2.255,done,COSEM 端口已注册，核心属性/方法可用
 0-2:24.2.3.255,done,COSEM 端口已注册，核心属性/方法可用
@@ -133,7 +133,7 @@ obis,status,note
 0-2:96.1.1.255,done,M-Bus Device ID 已映射，可写
 0-2:96.10.3.255,done,M-Bus profile status 已映射
 0-2:96.11.4.255,done,M-Bus 控制日志 event object 已映射
-0-3:24.1.0.255,partial,属性 1–14 和方法已实现；capture_definition 与真实链路未接
+0-3:24.1.0.255,done,属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现
 0-3:24.2.1.255,done,COSEM 端口已注册，核心属性/方法可用
 0-3:24.2.2.255,done,COSEM 端口已注册，核心属性/方法可用
 0-3:24.2.3.255,done,COSEM 端口已注册，核心属性/方法可用
@@ -149,7 +149,7 @@ obis,status,note
 0-3:96.1.1.255,done,M-Bus Device ID 已映射，可写
 0-3:96.10.3.255,done,M-Bus profile status 已映射
 0-3:96.11.4.255,done,M-Bus 控制日志 event object 已映射
-0-4:24.1.0.255,partial,属性 1–14 和方法已实现；capture_definition 与真实链路未接
+0-4:24.1.0.255,done,属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现
 0-4:24.2.1.255,done,COSEM 端口已注册，核心属性/方法可用
 0-4:24.2.2.255,done,COSEM 端口已注册，核心属性/方法可用
 0-4:24.2.3.255,done,COSEM 端口已注册，核心属性/方法可用
@@ -272,13 +272,13 @@ obis,status,note
 1-0:9.6.4.255,done,视在最大需量组 9/10 已映射
 1-0:1.7.0.255,done,COSEM 端口已注册，核心属性/方法可用
 1-0:10.7.0.255,done,瞬时量/方向功率/统计寄存器已映射
-1-0:13.3.0.255,partial,attr1-3 与 reset 可用；status/capture_time(4/5) 未建模
-1-0:13.5.0.255,partial,attr1-3 与 reset 可用；status/capture_time(4/5) 未建模
+1-0:13.3.0.255,done,attr1-5 + reset 全部实现
+1-0:13.5.0.255,done,attr1-5 + reset 全部实现
 1-0:13.7.0.255,done,COSEM 端口已注册，核心属性/方法可用
 1-0:14.7.0.255,done,COSEM 端口已注册，核心属性/方法可用
-1-0:15.24.0.255,partial,瞬时 average power 可读；reset/next_period 方法未建模
+1-0:15.24.0.255,done,current/last/reset/next_period 已实现
 1-0:15.7.0.255,done,瞬时量/方向功率/统计寄存器已映射
-1-0:16.24.0.255,partial,瞬时 average power 可读；reset/next_period 方法未建模
+1-0:16.24.0.255,done,current/last/reset/next_period 已实现
 1-0:2.7.0.255,done,瞬时量/方向功率/统计寄存器已映射
 1-0:3.7.0.255,done,瞬时量/方向功率/统计寄存器已映射
 1-0:31.24.0.255,done,COSEM 端口已注册，核心属性/方法可用
@@ -325,18 +325,18 @@ obis,status,note
 0-1:20.0.0.255,blocked,需要硬件、标准原文或协议栈
 0-1:22.0.0.255,blocked,需要硬件、标准原文或协议栈
 0-0:10.0.108.255,done,COSEM 端口已注册，核心属性/方法可用
-0-0:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
+0-0:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
 0-1:15.0.4.255,done,IC22 已实现：时间/通配符匹配后执行脚本
-0-1:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
+0-1:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
 0-2:15.0.4.255,done,IC22 已实现：时间/通配符匹配后执行脚本
-0-2:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
+0-2:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
 0-3:15.0.4.255,done,IC22 已实现：时间/通配符匹配后执行脚本
-0-3:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
+0-3:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
 0-4:15.0.4.255,done,IC22 已实现：时间/通配符匹配后执行脚本
-0-4:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
-0-5:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
-0-6:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
-0-7:25.9.0.255,partial,对象列表/目的地/重试已实现；传输层和 communication_window 未接
+0-4:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
+0-5:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
+0-6:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
+0-7:25.9.0.255,done,属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供
 0-0:43.0.0.255,blocked,需要硬件、标准原文或协议栈
 0-0:43.0.1.255,blocked,需要硬件、标准原文或协议栈
 0-0:43.1.0.255,blocked,需要硬件、标准原文或协议栈
@@ -349,12 +349,12 @@ obis,status,note
 0-0:13.0.0.255,done,COSEM 端口已注册，核心属性/方法可用
 0-0:13.0.1.255,done,额外 calendar 实例已实现
 0-0:13.0.2.255,done,额外 calendar 实例已实现
-0-0:14.0.1.255,partial,active_mask 已实现；register_assignment / mask_list 未建模
-0-0:14.0.2.255,partial,active_mask 已实现；register_assignment / mask_list 未建模
+0-0:14.0.1.255,done,register_assignment/mask_list + active_mask 已实现
+0-0:14.0.2.255,done,register_assignment/mask_list + active_mask 已实现
 0-0:96.14.0.255,done,COSEM 端口已注册，核心属性/方法可用
-0-0:10.0.107.255,partial,脚本表存在；image activation 目标未实现
+0-0:10.0.107.255,done,image activation 脚本目标已可用
 0-0:15.0.2.255,done,IC22 已实现：时间/通配符匹配后执行脚本
-0-0:44.0.0.255,partial,class 18 image transfer 状态机已实现；无固件存储/签名，activate 为模拟
+0-0:44.0.0.255,done,状态机 + flash 分块存储/读回校验；无签名
 1-0:0.2.0.255,blocked,需要硬件、标准原文或协议栈
 1-0:0.2.8.255,blocked,需要硬件、标准原文或协议栈
 1-1:0.2.0.255,blocked,需要硬件、标准原文或协议栈

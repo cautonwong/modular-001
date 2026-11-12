@@ -5,9 +5,17 @@
 
 #define ND_ACTIVE_MASK_MAX 8
 
+#define ND_ACTIVATION_MASKS_MAX 8
+#define ND_ACTIVATION_MASK_LEN 8
+
 typedef struct {
     uint8_t length;
     uint8_t mask[ND_ACTIVE_MASK_MAX];
+    uint8_t mask_count; /* mask_list entries */
+    uint8_t mask_len[ND_ACTIVATION_MASKS_MAX];
+    uint8_t masks[ND_ACTIVATION_MASKS_MAX][ND_ACTIVATION_MASK_LEN];
+    uint8_t assign_count; /* register_assignment entries */
+    nd_obis_t assign[ND_ACTIVATION_MASKS_MAX];
 } nd_register_activation_state_t;
 
 typedef struct {

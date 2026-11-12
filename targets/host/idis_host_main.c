@@ -491,6 +491,8 @@ int main(int argc, char **argv)
                                EEPROM_LIMITER);
     (void)nd_idis_image_load(&objects.image, nd_file_store_port(&eeprom),
                              EEPROM_IMAGE);
+    nd_idis_image_bind_store(&objects.image, nd_file_store_port(&flash),
+                             1048576u);
     /* Install one script override on first boot; later runs load it. */
     if (host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT) != 1) {
         (void)host_install_script_override(&objects);
@@ -557,6 +559,9 @@ int main(int argc, char **argv)
                                         &objects.scripts, 16);
         (void)nd_idis_limiter_on_second(&objects.limiter, &port,
                                         &objects.scripts, 16);
+        for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
+            (void)nd_idis_mbus_on_second(&objects.mbus, channel);
+        }
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;

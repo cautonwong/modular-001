@@ -219,6 +219,35 @@ static void test_average_total_and_net_power(void)
                                             ND_IC_DEMAND_REGISTER, &total, 4,
                                             NULL, &out));
     TEST_ASSERT_EQUAL_UINT8(27, buffer[5]); /* W */
+
+    uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER, &total, 2,
+                                               &in, NULL));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER, &total, 3,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(6000, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER, &total, 1,
+                                               &in, NULL));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER, &total, 3,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(0, ((uint32_t)buffer[1] << 24)
+                                    | ((uint32_t)buffer[2] << 16)
+                                    | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
 static void test_demand_state_persists(void)

@@ -334,6 +334,29 @@ static void test_register_logical_name_and_reset(void)
                                   | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
+static void test_parameter_reset_sets_zero(void)
+{
+    nd_idis_objects_t objects = {0};
+    objects.reg.pq = &objects.pq;
+    objects.pq.config.voltage_sag = 207;
+    uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16, ND_IC_REGISTER,
+                                               &ND_OBIS_PQ_SAG_THRESHOLD, 1,
+                                               &in, NULL));
+    TEST_ASSERT_EQUAL_INT32(0, objects.pq.config.voltage_sag);
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_PQ_SAG_THRESHOLD, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT16(0, ((uint16_t)buffer[1] << 8) | buffer[2]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -345,5 +368,6 @@ int main(void)
     RUN_TEST(test_directional_power_and_sum_registers);
     RUN_TEST(test_measurement_period_register);
     RUN_TEST(test_register_logical_name_and_reset);
+    RUN_TEST(test_parameter_reset_sets_zero);
     return UNITY_END();
 }

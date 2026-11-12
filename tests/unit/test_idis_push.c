@@ -236,6 +236,48 @@ static void test_push_persists(void)
                              restored.push.objects[1][0].class_id);
 }
 
+static void test_push_gateway_and_window_attributes(void)
+{
+    const nd_obis_t ln = ND_OBIS_PUSH_1;
+    uint8_t buffer[64];
+    nd_axdr_writer_t out;
+    nd_axdr_reader_t in;
+    uint8_t gateway[] = {ND_AXDR_OCTET_STRING, 3, 'G', 'W', '1'};
+    nd_axdr_reader_init(&in, gateway, sizeof(gateway));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_PUSH_SETUP, &ln,
+                                            11, &in));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PUSH_SETUP, &ln,
+                                            11, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_OCTET_STRING, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(3, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8('G', buffer[2]);
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 2);
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 4);
+    nd_axdr_put_octets(&out, (const uint8_t *)"0700", 4);
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 4);
+    nd_axdr_put_octets(&out, (const uint8_t *)"2200", 4);
+    nd_axdr_reader_init(&in, buffer, out.len);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_PUSH_SETUP, &ln,
+                                            4, &in));
+    uint8_t reply[32];
+    nd_axdr_writer_init(&out, reply, sizeof(reply));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PUSH_SETUP, &ln,
+                                            4, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, reply[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, reply[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x02, reply[2]); /* structure */
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -246,5 +288,6 @@ int main(void)
     RUN_TEST(test_push_retries_then_gives_up);
     RUN_TEST(test_push_reset_clears_counters);
     RUN_TEST(test_push_persists);
+    RUN_TEST(test_push_gateway_and_window_attributes);
     return UNITY_END();
 }

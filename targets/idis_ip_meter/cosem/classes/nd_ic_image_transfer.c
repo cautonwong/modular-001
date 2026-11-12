@@ -8,8 +8,17 @@
 
 typedef struct {
     uint32_t magic;
-    nd_image_state_t state;
+    nd_image_state_t state; /* store pointer is cleared before writing */
 } nd_idis_image_record_t;
+
+void nd_idis_image_bind_store(nd_image_state_t *state, nd_store_t *store,
+                              uint32_t offset)
+{
+    if (state != NULL) {
+        state->store = store;
+        state->store_offset = offset;
+    }
+}
 
 void nd_idis_image_init(nd_image_state_t *state)
 {
@@ -25,6 +34,28 @@ void nd_idis_image_init(nd_image_state_t *state)
 static uint8_t block_bit(const nd_image_state_t *state, uint32_t number)
 {
     return (uint8_t)(state->blocks[(number - 1) / 8] & (1u << ((number - 1) % 8)));
+}
+
+static int stored_image_readable(const nd_image_state_t *state)
+{
+    if (state->store == NULL) {
+        return 1; /* RAM-only model */
+    }
+    uint8_t buffer[256];
+    for (uint32_t number = 1; number <= state->block_count; number++) {
+        uint32_t remaining = state->image_size
+            - (number - 1) * state->block_size;
+        size_t length = remaining < state->block_size
+            ? remaining : state->block_size;
+        if (length > sizeof(buffer)
+            || nd_store_read(state->store,
+                             state->store_offset
+                                 + (number - 1) * state->block_size,
+                             buffer, length) != 0) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 static int all_blocks_transferred(const nd_image_state_t *state)
@@ -179,6 +210,13 @@ int nd_ic_image_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (!nd_axdr_reader_ok(in)) {
             return ND_ERR_TYPE_MISMATCH;
         }
+        if (state->store != NULL) {
+            uint32_t offset = state->store_offset
+                + (number - 1) * state->block_size;
+            if (nd_store_write(state->store, offset, data, length) != 0) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+        }
         state->blocks[(number - 1) / 8] |= (uint8_t)(1u << ((number - 1) % 8));
         update_first_missing(state);
         return ND_OK;
@@ -187,7 +225,10 @@ int nd_ic_image_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (read_unsigned(in, &(uint32_t){0}) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->status = all_blocks_transferred(state) ? 3 : 4;
+        state->status = all_blocks_transferred(state)
+                                && stored_image_readable(state)
+                            ? 3
+                            : 4;
         state->verified = state->status == 3 ? 1 : 0;
         return ND_OK;
     }
@@ -196,7 +237,10 @@ int nd_ic_image_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             return ND_ERR_TYPE_MISMATCH;
         }
         if (!state->verified) {
-            state->status = all_blocks_transferred(state) ? 3 : 4;
+            state->status = all_blocks_transferred(state)
+                                    && stored_image_readable(state)
+                                ? 3
+                                : 4;
             state->verified = state->status == 3 ? 1 : 0;
         }
         state->status = state->verified ? 6 : 7;
@@ -213,6 +257,8 @@ int nd_idis_image_save(const nd_image_state_t *state, nd_store_t *store,
     }
     nd_idis_image_record_t record = {.magic = ND_IDIS_IMAGE_MAGIC,
                                      .state = *state};
+    record.state.store = NULL;
+    record.state.store_offset = 0;
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -230,5 +276,7 @@ int nd_idis_image_load(nd_image_state_t *state, nd_store_t *store,
     }
     *state = record.state;
     state->ln = ND_OBIS_IMAGE_TRANSFER;
+    state->store = NULL;
+    state->store_offset = 0;
     return 0;
 }

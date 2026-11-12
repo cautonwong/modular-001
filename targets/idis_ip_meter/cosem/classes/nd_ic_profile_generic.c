@@ -640,6 +640,44 @@ int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
                                   : ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
+static int read_unsigned_param(nd_axdr_reader_t *in, uint32_t *value)
+{
+    uint8_t tag = nd_axdr_get_tag(in);
+    if (tag == ND_AXDR_UNSIGNED) {
+        *value = nd_axdr_get_u8(in);
+    } else if (tag == ND_AXDR_INTEGER) {
+        *value = (uint8_t)nd_axdr_get_u8(in);
+    } else if (tag == ND_AXDR_LONG_UNSIGNED) {
+        *value = nd_axdr_get_u16(in);
+    } else if (tag == ND_AXDR_DOUBLE_LONG_UNSIGNED) {
+        *value = nd_axdr_get_u32(in);
+    } else {
+        return -1;
+    }
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
+static int write_row_at(nd_axdr_writer_t *out,
+                        const nd_idis_profile_state_t *profile,
+                        uint32_t index)
+{
+    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
+    size_t length = 0;
+    if (nd_profile_store_read(&profile->store, index, record, sizeof(record),
+                              &length) != 0) {
+        return -1;
+    }
+    profile_selection_t selection = {0};
+    selection.col_count = profile->capture_count;
+    for (uint8_t col = 0; col < profile->capture_count; col++) {
+        selection.cols[col] = col;
+    }
+    uint8_t previous[ND_IDIS_PROFILE_MAX_CAPTURES][PROFILE_VALUE_MAX];
+    uint8_t previous_length[ND_IDIS_PROFILE_MAX_CAPTURES] = {0};
+    return write_row(out, profile, &selection, record, length, previous,
+                     previous_length, 0);
+}
+
 int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
                                  const nd_obis_t *ln, uint8_t method_id,
                                  nd_axdr_reader_t *in, nd_axdr_writer_t *out)
@@ -655,6 +693,45 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
     case 1:
         nd_profile_store_reset(&profile->store);
         return ND_OK;
+    case 3: { /* get_buffer_by_range(from, to) */
+        uint32_t from = 0;
+        uint32_t to = 0;
+        if (read_unsigned_param(in, &from) != 0
+            || read_unsigned_param(in, &to) != 0 || from == 0 || to < from) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint32_t entries = nd_profile_store_entries(&profile->store);
+        if (to > entries) {
+            to = entries;
+        }
+        if (from > to) {
+            nd_axdr_put_array_header(out, 0);
+            return ND_OK;
+        }
+        nd_axdr_put_array_header(out, (uint16_t)(to - from + 1));
+        for (uint32_t index = from; index <= to; index++) {
+            if (write_row_at(out, profile, index - 1) != 0) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+        }
+        return nd_axdr_writer_ok(out) ? ND_OK
+                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    case 4: { /* get_buffer_by_index(index) */
+        uint32_t index = 0;
+        if (read_unsigned_param(in, &index) != 0 || index == 0) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        if (index > nd_profile_store_entries(&profile->store)) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        nd_axdr_put_array_header(out, 1);
+        if (write_row_at(out, profile, index - 1) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        return nd_axdr_writer_ok(out) ? ND_OK
+                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
     case 2: {
         if (profile->port == NULL || profile->clock == NULL
             || profile->clock->read == NULL) {

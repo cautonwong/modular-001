@@ -18,9 +18,13 @@ typedef struct {
     uint8_t verified;
     uint8_t id_len;
     uint8_t id[16];
+    nd_store_t *store; /* optional block storage */
+    uint32_t store_offset;
 } nd_image_state_t;
 
 void nd_idis_image_init(nd_image_state_t *state);
+void nd_idis_image_bind_store(nd_image_state_t *state, nd_store_t *store,
+                              uint32_t offset);
 
 int nd_ic_image_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                     uint8_t attribute_id, const nd_axdr_reader_t *selector,

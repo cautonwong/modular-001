@@ -8,6 +8,12 @@
 #define ND_IDIS_DEMAND_MAX 6
 
 typedef struct {
+    uint32_t value; /* last average captured by next_period */
+    uint8_t status;
+    nd_datetime_t capture_time;
+} nd_idis_average_power_t;
+
+typedef struct {
     nd_demand_snapshot_t current;
     nd_demand_history_t history;
 } nd_idis_demand_state_t;

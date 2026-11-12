@@ -115,6 +115,30 @@ static void test_profile_action_capture_and_get(void)
     TEST_ASSERT_EQUAL_UINT8(2, buffer[3]);
     TEST_ASSERT_EQUAL_UINT8(0x19, buffer[4]); /* clock */
     TEST_ASSERT_EQUAL_UINT8(0x06, buffer[17]); /* voltage register */
+
+    uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 1};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, range, sizeof(range));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 3,
+                                               &in, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_STRUCTURE, buffer[2]);
+
+    uint8_t index[2] = {ND_AXDR_INTEGER, 1};
+    nd_axdr_reader_init(&in, index, sizeof(index));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 4,
+                                               &in, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, buffer[1]);
 }
 
 static void test_profile_on_second_uses_capture_period(void)

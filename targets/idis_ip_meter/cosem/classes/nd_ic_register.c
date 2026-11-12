@@ -127,6 +127,58 @@ static int32_t param_value(const nd_idis_register_state_t *state,
     }
 }
 
+static int param_reset(nd_idis_register_state_t *state, param_kind_t kind)
+{
+    switch (kind) {
+    case PARAM_CLOCK_SHIFT:
+        if (state->clock == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        state->clock->time_shift_limit = 60;
+        return ND_OK;
+    case PARAM_PQ_SAG:
+    case PARAM_PQ_SWELL:
+    case PARAM_PQ_CUT:
+    case PARAM_PQ_SAG_TIME:
+    case PARAM_PQ_SWELL_TIME:
+    case PARAM_PQ_CUT_TIME:
+        if (state->pq == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        if (kind == PARAM_PQ_SAG) {
+            state->pq->config.voltage_sag = 0;
+        } else if (kind == PARAM_PQ_SWELL) {
+            state->pq->config.voltage_swell = 0;
+        } else if (kind == PARAM_PQ_CUT) {
+            state->pq->config.voltage_cut = 0;
+        } else if (kind == PARAM_PQ_SAG_TIME) {
+            state->pq->config.sag_debounce_seconds = 0;
+        } else if (kind == PARAM_PQ_SWELL_TIME) {
+            state->pq->config.swell_debounce_seconds = 0;
+        } else {
+            state->pq->config.cut_debounce_seconds = 0;
+        }
+        return ND_OK;
+    case PARAM_POWER_DURATION:
+        if (state->power == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        state->power->last_duration = 0;
+        return ND_OK;
+    case PARAM_POWER_THRESHOLD:
+        if (state->power == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        state->power->threshold_seconds = 0;
+        return ND_OK;
+    case PARAM_MEASUREMENT_PERIOD:
+        state->measurement_period_3 = 0;
+        return ND_OK;
+    default:
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+}
+
 static int pq_stat_for(const nd_obis_t *ln, const nd_pq_state_t *pq,
                        int32_t *value, int8_t *scaler, uint8_t *unit,
                        int *has_unit)
@@ -480,6 +532,29 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
         nd_axdr_put_u8(out, wire_unit(value.unit));
         break;
+    case 4:
+        nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+        nd_axdr_put_u8(out, value.status);
+        break;
+    case 5: {
+        uint8_t time[12] = {0};
+        nd_dlms_datetime_t now;
+        if (state->clock != NULL && state->clock->port != NULL
+            && state->clock->port->read != NULL
+            && state->clock->port->read(state->clock->port->ctx, &now) == 0) {
+            time[0] = (uint8_t)(now.year >> 8);
+            time[1] = (uint8_t)now.year;
+            time[2] = now.month;
+            time[3] = now.day;
+            time[5] = now.hour;
+            time[6] = now.minute;
+            time[7] = now.second;
+        }
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, sizeof(time));
+        nd_axdr_put_octets(out, time, sizeof(time));
+        break;
+    }
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
@@ -594,17 +669,12 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (state == NULL || ln == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (method_id == 1 && state->clock != NULL
-        && nd_obis_eq(ln, &ND_OBIS_CLOCK_SHIFT_LIMIT)) {
-        state->clock->time_shift_limit = 60;
-        return ND_OK;
-    }
-    if (method_id == 1 && nd_obis_eq(ln, &ND_OBIS_MEASUREMENT_PERIOD_3)) {
-        state->measurement_period_3 = 0;
-        return ND_OK;
-    }
     if (method_id != 1) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    param_kind_t param = param_kind_for(ln);
+    if (param != PARAM_NONE) {
+        return param_reset(state, param);
     }
     if (state->pq != NULL) {
         int32_t value = 0;

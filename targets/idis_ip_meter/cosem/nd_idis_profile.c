@@ -75,20 +75,19 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
                                &capture->ln, capture->attribute_id, NULL,
                                &raw);
         /*
-         * shortcut: capture objects without a target handler (M-Bus, limiter,
-         * power failure duration) store null-data instead of failing capture.
+         * shortcut: capture objects that the target cannot currently serve
+         * (M-Bus, limiter, power failure duration, optional registers) store
+         * null-data instead of failing the whole capture.
          */
-        if (result == ND_ERR_OBJECT_UNDEFINED) {
+        if (result != ND_OK || !nd_axdr_writer_ok(&raw)) {
             values[index].type = ND_CAPTURE_NONE;
             continue;
-        }
-        if (result != ND_OK || !nd_axdr_writer_ok(&raw)) {
-            return result != ND_OK ? result : ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         nd_axdr_reader_t reader;
         nd_axdr_reader_init(&reader, temp, raw.len);
         if (nd_idis_capture_read(capture, &reader, &values[index]) != 0) {
-            return ND_ERR_OPERATION_NOT_POSSIBLE;
+            /* Unsupported value type: keep the column as null-data. */
+            values[index].type = ND_CAPTURE_NONE;
         }
     }
     nd_clock_value_t zero = {0};

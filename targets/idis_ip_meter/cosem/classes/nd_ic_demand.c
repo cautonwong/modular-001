@@ -101,6 +101,8 @@ static int average_power_get(nd_idis_objects_t *objects, const nd_obis_t *ln,
                                        0, &value) != 0) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
+    nd_idis_average_power_t *last =
+        &objects->average_power[ln->c == 15 ? 0 : 1];
     switch (attribute_id) {
     case 1:
         nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
@@ -113,7 +115,7 @@ static int average_power_get(nd_idis_objects_t *objects, const nd_obis_t *ln,
         break;
     case 3:
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-        nd_axdr_put_u32(out, 0);
+        nd_axdr_put_u32(out, last->value);
         break;
     case 4:
         nd_axdr_put_structure_header(out, 2);
@@ -124,14 +126,23 @@ static int average_power_get(nd_idis_objects_t *objects, const nd_obis_t *ln,
         break;
     case 5:
         nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-        nd_axdr_put_u8(out, value.status);
+        nd_axdr_put_u8(out, last->status);
         break;
     case 6:
     case 7: {
-        uint8_t empty[12] = {0};
+        uint8_t time[12] = {0};
+        if (attribute_id == 6 && last->capture_time.year != 0) {
+            time[0] = (uint8_t)(last->capture_time.year >> 8);
+            time[1] = (uint8_t)last->capture_time.year;
+            time[2] = last->capture_time.month;
+            time[3] = last->capture_time.day;
+            time[5] = last->capture_time.hour;
+            time[6] = last->capture_time.minute;
+            time[7] = last->capture_time.second;
+        }
         nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
-        nd_axdr_put_length(out, sizeof(empty));
-        nd_axdr_put_octets(out, empty, sizeof(empty));
+        nd_axdr_put_length(out, sizeof(time));
+        nd_axdr_put_octets(out, time, sizeof(time));
         break;
     }
     case 8:
@@ -243,10 +254,39 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                         nd_axdr_writer_t *out)
 {
     nd_idis_objects_t *objects = ctx;
-    nd_idis_demand_state_t *state = demand_state(objects, ln);
     (void)client_sap;
     (void)in;
     (void)out;
+    if (ln != NULL && ln->a == 1 && ln->b == 0 && ln->d == 24
+        && (ln->c == 15 || ln->c == 16)) {
+        nd_idis_average_power_t *last =
+            &objects->average_power[ln->c == 15 ? 0 : 1];
+        if (method_id == 1) {
+            *last = (nd_idis_average_power_t){0};
+            return ND_OK;
+        }
+        if (method_id == 2) {
+            if (objects->reg.measurement == NULL
+                || objects->reg.measurement->read == NULL) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+            nd_measure_quantity_t quantity = ln->c == 15
+                ? ND_MEASURE_TOTAL_ACTIVE_POWER
+                : ND_MEASURE_ACTIVE_POWER_NET;
+            nd_measurement_value_t value;
+            if (objects->reg.measurement->read(
+                    objects->reg.measurement->ctx, quantity, 0,
+                    &value) != 0) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+            last->value = (uint32_t)value.value;
+            last->status = value.status;
+            read_now(objects, &last->capture_time);
+            return ND_OK;
+        }
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    nd_idis_demand_state_t *state = demand_state(objects, ln);
     if (state == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }

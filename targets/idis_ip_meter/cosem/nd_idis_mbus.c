@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define ND_IDIS_MBUS_MAGIC 0x4D425531u
+#define ND_IDIS_MBUS_MAGIC 0x4D425532u
 
 typedef struct {
     uint32_t magic;
@@ -12,6 +12,10 @@ typedef struct {
                                [ND_IDIS_MBUS_VALUES_PER_CHANNEL];
     uint8_t device_id_len[ND_MBUS_CHANNELS][2];
     uint8_t device_id[ND_MBUS_CHANNELS][2][48];
+    uint8_t capture_count[ND_MBUS_CHANNELS];
+    nd_idis_mbus_capture_t captures[ND_MBUS_CHANNELS]
+                                      [ND_IDIS_MBUS_CAPTURE_MAX];
+    uint32_t capture_timer[ND_MBUS_CHANNELS];
 } nd_idis_mbus_record_t;
 
 void nd_idis_mbus_init(nd_idis_mbus_t *mbus)
@@ -50,6 +54,11 @@ int nd_idis_mbus_save(const nd_idis_mbus_t *mbus, nd_store_t *store,
     memcpy(record.device_id_len, mbus->device_id_len,
            sizeof(record.device_id_len));
     memcpy(record.device_id, mbus->device_id, sizeof(record.device_id));
+    memcpy(record.capture_count, mbus->capture_count,
+           sizeof(record.capture_count));
+    memcpy(record.captures, mbus->captures, sizeof(record.captures));
+    memcpy(record.capture_timer, mbus->capture_timer,
+           sizeof(record.capture_timer));
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -77,5 +86,10 @@ int nd_idis_mbus_load(nd_idis_mbus_t *mbus, nd_store_t *store, uint32_t offset)
     memcpy(mbus->device_id_len, record.device_id_len,
            sizeof(mbus->device_id_len));
     memcpy(mbus->device_id, record.device_id, sizeof(mbus->device_id));
+    memcpy(mbus->capture_count, record.capture_count,
+           sizeof(mbus->capture_count));
+    memcpy(mbus->captures, record.captures, sizeof(mbus->captures));
+    memcpy(mbus->capture_timer, record.capture_timer,
+           sizeof(mbus->capture_timer));
     return 0;
 }

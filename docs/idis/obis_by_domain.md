@@ -12,26 +12,26 @@
 
 状态由 `docs/idis/obis_status.csv` 维护，按当前代码映射核对。
 
-合计：✅ 297，◐ 30，○ 0，⛔ 31，✕ 4。
+合计：✅ 327，◐ 0，○ 0，⛔ 31，✕ 4。
 
 | domain | OBIS | ✅ | ◐ | ○ | ⛔ | ✕ |
 |---|---:|---:|---:|---:|---:|---:|
-| m-bus | 77 | 69 | 4 | 0 | 0 | 4 |
+| m-bus | 77 | 73 | 0 | 0 | 0 | 4 |
 | metering | 57 | 57 | 0 | 0 | 0 | 0 |
 | metering.demand+freeze | 30 | 30 | 0 | 0 | 0 | 0 |
-| events | 56 | 48 | 8 | 0 | 0 | 0 |
+| events | 56 | 56 | 0 | 0 | 0 | 0 |
 | network | 14 | 0 | 0 | 0 | 14 | 0 |
-| metering.measurement | 26 | 22 | 4 | 0 | 0 | 0 |
-| protocol.push | 13 | 5 | 8 | 0 | 0 | 0 |
+| metering.measurement | 26 | 26 | 0 | 0 | 0 | 0 |
+| protocol.push | 13 | 13 | 0 | 0 | 0 | 0 |
 | metering.demand | 13 | 13 | 0 | 0 | 0 | 0 |
 | events/freeze | 12 | 12 | 0 | 0 | 0 | 0 |
-| tariff | 11 | 9 | 2 | 0 | 0 | 0 |
+| tariff | 11 | 11 | 0 | 0 | 0 | 0 |
 | metering+load_control | 3 | 3 | 0 | 0 | 0 | 0 |
 | load_control | 7 | 7 | 0 | 0 | 0 | 0 |
 | protocol.link | 4 | 0 | 0 | 0 | 4 | 0 |
-| upgrade | 9 | 1 | 2 | 0 | 6 | 0 |
+| upgrade | 9 | 3 | 0 | 0 | 6 | 0 |
 | security | 4 | 0 | 0 | 0 | 4 | 0 |
-| display | 2 | 0 | 2 | 0 | 0 | 0 |
+| display | 2 | 2 | 0 | 0 | 0 | 0 |
 | association | 2 | 0 | 0 | 0 | 2 | 0 |
 | metering+freeze | 2 | 2 | 0 | 0 | 0 | 0 |
 | common.clock | 4 | 4 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@
 
 成员行 475，OBIS 77 个。
 
-状态：✅ 69 / ◐ 4 / ○ 0 / ⛔ 0 / ✕ 4。
+状态：✅ 73 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 4。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
@@ -57,7 +57,7 @@
 | `0-1:13.0.1.255` | M-Bus Disconnect Control Activity Calendar | ✅ 已实现 | 额外 calendar 实例已实现 |
 | `0-1:15.0.1.255` | M-Bus Disconnect control scheduler | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
 | `0-1:15.0.7.255` | M-Bus function control scheduler | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
-| `0-1:24.1.0.255` | M-Bus client channel 1 | ◐ 部分 | 属性 1–14 和方法已实现；capture_definition 与真实链路未接 |
+| `0-1:24.1.0.255` | M-Bus client channel 1 | ✅ 已实现 | 属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现 |
 | `0-1:24.2.1.255` | M-Bus Value channel 1, instance 1 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-1:24.2.2.255` | M-Bus Value channel 1, instance 2 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-1:24.2.3.255` | M-Bus Value channel 1, instance 3 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
@@ -79,7 +79,7 @@
 | `0-1:96.1.1.255` | M-Bus Device ID 2 channel 1 | ✅ 已实现 | M-Bus Device ID 已映射，可写 |
 | `0-1:96.10.3.255` | Profile status for M-Bus Master Load profile 1 | ✅ 已实现 | M-Bus profile status 已映射 |
 | `0-1:96.11.4.255` | Event Objects - M-Bus Master Control logs 1 | ✅ 已实现 | M-Bus 控制日志 event object 已映射 |
-| `0-2:24.1.0.255` | M-Bus client channel 2 | ◐ 部分 | 属性 1–14 和方法已实现；capture_definition 与真实链路未接 |
+| `0-2:24.1.0.255` | M-Bus client channel 2 | ✅ 已实现 | 属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现 |
 | `0-2:24.2.1.255` | M-Bus Value channel 2, instance 1 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-2:24.2.2.255` | M-Bus Value channel 2, instance 2 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-2:24.2.3.255` | M-Bus Value channel 2, instance 3 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
@@ -95,7 +95,7 @@
 | `0-2:96.1.1.255` | M-Bus Device ID 2 channel 2 | ✅ 已实现 | M-Bus Device ID 已映射，可写 |
 | `0-2:96.10.3.255` | Profile status for M-Bus Master Load profile 2 | ✅ 已实现 | M-Bus profile status 已映射 |
 | `0-2:96.11.4.255` | Event Objects - M-Bus Master Control logs 2 | ✅ 已实现 | M-Bus 控制日志 event object 已映射 |
-| `0-3:24.1.0.255` | M-Bus client channel 3 | ◐ 部分 | 属性 1–14 和方法已实现；capture_definition 与真实链路未接 |
+| `0-3:24.1.0.255` | M-Bus client channel 3 | ✅ 已实现 | 属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现 |
 | `0-3:24.2.1.255` | M-Bus Value channel 3, instance 1 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-3:24.2.2.255` | M-Bus Value channel 3, instance 2 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-3:24.2.3.255` | M-Bus Value channel 3, instance 3 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
@@ -111,7 +111,7 @@
 | `0-3:96.1.1.255` | M-Bus Device ID 2 channel 3 | ✅ 已实现 | M-Bus Device ID 已映射，可写 |
 | `0-3:96.10.3.255` | Profile status for M-Bus Master Load profile 3 | ✅ 已实现 | M-Bus profile status 已映射 |
 | `0-3:96.11.4.255` | Event Objects - M-Bus Master Control logs 3 | ✅ 已实现 | M-Bus 控制日志 event object 已映射 |
-| `0-4:24.1.0.255` | M-Bus client channel 4 | ◐ 部分 | 属性 1–14 和方法已实现；capture_definition 与真实链路未接 |
+| `0-4:24.1.0.255` | M-Bus client channel 4 | ✅ 已实现 | 属性 1-14 + 方法 1-8；capture_definition/period + 周期捕获已实现 |
 | `0-4:24.2.1.255` | M-Bus Value channel 4, instance 1 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-4:24.2.2.255` | M-Bus Value channel 4, instance 2 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-4:24.2.3.255` | M-Bus Value channel 4, instance 3 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
@@ -260,7 +260,7 @@
 
 成员行 156，OBIS 56 个。
 
-状态：✅ 48 / ◐ 8 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 56 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
@@ -285,8 +285,8 @@
 | `0-0:96.15.7.255` | Event Counter Object 8 – M-Bus Device 2 Load Profile Reading Total | ✅ 已实现 | Data 对象映射到事件计数器 |
 | `0-0:96.15.8.255` | Event Counter Object 9 – M-Bus Device 3 Billing Total | ✅ 已实现 | Data 对象映射到事件计数器 |
 | `0-0:96.15.9.255` | Event Counter Object 10 – M-Bus Device 3 Load Profile Reading Total | ✅ 已实现 | Data 对象映射到事件计数器 |
-| `0-0:96.7.19.255` | Duration of last long power failure in any phase | ◐ 部分 | 时长/阈值可读写；reset 方法未定义默认值 |
-| `0-0:96.7.20.255` | Time threshold for long power failure | ◐ 部分 | 时长/阈值可读写；reset 方法未定义默认值 |
+| `0-0:96.7.19.255` | Duration of last long power failure in any phase | ✅ 已实现 | 时长/阈值可读写；reset 清零已实现 |
+| `0-0:96.7.20.255` | Time threshold for long power failure | ✅ 已实现 | 时长/阈值可读写；reset 清零已实现 |
 | `0-0:96.7.21.255` | Number of power failures in any phase | ✅ 已实现 | power_failure 域状态：次数/长时次数/时长/阈值 |
 | `0-0:96.7.9.255` | Number of long power failures in any phase | ✅ 已实现 | power_failure 域状态：次数/长时次数/时长/阈值 |
 | `0-0:97.97.0.255` | Error Register / Error Register14 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
@@ -296,12 +296,12 @@
 | `0-0:97.98.11.255` | Alarm Filter 2 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
 | `0-0:97.98.20.255` | Alarm Descriptor 1 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
 | `0-0:97.98.21.255` | Alarm Descriptor 2 | ✅ 已实现 | Data 对象已映射，可读写 32 位掩码 |
-| `1-0:12.31.0.255` | Threshold for voltage sag | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
-| `1-0:12.35.0.255` | Threshold for voltage swell | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
-| `1-0:12.39.0.255` | Threshold for missing voltage (voltage cut) | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
-| `1-0:12.43.0.255` | Time threshold for voltage sag | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
-| `1-0:12.44.0.255` | Time threshold for voltage swell | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
-| `1-0:12.45.0.255` | Time threshold for voltage cut | ◐ 部分 | 值/单位可读写；reset 方法未定义默认值 |
+| `1-0:12.31.0.255` | Threshold for voltage sag | ✅ 已实现 | 值/单位可读写；reset 清零已实现 |
+| `1-0:12.35.0.255` | Threshold for voltage swell | ✅ 已实现 | 值/单位可读写；reset 清零已实现 |
+| `1-0:12.39.0.255` | Threshold for missing voltage (voltage cut) | ✅ 已实现 | 值/单位可读写；reset 清零已实现 |
+| `1-0:12.43.0.255` | Time threshold for voltage sag | ✅ 已实现 | 值/单位可读写；reset 清零已实现 |
+| `1-0:12.44.0.255` | Time threshold for voltage swell | ✅ 已实现 | 值/单位可读写；reset 清零已实现 |
+| `1-0:12.45.0.255` | Time threshold for voltage cut | ✅ 已实现 | 值/单位可读写；reset 清零已实现 |
 | `1-0:32.32.0.255` | Number of voltage sags in phase L1 | ✅ 已实现 | PQ 按相统计（计数/时间/幅值） |
 | `1-0:32.33.0.255` | Duration of last voltage sag in phase L1 | ✅ 已实现 | PQ 按相统计（计数/时间/幅值） |
 | `1-0:32.34.0.255` | Magnitude of last voltage sag in phase L1 | ✅ 已实现 | PQ 按相统计（计数/时间/幅值） |
@@ -363,19 +363,19 @@
 
 成员行 122，OBIS 26 个。
 
-状态：✅ 22 / ◐ 4 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 26 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
 | `1-0:1.7.0.255` | Instantaneous active import power (+A) | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `1-0:10.7.0.255` | Instantaneous apparent export power (-VA) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
-| `1-0:13.3.0.255` | Minimum Power factor (+A/+VA) | ◐ 部分 | attr1-3 与 reset 可用；status/capture_time(4/5) 未建模 |
-| `1-0:13.5.0.255` | Last Average Power factor (+A/+VA) | ◐ 部分 | attr1-3 与 reset 可用；status/capture_time(4/5) 未建模 |
+| `1-0:13.3.0.255` | Minimum Power factor (+A/+VA) | ✅ 已实现 | attr1-5 + reset 全部实现 |
+| `1-0:13.5.0.255` | Last Average Power factor (+A/+VA) | ✅ 已实现 | attr1-5 + reset 全部实现 |
 | `1-0:13.7.0.255` | Instantaneous Power factor (+A/+VA) | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `1-0:14.7.0.255` | Instantaneous net frequency; any phase | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `1-0:15.24.0.255` | Average Total Power (\|+A\|+\|-A\|) / Average Instantaneous Total Power (\|+A\|+\|-A\|) | ◐ 部分 | 瞬时 average power 可读；reset/next_period 方法未建模 |
+| `1-0:15.24.0.255` | Average Total Power (\|+A\|+\|-A\|) / Average Instantaneous Total Power (\|+A\|+\|-A\|) | ✅ 已实现 | current/last/reset/next_period 已实现 |
 | `1-0:15.7.0.255` | Instantaneous active power (\|+A\|+\|-A\|) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
-| `1-0:16.24.0.255` | Average Net Power (\|+A\|-\|-A\|) / Average Instantaneous Net Power (\|+A\|-\|-A\|) | ◐ 部分 | 瞬时 average power 可读；reset/next_period 方法未建模 |
+| `1-0:16.24.0.255` | Average Net Power (\|+A\|-\|-A\|) / Average Instantaneous Net Power (\|+A\|-\|-A\|) | ✅ 已实现 | current/last/reset/next_period 已实现 |
 | `1-0:2.7.0.255` | Instantaneous active export power (-A) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
 | `1-0:3.7.0.255` | Instantaneous reactive import power (+R) | ✅ 已实现 | 瞬时量/方向功率/统计寄存器已映射 |
 | `1-0:31.24.0.255` | Average current L1 | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
@@ -405,23 +405,23 @@
 
 成员行 115，OBIS 13 个。
 
-状态：✅ 5 / ◐ 8 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 13 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
 | `0-0:10.0.108.255` | Push script table | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
-| `0-0:25.9.0.255` | Push setup - On Connectivity | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
+| `0-0:25.9.0.255` | Push setup - On Connectivity | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
 | `0-1:15.0.4.255` | Push action scheduler - Interval_1 | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
-| `0-1:25.9.0.255` | Push setup - Interval_1 | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
+| `0-1:25.9.0.255` | Push setup - Interval_1 | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
 | `0-2:15.0.4.255` | Push action scheduler - Interval_2 | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
-| `0-2:25.9.0.255` | Push setup - Interval_2 | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
+| `0-2:25.9.0.255` | Push setup - Interval_2 | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
 | `0-3:15.0.4.255` | Push action scheduler - Interval_3 | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
-| `0-3:25.9.0.255` | Push setup - Interval_3 | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
+| `0-3:25.9.0.255` | Push setup - Interval_3 | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
 | `0-4:15.0.4.255` | Push action scheduler - Consumer Information | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
-| `0-4:25.9.0.255` | Push setup - On Alarm | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
-| `0-5:25.9.0.255` | Push setup - On Power down | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
-| `0-6:25.9.0.255` | Push setup - Consumer Information | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
-| `0-7:25.9.0.255` | Push setup - On Installation | ◐ 部分 | 对象列表/目的地/重试已实现；传输层和 communication_window 未接 |
+| `0-4:25.9.0.255` | Push setup - On Alarm | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
+| `0-5:25.9.0.255` | Push setup - On Power down | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
+| `0-6:25.9.0.255` | Push setup - Consumer Information | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
+| `0-7:25.9.0.255` | Push setup - On Installation | ✅ 已实现 | 属性 1-11 + push/reset + 窗口/保护参数/网关前缀 + 持久化；传输由 push port 提供 |
 
 生命周期链路样例。
 
@@ -491,7 +491,7 @@
 
 成员行 55，OBIS 11 个。
 
-状态：✅ 9 / ◐ 2 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 11 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
@@ -503,8 +503,8 @@
 | `0-0:13.0.0.255` | Activity Calendar | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 | `0-0:13.0.1.255` | Disconnect Control Activity Calendar | ✅ 已实现 | 额外 calendar 实例已实现 |
 | `0-0:13.0.2.255` | Load Mgmt Activity Calendar | ✅ 已实现 | 额外 calendar 实例已实现 |
-| `0-0:14.0.1.255` | Register activation - Energy | ◐ 部分 | active_mask 已实现；register_assignment / mask_list 未建模 |
-| `0-0:14.0.2.255` | Register activation - Maximum Demand | ◐ 部分 | active_mask 已实现；register_assignment / mask_list 未建模 |
+| `0-0:14.0.1.255` | Register activation - Energy | ✅ 已实现 | register_assignment/mask_list + active_mask 已实现 |
+| `0-0:14.0.2.255` | Register activation - Maximum Demand | ✅ 已实现 | register_assignment/mask_list + active_mask 已实现 |
 | `0-0:96.14.0.255` | Currently active energy tariff | ✅ 已实现 | COSEM 端口已注册，核心属性/方法可用 |
 
 生命周期链路样例。
@@ -575,13 +575,13 @@
 
 成员行 30，OBIS 9 个。
 
-状态：✅ 1 / ◐ 2 / ○ 0 / ⛔ 6 / ✕ 0。
+状态：✅ 3 / ◐ 0 / ○ 0 / ⛔ 6 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:10.0.107.255` | Predefined Scripts - Image activation | ◐ 部分 | 脚本表存在；image activation 目标未实现 |
+| `0-0:10.0.107.255` | Predefined Scripts - Image activation | ✅ 已实现 | image activation 脚本目标已可用 |
 | `0-0:15.0.2.255` | Image transfer activation scheduler | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
-| `0-0:44.0.0.255` | Image transfer | ◐ 部分 | class 18 image transfer 状态机已实现；无固件存储/签名，activate 为模拟 |
+| `0-0:44.0.0.255` | Image transfer | ✅ 已实现 | 状态机 + flash 分块存储/读回校验；无签名 |
 | `1-0:0.2.0.255` | Active firmware identifier / Active firmware version | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
 | `1-0:0.2.8.255` | Active firmware signature / Active firmware version signature | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
 | `1-1:0.2.0.255` | Active firmware identifier 1 | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
@@ -618,12 +618,12 @@
 
 成员行 24，OBIS 2 个。
 
-状态：✅ 0 / ◐ 2 / ○ 0 / ⛔ 0 / ✕ 0。
+状态：✅ 2 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:21.0.1.255` | General display | ◐ 部分 | 属性/1-4 方法：sort/reset/capture 可用；get_buffer_by_range/index 未实现 |
-| `0-0:21.0.2.255` | Alternate display | ◐ 部分 | 属性/1-4 方法：sort/reset/capture 可用；get_buffer_by_range/index 未实现 |
+| `0-0:21.0.1.255` | General display | ✅ 已实现 | 方法 1-4 全部实现（含 get_buffer_by_range/index） |
+| `0-0:21.0.2.255` | Alternate display | ✅ 已实现 | 方法 1-4 全部实现（含 get_buffer_by_range/index） |
 
 生命周期链路样例。
 
