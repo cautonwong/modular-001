@@ -232,7 +232,7 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
         .capacity = 240,
         .slot_size = 128,
         .capture_period = 3600,
-        .capture_count = 6,
+        .capture_count = 10,
         .captures = {
             CAP(ND_IC_CLOCK, ND_OBIS_CLOCK, 2),
             CAP(ND_IC_DATA, ND_OBIS_PROFILE_STATUS_MBUS_1, 2),
@@ -240,6 +240,10 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_2, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_3, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_4, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_5, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_6, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_7, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_1_8, 2),
         },
     },
     {
@@ -248,7 +252,7 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
         .capacity = 240,
         .slot_size = 128,
         .capture_period = 3600,
-        .capture_count = 6,
+        .capture_count = 10,
         .captures = {
             CAP(ND_IC_CLOCK, ND_OBIS_CLOCK, 2),
             CAP(ND_IC_DATA, ND_OBIS_PROFILE_STATUS_MBUS_2, 2),
@@ -256,6 +260,10 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_2, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_3, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_4, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_5, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_6, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_7, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_2_8, 2),
         },
     },
     {
@@ -264,7 +272,7 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
         .capacity = 240,
         .slot_size = 128,
         .capture_period = 3600,
-        .capture_count = 6,
+        .capture_count = 10,
         .captures = {
             CAP(ND_IC_CLOCK, ND_OBIS_CLOCK, 2),
             CAP(ND_IC_DATA, ND_OBIS_PROFILE_STATUS_MBUS_3, 2),
@@ -272,6 +280,10 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_2, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_3, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_4, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_5, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_6, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_7, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_3_8, 2),
         },
     },
     {
@@ -280,7 +292,7 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
         .capacity = 240,
         .slot_size = 128,
         .capture_period = 3600,
-        .capture_count = 6,
+        .capture_count = 10,
         .captures = {
             CAP(ND_IC_CLOCK, ND_OBIS_CLOCK, 2),
             CAP(ND_IC_DATA, ND_OBIS_PROFILE_STATUS_MBUS_4, 2),
@@ -288,6 +300,10 @@ static const nd_idis_profile_desc_t table[ND_IDIS_PROFILE_TABLE_COUNT] = {
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_2, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_3, 2),
             CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_4, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_5, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_6, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_7, 2),
+            CAP(ND_IC_EXTENDED_REGISTER, ND_OBIS_MBUS_VALUE_4_8, 2),
         },
     },
     /* 17..20: M-Bus control logs, one per channel. */

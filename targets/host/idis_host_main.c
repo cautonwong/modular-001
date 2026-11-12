@@ -1,5 +1,10 @@
 #include <inttypes.h>
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
 #include <stdio.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -198,7 +203,38 @@ static int host_push_send(void *ctx, uint8_t setup_index,
 {
     (void)ctx;
     (void)setup_index;
-    return setup->destination.destination_length > 0 ? 0 : -1;
+    if (setup->destination.destination_length == 0
+        || setup->destination.transport_service > 1) {
+        return -1;
+    }
+    /* host socket adapter: the DataNotification APDU belongs to the wire layer. */
+    char address[ND_PUSH_DESTINATION_MAX + 1] = {0};
+    memcpy(address, setup->destination.destination,
+           setup->destination.destination_length);
+    int stream = setup->destination.transport_service == 0;
+    int fd = socket(AF_INET, stream ? SOCK_STREAM : SOCK_DGRAM, 0);
+    if (fd < 0) {
+        return -1;
+    }
+    struct sockaddr_in peer = {.sin_family = AF_INET, .sin_port = htons(9999)};
+    static const uint8_t notification[] = {0x0F, 0x00};
+    int result = -1;
+    if (inet_pton(AF_INET, address, &peer.sin_addr) == 1) {
+        if (stream) {
+            result = connect(fd, (const struct sockaddr *)&peer,
+                             sizeof(peer)) < 0
+                         ? -1
+                         : (send(fd, notification, sizeof(notification), 0)
+                                < 0 ? -1 : 0);
+        } else {
+            result = sendto(fd, notification, sizeof(notification), 0,
+                            (const struct sockaddr *)&peer, sizeof(peer)) < 0
+                         ? -1
+                         : 0;
+        }
+    }
+    close(fd);
+    return result;
 }
 
 static uint8_t host_script_count(nd_idis_objects_t *objects,
@@ -298,7 +334,7 @@ static void host_configure_push(nd_idis_objects_t *objects,
     nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
     nd_axdr_put_structure_header(&push_out, 3);
     nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
-    nd_axdr_put_u8(&push_out, 0); /* TCP */
+    nd_axdr_put_u8(&push_out, 1); /* UDP */
     nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
     nd_axdr_put_length(&push_out, 9);
     nd_axdr_put_octets(&push_out, (const uint8_t *)"192.0.2.1", 9);
