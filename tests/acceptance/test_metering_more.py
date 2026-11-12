@@ -208,3 +208,37 @@ def energy_save_threshold(ctx):
     record = storage.energy_record(early.eeprom, 198)
     assert record.forward[0].integer == 0, record.forward[0]
     assert record.energy_checksum_ok, record
+
+
+def _set(piid: int, oad: int, data: bytes) -> bytes:
+    return protocol.build_frame(
+        protocol.set_request(piid, oad, data), sa=BLANK_ADDRESS, ca=0x10, ctrl=0x43
+    )
+
+
+def _counts(seasons: int, tables: int, periods: int, fees: int, holidays: int) -> bytes:
+    values = (seasons, tables, periods, fees, holidays)
+    return bytes([0x01, 0x05, *sum([[0x11, value] for value in values], [])])
+
+
+@case(
+    "ACC-MET-011",
+    "a tariff-count write with 13 fees is rejected at configuration time, "
+    "while the same write with 2 fees succeeds and reads back",
+    ("metering", "tariff", "validation"),
+)
+def invalid_fee_count_rejected(ctx):
+    scenario = (
+        f"at 0 uart 0 {_write_645('A8000100', FACTORY_MODE).hex()}\n"
+        f"at 1 uart 0 {_set(1, 0x400C0200, _counts(1, 1, 1, 13, 0)).hex()}\n"
+        f"at 2 uart 0 {_set(2, 0x400C0200, _counts(1, 1, 1, 2, 0)).hex()}\n"
+        f"at 3 uart 0 {_get(3, 0x400C0200).hex()}\n"
+    )
+    run = ctx.run(cycles=6, scenario=scenario)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+
+    apdus = [protocol.parse_frame(frame).apdu for frame in protocol.iter_698_frames(run.uart_tx)]
+    assert len(apdus) == 3, [apdu.hex() for apdu in apdus]
+    assert protocol.parse_set_response(apdus[0]) == (1, 19)
+    assert protocol.parse_set_response(apdus[1]) == (2, 0)
+    assert protocol.parse_get_response(apdus[2]).values()[0].value == (1, 1, 1, 2, 0)
