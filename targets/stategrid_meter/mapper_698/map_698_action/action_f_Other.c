@@ -606,30 +606,12 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                     case 0x401C0200: /*电流变比*/
                     {
                         if (tmp_len != 3)  return -DAR_TYPE_NOT_MATCH;
-                        /*
-                        bcd_to_hex_array(keybuf, p_data, tmp_len);
-                        
-                        mbase_cb->ct = (uint32_t)keybuf[0] * 10000 + (uint32_t)keybuf[1] * 100 + keybuf[2];
-                            
-                        addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        nd_mbase_offset_ct());
-                        nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->ct, 4);  
-                        */
                     }
                     break;
                 
                     case 0x401D0200: /*电压变比*/
                     {
                         if (tmp_len != 3)  return -DAR_TYPE_NOT_MATCH;
-                        /*
-                        bcd_to_hex_array(keybuf, p_data, tmp_len);
-                        
-                        mbase_cb->pt = (uint32_t)keybuf[0] * 10000 + (uint32_t)keybuf[1] * 100 + keybuf[2];
-                            
-                        addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        nd_mbase_offset_pt());
-                        nd_set_offset(instance, addr, (uint8_t *)&mbase_cb->pt, 4);    
-                        */
                     }
                     break;
 #if 0                 

@@ -54,24 +54,24 @@
 
 ### 4.3 两层接口
 
-第一层是 target 内部的底座。一个不透明记录句柄加生成的分字段访问器。
+第一层是 target 内部的底座。生成器从结构体定义读取字段名和类型，产出 `targets/stategrid_meter/persistence/meter_record.h`：每个字段一个 offset、size、rows 常量和 lvalue 访问宏。
 
 ```c
-typedef struct nd_meter_record nd_meter_record_t;
-
-nd_meter_record_t *nd_meter_record_from_instance(struct instance_t *instance);
-uint32_t *nd_meter_record_active_p(nd_meter_record_t *record);
-uint16_t *nd_meter_record_month_energy_dec(nd_meter_record_t *record);
+#define nd_mbase_offset_active_p() ((uint32_t)offsetof(...))
+#define nd_mbase_size_active_p()   ((uint32_t)sizeof(...))
+#define nd_mbase_active_p(m)       ((m)->active_p)
 ```
 
-生成器从结构体定义读取字段名和类型，产出 `targets/stategrid_meter/meter_record.h` 与 `.c`，所以约 1460 处访问可以机械替换，且不会漏字段。句柄藏在 `.c` 的结构体前向声明后面，调用方看不到布局。
+选择头文件宏而不是 `.c` 函数句柄的理由：
 
-访问形态决定 API 形态：
+- 616 次写和 250 次取地址，lvalue 宏同时覆盖读、写、取地址和数组下标，替换是纯机械的。
+- 112 处 `offsetof` 和静态初始化需要常量表达式，函数调用做不到，宏可以。
+- 不新增 IAR 源表条目，205 源清单和链接基线不动。
+- 调用方只拼宏名，不再拼字段名；布局只出现在生成的 persistence 头里。
 
-- 616 次写和 250 次取地址，所以 getter 必须返回可写指针，不返回值。
-- 16 个数组字段按原维度返回，嵌套数组保留 `type (*)[N]` 形状。
-- 112 处 `offsetof`、70 处 `nd_set_offset`、62 处整块拷贝无法用单字段指针表达。生成器额外产出按字段分组的偏移和大小访问器，或者把整块操作收进命名的 load/save 函数，由持久化适配器实现。
-- 生成前先删除 3 个死字段引用。
+`struct mbase_control_block_t *` 仍然出现在 target 内部签名里。硬约束是 domain/application 不看到布局，`check_instance_boundary.py` 继续强制；target 内部文件本来就知道 mbase。
+
+第二层不变：跨层消费者用已有端口（`metering_energy_port`、`meter_base_view` 等），target 适配器实现。本轮没有新增领域端口，因为 adapter 的 117 处访问改为宏后，跨层接口已经由现有端口满足。
 
 第二层是消费者端口。每个跨层消费者只声明它需要的领域方法，由 target 适配器实现，内部再调第一层。
 
@@ -100,12 +100,12 @@ uint8_t nd_tariff_switch_period(struct nd_tariff_state *, uint8_t slot);
 
 每个阶段独立提交，并以 `./tools/ci.sh` 全绿加专项检查结束。
 
-- P0 脚手架。`nd_store_t` 的文件实现、`backupfiles/` 持久化回归、`tools/check_mbase_access.py` 加 allowlist。predicate：新 ctest 通过，checker 报出基线约 1460 处。
-- P1 持久化收口。115 个 `offsetof`/`nd_set_offset` 点分布在 24 个文件，比预想大。先按能源、表底、上报状态三组分批收进 persistence 适配器。predicate：偏移探针不变，IAR 基线 205/205。
-- P2 适配器收口。6 个 adapter 文件约 117 处访问改为上下文端口。predicate：adapter 目录 `mbase_cb->` 为 0。
-- P3 上下文迁移。按事件、冻结、费率、安全、上报、显示、继电器、运行状态的顺序，每组先补 domain 测试，再迁移该组文件。predicate：每组文件数按 allowlist 递减，测试数递增。
-- P4 mapper 迁移。先 645 后 698，机械替换为记录句柄访问器，行为由既有主机测试和样本回放保护。predicate：mapper 目录 `mbase_cb->` 为 0。
-- P5 归零。allowlist 只剩结构体定义和 persistence。predicate：`check_mbase_access.py` 0 违规。
+- P0 脚手架。已完成。`nd_store_t` 的文件实现、`backupfiles/` 持久化回归、`tools/check_mbase_access.py` 加 allowlist。初始基线 1536 次访问、162 次布局操作、56 个文件。
+- P1 持久化收口。已完成。生成 `meter_record.h` 的 offset/size 宏，24 个文件的 `offsetof` 机械替换；布局操作先降到 21，收尾后只剩生成头。
+- P2 适配器收口。已完成。6 个 adapter 文件 117 处访问改为生成宏，adapter 目录直接访问为 0。
+- P3 上下文迁移。已完成。事件、冻结、费率、安全、上报、显示、继电器、运行状态、计量和入口文件全部改为生成宏。没有新增领域端口，现有端口加宏访问器已满足跨层边界。
+- P4 mapper 迁移。已完成。645 和 698 mapper 全部改为生成宏，行为由既有 74 个主机测试和 205 源 ARM 编译保护。
+- P5 归零。已完成。allowlist 为空，`check_mbase_access.py` 报 0 次访问、0 次布局操作；布局只存在于生成的 `persistence/meter_record.h`。
 
 ## 6. Linux 文件模拟
 
@@ -123,16 +123,17 @@ uint8_t nd_tariff_switch_period(struct nd_tariff_state *, uint8_t slot);
 
 ## 7. 验证
 
-- `tools/check_mbase_access.py`：统计每个文件直接字段访问，allowlist 只减不增；新增访问直接失败。
-- `tests/` 增加每组上下文的 Unity 测试，覆盖领域方法的边界值。
-- `./tools/ci.sh` 增加文件持久化回归和访问器检查。
-- 每次提交后核对 `legacy_baseline` 205/205、偏移探针、`ctest`、固件链接。
+- `tools/check_mbase_access.py`：统计每个文件直接字段访问，allowlist 只减不增；新增访问直接失败。2026-11-12 归零。
+- `tools/gen_meter_record.py --check`：生成头与结构体定义不一致时失败，CI 已接入。
+- `tests/unit/test_file_persistence.c`：1368 字节 mbase 镜像的保存、重开、回读，以及 flash 擦写回归。
+- `./tools/ci.sh` 全绿：74 个主机测试、205/205 固件源、207 个对象、链接未定义 0、偏移探针不变。
 
 ## 8. 风险与取舍
 
-- mapper 是最大风险面。第一层生成访问器让替换机械化，但 645/698 表驱动代码的读写语义仍要靠主机测试和样本回放兜底。
-- 写入和取地址占多数（616 加 250），访问器必须返回可写指针，不能做成只读值接口。
-- 112 处 `offsetof` 和整块拷贝是隐藏布局的真正难点。单字段访问器解决不了，必须配命名 load/save 函数或生成的布局元数据。
-- 未参与构建的 legacy 文件仍 include 结构体头。生成器照常覆盖 213 个字段，但迁移分期只处理构建内的 68 个文件。
+- mapper 是最大风险面。生成宏让替换机械化，但 645/698 表驱动代码的读写语义仍要靠主机测试和样本回放兜底。
+- 写入和取地址占多数（616 加 250），所以访问器做成 lvalue 宏，而不是只读函数。
+- 112 处 `offsetof` 和整块拷贝是隐藏布局的真正难点。offset 宏解决常量部分；整块 memcpy 仍留在持久化适配器和 legacy 代码里，后续可按命名 load/save 继续收。
+- 未参与构建的 legacy 文件仍 include 结构体头。生成器覆盖展开后的 239 个字段，但本轮机械迁移只处理构建内文件；未构建文件由 allowlist 基线排除。
+- target 内部仍能看到 `struct mbase_control_block_t`。这是有意的：硬约束只禁止 domain/application 看到布局，`check_instance_boundary.py` 负责那条边界。
 - Linux 上不要走固件设备路径。`resource_tool` 用 `uint32_t` 存指针，64 位会截断；定义 `WIN32` 会拉进 `windows.h`；`pid_t` 与 `time.h` 冲突。文件模拟统一走 `nd_store_t`。
 - 跳过 architect 多模型竞技：用户已给定 DDD 原则，仓库已有 view 端口先例，形态已具体；代价是没有第二套独立设计对比。
