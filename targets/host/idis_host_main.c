@@ -26,6 +26,7 @@
 #define EEPROM_PQ 5632u
 #define EEPROM_CALENDAR 6144u
 #define EEPROM_RELAYS 6656u
+#define EEPROM_MBUS 7168u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -111,6 +112,50 @@ static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
 static void pq_after_capture(void *ctx)
 {
     nd_idis_average_reset(ctx);
+}
+
+static int host_mbus_read(void *ctx, uint8_t channel, nd_mbus_readout_t *out)
+{
+    (void)ctx;
+    *out = (nd_mbus_readout_t){
+        .identity = {
+            .identification_number = 10000000u + channel,
+            .manufacturer_id = 0x1234,
+            .version = 1,
+            .device_type = 3,
+        },
+        .time = {.year = 2026, .month = 11, .day = 11},
+        .access_number = (uint8_t)(10 + channel),
+        .value_count = 4,
+    };
+    for (uint8_t index = 0; index < out->value_count; index++) {
+        out->values[index] = (nd_mbus_value_t){
+            .value = 1000 + channel * 100 + index,
+            .scaler = -1,
+            .unit = 35, /* V; VIF mapping is exercised by the real driver */
+        };
+    }
+    return 0;
+}
+
+static int host_mbus_write(void *ctx, uint8_t channel, const uint8_t *data,
+                           size_t length)
+{
+    (void)ctx;
+    (void)channel;
+    (void)data;
+    (void)length;
+    return 0;
+}
+
+static int host_mbus_command(void *ctx, uint8_t channel,
+                             nd_mbus_command_t command, uint8_t argument)
+{
+    (void)ctx;
+    (void)channel;
+    (void)command;
+    (void)argument;
+    return 0;
 }
 
 static void usage(const char *name)
@@ -231,6 +276,14 @@ int main(int argc, char **argv)
     nd_ic_register_activation_init(&objects.activation);
     nd_ic_function_control_init(&objects.functions);
     nd_ic_push_init(&objects.push);
+    nd_idis_mbus_init(&objects.mbus);
+    nd_mbus_port_t mbus_port = {
+        .ctx = NULL,
+        .read = host_mbus_read,
+        .write = host_mbus_write,
+        .command = host_mbus_command,
+    };
+    nd_mbus_bind_port(&objects.mbus.state, &mbus_port);
     nd_idis_calendar_init(&objects.calendar);
     (void)nd_ic_demand_load(objects.demand, nd_file_store_port(&eeprom),
                             EEPROM_DEMAND);
@@ -246,6 +299,8 @@ int main(int argc, char **argv)
     (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
     (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
                                 EEPROM_CALENDAR);
+    (void)nd_idis_mbus_load(&objects.mbus, nd_file_store_port(&eeprom),
+                            EEPROM_MBUS);
     /* Live demand values do not come from the backup. */
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         objects.demand[group].current.current_value = 100 + group * 10;
@@ -364,6 +419,37 @@ int main(int argc, char **argv)
         (void)nd_cosem_port_action(&objects, 16, ND_IC_DEMAND_REGISTER,
                                    &demand_objects[group], 2, NULL, NULL);
     }
+
+    /* Install the four M-Bus slaves (once), capture their values through the
+     * IC72 method and store one M-Bus load profile record per channel. */
+    static const nd_obis_t mbus_clients[ND_MBUS_CHANNELS] = {
+        {0, 1, 24, 1, 0, 255},
+        {0, 2, 24, 1, 0, 255},
+        {0, 3, 24, 1, 0, 255},
+        {0, 4, 24, 1, 0, 255},
+    };
+    static const nd_obis_t mbus_profiles[ND_MBUS_CHANNELS] = {
+        {0, 1, 24, 3, 0, 255},
+        {0, 2, 24, 3, 0, 255},
+        {0, 3, 24, 3, 0, 255},
+        {0, 4, 24, 3, 0, 255},
+    };
+    uint8_t capture_parameter[2] = {ND_AXDR_INTEGER, 0};
+    for (uint8_t channel = 0; channel < ND_MBUS_CHANNELS; channel++) {
+        if (objects.mbus.state.clients[channel].primary_address == 0) {
+            (void)nd_mbus_install(&objects.mbus.state, (uint8_t)(channel + 1),
+                                  (uint8_t)(channel + 1));
+        }
+        nd_axdr_reader_t in;
+        nd_axdr_reader_init(&in, capture_parameter, sizeof(capture_parameter));
+        (void)nd_cosem_port_action(&objects, 16, ND_IC_MBUS_CLIENT,
+                                   &mbus_clients[channel], 3, &in, NULL);
+        nd_idis_profile_state_t *profile = nd_idis_profiles_find(
+            &objects.profiles, &mbus_profiles[channel]);
+        if (profile != NULL) {
+            (void)nd_idis_profile_capture(profile, &port, 16, &now);
+        }
+    }
     relays[0] = objects.load_control_1;
     relays[1] = objects.load_control_2;
     for (uint8_t relay = 0; relay < 4; relay++) {
@@ -389,7 +475,9 @@ int main(int argc, char **argv)
                                  nd_file_store_port(&eeprom),
                                  EEPROM_CALENDAR) != 0
         || nd_ic_relays_save(relays, nd_file_store_port(&eeprom),
-                             EEPROM_RELAYS) != 0) {
+                             EEPROM_RELAYS) != 0
+        || nd_idis_mbus_save(&objects.mbus, nd_file_store_port(&eeprom),
+                             EEPROM_MBUS) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }
@@ -410,6 +498,14 @@ int main(int argc, char **argv)
            objects.max_demand[0].value, objects.max_demand[5].value,
            objects.max_demand[10].value, objects.max_demand[15].value,
            objects.max_demand[2].value);
+    uint8_t mbus_installed = 0;
+    for (uint8_t channel = 0; channel < ND_MBUS_CHANNELS; channel++) {
+        if (objects.mbus.state.clients[channel].primary_address != 0) {
+            mbus_installed++;
+        }
+    }
+    printf("mbus=%u values=%u\n", mbus_installed,
+           objects.mbus.values[0][0].value);
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

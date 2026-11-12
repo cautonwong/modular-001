@@ -25,6 +25,14 @@ M-Bus 部分依赖 EN 13757 和 EN 60870-5。父目录里没有这些标准，�
 9. VIF/VIFE 到 COSEM scaler_unit 的完整映射表。
 10. 键更换流程 9.7 和 `encryption_key_status` 状态迁移。
 
+## 已实现的 COSEM/domain 部分
+
+1. `domain/mbus/mbus_client.c`：4 通道 client、安装/卸载、值读取、身份一致性校验、告警/时钟命令、密钥状态机。
+2. `nd_ic_mbus_client.c`：IC72 属性 1–14、方法 1–8（帧编码留给 link driver）。
+3. `nd_ic_mbus_value.c`：4×8 个 class 4 值对象，value/scaler_unit/status/capture_time，scaler_unit 可 SET。
+4. `nd_ic_mbus_port_setup.c`：IC74 两个端口对象，comm_speed 默认 2400 baud。
+5. M-Bus load profile 的捕获列已非 null；值来自 `nd_mbus_port_t.read`。
+
 ## 当前能确定的部分
 
 1. wired 2400 b/s，E,8,1，两线双向。

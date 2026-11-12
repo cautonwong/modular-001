@@ -12,6 +12,9 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register_activation.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_function_control.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_push.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_client.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_value.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_mbus_port_setup.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 
@@ -49,6 +52,10 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_special_days_get(&objects->calendar, client_sap, ln,
                                       attribute_id, selector, out);
     case ND_IC_EXTENDED_REGISTER:
+        if (nd_ic_mbus_value_matches(ln)) {
+            return nd_ic_mbus_value_get(&objects->mbus, client_sap, ln,
+                                        attribute_id, selector, out);
+        }
         return nd_ic_extended_get(objects->max_demand, client_sap, ln,
                                   attribute_id, selector, out);
     case ND_IC_DATA:
@@ -66,6 +73,12 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_PUSH_SETUP:
         return nd_ic_push_get(&objects->push, client_sap, ln, attribute_id,
                               selector, out);
+    case ND_IC_MBUS_CLIENT:
+        return nd_ic_mbus_client_get(&objects->mbus, client_sap, ln,
+                                     attribute_id, selector, out);
+    case ND_IC_MBUS_PORT_SETUP:
+        return nd_ic_mbus_port_setup_get(&objects->mbus, client_sap, ln,
+                                         attribute_id, selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -101,6 +114,14 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_REGISTER_ACTIVATION) {
         return nd_ic_register_activation_set(&objects->activation, client_sap,
                                              ln, attribute_id, in);
+    }
+    if (class_id == ND_IC_EXTENDED_REGISTER) {
+        return nd_ic_mbus_value_set(&objects->mbus, client_sap, ln,
+                                    attribute_id, in);
+    }
+    if (class_id == ND_IC_MBUS_CLIENT) {
+        return nd_ic_mbus_client_set(&objects->mbus, client_sap, ln,
+                                     attribute_id, in);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
@@ -153,6 +174,10 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_PUSH_SETUP) {
         return nd_ic_push_action(&objects->push, client_sap, ln, method_id, in,
                                  out);
+    }
+    if (class_id == ND_IC_MBUS_CLIENT) {
+        return nd_ic_mbus_client_action(&objects->mbus, client_sap, ln,
+                                        method_id, in, out);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

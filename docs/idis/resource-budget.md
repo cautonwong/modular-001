@@ -24,6 +24,10 @@
 | `nd_register_activation_t` | 18 B |
 | `nd_function_control_t` | 290 B |
 | `nd_push_state_t` | 8 B |
+| `nd_idis_mbus_t` | 704 B |
+| `nd_mbus_client_t` | 44 B |
+| `nd_idis_mbus_value_t` | 16 B |
+| `nd_mbus_readout_t` | 92 B |
 | `nd_script_action_t` | 44 B |
 | `nd_idis_calendar_state_t` | 1768 B |
 | `nd_event_record_t` | 24 B |
@@ -40,7 +44,7 @@
 | `nd_script_state_t` | 5648 B（含 RAM 脚表覆盖） |
 | `nd_idis_scheduler_state_t` | 12 B |
 | `nd_event_log_t` | 412 B |
-| `nd_idis_objects_t` | 21816 B |
+| `nd_idis_objects_t` | 22520 B |
 | `nd_idis_demand_state_t` | 44 B |
 | `nd_idis_extended_state_t` | 16 B |
 | `nd_capture_value_t` | 32 B |
@@ -51,14 +55,14 @@
 | 块 | 估计 | 依据 | 状态 |
 |---|---|---|---|
 | domain 状态 | 2 到 4 KB | metering 512 B、tariff 约 1 KB、demand、load control、event 检测器 | 待逐项 sizeof |
-| IDIS target 状态 | 21.3 KB | `nd_idis_objects_t` 实测 21816 B，其中脚本 RAM 覆盖 5.6 KB | 超出 16 KB 目标 |
+| IDIS target 状态 | 22.0 KB | `nd_idis_objects_t` 实测 22520 B，其中脚本 RAM 覆盖 5.6 KB、M-Bus 704 B | 超出 16 KB 目标 |
 | profile metadata | 11.6 KB | 22 个 profile × 528 B（含 256 条记录） | 已知 |
 | security | 116 B + 会话缓冲 | `nd_dlms_security_ctx_t` | 已知结构，缓冲待定 |
 | 协议栈 RAM | 8 到 32 KB | lwIP/G3/PPP 另算 | 选型后测 |
 | M-Bus RAM | 1 到 4 KB | 4 通道、缓冲 10 条消息 | 选型后测 |
 | 任务栈 | 2 到 8 KB | 协议、秒任务、M-Bus | 待 RTOS 配置 |
 
-目标：软件状态（不含网络/M-Bus 栈）不超过 16 KB。当前实测 21.8 KB，超出部分主要是
+目标：软件状态（不含网络/M-Bus 栈）不超过 16 KB。当前实测 22.0 KB，超出部分主要是
 脚本表 RAM 覆盖（5.6 KB，每张表 12 条动作）。超过时先砍 `ND_SCRIPT_RAM_ACTIONS`
 到 8（省约 1.7 KB），或把脚本覆盖放到参数区 flash。
 

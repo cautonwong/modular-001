@@ -51,13 +51,14 @@
 | 内存测量 | `.bss/.data/stack/heap` 有基线 | open |
 | Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | IDIS host runner | `idis_host_runner --backup-files` 跑通 profile/event | done |
-| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖 |
+| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC72/74 M-Bus、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖 |
 | Domain 逻辑 | 电能、需量、平均、事件映射、状态、日历、拉闸、时钟、PQ（含失压） | done，含事件/电能/需量/最大需量/时钟/PQ/日历/拉闸/继电器持久化 |
 | IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |
 | 22 profile 配置表 | 22 个 profile 的 OBIS、捕获对象、容量、周期、flash 区域 | done，`nd_idis_profile_table.c`，单元测试覆盖全部捕获 |
 | 事件日志分流 | Standard/Fraud/Disconnector/M-Bus/PQ/Communication/Power failure 各写各的 profile | done，`nd_idis_event_bind_category_log` |
 | Script/Scheduler | IC9 属性 1/2 + execute + SET，Activity Calendar 到脚本执行 | done，tariff/load/M-Bus/function control/push 目标可执行 |
 | 参数对象 | Clock time shift limit、PQ sag/swell/cut 阈值和独立时间阈值可读写 | done，频率/不平衡阈值仍走 target 配置（无标准对象） |
+| M-Bus 对象 | IC72 四通道 client、4×8 值寄存器、IC74 两端口、M-Bus 继电器和状态/密钥状态机 | done，值来自 link port，M-Bus profile 捕获非 null；无 EN 13757 帧 |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |

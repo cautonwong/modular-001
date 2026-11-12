@@ -79,7 +79,9 @@ int nd_idis_capture_read(const nd_capture_object_t *capture,
         value->type = ND_CAPTURE_CLOCK;
         return read_clock(&reader, &value->value.clock);
     }
-    if (capture->class_id == ND_IC_REGISTER && capture->attribute_id == 2) {
+    if ((capture->class_id == ND_IC_REGISTER
+         || capture->class_id == ND_IC_EXTENDED_REGISTER)
+        && capture->attribute_id == 2) {
         uint8_t tag = nd_axdr_get_tag(&reader);
         if (!nd_axdr_reader_ok(&reader)) {
             return -1;
@@ -155,14 +157,16 @@ int nd_idis_capture_write(const nd_capture_object_t *capture,
         nd_axdr_put_u8(out, clock->status);
         return 0;
     }
-    if (capture->class_id == ND_IC_REGISTER && capture->attribute_id == 2
-        && value->type == ND_CAPTURE_SIGNED) {
+    if ((capture->class_id == ND_IC_REGISTER
+         || capture->class_id == ND_IC_EXTENDED_REGISTER)
+        && capture->attribute_id == 2 && value->type == ND_CAPTURE_SIGNED) {
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG);
         nd_axdr_put_u32(out, (uint32_t)(int32_t)value->value.signed_value);
         return 0;
     }
-    if (capture->class_id == ND_IC_REGISTER && capture->attribute_id == 2
-        && value->type == ND_CAPTURE_UNSIGNED) {
+    if ((capture->class_id == ND_IC_REGISTER
+         || capture->class_id == ND_IC_EXTENDED_REGISTER)
+        && capture->attribute_id == 2 && value->type == ND_CAPTURE_UNSIGNED) {
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
         nd_axdr_put_u32(out, (uint32_t)value->value.unsigned_value);
         return 0;
