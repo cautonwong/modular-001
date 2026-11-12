@@ -25,6 +25,7 @@
 #define EEPROM_CLOCK 5120u
 #define EEPROM_PQ 5632u
 #define EEPROM_CALENDAR 6144u
+#define EEPROM_RELAYS 6656u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -198,13 +199,38 @@ int main(int argc, char **argv)
         .last_value = 90,
         .last_fee_value = 180,
         .status = 0,
+        .last_capture_time = {.year = 2026, .month = 11, .day = 11},
+        .period_start = {.year = 2026, .month = 11, .day = 11},
     };
+    for (uint8_t group = 1; group < ND_IDIS_DEMAND_MAX; group++) {
+        objects.demand[group].current = (nd_demand_snapshot_t){
+            .current_value = 100 + group * 10,
+            .current_fee_value = 200 + group * 10,
+            .period_seconds = 900,
+            .periods = 15,
+        };
+        objects.demand[group].history = (nd_demand_history_t){
+            .last_value = 90 + group * 10,
+            .last_fee_value = 180,
+            .status = 0,
+            .last_capture_time = {.year = 2026, .month = 11, .day = 11},
+            .period_start = {.year = 2026, .month = 11, .day = 11},
+        };
+    }
     objects.max_demand[0] = (nd_idis_extended_state_t){
         .value = 110,
         .status = 0,
         .capture_time = {.year = 2026, .month = 11, .day = 11},
     };
     nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(&objects.load_control_1, 2, NULL);
+    nd_disconnect_init(&objects.load_control_2, 2, NULL);
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+    }
+    nd_ic_register_activation_init(&objects.activation);
+    nd_ic_function_control_init(&objects.functions);
+    nd_ic_push_init(&objects.push);
     nd_idis_calendar_init(&objects.calendar);
     (void)nd_ic_demand_load(objects.demand, nd_file_store_port(&eeprom),
                             EEPROM_DEMAND);
@@ -220,6 +246,24 @@ int main(int argc, char **argv)
     (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
     (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
                                 EEPROM_CALENDAR);
+    /* Live demand values do not come from the backup. */
+    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+        objects.demand[group].current.current_value = 100 + group * 10;
+        objects.demand[group].current.current_fee_value = 200 + group * 10;
+        objects.demand[group].current.period_seconds = 900;
+        objects.demand[group].current.periods = 15;
+    }
+    nd_disconnect_snapshot_t relays[6] = {
+        objects.load_control_1, objects.load_control_2,
+        objects.mbus_disconnect[0], objects.mbus_disconnect[1],
+        objects.mbus_disconnect[2], objects.mbus_disconnect[3],
+    };
+    (void)nd_ic_relays_load(relays, nd_file_store_port(&eeprom), EEPROM_RELAYS);
+    objects.load_control_1 = relays[0];
+    objects.load_control_2 = relays[1];
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        objects.mbus_disconnect[relay] = relays[2 + relay];
+    }
 
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
     int profile_count = nd_idis_profile_table_build(
@@ -305,6 +349,26 @@ int main(int argc, char **argv)
     if (billing != NULL) {
         (void)nd_idis_profile_capture(billing, &port, 16, &now);
     }
+
+    /* Tariff 2, then capture all four demand directions: the maximum demand
+     * registers get the total rate and the active rate. */
+    (void)nd_idis_script_execute(&objects.scripts, &port, 16,
+                                 &ND_OBIS_SCRIPT_TARIFF, 2);
+    static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
+        {1, 0, 1, 4, 0, 255},
+        {1, 0, 2, 4, 0, 255},
+        {1, 0, 3, 4, 0, 255},
+        {1, 0, 4, 4, 0, 255},
+    };
+    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+        (void)nd_cosem_port_action(&objects, 16, ND_IC_DEMAND_REGISTER,
+                                   &demand_objects[group], 2, NULL, NULL);
+    }
+    relays[0] = objects.load_control_1;
+    relays[1] = objects.load_control_2;
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        relays[2 + relay] = objects.mbus_disconnect[relay];
+    }
     if (nd_idis_event_save(&objects.event, nd_file_store_port(&eeprom),
                            EEPROM_EVENT) != 0
         || nd_ic_demand_save(objects.demand, nd_file_store_port(&eeprom),
@@ -323,7 +387,9 @@ int main(int argc, char **argv)
                            EEPROM_PQ) != 0
         || nd_idis_calendar_save(&objects.calendar,
                                  nd_file_store_port(&eeprom),
-                                 EEPROM_CALENDAR) != 0) {
+                                 EEPROM_CALENDAR) != 0
+        || nd_ic_relays_save(relays, nd_file_store_port(&eeprom),
+                             EEPROM_RELAYS) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }
@@ -340,6 +406,10 @@ int main(int argc, char **argv)
            objects.event.latest_event_code, objects.event.counters[0],
            nd_alarm_bits(&objects.event.alarm, 0),
            objects.scheduler.executed);
+    printf("max_demand=%u,%u,%u,%u rate2=%u\n",
+           objects.max_demand[0].value, objects.max_demand[5].value,
+           objects.max_demand[10].value, objects.max_demand[15].value,
+           objects.max_demand[2].value);
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

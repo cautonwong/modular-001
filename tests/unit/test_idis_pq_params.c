@@ -93,29 +93,43 @@ static void test_pq_thresholds_are_writable(void)
     TEST_ASSERT_EQUAL_INT32(2600, objects.pq.config.voltage_swell);
 }
 
-static void test_time_thresholds_share_debounce(void)
+static void test_time_thresholds_are_separate(void)
 {
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           set_register_unsigned(&ND_OBIS_PQ_SWELL_TIME, 7));
-    TEST_ASSERT_EQUAL_UINT16(7, objects.pq.config.debounce_seconds);
+    TEST_ASSERT_EQUAL_UINT16(7, objects.pq.config.swell_debounce_seconds);
+    TEST_ASSERT_EQUAL_UINT16(0, objects.pq.config.sag_debounce_seconds);
     uint8_t buffer[8];
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           get_register(&ND_OBIS_PQ_SAG_TIME, 2, buffer,
                                        sizeof(buffer)));
+    /* Unset thresholds fall back to the shared debounce value. */
+    TEST_ASSERT_EQUAL_UINT16(3, (uint16_t)((buffer[1] << 8) | buffer[2]));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          get_register(&ND_OBIS_PQ_SWELL_TIME, 2, buffer,
+                                       sizeof(buffer)));
     TEST_ASSERT_EQUAL_UINT16(7, (uint16_t)((buffer[1] << 8) | buffer[2]));
     TEST_ASSERT_EQUAL_INT(ND_OK,
-                          get_register(&ND_OBIS_PQ_SAG_TIME, 3, buffer,
+                          get_register(&ND_OBIS_PQ_SWELL_TIME, 3, buffer,
                                        sizeof(buffer)));
     TEST_ASSERT_EQUAL_UINT8(0, buffer[3]); /* scaler 0 */
     TEST_ASSERT_EQUAL_UINT8(7, buffer[5]); /* second */
 }
 
-static void test_unbacked_cut_threshold_is_undefined(void)
+static void test_cut_threshold_object(void)
 {
     uint8_t buffer[8];
-    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+    TEST_ASSERT_EQUAL_INT(ND_OK,
                           get_register(&ND_OBIS_PQ_CUT_THRESHOLD, 2, buffer,
                                        sizeof(buffer)));
+    TEST_ASSERT_EQUAL_UINT16(0, (uint16_t)((buffer[1] << 8) | buffer[2]));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          set_register_unsigned(&ND_OBIS_PQ_CUT_THRESHOLD,
+                                                1500));
+    TEST_ASSERT_EQUAL_INT32(1500, objects.pq.config.voltage_cut);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          set_register_unsigned(&ND_OBIS_PQ_CUT_TIME, 4));
+    TEST_ASSERT_EQUAL_UINT16(4, objects.pq.config.cut_debounce_seconds);
 }
 
 static void test_clock_shift_limit_object(void)
@@ -141,8 +155,8 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_pq_thresholds_are_objects);
     RUN_TEST(test_pq_thresholds_are_writable);
-    RUN_TEST(test_time_thresholds_share_debounce);
-    RUN_TEST(test_unbacked_cut_threshold_is_undefined);
+    RUN_TEST(test_time_thresholds_are_separate);
+    RUN_TEST(test_cut_threshold_object);
     RUN_TEST(test_clock_shift_limit_object);
     return UNITY_END();
 }

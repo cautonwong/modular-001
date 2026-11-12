@@ -96,6 +96,32 @@ int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                                   : ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
+static uint8_t active_rate(const nd_idis_objects_t *objects)
+{
+    const nd_register_activation_state_t *energy = &objects->activation.energy;
+    if (energy->length == 1 && energy->mask[0] >= '1'
+        && energy->mask[0] <= '4') {
+        return (uint8_t)(energy->mask[0] - '0');
+    }
+    return 0; /* unknown mask: update the total register only */
+}
+
+static void read_now(nd_idis_objects_t *objects, nd_datetime_t *now)
+{
+    *now = (nd_datetime_t){0};
+    if (objects->clock.port != NULL && objects->clock.port->read != NULL) {
+        nd_dlms_datetime_t value;
+        if (objects->clock.port->read(objects->clock.port->ctx, &value) == 0) {
+            now->year = value.year;
+            now->month = value.month;
+            now->day = value.day;
+            now->hour = value.hour;
+            now->minute = value.minute;
+            now->second = value.second;
+        }
+    }
+}
+
 int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                         uint8_t method_id, nd_axdr_reader_t *in,
                         nd_axdr_writer_t *out)
@@ -114,15 +140,26 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_OK;
     }
     if (method_id == 2) {
-        nd_datetime_t capture = state->history.last_capture_time;
+        nd_datetime_t capture;
+        read_now(objects, &capture);
+        if (capture.year == 0) {
+            capture = state->history.last_capture_time;
+        }
         nd_datetime_t start = state->history.period_start;
         if (nd_demand_history_capture(&state->history, &state->current,
                                       &capture, &start, 0) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
-        (void)nd_idis_extended_update(objects->max_demand, 1, 0,
-                                      state->history.last_value,
-                                      state->history.status, &capture);
+        uint8_t group = (uint8_t)(state - objects->demand) + 1;
+        uint8_t rate = active_rate(objects);
+        uint32_t value = state->history.last_value;
+        uint8_t status = state->history.status;
+        (void)nd_idis_extended_update(objects->max_demand, group, 0, value,
+                                      status, &capture);
+        if (rate != 0) {
+            (void)nd_idis_extended_update(objects->max_demand, group, rate,
+                                          value, status, &capture);
+        }
         state->current.current_value = 0;
         state->current.current_fee_value = 0;
         return ND_OK;

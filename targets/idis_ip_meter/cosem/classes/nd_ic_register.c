@@ -9,8 +9,10 @@ typedef enum {
     PARAM_CLOCK_SHIFT,
     PARAM_PQ_SAG,
     PARAM_PQ_SWELL,
+    PARAM_PQ_CUT,
     PARAM_PQ_SAG_TIME,
-    PARAM_PQ_SWELL_TIME
+    PARAM_PQ_SWELL_TIME,
+    PARAM_PQ_CUT_TIME
 } param_kind_t;
 
 static param_kind_t param_kind_for(const nd_obis_t *ln)
@@ -24,11 +26,17 @@ static param_kind_t param_kind_for(const nd_obis_t *ln)
     if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_THRESHOLD)) {
         return PARAM_PQ_SWELL;
     }
+    if (nd_obis_eq(ln, &ND_OBIS_PQ_CUT_THRESHOLD)) {
+        return PARAM_PQ_CUT;
+    }
     if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_TIME)) {
         return PARAM_PQ_SAG_TIME;
     }
     if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_TIME)) {
         return PARAM_PQ_SWELL_TIME;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_PQ_CUT_TIME)) {
+        return PARAM_PQ_CUT_TIME;
     }
     return PARAM_NONE;
 }
@@ -48,6 +56,11 @@ static int read_unsigned_value(nd_axdr_reader_t *in, uint32_t *value)
     return nd_axdr_reader_ok(in) ? 0 : -1;
 }
 
+static int32_t time_value(uint16_t specific, uint16_t fallback)
+{
+    return specific != 0 ? specific : fallback;
+}
+
 static int32_t param_value(const nd_idis_register_state_t *state,
                            param_kind_t kind, int8_t *scaler, uint8_t *unit)
 {
@@ -62,13 +75,29 @@ static int32_t param_value(const nd_idis_register_state_t *state,
         return state->pq != NULL ? state->pq->config.voltage_sag : 0;
     case PARAM_PQ_SWELL:
         return state->pq != NULL ? state->pq->config.voltage_swell : 0;
+    case PARAM_PQ_CUT:
+        return state->pq != NULL ? state->pq->config.voltage_cut : 0;
     case PARAM_PQ_SAG_TIME:
-    case PARAM_PQ_SWELL_TIME:
-        /* shortcut: both time thresholds map to the single debounce_seconds
-         * field; split the domain config when separate times are required. */
         *scaler = 0;
         *unit = 7;
-        return state->pq != NULL ? state->pq->config.debounce_seconds : 0;
+        return state->pq != NULL
+                   ? time_value(state->pq->config.sag_debounce_seconds,
+                                state->pq->config.debounce_seconds)
+                   : 0;
+    case PARAM_PQ_SWELL_TIME:
+        *scaler = 0;
+        *unit = 7;
+        return state->pq != NULL
+                   ? time_value(state->pq->config.swell_debounce_seconds,
+                                state->pq->config.debounce_seconds)
+                   : 0;
+    case PARAM_PQ_CUT_TIME:
+        *scaler = 0;
+        *unit = 7;
+        return state->pq != NULL
+                   ? time_value(state->pq->config.cut_debounce_seconds,
+                                state->pq->config.debounce_seconds)
+                   : 0;
     default:
         return 0;
     }
@@ -324,11 +353,19 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         state->pq->config.voltage_sag = (int32_t)value;
     } else if (kind == PARAM_PQ_SWELL) {
         state->pq->config.voltage_swell = (int32_t)value;
+    } else if (kind == PARAM_PQ_CUT) {
+        state->pq->config.voltage_cut = (int32_t)value;
     } else {
         if (value > 3600) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->pq->config.debounce_seconds = (uint16_t)value;
+        if (kind == PARAM_PQ_SAG_TIME) {
+            state->pq->config.sag_debounce_seconds = (uint16_t)value;
+        } else if (kind == PARAM_PQ_SWELL_TIME) {
+            state->pq->config.swell_debounce_seconds = (uint16_t)value;
+        } else {
+            state->pq->config.cut_debounce_seconds = (uint16_t)value;
+        }
     }
     return ND_OK;
 }

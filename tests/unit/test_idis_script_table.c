@@ -23,6 +23,14 @@ void setUp(void)
     clock_port = (nd_clock_port_t){.ctx = NULL, .read = fake_clock};
     objects.clock.port = &clock_port;
     nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(&objects.load_control_1, 2, NULL);
+    nd_disconnect_init(&objects.load_control_2, 2, NULL);
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+    }
+    nd_ic_register_activation_init(&objects.activation);
+    nd_ic_function_control_init(&objects.functions);
+    nd_ic_push_init(&objects.push);
     nd_idis_script_init(&objects.scripts);
     port = (nd_cosem_port_t){
         .ctx = &objects,
@@ -86,7 +94,7 @@ static void test_get_scripts_structure(void)
     TEST_ASSERT_EQUAL_UINT8(5, buffer[index++]);
     TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ENUM, buffer[index++]);
     TEST_ASSERT_EQUAL_UINT8(1, buffer[index++]); /* SET */
-    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_UNSIGNED, buffer[index++]);
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_LONG_UNSIGNED, buffer[index++]);
     TEST_ASSERT_EQUAL_UINT8(0, buffer[index++]);
     TEST_ASSERT_EQUAL_UINT8(70, buffer[index++]); /* disconnect control */
 }
@@ -128,12 +136,128 @@ static void test_unknown_script_and_empty_table(void)
 
 static void test_multiple_actions_per_script(void)
 {
-    /* Tariffication script 1 has three actions; the first target
-     * (register activation mask) has no handler, so the script must fail
-     * without touching the disconnect control. */
-    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
-                          execute_script(&ND_OBIS_SCRIPT_TARIFF, 1));
+    /* Tariffication script 2 sets mask "2" on both register activation
+     * objects. */
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          execute_script(&ND_OBIS_SCRIPT_TARIFF, 2));
+    TEST_ASSERT_EQUAL_UINT8(1, objects.activation.energy.length);
+    TEST_ASSERT_EQUAL_MEMORY("2", objects.activation.energy.mask, 1);
+    TEST_ASSERT_EQUAL_MEMORY("2", objects.activation.demand.mask, 1);
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
+                            objects.disconnect.control_state);
+
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_ACTIVE_TARIFF, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_OCTET_STRING, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8('2', buffer[2]);
+}
+
+static void test_load_control_and_mbus_targets(void)
+{
+    TEST_ASSERT_EQUAL_INT(ND_OK, execute_script(&ND_OBIS_SCRIPT_LOAD_MGMT, 1));
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
+                            objects.load_control_1.control_state);
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
+                            objects.disconnect.control_state);
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK, execute_script(&ND_OBIS_SCRIPT_MBUS_DISCONNECT, 1));
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
+                            objects.mbus_disconnect[0].control_state);
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK, execute_script(&ND_OBIS_SCRIPT_MBUS_DISCONNECT, 2));
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
+                            objects.mbus_disconnect[0].control_state);
+}
+
+static void test_function_control_and_push_targets(void)
+{
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK, execute_script(&ND_OBIS_SCRIPT_FUNCTION_CONTROL, 2));
+    TEST_ASSERT_EQUAL_UINT8(0,
+                            objects.functions.local.functions[0].enabled);
+    TEST_ASSERT_EQUAL_UINT8(0,
+                            objects.functions.local.functions[1].enabled);
+    TEST_ASSERT_EQUAL_UINT8(1,
+                            objects.functions.local.functions[2].enabled);
+    TEST_ASSERT_EQUAL_INT(ND_OK, execute_script(&ND_OBIS_SCRIPT_PUSH, 1));
+    TEST_ASSERT_EQUAL_UINT32(1, objects.push.pushes);
+    TEST_ASSERT_EQUAL_UINT8(1, objects.push.has_destination);
+}
+
+static int build_script_set(uint8_t *buffer, size_t capacity)
+{
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, capacity);
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 2);
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, 5); /* new script id */
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 5);
+    nd_axdr_put_tag(&out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&out, 2); /* ACTION */
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, ND_IC_DISCONNECT_CONTROL);
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 6);
+    nd_axdr_put_octets(&out, (const uint8_t *)&ND_OBIS_DISCONNECT_CONTROL, 6);
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, 1); /* remote_disconnect */
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 0);
+    return nd_axdr_writer_ok(&out) ? (int)out.len : -1;
+}
+
+static void test_script_table_set(void)
+{
+    uint8_t payload[64];
+    int length = build_script_set(payload, sizeof(payload));
+    TEST_ASSERT_TRUE(length > 0);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, payload, (size_t)length);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_SCRIPT_TABLE,
+                                            &ND_OBIS_SCRIPT_DISCONNECT, 2,
+                                            &in));
+
+    uint8_t buffer[32];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_SCRIPT_TABLE,
+                                            &ND_OBIS_SCRIPT_DISCONNECT, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(1, buffer[1]); /* one script after SET */
+
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 5));
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
+                            objects.disconnect.control_state);
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 1));
+}
+
+static void test_script_table_set_rejects_bad_payload(void)
+{
+    static const uint8_t broken[] = {ND_AXDR_ARRAY, 1, ND_AXDR_STRUCTURE, 2,
+                                     ND_AXDR_LONG_UNSIGNED, 0, 9};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, broken, sizeof(broken));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_TYPE_MISMATCH,
+                          nd_cosem_port_set(&objects, 16, ND_IC_SCRIPT_TABLE,
+                                            &ND_OBIS_SCRIPT_DISCONNECT, 2,
+                                            &in));
+    /* The predefined table is still in use. */
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 1));
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
                             objects.disconnect.control_state);
 }
 
@@ -145,5 +269,9 @@ int main(void)
     RUN_TEST(test_disconnect_scripts_change_state);
     RUN_TEST(test_unknown_script_and_empty_table);
     RUN_TEST(test_multiple_actions_per_script);
+    RUN_TEST(test_load_control_and_mbus_targets);
+    RUN_TEST(test_function_control_and_push_targets);
+    RUN_TEST(test_script_table_set);
+    RUN_TEST(test_script_table_set_rejects_bad_payload);
     return UNITY_END();
 }

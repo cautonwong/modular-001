@@ -40,6 +40,36 @@ static void read_now(nd_idis_objects_t *objects, nd_datetime_t *now)
     }
 }
 
+static nd_disconnect_snapshot_t *snapshot_for(nd_idis_objects_t *objects,
+                                              const nd_obis_t *ln)
+{
+    if (objects == NULL || ln == NULL) {
+        return NULL;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
+        return &objects->disconnect;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_LOAD_CONTROL_1)) {
+        return &objects->load_control_1;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_LOAD_CONTROL_2)) {
+        return &objects->load_control_2;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_1)) {
+        return &objects->mbus_disconnect[0];
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_2)) {
+        return &objects->mbus_disconnect[1];
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_3)) {
+        return &objects->mbus_disconnect[2];
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_4)) {
+        return &objects->mbus_disconnect[3];
+    }
+    return NULL;
+}
+
 int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                          uint8_t attribute_id,
                          const nd_axdr_reader_t *selector,
@@ -48,8 +78,8 @@ int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     nd_idis_objects_t *objects = ctx;
     (void)client_sap;
     (void)selector;
-    if (objects == NULL || ln == NULL || out == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
+    nd_disconnect_snapshot_t *snapshot = snapshot_for(objects, ln);
+    if (snapshot == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     switch (attribute_id) {
@@ -60,15 +90,15 @@ int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 2:
         nd_axdr_put_tag(out, ND_AXDR_BOOLEAN);
-        nd_axdr_put_u8(out, objects->disconnect.output_state);
+        nd_axdr_put_u8(out, snapshot->output_state);
         break;
     case 3:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, wire_state(objects->disconnect.control_state));
+        nd_axdr_put_u8(out, wire_state(snapshot->control_state));
         break;
     case 4:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, objects->disconnect.control_mode);
+        nd_axdr_put_u8(out, snapshot->control_mode);
         break;
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
@@ -82,8 +112,8 @@ int nd_ic_disconnect_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 {
     nd_idis_objects_t *objects = ctx;
     (void)client_sap;
-    if (objects == NULL || ln == NULL || in == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
+    nd_disconnect_snapshot_t *snapshot = snapshot_for(objects, ln);
+    if (snapshot == NULL || in == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (nd_axdr_get_tag(in) != ND_AXDR_ENUM) {
@@ -94,7 +124,7 @@ int nd_ic_disconnect_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (value > 6) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        objects->disconnect.control_mode = value;
+        snapshot->control_mode = value;
         return ND_OK;
     }
     if (attribute_id == 3) {
@@ -112,7 +142,7 @@ int nd_ic_disconnect_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         }
         nd_datetime_t now;
         read_now(objects, &now);
-        return nd_disconnect_request(&objects->disconnect, trigger, &now) == 0
+        return nd_disconnect_request(snapshot, trigger, &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -127,21 +157,21 @@ int nd_ic_disconnect_action(void *ctx, uint8_t client_sap,
     (void)client_sap;
     (void)in;
     (void)out;
-    if (objects == NULL || ln == NULL
-        || !nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
+    nd_disconnect_snapshot_t *snapshot = snapshot_for(objects, ln);
+    if (snapshot == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     nd_datetime_t now;
     read_now(objects, &now);
     if (method_id == 1) {
-        return nd_disconnect_request(&objects->disconnect,
-                                     ND_DISCONNECT_REMOTE_DISCONNECT, &now) == 0
+        return nd_disconnect_request(snapshot, ND_DISCONNECT_REMOTE_DISCONNECT,
+                                     &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     if (method_id == 2) {
-        return nd_disconnect_request(&objects->disconnect,
-                                     ND_DISCONNECT_REMOTE_RECONNECT, &now) == 0
+        return nd_disconnect_request(snapshot, ND_DISCONNECT_REMOTE_RECONNECT,
+                                     &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -174,5 +204,44 @@ int nd_ic_disconnect_load(nd_disconnect_snapshot_t *snapshot,
         return -1;
     }
     *snapshot = record.snapshot;
+    return 0;
+}
+
+#define ND_IDIS_RELAYS_MAGIC 0x44495332u
+#define ND_IDIS_RELAY_COUNT 6
+
+typedef struct {
+    uint32_t magic;
+    nd_disconnect_snapshot_t snapshots[ND_IDIS_RELAY_COUNT];
+} nd_idis_relays_record_t;
+
+int nd_ic_relays_save(const nd_disconnect_snapshot_t snapshots[6],
+                      nd_store_t *store, uint32_t offset)
+{
+    if (snapshots == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_relays_record_t record = {.magic = ND_IDIS_RELAYS_MAGIC};
+    for (uint8_t index = 0; index < ND_IDIS_RELAY_COUNT; index++) {
+        record.snapshots[index] = snapshots[index];
+    }
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+int nd_ic_relays_load(nd_disconnect_snapshot_t snapshots[6], nd_store_t *store,
+                      uint32_t offset)
+{
+    if (snapshots == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_relays_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_RELAYS_MAGIC) {
+        return -1;
+    }
+    for (uint8_t index = 0; index < ND_IDIS_RELAY_COUNT; index++) {
+        snapshots[index] = record.snapshots[index];
+    }
     return 0;
 }

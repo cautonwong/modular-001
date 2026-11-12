@@ -98,6 +98,19 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
+    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_TARIFF)) {
+        if (attribute_id == 1) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2) {
+            /* Mask name of the active Register activation - Energy mask. */
+            const nd_register_activation_state_t *active =
+                &objects->activation.energy;
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, active->length);
+            nd_axdr_put_octets(out, active->mask, active->length);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
     } else {
         return ND_ERR_OBJECT_UNDEFINED;
     }

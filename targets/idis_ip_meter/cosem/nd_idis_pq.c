@@ -14,13 +14,16 @@ void nd_idis_pq_init(nd_pq_state_t *state, const nd_pq_config_t *config)
     nd_pq_init(state, config);
 }
 
-static uint16_t event_code(nd_event_kind_t kind)
+static uint16_t event_code(nd_event_kind_t kind, uint8_t phase)
 {
+    uint16_t offset = phase >= 1 && phase <= 3 ? (uint16_t)(phase - 1) : 0;
     switch (kind) {
     case ND_EVENT_VOLTAGE_SAG:
-        return 76;
+        return (uint16_t)(76 + offset); /* Undervoltage L1..L3 */
     case ND_EVENT_VOLTAGE_SWELL:
-        return 79;
+        return (uint16_t)(79 + offset); /* Overvoltage L1..L3 */
+    case ND_EVENT_VOLTAGE_MISSING:
+        return (uint16_t)(82 + offset); /* Missing voltage L1..L3 */
     case ND_EVENT_FREQUENCY_LOW:
         return 92;
     case ND_EVENT_FREQUENCY_HIGH:
@@ -53,11 +56,11 @@ int nd_idis_pq_on_second(nd_pq_state_t *state,
                           ND_MEASURE_PHASE_TOTAL, &frequency) != 0) {
         return -1;
     }
-    nd_event_record_t records[4];
+    nd_event_record_t records[5];
     uint8_t count = nd_pq_on_second(state, voltage, &frequency, now, records,
-                                    4);
+                                    5);
     for (uint8_t index = 0; index < count; index++) {
-        uint16_t code = event_code(records[index].kind);
+        uint16_t code = event_code(records[index].kind, records[index].source);
         if (code != 0) {
             (void)nd_idis_event_raise_kind(
                 events, records[index].kind, code, records[index].source,

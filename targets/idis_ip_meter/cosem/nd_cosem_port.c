@@ -9,6 +9,9 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_register_activation.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_function_control.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_push.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 
@@ -54,6 +57,15 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_SCRIPT_TABLE:
         return nd_ic_script_get(&objects->scripts, client_sap, ln,
                                 attribute_id, selector, out);
+    case ND_IC_REGISTER_ACTIVATION:
+        return nd_ic_register_activation_get(&objects->activation, client_sap,
+                                             ln, attribute_id, selector, out);
+    case ND_IC_FUNCTION_CONTROL:
+        return nd_ic_function_control_get(&objects->functions, client_sap, ln,
+                                          attribute_id, selector, out);
+    case ND_IC_PUSH_SETUP:
+        return nd_ic_push_get(&objects->push, client_sap, ln, attribute_id,
+                              selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -81,6 +93,14 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
     }
     if (class_id == ND_IC_DISCONNECT_CONTROL) {
         return nd_ic_disconnect_set(objects, client_sap, ln, attribute_id, in);
+    }
+    if (class_id == ND_IC_SCRIPT_TABLE) {
+        return nd_ic_script_set(&objects->scripts, client_sap, ln,
+                                attribute_id, in);
+    }
+    if (class_id == ND_IC_REGISTER_ACTIVATION) {
+        return nd_ic_register_activation_set(&objects->activation, client_sap,
+                                             ln, attribute_id, in);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
@@ -125,6 +145,14 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_REGISTER) {
         return nd_ic_register_action(&objects->reg, client_sap, ln, method_id,
                                      in, out);
+    }
+    if (class_id == ND_IC_FUNCTION_CONTROL) {
+        return nd_ic_function_control_action(&objects->functions, client_sap,
+                                             ln, method_id, in, out);
+    }
+    if (class_id == ND_IC_PUSH_SETUP) {
+        return nd_ic_push_action(&objects->push, client_sap, ln, method_id, in,
+                                 out);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

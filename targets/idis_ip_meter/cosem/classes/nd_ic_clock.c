@@ -11,7 +11,7 @@ typedef struct {
     nd_clock_config_t config;
     nd_datetime_t preset_time;
     uint16_t measuring_period;
-    uint16_t reserved;
+    uint16_t time_shift_limit;
 } nd_idis_clock_record_t;
 
 static void put_datetime(nd_axdr_writer_t *out, const nd_dlms_datetime_t *time)
@@ -378,6 +378,7 @@ int nd_idis_clock_save(const nd_idis_clock_state_t *state, nd_store_t *store,
         .config = state->config,
         .preset_time = state->preset_time,
         .measuring_period = state->measuring_period,
+        .time_shift_limit = state->time_shift_limit,
     };
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
@@ -397,5 +398,9 @@ int nd_idis_clock_load(nd_idis_clock_state_t *state, nd_store_t *store,
     state->config = record.config;
     state->preset_time = record.preset_time;
     state->measuring_period = record.measuring_period;
+    /* The field was reserved (always 0) before the shift limit was persisted;
+     * keep the default limit for records written by that build. */
+    state->time_shift_limit =
+        record.time_shift_limit != 0 ? record.time_shift_limit : 60;
     return 0;
 }

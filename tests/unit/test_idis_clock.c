@@ -127,6 +127,29 @@ static void test_clock_config_persists(void)
     TEST_ASSERT_EQUAL_UINT16(900, restored.measuring_period);
 }
 
+static void test_clock_shift_limit_persists(void)
+{
+    static uint8_t memory[256];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    objects.clock.time_shift_limit = 120;
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_clock_save(
+                                 &objects.clock, nd_byte_store_port(&store), 0));
+    nd_idis_clock_state_t restored = {0};
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_clock_load(
+                                 &restored, nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT16(120, restored.time_shift_limit);
+
+    /* Zero was the old reserved value; it keeps the default limit. */
+    objects.clock.time_shift_limit = 0;
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_clock_save(
+                                 &objects.clock, nd_byte_store_port(&store), 0));
+    nd_idis_clock_state_t legacy = {0};
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_clock_load(
+                                 &legacy, nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT16(60, legacy.time_shift_limit);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -134,5 +157,6 @@ int main(void)
     RUN_TEST(test_clock_adjust_methods);
     RUN_TEST(test_clock_preset_round_trip);
     RUN_TEST(test_clock_config_persists);
+    RUN_TEST(test_clock_shift_limit_persists);
     return UNITY_END();
 }

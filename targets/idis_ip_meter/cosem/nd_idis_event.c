@@ -64,6 +64,7 @@ nd_idis_event_category_for_kind(nd_event_kind_t kind)
         return ND_IDIS_EVENT_LOG_MBUS;
     case ND_EVENT_VOLTAGE_SAG:
     case ND_EVENT_VOLTAGE_SWELL:
+    case ND_EVENT_VOLTAGE_MISSING:
     case ND_EVENT_FREQUENCY_LOW:
     case ND_EVENT_FREQUENCY_HIGH:
     case ND_EVENT_VOLTAGE_UNBALANCE:

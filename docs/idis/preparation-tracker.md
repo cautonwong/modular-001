@@ -12,9 +12,9 @@
 | Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | partial；22 个 profile 的容量和 128 B slot 已进表，擦除/寿命未测 |
 | Q5 | 105 三相硬件和校准 | 硬件 | 板卡、采样前端、校准工装 | 105 目标可编译、可测 | blocked |
 | Q6 | Ethernet/G3/GPRS/M-Bus 模块和栈 | 硬件/平台 | 模块型号、驱动、协议栈许可 | 六个 target 的链路层选定 | blocked |
-| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；IC9 表和调度执行已实现，脚本表 SET 未做 |
+| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；IC9 表和调度执行已实现，脚本表 SET 写入 RAM 覆盖（未持久化） |
 | Q8 | C1 熔丝监督 IC21/IC5 冲突 | 产品/标准 | Hexing/IDIS 书面确认 | OBIS 和类归属唯一 | blocked |
-| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | partial；10 张表 67 条动作已编码，MDI/image 参数和 M-Bus profile control 表仍缺原文 |
+| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | partial；10 张表 67 条动作已编码，MDI 按 capture 方法执行；image 参数和 M-Bus profile control 表仍缺原文 |
 
 ## 2. 契约冻结
 
@@ -51,13 +51,13 @@
 | 内存测量 | `.bss/.data/stack/heap` 有基线 | open |
 | Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | IDIS host runner | `idis_host_runner --backup-files` 跑通 profile/event | done |
-| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC70 拉闸、IC20 日历、IC11 特殊日 | done，单元测试覆盖 |
-| Domain 逻辑 | 电能、需量、平均、事件映射、状态、日历、拉闸、时钟、PQ | done，含事件/电能/需量/最大需量/时钟/PQ/日历/拉闸持久化 |
+| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖 |
+| Domain 逻辑 | 电能、需量、平均、事件映射、状态、日历、拉闸、时钟、PQ（含失压） | done，含事件/电能/需量/最大需量/时钟/PQ/日历/拉闸/继电器持久化 |
 | IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |
 | 22 profile 配置表 | 22 个 profile 的 OBIS、捕获对象、容量、周期、flash 区域 | done，`nd_idis_profile_table.c`，单元测试覆盖全部捕获 |
 | 事件日志分流 | Standard/Fraud/Disconnector/M-Bus/PQ/Communication/Power failure 各写各的 profile | done，`nd_idis_event_bind_category_log` |
-| Script/Scheduler | IC9 属性 1/2 + execute，Activity Calendar 到脚本执行 | done，disconnector 链路端到端测试 |
-| 参数对象 | Clock time shift limit、PQ sag/swell/时间阈值可读写 | done，cut 阈值和频率/不平衡阈值仍无对象 |
+| Script/Scheduler | IC9 属性 1/2 + execute + SET，Activity Calendar 到脚本执行 | done，tariff/load/M-Bus/function control/push 目标可执行 |
+| 参数对象 | Clock time shift limit、PQ sag/swell/cut 阈值和独立时间阈值可读写 | done，频率/不平衡阈值仍走 target 配置（无标准对象） |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |

@@ -53,6 +53,12 @@ static uint8_t debounce(uint16_t *counter, uint8_t *active, uint16_t limit,
     return 0;
 }
 
+static uint16_t effective_time(uint16_t specific, uint16_t fallback)
+{
+    uint16_t value = specific != 0 ? specific : fallback;
+    return value == 0 ? 1 : value;
+}
+
 uint8_t nd_pq_on_second(nd_pq_state_t *state,
                         const nd_measurement_value_t voltage[3],
                         const nd_measurement_value_t *frequency,
@@ -62,9 +68,14 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
     if (state == NULL || voltage == NULL || now == NULL || events == NULL) {
         return 0;
     }
-    uint16_t debounce_time = state->config.debounce_seconds == 0
-                                 ? 1
-                                 : state->config.debounce_seconds;
+    uint16_t fallback = state->config.debounce_seconds;
+    uint16_t sag_time =
+        effective_time(state->config.sag_debounce_seconds, fallback);
+    uint16_t swell_time =
+        effective_time(state->config.swell_debounce_seconds, fallback);
+    uint16_t cut_time =
+        effective_time(state->config.cut_debounce_seconds, fallback);
+    uint16_t other_time = effective_time(0, fallback);
     uint8_t count = 0;
     int32_t min_voltage = voltage[0].value;
     int32_t max_voltage = voltage[0].value;
@@ -86,31 +97,37 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
     }
     uint8_t sag = state->config.voltage_sag > 0
         && min_voltage < state->config.voltage_sag;
-    if (debounce(&state->sag_count, &state->sag_active, debounce_time, sag)) {
+    if (debounce(&state->sag_count, &state->sag_active, sag_time, sag)) {
         count = emit(events, max_events, count, ND_EVENT_VOLTAGE_SAG, now,
-                     min_phase, min_voltage, debounce_time);
+                     min_phase, min_voltage, sag_time);
     }
     uint8_t swell = state->config.voltage_swell > 0
         && max_voltage > state->config.voltage_swell;
-    if (debounce(&state->swell_count, &state->swell_active, debounce_time,
+    if (debounce(&state->swell_count, &state->swell_active, swell_time,
                  swell)) {
         count = emit(events, max_events, count, ND_EVENT_VOLTAGE_SWELL, now,
-                     max_phase, max_voltage, debounce_time);
+                     max_phase, max_voltage, swell_time);
+    }
+    uint8_t cut = state->config.voltage_cut > 0
+        && min_voltage < state->config.voltage_cut;
+    if (debounce(&state->cut_count, &state->cut_active, cut_time, cut)) {
+        count = emit(events, max_events, count, ND_EVENT_VOLTAGE_MISSING, now,
+                     min_phase, min_voltage, cut_time);
     }
     if (frequency != NULL) {
         uint8_t low = state->config.frequency_min > 0
             && frequency->value < state->config.frequency_min;
         if (debounce(&state->frequency_low_count,
-                     &state->frequency_low_active, debounce_time, low)) {
+                     &state->frequency_low_active, other_time, low)) {
             count = emit(events, max_events, count, ND_EVENT_FREQUENCY_LOW, now,
-                         0, (int32_t)frequency->value, debounce_time);
+                         0, (int32_t)frequency->value, other_time);
         }
         uint8_t high = state->config.frequency_max > 0
             && frequency->value > state->config.frequency_max;
         if (debounce(&state->frequency_high_count,
-                     &state->frequency_high_active, debounce_time, high)) {
+                     &state->frequency_high_active, other_time, high)) {
             count = emit(events, max_events, count, ND_EVENT_FREQUENCY_HIGH,
-                         now, 0, (int32_t)frequency->value, debounce_time);
+                         now, 0, (int32_t)frequency->value, other_time);
         }
     }
     if (phases == 3 && state->config.unbalance_permille > 0) {
@@ -128,10 +145,10 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
         int32_t permille = average == 0 ? 0 : deviation * 1000 / average;
         uint8_t unbalance = permille > state->config.unbalance_permille;
         if (debounce(&state->unbalance_count, &state->unbalance_active,
-                     debounce_time, unbalance)) {
+                     other_time, unbalance)) {
             count = emit(events, max_events, count,
                          ND_EVENT_VOLTAGE_UNBALANCE, now, 0, permille,
-                         debounce_time);
+                         other_time);
         }
     }
     return count;

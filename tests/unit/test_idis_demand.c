@@ -88,6 +88,52 @@ static void test_demand_reset_and_next_period(void)
 }
 
 
+static void test_capture_updates_active_rate(void)
+{
+    uint8_t buffer[4];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 1);
+    nd_axdr_put_u8(&out, '3');
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, out.len);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16,
+                                            ND_IC_REGISTER_ACTIVATION,
+                                            &ND_OBIS_TARIFF_ACTIVE_MASK_1, 4,
+                                            &in));
+    objects.demand[0].current.current_value = 7;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER,
+                                               &ND_OBIS_DEMAND_ACTIVE_IMPORT, 2,
+                                               NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(7, objects.max_demand[0].value); /* total */
+    TEST_ASSERT_EQUAL_UINT32(7, objects.max_demand[3].value); /* rate 3 */
+    TEST_ASSERT_EQUAL_UINT32(0, objects.max_demand[1].value); /* rate 1 */
+}
+
+static void test_capture_updates_reactive_group(void)
+{
+    objects.demand[2].current = (nd_demand_snapshot_t){
+        .current_value = 11,
+        .period_seconds = 900,
+        .periods = 15,
+    };
+    objects.demand[2].history = (nd_demand_history_t){
+        .last_capture_time = {.year = 2026, .month = 11, .day = 11},
+        .period_start = {.year = 2026, .month = 11, .day = 11},
+    };
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER,
+                                               &ND_OBIS_DEMAND_REACTIVE_IMPORT,
+                                               2, NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(11, objects.max_demand[10].value); /* group 3 */
+    TEST_ASSERT_EQUAL_UINT32(0, objects.max_demand[0].value);
+}
+
 static void test_demand_state_persists(void)
 {
     static uint8_t memory[512];
@@ -108,6 +154,8 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_demand_attributes);
     RUN_TEST(test_demand_reset_and_next_period);
+    RUN_TEST(test_capture_updates_active_rate);
+    RUN_TEST(test_capture_updates_reactive_group);
     RUN_TEST(test_demand_state_persists);
     return UNITY_END();
 }

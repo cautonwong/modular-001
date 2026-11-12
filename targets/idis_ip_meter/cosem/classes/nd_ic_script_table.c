@@ -1,6 +1,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
@@ -11,17 +12,38 @@
     {2, cls, ln, member, len, {__VA_ARGS__}}
 #define A_EMPTY(service, cls, ln, member) {service, cls, ln, member, 0, {0}}
 
-/* Tariffication script table: all four scripts share the same action list. */
-static const nd_script_action_t tariff_actions[] = {
-    A_EMPTY(1, ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_1, 4),
-    A_EMPTY(1, ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_2, 4),
-    A_SET(ND_IC_DISCONNECT_CONTROL, ND_OBIS_LOAD_CONTROL_1, 3, 2, 0x16, 0x02),
+/* Tariffication script table: script N activates mask "N" on both register
+ * activation objects. The mask names are configuration data that the CTI can
+ * replace; they are kept one character long for the skeleton. */
+static const nd_script_action_t tariff_actions_1[] = {
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_1, 4, 3,
+          0x09, 0x01, '1'),
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_2, 4, 3,
+          0x09, 0x01, '1'),
+};
+static const nd_script_action_t tariff_actions_2[] = {
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_1, 4, 3,
+          0x09, 0x01, '2'),
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_2, 4, 3,
+          0x09, 0x01, '2'),
+};
+static const nd_script_action_t tariff_actions_3[] = {
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_1, 4, 3,
+          0x09, 0x01, '3'),
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_2, 4, 3,
+          0x09, 0x01, '3'),
+};
+static const nd_script_action_t tariff_actions_4[] = {
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_1, 4, 3,
+          0x09, 0x01, '4'),
+    A_SET(ND_IC_REGISTER_ACTIVATION, ND_OBIS_TARIFF_ACTIVE_MASK_2, 4, 3,
+          0x09, 0x01, '4'),
 };
 static const nd_script_t tariff_scripts[] = {
-    {1, 3, tariff_actions},
-    {2, 3, tariff_actions},
-    {3, 3, tariff_actions},
-    {4, 3, tariff_actions},
+    {1, 2, tariff_actions_1},
+    {2, 2, tariff_actions_2},
+    {3, 2, tariff_actions_3},
+    {4, 2, tariff_actions_4},
 };
 
 /* MDI reset / end of billing period. */
@@ -274,6 +296,10 @@ void nd_idis_script_init(nd_script_state_t *state)
     state->count = (uint8_t)(sizeof(predefined_tables)
                              / sizeof(predefined_tables[0]));
     state->port = NULL;
+    for (uint8_t index = 0; index < ND_SCRIPT_TABLE_MAX; index++) {
+        state->ram_valid[index] = 0;
+        state->ram_script_count[index] = 0;
+    }
 }
 
 void nd_idis_script_bind_port(nd_script_state_t *state,
@@ -284,15 +310,45 @@ void nd_idis_script_bind_port(nd_script_state_t *state,
     }
 }
 
-static const nd_script_table_t *find_table(const nd_script_state_t *state,
-                                           const nd_obis_t *ln)
+static int find_table_index(const nd_script_state_t *state,
+                            const nd_obis_t *ln)
 {
     for (uint8_t index = 0; state != NULL && index < state->count; index++) {
         if (nd_obis_eq(ln, &state->tables[index].ln)) {
-            return &state->tables[index];
+            return index;
         }
     }
-    return NULL;
+    return -1;
+}
+
+static uint8_t table_script_count(const nd_script_state_t *state,
+                                  uint8_t table)
+{
+    return state->ram_valid[table] ? state->ram_script_count[table]
+                                   : state->tables[table].script_count;
+}
+
+static uint16_t table_script_id(const nd_script_state_t *state, uint8_t table,
+                                uint8_t index)
+{
+    return state->ram_valid[table] ? state->ram_scripts[table][index].id
+                                   : state->tables[table].scripts[index].id;
+}
+
+static uint8_t table_script_actions(const nd_script_state_t *state,
+                                    uint8_t table, uint8_t index,
+                                    const nd_script_action_t **actions)
+{
+    if (state->ram_valid[table]) {
+        const nd_script_slot_t *slot = &state->ram_scripts[table][index];
+        *actions = slot->action_count > 0
+            ? &state->ram_actions[table][slot->first_action]
+            : NULL;
+        return slot->action_count;
+    }
+    const nd_script_t *script = &state->tables[table].scripts[index];
+    *actions = script->actions;
+    return script->action_count;
 }
 
 static void put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
@@ -312,7 +368,11 @@ int nd_ic_script_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (state == NULL || ln == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    const nd_script_table_t *table = find_table(state, ln);
+    const nd_script_table_t *table = NULL;
+    int table_index = find_table_index(state, ln);
+    if (table_index >= 0) {
+        table = &state->tables[table_index];
+    }
     if (table == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -324,19 +384,23 @@ int nd_ic_script_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (attribute_id != 2) {
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
-    nd_axdr_put_array_header(out, table->script_count);
-    for (uint8_t index = 0; index < table->script_count; index++) {
-        const nd_script_t *script = &table->scripts[index];
+    uint8_t script_count = table_script_count(state, (uint8_t)table_index);
+    nd_axdr_put_array_header(out, script_count);
+    for (uint8_t index = 0; index < script_count; index++) {
+        const nd_script_action_t *actions = NULL;
+        uint8_t action_count = table_script_actions(
+            state, (uint8_t)table_index, index, &actions);
         nd_axdr_put_structure_header(out, 2);
         nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-        nd_axdr_put_u16(out, script->id);
-        nd_axdr_put_array_header(out, script->action_count);
-        for (uint8_t action = 0; action < script->action_count; action++) {
-            const nd_script_action_t *item = &script->actions[action];
+        nd_axdr_put_u16(out, table_script_id(state, (uint8_t)table_index,
+                                             index));
+        nd_axdr_put_array_header(out, action_count);
+        for (uint8_t action = 0; action < action_count; action++) {
+            const nd_script_action_t *item = &actions[action];
             nd_axdr_put_structure_header(out, 5);
             nd_axdr_put_tag(out, ND_AXDR_ENUM);
             nd_axdr_put_u8(out, item->service_id);
-            nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+            nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
             nd_axdr_put_u16(out, item->class_id);
             put_logical_name(out, &item->ln);
             nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
@@ -371,6 +435,173 @@ static int read_script_id(nd_axdr_reader_t *in, uint16_t *id)
     return nd_axdr_reader_ok(in) ? 0 : -1;
 }
 
+static int read_index_value(nd_axdr_reader_t *in, uint32_t *value)
+{
+    uint8_t tag = nd_axdr_get_tag(in);
+    if (tag == ND_AXDR_UNSIGNED) {
+        *value = nd_axdr_get_u8(in);
+    } else if (tag == ND_AXDR_LONG_UNSIGNED) {
+        *value = nd_axdr_get_u16(in);
+    } else if (tag == ND_AXDR_DOUBLE_LONG_UNSIGNED) {
+        *value = nd_axdr_get_u32(in);
+    } else {
+        return -1;
+    }
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
+static int parse_action(nd_axdr_reader_t *in, nd_script_action_t *out)
+{
+    if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+        || nd_axdr_get_length(in) != 5) {
+        return -1;
+    }
+    if (nd_axdr_get_tag(in) != ND_AXDR_ENUM) {
+        return -1;
+    }
+    uint8_t service = nd_axdr_get_u8(in);
+    if (service < 1 || service > 2) {
+        return -1;
+    }
+    uint32_t class_id = 0;
+    if (read_index_value(in, &class_id) != 0 || class_id > 0xFFFF) {
+        return -1;
+    }
+    if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING
+        || nd_axdr_get_length(in) != 6) {
+        return -1;
+    }
+    uint8_t ln[6];
+    nd_axdr_get_octets(in, ln, sizeof(ln));
+    uint32_t member = 0;
+    if (read_index_value(in, &member) != 0 || member < 1 || member > 0xFF) {
+        return -1;
+    }
+    uint8_t tag = nd_axdr_get_tag(in);
+    uint8_t param[ND_SCRIPT_PARAM_MAX];
+    uint8_t param_len = 0;
+    if (tag == ND_AXDR_OCTET_STRING) {
+        uint16_t length = nd_axdr_get_length(in);
+        if (length > ND_SCRIPT_PARAM_MAX) {
+            return -1;
+        }
+        nd_axdr_get_octets(in, param, length);
+        if (!nd_axdr_reader_ok(in)) {
+            return -1;
+        }
+        if (length > 0) {
+            nd_axdr_reader_t check;
+            nd_axdr_reader_init(&check, param, length);
+            if (nd_axdr_skip_value(&check) != 0
+                || nd_axdr_remaining(&check) != 0) {
+                return -1;
+            }
+        }
+        param_len = (uint8_t)length;
+    } else if (tag != ND_AXDR_NULL) {
+        return -1;
+    }
+    if (!nd_axdr_reader_ok(in)) {
+        return -1;
+    }
+    if (out != NULL) {
+        out->service_id = service;
+        out->class_id = (uint16_t)class_id;
+        memcpy(&out->ln, ln, sizeof(ln));
+        out->member = (uint8_t)member;
+        out->param_len = param_len;
+        memcpy(out->param, param, param_len);
+    }
+    return 0;
+}
+
+/*
+ * Parses a scripts array in the same shape attribute 2 is read with. With
+ * store == 0 it only validates, so a rejected SET leaves the old table intact.
+ */
+static int parse_scripts(nd_axdr_reader_t *in, nd_script_state_t *state,
+                         uint8_t table, int store)
+{
+    if (nd_axdr_get_tag(in) != ND_AXDR_ARRAY) {
+        return -1;
+    }
+    uint16_t count = nd_axdr_get_length(in);
+    if (count > ND_SCRIPT_RAM_SCRIPTS) {
+        return -1;
+    }
+    uint16_t ids[ND_SCRIPT_RAM_SCRIPTS];
+    uint8_t actions_used = 0;
+    for (uint16_t index = 0; index < count; index++) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+            || nd_axdr_get_length(in) != 2
+            || nd_axdr_get_tag(in) != ND_AXDR_LONG_UNSIGNED) {
+            return -1;
+        }
+        uint16_t id = nd_axdr_get_u16(in);
+        for (uint16_t previous = 0; previous < index; previous++) {
+            if (ids[previous] == id) {
+                return -1;
+            }
+        }
+        ids[index] = id;
+        if (nd_axdr_get_tag(in) != ND_AXDR_ARRAY) {
+            return -1;
+        }
+        uint16_t actions = nd_axdr_get_length(in);
+        if (actions > ND_SCRIPT_RAM_ACTIONS - actions_used) {
+            return -1;
+        }
+        for (uint16_t action = 0; action < actions; action++) {
+            nd_script_action_t *slot =
+                store ? &state->ram_actions[table][actions_used + action]
+                      : NULL;
+            if (parse_action(in, slot) != 0) {
+                return -1;
+            }
+        }
+        if (store) {
+            state->ram_scripts[table][index] = (nd_script_slot_t){
+                .id = id,
+                .action_count = (uint8_t)actions,
+                .first_action = actions_used,
+            };
+        }
+        actions_used = (uint8_t)(actions_used + actions);
+    }
+    if (!nd_axdr_reader_ok(in) || nd_axdr_remaining(in) != 0) {
+        return -1;
+    }
+    if (store) {
+        state->ram_script_count[table] = (uint8_t)count;
+        state->ram_valid[table] = 1;
+    }
+    return 0;
+}
+
+int nd_ic_script_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                     uint8_t attribute_id, nd_axdr_reader_t *in)
+{
+    nd_script_state_t *state = ctx;
+    (void)client_sap;
+    if (state == NULL || ln == NULL || in == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (attribute_id != 2) {
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    int table = find_table_index(state, ln);
+    if (table < 0) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    nd_axdr_reader_t check = *in;
+    if (parse_scripts(&check, NULL, 0, 0) != 0) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    return parse_scripts(in, state, (uint8_t)table, 1) == 0
+               ? ND_OK
+               : ND_ERR_TYPE_MISMATCH;
+}
+
 int nd_idis_script_execute(const nd_script_state_t *state,
                            const nd_cosem_port_t *port, uint8_t client_sap,
                            const nd_obis_t *table_ln, uint16_t script_id)
@@ -379,17 +610,20 @@ int nd_idis_script_execute(const nd_script_state_t *state,
         || (port->set == NULL && port->action == NULL)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    const nd_script_table_t *table = find_table(state, table_ln);
-    if (table == NULL) {
+    int table = find_table_index(state, table_ln);
+    if (table < 0) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    for (uint8_t index = 0; index < table->script_count; index++) {
-        const nd_script_t *script = &table->scripts[index];
-        if (script->id != script_id) {
+    uint8_t script_count = table_script_count(state, (uint8_t)table);
+    for (uint8_t index = 0; index < script_count; index++) {
+        if (table_script_id(state, (uint8_t)table, index) != script_id) {
             continue;
         }
-        for (uint8_t action = 0; action < script->action_count; action++) {
-            const nd_script_action_t *item = &script->actions[action];
+        const nd_script_action_t *actions = NULL;
+        uint8_t action_count = table_script_actions(
+            state, (uint8_t)table, index, &actions);
+        for (uint8_t action = 0; action < action_count; action++) {
+            const nd_script_action_t *item = &actions[action];
             nd_axdr_reader_t reader;
             nd_axdr_reader_init(&reader, item->param, item->param_len);
             uint8_t scratch[16];
