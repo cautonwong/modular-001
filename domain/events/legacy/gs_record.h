@@ -13,6 +13,11 @@ struct tm;
 
 #define SINGLE_CAPTURE_MAXLEN 200
 
+/* These records cross module boundaries. Pin their layout so an include-order
+ * pack pragma cannot change what one translation unit writes and another
+ * reads. */
+#pragma pack(push, 8)
+
 struct record_storage_id_info_t
 {
     uint32_t save_index;    // 记录存储地址
@@ -156,4 +161,5 @@ extern int after_Time_set_hook(struct instance_t* instance);
 extern int set_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t value, uint8_t mode);
 extern void EventOut_698_check(struct instance_t* instance);
 extern int save_RtcBat_work_time(struct instance_t* instance);
+#pragma pack(pop)
 #endif //__GS_RECORD_H__

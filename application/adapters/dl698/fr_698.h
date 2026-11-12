@@ -216,7 +216,7 @@ enum sa_type_e
 #define WILDCARD_MILLISECOND        0x80
 #define WILDCARD_ALL                0xFF
 
-#pragma pack(1)
+#pragma pack(push, 1)
 struct oad_t
 {
     union
@@ -267,7 +267,6 @@ struct para_698_tag_t
 };
 
 
-#pragma pack(1)
 struct connect_request_t
 {
     uint16_t pro_ver;
@@ -477,4 +476,5 @@ int check_oad(uint32_t oad);
 int fr_rx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
+#pragma pack(pop)
 #endif //__FR_698_H__

@@ -11,7 +11,7 @@
 #define CIRCULAR_OFFSET_TIME    0x06
 
 //单一设备的块链表
-#pragma pack(4)
+#pragma pack(push, 4)
 struct resource_block_t
 {
     uint8_t name;
@@ -27,7 +27,6 @@ struct resource_block_t
 
 //设备的链表(这里把RAM也看成一个块设备来处理)
 struct dev_info_t;
-#pragma pack(4)
 struct block_device_t
 {
     uint8_t device_name;
@@ -59,7 +58,7 @@ struct circular_info_t
     uint16_t curr_num;                        //已经读了多少条
     uint16_t valid_num;                       //符合的条数
 };
-#pragma pack()
+#pragma pack(pop)
 
 struct instance_t* create_instance(uint8_t device_name, uint32_t first_addr, uint32_t size, uint32_t resource_blok_size, uint8_t resource_block_name);
 

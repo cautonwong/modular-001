@@ -38,6 +38,7 @@ struct demand_info_t
     uint8_t   pre_fee;      //上一个费率
 };
 
+#pragma pack(push, 8)
 struct mbase_control_block_t
 {
     //上电需要发起IO请求的参数区  运行期不更改   //带备份校验
@@ -372,5 +373,6 @@ struct mbase_control_block_t
     os_fields
 
 };
+#pragma pack(pop)
 
 #endif
