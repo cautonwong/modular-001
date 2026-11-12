@@ -332,6 +332,7 @@ AXDR_NULL = 0x00
 AXDR_ARRAY = 0x01
 AXDR_STRUCTURE = 0x02
 AXDR_BOOL = 0x03
+AXDR_BIT_STRING = 0x04
 AXDR_DOUBLE_LONG = 0x05
 AXDR_DOUBLE_LONG_UNSIGNED = 0x06
 AXDR_OCTET_STRING = 0x09
@@ -624,6 +625,8 @@ class AxdrValue:
             return None
         if self.tag == AXDR_BOOL:
             return self.payload != b"\x00"
+        if self.tag == AXDR_BIT_STRING:
+            return self.payload
         if self.tag in (AXDR_DATE_TIME, AXDR_DATE, AXDR_TIME, AXDR_DATE_TIME_S):
             return self.payload
         if self.tag in _AXDR_SIGNED:
@@ -730,6 +733,18 @@ def _decode_one(data: bytes, depth: int) -> tuple[AxdrValue, int]:
         if len(data) < 2:
             raise FrameError("A-XDR bool is missing its byte")
         return AxdrValue(tag, data[1:2]), 2
+    if tag == AXDR_BIT_STRING:
+        if len(data) < 2:
+            raise FrameError("A-XDR bit-string is missing its bit count")
+        bits = data[1]
+        payload_len = (bits + 7) // 8
+        width = 2 + payload_len
+        if len(data) < width:
+            raise FrameError(
+                f"A-XDR bit-string declares {bits} bits, only "
+                f"{len(data) - 2} payload bytes available: {data.hex()}"
+            )
+        return AxdrValue(tag, data[2:width]), width
     if tag in _AXDR_FIXED:
         width = 1 + _AXDR_FIXED[tag]
         if len(data) < width:
