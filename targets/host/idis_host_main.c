@@ -38,6 +38,7 @@
 #define EEPROM_MONITOR 40960u
 #define EEPROM_LIMITER 42496u
 #define EEPROM_IMAGE 43008u
+#define EEPROM_SETUP 45056u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -476,6 +477,16 @@ int main(int argc, char **argv)
     nd_idis_monitors_init(&objects.monitors);
     nd_idis_limiter_init(&objects.limiter);
     nd_idis_image_init(&objects.image);
+    nd_idis_setup_init(&objects.setup);
+    nd_idis_association_init(&objects.association);
+    for (uint8_t index = 0; index < 3; index++) {
+        snprintf((char *)objects.firmware_id[index],
+                 sizeof(objects.firmware_id[index]), "FW-%u.0.0", index + 1);
+        objects.firmware_id_len[index] = 8;
+        snprintf((char *)objects.firmware_sig[index],
+                 sizeof(objects.firmware_sig[index]), "SIG-%u", index + 1);
+        objects.firmware_sig_len[index] = 5;
+    }
     nd_idis_script_init(&objects.scripts);
     nd_idis_script_bind_port(&objects.scripts, &port);
     nd_idis_script_bind_store(&objects.scripts, nd_file_store_port(&eeprom),
@@ -493,6 +504,8 @@ int main(int argc, char **argv)
                              EEPROM_IMAGE);
     nd_idis_image_bind_store(&objects.image, nd_file_store_port(&flash),
                              1048576u);
+    (void)nd_idis_setup_load(&objects.setup, nd_file_store_port(&eeprom),
+                             EEPROM_SETUP);
     /* Install one script override on first boot; later runs load it. */
     if (host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT) != 1) {
         (void)host_install_script_override(&objects);
@@ -779,7 +792,9 @@ int main(int argc, char **argv)
                                 nd_file_store_port(&eeprom),
                                 EEPROM_LIMITER) != 0
         || nd_idis_image_save(&objects.image, nd_file_store_port(&eeprom),
-                              EEPROM_IMAGE) != 0) {
+                              EEPROM_IMAGE) != 0
+        || nd_idis_setup_save(&objects.setup, nd_file_store_port(&eeprom),
+                              EEPROM_SETUP) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }

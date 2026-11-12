@@ -259,3 +259,16 @@ static inline int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)
 }
 
 #endif
+
+/* Association, SAP and security setup objects. */
+static const nd_obis_t ND_OBIS_ASSOCIATION = {0, 0, 40, 0, 0, 255};
+static const nd_obis_t ND_OBIS_SAP_ASSIGNMENT = {0, 0, 41, 0, 0, 255};
+static const nd_obis_t ND_OBIS_SECURITY_SETUP = {0, 0, 43, 0, 0, 255};
+static const nd_obis_t ND_OBIS_SECURITY_SETUP_CONSUMER = {0, 0, 43, 0, 1, 255};
+static const nd_obis_t ND_OBIS_SECURITY_FC_UNICAST = {0, 0, 43, 1, 0, 255};
+static const nd_obis_t ND_OBIS_SECURITY_FC_BROADCAST = {0, 0, 43, 1, 1, 255};
+
+static const nd_obis_t ND_OBIS_FIRMWARE_IDS[3] = {
+    {1, 0, 0, 2, 0, 255}, {1, 1, 0, 2, 0, 255}, {1, 2, 0, 2, 0, 255}};
+static const nd_obis_t ND_OBIS_FIRMWARE_SIGNATURES[3] = {
+    {1, 0, 0, 2, 8, 255}, {1, 1, 0, 2, 8, 255}, {1, 2, 0, 2, 8, 255}};

@@ -19,6 +19,8 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register_monitor.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_limiter.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_setup.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_association.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
@@ -130,6 +132,29 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_IMAGE_TRANSFER:
         return nd_ic_image_get(&objects->image, client_sap, ln, attribute_id,
                                selector, out);
+    case ND_IC_ASSOCIATION_LN:
+    case ND_IC_SAP_ASSIGNMENT:
+    case ND_IC_SECURITY_SETUP:
+        return nd_ic_association_get(&objects->association, client_sap, ln,
+                                     attribute_id, selector, out);
+    case ND_IC_IEC_LOCAL_PORT:
+    case ND_IC_IEC_HDLC_SETUP:
+    case ND_IC_MODEM_CONFIG:
+    case ND_IC_AUTO_ANSWER:
+    case ND_IC_AUTO_CONNECT:
+    case ND_IC_TCP_UDP_SETUP:
+    case ND_IC_IPV4_SETUP:
+    case ND_IC_MAC_SETUP:
+    case ND_IC_PPP_SETUP:
+    case ND_IC_GPRS_SETUP:
+    case ND_IC_GSM_DIAGNOSTIC:
+    case ND_IC_IPV6_SETUP:
+    case ND_IC_G3_MAC_COUNTERS:
+    case ND_IC_G3_MAC_SETUP:
+    case ND_IC_G3_ADP_SETUP:
+    case ND_IC_NTP_SETUP:
+        return nd_ic_setup_get(&objects->setup, client_sap, ln, attribute_id,
+                               selector, out);
     default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -193,6 +218,23 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_LIMITER) {
         return nd_ic_limiter_set(&objects->limiter, client_sap, ln,
                                  attribute_id, in);
+    }
+    if (class_id == ND_IC_ASSOCIATION_LN || class_id == ND_IC_SAP_ASSIGNMENT
+        || class_id == ND_IC_SECURITY_SETUP) {
+        return nd_ic_association_set(&objects->association, client_sap, ln,
+                                     attribute_id, in);
+    }
+    if (class_id == ND_IC_IEC_LOCAL_PORT || class_id == ND_IC_IEC_HDLC_SETUP
+        || class_id == ND_IC_MODEM_CONFIG || class_id == ND_IC_AUTO_ANSWER
+        || class_id == ND_IC_AUTO_CONNECT || class_id == ND_IC_TCP_UDP_SETUP
+        || class_id == ND_IC_IPV4_SETUP || class_id == ND_IC_MAC_SETUP
+        || class_id == ND_IC_PPP_SETUP || class_id == ND_IC_GPRS_SETUP
+        || class_id == ND_IC_GSM_DIAGNOSTIC || class_id == ND_IC_IPV6_SETUP
+        || class_id == ND_IC_G3_MAC_COUNTERS
+        || class_id == ND_IC_G3_MAC_SETUP || class_id == ND_IC_G3_ADP_SETUP
+        || class_id == ND_IC_NTP_SETUP) {
+        return nd_ic_setup_set(&objects->setup, client_sap, ln, attribute_id,
+                               in);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
@@ -276,6 +318,23 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_MBUS_CLIENT) {
         return nd_ic_mbus_client_action(&objects->mbus, client_sap, ln,
                                         method_id, in, out);
+    }
+    if (class_id == ND_IC_ASSOCIATION_LN || class_id == ND_IC_SAP_ASSIGNMENT
+        || class_id == ND_IC_SECURITY_SETUP) {
+        return nd_ic_association_action(&objects->association, client_sap, ln,
+                                        method_id, in, out);
+    }
+    if (class_id == ND_IC_IEC_LOCAL_PORT || class_id == ND_IC_IEC_HDLC_SETUP
+        || class_id == ND_IC_MODEM_CONFIG || class_id == ND_IC_AUTO_ANSWER
+        || class_id == ND_IC_AUTO_CONNECT || class_id == ND_IC_TCP_UDP_SETUP
+        || class_id == ND_IC_IPV4_SETUP || class_id == ND_IC_MAC_SETUP
+        || class_id == ND_IC_PPP_SETUP || class_id == ND_IC_GPRS_SETUP
+        || class_id == ND_IC_GSM_DIAGNOSTIC || class_id == ND_IC_IPV6_SETUP
+        || class_id == ND_IC_G3_MAC_COUNTERS
+        || class_id == ND_IC_G3_MAC_SETUP || class_id == ND_IC_G3_ADP_SETUP
+        || class_id == ND_IC_NTP_SETUP) {
+        return nd_ic_setup_action(&objects->setup, client_sap, ln, method_id,
+                                  in, out);
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }

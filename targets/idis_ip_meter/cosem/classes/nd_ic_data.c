@@ -138,6 +138,44 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (objects == NULL || ln == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    for (uint8_t index = 0; index < 2; index++) {
+        const nd_obis_t *counter = index == 0 ? &ND_OBIS_SECURITY_FC_UNICAST
+                                              : &ND_OBIS_SECURITY_FC_BROADCAST;
+        if (nd_obis_eq(ln, counter)) {
+            if (attribute_id == 1) {
+                put_logical_name(out, ln);
+            } else if (attribute_id == 2) {
+                nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+                nd_axdr_put_u32(out, objects->security_fc_rx[index]);
+            } else {
+                return ND_ERR_ATTRIBUTE_UNDEFINED;
+            }
+            return nd_axdr_writer_ok(out) ? ND_OK
+                                          : ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+    }
+    for (uint8_t index = 0; index < 3; index++) {
+        int is_id = nd_obis_eq(ln, &ND_OBIS_FIRMWARE_IDS[index]);
+        int is_sig = nd_obis_eq(ln, &ND_OBIS_FIRMWARE_SIGNATURES[index]);
+        if (!is_id && !is_sig) {
+            continue;
+        }
+        if (attribute_id == 1) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2) {
+            const uint8_t *data = is_id ? objects->firmware_id[index]
+                                        : objects->firmware_sig[index];
+            uint8_t length = is_id ? objects->firmware_id_len[index]
+                                   : objects->firmware_sig_len[index];
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, length);
+            nd_axdr_put_octets(out, data, length);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+        return nd_axdr_writer_ok(out) ? ND_OK
+                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
     nd_idis_event_state_t *state = &objects->event;
     nd_idis_profile_state_t *profile = status_profile(objects, ln);
     nd_idis_event_log_category_t category;

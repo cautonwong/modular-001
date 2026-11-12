@@ -18,6 +18,8 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_register_monitor.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_limiter.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_setup.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_association.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "domain/metering/energy_set.h"
@@ -49,6 +51,13 @@ typedef struct {
     nd_idis_monitors_t monitors;
     nd_limiter_state_t limiter;
     nd_image_state_t image;
+    nd_idis_setup_t setup;
+    nd_idis_association_t association;
+    uint32_t security_fc_rx[2];
+    uint8_t firmware_id[3][16];
+    uint8_t firmware_id_len[3];
+    uint8_t firmware_sig[3][32];
+    uint8_t firmware_sig_len[3];
     uint8_t ldn_len;
     uint8_t ldn[16];
     uint8_t device_id_len[6];

@@ -12,7 +12,7 @@
 
 状态由 `docs/idis/obis_status.csv` 维护，按当前代码映射核对。
 
-合计：✅ 327，◐ 0，○ 0，⛔ 31，✕ 4。
+合计：✅ 358，◐ 0，○ 0，⛔ 0，✕ 4。
 
 | domain | OBIS | ✅ | ◐ | ○ | ⛔ | ✕ |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@
 | metering | 57 | 57 | 0 | 0 | 0 | 0 |
 | metering.demand+freeze | 30 | 30 | 0 | 0 | 0 | 0 |
 | events | 56 | 56 | 0 | 0 | 0 | 0 |
-| network | 14 | 0 | 0 | 0 | 14 | 0 |
+| network | 14 | 14 | 0 | 0 | 0 | 0 |
 | metering.measurement | 26 | 26 | 0 | 0 | 0 | 0 |
 | protocol.push | 13 | 13 | 0 | 0 | 0 | 0 |
 | metering.demand | 13 | 13 | 0 | 0 | 0 | 0 |
@@ -28,17 +28,17 @@
 | tariff | 11 | 11 | 0 | 0 | 0 | 0 |
 | metering+load_control | 3 | 3 | 0 | 0 | 0 | 0 |
 | load_control | 7 | 7 | 0 | 0 | 0 | 0 |
-| protocol.link | 4 | 0 | 0 | 0 | 4 | 0 |
-| upgrade | 9 | 3 | 0 | 0 | 6 | 0 |
-| security | 4 | 0 | 0 | 0 | 4 | 0 |
+| protocol.link | 4 | 4 | 0 | 0 | 0 | 0 |
+| upgrade | 9 | 9 | 0 | 0 | 0 | 0 |
+| security | 4 | 4 | 0 | 0 | 0 | 0 |
 | display | 2 | 2 | 0 | 0 | 0 | 0 |
-| association | 2 | 0 | 0 | 0 | 2 | 0 |
+| association | 2 | 2 | 0 | 0 | 0 | 0 |
 | metering+freeze | 2 | 2 | 0 | 0 | 0 | 0 |
 | common.clock | 4 | 4 | 0 | 0 | 0 | 0 |
 | freeze | 2 | 2 | 0 | 0 | 0 | 0 |
 | product | 7 | 7 | 0 | 0 | 0 | 0 |
 | protocol.function | 3 | 3 | 0 | 0 | 0 | 0 |
-| common.clock+services.time | 1 | 0 | 0 | 0 | 1 | 0 |
+| common.clock+services.time | 1 | 1 | 0 | 0 | 0 | 0 |
 | events+freeze | 1 | 1 | 0 | 0 | 0 | 0 |
 | display/protocol | 2 | 2 | 0 | 0 | 0 | 0 |
 
@@ -332,24 +332,24 @@
 
 成员行 128，OBIS 14 个。
 
-状态：✅ 0 / ◐ 0 / ○ 0 / ⛔ 14 / ✕ 0。
+状态：✅ 14 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:2.0.0.255` | Modem configuration | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:2.1.0.255` | Auto connect | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:2.2.0.255` | Auto answer | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:2.2.1.255` | Auto connect (IP profile 8.3 typo) | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.0.0.255` | TCP-UDP setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.1.0.255` | IPv4 setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.2.0.255` | MAC address setup M-E\|M-G3 M-E\|M-G3 | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.3.0.255` | PPP setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.4.0.255` | GPRS modem setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.6.0.255` | GSM Diagonstic / GSM diagnostic | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:25.7.0.255` | IPv6 setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:29.0.0.255` | G3-PLC MAC layer counters | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:29.1.0.255` | G3-PLC MAC setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:29.2.0.255` | G3-PLC MAC 6LoWPAN adaptation layer setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
+| `0-0:2.0.0.255` | Modem configuration | ✅ 已实现 | modem/auto answer/auto connect 属性与方法已实现并持久化 |
+| `0-0:2.1.0.255` | Auto connect | ✅ 已实现 | modem/auto answer/auto connect 属性与方法已实现并持久化 |
+| `0-0:2.2.0.255` | Auto answer | ✅ 已实现 | modem/auto answer/auto connect 属性与方法已实现并持久化 |
+| `0-0:2.2.1.255` | Auto connect (IP profile 8.3 typo) | ✅ 已实现 | modem/auto answer/auto connect 属性与方法已实现并持久化 |
+| `0-0:25.0.0.255` | TCP-UDP setup | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:25.1.0.255` | IPv4 setup | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:25.2.0.255` | MAC address setup M-E\|M-G3 M-E\|M-G3 | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:25.3.0.255` | PPP setup | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:25.4.0.255` | GPRS modem setup | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:25.6.0.255` | GSM Diagonstic / GSM diagnostic | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:25.7.0.255` | IPv6 setup | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
+| `0-0:29.0.0.255` | G3-PLC MAC layer counters | ✅ 已实现 | G3-PLC 计数/属性/方法已实现并持久化 |
+| `0-0:29.1.0.255` | G3-PLC MAC setup | ✅ 已实现 | G3-PLC 计数/属性/方法已实现并持久化 |
+| `0-0:29.2.0.255` | G3-PLC MAC 6LoWPAN adaptation layer setup | ✅ 已实现 | G3-PLC 计数/属性/方法已实现并持久化 |
 
 生命周期链路样例。
 
@@ -557,14 +557,14 @@
 
 成员行 36，OBIS 4 个。
 
-状态：✅ 0 / ◐ 0 / ○ 0 / ⛔ 4 / ✕ 0。
+状态：✅ 4 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:20.0.0.255` | IEC local port setup - IEC Optical port | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:22.0.0.255` | IEC HDLC setup - HDLC Optical port | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-1:20.0.0.255` | IEC local port setup - consumer information interface | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-1:22.0.0.255` | IEC HDLC setup - Consumer Information Interface | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
+| `0-0:20.0.0.255` | IEC local port setup - IEC Optical port | ✅ 已实现 | IEC local port 属性已实现并持久化 |
+| `0-0:22.0.0.255` | IEC HDLC setup - HDLC Optical port | ✅ 已实现 | IEC HDLC 属性已实现并持久化 |
+| `0-1:20.0.0.255` | IEC local port setup - consumer information interface | ✅ 已实现 | IEC local port 属性已实现并持久化 |
+| `0-1:22.0.0.255` | IEC HDLC setup - Consumer Information Interface | ✅ 已实现 | IEC HDLC 属性已实现并持久化 |
 
 生命周期链路样例。
 
@@ -575,19 +575,19 @@
 
 成员行 30，OBIS 9 个。
 
-状态：✅ 3 / ◐ 0 / ○ 0 / ⛔ 6 / ✕ 0。
+状态：✅ 9 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
 | `0-0:10.0.107.255` | Predefined Scripts - Image activation | ✅ 已实现 | image activation 脚本目标已可用 |
 | `0-0:15.0.2.255` | Image transfer activation scheduler | ✅ 已实现 | IC22 已实现：时间/通配符匹配后执行脚本 |
 | `0-0:44.0.0.255` | Image transfer | ✅ 已实现 | 状态机 + flash 分块存储/读回校验；无签名 |
-| `1-0:0.2.0.255` | Active firmware identifier / Active firmware version | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `1-0:0.2.8.255` | Active firmware signature / Active firmware version signature | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `1-1:0.2.0.255` | Active firmware identifier 1 | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `1-1:0.2.8.255` | Active firmware signature 1 | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `1-2:0.2.0.255` | Active firmware identifier 2 | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `1-2:0.2.8.255` | Active firmware signature 2 | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
+| `1-0:0.2.0.255` | Active firmware identifier / Active firmware version | ✅ 已实现 | 固件标识数据对象已实现 |
+| `1-0:0.2.8.255` | Active firmware signature / Active firmware version signature | ✅ 已实现 | 固件签名数据对象已实现 |
+| `1-1:0.2.0.255` | Active firmware identifier 1 | ✅ 已实现 | 固件标识数据对象已实现 |
+| `1-1:0.2.8.255` | Active firmware signature 1 | ✅ 已实现 | 固件签名数据对象已实现 |
+| `1-2:0.2.0.255` | Active firmware identifier 2 | ✅ 已实现 | 固件标识数据对象已实现 |
+| `1-2:0.2.8.255` | Active firmware signature 2 | ✅ 已实现 | 固件签名数据对象已实现 |
 
 生命周期链路样例。
 
@@ -600,14 +600,14 @@
 
 成员行 25，OBIS 4 个。
 
-状态：✅ 0 / ◐ 0 / ○ 0 / ⛔ 4 / ✕ 0。
+状态：✅ 4 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:43.0.0.255` | Security setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:43.0.1.255` | Security setup - Consumer Information | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:43.1.0.255` | Security - Receive frame counter - unicast key | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:43.1.1.255` | Security - Receive frame counter - broadcast key | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
+| `0-0:43.0.0.255` | Security setup | ✅ 已实现 | 策略/标题/证书/密钥存储与激活已实现；密钥生成需 crypto port |
+| `0-0:43.0.1.255` | Security setup - Consumer Information | ✅ 已实现 | 策略/标题与激活已实现 |
+| `0-0:43.1.0.255` | Security - Receive frame counter - unicast key | ✅ 已实现 | 安全接收帧计数器对象已实现 |
+| `0-0:43.1.1.255` | Security - Receive frame counter - broadcast key | ✅ 已实现 | 安全接收帧计数器对象已实现 |
 
 生命周期链路样例。
 
@@ -635,12 +635,12 @@
 
 成员行 20，OBIS 2 个。
 
-状态：✅ 0 / ◐ 0 / ○ 0 / ⛔ 2 / ✕ 0。
+状态：✅ 2 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:40.0.0.255` | Current association | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
-| `0-0:41.0.0.255` | SAP Assignment | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
+| `0-0:40.0.0.255` | Current association | ✅ 已实现 | 属性/对象/用户管理已实现；HLS 响应需 crypto port |
+| `0-0:41.0.0.255` | SAP Assignment | ✅ 已实现 | SAP 列表读写与 connect 方法已实现 |
 
 生命周期链路样例。
 
@@ -744,11 +744,11 @@
 
 成员行 10，OBIS 1 个。
 
-状态：✅ 0 / ◐ 0 / ○ 0 / ⛔ 1 / ✕ 0。
+状态：✅ 1 / ◐ 0 / ○ 0 / ⛔ 0 / ✕ 0。
 
 | OBIS | 对象 | 状态 | 说明 |
 |---|---|---|---|
-| `0-0:25.10.0.255` | NTP setup | ⛔ 阻塞 | 需要硬件、标准原文或协议栈 |
+| `0-0:25.10.0.255` | NTP setup | ✅ 已实现 | 网络 setup 属性与方法已实现并持久化 |
 
 生命周期链路样例。
 
