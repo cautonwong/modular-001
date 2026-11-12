@@ -9,12 +9,11 @@ void nd_idis_scheduler_init(nd_idis_scheduler_state_t *state)
     }
 }
 
-int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
-                                const nd_idis_calendar_state_t *calendar,
-                                const nd_script_state_t *scripts,
-                                const nd_cosem_port_t *port,
-                                uint8_t client_sap,
-                                const nd_datetime_t *now)
+static int scheduler_one(nd_idis_scheduler_state_t *state,
+                         const nd_idis_calendar_state_t *calendar,
+                         const nd_script_state_t *scripts,
+                         const nd_cosem_port_t *port, uint8_t client_sap,
+                         const nd_datetime_t *now, uint8_t calendar_index)
 {
     if (state == NULL || calendar == NULL || scripts == NULL || port == NULL
         || now == NULL) {
@@ -39,7 +38,8 @@ int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
     if (state->valid && state->year == now->year && state->month == now->month
         && state->day == now->day && state->hour == now->hour
         && state->minute == now->minute
-        && state->action_index == action_index) {
+        && state->action_index == action_index
+        && state->calendar_index == calendar_index) {
         return 0;
     }
     /* Mark first so a failing script is not retried on every tick. */
@@ -49,6 +49,7 @@ int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
     state->hour = now->hour;
     state->minute = now->minute;
     state->action_index = action_index;
+    state->calendar_index = calendar_index;
     state->valid = 1;
     nd_obis_t ln = {
         .a = action->script_ln[0],
@@ -65,4 +66,36 @@ int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
     }
     state->executed++;
     return 1;
+}
+
+int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
+                                const nd_idis_calendar_state_t *calendar,
+                                const nd_script_state_t *scripts,
+                                const nd_cosem_port_t *port,
+                                uint8_t client_sap,
+                                const nd_datetime_t *now)
+{
+    return nd_idis_scheduler_on_second_multi(state, &calendar, 1, scripts,
+                                             port, client_sap, now);
+}
+
+int nd_idis_scheduler_on_second_multi(
+    nd_idis_scheduler_state_t *state,
+    const nd_idis_calendar_state_t *const *calendars, uint8_t count,
+    const nd_script_state_t *scripts, const nd_cosem_port_t *port,
+    uint8_t client_sap, const nd_datetime_t *now)
+{
+    if (calendars == NULL || count == 0) {
+        return -1;
+    }
+    int fired = 0;
+    for (uint8_t index = 0; index < count; index++) {
+        int result = scheduler_one(state, calendars[index], scripts, port,
+                                   client_sap, now, index);
+        if (result < 0) {
+            return -1;
+        }
+        fired += result;
+    }
+    return fired > 0 ? 1 : 0;
 }

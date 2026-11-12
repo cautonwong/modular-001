@@ -716,6 +716,16 @@ int main(int argc, char **argv)
         pq->after_capture_ctx = &objects.average;
     }
 
+    static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
+        {1, 0, 1, 4, 0, 255}, {1, 0, 2, 4, 0, 255},
+        {1, 0, 3, 4, 0, 255}, {1, 0, 4, 4, 0, 255},
+        {1, 0, 9, 4, 0, 255}, {1, 0, 10, 4, 0, 255},
+    };
+    static const nd_measure_quantity_t demand_quantities[ND_IDIS_DEMAND_MAX] = {
+        ND_MEASURE_ACTIVE_POWER,          ND_MEASURE_ACTIVE_POWER_EXPORT,
+        ND_MEASURE_REACTIVE_POWER_IMPORT, ND_MEASURE_REACTIVE_POWER_EXPORT,
+        ND_MEASURE_APPARENT_POWER_IMPORT, ND_MEASURE_APPARENT_POWER_EXPORT,
+    };
     static const nd_obis_t push_setups[8] = {
         ND_OBIS_PUSH_0, ND_OBIS_PUSH_1, ND_OBIS_PUSH_2, ND_OBIS_PUSH_3,
         ND_OBIS_PUSH_4, ND_OBIS_PUSH_5, ND_OBIS_PUSH_6, ND_OBIS_PUSH_7};
@@ -734,9 +744,12 @@ int main(int argc, char **argv)
             (void)nd_idis_calendar_tick(&objects.calendar_extra[index],
                                         &now.time);
         }
-        (void)nd_idis_scheduler_on_second(&objects.scheduler,
-                                          &objects.calendar, &objects.scripts,
-                                          &port, 16, &now.time);
+        const nd_idis_calendar_state_t *calendars[4] = {
+            &objects.calendar, &objects.calendar_extra[0],
+            &objects.calendar_extra[1], &objects.calendar_extra[2]};
+        (void)nd_idis_scheduler_on_second_multi(
+            &objects.scheduler, calendars, 4, &objects.scripts, &port, 16,
+            &now.time);
         (void)nd_push_on_second(&objects.push.state, &now.time);
         (void)nd_idis_single_action_on_second(&objects.single_action, &port,
                                               &objects.scripts, 16,
@@ -745,9 +758,22 @@ int main(int argc, char **argv)
                                         &objects.scripts, 16);
         (void)nd_idis_limiter_on_second(&objects.limiter, &port,
                                         &objects.scripts, 16);
-        /* Simulated meter input: one active-import pulse per second. */
-        (void)nd_energy_set_add_pulses(&objects.energy,
-                                       ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1, 1);
+        for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+            nd_measurement_value_t power;
+            if (measurement.read(measurement.ctx, demand_quantities[group], 0,
+                                 &power) == 0) {
+                nd_idis_demand_accumulate(&objects.demand_acc[group],
+                                          (int32_t)power.value);
+            }
+        }
+        /* Simulated meter input: one active-import pulse on the active tariff. */
+        (void)nd_energy_set_add_pulses(
+            &objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+            nd_ic_register_activation_tariff(&objects.activation), 1);
+        if (second == 30) {
+            (void)nd_idis_script_execute(&objects.scripts, &port, 16,
+                                         &ND_OBIS_SCRIPT_TARIFF, 2);
+        }
         for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
             (void)nd_idis_mbus_on_second(&objects.mbus, channel);
         }
@@ -764,26 +790,18 @@ int main(int argc, char **argv)
         }
     }
 
+    /* shortcut: close the demand period at end of run instead of 900 s. */
+    /* Close the demand period and capture all groups. */
+    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+        (void)nd_cosem_port_action(&objects, 16, ND_IC_DEMAND_REGISTER,
+                                   &demand_objects[group], 2, NULL, NULL);
+    }
+
     nd_idis_profile_state_t *billing =
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
     nd_clock_value_t now = host_clock_value(&clock_state);
     if (billing != NULL) {
         (void)nd_idis_profile_capture(billing, &port, 16, &now);
-    }
-
-    /* Tariff 2, then capture all four demand directions: the maximum demand
-     * registers get the total rate and the active rate. */
-    (void)nd_idis_script_execute(&objects.scripts, &port, 16,
-                                 &ND_OBIS_SCRIPT_TARIFF, 2);
-    static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
-        {1, 0, 1, 4, 0, 255},
-        {1, 0, 2, 4, 0, 255},
-        {1, 0, 3, 4, 0, 255},
-        {1, 0, 4, 4, 0, 255},
-    };
-    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
-        (void)nd_cosem_port_action(&objects, 16, ND_IC_DEMAND_REGISTER,
-                                   &demand_objects[group], 2, NULL, NULL);
     }
 
     /* Install the four M-Bus slaves (once), capture their values through the
@@ -1026,10 +1044,16 @@ int main(int argc, char **argv)
             mbus_installed++;
         }
     }
-    printf("energy_raw=%lld\n",
+    printf("energy_raw=%lld tariff1=%lld tariff2=%lld\n",
            (long long)nd_energy_set_read_raw(&objects.energy,
                                              ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
-                                             1));
+                                             0),
+           (long long)nd_energy_set_read_raw(&objects.energy,
+                                             ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                             1),
+           (long long)nd_energy_set_read_raw(&objects.energy,
+                                             ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                             2));
     printf("mbus=%u values=%u\n", mbus_installed,
            objects.mbus.values[0][0].value);
     printf("push=%" PRIu32 "\n", objects.push.state.setups[1].pushes);

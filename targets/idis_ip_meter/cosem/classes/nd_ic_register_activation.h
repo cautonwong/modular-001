@@ -25,6 +25,10 @@ typedef struct {
 
 void nd_ic_register_activation_init(nd_register_activation_t *state);
 
+/* First active-mask digit ("1".."4"); defaults to 1 when unset. */
+uint8_t nd_ic_register_activation_tariff(
+    const nd_register_activation_t *state);
+
 int nd_ic_register_activation_get(void *ctx, uint8_t client_sap,
                                   const nd_obis_t *ln, uint8_t attribute_id,
                                   const nd_axdr_reader_t *selector,

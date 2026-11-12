@@ -249,6 +249,15 @@ static void read_now(nd_idis_objects_t *objects, nd_datetime_t *now)
     }
 }
 
+void nd_idis_demand_accumulate(nd_idis_demand_acc_t *acc, int32_t power)
+{
+    if (acc == NULL) {
+        return;
+    }
+    acc->sum += power > 0 ? (uint64_t)power : 0;
+    acc->samples++;
+}
+
 int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                         uint8_t method_id, nd_axdr_reader_t *in,
                         nd_axdr_writer_t *out)
@@ -296,6 +305,14 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_OK;
     }
     if (method_id == 2) {
+        uint8_t acc_index = (uint8_t)(state - objects->demand);
+        nd_idis_demand_acc_t *acc = &objects->demand_acc[acc_index];
+        if (acc->samples > 0) {
+            state->current.current_value =
+                (uint32_t)(acc->sum / acc->samples);
+            acc->sum = 0;
+            acc->samples = 0;
+        }
         nd_datetime_t capture;
         read_now(objects, &capture);
         if (capture.year == 0) {

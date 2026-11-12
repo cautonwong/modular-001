@@ -265,6 +265,21 @@ static void test_demand_state_persists(void)
     TEST_ASSERT_EQUAL_UINT8(4, restored.demand[0].history.status);
 }
 
+static void test_accumulated_power_feeds_capture(void)
+{
+    nd_idis_demand_accumulate(&objects.demand_acc[0], 1000);
+    nd_idis_demand_accumulate(&objects.demand_acc[0], 2000);
+    nd_idis_demand_accumulate(&objects.demand_acc[0], 3000);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_DEMAND_REGISTER,
+                                               &ND_OBIS_DEMAND_ACTIVE_IMPORT, 2,
+                                               NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(2000, objects.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(2000, read_u32(3));
+    TEST_ASSERT_EQUAL_UINT32(0, objects.demand_acc[0].samples);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -275,5 +290,6 @@ int main(void)
     RUN_TEST(test_last_average_and_apparent_groups);
     RUN_TEST(test_average_total_and_net_power);
     RUN_TEST(test_demand_state_persists);
+    RUN_TEST(test_accumulated_power_feeds_capture);
     return UNITY_END();
 }

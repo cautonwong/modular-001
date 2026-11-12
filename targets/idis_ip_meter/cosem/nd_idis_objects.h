@@ -39,6 +39,7 @@ typedef struct {
     nd_energy_set_t energy;
     nd_idis_demand_state_t demand[ND_IDIS_DEMAND_MAX];
     nd_idis_average_power_t average_power[2];
+    nd_idis_demand_acc_t demand_acc[ND_IDIS_DEMAND_MAX];
     nd_disconnect_snapshot_t disconnect;
     nd_disconnect_snapshot_t load_control_1;
     nd_disconnect_snapshot_t load_control_2;

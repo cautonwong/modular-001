@@ -15,6 +15,7 @@ typedef struct {
     uint8_t hour;
     uint8_t minute;
     uint8_t action_index;
+    uint8_t calendar_index;
     uint8_t valid;
     uint32_t executed;
 } nd_idis_scheduler_state_t;
@@ -32,5 +33,12 @@ int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
                                 const nd_cosem_port_t *port,
                                 uint8_t client_sap,
                                 const nd_datetime_t *now);
+
+/* Runs the same action matching for every configured calendar instance. */
+int nd_idis_scheduler_on_second_multi(
+    nd_idis_scheduler_state_t *state,
+    const nd_idis_calendar_state_t *const *calendars, uint8_t count,
+    const nd_script_state_t *scripts, const nd_cosem_port_t *port,
+    uint8_t client_sap, const nd_datetime_t *now);
 
 #endif

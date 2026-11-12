@@ -14,9 +14,17 @@ typedef struct {
 } nd_idis_average_power_t;
 
 typedef struct {
+    uint64_t sum;
+    uint32_t samples;
+} nd_idis_demand_acc_t;
+
+typedef struct {
     nd_demand_snapshot_t current;
     nd_demand_history_t history;
 } nd_idis_demand_state_t;
+
+/* Adds one power sample to a group's period accumulator. */
+void nd_idis_demand_accumulate(nd_idis_demand_acc_t *acc, int32_t power);
 
 int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                      uint8_t attribute_id,

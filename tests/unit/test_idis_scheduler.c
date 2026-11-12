@@ -181,11 +181,29 @@ static void test_no_schedule_does_nothing(void)
                               &objects.scripts, &port, 16, &now));
 }
 
+static void test_multi_runs_each_calendar_once(void)
+{
+    install_schedule();
+    int tick_result = 0;
+    activate(&tick_result);
+    nd_idis_calendar_init(&objects.calendar_extra[0]);
+    const nd_idis_calendar_state_t *calendars[2] = {
+        &objects.calendar, &objects.calendar_extra[0]};
+    nd_datetime_t now = {.year = 2026, .month = 1, .day = 1,
+                         .hour = 0, .minute = 0, .second = 0};
+    TEST_ASSERT_EQUAL_INT(
+        1, nd_idis_scheduler_on_second_multi(&objects.scheduler, calendars, 2,
+                                             &objects.scripts, &port, 16,
+                                             &now));
+    TEST_ASSERT_EQUAL_UINT32(1, objects.scheduler.executed);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_action_runs_once_at_start_time);
     RUN_TEST(test_action_runs_again_next_day);
+    RUN_TEST(test_multi_runs_each_calendar_once);
     RUN_TEST(test_no_schedule_does_nothing);
     return UNITY_END();
 }

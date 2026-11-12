@@ -42,6 +42,16 @@ static nd_register_activation_state_t *state_for(
     return NULL;
 }
 
+uint8_t nd_ic_register_activation_tariff(
+    const nd_register_activation_t *state)
+{
+    if (state != NULL && state->energy.length > 0
+        && state->energy.mask[0] >= '1' && state->energy.mask[0] <= '4') {
+        return (uint8_t)(state->energy.mask[0] - '0');
+    }
+    return 1;
+}
+
 int nd_ic_register_activation_get(void *ctx, uint8_t client_sap,
                                   const nd_obis_t *ln, uint8_t attribute_id,
                                   const nd_axdr_reader_t *selector,

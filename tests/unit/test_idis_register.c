@@ -334,6 +334,16 @@ static void test_register_logical_name_and_reset(void)
                                   | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
+static void test_active_mask_selects_tariff(void)
+{
+    nd_register_activation_t activation;
+    nd_ic_register_activation_init(&activation);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_ic_register_activation_tariff(&activation));
+    activation.energy.length = 1;
+    activation.energy.mask[0] = '3';
+    TEST_ASSERT_EQUAL_UINT8(3, nd_ic_register_activation_tariff(&activation));
+}
+
 static void test_parameter_reset_sets_zero(void)
 {
     nd_idis_objects_t objects = {0};
@@ -369,5 +379,6 @@ int main(void)
     RUN_TEST(test_measurement_period_register);
     RUN_TEST(test_register_logical_name_and_reset);
     RUN_TEST(test_parameter_reset_sets_zero);
+    RUN_TEST(test_active_mask_selects_tariff);
     return UNITY_END();
 }
