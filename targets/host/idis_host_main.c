@@ -28,6 +28,7 @@
 #define EEPROM_RELAYS 6656u
 #define EEPROM_MBUS 7168u
 #define EEPROM_PUSH 9216u
+#define EEPROM_SCRIPT 15360u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -165,6 +166,47 @@ static int host_push_send(void *ctx, uint8_t setup_index,
     (void)ctx;
     (void)setup_index;
     return setup->destination.destination_length > 0 ? 0 : -1;
+}
+
+static uint8_t host_script_count(nd_idis_objects_t *objects,
+                                 const nd_obis_t *ln)
+{
+    uint8_t buffer[256];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    if (nd_cosem_port_get(objects, 16, ND_IC_SCRIPT_TABLE, ln, 2, NULL, &out)
+        != ND_OK) {
+        return 0;
+    }
+    return buffer[1];
+}
+
+static int host_install_script_override(nd_idis_objects_t *objects)
+{
+    uint8_t buffer[64];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 2);
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, 9); /* script id */
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 5);
+    nd_axdr_put_tag(&out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&out, 2); /* ACTION */
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, ND_IC_DISCONNECT_CONTROL);
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 6);
+    nd_axdr_put_octets(&out, (const uint8_t *)&ND_OBIS_DISCONNECT_CONTROL, 6);
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, 1); /* remote_disconnect */
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 0);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, out.len);
+    return nd_cosem_port_set(objects, 16, ND_IC_SCRIPT_TABLE,
+                             &ND_OBIS_SCRIPT_DISCONNECT, 2, &in);
 }
 
 static void usage(const char *name)
@@ -353,6 +395,14 @@ int main(int argc, char **argv)
     nd_idis_profiles_bind_port(&objects.profiles, &port);
     nd_idis_script_init(&objects.scripts);
     nd_idis_script_bind_port(&objects.scripts, &port);
+    nd_idis_script_bind_store(&objects.scripts, nd_file_store_port(&eeprom),
+                              EEPROM_SCRIPT);
+    (void)nd_idis_script_load(&objects.scripts, nd_file_store_port(&eeprom),
+                              EEPROM_SCRIPT);
+    /* Install one script override on first boot; later runs load it. */
+    if (host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT) != 1) {
+        (void)host_install_script_override(&objects);
+    }
     nd_idis_scheduler_init(&objects.scheduler);
     objects.reg.clock = &objects.clock;
     objects.reg.pq = &objects.pq;
@@ -536,7 +586,9 @@ int main(int argc, char **argv)
         || nd_idis_mbus_save(&objects.mbus, nd_file_store_port(&eeprom),
                              EEPROM_MBUS) != 0
         || nd_idis_push_save(&objects.push, nd_file_store_port(&eeprom),
-                             EEPROM_PUSH) != 0) {
+                             EEPROM_PUSH) != 0
+        || nd_idis_script_save(&objects.scripts, nd_file_store_port(&eeprom),
+                               EEPROM_SCRIPT) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }
@@ -566,6 +618,8 @@ int main(int argc, char **argv)
     printf("mbus=%u values=%u\n", mbus_installed,
            objects.mbus.values[0][0].value);
     printf("push=%" PRIu32 "\n", objects.push.state.setups[1].pushes);
+    printf("script=%u\n",
+           host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT));
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

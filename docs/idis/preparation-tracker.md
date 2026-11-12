@@ -12,7 +12,7 @@
 | Q4 | 13/240/960/1152 的 slot size 和容量 | 存储 | 每个 profile 的记录长度、擦除块、写入时间 | 容量、版本迁移、掉电恢复方案确定 | partial；22 个 profile 的容量和 128 B slot 已进表，擦除/寿命未测 |
 | Q5 | 105 三相硬件和校准 | 硬件 | 板卡、采样前端、校准工装 | 105 目标可编译、可测 | blocked |
 | Q6 | Ethernet/G3/GPRS/M-Bus 模块和栈 | 硬件/平台 | 模块型号、驱动、协议栈许可 | 六个 target 的链路层选定 | blocked |
-| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；IC9 表和调度执行已实现，脚本表 SET 写入 RAM 覆盖（未持久化） |
+| Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；IC9 表和调度执行已实现，脚本表 SET 写入 RAM 覆盖并持久化到参数区 |
 | Q8 | C1 熔丝监督 IC21/IC5 冲突 | 产品/标准 | Hexing/IDIS 书面确认 | OBIS 和类归属唯一 | blocked |
 | Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | partial；10 张表 67 条动作已编码，MDI 按 capture 方法执行；image 参数和 M-Bus profile control 表仍缺原文 |
 
@@ -56,7 +56,7 @@
 | IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |
 | 22 profile 配置表 | 22 个 profile 的 OBIS、捕获对象、容量、周期、flash 区域 | done，`nd_idis_profile_table.c`，单元测试覆盖全部捕获 |
 | 事件日志分流 | Standard/Fraud/Disconnector/M-Bus/PQ/Communication/Power failure 各写各的 profile | done，`nd_idis_event_bind_category_log` |
-| Script/Scheduler | IC9 属性 1/2 + execute + SET，Activity Calendar 到脚本执行 | done，tariff/load/M-Bus/function control/push 目标可执行 |
+| Script/Scheduler | IC9 属性 1/2 + execute + SET + 持久化，Activity Calendar 到脚本执行 | done，tariff/load/M-Bus/function control/push 目标可执行 |
 | 参数对象 | Clock time shift limit、PQ sag/swell/cut 阈值和独立时间阈值可读写 | done，频率/不平衡阈值仍走 target 配置（无标准对象） |
 | M-Bus 对象 | IC72 四通道 client、4×8 值寄存器、IC74 两端口、M-Bus 继电器和状态/密钥状态机 | done，值来自 link port，M-Bus profile 捕获非 null；无 EN 13757 帧 |
 | Push 对象 | IC40 属性 1–10、push/reset 方法、对象列表、目的地、重试状态机 | done，传输层和 DataNotification APDU 未接 |

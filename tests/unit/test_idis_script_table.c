@@ -1,5 +1,6 @@
 #include "unity.h"
 
+#include "infra/memory/byte_store.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -275,6 +276,74 @@ static void test_script_table_set_rejects_bad_payload(void)
                             objects.disconnect.control_state);
 }
 
+static void test_script_table_set_persists(void)
+{
+    static uint8_t memory[8192];
+    static nd_idis_objects_t restored;
+    static nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_idis_script_bind_store(&objects.scripts, nd_byte_store_port(&store), 0);
+
+    uint8_t payload[64];
+    int length = build_script_set(payload, sizeof(payload));
+    TEST_ASSERT_TRUE(length > 0);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, payload, (size_t)length);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_SCRIPT_TABLE,
+                                            &ND_OBIS_SCRIPT_DISCONNECT, 2,
+                                            &in));
+
+    restored = (nd_idis_objects_t){0};
+    nd_disconnect_init(&restored.disconnect, 2, NULL);
+    nd_idis_script_init(&restored.scripts);
+    nd_cosem_port_t restored_port = {
+        .ctx = &restored,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_idis_script_bind_port(&restored.scripts, &restored_port);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_script_load(
+                                 &restored.scripts, nd_byte_store_port(&store),
+                                 0));
+
+    uint8_t buffer[32];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&restored, 16, ND_IC_SCRIPT_TABLE,
+                                            &ND_OBIS_SCRIPT_DISCONNECT, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(1, buffer[1]); /* one persisted script */
+
+    uint8_t id[3] = {ND_AXDR_LONG_UNSIGNED, 0, 5};
+    nd_axdr_reader_init(&in, id, sizeof(id));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&restored, 16,
+                                               ND_IC_SCRIPT_TABLE,
+                                               &ND_OBIS_SCRIPT_DISCONNECT, 1,
+                                               &in, NULL));
+    TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
+                            restored.disconnect.control_state);
+}
+
+static void test_script_table_load_rejects_corrupt_record(void)
+{
+    static uint8_t memory[8192];
+    static nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_script_save(
+                                 &objects.scripts, nd_byte_store_port(&store),
+                                 0));
+    memory[0] ^= 0xFF; /* corrupt the magic */
+    nd_script_state_t loaded;
+    nd_idis_script_init(&loaded);
+    TEST_ASSERT_EQUAL_INT(-1, nd_idis_script_load(
+                                  &loaded, nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT8(0, loaded.ram_valid[2]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -287,5 +356,7 @@ int main(void)
     RUN_TEST(test_function_control_and_push_targets);
     RUN_TEST(test_script_table_set);
     RUN_TEST(test_script_table_set_rejects_bad_payload);
+    RUN_TEST(test_script_table_set_persists);
+    RUN_TEST(test_script_table_load_rejects_corrupt_record);
     return UNITY_END();
 }

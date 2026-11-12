@@ -6,6 +6,16 @@
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
+#define ND_IDIS_SCRIPT_MAGIC 0x53435231u
+
+typedef struct {
+    uint32_t magic;
+    uint8_t ram_valid[ND_SCRIPT_TABLE_MAX];
+    uint8_t ram_script_count[ND_SCRIPT_TABLE_MAX];
+    nd_script_slot_t ram_scripts[ND_SCRIPT_TABLE_MAX][ND_SCRIPT_RAM_SCRIPTS];
+    nd_script_action_t ram_actions[ND_SCRIPT_TABLE_MAX][ND_SCRIPT_RAM_ACTIONS];
+} nd_idis_script_record_t;
+
 #define A_SET(cls, ln, member, len, ...) \
     {1, cls, ln, member, len, {__VA_ARGS__}}
 #define A_ACT(cls, ln, member, len, ...) \
@@ -296,6 +306,8 @@ void nd_idis_script_init(nd_script_state_t *state)
     state->count = (uint8_t)(sizeof(predefined_tables)
                              / sizeof(predefined_tables[0]));
     state->port = NULL;
+    state->store = NULL;
+    state->store_offset = 0;
     for (uint8_t index = 0; index < ND_SCRIPT_TABLE_MAX; index++) {
         state->ram_valid[index] = 0;
         state->ram_script_count[index] = 0;
@@ -308,6 +320,78 @@ void nd_idis_script_bind_port(nd_script_state_t *state,
     if (state != NULL) {
         state->port = port;
     }
+}
+
+void nd_idis_script_bind_store(nd_script_state_t *state, nd_store_t *store,
+                               uint32_t offset)
+{
+    if (state != NULL) {
+        state->store = store;
+        state->store_offset = offset;
+    }
+}
+
+int nd_idis_script_save(const nd_script_state_t *state, nd_store_t *store,
+                        uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_script_record_t record = {.magic = ND_IDIS_SCRIPT_MAGIC};
+    memcpy(record.ram_valid, state->ram_valid, sizeof(record.ram_valid));
+    memcpy(record.ram_script_count, state->ram_script_count,
+           sizeof(record.ram_script_count));
+    memcpy(record.ram_scripts, state->ram_scripts, sizeof(record.ram_scripts));
+    memcpy(record.ram_actions, state->ram_actions, sizeof(record.ram_actions));
+    return nd_store_write(store, offset, (const uint8_t *)&record,
+                          sizeof(record));
+}
+
+static int record_is_valid(const nd_idis_script_record_t *record)
+{
+    for (uint8_t table = 0; table < ND_SCRIPT_TABLE_MAX; table++) {
+        if (record->ram_valid[table] > 1
+            || record->ram_script_count[table] > ND_SCRIPT_RAM_SCRIPTS) {
+            return 0;
+        }
+        for (uint8_t script = 0;
+             script < record->ram_script_count[table]; script++) {
+            const nd_script_slot_t *slot = &record->ram_scripts[table][script];
+            if (slot->action_count > ND_SCRIPT_RAM_ACTIONS
+                || slot->first_action > ND_SCRIPT_RAM_ACTIONS
+                || slot->action_count
+                       > ND_SCRIPT_RAM_ACTIONS - slot->first_action) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+int nd_idis_script_load(nd_script_state_t *state, nd_store_t *store,
+                        uint32_t offset)
+{
+    if (state == NULL || store == NULL) {
+        return -1;
+    }
+    nd_idis_script_record_t record;
+    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || record.magic != ND_IDIS_SCRIPT_MAGIC
+        || !record_is_valid(&record)) {
+        return -1;
+    }
+    for (uint8_t table = 0; table < ND_SCRIPT_TABLE_MAX; table++) {
+        state->ram_valid[table] = record.ram_valid[table];
+        state->ram_script_count[table] = record.ram_script_count[table];
+        if (!state->ram_valid[table]) {
+            continue;
+        }
+        memcpy(state->ram_scripts[table], record.ram_scripts[table],
+               sizeof(state->ram_scripts[table]));
+        memcpy(state->ram_actions[table], record.ram_actions[table],
+               sizeof(state->ram_actions[table]));
+    }
+    return 0;
 }
 
 static int find_table_index(const nd_script_state_t *state,
@@ -597,9 +681,14 @@ int nd_ic_script_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (parse_scripts(&check, NULL, 0, 0) != 0) {
         return ND_ERR_TYPE_MISMATCH;
     }
-    return parse_scripts(in, state, (uint8_t)table, 1) == 0
-               ? ND_OK
-               : ND_ERR_TYPE_MISMATCH;
+    if (parse_scripts(in, state, (uint8_t)table, 1) != 0) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    if (state->store != NULL
+        && nd_idis_script_save(state, state->store, state->store_offset) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    return ND_OK;
 }
 
 int nd_idis_script_execute(const nd_script_state_t *state,
