@@ -121,8 +121,8 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    /* A fixed, plausible initial time. read_mcu_rtc() is a no-op in the
-     * simulation, so Rtc_Prossecc advances this value one second per cycle. */
+    /* A fixed, plausible initial time. read_mcu_rtc() advances it at second
+     * 20, and Rtc_Prossecc advances it one second per cycle. */
     memset(&instance->time, 0, sizeof(instance->time));
     instance->time.tm_year = 2021 - 1900;
     instance->time.tm_mon = 3;
@@ -144,11 +144,11 @@ int main(int argc, char **argv)
                      arena, (void *)instance, g_sim.cycles, g_sim.eeprom_path,
                      g_sim.flash_path);
 
-    (void)baremetal_instance_entry_main(instance, 0, NULL);
+    int ret = baremetal_instance_entry_main(instance, 0, NULL);
 
     sim_trace_printf("[sim] done cycles=%u", g_sim.cycles);
     sim_devices_close();
     sim_trace_close();
     sim_arena_unmap(arena, SIM_ARENA_SIZE);
-    return 0;
+    return ret;
 }

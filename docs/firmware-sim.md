@@ -23,7 +23,10 @@ cmake --build build --target firmware_sim
 `--eeprom`、`--flash` 可以指向独立场景目录。`--verbose` 才输出报文、filter 和
 应用阶段；不加时只输出每周期的时间行。
 
-ctest 里有一个 3 周期冒烟：`ctest -R firmware_sim`。
+ctest 里有一个 3 周期冒烟：`ctest -R firmware_sim`。acceptance 套件在
+`tests/acceptance/`，通过外部契约检查启动、RTC、持久化、业务周期和 flash，
+运行 `ctest -R firmware_acceptance`。方案和用例表在
+`docs/firmware-acceptance-plan.md`。
 
 gprof 版本：
 
@@ -140,6 +143,11 @@ IOStateCheck
    前进，否则秒数会卡在 20。
 6. `nidavellir_run_baremetal` 无条件调用看门狗、IRQ 泵、电源监控和
    `cpu_sleep_manage`；WIN32 之外没有宿主保护。孪生用桩承接。
+7. `resource_tool.h` 的 `#pragma pack(4)` 没有复位，泄漏到后续所有头文件。
+   `stategrid_meter_entry.c` 和 `nd_dl698.c` 因此对
+   `nd_dl698_config_t` 得出 44 和 48 两个大小，`nd_dl698_create` 返回 NULL，
+   `dl698_component_count` 为 0。已在 `circular_info_t` 后补 `#pragma pack()`，
+   698 通道恢复为 3 个；三个持久化结构的大小不变。
 
 ## 已知盲区与下一步
 

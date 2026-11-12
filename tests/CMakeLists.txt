@@ -177,3 +177,14 @@ add_test(NAME firmware_sim
             --eeprom ${CMAKE_CURRENT_BINARY_DIR}/backupfiles/test_eeprom.bin
             --flash ${CMAKE_CURRENT_BINARY_DIR}/backupfiles/test_flash.bin
 )
+
+add_test(NAME firmware_acceptance
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/run.py
+            --sim $<TARGET_FILE:firmware_sim>
+            --workdir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/work
+            --evidence-dir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/evidence
+)
+set_tests_properties(firmware_acceptance PROPERTIES
+    LABELS acceptance
+    TIMEOUT 120
+)
