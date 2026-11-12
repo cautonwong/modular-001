@@ -56,7 +56,7 @@ def _image_write(process_id: int, payload: bytes) -> bytes:
 
 
 @case(
-    "ACC-645-007",
+    "ACC-645-007-BLOCKED",
     "the 0xFA long-frame upgrade handler accepts a start frame whose 12-byte "
     "header begins with magic 0xEF87, rejects a wrong magic with error 01, "
     "answers one well-formed data frame with 03, echoes the bitmap OAD and an "
@@ -121,7 +121,7 @@ def upgrade_frame_protocol(ctx):
 
 
 @case(
-    "ACC-UPG-002",
+    "ACC-UPG-002-BLOCKED",
     "the online upgrade handshake accepts transfer init (CB50) and RS485 "
     "196-byte mode (CB51), mirrors the 59-byte state to the backup block, and "
     "rejects the CAFD data frame with error 01 because it is compiled out "
@@ -161,7 +161,7 @@ def online_upgrade_flow(ctx):
 
 
 @case(
-    "ACC-UPG-001",
+    "ACC-UPG-001-BLOCKED",
     "local upgrade mode 0x82 is accepted by the mode and identify steps and "
     "stores the 39-byte file info plus checksum, but the local branch that "
     "clears the image area is compiled out under UPGRADE_MODE_ONLINE. The "
