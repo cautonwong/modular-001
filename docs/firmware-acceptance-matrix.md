@@ -297,18 +297,18 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 
 ## 7. 实施顺序
 
-### 7.1 观测面缺口
+### 7.1 观测面状态
 
-| 缺口 | 今天有什么 | 最小补法 | 主要解锁行 |
+| 能力 | 状态 | 已落地的接口 | 仍缺 |
 |---|---|---|---|
-| UART/PLC/红外收发 | 只调用 `nd_dl698_poll`，没有字节注入或 TX 捕获 | 把字节写进 `pipe_uart[chl]`，补超时标记；每周期 drain `pl_tx_698`/`pl_plc_tx_698`/`pl_ir_tx_698` 到文件 | 645、698、上报、安全、事件读取 |
-| 计量输入 | RN8209 读数为零，没有脉冲 | 可脚本化的电压/电流/功率/脉冲模型 | 电能、需量、瞬时量、过流/中性线/供电异常 |
-| 电源状态 | 监控函数恒 0，只跑上电分支 | 可脚本化 `ac_power_off_monitor`/`ac_power_on_monitor` | 掉电保存、上电恢复、停电事件、冻结补抄 |
-| 继电器/LCD/背光 | 板级桩，`sim_lcd` 不可读 | 在桩里 trace 继电器动作；导出 `sim_lcd` 快照；trace 背光 | 负荷控制、继电器反馈、显示、背光 |
-| ESAM | `openM_ioctl` 返回 -1 | 可脚本化 ESAM 响应和 MAC | 698 安全、密钥更新、安全模式 |
-| 参数/时间 | 固定参数区和固定 2021-04-30 23:59:50 | CLI 指定初始时间；镜像种子或参数写入接口 | 费率边界、冻结周期、月结、节假日、时钟回退 |
-| 存储 pipeline | 没有记录消息可消费 | 构造记录消息或投递到 `pl_resource_manager` | 记录落盘、掉电一致性 |
-| 定时器 | 没有 `ndv_timer_tick` | 按模拟时间驱动定时器到期 | 定时业务、重试、延时动作 |
+| UART RS485-1 | 已补 | 场景 `at N uart 0 HEX` 写 `pl_rx_698.in_queue`；每周期 drain 到 `--uart-tx` | PLC/红外通道没有注入 |
+| 计量输入 | 已补 | `at N meter voltage/current/power/const/cal/direction/tariff`、`at N pulse`、`at N energy clear` | 功率因数、频率、温度、电池电压、芯片故障 |
+| 电源状态 | 已补 | `at N power on|off` 走 `ac_power_off_monitor`/`ac_power_on_monitor` | 低功耗与唤醒源 |
+| 继电器/LCD/背光 | 已补 | `--relay-log`、`--lcd-log`（160 字节帧缓冲）、`--backlight-log`、`at N key` | 继电器反馈的可编程故障 |
+| ESAM | 未补 | `openM_ioctl` 仍返回 -1 | 可脚本化 ESAM 响应和 MAC |
+| 参数/时间 | 已补 | `at N time`、`--start-time`、`parameters.py` 写参数区及校验和 | 非法时间（用于时钟故障注入） |
+| 存储 pipeline | 未补 | 仍没有记录消息注入 | 记录落盘、掉电一致性 |
+| 定时器 | 未补 | 没有 `ndv_timer_tick` | 定时业务、重试、延时动作 |
 
 ### 7.2 实施顺序
 
