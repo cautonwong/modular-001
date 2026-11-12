@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/relay_control_adapter.h"
+#include "targets/stategrid_meter/meter_record.h"
 
 #include "nidavellir.h"
 #include "fr_645_report.h"
@@ -45,29 +46,29 @@ void relay_control_second(struct instance_t *instance)
         return;
     }
 
-    inputs.current = mbase_cb->current_l;
-    inputs.voltage = mbase_cb->voltage_ac;
-    inputs.volt_low = mbase_cb->volt_78;
-    inputs.volt_high = mbase_cb->volt_120;
-    inputs.protection_current = mbase_cb->I_Prot;
-    inputs.protection_minutes = mbase_cb->Prot_time;
-    inputs.factory_mode = mbase_cb->factor_mode;
+    inputs.current = nd_mbase_current_l(mbase_cb);
+    inputs.voltage = nd_mbase_voltage_ac(mbase_cb);
+    inputs.volt_low = nd_mbase_volt_78(mbase_cb);
+    inputs.volt_high = nd_mbase_volt_120(mbase_cb);
+    inputs.protection_current = nd_mbase_I_Prot(mbase_cb);
+    inputs.protection_minutes = nd_mbase_Prot_time(mbase_cb);
+    inputs.factory_mode = nd_mbase_factor_mode(mbase_cb);
     inputs.key_pressed = (uint8_t)nd_board_key_pressed();
 
-    load_control_set_timers(state, mbase_cb->alarmmin, mbase_cb->imaxmin,
-                            mbase_cb->limitmin);
-    load_control_set_command(state, mbase_cb->sta);
-    load_control_set_meter_clear(state, mbase_cb->meterclear);
-    if (mbase_cb->relay_do == 0x5A) {
+    load_control_set_timers(state, nd_mbase_alarmmin(mbase_cb), nd_mbase_imaxmin(mbase_cb),
+                            nd_mbase_limitmin(mbase_cb));
+    load_control_set_command(state, nd_mbase_sta(mbase_cb));
+    load_control_set_meter_clear(state, nd_mbase_meterclear(mbase_cb));
+    if (nd_mbase_relay_do(mbase_cb) == 0x5A) {
         load_control_request_repeat(state);
     }
 
     load_control_second(state, &inputs, &actions);
 
-    mbase_cb->alarmmin = load_control_alarm_minutes(state);
-    mbase_cb->imaxmin = load_control_current_limit_minutes(state);
-    mbase_cb->limitmin = load_control_limit_minutes(state);
-    mbase_cb->sta = load_control_command(state);
+    nd_mbase_alarmmin(mbase_cb) = load_control_alarm_minutes(state);
+    nd_mbase_imaxmin(mbase_cb) = load_control_current_limit_minutes(state);
+    nd_mbase_limitmin(mbase_cb) = load_control_limit_minutes(state);
+    nd_mbase_sta(mbase_cb) = load_control_command(state);
 
     if (actions.connect) {
         Magnetic_hold_relay_connect();
@@ -81,24 +82,24 @@ void relay_control_second(struct instance_t *instance)
     }
     if (actions.event_switch_on) {
         send_event_mesg_pro(instance, NULL, SwitchOnS, NULL, 1);
-        mbase_cb->switch_on_succees = 0x5A;
+        nd_mbase_switch_on_succees(mbase_cb) = 0x5A;
     }
     if (actions.event_switch_off) {
         send_event_mesg_pro(instance, NULL, SwitchOffS, NULL, 1);
-        mbase_cb->switch_off_succees = 0x5A;
+        nd_mbase_switch_off_succees(mbase_cb) = 0x5A;
     }
     if (actions.transition) {
-        mbase_cb->relayerr_record = 0x5A;
-        mbase_cb->relay_do = 0;
-    } else if (mbase_cb->relay_do == 0x5A && (actions.connect || actions.disconnect)) {
-        mbase_cb->relay_do = 0;
+        nd_mbase_relayerr_record(mbase_cb) = 0x5A;
+        nd_mbase_relay_do(mbase_cb) = 0;
+    } else if (nd_mbase_relay_do(mbase_cb) == 0x5A && (actions.connect || actions.disconnect)) {
+        nd_mbase_relay_do(mbase_cb) = 0;
     }
 
     voltage_blocked = (uint8_t)(!inputs.factory_mode
                                 && (inputs.voltage < inputs.volt_low
                                     || inputs.voltage > inputs.volt_high));
     if (!voltage_blocked) {
-        mbase_cb->meterclear = 0;
+        nd_mbase_meterclear(mbase_cb) = 0;
     }
 }
 
@@ -110,7 +111,7 @@ void relay_control_led(struct instance_t *instance)
     nd_load_feedback_inputs_t inputs;
     nd_load_feedback_t feedback;
 
-    if (mbase_cb->Page_ID == 0xFFFF) {
+    if (nd_mbase_Page_ID(mbase_cb) == 0xFFFF) {
         nd_board_relay_led_set(1);
         return;
     }
@@ -118,8 +119,8 @@ void relay_control_led(struct instance_t *instance)
         return;
     }
 
-    inputs.active_power = mbase_cb->active_power;
-    inputs.current = mbase_cb->current_l;
+    inputs.active_power = nd_mbase_active_power(mbase_cb);
+    inputs.current = nd_mbase_current_l(mbase_cb);
     inputs.relay_off_elapsed = relay_off_chk;
     inputs.relay_on_elapsed = relay_on_chk;
     inputs.feedback_threshold = Relay_Ck_Time;
@@ -129,7 +130,7 @@ void relay_control_led(struct instance_t *instance)
 
     load_control_feedback(state, &inputs, &feedback);
 
-    mbase_cb->relay_true_sta = load_control_relay_true(state);
+    nd_mbase_relay_true_sta(mbase_cb) = load_control_relay_true(state);
     if (feedback.led_on) {
         nd_board_relay_led_set(1);
     } else {
@@ -139,15 +140,15 @@ void relay_control_led(struct instance_t *instance)
         return;
     }
 
-    mbase_cb->SwitchErrS_status = feedback.misoperation;
+    nd_mbase_SwitchErrS_status(mbase_cb) = feedback.misoperation;
 
-    if (feedback.event_switch_off && mbase_cb->switch_off_succees == 0x5A) {
-        mbase_cb->switch_off_succees = 0;
+    if (feedback.event_switch_off && nd_mbase_switch_off_succees(mbase_cb) == 0x5A) {
+        nd_mbase_switch_off_succees(mbase_cb) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_OFF_SUCCEES);
         report_2015state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES);
     }
-    if (feedback.event_switch_on && mbase_cb->switch_on_succees == 0x5A) {
-        mbase_cb->switch_on_succees = 0;
+    if (feedback.event_switch_on && nd_mbase_switch_on_succees(mbase_cb) == 0x5A) {
+        nd_mbase_switch_on_succees(mbase_cb) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_ON_SUCCEES);
         report_2015state_update(instance, RPT_2015_SWITCH_ON_SUCCEES);
     }

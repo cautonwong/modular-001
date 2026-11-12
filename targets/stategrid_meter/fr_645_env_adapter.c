@@ -1,4 +1,5 @@
 #include "application/adapters/dl645/fr_645_env.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"
 #include "kernel/resource_ids.h"
@@ -20,77 +21,77 @@ uint8_t *nd_fr645_tsa(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? block->tsa : 0;
+    return block != NULL ? nd_mbase_tsa(block) : 0;
 }
 
 uint16_t *nd_fr645_metertype(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->metertype : 0;
+    return block != NULL ? &nd_mbase_metertype(block) : 0;
 }
 
 uint32_t *nd_fr645_infrared_auth_timeout(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->infrared_auth_timeout : 0;
+    return block != NULL ? &nd_mbase_infrared_auth_timeout(block) : 0;
 }
 
 uint8_t *nd_fr645_factor_mode(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->factor_mode : 0;
+    return block != NULL ? &nd_mbase_factor_mode(block) : 0;
 }
 
 uint8_t *nd_fr645_pass02_err_cnt(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->Pass02Err_Cnt : 0;
+    return block != NULL ? &nd_mbase_Pass02Err_Cnt(block) : 0;
 }
 
 uint8_t *nd_fr645_pass04_err_cnt(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->Pass04Err_Cnt : 0;
+    return block != NULL ? &nd_mbase_Pass04Err_Cnt(block) : 0;
 }
 
 uint16_t *nd_fr645_backlight_tmr(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->BackLightTmr : 0;
+    return block != NULL ? &nd_mbase_BackLightTmr(block) : 0;
 }
 
 uint8_t *nd_fr645_lcd_autodis_list_num(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->lcd_autodis_list_num : 0;
+    return block != NULL ? &nd_mbase_lcd_autodis_list_num(block) : 0;
 }
 
 uint16_t *nd_fr645_lcd_autodis_keep_sec(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->lcd_autodis_keep_sec : 0;
+    return block != NULL ? &nd_mbase_lcd_autodis_keep_sec(block) : 0;
 }
 
 uint8_t *nd_fr645_commdisp_ir485(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->commdisp_ir485 : 0;
+    return block != NULL ? &nd_mbase_commdisp_ir485(block) : 0;
 }
 
 uint8_t *nd_fr645_commdisp_plc(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? &block->commdisp_plc : 0;
+    return block != NULL ? &nd_mbase_commdisp_plc(block) : 0;
 }
 
 uint32_t nd_fr645_password_index(struct instance_t *instance, uint8_t level)
@@ -119,7 +120,7 @@ uint8_t *nd_fr645_handler_code(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? block->handler_code : 0;
+    return block != NULL ? nd_mbase_handler_code(block) : 0;
 }
 
 uint32_t nd_fr645_pipeline_id(const void *pipeline)

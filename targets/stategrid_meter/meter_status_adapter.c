@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/board/meter_status.h"
+#include "targets/stategrid_meter/meter_record.h"
 #include "domain/common/status.h"
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"
@@ -14,7 +15,7 @@ uint16_t nd_meter_status_metertype(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? block->metertype : 0;
+    return block != NULL ? nd_mbase_metertype(block) : 0;
 }
 
 void nd_meter_status_metertype_set(struct instance_t *instance, uint16_t value)
@@ -23,7 +24,7 @@ void nd_meter_status_metertype_set(struct instance_t *instance, uint16_t value)
 
     if (block != NULL)
     {
-        block->metertype = value;
+        nd_mbase_metertype(block) = value;
     }
 }
 
@@ -33,7 +34,7 @@ void nd_meter_status_emu_error_set(struct instance_t *instance, int is_error)
 
     if (block != NULL)
     {
-        block->EmuErrS_status = is_error ? ND_EVENT_SET : ND_EVENT_RESET;
+        nd_mbase_EmuErrS_status(block) = is_error ? ND_EVENT_SET : ND_EVENT_RESET;
     }
 }
 
@@ -41,7 +42,7 @@ uint8_t nd_meter_status_esam_power(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? block->esam_power_status : 0;
+    return block != NULL ? nd_mbase_esam_power_status(block) : 0;
 }
 
 void nd_meter_status_esam_power_set(struct instance_t *instance, uint8_t on,
@@ -51,8 +52,8 @@ void nd_meter_status_esam_power_set(struct instance_t *instance, uint8_t on,
 
     if (block != NULL)
     {
-        block->esam_power_status = on;
-        block->esam_power_close_dly = (uint8_t)close_delay;
+        nd_mbase_esam_power_status(block) = on;
+        nd_mbase_esam_power_close_dly(block) = (uint8_t)close_delay;
     }
 }
 
@@ -60,7 +61,7 @@ uint16_t nd_meter_status_esam_close_delay(struct instance_t *instance)
 {
     struct mbase_control_block_t *block = mb(instance);
 
-    return block != NULL ? block->esam_power_close_dly : 0;
+    return block != NULL ? nd_mbase_esam_power_close_dly(block) : 0;
 }
 
 void nd_meter_status_esam_close_delay_set(struct instance_t *instance,
@@ -70,6 +71,6 @@ void nd_meter_status_esam_close_delay_set(struct instance_t *instance,
 
     if (block != NULL)
     {
-        block->esam_power_close_dly = (uint8_t)close_delay;
+        nd_mbase_esam_power_close_dly(block) = (uint8_t)close_delay;
     }
 }

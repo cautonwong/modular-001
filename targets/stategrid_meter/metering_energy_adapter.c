@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/metering_energy_adapter.h"
+#include "targets/stategrid_meter/meter_record.h"
 
 #include "nidavellir.h"
 
@@ -44,9 +45,9 @@ static void configure(metering_state_t *state,
 {
     metering_config_t config;
 
-    config.meter_const = mbase_cb->meter_const;
-    config.cal_word = mbase_cb->active_energy_cal_word;
-    config.save_step = mbase_cb->EC_SaveDiff;
+    config.meter_const = nd_mbase_meter_const(mbase_cb);
+    config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
+    config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
     metering_configure(state, &config);
 }
 
@@ -57,13 +58,13 @@ static void import_arrays(metering_state_t *state,
     uint8_t slot;
 
     for (slot = 0; slot < ND_TARIFF_SLOTS; slot++) {
-        snapshot.forward.slots[slot].integer = mbase_cb->active_p[slot];
-        snapshot.forward.slots[slot].fraction = mbase_cb->active_p_dec[slot];
-        snapshot.reverse.slots[slot].integer = mbase_cb->active_n[slot];
-        snapshot.reverse.slots[slot].fraction = mbase_cb->active_n_dec[slot];
+        snapshot.forward.slots[slot].integer = nd_mbase_active_p(mbase_cb)[slot];
+        snapshot.forward.slots[slot].fraction = nd_mbase_active_p_dec(mbase_cb)[slot];
+        snapshot.reverse.slots[slot].integer = nd_mbase_active_n(mbase_cb)[slot];
+        snapshot.reverse.slots[slot].fraction = nd_mbase_active_n_dec(mbase_cb)[slot];
     }
-    snapshot.month.integer = mbase_cb->MonthEnegery;
-    snapshot.month.fraction = mbase_cb->MonthEnegery_dec;
+    snapshot.month.integer = nd_mbase_MonthEnegery(mbase_cb);
+    snapshot.month.fraction = nd_mbase_MonthEnegery_dec(mbase_cb);
     metering_import(state, &snapshot);
 }
 
@@ -75,13 +76,13 @@ static void export_arrays(metering_state_t *state,
 
     metering_export(state, &snapshot);
     for (slot = 0; slot < ND_TARIFF_SLOTS; slot++) {
-        mbase_cb->active_p[slot] = snapshot.forward.slots[slot].integer;
-        mbase_cb->active_p_dec[slot] = snapshot.forward.slots[slot].fraction;
-        mbase_cb->active_n[slot] = snapshot.reverse.slots[slot].integer;
-        mbase_cb->active_n_dec[slot] = snapshot.reverse.slots[slot].fraction;
+        nd_mbase_active_p(mbase_cb)[slot] = snapshot.forward.slots[slot].integer;
+        nd_mbase_active_p_dec(mbase_cb)[slot] = snapshot.forward.slots[slot].fraction;
+        nd_mbase_active_n(mbase_cb)[slot] = snapshot.reverse.slots[slot].integer;
+        nd_mbase_active_n_dec(mbase_cb)[slot] = snapshot.reverse.slots[slot].fraction;
     }
-    mbase_cb->MonthEnegery = snapshot.month.integer;
-    mbase_cb->MonthEnegery_dec = snapshot.month.fraction;
+    nd_mbase_MonthEnegery(mbase_cb) = snapshot.month.integer;
+    nd_mbase_MonthEnegery_dec(mbase_cb) = snapshot.month.fraction;
 }
 
 static metering_state_t *energy_state(struct mbase_control_block_t *mbase_cb)
@@ -89,9 +90,9 @@ static metering_state_t *energy_state(struct mbase_control_block_t *mbase_cb)
     if (energy == NULL) {
         metering_config_t config;
 
-        config.meter_const = mbase_cb->meter_const;
-        config.cal_word = mbase_cb->active_energy_cal_word;
-        config.save_step = mbase_cb->EC_SaveDiff;
+        config.meter_const = nd_mbase_meter_const(mbase_cb);
+        config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
+        config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
         nd_arena_init(&state_arena, state_buffer, sizeof(state_buffer));
         energy = metering_create(nd_arena_allocator(&state_arena), &config);
         if (energy == NULL) {
@@ -122,7 +123,7 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
 
     configure(state, mbase_cb);
     import_arrays(state, mbase_cb);
-    update = metering_add_pulses(state, direction, mbase_cb->TOUNo, pulses);
+    update = metering_add_pulses(state, direction, nd_mbase_TOUNo(mbase_cb), pulses);
     export_arrays(state, mbase_cb);
     return update;
 }

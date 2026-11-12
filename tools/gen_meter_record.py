@@ -130,6 +130,7 @@ def render(fields):
                 "((uint32_t)(sizeof(((struct %s *)0)->%s) / "
                 "sizeof(((struct %s *)0)->%s[0])))" % (name, STRUCT, name, STRUCT, name)
             )
+        lines.append("#define nd_mbase_%s(m) ((m)->%s)" % (name, name))
         lines.append("")
     lines.append("#endif")
     return "\n".join(lines)

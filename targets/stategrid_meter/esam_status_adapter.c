@@ -18,7 +18,7 @@ void nd_esam_status_chip_abnormal_set(struct instance_t *instance,
 
     if (block != NULL)
     {
-        block->esam_chip_abnormal = abnormal;
+        nd_mbase_esam_chip_abnormal(block) = abnormal;
     }
 }
 
@@ -28,7 +28,7 @@ void nd_esam_status_key_state_set(struct instance_t *instance, uint8_t state)
 
     if (block != NULL)
     {
-        block->key_state = state;
+        nd_mbase_key_state(block) = state;
     }
 }
 
@@ -38,7 +38,7 @@ void nd_esam_status_auth_on_set(struct instance_t *instance, uint8_t on)
 
     if (block != NULL)
     {
-        block->AuthOn = on;
+        nd_mbase_AuthOn(block) = on;
     }
 }
 
@@ -55,7 +55,7 @@ int nd_esam_status_meter_no_update(struct instance_t *instance,
     }
     for (i = 0; i < 6; i++)
     {
-        if (block->meterNo[i] != meter_no[i])
+        if (nd_mbase_meterNo(block)[i] != meter_no[i])
         {
             break;
         }
@@ -66,12 +66,12 @@ int nd_esam_status_meter_no_update(struct instance_t *instance,
     }
     for (i = 0; i < 6; i++)
     {
-        block->meterNo[i] = meter_no[i];
+        nd_mbase_meterNo(block)[i] = meter_no[i];
     }
     addr = ((uint32_t)(RES_DEV_EEPROM << 24)
             + ((uint32_t)mbase_block_static_eprom << 16)
             + nd_mbase_offset_meterNo());
-    nd_set_offset(instance, addr, block->meterNo, 6);
+    nd_set_offset(instance, addr, nd_mbase_meterNo(block), 6);
     return 1;
 }
 
@@ -80,7 +80,7 @@ int nd_esam_status_auth_pending(struct instance_t *instance)
     struct mbase_control_block_t *block = mb(instance);
 
     return block != NULL
-           && (block->term_auth_timeout != 0
-               || block->infrared_auth_timeout != 0
-               || block->auth_timeout_645 != 0);
+           && (nd_mbase_term_auth_timeout(block) != 0
+               || nd_mbase_infrared_auth_timeout(block) != 0
+               || nd_mbase_auth_timeout_645(block) != 0);
 }
