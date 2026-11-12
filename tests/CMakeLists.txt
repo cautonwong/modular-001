@@ -151,6 +151,7 @@ add_executable(firmware_sim
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_trace.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_devices.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_stubs.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_script.c
     ${CMAKE_CURRENT_SOURCE_DIR}/support/file_store.c
 )
 target_include_directories(firmware_sim PRIVATE ${FIRMWARE_SIM_INCLUDES})

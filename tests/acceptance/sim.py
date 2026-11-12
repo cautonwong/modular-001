@@ -81,6 +81,8 @@ class SimRun:
     messages: list[Message]
     eeprom: bytes
     flash: bytes
+    uart_tx: bytes
+    uart_tx_hex: list[str]
     duration_s: float
     run_dir: Path
 
@@ -125,6 +127,8 @@ class SimContext:
         verbose: bool = False,
         seed_eeprom: bytes | None = None,
         seed_flash: bytes | None = None,
+        scenario: str | None = None,
+        start_time: str | None = None,
     ) -> SimRun:
         result = self.harness.run(
             self.case_dir,
@@ -132,6 +136,8 @@ class SimContext:
             verbose=verbose,
             seed_eeprom=seed_eeprom,
             seed_flash=seed_flash,
+            scenario=scenario,
+            start_time=start_time,
         )
         self.runs.append(result)
         return result
@@ -152,6 +158,8 @@ class SimHarness:
         verbose: bool,
         seed_eeprom: bytes | None,
         seed_flash: bytes | None,
+        scenario: str | None = None,
+        start_time: str | None = None,
     ) -> SimRun:
         if not self.binary.is_file():
             raise HarnessError(
@@ -165,6 +173,11 @@ class SimHarness:
         eeprom_path = run_dir / "eeprom.bin"
         flash_path = run_dir / "flash.bin"
         trace_path = run_dir / "trace.txt"
+        scenario_path = run_dir / "scenario.txt"
+        uart_tx_path = run_dir / "uart-tx.bin"
+        uart_tx_hex_path = run_dir / "uart-tx.hex"
+        uart_tx_path.unlink(missing_ok=True)
+        uart_tx_hex_path.unlink(missing_ok=True)
         if seed_eeprom is None:
             eeprom_path.unlink(missing_ok=True)
         else:
@@ -184,7 +197,16 @@ class SimHarness:
             str(flash_path),
             "--trace",
             str(trace_path),
+            "--uart-tx",
+            str(uart_tx_path),
+            "--uart-tx-hex",
+            str(uart_tx_hex_path),
         ]
+        if scenario is not None:
+            scenario_path.write_text(scenario, encoding="utf-8")
+            command.extend(["--scenario", str(scenario_path)])
+        if start_time is not None:
+            command.extend(["--start-time", start_time])
         if verbose:
             command.append("--verbose")
 
@@ -274,6 +296,12 @@ class SimHarness:
             messages=messages,
             eeprom=eeprom_path.read_bytes(),
             flash=flash_path.read_bytes(),
+            uart_tx=uart_tx_path.read_bytes() if uart_tx_path.is_file() else b"",
+            uart_tx_hex=(
+                uart_tx_hex_path.read_text(encoding="utf-8").split()
+                if uart_tx_hex_path.is_file()
+                else []
+            ),
             duration_s=duration,
             run_dir=run_dir,
         )
@@ -295,6 +323,7 @@ def evidence_record(run: SimRun) -> dict[str, object]:
         "flash_size": len(run.flash),
         "eeprom_non_ff": run.non_ff_eeprom(),
         "flash_non_ff": run.non_ff_flash(),
+        "uart_tx_len": len(run.uart_tx),
         "reset_count": run.reset_count,
         "stderr_tail": run.stderr.splitlines()[-5:],
     }

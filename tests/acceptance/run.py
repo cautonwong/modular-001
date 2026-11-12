@@ -18,13 +18,8 @@ from cases import Case, SelectorError, describe, select  # noqa: E402
 from sim import HarnessError, SimContext, SimHarness, SimRun, SimTimeout, evidence_record  # noqa: E402
 from sim import write_jsonl  # noqa: E402
 
-CASE_MODULES = (
-    "test_boot",
-    "test_rtc",
-    "test_persistence",
-    "test_business_cycle",
-    "test_flash",
-    "test_determinism",
+CASE_MODULES = tuple(
+    path.stem for path in sorted(HERE.glob("test_*.py"))
 )
 
 STATUS_EXIT = {

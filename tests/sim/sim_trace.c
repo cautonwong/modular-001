@@ -60,7 +60,9 @@ int nd_sim_should_stop(struct instance_t *instance)
         return 1;
     }
 
-    if (cycle_index == 0) {
+    sim_scenario_apply(instance, cycle_index);
+
+    if (cycle_index == 0 && sim_scenario_power_on()) {
         /* The firmware initializes the meter in the power-off state. Keep the
          * normal metering path selected so the second tick is delivered to
          * pl_meter_base instead of the low-power pipeline. */
@@ -92,6 +94,7 @@ int nd_sim_should_stop(struct instance_t *instance)
 void nd_sim_after_run(struct instance_t *instance)
 {
     (void)instance;
+    sim_uart_drain();
 }
 
 void nd_sim_filter(struct instance_t *instance, struct pipeline_t *pipeline,

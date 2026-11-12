@@ -22,8 +22,8 @@ void mcu_init(void *init_type) { (void)init_type; }
 void mcu_clear_watchdog(void) {}
 uint8_t mcu_delay_us(volatile uint16_t count) { (void)count; return 0; }
 int mcu_delay_ms_power_down_quit(volatile uint16_t count) { (void)count; return 0; }
-uint8_t ac_power_off_monitor(void) { return 0; }
-uint8_t ac_power_on_monitor(void) { return 0; }
+uint8_t ac_power_off_monitor(void) { return (uint8_t)!sim_scenario_power_on(); }
+uint8_t ac_power_on_monitor(void) { return (uint8_t)sim_scenario_power_on(); }
 uint8_t mcu_uart_set_baud(uint32_t baud, uint8_t index) { (void)baud; (void)index; return 0; }
 uint8_t mcu_uart_init(void *init_config, uint8_t index, uint8_t infrared_enable)
 {
@@ -62,7 +62,11 @@ void opreate_second_pluse(uint8_t mode) { (void)mode; }
 void cpu_io_lowpower_cfg_chk(struct instance_t *instance) { (void)instance; }
 void mcu_uart_send_enable(uint8_t enable, size_t index) { (void)enable; (void)index; }
 void mcu_uart_recive_enable(uint8_t enable, size_t index) { (void)enable; (void)index; }
-int mcu_uart_send_byte(uint8_t byte, size_t index) { (void)byte; (void)index; return 0; }
+int mcu_uart_send_byte(uint8_t byte, size_t index)
+{
+    sim_uart_tx_byte(byte, (unsigned)index);
+    return 0;
+}
 int mcu_uart_recive_byte(uint8_t *byte, size_t index) { (void)byte; (void)index; return -1; }
 uint8_t mcu_uart_close(uint8_t index) { (void)index; return 0; }
 uint8_t mcu_uart_get_status(uint8_t index, uint8_t status) { (void)index; (void)status; return 0; }
@@ -117,10 +121,8 @@ void irq_system_init(void) {}
 void communication_chlx_init(struct fifo_t *txfifo, struct fifo_t *rxfifo,
                              uint8_t chl_type, struct instance_t *instance)
 {
-    (void)txfifo;
-    (void)rxfifo;
-    (void)chl_type;
     (void)instance;
+    sim_uart_bind(chl_type, txfifo, rxfifo);
 }
 void IOStateCheck(struct instance_t *instance, struct pipeline_t *pipeline)
 {
@@ -161,9 +163,9 @@ unsigned char CmdRn8209(unsigned char cmd, const struct dev_info_t *dev)
     (void)dev;
     return 0;
 }
-int nd_board_cover_closed(void) { return 1; }
+int nd_board_cover_closed(void) { return sim_scenario_cover_closed(); }
 void nd_board_cover_input_enable(void) {}
-int nd_board_key_released(void) { return 1; }
+int nd_board_key_released(void) { return sim_scenario_key_released(); }
 int openM_ioctl(int fd, int request, void *param)
 {
     (void)fd;
@@ -202,5 +204,5 @@ void nd_board_plc_event_set(int on) { (void)on; }
 void nd_board_relay_led_set(int on) { (void)on; }
 void nd_board_relay_feedback_input_enable(void) {}
 void nd_board_key_input_enable(void) {}
-int nd_board_key_pressed(void) { return 0; }
-int nd_board_relay_is_off(void) { return 1; }
+int nd_board_key_pressed(void) { return sim_scenario_key_pressed(); }
+int nd_board_relay_is_off(void) { return sim_scenario_relay_is_off(); }

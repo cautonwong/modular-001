@@ -13,6 +13,10 @@ typedef struct {
     const char *eeprom_path;
     const char *flash_path;
     const char *trace_path;
+    const char *scenario_path;
+    const char *uart_tx_path;
+    const char *uart_tx_hex_path;
+    const char *start_time;
     int verbose;
 } sim_config_t;
 
@@ -20,6 +24,20 @@ extern sim_config_t g_sim;
 
 int sim_devices_init(void);
 void sim_devices_close(void);
+
+int sim_scenario_load(const char *path);
+void sim_scenario_apply(struct instance_t *instance, unsigned cycle);
+int sim_scenario_power_on(void);
+int sim_scenario_relay_is_off(void);
+int sim_scenario_cover_closed(void);
+int sim_scenario_key_pressed(void);
+int sim_scenario_key_released(void);
+
+int sim_script_open(void);
+void sim_script_close(void);
+void sim_uart_bind(uint8_t channel, void *tx_fifo, void *rx_fifo);
+void sim_uart_tx_byte(uint8_t byte, unsigned index);
+void sim_uart_drain(void);
 
 int nd_sim_should_stop(struct instance_t *instance);
 void nd_sim_after_run(struct instance_t *instance);
