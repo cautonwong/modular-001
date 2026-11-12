@@ -62,10 +62,44 @@ def cases() -> set[str]:
     return found
 
 
+def update_counts(matrix: list[dict[str, str]]) -> None:
+    lines = MATRIX.read_text(encoding="utf-8").splitlines()
+    header = next(i for i, line in enumerate(lines) if line.startswith("| 域 |"))
+    start = header + 2
+    end = next(i for i, line in enumerate(lines) if line.startswith("| 合计 |"))
+    priorities = {}
+    for line in lines[start:end]:
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) == 9:
+            priorities[cells[0]] = cells[8]
+    by_domain: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
+    for row in matrix:
+        by_domain[row["domain"]][row["status"]] += 1
+    rows = []
+    for domain, counts in by_domain.items():
+        rows.append(
+            f"| {domain} | {sum(counts.values())} | {counts['A']} | "
+            f"{counts['B']} | {counts['C']} | {counts['D']} | "
+            f"{counts['E']} | {counts['X']} | {priorities.get(domain, 'P0')} |"
+        )
+    total = collections.Counter(row["status"] for row in matrix)
+    rows.append(
+        f"| 合计 | {len(matrix)} | {total['A']} | {total['B']} | "
+        f"{total['C']} | {total['D']} | {total['E']} | {total['X']} | |"
+    )
+    lines[start:end + 1] = rows
+    MATRIX.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strict", action="store_true", help="require every row to be A or X")
     parser.add_argument("--quiet", action="store_true", help="only print failures")
+    parser.add_argument(
+        "--update",
+        action="store_true",
+        help="rewrite the section 5 count table from row statuses",
+    )
     args = parser.parse_args()
 
     matrix = rows()
@@ -83,6 +117,9 @@ def main() -> int:
             errors.append(f"{row['id']} is X but has no exclusion reason")
         if args.strict and row["status"] not in {"A", "X"}:
             errors.append(f"{row['id']} is still {row['status']}")
+
+    if args.update:
+        update_counts(matrix)
 
     if not args.quiet:
         print(f"rows={len(matrix)} cases={len(registered)}")
