@@ -29,9 +29,11 @@ typedef struct {
     uint8_t profile_status;
     uint8_t log_count;
     uint8_t log_head;
-    uint32_t counters[8];
+    uint32_t counters[12];
     uint32_t registers[2];
     uint32_t filters[2];
+    uint32_t descriptors[2];
+    uint32_t error_register;
     nd_event_record_t log[ND_EVENT_LOG_MAX];
     uint16_t log_codes[ND_EVENT_LOG_MAX];
 } nd_idis_event_record_t;
@@ -42,7 +44,9 @@ typedef struct {
     uint16_t log_codes[ND_EVENT_LOG_MAX];
     uint8_t profile_status;
     uint8_t latest_event_code;
-    uint32_t counters[8];
+    uint32_t counters[12];
+    uint32_t descriptors[2];
+    uint32_t error_register;
     nd_idis_profile_state_t *log_profile;
     nd_idis_profile_state_t
         *category_logs[ND_IDIS_EVENT_LOG_CATEGORY_COUNT];

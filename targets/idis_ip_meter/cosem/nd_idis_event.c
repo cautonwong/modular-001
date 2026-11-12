@@ -261,6 +261,9 @@ int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
     memcpy(record.registers, state->alarm.registers,
            sizeof(record.registers));
     memcpy(record.filters, state->alarm.filters, sizeof(record.filters));
+    memcpy(record.descriptors, state->descriptors,
+           sizeof(record.descriptors));
+    record.error_register = state->error_register;
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -287,5 +290,8 @@ int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
     memcpy(state->alarm.registers, record.registers,
            sizeof(state->alarm.registers));
     memcpy(state->alarm.filters, record.filters, sizeof(state->alarm.filters));
+    memcpy(state->descriptors, record.descriptors,
+           sizeof(state->descriptors));
+    state->error_register = record.error_register;
     return 0;
 }

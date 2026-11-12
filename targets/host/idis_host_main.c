@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "infra/memory/file_store.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -30,6 +31,7 @@
 #define EEPROM_PUSH 9216u
 #define EEPROM_SCRIPT 15360u
 #define EEPROM_SINGLE_ACTION 22528u
+#define EEPROM_POWER 23552u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -98,10 +100,33 @@ static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
     } else if (quantity == ND_MEASURE_ACTIVE_POWER) {
         value = 5000;
         unit = ND_MEASUREMENT_UNIT_WATT;
-    } else if (quantity == ND_MEASURE_POWER_FACTOR) {
-        value = 950;
+    } else if (quantity == ND_MEASURE_POWER_FACTOR
+               || quantity == ND_MEASURE_POWER_FACTOR_MIN
+               || quantity == ND_MEASURE_POWER_FACTOR_AVG) {
+        value = quantity == ND_MEASURE_POWER_FACTOR ? 950 : 900;
         scaler = -3;
         unit = ND_MEASUREMENT_UNIT_NONE;
+    } else if (quantity == ND_MEASURE_ACTIVE_POWER_EXPORT) {
+        value = 1000;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_REACTIVE_POWER_IMPORT
+               || quantity == ND_MEASURE_REACTIVE_POWER_EXPORT) {
+        value = 2000;
+        unit = ND_MEASUREMENT_UNIT_VAR;
+    } else if (quantity == ND_MEASURE_APPARENT_POWER_IMPORT
+               || quantity == ND_MEASURE_APPARENT_POWER_EXPORT) {
+        value = 3000;
+        unit = ND_MEASUREMENT_UNIT_VA;
+    } else if (quantity == ND_MEASURE_TOTAL_ACTIVE_POWER) {
+        value = 6000;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_ACTIVE_POWER_NET) {
+        value = 4000;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_CURRENT_SUM) {
+        value = 600;
+        scaler = -2;
+        unit = ND_MEASUREMENT_UNIT_AMPERE;
     }
     *out = (nd_measurement_value_t){
         .value = value,
@@ -284,6 +309,7 @@ int main(int argc, char **argv)
         .phase_count = 3,
     };
     nd_idis_pq_init(&objects.pq, &pq_config);
+    nd_power_failure_init(&objects.power_failure, 60);
     (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                    1, 4000);
     objects.demand[0].current = (nd_demand_snapshot_t){
@@ -351,10 +377,33 @@ int main(int argc, char **argv)
     (void)nd_idis_clock_load(&objects.clock, nd_file_store_port(&eeprom),
                              EEPROM_CLOCK);
     (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
+    (void)nd_idis_power_load(&objects.power_failure,
+                             nd_file_store_port(&eeprom), EEPROM_POWER);
     (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
                                 EEPROM_CALENDAR);
     (void)nd_idis_mbus_load(&objects.mbus, nd_file_store_port(&eeprom),
                             EEPROM_MBUS);
+    if (objects.ldn_len == 0) {
+        memcpy(objects.ldn, "0000000000000001", 16);
+        objects.ldn_len = 16;
+    }
+    for (uint8_t index = 0; index < 6; index++) {
+        if (objects.device_id_len[index] == 0) {
+            snprintf((char *)objects.device_id[index],
+                     sizeof(objects.device_id[index]), "DEV%05u", index + 1);
+            objects.device_id_len[index] = 8;
+        }
+    }
+    for (uint8_t channel = 0; channel < ND_MBUS_CHANNELS; channel++) {
+        for (uint8_t id = 0; id < 2; id++) {
+            if (objects.mbus.device_id_len[channel][id] == 0) {
+                snprintf((char *)objects.mbus.device_id[channel][id],
+                         sizeof(objects.mbus.device_id[channel][id]),
+                         "MB%u-%u", channel + 1, id);
+                objects.mbus.device_id_len[channel][id] = 4;
+            }
+        }
+    }
     (void)nd_idis_push_load(&objects.push, nd_file_store_port(&eeprom),
                             EEPROM_PUSH);
     /* Live demand values do not come from the backup. */
@@ -411,6 +460,7 @@ int main(int argc, char **argv)
     nd_idis_scheduler_init(&objects.scheduler);
     objects.reg.clock = &objects.clock;
     objects.reg.pq = &objects.pq;
+    objects.reg.power = &objects.power_failure;
 
     nd_idis_event_init(&objects.event, nd_idis_event_rules,
                        nd_idis_event_rule_count);
@@ -467,6 +517,10 @@ int main(int argc, char **argv)
         }
         if (second == 5) {
             (void)nd_idis_event_raise(&objects.event, 7);
+            (void)nd_power_failure_off(&objects.power_failure, &now.time);
+        }
+        if (second == 10) {
+            (void)nd_power_failure_on(&objects.power_failure, &now.time);
         }
     }
 
@@ -599,7 +653,10 @@ int main(int argc, char **argv)
                                EEPROM_SCRIPT) != 0
         || nd_idis_single_action_save(&objects.single_action,
                                       nd_file_store_port(&eeprom),
-                                      EEPROM_SINGLE_ACTION) != 0) {
+                                      EEPROM_SINGLE_ACTION) != 0
+        || nd_idis_power_save(&objects.power_failure,
+                              nd_file_store_port(&eeprom),
+                              EEPROM_POWER) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }
@@ -631,6 +688,8 @@ int main(int argc, char **argv)
     printf("push=%" PRIu32 "\n", objects.push.state.setups[1].pushes);
     printf("script=%u\n",
            host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT));
+    printf("power=%u/%u\n", objects.power_failure.count,
+           objects.power_failure.last_duration);
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

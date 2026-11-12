@@ -134,6 +134,48 @@ static void test_capture_updates_reactive_group(void)
     TEST_ASSERT_EQUAL_UINT32(0, objects.max_demand[0].value);
 }
 
+static void test_last_average_and_apparent_groups(void)
+{
+    objects.demand[4].history.last_value = 42; /* apparent import */
+    objects.demand[4].history.status = 7;
+    const nd_obis_t last = {1, 0, 9, 5, 0, 255};
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_EXTENDED_REGISTER, &last, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(42, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_EXTENDED_REGISTER, &last, 3,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(32, buffer[5]); /* VA */
+
+    const nd_obis_t apparent_demand = {1, 0, 9, 4, 0, 255};
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_DEMAND_REGISTER,
+                                            &apparent_demand, 3, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(42, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+
+    uint8_t zero[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, zero, sizeof(zero));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_EXTENDED_REGISTER, &last,
+                                               1, &in, NULL));
+    TEST_ASSERT_EQUAL_UINT32(0, objects.demand[4].history.last_value);
+}
+
 static void test_demand_state_persists(void)
 {
     static uint8_t memory[512];
@@ -156,6 +198,7 @@ int main(void)
     RUN_TEST(test_demand_reset_and_next_period);
     RUN_TEST(test_capture_updates_active_rate);
     RUN_TEST(test_capture_updates_reactive_group);
+    RUN_TEST(test_last_average_and_apparent_groups);
     RUN_TEST(test_demand_state_persists);
     return UNITY_END();
 }

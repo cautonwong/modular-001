@@ -33,6 +33,31 @@ static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
         value = 5001;
         scaler = -2;
         unit = ND_MEASUREMENT_UNIT_HERTZ;
+    } else if (quantity == ND_MEASURE_ACTIVE_POWER_EXPORT) {
+        value = 1200;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_REACTIVE_POWER_IMPORT
+               || quantity == ND_MEASURE_REACTIVE_POWER_EXPORT) {
+        value = 2200;
+        unit = ND_MEASUREMENT_UNIT_VAR;
+    } else if (quantity == ND_MEASURE_APPARENT_POWER_IMPORT
+               || quantity == ND_MEASURE_APPARENT_POWER_EXPORT) {
+        value = 3200;
+        unit = ND_MEASUREMENT_UNIT_VA;
+    } else if (quantity == ND_MEASURE_TOTAL_ACTIVE_POWER) {
+        value = 6200;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_ACTIVE_POWER_NET) {
+        value = 4200;
+        unit = ND_MEASUREMENT_UNIT_WATT;
+    } else if (quantity == ND_MEASURE_CURRENT_SUM) {
+        value = 600;
+        scaler = -2;
+        unit = ND_MEASUREMENT_UNIT_AMPERE;
+    } else if (quantity == ND_MEASURE_POWER_FACTOR_MIN
+               || quantity == ND_MEASURE_POWER_FACTOR_AVG) {
+        value = 900;
+        scaler = -3;
     }
     *out = (nd_measurement_value_t){.value = value, .scaler = scaler,
                                     .unit = unit, .phase = phase,
@@ -212,6 +237,62 @@ static void test_average_voltage_register(void)
     TEST_ASSERT_EQUAL_UINT8(35, buffer[5]);
 }
 
+static void test_directional_power_and_sum_registers(void)
+{
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
+    nd_idis_objects_t objects = {.reg = {.measurement = &measurement}};
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    const nd_obis_t *lns[] = {
+        &ND_OBIS_ACTIVE_POWER_EXPORT,     &ND_OBIS_REACTIVE_POWER_IMPORT,
+        &ND_OBIS_APPARENT_POWER_EXPORT,   &ND_OBIS_ACTIVE_POWER_COMBINED,
+        &ND_OBIS_ACTIVE_POWER_NET,        &ND_OBIS_CURRENT_SUM,
+        &ND_OBIS_POWER_FACTOR_MIN,        &ND_OBIS_POWER_FACTOR_AVG,
+    };
+    const uint32_t expected[] = {1200, 2200, 3200, 6200, 4200, 600, 900, 900};
+    for (uint8_t index = 0; index < 8; index++) {
+        nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                                lns[index], 2, NULL, &out));
+        TEST_ASSERT_EQUAL_UINT8(ND_AXDR_DOUBLE_LONG_UNSIGNED, buffer[0]);
+        TEST_ASSERT_EQUAL_UINT32(expected[index],
+                                 ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+    }
+}
+
+static void test_measurement_period_register(void)
+{
+    nd_idis_objects_t objects = {0};
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_MEASUREMENT_PERIOD_3, 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_LONG_UNSIGNED, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT16(0, (uint16_t)((buffer[1] << 8) | buffer[2]));
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    nd_axdr_put_tag(&out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+    nd_axdr_put_u32(&out, 300);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, out.len);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_MEASUREMENT_PERIOD_3, 2,
+                                            &in));
+    TEST_ASSERT_EQUAL_UINT32(300, objects.reg.measurement_period_3);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16, ND_IC_REGISTER,
+                                               &ND_OBIS_MEASUREMENT_PERIOD_3,
+                                               1, NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(0, objects.reg.measurement_period_3);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -220,5 +301,7 @@ int main(void)
     RUN_TEST(test_unknown_register_is_rejected);
     RUN_TEST(test_energy_register_mapping);
     RUN_TEST(test_average_voltage_register);
+    RUN_TEST(test_directional_power_and_sum_registers);
+    RUN_TEST(test_measurement_period_register);
     return UNITY_END();
 }

@@ -12,7 +12,10 @@ typedef enum {
     PARAM_PQ_CUT,
     PARAM_PQ_SAG_TIME,
     PARAM_PQ_SWELL_TIME,
-    PARAM_PQ_CUT_TIME
+    PARAM_PQ_CUT_TIME,
+    PARAM_POWER_DURATION,
+    PARAM_POWER_THRESHOLD,
+    PARAM_MEASUREMENT_PERIOD
 } param_kind_t;
 
 static param_kind_t param_kind_for(const nd_obis_t *ln)
@@ -37,6 +40,15 @@ static param_kind_t param_kind_for(const nd_obis_t *ln)
     }
     if (nd_obis_eq(ln, &ND_OBIS_PQ_CUT_TIME)) {
         return PARAM_PQ_CUT_TIME;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_POWER_FAILURE_DURATION)) {
+        return PARAM_POWER_DURATION;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_POWER_FAILURE_THRESHOLD)) {
+        return PARAM_POWER_THRESHOLD;
+    }
+    if (nd_obis_eq(ln, &ND_OBIS_MEASUREMENT_PERIOD_3)) {
+        return PARAM_MEASUREMENT_PERIOD;
     }
     return PARAM_NONE;
 }
@@ -98,16 +110,80 @@ static int32_t param_value(const nd_idis_register_state_t *state,
                    ? time_value(state->pq->config.cut_debounce_seconds,
                                 state->pq->config.debounce_seconds)
                    : 0;
+    case PARAM_POWER_DURATION:
+        *scaler = 0;
+        *unit = 7;
+        return state->power != NULL ? (int32_t)state->power->last_duration : 0;
+    case PARAM_POWER_THRESHOLD:
+        *scaler = 0;
+        *unit = 7;
+        return state->power != NULL ? state->power->threshold_seconds : 0;
+    case PARAM_MEASUREMENT_PERIOD:
+        *scaler = 0;
+        *unit = 7;
+        return (int32_t)state->measurement_period_3;
     default:
         return 0;
     }
+}
+
+static int pq_stat_for(const nd_obis_t *ln, const nd_pq_state_t *pq,
+                       int32_t *value, int8_t *scaler, uint8_t *unit,
+                       int *has_unit)
+{
+    for (uint8_t phase = 0; phase < 3; phase++) {
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])) {
+            *value = pq->sag_phase_count[phase];
+            *has_unit = 0;
+            return 0;
+        }
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])) {
+            *value = (int32_t)pq->sag_phase_duration[phase];
+            *scaler = 0;
+            *unit = 7;
+            *has_unit = 1;
+            return 0;
+        }
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])) {
+            *value = pq->sag_phase_magnitude[phase];
+            *scaler = -1;
+            *unit = 35;
+            *has_unit = 1;
+            return 0;
+        }
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])) {
+            *value = pq->swell_phase_count[phase];
+            *has_unit = 0;
+            return 0;
+        }
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])) {
+            *value = (int32_t)pq->swell_phase_duration[phase];
+            *scaler = 0;
+            *unit = 7;
+            *has_unit = 1;
+            return 0;
+        }
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
+            *value = pq->swell_phase_magnitude[phase];
+            *scaler = -1;
+            *unit = 35;
+            *has_unit = 1;
+            return 0;
+        }
+    }
+    return -1;
 }
 
 static int get_param(nd_idis_register_state_t *state, param_kind_t kind,
                      uint8_t attribute_id, nd_axdr_writer_t *out)
 {
     if ((kind == PARAM_CLOCK_SHIFT && state->clock == NULL)
-        || (kind != PARAM_CLOCK_SHIFT && state->pq == NULL)) {
+        || ((kind == PARAM_POWER_DURATION || kind == PARAM_POWER_THRESHOLD)
+            && state->power == NULL)
+        || ((kind == PARAM_PQ_SAG || kind == PARAM_PQ_SWELL
+             || kind == PARAM_PQ_CUT || kind == PARAM_PQ_SAG_TIME
+             || kind == PARAM_PQ_SWELL_TIME || kind == PARAM_PQ_CUT_TIME)
+            && state->pq == NULL)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     int8_t scaler;
@@ -195,6 +271,36 @@ static int measurement_for(const nd_obis_t *ln, nd_measure_quantity_t *quantity,
     } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_IMPORT)) {
         *quantity = ND_MEASURE_ACTIVE_POWER;
         *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_EXPORT)) {
+        *quantity = ND_MEASURE_ACTIVE_POWER_EXPORT;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_REACTIVE_POWER_IMPORT)) {
+        *quantity = ND_MEASURE_REACTIVE_POWER_IMPORT;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_REACTIVE_POWER_EXPORT)) {
+        *quantity = ND_MEASURE_REACTIVE_POWER_EXPORT;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_APPARENT_POWER_IMPORT)) {
+        *quantity = ND_MEASURE_APPARENT_POWER_IMPORT;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_APPARENT_POWER_EXPORT)) {
+        *quantity = ND_MEASURE_APPARENT_POWER_EXPORT;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_COMBINED)) {
+        *quantity = ND_MEASURE_TOTAL_ACTIVE_POWER;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_NET)) {
+        *quantity = ND_MEASURE_ACTIVE_POWER_NET;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_SUM)) {
+        *quantity = ND_MEASURE_CURRENT_SUM;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_MIN)) {
+        *quantity = ND_MEASURE_POWER_FACTOR_MIN;
+        *phase = 0;
+    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_AVG)) {
+        *quantity = ND_MEASURE_POWER_FACTOR_AVG;
+        *phase = 0;
     } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR)) {
         *quantity = ND_MEASURE_POWER_FACTOR;
         *phase = 0;
@@ -221,6 +327,29 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     param_kind_t param = param_kind_for(ln);
     if (param != PARAM_NONE) {
         return get_param(state, param, attribute_id, out);
+    }
+    if (state->pq != NULL) {
+        int32_t value = 0;
+        int8_t scaler = 0;
+        uint8_t unit = 0;
+        int has_unit = 0;
+        if (pq_stat_for(ln, state->pq, &value, &scaler, &unit, &has_unit)
+            == 0) {
+            if (attribute_id == 2) {
+                nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+                nd_axdr_put_u16(out, (uint16_t)value);
+            } else if (attribute_id == 3 && has_unit) {
+                nd_axdr_put_structure_header(out, 2);
+                nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+                nd_axdr_put_u8(out, (uint8_t)scaler);
+                nd_axdr_put_tag(out, ND_AXDR_ENUM);
+                nd_axdr_put_u8(out, unit);
+            } else {
+                return ND_ERR_ATTRIBUTE_UNDEFINED;
+            }
+            return nd_axdr_writer_ok(out) ? ND_OK
+                                          : ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
     }
     int average_channel = average_channel_for(ln);
     if (average_channel >= 0) {
@@ -343,6 +472,20 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         state->clock->time_shift_limit = (uint16_t)value;
         return ND_OK;
     }
+    if (kind == PARAM_MEASUREMENT_PERIOD) {
+        state->measurement_period_3 = value;
+        return ND_OK;
+    }
+    if (kind == PARAM_POWER_THRESHOLD) {
+        if (state->power == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        state->power->threshold_seconds = (uint16_t)value;
+        return ND_OK;
+    }
+    if (kind == PARAM_POWER_DURATION) {
+        return ND_ERR_ACCESS_DENIED;
+    }
     if (state->pq == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
@@ -384,6 +527,10 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (method_id == 1 && state->clock != NULL
         && nd_obis_eq(ln, &ND_OBIS_CLOCK_SHIFT_LIMIT)) {
         state->clock->time_shift_limit = 60;
+        return ND_OK;
+    }
+    if (method_id == 1 && nd_obis_eq(ln, &ND_OBIS_MEASUREMENT_PERIOD_3)) {
+        state->measurement_period_3 = 0;
         return ND_OK;
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;

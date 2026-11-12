@@ -34,6 +34,17 @@ typedef struct {
     uint8_t frequency_high_active;
     uint8_t unbalance_active;
     uint8_t cut_active;
+    /* Per-phase statistics exposed as IC3 registers (1-0:32/52/72.x). */
+    uint16_t sag_phase_count[3];
+    uint32_t sag_phase_duration[3];
+    int32_t sag_phase_magnitude[3];
+    uint16_t sag_phase_timer[3];
+    uint8_t sag_phase_active[3];
+    uint16_t swell_phase_count[3];
+    uint32_t swell_phase_duration[3];
+    int32_t swell_phase_magnitude[3];
+    uint16_t swell_phase_timer[3];
+    uint8_t swell_phase_active[3];
 } nd_pq_state_t;
 
 void nd_pq_init(nd_pq_state_t *state, const nd_pq_config_t *config);

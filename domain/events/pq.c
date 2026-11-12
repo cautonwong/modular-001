@@ -59,6 +59,34 @@ static uint16_t effective_time(uint16_t specific, uint16_t fallback)
     return value == 0 ? 1 : value;
 }
 
+static void phase_stat(uint16_t *timer, uint8_t *active, uint16_t *count,
+                       uint32_t *duration, int32_t *magnitude, uint16_t limit,
+                       uint8_t condition, int32_t value, int sag)
+{
+    if (condition) {
+        if (*timer < 0xFFFF) {
+            (*timer)++;
+        }
+        if (*timer >= limit && !*active) {
+            *active = 1;
+            (*count)++;
+            *magnitude = value;
+        }
+        if (*active) {
+            if (sag ? value < *magnitude : value > *magnitude) {
+                *magnitude = value;
+            }
+            *duration = *timer;
+        }
+    } else {
+        if (*active) {
+            *duration = *timer;
+        }
+        *active = 0;
+        *timer = 0;
+    }
+}
+
 uint8_t nd_pq_on_second(nd_pq_state_t *state,
                         const nd_measurement_value_t voltage[3],
                         const nd_measurement_value_t *frequency,
@@ -94,6 +122,24 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
             max_phase = (uint8_t)(phase + 1);
         }
         sum += voltage[phase].value;
+        if (phase < 3) {
+            phase_stat(&state->sag_phase_timer[phase],
+                       &state->sag_phase_active[phase],
+                       &state->sag_phase_count[phase],
+                       &state->sag_phase_duration[phase],
+                       &state->sag_phase_magnitude[phase], sag_time,
+                       state->config.voltage_sag > 0
+                           && voltage[phase].value < state->config.voltage_sag,
+                       voltage[phase].value, 1);
+            phase_stat(&state->swell_phase_timer[phase],
+                       &state->swell_phase_active[phase],
+                       &state->swell_phase_count[phase],
+                       &state->swell_phase_duration[phase],
+                       &state->swell_phase_magnitude[phase], swell_time,
+                       state->config.voltage_swell > 0
+                           && voltage[phase].value > state->config.voltage_swell,
+                       voltage[phase].value, 0);
+        }
     }
     uint8_t sag = state->config.voltage_sag > 0
         && min_voltage < state->config.voltage_sag;

@@ -87,12 +87,17 @@ static void test_group_and_rate_select_the_register(void)
                                      | ((uint32_t)buffer[2] << 16)
                                      | ((uint32_t)buffer[3] << 8) | buffer[4]);
 
-    /* Apparent energy groups are not modelled. */
-    const nd_obis_t apparent = {1, 0, 9, 6, 0, 255};
-    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+    /* Apparent energy groups 9/10 map to indices 20..29. */
+    const nd_obis_t apparent = {1, 0, 9, 6, 2, 255};
+    objects.max_demand[22] = (nd_idis_extended_state_t){.value = 88};
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_get(&objects, 16,
                                             ND_IC_EXTENDED_REGISTER, &apparent,
                                             2, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(88, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
 static void test_max_demand_update_keeps_maximum(void)

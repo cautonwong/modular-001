@@ -15,6 +15,8 @@ typedef struct {
     nd_idis_mbus_value_t values[ND_MBUS_CHANNELS]
                                 [ND_IDIS_MBUS_VALUES_PER_CHANNEL];
     uint8_t port_speed[ND_IDIS_MBUS_PORTS];
+    uint8_t device_id_len[ND_MBUS_CHANNELS][2];
+    uint8_t device_id[ND_MBUS_CHANNELS][2][48];
 } nd_idis_mbus_t;
 
 /* Initializes clients and value objects; the link port stays unbound. */

@@ -19,6 +19,7 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "domain/metering/energy_set.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_mbus.h"
+#include "domain/events/power_failure.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 
 /*
@@ -40,6 +41,11 @@ typedef struct {
     nd_function_control_t functions;
     nd_idis_push_t push;
     nd_single_action_t single_action;
+    nd_power_failure_state_t power_failure;
+    uint8_t ldn_len;
+    uint8_t ldn[16];
+    uint8_t device_id_len[6];
+    uint8_t device_id[6][16];
     nd_idis_mbus_t mbus;
     nd_idis_calendar_state_t calendar;
     nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];

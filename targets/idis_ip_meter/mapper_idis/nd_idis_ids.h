@@ -12,6 +12,37 @@ static const nd_obis_t ND_OBIS_CURRENT_L1 = {1, 0, 31, 7, 0, 255};
 static const nd_obis_t ND_OBIS_CURRENT_L2 = {1, 0, 51, 7, 0, 255};
 static const nd_obis_t ND_OBIS_CURRENT_L3 = {1, 0, 71, 7, 0, 255};
 static const nd_obis_t ND_OBIS_ACTIVE_POWER_IMPORT = {1, 0, 1, 7, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_POWER_EXPORT = {1, 0, 2, 7, 0, 255};
+static const nd_obis_t ND_OBIS_REACTIVE_POWER_IMPORT = {1, 0, 3, 7, 0, 255};
+static const nd_obis_t ND_OBIS_REACTIVE_POWER_EXPORT = {1, 0, 4, 7, 0, 255};
+static const nd_obis_t ND_OBIS_APPARENT_POWER_IMPORT = {1, 0, 9, 7, 0, 255};
+static const nd_obis_t ND_OBIS_APPARENT_POWER_EXPORT = {1, 0, 10, 7, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_POWER_COMBINED = {1, 0, 15, 7, 0, 255};
+static const nd_obis_t ND_OBIS_ACTIVE_POWER_NET = {1, 0, 16, 7, 0, 255};
+static const nd_obis_t ND_OBIS_CURRENT_SUM = {1, 0, 90, 7, 0, 255};
+static const nd_obis_t ND_OBIS_POWER_FACTOR_MIN = {1, 0, 13, 3, 0, 255};
+static const nd_obis_t ND_OBIS_POWER_FACTOR_AVG = {1, 0, 13, 5, 0, 255};
+static const nd_obis_t ND_OBIS_MEASUREMENT_PERIOD_3 = {1, 0, 0, 8, 2, 255};
+static const nd_obis_t ND_OBIS_LDN = {0, 0, 42, 0, 0, 255};
+static const nd_obis_t ND_OBIS_DEVICE_IDS[6] = {
+    {0, 0, 96, 1, 0, 255}, {0, 0, 96, 1, 1, 255},
+    {0, 0, 96, 1, 2, 255}, {0, 0, 96, 1, 3, 255},
+    {0, 0, 96, 1, 4, 255}, {0, 0, 96, 1, 5, 255},
+};
+static const nd_obis_t ND_OBIS_MBUS_DEVICE_IDS[4][2] = {
+    {{0, 1, 96, 1, 0, 255}, {0, 1, 96, 1, 1, 255}},
+    {{0, 2, 96, 1, 0, 255}, {0, 2, 96, 1, 1, 255}},
+    {{0, 3, 96, 1, 0, 255}, {0, 3, 96, 1, 1, 255}},
+    {{0, 4, 96, 1, 0, 255}, {0, 4, 96, 1, 1, 255}},
+};
+static const nd_obis_t ND_OBIS_PROFILE_STATUS_MBUS[4] = {
+    {0, 1, 96, 10, 3, 255}, {0, 2, 96, 10, 3, 255},
+    {0, 3, 96, 10, 3, 255}, {0, 4, 96, 10, 3, 255},
+};
+static const nd_obis_t ND_OBIS_MBUS_EVENT_OBJECTS[4] = {
+    {0, 1, 96, 11, 4, 255}, {0, 2, 96, 11, 4, 255},
+    {0, 3, 96, 11, 4, 255}, {0, 4, 96, 11, 4, 255},
+};
 static const nd_obis_t ND_OBIS_POWER_FACTOR = {1, 0, 13, 7, 0, 255};
 static const nd_obis_t ND_OBIS_FREQUENCY = {1, 0, 14, 7, 0, 255};
 static const nd_obis_t ND_OBIS_BILLING_PROFILE = {0, 0, 98, 1, 0, 255};
@@ -21,6 +52,35 @@ static const nd_obis_t ND_OBIS_PQ_PROFILE = {1, 0, 99, 14, 0, 255};
 static const nd_obis_t ND_OBIS_EVENT_OBJECT_STANDARD = {0, 0, 96, 11, 0, 255};
 static const nd_obis_t ND_OBIS_ALARM_REGISTER_1 = {0, 0, 97, 98, 0, 255};
 static const nd_obis_t ND_OBIS_EVENT_COUNTER_1 = {0, 0, 96, 15, 0, 255};
+static const nd_obis_t ND_OBIS_EVENT_COUNTERS[12] = {
+    {0, 0, 96, 15, 0, 255},  {0, 0, 96, 15, 1, 255},
+    {0, 0, 96, 15, 2, 255},  {0, 0, 96, 15, 3, 255},
+    {0, 0, 96, 15, 4, 255},  {0, 0, 96, 15, 5, 255},
+    {0, 0, 96, 15, 6, 255},  {0, 0, 96, 15, 7, 255},
+    {0, 0, 96, 15, 8, 255},  {0, 0, 96, 15, 9, 255},
+    {0, 0, 96, 15, 10, 255}, {0, 0, 96, 15, 11, 255},
+};
+static const nd_obis_t ND_OBIS_ALARM_REGISTER_2 = {0, 0, 97, 98, 1, 255};
+static const nd_obis_t ND_OBIS_ALARM_FILTER_1 = {0, 0, 97, 98, 10, 255};
+static const nd_obis_t ND_OBIS_ALARM_FILTER_2 = {0, 0, 97, 98, 11, 255};
+static const nd_obis_t ND_OBIS_ALARM_DESCRIPTOR_1 = {0, 0, 97, 98, 20, 255};
+static const nd_obis_t ND_OBIS_ALARM_DESCRIPTOR_2 = {0, 0, 97, 98, 21, 255};
+static const nd_obis_t ND_OBIS_ERROR_REGISTER = {0, 0, 97, 97, 0, 255};
+static const nd_obis_t ND_OBIS_POWER_FAILURE_COUNT = {0, 0, 96, 7, 21, 255};
+static const nd_obis_t ND_OBIS_POWER_FAILURE_LONG_COUNT = {0, 0, 96, 7, 9, 255};
+static const nd_obis_t ND_OBIS_POWER_FAILURE_THRESHOLD = {0, 0, 96, 7, 20, 255};
+static const nd_obis_t ND_OBIS_PQ_SAG_COUNT[3] = {
+    {1, 0, 32, 32, 0, 255}, {1, 0, 52, 32, 0, 255}, {1, 0, 72, 32, 0, 255}};
+static const nd_obis_t ND_OBIS_PQ_SAG_DURATION[3] = {
+    {1, 0, 32, 33, 0, 255}, {1, 0, 52, 33, 0, 255}, {1, 0, 72, 33, 0, 255}};
+static const nd_obis_t ND_OBIS_PQ_SAG_MAGNITUDE[3] = {
+    {1, 0, 32, 34, 0, 255}, {1, 0, 52, 34, 0, 255}, {1, 0, 72, 34, 0, 255}};
+static const nd_obis_t ND_OBIS_PQ_SWELL_COUNT[3] = {
+    {1, 0, 32, 36, 0, 255}, {1, 0, 52, 36, 0, 255}, {1, 0, 72, 36, 0, 255}};
+static const nd_obis_t ND_OBIS_PQ_SWELL_DURATION[3] = {
+    {1, 0, 32, 37, 0, 255}, {1, 0, 52, 37, 0, 255}, {1, 0, 72, 37, 0, 255}};
+static const nd_obis_t ND_OBIS_PQ_SWELL_MAGNITUDE[3] = {
+    {1, 0, 32, 38, 0, 255}, {1, 0, 52, 38, 0, 255}, {1, 0, 72, 38, 0, 255}};
 static const nd_obis_t ND_OBIS_STANDARD_EVENT_LOG = {0, 0, 99, 98, 0, 255};
 static const nd_obis_t ND_OBIS_PROFILE_STATUS_1 = {0, 0, 96, 10, 1, 255};
 static const nd_obis_t ND_OBIS_PROFILE_STATUS_2 = {0, 0, 96, 10, 2, 255};

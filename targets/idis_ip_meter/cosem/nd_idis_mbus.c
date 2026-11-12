@@ -10,6 +10,8 @@ typedef struct {
     uint8_t port_speed[ND_IDIS_MBUS_PORTS];
     nd_idis_mbus_value_t values[ND_MBUS_CHANNELS]
                                [ND_IDIS_MBUS_VALUES_PER_CHANNEL];
+    uint8_t device_id_len[ND_MBUS_CHANNELS][2];
+    uint8_t device_id[ND_MBUS_CHANNELS][2][48];
 } nd_idis_mbus_record_t;
 
 void nd_idis_mbus_init(nd_idis_mbus_t *mbus)
@@ -45,6 +47,9 @@ int nd_idis_mbus_save(const nd_idis_mbus_t *mbus, nd_store_t *store,
     for (uint8_t port = 0; port < ND_IDIS_MBUS_PORTS; port++) {
         record.port_speed[port] = mbus->port_speed[port];
     }
+    memcpy(record.device_id_len, mbus->device_id_len,
+           sizeof(record.device_id_len));
+    memcpy(record.device_id, mbus->device_id, sizeof(record.device_id));
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -69,5 +74,8 @@ int nd_idis_mbus_load(nd_idis_mbus_t *mbus, nd_store_t *store, uint32_t offset)
     for (uint8_t port = 0; port < ND_IDIS_MBUS_PORTS; port++) {
         mbus->port_speed[port] = record.port_speed[port];
     }
+    memcpy(mbus->device_id_len, record.device_id_len,
+           sizeof(mbus->device_id_len));
+    memcpy(mbus->device_id, record.device_id, sizeof(mbus->device_id));
     return 0;
 }

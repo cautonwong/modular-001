@@ -24,17 +24,37 @@ static void put_datetime(nd_axdr_writer_t *out, const nd_datetime_t *time)
     nd_axdr_put_octets(out, data, sizeof(data));
 }
 
+static int group_index(uint8_t group)
+{
+    switch (group) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        return group - 1;
+    case 9:
+        return 4; /* apparent import */
+    case 10:
+        return 5; /* apparent export */
+    default:
+        return -1;
+    }
+}
+
 static nd_idis_extended_state_t *state_for(void *ctx, const nd_obis_t *ln)
 {
     /* Maximum demand LNs are 1-0:G.6.R.255: G selects the group (1 active
-     * import, 2 active export, 3 reactive import, 4 reactive export) and R the
-     * rate (0 total, 1..4). Apparent energy groups 9 and 10 are not modelled. */
-    if (ctx == NULL || ln == NULL || ln->a != 1 || ln->b != 0 || ln->c < 1
-        || ln->c > 4 || ln->d != 6 || ln->e > 4 || ln->f != 255) {
+     * import, 2 active export, 3 reactive import, 4 reactive export, 9/10
+     * apparent import/export) and R the rate (0 total, 1..4). */
+    if (ctx == NULL || ln == NULL || ln->a != 1 || ln->b != 0
+        || ln->d != 6 || ln->e > 4 || ln->f != 255) {
         return NULL;
     }
-    uint8_t index = (uint8_t)((ln->c - 1) * 5 + ln->e);
-    return &((nd_idis_extended_state_t *)ctx)[index];
+    int group = group_index(ln->c);
+    if (group < 0) {
+        return NULL;
+    }
+    return &((nd_idis_extended_state_t *)ctx)[group * 5 + ln->e];
 }
 
 int nd_ic_extended_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
@@ -82,11 +102,14 @@ int nd_idis_extended_update(nd_idis_extended_state_t *states, uint8_t group,
                             uint8_t rate, uint32_t value, uint8_t status,
                             const nd_datetime_t *capture_time)
 {
-    if (states == NULL || capture_time == NULL || group < 1 || group > 4
-        || rate > 4) {
+    if (states == NULL || capture_time == NULL || rate > 4) {
         return 0;
     }
-    nd_idis_extended_state_t *state = &states[(group - 1) * 5 + rate];
+    int index = group_index(group);
+    if (index < 0) {
+        return 0;
+    }
+    nd_idis_extended_state_t *state = &states[index * 5 + rate];
     if (state->capture_time.year != 0 && value <= state->value) {
         return 0;
     }

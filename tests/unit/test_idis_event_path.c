@@ -168,6 +168,101 @@ static void test_event_raise_ex_keeps_business_fields(void)
     TEST_ASSERT_EQUAL_UINT16(1, objects.event.log_codes[0]);
 }
 
+static void test_event_data_objects(void)
+{
+    static nd_idis_objects_t objects;
+    objects = (nd_idis_objects_t){0};
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+    objects.event.counters[1] = 5;
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+    };
+
+    uint8_t buffer[64];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_EVENT_COUNTERS[1], 2,
+                                            NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT32(5, ((uint32_t)buffer[1] << 24)
+                                    | ((uint32_t)buffer[2] << 16)
+                                    | ((uint32_t)buffer[3] << 8) | buffer[4]);
+
+    uint8_t set_buffer[8];
+    nd_axdr_writer_t set;
+    nd_axdr_writer_init(&set, set_buffer, sizeof(set_buffer));
+    nd_axdr_put_tag(&set, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+    nd_axdr_put_u32(&set, 0x12345678u);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, set_buffer, set.len);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_ALARM_FILTER_1, 2, &in));
+    TEST_ASSERT_EQUAL_UINT32(0x12345678u, objects.event.alarm.filters[0]);
+
+    nd_axdr_writer_init(&set, set_buffer, sizeof(set_buffer));
+    nd_axdr_put_tag(&set, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+    nd_axdr_put_u32(&set, 0xA5A5A5A5u);
+    nd_axdr_reader_init(&in, set_buffer, set.len);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_ALARM_DESCRIPTOR_2, 2,
+                                            &in));
+    TEST_ASSERT_EQUAL_UINT32(0xA5A5A5A5u, objects.event.descriptors[1]);
+
+    nd_axdr_writer_init(&set, set_buffer, sizeof(set_buffer));
+    nd_axdr_put_tag(&set, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+    nd_axdr_put_u32(&set, 0x00000042u);
+    nd_axdr_reader_init(&in, set_buffer, set.len);
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_ERROR_REGISTER, 2, &in));
+    TEST_ASSERT_EQUAL_UINT32(0x42u, objects.event.error_register);
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_ALARM_REGISTER_2, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(0x06, buffer[0]);
+
+    objects.ldn_len = 16;
+    for (uint8_t index = 0; index < 16; index++) {
+        objects.ldn[index] = (uint8_t)('A' + index);
+    }
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_LDN, 2, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_OCTET_STRING, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(16, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT8('A', buffer[2]);
+
+    objects.device_id_len[0] = 8;
+    memcpy(objects.device_id[0], "DEV00001", 8);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_DEVICE_IDS[0], 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT8(8, buffer[1]);
+    TEST_ASSERT_EQUAL_MEMORY("DEV00001", buffer + 2, 8);
+
+    uint8_t mbus_id[] = {ND_AXDR_OCTET_STRING, 4, 'M', 'B', '1', '0'};
+    nd_axdr_reader_init(&in, mbus_id, sizeof(mbus_id));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_set(&objects, 16, ND_IC_DATA,
+                                            &ND_OBIS_MBUS_DEVICE_IDS[0][0], 2,
+                                            &in));
+    TEST_ASSERT_EQUAL_UINT8(4, objects.mbus.device_id_len[0][0]);
+    TEST_ASSERT_EQUAL_MEMORY("MB10", objects.mbus.device_id[0][0], 4);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -175,5 +270,6 @@ int main(void)
     RUN_TEST(test_event_raise_updates_object_alarm_and_counter);
     RUN_TEST(test_event_state_persists_log_and_status);
     RUN_TEST(test_event_raise_ex_keeps_business_fields);
+    RUN_TEST(test_event_data_objects);
     return UNITY_END();
 }

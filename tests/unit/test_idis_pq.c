@@ -74,6 +74,28 @@ static void test_missing_voltage_raises_cut_event(void)
     TEST_ASSERT_EQUAL_UINT8(1, record->source);
 }
 
+static void test_per_phase_statistics(void)
+{
+    nd_measurement_port_t measurement = {.read = fake_measurement};
+    nd_pq_state_t pq;
+    nd_pq_config_t config = {
+        .voltage_sag = 2000,
+        .voltage_swell = 2500,
+        .debounce_seconds = 1,
+        .phase_count = 3,
+    };
+    nd_idis_pq_init(&pq, &config);
+    nd_idis_event_state_t events = {0};
+    nd_idis_event_init(&events, nd_idis_event_rules, nd_idis_event_rule_count);
+    nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
+    (void)nd_idis_pq_on_second(&pq, &measurement, &events, &now);
+    TEST_ASSERT_EQUAL_UINT16(1, pq.sag_phase_count[0]);
+    TEST_ASSERT_EQUAL_INT32(1900, pq.sag_phase_magnitude[0]);
+    TEST_ASSERT_EQUAL_UINT32(1, pq.sag_phase_duration[0]);
+    TEST_ASSERT_EQUAL_UINT16(0, pq.sag_phase_count[1]);
+    TEST_ASSERT_EQUAL_UINT16(0, pq.swell_phase_count[0]);
+}
+
 static void test_pq_config_persists(void)
 {
     static uint8_t memory[128];
@@ -102,6 +124,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_sag_raises_domain_event);
+    RUN_TEST(test_per_phase_statistics);
     RUN_TEST(test_missing_voltage_raises_cut_event);
     RUN_TEST(test_pq_config_persists);
     return UNITY_END();

@@ -57,6 +57,10 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
             return nd_ic_mbus_value_get(&objects->mbus, client_sap, ln,
                                         attribute_id, selector, out);
         }
+        if (ln != NULL && ln->d == 5) {
+            return nd_ic_demand_last_get(objects, client_sap, ln, attribute_id,
+                                         selector, out);
+        }
         return nd_ic_extended_get(objects->max_demand, client_sap, ln,
                                   attribute_id, selector, out);
     case ND_IC_DATA:
@@ -134,6 +138,9 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_single_action_set(objects, client_sap, ln, attribute_id,
                                        in);
     }
+    if (class_id == ND_IC_DATA) {
+        return nd_ic_data_set(objects, client_sap, ln, attribute_id, in);
+    }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
@@ -153,6 +160,10 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (class_id == ND_IC_DEMAND_REGISTER) {
         return nd_ic_demand_action(objects, client_sap, ln, method_id,
                                    in, out);
+    }
+    if (class_id == ND_IC_EXTENDED_REGISTER && ln != NULL && ln->d == 5) {
+        return nd_ic_demand_last_action(objects, client_sap, ln, method_id,
+                                        in, out);
     }
     if (class_id == ND_IC_DISCONNECT_CONTROL) {
         return nd_ic_disconnect_action(objects, client_sap, ln, method_id, in,

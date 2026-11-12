@@ -132,6 +132,29 @@ static void test_cut_threshold_object(void)
     TEST_ASSERT_EQUAL_UINT16(4, objects.pq.config.cut_debounce_seconds);
 }
 
+static void test_pq_statistics_objects(void)
+{
+    objects.pq.sag_phase_count[0] = 3;
+    objects.pq.sag_phase_magnitude[0] = 1950;
+    objects.pq.sag_phase_duration[0] = 12;
+    uint8_t buffer[8];
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          get_register(&ND_OBIS_PQ_SAG_COUNT[0], 2, buffer,
+                                       sizeof(buffer)));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_LONG_UNSIGNED, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT16(3, (uint16_t)((buffer[1] << 8) | buffer[2]));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          get_register(&ND_OBIS_PQ_SAG_DURATION[0], 2, buffer,
+                                       sizeof(buffer)));
+    TEST_ASSERT_EQUAL_UINT16(12, (uint16_t)((buffer[1] << 8) | buffer[2]));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          get_register(&ND_OBIS_PQ_SAG_MAGNITUDE[0], 3, buffer,
+                                       sizeof(buffer)));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_STRUCTURE, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, buffer[3]); /* scaler -1 */
+    TEST_ASSERT_EQUAL_UINT8(35, buffer[5]);   /* volt */
+}
+
 static void test_clock_shift_limit_object(void)
 {
     uint8_t buffer[8];
@@ -157,6 +180,7 @@ int main(void)
     RUN_TEST(test_pq_thresholds_are_writable);
     RUN_TEST(test_time_thresholds_are_separate);
     RUN_TEST(test_cut_threshold_object);
+    RUN_TEST(test_pq_statistics_objects);
     RUN_TEST(test_clock_shift_limit_object);
     return UNITY_END();
 }
