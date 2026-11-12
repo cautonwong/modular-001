@@ -12,6 +12,7 @@
 #include "domain/metering/legacy/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_energy_layout.h"
 
 static uint32_t ec_pluse_cnt = 0;
 
@@ -28,12 +29,12 @@ uint32_t __cal_EC_checksum(struct instance_t* instance, uint8_t type)
     {
         case 0:
             buff =  (uint8_t *)&mbase_cb->active_p[0];
-            len = (uint16_t)offsetof(struct mbase_control_block_t, Energy_chksum) - offsetof(struct mbase_control_block_t, active_p[0]);       
+            len = (uint16_t)legacy_energy_checksum_span();       
             break;
 
         case 1:
             buff =  (uint8_t *)&mbase_cb->MonthEnegery_dec;
-            len = (uint16_t)offsetof(struct mbase_control_block_t, UseEnergy_chksum) - offsetof(struct mbase_control_block_t, MonthEnegery_dec);
+            len = (uint16_t)legacy_energy_use_checksum_span();
             break;
 
         default:
@@ -109,8 +110,8 @@ int updata_EC_checksum(struct instance_t* instance, uint8_t type)
 int16_t Save_EC2(struct instance_t* instance, uint8_t type)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint16_t len_tmp, energy_len =  (offsetof(struct mbase_control_block_t, Energy_chksum) - offsetof(struct mbase_control_block_t, active_p[0]));
-    uint16_t use_energy_len =  (offsetof(struct mbase_control_block_t, UseEnergy_chksum) - offsetof(struct mbase_control_block_t, MonthEnegery_dec));
+    uint16_t len_tmp, energy_len =  (legacy_energy_checksum_span());
+    uint16_t use_energy_len =  (legacy_energy_use_checksum_span());
     uint32_t s_index;
     uint8_t *p_tmp = (uint8_t*)&mbase_cb->active_p;
     uint16_t ID = Energy_block;
@@ -121,13 +122,13 @@ int16_t Save_EC2(struct instance_t* instance, uint8_t type)
         case 0:
             ID = Energy_block;
             p_tmp = (uint8_t*)&mbase_cb->active_p;
-            len_tmp = energy_len + sizeof(mbase_cb->Energy_chksum);
+            len_tmp = energy_len + legacy_energy_checksum_size();
             break;
 
         case 1:
             ID = UseEnergy_block;
             p_tmp = (uint8_t*)&mbase_cb->MonthEnegery_dec;
-            len_tmp = use_energy_len + sizeof(mbase_cb->UseEnergy_chksum);
+            len_tmp = use_energy_len + legacy_energy_use_checksum_size();
             break;
 
         default:
@@ -155,9 +156,9 @@ int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t check_sum[2] = {0,};
     uint32_t addr = 0x00,s_index;
-    uint16_t i, len_tmp, energy_len =  (offsetof(struct mbase_control_block_t, Energy_chksum) - offsetof(struct mbase_control_block_t, active_p[0]));
-    uint16_t use_energy_len =  (offsetof(struct mbase_control_block_t, UseEnergy_chksum) - offsetof(struct mbase_control_block_t, MonthEnegery_dec));
-    uint16_t block_len = (offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, active_p[0]));
+    uint16_t i, len_tmp, energy_len =  (legacy_energy_checksum_span());
+    uint16_t use_energy_len =  (legacy_energy_use_checksum_span());
+    uint16_t block_len = (legacy_energy_block_span());
     uint8_t *p_block = (uint8_t*)&mbase_cb->active_p;
     uint8_t *p_tmp = (uint8_t*)&mbase_cb->active_p;
     uint16_t ID = Energy_block;
@@ -177,13 +178,13 @@ int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode
         case 0:
             ID = Energy_block;
             p_tmp = (uint8_t*)&mbase_cb->active_p;
-            len_tmp = energy_len + sizeof(mbase_cb->Energy_chksum);
+            len_tmp = energy_len + legacy_energy_checksum_size();
             break;
 
         case 1:
             ID = UseEnergy_block;
             p_tmp = (uint8_t*)&mbase_cb->MonthEnegery_dec;
-            len_tmp = use_energy_len + sizeof(mbase_cb->UseEnergy_chksum);
+            len_tmp = use_energy_len + legacy_energy_use_checksum_size();
             break;
 
         default:
@@ -200,14 +201,14 @@ int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode
             //EC block 从active_p开始
             p_block = (uint8_t*)&mbase_cb->active_p;
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                    offsetof(struct mbase_control_block_t, active_p) -  offsetof(struct mbase_control_block_t, persistent_section_start));
+                    legacy_energy_persistent_offset());
             nd_get_offset(instance, s_index, p_block, block_len);
 
             // EC1 只使用一次   // 需清标志      
             mbase_cb->ec_save_success = 0;
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                    offsetof(struct mbase_control_block_t, ec_save_success)  -  offsetof(struct mbase_control_block_t, persistent_section_start));
-            nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->ec_save_success, sizeof(mbase_cb->ec_save_success));
+                    legacy_energy_ec_offset());
+            nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->ec_save_success, legacy_energy_ec_size());
 
             ret = judge_EC_checksum(instance, type);
 
@@ -313,8 +314,8 @@ void Energy_Meter_PowerON(struct instance_t* instance, struct pipeline_t* pipeli
     {
         mbase_cb->ec_save_success = 0;
         s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                offsetof(struct mbase_control_block_t, ec_save_success)  -  offsetof(struct mbase_control_block_t, persistent_section_start));
-        nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->ec_save_success, sizeof(mbase_cb->ec_save_success));
+                legacy_energy_ec_offset());
+        nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->ec_save_success, legacy_energy_ec_size());
     }
 
     //电量保存阈值 读取
@@ -520,7 +521,7 @@ void Energy_clr(struct instance_t* instance)
 {
     uint32_t s_index;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint16_t block_len = (offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, active_p[0]));
+    uint16_t block_len = (legacy_energy_block_span());
 
     metering_energy_clear(metering_energy_ledger_from_instance(instance));
 
@@ -531,7 +532,7 @@ void Energy_clr(struct instance_t* instance)
     Save_EC2(instance, 1);
     //清 EC1
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-    offsetof(struct mbase_control_block_t, active_p) -  offsetof(struct mbase_control_block_t, persistent_section_start));
+    legacy_energy_persistent_offset());
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_p, block_len);
 }
 
@@ -539,7 +540,7 @@ void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir)
 {
     uint32_t s_index;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    uint16_t block_len = (offsetof(struct mbase_control_block_t, persistent_energy_EC_label) - offsetof(struct mbase_control_block_t, active_p[0]));
+    uint16_t block_len = (legacy_energy_block_span());
 
     if(mbase_cb->factor_mode == false)  return;
 
@@ -554,6 +555,6 @@ void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir)
     Save_EC2(instance, 1);
     //清 EC1
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-    offsetof(struct mbase_control_block_t, active_p) -  offsetof(struct mbase_control_block_t, persistent_section_start));
+    legacy_energy_persistent_offset());
     nd_set_offset(instance, s_index, (uint8_t*)&mbase_cb->active_p, block_len);
 }

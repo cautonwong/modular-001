@@ -48,9 +48,10 @@ targets/stategrid_meter/meter_base_adapter.c access=36 layout=6
 targets/stategrid_meter/meter_status_adapter.c access=8 layout=0
 targets/stategrid_meter/metering/electrical_measurement.c access=87 layout=0
 targets/stategrid_meter/metering/legacy/demand.c access=4 layout=0
-targets/stategrid_meter/metering/legacy/energy.c access=67 layout=28
+targets/stategrid_meter/metering/legacy/energy.c access=61 layout=0
 targets/stategrid_meter/metering/legacy/runstatus.c access=55 layout=2
 targets/stategrid_meter/metering_energy_adapter.c access=19 layout=0
+targets/stategrid_meter/persistence/legacy_energy_layout.h access=0 layout=12
 targets/stategrid_meter/relay_control_adapter.c access=33 layout=0
 targets/stategrid_meter/stategrid_meter_entry.c access=0 layout=7
 targets/stategrid_meter/tariff/legacy/touFee.c access=33 layout=0
