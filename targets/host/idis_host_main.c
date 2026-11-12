@@ -308,6 +308,125 @@ static void host_configure_push(nd_idis_objects_t *objects,
     (void)nd_cosem_port_set(objects, 16, ND_IC_PUSH_SETUP, ln, 3, &push_in);
 }
 
+static size_t build_method_param(uint8_t kind, uint8_t *buffer,
+                                 size_t capacity)
+{
+    (void)capacity;
+    switch (kind) {
+    case 0:
+        return 0;
+    case 2:
+    case 5:
+    case 12:
+        buffer[0] = ND_AXDR_UNSIGNED;
+        buffer[1] = 1;
+        return 2;
+    case 3:
+        buffer[0] = ND_AXDR_INTEGER;
+        buffer[1] = 1;
+        buffer[2] = ND_AXDR_INTEGER;
+        buffer[3] = 1;
+        return 4;
+    case 4:
+        buffer[0] = ND_AXDR_INTEGER;
+        buffer[1] = 1;
+        return 2;
+    case 8:
+    case 9:
+    case 19: {
+        buffer[0] = ND_AXDR_OCTET_STRING;
+        buffer[1] = 16;
+        memset(buffer + 2, 0, 16);
+        return 18;
+    }
+    case 10:
+        buffer[0] = ND_AXDR_STRUCTURE;
+        buffer[1] = 4;
+        buffer[2] = ND_AXDR_LONG_UNSIGNED;
+        buffer[3] = 0;
+        buffer[4] = ND_IC_REGISTER;
+        buffer[5] = ND_AXDR_OCTET_STRING;
+        buffer[6] = 6;
+        memcpy(buffer + 7, &ND_OBIS_ACTIVE_ENERGY_IMPORT, 6);
+        buffer[13] = ND_AXDR_INTEGER;
+        buffer[14] = 2;
+        buffer[15] = ND_AXDR_LONG_UNSIGNED;
+        buffer[16] = 0;
+        buffer[17] = 0;
+        return 18;
+    case 11:
+        buffer[0] = ND_AXDR_STRUCTURE;
+        buffer[1] = 2;
+        buffer[2] = ND_AXDR_UNSIGNED;
+        buffer[3] = 1;
+        buffer[4] = ND_AXDR_OCTET_STRING;
+        buffer[5] = 4;
+        memcpy(buffer + 6, "USER", 4);
+        return 10;
+    case 14:
+        buffer[0] = ND_AXDR_STRUCTURE;
+        buffer[1] = 2;
+        buffer[2] = ND_AXDR_OCTET_STRING;
+        buffer[3] = 4;
+        memcpy(buffer + 4, "IMG1", 4);
+        buffer[8] = ND_AXDR_DOUBLE_LONG_UNSIGNED;
+        buffer[9] = 0;
+        buffer[10] = 0;
+        buffer[11] = 2;
+        buffer[12] = 0;
+        return 13;
+    case 15:
+        buffer[0] = ND_AXDR_STRUCTURE;
+        buffer[1] = 2;
+        buffer[2] = ND_AXDR_DOUBLE_LONG_UNSIGNED;
+        buffer[3] = 0;
+        buffer[4] = 0;
+        buffer[5] = 0;
+        buffer[6] = 1;
+        buffer[7] = ND_AXDR_OCTET_STRING;
+        buffer[8] = 4;
+        memcpy(buffer + 9, "DATA", 4);
+        return 13;
+    case 16:
+        buffer[0] = ND_AXDR_STRUCTURE;
+        buffer[1] = 2;
+        buffer[2] = ND_AXDR_ENUM;
+        buffer[3] = 0;
+        buffer[4] = ND_AXDR_OCTET_STRING;
+        buffer[5] = 16;
+        memset(buffer + 6, 0, 16);
+        return 22;
+    case 17:
+        buffer[0] = ND_AXDR_OCTET_STRING;
+        buffer[1] = 8;
+        memset(buffer + 2, 0, 8);
+        return 10;
+    case 18:
+        buffer[0] = ND_AXDR_ARRAY;
+        buffer[1] = 0;
+        return 2;
+    case 20:
+    case 21: {
+        const char *name = kind == 20 ? "LPCAP_1" : "LPCAP_M1";
+        uint8_t name_len = kind == 20 ? 7 : 8;
+        buffer[0] = ND_AXDR_ARRAY;
+        buffer[1] = 1;
+        buffer[2] = ND_AXDR_STRUCTURE;
+        buffer[3] = 2;
+        buffer[4] = ND_AXDR_VISIBLE_STRING;
+        buffer[5] = name_len;
+        memcpy(buffer + 6, name, name_len);
+        buffer[6 + name_len] = ND_AXDR_BOOLEAN;
+        buffer[7 + name_len] = 1;
+        return (size_t)(8 + name_len);
+    }
+    default:
+        buffer[0] = ND_AXDR_INTEGER;
+        buffer[1] = 0;
+        return 2;
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *backup_dir = NULL;
@@ -729,6 +848,19 @@ int main(int argc, char **argv)
         }
         printf("AUDIT SUMMARY ok=%zu fail=%zu total=%zu\n", ok, fail,
                ok + fail);
+        nd_disconnect_init(&objects.disconnect, 2, NULL);
+        nd_disconnect_init(&objects.load_control_1, 2, NULL);
+        nd_disconnect_init(&objects.load_control_2, 2, NULL);
+        for (uint8_t relay = 0; relay < 4; relay++) {
+            nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+        }
+        objects.calendar.calendar.has_passive = 1;
+        objects.calendar.passive = objects.calendar.active;
+        for (uint8_t extra = 0; extra < 3; extra++) {
+            objects.calendar_extra[extra].calendar.has_passive = 1;
+            objects.calendar_extra[extra].passive =
+                objects.calendar_extra[extra].active;
+        }
         size_t mok = 0;
         size_t mfail = 0;
         for (size_t index = 0; index < OBIS_METHOD_COUNT; index++) {
@@ -736,9 +868,20 @@ int main(int argc, char **argv)
             if (parse_obis(obis_method_entries[index].ln, &ln) != 0) {
                 continue;
             }
-            uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
+            uint8_t parameter[64];
+            size_t parameter_len;
+            if (obis_method_entries[index].ic == ND_IC_SCRIPT_TABLE) {
+                int script = nd_idis_script_id(&objects.scripts, &ln, 0);
+                parameter[0] = ND_AXDR_UNSIGNED;
+                parameter[1] = (uint8_t)script;
+                parameter_len = 2;
+            } else {
+                parameter_len = build_method_param(
+                    obis_method_entries[index].param_kind, parameter,
+                    sizeof(parameter));
+            }
             nd_axdr_reader_t in;
-            nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+            nd_axdr_reader_init(&in, parameter, parameter_len);
             uint8_t result_buffer[256];
             nd_axdr_writer_t out;
             nd_axdr_writer_init(&out, result_buffer, sizeof(result_buffer));
@@ -764,6 +907,12 @@ int main(int argc, char **argv)
             &ND_OBIS_SCRIPT_MBUS_DISCONNECT,
             &ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL,
             &ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL};
+        nd_disconnect_init(&objects.disconnect, 2, NULL);
+        nd_disconnect_init(&objects.load_control_1, 2, NULL);
+        nd_disconnect_init(&objects.load_control_2, 2, NULL);
+        for (uint8_t relay = 0; relay < 4; relay++) {
+            nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+        }
         size_t sok = 0;
         size_t sfail = 0;
         for (size_t table = 0;

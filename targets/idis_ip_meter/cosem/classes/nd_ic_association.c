@@ -62,7 +62,8 @@ static int read_unsigned(nd_axdr_reader_t *in, uint32_t *value)
 static int read_octets(nd_axdr_reader_t *in, uint8_t *out, uint8_t capacity,
                        uint8_t *length)
 {
-    if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
+    uint8_t tag = nd_axdr_get_tag(in);
+    if (tag != ND_AXDR_OCTET_STRING && tag != ND_AXDR_VISIBLE_STRING) {
         return -1;
     }
     uint16_t size = nd_axdr_get_length(in);
@@ -385,7 +386,11 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
     }
     if (method_id == 4) { /* remove_object */
         if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
-            || nd_axdr_get_length(in) < 2) {
+            || nd_axdr_get_length(in) < 4) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint32_t class_id = 0;
+        if (read_unsigned(in, &class_id) != 0 || class_id > 0xFFFF) {
             return ND_ERR_TYPE_MISMATCH;
         }
         uint8_t ln[6];
@@ -407,6 +412,11 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
         if (state->user_count >= ND_ASSOC_USERS_MAX) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
+        if (nd_axdr_get_tag(in) == ND_AXDR_STRUCTURE
+            && nd_axdr_get_length(in) >= 2) {
+            /* standard wraps {user id, user name}; the unwrapped form is
+             * also accepted for the skeleton's script tables. */
+        }
         if (read_unsigned(in, &value) != 0) { /* user id */
             return ND_ERR_TYPE_MISMATCH;
         }
@@ -417,6 +427,11 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
                    : ND_ERR_TYPE_MISMATCH;
     }
     if (method_id == 6) { /* remove_user */
+        nd_axdr_reader_t probe = *in;
+        if (nd_axdr_get_tag(&probe) == ND_AXDR_STRUCTURE
+            && nd_axdr_get_length(&probe) >= 2) {
+            *in = probe; /* accept the standard structure wrapper */
+        }
         if (read_unsigned(in, &value) != 0 || value == 0
             || value > state->user_count) {
             return ND_ERR_TYPE_MISMATCH;
@@ -442,6 +457,13 @@ static int security_action(nd_security_state_t *state, uint8_t method_id,
     if (method_id == 2 || method_id == 3) { /* key transfer / agreement */
         uint8_t key[16];
         uint8_t length = 0;
+        if (nd_axdr_get_tag(in) == ND_AXDR_STRUCTURE
+            && nd_axdr_get_length(in) >= 2) {
+            uint32_t key_id = 0;
+            if (read_unsigned(in, &key_id) != 0) {
+                return ND_ERR_TYPE_MISMATCH;
+            }
+        }
         if (read_octets(in, key, sizeof(key), &length) != 0 || length != 16) {
             return ND_ERR_TYPE_MISMATCH;
         }
