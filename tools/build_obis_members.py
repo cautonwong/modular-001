@@ -374,19 +374,66 @@ def main():
         d['obis'][r['obis']] = r['object']
         d['members'] += 1
         d['lifecycle'].add(r['lifecycle'])
+
+    status = {}
+    status_path = 'docs/idis/obis_status.csv'
+    with open(status_path, newline='', encoding='utf-8') as sf:
+        for row in csv.DictReader(sf):
+            status[row['obis']] = (row['status'], row.get('note', ''))
+    labels = {
+        'done': '✅ 已实现',
+        'partial': '◐ 部分',
+        'gap': '○ 缺口',
+        'blocked': '⛔ 阻塞',
+        'invalid': '✕ 无效',
+    }
+
+    def status_of(obis):
+        return status.get(obis, ('gap', '未标注'))
+
+    def cell(text):
+        return text.replace('|', '\\|')
+
+    totals = Counter(status_of(o)[0] for d in by_domain.values() for o in d['obis'])
     with open('docs/idis/obis_by_domain.md', 'w', encoding='utf-8') as f:
         f.write('# IDIS P3 OBIS 按 domain 归属\n\n')
-        f.write(f'共 {len(out)} 条成员行，{len(by_domain)} 个 domain。\n\n')
+        f.write(f'共 {len(out)} 条成员行，{len(by_domain)} 个 domain，'
+                f'{sum(len(d["obis"]) for d in by_domain.values())} 个 OBIS。\n\n')
+        f.write('状态：✅ 已实现 / ◐ 部分 / ○ 缺口 / ⛔ 阻塞 / ✕ 无效。\n\n')
+        f.write('- ✅ 已实现：对象已在 COSEM 端口注册，核心属性/方法可用。\n'
+                '- ◐ 部分：对象已注册，但存在占位或未建模的属性/方法/实例。\n'
+                '- ○ 缺口：对象未实现，补类或实例即可，不依赖新硬件。\n'
+                '- ⛔ 阻塞：依赖硬件、EN 13757/网络协议栈、安全材料或协议栈。\n'
+                '- ✕ 无效：OBIS 字段非法（如 256），不是真实对象。\n\n'
+                '状态由 `docs/idis/obis_status.csv` 维护，按当前代码映射核对。\n\n')
+        f.write(f"合计：✅ {totals['done']}，◐ {totals['partial']}，"
+                f"○ {totals['gap']}，⛔ {totals['blocked']}，"
+                f"✕ {totals['invalid']}。\n\n")
+        f.write('| domain | OBIS | ✅ | ◐ | ○ | ⛔ | ✕ |\n')
+        f.write('|---|---:|---:|---:|---:|---:|---:|\n')
         for d in sorted(by_domain, key=lambda x: -by_domain[x]['members']):
             v = by_domain[d]
+            c = Counter(status_of(o)[0] for o in v['obis'])
+            f.write(f"| {d} | {len(v['obis'])} | {c['done']} | {c['partial']} | "
+                    f"{c['gap']} | {c['blocked']} | {c['invalid']} |\n")
+        f.write('\n')
+        for d in sorted(by_domain, key=lambda x: -by_domain[x]['members']):
+            v = by_domain[d]
+            c = Counter(status_of(o)[0] for o in v['obis'])
             f.write(f"## {d}\n\n成员行 {v['members']}，OBIS {len(v['obis'])} 个。\n\n")
-            f.write('| OBIS | 对象 |\n|---|---|\n')
+            f.write(f"状态：✅ {c['done']} / ◐ {c['partial']} / ○ {c['gap']} / "
+                    f"⛔ {c['blocked']} / ✕ {c['invalid']}。\n\n")
+            f.write('| OBIS | 对象 | 状态 | 说明 |\n|---|---|---|---|\n')
             for o, n in sorted(v['obis'].items()):
-                f.write(f'| `{o}` | {n} |\n')
+                st, note = status_of(o)
+                f.write(f"| `{o}` | {cell(n)} | {labels[st]} | {cell(note)} |\n")
             f.write('\n生命周期链路样例。\n\n')
             for l in sorted(v['lifecycle'])[:5]:
                 f.write(f'- {l}\n')
             f.write('\n')
+        missing = [o for d in by_domain.values() for o in d['obis'] if o not in status]
+        if missing:
+            print(f'warning: {len(missing)} OBIS without status')
 
     print(f'{len(objects)} OBIS, {len(out)} member rows -> {OUT}')
     print('kinds', Counter(r['kind'] for r in out))
