@@ -59,6 +59,7 @@
 | Script/Scheduler | IC9 属性 1/2 + execute + SET，Activity Calendar 到脚本执行 | done，tariff/load/M-Bus/function control/push 目标可执行 |
 | 参数对象 | Clock time shift limit、PQ sag/swell/cut 阈值和独立时间阈值可读写 | done，频率/不平衡阈值仍走 target 配置（无标准对象） |
 | M-Bus 对象 | IC72 四通道 client、4×8 值寄存器、IC74 两端口、M-Bus 继电器和状态/密钥状态机 | done，值来自 link port，M-Bus profile 捕获非 null；无 EN 13757 帧 |
+| Push 对象 | IC40 属性 1–10、push/reset 方法、对象列表、目的地、重试状态机 | done，传输层和 DataNotification APDU 未接 |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |

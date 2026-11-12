@@ -27,6 +27,7 @@
 #define EEPROM_CALENDAR 6144u
 #define EEPROM_RELAYS 6656u
 #define EEPROM_MBUS 7168u
+#define EEPROM_PUSH 9216u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -158,6 +159,14 @@ static int host_mbus_command(void *ctx, uint8_t channel,
     return 0;
 }
 
+static int host_push_send(void *ctx, uint8_t setup_index,
+                          const nd_push_setup_t *setup)
+{
+    (void)ctx;
+    (void)setup_index;
+    return setup->destination.destination_length > 0 ? 0 : -1;
+}
+
 static void usage(const char *name)
 {
     printf("usage: %s [--backup-files DIR] [--seconds N]\n", name);
@@ -275,7 +284,9 @@ int main(int argc, char **argv)
     }
     nd_ic_register_activation_init(&objects.activation);
     nd_ic_function_control_init(&objects.functions);
-    nd_ic_push_init(&objects.push);
+    nd_idis_push_init(&objects.push);
+    nd_push_port_t push_port = {.ctx = NULL, .send = host_push_send};
+    nd_push_bind_port(&objects.push.state, &push_port);
     nd_idis_mbus_init(&objects.mbus);
     nd_mbus_port_t mbus_port = {
         .ctx = NULL,
@@ -301,6 +312,8 @@ int main(int argc, char **argv)
                                 EEPROM_CALENDAR);
     (void)nd_idis_mbus_load(&objects.mbus, nd_file_store_port(&eeprom),
                             EEPROM_MBUS);
+    (void)nd_idis_push_load(&objects.push, nd_file_store_port(&eeprom),
+                            EEPROM_PUSH);
     /* Live demand values do not come from the backup. */
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         objects.demand[group].current.current_value = 100 + group * 10;
@@ -389,6 +402,7 @@ int main(int argc, char **argv)
         (void)nd_idis_scheduler_on_second(&objects.scheduler,
                                           &objects.calendar, &objects.scripts,
                                           &port, 16, &now.time);
+        (void)nd_push_on_second(&objects.push.state, &now.time);
         if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;
@@ -450,6 +464,49 @@ int main(int argc, char **argv)
             (void)nd_idis_profile_capture(profile, &port, 16, &now);
         }
     }
+    /* Push setup 1: one register plus a destination, then a push. */
+    uint8_t push_buffer[64];
+    nd_axdr_writer_t push_out;
+    nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
+    nd_axdr_put_array_header(&push_out, 1);
+    nd_axdr_put_structure_header(&push_out, 5);
+    nd_axdr_put_tag(&push_out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&push_out, ND_IC_REGISTER);
+    nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&push_out, 6);
+    nd_axdr_put_octets(&push_out,
+                       (const uint8_t *)&ND_OBIS_ACTIVE_ENERGY_IMPORT, 6);
+    nd_axdr_put_tag(&push_out, ND_AXDR_INTEGER);
+    nd_axdr_put_u8(&push_out, 2);
+    nd_axdr_put_tag(&push_out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&push_out, 0);
+    nd_axdr_put_structure_header(&push_out, 2);
+    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&push_out, 0);
+    nd_axdr_put_tag(&push_out, ND_AXDR_NULL);
+    nd_axdr_reader_t push_in;
+    nd_axdr_reader_init(&push_in, push_buffer, push_out.len);
+    (void)nd_cosem_port_set(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
+                            2, &push_in);
+
+    nd_axdr_writer_init(&push_out, push_buffer, sizeof(push_buffer));
+    nd_axdr_put_structure_header(&push_out, 3);
+    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&push_out, 0); /* TCP */
+    nd_axdr_put_tag(&push_out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&push_out, 9);
+    nd_axdr_put_octets(&push_out, (const uint8_t *)"192.0.2.1", 9);
+    nd_axdr_put_tag(&push_out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&push_out, 4); /* A-XDR encoded APDU */
+    nd_axdr_reader_init(&push_in, push_buffer, push_out.len);
+    (void)nd_cosem_port_set(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
+                            3, &push_in);
+
+    uint8_t push_parameter[2] = {ND_AXDR_INTEGER, 0};
+    nd_axdr_reader_init(&push_in, push_parameter, sizeof(push_parameter));
+    (void)nd_cosem_port_action(&objects, 16, ND_IC_PUSH_SETUP, &ND_OBIS_PUSH_1,
+                               1, &push_in, NULL);
+
     relays[0] = objects.load_control_1;
     relays[1] = objects.load_control_2;
     for (uint8_t relay = 0; relay < 4; relay++) {
@@ -477,7 +534,9 @@ int main(int argc, char **argv)
         || nd_ic_relays_save(relays, nd_file_store_port(&eeprom),
                              EEPROM_RELAYS) != 0
         || nd_idis_mbus_save(&objects.mbus, nd_file_store_port(&eeprom),
-                             EEPROM_MBUS) != 0) {
+                             EEPROM_MBUS) != 0
+        || nd_idis_push_save(&objects.push, nd_file_store_port(&eeprom),
+                             EEPROM_PUSH) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
     }
@@ -506,6 +565,7 @@ int main(int argc, char **argv)
     }
     printf("mbus=%u values=%u\n", mbus_installed,
            objects.mbus.values[0][0].value);
+    printf("push=%" PRIu32 "\n", objects.push.state.setups[1].pushes);
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

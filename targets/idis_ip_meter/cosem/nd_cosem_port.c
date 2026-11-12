@@ -71,8 +71,8 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_function_control_get(&objects->functions, client_sap, ln,
                                           attribute_id, selector, out);
     case ND_IC_PUSH_SETUP:
-        return nd_ic_push_get(&objects->push, client_sap, ln, attribute_id,
-                              selector, out);
+        return nd_ic_push_get(objects, client_sap, ln, attribute_id, selector,
+                              out);
     case ND_IC_MBUS_CLIENT:
         return nd_ic_mbus_client_get(&objects->mbus, client_sap, ln,
                                      attribute_id, selector, out);
@@ -123,6 +123,9 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_mbus_client_set(&objects->mbus, client_sap, ln,
                                      attribute_id, in);
     }
+    if (class_id == ND_IC_PUSH_SETUP) {
+        return nd_ic_push_set(objects, client_sap, ln, attribute_id, in);
+    }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
@@ -172,8 +175,7 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                                              ln, method_id, in, out);
     }
     if (class_id == ND_IC_PUSH_SETUP) {
-        return nd_ic_push_action(&objects->push, client_sap, ln, method_id, in,
-                                 out);
+        return nd_ic_push_action(objects, client_sap, ln, method_id, in, out);
     }
     if (class_id == ND_IC_MBUS_CLIENT) {
         return nd_ic_mbus_client_action(&objects->mbus, client_sap, ln,

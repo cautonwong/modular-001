@@ -37,7 +37,7 @@ typedef struct {
     nd_disconnect_snapshot_t mbus_disconnect[4];
     nd_register_activation_t activation;
     nd_function_control_t functions;
-    nd_push_state_t push;
+    nd_idis_push_t push;
     nd_idis_mbus_t mbus;
     nd_idis_calendar_state_t calendar;
     nd_idis_extended_state_t max_demand[ND_IDIS_MAX_DEMAND];

@@ -17,6 +17,18 @@ static int fake_clock(void *ctx, nd_dlms_datetime_t *now)
     return 0;
 }
 
+static int fake_push_send(void *ctx, uint8_t setup_index,
+                          const nd_push_setup_t *setup)
+{
+    (void)ctx;
+    (void)setup_index;
+    (void)setup;
+    return 0;
+}
+
+static const nd_push_port_t fake_push_port = {.ctx = NULL,
+                                              .send = fake_push_send};
+
 void setUp(void)
 {
     objects = (nd_idis_objects_t){0};
@@ -30,7 +42,8 @@ void setUp(void)
     }
     nd_ic_register_activation_init(&objects.activation);
     nd_ic_function_control_init(&objects.functions);
-    nd_ic_push_init(&objects.push);
+    nd_idis_push_init(&objects.push);
+    nd_push_bind_port(&objects.push.state, &fake_push_port);
     nd_idis_script_init(&objects.scripts);
     port = (nd_cosem_port_t){
         .ctx = &objects,
@@ -185,9 +198,10 @@ static void test_function_control_and_push_targets(void)
                             objects.functions.local.functions[1].enabled);
     TEST_ASSERT_EQUAL_UINT8(1,
                             objects.functions.local.functions[2].enabled);
+    objects.push.state.setups[1].enabled = 1;
     TEST_ASSERT_EQUAL_INT(ND_OK, execute_script(&ND_OBIS_SCRIPT_PUSH, 1));
-    TEST_ASSERT_EQUAL_UINT32(1, objects.push.pushes);
-    TEST_ASSERT_EQUAL_UINT8(1, objects.push.has_destination);
+    TEST_ASSERT_EQUAL_UINT32(1, objects.push.state.setups[1].pushes);
+    TEST_ASSERT_EQUAL_UINT8(1, objects.push.state.setups[1].has_confirmation);
 }
 
 static int build_script_set(uint8_t *buffer, size_t capacity)
