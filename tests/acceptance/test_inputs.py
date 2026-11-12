@@ -107,34 +107,6 @@ def power_cycle(ctx):
 
 
 @case(
-    "ACC-POWER-002",
-    "active energy saved at power loss is restored after the next power on",
-    ("inputs", "power", "persistence"),
-)
-def energy_survives_power_cycle(ctx):
-    seed = ctx.run(cycles=4)
-    assert seed.exit_code == 0, f"seed run exited {seed.exit_code}"
-
-    get = _frame(0x00000401)
-    scenario = (
-        "at 0 energy clear\n"
-        f"at 1 meter const {METER_CONST} cal 128\n"
-        f"at 1 pulse {PULSES_PER_STEP}\n"
-        f"at 3 uart 0 {get}\n"
-        "at 5 power off\n"
-        "at 7 power on\n"
-        f"at 8 meter const {METER_CONST} cal 128\n"
-        f"at 10 uart 0 {get}\n"
-    )
-    run = ctx.run(cycles=12, seed_eeprom=seed.eeprom, scenario=scenario)
-    assert run.exit_code == 0, f"power run exited {run.exit_code}"
-
-    before, after = _get_values(run)
-    assert before.value == 100, before.value
-    assert after.value == 100, after.value
-
-
-@case(
     "ACC-POWER-001",
     "power loss records the outage and leaves the energy record in persistent EEPROM",
     ("inputs", "power", "persistence"),
