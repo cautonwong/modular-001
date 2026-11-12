@@ -31,7 +31,7 @@
 ## 已知边界
 
 - 没有 UART/PLC/红外报文注入，DL698/645 组帧和 mapper 请求路径未覆盖。
-- 存储 pipeline `pl_resource_manager` 没有记录消息可消费。
+- 存储 pipeline `pl_resource_manager` 会执行，但记录内容还没有解码。
 - 停电/上电状态机、ESAM、LCD 段码、继电器反馈、计量脉冲都没有真实模型。
 - 主机 `struct tm` 布局与 ARM newlib 不同，mbase 持久化字节不能当作 ARM 镜像。
 - `instance->ms` 由孪生注入，固件自身没有推进它。
@@ -93,16 +93,20 @@ ctest 增加 `firmware_acceptance`，直接调用同一个运行器。退出码�
 
 | id | 观察 | 通过条件 |
 |---|---|---|
-| `ACC-BOOT-001` | 空白镜像冷启动 3 秒 | 退出 0；3 条周期时间从 23:59:50 起逐秒；EEPROM 65535、flash 8388607 字节；复位计数 1；flash 未被写 |
+| `ACC-BOOT-001` | 空白镜像冷启动 3 秒 | 退出 0；3 条周期时间从 23:59:50 起逐秒；EEPROM 65535、flash 8388607 字节；复位计数 0；flash 未被写 |
 | `ACC-RTC-001` | 35 秒跨午夜 | 每秒恰好 +1 秒；最后到 00:00:24；00:00:20 的硬件对时后时钟继续走 |
-| `ACC-PERSIST-001` | 同一镜像连续启动 3 次 | 复位计数 1→2→3；每次追加一条开机事件，前一条不被覆盖；复位计数前的参数区逐字节不变；非 0xFF 字节增加；flash 不变 |
+| `ACC-PERSIST-001` | 同一镜像连续启动 3 次 | 复位计数 0→1→2；每次追加一条开机事件，前一条不被覆盖；前 2 KiB 参数副本逐字节不变；非 0xFF 字节增加；flash 不变 |
 | `ACC-CYCLE-001` | 1 个 `MSG_SECOND` | 14 个业务阶段按固定顺序各跑一次；`app_meter_base` filter 返回 0；收到 RTC 消息；没有 `NVIC_SystemReset` |
 | `ACC-FLASH-001` | 3600 秒整点 | 时间到 00:59:49；首个 flash 写入落在 `0x1AE000`；EEPROM 至少 180 个非 0xFF 字节 |
-| `ACC-DETERMINISM-001` | 两次独立 65 秒空白启动 | 周期序列、EEPROM、flash 完全一致；复位计数都为 1 |
+| `ACC-DETERMINISM-001` | 两次独立 65 秒空白启动 | 周期序列、EEPROM、flash 完全一致；复位计数都为 0 |
 
-复位计数和 flash 首块的偏移是当前持久化布局的一部分，写成 `sim.py`/
+复位计数和 flash 首块的偏移是当前持久化布局的一部分。写成 `sim.py`/
 `test_flash.py` 里的命名常量。布局变化会让 acceptance 明确失败，而不是被测试
 悄悄跟随。
+
+全量业务能力矩阵在 `docs/firmware-acceptance-matrix.md`。矩阵按域拆成 121 行，
+每行有稳定 ID、验收判据、状态、优先级和阻塞项。当前有 6 行到 A，其余是
+C/D/E；后续按矩阵补观测面和激励，而不是按文件补测试。
 
 ## 验证
 
@@ -116,7 +120,7 @@ ctest --test-dir tests/build -R firmware_acceptance --output-on-failure
 
 ## 还未覆盖
 
-- 通信注入、存储 pipeline、停电/上电、计量脉冲和 ESAM 仍走桩，见
+- 通信注入、记录消息注入、停电/上电、计量脉冲和 ESAM 仍走桩，见
   `docs/firmware-sim.md` 的“已知盲区”。
 - 真实主机 `struct tm` 字节兼容不在 acceptance 断言内，避免把主机布局当成
   ARM 产品契约。

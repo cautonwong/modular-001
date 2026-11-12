@@ -122,7 +122,7 @@ IOStateCheck
 | LCD | 写进程内 `sim_lcd`，不校验段码 |
 | 继电器/背光/按键 | 板级桩，逻辑状态仍会流转 |
 | 停电/上电状态机 | 监控函数恒 0，只跑上电分支 |
-| 存储 pipeline `pl_resource_manager` | 没有记录消息可消费，未执行 |
+| 存储 pipeline `pl_resource_manager` | 已执行；3600 秒内 1 次 filter，记录内容未解码 |
 | ThreadX 入口 `os_entry.c` | 不编译；入口签名与 baremetal 版本不一致 |
 
 ## 固件侧发现
@@ -156,8 +156,8 @@ IOStateCheck
 1. 通信注入：把字节写进 `instance->pipe_uart[chl]`，补
    `IRQ_UART_RX_TM_OUT` 超时标记，抓 TX fifo。这样才能覆盖 645/698 组帧、
    mapper 请求和主动上报。
-2. 存储 pipeline：构造 `nd_record_message_send` 消息或直接投递到
-   `pl_resource_manager`，让 `sync_data_record` 真正落盘。
+2. 存储 pipeline：记录消息已经会到达 `pl_resource_manager`，下一步是注入指定
+   记录并解码 `sync_data_record` 的落盘结果。
 3. 停电/上电：让 `ac_power_off_monitor`/`ac_power_on_monitor` 可脚本化，
    覆盖 `PowerOff_Save_data` 和 `MSG_POWERON` 恢复。
 4. 计量芯片模型：按场景给电压、电流、功率、脉冲；否则电能、需量、事件阈值
