@@ -191,15 +191,23 @@ uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len)
 }
 void v85xxp_clear_watchdog(void) {}
 
-uint8_t Magnetic_hold_relay_connect(void) { return 0; }
-uint8_t Magnetic_hold_relay_disconnect(void) { return 0; }
+uint8_t Magnetic_hold_relay_connect(void)
+{
+    sim_log_relay("connect");
+    return 0;
+}
+uint8_t Magnetic_hold_relay_disconnect(void)
+{
+    sim_log_relay("disconnect");
+    return 0;
+}
 void dev_init(struct instance_t *instance, uint8_t power_mode)
 {
     (void)instance;
     (void)power_mode;
 }
 void lcd_init(uint8_t power_mode) { (void)power_mode; }
-void nd_board_backlight_set(int on) { (void)on; }
+void nd_board_backlight_set(int on) { sim_log_backlight(on); }
 void nd_board_plc_event_set(int on) { (void)on; }
 void nd_board_relay_led_set(int on) { (void)on; }
 void nd_board_relay_feedback_input_enable(void) {}

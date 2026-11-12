@@ -28,6 +28,50 @@
 | S6 645/698 | 读写、控制、对象族、分帧用例 | 同上 |
 | S7 安全/上报/存储/升级 | ESAM、上报、存储一致性、升级用例 | 同上或规范缺失的 `X` |
 
+## 场景语法
+
+`tests/sim/sim_script.c` 是严格解析器：未知命令、未知字段、重复字段、越界值都报错并带行号。
+
+| 命令 | 语义 |
+|---|---|
+| `at <cycle> power on\|off` | 经 `ac_power_on_monitor`/`ac_power_off_monitor` 走真实电源保存/恢复路径 |
+| `at <cycle> uart <0..2> <hex...>` | 向对应 UART 通道注入原始字节 |
+| `at <cycle> relay_feedback on\|off` | 板级继电器反馈输入，保持到下次设置 |
+| `at <cycle> cover open\|closed` | 板级开盖输入，同时写 `nd_mbase_CoverOpenS_status`（`ND_EVENT_SET`/`ND_EVENT_RESET`） |
+| `at <cycle> key press\|release` | 板级按键电平；`press` 额外向 `pipe_key` 入队 `IRQ_PMU`，`release` 不入队 |
+| `at <cycle> pulse <1..64>` | 调用 `Energy_Pluse_Add()` count 次；`Energy_Pluse_Count` 只在 `0 < cnt < 64` 时搬运，故单周期应不超过 63 个脉冲；64 会卡在累加器里不再搬运，用于覆盖该边界 |
+| `at <cycle> meter <field> <value> ...` | 在 `Energy_Pluse_Count` 阶段（`Electrical_measurement` 之后、`Energy_Meter` 之前）写 mbase |
+| `at <cycle> energy clear` | 调用 `Energy_clr(instance)`：清电能数组、更新校验和、写 EC2 与 EC1 |
+| `at <cycle> time 'YYYY-MM-DD HH:MM:SS'` | 替换 `instance->time` |
+
+`meter` 字段（全部经 `meter_record.h` 生成的访问器写入，不直接碰结构体成员）：
+
+| 字段 | 范围 | 写入口 | 标度 |
+|---|---|---|---|
+| `voltage` | 0..6553 | `nd_mbase_voltage_ac` | 输入整数 V，存 0.1 V |
+| `current` | -100000..100000 | `nd_mbase_current_l` | 输入整数 A，存 0.001 A |
+| `power` | -100000000..100000000 | `nd_mbase_active_power` | 输入整数 W，存 0.1 W |
+| `const` | 1..4294967295 | `nd_mbase_meter_const` | 脉冲数/kWh，步进为 `const/100` 个脉冲 |
+| `cal` | 0..255 | `nd_mbase_active_energy_cal_word` | 组合有功方向位：`0x80` ADD_POS、`0x40` DEC_POS、`0x20` ADD_NEG、`0x10` DEC_NEG；正向用 `128`，反向（记为负方向量）用 `32` |
+| `direction` | forward\|reverse | `nd_mbase_power_dir` | 脉冲进入正向/反向数组 |
+| `tariff` | 0..12 | `nd_mbase_TOUNo` | 0 为总，1..12 为 F1..F12 |
+
+## 捕获文件
+
+| 选项 | 每行格式 |
+|---|---|
+| `--relay-log PATH` | `cycle <n> time <YYYY-MM-DD HH:MM:SS> action connect\|disconnect`，每次 `Magnetic_hold_relay_connect/disconnect` 一行 |
+| `--backlight-log PATH` | `cycle <n> time <...> value 0\|1`，每次 `nd_board_backlight_set` 一行 |
+| `--lcd-log PATH` | `cycle <n> time <...> fb <320 位十六进制>`，每个 `Display` 阶段后快照 160 字节 `FB` |
+
+`tests/acceptance/sim.py` 的 `SimRun` 暴露 `relay_log`、`backlight_log`、`lcd_log` 三个列表。`relay_feedback` 仍是板级输入：仿真中由 `nd_board_relay_is_off()` 返回，`metering/legacy/runstatus.c` 的 `nd_relay_status_is_off()` 路径读取；真实硬件的 `SysTick_Handler`（`soc/cpu_v85xxp_isr.c`）用它累计 `relay_off_chk`/`relay_on_chk`，仿真不运行该 ISR。
+
+## 已知限制与修复
+
+- 空 EEPROM 的三个陷阱：`meter_const` 为 `0xFFFFFFFF`（脉冲步进无意义）、`cal_word` 为 `0xFF`（`nd_energy_read_combined` 四个方向位互相抵消，GET 恒为 0）、电能数组为 `0xFF`（首次累加回绕）。计量用例必须先 `at 0 energy clear`，再显式 `meter const` 与 `meter cal`。
+- 空 EEPROM 的事件记录 `valid_num` 由 `0xFF` 记录搜索得出，不可作为基线；开盖用例先跑一次生成种子 EEPROM，再断言读数差值（开盖后 1 条、关盖后仍 1 条，END 原位修订）。
+- 上电崩溃根因：`application/adapters/dl698/fr_698.h` 泄漏 `#pragma pack(1)`，`fr_698_esam.c` 看到 packed 布局而 `esam_pro.c` 看到自然布局，主机 64 位下结构体偏移不一致（`data_buf` 0x34 对 0x38）。修复是在 `fr_698_esam.h` 的 ESAM 结构体外层加 `#pragma pack(push, 1)`/`#pragma pack(pop)`（ARM32 两种布局恰好一致）。修复后 `at 1 power off`、`at 3 power on` 的 6 周期运行正常退出。
+
 ## 决策记录
 
 | 日期 | 决策 | 理由 |
@@ -41,3 +85,4 @@
 ## 进度
 
 - 2026-11-12：矩阵 122 行，A=6，C=6，D=104，E=6。启动 S1/S2/S3。
+- 2026-11-12：S1 增加 `pulse`/`meter`/`energy clear`/`time` 输入与继电器/背光/LCD 捕获；新增 ACC-INPUT-PULSE/COVER/POWER 三个冒烟用例（只作冒烟，不把矩阵行标成 `A`）。

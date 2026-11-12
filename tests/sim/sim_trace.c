@@ -122,6 +122,7 @@ void nd_sim_message(struct instance_t *instance, struct message_t *mesg)
 
 void nd_sim_stage(const char *name)
 {
+    sim_scenario_apply_stage(name);
     if (!g_sim.verbose) {
         return;
     }

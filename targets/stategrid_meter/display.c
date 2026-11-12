@@ -12,9 +12,15 @@
 #include "kernel/legacy_control_block.h"
 
 #ifdef ND_FIRMWARE_SIM
+#include "sim/sim.h"
 static LCD_TypeDef sim_lcd;
 #undef LCD
 #define LCD (&sim_lcd)
+
+void nd_sim_lcd_snapshot(void)
+{
+    sim_log_lcd((const uint8_t *)sim_lcd.FB, (unsigned)sizeof(sim_lcd.FB));
+}
 #endif
 
 extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize);
@@ -1627,6 +1633,9 @@ void Display(struct instance_t* instance, struct pipeline_t* pipeline)
 	Display_Meter(instance,  pipeline);
 	//送显示内容
 	Send_DisplayData(instance,  pipeline);
+#ifdef ND_FIRMWARE_SIM
+	nd_sim_lcd_snapshot();
+#endif
 }
 
 

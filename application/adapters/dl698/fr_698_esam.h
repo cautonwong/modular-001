@@ -6,6 +6,11 @@
 struct instance_t;
 struct pipeline_t;
 
+/* fr_698.h leaves #pragma pack(1) active. Pin the ESAM wire structs so a
+ * translation unit that includes fr_698.h first and one that does not still
+ * agree; on ARM32 the packed and default layouts are identical. */
+#pragma pack(push, 1)
+
 struct esam_698_input_t
 {
     uint8_t cmd_type;           //区分请求类型 
@@ -64,6 +69,8 @@ struct esam_data_t
     uint16_t len;
     uint16_t sw;
 };
+
+#pragma pack(pop)
 
 int fr_698_handle_esam(struct instance_t* instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 

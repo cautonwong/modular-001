@@ -83,6 +83,9 @@ class SimRun:
     flash: bytes
     uart_tx: bytes
     uart_tx_hex: list[str]
+    relay_log: list[str]
+    backlight_log: list[str]
+    lcd_log: list[str]
     duration_s: float
     run_dir: Path
 
@@ -176,6 +179,9 @@ class SimHarness:
         scenario_path = run_dir / "scenario.txt"
         uart_tx_path = run_dir / "uart-tx.bin"
         uart_tx_hex_path = run_dir / "uart-tx.hex"
+        relay_log_path = run_dir / "relay.log"
+        backlight_log_path = run_dir / "backlight.log"
+        lcd_log_path = run_dir / "lcd.log"
         uart_tx_path.unlink(missing_ok=True)
         uart_tx_hex_path.unlink(missing_ok=True)
         if seed_eeprom is None:
@@ -201,6 +207,12 @@ class SimHarness:
             str(uart_tx_path),
             "--uart-tx-hex",
             str(uart_tx_hex_path),
+            "--relay-log",
+            str(relay_log_path),
+            "--backlight-log",
+            str(backlight_log_path),
+            "--lcd-log",
+            str(lcd_log_path),
         ]
         if scenario is not None:
             scenario_path.write_text(scenario, encoding="utf-8")
@@ -300,6 +312,21 @@ class SimHarness:
             uart_tx_hex=(
                 uart_tx_hex_path.read_text(encoding="utf-8").split()
                 if uart_tx_hex_path.is_file()
+                else []
+            ),
+            relay_log=(
+                relay_log_path.read_text(encoding="utf-8").splitlines()
+                if relay_log_path.is_file()
+                else []
+            ),
+            backlight_log=(
+                backlight_log_path.read_text(encoding="utf-8").splitlines()
+                if backlight_log_path.is_file()
+                else []
+            ),
+            lcd_log=(
+                lcd_log_path.read_text(encoding="utf-8").splitlines()
+                if lcd_log_path.is_file()
                 else []
             ),
             duration_s=duration,

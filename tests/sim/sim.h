@@ -16,6 +16,9 @@ typedef struct {
     const char *scenario_path;
     const char *uart_tx_path;
     const char *uart_tx_hex_path;
+    const char *relay_log_path;
+    const char *backlight_log_path;
+    const char *lcd_log_path;
     const char *start_time;
     int verbose;
 } sim_config_t;
@@ -27,6 +30,7 @@ void sim_devices_close(void);
 
 int sim_scenario_load(const char *path);
 void sim_scenario_apply(struct instance_t *instance, unsigned cycle);
+void sim_scenario_apply_stage(const char *name);
 int sim_scenario_power_on(void);
 int sim_scenario_relay_is_off(void);
 int sim_scenario_cover_closed(void);
@@ -38,6 +42,12 @@ void sim_script_close(void);
 void sim_uart_bind(uint8_t channel, void *tx_fifo, void *rx_fifo);
 void sim_uart_tx_byte(uint8_t byte, unsigned index);
 void sim_uart_drain(void);
+
+void sim_log_relay(const char *action);
+void sim_log_backlight(int on);
+void sim_log_lcd(const uint8_t *segments, unsigned len);
+
+void nd_sim_lcd_snapshot(void);
 
 int nd_sim_should_stop(struct instance_t *instance);
 void nd_sim_after_run(struct instance_t *instance);

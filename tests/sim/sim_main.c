@@ -20,6 +20,9 @@
 #ifndef MAP_32BIT
 #define MAP_32BIT 0
 #endif
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0
+#endif
 
 #define SIM_ARENA_SIZE (24u * 1024u)
 #define SIM_RESOURCE_BLOCK_SIZE (2u * 1024u)
@@ -32,6 +35,16 @@
 
 extern int baremetal_instance_entry_main(struct instance_t *instance, int argc,
                                          char **argv);
+
+static int sim_arena_clear_of_peripherals(void *arena, size_t size)
+{
+    uintptr_t start = (uintptr_t)arena;
+    uintptr_t end = start + size;
+    uintptr_t periph_start = (uintptr_t)SIM_PERIPH_BASE;
+    uintptr_t periph_end = periph_start + SIM_PERIPH_SIZE;
+
+    return (end <= periph_start) || (start >= periph_end);
+}
 
 static void *sim_arena_map(size_t size)
 {
@@ -49,6 +62,14 @@ static void *sim_arena_map(size_t size)
         munmap(arena, size);
         return NULL;
     }
+    if (!sim_arena_clear_of_peripherals(arena, size)) {
+        fprintf(stderr,
+                "firmware_sim: arena at %p overlaps the peripheral register "
+                "block\n",
+                arena);
+        munmap(arena, size);
+        return NULL;
+    }
     return arena;
 }
 
@@ -61,10 +82,27 @@ static void sim_arena_unmap(void *arena, size_t size)
 
 static void *sim_peripheral_map(size_t size)
 {
+    /*
+     * MAP_FIXED would silently replace a mapping the loader happened to place
+     * at the peripheral window. MAP_FIXED_NOREPLACE fails instead, and the
+     * plain-hint fallback maps anywhere and verifies the address afterwards.
+     */
+#if MAP_FIXED_NOREPLACE
     void *base = mmap(SIM_PERIPH_BASE, size, PROT_READ | PROT_WRITE,
-                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+#else
+    void *base = mmap(SIM_PERIPH_BASE, size, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+#endif
 
-    return base == MAP_FAILED ? NULL : base;
+    if (base == MAP_FAILED) {
+        return NULL;
+    }
+    if (base != SIM_PERIPH_BASE) {
+        munmap(base, size);
+        return NULL;
+    }
+    return base;
 }
 
 static void usage(const char *program)
@@ -72,6 +110,7 @@ static void usage(const char *program)
     printf("usage: %s [--cycles N] [--eeprom PATH] [--flash PATH] "
            "[--trace PATH] [--scenario PATH] [--start-time "
            "'YYYY-MM-DD HH:MM:SS'] [--uart-tx PATH] [--uart-tx-hex PATH] "
+           "[--relay-log PATH] [--backlight-log PATH] [--lcd-log PATH] "
            "[--verbose]\n",
            program);
 }
@@ -122,6 +161,12 @@ static int parse_args(int argc, char **argv)
             g_sim.uart_tx_path = argv[++i];
         } else if (strcmp(argv[i], "--uart-tx-hex") == 0 && i + 1 < argc) {
             g_sim.uart_tx_hex_path = argv[++i];
+        } else if (strcmp(argv[i], "--relay-log") == 0 && i + 1 < argc) {
+            g_sim.relay_log_path = argv[++i];
+        } else if (strcmp(argv[i], "--backlight-log") == 0 && i + 1 < argc) {
+            g_sim.backlight_log_path = argv[++i];
+        } else if (strcmp(argv[i], "--lcd-log") == 0 && i + 1 < argc) {
+            g_sim.lcd_log_path = argv[++i];
         } else if (strcmp(argv[i], "--verbose") == 0) {
             g_sim.verbose = 1;
         } else if (strcmp(argv[i], "--help") == 0) {
