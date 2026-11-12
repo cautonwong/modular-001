@@ -59,7 +59,7 @@
 | 块 | 估计 | 依据 | 状态 |
 |---|---|---|---|
 | domain 状态 | 2 到 4 KB | metering 512 B、tariff 约 1 KB、demand、load control、event 检测器 | 待逐项 sizeof |
-| IDIS target 状态 | 24.1 KB | `nd_idis_objects_t` 实测 24704 B，其中脚本 RAM 覆盖 5.6 KB、M-Bus 704 B、push 2.2 KB | 超出 16 KB 目标 |
+| IDIS target 状态 | 24.1 KB | `nd_idis_objects_t` 实测 24720 B，其中脚本 RAM 覆盖 5.6 KB、M-Bus 704 B、push 2.2 KB | 超出 16 KB 目标 |
 | profile metadata | 11.6 KB | 22 个 profile × 528 B（含 256 条记录） | 已知 |
 | security | 116 B + 会话缓冲 | `nd_dlms_security_ctx_t` | 已知结构，缓冲待定 |
 | 协议栈 RAM | 8 到 32 KB | lwIP/G3/PPP 另算 | 选型后测 |
