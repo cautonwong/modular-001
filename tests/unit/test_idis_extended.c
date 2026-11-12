@@ -57,7 +57,7 @@ static void test_max_demand_attributes(void)
 
 static void test_last_max_demand_index(void)
 {
-    const nd_obis_t last = {4, 0, 4, 6, 4, 255};
+    const nd_obis_t last = {1, 0, 4, 6, 4, 255};
     uint8_t buffer[8];
     nd_axdr_writer_t out;
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -70,6 +70,30 @@ static void test_last_max_demand_index(void)
                                      | ((uint32_t)buffer[3] << 8) | buffer[4]);
 }
 
+
+static void test_group_and_rate_select_the_register(void)
+{
+    const nd_obis_t group2_rate1 = {1, 0, 2, 6, 1, 255};
+    objects.max_demand[(2 - 1) * 5 + 1] =
+        (nd_idis_extended_state_t){.value = 77};
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_EXTENDED_REGISTER,
+                                            &group2_rate1, 2, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT32(77, ((uint32_t)buffer[1] << 24)
+                                     | ((uint32_t)buffer[2] << 16)
+                                     | ((uint32_t)buffer[3] << 8) | buffer[4]);
+
+    /* Apparent energy groups are not modelled. */
+    const nd_obis_t apparent = {1, 0, 9, 6, 0, 255};
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_EXTENDED_REGISTER, &apparent,
+                                            2, NULL, &out));
+}
 
 static void test_max_demand_update_keeps_maximum(void)
 {
@@ -115,6 +139,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_max_demand_attributes);
     RUN_TEST(test_last_max_demand_index);
+    RUN_TEST(test_group_and_rate_select_the_register);
     RUN_TEST(test_max_demand_update_keeps_maximum);
     RUN_TEST(test_max_demand_persists);
     return UNITY_END();

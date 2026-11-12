@@ -26,11 +26,14 @@ static void put_datetime(nd_axdr_writer_t *out, const nd_datetime_t *time)
 
 static nd_idis_extended_state_t *state_for(void *ctx, const nd_obis_t *ln)
 {
-    if (ctx == NULL || ln == NULL || ln->a < 1 || ln->a > 4 || ln->b != 0
-        || ln->d != 6 || ln->e > 4 || ln->f != 255) {
+    /* Maximum demand LNs are 1-0:G.6.R.255: G selects the group (1 active
+     * import, 2 active export, 3 reactive import, 4 reactive export) and R the
+     * rate (0 total, 1..4). Apparent energy groups 9 and 10 are not modelled. */
+    if (ctx == NULL || ln == NULL || ln->a != 1 || ln->b != 0 || ln->c < 1
+        || ln->c > 4 || ln->d != 6 || ln->e > 4 || ln->f != 255) {
         return NULL;
     }
-    uint8_t index = (uint8_t)((ln->a - 1) * 5 + ln->e);
+    uint8_t index = (uint8_t)((ln->c - 1) * 5 + ln->e);
     return &((nd_idis_extended_state_t *)ctx)[index];
 }
 
