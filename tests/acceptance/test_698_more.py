@@ -287,3 +287,34 @@ def record_selection(ctx):
     assert _record(month_apdus[1])[0] == 0
     assert _one_record(month_apdus[2]) == month
     assert _one_record(month_apdus[3]) == month
+
+
+@case(
+    "ACC-698-008",
+    "event records and month-freeze records are readable through 698 "
+    "record OADs with their own timestamps and sequence fields",
+    ("dl698", "record"),
+)
+def event_and_freeze_reads(ctx):
+    event_run = ctx.run(
+        cycles=18,
+        scenario=(
+            "at 2 cover open\n"
+            "at 8 cover closed\n"
+            f"at 12 uart 0 {_record_request(1, 0x301B0200, LAST_N(1)).hex()}\n"
+        ),
+    )
+    assert event_run.exit_code == 0, f"firmware_sim exited {event_run.exit_code}"
+    event = _one_record(_apdus(event_run)[0])
+    assert event.startswith(bytes.fromhex("06ffffffff1c")), event.hex()
+    assert event.count(b"\x1c") == 2, event.hex()
+
+    month_run = ctx.run(
+        cycles=3600,
+        scenario=(
+            f"at 3550 uart 0 {_record_request(1, 0x50060200, LAST_N(1)).hex()}\n"
+        ),
+    )
+    assert month_run.exit_code == 0, f"firmware_sim exited {month_run.exit_code}"
+    month = _one_record(_apdus(month_run)[0])
+    assert month.startswith(bytes.fromhex("06ffffffff1c07e50501000000")), month.hex()
