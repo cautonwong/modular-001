@@ -20,6 +20,7 @@
 #include "time_link.h"
 #include "components/protocol/dl698/nd_dl698.h"
 #include "infra/channel/fifo_channel.h"
+#include "application/adapters/dl645/fr_645_context.h"
 
 
 extern int CSTACK$$Base;            /* symbol created by the IAR linker */
@@ -136,12 +137,14 @@ struct pipeline_t pl_rx_645 =
     pid_rx_645,
     "pl_rx_645",
     NULL,
-    NULL,//serial driver isr put byte into this 
-    NULL,//pl_rx_645 put apdu into this 
+    NULL,//serial driver isr put byte into this
+    NULL,//pl_rx_645 put apdu into this
     app_rx_server_645_entry,
     //sizeof(fr_rx_645) / sizeof(fr_rx_645[0]),
     //fr_rx_645,
 };
+
+static struct context_645_t ctx_645_server;
 
 
 
@@ -326,7 +329,28 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
     return true;
 }
 
+/* RS485-1 carries both 698 and 645. A 645 frame is 68 | 6-byte address | 68,
+ * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
+static void dispatch_645_rs4851(struct instance_t* instance)
+{
+    struct fifo_t* irq = &instance->pipe_uart[UART_RS4851_CHL];
+    struct fifo_t* rx = (struct fifo_t*)pl_rx_645.in_queue;
+    nd_dl645_msg_t mesg;
 
+    if ((pl_rx_645.ctx == NULL) || (fifoBuf_getUsed(irq) == 0)
+        || (fifoBuf_getUsed(rx) < 8)
+        || (fifoBuf_peekByteB(rx, 0) != 0x68)
+        || (fifoBuf_peekByteB(rx, 7) != 0x68))
+    {
+        return;
+    }
+    fifoBuf_getByte(irq);
+    memset(&mesg, 0, sizeof(mesg));
+    if (fr_rx_645_entry(instance, &pl_rx_645, &mesg) > 0)
+    {
+        fr_gatekeeper_645_server(instance, &pl_rx_645, &mesg);
+    }
+}
 
 __no_init uint8_t nd_memory[24 * 1024]; //26
 
@@ -389,6 +413,9 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     }
 
     communication_channel_init(instance, &pl_rx_698, &pl_tx_698, UART_RS4851_CHL);
+    pl_rx_645.ctx = &ctx_645_server;
+    pl_rx_645.in_queue = pl_rx_698.in_queue;
+    pl_rx_645.out_queue = pl_tx_698.out_queue;
     communication_channel_init(instance, &pl_plc_rx_698, &pl_plc_tx_698 , UART_MODULE_CHL);
     communication_channel_init(instance, &pl_ir_rx_698, &pl_ir_tx_698, UART_IR_CHL);
 
@@ -483,6 +510,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
             break;
         }
 #endif
+        dispatch_645_rs4851(instance);
         for (i = 0; i < dl698_component_count; i++)
         {
             nd_dl698_poll(dl698_components[i]);

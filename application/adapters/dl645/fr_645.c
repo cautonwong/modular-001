@@ -27,6 +27,7 @@ struct pipeline_t;
 #define FR_645_PID_PLC_TX 25
 #define FR_645_PID_IR_RX 26
 #define FR_645_PID_4852_RX 28
+#define FR_645_PID_RX_645 60
 #define FR_645_CHL_IR 0
 #define FR_645_CHL_RS485_1 1
 #define FR_645_CHL_PLC 2
@@ -675,6 +676,7 @@ uint32_t ID=0;
             ctx->channel = FR_645_CHL_IR;
             break;
         case FR_645_PID_RX_698:
+        case FR_645_PID_RX_645:
             ctx->channel = FR_645_CHL_RS485_1;
             break;
         case FR_645_PID_PLC_RX:
@@ -701,11 +703,7 @@ uint32_t ID=0;
     ctx->apdu_rx_offset = 0;
     ctx->apdu_rx_len = ctx->len;
 
-    int len_tail = fifoBuf_getUsed(fifo);
-    if(ctx->ver)
-        fifoBuf_getData(fifo, apdu_rx,  len_tail/*ctx->apdu_rx_len+11*/);
-    else
-        fifoBuf_getData(fifo, apdu_rx,  len_tail/*ctx->apdu_rx_len+10*/);
+    fifoBuf_getData(fifo, apdu_rx, ctx->min_len);
 
 
     ctx->first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
