@@ -16,5 +16,6 @@ python3 "${root}/tools/check_layers.py"
 python3 "${root}/tools/check_components.py"
 python3 "${root}/tools/check_instance_boundary.py"
 "${root}/tools/check-persistence.sh"
+python3 "${root}/tools/check_mbase_access.py"
 python3 "${root}/tools/check_platform_boundary.py"
 python3 "${root}/tools/product_manifest.py" --check-all

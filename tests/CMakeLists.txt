@@ -17,7 +17,7 @@ add_custom_target(products_check ALL
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity PUBLIC third_party/unity/src)
 
-add_library(test_support STATIC support/fake_allocator.c)
+add_library(test_support STATIC support/fake_allocator.c support/file_store.c)
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
@@ -97,6 +97,11 @@ foreach(src ${TEST_SOURCES})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+target_include_directories(test_file_persistence PRIVATE
+    ${BLADE_ROOT}/nidavellir/include
+    ${BLADE_ROOT}/targets/stategrid_meter
+)
 
 target_sources(test_fr_698_frame PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_frame.c
