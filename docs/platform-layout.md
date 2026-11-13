@@ -171,8 +171,8 @@ components:
 | `infra/security/crypto` | `infra/third_party/netx/crypto` + `infra/security/netx_adapter` | 上游库与适配层分开 |
 | `infra/os/baremetal` | `infra/rtos/baremetal` | 裸机调度适配 |
 | `targets/stategrid_meter/board` | `infra/boards/stategrid_single_phase` | 已完成。该 board 同时服务 645/698 两个产品，按跨产品 board 提升 |
-| `targets/stategrid_meter/rtos` | `infra/rtos/nidavellir` | 临时胶水，随 nidavellir 一起删除 |
-| `targets/stategrid_meter/soc` | `infra/soc/v85xxp/isr` 或 board | 中断入口按归属拆分 |
+| `targets/stategrid_meter/app/rtos` | `infra/rtos/nidavellir` | 已收进 target app；随 nidavellir 一起删除 |
+| `targets/stategrid_meter/board/cpu_v85xxp_isr.c` | 已从 target `soc/` 移到 `board/` | 板级中断入口归 target board；SoC 入口在 infra/soc |
 | `infra/boot` | `infra/boot/vg8530` | boot 是独立镜像 |
 | `nidavellir/` | 删除 | 终态没有自研内核；需要的调度能力迁到 `infra/rtos/baremetal` 或外部 RTOS |
 

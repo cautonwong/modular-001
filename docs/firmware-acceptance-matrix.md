@@ -152,7 +152,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-TAR-001 | 季节表切换 | 设定季节边界，跨边界 | 选中正确日表 | A | P0 | 无 |
 | ACC-TAR-002 | 日时段/费率切换 | 跨时段边界 | 当前费率正确，电能入对应槽 | A | P0 | 无 |
 | ACC-TAR-003 | 节假日/休息日 | 设定节假日和工作日掩码 | 选中休息日表 | X | P1 | 假日表可读但 2021-05-01 未生效：两脉冲仍进费率1；且 698 SET 0x4011 触发 `get_4_Parameter.c:385` 空指针崩溃。探针 `ACC-TAR-003-BLOCKED` 记录当前缺陷 |
-| ACC-TAR-004 | 阶梯电价 | 跨阶梯阈值 | 阶梯号和电价正确 | X | P1 | 产品路径未进固件：`targets/stategrid_meter/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 |
+| ACC-TAR-004 | 阶梯电价 | 跨阶梯阈值 | 阶梯号和电价正确 | X | P1 | 产品路径未进固件：`targets/stategrid_meter/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 |
 | ACC-TAR-008 | 阶梯结算/切换冻结 | 跨阶梯结算点 | 阶梯结算冻结与事件正确 | X | P1 | 阶梯结算/切换冻结依赖被排除的 `gs_step_bill.c`，固件没有产品路径 |
 | ACC-TAR-009 | TOU 边界与节假日优先 | 时段起点/终点、节假日与休息日重叠 | 起点含、终点不含；节假日与休息日重叠按写入顺序优先级 | X | P0 | 00:15 边界通过，但假日覆盖周末时未选假日表，两脉冲仍进费率1；配置路径同样受 698 SET 0x4011 空指针影响。探针 `ACC-TAR-009-BLOCKED` 记录当前缺陷 |
 | ACC-TAR-005 | 结算日/月结 | 跨结算日 | 结算电能、需量、冻结正确 | X | P0 | 结算电能未实现：同一 component.yaml:6 排除 `gs_month_bill.c`；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 |

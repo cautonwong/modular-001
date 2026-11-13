@@ -75,12 +75,12 @@ gprof ./firmware_sim gmon.out > profile.txt
 | `store_read` / `nd_store_write` | 392 / 8 | 文件后端真实读写 |
 
 启动阶段走的是 `baremetal_instance_entry_main`
-（`targets/stategrid_meter/stategrid_meter_entry.c:333`）：创建 recipe、注册
+（`targets/stategrid_meter/app/stategrid_meter_entry.c:333`）：创建 recipe、注册
 RAM/EEPROM/flash 块、创建三个 698 通道、分配 mbase 三区、恢复 static 区、
 递增复位次数。之后每圈由 `sim_trace.c` 往 `instance->pipe_rtc` 写 `IRQ_RTC`，
 `fr_sw_rtc` 把它变成 `MSG_SECOND` 投给 `pid_meter_base`，
-`nidavellir_run_baremetal`（`targets/stategrid_meter/rtos/nidavellir.c:411`）
-调用 `app_meter_base_entry`（`targets/stategrid_meter/apps/app_meter_base_entry.c:221`）。
+`nidavellir_run_baremetal`（`targets/stategrid_meter/app/rtos/nidavellir.c:411`）
+调用 `app_meter_base_entry`（`targets/stategrid_meter/app/apps/app_meter_base_entry.c:221`）。
 
 `MSG_SECOND` 实际执行的阶段：
 
@@ -137,9 +137,9 @@ IOStateCheck
 4. `COMMTAB.Addr` 和 `DISPLAYTAB.Sign` 原来用 `unsigned int` 存指针，64 位主机
    无法把数组地址当常量初始化。已改为 `uintptr_t`
    （`application/adapters/dl645/645id_table.h:111`、
-   `targets/stategrid_meter/display.c:266`）；32 位 ARM 布局不变。
+   `targets/stategrid_meter/app/display.c:266`）；32 位 ARM 布局不变。
 5. `Rtc_Prossecc` 在每秒第 20 秒调用 `read_mcu_rtc` 对时
-   （`targets/stategrid_meter/tariff/legacy/touFee.c:321`）。主机桩必须让时间
+   （`targets/stategrid_meter/app/tariff/legacy/touFee.c:321`）。主机桩必须让时间
    前进，否则秒数会卡在 20。
 6. `nidavellir_run_baremetal` 无条件调用看门狗、IRQ 泵、电源监控和
    `cpu_sleep_manage`；WIN32 之外没有宿主保护。孪生用桩承接。

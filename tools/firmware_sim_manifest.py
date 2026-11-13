@@ -22,9 +22,8 @@ PROJECT_DIR = ROOT / "targets/stategrid_meter/iar for arm"
 EXCLUDED = (
     "/board/",
     "/boards/",
-    "targets/stategrid_meter/driver_entry.c",
+    "targets/stategrid_meter/app/driver_entry.c",
     "infra/soc/",
-    "targets/stategrid_meter/soc/",
 )
 
 

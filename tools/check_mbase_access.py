@@ -17,7 +17,7 @@ SKIP_FILES = {
     "targets/stategrid_meter/persistence/meter_record.h",
     # Excluded from the VG_DTZY source table and refers to a field that no
     # longer exists in the legacy struct.
-    "targets/stategrid_meter/metering/legacy/demand.c",
+    "targets/stategrid_meter/app/metering/legacy/demand.c",
 }
 
 ACCESS_PATTERNS = (

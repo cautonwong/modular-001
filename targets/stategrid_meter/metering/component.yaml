@@ -1,8 +1,0 @@
-name: target.stategrid_meter.metering
-version: 0.1.0
-layer: product
-paths: [targets/stategrid_meter/metering]
-# Owned but not in the VG_DTZY firmware source table.
-exclude: [targets/stategrid_meter/metering/legacy/demand.c]
-dependencies: []
-legacy: true

@@ -12,7 +12,7 @@
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
-#include "targets/stategrid_meter/driver_entry.h"
+#include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 //参数初始化  
 extern const uint8_t  init_MinuteFreeze_oad[];

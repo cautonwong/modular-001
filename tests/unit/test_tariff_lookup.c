@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "infra/memory/parameter_store.h"
-#include "targets/stategrid_meter/tariff_lookup.h"
+#include "targets/stategrid_meter/app/tariff_lookup.h"
 
 static uint8_t parameters[5];
 static uint8_t weekend[1];

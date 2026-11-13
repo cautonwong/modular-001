@@ -23,9 +23,9 @@
 - 布局操作：112 处 `offsetof` 分布在 24 个文件，70 处 `nd_set_offset`，29 处 `sizeof(字段)`，62 处 `memcpy/memset`。
 - 分域统计：适配器 6 个文件约 117 处；mapper_645 13 个文件 324 处；mapper_698 24 个文件 404 处；legacy 功能 21 个文件 352 处；组装入口 4 个文件约 92 处。
 - 已有三种访问器模式：
-  - `application/adapters/dl698/meter_base_view.h` 加 `targets/stategrid_meter/meter_base_adapter.c`，30 个指针 getter，231 次调用。
-  - `fr_645_env` 加 `targets/stategrid_meter/fr_645_env_adapter.c`，12 个指针 getter，104 次调用。
-  - `fr_698_env` 加 `targets/stategrid_meter/fr_698_env_adapter.c`，管 instance 和 pipeline，不碰 mbase 字段。
+  - `application/adapters/dl698/meter_base_view.h` 加 `targets/stategrid_meter/app/meter_base_adapter.c`，30 个指针 getter，231 次调用。
+  - `fr_645_env` 加 `targets/stategrid_meter/app/fr_645_env_adapter.c`，12 个指针 getter，104 次调用。
+  - `fr_698_env` 加 `targets/stategrid_meter/app/fr_698_env_adapter.c`，管 instance 和 pipeline，不碰 mbase 字段。
 - `domain/metering/metering_energy_port.h` 已把电能账本变成不透明 `nd_energy_ledger_t`。
 - 3 个只出现在 `#if 0` 死代码里的字段引用不存在，位于 `targets/stategrid_meter/mapper_698/map_698_action/action_f_Other.c:640-691`：`alarm_threshold1`、`alarm_threshold2`、`prepay_para_update`。生成访问器之前先删除。
 - 文件模拟已有先例：`targets/stategrid_meter/board/eeprom_win.c` 用固定大小、`0xFF` 填充的磁盘文件实现 EEPROM 和 flash 驱动，但整文件包在 `#ifdef WIN32` 内。

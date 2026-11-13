@@ -9,13 +9,13 @@
 #include "nidavellir.h"
 #include "resource_tool.h"
 #include "infra/kernel/resource_blocks.h"
-#include "targets/stategrid_meter/dl698_parameter_adapter.h"
-#include "targets/stategrid_meter/platform_adapter.h"
-#include "targets/stategrid_meter/backlight_adapter.h"
-#include "targets/stategrid_meter/relay_status_adapter.h"
-#include "targets/stategrid_meter/metering_input_adapter.h"
-#include "targets/stategrid_meter/runtime_adapter.h"
-#include "targets/stategrid_meter/timer_adapter.h"
+#include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
+#include "targets/stategrid_meter/app/platform_adapter.h"
+#include "targets/stategrid_meter/app/backlight_adapter.h"
+#include "targets/stategrid_meter/app/relay_status_adapter.h"
+#include "targets/stategrid_meter/app/metering_input_adapter.h"
+#include "targets/stategrid_meter/app/runtime_adapter.h"
+#include "targets/stategrid_meter/app/timer_adapter.h"
 
 #ifndef MAP_32BIT
 #define MAP_32BIT 0

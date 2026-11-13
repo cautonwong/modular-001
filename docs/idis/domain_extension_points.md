@@ -112,7 +112,7 @@
 
 - `domain/metering/energy.h`：`nd_energy_amount_t`、`nd_energy_channel_t`、`nd_energy_book_t`。
 - `domain/metering/metering.h`：`metering_state_t`、`metering_read`、`metering_read_combined`、`metering_clear`、`metering_add_pulses`、`metering_export/import`。
-- `targets/stategrid_meter/metering_energy_adapter.c`：legacy 控制块和 `metering_state_t` 的适配。
+- `targets/stategrid_meter/app/metering_energy_adapter.c`：legacy 控制块和 `metering_state_t` 的适配。
 - `targets/stategrid_meter/persistence/legacy_energy_store.c`：172 字节电能切片。
 
 ### 扩展点
@@ -154,7 +154,7 @@ int nd_idis_energy_map(const nd_obis_t *ln, nd_idis_energy_map_t *map);
 ### 现有契约
 
 - 没有公开 domain API。
-- `targets/stategrid_meter/metering/electrical_measurement.c:988` 把 RN8209 读数写进 `mbase_control_block_t` 的 `voltage_ac`、`current_l`、`active_power`、`apparent_power`、`power_factor`、`frequency`、`current_n`。
+- `targets/stategrid_meter/app/metering/electrical_measurement.c:988` 把 RN8209 读数写进 `mbase_control_block_t` 的 `voltage_ac`、`current_l`、`active_power`、`apparent_power`、`power_factor`、`frequency`、`current_n`。
 - `domain/metering/metering_input.h` 只有温度和电池输入。
 - 105 没有 L2/L3 数据。
 
@@ -261,7 +261,7 @@ IC5 当前/上次平均值、status、capture_time、period、number_of_periods�
 
 - `domain/tariff/tariff.h`：`nd_tariff_table_t`，14 季、8 日表、14 时段、20 假日、12 费率。
 - `nd_tariff_select_day_table`、`nd_tariff_select_period`、`nd_tariff_select_fee`。
-- `targets/stategrid_meter/tariff_lookup.c`：active 日表和费率查找。
+- `targets/stategrid_meter/app/tariff_lookup.c`：active 日表和费率查找。
 - `targets/stategrid_meter/persistence/legacy_tariff_parser.c`：EEPROM 参数解析。
 
 ### 扩展点
@@ -287,7 +287,7 @@ IC5 当前/上次平均值、status、capture_time、period、number_of_periods�
 
 - `domain/events/duration.h`：`nd_event_duration_t`、`nd_event_transition_t`。
 - `power_off.h`、`over_current.h`、`cover_open.h`、`neutral_current.h`、`generic.h`。
-- `targets/stategrid_meter/events/legacy/*`：698 事件参数和记录。
+- `targets/stategrid_meter/app/events/legacy/*`：698 事件参数和记录。
 
 ### 扩展点
 
@@ -323,7 +323,7 @@ const nd_idis_event_rule_t *nd_idis_event_rule(uint16_t source_event);
 - `domain/freeze/schedule.h`：周期、月、结算到期。
 - `domain/freeze/backfill.h`：掉电补冻结。
 - `domain/freeze/sequence.h`：序号回滚和恢复。
-- `targets/stategrid_meter/freeze/legacy/gs_freeze.c`：698 冻结记录。
+- `targets/stategrid_meter/app/freeze/legacy/gs_freeze.c`：698 冻结记录。
 
 ### 扩展点
 
@@ -369,7 +369,7 @@ int nd_profile_store_reset(nd_profile_store_t *profile);
 
 - `domain/load_control/load_control.h`：`load_control_state_t`、`load_control_set_command`、`load_control_second`、`load_control_feedback`。
 - `domain/load_control/relay_status.h`：继电器反馈端口。
-- `targets/stategrid_meter/relay_control_adapter.c`：旧控制块、继电器、LED、事件桥接。
+- `targets/stategrid_meter/app/relay_control_adapter.c`：旧控制块、继电器、LED、事件桥接。
 
 ### 扩展点
 
@@ -408,7 +408,7 @@ void nd_limiter_on_second(nd_limiter_t *limiter, const nd_load_inputs_t *inputs)
 ### 现有契约
 
 - `domain/common/calendar.h`：`nd_datetime_t`、日期/时间校验、总天数、总分钟、weekday、RTC 格式。
-- target 通过 `instance->time` 和 `targets/stategrid_meter/driver_entry.c:118,374` 的 RTC 中断维护时间。
+- target 通过 `instance->time` 和 `targets/stategrid_meter/app/driver_entry.c:118,374` 的 RTC 中断维护时间。
 - 没有 NTP。
 
 ### 扩展点

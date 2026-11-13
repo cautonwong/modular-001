@@ -4,7 +4,7 @@
 
 ## 1. 现有代码
 
-- `targets/stategrid_meter/metering/electrical_measurement.c:988` 读 RN8209，写 `mbase_control_block_t`。
+- `targets/stategrid_meter/app/metering/electrical_measurement.c:988` 读 RN8209，写 `mbase_control_block_t`。
 - 单相字段：`voltage_ac`、`current_l`、`active_power`、`apparent_power`、`power_factor`、`frequency`、`current_n`。
 - `domain/metering/metering_input.h` 只有温度和电池。
 - 105 没有 L2/L3 字段，也没有三相聚合。

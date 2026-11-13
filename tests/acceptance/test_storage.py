@@ -17,7 +17,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MAPPER_C = REPO_ROOT / "targets/stategrid_meter/mapper_698/mapper_698.c"
-PORT_H = REPO_ROOT / "targets/stategrid_meter/port.h"
+PORT_H = REPO_ROOT / "targets/stategrid_meter/app/port.h"
 ACCEPTANCE_WORK = REPO_ROOT / "build/acceptance/work"
 
 BLANK_EEPROM = b"\xff" * storage.EEPROM_SIZE

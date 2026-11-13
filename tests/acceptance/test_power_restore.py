@@ -4,7 +4,7 @@ The energy half lived in test_inputs.py; the case moved here so one case owns
 the whole row and the relay half can share the power-cycle scenario grammar.
 Evidence is external only: 645/698 response bytes, EEPROM bytes, relay capture.
 
-The demand half has no firmware path.  targets/stategrid_meter/metering/legacy/
+The demand half has no firmware path.  targets/stategrid_meter/app/metering/legacy/
 demand.c is not in the IAR manifest (only get_1_Demand.c is), the control block
 has no demand_list member, and GET_1_Demand returns -DAR_OBJECT_NOT_EXIST, so
 demand is neither initialized nor persisted nor readable.  ACC-MET-005 records

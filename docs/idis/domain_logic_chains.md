@@ -57,7 +57,7 @@ GET 1-0:1.8.1.255 attr 2
 
 - `domain/metering/energy.h:50-72`：`nd_energy_book_init`、`nd_energy_read`、`nd_energy_read_combined`。
 - `domain/metering/metering.h:27-54`：`metering_create`、`metering_read`、`metering_export/import`。
-- `targets/stategrid_meter/metering_energy_adapter.c`：legacy 控制块适配。
+- `targets/stategrid_meter/app/metering_energy_adapter.c`：legacy 控制块适配。
 - `targets/stategrid_meter/persistence/legacy_energy_store.c`：698 电能切片。
 
 嵌入：
@@ -291,7 +291,7 @@ nd_single_action_schedule_t schedule;
 
 - `domain/common/calendar.h`：日期/时间校验、weekday、总分钟。
 - `domain/tariff/tariff.h`：`nd_tariff_table_t`、`nd_tariff_select_*`。
-- `targets/stategrid_meter/tariff_lookup.c`：active 日表和费率查找。
+- `targets/stategrid_meter/app/tariff_lookup.c`：active 日表和费率查找。
 - 没有 IDIS script table/scheduler。
 
 嵌入：
@@ -333,7 +333,7 @@ IC71 threshold
 
 - `domain/load_control/load_control.h`：legacy 命令、定时器、反馈。
 - `domain/load_control/relay_status.h`、`relay_control_port.h`。
-- `targets/stategrid_meter/relay_control_adapter.c`。
+- `targets/stategrid_meter/app/relay_control_adapter.c`。
 
 嵌入：
 
@@ -372,7 +372,7 @@ SET clock attr 2
   -> RTC + EEPROM
 ```
 
-现有代码：`domain/common/calendar.h`、`targets/stategrid_meter/driver_entry.c` 的 RTC 中断。
+现有代码：`domain/common/calendar.h`、`targets/stategrid_meter/app/driver_entry.c` 的 RTC 中断。
 
 嵌入：
 

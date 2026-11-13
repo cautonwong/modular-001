@@ -154,7 +154,7 @@ DLMS GET 1-0:1.8.0.255 attr 2
   -> nd_axdr double-long-unsigned
 ```
 
-现有 `domain/metering/metering.h:38` 提供 `metering_read`，`:42` 提供 `metering_read_combined`，`:45` 提供 `metering_clear`。`domain/metering/energy.h:57` 提供 `nd_energy_read_amount`。target 侧 `targets/stategrid_meter/metering_energy_adapter.c:133` 已经演示了怎样把 legacy 数组导入 `metering_state_t`，但 IDIS target 应直接持有 `metering_state_t`，不要 include `kernel/legacy_control_block.h`。
+现有 `domain/metering/metering.h:38` 提供 `metering_read`，`:42` 提供 `metering_read_combined`，`:45` 提供 `metering_clear`。`domain/metering/energy.h:57` 提供 `nd_energy_read_amount`。target 侧 `targets/stategrid_meter/app/metering_energy_adapter.c:133` 已经演示了怎样把 legacy 数组导入 `metering_state_t`，但 IDIS target 应直接持有 `metering_state_t`，不要 include `kernel/legacy_control_block.h`。
 
 缺口：每个 OBIS 到 direction、tariff、resolution 的映射表还没有；组合电能、无功/视在、105 三相的 scaler 需要逐项确认。
 
@@ -224,7 +224,7 @@ typedef struct {
 | DST enabled | `bool` | target clock config |
 | clock_base | `enum` | target clock config |
 
-现有 `domain/common/calendar.h:24-39` 提供日期/时间校验、总天数、总分钟、weekday 和 RTC 格式转换。target 目前通过 `instance->time` 和 `targets/stategrid_meter/driver_entry.c:118,374` 的 RTC 中断维护时间。没有 clock port，也没有时区/DST 对象状态。
+现有 `domain/common/calendar.h:24-39` 提供日期/时间校验、总天数、总分钟、weekday 和 RTC 格式转换。target 目前通过 `instance->time` 和 `targets/stategrid_meter/app/driver_entry.c:118,374` 的 RTC 中断维护时间。没有 clock port，也没有时区/DST 对象状态。
 
 嵌入方式：新增 target clock adapter，读 RTC 到 `nd_datetime_t`，写前调用 `nd_calendar_date_valid/time_valid`；时区、DST 和 clock_base 放 EEPROM 参数区。
 
@@ -328,7 +328,7 @@ ACTION capture
   -> SPI flash
 ```
 
-现有 `domain/freeze/schedule.h` 提供周期、月、结算到期判断，`domain/freeze/backfill.h` 提供掉电补冻结。`targets/stategrid_meter/freeze/legacy/gs_freeze.c` 和 `events/legacy/gs_record.c` 是 698 记录格式，不能作为 IDIS Profile Generic 的存储格式。
+现有 `domain/freeze/schedule.h` 提供周期、月、结算到期判断，`domain/freeze/backfill.h` 提供掉电补冻结。`targets/stategrid_meter/app/freeze/legacy/gs_freeze.c` 和 `events/legacy/gs_record.c` 是 698 记录格式，不能作为 IDIS Profile Generic 的存储格式。
 
 缺口：
 
@@ -388,7 +388,7 @@ typedef struct {
 } nd_disconnect_state_t;
 ```
 
-现有 `load_control_state_t` 有 command、relay_true、定时器和误动作状态，`domain/load_control/load_control.h:61,80` 提供命令和秒处理。`targets/stategrid_meter/relay_control_adapter.c:35` 把旧控制块接到 `load_control_state_t`，`:105` 处理反馈和 LED。
+现有 `load_control_state_t` 有 command、relay_true、定时器和误动作状态，`domain/load_control/load_control.h:61,80` 提供命令和秒处理。`targets/stategrid_meter/app/relay_control_adapter.c:35` 把旧控制块接到 `load_control_state_t`，`:105` 处理反馈和 LED。
 
 缺口：IC 70 的 output_state/control_state/control_mode 与 `ND_LOAD_REMOTE_*` 命令不是一一对应，需要 target 映射层；`remote_disconnect` / `remote_connect` 方法要落到 `load_control_set_command`。
 
@@ -561,7 +561,7 @@ IC 72 有 4 个通道，88 行；IC 74 是 master port。每个通道有 14 个�
 ### 12.4 不要直接复用
 
 1. `kernel/legacy_control_block.h` 的 `mbase_control_block_t`。它把计量、费率、事件、显示、继电器混在一起，IDIS target 不能把它作为类处理器状态。
-2. `targets/stategrid_meter/freeze/legacy/gs_freeze.c` 和 `events/legacy/gs_record.c` 的记录格式。它们是 698 格式，不是 IDIS Profile Generic。
+2. `targets/stategrid_meter/app/freeze/legacy/gs_freeze.c` 和 `events/legacy/gs_record.c` 的记录格式。它们是 698 格式，不是 IDIS Profile Generic。
 3. `application/adapters/dl698` 的对象映射。它是 698 OAD 映射，不是 COSEM port。
 4. `mapper_698` 的动作表。脚本引擎要按 `nd_action_spec_t` 重建。
 

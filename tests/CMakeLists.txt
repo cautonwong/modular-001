@@ -21,6 +21,7 @@ add_library(test_support STATIC support/fake_allocator.c support/file_store.c)
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
+    ${BLADE_ROOT}/targets/stategrid_meter/app
 )
 
 file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
@@ -110,7 +111,7 @@ add_library(blade_target_stategrid STATIC
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_codec.c
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_store.c
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_tariff_parser.c
-    ${BLADE_ROOT}/targets/stategrid_meter/tariff_lookup.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/tariff_lookup.c
 )
 target_link_libraries(blade_target_stategrid PUBLIC blade_domain)
 
@@ -224,7 +225,7 @@ target_compile_options(firmware_sim PRIVATE
 target_link_options(firmware_sim PRIVATE -no-pie -Wl,--section-start=.sim_periph=0x40000000)
 target_link_libraries(firmware_sim PRIVATE m)
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/stategrid_meter/stategrid_meter_entry.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/stategrid_meter_entry.c
     PROPERTIES COMPILE_DEFINITIONS "main=nd_firmware_main"
 )
 if(BLADE_FIRMWARE_SIM_PROFILE)
