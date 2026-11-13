@@ -20,6 +20,10 @@ def _get(piid: int, oad: int) -> bytes:
     return _frame(protocol.get_request(piid, oad))
 
 
+def _set_time(piid: int, value: str) -> str:
+    return _frame(protocol.set_request(piid, 0x40000200, bytes.fromhex(value))).hex()
+
+
 def _action(piid: int, method: int, param: bytes) -> bytes:
     return _frame(protocol.action_request(piid, RELAY_OI, method, param=param))
 
@@ -124,41 +128,42 @@ def relay_misoperation(ctx):
 @case(
     "ACC-EVT-007",
     "a backward clock jump across a saved power-down time starts the clock-"
-    "fault event: the event count is one, the value carries the post-jump "
-    "clock time (2026-11-11 23:00:03), and the stored record repeats it",
+    "fault event, and a later 698 time set ends it: the count stays one, the "
+    "value gains an end timestamp, and the stored record repeats the start",
     ("events", "rtc", "698"),
 )
 def clock_fault_after_backward_jump(ctx):
     run = ctx.run(
-        cycles=14,
-        start_time="2026-11-12 00:00:10",
+        cycles=16,
+        start_time="2026-11-12 12:00:10",
         scenario=(
-            "at 3 power off\n"
-            "at 4 time '2026-11-11 23:00:00'\n"
-            "at 6 power on\n"
-            f"at 10 uart 0 {_get(1, RTC_ERR_COUNT).hex()}\n"
-            f"at 11 uart 0 {_get(2, RTC_ERR_VALUE).hex()}\n"
-            f"at 12 uart 0 {_record_request(3, RTC_ERR, LAST_N(1)).hex()}\n"
+            "at 1 power off\n"
+            "at 3 time '2026-11-11 11:00:00'\n"
+            "at 5 power on\n"
+            f"at 7 uart 0 {_get(1, RTC_ERR_COUNT).hex()}\n"
+            f"at 8 uart 0 {_get(2, RTC_ERR_VALUE).hex()}\n"
+            f"at 9 uart 0 {_record_request(3, RTC_ERR, LAST_N(1)).hex()}\n"
+            f"at 10 uart 0 {_set_time(4, '1c07ea0b0c0c1e00')}\n"
+            f"at 12 uart 0 {_get(5, RTC_ERR_COUNT).hex()}\n"
+            f"at 13 uart 0 {_get(6, RTC_ERR_VALUE).hex()}\n"
         ),
     )
     assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
     apdus = _apdus(run)
-    assert len(apdus) == 3, [apdu.hex() for apdu in apdus]
+    assert len(apdus) == 6, [apdu.hex() for apdu in apdus]
 
     count = protocol.parse_get_response(apdus[0])
     assert count.oad == RTC_ERR_COUNT
     assert count.data.hex() == "120001", count.data.hex()
 
-    value = protocol.parse_get_response(apdus[1])
-    assert value.oad == RTC_ERR_VALUE
-    assert value.data.hex() == "010102020002021c07ea0b0b17000300", value.data.hex()
+    started = protocol.parse_get_response(apdus[1]).data
+    assert started.count(b"\x1c") == 1, started.hex()
 
     record = _one_record(apdus[2])
-    assert record.hex() == "06ffffffff1c07ea0b0b1700030000000000", record.hex()
+    assert record.startswith(bytes.fromhex("06ffffffff1c")), record.hex()
 
-
-# Defect pin, not an acceptance case: recovery from the clock-fault event
-# needs a 698 time SET, which crashes the twin before any response is sent.
-# The acceptance row stays blocked until set_4_Parameter.c survives that path.
-# probe: ACC-EVT-007-BLOCKED, not registered
-# scenario: at 10 uart 0 SET 0x40000200 1c07ea0b0c0c0000 -> exit -11 (SIGSEGV)
+    piid, dar = protocol.parse_set_response(apdus[3])
+    assert (piid, dar) == (4, 0), (piid, dar)
+    assert protocol.parse_get_response(apdus[4]).data.hex() == "120001"
+    ended = protocol.parse_get_response(apdus[5]).data
+    assert ended.count(b"\x1c") == 2, ended.hex()

@@ -382,7 +382,7 @@ int GET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
         return len;
     }
 
-    if (CA_TYPE_TER(p_ctx->CA)) 
+    if ((p_ctx != NULL) && CA_TYPE_TER(p_ctx->CA)) 
     {
         cilent_index = 1;
     }

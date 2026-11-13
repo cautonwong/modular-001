@@ -35,11 +35,16 @@ uint8_t mcu_uart_init(void *init_config, uint8_t index, uint8_t infrared_enable)
 uint8_t mcu_spi_bus_init(uint8_t spi_index, uint8_t mode) { (void)spi_index; (void)mode; return 0; }
 uint8_t mcu_spi_send_byte(uint8_t byte, uint8_t spi_index) { (void)byte; (void)spi_index; return 0; }
 uint8_t mcu_spi_recive_byte(uint8_t *byte, uint8_t spi_index) { (void)byte; (void)spi_index; return 0; }
+static uint8_t sim_rtc_set[7];
+static int sim_rtc_set_valid;
+
 uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len)
 {
     (void)addr;
-    (void)buf;
-    (void)len;
+    if (buf != NULL && len >= sizeof(sim_rtc_set)) {
+        memcpy(sim_rtc_set, buf, sizeof(sim_rtc_set));
+        sim_rtc_set_valid = 1;
+    }
     return 0;
 }
 uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isr, uint8_t irq)
@@ -90,6 +95,17 @@ uint8_t mcu_get_power_status(void) { return 0; }
 uint8_t read_mcu_rtc(uint8_t addr, struct instance_t *instance)
 {
     (void)addr;
+    if (instance != NULL && sim_rtc_set_valid) {
+        instance->time.tm_year = 2000 + ((sim_rtc_set[5] >> 4) * 10)
+                                 + (sim_rtc_set[5] & 0x0F) - 1900;
+        instance->time.tm_mon = ((sim_rtc_set[4] >> 4) * 10) + (sim_rtc_set[4] & 0x0F) - 1;
+        instance->time.tm_mday = ((sim_rtc_set[3] >> 4) * 10) + (sim_rtc_set[3] & 0x0F);
+        instance->time.tm_hour = ((sim_rtc_set[2] >> 4) * 10) + (sim_rtc_set[2] & 0x0F);
+        instance->time.tm_min = ((sim_rtc_set[1] >> 4) * 10) + (sim_rtc_set[1] & 0x0F);
+        instance->time.tm_sec = ((sim_rtc_set[0] >> 4) * 10) + (sim_rtc_set[0] & 0x0F);
+        sim_rtc_set_valid = 0;
+        return 0;
+    }
     /*
      * Rtc_Prossecc() increments tm_sec in software except at second 20, when
      * it re-synchronizes from the hardware RTC. A real RTC has advanced by

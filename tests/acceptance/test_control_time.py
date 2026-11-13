@@ -36,8 +36,12 @@ def _698(piid: int, oad: int) -> str:
 
 
 def _gets(run) -> list[bytes]:
-    frames = protocol.iter_698_frames(run.uart_tx)
-    return [protocol.parse_get_response(protocol.parse_frame(frame).apdu).data for frame in frames]
+    values = []
+    for frame in protocol.iter_698_frames(run.uart_tx):
+        apdu = protocol.parse_frame(frame).apdu
+        if apdu[0] == 0x85:
+            values.append(protocol.parse_get_response(apdu).data)
+    return values
 
 
 def _count(data: bytes) -> int:
@@ -133,3 +137,87 @@ def relay_control_645(ctx):
     ]
     # Cycle 0 re-asserts the relay at power-on; the injected commands follow.
     assert actions[-2:] == [(2, "disconnect"), (6, "connect")], run.relay_log
+
+
+RTC_OAD = 0x40000200
+RTC_FAULT_COUNT = 0x302E0400
+RTC_FAULT_VALUE = 0x302E0A00
+
+
+def _time_set(piid: int, value: str) -> str:
+    return protocol.build_frame(
+        protocol.set_request(piid, RTC_OAD, bytes.fromhex(value)),
+        sa=b"\xff" * 6,
+        ca=0x10,
+        ctrl=0x43,
+    ).hex()
+
+
+def _set_dar(run) -> int:
+    for frame in protocol.iter_698_frames(run.uart_tx):
+        apdu = protocol.parse_frame(frame).apdu
+        if apdu[0] == 0x86:
+            return protocol.parse_set_response(apdu)[1]
+    raise AssertionError("no SET response")
+
+
+@case(
+    "ACC-RTC-003",
+    "a 698 time set updates the clock and the following GET returns the new "
+    "date and time",
+    ("rtc", "698", "time"),
+)
+def clock_set_via_698(ctx):
+    scenario = (
+        f"at 2 uart 0 {_time_set(1, '1c07ea0b0c0c0000')}\n"
+        f"at 4 uart 0 {_698(2, RTC_OAD)}\n"
+    )
+    run = ctx.run(cycles=6, scenario=scenario)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert _set_dar(run) == 0
+
+    data = _gets(run)[0]
+    assert data.hex() == "1c07ea0b0c0c0003", data.hex()
+
+
+@case(
+    "ACC-RTC-004",
+    "a backward clock jump across the saved power-down time starts the clock "
+    "fault event; a later 698 time set ends it and a clean power cycle does "
+    "not raise it again",
+    ("rtc", "events", "clock-fault"),
+)
+def clock_fault_and_recovery(ctx):
+    scenario = (
+        "at 1 power off\n"
+        "at 3 time '2026-11-11 11:00:00'\n"
+        "at 5 power on\n"
+        f"at 7 uart 0 {_698(1, RTC_FAULT_COUNT)}\n"
+        f"at 8 uart 0 {_698(2, RTC_FAULT_VALUE)}\n"
+        f"at 10 uart 0 {_time_set(3, '1c07ea0b0c0c1e00')}\n"
+        f"at 12 uart 0 {_698(4, RTC_FAULT_COUNT)}\n"
+        f"at 13 uart 0 {_698(5, RTC_FAULT_VALUE)}\n"
+        "at 15 power off\n"
+        "at 17 power on\n"
+        f"at 19 uart 0 {_698(6, RTC_FAULT_COUNT)}\n"
+    )
+    run = ctx.run(
+        cycles=21, scenario=scenario, start_time="2026-11-12 12:00:10"
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+
+    responses = [
+        protocol.parse_frame(frame).apdu for frame in protocol.iter_698_frames(run.uart_tx)
+    ]
+    assert len(responses) == 6, [apdu.hex() for apdu in responses]
+    assert _count(protocol.parse_get_response(responses[0]).data) == 1
+    started = protocol.parse_get_response(responses[1]).data
+    assert started.count(b"\x1c") == 1, started.hex()
+
+    piid, dar = protocol.parse_set_response(responses[2])
+    assert (piid, dar) == (3, 0), (piid, dar)
+
+    assert _count(protocol.parse_get_response(responses[3]).data) == 1
+    ended = protocol.parse_get_response(responses[4]).data
+    assert ended.count(b"\x1c") == 2, ended.hex()
+    assert _count(protocol.parse_get_response(responses[5]).data) == 1
