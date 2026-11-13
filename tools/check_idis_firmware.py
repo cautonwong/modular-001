@@ -81,10 +81,10 @@ IRQ_HANDLERS = [
 ]
 
 
-def symbols(nm, elf):
+def nm_rows(nm, elf):
     output = subprocess.check_output(
         [nm, "-S", "--radix=d", elf], text=True)
-    result = {}
+    rows = []
     for line in output.splitlines():
         parts = line.split()
         if len(parts) < 4:
@@ -94,14 +94,18 @@ def symbols(nm, elf):
             size = int(parts[1])
         except ValueError:
             continue
-        name = parts[3]
-        result[name] = (address, size, parts[2])
-    return result
+        rows.append((parts[3], address, size, parts[2]))
+    return rows
 
 
-def section_totals(table):
+def symbol_table(rows):
+    return {name: (address, size, kind)
+            for name, address, size, kind in rows}
+
+
+def section_totals(rows):
     text = rodata = data = bss = 0
-    for _, size, kind in table.values():
+    for _, _, size, kind in rows:
         if kind in ("T", "t"):
             text += size
         elif kind in ("R", "r"):
@@ -118,7 +122,8 @@ def main():
         print("usage: check_idis_firmware.py <idis.elf>")
         return 2
     nm = os.environ.get("NM", "arm-none-eabi-nm")
-    table = symbols(nm, sys.argv[1])
+    rows = nm_rows(nm, sys.argv[1])
+    table = symbol_table(rows)
 
     missing = [name for name in REQUIRED_SYMBOLS if name not in table]
     missing += [name for name in IRQ_HANDLERS if name not in table]
@@ -131,7 +136,7 @@ def main():
         print("vector_table missing or not 48 entries")
         return 1
 
-    text, rodata, data, bss = section_totals(table)
+    text, rodata, data, bss = section_totals(rows)
     ram = bss + data + STACK_BYTES
     rom = text + rodata + data
     if ram > RAM_BYTES:

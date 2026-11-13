@@ -149,11 +149,6 @@ static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
     return 0;
 }
 
-static void pq_after_capture(void *ctx)
-{
-    nd_idis_average_reset(ctx);
-}
-
 static int host_mbus_read(void *ctx, uint8_t channel, nd_mbus_readout_t *out)
 {
     (void)ctx;
@@ -745,13 +740,6 @@ int main(int argc, char **argv)
         &objects.event, ND_IDIS_EVENT_LOG_POWER_FAILURE,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
-    nd_idis_profile_state_t *pq =
-        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_PROFILE);
-    if (pq != NULL) {
-        pq->after_capture = pq_after_capture;
-        pq->after_capture_ctx = &objects.average;
-    }
-
     static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
         {1, 0, 1, 4, 0, 255}, {1, 0, 2, 4, 0, 255},
         {1, 0, 3, 4, 0, 255}, {1, 0, 4, 4, 0, 255},
@@ -879,9 +867,6 @@ int main(int argc, char **argv)
     if (audit) {
         static uint8_t buffer[4096];
         char script_buf[32];
-        for (uint8_t warm = 0; warm < 3; warm++) {
-            (void)nd_idis_average_on_second(&objects.average);
-        }
         size_t ok = 0;
         size_t fail = 0;
         for (size_t index = 0; index < OBIS_AUDIT_COUNT; index++) {

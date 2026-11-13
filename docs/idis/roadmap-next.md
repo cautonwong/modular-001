@@ -20,7 +20,7 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 94768 B，`text=95481 rodata=192 data=40 bss=32557`，含 8 KiB 栈共 40789 B RAM。
+- 固件：`idis.bin` 94768 B，`text=95481 rodata=192 data=40 bss=32557`，含 8 KiB 栈共 40789 B RAM，ROM 95713 B。
 - Host：90 个 ctest 全绿。
 - 固件符号检查：48 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
@@ -53,7 +53,7 @@
 | P0.1 | 生成本路线图 | 本文件每个阶段有状态和证据 |
 | P0.2 | 修正 `nd_idis_ids.h` 的 include guard 和过期注释 | 头文件尾部常量在 guard 内，重复 include 可编译 |
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
-| P0.4 | 修 host 审计的平均值预热 | 审计失败只剩 20 个非法 OBIS |
+| P0.4 | 移除 host 中人为的 PQ 平均值重置，让审计在正常平均路径上运行 | 审计失败只剩 20 个非法 OBIS |
 | P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 90 个测试、104 固件、RAM/ROM 数字一致 |
 | P0.6 | 运行完整门禁并提交 | host 90/90，固件符号检查通过 |
 
@@ -93,7 +93,7 @@
 | `obis_status.csv` | 网络/G3/IPv6 对象 done | 只是 setup 参数 blob，无连接状态机 |
 | `obis_status.csv` | 3 个 fuse supervision OBIS done | 实现存在，但 IC21/5 冲突仍在 Q8 阻塞 |
 | `obis_status.csv` | HLS/security/image 对象 done | COSEM 方法存在，HLS、签名和 crypto port 未接 |
-| `obis_status.csv` | 平均电压/电流寄存器 done | host 审计在 PQ capture 重置平均后会短暂返回错误，预热后才通过 |
+| `obis_status.csv` | 平均电压/电流寄存器 done | host 曾人为在 PQ capture 后重置平均，导致审计假失败；该测试夹具已移除 |
 | `resource-budget.md` | 结构体大小表 | 多个旧值已按当前 `sizeof` 修正 |
 | `target_matrix.md` | board 在 `targets/stategrid_meter/board` | 实际是 `infra/boards/stategrid_single_phase` |
 | `nd_idis_ids.h` | walking-skeleton，生成器以后扩展 | 170 个常量已存在，手工维护 |

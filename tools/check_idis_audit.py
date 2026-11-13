@@ -1,16 +1,34 @@
 #!/usr/bin/env python3
 """Run the IDIS host audit and enforce its known failure budget.
 
-The audit table still contains the four invalid OBIS entries from the source
-PDF.  Every other GET must succeed, the only method failures must be the four
-invalid OBIS plus the three crypto methods that need a real crypto port, and
-every script must execute.
+The audit table still contains four invalid OBIS entries from the source PDF.
+Every other GET must succeed.  The only method failures must be those four
+invalid entries plus the three crypto methods that need a real crypto port.
+The failure identities are checked, not just the totals.
 """
 import os
 import re
 import shutil
 import subprocess
 import sys
+
+INVALID_OBIS = {
+    "0-1:24.2.5.256",
+    "0-1:24.2.6.256",
+    "0-1:24.2.7.256",
+    "0-1:24.2.8.256",
+}
+EXPECTED_AUDIT_FAILURES = {
+    (obis, str(attribute))
+    for obis in INVALID_OBIS
+    for attribute in range(1, 6)
+}
+EXPECTED_METHOD_FAILURES = {
+    *((obis, "1") for obis in INVALID_OBIS),
+    ("0-0:40.0.0.255", "1"),
+    ("0-0:43.0.0.255", "4"),
+    ("0-0:43.0.0.255", "5"),
+}
 
 
 def main():
@@ -23,31 +41,43 @@ def main():
     os.makedirs(work)
     output = subprocess.check_output(
         [runner, "--backup-files", work, "--audit"], text=True)
-    values = {}
+
+    audit_failures = set()
+    method_failures = set()
+    summary = {}
     for line in output.splitlines():
+        match = re.match(r"AUDIT (\d+) (\S+) (\d+) (-?\d+)$", line)
+        if match and match.group(4) != "0":
+            audit_failures.add((match.group(2), match.group(3)))
+        match = re.match(r"METHOD (\d+) (\S+) (\d+) (-?\d+)$", line)
+        if match and match.group(4) != "0":
+            method_failures.add((match.group(2), match.group(3)))
         match = re.match(r"([A-Z]+) SUMMARY (.*)", line)
         if match:
             for item in match.group(2).split():
                 key, _, value = item.partition("=")
-                values[f"{match.group(1)}.{key}"] = int(value)
-    expected = {
-        "AUDIT.fail": 20,
-        "METHOD.other": 7,
-        "SCRIPT.fail": 0,
-    }
-    missing = [key for key in expected if key not in values]
-    if missing:
-        print("missing audit summary: " + ", ".join(missing))
-        return 1
-    failed = [key for key, value in expected.items() if values[key] != value]
+                summary[f"{match.group(1)}.{key}"] = int(value)
+
+    failed = False
+    if audit_failures != EXPECTED_AUDIT_FAILURES:
+        print("unexpected audit failures: "
+              + ", ".join(f"{obis}/{attr}"
+                          for obis, attr in sorted(audit_failures)))
+        failed = True
+    if method_failures != EXPECTED_METHOD_FAILURES:
+        print("unexpected method failures: "
+              + ", ".join(f"{obis}/{method}"
+                          for obis, method in sorted(method_failures)))
+        failed = True
+    if summary.get("SCRIPT.fail") != 0:
+        print(f"script failures: {summary.get('SCRIPT.fail')}")
+        failed = True
     if failed:
-        for key in failed:
-            print(f"{key}: expected {expected[key]}, got {values[key]}")
         return 1
     print("audit budget ok: "
-          f"attributes {values['AUDIT.ok']}/{values['AUDIT.total']}, "
-          f"methods {values['METHOD.ok']}/{values['METHOD.total']}, "
-          f"scripts {values['SCRIPT.ok']}/{values['SCRIPT.total']}")
+          f"attributes {summary.get('AUDIT.ok')}/{summary.get('AUDIT.total')}, "
+          f"methods {summary.get('METHOD.ok')}/{summary.get('METHOD.total')}, "
+          f"scripts {summary.get('SCRIPT.ok')}/{summary.get('SCRIPT.total')}")
     return 0
 
 
