@@ -13,5 +13,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi
+      - name: Checkout FreeRTOS kernel
+        uses: actions/checkout@v4
+        with:
+          repository: FreeRTOS/FreeRTOS-Kernel
+          ref: V11.3.3
+          path: .freertos-kernel
       - name: Run verification
-        run: ./tools/ci.sh
+        env:
+          FREERTOS_KERNEL_DIR: ${{ github.workspace }}/.freertos-kernel
+        run: ./ci.sh

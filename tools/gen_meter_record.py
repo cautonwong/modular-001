@@ -27,6 +27,8 @@ INCLUDES = [
     str(ROOT / "nidavellir" / "include"),
     "-I",
     str(ROOT / "targets" / "stategrid_meter"),
+    "-I",
+    str(ROOT / "targets" / "stategrid_meter" / "app"),
 ]
 
 

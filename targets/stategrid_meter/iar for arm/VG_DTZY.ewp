@@ -2428,10 +2428,7 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\kernel\rtc.c</name>
             </file>
-            <file>
-                <name>$PROJ_DIR$\..\app\rtos\time_link.c</name>
-            </file>
-            <file>
+        <file>
                 <name>$PROJ_DIR$\..\..\..\infra\kernel\utils.c</name>
             </file>
         </group>
@@ -2822,5 +2819,41 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_meter_entry.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\common\clock.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\common\profile_status.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\events\event_log.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\events\power_failure.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\events\pq.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\load_control\disconnect.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\metering\demand_history.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\metering\energy_set.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\metering\measurement_average.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\domain\tariff\activity_calendar.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\infra\kernel\time_link.c</name>
+    </file>
+<file>
+        <name>$PROJ_DIR$\..\..\..\infra\memory\sector_store.c</name>
     </file>
 </project>
