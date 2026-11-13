@@ -1,4 +1,4 @@
-#include "targets/stategrid_meter/board/meter_status.h"
+#include "infra/boards/stategrid_single_phase/meter_status.h"
 #include "domain/common/status.h"
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"

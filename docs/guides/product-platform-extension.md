@@ -60,7 +60,7 @@ dependencies: []
 3. 板级文件只做三件事。配置引脚，实例化 `infra/drivers` 里的器件，按顺序初始化。
 4. 产品选择自己的 board。`product.yaml` 里不再单列 board 组件，board 随产品 target 构建。
 5. 只有当第二个产品明确复用同一块 board 时，才把它提升到 `infra/boards/<board>/`，并给原产品保留差异覆盖。
-6. `infra/boards/` 作为跨产品 board 的预留位置，现在保持空目录或 README。
+6. `infra/boards/` 作为跨产品 board 的位置。现有 `infra/boards/stategrid_single_phase` 同时服务 645/698 两个产品，已经按这个规则提升。
 
 检查。board 不 include 其他 `targets/`。board 不写费率、对象模型、事件规则。
 

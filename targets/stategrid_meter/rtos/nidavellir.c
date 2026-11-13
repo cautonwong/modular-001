@@ -1,7 +1,7 @@
 #include "nidavellir.h"
 #include "components/core/bus/nd_bus.h"
-#include "targets/stategrid_meter/board/meter_config.h"
-#include "targets/stategrid_meter/board/meter_status.h"
+#include "infra/boards/stategrid_single_phase/meter_config.h"
+#include "infra/boards/stategrid_single_phase/meter_status.h"
 extern const uint8_t init_Meter_Type[];
 #ifndef WIN32
 #include "cpu_surport.h"
@@ -12,7 +12,7 @@ extern const uint8_t init_Meter_Type[];
 #define AC_POWER_OFF 0x55
 #endif 
 
-#include "targets/stategrid_meter/board/board_io.h"
+#include "infra/boards/stategrid_single_phase/board_io.h"
 extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
 extern int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)

@@ -159,7 +159,7 @@ components:
 | `infra/soc/cpu_surport.h` | `infra/soc/v85xxp/v8500/cpu_surport.h` | 已完成。SoC 头随 SoC 走 |
 | `infra/security/crypto` | `infra/third_party/netx/crypto` + `infra/security/netx_adapter` | 上游库与适配层分开 |
 | `infra/os/baremetal` | `infra/rtos/baremetal` | 裸机调度适配 |
-| `targets/stategrid_meter/board` | 保持 `targets/stategrid_meter/board` | 一块 board 一个产品；出现第二个复用产品时再提升到 `infra/boards` |
+| `targets/stategrid_meter/board` | `infra/boards/stategrid_single_phase` | 已完成。该 board 同时服务 645/698 两个产品，按跨产品 board 提升 |
 | `targets/stategrid_meter/rtos` | `infra/rtos/nidavellir` | 临时胶水，随 nidavellir 一起删除 |
 | `targets/stategrid_meter/soc` | `infra/soc/v85xxp/isr` 或 board | 中断入口按归属拆分 |
 | `infra/boot` | `infra/boot/vg8530` | boot 是独立镜像 |

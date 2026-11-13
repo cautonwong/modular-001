@@ -1,5 +1,5 @@
-#include "targets/stategrid_meter/board/relay_pins.h"
-#include "targets/stategrid_meter/board/pin_ops.h"
+#include "infra/boards/stategrid_single_phase/relay_pins.h"
+#include "infra/boards/stategrid_single_phase/pin_ops.h"
 #include "target.h"
 #include "type_def.h"
 

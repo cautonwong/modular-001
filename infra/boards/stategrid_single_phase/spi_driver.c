@@ -11,7 +11,7 @@
 #include "cpu_surport.h"
 #include "nidavellir.h"
 #include "type_def.h"
-#include "targets/stategrid_meter/board/spi_pins.h"
+#include "infra/boards/stategrid_single_phase/spi_pins.h"
 
 
 

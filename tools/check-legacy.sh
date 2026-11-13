@@ -14,7 +14,7 @@ includes=(
     -I "$root/targets/stategrid_meter/mapper_645"
     -I "$root/application/adapters/dl645"
     -I "$root/application/adapters/dl698"
-    -I "$root/targets/stategrid_meter/board"
+    -I "$root/infra/boards/stategrid_single_phase"
     -I "$root/infra/soc/v85xxp/v8500"
     -I "$root/infra/third_party/arm/cmsis"
     -I "$root/infra/soc/v85xxp/v8500/vendor"

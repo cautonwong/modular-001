@@ -3,7 +3,7 @@
 #include "fr_698.h"
 #include "fr_645_report.h"
 #include "gs_record.h"
-#include "targets/stategrid_meter/board/board_io.h"
+#include "infra/boards/stategrid_single_phase/board_io.h"
 #include "application/apps/app_config.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "domain/events/legacy/gs_record.h"

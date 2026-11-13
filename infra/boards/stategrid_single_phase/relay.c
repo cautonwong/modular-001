@@ -1,7 +1,7 @@
 
 #include "nidavellir.h"
 #include "type_def.h"
-#include "targets/stategrid_meter/board/relay_pins.h"
+#include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "time_link.h"
 
 #define   RELAY_PLUSE_WD  8

@@ -2,7 +2,7 @@
 
 #include "nidavellir.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
-#include "targets/stategrid_meter/board/board_io.h"
+#include "infra/boards/stategrid_single_phase/board_io.h"
 
 #include "application/ports/platform.h"
 

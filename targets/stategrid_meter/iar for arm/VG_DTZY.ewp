@@ -358,7 +358,7 @@
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\mapper_645</state>
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl645</state>
-                    <state>$PROJ_DIR$\..\board</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
                     <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor</state>
@@ -1426,7 +1426,7 @@
                     <state>$PROJ_DIR$\..\..\..\nidavellir\include</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
-                    <state>$PROJ_DIR$\..\board</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
                     <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor</state>
@@ -2286,52 +2286,52 @@
         <group>
             <name>drivers</name>
             <file>
-                <name>$PROJ_DIR$\..\board\eeprom.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\eeprom.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\esam698_v2.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\esam698_v2.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\iic_driver.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\iic_driver.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\ndv_Norflash.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndv_Norflash.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\ndv_RN8209.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndv_RN8209.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\ndvh_rn8209.h</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndvh_rn8209.h</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\relay.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\relay.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\board_io.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_io.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\iic_pins.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\iic_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\spi_pins.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\spi_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\uart_pins.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\uart_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\rn8209_pins.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\rn8209_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\esam_pins.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\esam_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\relay_pins.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\relay_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\spi_driver.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\spi_driver.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\uart_driver.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\uart_driver.c</name>
             </file>
         </group>
         <group>

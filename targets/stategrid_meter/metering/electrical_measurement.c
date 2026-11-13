@@ -2,7 +2,7 @@
 #include "nidavellir.h"
 #include "cpu_surport.h"
 #include <math.h>
-#include "targets/stategrid_meter/board/ndvh_rn8209.h"
+#include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
 #include "domain/metering/metering_input.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"

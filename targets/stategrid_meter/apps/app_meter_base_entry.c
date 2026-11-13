@@ -16,7 +16,7 @@
 #include "domain/load_control/legacy/load_control_applications.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "domain/tariff/legacy/tariff_applications.h"
-#include "targets/stategrid_meter/board/relay_config.h"
+#include "infra/boards/stategrid_single_phase/relay_config.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/driver_entry.h"
