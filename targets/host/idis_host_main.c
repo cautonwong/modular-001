@@ -286,10 +286,11 @@ static int parse_obis(const char *text, nd_obis_t *ln)
 
 static void usage(const char *name)
 {
-    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit]\n", name);
+    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save]\n", name);
     printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
     printf("  --seconds N         run N one-second ticks (default 60)\n");
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
+    printf("  --no-final-save     leave without the end-of-run state save (power-loss test)\n");
 }
 
 static const char *obis_text(const nd_obis_t *ln, char *buffer,
@@ -463,6 +464,7 @@ int main(int argc, char **argv)
     const char *backup_dir = NULL;
     unsigned seconds = 60;
     int audit = 0;
+    int final_save = 1;
     for (int index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--backup-files") == 0 && index + 1 < argc) {
             backup_dir = argv[++index];
@@ -470,6 +472,8 @@ int main(int argc, char **argv)
             seconds = (unsigned)strtoul(argv[++index], NULL, 10);
         } else if (strcmp(argv[index], "--audit") == 0) {
             audit = 1;
+        } else if (strcmp(argv[index], "--no-final-save") == 0) {
+            final_save = 0;
         } else if (strcmp(argv[index], "--help") == 0) {
             usage(argv[0]);
             return 0;
@@ -990,6 +994,7 @@ int main(int argc, char **argv)
     for (uint8_t relay = 0; relay < 4; relay++) {
         relays[2 + relay] = objects.mbus_disconnect[relay];
     }
+    if (final_save) {
     nd_idis_profiles_sync(&objects.profiles);
     if (nd_idis_event_save(&objects.event, nd_file_store_port(&eeprom),
                            EEPROM_EVENT) != 0
@@ -1045,6 +1050,7 @@ int main(int argc, char **argv)
                               EEPROM_SETUP) != 0) {
         fprintf(stderr, "state save failed\n");
         return 1;
+    }
     }
 
     printf("profiles=%u billing=%u lp1=%u lp2=%u pq=%u event_log=%u "

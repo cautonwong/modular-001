@@ -140,3 +140,7 @@ foreach(src ${TEST_SOURCES})
     endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+add_test(NAME acceptance_power_loss
+         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/power_loss.sh
+                 $<TARGET_FILE:idis_host_runner>)

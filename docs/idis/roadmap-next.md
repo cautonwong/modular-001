@@ -21,7 +21,7 @@
 ## 3. 当前基线
 
 - 固件：`idis.bin` 96528 B，`text=97233 rodata=192 data=40 bss=32753`，含 8 KiB 栈共 40985 B RAM，ROM 97465 B。
-- Host：90 个 ctest 全绿。
+- Host：93 个 ctest 全绿（92 个单元测试 + 1 个掉电重启 acceptance）。
 - 固件符号检查：50 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
 - 产品：只有 `products/meter_electricity_single_phase_idis` 一个 104 单相配置。
@@ -55,7 +55,7 @@
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
 | P0.4 | 移除 host 中人为的 PQ 平均值重置，让审计在正常平均路径上运行 | 审计失败只剩 20 个非法 OBIS |
 | P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 92 个测试、104 固件、RAM/ROM 数字一致 |
-| P0.6 | 运行完整门禁并提交 | host 92/92，固件符号检查通过 |
+| P0.6 | 运行完整门禁并提交 | host 93/93，固件符号检查通过 |
 
 ### P1 需要产品输入或硬件，但代码可先做
 
@@ -70,6 +70,7 @@
 | P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 完成 | `test_idis_function.c`、`test_idis_access.c`、远程客户端拒绝本地脚本表 |
 | P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 阻塞 | 本地文档只有 COSEM 单位表，没有 EN 13757-3 VIF/VIFE 码表 |
 | P1.9 | `nd_idis_ids.h` 校验器，补 20 个对象的 PDF 抽查 | 完成 | `check_idis_ids.py`、`object-spot-check.md` |
+| P1.10 | 主循环 WFI、掉电关键状态先于 profile metadata、掉电重启 acceptance | 完成 | `tests/acceptance/power_loss.sh`，跳过最终保存后 PQ/profile 记录仍可恢复 |
 
 SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到服务的粗粒度映射。`remote_client` 由未来的传输层设置，当前固件默认本地。
 
@@ -88,7 +89,7 @@ SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到
 
 | 文档 | 断言 | 实际 |
 |---|---|---|
-| `design-readiness.md` | 74/74 测试 | 92/92 |
+| `design-readiness.md` | 74/74 测试 | 93/93 |
 | `design-readiness.md` | 30 个 IC 类、持久化 4 个 profile | 38 个 class_id 分派、22 个 profile |
 | `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空动作占位，部分表缺动作 |
 | `preparation-tracker.md` | push 完成 | 对象完成，传输、DataNotification 和触发点未接 |
@@ -120,7 +121,7 @@ P0.1 到 P0.6 全部完成，并且第 2 节的 5 条谓词全部满足。
 | 继电器和负载控制 | 主继电器已跟随 class 70；load control 1/2 只有状态 | 第二路继电器、M-Bus 阀控、反馈校验、继电器寿命 | 硬件加软件 |
 | 时钟和计费 | RTC 已接，时钟可读写 | 时区/DST、RTC 精度、计费周期触发、billing profile 自动 capture | 软件加产品配置 |
 | 事件和 push 触发 | 事件对象、日志、push 状态机存在 | 事件 26..29 触发、AR→AD→Monitor→Push、默认调度和默认日历 | 软件加协议 |
-| 测试和验收 | host 单测、固件构建、host audit | test-platform 验收、HIL、计量误差台、EMC、IDIS 一致性套件 | 测试加认证 |
+| 测试和验收 | host 单测、固件构建、host audit、掉电重启 acceptance | test-platform 扩展、HIL、计量误差台、EMC、IDIS 一致性套件 | 测试加认证 |
 | 产品变体 | 只有 104 单相 | 105 三相、Ethernet、G3、GPRS、M-Bus wired/wireless | 硬件加标准 |
 
 ### 建议顺序

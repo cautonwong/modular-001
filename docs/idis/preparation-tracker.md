@@ -38,7 +38,7 @@
 |---|---|---|---|
 | A-XDR 标签层 | 证明属性编码可逆 | 第 6 节向量全部通过 | not started |
 | 关联 HLS 状态机 | 证明 GMAC/SHA-256/ECDSA 流程可落地 | 测试向量和错误路径通过 | not started |
-| Profile 掉电恢复 | 证明双 metadata 和 CRC 可恢复 | 断电注入测试通过 | not started |
+| Profile 掉电恢复 | 证明双 metadata、sequence 和 CRC 可恢复 | done；`test_profile_store`、`test_profile_wear`、`acceptance_power_loss` 通过 | done |
 | 105 采样适配 | 证明三相数据形状 | 105 目标读到三相值 | blocked |
 | 网络/M-Bus 链路 | 证明 port 抽象够用 | fake 链路 + 真链路各跑通一次 | not started |
 
