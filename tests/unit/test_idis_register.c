@@ -391,6 +391,38 @@ static void test_single_phase_rejects_l2_and_l3(void)
                           nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
                                             &ND_OBIS_VOLTAGE_L3, 1, NULL,
                                             &out));
+
+    nd_idis_average_init(&objects.average, &measurement);
+    objects.reg.average = &objects.average;
+    (void)nd_idis_average_on_second(&objects.average);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_AVERAGE_VOLTAGE_L2, 2,
+                                            NULL, &out));
+
+    nd_pq_config_t pq_config = {
+        .voltage_sag = 2000,
+        .voltage_swell = 2500,
+        .frequency_min = 4900,
+        .frequency_max = 5100,
+        .unbalance_permille = 50,
+        .debounce_seconds = 1,
+        .phase_count = 1,
+    };
+    nd_idis_pq_init(&objects.pq, &pq_config);
+    objects.reg.pq = &objects.pq;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_PQ_SAG_COUNT[1], 2, NULL,
+                                            &out));
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, 0);
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+                          nd_cosem_port_action(&objects, 16, ND_IC_REGISTER,
+                                               &ND_OBIS_VOLTAGE_L2, 1, &in,
+                                               NULL));
 }
 
 int main(void)

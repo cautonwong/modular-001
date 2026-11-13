@@ -12,6 +12,8 @@ python3 tools/check_idis_firmware.py build/idis/idis.elf
 ./tools/check-idis-prep.sh /tmp/idis-host /tmp/idis-fw
 ```
 
+The default build is the 104 single-phase product (`IDIS_PHASES=1`). A future 105 target can reserve the same code with `-DIDIS_PHASES=3`; no 105 board or product is built yet.
+
 The app target adds `infra/boards/stategrid_single_phase` as a subdirectory,
 builds the board object library, and links it into `idis.elf`. The board's own
 `board.elf` is produced by the same build.

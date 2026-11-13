@@ -31,12 +31,12 @@ def main():
         hit_indexes = [index for index, line in enumerate(raw_lines)
                        if obis in line]
         hits = [raw_lines[index] for index in hit_indexes]
-        name_ok = any(
+        name_ok = bool(attr) and any(
             attr.split("[")[0] in raw_lines[index + offset]
             for index in hit_indexes
-            for offset in range(0, 10)
+            for offset in range(0, 25)
             if index + offset < len(raw_lines))
-        if not hits:
+        if not hits or not name_ok:
             failed += 1
         lines.append(
             f"| {obis} | {row['class']} | {row['attr_index']} | {attr} | "

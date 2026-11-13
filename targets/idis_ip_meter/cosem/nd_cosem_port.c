@@ -343,7 +343,8 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                    : ND_ERR_OBJECT_UNDEFINED;
     }
     if (class_id == ND_IC_SCRIPT_TABLE) {
-        if (objects->remote_client && local_only_script_table(ln)) {
+        if (local_only_script_table(ln)
+            && (objects->remote_client || client_sap == 102)) {
             return ND_ERR_ACCESS_DENIED;
         }
         return nd_ic_script_action(&objects->scripts, client_sap, ln,

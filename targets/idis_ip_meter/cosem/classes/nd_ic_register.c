@@ -426,7 +426,7 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     if (state->pq != NULL) {
         int pq_phase = pq_stat_phase(ln);
-        if (state->phases == 1 && pq_phase > 0) {
+        if (state->phases != 0 && pq_phase >= state->phases) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
         int32_t value = 0;
@@ -459,7 +459,7 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         uint8_t average_phase = average_channel < 3
             ? (uint8_t)(average_channel + 1)
             : (uint8_t)(average_channel - 2);
-        if (state->phases == 1 && average_phase > 1) {
+        if (state->phases != 0 && average_phase > state->phases) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
         if (attribute_id == 1) {
@@ -706,7 +706,7 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     if (state->pq != NULL) {
         int pq_phase = pq_stat_phase(ln);
-        if (state->phases == 1 && pq_phase > 0) {
+        if (state->phases != 0 && pq_phase >= state->phases) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
         int32_t value = 0;
@@ -718,12 +718,22 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             return ND_OK;
         }
     }
-    if (average_channel_for(ln) >= 0) {
+    int average_channel = average_channel_for(ln);
+    if (average_channel >= 0) {
+        uint8_t average_phase = average_channel < 3
+            ? (uint8_t)(average_channel + 1)
+            : (uint8_t)(average_channel - 2);
+        if (state->phases != 0 && average_phase > state->phases) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
         return ND_OK; /* instantaneous average has no accumulator */
     }
     nd_measure_quantity_t quantity;
     uint8_t phase;
     if (measurement_for(ln, &quantity, &phase) == 0) {
+        if (state->phases != 0 && phase > state->phases) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
         return ND_OK; /* instantaneous value has no accumulator */
     }
     nd_idis_energy_map_t map;

@@ -20,7 +20,7 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 95504 B，`text=96213 rodata=192 data=40 bss=32573`，含 8 KiB 栈共 40805 B RAM，ROM 96445 B。
+- 固件：`idis.bin` 95556 B，`text=96265 rodata=192 data=40 bss=32573`，含 8 KiB 栈共 40805 B RAM，ROM 96497 B。
 - Host：90 个 ctest 全绿。
 - 固件符号检查：48 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
@@ -70,6 +70,8 @@
 | P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 完成 | `test_idis_function.c`、`test_idis_access.c`、远程客户端拒绝本地脚本表 |
 | P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 阻塞 | 本地文档只有 COSEM 单位表，没有 EN 13757-3 VIF/VIFE 码表 |
 | P1.9 | `nd_idis_ids.h` 校验器，补 20 个对象的 PDF 抽查 | 完成 | `check_idis_ids.py`、`object-spot-check.md` |
+
+SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到服务的粗粒度映射。`remote_client` 由未来的传输层设置，当前固件默认本地。
 
 ### P2 阻塞，不在本轮
 
