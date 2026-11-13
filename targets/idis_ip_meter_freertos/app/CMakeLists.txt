@@ -42,7 +42,7 @@ set(FREERTOS_SOURCES
     ${FREERTOS}/portable/GCC/ARM_CM0/port.c
     ${FREERTOS}/portable/GCC/ARM_CM0/portasm.c
     ${FREERTOS}/portable/GCC/ARM_CM0/mpu_wrappers_v2_asm.c
-    ${FREERTOS}/portable/MemMang/heap_4.c)
+    ${FREERTOS}/portable/MemMang/heap_1.c)
 
 add_executable(idis_freertos
     ${APP_SOURCES}

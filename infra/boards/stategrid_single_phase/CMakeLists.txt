@@ -26,7 +26,7 @@ target_include_directories(board PRIVATE
     ${ROOT}/application
     ${ROOT}/application/adapters/dl698)
 target_compile_options(board PRIVATE
-    -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
+    -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables
     -w -fpermissive)
 
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/board.elf

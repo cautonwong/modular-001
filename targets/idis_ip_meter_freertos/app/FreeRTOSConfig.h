@@ -40,7 +40,7 @@
 #define configKERNEL_INTERRUPT_PRIORITY         0xC0u
 #define configASSERT(x) do { if (!(x)) { for (;;) { } } } while (0)
 
-#define INCLUDE_vTaskDelay                      1
+#define INCLUDE_vTaskDelay                      0
 #define INCLUDE_vTaskDelayUntil                 1
 #define INCLUDE_vTaskDelete                     0
 #define INCLUDE_xTaskGetTickCount               1

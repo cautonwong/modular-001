@@ -20,8 +20,8 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 97236 B，`text=97925 rodata=192 data=40 bss=32761`，含 8 KiB 栈共 40993 B RAM，ROM 98157 B。
-- FreeRTOS 变体：`idis_freertos.bin` 101340 B，`text=101935 rodata=192 data=44 bss=45305`，含 8 KiB 栈共 53541 B RAM，ROM 102171 B。
+- 固件：`idis.bin` 96304 B，`text=96993 rodata=192 data=40 bss=32761`，含 8 KiB 栈共 40993 B RAM，ROM 97225 B。
+- FreeRTOS 变体：`idis_freertos.bin` 100040 B，`text=100627 rodata=192 data=44 bss=45285`，含 8 KiB 栈共 53521 B RAM，ROM 100863 B。
 - Host：94 个 ctest 全绿（92 个单元测试 + 2 个 acceptance）。
 - 固件符号检查：49 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
@@ -74,7 +74,7 @@
 | P1.10 | 主循环 WFI、掉电关键状态先于 profile metadata、掉电重启 acceptance | 完成 | `tests/acceptance/power_loss.sh`，跳过最终保存后 PQ/profile 记录仍可恢复 |
 | P1.11 | 主继电器反馈监督、拉闸事件、billing 默认调度、无效时钟默认 tariff、EC-2 | 完成 | 反馈 2 s 后事件 68；60..64/69 写事件；billing 默认每月 1 日 00:00；时钟无效执行 tariff 脚本 1 |
 | P1.12 | 事件 26..29 接口和默认 tariff 日历 | 完成接口 | `nd_idis_event_communication()` 覆盖 remote/local start/end；默认日历每天 00:00 选 tariff 脚本 1；真实网络/本地接口触发仍等传输层 |
-| P1.13 | FreeRTOS target 副本、baremetal/RTOS 入口拆分、内核 third_party 和门禁 | 完成 | `targets/idis_ip_meter_freertos`，`baremetal.c`，`check_rtos_targets.py`；ROM 102171 B |
+| P1.13 | FreeRTOS target 副本、baremetal/RTOS 入口拆分、内核 third_party 和门禁 | 完成 | `targets/idis_ip_meter_freertos`，`baremetal.c`，`check_rtos_targets.py`；ROM 100863 B |
 
 SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到服务的粗粒度映射。`remote_client` 由未来的传输层设置，当前固件默认本地。
 
@@ -105,7 +105,7 @@ SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到
 | `target_matrix.md` | board 在 `targets/stategrid_meter/board` | 实际是 `infra/boards/stategrid_single_phase` |
 | `nd_idis_ids.h` | walking-skeleton，生成器以后扩展 | 170 个常量已存在，手工维护 |
 | `idis-pack3-plan.md` | 阶段 0/1 暂缓 | 阶段 0 大部分完成，阶段 1 部分完成，阶段 2 到 6 已实现 |
-| `tools/check-idis-prep.sh` | 只跑 host 测试 | 已同时构建 104 固件和 FreeRTOS target，并运行 audit 和 firmware 检查 |
+| `tools/check-idis-prep.sh` | 只跑 host 测试 | 每次构建 host、104 裸机固件、FreeRTOS target 三个版本，并运行 audit 和 firmware 检查 |
 
 ## 7. 本轮退出条件
 
