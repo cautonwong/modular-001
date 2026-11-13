@@ -1,6 +1,6 @@
 # IDIS P3 准备工作定义和状态
 
-状态：2026-11-11。
+状态：2026-11-13。
 
 ## 0. 准备工作的目的
 
@@ -38,7 +38,7 @@
 | 状态所有权和 RAM 预算 | 全部 target 的最终内存布局 |
 | fake board/IP/M-Bus | 真实 lwIP/G3/PPP/M-Bus 栈 |
 
-当前 worktree 中的 AARQ/AARE、profile store、demand snapshot、alarm state、measurement register 都是 **spike**。它们用于验证接口和数据形状，不是已经验收的产品实现。
+当前 worktree 中的 profile store、demand snapshot、alarm state、measurement register 已进入 104 固件并有 host 测试。AARQ/AARE 仍是 **spike**，只验证接口和数据形状。
 
 ## 2. 已完成的准备
 
@@ -68,7 +68,7 @@
 | DLMS APDU spike | `nd_dlms_assoc.c`、`nd_dlms_apdu.c` | 关联状态机、AARQ/AARE 标准向量、重放 |
 | Alarm spike | `nd_alarm_state.c`、`nd_idis_event_map.c` | 52 位/57 事件码、filter、clear |
 | Measurement spike | `nd_ic_register.c` | 104/105 相电压/电流、功率、PF、频率 |
-| 验证底座 | `tools/check-idis-prep.sh` | 74/74 测试，30 manifest，层规则，domain 契约检查 |
+| 验证底座 | `tools/check-idis-prep.sh` | 89/89 测试，30 manifest，层规则，domain 契约检查，host 和 104 固件同时构建 |
 | 产品线隔离 | `monorepo-isolation.md` | 组件边界、semver、BOM、发布门禁、D16 |
 | Host 备份 | `infra/memory/file_store.c`、`targets/host/host_main.c` | `--backup-files DIR` 持久化 EEPROM/flash，重启读回 |
 | Domain 逻辑 | `energy_set.c`、`demand_history.c`、`measurement_average.c`、`event_log.c`、`event_desc.c`、`profile_status.c`、`activity_calendar.c`、`disconnect.c`、`clock.c`、`pq.c` | 电能/需量/平均/事件映射/状态/日历/拉闸/时钟/PQ |

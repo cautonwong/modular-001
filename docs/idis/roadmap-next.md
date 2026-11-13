@@ -1,0 +1,97 @@
+# IDIS Pack3 后续路线图
+
+状态：2026-11-13。依据：`idis-pack3-plan.md`、`design-readiness.md`、`preparation-tracker.md`、`obis_status.csv` 与当前代码和测试的逐项对照。
+
+## 1. 结论
+
+当前已经不是“阶段 0 只做文档”的状态。104 单相 IDIS 固件能构建，22 个 profile、domain、COSEM 类和主循环已经接线。真正缺的是协议栈、安全实现、IP 与 M-Bus 传输、105 三相和六产品装配，这些在文档里本来就依赖外部输入。
+
+本轮按“软件可做、不依赖协议栈、不依赖新硬件”的范围推进。协议栈仍遵守之前的决定，不在本轮展开。
+
+## 2. 验收谓词
+
+本轮完成时必须同时满足：
+
+1. `./tools/check-idis-prep.sh <host-build> <fw-build>` 退出 0，host 测试和固件同时构建。
+2. `idis_host_runner --audit` 的失败只来自 4 个非法 OBIS，没有其他失败；方法失败只来自 4 个非法 OBIS 和 3 个 crypto 方法。
+3. `check_idis_firmware.py` 通过，固件 RAM 不超过 64 KiB，ROM 不超过 512 KiB。
+4. 本文件每个阶段都有状态、证据和下一步，不出现没有证据的“done”。
+5. `preparation-tracker.md`、`design-readiness.md`、`resource-budget.md` 的数字与当前构建一致。
+
+## 3. 当前基线
+
+- 固件：`idis.bin` 94768 B，`text=95481 rodata=192 data=40 bss=32557`，含 8 KiB 栈共 40789 B RAM。
+- Host：89 个 ctest 全绿。
+- 固件符号检查：48 个服务，13 个 IRQ handler。
+- Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
+- 产品：只有 `products/meter_electricity_single_phase_idis` 一个 104 单相配置。
+
+## 4. 阶段对照
+
+| 阶段 | 文档要求 | 当前状态 | 证据 | 下一步 |
+|---|---|---|---|---|
+| 0 | 文档、CSV、生成器、抽查 | 部分 | 362 OBIS、1979 成员、67 脚本动作均在；`tools/gen_idis_ids.py` 不存在，20 对象抽查无产物 | 决定保留手工头文件并加校验，或补生成器；补抽查记录 |
+| 1 | A-XDR 全部类型和测试 | 部分 | `nd_axdr.c` 支持 tag、长度、u8/u16/u32/i16、skip；新增 `test_axdr.c` 6 个测试 | 只补 COSEM 真正使用的类型，不追求全类型 |
+| 2A | domain 状态和契约 | 完成 | `energy_set`、`demand_history`、`activity_calendar`、`disconnect`、`clock_value` 均有测试 | `capture` 校验目前在 target，文档改为 target 职责 |
+| 2 | COSEM 类和 port | 部分 | 24 个类文件，362 OBIS 全部有 handler；`nd_cosem_port` 按 class 分派 | 补 SAP 访问门禁；补 `nd_idis_ids.h` 生成或校验 |
+| 3 | APDU、关联、HDLC | 部分，协议栈暂缓 | AARQ/AARE 和关联状态机有测试；无 GET/SET/ACTION APDU、无 HDLC、无 RLRQ/RLRE | 等协议栈重新立项 |
+| 4 | 安全 | 阻塞 | `nd_dlms_security.c` 只有帧计数器；HLS 依赖 fake crypto port | Q1/Q2/Q3 关闭后再做 |
+| 5 | Profile 和日志 | 基本完成 | 22 profile，13/960/240/1152 容量，回绕、CRC、selective、压缩均有测试 | 补 flash 擦写寿命和写入放大策略 |
+| 6a | 计量、需量、费率、时钟、PQ | 基本完成 | `test_idis_register`、`test_idis_demand`、`test_idis_energy_store` | 补 104/105 相数裁剪、System Title/LDN 默认值、CTI |
+| 6b | 告警、事件、通信监视 | 部分 | 事件/告警/22 个日志 profile 已接线 | 补事件 26..29、AR→AD→Monitor→Push 顺序、15 步用例 |
+| 6c | Push、功能控制、拉闸 | 部分 | IC40、IC122、IC70 对象和脚本可执行 | 补 push 触发点、DataNotification、远程执行拒绝、功能控制测试 |
+| 7 | IP 传输 | 阻塞 | 只有 `nd_ip_port.h`，无 wrapper/HDLC/网络栈 | 先做 wrapper 和 fake loopback，再等硬件 |
+| 8 | 六产品装配、一致性 | 部分/阻塞 | 只有 104 单相 manifest；无 105、Ethernet/G3/GPRS | 先补 104/105 配置模型，再等硬件和一致性套件 |
+| 9 | M-Bus 扩展 M | 部分/阻塞 | IC72/74、4×8 值、4 个 load profile、事件对象已实现 | 补 VIF/VIFE 解码和脚本数量；帧、加密、无线等标准/硬件 |
+
+## 5. 路线图
+
+### P0 本轮执行：文档真实性和验证门禁
+
+| ID | 工作 | 验收 |
+|---|---|---|
+| P0.1 | 生成本路线图 | 本文件每个阶段有状态和证据 |
+| P0.2 | 修正 `nd_idis_ids.h` 的 include guard 和过期注释 | 头文件尾部常量在 guard 内，重复 include 可编译 |
+| P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
+| P0.4 | 修 host 审计的平均值预热 | 审计失败只剩 20 个非法 OBIS |
+| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 89 个测试、104 固件、RAM/ROM 数字一致 |
+| P0.6 | 运行完整门禁并提交 | host 89/89，固件符号检查通过 |
+
+### P1 需要产品输入或硬件，但代码可先做
+
+| ID | 工作 | 阻塞点 |
+|---|---|---|
+| P1.1 | 104/105 相数裁剪，L2/L3 在 104 返回 object undefined | 需要产品确认 105 目标是否本阶段编译 |
+| P1.2 | System Title、LDN、CTI 的产品参数和生成器 | 需要产品命名和 CTI 模板 |
+| P1.3 | 集中 SAP 访问门禁 | 需要 IDIS 的 SAP 角色表 |
+| P1.4 | 事件 26..29、AR→AD→Monitor→Push 触发链 | 需要 DataNotification APDU，协议栈暂缓 |
+| P1.5 | 费率脚本补齐第 3 个 control-state 动作 | CSV 的 `[1..2]` 参数含义待确认 |
+| P1.6 | profile flash 写入放大和擦写寿命策略 | 需要 Q4 的寿命目标 |
+| P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 需要确认哪些脚本表只允许本地执行 |
+| P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 需要 EN 13757-3 表 |
+
+### P2 阻塞，不在本轮
+
+| ID | 工作 | 阻塞 |
+|---|---|---|
+| P2.1 | GET/SET/ACTION APDU、RLRQ/RLRE、HDLC | 协议栈暂缓 |
+| P2.2 | HLS GMAC/SHA-256/ECDSA、AES-GCM、密钥持久化 | Q1/Q2/Q3 |
+| P2.3 | DataNotification、IP wrapper、Ethernet/G3/GPRS | 协议栈和模块 |
+| P2.4 | 105 三相 board 和校准 | Q5 |
+| P2.5 | M-Bus 帧、加密、无线、SITP | EN 13757 标准和收发器 |
+| P2.6 | IDIS 一致性测试套件、CTI 验收 | 供应商/IDIS |
+
+## 6. 文档需要修正的断言
+
+| 文档 | 断言 | 实际 |
+|---|---|---|
+| `design-readiness.md` | 74/74 测试 | 89/89 |
+| `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空占位，部分表缺动作 |
+| `preparation-tracker.md` | push 完成 | 对象完成，传输和 DataNotification 未接 |
+| `obis_status.csv` | 网络/G3/IPv6 对象 done | 只是 162 个 setup 参数 blob，无连接状态机 |
+| `nd_idis_ids.h` | walking-skeleton，生成器以后扩展 | 170 个常量已存在，手工维护 |
+| `idis-pack3-plan.md` | 阶段 0/1 暂缓 | 阶段 0 大部分完成，阶段 1 部分完成，阶段 2 到 6 已实现 |
+
+## 7. 本轮退出条件
+
+P0.1 到 P0.6 全部完成，并且第 2 节的 5 条谓词全部满足。

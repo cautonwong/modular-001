@@ -124,7 +124,7 @@ python3 tools/validate_scripts.py
 ./tools/check-idis-prep.sh
 ```
 
-脚本会配置 host 构建、跑全部 ctest、检查组件清单和层规则。
+脚本会配置 host 构建、跑全部 ctest、检查组件清单和层规则，然后构建 104 固件并运行 `tools/check_idis_firmware.py`。
 
 ## 已知解析缺口
 

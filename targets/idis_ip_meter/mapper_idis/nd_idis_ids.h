@@ -3,7 +3,7 @@
 
 #include "components/protocol/dlms/include/nd_axdr.h"
 
-/* Only the walking-skeleton object. The generator expands this header later. */
+/* IDIS Pack3 OBIS constants. Hand-curated from docs/idis/all_obis.csv. */
 static const nd_obis_t ND_OBIS_CLOCK = {0, 0, 1, 0, 0, 255};
 static const nd_obis_t ND_OBIS_VOLTAGE_L1 = {1, 0, 32, 7, 0, 255};
 static const nd_obis_t ND_OBIS_VOLTAGE_L2 = {1, 0, 52, 7, 0, 255};
@@ -258,7 +258,6 @@ static inline int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)
         && left->d == right->d && left->e == right->e && left->f == right->f;
 }
 
-#endif
 
 /* Association, SAP and security setup objects. */
 static const nd_obis_t ND_OBIS_ASSOCIATION = {0, 0, 40, 0, 0, 255};
@@ -272,3 +271,5 @@ static const nd_obis_t ND_OBIS_FIRMWARE_IDS[3] = {
     {1, 0, 0, 2, 0, 255}, {1, 1, 0, 2, 0, 255}, {1, 2, 0, 2, 0, 255}};
 static const nd_obis_t ND_OBIS_FIRMWARE_SIGNATURES[3] = {
     {1, 0, 0, 2, 8, 255}, {1, 1, 0, 2, 8, 255}, {1, 2, 0, 2, 8, 255}};
+
+#endif

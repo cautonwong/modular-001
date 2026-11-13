@@ -2,9 +2,6 @@
 
 按接口类版本逐项对照。Blue Book 标为可选的 method 可以被 IDIS 省略。
 
-## IC 1 v0
-- 同编号不同名字：[(2, 'value', 'status')]
-
 ## IC 6 v0
 - Blue Book 有、矩阵没有的方法：[(1, 'add_register', 'optional'), (2, 'add_mask', 'optional'), (3, 'delete_mask', 'optional')]
 

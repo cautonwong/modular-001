@@ -1,0 +1,8 @@
+ts	phase	decision	why	evidence	result
+2026-11-13T03:52:21Z	start	started docs/idis roadmap audit against plan phases 0-9	user asked for a careful docs comparison and a run to completion	this run	open
+2026-11-13T03:52:21Z	audit	kept protocol stack out of implementation scope	user previously said protocol stack is not current scope; docs phases 3/4/7/9 need it but it is not this run	docs/idis/idis-pack3-plan.md phases 3-9	open
+2026-11-13T03:56:16Z	P0.2	fixed the nd_idis_ids.h include guard and removed the walking-skeleton comment	the header had 8 constants outside the guard and falsely described itself	nd_idis_ids.h:275	compiled in host and firmware gate
+2026-11-13T03:56:16Z	P0.3	added test_axdr.c with six tag/length/skip/truncation tests	phase 1 had no dedicated A-XDR test	commit pending, test_axdr 6/6
+2026-11-13T03:56:16Z	P0.4	warmed the average channels before the host audit	the audit reported 32 false failures because average channels had no samples	targets/host/idis_host_main.c:879	AUDIT 1570/1590, only the 20 invalid OBIS fail
+2026-11-13T03:56:16Z	P0.5	corrected tracker/readiness numbers and added roadmap-next.md	stale 74/74 and transport overclaims would mislead the next run	docs/idis/roadmap-next.md, preparation-tracker.md, design-readiness.md	open
+2026-11-13T03:56:16Z	P0.6	ran the combined host and firmware gate	verify the P0 changes on the real artifacts	/tmp/idis-p0-host, /tmp/idis-p0-fw	89/89, 48 services, RAM 40789, ROM 94079

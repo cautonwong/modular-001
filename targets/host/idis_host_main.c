@@ -879,6 +879,9 @@ int main(int argc, char **argv)
     if (audit) {
         static uint8_t buffer[4096];
         char script_buf[32];
+        for (uint8_t warm = 0; warm < 3; warm++) {
+            (void)nd_idis_average_on_second(&objects.average);
+        }
         size_t ok = 0;
         size_t fail = 0;
         for (size_t index = 0; index < OBIS_AUDIT_COUNT; index++) {

@@ -1,6 +1,6 @@
 # IDIS P3 准备跟踪表
 
-状态：2026-11-11。只列准备工作，不列功能实现。
+状态：2026-11-13。只列准备工作，不列功能实现。
 
 ## 1. 待确认问题
 
@@ -46,20 +46,20 @@
 
 | 项 | 关闭条件 | 状态 |
 |---|---|---|
-| CI 接入 `tools/check-idis-prep.sh` | 每次提交跑测试、manifest、层规则 | open |
-| 目标板编译 | 104 目标可编译、可链接、可烧录 | partial |
-| 内存测量 | `.bss/.data/stack/heap` 有基线 | open |
+| CI 接入 `tools/check-idis-prep.sh` | 每次提交跑测试、manifest、层规则，并构建 host 和 104 固件 | partial；本地脚本已同时构建两套产物，尚未接 CI |
+| 目标板编译 | 104 目标可编译、可链接、可烧录 | partial；104 可构建和链接，未烧录；105 缺硬件 |
+| 内存测量 | `.bss/.data/stack/heap` 有基线 | done；bss 32557 B、data 40 B、stack 8192 B，合计 40789 B |
 | Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | IDIS host runner | `idis_host_runner --backup-files` 跑通 profile/event | done |
-| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC72/74 M-Bus、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖 |
+| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC72/74 M-Bus、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖；只建了 104 单相，105/六产品未建 |
 | Domain 逻辑 | 电能、需量、平均、事件映射、状态、日历、拉闸、时钟、PQ（含失压） | done，含事件/电能/需量/最大需量/时钟/PQ/日历/拉闸/继电器持久化 |
 | IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |
 | 22 profile 配置表 | 22 个 profile 的 OBIS、捕获对象、容量、周期、flash 区域 | done，`nd_idis_profile_table.c`，单元测试覆盖全部捕获 |
 | 事件日志分流 | Standard/Fraud/Disconnector/M-Bus/PQ/Communication/Power failure 各写各的 profile | done，`nd_idis_event_bind_category_log` |
-| Script/Scheduler | IC9 属性 1/2 + execute + SET + 持久化，Activity Calendar 到脚本执行 | done，tariff/load/M-Bus/function control/push 目标可执行 |
+| Script/Scheduler | IC9 属性 1/2 + execute + SET + 持久化，Activity Calendar 到脚本执行 | partial；代码 45 条动作加 12 个空占位，CSV 的 67 条未全部落地 |
 | 参数对象 | Clock time shift limit、PQ sag/swell/cut 阈值和独立时间阈值可读写 | done，频率/不平衡阈值仍走 target 配置（无标准对象） |
 | M-Bus 对象 | IC72 四通道 client、4×8 值寄存器、IC74 两端口、M-Bus 继电器和状态/密钥状态机 | done，值来自 link port，M-Bus profile 捕获非 null；无 EN 13757 帧 |
-| Push 对象 | IC40 属性 1–10、push/reset 方法、对象列表、目的地、重试状态机 | done，传输层和 DataNotification APDU 未接 |
+| Push 对象 | IC40 属性 1–10、push/reset 方法、对象列表、目的地、重试状态机 | 对象 done；传输层、DataNotification 和触发点未接 |
 | 代码规范 | OBIS 只在 mapper_idis，组件无类处理器 | partial |
 | 许可和标准 | EN 13757-2/3/4/7、60870-5-1/2 可用 | blocked |
 | 一致性测试 | IDIS 测试套件或等价脚本 | blocked |
