@@ -1,5 +1,7 @@
 #include "domain/metering/demand.h"
 
+#include <string.h>
+
 struct nd_demand {
     nd_demand_config_t config;
     uint64_t cumulative_seconds;
