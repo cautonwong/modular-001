@@ -8,6 +8,32 @@ extern uint32_t _sbss;
 extern uint32_t _ebss;
 extern int main(void);
 extern void SysTick_Handler(void);
+extern void PMU_IRQHandler(void);
+extern void RTC_IRQHandler(void);
+extern void U32K0_IRQHandler(void);
+extern void U32K1_IRQHandler(void);
+extern void I2C_IRQHandler(void);
+extern void SPI1_IRQHandler(void);
+extern void UART0_IRQHandler(void);
+extern void UART1_IRQHandler(void);
+extern void UART2_IRQHandler(void);
+extern void UART3_IRQHandler(void);
+extern void UART4_IRQHandler(void);
+extern void UART5_IRQHandler(void);
+extern void ISO78160_IRQHandler(void);
+extern void ISO78161_IRQHandler(void);
+extern void TMR0_IRQHandler(void);
+extern void TMR1_IRQHandler(void);
+extern void TMR2_IRQHandler(void);
+extern void TMR3_IRQHandler(void);
+extern void PWM0_IRQHandler(void);
+extern void PWM1_IRQHandler(void);
+extern void PWM2_IRQHandler(void);
+extern void PWM3_IRQHandler(void);
+extern void DMA_IRQHandler(void);
+extern void FLASH_IRQHandler(void);
+extern void ANA_IRQHandler(void);
+extern void SPI2_IRQHandler(void);
 
 void Reset_Handler(void)
 {
@@ -39,12 +65,36 @@ void (*const vector_table[])(void) = {
     Default_Handler, Default_Handler, Default_Handler, Default_Handler,
     Default_Handler, Default_Handler, Default_Handler,
     SysTick_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
+    PMU_IRQHandler,      /* IRQ0 */
+    RTC_IRQHandler,      /* IRQ1 */
+    U32K0_IRQHandler,    /* IRQ2 */
+    U32K1_IRQHandler,    /* IRQ3 */
+    I2C_IRQHandler,      /* IRQ4 */
+    SPI1_IRQHandler,     /* IRQ5 */
+    UART0_IRQHandler,    /* IRQ6 */
+    UART1_IRQHandler,    /* IRQ7 */
+    UART2_IRQHandler,    /* IRQ8 */
+    UART3_IRQHandler,    /* IRQ9 */
+    UART4_IRQHandler,    /* IRQ10 */
+    UART5_IRQHandler,    /* IRQ11 */
+    ISO78160_IRQHandler, /* IRQ12 */
+    ISO78161_IRQHandler, /* IRQ13 */
+    TMR0_IRQHandler,     /* IRQ14 */
+    TMR1_IRQHandler,     /* IRQ15 */
+    TMR2_IRQHandler,     /* IRQ16 */
+    TMR3_IRQHandler,     /* IRQ17 */
+    PWM0_IRQHandler,     /* IRQ18 */
+    PWM1_IRQHandler,     /* IRQ19 */
+    PWM2_IRQHandler,     /* IRQ20 */
+    PWM3_IRQHandler,     /* IRQ21 */
+    DMA_IRQHandler,      /* IRQ22 */
+    FLASH_IRQHandler,    /* IRQ23 */
+    ANA_IRQHandler,      /* IRQ24 */
+    Default_Handler,     /* IRQ25 reserved */
+    Default_Handler,     /* IRQ26 reserved */
+    SPI2_IRQHandler,     /* IRQ27 */
+    Default_Handler,     /* IRQ28 reserved */
+    Default_Handler,     /* IRQ29 reserved */
+    Default_Handler,     /* IRQ30 reserved */
+    Default_Handler,     /* IRQ31 reserved */
 };

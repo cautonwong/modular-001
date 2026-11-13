@@ -12,6 +12,7 @@ file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
     ${SOC}/lib_CodeRAM.c
     ${SOC}/lib_LoadNVR.c
     ${SOC}/lib_cortex.c
+    ${SOC}/nd_v8500_irq.c
     ${SOC}/vendor/Lib_Driver/src/*.c)
 file(GLOB IDIS_SOURCES CONFIGURE_DEPENDS
     ${ROOT}/targets/idis_ip_meter/cosem/*.c

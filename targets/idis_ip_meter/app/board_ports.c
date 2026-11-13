@@ -7,6 +7,7 @@
 #include "nidavellir/include/kernel/device.h"
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
+#include "cpu_surport.h"
 
 struct instance_t;
 
@@ -87,7 +88,22 @@ void board_store_init(void)
 
 void board_measurement_init(void)
 {
+    /* Rn8209_initialize() is a no-op; the UART bus carries the config. */
+    if (rn8209_dev.dev_bus_ops != NULL && rn8209_dev.dev_bus_ops->init != NULL) {
+        (void)rn8209_dev.dev_bus_ops->init((size_t)rn8209_dev.cfg);
+    }
     (void)rn8209_drv.dev_initialize(NULL, &rn8209_dev);
+}
+
+int board_adc_read(uint8_t channel, int32_t *value)
+{
+    if (value == NULL || mcu_adc_start_once(channel) == 0u) {
+        return -1;
+    }
+    if (read_mcu_adc_measure_value(channel, value) == 0u) {
+        return -1;
+    }
+    return 0;
 }
 
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
