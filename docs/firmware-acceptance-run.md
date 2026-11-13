@@ -5,7 +5,7 @@
 `docs/firmware-acceptance-matrix.md` 的 122 行全部为 `A` 或 `X`，且：
 
 1. `ctest --test-dir build` 全绿，`firmware_acceptance` 全绿。
-2. `./tools/ci.sh` 全绿（ARM 205 源、链接、固件对象、持久化偏移、组件清单）。
+2. `./ci.sh` 全绿（ARM 205 源、链接、固件对象、持久化偏移、组件清单）。
 3. 矩阵第 5 节计数与表格一致。
 4. 每个 `A` 行至少有一个不依赖 trace 的外部产物断言：EEPROM/flash 字节、UART TX 捕获、继电器/背光/LCD 捕获、退出码或报文捕获。
 5. 每个 `X` 行写明排除理由，不把“难做”写成 `X`。

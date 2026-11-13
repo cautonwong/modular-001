@@ -172,4 +172,4 @@ IOStateCheck
 所有固件改动都有 `ND_FIRMWARE_SIM` 保护，ARM 构建不受影响：
 `csstack_base_init` 的空实现、入口循环的停止钩子、filter/报文 trace、
 应用阶段 trace、`display.c` 的 `sim_lcd`。`uintptr_t` 两处是无条件但 32 位
-布局等价的移植性修正。全量 `tools/ci.sh` 通过（75/75，205/205，207 objects）。
+布局等价的移植性修正。全量 `ci.sh` 通过（75/75，205/205，207 objects）。

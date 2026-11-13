@@ -136,7 +136,7 @@
 
 ### P3.3 持续集成（已完成）
 
-- `tools/ci.sh` 串起 `ctest`、`legacy_baseline`、`check-arm`、`check-layers`、`check-components`、`check_instance_boundary`、`check_platform_boundary` 和产品闭包检查。
+- `ci.sh` 串起 `ctest`、`legacy_baseline`、`check-arm`、`check-layers`、`check-components`、`check_instance_boundary`、`check_platform_boundary` 和产品闭包检查。
 - `.github/workflows/ci.yml` 在 Ubuntu 上安装工具链后执行同一脚本。
 - 失败时保留构建日志和命令输出。
 
