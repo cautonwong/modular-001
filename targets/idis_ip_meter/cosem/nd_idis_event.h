@@ -23,6 +23,11 @@ typedef enum {
     ND_IDIS_EVENT_LOG_CATEGORY_COUNT
 } nd_idis_event_log_category_t;
 
+typedef enum {
+    ND_IDIS_COMMUNICATION_REMOTE = 0,
+    ND_IDIS_COMMUNICATION_LOCAL
+} nd_idis_communication_interface_t;
+
 typedef struct {
     uint32_t magic;
     uint8_t latest_event_code;
@@ -85,6 +90,11 @@ int nd_idis_event_raise_kind(nd_idis_event_state_t *state,
                              nd_event_kind_t kind, uint16_t event_code,
                              uint8_t source, uint8_t severity,
                              uint32_t duration_seconds, int32_t value);
+
+/* 26/27 remote interface start/end, 28/29 local interface start/end. */
+void nd_idis_event_communication(nd_idis_event_state_t *state,
+                                 nd_idis_communication_interface_t interface,
+                                 int start);
 
 int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset);

@@ -588,6 +588,7 @@ int main(int argc, char **argv)
     };
     nd_mbus_bind_port(&objects.mbus.state, &mbus_port);
     nd_idis_calendar_init(&objects.calendar);
+    nd_idis_calendar_apply_defaults(&objects.calendar, &ND_OBIS_SCRIPT_TARIFF, 1);
     for (uint8_t index = 0; index < 3; index++) {
         nd_idis_calendar_init(&objects.calendar_extra[index]);
     }

@@ -223,11 +223,36 @@ static void test_extra_calendar_and_special_day_instances(void)
     TEST_ASSERT_EQUAL_UINT8(0, buffer[1]);
 }
 
+
+static void test_default_tariff_calendar(void)
+{
+    nd_idis_calendar_apply_defaults(&objects.calendar, &ND_OBIS_SCRIPT_TARIFF, 1);
+    TEST_ASSERT_EQUAL_UINT8(1, objects.calendar.active.season_count);
+    TEST_ASSERT_EQUAL_UINT8(1, objects.calendar.active.week_count);
+    TEST_ASSERT_EQUAL_UINT8(1, objects.calendar.active.day_count);
+    TEST_ASSERT_EQUAL_UINT8(1, objects.calendar.active.action_count[0]);
+
+    nd_datetime_t now = {.year = 2026, .month = 6, .day = 17,
+                         .hour = 12, .minute = 0, .second = 0};
+    uint8_t day_id = nd_calendar_day_id(&objects.calendar.calendar.active,
+                                        &now);
+    const nd_calendar_day_t *day =
+        nd_calendar_find_day(&objects.calendar.calendar.active, day_id);
+    TEST_ASSERT_NOT_NULL(day);
+    const nd_calendar_action_t *action = nd_calendar_select_action(day, &now);
+    TEST_ASSERT_NOT_NULL(action);
+    TEST_ASSERT_EQUAL_UINT8(0, action->start.hour);
+    TEST_ASSERT_EQUAL_UINT8(0, action->start.minute);
+    TEST_ASSERT_EQUAL_UINT16(1, action->script_selector);
+    TEST_ASSERT_EQUAL_MEMORY(&ND_OBIS_SCRIPT_TARIFF, action->script_ln, 6);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_passive_activation_and_get);
     RUN_TEST(test_time_activation);
     RUN_TEST(test_extra_calendar_and_special_day_instances);
+    RUN_TEST(test_default_tariff_calendar);
     return UNITY_END();
 }

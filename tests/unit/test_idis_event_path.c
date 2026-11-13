@@ -279,6 +279,30 @@ static void test_event_data_objects(void)
     TEST_ASSERT_EQUAL_MEMORY("MB10", objects.mbus.device_id[0][0], 4);
 }
 
+
+static void test_communication_events_26_to_29(void)
+{
+    nd_idis_objects_t objects = {0};
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+
+    nd_idis_event_communication(&objects.event, ND_IDIS_COMMUNICATION_REMOTE,
+                                1);
+    TEST_ASSERT_EQUAL_UINT8(26, objects.event.latest_event_code);
+    TEST_ASSERT_EQUAL_UINT8(
+        26, nd_idis_event_latest_code(&objects.event,
+                                      ND_IDIS_EVENT_LOG_COMMUNICATION));
+    nd_idis_event_communication(&objects.event, ND_IDIS_COMMUNICATION_REMOTE,
+                                0);
+    nd_idis_event_communication(&objects.event, ND_IDIS_COMMUNICATION_LOCAL,
+                                1);
+    nd_idis_event_communication(&objects.event, ND_IDIS_COMMUNICATION_LOCAL,
+                                0);
+    TEST_ASSERT_EQUAL_UINT8(29, objects.event.latest_event_code);
+    TEST_ASSERT_EQUAL_UINT16(4, nd_event_log_count(&objects.event.log));
+    TEST_ASSERT_EQUAL_UINT32(4, objects.event.counters[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -287,5 +311,6 @@ int main(void)
     RUN_TEST(test_event_state_persists_log_and_status);
     RUN_TEST(test_event_raise_ex_keeps_business_fields);
     RUN_TEST(test_event_data_objects);
+    RUN_TEST(test_communication_events_26_to_29);
     return UNITY_END();
 }

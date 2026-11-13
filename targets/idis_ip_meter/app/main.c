@@ -317,6 +317,7 @@ static void init_objects(void)
     nd_idis_push_init(&objects.push);
     nd_idis_mbus_init(&objects.mbus);
     nd_idis_calendar_init(&objects.calendar);
+    nd_idis_calendar_apply_defaults(&objects.calendar, &ND_OBIS_SCRIPT_TARIFF, 1);
     for (uint8_t index = 0; index < 3; index++) {
         nd_idis_calendar_init(&objects.calendar_extra[index]);
     }

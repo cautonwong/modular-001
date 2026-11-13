@@ -242,6 +242,23 @@ int nd_idis_event_raise_kind(nd_idis_event_state_t *state,
                       duration_seconds, value);
 }
 
+void nd_idis_event_communication(nd_idis_event_state_t *state,
+                                 nd_idis_communication_interface_t interface,
+                                 int start)
+{
+    if (state == NULL) {
+        return;
+    }
+    uint16_t code;
+    if (interface == ND_IDIS_COMMUNICATION_REMOTE) {
+        code = start ? 26 : 27;
+    } else {
+        code = start ? 28 : 29;
+    }
+    (void)nd_idis_event_raise_kind(state, ND_EVENT_COMMUNICATION, code,
+                                   0, 1, 0, 0);
+}
+
 int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset)
 {

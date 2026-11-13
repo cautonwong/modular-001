@@ -34,6 +34,12 @@ typedef struct {
 } nd_idis_calendar_state_t;
 
 void nd_idis_calendar_init(nd_idis_calendar_state_t *state);
+
+/* Installs a one-season/one-week/one-day tariff calendar that selects the
+ * given script at 00:00:00 every day. */
+void nd_idis_calendar_apply_defaults(nd_idis_calendar_state_t *state,
+                                     const nd_obis_t *script_ln,
+                                     uint16_t selector);
 int nd_ic_calendar_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                        uint8_t attribute_id, const nd_axdr_reader_t *selector,
                        nd_axdr_writer_t *out);

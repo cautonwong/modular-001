@@ -61,6 +61,44 @@ void nd_idis_calendar_init(nd_idis_calendar_state_t *state)
     state->calendar.passive = bank_view(state, &state->passive);
 }
 
+
+void nd_idis_calendar_apply_defaults(nd_idis_calendar_state_t *state,
+                                     const nd_obis_t *script_ln,
+                                     uint16_t selector)
+{
+    if (state == NULL || script_ln == NULL) {
+        return;
+    }
+    nd_idis_calendar_bank_t *bank = &state->active;
+    memset(bank, 0, sizeof(*bank));
+    bank->name = (nd_calendar_name_t){
+        .len = 7, .data = {'D', 'E', 'F', 'A', 'U', 'L', 'T'}};
+    bank->season_count = 1;
+    bank->seasons[0].name = (nd_calendar_name_t){.len = 2, .data = {'S', '1'}};
+    bank->seasons[0].start.wildcard_mask =
+        ND_CALENDAR_WILD_YEAR | ND_CALENDAR_WILD_MONTH
+        | ND_CALENDAR_WILD_DAY | ND_CALENDAR_WILD_HOUR
+        | ND_CALENDAR_WILD_MINUTE | ND_CALENDAR_WILD_SECOND;
+    bank->seasons[0].week =
+        (nd_calendar_name_t){.len = 2, .data = {'W', '1'}};
+    bank->week_count = 1;
+    bank->weeks[0].name = (nd_calendar_name_t){.len = 2, .data = {'W', '1'}};
+    for (uint8_t day = 0; day < 7; day++) {
+        bank->weeks[0].day_ids[day] = 1;
+    }
+    bank->day_count = 1;
+    bank->days[0].day_id = 1;
+    bank->action_count[0] = 1;
+    bank->actions[0][0] = (nd_calendar_action_t){
+        .start = {.hour = 0, .minute = 0, .second = 0, .hundredths = 0},
+        .script_selector = selector,
+    };
+    memcpy(bank->actions[0][0].script_ln, script_ln, 6);
+    bind_days(bank);
+    state->calendar.active = bank_view(state, bank);
+    state->calendar.passive = bank_view(state, &state->passive);
+}
+
 static void deep_activate(nd_idis_calendar_state_t *state)
 {
     state->active = state->passive;
