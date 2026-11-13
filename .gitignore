@@ -64,4 +64,4 @@ dkms.conf
 *.enc
 
 # External FreeRTOS kernel checkout (provided at build time)
-infra/third_party/freertos/FreeRTOS-KernelV11.3.3/
+infra/third_party/freertos/FreeRTOS-KernelV11.3.3
