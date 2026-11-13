@@ -14,7 +14,7 @@
 | Q6 | Ethernet/G3/GPRS/M-Bus 模块和栈 | 硬件/平台 | 模块型号、驱动、协议栈许可 | 六个 target 的链路层选定 | blocked |
 | Q7 | Activity Calendar/Script 完整状态模型 | domain | 状态表、动作表、持久化布局 | 状态机和接口冻结 | partial；IC9 表和调度执行已实现，脚本表 SET 写入 RAM 覆盖并持久化到参数区 |
 | Q8 | C1 熔丝监督 IC21/IC5 冲突 | 产品/标准 | Hexing/IDIS 书面确认 | OBIS 和类归属唯一 | blocked |
-| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | partial；10 张表 67 条动作已编码，MDI 按 capture 方法执行；image 参数和 M-Bus profile control 表仍缺原文 |
+| Q9 | MDI/image/M-Bus profile 脚本动作缺失 | 协议 | IDIS 脚本表补全或书面说明 | 脚本动作可执行、可测 | partial；10 张表已编码 45 条动作和 12 个空动作占位，CSV 的 67 条未全部落地；image 参数和 M-Bus profile control 表仍缺原文 |
 
 ## 2. 契约冻结
 

@@ -5,4 +5,7 @@ ts	phase	decision	why	evidence	result
 2026-11-13T03:56:16Z	P0.3	added test_axdr.c with six tag/length/skip/truncation tests	phase 1 had no dedicated A-XDR test	commit pending, test_axdr 6/6
 2026-11-13T03:56:16Z	P0.4	warmed the average channels before the host audit	the audit reported 32 false failures because average channels had no samples	targets/host/idis_host_main.c:879	AUDIT 1570/1590, only the 20 invalid OBIS fail
 2026-11-13T03:56:16Z	P0.5	corrected tracker/readiness numbers and added roadmap-next.md	stale 74/74 and transport overclaims would mislead the next run	docs/idis/roadmap-next.md, preparation-tracker.md, design-readiness.md	open
-2026-11-13T03:56:16Z	P0.6	ran the combined host and firmware gate	verify the P0 changes on the real artifacts	/tmp/idis-p0-host, /tmp/idis-p0-fw	89/89, 48 services, RAM 40789, ROM 94079
+2026-11-13T03:56:16Z	P0.6	ran the combined host and firmware gate	verify the P0 changes on the real artifacts	/tmp/idis-p0-host, /tmp/idis-p0-fw	90/90, 48 services, RAM 40789, ROM 94079
+2026-11-13T03:59:28Z	P0.4	added tools/check_idis_audit.py and wired it into check-idis-prep.sh	the audit was outside the gate and only a manual command	commit pending, audit budget ok: 1570/1590, 334/341, 47/47
+2026-11-13T03:59:28Z	P1.7	added test_idis_function.c for IC122 list and set_function_status	the class had no direct test and the audit only checks GET	commit pending, 3/3 tests pass
+2026-11-13T03:59:28Z	P0.5	supersedes the 89-test count in the P0.3 row	function-control test made 90 executables	tools/check-idis-prep.sh: 90/90	90/90

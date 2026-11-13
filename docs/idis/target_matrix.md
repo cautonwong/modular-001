@@ -7,11 +7,11 @@
 | 项 | 现状 | 位置 |
 |---|---|---|
 | SoC | v85xxp，Cortex-M0 | `infra/soc/v85xxp` |
-| 当前 board | stategrid_meter 单相表 | `targets/stategrid_meter/board` |
-| 计量前端 | RN8209，单相 | `targets/stategrid_meter/board` |
-| 存储 | EEPROM 64 KB，SPI NOR MX25L3206E 4 MB | `targets/stategrid_meter/board` |
+| 当前 board | stategrid_meter 单相表 | `infra/boards/stategrid_single_phase` |
+| 计量前端 | RN8209，单相 | `infra/boards/stategrid_single_phase` |
+| 存储 | EEPROM 64 KB，SPI NOR MX25L3206E 4 MB | `infra/boards/stategrid_single_phase` |
 | 安全 | ESAM | `targets/stategrid_meter/security`，`infra/security` |
-| UART | 485、模块、红外、RN8209 | `targets/stategrid_meter/board` |
+| UART | 485、模块、红外、RN8209 | `infra/boards/stategrid_single_phase` |
 | Ethernet | 无 MAC/PHY | 缺 |
 | G3-PLC | 无 PLC modem | 缺 |
 | GPRS | 无蜂窝 modem | 缺 |

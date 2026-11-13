@@ -21,7 +21,7 @@
 ## 3. 当前基线
 
 - 固件：`idis.bin` 94768 B，`text=95481 rodata=192 data=40 bss=32557`，含 8 KiB 栈共 40789 B RAM。
-- Host：89 个 ctest 全绿。
+- Host：90 个 ctest 全绿。
 - 固件符号检查：48 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
 - 产品：只有 `products/meter_electricity_single_phase_idis` 一个 104 单相配置。
@@ -33,7 +33,7 @@
 | 0 | 文档、CSV、生成器、抽查 | 部分 | 362 OBIS、1979 成员、67 脚本动作均在；`tools/gen_idis_ids.py` 不存在，20 对象抽查无产物 | 决定保留手工头文件并加校验，或补生成器；补抽查记录 |
 | 1 | A-XDR 全部类型和测试 | 部分 | `nd_axdr.c` 支持 tag、长度、u8/u16/u32/i16、skip；新增 `test_axdr.c` 6 个测试 | 只补 COSEM 真正使用的类型，不追求全类型 |
 | 2A | domain 状态和契约 | 完成 | `energy_set`、`demand_history`、`activity_calendar`、`disconnect`、`clock_value` 均有测试 | `capture` 校验目前在 target，文档改为 target 职责 |
-| 2 | COSEM 类和 port | 部分 | 24 个类文件，362 OBIS 全部有 handler；`nd_cosem_port` 按 class 分派 | 补 SAP 访问门禁；补 `nd_idis_ids.h` 生成或校验 |
+| 2 | COSEM 类和 port | 部分 | 21 个类文件、38 个 class_id 分派，362 OBIS 全部有 handler；`nd_cosem_port` 按 class 分派 | 补 SAP 访问门禁；补 `nd_idis_ids.h` 生成或校验 |
 | 3 | APDU、关联、HDLC | 部分，协议栈暂缓 | AARQ/AARE 和关联状态机有测试；无 GET/SET/ACTION APDU、无 HDLC、无 RLRQ/RLRE | 等协议栈重新立项 |
 | 4 | 安全 | 阻塞 | `nd_dlms_security.c` 只有帧计数器；HLS 依赖 fake crypto port | Q1/Q2/Q3 关闭后再做 |
 | 5 | Profile 和日志 | 基本完成 | 22 profile，13/960/240/1152 容量，回绕、CRC、selective、压缩均有测试 | 补 flash 擦写寿命和写入放大策略 |
@@ -54,8 +54,8 @@
 | P0.2 | 修正 `nd_idis_ids.h` 的 include guard 和过期注释 | 头文件尾部常量在 guard 内，重复 include 可编译 |
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
 | P0.4 | 修 host 审计的平均值预热 | 审计失败只剩 20 个非法 OBIS |
-| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 89 个测试、104 固件、RAM/ROM 数字一致 |
-| P0.6 | 运行完整门禁并提交 | host 89/89，固件符号检查通过 |
+| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 90 个测试、104 固件、RAM/ROM 数字一致 |
+| P0.6 | 运行完整门禁并提交 | host 90/90，固件符号检查通过 |
 
 ### P1 需要产品输入或硬件，但代码可先做
 
@@ -85,12 +85,19 @@
 
 | 文档 | 断言 | 实际 |
 |---|---|---|
-| `design-readiness.md` | 74/74 测试 | 89/89 |
-| `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空占位，部分表缺动作 |
-| `preparation-tracker.md` | push 完成 | 对象完成，传输和 DataNotification 未接 |
-| `obis_status.csv` | 网络/G3/IPv6 对象 done | 只是 162 个 setup 参数 blob，无连接状态机 |
+| `design-readiness.md` | 74/74 测试 | 90/90 |
+| `design-readiness.md` | 30 个 IC 类、持久化 4 个 profile | 38 个 class_id 分派、22 个 profile |
+| `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空动作占位，部分表缺动作 |
+| `preparation-tracker.md` | push 完成 | 对象完成，传输、DataNotification 和触发点未接 |
+| `obis_status.csv` | 网络/G3/IPv6 对象 done | 只是 setup 参数 blob，无连接状态机 |
+| `obis_status.csv` | 3 个 fuse supervision OBIS done | 实现存在，但 IC21/5 冲突仍在 Q8 阻塞 |
+| `obis_status.csv` | HLS/security/image 对象 done | COSEM 方法存在，HLS、签名和 crypto port 未接 |
+| `obis_status.csv` | 平均电压/电流寄存器 done | host 审计在 PQ capture 重置平均后会短暂返回错误，预热后才通过 |
+| `resource-budget.md` | 结构体大小表 | 多个旧值已按当前 `sizeof` 修正 |
+| `target_matrix.md` | board 在 `targets/stategrid_meter/board` | 实际是 `infra/boards/stategrid_single_phase` |
 | `nd_idis_ids.h` | walking-skeleton，生成器以后扩展 | 170 个常量已存在，手工维护 |
 | `idis-pack3-plan.md` | 阶段 0/1 暂缓 | 阶段 0 大部分完成，阶段 1 部分完成，阶段 2 到 6 已实现 |
+| `tools/check-idis-prep.sh` | 只跑 host 测试 | 已同时构建 104 固件并运行 audit 和 firmware 检查 |
 
 ## 7. 本轮退出条件
 
