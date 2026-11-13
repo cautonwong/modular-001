@@ -490,14 +490,14 @@ static void on_second(uint32_t seconds)
         &objects.calendar_extra[1], &objects.calendar_extra[2],
     };
     (void)nd_idis_scheduler_on_second_multi(
-        &objects.scheduler, calendars, 4, &objects.scripts, &port, 16, &now);
+        &objects.scheduler, calendars, 4, &objects.scripts, &port, 1, &now);
     (void)nd_push_on_second(&objects.push.state, &now);
     (void)nd_idis_single_action_on_second(&objects.single_action, &port,
-                                          &objects.scripts, 16, &now);
+                                          &objects.scripts, 1, &now);
     (void)nd_idis_monitor_on_second(&objects.monitors, &port, &objects.scripts,
-                                    16);
+                                    1);
     (void)nd_idis_limiter_on_second(&objects.limiter, &port, &objects.scripts,
-                                    16);
+                                    1);
     for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
         (void)nd_idis_mbus_on_second(&objects.mbus, channel);
     }

@@ -100,6 +100,23 @@ static void test_remote_client_cannot_execute_local_script(void)
                              &ND_OBIS_SCRIPT_LOAD_MGMT, 1, NULL, NULL));
 }
 
+
+static void test_internal_script_execution_uses_management_sap(void)
+{
+    nd_idis_script_init(&objects.scripts);
+    nd_ic_register_activation_init(&objects.activation);
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_idis_script_bind_port(&objects.scripts, &port);
+    int result = nd_idis_script_execute(&objects.scripts, &port, 1,
+                                        &ND_OBIS_SCRIPT_TARIFF, 1);
+    TEST_ASSERT_EQUAL_INT(0, result);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -109,5 +126,6 @@ int main(void)
     RUN_TEST(test_cip_sap_has_no_request_access);
     RUN_TEST(test_policy_is_opt_in_for_unit_tests);
     RUN_TEST(test_remote_client_cannot_execute_local_script);
+    RUN_TEST(test_internal_script_execution_uses_management_sap);
     return UNITY_END();
 }

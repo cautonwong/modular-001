@@ -24,3 +24,5 @@ ts	phase	decision	why	evidence	result
 2026-11-13T04:51:23Z	P1.9	added nd_idis_ids checker and 20-row raw-text spot check	phase 0 left the header generator and spot check open	tools/check_idis_ids.py, docs/idis/object-spot-check.md	202 constants, 252 tuples, 20/20 raw hits
 2026-11-13T04:51:23Z	P1.blocked	left tariff [1..2], CTI and VIF/VIFE blocked	PDF gives a range but not per-script value; CTI format absent; EN 13757-3 table absent	docs/idis/roadmap-next.md P1.2/P1.5/P1.8	blocked, not faked
 2026-11-13T04:52:01Z	P1.final	committed the first-line work in 33bd729e and ran the combined gate	close the unit with evidence	33bd729e	91/91, audit budget ok, header check ok, RAM 40805, ROM 96441
+2026-11-13T04:53:42Z	P1.3.correction	changed internal scheduler/single-action/monitor/limiter calls to SAP 1	the new SAP gate would have blocked internal SET/ACTION with SAP 16	targets/idis_ip_meter/app/main.c:492	test_internal_script_execution_uses_management_sap passes
+2026-11-13T04:53:42Z	P1.final.gate	ran the combined gate after the internal SAP fix	confirm the final line-1 state	/tmp/idis-line1-host, /tmp/idis-line1-fw	91/91, audit ok, header ok, RAM 40805, ROM 96445

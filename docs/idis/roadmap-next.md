@@ -20,7 +20,7 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 95500 B，`text=96209 rodata=192 data=40 bss=32573`，含 8 KiB 栈共 40805 B RAM，ROM 96441 B。
+- 固件：`idis.bin` 95504 B，`text=96213 rodata=192 data=40 bss=32573`，含 8 KiB 栈共 40805 B RAM，ROM 96445 B。
 - Host：90 个 ctest 全绿。
 - 固件符号检查：48 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
