@@ -337,14 +337,30 @@ int nd_idis_script_save(const nd_script_state_t *state, nd_store_t *store,
     if (state == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_script_record_t record = {.magic = ND_IDIS_SCRIPT_MAGIC};
-    memcpy(record.ram_valid, state->ram_valid, sizeof(record.ram_valid));
-    memcpy(record.ram_script_count, state->ram_script_count,
-           sizeof(record.ram_script_count));
-    memcpy(record.ram_scripts, state->ram_scripts, sizeof(record.ram_scripts));
-    memcpy(record.ram_actions, state->ram_actions, sizeof(record.ram_actions));
-    return nd_store_write(store, offset, (const uint8_t *)&record,
-                          sizeof(record));
+    uint32_t magic = ND_IDIS_SCRIPT_MAGIC;
+    if (nd_store_write(store, offset, (const uint8_t *)&magic,
+                       sizeof(magic)) != 0
+        || nd_store_write(store,
+                          offset
+                              + offsetof(nd_idis_script_record_t, ram_valid),
+                          state->ram_valid, sizeof(state->ram_valid)) != 0
+        || nd_store_write(
+               store,
+               offset + offsetof(nd_idis_script_record_t, ram_script_count),
+               state->ram_script_count, sizeof(state->ram_script_count)) != 0
+        || nd_store_write(store,
+                          offset + offsetof(nd_idis_script_record_t,
+                                            ram_scripts),
+                          (const uint8_t *)state->ram_scripts,
+                          sizeof(state->ram_scripts)) != 0
+        || nd_store_write(store,
+                          offset + offsetof(nd_idis_script_record_t,
+                                            ram_actions),
+                          (const uint8_t *)state->ram_actions,
+                          sizeof(state->ram_actions)) != 0) {
+        return -1;
+    }
+    return 0;
 }
 
 static int record_is_valid(const nd_idis_script_record_t *record)

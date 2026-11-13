@@ -21,4 +21,8 @@ int nd_idis_profile_table_build(nd_idis_profile_config_t *configs, uint8_t max,
                                 nd_store_t *flash,
                                 const nd_clock_port_t *clock);
 
+/* Initializes all 22 profile states without a temporary config array. */
+int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
+                               const nd_clock_port_t *clock);
+
 #endif

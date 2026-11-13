@@ -405,3 +405,25 @@ int nd_idis_profile_table_build(nd_idis_profile_config_t *configs, uint8_t max,
     }
     return ND_IDIS_PROFILE_TABLE_COUNT;
 }
+
+int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
+                               const nd_clock_port_t *clock)
+{
+    if (profiles == NULL || flash == NULL || clock == NULL) {
+        return -1;
+    }
+    memset(profiles, 0, sizeof(*profiles));
+    for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
+        const nd_idis_profile_desc_t *desc = &table[index];
+        if (nd_idis_profile_init(&profiles->items[index], flash,
+                                 desc->base_offset, desc->capacity,
+                                 desc->slot_size, &desc->ln, clock,
+                                 desc->captures, desc->capture_count,
+                                 desc->capture_period, desc->compressed,
+                                 desc->delta) != 0) {
+            return -1;
+        }
+    }
+    profiles->count = ND_IDIS_PROFILE_TABLE_COUNT;
+    return ND_IDIS_PROFILE_TABLE_COUNT;
+}

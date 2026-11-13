@@ -32,5 +32,5 @@ SECTIONS
     } > RAM
 
     _estack = ORIGIN(RAM) + LENGTH(RAM);
-    ASSERT(_ebss + 0x1000 <= _estack, "RAM overflow: bss plus 4 KiB stack")
+    ASSERT(_ebss + 0x2000 <= _estack, "RAM overflow: bss plus 8 KiB stack")
 }

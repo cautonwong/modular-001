@@ -1,26 +1,80 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "components/protocol/dlms/include/nd_cosem_port.h"
 #include "board_ports.h"
+#include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "cpu_surport.h"
+#include "domain/common/calendar.h"
+#include "domain/push/push.h"
+#include "kernel/instance.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
+#include "infra/boards/stategrid_single_phase/meter_config.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_clock.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_demand.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_limiter.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_push.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_register_monitor.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
-#include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_setup.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_average.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_mbus.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_profile.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_pq.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_profile_table.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 extern void mcu_init(void *init_type);
 extern void cm0_systick_init(uint8_t cmd);
+extern uint8_t ac_power_off_monitor(void);
+
+enum {
+    EEPROM_EVENT = 0u,
+    EEPROM_DEMAND = 1024u,
+    EEPROM_DISCONNECT = 2048u,
+    EEPROM_MAX_DEMAND = 3072u,
+    EEPROM_ENERGY = 4096u,
+    EEPROM_CLOCK = 5120u,
+    EEPROM_PQ = 6144u,
+    EEPROM_CALENDAR = 7168u,
+    EEPROM_CALENDAR_EXTRA = 9216u,
+    EEPROM_RELAYS = 15360u,
+    EEPROM_MBUS = 16384u,
+    EEPROM_PUSH = 18432u,
+    EEPROM_SCRIPT = 22528u,
+    EEPROM_SINGLE_ACTION = 30720u,
+    EEPROM_POWER = 32768u,
+    EEPROM_MONITOR = 33792u,
+    EEPROM_LIMITER = 34816u,
+    EEPROM_IMAGE = 35840u,
+    EEPROM_SETUP = 36864u,
+    EEPROM_PERIOD = 300u,
+    FLASH_IMAGE = 1048576u
+};
 
 static nd_idis_objects_t objects;
 static nd_cosem_port_t port;
+static nd_clock_port_t clock_port;
+static nd_measurement_port_t measurement;
+static struct instance_t rtc_instance;
 static volatile uint32_t systick_ms;
 static uint64_t energy_pulse_fraction;
+static uint32_t last_save;
+static int power_failed;
+static int cover_open;
+static int key_down;
+static int backlight;
 
 void SysTick_Handler(void)
 {
@@ -35,6 +89,21 @@ static uint32_t uptime_seconds(void)
 static int clock_read(void *ctx, nd_dlms_datetime_t *now)
 {
     (void)ctx;
+    if (read_mcu_rtc(0, &rtc_instance)) {
+        int year = rtc_instance.time.tm_year + 1900;
+        int month = rtc_instance.time.tm_mon + 1;
+        if (year >= 2020 && month >= 1 && month <= 12) {
+            *now = (nd_dlms_datetime_t){
+                .year = (uint16_t)year,
+                .month = (uint8_t)month,
+                .day = (uint8_t)rtc_instance.time.tm_mday,
+                .hour = (uint8_t)rtc_instance.time.tm_hour,
+                .minute = (uint8_t)rtc_instance.time.tm_min,
+                .second = (uint8_t)rtc_instance.time.tm_sec,
+            };
+            return 0;
+        }
+    }
     uint32_t seconds = uptime_seconds();
     *now = (nd_dlms_datetime_t){
         .year = 2026,
@@ -47,58 +116,349 @@ static int clock_read(void *ctx, nd_dlms_datetime_t *now)
     return 0;
 }
 
-static void app_init(void)
+static int clock_write(void *ctx, const nd_dlms_datetime_t *now)
 {
-    nd_clock_port_t clock_port = {.ctx = NULL, .read = clock_read};
-    nd_measurement_port_t measurement = {.ctx = NULL,
-                                         .read = board_measurement_read};
+    (void)ctx;
+    nd_datetime_t datetime = {
+        .second = now->second,
+        .minute = now->minute,
+        .hour = now->hour,
+        .day = now->day,
+        .month = now->month,
+        .year = now->year,
+    };
+    uint8_t buffer[7];
+    nd_calendar_to_rtc_bcd(&datetime, buffer);
+    buffer[6] = nd_calendar_weekday(datetime.day, datetime.month,
+                                    datetime.year);
+    return write_mcu_rtc(0, buffer, 7) ? 0 : -1;
+}
 
+static nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
+{
+    return (nd_datetime_t){
+        .second = now->second,
+        .minute = now->minute,
+        .hour = now->hour,
+        .day = now->day,
+        .month = now->month,
+        .year = now->year,
+    };
+}
+
+static void load_persisted(void)
+{
+    nd_store_t *eeprom = board_store_port();
+    (void)nd_idis_clock_load(&objects.clock, eeprom, EEPROM_CLOCK);
+    (void)nd_idis_energy_load(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_ic_demand_load(objects.demand, eeprom, EEPROM_DEMAND);
+    (void)nd_ic_extended_load(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
+    (void)nd_ic_disconnect_load(&objects.disconnect, eeprom,
+                                EEPROM_DISCONNECT);
+    nd_disconnect_snapshot_t relays[6] = {
+        objects.load_control_1, objects.load_control_2,
+        objects.mbus_disconnect[0], objects.mbus_disconnect[1],
+        objects.mbus_disconnect[2], objects.mbus_disconnect[3],
+    };
+    (void)nd_ic_relays_load(relays, eeprom, EEPROM_RELAYS);
+    objects.load_control_1 = relays[0];
+    objects.load_control_2 = relays[1];
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        objects.mbus_disconnect[relay] = relays[2 + relay];
+    }
+    (void)nd_idis_pq_load(&objects.pq, eeprom, EEPROM_PQ);
+    (void)nd_idis_power_load(&objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_calendar_load(&objects.calendar, eeprom, EEPROM_CALENDAR);
+    for (uint8_t index = 0; index < 3; index++) {
+        (void)nd_idis_calendar_load(&objects.calendar_extra[index], eeprom,
+                                    EEPROM_CALENDAR_EXTRA + index * 2048u);
+    }
+    (void)nd_idis_mbus_load(&objects.mbus, eeprom, EEPROM_MBUS);
+    (void)nd_idis_push_load(&objects.push, eeprom, EEPROM_PUSH);
+    (void)nd_idis_script_load(&objects.scripts, eeprom, EEPROM_SCRIPT);
+    (void)nd_idis_single_action_load(&objects.single_action, eeprom,
+                                     EEPROM_SINGLE_ACTION);
+    (void)nd_idis_monitor_load(&objects.monitors, eeprom, EEPROM_MONITOR);
+    (void)nd_idis_limiter_load(&objects.limiter, eeprom, EEPROM_LIMITER);
+    (void)nd_idis_image_load(&objects.image, eeprom, EEPROM_IMAGE);
+    (void)nd_idis_setup_load(&objects.setup, eeprom, EEPROM_SETUP);
+    (void)nd_idis_event_load(&objects.event, eeprom, EEPROM_EVENT);
+}
+
+static void save_persisted(void)
+{
+    nd_store_t *eeprom = board_store_port();
+    (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
+    (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
+    (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
+    (void)nd_ic_disconnect_save(&objects.disconnect, eeprom,
+                                EEPROM_DISCONNECT);
+    nd_disconnect_snapshot_t relays[6] = {
+        objects.load_control_1, objects.load_control_2,
+        objects.mbus_disconnect[0], objects.mbus_disconnect[1],
+        objects.mbus_disconnect[2], objects.mbus_disconnect[3],
+    };
+    (void)nd_ic_relays_save(relays, eeprom, EEPROM_RELAYS);
+    (void)nd_idis_pq_save(&objects.pq, eeprom, EEPROM_PQ);
+    (void)nd_idis_power_save(&objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_calendar_save(&objects.calendar, eeprom, EEPROM_CALENDAR);
+    for (uint8_t index = 0; index < 3; index++) {
+        (void)nd_idis_calendar_save(&objects.calendar_extra[index], eeprom,
+                                    EEPROM_CALENDAR_EXTRA + index * 2048u);
+    }
+    (void)nd_idis_mbus_save(&objects.mbus, eeprom, EEPROM_MBUS);
+    (void)nd_idis_push_save(&objects.push, eeprom, EEPROM_PUSH);
+    (void)nd_idis_single_action_save(&objects.single_action, eeprom,
+                                     EEPROM_SINGLE_ACTION);
+    (void)nd_idis_monitor_save(&objects.monitors, eeprom, EEPROM_MONITOR);
+    (void)nd_idis_limiter_save(&objects.limiter, eeprom, EEPROM_LIMITER);
+    (void)nd_idis_image_save(&objects.image, eeprom, EEPROM_IMAGE);
+    (void)nd_idis_setup_save(&objects.setup, eeprom, EEPROM_SETUP);
+    (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
+}
+
+static void init_objects(void)
+{
     memset(&objects, 0, sizeof(objects));
-    board_store_init();
-    board_measurement_init();
+
+    clock_port = (nd_clock_port_t){
+        .ctx = NULL,
+        .read = clock_read,
+        .write = clock_write,
+    };
+    measurement = (nd_measurement_port_t){
+        .ctx = NULL,
+        .read = board_measurement_read,
+    };
 
     nd_idis_clock_init(&objects.clock, &clock_port);
     nd_energy_set_init(&objects.energy, 2000);
-    objects.reg.clock = &objects.clock;
-    objects.reg.energy = &objects.energy;
-    objects.reg.measurement = &measurement;
-    (void)nd_idis_energy_load(&objects.energy, board_store_port(), 4096);
-
-    nd_cosem_port_t local_port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
+    nd_idis_average_init(&objects.average, &measurement);
+    nd_pq_config_t pq_config = {
+        .voltage_sag = 2000,
+        .voltage_swell = 2500,
+        .frequency_min = 4900,
+        .frequency_max = 5100,
+        .unbalance_permille = 50,
+        .debounce_seconds = 1,
+        .phase_count = 3,
     };
-    port = local_port;
+    nd_idis_pq_init(&objects.pq, &pq_config);
+    nd_power_failure_init(&objects.power_failure, 60);
 
-    nd_idis_profile_config_t config = {
-        .ln = ND_OBIS_BILLING_PROFILE,
-        .store = board_store_port(),
-        .base_offset = 0,
-        .capacity = 4,
-        .slot_size = 128,
-        .clock = &clock_port,
-        .capture_count = 2,
-        .capture_period = 60,
-    };
-    config.captures[0] = (nd_capture_object_t){ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0};
-    config.captures[1] =
-        (nd_capture_object_t){ND_IC_REGISTER, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2,
-                              0};
-    (void)nd_idis_profiles_init(&objects.profiles, &config, 1);
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+        objects.demand[group].current.period_seconds = 900;
+        objects.demand[group].current.periods = 15;
+    }
+    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+        objects.demand_acc[group] = (nd_idis_demand_acc_t){0};
+    }
+
+    nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(&objects.load_control_1, 2, NULL);
+    nd_disconnect_init(&objects.load_control_2, 2, NULL);
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+    }
+
+    nd_ic_register_activation_init(&objects.activation);
+    nd_ic_function_control_init(&objects.functions);
+    nd_idis_push_init(&objects.push);
+    nd_idis_mbus_init(&objects.mbus);
+    nd_idis_calendar_init(&objects.calendar);
+    for (uint8_t index = 0; index < 3; index++) {
+        nd_idis_calendar_init(&objects.calendar_extra[index]);
+    }
 
     nd_idis_script_init(&objects.scripts);
-    nd_idis_script_bind_port(&objects.scripts, &port);
-    nd_ic_register_activation_init(&objects.activation);
-    nd_idis_scheduler_init(&objects.scheduler);
     nd_idis_single_action_init(&objects.single_action);
     nd_idis_monitors_init(&objects.monitors);
     nd_idis_limiter_init(&objects.limiter);
     nd_idis_image_init(&objects.image);
     nd_idis_setup_init(&objects.setup);
     nd_idis_association_init(&objects.association);
+    nd_idis_scheduler_init(&objects.scheduler);
+
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       (uint16_t)nd_idis_event_rule_count);
+
+    int profiles_ok =
+        nd_idis_profile_table_init(&objects.profiles, board_flash_port(),
+                                   &clock_port)
+        > 0;
+
+    port = (nd_cosem_port_t){
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_script_bind_port(&objects.scripts, &port);
+    nd_idis_script_bind_store(&objects.scripts, board_store_port(),
+                              EEPROM_SCRIPT);
+    nd_idis_image_bind_store(&objects.image, board_flash_port(), FLASH_IMAGE);
+
+    objects.reg.clock = &objects.clock;
+    objects.reg.energy = &objects.energy;
+    objects.reg.measurement = &measurement;
+    objects.reg.average = &objects.average;
+    objects.reg.pq = &objects.pq;
+    objects.reg.power = &objects.power_failure;
+
+    nd_idis_event_bind_log(
+        &objects.event,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
+        &port, &clock_port, 16);
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_FRAUD,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_FRAUD_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_DISCONNECTOR,
+        nd_idis_profiles_find(&objects.profiles,
+                              &ND_OBIS_DISCONNECTOR_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_MBUS,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_MBUS_EVENT_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_PQ,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_COMMUNICATION,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_COMM_LOG));
+    nd_idis_event_bind_category_log(
+        &objects.event, ND_IDIS_EVENT_LOG_POWER_FAILURE,
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
+    nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
+
+    load_persisted();
+    if (!profiles_ok) {
+        (void)nd_idis_event_raise(&objects.event, 12);
+    }
+}
+
+static void poll_gpio(void)
+{
+    int open = !nd_board_cover_closed();
+    if (open && !cover_open) {
+        (void)nd_idis_event_raise(&objects.event, 40);
+    }
+    cover_open = open;
+
+    int pressed = nd_board_key_pressed();
+    if (pressed && !key_down) {
+        backlight = !backlight;
+        nd_board_backlight_set(backlight);
+    }
+    key_down = pressed;
+}
+
+static void poll_adc(void)
+{
+    static int battery_low;
+    int32_t battery = 0;
+    if (board_adc_read(ND_ADC_CHANNEL_BATTERY, &battery) != 0) {
+        return;
+    }
+    if (battery < 25000 && !battery_low) {
+        battery_low = 1;
+        (void)nd_idis_event_raise(&objects.event, 8);
+    } else if (battery >= 25000) {
+        battery_low = 0;
+    }
+}
+
+static void accumulate_energy(void)
+{
+    nd_measurement_value_t power;
+    if (board_measurement_read(NULL, ND_MEASURE_ACTIVE_POWER, 0, &power) != 0) {
+        return;
+    }
+    int64_t watts = power.value;
+    uint64_t magnitude = (uint64_t)(watts < 0 ? -watts : watts);
+    energy_pulse_fraction += magnitude * 1000000ULL / 1800ULL;
+    uint32_t pulses = (uint32_t)(energy_pulse_fraction / 1000000ULL);
+    energy_pulse_fraction %= 1000000ULL;
+    if (pulses > 0) {
+        nd_energy_channel_id_t channel =
+            watts < 0 ? ND_ENERGY_CHANNEL_ACTIVE_EXPORT
+                      : ND_ENERGY_CHANNEL_ACTIVE_IMPORT;
+        (void)nd_energy_set_add_pulses(
+            &objects.energy, channel,
+            nd_ic_register_activation_tariff(&objects.activation), pulses);
+    }
+}
+
+static void accumulate_demand(void)
+{
+    static const nd_measure_quantity_t quantities[ND_IDIS_DEMAND_MAX] = {
+        ND_MEASURE_ACTIVE_POWER,          ND_MEASURE_ACTIVE_POWER_EXPORT,
+        ND_MEASURE_REACTIVE_POWER_IMPORT, ND_MEASURE_REACTIVE_POWER_EXPORT,
+        ND_MEASURE_APPARENT_POWER_IMPORT, ND_MEASURE_APPARENT_POWER_EXPORT,
+    };
+    for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
+        nd_measurement_value_t power;
+        if (board_measurement_read(NULL, quantities[group], 0, &power) == 0) {
+            nd_idis_demand_accumulate(&objects.demand_acc[group],
+                                      (int32_t)power.value);
+        }
+    }
+}
+
+static void on_second(uint32_t seconds)
+{
+    nd_dlms_datetime_t dlms;
+    clock_read(NULL, &dlms);
+    nd_datetime_t now = datetime_from_dlms(&dlms);
+    nd_clock_value_t clock = {.time = now, .day_of_week = 0};
+
+    int failed = ac_power_off_monitor() != 0u;
+    if (failed && !power_failed) {
+        (void)nd_power_failure_off(&objects.power_failure, &now);
+        (void)nd_idis_event_raise(&objects.event, 1);
+    } else if (!failed && power_failed) {
+        (void)nd_power_failure_on(&objects.power_failure, &now);
+        (void)nd_idis_event_raise(&objects.event, 2);
+    }
+    power_failed = failed;
+
+    accumulate_energy();
+    accumulate_demand();
+
+    (void)nd_idis_average_on_second(&objects.average);
+    (void)nd_idis_pq_on_second(&objects.pq, &measurement, &objects.event,
+                               &now);
+    (void)nd_idis_calendar_tick(&objects.calendar, &now);
+    for (uint8_t index = 0; index < 3; index++) {
+        (void)nd_idis_calendar_tick(&objects.calendar_extra[index], &now);
+    }
+    const nd_idis_calendar_state_t *calendars[4] = {
+        &objects.calendar, &objects.calendar_extra[0],
+        &objects.calendar_extra[1], &objects.calendar_extra[2],
+    };
+    (void)nd_idis_scheduler_on_second_multi(
+        &objects.scheduler, calendars, 4, &objects.scripts, &port, 16, &now);
+    (void)nd_push_on_second(&objects.push.state, &now);
+    (void)nd_idis_single_action_on_second(&objects.single_action, &port,
+                                          &objects.scripts, 16, &now);
+    (void)nd_idis_monitor_on_second(&objects.monitors, &port, &objects.scripts,
+                                    16);
+    (void)nd_idis_limiter_on_second(&objects.limiter, &port, &objects.scripts,
+                                    16);
+    for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
+        (void)nd_idis_mbus_on_second(&objects.mbus, channel);
+    }
+    (void)nd_idis_profiles_on_second(&objects.profiles, &port, 16, &clock);
+
+    poll_gpio();
+    if (seconds % 60u == 0u) {
+        poll_adc();
+    }
+    if (seconds - last_save >= EEPROM_PERIOD) {
+        last_save = seconds;
+        save_persisted();
+    }
 }
 
 int main(void)
@@ -108,7 +468,13 @@ int main(void)
     __asm volatile("cpsie i" ::: "memory");
 
     nd_board_relay_led_set(1);
-    app_init();
+    nd_board_relay_feedback_input_enable();
+    nd_board_cover_input_enable();
+    nd_board_key_input_enable();
+    board_store_init();
+    board_flash_init();
+    board_measurement_init();
+    init_objects();
 
     uint32_t last_second = 0;
     while (1) {
@@ -117,45 +483,6 @@ int main(void)
             continue;
         }
         last_second = seconds;
-
-        nd_measurement_value_t power;
-        if (board_measurement_read(NULL, ND_MEASURE_ACTIVE_POWER, 0, &power)
-            == 0) {
-            int64_t watts = power.value;
-            nd_idis_demand_accumulate(&objects.demand_acc[0], (int32_t)watts);
-            uint64_t magnitude =
-                (uint64_t)(watts < 0 ? -watts : watts);
-            /* 2000 pulses/kWh, one sample per second. */
-            energy_pulse_fraction += magnitude * 1000000ULL / 1800ULL;
-            uint32_t pulses =
-                (uint32_t)(energy_pulse_fraction / 1000000ULL);
-            energy_pulse_fraction %= 1000000ULL;
-            if (pulses > 0) {
-                nd_energy_channel_id_t channel =
-                    watts < 0 ? ND_ENERGY_CHANNEL_ACTIVE_EXPORT
-                              : ND_ENERGY_CHANNEL_ACTIVE_IMPORT;
-                (void)nd_energy_set_add_pulses(
-                    &objects.energy, channel,
-                    nd_ic_register_activation_tariff(&objects.activation),
-                    pulses);
-            }
-        }
-
-        if (seconds % 60u == 0u) {
-            nd_dlms_datetime_t now;
-            clock_read(NULL, &now);
-            nd_clock_value_t clock = {
-                .time = {.year = now.year,
-                         .month = now.month,
-                         .day = now.day,
-                         .hour = now.hour,
-                         .minute = now.minute,
-                         .second = now.second},
-            };
-            (void)nd_idis_profiles_on_second(&objects.profiles, &port, 16,
-                                             &clock);
-            (void)nd_idis_energy_save(&objects.energy, board_store_port(),
-                                      4096);
-        }
+        on_second(seconds);
     }
 }

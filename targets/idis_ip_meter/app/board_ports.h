@@ -5,7 +5,9 @@
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 
 nd_store_t *board_store_port(void);
+nd_store_t *board_flash_port(void);
 void board_store_init(void);
+void board_flash_init(void);
 
 void board_measurement_init(void);
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,

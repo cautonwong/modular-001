@@ -93,6 +93,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/channel/fifo_channel.c
     ${BLADE_ROOT}/infra/memory/arena.c
     ${BLADE_ROOT}/infra/memory/byte_store.c
+    ${BLADE_ROOT}/infra/memory/sector_store.c
     ${BLADE_ROOT}/infra/memory/file_store.c
     ${BLADE_ROOT}/infra/memory/parameter_store.c
 )

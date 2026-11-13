@@ -22,6 +22,7 @@ file(GLOB_RECURSE DOMAIN_SOURCES CONFIGURE_DEPENDS ${ROOT}/domain/*.c)
 list(FILTER DOMAIN_SOURCES EXCLUDE REGEX "/legacy/")
 set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
+    ${ROOT}/infra/memory/sector_store.c
     ${ROOT}/infra/kernel/utils.c)
 
 add_executable(idis

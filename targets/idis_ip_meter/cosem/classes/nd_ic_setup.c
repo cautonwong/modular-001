@@ -6,11 +6,6 @@
 
 #define ND_SETUP_MAGIC 0x53455431u
 
-typedef struct {
-    uint32_t magic;
-    nd_setup_value_t values[ND_SETUP_MAX];
-} nd_setup_record_t;
-
 static const nd_setup_desc_t *desc_for(const nd_obis_t *ln,
                                        uint8_t attribute, int *index)
 {
@@ -216,10 +211,14 @@ int nd_idis_setup_save(const nd_idis_setup_t *setup, nd_store_t *store,
     if (setup == NULL || store == NULL) {
         return -1;
     }
-    nd_setup_record_t record = {.magic = ND_SETUP_MAGIC};
-    memcpy(record.values, setup->values, sizeof(record.values));
-    return nd_store_write(store, offset, (const uint8_t *)&record,
-                          sizeof(record));
+    uint32_t magic = ND_SETUP_MAGIC;
+    if (nd_store_write(store, offset, (const uint8_t *)&magic,
+                       sizeof(magic)) != 0) {
+        return -1;
+    }
+    return nd_store_write(store, offset + sizeof(magic),
+                          (const uint8_t *)setup->values,
+                          sizeof(setup->values));
 }
 
 int nd_idis_setup_load(nd_idis_setup_t *setup, nd_store_t *store,
@@ -228,11 +227,11 @@ int nd_idis_setup_load(nd_idis_setup_t *setup, nd_store_t *store,
     if (setup == NULL || store == NULL) {
         return -1;
     }
-    nd_setup_record_t record;
-    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
-        || record.magic != ND_SETUP_MAGIC) {
+    uint32_t magic = 0;
+    if (nd_store_read(store, offset, (uint8_t *)&magic, sizeof(magic)) != 0
+        || magic != ND_SETUP_MAGIC) {
         return -1;
     }
-    memcpy(setup->values, record.values, sizeof(setup->values));
-    return 0;
+    return nd_store_read(store, offset + sizeof(magic),
+                         (uint8_t *)setup->values, sizeof(setup->values));
 }
