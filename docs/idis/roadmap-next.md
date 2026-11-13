@@ -22,7 +22,7 @@
 
 - 固件：`idis.bin` 96304 B，`text=96993 rodata=192 data=40 bss=32761`，含 8 KiB 栈共 40993 B RAM，ROM 97225 B。
 - FreeRTOS 变体：`idis_freertos.bin` 100040 B，`text=100627 rodata=192 data=44 bss=45285`，含 8 KiB 栈共 53521 B RAM，ROM 100863 B。
-- Host：124 个 ctest 全绿。
+- Host：125 个 ctest 全绿。
 - 固件符号检查：49 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
 - 产品：`meter_electricity_single_phase_idis` 104 单相裸机；新增 `targets/idis_ip_meter_freertos` 作为 device-model 的 FreeRTOS target 副本。
@@ -56,7 +56,7 @@
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
 | P0.4 | 移除 host 中人为的 PQ 平均值重置，让审计在正常平均路径上运行 | 审计失败只剩 20 个非法 OBIS |
 | P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 92 个测试、104 固件、RAM/ROM 数字一致 |
-| P0.6 | 运行完整门禁并提交 | host 124/124，固件符号检查通过 |
+| P0.6 | 运行完整门禁并提交 | host 125/125，固件符号检查通过 |
 
 ### P1 需要产品输入或硬件，但代码可先做
 
@@ -93,7 +93,7 @@ SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到
 
 | 文档 | 断言 | 实际 |
 |---|---|---|
-| `design-readiness.md` | 74/74 测试 | 124/124 |
+| `design-readiness.md` | 74/74 测试 | 125/125 |
 | `design-readiness.md` | 30 个 IC 类、持久化 4 个 profile | 38 个 class_id 分派、22 个 profile |
 | `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空动作占位，部分表缺动作 |
 | `preparation-tracker.md` | push 完成 | 对象完成，传输、DataNotification 和触发点未接 |

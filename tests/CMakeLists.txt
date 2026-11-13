@@ -255,3 +255,7 @@ add_test(NAME acceptance_power_loss
 add_test(NAME acceptance_billing_default
          COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/billing_default.sh
                  $<TARGET_FILE:idis_host_runner>)
+
+add_test(NAME acceptance_restart_persistence
+         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/restart_persistence.sh
+                 $<TARGET_FILE:idis_host_runner>)
