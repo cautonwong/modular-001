@@ -80,8 +80,14 @@ static void sim_arena_unmap(void *arena, size_t size)
     }
 }
 
+static unsigned char sim_peripheral_block[SIM_PERIPH_SIZE]
+    __attribute__((section(".sim_periph"), aligned(4096), used));
+
 static void *sim_peripheral_map(size_t size)
 {
+    if ((uintptr_t)sim_peripheral_block == (uintptr_t)SIM_PERIPH_BASE) {
+        return sim_peripheral_block;
+    }
     /*
      * MAP_FIXED would silently replace a mapping the loader happened to place
      * at the peripheral window. MAP_FIXED_NOREPLACE fails instead, and the
@@ -190,10 +196,15 @@ static int parse_args(int argc, char **argv)
 int main(int argc, char **argv)
 {
     struct instance_t *instance;
+
     struct tm start_time;
     void *arena;
     int start_time_set = 0;
 
+    if (sim_peripheral_map(SIM_PERIPH_SIZE) == NULL) {
+        fprintf(stderr, "firmware_sim: cannot map the peripheral register block\n");
+        return 2;
+    }
     if (parse_args(argc, argv) != 0) {
         return 2;
     }
@@ -220,14 +231,6 @@ int main(int argc, char **argv)
         sim_trace_close();
         return 2;
     }
-    if (sim_peripheral_map(SIM_PERIPH_SIZE) == NULL) {
-        fprintf(stderr, "firmware_sim: cannot map the peripheral register block\n");
-        sim_devices_close();
-        sim_script_close();
-        sim_trace_close();
-        return 2;
-    }
-
     arena = sim_arena_map(g_sim.arena_size);
     if (arena == NULL) {
         fprintf(stderr, "firmware_sim: cannot map the low arena\n");

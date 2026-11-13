@@ -162,7 +162,7 @@ target_compile_options(firmware_sim PRIVATE
     -w
     -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
 )
-target_link_options(firmware_sim PRIVATE -no-pie)
+target_link_options(firmware_sim PRIVATE -no-pie -Wl,--section-start=.sim_periph=0x40000000)
 target_link_libraries(firmware_sim PRIVATE m)
 set_source_files_properties(
     ${BLADE_ROOT}/targets/stategrid_meter/stategrid_meter_entry.c
