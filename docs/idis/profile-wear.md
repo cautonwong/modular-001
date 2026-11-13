@@ -7,7 +7,7 @@
 一次 profile capture 写两块：
 
 1. 记录头和记录数据，合并成一次 store 写，最多 128 B。
-2. metadata，每 128 次 capture 写两份 32 B 副本。
+2. metadata，每 128 次 capture 写两份 32 B 副本；正常 300 s 周期不强制同步，掉电或退出时只额外写一次。
 
 记录写入空白 slot 时，`nd_sector_store` 检测目标字节全是 0xFF，直接写，不擦除扇区。metadata 变化时才擦除。
 

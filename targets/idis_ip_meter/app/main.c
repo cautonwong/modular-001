@@ -211,7 +211,6 @@ static void load_persisted(void)
 static void save_persisted(void)
 {
     mcu_clear_watchdog();
-    nd_idis_profiles_sync(&objects.profiles);
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
