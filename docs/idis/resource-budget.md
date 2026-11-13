@@ -74,9 +74,11 @@
 脚本表 RAM 覆盖（5.6 KB，每张表 12 条动作）和 push 对象列表（2.2 KB）。超过时先砍
 `ND_SCRIPT_RAM_ACTIONS` 到 8（省约 1.7 KB），或把脚本覆盖放到参数区 flash。
 
-产品镜像实测（2026-11-13，`targets/idis_ip_meter/app`）：bss 49116 B、data 24 B、
-8 KiB 栈，合计 57332 B；64 KiB RAM 余约 6.6 KB。ROM 91327 B。`nd_idis_objects_t`
-仍是主要占用，包含 22 个 profile 状态、setup、脚本 RAM 覆盖、push、日历和 M-Bus。
+产品镜像实测（2026-11-13，`targets/idis_ip_meter/app`）：bss 32557 B、data 40 B、
+8 KiB 栈，合计 40789 B；64 KiB RAM 余约 23 KB。ROM 94079 B。`nd_idis_objects_t`
+仍约 27 KB，主要是 22 个 profile 状态、脚本 RAM 覆盖、push、4 个日历和 M-Bus。
+setup 的 162 个参数值已改为按需读写 EEPROM，不再常驻 RAM；profile 的 256 B
+捕获缓冲改为单次捕获栈缓冲。
 
 ## 3. flash 预算
 

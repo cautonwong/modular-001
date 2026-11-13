@@ -7,7 +7,7 @@
 #include "domain/common/store.h"
 
 #define ND_SETUP_BLOB_MAX 48
-#define ND_SETUP_MAX 192
+#define ND_SETUP_MAX 162
 
 typedef struct {
     uint32_t number; /* scalar value */
@@ -16,10 +16,13 @@ typedef struct {
 } nd_setup_value_t;
 
 typedef struct {
-    nd_setup_value_t values[ND_SETUP_MAX];
+    nd_store_t *store;
+    uint32_t offset;
 } nd_idis_setup_t;
 
 void nd_idis_setup_init(nd_idis_setup_t *setup);
+void nd_idis_setup_bind(nd_idis_setup_t *setup, nd_store_t *store,
+                        uint32_t offset);
 
 int nd_ic_setup_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                     uint8_t attribute_id, const nd_axdr_reader_t *selector,

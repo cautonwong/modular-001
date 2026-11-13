@@ -8,7 +8,7 @@
 #include "targets/idis_ip_meter/cosem/nd_clock_port.h"
 #include "targets/idis_ip_meter/cosem/nd_profile_store.h"
 
-#define ND_IDIS_PROFILE_MAX_CAPTURES 16
+#define ND_IDIS_PROFILE_MAX_CAPTURES 12
 #define ND_IDIS_PROFILE_RECORD_MAX 256
 
 typedef struct {
@@ -31,7 +31,6 @@ typedef struct {
     uint8_t status; /* profile status captured as a normal column */
     void (*after_capture)(void *ctx);
     void *after_capture_ctx;
-    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
 } nd_idis_profile_state_t;
 
 int nd_idis_profile_init(nd_idis_profile_state_t *profile, nd_store_t *store,

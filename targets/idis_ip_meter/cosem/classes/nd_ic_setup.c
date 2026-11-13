@@ -37,10 +37,42 @@ void nd_idis_setup_init(nd_idis_setup_t *setup)
         return;
     }
     memset(setup, 0, sizeof(*setup));
-    for (int slot = 0; slot < ND_SETUP_COUNT; slot++) {
-        setup->values[slot].number =
-            (uint32_t)nd_setup_table[slot].default_value;
+}
+
+void nd_idis_setup_bind(nd_idis_setup_t *setup, nd_store_t *store,
+                        uint32_t offset)
+{
+    if (setup == NULL) {
+        return;
     }
+    setup->store = store;
+    setup->offset = offset;
+}
+
+static uint32_t value_offset(const nd_idis_setup_t *setup, int index)
+{
+    return setup->offset + sizeof(uint32_t)
+         + (uint32_t)index * sizeof(nd_setup_value_t);
+}
+
+static int load_value(const nd_idis_setup_t *setup, int index,
+                      nd_setup_value_t *value)
+{
+    if (setup->store == NULL) {
+        return -1;
+    }
+    return nd_store_read(setup->store, value_offset(setup, index),
+                         (uint8_t *)value, sizeof(*value));
+}
+
+static int store_value(const nd_idis_setup_t *setup, int index,
+                       const nd_setup_value_t *value)
+{
+    if (setup->store == NULL) {
+        return -1;
+    }
+    return nd_store_write(setup->store, value_offset(setup, index),
+                          (const uint8_t *)value, sizeof(*value));
 }
 
 static int read_unsigned(nd_axdr_reader_t *in, uint32_t *value)
@@ -84,7 +116,11 @@ int nd_ic_setup_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (desc == NULL) {
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
-    const nd_setup_value_t *value = &setup->values[index];
+    nd_setup_value_t value_storage;
+    if (load_value(setup, index, &value_storage) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    const nd_setup_value_t *value = &value_storage;
     switch (desc->type) {
     case 1:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
@@ -137,14 +173,20 @@ int nd_ic_setup_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (desc == NULL) {
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
-    nd_setup_value_t *value = &setup->values[index];
+    nd_setup_value_t value_storage;
+    if (load_value(setup, index, &value_storage) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    nd_setup_value_t *value = &value_storage;
     if (desc->type <= 5) {
         uint32_t number = 0;
         if (read_unsigned(in, &number) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
         value->number = number;
-        return ND_OK;
+        return store_value(setup, index, value) == 0
+                   ? ND_OK
+                   : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     if (desc->type == 6) {
         if (nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
@@ -162,7 +204,9 @@ int nd_ic_setup_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             return ND_ERR_TYPE_MISMATCH;
         }
         value->length = (uint8_t)length;
-        return ND_OK;
+        return store_value(setup, index, value) == 0
+                   ? ND_OK
+                   : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     /* Complex type: keep the raw A-XDR encoding and replay it on GET. */
     size_t remaining = nd_axdr_remaining(in);
@@ -171,7 +215,9 @@ int nd_ic_setup_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     memcpy(value->blob, in->buf + in->pos, remaining);
     value->length = (uint8_t)remaining;
-    return ND_OK;
+    return store_value(setup, index, value) == 0
+               ? ND_OK
+               : ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
 int nd_ic_setup_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
@@ -188,9 +234,12 @@ int nd_ic_setup_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         for (int slot = 0; slot < ND_SETUP_COUNT; slot++) {
             if (memcmp(nd_setup_table[slot].ln, ln, 6) == 0) {
                 /* reset: counters/objects return to their defaults */
-                setup->values[slot].number =
-                    (uint32_t)nd_setup_table[slot].default_value;
-                setup->values[slot].length = 0;
+                nd_setup_value_t value = {
+                    .number = (uint32_t)nd_setup_table[slot].default_value,
+                };
+                if (store_value(setup, slot, &value) != 0) {
+                    return ND_ERR_OPERATION_NOT_POSSIBLE;
+                }
             }
         }
         return ND_OK;
@@ -208,17 +257,11 @@ int nd_ic_setup_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 int nd_idis_setup_save(const nd_idis_setup_t *setup, nd_store_t *store,
                        uint32_t offset)
 {
-    if (setup == NULL || store == NULL) {
-        return -1;
-    }
-    uint32_t magic = ND_SETUP_MAGIC;
-    if (nd_store_write(store, offset, (const uint8_t *)&magic,
-                       sizeof(magic)) != 0) {
-        return -1;
-    }
-    return nd_store_write(store, offset + sizeof(magic),
-                          (const uint8_t *)setup->values,
-                          sizeof(setup->values));
+    (void)setup;
+    (void)store;
+    (void)offset;
+    /* Each successful SET writes its value through the bound store. */
+    return 0;
 }
 
 int nd_idis_setup_load(nd_idis_setup_t *setup, nd_store_t *store,
@@ -227,11 +270,24 @@ int nd_idis_setup_load(nd_idis_setup_t *setup, nd_store_t *store,
     if (setup == NULL || store == NULL) {
         return -1;
     }
+    nd_idis_setup_bind(setup, store, offset);
     uint32_t magic = 0;
-    if (nd_store_read(store, offset, (uint8_t *)&magic, sizeof(magic)) != 0
-        || magic != ND_SETUP_MAGIC) {
+    if (nd_store_read(store, offset, (uint8_t *)&magic, sizeof(magic)) == 0
+        && magic == ND_SETUP_MAGIC) {
+        return 0;
+    }
+    magic = ND_SETUP_MAGIC;
+    if (nd_store_write(store, offset, (const uint8_t *)&magic,
+                       sizeof(magic)) != 0) {
         return -1;
     }
-    return nd_store_read(store, offset + sizeof(magic),
-                         (uint8_t *)setup->values, sizeof(setup->values));
+    for (int slot = 0; slot < ND_SETUP_COUNT; slot++) {
+        nd_setup_value_t value = {
+            .number = (uint32_t)nd_setup_table[slot].default_value,
+        };
+        if (store_value(setup, slot, &value) != 0) {
+            return -1;
+        }
+    }
+    return 0;
 }

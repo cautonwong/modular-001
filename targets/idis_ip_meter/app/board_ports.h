@@ -9,10 +9,9 @@ nd_store_t *board_flash_port(void);
 void board_store_init(void);
 void board_flash_init(void);
 void board_uart_init(void);
-void board_display_init(void);
-void board_esam_init(void);
 void board_gpio_init(void);
 int board_key_event_take(void);
+void board_rtc_init(void);
 
 void board_measurement_init(void);
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,

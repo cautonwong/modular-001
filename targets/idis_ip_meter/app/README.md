@@ -31,17 +31,19 @@ profiles, push state machine).
 
 Persistence is split by device. Runtime state (clock, energy, demand,
 disconnects, PQ, calendars, scripts, push, monitors, limiter, image metadata,
-setup, events) lives in the board EEPROM through `board_store_port()`.
-Profile records and image blocks live in the external NOR flash through
+setup, events) lives in the board EEPROM through `board_store_port()`. Setup
+values are read and written on demand, so the 162 parameters do not occupy
+RAM. Profile records and image blocks live in the external NOR flash through
 `board_flash_port()`; the sector store erases only when a written sector
 actually changes.
 
 The interrupt vector table covers all 32 peripheral IRQs and dispatches
-through `Isr_handle_regsit()`. UART0 to UART5, RTC, PMU, timer and DMA
-handlers are present. The PMU handler owns the key input, and SysTick drives
-the software timer list used by UART timeouts and relay pulses. The firmware
-also initializes the RS485, IR and module UART channels, the LCD, and the ESAM
-power/SPI path. The watchdog is fed from the one-second service loop.
+through `Isr_handle_regsit()`. Registered callbacks are the PMU key input,
+the RTC second tick, and the RS485, IR and module UART channels. SysTick
+drives the software timer list used by UART timeouts and relay pulses. The
+remaining vector entries and the timer/DMA handlers are present but have no
+product consumer. LCD and ESAM are stategrid-meter features and stay out of
+this IDIS image.
 
 RN8209 scaling reads a calibration record from EEPROM offset `0xE000` when
 the record magic and all three factors are valid. Blank EEPROM falls back to

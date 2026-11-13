@@ -9,11 +9,17 @@
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 static nd_idis_objects_t objects;
+static uint8_t setup_memory[16384];
+static nd_byte_store_t setup_store;
 
 void setUp(void)
 {
     objects = (nd_idis_objects_t){0};
+    memset(setup_memory, 0, sizeof(setup_memory));
+    nd_byte_store_init(&setup_store, setup_memory, sizeof(setup_memory));
     nd_idis_setup_init(&objects.setup);
+    (void)nd_idis_setup_load(&objects.setup,
+                             nd_byte_store_port(&setup_store), 0);
     nd_idis_association_init(&objects.association);
 }
 
@@ -47,17 +53,24 @@ static void test_setup_scalar_round_trip(void)
 
 static void test_setup_persists(void)
 {
-    static uint8_t memory[16384];
-    nd_byte_store_t store;
-    nd_byte_store_init(&store, memory, sizeof(memory));
-    objects.setup.values[0].number = 42;
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_setup_save(&objects.setup,
-                                                nd_byte_store_port(&store), 0));
+    const nd_obis_t port = {0, 0, 20, 0, 0, 255};
+    uint8_t parameter[2] = {ND_AXDR_ENUM, 3};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, sizeof(parameter));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_ic_setup_set(&objects.setup, 16, &port, 3, &in));
+
     nd_idis_setup_t restored;
     nd_idis_setup_init(&restored);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_setup_load(
-                                 &restored, nd_byte_store_port(&store), 0));
-    TEST_ASSERT_EQUAL_UINT32(42, restored.values[0].number);
+                                 &restored, nd_byte_store_port(&setup_store), 0));
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_ic_setup_get(&restored, 16, &port, 3, NULL, &out));
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ENUM, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(3, buffer[1]);
 }
 
 static void test_association_and_security_objects(void)

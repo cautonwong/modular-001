@@ -8,7 +8,6 @@
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "infra/kernel/resource_blocks.h"
 #include "nidavellir/include/kernel/device.h"
-#include "nidavellir/include/io_type.h"
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
 #include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "infra/boards/stategrid_single_phase/uart_driver.h"
@@ -241,16 +240,22 @@ void board_uart_init(void)
     uart_channel_init(2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
 }
 
-void board_display_init(void)
+static volatile uint32_t rtc_seconds;
+
+static void board_rtc_isr(void *param)
 {
-    extern uint8_t lcd_init(uint8_t power_mode);
-    (void)lcd_init(AC_POWER_ON);
+    (void)param;
+    rtc_seconds++;
 }
 
-void board_esam_init(void)
+void board_rtc_init(void)
 {
-    extern int openM_ioctl(int fd, int request, void *param);
-    (void)openM_ioctl(0, esam_type_poweron_cmd, NULL);
+    struct isr_reg_ctx_t registration = {
+        .IsrFunctionRegister = board_rtc_isr,
+        .para = NULL,
+        .irq_index = IRQ_RTC,
+    };
+    (void)Isr_handle_regsit(&registration, IRQ_RTC);
 }
 
 static volatile uint8_t key_event;

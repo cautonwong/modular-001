@@ -99,7 +99,8 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
         .values = values,
     };
     nd_axdr_writer_t writer;
-    nd_axdr_writer_init(&writer, profile->record, sizeof(profile->record));
+    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
+    nd_axdr_writer_init(&writer, record, sizeof(record));
     for (uint8_t index = 0; index < profile->capture_count; index++) {
         if (nd_idis_capture_write(&profile->captures[index], &values[index],
                                   &writer) != 0) {
@@ -110,7 +111,7 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     if (nd_profile_store_append(&profile->store, &snapshot.capture_time.time,
-                                snapshot.status, profile->record,
+                                snapshot.status, record,
                                 writer.len) != 0) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }

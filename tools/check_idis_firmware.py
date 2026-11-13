@@ -56,14 +56,11 @@ REQUIRED_SYMBOLS = [
     "write_mcu_rtc",
     "board_uart_init",
     "board_gpio_init",
+    "board_rtc_init",
     "board_key_event_take",
-    "board_display_init",
-    "board_esam_init",
     "uart_chl_initialize",
     "ndv_timer_init",
     "ndv_timer_tick",
-    "lcd_init",
-    "openM_ioctl",
     "mcu_clear_watchdog",
 ]
 

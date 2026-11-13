@@ -514,8 +514,7 @@ int main(void)
     board_flash_init();
     board_measurement_init();
     board_uart_init();
-    board_display_init();
-    board_esam_init();
+    board_rtc_init();
     rtc_init();
     init_objects();
     mcu_clear_watchdog();
