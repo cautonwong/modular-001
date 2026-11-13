@@ -20,7 +20,7 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 94768 B，`text=95481 rodata=192 data=40 bss=32557`，含 8 KiB 栈共 40789 B RAM，ROM 95713 B。
+- 固件：`idis.bin` 95500 B，`text=96209 rodata=192 data=40 bss=32573`，含 8 KiB 栈共 40805 B RAM，ROM 96441 B。
 - Host：90 个 ctest 全绿。
 - 固件符号检查：48 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
@@ -33,13 +33,13 @@
 | 0 | 文档、CSV、生成器、抽查 | 部分 | 362 OBIS、1979 成员、67 脚本动作均在；`tools/gen_idis_ids.py` 不存在，20 对象抽查无产物 | 决定保留手工头文件并加校验，或补生成器；补抽查记录 |
 | 1 | A-XDR 全部类型和测试 | 部分 | `nd_axdr.c` 支持 tag、长度、u8/u16/u32/i16、skip；新增 `test_axdr.c` 6 个测试 | 只补 COSEM 真正使用的类型，不追求全类型 |
 | 2A | domain 状态和契约 | 完成 | `energy_set`、`demand_history`、`activity_calendar`、`disconnect`、`clock_value` 均有测试 | `capture` 校验目前在 target，文档改为 target 职责 |
-| 2 | COSEM 类和 port | 部分 | 21 个类文件、38 个 class_id 分派，358 个有效 OBIS 有 handler；`nd_cosem_port` 按 class 分派 | 补 SAP 访问门禁；补 `nd_idis_ids.h` 生成或校验 |
+| 2 | COSEM 类和 port | 基本完成 | 21 个类文件、38 个 class_id 分派，358 个有效 OBIS 有 handler；SAP 中心门禁和头文件校验已加 | 对象级 SAP 权限矩阵仍需逐项 |
 | 3 | APDU、关联、HDLC | 部分，协议栈暂缓 | AARQ/AARE 和关联状态机有测试；无 GET/SET/ACTION APDU、无 HDLC、无 RLRQ/RLRE | 等协议栈重新立项 |
 | 4 | 安全 | 阻塞 | `nd_dlms_security.c` 只有帧计数器；HLS 依赖 fake crypto port | Q1/Q2/Q3 关闭后再做 |
 | 5 | Profile 和日志 | 基本完成 | 22 profile，13/960/240/1152 容量，回绕、CRC、selective、压缩均有测试 | 补 flash 擦写寿命和写入放大策略 |
-| 6a | 计量、需量、费率、时钟、PQ | 基本完成 | `test_idis_register`、`test_idis_demand`、`test_idis_energy_store` | 补 104/105 相数裁剪、System Title/LDN 默认值、CTI |
+| 6a | 计量、需量、费率、时钟、PQ | 基本完成 | 104 相数裁剪、System Title/LDN 默认值已加 | CTI 仍缺模板 |
 | 6b | 告警、事件、通信监视 | 部分 | 事件/告警/22 个日志 profile 已接线 | 补事件 26..29、AR→AD→Monitor→Push 顺序、15 步用例 |
-| 6c | Push、功能控制、拉闸 | 部分 | IC40、IC122、IC70 对象和脚本可执行 | 补 push 触发点、DataNotification、远程执行拒绝、功能控制测试 |
+| 6c | Push、功能控制、拉闸 | 部分 | IC40、IC122、IC70 可执行；功能控制测试和远程执行拒绝已加 | 补 push 触发点和 DataNotification |
 | 7 | IP 传输 | 阻塞 | 只有 `nd_ip_port.h`，无 wrapper/HDLC/网络栈 | 先做 wrapper 和 fake loopback，再等硬件 |
 | 8 | 六产品装配、一致性 | 部分/阻塞 | 只有 104 单相 manifest；无 105、Ethernet/G3/GPRS | 先补 104/105 配置模型，再等硬件和一致性套件 |
 | 9 | M-Bus 扩展 M | 部分/阻塞 | IC72/74、4×8 值、4 个 load profile、事件对象已实现 | 补 VIF/VIFE 解码和脚本数量；帧、加密、无线等标准/硬件 |
@@ -54,22 +54,22 @@
 | P0.2 | 修正 `nd_idis_ids.h` 的 include guard 和过期注释 | 头文件尾部常量在 guard 内，重复 include 可编译 |
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
 | P0.4 | 移除 host 中人为的 PQ 平均值重置，让审计在正常平均路径上运行 | 审计失败只剩 20 个非法 OBIS |
-| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 90 个测试、104 固件、RAM/ROM 数字一致 |
-| P0.6 | 运行完整门禁并提交 | host 90/90，固件符号检查通过 |
+| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 91 个测试、104 固件、RAM/ROM 数字一致 |
+| P0.6 | 运行完整门禁并提交 | host 91/91，固件符号检查通过 |
 
 ### P1 需要产品输入或硬件，但代码可先做
 
-| ID | 工作 | 阻塞点 |
-|---|---|---|
-| P1.1 | 104/105 相数裁剪，L2/L3 在 104 返回 object undefined | 需要产品确认 105 目标是否本阶段编译 |
-| P1.2 | System Title、LDN、CTI 的产品参数和生成器 | 需要产品命名和 CTI 模板 |
-| P1.3 | 集中 SAP 访问门禁 | 需要 IDIS 的 SAP 角色表 |
-| P1.4 | 事件 26..29、AR→AD→Monitor→Push 触发链 | 需要 DataNotification APDU，协议栈暂缓 |
-| P1.5 | 费率脚本补齐第 3 个 control-state 动作 | CSV 的 `[1..2]` 参数含义待确认 |
-| P1.6 | profile flash 写入放大和擦写寿命策略 | 需要 Q4 的寿命目标 |
-| P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 需要确认哪些脚本表只允许本地执行 |
-| P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 需要 EN 13757-3 表 |
-| P1.9 | `nd_idis_ids.h` 生成器或校验器，补 20 个对象的 PDF 抽查 | 需要决定头文件维护方式 |
+| ID | 工作 | 状态 | 证据 |
+|---|---|---|---|
+| P1.1 | 104/105 相数裁剪，L2/L3 在 104 返回 object undefined | 完成 | `nd_idis_register.phases`、`IDIS_PHASES=1`、单相测试；105 只留编译开关 |
+| P1.2 | System Title、LDN、CTI 的产品参数和生成器 | 部分 | 已定 HXE1040000000001、System Title `HXE\x68\0\0\0\1`；CTI 无格式/模板，未生成 |
+| P1.3 | 集中 SAP 访问门禁 | 完成中心门禁 | SAP 1 全权、16 只读、102 Set/Action、103 无请求；对象级矩阵未逐项 |
+| P1.4 | 事件 26..29、AR→AD→Monitor→Push 触发链 | 阻塞 | 需要 DataNotification APDU，协议栈暂缓 |
+| P1.5 | 费率脚本补齐第 3 个 control-state 动作 | 阻塞 | PDF 只给 `[1..2]` 范围和脚本 1..4，没有每脚本取值 |
+| P1.6 | profile flash 写入放大和擦写寿命策略 | 完成测量 | `docs/idis/profile-wear.md`，当前 PQ 约 23 天寿命，策略 1/2/3 已列 |
+| P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 完成 | `test_idis_function.c`、`test_idis_access.c`、远程客户端拒绝本地脚本表 |
+| P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 阻塞 | 本地文档只有 COSEM 单位表，没有 EN 13757-3 VIF/VIFE 码表 |
+| P1.9 | `nd_idis_ids.h` 校验器，补 20 个对象的 PDF 抽查 | 完成 | `check_idis_ids.py`、`object-spot-check.md` |
 
 ### P2 阻塞，不在本轮
 
@@ -86,7 +86,7 @@
 
 | 文档 | 断言 | 实际 |
 |---|---|---|
-| `design-readiness.md` | 74/74 测试 | 90/90 |
+| `design-readiness.md` | 74/74 测试 | 91/91 |
 | `design-readiness.md` | 30 个 IC 类、持久化 4 个 profile | 38 个 class_id 分派、22 个 profile |
 | `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空动作占位，部分表缺动作 |
 | `preparation-tracker.md` | push 完成 | 对象完成，传输、DataNotification 和触发点未接 |

@@ -245,6 +245,23 @@ static void save_persisted(void)
     mcu_clear_watchdog();
 }
 
+static void set_product_identity(void)
+{
+    static const uint8_t ldn[] = "HXE1040000000001";
+    static const uint8_t device_id[] = "00000001";
+    static const uint8_t server_title[8] = {
+        'H', 'X', 'E', 0x68, 0x00, 0x00, 0x00, 0x01,
+    };
+    objects.ldn_len = sizeof(ldn) - 1;
+    memcpy(objects.ldn, ldn, objects.ldn_len);
+    objects.device_id_len[0] = sizeof(device_id) - 1;
+    memcpy(objects.device_id[0], device_id, objects.device_id_len[0]);
+    memcpy(objects.association.security.server_title, server_title,
+           sizeof(server_title));
+    memcpy(objects.association.consumer.server_title, server_title,
+           sizeof(server_title));
+}
+
 static void init_objects(void)
 {
     memset(&objects, 0, sizeof(objects));
@@ -305,6 +322,8 @@ static void init_objects(void)
     nd_idis_image_init(&objects.image);
     nd_idis_setup_init(&objects.setup);
     nd_idis_association_init(&objects.association);
+    set_product_identity();
+    objects.access_enforced = 1;
     nd_idis_scheduler_init(&objects.scheduler);
 
     nd_idis_event_init(&objects.event, nd_idis_event_rules,
@@ -331,6 +350,10 @@ static void init_objects(void)
     objects.reg.clock = &objects.clock;
     objects.reg.energy = &objects.energy;
     objects.reg.measurement = &measurement;
+#ifndef IDIS_PHASES
+#define IDIS_PHASES 1
+#endif
+    objects.reg.phases = IDIS_PHASES;
     objects.reg.average = &objects.average;
     objects.reg.pq = &objects.pq;
     objects.reg.power = &objects.power_failure;

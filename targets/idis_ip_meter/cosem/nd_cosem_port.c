@@ -25,6 +25,39 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
+enum {
+    ND_ACCESS_GET = 1,
+    ND_ACCESS_SET = 2,
+    ND_ACCESS_ACTION = 4,
+};
+
+static int local_only_script_table(const nd_obis_t *ln)
+{
+    return nd_obis_eq(ln, &ND_OBIS_SCRIPT_LOAD_MGMT)
+        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_DISCONNECT)
+        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_MBUS_DISCONNECT)
+        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_FUNCTION_CONTROL)
+        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL);
+}
+
+static int access_allowed(const nd_idis_objects_t *objects, uint8_t sap,
+                          uint8_t access)
+{
+    if (objects == NULL || !objects->access_enforced) {
+        return 1;
+    }
+    switch (sap) {
+    case 1:
+        return 1;
+    case 16:
+        return access == ND_ACCESS_GET;
+    case 102:
+        return access == ND_ACCESS_SET || access == ND_ACCESS_ACTION;
+    default:
+        return 0;
+    }
+}
+
 static nd_idis_calendar_state_t *calendar_state_for(
     nd_idis_objects_t *objects, const nd_obis_t *ln)
 {
@@ -47,6 +80,9 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
 
     if (objects == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (!access_allowed(objects, client_sap, ND_ACCESS_GET)) {
+        return ND_ERR_ACCESS_DENIED;
     }
 
     switch (class_id) {
@@ -168,6 +204,9 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (objects == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    if (!access_allowed(objects, client_sap, ND_ACCESS_SET)) {
+        return ND_ERR_ACCESS_DENIED;
+    }
     if (class_id == ND_IC_ACTIVITY_CALENDAR) {
         nd_idis_calendar_state_t *state = calendar_state_for(objects, ln);
         return state != NULL
@@ -248,6 +287,9 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
     if (objects == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    if (!access_allowed(objects, client_sap, ND_ACCESS_ACTION)) {
+        return ND_ERR_ACCESS_DENIED;
+    }
     if (class_id == ND_IC_PROFILE_GENERIC) {
         return nd_ic_profile_generic_action(&objects->profiles, client_sap, ln,
                                             method_id, in, out);
@@ -301,6 +343,9 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                    : ND_ERR_OBJECT_UNDEFINED;
     }
     if (class_id == ND_IC_SCRIPT_TABLE) {
+        if (objects->remote_client && local_only_script_table(ln)) {
+            return ND_ERR_ACCESS_DENIED;
+        }
         return nd_ic_script_action(&objects->scripts, client_sap, ln,
                                    method_id, in, out);
     }

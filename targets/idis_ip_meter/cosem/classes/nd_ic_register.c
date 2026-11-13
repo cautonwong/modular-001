@@ -179,6 +179,21 @@ static int param_reset(nd_idis_register_state_t *state, param_kind_t kind)
     }
 }
 
+static int pq_stat_phase(const nd_obis_t *ln)
+{
+    for (uint8_t phase = 0; phase < 3; phase++) {
+        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
+            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
+            return (int)phase;
+        }
+    }
+    return -1;
+}
+
 static int pq_stat_for(const nd_obis_t *ln, const nd_pq_state_t *pq,
                        int32_t *value, int8_t *scaler, uint8_t *unit,
                        int *has_unit)
@@ -410,6 +425,10 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return get_param(state, param, attribute_id, out);
     }
     if (state->pq != NULL) {
+        int pq_phase = pq_stat_phase(ln);
+        if (state->phases == 1 && pq_phase > 0) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
         int32_t value = 0;
         int8_t scaler = 0;
         uint8_t unit = 0;
@@ -437,6 +456,12 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     }
     int average_channel = average_channel_for(ln);
     if (average_channel >= 0) {
+        uint8_t average_phase = average_channel < 3
+            ? (uint8_t)(average_channel + 1)
+            : (uint8_t)(average_channel - 2);
+        if (state->phases == 1 && average_phase > 1) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
         if (attribute_id == 1) {
             return put_logical_name(out, ln);
         }
@@ -507,6 +532,9 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     nd_measure_quantity_t quantity;
     uint8_t phase;
     if (measurement_for(ln, &quantity, &phase) != 0) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (state->phases != 0 && phase > state->phases) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (attribute_id == 1) {
@@ -677,6 +705,10 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return param_reset(state, param);
     }
     if (state->pq != NULL) {
+        int pq_phase = pq_stat_phase(ln);
+        if (state->phases == 1 && pq_phase > 0) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
         int32_t value = 0;
         int8_t scaler = 0;
         uint8_t unit = 0;

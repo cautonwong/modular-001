@@ -85,6 +85,8 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `idis-pack3-plan.md` | 开发规划 |
 | `roadmap-next.md` | 当前实现与阶段 0 到 9 的对照、P0/P1/P2 路线图和退出条件 |
 | `roadmap-decisions.tsv` | 2026-11-13 roadmap 运行的决策记录 |
+| `profile-wear.md` | profile flash 写入放大和擦写寿命测量 |
+| `object-spot-check.md` | 20 个对象模型行与原始文本抽查 |
 
 ## 重新生成
 

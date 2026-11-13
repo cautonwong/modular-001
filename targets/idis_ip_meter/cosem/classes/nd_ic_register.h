@@ -17,6 +17,7 @@ typedef struct {
     nd_pq_state_t *pq;
     nd_power_failure_state_t *power;
     uint32_t measurement_period_3;
+    uint8_t phases; /* 0 = all configured phases, 1 = single-phase */
 } nd_idis_register_state_t;
 
 int nd_ic_pq_stat_matches(const nd_obis_t *ln);

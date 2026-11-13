@@ -367,6 +367,32 @@ static void test_parameter_reset_sets_zero(void)
     TEST_ASSERT_EQUAL_UINT16(0, ((uint16_t)buffer[1] << 8) | buffer[2]);
 }
 
+
+static void test_single_phase_rejects_l2_and_l3(void)
+{
+    nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
+    nd_idis_objects_t objects = {
+        .reg = {.measurement = &measurement, .phases = 1},
+    };
+    uint8_t buffer[8];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_VOLTAGE_L1, 1, NULL,
+                                            &out));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_VOLTAGE_L2, 1, NULL,
+                                            &out));
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
+                          nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                            &ND_OBIS_VOLTAGE_L3, 1, NULL,
+                                            &out));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -380,5 +406,6 @@ int main(void)
     RUN_TEST(test_register_logical_name_and_reset);
     RUN_TEST(test_parameter_reset_sets_zero);
     RUN_TEST(test_active_mask_selects_tariff);
+    RUN_TEST(test_single_phase_rejects_l2_and_l3);
     return UNITY_END();
 }

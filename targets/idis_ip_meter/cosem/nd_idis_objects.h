@@ -75,6 +75,8 @@ typedef struct {
     nd_pq_state_t pq;
     nd_script_state_t scripts;
     nd_idis_scheduler_state_t scheduler;
+    uint8_t access_enforced;
+    uint8_t remote_client;
 } nd_idis_objects_t;
 
 #endif

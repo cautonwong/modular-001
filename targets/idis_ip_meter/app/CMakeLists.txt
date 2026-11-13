@@ -5,6 +5,7 @@ set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(BOARD ${ROOT}/infra/boards/stategrid_single_phase)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
 
+set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
 set(APP_SOURCES main.c startup.c legacy_stubs.c board_ports.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
 file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
@@ -49,6 +50,7 @@ target_include_directories(idis PRIVATE
     ${SOC}/vendor/Lib_Driver/inc
     ${ROOT}/infra/third_party/arm/cmsis)
 
+target_compile_definitions(idis PRIVATE IDIS_PHASES=${IDIS_PHASES})
 target_compile_options(idis PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
     -ffunction-sections -fdata-sections -w -fpermissive)
