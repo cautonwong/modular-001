@@ -68,3 +68,7 @@ infra/third_party/freertos/FreeRTOS-KernelV11.3.3
 
 # Local Claude workspace settings
 CLAUDE.local.md
+
+# Python bytecode
+__pycache__/
+*.pyc
