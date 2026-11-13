@@ -1,0 +1,14 @@
+#ifndef ND_IDIS_APP_BOARD_PORTS_H
+#define ND_IDIS_APP_BOARD_PORTS_H
+
+#include "domain/common/store.h"
+#include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
+
+nd_store_t *board_store_port(void);
+void board_store_init(void);
+
+void board_measurement_init(void);
+int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
+                           uint8_t phase, nd_measurement_value_t *out);
+
+#endif
