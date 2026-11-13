@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that nd_idis_ids.h is internally consistent with docs/idis.
+"""Check that nd_idis_ids.h is internally consistent with the OBIS inventory.
 
 The header is hand-curated, so this gate catches three failure modes:
 duplicate constant names, OBIS tuples that are not in the IDIS inventory,
@@ -13,7 +13,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEADER = os.path.join(
     ROOT, "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h")
-INVENTORY = os.path.join(ROOT, "docs/idis/all_obis.csv")
+INVENTORY = os.path.join(ROOT, "tests/gen/all_obis.csv")
 TARGET = os.path.join(ROOT, "targets/idis_ip_meter")
 
 # Computed values and document wildcards that are not concrete inventory rows.
