@@ -61,7 +61,6 @@ REQUIRED_SYMBOLS = [
     "board_rtc_init",
     "board_key_event_take",
     "uart_chl_initialize",
-    "ndv_timer_init",
     "ndv_timer_tick",
     "mcu_clear_watchdog",
 ]
@@ -128,6 +127,8 @@ def main():
     table = symbol_table(rows)
 
     missing = [name for name in REQUIRED_SYMBOLS if name not in table]
+    if "ndv_timer_init" not in table and "ndv_timer_reset" not in table:
+        missing.append("ndv_timer_init/ndv_timer_reset")
     missing += [name for name in IRQ_HANDLERS if name not in table]
     if missing:
         print("missing wired symbols: " + ", ".join(missing))

@@ -569,8 +569,8 @@ int main(void)
 {
     mcu_init(NULL);
     /* FreeRTOS owns SysTick and enables interrupts when the scheduler
-     * starts; do not arm the bare-metal tick first. */
-    ndv_timer_init();
+     * starts; reset the legacy timer list without arming the bare-metal tick. */
+    ndv_timer_reset();
     mcu_clear_watchdog();
 
     nd_board_relay_led_set(1);
