@@ -102,3 +102,5 @@
 - 2026-11-13：矩阵 122 行全部收敛到 A 或 X（A=68，X=54），`--strict` 通过；X 行都在第 2 节和明细里写明不可测的产品路径或孪生缝隙。
 - 2026-11-13：验收偶发 `firmware_sim exited 2` 的根因是 0x40000000 外设窗口与地址随机化后的 brk 堆重叠。链接器在 `0x40000000` 预留 1 MiB 的 `.sim_periph` 段，`sim_peripheral_map` 直接使用该段；连续 30 次 acceptance ctest 不再复现。
 - 2026-11-13：修复 `get_4_Parameter.c` 在无 698 上下文时解引用 `p_ctx->CA` 的空指针，并在仿真器实现 `write_mcu_rtc` 的 BCD 写入。ACC-RTC-003/004 与 ACC-EVT-007 转为 A；RTC-005 仍缺冻结回退的外部断言。
+- 2026-11-13：仿真器增加 `chip ok|fault` 与 `adc temperature|battery` 激励。计量芯片故障事件（ACC-MET-007、ACC-EVT-016）和温度/电池读数（ACC-MET-012）转为 A。芯片默认按故障态启动以保持既有电气量用例的早退路径，用例先 `chip ok` 再触发故障。
+- 2026-11-13：`IOStateCheck` 按模拟秒推进继电器反馈计数，ACC-LC-005 的误动事件转为 A；计数比真实 10 ms ISR 慢 100 倍，已在代码里标注 shortcut。

@@ -167,3 +167,27 @@ def clock_fault_after_backward_jump(ctx):
     assert protocol.parse_get_response(apdus[4]).data.hex() == "120001"
     ended = protocol.parse_get_response(apdus[5]).data
     assert ended.count(b"\x1c") == 2, ended.hex()
+
+
+@case(
+    "ACC-EVT-016",
+    "a missing metering chip raises the chip-fault event after its debounce "
+    "and the event carries a start timestamp",
+    ("events", "metering", "fault"),
+)
+def metering_chip_event(ctx):
+    run = ctx.run(
+        cycles=304,
+        scenario=(
+            "at 1 chip ok\n"
+            "at 2 chip fault\n"
+            f"at 300 uart 0 {_get(1, 0x302F0400).hex()}\n"
+            f"at 301 uart 0 {_get(2, 0x302F0A00).hex()}\n"
+        ),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    apdus = _apdus(run)
+    assert len(apdus) == 2, [apdu.hex() for apdu in apdus]
+    assert protocol.parse_get_response(apdus[0]).data.hex() == "120001"
+    value = protocol.parse_get_response(apdus[1]).data
+    assert value.count(b"\x1c") == 1, value.hex()

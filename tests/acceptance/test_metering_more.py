@@ -242,3 +242,47 @@ def invalid_fee_count_rejected(ctx):
     assert protocol.parse_set_response(apdus[0]) == (1, 19)
     assert protocol.parse_set_response(apdus[1]) == (2, 0)
     assert protocol.parse_get_response(apdus[2]).values()[0].value == (1, 1, 1, 2, 0)
+
+
+@case(
+    "ACC-MET-007",
+    "a missing metering chip raises the metering-chip fault event after its "
+    "debounce and the event carries a timestamp",
+    ("metering", "fault", "event"),
+)
+def metering_chip_fault_event(ctx):
+    scenario = (
+        "at 1 chip ok\n"
+        "at 2 chip fault\n"
+        f"at 300 uart 0 {_get(1, 0x302F0400).hex()}\n"
+        f"at 301 uart 0 {_get(2, 0x302F0A00).hex()}\n"
+    )
+    run = ctx.run(cycles=304, scenario=scenario)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+
+    values = _get_values(run)
+    assert len(values) == 2, [value.value for value in values]
+    assert values[0].value == 1, values[0].value
+    assert b"\x1c" in values[1].payload or values[1].children, values[1]
+
+
+@case(
+    "ACC-MET-012",
+    "injected temperature and battery ADC values are readable over 698 with "
+    "their documented scaling",
+    ("metering", "adc", "temperature"),
+)
+def temperature_and_battery(ctx):
+    scenario = (
+        "at 1 chip ok\n"
+        "at 2 adc temperature 2500\n"
+        "at 3 adc battery 33000\n"
+        f"at 5 uart 0 {_get(1, 0x20100200).hex()}\n"
+        f"at 6 uart 0 {_get(2, 0x20110200).hex()}\n"
+    )
+    run = ctx.run(cycles=8, scenario=scenario)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    values = _get_values(run)
+    assert [value.value for value in values] == [25, 330], [
+        value.value for value in values
+    ]

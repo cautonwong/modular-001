@@ -1,4 +1,5 @@
 #include "sim.h"
+#include "targets/stategrid_meter/board/relay_config.h"
 
 #include <stdint.h>
 
@@ -54,14 +55,23 @@ uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isr, uint8_t irq)
     return 0;
 }
 void cm0_systick_init(uint8_t cmd) { (void)cmd; }
-uint8_t mcu_adc_start_once(uint8_t chl_type) { (void)chl_type; return 0; }
+static int32_t sim_adc_values[256];
+static uint8_t sim_adc_valid[256];
+
+void sim_meter_set_adc(uint8_t channel, int32_t value)
+{
+    sim_adc_values[channel] = value;
+    sim_adc_valid[channel] = 1;
+}
+
+uint8_t mcu_adc_start_once(uint8_t chl_type) { (void)chl_type; return 1; }
 uint32_t read_mcu_adc_measure_value(uint8_t chl_type, int32_t *adc_measure)
 {
-    (void)chl_type;
-    if (adc_measure != NULL) {
-        *adc_measure = 0;
+    if (adc_measure == NULL || !sim_adc_valid[chl_type]) {
+        return 0;
     }
-    return 0;
+    *adc_measure = sim_adc_values[chl_type];
+    return 1;
 }
 void opreate_second_pluse(uint8_t mode) { (void)mode; }
 void cpu_io_lowpower_cfg_chk(struct instance_t *instance) { (void)instance; }
@@ -140,10 +150,25 @@ void communication_chlx_init(struct fifo_t *txfifo, struct fifo_t *rxfifo,
     (void)instance;
     sim_uart_bind(chl_type, txfifo, rxfifo);
 }
+extern uint16_t relay_off_chk, relay_on_chk;
+
 void IOStateCheck(struct instance_t *instance, struct pipeline_t *pipeline)
 {
     (void)instance;
     (void)pipeline;
+    /* shortcut: advance one ISR tick per simulated second; Relay_Ck_Time is
+     * counted 100x slower than the 10 ms SysTick, upgrade if timing matters. */
+    if (sim_scenario_relay_is_off()) {
+        if (relay_off_chk < Relay_Ck_Time) {
+            relay_off_chk++;
+        }
+        relay_on_chk = 0;
+    } else {
+        if (relay_on_chk < Relay_Ck_Time) {
+            relay_on_chk++;
+        }
+        relay_off_chk = 0;
+    }
 }
 void rs485_init(struct instance_t *instance, struct pipeline_t *pipeline)
 {

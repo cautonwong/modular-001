@@ -110,14 +110,24 @@ static int sim_rn8209_control(struct instance_t *instance,
     return 1;
 }
 
+static int sim_meter_chip_fault = 1;
+
+void sim_meter_set_chip_fault(int fault)
+{
+    sim_meter_chip_fault = fault;
+}
+
 static int sim_rn8209_read(struct instance_t *instance,
                            const struct dev_info_t *dev, uint32_t addr,
                            uint16_t len, void *src)
 {
     (void)instance;
     (void)dev;
-    (void)addr;
     memset(src, 0, len);
+    if (addr == 0x7F && len >= 3 && !sim_meter_chip_fault) {
+        uint32_t id = 0x00820900;
+        memcpy(src, &id, 3);
+    }
     return len;
 }
 

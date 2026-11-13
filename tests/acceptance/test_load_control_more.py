@@ -300,28 +300,27 @@ def alarm_does_not_gate_close(ctx):
 
 
 @case(
-    "ACC-LC-005-BLOCKED",
-    "the relay_feedback scenario input does not reach the feedback detector: "
-    "relay_feedback on and off produce the same 0xF2050200 relay structure and "
-    "no relay action, because Isr_handle_regsit/IOStateCheck never advance "
-    "relay_off_chk/relay_on_chk",
+    "ACC-LC-005",
+    "with the relay commanded off but feedback still closed and current "
+    "flowing, the misoperation event starts and carries its timestamp",
     ("load-control", "feedback", "relay"),
 )
-def relay_feedback_is_not_observed(ctx):
-    def read(feedback: str) -> bytes:
-        scenario = (
-            f"at 0 relay_feedback {feedback}\n"
-            "at 0 meter voltage 220\n"
-            "at 0 meter current 5\n"
-            f"at 4 uart 0 {_get(1, 0xF2050200)}\n"
-        )
-        run = ctx.run(cycles=8, scenario=scenario)
-        assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
-        responses = _responses(run)
-        assert len(responses) == 1 and responses[0][0] == "get"
-        return responses[0][1].data
+def relay_feedback_misoperation(ctx):
+    scenario = (
+        "at 0 relay_feedback on\n"
+        "at 0 meter voltage 220\n"
+        "at 0 meter current 5\n"
+        f"at 2 uart 0 {_timed_action(1, 0x8000, 0x81, TRIP)}\n"
+        f"at 8 uart 0 {_get(2, 0x302B0400)}\n"
+        f"at 9 uart 0 {_get(3, 0x302B0A00)}\n"
+    )
+    run = ctx.run(cycles=12, scenario=scenario)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
 
-    on = read("on")
-    off = read("off")
-    assert on == off, (on.hex(), off.hex())
-    assert on == b"\x01\x01\x02\x04\x0a\x05RELAY\x16\x00\x16\xff\x16\x00", on.hex()
+    responses = _responses(run)
+    assert [kind for kind, _ in responses] == ["action", "get", "get"], [
+        kind for kind, _ in responses
+    ]
+    assert responses[1][1].data.hex() == "120001"
+    value = responses[2][1].data
+    assert value.count(b"\x1c") == 1, value.hex()

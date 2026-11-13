@@ -27,6 +27,8 @@ typedef struct {
 extern sim_config_t g_sim;
 
 int sim_devices_init(void);
+void sim_meter_set_chip_fault(int fault);
+void sim_meter_set_adc(uint8_t channel, int32_t value);
 void sim_devices_close(void);
 
 int sim_scenario_load(const char *path);

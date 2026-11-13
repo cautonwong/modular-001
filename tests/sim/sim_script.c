@@ -9,6 +9,7 @@
 #include "domain/common/status.h"
 #include "kernel/legacy_control_block.h"
 #include "nidavellir.h"
+#include "targets/stategrid_meter/board/meter_config.h"
 #include "targets/stategrid_meter/board/uart_driver.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
@@ -29,6 +30,8 @@ enum sim_scenario_kind {
     SIM_SCENARIO_METER,
     SIM_SCENARIO_TIME,
     SIM_SCENARIO_ENERGY_CLEAR,
+    SIM_SCENARIO_CHIP,
+    SIM_SCENARIO_ADC,
 };
 
 enum sim_meter_field {
@@ -301,6 +304,44 @@ int sim_scenario_load(const char *path)
                 fclose(file);
                 return scenario_error(path, line_number, "key expects press|release");
             }
+        } else if (strcmp(token, "chip") == 0) {
+            event->kind = SIM_SCENARIO_CHIP;
+            token = next_token(&cursor);
+            if (token == NULL) {
+                fclose(file);
+                return scenario_error(path, line_number, "chip expects ok|fault");
+            }
+            if (strcmp(token, "ok") == 0) {
+                event->value = 0;
+            } else if (strcmp(token, "fault") == 0) {
+                event->value = 1;
+            } else {
+                fclose(file);
+                return scenario_error(path, line_number, "chip expects ok|fault");
+            }
+        } else if (strcmp(token, "adc") == 0) {
+            event->kind = SIM_SCENARIO_ADC;
+            token = next_token(&cursor);
+            if (token == NULL) {
+                fclose(file);
+                return scenario_error(path, line_number, "adc expects temperature|battery");
+            }
+            if (strcmp(token, "temperature") == 0) {
+                event->channel = ND_ADC_CHANNEL_TEMPERATURE;
+            } else if (strcmp(token, "battery") == 0) {
+                event->channel = ND_ADC_CHANNEL_BATTERY;
+            } else {
+                fclose(file);
+                return scenario_error(path, line_number, "adc expects temperature|battery");
+            }
+            token = next_token(&cursor);
+            long adc_value;
+            if ((token == NULL) || (parse_long_token(token, -1000000, 1000000,
+                                                     &adc_value) != 0)) {
+                fclose(file);
+                return scenario_error(path, line_number, "adc expects an integer");
+            }
+            event->meter[0] = (int32_t)adc_value;
         } else if (strcmp(token, "pulse") == 0) {
             long count;
 
@@ -557,6 +598,19 @@ void sim_scenario_apply(struct instance_t *instance, unsigned cycle)
             Energy_clr(instance);
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] energy clear");
+            }
+            break;
+        case SIM_SCENARIO_CHIP:
+            sim_meter_set_chip_fault(event->value);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] chip %s", event->value ? "fault" : "ok");
+            }
+            break;
+        case SIM_SCENARIO_ADC:
+            sim_meter_set_adc(event->channel, event->meter[0]);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] adc channel=%u value=%ld",
+                                 event->channel, (long)event->meter[0]);
             }
             break;
         case SIM_SCENARIO_METER:
