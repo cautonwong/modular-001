@@ -144,3 +144,7 @@ endforeach()
 add_test(NAME acceptance_power_loss
          COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/power_loss.sh
                  $<TARGET_FILE:idis_host_runner>)
+
+add_test(NAME acceptance_billing_default
+         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/billing_default.sh
+                 $<TARGET_FILE:idis_host_runner>)

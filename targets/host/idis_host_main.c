@@ -65,15 +65,25 @@ static int host_clock_write(void *ctx, const nd_dlms_datetime_t *now)
 
 static void host_clock_tick(host_idis_clock_t *clock)
 {
-    if (++clock->now.second < 60) {
+    nd_datetime_t time = {
+        .second = clock->now.second,
+        .minute = clock->now.minute,
+        .hour = clock->now.hour,
+        .day = clock->now.day,
+        .month = clock->now.month,
+        .year = clock->now.year,
+    };
+    if (nd_calendar_add_seconds(&time, 1, &time) != 0) {
         return;
     }
-    clock->now.second = 0;
-    if (++clock->now.minute < 60) {
-        return;
-    }
-    clock->now.minute = 0;
-    clock->now.hour = (uint8_t)((clock->now.hour + 1) % 24);
+    clock->now.second = time.second;
+    clock->now.minute = time.minute;
+    clock->now.hour = time.hour;
+    clock->now.day = time.day;
+    clock->now.month = time.month;
+    clock->now.year = time.year;
+    uint8_t weekday = nd_calendar_weekday(time.day, time.month, time.year);
+    clock->now.day_of_week = weekday == 0 ? 7 : weekday;
 }
 
 static nd_clock_value_t host_clock_value(const host_idis_clock_t *clock)
@@ -286,11 +296,12 @@ static int parse_obis(const char *text, nd_obis_t *ln)
 
 static void usage(const char *name)
 {
-    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save]\n", name);
+    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save] [--start-time YYYY-MM-DDTHH:MM:SS]\n", name);
     printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
     printf("  --seconds N         run N one-second ticks (default 60)\n");
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
     printf("  --no-final-save     leave without the end-of-run state save (power-loss test)\n");
+    printf("  --start-time TIME   start the simulated clock at TIME\n");
 }
 
 static const char *obis_text(const nd_obis_t *ln, char *buffer,
@@ -459,12 +470,50 @@ static size_t build_method_param(uint8_t kind, uint8_t *buffer,
     }
 }
 
+
+static int parse_start_time(const char *text, nd_dlms_datetime_t *out)
+{
+    unsigned year = 0;
+    unsigned month = 0;
+    unsigned day = 0;
+    unsigned hour = 0;
+    unsigned minute = 0;
+    unsigned second = 0;
+    if (sscanf(text, "%u-%u-%uT%u:%u:%u", &year, &month, &day, &hour, &minute,
+               &second) != 6) {
+        return -1;
+    }
+    nd_datetime_t value = {
+        .year = (uint16_t)year,
+        .month = (uint8_t)month,
+        .day = (uint8_t)day,
+        .hour = (uint8_t)hour,
+        .minute = (uint8_t)minute,
+        .second = (uint8_t)second,
+    };
+    if (!nd_calendar_date_valid(&value) || !nd_calendar_time_valid(&value)) {
+        return -1;
+    }
+    *out = (nd_dlms_datetime_t){
+        .year = value.year,
+        .month = value.month,
+        .day = value.day,
+        .hour = value.hour,
+        .minute = value.minute,
+        .second = value.second,
+        .day_of_week = nd_calendar_weekday(value.day, value.month, value.year),
+    };
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *backup_dir = NULL;
     unsigned seconds = 60;
     int audit = 0;
     int final_save = 1;
+    nd_dlms_datetime_t start_time = {0};
+    int have_start_time = 0;
     for (int index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--backup-files") == 0 && index + 1 < argc) {
             backup_dir = argv[++index];
@@ -474,6 +523,13 @@ int main(int argc, char **argv)
             audit = 1;
         } else if (strcmp(argv[index], "--no-final-save") == 0) {
             final_save = 0;
+        } else if (strcmp(argv[index], "--start-time") == 0
+                   && index + 1 < argc) {
+            if (parse_start_time(argv[++index], &start_time) != 0) {
+                usage(argv[0]);
+                return 2;
+            }
+            have_start_time = 1;
         } else if (strcmp(argv[index], "--help") == 0) {
             usage(argv[0]);
             return 0;
@@ -505,6 +561,9 @@ int main(int argc, char **argv)
         .now = {.year = 2026, .month = 11, .day = 11, .hour = 0, .minute = 0,
                 .second = 0},
     };
+    if (have_start_time) {
+        clock_state.now = start_time;
+    }
     nd_clock_port_t clock_port = {
         .ctx = &clock_state,
         .read = host_clock_read,
@@ -1056,8 +1115,8 @@ int main(int argc, char **argv)
     }
 
     printf("profiles=%u billing=%u lp1=%u lp2=%u pq=%u event_log=%u "
-           "event=%u counter=%" PRIu32 " alarm=0x%08" PRIX32
-           " scripts=%" PRIu32 "\n",
+           "event=%u counter=%" PRIu32 " ec2=%" PRIu32
+           " alarm=0x%08" PRIX32 " scripts=%" PRIu32 "\n",
            objects.profiles.count,
            nd_profile_store_entries(&objects.profiles.items[0].store),
            nd_profile_store_entries(&objects.profiles.items[1].store),
@@ -1065,7 +1124,7 @@ int main(int argc, char **argv)
            nd_profile_store_entries(&objects.profiles.items[3].store),
            nd_profile_store_entries(&objects.profiles.items[4].store),
            objects.event.latest_event_code, objects.event.counters[0],
-           nd_alarm_bits(&objects.event.alarm, 0),
+           objects.event.counters[1], nd_alarm_bits(&objects.event.alarm, 0),
            objects.scheduler.executed);
     printf("max_demand=%u,%u,%u,%u rate2=%u\n",
            objects.max_demand[0].value, objects.max_demand[5].value,

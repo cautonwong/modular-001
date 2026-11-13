@@ -68,7 +68,7 @@
 | DLMS APDU spike | `nd_dlms_assoc.c`、`nd_dlms_apdu.c` | 关联状态机、AARQ/AARE 标准向量、重放 |
 | Alarm spike | `nd_alarm_state.c`、`nd_idis_event_map.c` | 52 位/57 事件码、filter、clear |
 | Measurement spike | `nd_ic_register.c` | 104/105 相电压/电流、功率、PF、频率 |
-| 验证底座 | `tools/check-idis-prep.sh` | 93/93 测试（含掉电重启 acceptance），30 manifest，层规则，domain 契约检查，host 和 104 固件同时构建 |
+| 验证底座 | `tools/check-idis-prep.sh` | 94/94 测试（含掉电重启和 billing 默认 acceptance），30 manifest，层规则，domain 契约检查，host 和 104 固件同时构建 |
 | 产品线隔离 | `monorepo-isolation.md` | 组件边界、semver、BOM、发布门禁、D16 |
 | Host 备份 | `infra/memory/file_store.c`、`targets/host/host_main.c` | `--backup-files DIR` 持久化 EEPROM/flash，重启读回 |
 | Domain 逻辑 | `energy_set.c`、`demand_history.c`、`measurement_average.c`、`event_log.c`、`event_desc.c`、`profile_status.c`、`activity_calendar.c`、`disconnect.c`、`clock.c`、`pq.c` | 电能/需量/平均/事件映射/状态/日历/拉闸/时钟/PQ |
