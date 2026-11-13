@@ -14,7 +14,7 @@
 
 1. `./tools/check-idis-prep.sh <host-build> <fw-build>` 退出 0，host 测试和固件同时构建。
 2. `idis_host_runner --audit` 的失败只来自 4 个非法 OBIS，没有其他失败；方法失败只来自 4 个非法 OBIS 和 3 个 crypto 方法。
-3. `check_idis_firmware.py` 通过，固件 RAM 不超过 64 KiB，ROM 不超过 512 KiB。
+3. `check_idis_firmware.py` 通过，固件 RAM 不超过 64 KiB，ROM 不超过 100 KiB。
 4. 本文件每个阶段都有状态、证据和下一步，不出现没有证据的“done”。
 5. `preparation-tracker.md`、`design-readiness.md`、`resource-budget.md` 的数字与当前构建一致。
 
