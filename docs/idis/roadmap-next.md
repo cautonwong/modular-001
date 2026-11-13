@@ -20,7 +20,7 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 96524 B，`text=97229 rodata=192 data=40 bss=32753`，含 8 KiB 栈共 40985 B RAM，ROM 97461 B。
+- 固件：`idis.bin` 96940 B，`text=97633 rodata=192 data=40 bss=32761`，含 8 KiB 栈共 40993 B RAM，ROM 97865 B。
 - Host：93 个 ctest 全绿（92 个单元测试 + 1 个掉电重启 acceptance）。
 - 固件符号检查：50 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
@@ -71,6 +71,7 @@
 | P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 阻塞 | 本地文档只有 COSEM 单位表，没有 EN 13757-3 VIF/VIFE 码表 |
 | P1.9 | `nd_idis_ids.h` 校验器，补 20 个对象的 PDF 抽查 | 完成 | `check_idis_ids.py`、`object-spot-check.md` |
 | P1.10 | 主循环 WFI、掉电关键状态先于 profile metadata、掉电重启 acceptance | 完成 | `tests/acceptance/power_loss.sh`，跳过最终保存后 PQ/profile 记录仍可恢复 |
+| P1.11 | 主继电器反馈监督、拉闸事件、billing 默认调度、无效时钟默认 tariff、EC-2 | 完成 | 反馈 2 s 后事件 68；60..64/69 写事件；billing 默认每月 1 日 00:00；时钟无效执行 tariff 脚本 1 |
 
 SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到服务的粗粒度映射。`remote_client` 由未来的传输层设置，当前固件默认本地。
 
@@ -118,9 +119,9 @@ P0.1 到 P0.6 全部完成，并且第 2 节的 5 条谓词全部满足。
 | 存储寿命 | 记录合并写、metadata 每 128 次一写、每 32 slot 批量擦除；PQ 写满后约 0.074 次擦除/capture，约 943 天 | slot 0 扇区批量擦除、寿命目标 | 软件 |
 | 掉电和电源 | 有心跳、看门狗和 power failure 计数 | 掉电前保存顺序、RTC 备份、欠压复位原因、电池/超级电容策略 | 软件加硬件 |
 | 设备身份 | LDN 和 Device ID 固定为 `HXE1040000000001` / `00000001` | 每台表唯一序列号、工装写入、CTI、厂商码注册 | 产品加工装 |
-| 继电器和负载控制 | 主继电器已跟随 class 70；load control 1/2 只有状态 | 第二路继电器、M-Bus 阀控、反馈校验、继电器寿命 | 硬件加软件 |
-| 时钟和计费 | RTC 已接，时钟可读写 | 时区/DST、RTC 精度、计费周期触发、billing profile 自动 capture | 软件加产品配置 |
-| 事件和 push 触发 | 事件对象、日志、push 状态机存在 | 事件 26..29 触发、AR→AD→Monitor→Push、默认调度和默认日历 | 软件加协议 |
+| 继电器和负载控制 | 主继电器反馈 2 s 校验、拉闸事件 60..64/68/69 已接；load control 1/2 只有状态 | 第二路继电器、M-Bus 阀控、继电器寿命计数 | 硬件加软件 |
+| 时钟和计费 | RTC 已接，DST 计算已有；billing 默认每月 1 日 00:00 由 single action 触发，EC-2 计数；时钟无效按 IDIS 执行 tariff 脚本 1 | RTC 精度、时区产品配置、异步 billing 事件 | 软件加产品配置 |
+| 事件和 push 触发 | 事件对象、日志、拉闸事件、默认 billing 调度存在 | 事件 26..29 触发、AR→AD→Monitor→Push、默认日历 | 软件加协议 |
 | 测试和验收 | host 单测、固件构建、host audit、掉电重启 acceptance | test-platform 扩展、HIL、计量误差台、EMC、IDIS 一致性套件 | 测试加认证 |
 | 产品变体 | 只有 104 单相 | 105 三相、Ethernet、G3、GPRS、M-Bus wired/wireless | 硬件加标准 |
 

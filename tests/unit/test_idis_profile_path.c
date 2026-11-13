@@ -90,6 +90,7 @@ static void test_profile_action_capture_and_get(void)
                                                &ND_OBIS_BILLING_PROFILE, 2,
                                                NULL, NULL));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profiles.items[0].store));
+    TEST_ASSERT_EQUAL_UINT32(1, objects.event.counters[1]);
 
     uint8_t buffer[64] = {0};
     nd_axdr_writer_t out;

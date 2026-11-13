@@ -2,6 +2,7 @@
 
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event.h"
 
 #define ND_IDIS_DISCONNECT_MAGIC 0x44495331u
 
@@ -38,6 +39,43 @@ static void read_now(nd_idis_objects_t *objects, nd_datetime_t *now)
             now->second = value.second;
         }
     }
+}
+
+
+static uint16_t trigger_event_code(nd_disconnect_trigger_t trigger)
+{
+    switch (trigger) {
+    case ND_DISCONNECT_REMOTE_DISCONNECT:
+        return 62;
+    case ND_DISCONNECT_REMOTE_RECONNECT:
+        return 63;
+    case ND_DISCONNECT_MANUAL_DISCONNECT:
+        return 60;
+    case ND_DISCONNECT_MANUAL_RECONNECT:
+        return 61;
+    case ND_DISCONNECT_LOCAL_DISCONNECT:
+        return 64;
+    case ND_DISCONNECT_LOCAL_RECONNECT:
+        return 69;
+    default:
+        return 0;
+    }
+}
+
+static int request_and_log(nd_idis_objects_t *objects,
+                           nd_disconnect_snapshot_t *snapshot,
+                           nd_disconnect_trigger_t trigger,
+                           const nd_datetime_t *now)
+{
+    if (nd_disconnect_request(snapshot, trigger, now) != 0) {
+        return -1;
+    }
+    uint16_t code = trigger_event_code(trigger);
+    if (code != 0) {
+        (void)nd_idis_event_raise_kind(&objects->event, ND_EVENT_DISCONNECT,
+                                       code, 0, 1, 0, 0);
+    }
+    return 0;
 }
 
 static nd_disconnect_snapshot_t *snapshot_for(nd_idis_objects_t *objects,
@@ -142,7 +180,7 @@ int nd_ic_disconnect_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         }
         nd_datetime_t now;
         read_now(objects, &now);
-        return nd_disconnect_request(snapshot, trigger, &now) == 0
+        return request_and_log(objects, snapshot, trigger, &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -164,14 +202,14 @@ int nd_ic_disconnect_action(void *ctx, uint8_t client_sap,
     nd_datetime_t now;
     read_now(objects, &now);
     if (method_id == 1) {
-        return nd_disconnect_request(snapshot, ND_DISCONNECT_REMOTE_DISCONNECT,
-                                     &now) == 0
+        return request_and_log(objects, snapshot,
+                               ND_DISCONNECT_REMOTE_DISCONNECT, &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     if (method_id == 2) {
-        return nd_disconnect_request(snapshot, ND_DISCONNECT_REMOTE_RECONNECT,
-                                     &now) == 0
+        return request_and_log(objects, snapshot,
+                               ND_DISCONNECT_REMOTE_RECONNECT, &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }

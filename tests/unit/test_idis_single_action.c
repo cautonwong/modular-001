@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "infra/memory/byte_store.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_profile.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -151,10 +152,82 @@ static void test_single_action_persists(void)
                                 &ND_OBIS_SINGLE_ACTION_BILLING));
 }
 
+
+static void test_default_billing_schedule(void)
+{
+    nd_idis_single_action_apply_defaults(&objects.single_action);
+    const nd_single_action_state_t *state = &objects.single_action.items[0];
+    TEST_ASSERT_EQUAL_UINT8(1, state->selector);
+    TEST_ASSERT_EQUAL_UINT8(1, state->time_count);
+    TEST_ASSERT_EQUAL_UINT8(0, state->times[0].time[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, state->times[0].time[1]);
+    TEST_ASSERT_EQUAL_UINT8(0, state->times[0].time[2]);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, state->times[0].date[0]);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, state->times[0].date[1]);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, state->times[0].date[2]);
+    TEST_ASSERT_EQUAL_UINT8(1, state->times[0].date[3]);
+    TEST_ASSERT_EQUAL_UINT8(0, state->script_ln[0]);
+    TEST_ASSERT_EQUAL_UINT8(10, state->script_ln[2]);
+    TEST_ASSERT_EQUAL_UINT8(1, state->script_ln[4]);
+
+    set_executed_script(2);
+    set_time(10, 7, 31);
+    nd_idis_single_action_apply_defaults(&objects.single_action);
+    TEST_ASSERT_EQUAL_UINT16(2, state->selector);
+    TEST_ASSERT_EQUAL_UINT8(10, state->times[0].time[0]);
+}
+
+
+static int fake_clock(void *ctx, nd_dlms_datetime_t *now)
+{
+    (void)ctx;
+    *now = (nd_dlms_datetime_t){.year = 2026, .month = 1, .day = 1};
+    return 0;
+}
+
+static void test_default_billing_schedule_captures(void)
+{
+    static uint8_t memory[1024];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_clock_port_t clock = {.ctx = NULL, .read = fake_clock};
+    objects.clock.port = &clock;
+    nd_idis_profile_config_t config = {
+        .ln = ND_OBIS_BILLING_PROFILE,
+        .store = nd_byte_store_port(&store),
+        .base_offset = 0,
+        .capacity = 4,
+        .slot_size = 128,
+        .clock = &clock,
+        .capture_count = 1,
+        .capture_period = 0,
+    };
+    config.captures[0] = (nd_capture_object_t){
+        ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0};
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_idis_profiles_init(&objects.profiles, &config, 1));
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_single_action_apply_defaults(&objects.single_action);
+
+    nd_datetime_t now = {.year = 2026, .month = 1, .day = 1,
+                         .hour = 0, .minute = 0, .second = 0};
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_single_action_on_second(
+                                 &objects.single_action, &port,
+                                 &objects.scripts, 1, &now));
+    TEST_ASSERT_EQUAL_UINT16(
+        1, nd_profile_store_entries(&objects.profiles.items[0].store));
+    TEST_ASSERT_EQUAL_UINT32(1, objects.event.counters[1]);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_single_action_on_second(
+                                 &objects.single_action, &port,
+                                 &objects.scripts, 1, &now));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_defaults_and_set_round_trip);
+    RUN_TEST(test_default_billing_schedule);
+    RUN_TEST(test_default_billing_schedule_captures);
     RUN_TEST(test_tick_executes_script_once);
     RUN_TEST(test_single_action_persists);
     return UNITY_END();

@@ -697,6 +697,7 @@ int main(int argc, char **argv)
     (void)nd_idis_single_action_load(&objects.single_action,
                                      nd_file_store_port(&eeprom),
                                      EEPROM_SINGLE_ACTION);
+    nd_idis_single_action_apply_defaults(&objects.single_action);
     (void)nd_idis_monitor_load(&objects.monitors, nd_file_store_port(&eeprom),
                                EEPROM_MONITOR);
     (void)nd_idis_limiter_load(&objects.limiter, nd_file_store_port(&eeprom),

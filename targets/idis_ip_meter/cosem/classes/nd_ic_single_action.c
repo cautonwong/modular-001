@@ -38,6 +38,43 @@ void nd_idis_single_action_init(nd_single_action_t *state)
     }
 }
 
+
+static nd_single_action_state_t *state_for(nd_single_action_t *state,
+                                           const nd_obis_t *ln);
+
+void nd_idis_single_action_apply_defaults(nd_single_action_t *state)
+{
+    if (state == NULL) {
+        return;
+    }
+    nd_single_action_state_t *billing = state_for(state,
+                                                  &ND_OBIS_SINGLE_ACTION_BILLING);
+    if (billing == NULL) {
+        return;
+    }
+    int configured = billing->time_count != 0;
+    for (uint8_t index = 0; index < sizeof(billing->script_ln); index++) {
+        if (billing->script_ln[index] != 0) {
+            configured = 1;
+            break;
+        }
+    }
+    if (configured) {
+        return;
+    }
+    static const uint8_t script[6] = {0, 0, 10, 0, 1, 255};
+    memcpy(billing->script_ln, script, sizeof(script));
+    billing->selector = 1;
+    billing->type = 1;
+    billing->time_count = 1;
+    billing->times[0] = (nd_single_action_time_t){
+        .time = {0, 0, 0, 0},
+        .time_len = 4,
+        .date = {0xFF, 0xFF, 0xFF, 0x01, 0xFF},
+        .date_len = 5,
+    };
+}
+
 static nd_single_action_state_t *state_for(nd_single_action_t *state,
                                            const nd_obis_t *ln)
 {

@@ -80,6 +80,8 @@ static int cover_open;
 static int key_down;
 static int backlight;
 static int relay_connected = -1;
+static int relay_feedback_pending;
+static unsigned relay_feedback_seconds;
 
 void SysTick_Handler(void)
 {
@@ -106,6 +108,7 @@ static int clock_read(void *ctx, nd_dlms_datetime_t *now)
                 .hour = (uint8_t)rtc_instance.time.tm_hour,
                 .minute = (uint8_t)rtc_instance.time.tm_min,
                 .second = (uint8_t)rtc_instance.time.tm_sec,
+                .status = 0,
             };
             return 0;
         }
@@ -118,6 +121,7 @@ static int clock_read(void *ctx, nd_dlms_datetime_t *now)
         .hour = (uint8_t)(seconds / 3600u),
         .minute = (uint8_t)((seconds / 60u) % 60u),
         .second = (uint8_t)(seconds % 60u),
+        .status = 0x01, /* DLMS clock status: invalid value */
     };
     return 0;
 }
@@ -386,6 +390,14 @@ static void init_objects(void)
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
     load_persisted();
+    nd_idis_single_action_apply_defaults(&objects.single_action);
+    nd_dlms_datetime_t boot_clock;
+    if (clock_read(NULL, &boot_clock) != 0
+        || (boot_clock.status & 0x01) != 0) {
+        /* IDIS default tariff: script 1 when the clock is invalid. */
+        (void)nd_idis_script_execute(&objects.scripts, &port, 1,
+                                     &ND_OBIS_SCRIPT_TARIFF, 1);
+    }
     if (!profiles_ok) {
         (void)nd_idis_event_raise(&objects.event, 12);
     }
@@ -527,6 +539,18 @@ static void on_second(uint32_t seconds)
     if (connected != relay_connected) {
         board_relay_apply(connected);
         relay_connected = connected;
+        relay_feedback_pending = 1;
+        relay_feedback_seconds = 0;
+    }
+    if (relay_feedback_pending) {
+        relay_feedback_seconds++;
+        if (relay_feedback_seconds >= 2u) {
+            int actual = nd_board_relay_is_off() ? 0 : 1;
+            if (actual != relay_connected) {
+                (void)nd_idis_event_raise(&objects.event, 68);
+            }
+            relay_feedback_pending = 0;
+        }
     }
 
     poll_gpio();

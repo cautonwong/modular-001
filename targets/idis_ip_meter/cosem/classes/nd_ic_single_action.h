@@ -40,6 +40,10 @@ typedef struct {
 
 void nd_idis_single_action_init(nd_single_action_t *state);
 
+/* Installs the product default: capture billing on day 1 at 00:00:00 when
+ * the billing single-action schedule has no script or execution time. */
+void nd_idis_single_action_apply_defaults(nd_single_action_t *state);
+
 int nd_ic_single_action_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                             uint8_t attribute_id,
                             const nd_axdr_reader_t *selector,

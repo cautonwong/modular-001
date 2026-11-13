@@ -291,8 +291,13 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
         return ND_ERR_ACCESS_DENIED;
     }
     if (class_id == ND_IC_PROFILE_GENERIC) {
-        return nd_ic_profile_generic_action(&objects->profiles, client_sap, ln,
-                                            method_id, in, out);
+        int result = nd_ic_profile_generic_action(
+            &objects->profiles, client_sap, ln, method_id, in, out);
+        if (result == ND_OK && method_id == 2
+            && nd_obis_eq(ln, &ND_OBIS_BILLING_PROFILE)) {
+            objects->event.counters[1]++;
+        }
+        return result;
     }
     if (class_id == ND_IC_DEMAND_REGISTER) {
         return nd_ic_demand_action(objects, client_sap, ln, method_id,

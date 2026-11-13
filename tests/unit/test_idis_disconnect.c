@@ -63,6 +63,7 @@ static void test_remote_disconnect_and_reconnect(void)
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
                             objects.disconnect.control_state);
     TEST_ASSERT_EQUAL_UINT8(0, objects.disconnect.output_state);
+    TEST_ASSERT_EQUAL_UINT8(62, objects.event.latest_event_code);
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
                                                ND_IC_DISCONNECT_CONTROL,
@@ -71,6 +72,7 @@ static void test_remote_disconnect_and_reconnect(void)
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
                             objects.disconnect.control_state);
     TEST_ASSERT_EQUAL_UINT8(1, objects.disconnect.output_state);
+    TEST_ASSERT_EQUAL_UINT8(63, objects.event.latest_event_code);
 }
 
 
