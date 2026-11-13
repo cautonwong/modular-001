@@ -9,3 +9,4 @@ ts	phase	decision	why	evidence	result
 2026-11-13T03:59:28Z	P0.4	added tools/check_idis_audit.py and wired it into check-idis-prep.sh	the audit was outside the gate and only a manual command	commit pending, audit budget ok: 1570/1590, 334/341, 47/47
 2026-11-13T03:59:28Z	P1.7	added test_idis_function.c for IC122 list and set_function_status	the class had no direct test and the audit only checks GET	commit pending, 3/3 tests pass
 2026-11-13T03:59:28Z	P0.5	supersedes the 89-test count in the P0.3 row	function-control test made 90 executables	tools/check-idis-prep.sh: 90/90	90/90
+2026-11-13T04:00:58Z	P0.final	committed the roadmap, header guard, audit gate and tests	make the trail resolve to commits instead of pending rows	6febddbe, 60a9b8dd	gate green: 90/90, audit budget ok, RAM 40789, ROM 94079

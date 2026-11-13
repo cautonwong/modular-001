@@ -83,6 +83,8 @@ IDIS 文档引用的是 Blue Book Ed 12.2 和 Green Book Ed 8.2。手里的版�
 | `alarm_bits.csv` | Alarm Register 1/2 的 52 个位映射 |
 | `obis_coverage.md` | 覆盖报告，列出冲突、非法字段、拼写错误、仅 IP profile 对象 |
 | `idis-pack3-plan.md` | 开发规划 |
+| `roadmap-next.md` | 当前实现与阶段 0 到 9 的对照、P0/P1/P2 路线图和退出条件 |
+| `roadmap-decisions.tsv` | 2026-11-13 roadmap 运行的决策记录 |
 
 ## 重新生成
 

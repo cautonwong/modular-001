@@ -33,7 +33,7 @@
 | 0 | 文档、CSV、生成器、抽查 | 部分 | 362 OBIS、1979 成员、67 脚本动作均在；`tools/gen_idis_ids.py` 不存在，20 对象抽查无产物 | 决定保留手工头文件并加校验，或补生成器；补抽查记录 |
 | 1 | A-XDR 全部类型和测试 | 部分 | `nd_axdr.c` 支持 tag、长度、u8/u16/u32/i16、skip；新增 `test_axdr.c` 6 个测试 | 只补 COSEM 真正使用的类型，不追求全类型 |
 | 2A | domain 状态和契约 | 完成 | `energy_set`、`demand_history`、`activity_calendar`、`disconnect`、`clock_value` 均有测试 | `capture` 校验目前在 target，文档改为 target 职责 |
-| 2 | COSEM 类和 port | 部分 | 21 个类文件、38 个 class_id 分派，362 OBIS 全部有 handler；`nd_cosem_port` 按 class 分派 | 补 SAP 访问门禁；补 `nd_idis_ids.h` 生成或校验 |
+| 2 | COSEM 类和 port | 部分 | 21 个类文件、38 个 class_id 分派，358 个有效 OBIS 有 handler；`nd_cosem_port` 按 class 分派 | 补 SAP 访问门禁；补 `nd_idis_ids.h` 生成或校验 |
 | 3 | APDU、关联、HDLC | 部分，协议栈暂缓 | AARQ/AARE 和关联状态机有测试；无 GET/SET/ACTION APDU、无 HDLC、无 RLRQ/RLRE | 等协议栈重新立项 |
 | 4 | 安全 | 阻塞 | `nd_dlms_security.c` 只有帧计数器；HLS 依赖 fake crypto port | Q1/Q2/Q3 关闭后再做 |
 | 5 | Profile 和日志 | 基本完成 | 22 profile，13/960/240/1152 容量，回绕、CRC、selective、压缩均有测试 | 补 flash 擦写寿命和写入放大策略 |
@@ -69,6 +69,7 @@
 | P1.6 | profile flash 写入放大和擦写寿命策略 | 需要 Q4 的寿命目标 |
 | P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 需要确认哪些脚本表只允许本地执行 |
 | P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 需要 EN 13757-3 表 |
+| P1.9 | `nd_idis_ids.h` 生成器或校验器，补 20 个对象的 PDF 抽查 | 需要决定头文件维护方式 |
 
 ### P2 阻塞，不在本轮
 
