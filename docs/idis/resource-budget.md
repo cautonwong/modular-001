@@ -12,7 +12,7 @@
 | `nd_dlms_assoc_t` | 24 B |
 | `nd_cosem_port_t` | 32 B |
 | `nd_dlms_datetime_t` | 14 B |
-| `nd_profile_store_t` | 24 B |
+| `nd_profile_store_t` | 32 B |
 | `nd_alarm_state_t` | 32 B |
 | `nd_demand_snapshot_t` | 16 B |
 | `nd_measurement_value_t` | 16 B |
@@ -41,8 +41,8 @@
 | `nd_activity_calendar_t` | 128 B |
 | `nd_calendar_bank_t` | 56 B |
 | `nd_idis_profile_config_t` | 240 B |
-| `nd_idis_profile_state_t` | 224 B |
-| `nd_idis_profiles_t` | 4936 B |
+| `nd_idis_profile_state_t` | 232 B |
+| `nd_idis_profiles_t` | 5112 B |
 | `nd_idis_event_state_t` | 672 B |
 | `nd_script_state_t` | 5664 B（含 RAM 脚表覆盖） |
 | `nd_idis_scheduler_state_t` | 12 B |
@@ -51,7 +51,7 @@
 | `nd_image_state_t` | 52 B |
 | `nd_power_failure_state_t` | 24 B |
 | `nd_event_log_t` | 412 B |
-| `nd_idis_objects_t` | 26960 B（ARM bss）/ 28712 B（host sizeof） |
+| `nd_idis_objects_t` | 27152 B（ARM bss）/ 28896 B（host sizeof） |
 | `nd_idis_demand_state_t` | 44 B |
 | `nd_idis_extended_state_t` | 16 B |
 | `nd_capture_value_t` | 32 B |
@@ -62,8 +62,8 @@
 | 块 | 估计 | 依据 | 状态 |
 |---|---|---|---|
 | domain 状态 | 2 到 4 KB | metering 512 B、tariff 约 1 KB、demand、load control、event 检测器 | 待逐项 sizeof |
-| IDIS target 状态 | 26.3 KB | `nd_idis_objects_t` 实测 26960 B，其中脚本 RAM 覆盖 5.6 KB、push 3.2 KB、日历 7.1 KB（4×1768 B）、22 个 profile 4.9 KB | 超出 16 KB 目标 |
-| profile metadata | 4.9 KB | 22 个 profile × 224 B，捕获缓冲已改为局部栈 | 已知 |
+| IDIS target 状态 | 26.5 KB | `nd_idis_objects_t` 实测 27152 B，其中脚本 RAM 覆盖 5.6 KB、push 3.2 KB、日历 7.1 KB（4×1768 B）、22 个 profile 5.0 KB | 超出 16 KB 目标 |
+| profile metadata | 5.1 KB | 22 个 profile × 232 B，捕获缓冲已改为局部栈 | 已知 |
 | security | 116 B + 会话缓冲 | `nd_dlms_security_ctx_t` | 已知结构，缓冲待定 |
 | 协议栈 RAM | 8 到 32 KB | lwIP/G3/PPP 另算 | 选型后测 |
 | M-Bus RAM | 1 到 4 KB | 4 通道、缓冲 10 条消息 | 选型后测 |
@@ -73,8 +73,8 @@
 脚本表 RAM 覆盖（5.6 KB，每张表 12 条动作）和 push 对象列表（2.2 KB）。超过时先砍
 `ND_SCRIPT_RAM_ACTIONS` 到 8（省约 1.7 KB），或把脚本覆盖放到参数区 flash。
 
-产品镜像实测（2026-11-13，`targets/idis_ip_meter/app`）：bss 32573 B、data 40 B、
-8 KiB 栈，合计 40805 B；64 KiB RAM 余约 23 KB。ROM 96497 B。`nd_idis_objects_t`
+产品镜像实测（2026-11-13，`targets/idis_ip_meter/app`）：bss 32753 B、data 40 B、
+8 KiB 栈，合计 40985 B；64 KiB RAM 余约 23 KB。ROM 97473 B。`nd_idis_objects_t`
 仍约 27 KB，主要是 22 个 profile 状态、脚本 RAM 覆盖、push、4 个日历和 M-Bus。
 setup 的 162 个参数值已改为按需读写 EEPROM，不再常驻 RAM；profile 的 256 B
 捕获缓冲改为单次捕获栈缓冲。

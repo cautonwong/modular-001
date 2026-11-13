@@ -69,17 +69,21 @@ static void test_roundtrip_across_sectors(void)
     TEST_ASSERT_EQUAL_INT(0, nd_store_read(nd_sector_store_port(&store), 12,
                                            readback, sizeof(readback)));
     TEST_ASSERT_EQUAL_MEMORY(pattern, readback, sizeof(pattern));
-    TEST_ASSERT_EQUAL_INT(2, erase_count);
+    TEST_ASSERT_EQUAL_INT(0, erase_count);
 }
 
-static void test_same_value_does_not_erase(void)
+static void test_overwrite_erases_and_same_value_does_not(void)
 {
     uint8_t value[4] = {1, 2, 3, 4};
+    uint8_t changed[4] = {5, 6, 7, 8};
     TEST_ASSERT_EQUAL_INT(0, nd_store_write(nd_sector_store_port(&store), 2,
                                             value, sizeof(value)));
+    TEST_ASSERT_EQUAL_INT(0, erase_count);
+    TEST_ASSERT_EQUAL_INT(0, nd_store_write(nd_sector_store_port(&store), 2,
+                                            changed, sizeof(changed)));
     TEST_ASSERT_EQUAL_INT(1, erase_count);
     TEST_ASSERT_EQUAL_INT(0, nd_store_write(nd_sector_store_port(&store), 2,
-                                            value, sizeof(value)));
+                                            changed, sizeof(changed)));
     TEST_ASSERT_EQUAL_INT(1, erase_count);
 }
 
@@ -96,16 +100,19 @@ static void test_bounds_fail_without_writing(void)
 static void test_backend_failure_propagates(void)
 {
     uint8_t value[4] = {1, 2, 3, 4};
+    uint8_t changed[4] = {5, 6, 7, 8};
+    TEST_ASSERT_EQUAL_INT(0, nd_store_write(nd_sector_store_port(&store), 0,
+                                            value, sizeof(value)));
     fail_erase = 1;
     TEST_ASSERT_EQUAL_INT(-1, nd_store_write(nd_sector_store_port(&store), 0,
-                                             value, sizeof(value)));
+                                             changed, sizeof(changed)));
 }
 
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_roundtrip_across_sectors);
-    RUN_TEST(test_same_value_does_not_erase);
+    RUN_TEST(test_overwrite_erases_and_same_value_does_not);
     RUN_TEST(test_bounds_fail_without_writing);
     RUN_TEST(test_backend_failure_propagates);
     return UNITY_END();

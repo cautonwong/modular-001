@@ -211,6 +211,7 @@ static void load_persisted(void)
 static void save_persisted(void)
 {
     mcu_clear_watchdog();
+    nd_idis_profiles_sync(&objects.profiles);
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
@@ -457,6 +458,19 @@ static void accumulate_demand(void)
     }
 }
 
+
+static void save_critical_state(void)
+{
+    nd_store_t *eeprom = board_store_port();
+    nd_idis_profiles_sync(&objects.profiles);
+    (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
+    (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
+    (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
+    (void)nd_idis_power_save(&objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
+}
+
 static void on_second(uint32_t seconds)
 {
     mcu_clear_watchdog();
@@ -469,9 +483,11 @@ static void on_second(uint32_t seconds)
     if (failed && !power_failed) {
         (void)nd_power_failure_off(&objects.power_failure, &now);
         (void)nd_idis_event_raise(&objects.event, 1);
+        save_critical_state();
     } else if (!failed && power_failed) {
         (void)nd_power_failure_on(&objects.power_failure, &now);
         (void)nd_idis_event_raise(&objects.event, 2);
+        save_critical_state();
     }
     power_failed = failed;
 

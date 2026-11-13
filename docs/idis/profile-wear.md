@@ -1,43 +1,64 @@
 # IDIS profile flash 写入放大
 
-状态：2026-11-13。结论来自当前 `nd_profile_store_append` 和 `nd_sector_store` 的写入路径，以及 `nd_idis_profile_table.c` 的周期。
+状态：2026-11-13。结论来自当前 `nd_profile_store_append`、`nd_sector_store`、`nd_idis_profile_table.c` 和 `tests/unit/test_profile_wear.c`。
 
 ## 1. 当前写入路径
 
-一次 profile capture 依次写四块：
+一次 profile capture 写两块：
 
-1. 记录头，20 B。
-2. 记录数据，最多 108 B。
-3. metadata 副本 1，32 B。
-4. metadata 副本 2，32 B。
+1. 记录头和记录数据，合并成一次 store 写，最多 128 B。
+2. metadata，每 128 次 capture 写两份 32 B 副本。
 
-`nd_sector_store` 对每次写做 4 KiB 读、擦除、4 KiB 写。四块通常落在同一个 4 KiB 扇区，所以一次 capture 会触发 4 次擦除和约 16 KiB 的物理写入。128 B 逻辑记录对应约 128 倍写入放大。
+记录写入空白 slot 时，`nd_sector_store` 检测目标字节全是 0xFF，直接写，不擦除扇区。metadata 变化时才擦除。
 
-## 2. 按周期估算
+## 2. 扇区批量擦除
 
-| profile | 周期 | 每天 capture | 每天擦除 | 100k 擦除寿命 |
+profile 的 slot 大小为 128 B，NOR 扇区为 4 KiB，因此每 32 个 slot 属于一个扇区。`nd_profile_store_set_sector_slots()` 在扇区边界先擦除整个扇区，然后连续写 32 条空白记录。
+
+slot 0 所在扇区同时存放 metadata，因此 slot 0 不批量擦除；每轮环形回绕时这 32 个 slot 仍逐条擦除。
+
+平均每次 capture：
+
+```text
+每轮 1152 条记录：
+  slot 0 扇区       32 次擦除
+  其余 35 个扇区    35 次擦除
+  小计              67 次擦除 / 1152 = 0.058 次/capture
+metadata            2 次擦除 / 128 = 0.016 次/capture
+合计                约 0.074 次擦除/capture
+```
+
+## 3. 按周期估算
+
+| profile | 周期 | 写满后每天 capture | 每天擦除 | 100k 擦除寿命 |
 |---|---:|---:|---:|---:|
 | Billing | 手动 | 0 | 0 | 不适用 |
-| LP1 | 900 s | 96 | 384 | 约 260 天 |
-| LP2 | 86400 s | 1 | 3 | 很长 |
-| PQ | 60 s | 1440 | 5760 | 约 17 天 |
-| M-Bus load 1..4 | 3600 s | 24 each | 384 total | 约 260 天 |
-| 事件日志 | 事件触发 | 不定 | 每次 3 | 取决于事件率 |
+| LP1 | 900 s | 96 | 约 7.1 | 很长 |
+| LP2 | 86400 s | 1 | 约 0.1 | 很长 |
+| PQ | 60 s | 1440 | 约 106 | 约 943 天 |
+| M-Bus load 1..4 | 3600 s | 96 total | 约 7.1 | 很长 |
+| 事件日志 | 事件触发 | 不定 | 每次约 1 | 取决于事件率 |
 
-PQ profile 是寿命瓶颈。当前实现不能直接作为长期产品策略。
+PQ 从原来的约 17 天提升到约 2.6 年。剩余瓶颈是回绕时 slot 0 扇区逐条擦除；把它移出 metadata 扇区还能再降低约一半。
 
-## 3. 可选策略
+## 4. 掉电恢复
 
-按收益和风险排序：
+- 记录头带 16 位 sequence、长度和 CRC。
+- metadata 带 generation、head、entries 和 CRC，双副本。
+- 每次 append 立即写记录，metadata 延迟最多 128 次。
+- 上电时先读 metadata，再从所有 slot 扫描有效记录，按 sequence 和 generation 恢复 head、entries 和下一个 sequence。
+- 恢复只保留以最新记录结尾的连续有效段。扇区擦除中途掉电留下的洞不会把更老的记录错误地当成最新记录。
+- reset 把 generation 提升到当前 sequence，旧记录不会被恢复。
+- 掉电最多丢失正在写的那一条记录；已写入且 CRC 有效的连续记录可以恢复。
 
-1. **一次 capture 只写一次 store**。把记录、两份 metadata 合并成一个连续写，擦除次数从 4 降到 3，写入放大从约 128 倍降到约 96 倍；再把两份 metadata 写 EEPROM 后降到 1 次擦除和约 32 倍。
-2. **metadata 写 EEPROM**。记录仍写 NOR，metadata 的 64 B 写 EEPROM，不触发 NOR 擦除。每次 capture 只剩记录那一次擦除。
-3. **扇区追加和延迟擦除**。新扇区的 slot 仍是 0xFF 时直接写，不擦除；扇区写满后再擦。按 32 个 slot 一个扇区计算，PQ 的擦除次数可以再降 32 倍。
-4. **增大 PQ 周期或改用 RAM 环形缓冲**。这会改变 IDIS 语义，需要产品确认。
-5. **提高 flash 寿命目标或换器件**。需要 Q4 的硬件寿命输入。
+## 5. 测试
 
-## 4. 建议
+`tests/unit/test_profile_wear.c` 用 4 KiB 扇区模拟 70 次 capture：首轮在扇区边界擦除一次，回绕后覆盖 slot 时逐条擦除，总擦除次数不超过 12。`tests/unit/test_profile_store.c` 覆盖 metadata 落后、主 metadata 损坏、reset 后旧记录不复活。
 
-先做策略 1 和 2，不改变 profile API，也不改变掉电语义。两项完成后，PQ 每天擦除从 5760 降到约 1440，100k 寿命从约 17 天升到约 69 天。再做策略 3，才能到年级寿命。
+## 6. 剩余策略
 
-在 Q4 给出寿命目标之前，不把当前实现标成“寿命已满足”。
+要把 PQ 再提高一个数量级，需要：
+
+1. 把 metadata 移到 EEPROM，释放 slot 0 所在扇区做批量擦除。
+2. 把 PQ 记录改存到更大的外部 flash 区域或降低采样率，需要产品确认。
+3. 用 RAM 缓存整个扇区，进一步减少擦除次数；代价是掉电窗口变大。

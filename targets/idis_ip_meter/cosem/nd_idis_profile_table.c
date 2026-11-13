@@ -423,6 +423,7 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
                                  desc->delta) != 0) {
             return -1;
         }
+        nd_profile_store_set_sector_slots(&profiles->items[index].store, 32u);
     }
     profiles->count = ND_IDIS_PROFILE_TABLE_COUNT;
     return ND_IDIS_PROFILE_TABLE_COUNT;

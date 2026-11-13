@@ -118,6 +118,51 @@ static void test_backup_metadata_recovers_after_primary_corruption(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(record, out, sizeof(record));
 }
 
+
+static void test_recovery_after_unsynced_append(void)
+{
+    uint8_t first = 0x11;
+    uint8_t second = 0x22;
+    uint8_t out[4] = {0};
+    size_t length = 0;
+    nd_datetime_t time = time_at(1);
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                     &first, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                     &second, 1));
+    nd_profile_store_t reopened;
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
+                                                   64));
+    TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(&reopened));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
+                                                   &length));
+    TEST_ASSERT_EQUAL_UINT8(first, out[0]);
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 1, out, sizeof(out),
+                                                   &length));
+    TEST_ASSERT_EQUAL_UINT8(second, out[0]);
+}
+
+static void test_reset_does_not_resurrect_old_records(void)
+{
+    uint8_t old_record = 0x33;
+    uint8_t new_record = 0x44;
+    uint8_t out[4] = {0};
+    size_t length = 0;
+    nd_datetime_t time = time_at(1);
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                     &old_record, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(&profile));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                     &new_record, 1));
+    nd_profile_store_t reopened;
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
+                                                   64));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&reopened));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
+                                                   &length));
+    TEST_ASSERT_EQUAL_UINT8(new_record, out[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -126,5 +171,7 @@ int main(void)
     RUN_TEST(test_reset_clears_entries);
     RUN_TEST(test_corrupt_record_is_rejected);
     RUN_TEST(test_backup_metadata_recovers_after_primary_corruption);
+    RUN_TEST(test_recovery_after_unsynced_append);
+    RUN_TEST(test_reset_does_not_resurrect_old_records);
     return UNITY_END();
 }

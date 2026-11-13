@@ -40,4 +40,7 @@ int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
                                const nd_cosem_port_t *port, uint8_t client_sap,
                                const nd_clock_value_t *now);
 
+/* Flushes the profile metadata of every initialized profile. */
+void nd_idis_profiles_sync(nd_idis_profiles_t *profiles);
+
 #endif

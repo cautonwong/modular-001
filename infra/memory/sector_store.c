@@ -34,16 +34,48 @@ static int store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
             return -1;
         }
         if (memcmp(store->sector + in_sector, buffer, chunk) != 0) {
-            memcpy(store->sector + in_sector, buffer, chunk);
-            if (store->erase(store->ctx, sector_base) != 0
-                || store->write(store->ctx, sector_base, store->sector,
-                                store->sector_size) != 0) {
-                return -1;
+            int blank = 1;
+            for (size_t index = 0; index < chunk; index++) {
+                if (store->sector[in_sector + index] != 0xFFu) {
+                    blank = 0;
+                    break;
+                }
+            }
+            if (blank) {
+                if (store->write(store->ctx, offset, buffer, chunk) != 0) {
+                    return -1;
+                }
+            } else {
+                memcpy(store->sector + in_sector, buffer, chunk);
+                if (store->erase(store->ctx, sector_base) != 0
+                    || store->write(store->ctx, sector_base, store->sector,
+                                    store->sector_size) != 0) {
+                    return -1;
+                }
             }
         }
         offset += (uint32_t)chunk;
         buffer += chunk;
         length -= chunk;
+    }
+    return 0;
+}
+
+static int store_erase(void *ctx, uint32_t offset, size_t length)
+{
+    nd_sector_store_t *store = ctx;
+    if (store == NULL || store->erase == NULL || store->sector == NULL
+        || (offset & (store->sector_size - 1u)) != 0
+        || (length % store->sector_size) != 0
+        || offset > store->capacity || length > store->capacity - offset) {
+        return -1;
+    }
+    while (length > 0u) {
+        if (store->erase(store->ctx, offset) != 0) {
+            return -1;
+        }
+        offset += store->sector_size;
+        length -= store->sector_size;
     }
     return 0;
 }
@@ -68,6 +100,7 @@ void nd_sector_store_init(nd_sector_store_t *store, void *ctx,
     store->port.ctx = store;
     store->port.read = store_read;
     store->port.write = store_write;
+    store->port.erase = store_erase;
 }
 
 nd_store_t *nd_sector_store_port(nd_sector_store_t *store)

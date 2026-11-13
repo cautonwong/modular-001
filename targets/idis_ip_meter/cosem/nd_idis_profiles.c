@@ -70,3 +70,13 @@ int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
     }
     return captured;
 }
+
+void nd_idis_profiles_sync(nd_idis_profiles_t *profiles)
+{
+    if (profiles == NULL) {
+        return;
+    }
+    for (uint8_t index = 0; index < profiles->count; index++) {
+        (void)nd_profile_store_sync(&profiles->items[index].store);
+    }
+}

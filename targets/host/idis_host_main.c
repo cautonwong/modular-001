@@ -990,6 +990,7 @@ int main(int argc, char **argv)
     for (uint8_t relay = 0; relay < 4; relay++) {
         relays[2 + relay] = objects.mbus_disconnect[relay];
     }
+    nd_idis_profiles_sync(&objects.profiles);
     if (nd_idis_event_save(&objects.event, nd_file_store_port(&eeprom),
                            EEPROM_EVENT) != 0
         || nd_ic_demand_save(objects.demand, nd_file_store_port(&eeprom),

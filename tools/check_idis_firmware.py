@@ -37,6 +37,8 @@ REQUIRED_SYMBOLS = [
     "nd_idis_script_save",
     "nd_idis_image_load",
     "nd_idis_image_save",
+    "nd_idis_profiles_sync",
+    "nd_profile_store_sync",
     "nd_idis_setup_load",
     "nd_idis_setup_save",
     "nd_idis_energy_load",

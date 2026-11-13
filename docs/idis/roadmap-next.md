@@ -20,9 +20,9 @@
 
 ## 3. 当前基线
 
-- 固件：`idis.bin` 95556 B，`text=96265 rodata=192 data=40 bss=32573`，含 8 KiB 栈共 40805 B RAM，ROM 96497 B。
+- 固件：`idis.bin` 96536 B，`text=97241 rodata=192 data=40 bss=32753`，含 8 KiB 栈共 40985 B RAM，ROM 97473 B。
 - Host：90 个 ctest 全绿。
-- 固件符号检查：48 个服务，13 个 IRQ handler。
+- 固件符号检查：50 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
 - 产品：只有 `products/meter_electricity_single_phase_idis` 一个 104 单相配置。
 
@@ -54,8 +54,8 @@
 | P0.2 | 修正 `nd_idis_ids.h` 的 include guard 和过期注释 | 头文件尾部常量在 guard 内，重复 include 可编译 |
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
 | P0.4 | 移除 host 中人为的 PQ 平均值重置，让审计在正常平均路径上运行 | 审计失败只剩 20 个非法 OBIS |
-| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 91 个测试、104 固件、RAM/ROM 数字一致 |
-| P0.6 | 运行完整门禁并提交 | host 91/91，固件符号检查通过 |
+| P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 92 个测试、104 固件、RAM/ROM 数字一致 |
+| P0.6 | 运行完整门禁并提交 | host 92/92，固件符号检查通过 |
 
 ### P1 需要产品输入或硬件，但代码可先做
 
@@ -66,7 +66,7 @@
 | P1.3 | 集中 SAP 访问门禁 | 完成中心门禁 | SAP 1 全权、16 只读、102 Set/Action、103 无请求；对象级矩阵未逐项 |
 | P1.4 | 事件 26..29、AR→AD→Monitor→Push 触发链 | 阻塞 | 需要 DataNotification APDU，协议栈暂缓 |
 | P1.5 | 费率脚本补齐第 3 个 control-state 动作 | 阻塞 | PDF 只给 `[1..2]` 范围和脚本 1..4，没有每脚本取值 |
-| P1.6 | profile flash 写入放大和擦写寿命策略 | 完成测量 | `docs/idis/profile-wear.md`，当前 PQ 约 23 天寿命，策略 1/2/3 已列 |
+| P1.6 | profile flash 写入放大和擦写寿命策略 | 完成第一阶段 | 记录合并写、metadata 每 128 次一写、空白 slot 直接写、每 32 slot 批量擦除；PQ 从约 17 天升到约 2.6 年，slot 0 扇区仍逐条擦除 |
 | P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 完成 | `test_idis_function.c`、`test_idis_access.c`、远程客户端拒绝本地脚本表 |
 | P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 阻塞 | 本地文档只有 COSEM 单位表，没有 EN 13757-3 VIF/VIFE 码表 |
 | P1.9 | `nd_idis_ids.h` 校验器，补 20 个对象的 PDF 抽查 | 完成 | `check_idis_ids.py`、`object-spot-check.md` |
@@ -88,7 +88,7 @@ SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到
 
 | 文档 | 断言 | 实际 |
 |---|---|---|
-| `design-readiness.md` | 74/74 测试 | 91/91 |
+| `design-readiness.md` | 74/74 测试 | 92/92 |
 | `design-readiness.md` | 30 个 IC 类、持久化 4 个 profile | 38 个 class_id 分派、22 个 profile |
 | `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空动作占位，部分表缺动作 |
 | `preparation-tracker.md` | push 完成 | 对象完成，传输、DataNotification 和触发点未接 |
@@ -114,7 +114,7 @@ P0.1 到 P0.6 全部完成，并且第 2 节的 5 条谓词全部满足。
 |---|---|---|---|
 | Boot 和升级 | `infra/boot` 仍是 legacy IAR 工程；`nd_ic_image_transfer` 只改状态 | 双分区 flash 布局、镜像签名、写 flash、bootloader 切换、失败回滚 | 软件加硬件 |
 | 计量和校准 | RN8209 用默认比例系数，EEPROM 校准记录可读但没有工厂写入路径；`nd_get_index` 仍是桩 | 工厂校准、温度/自热补偿、误差测试、脉冲输出 | 软件加计量工装 |
-| 存储寿命 | PQ profile 每次 capture 4 次擦除，约 128 倍写入放大 | 合并写、metadata 写 EEPROM、扇区追加、寿命目标 | 软件 |
+| 存储寿命 | 记录合并写、metadata 每 128 次一写、每 32 slot 批量擦除；PQ 写满后约 0.074 次擦除/capture，约 943 天 | slot 0 扇区批量擦除、寿命目标 | 软件 |
 | 掉电和电源 | 有心跳、看门狗和 power failure 计数 | 掉电前保存顺序、RTC 备份、欠压复位原因、电池/超级电容策略 | 软件加硬件 |
 | 设备身份 | LDN 和 Device ID 固定为 `HXE1040000000001` / `00000001` | 每台表唯一序列号、工装写入、CTI、厂商码注册 | 产品加工装 |
 | 继电器和负载控制 | 主继电器已跟随 class 70；load control 1/2 只有状态 | 第二路继电器、M-Bus 阀控、反馈校验、继电器寿命 | 硬件加软件 |

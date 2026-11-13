@@ -48,7 +48,7 @@
 |---|---|---|
 | CI 接入 `tools/check-idis-prep.sh` | 每次提交跑测试、manifest、层规则，并构建 host 和 104 固件 | partial；本地脚本已同时构建两套产物，尚未接 CI |
 | 目标板编译 | 104 目标可编译、可链接、可烧录 | partial；104 可构建和链接，未烧录；105 缺硬件 |
-| 内存测量 | `.bss/.data/stack/heap` 有基线 | done；bss 32573 B、data 40 B、stack 8192 B，合计 40805 B |
+| 内存测量 | `.bss/.data/stack/heap` 有基线 | done；bss 32753 B、data 40 B、stack 8192 B，合计 40985 B |
 | Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | IDIS host runner | `idis_host_runner --backup-files` 跑通 profile/event | done |
 | Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC72/74 M-Bus、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖；只建了 104 单相，105/六产品未建 |
