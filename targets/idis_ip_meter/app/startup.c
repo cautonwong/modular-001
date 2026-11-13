@@ -8,6 +8,8 @@ extern uint32_t _sbss;
 extern uint32_t _ebss;
 extern int main(void);
 extern void SysTick_Handler(void);
+extern void SVC_Handler(void);
+extern void PendSV_Handler(void);
 extern void PMU_IRQHandler(void);
 extern void RTC_IRQHandler(void);
 extern void U32K0_IRQHandler(void);
@@ -61,10 +63,18 @@ void (*const vector_table[])(void) = {
     Reset_Handler,
     Default_Handler, /* NMI */
     Default_Handler, /* HardFault */
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler, Default_Handler,
-    Default_Handler, Default_Handler, Default_Handler,
-    SysTick_Handler,
+    Default_Handler, /* 4 */
+    Default_Handler, /* 5 */
+    Default_Handler, /* 6 */
+    Default_Handler, /* 7 */
+    Default_Handler, /* 8 */
+    Default_Handler, /* 9 */
+    Default_Handler, /* 10 */
+    SVC_Handler,     /* 11 */
+    Default_Handler, /* 12 */
+    Default_Handler, /* 13 */
+    PendSV_Handler,  /* 14 */
+    SysTick_Handler, /* 15 */
     PMU_IRQHandler,      /* IRQ0 */
     RTC_IRQHandler,      /* IRQ1 */
     U32K0_IRQHandler,    /* IRQ2 */

@@ -70,14 +70,17 @@ dependencies: []
 
 终态没有 `nidavellir`。它是待删除的 legacy 内核，不再作为新产品的选项。
 
-1. 外部内核放 `infra/third_party/<rtos>/`。
-2. 建 `infra/rtos/<rtos>/`，只放适配层。
-3. 适配层实现消费者定义的 OS 端口。节拍、睡眠、互斥、队列、任务创建。
-4. 加 `component.yaml`，`layer: platform`。
-5. 产品选择 `rtos.<rtos>`。
-6. 共享层只调用端口，不直接调用 RTOS API。
+FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 适配层。
 
-检查。`tools/check_platform_boundary.py` 允许 `infra/rtos` 和 `targets` 调 RTOS API，其他层不允许。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet`、`xTaskCreate`。`nidavellir` 相关 include 只减不增。
+1. 外部内核原样放 `infra/third_party/freertos/`，保留 LICENSE、版本和 `portable/GCC/ARM_CM0`、`portable/MemMang`。
+2. 复制 product target 为 `targets/<product>_freertos/`。
+3. 在复制 target 的 `app/` 放 `FreeRTOSConfig.h` 和 `freertos.c`；`freertos.c` 只做任务、队列、工作队列、ISR 投递和端口接线。
+4. `infra/rtos/freertos/` 只作为具体实现/胶水目录；它不是共享抽象层，不定义 `nd_os_port_t`，不提供公共 adapter。
+5. target 的 CMake 直接加入内核、CM0 port、heap 和 `FreeRTOSConfig.h`；内核源码不复制到 target。
+6. target 直接 include `FreeRTOS.h` 并调用 `xTaskCreate` 等 API；共享层仍不得出现这些头或调用。
+7. 复制 target 不保留对原 target 的 include；CMake 源列表和链接脚本一起复制并改名。
+
+检查。`tools/check_platform_boundary.py` 只检查 domain、application、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet`、`xTaskCreate`。`nidavellir` 相关 include 只减不增。
 
 ## 4. 新增驱动
 
@@ -132,6 +135,7 @@ dependencies: []
 - `tools/check_layers.py` 通过。
 - `tools/check_platform_boundary.py` 通过，baseline 没有新增。
 - `tools/check_components.py` 通过，`product.yaml` 的选择都能解析。
+- `tools/check_rtos_targets.py` 通过，`*_freertos` target 的配置/胶水齐全且未复制内核。
 - 新目录有 `component.yaml`，`layer` 正确。
 - domain、application、components 没有平台头。
 - `targets` 之外没有 include `targets/`。

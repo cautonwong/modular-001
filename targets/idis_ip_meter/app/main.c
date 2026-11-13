@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "baremetal.h"
 #include "board_ports.h"
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 #include "cpu_surport.h"
@@ -72,7 +73,6 @@ static nd_measurement_port_t measurement;
 static struct instance_t rtc_instance;
 /* cm0_systick_init() programs a 10 ms SysTick, and ndv_timer_tick() uses
  * that same unit. Keep the second counter separate from the timer ticks. */
-static volatile uint32_t systick_ticks;
 static uint64_t energy_pulse_fraction;
 static uint32_t last_save;
 static int power_failed;
@@ -82,17 +82,6 @@ static int backlight;
 static int relay_connected = -1;
 static int relay_feedback_pending;
 static unsigned relay_feedback_seconds;
-
-void SysTick_Handler(void)
-{
-    systick_ticks++;
-    ndv_timer_tick(NULL);
-}
-
-static uint32_t uptime_seconds(void)
-{
-    return systick_ticks / 100u;
-}
 
 static int clock_read(void *ctx, nd_dlms_datetime_t *now)
 {
@@ -113,7 +102,7 @@ static int clock_read(void *ctx, nd_dlms_datetime_t *now)
             return 0;
         }
     }
-    uint32_t seconds = uptime_seconds();
+    uint32_t seconds = baremetal_uptime_seconds();
     *now = (nd_dlms_datetime_t){
         .year = 2026,
         .month = 1,
@@ -588,7 +577,7 @@ int main(void)
 
     uint32_t last_second = 0;
     while (1) {
-        uint32_t seconds = uptime_seconds();
+        uint32_t seconds = baremetal_uptime_seconds();
         if (seconds == last_second) {
             __asm volatile("wfi" ::: "memory");
             continue;

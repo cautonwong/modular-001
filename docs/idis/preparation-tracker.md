@@ -48,10 +48,10 @@
 |---|---|---|
 | CI 接入 `tools/check-idis-prep.sh` | 每次提交跑测试、manifest、层规则，并构建 host 和 104 固件 | partial；本地脚本已同时构建两套产物，尚未接 CI |
 | 目标板编译 | 104 目标可编译、可链接、可烧录 | partial；104 可构建和链接，未烧录；105 缺硬件 |
-| 内存测量 | `.bss/.data/stack/heap` 有基线 | done；bss 32761 B、data 40 B、stack 8192 B，合计 40993 B |
+| 内存测量 | `.bss/.data/stack/heap` 有基线 | done；裸机 bss 32761 B、data 40 B、stack 8192 B，合计 40993 B；FreeRTOS 53557 B |
 | Host 备份文件 | `--backup-files` 跑通 EEPROM/flash 重启 | done |
 | IDIS host runner | `idis_host_runner --backup-files` 跑通 profile/event | done |
-| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC72/74 M-Bus、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖；只建了 104 单相，105/六产品未建 |
+| Target 映射 | IC3 电能、IC5 需量、IC4 最大需量、IC6 寄存器激活、IC40 push、IC70 拉闸、IC72/74 M-Bus、IC122 功能控制、IC20 日历、IC11 特殊日 | done，单元测试覆盖；104 单相裸机和 FreeRTOS 副本，105/六产品未建 |
 | Domain 逻辑 | 电能、需量、平均、事件映射、状态、日历、拉闸、时钟、PQ（含失压） | done，含事件/电能/需量/最大需量/时钟/PQ/日历/拉闸/继电器持久化 |
 | 继电器和计费默认 | 主继电器反馈、拉闸事件、billing 默认调度、EC-2 计数、无效时钟默认 tariff、默认 tariff 日历、26..29 事件接口 | done；反馈 2 s 校验，billing 每月 1 日 00:00 执行脚本 1，时钟无效执行 tariff 脚本 1，默认日历每天 00:00 选脚本 1 |
 | IDIS 纵向切片 | 多 profile + domain capture snapshot + 自动 event log + Green Book selective access + null-data/status/delta 压缩 | done，host runner 验证 |

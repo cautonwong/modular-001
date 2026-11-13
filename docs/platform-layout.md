@@ -34,13 +34,13 @@ infra/
   boards/
     <board>/                   # 预留：仅当 board 被多个产品复用时才建
   rtos/
-    <rtos>/                    # RTOS 适配层，绑定 nd_os_port_t
+    <rtos>/                    # 具体 RTOS 实现/胶水；不做共享抽象
   third_party/
     <vendor>/<library>/        # 上游原样代码，附 LICENSE 和版本
     arm/cmsis/                 # CMSIS core
     netx/crypto/               # 现有 infra/security/crypto 的归属
-    freertos/                  # 外部 RTOS 内核
-    zephyr/                    # 外部 RTOS 内核
+    freertos/                  # 外部 RTOS 内核，原样引入
+    zephyr/                    # 外部 RTOS 内核，原样引入
   boot/
     <boot>/                    # 独立 boot 镜像和升级工具
   security/                    # 自研安全适配层
@@ -73,7 +73,7 @@ products/
 | 器件驱动 | `infra/drivers/<class>/<chip>` | 平台组 | 同一器件的所有 board |
 | 产品 board 包 | `targets/<product>/board` | 产品线 | 默认位置，一块 board 一个产品 |
 | 跨产品 board 包 | `infra/boards/<board>` | 平台组 | 预留，仅当第二个产品复用同一 board |
-| RTOS 适配 | `infra/rtos/<rtos>` | 平台组 | 同一 RTOS 的所有产品 |
+| RTOS 具体实现/胶水 | `infra/rtos/<rtos>` | 平台组 | 只被选中的 target 构建；不形成共享抽象 |
 | 产品组合根 | `targets/<product>` | 产品线 | 不对外复用 |
 | 产品独有板级覆盖 | `targets/<product>/board` | 产品线 | 只服务该产品 |
 | 上游库 | `infra/third_party/<vendor>/<library>` | 平台组 | 只允许 infra 适配层 include |
@@ -83,7 +83,17 @@ products/
 
 - **board 默认属于产品**。一块 board 对应一个产品，默认放 `targets/<product>/board`。只有当第二个产品明确复用同一块 board 时，才把它提升到 `infra/boards/<board>`，原产品保留差异覆盖。
 - **driver 不放在 board 里**。RN8209、EEPROM、LCD 这类器件驱动放 `infra/drivers`，board 只提供引脚和设备实例。
-- **RTOS 内核与适配层分开**。外部内核放 `infra/third_party`，`nidavellir` 迁移完成后删除。绑定 `nd_os_port_t` 的胶水放 `infra/rtos/<rtos>`。
+- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party`，`nidavellir` 迁移完成后删除。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/<rtos>` 只放具体实现/胶水，不定义共享 `nd_os_port_t`，也不要求 domain/application 走统一 OS 抽象。
+
+## 3.1 RTOS 选择规则（2026-11-13 修订）
+
+RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在 product target。
+
+- 外部内核原样放 `infra/third_party/freertos/`（或对应 RTOS 目录），保留 LICENSE 和版本。
+- `FreeRTOSConfig.h`、`freertos.c`、任务/队列/工作队列和端口接线放 `targets/<product>_freertos/app/`。
+- `infra/rtos/freertos/` 只允许放具体实现或可复用的 glue；它不是共享抽象层，不暴露 `nd_os_port_t`，也不强制 domain/application 使用统一 OS API。
+- 需要换 RTOS 时，复制 product target 和构建配置，改具体依赖；共享 layer 仍不得出现 `FreeRTOS.h`、`xTaskCreate`、RTOS 句柄。
+- target 可以直接 include 具体 RTOS 头并调用其 API；`tools/check_platform_boundary.py` 只禁止 domain、application、components 这样做。
 
 ## 4. 可见性矩阵
 
@@ -122,16 +132,16 @@ components:
   - protocol.dlms
   - soc.v85xxp_v8530
   - driver.rn8209
-  - rtos.baremetal
+  # RTOS 由 target 具体选择和绑定，不在 product.yaml 里做通用抽象
 ```
 
 规则如下。
 
-- 每个 SoC、driver、RTOS 目录都带 `component.yaml`，`layer: platform`，`name` 使用 `<类别>.<名字>`。
+- 每个 SoC、driver 目录都带 `component.yaml`，`layer: platform`，`name` 使用 `<类别>.<名字>`。RTOS 不做通用组件选择，由 target 直接绑定。
 - 产品 board 默认在 `targets/<product>/board`，不进入 `component.yaml` 选择。只有提升到 `infra/boards` 的跨产品 board 才成为 `board.<名字>` 组件。
-- `product.yaml` 的 `components` 列表同时选择业务组件和平台组件。`tools/check_components.py` 校验名字存在。
+- `product.yaml` 的 `components` 列表选择业务组件和平台组件；RTOS 由 target 直接选择和绑定。`tools/check_components.py` 校验名字存在。
 - `targets/<product>/app` 只写组合根。创建对象、绑定端口、启动节拍，不写业务规则。
-- 构建系统读取 `product.yaml` 生成源文件列表。IAR 工程和 CMake 目标都不手写平台源文件清单。
+- `product.yaml` 是选择描述；当前 CMake 仍显式列出源文件，迁移到读取描述前必须保持两边一致。IAR 工程和 CMake 目标都不应出现两套互相矛盾的平台清单。
 - 同一产品可以选多个 board 变体，但一次构建只选一个。变体差异放在 `targets/<product>/board`。
 
 ## 6. 强制检查
@@ -143,6 +153,7 @@ components:
 | `tools/check_layers.py` | `ALLOWED` 允许 `infra` 和 `targets` include `infra/third_party`，其余层禁止 |
 | `tools/check_platform_boundary.py` | `PLATFORM_PREFIXES` 增加 `infra/drivers/`、`infra/boards/`、`infra/third_party/`；`PLATFORM_IMPLEMENTATION` 增加 `infra/drivers`、`infra/boards`、`infra/third_party` |
 | `tools/check_components.py` | 第三方库默认不进入产品选择；需要选择时把 `infra/third_party` 纳入组件扫描并增加 `thirdparty` 层 |
+| `tools/check_rtos_targets.py` | `targets/*_freertos` 必须有 `app/freertos.c` 和 `app/FreeRTOSConfig.h`，内核不得复制到 target，不能 include 其他 target |
 
 当前已经生效的规则保持不变。
 

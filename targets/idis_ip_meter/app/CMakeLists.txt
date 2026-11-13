@@ -6,7 +6,7 @@ set(BOARD ${ROOT}/infra/boards/stategrid_single_phase)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
-set(APP_SOURCES main.c startup.c legacy_stubs.c board_ports.c)
+set(APP_SOURCES main.c startup.c baremetal.c legacy_stubs.c board_ports.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
 file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
     ${SOC}/v8500_for_single.c

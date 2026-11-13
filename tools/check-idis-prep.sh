@@ -14,9 +14,16 @@ python3 tools/check_idis_audit.py "$BUILD/idis_host_runner"
 python3 tools/check_idis_ids.py
 python3 tools/check_components.py
 python3 tools/check_domain_contracts.py
+python3 tools/check_rtos_targets.py
 ./tools/check-layers.sh
 
 cmake -S targets/idis_ip_meter/app -B "$FW_BUILD" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/arm-none-eabi.cmake"
 cmake --build "$FW_BUILD"
 python3 tools/check_idis_firmware.py "$FW_BUILD/idis.elf"
+
+FREERTOS_BUILD="${FW_BUILD}-freertos"
+cmake -S targets/idis_ip_meter_freertos/app -B "$FREERTOS_BUILD" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/arm-none-eabi.cmake"
+cmake --build "$FREERTOS_BUILD"
+python3 tools/check_idis_firmware.py "$FREERTOS_BUILD/idis_freertos.elf"
