@@ -70,7 +70,9 @@ static nd_cosem_port_t port;
 static nd_clock_port_t clock_port;
 static nd_measurement_port_t measurement;
 static struct instance_t rtc_instance;
-static volatile uint32_t systick_ms;
+/* cm0_systick_init() programs a 10 ms SysTick, and ndv_timer_tick() uses
+ * that same unit. Keep the second counter separate from the timer ticks. */
+static volatile uint32_t systick_ticks;
 static uint64_t energy_pulse_fraction;
 static uint32_t last_save;
 static int power_failed;
@@ -81,13 +83,13 @@ static int relay_connected = -1;
 
 void SysTick_Handler(void)
 {
-    systick_ms++;
+    systick_ticks++;
     ndv_timer_tick(NULL);
 }
 
 static uint32_t uptime_seconds(void)
 {
-    return systick_ms / 1000u;
+    return systick_ticks / 100u;
 }
 
 static int clock_read(void *ctx, nd_dlms_datetime_t *now)
