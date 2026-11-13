@@ -462,6 +462,11 @@ static void accumulate_demand(void)
 }
 
 
+void idis_save_persisted(void)
+{
+    save_persisted();
+}
+
 static void save_critical_state(void)
 {
     nd_store_t *eeprom = board_store_port();
@@ -475,6 +480,8 @@ static void save_critical_state(void)
      * must not delay the energy/demand save on a failing supply. */
     nd_idis_profiles_sync(&objects.profiles);
 }
+
+void idis_save_persisted(void);
 
 static void on_second(uint32_t seconds)
 {
@@ -549,7 +556,7 @@ static void on_second(uint32_t seconds)
     }
     if (seconds - last_save >= EEPROM_PERIOD) {
         last_save = seconds;
-        save_persisted();
+        freertos_request_save();
     }
 }
 

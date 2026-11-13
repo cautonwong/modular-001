@@ -23,7 +23,9 @@ cmake --build "$FW_BUILD"
 python3 tools/check_idis_firmware.py "$FW_BUILD/idis.elf"
 
 FREERTOS_BUILD="${FW_BUILD}-freertos"
+FREERTOS_KERNEL_DIR="${FREERTOS_KERNEL_DIR:-$ROOT/infra/third_party/freertos/FreeRTOS-KernelV11.3.3}"
 cmake -S targets/idis_ip_meter_freertos/app -B "$FREERTOS_BUILD" -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/arm-none-eabi.cmake"
+    -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/arm-none-eabi.cmake" \
+    -DFREERTOS_KERNEL_DIR="$FREERTOS_KERNEL_DIR"
 cmake --build "$FREERTOS_BUILD"
 python3 tools/check_idis_firmware.py "$FREERTOS_BUILD/idis_freertos.elf"

@@ -39,7 +39,7 @@ infra/
     <vendor>/<library>/        # 上游原样代码，附 LICENSE 和版本
     arm/cmsis/                 # CMSIS core
     netx/crypto/               # 现有 infra/security/crypto 的归属
-    freertos/                  # 外部 RTOS 内核，原样引入
+    freertos/                  # 外部 RTOS checkout，原样引入；内核目录不提交
     zephyr/                    # 外部 RTOS 内核，原样引入
   boot/
     <boot>/                    # 独立 boot 镜像和升级工具

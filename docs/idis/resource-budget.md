@@ -75,7 +75,7 @@
 
 产品镜像实测（2026-11-13，`targets/idis_ip_meter/app`）：bss 32761 B、data 40 B、
 8 KiB 栈，合计 40993 B；64 KiB RAM 余约 23 KB。ROM 98157 B。FreeRTOS 副本：
-bss 45321 B、data 44 B、8 KiB 栈，合计 53557 B；ROM 100901 B。`nd_idis_objects_t`
+bss 45305 B、data 44 B、8 KiB 栈，合计 53541 B；ROM 102171 B。`nd_idis_objects_t`
 仍约 27 KB，主要是 22 个 profile 状态、脚本 RAM 覆盖、push、4 个日历和 M-Bus。
 setup 的 162 个参数值已改为按需读写 EEPROM，不再常驻 RAM；profile 的 256 B
 捕获缓冲改为单次捕获栈缓冲。

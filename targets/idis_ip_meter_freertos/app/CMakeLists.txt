@@ -4,7 +4,14 @@ project(idis_freertos_app C)
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(BOARD ${ROOT}/infra/boards/stategrid_single_phase)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
-set(FREERTOS ${ROOT}/infra/third_party/freertos/FreeRTOS-KernelV11.3.3)
+set(FREERTOS_KERNEL_DIR
+    "${ROOT}/infra/third_party/freertos/FreeRTOS-KernelV11.3.3"
+    CACHE PATH "FreeRTOS 11.3.3 kernel checkout")
+set(FREERTOS ${FREERTOS_KERNEL_DIR})
+if(NOT EXISTS "${FREERTOS}/tasks.c")
+    message(FATAL_ERROR
+        "FreeRTOS kernel not found at ${FREERTOS}. Set FREERTOS_KERNEL_DIR to a FreeRTOS 11.3.3 checkout.")
+endif()
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
 set(APP_SOURCES main.c startup.c legacy_stubs.c board_ports.c freertos.c)
@@ -66,7 +73,7 @@ target_include_directories(idis_freertos PRIVATE
 target_compile_definitions(idis_freertos PRIVATE IDIS_PHASES=${IDIS_PHASES})
 target_compile_options(idis_freertos PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
-    -ffunction-sections -fdata-sections -w -fpermissive)
+    -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables -w -fpermissive)
 target_link_libraries(idis_freertos PRIVATE board)
 target_link_options(idis_freertos PRIVATE
     -mcpu=cortex-m0 -mthumb -nostartfiles

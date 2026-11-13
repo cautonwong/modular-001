@@ -11,4 +11,8 @@ void idis_app_tick(void);
 
 uint32_t freertos_uptime_seconds(void);
 
+/* Coalescing request for the low-priority persistence workqueue. */
+void freertos_request_save(void);
+void idis_save_persisted(void);
+
 #endif

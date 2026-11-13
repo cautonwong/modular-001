@@ -9,16 +9,15 @@
 #define APP_TASK_PRIORITY 3u
 
 static TaskHandle_t app_task_handle;
+static TaskHandle_t worker_task_handle;
+static QueueHandle_t save_queue;
+
+#define SAVE_QUEUE_DEPTH 1u
+#define SAVE_WORK_ITEM 1u
 
 uint32_t freertos_uptime_seconds(void)
 {
     return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
-}
-
-void vApplicationTickHook(void)
-{
-    /* Preserve the legacy 10 ms timer-list service used by UART/relay. */
-    ndv_timer_tick(NULL);
 }
 
 void vApplicationMallocFailedHook(void)
@@ -35,11 +34,32 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
     }
 }
 
+static void worker_task(void *argument)
+{
+    (void)argument;
+    uint8_t item;
+    for (;;) {
+        if (xQueueReceive(save_queue, &item, portMAX_DELAY) == pdPASS
+            && item == SAVE_WORK_ITEM) {
+            idis_save_persisted();
+        }
+    }
+}
+
+void freertos_request_save(void)
+{
+    uint8_t item = SAVE_WORK_ITEM;
+    if (save_queue != NULL) {
+        (void)xQueueSend(save_queue, &item, 0);
+    }
+}
+
 static void app_task(void *argument)
 {
     (void)argument;
     TickType_t last_wake = xTaskGetTickCount();
     for (;;) {
+        ndv_timer_tick(NULL);
         idis_app_tick();
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(10));
     }
@@ -47,8 +67,12 @@ static void app_task(void *argument)
 
 void freertos_start(void)
 {
-    if (xTaskCreate(app_task, "app", APP_TASK_STACK_WORDS, NULL,
-                    APP_TASK_PRIORITY, &app_task_handle) != pdPASS) {
+    save_queue = xQueueCreate(SAVE_QUEUE_DEPTH, sizeof(uint8_t));
+    if (save_queue == NULL
+        || xTaskCreate(app_task, "app", APP_TASK_STACK_WORDS, NULL,
+                       APP_TASK_PRIORITY, &app_task_handle) != pdPASS
+        || xTaskCreate(worker_task, "work", 512, NULL, 1,
+                       &worker_task_handle) != pdPASS) {
         for (;;) {
         }
     }

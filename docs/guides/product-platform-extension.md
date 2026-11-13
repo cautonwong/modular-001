@@ -72,7 +72,7 @@ dependencies: []
 
 FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 适配层。
 
-1. 外部内核原样放 `infra/third_party/freertos/`，保留 LICENSE、版本和 `portable/GCC/ARM_CM0`、`portable/MemMang`。
+1. 外部内核 checkout 放 `infra/third_party/freertos/`（目录不提交），或在构建时设置 `FREERTOS_KERNEL_DIR` 指向 FreeRTOS 11.3.3；保留 LICENSE、`portable/GCC/ARM_CM0`、`portable/MemMang`。
 2. 复制 product target 为 `targets/<product>_freertos/`。
 3. 在复制 target 的 `app/` 放 `FreeRTOSConfig.h` 和 `freertos.c`；`freertos.c` 只做任务、队列、工作队列、ISR 投递和端口接线。
 4. `infra/rtos/freertos/` 只作为具体实现/胶水目录；它不是共享抽象层，不定义 `nd_os_port_t`，不提供公共 adapter。
