@@ -66,6 +66,15 @@ def firmware_elf(build: Path, target: str) -> Path:
     return build / name
 
 
+def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path) -> None:
+    acceptance = target / "tests/acceptance"
+    if not acceptance.is_dir():
+        return
+    for script in sorted(acceptance.glob("*.sh")):
+        matrix.run(f"{target.name}:accept:{script.stem}",
+                   ["bash", str(script), str(host_build / "idis_host_runner")])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -123,7 +132,8 @@ def main() -> int:
         elf = firmware_elf(build, target.name)
         matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
                                                 str(elf)])
-        print(f"TARGET {target.name}: build=cmake unit=shared acceptance=shared")
+        run_target_acceptance(matrix, target, host_build)
+        print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
 
     if matrix.failures:
         print("== FAILED ==")

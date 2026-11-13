@@ -8,6 +8,8 @@ cmake --build build --target firmware_sim
 python3 tests/acceptance/run.py --sim build/firmware_sim
 ```
 
+Target-specific IDIS cases live in `targets/idis_ip_meter/tests/acceptance/` and are run by `ci.sh`, not by the global CTest list.
+
 The runner writes `summary.json`, `report.md`, `run-scope.json` and one JSONL
 per case under `build/acceptance/evidence/<UTC-stamp>/`. Each run keeps its
 images under `build/acceptance/work/<case-id>/run-NN/`.

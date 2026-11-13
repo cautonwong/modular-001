@@ -249,14 +249,3 @@ set_tests_properties(firmware_acceptance PROPERTIES
     LABELS acceptance
     TIMEOUT 120
 )
-add_test(NAME acceptance_power_loss
-         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/power_loss.sh
-                 $<TARGET_FILE:idis_host_runner>)
-
-add_test(NAME acceptance_billing_default
-         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/billing_default.sh
-                 $<TARGET_FILE:idis_host_runner>)
-
-add_test(NAME acceptance_restart_persistence
-         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/restart_persistence.sh
-                 $<TARGET_FILE:idis_host_runner>)

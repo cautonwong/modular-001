@@ -22,7 +22,7 @@
 
 - 固件：`idis.bin` 96304 B，`text=96993 rodata=192 data=40 bss=32761`，含 8 KiB 栈共 40993 B RAM，ROM 97225 B。
 - FreeRTOS 变体：`idis_freertos.bin` 100040 B，`text=100627 rodata=192 data=44 bss=45285`，含 8 KiB 栈共 53521 B RAM，ROM 100863 B。
-- Host：125 个 ctest 全绿。
+- Host：122 个 ctest 全绿；每个 IDIS target 另跑 4 个 target acceptance。
 - 固件符号检查：49 个服务，13 个 IRQ handler。
 - Host 审计：属性 1570/1590，20 个失败全部是非法 OBIS `0-1:24.2.5..8.256`；方法 334/341，7 个 other 为 4 个非法 OBIS 加 3 个 crypto 方法；脚本 47/47。
 - 产品：`meter_electricity_single_phase_idis` 104 单相裸机；新增 `targets/idis_ip_meter_freertos` 作为 device-model 的 FreeRTOS target 副本。
@@ -56,7 +56,7 @@
 | P0.3 | 补 `test_axdr.c` | 长度、标量、嵌套 skip、截断、溢出 6 个测试通过 |
 | P0.4 | 移除 host 中人为的 PQ 平均值重置，让审计在正常平均路径上运行 | 审计失败只剩 20 个非法 OBIS |
 | P0.5 | 更新 `preparation-tracker.md` 和 `design-readiness.md` 的旧数字 | 92 个测试、104 固件、RAM/ROM 数字一致 |
-| P0.6 | 运行完整门禁并提交 | host 125/125，固件符号检查通过 |
+| P0.6 | 运行完整门禁并提交 | host 122/122 + target acceptance 4/4，固件符号检查通过 |
 
 ### P1 需要产品输入或硬件，但代码可先做
 
@@ -71,7 +71,7 @@
 | P1.7 | 功能控制、拉闸远程执行拒绝的测试 | 完成 | `test_idis_function.c`、`test_idis_access.c`、远程客户端拒绝本地脚本表 |
 | P1.8 | M-Bus VIF/VIFE 到 scaler_unit 的解码 | 阻塞 | 本地文档只有 COSEM 单位表，没有 EN 13757-3 VIF/VIFE 码表 |
 | P1.9 | `nd_idis_ids.h` 校验器，补 20 个对象的 PDF 抽查 | 完成 | `check_idis_ids.py`、`object-spot-check.md` |
-| P1.10 | 主循环 WFI、掉电关键状态先于 profile metadata、掉电重启 acceptance | 完成 | `tests/acceptance/power_loss.sh`，跳过最终保存后 PQ/profile 记录仍可恢复 |
+| P1.10 | 主循环 WFI、掉电关键状态先于 profile metadata、掉电重启 acceptance | 完成 | `targets/idis_ip_meter/tests/acceptance/power_loss.sh`，跳过最终保存后 PQ/profile 记录仍可恢复 |
 | P1.11 | 主继电器反馈监督、拉闸事件、billing 默认调度、无效时钟默认 tariff、EC-2 | 完成 | 反馈 2 s 后事件 68；60..64/69 写事件；billing 默认每月 1 日 00:00；时钟无效执行 tariff 脚本 1 |
 | P1.12 | 事件 26..29 接口和默认 tariff 日历 | 完成接口 | `nd_idis_event_communication()` 覆盖 remote/local start/end；默认日历每天 00:00 选 tariff 脚本 1；真实网络/本地接口触发仍等传输层 |
 | P1.13 | FreeRTOS target 副本、baremetal/RTOS 入口拆分、内核 third_party 和门禁 | 完成 | `targets/idis_ip_meter_freertos`，`baremetal.c`，`check_rtos_targets.py`；ROM 100863 B |
@@ -93,7 +93,7 @@ SAP 1 的全权访问目前没有 APDU/关联层认证，门禁只保证 SAP 到
 
 | 文档 | 断言 | 实际 |
 |---|---|---|
-| `design-readiness.md` | 74/74 测试 | 125/125 |
+| `design-readiness.md` | 74/74 测试 | 122 ctest + 4 target acceptance |
 | `design-readiness.md` | 30 个 IC 类、持久化 4 个 profile | 38 个 class_id 分派、22 个 profile |
 | `preparation-tracker.md` | 脚本 67 条全部编码 | 代码 45 条动作加 12 个空动作占位，部分表缺动作 |
 | `preparation-tracker.md` | push 完成 | 对象完成，传输、DataNotification 和触发点未接 |

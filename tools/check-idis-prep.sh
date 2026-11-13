@@ -11,6 +11,9 @@ echo "== host =="
 cmake -S tests -B "$BUILD" -G Ninja
 cmake --build "$BUILD"
 ctest --test-dir "$BUILD" --output-on-failure
+for acceptance in targets/idis_ip_meter/tests/acceptance/*.sh; do
+    bash "$acceptance" "$BUILD/idis_host_runner"
+done
 python3 tools/check_idis_audit.py "$BUILD/idis_host_runner"
 python3 tools/check_idis_ids.py
 python3 tools/check_components.py
