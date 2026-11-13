@@ -3,13 +3,19 @@
 #include <string.h>
 
 #include "domain/common/store.h"
+#include "infra/kernel/fifo.h"
 #include "infra/memory/sector_store.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "infra/kernel/resource_blocks.h"
 #include "nidavellir/include/kernel/device.h"
+#include "nidavellir/include/io_type.h"
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
 #include "infra/boards/stategrid_single_phase/relay_pins.h"
+#include "infra/boards/stategrid_single_phase/uart_driver.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
+#include "target.h"
+#include "lib_gpio.h"
+#include "lib_pmu.h"
 #include "cpu_surport.h"
 
 struct instance_t;
@@ -48,6 +54,49 @@ static const struct dev_info_t nor_flash_dev = {
 #define BOARD_FLASH_SECTOR 4096u
 static uint8_t flash_sector[BOARD_FLASH_SECTOR];
 
+#define BOARD_UART_FIFO_BYTES 128u
+static struct fifo_t uart_fifo[3];
+static uint8_t uart_fifo_buffer[3][BOARD_UART_FIFO_BYTES];
+
+static const UART_InitType uart_485_config = {
+    UART_MODE_Msk, UART_PARITY_EVEN_LIB, UART_WORDLEN_9B,
+    UART_FIRSTBIT_LSB, 9600,
+};
+static const UART_InitType uart_module_config = {
+    UART_MODE_Msk, UART_PARITY_EVEN_LIB, UART_WORDLEN_9B,
+    UART_FIRSTBIT_LSB, 9600,
+};
+static const UART_InitType uart_ir_config = {
+    UART_MODE_Msk, UART_PARITY_EVEN_LIB, UART_WORDLEN_9B,
+    UART_FIRSTBIT_LSB, 1200,
+};
+
+#define BOARD_CALIBRATION_OFFSET 57344u
+#define BOARD_CALIBRATION_MAGIC 0x43414C31u
+typedef struct {
+    uint32_t magic;
+    int32_t voltage;
+    int32_t current;
+    int32_t power;
+} board_calibration_record_t;
+
+static int32_t calibration_voltage = 18213639;
+static int32_t calibration_current = 288020000;
+static int32_t calibration_power = 1791867;
+
+static void board_calibration_load(void)
+{
+    board_calibration_record_t record;
+    if (eeprom_read_chk(NULL, &eeprom_dev, BOARD_CALIBRATION_OFFSET,
+                        sizeof(record), &record)
+        && record.magic == BOARD_CALIBRATION_MAGIC && record.voltage > 0
+        && record.current > 0 && record.power > 0) {
+        calibration_voltage = record.voltage;
+        calibration_current = record.current;
+        calibration_power = record.power;
+    }
+}
+
 static int board_store_read(void *ctx, uint32_t offset, uint8_t *buffer,
                             size_t length)
 {
@@ -67,10 +116,13 @@ static int board_store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
     if (length > 0xFFFFu) {
         return -1;
     }
-    return eeprom_write_chk(NULL, &eeprom_dev, offset, (uint16_t)length,
-                            (void *)buffer)
-               ? 0
-               : -1;
+    mcu_clear_watchdog();
+    int result = eeprom_write_chk(NULL, &eeprom_dev, offset,
+                                  (uint16_t)length, (void *)buffer)
+                     ? 0
+                     : -1;
+    mcu_clear_watchdog();
+    return result;
 }
 
 static int flash_read(void *ctx, uint32_t offset, uint8_t *buffer,
@@ -153,8 +205,116 @@ void board_flash_init(void)
                          BOARD_FLASH_SECTOR, flash_sector);
 }
 
+static void uart_receive_timeout(void)
+{
+}
+
+static void uart_send_timeout(void *ctx)
+{
+    (void)ctx;
+}
+
+static void uart_channel_init(uint8_t channel, const UART_InitType *config,
+                              uint8_t uart_index, uint8_t channel_type)
+{
+    struct uart_chl_init_t init = {
+        .tx_fifo = &uart_fifo[channel],
+        .rx_fifo = &uart_fifo[channel],
+        .uart_cfg = config,
+        .mcu_uart_index = uart_index,
+        .chl_type = channel_type,
+        .CallBackReceiveTimeOut = uart_receive_timeout,
+        .CallBackSendTimeOut = uart_send_timeout,
+    };
+    (void)uart_chl_initialize(&init);
+}
+
+void board_uart_init(void)
+{
+    fifoBuf_init(&uart_fifo[0], uart_fifo_buffer[0], BOARD_UART_FIFO_BYTES);
+    fifoBuf_init(&uart_fifo[1], uart_fifo_buffer[1], BOARD_UART_FIFO_BYTES);
+    fifoBuf_init(&uart_fifo[2], uart_fifo_buffer[2], BOARD_UART_FIFO_BYTES);
+    uart_channel_init(0, &uart_485_config, ND_UART_RS4851,
+                      UART_RS4851_CHL);
+    uart_channel_init(1, &uart_module_config, ND_UART_MODULE,
+                      UART_MODULE_CHL);
+    uart_channel_init(2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
+}
+
+void board_display_init(void)
+{
+    extern uint8_t lcd_init(uint8_t power_mode);
+    (void)lcd_init(AC_POWER_ON);
+}
+
+void board_esam_init(void)
+{
+    extern int openM_ioctl(int fd, int request, void *param);
+    (void)openM_ioctl(0, esam_type_poweron_cmd, NULL);
+}
+
+static volatile uint8_t key_event;
+
+static void board_pmu_isr(void *param)
+{
+    (void)param;
+    if (PMU_GetIOAINTStatus(GPIO_Pin_2)) {
+        PMU_ClearIOAINTStatus(GPIO_Pin_2);
+        key_event = 1;
+    }
+}
+
+int board_key_event_take(void)
+{
+    uint8_t event = key_event;
+    key_event = 0;
+    return event != 0;
+}
+
+void board_gpio_init(void)
+{
+    GPIOC->OEN &= ~BIT6;
+    GPIOC->IE &= ~BIT6;
+    GPIOC->ATT &= ~BIT6;
+    GPIOC->DAT |= BIT6;
+
+    GPIOB->OEN &= ~BIT8;
+    GPIOB->IE &= ~BIT8;
+    GPIOB->ATT &= ~BIT8;
+    GPIOB->DAT &= ~BIT8;
+
+    GPIOA->OEN |= BIT15 | BIT14 | BIT2;
+    GPIOA->IE |= BIT15 | BIT14 | BIT2;
+
+    GPIOC->OEN &= ~BIT9;
+    GPIOC->IE &= ~BIT9;
+    GPIOC->ATT |= BIT9 | BIT10;
+    GPIOC->DAT |= BIT9;
+    GPIOC->OEN |= BIT10;
+    GPIOC->IE |= BIT10;
+
+    GPIOF->OEN |= BIT1;
+    GPIOF->IE |= BIT1;
+    GPIOF->ATT |= BIT1;
+
+    GPIOB->ATT |= BIT0 | BIT6 | BIT9 | BIT10 | BIT11 | BIT12;
+
+    PMU_WakeUpPinConfig(GPIO_Pin_2, IOA_EDGEBOTH);
+    PMU_ClearIOAINTStatus(GPIO_Pin_2);
+    PMU_INTConfig(PMU_INT_IOAEN, ENABLE);
+    PMU_WakeUpPinConfig(GPIO_Pin_8, IOA_DISABLE);
+
+    struct isr_reg_ctx_t registration = {
+        .IsrFunctionRegister = board_pmu_isr,
+        .para = NULL,
+        .irq_index = IRQ_PMU,
+    };
+    (void)Isr_handle_regsit(&registration, IRQ_PMU);
+}
+
 void board_measurement_init(void)
 {
+    board_calibration_load();
     /* Rn8209_initialize() is a no-op; the UART bus carries the config. */
     if (rn8209_dev.dev_bus_ops != NULL && rn8209_dev.dev_bus_ops->init != NULL) {
         (void)rn8209_dev.dev_bus_ops->init((size_t)rn8209_dev.cfg);
@@ -187,7 +347,9 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (!rn8209_drv.dev_read(NULL, &rn8209_dev, URMS, 3, &raw)) {
             return -1;
         }
-        value = (int64_t)(REAL_K_U_INIT * (float)raw) / 10;
+        value = (int64_t)(((float)calibration_voltage / 1000000000.0f)
+                          * (float)raw)
+                / 10;
         scaler = -1;
         unit = ND_MEASUREMENT_UNIT_VOLT;
         break;
@@ -196,7 +358,9 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (!rn8209_drv.dev_read(NULL, &rn8209_dev, IARMS, 3, &raw)) {
             return -1;
         }
-        value = (int64_t)(REAL_K_I_INIT * (float)raw) / 10;
+        value = (int64_t)(((float)calibration_current / 1000000000.0f)
+                          * (float)raw)
+                / 10;
         scaler = -3;
         unit = ND_MEASUREMENT_UNIT_AMPERE;
         break;
@@ -205,7 +369,8 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (!rn8209_drv.dev_read(NULL, &rn8209_dev, POWERPA, 4, &raw)) {
             return -1;
         }
-        value = (int64_t)(REAL_K_P_INIT * (float)(int32_t)raw);
+        value = (int64_t)(((float)calibration_power / 1000000000.0f)
+                          * (float)(int32_t)raw);
         unit = ND_MEASUREMENT_UNIT_WATT;
         break;
     case ND_MEASURE_FREQUENCY:

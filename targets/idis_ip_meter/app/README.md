@@ -7,6 +7,9 @@ cmake -S targets/idis_ip_meter/app -B build/idis -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/arm-none-eabi.cmake"
 cmake --build build/idis
 python3 tools/check_idis_firmware.py build/idis/idis.elf
+
+# Host tests and firmware in one run.
+./tools/check-idis-prep.sh /tmp/idis-host /tmp/idis-fw
 ```
 
 The app target adds `infra/boards/stategrid_single_phase` as a subdirectory,
@@ -35,10 +38,13 @@ actually changes.
 
 The interrupt vector table covers all 32 peripheral IRQs and dispatches
 through `Isr_handle_regsit()`. UART0 to UART5, RTC, PMU, timer and DMA
-handlers are present. The current RN8209, EEPROM, SPI and IIC paths are
-polled.
+handlers are present. The PMU handler owns the key input, and SysTick drives
+the software timer list used by UART timeouts and relay pulses. The firmware
+also initializes the RS485, IR and module UART channels, the LCD, and the ESAM
+power/SPI path. The watchdog is fed from the one-second service loop.
 
-Calibration is not stored yet: the RN8209 conversion uses the
-`REAL_K_*_INIT` constants from `ndvh_rn8209.h`, and the board's
-`nd_get_index()` calibration lookup is a stub until the factory resource
-store is wired.
+RN8209 scaling reads a calibration record from EEPROM offset `0xE000` when
+the record magic and all three factors are valid. Blank EEPROM falls back to
+the `REAL_K_*_INIT` constants. The legacy `nd_get_index()` resource lookup is
+still a stub, so factory calibration parameters beyond the three scale
+factors are not read.

@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="${1:-/tmp/idis-prep-build}"
+FW_BUILD="${2:-${BUILD}-firmware}"
 
 cd "$ROOT"
 
@@ -12,3 +13,8 @@ ctest --test-dir "$BUILD" --output-on-failure
 python3 tools/check_components.py
 python3 tools/check_domain_contracts.py
 ./tools/check-layers.sh
+
+cmake -S targets/idis_ip_meter/app -B "$FW_BUILD" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/arm-none-eabi.cmake"
+cmake --build "$FW_BUILD"
+python3 tools/check_idis_firmware.py "$FW_BUILD/idis.elf"

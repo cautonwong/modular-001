@@ -23,7 +23,9 @@ list(FILTER DOMAIN_SOURCES EXCLUDE REGEX "/legacy/")
 set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
     ${ROOT}/infra/memory/sector_store.c
-    ${ROOT}/infra/kernel/utils.c)
+    ${ROOT}/infra/kernel/utils.c
+    ${ROOT}/infra/kernel/fifo.c
+    ${ROOT}/infra/kernel/time_link.c)
 
 add_executable(idis
     ${APP_SOURCES}

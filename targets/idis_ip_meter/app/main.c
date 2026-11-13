@@ -34,6 +34,8 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+#include "time_link.h"
+#include "time_link.h"
 
 extern void mcu_init(void *init_type);
 extern void cm0_systick_init(uint8_t cmd);
@@ -80,6 +82,7 @@ static int relay_connected = -1;
 void SysTick_Handler(void)
 {
     systick_ms++;
+    ndv_timer_tick(NULL);
 }
 
 static uint32_t uptime_seconds(void)
@@ -135,6 +138,23 @@ static int clock_write(void *ctx, const nd_dlms_datetime_t *now)
     return write_mcu_rtc(0, buffer, 7) ? 0 : -1;
 }
 
+static void rtc_init(void)
+{
+    if (read_mcu_rtc(0, &rtc_instance)
+        && rtc_instance.time.tm_year + 1900 >= 2020) {
+        return;
+    }
+    nd_dlms_datetime_t default_time = {
+        .year = 2026,
+        .month = 1,
+        .day = 1,
+        .hour = 0,
+        .minute = 0,
+        .second = 0,
+    };
+    (void)clock_write(NULL, &default_time);
+}
+
 static nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
 {
     return (nd_datetime_t){
@@ -149,6 +169,7 @@ static nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
 
 static void load_persisted(void)
 {
+    mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_load(&objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_load(&objects.energy, eeprom, EEPROM_ENERGY);
@@ -184,10 +205,12 @@ static void load_persisted(void)
     (void)nd_idis_image_load(&objects.image, eeprom, EEPROM_IMAGE);
     (void)nd_idis_setup_load(&objects.setup, eeprom, EEPROM_SETUP);
     (void)nd_idis_event_load(&objects.event, eeprom, EEPROM_EVENT);
+    mcu_clear_watchdog();
 }
 
 static void save_persisted(void)
 {
+    mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
@@ -210,13 +233,16 @@ static void save_persisted(void)
     }
     (void)nd_idis_mbus_save(&objects.mbus, eeprom, EEPROM_MBUS);
     (void)nd_idis_push_save(&objects.push, eeprom, EEPROM_PUSH);
+    mcu_clear_watchdog();
     (void)nd_idis_single_action_save(&objects.single_action, eeprom,
                                      EEPROM_SINGLE_ACTION);
     (void)nd_idis_monitor_save(&objects.monitors, eeprom, EEPROM_MONITOR);
     (void)nd_idis_limiter_save(&objects.limiter, eeprom, EEPROM_LIMITER);
     (void)nd_idis_image_save(&objects.image, eeprom, EEPROM_IMAGE);
     (void)nd_idis_setup_save(&objects.setup, eeprom, EEPROM_SETUP);
+    mcu_clear_watchdog();
     (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
+    mcu_clear_watchdog();
 }
 
 static void init_objects(void)
@@ -288,6 +314,7 @@ static void init_objects(void)
         nd_idis_profile_table_init(&objects.profiles, board_flash_port(),
                                    &clock_port)
         > 0;
+    mcu_clear_watchdog();
 
     port = (nd_cosem_port_t){
         .ctx = &objects,
@@ -348,7 +375,7 @@ static void poll_gpio(void)
     cover_open = open;
 
     int pressed = nd_board_key_pressed();
-    if (pressed && !key_down) {
+    if ((pressed && !key_down) || (board_key_event_take() && !key_down)) {
         backlight = !backlight;
         nd_board_backlight_set(backlight);
     }
@@ -409,6 +436,7 @@ static void accumulate_demand(void)
 
 static void on_second(uint32_t seconds)
 {
+    mcu_clear_watchdog();
     nd_dlms_datetime_t dlms;
     clock_read(NULL, &dlms);
     nd_datetime_t now = datetime_from_dlms(&dlms);
@@ -473,16 +501,24 @@ int main(void)
 {
     mcu_init(NULL);
     cm0_systick_init(1);
+    ndv_timer_init();
     __asm volatile("cpsie i" ::: "memory");
+    mcu_clear_watchdog();
 
     nd_board_relay_led_set(1);
+    board_gpio_init();
     nd_board_relay_feedback_input_enable();
     nd_board_cover_input_enable();
     nd_board_key_input_enable();
     board_store_init();
     board_flash_init();
     board_measurement_init();
+    board_uart_init();
+    board_display_init();
+    board_esam_init();
+    rtc_init();
     init_objects();
+    mcu_clear_watchdog();
 
     uint32_t last_second = 0;
     while (1) {
