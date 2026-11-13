@@ -13,5 +13,6 @@ void board_measurement_init(void);
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
                            uint8_t phase, nd_measurement_value_t *out);
 int board_adc_read(uint8_t channel, int32_t *value);
+void board_relay_apply(int connected);
 
 #endif

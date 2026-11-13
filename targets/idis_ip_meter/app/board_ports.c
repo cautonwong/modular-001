@@ -8,6 +8,7 @@
 #include "infra/kernel/resource_blocks.h"
 #include "nidavellir/include/kernel/device.h"
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
+#include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
 #include "cpu_surport.h"
 
@@ -225,4 +226,16 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         .phase = phase,
     };
     return 0;
+}
+
+void board_relay_apply(int connected)
+{
+    if (connected) {
+        nd_relay_on_pulse(1);
+    } else {
+        nd_relay_off_pulse(1);
+    }
+    mcu_delay_us(8000);
+    nd_relay_on_pulse(0);
+    nd_relay_off_pulse(0);
 }

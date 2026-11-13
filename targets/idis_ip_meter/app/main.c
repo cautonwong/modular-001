@@ -75,6 +75,7 @@ static int power_failed;
 static int cover_open;
 static int key_down;
 static int backlight;
+static int relay_connected = -1;
 
 void SysTick_Handler(void)
 {
@@ -450,6 +451,13 @@ static void on_second(uint32_t seconds)
         (void)nd_idis_mbus_on_second(&objects.mbus, channel);
     }
     (void)nd_idis_profiles_on_second(&objects.profiles, &port, 16, &clock);
+
+    int connected =
+        objects.disconnect.control_state == ND_DISCONNECT_CONNECTED;
+    if (connected != relay_connected) {
+        board_relay_apply(connected);
+        relay_connected = connected;
+    }
 
     poll_gpio();
     if (seconds % 60u == 0u) {
