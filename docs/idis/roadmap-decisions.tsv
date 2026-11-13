@@ -23,3 +23,4 @@ ts	phase	decision	why	evidence	result
 2026-11-13T04:51:23Z	P1.6	wrote profile wear measurement and strategy	PQ at 60 s currently costs about 4320 erases/day, about 23 days at 100k	docs/idis/profile-wear.md	measured, strategy open
 2026-11-13T04:51:23Z	P1.9	added nd_idis_ids checker and 20-row raw-text spot check	phase 0 left the header generator and spot check open	tools/check_idis_ids.py, docs/idis/object-spot-check.md	202 constants, 252 tuples, 20/20 raw hits
 2026-11-13T04:51:23Z	P1.blocked	left tariff [1..2], CTI and VIF/VIFE blocked	PDF gives a range but not per-script value; CTI format absent; EN 13757-3 table absent	docs/idis/roadmap-next.md P1.2/P1.5/P1.8	blocked, not faked
+2026-11-13T04:52:01Z	P1.final	committed the first-line work in 33bd729e and ran the combined gate	close the unit with evidence	33bd729e	91/91, audit budget ok, header check ok, RAM 40805, ROM 96441
