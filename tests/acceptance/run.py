@@ -18,9 +18,7 @@ from cases import Case, SelectorError, describe, select  # noqa: E402
 from sim import HarnessError, SimContext, SimHarness, SimRun, SimTimeout, evidence_record  # noqa: E402
 from sim import write_jsonl  # noqa: E402
 
-CASE_MODULES = tuple(
-    path.stem for path in sorted(HERE.glob("test_*.py"))
-)
+DEFAULT_CASE_DIR = ROOT / "targets/stategrid_meter/tests/acceptance"
 
 STATUS_EXIT = {
     "clean": 0,
@@ -40,9 +38,10 @@ class CaseResult:
     runs: list[SimRun] = field(default_factory=list)
 
 
-def load_cases() -> None:
-    for module in CASE_MODULES:
-        importlib.import_module(module)
+def load_cases(case_dir: Path) -> None:
+    sys.path.insert(0, str(case_dir))
+    for path in sorted(case_dir.glob("test_*.py")):
+        importlib.import_module(path.stem)
 
 
 def default_sim() -> Path:
@@ -190,12 +189,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--list", action="store_true", help="list selected cases and exit")
     parser.add_argument("--no-evidence", action="store_true")
     parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument(
+        "--cases", type=Path, default=DEFAULT_CASE_DIR,
+        help="directory containing target-specific test_*.py modules")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    load_cases()
+    load_cases(args.cases)
 
     try:
         selected = select(args.select)

@@ -62,6 +62,8 @@ def component_sources(component) -> list[Path]:
         for source in sorted(root.rglob("*.c")):
             if any(source == ex or ex in source.parents for ex in excludes):
                 continue
+            if "tests" in source.parts:
+                continue
             paths.append(source)
     return paths
 

@@ -147,12 +147,18 @@ target_link_libraries(host_runner PRIVATE blade_target_host)
 add_executable(idis_host_runner ${BLADE_ROOT}/targets/host/idis_host_main.c)
 target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_infra)
 
-file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c")
+file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c"
+    "${BLADE_ROOT}/targets/idis_ip_meter/tests/unit/*.c"
+    "${BLADE_ROOT}/targets/stategrid_meter/tests/unit/*.c")
 foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE unity test_support blade_target_host)
-    if(name STREQUAL "test_idis_port_skeleton" OR name STREQUAL "test_profile_store" OR name STREQUAL "test_dlms_assoc" OR name STREQUAL "test_alarm_state" OR name STREQUAL "test_dlms_apdu" OR name STREQUAL "test_idis_register" OR name STREQUAL "test_idis_profile_path" OR name STREQUAL "test_idis_event_path" OR name STREQUAL "test_idis_demand" OR name STREQUAL "test_idis_disconnect" OR name STREQUAL "test_idis_calendar" OR name STREQUAL "test_idis_extended" OR name STREQUAL "test_idis_clock" OR name STREQUAL "test_event_desc" OR name STREQUAL "test_idis_pq" OR name STREQUAL "test_idis_energy_store" OR name STREQUAL "test_idis_special_days" OR name STREQUAL "test_idis_profile_table" OR name STREQUAL "test_idis_script_table" OR name STREQUAL "test_idis_scheduler" OR name STREQUAL "test_idis_pq_params" OR name STREQUAL "test_idis_mbus" OR name STREQUAL "test_idis_push" OR name STREQUAL "test_idis_single_action" OR name STREQUAL "test_idis_monitor" OR name STREQUAL "test_idis_limiter" OR name STREQUAL "test_idis_image" OR name STREQUAL "test_idis_setup" OR name STREQUAL "test_idis_association" OR name STREQUAL "test_axdr" OR name STREQUAL "test_idis_access" OR name STREQUAL "test_profile_wear" OR name STREQUAL "test_idis_function")
+    if(src MATCHES "/targets/idis_ip_meter/tests/unit/"
+       OR name STREQUAL "test_dlms_assoc"
+       OR name STREQUAL "test_dlms_apdu"
+       OR name STREQUAL "test_axdr")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
     endif()
     add_test(NAME ${name} COMMAND ${name})
@@ -241,6 +247,7 @@ add_test(NAME firmware_sim
 
 add_test(NAME firmware_acceptance
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/run.py
+            --cases ${BLADE_ROOT}/targets/stategrid_meter/tests/acceptance
             --sim $<TARGET_FILE:firmware_sim>
             --workdir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/work
             --evidence-dir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/evidence

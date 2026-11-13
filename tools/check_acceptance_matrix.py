@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs" / "firmware-acceptance-matrix.md"
-ACCEPTANCE = ROOT / "tests" / "acceptance"
+ACCEPTANCE = ROOT / "targets" / "stategrid_meter" / "tests" / "acceptance"
 
 ROW_RE = re.compile(r"^\|\s*(ACC-[A-Z0-9-]+)\s*\|(.*)\|\s*$")
 DOMAIN_RE = re.compile(r"^### 6\.\d+\s+(.+?)\s*$")
