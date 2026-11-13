@@ -359,10 +359,10 @@
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl645</state>
                     <state>$PROJ_DIR$\..\board</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc\cm0</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\inc</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\inc</state>
                     <state>$PROJ_DIR$\..\tools\app_resource_tool</state>
                     <state>$PROJ_DIR$\..\..\..\domain\metering\legacy</state>
                     <state>$PROJ_DIR$\..\..\..\domain\tariff\legacy</state>
@@ -1427,10 +1427,10 @@
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
                     <state>$PROJ_DIR$\..\board</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc\cm0</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc</state>
-                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\inc</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\inc</state>
                     <state>$PROJ_DIR$\..\tools\app_resource_tool</state>
                     <state>$PROJ_DIR$\..\..\..\domain\metering\legacy</state>
                     <state>$PROJ_DIR$\..\..\..\domain\tariff\legacy</state>
@@ -2147,59 +2147,59 @@
             <group>
                 <name>MCU LIB</name>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_adc.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_adc.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_ana.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_ana.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_clk.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_clk.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_flash.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_flash.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_gpio.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_gpio.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_lcd.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_lcd.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_misc.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_misc.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_pmu.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_pmu.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_rtc.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_rtc.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_tmr.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_tmr.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_uart.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_uart.c</name>
                 </file>
                 <file>
-                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp inc\Lib_Driver\src\lib_wdt.c</name>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_wdt.c</name>
                 </file>
             </group>
             <file>
                 <name>$PROJ_DIR$\..\soc\cpu_v85xxp_isr.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\lib_CodeRAM.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\lib_CodeRAM.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\lib_cortex.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\lib_cortex.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\lib_LoadNVR.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\lib_LoadNVR.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\startup_target.s</name>
+                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\startup_target.s</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500_for_single.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\v8500_for_single.c</name>
             </file>
         </group>
         <group>

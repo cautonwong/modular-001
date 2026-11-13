@@ -1,7 +1,7 @@
 #include "targets/stategrid_meter/platform_adapter.h"
 
 #include "nidavellir.h"
-#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/board/board_io.h"
 
 #include "application/ports/platform.h"

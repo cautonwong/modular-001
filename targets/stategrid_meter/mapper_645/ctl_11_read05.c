@@ -9,7 +9,7 @@
 #include "cpu_surport.h"
 #include "domain/events/legacy/gs_record.h"
 #include "infra/kernel/resource_blocks.h"
-#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
 
 

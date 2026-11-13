@@ -1,6 +1,6 @@
 # Blade 组件化 monorepo 顶层设计
 
-状态：2026-11-10 草案。
+状态：2026-11-10 草案。平台目录和可见性以 `docs/platform-layout.md` 为准，产品线扩展步骤见 `docs/guides/product-platform-extension.md`。
 
 本文回答三个问题：
 

@@ -12,7 +12,7 @@
 #include "domain/metering/legacy/metering_applications.h"
 #include "targets/stategrid_meter/board/devices.h"
 #include "infra/kernel/resource_blocks.h"
-#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/driver_entry.h"
 

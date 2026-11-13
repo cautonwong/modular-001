@@ -1,6 +1,6 @@
 # Blade 可移植性顶层设计
 
-状态：2026-11-10 草案。
+状态：2026-11-10 草案。平台目录和可见性以 `docs/platform-layout.md` 为准，产品线扩展步骤见 `docs/guides/product-platform-extension.md`。
 
 本文只覆盖平台可移植性，包括 SoC、board、RTOS 和 domain profile。整体组件化 monorepo 设计，包括水表、燃气表、通信模块和协议组件，见 `docs/monorepo.md`。两者冲突时以 `docs/monorepo.md` 为准。SoC、board 和 Zephyr 设备模型的具体接缝见 `docs/device-model.md`。
 

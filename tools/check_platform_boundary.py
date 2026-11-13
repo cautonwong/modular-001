@@ -16,7 +16,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("application", "domain", "components", "infra")
 PLATFORM_PREFIXES = (
     "infra/soc/",
+    "infra/drivers/",
+    "infra/boards/",
     "infra/rtos/",
+    "infra/third_party/",
     "targets/",
     "zephyr/",
     "kernel/",
@@ -36,7 +39,10 @@ PLATFORM_HEADERS = {
 # Platform implementations are allowed to include their own SDK headers.
 PLATFORM_IMPLEMENTATION = (
     os.path.join("infra", "soc"),
+    os.path.join("infra", "drivers"),
+    os.path.join("infra", "boards"),
     os.path.join("infra", "rtos"),
+    os.path.join("infra", "third_party"),
     os.path.join("infra", "kernel"),
     os.path.join("infra", "security"),
     os.path.join("infra", "boot"),

@@ -3,7 +3,7 @@
 #include "645id_table.h"
 #include "ndvh_rn8209.h"
 #include "infra/kernel/resource_blocks.h"
-#include "infra/soc/v85xxp/v85xxp_system.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
     
 extern const struct dev_info_t rn8209_dev;
