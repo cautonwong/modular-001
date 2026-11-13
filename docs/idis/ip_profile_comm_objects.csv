@@ -1,0 +1,34 @@
+table,name,obis,class_id
+T8-mandatory,Push setup - On Connectivity,0-0:25.9.0.255,40
+T8-mandatory,Push setup - On Alarm,0-4:25.9.0.255,40
+T8-mandatory,Push setup - On Installation,0-7:25.9.0.255,40
+T8-mandatory,Push script table,0-0:10.0.108.255,9
+T8-mandatory,Alarm monitor 1,0-0:16.1.0.255,21
+T8-mandatory,Alarm monitor 2,0-0:16.1.1.255,21
+T8-mandatory,Alarm Descriptor 1,0-0:97.98.20.255,1
+T8-mandatory,Alarm Descriptor 2,0-0:97.98.21.255,1
+T8-mandatory,Push setup - Interval_1,0-1:25.9.0.255,40
+T8-mandatory,Push setup - Interval_2,0-2:25.9.0.255,40
+T8-mandatory,Push setup - Interval_3,0-3:25.9.0.255,40
+T8-mandatory,Push action scheduler - Interval_1,0-1:15.0.4.255,22
+T8-mandatory,Push action scheduler - Interval_2,0-2:15.0.4.255,22
+T8-mandatory,Push action scheduler - Interval_3,0-3:15.0.4.255,22
+T9-optional,Push setup - On Power down,0-5:25.9.0.255,40
+T9-optional,Push setup - Consumer Information,0-6:25.9.0.255,40
+T9-optional,Push action scheduler - Consumer Information,0-4:15.0.4.255,22
+T10-ip,TCP-UDP setup,0-0:25.0.0.255,41
+T10-ip,IPv4 setup,0-0:25.1.0.255,42
+T10-ip,IPv6 setup,0-0:25.7.0.255,48
+T11-gprs,PPP setup,0-0:25.3.0.255,44
+T11-gprs,GPRS modem setup,0-0:25.4.0.255,45
+T11-gprs,Modem configuration,0-0:2.0.0.255,27
+T11-gprs,Auto answer,0-0:2.2.0.255,28
+T11-gprs,Auto connect,0-0:2.1.0.255,29
+T11-gprs,GSM diagnostic,0-0:25.6.0.255,47
+T11-ethernet,MAC address setup,0-0:25.2.0.255,43
+T11-ethernet,Auto connect,0-0:2.1.0.255,29
+T11-g3,G3-PLC MAC layer counters,0-0:29.0.0.255,90
+T11-g3,G3-PLC MAC setup,0-0:29.1.0.255,91
+T11-g3,G3-PLC MAC 6LoWPAN adaptation layer setup,0-0:29.2.0.255,92
+T11-g3,MAC address setup,0-0:25.2.0.255,43
+T11-g3,Auto connect,0-0:2.1.0.255,29

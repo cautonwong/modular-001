@@ -132,6 +132,22 @@ static void test_weekday_matches_the_legacy_formula(void)
     TEST_ASSERT_EQUAL_UINT8(6, nd_calendar_weekday(1, 1, 2000)); /* Saturday */
 }
 
+
+static void test_add_seconds_handles_day_boundary(void)
+{
+    nd_datetime_t datetime = {0, 15, 10, 11, 11, 2026};
+    nd_datetime_t out;
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_add_seconds(&datetime, -900, &out));
+    TEST_ASSERT_EQUAL_UINT8(10, out.hour);
+    TEST_ASSERT_EQUAL_UINT8(0, out.minute);
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_add_seconds(&datetime, 3600, &out));
+    TEST_ASSERT_EQUAL_UINT8(11, out.hour);
+    TEST_ASSERT_EQUAL_UINT8(15, out.minute);
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_add_seconds(&datetime, 86400, &out));
+    TEST_ASSERT_EQUAL_UINT8(12, out.day);
+    TEST_ASSERT_EQUAL_UINT8(10, out.hour);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -145,5 +161,6 @@ int main(void)
     RUN_TEST(test_rtc_hex_is_ssmmhhddmmyyyy);
     RUN_TEST(test_rtc_bcd_uses_two_digit_year);
     RUN_TEST(test_weekday_matches_the_legacy_formula);
+    RUN_TEST(test_add_seconds_handles_day_boundary);
     return UNITY_END();
 }

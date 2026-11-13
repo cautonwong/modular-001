@@ -1,6 +1,6 @@
 #include "type_def.h"
 #include "nidavellir.h"
-#include "targets/stategrid_meter/board/meter_status.h"
+#include "infra/boards/stategrid_single_phase/meter_status.h"
 #include "time_link.h"
 #include "fr_698_esam.h"
 #include "io_type.h"

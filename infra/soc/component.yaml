@@ -2,7 +2,7 @@ name: infra.soc
 version: 0.1.0
 layer: infra
 paths: [infra/soc]
+exclude: [infra/soc/v85xxp]
 dependencies: [legacy.base_headers, legacy.kernel_headers]
 # Owned but not in the VG_DTZY firmware source table.
-exclude: [infra/soc/v85xxp inc/Lib_Driver/src/lib_adc_tiny.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_comp.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_crypt.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_dma.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_i2c.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_iso7816.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_pwm.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_spi.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_u32k.c, infra/soc/v85xxp inc/Lib_Driver/src/lib_version.c]
 legacy: true

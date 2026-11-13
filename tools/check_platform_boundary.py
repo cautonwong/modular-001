@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Enforce the platform boundary.
 
-Vendor SoC HAL and RTOS code may live unchanged under infra/soc or infra/rtos
-and include their own headers. The product target may include and call them to
+Vendor SoC HAL and RTOS code may live unchanged under infra/soc, infra/drivers,
+infra/boards or infra/third_party and include their own headers. RTOS-specific
+configuration and glue are target-local under the device-model policy. The product target may include and call them to
 adapt component ports. Shared application, domain and component code must stay
 platform-free, and only target/infra implementation code may call RTOS
 scheduling APIs directly. Known legacy kernel-header debt is tracked in
@@ -16,7 +17,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("application", "domain", "components", "infra")
 PLATFORM_PREFIXES = (
     "infra/soc/",
+    "infra/drivers/",
+    "infra/boards/",
     "infra/rtos/",
+    "infra/third_party/",
     "targets/",
     "zephyr/",
     "kernel/",
@@ -32,11 +36,23 @@ PLATFORM_HEADERS = {
     "rn8318.h",
     "rn8209.h",
     "nidavellir.h",
+    "FreeRTOS.h",
+    "task.h",
+    "queue.h",
+    "semphr.h",
+    "timers.h",
+    "event_groups.h",
+    "stream_buffer.h",
+    "portmacro.h",
+    "FreeRTOSConfig.h",
 }
 # Platform implementations are allowed to include their own SDK headers.
 PLATFORM_IMPLEMENTATION = (
     os.path.join("infra", "soc"),
+    os.path.join("infra", "drivers"),
+    os.path.join("infra", "boards"),
     os.path.join("infra", "rtos"),
+    os.path.join("infra", "third_party"),
     os.path.join("infra", "kernel"),
     os.path.join("infra", "security"),
     os.path.join("infra", "boot"),
@@ -46,7 +62,8 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 RTOS_CALL = re.compile(
     r"\b(ndv_timer_\w+|ndv_tasklet\w*|send_mesg|recv_mesg|"
     r"tasklet_create|tasklet_start|k_timer\w*|k_thread\w*|k_mutex\w*|"
-    r"k_msgq\w*)\s*\("
+    r"k_msgq\w*|xTaskCreate\w*|vTaskDelay\w*|vTaskStartScheduler|"
+    r"xQueue\w*|xSemaphore\w*|xTimer\w*|portYIELD\w*)\s*\("
 )
 
 

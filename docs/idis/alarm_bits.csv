@@ -1,0 +1,53 @@
+register,bit,alarm,event_codes
+1,0,Clock invalid,6
+1,1,Battery replace,7
+1,8,Program memory error,12
+1,9,RAM error,13
+1,10,NV memory error,14
+1,11,Measurement system error,16
+1,12,Watchdog error,15
+1,13,Fraud attempt,"40,42,44,46,49,50"
+1,16,M-Bus communication error ch1,100
+1,17,M-Bus communication error ch2,110
+1,18,M-Bus communication error ch3,120
+1,19,M-Bus communication error ch4,130
+1,20,M-Bus fraud attempt ch1,103
+1,21,M-Bus fraud attempt ch2,113
+1,22,M-Bus fraud attempt ch3,123
+1,23,M-Bus fraud attempt ch4,133
+1,24,Permanent error M-Bus ch1,106
+1,25,Permanent error M-Bus ch2,116
+1,26,Permanent error M-Bus ch3,126
+1,27,Permanent error M-Bus ch4,136
+1,28,Battery low on M-Bus ch1,102
+1,29,Battery low on M-Bus ch2,112
+1,30,Battery low on M-Bus ch3,122
+1,31,Battery low on M-Bus ch4,132
+2,0,Total Power Failure,1
+2,1,Power Resume,2
+2,2,Voltage Missing Phase L1,82
+2,3,Voltage Missing Phase L2,83
+2,4,Voltage Missing Phase L3,84
+2,5,Voltage Normal Phase L1,85
+2,6,Voltage Normal Phase L2,86
+2,7,Voltage Normal Phase L3,87
+2,8,Missing Neutral,89
+2,9,Phase Asymmetry,90
+2,10,Current Reversal,91
+2,11,Wrong Phase Sequence,88
+2,12,Unexpected Consumption,52
+2,13,Key Exchanged,48
+2,14,Bad Voltage Quality L1,92
+2,15,Bad Voltage Quality L2,93
+2,16,Bad Voltage Quality L3,94
+2,17,External Alert,20
+2,18,Local communication established,158
+2,19,New M-Bus Device Installed Ch1,105
+2,20,New M-Bus Device Installed Ch2,115
+2,21,New M-Bus Device Installed Ch3,125
+2,22,New M-Bus Device Installed Ch4,135
+2,27,M-Bus valve alarm Ch1,164
+2,28,M-Bus valve alarm Ch2,174
+2,29,M-Bus valve alarm Ch3,184
+2,30,M-Bus valve alarm Ch4,194
+2,31,Disconnect/Reconnect Failure,68
