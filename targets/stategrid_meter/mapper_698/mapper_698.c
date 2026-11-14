@@ -7,6 +7,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/events/gs_record_tables.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
+#include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -25,50 +26,7 @@
 
 
 
-
-
-
-
 //extern const uint8_t   init_Meter_Number[];//表号
-
-
-
-
-
-
-extern const uint32_t record_head_t1[];
-extern const uint32_t record_head_t0[];
-
-
-extern void* get_pipeline_ctx(struct instance_t* instance, pid_t pipeline_id);
-
-extern int GET_0_Energy(struct instance_t* instance, uint32_t id, uint8_t* buf, uint8_t mode, void *ctx);
-extern int GET_1_Demand(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int GET_2_Variable(struct instance_t* instance, uint32_t id, uint8_t* buf, uint8_t mode, void *ctx);
-extern int SET_2_Variable(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-
-extern int GET_3_Event(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int SET_3_Event(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-
-extern int GET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-
-extern int ACTION_2_Variable(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int ACTION_3_Event(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int ACTION_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int ACTION_5_Frozen(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int ACTION_8_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void *pctx);
-extern int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx);
-
-extern int GET_5_Frozen(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int SET_5_Frozen(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int GET_6_Collection(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int GET_7_Aggregate(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int GET_8_Control(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int SET_8_Control(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int GET_e_Monitor(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int GET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
 
 #define POINTER_EMPTY(a)  if(a == NULL) { return -1; }
 struct record_item_t
