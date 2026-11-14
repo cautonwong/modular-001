@@ -68,4 +68,7 @@ fi
 if ! python3 "$root/tools/check_platform_boundary.py"; then
     status=1
 fi
+if ! python3 "$root/tools/check_externs.py"; then
+    status=1
+fi
 exit "$status"
