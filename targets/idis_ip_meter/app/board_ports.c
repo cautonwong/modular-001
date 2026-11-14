@@ -12,6 +12,7 @@
 #include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "infra/boards/stategrid_single_phase/uart_driver.h"
 #include "infra/boards/stategrid_single_phase/board_ops.h"
+#include "infra/boards/stategrid_single_phase/eeprom.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
 #include "target.h"
@@ -21,14 +22,6 @@
 
 struct instance_t;
 
-extern int eeprom_initialize(struct instance_t *instance,
-                             const struct dev_info_t *dev);
-extern int eeprom_read_chk(struct instance_t *instance,
-                           const struct dev_info_t *dev, uint32_t addr,
-                           uint16_t len, void *src);
-extern int eeprom_write_chk(struct instance_t *instance,
-                            const struct dev_info_t *dev, uint32_t addr,
-                            uint16_t len, void *src);
 
 static const struct dev_info_t eeprom_dev = {
     .dev_type = DEV_EEPROM,
