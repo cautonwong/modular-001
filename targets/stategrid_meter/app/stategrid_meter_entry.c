@@ -13,6 +13,7 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "infra/boards/stategrid_single_phase/devices.h"
+#include "infra/boards/stategrid_single_phase/board_ops.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -43,7 +44,6 @@ struct mbase_control_block_t* mbase_cb_do_not_operation;//只用于仿真调试�
 
 
 #ifdef WIN32
-extern const struct driver_ops_t  eeprom_driver;
 const struct dev_info_t eeprom_dev = 
 {
     0x00,0x01,0xFFFF,0x00,0x00, NULL, &eeprom_driver, NULL, NULL, NULL, NULL,".//e2prom.dat"

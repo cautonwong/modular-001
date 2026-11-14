@@ -11,6 +11,8 @@
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
 #include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "infra/boards/stategrid_single_phase/uart_driver.h"
+#include "infra/boards/stategrid_single_phase/board_ops.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
 #include "target.h"
 #include "lib_gpio.h"
@@ -19,12 +21,6 @@
 
 struct instance_t;
 
-extern const struct bus_ops_t iic_bus;
-extern const struct bus_ops_t mcu_uart_bus_ops;
-extern const struct bus_ops_t spi_mode3;
-extern const struct driver_ops_t eeprom_driver;
-extern const struct driver_ops_t rn8209_drv;
-extern const struct driver_ops_t nor_flash_driver;
 extern int eeprom_initialize(struct instance_t *instance,
                              const struct dev_info_t *dev);
 extern int eeprom_read_chk(struct instance_t *instance,

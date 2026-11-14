@@ -12,22 +12,11 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/boards/stategrid_single_phase/devices.h"
+#include "infra/boards/stategrid_single_phase/board_ops.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
-
-
-extern const struct driver_ops_t  eeprom_driver;
-extern const struct bus_ops_t iic_bus;
-extern const struct bus_ops_t spi_mode3;
-extern const struct bus_ops_t spi_mode1;
-extern const struct driver_ops_t  uart_driver;
-extern const struct driver_ops_t rn8209_drv;
-extern const struct driver_ops_t nor_flash_driver;
-extern const struct bus_ops_t mcu_uart_bus_ops;
-extern void gpio_configuration_AC(void);
-extern void fnINTTC3_Init(uint8_t cmd);
 
 static uint8_t fifo_buf[32];
 static struct fifo_t irq_fifo;
