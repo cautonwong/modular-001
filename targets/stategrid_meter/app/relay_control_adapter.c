@@ -11,7 +11,7 @@
 #include "infra/memory/arena.h"
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "domain/metering/legacy/metering_applications.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/boards/stategrid_single_phase/relay_config.h"
 #include "kernel/legacy_control_block.h"
 

@@ -10,7 +10,7 @@
 #define  ADD_NEG    0x20
 #define  DEC_NEG    0x10
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
-#include "domain/metering/legacy/metering_applications.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_layout.h"

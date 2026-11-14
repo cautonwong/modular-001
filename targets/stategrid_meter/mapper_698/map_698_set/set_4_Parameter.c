@@ -3,7 +3,7 @@
 #include "fr_698.h"
 #include "port.h"
 #include "gs_record.h"
-#include "domain/freeze/legacy/freeze_applications.h"
+#include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "domain/tariff/legacy/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

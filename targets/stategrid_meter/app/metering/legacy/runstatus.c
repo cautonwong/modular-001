@@ -6,7 +6,7 @@
 #include "fr_698.h"
 #include "domain/load_control/relay_status.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "domain/metering/legacy/metering_applications.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
