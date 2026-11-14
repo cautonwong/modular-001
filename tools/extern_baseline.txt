@@ -31,7 +31,6 @@ targets/stategrid_meter/app/relay_control_adapter.c 2
 targets/stategrid_meter/app/rtos/nidavellir.c 4
 targets/stategrid_meter/app/stategrid_meter_entry.c 4
 targets/stategrid_meter/board/cpu_v85xxp_isr.c 4
-targets/stategrid_meter/firmware/gnu/startup.c 7
 targets/stategrid_meter/iar for arm/driver_test.c 2
 targets/stategrid_meter/mapper_645/ctl_11_read04.c 1
 targets/stategrid_meter/mapper_645/ctl_11_read05.c 4
