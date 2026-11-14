@@ -14,11 +14,6 @@
 #include "kernel/legacy_control_block.h"
 
 
-extern void start_emu_signal_pro(void);
-extern unsigned char WriteRn8209(unsigned char ChipAddr, unsigned char* Buf, unsigned char length , const struct dev_info_t* dev);
-extern void  mcu_clear_watchdog(void);
-extern uint8_t mcu_delay_us(volatile uint16_t count);
-extern uint32_t long_bcd_tohex(uint32_t bcd);
 uint32_t over_Imax;
 static uint8_t Buffer[50];
 //static struct factor_adj_meter_t Factory3;
