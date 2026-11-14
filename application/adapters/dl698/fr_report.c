@@ -13,20 +13,9 @@ struct instance_t;
 #include "fr_645_report.h"
 #include "fr_report_frames.h"
 
-extern uint8_t DEVICE_ERR;
-extern void report_3320list_add(struct instance_t* instance, uint32_t oad);
-extern uint8_t active_report_3320list_confirmed(struct instance_t* instance);
-extern uint8_t report_3320list_confirmed(struct instance_t* instance, uint8_t cnl, uint32_t oad, uint8_t confirm_SUB_event);
-extern uint8_t report_3320list_confirmed_All_channel(struct instance_t* instance, uint32_t oad);
-extern int fr_handle_report_response(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
-extern void EventOut_698_check(struct instance_t* instance);
-extern uint8_t report_channel_check(struct instance_t* instance, uint16_t channel);
-extern uint32_t follow_report_3320List_Latest_oad_get(struct instance_t* instance, uint8_t chn);
-
-extern void report_port_open(struct instance_t* instance);
 
 
-extern uint8_t read_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t mode);
+
 
 
 

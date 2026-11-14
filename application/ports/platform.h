@@ -2,6 +2,7 @@
 #define ND_APPLICATION_PORTS_PLATFORM_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 typedef struct nd_platform_port {
     void *ctx;
@@ -12,5 +13,8 @@ typedef struct nd_platform_port {
 void nd_platform_bind(const nd_platform_port_t *port);
 void nd_platform_watchdog_kick(void);
 void nd_platform_event_output_set(bool enable);
+
+/* Device health bits owned by the board (BIT0 ESAM, BIT1 EEPROM). */
+extern uint8_t DEVICE_ERR;
 
 #endif

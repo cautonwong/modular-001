@@ -85,4 +85,7 @@ void esam_698_init(struct instance_t* instance, uint8_t power_mode);
 uint8_t get_key_status(struct instance_t* instance);
 uint32_t fr_698_current_esam_timeout_get(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t client_index);
 int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad);
+struct esam_698_input_t;
+struct esam_698_output_t;
+int check_upreport_esam_rn_mac(struct instance_t* instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 #endif //__FR_698_ESAM_H__

@@ -19,14 +19,15 @@ EXTERN = re.compile(r"^\s*extern\s")
 
 def counts() -> dict[str, int]:
     found: dict[str, int] = {}
-    for path in sorted((ROOT / "targets").rglob("*.c")):
-        rel = path.relative_to(ROOT)
-        if "build" in rel.parts:
-            continue
-        number = sum(1 for line in path.read_text(errors="replace").splitlines()
-                     if EXTERN.match(line))
-        if number:
-            found[rel.as_posix()] = number
+    for base in (ROOT / "targets", ROOT / "application"):
+        for path in sorted(base.rglob("*.c")):
+            rel = path.relative_to(ROOT)
+            if "build" in rel.parts:
+                continue
+            number = sum(1 for line in path.read_text(errors="replace").splitlines()
+                         if EXTERN.match(line))
+            if number:
+                found[rel.as_posix()] = number
     return found
 
 

@@ -4,6 +4,7 @@
 struct instance_t;
 #include "fr_698.h"
 #include "fr_698_internal.h"
+#include "fr_698_esam.h"
 
 #define SetRequestNormal            1
 #define SetRequestNormalList        2
@@ -14,7 +15,6 @@ struct instance_t;
 #define ActionThenGetRequestNormalList  3
 
 
-extern int security_mode_word_check(struct instance_t* instance, struct pipeline_t* pipeline, uint8_t cmd, uint32_t oad);
 
 
 int get_SET_and_ACTION_Request_len(struct instance_t*, struct pipeline_t* pipeline, nd_dl698_msg_t*)
