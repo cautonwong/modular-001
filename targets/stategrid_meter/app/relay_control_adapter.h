@@ -3,4 +3,6 @@
 
 #include "domain/load_control/relay_control_port.h"
 
+void save_relay_state(struct instance_t *instance);
+
 #endif

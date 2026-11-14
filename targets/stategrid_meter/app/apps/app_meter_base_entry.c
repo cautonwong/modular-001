@@ -13,7 +13,7 @@
 #include "domain/events/legacy/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/freeze/legacy/freeze_applications.h"
-#include "domain/load_control/legacy/load_control_applications.h"
+#include "targets/stategrid_meter/app/relay_control_adapter.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "domain/tariff/legacy/tariff_applications.h"
 #include "infra/boards/stategrid_single_phase/relay_config.h"
@@ -285,10 +285,10 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
             backlight_pro(instance, pipeline, mesg);
 
             ND_SIM_STAGE("do_relay");
-            do_relay(instance, pipeline);
+            relay_control_second(instance);
 
             ND_SIM_STAGE("relay_led_ctl");
-            relay_led_ctl(instance, pipeline);
+            relay_control_led(instance);
 
             ND_SIM_STAGE("IOStateCheck");
             IOStateCheck(instance, pipeline);

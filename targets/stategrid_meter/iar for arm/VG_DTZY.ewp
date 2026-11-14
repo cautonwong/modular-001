@@ -2723,9 +2723,6 @@
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\events\legacy\gs_rtc_err_event.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\load_control\legacy\relay_control.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\load_control\load_control.c</name>
             </file>
             <file>

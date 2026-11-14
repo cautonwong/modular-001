@@ -24,7 +24,6 @@ includes=(
     -I "$root/domain/tariff/legacy"
     -I "$root/domain/events/legacy"
     -I "$root/domain/freeze/legacy"
-    -I "$root/domain/load_control/legacy"
     -I "$root/domain/display/legacy"
     -I "$root/targets/stategrid_meter/tools/app_resource_tool"
     -I "$root/targets/stategrid_meter/app/apps/legacy/app_645_server"
@@ -42,7 +41,6 @@ files=(
     infra/kernel/rtc.c
     targets/stategrid_meter/app/metering/legacy/energy.c
     targets/stategrid_meter/app/tariff/legacy/touFee.c
-    targets/stategrid_meter/app/load_control/legacy/relay_control.c
     targets/stategrid_meter/app/metering/legacy/runstatus.c
     targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
     targets/stategrid_meter/app/apps/app_meter_base_entry.c
