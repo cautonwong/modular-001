@@ -46,6 +46,7 @@ files=(
     targets/stategrid_meter/app/apps/app_meter_base_entry.c
     targets/stategrid_meter/app/metering_energy_adapter.c
     targets/stategrid_meter/app/relay_control_adapter.c
+    targets/stategrid_meter/app/display_control_adapter.c
     targets/stategrid_meter/app/stategrid_meter_entry.c
     targets/stategrid_meter/app/tariff_lookup.c
     targets/stategrid_meter/app/tariff_lookup_eeprom.c

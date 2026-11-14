@@ -2594,7 +2594,7 @@
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\metering\legacy\energy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display\legacy\gs_backlight_ctrl.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display_control_adapter.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\events\legacy\gs_cover_event.c</name>
@@ -2610,6 +2610,9 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\display\backlight.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\display\backlight_control.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\tariff\tariff.c</name>
