@@ -67,10 +67,26 @@ def firmware_elf(build: Path, target: str) -> Path:
     return build / name
 
 
-def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path) -> None:
+def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
+                          root: Path, build_root: Path) -> None:
     acceptance = target / "tests/acceptance"
     if not acceptance.is_dir():
         return
+    cases = acceptance
+    pointer = acceptance / "CASES"
+    if pointer.is_file():
+        cases = (acceptance / pointer.read_text(encoding="utf-8").strip()).resolve()
+        if not cases.is_dir():
+            print(f"[{target.name}:accept] CASES points at missing {cases}")
+            matrix.failures.append(f"{target.name}:accept")
+            return
+    if any(cases.glob("test_*.py")):
+        matrix.run(f"{target.name}:accept",
+                   [sys.executable, str(root / "tests/acceptance/run.py"),
+                    "--runner", str(host_build / "idis_host_runner"),
+                    "--cases", str(cases),
+                    "--workdir", str(build_root / "acceptance/work" / target.name),
+                    "--evidence-dir", str(build_root / "acceptance/evidence" / target.name)])
     for script in sorted(acceptance.glob("*.sh")):
         matrix.run(f"{target.name}:accept:{script.stem}",
                    ["bash", str(script), str(host_build / "idis_host_runner")])
@@ -135,7 +151,7 @@ def main() -> int:
         elf = firmware_elf(build, target.name)
         matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
                                                 str(elf)])
-        run_target_acceptance(matrix, target, host_build)
+        run_target_acceptance(matrix, target, host_build, root, build_root)
         print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
 
     if matrix.failures:
