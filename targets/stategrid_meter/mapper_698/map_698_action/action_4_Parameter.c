@@ -2,8 +2,8 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #ifndef WIN32
-#include "gs_record.h"
-#include "domain/events/legacy/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "domain/common/time_format.h"
 #include "infra/kernel/resource_blocks.h"

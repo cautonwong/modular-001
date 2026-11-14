@@ -20,7 +20,6 @@ includes=(
     -I "$root/infra/third_party/arm/cmsis"
     -I "$root/infra/soc/v85xxp/v8500/vendor"
     -I "$root/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc"
-    -I "$root/domain/events/legacy"
     -I "$root/domain/display/legacy"
     -I "$root/targets/stategrid_meter/tools/app_resource_tool"
     -I "$root/targets/stategrid_meter/app/apps/legacy/app_645_server"
@@ -43,6 +42,8 @@ files=(
     targets/stategrid_meter/app/apps/app_meter_base_entry.c
     targets/stategrid_meter/app/metering_energy_adapter.c
     targets/stategrid_meter/app/relay_control_adapter.c
+    targets/stategrid_meter/app/record_storage_adapter.c
+    application/ports/record_storage.c
     targets/stategrid_meter/app/display_control_adapter.c
     targets/stategrid_meter/app/stategrid_meter_entry.c
     targets/stategrid_meter/app/tariff_lookup.c

@@ -6,7 +6,7 @@ struct instance_t;
 #include "fr_698.h"
 #include "fr_axdr_codec.h"
 #include "application/ports/platform.h"
-#include "domain/events/legacy/gs_record.h"
+#include "application/ports/record_storage.h"
 #include "domain/common/time_format.h"
 
 
@@ -783,7 +783,7 @@ int single_len, orig_len;
             //if (rcsd_req[i] == rcsd_src[k])  // 
             {
                 //特殊rcsd长度处理
-                single_len = record_change_format(instance, tmpbuf, p_src, rcsd_req[i], 0, RFC_GET_STORE_LEN);
+                single_len = nd_record_storage_change_format(tmpbuf, p_src, rcsd_req[i], 0, ND_RECORD_GET_STORE_LEN);
                 if (single_len < 0)
                 {
                     //正常处理
@@ -811,7 +811,7 @@ int single_len, orig_len;
                     }
                     else
                     {
-                        orig_len = record_change_format(instance, tmpbuf, p_src, rcsd_req[i], rcsd_src[k], RFC_READ);
+                        orig_len = nd_record_storage_change_format(tmpbuf, p_src, rcsd_req[i], rcsd_src[k], ND_RECORD_READ);
                         if (orig_len >= 0)
                         {
                             if (mode)
@@ -842,7 +842,7 @@ int single_len, orig_len;
             }
             else
             {
-                single_len = record_change_format(instance, tmpbuf, p_src, rcsd_src[k], 0,  RFC_GET_STORE_LEN);
+                single_len = nd_record_storage_change_format(tmpbuf, p_src, rcsd_src[k], 0, ND_RECORD_GET_STORE_LEN);
                 if (single_len < 0)
                 {
                     single_len = nd_size(instance, tmpbuf,rcsd_src[k]);
@@ -1184,7 +1184,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
 {
 #ifndef WIN32
     struct context_698_t* p_ctx = (struct context_698_t*)ctx;
-    struct record_storage_id_info_t record_id_info; 
+    uint32_t record_save_index = 0;
     struct circular_info_t circular_info = {0};
     uint32_t *rcsd_req = (uint32_t *)rcsd_info; // 待定
     uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance);   
@@ -1235,7 +1235,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
     //方案号 
     rcsd_schem = rcsd_req_schem_pro(oad, rcsd_req);
     oad_schem = oad | (rcsd_schem<<13);
-    ret = get_record_id_info(instance, oad_schem, &record_id_info);
+    ret = nd_record_storage_save_index(oad_schem, &record_save_index);
     if(ret < 0)
     {
         return -DAR_OBJECT_NOT_EXIST;
@@ -1273,7 +1273,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
                 rsd_info->interval = 0; 
                 circular_info.mode = 0;
             }
-            ret = nd_log_output(instance, record_id_info.save_index,  ptr_tmp, 1, &circular_info);
+            ret = nd_log_output(instance, record_save_index,  ptr_tmp, 1, &circular_info);
             circular_info.mode =   rsd_info->mode; 
             
             if ((0 == non_period) && (rsd_info->select == 1) && ((rsd_info->mode == 2) || (rsd_info->mode == 3))) //方法1  周期性冻结 按时间搜索 返回最近一条
@@ -1286,7 +1286,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
             break;
             
         case 9: //上n次
-            ret = nd_log_output(instance, record_id_info.save_index,  ptr_tmp, 1, &circular_info);
+            ret = nd_log_output(instance, record_save_index,  ptr_tmp, 1, &circular_info);
 
             if (rsd_info->last_no == 0) // WS测试要求 读取上0次返回越界
             {
@@ -1324,7 +1324,7 @@ int record_data_package(struct instance_t* instance, uint32_t oad, uint8_t* buf,
     {
         nd_platform_watchdog_kick();
         //获取1条记录内容
-        ret = nd_log_output(instance, record_id_info.save_index,  ptr_tmp, circular_info.unit_size, &circular_info);
+        ret = nd_log_output(instance, record_save_index,  ptr_tmp, circular_info.unit_size, &circular_info);
         if(ret < 0)
         {
             return -DAR_OTHERS_ERROR;

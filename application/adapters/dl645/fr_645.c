@@ -6,8 +6,8 @@
 #endif
 #include "application/adapters/dl645/fr_645_env.h"
 #include "application/ports/fifo.h"
+#include "application/ports/record_storage.h"
 #include "application/adapters/dl645/fr_645_context.h"
-#include "gs_record.h"
 #include "645id_table.h"
 #include "fr_645_report.h"
 #include <string.h>
@@ -798,7 +798,7 @@ uint32_t ID=0;
                 ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
                 if(ERRBYTE == 0)
                 {
-                    trigger_MeterWr645_record(instance,   ID, 0);
+                    nd_record_storage_trigger_645_record(ID, 0);
                     tx_len = 0;
                 }
                 else
@@ -815,7 +815,7 @@ uint32_t ID=0;
                     ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
                     if(ERRBYTE == 0)
                     {
-                        trigger_MeterWr645_record(instance,   ID, 0);
+                        nd_record_storage_trigger_645_record(ID, 0);
                         tx_len = 0;
                     }
                     else

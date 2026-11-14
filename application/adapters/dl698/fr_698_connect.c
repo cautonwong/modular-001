@@ -1,9 +1,9 @@
 #include <stdbool.h>
 #include "application/ports/fifo.h"
+#include "application/ports/record_storage.h"
 #include "application/adapters/dl698/fr_698_env.h"
 struct instance_t;
 #include "fr_698.h"
-#include "domain/events/legacy/gs_record.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "meter_base_view.h"
@@ -297,7 +297,7 @@ static int __password_process(struct instance_t* instance, struct pipeline_t* pi
         nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] = 0;
 
         
-        MeterWr_obj_list_clear(instance, pipeline, NULL);
+        nd_record_storage_clear_program_list(pipeline, NULL);
         return DL698_SEC_SUCCESS;        
     }
     else
@@ -446,7 +446,7 @@ static int __symmetry_process(struct instance_t* instance, struct pipeline_t* pi
 //        nd_mb_clientaddr(instance) = ctx->CA;
 
         
-        MeterWr_obj_list_clear(instance, pipeline, NULL);
+        nd_record_storage_clear_program_list(pipeline, NULL);
         return DAR_SUCCESS;
     }
     else
@@ -565,7 +565,7 @@ int fr_handle_disconnect(struct instance_t* instance, struct pipeline_t* pipelin
     
     if ((nd_mb_connect_status(instance)[ctx->channel][0] == false)&& (nd_mb_connect_status(instance)[ctx->channel][1] == false))
     {
-        MeterWr_obj_list_clear(instance, pipeline, NULL);
+        nd_record_storage_clear_program_list(pipeline, NULL);
     }
     
     //复位ESAM
@@ -738,7 +738,7 @@ int fr_handle_disconnect2(struct instance_t* instance,  struct pipeline_t* pipel
     
     if ((nd_mb_connect_status(instance)[channel][0] == false)&& (nd_mb_connect_status(instance)[channel][1] == false))
     {
-        MeterWr_obj_list_clear(instance, pipeline, NULL);
+        nd_record_storage_clear_program_list(pipeline, NULL);
     }
     
     //复位ESAM

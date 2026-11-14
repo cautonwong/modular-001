@@ -3,7 +3,7 @@
 #include "kernel/pids.h"
 #include "application/ports/platform.h"
 #include "application/adapters/dl645/fr_645_context.h"
-#include "gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "645id_table.h"
 #include "fr_698.h"
 #include "utils.h"

@@ -4,7 +4,7 @@
 #include "nidavellir.h"
 #include "fr_645_report.h"
 #include "fr_698.h"
-#include "gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 
 #include "domain/load_control/load_control.h"

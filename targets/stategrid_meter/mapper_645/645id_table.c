@@ -3,7 +3,7 @@
 #include "645id_table.h"
 #include "port.h"
 #include "utils.h"
-#include "gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "fr_645_report.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"

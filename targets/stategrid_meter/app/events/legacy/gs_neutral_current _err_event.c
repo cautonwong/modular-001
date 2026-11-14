@@ -1,5 +1,5 @@
 #include "nidavellir.h"
-#include "gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/neutral_current.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "kernel/legacy_control_block.h"

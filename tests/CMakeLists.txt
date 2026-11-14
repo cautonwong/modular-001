@@ -177,6 +177,7 @@ target_sources(test_fr_698_segment PRIVATE
 )
 target_sources(test_fr_698_connect_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_connect.c
+    ${BLADE_ROOT}/application/ports/record_storage.c
 )
 target_sources(test_fr_698_get_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c

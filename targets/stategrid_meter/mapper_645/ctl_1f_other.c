@@ -3,7 +3,7 @@
 #include "645id_table.h"
 #include "cpu_surport.h"
 #include "application/adapters/dl645/ctl_other.h"
-#include "domain/events/legacy/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 

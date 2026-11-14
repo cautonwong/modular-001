@@ -1,7 +1,7 @@
 #include "nidavellir.h"
 #include "fr_698.h"
-#include "gs_record.h"
-#include "domain/events/legacy/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record.h"
 #include "kernel/legacy_control_block.h"
 
 // 获取冻结关联对象

@@ -2282,6 +2282,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\ports\platform.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\ports\record_storage.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
             </file>
             <file>
@@ -2774,6 +2777,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\relay_control_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\record_storage_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\dl698_parameter_adapter.c</name>
