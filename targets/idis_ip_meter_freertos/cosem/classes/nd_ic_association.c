@@ -13,10 +13,20 @@ void nd_idis_association_init(nd_idis_association_t *state)
     state->association.client_sap = 16;
     state->association.status = 1;
     state->association.object_count = 2;
-    state->association.objects[0] =
-        (nd_assoc_object_t){8, ND_OBIS_CLOCK, 2, 0};
-    state->association.objects[1] =
-        (nd_assoc_object_t){1, ND_OBIS_ACTIVE_ENERGY_IMPORT, 2, 0};
+    state->association.objects[0] = (nd_assoc_object_t){
+        .class_id = 8,
+        .version = 0,
+        .ln = ND_OBIS_CLOCK,
+        .attribute_count = 1,
+        .attributes = {{2, 3}}, /* value: read and write */
+    };
+    state->association.objects[1] = (nd_assoc_object_t){
+        .class_id = 3,
+        .version = 0,
+        .ln = ND_OBIS_ACTIVE_ENERGY_IMPORT,
+        .attribute_count = 1,
+        .attributes = {{2, 1}}, /* value: read */
+    };
     state->sap_count = 1;
     state->sap_list[0].sap = 16;
     state->sap_list[0].ln = ND_OBIS_ASSOCIATION;
@@ -39,6 +49,23 @@ static int put_ln(nd_axdr_writer_t *out, const nd_obis_t *ln)
     nd_axdr_put_length(out, 6);
     nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
     return 0;
+}
+
+static void put_access_list(nd_axdr_writer_t *out,
+                            const nd_assoc_access_t *items, uint8_t count,
+                            int with_selector)
+{
+    nd_axdr_put_array_header(out, count);
+    for (uint8_t index = 0; index < count; index++) {
+        nd_axdr_put_structure_header(out, with_selector ? 3 : 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, items[index].id);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
+        nd_axdr_put_u8(out, items[index].access);
+        if (with_selector) {
+            nd_axdr_put_tag(out, ND_AXDR_NULL);
+        }
+    }
 }
 
 static int read_unsigned(nd_axdr_reader_t *in, uint32_t *value)
@@ -80,6 +107,68 @@ static int read_octets(nd_axdr_reader_t *in, uint8_t *out, uint8_t capacity,
     return 0;
 }
 
+static int read_access_list(nd_axdr_reader_t *in, nd_assoc_access_t *items,
+                            uint8_t capacity, uint8_t *count,
+                            int with_selector)
+{
+    if (nd_axdr_get_tag(in) != ND_AXDR_ARRAY) {
+        return -1;
+    }
+    uint16_t total = nd_axdr_get_length(in);
+    if (total > capacity) {
+        return -1;
+    }
+    for (uint16_t index = 0; index < total; index++) {
+        if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+            || nd_axdr_get_length(in) < (with_selector ? 3 : 2)
+            || nd_axdr_get_tag(in) != ND_AXDR_INTEGER) {
+            return -1;
+        }
+        items[index].id = nd_axdr_get_u8(in);
+        if (nd_axdr_get_tag(in) != ND_AXDR_ENUM) {
+            return -1;
+        }
+        items[index].access = nd_axdr_get_u8(in);
+        if (with_selector && nd_axdr_skip_value(in) != 0) {
+            return -1;
+        }
+    }
+    *count = (uint8_t)total;
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
+static int read_object_entry(nd_axdr_reader_t *in, nd_assoc_object_t *entry)
+{
+    memset(entry, 0, sizeof(*entry));
+    if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+        || nd_axdr_get_length(in) < 4
+        || nd_axdr_get_tag(in) != ND_AXDR_LONG_UNSIGNED) {
+        return -1;
+    }
+    entry->class_id = nd_axdr_get_u16(in);
+    if (nd_axdr_get_tag(in) != ND_AXDR_UNSIGNED) {
+        return -1;
+    }
+    entry->version = nd_axdr_get_u8(in);
+    uint8_t ln[6];
+    uint8_t length = 0;
+    if (read_octets(in, ln, sizeof(ln), &length) != 0 || length != 6) {
+        return -1;
+    }
+    memcpy(&entry->ln, ln, 6);
+    if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
+        || nd_axdr_get_length(in) < 2) {
+        return -1;
+    }
+    if (read_access_list(in, entry->attributes, ND_ASSOC_ACCESS_MAX,
+                         &entry->attribute_count, 1) != 0
+        || read_access_list(in, entry->methods, ND_ASSOC_ACCESS_MAX,
+                            &entry->method_count, 0) != 0) {
+        return -1;
+    }
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
 static int assoc_get(nd_assoc_state_t *state, const nd_obis_t *ln,
                      uint8_t attribute_id, nd_axdr_writer_t *out)
 {
@@ -90,14 +179,16 @@ static int assoc_get(nd_assoc_state_t *state, const nd_obis_t *ln,
     case 2:
         nd_axdr_put_array_header(out, state->object_count);
         for (uint8_t index = 0; index < state->object_count; index++) {
+            const nd_assoc_object_t *entry = &state->objects[index];
             nd_axdr_put_structure_header(out, 4);
             nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-            nd_axdr_put_u16(out, state->objects[index].class_id);
-            put_ln(out, &state->objects[index].ln);
-            nd_axdr_put_tag(out, ND_AXDR_INTEGER);
-            nd_axdr_put_u8(out, state->objects[index].attribute);
-            nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-            nd_axdr_put_u16(out, state->objects[index].index);
+            nd_axdr_put_u16(out, entry->class_id);
+            nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+            nd_axdr_put_u8(out, entry->version);
+            put_ln(out, &entry->ln);
+            nd_axdr_put_structure_header(out, 2);
+            put_access_list(out, entry->attributes, entry->attribute_count, 1);
+            put_access_list(out, entry->methods, entry->method_count, 0);
         }
         break;
     case 3:
@@ -112,15 +203,24 @@ static int assoc_get(nd_assoc_state_t *state, const nd_obis_t *ln,
         nd_axdr_put_length(out, state->app_context_len);
         nd_axdr_put_octets(out, state->app_context, state->app_context_len);
         break;
-    case 5:
-        nd_axdr_put_structure_header(out, 3);
-        nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, 0); /* conformance */
+    case 5: {
+        static const uint8_t conformance[3] = {0, 0, 0};
+        nd_axdr_put_structure_header(out, 6);
+        nd_axdr_put_tag(out, ND_AXDR_BIT_STRING);
+        nd_axdr_put_length(out, 24);
+        nd_axdr_put_octets(out, conformance, 3);
+        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+        nd_axdr_put_u16(out, 0x007F); /* max receive PDU */
+        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+        nd_axdr_put_u16(out, 0x007F); /* max send PDU */
         nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-        nd_axdr_put_u8(out, 0x7F); /* max receive PDU */
-        nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-        nd_axdr_put_u8(out, 0x7F); /* max send PDU */
+        nd_axdr_put_u8(out, 6); /* DLMS version */
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, 0xFF); /* quality of service: not used */
+        nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+        nd_axdr_put_length(out, 0); /* ciphered APDU: not used */
         break;
+    }
     case 6:
         nd_axdr_put_structure_header(out, 2);
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
@@ -357,51 +457,25 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
                    : ND_ERR_TYPE_MISMATCH;
     }
     if (method_id == 3) { /* add_object */
-        if (state->object_count >= ND_ASSOC_OBJECTS_MAX
-            || nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
-            || nd_axdr_get_length(in) < 4) {
+        if (state->object_count >= ND_ASSOC_OBJECTS_MAX) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        uint32_t class_id = 0;
-        if (read_unsigned(in, &class_id) != 0 || class_id > 0xFFFF) {
+        nd_assoc_object_t entry;
+        if (read_object_entry(in, &entry) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        uint8_t ln[6];
-        uint8_t length = 0;
-        if (read_octets(in, ln, sizeof(ln), &length) != 0 || length != 6) {
-            return ND_ERR_TYPE_MISMATCH;
-        }
-        uint32_t attribute = 0;
-        uint32_t index = 0;
-        if (read_unsigned(in, &attribute) != 0
-            || read_unsigned(in, &index) != 0) {
-            return ND_ERR_TYPE_MISMATCH;
-        }
-        nd_assoc_object_t *entry = &state->objects[state->object_count++];
-        entry->class_id = (uint16_t)class_id;
-        memcpy(&entry->ln, ln, 6);
-        entry->attribute = (uint8_t)attribute;
-        entry->index = (uint16_t)index;
+        state->objects[state->object_count++] = entry;
         return ND_OK;
     }
     if (method_id == 4) { /* remove_object */
-        if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
-            || nd_axdr_get_length(in) < 4) {
-            return ND_ERR_TYPE_MISMATCH;
-        }
-        uint32_t class_id = 0;
-        if (read_unsigned(in, &class_id) != 0 || class_id > 0xFFFF) {
-            return ND_ERR_TYPE_MISMATCH;
-        }
-        uint8_t ln[6];
-        uint8_t length = 0;
-        if (read_octets(in, ln, sizeof(ln), &length) != 0 || length != 6) {
+        nd_assoc_object_t entry;
+        if (read_object_entry(in, &entry) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
         for (uint8_t index = 0; index < state->object_count; index++) {
-            if (memcmp(&state->objects[index].ln, ln, 6) == 0) {
-                state->objects[index] =
-                    state->objects[state->object_count - 1];
+            if (state->objects[index].class_id == entry.class_id
+                && memcmp(&state->objects[index].ln, &entry.ln, 6) == 0) {
+                state->objects[index] = state->objects[state->object_count - 1];
                 state->object_count--;
                 return ND_OK;
             }

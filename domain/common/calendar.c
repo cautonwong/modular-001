@@ -84,8 +84,16 @@ void nd_calendar_from_total_day(uint32_t total_day, nd_datetime_t *out)
     out->year = year;
 }
 
-uint32_t nd_calendar_total_minutes(const nd_datetime_t *datetime)
+void nd_calendar_from_elapsed(uint32_t base_day, uint32_t seconds,
+                              nd_datetime_t *out)
 {
+    nd_calendar_from_total_day(base_day + seconds / 86400u, out);
+    out->hour = (uint8_t)((seconds / 3600u) % 24u);
+    out->minute = (uint8_t)((seconds / 60u) % 60u);
+    out->second = (uint8_t)(seconds % 60u);
+}
+
+uint32_t nd_calendar_total_minutes(const nd_datetime_t *datetime){
     uint32_t days = nd_calendar_total_day(datetime->day, datetime->month, datetime->year);
     return datetime->minute + (uint32_t)datetime->hour * 60 + days * 60 * 24;
 }

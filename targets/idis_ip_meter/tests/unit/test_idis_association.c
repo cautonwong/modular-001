@@ -100,10 +100,74 @@ static void test_key_pair_and_certificate_request(void)
     TEST_ASSERT_EQUAL_UINT8(0x22, buffer[2]);
 }
 
+static void test_xdlms_context_info_shape(void)
+{
+    uint8_t buffer[64];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_ASSOCIATION_LN,
+                                            &ND_OBIS_ASSOCIATION, 5, NULL,
+                                            &out));
+    const uint8_t expected[] = {
+        ND_AXDR_STRUCTURE, 6,
+        ND_AXDR_BIT_STRING, 24, 0, 0, 0,
+        ND_AXDR_LONG_UNSIGNED, 0, 0x7F,
+        ND_AXDR_LONG_UNSIGNED, 0, 0x7F,
+        ND_AXDR_UNSIGNED, 6,
+        ND_AXDR_INTEGER, 0xFF,
+        ND_AXDR_OCTET_STRING, 0,
+    };
+    TEST_ASSERT_EQUAL_UINT32(sizeof(expected), out.len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buffer, sizeof(expected));
+}
+
+static void test_object_list_uses_standard_element(void)
+{
+    uint8_t buffer[128];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16,
+                                            ND_IC_ASSOCIATION_LN,
+                                            &ND_OBIS_ASSOCIATION, 2, NULL,
+                                            &out));
+    const uint8_t expected[] = {
+        ND_AXDR_ARRAY, 2,
+        ND_AXDR_STRUCTURE, 4,
+        ND_AXDR_LONG_UNSIGNED, 0, 8,
+        ND_AXDR_UNSIGNED, 0,
+        ND_AXDR_OCTET_STRING, 6, 0, 0, 1, 0, 0, 255,
+        ND_AXDR_STRUCTURE, 2,
+        ND_AXDR_ARRAY, 1,
+        ND_AXDR_STRUCTURE, 3,
+        ND_AXDR_INTEGER, 2,
+        ND_AXDR_ENUM, 3,
+        ND_AXDR_NULL,
+        ND_AXDR_ARRAY, 0,
+        ND_AXDR_STRUCTURE, 4,
+        ND_AXDR_LONG_UNSIGNED, 0, 3,
+        ND_AXDR_UNSIGNED, 0,
+        ND_AXDR_OCTET_STRING, 6, 1, 0, 1, 8, 0, 255,
+        ND_AXDR_STRUCTURE, 2,
+        ND_AXDR_ARRAY, 1,
+        ND_AXDR_STRUCTURE, 3,
+        ND_AXDR_INTEGER, 2,
+        ND_AXDR_ENUM, 1,
+        ND_AXDR_NULL,
+        ND_AXDR_ARRAY, 0,
+    };
+    TEST_ASSERT_EQUAL_UINT32(sizeof(expected), out.len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buffer, sizeof(expected));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_hls_reply_uses_crypto_port);
     RUN_TEST(test_key_pair_and_certificate_request);
+    RUN_TEST(test_xdlms_context_info_shape);
+    RUN_TEST(test_object_list_uses_standard_element);
     return UNITY_END();
 }

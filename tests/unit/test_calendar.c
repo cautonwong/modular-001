@@ -148,6 +148,33 @@ static void test_add_seconds_handles_day_boundary(void)
     TEST_ASSERT_EQUAL_UINT8(10, out.hour);
 }
 
+static void test_from_elapsed_keeps_time_legal_across_days(void)
+{
+    nd_datetime_t out;
+    uint32_t base = nd_calendar_total_day(1, 1, 2026);
+    nd_calendar_from_elapsed(base, 0, &out);
+    TEST_ASSERT_EQUAL_UINT16(2026, out.year);
+    TEST_ASSERT_EQUAL_UINT8(1, out.month);
+    TEST_ASSERT_EQUAL_UINT8(1, out.day);
+    TEST_ASSERT_EQUAL_UINT8(0, out.hour);
+    nd_calendar_from_elapsed(base, 3661, &out);
+    TEST_ASSERT_EQUAL_UINT8(1, out.hour);
+    TEST_ASSERT_EQUAL_UINT8(1, out.minute);
+    TEST_ASSERT_EQUAL_UINT8(1, out.second);
+    nd_calendar_from_elapsed(base, 86400u + 5u, &out);
+    TEST_ASSERT_EQUAL_UINT8(2, out.day);
+    TEST_ASSERT_EQUAL_UINT8(0, out.hour);
+    TEST_ASSERT_EQUAL_UINT8(5, out.second);
+    nd_calendar_from_elapsed(base, 365u * 86400u + 3600u, &out);
+    TEST_ASSERT_EQUAL_UINT16(2027, out.year);
+    TEST_ASSERT_EQUAL_UINT8(1, out.month);
+    TEST_ASSERT_EQUAL_UINT8(1, out.day);
+    TEST_ASSERT_EQUAL_UINT8(1, out.hour);
+    nd_calendar_from_elapsed(base, 4294967295u, &out);
+    TEST_ASSERT_TRUE(nd_calendar_date_valid(&out));
+    TEST_ASSERT_TRUE(nd_calendar_time_valid(&out));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -162,5 +189,6 @@ int main(void)
     RUN_TEST(test_rtc_bcd_uses_two_digit_year);
     RUN_TEST(test_weekday_matches_the_legacy_formula);
     RUN_TEST(test_add_seconds_handles_day_boundary);
+    RUN_TEST(test_from_elapsed_keeps_time_legal_across_days);
     return UNITY_END();
 }

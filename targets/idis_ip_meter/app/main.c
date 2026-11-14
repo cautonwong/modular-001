@@ -103,13 +103,16 @@ static int clock_read(void *ctx, nd_dlms_datetime_t *now)
         }
     }
     uint32_t seconds = baremetal_uptime_seconds();
+    nd_datetime_t fallback;
+    nd_calendar_from_elapsed(nd_calendar_total_day(1, 1, 2026), seconds,
+                             &fallback);
     *now = (nd_dlms_datetime_t){
-        .year = 2026,
-        .month = 1,
-        .day = 1,
-        .hour = (uint8_t)(seconds / 3600u),
-        .minute = (uint8_t)((seconds / 60u) % 60u),
-        .second = (uint8_t)(seconds % 60u),
+        .year = fallback.year,
+        .month = fallback.month,
+        .day = fallback.day,
+        .hour = fallback.hour,
+        .minute = fallback.minute,
+        .second = fallback.second,
         .status = 0x01, /* DLMS clock status: invalid value */
     };
     return 0;

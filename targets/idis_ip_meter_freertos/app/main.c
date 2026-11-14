@@ -42,6 +42,9 @@ extern void mcu_init(void *init_type);
 extern void cm0_systick_init(uint8_t cmd);
 extern uint8_t ac_power_off_monitor(void);
 
+/* shortcut: fixed wait for the PMU hold-up budget; tune when hardware is known. */
+#define SAVE_CRITICAL_TIMEOUT_MS 2000u
+
 enum {
     EEPROM_EVENT = 0u,
     EEPROM_DEMAND = 1024u,
@@ -103,13 +106,16 @@ static int clock_read(void *ctx, nd_dlms_datetime_t *now)
         }
     }
     uint32_t seconds = freertos_uptime_seconds();
+    nd_datetime_t fallback;
+    nd_calendar_from_elapsed(nd_calendar_total_day(1, 1, 2026), seconds,
+                             &fallback);
     *now = (nd_dlms_datetime_t){
-        .year = 2026,
-        .month = 1,
-        .day = 1,
-        .hour = (uint8_t)(seconds / 3600u),
-        .minute = (uint8_t)((seconds / 60u) % 60u),
-        .second = (uint8_t)(seconds % 60u),
+        .year = fallback.year,
+        .month = fallback.month,
+        .day = fallback.day,
+        .hour = fallback.hour,
+        .minute = fallback.minute,
+        .second = fallback.second,
         .status = 0x01, /* DLMS clock status: invalid value */
     };
     return 0;
@@ -462,11 +468,6 @@ static void accumulate_demand(void)
 }
 
 
-void idis_save_persisted(void)
-{
-    save_persisted();
-}
-
 static void save_critical_state(void)
 {
     nd_store_t *eeprom = board_store_port();
@@ -481,7 +482,13 @@ static void save_critical_state(void)
     nd_idis_profiles_sync(&objects.profiles);
 }
 
-void idis_save_persisted(void);
+void idis_save_persisted(void)
+{
+    if (freertos_take_critical_request()) {
+        save_critical_state();
+    }
+    save_persisted();
+}
 
 static void on_second(uint32_t seconds)
 {
@@ -495,11 +502,11 @@ static void on_second(uint32_t seconds)
     if (failed && !power_failed) {
         (void)nd_power_failure_off(&objects.power_failure, &now);
         (void)nd_idis_event_raise(&objects.event, 1);
-        save_critical_state();
+        (void)freertos_request_critical_save(SAVE_CRITICAL_TIMEOUT_MS);
     } else if (!failed && power_failed) {
         (void)nd_power_failure_on(&objects.power_failure, &now);
         (void)nd_idis_event_raise(&objects.event, 2);
-        save_critical_state();
+        (void)freertos_request_critical_save(SAVE_CRITICAL_TIMEOUT_MS);
     }
     power_failed = failed;
 
