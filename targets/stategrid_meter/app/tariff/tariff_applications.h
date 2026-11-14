@@ -9,6 +9,10 @@ struct pipeline_t;
 void Rtc_Prossecc(struct instance_t *instance, struct pipeline_t *pipeline);
 void TouFeePro(struct instance_t *instance, struct pipeline_t *pipeline);
 void rtc_get_from_tm(struct instance_t *instance, uint8_t *p);
+unsigned char SeasonTab_Format_Check(struct instance_t *instance,
+                                     unsigned char *Addr, unsigned char *Len);
+unsigned char TouTab_Format_Check(struct instance_t *instance,
+                                  unsigned char *Addr, unsigned char *Len);
 
 #define MaxSeasonNum 14
 #define MaxTouNum 14

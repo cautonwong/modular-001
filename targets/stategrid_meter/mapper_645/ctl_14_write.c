@@ -11,26 +11,8 @@
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
-extern unsigned char GetCommTable( unsigned long ID );
 struct factor_adj_meter_t factory3;
-extern void emu_calibration_clear(struct instance_t* instance);
-extern void meterchip_adj_self(struct instance_t* instance , struct factor_adj_meter_t *adj_data);
-extern const struct dev_info_t rn8209_dev;
-extern void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir);
-extern int rn8209c_set( struct instance_t* instance, uint8_t *p_rx );
-extern unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr );
-extern unsigned char Date_645Format_Check( unsigned char* Addr );
-extern unsigned char Time_645Format_Check( unsigned char* Addr );
-extern uint8_t dl645wt_chg_data(struct instance_t* instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len);
-extern unsigned char Comm485Baut_Check( unsigned char Baut );
-extern unsigned char ChangeTime_Format_Check( unsigned char* Addr );
-extern unsigned char SeasonTab_Format_Check( struct instance_t* instance, unsigned char* Addr, unsigned char* Len );
-extern unsigned char GetMonMaxDay( unsigned char* Addr );
-extern unsigned char TouTab_Format_Check( struct instance_t* instance, unsigned char* Addr, unsigned char* Len );
 struct ADJ_POFFSET_T adj_poffset;
-
-
-
 
 /**第一类参数（明文＋MAC）**/
 const  uint32_t DL645_Prepay_ParaSetTab[] = 

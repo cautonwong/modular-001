@@ -21,10 +21,10 @@ targets/msta/test_dlms_rx_entry.c 5
 targets/msta/test_msta.c 15
 targets/msta/test_tasklet.c 2
 targets/msta/test_upgrade.c 1
-targets/stategrid_meter/app/apps/app_meter_base_entry.c 4
+targets/stategrid_meter/app/apps/app_meter_base_entry.c 3
 targets/stategrid_meter/app/display.c 1
 targets/stategrid_meter/app/driver_entry.c 2
-targets/stategrid_meter/app/metering/electrical_measurement.c 6
+targets/stategrid_meter/app/metering/electrical_measurement.c 5
 targets/stategrid_meter/app/metering/runstatus.c 2
 targets/stategrid_meter/app/os_entry.c 3
 targets/stategrid_meter/app/relay_control_adapter.c 2
@@ -38,7 +38,6 @@ targets/stategrid_meter/mapper_645/ctl_11_read.c 5
 targets/stategrid_meter/mapper_645/ctl_11_read04.c 1
 targets/stategrid_meter/mapper_645/ctl_11_read05.c 4
 targets/stategrid_meter/mapper_645/ctl_14_check.c 2
-targets/stategrid_meter/mapper_645/ctl_14_write.c 15
 targets/stategrid_meter/mapper_645/ctl_61_ft.c 2
 targets/stategrid_meter/mapper_645/ctl_other.c 2
 targets/stategrid_meter/mapper_645/upgrade_645_97.c 1

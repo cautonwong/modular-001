@@ -4,6 +4,7 @@
 #include "cpu_surport.h"
 #include <math.h>
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
+#include "infra/boards/stategrid_single_phase/devices.h"
 #include "domain/metering/metering_input.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
@@ -11,8 +12,6 @@
 #include "kernel/legacy_control_block.h"
 
 
-extern const struct dev_info_t rn8209_dev;
-    
 extern void start_emu_signal_pro(void);
 extern unsigned char WriteRn8209(unsigned char ChipAddr, unsigned char* Buf, unsigned char length , const struct dev_info_t* dev);
 extern void  mcu_clear_watchdog(void);
