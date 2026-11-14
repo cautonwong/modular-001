@@ -48,27 +48,27 @@ void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
 int16_t Check_para_Pro(struct instance_t* instance)
 {
     struct mbase_control_block_t* mbase_cb;
-    uint32_t check_sum[2] = {0,};
-    uint32_t addr = 0x00,s_index;
+    uint32_t check_sum;
+    uint32_t addr = 0x00;
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
     
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
     /******************* mbase_control_block_t *******************/
-    check_sum[0] = do_block_static_checksum(instance);
+    check_sum = do_block_static_checksum(instance);
     
-    if(nd_mbase_static_chksum(mbase_cb) != check_sum[0]) //RAM异常
+    if(nd_mbase_static_chksum(mbase_cb) != check_sum) //RAM异常
     {
         get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
         uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
         nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size); //从EE主区获取，覆盖至RAM
-        check_sum[0] = do_block_static_checksum(instance);
-        if(nd_mbase_static_chksum(mbase_cb) != check_sum[0])    //主区效验错误
+        check_sum = do_block_static_checksum(instance);
+        if(nd_mbase_static_chksum(mbase_cb) != check_sum)    //主区效验错误
         {
             res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size);//从EE备份区获取，覆盖至RAM
-            check_sum[0] = do_block_static_checksum(instance);
-            if(nd_mbase_static_chksum(mbase_cb) == check_sum[0])    //备份正确
+            check_sum = do_block_static_checksum(instance);
+            if(nd_mbase_static_chksum(mbase_cb) == check_sum)    //备份正确
             {
                 //备份区覆盖主区   
                 res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
@@ -84,8 +84,8 @@ int16_t Check_para_Pro(struct instance_t* instance)
         {
             res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size);//从EE备份区获取，覆盖至RAM
-            check_sum[0] = do_block_static_checksum(instance);
-            if(nd_mbase_static_chksum(mbase_cb) != check_sum[0])    //备份错误
+            check_sum = do_block_static_checksum(instance);
+            if(nd_mbase_static_chksum(mbase_cb) != check_sum)    //备份错误
             {
                 //主区覆盖备份区
                 res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
