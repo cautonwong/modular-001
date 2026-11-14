@@ -70,7 +70,7 @@ components/<category>/<name>/
 旧 kernel 的 pipeline、filter、message 和全局 fifo 不删除，但被标记为 legacy，只允许 legacy 组件使用。
 
 - `infra/kernel` 和 `nidavellir/include/kernel` 的组件清单标记 `legacy: true`。
-- `application/adapters/dl698`、`dl645`、`application/apps` 在完成协议组件迁移前标记 legacy。
+- `application/adapters/dl698`、`dl645` 在完成协议组件迁移前标记 legacy。`application/apps` 已清空，两个 C 头移到 target，Go 上传工具移到 `tools/file_uploader`。
 - `tools/check_components.py` 禁止 core、domain、application、protocol、services 组件 include `kernel/` 或 `nidavellir/`。
 - 新组件只能依赖公开组件和端口，不能依赖 legacy 头。
 - 遗留代码在阶段 5 删除，届时 legacy 清单和 `kernel_core.h` 一起移除。

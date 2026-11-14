@@ -2,7 +2,7 @@
 #include "threadx/tx_api.h"
 #include <stdio.h>
 #include "cpu_surport.h"
-#include "application/apps/app_entry.h"
+#include "targets/stategrid_meter/app/app_entry.h"
 
 #define     DEMO_STACK_SIZE         1024
 #define     DEMO_BYTE_POOL_SIZE     9120

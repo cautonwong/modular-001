@@ -11,7 +11,7 @@
 #include "targets/stategrid_meter/app/timer_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
-#include "application/apps/app_entry.h"
+#include "targets/stategrid_meter/app/app_entry.h"
 #include "infra/boards/stategrid_single_phase/devices.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

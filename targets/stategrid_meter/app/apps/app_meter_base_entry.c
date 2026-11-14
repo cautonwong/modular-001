@@ -8,7 +8,7 @@
 #include "utils.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_config.h"
-#include "application/apps/app_entry.h"
+#include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/display_control_adapter.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
