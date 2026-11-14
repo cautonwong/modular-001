@@ -37,7 +37,7 @@ files=(
     infra/kernel/rtc.c
     targets/stategrid_meter/app/metering/legacy/energy.c
     targets/stategrid_meter/app/tariff/legacy/touFee.c
-    targets/stategrid_meter/app/metering/legacy/runstatus.c
+    targets/stategrid_meter/app/metering/runstatus.c
     targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
     targets/stategrid_meter/app/apps/app_meter_base_entry.c
     targets/stategrid_meter/app/metering_energy_adapter.c

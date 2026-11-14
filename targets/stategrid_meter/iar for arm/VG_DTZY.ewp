@@ -2633,6 +2633,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\metering\metering.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\metering\run_status.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
@@ -2738,7 +2741,7 @@
                 <name>$PROJ_DIR$\..\..\..\domain\load_control\relay_status.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\metering\legacy\runstatus.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\metering\runstatus.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\tariff\legacy\touFee.c</name>
