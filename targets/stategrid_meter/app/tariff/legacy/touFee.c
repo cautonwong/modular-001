@@ -6,8 +6,9 @@
 #include "gs_record.h"
 #include "domain/tariff/tariff_lookup.h"
 #include "domain/common/timer.h"
+#include "domain/common/time_format.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "domain/tariff/legacy/tariff_applications.h"
+#include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 //dependencies
@@ -24,8 +25,6 @@ static void tariff_now_datetime(const struct tm* time, nd_datetime_t* out)
     out->year = (uint16_t)(time->tm_year + 1900);
 }
 
-const unsigned char  MonTab[13] = {	0,31,28,31,30,31,30,31,31,30,31,30,31};
-
 unsigned long GetTotalMin( unsigned char* Addr )
 {
     //min,hour,day,mon,year
@@ -36,30 +35,6 @@ unsigned long GetTotalMin( unsigned char* Addr )
 	Min =  *Addr ;
 	Min = Min + Hour*60 + Day*60*24;
 	return Min;
-}
-
-unsigned char GetMonMaxDay( unsigned char* Addr )
-{
-	unsigned char MaxDay;
-
-	MaxDay = ((*Addr == 2) && (((*(Addr+1)) & 0x03) == 0)) ? 29 : ( MonTab[*Addr] );
-    return MaxDay;
-}
-
-unsigned char Date_Format_Check( unsigned char* Addr )
-{
-    if( ((*(Addr) < 1) || (*(Addr) > 31)) || ((*(Addr+1) < 1) || (*(Addr+1) > 12)) )//日、月
-	    return 1;
-	if( *(Addr) > GetMonMaxDay( Addr+1 ) )//大小月判断
-  	    return 1;
-    return 0;
-}
-
-unsigned char Time_Format_Check( unsigned char* Addr )
-{
-	if( (*Addr > 23) || (*(Addr+1) > 59) || (*(Addr+2) > 59))//时、分/秒
-	    return 1;
-	return 0;
 }
 
 void rtc_get_from_tm(struct instance_t* instance, uint8_t* p)

@@ -8,7 +8,8 @@
 #include "cpu_surport.h"
 #include "application/apps/app_config.h"
 #include "domain/events/legacy/gs_record.h"
-#include "domain/tariff/legacy/tariff_applications.h"
+#include "targets/stategrid_meter/app/tariff/tariff_applications.h"
+#include "domain/common/time_format.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 

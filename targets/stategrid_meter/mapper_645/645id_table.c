@@ -6,7 +6,7 @@
 #include "gs_record.h"
 #include "fr_645_report.h"
 #include "cpu_surport.h"
-#include "domain/tariff/legacy/tariff_applications.h"
+#include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 

@@ -20,7 +20,6 @@ includes=(
     -I "$root/infra/third_party/arm/cmsis"
     -I "$root/infra/soc/v85xxp/v8500/vendor"
     -I "$root/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc"
-    -I "$root/domain/tariff/legacy"
     -I "$root/domain/events/legacy"
     -I "$root/domain/display/legacy"
     -I "$root/targets/stategrid_meter/tools/app_resource_tool"

@@ -7,7 +7,7 @@ struct instance_t;
 #include "fr_axdr_codec.h"
 #include "application/ports/platform.h"
 #include "domain/events/legacy/gs_record.h"
-#include "domain/tariff/legacy/tariff_applications.h"
+#include "domain/common/time_format.h"
 
 
 
