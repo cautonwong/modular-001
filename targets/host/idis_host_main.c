@@ -992,6 +992,11 @@ int main(int argc, char **argv)
                 parameter[0] = ND_AXDR_UNSIGNED;
                 parameter[1] = (uint8_t)script;
                 parameter_len = 2;
+            } else if (obis_method_entries[index].ic == ND_IC_SECURITY_SETUP
+                       && obis_method_entries[index].method == 1) {
+                parameter[0] = ND_AXDR_ENUM;
+                parameter[1] = 0;
+                parameter_len = 2;
             } else {
                 parameter_len = build_method_param(
                     obis_method_entries[index].param_kind, parameter,

@@ -15,16 +15,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build"
 
 
 class Matrix:
-    def __init__(self) -> None:
+    def __init__(self, root: Path) -> None:
+        self.root = root
         self.failures: list[str] = []
 
     def run(self, label: str, command: list[str], cwd: Path | None = None) -> bool:
         print(f"[{label}] {' '.join(command)}", flush=True)
-        result = subprocess.run(command, cwd=cwd or ROOT)
+        result = subprocess.run(command, cwd=cwd or self.root)
         if result.returncode != 0:
             self.failures.append(label)
             print(f"[{label}] FAILED ({result.returncode})", flush=True)
@@ -46,15 +46,16 @@ def target_kind(path: Path) -> str:
     return "skip"
 
 
-def configure_build(matrix: Matrix, target: Path) -> Path | None:
-    build = BUILD / f"ci-{target.name}"
+def configure_build(matrix: Matrix, target: Path, root: Path,
+                    build_root: Path) -> Path | None:
+    build = build_root / f"ci-{target.name}"
     if not matrix.run(f"{target.name}:configure",
                       ["cmake", "-S", str(target / "app"), "-B", str(build),
                        "-G", "Ninja",
-                       "-DCMAKE_TOOLCHAIN_FILE=" + str(ROOT / "cmake/toolchains/arm-none-eabi.cmake"),
+                       "-DCMAKE_TOOLCHAIN_FILE=" + str(root / "cmake/toolchains/arm-none-eabi.cmake"),
                        "-DFREERTOS_KERNEL_DIR=" + os.environ.get(
                            "FREERTOS_KERNEL_DIR",
-                           str(ROOT / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]):
+                           str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]):
         return None
     if not matrix.run(f"{target.name}:build", ["cmake", "--build", str(build)]):
         return None
@@ -80,10 +81,11 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
     root = args.root.resolve()
-    matrix = Matrix()
+    matrix = Matrix(root)
 
     print("== host tests ==")
-    host_build = BUILD / "ci-host"
+    build_root = root / "build"
+    host_build = build_root / "ci-host"
     matrix.run("host:configure", ["cmake", "-S", str(root / "tests"),
                                  "-B", str(host_build), "-G", "Ninja"])
     matrix.run("host:build", ["cmake", "--build", str(host_build)])
@@ -96,6 +98,7 @@ def main() -> int:
         ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py")]),
         ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
         ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),
+        ("check:id-docs", [sys.executable, str(root / "tools/check_idis_docs.py")]),
         ("check:audit", [sys.executable, str(root / "tools/check_idis_audit.py"),
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py")]),
@@ -126,7 +129,7 @@ def main() -> int:
                                                 "--product", "meter_electricity_single_phase_cn"])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
-        build = configure_build(matrix, target)
+        build = configure_build(matrix, target, root, build_root)
         if build is None:
             continue
         elf = firmware_elf(build, target.name)

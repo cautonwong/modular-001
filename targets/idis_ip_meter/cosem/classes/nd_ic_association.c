@@ -12,7 +12,7 @@ void nd_idis_association_init(nd_idis_association_t *state)
     memset(state, 0, sizeof(*state));
     state->association.client_sap = 16;
     state->association.status = 1;
-    state->association.object_count = 2;
+    state->association.object_count = 5;
     state->association.objects[0] = (nd_assoc_object_t){
         .class_id = 8,
         .version = 0,
@@ -26,6 +26,27 @@ void nd_idis_association_init(nd_idis_association_t *state)
         .ln = ND_OBIS_ACTIVE_ENERGY_IMPORT,
         .attribute_count = 1,
         .attributes = {{2, 1}}, /* value: read */
+    };
+    state->association.objects[2] = (nd_assoc_object_t){
+        .class_id = 15,
+        .version = 0,
+        .ln = ND_OBIS_ASSOCIATION,
+        .attribute_count = 1,
+        .attributes = {{1, 1}}, /* logical_name: read */
+    };
+    state->association.objects[3] = (nd_assoc_object_t){
+        .class_id = 64,
+        .version = 0,
+        .ln = ND_OBIS_SECURITY_SETUP,
+        .attribute_count = 1,
+        .attributes = {{1, 1}}, /* logical_name: read */
+    };
+    state->association.objects[4] = (nd_assoc_object_t){
+        .class_id = 17,
+        .version = 0,
+        .ln = ND_OBIS_SAP_ASSIGNMENT,
+        .attribute_count = 1,
+        .attributes = {{1, 1}}, /* logical_name: read */
     };
     state->sap_count = 1;
     state->sap_list[0].sap = 16;
@@ -68,21 +89,21 @@ static void put_access_list(nd_axdr_writer_t *out,
     }
 }
 
-static int read_unsigned(nd_axdr_reader_t *in, uint32_t *value)
+static int read_typed_u8(nd_axdr_reader_t *in, uint8_t tag, uint8_t *value)
 {
-    uint8_t tag = nd_axdr_get_tag(in);
-    if (tag == ND_AXDR_UNSIGNED || tag == ND_AXDR_ENUM
-        || tag == ND_AXDR_BOOLEAN) {
-        *value = nd_axdr_get_u8(in);
-    } else if (tag == ND_AXDR_INTEGER) {
-        *value = (uint8_t)nd_axdr_get_u8(in);
-    } else if (tag == ND_AXDR_LONG_UNSIGNED) {
-        *value = nd_axdr_get_u16(in);
-    } else if (tag == ND_AXDR_DOUBLE_LONG_UNSIGNED) {
-        *value = nd_axdr_get_u32(in);
-    } else {
+    if (nd_axdr_get_tag(in) != tag) {
         return -1;
     }
+    *value = nd_axdr_get_u8(in);
+    return nd_axdr_reader_ok(in) ? 0 : -1;
+}
+
+static int read_long_unsigned(nd_axdr_reader_t *in, uint16_t *value)
+{
+    if (nd_axdr_get_tag(in) != ND_AXDR_LONG_UNSIGNED) {
+        return -1;
+    }
+    *value = nd_axdr_get_u16(in);
     return nd_axdr_reader_ok(in) ? 0 : -1;
 }
 
@@ -325,8 +346,8 @@ int nd_ic_association_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             nd_axdr_put_array_header(out, state->sap_count);
             for (uint8_t index = 0; index < state->sap_count; index++) {
                 nd_axdr_put_structure_header(out, 2);
-                nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-                nd_axdr_put_u8(out, state->sap_list[index].sap);
+                nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+                nd_axdr_put_u16(out, state->sap_list[index].sap);
                 put_ln(out, &state->sap_list[index].ln);
             }
         } else {
@@ -366,8 +387,8 @@ int nd_ic_association_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                 || nd_axdr_get_length(in) < 2) {
                 return ND_ERR_TYPE_MISMATCH;
             }
-            uint32_t sap = 0;
-            if (read_unsigned(in, &sap) != 0 || sap > 0xFF) {
+            uint16_t sap = 0;
+            if (read_long_unsigned(in, &sap) != 0 || sap > 0xFF) {
                 return ND_ERR_TYPE_MISMATCH;
             }
             uint8_t body[6];
@@ -392,14 +413,14 @@ int nd_ic_association_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_ERR_OBJECT_UNDEFINED;
     }
     if (attribute_id == 2 || attribute_id == 3) {
-        uint32_t value = 0;
-        if (read_unsigned(in, &value) != 0 || value > 0xFF) {
+        uint8_t value = 0;
+        if (read_typed_u8(in, ND_AXDR_ENUM, &value) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
         if (attribute_id == 2) {
-            security->policy = (uint8_t)value;
+            security->policy = value;
         } else {
-            security->suite = (uint8_t)value;
+            security->suite = value;
         }
         return ND_OK;
     }
@@ -426,7 +447,6 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
                         nd_axdr_reader_t *in, nd_axdr_writer_t *out,
                         const nd_crypto_port_t *crypto)
 {
-    uint32_t value = 0;
     if (method_id == 1) { /* reply_to_HLS_authentication */
         if (crypto == NULL || crypto->sha256 == NULL || out == NULL) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
@@ -491,9 +511,11 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
             /* standard wraps {user id, user name}; the unwrapped form is
              * also accepted for the skeleton's script tables. */
         }
-        if (read_unsigned(in, &value) != 0) { /* user id */
+        uint8_t user_id = 0;
+        if (read_typed_u8(in, ND_AXDR_UNSIGNED, &user_id) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
+        (void)user_id;
         return read_octets(in, state->users[state->user_count],
                            ND_ASSOC_USER_LEN,
                            &state->user_len[state->user_count]) == 0
@@ -506,12 +528,13 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
             && nd_axdr_get_length(&probe) >= 2) {
             *in = probe; /* accept the standard structure wrapper */
         }
-        if (read_unsigned(in, &value) != 0 || value == 0
-            || value > state->user_count) {
+        uint8_t user_id = 0;
+        if (read_typed_u8(in, ND_AXDR_UNSIGNED, &user_id) != 0 || user_id == 0
+            || user_id > state->user_count) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->users[value - 1][0] = 0;
-        state->user_len[value - 1] = 0;
+        state->users[user_id - 1][0] = 0;
+        state->user_len[user_id - 1] = 0;
         return ND_OK;
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;
@@ -521,9 +544,9 @@ static int security_action(nd_security_state_t *state, uint8_t method_id,
                            nd_axdr_reader_t *in, nd_axdr_writer_t *out,
                            const nd_crypto_port_t *crypto)
 {
-    uint32_t value = 0;
     if (method_id == 1) { /* security_activate */
-        if (read_unsigned(in, &value) != 0) {
+        uint8_t value = 0;
+        if (read_typed_u8(in, ND_AXDR_ENUM, &value) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
         state->activated = 1;
@@ -534,10 +557,11 @@ static int security_action(nd_security_state_t *state, uint8_t method_id,
         uint8_t length = 0;
         if (nd_axdr_get_tag(in) == ND_AXDR_STRUCTURE
             && nd_axdr_get_length(in) >= 2) {
-            uint32_t key_id = 0;
-            if (read_unsigned(in, &key_id) != 0) {
+            uint8_t key_id = 0;
+            if (read_typed_u8(in, ND_AXDR_ENUM, &key_id) != 0) {
                 return ND_ERR_TYPE_MISMATCH;
             }
+            (void)key_id;
         }
         if (read_octets(in, key, sizeof(key), &length) != 0 || length != 16) {
             return ND_ERR_TYPE_MISMATCH;
