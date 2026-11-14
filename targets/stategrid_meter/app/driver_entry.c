@@ -7,7 +7,7 @@
 #include "ndvh_rn8209.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 #include "infra/boards/stategrid_single_phase/uart_pins.h"
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"

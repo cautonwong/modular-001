@@ -6,7 +6,7 @@
 #include "fr_645_report.h"
 #include "domain/common/status.h"
 #include "domain/events/record_message.h"
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "domain/events/power_event.h"
 #include "domain/events/event_catalog.h"
 #include "domain/events/record_capture.h"

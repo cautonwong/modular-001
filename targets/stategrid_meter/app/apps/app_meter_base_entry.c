@@ -7,7 +7,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "utils.h"
 #include "cpu_surport.h"
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "application/apps/app_entry.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/display_control_adapter.h"
@@ -23,7 +23,6 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
-extern int16_t Check_para_Pro(struct instance_t* instance);
 extern void Poffset_adj_oneself(struct instance_t* instance);
 #ifdef ND_FIRMWARE_SIM
 void nd_sim_stage(const char *name);

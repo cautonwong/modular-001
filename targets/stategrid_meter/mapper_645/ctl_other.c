@@ -6,7 +6,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "ctl_03_SafeAuthen.h"
 #include "cpu_surport.h"
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "domain/common/time_format.h"

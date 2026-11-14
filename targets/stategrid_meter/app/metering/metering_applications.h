@@ -25,6 +25,7 @@ int64_t Get_Active_Energy_TABC(struct mbase_control_block_t *mbase_cb,
                                uint8_t pn);
 void Energy_clr(struct instance_t *instance);
 void Meter_Run_State(struct instance_t *instance, struct pipeline_t *pipeline);
+int16_t Check_para_Pro(struct instance_t *instance);
 uint8_t scond_execute_for_demand(struct mbase_control_block_t *mbase_block);
 uint8_t minute_execute_for_demand(struct mbase_control_block_t *mbase_block);
 int8_t add_demand_action(struct mbase_control_block_t *mbase_block,

@@ -8,7 +8,7 @@
 #include "domain/freeze/backfill.h"
 #include "domain/freeze/sequence.h"
 #include "domain/common/runtime.h"
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"

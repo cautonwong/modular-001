@@ -1,7 +1,7 @@
 #include "targets/stategrid_meter/app/display_control_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "domain/display/backlight.h"
 #include "domain/display/backlight_control.h"
 #include "kernel/legacy_control_block.h"

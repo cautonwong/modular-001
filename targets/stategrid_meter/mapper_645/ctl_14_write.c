@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
@@ -15,7 +16,6 @@ struct factor_adj_meter_t factory3;
 extern void emu_calibration_clear(struct instance_t* instance);
 extern void meterchip_adj_self(struct instance_t* instance , struct factor_adj_meter_t *adj_data);
 extern const struct dev_info_t rn8209_dev;
-extern int16_t Check_para_Pro(struct instance_t* instance);
 extern void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir);
 extern int rn8209c_set( struct instance_t* instance, uint8_t *p_rx );
 extern unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr );

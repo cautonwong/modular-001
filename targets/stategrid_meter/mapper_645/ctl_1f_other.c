@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "645id_table.h"
 #include "cpu_surport.h"
@@ -7,7 +8,6 @@
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
-extern int16_t Check_para_Pro(struct instance_t* instance);
 
 /***********************************************************************/
 /*  函数名称：Comm_Other                                               */

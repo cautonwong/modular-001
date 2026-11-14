@@ -1,11 +1,12 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 #include "fr_698.h"
 #include "fr_645_report.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
-#include "application/apps/app_config.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
@@ -222,7 +223,6 @@ extern int SET_8_Control(struct instance_t* instance, uint32_t id, uint8_t* buf,
 extern int GET_e_Monitor(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
 extern int GET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
 extern int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ctx);
-extern int16_t Check_para_Pro(struct instance_t* instance);
 
 #define POINTER_EMPTY(a)  if(a == NULL) { return -1; }
 struct record_item_t
