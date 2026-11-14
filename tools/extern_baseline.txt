@@ -1,8 +1,6 @@
 # target/file count
 targets/idis_ip_meter/app/main.c 3
-targets/idis_ip_meter/app/startup.c 36
 targets/idis_ip_meter_freertos/app/main.c 3
-targets/idis_ip_meter_freertos/app/startup.c 36
 targets/msta/apps/pl_bt_rx_from_msta.c 5
 targets/msta/apps/pl_bt_tx_to_msta.c 9
 targets/msta/apps/pl_log.c 5
