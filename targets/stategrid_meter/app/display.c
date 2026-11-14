@@ -5,7 +5,7 @@
 #include "domain/display/backlight.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
-#include "application/apps/display_applications.h"
+#include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"

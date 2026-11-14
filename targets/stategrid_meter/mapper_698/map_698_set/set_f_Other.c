@@ -2,7 +2,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "cpu_surport.h"
-#include "application/apps/display_applications.h"
+#include "targets/stategrid_meter/app/display_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 

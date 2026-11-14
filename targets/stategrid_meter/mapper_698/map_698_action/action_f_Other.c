@@ -1,7 +1,7 @@
 #include "nidavellir.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
-#include "application/apps/display_applications.h"
+#include "targets/stategrid_meter/app/display_applications.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"

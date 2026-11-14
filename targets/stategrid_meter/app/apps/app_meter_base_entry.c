@@ -9,7 +9,7 @@
 #include "cpu_surport.h"
 #include "application/apps/app_config.h"
 #include "application/apps/app_entry.h"
-#include "application/apps/display_applications.h"
+#include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/display_control_adapter.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
