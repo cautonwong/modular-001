@@ -3,6 +3,7 @@
 #include "time_link.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
+#include "esam_io.h"
 
 
 enum verification_choice_e

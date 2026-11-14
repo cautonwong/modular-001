@@ -17,5 +17,6 @@ void send_event_mesg_pro(struct instance_t *instance,
                          struct pipeline_t *task, uint16_t RecordId,
                          uint8_t *payload, int mode);
 uint8_t get_activeflag(struct instance_t *instance, uint16_t RecordId);
+void mac_err_cnt_add(struct instance_t *instance);
 
 #endif

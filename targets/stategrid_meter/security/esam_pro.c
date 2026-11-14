@@ -4,9 +4,9 @@
 #include "time_link.h"
 #include "fr_698_esam.h"
 #include "io_type.h"
-
-extern int openM_ioctl(int fd, int request, void *param);
-extern void mac_err_cnt_add(struct instance_t* instance);
+#include "infra/security/esam/esam_io.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
+#include "targets/stategrid_meter/security/esam_pro.h"
 
 enum verification_choice_e
 {

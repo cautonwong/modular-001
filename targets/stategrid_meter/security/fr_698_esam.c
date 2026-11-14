@@ -6,6 +6,7 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "infra/boards/stategrid_single_phase/meter_status.h"
 #include "infra/security/esam/esam_status.h"
+#include "targets/stategrid_meter/security/esam_pro.h"
 
 enum verification_choice_e
 {
@@ -15,7 +16,6 @@ enum verification_choice_e
    verification_choice_SID,
 };
 
-extern int esam_pro_handle(struct instance_t* instance, int fd, int request, void *param);
 
 
 uint16_t software_esam_check(struct instance_t* instance, uint8_t *key, uint8_t *rn, uint8_t *data, uint8_t p2, uint16_t datalen, uint8_t *outbuf)

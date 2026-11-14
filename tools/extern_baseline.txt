@@ -41,7 +41,5 @@ targets/stategrid_meter/mapper_698/map_698_action/action_4_Parameter.c 3
 targets/stategrid_meter/mapper_698/map_698_action/action_8_Control.c 1
 targets/stategrid_meter/mapper_698/map_698_get/get_f_Other.c 1
 targets/stategrid_meter/mapper_698/map_698_set/set_4_Parameter.c 1
-targets/stategrid_meter/security/esam_pro.c 2
-targets/stategrid_meter/security/fr_698_esam.c 1
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_get.c 1
 application/adapters/dl645/fr_645.c 1
