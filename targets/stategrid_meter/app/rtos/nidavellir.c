@@ -1,8 +1,8 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "components/core/bus/nd_bus.h"
 #include "infra/boards/stategrid_single_phase/meter_config.h"
 #include "infra/boards/stategrid_single_phase/meter_status.h"
-extern const uint8_t init_Meter_Type[];
 #ifndef WIN32
 #include "cpu_surport.h"
 #endif // !WIN32

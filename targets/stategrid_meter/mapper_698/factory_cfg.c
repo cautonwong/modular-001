@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "fr_698.h"
 #include "port.h"
 

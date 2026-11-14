@@ -5,6 +5,8 @@
 #include "fr_698.h"
 #include "fr_645_report.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record_tables.h"
+#include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -16,183 +18,27 @@
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 //参数初始化  
-extern const uint8_t  init_MinuteFreeze_oad[];
-extern const uint8_t  init_HourFreeze_oad[];
-extern const uint8_t  init_DayFreeze_oad[];
-extern const uint8_t  init_DayFreeze_oad_local[];
-extern const uint8_t  init_BillFreeze_oad[];
-extern const uint8_t  init_MonthFreeze_oad[];
-extern const uint8_t  init_SeasonTabCutFreeze_oad[];
-extern const uint8_t  init_DayTabCutFreeze_oad[];
-extern const uint8_t  init_FeePriceCutFreeze_oad[];
-extern const uint8_t  init_StepCutFreeze_oad[];
-extern const uint8_t  init_StepBillFreeze_oad[];
-extern const uint8_t  init_InstantFreeze_oad[];
-extern const uint8_t  init_Event_ReportFlag_3[];  
-extern const uint8_t  init_Event_ReportFlag_1[]; 
-extern const uint8_t  init_Event_ReportFlag_0[]; 
-extern const uint8_t  init_Event_ReportMode_1[]; 
-extern const uint8_t  init_Event_ReportMode_0[]; 
-
-extern const uint8_t  init_MinuteFreeze_period[];        
-extern const uint8_t  init_HourFreeze_period[];          
-extern const uint8_t  init_DayFreeze_period[];  
-extern const uint8_t  init_DayFreeze_period_local[]; 
-extern const uint8_t  init_BillFreeze_period[];          
-extern const uint8_t  init_MonthFreeze_period[];         
-extern const uint8_t  init_SeasonTabCutFreeze_period[];  
-extern const uint8_t  init_DayTabCutFreeze_period[];   
-extern const uint8_t  init_FeePriceCutFreeze_period[]; 
-extern const uint8_t  init_StepCutFreeze_period[];     
-extern const uint8_t  init_StepBillFreeze_period[];    
-extern const uint8_t  init_InstantFreeze_period[];     
-
-extern const uint8_t  init_MinuteFreeze_depth[];             
-extern const uint8_t  init_HourFreeze_depth[];               
-extern const uint8_t  init_DayFreeze_depth[];                
-extern const uint8_t  init_BillFreeze_depth[];               
-extern const uint8_t  init_MonthFreeze_depth[];        
-extern const uint8_t  init_SeasonTabCutFreeze_depth[]; 
-extern const uint8_t  init_DayTabCutFreeze_depth[];    
-extern const uint8_t  init_FeePriceCutFreeze_depth[];  
-extern const uint8_t  init_StepCutFreeze_depth[];     
-extern const uint8_t  init_StepBillFreeze_depth[];    
-extern const uint8_t  init_InstantFreeze_depth[];     
-
-extern const uint8_t  init_BeforSet_SeasonT[];
-
-extern const uint8_t  init_SecurityMode_En[];
-extern const uint8_t  init_SecurityMode_EXData[];
-
-extern const uint8_t  init_OverCurrentAS_oad[];
-extern const uint8_t  init_PowerOffS_oad[];
-extern const uint8_t  init_MeterWrS_oad[];
-extern const uint8_t  init_MeterClrS_oad[];
-extern const uint8_t  init_EventClrS_oad[];
-extern const uint8_t  init_SetTimeS_oad[];
-extern const uint8_t  init_DayTabWrS_oad[];
-extern const uint8_t  init_SeasonTabWrS_oad[];
-extern const uint8_t  init_WeekTabWrS_oad[];
-extern const uint8_t  init_BillDayWrS_oad[];
-extern const uint8_t  init_CoverOpenS_oad[];
-extern const uint8_t  init_SwitchOffS_oad[];
-extern const uint8_t  init_SwitchOnS_oad[];
-extern const uint8_t  init_HolidayWrS_oad[];
-extern const uint8_t  init_ActCombWrS_oad[];
-extern const uint8_t  init_FeeTabWrS_oad[];
-extern const uint8_t  init_StepTabWrS_oad[];
-extern const uint8_t  init_SecretKeyWrS_oad[];
-extern const uint8_t  init_ErrPlugCardS_oad[];
-extern const uint8_t  init_RechargeS_oad[];
-extern const uint8_t  init_RefundS_oad[];
-extern const uint8_t  init_SwitchErrS_oad[];
-extern const uint8_t  init_PowerAbnormalS_oad[];
-extern const uint8_t  init_RTCErrS_oad[];
-extern const uint8_t  init_EmuErrS_oad[];
-extern const uint8_t  init_BroadcastTimeS_oad[];
-extern const uint8_t  init_ZeroLineErrS_oad[];
-
-
-extern const uint8_t  init_AuthTime_DL645[];
 
 
 
-extern const uint8_t  init_AutoDisplayList[];
-extern const uint8_t  init_KeyDisplayList[];
 
-extern const uint8_t   init_Comm_Number[];//表地址
+
+
+
+
+
+
+
 //extern const uint8_t   init_Meter_Number[];//表号
-extern const uint8_t   init_User_Number[];//客户编号
-extern const uint8_t   init_Meter_Num[];//计量元件数
-extern const uint8_t   init_SeasonTable_Changetime[];//两套时区切换时间
-extern const uint8_t   init_SeasonTable_Changetime[];//两套时段切换时间
-extern const uint8_t   init_SeasonDay_Para[];//时区时段参数（年时区数、日时段表
-extern const uint8_t   init_SecretKey_Num[];//秘钥总条数
-extern const uint8_t   init_HoliDay_Table[];//公共假日表，10张，每张6字节
-extern const uint8_t   init_Weekend[];//周休日特征字
-extern const uint8_t   init_WeekendFee[];//周休日采用费率号
-extern const uint8_t   init_Season_Table0[];//当前套时区表，≤14
-extern const uint8_t   init_Season_Table0[];//备用套时区表，≤14
-extern const uint8_t   init_Day_Table00[];//当前套日时段表数据
-extern const uint8_t   init_Day_Table00[];//备用套日时段表数据
 
-extern const uint8_t  init_Alarm_Credit1[];   //报警金额限值1 
-extern const uint8_t  init_Alarm_Credit2[];   //报警金额限值2   
-extern const uint8_t   init_Meter_CT[];//CT
-extern const uint8_t   init_Meter_PT[];//PT
-extern const uint8_t   init_Pulse_Width[];//脉冲宽度
-extern const uint8_t   init_ASCII_AssetsMan[];//资产管理编码
-extern const uint8_t   init_ASCII_Un[];//额定电压
-extern const uint8_t  init_ASCII_Ib[];//额定电流
-extern const uint8_t  init_ASCII_Imax[];//最大电流
-extern const uint8_t    init_ASCII_Imin[];//最小电流
-extern const uint8_t    init_ASCII_Itr[];//转折电流
-extern const uint8_t  init_ASCII_AccuracyClass1[];//有功准确度等级
-extern const uint8_t  init_Meter_Const1[];//有功脉冲常数
-extern const uint8_t  init_ASCII_MeterType[];//电能表型号
-extern const uint8_t  init_MeterRunWord[];//电能表运行特征字
-extern const uint8_t  init_SoftWareNo[];//软件备案号
-extern const uint8_t  init_Measure_Mode[];//有功组合特征字
-extern const uint8_t  init_Balance_Time[];//结算日
-extern const uint8_t  init_Meter_Password[];//应用连接密码
-extern const uint8_t  init_Meter_02Password[];
-extern const uint8_t  init_Meter_04Password[];
-extern const uint8_t  init_Meter_Location1[];//设备地理位置经度
-extern const uint8_t  init_Meter_Location2[];//设备地理位置纬度
-extern const uint8_t  init_Meter_Location3[];//设备地理位置高度
 
-extern const uint8_t  init_Device_descriptor[];//设备描述符
 
-extern const uint8_t  init_Factory_No[]; //厂家代码
-extern const uint8_t  init_Version_SoftWare[]; //软件版本
-extern const uint8_t  init_Date_SoftWare[]; //软件版本日期
-extern const uint8_t  init_Version_HardWare[]; //硬件版本
-extern const uint8_t  init_Date_HardWare[]; //硬件版本日期
-extern const uint8_t  init_Extend_Info[]; //扩展信息
 
-extern const uint8_t  init_Produced_Date[]; //生产日期
-extern const uint8_t  init_Produced_Date645[]; //生产日期
 
-extern const uint8_t  init_Subset_List[]; //子设备列表(num+2*oi)
-extern const uint8_t  init_Protocol_List[]; //协议列表
-extern const uint8_t  init_FollowReport_en[]; //允许跟随上报
-extern const uint8_t  init_ActiveReport_en[]; //允许主动上报
-extern const uint8_t  init_Comm_Master_en[]; //允许与主站通讯
-extern const uint8_t  init_Report_channel[]; //上报通道
-extern const uint8_t  init_ImaxProtectValue[]; //继电器拉闸电流门限值
-extern const uint8_t  init_ImaxProtectTime[]; //超电流门限保护延时时间
-extern const uint8_t  init_Blt_Alarm_Byte[];
-extern const uint8_t  init_IrAuthenTime[];//红外认证时效
-extern const uint8_t  init_Pstart_En[];
 
 extern const uint32_t record_head_t1[];
 extern const uint32_t record_head_t0[];
 
-extern const uint8_t init_Remote_RelayOffTime[];    //拉闸延时时间
-extern const uint8_t init_HourFroze_StartTime[];  //整点冻结起始时间
-extern const uint8_t init_DayFroze_Time[];
-extern const uint8_t init_ReportRstTime[];
-extern const uint8_t init_HourFroze_Inv[];  //整点冻结间隔时间
-extern const uint8_t init_Step_Num[];
-extern const uint8_t init_ASCII_ptl645_Version[];
-extern const uint8_t init_ASCII_SoftWareNo[];
-extern const uint8_t init_ASCII_HardWareNo[];
-extern const uint8_t init_SoftWareNo_645[];
-extern const uint8_t init_LoadRec_Mode[];
-extern const uint8_t init_TimeFroze_Mode[];
-extern const uint8_t init_InsFroze_Mode[];
-extern const uint8_t init_AppointFroze_Mode[];
-extern const uint8_t init_HourFroze_Mode[];
-extern const uint8_t init_DayFroze_Mode[];
-extern const uint8_t init_LoadRec_Time[];
-extern const uint8_t init_LoadRec_Inv1[];
-extern const uint8_t init_LoadRec_Inv2[];
-extern const uint8_t init_LoadRec_Inv3[];
-extern const uint8_t init_LoadRec_Inv4[];
-extern const uint8_t init_ASCII_Factor[];
-extern const uint8_t  init_Meter_Type[]; //表功能配置字 
-extern const uint8_t  init_ParaInitFinish_Flag[];// 恢复出厂已执行标志
-extern const uint8_t init_EC_SaveDiff_E[];
 
 extern void* get_pipeline_ctx(struct instance_t* instance, pid_t pipeline_id);
 

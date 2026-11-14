@@ -1,6 +1,7 @@
 #include "nidavellir.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
+#include "targets/stategrid_meter/app/events/gs_record_tables.h"
 #include "fr_698.h"
 #include "application/ports/resource_access.h"
 #include "fr_645_report.h"
