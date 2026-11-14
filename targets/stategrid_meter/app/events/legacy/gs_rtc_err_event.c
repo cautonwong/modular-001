@@ -3,7 +3,7 @@
 #include "gs_record.h"
 #include "domain/events/duration.h"
 #include "domain/events/rtc.h"
-#include "domain/events/legacy/events_applications.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

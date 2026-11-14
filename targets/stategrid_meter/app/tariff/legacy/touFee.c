@@ -6,7 +6,7 @@
 #include "gs_record.h"
 #include "domain/tariff/tariff_lookup.h"
 #include "domain/common/timer.h"
-#include "domain/events/legacy/events_applications.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
 #include "domain/tariff/legacy/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"

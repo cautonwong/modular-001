@@ -2,7 +2,7 @@
 #include "domain/common/status.h"
 #include "gs_record.h"
 #include "domain/events/generic.h"
-#include "domain/events/legacy/events_applications.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
 #include "kernel/legacy_control_block.h"
 
 // 上电运行期间 每秒调用

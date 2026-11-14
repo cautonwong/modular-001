@@ -9,7 +9,7 @@
 #include "domain/freeze/sequence.h"
 #include "domain/common/runtime.h"
 #include "application/apps/app_config.h"
-#include "domain/events/legacy/events_applications.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "domain/freeze/storage.h"

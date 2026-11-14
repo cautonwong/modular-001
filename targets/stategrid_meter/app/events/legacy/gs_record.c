@@ -10,7 +10,7 @@
 #include "domain/events/power_event.h"
 #include "domain/events/event_catalog.h"
 #include "domain/events/record_capture.h"
-#include "domain/events/legacy/events_applications.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/metering/legacy/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"

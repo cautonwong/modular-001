@@ -11,7 +11,7 @@
 #include "application/apps/app_entry.h"
 #include "application/apps/display_applications.h"
 #include "targets/stategrid_meter/app/display_control_adapter.h"
-#include "domain/events/legacy/events_applications.h"
+#include "targets/stategrid_meter/app/events/events_applications.h"
 #include "domain/events/legacy/gs_record.h"
 #include "domain/freeze/legacy/freeze_applications.h"
 #include "targets/stategrid_meter/app/relay_control_adapter.h"
