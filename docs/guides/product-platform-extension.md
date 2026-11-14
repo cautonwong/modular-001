@@ -240,6 +240,14 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 ./ci.sh
 
 `ci.sh` 调用 `tools/ci_matrix.py`，按 target 发现并执行。
 
+干净检出验证。它把 HEAD 导出到临时目录并在那里跑同一份 `ci.sh`，只依赖 git
+跟踪的文件。失败时保留目录，成功后可加 `--keep` 保留。
+
+```sh
+FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 \
+  python3 tools/clean_clone_check.py
+```
+
 共享检查。
 
 - `check:components`。组件清单、依赖方向、include 归属。
@@ -262,7 +270,7 @@ target 检查。
 - `idis_ip_meter` 和 `idis_ip_meter_freertos`。CMake ARM 构建、
   `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、100 KiB
   预算断言）、4 个 Python 验收用例。
-- `host`。共享单元测试，当前 122 个。
+- `host`。共享单元测试，当前 126 个。
 - `msta`。没有 build descriptor，矩阵跳过。
 
 新 target 接入。放 `app/CMakeLists.txt` 或 IAR `.ewp`，矩阵会自动发现。
