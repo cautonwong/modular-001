@@ -31,5 +31,6 @@ int SET_8_Control(struct instance_t *instance, uint32_t id, uint8_t *buf, void *
 int GET_e_Monitor(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_f_Other(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_f_Other(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+uint8_t get_current_plc_baud(struct instance_t *instance);
 
 #endif

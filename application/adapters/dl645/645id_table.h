@@ -163,5 +163,8 @@ extern uint8_t Search_DL645_Prepay_IDTab(struct instance_t* instance, uint32_t i
 extern unsigned char Date_645Format_Check( unsigned char* Addr );
 extern unsigned char Time_645Format_Check( unsigned char* Addr );
 extern uint8_t dl645wt_chg_data(struct instance_t* instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len);
+extern unsigned char GetWeek645( unsigned char* Addr );
+extern unsigned long SoftwareCHK(void);
+extern int read_05( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, uint8_t *tx_len);
 extern unsigned char Dl645_IR_chl_Check(struct instance_t* instance, uint32_t id, uint8_t chl);
 extern int8_t security_judge_645(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);

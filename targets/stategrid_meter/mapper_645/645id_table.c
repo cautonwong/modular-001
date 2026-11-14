@@ -8,17 +8,15 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
+#include "infra/boards/stategrid_single_phase/devices.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
+#include "targets/stategrid_meter/mapper_698/factory_cfg.h"
+#include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "kernel/legacy_control_block.h"
 
 typedef uint8_t (*data_check_fun)(struct instance_t* instance, uint32_t addr, uint8_t *, uint8_t *);
-extern uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len);
-extern uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len);
-extern unsigned char GetWeek645( unsigned char* Addr );
-extern const  unsigned char FirmWareVersion[20];
-extern unsigned long SoftwareCHK(void);
-extern int rn8209c_set( struct instance_t* instance, uint8_t *p_rx );
-extern uint8_t rn8209c_get( struct instance_t* instance, uint8_t *p_rx, uint8_t* p_tx);
-extern uint8_t get_current_plc_baud(struct instance_t* instance);
+
 
 const COMMTAB  CommTab[] =
 {

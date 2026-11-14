@@ -5,13 +5,9 @@
 #include "ndvh_rn8209.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
+#include "infra/boards/stategrid_single_phase/devices.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "kernel/legacy_control_block.h"
-    
-extern const struct dev_info_t rn8209_dev;
-extern unsigned char rn8209c_get( struct instance_t* instance, uint8_t *p_rx, uint8_t* p_tx);
-extern unsigned char IxRMSOS_Adjust(struct instance_t* instance, unsigned char CH);
-extern unsigned char ft_adj_meter(struct instance_t* instance, uint8_t *p_rx);
-extern int read_05( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, uint8_t *tx_len);
 /***********************************************************************/
 /*  函数名称：GetCommTable                                             */
 /*  函数功能：根据给定的ID,找出其在CommTab里的位置                    */

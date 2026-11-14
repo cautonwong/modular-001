@@ -31,6 +31,9 @@ void emu_calibration_clear(struct instance_t *instance);
 void meterchip_adj_self(struct instance_t *instance,
                         struct factor_adj_meter_t *adj_data);
 int rn8209c_set(struct instance_t *instance, uint8_t *p_rx);
+uint8_t rn8209c_get(struct instance_t *instance, uint8_t *p_rx, uint8_t *p_tx);
+unsigned char IxRMSOS_Adjust(struct instance_t *instance, unsigned char CH);
+unsigned char ft_adj_meter(struct instance_t *instance, uint8_t *p_rx);
 void Energy_Set(struct instance_t *instance, uint32_t basedata, uint8_t dir);
 uint8_t scond_execute_for_demand(struct mbase_control_block_t *mbase_block);
 uint8_t minute_execute_for_demand(struct mbase_control_block_t *mbase_block);
