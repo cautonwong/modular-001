@@ -5,7 +5,7 @@
 #include "ndvh_rn8209.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
-#include "infra/boards/stategrid_single_phase/devices.h"
+#include "targets/stategrid_meter/app/devices.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "kernel/legacy_control_block.h"
 /***********************************************************************/

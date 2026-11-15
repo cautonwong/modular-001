@@ -4,7 +4,7 @@
 #include "cpu_surport.h"
 #include <math.h>
 #include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
-#include "infra/boards/stategrid_single_phase/devices.h"
+#include "targets/stategrid_meter/app/devices.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "utils.h"
 #include "domain/metering/metering_input.h"

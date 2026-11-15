@@ -23,7 +23,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
-#include "infra/boards/stategrid_single_phase/devices.h"
+#include "targets/stategrid_meter/app/devices.h"
 #ifdef ND_FIRMWARE_SIM
 void nd_sim_stage(const char *name);
 #define ND_SIM_STAGE(name) nd_sim_stage(name)
