@@ -44,14 +44,14 @@ dependencies: [domain.common]
 - 头文件自己能编译。需要的前置类型用前向声明，不靠调用方先 include。
 - 函数全部在头文件里声明。`check-arm.sh` 对 domain 和 application 启用了 `-Wmissing-prototypes`。
 - 可变全局变量不进头文件。需要共享状态时给访问器，参考 `nd_platform_device_error()`。
-- 消费者定义的端口放 `application/ports/`，实现放在 target 的组合根里绑定。
+- 消费者定义的端口放 `application/ports/`，实现放在 target 的组合根里绑定。模板见 `docs/guides/port-binding.md`。
 - 头文件不 include `targets/`、`infra/soc`、`infra/boards`、`nidavellir/`。这些由 `check:platform` 和 `check:layers` 拦截。
 
 ## 4. 测试
 
 - host 单元测试放 `tests/unit/test_<模块>.c`，用 Unity，必须有 `setUp` 和 `tearDown`。
 - 测试断言用户可观察的值，不断言内部结构。
-- 组件行为跨文件时，优先在 target 的 Python 验收用例里加一条，见 `tests/acceptance/`。
+- 组件行为跨文件时，优先在 target 的 Python 验收用例里加一条，模板见 `docs/guides/acceptance-case.md`。
 
 ## 5. 新建组件
 

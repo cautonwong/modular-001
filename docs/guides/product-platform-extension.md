@@ -1,6 +1,6 @@
 # 产品线平台扩展指南
 
-本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。组件的标准形状和模板见 `docs/guides/component-standard.md`。这里只给步骤和检查清单。
+本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。组件的标准形状和模板见 `docs/guides/component-standard.md`，端口绑定见 `docs/guides/port-binding.md`，验收用例见 `docs/guides/acceptance-case.md`。这里只给步骤和检查清单。
 
 ## 0. 先选组合
 
