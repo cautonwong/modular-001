@@ -11,8 +11,4 @@ extern uint32_t _sbss;
 extern uint32_t _ebss;
 extern uint32_t _estack;
 
-/* Provided by the IAR linker configuration for the stategrid target. */
-extern int CSTACK$$Base;
-extern int CSTACK$$Limit;
-
 #endif

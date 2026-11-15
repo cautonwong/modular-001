@@ -463,8 +463,6 @@ extern struct connect_request_t get_default_connect_para(uint8_t channel);
 int dl698_report_list_read(uint16_t channel, uint8_t* buffer, uint16_t length);
 int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t length);
 extern int get_capture_list(struct instance_t* instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
-extern uint8_t read_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t mode);
-extern int get_capture_list(struct instance_t* instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
 extern uint8_t get_upreport_esam_rn_mac(struct instance_t* instance, uint8_t *apdu, uint8_t apdu_len , uint8_t *dst);
 extern uint8_t read_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_t mode);
 extern uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI);
@@ -478,7 +476,8 @@ int fr_tx_698_entry(struct instance_t* instance, struct pipeline_t* pipeline, nd
 int GET_record_sel_1(struct instance_t* instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
 int GET_record_sel_2(struct instance_t* instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
 int GET_record_sel_9(struct instance_t* instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
-extern uint16_t report_flag;
+uint8_t nd_fr698_report_pending(void);
+void nd_fr698_report_clear(void);
 int fr_gatekeeper_698_client(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 int fr_gatekeeper_698_server(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 #pragma pack(pop)

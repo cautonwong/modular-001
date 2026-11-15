@@ -783,7 +783,17 @@ uint8_t active_report_check_3011(struct instance_t* instance, struct pipeline_t*
 }
 
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
-uint16_t report_flag = 0;
+static uint16_t report_flag = 0;
+
+uint8_t nd_fr698_report_pending(void)
+{
+    return report_flag == 0xa55a;
+}
+
+void nd_fr698_report_clear(void)
+{
+    report_flag = 0;
+}
 
 static void report_retry_load(struct instance_t* instance,
                               nd_report_retry_t* retry)

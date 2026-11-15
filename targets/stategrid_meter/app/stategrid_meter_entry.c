@@ -18,7 +18,7 @@
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
-#include "infra/soc/v85xxp/v8500/linker_symbols.h"
+#include "targets/stategrid_meter/app/iar_linker_symbols.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "time_link.h"
 #include "components/protocol/dl698/nd_dl698.h"

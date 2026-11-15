@@ -490,7 +490,7 @@ int nidavellir_run_baremetal(struct instance_t* instance)
         }
     }
 
-    if(report_flag == 0xa55a)
+    if(nd_fr698_report_pending())
     {
         uint16_t dly=0;
         tick_report = 0x4FFFF;
@@ -508,7 +508,7 @@ int nidavellir_run_baremetal(struct instance_t* instance)
           }
           tick_report--;
         }
-        report_flag = 0;
+        nd_fr698_report_clear();
     }
     //处理持久化事务  如掉电保存和记录保存等  每圈保存一次
     //sync_data()
