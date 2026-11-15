@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Ratchet the ad-hoc extern declarations in target sources.
+"""Ratchet the ad-hoc extern declarations in owned sources.
+
+The scan covers targets/, application/, components/ and infra/kernel.
+Vendor trees (infra/soc, infra/boards, infra/third_party) stay out.
 
 A declaration belongs in the header of the module that defines the
 symbol. The baseline records the current debt. The check fails when a file
@@ -19,7 +22,8 @@ EXTERN = re.compile(r"^\s*extern\s")
 
 def counts() -> dict[str, int]:
     found: dict[str, int] = {}
-    for base in (ROOT / "targets", ROOT / "application"):
+    for base in (ROOT / "targets", ROOT / "application",
+                 ROOT / "components", ROOT / "infra" / "kernel"):
         for path in sorted(base.rglob("*.c")):
             rel = path.relative_to(ROOT)
             if "build" in rel.parts:
