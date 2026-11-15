@@ -1,5 +1,6 @@
 #include "nidavellir.h"
 #include "resource_tool.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
@@ -1352,35 +1353,6 @@ int16_t nd_get_offset(struct instance_t* instance, uint32_t offset, uint8_t* buf
 
     return len;
 }
-
-uint32_t do_checksum(uint8_t *buf, uint16_t len)
-{
-    uint16_t i, checksum = 0xA5A5;
- 
-    for (i = 0; i < len; i++)
-    {
-        checksum += *(buf+i);
-    }
-    return checksum;   
-}
-
-
-uint32_t do_block_static_checksum(struct instance_t* instance)
-{
-    uint8_t *buff;
-    uint16_t len;
-    struct mbase_control_block_t* mbase_cb;
-    
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
-    
-    buff = &mbase_cb->static_section_start + 1; // 是否有字节对齐的问题？  待调整 
-
-    len = (uint16_t)((uint8_t *)(&mbase_cb->static_chksum) - buff);
-    
-    return do_checksum(buff, len);
-}
-
-
 
 int16_t __nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* buf, uint16_t len)
 {

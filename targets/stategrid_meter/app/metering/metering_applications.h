@@ -35,6 +35,7 @@ uint8_t rn8209c_get(struct instance_t *instance, uint8_t *p_rx, uint8_t *p_tx);
 unsigned char IxRMSOS_Adjust(struct instance_t *instance, unsigned char CH);
 unsigned char ft_adj_meter(struct instance_t *instance, uint8_t *p_rx);
 void Energy_Set(struct instance_t *instance, uint32_t basedata, uint8_t dir);
+uint32_t do_checksum(uint8_t *buf, uint16_t len);
 uint32_t do_block_static_checksum(struct instance_t *instance);
 void Poffset_adj_oneself(struct instance_t *instance);
 void Energy_Pluse_Add(void);
