@@ -129,8 +129,9 @@ python3 tools/build_idis_registry.py \
 |---|---:|
 | 注册表 RAM（360 × 8 B） | 2880 B |
 | blob 上限（354 条） | 2842 B |
-| 裸机镜像 ROM | 98023 B / 102400 B |
-| FreeRTOS 镜像 ROM | 102176 B / 102400 B |
+| 裸机镜像 ROM | 96103 B / 102400 B |
+| FreeRTOS 镜像 ROM | 100248 B / 102400 B |
 
-FreeRTOS 只剩 224 B ROM 余量，任何新功能都要先做 ROM 账。
+FreeRTOS 余量 2152 B，裸机余量 6297 B。本次回收来自把 22 个 profile 描述里的
+`captures[12]` 固定数组改成共享的扁平 capture_pool，ROM 减少约 1.9 KiB。
 object_list 全量响应约 9.9 KiB，仍需要 block transfer；当前 APDU 实现无法一次返回 354 条。
