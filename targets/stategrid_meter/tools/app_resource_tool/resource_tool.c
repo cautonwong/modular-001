@@ -997,8 +997,9 @@ int16_t nd_log_append_revise(struct instance_t* instance, uint32_t index, uint8_
     return unit_size;
 }
 
-int16_t nd_log_output(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info)
+int16_t nd_log_output(void *ctx, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     struct block_device_t* device01 = NULL, * device02 = NULL;
     const struct driver_ops_t* driver01 = NULL, * driver02 = NULL;
     struct resource_block_t* block01 = NULL, * block02 = NULL;
@@ -1275,8 +1276,9 @@ int16_t __nd_get_index(struct instance_t* instance, uint32_t index, uint8_t* buf
 
 
 
-int16_t nd_get_index(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t size)
+int16_t nd_get_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     int ret = 0;
     uint8_t block_name = (uint8_t)(index >> 16);
     
@@ -1316,8 +1318,9 @@ int16_t __nd_set_index(struct instance_t* instance, uint32_t index, uint8_t* buf
 }
 
 
-int16_t nd_set_index(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t size)
+int16_t nd_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     int ret = 0;
     uint8_t block_name = (uint8_t)(index >> 16);
 
@@ -1332,8 +1335,9 @@ int16_t nd_set_index(struct instance_t* instance, uint32_t index, uint8_t* buf, 
     return ret;
 }
 
-int16_t nd_get_offset(struct instance_t* instance, uint32_t offset, uint8_t* buf, uint16_t len)
+int16_t nd_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     struct block_device_t* device = NULL;
     const struct driver_ops_t* driver = NULL;
     struct resource_block_t* block = NULL;
@@ -1378,8 +1382,9 @@ int16_t __nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* b
 
 
 
-int16_t nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* buf, uint16_t len)
+int16_t nd_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t chkaddr = 0x00,end_addr=0;
     uint16_t checksum = 0;
@@ -1425,16 +1430,18 @@ int16_t nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* buf
 
 
 
-int16_t nd_get_index_e2p(struct instance_t* instance, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
+int16_t nd_get_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     uint32_t s_index = 0;
     
     s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
     return nd_get_index(instance, s_index, buf, len); 
 }
 
-int16_t nd_set_index_e2p(struct instance_t* instance, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
+int16_t nd_set_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     uint32_t s_index = 0;
     
     s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
@@ -1445,8 +1452,9 @@ int16_t nd_set_index_e2p(struct instance_t* instance, uint8_t* buf, uint8_t bloc
 
 //addr_offset为偏移地址
 //check_erase  0,跨页不擦除，其他     跨页擦除 
-int16_t nd_set_offset_flash(struct instance_t* instance, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
+int16_t nd_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     struct block_device_t* device = NULL;
     const struct driver_ops_t* driver = NULL;
     struct resource_block_t* block = NULL;
@@ -1477,8 +1485,9 @@ int16_t nd_set_offset_flash(struct instance_t* instance, uint8_t blockname, uint
     return len;
 }
 
-int16_t nd_get_offset_flash(struct instance_t* instance, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
+int16_t nd_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
 {
+    struct instance_t *instance = (struct instance_t *)ctx;
     struct block_device_t* device = NULL;
     const struct driver_ops_t* driver = NULL;
     struct resource_block_t* block = NULL;

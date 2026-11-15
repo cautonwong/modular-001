@@ -1,8 +1,6 @@
 # target/file references
 targets/idis_ip_meter/app/board_ports.c 1
-targets/idis_ip_meter/app/legacy_stubs.c 4
 targets/idis_ip_meter_freertos/app/board_ports.c 1
-targets/idis_ip_meter_freertos/app/legacy_stubs.c 4
 targets/msta/apps/demo_windows.c 1
 targets/msta/apps/pl_bt_rx_from_msta.c 14
 targets/msta/apps/pl_bt_tx_to_msta.c 18
@@ -75,7 +73,7 @@ targets/stategrid_meter/app/fr_698_env_adapter.c 11
 targets/stategrid_meter/app/freeze/freeze_applications.h 9
 targets/stategrid_meter/app/freeze/legacy/gs_freeze.c 37
 targets/stategrid_meter/app/meter_base_adapter.c 41
-targets/stategrid_meter/app/meter_status_adapter.c 12
+targets/stategrid_meter/app/meter_status_adapter.c 19
 targets/stategrid_meter/app/metering/electrical_measurement.c 33
 targets/stategrid_meter/app/metering/legacy/demand.c 3
 targets/stategrid_meter/app/metering/legacy/energy.c 29
@@ -157,8 +155,8 @@ targets/stategrid_meter/security/esam_pro.c 2
 targets/stategrid_meter/security/esam_pro.h 2
 targets/stategrid_meter/security/fr_698_esam.c 22
 targets/stategrid_meter/tests/unit/test_file_persistence.c 2
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.c 58
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.h 29
+targets/stategrid_meter/tools/app_resource_tool/resource_tool.c 67
+targets/stategrid_meter/tools/app_resource_tool/resource_tool.h 20
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_get.c 14
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_log_output.c 42
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_log_output_flash.c 40
