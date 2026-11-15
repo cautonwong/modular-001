@@ -170,3 +170,54 @@ def registry_load(ctx):
     second = ctx.run(seconds=2)
     assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
     require(second, "registry", "2")
+
+
+@case(
+    "idis.power-failure",
+    "the power-failure record captures one 5-second outage and survives a restart",
+    ("idis", "pq", "persistence"),
+)
+def power_failure(ctx):
+    first = ctx.run(seconds=60, start_time="2026-01-01T00:00:00")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "profiles", "22")
+    require(first, "power", "1/5")
+    require(first, "event_log", "1")
+    require(first, "event", "7")
+    require(first, "counter", "1")
+    require(first, "alarm", "0x00000002")
+
+    second = ctx.run(seconds=2)
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "power", "1/5")
+
+
+@case(
+    "idis.registry-default",
+    "without an external blob the object list falls back to the five built-in objects",
+    ("idis", "registry"),
+)
+def registry_default(ctx):
+    run = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert run.exit_code == 0, f"runner exited {run.exit_code}: {run.stderr[-200:]}"
+    require(run, "profiles", "22")
+    require(run, "registry", "5")
+
+    second = ctx.run(seconds=2)
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "registry", "5")
+
+
+@case(
+    "idis.script-override-persist",
+    "the installer's disconnect script override is stored once and survives a restart",
+    ("idis", "scripts", "persistence"),
+)
+def script_override_persist(ctx):
+    first = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "script", "1")
+
+    second = ctx.run(seconds=2)
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "script", "1")
