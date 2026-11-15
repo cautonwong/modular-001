@@ -95,11 +95,10 @@ def main() -> int:
         elif component["layer"] not in allowed_layers(path):
             errors.append(f"{manifest}: layer {component['layer']!r} does not "
                           f"match {path}")
-        legacy_nd = path.startswith("components/") and name.startswith("nd_")
-        if not NAME.fullmatch(name) and not legacy_nd:
+        if not NAME.fullmatch(name):
             errors.append(f"{manifest}: name {name!r} is not dotted snake_case")
         expected = expected_name(path)
-        if expected is not None and name != expected and not legacy_nd:
+        if expected is not None and name != expected:
             errors.append(f"{manifest}: name {name!r} should be {expected!r} "
                           f"for {path}")
         if not component.get("paths"):

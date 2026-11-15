@@ -21,7 +21,7 @@ components:
   - legacy.kernel_headers
   - legacy.port_header
   - legacy.test_support
-  - nd_buf
-  - nd_channel
+  - core.buf
+  - services.channel
   - third_party.arm_cmsis
 notes: IDIS Pack3 single-phase meter bring-up image

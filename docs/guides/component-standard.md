@@ -20,7 +20,7 @@
 | `targets/<t>/<子目录>` | `target.<t>.<子目录>`（跳过 `app/`） | `product` |
 | `nidavellir/include*` | `legacy.*` | `infra` 或 `product` |
 
-旧的 `nd_*` 组件名被冻结，不要求改名。
+旧的 `nd_*` 组件名已在 2026-11-15 统一迁移到上表规则，现在没有例外。
 
 ## 2. 清单模板
 
