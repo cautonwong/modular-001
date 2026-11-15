@@ -8,13 +8,13 @@ typedef struct nd_platform_port {
     void *ctx;
     void (*watchdog_kick)(void *ctx);
     void (*event_output_set)(void *ctx, bool enable);
+    bool (*device_error)(void *ctx);
 } nd_platform_port_t;
 
 void nd_platform_bind(const nd_platform_port_t *port);
 void nd_platform_watchdog_kick(void);
 void nd_platform_event_output_set(bool enable);
-
-/* Device health bits owned by the board (BIT0 ESAM, BIT1 EEPROM). */
-extern uint8_t DEVICE_ERR;
+/* True while the board reports a memory (EEPROM) fault. */
+bool nd_platform_device_error(void);
 
 #endif

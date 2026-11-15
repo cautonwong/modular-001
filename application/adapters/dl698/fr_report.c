@@ -68,7 +68,7 @@ void report_2015state_judge(struct instance_t* instance)
 
     
     //存储器故障
-    if ( DEVICE_ERR & (1u << 1) )
+    if ( nd_platform_device_error() )
     {
         if (!(nd_mb_report_2015_cache(instance) & RPT_2015_MEMORIZER_ERR))
         {

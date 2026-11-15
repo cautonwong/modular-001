@@ -6,6 +6,9 @@
 struct instance_t;
 struct dev_info_t;
 
+/* Device health bits: BIT0 ESAM, BIT1 EEPROM. */
+extern uint8_t DEVICE_ERR;
+
 int eeprom_initialize(struct instance_t *instance, const struct dev_info_t *dev);
 int eeprom_read_chk(struct instance_t *instance, const struct dev_info_t *dev,
                     uint32_t addr, uint16_t len, void *src);
