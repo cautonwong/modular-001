@@ -269,7 +269,7 @@ target 检查。
   mbase 访问、固件链接。
 - `idis_ip_meter` 和 `idis_ip_meter_freertos`。CMake ARM 构建、
   `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、100 KiB
-  预算断言）、4 个 Python 验收用例。
+  预算断言）、7 个 Python 验收用例。
 - `host`。共享单元测试，当前 126 个。
 - `msta`。没有 build descriptor，矩阵跳过。
 
