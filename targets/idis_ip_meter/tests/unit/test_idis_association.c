@@ -215,10 +215,19 @@ static void test_object_list_uses_standard_element(void)
 
 static void test_object_list_entries_exist_in_dispatch(void)
 {
-    for (uint8_t index = 0;
-         index < objects.association.association.object_count; index++) {
-        const nd_assoc_object_t *entry =
-            &objects.association.association.objects[index];
+    const nd_assoc_state_t *state = &objects.association.association;
+    for (uint16_t index = 0; index < state->base.count; index++) {
+        const nd_idis_registry_entry_t *entry = &state->base.entries[index];
+        uint8_t buffer[64];
+        nd_axdr_writer_t out;
+        nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_cosem_port_get(&objects, 16,
+                                                entry->class_id, &entry->ln, 1,
+                                                NULL, &out));
+    }
+    for (uint8_t index = 0; index < state->extra_count; index++) {
+        const nd_assoc_object_t *entry = &state->extra[index];
         uint8_t buffer[64];
         nd_axdr_writer_t out;
         nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -287,7 +296,8 @@ static void test_add_and_remove_object_round_trip(void)
         ND_AXDR_ARRAY, 0,
         ND_AXDR_ARRAY, 0,
     };
-    uint8_t before = objects.association.association.object_count;
+    uint16_t before = (uint16_t)(objects.association.association.base.count
+                                 + objects.association.association.extra_count);
     nd_axdr_reader_t in;
     nd_axdr_reader_init(&in, element, sizeof(element));
     TEST_ASSERT_EQUAL_INT(ND_OK,
@@ -295,16 +305,18 @@ static void test_add_and_remove_object_round_trip(void)
                                                ND_IC_ASSOCIATION_LN,
                                                &ND_OBIS_ASSOCIATION, 3, &in,
                                                NULL));
-    TEST_ASSERT_EQUAL_UINT8(before + 1,
-                            objects.association.association.object_count);
+    TEST_ASSERT_EQUAL_UINT16(before + 1,
+                             objects.association.association.base.count
+                                 + objects.association.association.extra_count);
     nd_axdr_reader_init(&in, element, sizeof(element));
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
                                                ND_IC_ASSOCIATION_LN,
                                                &ND_OBIS_ASSOCIATION, 4, &in,
                                                NULL));
-    TEST_ASSERT_EQUAL_UINT8(before,
-                            objects.association.association.object_count);
+    TEST_ASSERT_EQUAL_UINT16(before,
+                             objects.association.association.base.count
+                                 + objects.association.association.extra_count);
 }
 
 int main(void)

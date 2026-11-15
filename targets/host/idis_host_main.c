@@ -44,6 +44,7 @@
 #define EEPROM_LIMITER 42496u
 #define EEPROM_IMAGE 43008u
 #define EEPROM_SETUP 45056u
+#define EEPROM_REGISTRY 55296u
 
 typedef struct {
     nd_dlms_datetime_t now;
@@ -750,6 +751,11 @@ int main(int argc, char **argv)
     nd_idis_image_init(&objects.image);
     nd_idis_setup_init(&objects.setup);
     nd_idis_association_init(&objects.association);
+    if (nd_idis_registry_load(&objects.association.association.base,
+                              nd_file_store_port(&eeprom),
+                              EEPROM_REGISTRY) != 0) {
+        nd_idis_association_init(&objects.association);
+    }
     for (uint8_t index = 0; index < 3; index++) {
         snprintf((char *)objects.firmware_id[index],
                  sizeof(objects.firmware_id[index]), "FW-%u.0.0", index + 1);
@@ -1129,10 +1135,11 @@ int main(int argc, char **argv)
     }
     }
 
-    printf("profiles=%u billing=%u lp1=%u lp2=%u pq=%u event_log=%u "
+    printf("profiles=%u registry=%u billing=%u lp1=%u lp2=%u pq=%u event_log=%u "
            "event=%u counter=%" PRIu32 " ec2=%" PRIu32
            " alarm=0x%08" PRIX32 " scripts=%" PRIu32 "\n",
            objects.profiles.count,
+           objects.association.association.base.count,
            nd_profile_store_entries(&objects.profiles.items[0].store),
            nd_profile_store_entries(&objects.profiles.items[1].store),
            nd_profile_store_entries(&objects.profiles.items[2].store),

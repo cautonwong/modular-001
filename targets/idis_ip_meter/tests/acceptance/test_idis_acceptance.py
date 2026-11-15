@@ -3,6 +3,19 @@ from __future__ import annotations
 from cases import case
 
 
+REGISTRY_OFFSET = 55296
+EEPROM_SIZE = 64 * 1024
+
+
+def registry_blob(entries) -> bytes:
+    body = bytearray(b"NDRG" + bytes([1, 8]))
+    body += len(entries).to_bytes(2, "big")
+    for class_id, obis in entries:
+        body += bytes([class_id, 0]) + obis
+    body += (sum(body) & 0xFFFF).to_bytes(2, "big")
+    return bytes(body)
+
+
 def require(run, key: str, expected: str | None = None) -> str:
     actual = run.values.get(key)
     assert actual is not None, (
@@ -133,3 +146,27 @@ def restart_no_duplicate_capture(ctx):
     require(second, "lp1", "1")
     require(second, "lp2", "1")
     require(second, "scripts", "0")
+
+
+@case(
+    "idis.registry-load",
+    "the object list comes from the external registry blob in EEPROM",
+    ("idis", "registry", "persistence"),
+)
+def registry_load(ctx):
+    blob = registry_blob([
+        (8, bytes([0, 0, 1, 0, 0, 255])),
+        (3, bytes([1, 0, 1, 8, 0, 255])),
+    ])
+    image = bytearray(EEPROM_SIZE)
+    image[REGISTRY_OFFSET:REGISTRY_OFFSET + len(blob)] = blob
+    (ctx.case_dir / "eeprom.bin").write_bytes(image)
+
+    first = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "profiles", "22")
+    require(first, "registry", "2")
+
+    second = ctx.run(seconds=2)
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "registry", "2")

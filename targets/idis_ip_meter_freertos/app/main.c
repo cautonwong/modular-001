@@ -4,6 +4,7 @@
 #include "freertos_app.h"
 #include "board_ports.h"
 #include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "targets/idis_ip_meter_freertos/cosem/nd_idis_registry.h"
 #include "cpu_surport.h"
 #include "domain/common/calendar.h"
 #include "domain/push/push.h"
@@ -62,6 +63,7 @@ enum {
     EEPROM_LIMITER = 34816u,
     EEPROM_IMAGE = 35840u,
     EEPROM_SETUP = 36864u,
+    EEPROM_REGISTRY = 55296u,
     EEPROM_PERIOD = 300u,
     FLASH_IMAGE = 1048576u
 };
@@ -202,6 +204,10 @@ static void load_persisted(void)
     (void)nd_idis_limiter_load(&objects.limiter, eeprom, EEPROM_LIMITER);
     (void)nd_idis_image_load(&objects.image, eeprom, EEPROM_IMAGE);
     (void)nd_idis_setup_load(&objects.setup, eeprom, EEPROM_SETUP);
+    if (nd_idis_registry_load(&objects.association.association.base, eeprom,
+                              EEPROM_REGISTRY) != 0) {
+        nd_idis_association_init(&objects.association);
+    }
     (void)nd_idis_event_load(&objects.event, eeprom, EEPROM_EVENT);
     mcu_clear_watchdog();
 }

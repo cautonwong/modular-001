@@ -3,6 +3,7 @@
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 #include "components/protocol/dlms/include/nd_dlms_security.h"
+#include "targets/idis_ip_meter_freertos/cosem/nd_idis_registry.h"
 
 #define ND_ASSOC_OBJECTS_MAX 8
 #define ND_ASSOC_ACCESS_MAX 4
@@ -26,8 +27,9 @@ typedef struct {
 } nd_assoc_object_t;
 
 typedef struct {
-    uint8_t object_count;
-    nd_assoc_object_t objects[ND_ASSOC_OBJECTS_MAX];
+    nd_idis_registry_t base;
+    uint8_t extra_count;
+    nd_assoc_object_t extra[ND_ASSOC_OBJECTS_MAX];
     uint16_t client_sap;
     uint16_t server_sap;
     uint8_t app_context[16];

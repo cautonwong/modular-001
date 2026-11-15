@@ -75,6 +75,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_setup.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_association.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_registry.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_mbus.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_average.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_pq.c

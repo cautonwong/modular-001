@@ -84,3 +84,53 @@ block transfer 或子集策略。
 - APDU 缓冲区和 block transfer 的支持范围。
 - 注册表由固件镜像、EEPROM 参数还是产线工具提供。
 - 访问权限的最小集合，是否只暴露 attribute 1。
+
+
+## 7. C 路径实现（2026-11-15）
+
+外部注册表已经落地，默认仍保留 5 条内置对象。
+
+### 数据格式
+
+EEPROM 偏移 55296（`EEPROM_REGISTRY`，宿主机和两个固件 target 一致），大端：
+
+| 偏移 | 内容 |
+|---:|---|
+| 0..3 | `NDRG` |
+| 4 | 格式版本 1 |
+| 5 | 条目大小 8 |
+| 6..7 | 条目数 |
+| 8.. | 每条 8 B：class_id、version、6 字节 OBIS |
+| 末尾 2 B | 前面所有字节的 16 位累加和 |
+
+上电时 `nd_idis_registry_load` 校验 magic、版本、条目大小、条目数、每个 class_id 非零和校验和。
+任何一项失败都清空注册表，`load_persisted` 随后回落到 5 条内置对象。
+
+### 运行时模型
+
+`nd_assoc_state_t` 存放紧凑注册表（最多 360 条，RAM 2880 B；blob 最大 2890 B）加最多
+8 条运行时 `add_object` 条目。object_list 按 class 生成访问权限：
+class 8 为属性 2 读写，class 3/4 为属性 2 只读，其余为属性 1 只读。
+
+### 生成与写入
+
+```sh
+python3 tools/build_idis_registry.py \
+  --runner build/ci-host/idis_host_runner \
+  --out registry.bin --eeprom eeprom.bin
+```
+
+工具跑 `--audit`，取属性 1 返回 OK 的对象（当前 354 条，2842 B），生成 blob，
+并按需写入 EEPROM 镜像。产线写入流程复用现有参数上传通道。
+
+### 预算（实测）
+
+| 项目 | 数值 |
+|---|---:|
+| 注册表 RAM（360 × 8 B） | 2880 B |
+| blob 上限（354 条） | 2842 B |
+| 裸机镜像 ROM | 98023 B / 102400 B |
+| FreeRTOS 镜像 ROM | 102176 B / 102400 B |
+
+FreeRTOS 只剩 224 B ROM 余量，任何新功能都要先做 ROM 账。
+object_list 全量响应约 9.9 KiB，仍需要 block transfer；当前 APDU 实现无法一次返回 354 条。

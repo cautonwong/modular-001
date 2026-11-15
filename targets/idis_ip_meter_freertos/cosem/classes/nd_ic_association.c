@@ -12,42 +12,16 @@ void nd_idis_association_init(nd_idis_association_t *state)
     memset(state, 0, sizeof(*state));
     state->association.client_sap = 16;
     state->association.status = 1;
-    state->association.object_count = 5;
-    state->association.objects[0] = (nd_assoc_object_t){
-        .class_id = 8,
-        .version = 0,
-        .ln = ND_OBIS_CLOCK,
-        .attribute_count = 1,
-        .attributes = {{2, 3}}, /* value: read and write */
-    };
-    state->association.objects[1] = (nd_assoc_object_t){
-        .class_id = 3,
-        .version = 0,
-        .ln = ND_OBIS_ACTIVE_ENERGY_IMPORT,
-        .attribute_count = 1,
-        .attributes = {{2, 1}}, /* value: read */
-    };
-    state->association.objects[2] = (nd_assoc_object_t){
-        .class_id = 15,
-        .version = 0,
-        .ln = ND_OBIS_ASSOCIATION,
-        .attribute_count = 1,
-        .attributes = {{1, 1}}, /* logical_name: read */
-    };
-    state->association.objects[3] = (nd_assoc_object_t){
-        .class_id = 64,
-        .version = 0,
-        .ln = ND_OBIS_SECURITY_SETUP,
-        .attribute_count = 1,
-        .attributes = {{1, 1}}, /* logical_name: read */
-    };
-    state->association.objects[4] = (nd_assoc_object_t){
-        .class_id = 17,
-        .version = 0,
-        .ln = ND_OBIS_SAP_ASSIGNMENT,
-        .attribute_count = 1,
-        .attributes = {{1, 1}}, /* logical_name: read */
-    };
+    (void)nd_idis_registry_add(&state->association.base, 8, 0,
+                               &ND_OBIS_CLOCK);
+    (void)nd_idis_registry_add(&state->association.base, 3, 0,
+                               &ND_OBIS_ACTIVE_ENERGY_IMPORT);
+    (void)nd_idis_registry_add(&state->association.base, 15, 0,
+                               &ND_OBIS_ASSOCIATION);
+    (void)nd_idis_registry_add(&state->association.base, 64, 0,
+                               &ND_OBIS_SECURITY_SETUP);
+    (void)nd_idis_registry_add(&state->association.base, 17, 0,
+                               &ND_OBIS_SAP_ASSIGNMENT);
     state->sap_count = 1;
     state->sap_list[0].sap = 16;
     state->sap_list[0].ln = ND_OBIS_ASSOCIATION;
@@ -190,6 +164,24 @@ static int read_object_entry(nd_axdr_reader_t *in, nd_assoc_object_t *entry)
     return nd_axdr_reader_ok(in) ? 0 : -1;
 }
 
+static nd_assoc_access_t access_for_class(uint8_t class_id)
+{
+    static const struct {
+        uint8_t class_id;
+        nd_assoc_access_t access;
+    } policy[] = {
+        {8, {2, 3}},  /* clock: value read and write */
+        {3, {2, 1}},  /* register: value read */
+        {4, {2, 1}},  /* extended register: value read */
+    };
+    for (size_t index = 0; index < sizeof(policy) / sizeof(policy[0]); index++) {
+        if (policy[index].class_id == class_id) {
+            return policy[index].access;
+        }
+    }
+    return (nd_assoc_access_t){1, 1}; /* logical name read */
+}
+
 static int assoc_get(nd_assoc_state_t *state, const nd_obis_t *ln,
                      uint8_t attribute_id, nd_axdr_writer_t *out)
 {
@@ -197,10 +189,24 @@ static int assoc_get(nd_assoc_state_t *state, const nd_obis_t *ln,
     case 1:
         put_ln(out, ln);
         break;
-    case 2:
-        nd_axdr_put_array_header(out, state->object_count);
-        for (uint8_t index = 0; index < state->object_count; index++) {
-            const nd_assoc_object_t *entry = &state->objects[index];
+    case 2: {
+        uint16_t total = (uint16_t)(state->base.count + state->extra_count);
+        nd_axdr_put_array_header(out, total);
+        for (uint16_t index = 0; index < state->base.count; index++) {
+            const nd_idis_registry_entry_t *entry = &state->base.entries[index];
+            nd_assoc_access_t access = access_for_class(entry->class_id);
+            nd_axdr_put_structure_header(out, 4);
+            nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+            nd_axdr_put_u16(out, entry->class_id);
+            nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
+            nd_axdr_put_u8(out, entry->version);
+            put_ln(out, &entry->ln);
+            nd_axdr_put_structure_header(out, 2);
+            put_access_list(out, &access, 1, 1);
+            put_access_list(out, NULL, 0, 0);
+        }
+        for (uint8_t index = 0; index < state->extra_count; index++) {
+            const nd_assoc_object_t *entry = &state->extra[index];
             nd_axdr_put_structure_header(out, 4);
             nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
             nd_axdr_put_u16(out, entry->class_id);
@@ -212,6 +218,7 @@ static int assoc_get(nd_assoc_state_t *state, const nd_obis_t *ln,
             put_access_list(out, entry->methods, entry->method_count, 0);
         }
         break;
+    }
     case 3:
         nd_axdr_put_structure_header(out, 2);
         nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
@@ -477,14 +484,14 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
                    : ND_ERR_TYPE_MISMATCH;
     }
     if (method_id == 3) { /* add_object */
-        if (state->object_count >= ND_ASSOC_OBJECTS_MAX) {
+        if (state->extra_count >= ND_ASSOC_OBJECTS_MAX) {
             return ND_ERR_TYPE_MISMATCH;
         }
         nd_assoc_object_t entry;
         if (read_object_entry(in, &entry) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->objects[state->object_count++] = entry;
+        state->extra[state->extra_count++] = entry;
         return ND_OK;
     }
     if (method_id == 4) { /* remove_object */
@@ -492,13 +499,17 @@ static int assoc_action(nd_assoc_state_t *state, uint8_t method_id,
         if (read_object_entry(in, &entry) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        for (uint8_t index = 0; index < state->object_count; index++) {
-            if (state->objects[index].class_id == entry.class_id
-                && memcmp(&state->objects[index].ln, &entry.ln, 6) == 0) {
-                state->objects[index] = state->objects[state->object_count - 1];
-                state->object_count--;
+        for (uint8_t index = 0; index < state->extra_count; index++) {
+            if (state->extra[index].class_id == entry.class_id
+                && memcmp(&state->extra[index].ln, &entry.ln, 6) == 0) {
+                state->extra[index] = state->extra[state->extra_count - 1];
+                state->extra_count--;
                 return ND_OK;
             }
+        }
+        if (nd_idis_registry_remove(&state->base, (uint8_t)entry.class_id,
+                                    &entry.ln) == 0) {
+            return ND_OK;
         }
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
