@@ -8,6 +8,7 @@
 #include "application/ports/fifo.h"
 #include "application/ports/record_storage.h"
 #include "application/adapters/dl645/fr_645_context.h"
+#include "application/adapters/dl645/fr_645.h"
 #include "645id_table.h"
 #include "fr_645_report.h"
 #include <string.h>
@@ -468,7 +469,7 @@ int fr_rx_645_end(struct instance_t* instance, struct pipeline_t* pipeline, nd_d
     return 0;
 }
 
-int fr_pack_645_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+static int fr_pack_645_check(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
     (void)pipeline;
     (void)mesg;
@@ -477,7 +478,7 @@ int fr_pack_645_check(struct instance_t* instance, struct pipeline_t* pipeline, 
 
 
 
-unsigned char Password_Check(struct instance_t* instance, unsigned char* Pass )
+static unsigned char Password_Check(struct instance_t* instance, unsigned char* Pass )
 {
     uint32_t s_index = 0;
     uint8_t Buf[4]={0,};
@@ -573,7 +574,7 @@ unsigned char Cmp_Password(struct instance_t* instance, unsigned char* Addr )
 	else
 		return 1;
 }
-int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
+static int __fr_segment_tx_645_handle(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;

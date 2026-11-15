@@ -3,6 +3,7 @@
 #include "application/adapters/dl698/fr_698_env.h"
 struct instance_t;
 #include "fr_698.h"
+#include "fr_698_internal.h"
 #include "parameter_port.h"
 #include "report_list.h"
 #include "meter_base_view.h"
@@ -106,7 +107,7 @@ void report_2015state_judge(struct instance_t* instance)
 
 
 //获取跟随上报使能开关
-uint8_t follow_report_enable_get(struct instance_t*)
+static uint8_t follow_report_enable_get(struct instance_t*)
 {
     int ret;
     uint8_t buf[5] = {0};
@@ -465,7 +466,7 @@ void clear_active_report_time_count(struct instance_t* instance, enum active_rep
 
 //置位3320或2015的主动上报 
 //setType: 0 开启2015主动上报   1   开启3320主动上报
-void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint8_t setType)
+static void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint8_t setType)
 {   
 
 
@@ -501,7 +502,7 @@ void active_report_normal_CMD_set(struct instance_t* instance, uint8_t chn, uint
 //更新 3320列表，   
 //add_or_del: 0 删除  1新增,          0xFF: 传入属性6，自动删除属性6/7/8/9 [针对分项事件清零]
 //chn通道
-uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t add_or_del, uint32_t oad)
+static uint8_t report_3320list_update(struct instance_t* instance, uint8_t chn, uint8_t add_or_del, uint32_t oad)
 {
     nd_report_list_t list;
     uint8_t buf[241];
@@ -812,7 +813,7 @@ static void report_retry_store(struct instance_t* instance,
     }
 }
 
-int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
+static int fr_active_report_pro(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg, uint8_t get_data)
 {
     nd_report_retry_t retry;
     nd_report_retry_input_t input = { 0 };

@@ -9,6 +9,7 @@ struct instance_t;
 #include "domain/common/status.h"
 #include "domain/security/esam_result.h"
 #include "fr_698_esam_input.h"
+#include "application/adapters/dl698/fr_698_esam_flow.h"
 
 static int __verification_SID_MAC(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);
 static int __verification_RN(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg);

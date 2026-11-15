@@ -1,6 +1,7 @@
 ﻿#include "application/ports/fifo.h"
 #include "fr_698_env.h"
 #include "fr_698.h"
+#include "fr_698_internal.h"
 #include "fr_698_esam.h"
 
 #define GetRequestNormal            1
@@ -54,7 +55,7 @@ int get_GET_Request_len(struct instance_t*, struct pipeline_t* pipeline, nd_dl69
 }
 
 
-int fr_get_one_object(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
+static int fr_get_one_object(struct instance_t* instance, struct pipeline_t* pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;

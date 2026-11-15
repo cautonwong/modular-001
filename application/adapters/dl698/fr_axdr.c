@@ -132,7 +132,7 @@ int second_to_dt_buf(uint32_t timesec, uint8_t* dt)
     return (p - dt);
 }
 
-uint32_t ti_to_second(uint8_t unit, uint16_t interval)
+static uint32_t ti_to_second(uint8_t unit, uint16_t interval)
 {
     uint32_t tmp = 0;
 
@@ -181,7 +181,7 @@ uint32_t dt_buf_to_month(uint8_t* dt)
 }
 
 //698格式 不带tag 判断合法性 YYYY MM DD hh mm ss  7 字节
-uint8_t check_698DateTime_valid(uint8_t *p)
+static uint8_t check_698DateTime_valid(uint8_t *p)
 {
     uint16_t year2 = 0;
     uint8_t timer[6] = {0};
@@ -204,7 +204,7 @@ uint8_t check_698DateTime_valid(uint8_t *p)
 
 
 // 方法1 事件rsd解析
-int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
+static int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
@@ -269,7 +269,7 @@ int decode_rsd_event_selector_1(struct instance_t* instance, struct pipeline_t* 
     return (1);
 }
 // 非周期性冻结判断
-uint8_t frz_non_period_type_judge(uint16_t oi)
+static uint8_t frz_non_period_type_judge(uint16_t oi)
 {
 
     if ((oi <= 0x5007) && (oi >= 0x5001) && (oi != 0x5005))
@@ -280,7 +280,7 @@ uint8_t frz_non_period_type_judge(uint16_t oi)
     return 1;        //非周期性冻结
 }
 //周期性冻结(除去月冻结) 用方法1 时间点筛选时 给予时间点开始再加一个周期的时间范围搜索
-int frz_selector_1_add_period(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
+static int frz_selector_1_add_period(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
     uint16_t frz_oi = (uint16_t)((oad & 0xFFFF0000) >> 16);
 
@@ -297,7 +297,7 @@ int frz_selector_1_add_period(struct instance_t* instance, struct pipeline_t* pi
     return 1;
 }
 
-int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad,  struct rsd_info_t* rsd_info)
+static int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad,  struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -352,7 +352,7 @@ int decode_rsd_freeze_selector_1(struct instance_t* instance, struct pipeline_t*
     return (1);
 }
 
-int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
+static int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -516,7 +516,7 @@ int decode_rsd_freeze_selector_2(struct instance_t* instance, struct pipeline_t*
     return (1);
 }
 
-int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
+static int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -664,7 +664,7 @@ int decode_rsd_event_selector_2(struct instance_t* instance, struct pipeline_t* 
     return (1);
 }
 
-int decode_rsd_selector_9(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
+static int decode_rsd_selector_9(struct instance_t* instance, struct pipeline_t* pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -767,7 +767,7 @@ uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src)
 
 //协议列选打包    rcsd_req:列选oad，   rcsd_src：原关联对象oad，   
 //mode：0，不拷贝数据，只计算长度   1，  解析数据，并返回长度 
-int _record_data_package_01(struct instance_t* instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src, uint8_t mode)
+static int _record_data_package_01(struct instance_t* instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src, uint8_t mode)
 {
     uint32_t i, k, n;
     uint8_t *p_des = des, *p_src = src;
@@ -873,13 +873,13 @@ int single_len, orig_len;
 }
 
 //获取协议列选打包长度   rcsd_req:列选oad，   rcsd_src：原关联对象oad，   mode：0，不拷贝数据，只计算长度。  1，  解析数据，并返回长度 
-int get_package_01_len(struct instance_t* instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src)
+static int get_package_01_len(struct instance_t* instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src)
 {
     return _record_data_package_01(instance,  des, src, rcsd_req, rcsd_src, 0);
 }
 
 //协议列选打包   rcsd_req:列选oad，   rcsd_src：原关联对象oad，   mode：0，不拷贝数据，只计算长度。  1，  解析数据，并返回长度 
-int record_package_01(struct instance_t* instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src)
+static int record_package_01(struct instance_t* instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src)
 {
     return _record_data_package_01(instance,  des, src, rcsd_req, rcsd_src, 1);
 }
@@ -1022,14 +1022,14 @@ int rcsd_decode(struct instance_t* instance, struct pipeline_t* pipeline, uint32
     return 1;
 }
 
-int record_response_null(uint8_t *resbuf)
+static int record_response_null(uint8_t *resbuf)
 {
     resbuf[0] = 0;
     return 1;
 }
 
 //rcsd请求的方案号处理，返回方案号 
-uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
+static uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
 {
     uint8_t i, schemNo = 0;
     //方案号 
