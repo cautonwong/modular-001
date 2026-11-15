@@ -260,6 +260,7 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 \
 - `check:audit`。IDIS 属性、方法和脚本的失败预算。
 - `check:acceptance-matrix`。stategrid 122 行验收矩阵和用例一致性。
 - `check:layers`。分层方向。
+- `check:target-kernel`。target 里残留的 `instance`、`pipeline`、`nidavellir` 引用棘轮。
 - `check:idis-twins`。两个 IDIS target 的 COSEM 和 mapper 副本必须一致。
 - `check:platform`。平台边界 baseline。
 - `check:meter-record`。计量记录生成结果。
@@ -275,5 +276,5 @@ target 检查。
 - `host`。共享单元测试，当前 126 个。
 - `msta`。没有 build descriptor，矩阵跳过。
 
-新 target 接入。放 `app/CMakeLists.txt` 或 IAR `.ewp`，矩阵会自动发现。
+新 target 接入。放 `app/CMakeLists.txt`、`build/CMakeLists.txt` 或 IAR `.ewp`，矩阵会自动发现。
 没有构建描述符的目录会被跳过，不会静默当成功。

@@ -1,3 +1,5 @@
+#include "board_ports.h"
+
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -20,8 +22,31 @@
 #include "lib_pmu.h"
 #include "cpu_surport.h"
 
-struct instance_t;
 
+
+static struct instance_t rtc_scratch;
+
+int board_rtc_read(nd_dlms_datetime_t *now)
+{
+    if (now == NULL || !read_mcu_rtc(0, &rtc_scratch)) {
+        return -1;
+    }
+    int year = rtc_scratch.time.tm_year + 1900;
+    int month = rtc_scratch.time.tm_mon + 1;
+    if (year < 2020 || month < 1 || month > 12) {
+        return -1;
+    }
+    *now = (nd_dlms_datetime_t){
+        .year = (uint16_t)year,
+        .month = (uint8_t)month,
+        .day = (uint8_t)rtc_scratch.time.tm_mday,
+        .hour = (uint8_t)rtc_scratch.time.tm_hour,
+        .minute = (uint8_t)rtc_scratch.time.tm_min,
+        .second = (uint8_t)rtc_scratch.time.tm_sec,
+        .status = 0,
+    };
+    return 0;
+}
 
 static const struct dev_info_t eeprom_dev = {
     .dev_type = DEV_EEPROM,

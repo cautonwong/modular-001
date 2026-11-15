@@ -8,7 +8,6 @@
 #include "cpu_surport.h"
 #include "domain/common/calendar.h"
 #include "domain/push/push.h"
-#include "kernel/instance.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 #include "infra/boards/stategrid_single_phase/meter_config.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_calendar.h"
@@ -69,7 +68,6 @@ static nd_idis_objects_t objects;
 static nd_cosem_port_t port;
 static nd_clock_port_t clock_port;
 static nd_measurement_port_t measurement;
-static struct instance_t rtc_instance;
 /* cm0_systick_init() programs a 10 ms SysTick, and ndv_timer_tick() uses
  * that same unit. Keep the second counter separate from the timer ticks. */
 static uint64_t energy_pulse_fraction;
@@ -85,21 +83,8 @@ static unsigned relay_feedback_seconds;
 static int clock_read(void *ctx, nd_dlms_datetime_t *now)
 {
     (void)ctx;
-    if (read_mcu_rtc(0, &rtc_instance)) {
-        int year = rtc_instance.time.tm_year + 1900;
-        int month = rtc_instance.time.tm_mon + 1;
-        if (year >= 2020 && month >= 1 && month <= 12) {
-            *now = (nd_dlms_datetime_t){
-                .year = (uint16_t)year,
-                .month = (uint8_t)month,
-                .day = (uint8_t)rtc_instance.time.tm_mday,
-                .hour = (uint8_t)rtc_instance.time.tm_hour,
-                .minute = (uint8_t)rtc_instance.time.tm_min,
-                .second = (uint8_t)rtc_instance.time.tm_sec,
-                .status = 0,
-            };
-            return 0;
-        }
+    if (board_rtc_read(now) == 0) {
+        return 0;
     }
     uint32_t seconds = baremetal_uptime_seconds();
     nd_datetime_t fallback;
@@ -137,8 +122,8 @@ static int clock_write(void *ctx, const nd_dlms_datetime_t *now)
 
 static void rtc_init(void)
 {
-    if (read_mcu_rtc(0, &rtc_instance)
-        && rtc_instance.time.tm_year + 1900 >= 2020) {
+    nd_dlms_datetime_t current;
+    if (board_rtc_read(&current) == 0) {
         return;
     }
     nd_dlms_datetime_t default_time = {

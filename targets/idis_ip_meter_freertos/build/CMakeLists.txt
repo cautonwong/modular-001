@@ -14,7 +14,8 @@ if(NOT EXISTS "${FREERTOS}/tasks.c")
 endif()
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
-set(APP_SOURCES main.c startup.c legacy_stubs.c board_ports.c freertos.c)
+set(APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app)
+set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/legacy_stubs.c ${APP_DIR}/board_ports.c ${APP_DIR}/freertos.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
 file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
     ${SOC}/v8500_for_single.c
@@ -56,7 +57,7 @@ add_executable(idis_freertos
 target_include_directories(idis_freertos PRIVATE
     ${FREERTOS}/include
     ${FREERTOS}/portable/GCC/ARM_CM0
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${APP_DIR}
     ${ROOT}
     ${ROOT}/nidavellir/include
     ${ROOT}/nidavellir/include/kernel

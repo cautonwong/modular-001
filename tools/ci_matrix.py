@@ -36,10 +36,17 @@ class Matrix:
         self.run(label, command)
 
 
+def cmake_dir(path: Path) -> Path | None:
+    for name in ("app", "build"):
+        if (path / name / "CMakeLists.txt").is_file():
+            return path / name
+    return None
+
+
 def target_kind(path: Path) -> str:
     if path.name == "host":
         return "host"
-    if (path / "app" / "CMakeLists.txt").is_file():
+    if cmake_dir(path) is not None:
         return "cmake"
     if list((path / "iar for arm").glob("*.ewp")):
         return "legacy"
@@ -50,7 +57,7 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
                     build_root: Path) -> Path | None:
     build = build_root / f"ci-{target.name}"
     if not matrix.run(f"{target.name}:configure",
-                      ["cmake", "-S", str(target / "app"), "-B", str(build),
+                      ["cmake", "-S", str(cmake_dir(target)), "-B", str(build),
                        "-G", "Ninja",
                        "-DCMAKE_TOOLCHAIN_FILE=" + str(root / "cmake/toolchains/arm-none-eabi.cmake"),
                        "-DFREERTOS_KERNEL_DIR=" + os.environ.get(
@@ -120,6 +127,7 @@ def main() -> int:
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py")]),
         ("check:layers", [str(root / "tools/check-layers.sh")]),
+        ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
         ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
         ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
