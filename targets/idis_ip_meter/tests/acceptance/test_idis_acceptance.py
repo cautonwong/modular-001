@@ -79,6 +79,56 @@ def restart_persistence(ctx):
     require(second, "rate2", "5000")
     require(second, "billing", "2")
 
+
+@case(
+    "idis.tariff-switch-energy",
+    "pulses before the scripted tariff switch stay on tariff 1 and later pulses land on tariff 2",
+    ("idis", "tariff", "energy"),
+)
+def tariff_switch_energy(ctx):
+    # The host drives one 5-unit active-import pulse per second and executes
+    # the tariff script at second 30, so 31 pulses land on tariff 1 and 29 on
+    # tariff 2.
+    run = ctx.run(seconds=60, start_time="2026-01-01T00:00:00")
+    assert run.exit_code == 0, f"runner exited {run.exit_code}: {run.stderr[-200:]}"
+    require(run, "profiles", "22")
+    require(run, "energy_raw", "20300")
+    require(run, "tariff1", "20155")
+    require(run, "tariff2", "145")
+
+
+@case(
+    "idis.midnight-capture",
+    "crossing midnight writes the load profiles and runs the calendar script once",
+    ("idis", "tariff", "persistence"),
+)
+def midnight_capture(ctx):
+    run = ctx.run(seconds=10, start_time="2026-01-01T23:59:55")
+    assert run.exit_code == 0, f"runner exited {run.exit_code}: {run.stderr[-200:]}"
+    require(run, "profiles", "22")
+    require(run, "lp1", "1")
+    require(run, "lp2", "1")
+    require(run, "scripts", "1")
+
+
+@case(
+    "idis.restart-no-duplicate-capture",
+    "a restart after midnight neither repeats the capture nor replays the calendar script",
+    ("idis", "persistence"),
+)
+def restart_no_duplicate_capture(ctx):
+    first = ctx.run(seconds=10, start_time="2026-01-01T23:59:55")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "lp1", "1")
+    require(first, "lp2", "1")
+
+    second = ctx.run(seconds=5)
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "profiles", "22")
+    require(second, "lp1", "1")
+    require(second, "lp2", "1")
+    require(second, "scripts", "0")
+
     energy_first = int(require(first, "energy_raw"))
     energy_second = int(require(second, "energy_raw"))
     assert energy_second >= energy_first, (
