@@ -22,5 +22,10 @@ int app_meter_lowpower_wakeup_entry(struct instance_t *instance,
                                     struct message_t *mesg);
 int sync_data(struct instance_t *instance, struct pipeline_t *pipeline,
               struct message_t *mesg);
+int baremetal_instance_entry(struct instance_t *instance);
+int baremetal_instance_entry_main(struct instance_t *instance, int argc,
+                                  char **argv);
+extern struct pipeline_t pl_meter_base;
+extern struct pipeline_t pl_rx_698;
 
 #endif

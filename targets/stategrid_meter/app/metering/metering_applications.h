@@ -36,6 +36,7 @@ unsigned char IxRMSOS_Adjust(struct instance_t *instance, unsigned char CH);
 unsigned char ft_adj_meter(struct instance_t *instance, uint8_t *p_rx);
 void Energy_Set(struct instance_t *instance, uint32_t basedata, uint8_t dir);
 uint32_t do_block_static_checksum(struct instance_t *instance);
+void Poffset_adj_oneself(struct instance_t *instance);
 uint8_t scond_execute_for_demand(struct mbase_control_block_t *mbase_block);
 uint8_t minute_execute_for_demand(struct mbase_control_block_t *mbase_block);
 int8_t add_demand_action(struct mbase_control_block_t *mbase_block,

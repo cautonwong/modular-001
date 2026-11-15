@@ -38,9 +38,6 @@
 #include "time_link.h"
 #include "time_link.h"
 
-extern void mcu_init(void *init_type);
-extern void cm0_systick_init(uint8_t cmd);
-extern uint8_t ac_power_off_monitor(void);
 
 enum {
     EEPROM_EVENT = 0u,

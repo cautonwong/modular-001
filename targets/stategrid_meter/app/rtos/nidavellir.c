@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "domain/report/report_policy.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "components/core/bus/nd_bus.h"
 #include "infra/boards/stategrid_single_phase/meter_config.h"
@@ -18,7 +19,7 @@ void nd_sim_filter(struct instance_t* instance, struct pipeline_t* pipeline, con
 void nd_sim_message(struct instance_t* instance, struct message_t* mesg);
 #endif
 extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
-extern int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg);
+static int clear_mesg(struct instance_t *instance, struct pipeline_t *pipeline, struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)
 {
     struct recipe_t* recipe = instance->recipe;
@@ -267,8 +268,7 @@ int nidavellir_run(struct instance_t *instance)
     uint8_t pipeline_n = recipe->pipeline_n;
     struct pipeline_t* pipeline;
 
-//    extern int fr_rx_data_from_serial(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-  //  fr_rx_data_from_serial(instance, &pl_rx_from_serial, &mesg);
+//  //  fr_rx_data_from_serial(instance, &pl_rx_from_serial, &mesg);
 
     fr_sw_ac_power(instance,NULL,&mesg); //挪到RTC前面
     
@@ -550,7 +550,7 @@ int baremetal_loop(struct instance_t* instance)
     }
 }
 
-int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg)
+static int clear_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct message_t *mesg)
 {
     struct  fifo_t* fifo = get_pipeline_stdin(instance,mesg->to);
     if(fifo){

@@ -1,6 +1,4 @@
 # target/file count
-targets/idis_ip_meter/app/main.c 3
-targets/idis_ip_meter_freertos/app/main.c 3
 targets/msta/apps/pl_bt_rx_from_msta.c 5
 targets/msta/apps/pl_bt_tx_to_msta.c 9
 targets/msta/apps/pl_log.c 5
@@ -21,14 +19,12 @@ targets/msta/test_dlms_rx_entry.c 5
 targets/msta/test_msta.c 15
 targets/msta/test_tasklet.c 2
 targets/msta/test_upgrade.c 1
-targets/stategrid_meter/app/apps/app_meter_base_entry.c 3
 targets/stategrid_meter/app/display.c 1
 targets/stategrid_meter/app/driver_entry.c 2
-targets/stategrid_meter/app/os_entry.c 3
 targets/stategrid_meter/app/relay_control_adapter.c 2
-targets/stategrid_meter/app/rtos/nidavellir.c 4
-targets/stategrid_meter/app/stategrid_meter_entry.c 4
-targets/stategrid_meter/board/cpu_v85xxp_isr.c 4
+targets/stategrid_meter/app/rtos/nidavellir.c 3
+targets/stategrid_meter/app/stategrid_meter_entry.c 2
+targets/stategrid_meter/board/cpu_v85xxp_isr.c 1
 targets/stategrid_meter/iar for arm/driver_test.c 2
 targets/stategrid_meter/mapper_645/ctl_11_read04.c 1
 targets/stategrid_meter/mapper_645/ctl_11_read05.c 1

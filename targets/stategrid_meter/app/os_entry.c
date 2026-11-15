@@ -55,9 +55,6 @@ void    thread_3_and_4_entry(ULONG thread_input);
 void    thread_meter_base_entry(ULONG thread_input);
 void    thread_persistent_entry(ULONG thread_input);
 void    thread_6_and_7_entry(ULONG thread_input);
-extern struct pipeline_t pl_meter_base;
-extern struct pipeline_t pl_rx_698;
-extern struct instance_t* baremetal_instance_entry_main(int argc, char** argv);
 
 
 /* Define main entry point.  */
