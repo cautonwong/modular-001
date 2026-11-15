@@ -65,7 +65,7 @@ python3 tools/new_component.py --path domain/example --dep domain.common
 FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 ./ci.sh
 ```
 
-`check:component-standard` 会校验名字、版本、层、路径和依赖。`check:components` 会校验归属和 include 方向。
+`check:component-standard` 会校验名字、版本、层、路径和依赖。`check:components` 会校验归属和 include 方向。端口和验收用例分别用 `tools/new_port.py`、`tools/new_acceptance_case.py` 生成。
 
 ## 6. 检查清单
 

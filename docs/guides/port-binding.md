@@ -10,7 +10,16 @@ domain、application 或 components 需要一项平台能力，但不能 include
 
 不需要端口的情况。能力只在一个 target 内部使用。那就直接调用，不要为单次使用造接口。
 
-## 2. 端口头文件
+## 2. 生成器
+
+```sh
+python3 tools/new_port.py --capability backlight \
+  --action "set(bool enable)" --action "read(uint8_t *buffer, uint16_t length)"
+```
+
+生成 `application/ports/backlight.h` 和 `.c`，包含结构体、绑定函数和每个动作的空指针检查包装。动作按 `name(type arg, ...)` 传入，返回值固定为 `int`。生成后写 target 适配函数、在组合根绑定、补假端口测试。
+
+## 3. 端口头文件
 
 位置 `application/ports/<能力>.h`。
 
@@ -45,7 +54,7 @@ int nd_example_write(const uint8_t *buffer, uint16_t length);
 - 头文件不 include `targets/`、`infra/soc`、`infra/boards`、`nidavellir/`。
 - 端口按业务能力增长，不按板子数量增长。
 
-## 3. target 侧适配
+## 4. target 侧适配
 
 位置 `targets/<t>/app/<能力>_adapter.c`。
 
@@ -78,7 +87,7 @@ void target_example_bind(void)
 
 适配函数只做参数转换和错误码转换。业务判断留在 domain。
 
-## 4. 组合根
+## 5. 组合根
 
 在 target 的初始化里调用一次绑定，参考 `stategrid_platform_bind`。
 
@@ -88,13 +97,13 @@ target_example_bind();
 
 绑定必须先于第一次使用。host 测试绑定假实现即可，不需要运行期注入框架。
 
-## 5. 测试
+## 6. 测试
 
 - 端口消费者用假端口做单元测试，放在 `tests/unit/test_<模块>.c`。
 - 适配层由 target 验收覆盖，见 `docs/guides/acceptance-case.md`。
 - 断言可观察的返回值，不断言内部调用顺序。
 
-## 6. 检查清单
+## 7. 检查清单
 
 - [ ] 端口只表达业务动作，没有设备类型或厂商头。
 - [ ] `ctx` 不透明，头文件独立可编译。

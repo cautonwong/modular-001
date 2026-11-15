@@ -9,7 +9,19 @@
 - 用例 id 用 `<产品>.<行为>`，例如 `idis.power-failure`。
 - 一个文件放同一行为域的用例。不要按实现文件拆分。
 
-## 2. 用例骨架
+## 2. 生成器
+
+```sh
+python3 tools/new_acceptance_case.py --id idis.example-behavior \
+  --description "one sentence on the observable behavior" \
+  --tags "idis,persistence" --seconds 10 \
+  --start-time 2026-01-01T00:00:00 \
+  --require profiles=22 --restart-require registry=5
+```
+
+生成 `targets/idis_ip_meter/tests/acceptance/test_<behavior>.py`，断言来自 `--require` 和 `--restart-require` 的 key=value。生成后按需补场景和预置数据。
+
+## 3. 用例骨架
 
 ```python
 from cases import case
@@ -48,11 +60,11 @@ def example_behavior(ctx):
 - 需要外部数据时在 `ctx.case_dir` 预置文件，例如注册表 EEPROM 镜像。
 - 断言失败时打印实际值和 stderr 尾部。
 
-## 3. stategrid 的差异
+## 4. stategrid 的差异
 
 stategrid 的验收走 `tests/acceptance/run.py --sim <firmware_sim>`，用例写法相同，`ACC-*` 编号需要在 `docs/firmware-acceptance-matrix.md` 登记一行，`check:acceptance-matrix` 会校验。
 
-## 4. 运行
+## 5. 运行
 
 ```sh
 # IDIS
@@ -67,7 +79,7 @@ python3 tests/acceptance/run.py \
 
 CI 里由 `ci_matrix` 自动执行，verdict 必须是 `clean`。
 
-## 5. 检查清单
+## 6. 检查清单
 
 - [ ] 用例 id 和文件名符合命名规则。
 - [ ] 断言的是 runner 输出，不是内部实现。
