@@ -79,6 +79,11 @@ def restart_persistence(ctx):
     require(second, "rate2", "5000")
     require(second, "billing", "2")
 
+    energy_first = int(require(first, "energy_raw"))
+    energy_second = int(require(second, "energy_raw"))
+    assert energy_second >= energy_first, (
+        f"energy regressed: {energy_first} -> {energy_second}")
+
 
 @case(
     "idis.tariff-switch-energy",
@@ -128,8 +133,3 @@ def restart_no_duplicate_capture(ctx):
     require(second, "lp1", "1")
     require(second, "lp2", "1")
     require(second, "scripts", "0")
-
-    energy_first = int(require(first, "energy_raw"))
-    energy_second = int(require(second, "energy_raw"))
-    assert energy_second >= energy_first, (
-        f"energy regressed: {energy_first} -> {energy_second}")
