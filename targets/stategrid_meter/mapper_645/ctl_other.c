@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/relay_control_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
@@ -13,8 +14,7 @@
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
-extern unsigned char Cmp_RemoteCtlTime( struct instance_t* instance, uint8_t* Addr );
-extern void save_relay_state(struct instance_t* instance);
+static unsigned char Cmp_RemoteCtlTime( struct instance_t* instance, uint8_t* Addr );
 
 signed char Broadcast_timeadj(struct instance_t* instance, uint8_t chl, uint8_t* p_rx)
 {
@@ -462,7 +462,7 @@ signed char dl645_event_clear(struct instance_t* instance, uint8_t *p_rx, uint8_
 /*  输入参数：Addr：数据地址                                           */
 /*  输出参数：0为正确，其余为错误                                      */
 /***********************************************************************/
-unsigned char Cmp_RemoteCtlTime( struct instance_t* instance, uint8_t* Addr )
+static unsigned char Cmp_RemoteCtlTime( struct instance_t* instance, uint8_t* Addr )
 {
 	unsigned long Lng1,Lng2;
     unsigned char Buf[6]={0,},Buf1[6]={0,},i;

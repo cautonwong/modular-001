@@ -6,6 +6,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "domain/common/time_format.h"
+#include "utils.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #endif // !WIN32
@@ -17,7 +18,6 @@
 /*  输入参数：Addr：年月数据地址                                       */
 /*  输出参数：月最大天数                                               */
 /***********************************************************************/
-extern unsigned char GetMonMaxDay( unsigned char* Addr );
 
 /***********************************************************************/
 /*  函数名称：GetTotalDay                                              */
@@ -25,7 +25,6 @@ extern unsigned char GetMonMaxDay( unsigned char* Addr );
 /*  输入参数：Addr：年月日数据地址                                     */
 /*  输出参数：总天数                                                   */
 /***********************************************************************/
-extern unsigned int GetTotalDay( unsigned char* Addr );
 
 /***********************************************************************/
 /*  函数名称：GetTotalMin                                              */
@@ -33,7 +32,6 @@ extern unsigned int GetTotalDay( unsigned char* Addr );
 /*  输入参数：Addr：年月日时分数据地址                                 */
 /*  输出参数：总分数                                                   */
 /***********************************************************************/
-extern unsigned long GetTotalMin( unsigned char* Addr );
 
 
 /***********************************************************************/

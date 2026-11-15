@@ -16,8 +16,6 @@
 #include "kernel/legacy_control_block.h"
 
 uint16_t relay_off_chk, relay_on_chk;
-extern uint8_t Magnetic_hold_relay_connect(void);
-extern uint8_t Magnetic_hold_relay_disconnect(void);
 
 void save_relay_state(struct instance_t *instance)
 {

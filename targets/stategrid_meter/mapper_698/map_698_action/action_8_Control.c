@@ -1,10 +1,10 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/relay_control_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 
-extern void save_relay_state(struct instance_t* instance);
 
 
 //设置、操作 时间标签错误时，置位相关状态字

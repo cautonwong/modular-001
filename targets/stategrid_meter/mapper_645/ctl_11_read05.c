@@ -14,7 +14,6 @@
 #include "kernel/legacy_control_block.h"
 
 
-extern int record_data_package645(struct instance_t* instance, uint32_t ID, uint8_t* buf,  struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t *capture_645len,  uint8_t  package_type,   void *ctx);
 
 struct load_rsd_info_t
 {

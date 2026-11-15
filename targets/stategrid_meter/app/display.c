@@ -7,6 +7,7 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
+#include "fr_698.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
@@ -23,7 +24,6 @@ void nd_sim_lcd_snapshot(void)
 }
 #endif
 
-extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize);
 
 /**********************************************************************/
 /*  液晶显示程序                                                       */

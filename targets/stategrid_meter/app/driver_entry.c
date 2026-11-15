@@ -166,8 +166,6 @@ void IO_Interrupt(void *para)
     }
 }
 
-extern  uint32_t over_Imax;
-extern void Energy_Pluse_Add(void);
 
 void timing_ftr(void *para)
 {

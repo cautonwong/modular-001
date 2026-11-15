@@ -467,7 +467,6 @@ int CheckData400C(uint8_t *p,uint8_t index)
 }
 
 
-extern const uint8_t  MonTab[13];// = {	0,31,28,31,30,31,30,31,31,30,31,30,31};
 // 时间设置后调用  (包含广播校时)
 int after_Time_set_hook(struct instance_t* instance)
 {

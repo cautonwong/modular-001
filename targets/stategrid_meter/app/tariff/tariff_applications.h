@@ -13,6 +13,7 @@ unsigned char SeasonTab_Format_Check(struct instance_t *instance,
                                      unsigned char *Addr, unsigned char *Len);
 unsigned char TouTab_Format_Check(struct instance_t *instance,
                                   unsigned char *Addr, unsigned char *Len);
+unsigned long GetTotalMin(unsigned char *Addr);
 
 #define MaxSeasonNum 14
 #define MaxTouNum 14

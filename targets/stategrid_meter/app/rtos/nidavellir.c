@@ -1,5 +1,6 @@
 #include "nidavellir.h"
 #include "domain/report/report_policy.h"
+#include "fr_698.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "components/core/bus/nd_bus.h"
 #include "infra/boards/stategrid_single_phase/meter_config.h"
@@ -18,7 +19,6 @@
 void nd_sim_filter(struct instance_t* instance, struct pipeline_t* pipeline, const struct filter_t* filter, int ret);
 void nd_sim_message(struct instance_t* instance, struct message_t* mesg);
 #endif
-extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
 static int clear_mesg(struct instance_t *instance, struct pipeline_t *pipeline, struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)
 {
@@ -407,7 +407,6 @@ int fr_uart_empty(struct instance_t* instance, uint8_t chl)
     return -1;
 }
 
-extern uint16_t report_flag;
 int nidavellir_run_baremetal(struct instance_t* instance)
 {
     struct message_t mesg;

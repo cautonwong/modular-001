@@ -8,7 +8,6 @@
 
 //待调整     函数名替换
 
-extern int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg);
 
 
 const struct mode_frame_len_t CODE mode_frame[] =
