@@ -70,7 +70,8 @@ void  tx_application_define(void* first_unused_memory)
 {
 
     CHAR* pointer = TX_NULL;
-    struct instance_t *instance = baremetal_instance_entry_main(0, NULL);
+    struct instance_t *instance = NULL;
+    baremetal_instance_entry_main(instance, 0, NULL);
 
     /* Create a byte memory pool from which to allocate the thread stacks.  */
     tx_byte_pool_create(&byte_pool_0, "byte pool 0", first_unused_memory, DEMO_BYTE_POOL_SIZE);

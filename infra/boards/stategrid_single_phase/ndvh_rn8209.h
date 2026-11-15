@@ -3,6 +3,9 @@
 #define MEA_RN8209_H_
 
 #include "target.h"
+
+struct dev_info_t;
+struct instance_t;
 //#include "lib_gpio.h"
 
 #define	SYSCON		0x00
