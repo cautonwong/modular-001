@@ -10,9 +10,8 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
+#include "application/ports/platform.h"
 
-extern uint8_t DEVICE_ERR;
-extern uint16_t do_block_static_checksum(struct instance_t* instance);
 
 void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
 {

@@ -107,4 +107,5 @@ int16_t nd_set_offset_flash(struct instance_t* instance, uint8_t blockname, uint
 int16_t nd_get_offset_flash(struct instance_t* instance, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len);
 
 uint32_t do_checksum(uint8_t *buf, uint16_t len);
+uint32_t do_block_static_checksum(struct instance_t* instance);
 #endif

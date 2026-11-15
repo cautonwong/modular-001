@@ -24,7 +24,6 @@ targets/msta/test_upgrade.c 1
 targets/stategrid_meter/app/apps/app_meter_base_entry.c 3
 targets/stategrid_meter/app/display.c 1
 targets/stategrid_meter/app/driver_entry.c 2
-targets/stategrid_meter/app/metering/runstatus.c 2
 targets/stategrid_meter/app/os_entry.c 3
 targets/stategrid_meter/app/relay_control_adapter.c 2
 targets/stategrid_meter/app/rtos/nidavellir.c 4
