@@ -119,6 +119,7 @@ def main() -> int:
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py")]),
         ("check:layers", [str(root / "tools/check-layers.sh")]),
+        ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
         ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),

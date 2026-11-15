@@ -259,6 +259,7 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 \
 - `check:audit`。IDIS 属性、方法和脚本的失败预算。
 - `check:acceptance-matrix`。stategrid 122 行验收矩阵和用例一致性。
 - `check:layers`。分层方向。
+- `check:idis-twins`。两个 IDIS target 的 COSEM 和 mapper 副本必须一致。
 - `check:platform`。平台边界 baseline。
 - `check:meter-record`。计量记录生成结果。
 - `check:products`。产品组件闭包和依赖环。
