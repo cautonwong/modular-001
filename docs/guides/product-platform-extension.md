@@ -1,6 +1,6 @@
 # 产品线平台扩展指南
 
-本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。这里只给步骤和检查清单。
+本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。组件的标准形状和模板见 `docs/guides/component-standard.md`。这里只给步骤和检查清单。
 
 ## 0. 先选组合
 
@@ -251,6 +251,7 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 \
 共享检查。
 
 - `check:components`。组件清单、依赖方向、include 归属。
+- `check:component-standard`。组件命名、版本、层和路径符合 `docs/guides/component-standard.md`。
 - `check:domain`。domain 契约。
 - `check:rtos`。`*_freertos` target 的配置和胶水齐全，内核未被复制。
 - `check:ids`。IDIS OBIS 常量表。

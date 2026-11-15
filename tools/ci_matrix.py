@@ -111,6 +111,7 @@ def main() -> int:
     print("== shared checks ==")
     for label, command in [
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
+        ("check:component-standard", [sys.executable, str(root / "tools/check_component_standard.py")]),
         ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py")]),
         ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
         ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),
