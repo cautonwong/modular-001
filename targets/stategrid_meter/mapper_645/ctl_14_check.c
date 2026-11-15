@@ -1,11 +1,11 @@
 #include "nidavellir.h"
+#include "utils.h"
+#include "domain/common/time_format.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "port.h"
 
-extern const uint8_t  MonTab[13];
-extern const unsigned int  DayTab[13];
 
 unsigned char Comm485Baut_Check( unsigned char Baut )
 {

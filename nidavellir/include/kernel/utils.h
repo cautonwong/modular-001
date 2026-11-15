@@ -35,6 +35,7 @@ uint8_t swap_byte_bit(uint8_t hex);
 
 unsigned char BCD_BYTE( unsigned char BCD );
 unsigned int GetTotalDay( unsigned char* Addr );
+extern const unsigned int DayTab[13];
 unsigned char GetWeek( unsigned char* Addr );
 
 unsigned char BYTE_BCD( unsigned char HEX );

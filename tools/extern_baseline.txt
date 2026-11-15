@@ -23,7 +23,5 @@ targets/stategrid_meter/app/rtos/nidavellir.c 1
 targets/stategrid_meter/app/stategrid_meter_entry.c 2
 targets/stategrid_meter/board/cpu_v85xxp_isr.c 1
 targets/stategrid_meter/iar for arm/driver_test.c 2
-targets/stategrid_meter/mapper_645/ctl_11_read04.c 1
-targets/stategrid_meter/mapper_645/ctl_14_check.c 2
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_get.c 1
 application/adapters/dl645/fr_645.c 1
