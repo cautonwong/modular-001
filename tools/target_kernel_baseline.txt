@@ -33,7 +33,7 @@ targets/msta/test_sta_tx_11_to_msta.c 4
 targets/msta/test_sync_time.c 4
 targets/msta/test_tasklet.c 9
 targets/msta/test_upgrade.c 5
-targets/stategrid_meter/app/adapters/fr_645_report.c 36
+targets/stategrid_meter/app/adapters/fr_645_report.c 3
 targets/stategrid_meter/app/app_entry.h 20
 targets/stategrid_meter/app/apps/app_meter_base_entry.c 17
 targets/stategrid_meter/app/apps/legacy/app_645_server/app_645_server_entry.c 13
@@ -46,8 +46,7 @@ targets/stategrid_meter/app/apps/legacy/app_dlms_server/baremetal_entry.c 7
 targets/stategrid_meter/app/apps/legacy/app_dlms_server/thread_entry.c 1
 targets/stategrid_meter/app/apps/legacy/app_resource_manager/baremetal_entry.c 1
 targets/stategrid_meter/app/apps/legacy/app_resource_manager/thread_entry.c 1
-targets/stategrid_meter/app/display.c 34
-targets/stategrid_meter/app/display_applications.h 8
+targets/stategrid_meter/app/display_applications.h 2
 targets/stategrid_meter/app/display_control_adapter.c 8
 targets/stategrid_meter/app/display_control_adapter.h 5
 targets/stategrid_meter/app/dl698_parameter_adapter.c 2

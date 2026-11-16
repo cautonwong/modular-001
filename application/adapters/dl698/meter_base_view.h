@@ -191,8 +191,8 @@ uint8_t *nd_mb_baut_plc_neg_ptr(void *instance);
 uint8_t *nd_mb_baut_rs485_ptr(void *instance);
 #define nd_mb_baut_rs485(i) (*nd_mb_baut_rs485_ptr(i))
 
-uint8_t *nd_mb_key_ptr_ptr(void *instance);
-#define nd_mb_key_ptr(i) (*nd_mb_key_ptr_ptr(i))
+uint8_t *nd_mb_key_byte_ptr(void *instance);
+#define nd_mb_key_byte(i) (*nd_mb_key_byte_ptr(i))
 
 uint8_t *nd_mb_mul_port_mode_ptr(void *instance);
 #define nd_mb_mul_port_mode(i) (*nd_mb_mul_port_mode_ptr(i))
@@ -505,5 +505,31 @@ uint8_t *nd_mb_record_flag_ptr(void *instance);
 
 struct tm *nd_mb_powerdown_tm_ptr(void *instance);
 #define nd_mb_powerdown_tm(i) (*nd_mb_powerdown_tm_ptr(i))
+
+uint16_t *nd_mb_report_reset_sec_cnt_645_ptr(void *instance);
+#define nd_mb_report_reset_sec_cnt_645(i) (*nd_mb_report_reset_sec_cnt_645_ptr(i))
+
+uint8_t *nd_mb_disp12_ptr(void *instance);
+#define nd_mb_disp12(i) (*nd_mb_disp12_ptr(i))
+
+uint8_t *nd_mb_key_ptr_ptr(void *instance);
+#define nd_mb_key(i) (*nd_mb_key_ptr_ptr(i))
+
+uint8_t *nd_mb_key_inv_ptr(void *instance);
+#define nd_mb_key_inv(i) (*nd_mb_key_inv_ptr(i))
+
+uint8_t *nd_mb_tou_no_ptr(void *instance);
+#define nd_mb_tou_no(i) (*nd_mb_tou_no_ptr(i))
+
+uint8_t *nd_mb_tou_price_table_ptr(void *instance);
+#define nd_mb_tou_price_table(i) (*nd_mb_tou_price_table_ptr(i))
+
+
+
+uint8_t *nd_mb_power_dir_ptr(void *instance);
+#define nd_mb_power_dir(i) (*nd_mb_power_dir_ptr(i))
+
+uint8_t *nd_mb_rtcbat_under_v_state_ptr(void *instance);
+#define nd_mb_rtcbat_under_v_state(i) (*nd_mb_rtcbat_under_v_state_ptr(i))
 
 #endif

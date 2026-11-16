@@ -341,7 +341,7 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             break;
 
         case 0x04001104:  //主动上报模式字
-            ndv_memcopy(databuf, nd_mb_report_mode_645(instance), sizeof(nd_mb_report_mode_645(instance)));
+            ndv_memcopy(databuf, nd_mb_report_mode_645(instance), 8);
             break;
         case 0x04100901:    //按键显示每屏时间
             WORD_BCD2(databuf, nd_mb_lcd_keydis_keep_sec(instance));
@@ -862,11 +862,11 @@ static uint8_t dl645wt_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             nd_mb_baud_chg(instance) = 0x01;  //更新串口波特率
             break;
         case 0x04001104:  //主动上报模式字
-            ndv_memcopy(nd_mb_report_mode_645(instance), databuf, sizeof(nd_mb_report_mode_645(instance)));
+            ndv_memcopy(nd_mb_report_mode_645(instance), databuf, 8);
             //保存 645上报模式字
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
             nd_mb_offset_report_mode_645());
-            nd_set_offset(instance, s_index, (uint8_t*)nd_mb_report_mode_645(instance), sizeof(nd_mb_report_mode_645(instance)));
+            nd_set_offset(instance, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
 
             report_mode_set_from_645(instance, databuf);
             break;

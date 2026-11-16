@@ -727,7 +727,7 @@ int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
     {
         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + 
                     (nd_mb_offset_active_flag() -  nd_mb_offset_persistent_section_start()) );
-        nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], sizeof(nd_mb_active_flag(instance)));               
+        nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 50);               
     }
 
     

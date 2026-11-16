@@ -2347,7 +2347,7 @@ int para_init(void *instance )
     nd_mb_report_2015_mode(instance) = 0;
 
     nd_mb_active_report_sec_limit(instance) = 3600; //掉电 主动上报 上电时间阈值 默认3600 
-    memset(nd_mb_report_mode_645(instance), 0x00, sizeof(nd_mb_report_mode_645(instance)));//645主动上报模式 待调整
+    memset(nd_mb_report_mode_645(instance), 0x00, 8);//645主动上报模式 待调整
 
     nd_mb_factor_mode(instance) = true; //用于 自动初始化时  进入厂内
 
@@ -2643,7 +2643,7 @@ void fr_dl645_power_on(void *instance,  void *pipeline)
 {
 
     nd_mb_auth_timeout_645(instance) = 0;
-    memset(&nd_mb_rand8_645(instance)[0], 0, sizeof(nd_mb_rand8_645(instance)));
+    memset(&nd_mb_rand8_645(instance)[0], 0, 8);
     report_645stat_recover(instance);
 
 }

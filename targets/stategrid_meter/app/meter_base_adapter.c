@@ -932,3 +932,45 @@ struct tm *nd_mb_powerdown_tm_ptr(void *instance)
 {
     return &nd_mbase_powerdown_tm(mb(instance));
 }
+
+uint16_t *nd_mb_report_reset_sec_cnt_645_ptr(void *instance)
+{
+    return &nd_mbase_report_reset_sec_cnt_645(mb(instance));
+}
+
+uint8_t *nd_mb_disp12_ptr(void *instance)
+{
+    return &nd_mbase_Disp12(mb(instance));
+}
+
+uint8_t *nd_mb_key_byte_ptr(void *instance)
+{
+    return &nd_mbase_Key(mb(instance));
+}
+
+uint8_t *nd_mb_key_inv_ptr(void *instance)
+{
+    return &nd_mbase_KeyInv(mb(instance));
+}
+
+uint8_t *nd_mb_tou_no_ptr(void *instance)
+{
+    return &nd_mbase_TOUNo(mb(instance));
+}
+
+uint8_t *nd_mb_tou_price_table_ptr(void *instance)
+{
+    return &nd_mbase_TouPriceTable(mb(instance));
+}
+
+
+
+uint8_t *nd_mb_power_dir_ptr(void *instance)
+{
+    return &nd_mbase_power_dir(mb(instance));
+}
+
+uint8_t *nd_mb_rtcbat_under_v_state_ptr(void *instance)
+{
+    return &nd_mbase_RtcBat_UnderV_state(mb(instance));
+}

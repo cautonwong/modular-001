@@ -981,16 +981,16 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
                     }
                     if(nd_mb_lcd_keydis_list_num(instance) > 0)
                     {
-                        if( nd_mb_key_ptr(instance) >= (nd_mb_lcd_keydis_list_num(instance)-1) )
-                            nd_mb_key_ptr(instance) = 0;
+                        if( nd_mb_key(instance) >= (nd_mb_lcd_keydis_list_num(instance)-1) )
+                            nd_mb_key(instance) = 0;
                         else
-                            nd_mb_key_ptr(instance)++;
+                            nd_mb_key(instance)++;
                     }
                     else
                     {
-                        nd_mb_key_ptr(instance) = 0;
+                        nd_mb_key(instance) = 0;
                     }
-                    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mb_key_ptr(instance));
+                    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mb_key(instance));
                     nd_get_index(instance, s_index, (uint8_t*)&pageid, 2); 
                     if(pageid == 0xFFFF)
                     {
@@ -1007,16 +1007,16 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
                     }
                     if(nd_mb_lcd_keydis_list_num(instance) > 0)
                     {
-                        if( nd_mb_key_ptr(instance) == 0 )
-                            nd_mb_key_ptr(instance) = nd_mb_lcd_keydis_list_num(instance)-1;
+                        if( nd_mb_key(instance) == 0 )
+                            nd_mb_key(instance) = nd_mb_lcd_keydis_list_num(instance)-1;
                         else
-                            nd_mb_key_ptr(instance)--;
+                            nd_mb_key(instance)--;
                     }
                     else
                     {
-                        nd_mb_key_ptr(instance) = 0;
+                        nd_mb_key(instance) = 0;
                     }
-                    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mb_key_ptr(instance));
+                    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mb_key(instance));
                     nd_get_index(instance, s_index, (uint8_t*)&pageid, 2); 
                     if(pageid == 0xFFFF)
                     {

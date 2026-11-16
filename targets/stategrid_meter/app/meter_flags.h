@@ -3,6 +3,9 @@
 
 /* Relay command bits, mirrored from the legacy kernel flags while the
  * target migrates off nidavellir. Values are protocol constants. */
+#define F_KeyDispay             0x04
+#define F_KeyAwake              0x08
+
 #define F_RemoteNull            0x00
 #define F_RemoteRelayOn         0x01
 #define F_RemoteRelayOff        0x02
