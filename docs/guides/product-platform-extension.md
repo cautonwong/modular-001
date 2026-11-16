@@ -273,6 +273,7 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 \
 - `check:platform`。平台边界 baseline。
 - `check:meter-record`。计量记录生成结果。
 - `check:param-tables`。mapper_698 参数表长度不超过编译后的数组大小。
+- `check:conversion`。生产库的转换告警不新增类别、不增长计数。
 - `check:products`。产品组件闭包和依赖环。
 
 target 检查。

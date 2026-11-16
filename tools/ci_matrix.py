@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,11 @@ ANALYZER_TARGETS = [
     "blade_domain", "blade_components", "blade_idis_skeleton", "blade_infra",
     "blade_target_stategrid", "blade_application", "blade_target_host",
 ]
+
+# Conversion warnings are a ratchet: the build does not fail on them, but the
+# checker rejects a new file/flag group or a higher count than the baseline.
+CONVERSION_FLAGS = ("-Wconversion -Wsign-conversion -Wcast-qual "
+                    "-Wdouble-promotion -Wfloat-conversion -I.")
 
 # The whole-firmware simulation and the IDIS host runner under ASan and UBSan.
 # Alignment checks are off because host pointers are eight bytes while the
@@ -162,6 +168,21 @@ def main() -> int:
                                            f"-DCMAKE_C_FLAGS={ANALYZER_FLAGS}"])
     matrix.run("host:analyzer", ["cmake", "--build", str(analyzer_build),
                                  "--target", *ANALYZER_TARGETS])
+
+    conversion_build = build_root / "ci-conversion"
+    matrix.run("host:conversion-configure", ["cmake", "-S", str(root / "tests"),
+                                             "-B", str(conversion_build), "-G", "Ninja",
+                                             "-DCMAKE_BUILD_TYPE=Debug",
+                                             "-DBLADE_BUILD_SIM=OFF",
+                                             f"-DCMAKE_C_FLAGS={CONVERSION_FLAGS}"])
+    conversion_log = build_root / "conversion.log"
+    matrix.run("host:conversion-build", ["bash", "-c",
+        "cmake --build " + shlex.quote(str(conversion_build))
+        + " --clean-first --target " + " ".join(ANALYZER_TARGETS)
+        + " > " + shlex.quote(str(conversion_log)) + " 2>&1"])
+    matrix.run("check:conversion", [sys.executable,
+                                    str(root / "tools/check_conversion.py"),
+                                    "--log", str(conversion_log)])
 
     sim_build = build_root / "ci-sim-san"
     matrix.run("host:sim-san-configure", ["cmake", "-S", str(root / "tests"),

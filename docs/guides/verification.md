@@ -48,6 +48,12 @@ cmake --build build/ci-analyzer --target \
 要求首字节不超过数组大小减一。CI 的 `check:param-tables` 在 host build 之后运行，
 自检用 `--self-test`。
 
+`host:conversion` 用 `-Wconversion -Wsign-conversion -Wcast-qual
+-Wdouble-promotion -Wfloat-conversion` 构建生产库，不启用 `-Werror`。
+`tools/check_conversion.py` 按文件和告警类别计数，对比
+`tools/conversion_baseline.txt`。新增类别或计数上升会失败；修掉告警后用
+`--update` 下调基线。
+
 ## 3. 运行时验证
 
 `host:strict` 用 AddressSanitizer 和 UndefinedBehaviorSanitizer 重跑全部单元测试，
@@ -90,6 +96,8 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 有效 blob 的每个字节位置取遍 0..255，除原值外全部被校验和/格式检查拒绝。
 - `targets/idis_ip_meter/tests/unit/test_idis_single_action.c`
   - 持久化记录的 `time_count` 取遍 0..8 通过，9..255 全部拒绝。
+- `tests/unit/test_bitarithm.c`
+  - 全部 16 位输入与参考实现逐位比较 `msb`、`lsb` 和置位数。
 
 ### 加一个有界穷举测试
 
