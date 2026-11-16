@@ -69,10 +69,6 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     int ret = openM_ioctl(0, esam_comm_handle_cmd, esam_data);
     sw = esam_data.sw;
     
-#if 0
-    tx_esam(head , esam_in->data_buf , len , esam_hal);
-    err_no = rx_esam(esam_in->data_buf , &len , esam_hal , &sw);
-#endif
     if(sw == 0x9000){
         if(type){
             memcpy(esam_out->data , esam_in->data_buf , len);

@@ -230,13 +230,6 @@ int event_delete_one_capture(struct instance_t* instance, uint32_t oad, uint8_t 
     }
 
 
-#if 0 // vs 要求 其他
-    if ((Schem < 1) || (Schem > 4))
-    {
-        *dar = DAR_OTHERS_ERROR;
-        return -1;
-    }
-#endif
 
     ret = nd_get_index(instance, CaptureId, &tempbuf[0], sizeof(tempbuf));
     if (ret < 0)

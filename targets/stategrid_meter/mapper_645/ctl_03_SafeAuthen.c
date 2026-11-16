@@ -473,16 +473,6 @@ int dl645_Identity_auth_time_set(struct instance_t* instance, uint8_t *p_rx, uin
     {
         return SC_ERR_OTHER;
     }
-#if 0  
-    memcopy((uint8_t*)&cmd[0],dlt645_esam_time_set,5);
-    memswapcpy(cmd+5,comm_auth->linebuf+8,2);
-    memswapcpy(cmd+7,comm_auth->linebuf+10,4);
-    if (true != esam_ioctrl_interface(cmd, k2, &offset))
-	{
-		comm_auth->result = 0x0080;
-		return false;
-	}
-#endif
               
     nd_set_index_e2p(instance, (uint8_t *) &time, mbase_block_parameter, AuthTime_DL645, 2); 
     nd_mbase_auth_timeout_645(mbase_cb) = time * 60;

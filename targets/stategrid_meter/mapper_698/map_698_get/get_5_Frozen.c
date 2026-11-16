@@ -152,14 +152,6 @@ int GET_5_Frozen(struct instance_t* instance, uint32_t oad, uint8_t* buf, void *
         {
 
             struct frozen_obj_t frozen_obj = {0};
-#if 0
-            frozen_obj.CaptureId = MinuteFreeze_oad;
-            frozen_obj.PeriodId = MinuteFreeze_period;
-            frozen_obj.DepthId = MinuteFreeze_depth;
-            frozen_obj.CaptureLen = 1 + 4 * 15;  
-            frozen_obj.PeriodLen = 24;
-            frozen_obj.DepthLen = 31;
-#endif
             return get_frozen_obj(instance, oad, buf, frozen_obj, &dar);
         }
         break;

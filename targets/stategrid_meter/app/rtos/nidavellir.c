@@ -573,9 +573,6 @@ int send_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct mes
 #ifdef ND_FIRMWARE_SIM
     nd_sim_message(instance, mesg);
 #endif
-#if 0
-    log_info(": Free=%d.from=%d.to=%d.ctrl=%d.\n", fifoBuf_getFree(fifo), mesg->from, mesg->to, mesg->ctrl);
-#endif
 
     fifoBuf_putData(fifo, mesg, sizeof(struct message_t));
     if ((mesg->len > 0)&&(mesg->payload)){
@@ -620,24 +617,6 @@ int recv_mesg_v2(struct instance_t* instance, struct pipeline_t* pipeline, struc
                 }
             }
         }
-#if 0
-        if(ret < 0){
-          //while(1)
-          {
-            log_info(": ret=%d.\n", ret);
-            log_info(": rd=%d.\n", rd);
-            log_info(": wr=%d.\n", wr);
-            log_info(": buf_size=%d.\n", buf->buf_size);
-            log_hex(p, 32);
-            mcu_delay_us(50000);
-            mcu_delay_us(50000);
-            v85xxp_clear_watchdog();
-            mcu_delay_us(50000);
-            mcu_delay_us(50000);
-            v85xxp_clear_watchdog();
-          }
-        }
-#endif
     }
     //if(ret < MESG_V2_OK){
         //uint8_t data = 0;

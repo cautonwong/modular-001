@@ -171,24 +171,6 @@ int get_event_report_flag_mode(struct instance_t* instance, uint32_t oad, uint8_
     }
     
     
-#if 0 
-    ret = get_record_id_info(instance, oad, &record_id_info);
-    if (ret <= 0)
-    {
-        return -DAR_OTHERS_ERROR;
-    }
-
-    if (mode == 0)
-    {
-        AddrID = record_id_info.rpt_flag;
-    }
-    else //if (mode == 1)
-    {
-        AddrID = record_id_info.rpt_mode;
-    }
-
-    nd_get_index(instance, AddrID, &tempbuf[0], 1);
-#endif
     *p++ = TYPE_enum;
     *p++ = tempbuf[0];
 

@@ -169,14 +169,6 @@ int set_frozen_capture(struct instance_t* instance, uint32_t id, uint8_t* buf, s
     maxnum = (CaptureLen - 1) / 4;
 
  
-#if 0
-    CaptureId = frozen_obj.CaptureId;
-    PeriodId = frozen_obj.PeriodId;
-    DepthId = frozen_obj.DepthId;
-    CaptureLen = frozen_obj.CaptureLen;  // 
-    PeriodLen = frozen_obj.PeriodLen;
-    DepthLen = frozen_obj.DepthLen;
-#endif
 
 
     OI = (uint16_t)(id >> 16);

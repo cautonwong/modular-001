@@ -269,13 +269,6 @@ int freeze_delete_one_capture(struct instance_t* instance, uint32_t oad, uint8_t
         memcpy(oadlist, oadlist + 4, CaptureLen + tempbuf - oadlist);//关联对象
         tempbuf[0] -= 1;
     
-#if 0
-        ret = cal_record_size_sectors(instance,tempbuf, depth_buf, oad);
-        if (ret <= 0)
-        {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-#endif     
         // write  period
         nd_set_index(instance, PeriodId, &period_buf[0], PeriodLen);
     

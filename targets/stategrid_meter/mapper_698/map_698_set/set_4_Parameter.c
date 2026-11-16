@@ -579,22 +579,6 @@ int SET_4_Parameter(struct instance_t* instance, uint32_t id, uint8_t* buf, void
 
                 record_event_no_mesg_pro(instance, NULL, SetTimeS, NULL, 1);// 校时记录
                 after_Time_set_hook(instance);
-#if 0
-                record_event_no_mesg_pro(instance, NULL, SetTimeS, NULL, 1);// 校时记录
-
-                record_rollback_after_set_time(instance, 0);
-                nd_mbase_Fee(mbase_cb) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-                nd_mbase_RTCErrS_status(mbase_cb) = 0;
-
-                clr_last_bill_time(instance, LastBillingTime);
-                clr_last_bill_time(instance, LastDayFreezTime);
-                
-                if (instance->time.tm_sec == 0)
-                {
-                    instance->time.tm_sec = 1; //规避冻结临界时间。最坏情况为时间跳1秒 ，30s后恢复
-                }
-                write_powerdown_time(instance);
-#endif                
                 return (p-buf);
             }
             else if(attribute == 0x05)  //广播校时参数

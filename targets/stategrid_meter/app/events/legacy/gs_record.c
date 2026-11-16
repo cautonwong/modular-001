@@ -860,14 +860,6 @@ int read_record_head(struct instance_t* instance, uint8_t* databuf, const uint32
             switch (obj)
             {
                 case 0x20220200: //事件记录序号
-#if 0               //序号统一最后补     
-                    nd_get_index(instance, record_id_info->sequence_index, (uint8_t *)&seq, sizeof(seq));
-                    *p++ = 0x06;
-                    memcpy(p, &seq, 4);
-                    p += 4;
-                    single_len = 1 + 4;
-                    //normal_type = 0;
-#endif                    
                     break;
                 case 0x201E0200: //事件发生时间
                     if (mode == END_MODE)

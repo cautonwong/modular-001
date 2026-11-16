@@ -336,14 +336,6 @@ const  DISPLAYTAB DisplayTab[] =
     0xB005,		0x40030200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_HUHAO,//客户编号高4位
     0xB006,		0x40030200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_HUHAO,//客户编号低8位
     0xB007,		0x41090200,     0x00,   DispData_E2PROM + DispData_HEX +4,						(uintptr_t)SIGN_CHANGSHU,//电表有功常数  
-#if 0    
-    //正向电能量
-    //0xC0FF,     0xC000~0xC00C:总，费率1~12;   0xC000~0xC180:当前~上24月正向总电能
-    //反向电能量
-    //0xD0FF,     0xD000~0xD00C:总，费率1~12;   0xD000~0xD180:当前~上24月反向总电能  
-    //组合电能量
-    //0xE0FF,     0xE000~0xE00C:总，费率1~12;   0xE000~0xE180:当前~上24月组合总电能  
-#endif
 };
 
 #define 	DisplayTabNum		sizeof(DisplayTab)/sizeof(DISPLAYTAB)

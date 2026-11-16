@@ -94,26 +94,6 @@ signed char Broadcast_timeadj(struct instance_t* instance, uint8_t chl, uint8_t*
                 }
             }
         }
-        #if 0//(CPU_CARD_EN) 
-        for(i=0;i<4;i++)//避免月结算时校时。
-        {
-            E2P_Read( Buffer, Step_Table_Balance0+3*i, 3 );
-            if( Buffer[2] == Clock_Block.Clock.Mon)//
-            {
-                if( Buffer[1] == Clock_Block.Clock.Day )
-                {
-                    Lng2 = BCD_BYTE(Buffer[0]);
-                    Lng2 = Lng2*3600;
-                    Lng2 = Lng2 - Lng1;
-                    if( ((Lng2 <= 300)&&(Lng2>=0)) || ((Lng2 >= -300)&&(Lng2<=0)) )
-                    {
-                        Rs_Head1 = 0xFF;
-                        return;
-                    }
-                }
-            }
-        }
-        #endif
         Buf[0] = instance->time.tm_mday;  //日
         Buf[1] = instance->time.tm_mon+1;  //月
         Buf[2] = (uint8_t)((instance->time.tm_year + 1900)-2000);  //年
@@ -688,20 +668,6 @@ signed char CommRemoteCtl_Process(struct instance_t* instance,  uint8_t *p_rx, u
                 {
 				    nd_mbase_sta(mbase_cb) |= F_RemoteRelayOnAllow;  //合闸允许
                 }
-				#if 0//(CPU_CARD_EN) 
-				//用户卡取消拉闸报警
-				if( (Credit_Block.Credit.Amount <= MeterPara_Block.MeterPara.AlarmCredit2) && (MeterPara_Block.MeterPara.AlarmCredit2 != 0) && ((Flag.MeterState & F_Alarmed) == 0) )
-				{
-					Flag.MeterState |= F_Alarmed;
-					E2P_Write( MeterState_Flag, (unsigned char*)&Flag.MeterState, 1 );
-				}
-				//允许用户继续透支
-				if( (Credit_Block.Credit.Amount <= 0) && ((Flag.MeterState & F_ZeroRelayOffed)==0) )
-				{
-					Flag.MeterState |= F_ZeroRelayOffed;
-					E2P_Write( MeterState_Flag, (unsigned char*)&Flag.MeterState, 1 );
-				}
-				#endif
 				if(nd_mbase_metertype(mbase_cb) & F_ExternRelay_En)  //外置继电器
 				{
 					nd_mbase_sta(mbase_cb) |= F_RemoteRelayOnDirect; //直接合闸
@@ -712,20 +678,6 @@ signed char CommRemoteCtl_Process(struct instance_t* instance,  uint8_t *p_rx, u
 				nd_mbase_sta(mbase_cb) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
 				nd_mbase_sta(mbase_cb) &= ~F_RemoteRelayOff;
 				
-				#if 0//(CPU_CARD_EN) 
-				//用户卡取消拉闸报警
-				if( (Credit_Block.Credit.Amount <= MeterPara_Block.MeterPara.AlarmCredit2) && (MeterPara_Block.MeterPara.AlarmCredit2 != 0) && ((Flag.MeterState & F_Alarmed) == 0) )
-				{
-					Flag.MeterState |= F_Alarmed;
-					E2P_Write( MeterState_Flag, (unsigned char*)&Flag.MeterState, 1 );
-				}
-				//允许用户继续透支
-				if( (Credit_Block.Credit.Amount <= 0) && ((Flag.MeterState & F_ZeroRelayOffed)==0) )
-				{
-					Flag.MeterState |= F_ZeroRelayOffed;
-					E2P_Write( MeterState_Flag, (unsigned char*)&Flag.MeterState, 1 );
-				}
-				#endif
 				
 				if(nd_mbase_imaxmin(mbase_cb) > 0)   nd_mbase_imaxmin(mbase_cb) = 0;   //大电流延时，清除大电流延时时间
                 if(nd_mbase_alarmmin(mbase_cb) > 0)  nd_mbase_alarmmin(mbase_cb) = 0;     //跳闸延时，清零
@@ -746,13 +698,6 @@ signed char CommRemoteCtl_Process(struct instance_t* instance,  uint8_t *p_rx, u
 					RemotCtrResult = ERR_RELAYOFF_ALARM_RELAYOFF;
 					return RS_ERR_PASS;
 				}
-				#if 0//(CPU_CARD_EN) 
-				else if((Relay.Reason == RelayOff_Alarm) || (Relay.Reason == RelayOff_Zero) || (Relay.Reason == RelayOff_Touzhi))
-				{
-					Card.RemotCtrResult = ERR_RELAYOFF_ALARM_RELAYOFF;
-					return RS_ERR_PASS;
-				}
-				#endif
 				else
 				{
 					if(*(p_rx+19) == 0)

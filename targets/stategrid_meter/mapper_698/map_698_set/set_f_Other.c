@@ -133,12 +133,6 @@ int SET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, void *ct
                 tempbuf[0] = *p++;
                 s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_En);
                 nd_set_index(instance, s_index, &tempbuf[0], 1);
-#if 0
-                nd_mbase_SafeEn(mbase_cb) = *p++;
-                s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                nd_mbase_offset_SafeEn() + 1);
-                nd_set_offset(instance, s_index, p, 1);
-#endif                
                 return (p-buf);
             }
             else if(attribute == 0x03) //安全模式参数
