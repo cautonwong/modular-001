@@ -43,6 +43,11 @@ cmake --build build/ci-analyzer --target \
 测试夹具不参与这一层：fake 端口的空指针/未初始化告警是噪声。生产库当前零告警，
 所以它是硬门禁。
 
+`tools/check_param_tables.py` 用编译后的 `firmware_sim` 符号大小校验
+`mapper_698.c` 的 `parameter_item[]`。直写行要求 `len` 不超过数组大小；长度前缀行
+要求首字节不超过数组大小减一。CI 的 `check:param-tables` 在 host build 之后运行，
+自检用 `--self-test`。
+
 ## 3. 运行时验证
 
 `host:strict` 用 AddressSanitizer 和 UndefinedBehaviorSanitizer 重跑全部单元测试，
@@ -55,11 +60,10 @@ cmake --build build/ci-analyzer --target \
 - `nd_ic_association` 的 `generate_certificate_request` 把未初始化的栈缓冲当公钥；
 - `infra/kernel/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
 
-`host:sim-ubsan` 用 UBSan 重跑 `firmware_sim`、stategrid 验收矩阵，以及两个 IDIS
-验收套件（用同一个 UBSan 版 `idis_host_runner`）。它关闭 alignment 检查：host
-指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述的是仿真器而不是目标。它
-暂不启用 ASan：645 用例依赖 host 栈/全局布局，ASan 下 3 个用例行为不同；ASan
-仍覆盖 host 单元测试。它已经抓到：
+`host:sim-san` 用 ASan 和 UBSan 重跑 `firmware_sim`、stategrid 验收矩阵，以及两个
+IDIS 验收套件（用同一个 sanitizer 版 `idis_host_runner`）。它关闭 alignment 检查：
+host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述的是仿真器而不是目标。
+它已经抓到：
 
 - `mapper_698.c` 把 `131 << 24` 当有符号 `int` 移位；
 - `nd_calendar_total_day` 和 `GetTotalDay` 用未校验的月份索引 13 项表；
@@ -67,7 +71,8 @@ cmake --build build/ci-analyzer --target \
 - 事件 OAD 列表、分钟冻结深度、备用时区表的初始数组短于参数块字段，
   `para_init` 越界读相邻 rodata；
 - `GET_f_Other` 解引用空的 698 上下文；
-- `nd_idis_single_action_load` 接受持久化记录里超过 8 个时段的 `time_count`。
+- `nd_idis_single_action_load` 接受持久化记录里超过 8 个时段的 `time_count`；
+- `ctl_11_read.c` 用 `unsigned long` 接收 4 字节 DI，LP64 host 上高 4 字节未初始化。
 
 ## 4. 有界穷举与性质测试
 
@@ -97,7 +102,7 @@ cmake --build build/ci-analyzer --target \
 - 所有验证是 host GCC + Cortex-M0 交叉编译 + 链接检查；没有 IAR 实编译、
   真机、HIL 或现场抓包。
 - `host:analyzer` 只覆盖生产库；`host:strict` 覆盖单元测试，不含
-  `firmware_sim`；整机仿真由 `host:sim-ubsan` 用 UBSan 覆盖，ASan 因 host
-  栈/全局布局差异不用于整机仿真。
+  `firmware_sim`；整机仿真和 IDIS host runner 由 `host:sim-san` 用 ASan 和
+  UBSan 覆盖。
 - 穷举只证明声明的界内行为；界外的规格问题仍需要产品确认，例如厂商 double
   精度、IDIS EEPROM 实际容量。

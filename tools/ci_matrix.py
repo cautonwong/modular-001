@@ -33,13 +33,12 @@ ANALYZER_TARGETS = [
     "blade_target_stategrid", "blade_application", "blade_target_host",
 ]
 
-# The whole-firmware simulation under UBSan. Alignment checks are off because
-# host pointers are eight bytes while the legacy layout assumes four; those
-# findings describe the simulator, not the target. ASan is also off here:
-# the 645 scenarios depend on host stack/global layout, while the host unit
-# tests already run under ASan.
-SIM_UBSAN_FLAGS = ("-fsanitize=undefined -fno-sanitize=alignment "
-                   "-fno-sanitize-recover=all -fno-omit-frame-pointer")
+# The whole-firmware simulation and the IDIS host runner under ASan and UBSan.
+# Alignment checks are off because host pointers are eight bytes while the
+# legacy layout assumes four; those findings describe the simulator, not the
+# target.
+SIM_SANITIZER_FLAGS = ("-fsanitize=address,undefined -fno-sanitize=alignment "
+                       "-fno-sanitize-recover=all -fno-omit-frame-pointer")
 
 
 class Matrix:
@@ -164,21 +163,21 @@ def main() -> int:
     matrix.run("host:analyzer", ["cmake", "--build", str(analyzer_build),
                                  "--target", *ANALYZER_TARGETS])
 
-    sim_build = build_root / "ci-sim-ubsan"
-    matrix.run("host:sim-ubsan-configure", ["cmake", "-S", str(root / "tests"),
-                                            "-B", str(sim_build), "-G", "Ninja",
-                                            "-DCMAKE_BUILD_TYPE=Debug",
-                                            f"-DCMAKE_C_FLAGS={SIM_UBSAN_FLAGS}",
-                                            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=undefined"])
-    matrix.run("host:sim-ubsan-build", ["cmake", "--build", str(sim_build),
-                                        "--target", "firmware_sim",
-                                        "idis_host_runner"])
-    matrix.run("host:sim-ubsan-test", ["ctest", "--test-dir", str(sim_build),
-                                       "-R", "firmware_sim|firmware_acceptance",
-                                       "--output-on-failure"])
+    sim_build = build_root / "ci-sim-san"
+    matrix.run("host:sim-san-configure", ["cmake", "-S", str(root / "tests"),
+                                          "-B", str(sim_build), "-G", "Ninja",
+                                          "-DCMAKE_BUILD_TYPE=Debug",
+                                          f"-DCMAKE_C_FLAGS={SIM_SANITIZER_FLAGS}",
+                                          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"])
+    matrix.run("host:sim-san-build", ["cmake", "--build", str(sim_build),
+                                      "--target", "firmware_sim",
+                                      "idis_host_runner"])
+    matrix.run("host:sim-san-test", ["ctest", "--test-dir", str(sim_build),
+                                     "-R", "firmware_sim|firmware_acceptance",
+                                     "--output-on-failure"])
     for name in ("idis_ip_meter", "idis_ip_meter_freertos"):
         run_target_acceptance(matrix, root / "targets" / name, sim_build, root,
-                              build_root, suffix="-ubsan",
+                              build_root, suffix="-san",
                               runner=sim_build / "idis_host_runner")
 
     print("== shared checks ==")
@@ -197,6 +196,9 @@ def main() -> int:
         ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
         ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
+        ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
+                                "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
+                                "--elf", str(host_build / "firmware_sim")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
     ]:
         matrix.check(label, command)
