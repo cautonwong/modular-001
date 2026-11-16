@@ -1,4 +1,10 @@
 #include "nidavellir.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "application/adapters/dl698/meter_base_view.h"
+#include "application/adapters/dl698/fr_698_env.h"
+#include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "application/ports/resource_access.h"
 #include "type_def.h"
@@ -13,7 +19,7 @@
 #include "application/ports/platform.h"
 
 
-void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
+void Meter_Run_State(void *instance, void *pipeline)
 {
     struct mbase_control_block_t* mbase_cb;
     nd_run_status_inputs_t inputs = {0};
@@ -44,7 +50,7 @@ void Meter_Run_State(struct instance_t* instance, struct pipeline_t* pipeline)
 }
 
 //static 参数校验
-int16_t Check_para_Pro(struct instance_t* instance)
+int16_t Check_para_Pro(void *instance)
 {
     struct mbase_control_block_t* mbase_cb;
     uint32_t check_sum;
@@ -59,18 +65,18 @@ int16_t Check_para_Pro(struct instance_t* instance)
     if(nd_mbase_static_chksum(mbase_cb) != check_sum) //RAM异常
     {
         get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
-        uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
+        uint32_t res = get_res(DEV_EEPROM, mbase_block_static_eprom);
         nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size); //从EE主区获取，覆盖至RAM
         check_sum = do_block_static_checksum(instance);
         if(nd_mbase_static_chksum(mbase_cb) != check_sum)    //主区效验错误
         {
-            res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
+            res = get_res(DEV_EEPROM, mbase_block_static_eprom_bp);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size);//从EE备份区获取，覆盖至RAM
             check_sum = do_block_static_checksum(instance);
             if(nd_mbase_static_chksum(mbase_cb) == check_sum)    //备份正确
             {
                 //备份区覆盖主区   
-                res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
+                res = get_res(DEV_EEPROM, mbase_block_static_eprom);
                 nd_set_block(instance, res,(uint8_t *)addr,mbase_block_static_size); //将RAM中的数据保存到EPROM;
                 return 0;
             }
@@ -81,13 +87,13 @@ int16_t Check_para_Pro(struct instance_t* instance)
         }
         else    //主区正确，获取备份数据
         {
-            res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
+            res = get_res(DEV_EEPROM, mbase_block_static_eprom_bp);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size);//从EE备份区获取，覆盖至RAM
             check_sum = do_block_static_checksum(instance);
             if(nd_mbase_static_chksum(mbase_cb) != check_sum)    //备份错误
             {
                 //主区覆盖备份区
-                res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom_bp);
+                res = get_res(DEV_EEPROM, mbase_block_static_eprom_bp);
                 nd_set_block(instance, res,(uint8_t *)addr,mbase_block_static_size); //将RAM中的数据保存到EPROM;
                 return 0;
             }

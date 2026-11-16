@@ -3,41 +3,39 @@
 
 #include <stdint.h>
 
-struct instance_t;
-struct pipeline_t;
 struct mbase_control_block_t;
 struct factor_adj_meter_t;
 
-void Electrical_measurement_poweron(struct instance_t *instance,
-                                    struct pipeline_t *pipeline);
-void Electrical_measurement(struct instance_t *instance,
-                            struct pipeline_t *pipeline);
-void Energy_Pluse_Count(struct instance_t *instance,
-                        struct pipeline_t *pipeline);
-void Energy_Meter(struct instance_t *instance, struct pipeline_t *pipeline);
-void Energy_Meter_PowerON(struct instance_t *instance,
-                          struct pipeline_t *pipeline);
-void Energy_Meter_PowerOFF(struct instance_t *instance,
-                           struct pipeline_t *pipeline);
+void Electrical_measurement_poweron(void *instance,
+                                    void *pipeline);
+void Electrical_measurement(void *instance,
+                            void *pipeline);
+void Energy_Pluse_Count(void *instance,
+                        void *pipeline);
+void Energy_Meter(void *instance, void *pipeline);
+void Energy_Meter_PowerON(void *instance,
+                          void *pipeline);
+void Energy_Meter_PowerOFF(void *instance,
+                           void *pipeline);
 int64_t Get_Cal_Active_Energy_T(struct mbase_control_block_t *mbase_cb,
                                 uint8_t FeeNo, uint8_t type);
 int64_t Get_Active_Energy_TABC(struct mbase_control_block_t *mbase_cb,
                                uint8_t phase, uint8_t FeeNo, uint8_t type,
                                uint8_t pn);
-void Energy_clr(struct instance_t *instance);
-void Meter_Run_State(struct instance_t *instance, struct pipeline_t *pipeline);
-int16_t Check_para_Pro(struct instance_t *instance);
-void emu_calibration_clear(struct instance_t *instance);
-void meterchip_adj_self(struct instance_t *instance,
+void Energy_clr(void *instance);
+void Meter_Run_State(void *instance, void *pipeline);
+int16_t Check_para_Pro(void *instance);
+void emu_calibration_clear(void *instance);
+void meterchip_adj_self(void *instance,
                         struct factor_adj_meter_t *adj_data);
-int rn8209c_set(struct instance_t *instance, uint8_t *p_rx);
-uint8_t rn8209c_get(struct instance_t *instance, uint8_t *p_rx, uint8_t *p_tx);
-unsigned char IxRMSOS_Adjust(struct instance_t *instance, unsigned char CH);
-unsigned char ft_adj_meter(struct instance_t *instance, uint8_t *p_rx);
-void Energy_Set(struct instance_t *instance, uint32_t basedata, uint8_t dir);
+int rn8209c_set(void *instance, uint8_t *p_rx);
+uint8_t rn8209c_get(void *instance, uint8_t *p_rx, uint8_t *p_tx);
+unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH);
+unsigned char ft_adj_meter(void *instance, uint8_t *p_rx);
+void Energy_Set(void *instance, uint32_t basedata, uint8_t dir);
 uint32_t do_checksum(uint8_t *buf, uint16_t len);
-uint32_t do_block_static_checksum(struct instance_t *instance);
-void Poffset_adj_oneself(struct instance_t *instance);
+uint32_t do_block_static_checksum(void *instance);
+void Poffset_adj_oneself(void *instance);
 void Energy_Pluse_Add(void);
 extern uint32_t over_Imax;
 uint8_t scond_execute_for_demand(struct mbase_control_block_t *mbase_block);

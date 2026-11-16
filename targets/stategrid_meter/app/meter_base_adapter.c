@@ -806,3 +806,129 @@ uint32_t nd_mb_offset_lcd_12_mean(void)
 {
     return nd_mbase_offset_lcd_12_mean();
 }
+
+uint8_t *nd_mb_meter_wr_set_time_flag_ptr(void *instance)
+{
+    return &nd_mbase_MeterWr_SetTime_flag(mb(instance));
+}
+
+uint16_t *nd_mb_month_energery_dec_ptr(void *instance)
+{
+    return &nd_mbase_MonthEnegery_dec(mb(instance));
+}
+
+uint8_t *nd_mb_disp_borrow_ptr(void *instance)
+{
+    return &nd_mbase_disp_borrow(mb(instance));
+}
+
+uint8_t *nd_mb_meterclear_ptr(void *instance)
+{
+    return &nd_mbase_meterclear(mb(instance));
+}
+
+uint8_t *nd_mb_pd_cover_end_record_flag_ptr(void *instance)
+{
+    return &nd_mbase_pd_cover_EndRecord_flag(mb(instance));
+}
+
+
+uint8_t *nd_mb_active_flag_ptr(void *instance)
+{
+    return nd_mbase_active_flag(mb(instance));
+}
+
+uint32_t *nd_mb_minute_freeze_seq_ptr(void *instance)
+{
+    return nd_mbase_minute_freeze_seq(mb(instance));
+}
+
+uint32_t nd_mb_offset_active_flag(void)
+{
+    return nd_mbase_offset_active_flag();
+}
+
+uint32_t nd_mb_offset_minute_freeze_seq(void)
+{
+    return nd_mbase_offset_minute_freeze_seq();
+}
+
+uint32_t nd_mb_offset_power_on_sec_accum(void)
+{
+    return nd_mbase_offset_power_on_sec_accum();
+}
+
+uint32_t nd_mb_offset_v_powerdown_tm(void)
+{
+    return nd_mbase_offset_v_powerdown_tm();
+}
+
+uint8_t *nd_mb_cover_open_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_CoverOpenS_duration(mb(instance));
+}
+
+uint32_t *nd_mb_cover_open_s_time_low_power_cnt_ptr(void *instance)
+{
+    return &nd_mbase_CoverOpenS_time_low_power_cnt(mb(instance));
+}
+
+uint8_t *nd_mb_emu_err_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_EmuErrS_duration(mb(instance));
+}
+
+uint8_t *nd_mb_over_current_as_duration_ptr(void *instance)
+{
+    return &nd_mbase_OverCurrentAS_duration(mb(instance));
+}
+
+uint8_t *nd_mb_power_abnormal_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_PowerAbnormalS_duration(mb(instance));
+}
+
+uint32_t *nd_mb_power_abnormal_s_time_low_power_cnt_ptr(void *instance)
+{
+    return &nd_mbase_PowerAbnormalS_time_low_power_cnt(mb(instance));
+}
+
+uint8_t *nd_mb_power_off_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_PowerOffS_duration(mb(instance));
+}
+
+uint32_t *nd_mb_power_off_s_time_low_power_cnt_ptr(void *instance)
+{
+    return &nd_mbase_PowerOffS_time_low_power_cnt(mb(instance));
+}
+
+uint8_t *nd_mb_rtcerr_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_RTCErrS_duration(mb(instance));
+}
+
+uint8_t *nd_mb_switch_err_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_SwitchErrS_duration(mb(instance));
+}
+
+uint8_t *nd_mb_zero_line_err_s_duration_ptr(void *instance)
+{
+    return &nd_mbase_ZeroLineErrS_duration(mb(instance));
+}
+
+uint8_t *nd_mb_pd_active_flag_update_ptr(void *instance)
+{
+    return &nd_mbase_pd_active_flag_update(mb(instance));
+}
+
+uint8_t *nd_mb_record_flag_ptr(void *instance)
+{
+    return nd_mbase_record_flag(mb(instance));
+}
+
+struct tm *nd_mb_powerdown_tm_ptr(void *instance)
+{
+    return &nd_mbase_powerdown_tm(mb(instance));
+}

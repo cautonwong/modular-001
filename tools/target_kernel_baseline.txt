@@ -55,31 +55,26 @@ targets/stategrid_meter/app/dl698_parameter_adapter.h 2
 targets/stategrid_meter/app/driver_entry.c 27
 targets/stategrid_meter/app/driver_entry.h 9
 targets/stategrid_meter/app/esam_status_adapter.c 10
-targets/stategrid_meter/app/events/events_applications.h 12
-targets/stategrid_meter/app/events/gs_record.h 74
-targets/stategrid_meter/app/events/legacy/gs_cover_event.c 9
-targets/stategrid_meter/app/events/legacy/gs_emu_err_event.c 6
-targets/stategrid_meter/app/events/legacy/gs_i_over_event.c 6
-targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c 11
-targets/stategrid_meter/app/events/legacy/gs_meter_program_event.c 15
-targets/stategrid_meter/app/events/legacy/gs_neutral_current _err_event.c 6
-targets/stategrid_meter/app/events/legacy/gs_power_abnormal_event .c 9
-targets/stategrid_meter/app/events/legacy/gs_power_off_event.c 9
-targets/stategrid_meter/app/events/legacy/gs_record.c 61
-targets/stategrid_meter/app/events/legacy/gs_relay_err_event.c 6
-targets/stategrid_meter/app/events/legacy/gs_rtc_err_event.c 13
+targets/stategrid_meter/app/events/legacy/gs_cover_event.c 5
+targets/stategrid_meter/app/events/legacy/gs_emu_err_event.c 4
+targets/stategrid_meter/app/events/legacy/gs_i_over_event.c 4
+targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c 6
+targets/stategrid_meter/app/events/legacy/gs_meter_program_event.c 6
+targets/stategrid_meter/app/events/legacy/gs_neutral_current _err_event.c 4
+targets/stategrid_meter/app/events/legacy/gs_power_abnormal_event .c 5
+targets/stategrid_meter/app/events/legacy/gs_power_off_event.c 5
+targets/stategrid_meter/app/events/legacy/gs_relay_err_event.c 4
+targets/stategrid_meter/app/events/legacy/gs_rtc_err_event.c 7
 targets/stategrid_meter/app/fr_645_env_adapter.c 25
 targets/stategrid_meter/app/fr_698_env_adapter.c 14
-targets/stategrid_meter/app/freeze/freeze_applications.h 9
-targets/stategrid_meter/app/freeze/legacy/gs_freeze.c 37
+targets/stategrid_meter/app/freeze/legacy/gs_freeze.c 12
 targets/stategrid_meter/app/meter_base_adapter.c 5
 targets/stategrid_meter/app/meter_status_adapter.c 19
-targets/stategrid_meter/app/metering/electrical_measurement.c 33
+targets/stategrid_meter/app/metering/electrical_measurement.c 11
 targets/stategrid_meter/app/metering/legacy/demand.c 3
-targets/stategrid_meter/app/metering/legacy/energy.c 29
-targets/stategrid_meter/app/metering/metering_applications.h 27
-targets/stategrid_meter/app/metering/runstatus.c 8
-targets/stategrid_meter/app/metering/static_checksum.c 3
+targets/stategrid_meter/app/metering/legacy/energy.c 14
+targets/stategrid_meter/app/metering/runstatus.c 5
+targets/stategrid_meter/app/metering/static_checksum.c 2
 targets/stategrid_meter/app/metering_energy_adapter.c 6
 targets/stategrid_meter/app/metering_energy_adapter.h 2
 targets/stategrid_meter/app/os_entry.c 11

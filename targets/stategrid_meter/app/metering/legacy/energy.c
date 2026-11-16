@@ -1,4 +1,10 @@
 
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "application/adapters/dl698/meter_base_view.h"
+#include "application/adapters/dl698/fr_698_env.h"
+#include "targets/stategrid_meter/app/meter_flags.h"
 #include "nidavellir.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
@@ -20,7 +26,7 @@ static uint32_t ec_pluse_cnt = 0;
 
 //计算电能校验和
 // type:0 电量   1 用电量
-uint32_t __cal_EC_checksum(struct instance_t* instance, uint8_t type)
+uint32_t __cal_EC_checksum(void *instance, uint8_t type)
 {
     uint8_t *buff;
     uint16_t len;
@@ -49,7 +55,7 @@ uint32_t __cal_EC_checksum(struct instance_t* instance, uint8_t type)
 // 判断电能校验和             
 // 正确返回1，错误返回-1
 // type:0 电量   1 用电量
-int judge_EC_checksum(struct instance_t* instance, uint8_t type)
+int judge_EC_checksum(void *instance, uint8_t type)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t cs = 0;
@@ -80,7 +86,7 @@ int judge_EC_checksum(struct instance_t* instance, uint8_t type)
 
 // 更新电能校验和             
 // type:0 电量   1 用电量
-int updata_EC_checksum(struct instance_t* instance, uint8_t type)
+int updata_EC_checksum(void *instance, uint8_t type)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t *cs = NULL;
@@ -108,7 +114,7 @@ int updata_EC_checksum(struct instance_t* instance, uint8_t type)
 
 //写双备份区
 //type :0 电量   1 用电量
-int16_t Save_EC2(struct instance_t* instance, uint8_t type)
+int16_t Save_EC2(void *instance, uint8_t type)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint16_t len_tmp, energy_len =  (legacy_energy_checksum_span());
@@ -137,7 +143,7 @@ int16_t Save_EC2(struct instance_t* instance, uint8_t type)
             break;
     } 
 
-    s_index = (uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) + ID;
+    s_index = (uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) + ID;
     ret = nd_set_index(instance, s_index, p_tmp, len_tmp); 
     if (ret < 0) //无效 暂不处理
     {
@@ -152,7 +158,7 @@ int16_t Save_EC2(struct instance_t* instance, uint8_t type)
 //电能的 校验恢复 主入口
 //type :0 电量   1 用电量
 //mode :0 上电校验恢复   1 运行期校验恢复
-int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode)
+int16_t Check_EC_recover(void *instance, uint8_t type, uint8_t mode)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t check_sum[2] = {0,};
@@ -201,13 +207,13 @@ int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode
         {
             //EC block 从active_p开始
             p_block = (uint8_t*)&nd_mbase_active_p(mbase_cb);
-            s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
+            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                     legacy_energy_persistent_offset());
             nd_get_offset(instance, s_index, p_block, block_len);
 
             // EC1 只使用一次   // 需清标志      
             nd_mbase_ec_save_success(mbase_cb) = 0;
-            s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
+            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                     legacy_energy_ec_offset());
             nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_ec_save_success(mbase_cb), legacy_energy_ec_size());
 
@@ -228,7 +234,7 @@ int16_t Check_EC_recover(struct instance_t* instance, uint8_t type, uint8_t mode
 
 
     //读EC2 
-    s_index = (uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) + ID;
+    s_index = (uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) + ID;
     ret = nd_get_index(instance, s_index, p_tmp, len_tmp); 
     if (ret < 0) //无效 暂不处理
     {
@@ -255,7 +261,7 @@ static void merge_update(nd_energy_update_t *total, nd_energy_update_t part)
     total->month_save_due |= part.month_save_due;
 }
 
-void Energy_Meter(struct instance_t* instance, struct pipeline_t* pipeline)
+void Energy_Meter(void *instance, void *pipeline)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     nd_energy_update_t update = {0};
@@ -299,7 +305,7 @@ void Energy_Meter(struct instance_t* instance, struct pipeline_t* pipeline)
     }
 }
 
-void Energy_Meter_PowerON(struct instance_t* instance, struct pipeline_t* pipeline)
+void Energy_Meter_PowerON(void *instance, void *pipeline)
 {
     uint32_t s_index;
     int ret = 0;
@@ -314,13 +320,13 @@ void Energy_Meter_PowerON(struct instance_t* instance, struct pipeline_t* pipeli
     if(nd_mbase_ec_save_success(mbase_cb) == 0x5AA5)
     {
         nd_mbase_ec_save_success(mbase_cb) = 0;
-        s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
+        s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                 legacy_energy_ec_offset());
         nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_ec_save_success(mbase_cb), legacy_energy_ec_size());
     }
 
     //电量保存阈值 读取
-    s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + EC_SaveDiff_E);
+    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + EC_SaveDiff_E);
     ret = nd_get_index(instance, s_index, (uint8_t*)&nd_mbase_EC_SaveDiff(mbase_cb), 2);
     if(ret < 0)
     {
@@ -331,7 +337,7 @@ void Energy_Meter_PowerON(struct instance_t* instance, struct pipeline_t* pipeli
 
 
 //停电处理 刷新脉冲尾数
-void Energy_Meter_PowerOFF(struct instance_t* instance, struct pipeline_t* pipeline)
+void Energy_Meter_PowerOFF(void *instance, void *pipeline)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     nd_energy_update_t update = {0};
@@ -491,7 +497,7 @@ int64_t Get_Cal_Active_Energy_T(struct mbase_control_block_t* mbase_cb, uint8_t 
         metering_energy_ledger_from_mbase(mbase_cb), FeeNo,
         type ? ND_ENERGY_RES_0_0001_KWH : ND_ENERGY_RES_0_01_KWH);
 }
-void Energy_Pluse_Count(struct instance_t* instance, struct pipeline_t* pipeline)
+void Energy_Pluse_Count(void *instance, void *pipeline)
 {
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
@@ -518,7 +524,7 @@ void Energy_Pluse_Add(void)
 
 
 
-void Energy_clr(struct instance_t* instance)
+void Energy_clr(void *instance)
 {
     uint32_t s_index;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
@@ -532,12 +538,12 @@ void Energy_clr(struct instance_t* instance)
     Save_EC2(instance, 0);
     Save_EC2(instance, 1);
     //清 EC1
-    s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
+    s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
     legacy_energy_persistent_offset());
     nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_active_p(mbase_cb), block_len);
 }
 
-void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir)
+void Energy_Set(void *instance, uint32_t basedata, uint8_t dir)
 {
     uint32_t s_index;
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
@@ -555,7 +561,7 @@ void Energy_Set(struct instance_t* instance, uint32_t basedata, uint8_t dir)
     Save_EC2(instance, 0);
     Save_EC2(instance, 1);
     //清 EC1
-    s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
+    s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
     legacy_energy_persistent_offset());
     nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_active_p(mbase_cb), block_len);
 }

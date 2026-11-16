@@ -434,4 +434,76 @@ uint32_t nd_mb_offset_power_point(void);
 uint32_t nd_mb_offset_active_report_sec_limit(void);
 uint32_t nd_mb_offset_lcd_12_mean(void);
 
+uint8_t *nd_mb_meter_wr_set_time_flag_ptr(void *instance);
+#define nd_mb_meter_wr_set_time_flag(i) (*nd_mb_meter_wr_set_time_flag_ptr(i))
+
+uint16_t *nd_mb_month_energery_dec_ptr(void *instance);
+#define nd_mb_month_energery_dec(i) (*nd_mb_month_energery_dec_ptr(i))
+
+uint8_t *nd_mb_disp_borrow_ptr(void *instance);
+#define nd_mb_disp_borrow(i) (*nd_mb_disp_borrow_ptr(i))
+
+uint8_t *nd_mb_meterclear_ptr(void *instance);
+#define nd_mb_meterclear(i) (*nd_mb_meterclear_ptr(i))
+
+uint8_t *nd_mb_pd_cover_end_record_flag_ptr(void *instance);
+#define nd_mb_pd_cover_end_record_flag(i) (*nd_mb_pd_cover_end_record_flag_ptr(i))
+
+
+uint8_t *nd_mb_active_flag_ptr(void *instance);
+#define nd_mb_active_flag(i) (nd_mb_active_flag_ptr(i))
+
+uint32_t *nd_mb_minute_freeze_seq_ptr(void *instance);
+#define nd_mb_minute_freeze_seq(i) (nd_mb_minute_freeze_seq_ptr(i))
+
+uint32_t nd_mb_offset_active_flag(void);
+
+uint32_t nd_mb_offset_minute_freeze_seq(void);
+
+uint32_t nd_mb_offset_power_on_sec_accum(void);
+
+uint32_t nd_mb_offset_v_powerdown_tm(void);
+
+uint8_t *nd_mb_cover_open_s_duration_ptr(void *instance);
+#define nd_mb_cover_open_s_duration(i) (*nd_mb_cover_open_s_duration_ptr(i))
+
+uint32_t *nd_mb_cover_open_s_time_low_power_cnt_ptr(void *instance);
+#define nd_mb_cover_open_s_time_low_power_cnt(i) (*nd_mb_cover_open_s_time_low_power_cnt_ptr(i))
+
+uint8_t *nd_mb_emu_err_s_duration_ptr(void *instance);
+#define nd_mb_emu_err_s_duration(i) (*nd_mb_emu_err_s_duration_ptr(i))
+
+uint8_t *nd_mb_over_current_as_duration_ptr(void *instance);
+#define nd_mb_over_current_as_duration(i) (*nd_mb_over_current_as_duration_ptr(i))
+
+uint8_t *nd_mb_power_abnormal_s_duration_ptr(void *instance);
+#define nd_mb_power_abnormal_s_duration(i) (*nd_mb_power_abnormal_s_duration_ptr(i))
+
+uint32_t *nd_mb_power_abnormal_s_time_low_power_cnt_ptr(void *instance);
+#define nd_mb_power_abnormal_s_time_low_power_cnt(i) (*nd_mb_power_abnormal_s_time_low_power_cnt_ptr(i))
+
+uint8_t *nd_mb_power_off_s_duration_ptr(void *instance);
+#define nd_mb_power_off_s_duration(i) (*nd_mb_power_off_s_duration_ptr(i))
+
+uint32_t *nd_mb_power_off_s_time_low_power_cnt_ptr(void *instance);
+#define nd_mb_power_off_s_time_low_power_cnt(i) (*nd_mb_power_off_s_time_low_power_cnt_ptr(i))
+
+uint8_t *nd_mb_rtcerr_s_duration_ptr(void *instance);
+#define nd_mb_rtcerr_s_duration(i) (*nd_mb_rtcerr_s_duration_ptr(i))
+
+uint8_t *nd_mb_switch_err_s_duration_ptr(void *instance);
+#define nd_mb_switch_err_s_duration(i) (*nd_mb_switch_err_s_duration_ptr(i))
+
+uint8_t *nd_mb_zero_line_err_s_duration_ptr(void *instance);
+#define nd_mb_zero_line_err_s_duration(i) (*nd_mb_zero_line_err_s_duration_ptr(i))
+
+uint8_t *nd_mb_pd_active_flag_update_ptr(void *instance);
+#define nd_mb_pd_active_flag_update(i) (*nd_mb_pd_active_flag_update_ptr(i))
+
+uint8_t *nd_mb_record_flag_ptr(void *instance);
+#define nd_mb_record_flag(i) (nd_mb_record_flag_ptr(i))
+
+struct tm *nd_mb_powerdown_tm_ptr(void *instance);
+#define nd_mb_powerdown_tm(i) (*nd_mb_powerdown_tm_ptr(i))
+
 #endif

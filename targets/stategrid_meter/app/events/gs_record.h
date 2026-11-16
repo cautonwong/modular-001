@@ -3,9 +3,6 @@
 
 #include <stdint.h>
 
-struct instance_t;
-struct pipeline_t;
-struct message_t;
 struct tm;
 
 #define _value(a) a = ((int32_t)a < 0)? (int32_t)(-a) : (int32_t)a
@@ -71,20 +68,20 @@ struct format_conversion_t
     uint32_t oad;
     uint16_t original_len; // ffff 由format_fun处理  按照tag格式解析        或  特殊处理    
     uint16_t store_len;    // ffff 由format_fun处理     按照tag格式解析        或  特殊处理 
-    int (*format_fun)(struct instance_t* instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc);
+    int (*format_fun)(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc);
 };
 
 int get_record_id_info(void *instance, uint32_t oad, struct record_storage_id_info_t* info);
 int record_change_format(void *instance, uint8_t *des, uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode);
-int clr_record(struct instance_t* instance, uint32_t oad);
+int clr_record(void *instance, uint32_t oad);
 int para_init(void *instance);
-int sync_data_record(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
+int sync_data_record(void *instance, void *pipeline, void *mesg);
 int period_check1(uint16_t oi, uint16_t* capture_period);
 int period_check2(uint8_t scheme, uint16_t period, uint8_t* period_buf);
 uint8_t capture_check(uint32_t oad, uint8_t* oad_buf);
-void meteric_para_clr(struct instance_t* instance, uint8_t *p_rx);
+void meteric_para_clr(void *instance, uint8_t *p_rx);
 int event_clear_omd_add(void *instance, uint32_t omd, uint16_t chn);
-int MeterWr_obj_list_add(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg, uint32_t oad, uint8_t tag);
+int MeterWr_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag);
 
 
 struct event_duration_t
@@ -97,69 +94,69 @@ struct event_duration_t
 extern const uint32_t event_oad_list[];
 extern const uint8_t event_oad_num;
 
-void record_event_no_mesg_pro(struct instance_t* instance, struct pipeline_t* task, uint16_t RecordId, uint8_t* payload, int mode);
-uint8_t get_activeflag(struct instance_t* instance, uint16_t RecordId);
+void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
+uint8_t get_activeflag(void *instance, uint16_t RecordId);
 
-void set_activeflag(struct instance_t* instance, uint16_t RecordId);
-void clr_activeflag(struct instance_t* instance, uint16_t RecordId);
+void set_activeflag(void *instance, uint16_t RecordId);
+void clr_activeflag(void *instance, uint16_t RecordId);
 
-void set_recordflag(struct instance_t* instance, uint16_t RecordId);
+void set_recordflag(void *instance, uint16_t RecordId);
 
-void clr_recordflag(struct instance_t* instance, uint16_t RecordId);
-void clr_event_duration(struct instance_t* instance, uint16_t RecordId);
-void send_recordflag_mesg(struct instance_t* instance, struct pipeline_t* task, uint16_t RecordId, uint8_t* payload);
-void send_event_mesg_pro(struct instance_t* instance, struct pipeline_t* task, uint16_t RecordId, uint8_t* payload, int mode);
+void clr_recordflag(void *instance, uint16_t RecordId);
+void clr_event_duration(void *instance, uint16_t RecordId);
+void send_recordflag_mesg(void *instance, void *task, uint16_t RecordId, uint8_t* payload);
+void send_event_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
 int get_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf,  uint8_t* dar);
-void record_event_no_mesg_pro(struct instance_t* instance, struct pipeline_t* task, uint16_t RecordId, uint8_t* payload, int mode);
+void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
 
-int ia_over_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int CoverOpen_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int PowerOff_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-void PowerOff_LowPower_pro(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int EmuErr_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int RTCErr_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int PowerAbnormal_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-void PowerAbnormal_LowPower_pro(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
+int ia_over_event_judge(void *instance, void *task, void *mesg);
+int CoverOpen_event_judge(void *instance, void *task, void *mesg);
+int PowerOff_event_judge(void *instance, void *task, void *mesg);
+void PowerOff_LowPower_pro(void *instance, void *task, void *mesg);
+int EmuErr_event_judge(void *instance, void *task, void *mesg);
+int RTCErr_event_judge(void *instance, void *task, void *mesg);
+int PowerAbnormal_event_judge(void *instance, void *task, void *mesg);
+void PowerAbnormal_LowPower_pro(void *instance, void *task, void *mesg);
 
-int ZeroLineErr_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int SwitchErr_event_judge(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
+int ZeroLineErr_event_judge(void *instance, void *task, void *mesg);
+int SwitchErr_event_judge(void *instance, void *task, void *mesg);
 
-int event_clr(struct instance_t* instance);
-int freeze_clr(struct instance_t* instance);
-int meter_clr(struct instance_t* instance);
-int freez_size_sectors_init(struct instance_t* instance, uint32_t oad);
-int record_rollback_after_set_time(struct instance_t* instance, uint8_t finish_check);
-int modify_capture_clr_pro(struct instance_t* instance, uint32_t oad);
+int event_clr(void *instance);
+int freeze_clr(void *instance);
+int meter_clr(void *instance);
+int freez_size_sectors_init(void *instance, uint32_t oad);
+int record_rollback_after_set_time(void *instance, uint8_t finish_check);
+int modify_capture_clr_pro(void *instance, uint32_t oad);
 
-int MeterWr_obj_list_clear(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-int clr_last_bill_time(struct instance_t* instance, uint32_t ID);
-int event_poweroff_save(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg);
-void write_powerdown_time(struct instance_t* instance);
-int trigger_MeterWr645_record(struct instance_t* instance, uint32_t DI645, uint8_t tag);
+int MeterWr_obj_list_clear(void *instance, void *task, void *mesg);
+int clr_last_bill_time(void *instance, uint32_t ID);
+int event_poweroff_save(void *instance, void *pipeline, void *mesg);
+void write_powerdown_time(void *instance);
+int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag);
 
 //ⲿӿ
-extern void report_2015state_judge(struct instance_t* instance);
+extern void report_2015state_judge(void *instance);
 extern void rtc_format_change_from_tm(struct tm *time, uint8_t* p);
-extern int recv_record_process(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg, uint8_t* payload);
+extern int recv_record_process(void *instance, void *pipeline, void *mesg, uint8_t* payload);
 extern int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
-extern uint16_t nd_log_append_rollback(struct instance_t* instance, uint32_t index, uint8_t public_flash_name, uint32_t last_time,uint32_t curr_time);
+extern uint16_t nd_log_append_rollback(void *instance, uint32_t index, uint8_t public_flash_name, uint32_t last_time,uint32_t curr_time);
 
 extern uint32_t dt_buf_to_second(uint8_t* dt);
-extern void mac_suspend_reset(struct instance_t* instance);
-extern void mac_suspend_sec_pro(struct instance_t* instance, struct pipeline_t* task);
-extern void esam_698_power_on(struct instance_t* instance);
-extern int rtc_check_poweron(struct instance_t* instance);
+extern void mac_suspend_reset(void *instance);
+extern void mac_suspend_sec_pro(void *instance, void *task);
+extern void esam_698_power_on(void *instance);
+extern int rtc_check_poweron(void *instance);
 extern void esam_sec_pro(void *instance, void *pipeline);
-extern void updata_powerdown_time(struct instance_t* instance);
+extern void updata_powerdown_time(void *instance);
 extern int check_record_item_support(void *instance, uint32_t oad);
 extern int check_record_table_oad__support(void *instance, uint32_t oad);
-extern int updata_EC_checksum(struct instance_t* instance, uint8_t type);
-extern int MeterWr645_obj_list_clear(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
-extern int16_t Save_EC2(struct instance_t* instance, uint8_t type);
-extern int CoverOpen_event_LowPower_pro(struct instance_t* instance, struct pipeline_t* task, struct message_t* mesg);
+extern int updata_EC_checksum(void *instance, uint8_t type);
+extern int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg);
+extern int16_t Save_EC2(void *instance, uint8_t type);
+extern int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg);
 extern int after_Time_set_hook(void *instance);
 extern int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode);
-extern void EventOut_698_check(struct instance_t* instance);
-extern int save_RtcBat_work_time(struct instance_t* instance);
+extern void EventOut_698_check(void *instance);
+extern int save_RtcBat_work_time(void *instance);
 #pragma pack(pop)
 #endif //__GS_RECORD_H__
