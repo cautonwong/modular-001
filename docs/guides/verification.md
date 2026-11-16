@@ -119,6 +119,23 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 - 循环里只断言不变量，不要依赖随机数。
 - 在 `host:strict` 下跑，让 sanitizer 兜住越界。
 
+## 4.1 形式化检查
+
+`tools/check_formal.sh` 跑三组检查。本地缺工具时跳过，GitHub workflow 安装后
+用 `--strict` 运行。
+
+- `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
+  0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝。
+- `formal/cbmc/axdr_skip.c`：符号化的定长标签和缓冲区长度，CBMC 证明完整值
+  消耗固定字节数，截断值返回错误，位置始终在缓冲区内。
+- `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
+  `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
+- `formal/lean/BladeFormal/Fifo.lean`：FIFO 容量算术模型，证明
+  `used + free = capacity`（`used <= capacity` 时）和满时空闲为 0。
+
+边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
+实现；Lean 是算术模型，尚未做 C 细化。
+
 ## 5. 当前边界
 
 - 所有验证是 host GCC + Cortex-M0 交叉编译 + 链接检查；没有 IAR 实编译、
