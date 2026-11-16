@@ -1,4 +1,5 @@
 #include "components/protocol/dl698/nd_dl698.h"
+#include "application/ports/legacy_uart_timeout.h"
 struct pipeline_t {
     uint8_t id;
     char *name;

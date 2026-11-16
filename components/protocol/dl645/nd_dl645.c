@@ -1,4 +1,5 @@
 #include "components/protocol/dl645/nd_dl645.h"
+#include "application/ports/legacy_uart_timeout.h"
 
 #include <string.h>
 
