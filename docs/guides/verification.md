@@ -6,7 +6,8 @@
 ## 1. 编译期约束
 
 - `tools/check-arm.sh` 对 `domain/`、`application/` 用
-  `-Wall -Wextra -Werror -Wmissing-prototypes` 按 Cortex-M0 交叉编译。
+  `-Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef
+  -Wstrict-prototypes` 按 Cortex-M0 交叉编译。
 - `host:strict` 对共享主机代码再加 `-Wshadow -Wundef -Wstrict-prototypes
   -Wvla`，测试夹具额外关闭只会误报的 `-Wmissing-prototypes`、
   `-Wmissing-braces`、`-Wmissing-field-initializers`。
@@ -29,7 +30,7 @@
 
 ## 2. 静态分析
 
-`host:analyzer` 用 GCC `-fanalyzer` 对生产库做路径敏感、过程间分析：
+`host:analyzer` 用 GCC `-fanalyzer` 对生产库做路径敏感、单编译单元内的跨函数分析：
 
 ```sh
 cmake -S tests -B build/ci-analyzer -G Ninja -DBLADE_BUILD_SIM=OFF \
