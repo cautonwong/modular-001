@@ -28,8 +28,22 @@ file(GLOB IDIS_SOURCES CONFIGURE_DEPENDS
     ${ROOT}/targets/idis_ip_meter_freertos/cosem/*.c
     ${ROOT}/targets/idis_ip_meter_freertos/cosem/classes/*.c
     ${ROOT}/targets/idis_ip_meter_freertos/mapper_idis/*.c)
-file(GLOB_RECURSE DOMAIN_SOURCES CONFIGURE_DEPENDS ${ROOT}/domain/*.c)
-list(FILTER DOMAIN_SOURCES EXCLUDE REGEX "/legacy/")
+set(PRODUCT meter_electricity_single_phase_idis_freertos)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} ${ROOT}/tools/product_manifest.py
+            --cmake ${PRODUCT}
+            --output ${CMAKE_CURRENT_BINARY_DIR}/product_sources.cmake
+    RESULT_VARIABLE PRODUCT_RESULT)
+if(NOT PRODUCT_RESULT EQUAL 0)
+    message(FATAL_ERROR "failed to resolve product ${PRODUCT}")
+endif()
+include(${CMAKE_CURRENT_BINARY_DIR}/product_sources.cmake)
+list(TRANSFORM PRODUCT_SOURCES PREPEND "${ROOT}/")
+# The domain closure comes from product.yaml and the component manifests;
+# the target no longer compiles every file under domain/.
+list(FILTER PRODUCT_SOURCES INCLUDE REGEX "/domain/")
+set(DOMAIN_SOURCES ${PRODUCT_SOURCES})
 set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
     ${ROOT}/infra/memory/sector_store.c
@@ -61,11 +75,7 @@ target_include_directories(idis_freertos PRIVATE
     ${ROOT}
     ${ROOT}/nidavellir/include
     ${ROOT}/nidavellir/include/kernel
-    ${ROOT}/domain
     ${ROOT}/components/protocol/dlms/include
-    ${ROOT}/infra
-    ${ROOT}/infra/memory
-    ${BOARD}
     ${SOC}
     ${SOC}/vendor
     ${SOC}/vendor/Lib_Driver/inc
@@ -74,7 +84,12 @@ target_include_directories(idis_freertos PRIVATE
 target_compile_definitions(idis_freertos PRIVATE IDIS_PHASES=${IDIS_PHASES})
 target_compile_options(idis_freertos PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
-    -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables -w -fpermissive)
+    -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables)
+# The SoC and its vendor driver library are imported as-is. GCC 14 still
+# makes an implicit declaration a hard error under -w, so downgrade it for
+# the vendor sources only.
+set_source_files_properties(${SOC_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration")
 target_link_libraries(idis_freertos PRIVATE board)
 target_link_options(idis_freertos PRIVATE
     -mcpu=cortex-m0 -mthumb -nostartfiles

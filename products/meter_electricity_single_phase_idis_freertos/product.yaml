@@ -8,6 +8,8 @@ components:
   - domain.freeze
   - domain.events
   - domain.load_control
+  - domain.mbus
+  - domain.push
   - application.metering
   - application.ports
   - application.adapters.dl645
