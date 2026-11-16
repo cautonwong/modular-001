@@ -101,6 +101,8 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 持久化记录的 `time_count` 取遍 0..8 通过，9..255 全部拒绝。
 - `tests/unit/test_bitarithm.c`
   - 全部 16 位输入与参考实现逐位比较 `msb`、`lsb` 和置位数。
+- `targets/idis_ip_meter/tests/unit/test_profile_store.c`
+  - 元数据前 32 字节逐字节取遍 0..255，初始化、条目数和索引读取在任意损坏下不越界。
 - `tools/fuzz_idis_eeprom.py`
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
