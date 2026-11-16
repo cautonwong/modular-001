@@ -7,31 +7,31 @@
 
 typedef struct
 {
-    unsigned short  fsid; //ï¿½ï¿½Ê¾ï¿½ï¿½ID
+    unsigned short  fsid; //ÏÔÊ¾ÏîID
     unsigned long   id645; //oad
-    unsigned char   sequ;//ï¿½ï¿½ï¿½
+    unsigned char   sequ;//ÐòºÅ
 } DISPTAB;
 
 const  DISPTAB Display645Tab[] =
 {
-    //ï¿½ï¿½Ç°Ê±ï¿½ï¿½
-    0xA001,     0x04000101,     0x00,   //ï¿½ï¿½ï¿½ï¿½
-    0xA002,     0x04000102,     0x00,   //Ê±ï¿½ï¿½
-    0xA003,     0x02010100,     0x00,   //ï¿½ï¿½Ñ¹
-    0xA006,     0x02020100,     0x00,   //ï¿½ï¿½ï¿½ßµï¿½ï¿½ï¿½
-    0xA009,     0x02800001,     0x00,   //ï¿½ï¿½ï¿½ßµï¿½ï¿½ï¿½
-    0xA00A,     0x02030000,     0x00,   //Aï¿½à¹¦ï¿½ï¿½
-    0xA00B,     0x02030100,     0x00,   //Aï¿½à¹¦ï¿½ï¿½
-    0xA012,     0x02060000,     0x00,   //Aï¿½à¹¦ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
-    0xA013,     0x02060100,     0x00,   //Aï¿½à¹¦ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    //µ±Ç°Ê±¼ä
+    0xA001,     0x04000101,     0x00,   //ÈÕÆÚ
+    0xA002,     0x04000102,     0x00,   //Ê±¼ä
+    0xA003,     0x02010100,     0x00,   //µçÑ¹
+    0xA006,     0x02020100,     0x00,   //»ðÏßµçÁ÷
+    0xA009,     0x02800001,     0x00,   //ÁãÏßµçÁ÷
+    0xA00A,     0x02030000,     0x00,   //AÏà¹¦ÂÊ
+    0xA00B,     0x02030100,     0x00,   //AÏà¹¦ÂÊ
+    0xA012,     0x02060000,     0x00,   //AÏà¹¦ÂÊÒòÊý
+    0xA013,     0x02060100,     0x00,   //AÏà¹¦ÂÊÒòÊý
     
-    0xB001,		0x04000401,     0x00,   //ï¿½ï¿½ï¿½ï¿½Ö·ï¿½ï¿½4Î»
-    0xB002,		0x04000401,     0x01,   //ï¿½ï¿½ï¿½ï¿½Ö·ï¿½ï¿½8Î»
-    0xB003,		0x04000402,     0x00,   //ï¿½ï¿½ï¿½Å¸ï¿½4Î»
-    0xB004,		0x04000402,     0x01,   //ï¿½ï¿½ï¿½Åµï¿½8Î»
-    0xB005,		0x0400040E,     0x00,   //ï¿½Í»ï¿½ï¿½ï¿½Å¸ï¿½4Î»
-    0xB006,		0x0400040E,     0x01,   //ï¿½Í»ï¿½ï¿½ï¿½Åµï¿½8Î»
-    0xB007,		0x04000409,     0x00,   //ï¿½ï¿½ï¿½ï¿½Ð¹ï¿½ï¿½ï¿½ï¿½ï¿½  
+    0xB001,		0x04000401,     0x00,   //±íµØÖ·¸ß4Î»
+    0xB002,		0x04000401,     0x01,   //±íµØÖ·µÍ8Î»
+    0xB003,		0x04000402,     0x00,   //±íºÅ¸ß4Î»
+    0xB004,		0x04000402,     0x01,   //±íºÅµÍ8Î»
+    0xB005,		0x0400040E,     0x00,   //¿Í»§±àºÅ¸ß4Î»
+    0xB006,		0x0400040E,     0x01,   //¿Í»§±àºÅµÍ8Î»
+    0xB007,		0x04000409,     0x00,   //µç±íÓÐ¹¦³£Êý  
 };
 
 
@@ -69,13 +69,13 @@ void displayid_to_645id( struct instance_t* instance, unsigned long ID , uint8_t
     id[0] = displayid & 0x000F;
     switch(id[2])
     {
-        case 0xC0:  //ï¿½ï¿½ï¿½ï¿½
+        case 0xC0:  //ÕýÏò
             id_645 = 0x00010000 + ((uint32_t)(id[0]-1) << 8) + id[1];
             break;
-        case 0xD0:  //ï¿½ï¿½ï¿½ï¿½
+        case 0xD0:  //·´Ïò
             id_645 = 0x00020000 + ((uint32_t)(id[0]-1) << 8) + id[1];
             break;
-        case 0xE0:  //ï¿½ï¿½ï¿½
+        case 0xE0:  //×éºÏ
             id_645 = 0x00000000 + ((uint32_t)(id[0]-1) << 8) + id[1];
             break;
     }
@@ -94,9 +94,9 @@ uint8_t get_645_Seasonday_table( struct instance_t* instance, unsigned long ID ,
     
     if(IDL0 == 0)
     {
-        if(ID == 0x04010000)    //ï¿½ï¿½Ò»ï¿½ï¿½Ê±ï¿½ï¿½
+        if(ID == 0x04010000)    //µÚÒ»Ì×Ê±Çø
             addr = Season_Table0;
-        else if(ID == 0x04020000)   //ï¿½Ú¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+        else if(ID == 0x04020000)   //µÚ¶þÌ×Ê±Çø
             addr = Season_Table1;
         
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);
@@ -115,9 +115,9 @@ uint8_t get_645_Seasonday_table( struct instance_t* instance, unsigned long ID ,
     }
     else
     {
-        if(IDH == 0x0401)   //ï¿½ï¿½Ò»ï¿½ï¿½Ê±ï¿½ï¿½
+        if(IDH == 0x0401)   //µÚÒ»Ì×Ê±¶Î
             addr = Day_Table00 + IDL0 - 1;
-        else if(IDH == 0x0402)   //ï¿½Ú¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+        else if(IDH == 0x0402)   //µÚ¶þÌ×Ê±¶Î
             addr = Day_Table10 + IDL0 - 1;
         
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para+2);
@@ -172,32 +172,32 @@ int read_04( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint
     
     IDx = ID & 0xFFFFFF00;
     
-    switch(IDx) //ï¿½ï¿½Ê¾ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ê±ï¿½Î¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½â´¦ï¿½ï¿½
+    switch(IDx) //ÏÔÊ¾¡¢Ê±Çø¡¢Ê±¶Î¡¢¹«¹²¼ÙÈÕ²ÎÊýÌØÊâ´¦Àí
     {
-        case 0x04040100:    //ï¿½Ô¶ï¿½Ñ­ï¿½ï¿½ï¿½ï¿½Ê¾
-        case 0x04040200:    //ï¿½ï¿½ï¿½ï¿½Ñ­ï¿½ï¿½ï¿½ï¿½Ê¾
+        case 0x04040100:    //×Ô¶¯Ñ­»·ÏÔÊ¾
+        case 0x04040200:    //°´¼üÑ­»·ÏÔÊ¾
             displayid_to_645id(instance, ID, p_rx, p_tx);
             return 5;
             break;
-        case 0x04010000:    //ï¿½ï¿½Ò»ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ê±ï¿½Î±ï¿½ï¿½ï¿½ï¿½ï¿½
-        case 0x04020000:    //ï¿½Ú¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ê±ï¿½Î±ï¿½ï¿½ï¿½ï¿½ï¿½
+        case 0x04010000:    //µÚÒ»Ì×Ê±Çø¡¢Ê±¶Î±íÊý¾Ý
+        case 0x04020000:    //µÚ¶þÌ×Ê±Çø¡¢Ê±¶Î±íÊý¾Ý
             len = get_645_Seasonday_table(instance, ID, p_rx, p_tx);
             return len;
             break;
-        case 0x04030000:    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ±ï¿½
+        case 0x04030000:    //¹«¹²¼ÙÈÕ±í
             return get_645_holiyday_table(instance, ID, p_rx, p_tx);
             break;
 
     }
     
-    Ptr = GetCommTable( ID );//ï¿½ï¿½ï¿½
+    Ptr = GetCommTable( ID );//²é±í
 	if( Ptr == 0xFF )
 		return -1;
 	Addr = CommTab[Ptr].Addr;
     Format = CommTab[Ptr].format;
 	Info = CommTab[Ptr].Info;
 
-	if( (Info & CommData_R) == 0 ) //ï¿½ï¿½ï¿½Ý²ï¿½ï¿½É¶ï¿½
+	if( (Info & CommData_R) == 0 ) //Êý¾Ý²»¿É¶Á
 		return -1;
 		
 	len = (unsigned char)(Info & CommDataLen);
@@ -205,7 +205,7 @@ int read_04( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint
     
     if(Format != FORMAT_00)
     {
-        if(ID == 0xA800020C)    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¾Æ¬
+        if(ID == 0xA800020C)    //¶Á¼ÆÁ¿Ð¾Æ¬
         {
             Addr = *(p_rx+4);
         }

@@ -13,32 +13,32 @@ int read_00( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint
     
     mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
-    IDL0 = ID & 0x000000FF; //ï¿½ï¿½Ç°orï¿½ï¿½Ê·
-    IDL1 = (uint8_t)((ID & 0x0000FF00) >> 8);   //ï¿½ï¿½ï¿½Ý¿ï¿½orï¿½Ü·ï¿½ï¿½ï¿½
+    IDL0 = ID & 0x000000FF; //µ±Ç°orÀúÊ·
+    IDL1 = (uint8_t)((ID & 0x0000FF00) >> 8);   //Êý¾Ý¿éor×Ü·ÑÂÊ
     IDH = (uint16_t)((ID & 0xFFFF0000) >> 16);
     
     switch(IDH)
     {
-        case 0x0000:    //ï¿½ï¿½ï¿½
+        case 0x0000:    //×éºÏ
             oad698 = 0x00000200;
             break;
-        case 0x0001:    //ï¿½ï¿½ï¿½ï¿½
+        case 0x0001:    //ÕýÏò
             oad698 = 0x00100200;
             break;
-        case 0x0002:    //ï¿½ï¿½ï¿½ï¿½
+        case 0x0002:    //·´Ïò
             oad698 = 0x00200200;
             break;
-        case 0x000C:    //ï¿½Â¶ï¿½ï¿½Ãµï¿½ï¿½ï¿½
+        case 0x000C:    //ÔÂ¶ÈÓÃµçÁ¿
             oad698 = 0x20310200;
             break;
-        case 0x000B:    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ãµï¿½ï¿½ï¿½
+        case 0x000B:    //½áËãÖÜÆÚÓÃµçÁ¿
             oad698 = 0x20310200;
             break;    
         default:
             return -1;
             break;
     }
-    if(IDL1 == 0xFF)    //ï¿½ï¿½ï¿½Ý¿ï¿½
+    if(IDL1 == 0xFF)    //Êý¾Ý¿é
     {
         oad698 = oad698 & 0xFFFFFF00;
     }
@@ -46,16 +46,16 @@ int read_00( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint
     {
         if((IDH == 0x0000) || (IDH == 0x0001) || (IDH == 0x0002))
         {
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para+3);//ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para+3);//¶ÁÈ¡·ÑÂÊÊý
             nd_get_index(instance, s_index, (uint8_t *)&fv, 1);
             if(IDL1 > fv) return -1;
-            oad698 = oad698 | (IDL1+1); //ï¿½ï¿½ï¿½ï¿½
+            oad698 = oad698 | (IDL1+1); //·ÑÂÊ
         }
     }
     
-    if(IDL0 == 0x00)//ï¿½ï¿½Ç°
+    if(IDL0 == 0x00)//µ±Ç°
     {
-        if(IDL1 == 0xFF)    //ï¿½ï¿½ï¿½Ý¿ï¿½
+        if(IDL1 == 0xFF)    //Êý¾Ý¿é
         {
             nd_get(instance, oad698, data, 9, NULL);
             
