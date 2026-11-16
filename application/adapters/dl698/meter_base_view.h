@@ -428,4 +428,10 @@ struct tm *nd_mb_v_powerdown_tm_ptr(void *instance);
 uint32_t nd_mb_offset_no_filt(void);
 uint32_t nd_mb_offset_report_mode_645(void);
 
+uint32_t nd_mb_offset_energy_point(void);
+uint32_t nd_mb_offset_over_current_duration_para(void);
+uint32_t nd_mb_offset_power_point(void);
+uint32_t nd_mb_offset_active_report_sec_limit(void);
+uint32_t nd_mb_offset_lcd_12_mean(void);
+
 #endif

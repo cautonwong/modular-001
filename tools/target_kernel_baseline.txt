@@ -99,12 +99,6 @@ targets/stategrid_meter/app/tariff/legacy/touFee.c 19
 targets/stategrid_meter/app/tariff/tariff_applications.h 7
 targets/stategrid_meter/app/tariff_lookup_eeprom.c 4
 targets/stategrid_meter/iar for arm/driver_test.c 1
-targets/stategrid_meter/mapper_645/645id_table.c 53
-targets/stategrid_meter/mapper_645/ctl_11_read05.c 37
-targets/stategrid_meter/mapper_645/ctl_11_record.h 2
-targets/stategrid_meter/mapper_645/ctl_other.c 22
-targets/stategrid_meter/mapper_645/upgrade_645_97.c 29
-targets/stategrid_meter/mapper_645/upgrade_645_97.h 6
 targets/stategrid_meter/persistence/meter_record.h 3
 targets/stategrid_meter/security/esam_pro.c 2
 targets/stategrid_meter/security/esam_pro.h 2

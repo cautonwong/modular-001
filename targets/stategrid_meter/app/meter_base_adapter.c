@@ -781,3 +781,28 @@ uint32_t nd_mb_offset_report_mode_645(void)
 {
     return nd_mbase_offset_report_mode_645();
 }
+
+uint32_t nd_mb_offset_energy_point(void)
+{
+    return nd_mbase_offset_energy_point();
+}
+
+uint32_t nd_mb_offset_over_current_duration_para(void)
+{
+    return nd_mbase_offset_OverCurrent_duration_para();
+}
+
+uint32_t nd_mb_offset_power_point(void)
+{
+    return nd_mbase_offset_power_point();
+}
+
+uint32_t nd_mb_offset_active_report_sec_limit(void)
+{
+    return nd_mbase_offset_active_report_sec_limit();
+}
+
+uint32_t nd_mb_offset_lcd_12_mean(void)
+{
+    return nd_mbase_offset_lcd_12_mean();
+}

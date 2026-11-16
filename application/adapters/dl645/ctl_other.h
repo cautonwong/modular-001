@@ -10,14 +10,14 @@ signed char Comm_Other(void *instance, uint8_t *p_rx,
                        uint8_t *p_tx, uint8_t *len);
 signed char ft_adj_set_meter(void *instance, uint8_t *p_rx,
                              uint8_t *p_tx, uint8_t *len);
-signed char Broadcast_timeadj(struct instance_t *instance, uint8_t chl,
+signed char Broadcast_timeadj(void *instance, uint8_t chl,
                               uint8_t *p_rx);
-signed char MulPort_set(struct instance_t *instance, uint8_t chl, uint8_t *p_rx);
-signed char meteraddr_write(struct instance_t *instance, uint8_t *p_rx);
-signed char dl645_event_clear(struct instance_t *instance, uint8_t *p_rx,
+signed char MulPort_set(void *instance, uint8_t chl, uint8_t *p_rx);
+signed char meteraddr_write(void *instance, uint8_t *p_rx);
+signed char dl645_event_clear(void *instance, uint8_t *p_rx,
                               uint8_t *p_tx, uint8_t *tx_len,
                               struct context_645_t *ctx);
-signed char dl645_meter_clear(struct instance_t *instance, uint8_t *p_rx,
+signed char dl645_meter_clear(void *instance, uint8_t *p_rx,
                               uint8_t *p_tx, uint8_t *tx_len,
                               struct context_645_t *ctx);
 signed char Comm_Read(void *instance, uint8_t *p_rx,
