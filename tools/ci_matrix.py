@@ -233,6 +233,7 @@ def main() -> int:
         ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
                                 "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
+        ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
     ]:
         matrix.check(label, command)

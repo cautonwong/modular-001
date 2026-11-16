@@ -615,77 +615,6 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                         if (tmp_len != 3)  return -DAR_TYPE_NOT_MATCH;
                     }
                     break;
-#if 0                 
-                    
-                    case 0x400A0200: /*两套分时费率切换时间*/
-                    case 0x400B0200: /*两套阶梯电价切换时间*/
-                    {
-                        if (tmp_len != 5)  return -DAR_TYPE_NOT_MATCH;
-
-                        bcd_to_hex_array(&keybuf[20], p_data, tmp_len);  
-                        
-                        swap_buffer(&keybuf[20], tmp_len);           //待调整
-
-                        temp = 2000 + keybuf[20];
-
-                        keybuf[0] = keybuf[22]; //day
-                        keybuf[1] = keybuf[21]; //month   
-                        keybuf[2] = keybuf[20]; //year
-                        
-                        keybuf[3] = keybuf[23];  //hour
-                        keybuf[4] = keybuf[24];  //min
-                        keybuf[5] = 0;  //sec
-                        keybuf[25] = 0xFF;//sec
-                        if((Time_Format_Check(&keybuf[3])) || (Date_Format_Check(keybuf)))    return -DAR_OTHERS_ERROR;
-
-                        ndv_move_buffer(&keybuf[21], &keybuf[22], 5);
-                        keybuf[20] = (uint8_t)(temp>>8);
-                        keybuf[21] = (uint8_t)(temp);
-                        
-                        if (displayoad2 == 0x400A0200)
-                        {
-                            nd_set_index_e2p(instance, &keybuf[20], mbase_block_parameter, FeePrice_ChangeTimeID, 7);
-                        }
-                        else
-                        {
-                            nd_set_index_e2p(instance, &keybuf[20], mbase_block_parameter, StepPrice_ChangeTimeID, 7);
-                        }
-                       
-
-                    }
-                    break;
-                    
-                    case 0x40190200: /*备用套费率电价*/
-                    {
-                        if ((tmp_len % 4)) return -DAR_TYPE_NOT_MATCH;
-
-                        /*保存编程前的费率电价表*/
-                        save_last_tariff_price_table(instance);
-
-                        for (i = 0; i < (tmp_len / 4); i++)
-                        {
-                            bcd_to_hex_array(keybuf, p_data, 4);
-                            temp = (uint32_t)keybuf[0] * 1000000 + (uint32_t)keybuf[1] * 10000 + (uint32_t)keybuf[2] * 100 + keybuf[3];
-
-                            nd_set_index_e2p(instance, (uint8_t *)&temp, mbase_block_parameter, Fee_Price_II_1_ID + i, 4);
-                            p_data += 4;
-                        }
-                        
-                        for(i = tmp_len/4; i < 32; i++)
-                        {
-                            nd_set_index_e2p(instance, (uint8_t *)&temp, mbase_block_parameter, Fee_Price_II_1_ID + i, 4);
-                        }
-
-                        record_event_no_mesg_pro(instance, NULL, FeeTabWrS, NULL, 1);
-                    }
-                    break;
-                    
-                    case 0x401B0200: /*备用套阶梯电价*/
-                    {
-                    
-                    }
-                    break;
-#endif                    
                     default:
                         return -DAR_OTHERS_ERROR;
                         break;
@@ -760,12 +689,6 @@ int ACTION_F_Other(struct instance_t* instance, uint32_t id, uint8_t* buf, uint1
                 }
                 return (p-buf);
             }
-#if 0			
-            else if(method == 0x0A) //钱包初始化 
-            {
-
-            }
-#endif			
             else if(method == 0x0B) //红外请求
             {
                  if((cilent_index == 0) && (channel != chl_ir_698))//主站只能红外

@@ -712,25 +712,6 @@ int get_record_645_id_info(struct instance_t* instance, uint32_t ID, struct reco
                 return -1;
             }
 
-#if 0            
-            oad = 00000200;
-            oad +=   ((DI.elem.di2 << 4) << 24); // 00XX000200
-            
-            info->rd_645obj[0] = 1;
-            if(DI.elem.di1 == 0xFF) //单个电能 块
-            {
-               info->rd_645obj_len[0] = temp * 4;
-               info->rd_645obj_len[1] = temp * 4;
-            }
-            else
-            {
-                oad += ((DI.elem.di1) + 1); // 00XX0002YY 
-                info->rd_645obj_len[0] =  4;
-                info->rd_645obj_len[1] =  4;
-            }
-            info->rd_645obj[1] = oad;
-            
-#endif
         }
         break;
         case 0x05000000: //冻结类
@@ -1850,31 +1831,6 @@ int event_acc_number_times_DI_check(struct instance_t* instance, unsigned long I
 
     switch(ID)
     {
-#if 0    
-        
-
-
-        case 0x03300A00://无功组合1编程
-        case 0x03300B00://无功组合2编程
-        case 0x03301200://秘钥更新
-        case 0x03301300://异常插卡
-        case 0x03301400://非法插卡
-        
-        case 0x03301000://阶梯表编程
-        case 0x03300F00://费率表编程
-        case 0x03300E00://开端盖
-        case 0x03300D00://开盖
-        case 0x03300C00://结算日编程
-        case 0x03300900://有功组合方式编程
-        case 0x03300800://节假日编程
-        case 0x03300700://周休日编程
-        case 0x03300600://时区表编程
-        case 0x03300500://时段表编程
-        case 0x03300400://校时
-        case 0x03300300://事件清零
-        case 0x03300100://电表清零
-        case 0x03300000://编程记录
-#endif      
         case 0x03350000://恒定磁场
         case 0x03360000://负荷开关误动作
         case 0x03370000://电源异常
@@ -3161,12 +3117,6 @@ int load_data_package645(struct instance_t* instance, uint32_t ID, uint8_t* buf,
         if (rsd_info->interval > 0)
         {
             value = get_interval_basic_value(ptr_tmp, rsd_info);
-#if 0
-            if (number == 0)
-            {
-                circular_info.start_mark = value;
-            }
-#endif            
             if (value == circular_info.start_mark)
             {
                 one_len = record_package_01_645(instance, p+len, ptr_tmp, rcsd_req, rcsd_src, capture_645len,  ID);
@@ -3262,15 +3212,6 @@ int read_06( struct instance_t* instance, unsigned long ID , uint8_t *p_rx, uint
     }
 
     // ---------------------
-#if 0    
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LoadRec_Mode); //读取负荷模式字
-    nd_get_index(instance, addr, &temp, 1); 
-    info.mark_para = temp;
-    if(0 == (info.mark_para & (1 << info.mark_bit)))
-    {
-        return response_x_byte_err_645(p_err, RS_ERR_ID, 1,  tx_len);
-    }
-#endif
     // -------------------- --------------------
     if((!info.rd_645obj_len)||(!info.rd_645obj)||(info.rd_645obj[0] > 50))
     {

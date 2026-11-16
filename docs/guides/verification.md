@@ -57,6 +57,10 @@ cmake --build build/ci-analyzer --target \
 `tools/conversion_baseline.txt`。新增类别或计数上升会失败；修掉告警后用
 `--update` 下调基线。
 
+`tools/check_dead_code.py` 按文件统计 `#if 0` 块，对比
+`tools/dead_code_baseline.txt`。新增块或计数上升会失败；删掉死代码后用
+`--update` 下调基线。
+
 ## 3. 运行时验证
 
 `host:strict` 用 AddressSanitizer 和 UndefinedBehaviorSanitizer 重跑全部单元测试，

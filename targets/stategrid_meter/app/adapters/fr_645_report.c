@@ -67,19 +67,6 @@ void event_out_check(struct instance_t* instance)
 
     EventOut_698_check(instance); //以698上报为准
 
-#if 0        
-    if ((nd_mbase_metertype(mbase_cb) & F_Plc_En))  //模块
-    {
-        if (0 == mem_compare(tmp, nd_mbase_report_stat_645(mbase_cb), 12))
-        {
-            nd_platform_event_output_set(false); //关闭
-        } 
-        else
-        {
-            nd_platform_event_output_set(true);   //打开 置高  
-        }
-    }
-#endif    
 }
 
 static const struct double_protocol_report_map_t  double_protocol_report_map_table[] =
@@ -107,67 +94,11 @@ static const struct double_protocol_report_map_t  double_protocol_report_map_tab
     {RPT_2015_SWITCH_ON_SUCCEES , 15, 15| REPORT_TYPE_2015},               // 电能表合闸成功状态// 
 
 
-#if 0  //三相
-    {0x30000700, 16, 16},               // A相电能表失压事件  
-    {0x30010700, 17, 17},               // A相电能表欠压事件  
-    {0x30020700, 18, 18},               // A相电能表过压事件  
-    {0x30040700, 19, 19},               // A相电能表失流事件  
-#endif
     {0x30050700, 20, 20},               // A相电能表过流事件  
-#if 0  //三相    
-    {0x30080700, 21, 21},               // A相电能表过载事件  
-    {0x30070700, 22, 22},               // A相电能表功率反向事件  
-    {0x30030700, 23, 23},               // A相电能表断相事件  
-    {0x30060700, 24, 24},               // A相电能表断流事件  
-#endif
 
-#if 0  //三相
-    //{, 30, 30},                 // 电能表外置表跳闸成功2015bit31   //山东
-    //{, 31, 31},                  // 电能表外置表合闸成功2015bit31   //山东
 
-    {0x30000800, 32, 16},    // B相电能表失压事件  
-    {0x30010800, 33, 17},    // B相电能表欠压事件  
-    {0x30020800, 34, 18},    // B相电能表过压事件  
-    {0x30040800, 35, 19},    // B相电能表失流事件  
-    {0x30050800, 36, 20},    // B相电能表过流事件  
-    {0x30080800, 37, 21},    // B相电能表过载事件  
-    {0x30070800, 38, 22},    // B相电能表功率反向事件  
-    {0x30030800, 39, 23},    // B相电能表断相事件  
-    {0x30060800, 40, 24},    // B相电能表断流事件  
+    {0x30110200, 69, 37},   // 电能表掉电事件
 
-    {0x30000900, 48, 16},    // C相电能表失压事件  
-    {0x30010900, 49, 17},    // C相电能表欠压事件  
-    {0x30020900, 50, 18},    // C相电能表过压事件  
-    {0x30040900, 51, 19},    // C相电能表失流事件  
-    {0x30050900, 52, 20},    // C相电能表过流事件  
-    {0x30080900, 53, 21},    // C相电能表过载事件  
-    {0x30070900, 54, 22},    // C相电能表功率反向事件  
-    {0x30030900, 55, 23},    // C相电能表断相事件  
-    {0x30060900, 56, 24},    // C相电能表断流事件  
-
-    {0x300F0200, 64, 32},    // 电能表电压逆相序事件  
-    {0x30100200, 65, 33},    // 电能表电流逆相序事件  
-    {0x301D0200, 66, 34},    // 电能表电压不平衡事件  
-    {0x301E0200, 67, 35},    // 电能表电流不平衡事件  
-    {0x300E0200, 68, 36},    // 电能表辅助电源掉电事件  
-#endif
-
-    {0x30110200, 69, 37},   // 电能表掉电事件  
-
-#if 0 //三相
-    {0x30090200, 70, 38},// 正向有功需量超限事件 
-    {0x300A0200, 70, 38},// 反向有功需量超限事件 
-    {0x300B0600, 70, 38},// 1象限无功需量超限事件 
-    {0x300B0700, 70, 38},// 2象限无功需量超限事件 
-    {0x300B0800, 70, 38},// 3象限无功需量超限事件 
-    {0x300B0900, 70, 38},// 4象限无功需量超限事件 
-
-    {0x300C0200, 71, 39},       // 电能表功率因数超下限事件  
-
-    {0x302D0200, 72, 40},       // 电能表电流严重不平衡事件  
-    //{, 73, 41},               // 电能表潮流反向事件  
-    {0x300D0200, 74, 42},       // 电能表全失压事件  
-#endif
 
     {0xFF310000, 80, 48},               // 电能表编程事件  //645
     {0x30130200, 81, 49},               // 电能表清零事件  
@@ -615,17 +546,6 @@ uint8_t report_stat_reset_from_3320_698(struct instance_t* instance, uint32_t OA
         nd_mbase_report_stat_645(mbase_cb)[12 + state_cnt645] = 0; 
         nd_mbase_report_stat_645(mbase_cb)[state_cnt645/8] &= ~(0x01<<index);
         nd_mbase_report_stat_read_cache645(mbase_cb)[state_cnt645/8] &= ~(0x01<<index);
-#if 0
-        //  外置表拉合闸成功清除  
-        if((bitNo == 14) || (bitNo == 15))
-        {
-            bitNo += 16;
-            index = bitNo%8;
-            nd_mbase_report_stat_645(mbase_cb)[12 + bitNo] = 0; 
-            nd_mbase_report_stat_645(mbase_cb)[bitNo/8] &= ~(0x01<<index);
-            nd_mbase_report_stat_read_cache645(mbase_cb)[bitNo/8] &= ~(0x01<<index);
-        }
-#endif
         report_645stat_save(instance);   
 
         nd_mbase_report_stat_already_read645(mbase_cb) = 0; 
@@ -888,20 +808,6 @@ int report_push_data_judge(struct instance_t* instance, uint8_t* databuf,  struc
         report_state_read_pro(instance, databuf, &length);
         //report_state_read_pro(pdlt645_para->push_para.remain_data, (uint8*)&pdlt645_para->push_para.remain_len);
 
-#if 0
-        if (0 != pdlt645_para->push_para.remain_len)
-        {
-            pdlt645_para->push_para.report_flag = 1;
-            pdlt645_para->push_para.push_flag = 1;
-
-            hfp_memcopy((uint8*)&pdlt645_para->push_para.dl645_info_push.dlt645_id, rxbuf, 4);
-            pdlt645_para->control_code |= 0x20;
-        }
-        else
-        {
-            dlt645_clear_follow_para();
-        }
-#endif
 
         return length;
     }

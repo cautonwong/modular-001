@@ -145,10 +145,6 @@ static int __fr_handle_get_normal_request(struct instance_t* instance, struct pi
                 return DAR_OTHERS_ERROR;
             }
             cache->wr += n;
-#if 0
-            cache->wr += 1200;
-            ctx->next_index = 0;
-#endif
         }
     }
 
@@ -266,10 +262,6 @@ static int __fr_handle_get_record_request(struct instance_t* instance, struct pi
                 {
                     p[offset] = 1;// 有记录
                     cache->wr += ret;
-                    #if 0
-                    cache->wr += 1200;
-                    ctx->next_index = 1;
-                    #endif
                 }
             }
         }
@@ -290,15 +282,6 @@ static int __fr_handle_get_next_request(struct instance_t*, struct pipeline_t*, 
     //  ctx->next_que = 1; 几条
     //判断是否大于1800
 
-#if 0
-    cnt++;
-    ctx->next_index = 1;
-    if(cnt>10){
-        ctx->next_last_frm = 1;
-    }
-    //剩余记录为0，清 ctx->next_index = 0;
-    cache->wr = 600;
-#endif
     return 1;
 }
 

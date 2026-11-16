@@ -83,21 +83,6 @@ void report_2015state_judge(struct instance_t* instance)
     }
 
       
-#if 0  ////拉合闸成功
-    if ( nd_mb_switch_on_success(instance) == 0x5A   )
-    {
-        nd_mb_switch_on_success(instance) = 0;
-        report_645state_judge(instance, RPT_2015_SWITCH_ON_SUCCEES);
-        report_2015state_update(instance, RPT_2015_SWITCH_ON_SUCCEES);
-    }
-
-    if ( nd_mb_switch_off_success(instance) == 0x5A   )
-    {
-        nd_mb_switch_off_success(instance) = 0;
-        report_645state_judge(instance, RPT_2015_SWITCH_OFF_SUCCEES);
-        report_2015state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES);
-    }
-#endif
 
 
 }
