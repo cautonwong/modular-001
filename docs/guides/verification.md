@@ -1,0 +1,83 @@
+# 验证与约束
+
+目标：把能机器检查的约束写进代码和 CI，让后续功能工作只剩“各就各位、填空”。
+每一层都给出可重跑的证据，不依赖人的记性。
+
+## 1. 编译期约束
+
+- `tools/check-arm.sh` 对 `domain/`、`application/` 用
+  `-Wall -Wextra -Werror -Wmissing-prototypes` 按 Cortex-M0 交叉编译。
+- `host:strict` 对共享主机代码再加 `-Wshadow -Wundef -Wstrict-prototypes
+  -Wvla`，测试夹具额外关闭只会误报的 `-Wmissing-prototypes`、
+  `-Wmissing-braces`、`-Wmissing-field-initializers`。
+- 数据形状用 `_Static_assert` 钉死，放在类型定义旁边：
+  - `targets/idis_ip_meter/cosem/nd_idis_registry.h`：注册表条目、RAM 镜像、
+    EEPROM 地址空间。
+  - `targets/idis_ip_meter/cosem/nd_idis_profile_table.h`：表项数不超过聚合容量。
+  - `domain/common/allocator.h`：`ND_ALLOC_ALIGNMENT`；每个通过分配器获得的
+    聚合在自己的 `.c` 里断言 `_Alignof` 不超过该值。
+  - `targets/stategrid_meter/persistence/legacy_energy_layout.h`：掉电保存区
+    偏移不变。
+- 固件 ROM 预算由 `build/idis.ld` 的链接断言和
+  `tools/check_idis_firmware.py` 的 ELF section 实测共同守住。
+
+### 加一条新约束
+
+1. 能编译期判断的，写成 `_Static_assert`，消息写清“为什么”。
+2. 只能运行期判断的，在最早的可信边界检查并返回错误码；不要静默截断。
+3. 约束涉及硬件布局时，同时更新对应检查脚本和验收用例。
+
+## 2. 静态分析
+
+`host:analyzer` 用 GCC `-fanalyzer` 对生产库做路径敏感、过程间分析：
+
+```sh
+cmake -S tests -B build/ci-analyzer -G Ninja -DBLADE_BUILD_SIM=OFF \
+  "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror -fanalyzer"
+cmake --build build/ci-analyzer --target \
+  blade_domain blade_components blade_idis_skeleton blade_infra \
+  blade_target_stategrid blade_application blade_target_host
+```
+
+测试夹具不参与这一层：fake 端口的空指针/未初始化告警是噪声。生产库当前零告警，
+所以它是硬门禁。
+
+## 3. 运行时验证
+
+`host:strict` 用 AddressSanitizer 和 UndefinedBehaviorSanitizer 重跑全部单元测试，
+`-fno-sanitize-recover=all`，任何越界、未定义行为都会让 CI 失败。它已经抓到过：
+
+- `nd_demand_t` 要求 8 字节对齐，而测试用的 fake 分配器只对齐到 4 字节；
+- `nd_ic_mbus_client_set` 的内层 `channel` 遮蔽外层变量；
+- `nd_ic_association` 的 `generate_certificate_request` 把未初始化的栈缓冲当公钥；
+- `infra/kernel/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
+
+## 4. 有界穷举与性质测试
+
+对状态空间小、输入长度有界的纯函数，用穷举代替抽样。当前覆盖：
+
+- `tests/unit/test_axdr.c`
+  - 所有 65536 个两字节输入：`nd_axdr_skip_value` 和 `nd_axdr_get_length`
+    不越界，`pos <= len`。
+  - 超过 16 层的嵌套数组被拒绝（防栈递归）。
+  - 0x83 三字节长度超过 `UINT16_MAX` 时拒绝，不静默截断。
+- `tests/unit/test_calendar.c`
+  - 2000-2099 的每一天：`total_day` 单调递增且 `from_total_day` 往返一致。
+  - 记录两位年份公式在 2100 年回绕的既有约束。
+- `targets/idis_ip_meter/tests/unit/test_idis_registry.c`
+  - 有效 blob 的每个字节位置取遍 0..255，除原值外全部被校验和/格式检查拒绝。
+
+### 加一个有界穷举测试
+
+- 输入空间要能算清上界，写进测试名或注释。
+- 循环里只断言不变量，不要依赖随机数。
+- 在 `host:strict` 下跑，让 sanitizer 兜住越界。
+
+## 5. 当前边界
+
+- 所有验证是 host GCC + Cortex-M0 交叉编译 + 链接检查；没有 IAR 实编译、
+  真机、HIL 或现场抓包。
+- `host:analyzer` 和 `host:strict` 只覆盖主机可构建的库和单元测试；
+  `firmware_sim` 因固定段地址和 `-w` 不参与。
+- 穷举只证明声明的界内行为；界外的规格问题仍需要产品确认，例如厂商 double
+  精度、IDIS EEPROM 实际容量。

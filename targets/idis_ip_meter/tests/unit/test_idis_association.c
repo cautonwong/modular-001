@@ -1,5 +1,7 @@
 #include "unity.h"
 
+#include <string.h>
+
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
@@ -8,6 +10,8 @@
 
 static nd_idis_objects_t objects;
 static nd_dlms_datetime_t clock_now;
+static uint8_t certificate_public_key[64];
+static size_t certificate_public_len;
 
 static int fake_clock_read(void *ctx, nd_dlms_datetime_t *out)
 {
@@ -50,8 +54,11 @@ static int fake_certificate_request(void *ctx, const uint8_t *public_key,
                                     size_t *request_len)
 {
     (void)ctx;
-    (void)public_key;
-    (void)public_len;
+    certificate_public_len = public_len;
+    memcpy(certificate_public_key, public_key,
+           public_len < sizeof(certificate_public_key)
+               ? public_len
+               : sizeof(certificate_public_key));
     for (int index = 0; index < 32; index++) {
         request[index] = 0x22;
     }
@@ -116,6 +123,8 @@ static void test_key_pair_and_certificate_request(void)
     TEST_ASSERT_EQUAL_UINT8(ND_AXDR_OCTET_STRING, buffer[0]);
     TEST_ASSERT_EQUAL_UINT8(32, buffer[1]);
     TEST_ASSERT_EQUAL_UINT8(0x22, buffer[2]);
+    TEST_ASSERT_EQUAL_size_t(64, certificate_public_len);
+    TEST_ASSERT_EQUAL_UINT8(0x11, certificate_public_key[0]);
 }
 
 static void test_xdlms_context_info_shape(void)

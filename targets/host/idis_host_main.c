@@ -19,6 +19,7 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_registry.h"
 #include "tests/gen/obis_audit_table.h"
 #include "tests/gen/obis_audit_methods.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
@@ -44,7 +45,14 @@
 #define EEPROM_LIMITER 42496u
 #define EEPROM_IMAGE 43008u
 #define EEPROM_SETUP 45056u
-#define EEPROM_REGISTRY 55296u
+#define EEPROM_REGISTRY ND_IDIS_REGISTRY_EEPROM_OFFSET
+
+_Static_assert(ND_IDIS_REGISTRY_EEPROM_OFFSET
+                   + ND_IDIS_REGISTRY_HEADER_SIZE
+                   + ND_IDIS_REGISTRY_MAX * ND_IDIS_REGISTRY_ENTRY_SIZE
+                   + ND_IDIS_REGISTRY_TRAILER_SIZE
+               <= EEPROM_SIZE,
+               "registry must fit the simulated EEPROM");
 
 typedef struct {
     nd_dlms_datetime_t now;

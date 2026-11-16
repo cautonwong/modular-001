@@ -240,6 +240,13 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 ./ci.sh
 
 `ci.sh` 调用 `tools/ci_matrix.py`，按 target 发现并执行。
 
+host 验证分三层。`host:test` 用默认优化跑单元测试；`host:strict` 用
+`-Wall -Wextra -Werror -Wshadow -Wundef -Wstrict-prototypes
+-Wmissing-prototypes -Wvla` 加 AddressSanitizer/UndefinedBehaviorSanitizer
+重跑同一批测试；`host:analyzer` 用 GCC `-fanalyzer` 对生产库做路径敏感分析。
+任何一层失败都算 CI 失败。约束写法、穷举边界和已知盲区见
+`docs/guides/verification.md`。
+
 干净检出验证。它把 HEAD 导出到临时目录并在那里跑同一份 `ci.sh`，只依赖 git
 跟踪的文件。失败时保留目录，成功后可加 `--keep` 保留。
 
@@ -272,8 +279,8 @@ target 检查。
   mbase 访问、固件链接。
 - `idis_ip_meter` 和 `idis_ip_meter_freertos`。CMake ARM 构建、
   `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、100 KiB
-  预算断言）、7 个 Python 验收用例。
-- `host`。共享单元测试，当前 126 个。
+  预算断言）、11 个 Python 验收用例。
+- `host`。共享单元测试，当前 127 个，另跑 strict 和 analyzer 两层。
 - `msta`。没有 build descriptor，矩阵跳过。
 
 新 target 接入。放 `app/CMakeLists.txt`、`build/CMakeLists.txt` 或 IAR `.ewp`，矩阵会自动发现。

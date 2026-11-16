@@ -23,6 +23,15 @@
 #define ND_IDIS_REGISTRY_ENTRY_SIZE 8
 #define ND_IDIS_REGISTRY_HEADER_SIZE 8
 #define ND_IDIS_REGISTRY_TRAILER_SIZE 2
+#define ND_IDIS_REGISTRY_EEPROM_OFFSET 55296u
+
+_Static_assert(ND_IDIS_REGISTRY_MAX <= UINT16_MAX,
+               "registry count must fit the blob header");
+_Static_assert(ND_IDIS_REGISTRY_EEPROM_OFFSET + ND_IDIS_REGISTRY_HEADER_SIZE
+                   + ND_IDIS_REGISTRY_MAX * ND_IDIS_REGISTRY_ENTRY_SIZE
+                   + ND_IDIS_REGISTRY_TRAILER_SIZE
+               <= 0x10000u,
+               "registry must fit a 16-bit EEPROM address space");
 
 typedef struct {
     uint8_t class_id;

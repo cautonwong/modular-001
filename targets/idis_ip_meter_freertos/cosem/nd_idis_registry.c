@@ -4,6 +4,10 @@
 
 _Static_assert(sizeof(nd_idis_registry_entry_t) == ND_IDIS_REGISTRY_ENTRY_SIZE,
                "registry entry must match the blob entry size");
+_Static_assert(sizeof(nd_idis_registry_t)
+                   == sizeof(uint16_t)
+                          + ND_IDIS_REGISTRY_MAX * ND_IDIS_REGISTRY_ENTRY_SIZE,
+               "registry RAM image must stay compact");
 
 #define ND_IDIS_REGISTRY_FORMAT 1
 #define ND_IDIS_REGISTRY_CHUNK 32

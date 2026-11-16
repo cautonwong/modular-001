@@ -147,7 +147,7 @@ enum dlt698_command_e
     //SECURITY-APDU
     SECURITY_Request        = 16,
     SECURITY_Response       = 144,
-#if WIN32
+#if defined(WIN32)
     TEST_CASE_Request       = 255
 #endif
 };
@@ -193,7 +193,7 @@ enum unit_type_t
 };
 
 
-#if WIN32
+#if defined(WIN32)
 #define TEST_CASE_ID 0xFAFAFAFA
 #endif
 

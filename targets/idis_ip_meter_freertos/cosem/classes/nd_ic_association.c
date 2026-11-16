@@ -597,7 +597,10 @@ static int security_action(nd_security_state_t *state, uint8_t method_id,
         size_t public_len = sizeof(public_key);
         uint8_t request[128];
         size_t request_len = sizeof(request);
-        if (crypto == NULL || crypto->certificate_request == NULL
+        if (crypto == NULL || crypto->key_pair_generate == NULL
+            || crypto->certificate_request == NULL
+            || crypto->key_pair_generate(crypto->ctx, public_key,
+                                         &public_len) != 0
             || crypto->certificate_request(crypto->ctx, public_key,
                                            public_len, request,
                                            &request_len) != 0) {

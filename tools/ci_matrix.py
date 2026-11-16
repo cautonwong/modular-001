@@ -16,6 +16,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Second host build: warnings are errors and the sanitizers verify runtime
+# bounds and undefined behavior. firmware_sim is excluded because it maps a
+# custom section at a fixed address and builds vendor sources with -w.
+STRICT_FLAGS = (
+    "-Wall -Wextra -Werror -Wshadow -Wundef -Wstrict-prototypes "
+    "-Wmissing-prototypes -Wvla -fsanitize=address,undefined "
+    "-fno-sanitize-recover=all -fno-omit-frame-pointer"
+)
+
+# Path-sensitive interprocedural analysis over the production libraries only;
+# test fixtures are excluded because analyzer taint on fakes is noise.
+ANALYZER_FLAGS = "-Wall -Wextra -Werror -fanalyzer"
+ANALYZER_TARGETS = [
+    "blade_domain", "blade_components", "blade_idis_skeleton", "blade_infra",
+    "blade_target_stategrid", "blade_application", "blade_target_host",
+]
+
 
 class Matrix:
     def __init__(self, root: Path) -> None:
@@ -114,6 +131,26 @@ def main() -> int:
     matrix.run("host:build", ["cmake", "--build", str(host_build)])
     matrix.run("host:test", ["ctest", "--test-dir", str(host_build),
                              "--output-on-failure"])
+
+    strict_build = build_root / "ci-strict"
+    matrix.run("host:strict-configure", ["cmake", "-S", str(root / "tests"),
+                                         "-B", str(strict_build), "-G", "Ninja",
+                                         "-DCMAKE_BUILD_TYPE=Debug",
+                                         "-DBLADE_BUILD_SIM=OFF",
+                                         f"-DCMAKE_C_FLAGS={STRICT_FLAGS}",
+                                         "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"])
+    matrix.run("host:strict-build", ["cmake", "--build", str(strict_build)])
+    matrix.run("host:strict-test", ["ctest", "--test-dir", str(strict_build),
+                                    "--output-on-failure"])
+
+    analyzer_build = build_root / "ci-analyzer"
+    matrix.run("host:analyzer-configure", ["cmake", "-S", str(root / "tests"),
+                                           "-B", str(analyzer_build), "-G", "Ninja",
+                                           "-DCMAKE_BUILD_TYPE=Debug",
+                                           "-DBLADE_BUILD_SIM=OFF",
+                                           f"-DCMAKE_C_FLAGS={ANALYZER_FLAGS}"])
+    matrix.run("host:analyzer", ["cmake", "--build", str(analyzer_build),
+                                 "--target", *ANALYZER_TARGETS])
 
     print("== shared checks ==")
     for label, command in [

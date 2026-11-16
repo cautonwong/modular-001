@@ -164,6 +164,28 @@ static void test_object_list_encodes_loaded_registry(void)
     TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
 }
 
+static void test_every_single_byte_corruption_is_rejected(void)
+{
+    size_t length = make_blob(2);
+    uint8_t original[STORE_SIZE];
+    nd_idis_registry_t registry;
+
+    memcpy(original, store_data, length);
+    for (size_t pos = 0; pos < length; pos++) {
+        for (unsigned value = 0; value <= 0xFF; value++) {
+            if (value == original[pos]) {
+                continue;
+            }
+            memcpy(store_data, original, length);
+            store_data[pos] = (uint8_t)value;
+            TEST_ASSERT_EQUAL_INT(-1,
+                                  nd_idis_registry_load(&registry, &store, 0));
+        }
+    }
+    memcpy(store_data, original, length);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_registry_load(&registry, &store, 0));
+}
+
 void setUp(void)
 {
     memset(store_data, 0, sizeof(store_data));
@@ -181,5 +203,6 @@ int main(void)
     RUN_TEST(test_remove_deletes_matching_entry);
     RUN_TEST(test_blob_fits_the_documented_budget);
     RUN_TEST(test_object_list_encodes_loaded_registry);
+    RUN_TEST(test_every_single_byte_corruption_is_rejected);
     return UNITY_END();
 }
