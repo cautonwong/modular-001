@@ -99,7 +99,7 @@ void ndv_memcopy(void *unused, void *unused2, uint16_t unused3)
     (void)unused3;
 }
 
-int read_esam_info(struct instance_t *unused, uint8_t *unused2,
+int read_esam_info(void *unused, uint8_t *unused2,
                    uint8_t unused3)
 {
     (void)unused;
@@ -108,7 +108,7 @@ int read_esam_info(struct instance_t *unused, uint8_t *unused2,
     return 0;
 }
 
-int esam_consult_key(struct instance_t *unused, uint8_t unused2, uint8_t *unused3)
+int esam_consult_key(void *unused, uint8_t unused2, uint8_t *unused3)
 {
     (void)unused;
     (void)unused2;

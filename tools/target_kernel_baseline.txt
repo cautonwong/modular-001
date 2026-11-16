@@ -56,7 +56,7 @@ targets/stategrid_meter/app/driver_entry.c 27
 targets/stategrid_meter/app/driver_entry.h 9
 targets/stategrid_meter/app/esam_status_adapter.c 10
 targets/stategrid_meter/app/events/events_applications.h 12
-targets/stategrid_meter/app/events/gs_record.h 76
+targets/stategrid_meter/app/events/gs_record.h 74
 targets/stategrid_meter/app/events/legacy/gs_cover_event.c 9
 targets/stategrid_meter/app/events/legacy/gs_emu_err_event.c 6
 targets/stategrid_meter/app/events/legacy/gs_i_over_event.c 6
@@ -69,7 +69,7 @@ targets/stategrid_meter/app/events/legacy/gs_record.c 61
 targets/stategrid_meter/app/events/legacy/gs_relay_err_event.c 6
 targets/stategrid_meter/app/events/legacy/gs_rtc_err_event.c 13
 targets/stategrid_meter/app/fr_645_env_adapter.c 25
-targets/stategrid_meter/app/fr_698_env_adapter.c 13
+targets/stategrid_meter/app/fr_698_env_adapter.c 14
 targets/stategrid_meter/app/freeze/freeze_applications.h 9
 targets/stategrid_meter/app/freeze/legacy/gs_freeze.c 37
 targets/stategrid_meter/app/meter_base_adapter.c 5
@@ -100,9 +100,6 @@ targets/stategrid_meter/app/tariff/tariff_applications.h 7
 targets/stategrid_meter/app/tariff_lookup_eeprom.c 4
 targets/stategrid_meter/iar for arm/driver_test.c 1
 targets/stategrid_meter/persistence/meter_record.h 3
-targets/stategrid_meter/security/esam_pro.c 2
-targets/stategrid_meter/security/esam_pro.h 2
-targets/stategrid_meter/security/fr_698_esam.c 22
 targets/stategrid_meter/tests/unit/test_file_persistence.c 2
 targets/stategrid_meter/tools/app_resource_tool/resource_tool.c 67
 targets/stategrid_meter/tools/app_resource_tool/resource_tool.h 20
@@ -110,4 +107,3 @@ targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_get.c 14
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_log_output.c 42
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_log_output_flash.c 40
 targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_malloc.c 13
-targets/stategrid_meter/upgrade/upgrade.c 7

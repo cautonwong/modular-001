@@ -1,5 +1,5 @@
 #include "type_def.h"
-#include "nidavellir.h"
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #include "infra/boards/stategrid_single_phase/meter_status.h"
 #include "time_link.h"
 #include "fr_698_esam.h"
@@ -482,7 +482,7 @@ static const struct Func_esam_698_t Func_esam[] =
 };
 
 
-int esam_pro_handle(struct instance_t* instance, int fd, int request, void *param)
+int esam_pro_handle(void *instance, int fd, int request, void *param)
 {
     struct esam_698_data_t *para = (struct esam_698_data_t *)param;
     int ret = 0;

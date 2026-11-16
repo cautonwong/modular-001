@@ -454,7 +454,7 @@ extern struct connect_request_t get_default_connect_para(uint8_t channel);
 int dl698_report_list_read(uint16_t channel, uint8_t* buffer, uint16_t length);
 int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t length);
 extern int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
-extern uint8_t get_upreport_esam_rn_mac(struct instance_t* instance, uint8_t *apdu, uint8_t apdu_len , uint8_t *dst);
+extern uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint8_t apdu_len , uint8_t *dst);
 extern uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode);
 extern uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI);
 extern int read_record_data_form_698_protocol(struct instance_t* instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize);

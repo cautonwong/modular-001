@@ -25,12 +25,18 @@ void *get_pipeline_ctx(struct instance_t *instance, uint8_t pipeline_id);
 
 #ifndef n_assert
 #define n_assert(x) ((void)0)
+void *nd_instance_upgrade_info(void *instance);
+
 #endif
 #ifndef log_info
 #define log_info(...) ((void)0)
+void *nd_instance_upgrade_info(void *instance);
+
 #endif
 #ifndef log_hex
 #define log_hex(...) ((void)0)
+void *nd_instance_upgrade_info(void *instance);
+
 #endif
 
 int update_plc_baut_tick(void *instance,
@@ -54,5 +60,7 @@ void *nd_fr698_pipeline_ctx(const void *pipeline);
 uint32_t nd_fr698_pipeline_id(const void *pipeline);
 void *nd_fr698_pipeline_in_queue(const void *pipeline);
 void *nd_fr698_pipeline_out_queue(const void *pipeline);
+
+void *nd_instance_upgrade_info(void *instance);
 
 #endif

@@ -63,3 +63,8 @@ void *nd_fr698_pipeline_out_queue(const void *pipeline)
 
     return p != NULL ? p->out_queue : NULL;
 }
+
+void *nd_instance_upgrade_info(void *instance)
+{
+    return instance != NULL ? &((struct instance_t *)instance)->upgrade_info : 0;
+}
