@@ -118,7 +118,6 @@ targets/stategrid_meter/mapper_645/ctl_61_ft.c 5
 targets/stategrid_meter/mapper_645/ctl_other.c 22
 targets/stategrid_meter/mapper_645/upgrade_645_97.c 29
 targets/stategrid_meter/mapper_645/upgrade_645_97.h 6
-targets/stategrid_meter/mapper_698/factory_cfg.c 1
 targets/stategrid_meter/mapper_698/map_698_action/action_3_Event.c 1
 targets/stategrid_meter/mapper_698/map_698_get/get_3_Event.c 6
 targets/stategrid_meter/mapper_698/map_698_set/set_3_Event.c 2
