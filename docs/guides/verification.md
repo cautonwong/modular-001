@@ -9,8 +9,10 @@
   `-Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef
   -Wstrict-prototypes` 按 Cortex-M0 交叉编译。
 - `host:strict` 对共享主机代码再加 `-Wshadow -Wundef -Wstrict-prototypes
-  -Wvla`，测试夹具额外关闭只会误报的 `-Wmissing-prototypes`、
-  `-Wmissing-braces`、`-Wmissing-field-initializers`。
+  -Wvla -Wformat=2 -Wnull-dereference -Wduplicated-cond -Wlogical-op
+  -Wjump-misses-init`，测试夹具额外关闭只会误报的
+  `-Wmissing-prototypes`、`-Wmissing-braces`、
+  `-Wmissing-field-initializers`。
 - `tools/check-legacy.sh` 保留 `-w` 压厂商噪声，但用
   `-Werror=implicit-function-declaration` 把隐式声明变成错误，并编译
   `nd_dl645.c`、`nd_dl698.c`。
