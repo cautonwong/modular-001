@@ -72,7 +72,7 @@ targets/stategrid_meter/app/fr_645_env_adapter.c 25
 targets/stategrid_meter/app/fr_698_env_adapter.c 11
 targets/stategrid_meter/app/freeze/freeze_applications.h 9
 targets/stategrid_meter/app/freeze/legacy/gs_freeze.c 37
-targets/stategrid_meter/app/meter_base_adapter.c 41
+targets/stategrid_meter/app/meter_base_adapter.c 5
 targets/stategrid_meter/app/meter_status_adapter.c 19
 targets/stategrid_meter/app/metering/electrical_measurement.c 33
 targets/stategrid_meter/app/metering/legacy/demand.c 3
@@ -128,7 +128,7 @@ targets/stategrid_meter/mapper_698/map_698_action/action_f_Other.c 17
 targets/stategrid_meter/mapper_698/map_698_get/get_0_Energy.c 5
 targets/stategrid_meter/mapper_698/map_698_get/get_1_Demand.c 3
 targets/stategrid_meter/mapper_698/map_698_get/get_2_Variable.c 5
-targets/stategrid_meter/mapper_698/map_698_get/get_3_Event.c 23
+targets/stategrid_meter/mapper_698/map_698_get/get_3_Event.c 6
 targets/stategrid_meter/mapper_698/map_698_get/get_4_Parameter.c 9
 targets/stategrid_meter/mapper_698/map_698_get/get_5_Frozen.c 6
 targets/stategrid_meter/mapper_698/map_698_get/get_6_Collection.c 3
@@ -148,7 +148,7 @@ targets/stategrid_meter/mapper_698/map_698_set/set_5_Frozen.c 6
 targets/stategrid_meter/mapper_698/map_698_set/set_8_Control.c 5
 targets/stategrid_meter/mapper_698/map_698_set/set_f_Other.c 7
 targets/stategrid_meter/mapper_698/mapper_698.c 49
-targets/stategrid_meter/mapper_698/mapper_698.h 25
+targets/stategrid_meter/mapper_698/mapper_698.h 24
 targets/stategrid_meter/mapper_698/resource_map.h 18
 targets/stategrid_meter/persistence/meter_record.h 3
 targets/stategrid_meter/security/esam_pro.c 2

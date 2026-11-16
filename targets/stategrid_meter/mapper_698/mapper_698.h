@@ -11,7 +11,7 @@ int GET_1_Demand(struct instance_t *instance, uint32_t id, uint8_t *buf, void *c
 int GET_2_Variable(struct instance_t *instance, uint32_t id, uint8_t *buf,
                    uint8_t mode, void *ctx);
 int SET_2_Variable(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_3_Event(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_3_Event(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
