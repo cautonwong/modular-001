@@ -57,6 +57,9 @@
 - 目录结构表达边界。能用依赖图、include 方向、命名和清单检查强制的，不在本文
   重复。见 `docs/platform-layout.md`、`docs/guides/component-standard.md`、
   `docs/guides/port-binding.md`。
+- 产品构建的 domain 源列表从 `product.yaml` 经
+  `tools/product_manifest.py --cmake` 解析，CMake 不再 GLOB 目录。清单里没有的
+  组件不会进固件；加组件先改 `product.yaml`。
 - 不新增可变全局。端口和聚合通过构造注入。public 头必须独立可编译。
 
 ## 项目约束
