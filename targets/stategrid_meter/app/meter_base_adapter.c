@@ -208,3 +208,33 @@ void nd_mb_save_active_report_state(void *instance)
     nd_set_offset(instance, addr, (uint8_t *)&nd_mbase_active_report_CMDtype(mbase_cb),
                   len);
 }
+
+uint8_t *nd_mb_boardadjtime_ptr(void *instance)
+{
+    return &nd_mbase_boardadjtime(mb(instance));
+}
+
+uint8_t *nd_mb_flag_event_clear_ptr(void *instance)
+{
+    return &nd_mbase_flag_event_clear(mb(instance));
+}
+
+uint16_t *nd_mb_limit_t_max_ptr(void *instance)
+{
+    return &nd_mbase_Limit_T_Max(mb(instance));
+}
+
+uint16_t *nd_mb_limit_t_min_ptr(void *instance)
+{
+    return &nd_mbase_Limit_T_Min(mb(instance));
+}
+
+uint8_t *nd_mb_rtc_errs_status_ptr(void *instance)
+{
+    return &nd_mbase_RTCErrS_status(mb(instance));
+}
+
+uint16_t *nd_mb_trigger_insfreeze_delay_sec_ptr(void *instance)
+{
+    return &nd_mbase_trigger_insfreeze_delay_sec(mb(instance));
+}

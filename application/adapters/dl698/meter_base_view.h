@@ -107,4 +107,22 @@ uint16_t *nd_mb_backlight_tmr_ptr(void *instance);
 void nd_mb_save_report_2015_state(void *instance);
 void nd_mb_save_active_report_state(void *instance);
 
+uint8_t *nd_mb_boardadjtime_ptr(void *instance);
+#define nd_mb_boardadjtime(i) (*nd_mb_boardadjtime_ptr(i))
+
+uint8_t *nd_mb_flag_event_clear_ptr(void *instance);
+#define nd_mb_flag_event_clear(i) (*nd_mb_flag_event_clear_ptr(i))
+
+uint16_t *nd_mb_limit_t_max_ptr(void *instance);
+#define nd_mb_limit_t_max(i) (*nd_mb_limit_t_max_ptr(i))
+
+uint16_t *nd_mb_limit_t_min_ptr(void *instance);
+#define nd_mb_limit_t_min(i) (*nd_mb_limit_t_min_ptr(i))
+
+uint8_t *nd_mb_rtc_errs_status_ptr(void *instance);
+#define nd_mb_rtc_errs_status(i) (*nd_mb_rtc_errs_status_ptr(i))
+
+uint16_t *nd_mb_trigger_insfreeze_delay_sec_ptr(void *instance);
+#define nd_mb_trigger_insfreeze_delay_sec(i) (*nd_mb_trigger_insfreeze_delay_sec_ptr(i))
+
 #endif

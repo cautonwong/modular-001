@@ -16,9 +16,9 @@ int SET_3_Event(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ct
 int GET_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_2_Variable(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int ACTION_3_Event(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int ACTION_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int ACTION_5_Frozen(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+int ACTION_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_8_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *pctx);
 int ACTION_F_Other(struct instance_t *instance, uint32_t id, uint8_t *buf,
                    uint16_t buf_size, void *ctx);
