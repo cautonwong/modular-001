@@ -463,7 +463,7 @@ int CheckData400C(uint8_t *p,uint8_t index)
 
 
 // 时间设置后调用  (包含广播校时)
-int after_Time_set_hook(struct instance_t *instance)
+int after_Time_set_hook(void *instance)
 {
     
     record_rollback_after_set_time(instance, 0);

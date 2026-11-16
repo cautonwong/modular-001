@@ -23,7 +23,7 @@ int single_event_clear_judge(uint16_t oi)
 
 
 //记录事件清零列表
-int event_clear_omd_add(struct instance_t *instance, uint32_t omd, uint16_t chn)
+int event_clear_omd_add(void *instance, uint32_t omd, uint16_t chn)
 {
     uint8_t tempbuf[7];
 //    uint16_t id;

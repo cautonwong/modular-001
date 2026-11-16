@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-struct instance_t;
 
 int GET_0_Energy(void *instance, uint32_t id, uint8_t *buf,
                  uint8_t mode, void *ctx);
@@ -19,7 +18,7 @@ int ACTION_2_Variable(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int ACTION_8_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *pctx);
+int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t *buf, void *pctx);
 int ACTION_F_Other(void *instance, uint32_t id, uint8_t *buf,
                    uint16_t buf_size, void *ctx);
 int GET_5_Frozen(void *instance, uint32_t oad, uint8_t *buf, void *ctx);
@@ -31,6 +30,6 @@ int SET_8_Control(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_e_Monitor(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-uint8_t get_current_plc_baud(struct instance_t *instance);
+uint8_t get_current_plc_baud(void *instance);
 
 #endif

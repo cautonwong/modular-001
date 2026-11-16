@@ -405,10 +405,6 @@ uint32_t nd_mb_offset_lcd_poweron_all_dis_time(void)
     return nd_mbase_offset_lcd_poweron_all_dis_time();
 }
 
-uint32_t nd_mb_offset_tsa(void)
-{
-    return nd_mbase_offset_tsa();
-}
 
 uint32_t nd_mb_offset_baut_rs485(void)
 {
@@ -604,4 +600,124 @@ int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase, uint8_t fee,
                                  uint8_t type, uint8_t pn)
 {
     return Get_Active_Energy_TABC(mb(instance), phase, fee, type, pn);
+}
+
+uint32_t *nd_mb_cover_open_s_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_CoverOpenS_acc_time(mb(instance));
+}
+
+uint8_t *nd_mb_cover_open_s_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_CoverOpenS_duration_para(mb(instance));
+}
+
+uint32_t *nd_mb_emu_err_s_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_EmuErrS_acc_time(mb(instance));
+}
+
+uint8_t *nd_mb_emu_err_s_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_EmuErrS_duration_para(mb(instance));
+}
+
+uint32_t *nd_mb_over_current_as_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_OverCurrentAS_acc_time(mb(instance));
+}
+
+uint8_t *nd_mb_over_current_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_OverCurrent_duration_para(mb(instance));
+}
+
+uint32_t *nd_mb_power_abnormal_s_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_PowerAbnormalS_acc_time(mb(instance));
+}
+
+uint32_t *nd_mb_power_off_s_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_PowerOffS_acc_time(mb(instance));
+}
+
+uint8_t *nd_mb_power_off_s_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_PowerOffS_duration_para(mb(instance));
+}
+
+uint8_t *nd_mb_rtcerr_s_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_RTCErrS_duration_para(mb(instance));
+}
+
+uint8_t *nd_mb_safe_en_ptr(void *instance)
+{
+    return &nd_mbase_SafeEn(mb(instance));
+}
+
+uint32_t *nd_mb_switch_err_s_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_SwitchErrS_acc_time(mb(instance));
+}
+
+uint8_t *nd_mb_switch_err_s_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_SwitchErrS_duration_para(mb(instance));
+}
+
+uint32_t *nd_mb_zero_line_err_s_current_threshold_ptr(void *instance)
+{
+    return &nd_mbase_ZeroLineErrS_Current_threshold(mb(instance));
+}
+
+uint32_t *nd_mb_zero_line_err_s_acc_time_ptr(void *instance)
+{
+    return &nd_mbase_ZeroLineErrS_acc_time(mb(instance));
+}
+
+uint16_t *nd_mb_zero_line_err_s_rate_threshold_ptr(void *instance)
+{
+    return &nd_mbase_ZeroLineErrS_rate_threshold(mb(instance));
+}
+
+uint32_t *nd_mb_auth_timeout_645_ptr(void *instance)
+{
+    return &nd_mbase_auth_timeout_645(mb(instance));
+}
+
+uint32_t *nd_mb_meter_const_ptr(void *instance)
+{
+    return &nd_mbase_meter_const(mb(instance));
+}
+
+uint16_t *nd_mb_plc_baut_tick_ptr(void *instance)
+{
+    return &nd_mbase_plc_baut_tick(mb(instance));
+}
+
+uint8_t *nd_mb_rand8_645_ptr(void *instance)
+{
+    return nd_mbase_rand8_645(mb(instance));
+}
+
+uint8_t *nd_mb_report_mode_645_ptr(void *instance)
+{
+    return nd_mbase_report_mode_645(mb(instance));
+}
+
+uint32_t nd_mb_offset_persistent_section_start(void)
+{
+    return nd_mbase_offset_persistent_section_start();
+}
+
+uint32_t nd_mb_offset_sta(void)
+{
+    return nd_mbase_offset_sta();
+}
+
+uint32_t nd_mb_offset_tsa(void)
+{
+    return nd_mbase_offset_tsa();
 }

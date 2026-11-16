@@ -56,7 +56,7 @@ targets/stategrid_meter/app/driver_entry.c 27
 targets/stategrid_meter/app/driver_entry.h 9
 targets/stategrid_meter/app/esam_status_adapter.c 10
 targets/stategrid_meter/app/events/events_applications.h 12
-targets/stategrid_meter/app/events/gs_record.h 86
+targets/stategrid_meter/app/events/gs_record.h 76
 targets/stategrid_meter/app/events/legacy/gs_cover_event.c 9
 targets/stategrid_meter/app/events/legacy/gs_emu_err_event.c 6
 targets/stategrid_meter/app/events/legacy/gs_i_over_event.c 6
@@ -118,13 +118,6 @@ targets/stategrid_meter/mapper_645/ctl_61_ft.c 5
 targets/stategrid_meter/mapper_645/ctl_other.c 22
 targets/stategrid_meter/mapper_645/upgrade_645_97.c 29
 targets/stategrid_meter/mapper_645/upgrade_645_97.h 6
-targets/stategrid_meter/mapper_698/map_698_action/action_3_Event.c 1
-targets/stategrid_meter/mapper_698/map_698_get/get_3_Event.c 6
-targets/stategrid_meter/mapper_698/map_698_set/set_3_Event.c 2
-targets/stategrid_meter/mapper_698/map_698_set/set_4_Parameter.c 1
-targets/stategrid_meter/mapper_698/mapper_698.c 49
-targets/stategrid_meter/mapper_698/mapper_698.h 3
-targets/stategrid_meter/mapper_698/resource_map.h 17
 targets/stategrid_meter/persistence/meter_record.h 3
 targets/stategrid_meter/security/esam_pro.c 2
 targets/stategrid_meter/security/esam_pro.h 2

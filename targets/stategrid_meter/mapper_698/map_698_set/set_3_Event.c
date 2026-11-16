@@ -10,7 +10,7 @@
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 
 // 设置事件上报标识或上报方式   mode  0: 上报标识      1:上报方式 (无tag)
-int set_event_report_flag_mode(struct instance_t *instance, uint32_t oad, uint8_t value, uint8_t mode)
+int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode)
 {
     struct record_storage_id_info_t  record_id_info;
     int ret;
@@ -54,7 +54,7 @@ int set_event_report_flag_mode(struct instance_t *instance, uint32_t oad, uint8_
 
 
 // 698协议 设置事件上报标识或上报方式   mode  0: 上报标识      1:上报方式
-int fr_set_event_report_flag_mode(struct instance_t *instance, uint32_t oad, uint8_t* buf, uint8_t mode)
+int fr_set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t* buf, uint8_t mode)
 {
     uint8_t tempbuf[20] = { 0 };
     uint8_t* p = buf;

@@ -8,7 +8,6 @@
 
 struct tm;
 struct instance_t;
-struct pipeline_t;
 struct nd_dl698_msg;
 
 /* Legacy services the adapter consumes; implemented by kernel or target. */
@@ -34,12 +33,12 @@ void *get_pipeline_ctx(struct instance_t *instance, uint8_t pipeline_id);
 #define log_hex(...) ((void)0)
 #endif
 
-int update_plc_baut_tick(struct instance_t *instance,
-                         struct pipeline_t *pipeline,
+int update_plc_baut_tick(void *instance,
+                         void *pipeline,
                          struct nd_dl698_msg *mesg);
 void app_handle_mac_suspend(struct instance_t *instance, uint32_t oad);
-void fr_698_MeterWr_program_judge(struct instance_t *instance,
-                                  struct pipeline_t *pipeline,
+void fr_698_MeterWr_program_judge(void *instance,
+                                  void *pipeline,
                                   struct nd_dl698_msg *mesg);
 int16_t nd_size(struct instance_t *instance, uint8_t *buf, uint32_t id);
 

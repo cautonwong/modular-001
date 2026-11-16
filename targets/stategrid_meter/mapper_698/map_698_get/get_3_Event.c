@@ -8,7 +8,7 @@
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 
-//extern uint8_t read_event_report_flag_mode(struct instance_t *instance, uint32_t oad, uint8_t mode);
+//extern uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode);
 
 int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf,void *ctx)
 {
@@ -114,7 +114,7 @@ int get_3320_attr3(void *instance, uint32_t oad, uint8_t* buf,void *ctx)
 
 // 获取事件上报标识或上报方式   mode  0: 上报标识      1:上报方式
 //返回0xFF 未找到对象
-uint8_t read_event_report_flag_mode(struct instance_t *instance, uint32_t oad, uint8_t mode)
+uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode)
 {
     uint8_t tempbuf[2] = {0};
     struct record_storage_id_info_t  record_id_info;
@@ -149,7 +149,7 @@ uint8_t read_event_report_flag_mode(struct instance_t *instance, uint32_t oad, u
 
 
 // 698协议读取事件上报标识或上报方式   mode  0: 上报标识      1:上报方式
-int get_event_report_flag_mode(struct instance_t *instance, uint32_t oad, uint8_t* buf, uint8_t mode)
+int get_event_report_flag_mode(void *instance, uint32_t oad, uint8_t* buf, uint8_t mode)
 {
     uint8_t tempbuf[200] = {0};
     uint8_t* p = buf;
@@ -416,7 +416,7 @@ int get_max_record_number(void *instance, uint32_t oad, uint8_t* buf, uint8_t* d
     *dar = DAR_SUCCESS;
     return (p - buf);
 }
-int get_struct_event_para_t(struct instance_t *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
+int get_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
     struct event_para_pack_t para_pack;
     uint8_t* p;
@@ -1007,7 +1007,7 @@ int get_time_status_record_ic_24(void *instance, uint32_t oad, uint8_t* buf, uin
 }
 
 //检查 表计是否支持 该记录，不关心属性，索引等
-int check_record_item_support(struct instance_t *instance, uint32_t oad)
+int check_record_item_support(void *instance, uint32_t oad)
 {
     struct record_storage_id_info_t  record_id_info;
     int ret;
@@ -1021,7 +1021,7 @@ int check_record_item_support(struct instance_t *instance, uint32_t oad)
 }
 
 //检查 读取的记录型oad合法性  涉及oi,属性,索引等
-int check_record_table_oad__support(struct instance_t *instance, uint32_t oad)
+int check_record_table_oad__support(void *instance, uint32_t oad)
 {
     struct record_storage_id_info_t  record_id_info;
     int ret;
