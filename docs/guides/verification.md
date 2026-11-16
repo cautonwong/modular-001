@@ -49,6 +49,8 @@ cmake --build build/ci-analyzer --target \
 `-fno-sanitize-recover=all`，任何越界、未定义行为都会让 CI 失败。它已经抓到过：
 
 - `nd_demand_t` 要求 8 字节对齐，而测试用的 fake 分配器只对齐到 4 字节；
+- `nd_arena_init` 现在把基址对齐到 `ND_ALLOC_ALIGNMENT`，并覆盖错位基址耗尽
+  容量的边界；
 - `nd_ic_mbus_client_set` 的内层 `channel` 遮蔽外层变量；
 - `nd_ic_association` 的 `generate_certificate_request` 把未初始化的栈缓冲当公钥；
 - `infra/kernel/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
@@ -60,7 +62,7 @@ cmake --build build/ci-analyzer --target \
 - `tests/unit/test_axdr.c`
   - 所有 65536 个两字节输入：`nd_axdr_skip_value` 和 `nd_axdr_get_length`
     不越界，`pos <= len`。
-  - 超过 16 层的嵌套数组被拒绝（防栈递归）。
+  - 恰好 16 层嵌套通过，超过 16 层被拒绝（防栈递归）。
   - 0x83 三字节长度超过 `UINT16_MAX` 时拒绝，不静默截断。
 - `tests/unit/test_calendar.c`
   - 2000-2099 的每一天：`total_day` 单调递增且 `from_total_day` 往返一致。

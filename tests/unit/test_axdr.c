@@ -167,6 +167,23 @@ static void test_every_two_byte_input_is_bounded(void)
     }
 }
 
+static void test_skip_accepts_sixteen_nested_levels(void)
+{
+    uint8_t nested[2 * 16 + 1];
+    size_t index = 0;
+    nd_axdr_reader_t reader;
+
+    for (int level = 0; level < 16; level++) {
+        nested[index++] = ND_AXDR_ARRAY;
+        nested[index++] = 1;
+    }
+    nested[index++] = ND_AXDR_NULL;
+    nd_axdr_reader_init(&reader, nested, index);
+
+    TEST_ASSERT_EQUAL_INT(0, nd_axdr_skip_value(&reader));
+    TEST_ASSERT_EQUAL_size_t(0, nd_axdr_remaining(&reader));
+}
+
 static void test_skip_depth_is_bounded(void)
 {
     uint8_t nested[2 * 17 + 1];
@@ -195,6 +212,7 @@ int main(void)
     RUN_TEST(test_truncated_input_fails);
     RUN_TEST(test_writer_overflow);
     RUN_TEST(test_every_two_byte_input_is_bounded);
+    RUN_TEST(test_skip_accepts_sixteen_nested_levels);
     RUN_TEST(test_skip_depth_is_bounded);
     return UNITY_END();
 }
