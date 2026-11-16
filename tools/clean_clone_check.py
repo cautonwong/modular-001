@@ -3,11 +3,14 @@
 
 The working tree can contain untracked files that mask a missing tracked
 file. This exports the committed tree and runs the same CI entry point
-there, so the result depends only on what a fresh clone would get.
+there, so the result depends only on what a fresh clone would get. The
+FreeRTOS kernel is an explicit external checkout, so the working tree's
+path is forwarded when the environment does not name one.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import tempfile
@@ -40,7 +43,12 @@ def main() -> int:
     try:
         export_head(root, dest)
         print(f"[clean-clone] {dest}", flush=True)
-        result = subprocess.run(["bash", str(dest / "ci.sh")], cwd=dest)
+        env = os.environ.copy()
+        kernel = root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"
+        if "FREERTOS_KERNEL_DIR" not in env and kernel.exists():
+            env["FREERTOS_KERNEL_DIR"] = str(kernel.resolve())
+            print(f"[clean-clone] external FreeRTOS: {env['FREERTOS_KERNEL_DIR']}", flush=True)
+        result = subprocess.run(["bash", str(dest / "ci.sh")], cwd=dest, env=env)
         if result.returncode != 0:
             keep = True
             print(f"[clean-clone] FAILED ({result.returncode}), kept {dest}", flush=True)
