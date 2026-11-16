@@ -13,14 +13,14 @@ int GET_2_Variable(struct instance_t *instance, uint32_t id, uint8_t *buf,
 int SET_2_Variable(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_3_Event(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int SET_4_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int SET_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_2_Variable(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_8_Parameter(struct instance_t *instance, uint32_t id, uint8_t *buf, void *pctx);
-int ACTION_F_Other(struct instance_t *instance, uint32_t id, uint8_t *buf,
+int ACTION_F_Other(void *instance, uint32_t id, uint8_t *buf,
                    uint16_t buf_size, void *ctx);
 int GET_5_Frozen(void *instance, uint32_t oad, uint8_t *buf, void *ctx);
 int SET_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
@@ -30,7 +30,7 @@ int GET_8_Control(struct instance_t *instance, uint32_t id, uint8_t *buf, void *
 int SET_8_Control(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_e_Monitor(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_f_Other(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int SET_f_Other(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+int SET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 uint8_t get_current_plc_baud(struct instance_t *instance);
 
 #endif

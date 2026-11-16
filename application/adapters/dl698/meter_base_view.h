@@ -125,4 +125,120 @@ uint8_t *nd_mb_rtc_errs_status_ptr(void *instance);
 uint16_t *nd_mb_trigger_insfreeze_delay_sec_ptr(void *instance);
 #define nd_mb_trigger_insfreeze_delay_sec(i) (*nd_mb_trigger_insfreeze_delay_sec_ptr(i))
 
+uint8_t *nd_mb_fee_ptr(void *instance);
+#define nd_mb_fee(i) (*nd_mb_fee_ptr(i))
+
+uint8_t *nd_mb_active_energy_cal_word_ptr(void *instance);
+#define nd_mb_active_energy_cal_word(i) (*nd_mb_active_energy_cal_word_ptr(i))
+
+uint16_t *nd_mb_backlight_key_time_ptr(void *instance);
+#define nd_mb_backlight_key_time(i) (*nd_mb_backlight_key_time_ptr(i))
+
+uint8_t *nd_mb_energy_point_ptr(void *instance);
+#define nd_mb_energy_point(i) (*nd_mb_energy_point_ptr(i))
+
+uint8_t *nd_mb_lcd_12_mean_ptr(void *instance);
+#define nd_mb_lcd_12_mean(i) (*nd_mb_lcd_12_mean_ptr(i))
+
+uint16_t *nd_mb_lcd_checkdis_keep_sec_ptr(void *instance);
+#define nd_mb_lcd_checkdis_keep_sec(i) (*nd_mb_lcd_checkdis_keep_sec_ptr(i))
+
+uint16_t *nd_mb_lcd_nopower_key_keep_sec_ptr(void *instance);
+#define nd_mb_lcd_nopower_key_keep_sec(i) (*nd_mb_lcd_nopower_key_keep_sec_ptr(i))
+
+uint8_t *nd_mb_lcd_poweron_all_dis_time_ptr(void *instance);
+#define nd_mb_lcd_poweron_all_dis_time(i) (*nd_mb_lcd_poweron_all_dis_time_ptr(i))
+
+uint8_t *nd_mb_meter_no_ptr(void *instance);
+#define nd_mb_meter_no(i) (nd_mb_meter_no_ptr(i))
+
+uint8_t *nd_mb_power_point_ptr(void *instance);
+#define nd_mb_power_point(i) (*nd_mb_power_point_ptr(i))
+
+uint8_t *nd_mb_first_mbill_day_flag_ptr(void *instance);
+#define nd_mb_first_mbill_day_flag(i) (*nd_mb_first_mbill_day_flag_ptr(i))
+
+uint8_t *nd_mb_password_err_cnt_ptr(void *instance);
+#define nd_mb_password_err_cnt(i) (*nd_mb_password_err_cnt_ptr(i))
+
+uint8_t *nd_mb_cover_open_s_status_ptr(void *instance);
+#define nd_mb_cover_open_s_status(i) (*nd_mb_cover_open_s_status_ptr(i))
+
+uint8_t *nd_mb_lcd_autodis_list_maxnum_ptr(void *instance);
+#define nd_mb_lcd_autodis_list_maxnum(i) (*nd_mb_lcd_autodis_list_maxnum_ptr(i))
+
+uint16_t *nd_mb_lcd_keydis_keep_sec_ptr(void *instance);
+#define nd_mb_lcd_keydis_keep_sec(i) (*nd_mb_lcd_keydis_keep_sec_ptr(i))
+
+uint8_t *nd_mb_lcd_keydis_list_maxnum_ptr(void *instance);
+#define nd_mb_lcd_keydis_list_maxnum(i) (*nd_mb_lcd_keydis_list_maxnum_ptr(i))
+
+uint8_t *nd_mb_lcd_keydis_list_num_ptr(void *instance);
+#define nd_mb_lcd_keydis_list_num(i) (*nd_mb_lcd_keydis_list_num_ptr(i))
+
+uint16_t *nd_mb_auto_inv_ptr(void *instance);
+#define nd_mb_auto_inv(i) (*nd_mb_auto_inv_ptr(i))
+
+uint8_t *nd_mb_auto_ptr_ptr(void *instance);
+#define nd_mb_auto_ptr(i) (*nd_mb_auto_ptr_ptr(i))
+
+uint8_t *nd_mb_baut_plc_ptr(void *instance);
+#define nd_mb_baut_plc(i) (*nd_mb_baut_plc_ptr(i))
+
+uint8_t *nd_mb_baut_plc_neg_ptr(void *instance);
+#define nd_mb_baut_plc_neg(i) (*nd_mb_baut_plc_neg_ptr(i))
+
+uint8_t *nd_mb_baut_rs485_ptr(void *instance);
+#define nd_mb_baut_rs485(i) (*nd_mb_baut_rs485_ptr(i))
+
+uint8_t *nd_mb_key_ptr_ptr(void *instance);
+#define nd_mb_key_ptr(i) (*nd_mb_key_ptr_ptr(i))
+
+uint8_t *nd_mb_mul_port_mode_ptr(void *instance);
+#define nd_mb_mul_port_mode(i) (*nd_mb_mul_port_mode_ptr(i))
+
+uint16_t *nd_mb_page_id_ptr(void *instance);
+#define nd_mb_page_id(i) (*nd_mb_page_id_ptr(i))
+
+uint8_t *nd_mb_baud_chg_ptr(void *instance);
+#define nd_mb_baud_chg(i) (*nd_mb_baud_chg_ptr(i))
+
+uint8_t *nd_mb_esam_power_close_dly_ptr(void *instance);
+#define nd_mb_esam_power_close_dly(i) (*nd_mb_esam_power_close_dly_ptr(i))
+
+uint8_t *nd_mb_relay_ctl_mode_ptr(void *instance);
+#define nd_mb_relay_ctl_mode(i) (*nd_mb_relay_ctl_mode_ptr(i))
+
+uint32_t nd_mb_offset_limit_t_max(void);
+
+uint32_t nd_mb_offset_limit_t_min(void);
+
+uint32_t nd_mb_offset_active_energy_cal_word(void);
+
+uint32_t nd_mb_offset_lcd_autodis_list_num(void);
+
+uint32_t nd_mb_offset_lcd_poweron_all_dis_time(void);
+
+uint32_t nd_mb_offset_tsa(void);
+
+uint32_t nd_mb_offset_baut_rs485(void);
+
+uint32_t nd_mb_offset_factor_mode(void);
+
+uint32_t nd_mb_offset_lcd_autodis_keep_sec(void);
+
+uint32_t nd_mb_offset_lcd_keydis_keep_sec(void);
+
+uint32_t nd_mb_offset_lcd_keydis_list_num(void);
+
+uint32_t nd_mb_offset_baut_plc(void);
+
+uint32_t nd_mb_offset_meter_no(void);
+
+uint32_t nd_mb_offset_relay_ctl_mode(void);
+uint32_t nd_mb_offset_term_auth_timeout(void);
+
+#define ND_MB_FLAG_PORT_SEC 0
+#define ND_MB_FLAG_PORT_TOU_CUT 2
+
 #endif

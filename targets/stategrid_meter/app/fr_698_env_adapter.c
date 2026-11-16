@@ -11,6 +11,11 @@ uint8_t *nd_fr698_apdu_cache(struct instance_t *instance)
     return instance != NULL ? instance->apdu_cache : 0;
 }
 
+void *nd_fr698_pipeline(void *instance)
+{
+    return instance != NULL ? get_pipeline((struct instance_t *)instance, pid_meter_base) : 0;
+}
+
 uint8_t *nd_fr698_power_state(struct instance_t *instance)
 {
     return instance != NULL ? &instance->ac_power_statue : 0;

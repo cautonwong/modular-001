@@ -238,3 +238,218 @@ uint16_t *nd_mb_trigger_insfreeze_delay_sec_ptr(void *instance)
 {
     return &nd_mbase_trigger_insfreeze_delay_sec(mb(instance));
 }
+
+uint8_t *nd_mb_fee_ptr(void *instance)
+{
+    return &nd_mbase_Fee(mb(instance));
+}
+
+uint8_t *nd_mb_active_energy_cal_word_ptr(void *instance)
+{
+    return &nd_mbase_active_energy_cal_word(mb(instance));
+}
+
+uint16_t *nd_mb_backlight_key_time_ptr(void *instance)
+{
+    return &nd_mbase_backlight_key_time(mb(instance));
+}
+
+uint8_t *nd_mb_energy_point_ptr(void *instance)
+{
+    return &nd_mbase_energy_point(mb(instance));
+}
+
+uint8_t *nd_mb_lcd_12_mean_ptr(void *instance)
+{
+    return &nd_mbase_lcd_12_mean(mb(instance));
+}
+
+uint16_t *nd_mb_lcd_checkdis_keep_sec_ptr(void *instance)
+{
+    return &nd_mbase_lcd_checkdis_keep_sec(mb(instance));
+}
+
+uint16_t *nd_mb_lcd_nopower_key_keep_sec_ptr(void *instance)
+{
+    return &nd_mbase_lcd_nopower_key_keep_sec(mb(instance));
+}
+
+uint8_t *nd_mb_lcd_poweron_all_dis_time_ptr(void *instance)
+{
+    return &nd_mbase_lcd_poweron_all_dis_time(mb(instance));
+}
+
+uint8_t *nd_mb_meter_no_ptr(void *instance)
+{
+    return nd_mbase_meterNo(mb(instance));
+}
+
+uint8_t *nd_mb_power_point_ptr(void *instance)
+{
+    return &nd_mbase_power_point(mb(instance));
+}
+
+uint8_t *nd_mb_first_mbill_day_flag_ptr(void *instance)
+{
+    return &nd_mbase_first_MbillDay_flag(mb(instance));
+}
+
+uint8_t *nd_mb_password_err_cnt_ptr(void *instance)
+{
+    return &nd_mbase_password_err_cnt(mb(instance));
+}
+
+uint8_t *nd_mb_cover_open_s_status_ptr(void *instance)
+{
+    return &nd_mbase_CoverOpenS_status(mb(instance));
+}
+
+uint8_t *nd_mb_lcd_autodis_list_maxnum_ptr(void *instance)
+{
+    return &nd_mbase_lcd_autodis_list_maxnum(mb(instance));
+}
+
+uint16_t *nd_mb_lcd_keydis_keep_sec_ptr(void *instance)
+{
+    return &nd_mbase_lcd_keydis_keep_sec(mb(instance));
+}
+
+uint8_t *nd_mb_lcd_keydis_list_maxnum_ptr(void *instance)
+{
+    return &nd_mbase_lcd_keydis_list_maxnum(mb(instance));
+}
+
+uint8_t *nd_mb_lcd_keydis_list_num_ptr(void *instance)
+{
+    return &nd_mbase_lcd_keydis_list_num(mb(instance));
+}
+
+uint16_t *nd_mb_auto_inv_ptr(void *instance)
+{
+    return &nd_mbase_AutoInv(mb(instance));
+}
+
+uint8_t *nd_mb_auto_ptr_ptr(void *instance)
+{
+    return &nd_mbase_AutoPtr(mb(instance));
+}
+
+uint8_t *nd_mb_baut_plc_ptr(void *instance)
+{
+    return &nd_mbase_Baut_plc(mb(instance));
+}
+
+uint8_t *nd_mb_baut_plc_neg_ptr(void *instance)
+{
+    return &nd_mbase_Baut_plc_neg(mb(instance));
+}
+
+uint8_t *nd_mb_baut_rs485_ptr(void *instance)
+{
+    return &nd_mbase_Baut_rs485(mb(instance));
+}
+
+uint8_t *nd_mb_key_ptr_ptr(void *instance)
+{
+    return &nd_mbase_KeyPtr(mb(instance));
+}
+
+uint8_t *nd_mb_mul_port_mode_ptr(void *instance)
+{
+    return &nd_mbase_MulPortMode(mb(instance));
+}
+
+uint16_t *nd_mb_page_id_ptr(void *instance)
+{
+    return &nd_mbase_Page_ID(mb(instance));
+}
+
+uint8_t *nd_mb_baud_chg_ptr(void *instance)
+{
+    return &nd_mbase_baud_chg(mb(instance));
+}
+
+uint8_t *nd_mb_esam_power_close_dly_ptr(void *instance)
+{
+    return &nd_mbase_esam_power_close_dly(mb(instance));
+}
+
+uint8_t *nd_mb_relay_ctl_mode_ptr(void *instance)
+{
+    return &nd_mbase_relay_ctl_mode(mb(instance));
+}
+
+uint32_t nd_mb_offset_limit_t_max(void)
+{
+    return nd_mbase_offset_Limit_T_Max();
+}
+
+uint32_t nd_mb_offset_limit_t_min(void)
+{
+    return nd_mbase_offset_Limit_T_Min();
+}
+
+uint32_t nd_mb_offset_active_energy_cal_word(void)
+{
+    return nd_mbase_offset_active_energy_cal_word();
+}
+
+uint32_t nd_mb_offset_lcd_autodis_list_num(void)
+{
+    return nd_mbase_offset_lcd_autodis_list_num();
+}
+
+uint32_t nd_mb_offset_lcd_poweron_all_dis_time(void)
+{
+    return nd_mbase_offset_lcd_poweron_all_dis_time();
+}
+
+uint32_t nd_mb_offset_tsa(void)
+{
+    return nd_mbase_offset_tsa();
+}
+
+uint32_t nd_mb_offset_baut_rs485(void)
+{
+    return nd_mbase_offset_Baut_rs485();
+}
+
+uint32_t nd_mb_offset_factor_mode(void)
+{
+    return nd_mbase_offset_factor_mode();
+}
+
+uint32_t nd_mb_offset_lcd_autodis_keep_sec(void)
+{
+    return nd_mbase_offset_lcd_autodis_keep_sec();
+}
+
+uint32_t nd_mb_offset_lcd_keydis_keep_sec(void)
+{
+    return nd_mbase_offset_lcd_keydis_keep_sec();
+}
+
+uint32_t nd_mb_offset_lcd_keydis_list_num(void)
+{
+    return nd_mbase_offset_lcd_keydis_list_num();
+}
+
+uint32_t nd_mb_offset_baut_plc(void)
+{
+    return nd_mbase_offset_Baut_plc();
+}
+
+uint32_t nd_mb_offset_meter_no(void)
+{
+    return nd_mbase_offset_meterNo();
+}
+
+uint32_t nd_mb_offset_relay_ctl_mode(void)
+{
+    return nd_mbase_offset_relay_ctl_mode();
+}
+
+uint32_t nd_mb_offset_term_auth_timeout(void)
+{
+    return nd_mbase_offset_term_auth_timeout();
+}

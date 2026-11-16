@@ -45,6 +45,7 @@ int16_t nd_size(struct instance_t *instance, uint8_t *buf, uint32_t id);
 
 struct tm *nd_fr698_time(struct instance_t *instance);
 uint8_t *nd_fr698_apdu_cache(struct instance_t *instance);
+void *nd_fr698_pipeline(void *instance);
 uint8_t *nd_fr698_power_state(struct instance_t *instance);
 uint8_t *nd_fr698_reset_flag(struct instance_t *instance);
 uint32_t nd_fr698_ms(struct instance_t *instance);
