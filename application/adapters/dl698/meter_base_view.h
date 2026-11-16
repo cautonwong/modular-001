@@ -600,4 +600,7 @@ struct metering_energy_ledger *nd_mb_energy_ledger(void *instance);
 
 uint32_t nd_mb_offset_record_rollback_flag(void);
 
+uint8_t *nd_mb_frz_replenish_end_ptr(void *instance);
+#define nd_mb_frz_replenish_end(i) (*nd_mb_frz_replenish_end_ptr(i))
+
 #endif

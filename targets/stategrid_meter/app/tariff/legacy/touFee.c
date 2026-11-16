@@ -1,4 +1,5 @@
 
+#include "application/adapters/dl698/legacy_message.h"
 #include "nidavellir/include/kernel/message.h"
 #include "application/adapters/dl698/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
@@ -13,7 +14,6 @@
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
 //dependencies
     //1.user define
     //2.mesg[秒]
@@ -94,7 +94,7 @@ void FeeTable_Change(void *instance, void *pipeline)
     uint8_t Buf[50];
     uint8_t tmp[10] = {0}; 
     uint8_t payload[20] = {0};
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
 
 //	ptr = (unsigned char*)&mbase_cb->SeasonTable;
     Buf[0] = nd_fr698_time(instance)->tm_min; //min,hour,day,mon,year

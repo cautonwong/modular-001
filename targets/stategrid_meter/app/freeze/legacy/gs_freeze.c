@@ -1,5 +1,5 @@
-#include "nidavellir.h"
 #include <stdbool.h>
+#include "application/adapters/dl698/legacy_message.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "application/adapters/dl698/meter_base_view.h"
@@ -20,7 +20,6 @@
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "domain/freeze/storage.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
 
 static void freeze_stored_datetime(const uint8_t* p, nd_datetime_t* out)
@@ -246,30 +245,29 @@ int freez_size_sectors_init(void *instance, uint32_t oad)
 
 int instant_freeze_judge(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     nd_freeze_instant_t instant;
 
     uint16_t FlagID = InstantFreeze;
     uint8_t tmp[10] = {0};
     uint8_t payload[20] = {0};
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
 
 
-    if (ctrl_block->trigger_insfreeze_delay_sec == 0xFFFF)
+    if (nd_mb_trigger_insfreeze_delay_sec(instance) == 0xFFFF)
     {
         return -1;
     }
 
-    instant.remaining = ctrl_block->trigger_insfreeze_delay_sec;
+    instant.remaining = nd_mb_trigger_insfreeze_delay_sec(instance);
     instant.armed = 1;
 
     if (!nd_freeze_instant_step(&instant))
     {
-        ctrl_block->trigger_insfreeze_delay_sec = instant.remaining;
+        nd_mb_trigger_insfreeze_delay_sec(instance) = instant.remaining;
         return -1;
     }
 
-    ctrl_block->trigger_insfreeze_delay_sec = 0xFFFF;
+    nd_mb_trigger_insfreeze_delay_sec(instance) = 0xFFFF;
 
     mesg_tmp.id = FlagID;
     uint32_to_buf_msb(0x20210200, &payload[0]);
@@ -439,13 +437,13 @@ int minute_freeze_judge(void *instance, void *task, void *mesg)
     nd_datetime_t now;
     uint16_t PeriodID = MinuteFreeze_period;
     uint16_t FlagID = MinuteFreeze1;
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
 
     if (nd_fr698_time(instance)->tm_sec != 0)
     {
         return -1;
     }
-    memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
+    memset((uint8_t *)&mesg_tmp, 0, sizeof(nd_message_t));
 
     // 周期
     index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
@@ -476,7 +474,7 @@ int hour_freeze_judge(void *instance, void *task, void *mesg)
     nd_freeze_period_t freeze_period;
     uint16_t PeriodID = HourFreeze_period;
     uint16_t FlagID = HourFreeze;
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
 
 
 
@@ -484,7 +482,7 @@ int hour_freeze_judge(void *instance, void *task, void *mesg)
     {
         return -1;
     }
-    memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
+    memset((uint8_t *)&mesg_tmp, 0, sizeof(nd_message_t));
     // 周期
     index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
     nd_get_index(instance, index, &period[0], sizeof(period));
@@ -510,13 +508,13 @@ int day_freeze_judge(void *instance, void *task, void *mesg)
     nd_freeze_period_t freeze_period;
     uint16_t PeriodID = DayFreeze_period;
     uint16_t FlagID = DayFreeze;
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
 
     if ((nd_fr698_time(instance)->tm_sec != 0) || (nd_fr698_time(instance)->tm_min != 0) || (nd_fr698_time(instance)->tm_hour != 0))
     {
         return -1;
     }
-    memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
+    memset((uint8_t *)&mesg_tmp, 0, sizeof(nd_message_t));
 
     //读最近一次冻结时间 比较当前时间记录是否已存在   待添加
     //待添加
@@ -555,14 +553,14 @@ int month_freeze_judge(void *instance, void *task, void *mesg)
 {
     nd_datetime_t now;
     uint16_t FlagID = MonthFreeze;
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
 
     freeze_now_datetime(nd_fr698_time(instance), &now);
     if (!nd_freeze_month_due(&now))
     {
         return -1;
     }
-    memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
+    memset((uint8_t *)&mesg_tmp, 0, sizeof(nd_message_t));
 
     //读最近一次冻结时间 比较当前时间记录是否已存在   待添加
     //待添加
@@ -587,8 +585,6 @@ int month_freeze_judge(void *instance, void *task, void *mesg)
 //上电日冻结补冻结处理
 int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
-
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
     uint8_t tmp[10];
     struct tm pd_tm;
@@ -597,7 +593,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
     uint32_t s_index, tmp_u32;
     uint8_t payload[20] = {0};
     //uint8_t *p = payload;
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
     uint16_t    period;
     uint8_t count, i;
     int ret;
@@ -612,9 +608,9 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
         period = 1;
     }
 
-    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&ctrl_block->v_powerdown_tm), sizeof(ctrl_block->v_powerdown_tm));
+    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_v_powerdown_tm(instance)), sizeof(nd_mb_v_powerdown_tm(instance)));
 
-    if (false == rtc_tm_valid(&ctrl_block->v_powerdown_tm))    // 模拟停电时间无效          取上次停电时间
+    if (false == rtc_tm_valid(&nd_mb_v_powerdown_tm(instance)))    // 模拟停电时间无效          取上次停电时间
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
         ret = nd_get_index(instance, s_index, (uint8_t *)&tmp_u32, 4);
@@ -622,11 +618,11 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 
         if ((ret < 0) || (tmp_u32 == 0) || (false == rtc_tm_valid(&pd_tm)))   // 冻结停电时间无效  则使用电表停电时间
         {
-            if (false == rtc_tm_valid(&ctrl_block->powerdown_tm))   // 电表停电时间无效       退出
+            if (false == rtc_tm_valid(&nd_mb_powerdown_tm(instance)))   // 电表停电时间无效       退出
             {
                 return 0;
             }
-            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&ctrl_block->powerdown_tm), sizeof(ctrl_block->powerdown_tm));
+            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_powerdown_tm(instance)), sizeof(nd_mb_powerdown_tm(instance)));
         }
     }
 
@@ -677,7 +673,6 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 //  上电补结算冻结处理           上电调用 
 int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
     uint8_t tmp[10];
     struct tm pd_tm;
@@ -687,24 +682,24 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
     uint32_t s_index, tmp_u32;
     uint8_t payload[20] = {0};
     //uint8_t *p = payload;
-    struct message_t mesg_tmp;
+    nd_message_t mesg_tmp;
     uint8_t count, i;
     int ret = 0;
 
-    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&ctrl_block->v_powerdown_tm), sizeof(ctrl_block->v_powerdown_tm));
+    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_v_powerdown_tm(instance)), sizeof(nd_mb_v_powerdown_tm(instance)));
 
-    if (false == rtc_tm_valid(&ctrl_block->v_powerdown_tm))    // 模拟停电时间无效          取上次停电时间
+    if (false == rtc_tm_valid(&nd_mb_v_powerdown_tm(instance)))    // 模拟停电时间无效          取上次停电时间
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
         ret = nd_get_index(instance, s_index, (uint8_t *)&tmp_u32, 4);
         rtc_localtime(tmp_u32, &pd_tm);
         if ((ret < 0) || (tmp_u32 == 0)  || (false == rtc_tm_valid(&pd_tm)))   // 冻结停电时间无效  则使用电表停电时间
         {
-            if (false == rtc_tm_valid(&ctrl_block->powerdown_tm))   // 电表停电时间无效       退出
+            if (false == rtc_tm_valid(&nd_mb_powerdown_tm(instance)))   // 电表停电时间无效       退出
             {
                 return 0;
             }
-            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&ctrl_block->powerdown_tm), sizeof(ctrl_block->powerdown_tm));
+            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_powerdown_tm(instance)), sizeof(nd_mb_powerdown_tm(instance)));
         }
     }
 
@@ -734,7 +729,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 
         if (events[i].slot == 0)
         {
-            ctrl_block->first_MbillDay_flag = 0x5A;
+            nd_mb_first_mbill_day_flag(instance) = 0x5A;
         }
 
         // 刷新最近一次结算时间
@@ -769,7 +764,6 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 //结算冻结
 int bill_freeze_judge(void *instance, void *task, void *mesg)
 {
-        struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
         uint32_t s_index;
         nd_datetime_t now, last_bill;
         uint8_t tmp[20];
@@ -777,13 +771,13 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
         uint16_t LastBillTimeID = LastBillingTime;
         uint16_t FlagID = BillFreeze;
         uint8_t  i;
-        struct message_t mesg_tmp;
+        nd_message_t mesg_tmp;
 
         if ((nd_fr698_time(instance)->tm_sec != 0) || (nd_fr698_time(instance)->tm_min != 0))
         {
             return -1;
         }
-        memset((uint8_t *)&mesg_tmp, 0, sizeof(struct message_t));
+        memset((uint8_t *)&mesg_tmp, 0, sizeof(nd_message_t));
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillTimeID);
         nd_get_index(instance, s_index, &tmp[0], 6);
@@ -805,7 +799,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
 
         freeze_now_datetime(nd_fr698_time(instance), &now);
 
-        ctrl_block->first_MbillDay_flag = 0;
+        nd_mb_first_mbill_day_flag(instance) = 0;
         for (i = 0; i < 3; i++)
         {
             nd_freeze_bill_date_t bill;
@@ -821,7 +815,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
             //第二、第三结算日时需量需要清成FF
             if (i == 0x00)
             {
-                ctrl_block->first_MbillDay_flag = 0x5A;
+                nd_mb_first_mbill_day_flag(instance) = 0x5A;
             }
 
             //保存 结算时间
@@ -852,7 +846,6 @@ uint8_t test_freeze = 0;
 // 每秒调用
 int freeze_pro(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     
 #if RESET_INFO    
         //复位记录测试代码
@@ -887,7 +880,7 @@ int freeze_pro(void *instance, void *task, void *mesg)
 
 
 #if(UPGRADE_MODE == UPGRADE_MODE_LOCAL)
-        if (ctrl_block->frz_min_start_dlysec == 0)
+        if (nd_mb_frz_min_start_dlysec(instance) == 0)
 #endif
         {
             minute_freeze_judge(instance, task, mesg); //分钟冻结
@@ -929,10 +922,9 @@ int recover_minFreeze_sequence(void *instance)
 // 上电调用
 int freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t tmp_u32 = 0, s_index;
     
-    ctrl_block->trigger_insfreeze_delay_sec = 0xFFFF; 
+    nd_mb_trigger_insfreeze_delay_sec(instance) = 0xFFFF; 
     
     record_rollback_after_set_time(instance, 0x5A);
 
@@ -943,13 +935,13 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
 
     day_freeze_power_on_pro(instance, task, mesg);
     bill_freeze_power_on_pro(instance, task, mesg);
-    ctrl_block->frz_replenish_end = 0x5A; //完成补冻结
+    nd_mb_frz_replenish_end(instance) = 0x5A; //完成补冻结
     
     tmp_u32 = 0;
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 清冻结停电时间
     nd_set_index(instance, s_index, (uint8_t *)&tmp_u32, 4);
     
-    memset((uint8_t *)(&ctrl_block->v_powerdown_tm), 0 , sizeof(ctrl_block->v_powerdown_tm));
+    memset((uint8_t *)(&nd_mb_v_powerdown_tm(instance)), 0 , sizeof(nd_mb_v_powerdown_tm(instance)));
     return 1;
 }
 

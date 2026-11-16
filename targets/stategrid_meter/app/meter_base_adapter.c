@@ -1089,3 +1089,8 @@ uint32_t nd_mb_offset_record_rollback_flag(void)
 {
     return nd_mbase_offset_record_rollback_flag();
 }
+
+uint8_t *nd_mb_frz_replenish_end_ptr(void *instance)
+{
+    return &nd_mbase_frz_replenish_end(mb(instance));
+}

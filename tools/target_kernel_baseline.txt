@@ -66,10 +66,8 @@ targets/stategrid_meter/app/events/legacy/gs_relay_err_event.c 4
 targets/stategrid_meter/app/events/legacy/gs_rtc_err_event.c 7
 targets/stategrid_meter/app/fr_645_env_adapter.c 25
 targets/stategrid_meter/app/fr_698_env_adapter.c 14
-targets/stategrid_meter/app/freeze/legacy/gs_freeze.c 9
 targets/stategrid_meter/app/meter_base_adapter.c 5
 targets/stategrid_meter/app/meter_status_adapter.c 19
-targets/stategrid_meter/app/metering/electrical_measurement.c 3
 targets/stategrid_meter/app/metering/legacy/demand.c 3
 targets/stategrid_meter/app/metering/runstatus.c 5
 targets/stategrid_meter/app/metering/static_checksum.c 2
@@ -88,7 +86,6 @@ targets/stategrid_meter/app/rtos/time_link.c 1
 targets/stategrid_meter/app/stategrid_meter_entry.c 37
 targets/stategrid_meter/app/tariff/legacy/gs_month_bill.c 7
 targets/stategrid_meter/app/tariff/legacy/gs_step_bill.c 8
-targets/stategrid_meter/app/tariff/legacy/touFee.c 2
 targets/stategrid_meter/app/tariff/tariff_applications.h 2
 targets/stategrid_meter/app/tariff_lookup_eeprom.c 4
 targets/stategrid_meter/iar for arm/driver_test.c 1
