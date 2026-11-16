@@ -100,7 +100,8 @@ def firmware_elf(build: Path, target: str) -> Path:
 
 
 def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
-                          root: Path, build_root: Path) -> None:
+                          root: Path, build_root: Path, suffix: str = "",
+                          runner: Path | None = None) -> None:
     acceptance = target / "tests/acceptance"
     if not acceptance.is_dir():
         return
@@ -109,19 +110,22 @@ def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
     if pointer.is_file():
         cases = (acceptance / pointer.read_text(encoding="utf-8").strip()).resolve()
         if not cases.is_dir():
-            print(f"[{target.name}:accept] CASES points at missing {cases}")
-            matrix.failures.append(f"{target.name}:accept")
+            print(f"[{target.name}:accept{suffix}] CASES points at missing {cases}")
+            matrix.failures.append(f"{target.name}:accept{suffix}")
             return
+    workdir = build_root / "acceptance/work" / (target.name + suffix)
+    evidence = build_root / "acceptance/evidence" / (target.name + suffix)
+    runner_path = runner if runner is not None else host_build / "idis_host_runner"
     if any(cases.glob("test_*.py")):
-        matrix.run(f"{target.name}:accept",
+        matrix.run(f"{target.name}:accept{suffix}",
                    [sys.executable, str(root / "tests/acceptance/run.py"),
-                    "--runner", str(host_build / "idis_host_runner"),
+                    "--runner", str(runner_path),
                     "--cases", str(cases),
-                    "--workdir", str(build_root / "acceptance/work" / target.name),
-                    "--evidence-dir", str(build_root / "acceptance/evidence" / target.name)])
+                    "--workdir", str(workdir),
+                    "--evidence-dir", str(evidence)])
     for script in sorted(acceptance.glob("*.sh")):
-        matrix.run(f"{target.name}:accept:{script.stem}",
-                   ["bash", str(script), str(host_build / "idis_host_runner")])
+        matrix.run(f"{target.name}:accept{suffix}:{script.stem}",
+                   ["bash", str(script), str(runner_path)])
 
 
 def main() -> int:
@@ -167,10 +171,15 @@ def main() -> int:
                                             f"-DCMAKE_C_FLAGS={SIM_UBSAN_FLAGS}",
                                             "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=undefined"])
     matrix.run("host:sim-ubsan-build", ["cmake", "--build", str(sim_build),
-                                        "--target", "firmware_sim"])
+                                        "--target", "firmware_sim",
+                                        "idis_host_runner"])
     matrix.run("host:sim-ubsan-test", ["ctest", "--test-dir", str(sim_build),
                                        "-R", "firmware_sim|firmware_acceptance",
                                        "--output-on-failure"])
+    for name in ("idis_ip_meter", "idis_ip_meter_freertos"):
+        run_target_acceptance(matrix, root / "targets" / name, sim_build, root,
+                              build_root, suffix="-ubsan",
+                              runner=sim_build / "idis_host_runner")
 
     print("== shared checks ==")
     for label, command in [

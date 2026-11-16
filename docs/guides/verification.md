@@ -55,17 +55,19 @@ cmake --build build/ci-analyzer --target \
 - `nd_ic_association` 的 `generate_certificate_request` 把未初始化的栈缓冲当公钥；
 - `infra/kernel/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
 
-`host:sim-ubsan` 用 UBSan 重跑 `firmware_sim` 和整份 stategrid 验收矩阵。它关闭
-alignment 检查：host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述的是
-仿真器而不是目标。它暂不启用 ASan：645 用例依赖 host 栈/全局布局，ASan 下 3 个
-用例行为不同；ASan 仍覆盖 host 单元测试。它已经抓到：
+`host:sim-ubsan` 用 UBSan 重跑 `firmware_sim`、stategrid 验收矩阵，以及两个 IDIS
+验收套件（用同一个 UBSan 版 `idis_host_runner`）。它关闭 alignment 检查：host
+指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述的是仿真器而不是目标。它
+暂不启用 ASan：645 用例依赖 host 栈/全局布局，ASan 下 3 个用例行为不同；ASan
+仍覆盖 host 单元测试。它已经抓到：
 
 - `mapper_698.c` 把 `131 << 24` 当有符号 `int` 移位；
 - `nd_calendar_total_day` 和 `GetTotalDay` 用未校验的月份索引 13 项表；
 - `resource_tool.c` 按 160 字节请求读 128 字节栈缓冲；
 - 事件 OAD 列表、分钟冻结深度、备用时区表的初始数组短于参数块字段，
   `para_init` 越界读相邻 rodata；
-- `GET_f_Other` 解引用空的 698 上下文。
+- `GET_f_Other` 解引用空的 698 上下文；
+- `nd_idis_single_action_load` 接受持久化记录里超过 8 个时段的 `time_count`。
 
 ## 4. 有界穷举与性质测试
 
@@ -81,6 +83,8 @@ alignment 检查：host 指针是 8 字节，legacy 布局按 4 字节假设，�
   - 记录两位年份公式在 2100 年回绕的既有约束。
 - `targets/idis_ip_meter/tests/unit/test_idis_registry.c`
   - 有效 blob 的每个字节位置取遍 0..255，除原值外全部被校验和/格式检查拒绝。
+- `targets/idis_ip_meter/tests/unit/test_idis_single_action.c`
+  - 持久化记录的 `time_count` 取遍 0..8 通过，9..255 全部拒绝。
 
 ### 加一个有界穷举测试
 

@@ -244,7 +244,7 @@ host 验证分四层。`host:test` 用默认优化跑单元测试；`host:strict
 `-Wall -Wextra -Werror -Wshadow -Wundef -Wstrict-prototypes
 -Wmissing-prototypes -Wvla` 加 AddressSanitizer/UndefinedBehaviorSanitizer
 重跑同一批测试；`host:analyzer` 用 GCC `-fanalyzer` 对生产库做路径敏感分析；
-`host:sim-ubsan` 用 UBSan 跑整机仿真和 stategrid 验收矩阵。
+`host:sim-ubsan` 用 UBSan 跑整机仿真、stategrid 验收矩阵和两个 IDIS 验收套件。
 任何一层失败都算 CI 失败。约束写法、穷举边界和已知盲区见
 `docs/guides/verification.md`。
 
