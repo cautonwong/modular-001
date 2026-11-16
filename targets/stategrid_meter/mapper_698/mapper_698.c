@@ -170,45 +170,45 @@ const  parameter_item_t  parameter_item[] =
 
     
     //事件关联对象
-    { OverCurrentAS_oad             , 0x01,  61, init_OverCurrentAS_oad   }, //oad列表 1+ 4*15     默认8个   电能表A相过流事件
-    { PowerOffS_oad                 , 0x01,  61, init_PowerOffS_oad       }, //oad列表 1+ 4*15     默认8个   电能表掉电事件            
-    { MeterWrS_oad                  , 0x01,  61, init_MeterWrS_oad        }, //oad列表 1+ 4*15     默认8个   电能表编程事件            
-    { MeterClrS_oad                 , 0x01,  61, init_MeterClrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表清零事件            
-    { EventClrS_oad                 , 0x01,  61, init_EventClrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表事件清零事件        
-    { SetTimeS_oad                  , 0x01,  61, init_SetTimeS_oad        }, //oad列表 1+ 4*15     默认8个   电能表校时事件            
-    { DayTabWrS_oad                 , 0x01,  61, init_DayTabWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表时段表编程事件      
-    { SeasonTabWrS_oad              , 0x01,  61, init_SeasonTabWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表时区表编程事件      
-    { WeekTabWrS_oad                , 0x01,  61, init_WeekTabWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表周休日编程事件      
-    { BillDayWrS_oad                , 0x01,  61, init_BillDayWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表结算日编程事件  
-    { CoverOpenS_oad                , 0x01,  61, init_CoverOpenS_oad      }, //oad列表 1+ 4*15     默认8个   电能表开盖事件            
-    { SwitchOffS_oad                , 0x01,  61, init_SwitchOffS_oad      }, //oad列表 1+ 4*15     默认8个   电能表跳闸事件            
-    { SwitchOnS_oad                 , 0x01,  61, init_SwitchOnS_oad       }, //oad列表 1+ 4*15     默认8个   电能表合闸事件            
-    { HolidayWrS_oad                , 0x01,  61, init_HolidayWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表节假日编程事件      
-    { ActCombWrS_oad                , 0x01,  61, init_ActCombWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表有功组合方式编程事件
-    { FeeTabWrS_oad                 , 0x01,  61, init_FeeTabWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表费率参数表编程事件  
-    { StepTabWrS_oad                , 0x01,  61, init_StepTabWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表阶梯表编程事件      
-    { SecretKeyWrS_oad              , 0x01,  61, init_SecretKeyWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表密钥更新事件 
-    { ErrPlugCardS_oad              , 0x01,  61, init_ErrPlugCardS_oad    }, //oad列表 1+ 4*15     默认8个   电能表异常插卡事件        
-    { RechargeS_oad                 , 0x01,  61, init_RechargeS_oad       }, //oad列表 1+ 4*15     默认8个   电能表购电记录            
-    { RefundS_oad                   , 0x01,  61, init_RefundS_oad         }, //oad列表 1+ 4*15     默认8个   电能表退费记录  
-    { SwitchErrS_oad                , 0x01,  61, init_SwitchErrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表负荷开关误动作事件  
-    { PowerAbnormalS_oad            , 0x01,  61, init_PowerAbnormalS_oad  }, //oad列表 1+ 4*15     默认8个   电能表电源异常事件 
-    { RTCErrS_oad                   , 0x01,  61, init_RTCErrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表时钟故障事件 
-    { EmuErrS_oad                   , 0x01,  61, init_EmuErrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表计量芯片故障事件
-    { BroadcastTimeS_oad            , 0x01,  61, init_BroadcastTimeS_oad  }, //oad列表 1+ 4*15     默认8个   广播校时事件 
-    { ZeroLineErrS_oad              , 0x01,  61, init_ZeroLineErrS_oad    }, //oad列表 1+ 4*15     默认8个   零线电流异常事件 
+    { OverCurrentAS_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_OverCurrentAS_oad   }, //oad列表 1+ 4*15     默认8个   电能表A相过流事件
+    { PowerOffS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad       }, //oad列表 1+ 4*15     默认8个   电能表掉电事件
+    { MeterWrS_oad                  , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad        }, //oad列表 1+ 4*15     默认8个   电能表编程事件
+    { MeterClrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterClrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表清零事件
+    { EventClrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_EventClrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表事件清零事件
+    { SetTimeS_oad                  , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SetTimeS_oad        }, //oad列表 1+ 4*15     默认8个   电能表校时事件
+    { DayTabWrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayTabWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表时段表编程事件
+    { SeasonTabWrS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SeasonTabWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表时区表编程事件
+    { WeekTabWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_WeekTabWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表周休日编程事件
+    { BillDayWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_BillDayWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表结算日编程事件
+    { CoverOpenS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_CoverOpenS_oad      }, //oad列表 1+ 4*15     默认8个   电能表开盖事件
+    { SwitchOffS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SwitchOffS_oad      }, //oad列表 1+ 4*15     默认8个   电能表跳闸事件
+    { SwitchOnS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SwitchOnS_oad       }, //oad列表 1+ 4*15     默认8个   电能表合闸事件
+    { HolidayWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_HolidayWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表节假日编程事件
+    { ActCombWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_ActCombWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表有功组合方式编程事件
+    { FeeTabWrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_FeeTabWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表费率参数表编程事件
+    { StepTabWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_StepTabWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表阶梯表编程事件
+    { SecretKeyWrS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SecretKeyWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表密钥更新事件
+    { ErrPlugCardS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_ErrPlugCardS_oad    }, //oad列表 1+ 4*15     默认8个   电能表异常插卡事件
+    { RechargeS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_RechargeS_oad       }, //oad列表 1+ 4*15     默认8个   电能表购电记录
+    { RefundS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_RefundS_oad         }, //oad列表 1+ 4*15     默认8个   电能表退费记录
+    { SwitchErrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SwitchErrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表负荷开关误动作事件
+    { PowerAbnormalS_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerAbnormalS_oad  }, //oad列表 1+ 4*15     默认8个   电能表电源异常事件
+    { RTCErrS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_RTCErrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表时钟故障事件
+    { EmuErrS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_EmuErrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表计量芯片故障事件
+    { BroadcastTimeS_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_BroadcastTimeS_oad  }, //oad列表 1+ 4*15     默认8个   广播校时事件
+    { ZeroLineErrS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_ZeroLineErrS_oad    }, //oad列表 1+ 4*15     默认8个   零线电流异常事件
     //冻结关联对象
-    { MinuteFreeze_oad              , 0x01,  61, init_MinuteFreeze_oad       }, //oad列表 1+ 4*15     默认7个
-    { HourFreeze_oad                , 0x01,  61, init_HourFreeze_oad         }, //oad列表 1+ 4*15     
-    { DayFreeze_oad                 , 0x01,  61, init_DayFreeze_oad          }, //oad列表 1+ 4*15     
-    { BillFreeze_oad                , 0x01,  61, init_BillFreeze_oad         }, //oad列表 1+ 4*15   
-    { MonthFreeze_oad               , 0x01,  61, init_MonthFreeze_oad        }, //oad列表 1+ 4*15     
-    { SeasonTabCutFreeze_oad        , 0x01,  61, init_SeasonTabCutFreeze_oad }, //oad列表 1+ 4*15   
-    { DayTabCutFreeze_oad           , 0x01,  61, init_DayTabCutFreeze_oad    }, //oad列表 1+ 4*15   
-    { FeePriceCutFreeze_oad         , 0x01,  61, init_FeePriceCutFreeze_oad  }, //oad列表 1+ 4*15   
-    { StepCutFreeze_oad             , 0x01,  61, init_StepCutFreeze_oad      }, //oad列表 1+ 4*15   
-    { StepBillFreeze_oad            , 0x01,  61, init_StepBillFreeze_oad     }, //oad列表 1+ 4*15   
-    { InstantFreeze_oad             , 0x01,  61, init_InstantFreeze_oad      }, //oad列表 1+ 4*15   
+    { MinuteFreeze_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MinuteFreeze_oad       }, //oad列表 1+ 4*15     默认7个
+    { HourFreeze_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_HourFreeze_oad         }, //oad列表 1+ 4*15
+    { DayFreeze_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayFreeze_oad          }, //oad列表 1+ 4*15
+    { BillFreeze_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_BillFreeze_oad         }, //oad列表 1+ 4*15
+    { MonthFreeze_oad               , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MonthFreeze_oad        }, //oad列表 1+ 4*15
+    { SeasonTabCutFreeze_oad        , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SeasonTabCutFreeze_oad }, //oad列表 1+ 4*15
+    { DayTabCutFreeze_oad           , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayTabCutFreeze_oad    }, //oad列表 1+ 4*15
+    { FeePriceCutFreeze_oad         , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_FeePriceCutFreeze_oad  }, //oad列表 1+ 4*15
+    { StepCutFreeze_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_StepCutFreeze_oad      }, //oad列表 1+ 4*15
+    { StepBillFreeze_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_StepBillFreeze_oad     }, //oad列表 1+ 4*15
+    { InstantFreeze_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_InstantFreeze_oad      }, //oad列表 1+ 4*15
     //上报标识
     { OverCurrentAS_RptFlag         , 0x01,   0x01,  init_Event_ReportFlag_1 },// 上报标识   电能表A相过流事件
     { PowerOffS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_3 },// 上报标识   电能表掉电事件            
@@ -329,7 +329,7 @@ const  parameter_item_t  parameter_item[] =
     { StepBillFreeze_period         , 0x01,  3, init_StepBillFreeze_period     }, //阶梯结算冻结冻结 周期   3 
     { InstantFreeze_period          , 0x01,  3, init_InstantFreeze_period      }, //瞬时冻结冻结 周期   3                                      
     //冻结深度                    
-    { MinuteFreeze_depth            , 0x01, 30, init_MinuteFreeze_depth       }, //分钟冻结 深度     2*15  
+    { MinuteFreeze_depth            , 0x01, ND_MINUTE_FREEZE_DEPTH_BYTES, init_MinuteFreeze_depth       }, //分钟冻结 深度     2*15
     { HourFreeze_depth              , 0x01,  2, init_HourFreeze_depth         }, //分钟冻结 深度     2   
     { DayFreeze_depth               , 0x01,  2, init_DayFreeze_depth          }, //分钟冻结 深度     2   
     { BillFreeze_depth              , 0x01,  2, init_BillFreeze_depth         }, //分钟冻结 深度     2   
@@ -346,7 +346,7 @@ const  parameter_item_t  parameter_item[] =
     { BeforSetT_Time                , 0x01,  7, 0 }, //校时前时间 秒 分 时 日 月 年(2字节)
     { AfterSetT_Time                , 0x01,  7, 0 }, //校时后时间 秒 分 时 日 月 年(2字节)
     { MeterWr_List                  , 0x01, 52, 0 }, //编程对象列表  array OAD    
-    { BeforSet_SeasonT              , 0x01,114, init_BeforSet_SeasonT }, //编程前备用套时区  array num 14*8  
+    { BeforSet_SeasonT              , 0x01, ND_BEFOR_SET_SEASON_T_BYTES, init_BeforSet_SeasonT }, //编程前备用套时区  array num 14*8
     { Set_DayTab_Oad                , 0x01,  5, 0 }, //编程时段表对象          
     { BeforSet_DayTab               , 0x01,114, 0 }, //编程前备用套时段表  array num 14*8  
     { BeforSet_WeekTab              , 0x01,  2, 0 }, //编程前周休日时段表号   
@@ -369,7 +369,7 @@ const  parameter_item_t  parameter_item[] =
     { ActReport_Info                , 0x01 ,     4    , 0                           }, // ----未使用 主动上报 停电下缓存信息  2 + 1 + 1   主动上报标志（2） + 3320上报次数（1）+2015上报次数（1）                                                                                      
     { MinFrez_Sectors               , 0x01 ,     18   , 0                           }, //分钟冻结各方案的扇区偏移 9*2     ram也存一份                                              
     { SecurityMode_En               , 0x01 ,     1    , init_SecurityMode_En        }, //安全模式参数使能0-dis   1-en
-    { SecurityMode_EXData           , 0x01 ,     101  , init_SecurityMode_EXData    }, //显式安全模式参数缓存                                               
+    { SecurityMode_EXData           , 0x01 ,     ND_SECURITY_MODE_EXDATA_BYTES  , init_SecurityMode_EXData    }, //显式安全模式参数缓存
     { AutoDisplayList               , 0x64 ,     2    , init_AutoDisplayList        }, //100屏*2字节
     { KeyDisplayList                , 0x64 ,     2    , init_KeyDisplayList         }, //100屏*2字节
 
@@ -421,11 +421,11 @@ const  parameter_item_t  parameter_item[] =
                                                 
     { Produced_Date                 , 0x01 ,     10   , init_Produced_Date          }, //生产日期
     { Subset_List                   , 0x01 ,     1    , init_Subset_List            }, //子设备列表(num+2*oi)
-    { Protocol_List                 , 0x01 ,   	 76   , init_Protocol_List          }, //协议列表
+    { Protocol_List                 , 0x01 ,   	 ND_PROTOCOL_LIST_BYTES   , init_Protocol_List          }, //协议列表
     { FollowReport_en               , 0x01 ,     1    , init_FollowReport_en        }, //允许跟随上报
     { ActiveReport_en               , 0x01 ,     1    , init_ActiveReport_en        }, //允许主动上报
     { Comm_Master_en                , 0x01 ,     1    , init_Comm_Master_en         }, //允许与主站通讯
-    { Report_channel                , 0x01 ,     13   , init_Report_channel         }, //上报通道
+    { Report_channel                , 0x01 ,     ND_REPORT_CHANNEL_BYTES   , init_Report_channel         }, //上报通道
                                                 
     { ImaxProtectValue              , 0x01 ,     4    , init_ImaxProtectValue       }, //继电器拉闸电流门限值
     { ImaxProtectTime               , 0x01 ,     2    , init_ImaxProtectTime        }, //超电流门限保护延时时间
@@ -1237,13 +1237,20 @@ int get_record_id_info(struct instance_t* instance, uint32_t oad, struct record_
     }
 
 
-    info->save_index = ((SaveDevice << 24) + (SaveBlock << 16) + SaveId);
-    info->capture_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + CaptureId);
-    info->sequence_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeqId);
+    info->save_index = ((uint32_t)SaveDevice << 24)
+                       + ((uint32_t)SaveBlock << 16) + (uint32_t)SaveId;
+    info->capture_index = ((uint32_t)RES_DEV_EEPROM << 24)
+                          + ((uint32_t)mbase_block_parameter << 16)
+                          + (uint32_t)CaptureId;
+    info->sequence_index = ((uint32_t)RES_DEV_EEPROM << 24)
+                           + ((uint32_t)mbase_block_parameter << 16)
+                           + (uint32_t)SeqId;
 
     if (PeriodId)
     {
-        info->period_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodId);
+        info->period_index = ((uint32_t)RES_DEV_EEPROM << 24)
+                             + ((uint32_t)mbase_block_parameter << 16)
+                             + (uint32_t)PeriodId;
     }
 
     if (DepthId)

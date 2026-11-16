@@ -33,6 +33,14 @@ ANALYZER_TARGETS = [
     "blade_target_stategrid", "blade_application", "blade_target_host",
 ]
 
+# The whole-firmware simulation under UBSan. Alignment checks are off because
+# host pointers are eight bytes while the legacy layout assumes four; those
+# findings describe the simulator, not the target. ASan is also off here:
+# the 645 scenarios depend on host stack/global layout, while the host unit
+# tests already run under ASan.
+SIM_UBSAN_FLAGS = ("-fsanitize=undefined -fno-sanitize=alignment "
+                   "-fno-sanitize-recover=all -fno-omit-frame-pointer")
+
 
 class Matrix:
     def __init__(self, root: Path) -> None:
@@ -151,6 +159,18 @@ def main() -> int:
                                            f"-DCMAKE_C_FLAGS={ANALYZER_FLAGS}"])
     matrix.run("host:analyzer", ["cmake", "--build", str(analyzer_build),
                                  "--target", *ANALYZER_TARGETS])
+
+    sim_build = build_root / "ci-sim-ubsan"
+    matrix.run("host:sim-ubsan-configure", ["cmake", "-S", str(root / "tests"),
+                                            "-B", str(sim_build), "-G", "Ninja",
+                                            "-DCMAKE_BUILD_TYPE=Debug",
+                                            f"-DCMAKE_C_FLAGS={SIM_UBSAN_FLAGS}",
+                                            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=undefined"])
+    matrix.run("host:sim-ubsan-build", ["cmake", "--build", str(sim_build),
+                                        "--target", "firmware_sim"])
+    matrix.run("host:sim-ubsan-test", ["ctest", "--test-dir", str(sim_build),
+                                       "-R", "firmware_sim|firmware_acceptance",
+                                       "--output-on-failure"])
 
     print("== shared checks ==")
     for label, command in [

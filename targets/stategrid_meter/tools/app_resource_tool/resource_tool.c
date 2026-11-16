@@ -37,10 +37,27 @@ int16_t verify_data(struct instance_t* instance, uint32_t addr, uint16_t offset,
     uint8_t s_buf[128];
 
     driver = dev->dev_driver_ops;
+    if (len < 2) {
+        return -1;
+    }
     if (len <= 128)  //小于128字节
     {
+        uint16_t copy = 0;
+
         res_conditions_true(0x00 > driver->dev_read(instance, dev, addr, len, s_buf), -1);
-        memcpy(buf, s_buf + offset, size);
+        if (offset < len && offset < sizeof(s_buf)) {
+            copy = (uint16_t)(sizeof(s_buf) - offset);
+            if (copy > len - offset) {
+                copy = (uint16_t)(len - offset);
+            }
+            if (copy > size) {
+                copy = size;
+            }
+            memcpy(buf, s_buf + offset, copy);
+        }
+        if (copy < size) {
+            memset(buf + copy, 0, (size_t)(size - copy));
+        }
         checksum += do_sum(s_buf, len - 0x02);
         rchecksum = ((uint16_t)s_buf[len - 0x02] << 8);
         rchecksum += s_buf[len - 0x01];
@@ -113,10 +130,21 @@ int16_t update_verify(struct instance_t* instance, uint32_t addr, uint16_t offse
     uint8_t s_buf[128];
 
     driver = dev->dev_driver_ops;
+    if (len < 2) {
+        return -1;
+    }
     if (len <= 128)  //小于128字节
     {
+        uint16_t copy = 0;
+
         res_conditions_true(0x00 > driver->dev_read(instance, dev,addr,len,s_buf), -1);
-        memcpy(s_buf + offset, buf, size);
+        if (offset < sizeof(s_buf)) {
+            copy = (uint16_t)(sizeof(s_buf) - offset);
+            if (copy > size) {
+                copy = size;
+            }
+            memcpy(s_buf + offset, buf, copy);
+        }
         checksum += do_sum(s_buf, len - 0x02);
         s_buf[len - 0x02] = (uint8_t)(checksum >> 8);
         s_buf[len - 0x01] = (uint8_t)checksum;

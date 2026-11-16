@@ -25,6 +25,7 @@ int nd_calendar_date_valid(const nd_datetime_t *datetime);
 
 int nd_calendar_time_valid(const nd_datetime_t *datetime);
 
+/* Returns 0 when month is outside 1..12; valid days start at 1. */
 uint32_t nd_calendar_total_day(uint8_t day, uint8_t month, uint16_t year);
 
 /* Inverse of nd_calendar_total_day; produces a date at 00:00:00. */

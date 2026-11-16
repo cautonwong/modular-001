@@ -55,6 +55,18 @@ cmake --build build/ci-analyzer --target \
 - `nd_ic_association` 的 `generate_certificate_request` 把未初始化的栈缓冲当公钥；
 - `infra/kernel/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
 
+`host:sim-ubsan` 用 UBSan 重跑 `firmware_sim` 和整份 stategrid 验收矩阵。它关闭
+alignment 检查：host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述的是
+仿真器而不是目标。它暂不启用 ASan：645 用例依赖 host 栈/全局布局，ASan 下 3 个
+用例行为不同；ASan 仍覆盖 host 单元测试。它已经抓到：
+
+- `mapper_698.c` 把 `131 << 24` 当有符号 `int` 移位；
+- `nd_calendar_total_day` 和 `GetTotalDay` 用未校验的月份索引 13 项表；
+- `resource_tool.c` 按 160 字节请求读 128 字节栈缓冲；
+- 事件 OAD 列表、分钟冻结深度、备用时区表的初始数组短于参数块字段，
+  `para_init` 越界读相邻 rodata；
+- `GET_f_Other` 解引用空的 698 上下文。
+
 ## 4. 有界穷举与性质测试
 
 对状态空间小、输入长度有界的纯函数，用穷举代替抽样。当前覆盖：
@@ -80,7 +92,8 @@ cmake --build build/ci-analyzer --target \
 
 - 所有验证是 host GCC + Cortex-M0 交叉编译 + 链接检查；没有 IAR 实编译、
   真机、HIL 或现场抓包。
-- `host:analyzer` 和 `host:strict` 只覆盖主机可构建的库和单元测试；
-  `firmware_sim` 因固定段地址和 `-w` 不参与。
+- `host:analyzer` 只覆盖生产库；`host:strict` 覆盖单元测试，不含
+  `firmware_sim`；整机仿真由 `host:sim-ubsan` 用 UBSan 覆盖，ASan 因 host
+  栈/全局布局差异不用于整机仿真。
 - 穷举只证明声明的界内行为；界外的规格问题仍需要产品确认，例如厂商 double
   精度、IDIS EEPROM 实际容量。

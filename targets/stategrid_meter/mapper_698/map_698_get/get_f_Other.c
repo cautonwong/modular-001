@@ -56,7 +56,7 @@ int GET_f_Other(struct instance_t* instance, uint32_t id, uint8_t* buf,  void *c
     index = (unsigned char)(id & 0x000000FF);
     attribute = (unsigned char)((id & 0x00001F00) >> 8);    //属性
     schem = get_OAD_Schem(id);
-    if (CA_TYPE_TER(p_ctx->CA)) 
+    if ((p_ctx != NULL) && CA_TYPE_TER(p_ctx->CA))
     {
         cilent_index = 1;
     }
