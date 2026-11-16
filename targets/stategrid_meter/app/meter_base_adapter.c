@@ -453,3 +453,83 @@ uint32_t nd_mb_offset_term_auth_timeout(void)
 {
     return nd_mbase_offset_term_auth_timeout();
 }
+
+uint32_t *nd_mb_i_prot_ptr(void *instance)
+{
+    return &nd_mbase_I_Prot(mb(instance));
+}
+
+uint16_t *nd_mb_prot_time_ptr(void *instance)
+{
+    return &nd_mbase_Prot_time(mb(instance));
+}
+
+uint32_t *nd_mb_alarmmin_ptr(void *instance)
+{
+    return &nd_mbase_alarmmin(mb(instance));
+}
+
+uint16_t *nd_mb_cmd_dostate_ptr(void *instance)
+{
+    return &nd_mbase_cmd_dostate(mb(instance));
+}
+
+uint16_t *nd_mb_cmd_errstate_ptr(void *instance)
+{
+    return &nd_mbase_cmd_errstate(mb(instance));
+}
+
+int32_t *nd_mb_current_l_ptr(void *instance)
+{
+    return &nd_mbase_current_l(mb(instance));
+}
+
+uint32_t *nd_mb_imaxmin_ptr(void *instance)
+{
+    return &nd_mbase_imaxmin(mb(instance));
+}
+
+uint32_t *nd_mb_limitmin_ptr(void *instance)
+{
+    return &nd_mbase_limitmin(mb(instance));
+}
+
+uint16_t *nd_mb_metertype_ptr(void *instance)
+{
+    return &nd_mbase_metertype(mb(instance));
+}
+
+uint8_t *nd_mb_relay_do_ptr(void *instance)
+{
+    return &nd_mbase_relay_do(mb(instance));
+}
+
+uint8_t *nd_mb_sta_ptr(void *instance)
+{
+    return &nd_mbase_sta(mb(instance));
+}
+
+uint32_t *nd_mb_over_current_threshold_ptr(void *instance)
+{
+    return &nd_mbase_OverCurrent_threshold(mb(instance));
+}
+
+uint8_t *nd_mb_zero_line_errs_duration_para_ptr(void *instance)
+{
+    return &nd_mbase_ZeroLineErrS_duration_para(mb(instance));
+}
+
+uint32_t nd_mb_offset_over_current_threshold(void)
+{
+    return nd_mbase_offset_OverCurrent_threshold();
+}
+
+uint32_t nd_mb_offset_zero_line_errs_duration_para(void)
+{
+    return nd_mbase_offset_ZeroLineErrS_duration_para();
+}
+
+uint32_t nd_mb_offset_report_2015mode(void)
+{
+    return nd_mbase_offset_report_2015mode();
+}

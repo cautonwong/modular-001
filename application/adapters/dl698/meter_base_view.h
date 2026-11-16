@@ -241,4 +241,49 @@ uint32_t nd_mb_offset_term_auth_timeout(void);
 #define ND_MB_FLAG_PORT_SEC 0
 #define ND_MB_FLAG_PORT_TOU_CUT 2
 
+uint32_t *nd_mb_i_prot_ptr(void *instance);
+#define nd_mb_i_prot(i) (*nd_mb_i_prot_ptr(i))
+
+uint16_t *nd_mb_prot_time_ptr(void *instance);
+#define nd_mb_prot_time(i) (*nd_mb_prot_time_ptr(i))
+
+uint32_t *nd_mb_alarmmin_ptr(void *instance);
+#define nd_mb_alarmmin(i) (*nd_mb_alarmmin_ptr(i))
+
+uint16_t *nd_mb_cmd_dostate_ptr(void *instance);
+#define nd_mb_cmd_dostate(i) (*nd_mb_cmd_dostate_ptr(i))
+
+uint16_t *nd_mb_cmd_errstate_ptr(void *instance);
+#define nd_mb_cmd_errstate(i) (*nd_mb_cmd_errstate_ptr(i))
+
+int32_t *nd_mb_current_l_ptr(void *instance);
+#define nd_mb_current_l(i) (*nd_mb_current_l_ptr(i))
+
+uint32_t *nd_mb_imaxmin_ptr(void *instance);
+#define nd_mb_imaxmin(i) (*nd_mb_imaxmin_ptr(i))
+
+uint32_t *nd_mb_limitmin_ptr(void *instance);
+#define nd_mb_limitmin(i) (*nd_mb_limitmin_ptr(i))
+
+uint16_t *nd_mb_metertype_ptr(void *instance);
+#define nd_mb_metertype(i) (*nd_mb_metertype_ptr(i))
+
+uint8_t *nd_mb_relay_do_ptr(void *instance);
+#define nd_mb_relay_do(i) (*nd_mb_relay_do_ptr(i))
+
+uint8_t *nd_mb_sta_ptr(void *instance);
+#define nd_mb_sta(i) (*nd_mb_sta_ptr(i))
+
+uint32_t *nd_mb_over_current_threshold_ptr(void *instance);
+#define nd_mb_over_current_threshold(i) (*nd_mb_over_current_threshold_ptr(i))
+
+uint8_t *nd_mb_zero_line_errs_duration_para_ptr(void *instance);
+#define nd_mb_zero_line_errs_duration_para(i) (*nd_mb_zero_line_errs_duration_para_ptr(i))
+
+uint32_t nd_mb_offset_over_current_threshold(void);
+
+uint32_t nd_mb_offset_zero_line_errs_duration_para(void);
+
+uint32_t nd_mb_offset_report_2015mode(void);
+
 #endif
