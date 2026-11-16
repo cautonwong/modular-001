@@ -11,6 +11,11 @@ struct context_645_t;
 #define     APDU_DATA_LEN              (MAX_READ_DATAFILED_LEN - 4)
 #define     APDU_PUSH_DATA_LEN         (MAX_READ_DATAFILED_LEN - 4 - 1)
 
+_Static_assert(MAX_READ_DATAFILED_LEN + 1 <= UINT8_MAX,
+               "645 read frame length must fit its one-byte field");
+_Static_assert(MAX_WRITE_DATAFILED_LEN <= UINT8_MAX,
+               "645 write frame length must fit its one-byte field");
+
 #define     FOLLOW_FRAM_FLAG               0x20
 #define     ERR_RESPONSE_FLAG              0x40
 

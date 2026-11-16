@@ -42,7 +42,7 @@ uint16_t fifoBuf_update_rd(struct fifo_t* buf, uint16_t len, uint8_t type)
         if(rd >= len)
             rd -= len;
         else
-            rd = buf_size - len - rd;
+            rd = buf_size - (len - rd);
     }
 
     buf->rd = rd;
@@ -734,7 +734,8 @@ uint16_t apdu_cache_getFree(struct fifo_t *buf)
     uint16_t buf_size = buf->buf_size;
     uint16_t rd = buf->rd;
     uint16_t wr = buf->wr;
-    uint16_t num_bytes = wr - rd;
+    uint16_t num_bytes = wr >= rd ? (uint16_t)(wr - rd)
+                                  : (uint16_t)((buf_size - rd) + wr);
 
     if(num_bytes >= (buf_size - 1))   
     {

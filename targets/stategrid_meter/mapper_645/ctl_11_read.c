@@ -96,7 +96,7 @@ signed char Comm_Read(struct instance_t* instance, uint8_t *p_rx, uint8_t *p_tx,
 {
     unsigned char IDH1=0, IDL0 = 0;
     int Err_Byte = 0;
-	unsigned long ID;
+	uint32_t ID;
     struct mbase_control_block_t* mbase_cb;
 	
 	mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);

@@ -85,7 +85,7 @@ static void fr645_fifo_update_rd(fr_645_fifo_t *fifo, uint16_t len,
     }
     else
     {
-        rd = (uint16_t)(fifo->buf_size - len - rd);
+        rd = (uint16_t)(fifo->buf_size - (len - rd));
     }
     fifo->rd = rd;
 }
