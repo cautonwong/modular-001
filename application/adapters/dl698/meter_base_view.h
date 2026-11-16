@@ -394,4 +394,38 @@ uint32_t nd_mb_offset_sta(void);
 
 uint32_t nd_mb_offset_tsa(void);
 
+uint16_t *nd_mb_ec_save_diff_ptr(void *instance);
+#define nd_mb_ec_save_diff(i) (*nd_mb_ec_save_diff_ptr(i))
+
+uint32_t *nd_mb_upgrade_check_flag_ptr(void *instance);
+#define nd_mb_upgrade_check_flag(i) (*nd_mb_upgrade_check_flag_ptr(i))
+
+uint32_t *nd_mb_upgrade_max_block_count_ptr(void *instance);
+#define nd_mb_upgrade_max_block_count(i) (*nd_mb_upgrade_max_block_count_ptr(i))
+
+uint32_t *nd_mb_blt_alarm_ptr(void *instance);
+#define nd_mb_blt_alarm(i) (*nd_mb_blt_alarm_ptr(i))
+
+uint32_t *nd_mb_frz_min_start_dlysec_ptr(void *instance);
+#define nd_mb_frz_min_start_dlysec(i) (*nd_mb_frz_min_start_dlysec_ptr(i))
+
+uint8_t *nd_mb_no_filt_ptr(void *instance);
+#define nd_mb_no_filt(i) (*nd_mb_no_filt_ptr(i))
+
+uint8_t *nd_mb_report_stat_645_ptr(void *instance);
+#define nd_mb_report_stat_645(i) (nd_mb_report_stat_645_ptr(i))
+
+uint8_t *nd_mb_report_stat_already_read645_ptr(void *instance);
+#define nd_mb_report_stat_already_read645(i) (*nd_mb_report_stat_already_read645_ptr(i))
+
+uint8_t *nd_mb_report_stat_read_cache645_ptr(void *instance);
+#define nd_mb_report_stat_read_cache645(i) (nd_mb_report_stat_read_cache645_ptr(i))
+
+struct tm;
+struct tm *nd_mb_v_powerdown_tm_ptr(void *instance);
+#define nd_mb_v_powerdown_tm(i) (*nd_mb_v_powerdown_tm_ptr(i))
+
+uint32_t nd_mb_offset_no_filt(void);
+uint32_t nd_mb_offset_report_mode_645(void);
+
 #endif

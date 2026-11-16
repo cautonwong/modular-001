@@ -1,6 +1,9 @@
 #ifndef __INCLUDE_UTILS_H__
 #define __INCLUDE_UTILS_H__
 
+#include <stdbool.h>
+#include <stddef.h>
+
 #define eleof(x)                    (sizeof(x) / sizeof(x[0]))
 #define MIN(a, b)  (((a) < (b)) ? (a) : (b))
 #define MAX(a, b)  (((a) > (b)) ? (a) : (b))

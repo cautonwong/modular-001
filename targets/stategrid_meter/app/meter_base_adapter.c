@@ -721,3 +721,63 @@ uint32_t nd_mb_offset_tsa(void)
 {
     return nd_mbase_offset_tsa();
 }
+
+uint16_t *nd_mb_ec_save_diff_ptr(void *instance)
+{
+    return &nd_mbase_EC_SaveDiff(mb(instance));
+}
+
+uint32_t *nd_mb_upgrade_check_flag_ptr(void *instance)
+{
+    return &nd_mbase_UpGrade_CheckFlag(mb(instance));
+}
+
+uint32_t *nd_mb_upgrade_max_block_count_ptr(void *instance)
+{
+    return &nd_mbase_UpGrade_max_block_count(mb(instance));
+}
+
+uint32_t *nd_mb_blt_alarm_ptr(void *instance)
+{
+    return &nd_mbase_blt_alarm(mb(instance));
+}
+
+uint32_t *nd_mb_frz_min_start_dlysec_ptr(void *instance)
+{
+    return &nd_mbase_frz_min_start_dlysec(mb(instance));
+}
+
+uint8_t *nd_mb_no_filt_ptr(void *instance)
+{
+    return &nd_mbase_no_filt(mb(instance));
+}
+
+uint8_t *nd_mb_report_stat_645_ptr(void *instance)
+{
+    return nd_mbase_report_stat_645(mb(instance));
+}
+
+uint8_t *nd_mb_report_stat_already_read645_ptr(void *instance)
+{
+    return &nd_mbase_report_stat_already_read645(mb(instance));
+}
+
+uint8_t *nd_mb_report_stat_read_cache645_ptr(void *instance)
+{
+    return nd_mbase_report_stat_read_cache645(mb(instance));
+}
+
+struct tm *nd_mb_v_powerdown_tm_ptr(void *instance)
+{
+    return &nd_mbase_v_powerdown_tm(mb(instance));
+}
+
+uint32_t nd_mb_offset_no_filt(void)
+{
+    return nd_mbase_offset_no_filt();
+}
+
+uint32_t nd_mb_offset_report_mode_645(void)
+{
+    return nd_mbase_offset_report_mode_645();
+}

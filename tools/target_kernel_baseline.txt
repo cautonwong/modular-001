@@ -96,25 +96,12 @@ targets/stategrid_meter/app/stategrid_meter_entry.c 37
 targets/stategrid_meter/app/tariff/legacy/gs_month_bill.c 7
 targets/stategrid_meter/app/tariff/legacy/gs_step_bill.c 8
 targets/stategrid_meter/app/tariff/legacy/touFee.c 19
-targets/stategrid_meter/app/tariff/tariff_applications.h 9
+targets/stategrid_meter/app/tariff/tariff_applications.h 7
 targets/stategrid_meter/app/tariff_lookup_eeprom.c 4
 targets/stategrid_meter/iar for arm/driver_test.c 1
 targets/stategrid_meter/mapper_645/645id_table.c 53
-targets/stategrid_meter/mapper_645/ctl_01_.c 5
-targets/stategrid_meter/mapper_645/ctl_03_SafeAuthen.c 19
-targets/stategrid_meter/mapper_645/ctl_03_SafeAuthen.h 1
-targets/stategrid_meter/mapper_645/ctl_04_.c 7
-targets/stategrid_meter/mapper_645/ctl_11_read.c 7
-targets/stategrid_meter/mapper_645/ctl_11_read00.c 5
-targets/stategrid_meter/mapper_645/ctl_11_read02.c 5
-targets/stategrid_meter/mapper_645/ctl_11_read03.c 1
-targets/stategrid_meter/mapper_645/ctl_11_read04.c 5
 targets/stategrid_meter/mapper_645/ctl_11_read05.c 37
 targets/stategrid_meter/mapper_645/ctl_11_record.h 2
-targets/stategrid_meter/mapper_645/ctl_14_check.c 3
-targets/stategrid_meter/mapper_645/ctl_14_write.c 15
-targets/stategrid_meter/mapper_645/ctl_1f_other.c 5
-targets/stategrid_meter/mapper_645/ctl_61_ft.c 5
 targets/stategrid_meter/mapper_645/ctl_other.c 22
 targets/stategrid_meter/mapper_645/upgrade_645_97.c 29
 targets/stategrid_meter/mapper_645/upgrade_645_97.h 6

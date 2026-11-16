@@ -12,6 +12,7 @@
 #define F_RemoteRelayOnAllow    0x20
 #define F_RemoteRelayOnDirect   0x40
 
+#define F_Password_En           0x0002
 #define F_Crad_En               0x0008
 #define F_RelayonAuto_En        0x0004
 #define F_ExternRelay_En        0x0020
