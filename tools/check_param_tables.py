@@ -21,7 +21,6 @@ from collections import Counter
 from pathlib import Path
 
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
-TABLE = re.compile(r"\bparameter_item\s*\[[^\]]*\]\s*=")
 ROW = re.compile(r"\{([^{}]*)\}")
 INT = re.compile(r"^(?:0[xX][0-9a-fA-F]+|\d+)$")
 HEX = re.compile(r"^[0-9a-fA-F]+$")
@@ -67,12 +66,14 @@ def resolve(name: str, values: dict[str, object], seen: tuple[str, ...] = ()) ->
 
 
 def parse_table(path: Path, values: dict[str, object],
-                macros: dict[str, object]) -> tuple[list[tuple], set[str]]:
+                macros: dict[str, object],
+                table_name: str = "parameter_item") -> tuple[list[tuple], set[str]]:
     """Return (index, index value, length, data) rows plus referenced symbols."""
     text = strip_comments(path.read_text(errors="replace"))
+    pattern = re.compile(r"\b" + re.escape(table_name) + r"\s*\[[^\]]*\]\s*=")
     rows: list[tuple] = []
     refs: set[str] = set()
-    for table in TABLE.finditer(text):
+    for table in pattern.finditer(text):
         start = text.find("{", table.end())
         depth = 0
         for pos in range(start, len(text)):
@@ -156,7 +157,8 @@ def special_ranges(values: dict[str, object], override: str | None) -> list[tupl
 
 
 def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
-               ranges: list[tuple[int, int]]) -> tuple[list[str], Counter, Counter]:
+               ranges: list[tuple[int, int]],
+               direct_all: bool = False) -> tuple[list[str], Counter, Counter]:
     violations: list[str] = []
     stats: Counter = Counter()
     skipped: Counter = Counter()
@@ -177,7 +179,7 @@ def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
             skipped["non-literal length"] += 1
             continue
         symbol = symbols.get(data)
-        if any(low <= index_value <= high for low, high in ranges):
+        if direct_all or any(low <= index_value <= high for low, high in ranges):
             stats["direct"] += 1
             if symbol is not None and length > symbol["size"]:
                 violations.append(
@@ -256,8 +258,16 @@ def main() -> int:
         return 1
 
     rows, refs = parse_table(source, values, macros)
+    rows1, refs1 = parse_table(source, values, macros, "parameter_item_1")
     paths = [Path(args.elf)] if args.elf else sorted(Path(args.objects).rglob("*.o"))
-    violations, stats, skipped = check_rows(rows, refs, build_symbols(paths), ranges)
+    symbols = build_symbols(paths)
+    violations, stats, skipped = check_rows(rows, refs, symbols, ranges)
+    extra, extra_stats, extra_skipped = check_rows(rows1, refs1, symbols, ranges,
+                                                   direct_all=True)
+    violations += extra
+    stats.update(extra_stats)
+    skipped.update(extra_skipped)
+    total_rows = len(rows) + len(rows1)
 
     for violation in violations:
         print(violation)
@@ -266,7 +276,7 @@ def main() -> int:
         print("no table rows were checked", file=sys.stderr)
         return 1
     reasons = ", ".join(f"{key}={value}" for key, value in sorted(skipped.items()) if value)
-    summary = (f"rows={len(rows)} checked={checked} direct={stats['direct']} "
+    summary = (f"rows={total_rows} checked={checked} direct={stats['direct']} "
                f"prefix={stats['prefix']} skipped={sum(skipped.values())}")
     print(summary + (f" ({reasons})" if reasons else ""))
     return 1 if violations else 0

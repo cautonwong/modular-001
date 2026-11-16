@@ -200,6 +200,11 @@ def main() -> int:
         run_target_acceptance(matrix, root / "targets" / name, sim_build, root,
                               build_root, suffix="-san",
                               runner=sim_build / "idis_host_runner")
+    matrix.run("host:sim-san-fuzz", [sys.executable,
+                                     str(root / "tools/fuzz_idis_eeprom.py"),
+                                     "--runner", str(sim_build / "idis_host_runner"),
+                                     "--workdir", str(build_root / "acceptance/fuzz-idis"),
+                                     "--stride", "512"])
 
     print("== shared checks ==")
     for label, command in [

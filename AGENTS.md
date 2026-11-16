@@ -76,7 +76,7 @@
 - [x] 参数表长度与数组大小。`tools/check_param_tables.py`。
 - [x] 转换告警棘轮。`tools/check_conversion.py` 和 `host:conversion`。
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
-  host runner）、stategrid 91 条验收、IDIS 各 11 条验收。
+  host runner）、stategrid 91 条验收、IDIS 各 11 条验收、EEPROM 损坏采样。
 - [ ] 并发与性能预算的自动阈值。当前只有 ROM/RAM 断言和验收，没有调度时序预算。
 - [ ] IAR 实编译和 HIL。环境不具备。
 
