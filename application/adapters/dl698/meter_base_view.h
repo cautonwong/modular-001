@@ -286,4 +286,44 @@ uint32_t nd_mb_offset_zero_line_errs_duration_para(void);
 
 uint32_t nd_mb_offset_report_2015mode(void);
 
+uint32_t *nd_mb_month_energy_ptr(void *instance);
+#define nd_mb_month_energy(i) (*nd_mb_month_energy_ptr(i))
+
+int32_t *nd_mb_active_avg_power_ptr(void *instance);
+#define nd_mb_active_avg_power(i) (*nd_mb_active_avg_power_ptr(i))
+
+int32_t *nd_mb_active_power_ptr(void *instance);
+#define nd_mb_active_power(i) (*nd_mb_active_power_ptr(i))
+
+uint32_t *nd_mb_apparent_power_ptr(void *instance);
+#define nd_mb_apparent_power(i) (*nd_mb_apparent_power_ptr(i))
+
+int32_t *nd_mb_current_n_ptr(void *instance);
+#define nd_mb_current_n(i) (*nd_mb_current_n_ptr(i))
+
+uint32_t *nd_mb_frequency_ptr(void *instance);
+#define nd_mb_frequency(i) (*nd_mb_frequency_ptr(i))
+
+int32_t *nd_mb_power_factor_ptr(void *instance);
+#define nd_mb_power_factor(i) (*nd_mb_power_factor_ptr(i))
+
+int32_t *nd_mb_temperature_ptr(void *instance);
+#define nd_mb_temperature(i) (*nd_mb_temperature_ptr(i))
+
+uint32_t *nd_mb_voltage_ac_ptr(void *instance);
+#define nd_mb_voltage_ac(i) (*nd_mb_voltage_ac_ptr(i))
+
+uint8_t *nd_mb_relay_true_sta_ptr(void *instance);
+#define nd_mb_relay_true_sta(i) (*nd_mb_relay_true_sta_ptr(i))
+
+uint16_t *nd_mb_run_state_ptr(void *instance);
+#define nd_mb_run_state(i) (nd_mb_run_state_ptr(i))
+
+uint8_t *nd_mb_handler_code_ptr(void *instance);
+#define nd_mb_handler_code(i) (nd_mb_handler_code_ptr(i))
+
+int64_t nd_mb_cal_active_energy(void *instance, uint8_t fee, uint8_t type);
+int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase, uint8_t fee,
+                                 uint8_t type, uint8_t pn);
+
 #endif

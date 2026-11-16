@@ -5,10 +5,10 @@
 
 struct instance_t;
 
-int GET_0_Energy(struct instance_t *instance, uint32_t id, uint8_t *buf,
+int GET_0_Energy(void *instance, uint32_t id, uint8_t *buf,
                  uint8_t mode, void *ctx);
 int GET_1_Demand(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_2_Variable(struct instance_t *instance, uint32_t id, uint8_t *buf,
+int GET_2_Variable(void *instance, uint32_t id, uint8_t *buf,
                    uint8_t mode, void *ctx);
 int SET_2_Variable(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
@@ -24,12 +24,12 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t *buf,
                    uint16_t buf_size, void *ctx);
 int GET_5_Frozen(void *instance, uint32_t oad, uint8_t *buf, void *ctx);
 int SET_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_6_Collection(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_6_Collection(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_7_Aggregate(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_8_Control(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_8_Control(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_e_Monitor(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_f_Other(struct instance_t *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_e_Monitor(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 uint8_t get_current_plc_baud(struct instance_t *instance);
 

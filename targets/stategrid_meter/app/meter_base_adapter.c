@@ -5,6 +5,7 @@
 #include "nidavellir.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "targets/stategrid_meter/app/metering/metering_applications.h"
 
 static struct mbase_control_block_t *mb(void *instance)
 {
@@ -532,4 +533,75 @@ uint32_t nd_mb_offset_zero_line_errs_duration_para(void)
 uint32_t nd_mb_offset_report_2015mode(void)
 {
     return nd_mbase_offset_report_2015mode();
+}
+
+uint32_t *nd_mb_month_energy_ptr(void *instance)
+{
+    return &nd_mbase_MonthEnegery(mb(instance));
+}
+
+int32_t *nd_mb_active_avg_power_ptr(void *instance)
+{
+    return &nd_mbase_active_avg_power(mb(instance));
+}
+
+int32_t *nd_mb_active_power_ptr(void *instance)
+{
+    return &nd_mbase_active_power(mb(instance));
+}
+
+uint32_t *nd_mb_apparent_power_ptr(void *instance)
+{
+    return &nd_mbase_apparent_power(mb(instance));
+}
+
+int32_t *nd_mb_current_n_ptr(void *instance)
+{
+    return &nd_mbase_current_n(mb(instance));
+}
+
+uint32_t *nd_mb_frequency_ptr(void *instance)
+{
+    return &nd_mbase_frequency(mb(instance));
+}
+
+int32_t *nd_mb_power_factor_ptr(void *instance)
+{
+    return &nd_mbase_power_factor(mb(instance));
+}
+
+int32_t *nd_mb_temperature_ptr(void *instance)
+{
+    return &nd_mbase_temperature(mb(instance));
+}
+
+uint32_t *nd_mb_voltage_ac_ptr(void *instance)
+{
+    return &nd_mbase_voltage_ac(mb(instance));
+}
+
+uint8_t *nd_mb_relay_true_sta_ptr(void *instance)
+{
+    return &nd_mbase_relay_true_sta(mb(instance));
+}
+
+uint16_t *nd_mb_run_state_ptr(void *instance)
+{
+    return nd_mbase_run_state(mb(instance));
+}
+
+uint8_t *nd_mb_handler_code_ptr(void *instance)
+{
+    return nd_mbase_handler_code(mb(instance));
+}
+
+int64_t nd_mb_cal_active_energy(void *instance, uint8_t fee, uint8_t type)
+{
+    return Get_Cal_Active_Energy_T(mb(instance), fee, type);
+}
+
+int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase, uint8_t fee,
+                                 uint8_t type, uint8_t pn)
+{
+    return Get_Active_Energy_TABC(mb(instance), phase, fee, type, pn);
 }
