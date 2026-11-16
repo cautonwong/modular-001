@@ -120,7 +120,6 @@ targets/stategrid_meter/mapper_645/upgrade_645_97.c 29
 targets/stategrid_meter/mapper_645/upgrade_645_97.h 6
 targets/stategrid_meter/mapper_698/factory_cfg.c 1
 targets/stategrid_meter/mapper_698/map_698_action/action_3_Event.c 1
-targets/stategrid_meter/mapper_698/map_698_action/action_4_Parameter.c 7
 targets/stategrid_meter/mapper_698/map_698_action/action_8_Control.c 8
 targets/stategrid_meter/mapper_698/map_698_action/action_f_Other.c 17
 targets/stategrid_meter/mapper_698/map_698_get/get_0_Energy.c 5
