@@ -282,7 +282,7 @@ uint32_t follow_report_3320List_Latest_oad_get(struct instance_t* instance, uint
 
 
 //模块上报引脚 EventOut处理    
-void EventOut_698_check(struct instance_t* instance)
+void EventOut_698_check(void *instance)
 {
 uint8_t rptmode, count;
     uint32_t mask;

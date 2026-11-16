@@ -27,15 +27,21 @@ void *get_pipeline_ctx(struct instance_t *instance, uint8_t pipeline_id);
 #define n_assert(x) ((void)0)
 void *nd_instance_upgrade_info(void *instance);
 
+uint32_t nd_mesg_id(const void *mesg);
+
 #endif
 #ifndef log_info
 #define log_info(...) ((void)0)
 void *nd_instance_upgrade_info(void *instance);
 
+uint32_t nd_mesg_id(const void *mesg);
+
 #endif
 #ifndef log_hex
 #define log_hex(...) ((void)0)
 void *nd_instance_upgrade_info(void *instance);
+
+uint32_t nd_mesg_id(const void *mesg);
 
 #endif
 
@@ -62,5 +68,7 @@ void *nd_fr698_pipeline_in_queue(const void *pipeline);
 void *nd_fr698_pipeline_out_queue(const void *pipeline);
 
 void *nd_instance_upgrade_info(void *instance);
+
+uint32_t nd_mesg_id(const void *mesg);
 
 #endif

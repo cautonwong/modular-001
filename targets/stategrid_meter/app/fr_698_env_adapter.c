@@ -68,3 +68,8 @@ void *nd_instance_upgrade_info(void *instance)
 {
     return instance != NULL ? &((struct instance_t *)instance)->upgrade_info : 0;
 }
+
+uint32_t nd_mesg_id(const void *mesg)
+{
+    return mesg != NULL ? ((const struct message_t *)mesg)->id : 0;
+}
