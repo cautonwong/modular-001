@@ -5,9 +5,9 @@
 ## 1. 问题
 
 `nd_idis_registry` 可以生成并加载 354 条对象。association 的 object_list 属性（class 15，
-attribute 2）按 COSEM 元素编码后约 9.9 KiB，而当前 APDU 发送缓冲是 4 KiB（host runner
-`targets/host/idis_host_main.c` 的 4096 B）。没有 block transfer 时，全量 object_list
-装不进一个响应，客户端只能看到截断或错误。
+attribute 2）按 COSEM 元素编码后约 9.9 KiB。当前可用的主机编码缓冲是 4 KiB
+（`targets/host/idis_host_main.c` 的 audit 路径），IDIS target 还没有定义传输层
+APDU 缓冲；没有 block transfer 时，全量 object_list 一次装不下。
 
 目标：只给 object_list 增加 GET block transfer，不引入通用块传输（GBT）、不改变 SET/ACTION。
 
