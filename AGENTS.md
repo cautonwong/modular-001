@@ -41,6 +41,10 @@
 核心流程没有 TLA+、Lean 或 CBMC 环境。用有界穷举和不变量检查代替，边界写在
 `docs/guides/verification.md`。关键算法优先加属性测试或小输入空间穷举。
 
+每个产品 target 必须有一个 `tests/acceptance` 验收入口。入口里的 case 数按矩阵，
+不限制为一条。共享用例用 `CASES` 指向同一份目录，不复制。缺入口或 `CASES`
+指向不存在的目录时 `ci_matrix.py` 直接失败。
+
 ## 架构约束
 
 - 依赖方向按层。`domain` 不依赖平台；`application` 依赖 `domain`；`components`

@@ -104,20 +104,28 @@ def firmware_elf(build: Path, target: str) -> Path:
     return build / name
 
 
+def acceptance_cases(target: Path) -> Path | None:
+    acceptance = target / "tests/acceptance"
+    if not acceptance.is_dir():
+        return None
+    cases = acceptance
+    pointer = acceptance / "CASES"
+    if pointer.is_file():
+        cases = (acceptance / pointer.read_text(encoding="utf-8").strip()).resolve()
+    return cases if cases.is_dir() else None
+
+
 def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
                           root: Path, build_root: Path, suffix: str = "",
                           runner: Path | None = None) -> None:
     acceptance = target / "tests/acceptance"
     if not acceptance.is_dir():
         return
-    cases = acceptance
-    pointer = acceptance / "CASES"
-    if pointer.is_file():
-        cases = (acceptance / pointer.read_text(encoding="utf-8").strip()).resolve()
-        if not cases.is_dir():
-            print(f"[{target.name}:accept{suffix}] CASES points at missing {cases}")
-            matrix.failures.append(f"{target.name}:accept{suffix}")
-            return
+    cases = acceptance_cases(target)
+    if cases is None:
+        print(f"[{target.name}:accept{suffix}] CASES points at a missing directory")
+        matrix.failures.append(f"{target.name}:accept{suffix}")
+        return
     workdir = build_root / "acceptance/work" / (target.name + suffix)
     evidence = build_root / "acceptance/evidence" / (target.name + suffix)
     runner_path = runner if runner is not None else host_build / "idis_host_runner"
@@ -230,6 +238,17 @@ def main() -> int:
         matrix.check(label, command)
 
     targets = sorted(path for path in (root / "targets").iterdir() if path.is_dir())
+    for target in targets:
+        if target_kind(target) in ("skip", "host"):
+            continue
+        acceptance = target / "tests/acceptance"
+        cases = acceptance_cases(target)
+        if cases is None:
+            print(f"[{target.name}:acceptance-entry] missing tests/acceptance")
+            matrix.failures.append(f"{target.name}:acceptance-entry")
+        elif not any(cases.glob("test_*.py")) and not any(acceptance.glob("*.sh")):
+            print(f"[{target.name}:acceptance-entry] no test cases")
+            matrix.failures.append(f"{target.name}:acceptance-entry")
     print("== target matrix ==")
     for target in targets:
         kind = target_kind(target)
