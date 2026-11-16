@@ -290,7 +290,6 @@ int instant_freeze_judge(void *instance, void *task, void *mesg)
 
 int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     uint32_t sequence = 0, s_index = 0;
     struct record_storage_id_info_t record_id_info; 
@@ -308,7 +307,7 @@ int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        sequence = nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq];
+        sequence = nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq];
     }
     else
     {
@@ -325,11 +324,11 @@ int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq] = sequence;
+        nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq] = sequence;
 
         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-        nd_mbase_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mbase_offset_persistent_section_start();
-        nd_set_offset(instance, s_index, (uint8_t*)&nd_mbase_minute_freeze_seq(mbase_cb)[SeqId - MinuteFreeze1_seq], 4);
+        nd_mb_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mb_offset_persistent_section_start();
+        nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq], 4);
     }
     else
     {
@@ -345,7 +344,6 @@ int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 //              其他- 回滚操作
 int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
 
     struct record_storage_id_info_t record_id_info; 
     uint8_t i, num = 0, buffer[10] = { 0xFF };
@@ -359,7 +357,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 
     if (finish_check == 0x5A)
     {
-        if (nd_mbase_record_rollback_flag(mbase_cb) != 0x5A)
+        if (nd_mb_record_rollback_flag(instance) != 0x5A)
         {
             return 1;
         }
@@ -390,11 +388,11 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
         // 非检查 情况下 保存回退标志 
         if (finish_check != 0x5A)
         {
-            nd_mbase_record_rollback_flag(mbase_cb) = 0x5A;
+            nd_mb_record_rollback_flag(instance) = 0x5A;
             
             addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            nd_mbase_offset_record_rollback_flag()) -  nd_mbase_offset_persistent_section_start();
-            nd_set_offset(instance, addr, (uint8_t*)&nd_mbase_record_rollback_flag(mbase_cb), sizeof(nd_mbase_record_rollback_flag(mbase_cb)));
+            nd_mb_offset_record_rollback_flag()) -  nd_mb_offset_persistent_section_start();
+            nd_set_offset(instance, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
         }
         
         num = 0;
@@ -423,11 +421,11 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
         if (i >= (sizeof(TabOAD) / sizeof(TabOAD[0])))
         {
             //清除回退标志
-            nd_mbase_record_rollback_flag(mbase_cb) = 0;
+            nd_mb_record_rollback_flag(instance) = 0;
             
             addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            nd_mbase_offset_record_rollback_flag()) -  nd_mbase_offset_persistent_section_start();
-            nd_set_offset(instance, addr, (uint8_t*)&nd_mbase_record_rollback_flag(mbase_cb), sizeof(nd_mbase_record_rollback_flag(mbase_cb)));
+            nd_mb_offset_record_rollback_flag()) -  nd_mb_offset_persistent_section_start();
+            nd_set_offset(instance, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
         }
     }
 
@@ -908,7 +906,6 @@ int freeze_pro(void *instance, void *task, void *mesg)
 
 int recover_minFreeze_sequence(void *instance)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t sequence = 0;
     uint32_t oad = 0x50020200;
     uint8_t buf[20] = {0};
@@ -923,8 +920,8 @@ int recover_minFreeze_sequence(void *instance)
         if(ret > 0)
         {
             sequence = buf_to_uint32_msb(buf + 1 + CIRCULAR_OFFSET_SEQUENCE);
-            nd_mbase_minute_freeze_seq(mbase_cb)[i] =
-                nd_freeze_sequence_recover(nd_mbase_minute_freeze_seq(mbase_cb)[i], sequence);
+            nd_mb_minute_freeze_seq(instance)[i] =
+                nd_freeze_sequence_recover(nd_mb_minute_freeze_seq(instance)[i], sequence);
         }
     }
     return 0;

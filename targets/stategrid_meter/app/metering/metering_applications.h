@@ -17,9 +17,9 @@ void Energy_Meter_PowerON(void *instance,
                           void *pipeline);
 void Energy_Meter_PowerOFF(void *instance,
                            void *pipeline);
-int64_t Get_Cal_Active_Energy_T(struct mbase_control_block_t *mbase_cb,
+int64_t Get_Cal_Active_Energy_T(void *instance,
                                 uint8_t FeeNo, uint8_t type);
-int64_t Get_Active_Energy_TABC(struct mbase_control_block_t *mbase_cb,
+int64_t Get_Active_Energy_TABC(void *instance,
                                uint8_t phase, uint8_t FeeNo, uint8_t type,
                                uint8_t pn);
 void Energy_clr(void *instance);

@@ -593,13 +593,13 @@ uint8_t *nd_mb_handler_code_ptr(void *instance)
 
 int64_t nd_mb_cal_active_energy(void *instance, uint8_t fee, uint8_t type)
 {
-    return Get_Cal_Active_Energy_T(mb(instance), fee, type);
+    return Get_Cal_Active_Energy_T(instance, fee, type);
 }
 
 int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase, uint8_t fee,
                                  uint8_t type, uint8_t pn)
 {
-    return Get_Active_Energy_TABC(mb(instance), phase, fee, type, pn);
+    return Get_Active_Energy_TABC(instance, phase, fee, type, pn);
 }
 
 uint32_t *nd_mb_cover_open_s_acc_time_ptr(void *instance)
@@ -973,4 +973,119 @@ uint8_t *nd_mb_power_dir_ptr(void *instance)
 uint8_t *nd_mb_rtcbat_under_v_state_ptr(void *instance)
 {
     return &nd_mbase_RtcBat_UnderV_state(mb(instance));
+}
+
+uint8_t *nd_mb_day_table_no_ptr(void *instance)
+{
+    return &nd_mbase_DayTableNo(mb(instance));
+}
+
+uint8_t *nd_mb_port_tou_cut_ptr(void *instance)
+{
+    return &nd_mbase_PortTouCut(mb(instance));
+}
+
+uint8_t *nd_mb_tou_bef_no_ptr(void *instance)
+{
+    return &nd_mbase_TouBefNo(mb(instance));
+}
+
+uint32_t *nd_mb_energy_chksum_ptr(void *instance)
+{
+    return &nd_mbase_Energy_chksum(mb(instance));
+}
+
+uint32_t *nd_mb_use_energy_chksum_ptr(void *instance)
+{
+    return &nd_mbase_UseEnergy_chksum(mb(instance));
+}
+
+uint16_t *nd_mb_ec_save_success_ptr(void *instance)
+{
+    return &nd_mbase_ec_save_success(mb(instance));
+}
+
+uint8_t *nd_mb_n_pluse_ptr(void *instance)
+{
+    return &nd_mbase_n_pluse(mb(instance));
+}
+
+uint8_t *nd_mb_p_pluse_ptr(void *instance)
+{
+    return &nd_mbase_p_pluse(mb(instance));
+}
+
+uint8_t *nd_mb_record_rollback_flag_ptr(void *instance)
+{
+    return &nd_mbase_record_rollback_flag(mb(instance));
+}
+
+uint8_t *nd_mb_emu_err_s_status_ptr(void *instance)
+{
+    return &nd_mbase_EmuErrS_status(mb(instance));
+}
+
+uint8_t *nd_mb_avg_cal_start_flag_ptr(void *instance)
+{
+    return &nd_mbase_avg_cal_start_flag(mb(instance));
+}
+
+uint32_t *nd_mb_curt_33_ptr(void *instance)
+{
+    return &nd_mbase_curt_33(mb(instance));
+}
+
+uint8_t *nd_mb_meter_start_cnt_ptr(void *instance)
+{
+    return &nd_mbase_meter_start_cnt(mb(instance));
+}
+
+uint32_t *nd_mb_power_33_ptr(void *instance)
+{
+    return &nd_mbase_power_33(mb(instance));
+}
+
+uint32_t *nd_mb_volt_120_ptr(void *instance)
+{
+    return &nd_mbase_volt_120(mb(instance));
+}
+
+uint32_t *nd_mb_volt_60_ptr(void *instance)
+{
+    return &nd_mbase_volt_60(mb(instance));
+}
+
+uint32_t *nd_mb_volt_78_ptr(void *instance)
+{
+    return &nd_mbase_volt_78(mb(instance));
+}
+
+uint32_t *nd_mb_active_n_ptr(void *instance)
+{
+    return nd_mbase_active_n(mb(instance));
+}
+
+uint16_t *nd_mb_active_n_dec_ptr(void *instance)
+{
+    return nd_mbase_active_n_dec(mb(instance));
+}
+
+uint32_t *nd_mb_active_p_ptr(void *instance)
+{
+    return nd_mbase_active_p(mb(instance));
+}
+
+uint16_t *nd_mb_active_p_dec_ptr(void *instance)
+{
+    return nd_mbase_active_p_dec(mb(instance));
+}
+
+struct metering_energy_ledger *nd_mb_energy_ledger(void *instance)
+{
+    return metering_energy_ledger_from_mbase(mb(instance));
+}
+
+uint32_t nd_mb_offset_record_rollback_flag(void)
+{
+    return nd_mbase_offset_record_rollback_flag();
 }

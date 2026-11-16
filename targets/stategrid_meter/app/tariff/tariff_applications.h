@@ -6,9 +6,9 @@
 struct instance_t;
 struct pipeline_t;
 
-void Rtc_Prossecc(struct instance_t *instance, struct pipeline_t *pipeline);
-void TouFeePro(struct instance_t *instance, struct pipeline_t *pipeline);
-void rtc_get_from_tm(struct instance_t *instance, uint8_t *p);
+void Rtc_Prossecc(void *instance, void *pipeline);
+void TouFeePro(void *instance, void *pipeline);
+void rtc_get_from_tm(void *instance, uint8_t *p);
 unsigned char SeasonTab_Format_Check(void *instance,
                                      unsigned char *Addr, unsigned char *Len);
 unsigned char TouTab_Format_Check(void *instance,

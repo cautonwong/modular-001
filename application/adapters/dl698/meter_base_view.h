@@ -532,4 +532,72 @@ uint8_t *nd_mb_power_dir_ptr(void *instance);
 uint8_t *nd_mb_rtcbat_under_v_state_ptr(void *instance);
 #define nd_mb_rtcbat_under_v_state(i) (*nd_mb_rtcbat_under_v_state_ptr(i))
 
+uint8_t *nd_mb_day_table_no_ptr(void *instance);
+#define nd_mb_day_table_no(i) (*nd_mb_day_table_no_ptr(i))
+
+uint8_t *nd_mb_port_tou_cut_ptr(void *instance);
+#define nd_mb_port_tou_cut(i) (*nd_mb_port_tou_cut_ptr(i))
+
+uint8_t *nd_mb_tou_bef_no_ptr(void *instance);
+#define nd_mb_tou_bef_no(i) (*nd_mb_tou_bef_no_ptr(i))
+
+uint32_t *nd_mb_energy_chksum_ptr(void *instance);
+#define nd_mb_energy_chksum(i) (*nd_mb_energy_chksum_ptr(i))
+
+uint32_t *nd_mb_use_energy_chksum_ptr(void *instance);
+#define nd_mb_use_energy_chksum(i) (*nd_mb_use_energy_chksum_ptr(i))
+
+uint16_t *nd_mb_ec_save_success_ptr(void *instance);
+#define nd_mb_ec_save_success(i) (*nd_mb_ec_save_success_ptr(i))
+
+uint8_t *nd_mb_n_pluse_ptr(void *instance);
+#define nd_mb_n_pluse(i) (*nd_mb_n_pluse_ptr(i))
+
+uint8_t *nd_mb_p_pluse_ptr(void *instance);
+#define nd_mb_p_pluse(i) (*nd_mb_p_pluse_ptr(i))
+
+uint8_t *nd_mb_record_rollback_flag_ptr(void *instance);
+#define nd_mb_record_rollback_flag(i) (*nd_mb_record_rollback_flag_ptr(i))
+
+uint8_t *nd_mb_emu_err_s_status_ptr(void *instance);
+#define nd_mb_emu_err_s_status(i) (*nd_mb_emu_err_s_status_ptr(i))
+
+uint8_t *nd_mb_avg_cal_start_flag_ptr(void *instance);
+#define nd_mb_avg_cal_start_flag(i) (*nd_mb_avg_cal_start_flag_ptr(i))
+
+uint32_t *nd_mb_curt_33_ptr(void *instance);
+#define nd_mb_curt_33(i) (*nd_mb_curt_33_ptr(i))
+
+uint8_t *nd_mb_meter_start_cnt_ptr(void *instance);
+#define nd_mb_meter_start_cnt(i) (*nd_mb_meter_start_cnt_ptr(i))
+
+uint32_t *nd_mb_power_33_ptr(void *instance);
+#define nd_mb_power_33(i) (*nd_mb_power_33_ptr(i))
+
+uint32_t *nd_mb_volt_120_ptr(void *instance);
+#define nd_mb_volt_120(i) (*nd_mb_volt_120_ptr(i))
+
+uint32_t *nd_mb_volt_60_ptr(void *instance);
+#define nd_mb_volt_60(i) (*nd_mb_volt_60_ptr(i))
+
+uint32_t *nd_mb_volt_78_ptr(void *instance);
+#define nd_mb_volt_78(i) (*nd_mb_volt_78_ptr(i))
+
+uint32_t *nd_mb_active_n_ptr(void *instance);
+#define nd_mb_active_n(i) (nd_mb_active_n_ptr(i))
+
+uint16_t *nd_mb_active_n_dec_ptr(void *instance);
+#define nd_mb_active_n_dec(i) (nd_mb_active_n_dec_ptr(i))
+
+uint32_t *nd_mb_active_p_ptr(void *instance);
+#define nd_mb_active_p(i) (nd_mb_active_p_ptr(i))
+
+uint16_t *nd_mb_active_p_dec_ptr(void *instance);
+#define nd_mb_active_p_dec(i) (nd_mb_active_p_dec_ptr(i))
+
+struct metering_energy_ledger;
+struct metering_energy_ledger *nd_mb_energy_ledger(void *instance);
+
+uint32_t nd_mb_offset_record_rollback_flag(void);
+
 #endif
