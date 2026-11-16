@@ -22,7 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # custom section at a fixed address and builds vendor sources with -w.
 STRICT_FLAGS = (
     "-Wall -Wextra -Werror -Wshadow -Wundef -Wstrict-prototypes "
-    "-Wmissing-prototypes -Wvla -fsanitize=address,undefined "
+    "-Wmissing-prototypes -Wvla -Wformat=2 -Wnull-dereference "
+    "-Wduplicated-cond -Wlogical-op -Wjump-misses-init "
+    "-fsanitize=address,undefined "
     "-fno-sanitize-recover=all -fno-omit-frame-pointer"
 )
 
