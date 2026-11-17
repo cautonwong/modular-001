@@ -41,15 +41,6 @@ void nd_sim_stage(const char *name);
 //#define     P_BACKLIGHT_OFF     GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT &=~0x10; //推挽输出低
 
 
-#if 1 
-
-int sync_data(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
-{
-    return sync_data_record(instance, pipeline, mesg);
-}
-
-#endif
-
 int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg)
 {
     stategrid_context_t *ctx = stategrid_context_from(instance);
@@ -123,24 +114,21 @@ int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline
 void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
 {
     stategrid_context_t *ctx = stategrid_context_from(instance);
-    struct message_t mesg;
     struct mbase_control_block_t* mbase_cb;
     uint8_t baud = DEF_BAUT_PLC;
 
     mbase_cb = ctx->mbase;
-   
-    memset(&mesg, 0, sizeof(struct message_t));
-    
+
     if(nd_mbase_AutoInv(mbase_cb) > 0)   nd_mbase_AutoInv(mbase_cb)--;
-    
+
     if(nd_mbase_KeyInv(mbase_cb) > 0)    nd_mbase_KeyInv(mbase_cb)--;
 
     if( *ctx->ac_power_status != AC_POWER_ON ) //低功耗
     {
         ctx->ac_power_off_sec_cnt++;
 
-        
-        event_LowPower_pro(instance, pipeline, &mesg); // 事件 低功耗下处理
+
+        event_LowPower_pro(instance, pipeline, NULL); // 事件 低功耗下处理
   
 
         if(ANA_GetStatus(ANA_STATUS_COMP1))//判断电池是否存在
@@ -222,7 +210,7 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
 }
 
 // !!!在此app中不做IO操作!!!
-int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int app_meter_base_event(struct instance_t* instance, uint8_t event)
 {
     stategrid_context_t *ctx = stategrid_context_from(instance);
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
@@ -232,22 +220,24 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
     uint32_t res = 0;
     int ret;
     struct mbase_control_block_t* mbase_cb;
+    /* The business handlers still take the legacy carriers; the event value
+     * is the only input. */
+    struct pipeline_t *pipeline = NULL;
+    struct message_t *mesg = NULL;
     mbase_cb = ctx->mbase;
-    
+
     if (ANA_GetStatus(ANA_STATUS_VDCINDROP))
     {
         return 0;
     }
-    
+
     //cmd len data cmd 接入校验
     //调用领域层完成业务  要反映用例场景
 
-    uint8_t buf[20] = {0}, tmp[4]={0,};
-    int r = recv_mesg_v2(instance,pipeline,mesg, buf, 20);
-    if(r > 0 )
+    uint8_t tmp[4]={0,};
+
+    switch (event)
     {
-      switch (mesg->ctrl)
-      {
       case 0x86://采样的外设数据抵达
           break;
       case 0x87:
@@ -404,12 +394,11 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
       default:
             break;
       }
-    }
 
     return 0;
 }
 
-int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
+int app_meter_lowpower_event(struct instance_t* instance, uint8_t event)
 {
     stategrid_context_t *ctx = stategrid_context_from(instance);
     struct mbase_control_block_t* mbase_control_block;
@@ -417,61 +406,60 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
     size_t persitent_ec_size = nd_mbase_offset_persistent_energy_EC_label() - nd_mbase_offset_persistent_section_start();
+    /* The business handlers still take the legacy carriers; the event value
+     * is the only input. */
+    struct pipeline_t *pipeline = NULL;
+    struct message_t *mesg = NULL;
 
     mbase_control_block = ctx->mbase;
-    
+
     if (mbase_control_block == NULL)
     {
         return -1;
     }
-    uint8_t buf[20] = {0};
-    int r = recv_mesg_v2(instance,pipeline,mesg, buf, 20);
-    if(r > 0 )
+    //开启EE电源和IO口时钟
+    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    GPIOC->OEN &= ~(BIT4|BIT5|BIT6);
+    GPIOC->IE &= ~(BIT4|BIT5|BIT6);
+    GPIOC->DAT |= (BIT6);
+
+    if(ctx->need_data_recovery == 0x5A) //数据恢复
     {
-        //开启EE电源和IO口时钟
-        CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
-        GPIOC->OEN &= ~(BIT4|BIT5|BIT6); 
-        GPIOC->IE &= ~(BIT4|BIT5|BIT6);
-        GPIOC->DAT |= (BIT6);
+        //上电需要恢复数据   //跳过电能恢复 由电能模块处理
+        addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
+            nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
+        nd_get_offset(instance, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_control_block), (mbase_block_persistent_size - persitent_ec_size));
 
-        if(ctx->need_data_recovery == 0x5A) //数据恢复
-        {
-            //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
-            addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
-            nd_get_offset(instance, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_control_block), (mbase_block_persistent_size - persitent_ec_size));           
-        
-            rtc_check_poweron(instance);
-            Energy_Meter_PowerON(instance, pipeline);
-            ctx->need_data_recovery = 0x00;
-        }
+        rtc_check_poweron(instance);
+        Energy_Meter_PowerON(instance, pipeline);
+        ctx->need_data_recovery = 0x00;
+    }
 
 
-        switch (mesg->ctrl)
-        {
-            case MSG_SECOND:
+    switch (event)
+    {
+        case MSG_SECOND:
 
-                SecTick_Task(instance, pipeline);
+            SecTick_Task(instance, pipeline);
 
-                Rtc_Prossecc(instance, pipeline);
-                
-                Key_Display(instance, pipeline, MSG_SECOND);
+            Rtc_Prossecc(instance, pipeline);
 
-                if(nd_mbase_Key(mbase_control_block) & F_KeyAwake)
-                {
-                    Display(instance, pipeline);
-                }
+            Key_Display(instance, pipeline, MSG_SECOND);
 
-                IOStateCheck(instance, pipeline);
-
-                break;
-            case MSG_PAGE_KEY_UP:
-                Key_Display(instance, pipeline, MSG_PAGE_KEY_UP);
+            if(nd_mbase_Key(mbase_control_block) & F_KeyAwake)
+            {
                 Display(instance, pipeline);
-                break;
-            default:
-                break;
-        }
+            }
+
+            IOStateCheck(instance, pipeline);
+
+            break;
+        case MSG_PAGE_KEY_UP:
+            Key_Display(instance, pipeline, MSG_PAGE_KEY_UP);
+            Display(instance, pipeline);
+            break;
+        default:
+            break;
     }
     return 0;
 }

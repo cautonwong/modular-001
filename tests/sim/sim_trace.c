@@ -98,27 +98,24 @@ void nd_sim_after_run(struct instance_t *instance)
     sim_uart_drain();
 }
 
-void nd_sim_filter(struct instance_t *instance, struct pipeline_t *pipeline,
-                   const struct filter_t *filter, int ret)
+void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret)
 {
-    (void)instance;
     if (!g_sim.verbose) {
         return;
     }
     sim_trace_printf("[sim] filter pipeline=%s id=0x%02x ret=%d",
-                     pipeline->name != NULL ? pipeline->name : "?",
-                     (unsigned)filter->id, ret);
+                     pipeline != NULL ? pipeline : "?",
+                     (unsigned)filter_id, ret);
 }
 
-void nd_sim_message(struct instance_t *instance, struct message_t *mesg)
+void nd_sim_event(uint8_t from, uint8_t to, uint8_t ctrl, uint16_t len)
 {
-    (void)instance;
     if (!g_sim.verbose) {
         return;
     }
     sim_trace_printf("[sim] msg from=0x%02x to=0x%02x ctrl=0x%02x len=%u",
-                     (unsigned)mesg->from, (unsigned)mesg->to,
-                     (unsigned)mesg->ctrl, (unsigned)mesg->len);
+                     (unsigned)from, (unsigned)to, (unsigned)ctrl,
+                     (unsigned)len);
 }
 
 void nd_sim_stage(const char *name)

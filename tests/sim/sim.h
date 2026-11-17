@@ -4,9 +4,6 @@
 #include <stdint.h>
 
 struct instance_t;
-struct pipeline_t;
-struct filter_t;
-struct message_t;
 
 typedef struct {
     unsigned cycles;
@@ -54,9 +51,8 @@ void nd_sim_lcd_snapshot(void);
 
 int nd_sim_should_stop(struct instance_t *instance);
 void nd_sim_after_run(struct instance_t *instance);
-void nd_sim_filter(struct instance_t *instance, struct pipeline_t *pipeline,
-                   const struct filter_t *filter, int ret);
-void nd_sim_message(struct instance_t *instance, struct message_t *mesg);
+void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret);
+void nd_sim_event(uint8_t from, uint8_t to, uint8_t ctrl, uint16_t len);
 void nd_sim_stage(const char *name);
 void nd_sim_system_reset(void);
 

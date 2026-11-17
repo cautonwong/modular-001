@@ -12,11 +12,6 @@ uint8_t *nd_fr698_apdu_cache(struct instance_t *instance)
     return instance != NULL ? stategrid_context_from(instance)->apdu_cache : 0;
 }
 
-void *nd_fr698_pipeline(void *instance)
-{
-    return instance != NULL ? get_pipeline((struct instance_t *)instance, pid_meter_base) : 0;
-}
-
 uint8_t *nd_fr698_power_state(struct instance_t *instance)
 {
     return instance != NULL ? stategrid_context_from(instance)->ac_power_status : 0;
@@ -39,6 +34,11 @@ uint32_t *nd_fr698_ac_power_off_sec_cnt(struct instance_t *instance)
 uint32_t nd_fr698_ms(struct instance_t *instance)
 {
     return instance != NULL ? *stategrid_context_from(instance)->ms : 0;
+}
+
+void *nd_fr698_plc_ctx(struct instance_t *instance)
+{
+    return instance != NULL ? stategrid_context_from(instance)->plc_698_ctx : 0;
 }
 
 void *nd_fr698_pipeline_ctx(const void *pipeline)
@@ -72,9 +72,4 @@ void *nd_fr698_pipeline_out_queue(const void *pipeline)
 void *nd_instance_upgrade_info(void *instance)
 {
     return instance != NULL ? &((struct instance_t *)instance)->upgrade_info : 0;
-}
-
-uint32_t nd_mesg_id(const void *mesg)
-{
-    return mesg != NULL ? ((const struct message_t *)mesg)->id : 0;
 }

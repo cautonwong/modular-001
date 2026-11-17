@@ -56,7 +56,6 @@ int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg)
 {
     struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
     uint16_t RecordId = CoverOpenS;
-    struct message_t mesg_tmp;
     int result = 0;
 
     if (ctrl_block->pd_cover_EndRecord_flag != 0x5A) //检测周期未完成
@@ -85,13 +84,13 @@ int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg)
         result = (int)transition;
         if (transition != ND_EVENT_NONE) {
             if (transition == ND_EVENT_STARTED) {
-                mesg_tmp.id = RecordId;
+                ctrl_block->pd_active_flag_update = 0x5A;
+                recv_record_process(instance, RecordId, NULL);
             } else {
-                mesg_tmp.id = RecordId + 1;
                 ctrl_block->pd_cover_EndRecord_flag = 0x5A;
+                ctrl_block->pd_active_flag_update = 0x5A;
+                recv_record_process(instance, RecordId + 1, NULL);
             }
-            ctrl_block->pd_active_flag_update = 0x5A;
-            recv_record_process(instance, task, &mesg_tmp, NULL);
         }
     }
 

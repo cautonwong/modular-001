@@ -25,6 +25,10 @@ typedef struct stategrid_context_t
     uint8_t need_data_recovery;
     uint8_t *apdu_cache;
     uint8_t resource_block;
+    struct fifo_t *meter_events;
+    struct fifo_t *lowpower_events;
+    struct fifo_t *records;
+    void *plc_698_ctx;
 } stategrid_context_t;
 
 stategrid_context_t *stategrid_context_bind(void *instance);

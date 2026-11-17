@@ -57,7 +57,6 @@ void PowerOff_LowPower_pro(void *instance, void *task, void *mesg)
     struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
     uint32_t* accumulate_time = &ctrl_block->PowerOffS_time_low_power_cnt;
     uint16_t RecordId = PowerOffS;
-    struct message_t mesg_tmp;
 
     if (*nd_fr698_ac_power_off_sec_cnt(instance) == 1) {
         nd_event_duration_t debounce = {
@@ -68,8 +67,7 @@ void PowerOff_LowPower_pro(void *instance, void *task, void *mesg)
             set_activeflag(instance, RecordId);
             ctrl_block->pd_active_flag_update = 0x5A;
 
-            mesg_tmp.id = RecordId;
-            recv_record_process(instance, task, &mesg_tmp, NULL);
+            recv_record_process(instance, RecordId, NULL);
         }
     }
 

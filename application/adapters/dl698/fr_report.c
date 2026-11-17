@@ -899,7 +899,7 @@ int active_report_handle(struct instance_t* instance)
         mesg.to = FR_698_PID_PLC_TX;
         mesg.from = FR_698_PID_PLC_TX;
 
-        ctx = (struct context_698_t*)get_pipeline_ctx(instance, FR_698_PID_PLC_RX);
+        ctx = (struct context_698_t*)nd_fr698_plc_ctx(instance);
         if ((ctx != NULL) && (ctx->send != NULL)) {
             ctx->send(instance, NULL, &mesg);
         }

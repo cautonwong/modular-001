@@ -1362,8 +1362,9 @@ int16_t __nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* b
 
 static int16_t resource_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
+    stategrid_context_t *context = ctx;
     struct instance_t *instance = resource_instance(ctx);
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* mbase_cb = context->mbase;
     uint32_t chkaddr = 0x00,end_addr=0;
     uint16_t checksum = 0;
     uint8_t block_name = (uint8_t)(offset >> 16);

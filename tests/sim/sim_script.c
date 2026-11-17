@@ -9,6 +9,7 @@
 #include "domain/common/status.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/board/meter_config.h"
 #include "targets/stategrid_meter/board/uart_driver.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -554,8 +555,7 @@ void sim_scenario_apply(struct instance_t *instance, unsigned cycle)
             break;
         case SIM_SCENARIO_COVER: {
             struct mbase_control_block_t *mbase =
-                (struct mbase_control_block_t *)get_pipeline_ctx(instance,
-                                                                 pid_meter_base);
+                stategrid_context_from(instance)->mbase;
 
             scenario_cover_closed = event->value;
             if (mbase != NULL) {
@@ -630,8 +630,7 @@ void sim_scenario_apply_stage(const char *name)
     if ((scenario_instance == NULL) || (strcmp(name, "Energy_Pluse_Count") != 0)) {
         return;
     }
-    mbase = (struct mbase_control_block_t *)get_pipeline_ctx(scenario_instance,
-                                                             pid_meter_base);
+    mbase = stategrid_context_from(scenario_instance)->mbase;
     if (mbase == NULL) {
         return;
     }

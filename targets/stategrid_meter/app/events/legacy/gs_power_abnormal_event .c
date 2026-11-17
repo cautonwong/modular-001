@@ -56,7 +56,6 @@ void PowerAbnormal_LowPower_pro(void *instance, void *task, void *mesg)
     struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
     uint16_t RecordId = PowerAbnormalS;
     uint32_t* accumulate_time   = &ctrl_block->PowerAbnormalS_time_low_power_cnt;//&ctrl_block->PowerAbnormalS_acc_time;
-    struct message_t mesg_tmp;
 
 
 
@@ -78,8 +77,7 @@ void PowerAbnormal_LowPower_pro(void *instance, void *task, void *mesg)
 
                     ctrl_block->pd_active_flag_update = 0x5A;   //停电下 保存标志
 
-                    mesg_tmp.id = RecordId;
-                    recv_record_process(instance, task, &mesg_tmp, NULL);
+                    recv_record_process(instance, RecordId, NULL);
                     (*accumulate_time)++;//  累计时间累加
                 }
             }

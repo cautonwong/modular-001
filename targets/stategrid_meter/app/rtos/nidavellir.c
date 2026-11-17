@@ -18,8 +18,8 @@
 
 #include "targets/stategrid_meter/board/board_io.h"
 #ifdef ND_FIRMWARE_SIM
-void nd_sim_filter(struct instance_t* instance, struct pipeline_t* pipeline, const struct filter_t* filter, int ret);
-void nd_sim_message(struct instance_t* instance, struct message_t* mesg);
+void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret);
+void nd_sim_event(uint8_t from, uint8_t to, uint8_t ctrl, uint16_t len);
 #endif
 static int clear_mesg(struct instance_t *instance, struct pipeline_t *pipeline, struct message_t *mesg);
 char* get_pipeline_name(struct instance_t* instance, pid_t pipeline_id)
@@ -294,7 +294,7 @@ int nidavellir_run(struct instance_t *instance)
             {
                 ret = filter->on_work(instance, pipeline, &mesg);
 #ifdef ND_FIRMWARE_SIM
-                nd_sim_filter(instance, pipeline, filter, ret);
+                nd_sim_filter(pipeline->name, (uint8_t)filter->id, ret);
 #endif
                 if (ret > 1)
                 {
@@ -465,7 +465,7 @@ int nidavellir_run_baremetal(struct instance_t* instance)
             {
                 ret = filter->on_work(instance, pipeline, &mesg);
 #ifdef ND_FIRMWARE_SIM
-                nd_sim_filter(instance, pipeline, filter, ret);
+                nd_sim_filter(pipeline->name, (uint8_t)filter->id, ret);
 #endif
                 if (ret > 1)
                 {
@@ -572,7 +572,7 @@ int send_mesg(struct instance_t *instance,struct pipeline_t *pipeline,struct mes
     mesg->magic = MSG_MAGIC;
     mesg->check = nd_get_crc16((uint8_t*)mesg, sizeof(struct message_t) - 2);
 #ifdef ND_FIRMWARE_SIM
-    nd_sim_message(instance, mesg);
+    nd_sim_event(mesg->from, mesg->to, mesg->ctrl, mesg->len);
 #endif
 
     fifoBuf_putData(fifo, mesg, sizeof(struct message_t));
