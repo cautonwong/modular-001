@@ -19,6 +19,7 @@ components:
   - soc.v85xxp_v8500
   - board.stategrid_single_phase
   - driver.storage_eeprom
+  - driver.storage_mx25l3206e
   - infra.kernel
   - legacy.base_headers
   - legacy.kernel_headers

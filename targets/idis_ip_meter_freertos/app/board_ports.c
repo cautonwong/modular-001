@@ -15,6 +15,7 @@
 #include "infra/boards/stategrid_single_phase/uart_driver.h"
 #include "infra/boards/stategrid_single_phase/board_ops.h"
 #include "infra/boards/stategrid_single_phase/board_eeprom.h"
+#include "infra/boards/stategrid_single_phase/board_flash.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
 #include "target.h"
@@ -48,15 +49,6 @@ int board_rtc_read(nd_dlms_datetime_t *now)
     return 0;
 }
 
-static const struct dev_info_t nor_flash_dev = {
-    .dev_type = DEV_FLASH,
-    .dev_index = 0,
-    .data_size = 0x7FFFFF,
-    .dev_bus_ops = &spi_mode3,
-    .dev_driver_ops = &nor_flash_driver,
-};
-
-#define BOARD_FLASH_SECTOR 4096u
 static uint8_t flash_sector[BOARD_FLASH_SECTOR];
 
 #define BOARD_UART_FIFO_BYTES 128u
@@ -138,8 +130,8 @@ static int flash_read(void *ctx, uint32_t offset, uint8_t *buffer,
     if (length > 0xFFFFu) {
         return -1;
     }
-    return nor_flash_driver.dev_read(NULL, &nor_flash_dev, offset,
-                                     (uint16_t)length, buffer)
+    return nd_mx25l3206e_read(board_flash(), offset, buffer,
+                              (uint16_t)length) == 0
                ? 0
                : -1;
 }
@@ -147,9 +139,7 @@ static int flash_read(void *ctx, uint32_t offset, uint8_t *buffer,
 static int flash_erase(void *ctx, uint32_t offset)
 {
     (void)ctx;
-    uint32_t address = offset;
-    return nor_flash_driver.dev_control(NULL, &nor_flash_dev,
-                                        CTRL_FLS_SECTOR_ERASE, &address)
+    return nd_mx25l3206e_erase(board_flash(), offset, BOARD_FLASH_SECTOR) == 0
                ? 0
                : -1;
 }
@@ -161,8 +151,8 @@ static int flash_write(void *ctx, uint32_t offset, const uint8_t *buffer,
     if (length > 0xFFFFu) {
         return -1;
     }
-    return nor_flash_driver.dev_write(NULL, &nor_flash_dev, offset,
-                                      (uint16_t)length, (void *)buffer)
+    return nd_mx25l3206e_write(board_flash(), offset, buffer,
+                               (uint16_t)length) == 0
                ? 0
                : -1;
 }
@@ -205,10 +195,10 @@ void board_store_init(void)
 
 void board_flash_init(void)
 {
-    (void)nor_flash_driver.dev_initialize(NULL, &nor_flash_dev);
+    (void)board_flash();
     nd_sector_store_init(&flash_store, NULL, flash_read, flash_erase,
-                         flash_write, (uint32_t)nor_flash_dev.data_size,
-                         BOARD_FLASH_SECTOR, flash_sector);
+                         flash_write, BOARD_FLASH_SIZE, BOARD_FLASH_SECTOR,
+                         flash_sector);
 }
 
 static void uart_receive_timeout(void)

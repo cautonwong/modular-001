@@ -2351,16 +2351,19 @@
                 <name>$PROJ_DIR$\..\..\..\infra\drivers\storage\eeprom\eeprom.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\infra\drivers\storage\mx25l3206e\mx25l3206e.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_eeprom.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_flash.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\esam698_v2.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\iic_driver.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndv_Norflash.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndv_RN8209.c</name>
@@ -2774,6 +2777,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\eeprom_legacy_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\nor_flash_legacy_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\port.h</name>

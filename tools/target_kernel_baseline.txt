@@ -74,6 +74,7 @@ targets/stategrid_meter/app/metering/runstatus.c 5
 targets/stategrid_meter/app/metering/static_checksum.c 2
 targets/stategrid_meter/app/metering_energy_adapter.c 6
 targets/stategrid_meter/app/metering_energy_adapter.h 2
+targets/stategrid_meter/app/nor_flash_legacy_adapter.c 5
 targets/stategrid_meter/app/os_entry.c 11
 targets/stategrid_meter/app/platform_adapter.c 2
 targets/stategrid_meter/app/platform_adapter.h 2

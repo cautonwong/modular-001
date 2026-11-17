@@ -99,6 +99,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/kernel/fifo.c
     ${BLADE_ROOT}/infra/kernel/list.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
+    ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
     ${BLADE_ROOT}/infra/channel/fifo_channel.c
     ${BLADE_ROOT}/infra/memory/arena.c
     ${BLADE_ROOT}/infra/memory/byte_store.c
