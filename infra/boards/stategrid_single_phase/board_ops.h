@@ -9,6 +9,5 @@ extern const struct bus_ops_t spi_mode1;
 extern const struct bus_ops_t spi_mode3;
 extern const struct driver_ops_t eeprom_driver;
 extern const struct driver_ops_t nor_flash_driver;
-extern const struct driver_ops_t rn8209_drv;
 
 #endif

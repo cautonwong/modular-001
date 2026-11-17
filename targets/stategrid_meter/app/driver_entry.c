@@ -4,7 +4,6 @@
 #include "lib_conf.h"
 #include "time_link.h"
 #include "uart_driver.h"
-#include "ndvh_rn8209.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 #include "infra/boards/stategrid_single_phase/uart_pins.h"
 #include "targets/stategrid_meter/app/app_config.h"
@@ -61,33 +60,6 @@ const UART_InitType  Uart_InitType_ir =
     UART_FIRSTBIT_LSB,
     1200,
 };
-
-const UART_InitType  Rn8209_Uart_InitType = 
-{
-    UART_MODE_Msk,
-    UART_PARITY_EVEN_LIB,
-    UART_WORDLEN_9B,
-    UART_FIRSTBIT_LSB,
-    4800*Fr_K,
-};
-
-
-
-const struct dev_info_t rn8209_dev=
-{
-    DEV_EMU,
-    0,
-    0x0000,
-    0,
-    0,
-    &mcu_uart_bus_ops,
-    &rn8209_drv,
-    __NULL,
-    __NULL,
-    __NULL,
-    &Rn8209_Uart_InitType,
-};
-
 
 const struct dev_info_t nor_flash_dev=
 {
@@ -460,12 +432,10 @@ void dev_init(struct instance_t* instance, uint8_t power_mode)
     eeprom_dev.dev_driver_ops->dev_initialize(instance, &eeprom_dev);
     
     nd_board_key_input_enable();
-    
-    rn8209_dev.dev_driver_ops->dev_initialize(instance,&rn8209_dev);
-    
+
     nor_flash_dev.dev_driver_ops->dev_initialize(instance,&nor_flash_dev);
-    
-    rn8209_dev.dev_driver_ops->dev_control(instance, &rn8209_dev , power_mode , 0);
+
+    rn8209_target_power(instance, power_mode == AC_POWER_ON);
     
     esam_698_init(instance, power_mode);
 }

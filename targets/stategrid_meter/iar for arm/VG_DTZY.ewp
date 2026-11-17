@@ -2366,10 +2366,16 @@
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\iic_driver.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndv_RN8209.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\drivers\metering\rn8209\rn8209.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\ndvh_rn8209.h</name>
+                <name>$PROJ_DIR$\..\..\..\infra\drivers\metering\rn8209\rn8209.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_rn8209.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_rn8209.h</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\relay.c</name>

@@ -6,7 +6,6 @@
 #include "cpu_surport.h"
 #include "driver_entry.h"
 #include "nidavellir.h"
-#include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 
 /*
@@ -176,33 +175,17 @@ void rs485_init(struct instance_t *instance, struct pipeline_t *pipeline)
     (void)pipeline;
 }
 void start_emu_signal_pro(void) {}
-unsigned char WriteRn8209(unsigned char chip_addr, unsigned char *buf,
-                          unsigned char length, const struct dev_info_t *dev)
-{
-    (void)chip_addr;
-    (void)buf;
-    (void)length;
-    (void)dev;
-    return 0;
-}
 void gpio_configuration_AC(void) {}
 void fnINTTC3_Init(uint8_t cmd) { (void)cmd; }
 uint8_t Magnetic_hold_relay_Init(void) { return 0; }
 
 uint8_t DEVICE_ERR = 0;
-struct Rn8209AdjK_t Rn8209Adj_K;
 
 uint8_t ANA_GetStatus(uint32_t status_mask) { (void)status_mask; return 0; }
 void CLK_AHBPeriphralCmd(uint32_t peripheral, uint32_t state)
 {
     (void)peripheral;
     (void)state;
-}
-unsigned char CmdRn8209(unsigned char cmd, const struct dev_info_t *dev)
-{
-    (void)cmd;
-    (void)dev;
-    return 0;
 }
 int nd_board_cover_closed(void) { return sim_scenario_cover_closed(); }
 void nd_board_cover_input_enable(void) {}

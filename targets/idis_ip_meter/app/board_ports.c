@@ -10,10 +10,9 @@
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "infra/kernel/resource_blocks.h"
 #include "nidavellir/include/kernel/device.h"
-#include "infra/boards/stategrid_single_phase/ndvh_rn8209.h"
+#include "infra/boards/stategrid_single_phase/board_rn8209.h"
 #include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "infra/boards/stategrid_single_phase/uart_driver.h"
-#include "infra/boards/stategrid_single_phase/board_ops.h"
 #include "infra/boards/stategrid_single_phase/board_eeprom.h"
 #include "infra/boards/stategrid_single_phase/board_flash.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
@@ -158,19 +157,6 @@ static int flash_write(void *ctx, uint32_t offset, const uint8_t *buffer,
 }
 
 static nd_sector_store_t flash_store;
-
-static const UART_InitType rn8209_uart_config = {
-    UART_MODE_Msk, UART_PARITY_EVEN_LIB, UART_WORDLEN_9B,
-    UART_FIRSTBIT_LSB, 4800 * Fr_K,
-};
-
-static const struct dev_info_t rn8209_dev = {
-    .dev_type = DEV_EMU,
-    .dev_index = 0,
-    .dev_bus_ops = &mcu_uart_bus_ops,
-    .dev_driver_ops = &rn8209_drv,
-    .cfg = &rn8209_uart_config,
-};
 
 static const nd_store_t board_store = {
     .ctx = NULL,
@@ -317,11 +303,7 @@ void board_gpio_init(void)
 void board_measurement_init(void)
 {
     board_calibration_load();
-    /* Rn8209_initialize() is a no-op; the UART bus carries the config. */
-    if (rn8209_dev.dev_bus_ops != NULL && rn8209_dev.dev_bus_ops->init != NULL) {
-        (void)rn8209_dev.dev_bus_ops->init((size_t)rn8209_dev.cfg);
-    }
-    (void)rn8209_drv.dev_initialize(NULL, &rn8209_dev);
+    (void)board_rn8209();
 }
 
 int board_adc_read(uint8_t channel, int32_t *value)
@@ -346,7 +328,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
     nd_measurement_unit_t unit = ND_MEASUREMENT_UNIT_NONE;
     switch (quantity) {
     case ND_MEASURE_VOLTAGE:
-        if (!rn8209_drv.dev_read(NULL, &rn8209_dev, URMS, 3, &raw)) {
+        if (nd_rn8209_read(board_rn8209(), ND_RN8209_URMS, &raw, 3) != 0) {
             return -1;
         }
         value = (int64_t)(((float)calibration_voltage / 1000000000.0f)
@@ -357,7 +339,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         break;
     case ND_MEASURE_CURRENT:
     case ND_MEASURE_CURRENT_SUM:
-        if (!rn8209_drv.dev_read(NULL, &rn8209_dev, IARMS, 3, &raw)) {
+        if (nd_rn8209_read(board_rn8209(), ND_RN8209_IARMS, &raw, 3) != 0) {
             return -1;
         }
         value = (int64_t)(((float)calibration_current / 1000000000.0f)
@@ -368,7 +350,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         break;
     case ND_MEASURE_ACTIVE_POWER:
     case ND_MEASURE_TOTAL_ACTIVE_POWER:
-        if (!rn8209_drv.dev_read(NULL, &rn8209_dev, POWERPA, 4, &raw)) {
+        if (nd_rn8209_read(board_rn8209(), ND_RN8209_POWERPA, &raw, 4) != 0) {
             return -1;
         }
         value = (int64_t)(((float)calibration_power / 1000000000.0f)
@@ -376,7 +358,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         unit = ND_MEASUREMENT_UNIT_WATT;
         break;
     case ND_MEASURE_FREQUENCY:
-        if (!rn8209_drv.dev_read(NULL, &rn8209_dev, UFREQ, 2, &raw)) {
+        if (nd_rn8209_read(board_rn8209(), ND_RN8209_UFREQ, &raw, 2) != 0) {
             return -1;
         }
         value = raw;

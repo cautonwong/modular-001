@@ -20,6 +20,7 @@ components:
   - board.stategrid_single_phase
   - driver.storage_eeprom
   - driver.storage_mx25l3206e
+  - driver.metering_rn8209
   - infra.kernel
   - legacy.base_headers
   - legacy.kernel_headers

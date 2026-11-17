@@ -188,7 +188,7 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
         
         if(((instance->time.tm_sec == 44) || (instance->time.tm_sec == 14)) && (nd_mbase_meter_start_cnt(mbase_cb) == 0))//每半分钟做计量监测，发现故障立即复位计量芯片
         {
-            if(false == rn8209_dev.dev_driver_ops->dev_control(instance, &rn8209_dev , METERCHIP_CHK , 0))
+            if(0 != rn8209_target_check(instance))
             {
                 Electrical_measurement_poweron(instance, pipeline);
             }
