@@ -157,6 +157,8 @@ host 测试的源文件加入 `tests/CMakeLists.txt` 的 `blade_infra` 或新的
 
 ## 8. 迁移对照
 
+下表记录迁移来源。`infra/boards` 已按复制拆分到各 target 的 board 目录，源路径不再存在。
+
 | 源文件 | 目标 |
 |---|---|
 | `infra/boards/stategrid_single_phase/eeprom.c` | `infra/drivers/storage/eeprom` |

@@ -116,7 +116,3 @@ targets/stategrid_meter/persistence/meter_record.h 3
 targets/stategrid_meter/tests/unit/test_file_persistence.c 2
 targets/stategrid_meter/tools/app_resource_tool/resource_tool.c 67
 targets/stategrid_meter/tools/app_resource_tool/resource_tool.h 20
-targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_get.c 14
-targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_log_output.c 42
-targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_log_output_flash.c 40
-targets/stategrid_meter/tools/app_resource_tool/test_cases/test_nd_malloc.c 13

@@ -4,7 +4,8 @@
 The terminal state has no instance, no pipeline and no nidavellir. Every
 target source that still names them is recorded here; the count may only
 go down. A file that grows fails, and so does a baseline entry that no
-longer exists.
+longer exists. Host test fixtures under a tools/.../test_cases directory
+are not firmware and stay out of the scan.
 """
 from __future__ import annotations
 
@@ -25,10 +26,13 @@ def counts() -> dict[str, int]:
     for path in sorted((ROOT / "targets").rglob("*")):
         if path.suffix not in (".c", ".h") or "build" in path.parts:
             continue
+        rel = path.relative_to(ROOT).as_posix()
+        if "/tools/app_resource_tool/test_cases/" in rel:
+            continue
         text = path.read_text(encoding="utf-8", errors="replace")
         number = len(PATTERN.findall(text))
         if number:
-            found[path.relative_to(ROOT).as_posix()] = number
+            found[rel] = number
     return found
 
 
