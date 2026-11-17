@@ -1,14 +1,15 @@
 #include "application/adapters/dl698/fr_698_env.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "nidavellir.h"
 
 struct tm *nd_fr698_time(struct instance_t *instance)
 {
-    return instance != NULL ? &instance->time : 0;
+    return instance != NULL ? stategrid_context_from(instance)->time : 0;
 }
 
 uint8_t *nd_fr698_apdu_cache(struct instance_t *instance)
 {
-    return instance != NULL ? instance->apdu_cache : 0;
+    return instance != NULL ? stategrid_context_from(instance)->apdu_cache : 0;
 }
 
 void *nd_fr698_pipeline(void *instance)
@@ -18,22 +19,26 @@ void *nd_fr698_pipeline(void *instance)
 
 uint8_t *nd_fr698_power_state(struct instance_t *instance)
 {
-    return instance != NULL ? &instance->ac_power_statue : 0;
+    return instance != NULL ? stategrid_context_from(instance)->ac_power_status : 0;
 }
 
 uint8_t *nd_fr698_reset_flag(struct instance_t *instance)
 {
-    return instance != NULL ? &instance->reset_flag : 0;
+    stategrid_context_t *ctx = instance != NULL ? stategrid_context_from(instance) : 0;
+
+    return ctx != NULL ? &ctx->reset_flag : 0;
 }
 
 uint32_t *nd_fr698_ac_power_off_sec_cnt(struct instance_t *instance)
 {
-    return instance != NULL ? &instance->ac_power_off_sec_cnt : 0;
+    stategrid_context_t *ctx = instance != NULL ? stategrid_context_from(instance) : 0;
+
+    return ctx != NULL ? &ctx->ac_power_off_sec_cnt : 0;
 }
 
 uint32_t nd_fr698_ms(struct instance_t *instance)
 {
-    return instance != NULL ? instance->ms : 0;
+    return instance != NULL ? *stategrid_context_from(instance)->ms : 0;
 }
 
 void *nd_fr698_pipeline_ctx(const void *pipeline)

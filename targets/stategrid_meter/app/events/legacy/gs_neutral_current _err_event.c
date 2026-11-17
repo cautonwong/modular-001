@@ -1,4 +1,5 @@
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -16,7 +17,7 @@
 // 零线电流异常事件 判断:  返回1:记录发生                0:不记录        -1:记录结束
 int ZeroLineErr_event_judge(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
     uint16_t RecordId = ZeroLineErrS;
 
     nd_neutral_current_rule_t rule = {

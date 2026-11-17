@@ -2,13 +2,13 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "domain/common/status.h"
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include <stddef.h>
 
 static struct mbase_control_block_t *mb(struct instance_t *instance)
 {
-    return (struct mbase_control_block_t *)get_pipeline_ctx(instance,
-                                                             pid_meter_base);
+    return stategrid_context_from(instance)->mbase;
 }
 
 uint16_t nd_meter_status_metertype(void *ctx)

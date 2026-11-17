@@ -12,6 +12,7 @@
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_entry.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
@@ -225,9 +226,11 @@ void csstack_base_init(void)
 int update_instance_rtc(struct instance_t* instance)
 {
     uint32_t ts;
-    ts = rtc_mktime(&instance->time);
+    struct tm *time = stategrid_context_from(instance)->time;
+
+    ts = rtc_mktime(time);
     ts += 1;
-    rtc_localtime(ts, &instance->time);
+    rtc_localtime(ts, time);
     return 0;
 }
 
@@ -241,7 +244,7 @@ static nd_channel_t dl698_output_channel[3];
 
 static uint32_t dl698_now_ms(struct instance_t *instance)
 {
-    return instance != NULL ? instance->ms : 0;
+    return instance != NULL ? *stategrid_context_from(instance)->ms : 0;
 }
 
 static int stategrid_dl698_send(struct instance_t *instance,
@@ -259,6 +262,7 @@ static int stategrid_dl698_send(struct instance_t *instance,
 int communication_channel_init(struct instance_t* p_instance, struct pipeline_t *pl_rx, struct pipeline_t *pl_tx, uint8_t chl_type)
 {
     struct context_698_t* ctx_698 = NULL;
+    stategrid_context_t *ctx = stategrid_context_from(p_instance);
     
     //初始化pl_rx_698初始化
     pl_rx->ctx = nd_malloc(p_instance, control_block_698_name, sizeof(struct context_698_t));
@@ -279,7 +283,7 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
     
     if(chl_type<4){
         uint8_t* buf = nd_malloc(p_instance, control_block_cache, 8);
-        fifoBuf_init(&p_instance->pipe_uart[chl_type], buf, 8);
+        fifoBuf_init(&ctx->pipe_uart[chl_type], buf, 8);
     }
     communication_chlx_init((struct fifo_t*)pl_tx->out_queue, (struct fifo_t*)pl_rx->in_queue, chl_type , p_instance);
 
@@ -320,7 +324,7 @@ int communication_channel_init(struct instance_t* p_instance, struct pipeline_t 
  * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
 static void dispatch_645_rs4851(struct instance_t* instance)
 {
-    struct fifo_t* irq = &instance->pipe_uart[UART_RS4851_CHL];
+    struct fifo_t* irq = &stategrid_context_from(instance)->pipe_uart[UART_RS4851_CHL];
     struct fifo_t* rx = (struct fifo_t*)pl_rx_645.in_queue;
     nd_dl645_msg_t mesg;
 
@@ -344,12 +348,13 @@ __no_init uint8_t nd_memory[24 * 1024]; //26
 int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** argv)
 {
     struct recipe_t *recipe = NULL;
+    stategrid_context_t *ctx = stategrid_context_bind(instance);
 
 
     csstack_base_init();
 
-    instance->recipe = nd_malloc(instance, instance->resource_block, sizeof(struct recipe_t));
-    recipe = instance->recipe;
+    recipe = nd_malloc(instance, ctx->resource_block, sizeof(struct recipe_t));
+    instance->recipe = recipe;
     if (recipe == NULL)
     {
         return -1;
@@ -359,11 +364,11 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     recipe->name = 0;
 
     //初始化pl_resource_manager
-    pl_resource_manager.in_queue = nd_malloc(instance, instance->resource_block, sizeof(struct fifo_t));
-    fifoBuf_init(pl_resource_manager.in_queue, nd_malloc(instance, instance->resource_block, 256), 256);
+    pl_resource_manager.in_queue = nd_malloc(instance, ctx->resource_block, sizeof(struct fifo_t));
+    fifoBuf_init(pl_resource_manager.in_queue, nd_malloc(instance, ctx->resource_block, 256), 256);
 
     //初始化时间
-    instance->ms = 0;
+    *ctx->ms = 0;
     /*struct tm time =
     {
         .tm_year = 2021 - 1900,  
@@ -373,8 +378,8 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
         .tm_min = 59,
         .tm_sec = 57
     };
-    memcpy(&instance->time, &time, sizeof(struct tm));*/
-    read_mcu_rtc(0x00, &instance->time);
+    memcpy(ctx->time, &time, sizeof(struct tm));*/
+    read_mcu_rtc(0x00, ctx->time);
     ///////////////////////////////申请一个cache的BLOCK = 02/////////////////////////////////////////////
     if (NULL == add_block(instance, RES_DEV_RAM, control_block_cache, (2108)))
     {
@@ -382,16 +387,16 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     }
     
 
-    instance->reset_flag = 0x5A; //复位标志
-    instance->need_data_recovery = 0x5A; 
-    
+    ctx->reset_flag = 0x5A; //复位标志
+    ctx->need_data_recovery = 0x5A;
+
     uint8_t* buf = nd_malloc(instance, control_block_cache, 4);
-    fifoBuf_init(&instance->pipe_rtc, buf, 4);
+    fifoBuf_init(ctx->pipe_rtc, buf, 4);
 
     buf = nd_malloc(instance, control_block_cache, 8);
-    fifoBuf_init(&instance->pipe_key, buf, 8);
-    
-    instance->apdu_cache = nd_malloc(instance, control_block_cache, cache_max);
+    fifoBuf_init(ctx->pipe_key, buf, 8);
+
+    ctx->apdu_cache = nd_malloc(instance, control_block_cache, cache_max);
         
     /////////////////////////////////////申请一个698应用的BLOCK = 03/////////////////////////////////////////////////
     if (NULL == add_block(instance, RES_DEV_RAM, control_block_698_name, 16 * 1024 + 640))//16
@@ -412,6 +417,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     {
         return -1;
     }
+    stategrid_context_set_mbase(mbase_cb_do_not_operation);
     //初始化pl_meter_base初始化
     pl_meter_base.ctx = nd_calloc(instance, mbase_control_block_name, nd_mbase_size());
     pl_meter_base.in_queue = nd_malloc(instance, mbase_control_block_name, sizeof(struct fifo_t));
@@ -484,7 +490,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     count++;
     nd_set_index(instance, addr, (uint8_t*)&count, sizeof(count));   
 
-    instance->ac_power_statue = AC_POWER_OFF; // 初始化为停电模式
+    *ctx->ac_power_status = AC_POWER_OFF; // 初始化为停电模式
     
     
     for (;;)

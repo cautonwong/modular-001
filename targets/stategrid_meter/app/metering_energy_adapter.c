@@ -2,6 +2,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "domain/metering/metering.h"
 #include "infra/memory/arena.h"
@@ -22,8 +23,7 @@ static struct nd_energy_ledger ledger;
 
 static struct mbase_control_block_t *control_block(struct instance_t *instance)
 {
-    return (struct mbase_control_block_t *)get_pipeline_ctx(instance,
-                                                            pid_meter_base);
+    return stategrid_context_from(instance)->mbase;
 }
 
 nd_energy_ledger_t *metering_energy_ledger_from_instance(

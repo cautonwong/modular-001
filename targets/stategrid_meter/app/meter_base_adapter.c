@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
@@ -11,8 +12,7 @@
 
 static struct mbase_control_block_t *mb(void *instance)
 {
-    return (struct mbase_control_block_t *)get_pipeline_ctx((struct instance_t *)instance,
-                                                             pid_meter_base);
+    return stategrid_context_from(instance)->mbase;
 }
 
 int nd_mb_valid(void *instance)

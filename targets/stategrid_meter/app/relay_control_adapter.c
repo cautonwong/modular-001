@@ -1,5 +1,6 @@
 #include "targets/stategrid_meter/app/relay_control_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "nidavellir.h"
 #include "fr_645_report.h"
@@ -19,8 +20,7 @@ uint16_t relay_off_chk, relay_on_chk;
 
 void save_relay_state(struct instance_t *instance)
 {
-    struct mbase_control_block_t *mbase_cb =
-        (struct mbase_control_block_t *)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t *mbase_cb = stategrid_context_from(instance)->mbase;
     uint32_t s_addr = ((uint32_t)(RES_DEV_EEPROM << 24)
                        + ((uint32_t)mbase_block_persistent_eprom << 16)
                        + nd_mbase_offset_cmd()
@@ -47,8 +47,7 @@ static load_control_state_t *relay_state(void)
 
 void relay_control_second(struct instance_t *instance)
 {
-    struct mbase_control_block_t *mbase_cb =
-        (struct mbase_control_block_t *)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t *mbase_cb = stategrid_context_from(instance)->mbase;
     load_control_state_t *state = relay_state();
     nd_load_inputs_t inputs;
     nd_load_actions_t actions;
@@ -117,8 +116,7 @@ void relay_control_second(struct instance_t *instance)
 
 void relay_control_led(struct instance_t *instance)
 {
-    struct mbase_control_block_t *mbase_cb =
-        (struct mbase_control_block_t *)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t *mbase_cb = stategrid_context_from(instance)->mbase;
     load_control_state_t *state = relay_state();
     nd_load_feedback_inputs_t inputs;
     nd_load_feedback_t feedback;
@@ -137,7 +135,7 @@ void relay_control_led(struct instance_t *instance)
     inputs.relay_on_elapsed = relay_on_chk;
     inputs.feedback_threshold = Relay_Ck_Time;
     inputs.min_current = MIN_CURRENT;
-    inputs.second_parity = instance->time.tm_sec;
+    inputs.second_parity = stategrid_context_from(instance)->time->tm_sec;
     inputs.full_display = 0;
 
     load_control_feedback(state, &inputs, &feedback);

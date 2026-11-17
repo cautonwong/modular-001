@@ -1,6 +1,7 @@
 #include "infra/security/esam/esam_status.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "nidavellir.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "infra/kernel/resource_blocks.h"
@@ -8,8 +9,7 @@
 
 static struct mbase_control_block_t *mb(struct instance_t *instance)
 {
-    return (struct mbase_control_block_t *)get_pipeline_ctx(instance,
-                                                             pid_meter_base);
+    return stategrid_context_from(instance)->mbase;
 }
 
 void nd_esam_status_chip_abnormal_set(struct instance_t *instance,

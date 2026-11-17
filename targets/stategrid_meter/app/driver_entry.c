@@ -16,6 +16,7 @@
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static uint8_t fifo_buf[32];
 static struct fifo_t irq_fifo;
@@ -196,7 +197,7 @@ void baud_update(void *CallBackSendPara)
 {
     uint32_t baud=115200,i; 
     struct instance_t* instance = (struct instance_t*)CallBackSendPara;
-    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* mbase_control_block = stategrid_context_from(instance)->mbase;
 
     if(nd_mbase_baud_chg(mbase_control_block) & 0x01)    //485
     {
@@ -320,6 +321,7 @@ void irq_system_init(void)
 void irq_transform_to_instance(struct instance_t* instance)
 {
     uint8_t fifo_irq = 0;
+    stategrid_context_t *ctx = stategrid_context_from(instance);
 
 #ifdef DEBUG
     if(fifoBuf_getUsed(&irq_fifo) >0)
@@ -332,20 +334,20 @@ void irq_transform_to_instance(struct instance_t* instance)
        switch(fifo_irq)
        {
            case IRQ_RTC:
-                fifoBuf_putByte(&instance->pipe_rtc, IRQ_RTC);
+                fifoBuf_putByte(ctx->pipe_rtc, IRQ_RTC);
                 break;
              
            case IRQ_PMU:
-                fifoBuf_putByte(&instance->pipe_key, IRQ_PMU);
+                fifoBuf_putByte(ctx->pipe_key, IRQ_PMU);
                 break;
            case IRQ_RS485_RX_TM_OUT:
-                fifoBuf_putByte(&instance->pipe_uart[UART_RS4851_CHL], IRQ_UART_RX_TM_OUT);
+                fifoBuf_putByte(&ctx->pipe_uart[UART_RS4851_CHL], IRQ_UART_RX_TM_OUT);
                 break;
            case IRQ_PLC_RX_TM_OUT:
-                fifoBuf_putByte(&instance->pipe_uart[UART_MODULE_CHL], IRQ_UART_RX_TM_OUT);
+                fifoBuf_putByte(&ctx->pipe_uart[UART_MODULE_CHL], IRQ_UART_RX_TM_OUT);
                 break;
            case IRQ_IR_RX_TM_OUT:
-                fifoBuf_putByte(&instance->pipe_uart[UART_IR_CHL], IRQ_UART_RX_TM_OUT);
+                fifoBuf_putByte(&ctx->pipe_uart[UART_IR_CHL], IRQ_UART_RX_TM_OUT);
                 break;
            default:
                 break;
@@ -412,7 +414,7 @@ void dev_init(struct instance_t* instance, uint8_t power_mode)
 
 void report_port_open(struct instance_t* instance)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* mbase_cb = stategrid_context_from(instance)->mbase;
     uint8_t Baut = DEF_BAUT_PLC;
     
     CLK_InitTypeDef CLK_Struct;
@@ -608,7 +610,7 @@ void rs485_init(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     uint32_t baud = 115200;
     uint8_t i;
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* mbase_cb = stategrid_context_from(instance)->mbase;
     
     uart_chl_open(UART_RS4851_CHL);
 
@@ -628,7 +630,7 @@ void rs485_init(struct instance_t* instance, struct pipeline_t* pipeline)
 //刷新所有通道   波特率配置
 void reset_all_channel_baud(struct instance_t* instance)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* mbase_cb = stategrid_context_from(instance)->mbase;
 
     nd_mbase_baud_chg(mbase_cb) = 0xFF; 
     baud_update((void *)instance);
@@ -639,7 +641,7 @@ void reset_all_channel_baud(struct instance_t* instance)
  {
     uint32_t baud = 115200;
     uint8_t i;
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    struct mbase_control_block_t* mbase_cb = stategrid_context_from(instance)->mbase;
     
     mcu_main_frequency_mode(1);
     gpio_configuration_AC();
@@ -682,7 +684,10 @@ void cpu_io_lowpower_cfg_chk(struct instance_t* instance)
 //此处放sleep函数，以及唤醒后的系统基本处理
 void cpu_sleep_manage(struct instance_t* instance, struct pipeline_t* pipeline)
 {
-    struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)pipeline->ctx;
+    stategrid_context_t *ctx = stategrid_context_from(instance);
+    struct mbase_control_block_t* mbase_cb = ctx->mbase;
+
+    (void)pipeline;
     PMU_LowPWRTypeDef LowPower_InitStruct;
     GPIO_InitType GPIO_InitStruct;
     
@@ -716,7 +721,7 @@ void cpu_sleep_manage(struct instance_t* instance, struct pipeline_t* pipeline)
 
         GPIOBToF_Init(GPIOC, &GPIO_InitStruct);
 
-        if(( instance->ac_power_off_sec_cnt <= 5 )) // 电源异常检测、上报等。   e2p电源打开，电源上升完整大约需要50ms
+        if(( ctx->ac_power_off_sec_cnt <= 5 )) // 电源异常检测、上报等。   e2p电源打开，电源上升完整大约需要50ms
         {
             GPIOC->OEN &= ~(BIT4|BIT5|BIT6);  //e2p 电源打开
             GPIOC->IE &= ~(BIT4|BIT5|BIT6);
@@ -960,14 +965,14 @@ void IOStateCheckInit(void)
 void IOStateCheck(struct instance_t* instance, struct pipeline_t* pipeline)
 {
     struct mbase_control_block_t* mbase_control_block;
-    mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    mbase_control_block = stategrid_context_from(instance)->mbase;
     GPIO_InitType GPIO_InitStruct;
     
     
     nd_board_cover_input_enable();
 
 
-    if( instance->ac_power_statue == AC_POWER_OFF ) 
+    if( *stategrid_context_from(instance)->ac_power_status == AC_POWER_OFF )
     {
         //开盖
         if(nd_board_cover_closed())

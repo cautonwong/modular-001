@@ -2851,6 +2851,9 @@
         <name>$PROJ_DIR$\..\app\tariff_lookup_eeprom.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\app\stategrid_context.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\app\stategrid_meter_entry.c</name>
     </file>
     <file>

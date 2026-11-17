@@ -50,6 +50,7 @@ files=(
     application/ports/record_storage.c
     targets/stategrid_meter/app/display_control_adapter.c
     targets/stategrid_meter/app/stategrid_meter_entry.c
+    targets/stategrid_meter/app/stategrid_context.c
     targets/stategrid_meter/app/tariff_lookup.c
     targets/stategrid_meter/app/tariff_lookup_eeprom.c
 )

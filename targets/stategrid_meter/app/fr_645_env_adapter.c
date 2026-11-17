@@ -1,5 +1,6 @@
 #include "application/adapters/dl645/fr_645_env.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "nidavellir.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "kernel/resource_ids.h"
@@ -8,8 +9,7 @@
 
 static struct mbase_control_block_t *mb(struct instance_t *instance)
 {
-    return (struct mbase_control_block_t *)get_pipeline_ctx(instance,
-                                                             pid_meter_base);
+    return stategrid_context_from(instance)->mbase;
 }
 
 int nd_fr645_mbase_valid(struct instance_t *instance)
@@ -113,7 +113,7 @@ uint32_t nd_fr645_password_index(struct instance_t *instance, uint8_t level)
 
 uint8_t *nd_fr645_apdu_cache(struct instance_t *instance)
 {
-    return instance != NULL ? instance->apdu_cache : 0;
+    return instance != NULL ? stategrid_context_from(instance)->apdu_cache : 0;
 }
 
 uint8_t *nd_fr645_handler_code(struct instance_t *instance)

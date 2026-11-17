@@ -9,6 +9,7 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/app_entry.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/display_control_adapter.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
@@ -51,12 +52,12 @@ int sync_data(struct instance_t* instance, struct pipeline_t* pipeline, struct m
 
 int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline, struct message_t* mesg)
 {
-//    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
+    stategrid_context_t *ctx = stategrid_context_from(instance);
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     uint32_t addr = 0;
     uint32_t res = 0, tmp_u32;
     struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    mbase_cb = ctx->mbase;
     
     __disable_irq();
     
@@ -67,7 +68,7 @@ int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline
     
     //掉电需要保存数据
     //先刷新停电时间ram
-    ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_cb)),  (uint8_t *)&instance->time,  sizeof(nd_mbase_powerdown_tm(mbase_cb)));
+    ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_cb)),  (uint8_t *)ctx->time,  sizeof(nd_mbase_powerdown_tm(mbase_cb)));
 
     Energy_Meter_PowerOFF(instance, pipeline); 
 
@@ -89,8 +90,8 @@ int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline
 
     nd_mbase_ec_save_success(mbase_cb) = 0;       //保存后 清 标志
     
-    instance->ac_power_off_sec_cnt = 0;
-   
+    ctx->ac_power_off_sec_cnt = 0;
+
     //掉电清空显示相关内容
     memset((uint8_t *)&nd_mbase_voltage_ac(mbase_cb), 0x00, 32);
     memset((uint8_t *)&nd_mbase_AutoPtr(mbase_cb), 0x00, 10);
@@ -121,12 +122,12 @@ int PowerOff_Save_data(struct instance_t* instance,  struct pipeline_t* pipeline
 
 void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
 {
-//    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
+    stategrid_context_t *ctx = stategrid_context_from(instance);
     struct message_t mesg;
     struct mbase_control_block_t* mbase_cb;
     uint8_t baud = DEF_BAUT_PLC;
-    
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+
+    mbase_cb = ctx->mbase;
    
     memset(&mesg, 0, sizeof(struct message_t));
     
@@ -134,9 +135,9 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
     
     if(nd_mbase_KeyInv(mbase_cb) > 0)    nd_mbase_KeyInv(mbase_cb)--;
 
-    if( instance->ac_power_statue != AC_POWER_ON ) //低功耗
+    if( *ctx->ac_power_status != AC_POWER_ON ) //低功耗
     {
-        instance->ac_power_off_sec_cnt++;
+        ctx->ac_power_off_sec_cnt++;
 
         
         event_LowPower_pro(instance, pipeline, &mesg); // 事件 低功耗下处理
@@ -180,12 +181,12 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
         fr_dl698_sec_task(instance, pipeline);
         fr_dl645_sec_task(instance, pipeline);
         
-        if(instance->time.tm_sec == 33)     //效验
+        if(ctx->time->tm_sec == 33)     //效验
         {
             Check_para_Pro(instance);
         }
-        
-        if(((instance->time.tm_sec == 44) || (instance->time.tm_sec == 14)) && (nd_mbase_meter_start_cnt(mbase_cb) == 0))//每半分钟做计量监测，发现故障立即复位计量芯片
+
+        if(((ctx->time->tm_sec == 44) || (ctx->time->tm_sec == 14)) && (nd_mbase_meter_start_cnt(mbase_cb) == 0))//每半分钟做计量监测，发现故障立即复位计量芯片
         {
             if(0 != rn8209_target_check(instance))
             {
@@ -193,9 +194,9 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
             }
         }
         
-        if(instance->time.tm_sec == 0)  //定时补拉合闸
+        if(ctx->time->tm_sec == 0)  //定时补拉合闸
         {
-            if((instance->time.tm_min == 0) || (instance->time.tm_min == 15) || (instance->time.tm_min == 30) || (instance->time.tm_min == 45))
+            if((ctx->time->tm_min == 0) || (ctx->time->tm_min == 15) || (ctx->time->tm_min == 30) || (ctx->time->tm_min == 45))
             {
                 if(nd_mbase_relay_do(mbase_cb) == 0)
                 {
@@ -223,7 +224,7 @@ void SecTick_Task(struct instance_t* instance,  struct pipeline_t* pipeline)
 // !!!在此app中不做IO操作!!!
 int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-//    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
+    stategrid_context_t *ctx = stategrid_context_from(instance);
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
     size_t persitent_ec_size = nd_mbase_offset_persistent_energy_EC_label() - nd_mbase_offset_persistent_section_start();
@@ -231,7 +232,7 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
     uint32_t res = 0;
     int ret;
     struct mbase_control_block_t* mbase_cb;
-    mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    mbase_cb = ctx->mbase;
     
     if (ANA_GetStatus(ANA_STATUS_VDCINDROP))
     {
@@ -296,7 +297,7 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
             ND_SIM_STAGE("IOStateCheck");
             IOStateCheck(instance, pipeline);
 
-            instance->reset_flag = 0x00; //走完一圈秒任务后 复位标志清零
+            ctx->reset_flag = 0x00; //走完一圈秒任务后 复位标志清零
             break;
       case MSG_PAGE_KEY_UP:
             Key_Display(instance, pipeline, MSG_PAGE_KEY_UP);
@@ -304,7 +305,7 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
             break;
       case MSG_POWERON:
             //上电恢复参数
-            read_mcu_rtc(0x00, &instance->time);
+            read_mcu_rtc(0x00, ctx->time);
             get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
             res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size); //将EPROM中的数据恢复到RAM;  
@@ -372,7 +373,7 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
             //事件
             event_PowerOn_pro(instance, pipeline, mesg);
 
-            instance->need_data_recovery = 0;//数据恢复完成 
+            ctx->need_data_recovery = 0;//数据恢复完成
             break;
       case MSG_POWEROFF: //掉电相关的操作 不在此操作
             //开启EE电源和IO口时钟 //
@@ -383,13 +384,13 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
           
             //掉电需要保存数据
             //刷新停电时间ram
-            ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_control_block)),  (uint8_t *)&instance->time,  sizeof(nd_mbase_powerdown_tm(mbase_control_block)));
+            ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_control_block)),  (uint8_t *)ctx->time,  sizeof(nd_mbase_powerdown_tm(mbase_control_block)));
 
             nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志   
             get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
             nd_set_block(instance,RES_DEV_EEPROM, mbase_block_persistent_eprom,(uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;      
             nd_mbase_ec_save_success(mbase_cb) = 0;       //保存后 清 标志
-            instance->ac_power_off_sec_cnt = 0;
+            ctx->ac_power_off_sec_cnt = 0;
 
             event_poweroff_save(instance,pipeline,mesg);
 
@@ -410,14 +411,14 @@ int app_meter_base_entry(struct instance_t* instance, struct pipeline_t* pipelin
 
 int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline_t* pipeline, struct message_t* mesg)
 {
-//    struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)pipeline->ctx;
+    stategrid_context_t *ctx = stategrid_context_from(instance);
     struct mbase_control_block_t* mbase_control_block;
     uint32_t addr = 0;
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
     size_t persitent_ec_size = nd_mbase_offset_persistent_energy_EC_label() - nd_mbase_offset_persistent_section_start();
 
-    mbase_control_block = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
+    mbase_control_block = ctx->mbase;
     
     if (mbase_control_block == NULL)
     {
@@ -433,7 +434,7 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
         GPIOC->IE &= ~(BIT4|BIT5|BIT6);
         GPIOC->DAT |= (BIT6);
 
-        if(instance->need_data_recovery == 0x5A) //数据恢复
+        if(ctx->need_data_recovery == 0x5A) //数据恢复
         {
             //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
@@ -442,7 +443,7 @@ int app_meter_lowpower_wakeup_entry(struct instance_t* instance, struct pipeline
         
             rtc_check_poweron(instance);
             Energy_Meter_PowerON(instance, pipeline);
-            instance->need_data_recovery = 0x00;
+            ctx->need_data_recovery = 0x00;
         }
 
 
