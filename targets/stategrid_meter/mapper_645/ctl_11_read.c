@@ -6,7 +6,6 @@
 #include "645id_table.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
-#include "targets/stategrid_meter/app/devices.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 /***********************************************************************/
 /*  函数名称：GetCommTable                                             */

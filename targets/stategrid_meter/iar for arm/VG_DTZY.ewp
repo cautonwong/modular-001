@@ -2785,10 +2785,7 @@
         <name>$PROJ_DIR$\..\app\driver_entry.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\eeprom_legacy_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\nor_flash_legacy_adapter.c</name>
+        <name>$PROJ_DIR$\..\app\storage_device.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\port.h</name>

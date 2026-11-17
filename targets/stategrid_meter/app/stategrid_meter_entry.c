@@ -12,7 +12,7 @@
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_entry.h"
-#include "targets/stategrid_meter/app/devices.h"
+#include "targets/stategrid_meter/board/board_flash.h"
 #include "targets/stategrid_meter/board/board_ops.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
@@ -40,19 +40,6 @@ void nd_sim_after_run(struct instance_t* instance);
 
 
 struct mbase_control_block_t* mbase_cb_do_not_operation;//只用于仿真调试监控
-
-
-
-#ifdef WIN32
-const struct dev_info_t eeprom_dev = 
-{
-    0x00,0x01,0xFFFF,0x00,0x00, NULL, &eeprom_driver, NULL, NULL, NULL, NULL,".//e2prom.dat"
-};
-const struct dev_info_t nor_flash_dev = 
-{
-    0x01,0x01,0xFFFF,0x00,0x00, NULL, NULL, NULL, NULL, NULL, NULL,".//flash.dat"
-};
-#endif // WIN32
 
 const struct filter_t fr_resource_manager[] =
 {
@@ -449,9 +436,9 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     uint32_t persistent_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_persistent, mbase_block_persistent_size, mbase_block_static_size + mbase_block_cache_size);
 
     //注册EPROM  
-    add_device(instance, RES_DEV_EEPROM, &eeprom_dev,0x00);
+    add_device(instance, RES_DEV_EEPROM, 0x00);
     //注册FLASH
-    add_device(instance, RES_DEV_FLASH, &nor_flash_dev,4096);
+    add_device(instance, RES_DEV_FLASH, BOARD_FLASH_SECTOR);
 
 
     //注册参数区1 及其备份区  

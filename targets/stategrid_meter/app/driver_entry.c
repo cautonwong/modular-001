@@ -10,8 +10,8 @@
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "targets/stategrid_meter/app/devices.h"
-#include "targets/stategrid_meter/board/board_ops.h"
+#include "targets/stategrid_meter/board/board_eeprom.h"
+#include "targets/stategrid_meter/board/board_flash.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "kernel/legacy_control_block.h"
@@ -20,21 +20,6 @@
 static uint8_t fifo_buf[32];
 static struct fifo_t irq_fifo;
 static uint8_t meter_cover_cnt;
-
-const struct dev_info_t eeprom_dev=
-{
-    DEV_EEPROM,
-    1,
-    0xFFFF,
-    0,
-    0,
-    &iic_bus,
-    &eeprom_driver,
-    __NULL,
-    __NULL,
-    __NULL,
-    __NULL,
-};
 
 const UART_InitType  Uart_InitType_485 = 
 {
@@ -59,21 +44,6 @@ const UART_InitType  Uart_InitType_ir =
     UART_WORDLEN_9B,
     UART_FIRSTBIT_LSB,
     1200,
-};
-
-const struct dev_info_t nor_flash_dev=
-{
-    DEV_FLASH,
-    0,
-    0x7FFFFF,
-    0,
-    0,
-    &spi_mode3,
-    &nor_flash_driver,
-    __NULL,
-    __NULL,
-    __NULL,
-    __NULL,
 };
 
 
@@ -429,11 +399,11 @@ void dev_init(struct instance_t* instance, uint8_t power_mode)
 	
     IOStateCheckInit();
     
-    eeprom_dev.dev_driver_ops->dev_initialize(instance, &eeprom_dev);
-    
+    (void)board_eeprom();
+
     nd_board_key_input_enable();
 
-    nor_flash_dev.dev_driver_ops->dev_initialize(instance,&nor_flash_dev);
+    (void)board_flash();
 
     rn8209_target_power(instance, power_mode == AC_POWER_ON);
     

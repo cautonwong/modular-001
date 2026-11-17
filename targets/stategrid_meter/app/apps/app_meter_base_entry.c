@@ -23,7 +23,6 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
-#include "targets/stategrid_meter/app/devices.h"
 
 /* Target-only services the composition root still calls directly. */
 void fr_dl645_sec_task(void *instance, void *pipeline);

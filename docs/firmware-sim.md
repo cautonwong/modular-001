@@ -44,11 +44,11 @@ gprof ./firmware_sim gmon.out > profile.txt
 |---|---|
 | `tests/sim/sim_main.c` | 用 `mmap(MAP_32BIT)` 申请低 4 GiB 的 24 KiB 实例区；调用真实 `create_instance` 和真实入口 |
 | `tests/sim/sim_trace.c` | 每周期注入 RTC 事件、设置 `instance->ms`、输出 trace；提供 filter/报文/阶段钩子 |
-| `tests/sim/sim_devices.c` | 文件后端 EEPROM/flash `driver_ops_t`，以及返回零读数的 RN8209 桩 |
+| `tests/sim/sim_devices.c` | 文件后端的 `nd_storage_read/write/size`，以及返回零读数的 RN8209 桩 |
 | `tests/sim/sim_stubs.c` | MCU、看门狗、IRQ、继电器、LCD、ESAM 等板级入口 |
 | `tests/sim/include/sim_compat.h` | 保 `pid_t` 为 `uint8_t` 的 glibc 兼容层、CMSIS intrinsic 空实现、IAR 关键字 |
 | `tests/sim/include/core_cm0.h` | 屏蔽真实 CMSIS 的 Cortex-M0 汇编 |
-| `tools/firmware_sim_manifest.py` | 从 IAR `.ewp` 派生 172 个可移植源文件，排除 board/SOC/driver_entry |
+| `tools/firmware_sim_manifest.py` | 从 IAR `.ewp` 派生可移植源文件，排除 board/SOC/driver_entry/storage_device |
 | `tests/CMakeLists.txt` | `firmware_sim` 目标和 ctest 冒烟 |
 
 低 4 GiB 不是随便选的。资源管理器把地址存进 `uint32_t`：

@@ -1,94 +1,58 @@
 #include "sim.h"
 
 #include <stdio.h>
-#include <string.h>
 
-#include "nidavellir.h"
-#include "infra/kernel/resource_blocks.h"
+#include "kernel/resource_ids.h"
 #include "support/file_store.h"
+#include "targets/stategrid_meter/board/board_eeprom.h"
+#include "targets/stategrid_meter/board/board_flash.h"
 #include "targets/stategrid_meter/board/board_rn8209.h"
 
 static file_store_t eeprom_store;
 static file_store_t flash_store;
 
-extern const struct dev_info_t eeprom_dev;
-extern const struct dev_info_t nor_flash_dev;
-
-static int sim_eeprom_initialize(struct instance_t *instance,
-                                 const struct dev_info_t *dev)
+int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
+                    uint16_t len)
 {
-    (void)instance;
-    (void)dev;
+    if (device_name == RES_DEV_EEPROM) {
+        return nd_store_read(file_store_port(&eeprom_store), addr, buf, len);
+    }
+    if (device_name == RES_DEV_FLASH) {
+        return nd_store_read(file_store_port(&flash_store), addr, buf, len);
+    }
+    return -1;
+}
+
+int nd_storage_write(uint8_t device_name, uint32_t addr, const uint8_t *buf,
+                     uint16_t len)
+{
+    if (device_name == RES_DEV_EEPROM) {
+        return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
+    }
+    if (device_name == RES_DEV_FLASH) {
+        return nd_store_write(file_store_port(&flash_store), addr, buf, len);
+    }
+    return -1;
+}
+
+int nd_storage_erase(uint8_t device_name, uint32_t addr)
+{
+    /* The old sim control stub ignored erase; the image must stay untouched. */
+    (void)device_name;
+    (void)addr;
     return 0;
 }
 
-static int sim_eeprom_control(struct instance_t *instance,
-                              const struct dev_info_t *dev, uint8_t ctrl,
-                              void *ctrl_parameter)
+uint32_t nd_storage_size(uint8_t device_name)
 {
-    (void)instance;
-    (void)dev;
-    (void)ctrl;
-    (void)ctrl_parameter;
+    if (device_name == RES_DEV_EEPROM) {
+        return BOARD_EEPROM_SIZE;
+    }
+    if (device_name == RES_DEV_FLASH) {
+        return BOARD_FLASH_SIZE;
+    }
     return 0;
 }
-
-static int sim_eeprom_read(struct instance_t *instance,
-                           const struct dev_info_t *dev, uint32_t addr,
-                           uint16_t len, void *src)
-{
-    (void)instance;
-    if (dev == &eeprom_dev) {
-        return nd_store_read(file_store_port(&eeprom_store), addr, src, len);
-    }
-    return nd_store_read(file_store_port(&flash_store), addr, src, len);
-}
-
-static int sim_eeprom_write(struct instance_t *instance,
-                            const struct dev_info_t *dev, uint32_t addr,
-                            uint16_t len, void *src)
-{
-    (void)instance;
-    if (dev == &eeprom_dev) {
-        return nd_store_write(file_store_port(&eeprom_store), addr, src, len);
-    }
-    return nd_store_write(file_store_port(&flash_store), addr, src, len);
-}
-
-static const struct driver_ops_t sim_file_ops = {
-    sim_eeprom_initialize,
-    sim_eeprom_control,
-    sim_eeprom_read,
-    sim_eeprom_write,
-};
-
-const struct dev_info_t eeprom_dev = {
-    DEV_EEPROM,
-    1,
-    0xFFFF,
-    0,
-    0,
-    NULL,
-    &sim_file_ops,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-};
-
-const struct dev_info_t nor_flash_dev = {
-    DEV_FLASH,
-    0,
-    0x7FFFFF,
-    0,
-    0,
-    NULL,
-    &sim_file_ops,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-};
 
 static uint32_t sim_rn8209_regs[0x80];
 static uint8_t sim_rn8209_pending;
@@ -189,12 +153,12 @@ nd_rn8209_t *board_rn8209(void)
 
 int sim_devices_init(void)
 {
-    if (file_store_open(&eeprom_store, g_sim.eeprom_path, 0xFFFF, 0xFF) != 0) {
+    if (file_store_open(&eeprom_store, g_sim.eeprom_path, BOARD_EEPROM_SIZE, 0xFF) != 0) {
         fprintf(stderr, "firmware_sim: cannot open EEPROM image %s\n",
                 g_sim.eeprom_path);
         return -1;
     }
-    if (file_store_open(&flash_store, g_sim.flash_path, 0x7FFFFF, 0xFF) != 0) {
+    if (file_store_open(&flash_store, g_sim.flash_path, BOARD_FLASH_SIZE, 0xFF) != 0) {
         fprintf(stderr, "firmware_sim: cannot open flash image %s\n",
                 g_sim.flash_path);
         file_store_close(&eeprom_store);

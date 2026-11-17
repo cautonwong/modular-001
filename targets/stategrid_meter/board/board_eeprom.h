@@ -5,6 +5,8 @@
 
 #include "infra/drivers/storage/eeprom/eeprom.h"
 
+#define BOARD_EEPROM_SIZE 0xFFFFu
+
 /* Bit 1 reports an EEPROM fault to the platform port. */
 extern uint8_t DEVICE_ERR;
 
