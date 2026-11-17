@@ -14,7 +14,7 @@
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/app/iar_linker_symbols.h"

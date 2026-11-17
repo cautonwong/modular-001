@@ -14,7 +14,7 @@
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "infra/kernel/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 
 static uint8_t fifo_buf[32];

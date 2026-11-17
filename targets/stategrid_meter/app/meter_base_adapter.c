@@ -4,7 +4,7 @@
 
 #include "nidavellir.h"
 #include "application/ports/resource_access.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"

@@ -3,7 +3,7 @@
 #include "targets/stategrid_meter/app/storage_device.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b
 

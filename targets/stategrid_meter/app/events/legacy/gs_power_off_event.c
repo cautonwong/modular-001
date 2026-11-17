@@ -10,7 +10,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/power_off.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 #define PHASE_NUM 1   //单相或三相 支持1或3
 

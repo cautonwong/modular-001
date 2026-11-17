@@ -7,7 +7,7 @@
 
 #include "cpu_surport.h"
 #include "domain/common/status.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "nidavellir.h"
 #include "targets/stategrid_meter/board/meter_config.h"
 #include "targets/stategrid_meter/board/uart_driver.h"

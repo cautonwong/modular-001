@@ -40,7 +40,7 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
 
 当前的主要违规，也是重构的靶心：
 
-1. `struct mbase_control_block_t` 曾定义在 `nidavellir/include/applications.h`，约 330 行，把计量、费率、事件、显示参数、上报配置、继电器状态混在一个聚合根里。2026-11-10 已移到 `nidavellir/include/kernel/legacy_control_block.h`，聚合边界仍未拆开。
+1. `struct mbase_control_block_t` 曾定义在 `nidavellir/include/applications.h`，约 330 行，把计量、费率、事件、显示参数、上报配置、继电器状态混在一个聚合根里。2026-11-10 已移到 `targets/stategrid_meter/persistence/legacy_control_block.h`，聚合边界仍未拆开。
 2. `instances/stategrid_meter/port.h` 用宏（`U_data_fields`、`I_data_fields`、`static_start`、`dyn_cache_start`）把 target 字段注入 domain 聚合根。domain 反向依赖了 target。
 3. 持久化布局依赖对聚合根做 `offsetof`，字节布局与结构体字段顺序强绑定。
 4. `applications.h` 是一个约 32 KB 的全局 extern 清单，声明 70 个符号，而实现散落在

@@ -1,7 +1,7 @@
 #include "application/adapters/dl645/fr_645_env.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "nidavellir.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "kernel/resource_ids.h"
 #include "infra/kernel/resource_blocks.h"
 #include "port.h"

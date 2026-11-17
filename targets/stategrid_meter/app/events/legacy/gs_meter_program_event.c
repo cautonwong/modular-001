@@ -12,7 +12,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/program_list.h"
 #include "infra/kernel/resource_blocks.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 
 //编程事件 

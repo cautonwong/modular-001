@@ -5,7 +5,7 @@
 
 #include "domain/metering/metering.h"
 #include "infra/memory/arena.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 /* shortcut: one energy book per firmware. Move it into the target composition
  * root when the target owns instance state. */

@@ -10,7 +10,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/switch_err.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 // 上电运行期间 每秒调用
 // 负荷开关误动作 事件 判断:  返回1:记录发生                0:不记录        -1:记录结束

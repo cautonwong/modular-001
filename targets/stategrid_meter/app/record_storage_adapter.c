@@ -2,7 +2,7 @@
 
 #include "application/ports/record_storage.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "nidavellir.h"
 
 static nd_record_storage_port_t port;

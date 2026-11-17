@@ -176,7 +176,6 @@ foreach(src ${TEST_SOURCES})
 endforeach()
 
 target_include_directories(test_file_persistence PRIVATE
-    ${BLADE_ROOT}/nidavellir/include
     ${BLADE_ROOT}/targets/stategrid_meter
 )
 

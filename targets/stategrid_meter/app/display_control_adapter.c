@@ -4,7 +4,7 @@
 #include "targets/stategrid_meter/app/app_config.h"
 #include "domain/display/backlight.h"
 #include "domain/display/backlight_control.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "nidavellir.h"
 
 static nd_rtc_battery_state_t battery_state;

@@ -109,7 +109,7 @@ class LayoutTests(unittest.TestCase):
         source = r"""
 #include <stddef.h>
 #include <stdio.h>
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #define P(name) printf("%s %zu\n", #name, offsetof(struct mbase_control_block_t, name))
 int main(void) {
     P(static_section_start); P(static_section_end); P(static_chksum);

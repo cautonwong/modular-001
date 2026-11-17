@@ -2,6 +2,7 @@
 #include "domain/report/report_policy.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/app/app_entry.h"
+#include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "components/core/bus/nd_bus.h"
 #include "targets/stategrid_meter/board/meter_config.h"

@@ -11,7 +11,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/cover_open.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 #define COVEROPEN_DELAY_PARA 2 //开盖延时sec-1
 

@@ -2,7 +2,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "domain/common/status.h"
 #include "nidavellir.h"
-#include "kernel/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include <stddef.h>
 
 static struct mbase_control_block_t *mb(struct instance_t *instance)

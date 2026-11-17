@@ -16,6 +16,10 @@ void IOStateCheck(struct instance_t *instance, struct pipeline_t *pipeline);
 void timing_ftr(void *param);
 void IO_Interrupt(void *param);
 void rs485_init(struct instance_t *instance, struct pipeline_t *pipeline);
+void device_power_close(struct instance_t *instance);
+void device_power_close1(struct instance_t *instance);
+void device_power_open(struct instance_t *instance, struct pipeline_t *pipeline);
+void cpu_sleep_manage(struct instance_t *instance, struct pipeline_t *pipeline);
 extern const uint32_t baud_table[11];
 
 extern const uint8_t init_Meter_Type[];

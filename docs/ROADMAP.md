@@ -73,7 +73,7 @@
 
 验收：
 
-- `domain/metering` 不 include `kernel/legacy_control_block.h`。
+- `domain/metering` 不 include `targets/stategrid_meter/persistence/legacy_control_block.h`。
 - 账本端口不出现 `mbase` 类型。
 - 持久化探针数值不变，205/205 链接通过。
 
