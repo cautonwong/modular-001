@@ -24,8 +24,6 @@ NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 
 
 def special_name(parts: list[str]) -> str | None:
-    if parts[:2] == ["infra", "boards"] and len(parts) == 3:
-        return f"board.{parts[2]}"
     if parts[:2] == ["infra", "soc"] and len(parts) == 4:
         return f"soc.{parts[2]}_{parts[3]}"
     if parts[:2] == ["infra", "third_party"] and len(parts) == 4:

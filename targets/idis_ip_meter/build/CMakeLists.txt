@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(idis_app C)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
-set(BOARD ${ROOT}/infra/boards/stategrid_single_phase)
+set(BOARD ${ROOT}/targets/idis_ip_meter/board)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")

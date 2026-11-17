@@ -9,8 +9,8 @@
 #include "domain/common/status.h"
 #include "kernel/legacy_control_block.h"
 #include "nidavellir.h"
-#include "infra/boards/stategrid_single_phase/meter_config.h"
-#include "infra/boards/stategrid_single_phase/uart_driver.h"
+#include "targets/stategrid_meter/board/meter_config.h"
+#include "targets/stategrid_meter/board/uart_driver.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
 #define SIM_SCENARIO_MAX_EVENTS 64

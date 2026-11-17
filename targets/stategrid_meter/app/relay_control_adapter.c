@@ -5,14 +5,14 @@
 #include "fr_645_report.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "infra/boards/stategrid_single_phase/board_io.h"
+#include "targets/stategrid_meter/board/board_io.h"
 
 #include "domain/load_control/load_control.h"
 #include "infra/memory/arena.h"
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "infra/boards/stategrid_single_phase/relay_config.h"
+#include "targets/stategrid_meter/board/relay_config.h"
 #include "kernel/legacy_control_block.h"
 
 uint16_t relay_off_chk, relay_on_chk;

@@ -4,8 +4,8 @@
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "components/core/bus/nd_bus.h"
-#include "infra/boards/stategrid_single_phase/meter_config.h"
-#include "infra/boards/stategrid_single_phase/meter_status.h"
+#include "targets/stategrid_meter/board/meter_config.h"
+#include "targets/stategrid_meter/board/meter_status.h"
 #ifndef WIN32
 #include "cpu_surport.h"
 #endif // !WIN32
@@ -15,7 +15,7 @@
 #define AC_POWER_OFF 0x55
 #endif 
 
-#include "infra/boards/stategrid_single_phase/board_io.h"
+#include "targets/stategrid_meter/board/board_io.h"
 #ifdef ND_FIRMWARE_SIM
 void nd_sim_filter(struct instance_t* instance, struct pipeline_t* pipeline, const struct filter_t* filter, int ret);
 void nd_sim_message(struct instance_t* instance, struct message_t* mesg);

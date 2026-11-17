@@ -8,8 +8,8 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "cpu_surport.h"
 #include <math.h>
-#include "infra/boards/stategrid_single_phase/board_rn8209.h"
-#include "infra/boards/stategrid_single_phase/meter_status.h"
+#include "targets/stategrid_meter/board/board_rn8209.h"
+#include "targets/stategrid_meter/board/meter_status.h"
 #include "targets/stategrid_meter/app/metering/rn8209_target.h"
 #include "targets/stategrid_meter/app/devices.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"

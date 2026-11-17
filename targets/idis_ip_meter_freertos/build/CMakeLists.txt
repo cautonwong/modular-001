@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(idis_freertos_app C)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
-set(BOARD ${ROOT}/infra/boards/stategrid_single_phase)
+set(BOARD ${ROOT}/targets/idis_ip_meter_freertos/board)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
 set(FREERTOS_KERNEL_DIR
     "${ROOT}/infra/third_party/freertos/FreeRTOS-KernelV11.3.3"

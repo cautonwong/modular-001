@@ -17,7 +17,7 @@
 #include "targets/stategrid_meter/app/relay_control_adapter.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "infra/boards/stategrid_single_phase/relay_config.h"
+#include "targets/stategrid_meter/board/relay_config.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"

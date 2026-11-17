@@ -1,6 +1,22 @@
 # target/file references
 targets/idis_ip_meter/app/board_ports.c 1
+targets/idis_ip_meter/board/board_eeprom.c 1
+targets/idis_ip_meter/board/board_esam.c 1
+targets/idis_ip_meter/board/board_flash.c 1
+targets/idis_ip_meter/board/board_rn8209.c 1
+targets/idis_ip_meter/board/iic_driver.c 1
+targets/idis_ip_meter/board/relay.c 1
+targets/idis_ip_meter/board/spi_driver.c 1
+targets/idis_ip_meter/board/uart_driver.c 1
 targets/idis_ip_meter_freertos/app/board_ports.c 1
+targets/idis_ip_meter_freertos/board/board_eeprom.c 1
+targets/idis_ip_meter_freertos/board/board_esam.c 1
+targets/idis_ip_meter_freertos/board/board_flash.c 1
+targets/idis_ip_meter_freertos/board/board_rn8209.c 1
+targets/idis_ip_meter_freertos/board/iic_driver.c 1
+targets/idis_ip_meter_freertos/board/relay.c 1
+targets/idis_ip_meter_freertos/board/spi_driver.c 1
+targets/idis_ip_meter_freertos/board/uart_driver.c 1
 targets/msta/apps/demo_windows.c 1
 targets/msta/apps/pl_bt_rx_from_msta.c 14
 targets/msta/apps/pl_bt_tx_to_msta.c 18
@@ -87,6 +103,14 @@ targets/stategrid_meter/app/rtos/time_link.c 1
 targets/stategrid_meter/app/stategrid_meter_entry.c 39
 targets/stategrid_meter/app/tariff/tariff_applications.h 2
 targets/stategrid_meter/app/tariff_lookup_eeprom.c 4
+targets/stategrid_meter/board/board_eeprom.c 1
+targets/stategrid_meter/board/board_esam.c 1
+targets/stategrid_meter/board/board_flash.c 1
+targets/stategrid_meter/board/board_rn8209.c 1
+targets/stategrid_meter/board/iic_driver.c 1
+targets/stategrid_meter/board/relay.c 1
+targets/stategrid_meter/board/spi_driver.c 1
+targets/stategrid_meter/board/uart_driver.c 1
 targets/stategrid_meter/iar for arm/driver_test.c 1
 targets/stategrid_meter/persistence/meter_record.h 3
 targets/stategrid_meter/tests/unit/test_file_persistence.c 2

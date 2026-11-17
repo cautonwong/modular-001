@@ -1,5 +1,5 @@
-#include "infra/boards/stategrid_single_phase/board_flash.h"
-#include "infra/boards/stategrid_single_phase/board_ops.h"
+#include "targets/stategrid_meter/board/board_flash.h"
+#include "targets/stategrid_meter/board/board_ops.h"
 #include "cpu_surport.h"
 #include "nidavellir.h"
 

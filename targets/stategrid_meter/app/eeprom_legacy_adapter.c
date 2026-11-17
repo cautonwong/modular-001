@@ -1,5 +1,5 @@
-#include "infra/boards/stategrid_single_phase/board_eeprom.h"
-#include "infra/boards/stategrid_single_phase/board_ops.h"
+#include "targets/stategrid_meter/board/board_eeprom.h"
+#include "targets/stategrid_meter/board/board_ops.h"
 #include "nidavellir.h"
 
 /* Legacy driver_ops bridge for the resource tool. Delete with the device

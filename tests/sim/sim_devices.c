@@ -6,7 +6,7 @@
 #include "nidavellir.h"
 #include "infra/kernel/resource_blocks.h"
 #include "support/file_store.h"
-#include "infra/boards/stategrid_single_phase/board_rn8209.h"
+#include "targets/stategrid_meter/board/board_rn8209.h"
 
 static file_store_t eeprom_store;
 static file_store_t flash_store;
