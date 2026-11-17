@@ -1,8 +1,9 @@
 
-#include "nidavellir.h"
-#include "type_def.h"
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "infra/kernel/time_link.h"
 #include "targets/idis_ip_meter/board/relay_pins.h"
-#include "time_link.h"
 
 #define   RELAY_PLUSE_WD  8
 

@@ -1,7 +1,6 @@
 #include "targets/stategrid_meter/board/board_io.h"
 #include "targets/stategrid_meter/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 /* Display. */
 void nd_board_backlight_set(int on)

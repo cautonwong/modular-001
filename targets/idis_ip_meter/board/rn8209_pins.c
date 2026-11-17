@@ -1,7 +1,6 @@
 #include "targets/idis_ip_meter/board/rn8209_pins.h"
 #include "targets/idis_ip_meter/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 void nd_rn8209_reset_line_output(void)
 {

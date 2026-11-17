@@ -1,7 +1,6 @@
 #include "targets/stategrid_meter/board/relay_pins.h"
 #include "targets/stategrid_meter/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 void nd_relay_on_pulse(int active)
 {

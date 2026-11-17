@@ -1,5 +1,10 @@
-#include "nidavellir.h"
-#include "type_def.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+
+#include "nidavellir/include/kernel/utils.h"
+#include "nidavellir/include/type_def.h"
 
 
 /*

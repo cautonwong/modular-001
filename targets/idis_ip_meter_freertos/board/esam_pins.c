@@ -1,7 +1,6 @@
 #include "targets/idis_ip_meter_freertos/board/esam_pins.h"
 #include "targets/idis_ip_meter_freertos/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 void nd_esam_cs_set(int high)
 {

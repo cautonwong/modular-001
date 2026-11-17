@@ -1,5 +1,6 @@
 
 #include <stdbool.h>
+#include "flags.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "application/adapters/dl698/meter_base_view.h"

@@ -1,8 +1,7 @@
 #include "targets/idis_ip_meter_freertos/board/board_eeprom.h"
 
-#include "targets/idis_ip_meter_freertos/board/board_ops.h"
 #include "cpu_surport.h"
-#include "nidavellir.h"
+#include "targets/idis_ip_meter_freertos/board/iic_driver.h"
 
 #define ND_EEPROM_ERROR_JUDGE 5u
 
@@ -27,50 +26,25 @@ static void note_result(int ok)
 static int bus_write(void *ctx, uint8_t device, uint16_t addr,
                      const uint8_t *buf, uint16_t len)
 {
-    const struct bus_ops_t *ops = &iic_bus;
-    size_t index = ops->bus_index;
-    int ok = 1;
+    uint8_t prefix[2] = { (uint8_t)(addr >> 8), (uint8_t)addr };
+    int result;
 
     (void)ctx;
-    ops->ctrl(START, index);
-    ok = ops->tx(device, index)
-         && ops->tx((uint8_t)(addr >> 8), index)
-         && ops->tx((uint8_t)addr, index);
-    while (ok && len > 0) {
-        ok = ops->tx(*buf, index);
-        buf++;
-        len--;
-    }
-    ops->ctrl(STOP, index);
-    note_result(ok);
-    return ok ? 0 : -1;
+    result = nd_board_iic_write(device, prefix, sizeof(prefix), buf, len);
+    note_result(result == 0);
+    return result;
 }
 
 static int bus_read(void *ctx, uint8_t device, uint16_t addr, uint8_t *buf,
                     uint16_t len)
 {
-    const struct bus_ops_t *ops = &iic_bus;
-    size_t index = ops->bus_index;
-    int ok = 1;
+    uint8_t prefix[2] = { (uint8_t)(addr >> 8), (uint8_t)addr };
+    int result;
 
     (void)ctx;
-    ops->ctrl(START, index);
-    ok = ops->tx(device, index)
-         && ops->tx((uint8_t)(addr >> 8), index)
-         && ops->tx((uint8_t)addr, index);
-    ops->ctrl(START, index);
-    ok = ok && ops->tx((uint8_t)(device | 0x01u), index);
-    while (ok && len > 0) {
-        uint8_t byte;
-        ops->rx(&byte, index);
-        ops->ctrl(len > 1 ? ACK_1 : ACK_0, index);
-        *buf = byte;
-        buf++;
-        len--;
-    }
-    ops->ctrl(STOP, index);
-    note_result(ok);
-    return ok ? 0 : -1;
+    result = nd_board_iic_read(device, prefix, sizeof(prefix), buf, len);
+    note_result(result == 0);
+    return result;
 }
 
 static void bus_delay(void *ctx, uint32_t us)
@@ -98,9 +72,7 @@ static const nd_eeprom_config_t eeprom_config = {
 nd_eeprom_t *board_eeprom(void)
 {
     if (eeprom == NULL) {
-        if (iic_bus.init != NULL) {
-            (void)iic_bus.init(iic_bus.bus_index);
-        }
+        nd_board_iic_init();
         eeprom = nd_eeprom_init(&eeprom_storage, &eeprom_config);
     }
     return eeprom;

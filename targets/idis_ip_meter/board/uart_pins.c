@@ -1,7 +1,6 @@
 #include "targets/idis_ip_meter/board/uart_pins.h"
 #include "targets/idis_ip_meter/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 void nd_uart_rs485_receiver_enable(void)
 {

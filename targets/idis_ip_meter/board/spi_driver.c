@@ -6,11 +6,15 @@
  * @file
  *
  */
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #include "target.h"
 #include "core_cm0.h"
 #include "cpu_surport.h"
-#include "nidavellir.h"
-#include "type_def.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
+#include "targets/idis_ip_meter/board/spi_driver.h"
 #include "targets/idis_ip_meter/board/spi_pins.h"
 
 
@@ -21,218 +25,37 @@
 
 
 
-int spi_bus_init(size_t index)
-{  
+static int spi_bus_init(void)
+{
     //开漏
     nd_spi_cs_attention();
-    
+
     nd_spi_clk_attention();
-    
+
     nd_spi_mosi_attention();
-  
+
     nd_spi_miso_input();
-    
+
     nd_spi_mosi_output();
 
     nd_spi_mosi_set(1);
-    
+
     nd_spi_sck_output();
-    
+
     nd_spi_sck_set(0);
-    
-    
-    
+
+
+
     if (nd_spi_miso_read())
     {
         return true;
     }
-    
+
     return false;
 }
 
 
-
-int spi_send_byte(uint8_t byte  , size_t index)
-{
-    nd_spi_sck_set(1);
-    if (byte & 0x80)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x40)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x20)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x10)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x08)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }    
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x04)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }    
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x02)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(0);
-    SPI_DELAY();
-    nd_spi_sck_set(1);
-    if (byte & 0x01)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    } 
-    nd_spi_sck_set(0);    
-    SPI_DELAY();
-
-    return true;
-}
-
-
-int spi_recive_byte(uint8_t* byte , size_t index)
-{
-    register uint32_t rcv_byte = 0;
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x80;
-    }
-    
-    
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x40;
-    }
-    
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x20;
-    }
-    
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x10;
-    }
-    
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x08;
-    }
-    
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x04;
-    }
-    
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x02;
-    }
-    
-
-    nd_spi_sck_set(1);
-    SPI_DELAY();
-    nd_spi_sck_set(0);
-    if(nd_spi_miso_read())
-    {
-        rcv_byte |= 0x01;
-    }
-    
-    *byte =  (uint8_t)(rcv_byte & 0x000000FF);
-    
-    return true;
-}
-
-
-
-
-
-
-int spi_send_byte_mode3(uint8_t byte  , size_t index)
+static int spi_send_byte_mode3(uint8_t byte)
 {
     register uint32_t send_byte = byte;
     nd_spi_sck_set(0);
@@ -283,7 +106,7 @@ int spi_send_byte_mode3(uint8_t byte  , size_t index)
     else
     {
         nd_spi_mosi_set(0);
-    }    
+    }
     nd_spi_sck_set(1);
     nd_spi_sck_set(0);
     if (send_byte & 0x04)
@@ -293,7 +116,7 @@ int spi_send_byte_mode3(uint8_t byte  , size_t index)
     else
     {
         nd_spi_mosi_set(0);
-    }    
+    }
     nd_spi_sck_set(1);
     nd_spi_sck_set(0);
     if (send_byte & 0x02)
@@ -313,7 +136,7 @@ int spi_send_byte_mode3(uint8_t byte  , size_t index)
     else
     {
         nd_spi_mosi_set(0);
-    } 
+    }
     nd_spi_sck_set(1);
     nd_spi_sck_set(0);
 
@@ -321,14 +144,14 @@ int spi_send_byte_mode3(uint8_t byte  , size_t index)
 }
 
 
-int spi_recive_byte_mode3(uint8_t* byte , size_t index)
+static int spi_recive_byte_mode3(uint8_t *byte)
 {
     register uint32_t rcv_byte = 0;
-    
+
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 7);
     nd_spi_sck_set(0);
- 
+
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 6);
     nd_spi_sck_set(0);
@@ -336,7 +159,7 @@ int spi_recive_byte_mode3(uint8_t* byte , size_t index)
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 5);
     nd_spi_sck_set(0);
- 
+
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 4);
     nd_spi_sck_set(0);
@@ -344,7 +167,7 @@ int spi_recive_byte_mode3(uint8_t* byte , size_t index)
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 3);
     nd_spi_sck_set(0);
- 
+
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 2);
     nd_spi_sck_set(0);
@@ -352,20 +175,20 @@ int spi_recive_byte_mode3(uint8_t* byte , size_t index)
     nd_spi_sck_set(1);
     rcv_byte += (nd_spi_miso_read() << 1);
     nd_spi_sck_set(0);
- 
+
     nd_spi_sck_set(1);
     rcv_byte += nd_spi_miso_read();
     nd_spi_sck_set(0);
-    
+
     *byte = rcv_byte & 0x000000ff;
-    
+
     return true;
 }
 
 
 
 
-void spi_ctrl(uint8_t ctrl , size_t index)
+static void spi_ctrl(uint8_t ctrl)
 {
     switch(ctrl)
     {
@@ -382,32 +205,71 @@ void spi_ctrl(uint8_t ctrl , size_t index)
     }
 }
 
-const struct bus_ops_t spi_mode1 = 
-{
-   BUS_SPI,
-   1,
-   spi_bus_init,
-   __NULL,
-   spi_send_byte,
-   __NULL,
-   spi_recive_byte,
-   __NULL,
-   __NULL,
-   spi_ctrl,
-};
 
-const struct bus_ops_t spi_mode3 = 
+void nd_board_spi_init(nd_board_spi_t bus)
 {
-   BUS_SPI,
-   1,
-   spi_bus_init,
-   __NULL,
-   spi_send_byte_mode3,
-   __NULL,
-   spi_recive_byte_mode3,
-   __NULL,
-   __NULL,
-   spi_ctrl,
-};
+    if (bus == ND_BOARD_SPI_FLASH) {
+        (void)spi_bus_init();
+    }
+}
+
+
+void nd_board_spi_select(nd_board_spi_t bus, int active)
+{
+    if (bus == ND_BOARD_SPI_FLASH) {
+        spi_ctrl(active ? START : STOP);
+        return;
+    }
+    if (active) {
+        v85xxp_spi_ctrl(START, 0);
+        (void)mcu_spi_bus_init(0, 0);
+    } else {
+        v85xxp_spi_ctrl(STOP, 0);
+    }
+}
+
+
+int nd_board_spi_transfer(nd_board_spi_t bus, const uint8_t *tx, uint8_t *rx,
+                          uint16_t len)
+{
+    if (bus == ND_BOARD_SPI_FLASH) {
+        if (tx != NULL) {
+            while (len > 0) {
+                if (!spi_send_byte_mode3(*tx)) {
+                    return -1;
+                }
+                tx++;
+                len--;
+            }
+            return 0;
+        }
+        while (rx != NULL && len > 0) {
+            if (!spi_recive_byte_mode3(rx)) {
+                return -1;
+            }
+            rx++;
+            len--;
+        }
+        return rx != NULL ? 0 : -1;
+    }
+    if (tx == NULL && rx == NULL) {
+        return -1;
+    }
+    while (len > 0) {
+        if (tx != NULL) {
+            if (!mcu_spi_send_byte(*tx, 0)) {
+                return -1;
+            }
+            tx++;
+        } else {
+            if (!mcu_spi_recive_byte(rx, 0)) {
+                return -1;
+            }
+            rx++;
+        }
+        len--;
+    }
+    return 0;
+}
 
 /** @} */

@@ -53,9 +53,8 @@ add_executable(idis
 
 target_include_directories(idis PRIVATE
     ${ROOT}
-    ${ROOT}/nidavellir/include
-    ${ROOT}/nidavellir/include/kernel
     ${ROOT}/components/protocol/dlms/include
+    ${ROOT}/infra/kernel
     ${SOC}
     ${SOC}/vendor
     ${SOC}/vendor/Lib_Driver/inc

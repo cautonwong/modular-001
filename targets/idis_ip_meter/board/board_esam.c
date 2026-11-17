@@ -3,23 +3,22 @@
 #include <stddef.h>
 
 #include "cpu_surport.h"
-#include "targets/idis_ip_meter/board/board_ops.h"
 #include "targets/idis_ip_meter/board/esam_pins.h"
+#include "targets/idis_ip_meter/board/spi_driver.h"
 #include "lib_ana.h"
-#include "nidavellir.h"
 
 static int bus_transfer(void *ctx, uint8_t tx, uint8_t *rx)
 {
     (void)ctx;
     if (rx == NULL) {
-        (void)mcu_spi_ops.tx(tx, 0);
+        (void)nd_board_spi_transfer(ND_BOARD_SPI_ESAM, &tx, NULL, 1);
         return 0;
     }
     if (ANA_GetStatus(ANA_STATUS_VDCINDROP)) {
         return ND_ESAM_BUS_POWER_DOWN;
     }
     mcu_clear_watchdog();
-    (void)mcu_spi_ops.rx(rx, 0);
+    (void)nd_board_spi_transfer(ND_BOARD_SPI_ESAM, NULL, rx, 1);
     return 0;
 }
 
@@ -34,13 +33,12 @@ static void bus_power(void *ctx, int on)
     (void)ctx;
     if (on) {
         nd_esam_power_set(1);
-        mcu_spi_ops.ctrl(START, 0);
-        (void)mcu_spi_ops.init(0);
+        nd_board_spi_select(ND_BOARD_SPI_ESAM, 1);
         (void)mcu_delay_ms_power_down_quit(100);
         return;
     }
     nd_esam_power_set(0);
-    mcu_spi_ops.ctrl(STOP, 0);
+    nd_board_spi_select(ND_BOARD_SPI_ESAM, 0);
 }
 
 static void bus_delay(void *ctx, uint32_t us)

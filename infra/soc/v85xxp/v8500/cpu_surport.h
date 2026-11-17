@@ -1,8 +1,21 @@
 #ifndef _CPU_SURPORT_H_
 #define _CPU_SURPORT_H_
 
-#include "type_def.h"
-#include "nidavellir.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+
+struct instance_t;
+struct pipeline_t;
+
+#ifndef CODE
+#define CODE
+#endif
+
+#ifndef BIT
+#define BIT(x) (1ul << (x))
+#endif
 
 //typedef void (*isr_handle)(void);
 
@@ -25,6 +38,8 @@ extern int mcu_uart_send_byte(uint8_t send_data, size_t uart_index);
 
 extern int mcu_uart_recive_byte(uint8_t* byte , size_t uart_index);
 extern void mcu_uart_send_enable(uint8_t ops_enable, size_t uart_index);
+extern int mcu_uart_get_tx_status(size_t uart_index);
+extern int mcu_uart_get_rx_status(size_t uart_index);
 
 extern uint8_t mcu_uart_close(uint8_t uart_index);
 extern uint8_t mcu_uart_set_baud(uint32_t baud, uint8_t uart_index);
@@ -52,7 +67,7 @@ extern void cm0_systick_init(uint8_t cmd);
 //extern void ndv_isr_handle_regsit(isr_handle isr_handle_f , uint8_t irq);
 extern uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isrRegctx , uint8_t irq);
 
-extern uint8_t read_mcu_rtc(uint8_t addr, struct instance_t* instance);
+extern uint8_t read_mcu_rtc(uint8_t addr, struct tm *time);
 extern uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len);
 
 extern uint8_t mcu_adc_start_once(uint8_t chl_type);
@@ -112,23 +127,6 @@ enum irq_en
    IRQ_UART_RX_TM_OUT,
    IRQ_NUM
 };
-
-
-
-
-
-
-enum bus_type
-{
-    BUS_I2C,
-    BUS_SPI,
-    BUS_UART,
-};
-
-
-
-
-
 
 
 

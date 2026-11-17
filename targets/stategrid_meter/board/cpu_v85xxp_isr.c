@@ -1,8 +1,8 @@
 
 #include "target.h"
 #include "target_isr.h"
-#include "type_def.h"
 #include "lib_conf.h"
+#include "targets/stategrid_meter/board/pin_ops.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include "targets/stategrid_meter/board/relay_config.h"

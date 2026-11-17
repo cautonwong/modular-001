@@ -6,10 +6,13 @@
  * @file
  *
  */
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #include "cpu_surport.h"
-#include "nidavellir.h"
-#include "type_def.h"
-#include "time_link.h"
+#include "infra/kernel/fifo.h"
+#include "infra/kernel/time_link.h"
 #include "targets/stategrid_meter/board/uart_pins.h"
 #include "uart_driver.h"
 
@@ -238,6 +241,48 @@ int uart_chl_open(uint8_t chl_type)
     return false;
 }
 
+
+
+void nd_board_uart_init(size_t index, const void *config)
+{
+    (void)mcu_uart_init((void *)config, (uint8_t)index, 0);
+}
+
+
+void nd_board_uart_tx_enable(size_t index, uint8_t enable)
+{
+    mcu_uart_send_enable(enable, index);
+}
+
+
+void nd_board_uart_rx_enable(size_t index, uint8_t enable)
+{
+    mcu_uart_recive_enable(enable, index);
+}
+
+
+int nd_board_uart_write(size_t index, uint8_t byte)
+{
+    return mcu_uart_send_byte(byte, index) ? 0 : -1;
+}
+
+
+int nd_board_uart_tx_done(size_t index)
+{
+    return mcu_uart_get_tx_status(index);
+}
+
+
+int nd_board_uart_read(size_t index, uint8_t *byte)
+{
+    return mcu_uart_recive_byte(byte, index) ? 0 : -1;
+}
+
+
+int nd_board_uart_rx_done(size_t index)
+{
+    return mcu_uart_get_rx_status(index);
+}
 
 
 /** @} */

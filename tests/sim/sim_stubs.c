@@ -102,17 +102,17 @@ void mcu_power_off(void) {}
 void mcu_power_on(void) {}
 uint8_t mcu_get_power_status(void) { return 0; }
 
-uint8_t read_mcu_rtc(uint8_t addr, struct instance_t *instance)
+uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
 {
     (void)addr;
-    if (instance != NULL && sim_rtc_set_valid) {
-        instance->time.tm_year = 2000 + ((sim_rtc_set[5] >> 4) * 10)
+    if (time != NULL && sim_rtc_set_valid) {
+        time->tm_year = 2000 + ((sim_rtc_set[5] >> 4) * 10)
                                  + (sim_rtc_set[5] & 0x0F) - 1900;
-        instance->time.tm_mon = ((sim_rtc_set[4] >> 4) * 10) + (sim_rtc_set[4] & 0x0F) - 1;
-        instance->time.tm_mday = ((sim_rtc_set[3] >> 4) * 10) + (sim_rtc_set[3] & 0x0F);
-        instance->time.tm_hour = ((sim_rtc_set[2] >> 4) * 10) + (sim_rtc_set[2] & 0x0F);
-        instance->time.tm_min = ((sim_rtc_set[1] >> 4) * 10) + (sim_rtc_set[1] & 0x0F);
-        instance->time.tm_sec = ((sim_rtc_set[0] >> 4) * 10) + (sim_rtc_set[0] & 0x0F);
+        time->tm_mon = ((sim_rtc_set[4] >> 4) * 10) + (sim_rtc_set[4] & 0x0F) - 1;
+        time->tm_mday = ((sim_rtc_set[3] >> 4) * 10) + (sim_rtc_set[3] & 0x0F);
+        time->tm_hour = ((sim_rtc_set[2] >> 4) * 10) + (sim_rtc_set[2] & 0x0F);
+        time->tm_min = ((sim_rtc_set[1] >> 4) * 10) + (sim_rtc_set[1] & 0x0F);
+        time->tm_sec = ((sim_rtc_set[0] >> 4) * 10) + (sim_rtc_set[0] & 0x0F);
         sim_rtc_set_valid = 0;
         return 0;
     }
@@ -121,9 +121,9 @@ uint8_t read_mcu_rtc(uint8_t addr, struct instance_t *instance)
      * it re-synchronizes from the hardware RTC. A real RTC has advanced by
      * then; model that by advancing the simulated clock one second.
      */
-    if (instance != NULL && instance->time.tm_sec == 20) {
-        instance->time.tm_sec++;
-        rtc_tm_normalize(&instance->time);
+    if (time != NULL && time->tm_sec == 20) {
+        time->tm_sec++;
+        rtc_tm_normalize(time);
     }
     return 0;
 }

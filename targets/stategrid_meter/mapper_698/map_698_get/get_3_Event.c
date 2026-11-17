@@ -1,4 +1,6 @@
 #include "application/adapters/dl698/meter_base_view.h"
+#include "resource_ids.h"
+#include "type_def.h"
 #include "port.h"
 #include "application/ports/resource_access.h"
 #include "fr_698.h"

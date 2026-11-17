@@ -8,6 +8,7 @@ set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 includes=(
     -I "$root"
+    -I "$root/infra/kernel"
     -I "$root/nidavellir/include"
     -I "$root/nidavellir/include/kernel"
     -I "$root/targets/stategrid_meter"

@@ -13,7 +13,6 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/board/board_flash.h"
-#include "targets/stategrid_meter/board/board_ops.h"
 #include "infra/kernel/resource_blocks.h"
 #include "kernel/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -375,7 +374,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
         .tm_sec = 57
     };
     memcpy(&instance->time, &time, sizeof(struct tm));*/
-    read_mcu_rtc(0x00, instance);
+    read_mcu_rtc(0x00, &instance->time);
     ///////////////////////////////申请一个cache的BLOCK = 02/////////////////////////////////////////////
     if (NULL == add_block(instance, RES_DEV_RAM, control_block_cache, (2108)))
     {

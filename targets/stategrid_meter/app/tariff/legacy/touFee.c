@@ -282,7 +282,7 @@ void Rtc_Prossecc(void *instance, void *pipeline)
         }
         else
         {
-            read_mcu_rtc(0x00, instance);
+            read_mcu_rtc(0x00, nd_fr698_time(instance));
         }
         
         if(nd_fr698_time(instance)->tm_sec == 0)

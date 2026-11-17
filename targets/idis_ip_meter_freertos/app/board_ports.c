@@ -3,13 +3,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <time.h>
 
 #include "domain/common/store.h"
 #include "infra/kernel/fifo.h"
 #include "infra/memory/sector_store.h"
 #include "targets/idis_ip_meter_freertos/cosem/nd_measurement_port.h"
 #include "infra/kernel/resource_blocks.h"
-#include "nidavellir/include/kernel/device.h"
 #include "targets/idis_ip_meter_freertos/board/board_rn8209.h"
 #include "targets/idis_ip_meter_freertos/board/relay_pins.h"
 #include "targets/idis_ip_meter_freertos/board/uart_driver.h"
@@ -24,25 +24,25 @@
 
 
 
-static struct instance_t rtc_scratch;
+static struct tm rtc_scratch;
 
 int board_rtc_read(nd_dlms_datetime_t *now)
 {
     if (now == NULL || !read_mcu_rtc(0, &rtc_scratch)) {
         return -1;
     }
-    int year = rtc_scratch.time.tm_year + 1900;
-    int month = rtc_scratch.time.tm_mon + 1;
+    int year = rtc_scratch.tm_year + 1900;
+    int month = rtc_scratch.tm_mon + 1;
     if (year < 2020 || month < 1 || month > 12) {
         return -1;
     }
     *now = (nd_dlms_datetime_t){
         .year = (uint16_t)year,
         .month = (uint8_t)month,
-        .day = (uint8_t)rtc_scratch.time.tm_mday,
-        .hour = (uint8_t)rtc_scratch.time.tm_hour,
-        .minute = (uint8_t)rtc_scratch.time.tm_min,
-        .second = (uint8_t)rtc_scratch.time.tm_sec,
+        .day = (uint8_t)rtc_scratch.tm_mday,
+        .hour = (uint8_t)rtc_scratch.tm_hour,
+        .minute = (uint8_t)rtc_scratch.tm_min,
+        .second = (uint8_t)rtc_scratch.tm_sec,
         .status = 0,
     };
     return 0;

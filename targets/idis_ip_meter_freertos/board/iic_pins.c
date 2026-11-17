@@ -1,7 +1,6 @@
 #include "targets/idis_ip_meter_freertos/board/iic_pins.h"
 #include "targets/idis_ip_meter_freertos/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 void nd_iic_eeprom_power_set(int on)
 {

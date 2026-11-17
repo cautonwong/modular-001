@@ -2,6 +2,8 @@
 #ifndef _TIME_LINK_H
 #define _TIME_LINK_H
 
+#include <stdint.h>
+
 
 
 

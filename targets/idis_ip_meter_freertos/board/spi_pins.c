@@ -1,7 +1,6 @@
 #include "targets/idis_ip_meter_freertos/board/spi_pins.h"
 #include "targets/idis_ip_meter_freertos/board/pin_ops.h"
 #include "target.h"
-#include "type_def.h"
 
 void nd_spi_flash_power_set(int on)
 {

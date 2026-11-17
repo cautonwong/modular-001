@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(stategrid_single_phase C)
+project(idis_board C)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
@@ -12,9 +12,6 @@ set(BOARD_SOURCES
 add_library(board OBJECT ${BOARD_SOURCES})
 target_include_directories(board PRIVATE
     ${ROOT}
-    ${ROOT}/nidavellir/include
-    ${ROOT}/nidavellir/include/kernel
-    ${ROOT}/targets/stategrid_meter
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${SOC}
     ${SOC}/vendor

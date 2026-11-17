@@ -1,16 +1,12 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "target.h"
 #include "core_cm0.h"
 #include "cpu_surport.h"
-#include "nidavellir.h"
-#include "type_def.h"
+#include "targets/idis_ip_meter/board/iic_driver.h"
 #include "targets/idis_ip_meter/board/iic_pins.h"
-
-
-
-
-
-
 
 
 #define IIC_DELAY()     {               \
@@ -28,22 +24,7 @@ __NOP();__NOP();__NOP();__NOP();__NOP();}
 
 
 
-int iic_bus_init(size_t index)
-{
-    nd_iic_eeprom_power_set(1);
-    IIC_DELAY();
-    IIC_DELAY();
-    IIC_DELAY();
-    nd_iic_sda_output();
-    nd_iic_sda_set(1);
-    IIC_DELAY();
-    nd_iic_scl_set(1);
-    nd_iic_scl_output();
-    IIC_DELAY();
-    return true;
-}
-
-void iic_ctrl(uint8_t ctrl , size_t index)
+static void iic_ctrl(uint8_t ctrl)
 {
     switch(ctrl)
     {
@@ -60,7 +41,7 @@ void iic_ctrl(uint8_t ctrl , size_t index)
           nd_iic_scl_set(0);
           IIC_DELAY();
           break;
-        
+
         case STOP:
           nd_iic_sda_set(0);
           nd_iic_sda_output();
@@ -72,7 +53,7 @@ void iic_ctrl(uint8_t ctrl , size_t index)
           IIC_DELAY();
           break;
          case ACK_1:
-          nd_iic_sda_set(0); 
+          nd_iic_sda_set(0);
           nd_iic_sda_output();
           IIC_DELAY();
           nd_iic_scl_set(1);
@@ -94,15 +75,15 @@ void iic_ctrl(uint8_t ctrl , size_t index)
 
 
 
-int iic_send_byte(uint8_t Data , size_t index)
+static int iic_send_byte(uint8_t data)
 {
     register uint8_t i;
-        
+
     nd_iic_scl_set(0);
     nd_iic_sda_output();
     for( i=0;i<8;i++ )
     {
-        if( Data & 0x00000080 )
+        if( data & 0x00000080 )
         {
            nd_iic_sda_set(1);
         }
@@ -112,17 +93,17 @@ int iic_send_byte(uint8_t Data , size_t index)
         }
         IIC_DELAY();
         nd_iic_scl_set(1);
-        Data=Data<<1;
+        data=data<<1;
         IIC_DELAY();
         nd_iic_scl_set(0);
-        
+
     }
     IIC_DELAY();
     nd_iic_sda_input();
     IIC_DELAY();
     nd_iic_scl_set(1);
     IIC_DELAY();
-    
+
     while (nd_iic_sda_read() != 0)
     {
         if (++i >= 200)
@@ -133,18 +114,18 @@ int iic_send_byte(uint8_t Data , size_t index)
     }
     nd_iic_scl_set(0);
     IIC_DELAY();
-    
+
     return true;
 }
 
 
-int iic_recive_byte(uint8_t* byte , size_t index)
+static void iic_recive_byte(uint8_t *byte)
 {
     register uint32_t rcv_data = 0;
     register uint32_t i;
-    
+
     nd_iic_sda_input();
-    
+
     for( i=0;i<8;i++ )
     {
         nd_iic_scl_set(1);
@@ -155,26 +136,76 @@ int iic_recive_byte(uint8_t* byte , size_t index)
         nd_iic_scl_set(0);
         IIC_DELAY();
     }
-    
+
     *byte = (uint8_t)(rcv_data&0x000000FF);
-    
-    return true;
 }
 
-const struct bus_ops_t iic_bus = 
-{
-    BUS_I2C,
-    1,
-    iic_bus_init,
-    __NULL,
-    iic_send_byte,
-    __NULL,
-    iic_recive_byte,
-    __NULL,
-    __NULL,
-    iic_ctrl,
-};
 
+void nd_board_iic_init(void)
+{
+    nd_iic_eeprom_power_set(1);
+    IIC_DELAY();
+    IIC_DELAY();
+    IIC_DELAY();
+    nd_iic_sda_output();
+    nd_iic_sda_set(1);
+    IIC_DELAY();
+    nd_iic_scl_set(1);
+    nd_iic_scl_output();
+    IIC_DELAY();
+}
+
+
+int nd_board_iic_write(uint8_t device, const uint8_t *prefix,
+                       uint16_t prefix_len, const uint8_t *buf, uint16_t len)
+{
+    int ok;
+
+    iic_ctrl(START);
+    ok = iic_send_byte(device);
+    while (ok && prefix_len > 0) {
+        ok = iic_send_byte(*prefix);
+        prefix++;
+        prefix_len--;
+    }
+    while (ok && len > 0) {
+        ok = iic_send_byte(*buf);
+        buf++;
+        len--;
+    }
+    iic_ctrl(STOP);
+    return ok ? 0 : -1;
+}
+
+
+int nd_board_iic_read(uint8_t device, const uint8_t *prefix,
+                      uint16_t prefix_len, uint8_t *buf, uint16_t len)
+{
+    int ok;
+
+    iic_ctrl(START);
+    ok = iic_send_byte(device);
+    while (ok && prefix_len > 0) {
+        ok = iic_send_byte(*prefix);
+        prefix++;
+        prefix_len--;
+    }
+    iic_ctrl(START);
+    if (ok) {
+        ok = iic_send_byte((uint8_t)(device | 0x01u));
+    }
+    while (ok && len > 0) {
+        uint8_t byte;
+
+        iic_recive_byte(&byte);
+        iic_ctrl(len > 1 ? ACK_1 : ACK_0);
+        *buf = byte;
+        buf++;
+        len--;
+    }
+    iic_ctrl(STOP);
+    return ok ? 0 : -1;
+}
 
 
 /** @} */

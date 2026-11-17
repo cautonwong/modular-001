@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 
+#ifndef BIT
+#define BIT(x) (1ul << (x))
+#endif
+
 static inline uint32_t nd_pin_bitband_addr(uint32_t addr, uint32_t bit)
 {
     return (addr & 0xF0000000u) + 0x02000000u

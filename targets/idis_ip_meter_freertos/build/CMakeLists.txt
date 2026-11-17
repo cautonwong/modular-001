@@ -73,9 +73,8 @@ target_include_directories(idis_freertos PRIVATE
     ${FREERTOS}/portable/GCC/ARM_CM0
     ${APP_DIR}
     ${ROOT}
-    ${ROOT}/nidavellir/include
-    ${ROOT}/nidavellir/include/kernel
     ${ROOT}/components/protocol/dlms/include
+    ${ROOT}/infra/kernel
     ${SOC}
     ${SOC}/vendor
     ${SOC}/vendor/Lib_Driver/inc
