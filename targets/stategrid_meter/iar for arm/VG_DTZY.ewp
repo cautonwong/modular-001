@@ -2285,6 +2285,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\ports\record_storage.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\ports\resource_access.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
             </file>
             <file>

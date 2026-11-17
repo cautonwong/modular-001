@@ -350,6 +350,8 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     struct recipe_t *recipe = NULL;
     stategrid_context_t *ctx = stategrid_context_bind(instance);
 
+    resource_tool_bind(ctx);
+
 
     csstack_base_init();
 

@@ -124,6 +124,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/metering/application.c
     ${BLADE_ROOT}/application/metering/demand_registry.c
     ${BLADE_ROOT}/application/ports/record_storage.c
+    ${BLADE_ROOT}/application/ports/resource_access.c
     ${BLADE_ROOT}/application/adapters/dl698/dl698_time.c
     ${BLADE_ROOT}/application/adapters/dl698/parameter_port.c
     ${BLADE_ROOT}/application/adapters/dl698/report_list.c

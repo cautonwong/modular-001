@@ -7,6 +7,15 @@
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b
 
+/* The port hands the product context to the callbacks; the engine still runs
+ * on the kernel instance behind it. */
+static struct instance_t *resource_instance(void *ctx)
+{
+    stategrid_context_t *context = ctx;
+
+    return context->instance;
+}
+
 struct search_tempinfo_t
 {
     uint8_t device_name;
@@ -855,7 +864,7 @@ int application_norflash_erase(uint8_t device_name, uint32_t addr, uint32_t len)
 }
 #endif // WIN32
 
-int16_t nd_log_append(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t unit_size)
+static int16_t log_append_engine(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t unit_size)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL,* block02 = NULL;
@@ -936,7 +945,7 @@ int16_t nd_log_append(struct instance_t* instance, uint32_t index, uint8_t* buf,
     return unit_size;
 }
 
-int16_t nd_log_append_revise(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t offset, uint16_t unit_size)
+static int16_t log_append_revise_engine(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t offset, uint16_t unit_size)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL,* block02 = NULL;
@@ -994,9 +1003,8 @@ int16_t nd_log_append_revise(struct instance_t* instance, uint32_t index, uint8_
     return unit_size;
 }
 
-int16_t nd_log_output(void *ctx, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info)
+static int16_t log_output_engine(struct instance_t *instance, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL, * block02 = NULL;
     struct log_manager_t manager;
@@ -1207,7 +1215,7 @@ uint16_t nd_log_append_rollback(struct instance_t* instance, uint32_t index, uin
     return (last_num-curr_num);
 }
 
-int nd_log_clean(struct instance_t* instance, uint32_t index)
+static int log_clean_engine(struct instance_t* instance, uint32_t index)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL, * block02 = NULL;
@@ -1255,9 +1263,9 @@ int16_t __nd_get_index(struct instance_t* instance, uint32_t index, uint8_t* buf
 
 
 
-int16_t nd_get_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
+static int16_t resource_get_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
+    struct instance_t *instance = resource_instance(ctx);
     int ret = 0;
     uint8_t block_name = (uint8_t)(index >> 16);
     
@@ -1294,9 +1302,9 @@ int16_t __nd_set_index(struct instance_t* instance, uint32_t index, uint8_t* buf
 }
 
 
-int16_t nd_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
+static int16_t resource_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
+    struct instance_t *instance = resource_instance(ctx);
     int ret = 0;
     uint8_t block_name = (uint8_t)(index >> 16);
 
@@ -1311,9 +1319,9 @@ int16_t nd_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
     return ret;
 }
 
-int16_t nd_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
+static int16_t resource_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
+    struct instance_t *instance = resource_instance(ctx);
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
     uint32_t addr = 0x00;
@@ -1352,9 +1360,9 @@ int16_t __nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* b
 
 
 
-int16_t nd_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
+static int16_t resource_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
+    struct instance_t *instance = resource_instance(ctx);
     struct mbase_control_block_t* mbase_cb = (struct mbase_control_block_t*)get_pipeline_ctx(instance, pid_meter_base);
     uint32_t chkaddr = 0x00,end_addr=0;
     uint16_t checksum = 0;
@@ -1400,31 +1408,29 @@ int16_t nd_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 
 
 
-int16_t nd_get_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
+static int16_t resource_get_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
     uint32_t s_index = 0;
-    
+
     s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
-    return nd_get_index(instance, s_index, buf, len); 
+    return resource_get_index(ctx, s_index, buf, len);
 }
 
-int16_t nd_set_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
+static int16_t resource_set_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
     uint32_t s_index = 0;
-    
+
     s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
-    return nd_set_index(instance, s_index, buf, len); 
+    return resource_set_index(ctx, s_index, buf, len);
 }
 
 
 
 //addr_offset为偏移地址
 //check_erase  0,跨页不擦除，其他     跨页擦除 
-int16_t nd_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
+static int16_t resource_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
+    struct instance_t *instance = resource_instance(ctx);
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
     uint32_t addr = 0x00;
@@ -1448,9 +1454,9 @@ int16_t nd_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, 
     return len;
 }
 
-int16_t nd_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
+static int16_t resource_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
 {
-    struct instance_t *instance = (struct instance_t *)ctx;
+    struct instance_t *instance = resource_instance(ctx);
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
     uint32_t addr = 0x00;
@@ -1475,6 +1481,53 @@ int16_t nd_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, 
 //需要操作数据块的单个数据，目前有两种情况：
 // 情况1：当前块的分布是通过结构体来分配的，通过块的首地址和偏移来访问；这种情况需要通过结构体变量名来获取偏移值
 // 情况2：当前块的分布是通过表格来分配的，通过块的收地址和偏移来访问；这种情况需要初始化的时候把数据表格注册到reource；
+
+static int16_t resource_log_output(void *ctx, uint32_t index, uint8_t *buf,
+                                   uint16_t buf_size,
+                                   struct circular_info_t *info)
+{
+    return log_output_engine(resource_instance(ctx), index, buf, buf_size,
+                             info);
+}
+
+static int resource_log_clean(void *ctx, uint32_t index)
+{
+    return log_clean_engine(resource_instance(ctx), index);
+}
+
+static int16_t resource_log_append(void *ctx, uint32_t index, uint8_t *buf,
+                                   uint16_t unit_size)
+{
+    return log_append_engine(resource_instance(ctx), index, buf, unit_size);
+}
+
+static int16_t resource_log_append_revise(void *ctx, uint32_t index,
+                                          uint8_t *buf, uint16_t offset,
+                                          uint16_t unit_size)
+{
+    return log_append_revise_engine(resource_instance(ctx), index, buf,
+                                    offset, unit_size);
+}
+
+static nd_resource_port_t port;
+
+void resource_tool_bind(stategrid_context_t *ctx)
+{
+    port.ctx = ctx;
+    port.get_index = resource_get_index;
+    port.set_index = resource_set_index;
+    port.get_offset = resource_get_offset;
+    port.set_offset = resource_set_offset;
+    port.get_index_e2p = resource_get_index_e2p;
+    port.set_index_e2p = resource_set_index_e2p;
+    port.get_offset_flash = resource_get_offset_flash;
+    port.set_offset_flash = resource_set_offset_flash;
+    port.log_output = resource_log_output;
+    port.log_clean = resource_log_clean;
+    port.log_append = resource_log_append;
+    port.log_append_revise = resource_log_append_revise;
+    nd_resource_bind(&port);
+}
 
 
 

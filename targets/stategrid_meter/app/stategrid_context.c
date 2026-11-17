@@ -9,6 +9,7 @@ stategrid_context_t *stategrid_context_bind(void *instance)
 {
     struct instance_t *p = instance;
 
+    context.instance = p;
     context.time = &p->time;
     context.ms = &p->ms;
     context.ac_power_status = &p->ac_power_statue;

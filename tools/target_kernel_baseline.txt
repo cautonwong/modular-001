@@ -39,11 +39,12 @@ targets/stategrid_meter/app/relay_control_adapter.c 5
 targets/stategrid_meter/app/relay_control_adapter.h 1
 targets/stategrid_meter/app/rtos/nidavellir.c 61
 targets/stategrid_meter/app/stategrid_context.c 3
+targets/stategrid_meter/app/stategrid_context.h 2
 targets/stategrid_meter/app/stategrid_meter_entry.c 38
 targets/stategrid_meter/app/storage_device.c 1
 targets/stategrid_meter/app/tariff/tariff_applications.h 2
 targets/stategrid_meter/app/tariff_lookup_eeprom.c 4
 targets/stategrid_meter/persistence/meter_record.h 2
 targets/stategrid_meter/tests/unit/test_file_persistence.c 1
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.c 55
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.h 20
+targets/stategrid_meter/tools/app_resource_tool/resource_tool.c 45
+targets/stategrid_meter/tools/app_resource_tool/resource_tool.h 17

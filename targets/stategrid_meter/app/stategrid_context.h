@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 struct mbase_control_block_t;
+struct instance_t;
 struct tm;
 struct fifo_t;
 
@@ -11,6 +12,7 @@ struct fifo_t;
  * owns are references to its storage; the rest belong to the target. */
 typedef struct stategrid_context_t
 {
+    struct instance_t *instance;
     struct mbase_control_block_t *mbase;
     struct tm *time;
     uint32_t *ms;

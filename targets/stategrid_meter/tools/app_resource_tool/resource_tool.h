@@ -1,15 +1,12 @@
 ﻿#ifndef __RESOURCE_TOOL_H__
 #define __RESOURCE_TOOL_H__
 #include <stdint.h>
+#include "application/ports/resource_access.h"
 #include "infra/kernel/list.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 //内存管理的对齐
 #define RES_ALIGN_TYPE  uint32_t
-
-#define get_res(device_name, block_name)   (uint32_t)(((device_name) << 24) + ((block_name) << 16))
-
-#define CIRCULAR_OFFSET_SEQUENCE  0x01
-#define CIRCULAR_OFFSET_TIME    0x06
 
 //单一设备的块链表
 #pragma pack(push, 4)
@@ -46,17 +43,6 @@ struct log_manager_t
     uint16_t unit_size;
     uint16_t max_num;
 };
-
-struct circular_info_t
-{
-    uint8_t mode;                             // 0- 全部访问   1-按序号搜索    2-按发生时间搜索
-    uint16_t unit_size;                       //单体记录大小
-    uint32_t start_mark;                      //搜索时的起始标志
-    uint32_t end_mark;                        //搜索时的结束标志
-    uint16_t read_ptr;                        //读的位置
-    uint16_t curr_num;                        //已经读了多少条
-    uint16_t valid_num;                       //符合的条数
-};
 #pragma pack(pop)
 
 struct instance_t* create_instance(uint8_t device_name, uint32_t first_addr, uint32_t size, uint32_t resource_blok_size, uint8_t resource_block_name);
@@ -80,29 +66,8 @@ uint32_t* register_log(struct instance_t* instance, uint8_t device_name, uint8_t
 uint32_t* register_parameter(struct instance_t* instance, uint8_t device_name, uint8_t block_name, uint32_t block_size,
     int16_t(*fun)(struct instance_t* instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t *offset));
 
-
-
-
-int nd_log_clean(struct instance_t* instance, uint32_t index);
-int16_t nd_log_append(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t unit_size);
-int16_t nd_log_append_revise(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t offset, uint16_t unit_size);
-int16_t nd_log_output(void *ctx, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info);
-
-
-
-int16_t nd_get_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size);
-int16_t nd_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size);
-
-int16_t nd_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len);
-int16_t nd_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len);
-
 int16_t nd_size(struct instance_t* instance, uint8_t *buf, uint32_t id);
 
-
-int16_t nd_get_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len);
-int16_t nd_set_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len);
-
-int16_t nd_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase);
-int16_t nd_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len);
+void resource_tool_bind(stategrid_context_t *ctx);
 
 #endif
