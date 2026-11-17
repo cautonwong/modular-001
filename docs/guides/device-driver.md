@@ -6,7 +6,7 @@
 
 驱动只做三件事。把总线上的寄存器或存储操作翻译成函数。检查参数和范围。返回 0 或负的错误码。
 
-驱动不做这些事。不 include `nidavellir.h`、`kernel/`、`targets/`、`type_def.h`、`target.h`、`cpu_surport.h`。不出现 `struct instance_t`、`struct dev_info_t`、`driver_ops_t`、`struct bus_ops_t`。不保存校准参数。不读 board 全局变量。
+驱动不做这些事。不 include `targets/`、`type_def.h`、`target.h`、`cpu_surport.h`。不出现 `struct dev_info_t`、`driver_ops_t`、`struct bus_ops_t`。不保存校准参数。不读 board 全局变量。
 
 `tools/check_drivers.py` 强制上述约束。
 

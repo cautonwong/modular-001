@@ -1,20 +1,12 @@
-#include "nidavellir.h"
 #include "resource_tool.h"
+#include "components/core/types/utils.h"
+#include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/app/storage_device.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b
-
-/* The port hands the product context to the callbacks; the engine still runs
- * on the kernel instance behind it. */
-static struct instance_t *resource_instance(void *ctx)
-{
-    stategrid_context_t *context = ctx;
-
-    return context->instance;
-}
 
 struct search_tempinfo_t
 {
@@ -224,7 +216,6 @@ void *__nd_malloc(uint32_t addr,uint32_t *used, uint32_t size, uint32_t block_si
     uint32_t start = addr + *used;
 
     size = (((size + (sizeof(RES_ALIGN_TYPE))) - ((RES_ALIGN_TYPE)1)) / (sizeof(RES_ALIGN_TYPE))) * (sizeof(RES_ALIGN_TYPE));
-    log_printf("malloc_size = %d\n", size);
     if (free >= size)
     {
         *used += size;
@@ -242,7 +233,6 @@ void *__nd_calloc(uint32_t addr,uint32_t *used, uint32_t size, uint32_t block_si
 
 
     size = (((size + (sizeof(RES_ALIGN_TYPE))) - ((RES_ALIGN_TYPE)1)) / (sizeof(RES_ALIGN_TYPE))) * (sizeof(RES_ALIGN_TYPE));
-    log_printf("malloc_size = %d\n", size);
     if (free >= size)
     {
         *used += size;
@@ -251,7 +241,7 @@ void *__nd_calloc(uint32_t addr,uint32_t *used, uint32_t size, uint32_t block_si
 
     return NULL;
 }
-struct block_device_t* look_up_device(struct instance_t* instance, uint8_t device_name)
+struct block_device_t* look_up_device(stategrid_context_t *instance, uint8_t device_name)
 {
     struct block_device_t* device = NULL;
     struct list_head* p;
@@ -265,7 +255,7 @@ struct block_device_t* look_up_device(struct instance_t* instance, uint8_t devic
     return NULL;
 }
 
-struct resource_block_t* look_up_block(struct instance_t* instance, struct block_device_t* device, uint8_t block_name)
+struct resource_block_t* look_up_block(stategrid_context_t *instance, struct block_device_t* device, uint8_t block_name)
 {
     struct resource_block_t* block = NULL;
     struct list_head* p;
@@ -283,7 +273,7 @@ struct resource_block_t* look_up_block(struct instance_t* instance, struct block
 }
 
 //初始化为0
-void* nd_malloc(struct instance_t *instance, uint8_t block_name, uint32_t size)
+void* nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -300,7 +290,7 @@ void* nd_malloc(struct instance_t *instance, uint8_t block_name, uint32_t size)
     return p;
 }
 //不初始化
-void* nd_calloc(struct instance_t *instance, uint8_t block_name, uint32_t size)
+void* nd_calloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -319,7 +309,7 @@ void* nd_calloc(struct instance_t *instance, uint8_t block_name, uint32_t size)
 
 
 //注册API
-uint32_t *add_block(struct instance_t* instance, uint8_t device_name, uint8_t block_name, uint32_t block_size)
+uint32_t *add_block(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t block_size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -349,7 +339,7 @@ uint32_t *add_block(struct instance_t* instance, uint8_t device_name, uint8_t bl
     return (uint32_t *)block->first_addr;       
 }
 
-uint32_t *add_inside_block(struct instance_t* instance, uint8_t device_name,uint8_t block_name, uint8_t inside_block_name, uint32_t block_size, uint32_t offset)
+uint32_t *add_inside_block(stategrid_context_t *instance, uint8_t device_name,uint8_t block_name, uint8_t inside_block_name, uint32_t block_size, uint32_t offset)
 {
     struct block_device_t* device = NULL;
     struct block_device_t* ram_device = NULL;
@@ -383,16 +373,15 @@ uint32_t *add_inside_block(struct instance_t* instance, uint8_t device_name,uint
     return (uint32_t *)inside_block->first_addr;
 }
 
-struct instance_t* create_instance(uint8_t device_name, uint32_t first_addr, uint32_t size, uint32_t resource_blok_size,uint8_t resource_block_name)
+stategrid_context_t *stategrid_context_create(uint8_t device_name, uint32_t first_addr, uint32_t size, uint32_t resource_blok_size,uint8_t resource_block_name)
 {
-    struct instance_t* instance = NULL;
+    stategrid_context_t *instance = NULL;
     struct block_device_t* device = NULL; //创建RAM设备
     struct resource_block_t* block = NULL;
     uint32_t used = 0x00;
 
-    instance = __nd_malloc(first_addr,&used,sizeof(struct instance_t), size);
+    instance = __nd_malloc(first_addr,&used,sizeof(stategrid_context_t), size);
     //初始化链表头
-    init_list_head(&instance->app_list);
     init_list_head(&instance->dev_list);
     init_list_head(&instance->map_list);
     //创建RAM设备
@@ -424,7 +413,7 @@ struct instance_t* create_instance(uint8_t device_name, uint32_t first_addr, uin
 }
 
 //注册设备的API 先创建RAM设备；
-int8_t add_device(struct instance_t* instance, uint8_t device_name, uint32_t sector)
+int8_t add_device(stategrid_context_t *instance, uint8_t device_name, uint32_t sector)
 {
     struct block_device_t* device = NULL;
     struct block_device_t* ram_device = NULL;
@@ -453,8 +442,8 @@ int8_t add_device(struct instance_t* instance, uint8_t device_name, uint32_t sec
     return 1;
 }
 
-struct resource_map_t* register_map(struct instance_t* instance,uint8_t map_name,
-    int (*fun)(struct instance_t *instance, uint32_t id,uint8_t *buf, uint16_t buf_size, void *ctx, uint16_t mode))
+struct resource_map_t* register_map(stategrid_context_t *instance,uint8_t map_name,
+    int (*fun)(stategrid_context_t *instance, uint32_t id,uint8_t *buf, uint16_t buf_size, void *ctx, uint16_t mode))
 {
     struct resource_block_t* block = NULL;
     struct resource_map_t* map = NULL;
@@ -479,7 +468,7 @@ struct resource_map_t* register_map(struct instance_t* instance,uint8_t map_name
     return map;
 }
 
-int16_t look_up_map(struct instance_t* instance,uint32_t id, uint8_t *buf, uint16_t buf_size, void *ctx,uint16_t mode)
+int16_t look_up_map(stategrid_context_t *instance,uint32_t id, uint8_t *buf, uint16_t buf_size, void *ctx,uint16_t mode)
 {
     struct resource_map_t* map = NULL;
     struct list_head* p;
@@ -494,28 +483,31 @@ int16_t look_up_map(struct instance_t* instance,uint32_t id, uint8_t *buf, uint1
 }
 
 
-int16_t nd_get(struct instance_t* instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_get(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
-    return look_up_map(instance, id, buf, buf_size, ctx, RESOURCE_MAP_GET);
+    return look_up_map((stategrid_context_t *)instance, id, buf, buf_size, ctx,
+                       RESOURCE_MAP_GET);
 }
 
-int16_t nd_set(struct instance_t* instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_set(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
-    return look_up_map(instance, id, buf, buf_size, ctx, RESOURCE_MAP_SET);
+    return look_up_map((stategrid_context_t *)instance, id, buf, buf_size, ctx,
+                       RESOURCE_MAP_SET);
 }
 
-int16_t nd_action(struct instance_t* instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
-    return look_up_map(instance, id, buf, buf_size, ctx, RESOURCE_MAP_ACTION);
+    return look_up_map((stategrid_context_t *)instance, id, buf, buf_size, ctx,
+                       RESOURCE_MAP_ACTION);
 }
 
-int16_t nd_get_info(struct instance_t* instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_get_info(stategrid_context_t *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
     uint16_t mode = 0x0100;
     return look_up_map(instance, id, buf, buf_size, ctx, mode);
 }
 
-int16_t nd_get_block(struct instance_t* instance, uint32_t res, uint8_t* buf,uint32_t buf_size)
+int16_t nd_get_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf,uint32_t buf_size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -532,7 +524,7 @@ int16_t nd_get_block(struct instance_t* instance, uint32_t res, uint8_t* buf,uin
     return 1;
 }
 
-int16_t nd_set_block(struct instance_t* instance, uint32_t res, uint8_t* buf, uint32_t buf_size)
+int16_t nd_set_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf, uint32_t buf_size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -548,8 +540,8 @@ int16_t nd_set_block(struct instance_t* instance, uint32_t res, uint8_t* buf, ui
     return 1;
 }
 
-uint32_t* __register(struct instance_t* instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
-    int16_t(*fun)(struct instance_t* instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t* depth))
+uint32_t* __register(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
+    int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t* depth))
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -582,24 +574,25 @@ uint32_t* __register(struct instance_t* instance, uint8_t device_name, uint8_t b
     return (uint32_t*)block->first_addr;
 }
 
-uint32_t* register_log(struct instance_t* instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
-    int16_t(*fun)(struct instance_t* instance, uint16_t id, uint32_t* addr, uint32_t* len, uint32_t* depth))
+uint32_t* register_log(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
+    int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t* addr, uint32_t* len, uint32_t* depth))
 {
     return __register(instance, device_name, block_name, relation_device, relation_name, block_size, fun);
 }
 
-uint32_t* register_parameter(struct instance_t* instance, uint8_t device_name, uint8_t block_name, uint32_t block_size,
-    int16_t(*fun)(struct instance_t* instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t *offset))
+uint32_t* register_parameter(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t block_size,
+    int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t *offset))
 {
     return __register(instance, device_name, block_name, 0x00, 0x00, block_size, fun);
 }
 //
-int16_t nd_size(struct instance_t* instance, uint8_t *buf, uint32_t id)
+int16_t nd_size(void *instance, uint8_t *buf, uint32_t id)
 {
-    return look_up_map(instance, id, buf, 0, NULL, RESOURCE_MAP_GET);  
+    return look_up_map((stategrid_context_t *)instance, id, buf, 0, NULL,
+                       RESOURCE_MAP_GET);
 }
 
-int16_t get_block_frist_addr(struct instance_t *instance, uint8_t device_name, uint8_t block_name, uint32_t *addr)
+int16_t get_block_frist_addr(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t *addr)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -864,7 +857,7 @@ int application_norflash_erase(uint8_t device_name, uint32_t addr, uint32_t len)
 }
 #endif // WIN32
 
-static int16_t log_append_engine(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t unit_size)
+static int16_t log_append_engine(stategrid_context_t *instance, uint32_t index, uint8_t* buf, uint16_t unit_size)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL,* block02 = NULL;
@@ -945,7 +938,7 @@ static int16_t log_append_engine(struct instance_t* instance, uint32_t index, ui
     return unit_size;
 }
 
-static int16_t log_append_revise_engine(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t offset, uint16_t unit_size)
+static int16_t log_append_revise_engine(stategrid_context_t *instance, uint32_t index, uint8_t* buf, uint16_t offset, uint16_t unit_size)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL,* block02 = NULL;
@@ -1003,7 +996,7 @@ static int16_t log_append_revise_engine(struct instance_t* instance, uint32_t in
     return unit_size;
 }
 
-static int16_t log_output_engine(struct instance_t *instance, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info)
+static int16_t log_output_engine(stategrid_context_t *instance, uint32_t index, uint8_t* buf, uint16_t buf_size, struct circular_info_t* info)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL, * block02 = NULL;
@@ -1125,7 +1118,7 @@ int16_t _Data_handling(uint32_t addr_a, uint32_t addr_b, int32_t len, struct blo
 }
 
 //返回-1 改为 返回0， 
-uint16_t nd_log_append_rollback(struct instance_t* instance, uint32_t index, uint8_t public_flash_name, uint32_t last_time,uint32_t curr_time)
+uint16_t nd_log_append_rollback(stategrid_context_t *instance, uint32_t index, uint8_t public_flash_name, uint32_t last_time,uint32_t curr_time)
 {
     struct circular_info_t info;
     struct block_device_t* device01 = NULL, * device02 = NULL;
@@ -1215,7 +1208,7 @@ uint16_t nd_log_append_rollback(struct instance_t* instance, uint32_t index, uin
     return (last_num-curr_num);
 }
 
-static int log_clean_engine(struct instance_t* instance, uint32_t index)
+static int log_clean_engine(stategrid_context_t *instance, uint32_t index)
 {
     struct block_device_t* device01 = NULL, * device02 = NULL;
     struct resource_block_t* block01 = NULL, * block02 = NULL;
@@ -1241,7 +1234,7 @@ static int log_clean_engine(struct instance_t* instance, uint32_t index)
 }
 
 
-int16_t __nd_get_index(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t size)
+int16_t __nd_get_index(stategrid_context_t *instance, uint32_t index, uint8_t* buf, uint16_t size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -1265,7 +1258,7 @@ int16_t __nd_get_index(struct instance_t* instance, uint32_t index, uint8_t* buf
 
 static int16_t resource_get_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
-    struct instance_t *instance = resource_instance(ctx);
+    stategrid_context_t *instance = (stategrid_context_t *)ctx;
     int ret = 0;
     uint8_t block_name = (uint8_t)(index >> 16);
     
@@ -1282,7 +1275,7 @@ static int16_t resource_get_index(void *ctx, uint32_t index, uint8_t* buf, uint1
     return ret;
 }
 
-int16_t __nd_set_index(struct instance_t* instance, uint32_t index, uint8_t* buf, uint16_t size)
+int16_t __nd_set_index(stategrid_context_t *instance, uint32_t index, uint8_t* buf, uint16_t size)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -1304,7 +1297,7 @@ int16_t __nd_set_index(struct instance_t* instance, uint32_t index, uint8_t* buf
 
 static int16_t resource_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
-    struct instance_t *instance = resource_instance(ctx);
+    stategrid_context_t *instance = (stategrid_context_t *)ctx;
     int ret = 0;
     uint8_t block_name = (uint8_t)(index >> 16);
 
@@ -1321,7 +1314,7 @@ static int16_t resource_set_index(void *ctx, uint32_t index, uint8_t* buf, uint1
 
 static int16_t resource_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
-    struct instance_t *instance = resource_instance(ctx);
+    stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
     uint32_t addr = 0x00;
@@ -1339,7 +1332,7 @@ static int16_t resource_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uin
     return len;
 }
 
-int16_t __nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* buf, uint16_t len)
+int16_t __nd_set_offset(stategrid_context_t *instance, uint32_t offset, uint8_t* buf, uint16_t len)
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
@@ -1363,7 +1356,7 @@ int16_t __nd_set_offset(struct instance_t* instance, uint32_t offset, uint8_t* b
 static int16_t resource_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
     stategrid_context_t *context = ctx;
-    struct instance_t *instance = resource_instance(ctx);
+    stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct mbase_control_block_t* mbase_cb = context->mbase;
     uint32_t chkaddr = 0x00,end_addr=0;
     uint16_t checksum = 0;
@@ -1431,7 +1424,7 @@ static int16_t resource_set_index_e2p(void *ctx, uint8_t* buf, uint8_t block_nam
 //check_erase  0,跨页不擦除，其他     跨页擦除 
 static int16_t resource_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
 {
-    struct instance_t *instance = resource_instance(ctx);
+    stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
     uint32_t addr = 0x00;
@@ -1457,7 +1450,7 @@ static int16_t resource_set_offset_flash(void *ctx, uint8_t blockname, uint32_t 
 
 static int16_t resource_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
 {
-    struct instance_t *instance = resource_instance(ctx);
+    stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
     uint32_t addr = 0x00;
@@ -1487,26 +1480,26 @@ static int16_t resource_log_output(void *ctx, uint32_t index, uint8_t *buf,
                                    uint16_t buf_size,
                                    struct circular_info_t *info)
 {
-    return log_output_engine(resource_instance(ctx), index, buf, buf_size,
+    return log_output_engine((stategrid_context_t *)ctx, index, buf, buf_size,
                              info);
 }
 
 static int resource_log_clean(void *ctx, uint32_t index)
 {
-    return log_clean_engine(resource_instance(ctx), index);
+    return log_clean_engine((stategrid_context_t *)ctx, index);
 }
 
 static int16_t resource_log_append(void *ctx, uint32_t index, uint8_t *buf,
                                    uint16_t unit_size)
 {
-    return log_append_engine(resource_instance(ctx), index, buf, unit_size);
+    return log_append_engine((stategrid_context_t *)ctx, index, buf, unit_size);
 }
 
 static int16_t resource_log_append_revise(void *ctx, uint32_t index,
                                           uint8_t *buf, uint16_t offset,
                                           uint16_t unit_size)
 {
-    return log_append_revise_engine(resource_instance(ctx), index, buf,
+    return log_append_revise_engine((stategrid_context_t *)ctx, index, buf,
                                     offset, unit_size);
 }
 

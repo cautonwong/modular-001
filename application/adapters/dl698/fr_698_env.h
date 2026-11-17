@@ -7,7 +7,6 @@
 #include <string.h>
 
 struct tm;
-struct instance_t;
 struct nd_dl698_msg;
 
 /* Legacy services the adapter consumes; implemented by kernel or target. */
@@ -41,19 +40,19 @@ void *nd_instance_upgrade_info(void *instance);
 int update_plc_baut_tick(void *instance,
                          void *pipeline,
                          struct nd_dl698_msg *mesg);
-void app_handle_mac_suspend(struct instance_t *instance, uint32_t oad);
+void app_handle_mac_suspend(void *instance, uint32_t oad);
 void fr_698_MeterWr_program_judge(void *instance,
                                   void *pipeline,
                                   struct nd_dl698_msg *mesg);
-int16_t nd_size(struct instance_t *instance, uint8_t *buf, uint32_t id);
+int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
 
-struct tm *nd_fr698_time(struct instance_t *instance);
-uint8_t *nd_fr698_apdu_cache(struct instance_t *instance);
-void *nd_fr698_plc_ctx(struct instance_t *instance);
-uint8_t *nd_fr698_power_state(struct instance_t *instance);
-uint8_t *nd_fr698_reset_flag(struct instance_t *instance);
-uint32_t nd_fr698_ms(struct instance_t *instance);
-uint32_t *nd_fr698_ac_power_off_sec_cnt(struct instance_t *instance);
+struct tm *nd_fr698_time(void *instance);
+uint8_t *nd_fr698_apdu_cache(void *instance);
+void *nd_fr698_plc_ctx(void *instance);
+uint8_t *nd_fr698_power_state(void *instance);
+uint8_t *nd_fr698_reset_flag(void *instance);
+uint32_t nd_fr698_ms(void *instance);
+uint32_t *nd_fr698_ac_power_off_sec_cnt(void *instance);
 
 void *nd_fr698_pipeline_ctx(const void *pipeline);
 uint32_t nd_fr698_pipeline_id(const void *pipeline);

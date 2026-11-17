@@ -6,7 +6,6 @@
 #include "cpu_surport.h"
 #include "driver_entry.h"
 #include "targets/stategrid_meter/board/board_esam.h"
-#include "nidavellir.h"
 #include "targets/stategrid_meter/board/board_io.h"
 
 /*
@@ -74,7 +73,7 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type, int32_t *adc_measure)
     return 1;
 }
 void opreate_second_pluse(uint8_t mode) { (void)mode; }
-void cpu_io_lowpower_cfg_chk(struct instance_t *instance) { (void)instance; }
+void cpu_io_lowpower_cfg_chk(void *instance) { (void)instance; }
 void mcu_uart_send_enable(uint8_t enable, size_t index) { (void)enable; (void)index; }
 void mcu_uart_recive_enable(uint8_t enable, size_t index) { (void)enable; (void)index; }
 int mcu_uart_send_byte(uint8_t byte, size_t index)
@@ -128,31 +127,31 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
     return 0;
 }
 
-void cpu_sleep_manage(struct instance_t *instance, struct pipeline_t *pipeline)
+void cpu_sleep_manage(stategrid_context_t *instance, void *pipeline)
 {
     (void)instance;
     (void)pipeline;
 }
 
-void device_power_close(struct instance_t *instance) { (void)instance; }
-void device_power_close1(struct instance_t *instance) { (void)instance; }
-void device_power_open(struct instance_t *instance, struct pipeline_t *pipeline)
+void device_power_close(stategrid_context_t *instance) { (void)instance; }
+void device_power_close1(stategrid_context_t *instance) { (void)instance; }
+void device_power_open(stategrid_context_t *instance, void *pipeline)
 {
     (void)instance;
     (void)pipeline;
 }
 
-void irq_transform_to_instance(struct instance_t *instance) { (void)instance; }
+void irq_transform_to_instance(stategrid_context_t *instance) { (void)instance; }
 void irq_system_init(void) {}
 void communication_chlx_init(struct fifo_t *txfifo, struct fifo_t *rxfifo,
-                             uint8_t chl_type, struct instance_t *instance)
+                             uint8_t chl_type, stategrid_context_t *instance)
 {
     (void)instance;
     sim_uart_bind(chl_type, txfifo, rxfifo);
 }
 extern uint16_t relay_off_chk, relay_on_chk;
 
-void IOStateCheck(struct instance_t *instance, struct pipeline_t *pipeline)
+void IOStateCheck(stategrid_context_t *instance, void *pipeline)
 {
     (void)instance;
     (void)pipeline;
@@ -170,7 +169,7 @@ void IOStateCheck(struct instance_t *instance, struct pipeline_t *pipeline)
         relay_off_chk = 0;
     }
 }
-void rs485_init(struct instance_t *instance, struct pipeline_t *pipeline)
+void rs485_init(stategrid_context_t *instance, void *pipeline)
 {
     (void)instance;
     (void)pipeline;
@@ -192,8 +191,8 @@ int nd_board_cover_closed(void) { return sim_scenario_cover_closed(); }
 void nd_board_cover_input_enable(void) {}
 int nd_board_key_released(void) { return sim_scenario_key_released(); }
 nd_esam_t *board_esam(void) { return NULL; }
-void report_port_open(struct instance_t *instance) { (void)instance; }
-void reset_all_channel_baud(struct instance_t *instance) { (void)instance; }
+void report_port_open(stategrid_context_t *instance) { (void)instance; }
+void reset_all_channel_baud(stategrid_context_t *instance) { (void)instance; }
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)
 {
     (void)addr;
@@ -220,7 +219,7 @@ uint8_t Magnetic_hold_relay_disconnect(void)
     sim_log_relay("disconnect");
     return 0;
 }
-void dev_init(struct instance_t *instance, uint8_t power_mode)
+void dev_init(stategrid_context_t *instance, uint8_t power_mode)
 {
     (void)instance;
     (void)power_mode;

@@ -1,6 +1,6 @@
 #include "targets/stategrid_meter/app/storage_device.h"
 
-#include "kernel/resource_ids.h"
+#include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
 #include "targets/stategrid_meter/board/board_flash.h"
 

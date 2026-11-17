@@ -1,4 +1,3 @@
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -19,7 +18,7 @@
 // 掉电事件 判断:  返回1:记录发生                0:不记录        -1:记录结束
 int PowerOff_event_judge(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint16_t RecordId = PowerOffS;
 
     uint32_t voltages[PHASE_NUM] = {ctrl_block->voltage_ac};
@@ -54,7 +53,7 @@ int PowerOff_event_judge(void *instance, void *task, void *mesg)
 //  下电状态 每秒调用
 void PowerOff_LowPower_pro(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint32_t* accumulate_time = &ctrl_block->PowerOffS_time_low_power_cnt;
     uint16_t RecordId = PowerOffS;
 

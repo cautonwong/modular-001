@@ -16,7 +16,6 @@ DRIVERS = ROOT / "infra" / "drivers"
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 BANNED_INCLUDES = (
-    "nidavellir.h",
     "type_def.h",
     "target.h",
     "cpu_surport.h",
@@ -27,7 +26,6 @@ BANNED_INCLUDES = (
     "lib_gpio.h",
 )
 BANNED_PREFIXES = (
-    "nidavellir/",
     "kernel/",
     "targets/",
     "application/",
@@ -35,7 +33,6 @@ BANNED_PREFIXES = (
     "components/",
 )
 BANNED_TOKENS = (
-    "struct instance_t",
     "struct dev_info_t",
     "struct bus_ops_t",
     "driver_ops_t",

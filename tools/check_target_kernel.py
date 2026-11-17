@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Ratchet the legacy kernel types left in the product targets.
 
-The terminal state has no instance, no pipeline and no nidavellir. Every
-target source that still names them is recorded here; the count may only
-go down. A file that grows fails, and so does a baseline entry that no
-longer exists. Host test fixtures under a tools/.../test_cases directory
-are not firmware and stay out of the scan.
+The terminal state has no instance, no pipeline and no nidavellir. The
+target-owned control block keeps its name and is not part of this scan.
+Every target source that still names the retired kernel types is recorded
+here; the count may only go down.
 """
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "target_kernel_baseline.txt"
 PATTERN = re.compile(
-    r'nidavellir\.h|"kernel/|legacy_control_block|'
+    r'nidavellir\.h|"kernel/|'
     r'struct\s+pipeline_t|struct\s+instance_t|\bpid_[a-z_]+')
 
 

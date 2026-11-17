@@ -3,8 +3,8 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "nidavellir/include/kernel/utils.h"
-#include "nidavellir/include/type_def.h"
+#include "components/core/types/utils.h"
+#include "components/core/types/type_def.h"
 
 
 /*

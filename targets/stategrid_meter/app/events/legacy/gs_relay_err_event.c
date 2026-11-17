@@ -1,4 +1,3 @@
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -17,7 +16,7 @@
 // 负荷开关误动作 事件 判断:  返回1:记录发生                0:不记录        -1:记录结束
 int SwitchErr_event_judge(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint16_t RecordId = SwitchErrS;
     uint8_t err_flag = ctrl_block->SwitchErrS_status;
     nd_event_transition_t result = ND_EVENT_NONE;

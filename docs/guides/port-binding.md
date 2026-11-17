@@ -51,7 +51,7 @@ int nd_example_write(const uint8_t *buffer, uint16_t length);
 - `ctx` 不透明。头文件不解释它指向什么。
 - 函数按业务动作命名。不要 `dev_ops`、`ioctl`、`board_ops`。
 - 返回值用 `int`，0 表示成功，负数表示失败。
-- 头文件不 include `targets/`、`infra/soc`、`nidavellir/`。
+- 头文件不 include `targets/` 或 `infra/soc`。
 - 端口按业务能力增长，不按板子数量增长。
 
 ## 4. target 侧适配

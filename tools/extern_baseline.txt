@@ -1,6 +1,3 @@
 # target/file count
-targets/stategrid_meter/app/rtos/nidavellir.c 1
 targets/stategrid_meter/board/cpu_v85xxp_isr.c 1
 components/protocol/dlms/pkg_dlms.c 1
-infra/kernel/cmsis_os2.c 1
-infra/kernel/mlog.c 1

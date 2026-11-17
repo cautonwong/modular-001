@@ -1,4 +1,3 @@
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -38,7 +37,7 @@ int MeterWr_obj_list_clear(void *instance, void *task, void *mesg)
 // 更新编程列表
 int MeterWr_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag)
 {
-    struct mbase_control_block_t* ctrl_block  = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
     uint8_t payload[100];
     uint8_t ofset, tempbuf[52];
     uint32_t index = 0;
@@ -107,7 +106,7 @@ int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg)
 // 更新编程列表
 int MeterWr645_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag)
 {
-    struct mbase_control_block_t* ctrl_block  = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
     uint8_t payload[100];
     uint8_t ofset, tempbuf[52];
     uint32_t index = 0;
@@ -160,7 +159,7 @@ int MeterWr645_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad
 // 645 编程事件
 int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag)
 {
-    struct mbase_control_block_t* ctrl_block  = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
 
     if(ctrl_block->factor_mode)
     {

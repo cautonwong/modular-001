@@ -1,11 +1,11 @@
-#include "type_def.h"
+#include "components/core/types/type_def.h"
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #include "domain/common/status.h"
 #include "targets/stategrid_meter/board/board_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "time_link.h"
 #include "fr_698_esam.h"
-#include "io_type.h"
+#include "infra/security/esam/io_type.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/security/esam_pro.h"
 

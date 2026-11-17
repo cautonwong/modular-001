@@ -1,4 +1,3 @@
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,7 +19,7 @@
 // 电源异常事件 判断:  返回1:记录发生                0:不记录        -1:记录结束
 int PowerAbnormal_event_judge(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint16_t RecordId = PowerAbnormalS;
 
     nd_generic_event_state_t state = {
@@ -53,7 +52,7 @@ int PowerAbnormal_event_judge(void *instance, void *task, void *mesg)
 //  下电状态 每秒调用 
 void PowerAbnormal_LowPower_pro(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint16_t RecordId = PowerAbnormalS;
     uint32_t* accumulate_time   = &ctrl_block->PowerAbnormalS_time_low_power_cnt;//&ctrl_block->PowerAbnormalS_acc_time;
 

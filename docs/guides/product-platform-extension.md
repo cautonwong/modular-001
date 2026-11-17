@@ -68,7 +68,7 @@ dependencies: []
 
 适用场景。从裸机换到 FreeRTOS 或 Zephyr。
 
-终态没有 `nidavellir`。它是待删除的 legacy 内核，不再作为新产品的选项。
+`nidavellir` 已删除，不再作为新产品的选项；产品 target 自带主循环。
 
 FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 适配层。
 
@@ -80,7 +80,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 6. target 直接 include `FreeRTOS.h` 并调用 `xTaskCreate` 等 API；共享层仍不得出现这些头或调用。
 7. 复制 target 不保留对原 target 的 include；CMake 源列表和链接脚本一起复制并改名。
 
-检查。`tools/check_platform_boundary.py` 只检查 domain、application、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet`、`xTaskCreate`。`nidavellir` 相关 include 只减不增。
+检查。`tools/check_platform_boundary.py` 只检查 domain、application、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet` 或 `xTaskCreate`。
 
 ## 4. 新增驱动
 
@@ -268,7 +268,7 @@ FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 \
 - `check:audit`。IDIS 属性、方法和脚本的失败预算。
 - `check:acceptance-matrix`。stategrid 122 行验收矩阵和用例一致性。
 - `check:layers`。分层方向。
-- `check:target-kernel`。target 里残留的 `instance`、`pipeline`、`nidavellir` 引用棘轮。
+- `check:target-kernel`。target 里残留的旧 kernel 类型棘轮，当前为 0。
 - `check:idis-twins`。两个 IDIS target 的 COSEM 和 mapper 副本必须一致。
 - `check:platform`。平台边界 baseline。
 - `check:meter-record`。计量记录生成结果。

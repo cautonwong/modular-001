@@ -1,7 +1,6 @@
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "domain/metering/metering.h"
@@ -21,13 +20,13 @@ struct nd_energy_ledger
 
 static struct nd_energy_ledger ledger;
 
-static struct mbase_control_block_t *control_block(struct instance_t *instance)
+static struct mbase_control_block_t *control_block(stategrid_context_t *instance)
 {
-    return stategrid_context_from(instance)->mbase;
+    return ((stategrid_context_t *)instance)->mbase;
 }
 
 nd_energy_ledger_t *metering_energy_ledger_from_instance(
-    struct instance_t *instance)
+    stategrid_context_t *instance)
 {
     ledger.mbase_cb = control_block(instance);
     return &ledger;

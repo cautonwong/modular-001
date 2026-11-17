@@ -1,4 +1,3 @@
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,7 +19,7 @@
 // 开盖事件 判断:  返回1:记录发生                0:不记录        -1:记录结束
 int CoverOpen_event_judge(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint16_t RecordId = CoverOpenS;
 
     nd_cover_open_rule_t rule = {.debounce_seconds = COVEROPEN_DELAY_PARA};
@@ -54,7 +53,7 @@ int CoverOpen_event_judge(void *instance, void *task, void *mesg)
 // 开盖事件
 int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg)
 {
-    struct mbase_control_block_t* ctrl_block = stategrid_context_from(instance)->mbase;
+    struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
     uint16_t RecordId = CoverOpenS;
     int result = 0;
 

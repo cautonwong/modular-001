@@ -2,6 +2,7 @@
 #define ND_TARGET_STATEGRID_STORAGE_DEVICE_H
 
 #include <stdint.h>
+#include "targets/stategrid_meter/app/resource_ids.h"
 
 /* Resource-tool storage by RES_DEV_* name. The board owns the chips; this is
  * the only place a name maps to one. */

@@ -355,8 +355,6 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\..\..\..\infra\kernel</state>
                     <state>$PROJ_DIR$\..\..\..</state>
-                    <state>$PROJ_DIR$\..\..\..\nidavellir\include\kernel</state>
-                    <state>$PROJ_DIR$\..\..\..\nidavellir\include</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\mapper_645</state>
@@ -1428,8 +1426,6 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\..\..\..\infra\kernel</state>
                     <state>$PROJ_DIR$\..\..\..</state>
-                    <state>$PROJ_DIR$\..\..\..\nidavellir\include\kernel</state>
-                    <state>$PROJ_DIR$\..\..\..\nidavellir\include</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
                     <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
@@ -2215,9 +2211,6 @@
         <group>
             <name>dl645</name>
             <file>
-                <name>$PROJ_DIR$\..\app\apps\legacy\app_645_server\app_645_server_entry.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645.c</name>
             </file>
             <file>
@@ -2241,9 +2234,6 @@
         </group>
         <group>
             <name>dl698</name>
-            <file>
-                <name>$PROJ_DIR$\..\app\apps\legacy\app_698_server\app_698_server_entry.c</name>
-            </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698.c</name>
             </file>
@@ -2447,15 +2437,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\kernel\list.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\mlog.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\app\rtos\nidavellir.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\pipeline.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\tools\app_resource_tool\resource_tool.c</name>
@@ -2790,9 +2771,6 @@
         </group>
     </group>
     <file>
-        <name>$PROJ_DIR$\..\..\..\nidavellir\include\applications.h</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\..\..\infra\soc\cpu_surport.h</name>
     </file>
     <file>
@@ -2800,6 +2778,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\driver_entry.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\uart_timeout_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\storage_device.c</name>
@@ -2906,7 +2887,7 @@
     <file>
         <name>$PROJ_DIR$\..\..\..\infra\kernel\time_link.c</name>
     </file>
-<file>
+    <file>
         <name>$PROJ_DIR$\..\..\..\infra\memory\sector_store.c</name>
     </file>
 </project>

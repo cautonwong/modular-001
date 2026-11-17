@@ -132,15 +132,15 @@ Zephyr board 实现只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成�
 
 具体 RTOS 的选择和绑定只在 product/target。一个 product 选定一个 RTOS 后就不换。product 的 target 文件可以直接 include 具体 RTOS 头，直接调用具体 API。这是有意的显式依赖。
 
-当前只有一套实际运行的调度器，`nidavellir` 的 tasklet、定时器和主循环。Zephyr 有自己的内核对象和设备模型。现在抽一层通用接口，等于先把未来 API 猜一遍，成本高，收益为零。
+当前只有一套实际运行的调度器：`targets/stategrid_meter/app/stategrid_meter_entry.c` 的裸机主循环。Zephyr 有自己的内核对象和设备模型。现在抽一层通用接口，等于先把未来 API 猜一遍，成本高，收益为零。
 
 规则。
 
 - 外部 RTOS 内核原样放 `infra/third_party/<rtos>/`；`FreeRTOSConfig.h`、`freertos.c` 和具体调用留在 product target。
-- product/target 是唯一选择和绑定具体 RTOS 的地方。target 可以显式 include `nidavellir` 或 Zephyr 头。
+- product/target 是唯一选择和绑定具体 RTOS 的地方。target 可以显式 include 具体 RTOS 头。
 - `infra/rtos/<rtos>` 可以作为具体实现的存放目录，但它不是共享抽象层，也不暴露通用句柄。只有被该 product 的 target 选中时才参与构建。
 - domain、application 和共享组件不 include 具体 RTOS 头。共享组件需要定时、互斥、队列时，由 target 传回调或绑定消费者端口。
-- 当前 baremetal target 继续直接使用 `nidavellir`。
+- 当前 baremetal target 直接拥有主循环、context 和端口绑定。
 - Zephyr target 如果真的落地，优先把现有主循环放进一个 Zephyr 线程，只替换节拍、休眠、中断投递这些入口。需要内核对象时，在 Zephyr target 或对应 infra 模块里直接调用 `k_*`。
 - 某个 product 要换 RTOS 时，复制该 product 的 target 和构建配置，改具体依赖即可。不做 adapter。这个做法便宜的前提是共享 application/domain 里没有具体 RTOS 头；所以规则是先把 RTOS 依赖关在 target 里。
 - 中断里只做投递，不在中断里跑领域逻辑。这条约束与 RTOS 无关，现在就要遵守。
@@ -255,9 +255,9 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 - `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
 - 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
-- `infra/board` 已合并到 `targets/stategrid_meter/board`，依赖 board 的 nidavellir、time_link、SoC ISR 和 ESAM 源文件也移到 target。非 staging 的平台 include 和 RTOS 调用为 0。
+- `infra/board` 已合并到 `targets/stategrid_meter/board`，依赖 board 的 time_link、SoC ISR 和 ESAM 源文件也已归位。非 staging 的平台 include 和 RTOS 调用为 0。
 - application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
-- `nidavellir` 仍是实际调度器。这是有意保留的，不计划先抽通用 RTOS adapter。
-- `application/apps` 里还有约 50 个文件直接调用 `ndv_timer`、`send_mesg` 或 tasklet。它们还没有遵守“RTOS 选择只在 target”的规则，离开 staging 时要逐个收口。
+- 调度器已经是 target 主循环，`nidavellir` 已删除；不计划先抽通用 RTOS adapter。
+- `application/apps` 已清空；事件和 tick 入口在 target 里直接调用。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。
 - 还没有主机假 board 实现。

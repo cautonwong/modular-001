@@ -2,7 +2,7 @@
 
 #include "cpu_surport.h"
 #include "target.h"
-#include "type_def.h"
+#include "components/core/types/type_def.h"
 #include "core_cm0.h"
 #include "v85xxp_system.h"
 #include "lib_dma.h"

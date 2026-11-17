@@ -9,7 +9,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "domain/common/time_format.h"
-#include "utils.h"
+#include "components/core/types/utils.h"
 #include "infra/kernel/resource_blocks.h"
 #endif // !WIN32
 

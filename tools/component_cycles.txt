@@ -1,9 +1,3 @@
 # Known staging cycles in the component graph. Keep this list exact; any
 # cycle not named here fails the product closure check.
-# infra/kernel needs nidavellir headers (rtc.c, utils.c) and legacy kernel
-# headers include infra/kernel headers (fifo.h, list.h, kernel_core.h).
-# time_link.c needs cpu_surport.h while the SoC needs nidavellir utils.h, so
-# the two back edges below cover the same cycle. The port.h reverse edge left
-# with legacy_control_block.h.
-infra.kernel legacy.kernel_headers
-infra.kernel soc.v85xxp_v8500
+# The nidavellir, port.h and kernel/SoC back edges are gone after Wave 6.

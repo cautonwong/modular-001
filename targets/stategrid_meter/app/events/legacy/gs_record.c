@@ -7,7 +7,7 @@
 #include "application/adapters/dl698/fr_698_env.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
-#include "nidavellir/include/kernel/message.h"
+#include "targets/stategrid_meter/app/message.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/events/gs_record_tables.h"
 #include "fr_698.h"

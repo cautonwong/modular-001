@@ -2,6 +2,7 @@ name: meter_electricity_single_phase_idis_freertos
 version: 0.1.0
 phases: 1
 components:
+  - core.types
   - domain.common
   - domain.metering
   - domain.tariff
@@ -22,10 +23,6 @@ components:
   - driver.metering_rn8209
   - driver.security_esam
   - infra.kernel
-  - legacy.base_headers
-  - legacy.kernel_headers
-  - legacy.port_header
-  - legacy.test_support
   - core.buf
   - services.channel
   - third_party.arm_cmsis

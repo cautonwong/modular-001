@@ -1,6 +1,6 @@
 
 #include <stdbool.h>
-#include "flags.h"
+#include "targets/stategrid_meter/app/meter_flags.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "application/adapters/dl698/meter_base_view.h"
@@ -13,7 +13,7 @@
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "targets/stategrid_meter/app/metering/rn8209_target.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
-#include "utils.h"
+#include "components/core/types/utils.h"
 #include "domain/metering/metering_input.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"

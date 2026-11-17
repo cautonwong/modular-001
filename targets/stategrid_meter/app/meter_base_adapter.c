@@ -1,10 +1,11 @@
 #include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/app/resource_ids.h"
 
 #include <stddef.h>
 
-#include "nidavellir.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "application/ports/resource_access.h"
+#include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -12,7 +13,7 @@
 
 static struct mbase_control_block_t *mb(void *instance)
 {
-    return stategrid_context_from(instance)->mbase;
+    return ((stategrid_context_t *)instance)->mbase;
 }
 
 int nd_mb_valid(void *instance)

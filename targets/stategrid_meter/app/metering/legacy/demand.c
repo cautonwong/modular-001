@@ -7,7 +7,6 @@
  *
  */
 
-#include "nidavellir.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"

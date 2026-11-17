@@ -6,7 +6,7 @@
 #include "lib_cortex.h"
 #include "lib_uart.h"
 #include "cpu_surport.h"
-#include "nidavellir/include/kernel/utils.h"
+#include "components/core/types/utils.h"
 #include "lib_conf.h"
 
 

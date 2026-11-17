@@ -1,7 +1,9 @@
-#include "nidavellir.h"
 #include "targets/stategrid_meter/board/uart_driver.h"
+#include "targets/stategrid_meter/app/meter_flags.h"
+#include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include "application/adapters/dl698/fr_698.h"
+#include "application/ports/pipeline_view.h"
 #include "application/adapters/dl698/fr_698_context.h"
 #include "components/core/bus/nd_bus.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -19,7 +21,9 @@
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_entry.h"
+#include "targets/stategrid_meter/app/pids.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
@@ -28,21 +32,22 @@
 #include "targets/stategrid_meter/app/iar_linker_symbols.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "time_link.h"
+#include "infra/kernel/key_config.h"
 #include "components/protocol/dl698/nd_dl698.h"
 #include "infra/channel/fifo_channel.h"
 #include "application/adapters/dl645/fr_645_context.h"
 
 /* The supply callbacks take void *instance; register_* declares a typed
  * instance pointer. The ABI is identical, so match it here. */
-typedef int16_t (*resource_supply_fn)(struct instance_t *, uint16_t,
+typedef int16_t (*resource_supply_fn)(stategrid_context_t *, uint16_t,
                                       uint32_t *, uint32_t *, uint32_t *);
-typedef int (*resource_map_fn)(struct instance_t *, uint32_t, uint8_t *,
+typedef int (*resource_map_fn)(stategrid_context_t *, uint32_t, uint8_t *,
                                uint16_t, void *, uint16_t);
 
 
 #ifdef ND_FIRMWARE_SIM
-int nd_sim_should_stop(struct instance_t* instance);
-void nd_sim_after_run(struct instance_t* instance);
+int nd_sim_should_stop(stategrid_context_t * instance);
+void nd_sim_after_run(stategrid_context_t * instance);
 void nd_sim_event(uint8_t from, uint8_t to, uint8_t ctrl, uint16_t len);
 void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret);
 #endif
@@ -65,7 +70,7 @@ static stategrid_698_link_t link_plc;
 static stategrid_698_link_t link_ir;
 
 static struct context_645_t ctx_645_server;
-static struct pipeline_t rx645_view;
+static nd_pipeline_view_t rx645_view;
 
 
 void csstack_base_init(void)
@@ -83,10 +88,10 @@ void csstack_base_init(void)
 
 
 
-int update_instance_rtc(struct instance_t* instance)
+int update_instance_rtc(stategrid_context_t * instance)
 {
     uint32_t ts;
-    struct tm *time = stategrid_context_from(instance)->time;
+    struct tm *time = &((stategrid_context_t *)instance)->time;
 
     ts = rtc_mktime(time);
     ts += 1;
@@ -102,13 +107,13 @@ static nd_fifo_channel_t dl698_output_storage[3];
 static nd_channel_t dl698_input_channel[3];
 static nd_channel_t dl698_output_channel[3];
 
-static uint32_t dl698_now_ms(struct instance_t *instance)
+static uint32_t dl698_now_ms(stategrid_context_t *instance)
 {
-    return instance != NULL ? *stategrid_context_from(instance)->ms : 0;
+    return instance != NULL ? ((stategrid_context_t *)instance)->ms : 0;
 }
 
-static int stategrid_dl698_send(struct instance_t *instance,
-                                struct pipeline_t *pipeline,
+static int stategrid_dl698_send(stategrid_context_t *instance,
+                                void *pipeline,
                                 nd_dl698_msg_t *mesg)
 {
     (void)instance;
@@ -119,10 +124,10 @@ static int stategrid_dl698_send(struct instance_t *instance,
     return nd_dl698_send(dl698_plc_component, mesg);
 }
 
-static int communication_channel_init(struct instance_t* p_instance, stategrid_698_link_t *link, uint8_t chl_type)
+static int communication_channel_init(stategrid_context_t * p_instance, stategrid_698_link_t *link, uint8_t chl_type)
 {
     struct context_698_t* ctx_698 = NULL;
-    stategrid_context_t *ctx = stategrid_context_from(p_instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)p_instance);
 
     //初始化698接收上下文
     link->ctx = nd_malloc(p_instance, control_block_698_name, sizeof(struct context_698_t));
@@ -165,7 +170,7 @@ static int communication_channel_init(struct instance_t* p_instance, stategrid_6
         dl698_components[index] = nd_dl698_create(&config);
         if (dl698_components[index] != NULL)
         {
-            if (link->id == pid_plc_rx_698)
+            if (link->id == STG_PID_PLC_RX_698)
             {
                 dl698_plc_component = dl698_components[index];
             }
@@ -177,9 +182,9 @@ static int communication_channel_init(struct instance_t* p_instance, stategrid_6
 
 /* RS485-1 carries both 698 and 645. A 645 frame is 68 | 6-byte address | 68,
  * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
-static void dispatch_645_rs4851(struct instance_t* instance)
+static void dispatch_645_rs4851(stategrid_context_t * instance)
 {
-    struct fifo_t* irq = &stategrid_context_from(instance)->pipe_uart[UART_RS4851_CHL];
+    struct fifo_t* irq = &((stategrid_context_t *)instance)->pipe_uart[UART_RS4851_CHL];
     struct fifo_t* rx = link_4851.in;
     nd_dl645_msg_t mesg;
 
@@ -203,71 +208,71 @@ __no_init uint8_t nd_memory[24 * 1024]; //26
 static void trace_event(uint8_t to, uint8_t ctrl)
 {
 #ifdef ND_FIRMWARE_SIM
-    nd_sim_event(kernel, to, ctrl, 0);
+    nd_sim_event(STG_PID_KERNEL, to, ctrl, 0);
 #else
     (void)to;
     (void)ctrl;
 #endif
 }
 
-static void push_meter_event(struct instance_t *instance, uint8_t ctrl)
+static void push_meter_event(stategrid_context_t *instance, uint8_t ctrl)
 {
-    fifoBuf_putByte(stategrid_context_from(instance)->meter_events, ctrl);
-    trace_event(pid_meter_base, ctrl);
+    fifoBuf_putByte(((stategrid_context_t *)instance)->meter_events, ctrl);
+    trace_event(STG_PID_METER_BASE, ctrl);
 }
 
-static void push_lowpower_event(struct instance_t *instance, uint8_t ctrl)
+static void push_lowpower_event(stategrid_context_t *instance, uint8_t ctrl)
 {
-    fifoBuf_putByte(stategrid_context_from(instance)->lowpower_events, ctrl);
-    trace_event(pid_lowpower_wakeup, ctrl);
+    fifoBuf_putByte(((stategrid_context_t *)instance)->lowpower_events, ctrl);
+    trace_event(STG_PID_LOWPOWER_WAKEUP, ctrl);
 }
 
 /* The record adapter posts here; the resource tick consumes one per pass,
  * matching the kernel's one-message-per-pass dispatch order. */
-void stategrid_record_enqueue(struct instance_t *instance, uint16_t record_id)
+void stategrid_record_enqueue(stategrid_context_t *instance, uint16_t record_id)
 {
-    fifoBuf_putData(stategrid_context_from(instance)->records, &record_id,
+    fifoBuf_putData(((stategrid_context_t *)instance)->records, &record_id,
                     sizeof(record_id));
-    trace_event(pid_resource_manager, 0);
+    trace_event(STG_PID_RESOURCE_MANAGER, 0);
 }
 
-static void publish_event(struct instance_t *instance, nd_event_topic_t topic)
+static void publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
 {
     nd_event_t event = { 0 };
 
     event.topic = topic;
-    event.timestamp_ms = *stategrid_context_from(instance)->ms;
+    event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
     nd_bus_publish(&event);
 }
 
-static void publish_power_event(struct instance_t *instance, uint8_t on)
+static void publish_power_event(stategrid_context_t *instance, uint8_t on)
 {
     nd_event_t event = { 0 };
 
     event.topic = ND_EVENT_POWER_CHANGE;
-    event.timestamp_ms = *stategrid_context_from(instance)->ms;
+    event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
     event.data.power.on = on;
     nd_bus_publish(&event);
 }
 
-static void power_tick(struct instance_t *instance)
+static void power_tick(stategrid_context_t *instance)
 {
 #ifndef WIN32
     uint32_t addr = 0;
     int ret = 0;
     uint16_t metertype = 0;
-    stategrid_context_t *ctx = stategrid_context_from(instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
-    if (*ctx->ac_power_status == AC_POWER_ON)
+    if (ctx->ac_power_status == AC_POWER_ON)
     {
         if (ac_power_off_monitor())
         {
             device_power_close(instance);
-            PowerOff_Save_data(instance, NULL, NULL);
+            PowerOff_Save_data(instance);
 
             ringbuffer_clear(ctx->meter_events);
             push_meter_event(instance, MSG_POWEROFF);
-            *ctx->ac_power_status = AC_POWER_OFF;
+            ctx->ac_power_status = AC_POWER_OFF;
             publish_power_event(instance, 0);
         }
     }
@@ -285,7 +290,7 @@ static void power_tick(struct instance_t *instance)
         device_power_open(instance, NULL);
         ringbuffer_clear(ctx->meter_events);
         push_meter_event(instance, MSG_POWERON);
-        *ctx->ac_power_status = AC_POWER_ON;
+        ctx->ac_power_status = AC_POWER_ON;
         publish_power_event(instance, 1);
     }
 #else
@@ -293,20 +298,20 @@ static void power_tick(struct instance_t *instance)
 #endif
 }
 
-static void second_tick(struct instance_t *instance)
+static void second_tick(stategrid_context_t *instance)
 {
-    stategrid_context_t *ctx = stategrid_context_from(instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
-    if (fifoBuf_getUsed(ctx->pipe_rtc) > 0)
+    if (fifoBuf_getUsed(&ctx->pipe_rtc) > 0)
     {
-        uint8_t byte = fifoBuf_getByte(ctx->pipe_rtc);
+        uint8_t byte = fifoBuf_getByte(&ctx->pipe_rtc);
 #if WIN32
         if (byte == 1)
 #else
         if (byte == IRQ_RTC)
 #endif
         {
-            if (*ctx->ac_power_status == AC_POWER_ON)
+            if (ctx->ac_power_status == AC_POWER_ON)
             {
                 push_meter_event(instance, MSG_SECOND);
             }
@@ -319,21 +324,21 @@ static void second_tick(struct instance_t *instance)
     }
 }
 
-static void key_tick(struct instance_t *instance)
+static void key_tick(stategrid_context_t *instance)
 {
     uint8_t keydly = 0;
-    stategrid_context_t *ctx = stategrid_context_from(instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
-    if (fifoBuf_getUsed(ctx->pipe_key) > 0)
+    if (fifoBuf_getUsed(&ctx->pipe_key) > 0)
     {
-        uint8_t byte = fifoBuf_getByte(ctx->pipe_key);
+        uint8_t byte = fifoBuf_getByte(&ctx->pipe_key);
 #if WIN32
         if (byte == 2)
 #else
         if (byte == IRQ_PMU)
 #endif
         {
-            if (*ctx->ac_power_status == AC_POWER_ON)
+            if (ctx->ac_power_status == AC_POWER_ON)
             {
                 push_meter_event(instance, MSG_PAGE_KEY_UP);
             }
@@ -355,7 +360,7 @@ static void key_tick(struct instance_t *instance)
     }
 }
 
-static void io_poll(struct instance_t *instance)
+static void io_poll(stategrid_context_t *instance)
 {
     size_t i;
 
@@ -366,7 +371,7 @@ static void io_poll(struct instance_t *instance)
     }
 }
 
-static void event_tick(struct instance_t *instance)
+static void event_tick(stategrid_context_t *instance)
 {
 #ifndef WIN32
     mcu_clear_watchdog();
@@ -377,9 +382,9 @@ static void event_tick(struct instance_t *instance)
     key_tick(instance);
 }
 
-static void meter_base_tick(struct instance_t *instance)
+static void meter_base_tick(stategrid_context_t *instance)
 {
-    stategrid_context_t *ctx = stategrid_context_from(instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
     if (fifoBuf_getUsed(ctx->meter_events) > 0)
     {
@@ -392,9 +397,9 @@ static void meter_base_tick(struct instance_t *instance)
     }
 }
 
-static void resource_tick(struct instance_t *instance)
+static void resource_tick(stategrid_context_t *instance)
 {
-    stategrid_context_t *ctx = stategrid_context_from(instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
     uint16_t record_id;
 
     if (fifoBuf_getUsed(ctx->records) >= sizeof(record_id))
@@ -407,9 +412,9 @@ static void resource_tick(struct instance_t *instance)
     }
 }
 
-static void lowpower_tick(struct instance_t *instance)
+static void lowpower_tick(stategrid_context_t *instance)
 {
-    stategrid_context_t *ctx = stategrid_context_from(instance);
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
     if (fifoBuf_getUsed(ctx->lowpower_events) > 0)
     {
@@ -425,7 +430,7 @@ static void lowpower_tick(struct instance_t *instance)
 /* Waits for the PLC transmitter to drain before the report is cleared. The
  * bounds are the kernel loop's: 0x4FFFF watchdog-cleared polls, then a short
  * busy delay so the last byte leaves the shift register. */
-static void report_poll(struct instance_t *instance)
+static void report_poll(stategrid_context_t *instance)
 {
     (void)instance;
     if (nd_fr698_report_pending())
@@ -450,17 +455,19 @@ static void report_poll(struct instance_t *instance)
     }
 }
 
-static void sleep_tick(struct instance_t *instance)
+static void sleep_tick(stategrid_context_t *instance)
 {
-    if (*stategrid_context_from(instance)->ac_power_status != AC_POWER_ON)
+    if (((stategrid_context_t *)instance)->ac_power_status != AC_POWER_ON)
     {
         cpu_sleep_manage(instance, NULL);
     }
 }
 
-int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** argv)
+int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
 {
-    stategrid_context_t *ctx = stategrid_context_bind(instance);
+    stategrid_context_t *ctx = instance;
+
+    stategrid_context_init(ctx);
 
     resource_tool_bind(ctx);
 
@@ -468,7 +475,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     csstack_base_init();
 
     //初始化时间
-    *ctx->ms = 0;
+    ctx->ms = 0;
     /*struct tm time =
     {
         .tm_year = 2021 - 1900,  
@@ -478,8 +485,8 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
         .tm_min = 59,
         .tm_sec = 57
     };
-    memcpy(ctx->time, &time, sizeof(struct tm));*/
-    read_mcu_rtc(0x00, ctx->time);
+    memcpy(&ctx->time, &time, sizeof(struct tm));*/
+    read_mcu_rtc(0x00, &ctx->time);
     ///////////////////////////////申请一个cache的BLOCK = 02/////////////////////////////////////////////
     if (NULL == add_block(instance, RES_DEV_RAM, control_block_cache, (2108)))
     {
@@ -491,10 +498,10 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     ctx->need_data_recovery = 0x5A;
 
     uint8_t* buf = nd_malloc(instance, control_block_cache, 4);
-    fifoBuf_init(ctx->pipe_rtc, buf, 4);
+    fifoBuf_init(&ctx->pipe_rtc, buf, 4);
 
     buf = nd_malloc(instance, control_block_cache, 8);
-    fifoBuf_init(ctx->pipe_key, buf, 8);
+    fifoBuf_init(&ctx->pipe_key, buf, 8);
 
     ctx->apdu_cache = nd_malloc(instance, control_block_cache, cache_max);
         
@@ -504,12 +511,11 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
         return -1;
     }
 
-    link_4851.id = pid_rx_698;
-    link_plc.id = pid_plc_rx_698;
-    link_ir.id = pid_ir_rx_698;
+    link_4851.id = STG_PID_RX_698;
+    link_plc.id = STG_PID_PLC_RX_698;
+    link_ir.id = STG_PID_IR_RX_698;
     communication_channel_init(instance, &link_4851, UART_RS4851_CHL);
-    rx645_view.id = pid_rx_645;
-    rx645_view.name = "pl_rx_645";
+    rx645_view.id = STG_PID_RX_645;
     rx645_view.ctx = &ctx_645_server;
     rx645_view.in_queue = link_4851.in;
     rx645_view.out_queue = link_4851.out;
@@ -523,7 +529,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     {
         return -1;
     }
-    stategrid_context_set_mbase(mbase_cb_do_not_operation);
+    stategrid_context_set_mbase(ctx, mbase_cb_do_not_operation);
     //mbase分三个区
     //mbase_block_static
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
@@ -587,7 +593,7 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     count++;
     nd_set_index(instance, addr, (uint8_t*)&count, sizeof(count));   
 
-    *ctx->ac_power_status = AC_POWER_OFF; // 初始化为停电模式
+    ctx->ac_power_status = AC_POWER_OFF; // 初始化为停电模式
     
     
     for (;;)
@@ -612,20 +618,19 @@ int baremetal_instance_entry_main(struct instance_t* instance, int argc, char** 
     return 0;
 }
 
-#include "log.h"
 
 
 
 int main(int argc, char** argv)
 {
-    struct instance_t* instance = NULL;
+    stategrid_context_t * instance = NULL;
     
 #ifndef WIN32
     mcu_init(NULL);
     
     ndv_timer_init();
     
-    instance = create_instance(RES_DEV_RAM, (uint32_t)&nd_memory, 24 * 1024, 2 * 1024, resource_block_name);//用资源描述创建instance
+    instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)&nd_memory, 24 * 1024, 2 * 1024, resource_block_name);
     if (instance == NULL)
     {
         return -1;

@@ -21,7 +21,7 @@ product = domain profile + protocol adapters + platform(soc + board + rtos)
 
 平台差异只允许出现在 `infra/soc`、`infra/drivers`、`infra/rtos` 和 `targets/<product>`。domain、application、components 不出现具体 SoC、board、RTOS 的头文件或条件编译。
 
-终态没有 `nidavellir`。它是待删除的 legacy 内核，迁移完成后目录、include 和检查器例外一起删除。
+`nidavellir` 已在 Wave 6 删除。目录、include 路径、组件清单和检查器例外一起移除；调度循环归 product target。
 
 ## 2. 目录布局
 
@@ -80,7 +80,7 @@ products/
 
 - **一块 board 对应一个产品**。board 放 `targets/<product>/board`。多个产品需要同一块板时复制一份到各自的 target，不建 `infra/boards`。
 - **driver 不放在 board 里**。RN8209、EEPROM、LCD 这类器件驱动放 `infra/drivers`，board 只提供引脚和设备实例。
-- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party`，`nidavellir` 迁移完成后删除。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/<rtos>` 只放具体实现/胶水，不定义共享 `nd_os_port_t`，也不要求 domain/application 走统一 OS 抽象。
+- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party`。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/<rtos>` 只放具体实现/胶水，不定义共享 `nd_os_port_t`，也不要求 domain/application 走统一 OS 抽象。
 
 ## 3.1 RTOS 选择规则（2026-11-13 修订）
 
@@ -165,14 +165,14 @@ components:
 | `infra/soc/cm0` | `infra/third_party/arm/cmsis` | 已完成。CMSIS 是上游代码 |
 | `infra/soc/cpu_surport.h` | `infra/soc/v85xxp/v8500/cpu_surport.h` | 已完成。SoC 头随 SoC 走 |
 | `infra/security/crypto` | `infra/third_party/netx/crypto` + `infra/security/netx_adapter` | 上游库与适配层分开 |
-| `infra/os/baremetal` | `infra/rtos/baremetal` | 裸机调度适配 |
+| `infra/os/baremetal` | 已删除 | 第二个 main 不在任何 product；裸机循环在 target |
 | `infra/boards/stategrid_single_phase` | `targets/<product>/board` | 已按复制拆分到 stategrid 和两个 IDIS target，`infra/boards` 删除 |
-| `targets/stategrid_meter/app/rtos` | `infra/rtos/nidavellir` | 已收进 target app；随 nidavellir 一起删除 |
+| `targets/stategrid_meter/app/rtos` | 已删除 | 内容迁到 `stategrid_context` 和 target 主循环 |
 | `targets/stategrid_meter/board/cpu_v85xxp_isr.c` | 已从 target `soc/` 移到 `board/` | 板级中断入口归 target board；SoC 入口在 infra/soc |
 | `infra/boot` | `infra/boot/vg8530` | boot 是独立镜像 |
-| `nidavellir/` | 删除 | 终态没有自研内核；需要的调度能力迁到 `infra/rtos/baremetal` 或外部 RTOS |
+| `nidavellir/` | 已删除 | 需要的调度能力由 target 主循环或外部 RTOS 提供 |
 
-迁移顺序。先建目录和 `component.yaml`，不改代码。再把 driver/RTOS 胶水搬过去，保持 include 路径兼容。board 默认留在产品 target，只有第二个产品复用时才提升。最后改 `product.yaml` 和构建，删除旧位置和 `nidavellir`。
+迁移按此顺序完成：先建目录和 `component.yaml`，再搬 driver/RTOS 胶水，最后改 `product.yaml`、构建并删除旧位置。board 默认留在产品 target，只有第二个产品复用时才提升。
 
 ## 8. 边界
 

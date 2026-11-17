@@ -1,7 +1,7 @@
 #include "fr_698.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698_esam.h"
-#include "io_type.h"
+#include "infra/security/esam/io_type.h"
 #include "domain/common/status.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"

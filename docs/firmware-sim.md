@@ -63,12 +63,12 @@ gprof ./firmware_sim gmon.out > profile.txt
 
 | 阶段 | 调用 | 说明 |
 |---|---:|---|
-| `create_instance` | 1 | 真实资源管理器 |
+| `stategrid_context_create` | 1 | 真实资源管理器 |
 | `add_block` / `add_inside_block` | 7 / 3 | RAM 块、698 块、mbase 块 |
 | `add_device` | 2 | EEPROM、flash |
 | `register_parameter` / `register_log` / `register_map` | 3 / 3 / 1 | 参数区、事件区、698 map |
 | `nd_get_block` | 3 | 启动恢复 static 区 |
-| `nidavellir_run_baremetal` | 60 | 每个模拟秒一圈 |
+| `baremetal_instance_entry_main` 主循环 | 60 | 每个模拟秒一圈 |
 | `app_meter_base_entry` | 60 | `pl_meter_base` 唯一 filter |
 | `nd_sim_stage` | 840 | 14 个应用阶段 × 60 秒 |
 | `legacy_energy_checksum_span` | 180 | 电能校验/保存路径 |
@@ -78,9 +78,9 @@ gprof ./firmware_sim gmon.out > profile.txt
 （`targets/stategrid_meter/app/stategrid_meter_entry.c:333`）：创建 recipe、注册
 RAM/EEPROM/flash 块、创建三个 698 通道、分配 mbase 三区、恢复 static 区、
 递增复位次数。之后每圈由 `sim_trace.c` 往 `instance->pipe_rtc` 写 `IRQ_RTC`，
-`fr_sw_rtc` 把它变成 `MSG_SECOND` 投给 `pid_meter_base`，
-`nidavellir_run_baremetal`（`targets/stategrid_meter/app/rtos/nidavellir.c:411`）
-调用 `app_meter_base_entry`（`targets/stategrid_meter/app/apps/app_meter_base_entry.c:221`）。
+`event_tick` 把它变成 `MSG_SECOND` 投给 `pid_meter_base`，
+`targets/stategrid_meter/app/stategrid_meter_entry.c` 的主循环调用
+`app_meter_base_event`（`targets/stategrid_meter/app/apps/app_meter_base_entry.c:213`）。
 
 `MSG_SECOND` 实际执行的阶段：
 
@@ -141,7 +141,7 @@ IOStateCheck
 5. `Rtc_Prossecc` 在每秒第 20 秒调用 `read_mcu_rtc` 对时
    （`targets/stategrid_meter/app/tariff/legacy/touFee.c:321`）。主机桩必须让时间
    前进，否则秒数会卡在 20。
-6. `nidavellir_run_baremetal` 无条件调用看门狗、IRQ 泵、电源监控和
+6. target 主循环无条件调用看门狗、IRQ 泵、电源监控和
    `cpu_sleep_manage`；WIN32 之外没有宿主保护。孪生用桩承接。
 7. `resource_tool.h` 的 `#pragma pack(4)` 没有复位，泄漏到后续所有头文件。
    `stategrid_meter_entry.c` 和 `nd_dl698.c` 因此对
