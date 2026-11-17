@@ -217,6 +217,10 @@ void PWM3_IRQHandler(void)
   */
 void DMA_IRQHandler(void)
 {
+    if((Isr_Function[IRQ_DMA].IsrFunctionRegister)&&(Isr_Function[IRQ_DMA].irq_index==IRQ_DMA))
+    {
+        Isr_Function[IRQ_DMA].IsrFunctionRegister(Isr_Function[IRQ_DMA].para);
+    }
 }
 
 /**

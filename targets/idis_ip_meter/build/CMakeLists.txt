@@ -61,6 +61,17 @@ target_include_directories(idis PRIVATE
     ${ROOT}/infra/third_party/arm/cmsis)
 
 target_compile_definitions(idis PRIVATE IDIS_PHASES=${IDIS_PHASES})
+# Board transport modes are compile-time and selected per product. Defaults
+# keep the polling path that has HIL history.
+set(ND_BOARD_UART_MODE 0 CACHE STRING "0 poll, 1 irq")
+set(ND_BOARD_SPI_MODE 0 CACHE STRING "0 poll, 2 dma")
+set(ND_BOARD_IIC_MODE 0 CACHE STRING "0 poll")
+foreach(mode_target board idis)
+    target_compile_definitions(${mode_target} PRIVATE
+        ND_BOARD_UART_MODE=${ND_BOARD_UART_MODE}
+        ND_BOARD_SPI_MODE=${ND_BOARD_SPI_MODE}
+        ND_BOARD_IIC_MODE=${ND_BOARD_IIC_MODE})
+endforeach()
 target_compile_options(idis PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
     -ffunction-sections -fdata-sections)

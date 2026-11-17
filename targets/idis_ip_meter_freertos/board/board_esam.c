@@ -25,6 +25,9 @@ static int bus_transfer(void *ctx, uint8_t tx, uint8_t *rx)
 static void bus_cs(void *ctx, int high)
 {
     (void)ctx;
+    if (high) {
+        nd_board_spi_flush(ND_BOARD_SPI_ESAM);
+    }
     nd_esam_cs_set(high);
 }
 
@@ -44,6 +47,9 @@ static void bus_power(void *ctx, int on)
 static void bus_delay(void *ctx, uint32_t us)
 {
     (void)ctx;
+    /* The driver holds CS after the last request byte; clock staged DMA
+       before that hold so the chip sees the same transfer-then-hold order. */
+    nd_board_spi_flush(ND_BOARD_SPI_ESAM);
     mcu_clear_watchdog();
     mcu_delay_us((uint16_t)us);
 }

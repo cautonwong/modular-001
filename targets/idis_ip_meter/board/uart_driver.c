@@ -13,6 +13,7 @@
 #include "cpu_surport.h"
 #include "infra/kernel/fifo.h"
 #include "infra/kernel/time_link.h"
+#include "targets/idis_ip_meter/board/board_transport.h"
 #include "targets/idis_ip_meter/board/uart_pins.h"
 #include "uart_driver.h"
 
@@ -243,6 +244,51 @@ int uart_chl_open(uint8_t chl_type)
 
 
 
+#if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
+
+void nd_board_uart_init(size_t index, const void *config)
+{
+    nd_board_uart_irq_init(index, config);
+}
+
+
+void nd_board_uart_tx_enable(size_t index, uint8_t enable)
+{
+    nd_board_uart_irq_tx_enable(index, enable);
+}
+
+
+void nd_board_uart_rx_enable(size_t index, uint8_t enable)
+{
+    nd_board_uart_irq_rx_enable(index, enable);
+}
+
+
+int nd_board_uart_write(size_t index, uint8_t byte)
+{
+    return nd_board_uart_irq_write(index, byte);
+}
+
+
+int nd_board_uart_tx_done(size_t index)
+{
+    return nd_board_uart_irq_tx_done(index);
+}
+
+
+int nd_board_uart_read(size_t index, uint8_t *byte)
+{
+    return nd_board_uart_irq_read(index, byte);
+}
+
+
+int nd_board_uart_rx_done(size_t index)
+{
+    return nd_board_uart_irq_rx_done(index);
+}
+
+#else
+
 void nd_board_uart_init(size_t index, const void *config)
 {
     (void)mcu_uart_init((void *)config, (uint8_t)index, 0);
@@ -283,6 +329,8 @@ int nd_board_uart_rx_done(size_t index)
 {
     return mcu_uart_get_rx_status(index);
 }
+
+#endif
 
 
 /** @} */

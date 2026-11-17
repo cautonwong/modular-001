@@ -5,6 +5,7 @@
 #include "target.h"
 #include "core_cm0.h"
 #include "cpu_surport.h"
+#include "targets/idis_ip_meter_freertos/board/board_transport.h"
 #include "targets/idis_ip_meter_freertos/board/iic_driver.h"
 #include "targets/idis_ip_meter_freertos/board/iic_pins.h"
 
@@ -22,6 +23,9 @@ __NOP();__NOP();__NOP();__NOP();__NOP();\
 __NOP();__NOP();__NOP();__NOP();__NOP();}
 
 
+
+
+#if ND_BOARD_IIC_MODE == ND_BOARD_MODE_POLL
 
 
 static void iic_ctrl(uint8_t ctrl)
@@ -209,3 +213,38 @@ int nd_board_iic_read(uint8_t device, const uint8_t *prefix,
 
 
 /** @} */
+
+#else
+
+/*
+ * The vendor lib_i2c controller API blocks in a status poll with no timeout
+ * and its interrupt entry is not wired. Until that changes there is no IRQ or
+ * DMA I2C transport; this build compiles but fails closed.
+ */
+void nd_board_iic_init(void)
+{
+}
+
+int nd_board_iic_write(uint8_t device, const uint8_t *prefix,
+                       uint16_t prefix_len, const uint8_t *buf, uint16_t len)
+{
+    (void)device;
+    (void)prefix;
+    (void)prefix_len;
+    (void)buf;
+    (void)len;
+    return -1;
+}
+
+int nd_board_iic_read(uint8_t device, const uint8_t *prefix,
+                      uint16_t prefix_len, uint8_t *buf, uint16_t len)
+{
+    (void)device;
+    (void)prefix;
+    (void)prefix_len;
+    (void)buf;
+    (void)len;
+    return -1;
+}
+
+#endif

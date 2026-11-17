@@ -47,6 +47,13 @@ add_library(blade_components STATIC
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 
+add_library(blade_board_transport STATIC
+    ${BLADE_ROOT}/targets/stategrid_meter/board/board_transport.c
+)
+target_include_directories(blade_board_transport PUBLIC
+    ${BLADE_ROOT}
+    ${BLADE_ROOT}/targets/stategrid_meter/board)
+
 add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_axdr.c
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_server.c
@@ -172,6 +179,9 @@ foreach(src ${TEST_SOURCES})
        OR name STREQUAL "test_dlms_apdu"
        OR name STREQUAL "test_axdr")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
+    endif()
+    if(name STREQUAL "test_board_transport")
+        target_link_libraries(${name} PRIVATE blade_board_transport)
     endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()

@@ -226,6 +226,9 @@
                     <name>CCDefines</name>
                     <state>__DEBUG_ASSERT__</state>
                     <state>__DEBUG_ESAM__</state>
+                    <state>ND_BOARD_UART_MODE=0</state>
+                    <state>ND_BOARD_SPI_MODE=0</state>
+                    <state>ND_BOARD_IIC_MODE=0</state>
                 </option>
                 <option>
                     <name>CCPreprocFile</name>
@@ -1296,7 +1299,9 @@
                 </option>
                 <option>
                     <name>CCDefines</name>
-                    <state></state>
+                    <state>ND_BOARD_UART_MODE=0</state>
+                    <state>ND_BOARD_SPI_MODE=0</state>
+                    <state>ND_BOARD_IIC_MODE=0</state>
                 </option>
                 <option>
                     <name>CCPreprocFile</name>
@@ -2158,6 +2163,9 @@
                     <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_clk.c</name>
                 </file>
                 <file>
+                    <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_dma.c</name>
+                </file>
+                <file>
                     <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_flash.c</name>
                 </file>
                 <file>
@@ -2406,6 +2414,12 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\board\relay_pins.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\board\board_transport.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\board\board_transport_soc.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\board\spi_driver.c</name>

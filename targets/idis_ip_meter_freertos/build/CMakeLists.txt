@@ -17,6 +17,13 @@ set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
 set(APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app)
 set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/legacy_stubs.c ${APP_DIR}/board_ports.c ${APP_DIR}/freertos.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
+# The board owns the completion primitive; this product selects the FreeRTOS
+# semaphore variant while keeping the polling transports.
+target_compile_definitions(board PRIVATE ND_BOARD_USE_FREERTOS=1)
+target_include_directories(board PRIVATE
+    ${FREERTOS}/include
+    ${FREERTOS}/portable/GCC/ARM_CM0
+    ${APP_DIR})
 file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
     ${SOC}/v8500_for_single.c
     ${SOC}/lib_CodeRAM.c
@@ -81,6 +88,17 @@ target_include_directories(idis_freertos PRIVATE
     ${ROOT}/infra/third_party/arm/cmsis)
 
 target_compile_definitions(idis_freertos PRIVATE IDIS_PHASES=${IDIS_PHASES})
+# Board transport modes are compile-time and selected per product. Defaults
+# keep the polling path that has HIL history.
+set(ND_BOARD_UART_MODE 0 CACHE STRING "0 poll, 1 irq")
+set(ND_BOARD_SPI_MODE 0 CACHE STRING "0 poll, 2 dma")
+set(ND_BOARD_IIC_MODE 0 CACHE STRING "0 poll")
+foreach(mode_target board idis_freertos)
+    target_compile_definitions(${mode_target} PRIVATE
+        ND_BOARD_UART_MODE=${ND_BOARD_UART_MODE}
+        ND_BOARD_SPI_MODE=${ND_BOARD_SPI_MODE}
+        ND_BOARD_IIC_MODE=${ND_BOARD_IIC_MODE})
+endforeach()
 target_compile_options(idis_freertos PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
     -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables)

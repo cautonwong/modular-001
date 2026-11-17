@@ -10,6 +10,8 @@ typedef enum {
 
 void nd_board_spi_init(nd_board_spi_t bus);
 void nd_board_spi_select(nd_board_spi_t bus, int active);
+/* Clock any bytes staged by the DMA transport before chip select rises. */
+void nd_board_spi_flush(nd_board_spi_t bus);
 int nd_board_spi_transfer(nd_board_spi_t bus, const uint8_t *tx, uint8_t *rx,
                           uint16_t len);
 
