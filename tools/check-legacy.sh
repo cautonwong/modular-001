@@ -35,7 +35,6 @@ files=(
     components/protocol/dl645/nd_dl645.c
     components/protocol/dl698/nd_dl698.c
     infra/kernel/utils.c
-    targets/stategrid_meter/app/rtos/time_link.c
     targets/stategrid_meter/app/rtos/nidavellir.c
     infra/kernel/rtc.c
     targets/stategrid_meter/app/metering/legacy/energy.c
