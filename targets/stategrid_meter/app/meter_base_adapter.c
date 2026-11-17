@@ -237,6 +237,11 @@ uint8_t *nd_mb_rtc_errs_status_ptr(void *instance)
     return &nd_mbase_RTCErrS_status(mb(instance));
 }
 
+uint32_t *nd_mb_battery_used_time_cnt_ptr(void *instance)
+{
+    return &nd_mbase_battery_used_time_cnt(mb(instance));
+}
+
 uint16_t *nd_mb_trigger_insfreeze_delay_sec_ptr(void *instance)
 {
     return &nd_mbase_trigger_insfreeze_delay_sec(mb(instance));
