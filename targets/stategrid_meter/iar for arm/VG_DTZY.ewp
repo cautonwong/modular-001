@@ -2360,7 +2360,10 @@
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_flash.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\esam698_v2.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\drivers\security\esam\esam.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_esam.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\iic_driver.c</name>

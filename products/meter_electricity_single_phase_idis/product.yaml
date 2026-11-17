@@ -21,6 +21,7 @@ components:
   - driver.storage_eeprom
   - driver.storage_mx25l3206e
   - driver.metering_rn8209
+  - driver.security_esam
   - infra.kernel
   - legacy.base_headers
   - legacy.kernel_headers

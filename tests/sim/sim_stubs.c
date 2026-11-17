@@ -5,6 +5,7 @@
 
 #include "cpu_surport.h"
 #include "driver_entry.h"
+#include "infra/boards/stategrid_single_phase/board_esam.h"
 #include "nidavellir.h"
 #include "infra/boards/stategrid_single_phase/board_io.h"
 
@@ -190,13 +191,7 @@ void CLK_AHBPeriphralCmd(uint32_t peripheral, uint32_t state)
 int nd_board_cover_closed(void) { return sim_scenario_cover_closed(); }
 void nd_board_cover_input_enable(void) {}
 int nd_board_key_released(void) { return sim_scenario_key_released(); }
-int openM_ioctl(int fd, int request, void *param)
-{
-    (void)fd;
-    (void)request;
-    (void)param;
-    return -1;
-}
+nd_esam_t *board_esam(void) { return NULL; }
 void report_port_open(struct instance_t *instance) { (void)instance; }
 void reset_all_channel_baud(struct instance_t *instance) { (void)instance; }
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)
