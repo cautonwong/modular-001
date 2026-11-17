@@ -18,6 +18,7 @@ components:
   - domain.security
   - soc.v85xxp_v8500
   - board.stategrid_single_phase
+  - driver.storage_eeprom
   - infra.kernel
   - legacy.base_headers
   - legacy.kernel_headers

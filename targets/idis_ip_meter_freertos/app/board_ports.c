@@ -14,7 +14,7 @@
 #include "infra/boards/stategrid_single_phase/relay_pins.h"
 #include "infra/boards/stategrid_single_phase/uart_driver.h"
 #include "infra/boards/stategrid_single_phase/board_ops.h"
-#include "infra/boards/stategrid_single_phase/eeprom.h"
+#include "infra/boards/stategrid_single_phase/board_eeprom.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_uart.h"
 #include "target.h"
@@ -47,14 +47,6 @@ int board_rtc_read(nd_dlms_datetime_t *now)
     };
     return 0;
 }
-
-static const struct dev_info_t eeprom_dev = {
-    .dev_type = DEV_EEPROM,
-    .dev_index = 1,
-    .data_size = 0xFFFF,
-    .dev_bus_ops = &iic_bus,
-    .dev_driver_ops = &eeprom_driver,
-};
 
 static const struct dev_info_t nor_flash_dev = {
     .dev_type = DEV_FLASH,
@@ -100,8 +92,8 @@ static int32_t calibration_power = 1791867;
 static void board_calibration_load(void)
 {
     board_calibration_record_t record;
-    if (eeprom_read_chk(NULL, &eeprom_dev, BOARD_CALIBRATION_OFFSET,
-                        sizeof(record), &record)
+    if (nd_eeprom_read(board_eeprom(), BOARD_CALIBRATION_OFFSET,
+                       (uint8_t *)&record, sizeof(record)) == 0
         && record.magic == BOARD_CALIBRATION_MAGIC && record.voltage > 0
         && record.current > 0 && record.power > 0) {
         calibration_voltage = record.voltage;
@@ -117,7 +109,8 @@ static int board_store_read(void *ctx, uint32_t offset, uint8_t *buffer,
     if (length > 0xFFFFu) {
         return -1;
     }
-    return eeprom_read_chk(NULL, &eeprom_dev, offset, (uint16_t)length, buffer)
+    return nd_eeprom_read(board_eeprom(), offset, buffer,
+                          (uint16_t)length) == 0
                ? 0
                : -1;
 }
@@ -130,8 +123,8 @@ static int board_store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
         return -1;
     }
     mcu_clear_watchdog();
-    int result = eeprom_write_chk(NULL, &eeprom_dev, offset,
-                                  (uint16_t)length, (void *)buffer)
+    int result = nd_eeprom_write(board_eeprom(), offset, buffer,
+                                 (uint16_t)length) == 0
                      ? 0
                      : -1;
     mcu_clear_watchdog();
@@ -207,7 +200,7 @@ nd_store_t *board_flash_port(void)
 
 void board_store_init(void)
 {
-    (void)eeprom_initialize(NULL, &eeprom_dev);
+    (void)board_eeprom();
 }
 
 void board_flash_init(void)

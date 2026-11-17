@@ -30,6 +30,8 @@ def special_name(parts: list[str]) -> str | None:
         return f"soc.{parts[2]}_{parts[3]}"
     if parts[:2] == ["infra", "third_party"] and len(parts) == 4:
         return f"third_party.{parts[2]}_{parts[3]}"
+    if parts[:2] == ["infra", "drivers"] and len(parts) == 4:
+        return f"driver.{parts[2]}_{parts[3]}"
     legacy_names = {
         ("nidavellir", "include"): "legacy.base_headers",
         ("nidavellir", "include", "dlms"): "legacy.dlms_headers",
@@ -71,7 +73,7 @@ def allowed_layers(path: str) -> set[str]:
     if parts[0] == "components" and len(parts) > 1:
         return {parts[1]}
     if parts[0] == "infra":
-        if len(parts) >= 3 and parts[1] in ("boards", "soc", "third_party"):
+        if len(parts) >= 3 and parts[1] in ("boards", "soc", "third_party", "drivers"):
             return {"platform"}
         return {"infra"}
     if parts[0] == "targets":

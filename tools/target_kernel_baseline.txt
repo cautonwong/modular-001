@@ -53,6 +53,7 @@ targets/stategrid_meter/app/dl698_parameter_adapter.c 2
 targets/stategrid_meter/app/dl698_parameter_adapter.h 2
 targets/stategrid_meter/app/driver_entry.c 27
 targets/stategrid_meter/app/driver_entry.h 9
+targets/stategrid_meter/app/eeprom_legacy_adapter.c 5
 targets/stategrid_meter/app/esam_status_adapter.c 10
 targets/stategrid_meter/app/events/legacy/gs_cover_event.c 5
 targets/stategrid_meter/app/events/legacy/gs_emu_err_event.c 4
@@ -81,7 +82,7 @@ targets/stategrid_meter/app/record_storage_adapter.c 9
 targets/stategrid_meter/app/record_storage_adapter.h 2
 targets/stategrid_meter/app/relay_control_adapter.c 9
 targets/stategrid_meter/app/relay_control_adapter.h 1
-targets/stategrid_meter/app/rtos/nidavellir.c 62
+targets/stategrid_meter/app/rtos/nidavellir.c 61
 targets/stategrid_meter/app/rtos/time_link.c 1
 targets/stategrid_meter/app/stategrid_meter_entry.c 39
 targets/stategrid_meter/app/tariff/legacy/gs_month_bill.c 7

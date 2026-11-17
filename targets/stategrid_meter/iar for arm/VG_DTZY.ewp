@@ -2348,7 +2348,10 @@
         <group>
             <name>drivers</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\eeprom.c</name>
+                <name>$PROJ_DIR$\..\..\..\infra\drivers\storage\eeprom\eeprom.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\board_eeprom.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\boards\stategrid_single_phase\esam698_v2.c</name>
@@ -2768,6 +2771,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\driver_entry.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\eeprom_legacy_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\port.h</name>

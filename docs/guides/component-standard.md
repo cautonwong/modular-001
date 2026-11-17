@@ -14,6 +14,7 @@
 | `components/<类别>/<x>` | `<类别>.<x>` | 该类别 |
 | `infra/<x>` | `infra.<x>` | `infra` |
 | `infra/boards/<board>` | `board.<board>` | `platform` |
+| `infra/drivers/<class>/<chip>` | `driver.<class>_<chip>` | `platform` |
 | `infra/soc/<vendor>/<soc>` | `soc.<vendor>_<soc>` | `platform` |
 | `infra/third_party/<vendor>/<lib>` | `third_party.<vendor>_<lib>` | `platform` |
 | `targets/<t>` | `target.<t>` | `product` |

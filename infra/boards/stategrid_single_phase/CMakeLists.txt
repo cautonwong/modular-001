@@ -5,7 +5,7 @@ set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
 
 set(BOARD_SOURCES
-    eeprom.c esam698_v2.c iic_driver.c ndv_Norflash.c ndv_RN8209.c relay.c
+    board_eeprom.c esam698_v2.c iic_driver.c ndv_Norflash.c ndv_RN8209.c relay.c
     board_io.c iic_pins.c spi_pins.c uart_pins.c rn8209_pins.c esam_pins.c
     relay_pins.c spi_driver.c uart_driver.c)
 

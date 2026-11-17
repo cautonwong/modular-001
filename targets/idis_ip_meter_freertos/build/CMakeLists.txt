@@ -40,10 +40,10 @@ if(NOT PRODUCT_RESULT EQUAL 0)
 endif()
 include(${CMAKE_CURRENT_BINARY_DIR}/product_sources.cmake)
 list(TRANSFORM PRODUCT_SOURCES PREPEND "${ROOT}/")
-# The domain closure comes from product.yaml and the component manifests;
-# the target no longer compiles every file under domain/.
-list(FILTER PRODUCT_SOURCES INCLUDE REGEX "/domain/")
-set(DOMAIN_SOURCES ${PRODUCT_SOURCES})
+# The domain and device-driver closure comes from product.yaml and the
+# component manifests; the target no longer compiles every file itself.
+list(FILTER PRODUCT_SOURCES INCLUDE REGEX "/domain/|/infra/drivers/")
+set(LAYER_SOURCES ${PRODUCT_SOURCES})
 set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
     ${ROOT}/infra/memory/sector_store.c
@@ -63,7 +63,7 @@ add_executable(idis_freertos
     ${APP_SOURCES}
     ${SOC_SOURCES}
     ${IDIS_SOURCES}
-    ${DOMAIN_SOURCES}
+    ${LAYER_SOURCES}
     ${PROTOCOL_SOURCES}
     ${INFRA_SOURCES}
     ${FREERTOS_SOURCES})

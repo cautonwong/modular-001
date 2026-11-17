@@ -23,6 +23,7 @@ EXCLUDED = (
     "/board/",
     "/boards/",
     "targets/stategrid_meter/app/driver_entry.c",
+    "targets/stategrid_meter/app/eeprom_legacy_adapter.c",
     "infra/soc/",
 )
 
