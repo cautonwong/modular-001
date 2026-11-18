@@ -248,6 +248,7 @@ int main(int argc, char **argv)
                                g_sim.arena_size, STG_RAM_METADATA_SIZE,
                                resource_block_name);
     if (instance == NULL) {
+        sim_trace_printf("[sim] init failed ret=%d", 2);
         fprintf(stderr, "firmware_sim: stategrid_context_create failed\n");
         sim_arena_unmap(arena, g_sim.arena_size);
         sim_devices_close();

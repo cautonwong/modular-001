@@ -595,60 +595,116 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     ctx->plc_698_ctx = link_plc.ctx;
 
     ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
-    mbase_cb_do_not_operation = (struct mbase_control_block_t*)add_block(instance, RES_DEV_RAM, mbase_control_block_name, STG_RAM_MBASE_BLOCK_SIZE);
-    if (NULL == mbase_cb_do_not_operation) 
+    if (NULL == add_block(instance, RES_DEV_RAM, mbase_control_block_name, STG_RAM_MBASE_BLOCK_SIZE))
     {
         return -1;
     }
+    uint32_t mbase_addr = 0;
+    if (1 != get_block_frist_addr(instance, RES_DEV_RAM, mbase_control_block_name, &mbase_addr))
+    {
+        return -1;
+    }
+    mbase_cb_do_not_operation = (struct mbase_control_block_t*)mbase_addr;
     stategrid_context_set_mbase(ctx, mbase_cb_do_not_operation);
     //mbase分三个区
     //mbase_block_static
-    size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
-    uint32_t static_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_static, mbase_block_static_size, 0x00);
-    memset((uint8_t*)static_block, 0x00, mbase_block_static_size);
+    size_t mbase_block_static_size = STG_RAM_MBASE_STATIC_SIZE;
+    struct resource_block_t* static_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_static, mbase_block_static_size, 0x00);
+    if (NULL == static_block)
+    {
+        return -1;
+    }
+    memset((uint8_t*)static_block->first_addr, 0x00, mbase_block_static_size);
     //mbase_block_cache
-    size_t mbase_block_cache_size = nd_mbase_offset_cache_section_end() -  nd_mbase_offset_cache_section_start() + 1;
-    uint32_t cache_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_cache, mbase_block_cache_size, mbase_block_static_size);
-    memset((uint8_t*)cache_block, 0x00, mbase_block_cache_size);
+    size_t mbase_block_cache_size = STG_RAM_MBASE_CACHE_SIZE;
+    struct resource_block_t* cache_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_cache, mbase_block_cache_size, mbase_block_static_size);
+    if (NULL == cache_block)
+    {
+        return -1;
+    }
+    memset((uint8_t*)cache_block->first_addr, 0x00, mbase_block_cache_size);
     //mbase_block_persistent
-    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
-    uint32_t persistent_block = (uint32_t)add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_persistent, mbase_block_persistent_size, mbase_block_static_size + mbase_block_cache_size);
+    size_t mbase_block_persistent_size = STG_RAM_MBASE_PERSISTENT_SIZE;
+    struct resource_block_t* persistent_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_persistent, mbase_block_persistent_size, mbase_block_static_size + mbase_block_cache_size);
+    if (NULL == persistent_block)
+    {
+        return -1;
+    }
 
-    //注册EPROM  
-    add_device(instance, RES_DEV_EEPROM, 0x00);
+    //注册EPROM
+    if (1 != add_device(instance, RES_DEV_EEPROM, 0x00))
+    {
+        return -1;
+    }
     //注册FLASH
-    add_device(instance, RES_DEV_FLASH, BOARD_FLASH_SECTOR);
+    if (1 != add_device(instance, RES_DEV_FLASH, BOARD_FLASH_SECTOR))
+    {
+        return -1;
+    }
 
 
-    //注册参数区1 及其备份区  
-    register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter_1, 1 * 1024, (resource_supply_fn)supply_parameter_1_info);
-    register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter_1_bp, 1 * 1024, (resource_supply_fn)supply_parameter_1_info);
+    //注册参数区1 及其备份区
+    if (NULL == register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter_1, 1 * 1024, (resource_supply_fn)supply_parameter_1_info))
+    {
+        return -1;
+    }
+    if (NULL == register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter_1_bp, 1 * 1024, (resource_supply_fn)supply_parameter_1_info))
+    {
+        return -1;
+    }
 
     //注册事件的管理区/参数区
-    register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter, 15 * 1024, (resource_supply_fn)supply_parameter_info);
+    if (NULL == register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter, 15 * 1024, (resource_supply_fn)supply_parameter_info))
+    {
+        return -1;
+    }
 
 
     //申请一块参数保存区的EPROM区域 及备份区
-    add_block(instance, RES_DEV_EEPROM, mbase_block_static_eprom, mbase_block_static_size);//主区
-    add_block(instance, RES_DEV_EEPROM, mbase_block_static_eprom_bp, mbase_block_static_size);//备份
-    
+    if (NULL == add_block(instance, RES_DEV_EEPROM, mbase_block_static_eprom, mbase_block_static_size))//主区
+    {
+        return -1;
+    }
+    if (NULL == add_block(instance, RES_DEV_EEPROM, mbase_block_static_eprom_bp, mbase_block_static_size))//备份
+    {
+        return -1;
+    }
+
     //申请一块掉电保存的EPROM区域
-    add_block(instance, RES_DEV_EEPROM, mbase_block_persistent_eprom, mbase_block_persistent_size);
-    
+    if (NULL == add_block(instance, RES_DEV_EEPROM, mbase_block_persistent_eprom, mbase_block_persistent_size))
+    {
+        return -1;
+    }
+
 
     //注册事件
-    register_log(instance, RES_DEV_EEPROM, mbase_block_event, RES_DEV_EEPROM, mbase_block_parameter, 26 * 1024, (resource_supply_fn)supply_event_info);
+    if (NULL == register_log(instance, RES_DEV_EEPROM, mbase_block_event, RES_DEV_EEPROM, mbase_block_parameter, 26 * 1024, (resource_supply_fn)supply_event_info))
+    {
+        return -1;
+    }
 
     //注册冻结1-flash
     //必须为flash 首个块，和升级文件缓存 共用
-    register_log(instance, RES_DEV_FLASH, mbase_block_event_flash1, RES_DEV_EEPROM, mbase_block_parameter, (MinuteFreeze_SECTION_SIZE) * 4 * 1024, (resource_supply_fn)supply_event_flash_1_info);
+    if (NULL == register_log(instance, RES_DEV_FLASH, mbase_block_event_flash1, RES_DEV_EEPROM, mbase_block_parameter, (MinuteFreeze_SECTION_SIZE) * 4 * 1024, (resource_supply_fn)supply_event_flash_1_info))
+    {
+        return -1;
+    }
 
     //注册冻结2-flash
-    register_log(instance, RES_DEV_FLASH, mbase_block_event_flash2, RES_DEV_EEPROM, mbase_block_parameter, (HourFreeze_SECTION_SIZE + DayFreeze_SECTION_SIZE + MonthFreeze_SECTION_SIZE) * 4 * 1024, (resource_supply_fn)supply_event_flash_2_info);
+    if (NULL == register_log(instance, RES_DEV_FLASH, mbase_block_event_flash2, RES_DEV_EEPROM, mbase_block_parameter, (HourFreeze_SECTION_SIZE + DayFreeze_SECTION_SIZE + MonthFreeze_SECTION_SIZE) * 4 * 1024, (resource_supply_fn)supply_event_flash_2_info))
+    {
+        return -1;
+    }
     //申请一块-flash
-    add_block(instance, RES_DEV_FLASH, public_block_flash, 4096*2);
+    if (NULL == add_block(instance, RES_DEV_FLASH, public_block_flash, 4096*2))
+    {
+        return -1;
+    }
     //注册一个698的MAP
-    register_map(instance, res_map_698, (resource_map_fn)resource_map_698);
+    if (NULL == register_map(instance, res_map_698, (resource_map_fn)resource_map_698))
+    {
+        return -1;
+    }
 #ifdef WIN32
     init_timer(instance);
 #endif

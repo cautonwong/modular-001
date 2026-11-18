@@ -25,15 +25,19 @@ def init_failure_is_visible(ctx):
     assert any("init failed" in line for line in run.trace), run.trace
     assert run.done_line is None, run.trace
 
-    # The simulator reports how many nd_malloc calls a clean boot makes, so a
-    # new allocation joins this loop without editing it.
+    # The simulator reports how many shared allocator calls a clean boot
+    # makes, so a new allocation joins this loop without editing it.
     reference = ctx.run(cycles=1)
     assert reference.exit_code == 0, (reference.exit_code, reference.stdout,
                                       reference.stderr)
     total = malloc_count(reference)
-    assert total > 0, reference.trace
+    # 49 is the current boot path: context create, block and device
+    # registration and the 698 buffers. A drop means an allocation stopped
+    # going through the shared hook.
+    assert total >= 49, reference.trace
 
-    # Every nd_malloc result has to fail closed instead of being dereferenced.
+    # Every allocation result, including the context's first one, has to
+    # fail closed instead of being dereferenced.
     for index in range(1, total + 1):
         run = ctx.run(cycles=1,
                       extra_args=("--fail-malloc", str(index)))

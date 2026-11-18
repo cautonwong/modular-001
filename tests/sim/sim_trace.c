@@ -56,12 +56,11 @@ void sim_trace_printf(const char *format, ...)
     fflush(trace_file);
 }
 
-int nd_sim_malloc_should_fail(uint8_t block_name)
+int nd_sim_malloc_should_fail(void)
 {
     malloc_calls++;
     if ((g_sim.fail_malloc_at != 0u) && (malloc_calls == g_sim.fail_malloc_at)) {
-        sim_trace_printf("[sim] malloc fail call=%u block=%u", malloc_calls,
-                         (unsigned)block_name);
+        sim_trace_printf("[sim] malloc fail call=%u", malloc_calls);
         return 1;
     }
     return 0;

@@ -50,7 +50,7 @@ void sim_log_lcd(const uint8_t *segments, unsigned len);
 void nd_sim_lcd_snapshot(void);
 
 int nd_sim_should_stop(stategrid_context_t *instance);
-int nd_sim_malloc_should_fail(uint8_t block_name);
+int nd_sim_malloc_should_fail(void);
 unsigned nd_sim_malloc_count(void);
 void nd_sim_after_run(stategrid_context_t *instance);
 void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret);
