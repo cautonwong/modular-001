@@ -27,7 +27,6 @@ flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w
        -Werror=implicit-function-declaration -fpermissive "${includes[@]}")
 
 files=(
-    components/protocol/dl698/nd_dl698.c
     infra/kernel/utils.c
     targets/stategrid_meter/app/uart_timeout_adapter.c
     infra/kernel/rtc.c

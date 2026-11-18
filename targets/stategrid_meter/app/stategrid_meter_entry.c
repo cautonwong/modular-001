@@ -32,8 +32,8 @@
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "time_link.h"
 #include "infra/kernel/key_config.h"
-#include "components/protocol/dl698/nd_dl698.h"
-#include "infra/channel/fifo_channel.h"
+#include "application/adapters/dl698/fr_698_message.h"
+#include "application/ports/uart_timeout.h"
 #include "application/adapters/dl645/fr_645_context.h"
 
 /* The supply callbacks take void *instance; register_* declares a typed
@@ -98,17 +98,22 @@ int update_instance_rtc(stategrid_context_t * instance)
     return 0;
 }
 
-static nd_dl698_t *dl698_components[3];
-static nd_dl698_t *dl698_plc_component;
-static size_t dl698_component_count;
-static nd_fifo_channel_t dl698_input_storage[3];
-static nd_fifo_channel_t dl698_output_storage[3];
-static nd_channel_t dl698_input_channel[3];
-static nd_channel_t dl698_output_channel[3];
+/* Unsolicited reports call ctx->send(instance, NULL, mesg); the link and the
+ * instance are fixed by the composition root. */
+static stategrid_698_link_t *dl698_plc_link;
+static stategrid_context_t *dl698_instance;
 
-static uint32_t dl698_now_ms(void *context)
+static int stategrid_698_send(stategrid_698_link_t *link,
+                              stategrid_context_t *instance,
+                              nd_dl698_msg_t *mesg)
 {
-    return context != NULL ? ((stategrid_context_t *)context)->ms : 0;
+    nd_pipeline_view_t pipeline = { 0 };
+
+    pipeline.id = link->id;
+    pipeline.ctx = link->ctx;
+    pipeline.out_queue = link->out;
+    fr_tx_698_entry(instance, &pipeline, mesg);
+    return 0;
 }
 
 static int stategrid_dl698_send(void *context,
@@ -117,10 +122,42 @@ static int stategrid_dl698_send(void *context,
 {
     (void)context;
     (void)pipeline;
-    if (dl698_plc_component == NULL) {
+    if ((dl698_plc_link == NULL) || (dl698_instance == NULL) || (mesg == NULL)) {
         return -1;
     }
-    return nd_dl698_send(dl698_plc_component, mesg);
+    return stategrid_698_send(dl698_plc_link, dl698_instance, mesg);
+}
+
+static void stategrid_698_poll(stategrid_698_link_t *link,
+                               stategrid_context_t *instance)
+{
+    nd_pipeline_view_t pipeline = { 0 };
+    nd_dl698_msg_t mesg = { 0 };
+
+    pipeline.id = link->id;
+    pipeline.ctx = link->ctx;
+    pipeline.in_queue = link->in;
+    pipeline.out_queue = link->out;
+
+    if ((fr_uart_timeout(instance, link->id) != 0)
+        && (fifoBuf_getUsed(link->in) >= 12))
+    {
+        link->ctx->fr_err = 0;
+        link->ctx->fr_err = fr_rx_698_entry(instance, &pipeline, &mesg);
+        if (link->ctx->fr_err > 0)
+        {
+            nd_event_t event = { 0 };
+
+            event.topic = ND_EVENT_DL698_FRAME;
+            event.timestamp_ms = instance->ms;
+            event.data.frame.channel = link->ctx->channel;
+            event.data.frame.length = (uint16_t)(link->ctx->min_len + 2);
+            nd_bus_publish(&event);
+
+            link->ctx->fr_err = fr_gatekeeper_698_server(instance, &pipeline,
+                                                         &mesg);
+        }
+    }
 }
 
 static int communication_channel_init(stategrid_context_t * p_instance, stategrid_698_link_t *link, uint8_t chl_type)
@@ -146,36 +183,7 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     }
     communication_chlx_init(link->out, link->in, chl_type , p_instance);
 
-    if (dl698_component_count < 3)
-    {
-        size_t index = dl698_component_count;
-        nd_dl698_config_t config;
-
-        nd_fifo_channel_init(&dl698_input_channel[index],
-                             &dl698_input_storage[index],
-                             link->in);
-        nd_fifo_channel_init(&dl698_output_channel[index],
-                             &dl698_output_storage[index],
-                             link->out);
-
-        config.instance = p_instance;
-        config.context = link->ctx;
-        config.pid = link->id;
-        config.now_ms = dl698_now_ms;
-        config.input = &dl698_input_channel[index];
-        config.output = &dl698_output_channel[index];
-        config.context->send = stategrid_dl698_send;
-
-        dl698_components[index] = nd_dl698_create(&config);
-        if (dl698_components[index] != NULL)
-        {
-            if (link->id == STG_PID_PLC_RX_698)
-            {
-                dl698_plc_component = dl698_components[index];
-            }
-            dl698_component_count++;
-        }
-    }
+    link->ctx->send = stategrid_dl698_send;
     return true;
 }
 
@@ -361,13 +369,10 @@ static void key_tick(stategrid_context_t *instance)
 
 static void io_poll(stategrid_context_t *instance)
 {
-    size_t i;
-
     dispatch_645_rs4851(instance);
-    for (i = 0; i < dl698_component_count; i++)
-    {
-        nd_dl698_poll(dl698_components[i]);
-    }
+    stategrid_698_poll(&link_4851, instance);
+    stategrid_698_poll(&link_plc, instance);
+    stategrid_698_poll(&link_ir, instance);
 }
 
 static void event_tick(stategrid_context_t *instance)
@@ -520,6 +525,8 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     rx645_view.out_queue = link_4851.out;
     communication_channel_init(instance, &link_plc, UART_MODULE_CHL);
     communication_channel_init(instance, &link_ir, UART_IR_CHL);
+    dl698_plc_link = &link_plc;
+    dl698_instance = instance;
     ctx->plc_698_ctx = link_plc.ctx;
 
     ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
