@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Ratchet mutable file-scope statics in owned sources.
+"""Ratchet mutable file-scope globals in owned sources.
 
-The baseline records the current debt per file. A new mutable pointer,
-array, or object fails; remove it and run --update to lower the baseline.
+The baseline records every mutable name as one line per path and name. A new
+name fails even when the same file removes an old name; a stale entry fails
+until --update, which rewrites the current names.
+
+The scan covers static declarations, function-local statics included, and
+non-static file-scope declarations that start at column 0 and live at brace
+depth 0. Function-local non-statics are indented or inside braces, so they do
+not count. const objects, const pointers, extern declarations, typedefs,
+prototypes and function definitions are not counted.
 
 Owned sources are domain, application, components, targets and infra.
 infra/third_party, infra/soc and infra/security/crypto are vendor trees,
 tests are not shipped, and build/backupfiles directories are generated, so
-the scan skips them. Functions, const objects, and const pointers are not
-counted. Static locals count the same way as file-scope statics; there is
-no function-scope parser.
+the scan skips them. Headers, declarations produced by macros, and
+overlapping #if branches are not parsed.
 """
 from __future__ import annotations
 
@@ -28,16 +34,31 @@ STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 IDENT = re.compile(r"[A-Za-z_]\w*")
 QUALIFIERS = {"const", "volatile", "static", "inline", "struct", "union",
               "enum", "register", "extern"}
+STATEMENT_KEYWORDS = {"return", "goto", "if", "else", "while", "for",
+                      "switch", "case", "default", "do", "break", "continue",
+                      "sizeof", "asm", "__asm", "typedef"}
 
 SELF_CHECK = (
-    ("static int count;", 1),
-    ("static uint8_t buffer[16];", 1),
-    ("static const int *bound;", 1),
-    ("static int *const fixed = &value;", 0),
-    ("static const int limit = 3;", 0),
-    ("static const uint8_t table[2] = {1, 2};", 0),
-    ("static int helper(void) { return 0; }", 0),
-    ("    static int local;", 1),
+    # static declarations, including function-local statics
+    ("static int count;", ["count"]),
+    ("static uint8_t buffer[16];", ["buffer"]),
+    ("static const int *bound;", ["bound"]),
+    ("static int *const fixed = &value;", []),
+    ("static const int limit = 3;", []),
+    ("static const uint8_t table[2] = {1, 2};", []),
+    ("static int helper(void) { return 0; }", []),
+    ("    static int local;", ["local"]),
+    ("static int first, *second;", ["first", "second"]),
+    # non-static file-scope globals
+    ("uint8_t *p;", ["p"]),
+    ("unsigned char table[4];", ["table"]),
+    ("struct foo value;", ["value"]),
+    ("const int limit = 3;", []),
+    ("extern int shared;", []),
+    ("int helper(void);", []),
+    ("int helper(void) { return 0; }", []),
+    ("void run(void) {\n    int local;\n}", []),
+    ("void run(void) {\nint unindented;\n}", []),
 )
 
 
@@ -46,7 +67,7 @@ def strip_comments(text: str) -> str:
 
 
 def statement(text: str, start: int) -> str | None:
-    """Return the static declaration at start, or None for a function."""
+    """Return the declaration at start, or None for a function definition."""
     brace = paren = 0
     for position in range(start, len(text)):
         char = text[position]
@@ -65,50 +86,138 @@ def statement(text: str, start: int) -> str | None:
     return None
 
 
-def declared(stmt: str) -> tuple[str, str] | None:
-    """Classify a static declaration as a mutable pointer, array, or object."""
-    decl = stmt.split("=", 1)[0]
-    if "(" in decl:
-        return None
-    bare = []
+def strip_braces(stmt: str) -> str:
+    """Drop struct, enum and initializer bodies, keeping the declarators."""
+    kept = []
     depth = 0
-    for char in decl:
-        if char == "[":
+    for char in stmt:
+        if char == "{":
             depth += 1
-        elif char == "]":
+        elif char == "}":
             depth = max(0, depth - 1)
         elif depth == 0:
-            bare.append(char)
-    flat = "".join(bare)
-    names = [name for name in IDENT.findall(flat) if name not in QUALIFIERS]
-    if not names:
-        return None
-    name = names[-1]
-    position = flat.rfind(name)
-    star = flat.rfind("*", 0, position)
-    if star != -1:
-        if "const" in flat[star + 1:position].split():
-            return None
-        return "pointer", name
-    if "const" in flat[:position].split():
-        return None
-    return ("array" if "[" in decl else "object"), name
+            kept.append(char)
+    return "".join(kept)
+
+
+def fragments(stmt: str) -> list[str]:
+    """Split a declaration at top-level commas, including initializers."""
+    parts: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for char in stmt:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        if char == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
+def declared(stmt: str) -> list[tuple[str, str]]:
+    """Classify every declarator in a declaration as a mutable pointer,
+    array, or object."""
+    found: list[tuple[str, str]] = []
+    base_const = False
+    for index, fragment in enumerate(fragments(strip_braces(stmt))):
+        decl = fragment.split("=", 1)[0]
+        if "(" in decl:
+            continue
+        bare = []
+        depth = 0
+        for char in decl:
+            if char == "[":
+                depth += 1
+            elif char == "]":
+                depth = max(0, depth - 1)
+            elif depth == 0:
+                bare.append(char)
+        flat = "".join(bare)
+        tokens = IDENT.findall(flat)
+        if any(token in STATEMENT_KEYWORDS for token in tokens):
+            continue
+        names = [token for token in tokens if token not in QUALIFIERS]
+        if not names or (index == 0 and len(names) < 2):
+            continue
+        name = names[-1]
+        position = flat.rfind(name)
+        star = flat.rfind("*", 0, position)
+        if star != -1:
+            if "const" in flat[star + 1:position].split():
+                continue
+            found.append(("pointer", name))
+            if index == 0:
+                base_const = "const" in flat[:star].split()
+        else:
+            if index == 0:
+                base_const = "const" in flat[:position].split()
+            if base_const or "const" in flat[:position].split():
+                continue
+            found.append(("array" if "[" in decl else "object", name))
+    return found
+
+
+def depth_zero_lines(text: str) -> list[int]:
+    """Return line-start offsets whose brace depth is zero."""
+    offsets = []
+    depth = 0
+    in_string = in_char = False
+    escape = False
+    line_start = True
+    for index, char in enumerate(text):
+        if line_start:
+            if depth == 0 and not in_string and not in_char:
+                offsets.append(index)
+            line_start = False
+        if in_string or in_char:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif in_string and char == '"':
+                in_string = False
+            elif in_char and char == "'":
+                in_char = False
+            elif char == "\n":
+                in_string = in_char = escape = False
+        else:
+            if char == '"':
+                in_string = True
+            elif char == "'":
+                in_char = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth = max(0, depth - 1)
+        if char == "\n":
+            line_start = True
+    return offsets
 
 
 def mutable(text: str) -> list[tuple[str, str]]:
     text = strip_comments(text)
-    found = []
+    found: list[tuple[str, str]] = []
     for match in STATIC.finditer(text):
         stmt = statement(text, match.start())
         if stmt is not None:
-            kind = declared(stmt)
-            if kind is not None:
-                found.append(kind)
+            found.extend(declared(stmt))
+    for offset in depth_zero_lines(text):
+        if not text[offset].isalpha() and text[offset] != "_":
+            continue
+        stmt = statement(text, offset)
+        if stmt is None or re.match(r"\s*(static|extern|typedef)\b", stmt):
+            continue
+        found.extend(declared(stmt))
     return found
 
 
-def counts() -> dict[str, int]:
-    found: dict[str, int] = {}
+def names() -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
     for base in BASES:
         for path in sorted((ROOT / base).rglob("*.c")):
             rel = path.relative_to(ROOT)
@@ -116,29 +225,58 @@ def counts() -> dict[str, int]:
                 continue
             if any(part in SKIP_DIRS for part in rel.parts):
                 continue
-            number = len(mutable(path.read_text(encoding="utf-8", errors="replace")))
-            if number:
-                found[rel.as_posix()] = number
+            declared_names = {name for _, name in mutable(path.read_text(
+                encoding="utf-8", errors="replace"))}
+            if declared_names:
+                found[rel.as_posix()] = declared_names
     return found
 
 
-def load() -> dict[str, int]:
-    baseline: dict[str, int] = {}
+def load() -> dict[str, set[str]]:
+    baseline: dict[str, set[str]] = {}
     for line in BASELINE.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        path, number = line.rsplit(None, 1)
-        baseline[path] = int(number)
+        path, name = line.rsplit(None, 1)
+        baseline.setdefault(path, set()).add(name)
     return baseline
+
+
+def diff(baseline: dict[str, set[str]],
+         current: dict[str, set[str]]) -> list[str]:
+    failures = []
+    for path in sorted(current):
+        for name in sorted(current[path] - baseline.get(path, set())):
+            failures.append(f"{path}: new mutable global {name!r} is not in the baseline")
+    for path in sorted(baseline):
+        for name in sorted(baseline[path] - current.get(path, set())):
+            failures.append(f"{path}: baseline entry {name!r} is stale")
+    return failures
 
 
 def self_check() -> bool:
     for text, expected in SELF_CHECK:
-        found = len(mutable(text))
-        if found != expected:
-            print(f"mutable globals self-check failed: {text!r} counted {found}, "
-                  f"expected {expected}")
+        got = [name for _, name in mutable(text)]
+        if got != expected:
+            print(f"mutable globals self-check failed: {text!r} counted "
+                  f"{got}, expected {expected}")
+            return False
+    probes = (
+        ("a new name fails when the same file drops an old one",
+         {"f.c": {"old"}}, {"f.c": {"new"}}, 2),
+        ("an unchanged name passes",
+         {"f.c": {"keep"}}, {"f.c": {"keep"}}, 0),
+        ("--update makes the current names pass",
+         {"f.c": {"new"}}, {"f.c": {"new"}}, 0),
+        ("a removed name is stale",
+         {"f.c": {"a", "b"}}, {"f.c": {"a"}}, 1),
+    )
+    for label, baseline, current, expected in probes:
+        failures = diff(baseline, current)
+        if len(failures) != expected:
+            print(f"mutable globals self-check failed: {label}, got "
+                  f"{failures}, expected {expected} failures")
             return False
     return True
 
@@ -151,27 +289,25 @@ def main() -> int:
     if not self_check():
         return 1
 
-    current = counts()
+    current = names()
     if args.update:
-        lines = ["# file mutable statics",
-                 *[f"{path} {n}" for path, n in current.items()]]
+        lines = ["# path name"]
+        for path in sorted(current):
+            for name in sorted(current[path]):
+                lines.append(f"{path} {name}")
         BASELINE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        print(f"mutable globals baseline updated: {sum(current.values())} statics")
+        total = sum(len(found) for found in current.values())
+        print(f"mutable globals baseline updated: {total} names in "
+              f"{len(current)} files")
         return 0
 
-    baseline = load()
-    failures = 0
-    for path, number in sorted(current.items()):
-        allowed = baseline.get(path, 0)
-        if number > allowed:
-            print(f"{path}: {number} mutable statics, baseline {allowed}")
-            failures += 1
-    for path in sorted(set(baseline) - set(current)):
-        print(f"{path}: baseline entry is stale")
-        failures += 1
+    failures = diff(load(), current)
+    for failure in failures:
+        print(failure)
     if failures:
         return 1
-    print(f"mutable globals ok ({sum(current.values())} statics, {len(current)} files)")
+    total = sum(len(found) for found in current.values())
+    print(f"mutable globals ok ({total} names, {len(current)} files)")
     return 0
 
 
