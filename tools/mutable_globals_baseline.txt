@@ -1,222 +1,250 @@
-# path name
-application/adapters/dl698/fr_698_connect.c cfg_connect
-application/adapters/dl698/fr_698_get.c cnt
-application/adapters/dl698/fr_report.c report_flag
-application/adapters/dl698/fr_report.c rtc_cnt
-application/adapters/dl698/parameter_port.c bound
-application/ports/platform.c bound
-application/ports/record_storage.c bound
-application/ports/resource_access.c bound
-components/core/bus/nd_bus.c subscription_count
-components/core/bus/nd_bus.c subscriptions
-domain/common/timer.c bound
-domain/display/backlight.c bound
-domain/load_control/relay_status.c bound
-domain/metering/metering_input.c bound
-infra/boot/App/Source/common.c rev_buf
-infra/boot/App/Source/common.c send_buf
-infra/boot/App/Source/config.c I2C_Buffer
-infra/boot/App/Source/main.c CodeBuff
-infra/boot/App/Source/main.c FileCtrl
-infra/boot/App/Source/target_isr.c Ir_Cou
-infra/boot/Drivers/Libraries/Lib_Driver/src/lib_clk.c ana_reg3_tmp
-infra/boot/HD/HD_SPI/hd_spi_hard.c pucDataBuf
-infra/boot/HD/HD_SPI/nor_flash.c nTicks
-infra/boot/HD/HD_SPI/nor_flash.c rData
-infra/boot/HD/HD_SPI/nor_flash.c wData
-infra/boot/HD/hd_callback.c g_stCallbackReg
-infra/kernel/time_link.c tick_timer_list
-infra/kernel/utils.c seed
-targets/host/host_main.c arena_memory
-targets/host/host_main.c day0
-targets/host/host_main.c energy_memory
-targets/host/host_main.c parameters
-targets/host/host_main.c records
-targets/host/host_main.c season0
-targets/host/host_main.c weekend
-targets/host/host_main.c weekend_fee
-targets/host/idis_host_main.c buffer
-targets/idis_ip_meter/app/baremetal.c systick_ticks
-targets/idis_ip_meter/app/board_ports.c calibration_current
-targets/idis_ip_meter/app/board_ports.c calibration_power
-targets/idis_ip_meter/app/board_ports.c calibration_voltage
-targets/idis_ip_meter/app/board_ports.c flash_sector
-targets/idis_ip_meter/app/board_ports.c flash_store
-targets/idis_ip_meter/app/board_ports.c key_event
-targets/idis_ip_meter/app/board_ports.c rtc_scratch
-targets/idis_ip_meter/app/board_ports.c rtc_seconds
-targets/idis_ip_meter/app/board_ports.c uart_fifo
-targets/idis_ip_meter/app/board_ports.c uart_fifo_buffer
-targets/idis_ip_meter/app/main.c backlight
-targets/idis_ip_meter/app/main.c battery_low
-targets/idis_ip_meter/app/main.c clock_port
-targets/idis_ip_meter/app/main.c cover_open
-targets/idis_ip_meter/app/main.c energy_pulse_fraction
-targets/idis_ip_meter/app/main.c key_down
-targets/idis_ip_meter/app/main.c last_save
-targets/idis_ip_meter/app/main.c measurement
-targets/idis_ip_meter/app/main.c objects
-targets/idis_ip_meter/app/main.c port
-targets/idis_ip_meter/app/main.c power_failed
-targets/idis_ip_meter/app/main.c relay_connected
-targets/idis_ip_meter/app/main.c relay_feedback_pending
-targets/idis_ip_meter/app/main.c relay_feedback_seconds
-targets/idis_ip_meter/board/board_eeprom.c DEVICE_ERR
-targets/idis_ip_meter/board/board_eeprom.c eeprom
-targets/idis_ip_meter/board/board_eeprom.c eeprom_storage
-targets/idis_ip_meter/board/board_eeprom.c error_streak
-targets/idis_ip_meter/board/board_esam.c esam
-targets/idis_ip_meter/board/board_esam.c esam_storage
-targets/idis_ip_meter/board/board_flash.c flash
-targets/idis_ip_meter/board/board_flash.c flash_storage
-targets/idis_ip_meter/board/board_rn8209.c dev
-targets/idis_ip_meter/board/board_rn8209.c storage
-targets/idis_ip_meter/board/board_rn8209.c uart_ready
-targets/idis_ip_meter/board/board_transport_soc.c spi_dma
-targets/idis_ip_meter/board/board_transport_soc.c spi_dma_ready
-targets/idis_ip_meter/board/board_transport_soc.c uart_rx
-targets/idis_ip_meter/board/board_transport_soc.c uart_tx
-targets/idis_ip_meter/board/spi_driver.c esam_dma
-targets/idis_ip_meter/board/spi_driver.c esam_dma_ready
-targets/idis_ip_meter/board/spi_driver.c esam_rx_sink
-targets/idis_ip_meter/board/spi_driver.c esam_tx_stage
-targets/idis_ip_meter/board/spi_driver.c esam_tx_used
-targets/idis_ip_meter/board/uart_driver.c uart_dev
-targets/idis_ip_meter/board/uart_driver.c uart_rx_fifo
-targets/idis_ip_meter/board/uart_driver.c uart_tx_fifo
-targets/idis_ip_meter_freertos/app/board_ports.c calibration_current
-targets/idis_ip_meter_freertos/app/board_ports.c calibration_power
-targets/idis_ip_meter_freertos/app/board_ports.c calibration_voltage
-targets/idis_ip_meter_freertos/app/board_ports.c flash_sector
-targets/idis_ip_meter_freertos/app/board_ports.c flash_store
-targets/idis_ip_meter_freertos/app/board_ports.c key_event
-targets/idis_ip_meter_freertos/app/board_ports.c rtc_scratch
-targets/idis_ip_meter_freertos/app/board_ports.c rtc_seconds
-targets/idis_ip_meter_freertos/app/board_ports.c uart_fifo
-targets/idis_ip_meter_freertos/app/board_ports.c uart_fifo_buffer
-targets/idis_ip_meter_freertos/app/freertos.c app_task_handle
-targets/idis_ip_meter_freertos/app/freertos.c critical_pending
-targets/idis_ip_meter_freertos/app/freertos.c save_done
-targets/idis_ip_meter_freertos/app/freertos.c save_queue
-targets/idis_ip_meter_freertos/app/freertos.c worker_task_handle
-targets/idis_ip_meter_freertos/app/main.c app_last_second
-targets/idis_ip_meter_freertos/app/main.c backlight
-targets/idis_ip_meter_freertos/app/main.c battery_low
-targets/idis_ip_meter_freertos/app/main.c clock_port
-targets/idis_ip_meter_freertos/app/main.c cover_open
-targets/idis_ip_meter_freertos/app/main.c energy_pulse_fraction
-targets/idis_ip_meter_freertos/app/main.c key_down
-targets/idis_ip_meter_freertos/app/main.c last_save
-targets/idis_ip_meter_freertos/app/main.c measurement
-targets/idis_ip_meter_freertos/app/main.c objects
-targets/idis_ip_meter_freertos/app/main.c port
-targets/idis_ip_meter_freertos/app/main.c power_failed
-targets/idis_ip_meter_freertos/app/main.c relay_connected
-targets/idis_ip_meter_freertos/app/main.c relay_feedback_pending
-targets/idis_ip_meter_freertos/app/main.c relay_feedback_seconds
-targets/idis_ip_meter_freertos/board/board_eeprom.c DEVICE_ERR
-targets/idis_ip_meter_freertos/board/board_eeprom.c eeprom
-targets/idis_ip_meter_freertos/board/board_eeprom.c eeprom_storage
-targets/idis_ip_meter_freertos/board/board_eeprom.c error_streak
-targets/idis_ip_meter_freertos/board/board_esam.c esam
-targets/idis_ip_meter_freertos/board/board_esam.c esam_storage
-targets/idis_ip_meter_freertos/board/board_flash.c flash
-targets/idis_ip_meter_freertos/board/board_flash.c flash_storage
-targets/idis_ip_meter_freertos/board/board_rn8209.c dev
-targets/idis_ip_meter_freertos/board/board_rn8209.c storage
-targets/idis_ip_meter_freertos/board/board_rn8209.c uart_ready
-targets/idis_ip_meter_freertos/board/board_transport_soc.c spi_dma
-targets/idis_ip_meter_freertos/board/board_transport_soc.c spi_dma_ready
-targets/idis_ip_meter_freertos/board/board_transport_soc.c uart_rx
-targets/idis_ip_meter_freertos/board/board_transport_soc.c uart_tx
-targets/idis_ip_meter_freertos/board/spi_driver.c esam_dma
-targets/idis_ip_meter_freertos/board/spi_driver.c esam_dma_ready
-targets/idis_ip_meter_freertos/board/spi_driver.c esam_rx_sink
-targets/idis_ip_meter_freertos/board/spi_driver.c esam_tx_stage
-targets/idis_ip_meter_freertos/board/spi_driver.c esam_tx_used
-targets/idis_ip_meter_freertos/board/uart_driver.c uart_dev
-targets/idis_ip_meter_freertos/board/uart_driver.c uart_rx_fifo
-targets/idis_ip_meter_freertos/board/uart_driver.c uart_tx_fifo
-targets/stategrid_meter/app/display.c Buffer
-targets/stategrid_meter/app/display.c Flag
-targets/stategrid_meter/app/display.c Lcdcon
-targets/stategrid_meter/app/display.c instance
-targets/stategrid_meter/app/display.c pipeline
-targets/stategrid_meter/app/display.c sim_lcd
-targets/stategrid_meter/app/display_control_adapter.c battery_state
-targets/stategrid_meter/app/dl698_parameter_adapter.c port
-targets/stategrid_meter/app/driver_entry.c fifo_buf
-targets/stategrid_meter/app/driver_entry.c irq_fifo
-targets/stategrid_meter/app/driver_entry.c meter_cover_cnt
-targets/stategrid_meter/app/driver_entry.c wplse_light_width
-targets/stategrid_meter/app/driver_entry.c wpulse_light_flag
-targets/stategrid_meter/app/driver_entry.c wpulse_light_open
-targets/stategrid_meter/app/driver_entry.c wpulse_light_open_flag
-targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c sec_state
-targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file
-targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line
-targets/stategrid_meter/app/freeze/legacy/gs_freeze.c test_freeze
-targets/stategrid_meter/app/metering/electrical_measurement.c Buffer
-targets/stategrid_meter/app/metering/electrical_measurement.c Rn8209Adj_K
-targets/stategrid_meter/app/metering/electrical_measurement.c adj_std_source
-targets/stategrid_meter/app/metering/electrical_measurement.c avg_activepower_cnt
-targets/stategrid_meter/app/metering/electrical_measurement.c avg_activepower_sum
-targets/stategrid_meter/app/metering/electrical_measurement.c emu_voltage_adj
-targets/stategrid_meter/app/metering/electrical_measurement.c over_Imax
-targets/stategrid_meter/app/metering/legacy/energy.c ec_pluse_cnt
-targets/stategrid_meter/app/metering_energy_adapter.c energy
-targets/stategrid_meter/app/metering_energy_adapter.c ledger
-targets/stategrid_meter/app/metering_energy_adapter.c state_arena
-targets/stategrid_meter/app/metering_energy_adapter.c state_buffer
-targets/stategrid_meter/app/platform_adapter.c port
-targets/stategrid_meter/app/record_storage_adapter.c port
-targets/stategrid_meter/app/relay_control_adapter.c control
-targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk
-targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk
-targets/stategrid_meter/app/relay_control_adapter.c state_arena
-targets/stategrid_meter/app/relay_control_adapter.c state_buffer
-targets/stategrid_meter/app/stategrid_context.c lowpower_events
-targets/stategrid_meter/app/stategrid_context.c lowpower_events_buf
-targets/stategrid_meter/app/stategrid_context.c meter_events
-targets/stategrid_meter/app/stategrid_context.c meter_events_buf
-targets/stategrid_meter/app/stategrid_context.c records
-targets/stategrid_meter/app/stategrid_context.c records_buf
-targets/stategrid_meter/app/stategrid_meter_entry.c ctx_645_server
-targets/stategrid_meter/app/stategrid_meter_entry.c dl698_instance
-targets/stategrid_meter/app/stategrid_meter_entry.c dl698_plc_link
-targets/stategrid_meter/app/stategrid_meter_entry.c link_4851
-targets/stategrid_meter/app/stategrid_meter_entry.c link_ir
-targets/stategrid_meter/app/stategrid_meter_entry.c link_plc
-targets/stategrid_meter/app/stategrid_meter_entry.c mbase_cb_do_not_operation
-targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory
-targets/stategrid_meter/app/stategrid_meter_entry.c rx645_view
-targets/stategrid_meter/app/tariff_lookup.c last_period
-targets/stategrid_meter/app/tariff_lookup.c tariff_table
-targets/stategrid_meter/board/board_eeprom.c DEVICE_ERR
-targets/stategrid_meter/board/board_eeprom.c eeprom
-targets/stategrid_meter/board/board_eeprom.c eeprom_storage
-targets/stategrid_meter/board/board_eeprom.c error_streak
-targets/stategrid_meter/board/board_esam.c esam
-targets/stategrid_meter/board/board_esam.c esam_storage
-targets/stategrid_meter/board/board_flash.c flash
-targets/stategrid_meter/board/board_flash.c flash_storage
-targets/stategrid_meter/board/board_rn8209.c dev
-targets/stategrid_meter/board/board_rn8209.c storage
-targets/stategrid_meter/board/board_rn8209.c uart_ready
-targets/stategrid_meter/board/board_transport_soc.c spi_dma
-targets/stategrid_meter/board/board_transport_soc.c spi_dma_ready
-targets/stategrid_meter/board/board_transport_soc.c uart_rx
-targets/stategrid_meter/board/board_transport_soc.c uart_tx
-targets/stategrid_meter/board/cpu_v85xxp_isr.c Isr_Function
-targets/stategrid_meter/board/spi_driver.c esam_dma
-targets/stategrid_meter/board/spi_driver.c esam_dma_ready
-targets/stategrid_meter/board/spi_driver.c esam_rx_sink
-targets/stategrid_meter/board/spi_driver.c esam_tx_stage
-targets/stategrid_meter/board/spi_driver.c esam_tx_used
-targets/stategrid_meter/board/uart_driver.c uart_dev
-targets/stategrid_meter/board/uart_driver.c uart_rx_fifo
-targets/stategrid_meter/board/uart_driver.c uart_tx_fifo
-targets/stategrid_meter/mapper_645/ctl_14_write.c adj_poffset
-targets/stategrid_meter/mapper_645/ctl_14_write.c factory3
-targets/stategrid_meter/mapper_645/upgrade_645_97.c image_read_id_proc
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.c port
+# path name line
+application/adapters/dl698/fr_698_connect.c cfg_connect 87
+application/adapters/dl698/fr_698_get.c cnt 273
+application/adapters/dl698/fr_report.c rtc_cnt 26
+application/adapters/dl698/fr_report.c report_flag 770
+application/adapters/dl698/parameter_port.c bound 3
+application/ports/platform.c bound 5
+application/ports/record_storage.c bound 5
+application/ports/resource_access.c bound 5
+components/core/bus/nd_bus.c subscriptions 11
+components/core/bus/nd_bus.c subscription_count 12
+domain/common/timer.c bound 4
+domain/display/backlight.c bound 4
+domain/load_control/relay_status.c bound 4
+domain/metering/metering_input.c bound 4
+infra/boot/App/Source/common.c rev_buf 36
+infra/boot/App/Source/common.c send_buf 37
+infra/boot/App/Source/config.c I2C_Buffer 12
+infra/boot/App/Source/main.c FileCtrl 44
+infra/boot/App/Source/main.c CodeBuff 45
+infra/boot/App/Source/target_isr.c Ir_Cou 94
+infra/boot/Drivers/Libraries/Lib_Driver/src/lib_clk.c ana_reg3_tmp 15
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h FlashCtrl 91
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h AlarmLed_t 94
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h RelayLed_t 95
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Slout_t 96
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Upkey_t 97
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Downkey_t 98
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h V9203Irq0_t 99
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h NetLight_t 100
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Scl_t 101
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Sda_t 102
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Spcs1_t 103
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h SO_Ctrl_Ctl_t 104
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h On_t 105
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Off_t 106
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h V9203Irq1_t 107
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h NBPower_t 108
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h NBReset_t 109
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_CS_t 111
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_PwrCtrl_t 112
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_SDO_t 113
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_CLK_t 114
+infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_SDI_t 115
+infra/boot/HD/HD_SPI/hd_spi_hard.c pucDataBuf 233
+infra/boot/HD/HD_SPI/nor_flash.c nTicks 16
+infra/boot/HD/HD_SPI/nor_flash.c rData 506
+infra/boot/HD/HD_SPI/nor_flash.c wData 507
+infra/boot/HD/HD_SYSTEM/hd_system_typedef.h RelayTick 17
+infra/boot/HD/HD_SYSTEM/hd_system_typedef.h AppRun 18
+infra/boot/HD/HD_SYSTEM/hd_system_typedef.h JumpAddress 19
+infra/boot/HD/HD_SYSTEM/hd_system_typedef.h Jump_To_Application 20
+infra/boot/HD/HD_UART/hd_uart_typedef.h s_stUartx 49
+infra/boot/HD/HD_UART/hd_uart_typedef.h pUartXMap 51
+infra/boot/HD/hd_callback.c g_stCallbackReg 17
+infra/kernel/time_link.c tick_timer_list 17
+infra/kernel/utils.c seed 344
+targets/host/host_main.c parameters 15
+targets/host/host_main.c weekend 16
+targets/host/host_main.c weekend_fee 17
+targets/host/host_main.c season0 18
+targets/host/host_main.c day0 19
+targets/host/host_main.c records 20
+targets/host/host_main.c arena_memory 83
+targets/host/host_main.c energy_memory 84
+targets/host/idis_host_main.c buffer 957
+targets/idis_ip_meter/app/baremetal.c systick_ticks 6
+targets/idis_ip_meter/app/board_ports.c rtc_scratch 27
+targets/idis_ip_meter/app/board_ports.c flash_sector 51
+targets/idis_ip_meter/app/board_ports.c uart_fifo 54
+targets/idis_ip_meter/app/board_ports.c uart_fifo_buffer 55
+targets/idis_ip_meter/app/board_ports.c calibration_voltage 79
+targets/idis_ip_meter/app/board_ports.c calibration_current 80
+targets/idis_ip_meter/app/board_ports.c calibration_power 81
+targets/idis_ip_meter/app/board_ports.c flash_store 159
+targets/idis_ip_meter/app/board_ports.c rtc_seconds 226
+targets/idis_ip_meter/app/board_ports.c key_event 244
+targets/idis_ip_meter/app/main.c objects 67
+targets/idis_ip_meter/app/main.c port 68
+targets/idis_ip_meter/app/main.c clock_port 69
+targets/idis_ip_meter/app/main.c measurement 70
+targets/idis_ip_meter/app/main.c energy_pulse_fraction 73
+targets/idis_ip_meter/app/main.c last_save 74
+targets/idis_ip_meter/app/main.c power_failed 75
+targets/idis_ip_meter/app/main.c cover_open 76
+targets/idis_ip_meter/app/main.c key_down 77
+targets/idis_ip_meter/app/main.c backlight 78
+targets/idis_ip_meter/app/main.c relay_connected 79
+targets/idis_ip_meter/app/main.c relay_feedback_pending 80
+targets/idis_ip_meter/app/main.c relay_feedback_seconds 81
+targets/idis_ip_meter/app/main.c battery_low 405
+targets/idis_ip_meter/board/board_eeprom.c DEVICE_ERR 8
+targets/idis_ip_meter/board/board_eeprom.c error_streak 9
+targets/idis_ip_meter/board/board_eeprom.c eeprom_storage 57
+targets/idis_ip_meter/board/board_eeprom.c eeprom 58
+targets/idis_ip_meter/board/board_esam.c esam_storage 57
+targets/idis_ip_meter/board/board_esam.c esam 58
+targets/idis_ip_meter/board/board_flash.c flash_storage 35
+targets/idis_ip_meter/board/board_flash.c flash 36
+targets/idis_ip_meter/board/board_rn8209.c uart_ready 23
+targets/idis_ip_meter/board/board_rn8209.c storage 120
+targets/idis_ip_meter/board/board_rn8209.c dev 121
+targets/idis_ip_meter/board/board_transport_soc.c uart_rx 17
+targets/idis_ip_meter/board/board_transport_soc.c uart_tx 18
+targets/idis_ip_meter/board/board_transport_soc.c spi_dma 119
+targets/idis_ip_meter/board/board_transport_soc.c spi_dma_ready 120
+targets/idis_ip_meter/board/spi_driver.c esam_dma 217
+targets/idis_ip_meter/board/spi_driver.c esam_dma_ready 218
+targets/idis_ip_meter/board/spi_driver.c esam_tx_stage 219
+targets/idis_ip_meter/board/spi_driver.c esam_rx_sink 220
+targets/idis_ip_meter/board/spi_driver.c esam_tx_used 221
+targets/idis_ip_meter/board/uart_driver.c uart_dev 41
+targets/idis_ip_meter/board/uart_driver.c uart_tx_fifo 42
+targets/idis_ip_meter/board/uart_driver.c uart_rx_fifo 43
+targets/idis_ip_meter_freertos/app/board_ports.c rtc_scratch 27
+targets/idis_ip_meter_freertos/app/board_ports.c flash_sector 51
+targets/idis_ip_meter_freertos/app/board_ports.c uart_fifo 54
+targets/idis_ip_meter_freertos/app/board_ports.c uart_fifo_buffer 55
+targets/idis_ip_meter_freertos/app/board_ports.c calibration_voltage 79
+targets/idis_ip_meter_freertos/app/board_ports.c calibration_current 80
+targets/idis_ip_meter_freertos/app/board_ports.c calibration_power 81
+targets/idis_ip_meter_freertos/app/board_ports.c flash_store 159
+targets/idis_ip_meter_freertos/app/board_ports.c rtc_seconds 226
+targets/idis_ip_meter_freertos/app/board_ports.c key_event 244
+targets/idis_ip_meter_freertos/app/freertos.c app_task_handle 15
+targets/idis_ip_meter_freertos/app/freertos.c worker_task_handle 16
+targets/idis_ip_meter_freertos/app/freertos.c save_queue 17
+targets/idis_ip_meter_freertos/app/freertos.c save_done 18
+targets/idis_ip_meter_freertos/app/freertos.c critical_pending 19
+targets/idis_ip_meter_freertos/app/main.c objects 70
+targets/idis_ip_meter_freertos/app/main.c port 71
+targets/idis_ip_meter_freertos/app/main.c clock_port 72
+targets/idis_ip_meter_freertos/app/main.c measurement 73
+targets/idis_ip_meter_freertos/app/main.c energy_pulse_fraction 76
+targets/idis_ip_meter_freertos/app/main.c last_save 77
+targets/idis_ip_meter_freertos/app/main.c power_failed 78
+targets/idis_ip_meter_freertos/app/main.c cover_open 79
+targets/idis_ip_meter_freertos/app/main.c key_down 80
+targets/idis_ip_meter_freertos/app/main.c backlight 81
+targets/idis_ip_meter_freertos/app/main.c relay_connected 82
+targets/idis_ip_meter_freertos/app/main.c relay_feedback_pending 83
+targets/idis_ip_meter_freertos/app/main.c relay_feedback_seconds 84
+targets/idis_ip_meter_freertos/app/main.c battery_low 408
+targets/idis_ip_meter_freertos/app/main.c app_last_second 558
+targets/idis_ip_meter_freertos/board/board_eeprom.c DEVICE_ERR 8
+targets/idis_ip_meter_freertos/board/board_eeprom.c error_streak 9
+targets/idis_ip_meter_freertos/board/board_eeprom.c eeprom_storage 57
+targets/idis_ip_meter_freertos/board/board_eeprom.c eeprom 58
+targets/idis_ip_meter_freertos/board/board_esam.c esam_storage 57
+targets/idis_ip_meter_freertos/board/board_esam.c esam 58
+targets/idis_ip_meter_freertos/board/board_flash.c flash_storage 35
+targets/idis_ip_meter_freertos/board/board_flash.c flash 36
+targets/idis_ip_meter_freertos/board/board_rn8209.c uart_ready 23
+targets/idis_ip_meter_freertos/board/board_rn8209.c storage 120
+targets/idis_ip_meter_freertos/board/board_rn8209.c dev 121
+targets/idis_ip_meter_freertos/board/board_transport_soc.c uart_rx 17
+targets/idis_ip_meter_freertos/board/board_transport_soc.c uart_tx 18
+targets/idis_ip_meter_freertos/board/board_transport_soc.c spi_dma 119
+targets/idis_ip_meter_freertos/board/board_transport_soc.c spi_dma_ready 120
+targets/idis_ip_meter_freertos/board/spi_driver.c esam_dma 217
+targets/idis_ip_meter_freertos/board/spi_driver.c esam_dma_ready 218
+targets/idis_ip_meter_freertos/board/spi_driver.c esam_tx_stage 219
+targets/idis_ip_meter_freertos/board/spi_driver.c esam_rx_sink 220
+targets/idis_ip_meter_freertos/board/spi_driver.c esam_tx_used 221
+targets/idis_ip_meter_freertos/board/uart_driver.c uart_dev 41
+targets/idis_ip_meter_freertos/board/uart_driver.c uart_tx_fifo 42
+targets/idis_ip_meter_freertos/board/uart_driver.c uart_rx_fifo 43
+targets/stategrid_meter/app/display.c sim_lcd 26
+targets/stategrid_meter/app/display.c Flag 293
+targets/stategrid_meter/app/display.c Lcdcon 296
+targets/stategrid_meter/app/display.c Buffer 297
+targets/stategrid_meter/app/display.c instance 324
+targets/stategrid_meter/app/display.c pipeline 325
+targets/stategrid_meter/app/display_control_adapter.c battery_state 12
+targets/stategrid_meter/app/dl698_parameter_adapter.c port 78
+targets/stategrid_meter/app/driver_entry.c fifo_buf 21
+targets/stategrid_meter/app/driver_entry.c irq_fifo 22
+targets/stategrid_meter/app/driver_entry.c meter_cover_cnt 23
+targets/stategrid_meter/app/driver_entry.c wpulse_light_flag 56
+targets/stategrid_meter/app/driver_entry.c wpulse_light_open 57
+targets/stategrid_meter/app/driver_entry.c wpulse_light_open_flag 58
+targets/stategrid_meter/app/driver_entry.c wplse_light_width 59
+targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c sec_state 14
+targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 31
+targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 32
+targets/stategrid_meter/app/freeze/legacy/gs_freeze.c test_freeze 822
+targets/stategrid_meter/app/metering/electrical_measurement.c over_Imax 23
+targets/stategrid_meter/app/metering/electrical_measurement.c Rn8209Adj_K 24
+targets/stategrid_meter/app/metering/electrical_measurement.c Buffer 25
+targets/stategrid_meter/app/metering/electrical_measurement.c avg_activepower_cnt 27
+targets/stategrid_meter/app/metering/electrical_measurement.c avg_activepower_sum 28
+targets/stategrid_meter/app/metering/electrical_measurement.c adj_std_source 54
+targets/stategrid_meter/app/metering/electrical_measurement.c emu_voltage_adj 55
+targets/stategrid_meter/app/metering/legacy/energy.c ec_pluse_cnt 23
+targets/stategrid_meter/app/metering_energy_adapter.c state_buffer 12
+targets/stategrid_meter/app/metering_energy_adapter.c state_arena 13
+targets/stategrid_meter/app/metering_energy_adapter.c energy 14
+targets/stategrid_meter/app/metering_energy_adapter.c ledger 21
+targets/stategrid_meter/app/platform_adapter.c port 37
+targets/stategrid_meter/app/record_storage_adapter.c port 8
+targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk 19
+targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk 19
+targets/stategrid_meter/app/relay_control_adapter.c state_buffer 35
+targets/stategrid_meter/app/relay_control_adapter.c state_arena 36
+targets/stategrid_meter/app/relay_control_adapter.c control 37
+targets/stategrid_meter/app/stategrid_context.c meter_events 6
+targets/stategrid_meter/app/stategrid_context.c meter_events_buf 7
+targets/stategrid_meter/app/stategrid_context.c lowpower_events 8
+targets/stategrid_meter/app/stategrid_context.c lowpower_events_buf 9
+targets/stategrid_meter/app/stategrid_context.c records 10
+targets/stategrid_meter/app/stategrid_context.c records_buf 11
+targets/stategrid_meter/app/stategrid_meter_entry.c mbase_cb_do_not_operation 55
+targets/stategrid_meter/app/stategrid_meter_entry.c link_4851 67
+targets/stategrid_meter/app/stategrid_meter_entry.c link_plc 68
+targets/stategrid_meter/app/stategrid_meter_entry.c link_ir 69
+targets/stategrid_meter/app/stategrid_meter_entry.c ctx_645_server 71
+targets/stategrid_meter/app/stategrid_meter_entry.c rx645_view 72
+targets/stategrid_meter/app/stategrid_meter_entry.c dl698_plc_link 103
+targets/stategrid_meter/app/stategrid_meter_entry.c dl698_instance 104
+targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory 238
+targets/stategrid_meter/app/tariff_lookup.c tariff_table 7
+targets/stategrid_meter/app/tariff_lookup.c last_period 8
+targets/stategrid_meter/board/board_eeprom.c DEVICE_ERR 8
+targets/stategrid_meter/board/board_eeprom.c error_streak 9
+targets/stategrid_meter/board/board_eeprom.c eeprom_storage 57
+targets/stategrid_meter/board/board_eeprom.c eeprom 58
+targets/stategrid_meter/board/board_esam.c esam_storage 57
+targets/stategrid_meter/board/board_esam.c esam 58
+targets/stategrid_meter/board/board_flash.c flash_storage 35
+targets/stategrid_meter/board/board_flash.c flash 36
+targets/stategrid_meter/board/board_rn8209.c uart_ready 23
+targets/stategrid_meter/board/board_rn8209.c storage 120
+targets/stategrid_meter/board/board_rn8209.c dev 121
+targets/stategrid_meter/board/board_transport_soc.c uart_rx 17
+targets/stategrid_meter/board/board_transport_soc.c uart_tx 18
+targets/stategrid_meter/board/board_transport_soc.c spi_dma 119
+targets/stategrid_meter/board/board_transport_soc.c spi_dma_ready 120
+targets/stategrid_meter/board/cpu_v85xxp_isr.c Isr_Function 19
+targets/stategrid_meter/board/spi_driver.c esam_dma 217
+targets/stategrid_meter/board/spi_driver.c esam_dma_ready 218
+targets/stategrid_meter/board/spi_driver.c esam_tx_stage 219
+targets/stategrid_meter/board/spi_driver.c esam_rx_sink 220
+targets/stategrid_meter/board/spi_driver.c esam_tx_used 221
+targets/stategrid_meter/board/uart_driver.c uart_dev 41
+targets/stategrid_meter/board/uart_driver.c uart_tx_fifo 42
+targets/stategrid_meter/board/uart_driver.c uart_rx_fifo 43
+targets/stategrid_meter/mapper_645/ctl_14_write.c factory3 17
+targets/stategrid_meter/mapper_645/ctl_14_write.c adj_poffset 18
+targets/stategrid_meter/mapper_645/upgrade_645_97.c image_read_id_proc 778
+targets/stategrid_meter/tools/app_resource_tool/resource_tool.c port 1517
