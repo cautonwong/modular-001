@@ -29,6 +29,18 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
 
 其他方向一律视为架构错误，由 `tools/check-layers.sh` 拦截。
 
+## 1.1 components 是 provider 层，不是 domain
+
+`components/` 放可复用的协议、服务和基础设施能力。它不是领域模型，也不合并进 `domain/`。
+
+- `domain` 只放聚合、聚合根、值对象、领域服务和有界上下文。纯 C，不依赖协议、通道、缓冲或 IP。
+- `components` 可以依赖 `domain` 和 `components`。`application` 和 `targets` 可以依赖 `components`。
+- `components` 不得依赖 `application/adapters`、`application` 的实现或 `targets`。
+- 被产品选中的组件必须有消费者。没有 `nd_*_create`/`nd_*_init` 调用点的组件由 `tools/check_component_reachability.py` 拦截；依赖方向由 `tools/check_components.py` 拦截。
+- `components/core` 和 `components/services` 是模板。`components/protocol/dl698` 仍是 legacy wrapper，D2 会把状态机和接口切开。
+
+合并 `components` 到 `domain` 会把协议、通道、缓冲和 IP 放进模型层，破坏依赖方向和 `check-layers.sh`。
+
 ## 2. 数据形状优先
 
 先定数据，再定接口。
