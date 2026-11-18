@@ -236,7 +236,6 @@ endif()
 include(${FIRMWARE_SIM_MANIFEST})
 
 set(FIRMWARE_SIM_ENTRY ${BLADE_ROOT}/targets/stategrid_meter/app/stategrid_meter_entry.c)
-list(REMOVE_ITEM FIRMWARE_SIM_SOURCES ${FIRMWARE_SIM_ENTRY})
 
 # The entry skips the sim's -w so callback signature mismatches fail the
 # build. GCC 11 only warns about them unless they are made errors.
