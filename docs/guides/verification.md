@@ -15,7 +15,7 @@
   `-Wmissing-field-initializers`。
 - `tools/check-legacy.sh` 保留 `-w` 压厂商噪声，但用
   `-Werror=implicit-function-declaration` 把隐式声明变成错误，并编译
-  `nd_dl645.c`、`nd_dl698.c`。
+  `nd_dl698.c` 等旧源文件。
 - 数据形状用 `_Static_assert` 钉死，放在类型定义旁边：
   - `targets/idis_ip_meter/cosem/nd_idis_registry.h`：注册表条目、RAM 镜像、
     EEPROM 地址空间。

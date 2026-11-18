@@ -1,3 +1,2 @@
 # target/file count
 targets/stategrid_meter/board/cpu_v85xxp_isr.c 1
-components/protocol/dlms/pkg_dlms.c 1

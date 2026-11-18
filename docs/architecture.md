@@ -1,7 +1,7 @@
 # Blade 四层架构
 
 状态：草案，等待勘察报告校订。
-工作分支：`refactor/ddd-clean-arch`，合入 `modular`，不碰 `main`。
+工作分支：`main`。
 
 ## 1. 四层与依赖规则
 
@@ -40,15 +40,14 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
 
 当前的主要违规，也是重构的靶心：
 
-1. `struct mbase_control_block_t` 曾定义在 `nidavellir/include/applications.h`，约 330 行，把计量、费率、事件、显示参数、上报配置、继电器状态混在一个聚合根里。2026-11-10 已移到 `targets/stategrid_meter/persistence/legacy_control_block.h`，聚合边界仍未拆开。
+1. `struct mbase_control_block_t` 曾定义在旧 kernel 的 `applications.h`，约 330 行，把计量、费率、事件、显示参数、上报配置、继电器状态混在一个聚合根里。2026-11-10 已移到 `targets/stategrid_meter/persistence/legacy_control_block.h`，聚合边界仍未拆开。
 2. `instances/stategrid_meter/port.h` 用宏（`U_data_fields`、`I_data_fields`、`static_start`、`dyn_cache_start`）把 target 字段注入 domain 聚合根。domain 反向依赖了 target。
 3. 持久化布局依赖对聚合根做 `offsetof`，字节布局与结构体字段顺序强绑定。
 4. `applications.h` 是一个约 32 KB 的全局 extern 清单，声明 70 个符号，而实现散落在
-   `applications/`、`packages/meterbase`、`packages/dl698`、`packages/drivers`。kernel 伞头
-   `nidavellir.h:32` 无条件 include 它，于是 kernel 对外宣称了一批自己并不实现的符号。
-   2026-11-10 已删除该伞头，声明按 owner 分散到 context、infra 和 target 头，`nidavellir.h`
-   不再 include 它。
-5. 接口已经漂移：`applications/app_698_server/stub.c` 的 `read_esam_data` 和
+   旧的应用与软件包目录。kernel 伞头无条件 include 它，于是 kernel 对外宣称了一批
+   自己并不实现的符号。2026-11-10 已删除该伞头，声明按 owner 分散到 context、infra
+   和 target 头，该伞头不再 include 它。
+5. 接口已经漂移：旧 698 server stub 的 `read_esam_data` 和
    `display_oad_to_id` 签名与旧 `applications.h` 的声明不一致，靠近似符号名链接。
 6. target 关注点散在 `driver_entry.c`、`os_entry.c`、`port.h`、`targets/stategrid_meter/board/board_io.c`
    和 v85xxp arch 头里，没有单一组合根。
@@ -105,21 +104,21 @@ codec 不覆盖它们。<br>
 - 端口由消费者定义，target 组合根负责绑定。
 - 新增 SoC、board、RTOS 或 domain 只新增目录和组合根，不改已有业务规则。
 
-当前落地：`application/ports/platform` 承接看门狗和事件输出；`nidavellir.h`、`kernel/instance.h`、`kernel/pipeline.h` 和旧 kernel 源文件已删除。`stategrid_context_t` 持有产品状态、FIFO 和资源链表，`resource_tool.c` 只接受这个 context。协议组件通过显式 FIFO/context 参数和 `nd_dl698_msg_t`/`nd_dl645_msg_t` 工作。组件侧已有 `core.types`、`core.bus`、`services.channel`、FIFO 通道适配器、`protocol.dl698`、`protocol.dl645`、组件清单和 `tools/check_components.py`，产品描述在 `products/` 下。
+当前落地：`application/ports/platform` 承接看门狗和事件输出；旧 kernel 伞头、`kernel/instance.h`、`kernel/pipeline.h` 和旧 kernel 源文件已删除。`stategrid_context_t` 持有产品状态、FIFO 和资源链表，`resource_tool.c` 只接受这个 context。协议组件通过显式 FIFO/context 参数和 `nd_dl698_msg_t`/`nd_dl645_msg_t` 工作。组件侧已有 `core.types`、`core.bus`、`services.channel`、FIFO 通道适配器、`protocol.dl698`、`protocol.dlms`、组件清单和 `tools/check_components.py`，产品描述在 `products/` 下。
 
 ## 3. 有界上下文
 
 | 上下文 | 职责 | 现状来源 |
 |---|---|---|
-| metering | 电能累计、瞬时量、需量 | `packages/meterbase/{energy,demand,electrical_measurement}.c` |
-| tariff | 费率、阶梯、时段、电价 | `packages/meterbase/{touFee,gs_month_bill,gs_step_bill}.c` |
-| events | 事件检测与记录 | `packages/meterbase/gs_*_event.c` |
-| freeze | 冻结与记录游标 | `packages/meterbase/gs_{freeze,record}.c` |
-| load_control | 继电器与负荷控制 | `packages/meterbase/relay_control.c` |
-| display | 显示模型与轮显 | `packages/meterbase/{display,gs_backlight_ctrl}.c` |
-| security | 安全策略（ESAM、密钥、权限） | `packages/{esam,crypto}` |
-| upgrade | 升级流程 | `packages/upgrade` |
-| protocol | 698 / 645 / DLMS 报文语义 | `packages/{dl698,dl645,dlms}`，属于 application 的适配器层 |
+| metering | 电能累计、瞬时量、需量 | `domain/metering/{energy,demand,measurement_average}.h` |
+| tariff | 费率、阶梯、时段、电价 | `domain/tariff/{tariff,activity_calendar}.h` |
+| events | 事件检测与记录 | `domain/events/*` |
+| freeze | 冻结与记录游标 | `domain/freeze/{schedule,capture}.h` |
+| load_control | 继电器与负荷控制 | `domain/load_control/{load_control,disconnect}.h` |
+| display | 显示模型与轮显 | `domain/display/*` |
+| security | 安全策略（ESAM、密钥、权限） | `domain/security/*` |
+| upgrade | 升级流程 | `targets/stategrid_meter/upgrade` |
+| protocol | 698 / 645 / DLMS 报文语义 | `application/adapters/{dl645,dl698}`；DLMS 在 `components/protocol/dlms`，未进产品构建 |
 
 `protocol` 不是领域上下文。它把线上字节翻译成领域值对象，放在 `application/adapters/`。
 
@@ -248,5 +247,3 @@ int main(void)
 ## 9. 待确认
 
 1. 存量设备的 EEPROM 字节布局是否必须保持完全兼容？如果必须，`serialize` 需要复刻当前 `offsetof` 布局并加版本号。
-2. `applications/` 下的协议应用是否允许保留独立可执行/可部署形态，还是统一收敛到 `application/` 分层？
-3. `packages/kernel` 的 pipeline/filter/message 机制是保留为 infra 的消息总线，还是用更简单的接口替换？
