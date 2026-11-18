@@ -35,11 +35,11 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
 
 - `domain` 只放聚合、聚合根、值对象、领域服务和有界上下文。纯 C，不依赖协议、通道、缓冲或 IP。
 - `core` 组件无依赖。`protocol` 和 `services` 组件的目标是只依赖 `domain`、`core`、`services`，不依赖 `application`、`infra` 或 `targets`。
-- 当前 `tools/check_components.py` 禁止 `protocol`/`services` 依赖 `application`、`infra`、`platform`、`legacy` 和 `product`。`protocol.dl698` wrapper 已删除，698 状态机留在 `application/adapters/dl698`，由 target 的组合根驱动。
+- 当前 `tools/check_components.py` 禁止 `protocol`/`services` 依赖 `application`、`infra`、`platform`、`legacy` 和 `product`。这条禁令只检查 `#include` 行，没有 negative fixture，`dependencies:` 列表也没有方向检查；下一项是给 `check_components.py` 加 self-check 并校验依赖列表。`protocol.dl698` wrapper 已删除，698 状态机留在 `application/adapters/dl698`，由 target 的组合根驱动。
 - `tools/check_layers.py` 只管四层，不扫描 `components/`。组件方向以 `check_components.py` 为准。
-- 被产品选中的组件必须有生产调用点。`tools/check_component_reachability.py` 检查带 `.c` 且有 `nd_*_create`/`nd_*_init` 的组件；`tests/`、`formal/` 的调用和函数定义本身都不算调用点，跳过 header-only 和无入口组件。只有测试调用者的组件逐条登记在 `tools/reachability_baseline.txt`（组件名加测试路径），检查同时拒绝基线外的无生产调用者组件和已经获得生产调用者的过期条目；`--update` 重写基线。检查是 repo-wide，不判断调用点属于哪个产品；逐产品归属需要 target 到产品的映射，目前没有这份元数据。
-- 不新增可变全局。`tools/check_mutable_globals.py` 扫描 `domain`、`application`、`components`、`targets`、`infra` 的文件级 `static` 指针、数组和非指针对象，跳过 `infra/third_party`、`infra/soc`、`infra/security/crypto`（Azure RTOS vendor）和 `tests/`；`const` 对象、`const` 指针和函数不计，函数内的 `static` 按同样规则计数。当前债务在 `tools/mutable_globals_baseline.txt`，只降不升，`--update` 重写。
-- `components/core` 和 `components/services` 是模板。`components/protocol` 现在只有 DLMS；698 状态机在 `application/adapters/dl698`，由 stategrid target 驱动。`protocol.dlms` 由两个 IDIS 产品在 `product.yaml` 中选择，IDIS CMake 直接编译它的 `include/` 和 `src/`。
+- `tools/check_component_reachability.py` 检查的是组件公开的 `nd_*_create`/`nd_*_init` 入口，不是整个组件。`tests/`、`formal/` 和函数定义本身都不算调用点，header-only 和无入口组件跳过。基线里的 4 条是 test-only 入口，不是死亡组件；这些组件还有别的生产入口，例如 `nd_bus_publish`、`meter_application_init`、`fr_tx_698_entry`。检查是 repo-wide；被产品选中不等于在该产品构建里，IDIS CMake 会过滤 `application` 组件，所以逐产品覆盖还没有门禁。下一项是 per-product 链接检查。
+- 可变全局棘轮只覆盖 `.c` 里的 `static` 声明。非 `static` 的文件作用域全局没有扫描，例如 `application/adapters/dl698/fr_axdr.c` 的 `uint8_t *p` 和 `targets/stategrid_meter/app/display.c` 的 `void *instance`。基线按文件计数，同一文件删旧增新不会被发现；`--update` 会冻结当前债务。因此这条 lint 证明的是 `static` 计数只降不升，不是“不新增可变全局”。
+- `components/core` 和 `components/services` 是模板。`components/protocol` 现在只有 DLMS；698 状态机在 `application/adapters/dl698`，由 stategrid target 驱动。`protocol.dlms` 由两个 IDIS 产品在 `product.yaml` 中选择，但 IDIS 固件链接只编 `src/nd_axdr.c`；其余 `src/nd_dlms_*.c` 只在 host 测试里编译。选择是元数据，链接覆盖还没有门禁。
 
 合并 `components` 到 `domain` 会把协议、通道、缓冲和 IP 放进模型层，破坏依赖方向和 `check_components.py` 的边界。
 
