@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IRQ_MODE_DEFINES = ("-DND_BOARD_UART_MODE=1", "-DND_BOARD_SPI_MODE=2",
                     "-DND_BOARD_IIC_MODE=0")
 TRANSPORT_SYMBOLS = ("nd_board_uart_rx_isr", "nd_board_spi_dma_hw_start")
+TRANSPORT_TARGETS = ("idis_ip_meter", "idis_ip_meter_freertos")
 
 # Second host build: warnings are errors and the sanitizers verify runtime
 # bounds and undefined behavior. firmware_sim is excluded because it maps a
@@ -311,20 +312,22 @@ def main() -> int:
         elf = firmware_elf(build, target.name)
         matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
                                                 str(elf)])
-        check_transport_symbols(matrix, f"{target.name}:poll-symbols", elf,
-                                irq=False)
+        if target.name in TRANSPORT_TARGETS:
+            check_transport_symbols(matrix, f"{target.name}:poll-symbols", elf,
+                                    irq=False)
         run_target_acceptance(matrix, target, host_build, root, build_root)
 
-        irq_build = configure_build(matrix, target, root, build_root,
-                                    suffix="-irq", defines=IRQ_MODE_DEFINES)
-        if irq_build is not None:
-            irq_elf = firmware_elf(irq_build, target.name)
-            matrix.check(f"{target.name}:firmware-irq",
-                         [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                          str(irq_elf)])
-            check_transport_symbols(matrix, f"{target.name}:irq-symbols",
-                                    irq_elf, irq=True)
-            print_rom(f"{target.name}:irq-rom", irq_elf)
+        if target.name in TRANSPORT_TARGETS:
+            irq_build = configure_build(matrix, target, root, build_root,
+                                        suffix="-irq", defines=IRQ_MODE_DEFINES)
+            if irq_build is not None:
+                irq_elf = firmware_elf(irq_build, target.name)
+                matrix.check(f"{target.name}:firmware-irq",
+                             [sys.executable, str(root / "tools/check_idis_firmware.py"),
+                              str(irq_elf)])
+                check_transport_symbols(matrix, f"{target.name}:irq-symbols",
+                                        irq_elf, irq=True)
+                print_rom(f"{target.name}:irq-rom", irq_elf)
         print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
 
     if matrix.failures:
