@@ -2,15 +2,20 @@
 """Check component manifests and component dependency direction.
 
 Each component owns one or more paths and declares its layer. The checker
-walks the declared paths, maps every repo-relative include to a layer, and
-fails when a component includes a layer it may not depend on. Declared
+walks the declared paths, maps every include to a layer, and fails when a
+component includes a layer it may not depend on. Declared
 `dependencies:` are checked against the same FORBIDDEN table, so a manifest
 cannot bypass the include ban. Legacy components are checked for metadata
 only.
 
---self-check builds a throwaway tree and proves the include ban, the
-dependency-direction ban for protocol and services, and a clean component.
-The self-check runs on every invocation, so the CI gate always exercises it.
+A relative include is resolved against the including file's directory before
+its layer is classified, so a parent-relative path cannot dodge the ban.
+System includes and paths outside the repo are skipped.
+
+--self-check builds a throwaway tree and proves the include ban for both a
+repo-relative and a parent-relative include, the dependency-direction ban for
+protocol and services, and a clean component. The self-check runs on every
+invocation, so the CI gate always exercises it.
 """
 import argparse
 import os
@@ -100,6 +105,23 @@ def target_layer(include):
         if include.startswith(layer + "/"):
             return "product" if layer in ("targets", "products") else layer
     return None
+
+
+def include_layer(include, source, component, root=ROOT):
+    """Layer of an include, resolving a relative path against the source dir."""
+    layer = target_layer(include)
+    if layer is not None:
+        return layer
+    resolved = os.path.normpath(os.path.join(os.path.dirname(source), include))
+    if not os.path.isfile(resolved):
+        return None
+    rel = os.path.relpath(resolved, root)
+    if rel == ".." or rel.startswith(".." + os.sep):
+        return None
+    owned = [os.path.join(root, path) for path in component.get("paths", [])]
+    if any(resolved == path or resolved.startswith(path + os.sep) for path in owned):
+        return None
+    return target_layer(rel.replace(os.sep, "/"))
 
 
 def ewp_projects(root=ROOT):
@@ -220,7 +242,7 @@ def check(root=ROOT):
                             if not match:
                                 continue
                             include = match.group(1)
-                            target = target_layer(include)
+                            target = include_layer(include, source, component, root)
                             if target is not None and target != layer:
                                 if target in FORBIDDEN.get(layer, set()):
                                     errors.append(
@@ -331,6 +353,7 @@ def self_check():
                 ("demo.protocol", "protocol", "[]"),
                 ("demo.app", "application", "[]"),
                 ("demo.protocol_include", "protocol", "[]"),
+                ("demo.protocol_relative", "protocol", "[]"),
                 ("demo.protocol_dep", "protocol", "[demo.app]"),
                 ("demo.services_dep", "services", "[demo.protocol]")):
             short = name.split(".")[1]
@@ -340,10 +363,14 @@ def self_check():
             _write(tmp, f"{path}/{short}.c", "")
         _write(tmp, "components/demo/protocol_include/protocol_include.c",
                '#include "application/ports/fifo.h"\n')
+        _write(tmp, "components/demo/protocol_relative/protocol_relative.c",
+               '#include "../../../application/ports/fifo.h"\n')
 
         joined = "\n".join(check(tmp))
         expected = (
             "protocol component may not include application/ports/fifo.h (application)",
+            "protocol component may not include ../../../application/ports/fifo.h "
+            "(application)",
             "protocol component may not depend on demo.app (application)",
             "services component may not depend on demo.protocol (protocol)",
         )
@@ -354,7 +381,8 @@ def self_check():
         if "demo.clean" in joined:
             print("components self-check failed: clean component was rejected")
             return False
-    print("components self-check ok: include ban, dependency direction, clean pass")
+    print("components self-check ok: repo-relative and parent-relative include "
+          "bans, dependency direction, clean pass")
     return True
 
 

@@ -1,24 +1,30 @@
 #!/usr/bin/env python3
-"""Fail when a selected component's public functions have no production caller.
+"""Fail when a selected component's public functions have no firmware caller.
 
 For every component selected by a product.yaml, except product-layer target
 components, every public C function declared in a header at the component
 root or under include/ is a candidate entry point. The component passes when
 at least one candidate has a direct call site in a .c file outside the
-component's paths, outside tests/ and formal/, and outside the function's own
-definition. Calls inside the component do not count. Header-only components
-and components that declare no public function are reported and skipped.
+component's paths and outside tests/, formal/, and targets/host (the host
+runner is not firmware). Calls inside the component do not count. A call
+credits the component only when a header under the component's paths that
+declares that function is visible to the caller's translation unit, directly
+or through other includes, so a same-named function in another component
+cannot stand in for it. Header-only components and components that declare no
+public function are reported and skipped.
 
 tools/reachability_baseline.txt records components whose only current
-consumers are tests, with one test path each. The check fails a component
-that is not in the baseline and has no production caller, and fails a
-baseline entry that gained a production caller. --update rewrites the
+consumers are tests or the host runner, with one caller path each. The check
+fails a component that is not in the baseline and has no firmware caller, and
+fails a baseline entry that gained a firmware caller. --update rewrites the
 baseline for the current tree.
 
---self-check builds a throwaway tree, proves a definition-only component
-fails, proves a component called only from a test fails, and proves a
-production caller of a non-create public function passes. It also checks the
-prototype parser skips keywords, type names, and function-pointer typedefs.
+--self-check builds a throwaway tree, proves a same-name caller without the
+component header does not credit it, proves a test caller that includes the
+header is accepted only through the baseline, proves a targets/host caller is
+not firmware and is baselined with its host path, and proves a firmware
+caller that includes the header passes. It also checks the prototype parser
+skips keywords, type names, and function-pointer typedefs.
 """
 from __future__ import annotations
 
@@ -150,6 +156,54 @@ def public_entries(root, component, typedefs):
     return sorted(entries)
 
 
+def include_paths(path, projects, root):
+    """Headers and sources a file includes, resolved like check_components."""
+    includes = []
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return includes
+    for line in text.splitlines():
+        match = check_components.INCLUDE.match(line)
+        if not match:
+            continue
+        resolved = check_components.resolve_include(
+            str(path), match.group(1), projects, root)
+        if resolved is not None:
+            includes.append(Path(resolved))
+    return includes
+
+
+def header_declarations(root, components, typedefs):
+    """Public function names declared by every header a component owns."""
+    declarations = {}
+    for component in components:
+        for owned in component.get("paths", []):
+            base = root / owned
+            headers = list(base.glob("*.h")) + list((base / "include").rglob("*.h"))
+            for header in headers:
+                declarations[header.resolve()] = set(public_functions(
+                    header.read_text(encoding="utf-8", errors="replace"), typedefs))
+    return declarations
+
+
+def visible_headers(path, projects, root, cache):
+    """All headers a translation unit includes, directly or transitively."""
+    path = path.resolve()
+    if path in cache:
+        return cache[path]
+    seen = {path}
+    pending = [path]
+    while pending:
+        for target in include_paths(pending.pop(), projects, root):
+            target = target.resolve()
+            if target not in seen:
+                seen.add(target)
+                pending.append(target)
+    cache[path] = seen
+    return seen
+
+
 def definition_at(text, match):
     """True when the match is the entry's own definition, not a consumer."""
     close = text.find(")", match.end())
@@ -183,12 +237,13 @@ def name_pattern(names):
     return re.compile(r"\b(" + alternatives + r")\s*\(")
 
 
-def calls(text, pattern, typedefs):
+def calls(text, pattern, typedefs, credit=None):
     text = strip_comments(text)
     for match in pattern.finditer(text):
         if definition_at(text, match) or declaration_at(text, match, typedefs):
             continue
-        return match.group(1)
+        if credit is None or credit(match.group(1)):
+            return match.group(1)
     return None
 
 
@@ -204,15 +259,17 @@ def read_sources(root):
 
 
 def verification(path, root):
-    """Tests and formal harnesses compile the code but ship nothing."""
-    return bool({"tests", "formal"} & set(path.relative_to(root).parts))
+    """Tests, formal harnesses, and the host runner ship no firmware."""
+    parts = path.relative_to(root).parts
+    return bool({"tests", "formal"} & set(parts)) or parts[:2] == ("targets", "host")
 
 
-def first_call(texts, owned, pattern, typedefs):
+def first_call(texts, owned, pattern, typedefs, credit=None):
     for path in sorted(texts):
         if owned_by(path, owned):
             continue
-        called = calls(texts[path], pattern, typedefs)
+        credited = (lambda name, caller=path: credit(caller, name)) if credit else None
+        called = calls(texts[path], pattern, typedefs, credited)
         if called:
             return called, path
     return None
@@ -254,8 +311,11 @@ def inspect(root):
     root, components, selected = targets(root)
     texts = read_sources(root)
     typedefs = header_typedefs(root)
+    projects = check_components.ewp_projects(root)
+    declarations = header_declarations(root, components.values(), typedefs)
+    visible = {}
     production = {path: text for path, text in texts.items() if not verification(path, root)}
-    tests = {path: text for path, text in texts.items() if verification(path, root)}
+    nonproduction = {path: text for path, text in texts.items() if verification(path, root)}
     rows = []
     skips = []
     for name in sorted(selected):
@@ -274,10 +334,17 @@ def inspect(root):
         if not entries:
             skips.append(f"skip {name} (no public function; selected by {products})")
             continue
+        owned_headers = {header for header in declarations if owned_by(header, owned)}
+
+        def credit(path, symbol, owned_headers=owned_headers):
+            return any(symbol in declarations[header]
+                       for header in visible_headers(path, projects, root, visible)
+                       if header in owned_headers)
+
         pattern = name_pattern(entries)
         rows.append((name, products, entries, owned,
-                     first_call(production, owned, pattern, typedefs),
-                     first_call(tests, owned, pattern, typedefs)))
+                     first_call(production, owned, pattern, typedefs, credit),
+                     first_call(nonproduction, owned, pattern, typedefs, credit)))
     return root, rows, skips
 
 
@@ -288,12 +355,12 @@ def check(root, baseline):
     seen = set()
     for line in skips:
         print(line)
-    for name, products, entries, _owned, production, test in rows:
+    for name, products, entries, _owned, production, nonproduction in rows:
         seen.add(name)
         if production:
             if name in baseline:
                 errors.append(
-                    f"{name}: baseline entry is stale; production caller "
+                    f"{name}: baseline entry is stale; firmware caller "
                     f"{production[1].relative_to(root)}")
             else:
                 print(f"ok {name}: {production[0]} -> {production[1].relative_to(root)}")
@@ -301,18 +368,20 @@ def check(root, baseline):
             continue
         if name in baseline:
             recorded = baseline[name]
-            actual = test[1].relative_to(root).as_posix() if test else None
+            actual = (nonproduction[1].relative_to(root).as_posix()
+                      if nonproduction else None)
             if actual == recorded:
-                print(f"ok {name} (test-only): {test[0]} -> {actual}")
+                print(f"ok {name} (non-production): {nonproduction[0]} -> {actual}")
                 baselined += 1
             else:
                 errors.append(
-                    f"{name}: baseline test caller {recorded} no longer calls "
+                    f"{name}: baseline caller {recorded} no longer calls "
                     f"{', '.join(entries)}; run --update")
             continue
-        where = f"; test-only caller {test[1].relative_to(root)}" if test else ""
+        where = (f"; non-production caller {nonproduction[1].relative_to(root)}"
+                 if nonproduction else "")
         errors.append(
-            f"{name}: selected by {products}, but no production call site outside "
+            f"{name}: selected by {products}, but no firmware call site outside "
             f"{[os.path.relpath(path, root) for path in _owned]} for "
             f"{', '.join(entries)}{where}")
 
@@ -330,20 +399,21 @@ def update(root, path):
     root, rows, _skips = inspect(root)
     baseline = {}
     dead = []
-    for name, products, entries, _owned, production, test in rows:
+    for name, products, entries, _owned, production, nonproduction in rows:
         if production:
             continue
-        if test:
-            baseline[name] = test[1].relative_to(root).as_posix()
+        if nonproduction:
+            baseline[name] = nonproduction[1].relative_to(root).as_posix()
         else:
             dead.append(
-                f"{name}: selected by {products}, but no production or test "
-                f"call site for {', '.join(entries)}")
-    lines = ["# component test caller",
-             *[f"{name} {test}" for name, test in sorted(baseline.items())]]
+                f"{name}: selected by {products}, but no firmware, test, or "
+                f"host call site for {', '.join(entries)}")
+    lines = ["# component non-production caller",
+             *[f"{name} {caller}" for name, caller in sorted(baseline.items())]]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"reachability baseline updated: {len(baseline)} test-only components")
+    print(f"reachability baseline updated: {len(baseline)} non-production-only "
+          f"components")
     for line in dead:
         print(line)
     return 1 if dead else 0
@@ -377,7 +447,10 @@ def self_check():
             "name: demo\ncomponents: [demo.dead]\n", encoding="utf-8")
         (root / "infra").mkdir()
         (root / "infra/impl.c").write_text(
-            "void *nd_dead_create(void) { return 0; }\n", encoding="utf-8")
+            "static int nd_dead_publish(void) { return 1; }\n"
+            "void *nd_dead_create(void) { return 0; }\n"
+            "int infra_own(void) { return nd_dead_publish() != 0; }\n",
+            encoding="utf-8")
 
         parsed = public_functions(header, typedef_names(header))
         if sorted(set(parsed)) != ["nd_dead_create", "nd_dead_publish"]:
@@ -386,20 +459,21 @@ def self_check():
 
         with redirect_stdout(io.StringIO()):
             errors = check(root, {})
-        if not errors or "nd_dead_create" not in errors[0]:
-            print("self-check failed: definition-only component was not rejected")
+        if not errors or "no firmware call site" not in errors[0]:
+            print("self-check failed: same-name caller without the component "
+                  "header credited the component")
             return 1
 
         (root / "tests/unit").mkdir(parents=True)
         (root / "tests/unit/test_dead.c").write_text(
-            "void *nd_dead_create(void);\n"
-            "int nd_dead_publish(void);\n"
+            '#include "components/demo/dead/include/nd_dead.h"\n'
             "int test_dead(void) { return nd_dead_publish() != 0; }\n",
             encoding="utf-8")
         with redirect_stdout(io.StringIO()):
             errors = check(root, {})
-        if not errors or "test-only caller" not in errors[0]:
-            print("self-check failed: test-only caller was not rejected")
+        if not errors or "non-production caller tests/unit/test_dead.c" not in errors[0]:
+            print("self-check failed: test caller that includes the component "
+                  "header was not rejected")
             return 1
         baseline_file = root / "tools/reachability_baseline.txt"
         with redirect_stdout(io.StringIO()):
@@ -414,10 +488,32 @@ def self_check():
             print("self-check failed: baselined test-only component was rejected")
             return 1
 
+        (root / "targets/host").mkdir(parents=True)
+        (root / "targets/host/host_main.c").write_text(
+            '#include "components/demo/dead/include/nd_dead.h"\n'
+            "int host_main(void) { return nd_dead_publish() != 0; }\n",
+            encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            errors = check(root, {})
+        if (not errors
+                or "non-production caller targets/host/host_main.c" not in errors[0]):
+            print("self-check failed: host-only caller counted as firmware")
+            return 1
+        with redirect_stdout(io.StringIO()):
+            update(root, baseline_file)
+        baseline = load_baseline(baseline_file)
+        if baseline != {"demo.dead": "targets/host/host_main.c"}:
+            print(f"self-check failed: host path was not baselined: {baseline}")
+            return 1
+        with redirect_stdout(io.StringIO()):
+            errors = check(root, baseline)
+        if errors:
+            print("self-check failed: baselined host-only component was rejected")
+            return 1
+
         (root / "targets/demo").mkdir(parents=True)
         (root / "targets/demo/main.c").write_text(
-            "void *nd_dead_create(void);\n"
-            "int nd_dead_publish(void);\n"
+            '#include "components/demo/dead/include/nd_dead.h"\n'
             "int main(void) { return nd_dead_publish() != 0; }\n",
             encoding="utf-8")
         with redirect_stdout(io.StringIO()):
@@ -428,10 +524,12 @@ def self_check():
         with redirect_stdout(io.StringIO()):
             errors = check(root, {})
         if errors:
-            print("self-check failed: production consumer was rejected")
+            print("self-check failed: firmware caller that includes the "
+                  "component header was rejected")
             return 1
-        print("self-check ok: definition-only, test-only, and stale baseline "
-              "rejected; non-create production caller accepted")
+        print("self-check ok: same-name caller without the component header "
+              "does not count; header-included test and host callers are "
+              "non-production; header-included firmware caller passes")
         return 0
 
 
