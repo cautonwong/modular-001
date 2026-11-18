@@ -534,9 +534,9 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     rx645_view.in_queue = link_4851.in;
     rx645_view.out_queue = link_4851.out;
     communication_channel_init(instance, &link_plc, UART_MODULE_CHL);
-    communication_channel_init(instance, &link_ir, UART_IR_CHL);
     dl698_plc_link = &link_plc;
     dl698_instance = instance;
+    communication_channel_init(instance, &link_ir, UART_IR_CHL);
     ctx->plc_698_ctx = link_plc.ctx;
 
     ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
