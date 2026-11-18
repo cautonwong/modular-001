@@ -25,7 +25,23 @@ import check_components
 
 ROOT = Path(__file__).resolve().parent.parent
 ENTRY = re.compile(r"\b(nd_[A-Za-z0-9_]+_(?:create|init))\s*\(")
+COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__"}
+
+
+def calls(text, entries):
+    text = COMMENTS.sub(lambda match: "\n" * match.group(0).count("\n"), text)
+    for match in ENTRY.finditer(text):
+        name = match.group(1)
+        if name not in entries:
+            continue
+        start = text.rfind("\n", 0, match.start()) + 1
+        end = text.find("\n", match.end())
+        line = text[start:end if end != -1 else len(text)].strip()
+        if line.startswith(("extern ", "static ")) and line.endswith(";"):
+            continue
+        return name
+    return None
 
 
 def read_sources(root):
@@ -87,9 +103,9 @@ def check(root):
         for path, text in texts.items():
             if owned_by(path, owned):
                 continue
-            called = entry_set.intersection(ENTRY.findall(text))
+            called = calls(text, entry_set)
             if called:
-                hit = (sorted(called)[0], path)
+                hit = (called, path)
                 break
         if hit is None:
             errors.append(
@@ -150,6 +166,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.self_check:
         return self_check()
+    if self_check() != 0:
+        return 1
     return 1 if check(ROOT) else 0
 
 
