@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 """Prove every selected component source reaches a product build.
 
+Firmware products are derived from targets/, not from a hand-written list.
+A target with an app/build CMakeLists is firmware and names its product with
+set(PRODUCT ...). A target with an "iar for arm" .ewp is firmware and maps to
+the products whose selected component paths live under it. A firmware target
+with no product fails, as does a non_firmware entry for a target-backed
+product. Every product that is neither is rejected.
+
 Firmware products: every .c under a selected component's paths, after the
 manifest exclude and tests/ rules, must be an input to that product's link.
-stategrid evidence is the GNU ELF link of the IAR .ewp source list that
-tools/check-firmware-link.py performs; the linked sources are read back from
-the manifest it writes after a successful link, so the .ewp alone is not
-evidence. The two IDIS products use the ELF link statement in the generated
+The stategrid evidence is the set of translation units compiled and passed to
+the GNU ld command by tools/check-firmware-link.py, read back from the
+manifest it writes after a successful link. This is link input, not symbol
+survival: -Wl,--gc-sections may discard every section of an input source.
+The two IDIS products use the executable link statement in the generated
 build.ninja. A source compiled only in tests, used only through its header,
-or not used by the product is an explicit source exception with a reason in
-tools/product_link_baseline.txt. A component with no .c is header-only.
+or not used by the product is an explicit source exception in
+tools/product_link_baseline.txt. Each exception line names a check= that
+proves its stated premise (header include, unselected caller, test build, or
+manifest closure); a premise that stops holding fails the gate. A component
+with no .c is header-only.
 
 A non-firmware product is recorded with a non_firmware reason, and every .c
 of its selected components must resolve into the product manifest source
@@ -17,8 +28,9 @@ list. application.metering is selected only by meter_gas and meter_water,
 neither of which builds an image.
 
 A missing build, a link object with no compile rule, a newly unlinked source,
-a stale exception, and an unregistered product all fail. --self-check proves
-the per-source rule in memory and runs on every invocation.
+a stale exception, a false exception premise, and an unregistered product all
+fail. --self-check proves the per-source rule and the target derivation in
+memory and runs on every invocation.
 """
 from __future__ import annotations
 
@@ -34,19 +46,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import product_manifest
+from ci_matrix import cmake_dir, target_kind
 
 ROOT = product_manifest.ROOT
 BASELINE = ROOT / "tools/product_link_baseline.txt"
 FIRMWARE_LINK = ROOT / "tools/check-firmware-link.py"
-
-# product -> ("ewp-link",) or ("ninja", build dir, elf).
-FIRMWARE = {
-    "meter_electricity_single_phase_cn": ("ewp-link",),
-    "meter_electricity_single_phase_idis":
-        ("ninja", "build/ci-idis_ip_meter", "idis.elf"),
-    "meter_electricity_single_phase_idis_freertos":
-        ("ninja", "build/ci-idis_ip_meter_freertos", "idis_freertos.elf"),
-}
 
 
 def logical_lines(text):
@@ -62,10 +66,10 @@ def logical_lines(text):
         yield pending
 
 
-def ninja_sources(build_dir, elf):
+def ninja_sources(build_dir):
     path = build_dir / "build.ninja"
     compile = {}
-    link = None
+    links = []
     for line in logical_lines(path.read_text(encoding="utf-8", errors="replace")):
         match = re.match(r"build (.+?): (C_COMPILER\S*) (.+)", line)
         if match:
@@ -76,14 +80,14 @@ def ninja_sources(build_dir, elf):
                     os.path.abspath(build_dir / inputs[0]))
             continue
         match = re.match(r"build (.+?): (C_EXECUTABLE_LINKER\S*) (.+)", line)
-        if match and match.group(1) == elf:
-            link = match.group(3).split("|")[0].split()
-    if link is None:
-        raise RuntimeError(f"{path}: no link statement for {elf}")
-    unmapped = [obj for obj in link if obj not in compile]
+        if match:
+            links.append(match.group(3).split("|")[0].split())
+    if len(links) != 1:
+        raise RuntimeError(f"{path}: expected one executable link, found {len(links)}")
+    unmapped = [obj for obj in links[0] if obj not in compile]
     if unmapped:
         raise RuntimeError(f"{path}: link object without a compile rule: {unmapped[0]}")
-    return {compile[obj] for obj in link}
+    return {compile[obj] for obj in links[0]}
 
 
 def ewp_link_sources():
@@ -115,7 +119,68 @@ def linked_sources(spec):
     build_dir = ROOT / spec[1]
     if not (build_dir / "build.ninja").is_file():
         raise RuntimeError(f"{build_dir}: build.ninja missing; run the target build first")
-    return ninja_sources(build_dir, spec[2])
+    return ninja_sources(build_dir)
+
+
+def product_target_claims(index):
+    """Map product -> absolute component paths, for target ownership."""
+    claims = {}
+    for product_file in product_manifest.product_paths():
+        components, _ = product_manifest.closure(product_file, index)
+        paths = []
+        for name in components:
+            for owned in index[name].get("paths", []):
+                paths.append(os.path.normpath(str(ROOT / owned)))
+        claims[product_file.parent.name] = paths
+    return claims
+
+
+def firmware_products(root, claims):
+    """Derive {product: spec} from the targets/ build descriptors.
+
+    A target with a CMake build is firmware and names its product with
+    set(PRODUCT ...). A target with an "iar for arm" project is firmware and
+    owns every product that selects a component under its directory. Specs
+    are the evidence readers, not a product list.
+    """
+    firmware = {}
+    errors = []
+    legacy_targets = []
+    for target in sorted(path for path in (root / "targets").iterdir()
+                         if path.is_dir()):
+        kind = target_kind(target)
+        if kind == "cmake":
+            cmake = cmake_dir(target)
+            text = (cmake / "CMakeLists.txt").read_text(
+                encoding="utf-8", errors="replace")
+            match = re.search(r"^\s*set\(PRODUCT\s+([^\s)]+)\s*\)", text, re.M)
+            if not match:
+                errors.append(f"{show(target)}: firmware build sets no PRODUCT")
+                continue
+            products = [match.group(1)]
+            spec = ("ninja", f"build/ci-{target.name}")
+        elif kind == "legacy":
+            legacy_targets.append(target.name)
+            if len(legacy_targets) > 1:
+                errors.append(f"{show(target)}: only one IAR firmware target is "
+                              f"supported by {FIRMWARE_LINK.name}")
+                continue
+            prefix = str(target) + os.sep
+            products = sorted(name for name, paths in claims.items()
+                              if any(path.startswith(prefix) for path in paths))
+            if not products:
+                errors.append(f"{show(target)}: firmware target has no product "
+                              f"selecting its sources")
+                continue
+            spec = ("ewp-link",)
+        else:
+            continue
+        for product in products:
+            if product in firmware and firmware[product] != spec:
+                errors.append(f"{product}: mapped to more than one firmware target")
+                continue
+            firmware[product] = spec
+    return firmware, errors
 
 
 def load_baseline(path):
@@ -130,9 +195,12 @@ def load_baseline(path):
         kind, rest = line.split(None, 1)
         try:
             if kind == "source":
-                product, component, source, reason = rest.split(None, 3)
+                product, component, source, check, reason = rest.split(None, 4)
+                if not check.startswith("check="):
+                    raise ValueError
                 sources[(product, component,
-                         os.path.normpath(str(ROOT / source)))] = reason
+                         os.path.normpath(str(ROOT / source)))] = (
+                             reason, check[len("check="):])
             elif kind == "non_firmware":
                 product, reason = rest.split(None, 1)
                 non_firmware[product] = reason
@@ -207,17 +275,62 @@ def non_firmware_errors(product_file, index):
     return errors
 
 
+def dependency_closure(index, name):
+    seen = set()
+    stack = [name]
+    while stack:
+        for dependency in index.get(stack.pop(), {}).get("dependencies", []):
+            if dependency not in seen:
+                seen.add(dependency)
+                stack.append(dependency)
+    return seen
+
+
+def check_precondition(spec, product, selected, component, source, index):
+    """Prove the premise an exception reason states; return an error or None."""
+    kind, _, argument = spec.partition("=")
+    if kind == "header":
+        includer, _, header = argument.partition(":")
+        path = ROOT / includer
+        pattern = r'#\s*include\s*[<"]' + re.escape(header) + r'[>"]'
+        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        if not re.search(pattern, text):
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"{includer} does not include {header}")
+    elif kind == "unselected":
+        if argument in selected:
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"{product} selects {argument}")
+    elif kind == "test":
+        path = ROOT / argument
+        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        if os.path.relpath(source, ROOT) not in text:
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"{argument} does not compile it")
+    elif kind == "closure":
+        if component not in dependency_closure(index, argument):
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"{argument} does not depend on {component}")
+    else:
+        return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} has "
+                f"unknown check kind {kind}")
+    return None
+
+
 def check():
     errors = []
     index = product_manifest.component_index()
     source_exceptions, non_firmware = load_baseline(BASELINE)
+    firmware, mapping_errors = firmware_products(
+        ROOT, product_target_claims(index))
+    errors.extend(mapping_errors)
     evidence = {}
     products = {}
 
     for product_file in product_manifest.product_paths():
         product = product_file.parent.name
         products[product] = product_file
-        if product not in FIRMWARE:
+        if product not in firmware:
             if product in non_firmware:
                 errors.extend(non_firmware_errors(product_file, index))
             else:
@@ -226,7 +339,7 @@ def check():
                     f"in {BASELINE.name}")
             continue
         try:
-            linked = linked_sources(FIRMWARE[product])
+            linked = linked_sources(firmware[product])
         except (OSError, RuntimeError) as error:
             errors.append(str(error))
             continue
@@ -238,14 +351,14 @@ def check():
         print(f"{product}: {len(selected)} selected, {linked_count} with linked "
               f"sources, {header_only} header-only")
 
-    for product in sorted(set(FIRMWARE) - set(products)):
+    for product in sorted(set(firmware) - set(products)):
         errors.append(f"{product}: firmware product.yaml is missing")
 
     for product in sorted(non_firmware):
         if product not in products:
             errors.append(
                 f"{BASELINE.name}: non_firmware {product} has no product.yaml")
-        elif product in FIRMWARE:
+        elif product in firmware:
             errors.append(
                 f"{BASELINE.name}: non_firmware {product} is a firmware product")
 
@@ -268,12 +381,16 @@ def check():
             errors.append(f"{BASELINE.name}: {product} {os.path.relpath(source, ROOT)} "
                           f"is linked; exception is stale")
             continue
+        spec = source_exceptions[key][1]
+        error = check_precondition(spec, product, selected, name, key[2], index)
+        if error:
+            errors.append(error)
 
     if errors:
         for error in errors:
             print(error)
         return 1
-    print(f"product link ok ({len(FIRMWARE)} firmware products, "
+    print(f"product link ok ({len(firmware)} firmware products, "
           f"{len(source_exceptions)} source exceptions, "
           f"{len(non_firmware)} non-firmware products)")
     return 0
@@ -312,8 +429,40 @@ def self_check():
             print(f"product link self-check failed: fully linked sources were "
                   f"rejected: {errors}")
             return 1
+    with tempfile.TemporaryDirectory(prefix="product-target-self-") as tmp:
+        root = Path(tmp)
+        (root / "targets/cmake_target/build").mkdir(parents=True)
+        (root / "targets/cmake_target/build/CMakeLists.txt").write_text(
+            "set(PRODUCT demo_product)\n", encoding="utf-8")
+        (root / "targets/iar_target/iar for arm").mkdir(parents=True)
+        (root / "targets/iar_target/iar for arm/demo.ewp").write_text(
+            "", encoding="utf-8")
+        (root / "targets/host").mkdir()
+        claims = {"demo_legacy": [str(root / "targets/iar_target/src/demo.c")]}
+        firmware, errors = firmware_products(root, claims)
+        expected = {"demo_product": ("ninja", "build/ci-cmake_target"),
+                    "demo_legacy": ("ewp-link",)}
+        if errors or firmware != expected:
+            print(f"product link self-check failed: firmware targets derived "
+                  f"{firmware} with errors {errors}, expected {expected}")
+            return 1
+        firmware, errors = firmware_products(root, {})
+        if not any("no product" in error for error in errors):
+            print("product link self-check failed: a firmware target with no "
+                  f"product was accepted: {firmware} {errors}")
+            return 1
+        (root / "targets/cmake_twin/build").mkdir(parents=True)
+        (root / "targets/cmake_twin/build/CMakeLists.txt").write_text(
+            "set(PRODUCT demo_product)\n", encoding="utf-8")
+        _, errors = firmware_products(root, claims)
+        if not any("more than one firmware target" in error for error in errors):
+            print("product link self-check failed: a product under two firmware "
+                  f"targets was accepted: {errors}")
+            return 1
     print("product link self-check ok: a partially linked component fails on its "
-          "unlinked source; a recorded source exception passes")
+          "unlinked source; a recorded source exception passes; firmware products "
+          "derive from CMake PRODUCT and IAR component paths; a target with no "
+          "product and a product under two targets both fail")
     return 0
 
 
