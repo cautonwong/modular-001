@@ -18,7 +18,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "domain/freeze/storage.h"
-#include "infra/kernel/resource_blocks.h"
+#include "targets/stategrid_meter/app/resource_blocks.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
 
 static void freeze_stored_datetime(const uint8_t* p, nd_datetime_t* out)

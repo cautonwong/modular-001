@@ -9,7 +9,7 @@
 #include "resource_tool.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/app/ram_budget.h"
-#include "infra/kernel/resource_blocks.h"
+#include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
 #include "targets/stategrid_meter/app/backlight_adapter.h"

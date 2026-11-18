@@ -2,7 +2,7 @@
 #define __RESOURCE_TOOL_H__
 #include <stdint.h>
 #include "application/ports/resource_access.h"
-#include "infra/kernel/list.h"
+#include "components/core/types/list.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 enum resource_map_698_e

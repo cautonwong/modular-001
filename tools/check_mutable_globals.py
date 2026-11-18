@@ -14,7 +14,7 @@ declarations, typedefs, prototypes and function definitions are not counted.
 IAR @ placement is dropped before the declarator name is read.
 
 Owned sources are domain, application, components, targets and infra.
-infra/third_party, infra/soc and infra/security/crypto are vendor trees,
+infra/third_party, infra/soc/**/vendor and infra/security/crypto are vendor trees,
 tests are not shipped, and build/backupfiles directories are generated, so
 the scan skips them. Declarations produced by macros and overlapping #if
 branches are not parsed. Macro expansion needs per-file preprocessor flags,
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "mutable_globals_baseline.txt"
 BASES = ("domain", "application", "components", "targets", "infra")
 SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__", "tests"}
-VENDOR = {("infra", "third_party"), ("infra", "soc"), ("infra", "security", "crypto")}
+VENDOR = {("infra", "third_party"), ("infra", "security", "crypto")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 IDENT = re.compile(r"[A-Za-z_]\w*")
@@ -240,6 +240,8 @@ def names(root: Path = ROOT) -> dict[str, set[tuple[str, int]]]:
             if any(rel.parts[:len(prefix)] == prefix for prefix in VENDOR):
                 continue
             if any(part in SKIP_DIRS for part in rel.parts):
+                continue
+            if rel.parts[:2] == ("infra", "soc") and "vendor" in rel.parts:
                 continue
             entries = {(name, line) for _, name, line in mutable(
                 path.read_text(encoding="utf-8", errors="replace"))}

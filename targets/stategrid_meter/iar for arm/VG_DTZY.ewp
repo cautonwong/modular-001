@@ -353,7 +353,6 @@
                 </option>
                 <option>
                     <name>CCIncludePath2</name>
-                    <state>$PROJ_DIR$\..\..\..\infra\kernel</state>
                     <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
@@ -1424,7 +1423,6 @@
                 </option>
                 <option>
                     <name>CCIncludePath2</name>
-                    <state>$PROJ_DIR$\..\..\..\infra\kernel</state>
                     <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
@@ -2421,7 +2419,7 @@
         <group>
             <name>kernel</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\bitarithm.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\types\bitarithm.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\kernel\fifo.c</name>
@@ -2430,16 +2428,16 @@
                 <name>$PROJ_DIR$\..\..\..\infra\channel\fifo_channel.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\list.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\types\list.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\tools\app_resource_tool\resource_tool.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\rtc.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\types\rtc.c</name>
             </file>
         <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\utils.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\types\utils.c</name>
             </file>
         </group>
         <group>
@@ -2873,7 +2871,7 @@
         <name>$PROJ_DIR$\..\..\..\domain\tariff\activity_calendar.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\..\..\infra\kernel\time_link.c</name>
+        <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\time_link.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\infra\memory\sector_store.c</name>
