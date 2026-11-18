@@ -74,7 +74,8 @@ foreach(mode_target board idis)
 endforeach()
 target_compile_options(idis PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections
+    -Werror=incompatible-pointer-types)
 # The SoC and its vendor driver library are imported as-is. GCC 14 still
 # makes an implicit declaration a hard error under -w, so downgrade it for
 # the vendor sources only.

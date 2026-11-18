@@ -235,6 +235,25 @@ if(NOT FIRMWARE_SIM_MANIFEST_RESULT EQUAL 0)
 endif()
 include(${FIRMWARE_SIM_MANIFEST})
 
+set(FIRMWARE_SIM_ENTRY ${BLADE_ROOT}/targets/stategrid_meter/app/stategrid_meter_entry.c)
+list(REMOVE_ITEM FIRMWARE_SIM_SOURCES ${FIRMWARE_SIM_ENTRY})
+
+# The entry skips the sim's -w so callback signature mismatches fail the
+# build. GCC 11 only warns about them unless they are made errors.
+add_library(firmware_sim_entry OBJECT ${FIRMWARE_SIM_ENTRY})
+target_include_directories(firmware_sim_entry PRIVATE ${FIRMWARE_SIM_INCLUDES})
+target_compile_definitions(firmware_sim_entry PRIVATE
+    ND_FIRMWARE_SIM
+    main=nd_firmware_main)
+target_compile_options(firmware_sim_entry PRIVATE
+    -fcommon
+    -fno-stack-protector
+    -Werror=incompatible-pointer-types
+    # Keep the entry's implicit declarations non-fatal on GCC 14+.
+    -Wno-error=implicit-function-declaration
+    -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
+)
+
 add_executable(firmware_sim
     ${FIRMWARE_SIM_SOURCES}
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_main.c
@@ -256,11 +275,7 @@ target_compile_options(firmware_sim PRIVATE
     -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
 )
 target_link_options(firmware_sim PRIVATE -no-pie -Wl,--section-start=.sim_periph=0x40000000)
-target_link_libraries(firmware_sim PRIVATE m)
-set_source_files_properties(
-    ${BLADE_ROOT}/targets/stategrid_meter/app/stategrid_meter_entry.c
-    PROPERTIES COMPILE_DEFINITIONS "main=nd_firmware_main"
-)
+target_link_libraries(firmware_sim PRIVATE m firmware_sim_entry)
 if(BLADE_FIRMWARE_SIM_PROFILE)
     target_compile_options(firmware_sim PRIVATE -pg)
     target_link_options(firmware_sim PRIVATE -pg)
