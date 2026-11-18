@@ -2,8 +2,12 @@
 # becomes linked fails until its exception is removed.
 # A component is covered per source; there is no component-wide pass.
 # source <product> <component> <repo-relative source> check=<kind>=<arg> <reason>
-# check=header=<includer>:<header>  a linked source includes the header in place of the .c
+# check=header=<includer>:<header>  a linked source reaches the includer, the
+#                                  includer includes the repo-relative header,
+#                                  and the header is owned by the exception component
 # check=unselected=<component>      the product does not select the caller component
+#                                  and the caller is not in the product's dependency
+#                                  closure
 # check=test=<manifest>             the test build compiles the source
 # check=closure=<component>         the exception component is in this component's closure
 # A check that stops holding fails the gate; the reason stays prose for humans.

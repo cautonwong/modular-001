@@ -18,9 +18,12 @@ The two IDIS products use the executable link statement in the generated
 build.ninja. A source compiled only in tests, used only through its header,
 or not used by the product is an explicit source exception in
 tools/product_link_baseline.txt. Each exception line names a check= that
-proves its stated premise (header include, unselected caller, test build, or
-manifest closure); a premise that stops holding fails the gate. A component
-with no .c is header-only.
+proves its stated premise: a linked source reaches the includer, the
+includer includes a repo-relative header owned by the exception component,
+the caller component is unselected and outside the closure, the
+test build compiles the source, or the component is in manifest closure. A
+premise that stops holding fails the gate. A component with no .c is
+header-only.
 
 A non-firmware product is recorded with a non_firmware reason, and every .c
 of its selected components must resolve into the product manifest source
@@ -90,13 +93,14 @@ def ninja_sources(build_dir):
     return {compile[obj] for obj in links[0]}
 
 
-def ewp_link_sources():
+def ewp_link_sources(product):
     """Link the IAR source list with gcc and return the compiled sources."""
-    print("stategrid: linking the IAR source list with gcc")
+    print(f"stategrid: linking the {product} IAR source list with gcc")
     with tempfile.TemporaryDirectory(prefix="product-link-") as tmp:
         manifest = Path(tmp) / "sources.txt"
         result = subprocess.run(
-            [sys.executable, str(FIRMWARE_LINK), "--manifest", str(manifest)],
+            [sys.executable, str(FIRMWARE_LINK), "--manifest", str(manifest),
+             "--product", product],
             cwd=ROOT, capture_output=True, text=True, errors="replace")
         if result.returncode != 0:
             lines = [line for line in
@@ -115,7 +119,7 @@ def ewp_link_sources():
 
 def linked_sources(spec):
     if spec[0] == "ewp-link":
-        return ewp_link_sources()
+        return ewp_link_sources(spec[1])
     build_dir = ROOT / spec[1]
     if not (build_dir / "build.ninja").is_file():
         raise RuntimeError(f"{build_dir}: build.ninja missing; run the target build first")
@@ -167,7 +171,8 @@ def firmware_products(root, claims):
                 continue
             prefix = str(target) + os.sep
             products = sorted(name for name, paths in claims.items()
-                              if any(path.startswith(prefix) for path in paths))
+                              if any(path == str(target) or path.startswith(prefix)
+                                     for path in paths))
             if not products:
                 errors.append(f"{show(target)}: firmware target has no product "
                               f"selecting its sources")
@@ -176,10 +181,11 @@ def firmware_products(root, claims):
         else:
             continue
         for product in products:
-            if product in firmware and firmware[product] != spec:
+            entry = spec if spec[0] != "ewp-link" else ("ewp-link", product)
+            if product in firmware and firmware[product] != entry:
                 errors.append(f"{product}: mapped to more than one firmware target")
                 continue
-            firmware[product] = spec
+            firmware[product] = entry
     return firmware, errors
 
 
@@ -286,7 +292,43 @@ def dependency_closure(index, name):
     return seen
 
 
-def check_precondition(spec, product, selected, component, source, index):
+def owns_path(component, path):
+    target = os.path.normpath(str(ROOT / path))
+    for owned in component.get("paths", []):
+        root = os.path.normpath(str(ROOT / owned))
+        if target == root or target.startswith(root + os.sep):
+            return True
+    return False
+
+
+def include_reaches(sources, includer, index):
+    """Follow #include edges from the linked sources until the includer."""
+    target = os.path.normpath(str(ROOT / includer))
+    roots = [ROOT] + [ROOT / owned for entry in index.values()
+                      for owned in entry.get("paths", [])]
+    seen = set()
+    stack = [Path(source) for source in sources]
+    while stack:
+        current = stack.pop()
+        key = os.path.normpath(str(current))
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            text = current.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for name in re.findall(r'#\s*include\s*[<"]([^">]+)[>"]', text):
+            for candidate in [current.parent / name] + [root / name for root in roots]:
+                if os.path.normpath(str(candidate)) == target:
+                    return True
+                if candidate.suffix in (".h", ".hpp") and candidate.is_file():
+                    stack.append(candidate)
+    return False
+
+
+def check_precondition(spec, product, selected, closure, component, source, index,
+                       linked):
     """Prove the premise an exception reason states; return an error or None."""
     kind, _, argument = spec.partition("=")
     if kind == "header":
@@ -297,14 +339,33 @@ def check_precondition(spec, product, selected, component, source, index):
         if not re.search(pattern, text):
             return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
                     f"{includer} does not include {header}")
-    elif kind == "unselected":
-        if argument in selected:
+        if not include_reaches(linked, includer, index):
             return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
-                    f"{product} selects {argument}")
+                    f"no linked source reaches {includer}")
+        if not any(owns_path(entry, header) for entry in index.values()):
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"header {header} is not under any component; use its "
+                    f"repository-relative path")
+        if not owns_path(index.get(component, {}), header):
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"{component} does not own {header}")
+    elif kind == "unselected":
+        if argument not in index:
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"unknown component {argument}")
+        if argument in selected or argument in closure:
+            how = ("selects" if argument in selected
+                   else "reaches through its dependency closure")
+            return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
+                    f"{product} {how} {argument}")
     elif kind == "test":
         path = ROOT / argument
         text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-        if os.path.relpath(source, ROOT) not in text:
+        relative = os.path.relpath(source, ROOT)
+        lines = [line.split("#", 1)[0] for line in text.splitlines()]
+        tokens = [token for line in lines
+                  for token in re.split(r"[\s();]+", line) if token]
+        if not any(token.endswith(relative) for token in tokens):
             return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
                     f"{argument} does not compile it")
     elif kind == "closure":
@@ -381,8 +442,10 @@ def check():
             errors.append(f"{BASELINE.name}: {product} {os.path.relpath(source, ROOT)} "
                           f"is linked; exception is stale")
             continue
+        closure = product_manifest.closure(products[product], index)[0]
         spec = source_exceptions[key][1]
-        error = check_precondition(spec, product, selected, name, key[2], index)
+        error = check_precondition(spec, product, selected, closure, name, key[2],
+                                   index, evidence[product])
         if error:
             errors.append(error)
 
@@ -441,7 +504,7 @@ def self_check():
         claims = {"demo_legacy": [str(root / "targets/iar_target/src/demo.c")]}
         firmware, errors = firmware_products(root, claims)
         expected = {"demo_product": ("ninja", "build/ci-cmake_target"),
-                    "demo_legacy": ("ewp-link",)}
+                    "demo_legacy": ("ewp-link", "demo_legacy")}
         if errors or firmware != expected:
             print(f"product link self-check failed: firmware targets derived "
                   f"{firmware} with errors {errors}, expected {expected}")
@@ -459,10 +522,71 @@ def self_check():
             print("product link self-check failed: a product under two firmware "
                   f"targets was accepted: {errors}")
             return 1
+    with tempfile.TemporaryDirectory(prefix="product-link-rules-") as tmp:
+        root = Path(tmp)
+        (root / "demo").mkdir()
+        (root / "other").mkdir()
+        (root / "tests").mkdir()
+        includer = root / "demo/inc.h"
+        includer.write_text('#include "other/notowned.h"\n', encoding="utf-8")
+        source = root / "demo/inc.c"
+        source.write_text('#include "inc.h"\n', encoding="utf-8")
+        user = root / "other/use.c"
+        user.write_text('#include "demo/inc.h"\n', encoding="utf-8")
+        lone = root / "demo/lone.c"
+        lone.write_text("", encoding="utf-8")
+        (root / "tests/CMakeLists.txt").write_text(
+            "# ${BLADE_ROOT}/demo/inc.c\n", encoding="utf-8")
+        global ROOT
+        saved = ROOT
+        ROOT = root
+        try:
+            index = {"demo.partial": {"name": "demo.partial",
+                                      "paths": [str(root / "demo")]},
+                     "demo.dep": {"name": "demo.dep",
+                                  "paths": [str(root / "demo")]}}
+            linked = {os.path.normpath(str(source))}
+            if not include_reaches({os.path.normpath(str(user))}, "demo/inc.h",
+                                   index):
+                print("product link self-check failed: a repository-relative "
+                      "include root was not searched")
+                return 1
+            error = check_precondition("header=demo/inc.h:other/notowned.h",
+                                       "demo", [], set(), "demo.partial", source,
+                                       index, {os.path.normpath(str(lone))})
+            if not error or "reaches" not in error:
+                print("product link self-check failed: a header premise no linked "
+                      f"source reaches was accepted: {error}")
+                return 1
+            error = check_precondition("unselected=demo.dep", "demo", [],
+                                       {"demo.dep"}, "demo.partial", source,
+                                       index, linked)
+            if not error or "dependency closure" not in error:
+                print("product link self-check failed: an unselected component "
+                      f"in the closure was accepted: {error}")
+                return 1
+            error = check_precondition("header=demo/inc.h:other/notowned.h",
+                                       "demo", [], set(), "demo.partial", source,
+                                       index, linked)
+            if not error or "under any component" not in error:
+                print("product link self-check failed: a header outside every "
+                      f"component was accepted: {error}")
+                return 1
+            error = check_precondition("test=tests/CMakeLists.txt", "demo", [],
+                                       set(), "demo.partial", source, index,
+                                       linked)
+            if not error or "does not compile" not in error:
+                print("product link self-check failed: a commented test entry "
+                      f"was accepted: {error}")
+                return 1
+        finally:
+            ROOT = saved
     print("product link self-check ok: a partially linked component fails on its "
           "unlinked source; a recorded source exception passes; firmware products "
           "derive from CMake PRODUCT and IAR component paths; a target with no "
-          "product and a product under two targets both fail")
+          "product and a product under two targets both fail; a closure-only "
+          "unselected premise, a header no linked source reaches, a header "
+          "outside every component and a commented test entry are rejected")
     return 0
 
 
