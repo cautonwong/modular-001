@@ -25,5 +25,6 @@ components:
   - infra.kernel
   - core.buf
   - services.channel
+  - protocol.dlms
   - third_party.arm_cmsis
 notes: IDIS Pack3 single-phase meter bring-up image
