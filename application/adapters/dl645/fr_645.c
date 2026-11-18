@@ -5,7 +5,7 @@
 #define n_assert(x) ((void)0)
 #endif
 #include "application/adapters/dl645/fr_645_env.h"
-#include "application/ports/fifo.h"
+#include "components/core/fifo/fifo.h"
 #include "application/ports/record_storage.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "application/adapters/dl645/fr_645.h"

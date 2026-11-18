@@ -2,7 +2,7 @@
 #include "fr_698.h"
 #include "application/adapters/dl698/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
-#include "application/ports/fifo.h"
+#include "components/core/fifo/fifo.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"

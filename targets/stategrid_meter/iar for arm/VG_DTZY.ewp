@@ -2422,7 +2422,7 @@
                 <name>$PROJ_DIR$\..\..\..\components\core\types\bitarithm.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\infra\kernel\fifo.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\fifo\fifo.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\infra\channel\fifo_channel.c</name>

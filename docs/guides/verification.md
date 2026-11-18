@@ -73,7 +73,7 @@ cmake --build build/ci-analyzer --target \
   容量的边界；
 - `nd_ic_mbus_client_set` 的内层 `channel` 遮蔽外层变量；
 - `nd_ic_association` 的 `generate_certificate_request` 把未初始化的栈缓冲当公钥；
-- `infra/kernel/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
+- `components/core/fifo/fifo.c` 的 `fifoBuf_getByteCount` 从未写输出参数，且无人调用。
 
 `host:sim-san` 用 ASan 和 UBSan 重跑 `firmware_sim`、stategrid 验收矩阵，以及两个
 IDIS 验收套件（用同一个 sanitizer 版 `idis_host_runner`）。它关闭 alignment 检查：

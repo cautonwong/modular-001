@@ -40,7 +40,7 @@ set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
     ${ROOT}/infra/memory/sector_store.c
     ${ROOT}/components/core/types/utils.c
-    ${ROOT}/infra/kernel/fifo.c
+    ${ROOT}/components/core/fifo/fifo.c
     ${ROOT}/infra/soc/v85xxp/v8500/time_link.c)
 
 add_executable(idis

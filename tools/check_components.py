@@ -346,7 +346,7 @@ def self_check():
     with tempfile.TemporaryDirectory() as tmp:
         _write(tmp, "application/ports/component.yaml",
                _manifest("application.ports", "application", "application/ports"))
-        _write(tmp, "application/ports/fifo.h",
+        _write(tmp, "application/ports/uart_timeout.h",
                "#ifndef DEMO_FIFO_H\n#define DEMO_FIFO_H\n#endif\n")
         for name, layer, dependencies in (
                 ("demo.clean", "protocol", "[demo.protocol]"),
@@ -362,14 +362,15 @@ def self_check():
                    _manifest(name, layer, path, dependencies))
             _write(tmp, f"{path}/{short}.c", "")
         _write(tmp, "components/demo/protocol_include/protocol_include.c",
-               '#include "application/ports/fifo.h"\n')
+               '#include "application/ports/uart_timeout.h"\n')
         _write(tmp, "components/demo/protocol_relative/protocol_relative.c",
-               '#include "../../../application/ports/fifo.h"\n')
+               '#include "../../../application/ports/uart_timeout.h"\n')
 
         joined = "\n".join(check(tmp))
         expected = (
-            "protocol component may not include application/ports/fifo.h (application)",
-            "protocol component may not include ../../../application/ports/fifo.h "
+            "protocol component may not include application/ports/uart_timeout.h "
+            "(application)",
+            "protocol component may not include ../../../application/ports/uart_timeout.h "
             "(application)",
             "protocol component may not depend on demo.app (application)",
             "services component may not depend on demo.protocol (protocol)",

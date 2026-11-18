@@ -13,9 +13,9 @@
 # A check that stops holding fails the gate; the reason stays prose for humans.
 # non_firmware <product> <reason>
 
-source meter_electricity_single_phase_idis application.ports application/ports/platform.c check=header=infra/kernel/fifo.h:application/ports/fifo.h headers only: infra/kernel/fifo.h includes application/ports/fifo.h; the IDIS link uses the header, not these sources
-source meter_electricity_single_phase_idis application.ports application/ports/record_storage.c check=header=infra/kernel/fifo.h:application/ports/fifo.h headers only: infra/kernel/fifo.h includes application/ports/fifo.h; the IDIS link uses the header, not these sources
-source meter_electricity_single_phase_idis application.ports application/ports/resource_access.c check=header=infra/kernel/fifo.h:application/ports/fifo.h headers only: infra/kernel/fifo.h includes application/ports/fifo.h; the IDIS link uses the header, not these sources
+source meter_electricity_single_phase_idis application.ports application/ports/platform.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it; no IDIS translation unit calls it
+source meter_electricity_single_phase_idis application.ports application/ports/record_storage.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it; no IDIS translation unit calls it
+source meter_electricity_single_phase_idis application.ports application/ports/resource_access.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it; no IDIS translation unit calls it
 source meter_electricity_single_phase_idis core.types components/core/types/bitarithm.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it for test_bitarithm.c; linked firmware uses the bitarithm.h inline helpers
 source meter_electricity_single_phase_idis core.types components/core/types/list.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it for test_list.c; no linked IDIS source includes components/core/types/list.h
 source meter_electricity_single_phase_idis core.types components/core/types/rtc.c check=unselected=application.adapters.dl698 unused by this product: the only callers are in application.adapters.dl698, which this product does not select
@@ -25,9 +25,9 @@ source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlm
 source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlms/src/nd_dlms_security.c check=test=tests/CMakeLists.txt test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
 source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlms/src/nd_dlms_server.c check=test=tests/CMakeLists.txt test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
 
-source meter_electricity_single_phase_idis_freertos application.ports application/ports/platform.c check=header=infra/kernel/fifo.h:application/ports/fifo.h headers only: infra/kernel/fifo.h includes application/ports/fifo.h; the IDIS link uses the header, not these sources
-source meter_electricity_single_phase_idis_freertos application.ports application/ports/record_storage.c check=header=infra/kernel/fifo.h:application/ports/fifo.h headers only: infra/kernel/fifo.h includes application/ports/fifo.h; the IDIS link uses the header, not these sources
-source meter_electricity_single_phase_idis_freertos application.ports application/ports/resource_access.c check=header=infra/kernel/fifo.h:application/ports/fifo.h headers only: infra/kernel/fifo.h includes application/ports/fifo.h; the IDIS link uses the header, not these sources
+source meter_electricity_single_phase_idis_freertos application.ports application/ports/platform.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it; no IDIS translation unit calls it
+source meter_electricity_single_phase_idis_freertos application.ports application/ports/record_storage.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it; no IDIS translation unit calls it
+source meter_electricity_single_phase_idis_freertos application.ports application/ports/resource_access.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it; no IDIS translation unit calls it
 source meter_electricity_single_phase_idis_freertos core.types components/core/types/bitarithm.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it for test_bitarithm.c; linked firmware uses the bitarithm.h inline helpers
 source meter_electricity_single_phase_idis_freertos core.types components/core/types/list.c check=test=tests/CMakeLists.txt host test only: tests/CMakeLists.txt compiles it for test_list.c; no linked IDIS source includes components/core/types/list.h
 source meter_electricity_single_phase_idis_freertos core.types components/core/types/rtc.c check=unselected=application.adapters.dl698 unused by this product: the only callers are in application.adapters.dl698, which this product does not select

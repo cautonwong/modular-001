@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "application/adapters/dl698/fr_698_context.h"
-#include "infra/kernel/fifo.h"
+#include "components/core/fifo/fifo.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 

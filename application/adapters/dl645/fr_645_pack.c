@@ -2,7 +2,7 @@
 #include <string.h>
 #include "application/adapters/dl645/fr_645_context.h"
 #include "application/adapters/dl645/fr_645_env.h"
-#include "application/ports/fifo.h"
+#include "components/core/fifo/fifo.h"
 
 static uint16_t fr645_fifo_used(const fr_645_fifo_t *fifo)
 {

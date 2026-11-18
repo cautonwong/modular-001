@@ -69,7 +69,7 @@ components/<category>/<name>/
 
 旧 kernel 的 pipeline、filter、message 和全局 fifo 已在 Wave 6 删除。
 
-- `infra/kernel` 只保留 FIFO、list、RTC、timer 和通用工具，组件清单不再标记 legacy。
+- FIFO 在 `components/core/fifo`，list、bitarithm、RTC 和通用工具在 `components/core/types`，timer 在 `infra/soc/v85xxp/v8500`；`infra/kernel` 已删除。
 - `application/adapters/dl698`、`dl645` 只保留协议适配，消息类型改为私有的 `nd_dl69x_msg_t`。
 - `tools/check_components.py` 继续禁止 core、domain、application、protocol、services 组件 include product 或 SoC 平台头。
 - 新组件只能依赖公开组件和端口。

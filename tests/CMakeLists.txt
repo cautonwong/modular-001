@@ -103,7 +103,7 @@ target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 
 add_library(blade_infra STATIC
     ${BLADE_ROOT}/components/core/types/bitarithm.c
-    ${BLADE_ROOT}/infra/kernel/fifo.c
+    ${BLADE_ROOT}/components/core/fifo/fifo.c
     ${BLADE_ROOT}/components/core/types/list.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
