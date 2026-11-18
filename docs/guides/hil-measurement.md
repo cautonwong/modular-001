@@ -54,7 +54,7 @@ cmake --build build/hil-idis
 
 FreeRTOS 构建把 `-S` 换成 `targets/idis_ip_meter_freertos/build`。三个模式通过 cache 变量同时进入 board 和 app 目标（`targets/idis_ip_meter/build/CMakeLists.txt:66` 到 `:74`）。
 
-stategrid 没有 CMake 固件构建。它用 IAR 工程 `targets/stategrid_meter/iar for arm/VG_DTZY.ewp`，工程里的三个模式固定为 0（`targets/stategrid_meter/iar for arm/VG_DTZY.ewp:229` 到 `:231`，以及 `:1300` 到 `:1302`）。所以 stategrid 只跑 POLL 变体；IRQ/DMA 只有 `tools/check-board-modes.sh:91` 到 `:99` 的交叉编译证据，没有固件。
+stategrid 没有 CMake 固件构建。它用 IAR 工程 `targets/stategrid_meter/iar for arm/VG_DTZY.ewp`，工程里的三个模式固定为 0（`targets/stategrid_meter/iar for arm/VG_DTZY.ewp:229` 到 `:231`，以及 `:1300` 到 `:1302`）。所以 stategrid 只跑 POLL 变体；IRQ/DMA 只有 `tools/check-board-modes.sh:90` 到 `:99` 的交叉编译证据，没有固件。
 
 `tools/check-board-modes.sh` 编译 15 个 board 和模式组合。它只证明能编译，不产生任何时序。
 
