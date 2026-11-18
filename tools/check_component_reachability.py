@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Fail when a product selects a component that nothing calls.
 
-For every non-legacy component selected by a product.yaml: when the
-component ships C sources, at least one public nd_*_create/nd_*_init entry
-point must have a call site in a .c file outside the component's paths.
-Header-only components and components without such an entry point are
-reported and skipped.
+For every component selected by a product.yaml: when the component ships C
+sources, at least one public nd_*_create/nd_*_init entry point must have a
+call site in a .c file outside the component's paths. Header-only components
+and components without such an entry point are reported and skipped.
 
 --self-check builds a throwaway tree with a dead component, proves the
 check fails, adds a consumer, and proves it passes.
@@ -72,10 +71,6 @@ def check(root):
         if component is None:
             continue  # check_components reports unknown selections
         products = ", ".join(selected[name])
-        if component.get("legacy"):
-            print(f"skip {name} (legacy; selected by {products})")
-            skipped += 1
-            continue
         owned = [(root / path).resolve() for path in component.get("paths", [])]
         if not any(owned_by(path, owned) for path in texts):
             print(f"skip {name} (no C sources; selected by {products})")
