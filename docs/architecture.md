@@ -35,9 +35,9 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
 
 - `domain` 只放聚合、聚合根、值对象、领域服务和有界上下文。纯 C，不依赖协议、通道、缓冲或 IP。
 - `core` 组件无依赖。`protocol` 和 `services` 组件的目标是只依赖 `domain`、`core`、`services`，不依赖 `application`、`infra` 或 `targets`。
-- 当前 `tools/check_components.py` 禁止 `protocol`/`services` 依赖 `application`、`infra`、`platform`、`legacy` 和 `product`。这条禁令只检查 `#include` 行，没有 negative fixture，`dependencies:` 列表也没有方向检查；下一项是给 `check_components.py` 加 self-check 并校验依赖列表。`protocol.dl698` wrapper 已删除，698 状态机留在 `application/adapters/dl698`，由 target 的组合根驱动。
+- `tools/check_components.py` 对 `#include` 和 `dependencies:` 使用同一张 `FORBIDDEN` 表。`protocol`/`services` 不能依赖 `application`、`infra`、`platform`、`legacy` 和 `product`；`services` 只能依赖 `domain`、`core`、`services`，不能依赖 `protocol`。`dependencies:` 里的名字先解析到组件清单的 `layer` 再判定。`--self-check` 每次运行都在临时树里构造负例（protocol include application、protocol 依赖 application、services 依赖 protocol）和一个干净组件。`protocol.dl698` wrapper 已删除，698 状态机留在 `application/adapters/dl698`，由 target 的组合根驱动。
 - `tools/check_layers.py` 只管四层，不扫描 `components/`。组件方向以 `check_components.py` 为准。
-- `tools/check_component_reachability.py` 检查的是组件公开的 `nd_*_create`/`nd_*_init` 入口，不是整个组件。`tests/`、`formal/` 和函数定义本身都不算调用点，header-only 和无入口组件跳过。基线里的 4 条是 test-only 入口，不是死亡组件；这些组件还有别的生产入口，例如 `nd_bus_publish`、`meter_application_init`、`fr_tx_698_entry`。检查是 repo-wide；被产品选中不等于在该产品构建里，IDIS CMake 会过滤 `application` 组件，所以逐产品覆盖还没有门禁。下一项是 per-product 链接检查。
+- `tools/check_component_reachability.py` 扫描组件根和 `include/` 下所有公开 C 函数声明，不只 `nd_*_create`/`nd_*_init`。至少一个公开函数要在组件之外的生产 `.c` 里有直接调用点；`tests/`、`formal/`、函数定义本身和组件内部调用都不算。`tools/reachability_baseline.txt` 只记录当前只有测试调用者的组件和该测试路径；条目重新获得生产调用者会失败，`--update` 重写基线。当前基线只剩模板组件 `services.channel`。product 层是 target 组合根，不在本检查范围，留给 D9.1 的逐产品链接检查。被产品选中不等于在该产品构建里，IDIS CMake 会过滤 `application` 组件，所以逐产品覆盖还没有门禁。
 - 可变全局棘轮只覆盖 `.c` 里的 `static` 声明。非 `static` 的文件作用域全局没有扫描，例如 `application/adapters/dl698/fr_axdr.c` 的 `uint8_t *p` 和 `targets/stategrid_meter/app/display.c` 的 `void *instance`。基线按文件计数，同一文件删旧增新不会被发现；`--update` 会冻结当前债务。因此这条 lint 证明的是 `static` 计数只降不升，不是“不新增可变全局”。
 - `components/core` 和 `components/services` 是模板。`components/protocol` 现在只有 DLMS；698 状态机在 `application/adapters/dl698`，由 stategrid target 驱动。`protocol.dlms` 由两个 IDIS 产品在 `product.yaml` 中选择，但 IDIS 固件链接只编 `src/nd_axdr.c`；其余 `src/nd_dlms_*.c` 只在 host 测试里编译。选择是元数据，链接覆盖还没有门禁。
 

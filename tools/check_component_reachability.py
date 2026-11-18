@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Fail when a selected component has no production call site.
+"""Fail when a selected component's public functions have no production caller.
 
-For every component selected by a product.yaml: when the component ships C
-sources, at least one public nd_*_create/nd_*_init entry point must have a
-call site in a .c file outside the component's paths, outside tests/ and
-outside formal/. Header-only components and components without such an
-entry point are reported and skipped.
+For every component selected by a product.yaml, except product-layer target
+components, every public C function declared in a header at the component
+root or under include/ is a candidate entry point. The component passes when
+at least one candidate has a direct call site in a .c file outside the
+component's paths, outside tests/ and formal/, and outside the function's own
+definition. Calls inside the component do not count. Header-only components
+and components that declare no public function are reported and skipped.
 
-tools/reachability_baseline.txt records the components whose only current
+tools/reachability_baseline.txt records components whose only current
 consumers are tests, with one test path each. The check fails a component
 that is not in the baseline and has no production caller, and fails a
 baseline entry that gained a production caller. --update rewrites the
 baseline for the current tree.
 
---self-check builds a throwaway tree with a dead component, proves the check
-fails, proves a test-only component fails, adds a production consumer, and
-proves the result passes.
+--self-check builds a throwaway tree, proves a definition-only component
+fails, proves a component called only from a test fails, and proves a
+production caller of a non-create public function passes. It also checks the
+prototype parser skips keywords, type names, and function-pointer typedefs.
 """
 from __future__ import annotations
 
@@ -33,9 +36,118 @@ import check_components
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "reachability_baseline.txt"
-ENTRY = re.compile(r"\b(nd_[A-Za-z0-9_]+_(?:create|init))\s*\(")
+IDENT = re.compile(r"[A-Za-z_]\w*")
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+PREPROCESSOR = re.compile(r"(?m)^\s*#.*$")
+TYPEDEF = re.compile(r"\btypedef\b")
+CALL_PREFIX = re.compile(
+    r"[=(),;]|\b(?:return|else|do|case|goto|if|while|for|switch)\b")
 SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__"}
+KEYWORDS = {
+    "auto", "break", "case", "char", "const", "continue", "default", "do",
+    "double", "else", "enum", "extern", "float", "for", "goto", "if",
+    "inline", "int", "long", "register", "restrict", "return", "short",
+    "signed", "sizeof", "static", "struct", "switch", "typedef", "union",
+    "unsigned", "void", "volatile", "while", "_Bool", "_Static_assert",
+}
+TYPEISH = KEYWORDS | {
+    "size_t", "ssize_t", "bool", "int8_t", "int16_t", "int32_t", "int64_t",
+    "uint8_t", "uint16_t", "uint32_t", "uint64_t", "uintptr_t",
+}
+
+
+def strip_comments(text):
+    return COMMENTS.sub(lambda match: "\n" * match.group(0).count("\n"), text)
+
+
+def typedef_name(chunk):
+    chunk = chunk.strip()
+    match = re.search(r"}\s*([A-Za-z_]\w*)\s*$", chunk, re.DOTALL)
+    if match:
+        return match.group(1)
+    match = re.search(r"\(\s*\*\s*([A-Za-z_]\w*)\s*\)", chunk)
+    if match:
+        return match.group(1)
+    words = IDENT.findall(chunk)
+    return words[-1] if words else None
+
+
+def typedef_names(text):
+    text = strip_comments(text)
+    names = set()
+    for match in TYPEDEF.finditer(text):
+        depth = 0
+        for position in range(match.end(), len(text)):
+            char = text[position]
+            if char in "({[":
+                depth += 1
+            elif char in ")}]":
+                depth = max(0, depth - 1)
+            elif char == ";" and depth == 0:
+                name = typedef_name(text[match.end():position])
+                if name:
+                    names.add(name)
+                break
+    return names
+
+
+def header_typedefs(root):
+    names = set()
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
+        for name in files:
+            if name.endswith(".h"):
+                path = Path(dirpath) / name
+                names |= typedef_names(
+                    path.read_text(encoding="utf-8", errors="replace"))
+    return names
+
+
+def prototype_name(chunk, typedefs):
+    if "(" not in chunk:
+        return None
+    if re.match(r"\s*(typedef|struct|union|enum)\b", chunk):
+        return None
+    paren = chunk.find("(")
+    match = re.search(r"([A-Za-z_]\w*)\s*$", chunk[:paren])
+    if not match:
+        return None
+    name = match.group(1)
+    if name in KEYWORDS or name in typedefs:
+        return None
+    return name
+
+
+def public_functions(text, typedefs):
+    text = strip_comments(text)
+    text = PREPROCESSOR.sub(lambda match: "\n" * match.group(0).count("\n"), text)
+    found = []
+    start = 0
+    depth = 0
+    for position, char in enumerate(text):
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth = max(0, depth - 1)
+            if depth == 0:
+                start = position + 1
+        elif char == ";" and depth == 0:
+            name = prototype_name(text[start:position], typedefs)
+            start = position + 1
+            if name:
+                found.append(name)
+    return found
+
+
+def public_entries(root, component, typedefs):
+    entries = set()
+    for owned in component.get("paths", []):
+        base = root / owned
+        headers = list(base.glob("*.h")) + list((base / "include").rglob("*.h"))
+        for header in headers:
+            entries.update(public_functions(
+                header.read_text(encoding="utf-8", errors="replace"), typedefs))
+    return sorted(entries)
 
 
 def definition_at(text, match):
@@ -49,20 +161,34 @@ def definition_at(text, match):
     return i < len(text) and text[i] == "{"
 
 
-def calls(text, entries):
-    text = COMMENTS.sub(lambda match: "\n" * match.group(0).count("\n"), text)
-    for match in ENTRY.finditer(text):
-        name = match.group(1)
-        if name not in entries:
+def statement_start(text, position):
+    for index in range(position - 1, -1, -1):
+        if text[index] in ";{}":
+            return index + 1
+    return 0
+
+
+def declaration_at(text, match, typedefs):
+    """True when the match is a prototype, not a call."""
+    prefix = text[statement_start(text, match.start()):match.start()]
+    if not prefix.strip() or CALL_PREFIX.search(prefix):
+        return False
+    words = IDENT.findall(prefix)
+    return bool(words) and (words[-1] in TYPEISH or words[-1] in typedefs)
+
+
+def name_pattern(names):
+    alternatives = "|".join(re.escape(name) for name in
+                            sorted(names, key=len, reverse=True))
+    return re.compile(r"\b(" + alternatives + r")\s*\(")
+
+
+def calls(text, pattern, typedefs):
+    text = strip_comments(text)
+    for match in pattern.finditer(text):
+        if definition_at(text, match) or declaration_at(text, match, typedefs):
             continue
-        if definition_at(text, match):
-            continue
-        start = text.rfind("\n", 0, match.start()) + 1
-        end = text.find("\n", match.end())
-        line = text[start:end if end != -1 else len(text)].strip()
-        if line.startswith(("extern ", "static ")) and line.endswith(";"):
-            continue
-        return name
+        return match.group(1)
     return None
 
 
@@ -82,26 +208,14 @@ def verification(path, root):
     return bool({"tests", "formal"} & set(path.relative_to(root).parts))
 
 
-def first_call(texts, owned, entries):
-    entry_set = set(entries)
+def first_call(texts, owned, pattern, typedefs):
     for path in sorted(texts):
         if owned_by(path, owned):
             continue
-        called = calls(texts[path], entry_set)
+        called = calls(texts[path], pattern, typedefs)
         if called:
             return called, path
     return None
-
-
-def public_entries(root, component):
-    entries = set()
-    for owned in component.get("paths", []):
-        base = root / owned
-        headers = list(base.glob("*.h")) + list((base / "include").rglob("*.h"))
-        for header in headers:
-            text = header.read_text(encoding="utf-8", errors="replace")
-            entries.update(match.group(1) for match in ENTRY.finditer(text))
-    return sorted(entries)
 
 
 def owned_by(path, owned):
@@ -139,6 +253,7 @@ def inspect(root):
     """Return one row per selected, checkable component plus skip messages."""
     root, components, selected = targets(root)
     texts = read_sources(root)
+    typedefs = header_typedefs(root)
     production = {path: text for path, text in texts.items() if not verification(path, root)}
     tests = {path: text for path, text in texts.items() if verification(path, root)}
     rows = []
@@ -149,16 +264,20 @@ def inspect(root):
             continue  # check_components reports unknown selections
         products = ", ".join(selected[name])
         owned = [(root / path).resolve() for path in component.get("paths", [])]
+        if component.get("layer") == "product":
+            skips.append(f"skip {name} (product layer; selected by {products})")
+            continue
         if not any(owned_by(path, owned) for path in texts):
             skips.append(f"skip {name} (no C sources; selected by {products})")
             continue
-        entries = public_entries(root, component)
+        entries = public_entries(root, component, typedefs)
         if not entries:
-            skips.append(f"skip {name} (no nd_*_create/nd_*_init entry; selected by {products})")
+            skips.append(f"skip {name} (no public function; selected by {products})")
             continue
+        pattern = name_pattern(entries)
         rows.append((name, products, entries, owned,
-                     first_call(production, owned, entries),
-                     first_call(tests, owned, entries)))
+                     first_call(production, owned, pattern, typedefs),
+                     first_call(tests, owned, pattern, typedefs)))
     return root, rows, skips
 
 
@@ -242,32 +361,45 @@ def self_check():
             "paths: [components/demo/dead]\n"
             "dependencies: []\n"
             "legacy: false\n", encoding="utf-8")
+        header = ("typedef int (*demo_handler_t)(void *ctx);\n"
+                  "typedef struct demo_ops {\n"
+                  "    void (*release)(void *ctx);\n"
+                  "} demo_ops_t;\n"
+                  "void *nd_dead_create(void);\n"
+                  "int nd_dead_publish(void);\n")
         (root / "components/demo/dead/include/nd_dead.h").write_text(
-            "void *nd_dead_create(void);\n", encoding="utf-8")
+            header, encoding="utf-8")
         (root / "components/demo/dead/nd_dead.c").write_text(
             '#include "include/nd_dead.h"\n'
-            "void *nd_dead_create(void) { return 0; }\n", encoding="utf-8")
+            "void *nd_dead_create(void) { return 0; }\n"
+            "int nd_dead_publish(void) { return 1; }\n", encoding="utf-8")
         (root / "products/demo/product.yaml").write_text(
             "name: demo\ncomponents: [demo.dead]\n", encoding="utf-8")
         (root / "infra").mkdir()
         (root / "infra/impl.c").write_text(
             "void *nd_dead_create(void) { return 0; }\n", encoding="utf-8")
 
+        parsed = public_functions(header, typedef_names(header))
+        if sorted(set(parsed)) != ["nd_dead_create", "nd_dead_publish"]:
+            print(f"self-check failed: parsed public functions {parsed}")
+            return 1
+
         with redirect_stdout(io.StringIO()):
             errors = check(root, {})
         if not errors or "nd_dead_create" not in errors[0]:
-            print("self-check failed: dead component was not rejected")
+            print("self-check failed: definition-only component was not rejected")
             return 1
 
         (root / "tests/unit").mkdir(parents=True)
         (root / "tests/unit/test_dead.c").write_text(
             "void *nd_dead_create(void);\n"
-            "int test_dead(void) { return nd_dead_create() != 0; }\n",
+            "int nd_dead_publish(void);\n"
+            "int test_dead(void) { return nd_dead_publish() != 0; }\n",
             encoding="utf-8")
         with redirect_stdout(io.StringIO()):
             errors = check(root, {})
         if not errors or "test-only caller" not in errors[0]:
-            print("self-check failed: test-only component was not rejected")
+            print("self-check failed: test-only caller was not rejected")
             return 1
         baseline_file = root / "tools/reachability_baseline.txt"
         with redirect_stdout(io.StringIO()):
@@ -285,7 +417,9 @@ def self_check():
         (root / "targets/demo").mkdir(parents=True)
         (root / "targets/demo/main.c").write_text(
             "void *nd_dead_create(void);\n"
-            "int main(void) { return nd_dead_create() != 0; }\n", encoding="utf-8")
+            "int nd_dead_publish(void);\n"
+            "int main(void) { return nd_dead_publish() != 0; }\n",
+            encoding="utf-8")
         with redirect_stdout(io.StringIO()):
             errors = check(root, baseline)
         if not errors or "baseline entry is stale" not in errors[0]:
@@ -296,8 +430,8 @@ def self_check():
         if errors:
             print("self-check failed: production consumer was rejected")
             return 1
-        print("self-check ok: dead, definition-only, and test-only rejected; "
-              "production consumer accepted; stale baseline rejected")
+        print("self-check ok: definition-only, test-only, and stale baseline "
+              "rejected; non-create production caller accepted")
         return 0
 
 
