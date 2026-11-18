@@ -65,12 +65,12 @@ def parse_manifest(path):
     return data
 
 
-def discover():
+def discover(root=ROOT):
     components = []
     for base in COMPONENT_ROOTS:
-        root = os.path.join(ROOT, base)
-        for dirpath, _dirs, files in os.walk(root):
-            if "build" in os.path.relpath(dirpath, ROOT).split(os.sep):
+        root_dir = os.path.join(root, base)
+        for dirpath, _dirs, files in os.walk(root_dir):
+            if "build" in os.path.relpath(dirpath, root).split(os.sep):
                 continue  # generated build trees can contain copied manifests
             if "component.yaml" in files:
                 path = os.path.join(dirpath, "component.yaml")
