@@ -2619,9 +2619,6 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\time_format.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\common\runtime.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>
             </file>
             <file>
@@ -2814,9 +2811,6 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\backlight_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\runtime_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\timer_adapter.c</name>

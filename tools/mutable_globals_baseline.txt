@@ -1,0 +1,9 @@
+# file pointers
+domain/common/timer.c 1
+domain/display/backlight.c 1
+domain/load_control/relay_status.c 1
+domain/metering/metering_input.c 1
+application/adapters/dl698/parameter_port.c 1
+application/ports/platform.c 1
+application/ports/record_storage.c 1
+application/ports/resource_access.c 1

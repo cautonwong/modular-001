@@ -272,6 +272,7 @@ def main() -> int:
                                 "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
         ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py")]),
+        ("check:mutable-globals", [sys.executable, str(root / "tools/check_mutable_globals.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
     ]:
         matrix.check(label, command)

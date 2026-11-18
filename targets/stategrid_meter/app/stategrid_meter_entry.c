@@ -16,7 +16,6 @@
 #include "targets/stategrid_meter/app/record_storage_adapter.h"
 #include "targets/stategrid_meter/app/relay_status_adapter.h"
 #include "targets/stategrid_meter/app/metering_input_adapter.h"
-#include "targets/stategrid_meter/app/runtime_adapter.h"
 #include "targets/stategrid_meter/app/timer_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
@@ -641,7 +640,6 @@ int main(int argc, char** argv)
     stategrid_backlight_bind();
     stategrid_relay_status_bind();
     stategrid_metering_input_bind();
-    stategrid_runtime_bind();
     stategrid_timer_bind();
 
     //初始化硬件
