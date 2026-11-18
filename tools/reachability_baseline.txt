@@ -1,0 +1,5 @@
+# component test caller
+application.adapters.dl698 tests/unit/test_report_encoder.c
+application.metering tests/unit/test_demand_registry.c
+application.ports tests/unit/test_fifo_channel.c
+core.bus tests/unit/test_nd_bus.c
