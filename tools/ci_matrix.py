@@ -306,6 +306,11 @@ def main() -> int:
                                                 "--product", "meter_electricity_single_phase_cn"])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
+        if (kind == "cmake"
+                and (target / "board/board_transport.h").is_file()
+                and target.name not in TRANSPORT_TARGETS):
+            print(f"[{target.name}:transport-lane] add the target to TRANSPORT_TARGETS")
+            matrix.failures.append(f"{target.name}:transport-lane")
         build = configure_build(matrix, target, root, build_root)
         if build is None:
             continue
