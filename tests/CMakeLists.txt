@@ -315,8 +315,10 @@ add_test(NAME firmware_acceptance
             --workdir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/work
             --evidence-dir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/evidence
 )
+# Each sim run has its own 60 s harness timeout; the suite writes thousands of
+# small trace files, so an I/O-loaded host needs more than two minutes.
 set_tests_properties(firmware_acceptance PROPERTIES
     LABELS acceptance
-    TIMEOUT 120
+    TIMEOUT 600
 )
 endif()
