@@ -5,10 +5,11 @@ The baseline records the current debt per file. A new mutable pointer,
 array, or object fails; remove it and run --update to lower the baseline.
 
 Owned sources are domain, application, components, targets and infra.
-infra/third_party and infra/soc are vendor trees, and build/backupfiles
-directories are generated, so the scan skips them. Functions, const
-objects, and const pointers are not counted. Static locals count the same
-way as file-scope statics; there is no function-scope parser.
+infra/third_party, infra/soc and infra/security/crypto are vendor trees,
+tests are not shipped, and build/backupfiles directories are generated, so
+the scan skips them. Functions, const objects, and const pointers are not
+counted. Static locals count the same way as file-scope statics; there is
+no function-scope parser.
 """
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "mutable_globals_baseline.txt"
 BASES = ("domain", "application", "components", "targets", "infra")
-SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__"}
-VENDOR = {("infra", "third_party"), ("infra", "soc")}
+SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__", "tests"}
+VENDOR = {("infra", "third_party"), ("infra", "soc"), ("infra", "security", "crypto")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 IDENT = re.compile(r"[A-Za-z_]\w*")
@@ -111,7 +112,7 @@ def counts() -> dict[str, int]:
     for base in BASES:
         for path in sorted((ROOT / base).rglob("*.c")):
             rel = path.relative_to(ROOT)
-            if rel.parts[:2] in VENDOR:
+            if any(rel.parts[:len(prefix)] == prefix for prefix in VENDOR):
                 continue
             if any(part in SKIP_DIRS for part in rel.parts):
                 continue
