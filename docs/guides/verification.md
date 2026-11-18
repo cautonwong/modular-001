@@ -139,7 +139,9 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 ## 5. 当前边界
 
 - 所有验证是 host GCC + Cortex-M0 交叉编译 + 链接检查；没有 IAR 实编译、
-  真机、HIL 或现场抓包。
+  真机、HIL 或现场抓包。硬件在环的五项测量按
+  [硬件在环测量清单](hil-measurement.md) 执行；测量结果补进对应产品的记录，
+  不能从仿真推导。
 - `host:analyzer` 只覆盖生产库；`host:strict` 覆盖单元测试，不含
   `firmware_sim`；整机仿真和 IDIS host runner 由 `host:sim-san` 用 ASan 和
   UBSan 覆盖。
