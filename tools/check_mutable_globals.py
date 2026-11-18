@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Ratchet mutable file-scope port pointers in domain and application sources.
+"""Ratchet mutable file-scope statics in owned sources.
 
-The baseline records the bind-once ports that still write a file-scope
-pointer. A new pointer or a stale entry fails; delete the port and run
---update to lower the baseline.
+The baseline records the current debt per file. A new mutable pointer,
+array, or object fails; remove it and run --update to lower the baseline.
+
+Owned sources are domain, application, components, targets and infra.
+infra/third_party and infra/soc are vendor trees, and build/backupfiles
+directories are generated, so the scan skips them. Functions, const
+objects, and const pointers are not counted. Static locals count the same
+way as file-scope statics; there is no function-scope parser.
 """
 from __future__ import annotations
 
@@ -14,29 +19,103 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "mutable_globals_baseline.txt"
-GLOBAL_POINTER = re.compile(
-    r"^\s*static\s+[^;{}()]*\*\s*([A-Za-z_]\w*)\s*(?:=[^;]*)?;",
-    re.MULTILINE,
-)
+BASES = ("domain", "application", "components", "targets", "infra")
+SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__"}
+VENDOR = {("infra", "third_party"), ("infra", "soc")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
-SELF_CHECK_HIT = "static const nd_example_port_t *bound;\n"
-SELF_CHECK_MISS = "static const nd_example_port_t *const bound = &port;\n"
+STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
+IDENT = re.compile(r"[A-Za-z_]\w*")
+QUALIFIERS = {"const", "volatile", "static", "inline", "struct", "union",
+              "enum", "register", "extern"}
+
+SELF_CHECK = (
+    ("static int count;", 1),
+    ("static uint8_t buffer[16];", 1),
+    ("static const int *bound;", 1),
+    ("static int *const fixed = &value;", 0),
+    ("static const int limit = 3;", 0),
+    ("static const uint8_t table[2] = {1, 2};", 0),
+    ("static int helper(void) { return 0; }", 0),
+    ("    static int local;", 1),
+)
 
 
 def strip_comments(text: str) -> str:
     return COMMENTS.sub(lambda match: "\n" * match.group(0).count("\n"), text)
 
 
-def pointers(path: Path) -> int:
-    return len(GLOBAL_POINTER.findall(strip_comments(path.read_text(errors="replace"))))
+def statement(text: str, start: int) -> str | None:
+    """Return the static declaration at start, or None for a function."""
+    brace = paren = 0
+    for position in range(start, len(text)):
+        char = text[position]
+        if char == "(":
+            paren += 1
+        elif char == ")":
+            paren -= 1
+        elif char == "{":
+            if brace == 0 and paren == 0 and ")" in text[start:position]:
+                return None
+            brace += 1
+        elif char == "}":
+            brace -= 1
+        elif char == ";" and brace == 0 and paren == 0:
+            return text[start:position]
+    return None
+
+
+def declared(stmt: str) -> tuple[str, str] | None:
+    """Classify a static declaration as a mutable pointer, array, or object."""
+    decl = stmt.split("=", 1)[0]
+    if "(" in decl:
+        return None
+    bare = []
+    depth = 0
+    for char in decl:
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            bare.append(char)
+    flat = "".join(bare)
+    names = [name for name in IDENT.findall(flat) if name not in QUALIFIERS]
+    if not names:
+        return None
+    name = names[-1]
+    position = flat.rfind(name)
+    star = flat.rfind("*", 0, position)
+    if star != -1:
+        if "const" in flat[star + 1:position].split():
+            return None
+        return "pointer", name
+    if "const" in flat[:position].split():
+        return None
+    return ("array" if "[" in decl else "object"), name
+
+
+def mutable(text: str) -> list[tuple[str, str]]:
+    text = strip_comments(text)
+    found = []
+    for match in STATIC.finditer(text):
+        stmt = statement(text, match.start())
+        if stmt is not None:
+            kind = declared(stmt)
+            if kind is not None:
+                found.append(kind)
+    return found
 
 
 def counts() -> dict[str, int]:
     found: dict[str, int] = {}
-    for base in ("domain", "application"):
+    for base in BASES:
         for path in sorted((ROOT / base).rglob("*.c")):
             rel = path.relative_to(ROOT)
-            number = pointers(path)
+            if rel.parts[:2] in VENDOR:
+                continue
+            if any(part in SKIP_DIRS for part in rel.parts):
+                continue
+            number = len(mutable(path.read_text(encoding="utf-8", errors="replace")))
             if number:
                 found[rel.as_posix()] = number
     return found
@@ -54,8 +133,13 @@ def load() -> dict[str, int]:
 
 
 def self_check() -> bool:
-    return (GLOBAL_POINTER.findall(SELF_CHECK_HIT) == ["bound"]
-            and not GLOBAL_POINTER.findall(SELF_CHECK_MISS))
+    for text, expected in SELF_CHECK:
+        found = len(mutable(text))
+        if found != expected:
+            print(f"mutable globals self-check failed: {text!r} counted {found}, "
+                  f"expected {expected}")
+            return False
+    return True
 
 
 def main() -> int:
@@ -64,14 +148,14 @@ def main() -> int:
     args = parser.parse_args()
 
     if not self_check():
-        print("mutable globals self-check failed: detector missed the bind pattern")
         return 1
 
     current = counts()
     if args.update:
-        lines = ["# file pointers", *[f"{path} {n}" for path, n in current.items()]]
+        lines = ["# file mutable statics",
+                 *[f"{path} {n}" for path, n in current.items()]]
         BASELINE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        print(f"mutable globals baseline updated: {sum(current.values())} pointers")
+        print(f"mutable globals baseline updated: {sum(current.values())} statics")
         return 0
 
     baseline = load()
@@ -79,14 +163,14 @@ def main() -> int:
     for path, number in sorted(current.items()):
         allowed = baseline.get(path, 0)
         if number > allowed:
-            print(f"{path}: {number} mutable port pointers, baseline {allowed}")
+            print(f"{path}: {number} mutable statics, baseline {allowed}")
             failures += 1
     for path in sorted(set(baseline) - set(current)):
         print(f"{path}: baseline entry is stale")
         failures += 1
     if failures:
         return 1
-    print(f"mutable globals ok ({sum(current.values())} pointers, {len(current)} files)")
+    print(f"mutable globals ok ({sum(current.values())} statics, {len(current)} files)")
     return 0
 
 
