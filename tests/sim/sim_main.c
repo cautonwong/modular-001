@@ -117,7 +117,7 @@ static void usage(const char *program)
            "[--trace PATH] [--scenario PATH] [--start-time "
            "'YYYY-MM-DD HH:MM:SS'] [--uart-tx PATH] [--uart-tx-hex PATH] "
            "[--relay-log PATH] [--backlight-log PATH] [--lcd-log PATH] "
-           "[--arena-size BYTES] [--verbose]\n",
+           "[--arena-size BYTES] [--fail-malloc N] [--verbose]\n",
            program);
 }
 
@@ -177,6 +177,12 @@ static int parse_args(int argc, char **argv)
             g_sim.arena_size = (unsigned)strtoul(argv[++i], NULL, 0);
             if (g_sim.arena_size == 0) {
                 fprintf(stderr, "firmware_sim: --arena-size must be positive\n");
+                return -1;
+            }
+        } else if (strcmp(argv[i], "--fail-malloc") == 0 && i + 1 < argc) {
+            g_sim.fail_malloc_at = (unsigned)strtoul(argv[++i], NULL, 0);
+            if (g_sim.fail_malloc_at == 0) {
+                fprintf(stderr, "firmware_sim: --fail-malloc must be positive\n");
                 return -1;
             }
         } else if (strcmp(argv[i], "--verbose") == 0) {

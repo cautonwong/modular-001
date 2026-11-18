@@ -177,18 +177,33 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
 
     //初始化698接收上下文
     link->ctx = nd_malloc(p_instance, control_block_698_name, sizeof(struct context_698_t));
+    if (link->ctx == NULL)
+    {
+        return false;
+    }
     ctx_698 = link->ctx;
 
     ctx_698->apdu = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
-    fifoBuf_init(ctx_698->apdu, nd_malloc(p_instance, control_block_698_name, Max698_apdu), Max698_apdu);
-
+    uint8_t* apdu = nd_malloc(p_instance, control_block_698_name, Max698_apdu);
     link->in = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
-    fifoBuf_init(link->in, nd_malloc(p_instance, control_block_698_name, Max698len), Max698len);
+    uint8_t* in = nd_malloc(p_instance, control_block_698_name, Max698len);
     link->out = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
-    fifoBuf_init(link->out, nd_malloc(p_instance, control_block_698_name, Max698len), Max698len);
+    uint8_t* out = nd_malloc(p_instance, control_block_698_name, Max698len);
+    if ((ctx_698->apdu == NULL) || (apdu == NULL) || (link->in == NULL)
+        || (in == NULL) || (link->out == NULL) || (out == NULL))
+    {
+        return false;
+    }
+    fifoBuf_init(ctx_698->apdu, apdu, Max698_apdu);
+    fifoBuf_init(link->in, in, Max698len);
+    fifoBuf_init(link->out, out, Max698len);
 
     if(chl_type<4){
         uint8_t* buf = nd_malloc(p_instance, control_block_cache, 8);
+        if (buf == NULL)
+        {
+            return false;
+        }
         fifoBuf_init(&ctx->pipe_uart[chl_type], buf, 8);
     }
     communication_chlx_init(link->out, link->in, chl_type , p_instance);
@@ -512,15 +527,33 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     ctx->need_data_recovery = 0x5A;
 
     uint8_t* buf = nd_malloc(instance, control_block_cache, 4);
+    if (buf == NULL)
+    {
+        return -1;
+    }
     fifoBuf_init(&ctx->pipe_rtc, buf, 4);
 
     buf = nd_malloc(instance, control_block_cache, 8);
+    if (buf == NULL)
+    {
+        return -1;
+    }
     fifoBuf_init(&ctx->pipe_key, buf, 8);
 
     ctx->apdu_cache = nd_malloc(instance, control_block_cache, cache_max);
+    if (ctx->apdu_cache == NULL)
+    {
+        return -1;
+    }
         
     /////////////////////////////////////申请一个698应用的BLOCK = 03/////////////////////////////////////////////////
-    if (NULL == add_block(instance, RES_DEV_RAM, control_block_698_name, 16 * 1024 + 640))//16
+    /* Three channels, each with one context, three FIFO headers and the
+     * APDU and two frame buffers. The budget derives from those allocations
+     * so a size change here cannot silently starve the last channel. */
+    if (NULL == add_block(instance, RES_DEV_RAM, control_block_698_name,
+                          (uint32_t)(3 * (sizeof(struct context_698_t)
+                                          + 3 * sizeof(struct fifo_t)
+                                          + Max698_apdu + 2 * Max698len))))
     {
         return -1;
     }
@@ -528,16 +561,25 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     link_4851.id = STG_PID_RX_698;
     link_plc.id = STG_PID_PLC_RX_698;
     link_ir.id = STG_PID_IR_RX_698;
-    communication_channel_init(instance, &link_4851, UART_RS4851_CHL);
+    if (!communication_channel_init(instance, &link_4851, UART_RS4851_CHL))
+    {
+        return -1;
+    }
     rx645_view.id = STG_PID_RX_645;
     rx645_view.ctx = &ctx_645_server;
     rx645_view.in_queue = link_4851.in;
     rx645_view.out_queue = link_4851.out;
-    communication_channel_init(instance, &link_plc, UART_MODULE_CHL);
+    if (!communication_channel_init(instance, &link_plc, UART_MODULE_CHL))
+    {
+        return -1;
+    }
     dl698_plc_link = &link_plc;
     dl698_instance = instance;
-    communication_channel_init(instance, &link_ir, UART_IR_CHL);
     ctx->plc_698_ctx = link_plc.ctx;
+    if (!communication_channel_init(instance, &link_ir, UART_IR_CHL))
+    {
+        return -1;
+    }
 
     ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
     mbase_cb_do_not_operation = (struct mbase_control_block_t*)add_block(instance, RES_DEV_RAM, mbase_control_block_name, 3 * 1024);

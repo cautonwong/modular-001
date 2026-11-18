@@ -8,6 +8,10 @@
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b
 
+#ifdef ND_FIRMWARE_SIM
+int nd_sim_malloc_should_fail(uint8_t block_name);
+#endif
+
 struct search_tempinfo_t
 {
     uint8_t device_name;
@@ -277,6 +281,13 @@ void* nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size
 {
     struct block_device_t* device = NULL;
     struct resource_block_t* block = NULL;
+
+#ifdef ND_FIRMWARE_SIM
+    if (nd_sim_malloc_should_fail(block_name))
+    {
+        return NULL;
+    }
+#endif
 
     device = look_up_device(instance, instance->ram_device);
     res_conditions_true(device == NULL, NULL)
