@@ -237,8 +237,17 @@ include(${FIRMWARE_SIM_MANIFEST})
 
 set(FIRMWARE_SIM_ENTRY ${BLADE_ROOT}/targets/stategrid_meter/app/stategrid_meter_entry.c)
 
-# The entry skips the sim's -w so callback signature mismatches fail the
-# build. GCC 11 only warns about them unless they are made errors.
+# The target app translation units skip the sim's -w so callback signature
+# mismatches fail the build. GCC 11 only warns about them unless they are
+# made errors.
+set(FIRMWARE_SIM_TARGET_APPS)
+foreach(source ${FIRMWARE_SIM_SOURCES})
+    if(source MATCHES "/targets/stategrid_meter/app/")
+        list(APPEND FIRMWARE_SIM_TARGET_APPS ${source})
+    endif()
+endforeach()
+list(REMOVE_ITEM FIRMWARE_SIM_SOURCES ${FIRMWARE_SIM_TARGET_APPS})
+
 add_library(firmware_sim_entry OBJECT ${FIRMWARE_SIM_ENTRY})
 target_include_directories(firmware_sim_entry PRIVATE ${FIRMWARE_SIM_INCLUDES})
 target_compile_definitions(firmware_sim_entry PRIVATE
@@ -249,6 +258,17 @@ target_compile_options(firmware_sim_entry PRIVATE
     -fno-stack-protector
     -Werror=incompatible-pointer-types
     # Keep the entry's implicit declarations non-fatal on GCC 14+.
+    -Wno-error=implicit-function-declaration
+    -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
+)
+
+add_library(firmware_sim_target_apps OBJECT ${FIRMWARE_SIM_TARGET_APPS})
+target_include_directories(firmware_sim_target_apps PRIVATE ${FIRMWARE_SIM_INCLUDES})
+target_compile_definitions(firmware_sim_target_apps PRIVATE ND_FIRMWARE_SIM)
+target_compile_options(firmware_sim_target_apps PRIVATE
+    -fcommon
+    -fno-stack-protector
+    -Werror=incompatible-pointer-types
     -Wno-error=implicit-function-declaration
     -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
 )
@@ -274,9 +294,11 @@ target_compile_options(firmware_sim PRIVATE
     -include "${BLADE_ROOT}/tests/sim/include/sim_compat.h"
 )
 target_link_options(firmware_sim PRIVATE -no-pie -Wl,--section-start=.sim_periph=0x40000000)
-target_link_libraries(firmware_sim PRIVATE m firmware_sim_entry)
+target_link_libraries(firmware_sim PRIVATE m firmware_sim_entry firmware_sim_target_apps)
 if(BLADE_FIRMWARE_SIM_PROFILE)
     target_compile_options(firmware_sim PRIVATE -pg)
+    target_compile_options(firmware_sim_entry PRIVATE -pg)
+    target_compile_options(firmware_sim_target_apps PRIVATE -pg)
     target_link_options(firmware_sim PRIVATE -pg)
 endif()
 
