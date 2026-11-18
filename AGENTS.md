@@ -97,6 +97,7 @@
 - 验证分层与盲区。`docs/guides/verification.md`。
 - 平台布局与门禁。`docs/platform-layout.md`。
 - 组件标准。`docs/guides/component-standard.md`。
+- 基础层。`docs/guides/foundation.md`。
 - 端口写法。`docs/guides/port-binding.md`。
 - 验收用例。`docs/guides/acceptance-case.md`。
 - block transfer 设计。`docs/idis-block-transfer.md`。

@@ -42,6 +42,10 @@ FORBIDDEN = {
 }
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 SOURCE = re.compile(r"\.(c|h)$")
+# One FIFO storage type. A copy reappears as a struct with the same fields.
+FIFO_FIELDS = {"buf_ptr", "rd", "wr", "buf_size"}
+STRUCT_BODY = re.compile(r"struct\s+\w+\s*\{([^{}]*)\}", re.DOTALL)
+STRUCT_MEMBER = re.compile(r"\b(\w+)\s*(?:\[[^\]]*\])?\s*;")
 
 
 def parse_manifest(path):
@@ -237,7 +241,19 @@ def check(root=ROOT):
                         continue
                     rel_source = os.path.relpath(source, root)
                     with open(source, encoding="utf-8", errors="replace") as handle:
-                        for number, line in enumerate(handle, 1):
+                        text = handle.read()
+                    if "/components/core/fifo/" not in "/" + rel_source.replace(
+                            os.sep, "/"):
+                        for body in STRUCT_BODY.findall(text):
+                            members = set(STRUCT_MEMBER.findall(body))
+                            if len(members & FIFO_FIELDS) >= 3:
+                                errors.append(
+                                    f"{rel_source}: a second FIFO type; use "
+                                    "struct fifo_t from "
+                                    "components/core/fifo/fifo.h"
+                                )
+                                break
+                    for number, line in enumerate(text.splitlines(), 1):
                             match = INCLUDE.match(line)
                             if not match:
                                 continue
@@ -355,7 +371,8 @@ def self_check():
                 ("demo.protocol_include", "protocol", "[]"),
                 ("demo.protocol_relative", "protocol", "[]"),
                 ("demo.protocol_dep", "protocol", "[demo.app]"),
-                ("demo.services_dep", "services", "[demo.protocol]")):
+                ("demo.services_dep", "services", "[demo.protocol]"),
+                ("demo.fifo", "protocol", "[]")):
             short = name.split(".")[1]
             path = f"components/demo/{short}"
             _write(tmp, f"{path}/component.yaml",
@@ -365,6 +382,10 @@ def self_check():
                '#include "application/ports/uart_timeout.h"\n')
         _write(tmp, "components/demo/protocol_relative/protocol_relative.c",
                '#include "../../../application/ports/uart_timeout.h"\n')
+        _write(tmp, "components/demo/fifo/fifo.h",
+               "struct second_fifo {\n    uint8_t *buf_ptr;\n"
+               "    volatile uint16_t rd;\n    volatile uint16_t wr;\n"
+               "    uint16_t buf_size;\n};\n")
 
         joined = "\n".join(check(tmp))
         expected = (
@@ -374,6 +395,7 @@ def self_check():
             "(application)",
             "protocol component may not depend on demo.app (application)",
             "services component may not depend on demo.protocol (protocol)",
+            "components/demo/fifo/fifo.h: a second FIFO type",
         )
         for fragment in expected:
             if fragment not in joined:
