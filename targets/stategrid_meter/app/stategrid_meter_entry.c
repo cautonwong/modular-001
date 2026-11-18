@@ -109,6 +109,11 @@ static int stategrid_698_send(stategrid_698_link_t *link,
 {
     nd_pipeline_view_t pipeline = { 0 };
 
+    if ((link == NULL) || (instance == NULL) || (mesg == NULL)
+        || (link->ctx == NULL) || (link->out == NULL)) {
+        return -1;
+    }
+
     pipeline.id = link->id;
     pipeline.ctx = link->ctx;
     pipeline.out_queue = link->out;
@@ -133,6 +138,11 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
 {
     nd_pipeline_view_t pipeline = { 0 };
     nd_dl698_msg_t mesg = { 0 };
+
+    if ((link == NULL) || (instance == NULL) || (link->ctx == NULL)
+        || (link->in == NULL) || (link->out == NULL)) {
+        return;
+    }
 
     pipeline.id = link->id;
     pipeline.ctx = link->ctx;
