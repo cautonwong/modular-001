@@ -34,12 +34,13 @@ infra/         SOCes / boards / interrupt / RTOSes / HALes。实现上层定义�
 `components/` 放可复用的协议、服务和基础设施能力。它不是领域模型，也不合并进 `domain/`。
 
 - `domain` 只放聚合、聚合根、值对象、领域服务和有界上下文。纯 C，不依赖协议、通道、缓冲或 IP。
-- `components` 可以依赖 `domain` 和 `components`。`application` 和 `targets` 可以依赖 `components`。
-- `components` 不得依赖 `application/adapters`、`application` 的实现或 `targets`。
-- 被产品选中的组件必须有消费者。没有 `nd_*_create`/`nd_*_init` 调用点的组件由 `tools/check_component_reachability.py` 拦截；依赖方向由 `tools/check_components.py` 拦截。
+- `core` 组件无依赖。`protocol` 和 `services` 组件的目标是只依赖 `domain`、`core`、`services`，不依赖 `application`、`infra` 或 `targets`。
+- 当前 `tools/check_components.py` 禁止 `protocol`/`services` 依赖 `infra`、`platform`、`legacy` 和 `product`，但还没有禁止 `application`。`protocol.dl698` 是 legacy，仍 include `application/adapters/dl698`；D2 补上 `application` 禁令并切开 wrapper。
+- `tools/check_layers.py` 只管四层，不扫描 `components/`。组件方向以 `check_components.py` 为准。
+- 被产品选中的组件必须有调用点。`tools/check_component_reachability.py` 检查带 `.c` 且有 `nd_*_create`/`nd_*_init` 的组件；第一版把测试也算调用点，跳过 header-only 和无入口组件，且是 repo-wide。生产-only 和逐产品检查是后续。
 - `components/core` 和 `components/services` 是模板。`components/protocol/dl698` 仍是 legacy wrapper，D2 会把状态机和接口切开。
 
-合并 `components` 到 `domain` 会把协议、通道、缓冲和 IP 放进模型层，破坏依赖方向和 `check-layers.sh`。
+合并 `components` 到 `domain` 会把协议、通道、缓冲和 IP 放进模型层，破坏依赖方向和 `check_components.py` 的边界。
 
 ## 2. 数据形状优先
 
@@ -116,7 +117,7 @@ codec 不覆盖它们。<br>
 - 端口由消费者定义，target 组合根负责绑定。
 - 新增 SoC、board、RTOS 或 domain 只新增目录和组合根，不改已有业务规则。
 
-当前落地：`application/ports/platform` 承接看门狗和事件输出；旧 kernel 伞头、`kernel/instance.h`、`kernel/pipeline.h` 和旧 kernel 源文件已删除。`stategrid_context_t` 持有产品状态、FIFO 和资源链表，`resource_tool.c` 只接受这个 context。协议组件通过显式 FIFO/context 参数和 `nd_dl698_msg_t`/`nd_dl645_msg_t` 工作。组件侧已有 `core.types`、`core.bus`、`services.channel`、FIFO 通道适配器、`protocol.dl698`、`protocol.dlms`、组件清单和 `tools/check_components.py`，产品描述在 `products/` 下。
+当前落地：`application/ports/platform` 承接看门狗和事件输出；旧 kernel 伞头、`kernel/instance.h`、`kernel/pipeline.h` 和旧 kernel 源文件已删除。`stategrid_context_t` 持有产品状态、FIFO 和资源链表，`resource_tool.c` 只接受这个 context。协议适配器通过显式 FIFO/context 参数和 `nd_dl698_msg_t`/`nd_dl645_msg_t` 工作；645 的消息类型在 `application/adapters/dl645/fr_645_message.h`，`protocol.dl645` wrapper 已删除。组件侧已有 `core.types`、`core.bus`、`services.channel`、FIFO 通道适配器、`protocol.dl698`、`protocol.dlms`、组件清单和 `tools/check_components.py`，产品描述在 `products/` 下。
 
 ## 3. 有界上下文
 
