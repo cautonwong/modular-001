@@ -8,6 +8,7 @@
 
 #include "resource_tool.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
+#include "targets/stategrid_meter/app/ram_budget.h"
 #include "infra/kernel/resource_blocks.h"
 #include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
@@ -23,9 +24,6 @@
 #ifndef MAP_FIXED_NOREPLACE
 #define MAP_FIXED_NOREPLACE 0
 #endif
-
-#define SIM_ARENA_SIZE (24u * 1024u)
-#define SIM_RESOURCE_BLOCK_SIZE (2u * 1024u)
 
 /* The firmware writes MCU control registers directly, for example GPIOC in
  * PowerOff_Save_data(). Give those addresses a real page so a scenario power
@@ -247,7 +245,7 @@ int main(int argc, char **argv)
     }
 
     instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)(uintptr_t)arena,
-                               g_sim.arena_size, SIM_RESOURCE_BLOCK_SIZE,
+                               g_sim.arena_size, STG_RAM_METADATA_SIZE,
                                resource_block_name);
     if (instance == NULL) {
         fprintf(stderr, "firmware_sim: stategrid_context_create failed\n");
@@ -287,6 +285,7 @@ int main(int argc, char **argv)
 
     int ret = baremetal_instance_entry_main(instance, 0, NULL);
 
+    sim_trace_printf("[sim] mallocs=%u", nd_sim_malloc_count());
     if (ret != 0) {
         sim_trace_printf("[sim] init failed ret=%d", ret);
     } else {

@@ -22,6 +22,7 @@
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/app/pids.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/ram_budget.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "infra/kernel/resource_blocks.h"
@@ -67,6 +68,27 @@ typedef struct
 static stategrid_698_link_t link_4851;
 static stategrid_698_link_t link_plc;
 static stategrid_698_link_t link_ir;
+
+/* One entry per 698 channel. The 698 block is sized from
+ * STG_698_LINK_COUNT, so a link missing from this table has no budget; the
+ * static assert keeps the count and the table equal. */
+typedef struct
+{
+    stategrid_698_link_t *link;
+    uint8_t id;
+    uint8_t channel;
+} stategrid_698_channel_t;
+
+static const stategrid_698_channel_t stategrid_698_channels[] = {
+    { &link_4851, STG_PID_RX_698, UART_RS4851_CHL },
+    { &link_plc, STG_PID_PLC_RX_698, UART_MODULE_CHL },
+    { &link_ir, STG_PID_IR_RX_698, UART_IR_CHL },
+};
+
+_Static_assert(STG_698_LINK_COUNT
+                   == sizeof(stategrid_698_channels)
+                          / sizeof(stategrid_698_channels[0]),
+               "STG_698_LINK_COUNT must match the 698 channel table");
 
 static struct context_645_t ctx_645_server;
 static nd_pipeline_view_t rx645_view;
@@ -235,7 +257,7 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
     }
 }
 
-__no_init uint8_t nd_memory[24 * 1024]; //26
+__no_init uint8_t nd_memory[STG_RAM_ARENA_SIZE]; //26
 
 static void trace_event(uint8_t to, uint8_t ctrl)
 {
@@ -517,7 +539,8 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     memcpy(&ctx->time, &time, sizeof(struct tm));*/
     read_mcu_rtc(0x00, &ctx->time);
     ///////////////////////////////申请一个cache的BLOCK = 02/////////////////////////////////////////////
-    if (NULL == add_block(instance, RES_DEV_RAM, control_block_cache, (2108)))
+    if (NULL == add_block(instance, RES_DEV_RAM, control_block_cache,
+                          STG_RAM_CACHE_BLOCK_SIZE))
     {
         return -1;
     }
@@ -547,42 +570,32 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     }
         
     /////////////////////////////////////申请一个698应用的BLOCK = 03/////////////////////////////////////////////////
-    /* Three channels, each with one context, three FIFO headers and the
-     * APDU and two frame buffers. The budget derives from those allocations
-     * so a size change here cannot silently starve the last channel. */
     if (NULL == add_block(instance, RES_DEV_RAM, control_block_698_name,
-                          (uint32_t)(3 * (sizeof(struct context_698_t)
-                                          + 3 * sizeof(struct fifo_t)
-                                          + Max698_apdu + 2 * Max698len))))
+                          STG_698_BLOCK_SIZE))
     {
         return -1;
     }
 
-    link_4851.id = STG_PID_RX_698;
-    link_plc.id = STG_PID_PLC_RX_698;
-    link_ir.id = STG_PID_IR_RX_698;
-    if (!communication_channel_init(instance, &link_4851, UART_RS4851_CHL))
+    for (unsigned i = 0; i < STG_698_LINK_COUNT; i++)
     {
-        return -1;
+        stategrid_698_channels[i].link->id = stategrid_698_channels[i].id;
+        if (!communication_channel_init(instance,
+                                        stategrid_698_channels[i].link,
+                                        stategrid_698_channels[i].channel))
+        {
+            return -1;
+        }
     }
     rx645_view.id = STG_PID_RX_645;
     rx645_view.ctx = &ctx_645_server;
     rx645_view.in_queue = link_4851.in;
     rx645_view.out_queue = link_4851.out;
-    if (!communication_channel_init(instance, &link_plc, UART_MODULE_CHL))
-    {
-        return -1;
-    }
     dl698_plc_link = &link_plc;
     dl698_instance = instance;
     ctx->plc_698_ctx = link_plc.ctx;
-    if (!communication_channel_init(instance, &link_ir, UART_IR_CHL))
-    {
-        return -1;
-    }
 
     ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
-    mbase_cb_do_not_operation = (struct mbase_control_block_t*)add_block(instance, RES_DEV_RAM, mbase_control_block_name, 3 * 1024);
+    mbase_cb_do_not_operation = (struct mbase_control_block_t*)add_block(instance, RES_DEV_RAM, mbase_control_block_name, STG_RAM_MBASE_BLOCK_SIZE);
     if (NULL == mbase_cb_do_not_operation) 
     {
         return -1;
@@ -688,7 +701,7 @@ int main(int argc, char** argv)
     
     ndv_timer_init();
     
-    instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)&nd_memory, 24 * 1024, 2 * 1024, resource_block_name);
+    instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)&nd_memory, STG_RAM_ARENA_SIZE, STG_RAM_METADATA_SIZE, resource_block_name);
     if (instance == NULL)
     {
         return -1;
