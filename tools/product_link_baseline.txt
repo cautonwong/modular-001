@@ -1,0 +1,18 @@
+# Per-product link coverage exceptions. Keep entries exact: a component that
+# gains a linked source, and a source that becomes linked, fail until removed.
+# component <product> <component> <reason>
+# source <product> <component> <repo-relative source> <reason>
+
+component meter_electricity_single_phase_idis application.ports headers only: infra/kernel/fifo.h includes application/ports/fifo.h; its platform/record/resource sources are not in the IDIS link
+component meter_electricity_single_phase_idis services.channel manifest closure of application.ports; no header or object is in the IDIS link
+source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlms/src/nd_dlms_apdu.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlms/src/nd_dlms_assoc.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlms/src/nd_dlms_security.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+source meter_electricity_single_phase_idis protocol.dlms components/protocol/dlms/src/nd_dlms_server.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+
+component meter_electricity_single_phase_idis_freertos application.ports headers only: infra/kernel/fifo.h includes application/ports/fifo.h; its platform/record/resource sources are not in the IDIS link
+component meter_electricity_single_phase_idis_freertos services.channel manifest closure of application.ports; no header or object is in the IDIS link
+source meter_electricity_single_phase_idis_freertos protocol.dlms components/protocol/dlms/src/nd_dlms_apdu.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+source meter_electricity_single_phase_idis_freertos protocol.dlms components/protocol/dlms/src/nd_dlms_assoc.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+source meter_electricity_single_phase_idis_freertos protocol.dlms components/protocol/dlms/src/nd_dlms_security.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only
+source meter_electricity_single_phase_idis_freertos protocol.dlms components/protocol/dlms/src/nd_dlms_server.c test only: tests/CMakeLists.txt compiles it; the firmware links nd_axdr.c only

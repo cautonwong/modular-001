@@ -337,6 +337,11 @@ def main() -> int:
                 print_rom(f"{target.name}:irq-rom", irq_elf)
         print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
 
+    # The link evidence is the build tree, so this runs after the target matrix.
+    matrix.check("check:product-link",
+                 [sys.executable,
+                  str(root / "tools/check_product_component_usage.py")])
+
     if matrix.failures:
         print("== FAILED ==")
         for failure in matrix.failures:
