@@ -212,6 +212,31 @@ static void test_two_torn_base_slots_are_a_fault(void)
     TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), &set));
 }
 
+static void test_torn_first_base_write_is_a_fault(void)
+{
+    nd_energy_set_t set;
+    uint8_t buffer[sizeof(nd_energy_set_t)];
+    size_t length = 0;
+
+    pulse_set_init(&set);
+    /* Generation 1 writes slot 1: its header lands, then the blob program
+     * applies and reports an error, so the CRC tail is never written. */
+    block.program_fail_offset = BASE_ONE + BASE_HEADER_BYTES;
+    block.program_fail_bytes = sizeof(set);
+    block.program_failures = 1u;
+    block.program_apply = 1u;
+    TEST_ASSERT_EQUAL_INT(ND_PULSE_ERROR,
+                          nd_pulse_store_commit(port(),
+                                                (const uint8_t *)&set,
+                                                sizeof(set)));
+    block.program_failures = 0u;
+    reboot();
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_ERROR,
+        nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
+    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), &set));
+}
+
 static void test_blank_base_region_is_still_empty(void)
 {
     nd_energy_set_t set;
@@ -338,6 +363,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_torn_base_with_one_blank_slot_is_a_fault);
     RUN_TEST(test_two_torn_base_slots_are_a_fault);
+    RUN_TEST(test_torn_first_base_write_is_a_fault);
     RUN_TEST(test_blank_base_region_is_still_empty);
     RUN_TEST(test_torn_slot_next_to_a_valid_one_is_skipped);
     RUN_TEST(test_commit_verify_read_failure_keeps_the_epoch);
