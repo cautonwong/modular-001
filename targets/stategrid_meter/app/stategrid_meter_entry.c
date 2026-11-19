@@ -36,6 +36,9 @@
 #include "application/adapters/dl698/fr_698_message.h"
 #include "application/ports/uart_timeout.h"
 #include "application/adapters/dl645/fr_645_context.h"
+#include "application/adapters/dl698/meter_base_view.h"
+#include "infra/memory/arena.h"
+#include "targets/stategrid_meter/app/metering/demand_adapter.h"
 
 /* The supply callbacks take void *instance; register_* declares a typed
  * instance pointer. The ABI is identical, so match it here. */
@@ -627,6 +630,18 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     size_t mbase_block_persistent_size = STG_RAM_MBASE_PERSISTENT_SIZE;
     struct resource_block_t* persistent_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_persistent, mbase_block_persistent_size, mbase_block_static_size + mbase_block_cache_size);
     if (NULL == persistent_block)
+    {
+        return -1;
+    }
+
+    /* Demand owns a fixed arena instead of a resource block so the metadata
+     * budget counts stay unchanged. */
+    static uint8_t demand_arena_buffer[256];
+    static nd_arena_t demand_arena;
+    nd_arena_init(&demand_arena, demand_arena_buffer, sizeof(demand_arena_buffer));
+    ctx->demand = nd_demand_adapter_create(nd_arena_allocator(&demand_arena),
+                                           nd_mb_active_power_ptr(instance));
+    if (ctx->demand == NULL)
     {
         return -1;
     }

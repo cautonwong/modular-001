@@ -23,6 +23,9 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "components/core/types/utils.h"
 
 #define U32toBufLSB(x)  ((uint8_t)(x)), ((uint8_t)(x>>8)), ((uint8_t)(x>>16)), ((uint8_t)(x>>24))
 #define U32toBufMSB(x)  ((uint8_t)(x>>24)),((uint8_t)(x>>16)), ((uint8_t)(x>>8)), ((uint8_t)(x))
@@ -590,8 +593,11 @@ int meter_clr(void *instance)
 {
     const uint8_t tmpbuf[30] = {0};
     uint32_t s_addr = 0;
-    
-    Energy_clr(instance);  
+    stategrid_context_t *ctx = (stategrid_context_t *)instance;
+
+    nd_demand_adapter_clear(ctx->demand, rtc_mktime(&ctx->time));
+
+    Energy_clr(instance);
     freeze_clr(instance); //冻结清零
     event_clr(instance);  // 事件清零
     clr_record(instance, 0x30150200); //事件清零事件 清零

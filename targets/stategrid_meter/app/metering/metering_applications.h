@@ -40,11 +40,6 @@ uint32_t do_block_static_checksum(void *instance);
 void Poffset_adj_oneself(void *instance);
 void Energy_Pluse_Add(void);
 extern uint32_t over_Imax;
-uint8_t scond_execute_for_demand(struct mbase_control_block_t *mbase_block);
-uint8_t minute_execute_for_demand(struct mbase_control_block_t *mbase_block);
-int8_t add_demand_action(struct mbase_control_block_t *mbase_block,
-                         uint32_t *import, uint32_t output, uint8_t max_slide,
-                         uint8_t mode);
 
 #define MAX_VOLTAGE 4000
 #define MIN_VOLTAGE 500

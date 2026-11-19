@@ -39,5 +39,5 @@ source meter_electricity_single_phase_idis_freertos protocol.dlms components/pro
 
 non_firmware comm_plc no firmware image: PLC communication module assembly; its sources resolve through the product manifest only
 non_firmware comm_rf no firmware image: RF communication module assembly; its sources resolve through the product manifest only
-non_firmware meter_gas no firmware image: gas meter assembly; application.metering is selected only by meter_gas and meter_water and neither product builds an image
-non_firmware meter_water no firmware image: water meter assembly; application.metering is selected only by meter_gas and meter_water and neither product builds an image
+non_firmware meter_gas no firmware image: gas meter assembly; its sources resolve through the product manifest only
+non_firmware meter_water no firmware image: water meter assembly; its sources resolve through the product manifest only

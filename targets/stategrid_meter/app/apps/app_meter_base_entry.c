@@ -26,6 +26,8 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "components/core/types/utils.h"
+#include "targets/stategrid_meter/app/metering/demand_adapter.h"
 
 /* Target-only services the composition root still calls directly. */
 void fr_dl645_sec_task(void *instance, void *pipeline);
@@ -53,7 +55,10 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     void *pipeline = NULL;
     struct message_t *mesg = NULL;
     mbase_cb = ctx->mbase;
-    
+
+    nd_demand_adapter_save(ctx->demand, nd_mbase_persistent_blank_space(mbase_cb),
+                           nd_mbase_size_persistent_blank_space());
+
     __disable_irq();
     
     CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
@@ -265,6 +270,12 @@ int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
             ND_SIM_STAGE("Energy_Pluse_Count");
             Energy_Pluse_Count(instance, pipeline);
 
+            /* After the energy stage so the simulator's injected power is visible. */
+            if (ctx->demand != NULL)
+            {
+                nd_demand_adapter_on_second(ctx->demand, rtc_mktime(&ctx->time));
+            }
+
             ND_SIM_STAGE("Energy_Meter");
             Energy_Meter(instance, pipeline);
 
@@ -307,7 +318,14 @@ int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
             //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
             addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
                 nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
-            nd_get_offset(instance, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_cb), (mbase_block_persistent_size - persitent_ec_size));           
+            nd_get_offset(instance, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_cb), (mbase_block_persistent_size - persitent_ec_size));
+            if (ctx->demand != NULL)
+            {
+                nd_demand_adapter_restore(ctx->demand,
+                                          nd_mbase_persistent_blank_space(mbase_cb),
+                                          nd_mbase_size_persistent_blank_space(),
+                                          rtc_mktime(&ctx->time));
+            }
             //获取对应的RAM地址
             //get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
             //nd_get_block(instance,RES_DEV_EEPROM, mbase_block_persistent_eprom,(uint8_t *)(addr + persitent_ec_size),(mbase_block_persistent_size - persitent_ec_size)); //将EPROM中的数据恢复到RAM;        

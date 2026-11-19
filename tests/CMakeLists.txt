@@ -201,6 +201,10 @@ target_include_directories(test_file_persistence PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter
 )
 
+target_sources(test_demand_adapter PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/metering/demand_adapter.c
+)
+
 target_sources(test_fr_698_frame PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_frame.c
 )
