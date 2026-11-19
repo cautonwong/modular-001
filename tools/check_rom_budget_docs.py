@@ -30,6 +30,7 @@ def markers(k: int) -> dict[Path, tuple[str, ...]]:
                             f"ROM 必须小于 {k} KiB"),
         Path(".opencodereview/rule.json"): (f"IDIS {k} KiB",),
         Path("docs/guides/product-platform-extension.md"): (f"{k} KiB",),
+        Path("docs/idis-object-registry.md"): (f"{k} KiB",),
     }
 
 
