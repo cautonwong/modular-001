@@ -124,6 +124,7 @@ void journal_header_checks(nd_pulse_journal_t *journal)
 int main(void)
 {
     nd_pulse_journal_t journal;
+    uint32_t generation; /* CBMC models an uninitialized local as nondet */
 
     memset(&journal, 0, sizeof(journal));
     journal.block = &ops;
@@ -135,7 +136,7 @@ int main(void)
     journal.journal_bytes = STORE_BYTES - JOURNAL_OFFSET;
     journal.lane_bytes = 1u;
     journal.capacity = 8u;
-    { uint32_t generation; journal.generation = generation; }
+    journal.generation = generation;
 
     base_record_checks(&journal);
     journal_header_checks(&journal);
