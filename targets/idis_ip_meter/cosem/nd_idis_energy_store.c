@@ -58,6 +58,27 @@ static void replay_pulses(void *ctx, uint8_t lane, uint32_t count)
 }
 #endif
 
+static int book_matches_base(const nd_energy_set_t *set,
+                             nd_pulse_store_t *store)
+{
+    nd_energy_set_t base;
+    size_t length = 0;
+
+    return nd_pulse_store_base(store, (uint8_t *)&base, sizeof(base), &length)
+               == ND_PULSE_OK
+           && length == sizeof(base)
+           && memcmp(set, &base, sizeof(base)) == 0;
+}
+
+static int book_matches_legacy(const nd_energy_set_t *set, nd_store_t *legacy,
+                               uint32_t legacy_offset)
+{
+    nd_energy_set_t base;
+
+    return nd_idis_energy_load_legacy(&base, legacy, legacy_offset) == 0
+           && memcmp(set, &base, sizeof(base)) == 0;
+}
+
 int nd_idis_energy_save(const nd_energy_set_t *set, nd_pulse_store_t *store,
                         nd_store_t *legacy, uint32_t legacy_offset)
 {
@@ -66,10 +87,20 @@ int nd_idis_energy_save(const nd_energy_set_t *set, nd_pulse_store_t *store,
     }
 #ifdef ND_IDIS_ENERGY_LEGACY_ONLY
     (void)store;
-    return nd_idis_energy_save_legacy(set, legacy, legacy_offset);
+    return book_matches_legacy(set, legacy, legacy_offset)
+               ? 0
+               : nd_idis_energy_save_legacy(set, legacy, legacy_offset);
 #else
     if (store == NULL) {
-        return nd_idis_energy_save_legacy(set, legacy, legacy_offset);
+        return book_matches_legacy(set, legacy, legacy_offset)
+                   ? 0
+                   : nd_idis_energy_save_legacy(set, legacy, legacy_offset);
+    }
+    /* A commit erases the whole journal, so skip it when the book equals the
+     * committed base. FULL, a register clear and a power-off with uncommitted
+     * pulses all change the book, so those still commit. */
+    if (book_matches_base(set, store)) {
+        return 0;
     }
     return nd_pulse_store_commit(store, (const uint8_t *)set, sizeof(*set))
                    == ND_PULSE_OK
