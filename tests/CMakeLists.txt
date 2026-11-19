@@ -188,6 +188,12 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_board_transport")
         target_link_libraries(${name} PRIVATE blade_board_transport)
     endif()
+    if(name STREQUAL "test_mbase_search_counts")
+        # The 698 resource manager is packed to 4 bytes and hosts 8-byte
+        # pointers, so its list nodes are misaligned only on the host. The
+        # firmware sim disables alignment checks for the same reason.
+        target_compile_options(${name} PRIVATE -fno-sanitize=alignment)
+    endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
 
@@ -213,6 +219,20 @@ target_sources(test_fr_698_set_len PRIVATE
 )
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_client.c
+)
+
+# The mbase search count test compiles the legacy resource manager directly.
+# It is vendor-style code with implicit declarations and unused helpers, so it
+# keeps its own -w; the test file itself stays under the shared warning flags.
+target_sources(test_mbase_search_counts PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/core/types/list.c
+)
+set_source_files_properties(
+    ${BLADE_ROOT}/targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+    PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
 )
 
 # ---------------------------------------------------------------------------
