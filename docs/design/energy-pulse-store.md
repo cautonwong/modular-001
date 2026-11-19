@@ -1,0 +1,415 @@
+# 能量脉冲持久化（port 与引擎层）
+
+状态：E1 实现完成，target 组合根与验收接线在后续任务。
+
+参考输入：
+
+- `/tmp/arena-energy/synthesis.md`（合成决定，冲突时以它为准）
+- `/tmp/arena-energy/candidate-2/design.md`（引擎与崩溃协议的主来源）
+- `/tmp/arena-energy/candidate-3/design.md`（两级端口的来源）
+- `/tmp/arena-energy/candidate-1/design.md`（program granularity 的来源）
+
+本文不复制候选文档，只记录已落地的决定、接口、协议与数字。
+
+## 1. 选择与嫁接
+
+基线选 candidate 2。理由：掉电边界是介质的物理性质。NOR 的一个 bit 只能
+从 1 程序到 0，清除的 bit 天然构成前缀；base 先写、journal 后清的提交顺序让
+每次崩溃最多丢一个在途脉冲，而不是丢一个保存窗口。
+
+两处嫁接：
+
+1. candidate 3 的两级端口。domain metering 定义消费端口 `nd_pulse_store`
+   （`append`、`replay`、`base`、`commit`），引擎只依赖 block 端口
+   `nd_block_ops_t`（`read`、`program`、`erase`、`size`、`erase_unit`）。
+   设备差异留在 binding。
+2. candidate 1 的 program granularity。默认 `ND_PULSE_PROGRAM_GRANULARITY = 1`，
+   每次 `append` 一次 byte program，崩溃最多丢 1 个已接受脉冲；配置成 8 时
+   最多缓冲 7 个已接受脉冲，换成每 8 个脉冲一次 program。
+
+与 synthesis 的路径差异：synthesis 写的是 `application/ports/energy_pulse.h`，
+本仓库的消费者是 `domain/metering`，而 `domain` 不能反向 include `application`
+（`tools/check_layers.py` 拦截）。端口按"消费者定义"放在
+`domain/metering/pulse_store.h`，与 AGENTS.md 的端口规则一致。
+
+不在本层：domain metering 的 `bind_pulses` / `commit` / 持久化状态 API，
+target 组合根，base 的 legacy adoption 接线，验收用例。domain metering 现有
+公开 API 未改。
+
+## 2. 分层与端口
+
+```
+domain/metering             nd_energy_set_t, pulse_lane.h, pulse_store.h (port A)
+        ^
+infra/storage               pulse_store.c (engine + dispatch), pulse_snapshot.c
+                            block.h (port B), block_memory.c (RAM/file)
+        ^
+infra/drivers/storage/block eeprom_block, flash_block (port B bindings)
+```
+
+domain 只看见 `void *` 不透明句柄、lane 字节和 base blob；它不知道 sector、
+erase、CRC、generation、marker 或 `nd_energy_set_t` 的序列化。infra 可以
+include domain（`check_layers.py` 允许），实现方向是 infra → domain。
+
+### 2.1 消费端口（port A）
+
+`domain/metering/pulse_store.h`：
+
+```c
+typedef struct nd_pulse_store nd_pulse_store_t;
+
+typedef enum {
+    ND_PULSE_OK = 0,
+    ND_PULSE_EMPTY = 1,
+    ND_PULSE_FULL = 2,
+    ND_PULSE_ERROR = -1
+} nd_pulse_status_t;
+
+typedef void (*nd_pulse_replay_fn)(void *ctx, uint8_t lane, uint32_t count);
+
+nd_pulse_status_t nd_pulse_store_append(nd_pulse_store_t *store, uint8_t lane);
+nd_pulse_status_t nd_pulse_store_replay(nd_pulse_store_t *store,
+                                        nd_pulse_replay_fn sink, void *ctx);
+nd_pulse_status_t nd_pulse_store_base(nd_pulse_store_t *store, uint8_t *buffer,
+                                      size_t capacity, size_t *length);
+nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
+                                        const uint8_t *blob, size_t length);
+```
+
+契约：
+
+- `append`：`OK` 表示已接受。granularity 为 1 时返回即持久；为 N 时最多
+  N-1 个已接受脉冲可能随崩溃丢失。`FULL` 表示什么都没写，commit 后重试同一
+  脉冲。`ERROR` 表示持久状态未知，不要重试同一脉冲；消费者仍按物理脉冲记账，
+  在下个安全点 commit。
+- `replay`：只读扫描上次 commit 以来的 journal，按 lane 给出计数。语义上是
+  boot 恢复，不参与运行期热路径。
+- `base`：复制上次 commit 的 blob。`EMPTY` 表示从未 commit 过，消费者需要
+  从 legacy 记录迁移并 commit 一次。`FULL` 时 `*length` 是所需容量。
+- `commit`：blob 对引擎不透明，必须已包含上次 commit 以来 `append` 接受的全部
+  脉冲。base 落盘成功后重置 journal；若重置失败，下一次 `append` 重新初始化，
+  本次仍返回 `OK`（base 已经可信）。
+
+### 2.2 block 端口（port B）
+
+`infra/storage/block.h`：
+
+```c
+typedef struct {
+    void *ctx;
+    int (*read)(void *ctx, uint32_t offset, uint8_t *buffer, size_t length);
+    int (*program)(void *ctx, uint32_t offset, const uint8_t *buffer,
+                   size_t length);
+    int (*erase)(void *ctx, uint32_t offset, uint32_t length);
+    uint32_t size;
+    uint32_t erase_unit;
+} nd_block_ops_t;
+```
+
+- NOR：`program` 只能 1→0，`erase_unit = 4096`，`erase` 后读 0xFF。
+- EEPROM / RAM / file：`erase_unit = 1`，`erase` 用 0xFF 覆盖。EEPROM 驱动
+  自己拆页并回读校验。
+- 引擎只写 `old & ~mask`，所以撕裂的 program 最多让目标 bit 停留在 1，不会
+  破坏其它 bit。
+
+### 2.3 lane 编码（消费侧）
+
+`domain/metering/pulse_lane.h`：
+
+```c
+#define ND_PULSE_DIRECTIONS 2u
+#define ND_PULSE_TARIFFS 12u
+#define ND_PULSE_LANES (ND_PULSE_DIRECTIONS * ND_PULSE_TARIFFS)
+
+uint8_t nd_energy_pulse_lane(nd_energy_direction_t direction, uint8_t tariff);
+nd_energy_direction_t nd_energy_pulse_lane_direction(uint8_t lane);
+uint8_t nd_energy_pulse_lane_tariff(uint8_t lane);
+```
+
+编码是 `lane = (tariff - 1) * 2 + direction`，低 bit 是方向。tariff 0 和
+大于 12 折到 1，与 `energy.c` 的 `valid_tariff` 共用同一个 inline
+`nd_energy_pulse_tariff`，避免两处漂移。方向只有两条 unary lane；费率靠
+marker 时间线重建，不占独立 lane。
+
+## 3. 引擎状态机
+
+`infra/storage/pulse_store.c` 是唯一持有 journal 几何、marker 时间线、
+generation 和提交顺序的模块。句柄以 `nd_pulse_store_t port` 为首成员，公开
+函数只做 ops 派发。
+
+```
+NO_BASE   两个 base slot 都无有效记录      append -> ERROR；调用者先 commit
+INVALID   base 有效，journal header 不匹配  append -> ensure_journal（erase，
+          当前 generation                   写并校验两个 header）后 ACTIVE
+ACTIVE    header 有效，cursor < capacity    append 写 bit
+FAULT     设备读错误                        append/base/replay -> ERROR；
+                                          commit 仍可从已知 base 继续
+```
+
+`FULL` 不是存储状态，是 `cursor == capacity` 或 marker slot 用尽时 `append`
+的返回值。
+
+- 首次操作懒执行 `attach`：选 base、校验两个 journal header、扫描 bit 前缀、
+  扫描 marker 恢复 `marker_count` 和当前 tariff。
+- `ensure_journal` 只允许在 INVALID 时执行。此时 journal 里的 bit 要么属于旧
+  epoch（base 已覆盖），要么来自崩溃的 commit（base 已覆盖），erase 不会丢失
+  已提交的计数。
+- FAULT 不自动 erase。读错误可能是瞬时的，erase 会把可读数据抹掉；调用者
+  可以 commit 新 base 恢复。
+
+## 4. 存储布局
+
+### 4.1 journal region
+
+region 内共享一份元数据，两个方向各有自己的 bit 区：
+
+```
++0      16   header direction 0: magic "NDPJ", version, bytes, generation, crc
++16     16   header direction 1: 同上
++32    512   marker 32 x 16 bytes，append-only
++544    B0   direction 0 的 unary bits，LSB first
++544+B0 B0   direction 1 的 unary bits
+```
+
+- 每方向 bit 容量 `C = (region_bytes - 544) / 2 * 8`。
+- 一个 marker 记录两个方向当时的 cursor 和 tariff，所以一条 marker 流就够；
+  candidate 2 每个 lane 各放一份 marker 的写法没有沿用。
+- region 必须按 `erase_unit` 对齐且长度是其整数倍；NOR 用 4 KiB 扇区。
+- 已知值：IDIS 裸机 16,384 B → 每方向 7,920 B = 63,360 bits。stategrid
+  6,144 B → 每方向 2,800 B = 22,400 bits（EEPROM，`erase_unit = 1`）。
+
+### 4.2 base 记录
+
+两个交替 slot，各 `base_capacity` 字节（IDIS 1,024 B）：
+
+```
++0      12   magic "NDPB", version, bytes(blob 长度 <= 65535), generation
++12     N    blob（引擎不解释；IDIS 是 nd_energy_set_t 的 836 B）
++12+N   4    CRC-32（覆盖前 12+N 字节）
+```
+
+`generation` 每次 commit 加一，slot = generation & 1。恢复时选 CRC 正确且
+generation 最大的 slot；新 slot 撕裂时旧 slot 仍完整。
+
+### 4.3 snapshot 记录
+
+snapshot fallback 保留旧的整记录重写语义，在同一 block 端口上实现 port A：
+
+```
++0      4    magic 0x454E4531（旧 IDIS 记录 magic）
++4      N    blob
++4+N    4    CRC-32（覆盖 magic + blob）
+```
+
+记录长度由构造参数 `blob_bytes` 固定。旧固件读 magic 和 blob 前缀仍可用；
+新固件多了 CRC，能识别撕裂写。`append` 返回 `OK` 但不写任何东西，`replay`
+不产生 segment，丢失窗口等于 commit 间隔。
+
+## 5. 协议
+
+### 5.1 append
+
+```
+append(lane):
+    校验 lane < 24
+    attach；NO_BASE/FAULT -> ERROR
+    INVALID -> ensure_journal；仍失败 -> ERROR
+    direction = lane % 2; tariff = lane / 2 + 1
+    if tariff != current_tariff:
+        marker slot 用尽 -> FULL
+        flush 两个方向已缓冲的 bit          # 旧费率脉冲必须停在 marker 之前
+        program marker {cursor[2], tariff, crc} 并回读校验
+        失败：marker_count++（消耗坏 slot），ERROR，不写 bit
+        marker_count++; current_tariff = tariff
+    if cursor[direction] == C: FULL
+    在 shadow 中清掉 cursor+pending 位置的 bit，pending++
+    达到 granularity 或字节写满 -> flush
+```
+
+`flush` 写一个 byte 并回读，只有回读等于目标值才推进 cursor、清 pending。
+失败的 program 不推进 cursor，重试写同一个位置，所以不会出现空洞或重复计数。
+
+### 5.2 commit 与恢复
+
+```
+commit(blob):
+    attach；base 读取失败 -> ERROR
+    next = generation + 1; slot = next & 1
+    写 base header、blob、CRC
+    回读并按 CRC + generation 校验；失败 -> ERROR（journal 不动）
+    generation = next
+    重置 cursor/pending/shadow/marker_count/tariff
+    erase journal region
+    写并校验两个 journal header（generation = next）
+    erase/header 失败 -> state = INVALID，返回 OK（base 已可信）
+```
+
+- base 先于 erase：base 可信之前 journal 不被触碰。
+- generation 在 erase 前推进：即使 base 已落盘而 erase 失败，旧 journal 的
+  epoch 不匹配，恢复时整体忽略，不会把旧 bit 记到新 base 上。
+- 两个 header 都必须匹配 base generation，才允许 replay 和 append；只有
+  header 0 有效时不会出现"一个方向可写、另一个方向不可写"的混合状态。
+
+```
+restore:
+    选最高 valid generation 的 base slot；无 -> EMPTY
+    两个 header 均匹配 generation 且 CRC 正确 -> 扫描
+    否则 INVALID，replay 返回 0 段，下一次 append 重建 journal
+    扫描每个方向的 bit 前缀 -> cursor + shadow
+    扫描 marker：统计已消耗 slot 数（含坏 CRC），取最后一个 tariff 有效的
+    marker 作为当前 tariff（修复点）
+    replay 每个方向：按 marker 的 cursor 切段，对每段调用一次
+    nd_energy_set_add_pulses；marker CRC 错误或 cursor 越界的段跳过
+```
+
+修复点（candidate 2 的 `restore` 遗漏）：恢复必须同时还原 `marker_count` 和
+当前 tariff。否则重启后第一次费率变化会从 slot 0 开始写，覆盖已经存在的
+marker，时间线被破坏。`test_pulse_store_marker.c` 在每次重启后检查 slot 0
+字节不变、同费率不再写 marker。
+
+### 5.3 program granularity
+
+`nd_pulse_store_config_t.granularity` 取 1..8，默认宏
+`ND_PULSE_PROGRAM_GRANULARITY = 1`。
+
+- N > 1 时 `append` 只更新 RAM 里的 shadow 和 pending，返回 `OK`。
+- pending 达到 N 或当前字节写满（bit 7）时一次 program。
+- 费率变化先 flush 两个方向，再写 marker，旧费率的 bit 不会被算进新费率。
+- commit 不 flush：blob 按契约已包含 pending 的已接受脉冲，base 落盘后
+  pending 直接丢弃；崩溃则最多丢 N-1 个已接受脉冲。
+- 代价：崩溃边界从 1 变成 N-1；收益：同一 byte 的 program 次数从 8 次降到
+  1 次，若 flash 的 endurance 按 byte program 而不是 erase 计，寿命乘 8。
+
+## 6. 崩溃矩阵
+
+记真实物理脉冲数为 `N`，恢复计数为 `R`。"丢失"按已接受脉冲计。所有行的
+double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一个 bit"保证。
+
+| # | 崩溃点 | 介质状态 | 恢复规则 | 最多丢失 |
+| --- | --- | --- | --- | --- |
+| 1 | pulse program 撕裂 | 目标 bit 读 0 或 1 | 扫描停在第一个 1 | 1 |
+| 2 | pulse program 驱动报错，bit 未写 | bit 仍为 1，cursor 未推进 | 下个脉冲重试同一 bit | 1 |
+| 3 | program 成功但回读失败 | bit 已为 0，cursor 未推进 | 重试同一位置（NOR 幂等） | 0（该脉冲算入） |
+| 4 | marker 撕裂 | slot CRC 错 | 跳过该 slot；新费率下无 bit | 1（写出错的脉冲） |
+| 5 | marker slot 用尽 | 32 个 slot 都消耗 | `FULL`，commit 后重试 | 0（commit 后） |
+| 6 | capacity 用尽 | 该方向 `cursor == C` | `FULL`，commit 后重试 | 0（commit 后） |
+| 7 | base 写撕裂 | 旧 slot CRC 有效，新 slot 无效 | 旧 base + 完整 journal | 0 |
+| 8 | base 校验通过，erase 前崩溃 | 新 base gen+1，journal gen 旧 | 忽略 journal | 0 |
+| 9 | erase 撕裂 | 部分 sector 旧数据 | header 不匹配，重初始化 | 0 |
+| 10 | header 写撕裂 | 新 base gen+1，header 无效 | INVALID，重初始化 | 0 |
+| 11 | 两个 header 之间崩溃 | header 0 有效、header 1 无效 | 不允许 append；重初始化 | 0 |
+| 12 | 一个 base slot 不可读 | 另一个 slot 有效 | 用另一个 slot | 0 |
+| 13 | 两个 base slot 都无效 | journal bit 无 base 可归属 | `EMPTY`，走 legacy 迁移 | 故障，不是掉电 |
+| 14 | journal 读错误 | 扫描截断 | INVALID/FAULT，不 replay | 未读部分（故障） |
+| 15 | granularity N 崩溃 | 最多 N-1 个已接受 bit 只在 RAM | 扫描已写 bit | N-1 |
+| 16 | snapshot 整记录撕裂 | magic 或 CRC 失败 | 整条记录丢失 | 上一个 commit 间隔 |
+
+对照当前设计：IDIS 每 300 s 和掉电时写 840 B 记录，10 kW 下窗口约 1667
+个脉冲；记录撕裂时整条丢失。host 每 200 个脉冲保存一次，窗口 199 个脉冲。
+
+## 7. 磨损模型
+
+输入：
+
+| 输入 | 值 | 来源 |
+| --- | --- | --- |
+| meter constant | 2000 pulses/kWh | `targets/idis_ip_meter/app/main.c:266` |
+| 10 kW | 5.56 pulses/s，480,000/day | 推导 |
+| 41 kW | 22.8 pulses/s，1,968,000/day | 推导 |
+| journal region | 16 KiB，4 x 4 KiB sector | 设计 |
+| 每方向容量 | 63,360 bits | 计算 |
+| 每次 commit 的 sector erase | 4 个扇区各 1 次 | 设计 |
+| flash endurance | 100,000 erase cycles | 数据手册典型值，待确认 |
+| EEPROM endurance | 100k / 1M / 4M byte writes | 数据手册变体，待确认 |
+| 当前 IDIS 记录 | 840 B，288 次/day | `EEPROM_PERIOD = 300` |
+| 当前 host 节奏 | P / 200 次/day | `save_step = 200` |
+
+最坏情况全部脉冲落在同一个方向（两个方向平摊时 wrap 数减半）：
+
+| 项目 | 10 kW | 41 kW |
+| --- | --- | --- |
+| wrap/day（480k / 1.968M ÷ 63,360） | 7.58 | 31.06 |
+| 每扇区 erase/day | 7.58 | 31.06 |
+| 扇区寿命 @100k | 36.2 年 | 8.8 年 |
+| base 每 slot 写/day（隔次 commit） | 3.79 | 15.53 |
+| base 寿命 @100k | 72.3 年 | 17.6 年 |
+| base 寿命 @1M | 723 年 | 176 年 |
+| 当前 IDIS 记录 @100k | 0.95 年 | 0.95 年 |
+| snapshot @200 脉冲保存 @100k | 0.11 年 | 0.028 年 |
+
+- journal 的磨损由 erase 主导，不由 1 byte program 主导；每个脉冲一次
+  program，每 63,360 个脉冲一次四扇区 erase。
+- base 的 EEPROM 磨损从"每 300 s 整记录重写"降到"每次 wrap 一次交替 slot"。
+- 若 MX25 的 endurance 按 byte program 计，granularity 8 把最坏 program 次数
+  除以 8；崩溃边界升到 7 个脉冲。
+
+实测（本机 Zephyr `arm-none-eabi-gcc 14.3.0`，Cortex-M0，`-Os`）：
+`pulse_store.c` text 2,534 B，`pulse_snapshot.c` 434 B，
+`block_ops.c` 360 B。FreeRTOS 的 GNU 14.3.rel1 ROM 余量 636 B，装不下引擎。
+
+## 8. target 绑定表
+
+| target | 绑定 | journal / base | 掉电窗口 | 备注 |
+| --- | --- | --- | --- | --- |
+| IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 1 个脉冲（granularity 1） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲 |
+| IDIS FreeRTOS | snapshot | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | 636 B ROM 余量装不下引擎，先保留旧窗口 |
+| stategrid | EEPROM journal | 0xC000 起 6 KiB（每方向 22,400 bits） | 1 个脉冲 | 当前每 200 脉冲保存是最差磨损；区域若不空闲则退回 snapshot |
+| host | RAM block 或 file block | 测试构造 | 1 个脉冲 / 199 个脉冲 | `block_ram` 用于单测，`block_file` 仅 host |
+
+组合根只构造端口并在启动时绑定一次；端口表用 `void *ctx`，没有设备驱动模型、
+`device_ops` 或驱动注册表。
+
+## 9. legacy adoption 与 CRC
+
+- 新的 base 记录带 CRC-32（header + blob），恢复时两个 slot 都校验 CRC 和
+  generation。当前 `nd_idis_energy_store.c:33-35` 只检查 magic，新 base 路径
+  不允许只凭 magic 接受数据。
+- 首次升级时 `base()` 返回 `EMPTY`：组合根读旧记录（magic 0x454E4531 +
+  `nd_energy_set_t`，无 CRC），把 set 作为 generation 1 的 base commit 一次，
+  之后不再读旧记录。旧记录保留不删，允许降级读回升级前的快照，但降级会丢掉
+  journal 里的脉冲。
+- E2 的接线必须在 adoption 路径上增加 CRC 或至少"读旧记录后立即写并校验新
+  base"；本条是 synthesis 的 must-fix，本层只保证新 base 的 CRC。
+- snapshot binding 用同一个旧 magic，并在尾部加 CRC-32：旧固件读前缀仍可用，
+  新固件能识别撕裂写。代价是新 snapshot loader 不认识"无 CRC 的旧记录"：
+  此时 `base()` 返回 `ERROR`（不是 `EMPTY`）。升级时必须先由组合根用旧
+  loader 读一次并 commit 成带 CRC 的新 snapshot，之后才启用 binding。E2 的
+  迁移路径必须显式处理这一顺序，否则 FreeRTOS 升级首启会把旧计数当成故障。
+
+## 10. 待拍板的产品决定
+
+1. IDIS FreeRTOS 的 ROM。引擎实测 2,534 B，GNU 14.3.rel1 余量 636 B。需要
+   先腾出预算、缩小引擎，或明确保留 snapshot 直到预算释放。
+2. MX25L3206E 的 endurance 口径。若按 byte program 计，IDIS 必须用
+   granularity 8，并把掉电边界从 1 改成 7。
+3. commit 时序。4 KiB sector erase 典型 200 ms、最坏 1.6 s，看门狗 2 s。
+   commit 必须排在一次 tick 之后，绝不能放进 brownout 路径；真机/HIL 证据
+   目前没有。
+4. stategrid 的 0xC000 6 KiB EEPROM 区域是否可用；不可用就绑定 snapshot。
+5. base slot 与 registry blob 的边界、旧记录保留多久。
+6. E2 的 domain metering API：`bind_pulses`、`commit`、持久化状态/事件，
+   以及非脉冲变更（寄存器清零、总电量设置）必须先 commit 再对外报成功。
+
+## 11. 测试计划与证明目标
+
+全部是 host 测试，`tests/CMakeLists.txt` 编译。断言的是消费者可观察的行为：
+replay 计数、写入次数、重启后的恢复值。
+
+| 文件 | 用例 | 证明的 rubric 项 |
+| --- | --- | --- |
+| `tests/unit/test_pulse_store.c` | 首次启动 EMPTY、lane/方向拆分、费率分段、跨重启的半字节、FULL 后 commit 重试、granularity 1/8、base 容量、参数校验、lane 编码 | 消费端口契约正确；granularity 1 的 1 脉冲边界；candidate 3 端口嫁接 |
+| `tests/unit/test_pulse_store_crash.c` | 对固定场景的每个 program/erase 做 fail-before 和 fail-after 扫描，逐个重启；`R + 1 >= accepted` 且 `R <= attempted`；无故障恢复全部 | 崩溃矩阵的掉电边界：最多丢 1 个已接受脉冲，0 double count |
+| `tests/unit/test_pulse_store_wear.c` | 计数 block 跑 1,000,000 脉冲：16 次 commit、64 个扇区 erase、1,000,096 次 program | 第 7 节的磨损数字（erase 由 wrap 主导，base 与 marker 的额外写可数） |
+| `tests/unit/test_pulse_store_marker.c` | 重启后 slot 0 字节不变、同费率不写 marker、每个 marker slot 后重启仍正确 | synthesis must-fix：`restore` 恢复 `marker_count` 和当前 tariff |
+| `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
+| `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
+
+验证证据（E1 收工）：
+
+- `build/e1` ctest 138/138 通过；其中 pulse 用例 5 个文件、20 个 Unity case。
+- `build/e1-strict`（`-Wall -Wextra -Werror -Wshadow ...` + ASan/UBSan）构建
+  通过，pulse 用例 5/5 通过。
+- `check_components.py`、`check_layers.py`、`check_component_standard.py`、
+  `check_platform_boundary.py`、`check_drivers.py`、
+  `check_domain_contracts.py`、`check_mutable_globals.py`、
+  `check_externs.py`、`check_dead_code.py` 全绿。
