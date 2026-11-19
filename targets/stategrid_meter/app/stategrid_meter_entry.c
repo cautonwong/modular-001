@@ -39,6 +39,10 @@
 #include "application/adapters/dl698/meter_base_view.h"
 #include "infra/memory/arena.h"
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "targets/stategrid_meter/app/metering_energy_adapter.h"
+#include "targets/stategrid_meter/board/board_eeprom.h"
+#include "infra/drivers/storage/block/block_ops.h"
+#include "infra/storage/pulse_snapshot.h"
 
 /* The supply callbacks take void *instance; register_* declares a typed
  * instance pointer. The ABI is identical, so match it here. */
@@ -53,6 +57,7 @@ int nd_sim_should_stop(stategrid_context_t * instance);
 void nd_sim_after_run(stategrid_context_t * instance);
 void nd_sim_event(uint8_t from, uint8_t to, uint8_t ctrl, uint16_t len);
 void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret);
+void nd_sim_storage_layout(uint32_t used, uint32_t region);
 #endif
 
 
@@ -695,6 +700,45 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     if (NULL == register_log(instance, RES_DEV_EEPROM, mbase_block_event, RES_DEV_EEPROM, mbase_block_parameter, 26 * 1024, (resource_supply_fn)supply_event_info))
     {
         return -1;
+    }
+
+    /* Bind the energy snapshot after every EEPROM block is registered. The
+     * guard reads the allocator high water mark, so a future add_block that
+     * crosses 0xC000 fails boot instead of silently sharing the region. The
+     * legacy record offset is also pinned: adoption reads exactly the bytes
+     * the old firmware wrote. */
+    {
+        uint32_t eeprom_used = 0;
+        uint32_t persistent_addr = 0;
+        nd_pulse_snapshot_config_t energy_config;
+
+        if (get_device_used(instance, RES_DEV_EEPROM, &eeprom_used) != 1
+            || eeprom_used > STG_ENERGY_SNAPSHOT_OFFSET
+            || get_block_frist_addr(instance, RES_DEV_EEPROM,
+                                    mbase_block_persistent_eprom,
+                                    &persistent_addr) != 1
+            || persistent_addr + 3u != STG_ENERGY_LEGACY_RECORD_OFFSET)
+        {
+            return -1;
+        }
+        nd_eeprom_block_init(&ctx->energy_block, board_eeprom(),
+                             BOARD_EEPROM_SIZE);
+        energy_config.block = nd_eeprom_block_port(&ctx->energy_block);
+        energy_config.offset = STG_ENERGY_SNAPSHOT_OFFSET;
+        energy_config.blob_bytes = STG_ENERGY_SNAPSHOT_BLOB_BYTES;
+        if (nd_pulse_snapshot_init(&ctx->energy_store_storage,
+                                   &energy_config) != 0)
+        {
+            return -1;
+        }
+        ctx->energy_store = nd_pulse_snapshot_port(&ctx->energy_store_storage);
+        ctx->legacy_energy_offset = persistent_addr + 3u;
+        /* Bind the singleton ledger once, before any read path can build a
+         * handle from mbase alone and miss the store. */
+        (void)metering_energy_ledger_from_instance(ctx);
+#ifdef ND_FIRMWARE_SIM
+        nd_sim_storage_layout(eeprom_used, STG_ENERGY_SNAPSHOT_OFFSET);
+#endif
     }
 
     //注册冻结1-flash

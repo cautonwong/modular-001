@@ -6,7 +6,9 @@
 
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/list.h"
+#include "infra/drivers/storage/block/block_ops.h"
 #include "infra/memory/arena.h"
+#include "infra/storage/pulse_snapshot.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
 
 struct mbase_control_block_t;
@@ -35,6 +37,14 @@ typedef struct stategrid_context_t
     uint8_t demand_arena_buffer[256];
     nd_arena_t demand_arena;
     struct nd_demand_adapter *demand;
+    /* Energy snapshot: the block adapter and the store storage live in the
+     * instance, not in file-scope globals. legacy_energy_offset is the
+     * measured 172-byte legacy record used once on an empty store. */
+    nd_eeprom_block_t energy_block;
+    nd_pulse_snapshot_storage_t energy_store_storage;
+    nd_pulse_store_t *energy_store;
+    uint32_t legacy_energy_offset;
+    uint8_t energy_storage_fault;
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;
     struct fifo_t *records;

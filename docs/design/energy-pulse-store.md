@@ -198,17 +198,29 @@ generation 最大的 slot；新 slot 撕裂时旧 slot 仍完整。
 
 ### 4.3 snapshot 记录
 
-snapshot fallback 保留旧的整记录重写语义，在同一 block 端口上实现 port A：
+snapshot fallback 保留整记录重写语义，在同一 block 端口上实现 port A。两个
+交替 slot，每个 slot 长度是 4 字节对齐的 `12 + blob_bytes + 4`：
 
 ```
-+0      4    magic 0x454E4531（旧 IDIS 记录 magic）
-+4      N    blob
-+4+N    4    CRC-32（覆盖 magic + blob）
++0     12   header: magic "NDPS", version, bytes, generation
++12     N   blob
++12+N   4   CRC-32（覆盖 header + blob）
 ```
 
-记录长度由构造参数 `blob_bytes` 固定。旧固件读 magic 和 blob 前缀仍可用；
-新固件多了 CRC，能识别撕裂写。`append` 返回 `OK` 但不写任何东西，`replay`
-不产生 segment，丢失窗口等于 commit 间隔。
+- `generation` 每次 commit 加一，slot = `generation & 1`，从 generation 1
+  开始。恢复时两个 slot 都验 magic、version、长度、CRC 和 generation，取
+  generation 最大的有效 slot。
+- 最新 slot 撕裂（写了一半或 CRC 错）时回退到另一个 slot，也就是上一代
+  commit。两个 slot 都非空但都没有有效记录时，`base()` 返回 `ERROR`（存储
+  故障），**不会**因错误而回退旧 legacy 记录。
+- 两个 slot 全为 0xFF 时 `base()` 返回 `EMPTY`。消费者在 `EMPTY` 时读取旧
+  172 字节记录一次并 commit 成 generation 1；之后旧记录只作为降级镜像。
+- `append` 返回 `OK` 但不写任何东西，`replay` 不产生 segment，丢失窗口等于
+  commit 间隔，不是单个脉冲。`commit` 先写 header、再写 blob、最后写 CRC，
+  然后回读校验；校验失败返回 `ERROR`，另一个 slot 的上一代记录仍然有效。
+- 该格式不再兼容旧 snapshot 的 magic 0x454E4531。stategrid 之前没有绑定
+  snapshot，所以没有已部署数据；旧 172 字节记录在 0x450A+3 由第一个
+  generation 迁移，保留供降级读取。
 
 ## 5. 协议
 
@@ -363,7 +375,7 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | --- | --- | --- | --- | --- |
 | IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 7 个脉冲（granularity 8） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲；MX25 的 byte-program endurance 未确认，用 8 保守 |
 | IDIS FreeRTOS | 整记录（不绑 port） | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | E2a pinned 实测 +48 B（104916 -> 104964，余 508 B）；snapshot+适配器约 +1.2 KiB，装不下，保留旧路径 |
-| stategrid | snapshot（不绑 journal） | EEPROM 0xC000，180 B 记录；旧 172 B 记录只做首次迁移 | commit 间隔；`EC_SaveDiff=200` = 2.00 kWh，约 120/492 次/天（10/41 kW） | E2b 实测：6 KiB EEPROM journal 在 100k 下只有 0.22-1.42 年，1M/41 kW 下 2.17-3.46 年，不可行；见 8.1 |
+| stategrid | 双 slot snapshot（不绑 journal） | EEPROM 0xC000 起两个 188 B slot（172 B blob + 12 B header + 4 B CRC）；旧 172 B 记录在 0x450A+3 只做首次迁移 | commit 间隔；默认 `EC_SaveDiff=200` = 2.00 kWh，约 120/492 次/天（10/41 kW） | 6 KiB EEPROM journal 在 100k 下只有 0.22-1.42 年，不可行；region 高水位实测 0xAF0A，margin 4342 B，boot guard 见 8.1 |
 | host | file block | flash 文件 0xA0000 16 KiB journal；EEPROM 文件 0xE800/0xEC00 base | 1 个脉冲 | `block_file` 跨进程保留 journal 和 base |
 
 组合根只构造端口并在启动时绑定一次；端口表用 `void *ctx`，没有设备驱动模型、
@@ -384,14 +396,32 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
 - **journal 的 1 脉冲保证在 append 之后，不在脉冲端子。** ISR 只累加
   `ec_pluse_cnt`，下一秒任务才 drain；掉电最多丢 1 秒的脉冲，41 kW/3200 下
   最多 36 个，cap 64。不要把 target 表里的 1 个脉冲写成端子级承诺。
-- **0xC000 在固件布局里空闲，但没有保留。** event 结束 `0xAF0A`，registry 约定
-  在 `0xD800`；allocator 没有固定地址 reserve，未来 `add_block` 可能占用。
-  绑 snapshot 前先 reserve `0xC000..0xD7FF`，或加 high-water 断言。
-- 产品问题：EEPROM endurance（100k/1M/4M）、最大持续负载和 meter_const
+- **0xC000 区域已实测并在启动时保留。** `firmware_sim` 在组合根打印
+  `[sim] eeprom-used=44810 snapshot-region=49152 margin=4342`：allocator 高
+  水位 `0xAF0A`（44,810 B，event 区末尾），snapshot 区 `0xC000..0xC177`
+  （两个 188 B slot），与高水位之间余 4,342 B，远低于 `BOARD_EEPROM_SIZE`
+  0xFFFF，也低于 registry 约定的 `0xD800`。组合根在每次启动时调用
+  `get_device_used()`，一旦未来 `add_block` 越过 `0xC000` 直接 fail boot；
+  同时断言旧记录偏移 `persistent_eprom + 3 == 0x450D`。这不是只读设计，是
+  可执行的启动门禁。
+- **实现默认（产品可覆盖）。** E2b 按以下默认落地，产品确认后可在组合根改，
+  不改持久化格式：
+  1. 双 slot snapshot，`0xC000` 起，slot stride 188 B，generation + CRC；
+     boot 取最高有效 generation，最新 slot 撕裂回退上一代；丢失窗口等于
+     commit 间隔（`EC_SaveDiff`，默认 2.00 kWh），不是单脉冲。
+  2. 不实现 flash journal（磨损 5.5-8.8 年 @41 kW/100k，partition/watchdog
+     未验证）。
+  3. `EC_SaveDiff` 语义和 512 B 持久化块/1368 B 控制块布局不变。迁移期保留
+     旧 `Save_EC2` 镜像写入，便于降级；确认不需要降级后可删除，届时 EEPROM
+     写次数减半（每次 commit 188 B，不再是旧记录 + snapshot 双写）。
+  4. `PowerOff_Save_data` 在 `Energy_Meter_POWEROFF` 之后显式 commit 一次：
+     188 B，跨 2 个 128 B 页写并回读校验，比旧的 512 B 持久块写小。掉电保持
+     时间仍以真机/HIL 证据为准，本文不把它当成已验证。
+- 仍待产品确认：EEPROM endurance（100k/1M/4M）、最大持续负载和 meter_const
   （2000/3200）、`0xC000` 的物理 EEPROM/bootloader 归属、`EC_SaveDiff` 是
   2.00 kWh 还是 200 脉冲、可接受的突发丢失窗口、以及 41 kW 下 10 年寿命是否
-  硬要求。若 10 年是硬要求，要么 1M+ 且 `EC_SaveDiff=1000`，要么双 slot
-  snapshot，要么更大且实测过的 flash journal。
+  硬要求。若 10 年是硬要求，要么 1M+ 且 `EC_SaveDiff=1000`，要么更大且实测
+  过的 flash journal；当前双 slot snapshot 不缩小丢失窗口。
 
 ## 9. legacy adoption 与 CRC
 
@@ -405,11 +435,14 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   每次都先写并校验新 base，再重放 journal。
 - E2a 的接线在 adoption 路径上先写并校验新 base，不允许只凭 magic 接受数据；
   旧记录只作为迁移来源。
-- snapshot binding 用同一个旧 magic，并在尾部加 CRC-32：旧固件读前缀仍可用，
-  新固件能识别撕裂写。代价是新 snapshot loader 不认识"无 CRC 的旧记录"：
-  此时 `base()` 返回 `ERROR`（不是 `EMPTY`）。`nd_idis_energy_adopt` 为这条
-  路径提供一次显式迁移：`EMPTY` 或 `ERROR` 时用旧 loader 读一次并 commit。
-  E2a 的 FreeRTOS 不绑 snapshot（ROM 不够），该入口留给以后释放预算时使用。
+- stategrid 的 snapshot 用新格式（magic `NDPS`、版本、长度、generation、
+  CRC），旧固件不能读这些 slot；旧 172 字节记录仍保留在 0x450A+3，作为降级
+  镜像和首次迁移来源。没有已部署的旧 snapshot 数据，因为 stategrid 之前只有
+  设计没有绑定。
+- IDIS 的 `nd_pulse_snapshot` 用法（IDIS 测试里）在空白区域返回 `EMPTY`，
+  在外来/撕裂记录上返回 `ERROR`。`nd_idis_energy_adopt` 对 `EMPTY` 或
+  `ERROR` 做一次显式迁移，写并校验 generation 1；普通 load 不会在 `ERROR`
+  时静默采纳旧记录。E2a 的 FreeRTOS 不绑 snapshot（ROM 不够）。
 
 ## 10. 待拍板的产品决定
 
@@ -423,8 +456,8 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
    commit 必须排在一次 tick 之后，绝不能放进 brownout 路径；真机/HIL 证据
    目前没有。E2a 的裸机在 on_second 末尾处理持久化失败重试，FreeRTOS 走
    worker 任务。
-4. stategrid：0xC000 在固件里空闲但未保留；6 KiB EEPROM journal 不可行
-   （见 8.1），默认绑 snapshot，先 reserve `0xC000..0xD7FF`。
+4. stategrid：已按 8.1 的默认绑定双 slot snapshot；0xC000 由启动 high-water
+   guard 保留，6 KiB EEPROM journal 不可行。
 5. base slot 与 registry blob 的边界、旧记录保留多久。
 6. E2 的 domain metering API：`bind_pulses`、`commit`、持久化状态/事件，
    以及非脉冲变更（寄存器清零、总电量设置）必须先 commit 再对外报成功。
@@ -446,6 +479,11 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_marker.c` | 重启后 slot 0 字节不变、同费率不写 marker、每个 marker slot 后重启仍正确 | synthesis must-fix：`restore` 恢复 `marker_count` 和当前 tariff |
 | `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
+| `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
+| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 采纳旧 172 B 记录一次并 commit、空旧记录从零开始、双 slot 撕裂返回故障且不采纳旧值、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、torn 故障、generation 排序 |
+| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007/008/009：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂故障 | 产品可观察的丢失窗口、回退和故障路径 |
+| `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
+| `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
 | `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
 
 验证证据（E1 收工）：
@@ -489,3 +527,37 @@ replay 计数、写入次数、重启后的恢复值。
 - 盲区：TLA+ 只覆盖崩溃路径，设备报错后继续运行的路径由 crash 故障注入测试
   覆盖；矩阵第 14 行（journal 读错误截断扫描）和第 16 行（snapshot 整记录撕裂）
   没有直接运行时测试。
+
+验证证据（E2b 收工，stategrid 双 slot snapshot）：
+
+- region 证明：`firmware_sim` 启动 trace
+  `[sim] eeprom-used=44810 snapshot-region=49152 margin=4342`，即 allocator
+  高水位 `0xAF0A`、snapshot 区 `0xC000..0xC177`，余 4,342 B，远低于
+  `BOARD_EEPROM_SIZE` 0xFFFF 和 registry 约定 `0xD800`。启动 guard 在
+  `get_device_used()` 越过 `0xC000` 或旧记录偏移不再是 `0x450D` 时直接
+  fail boot。
+- host ctest 146/146 通过；strict ASan/UBSan 144/144 通过；新增
+  `test_energy_snapshot_adoption` 5 个 Unity case、`test_pulse_store_snapshot`
+  9 个 case（含单次 commit 3 段 188 B 写计数）。
+- stategrid 验收 98 条全过，新增 ACC-STO-007/008/009：
+  - 29 步未 commit 后直接掉电，重启读回 0；30 步跨阈值 commit，重启读回
+    3000，再走 1 步为 3100，无重复计数。
+  - 最新 slot blob 撕裂，重启回退上一代（200→100 的上一代）。
+  - 双 slot 撕裂，读回 0，旧 172 B 记录字节不变（不被采纳）。
+  - ACC-STO-001、ACC-POWER-001、ACC-MET-008 同时断言旧镜像与 snapshot。
+- formal：`./tools/check_formal.sh` 为 `formal: ok`。`Snapshot.tla` 在
+  MaxGen=3 下 TLC 生成 543 states / 160 distinct、无错误；把 slot 选择改成
+  固定 slot 0 后模型报 `Inv is violated`，证明 fallback invariant 有效。
+  `BladeFormal/Snapshot.lean` 编译通过：encode/decode 双射、172 B 字段跨度、
+  checksum 封印/拒绝/篡改检测。
+- GNU 链接实测（`check-firmware-link.py --product
+  meter_electricity_single_phase_cn`，pinned GNU 14.3.rel1，Cortex-M0）：
+  `.text` 202,960 -> 205,288 B（+2,328），`.data` 584 -> 584（0），
+  `.bss` 30,156 -> 30,172（+16）；链接对象 229 -> 234；ELF 335,376 B。
+- 门禁：`check-legacy.sh`、`check-persistence.sh`、`check-layers.sh`、
+  `check_components.py`、`check_component_standard.py`、
+  `check_mutable_globals.py`（基线只改行号）、`check_dead_code.py`、
+  `check_acceptance_matrix.py`、`check_product_component_usage.py`（stategrid
+  部分）、`check_param_tables.py`、`check_ram_budget_counts.py` 全绿。
+- 盲区：IAR 实编译和 HIL 掉电保持时间未验证；EEPROM endurance、最大持续
+  负载和 `EC_SaveDiff` 语义仍是产品输入。

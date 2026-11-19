@@ -28,6 +28,7 @@
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "targets/stategrid_meter/app/metering_energy_adapter.h"
 
 /* Target-only services the composition root still calls directly. */
 void fr_dl645_sec_task(void *instance, void *pipeline);
@@ -70,9 +71,13 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     //先刷新停电时间ram
     ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_cb)),  (uint8_t *)&ctx->time,  sizeof(nd_mbase_powerdown_tm(mbase_cb)));
 
-    Energy_Meter_PowerOFF(instance, pipeline); 
+    Energy_Meter_PowerOFF(instance, pipeline);
+    /* The snapshot is the authoritative energy store; the legacy block write
+     * below stays as the downgrade mirror. The commit must happen while the
+     * supply is still up. */
+    (void)metering_energy_commit(instance);
 
-    nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志  
+    nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志
 
     //获取对应的RAM地址
     get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址

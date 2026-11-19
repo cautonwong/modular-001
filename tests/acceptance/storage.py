@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -50,6 +51,23 @@ FLASH_PUBLIC_BLOCK_OFFSET = FLASH_EVENT2_BLOCK_OFFSET + FLASH_EVENT2_BLOCK_SIZE
 # Field offsets are relative to active_p and match legacy_energy_record.h.
 ENERGY_RECORD_OFFSET = EEPROM_PERSISTENT_BLOCK_OFFSET + 3
 ENERGY_RECORD_SIZE = 172
+
+# Energy snapshot slots: composition-root defaults in
+# targets/stategrid_meter/app/metering_energy_adapter.h and the record format
+# in infra/storage/pulse_snapshot.h. Two 4-byte aligned slots; the region end
+# must stay above the allocator high-water mark and below BOARD_EEPROM_SIZE.
+ENERGY_SNAPSHOT_OFFSET = 0xC000
+ENERGY_SNAPSHOT_MAGIC = 0x4E445053  # "NDPS"
+ENERGY_SNAPSHOT_VERSION = 1
+ENERGY_SNAPSHOT_HEADER_SIZE = 12
+ENERGY_SNAPSHOT_CRC_SIZE = 4
+ENERGY_SNAPSHOT_SLOTS = 2
+ENERGY_SNAPSHOT_RECORD_SIZE = (
+    ENERGY_SNAPSHOT_HEADER_SIZE + ENERGY_RECORD_SIZE + ENERGY_SNAPSHOT_CRC_SIZE
+)
+ENERGY_SNAPSHOT_REGION_END = (
+    ENERGY_SNAPSHOT_OFFSET + ENERGY_SNAPSHOT_SLOTS * ENERGY_SNAPSHOT_RECORD_SIZE
+)
 ENERGY_TARIFF_SLOTS = 13
 ENERGY_ACTIVE_P_OFFSET = 0
 ENERGY_ACTIVE_N_OFFSET = 52
@@ -224,6 +242,67 @@ def energy_record(image: bytes, offset: int = ENERGY_RECORD_OFFSET) -> EnergyRec
         use_energy_checksum_ok=use_energy_checksum
         == checksum16(raw[ENERGY_MONTH_DEC_OFFSET:ENERGY_USE_CHECKSUM_OFFSET]),
     )
+
+
+@dataclass(frozen=True)
+class SnapshotSlot:
+    slot: int
+    generation: int
+    record: EnergyRecord | None
+    valid: bool
+    blank: bool
+
+
+def energy_snapshots(image: bytes) -> tuple[SnapshotSlot, ...]:
+    """Decode both energy snapshot slots; the caller picks the latest valid.
+
+    A slot is blank when its 12-byte header is all 0xFF. The CRC is standard
+    reflected CRC-32 over header + blob, which is what infra/storage/crc32.h
+    implements.
+    """
+    slots = []
+    for slot in range(ENERGY_SNAPSHOT_SLOTS):
+        offset = ENERGY_SNAPSHOT_OFFSET + slot * ENERGY_SNAPSHOT_RECORD_SIZE
+        header = _slice(image, offset, ENERGY_SNAPSHOT_HEADER_SIZE)
+        magic, version, blob_bytes, generation = struct.unpack("<IHHI", header)
+        blank = header == b"\xff" * ENERGY_SNAPSHOT_HEADER_SIZE
+        record = None
+        valid = False
+        if not blank and blob_bytes == ENERGY_RECORD_SIZE:
+            blob_end = offset + ENERGY_SNAPSHOT_HEADER_SIZE + blob_bytes
+            crc = struct.unpack(
+                "<I", _slice(image, blob_end, ENERGY_SNAPSHOT_CRC_SIZE)
+            )[0]
+            computed = zlib.crc32(
+                _slice(image, offset, ENERGY_SNAPSHOT_HEADER_SIZE + blob_bytes)
+            ) & 0xFFFFFFFF
+            valid = (
+                magic == ENERGY_SNAPSHOT_MAGIC
+                and version == ENERGY_SNAPSHOT_VERSION
+                and crc == computed
+            )
+            if valid:
+                record = energy_record(
+                    image, offset + ENERGY_SNAPSHOT_HEADER_SIZE
+                )
+        slots.append(
+            SnapshotSlot(
+                slot=slot,
+                generation=generation,
+                record=record,
+                valid=valid,
+                blank=blank,
+            )
+        )
+    return tuple(slots)
+
+
+def latest_energy_snapshot(image: bytes) -> SnapshotSlot | None:
+    """Highest generation valid slot, or None when the store has no base."""
+    valid = [slot for slot in energy_snapshots(image) if slot.valid]
+    if not valid:
+        return None
+    return max(valid, key=lambda slot: slot.generation)
 
 
 @dataclass(frozen=True)

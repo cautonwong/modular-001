@@ -2793,6 +2793,21 @@
         <name>$PROJ_DIR$\..\persistence\legacy_tariff_parser.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\persistence\legacy_energy_codec.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\persistence\legacy_energy_store.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\infra\drivers\storage\block\block_ops.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\infra\storage\pulse_snapshot.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\..\..\infra\storage\pulse_store.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\..\..\infra\memory\arena.c</name>
     </file>
     <file>

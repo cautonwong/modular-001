@@ -7,13 +7,32 @@
 struct mbase_control_block_t;
 
 /*
+ * Product defaults for the energy snapshot. The region was measured free at
+ * boot (allocator high water 0xAF0A) and is above it; the boot guard in the
+ * composition root fails when a future block crosses 0xC000. Two 4-byte
+ * aligned slots of 172-byte blob + 12-byte header + CRC follow from the
+ * offset. A product that has a different EEPROM budget overrides these in its
+ * composition root, not in the persisted layout.
+ */
+#define STG_ENERGY_SNAPSHOT_OFFSET 0xC000u
+#define STG_ENERGY_SNAPSHOT_BLOB_BYTES 172u
+#define STG_ENERGY_LEGACY_BLOCK_OFFSET 0x450Au
+#define STG_ENERGY_LEGACY_RECORD_OFFSET (STG_ENERGY_LEGACY_BLOCK_OFFSET + 3u)
+
+/*
  * Target-side constructors for the opaque ledger. They let legacy callers
  * keep their existing instance or meter-base handle while the port itself
- * exposes only nd_energy_ledger_t.
+ * exposes only nd_energy_ledger_t. The store is bound once by the composition
+ * root through the instance; from_mbase keeps that binding for read-only
+ * callers.
  */
 nd_energy_ledger_t *metering_energy_ledger_from_instance(
     stategrid_context_t *instance);
 nd_energy_ledger_t *metering_energy_ledger_from_mbase(
     struct mbase_control_block_t *mbase_cb);
+
+/* Commit the book before a power-off save. Returns 0 when durable or when no
+ * store is bound; -1 on a storage fault. */
+int metering_energy_commit(stategrid_context_t *instance);
 
 #endif

@@ -201,6 +201,9 @@ def energy_save_threshold(ctx):
     record = storage.energy_record(saved.eeprom, 198)
     assert record.forward[0].integer == 30, record.forward[0]
     assert record.energy_checksum_ok, record
+    snapshot = storage.latest_energy_snapshot(saved.eeprom)
+    assert snapshot is not None, "the save threshold must commit a snapshot"
+    assert snapshot.record.forward[0].integer == 30, snapshot.record.forward[0]
 
     early = ctx.run(cycles=40, scenario=_threshold_scenario(29), seed_eeprom=image)
     assert early.exit_code == 0, f"firmware_sim exited {early.exit_code}"
@@ -208,6 +211,9 @@ def energy_save_threshold(ctx):
     record = storage.energy_record(early.eeprom, 198)
     assert record.forward[0].integer == 0, record.forward[0]
     assert record.energy_checksum_ok, record
+    snapshot = storage.latest_energy_snapshot(early.eeprom)
+    assert snapshot is not None, "the clear still commits a generation"
+    assert snapshot.record.forward[0].integer == 0, snapshot.record.forward[0]
 
 
 def _set(piid: int, oad: int, data: bytes) -> bytes:

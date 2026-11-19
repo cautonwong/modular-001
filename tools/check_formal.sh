@@ -80,12 +80,16 @@ if need java && [ -n "$TLA_JAR" ]; then
     java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
         -config "$ROOT/formal/tla/ProfileGet.cfg" \
         "$ROOT/formal/tla/ProfileGet.tla" || FAILED=1
+    echo "== tla+: energy snapshot dual slot =="
+    java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
+        -config "$ROOT/formal/tla/Snapshot.cfg" \
+        "$ROOT/formal/tla/Snapshot.tla" || FAILED=1
 else
     [ -n "$TLA_JAR" ] || echo "formal: missing TLA+ tools (TLA2TOOLS, formal/tla/tla2tools.jar or /tmp/tla2tools.jar)"
     MISSING=1
 fi
 
-echo "== lean: FIFO, pulse and profile arithmetic =="
+echo "== lean: FIFO, pulse, profile and energy snapshot arithmetic =="
 if need lean && need lake; then
     (cd "$ROOT/formal/lean" && lake build) || FAILED=1
 fi

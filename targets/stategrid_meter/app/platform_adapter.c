@@ -28,8 +28,10 @@ static void platform_event_output_set(void *ctx, bool enable)
 
 static bool platform_device_error(void *ctx)
 {
-    (void)ctx;
-    return (DEVICE_ERR & (1u << 1)) != 0;
+    stategrid_context_t *instance = ctx;
+
+    return (DEVICE_ERR & (1u << 1)) != 0
+        || (instance != NULL && instance->energy_storage_fault != 0);
 }
 
 void stategrid_platform_bind(stategrid_context_t *instance)

@@ -56,6 +56,7 @@ void nd_sim_after_run(stategrid_context_t *instance);
 void nd_sim_filter(const char *pipeline, uint8_t filter_id, int ret);
 void nd_sim_event(uint8_t from, uint8_t to, uint8_t ctrl, uint16_t len);
 void nd_sim_stage(const char *name);
+void nd_sim_storage_layout(uint32_t used, uint32_t region);
 void nd_sim_system_reset(void);
 
 void sim_trace_open(void);
