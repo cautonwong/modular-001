@@ -287,7 +287,12 @@ marker，时间线被破坏。`test_pulse_store_marker.c` 在每次重启后检�
 ## 6. 崩溃矩阵
 
 记真实物理脉冲数为 `N`，恢复计数为 `R`。"丢失"按已接受脉冲计。所有行的
-double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一个 bit"保证。
+double count 都是 0；`R <= attempted` 由 bit 前缀和"每个物理脉冲最多一个 bit"
+保证，`R <= N` 随之成立。TLA+ 模型（`formal/tla/EnergyPulse.tla`）确认了更强的
+口径：没有返回 `OK` 的在途脉冲也可能被恢复计数，所以无重复计数的正确表述是
+`recovered <= attempted`，不是 `recovered <= accepted`；`accepted - recovered <=
+granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累计的 accepted
+缺口无界。
 
 | # | 崩溃点 | 介质状态 | 恢复规则 | 最多丢失 |
 | --- | --- | --- | --- | --- |
@@ -439,6 +444,7 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_wear.c` | 计数 block 跑 1,000,000 脉冲：16 次 commit、64 个扇区 erase、1,000,096 次 program | 第 7 节的磨损数字（erase 由 wrap 主导，base 与 marker 的额外写可数） |
 | `tests/unit/test_pulse_store_marker.c` | 重启后 slot 0 字节不变、同费率不写 marker、每个 marker slot 后重启仍正确 | synthesis must-fix：`restore` 恢复 `marker_count` 和当前 tariff |
 | `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
+| `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
 
 验证证据（E1 收工）：
@@ -466,3 +472,19 @@ replay 计数、写入次数、重启后的恢复值。
 - `check_idis_twins.py`、`check-arm.sh`、`check_idis_firmware.py`、
   `check_layers.py`、`check_components.py`、`check_component_standard.py`、
   `check_mutable_globals.py`、`check_domain_contracts.py` 全绿。
+
+验证证据（F1 收工）：
+
+- `./tools/check_formal.sh` 为 `FORMAL_EXIT:0`、`formal: ok`：
+  `formal/cbmc/pulse_headers.c` 直接编译 `pulse_store.c`，
+  `--nondet-static --unwind 16` 下 1,714 checks、0 failed；
+  `EnergyPulse.tla` 在 cfg 界内 TLC 生成 13,948,710 states、1,764,080 distinct、
+  depth 29、无错误；`Pulse.lean` 与 `Fifo.lean` 的 `lake build` 成功并实际产出
+  `.olean`。
+- host ctest 139/139；strict ASan/UBSan 下 6 个 pulse 测试文件全过。
+- 修复了一个验证基础设施 bug：`formal/lean/lakefile.lean` 的 `lean_lib` 没有
+  globs，`lake build` 实际不编译任何模块，Lean 门禁此前是空的；现用
+  `@[default_target]` + `.submodules` 注册，`Fifo.lean` 的证明同步修正。
+- 盲区：TLA+ 只覆盖崩溃路径，设备报错后继续运行的路径由 crash 故障注入测试
+  覆盖；矩阵第 14 行（journal 读错误截断扫描）和第 16 行（snapshot 整记录撕裂）
+  没有直接运行时测试。

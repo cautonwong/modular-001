@@ -38,9 +38,10 @@
 - stategrid 的验收矩阵和 `tools/check_acceptance_matrix.py`。
 - IDIS 两个 target 的 Python 验收用例和 `tests/acceptance/runner.py`。
 
-形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码和定长跳过的边界，
-`formal/tla` 检查 block transfer 状态机，`formal/lean` 证明 FIFO 容量算术。
-本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Java/TLA+
+形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码、定长跳过和能量脉冲
+header 解析的边界，`formal/tla` 检查 block transfer 状态机和脉冲 journal 的崩溃
+协议，`formal/lean` 证明 FIFO 容量和脉冲 lane 的整数算术。本地缺工具时
+`tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Java/TLA+
 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
 
 每个产品 target 必须有一个 `tests/acceptance` 验收入口。入口里的 case 数按矩阵，
