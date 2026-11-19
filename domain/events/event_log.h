@@ -18,11 +18,16 @@ void nd_event_log_init(nd_event_log_t *log);
 int nd_event_log_append(nd_event_log_t *log,
                         const nd_event_record_t *record);
 uint16_t nd_event_log_count(const nd_event_log_t *log);
+uint16_t nd_event_log_head(const nd_event_log_t *log);
 const nd_event_record_t *nd_event_log_at(const nd_event_log_t *log,
                                          uint16_t index);
 const nd_event_record_t *nd_event_log_latest(const nd_event_log_t *log);
 uint32_t nd_event_log_counter(const nd_event_log_t *log,
                               nd_event_kind_t kind);
 int nd_event_log_reset(nd_event_log_t *log);
+/* Copies the full physical entry array; count and head travel separately. */
+void nd_event_log_export(const nd_event_log_t *log, nd_event_record_t *entries);
+int nd_event_log_import(nd_event_log_t *log, const nd_event_record_t *entries,
+                        uint16_t count, uint16_t head);
 
 #endif

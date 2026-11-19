@@ -153,6 +153,45 @@ static void test_event_state_persists_log_and_status(void)
 }
 
 
+static void test_event_save_matches_persisted_record(void)
+{
+    static uint8_t memory[1024];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_idis_objects_t objects = {0};
+    nd_idis_event_init(&objects.event, nd_idis_event_rules,
+                       nd_idis_event_rule_count);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 7));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 26));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_event_save(&objects.event,
+                                                nd_byte_store_port(&store), 0));
+
+    nd_idis_event_record_t expected;
+    memset(&expected, 0, sizeof(expected));
+    expected.magic = ND_IDIS_EVENT_MAGIC;
+    expected.latest_event_code = objects.event.latest_event_code;
+    expected.profile_status = objects.event.profile_status;
+    expected.log_count = (uint8_t)objects.event.log.count;
+    expected.log_head = (uint8_t)objects.event.log.head;
+    memcpy(expected.log, objects.event.log.entries, sizeof(expected.log));
+    memcpy(expected.log_codes, objects.event.log_codes,
+           sizeof(expected.log_codes));
+    memcpy(expected.counters, objects.event.counters,
+           sizeof(expected.counters));
+    memcpy(expected.registers, objects.event.alarm.registers,
+           sizeof(expected.registers));
+    memcpy(expected.filters, objects.event.alarm.filters,
+           sizeof(expected.filters));
+    memcpy(expected.descriptors, objects.event.descriptors,
+           sizeof(expected.descriptors));
+    expected.error_register = objects.event.error_register;
+
+    TEST_ASSERT_EQUAL_UINT32(500u, (uint32_t)sizeof(expected));
+    TEST_ASSERT_EQUAL_MEMORY(&expected, memory, sizeof(expected));
+}
+
+
 static void test_event_raise_ex_keeps_business_fields(void)
 {
     nd_idis_objects_t objects = {0};
@@ -304,6 +343,7 @@ int main(void)
     RUN_TEST(test_event_log_uses_profile_store);
     RUN_TEST(test_event_raise_updates_object_alarm_and_counter);
     RUN_TEST(test_event_state_persists_log_and_status);
+    RUN_TEST(test_event_save_matches_persisted_record);
     RUN_TEST(test_event_raise_ex_keeps_business_fields);
     RUN_TEST(test_event_data_objects);
     RUN_TEST(test_communication_events_26_to_29);

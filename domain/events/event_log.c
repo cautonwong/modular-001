@@ -29,6 +29,11 @@ uint16_t nd_event_log_count(const nd_event_log_t *log)
     return log == NULL ? 0 : log->count;
 }
 
+uint16_t nd_event_log_head(const nd_event_log_t *log)
+{
+    return log == NULL ? 0 : log->head;
+}
+
 const nd_event_record_t *nd_event_log_at(const nd_event_log_t *log,
                                          uint16_t index)
 {
@@ -63,5 +68,25 @@ int nd_event_log_reset(nd_event_log_t *log)
         return -1;
     }
     memset(log, 0, sizeof(*log));
+    return 0;
+}
+
+void nd_event_log_export(const nd_event_log_t *log, nd_event_record_t *entries)
+{
+    if (log == NULL || entries == NULL) {
+        return;
+    }
+    memcpy(entries, log->entries, sizeof(log->entries));
+}
+
+int nd_event_log_import(nd_event_log_t *log, const nd_event_record_t *entries,
+                        uint16_t count, uint16_t head)
+{
+    if (log == NULL || entries == NULL) {
+        return -1;
+    }
+    log->count = count <= ND_EVENT_LOG_MAX ? count : ND_EVENT_LOG_MAX;
+    log->head = head < ND_EVENT_LOG_MAX ? head : 0;
+    memcpy(log->entries, entries, sizeof(log->entries));
     return 0;
 }
