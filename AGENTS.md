@@ -35,7 +35,7 @@
 
 没有证据不算完成。验证覆盖用户视角。本项目用验收矩阵当 feature map：
 
-- stategrid 的 122 行矩阵和 `tools/check_acceptance_matrix.py`。
+- stategrid 的验收矩阵和 `tools/check_acceptance_matrix.py`。
 - IDIS 两个 target 的 Python 验收用例和 `tests/acceptance/runner.py`。
 
 形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码和定长跳过的边界，
