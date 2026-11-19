@@ -449,6 +449,16 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   CRC），旧固件不能读这些 slot；旧 172 字节记录仍保留在 0x450A+3，作为降级
   镜像和首次迁移来源。没有已部署的旧 snapshot 数据，因为 stategrid 之前只有
   设计没有绑定。
+- stategrid 首次迁移镜像旧固件的 `Check_EC_recover`：仅当 EEPROM 的
+  `ec_save_success == 0x5AA5` 时，0x450A+3 的掉电记录（EC1）才是权威来源；
+  标志已清说明它在上一次启动被消费过，此时优先 parameter_1 的 EC2 双备份
+  （energy 160 B + month 12 B，各带项校验和），EC2 无效再回退 EC1。两个来源
+  都空白或损坏才从零开始。标志或 EC1 读失败按存储故障返回 -1，恢复在后续
+  调用重试；恢复成功前拒绝 commit，绝不把零 book 当作新 generation 落盘。
+- 非脉冲变更（全清零、月度清零、设置总电量）走 book 聚合，落盘成功才对外
+  返回成功；commit 失败返回 -1 并置存储故障位。月度清零只清 book 的
+  `month`，再 `sync_legacy_view` 并 commit；直接改 mbase 字段会被下一次
+  pulse 的 export 覆盖。
 - IDIS 的 `nd_pulse_snapshot` 用法（IDIS 测试里）在空白区域返回 `EMPTY`，
   在外来/撕裂记录上返回 `ERROR`。`nd_idis_energy_adopt` 对 `EMPTY` 或
   `ERROR` 做一次显式迁移，写并校验 generation 1；普通 load 不会在 `ERROR`
@@ -492,12 +502,13 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
-| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 采纳旧 172 B 记录一次并 commit、空旧记录从零开始、双 slot 撕裂返回故障且不采纳旧值、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、torn 故障、generation 排序 |
+| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂返回故障且不采纳旧值、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、torn 故障、generation 排序 |
+| `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,clear_fault,month_clear}.c` | 首次恢复读失败后重试且不提交零 book；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值 | 适配器的恢复/持久化契约 |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 次无脉冲的 300 s 保存 0 次 erase；1 个脉冲 commit 一次后继续保存不再 erase；清零后下一次保存再 commit | commit 由 book 变化驱动；无变化不 erase |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
 | `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
 | `targets/idis_ip_meter/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
-| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007/008/009：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂故障 | 产品可观察的丢失窗口、回退和故障路径 |
+| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..011：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂故障、EC2 迁移来源、结算日月度清零跨秒/重启 | 产品可观察的丢失窗口、回退、迁移来源和清零路径 |
 | `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
 | `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
 | `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |

@@ -31,7 +31,7 @@ static bool platform_device_error(void *ctx)
     stategrid_context_t *instance = ctx;
 
     return (DEVICE_ERR & (1u << 1)) != 0
-        || (instance != NULL && instance->energy_storage_fault != 0);
+        || (instance != NULL && instance->storage_fault != 0);
 }
 
 void stategrid_platform_bind(stategrid_context_t *instance)

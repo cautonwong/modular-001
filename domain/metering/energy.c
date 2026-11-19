@@ -218,6 +218,11 @@ void nd_energy_clear(nd_energy_book_t *book)
     memset(&book->month, 0, sizeof(book->month));
 }
 
+void nd_energy_clear_month(nd_energy_book_t *book)
+{
+    memset(&book->month, 0, sizeof(book->month));
+}
+
 void nd_energy_set_total(nd_energy_book_t *book, nd_energy_direction_t direction,
                          uint32_t integer)
 {

@@ -133,12 +133,20 @@ int Demand_Save_data(stategrid_context_t *instance)
     uint32_t addr = 0;
     uint32_t res = 0;
 
-    nd_demand_adapter_save(ctx->demand, nd_mbase_persistent_blank_space(ctx->mbase),
-                           nd_mbase_size_persistent_blank_space());
+    if (nd_demand_adapter_save(ctx->demand, nd_mbase_persistent_blank_space(ctx->mbase),
+                               nd_mbase_size_persistent_blank_space()) != 0)
+    {
+        ctx->storage_fault = 1;
+        return 0;
+    }
     get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent, &addr);
     res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
-    nd_set_block(instance, res, (uint8_t *)addr, mbase_block_persistent_size);
-    return true;
+    if (nd_set_block(instance, res, (uint8_t *)addr, mbase_block_persistent_size) < 0)
+    {
+        ctx->storage_fault = 1;
+        return 0;
+    }
+    return 1;
 }
 
 

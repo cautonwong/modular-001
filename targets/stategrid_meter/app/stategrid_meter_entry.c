@@ -27,6 +27,7 @@
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "targets/stategrid_meter/persistence/legacy_energy_layout.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/app/iar_linker_symbols.h"
@@ -751,6 +752,14 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         }
         ctx->energy_store = nd_pulse_snapshot_port(&ctx->energy_store_storage);
         ctx->legacy_energy_offset = persistent_addr + 3u;
+        ctx->legacy_energy_flag_offset =
+            persistent_addr + legacy_energy_ec_offset();
+        ctx->legacy_energy_ec2_energy_index =
+            ((uint32_t)RES_DEV_EEPROM << 24)
+            + ((uint32_t)mbase_block_parameter_1 << 16) + Energy_block;
+        ctx->legacy_energy_ec2_month_index =
+            ((uint32_t)RES_DEV_EEPROM << 24)
+            + ((uint32_t)mbase_block_parameter_1 << 16) + UseEnergy_block;
         /* Bind the singleton ledger once, before any read path can build a
          * handle from mbase alone and miss the store. */
         (void)metering_energy_ledger_from_instance(ctx);

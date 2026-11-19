@@ -1,6 +1,7 @@
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
+#include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "domain/common/store.h"
@@ -29,7 +30,12 @@ struct nd_energy_ledger
     stategrid_context_t *instance;
     nd_pulse_store_t *store;
     const nd_store_t *legacy_store;
+    nd_store_t parameter_store;
     uint32_t legacy_offset;
+    uint32_t legacy_flag_offset;
+    uint32_t ec2_energy_index;
+    uint32_t ec2_month_index;
+    uint8_t restore_pending;
 };
 
 static struct nd_energy_ledger ledger;
@@ -39,6 +45,14 @@ static int legacy_read(void *ctx, uint32_t offset, uint8_t *buffer,
 {
     return nd_storage_read((uint8_t)(uintptr_t)ctx, offset, buffer,
                            (uint16_t)length);
+}
+
+/* The parameter manager serves each EC2 item by its composite resource index,
+ * which the ledger carries in the offset so the store contract stays generic. */
+static int parameter_read(void *ctx, uint32_t index, uint8_t *buffer,
+                          size_t length)
+{
+    return nd_get_index(ctx, index, buffer, (uint16_t)length) < 0 ? -1 : 0;
 }
 
 static const nd_store_t legacy_store = {
@@ -59,6 +73,11 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
         ledger.instance = instance;
         ledger.store = instance->energy_store;
         ledger.legacy_offset = instance->legacy_energy_offset;
+        ledger.legacy_flag_offset = instance->legacy_energy_flag_offset;
+        ledger.ec2_energy_index = instance->legacy_energy_ec2_energy_index;
+        ledger.ec2_month_index = instance->legacy_energy_ec2_month_index;
+        ledger.parameter_store.ctx = instance;
+        ledger.parameter_store.read = parameter_read;
     }
     ledger.legacy_store = &legacy_store;
     return &ledger;
@@ -74,14 +93,14 @@ nd_energy_ledger_t *metering_energy_ledger_from_mbase(
 static void note_fault(nd_energy_ledger_t *handle)
 {
     if (handle->instance != NULL) {
-        handle->instance->energy_storage_fault = 1;
+        handle->instance->storage_fault = 1;
     }
 }
 
 static void note_recovered(nd_energy_ledger_t *handle)
 {
     if (handle->instance != NULL) {
-        handle->instance->energy_storage_fault = 0;
+        handle->instance->storage_fault = 0;
     }
 }
 
@@ -144,6 +163,24 @@ static void sync_legacy_view(metering_state_t *state,
                     (uint16_t)legacy_energy_use_checksum_span());
 }
 
+static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)
+{
+    legacy_energy_sources_t sources;
+
+    if (handle->store == NULL) {
+        import_arrays(state, handle->mbase_cb);
+        return 0;
+    }
+    sources.eeprom = handle->legacy_store;
+    sources.poweroff_offset = handle->legacy_offset;
+    sources.flag_offset = handle->legacy_flag_offset;
+    sources.backup =
+        handle->instance != NULL ? &handle->parameter_store : NULL;
+    sources.backup_energy = handle->ec2_energy_index;
+    sources.backup_month = handle->ec2_month_index;
+    return legacy_energy_restore(handle->store, &sources, state);
+}
+
 static metering_state_t *energy_state(nd_energy_ledger_t *handle)
 {
     struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
@@ -162,20 +199,19 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
         if (energy == NULL) {
             return NULL;
         }
-        if (handle->store != NULL) {
-            if (legacy_energy_restore(handle->store, handle->legacy_store,
-                                      handle->legacy_offset, energy) != 0) {
-                /* The book stays at zero; stale legacy bytes are not
-                 * imported. The next commit heals the store once the device
-                 * reports a base again. */
-                note_fault(handle);
-            } else {
-                sync_legacy_view(energy, mbase_cb);
-                note_recovered(handle);
-            }
-        } else {
-            import_arrays(energy, mbase_cb);
-        }
+    } else if (!handle->restore_pending) {
+        return energy;
+    }
+
+    /* A failed base read leaves the book at zero; retry on every later call
+     * so a transient EEPROM error cannot pin the meter at zero. */
+    if (restore_book(handle, energy) != 0) {
+        handle->restore_pending = 1;
+        note_fault(handle);
+    } else {
+        sync_legacy_view(energy, mbase_cb);
+        handle->restore_pending = 0;
+        note_recovered(handle);
     }
     return energy;
 }
@@ -184,6 +220,11 @@ static int persist(nd_energy_ledger_t *handle, metering_state_t *state)
 {
     if (handle->store == NULL) {
         return 0;
+    }
+    if (handle->restore_pending) {
+        /* Never commit a book whose base was not loaded: it would replace the
+         * real total with a newer zero generation. */
+        return -1;
     }
     if (legacy_energy_persist(handle->store, state) != 0) {
         return -1;
@@ -224,50 +265,78 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
     return update;
 }
 
-void metering_energy_clear(nd_energy_ledger_t *ledger_handle)
+int metering_energy_clear(nd_energy_ledger_t *ledger_handle)
 {
     struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
         ? NULL : ledger_handle->mbase_cb;
     metering_state_t *state;
 
     if (mbase_cb == NULL) {
-        return;
+        return -1;
     }
     state = energy_state(ledger_handle);
 
     if (state == NULL) {
-        return;
+        return -1;
     }
     configure(state, mbase_cb);
     metering_clear(state);
     sync_legacy_view(state, mbase_cb);
     if (persist(ledger_handle, state) != 0) {
         note_fault(ledger_handle);
+        return -1;
     }
+    return 0;
 }
 
-void metering_energy_set_total(nd_energy_ledger_t *ledger_handle,
-                               nd_energy_direction_t direction,
-                               uint32_t integer)
+int metering_energy_clear_month(nd_energy_ledger_t *ledger_handle)
 {
     struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
         ? NULL : ledger_handle->mbase_cb;
     metering_state_t *state;
 
     if (mbase_cb == NULL) {
-        return;
+        return -1;
     }
     state = energy_state(ledger_handle);
 
     if (state == NULL) {
-        return;
+        return -1;
+    }
+    configure(state, mbase_cb);
+    metering_clear_month(state);
+    sync_legacy_view(state, mbase_cb);
+    if (persist(ledger_handle, state) != 0) {
+        note_fault(ledger_handle);
+        return -1;
+    }
+    return 0;
+}
+
+int metering_energy_set_total(nd_energy_ledger_t *ledger_handle,
+                              nd_energy_direction_t direction,
+                              uint32_t integer)
+{
+    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
+        ? NULL : ledger_handle->mbase_cb;
+    metering_state_t *state;
+
+    if (mbase_cb == NULL) {
+        return -1;
+    }
+    state = energy_state(ledger_handle);
+
+    if (state == NULL) {
+        return -1;
     }
     configure(state, mbase_cb);
     metering_set_total(state, direction, integer);
     sync_legacy_view(state, mbase_cb);
     if (persist(ledger_handle, state) != 0) {
         note_fault(ledger_handle);
+        return -1;
     }
+    return 0;
 }
 
 int64_t metering_energy_read(nd_energy_ledger_t *ledger_handle,

@@ -83,7 +83,7 @@ static FILE *backlight_log_file;
 static FILE *lcd_log_file;
 
 extern void Energy_Pluse_Add(void);
-extern void Energy_clr(stategrid_context_t *instance);
+extern int Energy_clr(stategrid_context_t *instance);
 extern int meter_clr(void *instance);
 
 static int scenario_error(const char *path, unsigned line, const char *message)

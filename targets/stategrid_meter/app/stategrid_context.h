@@ -39,12 +39,16 @@ typedef struct stategrid_context_t
     struct nd_demand_adapter *demand;
     /* Energy snapshot: the block adapter and the store storage live in the
      * instance, not in file-scope globals. legacy_energy_offset is the
-     * measured 172-byte legacy record used once on an empty store. */
+     * measured 172-byte power-off record; the flag and EC2 indices are the
+     * other sources the first-boot adoption mirrors from Check_EC_recover. */
     nd_eeprom_block_t energy_block;
     nd_pulse_snapshot_storage_t energy_store_storage;
     nd_pulse_store_t *energy_store;
     uint32_t legacy_energy_offset;
-    uint8_t energy_storage_fault;
+    uint32_t legacy_energy_flag_offset;
+    uint32_t legacy_energy_ec2_energy_index;
+    uint32_t legacy_energy_ec2_month_index;
+    uint8_t storage_fault;
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;
     struct fifo_t *records;

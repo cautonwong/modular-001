@@ -52,15 +52,110 @@ static void legacy_energy_replay(void *ctx, uint8_t lane, uint32_t count)
                         nd_energy_pulse_lane_tariff(lane), count);
 }
 
-int legacy_energy_restore(nd_pulse_store_t *store, const nd_store_t *legacy,
-                          uint32_t legacy_offset, metering_state_t *state)
+/* The old firmware set this word before writing the power-off record and
+ * cleared it after the next boot consumed it. */
+#define LEGACY_POWEROFF_FLAG 0x5AA5u
+
+static int read_poweroff_record(const legacy_energy_sources_t *sources,
+                                legacy_energy_record_t *record)
+{
+    return nd_store_read(sources->eeprom, sources->poweroff_offset,
+                         (uint8_t *)record, sizeof(*record));
+}
+
+/* EC2 stores the energy item through Energy_chksum and the month item from
+ * MonthEnegery_dec; together they cover the same 172 bytes as EC1. */
+static int read_backup_record(const legacy_energy_sources_t *sources,
+                              legacy_energy_record_t *record)
+{
+    size_t energy_bytes =
+        offsetof(legacy_energy_record_t, month_energy_dec);
+
+    if (nd_store_read(sources->backup, sources->backup_energy,
+                      (uint8_t *)record, energy_bytes) != 0) {
+        return -1;
+    }
+    return nd_store_read(sources->backup, sources->backup_month,
+                         (uint8_t *)record + energy_bytes,
+                         sizeof(*record) - energy_bytes);
+}
+
+/* Import a sealed record; 0 means it was blank or corrupt and nothing changed. */
+static int use_legacy_record(const legacy_energy_record_t *record,
+                             metering_state_t *state)
+{
+    nd_metering_snapshot_t snapshot;
+
+    if (!legacy_energy_valid(record)) {
+        return 0;
+    }
+    legacy_energy_decode(record, &snapshot);
+    metering_import(state, &snapshot);
+    return 1;
+}
+
+/* Mirror Check_EC_recover: the power-off record is authoritative only while
+ * the flag is set; once a boot consumed it, EC2 is the newer backup. */
+static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
+                               metering_state_t *state)
+{
+    legacy_energy_record_t poweroff;
+    legacy_energy_record_t backup;
+    nd_metering_snapshot_t snapshot;
+    uint16_t flag = 0;
+    int poweroff_read;
+    int backup_read = -1;
+
+    if (nd_store_read(sources->eeprom, sources->flag_offset,
+                      (uint8_t *)&flag, sizeof(flag)) != 0) {
+        /* Without the flag the source order is unknown; adopting zero could
+         * regress the total, so surface the fault and retry later. */
+        return -1;
+    }
+    poweroff_read = read_poweroff_record(sources, &poweroff);
+    if (sources->backup != NULL) {
+        /* The parameter manager reports a bad item checksum the same way as a
+         * bus error, so an unreadable EC2 means "no valid backup". */
+        backup_read = read_backup_record(sources, &backup);
+    }
+
+    if (flag == LEGACY_POWEROFF_FLAG) {
+        if (poweroff_read == 0 && use_legacy_record(&poweroff, state)) {
+            return 0;
+        }
+        if (backup_read == 0 && use_legacy_record(&backup, state)) {
+            return 0;
+        }
+    } else {
+        if (backup_read == 0 && use_legacy_record(&backup, state)) {
+            return 0;
+        }
+        if (poweroff_read == 0 && use_legacy_record(&poweroff, state)) {
+            return 0;
+        }
+    }
+
+    /* Blank or corrupt sources carry no trusted energy; start at zero like
+     * the old boot path. An unreadable power-off record with no valid source
+     * at all is a bus fault, not a zero meter. */
+    if (poweroff_read != 0) {
+        return -1;
+    }
+    memset(&snapshot, 0, sizeof(snapshot));
+    metering_import(state, &snapshot);
+    return 0;
+}
+
+int legacy_energy_restore(nd_pulse_store_t *store,
+                          const legacy_energy_sources_t *sources,
+                          metering_state_t *state)
 {
     legacy_energy_record_t record;
     nd_metering_snapshot_t snapshot;
     nd_pulse_status_t status;
     size_t length = 0;
 
-    if (store == NULL || legacy == NULL || state == NULL) {
+    if (store == NULL || sources == NULL || state == NULL) {
         return -1;
     }
     status = nd_pulse_store_base(store, (uint8_t *)&record, sizeof(record),
@@ -72,19 +167,10 @@ int legacy_energy_restore(nd_pulse_store_t *store, const nd_store_t *legacy,
         legacy_energy_decode(&record, &snapshot);
         metering_import(state, &snapshot);
     } else if (status == ND_PULSE_EMPTY) {
-        /* First boot after the upgrade: adopt the legacy record once. A
-         * blank or corrupt legacy record carries no trusted energy, so the
-         * book starts at zero instead of importing 0xFF words. */
-        if (nd_store_read(legacy, legacy_offset, (uint8_t *)&record,
-                          sizeof(record)) != 0) {
+        /* First boot after the upgrade: adopt the legacy sources once. */
+        if (adopt_legacy_energy(sources, state) != 0) {
             return -1;
         }
-        if (legacy_energy_valid(&record)) {
-            legacy_energy_decode(&record, &snapshot);
-        } else {
-            memset(&snapshot, 0, sizeof(snapshot));
-        }
-        metering_import(state, &snapshot);
         if (legacy_energy_persist(store, state) != 0) {
             return -1;
         }
