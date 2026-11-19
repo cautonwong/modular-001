@@ -192,14 +192,19 @@ static int energy_pulse_store_init(void)
     return nd_pulse_store_init(&composition.energy_pulse_storage, &config);
 }
 
-static void load_persisted(void)
+static int load_persisted(void)
 {
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_load(&objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_load(&objects.energy,
-                              nd_pulse_store_port(&composition.energy_pulse_storage),
-                              eeprom, EEPROM_ENERGY);
+    /* A present journal that cannot load the book would keep running on the
+     * zero book and silently drop the billing register; fail the boot. */
+    if (nd_idis_energy_load(
+            &objects.energy,
+            nd_pulse_store_port(&composition.energy_pulse_storage), eeprom,
+            EEPROM_ENERGY) != 0) {
+        return -1;
+    }
     (void)nd_ic_demand_load(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_load(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_load(&objects.disconnect, eeprom,
@@ -237,6 +242,7 @@ static void load_persisted(void)
     }
     (void)nd_idis_event_load(&objects.event, eeprom, EEPROM_EVENT);
     mcu_clear_watchdog();
+    return 0;
 }
 
 static void save_persisted(void)
@@ -278,6 +284,18 @@ static void save_persisted(void)
     mcu_clear_watchdog();
 }
 
+static int save_energy_book(void *ctx)
+{
+    (void)ctx;
+    mcu_clear_watchdog();
+    int result = nd_idis_energy_save(
+        &objects.energy,
+        nd_pulse_store_port(&composition.energy_pulse_storage),
+        board_store_port(), EEPROM_ENERGY);
+    mcu_clear_watchdog();
+    return result;
+}
+
 static void set_product_identity(void)
 {
     static const uint8_t ldn[] = "HXE1040000000001";
@@ -295,7 +313,7 @@ static void set_product_identity(void)
            sizeof(server_title));
 }
 
-static void init_objects(void)
+static int init_objects(void)
 {
     memset(&objects, 0, sizeof(objects));
 
@@ -383,6 +401,7 @@ static void init_objects(void)
 
     objects.reg.clock = &objects.clock;
     objects.reg.energy = &objects.energy;
+    objects.reg.save_energy = save_energy_book;
     objects.reg.measurement = &composition.measurement;
 #ifndef IDIS_PHASES
 #define IDIS_PHASES 1
@@ -417,8 +436,9 @@ static void init_objects(void)
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
-    (void)energy_pulse_store_init();
-    load_persisted();
+    if (energy_pulse_store_init() != 0 || load_persisted() != 0) {
+        return -1;
+    }
     nd_idis_single_action_apply_defaults(&objects.single_action);
     nd_dlms_datetime_t boot_clock;
     if (clock_read(NULL, &boot_clock) != 0
@@ -430,6 +450,7 @@ static void init_objects(void)
     if (!profiles_ok) {
         (void)nd_idis_event_raise(&objects.event, 12);
     }
+    return 0;
 }
 
 static void poll_gpio(void)
@@ -469,20 +490,19 @@ static void accumulate_energy(void)
     if (board_measurement_read(NULL, ND_MEASURE_ACTIVE_POWER, 0, &power) != 0) {
         return;
     }
-    int64_t watts = power.value;
-    uint64_t magnitude = (uint64_t)(watts < 0 ? -watts : watts);
-    composition.energy_pulse_fraction += magnitude * 1000000ULL / 1800ULL;
-    uint32_t pulses =
-        (uint32_t)(composition.energy_pulse_fraction / 1000000ULL);
-    composition.energy_pulse_fraction %= 1000000ULL;
+    uint32_t pulses = nd_idis_energy_pulses(
+        &composition.energy_pulse_fraction, power.value,
+        objects.energy.meter_const);
     if (pulses > 0) {
         nd_energy_direction_t direction =
-            watts < 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
+            power.value < 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
         uint8_t tariff =
             nd_ic_register_activation_tariff(&objects.activation);
         nd_pulse_store_t *store =
             nd_pulse_store_port(&composition.energy_pulse_storage);
         for (uint32_t pulse = 0; pulse < pulses; pulse++) {
+            /* Each append programs flash, and FULL commits before retrying. */
+            mcu_clear_watchdog();
             if (nd_idis_energy_pulse(&objects.energy, store, direction,
                                      tariff) != 0) {
                 composition.energy_commit_pending = 1;
@@ -626,7 +646,9 @@ int main(void)
     board_uart_init();
     board_rtc_init();
     rtc_init();
-    init_objects();
+    if (init_objects() != 0) {
+        return -1;
+    }
     mcu_clear_watchdog();
 
     uint32_t last_second = 0;

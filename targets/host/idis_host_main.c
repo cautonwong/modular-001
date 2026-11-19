@@ -742,8 +742,12 @@ int main(int argc, char **argv)
                                 EEPROM_DISCONNECT);
     (void)nd_ic_extended_load(objects.max_demand, nd_file_store_port(&eeprom),
                               EEPROM_MAX_DEMAND);
-    (void)nd_idis_energy_load(&objects.energy, energy_pulses,
-                              nd_file_store_port(&eeprom), EEPROM_ENERGY);
+    if (nd_idis_energy_load(&objects.energy, energy_pulses,
+                            nd_file_store_port(&eeprom),
+                            EEPROM_ENERGY) != 0) {
+        fprintf(stderr, "cannot load the energy book\n");
+        return 1;
+    }
     (void)nd_idis_clock_load(&objects.clock, nd_file_store_port(&eeprom),
                              EEPROM_CLOCK);
     (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);

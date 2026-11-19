@@ -31,6 +31,17 @@ int nd_idis_energy_adopt(nd_energy_set_t *set, nd_pulse_store_t *store,
 int nd_idis_energy_pulse(nd_energy_set_t *set, nd_pulse_store_t *store,
                          nd_energy_direction_t direction, uint8_t tariff);
 
+/* The meter's documented top load (docs/design/energy-pulse-store.md §7). A
+ * power sample above it is a calibration fault, not energy. */
+#define ND_IDIS_ENERGY_MAX_POWER_W 41000u
+
+/* Convert one active-power sample in watts into whole pulses at meter_const.
+ * The sub-pulse remainder stays in *fraction (micro-pulses). A sample above
+ * ND_IDIS_ENERGY_MAX_POWER_W consumes nothing, so an absurd calibration
+ * cannot flood the journal; the accepted rate stays at the meter constant. */
+uint32_t nd_idis_energy_pulses(uint64_t *fraction, int64_t watts,
+                               uint32_t meter_const);
+
 /* The un-CRC'd whole-record format, kept for adoption and downgrade. */
 int nd_idis_energy_load_legacy(nd_energy_set_t *set, nd_store_t *store,
                                uint32_t offset);

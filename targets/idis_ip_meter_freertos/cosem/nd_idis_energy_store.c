@@ -212,3 +212,27 @@ int nd_idis_energy_pulse(nd_energy_set_t *set, nd_pulse_store_t *store,
     return durable ? 0 : -1;
 #endif
 }
+
+uint32_t nd_idis_energy_pulses(uint64_t *fraction, int64_t watts,
+                               uint32_t meter_const)
+{
+    uint64_t magnitude;
+    uint64_t limit;
+    uint32_t pulses;
+
+    if (fraction == NULL || meter_const == 0u) {
+        return 0;
+    }
+    magnitude = watts < 0 ? (uint64_t)(-(watts + 1)) + 1u : (uint64_t)watts;
+    if (magnitude > ND_IDIS_ENERGY_MAX_POWER_W) {
+        return 0;
+    }
+    /* Micro-pulses: watts * meter_const / 3.6 = watts * meter_const * 5 / 18. */
+    *fraction += magnitude * meter_const * 5u / 18u;
+    pulses = (uint32_t)(*fraction / 1000000u);
+    *fraction %= 1000000u;
+    limit = (uint64_t)ND_IDIS_ENERGY_MAX_POWER_W * meter_const * 5u / 18u
+                / 1000000u
+            + 1u;
+    return pulses > limit ? (uint32_t)limit : pulses;
+}

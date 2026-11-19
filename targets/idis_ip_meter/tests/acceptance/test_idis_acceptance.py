@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import struct
+import zlib
+
 from cases import case
 
 
@@ -239,3 +242,43 @@ def script_override_persist(ctx):
     second = ctx.run(seconds=2)
     assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
     require(second, "script", "1")
+
+
+@case(
+    "idis.boot-rejects-bad-energy-base",
+    "a committed energy base for a different book size stops the boot instead of running a zero book",
+    ("idis", "energy", "boot", "persistence"),
+)
+def boot_rejects_bad_energy_base(ctx):
+    # Host EEPROM layout: two alternating 1 KiB base slots (host main enum).
+    # A base whose header says 4 blob bytes is what a firmware with a different
+    # book size, or a torn migration, leaves behind; base() accepts it and the
+    # length check is the only thing between that record and a zero book.
+    base_offsets = (0xE800, 0xEC00)
+    first = ctx.run(seconds=5)
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    image = first.run_dir / "eeprom.bin"
+    data = bytearray(image.read_bytes())
+    rewritten = 0
+    for offset in base_offsets:
+        magic, version, _bytes, generation = struct.unpack_from(
+            "<IHHI", data, offset)
+        if magic != 0x4E445042 or version != 1:
+            continue
+        blob_bytes = 4
+        header = struct.pack("<IHHI", magic, version, blob_bytes, generation)
+        blob = data[offset + 12:offset + 12 + blob_bytes]
+        crc = zlib.crc32(header + blob) & 0xFFFFFFFF
+        data[offset:offset + 12] = header
+        data[offset + 12 + blob_bytes:offset + 12 + blob_bytes + 4] = (
+            struct.pack("<I", crc))
+        rewritten += 1
+    assert rewritten > 0, "run left no committed energy base to corrupt"
+    image.write_bytes(data)
+
+    second = ctx.run(seconds=5)
+    assert second.exit_code != 0, (
+        "boot continued on a base for a different book size; the zero book "
+        f"would drop the billing register: {second.stdout[-200:]!r}")
+    assert "energy" in second.stderr, (
+        f"boot failure did not name the energy book: {second.stderr[-200:]!r}")
