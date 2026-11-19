@@ -6,6 +6,8 @@
 #define PROFILE_MARK_MAGIC 0x544D4231u
 #define PROFILE_VERSION 4u
 #define PROFILE_RECORD_HEADER_SIZE 20u
+/* Whole-slot read buffer. Bounds init so a slot always fits on the stack. */
+#define PROFILE_SLOT_SIZE_MAX 256u
 
 /* Pre-v4 layout: two 32-byte metadata copies at the base, records at
  * base + 64. Kept only so init fails closed instead of starting empty. */
@@ -81,37 +83,55 @@ enum slot_kind {
     SLOT_MARK,
 };
 
+struct slot_view {
+    enum slot_kind kind;
+    uint16_t sequence;
+    uint16_t length;
+};
+
+/* One store read of the whole slot; CRC covers header plus payload once.
+ * payload == NULL validates without copying (recovery only needs the
+ * sequence and kind). */
 static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
-                     uint16_t *sequence, enum slot_kind *kind)
+                     struct slot_view *view, uint8_t *payload,
+                     size_t capacity)
 {
-    uint32_t offset = slot_offset(profile, slot);
-    uint8_t header[PROFILE_RECORD_HEADER_SIZE];
-    uint8_t record[256];
-    if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0
-        || header[4] != PROFILE_VERSION) {
+    if (profile->slot_size > PROFILE_SLOT_SIZE_MAX) {
         return -1;
     }
-    uint16_t length = get_u16(&header[13]);
-    uint32_t magic = get_u32(&header[0]);
+    uint8_t bytes[PROFILE_SLOT_SIZE_MAX];
+    if (nd_store_read(profile->store, slot_offset(profile, slot), bytes,
+                      profile->slot_size) != 0
+        || bytes[4] != PROFILE_VERSION) {
+        return -1;
+    }
+    uint16_t length = get_u16(&bytes[13]);
+    uint32_t magic = get_u32(&bytes[0]);
     if (magic == PROFILE_RECORD_MAGIC && length > 0u
-        && length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE
-        && length <= sizeof(record)) {
-        if (nd_store_read(profile->store, offset + sizeof(header), record,
-                          length) != 0
-            || get_u16(&header[18])
-                   != crc16_update(crc16(header, 18), record, length)) {
+        && length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE) {
+        if (get_u16(&bytes[18])
+            != crc16_update(crc16(bytes, 18),
+                            &bytes[PROFILE_RECORD_HEADER_SIZE], length)) {
             return -1;
         }
-        *sequence = get_u16(&header[15]);
-        *kind = SLOT_RECORD;
+        if (payload != NULL) {
+            if (length > capacity) {
+                return -1;
+            }
+            memcpy(payload, &bytes[PROFILE_RECORD_HEADER_SIZE], length);
+        }
+        view->sequence = get_u16(&bytes[15]);
+        view->kind = SLOT_RECORD;
+        view->length = length;
         return 0;
     }
     if (magic == PROFILE_MARK_MAGIC && length == 0u) {
-        if (get_u16(&header[18]) != crc16(header, 18)) {
+        if (get_u16(&bytes[18]) != crc16(bytes, 18)) {
             return -1;
         }
-        *sequence = get_u16(&header[15]);
-        *kind = SLOT_MARK;
+        view->sequence = get_u16(&bytes[15]);
+        view->kind = SLOT_MARK;
+        view->length = 0;
         return 0;
     }
     return -1;
@@ -167,15 +187,14 @@ static int recover_records(nd_profile_store_t *profile)
     enum slot_kind best_kind = SLOT_RECORD;
     int found = 0;
     for (uint16_t slot = 0; slot < phys; slot++) {
-        uint16_t sequence = 0;
-        enum slot_kind kind = SLOT_RECORD;
-        if (read_slot(profile, slot, &sequence, &kind) != 0) {
+        struct slot_view view;
+        if (read_slot(profile, slot, &view, NULL, 0) != 0) {
             continue;
         }
-        if (!found || (int16_t)(sequence - best_sequence) > 0) {
+        if (!found || (int16_t)(view.sequence - best_sequence) > 0) {
             best_slot = slot;
-            best_sequence = sequence;
-            best_kind = kind;
+            best_sequence = view.sequence;
+            best_kind = view.kind;
         }
         found = 1;
     }
@@ -199,10 +218,9 @@ static int recover_records(nd_profile_store_t *profile)
     uint16_t slot = best_slot;
     for (uint16_t count = 1; count < profile->capacity; count++) {
         slot = (uint16_t)((slot + phys - 1u) % phys);
-        uint16_t sequence = 0;
-        enum slot_kind kind = SLOT_RECORD;
-        if (read_slot(profile, slot, &sequence, &kind) != 0
-            || kind != SLOT_RECORD || sequence != want) {
+        struct slot_view view;
+        if (read_slot(profile, slot, &view, NULL, 0) != 0
+            || view.kind != SLOT_RECORD || view.sequence != want) {
             break;
         }
         profile->entries++;
@@ -216,7 +234,8 @@ int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
                           uint16_t slot_size, uint32_t sector_size)
 {
     if (profile == NULL || store == NULL || capacity == 0
-        || slot_size <= PROFILE_RECORD_HEADER_SIZE) {
+        || slot_size <= PROFILE_RECORD_HEADER_SIZE
+        || slot_size > PROFILE_SLOT_SIZE_MAX) {
         return -1;
     }
     uint32_t sector_slots = 0;
@@ -318,29 +337,13 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
     uint16_t oldest = (uint16_t)((profile->head + phys - profile->entries)
                                  % phys);
     uint16_t slot = (uint16_t)(((uint32_t)oldest + index) % phys);
-    uint32_t offset = slot_offset(profile, slot);
-    uint8_t header[PROFILE_RECORD_HEADER_SIZE];
-    if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0) {
-        return -1;
-    }
-    uint16_t stored_length = get_u16(&header[13]);
-    if (get_u32(&header[0]) != PROFILE_RECORD_MAGIC
-        || header[4] != PROFILE_VERSION || stored_length == 0
-        || stored_length > profile->slot_size - PROFILE_RECORD_HEADER_SIZE
-        || stored_length > capacity) {
+    struct slot_view view;
+    if (read_slot(profile, slot, &view, record, capacity) != 0
+        || view.kind != SLOT_RECORD) {
         return -1;
     }
 
-    if (nd_store_read(profile->store, offset + sizeof(header), record,
-                      stored_length) != 0) {
-        return -1;
-    }
-    if (get_u16(&header[18]) != crc16_update(crc16(header, 18), record,
-                                             stored_length)) {
-        return -1;
-    }
-
-    *length = stored_length;
+    *length = view.length;
     return 0;
 }
 

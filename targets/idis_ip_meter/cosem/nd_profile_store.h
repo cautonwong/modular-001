@@ -16,7 +16,7 @@ typedef struct {
     nd_store_t *store;
     uint32_t base_offset;   /* sector-aligned; slot 0 starts here */
     uint16_t capacity;      /* live records kept */
-    uint16_t slot_size;     /* bytes per slot */
+    uint16_t slot_size;     /* bytes per slot, at most 256 */
     uint16_t sector_slots;  /* slots per erase sector; 0 = no sector erase */
     uint16_t head;          /* next write slot, 0 .. phys_slots-1 */
     uint16_t entries;       /* live records, 0 .. capacity */
