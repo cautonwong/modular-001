@@ -43,8 +43,11 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - **ROM**：P-a −112 B、P-c +48 B、P-b +176..192 B（含关闭时的分支）。本机
   FreeRTOS IRQ 102,344 B，103 KiB 余 3,128 B；pinned 余量推算约 396 B。
 - **并发两趟的计数一致性**：count 趟和 write 趟是两次独立扫描，若两趟之间发生
-  append，数组头计数可能与行数不一致。今天两趟都在同一任务上，不触发；
-  P-e 的 TLA+ 模型显式检查这个边界，发现只记录，不改代码。
+  append，数组头计数可能与行数不一致；两趟之间发生 reset 则相反。TLA+
+  `formal/tla/ProfileGet.tla` 的并发 spec 给出明确反例（header 0、append 一条
+  匹配记录、emit 1 行）。今天两趟都在同一任务上，不触发；在第二个 actor
+  （save worker、查询 worker 或 block session）可能与 GET 重叠之前，必须加
+  snapshot（count 时固定 head/entries）或 epoch 检查。本条不修，只由模型记录。
 
 ## 4. 698 的映射与取舍
 
@@ -73,5 +76,9 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - 验收：IDIS 两个 target 各 12 条 `verdict=clean`；stategrid 92/92。验收不新增
   GET 用例：host runner 的验收语言不含 COSEM 请求，行集与编码由
   `test_idis_profile_path` 逐字节覆盖；验收继续覆盖采集与持久化。
-- 形式化（P-e）：Lean 环/槽算术与填充界、CBMC 槽解析边界、TLA+ 两趟
-  count/emit；接进 `tools/check_formal.sh`。
+- 形式化（P-e）：`formal/lean/BladeFormal/ProfileRing.lean`（槽映射单射、备用
+  扇区不相交、连续扫描填充界、两趟读预算）、`formal/cbmc/profile_slot.c`
+  （编译真实的 `nd_profile_store.c`，证明槽头校验与 payload 拷贝边界）、
+  `formal/tla/ProfileGet.tla`（顺序 spec 证明 `CountEqualsEmitted` 和
+  `GridStable`，并发 spec 给出上述反例）；三者都接进
+  `tools/check_formal.sh`。
