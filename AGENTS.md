@@ -23,6 +23,20 @@
 - 验证是审查的对象。没有验证证据不算完成。
 - 规则集中在本文件，其他文档只链接，避免规则漂移。
 
+## 规则与执行
+
+能自动化的规则必须列出执行者；没有执行者的只剩判断项。
+
+| 规则 | 执行 |
+| --- | --- |
+| 不新增可变全局 | `check:mutable-globals` 对比 `tools/mutable_globals_frozen.txt`；增长需在 `tools/mutable_globals_exceptions.txt` 写理由、到期日、批准人，过期即失败 |
+| 设计记录不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 里的 `/tmp/` 路径 |
+| 依赖方向、端口与组合根 | `check:layers`、`check:components` |
+| 公开头不新增可变 struct | `check:public-structs` 棘轮 |
+| ROM 103 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
+| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` |
+| dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
+
 ## 完成定义
 
 完成 = 静态分析通过 + 测试通过 + 运行时验证证据。证据至少一种：
