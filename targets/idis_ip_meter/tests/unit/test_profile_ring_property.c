@@ -1,5 +1,6 @@
 #include "unity.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "infra/memory/sector_store.h"
@@ -8,7 +9,9 @@
 #define SECTOR_SIZE 4096u
 #define SLOT_SIZE 128u
 #define SECTOR_SLOTS (SECTOR_SIZE / SLOT_SIZE)
-#define FLASH_SIZE (128u * SLOT_SIZE)
+/* The 1152-record PQ ring plus its spare sector, sized in slots. */
+#define FLASH_SLOTS 1184u
+#define FLASH_SIZE (FLASH_SLOTS * SLOT_SIZE)
 
 static uint8_t flash[FLASH_SIZE];
 static uint8_t sector_buffer[SECTOR_SIZE];
@@ -80,6 +83,28 @@ static void check_contents(uint16_t capacity, uint32_t appends)
     }
 }
 
+static void check_large_contents(uint16_t capacity, uint32_t appends)
+{
+    uint16_t entries = nd_profile_store_entries(&profile);
+    TEST_ASSERT_EQUAL_UINT16(expected_entries(capacity, appends), entries);
+    for (uint16_t index = 0; index < entries; index++) {
+        uint8_t out = 0;
+        size_t length = 0;
+        int status = nd_profile_store_read(&profile, index, &out, sizeof(out),
+                                           &length);
+        uint8_t expected = (uint8_t)(appends - entries + index);
+        if (status != 0 || out != expected) {
+            char message[160];
+            snprintf(message, sizeof(message),
+                     "index %u: expected %u, got %u; read status %d, "
+                     "erase_count %d, appends %u",
+                     (unsigned)index, (unsigned)expected, (unsigned)out,
+                     status, erase_count, (unsigned)appends);
+            TEST_FAIL_MESSAGE(message);
+        }
+    }
+}
+
 static void test_erase_target_never_holds_a_live_record(void)
 {
     nd_datetime_t time = {
@@ -115,9 +140,45 @@ static void test_erase_target_never_holds_a_live_record(void)
     }
 }
 
+static void test_large_profile_thousand_appends(void)
+{
+    enum { CAPACITY = 1152, APPENDS = CAPACITY + 1000 };
+    nd_datetime_t time = {
+        .year = 2026, .month = 11, .day = 19, .hour = 10,
+    };
+    memset(flash, 0xFF, sizeof(flash));
+    erase_count = 0;
+    erase_violations = 0;
+    nd_sector_store_init(&sector_store, NULL, flash_read, flash_erase,
+                         flash_write, sizeof(flash), SECTOR_SIZE,
+                         sector_buffer);
+    TEST_ASSERT_EQUAL_INT(
+        0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
+                                 0, CAPACITY, SLOT_SIZE, SECTOR_SIZE));
+    phys = (uint16_t)(((CAPACITY + SECTOR_SLOTS - 1u) / SECTOR_SLOTS)
+                          * SECTOR_SLOTS
+                      + SECTOR_SLOTS);
+
+    for (uint32_t count = 1; count <= APPENDS; count++) {
+        live_head = profile.head;
+        live_entries = profile.entries;
+        uint8_t value = (uint8_t)(count - 1u);
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                         &value, 1));
+        TEST_ASSERT_EQUAL_INT(0, erase_violations);
+        if (count % SECTOR_SLOTS == 0u) {
+            check_large_contents(CAPACITY, count);
+        }
+    }
+    check_large_contents(CAPACITY, APPENDS);
+    TEST_ASSERT_EQUAL_INT((APPENDS + SECTOR_SLOTS - 1u) / SECTOR_SLOTS,
+                          erase_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_erase_target_never_holds_a_live_record);
+    RUN_TEST(test_large_profile_thousand_appends);
     return UNITY_END();
 }
