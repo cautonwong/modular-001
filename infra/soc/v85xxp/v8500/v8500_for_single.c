@@ -1290,7 +1290,7 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure)
 
         if (ADC_BAT_CAPDIV & ADC_BAT_CAPDIV)
         {
-            value = ((float)ad  - 49.588)/7088.91575 + Vbatcap;
+            value = ((float)ad  - 49.588f)/7088.91575f + Vbatcap;
             value *= 10000;
         }
         *adc_measure = (int32_t)value;
@@ -1312,7 +1312,7 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure)
             P2 = RTC_DataStruct.RTCTempP2;
         }  
 
-        value = (float)((((P0 * ((ad*ad)>>16)) + P1*ad + P2) >> 8)*10 / 256.0);
+        value = (float)((((P0 * ((ad*ad)>>16)) + P1*ad + P2) >> 8)*10 / 256.0f);
         value *= 100;
         
         *adc_measure = (int32_t)value;
