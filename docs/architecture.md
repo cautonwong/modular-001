@@ -122,6 +122,30 @@ codec 不覆盖它们。<br>
 
 当前落地：`application/ports/platform` 承接看门狗和事件输出；旧 kernel 伞头、`kernel/instance.h`、`kernel/pipeline.h` 和旧 kernel 源文件已删除。`stategrid_context_t` 持有产品状态、FIFO 和资源链表，`resource_tool.c` 只接受这个 context。协议适配器通过显式 FIFO/context 参数和 `nd_dl698_msg_t`/`nd_dl645_msg_t` 工作；645 的消息类型在 `application/adapters/dl645/fr_645_message.h`，698 的消息类型在 `application/adapters/dl698/fr_698_message.h`。645 和 698 的 wrapper 都已删除，698 的接收/发送循环由 stategrid 组合根驱动。组件侧已有 `core.types`、`core.bus`、`services.channel`、FIFO 通道适配器、`protocol.dlms`、组件清单和 `tools/check_components.py`，产品描述在 `products/` 下。
 
+## 2.4 公开 struct 棘轮
+
+公开头里的 `typedef struct { ... } name_t;` 把字段布局交给所有消费者，消费者就能
+`offsetof`、直接改字段，类型也就再也收不回不变量。判定分两类：
+
+- 聚合：有生命周期（`*_create` / `*_destroy`），或必须维护不变量。定义放 `.c`，
+  公开头只留 `typedef struct tag name_t;`。
+- DTO：纯数据记录，没有生命周期，不维护不变量。可以留在公开头。
+
+`tools/check_public_structs.py` 扫描 `domain/**/*.h` 和 `application/**/*.h`，按花括号
+配对识别定义，注释和前置声明不计；CI 门禁是 `check:public-structs`。
+`tools/public_struct_baseline.txt` 每行 `path name`，条目数和文件数以
+`python3 tools/check_public_structs.py` 的 ok 行为准。基线是迁移债务，不是许可。
+
+政策：
+
+- 棘轮只减不增。聚合改成不透明时，同一 commit 删掉基线行。
+- 新聚合必须不透明，不允许先进基线。
+- 检查器分不出聚合和 DTO。新增 DTO 是显式例外，必须单独评审并写明为什么不能
+  做成不透明；基线增行只能来自这个决定。
+- 默认模式拒绝新定义和没有对应定义的基线条目，两者都提示 `--update`。
+  `--self-check` 在临时树里证明新增和过期两个负例都失败。
+- 盲区：扫描读原始头文本，不跑预处理器，宏生成的 typedef 看不到。
+
 ## 3. 有界上下文
 
 | 上下文 | 职责 | 现状来源 |
