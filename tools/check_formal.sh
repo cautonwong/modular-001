@@ -11,6 +11,12 @@ STRICT=0
 FAILED=0
 MISSING=0
 
+# elan installs Lean under ~/.elan/bin; CI already has it on PATH.
+if [ -d "${HOME}/.elan/bin" ]; then
+    PATH="${HOME}/.elan/bin:${PATH}"
+    export PATH
+fi
+
 need() {
     if ! command -v "$1" >/dev/null 2>&1; then
         echo "formal: missing $1"
@@ -35,18 +41,39 @@ if need cbmc; then
         --signed-overflow-check --conversion-check || FAILED=1
 fi
 
-echo "== tla+: block transfer state machine =="
-TLA_JAR="${TLA2TOOLS:-$ROOT/formal/tla/tla2tools.jar}"
-if need java && [ -f "$TLA_JAR" ]; then
-    java -cp "$TLA_JAR" tlc2.TLC \
+echo "== cbmc: pulse base record and journal header parsers =="
+if need cbmc; then
+    cbmc "$ROOT/formal/cbmc/pulse_headers.c" -I "$ROOT" \
+        --nondet-static --unwind 16 --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+# TLA2TOOLS names the jar; CI downloads it to the runner temp. A local run
+# may also leave it in formal/tla/ or /tmp (the jar is never committed).
+TLA_JAR=""
+for candidate in "${TLA2TOOLS:-}" "$ROOT/formal/tla/tla2tools.jar" /tmp/tla2tools.jar; do
+    if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+        TLA_JAR="$candidate"
+        break
+    fi
+done
+
+if need java && [ -n "$TLA_JAR" ]; then
+    echo "== tla+: block transfer state machine =="
+    java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
         -config "$ROOT/formal/tla/BlockTransfer.cfg" \
         "$ROOT/formal/tla/BlockTransfer.tla" || FAILED=1
+    echo "== tla+: energy pulse journal =="
+    java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -workers auto -cleanup \
+        -config "$ROOT/formal/tla/EnergyPulse.cfg" \
+        "$ROOT/formal/tla/EnergyPulse.tla" || FAILED=1
 else
-    [ -f "$TLA_JAR" ] || echo "formal: missing TLA+ tools at $TLA_JAR"
+    [ -n "$TLA_JAR" ] || echo "formal: missing TLA+ tools (TLA2TOOLS, formal/tla/tla2tools.jar or /tmp/tla2tools.jar)"
     MISSING=1
 fi
 
-echo "== lean: FIFO capacity arithmetic =="
+echo "== lean: FIFO and pulse arithmetic =="
 if need lean && need lake; then
     (cd "$ROOT/formal/lean" && lake build) || FAILED=1
 fi

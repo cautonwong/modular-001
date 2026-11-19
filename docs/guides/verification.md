@@ -107,6 +107,11 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 持久化记录的 `time_count` 取遍 0..8 通过，9..255 全部拒绝。
 - `tests/unit/test_bitarithm.c`
   - 全部 16 位输入与参考实现逐位比较 `msb`、`lsb` 和置位数。
+- `tests/unit/test_pulse_store_properties.c`
+  - unary lane 的两个字节位置取遍 0..255：重启恢复的计数等于连续清零位，
+    第一个置位之后不再计数（TLA+ 前缀不变量的实现侧）。
+  - 三个 marker 的 16 字节各取一个 bit 翻转（384 个样本）：CRC 失败的 slot
+    被跳过，replay 总数保持 6 且不重复计数。
 - `targets/idis_ip_meter/tests/unit/test_profile_store.c`
   - 元数据前 32 字节逐字节取遍 0..255，初始化、条目数和索引读取在任意损坏下不越界。
 - `tools/fuzz_idis_eeprom.py`
@@ -122,19 +127,38 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 ## 4.1 形式化检查
 
 `tools/check_formal.sh` 跑三组检查。本地缺工具时跳过，GitHub workflow 安装后
-用 `--strict` 运行。
+用 `--strict` 运行。Lean 装在 `~/.elan/bin` 时脚本自己把它加进 PATH；TLA+ 的 jar
+从 `TLA2TOOLS`、`formal/tla/tla2tools.jar` 或 `/tmp/tla2tools.jar` 依次查找，
+不提交 jar。
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
   0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝。
 - `formal/cbmc/axdr_skip.c`：符号化的定长标签和缓冲区长度，CBMC 证明完整值
   消耗固定字节数，截断值返回错误，位置始终在缓冲区内。
+- `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
+  CBMC 证明 base 记录和 journal header 的解析不越界，magic、version、长度或
+  代际不匹配时不接受，接受时字段与 CRC 一致。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
+- `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
+  NO_BASE/INVALID/ACTIVE/FAULT、每方向 unary lane、marker 时间线、base 双 slot
+  与 generation、journal header 代际。TLC 在 2 方向、每方向 3 bit、2 个 marker
+  slot、granularity 2、2 代 base、每方向 4 个脉冲的界内穷举，检查恢复不重复计数、
+  每次 commit 窗口内已接受丢失不超过 granularity、journal 只在代际匹配时计入、
+  base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。
 - `formal/lean/BladeFormal/Fifo.lean`：FIFO 容量算术模型，证明
   `used + free = capacity`（`used <= capacity` 时）和满时空闲为 0。
+- `formal/lean/BladeFormal/Pulse.lean`：脉冲引擎的整数算术。证明 unary lane 的
+  扫描只数连续清零位、扫描停在第一个置位、在 cursor 写位严格推进扫描；
+  pending 缓冲严格小于 granularity，所以 `accepted - recovered <= granularity`；
+  以及 wrap 擦除次数 `(pulses + capacity - 1) / capacity` 覆盖脉冲数且是最小值。
 
 边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
-实现；Lean 是算术模型，尚未做 C 细化。
+实现，且 `EnergyPulse` 用 3 bit 的抽象 lane（小于一个字节），C 的 byte-end
+flush 不参与；granularity ≤ 容量时两边的 flush 规则都是 pending ≥
+granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖“设备报错后引擎
+继续运行”的路径，那条路径由 `tests/unit/test_pulse_store_crash.c` 的故障注入
+覆盖。
 
 ## 5. 当前边界
 
