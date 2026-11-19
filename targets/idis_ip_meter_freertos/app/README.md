@@ -47,8 +47,10 @@ remaining vector entries and the timer/DMA handlers are present but have no
 product consumer. LCD and ESAM are stategrid-meter features and stay out of
 this IDIS image.
 
-RN8209 scaling reads a calibration record from EEPROM offset `0xE000` when
-the record magic and all three factors are valid. Blank EEPROM falls back to
-the `REAL_K_*_INIT` constants. The legacy `nd_get_index()` resource lookup is
-still a stub, so factory calibration parameters beyond the three scale
-factors are not read.
+RN8209 scaling reads a calibration record from EEPROM offset `0xE400` when
+the record magic and all three factors are valid. The slot sits between the
+registry maximum blob (ends at `0xE34A`) and the energy snapshots. A record
+found at the legacy `0xE000` slot is adopted once and rewritten to `0xE400`.
+Blank EEPROM falls back to the `REAL_K_*_INIT` constants. The legacy
+`nd_get_index()` resource lookup is still a stub, so factory calibration
+parameters beyond the three scale factors are not read.

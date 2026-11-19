@@ -9,6 +9,7 @@
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/measurement_scale.h"
 #include "infra/memory/sector_store.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_calibration.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "targets/idis_ip_meter/board/board_rn8209.h"
 #include "targets/idis_ip_meter/board/relay_pins.h"
@@ -67,29 +68,27 @@ static const UART_InitType uart_ir_config = {
     UART_FIRSTBIT_LSB, 1200,
 };
 
-#define BOARD_CALIBRATION_OFFSET 57344u
-#define BOARD_CALIBRATION_MAGIC 0x43414C31u
-typedef struct {
-    uint32_t magic;
-    int32_t voltage;
-    int32_t current;
-    int32_t power;
-} board_calibration_record_t;
-
 static int32_t calibration_voltage = 18213639;
 static int32_t calibration_current = 288020000;
 static int32_t calibration_power = 1791867;
 
 static void board_calibration_load(void)
 {
-    board_calibration_record_t record;
-    if (nd_eeprom_read(board_eeprom(), BOARD_CALIBRATION_OFFSET,
-                       (uint8_t *)&record, sizeof(record)) == 0
-        && record.magic == BOARD_CALIBRATION_MAGIC && record.voltage > 0
-        && record.current > 0 && record.power > 0) {
+    nd_idis_calibration_record_t record;
+    switch (nd_idis_calibration_load(&record, board_store_port())) {
+    case ND_IDIS_CALIBRATION_LOADED:
+    case ND_IDIS_CALIBRATION_ADOPTED:
         calibration_voltage = record.voltage;
         calibration_current = record.current;
         calibration_power = record.power;
+        break;
+    case ND_IDIS_CALIBRATION_FAULT:
+        /* Keep the defaults, but leave a fault other than the transient bus
+         * bit so a damaged factory record is visible to service tooling. */
+        DEVICE_ERR |= BOARD_EEPROM_FAULT_RECORD;
+        break;
+    case ND_IDIS_CALIBRATION_NONE:
+        break;
     }
 }
 

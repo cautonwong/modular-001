@@ -8,6 +8,11 @@
 #include "domain/metering/energy_set.h"
 #include "domain/metering/pulse_store.h"
 
+/* EEPROM map for the two IDIS targets: adjacent 1 KiB snapshot slots. */
+#define ND_IDIS_ENERGY_BASE_OFFSET 0xE800u
+#define ND_IDIS_ENERGY_BASE_ALT_OFFSET 0xEC00u
+#define ND_IDIS_ENERGY_BASE_BYTES 1024u
+
 /* The target adapter between the energy book and the pulse store port. The
  * book is the base blob; the journal holds the pulses since the last commit.
  * A NULL store keeps the pre-port whole-record behavior for products that

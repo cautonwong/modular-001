@@ -141,6 +141,13 @@ EEPROM 偏移 55296（`EEPROM_REGISTRY`，宿主机和两个固件 target 一致
 上电时 `nd_idis_registry_load` 校验 magic、版本、条目大小、条目数、每个 class_id 非零和校验和。
 任何一项失败都清空注册表，`load_persisted` 随后回落到 5 条内置对象。
 
+注册表最大 blob（360 条）覆盖 `0xD800` 到 `0xE34A`。其后到能量快照 `0xE800`
+之间的空闲区存放 16 B 出厂校准记录，偏移 `0xE400`
+（`targets/idis_ip_meter/cosem/nd_idis_calibration.h`）。校准记录原先在
+`0xE000`，与第 255 条注册表条目重叠；启动时从旧偏移一次性迁移。头文件里的
+`_Static_assert` 把注册表尾、校准槽和 `0xE800`/`0xEC00` 两个能量快照串成一条
+链，单独改动任一常量都无法通过编译。
+
 ### 运行时模型
 
 `nd_assoc_state_t` 存放紧凑注册表（最多 360 条，RAM 2880 B；blob 最大 2890 B）加最多
