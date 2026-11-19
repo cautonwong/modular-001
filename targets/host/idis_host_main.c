@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "infra/memory/file_store.h"
+#include "infra/memory/sector_store.h"
 #include "infra/storage/block_memory.h"
 #include "infra/storage/pulse_store.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
@@ -28,6 +29,7 @@
 
 #define EEPROM_SIZE (64u * 1024u)
 #define FLASH_SIZE (4u * 1024u * 1024u)
+#define FLASH_SECTOR_BYTES 4096u
 #define EEPROM_EVENT 0u
 #define EEPROM_DEMAND 1024u
 #define EEPROM_DISCONNECT 2048u
@@ -117,6 +119,27 @@ static nd_clock_value_t host_clock_value(const host_idis_clock_t *clock)
         .deviation = clock->now.deviation,
         .status = clock->now.status,
     };
+}
+
+/* The host flash is a file store, which has no erase callback. The windowed
+ * sector store needs one, so erase by writing 0xFF over the sector. */
+static int flash_sector_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                             size_t length)
+{
+    return nd_store_read(ctx, offset, buffer, length);
+}
+
+static int flash_sector_write(void *ctx, uint32_t offset,
+                              const uint8_t *buffer, size_t length)
+{
+    return nd_store_write(ctx, offset, buffer, length);
+}
+
+static int flash_sector_erase(void *ctx, uint32_t offset)
+{
+    uint8_t erased[FLASH_SECTOR_BYTES];
+    memset(erased, 0xFF, sizeof(erased));
+    return nd_store_write(ctx, offset, erased, sizeof(erased));
 }
 
 static int host_measurement_read(void *ctx, nd_measure_quantity_t quantity,
@@ -567,6 +590,8 @@ int main(int argc, char **argv)
 
     nd_file_store_t eeprom;
     nd_file_store_t flash;
+    nd_sector_store_t flash_window;
+    uint8_t flash_sector[FLASH_SECTOR_BYTES];
     nd_block_file_t energy_flash_block;
     nd_block_file_t energy_eeprom_block;
     nd_pulse_store_storage_t energy_pulse_storage;
@@ -593,6 +618,13 @@ int main(int argc, char **argv)
         fprintf(stderr, "--backup-files DIR is required for the IDIS host\n");
         return 2;
     }
+    /* The window is the host runner's read pass over the profile ring; the
+     * firmware binds it off (docs/design/record-retrieval.md). */
+    nd_sector_store_init(&flash_window, nd_file_store_port(&flash),
+                         flash_sector_read, flash_sector_erase,
+                         flash_sector_write, FLASH_SIZE, FLASH_SECTOR_BYTES,
+                         flash_sector, 1u);
+    nd_store_t *flash_store = nd_sector_store_port(&flash_window);
     nd_pulse_store_config_t energy_pulse_config = {
         .block = nd_block_file_port(&energy_flash_block),
         .base_block = nd_block_file_port(&energy_eeprom_block),
@@ -770,7 +802,7 @@ int main(int argc, char **argv)
 
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
     int profile_count = nd_idis_profile_table_build(
-        configs, ND_IDIS_PROFILE_TABLE_COUNT, nd_file_store_port(&flash),
+        configs, ND_IDIS_PROFILE_TABLE_COUNT, flash_store,
         &clock_port);
     if (profile_count < 0
         || nd_idis_profiles_init(&objects.profiles, configs,
@@ -821,7 +853,7 @@ int main(int argc, char **argv)
                                EEPROM_LIMITER);
     (void)nd_idis_image_load(&objects.image, nd_file_store_port(&eeprom),
                              EEPROM_IMAGE);
-    nd_idis_image_bind_store(&objects.image, nd_file_store_port(&flash),
+    nd_idis_image_bind_store(&objects.image, flash_store,
                              1048576u);
     (void)nd_idis_setup_load(&objects.setup, nd_file_store_port(&eeprom),
                              EEPROM_SETUP);
