@@ -3,11 +3,13 @@
 
 #include "domain/events/event_log.h"
 
-static nd_event_log_t event_log;
+static nd_event_log_storage_t event_log_storage;
+static nd_event_log_t *event_log;
 
 void setUp(void)
 {
-    nd_event_log_init(&event_log);
+    event_log = nd_event_log_of(&event_log_storage);
+    nd_event_log_init(event_log);
 }
 
 void tearDown(void) {}
@@ -22,40 +24,40 @@ static void test_append_latest_and_counters(void)
 {
     nd_event_record_t first = make_event(ND_EVENT_POWER_OFF, 1);
     nd_event_record_t second = make_event(ND_EVENT_COVER_OPEN, 2);
-    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(&event_log, &first));
-    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(&event_log, &second));
-    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(&event_log));
-    TEST_ASSERT_EQUAL_UINT8(1, nd_event_log_at(&event_log, 0)->time.second);
-    TEST_ASSERT_EQUAL_UINT8(2, nd_event_log_latest(&event_log)->time.second);
-    TEST_ASSERT_EQUAL_UINT32(1, nd_event_log_counter(&event_log, ND_EVENT_POWER_OFF));
-    TEST_ASSERT_EQUAL_UINT32(1, nd_event_log_counter(&event_log, ND_EVENT_COVER_OPEN));
-    TEST_ASSERT_EQUAL_UINT32(0, nd_event_log_counter(&event_log, ND_EVENT_GENERIC));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(event_log, &first));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(event_log, &second));
+    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(event_log));
+    TEST_ASSERT_EQUAL_UINT8(1, nd_event_log_at(event_log, 0)->time.second);
+    TEST_ASSERT_EQUAL_UINT8(2, nd_event_log_latest(event_log)->time.second);
+    TEST_ASSERT_EQUAL_UINT32(1, nd_event_log_counter(event_log, ND_EVENT_POWER_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, nd_event_log_counter(event_log, ND_EVENT_COVER_OPEN));
+    TEST_ASSERT_EQUAL_UINT32(0, nd_event_log_counter(event_log, ND_EVENT_GENERIC));
 }
 
 static void test_wrap_keeps_newest_entries(void)
 {
     for (uint8_t index = 0; index < ND_EVENT_LOG_MAX + 2; index++) {
         nd_event_record_t record = make_event(ND_EVENT_GENERIC, index);
-        TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(&event_log, &record));
+        TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(event_log, &record));
     }
-    TEST_ASSERT_EQUAL_UINT16(ND_EVENT_LOG_MAX, nd_event_log_count(&event_log));
-    TEST_ASSERT_EQUAL_UINT8(2, nd_event_log_at(&event_log, 0)->time.second);
+    TEST_ASSERT_EQUAL_UINT16(ND_EVENT_LOG_MAX, nd_event_log_count(event_log));
+    TEST_ASSERT_EQUAL_UINT8(2, nd_event_log_at(event_log, 0)->time.second);
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_LOG_MAX + 1,
-                            nd_event_log_latest(&event_log)->time.second);
+                            nd_event_log_latest(event_log)->time.second);
     TEST_ASSERT_EQUAL_UINT32(ND_EVENT_LOG_MAX + 2,
-                             nd_event_log_counter(&event_log, ND_EVENT_GENERIC));
+                             nd_event_log_counter(event_log, ND_EVENT_GENERIC));
 }
 
 static void test_reset_and_invalid_input(void)
 {
     nd_event_record_t record = make_event(ND_EVENT_GENERIC, 0);
     TEST_ASSERT_EQUAL_INT(-1, nd_event_log_append(NULL, &record));
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_log_append(&event_log, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_log_append(event_log, NULL));
     record.kind = ND_EVENT_KIND_COUNT;
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_log_append(&event_log, &record));
-    TEST_ASSERT_EQUAL_INT(0, nd_event_log_reset(&event_log));
-    TEST_ASSERT_EQUAL_UINT16(0, nd_event_log_count(&event_log));
-    TEST_ASSERT_NULL(nd_event_log_latest(&event_log));
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_log_append(event_log, &record));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_log_reset(event_log));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_event_log_count(event_log));
+    TEST_ASSERT_NULL(nd_event_log_latest(event_log));
 }
 
 static void test_export_import_round_trip(void)
@@ -64,24 +66,25 @@ static void test_export_import_round_trip(void)
         nd_event_record_t record =
             make_event((nd_event_kind_t)(1 + index % 3), index);
         record.value = index;
-        TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(&event_log, &record));
+        TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(event_log, &record));
     }
 
     nd_event_record_t entries[ND_EVENT_LOG_MAX];
-    nd_event_log_export(&event_log, entries);
+    nd_event_log_export(event_log, entries);
 
-    nd_event_log_t restored;
-    nd_event_log_init(&restored);
+    nd_event_log_storage_t restored_storage;
+    nd_event_log_t *restored = nd_event_log_of(&restored_storage);
+    nd_event_log_init(restored);
     TEST_ASSERT_EQUAL_INT(0, nd_event_log_import(
-        &restored, entries, nd_event_log_count(&event_log),
-        nd_event_log_head(&event_log)));
-    TEST_ASSERT_EQUAL_UINT16(nd_event_log_count(&event_log),
-                             nd_event_log_count(&restored));
-    TEST_ASSERT_EQUAL_UINT16(nd_event_log_head(&event_log),
-                             nd_event_log_head(&restored));
+        restored, entries, nd_event_log_count(event_log),
+        nd_event_log_head(event_log)));
+    TEST_ASSERT_EQUAL_UINT16(nd_event_log_count(event_log),
+                             nd_event_log_count(restored));
+    TEST_ASSERT_EQUAL_UINT16(nd_event_log_head(event_log),
+                             nd_event_log_head(restored));
     for (uint16_t index = 0; index < ND_EVENT_LOG_MAX; index++) {
-        const nd_event_record_t *expected = nd_event_log_at(&event_log, index);
-        const nd_event_record_t *actual = nd_event_log_at(&restored, index);
+        const nd_event_record_t *expected = nd_event_log_at(event_log, index);
+        const nd_event_record_t *actual = nd_event_log_at(restored, index);
         TEST_ASSERT_EQUAL_INT(expected->kind, actual->kind);
         TEST_ASSERT_EQUAL_INT32(expected->value, actual->value);
         TEST_ASSERT_EQUAL_UINT8(expected->time.second, actual->time.second);
@@ -91,15 +94,16 @@ static void test_export_import_round_trip(void)
 static void test_import_clamps_persisted_count_and_head(void)
 {
     nd_event_record_t entries[ND_EVENT_LOG_MAX] = {0};
-    nd_event_log_t restored;
-    nd_event_log_init(&restored);
-    TEST_ASSERT_EQUAL_INT(0, nd_event_log_import(&restored, entries, 200,
+    nd_event_log_storage_t restored_storage;
+    nd_event_log_t *restored = nd_event_log_of(&restored_storage);
+    nd_event_log_init(restored);
+    TEST_ASSERT_EQUAL_INT(0, nd_event_log_import(restored, entries, 200,
                                                  ND_EVENT_LOG_MAX));
     TEST_ASSERT_EQUAL_UINT16(ND_EVENT_LOG_MAX,
-                             nd_event_log_count(&restored));
-    TEST_ASSERT_EQUAL_UINT16(0, nd_event_log_head(&restored));
+                             nd_event_log_count(restored));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_event_log_head(restored));
     TEST_ASSERT_EQUAL_INT(-1, nd_event_log_import(NULL, entries, 0, 0));
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_log_import(&restored, NULL, 0, 0));
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_log_import(restored, NULL, 0, 0));
 }
 
 static void test_export_matches_persisted_layout(void)
@@ -132,13 +136,13 @@ static void test_export_matches_persisted_layout(void)
     second.duration_seconds = 3600;
     second.value = -45;
 
-    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(&event_log, &first));
-    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(&event_log, &second));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(event_log, &first));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_log_append(event_log, &second));
 
     nd_event_record_t entries[ND_EVENT_LOG_MAX];
-    nd_event_log_export(&event_log, entries);
-    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(&event_log));
-    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_head(&event_log));
+    nd_event_log_export(event_log, entries);
+    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(event_log));
+    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_head(event_log));
 
     static const uint8_t golden[] = {
         0x01, 0x00, 0x00, 0x00,          /* kind: ND_EVENT_POWER_OFF */

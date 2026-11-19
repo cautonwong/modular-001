@@ -73,7 +73,8 @@ static void test_event_log_uses_profile_store(void)
     TEST_ASSERT_TRUE(nd_profile_status_has(objects.profiles.items[0].status,
                                            ND_PROFILE_STATUS_PDN));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 68));
-    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(&objects.event.log));
+    TEST_ASSERT_EQUAL_UINT16(
+        2, nd_event_log_count(nd_event_log_of(&objects.event.log)));
     TEST_ASSERT_EQUAL_UINT16(
         2, nd_profile_store_entries(
                &objects.profiles.items[0].store));
@@ -91,7 +92,8 @@ static void test_event_raise_updates_object_alarm_and_counter(void)
     TEST_ASSERT_TRUE(nd_profile_status_has(objects.event.profile_status,
                                            ND_PROFILE_STATUS_PDN));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 68));
-    TEST_ASSERT_EQUAL_UINT16(4, nd_event_log_count(&objects.event.log));
+    TEST_ASSERT_EQUAL_UINT16(
+        4, nd_event_log_count(nd_event_log_of(&objects.event.log)));
 
     uint8_t buffer[16] = {0};
     nd_axdr_writer_t out;
@@ -146,7 +148,8 @@ static void test_event_state_persists_log_and_status(void)
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_load(&restored.event,
                                                 nd_byte_store_port(&store), 0));
     TEST_ASSERT_EQUAL_UINT8(7, restored.event.latest_event_code);
-    TEST_ASSERT_EQUAL_UINT16(2, nd_event_log_count(&restored.event.log));
+    TEST_ASSERT_EQUAL_UINT16(
+        2, nd_event_log_count(nd_event_log_of(&restored.event.log)));
     TEST_ASSERT_EQUAL_UINT32(2, restored.event.counters[0]);
     TEST_ASSERT_TRUE(nd_profile_status_has(restored.event.profile_status,
                                            ND_PROFILE_STATUS_PDN));
@@ -172,9 +175,10 @@ static void test_event_save_matches_persisted_record(void)
     expected.magic = ND_IDIS_EVENT_MAGIC;
     expected.latest_event_code = objects.event.latest_event_code;
     expected.profile_status = objects.event.profile_status;
-    expected.log_count = (uint8_t)objects.event.log.count;
-    expected.log_head = (uint8_t)objects.event.log.head;
-    memcpy(expected.log, objects.event.log.entries, sizeof(expected.log));
+    const nd_event_log_t *log = nd_event_log_of(&objects.event.log);
+    expected.log_count = (uint8_t)nd_event_log_count(log);
+    expected.log_head = (uint8_t)nd_event_log_head(log);
+    nd_event_log_export(log, expected.log);
     memcpy(expected.log_codes, objects.event.log_codes,
            sizeof(expected.log_codes));
     memcpy(expected.counters, objects.event.counters,
@@ -199,7 +203,8 @@ static void test_event_raise_ex_keeps_business_fields(void)
                        nd_idis_event_rule_count);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise_ex(&objects.event, 1, 2, 3,
                                                     120, -45));
-    const nd_event_record_t *record = nd_event_log_latest(&objects.event.log);
+    const nd_event_record_t *record =
+        nd_event_log_latest(nd_event_log_of(&objects.event.log));
     TEST_ASSERT_NOT_NULL(record);
     TEST_ASSERT_EQUAL_UINT8(2, record->source);
     TEST_ASSERT_EQUAL_UINT8(3, record->severity);
@@ -333,7 +338,8 @@ static void test_communication_events_26_to_29(void)
     nd_idis_event_communication(&objects.event, ND_IDIS_COMMUNICATION_LOCAL,
                                 0);
     TEST_ASSERT_EQUAL_UINT8(29, objects.event.latest_event_code);
-    TEST_ASSERT_EQUAL_UINT16(4, nd_event_log_count(&objects.event.log));
+    TEST_ASSERT_EQUAL_UINT16(
+        4, nd_event_log_count(nd_event_log_of(&objects.event.log)));
     TEST_ASSERT_EQUAL_UINT32(4, objects.event.counters[0]);
 }
 

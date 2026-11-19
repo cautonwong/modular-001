@@ -2,6 +2,18 @@
 
 #include <string.h>
 
+struct nd_event_log {
+    nd_event_record_t entries[ND_EVENT_LOG_MAX];
+    uint32_t counters[ND_EVENT_KIND_COUNT];
+    uint16_t head;
+    uint16_t count;
+};
+
+_Static_assert(sizeof(struct nd_event_log) <= ND_EVENT_LOG_STORAGE_BYTES,
+               "nd_event_log_storage_t is too small");
+_Static_assert(_Alignof(struct nd_event_log) <= _Alignof(nd_event_log_storage_t),
+               "nd_event_log_storage_t is under-aligned");
+
 void nd_event_log_init(nd_event_log_t *log)
 {
     if (log != NULL) {

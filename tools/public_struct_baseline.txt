@@ -29,7 +29,6 @@ domain/events/cover_open.h nd_cover_open_rule_t
 domain/events/cover_open.h nd_cover_open_state_t
 domain/events/duration.h nd_event_duration_t
 domain/events/event_catalog.h nd_event_catalog_entry_t
-domain/events/event_log.h nd_event_log_t
 domain/events/event_record.h nd_event_record_t
 domain/events/generic.h nd_generic_event_state_t
 domain/events/mac_suspend.h nd_mac_suspend_state_t

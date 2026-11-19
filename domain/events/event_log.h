@@ -7,12 +7,30 @@
 
 #define ND_EVENT_LOG_MAX 16
 
-typedef struct {
-    nd_event_record_t entries[ND_EVENT_LOG_MAX];
-    uint32_t counters[ND_EVENT_KIND_COUNT];
-    uint16_t head;
-    uint16_t count;
-} nd_event_log_t;
+/* Bytes an embedder reserves for the aggregate; the layout stays private. */
+#define ND_EVENT_LOG_STORAGE_BYTES                                        \
+    (((ND_EVENT_LOG_MAX * sizeof(nd_event_record_t)                       \
+       + ND_EVENT_KIND_COUNT * sizeof(uint32_t) + 2u * sizeof(uint16_t))   \
+      + sizeof(uint32_t) - 1u)                                            \
+     / sizeof(uint32_t) * sizeof(uint32_t))
+
+typedef struct nd_event_log nd_event_log_t;
+
+typedef union {
+    uint8_t bytes[ND_EVENT_LOG_STORAGE_BYTES];
+    uint32_t align;
+} nd_event_log_storage_t;
+
+static inline nd_event_log_t *nd_event_log_of(nd_event_log_storage_t *storage)
+{
+    return (nd_event_log_t *)(void *)storage;
+}
+
+static inline const nd_event_log_t *
+nd_event_log_of_const(const nd_event_log_storage_t *storage)
+{
+    return (const nd_event_log_t *)(const void *)storage;
+}
 
 void nd_event_log_init(nd_event_log_t *log);
 int nd_event_log_append(nd_event_log_t *log,
