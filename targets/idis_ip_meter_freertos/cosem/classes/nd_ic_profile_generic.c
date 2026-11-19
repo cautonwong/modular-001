@@ -695,8 +695,9 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
     }
     switch (method_id) {
     case 1:
-        nd_profile_store_reset(&profile->store);
-        return ND_OK;
+        return nd_idis_profiles_reset(ctx, profile) == 0
+                   ? ND_OK
+                   : ND_ERR_OPERATION_NOT_POSSIBLE;
     case 3: { /* get_buffer_by_range(from, to) */
         uint32_t from = 0;
         uint32_t to = 0;

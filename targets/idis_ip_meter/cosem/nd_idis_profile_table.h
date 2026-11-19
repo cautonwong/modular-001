@@ -46,4 +46,14 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
                                const nd_profile_watchdog_t *watchdog,
                                uint8_t reset_legacy);
 
+/*
+ * Boot gate around nd_idis_profile_table_init with reset_legacy == 0.
+ * Returns 0 when every profile registered, -1 on a device error. The product
+ * boot must stop on -1: running on marks every class-7 object undefined and
+ * leaves both event logs empty, while the watchdog restarts the scan.
+ */
+int nd_idis_profile_table_boot(nd_idis_profiles_t *profiles, nd_store_t *flash,
+                               const nd_clock_port_t *clock,
+                               const nd_profile_watchdog_t *watchdog);
+
 #endif

@@ -497,3 +497,12 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
     }
     return ND_IDIS_PROFILE_TABLE_COUNT;
 }
+
+int nd_idis_profile_table_boot(nd_idis_profiles_t *profiles, nd_store_t *flash,
+                               const nd_clock_port_t *clock,
+                               const nd_profile_watchdog_t *watchdog)
+{
+    return nd_idis_profile_table_init(profiles, flash, clock, watchdog, 0) > 0
+               ? 0
+               : -1;
+}

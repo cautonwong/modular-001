@@ -901,6 +901,11 @@ int main(int argc, char **argv)
         &objects.event, ND_IDIS_EVENT_LOG_POWER_FAILURE,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
+    /* Same boot report as the product composition roots: a retained pre-v4
+     * image holds every profile store. */
+    if (nd_idis_profiles_legacy_held(&objects.profiles)) {
+        (void)nd_idis_event_raise(&objects.event, 12);
+    }
     static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
         {1, 0, 1, 4, 0, 255}, {1, 0, 2, 4, 0, 255},
         {1, 0, 3, 4, 0, 255}, {1, 0, 4, 4, 0, 255},

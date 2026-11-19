@@ -402,11 +402,15 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .feed = profile_watchdog_feed,
     };
     /* Fail closed on a pre-v4 image: keep it, hold appends, and let the bench
-     * reset/migration discard it. See docs/design/record-retrieval.md. */
-    int profiles_ok =
-        nd_idis_profile_table_init(&objects.profiles, board_flash_port(),
-                                   &composition.clock_port, &profile_watchdog,
-                                   0) > 0;
+     * reset/migration discard it. See docs/design/record-retrieval.md.
+     * A device error instead stops the boot: running with zero profiles
+     * leaves every class-7 object undefined, and the watchdog restarts the
+     * scan after main returns. */
+    if (nd_idis_profile_table_boot(&objects.profiles, board_flash_port(),
+                                   &composition.clock_port,
+                                   &profile_watchdog) != 0) {
+        return -1;
+    }
     mcu_clear_watchdog();
 
     composition.port = (nd_cosem_port_t){
@@ -469,7 +473,9 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         (void)nd_idis_script_execute(&objects.scripts, &composition.port, 1,
                                      &ND_OBIS_SCRIPT_TARIFF, 1);
     }
-    if (!profiles_ok) {
+    /* Event 12: the retained pre-v4 image holds every profile store, so the
+     * operator can see why no profile grows. */
+    if (nd_idis_profiles_legacy_held(&objects.profiles)) {
         (void)nd_idis_event_raise(&objects.event, 12);
     }
     uint16_t calibration_event =

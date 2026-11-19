@@ -49,6 +49,11 @@ int nd_profile_store_append(nd_profile_store_t *profile,
                             const uint8_t *record, size_t length);
 int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
                           uint8_t *record, size_t capacity, size_t *length);
+/* Resets this ring and clears this store's hold. Releasing one store while
+ * another still holds lets this ring's next sector erase destroy an
+ * overlapping pre-v4 image; object-model callers use
+ * nd_idis_profiles_reset, and only the table init reset policy discards all
+ * holds. */
 int nd_profile_store_reset(nd_profile_store_t *profile);
 /* Fail closed: refuse appends so a retained pre-v4 image cannot be
  * overwritten. Cleared only by a successful reset. */

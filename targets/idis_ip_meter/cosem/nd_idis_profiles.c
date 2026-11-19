@@ -68,6 +68,29 @@ nd_idis_profile_state_t *nd_idis_profiles_find(nd_idis_profiles_t *profiles,
     return NULL;
 }
 
+int nd_idis_profiles_legacy_held(const nd_idis_profiles_t *profiles)
+{
+    if (profiles == NULL) {
+        return 0;
+    }
+    for (uint8_t index = 0; index < profiles->count; index++) {
+        if (profiles->items[index].store.legacy != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int nd_idis_profiles_reset(nd_idis_profiles_t *profiles,
+                           nd_idis_profile_state_t *profile)
+{
+    if (profiles == NULL || profile == NULL
+        || nd_idis_profiles_legacy_held(profiles)) {
+        return -1;
+    }
+    return nd_profile_store_reset(&profile->store);
+}
+
 int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
                                const nd_cosem_port_t *port, uint8_t client_sap,
                                const nd_clock_value_t *now)

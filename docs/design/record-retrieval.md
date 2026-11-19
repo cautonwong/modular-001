@@ -101,16 +101,30 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   不再回扫旧 base，避免把 v4 记录误判成旧镜像。代价是 buggy build 跑过、
   已经写入 v4 数据的混合状态不会被识别。
 - 探测到镜像返回 `ND_PROFILE_STORE_LEGACY_IMAGE`，store 进入 hold：append
-  拒绝写入，`nd_profile_store_reset` 成功后才解除。组合根（两个 target 的
-  `app/main.c`）显式选择 fail closed（`reset_legacy = 0`）：保留旧镜像，不
-  自动 reset、不自动迁移，全部 profile 和 event log 仍然注册，维护动作可以
-  通过已注册的 store 调 `nd_profile_store_reset`。任一 profile 探测到旧镜像
-  时 hold 全部 profile，因为 v4 region 与旧 base 有重叠（例如旧 PQ_LOG 记录
-  落在新 COMM region 内），只 hold 单个 profile 挡不住别的 ring 覆盖旧数据。
-  迁移尚未实现；显式 reset 会丢弃全部 pre-v4 profile 历史，属于维护决定。
+  拒绝写入。组合根（两个 target 的 `app/main.c`）显式选择 fail closed
+  （`reset_legacy = 0`）：保留旧镜像，不自动 reset、不自动迁移，全部
+  profile 和 event log 仍然注册。任一 profile 探测到旧镜像时 hold 全部
+  profile，因为 v4 region 与旧 base 有重叠（例如旧 PQ_LOG 记录落在新 COMM
+  region 内），只 hold 单个 profile 挡不住别的 ring 覆盖旧数据。
+- hold 是表级状态，释放也必须是表级动作。class-7 method 1 通过
+  `nd_idis_profiles_reset` 复位单个 profile；任一 store 仍处于 hold 时直接
+  返回 operation-not-possible，不写 mark、不擦扇区。原因是 per-store 释放
+  会把该 store 的 v4 ring 打开，而 ring 的扇区可能覆盖别的 store 的旧
+  base：BILLING region `[0, 8192)` 包含旧 LOAD_PROFILE_1 元数据（4096），
+  只释放 Billing 后它的下一次扇区擦除就会毁掉仍被保护的 LP1 镜像。解除
+  hold 的唯一入口是 init 的 reset 策略（`reset_legacy = 1`，维护/bench
+  使用），它显式丢弃全部 pre-v4 历史；迁移尚未实现。
+- hold 可观测：组合根在绑定 event 后检查 `nd_idis_profiles_legacy_held`，
+  有 hold 就 raise event 12（program memory error，profile status 置
+  ERR|DNV）。event 状态（`EEPROM_EVENT`）保存 latest code 和计数；标准
+  event log profile 本身处于 hold，append 被拒，所以日志条目数为 0 是预期
+  现象，不是未注册。
 - 设备错误与无效槽内容分开：recover 或 legacy 探测期间任何 store read 失败
   都让 init 返回 -1。瞬时 SPI 错误不再被当作"空 store"，否则 head 会越过
-  活记录，或首次 append 擦掉正在使用的扇区。
+  活记录，或首次 append 擦掉正在使用的扇区。启动必须把 init 失败当成失败：
+  `nd_idis_profile_table_boot` 只在 22 个 profile 全部注册时返回 0；组合根
+  返回非零退出 `main`，看门狗随后重启并重试扫描。继续运行会得到
+  `profiles->count == 0`，所有 class-7 对象未定义、两个 event log 为空。
 - 启动扫描（空白 flash 的最坏情况，host 实测）：8827 次 store 事务 /
   712,484 字节 = 4960 次 128 B 整槽读 + 22 次 32 B legacy 元数据读 +
   3845 次 20 B legacy 头读。每次 store read 后调用组合根注入的 watchdog
@@ -128,4 +142,22 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   全失败和中途失败都让 init 返回 -1。
 - `test_idis_profile_table`：旧 PQ base（167936）的镜像在 v4 表初始化时被
   探测到，retain 策略下所有 profile 仍注册且 append 被拒；reset 策略解除；
-  空白 flash 的整表启动扫描的 feed 计数与间隔预算。
+  空白 flash 的整表启动扫描的 feed 计数与间隔预算。新增：
+  `test_reset_refused_while_legacy_image_is_held` 让 Billing 的 head 停在
+  4096 扇区，断言 class-7 method 1 被拒且旧 LP1 元数据逐字节不变；
+  `test_reset_failure_is_reported` 让擦除失败，断言 method 1 返回
+  operation-not-possible；`test_boot_refuses_zero_profiles` 用全失败读的
+  store 断言 boot gate 返回 -1；`test_legacy_hold_is_observable` 断言
+  `nd_idis_profiles_legacy_held` 从 0 变 1。
+- 验收 `idis.legacy-profile-hold`（`targets/idis_ip_meter/tests/acceptance`）：
+  在 `flash.bin` 的 4096 写入 pre-v4 LOAD_PROFILE_1 元数据，host runner 连续
+  启动两次，断言 `profiles=22`、`event=12`（hold 可观测）、`billing=0` 和
+  `event_log=0`（append 被拒），并逐字节核对旧元数据未被覆盖。**未覆盖**：
+  host 的 file store 不能注入启动扫描的读错误，“init 失败即启动失败”
+  只能在 `test_idis_profile_table` 用 fault store 验证 gate；target 的
+  `main.c` 调用点和看门狗复位路径需要 ARM 编译加真机，host 不代替。host
+  runner 走 `nd_idis_profiles_init`（configs），target 走
+  `nd_idis_profile_table_init`，两者共用 hold 逻辑，但扫描错误注入只在
+  unit gate 上覆盖。host runner 没有 class-7 action 的注入入口，所以
+  “method 1 在 hold 期间被拒”由 `test_reset_refused_while_legacy_image_is_held`
+  覆盖，不在验收里重复。

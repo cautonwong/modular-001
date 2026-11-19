@@ -41,6 +41,17 @@ void nd_idis_profiles_bind_port(nd_idis_profiles_t *profiles,
 nd_idis_profile_state_t *nd_idis_profiles_find(nd_idis_profiles_t *profiles,
                                                const nd_obis_t *ln);
 
+/* 1 while any store retains a pre-v4 image. The boot composition reports it
+ * so an operator can see why no profile grows. */
+int nd_idis_profiles_legacy_held(const nd_idis_profiles_t *profiles);
+
+/* Reset one profile's ring. Refused while any store is held: releasing one
+ * store lets its v4 ring erase a neighbouring region that still holds a
+ * pre-v4 image (BILLING covers the old LOAD_PROFILE_1 base). Release the
+ * holds through the init reset policy, which discards every old image. */
+int nd_idis_profiles_reset(nd_idis_profiles_t *profiles,
+                           nd_idis_profile_state_t *profile);
+
 int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
                                const nd_cosem_port_t *port, uint8_t client_sap,
                                const nd_clock_value_t *now);

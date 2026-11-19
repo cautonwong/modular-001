@@ -68,7 +68,7 @@ targets/host/host_main.c day0 19
 targets/host/host_main.c records 20
 targets/host/host_main.c arena_memory 83
 targets/host/host_main.c energy_memory 84
-targets/host/idis_host_main.c buffer 1029
+targets/host/idis_host_main.c buffer 1034
 targets/idis_ip_meter/app/baremetal.c systick_ticks 6
 targets/idis_ip_meter/app/board_ports.c rtc_scratch 28
 targets/idis_ip_meter/app/board_ports.c flash_sector 52
@@ -90,7 +90,7 @@ targets/idis_ip_meter/app/main.c backlight 102
 targets/idis_ip_meter/app/main.c relay_connected 103
 targets/idis_ip_meter/app/main.c relay_feedback_pending 104
 targets/idis_ip_meter/app/main.c relay_feedback_seconds 105
-targets/idis_ip_meter/app/main.c battery_low 498
+targets/idis_ip_meter/app/main.c battery_low 504
 targets/idis_ip_meter/board/board_eeprom.c DEVICE_ERR 8
 targets/idis_ip_meter/board/board_eeprom.c error_streak 9
 targets/idis_ip_meter/board/board_eeprom.c eeprom_storage 57
@@ -139,8 +139,8 @@ targets/idis_ip_meter_freertos/app/main.c backlight 105
 targets/idis_ip_meter_freertos/app/main.c relay_connected 106
 targets/idis_ip_meter_freertos/app/main.c relay_feedback_pending 107
 targets/idis_ip_meter_freertos/app/main.c relay_feedback_seconds 108
-targets/idis_ip_meter_freertos/app/main.c battery_low 501
-targets/idis_ip_meter_freertos/app/main.c app_last_second 674
+targets/idis_ip_meter_freertos/app/main.c battery_low 507
+targets/idis_ip_meter_freertos/app/main.c app_last_second 680
 targets/idis_ip_meter_freertos/board/board_eeprom.c DEVICE_ERR 8
 targets/idis_ip_meter_freertos/board/board_eeprom.c error_streak 9
 targets/idis_ip_meter_freertos/board/board_eeprom.c eeprom_storage 57
