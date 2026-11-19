@@ -117,6 +117,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/memory/file_store.c
     ${BLADE_ROOT}/infra/memory/parameter_store.c
     ${BLADE_ROOT}/infra/storage/pulse_store.c
+    ${BLADE_ROOT}/infra/storage/pulse_snapshot.c
     ${BLADE_ROOT}/infra/storage/block_memory.c
 )
 target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
