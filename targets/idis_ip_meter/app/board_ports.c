@@ -7,6 +7,7 @@
 
 #include "domain/common/store.h"
 #include "components/core/fifo/fifo.h"
+#include "components/core/types/measurement_scale.h"
 #include "infra/memory/sector_store.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "targets/idis_ip_meter/board/board_rn8209.h"
@@ -331,8 +332,9 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (nd_rn8209_read(board_rn8209(), ND_RN8209_URMS, &raw, 3) != 0) {
             return -1;
         }
-        value = (int64_t)(((float)calibration_voltage / 1000000000.0f)
-                          * (float)raw)
+        value = measurement_scale_clamp(((float)calibration_voltage
+                                         / 1000000000.0f)
+                                        * (float)raw)
                 / 10;
         scaler = -1;
         unit = ND_MEASUREMENT_UNIT_VOLT;
@@ -342,8 +344,9 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (nd_rn8209_read(board_rn8209(), ND_RN8209_IARMS, &raw, 3) != 0) {
             return -1;
         }
-        value = (int64_t)(((float)calibration_current / 1000000000.0f)
-                          * (float)raw)
+        value = measurement_scale_clamp(((float)calibration_current
+                                         / 1000000000.0f)
+                                        * (float)raw)
                 / 10;
         scaler = -3;
         unit = ND_MEASUREMENT_UNIT_AMPERE;
@@ -353,8 +356,9 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (nd_rn8209_read(board_rn8209(), ND_RN8209_POWERPA, &raw, 4) != 0) {
             return -1;
         }
-        value = (int64_t)(((float)calibration_power / 1000000000.0f)
-                          * (float)(int32_t)raw);
+        value = measurement_scale_clamp(((float)calibration_power
+                                         / 1000000000.0f)
+                                        * (float)(int32_t)raw);
         unit = ND_MEASUREMENT_UNIT_WATT;
         break;
     case ND_MEASURE_FREQUENCY:
