@@ -11,7 +11,9 @@ IDIS 对象模型，但列表不是完整的对象注册表。
 
 ## 2. 实测数据
 
-数据来自 `idis_host_runner --audit` 的 2026-11-14 运行结果。
+对象数来自 `idis_host_runner --audit` 的 2026-11-19 运行，与 2026-11-14 相同。
+ROM 和 RAM 来自 2026-11-19 的构建：pinned ARM GNU 14.3.rel1（GitHub CI 固定
+工具链）和本机 Zephyr 14.3.0。
 
 | 指标 | 数值 |
 |---|---:|
@@ -20,19 +22,52 @@ IDIS 对象模型，但列表不是完整的对象注册表。
 | 全量条目最小 ROM（class 1 B + version 1 B + OBIS 6 B） | 2478 B |
 | 全量条目含访问权限（约 8 B/条） | 2832 B |
 | object_list 响应大小（约 28 B/条） | 9912 B |
-| FreeRTOS ROM 余量（ELF section，102 KiB 预算） | 1388 B |
-| IDIS 裸机 ROM 余量 | 5477 B |
-| FreeRTOS RAM 余量（64 KiB） | 11872 B |
 
-结论。354 条全量注册表放不进 FreeRTOS 的 1388 B ROM 余量。裸机余量也不够
-带访问权限的全量表。object_list 响应约 9.9 KiB，超过常见单帧 APDU，需要
-block transfer 或子集策略。
+ROM 预算 103 KiB（105472 B），数值为 checker 口径：
+
+| lane | pinned ARM 14.3.rel1 | local Zephyr 14.3.0 |
+|---|---:|---:|
+| FreeRTOS IRQ | 104676 B，余 796 B | 101944 B，余 3528 B |
+| FreeRTOS POLL | 101988 B，余 3484 B | 99256 B，余 16216 B |
+| 裸机 IRQ | 100332 B，余 5140 B | 97599 B，余 7873 B |
+| 裸机 POLL | 97848 B，余 7624 B | 95115 B，余 10357 B |
+
+RAM 预算 64 KiB（65536 B）。两套工具链的数字相同：
+
+| lane | RAM | 余量 |
+|---|---:|---:|
+| FreeRTOS IRQ | 58100 B | 7436 B |
+| FreeRTOS POLL | 56588 B | 8948 B |
+| 裸机 IRQ | 45560 B | 19976 B |
+| 裸机 POLL | 44048 B | 21488 B |
+
+把全量表放进最窄的 FreeRTOS IRQ lane：
+
+| 口径 | ROM 余量 | 2478 B 最小表 | 2832 B 权限表 |
+|---|---:|---:|---:|
+| pinned ARM 14.3.rel1 | 796 B | 放不进 | 放不进 |
+| local Zephyr 14.3.0 | 3528 B | 余 1050 B | 余 696 B |
+
+结论。354 条全量注册表的最小 ROM 是 2478 B。按 pinned CI 口径，FreeRTOS IRQ
+只剩 796 B，放不进。按本机 Zephyr 口径，2478 B 能放进 3528 B，但只剩 1050 B；
+带访问权限的 2832 B 只剩 696 B，任何后续增长都会顶破预算。所以按 CI 口径不可行，
+按本机口径只剩极小余量，产品上仍不建议全量表。裸机 IRQ 在两个口径下都放得下
+权限表，但同一功能也要在 FreeRTOS 上成立。object_list 响应约 9.9 KiB，超过
+常见单帧 APDU，需要 block transfer 或子集策略。
+
+口径说明。ROM 以链接脚本的 `_sidata + SIZEOF(.data)` 断言为准。
+`check_idis_firmware.py` 的 rom 只加 `.isr_vector`、`.text` 和 `.data`，漏掉单独
+存放的 `.ARM.exidx` 孤儿段（8 B），所以同一镜像的 `.bin` 通常比 checker 报的
+rom 大 8 B，个别镜像还会因对齐再多 1 B。上表用 checker 口径；按断言口径，
+两处能放进的余量各少 8 B，结论不变。
 
 ## 3. 可选方案
 
 ### A. 全量 ROM 表
 
-不可行。至少 2478 B，FreeRTOS 只有 1324 B。
+按 CI 口径不可行。pinned ARM 14.3.rel1 的 FreeRTOS IRQ 放不下 2478 B 的最小表。
+按本机 Zephyr 14.3.0 口径，最小表能放进，但只剩约 1 KiB；带访问权限的表只剩
+不到 0.7 KiB（第 2 节表）。两套口径的差别不改变产品结论，全量表仍不建议。
 
 ### B. ROM 子集表
 
@@ -63,7 +98,7 @@ block transfer 或子集策略。
 现在保留 D。理由如下。
 
 1. DLMS 传输层还没有接，object_list 没有真实客户端消费。
-2. FreeRTOS ROM 余量只有 1324 B，任何全量方案都要先解决预算。
+2. FreeRTOS IRQ 的 ROM 余量放不进最小全量表（第 2 节），任何全量方案都要先解决预算。
 3. 全量列表的响应需要 block transfer，当前 APDU 路径没有该能力。
 
 等传输层和客户端需求明确后，优先做 C。如果产品只暴露声明子集，做 B。
@@ -123,15 +158,13 @@ python3 tools/build_idis_registry.py \
 工具跑 `--audit`，取属性 1 返回 OK 的对象（当前 354 条，2842 B），生成 blob，
 并按需写入 EEPROM 镜像。产线写入流程复用现有参数上传通道。
 
-### 预算（实测）
+### 预算
 
 | 项目 | 数值 |
 |---|---:|
 | 注册表 RAM（360 × 8 B） | 2880 B |
 | blob 上限（354 条） | 2842 B |
-| 裸机镜像 ROM | 96103 B / 102400 B |
-| FreeRTOS 镜像 ROM | 100248 B / 102400 B |
 
-FreeRTOS 余量 2152 B，裸机余量 6297 B。本次回收来自把 22 个 profile 描述里的
-`captures[12]` 固定数组改成共享的扁平 capture_pool，ROM 减少约 1.9 KiB。
-object_list 全量响应约 9.9 KiB，仍需要 block transfer；当前 APDU 实现无法一次返回 354 条。
+镜像 ROM 余量见第 2 节。本次回收来自把 22 个 profile 描述里的 `captures[12]`
+固定数组改成共享的扁平 capture_pool，ROM 减少约 1.9 KiB。object_list 全量响应
+约 9.9 KiB，仍需要 block transfer；当前 APDU 实现无法一次返回 354 条。
