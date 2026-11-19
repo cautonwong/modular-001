@@ -356,7 +356,7 @@ double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一�
 | target | 绑定 | journal / base | 掉电窗口 | 备注 |
 | --- | --- | --- | --- | --- |
 | IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 7 个脉冲（granularity 8） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲；MX25 的 byte-program endurance 未确认，用 8 保守 |
-| IDIS FreeRTOS | 整记录（不绑 port） | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | E2a 实测 +48 B；pinned 余量 636 B 仍装不下 snapshot+适配器，保留旧路径 |
+| IDIS FreeRTOS | 整记录（不绑 port） | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | E2a pinned 实测 +48 B（104916 -> 104964，余 508 B）；snapshot+适配器约 +1.2 KiB，装不下，保留旧路径 |
 | stategrid | EEPROM journal | 0xC000 起 6 KiB（每方向 22,400 bits） | 1 个脉冲 | 当前每 200 脉冲保存是最差磨损；区域若不空闲则退回 snapshot |
 | host | file block | flash 文件 0xA0000 16 KiB journal；EEPROM 文件 0xE800/0xEC00 base | 1 个脉冲 | `block_file` 跨进程保留 journal 和 base |
 
@@ -383,10 +383,10 @@ double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一�
 
 ## 10. 待拍板的产品决定
 
-1. IDIS FreeRTOS 的 ROM。E2a 实测：snapshot + 适配器的 IRQ lane 增加约
-   1.2 KiB，pinned 余量 636 B 放不下；只保留旧整记录适配层增加 48 B
-   （102184 -> 102232 本机 Zephyr，pinned 推算 104836 -> 104884，余 588 B）。
-   决定：FreeRTOS 不绑 port，保留 commit 间隔的丢失窗口；等预算释放再绑。
+1. IDIS FreeRTOS 的 ROM。E2a 实测：snapshot + 适配器的 IRQ lane 在本机
+   Zephyr 上增加约 1.2 KiB，pinned 余量放不下；只保留旧整记录适配层在
+   pinned 上增加 48 B（104916 -> 104964，余 508 B）。决定：FreeRTOS 不绑
+   port，保留 commit 间隔的丢失窗口；等预算释放再绑。
 2. MX25L3206E 的 endurance 口径。未确认按 byte program 计，所以 IDIS 裸机
    已用 granularity 8，把掉电边界从 1 改成 7；确认按 erase 计后可以回到 1。
 3. commit 时序。4 KiB sector erase 典型 200 ms、最坏 1.6 s，看门狗 2 s。
@@ -430,8 +430,10 @@ replay 计数、写入次数、重启后的恢复值。
 - IDIS 验收 12 条全过，新增 `idis.energy-journal-power-cut`：130 s 无最终
   保存后重启，`energy_raw` 从 20650 恢复到 20675，0 丢失。
 - ARM ROM（本机 Zephyr 14.3.0）：裸机 95355 -> 98896 B；FreeRTOS IRQ
-  102184 -> 102232 B（+48 B）。pinned 14.3.rel1 IRQ 推算
-  104836 -> 104884 B，仍余 588 B。
+  102184 -> 102232 B。
+- ARM ROM（pinned GNU 14.3.rel1）：裸机 98088 -> 101628 B，余 3844 B；
+  FreeRTOS IRQ 104916 -> 104964 B（+48 B），余 508 B；FreeRTOS poll
+  102276 B，余 3196 B。
 - `check_idis_twins.py`、`check-arm.sh`、`check_idis_firmware.py`、
   `check_layers.py`、`check_components.py`、`check_component_standard.py`、
   `check_mutable_globals.py`、`check_domain_contracts.py` 全绿。
