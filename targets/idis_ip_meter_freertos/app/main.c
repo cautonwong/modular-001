@@ -157,7 +157,10 @@ static void load_persisted(void)
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_load(&objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_load(&objects.energy, eeprom, EEPROM_ENERGY);
+    /* No pulse port: the journal and snapshot engines do not fit the pinned
+     * ROM margin, so the whole-record path keeps its commit-interval loss
+     * window. See docs/design/energy-pulse-store.md. */
+    (void)nd_idis_energy_load(&objects.energy, NULL, eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_load(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_load(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_load(&objects.disconnect, eeprom,
@@ -202,7 +205,7 @@ static void save_persisted(void)
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_save(&objects.energy, NULL, eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_save(&objects.disconnect, eeprom,
@@ -459,7 +462,7 @@ static void accumulate_demand(void)
 static void save_critical_state(void)
 {
     nd_store_t *eeprom = board_store_port();
-    (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_save(&objects.energy, NULL, eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);

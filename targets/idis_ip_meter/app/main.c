@@ -35,8 +35,12 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_profiles.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+#include "infra/drivers/storage/block/block_ops.h"
+#include "infra/storage/pulse_store.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
+#include "targets/idis_ip_meter/board/board_eeprom.h"
+#include "targets/idis_ip_meter/board/board_flash.h"
 
 
 enum {
@@ -61,6 +65,12 @@ enum {
     EEPROM_SETUP = 36864u,
     EEPROM_REGISTRY = ND_IDIS_REGISTRY_EEPROM_OFFSET,
     EEPROM_PERIOD = 300u,
+    EEPROM_ENERGY_BASE = 0xE800u,
+    EEPROM_ENERGY_BASE_ALT = 0xEC00u,
+    EEPROM_ENERGY_BASE_BYTES = 1024u,
+    /* Free between the 640 KiB profile region and the 1 MiB image region. */
+    FLASH_ENERGY_JOURNAL = 0xA0000u,
+    FLASH_ENERGY_JOURNAL_BYTES = 16384u,
     FLASH_IMAGE = 1048576u
 };
 
@@ -68,10 +78,14 @@ static nd_idis_objects_t objects;
 static nd_cosem_port_t port;
 static nd_clock_port_t clock_port;
 static nd_measurement_port_t measurement;
+static nd_pulse_store_storage_t energy_pulse_storage;
+static nd_eeprom_block_t energy_eeprom_block;
+static nd_flash_block_t energy_flash_block;
 /* cm0_systick_init() programs a 10 ms SysTick, and ndv_timer_tick() uses
  * that same unit. Keep the second counter separate from the timer ticks. */
 static uint64_t energy_pulse_fraction;
 static uint32_t last_save;
+static int energy_commit_pending;
 static int power_failed;
 static int cover_open;
 static int key_down;
@@ -149,12 +163,34 @@ static nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
     };
 }
 
+static int energy_pulse_store_init(void)
+{
+    nd_eeprom_block_init(&energy_eeprom_block, board_eeprom(),
+                         BOARD_EEPROM_SIZE);
+    nd_flash_block_init(&energy_flash_block, board_flash(), BOARD_FLASH_SIZE);
+    nd_pulse_store_config_t config = {
+        .block = nd_flash_block_port(&energy_flash_block),
+        .base_block = nd_eeprom_block_port(&energy_eeprom_block),
+        .journal_offset = FLASH_ENERGY_JOURNAL,
+        .journal_bytes = FLASH_ENERGY_JOURNAL_BYTES,
+        .base_offset = {EEPROM_ENERGY_BASE, EEPROM_ENERGY_BASE_ALT},
+        .base_capacity = EEPROM_ENERGY_BASE_BYTES,
+        /* The MX25L3206E byte-program endurance is not confirmed; 8 bounds a
+         * power cut at 7 pulses and cuts byte programs by 8. */
+        .granularity = 8u,
+    };
+
+    return nd_pulse_store_init(&energy_pulse_storage, &config);
+}
+
 static void load_persisted(void)
 {
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_load(&objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_load(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_load(&objects.energy,
+                              nd_pulse_store_port(&energy_pulse_storage),
+                              eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_load(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_load(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_load(&objects.disconnect, eeprom,
@@ -199,7 +235,9 @@ static void save_persisted(void)
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_save(&objects.energy,
+                              nd_pulse_store_port(&energy_pulse_storage),
+                              eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_save(&objects.disconnect, eeprom,
@@ -370,6 +408,7 @@ static void init_objects(void)
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
+    (void)energy_pulse_store_init();
     load_persisted();
     nd_idis_single_action_apply_defaults(&objects.single_action);
     nd_dlms_datetime_t boot_clock;
@@ -427,12 +466,18 @@ static void accumulate_energy(void)
     uint32_t pulses = (uint32_t)(energy_pulse_fraction / 1000000ULL);
     energy_pulse_fraction %= 1000000ULL;
     if (pulses > 0) {
-        nd_energy_channel_id_t channel =
-            watts < 0 ? ND_ENERGY_CHANNEL_ACTIVE_EXPORT
-                      : ND_ENERGY_CHANNEL_ACTIVE_IMPORT;
-        (void)nd_energy_set_add_pulses(
-            &objects.energy, channel,
-            nd_ic_register_activation_tariff(&objects.activation), pulses);
+        nd_energy_direction_t direction =
+            watts < 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
+        uint8_t tariff =
+            nd_ic_register_activation_tariff(&objects.activation);
+        nd_pulse_store_t *store =
+            nd_pulse_store_port(&energy_pulse_storage);
+        for (uint32_t pulse = 0; pulse < pulses; pulse++) {
+            if (nd_idis_energy_pulse(&objects.energy, store, direction,
+                                     tariff) != 0) {
+                energy_commit_pending = 1;
+            }
+        }
     }
 }
 
@@ -456,7 +501,9 @@ static void accumulate_demand(void)
 static void save_critical_state(void)
 {
     nd_store_t *eeprom = board_store_port();
-    (void)nd_idis_energy_save(&objects.energy, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_save(&objects.energy,
+                              nd_pulse_store_port(&energy_pulse_storage),
+                              eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
@@ -538,6 +585,12 @@ static void on_second(uint32_t seconds)
     if (seconds - last_save >= EEPROM_PERIOD) {
         last_save = seconds;
         save_persisted();
+    }
+    if (energy_commit_pending
+        && nd_idis_energy_save(&objects.energy,
+                               nd_pulse_store_port(&energy_pulse_storage),
+                               board_store_port(), EEPROM_ENERGY) == 0) {
+        energy_commit_pending = 0;
     }
 }
 

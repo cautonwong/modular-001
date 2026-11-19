@@ -49,7 +49,7 @@ include(${CMAKE_CURRENT_BINARY_DIR}/product_sources.cmake)
 list(TRANSFORM PRODUCT_SOURCES PREPEND "${ROOT}/")
 # The domain and device-driver closure comes from product.yaml and the
 # component manifests; the target no longer compiles every file itself.
-list(FILTER PRODUCT_SOURCES INCLUDE REGEX "/domain/|/infra/drivers/")
+list(FILTER PRODUCT_SOURCES INCLUDE REGEX "/domain/|/infra/drivers/|/infra/storage/")
 set(LAYER_SOURCES ${PRODUCT_SOURCES})
 set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
@@ -87,6 +87,9 @@ target_include_directories(idis_freertos PRIVATE
     ${ROOT}/infra/third_party/arm/cmsis)
 
 target_compile_definitions(idis_freertos PRIVATE IDIS_PHASES=${IDIS_PHASES})
+# The pulse engines do not fit the pinned ROM margin (docs/design/
+# energy-pulse-store.md), so this product keeps the whole-record path.
+target_compile_definitions(idis_freertos PRIVATE ND_IDIS_ENERGY_LEGACY_ONLY=1)
 # Board transport modes are compile-time and selected per product. Defaults
 # keep the polling path that has HIL history.
 set(ND_BOARD_UART_MODE 0 CACHE STRING "0 poll, 1 irq")

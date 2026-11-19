@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "infra/memory/file_store.h"
+#include "infra/storage/block_memory.h"
+#include "infra/storage/pulse_store.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
@@ -46,6 +48,11 @@
 #define EEPROM_IMAGE 43008u
 #define EEPROM_SETUP 45056u
 #define EEPROM_REGISTRY ND_IDIS_REGISTRY_EEPROM_OFFSET
+#define EEPROM_ENERGY_BASE 0xE800u
+#define EEPROM_ENERGY_BASE_ALT 0xEC00u
+#define EEPROM_ENERGY_BASE_BYTES 1024u
+#define FLASH_ENERGY_JOURNAL 0xA0000u
+#define FLASH_ENERGY_JOURNAL_BYTES 16384u
 
 _Static_assert(ND_IDIS_REGISTRY_EEPROM_OFFSET
                    + ND_IDIS_REGISTRY_HEADER_SIZE
@@ -560,6 +567,9 @@ int main(int argc, char **argv)
 
     nd_file_store_t eeprom;
     nd_file_store_t flash;
+    nd_block_file_t energy_flash_block;
+    nd_block_file_t energy_eeprom_block;
+    nd_pulse_store_storage_t energy_pulse_storage;
     char eeprom_path[512];
     char flash_path[512];
     if (backup_dir != NULL) {
@@ -570,11 +580,34 @@ int main(int argc, char **argv)
             fprintf(stderr, "cannot open backup files in %s\n", backup_dir);
             return 1;
         }
+        if (nd_block_file_open(&energy_eeprom_block, eeprom_path, EEPROM_SIZE)
+                != 0
+            || nd_block_file_open(&energy_flash_block, flash_path, FLASH_SIZE)
+                != 0) {
+            fprintf(stderr, "cannot open energy pulse blocks in %s\n",
+                    backup_dir);
+            return 1;
+        }
         printf("backup: %s, %s\n", eeprom_path, flash_path);
     } else {
         fprintf(stderr, "--backup-files DIR is required for the IDIS host\n");
         return 2;
     }
+    nd_pulse_store_config_t energy_pulse_config = {
+        .block = nd_block_file_port(&energy_flash_block),
+        .base_block = nd_block_file_port(&energy_eeprom_block),
+        .journal_offset = FLASH_ENERGY_JOURNAL,
+        .journal_bytes = FLASH_ENERGY_JOURNAL_BYTES,
+        .base_offset = {EEPROM_ENERGY_BASE, EEPROM_ENERGY_BASE_ALT},
+        .base_capacity = EEPROM_ENERGY_BASE_BYTES,
+        .granularity = 1u,
+    };
+    if (nd_pulse_store_init(&energy_pulse_storage, &energy_pulse_config) != 0) {
+        fprintf(stderr, "cannot initialize the energy pulse store\n");
+        return 1;
+    }
+    nd_pulse_store_t *energy_pulses =
+        nd_pulse_store_port(&energy_pulse_storage);
 
     host_idis_clock_t clock_state = {
         .now = {.year = 2026, .month = 11, .day = 11, .hour = 0, .minute = 0,
@@ -677,8 +710,8 @@ int main(int argc, char **argv)
                                 EEPROM_DISCONNECT);
     (void)nd_ic_extended_load(objects.max_demand, nd_file_store_port(&eeprom),
                               EEPROM_MAX_DEMAND);
-    (void)nd_idis_energy_load(&objects.energy, nd_file_store_port(&eeprom),
-                              EEPROM_ENERGY);
+    (void)nd_idis_energy_load(&objects.energy, energy_pulses,
+                              nd_file_store_port(&eeprom), EEPROM_ENERGY);
     (void)nd_idis_clock_load(&objects.clock, nd_file_store_port(&eeprom),
                              EEPROM_CLOCK);
     (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
@@ -880,9 +913,9 @@ int main(int argc, char **argv)
             }
         }
         /* Simulated meter input: one active-import pulse on the active tariff. */
-        (void)nd_energy_set_add_pulses(
-            &objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
-            nd_ic_register_activation_tariff(&objects.activation), 1);
+        (void)nd_idis_energy_pulse(
+            &objects.energy, energy_pulses, ND_ENERGY_FORWARD,
+            nd_ic_register_activation_tariff(&objects.activation));
         if (second == 30) {
             (void)nd_idis_script_execute(&objects.scripts, &port, 16,
                                          &ND_OBIS_SCRIPT_TARIFF, 2);
@@ -1095,7 +1128,8 @@ int main(int argc, char **argv)
         || nd_ic_extended_save(objects.max_demand,
                                nd_file_store_port(&eeprom),
                                EEPROM_MAX_DEMAND) != 0
-        || nd_idis_energy_save(&objects.energy, nd_file_store_port(&eeprom),
+        || nd_idis_energy_save(&objects.energy, energy_pulses,
+                               nd_file_store_port(&eeprom),
                                EEPROM_ENERGY) != 0
         || nd_idis_clock_save(&objects.clock, nd_file_store_port(&eeprom),
                               EEPROM_CLOCK) != 0
@@ -1185,5 +1219,7 @@ int main(int argc, char **argv)
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);
+    nd_block_file_close(&energy_eeprom_block);
+    nd_block_file_close(&energy_flash_block);
     return 0;
 }

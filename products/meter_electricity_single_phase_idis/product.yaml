@@ -18,8 +18,10 @@ components:
   - domain.report
   - domain.security
   - soc.v85xxp_v8500
+  - driver.storage_block
   - driver.storage_eeprom
   - driver.storage_mx25l3206e
+  - infra.storage
   - driver.metering_rn8209
   - driver.security_esam
   - core.fifo

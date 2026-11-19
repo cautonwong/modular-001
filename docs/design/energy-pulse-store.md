@@ -1,6 +1,7 @@
 # 能量脉冲持久化（port 与引擎层）
 
-状态：E1 实现完成，target 组合根与验收接线在后续任务。
+状态：E1 实现完成。E2a 已把 journal 接到 IDIS 裸机与 host；IDIS FreeRTOS
+按 ROM 预算保留旧整记录路径，stategrid 留给 E2b。
 
 参考输入：
 
@@ -188,6 +189,9 @@ region 内共享一份元数据，两个方向各有自己的 bit 区：
 +12+N   4    CRC-32（覆盖前 12+N 字节）
 ```
 
+`nd_pulse_store_config_t.base_block` 可选，`NULL` 表示与 journal 同一设备。
+IDIS 裸机把 journal 放 flash、base 放 EEPROM，所以组合根分别构造两个 block 端口。
+
 `generation` 每次 commit 加一，slot = generation & 1。恢复时选 CRC 正确且
 generation 最大的 slot；新 slot 撕裂时旧 slot 仍完整。
 
@@ -351,10 +355,10 @@ double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一�
 
 | target | 绑定 | journal / base | 掉电窗口 | 备注 |
 | --- | --- | --- | --- | --- |
-| IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 1 个脉冲（granularity 1） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲 |
-| IDIS FreeRTOS | snapshot | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | 636 B ROM 余量装不下引擎，先保留旧窗口 |
+| IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 7 个脉冲（granularity 8） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲；MX25 的 byte-program endurance 未确认，用 8 保守 |
+| IDIS FreeRTOS | 整记录（不绑 port） | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | E2a 实测 +48 B；pinned 余量 636 B 仍装不下 snapshot+适配器，保留旧路径 |
 | stategrid | EEPROM journal | 0xC000 起 6 KiB（每方向 22,400 bits） | 1 个脉冲 | 当前每 200 脉冲保存是最差磨损；区域若不空闲则退回 snapshot |
-| host | RAM block 或 file block | 测试构造 | 1 个脉冲 / 199 个脉冲 | `block_ram` 用于单测，`block_file` 仅 host |
+| host | file block | flash 文件 0xA0000 16 KiB journal；EEPROM 文件 0xE800/0xEC00 base | 1 个脉冲 | `block_file` 跨进程保留 journal 和 base |
 
 组合根只构造端口并在启动时绑定一次；端口表用 `void *ctx`，没有设备驱动模型、
 `device_ops` 或驱动注册表。
@@ -367,24 +371,28 @@ double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一�
 - 首次升级时 `base()` 返回 `EMPTY`：组合根读旧记录（magic 0x454E4531 +
   `nd_energy_set_t`，无 CRC），把 set 作为 generation 1 的 base commit 一次，
   之后不再读旧记录。旧记录保留不删，允许降级读回升级前的快照，但降级会丢掉
-  journal 里的脉冲。
-- E2 的接线必须在 adoption 路径上增加 CRC 或至少"读旧记录后立即写并校验新
-  base"；本条是 synthesis 的 must-fix，本层只保证新 base 的 CRC。
+  journal 里的脉冲。E2a 的 `nd_idis_energy_load` 在 `EMPTY` 时做这次迁移；
+  每次都先写并校验新 base，再重放 journal。
+- E2a 的接线在 adoption 路径上先写并校验新 base，不允许只凭 magic 接受数据；
+  旧记录只作为迁移来源。
 - snapshot binding 用同一个旧 magic，并在尾部加 CRC-32：旧固件读前缀仍可用，
   新固件能识别撕裂写。代价是新 snapshot loader 不认识"无 CRC 的旧记录"：
-  此时 `base()` 返回 `ERROR`（不是 `EMPTY`）。升级时必须先由组合根用旧
-  loader 读一次并 commit 成带 CRC 的新 snapshot，之后才启用 binding。E2 的
-  迁移路径必须显式处理这一顺序，否则 FreeRTOS 升级首启会把旧计数当成故障。
+  此时 `base()` 返回 `ERROR`（不是 `EMPTY`）。`nd_idis_energy_adopt` 为这条
+  路径提供一次显式迁移：`EMPTY` 或 `ERROR` 时用旧 loader 读一次并 commit。
+  E2a 的 FreeRTOS 不绑 snapshot（ROM 不够），该入口留给以后释放预算时使用。
 
 ## 10. 待拍板的产品决定
 
-1. IDIS FreeRTOS 的 ROM。引擎实测 2,534 B，GNU 14.3.rel1 余量 636 B。需要
-   先腾出预算、缩小引擎，或明确保留 snapshot 直到预算释放。
-2. MX25L3206E 的 endurance 口径。若按 byte program 计，IDIS 必须用
-   granularity 8，并把掉电边界从 1 改成 7。
+1. IDIS FreeRTOS 的 ROM。E2a 实测：snapshot + 适配器的 IRQ lane 增加约
+   1.2 KiB，pinned 余量 636 B 放不下；只保留旧整记录适配层增加 48 B
+   （102184 -> 102232 本机 Zephyr，pinned 推算 104836 -> 104884，余 588 B）。
+   决定：FreeRTOS 不绑 port，保留 commit 间隔的丢失窗口；等预算释放再绑。
+2. MX25L3206E 的 endurance 口径。未确认按 byte program 计，所以 IDIS 裸机
+   已用 granularity 8，把掉电边界从 1 改成 7；确认按 erase 计后可以回到 1。
 3. commit 时序。4 KiB sector erase 典型 200 ms、最坏 1.6 s，看门狗 2 s。
    commit 必须排在一次 tick 之后，绝不能放进 brownout 路径；真机/HIL 证据
-   目前没有。
+   目前没有。E2a 的裸机在 on_second 末尾处理持久化失败重试，FreeRTOS 走
+   worker 任务。
 4. stategrid 的 0xC000 6 KiB EEPROM 区域是否可用；不可用就绑定 snapshot。
 5. base slot 与 registry blob 的边界、旧记录保留多久。
 6. E2 的 domain metering API：`bind_pulses`、`commit`、持久化状态/事件，
@@ -413,3 +421,17 @@ replay 计数、写入次数、重启后的恢复值。
   `check_platform_boundary.py`、`check_drivers.py`、
   `check_domain_contracts.py`、`check_mutable_globals.py`、
   `check_externs.py`、`check_dead_code.py` 全绿。
+
+验证证据（E2a 收工）：
+
+- host ctest 138/138 通过；`test_idis_energy_store` 5 个 Unity case 覆盖
+  base 往返、legacy adoption、journal 重放、FULL 后 commit 重试、无 CRC 旧
+  记录不静默接受。
+- IDIS 验收 12 条全过，新增 `idis.energy-journal-power-cut`：130 s 无最终
+  保存后重启，`energy_raw` 从 20650 恢复到 20675，0 丢失。
+- ARM ROM（本机 Zephyr 14.3.0）：裸机 95355 -> 98896 B；FreeRTOS IRQ
+  102184 -> 102232 B（+48 B）。pinned 14.3.rel1 IRQ 推算
+  104836 -> 104884 B，仍余 588 B。
+- `check_idis_twins.py`、`check-arm.sh`、`check_idis_firmware.py`、
+  `check_layers.py`、`check_components.py`、`check_component_standard.py`、
+  `check_mutable_globals.py`、`check_domain_contracts.py` 全绿。
