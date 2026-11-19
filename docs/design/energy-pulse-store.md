@@ -322,8 +322,10 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | 15 | granularity N 崩溃 | 最多 N-1 个已接受 bit 只在 RAM | 扫描已写 bit | N-1 |
 | 16 | snapshot 整记录撕裂 | magic 或 CRC 失败 | 整条记录丢失 | 上一个 commit 间隔 |
 
-对照当前设计：IDIS 每 300 s 和掉电时写 840 B 记录，10 kW 下窗口约 1667
-个脉冲；记录撕裂时整条丢失。host 每 200 个脉冲保存一次，窗口 199 个脉冲。
+对照当前实现：IDIS 裸机与 FreeRTOS 都绑 journal。300 s 定时器和掉电保存只在
+book 与上次成功 commit 的 base 不同时才 commit（有新脉冲、FULL，或 append
+ERROR 后的重试）；寄存器清零在 COSEM action 内同步 commit；没有变化的保存
+不碰 flash。host 每次运行结束保存一次，窗口是本次运行的脉冲。
 
 ## 7. 磨损模型
 
@@ -331,7 +333,7 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 
 | 输入 | 值 | 来源 |
 | --- | --- | --- |
-| meter constant | 2000 pulses/kWh | `targets/idis_ip_meter/app/main.c:266` |
+| meter constant | 2000 pulses/kWh | `targets/idis_ip_meter/app/main.c` |
 | 10 kW | 5.56 pulses/s，480,000/day | 推导 |
 | 41 kW | 22.8 pulses/s，1,968,000/day | 推导 |
 | journal region | 16 KiB，4 x 4 KiB sector | 设计 |
@@ -339,8 +341,8 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | 每次 commit 的 sector erase | 4 个扇区各 1 次 | 设计 |
 | flash endurance | 100,000 erase cycles | 数据手册典型值，待确认 |
 | EEPROM endurance | 100k / 1M / 4M byte writes | 数据手册变体，待确认 |
-| 当前 IDIS 记录 | 840 B，288 次/day | `EEPROM_PERIOD = 300` |
-| 当前 host 节奏 | P / 200 次/day | `save_step = 200` |
+| IDIS commit 触发 | 仅当 book 与 base 不同；300 s 检查本身不写 | `nd_idis_energy_save` |
+| 修复前 IDIS 定时 commit | 288 次/day | `EEPROM_PERIOD = 300` |
 
 最坏情况全部脉冲落在同一个方向（两个方向平摊时 wrap 数减半）：
 
@@ -352,25 +354,37 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | base 每 slot 写/day（隔次 commit） | 3.79 | 15.53 |
 | base 寿命 @100k | 72.3 年 | 17.6 年 |
 | base 寿命 @1M | 723 年 | 176 年 |
-| 当前 IDIS 记录 @100k | 0.95 年 | 0.95 年 |
+| 修复前 IDIS 定时 commit @100k | 0.95 年 | 0.95 年 |
+| 修复后 IDIS，无脉冲 | 0 次 erase/day | 0 次 erase/day |
 | snapshot @200 脉冲保存 @100k | 0.11 年 | 0.028 年 |
 
 - journal 的磨损由 erase 主导，不由 1 byte program 主导；每个脉冲一次
   program，每 63,360 个脉冲一次四扇区 erase。
+- commit 由 book 变化驱动：`nd_idis_energy_save` 先读回上次 commit 的 base，
+  与当前 book 逐字节比较，相同就返回 0 且不调用 `nd_pulse_store_commit`。
+  脉冲、寄存器清零/设总、FULL 和掉电时的未提交变化都会改变 book，所以都会在
+  下一个安全点 commit；掉电保存同样只 commit 有变化的状态。
 - base 的 EEPROM 磨损从"每 300 s 整记录重写"降到"每次 wrap 一次交替 slot"。
 - 若 MX25 的 endurance 按 byte program 计，granularity 8 把最坏 program 次数
   除以 8；崩溃边界升到 7 个脉冲。
 
+实测磨损（`targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c`，16 KiB
+journal、4 x 4 KiB sector、granularity 1、计数 block）：288 次无脉冲的 300 s
+保存 = 0 次 erase、0 次 program；追加 1 个脉冲后的第一次保存 = 1 次 erase
+（16,384 B，即 4 个 sector erase），紧接着的第二次保存仍是 1 次；寄存器清零后
+的下一次保存再 commit 一次。修复前同一用例在 288 次保存后测到 288 次 erase。
+
 实测（本机 Zephyr `arm-none-eabi-gcc 14.3.0`，Cortex-M0，`-Os`）：
 `pulse_store.c` text 2,534 B，`pulse_snapshot.c` 434 B，
-`block_ops.c` 360 B。FreeRTOS 的 GNU 14.3.rel1 ROM 余量 636 B，装不下引擎。
+`block_ops.c` 360 B。FreeRTOS 的 GNU 14.3.rel1 ROM 余量以 CI 的
+`check_idis_firmware.py` 为准。
 
 ## 8. target 绑定表
 
 | target | 绑定 | journal / base | 掉电窗口 | 备注 |
 | --- | --- | --- | --- | --- |
 | IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 7 个脉冲（granularity 8） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲；MX25 的 byte-program endurance 未确认，用 8 保守 |
-| IDIS FreeRTOS | 整记录（不绑 port） | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | E2a pinned 实测 +48 B（104916 -> 104964，余 508 B）；snapshot+适配器约 +1.2 KiB，装不下，保留旧路径 |
+| IDIS FreeRTOS | flash journal + EEPROM base（与裸机同绑定） | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 7 个脉冲（granularity 8） | 与裸机共用 twin 源码和适配器；ROM 以 `check_idis_firmware.py` 的 ELF 输出为准 |
 | stategrid | 双 slot snapshot（不绑 journal） | EEPROM 0xC000 起两个 188 B slot（172 B blob + 12 B header + 4 B CRC）；旧 172 B 记录在 0x450A+3 只做首次迁移 | commit 间隔；默认 `EC_SaveDiff=200` = 2.00 kWh，约 120/492 次/天（10/41 kW） | 6 KiB EEPROM journal 在 100k 下只有 0.22-1.42 年，不可行；region 高水位实测 0xAF0A，margin 4342 B，boot guard 见 8.1 |
 | host | file block | flash 文件 0xA0000 16 KiB journal；EEPROM 文件 0xE800/0xEC00 base | 1 个脉冲 | `block_file` 跨进程保留 journal 和 base |
 
@@ -442,21 +456,23 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
 
 ## 10. 待拍板的产品决定
 
-1. IDIS FreeRTOS 的 ROM。E2a 实测：snapshot + 适配器的 IRQ lane 在本机
-   Zephyr 上增加约 1.2 KiB，pinned 余量放不下；只保留旧整记录适配层在
-   pinned 上增加 48 B（104916 -> 104964，余 508 B）。决定：FreeRTOS 不绑
-   port，保留 commit 间隔的丢失窗口；等预算释放再绑。
+1. IDIS FreeRTOS 的 ROM。E2a 曾因为 pinned 余量只保留旧整记录；当前 FreeRTOS
+   target 已与裸机同绑 journal（见 §8 与 `targets/idis_ip_meter_freertos/app/main.c`），
+   ROM 门槛以 CI 的 `check_idis_firmware.py` ELF 输出为准。
 2. MX25L3206E 的 endurance 口径。未确认按 byte program 计，所以 IDIS 裸机
    已用 granularity 8，把掉电边界从 1 改成 7；确认按 erase 计后可以回到 1。
 3. commit 时序。4 KiB sector erase 典型 200 ms、最坏 1.6 s，看门狗 2 s。
    commit 必须排在一次 tick 之后，绝不能放进 brownout 路径；真机/HIL 证据
    目前没有。E2a 的裸机在 on_second 末尾处理持久化失败重试，FreeRTOS 走
-   worker 任务。
+   worker 任务。寄存器清零是例外：它在 COSEM action 里同步 commit，并在前后
+   feed 看门狗，因为清零必须在报成功前落盘；这是罕见的配置操作，不在
+   brownout 路径。
 4. stategrid：已按 8.1 的默认绑定双 slot snapshot；0xC000 由启动 high-water
    guard 保留，6 KiB EEPROM journal 不可行。
 5. base slot 与 registry blob 的边界、旧记录保留多久。
-6. E2 的 domain metering API：`bind_pulses`、`commit`、持久化状态/事件，
-   以及非脉冲变更（寄存器清零、总电量设置）必须先 commit 再对外报成功。
+6. E2 的 domain metering API：`bind_pulses`、`commit`、持久化状态/事件。
+   非脉冲变更里的寄存器清零已在 IDIS 绑定 `save_energy` 回调并同步 commit；
+   总电量设置在 IDIS 尚未实现，落地时必须同样先 commit 再对外报成功。
 7. stategrid 的 EEPROM endurance、最大持续负载和 `EC_SaveDiff` 语义；决定
    snapshot 的 2 kWh 突然丢失窗口是否可接受。
 8. journal 的端子级窗口：ISR/second-task drain 最多 1 秒/64 个脉冲。若产品
@@ -477,6 +493,10 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
 | `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 采纳旧 172 B 记录一次并 commit、空旧记录从零开始、双 slot 撕裂返回故障且不采纳旧值、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、torn 故障、generation 排序 |
+| `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 次无脉冲的 300 s 保存 0 次 erase；1 个脉冲 commit 一次后继续保存不再 erase；清零后下一次保存再 commit | commit 由 book 变化驱动；无变化不 erase |
+| `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
+| `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
+| `targets/idis_ip_meter/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
 | `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007/008/009：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂故障 | 产品可观察的丢失窗口、回退和故障路径 |
 | `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
 | `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
@@ -557,3 +577,25 @@ replay 计数、写入次数、重启后的恢复值。
   部分）、`check_param_tables.py`、`check_ram_budget_counts.py` 全绿。
 - 盲区：IAR 实编译和 HIL 掉电保持时间未验证；EEPROM endurance、最大持续
   负载和 `EC_SaveDiff` 语义仍是产品输入。
+
+验证证据（磨损、启动与脉冲速率修复）：
+
+- `test_idis_energy_commit`（3 个 Unity case）：288 次无脉冲的 300 s 保存
+  = 0 次 erase、0 次 program；修复前同一用例测到 288 次 erase。追加 1 个
+  脉冲后的第一次保存 = 1 次 erase（16,384 B，4 个 sector），第二次保存仍
+  是 1 次；寄存器清零后的下一次保存再 commit 一次。
+- `test_idis_energy_pulse_rate`（3 个 case）：`INT32_MAX`/`INT32_MIN` 被拒绝
+  且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位正确。
+- `test_idis_register`（12 个 case，新增 1 个）：能量寄存器清零调用
+  `save_energy` 一次；回调失败返回 `ND_ERR_OPERATION_NOT_POSSIBLE`。
+- 验收 `idis.boot-rejects-bad-energy-base`：修复前 host 以零 book 启动并输出
+  `energy_raw=20025`；修复后 exit 1 且 stderr 为
+  `cannot load the energy book`。
+- `./ci.sh`（pinned GNU 14.3.rel1，`FREERTOS_KERNEL_DIR` 指向外部 checkout）：
+  host ctest 148/148、strict 146/146、sim-san 2/2；IDIS 验收 13 个 case x
+  4 个配置全 `verdict=clean`；EEPROM 损坏采样 128 个 offset 全过。
+- ROM（`check_idis_firmware.py` ELF，pinned GNU 14.3.rel1）：裸机
+  95,132 -> 95,480 B（+348），FreeRTOS 99,288 -> 99,640 B（+352）；
+  103 KiB 断言余量 9,992 / 5,832 B。
+- 盲区：IAR 实编译和 HIL 掉电保持时间未验证；41 kW 上限来自 §7 的磨损模型，
+  不是产品配置的 Imax，产品确认后改 `ND_IDIS_ENERGY_MAX_POWER_W`。
