@@ -71,6 +71,27 @@ uint32_t nd_idis_registry_blob_size(uint16_t count)
            + (uint32_t)count * ND_IDIS_REGISTRY_ENTRY_SIZE;
 }
 
+int nd_idis_registry_covers(const nd_store_t *store, uint32_t offset,
+                            uint32_t target)
+{
+    if (store == NULL) {
+        return 0;
+    }
+    uint8_t header[ND_IDIS_REGISTRY_HEADER_SIZE];
+    if (nd_store_read(store, offset, header, sizeof(header)) != 0
+        || memcmp(header, ND_IDIS_REGISTRY_MAGIC, 4) != 0
+        || header[4] != ND_IDIS_REGISTRY_FORMAT
+        || header[5] != ND_IDIS_REGISTRY_ENTRY_SIZE) {
+        return 0;
+    }
+    uint16_t count = (uint16_t)((header[6] << 8) | header[7]);
+    if (count > ND_IDIS_REGISTRY_MAX) {
+        return 0;
+    }
+    return offset <= target
+           && target < offset + nd_idis_registry_blob_size(count);
+}
+
 int nd_idis_registry_load(nd_idis_registry_t *registry, const nd_store_t *store,
                           uint32_t offset)
 {

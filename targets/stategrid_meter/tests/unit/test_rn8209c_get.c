@@ -1,8 +1,9 @@
 /*
- * rn8209c_get serves the two 30-byte self-heating compensation blocks. The
- * 1.0L block is selected by sub-address 0x90..0x9E and the 0.5L block by
- * 0xA0..0xAE, both indexed from the start of the block. This drives the
- * public register-read entry and checks the exact bytes returned.
+ * rn8209c_get and rn8209c_set serve the two 30-byte self-heating compensation
+ * blocks. The 1.0L block is selected by sub-address 0x90..0x9E and the 0.5L
+ * block by 0xA0..0xAE, both indexed from the start of the block. This drives
+ * the public register entries and checks the exact bytes read and written,
+ * and that an address outside either block neither reads nor writes.
  */
 #include <stdint.h>
 #include <string.h>
@@ -25,11 +26,16 @@ int nd_set_index(void *instance, uint32_t index, const uint8_t *buffer,
                  uint16_t length);
 int start_emu_signal_pro(void);
 uint8_t rn8209c_get(void *instance, uint8_t *p_rx, uint8_t *p_tx);
+int rn8209c_set(void *instance, uint8_t *p_rx);
 
 static int16_t block[15];
+static int16_t written[15];
 static uint32_t last_index;
+static uint32_t last_set_index;
 static uint16_t last_length;
+static uint16_t last_set_length;
 static unsigned int reads;
+static unsigned int sets;
 
 static uint32_t mb_active_avg_power;
 static uint32_t mb_active_power;
@@ -209,10 +215,12 @@ int nd_set_index(void *instance, uint32_t index, const uint8_t *buffer,
                  uint16_t length)
 {
     (void)instance;
-    (void)index;
-    (void)buffer;
-    (void)length;
-    return -1;
+    sets++;
+    last_set_index = index;
+    last_set_length = length;
+    size_t bytes = length < sizeof(written) ? length : sizeof(written);
+    memcpy(written, buffer, bytes);
+    return 0;
 }
 
 int start_emu_signal_pro(void)
@@ -353,14 +361,61 @@ static void test_out_of_range_sub_addresses_are_rejected(void)
     }
 }
 
+static void test_set_writes_the_05l_block(void)
+{
+    const uint8_t addr = 0xA5;
+    uint8_t request[5] = {0x34, 0x12, 0, 0, addr};
+    int16_t expected[15];
+    memcpy(expected, block, sizeof(expected));
+    expected[addr - 0xA0] = 0x1234;
+
+    TEST_ASSERT_EQUAL_INT(1, rn8209c_set(NULL, request));
+    TEST_ASSERT_EQUAL_UINT(1u, sets);
+    TEST_ASSERT_EQUAL_UINT32(Heat_Value_05L, last_set_index & 0xFFFFu);
+    TEST_ASSERT_EQUAL_UINT16(sizeof(written), last_set_length);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(expected, written, 15);
+}
+
+static void test_set_writes_the_10l_block(void)
+{
+    const uint8_t addr = 0x93;
+    uint8_t request[5] = {0x78, 0x56, 0, 0, addr};
+    int16_t expected[15];
+    memcpy(expected, block, sizeof(expected));
+    expected[addr - 0x90] = 0x5678;
+
+    TEST_ASSERT_EQUAL_INT(1, rn8209c_set(NULL, request));
+    TEST_ASSERT_EQUAL_UINT(1u, sets);
+    TEST_ASSERT_EQUAL_UINT32(Heat_Value_10L, last_set_index & 0xFFFFu);
+    TEST_ASSERT_EQUAL_UINT16(sizeof(written), last_set_length);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(expected, written, 15);
+}
+
+static void test_set_rejects_out_of_range_sub_addresses(void)
+{
+    const uint8_t rejected[] = {0x9F, 0xAF, 0xB0, 0xBD, 0xBE, 0xFF};
+    for (size_t index = 0; index < sizeof(rejected); index++) {
+        unsigned int reads_before = reads;
+        unsigned int sets_before = sets;
+        uint8_t request[5] = {0x34, 0x12, 0, 0, rejected[index]};
+        TEST_ASSERT_EQUAL_INT(0, rn8209c_set(NULL, request));
+        TEST_ASSERT_EQUAL_UINT(reads_before, reads);
+        TEST_ASSERT_EQUAL_UINT(sets_before, sets);
+    }
+}
+
 void setUp(void)
 {
     for (size_t index = 0; index < 15; index++) {
         block[index] = (int16_t)(0x1000 + index * 0x0101);
     }
+    memset(written, 0, sizeof(written));
     last_index = 0;
+    last_set_index = 0;
     last_length = 0;
+    last_set_length = 0;
     reads = 0;
+    sets = 0;
 }
 
 void tearDown(void) {}
@@ -371,5 +426,8 @@ int main(void)
     RUN_TEST(test_05l_blocks_use_their_own_registers);
     RUN_TEST(test_10l_blocks_use_their_own_registers);
     RUN_TEST(test_out_of_range_sub_addresses_are_rejected);
+    RUN_TEST(test_set_writes_the_05l_block);
+    RUN_TEST(test_set_writes_the_10l_block);
+    RUN_TEST(test_set_rejects_out_of_range_sub_addresses);
     return UNITY_END();
 }

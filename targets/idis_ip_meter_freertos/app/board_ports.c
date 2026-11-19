@@ -72,10 +72,12 @@ static int32_t calibration_voltage = 18213639;
 static int32_t calibration_current = 288020000;
 static int32_t calibration_power = 1791867;
 
-static void board_calibration_load(void)
+static nd_idis_calibration_status_t board_calibration_load(void)
 {
     nd_idis_calibration_record_t record;
-    switch (nd_idis_calibration_load(&record, board_store_port())) {
+    nd_idis_calibration_status_t status =
+        nd_idis_calibration_load(&record, board_store_port());
+    switch (status) {
     case ND_IDIS_CALIBRATION_LOADED:
     case ND_IDIS_CALIBRATION_ADOPTED:
         calibration_voltage = record.voltage;
@@ -83,13 +85,11 @@ static void board_calibration_load(void)
         calibration_power = record.power;
         break;
     case ND_IDIS_CALIBRATION_FAULT:
-        /* Keep the defaults, but leave a fault other than the transient bus
-         * bit so a damaged factory record is visible to service tooling. */
-        DEVICE_ERR |= BOARD_EEPROM_FAULT_RECORD;
-        break;
+    case ND_IDIS_CALIBRATION_LOST:
     case ND_IDIS_CALIBRATION_NONE:
         break;
     }
+    return status;
 }
 
 static int board_store_read(void *ctx, uint32_t offset, uint8_t *buffer,
@@ -300,10 +300,11 @@ void board_gpio_init(void)
     (void)Isr_handle_regsit(&registration, IRQ_PMU);
 }
 
-void board_measurement_init(void)
+nd_idis_calibration_status_t board_measurement_init(void)
 {
-    board_calibration_load();
+    nd_idis_calibration_status_t status = board_calibration_load();
     (void)board_rn8209();
+    return status;
 }
 
 int board_adc_read(uint8_t channel, int32_t *value)

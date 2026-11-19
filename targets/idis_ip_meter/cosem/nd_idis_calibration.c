@@ -45,5 +45,23 @@ nd_idis_calibration_status_t nd_idis_calibration_load(
         || (legacy_read && legacy.magic == ND_IDIS_CALIBRATION_MAGIC)) {
         return ND_IDIS_CALIBRATION_FAULT;
     }
+    if (nd_idis_registry_covers(store, ND_IDIS_REGISTRY_EEPROM_OFFSET,
+                                ND_IDIS_CALIBRATION_LEGACY_OFFSET)) {
+        return ND_IDIS_CALIBRATION_LOST;
+    }
     return ND_IDIS_CALIBRATION_NONE;
+}
+
+uint16_t nd_idis_calibration_fault_event(nd_idis_calibration_status_t status)
+{
+    switch (status) {
+    case ND_IDIS_CALIBRATION_FAULT:
+    case ND_IDIS_CALIBRATION_LOST:
+        return ND_IDIS_CALIBRATION_FAULT_EVENT;
+    case ND_IDIS_CALIBRATION_NONE:
+    case ND_IDIS_CALIBRATION_LOADED:
+    case ND_IDIS_CALIBRATION_ADOPTED:
+        break;
+    }
+    return 0;
 }

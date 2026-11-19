@@ -3,6 +3,7 @@
 #include "unity.h"
 
 #include "targets/idis_ip_meter/cosem/nd_idis_calibration.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_event_desc.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_registry.h"
 
 #define EEPROM_SIZE 0x10000u
@@ -10,12 +11,20 @@
 static uint8_t image[EEPROM_SIZE];
 static unsigned int writes;
 static uint32_t last_write_offset;
+static unsigned int current_reads;
+static unsigned int legacy_reads;
 
 static int fake_read(void *ctx, uint32_t offset, uint8_t *buffer, size_t length)
 {
     (void)ctx;
     if (offset > EEPROM_SIZE || length > EEPROM_SIZE - offset) {
         return -1;
+    }
+    if (offset == ND_IDIS_CALIBRATION_OFFSET) {
+        current_reads++;
+    }
+    if (offset == ND_IDIS_CALIBRATION_LEGACY_OFFSET) {
+        legacy_reads++;
     }
     memcpy(buffer, image + offset, length);
     return 0;
@@ -174,11 +183,90 @@ static void test_slot_sits_between_the_registry_and_the_energy_base(void)
         ND_IDIS_CALIBRATION_OFFSET + ND_IDIS_CALIBRATION_RECORD_SIZE);
 }
 
+static void test_registry_trailer_over_the_legacy_slot_reports_lost(void)
+{
+    /* 255 entries put the 2-byte blob checksum at 0xE000. */
+    seed_registry(255);
+    nd_idis_calibration_record_t record = {0};
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_LOST,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(0u, writes);
+}
+
+static void test_full_registry_over_the_legacy_slot_reports_lost(void)
+{
+    seed_registry(354);
+    nd_idis_calibration_record_t record = {0};
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_LOST,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(0u, writes);
+}
+
+static void test_registry_below_the_legacy_slot_keeps_defaults(void)
+{
+    seed_registry(254);
+    nd_idis_calibration_record_t record = {0};
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_NONE,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(0u, writes);
+}
+
+static void test_absent_registry_does_not_report_lost(void)
+{
+    nd_idis_calibration_record_t record = {0};
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_NONE,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(0u, writes);
+}
+
+static void test_legacy_slot_is_never_read_after_adoption(void)
+{
+    seed_record(ND_IDIS_CALIBRATION_LEGACY_OFFSET, 18000011, 29000012,
+                1700004);
+    nd_idis_calibration_record_t record = {0};
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_ADOPTED,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(1u, legacy_reads);
+    TEST_ASSERT_EQUAL_UINT(1u, current_reads);
+
+    seed_record(ND_IDIS_CALIBRATION_LEGACY_OFFSET, 1, 2, 3);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_LOADED,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(1u, legacy_reads);
+    TEST_ASSERT_EQUAL_UINT(2u, current_reads);
+    TEST_ASSERT_EQUAL_INT32(18000011, record.voltage);
+}
+
+static void test_damaged_or_lost_record_maps_to_the_nv_memory_error(void)
+{
+    TEST_ASSERT_EQUAL_UINT16(0, nd_idis_calibration_fault_event(
+                                    ND_IDIS_CALIBRATION_NONE));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_idis_calibration_fault_event(
+                                    ND_IDIS_CALIBRATION_LOADED));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_idis_calibration_fault_event(
+                                    ND_IDIS_CALIBRATION_ADOPTED));
+    TEST_ASSERT_EQUAL_UINT16(
+        ND_IDIS_CALIBRATION_FAULT_EVENT,
+        nd_idis_calibration_fault_event(ND_IDIS_CALIBRATION_FAULT));
+    TEST_ASSERT_EQUAL_UINT16(
+        ND_IDIS_CALIBRATION_FAULT_EVENT,
+        nd_idis_calibration_fault_event(ND_IDIS_CALIBRATION_LOST));
+
+    const nd_idis_event_descriptor_t *descriptor =
+        nd_idis_event_describe(ND_IDIS_CALIBRATION_FAULT_EVENT);
+    TEST_ASSERT_NOT_NULL(descriptor);
+    TEST_ASSERT_EQUAL_INT(ND_EVENT_ERROR, descriptor->kind);
+    TEST_ASSERT_EQUAL_UINT8(ND_EVENT_SEVERITY_ERROR, descriptor->severity);
+    TEST_ASSERT_EQUAL_UINT8(ND_EVENT_SOURCE_MEMORY, descriptor->source);
+}
+
 void setUp(void)
 {
     memset(image, 0xFF, sizeof(image));
     writes = 0;
     last_write_offset = 0;
+    current_reads = 0;
+    legacy_reads = 0;
 }
 
 void tearDown(void) {}
@@ -192,5 +280,11 @@ int main(void)
     RUN_TEST(test_damaged_current_record_reports_a_fault);
     RUN_TEST(test_blank_eeprom_keeps_the_defaults);
     RUN_TEST(test_slot_sits_between_the_registry_and_the_energy_base);
+    RUN_TEST(test_registry_trailer_over_the_legacy_slot_reports_lost);
+    RUN_TEST(test_full_registry_over_the_legacy_slot_reports_lost);
+    RUN_TEST(test_registry_below_the_legacy_slot_keeps_defaults);
+    RUN_TEST(test_absent_registry_does_not_report_lost);
+    RUN_TEST(test_legacy_slot_is_never_read_after_adoption);
+    RUN_TEST(test_damaged_or_lost_record_maps_to_the_nv_memory_error);
     return UNITY_END();
 }

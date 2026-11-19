@@ -25,6 +25,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_average.h"
+#include "targets/idis_ip_meter/cosem/nd_idis_calibration.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
@@ -325,7 +326,7 @@ static void set_product_identity(void)
            sizeof(server_title));
 }
 
-static int init_objects(void)
+static int init_objects(nd_idis_calibration_status_t calibration)
 {
     memset(&objects, 0, sizeof(objects));
 
@@ -467,6 +468,11 @@ static int init_objects(void)
     }
     if (!profiles_ok) {
         (void)nd_idis_event_raise(&objects.event, 12);
+    }
+    uint16_t calibration_event =
+        nd_idis_calibration_fault_event(calibration);
+    if (calibration_event != 0) {
+        (void)nd_idis_event_raise(&objects.event, calibration_event);
     }
     return 0;
 }
@@ -669,11 +675,11 @@ int main(void)
     nd_board_key_input_enable();
     board_store_init();
     board_flash_init();
-    board_measurement_init();
+    nd_idis_calibration_status_t calibration = board_measurement_init();
     board_uart_init();
     board_rtc_init();
     rtc_init();
-    if (init_objects() != 0) {
+    if (init_objects(calibration) != 0) {
         return -1;
     }
     mcu_clear_watchdog();

@@ -10,11 +10,18 @@
 /*
  * Factory scale calibration written by the production tool.
  *
- * The record format is fixed: magic plus three positive int32 factors, 16
- * bytes. It used to live at 0xE000, which is registry entry 255 of the
- * registry's 360-entry maximum blob, so saving a registry of 255+ entries
- * overwrote the calibration. The slot now sits in the measured-free gap
- * between the registry tail and the energy snapshots.
+ * The record is 16 bytes, fixed by that tool: magic plus three int32 factors.
+ * It is usable only when the magic matches and voltage, current and power are
+ * each greater than zero. The record has no checksum field, so a slot whose
+ * magic does not match cannot be told apart from unwritten media.
+ *
+ * 0xE400 is the authoritative slot. 0xE000 is registry entry 255, and the
+ * registry trailer for a 255-entry blob lands there too, so the production
+ * tool must write 0xE400. A tool that keeps writing 0xE000 corrupts registry
+ * entries 255-256, which the firmware cannot prevent. Boot reads 0xE000 only
+ * while 0xE400 has no usable record, copies a valid legacy record to 0xE400
+ * (a failed rewrite is retried on the next boot), then never reads the old
+ * slot again because it belongs to the registry blob.
  */
 #define ND_IDIS_CALIBRATION_MAGIC 0x43414C31u
 #define ND_IDIS_CALIBRATION_LEGACY_OFFSET 0xE000u
@@ -59,29 +66,40 @@ _Static_assert(ND_IDIS_ENERGY_BASE_ALT_OFFSET + ND_IDIS_ENERGY_BASE_BYTES
                "energy snapshots must fit the 16-bit EEPROM address space");
 
 typedef enum {
-    /* No record in either slot: the caller keeps the compiled defaults. */
+    /* No usable record: the caller keeps the compiled defaults. */
     ND_IDIS_CALIBRATION_NONE = 0,
     /* The record was read from the current slot. */
     ND_IDIS_CALIBRATION_LOADED,
     /* The record was adopted from the legacy slot and rewritten once. */
     ND_IDIS_CALIBRATION_ADOPTED,
-    /* A slot carries the magic but not a usable record. The caller must
-     * report the fault and keep the compiled defaults. */
+    /* A slot carries the magic but a factor is not positive. The caller keeps
+     * the compiled defaults and reports a fault. */
     ND_IDIS_CALIBRATION_FAULT,
+    /* A well-formed registry blob covers the legacy slot, so the factory
+     * record was overwritten. The caller keeps the compiled defaults and
+     * reports a fault. */
+    ND_IDIS_CALIBRATION_LOST,
 } nd_idis_calibration_status_t;
+
+/* COSEM event code boot reports when the record is unusable: 14, NV memory
+ * error. */
+#define ND_IDIS_CALIBRATION_FAULT_EVENT 14u
 
 /*
  * Loads the calibration and performs the one-time move out of the registry
  * range. Adoption is idempotent: once the current slot validates, the legacy
  * slot is never read or written again.
  *
- * The 16-byte record has no checksum field. Its integrity contract is the
- * magic plus three positive factors, the predicate the pre-move loader used;
- * a CRC field would change the format the production tool writes. A slot
- * that carries the magic but fails the factors is a fault. A slot without
- * the magic is indistinguishable from an unwritten one.
+ * NONE means a normal uncalibrated meter: blank media, or a legacy slot
+ * overwritten by something other than a registry blob, which is
+ * indistinguishable from blank. LOST means the registry header shows its
+ * blob covers 0xE000; that is the documented deployment risk from a
+ * production tool still writing the old offset.
  */
 nd_idis_calibration_status_t nd_idis_calibration_load(
     nd_idis_calibration_record_t *record, const nd_store_t *store);
+
+/* The event boot raises for this status, or 0 when no event is needed. */
+uint16_t nd_idis_calibration_fault_event(nd_idis_calibration_status_t status);
 
 #endif
