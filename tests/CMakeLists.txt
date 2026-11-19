@@ -17,7 +17,8 @@ add_custom_target(products_check ALL
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity PUBLIC third_party/unity/src)
 
-add_library(test_support STATIC support/fake_allocator.c support/file_store.c)
+add_library(test_support STATIC support/fake_allocator.c support/file_store.c
+    support/pulse_harness.c)
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
