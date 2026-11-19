@@ -86,7 +86,9 @@ nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
   从 legacy 记录迁移并 commit 一次。`FULL` 时 `*length` 是所需容量。
 - `commit`：blob 对引擎不透明，必须已包含上次 commit 以来 `append` 接受的全部
   脉冲。base 落盘成功后重置 journal；若重置失败，下一次 `append` 重新初始化，
-  本次仍返回 `OK`（base 已经可信）。
+  本次仍返回 `OK`（base 已经可信）。base 的三次 program 都成功但回读失败时，
+  generation 已经前移且 journal 标为待重建，本次返回 `ERROR`；磁盘 base 与
+  RAM generation 不允许不一致。
 
 ### 2.2 block 端口（port B）
 
@@ -136,12 +138,13 @@ generation 和提交顺序的模块。句柄以 `nd_pulse_store_t port` 为首�
 函数只做 ops 派发。
 
 ```
-NO_BASE   两个 base slot 都无有效记录      append -> ERROR；调用者先 commit
+NO_BASE   两个 base slot 的 header 全为 0xFF   append -> ERROR；调用者先 commit
 INVALID   base 有效，journal header 不匹配  append -> ensure_journal（erase，
           当前 generation                   写并校验两个 header）后 ACTIVE
-ACTIVE    header 有效，cursor < capacity    append 写 bit
-FAULT     设备读错误                        append/base/replay -> ERROR；
-                                          commit 仍可从已知 base 继续
+ACTIVE    header 有效，cursor < capacity    append 写 bit；marker_pending
+                                          时先重写并校验 marker
+FAULT     设备读错误，或 base 非空但无有效   append/base/replay -> ERROR；
+          slot（撕裂/外来记录）              commit 只可从已知有效 base 继续
 ```
 
 `FULL` 不是存储状态，是 `cursor == capacity` 或 marker slot 用尽时 `append`
@@ -149,6 +152,10 @@ FAULT     设备读错误                        append/base/replay -> ERROR；
 
 - 首次操作懒执行 `attach`：选 base、校验两个 journal header、扫描 bit 前缀、
   扫描 marker 恢复 `marker_count` 和当前 tariff。
+- `select_base` 逐 slot 区分三种结果：有效、空白（header 全 0xFF）、非空但
+  无效。有有效 slot 时取 generation 最大者；全部有效 slot 缺失且至少一个
+  非空时返回 `ERROR`，只有两个 slot 都空白才是 `EMPTY`。撕裂的 base 永远
+  不会伪装成首次启动。
 - `ensure_journal` 只允许在 INVALID 时执行。此时 journal 里的 bit 要么属于旧
   epoch（base 已覆盖），要么来自崩溃的 commit（base 已覆盖），erase 不会丢失
   已提交的计数。
@@ -192,6 +199,12 @@ IDIS 裸机把 journal 放 flash、base 放 EEPROM，所以组合根分别构造
 `generation` 每次 commit 加一，slot = generation & 1。恢复时选 CRC 正确且
 generation 最大的 slot；新 slot 撕裂时旧 slot 仍完整。
 
+- 两个 slot 的 header 全为 0xFF 才算 `EMPTY`。任一 slot 非空但无法通过
+  magic/version/长度/CRC 校验，且没有另一个有效 slot 时，`base()` 返回
+  `ERROR`（存储故障），**不会**被当成首次启动而触发 legacy adoption。
+- 单个空白 slot 加单个撕裂 slot 也是 `ERROR`；valid slot 加撕裂 slot 则
+  使用 valid slot，撕裂 slot 只是上一次提交的残留。
+
 ### 4.3 snapshot 记录
 
 snapshot fallback 保留整记录重写语义，在同一 block 端口上实现 port A。两个
@@ -228,12 +241,12 @@ append(lane):
     attach；NO_BASE/FAULT -> ERROR
     INVALID -> ensure_journal；仍失败 -> ERROR
     direction = lane % 2; tariff = lane / 2 + 1
-    if tariff != current_tariff:
+    if tariff != current_tariff or marker_pending:
         marker slot 用尽 -> FULL
         flush 两个方向已缓冲的 bit          # 旧费率脉冲必须停在 marker 之前
         program marker {cursor[2], tariff, crc} 并回读校验
-        失败：marker_count++（消耗坏 slot），ERROR，不写 bit
-        marker_count++; current_tariff = tariff
+        失败：不消耗 slot，marker_pending = 1，ERROR，不写 bit
+        成功：marker_pending = 0，marker_count++，current_tariff = tariff
     if cursor[direction] == C: FULL
     在 shadow 中清掉 cursor+pending 位置的 bit，pending++
     达到 granularity 或字节写满 -> flush
@@ -242,6 +255,12 @@ append(lane):
 `flush` 写一个 byte 并回读，只有回读等于目标值才推进 cursor、清 pending。
 失败的 program 不推进 cursor，重试写同一个位置，所以不会出现空洞或重复计数。
 
+marker 失败不消耗 slot：下一次 `append`（即使费率与当前值相同）先在同一
+slot 重写并回读校验 marker，成功后才追加 bit。program 已落盘但回读失败的
+marker 可能领先 RAM 一个 slot；由于失败后不再追加 bit，已记录的脉冲仍按旧
+费率切分，重试成功后该 slot 被新 marker 覆盖。这样既不会留下 0xFF 空洞让
+`scan_markers` 提前停止，也不会把后续旧费率脉冲错归到新费率。
+
 ### 5.2 commit 与恢复
 
 ```
@@ -249,15 +268,22 @@ commit(blob):
     attach；base 读取失败 -> ERROR
     next = generation + 1; slot = next & 1
     写 base header、blob、CRC
-    回读并按 CRC + generation 校验；失败 -> ERROR（journal 不动）
-    generation = next
-    重置 cursor/pending/shadow/marker_count/tariff
+    回读并按 CRC + generation 校验：
+      回读成功但记录无效或 generation 不符 -> ERROR（journal 不动）
+      回读设备错误 -> generation = next，journal 标 INVALID，ERROR
+    回读通过后 generation = next
+    重置 cursor/pending/shadow/marker_count/tariff/marker_pending
     erase journal region
     写并校验两个 journal header（generation = next）
     erase/header 失败 -> state = INVALID，返回 OK（base 已可信）
 ```
 
 - base 先于 erase：base 可信之前 journal 不被触碰。
+- base 的三次 program 都返回成功即视为已提交。回读失败（设备读错误）不能把
+  generation 退回：否则磁盘 base 是 next，而 RAM 仍按旧 epoch 追加，重启后
+  新 base 胜出、旧 epoch 的 journal 整体被忽略，失败 commit 之后接受的脉冲
+  全部丢失。修复后 generation 前移、journal 标 INVALID，下一次 `append` 按
+  next 重建 journal；磁盘 base 与 RAM generation 不再可能不一致。
 - generation 在 erase 前推进：即使 base 已落盘而 erase 失败，旧 journal 的
   epoch 不匹配，恢复时整体忽略，不会把旧 bit 记到新 base 上。
 - 两个 header 都必须匹配 base generation，才允许 replay 和 append；只有
@@ -317,10 +343,17 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | 10 | header 写撕裂 | 新 base gen+1，header 无效 | INVALID，重初始化 | 0 |
 | 11 | 两个 header 之间崩溃 | header 0 有效、header 1 无效 | 不允许 append；重初始化 | 0 |
 | 12 | 一个 base slot 不可读 | 另一个 slot 有效 | 用另一个 slot | 0 |
-| 13 | 两个 base slot 都无效 | journal bit 无 base 可归属 | `EMPTY`，走 legacy 迁移 | 故障，不是掉电 |
+| 13 | 两个 base slot 都无效 | 全 0xFF，或至少一个非空无效 | 全 0xFF -> `EMPTY`，走 legacy 迁移；非空但无有效 slot -> `ERROR`，不采纳 legacy | 故障，不是掉电 |
 | 14 | journal 读错误 | 扫描截断 | INVALID/FAULT，不 replay | 未读部分（故障） |
 | 15 | granularity N 崩溃 | 最多 N-1 个已接受 bit 只在 RAM | 扫描已写 bit | N-1 |
 | 16 | snapshot 整记录撕裂 | magic 或 CRC 失败 | 整条记录丢失 | 上一个 commit 间隔 |
+| 17 | base program 成功但回读失败（运行期，不掉电） | 新 base gen+1，journal header 仍是旧 generation | generation 前移，journal 标 INVALID，`ERROR`；下次 append 按新 generation 重建 | 0（按 program 成功即持久） |
+| 18 | marker program 报错，未写入（运行期） | 该 slot 仍为 0xFF | 不消耗 slot，`marker_pending`，`ERROR`；重试写同一 slot | 0（该脉冲未被接受，调用者账面并 commit） |
+| 19 | marker 已落盘但回读失败（运行期） | slot 可能是新 marker | 不消耗 slot，阻塞后续 append；重试同一 slot 校验成功后才继续 | 0（失败后无旧费率脉冲落在 marker 之后） |
+
+第 17-19 行是运行期设备错误，不是掉电点；其余行是掉电崩溃点。行 17 的前提
+是 program 返回成功即视为持久，与 `block_ops` 的契约一致；若介质会谎报
+program 成功，任何软件都无法在不成功回读的情况下区分。
 
 对照当前实现：IDIS 裸机与 FreeRTOS 都绑 journal。300 s 定时器和掉电保存只在
 book 与上次成功 commit 的 base 不同时才 commit（有新脉冲、FULL，或 append
@@ -438,6 +471,10 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
 - 新的 base 记录带 CRC-32（header + blob），恢复时两个 slot 都校验 CRC 和
   generation。当前 `nd_idis_energy_store.c:33-35` 只检查 magic，新 base 路径
   不允许只凭 magic 接受数据。
+- journal 引擎对 base 使用同一区分：两个 slot 的 header 全 0xFF 才是 `EMPTY`；
+  任一 slot 非空但无效且没有有效 slot 时 `base()` 返回 `ERROR`。消费者的
+  `legacy_energy_restore` 只在 `EMPTY` 时读旧记录，`ERROR` 直接上报存储故障，
+  不会采纳陈旧 legacy 值。
 - 首次升级时 `base()` 返回 `EMPTY`：组合根读旧记录（magic 0x454E4531 +
   `nd_energy_set_t`，无 CRC），把 set 作为 generation 1 的 base commit 一次，
   之后不再读旧记录。旧记录保留不删，允许降级读回升级前的快照，但降级会丢掉
@@ -497,8 +534,10 @@ replay 计数、写入次数、重启后的恢复值。
 | --- | --- | --- |
 | `tests/unit/test_pulse_store.c` | 首次启动 EMPTY、lane/方向拆分、费率分段、跨重启的半字节、FULL 后 commit 重试、granularity 1/8、base 容量、参数校验、lane 编码 | 消费端口契约正确；granularity 1 的 1 脉冲边界；candidate 3 端口嫁接 |
 | `tests/unit/test_pulse_store_crash.c` | 对固定场景的每个 program/erase 做 fail-before 和 fail-after 扫描，逐个重启；`R + 1 >= accepted` 且 `R <= attempted`；无故障恢复全部 | 崩溃矩阵的掉电边界：最多丢 1 个已接受脉冲，0 double count |
+| `formal/tla/EnergyPulse.tla` | 每次写可撕裂；blank/torn base、verify 失败 epoch、marker 未消费与同 slot 重试；不变量 `gen = BestGen`、`NO_BASE` 仅全 blank、pending 时 bit lane 不追加 | 崩溃与运行期设备错误的协议不变量 |
 | `tests/unit/test_pulse_store_wear.c` | 计数 block 跑 1,000,000 脉冲：16 次 commit、64 个扇区 erase、1,000,096 次 program | 第 7 节的磨损数字（erase 由 wrap 主导，base 与 marker 的额外写可数） |
 | `tests/unit/test_pulse_store_marker.c` | 重启后 slot 0 字节不变、同费率不写 marker、每个 marker slot 后重启仍正确 | synthesis must-fix：`restore` 恢复 `marker_count` 和当前 tariff |
+| `tests/unit/test_pulse_store_faults.c` | 单 blank+单撕裂、双撕裂均为故障而全 blank 为 EMPTY；commit 写成功但回读失败后 epoch 前移且后续脉冲不丢；marker 未写入不消耗 slot；已落盘未验证的 marker 不错归旧费率脉冲 | 运行期设备错误不冒充正常状态；无脉冲丢失、无费率错归 |
 | `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |

@@ -8,10 +8,14 @@
 (* timeline, two alternating base slots with generations, and two journal  *)
 (* headers stamped with the base generation. Every media write is its own  *)
 (* action, so TLC explores a crash at every point between them. A torn     *)
-(* write always ends the run: the model drops RAM and recovers from the    *)
-(* bytes, which is the crash matrix's premise. Device errors that leave    *)
-(* the engine running are out of scope and covered by the fault-injection  *)
-(* tests in tests/unit/test_pulse_store_crash.c.                           *)
+(* write ends the run: the model drops RAM and recovers from the bytes,    *)
+(* which is the crash matrix's premise. Device errors that leave the       *)
+(* engine running are also modeled, because they must not be mistaken for  *)
+(* normal states: a base slot that is non-blank but invalid is a fault,    *)
+(* not a first boot; a base write whose programs succeeded keeps its       *)
+(* committed generation even when the verify read fails; and a marker      *)
+(* program or verify failure does not consume its slot, so later appends   *)
+(* cannot replay under the wrong tariff.                                   *)
 (*                                                                         *)
 (* Bounds: Capacity bits per lane, Markers marker slots, Granularity       *)
 (* buffered pulses, MaxGen commits, MaxPulses offers per direction. Within *)
@@ -44,10 +48,12 @@ ZeroCounts == [d \in Dirs |-> 0]
 ZeroCursors == [d \in Dirs |-> 0]
 
 \* Tagged records: TLC needs one shape per slot so `#` across variants is
-\* well typed. "blank" is an erased slot, "valid" holds the record.
+\* well typed. "blank" is an erased slot, "torn" is a programmed but
+\* unreadable slot (the two must not be confused), "valid" holds the record.
 BlankBase == [kind |-> "blank", generation |-> 0, counts |-> ZeroCounts]
+TornBase == [kind |-> "torn", generation |-> 0, counts |-> ZeroCounts]
 BaseSlot ==
-    {BlankBase} \cup
+    {BlankBase, TornBase} \cup
     {[kind |-> "valid", generation |-> g, counts |-> c]
         : g \in 1..MaxGen, c \in Counts}
 
@@ -58,11 +64,12 @@ MarkerSlot ==
     {[kind |-> "valid", cursors |-> c, tariff |-> t]
         : c \in Cursors, t \in 1..Tariffs}
 
-VARIABLES phase, gen, cursor, pending, tariff, marker_count, erased,
-          hdr, bits, markers, base, attempted, accepted, run_accepted, highest
+VARIABLES phase, gen, cursor, pending, tariff, marker_count, marker_pending,
+          erased, hdr, bits, markers, base, attempted, accepted, run_accepted,
+          highest
 
-vars == <<phase, gen, cursor, pending, tariff, marker_count, erased,
-          hdr, bits, markers, base, attempted, accepted, run_accepted,
+vars == <<phase, gen, cursor, pending, tariff, marker_count, marker_pending,
+          erased, hdr, bits, markers, base, attempted, accepted, run_accepted,
           highest>>
 
 \* Programmed positions in a lane, low bit first. A set, so a torn program
@@ -80,6 +87,13 @@ MaxOf(S) == CHOOSE x \in S : \A y \in S : y <= x
 AnyOf(S) == CHOOSE x \in S : TRUE
 
 ValidBaseLanes == {i \in Lanes : base[i].kind = "valid"}
+
+AllBaseBlank == \A i \in Lanes : base[i].kind = "blank"
+
+\* A commit needs a generation to build on, or a region that was never
+\* written. A torn region with no valid slot is a fault the engine may not
+\* paper over with a fresh generation.
+BaseUsable == ValidBaseLanes # {} \/ AllBaseBlank
 
 BestGen ==
     LET gens == {base[i].generation : i \in ValidBaseLanes}
@@ -140,6 +154,7 @@ Init ==
     /\ pending = [d \in Dirs |-> 0]
     /\ tariff = 0
     /\ marker_count = 0
+    /\ marker_pending = FALSE
     /\ erased = FALSE
     /\ hdr = [i \in Lanes |-> 0]
     /\ bits = [d \in Dirs |-> {}]
@@ -159,6 +174,7 @@ RamLost ==
     /\ pending' = [d \in Dirs |-> 0]
     /\ tariff' = 0
     /\ marker_count' = 0
+    /\ marker_pending' = FALSE
     /\ erased' = FALSE
 
 MediaAndCounters ==
@@ -173,19 +189,28 @@ Restart ==
        /\ UNCHANGED vars
 
 \* First operation: select the newest base, require both headers to match
-\* that generation, then scan bits and markers.
+\* that generation, then scan bits and markers. An all-blank region is a
+\* first boot; a non-blank region with no valid slot is a fault and must
+\* never be reported as EMPTY.
 Attach ==
     /\ phase = "DETACHED"
     /\ gen' = BestGen
     /\ pending' = [d \in Dirs |-> 0]
+    /\ marker_pending' = FALSE
     /\ run_accepted' = [d \in Dirs |-> 0]
     /\ UNCHANGED <<erased, hdr, bits, markers, base, attempted, accepted,
                    highest>>
     /\ IF BestGen = 0
-       THEN phase' = "NO_BASE"
-            /\ cursor' = [d \in Dirs |-> 0]
-            /\ tariff' = 0
-            /\ marker_count' = 0
+       THEN \/ /\ AllBaseBlank
+               /\ phase' = "NO_BASE"
+               /\ cursor' = [d \in Dirs |-> 0]
+               /\ tariff' = 0
+               /\ marker_count' = 0
+            \/ /\ ~AllBaseBlank
+               /\ phase' = "FAULT"
+               /\ cursor' = [d \in Dirs |-> 0]
+               /\ tariff' = 0
+               /\ marker_count' = 0
        ELSE IF JournalOK
             THEN phase' = "ACTIVE"
                  /\ cursor' = [d \in Dirs |-> PrefixLen(bits[d])]
@@ -200,17 +225,20 @@ Attach ==
 Fault ==
     /\ phase \in {"NO_BASE", "INVALID", "ACTIVE"}
     /\ phase' = "FAULT"
-    /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, erased,
-                   hdr, bits, markers, base, attempted, accepted,
+    /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, marker_pending,
+                   erased, hdr, bits, markers, base, attempted, accepted,
                    run_accepted, highest>>
 
 SlotOf(g) == (g % 2) + 1
 
 \* Base first, journal after. The next slot alternates, so a torn write can
-\* only invalidate the stale slot and the current base stays readable.
+\* only invalidate the stale slot and the current base stays readable. A
+\* torn region with no valid slot blocks the commit instead of overwriting
+\* the damage with generation 1.
 CommitBase ==
     /\ phase # "DETACHED"
     /\ gen < MaxGen
+    /\ BaseUsable
     /\ (
          \/ LET next == gen + 1 IN
             /\ base' = [base EXCEPT
@@ -223,16 +251,43 @@ CommitBase ==
             /\ pending' = [d \in Dirs |-> 0]
             /\ tariff' = 0
             /\ marker_count' = 0
+            /\ marker_pending' = FALSE
             /\ run_accepted' = [d \in Dirs |-> 0]
             /\ erased' = FALSE
             /\ phase' = "INVALID"
             /\ UNCHANGED <<hdr, bits, markers, attempted, accepted>>
          \/ \* torn base write: the slot is unreadable and the run dies
-            /\ base' = [base EXCEPT ![SlotOf(gen + 1)] = BlankBase]
+            /\ base' = [base EXCEPT ![SlotOf(gen + 1)] = TornBase]
             /\ RamLost
             /\ UNCHANGED <<hdr, bits, markers, attempted, accepted,
                            run_accepted, highest>>
        )
+
+\* The base programs all returned success but the verify read failed. The
+\* disk slot holds generation next, so the engine must advance the committed
+\* epoch exactly as after a verified write; the stale journal is invalidated
+\* and the next append rebuilds it at next. RAM must never disagree with the
+\* disk about the generation.
+CommitVerifyFailed ==
+    /\ phase # "DETACHED"
+    /\ gen < MaxGen
+    /\ BaseUsable
+    /\ LET next == gen + 1 IN
+       /\ base' = [base EXCEPT
+                     ![SlotOf(next)] =
+                         [kind |-> "valid", generation |-> next,
+                          counts |-> accepted]]
+       /\ gen' = next
+       /\ highest' = next
+       /\ cursor' = [d \in Dirs |-> 0]
+       /\ pending' = [d \in Dirs |-> 0]
+       /\ tariff' = 0
+       /\ marker_count' = 0
+       /\ marker_pending' = FALSE
+       /\ run_accepted' = [d \in Dirs |-> 0]
+       /\ erased' = FALSE
+       /\ phase' = "INVALID"
+       /\ UNCHANGED <<hdr, bits, markers, attempted, accepted>>
 
 \* Erase the journal region. Only a verified full erase admits headers.
 JournalErase ==
@@ -242,6 +297,7 @@ JournalErase ==
             /\ bits' = [d \in Dirs |-> {}]
             /\ markers' = [i \in 1..Markers |-> BlankMarker]
             /\ erased' = TRUE
+            /\ marker_pending' = FALSE
             /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, phase,
                            base, attempted, accepted, run_accepted, highest>>
          \/ \* torn erase: a subset of sectors survives, the run dies. Markers
@@ -271,8 +327,10 @@ JournalHeader(lane) ==
                        /\ pending' = [d \in Dirs |-> 0]
                        /\ tariff' = LastTariff
                        /\ marker_count' = ScanCount(1)
+                       /\ marker_pending' = FALSE
                   ELSE phase' = "INVALID"
-                       /\ UNCHANGED <<cursor, pending, tariff, marker_count>>
+                       /\ UNCHANGED <<cursor, pending, tariff, marker_count,
+                                      marker_pending>>
                /\ UNCHANGED <<gen, erased, bits, markers, base, attempted,
                               accepted, run_accepted, highest>>
             \/ \* torn header: still invalid, the run dies
@@ -293,6 +351,7 @@ AppendSame(d, t) ==
     /\ phase = "ACTIVE"
     /\ attempted[d] < MaxPulses
     /\ t = tariff
+    /\ marker_pending = FALSE
     /\ cursor[d] + pending[d] < Capacity
     /\ attempted' = [attempted EXCEPT ![d] = @ + 1]
     /\ (
@@ -302,8 +361,8 @@ AppendSame(d, t) ==
             /\ pending' = [pending EXCEPT ![d] = @ + 1]
             /\ accepted' = [accepted EXCEPT ![d] = @ + 1]
             /\ run_accepted' = [run_accepted EXCEPT ![d] = @ + 1]
-            /\ UNCHANGED <<gen, cursor, tariff, marker_count, erased, hdr,
-                           bits, markers, base, highest, phase>>
+            /\ UNCHANGED <<gen, cursor, tariff, marker_count, marker_pending,
+                           erased, hdr, bits, markers, base, highest, phase>>
          \/ \* program verified: the run and the new bit are durable
             /\ pending[d] + 1 >= Granularity
                \/ (cursor[d] + pending[d]) % 8 = 7
@@ -312,8 +371,8 @@ AppendSame(d, t) ==
             /\ pending' = [pending EXCEPT ![d] = 0]
             /\ accepted' = [accepted EXCEPT ![d] = @ + 1]
             /\ run_accepted' = [run_accepted EXCEPT ![d] = @ + 1]
-            /\ UNCHANGED <<gen, tariff, marker_count, erased, hdr, markers,
-                           base, highest, phase>>
+            /\ UNCHANGED <<gen, tariff, marker_count, marker_pending, erased,
+                           hdr, markers, base, highest, phase>>
          \/ \* torn program: a subset of the run landed, then the power died
             /\ pending[d] + 1 >= Granularity
                \/ (cursor[d] + pending[d]) % 8 = 7
@@ -324,11 +383,15 @@ AppendSame(d, t) ==
                            highest>>
        )
 
-\* Tariff change: flush both lanes, write a marker, then the pulse.
+\* Tariff change: flush both lanes, write a marker, then the pulse. A marker
+\* program or verify error does not consume the slot and does not change the
+\* current tariff; the pulse is not accepted, and later appends stay blocked
+\* on marker_pending until a marker is verified in that same slot.
 AppendAcross(d, t) ==
     /\ phase = "ACTIVE"
     /\ attempted[d] < MaxPulses
     /\ t # tariff
+    /\ marker_pending = FALSE
     /\ marker_count < Markers
     /\ attempted' = [attempted EXCEPT ![d] = @ + 1]
     /\ (
@@ -350,6 +413,26 @@ AppendAcross(d, t) ==
                              ![marker_count + 1] = CorruptMarker]
             /\ RamLost
             /\ UNCHANGED <<hdr, base, accepted, run_accepted, highest>>
+         \/ \* both lanes verified, marker program error before it is written:
+            \* the slot stays blank and is not consumed
+            /\ bits' = AddBits(AddBits(bits, 0, RunPos(0)), 1, RunPos(1))
+            /\ cursor' = PostCursor
+            /\ pending' = [x \in Dirs |-> 0]
+            /\ marker_pending' = TRUE
+            /\ UNCHANGED <<gen, tariff, marker_count, erased, hdr, markers,
+                           base, accepted, run_accepted, highest, phase>>
+         \/ \* both lanes verified, marker landed but its verify read failed:
+            \* the slot holds the new marker, the engine has not consumed it
+            /\ bits' = AddBits(AddBits(bits, 0, RunPos(0)), 1, RunPos(1))
+            /\ markers' = [markers EXCEPT
+                             ![marker_count + 1] =
+                                 [kind |-> "valid", cursors |-> PostCursor,
+                                  tariff |-> t]]
+            /\ cursor' = PostCursor
+            /\ pending' = [x \in Dirs |-> 0]
+            /\ marker_pending' = TRUE
+            /\ UNCHANGED <<gen, tariff, marker_count, erased, hdr, base,
+                           accepted, run_accepted, highest, phase>>
          \/ \* both lanes verified, marker written, direction already full
             /\ PostCursor[d] >= Capacity
             /\ bits' = AddBits(AddBits(bits, 0, RunPos(0)), 1, RunPos(1))
@@ -359,6 +442,7 @@ AppendAcross(d, t) ==
                                   tariff |-> t]]
             /\ marker_count' = marker_count + 1
             /\ tariff' = t
+            /\ marker_pending' = FALSE
             /\ cursor' = PostCursor
             /\ pending' = [x \in Dirs |-> 0]
             /\ UNCHANGED <<gen, erased, hdr, base, accepted, run_accepted,
@@ -374,6 +458,7 @@ AppendAcross(d, t) ==
                                   tariff |-> t]]
             /\ marker_count' = marker_count + 1
             /\ tariff' = t
+            /\ marker_pending' = FALSE
             /\ cursor' = PostCursor
             /\ pending' = [x \in Dirs |-> IF x = d THEN 1 ELSE 0]
             /\ accepted' = [accepted EXCEPT ![d] = @ + 1]
@@ -390,6 +475,7 @@ AppendAcross(d, t) ==
                                   tariff |-> t]]
             /\ marker_count' = marker_count + 1
             /\ tariff' = t
+            /\ marker_pending' = FALSE
             /\ cursor' = [PostCursor EXCEPT ![d] = PostCursor[d] + 1]
             /\ pending' = [x \in Dirs |-> 0]
             /\ accepted' = [accepted EXCEPT ![d] = @ + 1]
@@ -409,35 +495,73 @@ AppendAcross(d, t) ==
             /\ UNCHANGED <<hdr, base, accepted, run_accepted, highest>>
        )
 
+\* Retry the pending marker in its own slot. The append that triggered it
+\* may still be refused; a later AppendSame or AppendAcross carries the
+\* pulse once the marker verifies.
+ResolveMarker(t) ==
+    /\ phase = "ACTIVE"
+    /\ marker_pending
+    /\ marker_count < Markers
+    /\ bits' = AddBits(AddBits(bits, 0, RunPos(0)), 1, RunPos(1))
+    /\ cursor' = PostCursor
+    /\ pending' = [x \in Dirs |-> 0]
+    /\ (
+         \/ \* program and verify succeeded: the slot is consumed
+            /\ markers' = [markers EXCEPT
+                             ![marker_count + 1] =
+                                 [kind |-> "valid", cursors |-> PostCursor,
+                                  tariff |-> t]]
+            /\ marker_count' = marker_count + 1
+            /\ tariff' = t
+            /\ marker_pending' = FALSE
+         \/ \* program error before the write: still not consumed
+            /\ markers' = markers
+            /\ marker_pending' = TRUE
+            /\ UNCHANGED <<tariff, marker_count>>
+         \/ \* landed, verify read failed: still not consumed
+            /\ markers' = [markers EXCEPT
+                             ![marker_count + 1] =
+                                 [kind |-> "valid", cursors |-> PostCursor,
+                                  tariff |-> t]]
+            /\ marker_pending' = TRUE
+            /\ UNCHANGED <<tariff, marker_count>>
+       )
+    /\ UNCHANGED <<gen, erased, hdr, base, attempted, accepted, run_accepted,
+                   highest, phase>>
+
 AppendFullCapacity(d, t) ==
     /\ phase = "ACTIVE"
     /\ attempted[d] < MaxPulses
     /\ t = tariff
+    /\ marker_pending = FALSE
     /\ cursor[d] >= Capacity
     /\ attempted' = [attempted EXCEPT ![d] = @ + 1]
-    /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, erased, hdr,
-                   bits, markers, base, accepted, run_accepted, highest,
-                   phase>>
+    /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, marker_pending,
+                   erased, hdr, bits, markers, base, accepted, run_accepted,
+                   highest, phase>>
 
 AppendFullMarkers(d, t) ==
     /\ phase = "ACTIVE"
     /\ attempted[d] < MaxPulses
     /\ t # tariff
+    /\ marker_pending = FALSE
     /\ marker_count >= Markers
     /\ attempted' = [attempted EXCEPT ![d] = @ + 1]
-    /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, erased, hdr,
-                   bits, markers, base, accepted, run_accepted, highest,
-                   phase>>
+    /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count, marker_pending,
+                   erased, hdr, bits, markers, base, accepted, run_accepted,
+                   highest, phase>>
 
 Next ==
     \/ Restart
     \/ Attach
     \/ Fault
     \/ CommitBase
+    \/ CommitVerifyFailed
     \/ JournalErase
     \/ \E lane \in Lanes : JournalHeader(lane)
     \/ \E d \in Dirs, t \in 1..Tariffs : AppendSame(d, t)
     \/ \E d \in Dirs, t \in 1..Tariffs : AppendAcross(d, t)
+    \/ \E t \in 1..Tariffs : ResolveMarker(t)
     \/ \E d \in Dirs, t \in 1..Tariffs : AppendFullCapacity(d, t)
     \/ \E d \in Dirs, t \in 1..Tariffs : AppendFullMarkers(d, t)
 
@@ -468,9 +592,25 @@ BaseGenerationIsHighest == BestGen = highest
 AttachedGenerationMatchesBase == phase # "DETACHED" => gen = BestGen
 
 \* Rows 4, 5, 9, 10: restart restores the marker count and tariff, and the
-\* marker timeline stays ordered inside the current epoch.
+\* marker timeline stays ordered inside the current epoch. A pending marker
+\* may already be on the medium (its verify read failed), at most one slot
+\* ahead of what RAM has consumed.
 MarkerScanAgrees ==
-    phase = "ACTIVE" => marker_count = ScanCount(1) /\ tariff = LastTariff
+    phase = "ACTIVE" =>
+        /\ (marker_pending => ScanCount(1) \in {marker_count, marker_count + 1})
+        /\ (~marker_pending =>
+                marker_count = ScanCount(1) /\ tariff = LastTariff)
+
+\* A pending marker keeps the bit lanes quiescent: AppendSame and
+\* AppendAcross both require marker_pending = FALSE, so no accepted pulse can
+\* be written after the marker's cursor until it is consumed or the journal is
+\* rebuilt. The pending slot is always the next marker slot.
+MarkerPendingSafe ==
+    marker_pending => pending = [d \in Dirs |-> 0] /\ marker_count < Markers
+
+\* Row 13: EMPTY means a region that was never written. A non-blank region
+\* with no valid slot is a fault and is never mistaken for a first boot.
+NoBaseIsBlankOnly == phase = "NO_BASE" => AllBaseBlank
 ReplayCoversCursor == \A d \in Dirs :
     JournalOK => ReplayCount(d) = PrefixLen(bits[d])
 ValidMarkerCursors == JournalOK => \A i \in 1..ScanCount(1) :
@@ -494,6 +634,7 @@ TypeOK ==
     /\ \A d \in Dirs : run_accepted[d] \in 0..MaxPulses
     /\ tariff \in 0..Tariffs
     /\ marker_count \in 0..Markers
+    /\ marker_pending \in BOOLEAN
     /\ erased \in BOOLEAN
     /\ \A i \in Lanes : hdr[i] \in 0..MaxGen /\ base[i] \in BaseSlot
     /\ \A i \in 1..Markers : markers[i] \in MarkerSlot
@@ -510,7 +651,9 @@ Inv ==
     /\ JournalAtBaseGeneration
     /\ BaseGenerationIsHighest
     /\ AttachedGenerationMatchesBase
+    /\ NoBaseIsBlankOnly
     /\ MarkerScanAgrees
+    /\ MarkerPendingSafe
     /\ ReplayCoversCursor
     /\ ValidMarkerCursors
     /\ ValidMarkerMonotone
