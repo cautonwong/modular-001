@@ -443,10 +443,11 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-\* Crash matrix rows 1-3: recovery never counts a pulse twice (every
-\* recovered pulse was offered) and never exceeds the accepted count.
+\* Crash matrix rows 1-3: recovery never counts a pulse twice. Recovered can
+\* exceed accepted by the bits of an offered pulse whose append did not
+\* return OK (in flight or reported an error), so the bound is against the
+\* offered count, matching test_pulse_store_crash.c.
 NoDoubleCount == \A d \in Dirs : Recovered(d) <= attempted[d]
-RecoveredIsBounded == \A d \in Dirs : Recovered(d) <= accepted[d] + MaxPulses
 
 \* Row 15 and the granularity bound: the pulses accepted since the last
 \* commit or attach that the journal does not hold are exactly the pending
@@ -501,7 +502,6 @@ TypeOK ==
 Inv ==
     /\ TypeOK
     /\ NoDoubleCount
-    /\ RecoveredIsBounded
     /\ AcceptedLossBound
     /\ AcceptedIsOffered
     /\ RunAcceptedIsOffered
