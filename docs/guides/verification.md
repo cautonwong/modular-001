@@ -114,6 +114,13 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
     被跳过，replay 总数保持 6 且不重复计数。
 - `targets/idis_ip_meter/tests/unit/test_profile_store.c`
   - 元数据前 32 字节逐字节取遍 0..255，初始化、条目数和索引读取在任意损坏下不越界。
+- `targets/idis_ip_meter/tests/unit/test_idis_profile_window.c`
+  - 128 条记录的整表 GET 在窗口关闭和开启下返回逐字节相同的响应；后备读从
+    128 次整槽读降到 4 次扇区填充，即触达的扇区数。
+- `targets/stategrid_meter/tests/unit/test_mbase_search_counts.c`
+  - 64 slot 的 mbase 环按序号（mode 1）和时间（mode 2）各查一次。计数趟只付
+    mark 搜索，实测 15 / 19 次 4 字节 mark 读，上界 30（2 次 smoke 加每趟最多
+    7 个窗口、每窗口一次 mid 加一次边界读）；每条记录再付一次整槽读。
 - `tools/fuzz_idis_eeprom.py`
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
@@ -170,6 +177,11 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   记录；连续扫描 128 字节 slot 的填充数是 `ceil(records * 128 / 4096)`，1152 行
   最坏 37 个 sector；value-range GET 是每 entry 两次读（count 一趟加 write
   一趟），与 `test_profile_value_range_get_read_counts` 的 3 行 6 次读一致。
+- `formal/lean/BladeFormal/MbaseSearch.lean`：stategrid 698 mbase 的 mark 搜索
+  和记录索引。`SearchStep` 建模 `search_mid_way` 的继续探测：窗口两端只向内
+  移动，一次探测至少减半，所以 n 个 slot 的窗口最多探测
+  `ceil(log2 n) + 1` 次（`markProbe_bound`）；64 slot 的实例是 7 次。`recordIndex_injective`
+  复用 `add_mod_injective`，证明 `(read_ptr + i) % span` 在 `i < span` 上单射。
 
 边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
 实现，且 `EnergyPulse` 用 3 bit 的抽象 lane（小于一个字节），C 的 byte-end
@@ -180,6 +192,9 @@ granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖�
 快照，`ConcurrentSpec` 的 TLC 反例是 header 与已发行行数不等的真实行为，修实现
 时需要同一快照或 pass 间校验；`profile_slot.c` 的 payload 内容取固定模式，
 越界只由长度和 capacity 决定，符号化 108 字节 payload 会让 CRC 公式不可解。
+`MbaseSearch` 是搜索协议模型，`test_mbase_search_counts` 在
+`nd_storage_read` 边界计数；两者都不穿过 `GET_5_Frozen`/`GET_3_Event` 的
+legacy 编码路径，那条路径没有干净接缝。
 
 ## 5. 当前边界
 

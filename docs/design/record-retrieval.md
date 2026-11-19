@@ -35,6 +35,8 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - **窗口在固件里默认关闭。** 开启条件：板上实测 `t(4 KiB) < 8 * t(148 B)`。
   若总线按字节计费，窗口与整槽读字节数相同，收益消失；此时整槽读仍然是默认。
   绑定点在 `board_flash_init`（`nd_sector_store_init` 的 `enable_window`）。
+  IDIS host runner 的组合根（`targets/host/idis_host_main.c`）开启窗口，供端到端
+  测试使用，固件组合根不变。
 - **FreeRTOS 开启前必须有 store 级串行化。** save worker（APP+1）与查询路径
   共用 `flash_sector` 缓冲和 SPI 总线；现在没有锁。锁端口由 target 组合根提供，
   infra 不依赖 RTOS。当前窗口关闭，所以风险未生效。
@@ -57,7 +59,8 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - **本次不改 698 的代码。** 没有测到的 IO 症状；`get_3_Event.c` 1416 行等
   legacy 路径没有干净接缝；为单一实现加端口是投机抽象。策略文档记录了将来的
   cursor 接法，等 `GET-NEXT` 续传落地再实现。stategrid 验收 92 条继续覆盖
-  现有行为。
+  现有行为。运行期上界在 log manager 的 `nd_storage_read` 边界计数，形式化在
+  `BladeFormal/MbaseSearch.lean`；两者都绕开 GET 的 legacy 编码层。
 
 ## 5. 可替换性落在哪
 
@@ -72,13 +75,18 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 
 - 运行期：`test_profile_store_read_count`（1 次整槽读、CRC 失败关闭）、
   `test_idis_profile_path` 的计数断言（value-range 2N、全量 N、entry k）、
-  `test_sector_store_window`（1152 槽 36 次填充、写失效、跨扇区旁路）。
+  `test_sector_store_window`（1152 槽 36 次填充、写失效、跨扇区旁路）、
+  `test_idis_profile_window`（128 槽整表 GET 在窗口开关下响应逐字节相同，后备读
+  128 → 4 次扇区填充）、`test_mbase_search_counts`（64 槽 mbase 环按序号和时间
+  选择：计数趟 15 / 19 次 mark 读，每条记录一次整槽读）。
 - 验收：IDIS 两个 target 各 12 条 `verdict=clean`；stategrid 92/92。验收不新增
   GET 用例：host runner 的验收语言不含 COSEM 请求，行集与编码由
   `test_idis_profile_path` 逐字节覆盖；验收继续覆盖采集与持久化。
 - 形式化（P-e）：`formal/lean/BladeFormal/ProfileRing.lean`（槽映射单射、备用
-  扇区不相交、连续扫描填充界、两趟读预算）、`formal/cbmc/profile_slot.c`
+  扇区不相交、连续扫描填充界、两趟读预算）、`formal/lean/BladeFormal/MbaseSearch.lean`
+  （698 mark 搜索的 `ceil(log2 n) + 1` 探测界、窗口单调收缩、记录索引
+  `(read_ptr + i) % span` 单射）、`formal/cbmc/profile_slot.c`
   （编译真实的 `nd_profile_store.c`，证明槽头校验与 payload 拷贝边界）、
   `formal/tla/ProfileGet.tla`（顺序 spec 证明 `CountEqualsEmitted` 和
-  `GridStable`，并发 spec 给出上述反例）；三者都接进
-  `tools/check_formal.sh`。
+  `GridStable`，并发 spec 给出上述反例）；都接进 `tools/check_formal.sh`
+  （Lean 由 lake 的模块 glob 枚举）。
