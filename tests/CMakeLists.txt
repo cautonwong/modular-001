@@ -209,6 +209,20 @@ target_sources(test_demand_adapter PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/metering/demand_adapter.c
 )
 
+# rn8209c_get lives in the legacy metering translation unit. The test drives
+# that entry directly and supplies the rest of the unit's linker surface.
+target_sources(test_rn8209c_get PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/metering/electrical_measurement.c
+)
+target_include_directories(test_rn8209c_get PRIVATE
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+)
+target_link_libraries(test_rn8209c_get PRIVATE m)
+set_source_files_properties(
+    ${BLADE_ROOT}/targets/stategrid_meter/app/metering/electrical_measurement.c
+    PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
+)
+
 target_sources(test_fr_698_frame PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_frame.c
 )

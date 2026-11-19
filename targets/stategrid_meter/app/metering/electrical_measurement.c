@@ -652,11 +652,12 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
     memset( p_tx+1,0x00,4);
     if(addr >= 0xA0)    //自热影响量 0.5L
     {
-        if(addr >= 0xAF)	return false;
-        
+        uint8_t slot = (uint8_t)(addr - 0xA0);
+        if(slot >= sizeof(tmp) / sizeof(tmp[0]))	return false;
+
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_05L);
         nd_get_index(instance, s_index, (uint8_t*)&tmp[0], 30); //读取EE中的补偿值
-        memcpy( (p_tx+1), (uint8_t*)&tmp[addr-0x90], 2);
+        memcpy( (p_tx+1), (uint8_t*)&tmp[slot], 2);
         return 2;
     }
     else if(addr >= 0x90)//自热影响量 1.0L
