@@ -104,7 +104,7 @@ static void test_profile_action_capture_and_get(void)
     };
     config.captures[0] = captures[0];
     config.captures[1] = captures[1];
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1, 0));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,
@@ -193,7 +193,7 @@ static void test_profile_on_second_uses_capture_period(void)
         .capture_period = 60,
     };
     config.captures[0] = captures[0];
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1, 0));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,
@@ -244,7 +244,7 @@ static void test_multiple_profiles_are_independent(void)
 
     nd_idis_objects_t objects = {0};
     objects.clock.port = &clock_port;
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs, 2));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs, 2, 0));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,
@@ -373,7 +373,7 @@ static nd_idis_profile_state_t *setup_profile(nd_idis_objects_t *objects,
     memset(objects, 0, sizeof(*objects));
     objects->clock.port = clock_port;
     objects->reg.measurement = measurement;
-    if (nd_idis_profiles_init(&objects->profiles, &config, 1) != 0) {
+    if (nd_idis_profiles_init(&objects->profiles, &config, 1, 0) != 0) {
         return NULL;
     }
     nd_cosem_port_t port = {

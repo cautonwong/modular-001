@@ -1,6 +1,8 @@
 #include "unity.h"
 
+#include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "infra/memory/byte_store.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
@@ -36,10 +38,93 @@ static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
 
 void setUp(void)
 {
+    memset(flash, 0, sizeof(flash));
     nd_byte_store_init(&store, flash, sizeof(flash));
 }
 
 void tearDown(void) {}
+
+static void put_u16(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value >> 8);
+    out[1] = (uint8_t)value;
+}
+
+static void put_u32(uint8_t *out, uint32_t value)
+{
+    out[0] = (uint8_t)(value >> 24);
+    out[1] = (uint8_t)(value >> 16);
+    out[2] = (uint8_t)(value >> 8);
+    out[3] = (uint8_t)value;
+}
+
+static uint16_t crc16(const uint8_t *data, size_t length)
+{
+    uint16_t crc = 0xFFFFu;
+    for (size_t index = 0; index < length; index++) {
+        crc ^= (uint16_t)data[index] << 8;
+        for (uint8_t bit = 0; bit < 8; bit++) {
+            crc = (crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x1021u)
+                                  : (uint16_t)(crc << 1);
+        }
+    }
+    return crc;
+}
+
+/* The pre-v4 metadata copy: magic, version 3, CRC over the first 30 bytes. */
+static void put_legacy_meta(uint8_t *meta)
+{
+    memset(meta, 0, 32);
+    put_u32(meta, 0x49445031u);
+    meta[4] = 3;
+    put_u16(&meta[5], 64);
+    put_u16(&meta[7], 3);
+    put_u16(&meta[15], 1);
+    put_u16(&meta[30], crc16(meta, 30));
+}
+
+typedef struct {
+    nd_store_t port;
+    nd_store_t inner;
+    unsigned long reads;
+    unsigned long long bytes;
+    unsigned long feeds;
+    size_t since_feed;
+    size_t max_gap;
+} scan_probe_t;
+
+static int scan_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                     size_t length)
+{
+    scan_probe_t *probe = ctx;
+    probe->reads++;
+    probe->bytes += length;
+    probe->since_feed += length;
+    return probe->inner.read(probe->inner.ctx, offset, buffer, length);
+}
+
+static int scan_write(void *ctx, uint32_t offset, const uint8_t *buffer,
+                      size_t length)
+{
+    scan_probe_t *probe = ctx;
+    return probe->inner.write(probe->inner.ctx, offset, buffer, length);
+}
+
+static int scan_erase(void *ctx, uint32_t offset, size_t length)
+{
+    scan_probe_t *probe = ctx;
+    return probe->inner.erase(probe->inner.ctx, offset, length);
+}
+
+static void scan_feed(void *ctx)
+{
+    scan_probe_t *probe = ctx;
+    probe->feeds++;
+    if (probe->since_feed > probe->max_gap) {
+        probe->max_gap = probe->since_feed;
+    }
+    probe->since_feed = 0;
+}
 
 static void build(nd_idis_profile_config_t *configs, nd_clock_port_t *clock)
 {
@@ -48,7 +133,7 @@ static void build(nd_idis_profile_config_t *configs, nd_clock_port_t *clock)
     TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
                           nd_idis_profile_table_build(
                               configs, ND_IDIS_PROFILE_TABLE_COUNT,
-                              nd_byte_store_port(&store), clock));
+                              nd_byte_store_port(&store), clock, NULL));
 }
 
 static void test_table_covers_all_pack3_profiles(void)
@@ -137,7 +222,7 @@ static void test_lower_profile_write_stays_inside_its_region(void)
     configs[0].store = nd_byte_store_port(&region_store);
     memcpy(before, region + configs[1].base_offset, sizeof(before));
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&profiles, configs, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&profiles, configs, 1, 0));
     for (uint16_t index = 0; index < configs[0].capacity + 40u; index++) {
         uint8_t record = (uint8_t)index;
         TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(
@@ -154,7 +239,8 @@ static void test_profiles_init_accepts_table(void)
     nd_clock_port_t clock;
     build(configs, &clock);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs,
-                                                   ND_IDIS_PROFILE_TABLE_COUNT));
+                                                   ND_IDIS_PROFILE_TABLE_COUNT,
+                                                   0));
     TEST_ASSERT_EQUAL_UINT8(ND_IDIS_PROFILE_TABLE_COUNT, objects.profiles.count);
     TEST_ASSERT_NOT_NULL(nd_idis_profiles_find(&objects.profiles,
                                                &ND_OBIS_BILLING_PROFILE));
@@ -187,7 +273,8 @@ static void test_every_profile_captures(void)
         .action = nd_cosem_port_action,
     };
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs,
-                                                   ND_IDIS_PROFILE_TABLE_COUNT));
+                                                   ND_IDIS_PROFILE_TABLE_COUNT,
+                                                   0));
     nd_idis_profiles_bind_port(&objects.profiles, &port);
 
     nd_clock_value_t now = {
@@ -203,6 +290,88 @@ static void test_every_profile_captures(void)
     }
 }
 
+static void test_legacy_image_at_moved_base_is_detected(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    build(configs, &clock);
+    /* Index 3 is PQ; the v4 layout moved its base to 172032. */
+    TEST_ASSERT_EQUAL_UINT32(172032u, configs[3].base_offset);
+    TEST_ASSERT_EQUAL_UINT32(167936u,
+                             configs[3].store_opts.legacy_base_offset);
+    put_legacy_meta(flash + 167936u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, nd_byte_store_port(&store),
+                              &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_UINT8(ND_IDIS_PROFILE_TABLE_COUNT,
+                            objects.profiles.count);
+    nd_idis_profile_state_t *pq =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_PROFILE);
+    nd_idis_profile_state_t *billing =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
+    TEST_ASSERT_NOT_NULL(pq);
+    TEST_ASSERT_NOT_NULL(billing);
+    uint8_t record = 0x31;
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    /* Retain holds every store: an active v4 ring could otherwise overwrite
+     * the old image, whose region overlaps a neighbouring v4 region. */
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&pq->store, &time, 0,
+                                                      &record, 1));
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&billing->store, &time, 0,
+                                                      &record, 1));
+}
+
+static void test_legacy_reset_policy_extinguishes_image(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    put_legacy_meta(flash + 167936u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, nd_byte_store_port(&store),
+                              &clock, NULL, 1));
+    nd_idis_profile_state_t *pq =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_PQ_PROFILE);
+    TEST_ASSERT_NOT_NULL(pq);
+    uint8_t record = 0x31;
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&pq->store, &time, 0,
+                                                     &record, 1));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, nd_byte_store_port(&store),
+                              &clock, NULL, 0));
+}
+
+static void test_boot_scan_feeds_watchdog_within_budget(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    scan_probe_t probe = {.inner = *nd_byte_store_port(&store)};
+    probe.port = (nd_store_t){.ctx = &probe, .read = scan_read,
+                              .write = scan_write, .erase = scan_erase};
+    nd_profile_watchdog_t watchdog = {.ctx = &probe, .feed = scan_feed};
+    struct timespec start;
+    struct timespec end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &probe.port, &clock,
+                              &watchdog, 0));
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    double host_ms = (double)(end.tv_sec - start.tv_sec) * 1000.0
+                   + (double)(end.tv_nsec - start.tv_nsec) / 1e6;
+    /* Every store read is followed by a feed. The largest read is one slot,
+     * so the modelled bit-bang gap is 128 B * 5 us/B = 0.64 ms against the
+     * 2 s watchdog. Device time still needs HIL. */
+    TEST_ASSERT_EQUAL_UINT(probe.reads, probe.feeds);
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(PROFILE_SLOT_BYTES, probe.max_gap);
+    TEST_ASSERT_TRUE(probe.reads >= 8000);
+    printf("boot scan: reads=%lu bytes=%llu feeds=%lu max_gap=%zu B "
+           "host_ms=%.3f model_gap_ms=%.3f\n",
+           probe.reads, probe.bytes, probe.feeds, probe.max_gap, host_ms,
+           (double)probe.max_gap * 5e-3);
+}
+
 static void test_build_rejects_invalid_arguments(void)
 {
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
@@ -211,18 +380,18 @@ static void test_build_rejects_invalid_arguments(void)
 
     TEST_ASSERT_EQUAL_INT(-1, nd_idis_profile_table_build(
                                   NULL, ND_IDIS_PROFILE_TABLE_COUNT,
-                                  store_port, &clock));
+                                  store_port, &clock, NULL));
     TEST_ASSERT_EQUAL_INT(-1, nd_idis_profile_table_build(
                                   configs, ND_IDIS_PROFILE_TABLE_COUNT - 1,
-                                  store_port, &clock));
+                                  store_port, &clock, NULL));
     TEST_ASSERT_EQUAL_INT(-1, nd_idis_profile_table_build(
                                   configs, ND_IDIS_PROFILE_TABLE_COUNT, NULL,
-                                  &clock));
+                                  &clock, NULL));
     TEST_ASSERT_EQUAL_INT(-1, nd_idis_profile_table_build(
                                   configs, ND_IDIS_PROFILE_TABLE_COUNT,
-                                  store_port, NULL));
+                                  store_port, NULL, NULL));
     TEST_ASSERT_EQUAL_INT(-1, nd_idis_profile_table_init(NULL, store_port,
-                                                         &clock));
+                                                         &clock, NULL, 0));
 }
 
 int main(void)
@@ -234,6 +403,9 @@ int main(void)
     RUN_TEST(test_lower_profile_write_stays_inside_its_region);
     RUN_TEST(test_profiles_init_accepts_table);
     RUN_TEST(test_every_profile_captures);
+    RUN_TEST(test_legacy_image_at_moved_base_is_detected);
+    RUN_TEST(test_legacy_reset_policy_extinguishes_image);
+    RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);
     RUN_TEST(test_build_rejects_invalid_arguments);
     return UNITY_END();
 }

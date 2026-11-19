@@ -64,7 +64,7 @@ static void open_store(nd_profile_store_t *profile, uint16_t capacity)
     TEST_ASSERT_EQUAL_INT(
         0, nd_profile_store_init(profile,
                                  nd_sector_store_port(&sector_store), 0,
-                                 capacity, SLOT_SIZE, SECTOR_SIZE));
+                                 capacity, SLOT_SIZE, SECTOR_SIZE, NULL));
 }
 
 static void check_records(const nd_profile_store_t *profile, uint16_t ack,
@@ -198,7 +198,7 @@ static void test_sequence_wrap_recovers_adjacent_records(void)
 
     nd_profile_store_t profile;
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &byte_store.port,
-                                                   0, 3, 64, 0));
+                                                   0, 3, 64, 0, NULL));
     TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(&profile));
     check_payload(&profile, 0, 0xAA);
     check_payload(&profile, 1, 0xBB);
@@ -207,7 +207,7 @@ static void test_sequence_wrap_recovers_adjacent_records(void)
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
                                                      &record, 1));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &byte_store.port,
-                                                   0, 3, 64, 0));
+                                                   0, 3, 64, 0, NULL));
     TEST_ASSERT_EQUAL_UINT16(3, nd_profile_store_entries(&profile));
     check_payload(&profile, 0, 0xAA);
     check_payload(&profile, 1, 0xBB);
@@ -217,7 +217,7 @@ static void test_sequence_wrap_recovers_adjacent_records(void)
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
                                                      &record, 1));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &byte_store.port,
-                                                   0, 3, 64, 0));
+                                                   0, 3, 64, 0, NULL));
     TEST_ASSERT_EQUAL_UINT16(3, nd_profile_store_entries(&profile));
     check_payload(&profile, 0, 0xBB);
     check_payload(&profile, 1, 0xCC);

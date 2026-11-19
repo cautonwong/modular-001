@@ -807,10 +807,10 @@ int main(int argc, char **argv)
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
     int profile_count = nd_idis_profile_table_build(
         configs, ND_IDIS_PROFILE_TABLE_COUNT, flash_store,
-        &clock_port);
+        &clock_port, NULL);
     if (profile_count < 0
         || nd_idis_profiles_init(&objects.profiles, configs,
-                                 (uint8_t)profile_count) != 0) {
+                                 (uint8_t)profile_count, 0) != 0) {
         fprintf(stderr, "profile init failed\n");
         return 1;
     }

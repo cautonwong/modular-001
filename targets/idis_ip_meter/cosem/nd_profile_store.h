@@ -7,10 +7,25 @@
 #include "domain/common/calendar.h"
 #include "domain/common/store.h"
 
-/* init returns this when the region holds a valid pre-v4 image. The caller
- * must reset the store explicitly or run the bench migration; appending would
- * silently drop the old records. */
+/* init returns this when the region holds a valid pre-v4 image. The store is
+ * then held: appends are refused so the old image is never overwritten. The
+ * caller runs the bench migration or nd_profile_store_reset explicitly. */
 #define ND_PROFILE_STORE_LEGACY_IMAGE (-2)
+#define ND_PROFILE_STORE_LEGACY_NONE 0xFFFFFFFFu
+
+/* Called after every store read during init. The boot scan reads hundreds of
+ * KiB over bit-bang SPI, so the target feeds its watchdog here. */
+typedef struct {
+    void *ctx;
+    void (*feed)(void *ctx);
+} nd_profile_watchdog_t;
+
+/* Init policy that is not part of the persisted layout. */
+typedef struct {
+    /* Pre-v4 base, probed only while the v4 ring is empty. */
+    uint32_t legacy_base_offset; /* ND_PROFILE_STORE_LEGACY_NONE = no probe */
+    const nd_profile_watchdog_t *watchdog; /* NULL = no feed */
+} nd_profile_store_opts_t;
 
 typedef struct {
     nd_store_t *store;
@@ -21,17 +36,23 @@ typedef struct {
     uint16_t head;          /* next write slot, 0 .. phys_slots-1 */
     uint16_t entries;       /* live records, 0 .. capacity */
     uint16_t next_sequence; /* sequence of the next record */
+    nd_profile_watchdog_t watchdog;
+    uint8_t legacy; /* pre-v4 image retained; append is refused until reset */
 } nd_profile_store_t;
 
 int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
                           uint32_t base_offset, uint16_t capacity,
-                          uint16_t slot_size, uint32_t sector_size);
+                          uint16_t slot_size, uint32_t sector_size,
+                          const nd_profile_store_opts_t *opts);
 int nd_profile_store_append(nd_profile_store_t *profile,
                             const nd_datetime_t *time, uint8_t status,
                             const uint8_t *record, size_t length);
 int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
                           uint8_t *record, size_t capacity, size_t *length);
 int nd_profile_store_reset(nd_profile_store_t *profile);
+/* Fail closed: refuse appends so a retained pre-v4 image cannot be
+ * overwritten. Cleared only by a successful reset. */
+void nd_profile_store_hold(nd_profile_store_t *profile);
 uint16_t nd_profile_store_entries(const nd_profile_store_t *profile);
 uint16_t nd_profile_store_capacity(const nd_profile_store_t *profile);
 

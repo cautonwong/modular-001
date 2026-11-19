@@ -51,7 +51,7 @@ void setUp(void)
                               .write = counting_write,
                               .erase = counting_erase};
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &store.port, 0, 3,
-                                                   SLOT_BYTES, 0));
+                                                   SLOT_BYTES, 0, NULL));
     store.reads = 0;
     store.last_length = 0;
 }

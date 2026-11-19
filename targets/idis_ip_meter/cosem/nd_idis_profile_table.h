@@ -26,15 +26,24 @@ _Static_assert(ND_IDIS_PROFILE_TABLE_COUNT <= ND_IDIS_PROFILE_MAX,
 
 /*
  * Fills one config per Pack3 profile in IDIS object order. Every profile uses
- * the same flash store and clock; the caller passes both once.
- * Returns the number of configs written, or -1 when max is too small.
+ * the same flash store and clock; the caller passes both once. Each config
+ * carries the frozen pre-v4 base so init can find an image the v4 layout move
+ * left behind. Returns the number of configs written, or -1 when max is too
+ * small.
  */
 int nd_idis_profile_table_build(nd_idis_profile_config_t *configs, uint8_t max,
                                 nd_store_t *flash,
-                                const nd_clock_port_t *clock);
+                                const nd_clock_port_t *clock,
+                                const nd_profile_watchdog_t *watchdog);
 
-/* Initializes all 22 profile states without a temporary config array. */
+/*
+ * Initializes all 22 profile states without a temporary config array.
+ * reset_legacy chooses the boot handling of a detected pre-v4 image; see
+ * nd_idis_profiles_init. Returns the profile count, or -1 on a device error.
+ */
 int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
-                               const nd_clock_port_t *clock);
+                               const nd_clock_port_t *clock,
+                               const nd_profile_watchdog_t *watchdog,
+                               uint8_t reset_legacy);
 
 #endif

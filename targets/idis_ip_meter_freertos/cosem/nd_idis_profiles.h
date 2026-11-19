@@ -14,6 +14,7 @@ typedef struct {
     uint16_t capacity;
     uint16_t slot_size;
     uint16_t sector_size;
+    nd_profile_store_opts_t store_opts;
     const nd_clock_port_t *clock;
     nd_capture_object_t captures[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint8_t capture_count;
@@ -27,9 +28,12 @@ typedef struct {
     uint8_t count;
 } nd_idis_profiles_t;
 
+/* reset_legacy: 0 retains a pre-v4 image and holds every profile store so no
+ * v4 ring can overwrite it; nonzero runs nd_profile_store_reset and continues.
+ * Either way all profiles and event logs are registered. */
 int nd_idis_profiles_init(nd_idis_profiles_t *profiles,
                           const nd_idis_profile_config_t *configs,
-                          uint8_t count);
+                          uint8_t count, uint8_t reset_legacy);
 
 void nd_idis_profiles_bind_port(nd_idis_profiles_t *profiles,
                                 const nd_cosem_port_t *port);

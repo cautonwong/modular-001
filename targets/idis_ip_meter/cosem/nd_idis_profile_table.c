@@ -404,9 +404,20 @@ static int desc_is_valid(const nd_idis_profile_desc_t *desc)
                   <= ND_IDIS_PROFILE_FLASH_BYTES;
 }
 
+/* Frozen pre-v4 region bases in table order. The v4 layout (commit ab9bcd9c)
+ * moved 19 of them; the legacy probe reads these addresses, never the v4
+ * base, or a pre-v4 image stays invisible and a new v4 ring overwrites it. */
+static const uint32_t legacy_base_offsets[ND_IDIS_PROFILE_TABLE_COUNT] = {
+    0u,      4096u,   135168u, 167936u, 331776u, 348160u,
+    364544u, 380928u, 397312u, 413696u, 430080u, 446464u,
+    450560u, 483328u, 516096u, 548864u, 581632u, 585728u,
+    589824u, 593920u, 598016u, 602112u,
+};
+
 int nd_idis_profile_table_build(nd_idis_profile_config_t *configs, uint8_t max,
                                 nd_store_t *flash,
-                                const nd_clock_port_t *clock)
+                                const nd_clock_port_t *clock,
+                                const nd_profile_watchdog_t *watchdog)
 {
     if (configs == NULL || flash == NULL || clock == NULL
         || max < ND_IDIS_PROFILE_TABLE_COUNT) {
@@ -424,6 +435,10 @@ int nd_idis_profile_table_build(nd_idis_profile_config_t *configs, uint8_t max,
             .capacity = desc->capacity,
             .slot_size = desc->slot_size,
             .sector_size = PROFILE_SECTOR_BYTES,
+            .store_opts = {
+                .legacy_base_offset = legacy_base_offsets[index],
+                .watchdog = watchdog,
+            },
             .clock = clock,
             .capture_count = desc->capture_count,
             .capture_period = desc->capture_period,
@@ -438,28 +453,47 @@ int nd_idis_profile_table_build(nd_idis_profile_config_t *configs, uint8_t max,
 }
 
 int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
-                               const nd_clock_port_t *clock)
+                               const nd_clock_port_t *clock,
+                               const nd_profile_watchdog_t *watchdog,
+                               uint8_t reset_legacy)
 {
     if (profiles == NULL || flash == NULL || clock == NULL) {
         return -1;
     }
     memset(profiles, 0, sizeof(*profiles));
+    uint8_t legacy = 0;
     for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
         const nd_idis_profile_desc_t *desc = &table[index];
         if (!desc_is_valid(desc)) {
             return -1;
         }
-        if (nd_idis_profile_init(&profiles->items[index], flash,
-                                 desc->base_offset, desc->capacity,
-                                 desc->slot_size, PROFILE_SECTOR_BYTES,
-                                 &desc->ln, clock,
-                                 &capture_pool[desc->capture_first],
-                                 desc->capture_count,
-                                 desc->capture_period, desc->compressed,
-                                 desc->delta) != 0) {
+        nd_profile_store_opts_t opts = {
+            .legacy_base_offset = legacy_base_offsets[index],
+            .watchdog = watchdog,
+        };
+        int status = nd_idis_profile_init(
+            &profiles->items[index], flash, desc->base_offset, desc->capacity,
+            desc->slot_size, PROFILE_SECTOR_BYTES, &opts, &desc->ln, clock,
+            &capture_pool[desc->capture_first], desc->capture_count,
+            desc->capture_period, desc->compressed, desc->delta);
+        if (status == ND_PROFILE_STORE_LEGACY_IMAGE) {
+            if (reset_legacy == 0) {
+                legacy = 1;
+            } else if (nd_profile_store_reset(
+                           &profiles->items[index].store) != 0) {
+                return -1;
+            }
+            continue;
+        }
+        if (status != 0) {
             return -1;
         }
     }
     profiles->count = ND_IDIS_PROFILE_TABLE_COUNT;
+    if (legacy != 0) {
+        for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
+            nd_profile_store_hold(&profiles->items[index].store);
+        }
+    }
     return ND_IDIS_PROFILE_TABLE_COUNT;
 }

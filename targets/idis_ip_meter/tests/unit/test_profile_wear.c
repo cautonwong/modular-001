@@ -48,7 +48,7 @@ void setUp(void)
                          sector_buffer, 0);
     TEST_ASSERT_EQUAL_INT(
         0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
-                                 0, 60, 128, SECTOR_SIZE));
+                                 0, 60, 128, SECTOR_SIZE, NULL));
 }
 
 void tearDown(void) {}
@@ -72,7 +72,7 @@ static void test_wrap_erases_once_per_slot_not_per_byte(void)
     TEST_ASSERT_EQUAL_INT(0,
                           nd_profile_store_init(
                               &reopened, nd_sector_store_port(&sector_store), 0,
-                              60, 128, SECTOR_SIZE));
+                              60, 128, SECTOR_SIZE, NULL));
     TEST_ASSERT_EQUAL_UINT16(60, nd_profile_store_entries(&reopened));
     uint8_t out[2] = {0};
     size_t length = 0;

@@ -11,6 +11,7 @@
 int nd_idis_profile_init(nd_idis_profile_state_t *profile, nd_store_t *store,
                          uint32_t base_offset, uint16_t capacity,
                          uint16_t slot_size, uint16_t sector_size,
+                         const nd_profile_store_opts_t *store_opts,
                          const nd_obis_t *ln,
                          const nd_clock_port_t *clock,
                          const nd_capture_object_t *captures,
@@ -33,7 +34,7 @@ int nd_idis_profile_init(nd_idis_profile_state_t *profile, nd_store_t *store,
         profile->captures[index] = captures[index];
     }
     return nd_profile_store_init(&profile->store, store, base_offset,
-                                 capacity, slot_size, sector_size);
+                                 capacity, slot_size, sector_size, store_opts);
 }
 
 void nd_idis_profile_set_status(nd_idis_profile_state_t *profile,

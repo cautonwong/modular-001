@@ -134,8 +134,9 @@ static void read_slot_checks(void)
         mark_crc_ok = get_u16(&raw[18]) == crc16(raw, 18);
     }
 
-    __CPROVER_assert(result == 0 || result == -1,
-                     "read_slot returns 0 or -1");
+    __CPROVER_assert(result == SLOT_OK || result == SLOT_INVALID
+                         || result == SLOT_DEVICE_ERROR,
+                     "read_slot returns a defined status");
     if (!version_ok) {
         __CPROVER_assert(result != 0, "a wrong version is rejected");
     }

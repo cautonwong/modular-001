@@ -6,25 +6,40 @@
 
 int nd_idis_profiles_init(nd_idis_profiles_t *profiles,
                           const nd_idis_profile_config_t *configs,
-                          uint8_t count)
+                          uint8_t count, uint8_t reset_legacy)
 {
     if (profiles == NULL || configs == NULL || count > ND_IDIS_PROFILE_MAX) {
         return -1;
     }
     memset(profiles, 0, sizeof(*profiles));
+    uint8_t legacy = 0;
     for (uint8_t index = 0; index < count; index++) {
         const nd_idis_profile_config_t *config = &configs[index];
-        if (nd_idis_profile_init(&profiles->items[index], config->store,
-                                 config->base_offset, config->capacity,
-                                 config->slot_size, config->sector_size,
-                                 &config->ln, config->clock,
-                                 config->captures, config->capture_count,
-                                 config->capture_period, config->compressed,
-                                 config->delta) != 0) {
+        int status = nd_idis_profile_init(
+            &profiles->items[index], config->store, config->base_offset,
+            config->capacity, config->slot_size, config->sector_size,
+            &config->store_opts, &config->ln, config->clock, config->captures,
+            config->capture_count, config->capture_period, config->compressed,
+            config->delta);
+        if (status == ND_PROFILE_STORE_LEGACY_IMAGE) {
+            if (reset_legacy == 0) {
+                legacy = 1;
+            } else if (nd_profile_store_reset(
+                           &profiles->items[index].store) != 0) {
+                return -1;
+            }
+            continue;
+        }
+        if (status != 0) {
             return -1;
         }
     }
     profiles->count = count;
+    if (legacy != 0) {
+        for (uint8_t index = 0; index < count; index++) {
+            nd_profile_store_hold(&profiles->items[index].store);
+        }
+    }
     return 0;
 }
 

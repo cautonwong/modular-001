@@ -83,11 +83,26 @@ enum slot_kind {
     SLOT_MARK,
 };
 
+/* A device error must not look like an empty or invalid slot: recovery would
+ * move head over live records, or report an empty store and erase it. */
+enum slot_status {
+    SLOT_OK = 0,
+    SLOT_INVALID = 1,
+    SLOT_DEVICE_ERROR = -1,
+};
+
 struct slot_view {
     enum slot_kind kind;
     uint16_t sequence;
     uint16_t length;
 };
+
+static void feed(const nd_profile_store_t *profile)
+{
+    if (profile->watchdog.feed != NULL) {
+        profile->watchdog.feed(profile->watchdog.ctx);
+    }
+}
 
 /* One store read of the whole slot; CRC covers header plus payload once.
  * payload == NULL validates without copying (recovery only needs the
@@ -97,13 +112,14 @@ static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
                      size_t capacity)
 {
     if (profile->slot_size > PROFILE_SLOT_SIZE_MAX) {
-        return -1;
+        return SLOT_INVALID;
     }
     uint8_t bytes[PROFILE_SLOT_SIZE_MAX];
-    if (nd_store_read(profile->store, slot_offset(profile, slot), bytes,
-                      profile->slot_size) != 0
-        || bytes[4] != PROFILE_VERSION) {
-        return -1;
+    int status = nd_store_read(profile->store, slot_offset(profile, slot),
+                               bytes, profile->slot_size);
+    feed(profile);
+    if (status != 0 || bytes[4] != PROFILE_VERSION) {
+        return status != 0 ? SLOT_DEVICE_ERROR : SLOT_INVALID;
     }
     uint16_t length = get_u16(&bytes[13]);
     uint32_t magic = get_u32(&bytes[0]);
@@ -112,67 +128,88 @@ static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
         if (get_u16(&bytes[18])
             != crc16_update(crc16(bytes, 18),
                             &bytes[PROFILE_RECORD_HEADER_SIZE], length)) {
-            return -1;
+            return SLOT_INVALID;
         }
         if (payload != NULL) {
             if (length > capacity) {
-                return -1;
+                return SLOT_INVALID;
             }
             memcpy(payload, &bytes[PROFILE_RECORD_HEADER_SIZE], length);
         }
         view->sequence = get_u16(&bytes[15]);
         view->kind = SLOT_RECORD;
         view->length = length;
-        return 0;
+        return SLOT_OK;
     }
     if (magic == PROFILE_MARK_MAGIC && length == 0u) {
         if (get_u16(&bytes[18]) != crc16(bytes, 18)) {
-            return -1;
+            return SLOT_INVALID;
         }
         view->sequence = get_u16(&bytes[15]);
         view->kind = SLOT_MARK;
         view->length = 0;
-        return 0;
+        return SLOT_OK;
     }
-    return -1;
+    return SLOT_INVALID;
 }
 
+/* 0 invalid, 1 valid, -1 device error. */
 static int legacy_record_valid(const nd_profile_store_t *profile,
                                uint32_t offset)
 {
     uint8_t header[PROFILE_RECORD_HEADER_SIZE];
     uint8_t record[256];
-    if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0
-        || get_u32(&header[0]) != PROFILE_RECORD_MAGIC
+    int status = nd_store_read(profile->store, offset, header, sizeof(header));
+    feed(profile);
+    if (status != 0) {
+        return SLOT_DEVICE_ERROR;
+    }
+    if (get_u32(&header[0]) != PROFILE_RECORD_MAGIC
         || header[4] < LEGACY_VERSION_MIN || header[4] > LEGACY_VERSION_MAX) {
-        return 0;
+        return SLOT_INVALID;
     }
     uint16_t length = get_u16(&header[13]);
     if (length == 0u
         || length > profile->slot_size - PROFILE_RECORD_HEADER_SIZE
-        || length > sizeof(record)
-        || nd_store_read(profile->store, offset + sizeof(header), record,
-                         length) != 0) {
-        return 0;
+        || length > sizeof(record)) {
+        return SLOT_INVALID;
     }
+    if (nd_store_read(profile->store, offset + sizeof(header), record,
+                      length) != 0) {
+        feed(profile);
+        return SLOT_DEVICE_ERROR;
+    }
+    feed(profile);
     return get_u16(&header[18])
-           == crc16_update(crc16(header, 18), record, length);
+               == crc16_update(crc16(header, 18), record, length)
+           ? SLOT_OK
+           : SLOT_INVALID;
 }
 
-static int legacy_image_present(const nd_profile_store_t *profile)
+/* 0 absent, 1 present, -1 device error. */
+static int legacy_image_present(const nd_profile_store_t *profile,
+                                uint32_t legacy_base_offset)
 {
     uint8_t meta[LEGACY_META_SIZE];
-    if (nd_store_read(profile->store, profile->base_offset, meta,
-                      sizeof(meta)) == 0
-        && get_u32(&meta[0]) == LEGACY_META_MAGIC
+    if (nd_store_read(profile->store, legacy_base_offset, meta,
+                      sizeof(meta)) != 0) {
+        feed(profile);
+        return SLOT_DEVICE_ERROR;
+    }
+    feed(profile);
+    if (get_u32(&meta[0]) == LEGACY_META_MAGIC
         && meta[4] >= LEGACY_VERSION_MIN && meta[4] <= LEGACY_VERSION_MAX
         && get_u16(&meta[30]) == crc16(meta, 30)) {
         return 1;
     }
     for (uint16_t slot = 0; slot < profile->capacity; slot++) {
-        if (legacy_record_valid(profile,
-                                profile->base_offset + LEGACY_META_AREA
-                                    + (uint32_t)slot * profile->slot_size)) {
+        int status = legacy_record_valid(
+            profile, legacy_base_offset + LEGACY_META_AREA
+                         + (uint32_t)slot * profile->slot_size);
+        if (status == SLOT_DEVICE_ERROR) {
+            return SLOT_DEVICE_ERROR;
+        }
+        if (status == SLOT_OK) {
             return 1;
         }
     }
@@ -188,7 +225,11 @@ static int recover_records(nd_profile_store_t *profile)
     int found = 0;
     for (uint16_t slot = 0; slot < phys; slot++) {
         struct slot_view view;
-        if (read_slot(profile, slot, &view, NULL, 0) != 0) {
+        int status = read_slot(profile, slot, &view, NULL, 0);
+        if (status == SLOT_DEVICE_ERROR) {
+            return -1;
+        }
+        if (status != SLOT_OK) {
             continue;
         }
         if (!found || (int16_t)(view.sequence - best_sequence) > 0) {
@@ -219,8 +260,12 @@ static int recover_records(nd_profile_store_t *profile)
     for (uint16_t count = 1; count < profile->capacity; count++) {
         slot = (uint16_t)((slot + phys - 1u) % phys);
         struct slot_view view;
-        if (read_slot(profile, slot, &view, NULL, 0) != 0
-            || view.kind != SLOT_RECORD || view.sequence != want) {
+        int status = read_slot(profile, slot, &view, NULL, 0);
+        if (status == SLOT_DEVICE_ERROR) {
+            return -1;
+        }
+        if (status != SLOT_OK || view.kind != SLOT_RECORD
+            || view.sequence != want) {
             break;
         }
         profile->entries++;
@@ -231,7 +276,8 @@ static int recover_records(nd_profile_store_t *profile)
 
 int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
                           uint32_t base_offset, uint16_t capacity,
-                          uint16_t slot_size, uint32_t sector_size)
+                          uint16_t slot_size, uint32_t sector_size,
+                          const nd_profile_store_opts_t *opts)
 {
     if (profile == NULL || store == NULL || capacity == 0
         || slot_size <= PROFILE_RECORD_HEADER_SIZE
@@ -269,9 +315,25 @@ int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
         .head = 0,
         .entries = 0,
         .next_sequence = 1,
+        .watchdog = opts != NULL && opts->watchdog != NULL
+                        ? *opts->watchdog
+                        : (nd_profile_watchdog_t){0},
+        .legacy = 0,
     };
-    if (recover_records(profile) == 0 && legacy_image_present(profile)) {
-        return ND_PROFILE_STORE_LEGACY_IMAGE;
+    int recovered = recover_records(profile);
+    if (recovered < 0) {
+        return -1;
+    }
+    if (recovered == 0 && opts != NULL
+        && opts->legacy_base_offset != ND_PROFILE_STORE_LEGACY_NONE) {
+        int legacy = legacy_image_present(profile, opts->legacy_base_offset);
+        if (legacy < 0) {
+            return -1;
+        }
+        if (legacy > 0) {
+            profile->legacy = 1;
+            return ND_PROFILE_STORE_LEGACY_IMAGE;
+        }
     }
     return 0;
 }
@@ -281,7 +343,7 @@ int nd_profile_store_append(nd_profile_store_t *profile,
                             const uint8_t *record, size_t length)
 {
     uint8_t packed[256];
-    if (profile == NULL || time == NULL || record == NULL
+    if (profile == NULL || time == NULL || record == NULL || profile->legacy
         || length == 0
         || length > profile->slot_size - PROFILE_RECORD_HEADER_SIZE
         || length + PROFILE_RECORD_HEADER_SIZE > sizeof(packed)) {
@@ -373,7 +435,15 @@ int nd_profile_store_reset(nd_profile_store_t *profile)
     profile->head = (uint16_t)((profile->head + 1u) % phys);
     profile->entries = 0;
     profile->next_sequence++;
+    profile->legacy = 0;
     return 0;
+}
+
+void nd_profile_store_hold(nd_profile_store_t *profile)
+{
+    if (profile != NULL) {
+        profile->legacy = 1;
+    }
 }
 
 uint16_t nd_profile_store_entries(const nd_profile_store_t *profile)

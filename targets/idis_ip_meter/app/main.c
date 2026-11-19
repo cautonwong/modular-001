@@ -171,6 +171,12 @@ static nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
     };
 }
 
+static void profile_watchdog_feed(void *ctx)
+{
+    (void)ctx;
+    mcu_clear_watchdog();
+}
+
 static int energy_pulse_store_init(void)
 {
     nd_eeprom_block_init(&composition.energy_eeprom_block, board_eeprom(),
@@ -381,10 +387,16 @@ static int init_objects(void)
     nd_idis_event_init(&objects.event, nd_idis_event_rules,
                        (uint16_t)nd_idis_event_rule_count);
 
+    nd_profile_watchdog_t profile_watchdog = {
+        .ctx = NULL,
+        .feed = profile_watchdog_feed,
+    };
+    /* Fail closed on a pre-v4 image: keep it, hold appends, and let the bench
+     * reset/migration discard it. See docs/design/record-retrieval.md. */
     int profiles_ok =
         nd_idis_profile_table_init(&objects.profiles, board_flash_port(),
-                                   &composition.clock_port)
-        > 0;
+                                   &composition.clock_port, &profile_watchdog,
+                                   0) > 0;
     mcu_clear_watchdog();
 
     composition.port = (nd_cosem_port_t){

@@ -123,7 +123,7 @@ static void test_erase_target_never_holds_a_live_record(void)
         TEST_ASSERT_EQUAL_INT(
             0, nd_profile_store_init(&profile,
                                      nd_sector_store_port(&sector_store), 0,
-                                     capacity, SLOT_SIZE, SECTOR_SIZE));
+                                     capacity, SLOT_SIZE, SECTOR_SIZE, NULL));
         phys = (uint16_t)(((capacity + SECTOR_SLOTS - 1u) / SECTOR_SLOTS)
                               * SECTOR_SLOTS
                           + SECTOR_SLOTS);
@@ -157,7 +157,7 @@ static void test_large_profile_thousand_appends(void)
                          sector_buffer, 0);
     TEST_ASSERT_EQUAL_INT(
         0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
-                                 0, CAPACITY, SLOT_SIZE, SECTOR_SIZE));
+                                 0, CAPACITY, SLOT_SIZE, SECTOR_SIZE, NULL));
     phys = (uint16_t)(((CAPACITY + SECTOR_SLOTS - 1u) / SECTOR_SLOTS)
                           * SECTOR_SLOTS
                       + SECTOR_SLOTS);

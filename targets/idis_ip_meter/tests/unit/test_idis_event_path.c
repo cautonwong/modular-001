@@ -55,7 +55,7 @@ static void test_event_log_uses_profile_store(void)
     };
     config.captures[0] = captures[0];
     config.captures[1] = captures[1];
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1, 0));
     nd_cosem_port_t port = {
         .ctx = &objects,
         .get = nd_cosem_port_get,

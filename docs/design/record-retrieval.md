@@ -90,3 +90,42 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   `formal/tla/ProfileGet.tla`（顺序 spec 证明 `CountEqualsEmitted` 和
   `GridStable`，并发 spec 给出上述反例）；都接进 `tools/check_formal.sh`
   （Lean 由 lake 的模块 glob 枚举）。
+
+## 7. profile 存储的 pre-v4 升级路径与启动扫描预算
+
+- v4 布局（commit `ab9bcd9c`）移动了 22 个 region base 中的 19 个。pre-v4
+  镜像仍留在旧 base；`nd_profile_store_init` 在 v4 ring 为空时探测冻结的旧
+  base，表在 `targets/idis_ip_meter/cosem/nd_idis_profile_table.c` 的
+  `legacy_base_offsets`（以及 FreeRTOS twin），是只读参考数据，不改持久化
+  字节。探测只在 v4 ring 为空时运行；已经写有 v4 数据的 region 按 v4 处理，
+  不再回扫旧 base，避免把 v4 记录误判成旧镜像。代价是 buggy build 跑过、
+  已经写入 v4 数据的混合状态不会被识别。
+- 探测到镜像返回 `ND_PROFILE_STORE_LEGACY_IMAGE`，store 进入 hold：append
+  拒绝写入，`nd_profile_store_reset` 成功后才解除。组合根（两个 target 的
+  `app/main.c`）显式选择 fail closed（`reset_legacy = 0`）：保留旧镜像，不
+  自动 reset、不自动迁移，全部 profile 和 event log 仍然注册，维护动作可以
+  通过已注册的 store 调 `nd_profile_store_reset`。任一 profile 探测到旧镜像
+  时 hold 全部 profile，因为 v4 region 与旧 base 有重叠（例如旧 PQ_LOG 记录
+  落在新 COMM region 内），只 hold 单个 profile 挡不住别的 ring 覆盖旧数据。
+  迁移尚未实现；显式 reset 会丢弃全部 pre-v4 profile 历史，属于维护决定。
+- 设备错误与无效槽内容分开：recover 或 legacy 探测期间任何 store read 失败
+  都让 init 返回 -1。瞬时 SPI 错误不再被当作"空 store"，否则 head 会越过
+  活记录，或首次 append 擦掉正在使用的扇区。
+- 启动扫描（空白 flash 的最坏情况，host 实测）：8827 次 store 事务 /
+  712,484 字节 = 4960 次 128 B 整槽读 + 22 次 32 B legacy 元数据读 +
+  3845 次 20 B legacy 头读。每次 store read 后调用组合根注入的 watchdog
+  feed，最大间隔 128 B。按 brief 的 5 us/B bit-bang 模型，无 feed 时
+  3.562 s，超过 2 s 看门狗；有 feed 时最大间隔 0.640 ms。host 侧整次扫描
+  0.179 ms（byte store），它只证明事务数和 feed 覆盖。**设备侧真实启动时间
+  仍需 HIL 实测**，host 数字不是设备数字。
+- `test_boot_scan_feeds_watchdog_within_budget` 断言每个 store read 都有
+  feed、最大间隔不超过 `PROFILE_SLOT_BYTES`，并打印事务数、字节数和 host
+  时间。
+
+## 8. 验证补充
+
+- `test_profile_store`：legacy 镜像 hold 到 reset；recover 期间的读错误
+  全失败和中途失败都让 init 返回 -1。
+- `test_idis_profile_table`：旧 PQ base（167936）的镜像在 v4 表初始化时被
+  探测到，retain 策略下所有 profile 仍注册且 append 被拒；reset 策略解除；
+  空白 flash 的整表启动扫描的 feed 计数与间隔预算。
