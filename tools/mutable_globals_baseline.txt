@@ -146,7 +146,7 @@ targets/idis_ip_meter_freertos/app/main.c relay_connected 82
 targets/idis_ip_meter_freertos/app/main.c relay_feedback_pending 83
 targets/idis_ip_meter_freertos/app/main.c relay_feedback_seconds 84
 targets/idis_ip_meter_freertos/app/main.c battery_low 408
-targets/idis_ip_meter_freertos/app/main.c app_last_second 558
+targets/idis_ip_meter_freertos/app/main.c app_last_second 555
 targets/idis_ip_meter_freertos/board/board_eeprom.c DEVICE_ERR 8
 targets/idis_ip_meter_freertos/board/board_eeprom.c error_streak 9
 targets/idis_ip_meter_freertos/board/board_eeprom.c eeprom_storage 57
