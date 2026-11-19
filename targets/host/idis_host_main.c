@@ -600,17 +600,20 @@ int main(int argc, char **argv)
     if (backup_dir != NULL) {
         snprintf(eeprom_path, sizeof(eeprom_path), "%s/eeprom.bin", backup_dir);
         snprintf(flash_path, sizeof(flash_path), "%s/flash.bin", backup_dir);
-        if (nd_file_store_open(&eeprom, eeprom_path, EEPROM_SIZE) != 0
-            || nd_file_store_open(&flash, flash_path, FLASH_SIZE) != 0) {
-            fprintf(stderr, "cannot open backup files in %s\n", backup_dir);
-            return 1;
-        }
+        /* Open the block views first: a fresh image is extended with 0xFF,
+         * the erased state the pulse engine expects. The file store would
+         * extend it with zeros, which reads as a torn base. */
         if (nd_block_file_open(&energy_eeprom_block, eeprom_path, EEPROM_SIZE)
                 != 0
             || nd_block_file_open(&energy_flash_block, flash_path, FLASH_SIZE)
                 != 0) {
             fprintf(stderr, "cannot open energy pulse blocks in %s\n",
                     backup_dir);
+            return 1;
+        }
+        if (nd_file_store_open(&eeprom, eeprom_path, EEPROM_SIZE) != 0
+            || nd_file_store_open(&flash, flash_path, FLASH_SIZE) != 0) {
+            fprintf(stderr, "cannot open backup files in %s\n", backup_dir);
             return 1;
         }
         printf("backup: %s, %s\n", eeprom_path, flash_path);

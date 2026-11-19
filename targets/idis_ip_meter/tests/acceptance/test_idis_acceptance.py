@@ -179,7 +179,9 @@ def registry_load(ctx):
         (8, bytes([0, 0, 1, 0, 0, 255])),
         (3, bytes([1, 0, 1, 8, 0, 255])),
     ])
-    image = bytearray(EEPROM_SIZE)
+    # The rest of the image is erased EEPROM (0xFF), not zero-filled: the
+    # pulse base slots must read as blank, not as torn.
+    image = bytearray(b"\xFF" * EEPROM_SIZE)
     image[REGISTRY_OFFSET:REGISTRY_OFFSET + len(blob)] = blob
     (ctx.case_dir / "eeprom.bin").write_bytes(image)
 
