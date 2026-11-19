@@ -66,9 +66,9 @@
 
 - C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 application 必须能按
   Cortex-M0 严格编译，不能引入 host libc。
-- IDIS 两个 target 的 ROM 必须小于 103 KiB，链接脚本有断言。FreeRTOS IRQ
-  lane 余量：ARM GNU 14.3.rel1 下 636 B（c2230c34），本机 Zephyr 14.3.0 下
-  3528 B（c2230c34 前基线），任何固件功能先做 ROM 账。
+- IDIS 两个 target 的 ROM 必须小于 103 KiB，链接脚本有断言。余量以
+  `tools/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复
+  数字；任何固件功能先做 ROM 账。
 - 代码执行性能、功耗与唤醒、掉电安全是三大优先指标。掉电安全路径的改动需要
   真机或 HIL 证据；没有硬件时不要盲改。
 - `test-platform` 验收是 must。新功能同时补验收用例或说明为什么不能补。
