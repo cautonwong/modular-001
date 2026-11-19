@@ -5,6 +5,8 @@
 #include <time.h>
 
 #include "infra/memory/byte_store.h"
+#include "targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.h"
+#include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_profile_table.h"
@@ -91,6 +93,7 @@ typedef struct {
     unsigned long feeds;
     size_t since_feed;
     size_t max_gap;
+    int fail_all;
 } scan_probe_t;
 
 static int scan_read(void *ctx, uint32_t offset, uint8_t *buffer,
@@ -100,6 +103,9 @@ static int scan_read(void *ctx, uint32_t offset, uint8_t *buffer,
     probe->reads++;
     probe->bytes += length;
     probe->since_feed += length;
+    if (probe->fail_all) {
+        return -1;
+    }
     return probe->inner.read(probe->inner.ctx, offset, buffer, length);
 }
 
@@ -343,6 +349,161 @@ static void test_legacy_reset_policy_extinguishes_image(void)
                               &clock, NULL, 0));
 }
 
+typedef struct {
+    nd_store_t port;
+    uint8_t *data;
+    size_t size;
+    int fail_erase;
+} ram_store_t;
+
+static int ram_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                    size_t length)
+{
+    ram_store_t *ram = ctx;
+    if (offset > ram->size || length > ram->size - offset) {
+        return -1;
+    }
+    memcpy(buffer, ram->data + offset, length);
+    return 0;
+}
+
+static int ram_write(void *ctx, uint32_t offset, const uint8_t *buffer,
+                     size_t length)
+{
+    ram_store_t *ram = ctx;
+    if (offset > ram->size || length > ram->size - offset) {
+        return -1;
+    }
+    memcpy(ram->data + offset, buffer, length);
+    return 0;
+}
+
+static int ram_erase(void *ctx, uint32_t offset, size_t length)
+{
+    ram_store_t *ram = ctx;
+    if (ram->fail_erase || offset > ram->size
+        || length > ram->size - offset) {
+        return -1;
+    }
+    memset(ram->data + offset, 0xFF, length);
+    return 0;
+}
+
+/* Sector erase comes from this port, so the ring really moves a 4 KiB sector
+ * and the overlap between Billing and the pre-v4 LOAD_PROFILE_1 base is
+ * exercised. */
+static void ram_store_init(ram_store_t *ram, uint8_t *data, size_t size)
+{
+    *ram = (ram_store_t){
+        .port = {.ctx = ram, .read = ram_read, .write = ram_write,
+                 .erase = ram_erase},
+        .data = data,
+        .size = size,
+    };
+}
+
+static void test_reset_refused_while_legacy_image_is_held(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    build(configs, &clock);
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    /* 32 Billing records park its head on the sector that holds the pre-v4
+     * LOAD_PROFILE_1 metadata at 4096; a per-store reset would erase it. */
+    nd_profile_store_t billing;
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(
+        &billing, &ram.port, configs[0].base_offset, configs[0].capacity,
+        configs[0].slot_size, configs[0].sector_size, NULL));
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    for (uint8_t index = 0; index < 32; index++) {
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing, &time, 0,
+                                                         &index, 1));
+    }
+    uint8_t meta[32];
+    put_legacy_meta(meta);
+    memcpy(flash + 4096u, meta, sizeof(meta));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    int result = nd_ic_profile_generic_action(&objects.profiles, 0,
+                                              &ND_OBIS_BILLING_PROFILE, 1,
+                                              NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(meta, flash + 4096u, sizeof(meta));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE, result);
+}
+
+static void test_reset_failure_is_reported(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    ram.fail_erase = 1;
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          nd_ic_profile_generic_action(
+                              &objects.profiles, 0,
+                              &ND_OBIS_BILLING_PROFILE, 1, NULL, NULL));
+}
+
+static void test_reset_allowed_without_legacy_hold(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    nd_idis_profile_state_t *billing =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
+    TEST_ASSERT_NOT_NULL(billing);
+    uint8_t record = 0x42;
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
+                                                     &record, 1));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_ic_profile_generic_action(
+                              &objects.profiles, 0,
+                              &ND_OBIS_BILLING_PROFILE, 1, NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
+}
+
+static void test_boot_refuses_zero_profiles(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    scan_probe_t probe = {
+        .inner = *nd_byte_store_port(&store),
+        .fail_all = 1,
+    };
+    probe.port = (nd_store_t){.ctx = &probe, .read = scan_read,
+                              .write = scan_write, .erase = scan_erase};
+    TEST_ASSERT_EQUAL_INT(-1, nd_idis_profile_table_boot(
+                                  &objects.profiles, &probe.port, &clock,
+                                  NULL));
+    probe.fail_all = 0;
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profile_table_boot(
+                                 &objects.profiles, nd_byte_store_port(&store),
+                                 &clock, NULL));
+    TEST_ASSERT_EQUAL_UINT8(ND_IDIS_PROFILE_TABLE_COUNT,
+                            objects.profiles.count);
+}
+
+static void test_legacy_hold_is_observable(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    memset(&objects.profiles, 0, sizeof(objects.profiles));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, nd_byte_store_port(&store),
+                              &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+}
+
 static void test_boot_scan_feeds_watchdog_within_budget(void)
 {
     nd_clock_port_t clock = {.read = fake_clock};
@@ -405,6 +566,11 @@ int main(void)
     RUN_TEST(test_every_profile_captures);
     RUN_TEST(test_legacy_image_at_moved_base_is_detected);
     RUN_TEST(test_legacy_reset_policy_extinguishes_image);
+    RUN_TEST(test_reset_refused_while_legacy_image_is_held);
+    RUN_TEST(test_reset_failure_is_reported);
+    RUN_TEST(test_reset_allowed_without_legacy_hold);
+    RUN_TEST(test_boot_refuses_zero_profiles);
+    RUN_TEST(test_legacy_hold_is_observable);
     RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);
     RUN_TEST(test_build_rejects_invalid_arguments);
     return UNITY_END();

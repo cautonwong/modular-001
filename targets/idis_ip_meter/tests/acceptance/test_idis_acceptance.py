@@ -8,6 +8,27 @@ from cases import case
 
 REGISTRY_OFFSET = 55296
 EEPROM_SIZE = 64 * 1024
+FLASH_SIZE = 4 * 1024 * 1024
+# The frozen pre-v4 LOAD_PROFILE_1 base; the v4 layout moved LP1 to 8192.
+LEGACY_LP1_BASE = 4096
+LEGACY_META_MAGIC = 0x49445031
+
+
+def legacy_profile_meta() -> bytes:
+    meta = bytearray(32)
+    meta[0:4] = LEGACY_META_MAGIC.to_bytes(4, "big")
+    meta[4] = 3
+    meta[5:7] = (64).to_bytes(2, "big")
+    meta[7:9] = (3).to_bytes(2, "big")
+    meta[15:17] = (1).to_bytes(2, "big")
+    crc = 0xFFFF
+    for byte in meta[:30]:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (
+                crc << 1) & 0xFFFF
+    meta[30:32] = crc.to_bytes(2, "big")
+    return bytes(meta)
 
 
 def registry_blob(entries) -> bytes:
@@ -244,6 +265,38 @@ def script_override_persist(ctx):
     second = ctx.run(seconds=2)
     assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
     require(second, "script", "1")
+
+
+@case(
+    "idis.legacy-profile-hold",
+    "a pre-v4 profile image at the old base is retained, every profile holds, and the hold is reported",
+    ("idis", "profile", "boot", "persistence"),
+)
+def legacy_profile_hold(ctx):
+    meta = legacy_profile_meta()
+    image = bytearray(b"\xFF" * FLASH_SIZE)
+    image[LEGACY_LP1_BASE:LEGACY_LP1_BASE + len(meta)] = meta
+    (ctx.case_dir / "flash.bin").write_bytes(image)
+
+    first = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "profiles", "22")
+    # Event 12 is the boot report for the hold; the event log profile itself
+    # is held, so its entry count stays zero while the retained image is kept.
+    require(first, "event", "12")
+    require(first, "billing", "0")
+    require(first, "event_log", "0")
+    kept = (ctx.case_dir / "flash.bin").read_bytes()
+    assert kept[LEGACY_LP1_BASE:LEGACY_LP1_BASE + len(meta)] == meta, (
+        "boot or capture overwrote the retained pre-v4 LOAD_PROFILE_1 image")
+
+    second = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "profiles", "22")
+    require(second, "event", "12")
+    kept = (ctx.case_dir / "flash.bin").read_bytes()
+    assert kept[LEGACY_LP1_BASE:LEGACY_LP1_BASE + len(meta)] == meta, (
+        "restart discarded the retained pre-v4 image")
 
 
 @case(
