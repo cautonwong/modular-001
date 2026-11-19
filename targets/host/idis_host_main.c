@@ -1085,7 +1085,6 @@ int main(int argc, char **argv)
         relays[2 + relay] = objects.mbus_disconnect[relay];
     }
     if (final_save) {
-    nd_idis_profiles_sync(&objects.profiles);
     if (nd_idis_event_save(&objects.event, nd_file_store_port(&eeprom),
                            EEPROM_EVENT) != 0
         || nd_ic_demand_save(objects.demand, nd_file_store_port(&eeprom),

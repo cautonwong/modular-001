@@ -465,9 +465,6 @@ static void save_critical_state(void)
     (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
     (void)nd_idis_power_save(&objects.power_failure, eeprom, EEPROM_POWER);
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
-    /* Records are already durable; metadata is the least urgent write and
-     * must not delay the energy/demand save on a failing supply. */
-    nd_idis_profiles_sync(&objects.profiles);
 }
 
 void idis_save_persisted(void)
