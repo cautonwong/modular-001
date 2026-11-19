@@ -22,6 +22,10 @@
 #define MEMORY_BYTES (JOURNAL_BYTES + 2u * BASE_BYTES)
 #define LANE_BITS ((JOURNAL_BYTES - 544u) / 2u * 8u)
 
+/* The first test pokes the first two bytes of lane 0 after the 544-byte
+ * metadata block. */
+_Static_assert(LANE_BITS == 64u, "lane 0 must start at journal offset 544");
+
 #define MARKERS_JOURNAL_BYTES 16384u
 #define MARKERS_MEMORY_BYTES (MARKERS_JOURNAL_BYTES + 2u * BASE_BYTES)
 #define MARKER_ZERO 32u
@@ -119,7 +123,6 @@ static void test_every_lane_byte_recovers_its_cleared_prefix(void)
     memory[544] = 0xFFu;
     memory[545] = 0xFFu;
     TEST_ASSERT_EQUAL_UINT32(0u, recover_total(JOURNAL_BYTES, &recovered));
-    TEST_ASSERT_TRUE(LANE_BITS == 64u);
 }
 
 static void append_and_seal_tariff_slots(void)
