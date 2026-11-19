@@ -78,8 +78,8 @@ targets/idis_ip_meter/app/board_ports.c calibration_voltage 78
 targets/idis_ip_meter/app/board_ports.c calibration_current 79
 targets/idis_ip_meter/app/board_ports.c calibration_power 80
 targets/idis_ip_meter/app/board_ports.c flash_store 158
-targets/idis_ip_meter/app/board_ports.c rtc_seconds 225
-targets/idis_ip_meter/app/board_ports.c key_event 243
+targets/idis_ip_meter/app/board_ports.c rtc_seconds 226
+targets/idis_ip_meter/app/board_ports.c key_event 244
 targets/idis_ip_meter/app/main.c objects 77
 targets/idis_ip_meter/app/main.c composition 95
 targets/idis_ip_meter/app/main.c last_save 96
@@ -122,8 +122,8 @@ targets/idis_ip_meter_freertos/app/board_ports.c calibration_voltage 78
 targets/idis_ip_meter_freertos/app/board_ports.c calibration_current 79
 targets/idis_ip_meter_freertos/app/board_ports.c calibration_power 80
 targets/idis_ip_meter_freertos/app/board_ports.c flash_store 158
-targets/idis_ip_meter_freertos/app/board_ports.c rtc_seconds 225
-targets/idis_ip_meter_freertos/app/board_ports.c key_event 243
+targets/idis_ip_meter_freertos/app/board_ports.c rtc_seconds 226
+targets/idis_ip_meter_freertos/app/board_ports.c key_event 244
 targets/idis_ip_meter_freertos/app/freertos.c app_task_handle 15
 targets/idis_ip_meter_freertos/app/freertos.c worker_task_handle 16
 targets/idis_ip_meter_freertos/app/freertos.c save_queue 17

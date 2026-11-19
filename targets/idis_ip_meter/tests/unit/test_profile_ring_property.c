@@ -119,7 +119,7 @@ static void test_erase_target_never_holds_a_live_record(void)
         erase_violations = 0;
         nd_sector_store_init(&sector_store, NULL, flash_read, flash_erase,
                              flash_write, sizeof(flash), SECTOR_SIZE,
-                             sector_buffer);
+                             sector_buffer, 0);
         TEST_ASSERT_EQUAL_INT(
             0, nd_profile_store_init(&profile,
                                      nd_sector_store_port(&sector_store), 0,
@@ -154,7 +154,7 @@ static void test_large_profile_thousand_appends(void)
     erase_violations = 0;
     nd_sector_store_init(&sector_store, NULL, flash_read, flash_erase,
                          flash_write, sizeof(flash), SECTOR_SIZE,
-                         sector_buffer);
+                         sector_buffer, 0);
     TEST_ASSERT_EQUAL_INT(
         0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
                                  0, CAPACITY, SLOT_SIZE, SECTOR_SIZE));

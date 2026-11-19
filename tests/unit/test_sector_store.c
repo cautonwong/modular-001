@@ -51,7 +51,7 @@ void setUp(void)
     fail_erase = 0;
     fail_write = 0;
     nd_sector_store_init(&store, NULL, fake_read, fake_erase, fake_write,
-                         CAPACITY, SECTOR_SIZE, workspace);
+                         CAPACITY, SECTOR_SIZE, workspace, 0);
 }
 
 void tearDown(void) {}

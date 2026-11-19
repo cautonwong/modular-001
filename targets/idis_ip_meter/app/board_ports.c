@@ -181,9 +181,10 @@ void board_store_init(void)
 void board_flash_init(void)
 {
     (void)board_flash();
+    /* Off until the board bus measurement; FreeRTOS also needs a store lock. */
     nd_sector_store_init(&flash_store, NULL, flash_read, flash_erase,
                          flash_write, BOARD_FLASH_SIZE, BOARD_FLASH_SECTOR,
-                         flash_sector);
+                         flash_sector, 0);
 }
 
 static void uart_receive_timeout(void)

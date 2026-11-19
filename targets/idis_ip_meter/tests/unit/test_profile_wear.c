@@ -45,7 +45,7 @@ void setUp(void)
     erase_count = 0;
     nd_sector_store_init(&sector_store, NULL, flash_read, flash_erase,
                          flash_write, FLASH_SIZE, SECTOR_SIZE,
-                         sector_buffer);
+                         sector_buffer, 0);
     TEST_ASSERT_EQUAL_INT(
         0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
                                  0, 60, 128, SECTOR_SIZE));
