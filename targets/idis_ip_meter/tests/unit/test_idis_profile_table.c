@@ -1,5 +1,7 @@
 #include "unity.h"
 
+#include <string.h>
+
 #include "infra/memory/byte_store.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
@@ -87,14 +89,14 @@ static void test_table_regions_do_not_overlap(void)
     nd_clock_port_t clock;
     build(configs, &clock);
     for (uint8_t left = 0; left < ND_IDIS_PROFILE_TABLE_COUNT; left++) {
-        uint32_t left_end = configs[left].base_offset + 64
-                          + (uint32_t)configs[left].capacity
-                                * configs[left].slot_size;
+        uint32_t left_end =
+            configs[left].base_offset
+            + PROFILE_REGION_BYTES(configs[left].capacity);
         for (uint8_t right = left + 1; right < ND_IDIS_PROFILE_TABLE_COUNT;
              right++) {
-            uint32_t right_end = configs[right].base_offset + 64
-                               + (uint32_t)configs[right].capacity
-                                     * configs[right].slot_size;
+            uint32_t right_end =
+                configs[right].base_offset
+                + PROFILE_REGION_BYTES(configs[right].capacity);
             TEST_ASSERT_TRUE(left_end <= configs[right].base_offset
                              || right_end <= configs[left].base_offset);
             TEST_ASSERT_FALSE(nd_obis_eq(&configs[left].ln,
@@ -102,6 +104,48 @@ static void test_table_regions_do_not_overlap(void)
         }
         TEST_ASSERT_TRUE(left_end <= ND_IDIS_PROFILE_FLASH_BYTES);
     }
+}
+
+static void test_table_layout_is_sector_aligned(void)
+{
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    nd_clock_port_t clock;
+    build(configs, &clock);
+    for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
+        TEST_ASSERT_EQUAL_UINT32(0, configs[index].base_offset
+                                       % PROFILE_SECTOR_BYTES);
+        TEST_ASSERT_EQUAL_UINT16(PROFILE_SLOT_BYTES, configs[index].slot_size);
+        TEST_ASSERT_EQUAL_UINT32(PROFILE_SECTOR_BYTES,
+                                 configs[index].sector_size);
+        TEST_ASSERT_TRUE(configs[index].base_offset
+                             + PROFILE_REGION_BYTES(configs[index].capacity)
+                         <= ND_IDIS_PROFILE_FLASH_BYTES);
+    }
+}
+
+static void test_lower_profile_write_stays_inside_its_region(void)
+{
+    static uint8_t region[16384];
+    static uint8_t before[8192];
+    static nd_byte_store_t region_store;
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    nd_idis_profiles_t profiles;
+    nd_clock_port_t clock;
+    build(configs, &clock);
+    memset(region, 0, sizeof(region));
+    nd_byte_store_init(&region_store, region, sizeof(region));
+    configs[0].store = nd_byte_store_port(&region_store);
+    memcpy(before, region + configs[1].base_offset, sizeof(before));
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&profiles, configs, 1));
+    for (uint16_t index = 0; index < configs[0].capacity + 40u; index++) {
+        uint8_t record = (uint8_t)index;
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(
+                                     &profiles.items[0].store, &time, 0,
+                                     &record, 1));
+    }
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(before, region + configs[1].base_offset,
+                                  sizeof(before));
 }
 
 static void test_profiles_init_accepts_table(void)
@@ -186,6 +230,8 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_table_covers_all_pack3_profiles);
     RUN_TEST(test_table_regions_do_not_overlap);
+    RUN_TEST(test_table_layout_is_sector_aligned);
+    RUN_TEST(test_lower_profile_write_stays_inside_its_region);
     RUN_TEST(test_profiles_init_accepts_table);
     RUN_TEST(test_every_profile_captures);
     RUN_TEST(test_build_rejects_invalid_arguments);

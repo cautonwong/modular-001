@@ -14,7 +14,7 @@ void setUp(void)
     memset(memory, 0, sizeof(memory));
     nd_byte_store_init(&store, memory, sizeof(memory));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &store.port, 0, 3,
-                                                   64));
+                                                   64, 0));
 }
 
 void tearDown(void) {}
@@ -42,52 +42,11 @@ static void test_append_read_and_reopen(void)
 
     nd_profile_store_t reopened;
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
-                                                   64));
+                                                   64, 0));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&reopened));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
                                                    &length));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(record, out, sizeof(record));
-}
-
-static void test_meta_corruption_is_survivable(void)
-{
-    static uint8_t seed[1024];
-    uint8_t record[] = {0x10, 0x20, 0x30};
-    uint8_t out[64];
-    nd_byte_store_t seed_store;
-    nd_profile_store_t seeded;
-    nd_datetime_t time = time_at(1);
-
-    nd_byte_store_init(&seed_store, seed, sizeof(seed));
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&seeded, &seed_store.port, 0,
-                                                   3, 64));
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&seeded, &time, 0x55,
-                                                     record, sizeof(record)));
-
-    for (unsigned offset = 0; offset < 32; offset++) {
-        for (unsigned value = 0; value <= 0xFF; value++) {
-            nd_profile_store_t reopened;
-
-            if (value == seed[offset]) {
-                continue;
-            }
-            memcpy(memory, seed, sizeof(seed));
-            memory[offset] = (uint8_t)value;
-            int result = nd_profile_store_init(&reopened, &store.port, 0, 3,
-                                               64);
-            if (result != 0) {
-                continue;
-            }
-            uint16_t entries = nd_profile_store_entries(&reopened);
-            TEST_ASSERT_TRUE(entries <= nd_profile_store_capacity(&reopened));
-            for (uint16_t index = 0; index < entries; index++) {
-                size_t length = 0;
-                (void)nd_profile_store_read(&reopened, index, out,
-                                            sizeof(out), &length);
-                TEST_ASSERT_TRUE(length <= sizeof(out));
-            }
-        }
-    }
 }
 
 static void test_ring_wraps_and_keeps_newest_records(void)
@@ -134,31 +93,10 @@ static void test_corrupt_record_is_rejected(void)
     nd_datetime_t time = time_at(1);
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
                                                      record, sizeof(record)));
-    memory[64 + 20] ^= 0x01;
+    memory[20] ^= 0x01;
     TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_read(&profile, 0, out, sizeof(out),
                                                     &length));
 }
-
-static void test_backup_metadata_recovers_after_primary_corruption(void)
-{
-    uint8_t record[] = {0x44, 0x55};
-    uint8_t out[4] = {0};
-    size_t length = 0;
-    nd_datetime_t time = time_at(2);
-
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
-                                                     record, sizeof(record)));
-    memory[0] ^= 0xFF;
-
-    nd_profile_store_t reopened;
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
-                                                   64));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&reopened));
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
-                                                   &length));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(record, out, sizeof(record));
-}
-
 
 static void test_recovery_after_unsynced_append(void)
 {
@@ -173,7 +111,7 @@ static void test_recovery_after_unsynced_append(void)
                                                      &second, 1));
     nd_profile_store_t reopened;
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
-                                                   64));
+                                                   64, 0));
     TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(&reopened));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
                                                    &length));
@@ -197,23 +135,107 @@ static void test_reset_does_not_resurrect_old_records(void)
                                                      &new_record, 1));
     nd_profile_store_t reopened;
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0, 3,
-                                                   64));
+                                                   64, 0));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&reopened));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&reopened, 0, out, sizeof(out),
                                                    &length));
     TEST_ASSERT_EQUAL_UINT8(new_record, out[0]);
 }
 
+static void put_u16(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value >> 8);
+    out[1] = (uint8_t)value;
+}
+
+static void put_u32(uint8_t *out, uint32_t value)
+{
+    out[0] = (uint8_t)(value >> 24);
+    out[1] = (uint8_t)(value >> 16);
+    out[2] = (uint8_t)(value >> 8);
+    out[3] = (uint8_t)value;
+}
+
+static uint16_t crc16_update(uint16_t crc, const uint8_t *data, size_t length)
+{
+    for (size_t index = 0; index < length; index++) {
+        crc ^= (uint16_t)data[index] << 8;
+        for (uint8_t bit = 0; bit < 8; bit++) {
+            crc = (crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x1021u)
+                                  : (uint16_t)(crc << 1);
+        }
+    }
+    return crc;
+}
+
+static uint16_t crc16(const uint8_t *data, size_t length)
+{
+    return crc16_update(0xFFFFu, data, length);
+}
+
+static void put_legacy_record(uint8_t *slot, uint16_t sequence)
+{
+    memset(slot, 0, 64);
+    put_u32(slot, 0x52454331u);
+    slot[4] = 3;
+    put_u16(&slot[13], 1);
+    put_u16(&slot[15], sequence);
+    slot[20] = 0x11;
+    put_u16(&slot[18], crc16_update(crc16(slot, 18), &slot[20], 1));
+}
+
+static void test_legacy_metadata_fails_closed_until_reset(void)
+{
+    uint8_t meta[32] = {0};
+    put_u32(meta, 0x49445031u);
+    meta[4] = 3;
+    put_u16(&meta[5], 64);
+    put_u16(&meta[7], 3);
+    put_u16(&meta[15], 1);
+    put_u16(&meta[30], crc16(meta, 30));
+    memcpy(memory, meta, sizeof(meta));
+
+    nd_profile_store_t reopened;
+    TEST_ASSERT_EQUAL_INT(ND_PROFILE_STORE_LEGACY_IMAGE,
+                          nd_profile_store_init(&reopened, &store.port, 0, 3,
+                                                64, 0));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&reopened));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(&reopened));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0,
+                                                   3, 64, 0));
+    uint8_t record = 0x77;
+    nd_datetime_t time = time_at(1);
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&reopened, &time, 0,
+                                                     &record, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0,
+                                                   3, 64, 0));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&reopened));
+}
+
+static void test_legacy_record_fails_closed_until_reset(void)
+{
+    put_legacy_record(memory + 64, 1);
+
+    nd_profile_store_t reopened;
+    TEST_ASSERT_EQUAL_INT(ND_PROFILE_STORE_LEGACY_IMAGE,
+                          nd_profile_store_init(&reopened, &store.port, 0, 3,
+                                                64, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(&reopened));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&reopened, &store.port, 0,
+                                                   3, 64, 0));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&reopened));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_append_read_and_reopen);
-    RUN_TEST(test_meta_corruption_is_survivable);
     RUN_TEST(test_ring_wraps_and_keeps_newest_records);
     RUN_TEST(test_reset_clears_entries);
     RUN_TEST(test_corrupt_record_is_rejected);
-    RUN_TEST(test_backup_metadata_recovers_after_primary_corruption);
     RUN_TEST(test_recovery_after_unsynced_append);
     RUN_TEST(test_reset_does_not_resurrect_old_records);
+    RUN_TEST(test_legacy_metadata_fails_closed_until_reset);
+    RUN_TEST(test_legacy_record_fails_closed_until_reset);
     return UNITY_END();
 }

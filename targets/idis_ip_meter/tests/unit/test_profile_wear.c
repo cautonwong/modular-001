@@ -6,7 +6,7 @@
 #include "infra/memory/sector_store.h"
 #include "targets/idis_ip_meter/cosem/nd_profile_store.h"
 
-#define FLASH_SIZE 8192u
+#define FLASH_SIZE 12288u
 #define SECTOR_SIZE 4096u
 
 static uint8_t flash[FLASH_SIZE];
@@ -48,8 +48,7 @@ void setUp(void)
                          sector_buffer);
     TEST_ASSERT_EQUAL_INT(
         0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
-                                 0, 60, 128));
-    nd_profile_store_set_sector_slots(&profile, 32);
+                                 0, 60, 128, SECTOR_SIZE));
 }
 
 void tearDown(void) {}
@@ -73,7 +72,7 @@ static void test_wrap_erases_once_per_slot_not_per_byte(void)
     TEST_ASSERT_EQUAL_INT(0,
                           nd_profile_store_init(
                               &reopened, nd_sector_store_port(&sector_store), 0,
-                              60, 128));
+                              60, 128, SECTOR_SIZE));
     TEST_ASSERT_EQUAL_UINT16(60, nd_profile_store_entries(&reopened));
     uint8_t out[2] = {0};
     size_t length = 0;
