@@ -243,10 +243,11 @@ static void test_blank_sources_start_at_zero(void)
     TEST_ASSERT_EQUAL_UINT32(1u, generation_of(1u));
 }
 
-static void test_torn_store_is_a_fault_and_does_not_adopt_legacy(void)
+static void test_torn_store_recovers_the_legacy_mirror_once(void)
 {
     metering_state_t *state = new_state();
     metering_state_t *torn = new_state();
+    legacy_energy_record_t record;
 
     seed_legacy(9u);
     seed_ec2(9u);
@@ -258,8 +259,39 @@ static void test_torn_store_is_a_fault_and_does_not_adopt_legacy(void)
     snapshot_memory[1u * RECORD_BYTES + ND_PULSE_SNAPSHOT_HEADER_BYTES] ^= 2u;
     reboot();
 
-    TEST_ASSERT_EQUAL_INT(-1, restore(torn));
-    TEST_ASSERT_EQUAL_UINT32(0u, forward_steps(torn));
+    /* A damaged region is a known state an explicit commit may replace; the
+     * legacy mirror is the last durable source. Refusing forever would leave
+     * the meter at zero with no persistence. */
+    TEST_ASSERT_EQUAL_INT(0, restore(torn));
+    TEST_ASSERT_EQUAL_UINT32(9u, forward_steps(torn));
+    TEST_ASSERT_EQUAL_INT(0, read_record(&record));
+    TEST_ASSERT_EQUAL_UINT32(1u, generation_of(1u));
+    TEST_ASSERT_EQUAL_UINT32(9u, record.active_p[1]);
+}
+
+static void test_torn_ec2_month_keeps_the_ec2_energy_half(void)
+{
+    metering_state_t *state = new_state();
+    nd_metering_snapshot_t book;
+
+    seed_legacy(1u);
+    seed_ec2(5u);
+    ec2_month[0] ^= 0xFFu; /* the month item checksum no longer matches */
+    set_poweroff_flag(0u);
+    TEST_ASSERT_EQUAL_INT(0, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(5u, forward_steps(state));
+    metering_export(state, &book);
+    TEST_ASSERT_EQUAL_UINT32(1u, book.month.integer);
+}
+
+static void test_unreadable_poweroff_without_a_backup_half_is_a_fault(void)
+{
+    metering_state_t *state = new_state();
+
+    sources.poweroff_offset = LEGACY_MEMORY - 4u; /* the 172-byte read fails */
+    set_poweroff_flag(0u);
+    TEST_ASSERT_EQUAL_INT(-1, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(0u, forward_steps(state));
 }
 
 static void test_commit_round_trips_and_advances_the_generation(void)
@@ -311,7 +343,9 @@ int main(void)
     RUN_TEST(test_empty_store_prefers_the_ec2_backup);
     RUN_TEST(test_torn_ec1_falls_back_to_the_ec2_backup);
     RUN_TEST(test_blank_sources_start_at_zero);
-    RUN_TEST(test_torn_store_is_a_fault_and_does_not_adopt_legacy);
+    RUN_TEST(test_torn_store_recovers_the_legacy_mirror_once);
+    RUN_TEST(test_torn_ec2_month_keeps_the_ec2_energy_half);
+    RUN_TEST(test_unreadable_poweroff_without_a_backup_half_is_a_fault);
     RUN_TEST(test_commit_round_trips_and_advances_the_generation);
     RUN_TEST(test_torn_newest_falls_back_to_the_previous_commit);
     return UNITY_END();

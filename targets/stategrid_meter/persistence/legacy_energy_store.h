@@ -30,10 +30,12 @@ typedef struct {
 } legacy_energy_sources_t;
 
 /* Restore from the pulse store. EMPTY adopts the legacy sources once and
- * commits them as generation 1, mirroring Check_EC_recover: EC1 only while the
- * power-off flag is set, otherwise EC2 (with the other source as fallback). A
- * torn store returns -1 without importing the legacy values. OK replays
- * accepted pulses on top of the base. */
+ * commits them as generation 1. ERROR (both slots invalid) takes the same
+ * explicit recovery path, because the region is a known state an explicit
+ * commit may replace; the legacy energy and month items are adopted
+ * independently, mirroring Check_EC_recover. A device read error makes that
+ * commit fail, so the legacy bytes are never imported before the store proves
+ * writable. OK replays accepted pulses on top of the base. */
 int legacy_energy_restore(nd_pulse_store_t *store,
                           const legacy_energy_sources_t *sources,
                           metering_state_t *state);

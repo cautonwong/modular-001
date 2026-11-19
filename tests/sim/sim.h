@@ -26,6 +26,9 @@ extern sim_config_t g_sim;
 int sim_devices_init(void);
 void sim_meter_set_chip_fault(int fault);
 void sim_meter_set_adc(uint8_t channel, int32_t value);
+/* Fail every write through the board EEPROM driver; used to drive the
+ * storage-fault ACK paths from the acceptance scenario grammar. */
+void sim_eeprom_set_write_fault(int fail);
 void sim_devices_close(void);
 
 int sim_scenario_load(const char *path);

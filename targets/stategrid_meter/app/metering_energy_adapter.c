@@ -1,11 +1,14 @@
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
+#include <string.h>
+
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "domain/common/store.h"
 #include "domain/metering/metering.h"
+#include "domain/metering/pulse_lane.h"
 #include "infra/memory/arena.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
@@ -36,6 +39,10 @@ struct nd_energy_ledger
     uint32_t ec2_energy_index;
     uint32_t ec2_month_index;
     uint8_t restore_pending;
+    /* Pulses counted while the base is not restored. They were never appended
+     * durably (the snapshot store has no append), so they live only here and
+     * a power cut during the window loses them. */
+    uint32_t pending[2][ND_TARIFF_SLOTS];
 };
 
 static struct nd_energy_ledger ledger;
@@ -94,13 +101,6 @@ static void note_fault(nd_energy_ledger_t *handle)
 {
     if (handle->instance != NULL) {
         handle->instance->storage_fault = 1;
-    }
-}
-
-static void note_recovered(nd_energy_ledger_t *handle)
-{
-    if (handle->instance != NULL) {
-        handle->instance->storage_fault = 0;
     }
 }
 
@@ -181,6 +181,41 @@ static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)
     return legacy_energy_restore(handle->store, &sources, state);
 }
 
+static void record_pending(nd_energy_ledger_t *handle,
+                           nd_energy_direction_t direction, uint8_t tariff,
+                           uint32_t pulses)
+{
+    uint8_t side = direction == ND_ENERGY_REVERSE ? 1u : 0u;
+
+    handle->pending[side][nd_energy_pulse_tariff(tariff)] += pulses;
+}
+
+static int persist(nd_energy_ledger_t *handle, metering_state_t *state);
+
+/* Pulses counted while the base was not restored go on top of the recovered
+ * book, never on top of the pre-recovery RAM book. */
+static int apply_pending(nd_energy_ledger_t *handle, metering_state_t *state)
+{
+    int applied = 0;
+
+    for (uint8_t side = 0; side < 2; side++) {
+        for (uint8_t tariff = 1; tariff < ND_TARIFF_SLOTS; tariff++) {
+            uint32_t pulses = handle->pending[side][tariff];
+
+            if (pulses == 0u) {
+                continue;
+            }
+            metering_add_pulses(state,
+                                side != 0 ? ND_ENERGY_REVERSE
+                                          : ND_ENERGY_FORWARD,
+                                tariff, pulses);
+            handle->pending[side][tariff] = 0u;
+            applied = 1;
+        }
+    }
+    return applied;
+}
+
 static metering_state_t *energy_state(nd_energy_ledger_t *handle)
 {
     struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
@@ -208,10 +243,18 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
     if (restore_book(handle, energy) != 0) {
         handle->restore_pending = 1;
         note_fault(handle);
+        return energy;
+    }
+    handle->restore_pending = 0;
+    if (apply_pending(handle, energy)) {
+        /* The window crossed at least one save threshold; commit the merged
+         * book so those pulses are durable before the next window. */
+        sync_legacy_view(energy, mbase_cb);
+        if (persist(handle, energy) != 0) {
+            note_fault(handle);
+        }
     } else {
         sync_legacy_view(energy, mbase_cb);
-        handle->restore_pending = 0;
-        note_recovered(handle);
     }
     return energy;
 }
@@ -226,11 +269,7 @@ static int persist(nd_energy_ledger_t *handle, metering_state_t *state)
          * real total with a newer zero generation. */
         return -1;
     }
-    if (legacy_energy_persist(handle->store, state) != 0) {
-        return -1;
-    }
-    note_recovered(handle);
-    return 0;
+    return legacy_energy_persist(handle->store, state);
 }
 
 nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
@@ -251,6 +290,13 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
         return update;
     }
 
+    if (ledger_handle->restore_pending) {
+        /* The book is unknown, so it must not reach the legacy view or a
+         * save threshold. Keep the pulses for the recovered book. */
+        record_pending(ledger_handle, direction, nd_mbase_TOUNo(mbase_cb),
+                       pulses);
+        return update;
+    }
     configure(state, mbase_cb);
     update = metering_add_pulses(state, direction, nd_mbase_TOUNo(mbase_cb),
                                  pulses);
@@ -276,7 +322,7 @@ int metering_energy_clear(nd_energy_ledger_t *ledger_handle)
     }
     state = energy_state(ledger_handle);
 
-    if (state == NULL) {
+    if (state == NULL || ledger_handle->restore_pending) {
         return -1;
     }
     configure(state, mbase_cb);
@@ -300,7 +346,7 @@ int metering_energy_clear_month(nd_energy_ledger_t *ledger_handle)
     }
     state = energy_state(ledger_handle);
 
-    if (state == NULL) {
+    if (state == NULL || ledger_handle->restore_pending) {
         return -1;
     }
     configure(state, mbase_cb);
@@ -326,7 +372,7 @@ int metering_energy_set_total(nd_energy_ledger_t *ledger_handle,
     }
     state = energy_state(ledger_handle);
 
-    if (state == NULL) {
+    if (state == NULL || ledger_handle->restore_pending) {
         return -1;
     }
     configure(state, mbase_cb);
@@ -392,7 +438,7 @@ int metering_energy_commit(stategrid_context_t *instance)
         return -1;
     }
     state = energy_state(handle);
-    if (state == NULL) {
+    if (state == NULL || handle->restore_pending) {
         return -1;
     }
     configure(state, handle->mbase_cb);
@@ -402,4 +448,25 @@ int metering_energy_commit(stategrid_context_t *instance)
         return -1;
     }
     return 0;
+}
+
+int metering_energy_restore_pending(stategrid_context_t *instance)
+{
+    if (instance == NULL || instance->mbase == NULL) {
+        return 0;
+    }
+    return metering_energy_ledger_from_instance(instance)->restore_pending;
+}
+
+void metering_energy_storage_fault_reported(stategrid_context_t *instance)
+{
+    if (instance != NULL) {
+        instance->storage_fault = 0;
+    }
+}
+
+void metering_energy_adapter_reset(void)
+{
+    energy = NULL;
+    memset(&ledger, 0, sizeof(ledger));
 }

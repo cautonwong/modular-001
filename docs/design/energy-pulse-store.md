@@ -479,9 +479,11 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   generation。当前 `nd_idis_energy_store.c:33-35` 只检查 magic，新 base 路径
   不允许只凭 magic 接受数据。
 - journal 引擎对 base 使用同一区分：两个 slot 的 header 全 0xFF 才是 `EMPTY`；
-  任一 slot 非空但无效且没有有效 slot 时 `base()` 返回 `ERROR`。消费者的
-  `legacy_energy_restore` 只在 `EMPTY` 时读旧记录，`ERROR` 直接上报存储故障，
-  不会采纳陈旧 legacy 值。
+  任一 slot 非空但无效且没有有效 slot 时 `base()` 返回 `ERROR`。消费者只在
+  `EMPTY`/`ERROR` 时读旧记录做一次显式迁移或恢复；`ERROR` 时先 commit
+  generation 1 覆盖损坏区，commit 成功才 import，因此设备读错误（commit 会
+  失败）不会采纳陈旧 legacy 值。IDIS 的普通 load 仍不在 `ERROR` 时静默采纳，
+  由 `nd_idis_energy_adopt` 显式处理。
 - 首次升级时 `base()` 返回 `EMPTY`：组合根读旧记录（magic 0x454E4531 +
   `nd_energy_set_t`，无 CRC），把 set 作为 generation 1 的 base commit 一次，
   之后不再读旧记录。旧记录保留不删，允许降级读回升级前的快照，但降级会丢掉
@@ -493,16 +495,40 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   CRC），旧固件不能读这些 slot；旧 172 字节记录仍保留在 0x450A+3，作为降级
   镜像和首次迁移来源。没有已部署的旧 snapshot 数据，因为 stategrid 之前只有
   设计没有绑定。
-- stategrid 首次迁移镜像旧固件的 `Check_EC_recover`：仅当 EEPROM 的
+- stategrid 迁移镜像旧固件的 `Check_EC_recover`：仅当 EEPROM 的
   `ec_save_success == 0x5AA5` 时，0x450A+3 的掉电记录（EC1）才是权威来源；
   标志已清说明它在上一次启动被消费过，此时优先 parameter_1 的 EC2 双备份
-  （energy 160 B + month 12 B，各带项校验和），EC2 无效再回退 EC1。两个来源
-  都空白或损坏才从零开始。标志或 EC1 读失败按存储故障返回 -1，恢复在后续
-  调用重试；恢复成功前拒绝 commit，绝不把零 book 当作新 generation 落盘。
+  （energy 160 B + month 12 B，各带项校验和），EC2 无效再回退 EC1。**energy
+  与 month 两个半记录独立校验、独立采纳**：EC2 的 month 项撕裂时，有效
+  energy 项仍然被采纳（ECC/校验和按半记录算）；反之亦然。两个来源都空白或
+  损坏才从零开始。标志读失败、或 EC1 读失败且两个半记录无法都从 EC2 得到，
+  按存储故障返回 -1。
+- 两个 slot 都非空且无有效记录（`ERROR`）时不再永久拒绝持久化：损坏区是
+  已知状态，snapshot 的显式 commit 可以 generation 1 覆盖它，所以
+  `legacy_energy_restore` 走与 `EMPTY` 相同的显式恢复：采纳旧镜像、commit、
+  成功后才 `metering_import`。设备读错误（`attach` 未完成）时同一 commit 会
+  失败，因此旧字节不会在 store 证明可写之前被采纳；恢复留在重试窗口。
+- `restore_pending` 期间 book 未恢复：不 export 到 mbase、不 sync legacy
+  view、不写 EC2/EC1、不接受 commit，清零/设总返回 -1。窗口内的脉冲只记在
+  RAM：stategrid 绑的是 snapshot 端口，`append` 不落盘也不写 journal
+  （`pulse_snapshot.h` 明说 append 不推进），所以掉电会丢这段窗口，恢复成功
+  后把它们按方向+费率一次性加到恢复出的 book 上（durable base + replay）。
+  **重放基线是恢复出的 book，不是恢复前的 RAM book**，所以不会双计。如果
+  将来换成会持久 append 的 journal 端口，`replay` 已经计入这些脉冲，那时
+  必须停止 pending 累加（`restore_pending` 只在恢复失败窗口内为真，正常
+  append 路径不在窗口内），否则会双计。恢复后的合并 book 立即 commit 一次。
+- 掉电保存时若 `restore_pending` 仍为真，`PowerOff_Save_data` 不从 0 覆盖
+  EEPROM 的 legacy 电能区，也不置 `0x5AA5`：它先把旧电能区读回 RAM，再整块
+  写回，保留上一份可信镜像。
 - 非脉冲变更（全清零、月度清零、设置总电量）走 book 聚合，落盘成功才对外
-  返回成功；commit 失败返回 -1 并置存储故障位。月度清零只清 book 的
-  `month`，再 `sync_legacy_view` 并 commit；直接改 mbase 字段会被下一次
-  pulse 的 export 覆盖。
+  返回成功；commit 失败返回 -1 并置存储故障位。645 电表清零、645 参数初始
+  化、698 ACTION 0x4300 方法 3/4 都把 `meter_clr()` 的失败转成错误应答（645
+  错误字节 01、698 DAR 255），不再 ACK 成功。月度清零只清 book 的 `month`，
+  再 `sync_legacy_view` 并 commit；直接改 mbase 字段会被下一次 pulse 的
+  export 覆盖。
+- `storage_fault` 是锁存位：`Energy_Meter` 在 `report_2015state_judge` 之前
+  跑，成功不再清它；只有上报路径（`nd_platform_device_error_reported`）确认
+  已上报才清，保证同一秒内的恢复不会吞掉存储器故障事件。
 - IDIS 的 `nd_pulse_snapshot` 用法（IDIS 测试里）在空白区域返回 `EMPTY`，
   在外来/撕裂记录上返回 `ERROR`。`nd_idis_energy_adopt` 对 `EMPTY` 或
   `ERROR` 做一次显式迁移，写并校验 generation 1；普通 load 不会在 `ERROR`
@@ -548,13 +574,13 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
-| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂返回故障且不采纳旧值、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、torn 故障、generation 排序 |
-| `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,clear_fault,month_clear}.c` | 首次恢复读失败后重试且不提交零 book；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值 | 适配器的恢复/持久化契约 |
+| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂后显式恢复 generation 1、EC2 energy 半记录有效而 month 项撕裂时仍采纳 energy、EC1 读失败且 EC2 不能补全两半时返回故障、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、半记录独立采纳、torn 恢复、generation 排序 |
+| `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,power_cut,clear_fault,month_clear,fault_latch}.c` | 首次恢复读失败后重试且不提交零 book；窗口内 40 步脉冲在恢复后只加一次（5→45）且窗口内不 export 到 mbase；窗口内掉电只恢复 durable book（5）；窗口内清零被拒；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值；存储故障锁存到上报后才清 | 适配器的恢复/持久化契约、pending 重放基线、故障上报 |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 个 300 s 窗口各 1 个脉冲并保存 = 0 次 erase，重启恢复全部；journal wrap 时恰好 1 次 commit（4 sector erase）；掉电有 append 才 commit；清零即使 book 等于 base 也 commit | journal 是持久化机制；periodic save 不写，commit 只由容量和非脉冲变更驱动 |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
 | `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
 | `targets/idis_ip_meter/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
-| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..011：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂故障、EC2 迁移来源、结算日月度清零跨秒/重启 | 产品可观察的丢失窗口、回退、迁移来源和清零路径 |
+| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..014：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂后显式恢复、EC2 迁移来源、结算日月度清零跨秒/重启、EC2 半记录撕裂、645/698 清零 commit 失败返回错误应答且重启值不变 | 产品可观察的丢失窗口、回退、迁移来源、清零路径和故障上报 |
 | `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
 | `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
 | `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
@@ -657,3 +683,25 @@ replay 计数、写入次数、重启后的恢复值。
   103 KiB 断言余量 9,992 / 5,832 B。
 - 盲区：IAR 实编译和 HIL 掉电保持时间未验证；41 kW 上限来自 §7 的磨损模型，
   不是产品配置的 Imax，产品确认后改 `ND_IDIS_ENERGY_MAX_POWER_W`。
+
+验证证据（E3 修正：半记录采纳、restore_pending 与清零失败上报）：
+
+- 先红后绿（host ctest，修复前实测）：
+  - `test_energy_snapshot_adoption::test_torn_ec2_month_keeps_the_ec2_energy_half`
+    `Expected 5 Was 1`（EC2 energy 有效 5.00 被 month 项撕裂一起丢弃）。
+  - 同文件 `test_torn_store_recovers_the_legacy_mirror_once`
+    `Expected 0 Was -1`（双 slot 撕裂永久拒绝持久化）。
+  - `test_metering_energy_retry::test_failed_restore_is_retried_and_pulses_apply_once`
+    `Expected 0 Was 40`（pending 窗口把零 book + 40 步导出到 mbase）。
+  - `test_metering_energy_fault_latch::test_storage_fault_stays_latched_after_a_later_success`
+    `Expected 1 Was 0`（同一秒内的成功清掉了未上报的故障）。
+  - 验收 ACC-STO-009/012 在旧固件上分别报
+    `the damaged region must recover the mirror` 和
+    `the valid EC2 energy half must survive the torn month half`；
+    ACC-STO-013/014 因旧固件没有 `eeprom on|off` 场景命令而 exit 2。
+- 修复后：host ctest 全绿；stategrid 验收 103 条 `verdict=clean`
+  （新增 ACC-STO-012/013/014，ACC-STO-009 改为显式恢复语义）。
+- pending 脉冲的持久性口径（见 §9）：snapshot 的 `append` 不落盘，窗口内
+  脉冲只存在 RAM；掉电会丢窗口，恢复后按“恢复出的 book”为基线一次性重放，
+  不会与任何 durable 记录双计。`test_metering_energy_power_cut` 证明掉电后
+  只读回 durable 的 5 步，不是 5+40。

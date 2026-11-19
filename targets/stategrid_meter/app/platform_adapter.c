@@ -3,6 +3,7 @@
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
+#include "targets/stategrid_meter/app/metering_energy_adapter.h"
 
 #include "application/ports/platform.h"
 
@@ -34,6 +35,11 @@ static bool platform_device_error(void *ctx)
         || (instance != NULL && instance->storage_fault != 0);
 }
 
+static void platform_device_error_reported(void *ctx)
+{
+    metering_energy_storage_fault_reported(ctx);
+}
+
 void stategrid_platform_bind(stategrid_context_t *instance)
 {
     static nd_platform_port_t port;
@@ -42,5 +48,6 @@ void stategrid_platform_bind(stategrid_context_t *instance)
     port.watchdog_kick = platform_watchdog_kick;
     port.event_output_set = platform_event_output_set;
     port.device_error = platform_device_error;
+    port.device_error_reported = platform_device_error_reported;
     nd_platform_bind(&port);
 }

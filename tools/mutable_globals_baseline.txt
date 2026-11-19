@@ -2,7 +2,7 @@
 application/adapters/dl698/fr_698_connect.c cfg_connect 87
 application/adapters/dl698/fr_698_get.c cnt 273
 application/adapters/dl698/fr_report.c rtc_cnt 26
-application/adapters/dl698/fr_report.c report_flag 770
+application/adapters/dl698/fr_report.c report_flag 771
 application/adapters/dl698/parameter_port.c bound 3
 application/ports/platform.c bound 5
 application/ports/record_storage.c bound 5
@@ -191,11 +191,11 @@ targets/stategrid_meter/app/metering/electrical_measurement.c avg_activepower_su
 targets/stategrid_meter/app/metering/electrical_measurement.c adj_std_source 54
 targets/stategrid_meter/app/metering/electrical_measurement.c emu_voltage_adj 55
 targets/stategrid_meter/app/metering/legacy/energy.c ec_pluse_cnt 23
-targets/stategrid_meter/app/metering_energy_adapter.c state_buffer 23
-targets/stategrid_meter/app/metering_energy_adapter.c state_arena 24
-targets/stategrid_meter/app/metering_energy_adapter.c energy 25
-targets/stategrid_meter/app/metering_energy_adapter.c ledger 41
-targets/stategrid_meter/app/platform_adapter.c port 39
+targets/stategrid_meter/app/metering_energy_adapter.c state_buffer 26
+targets/stategrid_meter/app/metering_energy_adapter.c state_arena 27
+targets/stategrid_meter/app/metering_energy_adapter.c energy 28
+targets/stategrid_meter/app/metering_energy_adapter.c ledger 48
+targets/stategrid_meter/app/platform_adapter.c port 45
 targets/stategrid_meter/app/record_storage_adapter.c port 8
 targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk 19
 targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk 19

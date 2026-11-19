@@ -326,8 +326,7 @@ unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned 
 				break;
 		case 0xA8000105://默认参数初始化命令
                 ret = para_init( instance );
-                meter_clr(instance);
-                if(ret < 0) return -1;
+                if((ret < 0) || (meter_clr(instance) == 0)) return -1;
 				break;
 		case 0xA8000203://校表参数
 		case 0xA8000204://校表参数

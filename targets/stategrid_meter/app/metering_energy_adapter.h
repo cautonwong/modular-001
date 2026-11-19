@@ -35,4 +35,17 @@ nd_energy_ledger_t *metering_energy_ledger_from_mbase(
  * store is bound; -1 on a storage fault. */
 int metering_energy_commit(stategrid_context_t *instance);
 
+/* 1 while the durable base has not been restored. The legacy mirror must not
+ * be overwritten in that state. */
+int metering_energy_restore_pending(stategrid_context_t *instance);
+
+/* The storage fault latches until the device-error reporter observes it:
+ * Energy_Meter runs before report_2015state_judge in the same second, so a
+ * recovery must not erase the fault before it is reported. */
+void metering_energy_storage_fault_reported(stategrid_context_t *instance);
+
+/* Host tests drop the in-process book to model a reset; firmware gets the same
+ * effect from startup clearing file scope. */
+void metering_energy_adapter_reset(void);
+
 #endif

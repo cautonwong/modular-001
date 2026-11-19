@@ -55,19 +55,32 @@ void legacy_energy_seal(legacy_energy_record_t *record)
                                               month_energy_dec));
 }
 
-int legacy_energy_valid(const legacy_energy_record_t *record)
+int legacy_energy_valid_energy(const legacy_energy_record_t *record)
 {
     if (record == NULL) {
         return 0;
     }
     return record->energy_checksum
-               == legacy_energy_checksum((const uint8_t *)record,
-                                         offsetof(legacy_energy_record_t,
-                                                  energy_checksum))
-        && record->use_energy_checksum
-               == legacy_energy_checksum((const uint8_t *)&record->month_energy_dec,
-                                         offsetof(legacy_energy_record_t,
-                                                  use_energy_checksum)
-                                             - offsetof(legacy_energy_record_t,
-                                                        month_energy_dec));
+        == legacy_energy_checksum((const uint8_t *)record,
+                                  offsetof(legacy_energy_record_t,
+                                           energy_checksum));
+}
+
+int legacy_energy_valid_month(const legacy_energy_record_t *record)
+{
+    if (record == NULL) {
+        return 0;
+    }
+    return record->use_energy_checksum
+        == legacy_energy_checksum((const uint8_t *)&record->month_energy_dec,
+                                  offsetof(legacy_energy_record_t,
+                                           use_energy_checksum)
+                                      - offsetof(legacy_energy_record_t,
+                                                 month_energy_dec));
+}
+
+int legacy_energy_valid(const legacy_energy_record_t *record)
+{
+    return legacy_energy_valid_energy(record)
+        && legacy_energy_valid_month(record);
 }

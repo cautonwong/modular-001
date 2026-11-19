@@ -114,9 +114,11 @@ static inline void harness_init(void)
     harness.instance.legacy_energy_ec2_month_index = HARNESS_EC2_MONTH_INDEX;
 }
 
-/* Re-open the snapshot over the same bytes, as a reset would. */
+/* Re-open the snapshot over the same bytes and drop the in-process book, as a
+ * reset would. */
 static inline void harness_reboot(void)
 {
+    metering_energy_adapter_reset();
     nd_pulse_snapshot_init(&harness.storage, &harness.config);
 }
 

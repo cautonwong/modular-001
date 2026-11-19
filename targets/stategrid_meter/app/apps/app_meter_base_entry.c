@@ -77,12 +77,30 @@ int PowerOff_Save_data(stategrid_context_t *instance)
      * supply is still up. */
     (void)metering_energy_commit(instance);
 
-    nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志
+    if (metering_energy_restore_pending(instance))
+    {
+        /* Nothing trustworthy to mirror. Keep the durable legacy energy area
+         * and do not claim it with 0x5AA5, instead of writing the zero book. */
+        size_t ec_size = nd_mbase_offset_persistent_energy_EC_label()
+                       - nd_mbase_offset_persistent_section_start();
+        uint32_t ram = 0;
+        uint32_t s_index = (uint32_t)(RES_DEV_EEPROM << 24)
+                         + ((uint32_t)mbase_block_persistent_eprom << 16);
+
+        get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent,
+                             &ram);
+        nd_get_offset(instance, s_index, (uint8_t *)(uintptr_t)ram,
+                      (uint16_t)ec_size);
+    }
+    else
+    {
+        nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志
+    }
 
     //获取对应的RAM地址
     get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
     res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
-    nd_set_block(instance, res, (uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;   
+    nd_set_block(instance, res, (uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;
 
     //保存 冻结停电时间
     if (nd_mbase_frz_replenish_end(mbase_cb) == 0x5A)

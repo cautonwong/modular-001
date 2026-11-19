@@ -64,47 +64,50 @@ static int read_poweroff_record(const legacy_energy_sources_t *sources,
 }
 
 /* EC2 stores the energy item through Energy_chksum and the month item from
- * MonthEnegery_dec; together they cover the same 172 bytes as EC1. */
-static int read_backup_record(const legacy_energy_sources_t *sources,
+ * MonthEnegery_dec; together they cover the same 172 bytes as EC1 but are
+ * separate parameter items with their own checksums. */
+static int read_backup_energy(const legacy_energy_sources_t *sources,
                               legacy_energy_record_t *record)
+{
+    return nd_store_read(sources->backup, sources->backup_energy,
+                         (uint8_t *)record,
+                         offsetof(legacy_energy_record_t, month_energy_dec));
+}
+
+static int read_backup_month(const legacy_energy_sources_t *sources,
+                             legacy_energy_record_t *record)
 {
     size_t energy_bytes =
         offsetof(legacy_energy_record_t, month_energy_dec);
 
-    if (nd_store_read(sources->backup, sources->backup_energy,
-                      (uint8_t *)record, energy_bytes) != 0) {
-        return -1;
-    }
     return nd_store_read(sources->backup, sources->backup_month,
                          (uint8_t *)record + energy_bytes,
                          sizeof(*record) - energy_bytes);
 }
 
-/* Import a sealed record; 0 means it was blank or corrupt and nothing changed. */
-static int use_legacy_record(const legacy_energy_record_t *record,
-                             metering_state_t *state)
-{
-    nd_metering_snapshot_t snapshot;
-
-    if (!legacy_energy_valid(record)) {
-        return 0;
-    }
-    legacy_energy_decode(record, &snapshot);
-    metering_import(state, &snapshot);
-    return 1;
-}
+typedef struct {
+    const legacy_energy_record_t *record;
+    uint8_t energy_read;
+    uint8_t month_read;
+} legacy_source_t;
 
 /* Mirror Check_EC_recover: the power-off record is authoritative only while
- * the flag is set; once a boot consumed it, EC2 is the newer backup. */
+ * the flag is set; once a boot consumed it, EC2 is the newer backup. Both
+ * adopt the energy and the month item independently, so a torn half of one
+ * source does not discard the other half. */
 static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
-                               metering_state_t *state)
+                               nd_metering_snapshot_t *snapshot)
 {
     legacy_energy_record_t poweroff;
     legacy_energy_record_t backup;
-    nd_metering_snapshot_t snapshot;
+    legacy_source_t order[2];
+    nd_metering_snapshot_t part;
     uint16_t flag = 0;
     int poweroff_read;
-    int backup_read = -1;
+    int backup_energy_read = -1;
+    int backup_month_read = -1;
+    int energy = 0;
+    int month = 0;
 
     if (nd_store_read(sources->eeprom, sources->flag_offset,
                       (uint8_t *)&flag, sizeof(flag)) != 0) {
@@ -115,35 +118,62 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
     poweroff_read = read_poweroff_record(sources, &poweroff);
     if (sources->backup != NULL) {
         /* The parameter manager reports a bad item checksum the same way as a
-         * bus error, so an unreadable EC2 means "no valid backup". */
-        backup_read = read_backup_record(sources, &backup);
+         * bus error, so an unreadable EC2 item means "no valid backup". */
+        backup_energy_read = read_backup_energy(sources, &backup);
+        backup_month_read = read_backup_month(sources, &backup);
     }
 
-    if (flag == LEGACY_POWEROFF_FLAG) {
-        if (poweroff_read == 0 && use_legacy_record(&poweroff, state)) {
-            return 0;
+    order[0] = (legacy_source_t){ &poweroff, (uint8_t)(poweroff_read == 0),
+                                  (uint8_t)(poweroff_read == 0) };
+    order[1] = (legacy_source_t){ &backup, (uint8_t)(backup_energy_read == 0),
+                                  (uint8_t)(backup_month_read == 0) };
+    if (flag != LEGACY_POWEROFF_FLAG) {
+        legacy_source_t tmp = order[0];
+
+        order[0] = order[1];
+        order[1] = tmp;
+    }
+
+    memset(snapshot, 0, sizeof(*snapshot));
+    for (uint8_t index = 0; index < 2; index++) {
+        const legacy_source_t *source = &order[index];
+
+        if (!energy && source->energy_read
+            && legacy_energy_valid_energy(source->record)) {
+            legacy_energy_decode(source->record, &part);
+            snapshot->forward = part.forward;
+            snapshot->reverse = part.reverse;
+            energy = 1;
         }
-        if (backup_read == 0 && use_legacy_record(&backup, state)) {
-            return 0;
-        }
-    } else {
-        if (backup_read == 0 && use_legacy_record(&backup, state)) {
-            return 0;
-        }
-        if (poweroff_read == 0 && use_legacy_record(&poweroff, state)) {
-            return 0;
+        if (!month && source->month_read
+            && legacy_energy_valid_month(source->record)) {
+            legacy_energy_decode(source->record, &part);
+            snapshot->month = part.month;
+            month = 1;
         }
     }
 
-    /* Blank or corrupt sources carry no trusted energy; start at zero like
-     * the old boot path. An unreadable power-off record with no valid source
-     * at all is a bus fault, not a zero meter. */
-    if (poweroff_read != 0) {
+    /* An unreadable EC1 leaves the half only it could supply unknown; that is
+     * a bus fault, not a zero meter. Both EC2 halves still recover alone. */
+    if (poweroff_read != 0 && (!energy || !month)) {
         return -1;
     }
-    memset(&snapshot, 0, sizeof(snapshot));
-    metering_import(state, &snapshot);
     return 0;
+}
+
+static int persist_snapshot(nd_pulse_store_t *store,
+                            const nd_metering_snapshot_t *snapshot)
+{
+    legacy_energy_record_t record;
+
+    memset(&record, 0, sizeof(record));
+    legacy_energy_encode(snapshot, &record);
+    legacy_energy_seal(&record);
+    return nd_pulse_store_commit(store, (const uint8_t *)&record,
+                                 sizeof(record))
+                   == ND_PULSE_OK
+               ? 0
+               : -1;
 }
 
 int legacy_energy_restore(nd_pulse_store_t *store,
@@ -165,39 +195,34 @@ int legacy_energy_restore(nd_pulse_store_t *store,
             return -1;
         }
         legacy_energy_decode(&record, &snapshot);
-        metering_import(state, &snapshot);
-    } else if (status == ND_PULSE_EMPTY) {
-        /* First boot after the upgrade: adopt the legacy sources once. */
-        if (adopt_legacy_energy(sources, state) != 0) {
+    } else if (status == ND_PULSE_EMPTY || status == ND_PULSE_ERROR) {
+        /* EMPTY is the first boot after the upgrade. ERROR is a region whose
+         * slots are all invalid (a known state an explicit commit may replace)
+         * or a device read error. Adoption is imported only after the fresh
+         * generation 1 commits; a read error makes that commit fail, so a
+         * transient fault stays in retry instead of adopting stale bytes. */
+        if (adopt_legacy_energy(sources, &snapshot) != 0) {
             return -1;
         }
-        if (legacy_energy_persist(store, state) != 0) {
+        if (persist_snapshot(store, &snapshot) != 0) {
             return -1;
         }
     } else {
-        /* FULL or ERROR: a torn store must surface as a storage fault, never
-         * fall back to the stale legacy record. */
+        /* FULL: the base blob does not fit the caller's buffer. */
         return -1;
     }
+    metering_import(state, &snapshot);
     status = nd_pulse_store_replay(store, legacy_energy_replay, state);
     return status == ND_PULSE_OK || status == ND_PULSE_EMPTY ? 0 : -1;
 }
 
 int legacy_energy_persist(nd_pulse_store_t *store, const metering_state_t *state)
 {
-    legacy_energy_record_t record;
     nd_metering_snapshot_t snapshot;
 
     if (store == NULL || state == NULL) {
         return -1;
     }
-    memset(&record, 0, sizeof(record));
     metering_export(state, &snapshot);
-    legacy_energy_encode(&snapshot, &record);
-    legacy_energy_seal(&record);
-    return nd_pulse_store_commit(store, (const uint8_t *)&record,
-                                 sizeof(record))
-                   == ND_PULSE_OK
-               ? 0
-               : -1;
+    return persist_snapshot(store, &snapshot);
 }

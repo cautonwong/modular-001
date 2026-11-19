@@ -10,6 +10,12 @@
 
 static file_store_t eeprom_store;
 static file_store_t flash_store;
+static int eeprom_write_fault;
+
+void sim_eeprom_set_write_fault(int fail)
+{
+    eeprom_write_fault = fail;
+}
 
 /* board_eeprom.c is replaced in the simulation, but the energy snapshot binds
  * the real nd_eeprom driver in both builds, so the simulation supplies the
@@ -19,6 +25,9 @@ static int sim_eeprom_bus_write(void *ctx, uint8_t device, uint16_t addr,
 {
     (void)ctx;
     (void)device;
+    if (eeprom_write_fault) {
+        return -1;
+    }
     return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
 }
 

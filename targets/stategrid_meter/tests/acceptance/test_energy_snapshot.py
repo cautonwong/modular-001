@@ -197,11 +197,11 @@ def _sealed_record(steps: int) -> bytes:
 
 @case(
     "ACC-STO-009",
-    "with both snapshot slots torn, the meter reports zero and leaves the "
-    "stale legacy energy record untouched instead of adopting it",
+    "with both snapshot slots torn, the meter recovers the legacy mirror as "
+    "generation 1 instead of leaving persistence refused forever",
     ("storage", "energy", "power", "snapshot", "torn"),
 )
-def snapshot_torn_region_is_a_fault(ctx):
+def snapshot_torn_region_recovers_from_the_legacy_mirror(ctx):
     seed = ctx.run(cycles=4)
     assert seed.exit_code == 0, f"seed exited {seed.exit_code}"
     committed = _power_off_run(ctx, seed.eeprom, 1)
@@ -233,12 +233,14 @@ def snapshot_torn_region_is_a_fault(ctx):
         seed_eeprom=bytes(stale),
     )
     assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
-    assert _get_value(run) == 0, "a torn store must not import the legacy value"
+    assert _get_value(run) == 700, "the damaged region must recover the mirror"
     assert run.eeprom[
         storage.ENERGY_RECORD_OFFSET:
         storage.ENERGY_RECORD_OFFSET + storage.ENERGY_RECORD_SIZE
-    ] == legacy, "the stale legacy record must not be treated as the base"
-    assert storage.latest_energy_snapshot(run.eeprom) is None
+    ] == legacy, "the legacy mirror stays the recovery source, not a new base"
+    recovered = storage.latest_energy_snapshot(run.eeprom)
+    assert recovered is not None and recovered.generation == 1, recovered
+    assert recovered.record.forward[0].integer == 7, recovered.record.forward[0]
 
 
 def _set_poweroff_flag(image: bytearray, flag: int) -> None:
@@ -354,3 +356,143 @@ def monthly_clear_survives_the_next_second_and_reboot(ctx):
     )
     assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
     assert _get_value(restart) == 0, "the clear must be the restored month"
+
+
+def _frame_645(control: int, data: bytes) -> bytes:
+    body = (
+        bytes([0x68])
+        + BLANK_ADDRESS
+        + bytes([0x68, control, len(data)])
+        + bytes((byte + protocol.DATA_OFFSET) & 0xFF for byte in data)
+    )
+    return body + bytes([protocol.checksum(body), 0x16])
+
+
+def _action(piid: int, oi: int, method: int, param: bytes) -> bytes:
+    return protocol.build_frame(
+        protocol.action_request(piid, oi, method, mode=0, param=param),
+        sa=BLANK_ADDRESS,
+        ca=0x10,
+        ctrl=0x43,
+    )
+
+
+@case(
+    "ACC-STO-012",
+    "a torn EC2 month item does not discard the valid EC2 energy item: the "
+    "meter adopts the 5.00 kWh energy half, not the older EC1 record",
+    ("storage", "energy", "adoption", "torn"),
+)
+def snapshot_keeps_the_valid_ec2_energy_half(ctx):
+    image = bytearray(_image())
+    poweroff = _sealed_record(1)
+    image[
+        storage.ENERGY_RECORD_OFFSET:
+        storage.ENERGY_RECORD_OFFSET + len(poweroff)
+    ] = poweroff
+    _write_ec2(image, _sealed_record(5))
+    image[storage.ENERGY_EC2_MONTH_OFFSET] ^= 0xFF  # month item checksum breaks
+    _set_poweroff_flag(image, 0)
+
+    run = ctx.run(
+        cycles=4,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 2 uart 0 {_get(1, ENERGY_OAD).hex()}\n"
+        ),
+        seed_eeprom=bytes(image),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert _get_value(run) == 500, (
+        "the valid EC2 energy half must survive the torn month half"
+    )
+
+
+def _committed_energy_lines() -> tuple[list[str], int]:
+    lines = [
+        f"at 2 uart 0 {_write_645('A8000100', FACTORY_MODE).hex()}",
+        f"at 3 uart 0 {_write_645('A8F00055', THRESHOLD_30).hex()}",
+    ]
+    cycle = 5
+    for _ in range(30):
+        lines.append(f"at {cycle} meter const {METER_CONST} cal 128")
+        lines.append(f"at {cycle} pulse {PULSES_PER_STEP}")
+        cycle += 1
+    return lines, cycle
+
+
+@case(
+    "ACC-STO-013",
+    "a 645 meter clear whose snapshot commit fails answers error byte 01 "
+    "instead of success, and the committed total survives a restart",
+    ("storage", "energy", "clear", "645", "fault"),
+)
+def clear_commit_failure_is_reported_on_645(ctx):
+    lines, cycle = _committed_energy_lines()
+    lines.append(f"at {cycle} uart 0 {_get(1, ENERGY_OAD).hex()}")
+    lines.append(f"at {cycle + 1} eeprom on")
+    clear = _frame_645(0x1A, bytes((0x02, 0xFF, 0xFF, 0xFF)) + b"\x00" * 4)
+    lines.append(f"at {cycle + 2} uart 0 {clear.hex()}")
+
+    run = ctx.run(cycles=cycle + 5, scenario="\n".join(lines) + "\n",
+                  seed_eeprom=_image())
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert _get_value(run) == 3000, _get_value(run)
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == 3, f"expected three 645 responses: {run.uart_tx.hex()}"
+    address, control, raw = protocol.parse_frame_645(frames[-1])
+    assert address == "ffffffffffff", address
+    assert control == 0xDA, hex(control)
+    assert bytes((byte - protocol.DATA_OFFSET) & 0xFF for byte in raw) == b"\x01"
+
+    restart = ctx.run(
+        cycles=4,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 2 uart 0 {_get(1, ENERGY_OAD).hex()}\n"
+        ),
+        seed_eeprom=run.eeprom,
+    )
+    assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
+    assert _get_value(restart) == 3000, "the failed clear must not persist"
+
+
+@case(
+    "ACC-STO-014",
+    "a 698 ACTION 0x4300 method 3 clear whose snapshot commit fails answers "
+    "DAR 255 instead of success, and the committed total survives a restart",
+    ("storage", "energy", "clear", "698", "fault"),
+)
+def clear_commit_failure_is_reported_on_698(ctx):
+    lines, cycle = _committed_energy_lines()
+    lines.append(f"at {cycle} uart 0 {_get(1, ENERGY_OAD).hex()}")
+    lines.append(f"at {cycle + 1} eeprom on")
+    action = _action(2, 0x4300, 3, b"\x00")
+    lines.append(f"at {cycle + 2} uart 0 {action.hex()}")
+
+    run = ctx.run(cycles=cycle + 5, scenario="\n".join(lines) + "\n",
+                  seed_eeprom=_image())
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert _get_value(run) == 3000, _get_value(run)
+    apdus = [
+        protocol.parse_frame(frame).apdu
+        for frame in protocol.iter_698_frames(run.uart_tx)
+    ]
+    actions = [
+        protocol.parse_action_response(apdu)
+        for apdu in apdus
+        if apdu[0] == protocol.SVC_ACTION_RES
+    ]
+    assert len(actions) == 1, [apdu.hex() for apdu in apdus]
+    assert actions[0].dar == 255, actions[0].dar
+
+    restart = ctx.run(
+        cycles=4,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 2 uart 0 {_get(1, ENERGY_OAD).hex()}\n"
+        ),
+        seed_eeprom=run.eeprom,
+    )
+    assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
+    assert _get_value(restart) == 3000, "the failed clear must not persist"

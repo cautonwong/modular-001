@@ -21,5 +21,9 @@ void legacy_energy_decode(const legacy_energy_record_t *record,
 uint32_t legacy_energy_checksum(const uint8_t *data, size_t length);
 void legacy_energy_seal(legacy_energy_record_t *record);
 int legacy_energy_valid(const legacy_energy_record_t *record);
+/* Check_EC_recover validated the energy and month items separately; adoption
+ * must accept one half while the other is torn. */
+int legacy_energy_valid_energy(const legacy_energy_record_t *record);
+int legacy_energy_valid_month(const legacy_energy_record_t *record);
 
 #endif
