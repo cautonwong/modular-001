@@ -75,6 +75,7 @@ typedef struct nd_pulse_journal {
     uint8_t granularity;
     uint8_t attached;
     uint8_t has_base;
+    uint8_t marker_pending;
 } nd_pulse_journal_t;
 
 _Static_assert(sizeof(nd_pulse_journal_t) <= ND_PULSE_STORE_STORAGE_SIZE,
@@ -154,9 +155,10 @@ static int write_base(nd_pulse_journal_t *journal, uint32_t slot,
     return 0;
 }
 
-/* 1 valid, 0 invalid, -1 device error. */
+/* 1 valid, 0 invalid, -1 device error. A header left erased is reported
+ * through *blank so a torn slot can be told apart from a first boot. */
 static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
-                            uint32_t *generation)
+                            uint32_t *generation, uint8_t *blank)
 {
     nd_pulse_base_header_t header;
     uint8_t chunk[ND_PULSE_READ_CHUNK];
@@ -169,6 +171,10 @@ static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
     if (nd_block_read(journal->base_block, journal->base_offset[slot],
                       (uint8_t *)&header, sizeof(header)) != 0) {
         return -1;
+    }
+    *blank = (uint8_t)all_ff(&header, sizeof(header));
+    if (*blank != 0u) {
+        return 0;
     }
     if (header.magic != ND_PULSE_BASE_MAGIC
         || header.version != ND_PULSE_FORMAT_VERSION || header.bytes == 0u
@@ -199,20 +205,26 @@ static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
     return 1;
 }
 
-/* 1 found, 0 no base, -1 device error. */
+/* 1 found, 0 no base, -1 device error, -2 non-blank but invalid. A torn slot
+ * must never read as EMPTY: the consumer would adopt a stale legacy record. */
 static int select_base(nd_pulse_journal_t *journal, uint32_t *generation,
                        uint32_t *slot)
 {
     uint32_t best = 0;
     uint32_t best_slot = 0;
     int found = 0;
+    int nonblank = 0;
 
     for (uint32_t index = 0; index < 2u; index++) {
         uint32_t candidate = 0;
-        int valid = read_base_record(journal, index, &candidate);
+        uint8_t blank = 0;
+        int valid = read_base_record(journal, index, &candidate, &blank);
 
         if (valid < 0) {
             return -1;
+        }
+        if (blank == 0u) {
+            nonblank = 1;
         }
         if (valid > 0 && (found == 0 || candidate > best)) {
             best = candidate;
@@ -223,6 +235,9 @@ static int select_base(nd_pulse_journal_t *journal, uint32_t *generation,
     *generation = best;
     if (slot != NULL) {
         *slot = best_slot;
+    }
+    if (found == 0 && nonblank != 0) {
+        return -2;
     }
     return found;
 }
@@ -411,11 +426,12 @@ static int ensure_journal(nd_pulse_journal_t *journal)
     journal->shadow[1] = 0xFFu;
     journal->marker_count = 0;
     journal->tariff = 0;
+    journal->marker_pending = 0;
     journal->state = ND_JOURNAL_ACTIVE;
     return 0;
 }
 
-/* 0 attached (or no base), -1 device error. */
+/* 0 attached (or no base), -1 device error or a torn base region. */
 static int attach(nd_pulse_journal_t *journal)
 {
     int found;
@@ -505,7 +521,11 @@ static nd_pulse_status_t journal_append(void *ctx, uint8_t lane)
     }
     direction = lane % ND_PULSE_DIRECTIONS;
     tariff = nd_energy_pulse_lane_tariff(lane);
-    if (tariff != journal->tariff) {
+    /* A failed marker write leaves its slot unconsumed. Until a marker is
+     * verified there, an append must resolve it: the failed program may have
+     * landed, and a bit written after it would replay under the wrong
+     * tariff. */
+    if (tariff != journal->tariff || journal->marker_pending != 0u) {
         if (journal->marker_count >= ND_PULSE_MARKER_SLOTS) {
             return ND_PULSE_FULL;
         }
@@ -513,9 +533,10 @@ static nd_pulse_status_t journal_append(void *ctx, uint8_t lane)
             return ND_PULSE_ERROR;
         }
         if (write_marker(journal, tariff) != 0) {
-            journal->marker_count++;
+            journal->marker_pending = 1;
             return ND_PULSE_ERROR;
         }
+        journal->marker_pending = 0;
         journal->marker_count++;
         journal->tariff = tariff;
     }
@@ -658,6 +679,7 @@ static nd_pulse_status_t journal_commit(void *ctx, const uint8_t *blob,
     uint32_t next;
     uint32_t slot;
     uint32_t check_generation = 0;
+    uint8_t blank = 0;
     int valid;
 
     if (journal == NULL || blob == NULL || length == 0u
@@ -673,10 +695,14 @@ static nd_pulse_status_t journal_commit(void *ctx, const uint8_t *blob,
     if (write_base(journal, slot, blob, (uint32_t)length, next) != 0) {
         return ND_PULSE_ERROR;
     }
-    valid = read_base_record(journal, slot, &check_generation);
-    if (valid <= 0 || check_generation != next) {
+    valid = read_base_record(journal, slot, &check_generation, &blank);
+    if (valid == 0 || (valid > 0 && check_generation != next)) {
         return ND_PULSE_ERROR;
     }
+    /* write_base reported success, so a failed verify read cannot roll the
+     * committed epoch back: the disk slot holds generation next. Advance the
+     * in-RAM generation now so no append is counted against the old base and
+     * the next one rebuilds the journal at next. */
     journal->generation = next;
     journal->has_base = 1;
     journal->cursor[0] = 0;
@@ -687,6 +713,11 @@ static nd_pulse_status_t journal_commit(void *ctx, const uint8_t *blob,
     journal->shadow[1] = 0xFFu;
     journal->marker_count = 0;
     journal->tariff = 0;
+    journal->marker_pending = 0;
+    if (valid < 0) {
+        journal->state = ND_JOURNAL_INVALID;
+        return ND_PULSE_ERROR;
+    }
     if (nd_block_erase(journal->block, journal->journal_offset,
                        journal->journal_bytes) != 0) {
         journal->state = ND_JOURNAL_INVALID;

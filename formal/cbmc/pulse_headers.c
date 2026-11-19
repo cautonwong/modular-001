@@ -61,12 +61,18 @@ static const nd_block_ops_t ops = {
 void base_record_checks(nd_pulse_journal_t *journal)
 {
     uint32_t generation = 0;
-    int result = read_base_record(journal, 0, &generation);
+    uint8_t blank = 0;
+    int result = read_base_record(journal, 0, &generation, &blank);
     nd_pulse_base_header_t header;
 
     memcpy(&header, memory, sizeof(header));
     __CPROVER_assert(result == 1 || result == 0,
                      "a readable slot is valid or invalid, never an error");
+    if (blank != 0u) {
+        __CPROVER_assert(result == 0, "a blank header is never accepted");
+        __CPROVER_assert(all_ff(&header, sizeof(header)),
+                         "blank is reported only for an erased header");
+    }
     if (header.magic != ND_PULSE_BASE_MAGIC) {
         __CPROVER_assert(result != 1, "wrong magic is rejected");
     }

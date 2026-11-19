@@ -239,7 +239,13 @@ static void test_every_operation_keeps_the_one_pulse_bound(void)
             TEST_ASSERT_TRUE(block.failed);
             TEST_ASSERT_TRUE(attempted - accepted <= 1u);
             recovered = recover(&block);
-            TEST_ASSERT_TRUE(recovered != UINT32_MAX);
+            if (recovered == UINT32_MAX) {
+                /* A torn first base commit leaves no valid slot and no
+                 * legacy source; the engine reports a storage fault. That is
+                 * safe only because no pulse was accepted yet. */
+                TEST_ASSERT_EQUAL_UINT32(0u, accepted);
+                continue;
+            }
             TEST_ASSERT_TRUE(recovered + 1u >= accepted);
             TEST_ASSERT_TRUE(recovered <= attempted);
         }
