@@ -49,6 +49,14 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: profile record slot reader =="
+if need cbmc; then
+    cbmc "$ROOT/formal/cbmc/profile_slot.c" -I "$ROOT" \
+        --nondet-static --unwind 128 --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 # TLA2TOOLS names the jar; CI downloads it to the runner temp. A local run
 # may also leave it in formal/tla/ or /tmp (the jar is never committed).
 TLA_JAR=""
@@ -68,12 +76,16 @@ if need java && [ -n "$TLA_JAR" ]; then
     java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -workers auto -cleanup \
         -config "$ROOT/formal/tla/EnergyPulse.cfg" \
         "$ROOT/formal/tla/EnergyPulse.tla" || FAILED=1
+    echo "== tla+: profile GET two-pass =="
+    java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
+        -config "$ROOT/formal/tla/ProfileGet.cfg" \
+        "$ROOT/formal/tla/ProfileGet.tla" || FAILED=1
 else
     [ -n "$TLA_JAR" ] || echo "formal: missing TLA+ tools (TLA2TOOLS, formal/tla/tla2tools.jar or /tmp/tla2tools.jar)"
     MISSING=1
 fi
 
-echo "== lean: FIFO and pulse arithmetic =="
+echo "== lean: FIFO, pulse and profile arithmetic =="
 if need lean && need lake; then
     (cd "$ROOT/formal/lean" && lake build) || FAILED=1
 fi

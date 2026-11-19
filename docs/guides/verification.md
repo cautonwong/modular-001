@@ -138,6 +138,12 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 - `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
   CBMC 证明 base 记录和 journal header 的解析不越界，magic、version、长度或
   代际不匹配时不接受，接受时字段与 CRC 一致。
+- `formal/cbmc/profile_slot.c`：直接编译 `nd_profile_store.c`，`--nondet-static`
+  让每个 slot 的 magic、version、length 和存储 CRC 九个决策字节符号化。CBMC
+  证明 `read_slot` 和 `nd_profile_store_read` 拒绝错误版本、`1..slot_size-20`
+  之外的长度、未知 magic 和 CRC 不匹配；接受记录的 payload 不超过
+  `slot_size - 20` 和调用者 capacity，payload 拷贝与存储字节一致，store 读取
+  不越界，窗口外索引在触碰 store 之前被拒绝。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
@@ -146,19 +152,34 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   slot、granularity 2、2 代 base、每方向 4 个脉冲的界内穷举，检查恢复不重复计数、
   每次 commit 窗口内已接受丢失不超过 granularity、journal 只在代际匹配时计入、
   base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。
+- `formal/tla/ProfileGet.tla`：profile GET 的两趟（`count_rows` 再
+  `write_rows`）。在 6 slot、每 sector 2 slot 的 ring 上，append、reset 和两趟
+  扫描交错，TLC 检查 `CountEqualsEmitted`（header 是已发行行数的上界，结束时
+  相等）和 `GridStable`（每趟只读自己的 live window 快照）。文件显式建模了
+  pass 之间的并发 append（`ConcurrentSpec`）：它违反 `CountEqualsEmitted`，
+  因为当前两趟没有快照，`write_rows` 重新读取 `entries`，会发行比 count 多的行。
 - `formal/lean/BladeFormal/Fifo.lean`：FIFO 容量算术模型，证明
   `used + free = capacity`（`used <= capacity` 时）和满时空闲为 0。
 - `formal/lean/BladeFormal/Pulse.lean`：脉冲引擎的整数算术。证明 unary lane 的
   扫描只数连续清零位、扫描停在第一个置位、在 cursor 写位严格推进扫描；
   pending 缓冲严格小于 granularity，所以 `accepted - recovered <= granularity`；
   以及 wrap 擦除次数 `(pulses + capacity - 1) / capacity` 覆盖脉冲数且是最小值。
+- `formal/lean/BladeFormal/ProfileRing.lean`：profile ring 和两趟 GET 的算术。
+  证明 `nd_profile_store_read` 的环索引到物理 slot 映射在 live window 上单射，
+  `entries + sector_slots <= phys` 时 append 前的 spare sector 擦除不碰 live
+  记录；连续扫描 128 字节 slot 的填充数是 `ceil(records * 128 / 4096)`，1152 行
+  最坏 37 个 sector；value-range GET 是每 entry 两次读（count 一趟加 write
+  一趟），与 `test_profile_value_range_get_read_counts` 的 3 行 6 次读一致。
 
 边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
 实现，且 `EnergyPulse` 用 3 bit 的抽象 lane（小于一个字节），C 的 byte-end
 flush 不参与；granularity ≤ 容量时两边的 flush 规则都是 pending ≥
 granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖“设备报错后引擎
 继续运行”的路径，那条路径由 `tests/unit/test_pulse_store_crash.c` 的故障注入
-覆盖。
+覆盖。`ProfileGet` 的并发 append 缺口是实现缺口，不是模型缺口：pass 之间没有
+快照，`ConcurrentSpec` 的 TLC 反例是 header 与已发行行数不等的真实行为，修实现
+时需要同一快照或 pass 间校验；`profile_slot.c` 的 payload 内容取固定模式，
+越界只由长度和 capacity 决定，符号化 108 字节 payload 会让 CRC 公式不可解。
 
 ## 5. 当前边界
 
