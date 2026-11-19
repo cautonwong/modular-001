@@ -104,6 +104,7 @@ header 解析的边界，`formal/tla` 检查 block transfer 状态机和脉冲 j
 - 端口写法。`docs/guides/port-binding.md`。
 - 验收用例。`docs/guides/acceptance-case.md`。
 - block transfer 设计。`docs/idis-block-transfer.md`。
+- 记录检索策略与门禁。`docs/design/record-retrieval.md`。
 
 ## 角色与分工
 
