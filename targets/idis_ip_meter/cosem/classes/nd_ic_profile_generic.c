@@ -365,19 +365,20 @@ static int compare_value(const uint8_t *left, uint8_t left_length,
     return 0;
 }
 
+/* The record the predicate read is handed back so the write pass encodes the
+ * same bytes without a second store read. */
 static int row_matches_range(const nd_idis_profile_state_t *profile,
                              uint32_t index,
-                             const profile_selection_t *selection)
+                             const profile_selection_t *selection,
+                             uint8_t *record, size_t *length)
 {
-    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
-    size_t length = 0;
-    if (nd_profile_store_read(&profile->store, index, record, sizeof(record),
-                              &length) != 0) {
+    if (nd_profile_store_read(&profile->store, index, record,
+                              ND_IDIS_PROFILE_RECORD_MAX, length) != 0) {
         return -1;
     }
     uint16_t offsets[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint16_t lengths[ND_IDIS_PROFILE_MAX_CAPTURES];
-    if (record_offsets(record, length, profile->capture_count, offsets,
+    if (record_offsets(record, *length, profile->capture_count, offsets,
                        lengths) != 0) {
         return -1;
     }
@@ -411,8 +412,11 @@ static int count_rows(const nd_idis_profile_state_t *profile,
         return (int)(selection->to_entry - selection->from_entry + 1);
     }
     int count = 0;
+    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
+    size_t length = 0;
     for (uint32_t index = 0; index < entries; index++) {
-        int match = row_matches_range(profile, index, selection);
+        int match = row_matches_range(profile, index, selection, record,
+                                      &length);
         if (match < 0) {
             return -1;
         }
@@ -557,18 +561,18 @@ static int write_rows(nd_axdr_writer_t *out,
                 || index + 1 > selection->to_entry)) {
             continue;
         }
+        size_t length = 0;
         if (selection->kind == 1) {
-            int match = row_matches_range(profile, index, selection);
+            int match = row_matches_range(profile, index, selection, record,
+                                          &length);
             if (match < 0) {
                 return -1;
             }
             if (!match) {
                 continue;
             }
-        }
-        size_t length = 0;
-        if (nd_profile_store_read(&profile->store, index, record,
-                                  sizeof(record), &length) != 0) {
+        } else if (nd_profile_store_read(&profile->store, index, record,
+                                         sizeof(record), &length) != 0) {
             return -1;
         }
         if (write_row(out, profile, selection, record, length, previous,

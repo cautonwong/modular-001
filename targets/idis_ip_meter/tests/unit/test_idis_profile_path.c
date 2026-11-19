@@ -12,6 +12,35 @@
 static nd_dlms_datetime_t fake_clock_now;
 static uint32_t fake_measurement_base;
 
+typedef struct {
+    nd_store_t port;
+    nd_store_t inner;
+    unsigned int reads;
+} counting_store_t;
+
+static counting_store_t counted;
+
+static int counting_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                         size_t length)
+{
+    counting_store_t *store = ctx;
+    store->reads++;
+    return store->inner.read(store->inner.ctx, offset, buffer, length);
+}
+
+static int counting_write(void *ctx, uint32_t offset, const uint8_t *buffer,
+                          size_t length)
+{
+    counting_store_t *store = ctx;
+    return store->inner.write(store->inner.ctx, offset, buffer, length);
+}
+
+static int counting_erase(void *ctx, uint32_t offset, size_t length)
+{
+    counting_store_t *store = ctx;
+    return store->inner.erase(store->inner.ctx, offset, length);
+}
+
 void setUp(void)
 {
     fake_clock_now = (nd_dlms_datetime_t){
@@ -457,6 +486,97 @@ static void test_profile_selective_clock_range(void)
     TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
 }
 
+/* One read per entry in the count pass, one per entry in the write pass. The
+ * predicate hands its record to the encoder, so a match costs no extra read. */
+static void test_profile_value_range_get_read_counts(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 60, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    counted.inner = *nd_byte_store_port(&store);
+    counted.port = (nd_store_t){.ctx = &counted,
+                                .read = counting_read,
+                                .write = counting_write,
+                                .erase = counting_erase};
+    profile->store.store = &counted.port;
+
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    for (uint8_t index = 0; index < 3; index++) {
+        now.time.minute = index;
+        fake_clock_now = (nd_dlms_datetime_t){
+            .year = 2026, .month = 11, .day = 11, .minute = index};
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_idis_profile_capture(profile, &port, 16, &now));
+    }
+
+    uint8_t selector[128];
+    size_t selector_length = make_clock_range_selector(selector,
+                                                       sizeof(selector), 0, 0,
+                                                       0, 3);
+    nd_axdr_reader_t selector_reader;
+    nd_axdr_reader_init(&selector_reader, selector, selector_length);
+    uint8_t buffer[256];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
+                                            &ND_OBIS_BILLING_PROFILE, 2,
+                                            &selector_reader, &out));
+    TEST_ASSERT_EQUAL_UINT(6, counted.reads);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(3, buffer[1]);
+
+    selector_length = make_clock_range_selector(selector, sizeof(selector), 5,
+                                                0, 6, 0);
+    nd_axdr_reader_init(&selector_reader, selector, selector_length);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
+                                            &ND_OBIS_BILLING_PROFILE, 2,
+                                            &selector_reader, &out));
+    TEST_ASSERT_EQUAL_UINT(6, counted.reads);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[1]);
+
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
+                                            &ND_OBIS_BILLING_PROFILE, 2, NULL,
+                                            &out));
+    TEST_ASSERT_EQUAL_UINT(3, counted.reads);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(3, buffer[1]);
+
+    selector_length = make_entry_selector(selector, sizeof(selector), 2, 3, 1,
+                                          2);
+    nd_axdr_reader_init(&selector_reader, selector, selector_length);
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
+                                            &ND_OBIS_BILLING_PROFILE, 2,
+                                            &selector_reader, &out));
+    TEST_ASSERT_EQUAL_UINT(2, counted.reads);
+    TEST_ASSERT_EQUAL_UINT8(0x01, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
+}
+
 static void test_profile_compresses_repeated_values(void)
 {
     static uint8_t memory[4096];
@@ -751,6 +871,7 @@ int main(void)
     RUN_TEST(test_multiple_profiles_are_independent);
     RUN_TEST(test_profile_selective_entry);
     RUN_TEST(test_profile_selective_clock_range);
+    RUN_TEST(test_profile_value_range_get_read_counts);
     RUN_TEST(test_profile_compresses_repeated_values);
     RUN_TEST(test_profile_compresses_status);
     RUN_TEST(test_profile_encodes_delta_values);
