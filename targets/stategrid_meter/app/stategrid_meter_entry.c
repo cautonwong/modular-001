@@ -522,6 +522,25 @@ static void sleep_tick(stategrid_context_t *instance)
     }
 }
 
+/* The snapshot region starts at STG_ENERGY_SNAPSHOT_OFFSET. A high water mark
+ * equal to the region start means the next block would land on it, so the
+ * guard rejects >=, not just >. */
+static int energy_region_free(stategrid_context_t *instance, uint32_t *out_used)
+{
+    uint32_t eeprom_used = 0;
+
+    if (get_device_used(instance, RES_DEV_EEPROM, &eeprom_used) != 1
+        || eeprom_used >= STG_ENERGY_SNAPSHOT_OFFSET)
+    {
+        return 0;
+    }
+    if (out_used != NULL)
+    {
+        *out_used = eeprom_used;
+    }
+    return 1;
+}
+
 int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
 {
     stategrid_context_t *ctx = instance;
@@ -712,8 +731,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         uint32_t persistent_addr = 0;
         nd_pulse_snapshot_config_t energy_config;
 
-        if (get_device_used(instance, RES_DEV_EEPROM, &eeprom_used) != 1
-            || eeprom_used > STG_ENERGY_SNAPSHOT_OFFSET
+        if (!energy_region_free(instance, &eeprom_used)
             || get_block_frist_addr(instance, RES_DEV_EEPROM,
                                     mbase_block_persistent_eprom,
                                     &persistent_addr) != 1
@@ -760,6 +778,13 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     }
     //注册一个698的MAP
     if (NULL == register_map(instance, res_map_698, (resource_map_fn)resource_map_698))
+    {
+        return -1;
+    }
+
+    /* Re-check after the last registration: a future EEPROM allocation added
+     * below this point must not silently land on the snapshot region. */
+    if (!energy_region_free(instance, NULL))
     {
         return -1;
     }
