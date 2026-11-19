@@ -78,6 +78,18 @@ ENERGY_MONTH_DEC_OFFSET = 160
 ENERGY_MONTH_OFFSET = 164
 ENERGY_USE_CHECKSUM_OFFSET = 168
 
+# EC2 backup items inside parameter_1 (mapper_698.c parameter_item_1[], each
+# item is its data followed by a 2-byte checksum). The main copy starts at
+# offset 0 and nd_set_index mirrors it into the block at 1024.
+ENERGY_EC2_ENERGY_OFFSET = 198
+ENERGY_EC2_ENERGY_SIZE = 160
+ENERGY_EC2_MONTH_OFFSET = 360
+ENERGY_EC2_MONTH_SIZE = 12
+# ec_save_success relative to persistent_section_start (meter_record.h),
+# persisted at the power-off block base.
+ENERGY_POWEROFF_FLAG = 0x5AA5
+ENERGY_POWEROFF_FLAG_OFFSET = EEPROM_PERSISTENT_BLOCK_OFFSET + 177
+
 # Record IDs from domain/events/event_id.h.
 HOUR_FREEZE_RECORD_ID = 178
 DAY_FREEZE_RECORD_ID = 179

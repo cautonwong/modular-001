@@ -239,3 +239,118 @@ def snapshot_torn_region_is_a_fault(ctx):
         storage.ENERGY_RECORD_OFFSET + storage.ENERGY_RECORD_SIZE
     ] == legacy, "the stale legacy record must not be treated as the base"
     assert storage.latest_energy_snapshot(run.eeprom) is None
+
+
+def _set_poweroff_flag(image: bytearray, flag: int) -> None:
+    image[
+        storage.ENERGY_POWEROFF_FLAG_OFFSET:
+        storage.ENERGY_POWEROFF_FLAG_OFFSET + 2
+    ] = flag.to_bytes(2, "little")
+
+
+def _write_ec2(image: bytearray, record: bytes) -> None:
+    """Write the two parameter_item_1 EC2 items with their item checksums."""
+    energy = record[:storage.ENERGY_EC2_ENERGY_SIZE]
+    month = record[
+        storage.ENERGY_EC2_ENERGY_SIZE:
+        storage.ENERGY_EC2_ENERGY_SIZE + storage.ENERGY_EC2_MONTH_SIZE
+    ]
+    image[
+        storage.ENERGY_EC2_ENERGY_OFFSET:
+        storage.ENERGY_EC2_ENERGY_OFFSET + len(energy)
+    ] = energy
+    offset = storage.ENERGY_EC2_ENERGY_OFFSET + len(energy)
+    image[offset:offset + 2] = storage.checksum16(energy).to_bytes(2, "big")
+    image[
+        storage.ENERGY_EC2_MONTH_OFFSET:
+        storage.ENERGY_EC2_MONTH_OFFSET + len(month)
+    ] = month
+    offset = storage.ENERGY_EC2_MONTH_OFFSET + len(month)
+    image[offset:offset + 2] = storage.checksum16(month).to_bytes(2, "big")
+
+
+def _all_values(run) -> list[int]:
+    return [
+        protocol.parse_get_response(protocol.parse_frame(frame).apdu)
+        .values()[0]
+        .value
+        for frame in protocol.iter_698_frames(run.uart_tx)
+        if protocol.parse_frame(frame).apdu[0] == 0x85
+    ]
+
+
+@case(
+    "ACC-STO-010",
+    "on first boot with an empty snapshot and the 0x5AA5 power-off flag "
+    "clear, the EC2 backup is adopted instead of the older power-off record",
+    ("storage", "energy", "adoption"),
+)
+def snapshot_adopts_the_newest_legacy_source(ctx):
+    image = bytearray(_image())
+    poweroff = _sealed_record(1)
+    image[
+        storage.ENERGY_RECORD_OFFSET:
+        storage.ENERGY_RECORD_OFFSET + len(poweroff)
+    ] = poweroff
+    _write_ec2(image, _sealed_record(5))
+    _set_poweroff_flag(image, 0)
+
+    run = ctx.run(
+        cycles=4,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 2 uart 0 {_get(1, ENERGY_OAD).hex()}\n"
+        ),
+        seed_eeprom=bytes(image),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert _get_value(run) == 500, (
+        "the EC2 backup is newer than the 0x450D record once the power-off "
+        "flag was consumed"
+    )
+
+
+@case(
+    "ACC-STO-011",
+    "the billing-day monthly clear clears the book: the next pulse starts "
+    "the month at zero and a reboot restores zero",
+    ("storage", "energy", "month", "clear"),
+)
+def monthly_clear_survives_the_next_second_and_reboot(ctx):
+    month_oad = 0x20310200
+    image = bytearray(_image())
+    # Billing day 1 at 00:00 with an old last-bill time, so the month
+    # boundary is due; the parameter item checksums ride along.
+    image = bytearray(
+        parameters.set_parameters(
+            bytes(image), {"balance_time": bytes((1, 0, 0x63, 0x63, 0x63, 0x63))}
+        )
+    )
+    image[5965:5971] = bytes((0, 0, 0, 1, 1, 20))  # 2020-01-01 00:00:00
+    image[5971:5973] = storage.checksum16(bytes(image[5965:5971])).to_bytes(2, "big")
+
+    lines = [
+        f"at 1 meter const {METER_CONST} cal 128",
+        "at 1 time '2021-04-30 23:50:00'",
+    ]
+    lines.extend(f"at {cycle} pulse {PULSES_PER_STEP}" for cycle in range(3, 33))
+    lines.append(f"at 35 uart 0 {_get(1, month_oad).hex()}")
+    lines.append(f"at 605 pulse {PULSES_PER_STEP}")
+    lines.append(f"at 610 uart 0 {_get(2, month_oad).hex()}")
+
+    run = ctx.run(cycles=615, scenario="\n".join(lines) + "\n",
+                  seed_eeprom=bytes(image))
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    values = _all_values(run)
+    assert values == [30, 1], values
+
+    restart = ctx.run(
+        cycles=6,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 3 uart 0 {_get(1, month_oad).hex()}\n"
+        ),
+        seed_eeprom=run.eeprom,
+    )
+    assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
+    assert _get_value(restart) == 0, "the clear must be the restored month"

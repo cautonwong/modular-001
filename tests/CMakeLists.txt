@@ -194,6 +194,10 @@ foreach(src ${TEST_SOURCES})
         # firmware sim disables alignment checks for the same reason.
         target_compile_options(${name} PRIVATE -fno-sanitize=alignment)
     endif()
+    if(name MATCHES "^test_metering_energy_")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/stategrid_meter/app/metering_energy_adapter.c)
+    endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
 

@@ -1,6 +1,8 @@
 /* Purpose: the consumer side of the dual-slot snapshot. On an empty store the
- * legacy 172-byte record is adopted exactly once and committed; a torn store
- * is a storage fault, never an invitation to re-adopt stale legacy bytes. */
+ * legacy sources are adopted exactly once and committed, mirroring the old
+ * boot recovery: EC1 (the power-off record) only while the 0x5AA5 flag is set,
+ * otherwise the EC2 backup. A torn store is a storage fault, never an
+ * invitation to re-adopt stale legacy bytes. */
 #include "unity.h"
 
 #include <string.h>
@@ -15,9 +17,15 @@
 #include "targets/stategrid_meter/persistence/legacy_energy_store.h"
 
 #define SNAPSHOT_MEMORY 512u
-#define LEGACY_MEMORY 256u
+#define LEGACY_MEMORY 512u
 #define LEGACY_BLOCK_OFFSET 0x20u
 #define LEGACY_OFFSET (LEGACY_BLOCK_OFFSET + ND_LEGACY_ENERGY_OFFSET_IN_BLOCK)
+#define FLAG_OFFSET 0x100u
+#define EC2_ENERGY_INDEX 2000u
+#define EC2_MONTH_INDEX 2001u
+#define EC2_ENERGY_BYTES 160u
+#define EC2_MONTH_BYTES 12u
+#define POWEROFF_FLAG 0x5AA5u
 #define RECORD_BYTES                                                         \
     ND_PULSE_SNAPSHOT_RECORD_BYTES(sizeof(legacy_energy_record_t))
 #define RECORD_GENERATION_OFFSET 8u /* magic 4, version 2, bytes 2 */
@@ -26,12 +34,16 @@
 
 static uint8_t snapshot_memory[SNAPSHOT_MEMORY];
 static uint8_t legacy_memory[LEGACY_MEMORY];
+static uint8_t ec2_energy[EC2_ENERGY_BYTES];
+static uint8_t ec2_month[EC2_MONTH_BYTES];
 static uint8_t arena_memory[1024];
 static nd_block_ram_t snapshot_block;
 static nd_byte_store_t legacy_store;
+static nd_store_t ec2_store;
 static nd_pulse_snapshot_storage_t snapshot;
 static nd_arena_t arena;
 static metering_config_t config;
+static legacy_energy_sources_t sources;
 
 static metering_state_t *new_state(void)
 {
@@ -61,21 +73,61 @@ static uint32_t generation_of(uint32_t slot)
                     + RECORD_GENERATION_OFFSET);
 }
 
-static void seed_legacy(uint32_t steps)
+static void seal_steps(uint32_t steps, legacy_energy_record_t *record)
 {
     metering_state_t *source = new_state();
-    legacy_energy_record_t record;
     nd_metering_snapshot_t book;
 
     TEST_ASSERT_NOT_NULL(source);
     add_steps(source, steps);
     metering_export(source, &book);
-    memset(&record, 0, sizeof(record));
-    legacy_energy_encode(&book, &record);
-    legacy_energy_seal(&record);
+    memset(record, 0, sizeof(*record));
+    legacy_energy_encode(&book, record);
+    legacy_energy_seal(record);
+    metering_destroy(source, nd_arena_allocator(&arena));
+}
+
+static void seed_legacy(uint32_t steps)
+{
+    legacy_energy_record_t record;
+
+    seal_steps(steps, &record);
     TEST_ASSERT_EQUAL_INT(
         0, nd_store_write(nd_byte_store_port(&legacy_store), LEGACY_OFFSET,
                           (const uint8_t *)&record, sizeof(record)));
+}
+
+static void seed_ec2(uint32_t steps)
+{
+    legacy_energy_record_t record;
+
+    seal_steps(steps, &record);
+    memcpy(ec2_energy, &record, EC2_ENERGY_BYTES);
+    memcpy(ec2_month, (const uint8_t *)&record + EC2_ENERGY_BYTES,
+           EC2_MONTH_BYTES);
+}
+
+static void set_poweroff_flag(uint16_t flag)
+{
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_store_write(nd_byte_store_port(&legacy_store),
+                                         FLAG_OFFSET, (const uint8_t *)&flag,
+                                         sizeof(flag)));
+}
+
+/* The parameter manager serves each EC2 item by its resource index. */
+static int ec2_read(void *ctx, uint32_t index, uint8_t *buffer, size_t length)
+{
+    (void)ctx;
+    if (index == EC2_ENERGY_INDEX && length == EC2_ENERGY_BYTES) {
+        memcpy(buffer, ec2_energy, EC2_ENERGY_BYTES);
+        return 0;
+    }
+    if (index == EC2_MONTH_INDEX && length == EC2_MONTH_BYTES) {
+        memcpy(buffer, ec2_month, EC2_MONTH_BYTES);
+        return 0;
+    }
+    return -1;
 }
 
 static int commit(metering_state_t *state)
@@ -85,9 +137,8 @@ static int commit(metering_state_t *state)
 
 static int restore(metering_state_t *state)
 {
-    return legacy_energy_restore(nd_pulse_snapshot_port(&snapshot),
-                                 nd_byte_store_port(&legacy_store),
-                                 LEGACY_OFFSET, state);
+    return legacy_energy_restore(nd_pulse_snapshot_port(&snapshot), &sources,
+                                 state);
 }
 
 static void reboot(void)
@@ -116,15 +167,21 @@ void setUp(void)
 {
     memset(snapshot_memory, 0xFF, sizeof(snapshot_memory));
     memset(legacy_memory, 0xFF, sizeof(legacy_memory));
+    memset(ec2_energy, 0xFF, sizeof(ec2_energy));
+    memset(ec2_month, 0xFF, sizeof(ec2_month));
     nd_block_ram_init(&snapshot_block, snapshot_memory, sizeof(snapshot_memory));
     nd_byte_store_init(&legacy_store, legacy_memory, sizeof(legacy_memory));
-    nd_pulse_snapshot_config_t snapshot_config = {
-        .block = nd_block_ram_port(&snapshot_block),
-        .offset = 0,
-        .blob_bytes = sizeof(legacy_energy_record_t),
-    };
-    TEST_ASSERT_EQUAL_INT(0,
-                          nd_pulse_snapshot_init(&snapshot, &snapshot_config));
+    ec2_store.ctx = NULL;
+    ec2_store.read = ec2_read;
+    ec2_store.write = NULL;
+    ec2_store.erase = NULL;
+    sources.eeprom = nd_byte_store_port(&legacy_store);
+    sources.poweroff_offset = LEGACY_OFFSET;
+    sources.flag_offset = FLAG_OFFSET;
+    sources.backup = &ec2_store;
+    sources.backup_energy = EC2_ENERGY_INDEX;
+    sources.backup_month = EC2_MONTH_INDEX;
+    reboot();
     nd_arena_init(&arena, arena_memory, sizeof(arena_memory));
     config.meter_const = METER_CONST;
     config.cal_word = ND_CAL_ADD_POS;
@@ -133,26 +190,52 @@ void setUp(void)
 
 void tearDown(void) {}
 
-static void test_empty_store_adopts_the_legacy_record_once(void)
+static void test_poweroff_flag_set_adopts_the_ec1_record(void)
+{
+    metering_state_t *state = new_state();
+
+    seed_legacy(7u);
+    seed_ec2(2u);
+    set_poweroff_flag(POWEROFF_FLAG);
+    TEST_ASSERT_EQUAL_INT(0, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(7u, forward_steps(state));
+}
+
+static void test_empty_store_prefers_the_ec2_backup(void)
 {
     metering_state_t *state = new_state();
     legacy_energy_record_t record;
 
     seed_legacy(1u);
+    seed_ec2(5u);
+    set_poweroff_flag(0u);
     TEST_ASSERT_EQUAL_INT(0, restore(state));
-    TEST_ASSERT_EQUAL_UINT32(1u, forward_steps(state));
+    TEST_ASSERT_EQUAL_UINT32(5u, forward_steps(state));
     TEST_ASSERT_EQUAL_INT(0, read_record(&record));
     TEST_ASSERT_TRUE(legacy_energy_valid(&record));
-    TEST_ASSERT_EQUAL_UINT32(1u, record.active_p[1]);
+    TEST_ASSERT_EQUAL_UINT32(5u, record.active_p[1]);
     /* Generation 1 lands in slot 1, the alternate of generation & 1. */
     TEST_ASSERT_EQUAL_UINT32(1u, generation_of(1u));
 }
 
-static void test_blank_legacy_record_starts_at_zero(void)
+static void test_torn_ec1_falls_back_to_the_ec2_backup(void)
+{
+    metering_state_t *state = new_state();
+
+    seed_legacy(1u);
+    legacy_memory[LEGACY_OFFSET + 8u] ^= 0x5Au;
+    seed_ec2(5u);
+    set_poweroff_flag(POWEROFF_FLAG);
+    TEST_ASSERT_EQUAL_INT(0, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(5u, forward_steps(state));
+}
+
+static void test_blank_sources_start_at_zero(void)
 {
     metering_state_t *state = new_state();
     legacy_energy_record_t record;
 
+    set_poweroff_flag(0u);
     TEST_ASSERT_EQUAL_INT(0, restore(state));
     TEST_ASSERT_EQUAL_UINT32(0u, forward_steps(state));
     TEST_ASSERT_EQUAL_INT(0, read_record(&record));
@@ -166,6 +249,7 @@ static void test_torn_store_is_a_fault_and_does_not_adopt_legacy(void)
     metering_state_t *torn = new_state();
 
     seed_legacy(9u);
+    seed_ec2(9u);
     add_steps(state, 1u);
     TEST_ASSERT_EQUAL_INT(0, commit(state)); /* generation 1, slot 1 */
     add_steps(state, 1u);
@@ -223,8 +307,10 @@ static void test_torn_newest_falls_back_to_the_previous_commit(void)
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_empty_store_adopts_the_legacy_record_once);
-    RUN_TEST(test_blank_legacy_record_starts_at_zero);
+    RUN_TEST(test_poweroff_flag_set_adopts_the_ec1_record);
+    RUN_TEST(test_empty_store_prefers_the_ec2_backup);
+    RUN_TEST(test_torn_ec1_falls_back_to_the_ec2_backup);
+    RUN_TEST(test_blank_sources_start_at_zero);
     RUN_TEST(test_torn_store_is_a_fault_and_does_not_adopt_legacy);
     RUN_TEST(test_commit_round_trips_and_advances_the_generation);
     RUN_TEST(test_torn_newest_falls_back_to_the_previous_commit);
