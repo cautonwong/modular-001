@@ -58,18 +58,6 @@ static void replay_pulses(void *ctx, uint8_t lane, uint32_t count)
 }
 #endif
 
-static int book_matches_base(const nd_energy_set_t *set,
-                             nd_pulse_store_t *store)
-{
-    nd_energy_set_t base;
-    size_t length = 0;
-
-    return nd_pulse_store_base(store, (uint8_t *)&base, sizeof(base), &length)
-               == ND_PULSE_OK
-           && length == sizeof(base)
-           && memcmp(set, &base, sizeof(base)) == 0;
-}
-
 static int book_matches_legacy(const nd_energy_set_t *set, nd_store_t *legacy,
                                uint32_t legacy_offset)
 {
@@ -96,11 +84,30 @@ int nd_idis_energy_save(const nd_energy_set_t *set, nd_pulse_store_t *store,
                    ? 0
                    : nd_idis_energy_save_legacy(set, legacy, legacy_offset);
     }
-    /* A commit erases the whole journal, so skip it when the book equals the
-     * committed base. FULL, a register clear and a power-off with uncommitted
-     * pulses all change the book, so those still commit. */
-    if (book_matches_base(set, store)) {
-        return 0;
+    /* Each accepted pulse is recorded in the journal (at granularity N up to
+     * N-1 bits may still be in RAM), so a periodic save must not erase it.
+     * Commit only when the journal cannot hold the book; that is
+     * nd_idis_energy_commit. */
+    return 0;
+#endif
+}
+
+int nd_idis_energy_commit(const nd_energy_set_t *set, nd_pulse_store_t *store,
+                          nd_store_t *legacy, uint32_t legacy_offset)
+{
+    if (set == NULL) {
+        return -1;
+    }
+#ifdef ND_IDIS_ENERGY_LEGACY_ONLY
+    (void)store;
+    return book_matches_legacy(set, legacy, legacy_offset)
+               ? 0
+               : nd_idis_energy_save_legacy(set, legacy, legacy_offset);
+#else
+    if (store == NULL) {
+        return book_matches_legacy(set, legacy, legacy_offset)
+                   ? 0
+                   : nd_idis_energy_save_legacy(set, legacy, legacy_offset);
     }
     return nd_pulse_store_commit(store, (const uint8_t *)set, sizeof(*set))
                    == ND_PULSE_OK
@@ -199,7 +206,7 @@ int nd_idis_energy_pulse(nd_energy_set_t *set, nd_pulse_store_t *store,
         nd_pulse_status_t status = nd_pulse_store_append(store, lane);
 
         if (status == ND_PULSE_FULL
-            && nd_idis_energy_save(set, store, NULL, 0) == 0) {
+            && nd_idis_energy_commit(set, store, NULL, 0) == 0) {
             status = nd_pulse_store_append(store, lane);
         }
         durable = status == ND_PULSE_OK;

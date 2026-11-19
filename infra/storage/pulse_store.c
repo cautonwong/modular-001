@@ -696,13 +696,14 @@ static nd_pulse_status_t journal_commit(void *ctx, const uint8_t *blob,
         return ND_PULSE_ERROR;
     }
     valid = read_base_record(journal, slot, &check_generation, &blank);
-    if (valid == 0 || (valid > 0 && check_generation != next)) {
+    if (valid > 0 && check_generation != next) {
         return ND_PULSE_ERROR;
     }
-    /* write_base reported success, so a failed verify read cannot roll the
-     * committed epoch back: the disk slot holds generation next. Advance the
-     * in-RAM generation now so no append is counted against the old base and
-     * the next one rebuilds the journal at next. */
+    /* write_base reported success, so a verify read that fails or rejects the
+     * CRC cannot roll the committed epoch back: the disk slot may hold
+     * generation next. Advance the in-RAM generation now so no append is
+     * counted against the old base and the next one rebuilds the journal at
+     * next. */
     journal->generation = next;
     journal->has_base = 1;
     journal->cursor[0] = 0;
@@ -714,7 +715,7 @@ static nd_pulse_status_t journal_commit(void *ctx, const uint8_t *blob,
     journal->marker_count = 0;
     journal->tariff = 0;
     journal->marker_pending = 0;
-    if (valid < 0) {
+    if (valid <= 0) {
         journal->state = ND_JOURNAL_INVALID;
         return ND_PULSE_ERROR;
     }

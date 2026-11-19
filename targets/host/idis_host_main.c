@@ -1167,9 +1167,9 @@ int main(int argc, char **argv)
         || nd_ic_extended_save(objects.max_demand,
                                nd_file_store_port(&eeprom),
                                EEPROM_MAX_DEMAND) != 0
-        || nd_idis_energy_save(&objects.energy, energy_pulses,
-                               nd_file_store_port(&eeprom),
-                               EEPROM_ENERGY) != 0
+        || nd_idis_energy_commit(&objects.energy, energy_pulses,
+                                 nd_file_store_port(&eeprom),
+                                 EEPROM_ENERGY) != 0
         || nd_idis_clock_save(&objects.clock, nd_file_store_port(&eeprom),
                               EEPROM_CLOCK) != 0
         || nd_idis_pq_save(&objects.pq, nd_file_store_port(&eeprom),

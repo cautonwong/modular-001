@@ -347,7 +347,7 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | 14 | journal 读错误 | 扫描截断 | INVALID/FAULT，不 replay | 未读部分（故障） |
 | 15 | granularity N 崩溃 | 最多 N-1 个已接受 bit 只在 RAM | 扫描已写 bit | N-1 |
 | 16 | snapshot 整记录撕裂 | magic 或 CRC 失败 | 整条记录丢失 | 上一个 commit 间隔 |
-| 17 | base program 成功但回读失败（运行期，不掉电） | 新 base gen+1，journal header 仍是旧 generation | generation 前移，journal 标 INVALID，`ERROR`；下次 append 按新 generation 重建 | 0（按 program 成功即持久） |
+| 17 | base program 成功但回读失败或 CRC 不符（运行期，不掉电） | 新 base gen+1，journal header 仍是旧 generation | generation 前移，journal 标 INVALID，`ERROR`；下次 append 按新 generation 重建 | 0（按 program 成功即持久） |
 | 18 | marker program 报错，未写入（运行期） | 该 slot 仍为 0xFF | 不消耗 slot，`marker_pending`，`ERROR`；重试写同一 slot | 0（该脉冲未被接受，调用者账面并 commit） |
 | 19 | marker 已落盘但回读失败（运行期） | slot 可能是新 marker | 不消耗 slot，阻塞后续 append；重试同一 slot 校验成功后才继续 | 0（失败后无旧费率脉冲落在 marker 之后） |
 
@@ -355,10 +355,14 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 是 program 返回成功即视为持久，与 `block_ops` 的契约一致；若介质会谎报
 program 成功，任何软件都无法在不成功回读的情况下区分。
 
-对照当前实现：IDIS 裸机与 FreeRTOS 都绑 journal。300 s 定时器和掉电保存只在
-book 与上次成功 commit 的 base 不同时才 commit（有新脉冲、FULL，或 append
-ERROR 后的重试）；寄存器清零在 COSEM action 内同步 commit；没有变化的保存
-不碰 flash。host 每次运行结束保存一次，窗口是本次运行的脉冲。
+对照当前实现：IDIS 裸机与 FreeRTOS 都绑 journal。journal 是脉冲的持久化机制，
+append 成功即写入 journal（granularity 8 时最多 7 个 bit 仍在该字节的 RAM
+pending），所以 300 s 保存（`nd_idis_energy_save`）不写 base、也不比较 book。
+`nd_idis_energy_commit` 只在 journal 装不下 book 时调用：FULL、append ERROR
+后的重试、寄存器清零/设总，以及掉电时仍有未提交 append（组合根用
+`energy_appends_pending` 记录）。host 每次运行结束 commit 一次。300 s 保存
+不再是 commit 边界；掉电丢失窗口仍只由 granularity 决定（最多 N-1 个已接受
+脉冲），与两次 commit 间隔的时间无关。
 
 ## 7. 磨损模型
 
@@ -374,7 +378,7 @@ ERROR 后的重试）；寄存器清零在 COSEM action 内同步 commit；没�
 | 每次 commit 的 sector erase | 4 个扇区各 1 次 | 设计 |
 | flash endurance | 100,000 erase cycles | 数据手册典型值，待确认 |
 | EEPROM endurance | 100k / 1M / 4M byte writes | 数据手册变体，待确认 |
-| IDIS commit 触发 | 仅当 book 与 base 不同；300 s 检查本身不写 | `nd_idis_energy_save` |
+| IDIS commit 触发 | 仅当 journal 装不下 book：FULL、append 错误重试、寄存器清零/设总、掉电且有 append；300 s 保存不写 | `nd_idis_energy_commit` |
 | 修复前 IDIS 定时 commit | 288 次/day | `EEPROM_PERIOD = 300` |
 
 最坏情况全部脉冲落在同一个方向（两个方向平摊时 wrap 数减半）：
@@ -389,23 +393,26 @@ ERROR 后的重试）；寄存器清零在 COSEM action 内同步 commit；没�
 | base 寿命 @1M | 723 年 | 176 年 |
 | 修复前 IDIS 定时 commit @100k | 0.95 年 | 0.95 年 |
 | 修复后 IDIS，无脉冲 | 0 次 erase/day | 0 次 erase/day |
+| 修复后 IDIS，持续脉冲 | 7.58 次 erase/day | 31.06 次 erase/day |
 | snapshot @200 脉冲保存 @100k | 0.11 年 | 0.028 年 |
 
 - journal 的磨损由 erase 主导，不由 1 byte program 主导；每个脉冲一次
   program，每 63,360 个脉冲一次四扇区 erase。
-- commit 由 book 变化驱动：`nd_idis_energy_save` 先读回上次 commit 的 base，
-  与当前 book 逐字节比较，相同就返回 0 且不调用 `nd_pulse_store_commit`。
-  脉冲、寄存器清零/设总、FULL 和掉电时的未提交变化都会改变 book，所以都会在
-  下一个安全点 commit；掉电保存同样只 commit 有变化的状态。
+- commit 由 journal 容量驱动，不由 book 差异或定时器驱动：
+  `nd_idis_energy_save` 不 commit；`nd_idis_energy_commit` 在 FULL、append
+  错误重试、寄存器清零/设总和掉电有未提交 append 时调用。持续脉冲下
+  erase/day 等于 wrap/day，300 s 检查本身不写 flash。
 - base 的 EEPROM 磨损从"每 300 s 整记录重写"降到"每次 wrap 一次交替 slot"。
 - 若 MX25 的 endurance 按 byte program 计，granularity 8 把最坏 program 次数
   除以 8；崩溃边界升到 7 个脉冲。
 
 实测磨损（`targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c`，16 KiB
-journal、4 x 4 KiB sector、granularity 1、计数 block）：288 次无脉冲的 300 s
-保存 = 0 次 erase、0 次 program；追加 1 个脉冲后的第一次保存 = 1 次 erase
-（16,384 B，即 4 个 sector erase），紧接着的第二次保存仍是 1 次；寄存器清零后
-的下一次保存再 commit 一次。修复前同一用例在 288 次保存后测到 288 次 erase。
+journal、4 x 4 KiB sector、granularity 1、计数 block）：288 个 300 s 窗口各追加
+1 个脉冲并保存 = 0 次 erase，重启后 288 个脉冲全部从 journal 恢复。追加到
+63,360（每方向容量）后的第 63,361 个脉冲触发 FULL，恰好 1 次 commit = 1 次
+erase（16,384 B，即 4 个 sector erase）。仅追加 2 个脉冲后的掉电 commit = 1
+次 erase；寄存器清零即使 book 已等于 base 也 commit 1 次，journal 清空后
+replay 不复活旧电量。修复前同一 288 窗口用例测到 288 次 erase。
 
 实测（本机 Zephyr `arm-none-eabi-gcc 14.3.0`，Cortex-M0，`-Os`）：
 `pulse_store.c` text 2,534 B，`pulse_snapshot.c` 434 B，
@@ -543,7 +550,7 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
 | `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂返回故障且不采纳旧值、commit 往返并递增 generation、最新撕裂回退 | 消费者侧 adoption、torn 故障、generation 排序 |
 | `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,clear_fault,month_clear}.c` | 首次恢复读失败后重试且不提交零 book；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值 | 适配器的恢复/持久化契约 |
-| `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 次无脉冲的 300 s 保存 0 次 erase；1 个脉冲 commit 一次后继续保存不再 erase；清零后下一次保存再 commit | commit 由 book 变化驱动；无变化不 erase |
+| `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 个 300 s 窗口各 1 个脉冲并保存 = 0 次 erase，重启恢复全部；journal wrap 时恰好 1 次 commit（4 sector erase）；掉电有 append 才 commit；清零即使 book 等于 base 也 commit | journal 是持久化机制；periodic save 不写，commit 只由容量和非脉冲变更驱动 |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
 | `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
 | `targets/idis_ip_meter/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
@@ -630,10 +637,11 @@ replay 计数、写入次数、重启后的恢复值。
 
 验证证据（磨损、启动与脉冲速率修复）：
 
-- `test_idis_energy_commit`（3 个 Unity case）：288 次无脉冲的 300 s 保存
-  = 0 次 erase、0 次 program；修复前同一用例测到 288 次 erase。追加 1 个
-  脉冲后的第一次保存 = 1 次 erase（16,384 B，4 个 sector），第二次保存仍
-  是 1 次；寄存器清零后的下一次保存再 commit 一次。
+- `test_idis_energy_commit`（5 个 Unity case）：288 个 300 s 窗口各追加 1 个
+  脉冲并保存 = 0 次 erase、重启后 288 个脉冲全部恢复；第 63,361 个脉冲在
+  FULL 时 commit 1 次（16,384 B，4 个 sector）；掉电有 append 时 commit 1
+  次；寄存器清零即使 book 已等于 base 也 commit 1 次。修复前同一 288 窗口
+  用例测到 288 次 erase。
 - `test_idis_energy_pulse_rate`（3 个 case）：`INT32_MAX`/`INT32_MIN` 被拒绝
   且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位正确。
 - `test_idis_register`（12 个 case，新增 1 个）：能量寄存器清零调用

@@ -20,8 +20,17 @@
 
 int nd_idis_energy_load(nd_energy_set_t *set, nd_pulse_store_t *store,
                         nd_store_t *legacy, uint32_t legacy_offset);
+
+/* Periodic save. An accepted pulse is recorded in the journal, so the journal
+ * path writes nothing; the legacy path still writes when the record differs. */
 int nd_idis_energy_save(const nd_energy_set_t *set, nd_pulse_store_t *store,
                         nd_store_t *legacy, uint32_t legacy_offset);
+
+/* Fold the book into a new base and reset the journal. Called when the journal
+ * cannot hold the book, not on a timer: FULL, an append-error retry, a
+ * register clear/set-total, and power-off with appends since the last commit. */
+int nd_idis_energy_commit(const nd_energy_set_t *set, nd_pulse_store_t *store,
+                          nd_store_t *legacy, uint32_t legacy_offset);
 
 /* Snapshot upgrade only: when base() is EMPTY or ERROR, read the un-CRC'd
  * legacy record once and commit it as the new base. Returns 0 when a record

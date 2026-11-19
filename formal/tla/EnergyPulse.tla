@@ -263,11 +263,11 @@ CommitBase ==
                            run_accepted, highest>>
        )
 
-\* The base programs all returned success but the verify read failed. The
-\* disk slot holds generation next, so the engine must advance the committed
-\* epoch exactly as after a verified write; the stale journal is invalidated
-\* and the next append rebuilds it at next. RAM must never disagree with the
-\* disk about the generation.
+\* The base programs all returned success but the verify read failed or
+\* rejected the CRC. The disk slot holds generation next, so the engine must
+\* advance the committed epoch exactly as after a verified write; the stale
+\* journal is invalidated and the next append rebuilds it at next. RAM must
+\* never disagree with the disk about the generation.
 CommitVerifyFailed ==
     /\ phase # "DETACHED"
     /\ gen < MaxGen

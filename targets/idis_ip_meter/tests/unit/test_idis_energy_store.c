@@ -71,7 +71,7 @@ static void test_base_round_trip(void)
     TEST_ASSERT_NOT_NULL(store);
     nd_energy_set_t set;
     seed_set(&set);
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_save(
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_commit(
                                  &set, store, nd_byte_store_port(&legacy), 0));
 
     nd_energy_set_t restored;

@@ -30,6 +30,9 @@ typedef struct {
     uint32_t read_fail_offset;
     uint32_t read_fail_bytes;
     uint32_t read_failures;
+    uint32_t corrupt_read_offset;
+    uint32_t corrupt_read_bytes;
+    uint32_t corrupt_reads;
     uint32_t program_fail_offset;
     uint32_t program_fail_bytes;
     uint32_t program_failures;
@@ -56,6 +59,15 @@ static int fault_read(void *ctx, uint32_t offset, uint8_t *buffer,
         return -1;
     }
     memcpy(buffer, fault->data + offset, length);
+    /* Flip one read-back byte: the media holds the correct data, the read
+     * path hands the engine a CRC-bad record. */
+    if (fault->corrupt_reads != 0u
+        && offset >= fault->corrupt_read_offset
+        && offset + (uint32_t)length
+               <= fault->corrupt_read_offset + fault->corrupt_read_bytes) {
+        fault->corrupt_reads--;
+        buffer[0] ^= 0xFFu;
+    }
     return 0;
 }
 
@@ -130,6 +142,14 @@ static void reboot(void)
     nd_pulse_store_config_t config = config_over();
 
     TEST_ASSERT_EQUAL_INT(0, nd_pulse_store_init(&storage, &config));
+}
+
+static uint32_t base_generation(void)
+{
+    const uint8_t *header = memory + BASE_ZERO + 8u; /* after magic/version/bytes */
+
+    return (uint32_t)header[0] | ((uint32_t)header[1] << 8)
+         | ((uint32_t)header[2] << 16) | ((uint32_t)header[3] << 24);
 }
 
 static nd_pulse_store_t *port(void)
@@ -297,6 +317,39 @@ static void test_commit_verify_read_failure_keeps_the_epoch(void)
                                               1));
 }
 
+static void test_commit_verify_crc_failure_keeps_the_epoch(void)
+{
+    nd_energy_set_t set;
+    nd_energy_set_t recovered;
+
+    seal(&set); /* generation 1 in slot 1 */
+    for (uint32_t index = 0; index < 3u; index++) {
+        append_lane(ND_ENERGY_FORWARD, 1);
+        pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    }
+    /* Generation 2 writes slot 0. Its programs succeed, but the read-back
+     * hands the engine a corrupted blob, so the CRC check rejects the record. */
+    block.corrupt_read_offset = BASE_ZERO + BASE_HEADER_BYTES;
+    block.corrupt_read_bytes = sizeof(set);
+    block.corrupt_reads = 1u;
+    TEST_ASSERT_EQUAL_INT(ND_PULSE_ERROR,
+                          nd_pulse_store_commit(port(),
+                                                (const uint8_t *)&set,
+                                                sizeof(set)));
+    block.corrupt_reads = 0u;
+    /* The write landed, so the disk slot holds generation 2 even though the
+     * engine could not verify it. */
+    TEST_ASSERT_EQUAL_UINT32(2, base_generation());
+    append_lane(ND_ENERGY_FORWARD, 1); /* accepted in the committed epoch */
+    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+
+    TEST_ASSERT_EQUAL_INT(0, recover(&recovered));
+    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(&recovered));
+    TEST_ASSERT_EQUAL_UINT32(4,
+                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                                              1));
+}
+
 static void test_marker_not_programmed_is_not_consumed(void)
 {
     nd_energy_set_t set;
@@ -367,6 +420,7 @@ int main(void)
     RUN_TEST(test_blank_base_region_is_still_empty);
     RUN_TEST(test_torn_slot_next_to_a_valid_one_is_skipped);
     RUN_TEST(test_commit_verify_read_failure_keeps_the_epoch);
+    RUN_TEST(test_commit_verify_crc_failure_keeps_the_epoch);
     RUN_TEST(test_marker_not_programmed_is_not_consumed);
     RUN_TEST(test_unverified_marker_does_not_misattribute_later_pulses);
     return UNITY_END();

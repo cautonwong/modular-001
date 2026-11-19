@@ -93,6 +93,7 @@ typedef struct {
      * that same unit. Keep the second counter separate from the timer ticks. */
     uint64_t energy_pulse_fraction;
     int energy_commit_pending;
+    int energy_appends_pending;
 } nd_idis_composition_t;
 
 static nd_idis_composition_t composition;
@@ -297,10 +298,15 @@ static int save_energy_book(void *ctx)
 {
     (void)ctx;
     mcu_clear_watchdog();
-    int result = nd_idis_energy_save(
+    /* A reset is not a pulse: fold it into a new base and reset the journal
+     * before reporting success, or replay would resurrect the cleared bills. */
+    int result = nd_idis_energy_commit(
         &objects.energy,
         nd_pulse_store_port(&composition.energy_pulse_storage),
         board_store_port(), EEPROM_ENERGY);
+    if (result == 0) {
+        composition.energy_appends_pending = 0;
+    }
     mcu_clear_watchdog();
     return result;
 }
@@ -515,6 +521,7 @@ static void accumulate_energy(void)
             nd_ic_register_activation_tariff(&objects.activation);
         nd_pulse_store_t *store =
             nd_pulse_store_port(&composition.energy_pulse_storage);
+        composition.energy_appends_pending = 1;
         for (uint32_t pulse = 0; pulse < pulses; pulse++) {
             /* Each append programs flash, and FULL commits before retrying. */
             mcu_clear_watchdog();
@@ -546,9 +553,15 @@ static void accumulate_demand(void)
 static void save_critical_state(void)
 {
     nd_store_t *eeprom = board_store_port();
-    (void)nd_idis_energy_save(&objects.energy,
-                              nd_pulse_store_port(&composition.energy_pulse_storage),
-                              eeprom, EEPROM_ENERGY);
+    /* Power-off folds the accepted pulses that only the journal holds. With
+     * none since the last commit, the base is already current. */
+    if (composition.energy_appends_pending
+        && nd_idis_energy_commit(
+               &objects.energy,
+               nd_pulse_store_port(&composition.energy_pulse_storage), eeprom,
+               EEPROM_ENERGY) == 0) {
+        composition.energy_appends_pending = 0;
+    }
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
@@ -643,10 +656,12 @@ static void on_second(uint32_t seconds)
         freertos_request_save();
     }
     if (composition.energy_commit_pending
-        && nd_idis_energy_save(&objects.energy,
-                               nd_pulse_store_port(&composition.energy_pulse_storage),
-                               board_store_port(), EEPROM_ENERGY) == 0) {
+        && nd_idis_energy_commit(
+               &objects.energy,
+               nd_pulse_store_port(&composition.energy_pulse_storage),
+               board_store_port(), EEPROM_ENERGY) == 0) {
         composition.energy_commit_pending = 0;
+        composition.energy_appends_pending = 0;
     }
 }
 
