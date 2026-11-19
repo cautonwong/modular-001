@@ -99,6 +99,24 @@ def restart_persistence(ctx):
 
 
 @case(
+    "idis.energy-journal-power-cut",
+    "pulses accepted since the last base commit survive an abrupt exit",
+    ("idis", "energy", "power-loss", "persistence"),
+)
+def energy_journal_power_cut(ctx):
+    # The host injects one pulse per second after a 4000-pulse seed; raw units
+    # are pulses * 10000 / 2000 = pulses * 5.
+    first = ctx.run(seconds=130, no_final_save=True)
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "energy_raw", "20650")
+
+    second = ctx.run(seconds=5)
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    # 4000 seed + 130 journal pulses + 5 new pulses; no loss, no double count.
+    require(second, "energy_raw", "20675")
+
+
+@case(
     "idis.tariff-switch-energy",
     "pulses before the scripted tariff switch stay on tariff 1 and later pulses land on tariff 2",
     ("idis", "tariff", "energy"),
