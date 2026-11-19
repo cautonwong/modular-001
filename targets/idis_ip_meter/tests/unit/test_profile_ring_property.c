@@ -88,18 +88,21 @@ static void check_large_contents(uint16_t capacity, uint32_t appends)
     uint16_t entries = nd_profile_store_entries(&profile);
     TEST_ASSERT_EQUAL_UINT16(expected_entries(capacity, appends), entries);
     for (uint16_t index = 0; index < entries; index++) {
-        uint8_t out = 0;
+        /* Two bytes so a 256-slot misalignment cannot alias to a pass. */
+        uint8_t out[2] = {0};
         size_t length = 0;
-        int status = nd_profile_store_read(&profile, index, &out, sizeof(out),
+        int status = nd_profile_store_read(&profile, index, out, sizeof(out),
                                            &length);
-        uint8_t expected = (uint8_t)(appends - entries + index);
-        if (status != 0 || out != expected) {
+        uint16_t expected = (uint16_t)(appends - entries + index);
+        uint16_t actual = (uint16_t)(out[0] | ((uint16_t)out[1] << 8));
+        if (status != 0 || length != sizeof(out) || actual != expected) {
             char message[160];
             snprintf(message, sizeof(message),
                      "index %u: expected %u, got %u; read status %d, "
-                     "erase_count %d, appends %u",
-                     (unsigned)index, (unsigned)expected, (unsigned)out,
-                     status, erase_count, (unsigned)appends);
+                     "length %u, erase_count %d, appends %u",
+                     (unsigned)index, (unsigned)expected, (unsigned)actual,
+                     status, (unsigned)length, erase_count,
+                     (unsigned)appends);
             TEST_FAIL_MESSAGE(message);
         }
     }
@@ -162,9 +165,11 @@ static void test_large_profile_thousand_appends(void)
     for (uint32_t count = 1; count <= APPENDS; count++) {
         live_head = profile.head;
         live_entries = profile.entries;
-        uint8_t value = (uint8_t)(count - 1u);
+        uint16_t number = (uint16_t)(count - 1u);
+        uint8_t value[2] = {(uint8_t)number, (uint8_t)(number >> 8)};
         TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
-                                                         &value, 1));
+                                                         value,
+                                                         sizeof(value)));
         TEST_ASSERT_EQUAL_INT(0, erase_violations);
         if (count % SECTOR_SLOTS == 0u) {
             check_large_contents(CAPACITY, count);
