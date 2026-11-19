@@ -17,9 +17,6 @@ from pathlib import Path
 BUDGET_SOURCE = Path("tools/check_idis_firmware.py")
 BUDGET = re.compile(r"^ROM_BYTES = (\d+) \* (\d+)$", re.MULTILINE)
 
-# Not present in every snapshot; checked only when the file exists.
-OPTIONAL = {Path("docs/idis/roadmap-next.md")}
-
 STALE = ("102 KiB", "102K")
 
 
@@ -33,7 +30,6 @@ def markers(k: int) -> dict[Path, tuple[str, ...]]:
                             f"ROM 必须小于 {k} KiB"),
         Path(".opencodereview/rule.json"): (f"IDIS {k} KiB",),
         Path("docs/guides/product-platform-extension.md"): (f"{k} KiB",),
-        Path("docs/idis/roadmap-next.md"): (f"{k} KiB",),
     }
 
 
@@ -51,8 +47,7 @@ def run(root: Path, quiet: bool = False) -> int:
     for rel, required in markers(k).items():
         path = root / rel
         if not path.exists():
-            if rel not in OPTIONAL:
-                failures.append(f"{rel}: missing")
+            failures.append(f"{rel}: missing")
             continue
         text = path.read_text(encoding="utf-8")
         failures += [f"{rel}: missing {needle!r}"
