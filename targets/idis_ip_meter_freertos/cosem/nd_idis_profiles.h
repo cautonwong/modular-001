@@ -13,6 +13,7 @@ typedef struct {
     uint32_t base_offset;
     uint16_t capacity;
     uint16_t slot_size;
+    uint16_t sector_size;
     const nd_clock_port_t *clock;
     nd_capture_object_t captures[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint8_t capture_count;
@@ -39,8 +40,5 @@ nd_idis_profile_state_t *nd_idis_profiles_find(nd_idis_profiles_t *profiles,
 int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
                                const nd_cosem_port_t *port, uint8_t client_sap,
                                const nd_clock_value_t *now);
-
-/* Flushes the profile metadata of every initialized profile. */
-void nd_idis_profiles_sync(nd_idis_profiles_t *profiles);
 
 #endif

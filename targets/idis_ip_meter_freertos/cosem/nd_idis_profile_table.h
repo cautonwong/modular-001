@@ -12,7 +12,16 @@
 _Static_assert(ND_IDIS_PROFILE_TABLE_COUNT <= ND_IDIS_PROFILE_MAX,
                "profile table must fit the profiles aggregate");
 
-/* Each profile owns a fixed flash region; the largest ends below 640 KiB. */
+/* Each profile owns whole sectors: capacity slots plus one spare sector the
+ * ring erases before it reuses the sector. */
+#define PROFILE_SECTOR_BYTES 4096u
+#define PROFILE_SLOT_BYTES 128u
+#define PROFILE_SECTOR_SLOTS (PROFILE_SECTOR_BYTES / PROFILE_SLOT_BYTES)
+#define PROFILE_REGION_BYTES(cap_slots)                                      \
+    ((((cap_slots) + PROFILE_SECTOR_SLOTS - 1u) / PROFILE_SECTOR_SLOTS + 1u) \
+     * PROFILE_SECTOR_BYTES)
+
+/* The largest region ends below 640 KiB. */
 #define ND_IDIS_PROFILE_FLASH_BYTES (640u * 1024u)
 
 /*

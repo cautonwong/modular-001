@@ -16,7 +16,8 @@ int nd_idis_profiles_init(nd_idis_profiles_t *profiles,
         const nd_idis_profile_config_t *config = &configs[index];
         if (nd_idis_profile_init(&profiles->items[index], config->store,
                                  config->base_offset, config->capacity,
-                                 config->slot_size, &config->ln, config->clock,
+                                 config->slot_size, config->sector_size,
+                                 &config->ln, config->clock,
                                  config->captures, config->capture_count,
                                  config->capture_period, config->compressed,
                                  config->delta) != 0) {
@@ -69,14 +70,4 @@ int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
         captured += result;
     }
     return captured;
-}
-
-void nd_idis_profiles_sync(nd_idis_profiles_t *profiles)
-{
-    if (profiles == NULL) {
-        return;
-    }
-    for (uint8_t index = 0; index < profiles->count; index++) {
-        (void)nd_profile_store_sync(&profiles->items[index].store);
-    }
 }
