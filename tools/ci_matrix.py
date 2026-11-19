@@ -261,6 +261,7 @@ def main() -> int:
         ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),
         ("check:id-docs", [sys.executable, str(root / "tools/check_idis_docs.py")]),
         ("check:rom-budget-docs", [sys.executable, str(root / "tools/check_rom_budget_docs.py")]),
+        ("check:doc-evidence", [sys.executable, str(root / "tools/check_doc_evidence.py")]),
         ("check:audit", [sys.executable, str(root / "tools/check_idis_audit.py"),
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py")]),

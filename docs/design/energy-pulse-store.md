@@ -1,15 +1,11 @@
 # 能量脉冲持久化（port 与引擎层）
 
-状态：E1 实现完成。E2a 已把 journal 接到 IDIS 裸机与 host；IDIS FreeRTOS
-已按同一组合绑定，metering 换算在 int32 范围外饱和后 IRQ lane 回到 103 KiB
-预算内；stategrid 留给 E2b。
+状态：E1 实现完成。E2a 已把 journal 接到 IDIS 裸机、FreeRTOS 与 host；
+stategrid 已绑定双 slot snapshot（见 8.1）。
 
-参考输入：
-
-- `/tmp/arena-energy/synthesis.md`（合成决定，冲突时以它为准）
-- `/tmp/arena-energy/candidate-2/design.md`（引擎与崩溃协议的主来源）
-- `/tmp/arena-energy/candidate-3/design.md`（两级端口的来源）
-- `/tmp/arena-energy/candidate-1/design.md`（program granularity 的来源）
+参考输入：2026-11-19 的能量脉冲 arena 合成。基线取 candidate 2（引擎与崩溃
+协议），嫁接 candidate 3 的两级端口和 candidate 1 的 program granularity。
+设计包不随仓库提交；冲突时以本文已落地的决定和提交为准。
 
 本文不复制候选文档，只记录已落地的决定、接口、协议与数字。
 
