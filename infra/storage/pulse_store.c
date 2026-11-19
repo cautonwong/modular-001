@@ -58,6 +58,7 @@ enum {
 typedef struct nd_pulse_journal {
     nd_pulse_store_t port;
     const nd_block_ops_t *block;
+    const nd_block_ops_t *base_block;
     uint32_t journal_offset;
     uint32_t journal_bytes;
     uint32_t base_offset[2];
@@ -136,15 +137,16 @@ static int write_base(nd_pulse_journal_t *journal, uint32_t slot,
     uint32_t offset = journal->base_offset[slot];
 
     store_u32(tail, base_crc(&header, blob, length));
-    if (nd_block_program(journal->block, offset, (const uint8_t *)&header,
-                         sizeof(header)) != 0) {
+    if (nd_block_program(journal->base_block, offset,
+                         (const uint8_t *)&header, sizeof(header)) != 0) {
         return -1;
     }
-    if (nd_block_program(journal->block, offset + ND_PULSE_BASE_HEADER_BYTES,
-                         blob, length) != 0) {
+    if (nd_block_program(journal->base_block,
+                         offset + ND_PULSE_BASE_HEADER_BYTES, blob,
+                         length) != 0) {
         return -1;
     }
-    if (nd_block_program(journal->block,
+    if (nd_block_program(journal->base_block,
                          offset + ND_PULSE_BASE_HEADER_BYTES + length, tail,
                          sizeof(tail)) != 0) {
         return -1;
@@ -164,7 +166,7 @@ static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
     uint32_t offset =
         journal->base_offset[slot] + ND_PULSE_BASE_HEADER_BYTES;
 
-    if (nd_block_read(journal->block, journal->base_offset[slot],
+    if (nd_block_read(journal->base_block, journal->base_offset[slot],
                       (uint8_t *)&header, sizeof(header)) != 0) {
         return -1;
     }
@@ -180,14 +182,14 @@ static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
         uint32_t take = remaining < ND_PULSE_READ_CHUNK ? remaining
                                                         : ND_PULSE_READ_CHUNK;
 
-        if (nd_block_read(journal->block, offset, chunk, take) != 0) {
+        if (nd_block_read(journal->base_block, offset, chunk, take) != 0) {
             return -1;
         }
         crc = nd_crc32_update(crc, chunk, take);
         offset += take;
         remaining -= take;
     }
-    if (nd_block_read(journal->block, offset, tail, sizeof(tail)) != 0) {
+    if (nd_block_read(journal->base_block, offset, tail, sizeof(tail)) != 0) {
         return -1;
     }
     if (nd_crc32_finish(crc) != load_u32(tail)) {
@@ -617,7 +619,7 @@ static nd_pulse_status_t journal_base(void *ctx, uint8_t *buffer,
     if (found == 0) {
         return ND_PULSE_EMPTY;
     }
-    if (nd_block_read(journal->block, journal->base_offset[slot],
+    if (nd_block_read(journal->base_block, journal->base_offset[slot],
                       (uint8_t *)&header, sizeof(header)) != 0) {
         return ND_PULSE_ERROR;
     }
@@ -632,11 +634,11 @@ static nd_pulse_status_t journal_base(void *ctx, uint8_t *buffer,
         return ND_PULSE_FULL;
     }
     offset = journal->base_offset[slot] + ND_PULSE_BASE_HEADER_BYTES;
-    if (nd_block_read(journal->block, offset, buffer, header.bytes) != 0) {
+    if (nd_block_read(journal->base_block, offset, buffer, header.bytes) != 0) {
         return ND_PULSE_ERROR;
     }
-    if (nd_block_read(journal->block, offset + (uint32_t)header.bytes, tail,
-                      sizeof(tail)) != 0) {
+    if (nd_block_read(journal->base_block, offset + (uint32_t)header.bytes,
+                      tail, sizeof(tail)) != 0) {
         return ND_PULSE_ERROR;
     }
     crc = nd_crc32_update(ND_CRC32_INIT, (const uint8_t *)&header,
@@ -746,12 +748,19 @@ int nd_pulse_store_init(nd_pulse_store_storage_t *storage,
                         const nd_pulse_store_config_t *config)
 {
     nd_pulse_journal_t *journal = (nd_pulse_journal_t *)storage;
+    const nd_block_ops_t *base_block;
     uint32_t lane_bytes;
 
     if (storage == NULL || config == NULL || config->block == NULL
         || config->block->read == NULL || config->block->program == NULL
         || config->block->erase == NULL || config->block->size == 0u
         || config->block->erase_unit == 0u) {
+        return -1;
+    }
+    base_block = config->base_block != NULL ? config->base_block
+                                            : config->block;
+    if (base_block->read == NULL || base_block->program == NULL
+        || base_block->size == 0u) {
         return -1;
     }
     if (config->granularity < 1u || config->granularity > 8u) {
@@ -774,12 +783,14 @@ int nd_pulse_store_init(nd_pulse_store_storage_t *storage,
         return -1;
     }
     for (uint32_t index = 0; index < 2u; index++) {
-        if (config->base_offset[index] > config->block->size
+        if (config->base_offset[index] > base_block->size
             || config->base_capacity
-                   > config->block->size - config->base_offset[index]
-            || ranges_overlap(config->base_offset[index],
-                              config->base_capacity, config->journal_offset,
-                              config->journal_bytes)) {
+                   > base_block->size - config->base_offset[index]
+            || (base_block == config->block
+                && ranges_overlap(config->base_offset[index],
+                                  config->base_capacity,
+                                  config->journal_offset,
+                                  config->journal_bytes))) {
             return -1;
         }
     }
@@ -792,6 +803,7 @@ int nd_pulse_store_init(nd_pulse_store_storage_t *storage,
     journal->port.ops = &journal_ops;
     journal->port.ctx = journal;
     journal->block = config->block;
+    journal->base_block = base_block;
     journal->journal_offset = config->journal_offset;
     journal->journal_bytes = config->journal_bytes;
     journal->base_offset[0] = config->base_offset[0];

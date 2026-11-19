@@ -15,7 +15,8 @@ typedef union {
 } nd_pulse_store_storage_t;
 
 typedef struct {
-    const nd_block_ops_t *block;
+    const nd_block_ops_t *block;      /* journal device */
+    const nd_block_ops_t *base_block; /* base slots; NULL means block */
     uint32_t journal_offset; /* region start, aligned to block->erase_unit */
     uint32_t journal_bytes;  /* whole region, multiple of block->erase_unit */
     uint32_t base_offset[2]; /* two alternating base slots */

@@ -1,12 +1,40 @@
 #ifndef ND_IDIS_ENERGY_STORE_H
 #define ND_IDIS_ENERGY_STORE_H
 
-#include "domain/common/store.h"
-#include "domain/metering/energy_set.h"
+#include <stdint.h>
 
-int nd_idis_energy_save(const nd_energy_set_t *set, nd_store_t *store,
-                        uint32_t offset);
-int nd_idis_energy_load(nd_energy_set_t *set, nd_store_t *store,
-                        uint32_t offset);
+#include "domain/common/store.h"
+#include "domain/metering/energy.h"
+#include "domain/metering/energy_set.h"
+#include "domain/metering/pulse_store.h"
+
+/* The target adapter between the energy book and the pulse store port. The
+ * book is the base blob; the journal holds the pulses since the last commit.
+ * A NULL store keeps the pre-port whole-record behavior for products that
+ * cannot afford the journal engine. */
+
+int nd_idis_energy_load(nd_energy_set_t *set, nd_pulse_store_t *store,
+                        nd_store_t *legacy, uint32_t legacy_offset);
+int nd_idis_energy_save(const nd_energy_set_t *set, nd_pulse_store_t *store,
+                        nd_store_t *legacy, uint32_t legacy_offset);
+
+/* Snapshot upgrade only: when base() is EMPTY or ERROR, read the un-CRC'd
+ * legacy record once and commit it as the new base. Returns 0 when a record
+ * was adopted, 1 when there was nothing to adopt, -1 on a device error. */
+int nd_idis_energy_adopt(nd_energy_set_t *set, nd_pulse_store_t *store,
+                         nd_store_t *legacy, uint32_t legacy_offset);
+
+/* Append one physical pulse and add it to the book. On FULL the current book
+ * is committed and the same pulse is retried. Returns -1 when the pulse was
+ * not durably accepted; it is still counted, so commit at the next safe
+ * point. */
+int nd_idis_energy_pulse(nd_energy_set_t *set, nd_pulse_store_t *store,
+                         nd_energy_direction_t direction, uint8_t tariff);
+
+/* The un-CRC'd whole-record format, kept for adoption and downgrade. */
+int nd_idis_energy_load_legacy(nd_energy_set_t *set, nd_store_t *store,
+                               uint32_t offset);
+int nd_idis_energy_save_legacy(const nd_energy_set_t *set, nd_store_t *store,
+                               uint32_t offset);
 
 #endif
