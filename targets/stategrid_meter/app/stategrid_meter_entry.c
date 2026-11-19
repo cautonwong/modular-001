@@ -634,12 +634,11 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         return -1;
     }
 
-    /* Demand owns a fixed arena instead of a resource block so the metadata
-     * budget counts stay unchanged. */
-    static uint8_t demand_arena_buffer[256];
-    static nd_arena_t demand_arena;
-    nd_arena_init(&demand_arena, demand_arena_buffer, sizeof(demand_arena_buffer));
-    ctx->demand = nd_demand_adapter_create(nd_arena_allocator(&demand_arena),
+    /* Demand owns a fixed arena in the instance instead of a resource block so
+     * the metadata budget counts stay unchanged. */
+    nd_arena_init(&ctx->demand_arena, ctx->demand_arena_buffer,
+                  sizeof(ctx->demand_arena_buffer));
+    ctx->demand = nd_demand_adapter_create(nd_arena_allocator(&ctx->demand_arena),
                                            nd_mb_active_power_ptr(instance));
     if (ctx->demand == NULL)
     {

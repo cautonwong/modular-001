@@ -42,6 +42,7 @@
 | `at <cycle> pulse <1..64>` | 调用 `Energy_Pluse_Add()` count 次；`Energy_Pluse_Count` 只在 `0 < cnt < 64` 时搬运，故单周期应不超过 63 个脉冲；64 会卡在累加器里不再搬运，用于覆盖该边界 |
 | `at <cycle> meter <field> <value> ...` | 在 `Energy_Pluse_Count` 阶段（`Electrical_measurement` 之后、`Energy_Meter` 之前）写 mbase |
 | `at <cycle> energy clear` | 调用 `Energy_clr(instance)`：清电能数组、更新校验和、写 EC2 与 EC1 |
+| `at <cycle> meter clear` | 调用 `meter_clr(instance)`：电能、冻结、事件和需量最大值清零，需量最大值立即写回持久区 |
 | `at <cycle> time 'YYYY-MM-DD HH:MM:SS'` | 替换 `instance->time` |
 
 `meter` 字段（全部经 `meter_record.h` 生成的访问器写入，不直接碰结构体成员）：

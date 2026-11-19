@@ -16,6 +16,7 @@
 #include "domain/common/status.h"
 #include "domain/events/record_message.h"
 #include "targets/stategrid_meter/app/app_config.h"
+#include "targets/stategrid_meter/app/app_entry.h"
 #include "domain/events/power_event.h"
 #include "domain/events/event_catalog.h"
 #include "domain/events/record_capture.h"
@@ -596,6 +597,7 @@ int meter_clr(void *instance)
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
 
     nd_demand_adapter_clear(ctx->demand, rtc_mktime(&ctx->time));
+    Demand_Save_data(instance);
 
     Energy_clr(instance);
     freeze_clr(instance); //冻结清零

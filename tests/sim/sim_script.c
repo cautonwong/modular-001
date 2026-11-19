@@ -30,6 +30,7 @@ enum sim_scenario_kind {
     SIM_SCENARIO_METER,
     SIM_SCENARIO_TIME,
     SIM_SCENARIO_ENERGY_CLEAR,
+    SIM_SCENARIO_METER_CLEAR,
     SIM_SCENARIO_CHIP,
     SIM_SCENARIO_ADC,
 };
@@ -83,6 +84,7 @@ static FILE *lcd_log_file;
 
 extern void Energy_Pluse_Add(void);
 extern void Energy_clr(stategrid_context_t *instance);
+extern int meter_clr(void *instance);
 
 static int scenario_error(const char *path, unsigned line, const char *message)
 {
@@ -370,6 +372,10 @@ int sim_scenario_load(const char *path)
                 if (field == NULL) {
                     break;
                 }
+                if (strcmp(field, "clear") == 0) {
+                    event->kind = SIM_SCENARIO_METER_CLEAR;
+                    break;
+                }
                 token = next_token(&cursor);
                 if (token == NULL) {
                     fclose(file);
@@ -457,7 +463,8 @@ int sim_scenario_load(const char *path)
                                           "direction|tariff");
                 }
             }
-            if (event->meter_mask == 0) {
+            if ((event->kind != SIM_SCENARIO_METER_CLEAR)
+                && (event->meter_mask == 0)) {
                 fclose(file);
                 return scenario_error(path, line_number,
                                       "meter expects at least one field");
@@ -597,6 +604,12 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
             Energy_clr(instance);
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] energy clear");
+            }
+            break;
+        case SIM_SCENARIO_METER_CLEAR:
+            meter_clr(instance);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] meter clear");
             }
             break;
         case SIM_SCENARIO_CHIP:

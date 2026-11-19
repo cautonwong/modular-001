@@ -119,6 +119,23 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     return true;
 }
 
+/* A total clear must reach the EEPROM before it returns: the meter can reset
+ * without a power-off save, and the next boot would restore stale maxima. */
+int Demand_Save_data(stategrid_context_t *instance)
+{
+    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
+    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
+    uint32_t addr = 0;
+    uint32_t res = 0;
+
+    nd_demand_adapter_save(ctx->demand, nd_mbase_persistent_blank_space(ctx->mbase),
+                           nd_mbase_size_persistent_blank_space());
+    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent, &addr);
+    res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
+    nd_set_block(instance, res, (uint8_t *)addr, mbase_block_persistent_size);
+    return true;
+}
+
 
 void SecTick_Task(stategrid_context_t * instance,  void * pipeline)
 {

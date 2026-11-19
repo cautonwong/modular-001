@@ -6,6 +6,7 @@
 
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/list.h"
+#include "infra/memory/arena.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
 
 struct mbase_control_block_t;
@@ -31,6 +32,8 @@ typedef struct stategrid_context_t
     uint32_t ac_power_off_sec_cnt;
     uint32_t ms;
     struct mbase_control_block_t *mbase;
+    uint8_t demand_arena_buffer[256];
+    nd_arena_t demand_arena;
     struct nd_demand_adapter *demand;
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;

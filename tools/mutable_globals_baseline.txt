@@ -180,8 +180,8 @@ targets/stategrid_meter/app/driver_entry.c wpulse_light_open 57
 targets/stategrid_meter/app/driver_entry.c wpulse_light_open_flag 58
 targets/stategrid_meter/app/driver_entry.c wplse_light_width 59
 targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c sec_state 14
-targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 34
-targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 35
+targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 35
+targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 36
 targets/stategrid_meter/app/freeze/legacy/gs_freeze.c test_freeze 822
 targets/stategrid_meter/app/metering/electrical_measurement.c over_Imax 23
 targets/stategrid_meter/app/metering/electrical_measurement.c Rn8209Adj_K 24
@@ -217,8 +217,6 @@ targets/stategrid_meter/app/stategrid_meter_entry.c rx645_view 97
 targets/stategrid_meter/app/stategrid_meter_entry.c dl698_plc_link 128
 targets/stategrid_meter/app/stategrid_meter_entry.c dl698_instance 129
 targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory 263
-targets/stategrid_meter/app/stategrid_meter_entry.c demand_arena_buffer 639
-targets/stategrid_meter/app/stategrid_meter_entry.c demand_arena 640
 targets/stategrid_meter/app/tariff_lookup.c tariff_table 7
 targets/stategrid_meter/app/tariff_lookup.c last_period 8
 targets/stategrid_meter/board/board_eeprom.c DEVICE_ERR 8

@@ -56,6 +56,16 @@ def _views(run):
     return views
 
 
+def _single_view(run):
+    frames = protocol.iter_698_frames(run.uart_tx)
+    assert len(frames) == 1, run.uart_tx.hex()
+    value = protocol.parse_get_response(
+        protocol.parse_frame(frames[0]).apdu).values()[0]
+    assert value.tag == protocol.AXDR_STRUCTURE, value.tag
+    assert len(value.children) == 6, len(value.children)
+    return value.children
+
+
 @case(
     "ACC-MET-005",
     "interval (5-minute block) and sliding (1-minute x 5) demand publish value, "
@@ -140,3 +150,53 @@ def demand_sources(ctx):
         assert "malloc(" not in text, path
         for symbol in LEGACY_SYMBOLS:
             assert symbol not in text, (path, symbol)
+
+
+@case(
+    "ACC-MET-005-CLEAR",
+    "a total clear writes zero demand maxima to the EEPROM before the meter "
+    "resets, so a reset without a power-off save boots with zero maxima",
+    ("metering", "demand", "persistence"),
+)
+def demand_clear_before_reset(ctx):
+    seed = ctx.run(
+        cycles=306,
+        scenario="at 0 meter power 100\nat 305 power off\n",
+        start_time="2024-08-28 16:40:00",
+    )
+    assert seed.exit_code == 0, seed.stderr
+
+    # The power on restores the seeded maximum; the clear then persists zeros
+    # and the run ends without a power-off save.
+    cleared = ctx.run(
+        cycles=10,
+        seed_eeprom=seed.eeprom,
+        scenario=(
+            "at 0 power off\n"
+            "at 2 power on\n"
+            f"at 4 uart 0 {_request(1, INTERVAL_OAD)}\n"
+            "at 8 meter clear\n"
+        ),
+        start_time="2024-08-28 16:40:00",
+    )
+    assert cleared.exit_code == 0, cleared.stderr
+    restored = _single_view(cleared)
+    assert restored[2].value == 1000, restored[2].value
+
+    rebooted = ctx.run(
+        cycles=6,
+        seed_eeprom=cleared.eeprom,
+        scenario=(
+            "at 0 power off\n"
+            "at 2 power on\n"
+            f"at 4 uart 0 {_request(2, INTERVAL_OAD)}\n"
+        ),
+        start_time="2024-08-28 16:40:00",
+    )
+    assert rebooted.exit_code == 0, rebooted.stderr
+    current, fee, maximum, max_fee, max_time, _start = _single_view(rebooted)
+    assert current.value == 0, current.value
+    assert fee.value == 0, fee.value
+    assert maximum.value == 0, maximum.value
+    assert max_fee.value == 0, max_fee.value
+    assert max_time.value == b"\x00" * 7, max_time.value
