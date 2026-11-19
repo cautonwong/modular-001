@@ -15,13 +15,13 @@ only clears bits, so a torn program leaves an arbitrary subset of the run. -/
 
 def scan : List Bool → Nat
   | [] => 0
-  | false :: rest => 1 + scan rest
+  | false :: rest => scan rest + 1
   | true :: _ => 0
 
 def setAt : Nat → Bool → List Bool → List Bool
   | 0, b, _ :: rest => b :: rest
   | 0, _, [] => []
-  | n + 1, b, x :: rest => x :: setAt n b rest
+  | Nat.succ n, b, x :: rest => x :: setAt n b rest
   | _, _, [] => []
 
 theorem scan_le_length (bits : List Bool) : scan bits ≤ bits.length := by
@@ -41,46 +41,49 @@ theorem scan_counts_cleared (bits : List Bool) :
   induction bits with
   | nil =>
       intro i h
-      simp [scan] at h
+      exact absurd h (Nat.not_lt_zero i)
   | cons b rest ih =>
       intro i h
       cases b with
-      | true => simp [scan] at h
+      | true => exact absurd h (Nat.not_lt_zero i)
       | false =>
           cases i with
-          | zero => rfl
+          | zero => simp
           | succ i =>
               simp [scan] at h
-              simpa using ih i (by omega)
+              have := ih i (by omega)
+              simpa using this
 
 /-- When the lane still has a set bit, the scan stops exactly on it. -/
 theorem scan_stops (bits : List Bool) (h : scan bits < bits.length) :
     bits[scan bits]? = some true := by
   induction bits with
-  | nil => simp at h
+  | nil => exact absurd h (Nat.not_lt_zero (scan []))
   | cons b rest ih =>
       cases b with
-      | true => rfl
+      | true => simp [scan]
       | false =>
-          simp [scan] at h ⊢
-          exact ih (by omega)
+          simp [scan] at h
+          have := ih (by omega)
+          simpa using this
 
 /-- Programming the bit under the cursor strictly advances the scan, so a
 retry cannot keep reporting the same cleared prefix. -/
 theorem scan_setAt_cursor (bits : List Bool) (h : scan bits < bits.length) :
     scan bits < scan (setAt (scan bits) false bits) := by
   induction bits with
-  | nil => simp at h
+  | nil => exact absurd h (Nat.not_lt_zero (scan []))
   | cons b rest ih =>
       cases b with
       | true =>
           simp [scan, setAt]
-          omega
       | false =>
           simp [scan] at h
           have hrest : scan rest < rest.length := by omega
           have ih' := ih hrest
-          simp [scan, setAt]
+          have step : setAt (scan rest + 1) false (false :: rest)
+              = false :: setAt (scan rest) false rest := rfl
+          simp [scan, step]
           omega
 
 /-! ## Pending buffer
@@ -115,17 +118,19 @@ def eraseCount (pulses capacity : Nat) : Nat := (pulses + capacity - 1) / capaci
 theorem eraseCount_covers (pulses capacity : Nat) (h : 0 < capacity) :
     pulses ≤ eraseCount pulses capacity * capacity := by
   unfold eraseCount
+  apply Nat.le_of_not_gt
+  intro hgt
   have hmod : (pulses + capacity - 1) % capacity < capacity := Nat.mod_lt _ h
   have hdiv := Nat.div_add_mod (pulses + capacity - 1) capacity
+  rw [Nat.mul_comm capacity ((pulses + capacity - 1) / capacity)] at hdiv
   omega
 
 theorem eraseCount_minimal (pulses capacity k : Nat) (h : 0 < capacity)
     (hk : pulses ≤ k * capacity) : eraseCount pulses capacity ≤ k := by
   unfold eraseCount
-  by_contra hlt
-  have hk1 : k + 1 ≤ (pulses + capacity - 1) / capacity := by omega
-  have hmul : (k + 1) * capacity ≤ pulses + capacity - 1 :=
-    Nat.le_div_iff_mul_le h |>.mp hk1
+  rw [← Nat.lt_succ_iff]
+  rw [Nat.div_lt_iff_lt_mul h]
+  rw [Nat.succ_mul]
   omega
 
 end BladeFormal
