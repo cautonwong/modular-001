@@ -2,14 +2,18 @@
 
 #include <string.h>
 
-#define PROFILE_META_MAGIC 0x49445031u
 #define PROFILE_RECORD_MAGIC 0x52454331u
-#define PROFILE_VERSION 3u
-#define PROFILE_META_INTERVAL 128u
-#define PROFILE_META_SIZE 32u
-#define PROFILE_META_COPIES 2u
-#define PROFILE_META_AREA (PROFILE_META_SIZE * PROFILE_META_COPIES)
+#define PROFILE_MARK_MAGIC 0x544D4231u
+#define PROFILE_VERSION 4u
 #define PROFILE_RECORD_HEADER_SIZE 20u
+
+/* Pre-v4 layout: two 32-byte metadata copies at the base, records at
+ * base + 64. Kept only so init fails closed instead of starting empty. */
+#define LEGACY_META_MAGIC 0x49445031u
+#define LEGACY_META_SIZE 32u
+#define LEGACY_META_AREA (2u * LEGACY_META_SIZE)
+#define LEGACY_VERSION_MIN 2u
+#define LEGACY_VERSION_MAX 3u
 
 static void put_u16(uint8_t *out, uint16_t value)
 {
@@ -54,176 +58,203 @@ static uint16_t crc16(const uint8_t *data, size_t length)
     return crc16_update(0xFFFFu, data, length);
 }
 
-static int write_meta_at(const nd_profile_store_t *profile, uint32_t offset)
+/* One spare sector after the ring keeps the erase target outside the live
+ * window: entries <= capacity <= phys - sector_slots. */
+static uint16_t phys_slots(const nd_profile_store_t *profile)
 {
-    uint8_t meta[PROFILE_META_SIZE] = {0};
-    put_u32(&meta[0], PROFILE_META_MAGIC);
-    meta[4] = PROFILE_VERSION;
-    put_u16(&meta[5], profile->slot_size);
-    put_u16(&meta[7], profile->capacity);
-    put_u16(&meta[9], profile->head);
-    put_u16(&meta[11], profile->entries);
-    put_u16(&meta[13], profile->generation);
-    put_u16(&meta[15], profile->next_sequence);
-    put_u16(&meta[30], crc16(meta, 30));
-    return nd_store_write(profile->store, offset, meta, sizeof(meta));
+    uint32_t sector_slots = profile->sector_slots;
+    if (sector_slots == 0u) {
+        return profile->capacity;
+    }
+    return (uint16_t)(((uint32_t)profile->capacity + sector_slots - 1u)
+                          / sector_slots * sector_slots
+                      + sector_slots);
 }
 
-static int write_meta(const nd_profile_store_t *profile)
+static uint32_t slot_offset(const nd_profile_store_t *profile, uint16_t slot)
 {
-    if (write_meta_at(profile, profile->base_offset) != 0) {
-        return -1;
-    }
-    return write_meta_at(profile, profile->base_offset + PROFILE_META_SIZE);
+    return profile->base_offset + (uint32_t)slot * profile->slot_size;
 }
 
-static int read_meta_at(nd_profile_store_t *profile, uint32_t offset)
-{
-    uint8_t meta[PROFILE_META_SIZE];
-    if (nd_store_read(profile->store, offset, meta, sizeof(meta)) != 0) {
-        return -1;
-    }
-    if (get_u32(&meta[0]) != PROFILE_META_MAGIC
-        || (meta[4] != 2u && meta[4] != PROFILE_VERSION)
-        || get_u16(&meta[5]) != profile->slot_size
-        || get_u16(&meta[7]) != profile->capacity
-        || get_u16(&meta[30]) != crc16(meta, 30)) {
-        return -1;
-    }
-    uint16_t head = get_u16(&meta[9]);
-    uint16_t entries = get_u16(&meta[11]);
-    if (head >= profile->capacity || entries > profile->capacity) {
-        return -1;
-    }
-    profile->head = head;
-    profile->entries = entries;
-    profile->generation = meta[4] == PROFILE_VERSION ? get_u16(&meta[13]) : 0;
-    profile->next_sequence = meta[4] == PROFILE_VERSION ? get_u16(&meta[15]) : 0;
-    return 0;
-}
-
-static uint32_t slot_offset(const nd_profile_store_t *profile, uint16_t index);
-
-static int read_meta(nd_profile_store_t *profile)
-{
-    if (read_meta_at(profile, profile->base_offset) == 0) {
-        return 0;
-    }
-    if (read_meta_at(profile, profile->base_offset + PROFILE_META_SIZE) != 0) {
-        return -1;
-    }
-    return write_meta_at(profile, profile->base_offset);
-}
-
+enum slot_kind {
+    SLOT_RECORD = 1,
+    SLOT_MARK,
+};
 
 static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
-                     uint16_t *sequence)
+                     uint16_t *sequence, enum slot_kind *kind)
 {
     uint32_t offset = slot_offset(profile, slot);
     uint8_t header[PROFILE_RECORD_HEADER_SIZE];
     uint8_t record[256];
-    if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0) {
-        return -1;
-    }
-    if (get_u32(&header[0]) != PROFILE_RECORD_MAGIC
-        || (header[4] != 2u && header[4] != PROFILE_VERSION)) {
+    if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0
+        || header[4] != PROFILE_VERSION) {
         return -1;
     }
     uint16_t length = get_u16(&header[13]);
-    if (length == 0 || length > profile->slot_size - PROFILE_RECORD_HEADER_SIZE
-        || length > sizeof(record)) {
-        return -1;
+    uint32_t magic = get_u32(&header[0]);
+    if (magic == PROFILE_RECORD_MAGIC && length > 0u
+        && length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE
+        && length <= sizeof(record)) {
+        if (nd_store_read(profile->store, offset + sizeof(header), record,
+                          length) != 0
+            || get_u16(&header[18])
+                   != crc16_update(crc16(header, 18), record, length)) {
+            return -1;
+        }
+        *sequence = get_u16(&header[15]);
+        *kind = SLOT_RECORD;
+        return 0;
     }
-    if (nd_store_read(profile->store, offset + sizeof(header), record,
-                      length) != 0) {
-        return -1;
+    if (magic == PROFILE_MARK_MAGIC && length == 0u) {
+        if (get_u16(&header[18]) != crc16(header, 18)) {
+            return -1;
+        }
+        *sequence = get_u16(&header[15]);
+        *kind = SLOT_MARK;
+        return 0;
     }
-    if (get_u16(&header[18]) != crc16_update(crc16(header, 18), record,
-                                             length)) {
-        return -1;
+    return -1;
+}
+
+static int legacy_record_valid(const nd_profile_store_t *profile,
+                               uint32_t offset)
+{
+    uint8_t header[PROFILE_RECORD_HEADER_SIZE];
+    uint8_t record[256];
+    if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0
+        || get_u32(&header[0]) != PROFILE_RECORD_MAGIC
+        || header[4] < LEGACY_VERSION_MIN || header[4] > LEGACY_VERSION_MAX) {
+        return 0;
     }
-    *sequence = header[4] == PROFILE_VERSION ? get_u16(&header[15]) : 0;
-    if (profile->generation != 0
-        && (int16_t)(*sequence - profile->generation) < 0) {
-        return -1;
+    uint16_t length = get_u16(&header[13]);
+    if (length == 0u
+        || length > profile->slot_size - PROFILE_RECORD_HEADER_SIZE
+        || length > sizeof(record)
+        || nd_store_read(profile->store, offset + sizeof(header), record,
+                         length) != 0) {
+        return 0;
+    }
+    return get_u16(&header[18])
+           == crc16_update(crc16(header, 18), record, length);
+}
+
+static int legacy_image_present(const nd_profile_store_t *profile)
+{
+    uint8_t meta[LEGACY_META_SIZE];
+    if (nd_store_read(profile->store, profile->base_offset, meta,
+                      sizeof(meta)) == 0
+        && get_u32(&meta[0]) == LEGACY_META_MAGIC
+        && meta[4] >= LEGACY_VERSION_MIN && meta[4] <= LEGACY_VERSION_MAX
+        && get_u16(&meta[30]) == crc16(meta, 30)) {
+        return 1;
+    }
+    for (uint16_t slot = 0; slot < profile->capacity; slot++) {
+        if (legacy_record_valid(profile,
+                                profile->base_offset + LEGACY_META_AREA
+                                    + (uint32_t)slot * profile->slot_size)) {
+            return 1;
+        }
     }
     return 0;
 }
 
 static int recover_records(nd_profile_store_t *profile)
 {
+    uint16_t phys = phys_slots(profile);
     uint16_t best_slot = 0;
     uint16_t best_sequence = 0;
-    uint16_t found = 0;
-    for (uint16_t slot = 0; slot < profile->capacity; slot++) {
+    enum slot_kind best_kind = SLOT_RECORD;
+    int found = 0;
+    for (uint16_t slot = 0; slot < phys; slot++) {
         uint16_t sequence = 0;
-        if (read_slot(profile, slot, &sequence) != 0) {
+        enum slot_kind kind = SLOT_RECORD;
+        if (read_slot(profile, slot, &sequence, &kind) != 0) {
             continue;
         }
-        if (found == 0 || (int16_t)(sequence - best_sequence) > 0) {
+        if (!found || (int16_t)(sequence - best_sequence) > 0) {
             best_slot = slot;
             best_sequence = sequence;
+            best_kind = kind;
         }
-        found++;
+        found = 1;
     }
-    if (found == 0) {
+    if (!found) {
+        profile->head = 0;
+        profile->entries = 0;
+        profile->next_sequence = 1;
         return 0;
     }
 
-    /* Keep the contiguous run that ends at the newest record. A torn sector
-     * erase can leave a hole; older records beyond it are not addressable. */
-    uint16_t entries = 1;
+    /* Sequence adjacency drops valid stale records left behind by a torn
+     * erase, something a contiguous-run walk cannot tell apart. */
+    profile->head = (uint16_t)((best_slot + 1u) % phys);
+    profile->next_sequence = (uint16_t)(best_sequence + 1u);
+    if (best_kind == SLOT_MARK) {
+        profile->entries = 0;
+        return 1;
+    }
+    profile->entries = 1;
+    uint16_t want = (uint16_t)(best_sequence - 1u);
     uint16_t slot = best_slot;
-    while (entries < profile->capacity) {
-        slot = (uint16_t)((slot + profile->capacity - 1u)
-                          % profile->capacity);
+    for (uint16_t count = 1; count < profile->capacity; count++) {
+        slot = (uint16_t)((slot + phys - 1u) % phys);
         uint16_t sequence = 0;
-        if (read_slot(profile, slot, &sequence) != 0) {
+        enum slot_kind kind = SLOT_RECORD;
+        if (read_slot(profile, slot, &sequence, &kind) != 0
+            || kind != SLOT_RECORD || sequence != want) {
             break;
         }
-        entries++;
+        profile->entries++;
+        want = (uint16_t)(want - 1u);
     }
-    profile->head = (uint16_t)((best_slot + 1u) % profile->capacity);
-    profile->entries = entries;
-    profile->next_sequence = (uint16_t)(best_sequence + 1u);
     return 1;
 }
 
 int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
                           uint32_t base_offset, uint16_t capacity,
-                          uint16_t slot_size)
+                          uint16_t slot_size, uint32_t sector_size)
 {
     if (profile == NULL || store == NULL || capacity == 0
         || slot_size <= PROFILE_RECORD_HEADER_SIZE) {
         return -1;
     }
-    profile->store = store;
-    profile->base_offset = base_offset;
-    profile->capacity = capacity;
-    profile->slot_size = slot_size;
-    profile->head = 0;
-    profile->entries = 0;
-    profile->generation = 0;
-    profile->next_sequence = 0;
-    profile->sector_slots = 0;
-    profile->appends_since_meta = 0;
-    int meta_valid = read_meta(profile) == 0;
-    uint16_t old_head = profile->head;
-    uint16_t old_entries = profile->entries;
-    uint16_t old_next = profile->next_sequence;
-    int recovered = recover_records(profile);
-    if (!meta_valid || (recovered && (old_head != profile->head
-                                      || old_entries != profile->entries
-                                      || old_next != profile->next_sequence))) {
-        return write_meta(profile);
+    uint32_t sector_slots = 0;
+    if (sector_size > 0u) {
+        if (sector_size % slot_size != 0
+            || sector_size < 2u * (uint32_t)slot_size
+            || base_offset % sector_size != 0
+            || sector_size / slot_size > 0xFFFFu) {
+            return -1;
+        }
+        sector_slots = sector_size / slot_size;
+        if (store->erase == NULL) {
+            sector_slots = 0;
+        }
+    }
+    uint32_t phys = capacity;
+    if (sector_slots > 0u) {
+        phys = ((uint32_t)capacity + sector_slots - 1u) / sector_slots
+                   * sector_slots
+               + sector_slots;
+    }
+    if (phys > 32767u) {
+        return -1;
+    }
+    *profile = (nd_profile_store_t){
+        .store = store,
+        .base_offset = base_offset,
+        .capacity = capacity,
+        .slot_size = slot_size,
+        .sector_slots = (uint16_t)sector_slots,
+        .head = 0,
+        .entries = 0,
+        .next_sequence = 1,
+    };
+    if (recover_records(profile) == 0 && legacy_image_present(profile)) {
+        return ND_PROFILE_STORE_LEGACY_IMAGE;
     }
     return 0;
-}
-
-static uint32_t slot_offset(const nd_profile_store_t *profile, uint16_t index)
-{
-    return profile->base_offset + PROFILE_META_AREA
-        + (uint32_t)index * profile->slot_size;
 }
 
 int nd_profile_store_append(nd_profile_store_t *profile,
@@ -254,28 +285,24 @@ int nd_profile_store_append(nd_profile_store_t *profile,
     memcpy(&packed[PROFILE_RECORD_HEADER_SIZE], record, length);
     put_u16(&header[18], crc16_update(crc16(header, 18), record, length));
 
-    uint32_t offset = slot_offset(profile, profile->head);
-    if (profile->sector_slots > 1 && profile->head != 0
+    uint16_t phys = phys_slots(profile);
+    if (profile->sector_slots > 0
         && profile->head % profile->sector_slots == 0) {
-        uint32_t span = (uint32_t)profile->sector_slots * profile->slot_size;
-        uint32_t start = offset - ((offset - profile->base_offset) % span);
-        if (nd_store_erase(profile->store, start, span) != 0) {
+        if (nd_store_erase(profile->store, slot_offset(profile, profile->head),
+                           (size_t)profile->sector_slots
+                               * profile->slot_size) != 0) {
             return -1;
         }
     }
-    if (nd_store_write(profile->store, offset, packed,
-                       PROFILE_RECORD_HEADER_SIZE + length) != 0) {
+    if (nd_store_write(profile->store, slot_offset(profile, profile->head),
+                       packed, PROFILE_RECORD_HEADER_SIZE + length) != 0) {
         return -1;
     }
-    profile->head = (uint16_t)((profile->head + 1) % profile->capacity);
+    profile->head = (uint16_t)((profile->head + 1u) % phys);
     if (profile->entries < profile->capacity) {
         profile->entries++;
     }
     profile->next_sequence++;
-    if (++profile->appends_since_meta >= PROFILE_META_INTERVAL) {
-        profile->appends_since_meta = 0;
-        return write_meta(profile);
-    }
     return 0;
 }
 
@@ -287,9 +314,10 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
         return -1;
     }
 
-    uint16_t oldest = (uint16_t)((profile->head + profile->capacity
-                                  - profile->entries) % profile->capacity);
-    uint16_t slot = (uint16_t)((oldest + index) % profile->capacity);
+    uint16_t phys = phys_slots(profile);
+    uint16_t oldest = (uint16_t)((profile->head + phys - profile->entries)
+                                 % phys);
+    uint16_t slot = (uint16_t)(((uint32_t)oldest + index) % phys);
     uint32_t offset = slot_offset(profile, slot);
     uint8_t header[PROFILE_RECORD_HEADER_SIZE];
     if (nd_store_read(profile->store, offset, header, sizeof(header)) != 0) {
@@ -297,8 +325,7 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
     }
     uint16_t stored_length = get_u16(&header[13]);
     if (get_u32(&header[0]) != PROFILE_RECORD_MAGIC
-        || (header[4] != 2u && header[4] != PROFILE_VERSION)
-        || stored_length == 0
+        || header[4] != PROFILE_VERSION || stored_length == 0
         || stored_length > profile->slot_size - PROFILE_RECORD_HEADER_SIZE
         || stored_length > capacity) {
         return -1;
@@ -319,27 +346,31 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
 
 int nd_profile_store_reset(nd_profile_store_t *profile)
 {
+    uint8_t mark[PROFILE_RECORD_HEADER_SIZE] = {0};
     if (profile == NULL) {
         return -1;
     }
-    profile->head = 0;
+    uint16_t phys = phys_slots(profile);
+    if (profile->sector_slots > 0
+        && profile->head % profile->sector_slots == 0) {
+        if (nd_store_erase(profile->store, slot_offset(profile, profile->head),
+                           (size_t)profile->sector_slots
+                               * profile->slot_size) != 0) {
+            return -1;
+        }
+    }
+    put_u32(&mark[0], PROFILE_MARK_MAGIC);
+    mark[4] = PROFILE_VERSION;
+    put_u16(&mark[15], profile->next_sequence);
+    put_u16(&mark[18], crc16(mark, 18));
+    if (nd_store_write(profile->store, slot_offset(profile, profile->head),
+                       mark, sizeof(mark)) != 0) {
+        return -1;
+    }
+    profile->head = (uint16_t)((profile->head + 1u) % phys);
     profile->entries = 0;
-    profile->generation = profile->next_sequence;
-    profile->next_sequence = (uint16_t)(profile->generation + 1u);
-    profile->appends_since_meta = 0;
-    return write_meta(profile);
-}
-
-int nd_profile_store_sync(nd_profile_store_t *profile)
-{
-    if (profile == NULL) {
-        return -1;
-    }
-    if (profile->appends_since_meta == 0) {
-        return 0;
-    }
-    profile->appends_since_meta = 0;
-    return write_meta(profile);
+    profile->next_sequence++;
+    return 0;
 }
 
 uint16_t nd_profile_store_entries(const nd_profile_store_t *profile)
@@ -350,15 +381,4 @@ uint16_t nd_profile_store_entries(const nd_profile_store_t *profile)
 uint16_t nd_profile_store_capacity(const nd_profile_store_t *profile)
 {
     return profile == NULL ? 0 : profile->capacity;
-}
-
-void nd_profile_store_set_sector_slots(nd_profile_store_t *profile,
-                                       uint16_t slots)
-{
-    if (profile == NULL || profile->store == NULL
-        || profile->store->erase == NULL || slots <= 1
-        || slots > profile->capacity) {
-        return;
-    }
-    profile->sector_slots = slots;
 }
