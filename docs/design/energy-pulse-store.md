@@ -357,11 +357,35 @@ double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一�
 | --- | --- | --- | --- | --- |
 | IDIS 裸机 | flash journal + EEPROM base | flash 0xA0000 起 16 KiB；base 0xE800/0xEC00 各 1 KiB | 7 个脉冲（granularity 8） | profile 区结束于 640 KiB，image 区从 1 MiB 开始，中间空闲；MX25 的 byte-program endurance 未确认，用 8 保守 |
 | IDIS FreeRTOS | 整记录（不绑 port） | 旧记录偏移（EEPROM_ENERGY） | commit 间隔；300 s 节奏约 1667 个脉冲 | E2a pinned 实测 +48 B（104916 -> 104964，余 508 B）；snapshot+适配器约 +1.2 KiB，装不下，保留旧路径 |
-| stategrid | EEPROM journal | 0xC000 起 6 KiB（每方向 22,400 bits） | 1 个脉冲 | 当前每 200 脉冲保存是最差磨损；区域若不空闲则退回 snapshot |
+| stategrid | snapshot（不绑 journal） | EEPROM 0xC000，180 B 记录；旧 172 B 记录只做首次迁移 | commit 间隔；`EC_SaveDiff=200` = 2.00 kWh，约 120/492 次/天（10/41 kW） | E2b 实测：6 KiB EEPROM journal 在 100k 下只有 0.22-1.42 年，1M/41 kW 下 2.17-3.46 年，不可行；见 8.1 |
 | host | file block | flash 文件 0xA0000 16 KiB journal；EEPROM 文件 0xE800/0xEC00 base | 1 个脉冲 | `block_file` 跨进程保留 journal 和 base |
 
 组合根只构造端口并在启动时绑定一次；端口表用 `void *ctx`，没有设备驱动模型、
 `device_ops` 或驱动注册表。
+
+### 8.1 E2b 修正（stategrid）
+
+E2b 的只读设计推翻了两条早期假设，先记录再实现：
+
+- **6 KiB EEPROM journal 不可行。** 按 meter_const 2000/3200、10/41 kW、每方向
+  22,400 bits、每 wrap 最坏 9 次 byte write、100k/1M/4M endurance 计算：
+  100k 下 0.22-1.42 年，1M 下 41 kW 只有 2.17-3.46 年。收入表计不能用。
+- **`EC_SaveDiff = 200` 不是 200 个脉冲，是 2.00 kWh。** 当前 172 B 记录在
+  10/41 kW 下每天写 120/492 次，100k 寿命 2.28/0.56 年，1M 22.8/5.57 年。
+  §7 的 "200 脉冲保存" 模型只适用于 host 的 `save_step`，不适用于 stategrid。
+  E2b 结论：绑 snapshot（180 B，CRC + 端口），磨损与当前路径等价，不缩小
+  丢失窗口；journal 保持可替换，等产品确认 endurance/负载/更大区域。
+- **journal 的 1 脉冲保证在 append 之后，不在脉冲端子。** ISR 只累加
+  `ec_pluse_cnt`，下一秒任务才 drain；掉电最多丢 1 秒的脉冲，41 kW/3200 下
+  最多 36 个，cap 64。不要把 target 表里的 1 个脉冲写成端子级承诺。
+- **0xC000 在固件布局里空闲，但没有保留。** event 结束 `0xAF0A`，registry 约定
+  在 `0xD800`；allocator 没有固定地址 reserve，未来 `add_block` 可能占用。
+  绑 snapshot 前先 reserve `0xC000..0xD7FF`，或加 high-water 断言。
+- 产品问题：EEPROM endurance（100k/1M/4M）、最大持续负载和 meter_const
+  （2000/3200）、`0xC000` 的物理 EEPROM/bootloader 归属、`EC_SaveDiff` 是
+  2.00 kWh 还是 200 脉冲、可接受的突发丢失窗口、以及 41 kW 下 10 年寿命是否
+  硬要求。若 10 年是硬要求，要么 1M+ 且 `EC_SaveDiff=1000`，要么双 slot
+  snapshot，要么更大且实测过的 flash journal。
 
 ## 9. legacy adoption 与 CRC
 
@@ -393,10 +417,15 @@ double count 都是 0；`R <= N` 由 bit 前缀和"每个物理脉冲最多一�
    commit 必须排在一次 tick 之后，绝不能放进 brownout 路径；真机/HIL 证据
    目前没有。E2a 的裸机在 on_second 末尾处理持久化失败重试，FreeRTOS 走
    worker 任务。
-4. stategrid 的 0xC000 6 KiB EEPROM 区域是否可用；不可用就绑定 snapshot。
+4. stategrid：0xC000 在固件里空闲但未保留；6 KiB EEPROM journal 不可行
+   （见 8.1），默认绑 snapshot，先 reserve `0xC000..0xD7FF`。
 5. base slot 与 registry blob 的边界、旧记录保留多久。
 6. E2 的 domain metering API：`bind_pulses`、`commit`、持久化状态/事件，
    以及非脉冲变更（寄存器清零、总电量设置）必须先 commit 再对外报成功。
+7. stategrid 的 EEPROM endurance、最大持续负载和 `EC_SaveDiff` 语义；决定
+   snapshot 的 2 kWh 突然丢失窗口是否可接受。
+8. journal 的端子级窗口：ISR/second-task drain 最多 1 秒/64 个脉冲。若产品
+   要求端子级 1 脉冲，必须改 drain 路径，不只是换存储引擎。
 
 ## 11. 测试计划与证明目标
 
