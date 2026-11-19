@@ -87,7 +87,8 @@
 - [x] 转换告警棘轮。`tools/check_conversion.py` 和 `host:conversion`。
 - [x] 死代码棘轮。`tools/check_dead_code.py`。
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
-  host runner）、stategrid 91 条验收、IDIS 各 11 条验收、EEPROM 损坏采样。
+  host runner）、两个 target 的验收套件（条数见验收矩阵和 runner 输出）、
+  EEPROM 损坏采样。
 - [x] 形式化检查。`tools/check_formal.sh`：CBMC（A-XDR）、TLA+（block
   transfer）、Lean（FIFO 容量）。GitHub workflow 安装工具后按 `--strict` 跑。
 - [ ] 并发与性能预算的自动阈值。当前只有 ROM/RAM 断言和验收，没有调度时序预算。
