@@ -1,7 +1,9 @@
 # 能量脉冲持久化（port 与引擎层）
 
 状态：E1 实现完成。E2a 已把 journal 接到 IDIS 裸机与 host；IDIS FreeRTOS
-按 ROM 预算保留旧整记录路径，stategrid 留给 E2b。
+已按同一组合绑定，但 IRQ lane 超 103 KiB 预算 1144 B（pinned 14.3.rel1），
+差额来自 metering 换算的 float→int64 拉入的 libgcc double 软浮点，待决定；
+stategrid 留给 E2b。
 
 参考输入：
 

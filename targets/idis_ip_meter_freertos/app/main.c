@@ -35,8 +35,12 @@
 #include "targets/idis_ip_meter_freertos/cosem/nd_idis_profiles.h"
 #include "targets/idis_ip_meter_freertos/cosem/nd_idis_scheduler.h"
 #include "targets/idis_ip_meter_freertos/mapper_idis/nd_idis_ids.h"
+#include "infra/drivers/storage/block/block_ops.h"
+#include "infra/storage/pulse_store.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
+#include "targets/idis_ip_meter_freertos/board/board_eeprom.h"
+#include "targets/idis_ip_meter_freertos/board/board_flash.h"
 
 
 /* shortcut: fixed wait for the PMU hold-up budget; tune when hardware is known. */
@@ -64,16 +68,34 @@ enum {
     EEPROM_SETUP = 36864u,
     EEPROM_REGISTRY = ND_IDIS_REGISTRY_EEPROM_OFFSET,
     EEPROM_PERIOD = 300u,
+    EEPROM_ENERGY_BASE = 0xE800u,
+    EEPROM_ENERGY_BASE_ALT = 0xEC00u,
+    EEPROM_ENERGY_BASE_BYTES = 1024u,
+    /* Free between the 640 KiB profile region and the 1 MiB image region. */
+    FLASH_ENERGY_JOURNAL = 0xA0000u,
+    FLASH_ENERGY_JOURNAL_BYTES = 16384u,
     FLASH_IMAGE = 1048576u
 };
 
 static nd_idis_objects_t objects;
-static nd_cosem_port_t port;
-static nd_clock_port_t clock_port;
-static nd_measurement_port_t measurement;
-/* cm0_systick_init() programs a 10 ms SysTick, and ndv_timer_tick() uses
- * that same unit. Keep the second counter separate from the timer ticks. */
-static uint64_t energy_pulse_fraction;
+
+/* One composition context. Ports, engine storage and the pulse accumulator
+ * are constructed once and injected, so the product adds no file-scope
+ * mutable state beyond this aggregate and the object aggregate. */
+typedef struct {
+    nd_cosem_port_t port;
+    nd_clock_port_t clock_port;
+    nd_measurement_port_t measurement;
+    nd_pulse_store_storage_t energy_pulse_storage;
+    nd_eeprom_block_t energy_eeprom_block;
+    nd_flash_block_t energy_flash_block;
+    /* cm0_systick_init() programs a 10 ms SysTick, and ndv_timer_tick() uses
+     * that same unit. Keep the second counter separate from the timer ticks. */
+    uint64_t energy_pulse_fraction;
+    int energy_commit_pending;
+} nd_idis_composition_t;
+
+static nd_idis_composition_t composition;
 static uint32_t last_save;
 static int power_failed;
 static int cover_open;
@@ -152,15 +174,35 @@ static nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
     };
 }
 
+static int energy_pulse_store_init(void)
+{
+    nd_eeprom_block_init(&composition.energy_eeprom_block, board_eeprom(),
+                         BOARD_EEPROM_SIZE);
+    nd_flash_block_init(&composition.energy_flash_block, board_flash(),
+                        BOARD_FLASH_SIZE);
+    nd_pulse_store_config_t config = {
+        .block = nd_flash_block_port(&composition.energy_flash_block),
+        .base_block = nd_eeprom_block_port(&composition.energy_eeprom_block),
+        .journal_offset = FLASH_ENERGY_JOURNAL,
+        .journal_bytes = FLASH_ENERGY_JOURNAL_BYTES,
+        .base_offset = {EEPROM_ENERGY_BASE, EEPROM_ENERGY_BASE_ALT},
+        .base_capacity = EEPROM_ENERGY_BASE_BYTES,
+        /* The MX25L3206E byte-program endurance is not confirmed; 8 bounds a
+         * power cut at 7 pulses and cuts byte programs by 8. */
+        .granularity = 8u,
+    };
+
+    return nd_pulse_store_init(&composition.energy_pulse_storage, &config);
+}
+
 static void load_persisted(void)
 {
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_load(&objects.clock, eeprom, EEPROM_CLOCK);
-    /* No pulse port: the journal and snapshot engines do not fit the pinned
-     * ROM margin, so the whole-record path keeps its commit-interval loss
-     * window. See docs/design/energy-pulse-store.md. */
-    (void)nd_idis_energy_load(&objects.energy, NULL, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_load(&objects.energy,
+                              nd_pulse_store_port(&composition.energy_pulse_storage),
+                              eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_load(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_load(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_load(&objects.disconnect, eeprom,
@@ -205,7 +247,9 @@ static void save_persisted(void)
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port();
     (void)nd_idis_clock_save(&objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_save(&objects.energy, NULL, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_save(&objects.energy,
+                              nd_pulse_store_port(&composition.energy_pulse_storage),
+                              eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_ic_disconnect_save(&objects.disconnect, eeprom,
@@ -258,19 +302,19 @@ static void init_objects(void)
 {
     memset(&objects, 0, sizeof(objects));
 
-    clock_port = (nd_clock_port_t){
+    composition.clock_port = (nd_clock_port_t){
         .ctx = NULL,
         .read = clock_read,
         .write = clock_write,
     };
-    measurement = (nd_measurement_port_t){
+    composition.measurement = (nd_measurement_port_t){
         .ctx = NULL,
         .read = board_measurement_read,
     };
 
-    nd_idis_clock_init(&objects.clock, &clock_port);
+    nd_idis_clock_init(&objects.clock, &composition.clock_port);
     nd_energy_set_init(&objects.energy, 2000);
-    nd_idis_average_init(&objects.average, &measurement);
+    nd_idis_average_init(&objects.average, &composition.measurement);
     nd_pq_config_t pq_config = {
         .voltage_sag = 2000,
         .voltage_swell = 2500,
@@ -324,25 +368,25 @@ static void init_objects(void)
 
     int profiles_ok =
         nd_idis_profile_table_init(&objects.profiles, board_flash_port(),
-                                   &clock_port)
+                                   &composition.clock_port)
         > 0;
     mcu_clear_watchdog();
 
-    port = (nd_cosem_port_t){
+    composition.port = (nd_cosem_port_t){
         .ctx = &objects,
         .get = nd_cosem_port_get,
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
-    nd_idis_script_bind_port(&objects.scripts, &port);
+    nd_idis_profiles_bind_port(&objects.profiles, &composition.port);
+    nd_idis_script_bind_port(&objects.scripts, &composition.port);
     nd_idis_script_bind_store(&objects.scripts, board_store_port(),
                               EEPROM_SCRIPT);
     nd_idis_image_bind_store(&objects.image, board_flash_port(), FLASH_IMAGE);
 
     objects.reg.clock = &objects.clock;
     objects.reg.energy = &objects.energy;
-    objects.reg.measurement = &measurement;
+    objects.reg.measurement = &composition.measurement;
 #ifndef IDIS_PHASES
 #define IDIS_PHASES 1
 #endif
@@ -354,7 +398,7 @@ static void init_objects(void)
     nd_idis_event_bind_log(
         &objects.event,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
-        &port, &clock_port, 16);
+        &composition.port, &composition.clock_port, 16);
     nd_idis_event_bind_category_log(
         &objects.event, ND_IDIS_EVENT_LOG_FRAUD,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_FRAUD_LOG));
@@ -376,13 +420,14 @@ static void init_objects(void)
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
+    (void)energy_pulse_store_init();
     load_persisted();
     nd_idis_single_action_apply_defaults(&objects.single_action);
     nd_dlms_datetime_t boot_clock;
     if (clock_read(NULL, &boot_clock) != 0
         || (boot_clock.status & 0x01) != 0) {
         /* IDIS default tariff: script 1 when the clock is invalid. */
-        (void)nd_idis_script_execute(&objects.scripts, &port, 1,
+        (void)nd_idis_script_execute(&objects.scripts, &composition.port, 1,
                                      &ND_OBIS_SCRIPT_TARIFF, 1);
     }
     if (!profiles_ok) {
@@ -429,16 +474,23 @@ static void accumulate_energy(void)
     }
     int64_t watts = power.value;
     uint64_t magnitude = (uint64_t)(watts < 0 ? -watts : watts);
-    energy_pulse_fraction += magnitude * 1000000ULL / 1800ULL;
-    uint32_t pulses = (uint32_t)(energy_pulse_fraction / 1000000ULL);
-    energy_pulse_fraction %= 1000000ULL;
+    composition.energy_pulse_fraction += magnitude * 1000000ULL / 1800ULL;
+    uint32_t pulses =
+        (uint32_t)(composition.energy_pulse_fraction / 1000000ULL);
+    composition.energy_pulse_fraction %= 1000000ULL;
     if (pulses > 0) {
-        nd_energy_channel_id_t channel =
-            watts < 0 ? ND_ENERGY_CHANNEL_ACTIVE_EXPORT
-                      : ND_ENERGY_CHANNEL_ACTIVE_IMPORT;
-        (void)nd_energy_set_add_pulses(
-            &objects.energy, channel,
-            nd_ic_register_activation_tariff(&objects.activation), pulses);
+        nd_energy_direction_t direction =
+            watts < 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
+        uint8_t tariff =
+            nd_ic_register_activation_tariff(&objects.activation);
+        nd_pulse_store_t *store =
+            nd_pulse_store_port(&composition.energy_pulse_storage);
+        for (uint32_t pulse = 0; pulse < pulses; pulse++) {
+            if (nd_idis_energy_pulse(&objects.energy, store, direction,
+                                     tariff) != 0) {
+                composition.energy_commit_pending = 1;
+            }
+        }
     }
 }
 
@@ -462,7 +514,9 @@ static void accumulate_demand(void)
 static void save_critical_state(void)
 {
     nd_store_t *eeprom = board_store_port();
-    (void)nd_idis_energy_save(&objects.energy, NULL, eeprom, EEPROM_ENERGY);
+    (void)nd_idis_energy_save(&objects.energy,
+                              nd_pulse_store_port(&composition.energy_pulse_storage),
+                              eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_idis_event_save(&objects.event, eeprom, EEPROM_EVENT);
@@ -502,8 +556,8 @@ static void on_second(uint32_t seconds)
     accumulate_demand();
 
     (void)nd_idis_average_on_second(&objects.average);
-    (void)nd_idis_pq_on_second(&objects.pq, &measurement, &objects.event,
-                               &now);
+    (void)nd_idis_pq_on_second(&objects.pq, &composition.measurement,
+                               &objects.event, &now);
     (void)nd_idis_calendar_tick(&objects.calendar, &now);
     for (uint8_t index = 0; index < 3; index++) {
         (void)nd_idis_calendar_tick(&objects.calendar_extra[index], &now);
@@ -513,18 +567,21 @@ static void on_second(uint32_t seconds)
         &objects.calendar_extra[1], &objects.calendar_extra[2],
     };
     (void)nd_idis_scheduler_on_second_multi(
-        &objects.scheduler, calendars, 4, &objects.scripts, &port, 1, &now);
+        &objects.scheduler, calendars, 4, &objects.scripts, &composition.port,
+        1, &now);
     (void)nd_push_on_second(&objects.push.state, &now);
-    (void)nd_idis_single_action_on_second(&objects.single_action, &port,
-                                          &objects.scripts, 1, &now);
-    (void)nd_idis_monitor_on_second(&objects.monitors, &port, &objects.scripts,
-                                    1);
-    (void)nd_idis_limiter_on_second(&objects.limiter, &port, &objects.scripts,
-                                    1);
+    (void)nd_idis_single_action_on_second(&objects.single_action,
+                                          &composition.port, &objects.scripts,
+                                          1, &now);
+    (void)nd_idis_monitor_on_second(&objects.monitors, &composition.port,
+                                    &objects.scripts, 1);
+    (void)nd_idis_limiter_on_second(&objects.limiter, &composition.port,
+                                    &objects.scripts, 1);
     for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
         (void)nd_idis_mbus_on_second(&objects.mbus, channel);
     }
-    (void)nd_idis_profiles_on_second(&objects.profiles, &port, 16, &clock);
+    (void)nd_idis_profiles_on_second(&objects.profiles, &composition.port,
+                                     16, &clock);
 
     int connected =
         objects.disconnect.control_state == ND_DISCONNECT_CONNECTED;
@@ -552,6 +609,12 @@ static void on_second(uint32_t seconds)
     if (seconds - last_save >= EEPROM_PERIOD) {
         last_save = seconds;
         freertos_request_save();
+    }
+    if (composition.energy_commit_pending
+        && nd_idis_energy_save(&objects.energy,
+                               nd_pulse_store_port(&composition.energy_pulse_storage),
+                               board_store_port(), EEPROM_ENERGY) == 0) {
+        composition.energy_commit_pending = 0;
     }
 }
 

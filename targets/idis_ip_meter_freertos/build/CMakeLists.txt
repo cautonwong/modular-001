@@ -87,9 +87,6 @@ target_include_directories(idis_freertos PRIVATE
     ${ROOT}/infra/third_party/arm/cmsis)
 
 target_compile_definitions(idis_freertos PRIVATE IDIS_PHASES=${IDIS_PHASES})
-# The pulse engines do not fit the pinned ROM margin (docs/design/
-# energy-pulse-store.md), so this product keeps the whole-record path.
-target_compile_definitions(idis_freertos PRIVATE ND_IDIS_ENERGY_LEGACY_ONLY=1)
 # Board transport modes are compile-time and selected per product. Defaults
 # keep the polling path that has HIL history.
 set(ND_BOARD_UART_MODE 0 CACHE STRING "0 poll, 1 irq")
