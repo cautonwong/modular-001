@@ -7,23 +7,24 @@
  *     infra/memory/sector_store.c
  *
  * The device is 8 bytes of NOR in two 4-byte sectors: erase fills a sector
- * with 0xFF, writes store the bytes, reads copy them back. Frama_C_interval_split
+ * with 0xFF, a program only clears bits (backing &= buffer), reads copy the
+ * bytes back. Frama_C_interval_split
  * gives every offset and length its own abstract state (the split range
  * reaches one aligned out-of-range erase, 12, so that guard is also
  * executed), and -eva-min-loop-unroll unrolls the bounded loops. Each state
  * then has an exact sector base, so the sector arithmetic is decidable and
- * the checker can require 0 alarms, 100% statements reached and no unknown
- * or invalid logical property.
+ * the checker can require 0 alarms, the pinned statement totals, and no
+ * unknown or invalid logical property.
  *
- * The harness binds the geometry that nd_sector_store_init does not check:
- * capacity 8 is a whole number of 4-byte sectors, sector_size is a nonzero
- * power of two, and the sector buffer holds a sector. docs/guides/verification.md
- * records these as unenforced init assumptions.
+ * The harness binds the geometry that nd_sector_store_init checks: capacity 8
+ * is a whole number of 4-byte sectors, sector_size is a nonzero power of two,
+ * and the sector buffer holds a sector. docs/guides/verification.md records
+ * the fail-closed init rule.
  *
  * Failures are injected deterministically so every production error return is
  * executed. The window check covers the erase invalidation; the write path's
- * invalidation is proved in formal/cbmc/sector_store.c because Eva cannot
- * assert its value effect (memcmp's result is opaque to the value domain).
+ * value effect is proved in formal/cbmc/sector_store.c, because memcmp's
+ * result is opaque to the value domain and the store splits on it.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -88,7 +89,7 @@ static int device_write(void *ctx, uint32_t offset, const uint8_t *buffer,
         return -1;
     }
     for (size_t i = 0; i < length; i++) {
-        backing[offset + i] = buffer[i];
+        backing[offset + i] &= buffer[i];
     }
     return 0;
 }
@@ -131,6 +132,7 @@ int main(void)
     nd_sector_store_t no_erase;
     nd_sector_store_t no_write;
     nd_sector_store_t no_sector;
+    nd_sector_store_t bad_geometry;
 
     Frama_C_make_unknown((char *)backing, CAP);
     Frama_C_make_unknown((char *)src, CAP);
@@ -148,6 +150,9 @@ int main(void)
                          CAP, SECTOR, window_buf, 1u);
     nd_sector_store_init(&no_sector, NULL, device_read, device_erase,
                          device_write, CAP, SECTOR, NULL, 1u);
+    /* The rejected geometry zeroes the device state, so every call fails -1. */
+    nd_sector_store_init(&bad_geometry, NULL, device_read, device_erase,
+                         device_write, CAP, 0u, window_buf, 1u);
     nd_sector_store_init(NULL, NULL, NULL, NULL, NULL, CAP, SECTOR,
                          window_buf, 1u);
     (void)nd_sector_store_port(&store);
@@ -162,6 +167,7 @@ int main(void)
     run(&no_erase, offset, length);
     run(&no_write, offset, length);
     run(&no_sector, offset, length);
+    run(&bad_geometry, offset, length);
 
     /* A window fill in one sector followed by a refill in the other. */
     (void)store.port.read(store.port.ctx, 0u, dst, 4u);

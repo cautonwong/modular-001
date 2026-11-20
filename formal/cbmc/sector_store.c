@@ -2,15 +2,15 @@
  * Bounded proof for the sector store's guard, read-through window and
  * read-modify-erase-write paths.
  *
- * sector_store.c is compiled directly. The device is a byte-addressed memory
- * whose erase fills one sector with 0xFF, the NOR state the write path
- * expects. The proof runs on two 4-byte sectors: small enough to unroll, and
- * a power-of-two sector size over a whole-sector capacity, which the code
- * relies on but nd_sector_store_init does not check. Neither does it check
- * that the size is nonzero or that the sector buffer holds a whole sector.
- * The binding uses 4096-byte sectors over a flash that is a whole number of
- * sectors, so the harness assumes the same geometry; the verification guide
- * records the missing checks.
+ * sector_store.c is compiled directly. The device is byte-addressed NOR: an
+ * erase fills one sector with 0xFF, and a program only clears bits
+ * (memory &= buffer), so a write to a non-blank cell cannot silently pass as
+ * the requested bytes. That is what makes the erase-before-program path
+ * load-bearing: with the read-modify-erase-write branch removed, a rewrite of
+ * a non-blank sector is proved to fail. The proof runs on two 4-byte sectors,
+ * the geometry nd_sector_store_init now checks: sector_size is a nonzero power
+ * of two, capacity is a whole number of sectors, and the sector buffer holds a
+ * sector. The binding uses 4096-byte sectors over a whole number of sectors.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -64,8 +64,37 @@ static int device_write(void *ctx, uint32_t offset, const uint8_t *buffer,
     if (offset > DEVICE_BYTES || length > DEVICE_BYTES - offset) {
         return -1;
     }
-    memcpy(memory + offset, buffer, length);
+    for (size_t index = 0; index < length; index++) {
+        memory[offset + index] &= buffer[index];
+    }
     return 0;
+}
+
+static int failing_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                        size_t length)
+{
+    (void)ctx;
+    (void)offset;
+    (void)buffer;
+    (void)length;
+    return -1;
+}
+
+static int failing_erase(void *ctx, uint32_t offset)
+{
+    (void)ctx;
+    (void)offset;
+    return -1;
+}
+
+static int failing_write(void *ctx, uint32_t offset, const uint8_t *buffer,
+                         size_t length)
+{
+    (void)ctx;
+    (void)offset;
+    (void)buffer;
+    (void)length;
+    return -1;
 }
 
 static void init_stores(void)
@@ -290,6 +319,58 @@ static void erase_invalidates_window(void)
     }
 }
 
+/*
+ * Each device callback fails on its own store, so every production error
+ * return is proved to reach the caller instead of a silent success.
+ */
+static void fault_checks(void)
+{
+    nd_sector_store_t no_read;
+    nd_sector_store_t no_erase;
+    nd_sector_store_t no_write;
+    uint8_t source[DEVICE_BYTES] = {0x5Au, 0x5Au, 0x5Au, 0x5Au,
+                                    0x5Au, 0x5Au, 0x5Au, 0x5Au};
+    uint8_t dest[DEVICE_BYTES];
+    uint8_t before[DEVICE_BYTES];
+    int result;
+
+    nd_sector_store_init(&no_read, NULL, failing_read, device_erase,
+                         device_write, DEVICE_BYTES, SECTOR_BYTES,
+                         window_sector, 1u);
+    result = nd_store_read(nd_sector_store_port(&no_read), 0u, dest, 1u);
+    __CPROVER_assert(result == -1, "a device read failure fails the read");
+    result = nd_store_write(nd_sector_store_port(&no_read), 0u, source, 1u);
+    __CPROVER_assert(result == -1,
+                     "a device read failure fails the write's sector read");
+
+    nd_sector_store_init(&no_erase, NULL, device_read, failing_erase,
+                         device_write, DEVICE_BYTES, SECTOR_BYTES,
+                         window_sector, 1u);
+    memory[0] = 0x00u;
+    memcpy(before, memory, DEVICE_BYTES);
+    result = nd_store_write(nd_sector_store_port(&no_erase), 0u, source, 1u);
+    __CPROVER_assert(result == -1,
+                     "a device erase failure fails the read-modify-write");
+    __CPROVER_assert(memcmp(memory, before, DEVICE_BYTES) == 0,
+                     "a failed erase leaves the device alone");
+
+    nd_sector_store_init(&no_write, NULL, device_read, device_erase,
+                         failing_write, DEVICE_BYTES, SECTOR_BYTES,
+                         window_sector, 1u);
+    memset(memory, 0xFF, DEVICE_BYTES);
+    memcpy(before, memory, DEVICE_BYTES);
+    result = nd_store_write(nd_sector_store_port(&no_write), 0u, source, 1u);
+    __CPROVER_assert(result == -1,
+                     "a device write failure fails the blank-sector write");
+    __CPROVER_assert(memcmp(memory, before, DEVICE_BYTES) == 0,
+                     "a failed blank-sector write leaves the device alone");
+
+    memory[0] = 0x00u;
+    result = nd_store_write(nd_sector_store_port(&no_write), 0u, source, 1u);
+    __CPROVER_assert(result == -1,
+                     "a device write failure fails the read-modify-write");
+}
+
 int main(void)
 {
     init_stores();
@@ -299,5 +380,6 @@ int main(void)
     window_read_matches_direct();
     write_invalidates_window();
     erase_invalidates_window();
+    fault_checks();
     return 0;
 }

@@ -111,7 +111,14 @@ void nd_sector_store_init(nd_sector_store_t *store, void *ctx,
     if (store == NULL) {
         return;
     }
-    *store = (nd_sector_store_t){
+    /* The sector arithmetic relies on a nonzero power-of-two sector size, a
+     * whole number of sectors, and a buffer that holds a sector. Invalid
+     * geometry zeroes the device half but keeps the port wired, so every call
+     * fails closed with -1. */
+    int geometry_ok = sector_buffer != NULL && sector_size != 0u
+                      && (sector_size & (sector_size - 1u)) == 0u
+                      && capacity % sector_size == 0u;
+    nd_sector_store_t valid = {
         .ctx = ctx,
         .read = read,
         .erase = erase,
@@ -120,11 +127,21 @@ void nd_sector_store_init(nd_sector_store_t *store, void *ctx,
         .sector_size = sector_size,
         .sector = sector_buffer,
         .window_enabled = enable_window,
+        .port = {
+            .ctx = store,
+            .read = store_read,
+            .write = store_write,
+            .erase = store_erase,
+        },
     };
-    store->port.ctx = store;
-    store->port.read = store_read;
-    store->port.write = store_write;
-    store->port.erase = store_erase;
+    *store = geometry_ok ? valid : (nd_sector_store_t){
+        .port = {
+            .ctx = store,
+            .read = store_read,
+            .write = store_write,
+            .erase = store_erase,
+        },
+    };
 }
 
 nd_store_t *nd_sector_store_port(nd_sector_store_t *store)
