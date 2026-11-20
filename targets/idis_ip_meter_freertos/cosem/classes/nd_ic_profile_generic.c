@@ -670,12 +670,13 @@ static int read_unsigned_param(nd_axdr_reader_t *in, uint32_t *value)
 
 static int write_row_at(nd_axdr_writer_t *out,
                         const nd_idis_profile_state_t *profile,
+                        const nd_profile_store_snapshot_t *snapshot,
                         uint32_t index)
 {
     uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
     size_t length = 0;
-    if (nd_profile_store_read(&profile->store, index, record, sizeof(record),
-                              &length) != 0) {
+    if (nd_profile_store_read_at(&profile->store, snapshot, index, record,
+                                 sizeof(record), &length) != 0) {
         return -1;
     }
     profile_selection_t selection = {0};
@@ -710,9 +711,10 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
             || read_unsigned_param(in, &to) != 0 || from == 0 || to < from) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        uint32_t entries = nd_profile_store_entries(&profile->store);
-        if (to > entries) {
-            to = entries;
+        nd_profile_store_snapshot_t snapshot;
+        nd_profile_store_snapshot(&profile->store, &snapshot);
+        if (to > snapshot.entries) {
+            to = snapshot.entries;
         }
         if (from > to) {
             nd_axdr_put_array_header(out, 0);
@@ -720,7 +722,7 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
         }
         nd_axdr_put_array_header(out, (uint16_t)(to - from + 1));
         for (uint32_t index = from; index <= to; index++) {
-            if (write_row_at(out, profile, index - 1) != 0) {
+            if (write_row_at(out, profile, &snapshot, index - 1) != 0) {
                 return ND_ERR_OPERATION_NOT_POSSIBLE;
             }
         }
@@ -732,11 +734,13 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
         if (read_unsigned_param(in, &index) != 0 || index == 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        if (index > nd_profile_store_entries(&profile->store)) {
+        nd_profile_store_snapshot_t snapshot;
+        nd_profile_store_snapshot(&profile->store, &snapshot);
+        if (index > snapshot.entries) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         nd_axdr_put_array_header(out, 1);
-        if (write_row_at(out, profile, index - 1) != 0) {
+        if (write_row_at(out, profile, &snapshot, index - 1) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         return nd_axdr_writer_ok(out) ? ND_OK

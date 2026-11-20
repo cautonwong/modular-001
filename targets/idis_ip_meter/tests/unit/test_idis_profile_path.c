@@ -644,6 +644,49 @@ static int response_rows(const uint8_t *buffer, size_t length,
     return 0;
 }
 
+/* Minutes of the clock column, first in every profile row. */
+static unsigned int response_clock_minutes(const uint8_t *buffer, size_t length,
+                                           uint8_t *minutes,
+                                           unsigned int capacity)
+{
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, length);
+    if (nd_axdr_get_tag(&in) != ND_AXDR_ARRAY) {
+        return 0;
+    }
+    (void)nd_axdr_get_length(&in);
+    unsigned int count = 0;
+    while (nd_axdr_remaining(&in) > 0) {
+        if (nd_axdr_get_tag(&in) != ND_AXDR_STRUCTURE) {
+            return 0;
+        }
+        uint16_t fields = nd_axdr_get_length(&in);
+        if (fields == 0 || nd_axdr_get_tag(&in) != ND_AXDR_DATE_TIME) {
+            return 0;
+        }
+        (void)nd_axdr_get_u16(&in);
+        (void)nd_axdr_get_u8(&in);
+        (void)nd_axdr_get_u8(&in);
+        (void)nd_axdr_get_u8(&in);
+        (void)nd_axdr_get_u8(&in);
+        uint8_t minute = nd_axdr_get_u8(&in);
+        (void)nd_axdr_get_u8(&in);
+        (void)nd_axdr_get_u8(&in);
+        (void)nd_axdr_get_i16(&in);
+        (void)nd_axdr_get_u8(&in);
+        if (count < capacity) {
+            minutes[count] = minute;
+        }
+        count++;
+        for (uint16_t field = 1; field < fields; field++) {
+            if (nd_axdr_skip_value(&in) != 0) {
+                return 0;
+            }
+        }
+    }
+    return count;
+}
+
 static void test_profile_get_snapshot_holds_header_and_rows(void)
 {
     static uint8_t memory[4096];
@@ -759,6 +802,138 @@ static void test_profile_get_rejects_append_that_wraps_snapshot(void)
                                             &ND_OBIS_BILLING_PROFILE, 2,
                                             &selector_reader, &out));
     TEST_ASSERT_EQUAL_UINT(0, counted.append_at_read);
+}
+
+static void test_profile_action_range_snapshot_holds_rows(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 0, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    counted.inner = *nd_byte_store_port(&store);
+    counted.port = (nd_store_t){.ctx = &counted,
+                                .read = counting_read,
+                                .write = counting_write,
+                                .erase = counting_erase};
+    counted.append_profile = profile;
+    counted.append_minute = 8;
+    counted.append_at_read = 0;
+    profile->store.store = &counted.port;
+
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    for (uint8_t index = 0; index < 8; index++) {
+        now.time.minute = index;
+        fake_clock_now = (nd_dlms_datetime_t){
+            .year = 2026, .month = 11, .day = 11, .minute = index};
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_idis_profile_capture(profile, &port, 16, &now));
+    }
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+
+    uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 8};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, range, sizeof(range));
+    uint8_t buffer[256];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    counted.append_at_read = 1;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 3,
+                                               &in, &out));
+    TEST_ASSERT_EQUAL_UINT(0, counted.append_at_read);
+    TEST_ASSERT_EQUAL_UINT(8, counted.reads);
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+
+    uint16_t declared = 0;
+    unsigned int rows = 0;
+    TEST_ASSERT_EQUAL_INT(0, response_rows(buffer, out.len, &declared, &rows));
+    TEST_ASSERT_EQUAL_UINT16(8, declared);
+    TEST_ASSERT_EQUAL_UINT(8, rows);
+    uint8_t minutes[8] = {0};
+    TEST_ASSERT_EQUAL_UINT(
+        8, response_clock_minutes(buffer, out.len, minutes, 8));
+    const uint8_t expected[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, minutes, 8);
+}
+
+static void test_profile_action_index_snapshot_holds_row(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 0, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    counted.inner = *nd_byte_store_port(&store);
+    counted.port = (nd_store_t){.ctx = &counted,
+                                .read = counting_read,
+                                .write = counting_write,
+                                .erase = counting_erase};
+    counted.append_profile = profile;
+    counted.append_minute = 8;
+    counted.append_at_read = 0;
+    profile->store.store = &counted.port;
+
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    for (uint8_t index = 0; index < 8; index++) {
+        now.time.minute = index;
+        fake_clock_now = (nd_dlms_datetime_t){
+            .year = 2026, .month = 11, .day = 11, .minute = index};
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_idis_profile_capture(profile, &port, 16, &now));
+    }
+
+    uint8_t index_bytes[2] = {ND_AXDR_INTEGER, 1};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, index_bytes, sizeof(index_bytes));
+    uint8_t buffer[64];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    counted.append_at_read = 1;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 4,
+                                               &in, &out));
+    TEST_ASSERT_EQUAL_UINT(0, counted.append_at_read);
+    TEST_ASSERT_EQUAL_UINT(1, counted.reads);
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+
+    uint16_t declared = 0;
+    unsigned int rows = 0;
+    TEST_ASSERT_EQUAL_INT(0, response_rows(buffer, out.len, &declared, &rows));
+    TEST_ASSERT_EQUAL_UINT16(1, declared);
+    TEST_ASSERT_EQUAL_UINT(1, rows);
+    uint8_t minutes[1] = {0};
+    TEST_ASSERT_EQUAL_UINT(1,
+                           response_clock_minutes(buffer, out.len, minutes, 1));
+    TEST_ASSERT_EQUAL_UINT8(0, minutes[0]);
 }
 
 static void test_profile_compresses_repeated_values(void)
@@ -1058,6 +1233,8 @@ int main(void)
     RUN_TEST(test_profile_value_range_get_read_counts);
     RUN_TEST(test_profile_get_snapshot_holds_header_and_rows);
     RUN_TEST(test_profile_get_rejects_append_that_wraps_snapshot);
+    RUN_TEST(test_profile_action_range_snapshot_holds_rows);
+    RUN_TEST(test_profile_action_index_snapshot_holds_row);
     RUN_TEST(test_profile_compresses_repeated_values);
     RUN_TEST(test_profile_compresses_status);
     RUN_TEST(test_profile_encodes_delta_values);
