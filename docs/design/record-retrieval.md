@@ -59,8 +59,11 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   拒绝。快照只占 RAM，不增加 store 读（P-a/P-c 的读计数不变）。TLA+
   `formal/tla/ProfileGet.tla` 的 SnapshotSpec 证明 `CountEqualsEmitted`；旧的
   两趟并发 spec 保留为反例文档（header 1、append 一条匹配记录、emit 2 行）。
-  第二个 actor（save worker、查询 worker 或 block session）现在可以与 GET
-  重叠而不产生不一致响应。
+  第二个 actor（save worker、查询 worker 或 block session）现在可以与
+  **attribute-2 GET** 重叠而不产生不一致响应。class-7 methods 3/4
+  （`get_buffer_by_range` / `get_buffer_by_index`）仍按行读实时 entries，
+  没有单一快照，第二个 actor 仍可能让这两条路径返回不一致的行集；扩展是
+  单独立项，不在本次修复范围内。
 
 ## 4. 698 的映射与取舍
 
@@ -103,7 +106,9 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   （编译真实的 `nd_profile_store.c`，证明槽头校验与 payload 拷贝边界）、
   `formal/tla/ProfileGet.tla`（SnapshotSpec 证明 `CountEqualsEmitted`；旧的
   两趟并发 spec 保留为反例文档）；都接进 `tools/check_formal.sh`
-  （Lean 由 lake 的模块 glob 枚举）。
+  （Lean 由 lake 的模块 glob 枚举）。`ProfileGet.tla` 把 sequence 抽象为
+  无界 Natural，实现是 16 位 modulo 65536；模型不覆盖“精确 65,536 次 append
+  后旧槽 sequence 再次等于预测值”的别名情形，这是已知残余，不在证明范围内。
 
 ## 7. profile 存储的 pre-v4 升级路径与启动扫描预算
 
