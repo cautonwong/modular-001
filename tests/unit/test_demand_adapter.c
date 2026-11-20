@@ -10,6 +10,22 @@
 #define BASE 999960u
 #define AT(seconds) (BASE + (seconds))
 
+/* Goldens are the 28 B maxima block documented in record-retrieval.md: one
+ * version byte, one reserved byte, a little-endian CRC-16/X-25 over the block
+ * with the CRC field zero, then the max value, max fee and max time arrays for
+ * both demand objects. The CRC is derived at the documented offsets, not from
+ * a firmware run. */
+static const uint8_t GOLDEN_DEMAND[28] = {
+    0x01, 0x00, 0x9C, 0x97, 0xE8, 0x03, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00,
+    0xE8, 0x03, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00, 0x44, 0x43, 0x0F, 0x00,
+    0x44, 0x43, 0x0F, 0x00,
+};
+static const uint8_t GOLDEN_DEMAND_V0[28] = {
+    0x00, 0x00, 0x82, 0x59, 0xE8, 0x03, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00,
+    0xE8, 0x03, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00, 0x44, 0x43, 0x0F, 0x00,
+    0x44, 0x43, 0x0F, 0x00,
+};
+
 static unsigned char arena_buffer[512];
 static nd_arena_t arena;
 static int32_t power;
@@ -181,6 +197,45 @@ static void test_unknown_oad_and_invalid_arguments_are_rejected(void)
     TEST_ASSERT_NULL(nd_demand_adapter_create(nd_arena_allocator(&arena), NULL));
 }
 
+static void test_saved_block_matches_the_documented_golden(void)
+{
+    unsigned char blank[36];
+    const uint32_t restore_time = 2000000u;
+
+    memset(blank, 0xEE, sizeof(blank));
+    TEST_ASSERT_EQUAL_INT(1, nd_demand_adapter_restore(adapter, GOLDEN_DEMAND,
+                                                       sizeof(GOLDEN_DEMAND),
+                                                       restore_time));
+    TEST_ASSERT_EQUAL_UINT32(1000, view(ND_DEMAND_OAD_INTERVAL)->max_value);
+    TEST_ASSERT_EQUAL_UINT32(1000260, view(ND_DEMAND_OAD_INTERVAL)->max_time);
+    TEST_ASSERT_EQUAL_UINT32(1000, view(ND_DEMAND_OAD_SLIDING)->max_value);
+    TEST_ASSERT_EQUAL_INT(0, nd_demand_adapter_save(adapter, blank, sizeof(blank)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_DEMAND, blank, sizeof(GOLDEN_DEMAND));
+    for (uint32_t index = sizeof(GOLDEN_DEMAND); index < sizeof(blank); index++) {
+        TEST_ASSERT_EQUAL_HEX8(0xEE, blank[index]);
+    }
+}
+
+static void test_operating_maxima_match_the_documented_golden(void)
+{
+    unsigned char blank[36];
+
+    run_seconds(AT(0), 301);
+    memset(blank, 0xEE, sizeof(blank));
+    TEST_ASSERT_EQUAL_INT(0, nd_demand_adapter_save(adapter, blank, sizeof(blank)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_DEMAND, blank, sizeof(GOLDEN_DEMAND));
+}
+
+static void test_old_version_block_loads_zero_maxima(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, nd_demand_adapter_restore(adapter,
+                                                       GOLDEN_DEMAND_V0,
+                                                       sizeof(GOLDEN_DEMAND_V0),
+                                                       AT(0)));
+    TEST_ASSERT_EQUAL_UINT32(0, view(ND_DEMAND_OAD_INTERVAL)->max_value);
+    TEST_ASSERT_EQUAL_UINT32(0, view(ND_DEMAND_OAD_SLIDING)->max_value);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -193,5 +248,8 @@ int main(void)
     RUN_TEST(test_blank_and_corrupt_persistence_load_zero_maxima);
     RUN_TEST(test_clear_zeroes_everything);
     RUN_TEST(test_unknown_oad_and_invalid_arguments_are_rejected);
+    RUN_TEST(test_saved_block_matches_the_documented_golden);
+    RUN_TEST(test_operating_maxima_match_the_documented_golden);
+    RUN_TEST(test_old_version_block_loads_zero_maxima);
     return UNITY_END();
 }

@@ -13,6 +13,23 @@ static const nd_profile_store_opts_t legacy_opts = {
     .legacy_base_offset = 0,
 };
 
+/* Goldens are the on-media record documented by nd_profile_store.c: a 20 B
+ * big-endian header plus payload. CRC-16 is CCITT-FALSE over the first 18
+ * header bytes and the payload. A v3 record is the pre-v4 layout that init
+ * must hold instead of adopting. */
+static const uint8_t GOLDEN_V4_RECORD[23] = {
+    0x52, 0x45, 0x43, 0x31, 0x04, 0x55, 0x07, 0xEA, 0x0B, 0x0D, 0x0C, 0x22,
+    0x38, 0x00, 0x03, 0x00, 0x01, 0x00, 0x5A, 0xF4, 0x10, 0x20, 0x30,
+};
+static const uint8_t GOLDEN_V3_RECORD[21] = {
+    0x52, 0x45, 0x43, 0x31, 0x03, 0x00, 0x07, 0xEA, 0x0B, 0x0D, 0x0C,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0xC4, 0x46, 0x11,
+};
+static const uint8_t GOLDEN_MARK_RECORD[20] = {
+    0x54, 0x4D, 0x42, 0x31, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x3A, 0xF6,
+};
+
 typedef struct {
     nd_store_t port;
     nd_store_t inner;
@@ -297,6 +314,65 @@ static void test_read_error_mid_scan_fails_init(void)
                                                     3, 64, 0, NULL));
 }
 
+static void test_v4_record_matches_the_documented_golden(void)
+{
+    uint8_t record[] = {0x10, 0x20, 0x30};
+    nd_datetime_t time = {
+        .year = 2026, .month = 11, .day = 13, .hour = 12, .minute = 34,
+        .second = 56,
+    };
+
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0x55,
+                                                     record, sizeof(record)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_V4_RECORD, memory,
+                                  sizeof(GOLDEN_V4_RECORD));
+}
+
+static void test_literal_v4_golden_loads(void)
+{
+    uint8_t out[4] = {0};
+    size_t length = 0;
+
+    memset(memory, 0xFF, sizeof(memory));
+    memcpy(memory, GOLDEN_V4_RECORD, sizeof(GOLDEN_V4_RECORD));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &store.port, 0, 3,
+                                                   64, 0, NULL));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&profile));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&profile, 0, out, sizeof(out),
+                                                   &length));
+    TEST_ASSERT_EQUAL_size_t(3, length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(&GOLDEN_V4_RECORD[20], out, 3);
+}
+
+static void test_v3_golden_is_held_as_a_legacy_image(void)
+{
+    nd_profile_store_t reopened;
+    uint8_t record = 0x66;
+    nd_datetime_t time = time_at(1);
+
+    memset(memory, 0xFF, sizeof(memory));
+    /* Pre-v4 records start after the two 32 B metadata copies at the base. */
+    memcpy(memory + 64, GOLDEN_V3_RECORD, sizeof(GOLDEN_V3_RECORD));
+    TEST_ASSERT_EQUAL_INT(ND_PROFILE_STORE_LEGACY_IMAGE,
+                          nd_profile_store_init(&reopened, &store.port, 0, 3,
+                                                64, 0, &legacy_opts));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&reopened));
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&reopened, &time, 0,
+                                                      &record, 1));
+}
+
+static void test_reset_mark_matches_the_documented_golden(void)
+{
+    uint8_t record = 0xAA;
+    nd_datetime_t time = time_at(1);
+
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+                                                     &record, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(&profile));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_MARK_RECORD, memory + 64,
+                                  sizeof(GOLDEN_MARK_RECORD));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -310,5 +386,9 @@ int main(void)
     RUN_TEST(test_legacy_record_fails_closed_until_reset);
     RUN_TEST(test_read_error_during_recovery_fails_init);
     RUN_TEST(test_read_error_mid_scan_fails_init);
+    RUN_TEST(test_v4_record_matches_the_documented_golden);
+    RUN_TEST(test_literal_v4_golden_loads);
+    RUN_TEST(test_v3_golden_is_held_as_a_legacy_image);
+    RUN_TEST(test_reset_mark_matches_the_documented_golden);
     return UNITY_END();
 }
