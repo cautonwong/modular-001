@@ -5,8 +5,8 @@ The IDIS FreeRTOS target relies on a specific configuration: preemption,
 no time slicing, no task notifications, no mutexes, no software timers, a
 single-slot save queue and a worker one priority above the app task. The
 model and its rationale live in docs/design/freertos-thread-model.md.
-This checker fails when FreeRTOSConfig.h or freertos.c drifts from the
-recorded values, or when the record stops naming a frozen knob.
+This checker fails when FreeRTOSConfig.h, freertos.c or the doc table drifts
+from the recorded values, or when the record stops naming a frozen knob.
 
 A new FreeRTOS product with different values must extend the expected
 tables and the doc in the same change.
@@ -46,6 +46,8 @@ WORKER_STACK_WORDS = "512"
 DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(.+?)[ \t]*$",
                     re.MULTILINE)
 WORKER_TASK = re.compile(r'xTaskCreate\(worker_task,\s*"[^"]*",\s*(\w+)')
+APP_TASK = re.compile(
+    r'xTaskCreate\(app_task,\s*"[^"]*",\s*([^,]+),\s*[^,]+,\s*([^,]+)')
 
 SELF_CHECK_CONFIG = """
 #define configTICK_RATE_HZ 100u
@@ -68,6 +70,15 @@ SELF_CHECK_TASKS = """
 #define SAVE_QUEUE_DEPTH 1u
 xTaskCreate(worker_task, "work", 512, NULL, WORKER_TASK_PRIORITY, NULL);
 """
+SELF_CHECK_APP = """
+xTaskCreate(app_task, "app", APP_TASK_STACK_WORDS, NULL,
+            APP_TASK_PRIORITY, &app_task_handle);
+"""
+SELF_CHECK_DOC = "\n".join(
+    [f"| `{name}` | {value} | reason |"
+     for name, value in CONFIG_EXPECTED.items()]
+    + [f"`{name} {value}`" for name, value in TASK_EXPECTED.items()]
+    + ["worker 栈 512 words"])
 
 
 def macros(text: str) -> dict[str, str]:
@@ -75,6 +86,40 @@ def macros(text: str) -> dict[str, str]:
     for match in DEFINE.finditer(text):
         found[match.group(1)] = match.group(2).split("//", 1)[0].strip()
     return found
+
+
+def app_task_failures(where: str, text: str) -> list[str]:
+    """The app task must pass the frozen stack and priority macros."""
+    match = APP_TASK.search(text)
+    if match is None:
+        return [f"{where}: app xTaskCreate not found"]
+    failures = []
+    stack, priority = (group.strip() for group in match.groups())
+    if stack != "APP_TASK_STACK_WORDS":
+        failures.append(f"{where}: app stack is {stack}, "
+                        "expected APP_TASK_STACK_WORDS")
+    if priority != "APP_TASK_PRIORITY":
+        failures.append(f"{where}: app priority is {priority}, "
+                        "expected APP_TASK_PRIORITY")
+    return failures
+
+
+def doc_failures(text: str) -> list[str]:
+    """Every frozen knob must be recorded with its frozen value."""
+    failures = []
+    for name, value in CONFIG_EXPECTED.items():
+        row = re.compile(r"^\|\s*`" + re.escape(name) + r"`\s*\|\s*"
+                         + re.escape(value) + r"\s*\|", re.MULTILINE)
+        if not row.search(text):
+            failures.append(f"table row for {name} is not {value!r}")
+    for name, value in TASK_EXPECTED.items():
+        record = re.compile(re.escape(name) + r"[\s`]*" + re.escape(value)
+                            + r"(?![0-9A-Za-z_])")
+        if not record.search(text):
+            failures.append(f"{name} is not recorded as {value!r}")
+    if "512 words" not in text:
+        failures.append("the worker stack is not recorded as 512 words")
+    return failures
 
 
 def compare(where: str, found: dict[str, str],
@@ -113,6 +158,7 @@ def check_target(target: Path) -> list[str]:
                         CONFIG_EXPECTED)
     task_text = tasks.read_text(encoding="utf-8")
     failures += compare(f"{rel}/freertos.c", macros(task_text), TASK_EXPECTED)
+    failures += app_task_failures(f"{rel}/freertos.c", task_text)
     for name in ("xTaskCreate(app_task", "xTaskCreate(worker_task"):
         if name not in task_text:
             failures.append(f"{rel}/freertos.c: missing {name}")
@@ -129,16 +175,9 @@ def check_target(target: Path) -> list[str]:
 def check_doc() -> list[str]:
     if not DOC.is_file():
         return [f"{DOC.relative_to(ROOT)}: missing thread-model record"]
-    text = DOC.read_text(encoding="utf-8")
-    failures = []
-    for name in list(CONFIG_EXPECTED) + list(TASK_EXPECTED):
-        if name not in text:
-            failures.append(
-                f"{DOC.relative_to(ROOT)}: record does not name {name}")
-    if "512 words" not in text:
-        failures.append(
-            f"{DOC.relative_to(ROOT)}: record does not state the worker stack")
-    return failures
+    where = DOC.relative_to(ROOT).as_posix()
+    return [f"{where}: {failure}"
+            for failure in doc_failures(DOC.read_text(encoding="utf-8"))]
 
 
 def self_check() -> bool:
@@ -157,6 +196,32 @@ def self_check() -> bool:
     broken["configUSE_TIME_SLICING"] = "1"
     if not compare("probe", broken, {"configUSE_TIME_SLICING": "0"}):
         print("rtos model self-check: wrong value accepted")
+        return False
+    if doc_failures(SELF_CHECK_DOC):
+        print("rtos model self-check: the valid doc record was rejected")
+        return False
+    stale = SELF_CHECK_DOC.replace("| `configUSE_TIME_SLICING` | 0 |",
+                                   "| `configUSE_TIME_SLICING` | 1 |")
+    if stale == SELF_CHECK_DOC or not doc_failures(stale):
+        print("rtos model self-check: a doc table value change was accepted")
+        return False
+    drift = SELF_CHECK_DOC.replace("`APP_TASK_PRIORITY 3u`",
+                                   "`APP_TASK_PRIORITY 4u`")
+    if drift == SELF_CHECK_DOC or not doc_failures(drift):
+        print("rtos model self-check: a doc task constant change was accepted")
+        return False
+    if app_task_failures("probe", SELF_CHECK_APP):
+        print("rtos model self-check: the valid app xTaskCreate was rejected")
+        return False
+    wrong_stack = SELF_CHECK_APP.replace("APP_TASK_STACK_WORDS",
+                                         "APP_STACK_BYTES")
+    if not app_task_failures("probe", wrong_stack):
+        print("rtos model self-check: an app stack change was accepted")
+        return False
+    wrong_priority = SELF_CHECK_APP.replace("APP_TASK_PRIORITY",
+                                            "WORKER_TASK_PRIORITY")
+    if not app_task_failures("probe", wrong_priority):
+        print("rtos model self-check: an app priority change was accepted")
         return False
     return True
 

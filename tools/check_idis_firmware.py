@@ -5,15 +5,20 @@ The build uses --gc-sections, so compiling a translation unit is not proof
 that its code is in the image.  This check fails when a service that the
 product loop must run is absent from the linked ELF.
 """
+import argparse
 import os
 import re
 import subprocess
 import sys
+from collections import namedtuple
 
 RAM_BASE = 0x20000000
 RAM_BYTES = 64 * 1024
 STACK_BYTES = 8 * 1024
 ROM_BYTES = 103 * 1024
+SHF_ALLOC = 0x2
+
+Section = namedtuple("Section", "offset size vma flags")
 
 REQUIRED_SYMBOLS = [
     "nd_idis_event_init",
@@ -200,40 +205,83 @@ def elf_sections(path):
     for index in range(shnum):
         header = shoff + index * shentsize
         name_offset = int.from_bytes(data[header:header + 4], "little")
+        flags = int.from_bytes(data[header + 8:header + 12], "little")
+        address = int.from_bytes(data[header + 12:header + 16], "little")
         offset = int.from_bytes(data[header + 16:header + 20], "little")
         size = int.from_bytes(data[header + 20:header + 24], "little")
         end = names.find(b"\0", name_offset)
         name = names[name_offset:end].decode()
-        sections[name] = (offset, size)
+        sections[name] = Section(offset, size, address, flags)
     return sections
 
 
+OBJDUMP_SECTION = re.compile(
+    r"^\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+"
+    r"([0-9a-fA-F]+)\s+([0-9a-fA-F]+)")
+
+
+def load_address(objdump, elf, name):
+    """objdump -h is the only tool here that prints a section's LMA."""
+    output = subprocess.check_output([objdump, "-h", elf], text=True)
+    for line in output.splitlines():
+        match = OBJDUMP_SECTION.match(line)
+        if match and match.group(1) == name:
+            return int(match.group(4), 16)
+    return None
+
+
 def section_totals(sections):
-    text = sections.get(".text", (0, 0))[1]
-    vector = sections.get(".isr_vector", (0, 0))[1]
-    data = sections.get(".data", (0, 0))[1]
-    bss = sections.get(".bss", (0, 0))[1]
-    return vector, text, data, bss
+    def size(name):
+        section = sections.get(name)
+        return section.size if section else 0
+
+    exidx = sum(section.size for name, section in sections.items()
+                if name.startswith(".ARM.exidx"))
+    return (size(".isr_vector"), size(".text"), size(".data"),
+            size(".bss"), exidx)
 
 
-def check_startup_symbols(symbols, sections):
-    """Reset_Handler copies .data and zeroes .bss using these bounds."""
+def check_ram_sections(sections):
+    """Any alloc section mapped into RAM must join the RAM accounting."""
+    stray = [f"{name} at 0x{section.vma:08x}"
+             for name, section in sections.items()
+             if name not in (".data", ".bss")
+             and section.flags & SHF_ALLOC
+             and RAM_BASE <= section.vma < RAM_BASE + RAM_BYTES]
+    if not stray:
+        return []
+    return ["RAM sections outside the .data/.bss accounting: "
+            + ", ".join(stray)
+            + "; extend check_idis_firmware.py instead of dropping them"]
+
+
+def check_startup_symbols(symbols, sections, data_lma):
+    """Reset_Handler copies .data and zeroes .bss using these bounds.
+
+    The bounds are anchored to the section VMAs and the .data load address,
+    so shifting all of them together cannot pass as a consistent copy.
+    """
     failures = []
     missing = [name for name in
                ("_sidata", "_sdata", "_edata", "_sbss", "_ebss", "_estack")
                if name not in symbols]
     if missing:
         return ["missing linker symbols: " + ", ".join(missing)]
-    data_size = sections.get(".data", (0, 0))[1]
-    bss_size = sections.get(".bss", (0, 0))[1]
-    if symbols["_edata"] - symbols["_sdata"] != data_size:
-        failures.append(f"_edata - _sdata is "
-                        f"{symbols['_edata'] - symbols['_sdata']}, "
-                        f".data is {data_size}")
-    if symbols["_ebss"] - symbols["_sbss"] != bss_size:
-        failures.append(f"_ebss - _sbss is "
-                        f"{symbols['_ebss'] - symbols['_sbss']}, "
-                        f".bss is {bss_size}")
+    data = sections.get(".data", Section(0, 0, 0, 0))
+    bss = sections.get(".bss", Section(0, 0, 0, 0))
+    if data_lma is None:
+        return ["objdump found no .data load address"]
+    anchors = [
+        ("_sdata", data.vma, ".data VMA"),
+        ("_edata", data.vma + data.size, ".data VMA + size"),
+        ("_sbss", bss.vma, ".bss VMA"),
+        ("_ebss", bss.vma + bss.size, ".bss VMA + size"),
+        ("_sidata", data_lma, ".data LMA"),
+    ]
+    for name, expected, source in anchors:
+        if symbols[name] != expected:
+            failures.append(f"{name} is 0x{symbols[name]:08x}, expected "
+                            f"0x{expected:08x} ({source})")
     if symbols["_edata"] > symbols["_sbss"]:
         failures.append(f".data ends at 0x{symbols['_edata']:08x} but .bss "
                         f"starts at 0x{symbols['_sbss']:08x}")
@@ -242,7 +290,7 @@ def check_startup_symbols(symbols, sections):
                         f"{symbols['_sbss'] - symbols['_edata']} bytes")
     if symbols["_sidata"] >= ROM_BYTES:
         failures.append(f"_sidata 0x{symbols['_sidata']:08x} is outside ROM")
-    if symbols["_sidata"] + data_size > ROM_BYTES:
+    if symbols["_sidata"] + data.size > ROM_BYTES:
         failures.append("the .data load image runs past the ROM budget")
     if symbols["_estack"] != RAM_BASE + RAM_BYTES:
         failures.append(f"_estack 0x{symbols['_estack']:08x} is not the top "
@@ -254,11 +302,14 @@ def check_startup_symbols(symbols, sections):
 
 
 def check_vector_table(elf, sections, table):
-    """The vector table must be 48 entries with the frozen handler order."""
-    span = sections.get(".isr_vector")
-    if span is None:
+    """The vector table must map at address 0: 48 frozen handler entries."""
+    section = sections.get(".isr_vector")
+    if section is None:
         return ["missing .isr_vector section"]
-    offset, size = span
+    if section.vma != 0:
+        return [f".isr_vector VMA is 0x{section.vma:08x}; the vector table "
+                "must map at address 0 or the image cannot boot"]
+    offset, size = section.offset, section.size
     if size != 4 * 48:
         return [f".isr_vector is {size} bytes, expected 192 "
                 "(update VECTOR_WORDS and startup.c together)"]
@@ -309,12 +360,36 @@ def call_edges(objdump, elf):
     return edges
 
 
-def main():
-    if len(sys.argv) != 2:
-        print("usage: check_idis_firmware.py <idis.elf>")
-        return 2
+def self_check(elf, nm, objdump, sections, table):
+    """The reviewer's repro: a consistent-looking shift must be rejected."""
+    failures = []
+    data_lma = load_address(objdump, elf, ".data")
+    moved = dict(sections)
+    moved[".isr_vector"] = moved[".isr_vector"]._replace(vma=0x17D1C)
+    if not check_vector_table(elf, moved, table):
+        failures.append("a .isr_vector mapped at 0x17d1c was accepted")
+    symbols = startup_symbols(nm, elf)
+    shifted = dict(symbols)
+    shifted["_sidata"] += 4
+    if not check_startup_symbols(shifted, sections, data_lma):
+        failures.append("_sidata + 4 was accepted")
+    shifted = dict(symbols)
+    for name in ("_sdata", "_edata", "_sbss", "_ebss"):
+        shifted[name] += 16
+    if not check_startup_symbols(shifted, sections, data_lma):
+        failures.append("all four bounds + 16 was accepted")
+    return failures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("elf")
+    parser.add_argument("--self-check", action="store_true",
+                        help="reject the moved-table and shifted-bound repros")
+    args = parser.parse_args()
     nm = os.environ.get("NM", "arm-none-eabi-nm")
-    rows = nm_rows(nm, sys.argv[1])
+    objdump = os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
+    rows = nm_rows(nm, args.elf)
     table = symbol_table(rows)
 
     missing = [name for name in REQUIRED_SYMBOLS if name not in table]
@@ -330,19 +405,23 @@ def main():
         print("vector_table missing or not 48 entries")
         return 1
 
-    sections = elf_sections(sys.argv[1])
-    vector_failures = check_vector_table(sys.argv[1], sections, table)
+    sections = elf_sections(args.elf)
+    vector_failures = check_vector_table(args.elf, sections, table)
     if vector_failures:
         print("vector table: " + "; ".join(vector_failures))
         return 1
+    data_lma = load_address(objdump, args.elf, ".data")
     startup_failures = check_startup_symbols(
-        startup_symbols(nm, sys.argv[1]), sections)
+        startup_symbols(nm, args.elf), sections, data_lma)
     if startup_failures:
         print("startup symbols: " + "; ".join(startup_failures))
         return 1
+    ram_failures = check_ram_sections(sections)
+    if ram_failures:
+        print("; ".join(ram_failures))
+        return 1
 
-    objdump = os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
-    edges = call_edges(objdump, sys.argv[1])
+    edges = call_edges(objdump, args.elf)
     unwired = [f"{'/'.join(callers)} -> {callee}"
                for callee, callers in CALL_EDGES
                if not any((caller, callee) in edges for caller in callers)]
@@ -350,9 +429,9 @@ def main():
         print("missing firmware call edges: " + ", ".join(unwired))
         return 1
 
-    vector, text, data, bss = section_totals(sections)
+    vector, text, data, bss, exidx = section_totals(sections)
     ram = bss + data + STACK_BYTES
-    rom = vector + text + data
+    rom = vector + text + data + exidx
     if ram > RAM_BYTES:
         print(f"RAM overflow: {ram} > {RAM_BYTES}")
         return 1
@@ -363,7 +442,15 @@ def main():
     print(f"wired symbols ok ({len(REQUIRED_SYMBOLS)} services, "
           f"{len(IRQ_HANDLERS)} IRQ handlers)")
     print(f"ram={ram} bytes (bss={bss} data={data} stack={STACK_BYTES}) "
-          f"rom={rom} bytes (vector={vector} text={text} data={data})")
+          f"rom={rom} bytes (vector={vector} text={text} data={data} "
+          f"exidx={exidx})")
+
+    if args.self_check:
+        probes = self_check(args.elf, nm, objdump, sections, table)
+        if probes:
+            print("self-check: " + "; ".join(probes))
+            return 1
+        print("self-check ok")
     return 0
 
 
