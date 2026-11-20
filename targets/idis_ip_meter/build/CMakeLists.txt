@@ -91,6 +91,7 @@ target_link_options(idis PRIVATE
     -mcpu=cortex-m0 -mthumb -nostartfiles
     -T ${CMAKE_CURRENT_SOURCE_DIR}/idis.ld
     -Wl,--gc-sections
+    -Wl,--sort-section=alignment
     -Wl,-Map=${CMAKE_BINARY_DIR}/idis.map)
 set_target_properties(idis PROPERTIES SUFFIX ".elf")
 
