@@ -121,14 +121,23 @@ def cover_open_event(ctx):
 
 @case(
     "ACC-EVT-008",
-    "a cover pulse shorter than the debounce time does not create an event",
+    "a cover pulse shorter than the debounce time does not create an event, "
+    "and the 1 s twin brackets the 3 s debounce at 2 s and 3 s",
     ("events", "debounce"),
 )
 def cover_debounce(ctx):
-    data = _cover_value(ctx, "at 2 cover open\nat 3 cover closed\n")
+    short = _cover_value(ctx, "at 2 cover open\nat 3 cover closed\n")
 
-    assert data == bytes.fromhex("010102020002020000"), data.hex()
+    assert short == bytes.fromhex("010102020002020000"), short.hex()
+
+    # The twin samples the cover once per second, so 2 s and 3 s are the
+    # closest samples on each side of the 3 s debounce.
+    below = _cover_value(ctx, "at 2 cover open\nat 4 cover closed\n")
+    assert below == short, below.hex()
+
+    at_debounce = _cover_value(ctx, "at 2 cover open\nat 5 cover closed\n")
+    assert at_debounce.count(b"\x1c") == 2, at_debounce.hex()
 
     sustained = _cover_value(ctx, "at 2 cover open\nat 8 cover closed\n")
     assert sustained.count(b"\x1c") == 2, sustained.hex()
-    assert sustained != data
+    assert sustained != short

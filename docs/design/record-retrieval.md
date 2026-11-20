@@ -57,13 +57,14 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   GET 返回 operation-not-possible，客户端重试即可。reset 在 head 写一条
   reset mark 并推进 sequence：mark 落在快照读窗口之外时旧记录仍物理存在，
   读到的仍是快照时刻的一致视图；mark 落在窗口内（快照后的 append 已把 head
-  推进到窗口）时 `read_at` 看到的 kind 不是记录，GET 返回
-  operation-not-possible，客户端重试。窗口内的槽被后续 append 复用同样由
-  sequence 拒绝。快照只占 RAM，不增加 store 读（P-a/P-c 的读计数不变）。TLA+
-  `formal/tla/ProfileGet.tla` 的 SnapshotSpec 证明 `CountEqualsEmitted`；
-  Reset 在模型里写 head 槽（mark 不可读）并推进 sequence，mark 落在窗口内外
-  两种情况都在证明范围内。旧的两趟并发 spec 保留为反例文档（header 1、
-  append 一条匹配记录、emit 2 行）。
+  推进到窗口）时，只有尚未读到的槽会让 `read_at` 看到非记录 kind 并令 GET
+  返回 operation-not-possible；已读过的槽不受影响，GET 按快照完成。窗口内的
+  槽被后续 append 复用同样由 sequence 拒绝。快照只占 RAM，不增加 store 读
+  （P-a/P-c 的读计数不变）。TLA+ `formal/tla/ProfileGet.tla` 的 SnapshotSpec
+  证明 `CountEqualsEmitted`；Reset 在模型里写 head 槽（mark 不可读）并推进
+  sequence，mark 落在窗口外、窗口内未读槽和窗口内已读槽三种情况都在证明范围
+  内。旧的两趟并发 spec 保留为反例文档（header 1、append 一条匹配记录、
+  emit 2 行）。
   第二个 actor（save worker、查询 worker 或 block session）现在可以与
   **attribute-2 GET** 以及 class-7 methods 3/4（`get_buffer_by_range` /
   `get_buffer_by_index`）重叠而不产生不一致响应。methods 3/4 进入动作时
@@ -101,8 +102,8 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   逐行 1 次）和五个并发用例（count 趟末或动作行读中注入 append：未满环时
   header 与 emitted 相等，满环覆盖快照槽时 GET 返回 operation-not-possible，
   methods 3/4 返回快照行；method 3 的行读撞上被移动的槽时返回
-  operation-not-possible，writer 里留下 22 字节部分响应，调用方重新 init
-  后重发得到干净响应）、
+  operation-not-possible；按端口契约，错误结果的 writer 内容未定义，调用方
+  丢弃并重新 init 后重发得到干净响应）、
   `test_sector_store_window`（1152 槽 36 次填充、写失效、跨扇区旁路）、
   `test_idis_profile_window`（128 槽整表 GET 在窗口开关下响应逐字节相同，后备读
   128 → 4 次扇区填充）、`test_mbase_search_counts`（64 槽 mbase 环按序号和时间

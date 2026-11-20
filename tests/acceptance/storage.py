@@ -10,7 +10,7 @@ The offsets below come from firmware code, not from guessing:
 
 test_storage.py re-derives these offsets from the C sources and fails when the
 decoder and the firmware disagree. Images are the flat files firmware_sim
-writes: 65535 bytes for EEPROM, 8388607 bytes for flash.
+writes: 65535 bytes for EEPROM, 4194304 bytes for flash.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 EEPROM_SIZE = 65535
-FLASH_SIZE = 8388607
+FLASH_SIZE = 4194304
 
 # The reset counter is a uint32 in the parameter block, read and written by
 # nd_get_index/nd_set_index through the ResetCount parameter entry.

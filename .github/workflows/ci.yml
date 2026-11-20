@@ -58,7 +58,10 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain leanprover/lean4:v4.9.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      # Pin Frama-C 33.0 so the Eva summaries and alarms cannot drift.
+      # Pin Frama-C 33.0 so the Eva summaries and alarms cannot drift. The
+      # download path carries no checksum, so the installer's embedded-MD5
+      # --check guards transport damage and the version step below pins the
+      # release that produces the statement counts in tools/check_formal.sh.
       - name: Cache Frama-C
         id: frama-c
         uses: actions/cache@v4
@@ -75,6 +78,8 @@ jobs:
           sh "$RUNNER_TEMP/frama-c.run" --noexec --target "$RUNNER_TEMP/frama-c"
       - name: Put Frama-C on PATH
         run: echo "$RUNNER_TEMP/frama-c/bin" >> "$GITHUB_PATH"
+      - name: Check Frama-C version
+        run: test "$(frama-c -version | head -n 1)" = "33.0 (Arsenic)"
       - name: Checkout FreeRTOS kernel
         uses: actions/checkout@v4
         with:

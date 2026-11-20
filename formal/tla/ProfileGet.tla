@@ -14,9 +14,11 @@
 (* retries. A reset between the passes writes a mark at head and bumps      *)
 (* next_sequence. If the mark lands outside the snapshot's read window the  *)
 (* old records stay physically present, so the response is still the        *)
-(* consistent pre-reset snapshot; if it overwrites a slot in the window,    *)
-(* read_at sees SLOT_MARK instead of SLOT_RECORD and rejects, and GET       *)
-(* returns operation-not-possible; the client retries.                      *)
+(* consistent pre-reset snapshot. A mark in a slot the scan has not read    *)
+(* yet makes read_at see SLOT_MARK instead of SLOT_RECORD and rejects, and  *)
+(* GET returns operation-not-possible; the client retries. A mark in a slot *)
+(* the scan already read changes nothing it has emitted, so the GET         *)
+(* finishes with the snapshot rows.                                         *)
 (*                                                                          *)
 (* Abstraction: sequence numbers are unbounded Naturals here, while the     *)
 (* implementation stores them in 16 bits and compares modulo 65536. The     *)
@@ -187,9 +189,10 @@ AppendRecord(r) ==
 
 \* nd_profile_store_reset writes a mark at head with the current sequence,
 \* then clears the window and moves head past it. The mark is not a record:
-\* modeling it as Empty makes SnapReadOK false, so a mark inside the snapshot
-\* window aborts the GET, while a mark outside the window leaves the old
-\* records readable.
+\* modeling it as Empty makes SnapReadOK false, so a mark in a snapshot slot
+\* the GET has not read yet aborts it. A mark outside the window, or in a
+\* slot already read, leaves the response the pre-reset snapshot; the GET
+\* completes.
 Reset ==
     /\ entries' = 0
     /\ slots' = [slots EXCEPT ![head] = Empty]
