@@ -93,9 +93,11 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 
 - 运行期：`test_profile_store_read_count`（1 次整槽读、CRC 失败关闭）、
   `test_idis_profile_path` 的计数断言（value-range 2N、全量 N、entry k、动作
-  逐行 1 次）和四个并发用例（count 趟末或动作行读中注入 append：未满环时
+  逐行 1 次）和五个并发用例（count 趟末或动作行读中注入 append：未满环时
   header 与 emitted 相等，满环覆盖快照槽时 GET 返回 operation-not-possible，
-  methods 3/4 返回快照行或 operation-not-possible）、
+  methods 3/4 返回快照行；method 3 的行读撞上被移动的槽时返回
+  operation-not-possible，writer 里留下 22 字节部分响应，调用方重新 init
+  后重发得到干净响应）、
   `test_sector_store_window`（1152 槽 36 次填充、写失效、跨扇区旁路）、
   `test_idis_profile_window`（128 槽整表 GET 在窗口开关下响应逐字节相同，后备读
   128 → 4 次扇区填充）、`test_mbase_search_counts`（64 槽 mbase 环按序号和时间
