@@ -140,11 +140,11 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - 帧内超时（R5）：组合根每轮 drain 之后调用 `nd_maintenance_abort` 丢掉
   未完成的半帧，所以一次 drain 就是 inter-byte timeout。上一秒收到的合法
   前缀（例如 `68 05 01 52 45`）不会被下一秒的无关字节
-  （`4C 47 18`）补全。1200 baud 8E1 下一个 8 字节帧约 66.7 ms，远小于 1 s；
-  只有跨 drain 边界到达的帧会被丢弃，操作员重发即可。
+  （`4C 47 18`）补全。1200 baud 8E1（每字节 11 bit）下一个 8 字节帧约 73.3 ms，
+  远小于 1 s；只有跨 drain 边界到达的帧会被丢弃，操作员重发即可。
 - FIFO 溢出的 fail-closed 行为（R5，显式记录，不新增状态）：IR rx fifo 为
   128 B，`fifoBuf_putByte` 在满时覆盖最旧字节。1200 baud 下 128 B 约
-  1.07 s，而单个合法帧约 66.7 ms，正常帧不会触发溢出。持续噪声导致溢出时
+  1.17 s，而单个合法帧约 73.3 ms，正常帧不会触发溢出。持续噪声导致溢出时
   只会丢字节；长度、命令或 XOR 校验失败后解析器丢弃该帧并在下一个 `0x68`
   重同步。所以溢出最多让一次 release 丢失，不会让半帧或乱序字节被接受；
   当前没有溢出计数或事件，这是有意保留的 fail-closed 行为。
@@ -188,8 +188,12 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - marker 的擦除账（R5 更正）：512 个 8 B slot 限制的是**同一次 release 内**
   的失败重试次数，不是成功 release 的次数。每次成功 release 都擦除 marker
   扇区两次：激活时若没有 ACTIVE 记录先擦一次（有 ACTIVE 则只追加），完成
-  后清除时再擦一次。另外 22 个 ring 各自 reset 当前 head 扇区，仅当 head
-  落在扇区边界时才擦，否则只写 reset mark。失败重试每次追加一条 ACTIVE
+  后清除时再擦一次。另外 22 个 ring 各自 reset 都会写一条 reset mark：
+  `nd_sector_store` 的写是读-改-写，目标 slot 非空（内容不同且不是 0xFF）时
+  先擦整个扇区再回写，slot 为空时只 program；head 落在扇区边界时 reset 还会
+  先显式擦一次 head 扇区（随后 mark 写的是空 slot，不再触发 RMW erase）。
+  所以每个 ring reset 最多擦一个扇区，但不是只在扇区边界才擦。失败重试每次
+  追加一条 ACTIVE
   记录并消耗一个 slot；slot 用尽后激活返回错误并保持全部 store held。因此
   marker 的 erase 次数随成功 release 次数线性增长，**不能**按“一次 append
   对应一次 release、512 次 release 擦一次”估算寿命。

@@ -815,7 +815,8 @@ replay 计数、写入次数、重启后的恢复值。
 
 - 契约：`pulse_store.h` 和本文把 snapshot 与 journal 分开。snapshot 的显式
   commit 可以用 generation 1 覆盖撕裂区；journal 的 commit 需要已知有效 base，
-  base 扫描读错误或双 slot 无效都返回 `ERROR`。commit 状态码随引擎不同：
+  base 扫描读错误或双 slot 非空但无效都返回 `ERROR`（双 slot 全空是 `EMPTY`，
+  snapshot 仍写 generation 1）。commit 状态码随引擎不同：
   snapshot 读错误返回 `IO_ERROR`，journal 返回 `ERROR`（§2.1、§4.2、§4.3、
   §5.2）。
 - 先红后绿（host ctest，修复前实测，clean 树）：
