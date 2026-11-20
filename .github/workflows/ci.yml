@@ -37,6 +37,23 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain leanprover/lean4:v4.9.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # Pin Frama-C 33.0 so the Eva summaries and alarms cannot drift.
+      - name: Cache Frama-C
+        id: frama-c
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/frama-c
+          key: frama-c-33.0-Arsenic-linux-x86-64
+      - name: Install Frama-C
+        if: steps.frama-c.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/frama-c.run" \
+            https://www.frama-c.com/download/frama-c-linux-x86-64-33.0-Arsenic.run
+          sh "$RUNNER_TEMP/frama-c.run" --check
+          mkdir -p "$RUNNER_TEMP/frama-c"
+          sh "$RUNNER_TEMP/frama-c.run" --noexec --target "$RUNNER_TEMP/frama-c"
+      - name: Put Frama-C on PATH
+        run: echo "$RUNNER_TEMP/frama-c/bin" >> "$GITHUB_PATH"
       - name: Checkout FreeRTOS kernel
         uses: actions/checkout@v4
         with:
@@ -50,4 +67,5 @@ jobs:
       - name: Run formal verification
         env:
           TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
+          FRAMA_C: ${{ runner.temp }}/frama-c/bin/frama-c
         run: ./tools/check_formal.sh --strict
