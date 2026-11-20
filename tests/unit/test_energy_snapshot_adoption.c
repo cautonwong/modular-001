@@ -2,7 +2,11 @@
  * legacy sources are adopted exactly once and committed, mirroring the old
  * boot recovery: EC1 (the power-off record) only while the 0x5AA5 flag is set,
  * otherwise the EC2 backup. A torn store is a storage fault, never an
- * invitation to re-adopt stale legacy bytes. */
+ * invitation to re-adopt stale legacy bytes. A device read error is not a
+ * torn store: it must fail the restore and retry, because an error that
+ * clears before the commit would otherwise write the legacy value as the
+ * next generation over a real base. A failed EC2 half is retried once before
+ * it is treated as absent. */
 #include "unity.h"
 
 #include <string.h>
@@ -44,6 +48,51 @@ static nd_pulse_snapshot_storage_t snapshot;
 static nd_arena_t arena;
 static metering_config_t config;
 static legacy_energy_sources_t sources;
+static unsigned ec2_energy_reads;
+static unsigned ec2_month_reads;
+/* Positive: fail this many energy reads. Negative: fail every one. */
+static int ec2_energy_failures;
+
+/* The snapshot device with an armable read failure over one byte range. */
+typedef struct {
+    nd_block_ops_t ops;
+    nd_block_ops_t *inner;
+    uint32_t read_fail_offset;
+    uint32_t read_fail_bytes;
+    uint32_t read_failures;
+} fault_block_t;
+
+static fault_block_t snapshot_fault;
+
+static int fault_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                      size_t length)
+{
+    fault_block_t *fault = ctx;
+
+    if (fault->read_failures != 0u
+        && offset >= fault->read_fail_offset
+        && offset + (uint32_t)length
+               <= fault->read_fail_offset + fault->read_fail_bytes) {
+        fault->read_failures--;
+        return -1;
+    }
+    return nd_block_read(fault->inner, offset, buffer, length);
+}
+
+static int fault_program(void *ctx, uint32_t offset, const uint8_t *buffer,
+                         size_t length)
+{
+    fault_block_t *fault = ctx;
+
+    return nd_block_program(fault->inner, offset, buffer, length);
+}
+
+static int fault_erase(void *ctx, uint32_t offset, uint32_t length)
+{
+    fault_block_t *fault = ctx;
+
+    return nd_block_erase(fault->inner, offset, length);
+}
 
 static metering_state_t *new_state(void)
 {
@@ -120,10 +169,18 @@ static int ec2_read(void *ctx, uint32_t index, uint8_t *buffer, size_t length)
 {
     (void)ctx;
     if (index == EC2_ENERGY_INDEX && length == EC2_ENERGY_BYTES) {
+        ec2_energy_reads++;
+        if (ec2_energy_failures != 0) {
+            if (ec2_energy_failures > 0) {
+                ec2_energy_failures--;
+            }
+            return -1;
+        }
         memcpy(buffer, ec2_energy, EC2_ENERGY_BYTES);
         return 0;
     }
     if (index == EC2_MONTH_INDEX && length == EC2_MONTH_BYTES) {
+        ec2_month_reads++;
         memcpy(buffer, ec2_month, EC2_MONTH_BYTES);
         return 0;
     }
@@ -144,7 +201,7 @@ static int restore(metering_state_t *state)
 static void reboot(void)
 {
     nd_pulse_snapshot_config_t snapshot_config = {
-        .block = nd_block_ram_port(&snapshot_block),
+        .block = &snapshot_fault.ops,
         .offset = 0,
         .blob_bytes = sizeof(legacy_energy_record_t),
     };
@@ -163,6 +220,25 @@ static int read_record(legacy_energy_record_t *record)
     return status == ND_PULSE_OK && length == sizeof(*record) ? 0 : -1;
 }
 
+/* A real committed base: generation 1 lives in slot 1. */
+static void seed_base(uint32_t steps)
+{
+    metering_state_t *state = new_state();
+
+    TEST_ASSERT_NOT_NULL(state);
+    add_steps(state, steps);
+    TEST_ASSERT_EQUAL_INT(0, commit(state));
+    metering_destroy(state, nd_arena_allocator(&arena));
+}
+
+/* Fail the first read of the valid slot's header once. */
+static void arm_base_read_fault(void)
+{
+    snapshot_fault.read_fail_offset = RECORD_BYTES;
+    snapshot_fault.read_fail_bytes = ND_PULSE_SNAPSHOT_HEADER_BYTES;
+    snapshot_fault.read_failures = 1u;
+}
+
 void setUp(void)
 {
     memset(snapshot_memory, 0xFF, sizeof(snapshot_memory));
@@ -170,7 +246,17 @@ void setUp(void)
     memset(ec2_energy, 0xFF, sizeof(ec2_energy));
     memset(ec2_month, 0xFF, sizeof(ec2_month));
     nd_block_ram_init(&snapshot_block, snapshot_memory, sizeof(snapshot_memory));
+    memset(&snapshot_fault, 0, sizeof(snapshot_fault));
+    snapshot_fault.inner = nd_block_ram_port(&snapshot_block);
+    snapshot_fault.ops = *snapshot_fault.inner;
+    snapshot_fault.ops.ctx = &snapshot_fault;
+    snapshot_fault.ops.read = fault_read;
+    snapshot_fault.ops.program = fault_program;
+    snapshot_fault.ops.erase = fault_erase;
     nd_byte_store_init(&legacy_store, legacy_memory, sizeof(legacy_memory));
+    ec2_energy_reads = 0;
+    ec2_month_reads = 0;
+    ec2_energy_failures = 0;
     ec2_store.ctx = NULL;
     ec2_store.read = ec2_read;
     ec2_store.write = NULL;
@@ -336,6 +422,88 @@ static void test_torn_newest_falls_back_to_the_previous_commit(void)
     TEST_ASSERT_EQUAL_UINT32(1u, forward_steps(restored));
 }
 
+/* A transient device read error while scanning the base is not a torn store.
+ * The restore must fail without adopting, or the retried commit writes the
+ * legacy value as generation 2 over the real base. */
+static void test_transient_base_read_error_never_adopts_legacy(void)
+{
+    metering_state_t *boot = new_state();
+    legacy_energy_record_t record;
+    int result;
+
+    seed_base(5u);
+    seed_legacy(2u);
+    seed_ec2(2u);
+    set_poweroff_flag(0u);
+    reboot();
+    arm_base_read_fault();
+
+    result = restore(boot);
+
+    /* Slot 0 stays blank: no adopted generation was written. */
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, generation_of(0u));
+    TEST_ASSERT_EQUAL_INT(-1, result);
+    TEST_ASSERT_EQUAL_UINT32(0u, forward_steps(boot));
+    TEST_ASSERT_EQUAL_INT(0, read_record(&record));
+    TEST_ASSERT_EQUAL_UINT32(5u, record.active_p[1]);
+}
+
+/* Once the error clears, the retry loads the real base. The fault must not
+ * lock the meter out of its own store. */
+static void test_base_read_error_retries_and_loads_the_real_base(void)
+{
+    metering_state_t *boot = new_state();
+    legacy_energy_record_t record;
+
+    seed_base(5u);
+    seed_legacy(2u);
+    seed_ec2(2u);
+    set_poweroff_flag(0u);
+    reboot();
+    arm_base_read_fault();
+
+    TEST_ASSERT_EQUAL_INT(-1, restore(boot));
+    TEST_ASSERT_EQUAL_INT(0, restore(boot));
+    TEST_ASSERT_EQUAL_UINT32(5u, forward_steps(boot));
+    TEST_ASSERT_EQUAL_INT(0, read_record(&record));
+    TEST_ASSERT_EQUAL_UINT32(5u, record.active_p[1]);
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, generation_of(0u));
+}
+
+/* One transient EC2 energy read must not drop the fresh backup half: the
+ * stale EC1 half would be adopted and committed as generation 1 instead. */
+static void test_transient_ec2_energy_read_failure_is_retried(void)
+{
+    metering_state_t *state = new_state();
+
+    seed_legacy(2u);
+    seed_ec2(5u);
+    set_poweroff_flag(0u);
+    ec2_energy_failures = 1;
+
+    TEST_ASSERT_EQUAL_INT(0, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(5u, forward_steps(state));
+    TEST_ASSERT_EQUAL_UINT(2u, ec2_energy_reads);
+}
+
+/* The retry is exactly one: a persistent fault still counts as an absent
+ * half after the second read, so the stale EC1 fallback is bounded and an
+ * unbounded loop cannot hide the fault. */
+static void test_persistent_ec2_energy_read_failure_stays_bounded(void)
+{
+    metering_state_t *state = new_state();
+
+    seed_legacy(2u);
+    seed_ec2(5u);
+    set_poweroff_flag(0u);
+    ec2_energy_failures = -1;
+
+    TEST_ASSERT_EQUAL_INT(0, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(2u, forward_steps(state));
+    TEST_ASSERT_EQUAL_UINT(2u, ec2_energy_reads);
+    TEST_ASSERT_EQUAL_UINT(1u, ec2_month_reads);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -348,5 +516,9 @@ int main(void)
     RUN_TEST(test_unreadable_poweroff_without_a_backup_half_is_a_fault);
     RUN_TEST(test_commit_round_trips_and_advances_the_generation);
     RUN_TEST(test_torn_newest_falls_back_to_the_previous_commit);
+    RUN_TEST(test_transient_base_read_error_never_adopts_legacy);
+    RUN_TEST(test_base_read_error_retries_and_loads_the_real_base);
+    RUN_TEST(test_transient_ec2_energy_read_failure_is_retried);
+    RUN_TEST(test_persistent_ec2_energy_read_failure_stays_bounded);
     return UNITY_END();
 }
