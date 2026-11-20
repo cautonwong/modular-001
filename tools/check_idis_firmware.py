@@ -165,6 +165,21 @@ def symbol_table(rows):
             for name, address, size, kind in rows}
 
 
+def startup_symbols(nm, elf):
+    """Linker-defined bounds have no size column in nm -S output."""
+    wanted = {"_sidata", "_sdata", "_edata", "_sbss", "_ebss", "_estack"}
+    found = {}
+    output = subprocess.check_output([nm, elf], text=True)
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[2] in wanted:
+            try:
+                found[parts[2]] = int(parts[0], 16)
+            except ValueError:
+                continue
+    return found
+
+
 def elf_sections(path):
     data = open(path, "rb").read()
     if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
@@ -199,6 +214,43 @@ def section_totals(sections):
     data = sections.get(".data", (0, 0))[1]
     bss = sections.get(".bss", (0, 0))[1]
     return vector, text, data, bss
+
+
+def check_startup_symbols(symbols, sections):
+    """Reset_Handler copies .data and zeroes .bss using these bounds."""
+    failures = []
+    missing = [name for name in
+               ("_sidata", "_sdata", "_edata", "_sbss", "_ebss", "_estack")
+               if name not in symbols]
+    if missing:
+        return ["missing linker symbols: " + ", ".join(missing)]
+    data_size = sections.get(".data", (0, 0))[1]
+    bss_size = sections.get(".bss", (0, 0))[1]
+    if symbols["_edata"] - symbols["_sdata"] != data_size:
+        failures.append(f"_edata - _sdata is "
+                        f"{symbols['_edata'] - symbols['_sdata']}, "
+                        f".data is {data_size}")
+    if symbols["_ebss"] - symbols["_sbss"] != bss_size:
+        failures.append(f"_ebss - _sbss is "
+                        f"{symbols['_ebss'] - symbols['_sbss']}, "
+                        f".bss is {bss_size}")
+    if symbols["_edata"] > symbols["_sbss"]:
+        failures.append(f".data ends at 0x{symbols['_edata']:08x} but .bss "
+                        f"starts at 0x{symbols['_sbss']:08x}")
+    elif symbols["_sbss"] - symbols["_edata"] > 8:
+        failures.append(f"alignment gap between .data and .bss is "
+                        f"{symbols['_sbss'] - symbols['_edata']} bytes")
+    if symbols["_sidata"] >= ROM_BYTES:
+        failures.append(f"_sidata 0x{symbols['_sidata']:08x} is outside ROM")
+    if symbols["_sidata"] + data_size > ROM_BYTES:
+        failures.append("the .data load image runs past the ROM budget")
+    if symbols["_estack"] != RAM_BASE + RAM_BYTES:
+        failures.append(f"_estack 0x{symbols['_estack']:08x} is not the top "
+                        "of RAM")
+    if symbols["_ebss"] + STACK_BYTES > symbols["_estack"]:
+        failures.append(f"_ebss 0x{symbols['_ebss']:08x} plus the "
+                        f"{STACK_BYTES}-byte stack runs past _estack")
+    return failures
 
 
 def check_vector_table(elf, sections, table):
@@ -282,6 +334,11 @@ def main():
     vector_failures = check_vector_table(sys.argv[1], sections, table)
     if vector_failures:
         print("vector table: " + "; ".join(vector_failures))
+        return 1
+    startup_failures = check_startup_symbols(
+        startup_symbols(nm, sys.argv[1]), sections)
+    if startup_failures:
+        print("startup symbols: " + "; ".join(startup_failures))
         return 1
 
     objdump = os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
