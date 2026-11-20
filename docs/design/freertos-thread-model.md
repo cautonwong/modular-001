@@ -53,7 +53,7 @@ worker 比 app 高一级是有意的：保存必须相对对象修改原子。�
 app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优先级换原子性，不是
 漏配。栈大小来自链接期预算，**没有** `uxTaskGetStackHighWaterMark` 实测；
 溢出检测已开（`configCHECK_FOR_STACK_OVERFLOW = 2`，canary，两 lane +72 B），
-high-water 仍是已知缺口（§9.4/§13）。
+只覆盖任务栈，ISR/MSP 栈不在检测范围；high-water 仍是已知缺口（§9.4/§13）。
 
 ## 3. 通信与背压
 
@@ -100,7 +100,7 @@ high-water 仍是已知缺口（§9.4/§13）。
 | 硬实时路径在硬件/ISR | 是 | 计量脉冲在中断累计，线程只消费 |
 | 每个线程有拆分理由 | 是 | app=对象所有者；worker=长阻塞持久化 |
 | 优先级有依据、方向正确 | 是 | FreeRTOS 大数优先；worker 高一级换原子性 |
-| 栈实测 + 溢出检测 | 部分 | canary 溢出检测已开；high-water 未测 |
+| 栈实测 + 溢出检测 | 部分 | canary 只覆盖任务栈，ISR/MSP 不在内；high-water 未测 |
 | 无忙等高优先级线程 | 是 | worker 阻塞在队列；app 用 `vTaskDelayUntil` |
 | 无 workqueue/阻塞 handler | 是 | 不用 workqueue；长阻塞用独立线程 |
 | 通信所有权清晰 | 是 | 对象 app 所有；保存请求合并 |
@@ -119,7 +119,7 @@ high-water 仍是已知缺口（§9.4/§13）。
 
 ## 7. 决策与后续
 
-- **不做**：任务通知（ROM 实测 1,088 B，当前余量 3,749 B，先留给功能）、
+- **不做**：任务通知（ROM 实测 1,088 B，当前余量 3,693 B，先留给功能）、
   workqueue（FreeRTOS 无原生实现；长阻塞用独立线程更合适）、mutex（无共享
   可变资源）。
 - **后续（需要设计/ROM/HIL）**：
