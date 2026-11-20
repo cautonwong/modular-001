@@ -23,7 +23,8 @@
 #include "lib_pmu.h"
 #include "cpu_surport.h"
 
-
+_Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
+               "flash capacity must be a whole number of sectors");
 
 static struct tm rtc_scratch;
 

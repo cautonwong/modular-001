@@ -192,6 +192,9 @@ static void profile_watchdog_feed(void *ctx)
     mcu_clear_watchdog();
 }
 
+_Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
+               "the energy pulse block erases whole flash sectors");
+
 static int energy_pulse_store_init(void)
 {
     nd_eeprom_block_init(&composition.energy_eeprom_block, board_eeprom(),
