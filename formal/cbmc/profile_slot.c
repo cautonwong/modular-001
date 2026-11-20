@@ -176,7 +176,7 @@ static void read_slot_checks(void)
     }
 }
 
-static void store_read_checks(void)
+static void store_read_rejects_out_of_window(void)
 {
     nd_profile_store_t profile = make_profile();
     uint8_t record[CALLER_CAPACITY];
@@ -199,14 +199,35 @@ static void store_read_checks(void)
     __CPROVER_assert(result == -1,
                      "an index outside the live window is rejected");
     __CPROVER_assert(read_calls == 0, "a rejected index reads no slot");
+}
+
+static void store_read_reads_in_window(void)
+{
+    nd_profile_store_t profile = make_profile();
+    uint8_t record[CALLER_CAPACITY];
+    uint16_t entries;
+    uint16_t head;
+    uint32_t index;
+    size_t capacity;
+    size_t length = 0;
+
+    __CPROVER_assume(entries <= ENTRIES_MAX);
+    __CPROVER_assume(head < PHYS_SLOTS);
+    __CPROVER_assume(capacity <= CALLER_CAPACITY);
+    profile.entries = entries;
+    profile.head = head;
 
     __CPROVER_assume(index < profile.entries);
     read_calls = 0;
-    length = 0;
-    result = nd_profile_store_read(&profile, index, record, capacity, &length);
+    int result =
+        nd_profile_store_read(&profile, index, record, capacity, &length);
     __CPROVER_assert(result == 0 || result == -1,
                      "nd_profile_store_read returns 0 or -1");
-    __CPROVER_assert(read_calls <= 1, "one slot read per record");
+    /* store.c is compiled alongside this harness; without it nd_store_read is
+     * an unlinked stub, mock_read never runs, and the read-path properties
+     * become vacuous. This assert fails on that silent loss. */
+    __CPROVER_assert(read_calls == 1,
+                     "the accepted read goes through the store port");
     if (result == 0) {
         __CPROVER_assert(length > 0 && length <= PAYLOAD_MAX,
                          "a record payload stays inside the slot");
@@ -219,6 +240,7 @@ int main(void)
 {
     seed_memory();
     read_slot_checks();
-    store_read_checks();
+    store_read_rejects_out_of_window();
+    store_read_reads_in_window();
     return 0;
 }

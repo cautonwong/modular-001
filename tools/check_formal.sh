@@ -51,8 +51,11 @@ fi
 
 echo "== cbmc: profile record slot reader =="
 if need cbmc; then
-    cbmc "$ROOT/formal/cbmc/profile_slot.c" -I "$ROOT" \
-        --nondet-static --unwind 128 --bounds-check --pointer-check \
+    # The seed loop fills 128 bytes per slot; --unwind 128 leaves its exit
+    # unreachable and silently discards every property after the seed.
+    cbmc "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domain/common/store.c" \
+        -I "$ROOT" \
+        --nondet-static --unwind 129 --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
         || FAILED=1
 fi
