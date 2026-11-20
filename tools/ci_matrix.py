@@ -258,6 +258,7 @@ def main() -> int:
         ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py")]),
         ("check:public-structs", [sys.executable, str(root / "tools/check_public_structs.py")]),
         ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
+        ("check:rtos-model", [sys.executable, str(root / "tools/check_rtos_model.py")]),
         ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),
         ("check:id-docs", [sys.executable, str(root / "tools/check_idis_docs.py")]),
         ("check:rom-budget-docs", [sys.executable, str(root / "tools/check_rom_budget_docs.py")]),
