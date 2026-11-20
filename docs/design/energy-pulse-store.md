@@ -188,6 +188,11 @@ FAULT     设备读错误，或 base 非空但无有效   append/base/replay -> 
 
 ## 4. 存储布局
 
+所有整数字段（magic、version、bytes、generation、CRC）在介质上按
+little-endian 排列，所以文档里的 magic `"NDPJ"`/`"NDPB"`/`"NDPS"` 落到介质上
+是字节 `"JPDN"`/`"BPDN"`/`"SPDN"`；`tests/unit/test_pulse_store*.c` 的 golden
+逐字节钉住这个顺序。
+
 ### 4.1 journal region
 
 region 内共享一份元数据，两个方向各有自己的 bit 区：

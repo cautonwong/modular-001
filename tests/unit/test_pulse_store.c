@@ -28,6 +28,13 @@ static const uint8_t GOLDEN_BASE[24] = {
     0x42, 0x50, 0x44, 0x4E, 0x01, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00,
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0F, 0xD4, 0xF2, 0xE8,
 };
+/* The same record with version 0, CRC-32 recomputed over its own 20 bytes
+ * (0x469A459E), so magic, length and CRC all pass and only the version gate
+ * can reject it. */
+static const uint8_t GOLDEN_BASE_V0[24] = {
+    0x42, 0x50, 0x44, 0x4E, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x9E, 0x45, 0x9A, 0x46,
+};
 static const uint8_t GOLDEN_JOURNAL_HEADER[16] = {
     0x4A, 0x50, 0x44, 0x4E, 0x01, 0x00, 0x10, 0x00,
     0x01, 0x00, 0x00, 0x00, 0xF5, 0x5E, 0xFE, 0x2F,
@@ -351,14 +358,10 @@ static void test_base_record_matches_the_documented_golden(void)
 
 static void test_base_record_with_an_old_version_is_a_fault(void)
 {
-    uint8_t old[sizeof(GOLDEN_BASE)];
     uint8_t buffer[sizeof(nd_energy_set_t)];
     size_t length = 0;
 
-    memcpy(old, GOLDEN_BASE, sizeof(old));
-    old[4] = 0x00; /* version 0 is not the documented format */
-    old[5] = 0x00;
-    memcpy(memory + BASE_SLOT_ONE, old, sizeof(old));
+    memcpy(memory + BASE_SLOT_ONE, GOLDEN_BASE_V0, sizeof(GOLDEN_BASE_V0));
     reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_ERROR,
