@@ -718,7 +718,8 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
         }
         if (from > to) {
             nd_axdr_put_array_header(out, 0);
-            return ND_OK;
+            return nd_axdr_writer_ok(out) ? ND_OK
+                                          : ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         nd_axdr_put_array_header(out, (uint16_t)(to - from + 1));
         for (uint32_t index = from; index <= to; index++) {

@@ -17,6 +17,7 @@ typedef struct {
     nd_store_t inner;
     unsigned int reads;
     unsigned int append_at_read;
+    uint8_t append_times;
     uint8_t append_minute;
     nd_idis_profile_state_t *append_profile;
 } counting_store_t;
@@ -63,7 +64,9 @@ static int counting_read(void *ctx, uint32_t offset, uint8_t *buffer,
     store->reads++;
     if (store->append_at_read != 0 && store->reads == store->append_at_read) {
         store->append_at_read = 0;
-        append_matching_record(store);
+        for (uint8_t i = 0; i < store->append_times; i++) {
+            append_matching_record(store);
+        }
     }
     return status;
 }
@@ -92,6 +95,7 @@ void setUp(void)
         .second = 0,
     };
     fake_measurement_base = 2300;
+    counted.append_times = 1;
 }
 void tearDown(void) {}
 
@@ -936,6 +940,150 @@ static void test_profile_action_index_snapshot_holds_row(void)
     TEST_ASSERT_EQUAL_UINT8(0, minutes[0]);
 }
 
+/* The store hook only fires inside a row read, after the action took its
+ * snapshot and clamped from/to (or the index) to snapshot.entries. No store
+ * call sits between the snapshot and the bound, so a store-injected append
+ * cannot observe that window; what the hook does lock is that the row reads
+ * use the frozen snapshot. A full ring wraps on the injected appends, so the
+ * first row's slot moves after it is emitted and the second row's slot moves
+ * before read_at validates it. */
+static void test_profile_action_range_rejection_leaves_partial_writer(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    const nd_capture_object_t captures[] = {
+        {ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0},
+        {ND_IC_REGISTER, ND_OBIS_VOLTAGE_L1, 2, 0},
+    };
+    nd_idis_profile_config_t config = {
+        .ln = ND_OBIS_BILLING_PROFILE,
+        .store = nd_byte_store_port(&store),
+        .base_offset = 0,
+        .capacity = 2,
+        .slot_size = 128,
+        .clock = &clock_port,
+        .capture_count = 2,
+        .capture_period = 0,
+    };
+    config.captures[0] = captures[0];
+    config.captures[1] = captures[1];
+    nd_idis_objects_t objects = {0};
+    objects.clock.port = &clock_port;
+    objects.reg.measurement = &measurement;
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_idis_profiles_init(&objects.profiles, &config, 1,
+                                                0, NULL));
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_profile_state_t *profile = &objects.profiles.items[0];
+    counted.inner = *nd_byte_store_port(&store);
+    counted.port = (nd_store_t){.ctx = &counted,
+                                .read = counting_read,
+                                .write = counting_write,
+                                .erase = counting_erase};
+    counted.append_profile = profile;
+    counted.append_minute = 8;
+    counted.append_at_read = 0;
+    profile->store.store = &counted.port;
+
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    for (uint8_t index = 0; index < 2; index++) {
+        now.time.minute = index;
+        fake_clock_now = (nd_dlms_datetime_t){
+            .year = 2026, .month = 11, .day = 11, .minute = index};
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_idis_profile_capture(profile, &port, 16, &now));
+    }
+    TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(&profile->store));
+
+    uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 2};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, range, sizeof(range));
+    uint8_t buffer[256];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    counted.append_at_read = 1;
+    counted.append_times = 2;
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 3,
+                                               &in, &out));
+    TEST_ASSERT_EQUAL_size_t(22, out.len);
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
+    TEST_ASSERT_EQUAL_UINT(2, counted.reads);
+
+    /* On a non-OK result the caller discards and re-inits the writer. */
+    counted.append_at_read = 0;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    nd_axdr_reader_init(&in, range, sizeof(range));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 3,
+                                               &in, &out));
+    uint16_t declared = 0;
+    unsigned int rows = 0;
+    TEST_ASSERT_EQUAL_INT(0, response_rows(buffer, out.len, &declared, &rows));
+    TEST_ASSERT_EQUAL_UINT16(2, declared);
+    TEST_ASSERT_EQUAL_UINT(2, rows);
+    uint8_t minutes[2] = {0};
+    TEST_ASSERT_EQUAL_UINT(2,
+                           response_clock_minutes(buffer, out.len, minutes, 2));
+    const uint8_t expected[2] = {8, 8};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, minutes, 2);
+}
+
+static void test_profile_action_empty_range_checks_writer(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 0, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&profile->store));
+
+    uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 2};
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, range, sizeof(range));
+    uint8_t small[1];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, small, sizeof(small));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 3,
+                                               &in, &out));
+
+    uint8_t buffer[8];
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    nd_axdr_reader_init(&in, range, sizeof(range));
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_action(&objects, 16,
+                                               ND_IC_PROFILE_GENERIC,
+                                               &ND_OBIS_BILLING_PROFILE, 3,
+                                               &in, &out));
+    TEST_ASSERT_EQUAL_size_t(2, out.len);
+    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, buffer[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, buffer[1]);
+}
+
 static void test_profile_compresses_repeated_values(void)
 {
     static uint8_t memory[4096];
@@ -1235,6 +1383,8 @@ int main(void)
     RUN_TEST(test_profile_get_rejects_append_that_wraps_snapshot);
     RUN_TEST(test_profile_action_range_snapshot_holds_rows);
     RUN_TEST(test_profile_action_index_snapshot_holds_row);
+    RUN_TEST(test_profile_action_range_rejection_leaves_partial_writer);
+    RUN_TEST(test_profile_action_empty_range_checks_writer);
     RUN_TEST(test_profile_compresses_repeated_values);
     RUN_TEST(test_profile_compresses_status);
     RUN_TEST(test_profile_encodes_delta_values);
