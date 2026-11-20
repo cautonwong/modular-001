@@ -48,8 +48,9 @@ static uint16_t crc16_update(uint16_t crc, const uint8_t *data,
     for (size_t i = 0; i < length; i++) {
         crc ^= (uint16_t)data[i] << 8;
         for (uint8_t bit = 0; bit < 8; bit++) {
-            crc = (crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x1021u)
-                                  : (uint16_t)(crc << 1);
+            crc = (crc & 0x8000u)
+                ? (uint16_t)((((uint32_t)crc << 1) ^ 0x1021u) & 0xFFFFu)
+                : (uint16_t)(((uint32_t)crc << 1) & 0xFFFFu);
         }
     }
     return crc;
@@ -413,10 +414,12 @@ int nd_profile_store_read_at(const nd_profile_store_t *profile,
                                  % phys);
     uint16_t slot = (uint16_t)(((uint32_t)oldest + index) % phys);
     struct slot_view view;
+    uint16_t expected = (uint16_t)(((uint32_t)snapshot->next_sequence
+                                    + 0x10000u - snapshot->entries + index)
+                                   & 0xFFFFu);
     if (read_slot(profile, slot, &view, record, capacity) != 0
         || view.kind != SLOT_RECORD
-        || view.sequence != (uint16_t)(snapshot->next_sequence
-                                       - snapshot->entries + index)) {
+        || view.sequence != expected) {
         return -1;
     }
 
