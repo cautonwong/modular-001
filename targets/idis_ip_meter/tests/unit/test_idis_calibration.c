@@ -8,6 +8,14 @@
 
 #define EEPROM_SIZE 0x10000u
 
+/* The 16 B production-tool record: magic 0x43414C31 ("CAL1") and three
+ * little-endian int32 factors, documented in docs/idis-object-registry.md.
+ * There is no checksum field and no version, so the magic is the whole gate. */
+static const uint8_t GOLDEN_CALIBRATION[16] = {
+    0x31, 0x4C, 0x41, 0x43, 0x81, 0xA8, 0x12, 0x01,
+    0x42, 0x81, 0xBA, 0x01, 0xA3, 0xF0, 0x19, 0x00,
+};
+
 static uint8_t image[EEPROM_SIZE];
 static unsigned int writes;
 static uint32_t last_write_offset;
@@ -260,6 +268,34 @@ static void test_damaged_or_lost_record_maps_to_the_nv_memory_error(void)
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_SOURCE_MEMORY, descriptor->source);
 }
 
+static void test_golden_current_slot_loads(void)
+{
+    nd_idis_calibration_record_t record = {0};
+
+    memcpy(image + ND_IDIS_CALIBRATION_OFFSET, GOLDEN_CALIBRATION,
+           sizeof(GOLDEN_CALIBRATION));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_LOADED,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_INT32(18000001, record.voltage);
+    TEST_ASSERT_EQUAL_INT32(29000002, record.current);
+    TEST_ASSERT_EQUAL_INT32(1700003, record.power);
+}
+
+static void test_golden_legacy_adoption_copies_the_literal(void)
+{
+    nd_idis_calibration_record_t record = {0};
+
+    memcpy(image + ND_IDIS_CALIBRATION_LEGACY_OFFSET, GOLDEN_CALIBRATION,
+           sizeof(GOLDEN_CALIBRATION));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_CALIBRATION_ADOPTED,
+                          nd_idis_calibration_load(&record, &store));
+    TEST_ASSERT_EQUAL_UINT(1u, writes);
+    TEST_ASSERT_EQUAL_UINT32(ND_IDIS_CALIBRATION_OFFSET, last_write_offset);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_CALIBRATION,
+                                  image + ND_IDIS_CALIBRATION_OFFSET,
+                                  sizeof(GOLDEN_CALIBRATION));
+}
+
 void setUp(void)
 {
     memset(image, 0xFF, sizeof(image));
@@ -286,5 +322,7 @@ int main(void)
     RUN_TEST(test_absent_registry_does_not_report_lost);
     RUN_TEST(test_legacy_slot_is_never_read_after_adoption);
     RUN_TEST(test_damaged_or_lost_record_maps_to_the_nv_memory_error);
+    RUN_TEST(test_golden_current_slot_loads);
+    RUN_TEST(test_golden_legacy_adoption_copies_the_literal);
     return UNITY_END();
 }

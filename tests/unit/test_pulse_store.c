@@ -17,6 +17,26 @@
 #define MEMORY_BYTES (JOURNAL_BYTES + 2u * BASE_BYTES)
 #define SMALL_JOURNAL_BYTES 552u
 #define SMALL_MEMORY_BYTES (SMALL_JOURNAL_BYTES + 2u * BASE_BYTES)
+#define BASE_SLOT_ONE (JOURNAL_BYTES + BASE_BYTES)
+
+/* Goldens are the layout documented in docs/design/energy-pulse-store.md
+ * sections 4.1 and 4.2: little-endian header, blob, CRC-32 (reflected).
+ * Version 1's first commit writes base slot 1 and journal generation 1. */
+static const uint8_t GOLDEN_BLOB[8] = {0x00, 0x01, 0x02, 0x03,
+                                       0x04, 0x05, 0x06, 0x07};
+static const uint8_t GOLDEN_BASE[24] = {
+    0x42, 0x50, 0x44, 0x4E, 0x01, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0F, 0xD4, 0xF2, 0xE8,
+};
+static const uint8_t GOLDEN_JOURNAL_HEADER[16] = {
+    0x4A, 0x50, 0x44, 0x4E, 0x01, 0x00, 0x10, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0xF5, 0x5E, 0xFE, 0x2F,
+};
+static const uint8_t GOLDEN_MARKER[16] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x0A, 0xA1, 0x69, 0xC3,
+};
+#define GOLDEN_JOURNAL_METADATA_BYTES 544u
 
 static uint8_t memory[MEMORY_BYTES];
 static nd_block_ram_t block;
@@ -302,6 +322,83 @@ static void test_lane_encoding_folds_like_the_book(void)
     }
 }
 
+static void test_base_record_matches_the_documented_golden(void)
+{
+    uint8_t out[sizeof(GOLDEN_BLOB)];
+    size_t length = 0;
+
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_OK,
+        nd_pulse_store_commit(nd_pulse_store_port(&storage), GOLDEN_BLOB,
+                              sizeof(GOLDEN_BLOB)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_BASE, memory + BASE_SLOT_ONE,
+                                  sizeof(GOLDEN_BASE));
+    for (uint32_t index = sizeof(GOLDEN_BASE); index < BASE_BYTES; index++) {
+        TEST_ASSERT_EQUAL_HEX8(0xFF, memory[BASE_SLOT_ONE + index]);
+    }
+
+    /* The literal alone must decode after the device forgets how it wrote. */
+    memset(memory, 0xFF, sizeof(memory));
+    memcpy(memory + BASE_SLOT_ONE, GOLDEN_BASE, sizeof(GOLDEN_BASE));
+    reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_OK,
+        nd_pulse_store_base(nd_pulse_store_port(&storage), out, sizeof(out),
+                            &length));
+    TEST_ASSERT_EQUAL_UINT(sizeof(GOLDEN_BLOB), length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_BLOB, out, sizeof(GOLDEN_BLOB));
+}
+
+static void test_base_record_with_an_old_version_is_a_fault(void)
+{
+    uint8_t old[sizeof(GOLDEN_BASE)];
+    uint8_t buffer[sizeof(nd_energy_set_t)];
+    size_t length = 0;
+
+    memcpy(old, GOLDEN_BASE, sizeof(old));
+    old[4] = 0x00; /* version 0 is not the documented format */
+    old[5] = 0x00;
+    memcpy(memory + BASE_SLOT_ONE, old, sizeof(old));
+    reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_ERROR,
+        nd_pulse_store_base(nd_pulse_store_port(&storage), buffer,
+                            sizeof(buffer), &length));
+}
+
+static void test_journal_metadata_matches_the_documented_golden(void)
+{
+    seal();
+    append_lane(ND_ENERGY_FORWARD, 1);
+
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_JOURNAL_HEADER, memory,
+                                  sizeof(GOLDEN_JOURNAL_HEADER));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_JOURNAL_HEADER, memory + 16,
+                                  sizeof(GOLDEN_JOURNAL_HEADER));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_MARKER, memory + 32,
+                                  sizeof(GOLDEN_MARKER));
+    for (uint32_t index = 48; index < GOLDEN_JOURNAL_METADATA_BYTES; index++) {
+        TEST_ASSERT_EQUAL_HEX8(0xFF, memory[index]);
+    }
+    TEST_ASSERT_EQUAL_HEX8(0xFE, memory[GOLDEN_JOURNAL_METADATA_BYTES]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, memory[GOLDEN_JOURNAL_METADATA_BYTES + 1]);
+}
+
+static void test_literal_journal_metadata_replays_one_pulse(void)
+{
+    nd_energy_set_t set;
+
+    seal();
+    memcpy(memory, GOLDEN_JOURNAL_HEADER, sizeof(GOLDEN_JOURNAL_HEADER));
+    memcpy(memory + 16, GOLDEN_JOURNAL_HEADER, sizeof(GOLDEN_JOURNAL_HEADER));
+    memcpy(memory + 32, GOLDEN_MARKER, sizeof(GOLDEN_MARKER));
+    memory[GOLDEN_JOURNAL_METADATA_BYTES] = 0xFE;
+    reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
+    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
+    TEST_ASSERT_EQUAL_UINT32(1, pulse_total(&set));
+}
+
 static void test_argument_validation(void)
 {
     uint8_t buffer[sizeof(nd_energy_set_t)];
@@ -346,6 +443,10 @@ int main(void)
     RUN_TEST(test_granularity_commit_absorbs_pending_bits);
     RUN_TEST(test_base_reports_required_capacity);
     RUN_TEST(test_lane_encoding_folds_like_the_book);
+    RUN_TEST(test_base_record_matches_the_documented_golden);
+    RUN_TEST(test_base_record_with_an_old_version_is_a_fault);
+    RUN_TEST(test_journal_metadata_matches_the_documented_golden);
+    RUN_TEST(test_literal_journal_metadata_replays_one_pulse);
     RUN_TEST(test_argument_validation);
     return UNITY_END();
 }
