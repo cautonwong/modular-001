@@ -60,10 +60,14 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   `formal/tla/ProfileGet.tla` 的 SnapshotSpec 证明 `CountEqualsEmitted`；旧的
   两趟并发 spec 保留为反例文档（header 1、append 一条匹配记录、emit 2 行）。
   第二个 actor（save worker、查询 worker 或 block session）现在可以与
-  **attribute-2 GET** 重叠而不产生不一致响应。class-7 methods 3/4
-  （`get_buffer_by_range` / `get_buffer_by_index`）仍按行读实时 entries，
-  没有单一快照，第二个 actor 仍可能让这两条路径返回不一致的行集；扩展是
-  单独立项，不在本次修复范围内。
+  **attribute-2 GET** 以及 class-7 methods 3/4（`get_buffer_by_range` /
+  `get_buffer_by_index`）重叠而不产生不一致响应。methods 3/4 进入动作时
+  取一次同样的 `nd_profile_store_snapshot`：数组头与每一行都从快照计算，
+  `get_buffer_by_index` 的上界用 `snapshot.entries`，行读走
+  `nd_profile_store_read_at`，不再按行读实时 entries。没有新增 TLA+ 模型：
+  快照之后越界或覆盖快照窗口的 append 由 `read_at` 的 sequence 校验拒绝，
+  即 `SnapshotSpec` 的 sequence-rejection 不变量，动作路径直接复用；被拒时
+  返回 operation-not-possible，客户端重试。
 
 ## 4. 698 的映射与取舍
 
@@ -88,9 +92,10 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 ## 6. 验证
 
 - 运行期：`test_profile_store_read_count`（1 次整槽读、CRC 失败关闭）、
-  `test_idis_profile_path` 的计数断言（value-range 2N、全量 N、entry k）和两个
-  并发用例（count 趟末注入 append：未满环时 header 与 emitted 相等，满环覆盖
-  快照槽时 GET 返回 operation-not-possible）、
+  `test_idis_profile_path` 的计数断言（value-range 2N、全量 N、entry k、动作
+  逐行 1 次）和四个并发用例（count 趟末或动作行读中注入 append：未满环时
+  header 与 emitted 相等，满环覆盖快照槽时 GET 返回 operation-not-possible，
+  methods 3/4 返回快照行或 operation-not-possible）、
   `test_sector_store_window`（1152 槽 36 次填充、写失效、跨扇区旁路）、
   `test_idis_profile_window`（128 槽整表 GET 在窗口开关下响应逐字节相同，后备读
   128 → 4 次扇区填充）、`test_mbase_search_counts`（64 槽 mbase 环按序号和时间
