@@ -85,7 +85,9 @@ nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
   boot 恢复，不参与运行期热路径。设备读错误返回 `ERROR`。
 - `base`：复制上次 commit 的 blob。`EMPTY` 表示从未 commit 过，消费者需要
   从 legacy 记录迁移并 commit 一次。`ERROR` 表示读操作全部成功、但 region
-  非空且没有有效 base（撕裂/外来记录），是显式 commit 可以覆盖的已知状态。
+  非空且没有有效 base（撕裂/外来记录）。snapshot 引擎把这个状态当作显式
+  commit 可以覆盖的已知状态，写 generation 1；journal 引擎的 commit 需要
+  已知有效 base，遇到此状态返回 `ERROR`，不能覆盖，需维护（§4.2）。
   `IO_ERROR` 表示设备读失败、region 状态未知：消费者必须重试，不能当作
   `EMPTY` 或 `ERROR` 去采纳 legacy 记录，否则错误在 commit 前消失时会把旧值
   写成真实 base 的下一代。`FULL` 时 `*length` 是所需容量。
@@ -94,7 +96,9 @@ nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
   本次仍返回 `OK`（base 已经可信）。base 的三次 program 都成功但回读失败或
   记录无效时，generation 已经前移且 journal 标为待重建，本次返回 `ERROR`；
   磁盘 base 与 RAM generation 不允许不一致。base 扫描本身遇到设备读错误时
-  返回 `IO_ERROR` 且不写：generation 只来自一次完成的扫描。
+  不写，generation 只来自一次完成的扫描；状态码按引擎不同：snapshot 返回
+  `IO_ERROR`，journal 返回 `ERROR`。journal 还要求扫描至少选出一个有效 base
+  slot；两个 slot 都无效时 commit 返回 `ERROR`，不写 generation 1。
 
 ### 2.2 block 端口（port B）
 
@@ -152,17 +156,19 @@ ACTIVE    header 有效，cursor < capacity    append 写 bit；marker_pending
 FAULT     设备读错误，或 base 非空但无有效   append/base/replay -> ERROR；
           slot（撕裂/外来记录）              base() 区分：撕裂为 ERROR，
                                              设备读错误为 IO_ERROR；
-                                             journal commit 需要已知有效 base
+                                             journal commit 返回 ERROR，
+                                             需要已知有效 base
 ```
 
 `FULL` 不是存储状态，是 `cursor == capacity` 或 marker slot 用尽时 `append`
 的返回值。
 
 - `base()` 的三态：两个 slot 都空白 -> `EMPTY`；扫描完成且至少一个 slot 非空
-  但没有有效 slot -> `ERROR`（已知撕裂状态，显式 commit 可用 generation 1
-  覆盖）；任一读操作失败 -> `IO_ERROR`（region 未知，重试，不采纳 legacy）。
-  `select_base` 已经选出有效 slot 后，再读 header/blob/CRC 失败也返回
-  `IO_ERROR`：那是一次读不一致，不是撕裂区域，不能触发 legacy adoption。
+  但没有有效 slot -> `ERROR`（已知撕裂状态；snapshot 的显式 commit 可用
+  generation 1 覆盖，journal 的 commit 需要有效 base，见 §4.2）；任一读操作
+  失败 -> `IO_ERROR`（region 未知，重试，不采纳 legacy）。`select_base` 已经
+  选出有效 slot 后，再读 header/blob/CRC 失败也返回 `IO_ERROR`：那是一次读
+  不一致，不是撕裂区域，不能触发 legacy adoption。
 
 - 首次操作懒执行 `attach`：选 base、校验两个 journal header、扫描 bit 前缀、
   扫描 marker 恢复 `marker_count` 和当前 tariff。
@@ -173,8 +179,10 @@ FAULT     设备读错误，或 base 非空但无有效   append/base/replay -> 
 - `ensure_journal` 只允许在 INVALID 时执行。此时 journal 里的 bit 要么属于旧
   epoch（base 已覆盖），要么来自崩溃的 commit（base 已覆盖），erase 不会丢失
   已提交的计数。
-- FAULT 不自动 erase。读错误可能是瞬时的，erase 会把可读数据抹掉；调用者
-  可以 commit 新 base 恢复。
+- FAULT 不自动 erase。读错误可能是瞬时的，erase 会把可读数据抹掉。base 扫描
+  失败时 journal commit 返回 `ERROR`，generation 不前进；journal 需要维护，
+  不能自愈。只有 snapshot 引擎会在已知撕裂（`ERROR`）时用 generation 1
+  覆盖（§4.3）。
 
 ## 4. 存储布局
 
@@ -216,8 +224,14 @@ generation 最大的 slot；新 slot 撕裂时旧 slot 仍完整。
 - 两个 slot 的 header 全为 0xFF 才算 `EMPTY`。任一 slot 非空但无法通过
   magic/version/长度/CRC 校验，且没有另一个有效 slot 时，`base()` 返回
   `ERROR`（已知撕裂状态），**不会**被当成首次启动而触发 legacy adoption。
-- 任一读操作失败时 `base()` 返回 `IO_ERROR`：region 状态未知，调用者重试。
-  读错误不是 `EMPTY`，也不是可被显式 commit 覆盖的 `ERROR`。
+  journal 的 commit 在此状态下返回 `ERROR`，不写 generation 1：提交需要
+  扫描至少选出一个有效 slot，损坏区需要维护。
+- 任一读操作失败时 `base()` 返回 `IO_ERROR`，commit 返回 `ERROR`：region
+  状态未知，调用者重试。读错误不是 `EMPTY`，也不是可被显式 commit 覆盖的
+  `ERROR`。
+- 一个 slot 读失败时扫描立即失败，即使另一个 slot 有效也不自动回退。
+  restore 保持 pending 并置 `storage_fault`，需要维护；这是 fail-closed，
+  不是掉电丢失。
 - 单个空白 slot 加单个撕裂 slot 也是 `ERROR`；valid slot 加撕裂 slot 则
   使用 valid slot，撕裂 slot 只是上一次提交的残留。
 
@@ -238,10 +252,14 @@ snapshot fallback 保留整记录重写语义，在同一 block 端口上实现 
 - 最新 slot 撕裂（写了一半或 CRC 错）时回退到另一个 slot，也就是上一代
   commit。两个 slot 都非空但都没有有效记录时，`base()` 返回 `ERROR`（已知
   撕裂状态），**不会**因错误而回退旧 legacy 记录。任一读操作失败时返回
-  `IO_ERROR`，调用者重试，旧 legacy 记录同样不被采纳。
+  `IO_ERROR`，调用者重试，旧 legacy 记录同样不被采纳。一个 slot 读失败时
+  扫描立即失败，即使另一个 slot 有效也不自动回退；restore 保持 pending 并
+  置 `storage_fault`，需要维护。
 - 两个 slot 全为 0xFF 时 `base()` 返回 `EMPTY`。消费者在 `EMPTY` 时读取旧
   172 字节记录一次并 commit 成 generation 1；之后旧记录只作为降级镜像。
-  `ERROR` 时也做一次显式恢复，但 `IO_ERROR` 不恢复。
+  `ERROR` 时也做一次显式恢复，但 `IO_ERROR` 不恢复。`commit` 在扫描遇到
+  设备读错误时返回 `IO_ERROR` 且不写；撕裂（`ERROR`）时用 generation 1
+  覆盖。这是 snapshot 独有的自愈；journal 在同样状态下拒绝 commit（§4.2）。
 - `append` 返回 `OK` 但不写任何东西，`replay` 不产生 segment，丢失窗口等于
   commit 间隔，不是单个脉冲。`commit` 先写 header、再写 blob、最后写 CRC，
   然后回读校验；校验失败返回 `ERROR`，另一个 slot 的上一代记录仍然有效。
@@ -283,7 +301,7 @@ marker 可能领先 RAM 一个 slot；由于失败后不再追加 bit，已记�
 
 ```
 commit(blob):
-    attach；base 读错误 -> IO_ERROR（不推进 generation，不写）
+    attach；base 读错误或无有效 base -> ERROR（不推进 generation，不写）
     next = generation + 1; slot = next & 1
     写 base header、blob、CRC；任一 program 失败 -> ERROR（不推进）
     回读并按 CRC + generation 校验：
@@ -297,6 +315,9 @@ commit(blob):
     写并校验两个 journal header（generation = next）
     erase/header 失败 -> state = INVALID，返回 OK（base 已可信）
 ```
+
+snapshot 的 commit 状态码不同：base 扫描读错误返回 `IO_ERROR`，已知撕裂
+（`ERROR`）时写 generation 1 覆盖（§4.3）。
 
 - base 先于 erase：base 可信之前 journal 不被触碰。
 - base 的三次 program 都返回成功即视为已提交。回读失败（设备读错误）或回读
@@ -366,8 +387,8 @@ granularity` 只在单个 commit/attach 窗口内成立，跨多次掉电时累�
 | 9 | erase 撕裂 | 部分 sector 旧数据 | header 不匹配，重初始化 | 0 |
 | 10 | header 写撕裂 | 新 base gen+1，header 无效 | INVALID，重初始化 | 0 |
 | 11 | 两个 header 之间崩溃 | header 0 有效、header 1 无效 | 不允许 append；重初始化 | 0 |
-| 12 | 一个 base slot 不可读 | 另一个 slot 有效 | 用另一个 slot | 0 |
-| 13 | 两个 base slot 都无效 | 全 0xFF，或至少一个非空无效 | 全 0xFF -> `EMPTY`；非空无效 -> `ERROR`，stategrid 显式恢复一次；读失败 -> `IO_ERROR`，不采纳 | 故障，不是掉电 |
+| 12 | 一个 base slot 不可读 | 另一个 slot 有效 | 扫描失败 -> `IO_ERROR`；不自动用另一个 slot，restore 保持 pending 并置 `storage_fault`，需维护 | 故障，不是掉电 |
+| 13 | 两个 base slot 都无效 | 全 0xFF，或至少一个非空无效 | 全 0xFF -> `EMPTY`；非空无效 -> `ERROR`：stategrid（snapshot）显式恢复一次，IDIS（journal）commit 拒绝；读失败 -> `IO_ERROR`，不采纳 | 故障，不是掉电 |
 | 14 | journal 读错误 | 扫描截断 | INVALID/FAULT，不 replay | 未读部分（故障） |
 | 15 | granularity N 崩溃 | 最多 N-1 个已接受 bit 只在 RAM | 扫描已写 bit | N-1 |
 | 16 | snapshot 整记录撕裂 | magic 或 CRC 失败 | 整条记录丢失 | 上一个 commit 间隔 |
@@ -513,9 +534,10 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   不允许只凭 magic 接受数据。
 - journal 引擎对 base 使用同一区分：两个 slot 的 header 全 0xFF 才是 `EMPTY`；
   任一 slot 非空但无效且没有有效 slot 时 `base()` 返回 `ERROR`；任一读操作
-  失败返回 `IO_ERROR`。消费者只在 `EMPTY`/`ERROR` 时读旧记录做一次显式迁移
-  或恢复；`ERROR` 时先 commit generation 1 覆盖损坏区，commit 成功才 import。
-  `IO_ERROR` 不采纳旧记录：region 未知，重试即可，IDIS 的
+  失败返回 `IO_ERROR`。消费者只在 `EMPTY` 时读旧记录做一次显式迁移。
+  `ERROR` 时 `nd_idis_energy_adopt` 也会尝试显式恢复，但 journal 的 commit
+  需要已知有效 base，会拒绝写 generation 1 并返回 -1；此时 store 需要维护，
+  不能自愈。`IO_ERROR` 不采纳旧记录：region 未知，重试即可，IDIS 的
   `nd_idis_energy_load`/`nd_idis_energy_adopt` 都返回 -1。IDIS 的普通 load
   不在 `ERROR` 时静默采纳，由 `nd_idis_energy_adopt` 显式处理。
 - 首次升级时 `base()` 返回 `EMPTY`：组合根读旧记录（magic 0x454E4531 +
@@ -535,10 +557,16 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   （energy 160 B + month 12 B，各带项校验和），EC2 无效再回退 EC1。**energy
   与 month 两个半记录独立校验、独立采纳**：EC2 的 month 项撕裂时，有效
   energy 项仍然被采纳（ECC/校验和按半记录算）；反之亦然。每个 EC2 半记录
-  读取失败时先重试一次，仍失败才按缺失项处理；参数管理器把项校验和错误和
-  总线错误报成同一种失败，重试用来吸收瞬时总线错误。两个来源都空白或损坏才
-  从零开始。标志读失败、或 EC1 读失败且两个半记录无法都从 EC2 得到，按存储
-  故障返回 -1。
+  读取失败时先重试一次；参数管理器把项校验和错误和总线错误报成同一种失败，
+  重试用来吸收瞬时总线错误。EC2 energy 半记录持续读失败时不再无条件按缺失项
+  回退有效的 EC1 半记录。power-off 标志已清时 EC2 才是较新的来源：首次启动
+  （`EMPTY`）回退会把总电量静默退回上次掉电值，所以 restore 返回 -1、保持
+  `restore_pending` 并置 `storage_fault`。snapshot 撕裂（`ERROR`）时 legacy
+  mirror 是恢复来源，仍用 EC1 恢复并 commit generation 1，但 restore 返回 1，
+  适配器置 `storage_fault`：恢复值可能退回上次掉电值。EC1 也没有有效 energy
+  时两个来源都不可用，仍按既有的从零开始。EC2 month 半记录持续读失败仍按缺失
+  项处理。两个来源都空白或损坏才从零开始。标志读失败、或 EC1 读失败且两个
+  半记录无法都从 EC2 得到，按存储故障返回 -1。
 - 两个 slot 都非空且无有效记录（`ERROR`）时不再永久拒绝持久化：损坏区是
   已知状态，snapshot 的显式 commit 可以 generation 1 覆盖它，所以
   `legacy_energy_restore` 走与 `EMPTY` 相同的显式恢复：采纳旧镜像、commit、
@@ -559,7 +587,8 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
   append 路径不在窗口内），否则会双计。恢复后的合并 book 立即 commit 一次。
 - 掉电保存时若 `restore_pending` 仍为真，`PowerOff_Save_data` 不从 0 覆盖
   EEPROM 的 legacy 电能区，也不置 `0x5AA5`：它先把旧电能区读回 RAM，再整块
-  写回，保留上一份可信镜像。
+  写回，保留上一份可信镜像。若这次读回本身失败（`nd_get_offset` 返回 < 0），
+  它跳过整块镜像写，而不是把零 RAM book 写回 durable 镜像。
 - 非脉冲变更（全清零、月度清零、设置总电量）走 book 聚合，落盘成功才对外
   返回成功；commit 失败返回 -1 并置存储故障位。645 电表清零、645 参数初始
   化、698 ACTION 0x4300 方法 3/4 都把 `meter_clr()` 的失败转成错误应答（645
@@ -615,8 +644,8 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_snapshot.c` | snapshot 空白/容量、399 个脉冲在上次 commit 200 后重启丢 199、同样场景 journal 丢 0、两者差值 199 | fallback 的 199 脉冲丢失窗口显式化；journal 为 1 |
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
-| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂后显式恢复 generation 1、EC2 energy 半记录有效而 month 项撕裂时仍采纳 energy、EC1 读失败且 EC2 不能补全两半时返回故障、commit 往返并递增 generation、最新撕裂回退、base 扫读瞬断不采纳 legacy 且不写下一代、错误消失后重试读到真实 base、EC2 energy 半记录瞬断重试一次、持续失败后只重试一次并按缺失项回退 | 消费者侧 adoption、半记录独立采纳与有界重试、torn 恢复、读错误不可采纳、generation 排序 |
-| `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,power_cut,clear_fault,month_clear,fault_latch}.c` | 首次恢复读失败后重试且不提交零 book；窗口内 40 步脉冲在恢复后只加一次（5→45）且窗口内不 export 到 mbase；窗口内掉电只恢复 durable book（5）；窗口内清零被拒；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值；存储故障锁存到上报后才清 | 适配器的恢复/持久化契约、pending 重放基线、故障上报 |
+| `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂后显式恢复 generation 1、EC2 energy 半记录有效而 month 项撕裂时仍采纳 energy、EC1 读失败且 EC2 不能补全两半时返回故障、commit 往返并递增 generation、最新撕裂回退、base 扫读瞬断不采纳 legacy 且不写下一代、错误消失后重试读到真实 base、EC2 energy 半记录瞬断重试一次、首次启动持续失败时不回退 EC1 并保持故障、撕裂时持续失败仍恢复 mirror 但返回 degraded | 消费者侧 adoption、半记录独立采纳与有界重试、torn 恢复、读错误不可采纳、generation 排序 |
+| `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,power_cut,clear_fault,month_clear,fault_latch,storage_fault}.c` | 首次恢复读失败后重试且不提交零 book；窗口内 40 步脉冲在恢复后只加一次（5→45）且窗口内不 export 到 mbase；窗口内掉电只恢复 durable book（5）；窗口内清零被拒；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值；存储故障锁存到上报后才清；单 slot 持续读故障保持 fail-closed 并上报 storage_fault；首次启动 EC2 energy 持续读故障保持 restore_pending 直到介质恢复；撕裂恢复回退 mirror 时上报 storage_fault | 适配器的恢复/持久化契约、pending 重放基线、故障上报、无静默回退 |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 个 300 s 窗口各 1 个脉冲并保存 = 0 次 erase，重启恢复全部；journal wrap 时恰好 1 次 commit（4 sector erase）；掉电有 append 才 commit；清零即使 book 等于 base 也 commit | journal 是持久化机制；periodic save 不写，commit 只由容量和非脉冲变更驱动 |
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
 | `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
@@ -762,7 +791,8 @@ replay 计数、写入次数、重启后的恢复值。
   - 同文件 `test_transient_ec2_energy_read_failure_is_retried`
     `Expected 5 Was 2`（EC2 energy 半记录只读一次，回退到陈旧 EC1）。
   - 同文件 `test_persistent_ec2_energy_read_failure_stays_bounded`
-    `Expected 2 Was 1`（失败半记录没有重试）。
+    `Expected 2 Was 1`（失败半记录没有重试；R4 改为
+    `..._fails_closed`，首次启动不再回退 EC1）。
 - `test_pulse_store_faults::test_base_read_error_is_io_not_torn`：`base()` 返回
   `ND_PULSE_IO_ERROR`，下一次读返回 `ND_PULSE_OK` 和真实 base。
 - 修复后：host ctest 156/156；strict ASan/UBSan 154/154；sim-san 2/2；
@@ -777,3 +807,41 @@ replay 计数、写入次数、重启后的恢复值。
 - 门禁：`check-layers.sh`、`check_components.py`、`check:conversion`、
   `check:dead-code`、`check:mutable-globals`、`check:public-structs`、
   `check:doc-evidence`、`check:acceptance-matrix`、`check:idis-twins` 全绿。
+
+验证证据（R4：contract 对齐与故障可见性）：
+
+- 契约：`pulse_store.h` 和本文把 snapshot 与 journal 分开。snapshot 的显式
+  commit 可以用 generation 1 覆盖撕裂区；journal 的 commit 需要已知有效 base，
+  base 扫描读错误或双 slot 无效都返回 `ERROR`。commit 状态码随引擎不同：
+  snapshot 读错误返回 `IO_ERROR`，journal 返回 `ERROR`（§2.1、§4.2、§4.3、
+  §5.2）。
+- 先红后绿（host ctest，修复前实测，clean 树）：
+  - `test_energy_snapshot_adoption::test_persistent_ec2_energy_read_failure_fails_closed`
+    `Expected -1 Was 0`（首次启动 EC2 energy 持续读失败仍采纳旧 EC1）。
+  - `test_metering_energy_storage_fault::test_persistent_ec2_energy_read_fault_stays_pending_until_recovered`
+    `Expected 0 Was 2`（适配器静默采纳 EC1 的 2 步）。
+- 修复后行为：
+  - 首次启动（`EMPTY`）EC2 energy 持续读失败：restore 返回 -1，不采纳、不
+    commit，`restore_pending` 保持，适配器置 `storage_fault`；介质恢复后重试
+    读到 EC2 的 5 步。
+  - 撕裂 snapshot（`ERROR`）：仍用 EC1 mirror 恢复并 commit generation 1，
+    restore 返回 1，适配器置 `storage_fault`（总电量可能退回上次掉电值）。
+  - 单 slot 持续读故障且另一个 slot 有效：扫描失败，不自动回退；meter 读 0、
+    clear/set 返回 -1、`restore_pending` 保持、`storage_fault` 置位，介质
+    恢复后才读到 valid slot。
+- 修复后验证：host ctest 157/157；strict ASan/UBSan 155/155；sim-san 2/2；
+  stategrid 验收 105 条 `verdict=clean`；IDIS 两个 target 各 15 条、各 4 个
+  lane 全 `verdict=clean`；EEPROM 损坏采样通过。新增
+  `test_metering_energy_storage_fault` 3 个 case，
+  `test_energy_snapshot_adoption` 增至 14 个 case。
+- ELF（GNU 14.3.0 Zephyr SDK，Cortex-M0，`-Os`，
+  `check-firmware-link.py --product meter_electricity_single_phase_cn --keep`
+  后 `arm-zephyr-eabi-size -A`）：stategrid `.text` 202,599 -> 202,691（+92），
+  `.data` 64 -> 64，`.bss` 30,000 -> 30,000，ROM 202,727 -> 202,819（+92）。
+  IDIS 的编译源文件不在本次 diff 内（`pulse_store.h` 只有注释变化），CI
+  实测 ROM：裸机 poll/IRQ 95,472 / 97,956 B，FreeRTOS poll/IRQ
+  99,640 / 102,328 B，103 KiB 链接断言全过。
+- 门禁与构建：`./ci.sh` 全绿；`check-layers.sh`、`check_components.py`、
+  `check:conversion`、`check:dead-code`、`check:mutable-globals`、
+  `check:public-structs`、`check:doc-evidence`、`check:acceptance-matrix`、
+  `check:idis-twins`、`check:product-link` 全绿。

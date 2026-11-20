@@ -28,8 +28,10 @@
 #define HARNESS_METER_CONST 3200u
 #define HARNESS_PULSES_PER_STEP 32u
 #define HARNESS_SAVE_STEP 30u
-#define HARNESS_LEGACY_OFFSET 0x20u
-#define HARNESS_FLAG_OFFSET 0x30u
+#define HARNESS_LEGACY_BLOCK_OFFSET 0x20u
+#define HARNESS_LEGACY_OFFSET                                                 \
+    (HARNESS_LEGACY_BLOCK_OFFSET + ND_LEGACY_ENERGY_OFFSET_IN_BLOCK)
+#define HARNESS_FLAG_OFFSET 0xE0u
 #define HARNESS_EC2_ENERGY_INDEX 2000u
 #define HARNESS_EC2_MONTH_INDEX 2001u
 
@@ -37,6 +39,9 @@ typedef struct {
     nd_block_ops_t ops;
     nd_block_ops_t *inner;
     int fail_reads;
+    int fail_read_range;
+    uint32_t read_fail_offset;
+    uint32_t read_fail_bytes;
     int fail_writes;
 } harness_fault_block_t;
 
@@ -60,9 +65,16 @@ static int harness_block_read(void *ctx, uint32_t offset, uint8_t *buffer,
 {
     harness_fault_block_t *block = ctx;
 
-    return block->fail_reads ? -1
-                             : nd_block_read(block->inner, offset, buffer,
-                                             length);
+    if (block->fail_reads) {
+        return -1;
+    }
+    if (block->fail_read_range
+        && offset >= block->read_fail_offset
+        && offset + (uint32_t)length
+               <= block->read_fail_offset + block->read_fail_bytes) {
+        return -1;
+    }
+    return nd_block_read(block->inner, offset, buffer, length);
 }
 
 static int harness_block_program(void *ctx, uint32_t offset,

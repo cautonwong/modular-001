@@ -219,6 +219,7 @@ static int apply_pending(nd_energy_ledger_t *handle, metering_state_t *state)
 static metering_state_t *energy_state(nd_energy_ledger_t *handle)
 {
     struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
+    int restored;
 
     if (mbase_cb == NULL) {
         return NULL;
@@ -239,11 +240,17 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
     }
 
     /* A failed base read leaves the book at zero; retry on every later call
-     * so a transient EEPROM error cannot pin the meter at zero. */
-    if (restore_book(handle, energy) != 0) {
+     * so a transient EEPROM error cannot pin the meter at zero. A degraded
+     * restore recovered the legacy mirror but may have regressed the total,
+     * so it completes and only raises the storage fault. */
+    restored = restore_book(handle, energy);
+    if (restored < 0) {
         handle->restore_pending = 1;
         note_fault(handle);
         return energy;
+    }
+    if (restored > 0) {
+        note_fault(handle);
     }
     handle->restore_pending = 0;
     if (apply_pending(handle, energy)) {

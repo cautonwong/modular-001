@@ -29,14 +29,19 @@ typedef struct {
     uint32_t backup_month;
 } legacy_energy_sources_t;
 
-/* Restore from the pulse store. EMPTY adopts the legacy sources once and
- * commits them as generation 1. ERROR (a completed scan with no valid slot)
- * takes the same explicit recovery path, because the torn region is a known
- * state an explicit commit may replace; the legacy energy and month items are
- * adopted independently, mirroring Check_EC_recover. IO_ERROR (a device read
- * fault) returns -1 without adopting, so a transient error retries instead of
- * writing the legacy value over a real base. OK replays accepted pulses on top
- * of the base. */
+/* Restore from the snapshot store. Returns 0 on a clean restore, 1 when a
+ * torn-region recovery used the older EC1 energy half because the EC2 energy
+ * read failed persistently (the caller must raise storage_fault; the total may
+ * regress to the last power-off value), and -1 when the store is unknown or a
+ * first-boot adoption cannot read EC2, so the caller retries without adopting.
+ * EMPTY adopts the legacy sources once and commits them as generation 1.
+ * ERROR (a completed scan with no valid slot) takes the same explicit recovery
+ * path, because the snapshot's torn region is a known state its explicit
+ * commit may replace; the legacy energy and month items are adopted
+ * independently, mirroring Check_EC_recover. IO_ERROR (a device read fault)
+ * returns -1 without adopting, so a transient error retries instead of writing
+ * the legacy value over a real base. OK replays accepted pulses on top of the
+ * base. */
 int legacy_energy_restore(nd_pulse_store_t *store,
                           const legacy_energy_sources_t *sources,
                           metering_state_t *state);

@@ -66,8 +66,9 @@ static int read_poweroff_record(const legacy_energy_sources_t *sources,
 /* EC2 stores the energy item through Energy_chksum and the month item from
  * MonthEnegery_dec; together they cover the same 172 bytes as EC1 but are
  * separate parameter items with their own checksums. The parameter manager
- * reports a bad item checksum the same way as a bus error, so retry once
- * before an unreadable item is treated as an absent half. */
+ * reports a bad item checksum the same way as a bus error, so retry once. A
+ * persistent month failure still counts as an absent half; a persistent energy
+ * failure is a storage fault, not an absent item (adopt_legacy_energy). */
 static int read_backup_energy(const legacy_energy_sources_t *sources,
                               legacy_energy_record_t *record)
 {
@@ -106,11 +107,15 @@ typedef struct {
 } legacy_source_t;
 
 /* Mirror Check_EC_recover: the power-off record is authoritative only while
- * the flag is set; once a boot consumed it, EC2 is the newer backup. Both
- * adopt the energy and the month item independently, so a torn half of one
- * source does not discard the other half. */
+ * the flag is set; once a boot consumed it, EC2 is the newer backup. Valid
+ * and torn halves are adopted independently, so a torn half of one source
+ * does not discard the other half. A persistently unreadable EC2 energy half
+ * is a fault, not an absent half: on first boot it must not fall back to EC1,
+ * and on a torn snapshot the EC1 fallback is recovered but reported through
+ * *degraded because the total may regress to the last power-off value. */
 static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
-                               nd_metering_snapshot_t *snapshot)
+                               nd_metering_snapshot_t *snapshot, int torn,
+                               int *degraded)
 {
     legacy_energy_record_t poweroff;
     legacy_energy_record_t backup;
@@ -122,6 +127,8 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
     int backup_month_read = -1;
     int energy = 0;
     int month = 0;
+
+    *degraded = 0;
 
     if (nd_store_read(sources->eeprom, sources->flag_offset,
                       (uint8_t *)&flag, sizeof(flag)) != 0) {
@@ -167,6 +174,20 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
         }
     }
 
+    /* Once the power-off flag is clear, EC2 is the newer energy source. On
+     * first boot a persistent read fault must not fall back to a valid older
+     * EC1 half: that would silently regress the total. A torn snapshot has no
+     * newer source left, so the legacy mirror is recovered, but the caller
+     * learns that the value may be the last power-off total. If EC1 cannot
+     * supply energy either, both sources are unusable and the zero start
+     * applies. */
+    if (sources->backup != NULL && backup_energy_read != 0
+        && flag != LEGACY_POWEROFF_FLAG && energy) {
+        if (!torn) {
+            return -1;
+        }
+        *degraded = 1;
+    }
     /* An unreadable EC1 leaves the half only it could supply unknown; that is
      * a bus fault, not a zero meter. Both EC2 halves still recover alone. */
     if (poweroff_read != 0 && (!energy || !month)) {
@@ -198,6 +219,7 @@ int legacy_energy_restore(nd_pulse_store_t *store,
     nd_metering_snapshot_t snapshot;
     nd_pulse_status_t status;
     size_t length = 0;
+    int degraded = 0;
 
     if (store == NULL || sources == NULL || state == NULL) {
         return -1;
@@ -216,7 +238,8 @@ int legacy_energy_restore(nd_pulse_store_t *store,
          * region is unknown, so refuse the adoption and retry later. Otherwise
          * an error that clears before the commit would write the legacy value
          * as the next generation over a real base. */
-        if (adopt_legacy_energy(sources, &snapshot) != 0) {
+        if (adopt_legacy_energy(sources, &snapshot,
+                                status == ND_PULSE_ERROR, &degraded) != 0) {
             return -1;
         }
         if (persist_snapshot(store, &snapshot) != 0) {
@@ -229,7 +252,10 @@ int legacy_energy_restore(nd_pulse_store_t *store,
     }
     metering_import(state, &snapshot);
     status = nd_pulse_store_replay(store, legacy_energy_replay, state);
-    return status == ND_PULSE_OK || status == ND_PULSE_EMPTY ? 0 : -1;
+    if (status != ND_PULSE_OK && status != ND_PULSE_EMPTY) {
+        return -1;
+    }
+    return degraded ? 1 : 0;
 }
 
 int legacy_energy_persist(nd_pulse_store_t *store, const metering_state_t *state)

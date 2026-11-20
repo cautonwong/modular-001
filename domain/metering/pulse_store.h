@@ -14,10 +14,14 @@ typedef enum {
     ND_PULSE_EMPTY = 1, /* base(): no base has been committed yet */
     ND_PULSE_FULL = 2,  /* append(): not accepted; commit and retry */
     /* The operation failed. base() uses it for a non-blank region with no
-     * valid base: a known torn state an explicit commit may replace. */
+     * valid base: a known torn state. Only the snapshot engine's commit may
+     * replace that state with generation 1; the journal engine requires a
+     * known valid base and returns ERROR from commit instead. */
     ND_PULSE_ERROR = -1,
     /* base(): a device read failed, so the region is unknown. Retry later;
-     * never treat it as EMPTY or as a torn region to adopt over. */
+     * never treat it as EMPTY or as a torn region to adopt over. commit():
+     * the snapshot engine returns it when the base scan read fails; the
+     * journal engine returns ERROR for the same fault. */
     ND_PULSE_IO_ERROR = -2
 } nd_pulse_status_t;
 
@@ -38,18 +42,23 @@ nd_pulse_status_t nd_pulse_store_replay(nd_pulse_store_t *store,
 
 /* Copy the blob written by the last commit. EMPTY means the caller must
  * migrate from the legacy record and commit once. ERROR means the region is
- * non-blank but carries no valid base. IO_ERROR means a device read failed:
- * retry later and never adopt a legacy record on it, because an error that
- * clears before the commit would write the legacy value over a real base.
- * On FULL, *length is the required capacity. */
+ * non-blank but carries no valid base. Only the snapshot engine's commit can
+ * heal ERROR with generation 1; the journal engine requires a known valid
+ * base and refuses. IO_ERROR means a device read failed: retry later and
+ * never adopt a legacy record on it, because an error that clears before the
+ * commit would write the legacy value over a real base. On FULL, *length is
+ * the required capacity. */
 nd_pulse_status_t nd_pulse_store_base(nd_pulse_store_t *store, uint8_t *buffer,
                                       size_t capacity, size_t *length);
 
 /* Write blob as the new base, then reset the journal. The blob is opaque and
  * must already include every pulse append accepted since the previous commit.
  * Returns OK when the base is durable; a failed journal reset leaves the next
- * append to re-initialize it. A base read fault refuses the commit, so the
- * generation always comes from a completed scan. */
+ * append to re-initialize it. A base scan read fault refuses the commit: the
+ * snapshot engine returns IO_ERROR, the journal engine ERROR. The journal
+ * also refuses when no base slot is valid, which is the torn state ERROR
+ * describes; only the snapshot engine heals that state with generation 1.
+ * No engine writes a generation that did not come from a completed scan. */
 nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
                                         const uint8_t *blob, size_t length);
 

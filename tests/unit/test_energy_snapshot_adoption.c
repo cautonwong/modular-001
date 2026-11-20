@@ -1,12 +1,15 @@
 /* Purpose: the consumer side of the dual-slot snapshot. On an empty store the
  * legacy sources are adopted exactly once and committed, mirroring the old
  * boot recovery: EC1 (the power-off record) only while the 0x5AA5 flag is set,
- * otherwise the EC2 backup. A torn store is a storage fault, never an
- * invitation to re-adopt stale legacy bytes. A device read error is not a
+ * otherwise the EC2 backup. A torn store (a completed scan with no valid slot)
+ * is a known state that an explicit generation-1 commit may replace, so the
+ * last durable legacy mirror is adopted once. A device read error is not a
  * torn store: it must fail the restore and retry, because an error that
  * clears before the commit would otherwise write the legacy value as the
- * next generation over a real base. A failed EC2 half is retried once before
- * it is treated as absent. */
+ * next generation over a real base. A failed EC2 half is retried once; a
+ * persistent EC2 energy read fault fails a first-boot adoption instead of
+ * falling back to the older EC1 half, and a torn-store recovery that uses EC1
+ * reports a degraded restore. */
 #include "unity.h"
 
 #include <string.h>
@@ -486,10 +489,11 @@ static void test_transient_ec2_energy_read_failure_is_retried(void)
     TEST_ASSERT_EQUAL_UINT(2u, ec2_energy_reads);
 }
 
-/* The retry is exactly one: a persistent fault still counts as an absent
- * half after the second read, so the stale EC1 fallback is bounded and an
- * unbounded loop cannot hide the fault. */
-static void test_persistent_ec2_energy_read_failure_stays_bounded(void)
+/* The retry is exactly one. On first boot a persistent EC2 energy read fault
+ * is a storage fault, not an absent item: falling back to the older EC1 half
+ * would silently regress the total to the last power-off value. The restore
+ * fails without adopting or committing anything. */
+static void test_persistent_ec2_energy_read_failure_fails_closed(void)
 {
     metering_state_t *state = new_state();
 
@@ -498,10 +502,42 @@ static void test_persistent_ec2_energy_read_failure_stays_bounded(void)
     set_poweroff_flag(0u);
     ec2_energy_failures = -1;
 
-    TEST_ASSERT_EQUAL_INT(0, restore(state));
-    TEST_ASSERT_EQUAL_UINT32(2u, forward_steps(state));
+    TEST_ASSERT_EQUAL_INT(-1, restore(state));
+    TEST_ASSERT_EQUAL_UINT32(0u, forward_steps(state));
     TEST_ASSERT_EQUAL_UINT(2u, ec2_energy_reads);
-    TEST_ASSERT_EQUAL_UINT(1u, ec2_month_reads);
+    /* No generation-1 adoption was written over the blank snapshot. */
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, generation_of(0u));
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, generation_of(1u));
+}
+
+/* A torn snapshot has no newer source left, so the legacy mirror is the
+ * recovery source. Recovering EC1 is allowed, but the restore reports the
+ * degraded fallback so the caller raises a storage fault: the total may be
+ * the last power-off value, not the newer EC2 backup. */
+static void test_torn_store_with_a_persistent_ec2_read_fault_is_degraded(void)
+{
+    metering_state_t *state = new_state();
+    metering_state_t *torn = new_state();
+    legacy_energy_record_t record;
+
+    seed_legacy(7u);
+    seed_ec2(5u);
+    add_steps(state, 1u);
+    TEST_ASSERT_EQUAL_INT(0, commit(state)); /* generation 1, slot 1 */
+    add_steps(state, 1u);
+    TEST_ASSERT_EQUAL_INT(0, commit(state)); /* generation 2, slot 0 */
+    snapshot_memory[0u * RECORD_BYTES + ND_PULSE_SNAPSHOT_HEADER_BYTES] ^= 1u;
+    snapshot_memory[1u * RECORD_BYTES + ND_PULSE_SNAPSHOT_HEADER_BYTES] ^= 2u;
+    reboot();
+    set_poweroff_flag(0u);
+    ec2_energy_failures = -1;
+
+    TEST_ASSERT_EQUAL_INT(1, restore(torn));
+    TEST_ASSERT_EQUAL_UINT32(7u, forward_steps(torn));
+    TEST_ASSERT_EQUAL_UINT(2u, ec2_energy_reads);
+    TEST_ASSERT_EQUAL_INT(0, read_record(&record));
+    TEST_ASSERT_EQUAL_UINT32(1u, generation_of(1u));
+    TEST_ASSERT_EQUAL_UINT32(7u, record.active_p[1]);
 }
 
 int main(void)
@@ -519,6 +555,7 @@ int main(void)
     RUN_TEST(test_transient_base_read_error_never_adopts_legacy);
     RUN_TEST(test_base_read_error_retries_and_loads_the_real_base);
     RUN_TEST(test_transient_ec2_energy_read_failure_is_retried);
-    RUN_TEST(test_persistent_ec2_energy_read_failure_stays_bounded);
+    RUN_TEST(test_persistent_ec2_energy_read_failure_fails_closed);
+    RUN_TEST(test_torn_store_with_a_persistent_ec2_read_fault_is_degraded);
     return UNITY_END();
 }
