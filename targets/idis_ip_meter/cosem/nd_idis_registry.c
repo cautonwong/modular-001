@@ -53,10 +53,8 @@ int nd_idis_registry_remove(nd_idis_registry_t *registry, uint8_t class_id,
         nd_idis_registry_entry_t *entry = &registry->entries[index];
         if (entry->class_id == class_id
             && memcmp(&entry->ln, ln, sizeof(*ln)) == 0) {
-            size_t tail = (size_t)(registry->count - index - 1);
-            if (tail > 0) {
-                memmove(entry, entry + 1,
-                        tail * sizeof(nd_idis_registry_entry_t));
+            for (uint16_t move = index; move + 1u < registry->count; move++) {
+                registry->entries[move] = registry->entries[move + 1];
             }
             registry->count--;
             return 0;
