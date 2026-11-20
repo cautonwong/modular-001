@@ -135,8 +135,8 @@ def check_transport_symbols(matrix: Matrix, label: str, elf: Path,
 
 
 def print_rom(label: str, elf: Path) -> None:
-    vector, text, data, _bss = section_totals(elf_sections(str(elf)))
-    print(f"[{label}] rom={vector + text + data} bytes", flush=True)
+    vector, text, data, _bss, exidx = section_totals(elf_sections(str(elf)))
+    print(f"[{label}] rom={vector + text + data + exidx} bytes", flush=True)
 
 
 def acceptance_cases(target: Path) -> Path | None:
