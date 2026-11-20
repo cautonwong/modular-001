@@ -411,6 +411,29 @@ static void test_unverified_marker_does_not_misattribute_later_pulses(void)
     TEST_ASSERT_EQUAL_UINT32(3, pulse_total(&recovered));
 }
 
+static void test_base_read_error_is_io_not_torn(void)
+{
+    nd_energy_set_t set;
+    uint8_t buffer[sizeof(nd_energy_set_t)];
+    size_t length = 0;
+
+    seal(&set); /* generation 1 lives in slot 1 */
+    reboot();
+    block.read_fail_offset = BASE_ONE;
+    block.read_fail_bytes = BASE_HEADER_BYTES;
+    block.read_failures = 1u;
+    /* A device read error leaves the region unknown; only a completed scan
+     * with no valid slot is a torn region the consumer may replace. */
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_IO_ERROR,
+        nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
+    /* The fault is transient: the next read reports the real base. */
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_OK,
+        nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
+    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_t), length);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -419,6 +442,7 @@ int main(void)
     RUN_TEST(test_torn_first_base_write_is_a_fault);
     RUN_TEST(test_blank_base_region_is_still_empty);
     RUN_TEST(test_torn_slot_next_to_a_valid_one_is_skipped);
+    RUN_TEST(test_base_read_error_is_io_not_torn);
     RUN_TEST(test_commit_verify_read_failure_keeps_the_epoch);
     RUN_TEST(test_commit_verify_crc_failure_keeps_the_epoch);
     RUN_TEST(test_marker_not_programmed_is_not_consumed);

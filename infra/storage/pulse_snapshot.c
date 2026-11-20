@@ -133,8 +133,9 @@ static int read_record(nd_pulse_snapshot_t *snapshot, uint32_t slot,
 }
 
 /* OK when a base exists, EMPTY when the region was never written, ERROR when
- * a slot is unreadable or torn. A torn slot with the other slot valid is not
- * an error: the valid slot is the previous commit. */
+ * a non-blank region holds no valid record, IO_ERROR when a device read
+ * failed. A torn slot with the other slot valid is not an error: the valid
+ * slot is the previous commit. */
 static nd_pulse_status_t attach(nd_pulse_snapshot_t *snapshot)
 {
     uint32_t best = 0;
@@ -154,7 +155,8 @@ static nd_pulse_status_t attach(nd_pulse_snapshot_t *snapshot)
         int valid = read_record(snapshot, slot, NULL, &generation, &blank);
 
         if (valid < 0) {
-            return ND_PULSE_ERROR;
+            /* Leave the engine unattached so a later call retries the scan. */
+            return ND_PULSE_IO_ERROR;
         }
         if (!blank) {
             nonblank = 1;
@@ -200,7 +202,7 @@ static nd_pulse_status_t snapshot_append(void *ctx, uint8_t lane)
         return ND_PULSE_ERROR;
     }
     status = attach(snapshot);
-    if (status == ND_PULSE_EMPTY) {
+    if (status != ND_PULSE_OK) {
         return ND_PULSE_ERROR;
     }
     return status;
@@ -217,10 +219,7 @@ static nd_pulse_status_t snapshot_replay(void *ctx, nd_pulse_replay_fn sink,
         return ND_PULSE_ERROR;
     }
     status = attach(snapshot);
-    if (status == ND_PULSE_EMPTY) {
-        return ND_PULSE_EMPTY;
-    }
-    return status;
+    return status == ND_PULSE_IO_ERROR ? ND_PULSE_ERROR : status;
 }
 
 static nd_pulse_status_t snapshot_base(void *ctx, uint8_t *buffer,
@@ -243,9 +242,11 @@ static nd_pulse_status_t snapshot_base(void *ctx, uint8_t *buffer,
     if (status != ND_PULSE_OK) {
         return status;
     }
+    /* attach selected this slot with a successful scan; losing it now is a
+     * read fault, not a torn store. The consumer must retry, never adopt. */
     if (read_record(snapshot, snapshot->slot, buffer, &generation, &blank) != 1
         || generation != snapshot->generation) {
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     *length = snapshot->blob_bytes;
     return ND_PULSE_OK;
@@ -270,10 +271,10 @@ static nd_pulse_status_t snapshot_commit(void *ctx, const uint8_t *blob,
         return ND_PULSE_ERROR;
     }
     status = attach(snapshot);
-    if (status == ND_PULSE_ERROR && !snapshot->attached) {
+    if (status == ND_PULSE_IO_ERROR) {
         /* A device read error is not a known state; a torn region is, and an
          * explicit commit may replace it with generation 1. */
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     next = snapshot->generation + 1u;
     slot = next & 1u;

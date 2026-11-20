@@ -634,21 +634,29 @@ static nd_pulse_status_t journal_base(void *ctx, uint8_t *buffer,
     }
     *length = 0;
     found = select_base(journal, &generation, &slot);
-    if (found < 0) {
+    if (found == -1) {
+        /* A device read error leaves the base region unknown. */
+        return ND_PULSE_IO_ERROR;
+    }
+    if (found == -2) {
+        /* Non-blank with no valid slot: a known torn region. */
         return ND_PULSE_ERROR;
     }
     if (found == 0) {
         return ND_PULSE_EMPTY;
     }
+    /* select_base read this slot as valid. Any failure from here on is a read
+     * inconsistency, not a torn region: report IO_ERROR so the consumer
+     * retries instead of adopting a legacy record over a real base. */
     if (nd_block_read(journal->base_block, journal->base_offset[slot],
                       (uint8_t *)&header, sizeof(header)) != 0) {
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     if (header.magic != ND_PULSE_BASE_MAGIC
         || header.version != ND_PULSE_FORMAT_VERSION || header.bytes == 0u
         || (uint32_t)header.bytes
                > journal->base_capacity - ND_PULSE_BASE_OVERHEAD) {
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     if ((uint32_t)header.bytes > capacity) {
         *length = header.bytes;
@@ -656,17 +664,17 @@ static nd_pulse_status_t journal_base(void *ctx, uint8_t *buffer,
     }
     offset = journal->base_offset[slot] + ND_PULSE_BASE_HEADER_BYTES;
     if (nd_block_read(journal->base_block, offset, buffer, header.bytes) != 0) {
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     if (nd_block_read(journal->base_block, offset + (uint32_t)header.bytes,
                       tail, sizeof(tail)) != 0) {
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     crc = nd_crc32_update(ND_CRC32_INIT, (const uint8_t *)&header,
                           sizeof(header));
     crc = nd_crc32_update(crc, buffer, header.bytes);
     if (nd_crc32_finish(crc) != load_u32(tail)) {
-        return ND_PULSE_ERROR;
+        return ND_PULSE_IO_ERROR;
     }
     *length = header.bytes;
     return ND_PULSE_OK;

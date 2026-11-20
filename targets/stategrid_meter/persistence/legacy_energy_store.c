@@ -65,10 +65,18 @@ static int read_poweroff_record(const legacy_energy_sources_t *sources,
 
 /* EC2 stores the energy item through Energy_chksum and the month item from
  * MonthEnegery_dec; together they cover the same 172 bytes as EC1 but are
- * separate parameter items with their own checksums. */
+ * separate parameter items with their own checksums. The parameter manager
+ * reports a bad item checksum the same way as a bus error, so retry once
+ * before an unreadable item is treated as an absent half. */
 static int read_backup_energy(const legacy_energy_sources_t *sources,
                               legacy_energy_record_t *record)
 {
+    if (nd_store_read(sources->backup, sources->backup_energy,
+                      (uint8_t *)record,
+                      offsetof(legacy_energy_record_t, month_energy_dec))
+        == 0) {
+        return 0;
+    }
     return nd_store_read(sources->backup, sources->backup_energy,
                          (uint8_t *)record,
                          offsetof(legacy_energy_record_t, month_energy_dec));
@@ -80,6 +88,12 @@ static int read_backup_month(const legacy_energy_sources_t *sources,
     size_t energy_bytes =
         offsetof(legacy_energy_record_t, month_energy_dec);
 
+    if (nd_store_read(sources->backup, sources->backup_month,
+                      (uint8_t *)record + energy_bytes,
+                      sizeof(*record) - energy_bytes)
+        == 0) {
+        return 0;
+    }
     return nd_store_read(sources->backup, sources->backup_month,
                          (uint8_t *)record + energy_bytes,
                          sizeof(*record) - energy_bytes);
@@ -196,11 +210,12 @@ int legacy_energy_restore(nd_pulse_store_t *store,
         }
         legacy_energy_decode(&record, &snapshot);
     } else if (status == ND_PULSE_EMPTY || status == ND_PULSE_ERROR) {
-        /* EMPTY is the first boot after the upgrade. ERROR is a region whose
-         * slots are all invalid (a known state an explicit commit may replace)
-         * or a device read error. Adoption is imported only after the fresh
-         * generation 1 commits; a read error makes that commit fail, so a
-         * transient fault stays in retry instead of adopting stale bytes. */
+        /* EMPTY is the first boot after the upgrade. ERROR is a completed scan
+         * of a region whose slots are all invalid: a known torn state an
+         * explicit commit may replace. IO_ERROR is a device read fault; the
+         * region is unknown, so refuse the adoption and retry later. Otherwise
+         * an error that clears before the commit would write the legacy value
+         * as the next generation over a real base. */
         if (adopt_legacy_energy(sources, &snapshot) != 0) {
             return -1;
         }
@@ -208,7 +223,8 @@ int legacy_energy_restore(nd_pulse_store_t *store,
             return -1;
         }
     } else {
-        /* FULL: the base blob does not fit the caller's buffer. */
+        /* FULL: the base blob does not fit the caller's buffer. IO_ERROR: a
+         * device read fault, retryable without adopting. */
         return -1;
     }
     metering_import(state, &snapshot);
