@@ -128,7 +128,7 @@ static void init_profile(nd_idis_objects_t *objects,
         .capture_period = 60,
     };
     config.captures[0] = captures[0];
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects->profiles, &config, 1, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects->profiles, &config, 1, 0, NULL));
     nd_cosem_port_t port = {
         .ctx = objects,
         .get = nd_cosem_port_get,

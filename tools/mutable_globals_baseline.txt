@@ -68,7 +68,7 @@ targets/host/host_main.c day0 19
 targets/host/host_main.c records 20
 targets/host/host_main.c arena_memory 83
 targets/host/host_main.c energy_memory 84
-targets/host/idis_host_main.c buffer 1063
+targets/host/idis_host_main.c buffer 1058
 targets/idis_ip_meter/app/baremetal.c systick_ticks 6
 targets/idis_ip_meter/app/board_ports.c rtc_scratch 28
 targets/idis_ip_meter/app/board_ports.c flash_sector 52

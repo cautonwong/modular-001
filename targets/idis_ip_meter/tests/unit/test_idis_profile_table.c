@@ -228,7 +228,8 @@ static void test_lower_profile_write_stays_inside_its_region(void)
     configs[0].store = nd_byte_store_port(&region_store);
     memcpy(before, region + configs[1].base_offset, sizeof(before));
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&profiles, configs, 1, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&profiles, configs, 1, 0,
+                                                   NULL));
     for (uint16_t index = 0; index < configs[0].capacity + 40u; index++) {
         uint8_t record = (uint8_t)index;
         TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(
@@ -246,7 +247,7 @@ static void test_profiles_init_accepts_table(void)
     build(configs, &clock);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs,
                                                    ND_IDIS_PROFILE_TABLE_COUNT,
-                                                   0));
+                                                   0, NULL));
     TEST_ASSERT_EQUAL_UINT8(ND_IDIS_PROFILE_TABLE_COUNT, objects.profiles.count);
     TEST_ASSERT_NOT_NULL(nd_idis_profiles_find(&objects.profiles,
                                                &ND_OBIS_BILLING_PROFILE));
@@ -280,7 +281,7 @@ static void test_every_profile_captures(void)
     };
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs,
                                                    ND_IDIS_PROFILE_TABLE_COUNT,
-                                                   0));
+                                                   0, NULL));
     nd_idis_profiles_bind_port(&objects.profiles, &port);
 
     nd_clock_value_t now = {
@@ -505,47 +506,46 @@ static void test_release_legacy_resumes_appends(void)
     TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&lp1->store, &time, 0,
                                                       &record, 1));
 
-    uint8_t parameter[8];
-    size_t length = 0;
-    nd_axdr_reader_t in;
-
-    /* The confirmation is factory-only: a public SAP cannot release it. */
-    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
-    nd_axdr_reader_init(&in, parameter, length);
+    /* Management subject only: public, pre-established and CIP are refused. */
     TEST_ASSERT_EQUAL_INT(
         ND_ERR_ACCESS_DENIED,
-        nd_ic_profile_generic_action(&objects.profiles, 16,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        nd_cosem_port_release_legacy(&objects, ND_IDIS_SAP_PUBLIC,
+                                     ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_ACCESS_DENIED,
+        nd_cosem_port_release_legacy(&objects, ND_IDIS_SAP_PREESTABLISHED,
+                                     ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_ACCESS_DENIED,
+        nd_cosem_port_release_legacy(&objects, ND_IDIS_SAP_CIP,
+                                     ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
 
     /* A wrong value is not a release and the method-1 reset stays refused. */
-    reset_parameter(0x12345678u, parameter, &length);
-    nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
-        ND_ERR_OPERATION_NOT_POSSIBLE,
-        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        ND_ERR_ACCESS_DENIED,
+        nd_cosem_port_release_legacy(&objects, ND_IDIS_SAP_MANAGEMENT,
+                                     0x12345678u));
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
 
-    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
-    nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
-        ND_OK,
-        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        ND_OK, nd_cosem_port_release_legacy(
+                   &objects, ND_IDIS_SAP_MANAGEMENT,
+                   ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&lp1->store, &time, 0,
                                                      &record, 1));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&lp1->store));
 
-    /* The reset marks keep the release across a reboot: the empty v4 ring is
-     * no longer probed for a pre-v4 image. */
+    /* The cleared marker and the reset marks keep the release across a boot:
+     * no ring probes for a pre-v4 image and no hold is re-applied. */
+    nd_idis_release_marker_t marker = {
+        .store = configs[0].store,
+        .offset = ND_IDIS_RELEASE_MARKER_OFFSET,
+    };
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(
                                  &objects.profiles, configs,
-                                 ND_IDIS_PROFILE_TABLE_COUNT, 0));
+                                 ND_IDIS_PROFILE_TABLE_COUNT, 0, &marker));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&lp1->store));
 }
@@ -568,16 +568,10 @@ static void test_release_without_hold_keeps_profile_records(void)
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
                                                      &record, 1));
 
-    uint8_t parameter[8];
-    size_t length = 0;
-    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
-    nd_axdr_reader_t in;
-    nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
-        ND_OK,
-        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        ND_OK, nd_cosem_port_release_legacy(
+                   &objects, ND_IDIS_SAP_MANAGEMENT,
+                   ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
 }
 
@@ -608,16 +602,10 @@ static void test_release_resets_every_profile_store(void)
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
 
-    uint8_t parameter[8];
-    size_t length = 0;
-    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
-    nd_axdr_reader_t in;
-    nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
-        ND_OK,
-        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        ND_OK, nd_cosem_port_release_legacy(
+                   &objects, ND_IDIS_SAP_MANAGEMENT,
+                   ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
     TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
 }
@@ -633,27 +621,20 @@ static void test_release_failure_reholds_every_store(void)
     TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
                           nd_idis_profile_table_init(
                               &objects.profiles, &ram.port, &clock, NULL, 0));
-    ram.fail_erase_at = 1u;
+    /* Erase 1 is the marker sector; erase 2 is the first ring reset. */
+    ram.fail_erase_at = 2u;
 
-    uint8_t parameter[8];
-    size_t length = 0;
-    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
-    nd_axdr_reader_t in;
-    nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
         ND_ERR_OPERATION_NOT_POSSIBLE,
-        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        nd_cosem_port_release_legacy(&objects, ND_IDIS_SAP_MANAGEMENT,
+                                     ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
 
     ram.fail_erase_at = 0u;
-    nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
-        ND_OK,
-        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
-                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
-                                     NULL));
+        ND_OK, nd_cosem_port_release_legacy(
+                   &objects, ND_IDIS_SAP_MANAGEMENT,
+                   ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
 }
 
@@ -690,14 +671,63 @@ static void release_failure_stays_held_after_reboot(unsigned fail_erase_at)
 
 static void test_release_failure_at_last_ring_survives_reboot(void)
 {
-    /* Ring 22 is the last one: a failure there returns the error, but every
-     * earlier ring already wrote its reset mark. */
-    release_failure_stays_held_after_reboot(ND_IDIS_PROFILE_TABLE_COUNT);
+    /* Erase 1 activates the marker; ring resets follow. The last ring is the
+     * one whose failure leaves 21 reset marks behind. */
+    release_failure_stays_held_after_reboot(1u + ND_IDIS_PROFILE_TABLE_COUNT);
 }
 
 static void test_release_failure_mid_ring_survives_reboot(void)
 {
-    release_failure_stays_held_after_reboot(ND_IDIS_PROFILE_TABLE_COUNT / 2u);
+    release_failure_stays_held_after_reboot(1u + ND_IDIS_PROFILE_TABLE_COUNT / 2u);
+}
+
+static void test_release_refused_for_remote_management(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+
+    objects.remote_client = 1;
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_ACCESS_DENIED,
+        nd_cosem_port_release_legacy(&objects, ND_IDIS_SAP_MANAGEMENT,
+                                     ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    objects.remote_client = 0;
+
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK, nd_cosem_port_release_legacy(
+                   &objects, ND_IDIS_SAP_MANAGEMENT,
+                   ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
+}
+
+static void test_profile_method1_cannot_release(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+
+    /* Class-7 method 1 has no parameters by definition, so RELG cannot ride
+     * it; a parameter-carrying ACTION must not wipe the table. */
+    uint8_t parameter[8];
+    size_t length = 0;
+    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_OPERATION_NOT_POSSIBLE,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_SAP_MANAGEMENT,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
 }
 
 static void test_boot_refuses_zero_profiles(void)
@@ -804,6 +834,8 @@ int main(void)
     RUN_TEST(test_release_failure_reholds_every_store);
     RUN_TEST(test_release_failure_at_last_ring_survives_reboot);
     RUN_TEST(test_release_failure_mid_ring_survives_reboot);
+    RUN_TEST(test_release_refused_for_remote_management);
+    RUN_TEST(test_profile_method1_cannot_release);
     RUN_TEST(test_boot_refuses_zero_profiles);
     RUN_TEST(test_legacy_hold_is_observable);
     RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);

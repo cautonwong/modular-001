@@ -341,7 +341,7 @@ static void usage(const char *name)
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
     printf("  --no-final-save     leave without the end-of-run state save (power-loss test)\n");
     printf("  --start-time TIME   start the simulated clock at TIME\n");
-    printf("  --release-legacy N  ACTION class 7 method 1 on the standard event log with confirmation N (factory SAP 102)\n");
+    printf("  --release-legacy N  run the local factory legacy release with confirmation N (management SAP 1)\n");
 }
 
 static const char *obis_text(const nd_obis_t *ln, char *buffer,
@@ -821,12 +821,16 @@ int main(int argc, char **argv)
     }
 
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    nd_idis_release_marker_t marker = {
+        .store = flash_store,
+        .offset = ND_IDIS_RELEASE_MARKER_OFFSET,
+    };
     int profile_count = nd_idis_profile_table_build(
         configs, ND_IDIS_PROFILE_TABLE_COUNT, flash_store,
         &clock_port, NULL);
     if (profile_count < 0
         || nd_idis_profiles_init(&objects.profiles, configs,
-                                 (uint8_t)profile_count, 0) != 0) {
+                                 (uint8_t)profile_count, 0, &marker) != 0) {
         fprintf(stderr, "profile init failed\n");
         return 1;
     }
@@ -915,24 +919,15 @@ int main(int argc, char **argv)
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_POWER_FAILURE_LOG));
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
     /* Same boot report as the product composition roots: a retained pre-v4
-     * image holds every profile store. */
+     * image or an interrupted release holds every profile store. */
     if (nd_idis_profiles_legacy_held(&objects.profiles)) {
         (void)nd_idis_event_raise(&objects.event, 12);
     }
     if (have_release_legacy) {
-        uint8_t parameter[8];
-        nd_axdr_writer_t writer;
-        nd_axdr_writer_init(&writer, parameter, sizeof(parameter));
-        nd_axdr_put_tag(&writer, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-        nd_axdr_put_u32(&writer, release_legacy);
-        nd_axdr_reader_t in;
-        nd_axdr_reader_init(&in, parameter, writer.len);
-        /* Drive the production entry with the management association gate on. */
-        objects.access_enforced = 1;
-        int result = nd_cosem_port_action(
-            &objects, ND_IDIS_MANAGEMENT_SAP, ND_IC_PROFILE_GENERIC,
-            &ND_OBIS_STANDARD_EVENT_LOG, 1, &in, NULL);
-        objects.access_enforced = 0;
+        /* The host runner is the local front end: it verifies the operator
+         * confirmation and drives the maintenance entry directly. */
+        int result = nd_cosem_port_release_legacy(
+            &objects, ND_IDIS_SAP_MANAGEMENT, release_legacy);
         printf("maintenance=%d\n", result);
     }
     static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {

@@ -24,6 +24,13 @@ _Static_assert(ND_IDIS_PROFILE_TABLE_COUNT <= ND_IDIS_PROFILE_MAX,
 /* The largest region ends below 640 KiB. */
 #define ND_IDIS_PROFILE_FLASH_BYTES (640u * 1024u)
 
+_Static_assert(ND_IDIS_RELEASE_MARKER_OFFSET % ND_IDIS_RELEASE_MARKER_BYTES
+                   == 0u,
+               "release marker must be sector aligned");
+_Static_assert(ND_IDIS_RELEASE_MARKER_OFFSET + ND_IDIS_RELEASE_MARKER_BYTES
+                   <= ND_IDIS_PROFILE_FLASH_BYTES,
+               "release marker must fit the profile flash budget");
+
 /*
  * Fills one config per Pack3 profile in IDIS object order. Every profile uses
  * the same flash store and clock; the caller passes both once. Each config

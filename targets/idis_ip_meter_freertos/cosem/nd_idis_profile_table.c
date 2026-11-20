@@ -74,8 +74,12 @@ _Static_assert(PROFILE_SLOT_BYTES == 128u,
                "the region macro counts 128-byte slots");
 _Static_assert(FLASH_DISPLAY_ALTERNATE
                        + PROFILE_REGION_BYTES(CAP_DISPLAY_ALTERNATE)
+                   <= ND_IDIS_RELEASE_MARKER_OFFSET,
+               "the release marker sector must follow the last region");
+_Static_assert(ND_IDIS_RELEASE_MARKER_OFFSET
+                       + ND_IDIS_RELEASE_MARKER_BYTES
                    <= ND_IDIS_PROFILE_FLASH_BYTES,
-               "profile regions must fit the 640 KiB budget");
+               "profile regions and marker must fit the 640 KiB budget");
 
 #define CAP(cls, ln, attr) {cls, ln, attr, 0}
 
@@ -401,7 +405,7 @@ static int desc_is_valid(const nd_idis_profile_desc_t *desc)
            && desc->slot_size == PROFILE_SLOT_BYTES
            && (uint64_t)desc->base_offset
                       + PROFILE_REGION_BYTES(desc->capacity)
-                  <= ND_IDIS_PROFILE_FLASH_BYTES;
+                  <= ND_IDIS_RELEASE_MARKER_OFFSET;
 }
 
 /* Frozen pre-v4 region bases in table order. The v4 layout (commit ab9bcd9c)
@@ -461,6 +465,15 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
         return -1;
     }
     memset(profiles, 0, sizeof(*profiles));
+    nd_idis_release_marker_t marker = {
+        .store = flash,
+        .offset = ND_IDIS_RELEASE_MARKER_OFFSET,
+    };
+    int release_pending = nd_idis_profiles_marker_begin(profiles, &marker,
+                                                         watchdog);
+    if (release_pending < 0) {
+        return -1;
+    }
     uint8_t legacy = 0;
     for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
         const nd_idis_profile_desc_t *desc = &table[index];
@@ -477,7 +490,7 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
             &capture_pool[desc->capture_first], desc->capture_count,
             desc->capture_period, desc->compressed, desc->delta);
         if (status == ND_PROFILE_STORE_LEGACY_IMAGE) {
-            if (reset_legacy == 0) {
+            if (reset_legacy == 0 || release_pending) {
                 legacy = 1;
             } else if (nd_profile_store_reset(
                            &profiles->items[index].store) != 0) {
@@ -490,7 +503,7 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
         }
     }
     profiles->count = ND_IDIS_PROFILE_TABLE_COUNT;
-    if (legacy != 0) {
+    if (legacy != 0 || release_pending) {
         for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
             nd_profile_store_hold(&profiles->items[index].store);
         }

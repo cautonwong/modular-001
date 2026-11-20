@@ -31,7 +31,9 @@ REQUIRED_SYMBOLS = [
     "nd_idis_monitor_on_second",
     "nd_idis_limiter_on_second",
     "nd_idis_profiles_on_second",
-    "nd_idis_profiles_release_legacy",
+    # The legacy release is a local factory entry, not a loop service. No
+    # firmware front end calls it in the current bring-up, so --gc-sections
+    # drops it; the host runner exercises the same entry end to end.
     "nd_idis_profile_table_init",
     "nd_idis_script_execute",
     "nd_idis_script_load",

@@ -470,8 +470,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         (void)nd_idis_script_execute(&objects.scripts, &composition.port, 1,
                                      &ND_OBIS_SCRIPT_TARIFF, 1);
     }
-    /* Event 12: the retained pre-v4 image holds every profile store, so the
-     * operator can see why no profile grows. */
+    /* Event 12: a retained pre-v4 image or an interrupted release holds every
+     * profile store, so the operator can see why no profile grows. */
     if (nd_idis_profiles_legacy_held(&objects.profiles)) {
         (void)nd_idis_event_raise(&objects.event, 12);
     }

@@ -305,9 +305,10 @@ def legacy_profile_hold(ctx):
     ("idis", "profile", "boot", "persistence"),
 )
 def legacy_release(ctx):
-    # The exact runtime trigger: ACTION class 7 (profile generic), standard
-    # event log, method 1 (reset), A-XDR double-long-unsigned 0x52454C47
-    # ("RELG"), management client SAP 102. No reflash, no different build.
+    # The local factory entry, not a COSEM method: class-7 reset() has no
+    # parameters, so the front end verifies the RELG confirmation
+    # (0x52454C47) and calls nd_cosem_port_release_legacy as management SAP 1.
+    # No reflash, no different build.
     confirmation = "0x52454C47"
     meta = legacy_profile_meta()
     image = bytearray(b"\xFF" * FLASH_SIZE)

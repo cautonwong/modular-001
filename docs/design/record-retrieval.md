@@ -115,14 +115,20 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   会把该 store 的 v4 ring 打开，而 ring 的扇区可能覆盖别的 store 的旧
   base：BILLING region `[0, 8192)` 包含旧 LOAD_PROFILE_1 元数据（4096），
   只释放 Billing 后它的下一次扇区擦除就会毁掉仍被保护的 LP1 镜像。
-- 维护释放入口（R3）：class-7 method 1（reset）携带 A-XDR
-  double-long-unsigned 确认值 `0x52454C47`（ASCII "RELG"），并且 client
-  SAP 必须是 102（management）。两个条件同时满足才调用
-  `nd_idis_profiles_release_legacy`；否则 method 1 保持原来的单 profile
-  reset，hold 期间继续拒绝。入口在对象模型里，任何把 ACTION 交给
-  `nd_cosem_port_action` 的 698/DLMS 前置端都可到达，不需要改构建或重刷。
-  当前 bring-up 镜像没有链接线路协议服务，验收由 host runner 以同一 SAP、
-  LN 和参数调用这个入口。无 hold 时是 no-op，不碰任何 ring。
+- 维护释放入口（R3）：**不是 COSEM 方法**。class-7 method 1（reset）按 DLMS
+  定义没有参数，合规前置端会拒绝携带 RELG 的 ACTION；因此确认值不进线上
+  APDU。本地工厂工具校验操作员输入的 A-XDR double-long-unsigned
+  `0x52454C47`（ASCII "RELG"）后，直接调用
+  `nd_cosem_port_release_legacy(objects, sap, confirmation)`。入口要求
+  management subject（SAP 1）且 `remote_client == 0`，与
+  `nd_cosem_port.c` 的 local-only 脚本表门禁同一写法：pre-established
+  （SAP 102）、public（16）、CIP（103）和远程关联一律 access-denied。
+  SAP 1 是 management 的证据在 `nd_cosem_port.c` 的 `access_allowed`、
+  `test_idis_access.c` 的 `test_management_sap_can_act` 和
+  `docs/idis/idis-pack3-plan.md` 第 5.2 节的关联表。method 1 本身恢复为
+  纯 reset：任何在 hold 期间的单 profile reset 仍被拒。当前 bring-up 镜像
+  没有链接线路协议服务，验收由 host runner 以本地工厂入口调用。无 hold
+  时是 no-op，不碰任何 ring，也不写 marker。
 - 释放动作是 operator-confirmed 的破坏性操作，把 22 个 profile ring 全部
   reset：每个 ring 的 entries 清零、写一条 reset mark、清掉 hold，ring 内
   已写入的 v4 记录随 reset 丢弃。reset 只擦当前 head 扇区，pre-v4 旧字节
@@ -131,8 +137,29 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   一并清零；EEPROM 里的费率、日历、能量账本和参数不受影响。任一 ring
   reset 失败时把全部 store 重新 hold 并返回 operation-not-possible，避免
   半释放状态下已释放的 ring 擦掉仍被保护的旧镜像；操作员可重试。
+- 释放进度必须跨重启保存（R3-B）：第一个 ring reset 之后，前 N 个 ring
+  已写 reset mark，旧 base 探测被关闭；若后面的 ring 失败，RAM 里的 re-hold
+  在重启后会丢失，掉电等于静默完成破坏性释放。因此在第一个 ring reset
+  之前，先在一个专用 flash marker 扇区写入一条 ACTIVE 记录；22 个 ring
+  全部完成后擦除该扇区。启动时扫描 marker，任何 ACTIVE 记录都 hold 全部
+  store（并把 `reset_legacy = 1` 的自动 reset 压住），组合根照常 raise
+  event 12、host runner 打印 `legacy_held=1`，操作员必须重试。marker 在
+  ACTIVE 期间只追加不擦除：失败重试先追加一条 ACTIVE，再执行 reset，最后
+  擦除扇区，所以重试本身不会抹掉失败状态。写入或擦除失败都 re-hold 全部
+  store 并返回 operation-not-possible；boot 读 marker 失败让 init 返回 -1，
+  与其它 store 读错误同样 fail closed。
+- marker 的持久化布局：flash 偏移 `0x9F000` 起 4 KiB（
+  `ND_IDIS_RELEASE_MARKER_OFFSET/BYTES`），位于 640 KiB profile flash 预算
+  的最后一个扇区。最后一个 profile region 结束于 `0x9B000`，`0x9B000` 到
+  `0x9F000` 的 16 KiB 仍是空闲；`nd_idis_profile_table.c` 的
+  `_Static_assert` 把“最后一个 region 在 marker 之前”和“marker 在 640 KiB
+  之内”钉死，任何 region 增长都会编译失败。EEPROM 布局不变：IDIS 的 demand
+  maxima 在 `EEPROM_MAX_DEMAND`（0x0C00），与 marker 无关；stategrid 的
+  36 B `persistent_blank_space`（28 B 已被 demand maxima 占用）属于另一个
+  产品和另一个介质，这里不碰。
 - 迁移尚未实现；init 的 `reset_legacy = 1` 策略保留在 boot gate 里，产品
-  组合根仍用 `reset_legacy = 0`，不自动 reset。
+  组合根仍用 `reset_legacy = 0`，不自动 reset；marker ACTIVE 时该策略也被
+  压住，boot 不替操作员完成半途的释放。
 - hold 可观测：组合根在绑定 event 后检查 `nd_idis_profiles_legacy_held`，
   有 hold 就 raise event 12（program memory error，profile status 置
   ERR|DNV）。event 状态（`EEPROM_EVENT`）保存 latest code 和计数；标准
@@ -145,13 +172,14 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   `nd_idis_profile_table_boot` 只在 22 个 profile 全部注册时返回 0；组合根
   返回非零退出 `main`，看门狗随后重启并重试扫描。继续运行会得到
   `profiles->count == 0`，所有 class-7 对象未定义、两个 event log 为空。
-- 启动扫描（空白 flash 的最坏情况，host 实测）：8827 次 store 事务 /
-  712,484 字节 = 4960 次 128 B 整槽读 + 22 次 32 B legacy 元数据读 +
-  3845 次 20 B legacy 头读。每次 store read 后调用组合根注入的 watchdog
-  feed，最大间隔 128 B。按 brief 的 5 us/B bit-bang 模型，无 feed 时
-  3.562 s，超过 2 s 看门狗；有 feed 时最大间隔 0.640 ms。host 侧整次扫描
-  0.179 ms（byte store），它只证明事务数和 feed 覆盖。**设备侧真实启动时间
-  仍需 HIL 实测**，host 数字不是设备数字。
+- 启动扫描（空白 flash 的最坏情况，host 实测）：9339 次 store 事务 /
+  716,580 字节 = 4960 次 128 B 整槽读 + 22 次 32 B legacy 元数据读 +
+  3845 次 20 B legacy 头读 + 512 次 8 B release marker 扫描。每次 store
+  read 后调用组合根注入的 watchdog feed，最大间隔 128 B。按 brief 的
+  5 us/B bit-bang 模型，无 feed 时 3.583 s，超过 2 s 看门狗；有 feed 时
+  最大间隔 0.640 ms。host 侧整次扫描约 0.17 ms（byte store），它只证明
+  事务数和 feed 覆盖。**设备侧真实启动时间仍需 HIL 实测**，host 数字不是
+  设备数字。
 - `test_boot_scan_feeds_watchdog_within_budget` 断言每个 store read 都有
   feed、最大间隔不超过 `PROFILE_SLOT_BYTES`，并打印事务数、字节数和 host
   时间。
@@ -169,15 +197,23 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   operation-not-possible；`test_boot_refuses_zero_profiles` 用全失败读的
   store 断言 boot gate 返回 -1；`test_legacy_hold_is_observable` 断言
   `nd_idis_profiles_legacy_held` 从 0 变 1。R3 新增：
-  `test_release_legacy_resumes_appends` 在 4096 放旧镜像后断言非 102 SAP
-  返回 access-denied、错误确认值返回 operation-not-possible 且 hold 不变、
-  正确确认值返回 OK、hold 清零、append 恢复、重新 init 后仍不重新 hold；
+  `test_release_legacy_resumes_appends` 在 4096 放旧镜像后断言 public、
+  pre-established 和 CIP SAP 返回 access-denied、错误确认值返回
+  access-denied 且 hold 不变、management SAP 1 加正确确认值返回 OK、hold
+  清零、append 恢复、重新 init 后仍不重新 hold；
   `test_release_without_hold_keeps_profile_records` 断言无 hold 时释放是
   no-op，已有 billing 记录不被删除；`test_release_resets_every_profile_store`
   先写入一条 billing 记录，再由别处的旧镜像触发 hold，断言释放把这条非
   legacy ring 的记录也清掉；`test_release_failure_reholds_every_store` 让
-  擦除失败，断言返回 operation-not-possible 且全部 store 重新 hold，重试
-  后释放成功。
+  第一次 ring 擦除失败，断言返回 operation-not-possible 且全部 store 重新
+  hold，重试后释放成功。R4 新增：
+  `test_release_failure_at_last_ring_survives_reboot` 让第 22 个 ring 的
+  擦除失败，重启后仍断言 `legacy_held=1` 且 append 被拒；
+  `test_release_failure_mid_ring_survives_reboot` 对第 11 个 ring 做同样
+  断言（修复前两者重启后都是 0）；`test_release_refused_for_remote_management`
+  断言 management SAP 1 加 `remote_client=1` 被拒；
+  `test_profile_method1_cannot_release` 断言携带 RELG 的 class-7 method 1
+  不释放整表、hold 不变。
 - 验收 `idis.legacy-profile-hold`（`targets/idis_ip_meter/tests/acceptance`）：
   在 `flash.bin` 的 4096 写入 pre-v4 LOAD_PROFILE_1 元数据，host runner 连续
   启动两次，断言 `profiles=22`、`event=12`（hold 可观测）、`legacy_held=1`、
@@ -185,15 +221,16 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   覆盖。
 - 验收 `idis.legacy-release`：同一个旧镜像，第一次启动确认 hold
   （`legacy_held=1`、`event=12`、`billing=0`、`event_log=0`）；第二次启动带
-  `--release-legacy 0x52454C47`，runner 以 SAP 102 向 class 7 标准 event log
-  method 1 发送同一个 ACTION，断言 `maintenance=0`、`legacy_held=0`，并且
-  `billing` 和 `event_log` 都增长（release -> records resume）；第三次启动
-  不带释放参数，断言 `legacy_held=0` 且记录仍在，证明释放跨重启保持。
-  **未覆盖**：host 的 file store 不能注入启动扫描的读错误，“init 失败即
-  启动失败”只能在 `test_idis_profile_table` 用 fault store 验证 gate；
+  `--release-legacy 0x52454C47`，runner 作为本地 front end 以 management
+  SAP 1 调用 `nd_cosem_port_release_legacy`，断言 `maintenance=0`、
+  `legacy_held=0`，并且 `billing` 和 `event_log` 都增长（release -> records
+  resume）；第三次启动不带释放参数，断言 `legacy_held=0` 且记录仍在，证明
+  释放跨重启保持。
+  **未覆盖**：host 的 file store 不能注入启动扫描或 ring 擦除的故障，“释放
+  失败跨重启 re-hold”只能在 `test_idis_profile_table` 用 fault store 验证；
   target 的 `main.c` 调用点和看门狗复位路径需要 ARM 编译加真机，host 不
   代替。host runner 走 `nd_idis_profiles_init`（configs），target 走
-  `nd_idis_profile_table_init`，两者共用 hold 逻辑，但扫描错误注入只在
-  unit gate 上覆盖。host runner 的 action 入口只注入维护释放；普通
+  `nd_idis_profile_table_init`，两者共用 marker 与 hold 逻辑，但扫描错误
+  注入只在 unit gate 上覆盖。host runner 的维护入口就是本地工厂入口；普通
   method 1 在 hold 期间被拒仍由
   `test_reset_refused_while_legacy_image_is_held` 覆盖，不在验收里重复。
