@@ -32,7 +32,7 @@ FreeRTOS 数值越大优先级越高；`configUSE_TIME_SLICING = 0`，同优先�
 | `configUSE_MUTEXES` | 0 | 今天无共享可变资源 |
 | `configUSE_TIMERS` | 0 | 不用软件定时器 |
 | `configTOTAL_HEAP_SIZE` | (12u * 1024u) | 两个任务、一个队列、一个信号量 |
-| `configCHECK_FOR_STACK_OVERFLOW` | 0 | 已知缺口，见 §6 |
+| `configCHECK_FOR_STACK_OVERFLOW` | 2 | 上下文切换时查 canary；两 lane +72 B |
 | `configSUPPORT_STATIC_ALLOCATION` | 0 | 已知缺口，见 §7 |
 | `configUSE_TICKLESS_IDLE` | 0 | 低功耗后续 |
 | `configMAX_SYSCALL_INTERRUPT_PRIORITY` | 0xC0u | Cortex-M0 内核临界区上限 |
@@ -52,7 +52,8 @@ FreeRTOS 数值越大优先级越高；`configUSE_TIME_SLICING = 0`，同优先�
 worker 比 app 高一级是有意的：保存必须相对对象修改原子。代价是长保存期间
 app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优先级换原子性，不是
 漏配。栈大小来自链接期预算，**没有** `uxTaskGetStackHighWaterMark` 实测；
-`configCHECK_FOR_STACK_OVERFLOW = 0`，这两个是已知缺口（§9.4/§13）。
+溢出检测已开（`configCHECK_FOR_STACK_OVERFLOW = 2`，canary，两 lane +72 B），
+high-water 仍是已知缺口（§9.4/§13）。
 
 ## 3. 通信与背压
 
@@ -99,7 +100,7 @@ app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优�
 | 硬实时路径在硬件/ISR | 是 | 计量脉冲在中断累计，线程只消费 |
 | 每个线程有拆分理由 | 是 | app=对象所有者；worker=长阻塞持久化 |
 | 优先级有依据、方向正确 | 是 | FreeRTOS 大数优先；worker 高一级换原子性 |
-| 栈实测 + 溢出检测 | **缺口** | 未测 high-water；`configCHECK_FOR_STACK_OVERFLOW=0` |
+| 栈实测 + 溢出检测 | 部分 | canary 溢出检测已开；high-water 未测 |
 | 无忙等高优先级线程 | 是 | worker 阻塞在队列；app 用 `vTaskDelayUntil` |
 | 无 workqueue/阻塞 handler | 是 | 不用 workqueue；长阻塞用独立线程 |
 | 通信所有权清晰 | 是 | 对象 app 所有；保存请求合并 |
@@ -122,8 +123,7 @@ app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优�
   workqueue（FreeRTOS 无原生实现；长阻塞用独立线程更合适）、mutex（无共享
   可变资源）。
 - **后续（需要设计/ROM/HIL）**：
-  1. 栈：开 `configCHECK_FOR_STACK_OVERFLOW`、加 high-water 采样（调试构建或
-     启动日志），先量再定；ROM/RAM 账见下。
+  1. 栈：加 high-water 采样（调试构建或启动日志），先量再定；溢出检测已开。
   2. 静态分配：`xTaskCreateStatic` + 静态队列，去掉 12 KiB heap 的创建失败
      路径；需要 RAM 布局与 ROM 账。
   3. tickless idle 与唤醒合并：功耗指标，需 HIL 量测。

@@ -30,7 +30,7 @@ CONFIG_EXPECTED = {
     "configUSE_MUTEXES": "0",
     "configUSE_TIMERS": "0",
     "configTOTAL_HEAP_SIZE": "(12u * 1024u)",
-    "configCHECK_FOR_STACK_OVERFLOW": "0",
+    "configCHECK_FOR_STACK_OVERFLOW": "2",
     "configSUPPORT_STATIC_ALLOCATION": "0",
     "configUSE_TICKLESS_IDLE": "0",
     "configMAX_SYSCALL_INTERRUPT_PRIORITY": "0xC0u",
@@ -56,7 +56,7 @@ SELF_CHECK_CONFIG = """
 #define configUSE_MUTEXES 0
 #define configUSE_TIMERS 0
 #define configTOTAL_HEAP_SIZE (12u * 1024u)
-#define configCHECK_FOR_STACK_OVERFLOW 0
+#define configCHECK_FOR_STACK_OVERFLOW 2
 #define configSUPPORT_STATIC_ALLOCATION 0
 #define configUSE_TICKLESS_IDLE 0
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY 0xC0u
