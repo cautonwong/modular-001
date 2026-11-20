@@ -70,10 +70,11 @@ REQUIRED_SYMBOLS = [
 
 # Link presence alone does not prove a service is driven: the class-7 release
 # was linked but no firmware code called it. Each edge must be a direct BL in
-# the product's per-second loop (on_second is inlined into these callers).
+# the product's per-second loop. on_second is inlined today, but a compiler
+# change must not turn that into a false failure, so it is an allowed caller.
 CALL_EDGES = [
-    ("board_ir_read", ("main", "idis_app_tick")),
-    ("nd_maintenance_feed", ("main", "idis_app_tick")),
+    ("board_ir_read", ("main", "idis_app_tick", "on_second")),
+    ("nd_maintenance_feed", ("main", "idis_app_tick", "on_second")),
     ("nd_cosem_port_release_legacy", ("maintenance_release", "main", "idis_app_tick")),
 ]
 

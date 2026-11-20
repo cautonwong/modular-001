@@ -97,8 +97,10 @@ nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
   记录无效时，generation 已经前移且 journal 标为待重建，本次返回 `ERROR`；
   磁盘 base 与 RAM generation 不允许不一致。base 扫描本身遇到设备读错误时
   不写，generation 只来自一次完成的扫描；状态码按引擎不同：snapshot 返回
-  `IO_ERROR`，journal 返回 `ERROR`。journal 还要求扫描至少选出一个有效 base
-  slot；两个 slot 都无效时 commit 返回 `ERROR`，不写 generation 1。
+  `IO_ERROR`，journal 返回 `ERROR`。journal 的 commit 只拒绝“非空白但无有效
+  base”的撕裂状态；至少一个 slot 非空白且没有有效 base 时返回 `ERROR`，不写
+  generation 1。两个 slot 全为 0xFF（`EMPTY`，出厂新表）不是撕裂：generation
+  从 0 开始，commit 写 generation 1。
 
 ### 2.2 block 端口（port B）
 
@@ -301,7 +303,8 @@ marker 可能领先 RAM 一个 slot；由于失败后不再追加 bit，已记�
 
 ```
 commit(blob):
-    attach；base 读错误或无有效 base -> ERROR（不推进 generation，不写）
+    attach；base 读错误，或非空白但无有效 base（撕裂）-> ERROR（不推进，不写）
+    两个 slot 全空白（EMPTY，出厂新表）-> generation 0，继续写 generation 1
     next = generation + 1; slot = next & 1
     写 base header、blob、CRC；任一 program 失败 -> ERROR（不推进）
     回读并按 CRC + generation 校验：

@@ -137,9 +137,21 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   原样交给 `nd_cosem_port_release_legacy`，错误值由入口的确认值门禁拒绝。
   解析器是 `components/services/maintenance`（services 层，无依赖、无全局
   状态，状态在组合根 aggregate 里）。
+- 帧内超时（R5）：组合根每轮 drain 之后调用 `nd_maintenance_abort` 丢掉
+  未完成的半帧，所以一次 drain 就是 inter-byte timeout。上一秒收到的合法
+  前缀（例如 `68 05 01 52 45`）不会被下一秒的无关字节
+  （`4C 47 18`）补全。1200 baud 8E1 下一个 8 字节帧约 66.7 ms，远小于 1 s；
+  只有跨 drain 边界到达的帧会被丢弃，操作员重发即可。
+- FIFO 溢出的 fail-closed 行为（R5，显式记录，不新增状态）：IR rx fifo 为
+  128 B，`fifoBuf_putByte` 在满时覆盖最旧字节。1200 baud 下 128 B 约
+  1.07 s，而单个合法帧约 66.7 ms，正常帧不会触发溢出。持续噪声导致溢出时
+  只会丢字节；长度、命令或 XOR 校验失败后解析器丢弃该帧并在下一个 `0x68`
+  重同步。所以溢出最多让一次 release 丢失，不会让半帧或乱序字节被接受；
+  当前没有溢出计数或事件，这是有意保留的 fail-closed 行为。
 - 可达性是确定性门禁：`tools/check_idis_firmware.py` 除符号表外，还要求
-  `board_ir_read` 和 `nd_maintenance_feed` 在 `main` 或 `idis_app_tick`
-  （`on_second` 被内联进去）里有直接 BL，并要求
+  `board_ir_read` 和 `nd_maintenance_feed` 在 `main`、`idis_app_tick` 或
+  `on_second` 里有直接 BL。`on_second` 当前被内联进前两者；允许它作为
+  调用者，编译器选择不内联时门禁不会误报。门禁还要求
   `nd_cosem_port_release_legacy` 从 `maintenance_release`、`main` 或
   `idis_app_tick` 被直接调用。只有符号存在不再算通过。
 - ROM（Arm GNU 14.3.Rel1，HEAD 04003461 对比本次）：baremetal poll/irq
@@ -154,6 +166,14 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   一并清零；EEPROM 里的费率、日历、能量账本和参数不受影响。任一 ring
   reset 失败时把全部 store 重新 hold 并返回 operation-not-possible，避免
   半释放状态下已释放的 ring 擦掉仍被保护的旧镜像；操作员可重试。
+- 22 环循环的 watchdog（R5）：`on_second` 只在入口 feed 一次，而 release
+  的 22 次 ring reset 每次都可能擦一个扇区（典型 45 ms，datasheet 上限
+  400 ms），累计可达 1.1-1.6 s 甚至约 9 s，接近或超过 2 s 看门狗。release
+  现在在每次 `nd_profile_store_reset` 之后调用组合根注入的同一个 watchdog
+  feed（`profiles->watchdog`，与启动扫描的回调相同），所以相邻两次 feed
+  之间最多一个 ring 的擦除加写入。`test_release_feeds_watchdog_between_rings`
+  断言 feed 次数不少于 ring 数，且相邻 feed 之间最多 2 次 store 事务。
+  设备侧最坏擦除时间仍待 HIL。
 - 释放进度必须跨重启保存（R3-B）：第一个 ring reset 之后，前 N 个 ring
   已写 reset mark，旧 base 探测被关闭；若后面的 ring 失败，RAM 里的 re-hold
   在重启后会丢失，掉电等于静默完成破坏性释放。因此在第一个 ring reset
@@ -165,6 +185,14 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   擦除扇区，所以重试本身不会抹掉失败状态。写入或擦除失败都 re-hold 全部
   store 并返回 operation-not-possible；boot 读 marker 失败让 init 返回 -1，
   与其它 store 读错误同样 fail closed。
+- marker 的擦除账（R5 更正）：512 个 8 B slot 限制的是**同一次 release 内**
+  的失败重试次数，不是成功 release 的次数。每次成功 release 都擦除 marker
+  扇区两次：激活时若没有 ACTIVE 记录先擦一次（有 ACTIVE 则只追加），完成
+  后清除时再擦一次。另外 22 个 ring 各自 reset 当前 head 扇区，仅当 head
+  落在扇区边界时才擦，否则只写 reset mark。失败重试每次追加一条 ACTIVE
+  记录并消耗一个 slot；slot 用尽后激活返回错误并保持全部 store held。因此
+  marker 的 erase 次数随成功 release 次数线性增长，**不能**按“一次 append
+  对应一次 release、512 次 release 擦一次”估算寿命。
 - marker 的持久化布局：flash 偏移 `0x9F000` 起 4 KiB（
   `ND_IDIS_RELEASE_MARKER_OFFSET/BYTES`），位于 640 KiB profile flash 预算
   的最后一个扇区。最后一个 profile region 结束于 `0x9B000`，`0x9B000` 到
@@ -230,7 +258,16 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   断言（修复前两者重启后都是 0）；`test_release_refused_for_remote_management`
   断言 management SAP 1 加 `remote_client=1` 被拒；
   `test_profile_method1_cannot_release` 断言携带 RELG 的 class-7 method 1
-  不释放整表、hold 不变。
+  不释放整表、hold 不变。R5 新增：
+  `test_release_feeds_watchdog_between_rings` 断言 22 次 ring reset 之间都有
+  feed（feed 数不少于 ring 数，相邻 feed 最多 2 次 store 事务）；
+  `test_marker_full_refuses_release` 填满 512 条 ACTIVE 记录，断言 release
+  返回 -1 且全部 store 保持 held；`test_torn_marker_record_is_not_active`
+  断言不完整 ACTIVE 记录（第二个字不是补码）本身不触发 hold，真实旧镜像
+  释放时该扇区被擦除；`test_failed_clear_scan_reports_after_release_complete`
+  让清除后的证明扫描读失败，断言 release 返回 -1、22 个 ring 已清空、
+  marker 已空白，重试幂等成功。最后一条固定了“release 可能已经完成却仍
+  报告失败并重新 hold”的语义：操作员重试即可，不会重复破坏其它数据。
 - 验收 `idis.legacy-profile-hold`（`targets/idis_ip_meter/tests/acceptance`）：
   在 `flash.bin` 的 4096 写入 pre-v4 LOAD_PROFILE_1 元数据，host runner 连续
   启动两次，断言 `profiles=22`、`event=12`（hold 可观测）、`legacy_held=1`、
@@ -256,6 +293,38 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   错误的帧，断言 `maintenance=-1`、`legacy_held=1`、`billing=0`；第三次
   喂入正确帧 `68050152454C4718`，断言 `maintenance=0`、`legacy_held=0`，
   `billing` 和 `event_log` 增长；第四次启动断言释放跨重启保持。
-  `test_maintenance` 覆盖帧接受、checksum 拒绝、半帧等待、噪声后重同步
-  和消费者失败。host 侧证明的是解析器和 object-model 路径；target 的
-  IR fifo/ISR 传输仍需 HIL 证据。
+  `test_maintenance` 覆盖帧接受、checksum 拒绝、半帧在 drain 结束时被
+  `nd_maintenance_abort` 丢弃（后半帧不能补全）、abort 后新帧可重新开始、
+  噪声后重同步和消费者失败。host 侧证明的是解析器和 object-model 路径；
+  target 的 IR fifo/ISR 传输、光层丢字节和每秒 drain 的边界仍需 HIL 证据。
+
+## 9. 威胁模型与 HIL 待测项（R5 记录，不改代码）
+
+**门禁链。** 本地 IR 光口是唯一物理入口；`nd_cosem_port_release_legacy`
+要求 management subject（SAP 1）且 `remote_client == 0`；确认值
+`0x52454C47`（ASCII "RELG"）是公开常量，不是密钥。安全性来自物理本地
+访问加 management 关联，不来自确认值的保密。
+
+**前端契约（固件无法代替）。** 任何网络关联必须在 `nd_idis_objects_t`
+里设置 `remote_client = 1`，并且任何前端都**不能**把
+`nd_cosem_port_release_legacy` 暴露成 COSEM method。今天产品代码没有
+任何地方设置 `remote_client`（字段保持 0），所以一个忘记设置的网络前端
+会被入口当作本地客户端；这是前端集成契约的缺口，固件没有可用的关联
+身份来补齐它。HIL/集成验收必须用一条远程 management SAP 1 的 release
+尝试证明 access-denied。
+
+**HIL 清单（没有硬件不改阈值）。**
+- MX25L3206E `wait_ready` 固定 `ND_MX_STATUS_POLLS = 2000` 次轮询，必须
+  覆盖 45-400 ms 的 sector erase 上限；ring reset、marker activate/clear
+  和 ring append 的扇区擦除都走它。先测轮询周期与 400 ms 的余量，**不要
+  在没有硬件证据时改这个阈值**。
+- IR ISR/光接收层：1200 baud 8E1、128 B FIFO、每秒 drain、满时覆盖最旧
+  字节。host 只证明解析器和 abort 策略，ISR 优先级、光层丢字节和边界
+  时序要 HIL。
+- release 时长：22 个 ring reset 加 marker activate/clear 两次扇区擦除；
+  按典型 45 ms/erase 约 1.1-1.6 s，按 datasheet 上限 400 ms 约 9 s。本轮
+  已让每个 ring reset 后 feed watchdog，但 2 s WDT 下最坏时序要 HIL 确认。
+- WDT 时序：`on_second` 入口 feed 一次；R5 之前 22 环循环中间没有 feed。
+  HIL 要测最坏擦除时间、相邻 feed 间隔和真实复位行为。
+- `remote_client` 集成：任何网络关联路径必须置 1；用远程 management
+  SAP 1 的 release 尝试验证。
