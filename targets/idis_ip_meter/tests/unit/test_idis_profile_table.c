@@ -354,6 +354,9 @@ typedef struct {
     uint8_t *data;
     size_t size;
     int fail_erase;
+    /* 1-based erase call that fails; 0 = never. */
+    unsigned fail_erase_at;
+    unsigned erases;
 } ram_store_t;
 
 static int ram_read(void *ctx, uint32_t offset, uint8_t *buffer,
@@ -381,8 +384,10 @@ static int ram_write(void *ctx, uint32_t offset, const uint8_t *buffer,
 static int ram_erase(void *ctx, uint32_t offset, size_t length)
 {
     ram_store_t *ram = ctx;
-    if (ram->fail_erase || offset > ram->size
-        || length > ram->size - offset) {
+    ram->erases++;
+    if (ram->fail_erase
+        || (ram->fail_erase_at != 0u && ram->erases >= ram->fail_erase_at)
+        || offset > ram->size || length > ram->size - offset) {
         return -1;
     }
     memset(ram->data + offset, 0xFF, length);
@@ -628,7 +633,7 @@ static void test_release_failure_reholds_every_store(void)
     TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
                           nd_idis_profile_table_init(
                               &objects.profiles, &ram.port, &clock, NULL, 0));
-    ram.fail_erase = 1;
+    ram.fail_erase_at = 1u;
 
     uint8_t parameter[8];
     size_t length = 0;
@@ -642,7 +647,7 @@ static void test_release_failure_reholds_every_store(void)
                                      NULL));
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
 
-    ram.fail_erase = 0;
+    ram.fail_erase_at = 0u;
     nd_axdr_reader_init(&in, parameter, length);
     TEST_ASSERT_EQUAL_INT(
         ND_OK,
@@ -650,6 +655,49 @@ static void test_release_failure_reholds_every_store(void)
                                      &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
                                      NULL));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+}
+
+static void release_failure_stays_held_after_reboot(unsigned fail_erase_at)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    ram.fail_erase_at = fail_erase_at;
+    TEST_ASSERT_EQUAL_INT(-1,
+                          nd_idis_profiles_release_legacy(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    /* The first rings now carry reset marks, so their legacy probe is off and
+     * the retained image is no longer detectable. The release failure must
+     * outlive the reboot anyway, or a power cut silently completes it. */
+    ram.fail_erase_at = 0u;
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(
+                                  &objects.profiles.items[0].store,
+                                  &(nd_datetime_t){.year = 2026, .month = 11,
+                                                   .day = 11},
+                                  0, (const uint8_t *)"x", 1));
+}
+
+static void test_release_failure_at_last_ring_survives_reboot(void)
+{
+    /* Ring 22 is the last one: a failure there returns the error, but every
+     * earlier ring already wrote its reset mark. */
+    release_failure_stays_held_after_reboot(ND_IDIS_PROFILE_TABLE_COUNT);
+}
+
+static void test_release_failure_mid_ring_survives_reboot(void)
+{
+    release_failure_stays_held_after_reboot(ND_IDIS_PROFILE_TABLE_COUNT / 2u);
 }
 
 static void test_boot_refuses_zero_profiles(void)
@@ -754,6 +802,8 @@ int main(void)
     RUN_TEST(test_release_without_hold_keeps_profile_records);
     RUN_TEST(test_release_resets_every_profile_store);
     RUN_TEST(test_release_failure_reholds_every_store);
+    RUN_TEST(test_release_failure_at_last_ring_survives_reboot);
+    RUN_TEST(test_release_failure_mid_ring_survives_reboot);
     RUN_TEST(test_boot_refuses_zero_profiles);
     RUN_TEST(test_legacy_hold_is_observable);
     RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);
