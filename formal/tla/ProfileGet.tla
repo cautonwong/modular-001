@@ -11,9 +11,12 @@
 (* response identical to the snapshot. An append that wraps a full ring      *)
 (* overwrites a slot in the snapshot window, so its sequence changes, the   *)
 (* read fails, and GET returns ND_ERR_OPERATION_NOT_POSSIBLE; the client    *)
-(* retries. A reset between the passes leaves the old records physically   *)
-(* present, so the response is still the consistent pre-reset snapshot; if  *)
-(* a later append reuses a snapshot slot, the sequence check rejects it.    *)
+(* retries. A reset between the passes writes a mark at head and bumps      *)
+(* next_sequence. If the mark lands outside the snapshot's read window the  *)
+(* old records stay physically present, so the response is still the        *)
+(* consistent pre-reset snapshot; if it overwrites a slot in the window,    *)
+(* read_at sees SLOT_MARK instead of SLOT_RECORD and rejects, and GET       *)
+(* returns operation-not-possible; the client retries.                      *)
 (*                                                                          *)
 (* Abstraction: sequence numbers are unbounded Naturals here, while the     *)
 (* implementation stores them in 16 bits and compares modulo 65536. The     *)
@@ -182,15 +185,19 @@ AppendRecord(r) ==
     /\ UNCHANGED <<mode, cursor, span, snap_head, snap_entries, snap_next,
                    count, emitted>>
 
-\* nd_profile_store_reset clears the window and moves head past the mark.
-\* Slots keep their old records and sequences; a snapshot read of one of
-\* them still returns the pre-reset snapshot, and reuse is caught by seqs.
+\* nd_profile_store_reset writes a mark at head with the current sequence,
+\* then clears the window and moves head past it. The mark is not a record:
+\* modeling it as Empty makes SnapReadOK false, so a mark inside the snapshot
+\* window aborts the GET, while a mark outside the window leaves the old
+\* records readable.
 Reset ==
     /\ entries' = 0
+    /\ slots' = [slots EXCEPT ![head] = Empty]
+    /\ seqs' = [seqs EXCEPT ![head] = next_sequence]
     /\ head' = (head + 1) % Phys
     /\ next_sequence' = next_sequence + 1
-    /\ UNCHANGED <<slots, seqs, mode, cursor, span, snap_head, snap_entries,
-                   snap_next, count, emitted>>
+    /\ UNCHANGED <<mode, cursor, span, snap_head, snap_entries, snap_next,
+                   count, emitted>>
 
 Next ==
     \/ Start
