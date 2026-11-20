@@ -93,6 +93,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_capture.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_energy_store.c
     ${BLADE_ROOT}/targets/idis_ip_meter/mapper_idis/nd_idis_energy.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/mapper_idis/nd_idis_ids.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profiles.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profile_table.c
     ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_scheduler.c

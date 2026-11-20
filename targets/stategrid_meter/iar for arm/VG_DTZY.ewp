@@ -2623,6 +2623,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\calendar.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\store.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\time_format.c</name>
             </file>
             <file>

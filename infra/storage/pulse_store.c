@@ -242,12 +242,10 @@ static int select_base(nd_pulse_journal_t *journal, uint32_t *generation,
     return found;
 }
 
-static uint32_t journal_header_crc(const nd_pulse_journal_header_t *header)
+static uint32_t record_crc(const void *record, size_t bytes)
 {
     return nd_crc32_finish(nd_crc32_update(ND_CRC32_INIT,
-                                           (const uint8_t *)header,
-                                           ND_PULSE_JOURNAL_HEADER_BYTES
-                                               - ND_PULSE_CRC_BYTES));
+                                           (const uint8_t *)record, bytes));
 }
 
 static int write_journal_header(nd_pulse_journal_t *journal, uint32_t lane)
@@ -261,7 +259,8 @@ static int write_journal_header(nd_pulse_journal_t *journal, uint32_t lane)
     uint8_t check[ND_PULSE_JOURNAL_HEADER_BYTES];
     uint32_t offset = journal->journal_offset + lane * ND_PULSE_JOURNAL_HEADER_BYTES;
 
-    header.crc = journal_header_crc(&header);
+    header.crc = record_crc(&header, ND_PULSE_JOURNAL_HEADER_BYTES
+                                       - ND_PULSE_CRC_BYTES);
     if (nd_block_program(journal->block, offset, (const uint8_t *)&header,
                          sizeof(header)) != 0) {
         return -1;
@@ -288,7 +287,8 @@ static int journal_header_valid(nd_pulse_journal_t *journal, uint32_t lane)
         || header.generation != journal->generation) {
         return 0;
     }
-    return header.crc == journal_header_crc(&header) ? 1 : 0;
+    return header.crc == record_crc(&header, ND_PULSE_JOURNAL_HEADER_BYTES
+                                              - ND_PULSE_CRC_BYTES) ? 1 : 0;
 }
 
 static int marker_read(nd_pulse_journal_t *journal, uint32_t slot,
@@ -302,17 +302,10 @@ static int marker_read(nd_pulse_journal_t *journal, uint32_t slot,
                          sizeof(*marker));
 }
 
-static uint32_t marker_crc(const nd_pulse_marker_t *marker)
-{
-    return nd_crc32_finish(nd_crc32_update(ND_CRC32_INIT,
-                                           (const uint8_t *)marker,
-                                           ND_PULSE_MARKER_BYTES
-                                               - ND_PULSE_CRC_BYTES));
-}
-
 static int marker_valid(const nd_pulse_marker_t *marker)
 {
-    return marker->crc == marker_crc(marker);
+    return marker->crc == record_crc(marker, ND_PULSE_MARKER_BYTES
+                                             - ND_PULSE_CRC_BYTES);
 }
 
 static int write_marker(nd_pulse_journal_t *journal, uint8_t tariff)
@@ -326,7 +319,8 @@ static int write_marker(nd_pulse_journal_t *journal, uint8_t tariff)
                     + 2u * ND_PULSE_JOURNAL_HEADER_BYTES
                     + (uint32_t)journal->marker_count * ND_PULSE_MARKER_BYTES;
 
-    marker.crc = marker_crc(&marker);
+    marker.crc = record_crc(&marker, ND_PULSE_MARKER_BYTES
+                                     - ND_PULSE_CRC_BYTES);
     if (nd_block_program(journal->block, offset, (const uint8_t *)&marker,
                          sizeof(marker)) != 0) {
         return -1;
