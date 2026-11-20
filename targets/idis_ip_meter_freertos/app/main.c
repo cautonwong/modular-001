@@ -611,6 +611,9 @@ static void on_second(uint32_t seconds)
         (void)nd_maintenance_feed(&composition.maintenance, maintenance_byte,
                                   maintenance_release, &objects);
     }
+    /* One drain is the inter-byte timeout: a prefix left over from an
+     * earlier cycle cannot be completed by later, unrelated bytes. */
+    nd_maintenance_abort(&composition.maintenance);
     nd_dlms_datetime_t dlms;
     clock_read(NULL, &dlms);
     nd_datetime_t now = datetime_from_dlms(&dlms);

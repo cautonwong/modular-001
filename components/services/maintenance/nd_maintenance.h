@@ -29,4 +29,9 @@ void nd_maintenance_init(nd_maintenance_t *maintenance);
 int nd_maintenance_feed(nd_maintenance_t *maintenance, uint8_t byte,
                         nd_maintenance_release_t release, void *ctx);
 
+/* Drops a partial frame. The consumer calls this after each drain of the
+ * optical FIFO, which makes one drain the inter-byte timeout: late bytes
+ * cannot complete a prefix left over from an earlier cycle. */
+void nd_maintenance_abort(nd_maintenance_t *maintenance);
+
 #endif

@@ -63,6 +63,41 @@ static void test_partial_frame_waits(void)
     TEST_ASSERT_EQUAL_INT(0, release_calls);
 }
 
+/* The consumer aborts after every drain, so a prefix from one scan cycle
+ * cannot be completed by unrelated bytes that arrive in the next one. */
+static void test_partial_frame_does_not_survive_a_scan_cycle(void)
+{
+    nd_maintenance_t maintenance;
+    nd_maintenance_init(&maintenance);
+    for (size_t index = 0; index < 5; index++) {
+        TEST_ASSERT_EQUAL_INT(
+            0, nd_maintenance_feed(&maintenance, release_frame[index],
+                                   fake_release, NULL));
+    }
+    nd_maintenance_abort(&maintenance);
+    for (size_t index = 5; index < sizeof(release_frame); index++) {
+        (void)nd_maintenance_feed(&maintenance, release_frame[index],
+                                  fake_release, NULL);
+    }
+    TEST_ASSERT_EQUAL_INT(0, release_calls);
+}
+
+static void test_abort_lets_a_new_frame_start(void)
+{
+    nd_maintenance_t maintenance;
+    nd_maintenance_init(&maintenance);
+    for (size_t index = 0; index < 5; index++) {
+        (void)nd_maintenance_feed(&maintenance, release_frame[index],
+                                  fake_release, NULL);
+    }
+    nd_maintenance_abort(&maintenance);
+    for (size_t index = 0; index < sizeof(release_frame); index++) {
+        (void)nd_maintenance_feed(&maintenance, release_frame[index],
+                                  fake_release, NULL);
+    }
+    TEST_ASSERT_EQUAL_INT(1, release_calls);
+}
+
 static void test_noise_then_frame_resynchronises(void)
 {
     uint8_t bytes[3 + sizeof(release_frame)] = {0x00, 0x68, 0x00};
@@ -84,6 +119,8 @@ int main(void)
     RUN_TEST(test_release_frame_calls_the_consumer);
     RUN_TEST(test_bad_checksum_is_rejected);
     RUN_TEST(test_partial_frame_waits);
+    RUN_TEST(test_partial_frame_does_not_survive_a_scan_cycle);
+    RUN_TEST(test_abort_lets_a_new_frame_start);
     RUN_TEST(test_noise_then_frame_resynchronises);
     RUN_TEST(test_consumer_failure_is_reported);
     return UNITY_END();

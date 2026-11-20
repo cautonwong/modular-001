@@ -10,6 +10,11 @@ void nd_maintenance_init(nd_maintenance_t *maintenance)
     *maintenance = (nd_maintenance_t){0};
 }
 
+void nd_maintenance_abort(nd_maintenance_t *maintenance)
+{
+    nd_maintenance_init(maintenance);
+}
+
 static int reject(nd_maintenance_t *maintenance, uint8_t byte)
 {
     maintenance->checksum = 0;
