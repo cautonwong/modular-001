@@ -40,6 +40,14 @@ typedef struct {
     uint8_t legacy; /* pre-v4 image retained; append is refused until reset */
 } nd_profile_store_t;
 
+/* Fixed count-pass values for one GET. read_at derives the slot from these and
+ * rejects a record whose stored sequence moved after the snapshot. */
+typedef struct {
+    uint16_t head;
+    uint16_t entries;
+    uint16_t next_sequence;
+} nd_profile_store_snapshot_t;
+
 int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
                           uint32_t base_offset, uint16_t capacity,
                           uint16_t slot_size, uint32_t sector_size,
@@ -47,6 +55,12 @@ int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
 int nd_profile_store_append(nd_profile_store_t *profile,
                             const nd_datetime_t *time, uint8_t status,
                             const uint8_t *record, size_t length);
+void nd_profile_store_snapshot(const nd_profile_store_t *profile,
+                               nd_profile_store_snapshot_t *snapshot);
+int nd_profile_store_read_at(const nd_profile_store_t *profile,
+                             const nd_profile_store_snapshot_t *snapshot,
+                             uint32_t index, uint8_t *record, size_t capacity,
+                             size_t *length);
 int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
                           uint8_t *record, size_t capacity, size_t *length);
 /* Resets this ring and clears this store's hold. Releasing one store while

@@ -1,36 +1,35 @@
 --------------------------- MODULE ProfileGet ---------------------------
 (***************************************************************************)
-(* A model of the two-pass COSEM profile GET implemented in                 *)
-(* nd_ic_profile_generic.c: count_rows resolves the array header, then      *)
-(* write_rows re-reads nd_profile_store_entries and scans the window again  *)
-(* to emit the matching rows.                                               *)
+(* Models of the COSEM profile GET in nd_ic_profile_generic.c.              *)
 (*                                                                          *)
-(* The ring is modelled as its live-window sequence in oldest-first order.  *)
-(* A full ring drops the oldest record on append; reset clears the window.  *)
-(* The physical slot map and the spare-sector erase disjointness are the    *)
-(* arithmetical properties proved in BladeFormal/ProfileRing.lean; this     *)
-(* model is the protocol: what each pass reads and when.                    *)
+(* SnapshotSpec, checked by ProfileGet.cfg, is the implemented protocol.    *)
+(* nd_ic_profile_generic_get takes one nd_profile_store_snapshot after the  *)
+(* parse of the selector and before count_rows. Both passes derive every    *)
+(* slot from the snapshot's head/entries and validate the sequence stored   *)
+(* in the record header against snapshot->next_sequence - entries + index.  *)
+(* An append with room writes outside the snapshot window and leaves the    *)
+(* response identical to the snapshot. An append that wraps a full ring      *)
+(* overwrites a slot in the snapshot window, so its sequence changes, the   *)
+(* read fails, and GET returns ND_ERR_OPERATION_NOT_POSSIBLE; the client    *)
+(* retries. A reset between the passes leaves the old records physically   *)
+(* present, so the response is still the consistent pre-reset snapshot; if  *)
+(* a later append reuses a snapshot slot, the sequence check rejects it.    *)
 (*                                                                          *)
-(* Sequential spec (single task): append and reset run only while no GET is *)
-(* active. Invariants proved by TLC over the bounded instance:              *)
-(*   - CountEqualsEmitted: the header written from the count pass is never  *)
-(*     exceeded by rows emitted, and equals them when the GET completes.    *)
-(*   - GridStable: a pass only reads indices inside its snapshot of the     *)
-(*     live window, and that snapshot is the live window.                   *)
+(* Proved by TLC over the bounded instance:                                 *)
+(*   - TypeOK.                                                              *)
+(*   - CountEqualsEmitted: the array header written from the count pass is  *)
+(*     an upper bound on emitted rows and exactly equals them when the GET  *)
+(*     completes (mode = "idle").                                           *)
 (*                                                                          *)
-(* Concurrent append: AppendDuringGet models a second actor appending while *)
-(* the GET is between count_rows' return and write_rows' entries re-read.   *)
-(* ConcurrentSpec violates CountEqualsEmitted. Counterexample: append one   *)
-(* matching record, start the GET (count = 1), append a second matching     *)
-(* record while mode = "counted", then the emit pass takes span = 2 and     *)
-(* emits 2 rows under header 1. The current code has no snapshot, so a      *)
-(* concurrent append can emit more rows than the count it announced. A      *)
-(* reset between the passes breaks the same way: span drops to 0 while the  *)
-(* header keeps the old count. An append during a pass is harmless: the     *)
-(* C loop captures entries once, and the append writes the free slot        *)
-(* outside the live window.                                                 *)
+(* LegacySpec and LegacyConcurrentSpec keep the old two-pass protocol as    *)
+(* documentation: count_rows captures entries, then write_rows re-reads     *)
+(* nd_profile_store_entries and scans again, with no snapshot and no        *)
+(* sequence check. LegacyConcurrentSpec still has the counterexample:       *)
+(* append one matching record while mode = "counted"; the emit pass takes   *)
+(* span = 2 and emits two rows under header one. Those two specs are        *)
+(* defined but not checked by the cfg; SnapshotSpec is what stops the race. *)
 (***************************************************************************)
-EXTENDS Naturals, Sequences
+EXTENDS Naturals
 
 CONSTANTS Records, Matching, Capacity, SectorSlots
 
@@ -43,110 +42,304 @@ ASSUME SectorSlots \in Nat /\ SectorSlots > 0
 Phys == ((Capacity + SectorSlots - 1) \div SectorSlots) * SectorSlots
           + SectorSlots
 
-VARIABLES
-    window,   \* live records, oldest first
-    mode,     \* "idle", "count", "counted", or "emit"
-    cursor,   \* indices read in the current pass
-    span,     \* entries captured when the current pass started
-    count,    \* matches counted by count_rows; written as the array header
-    emitted   \* rows write_rows has emitted so far
+Empty == 0
 
-vars == <<window, mode, cursor, span, count, emitted>>
+VARIABLES
+    slots,          \* record per physical slot; Empty = unwritten
+    seqs,           \* sequence written with the slot's record
+    head,           \* next write slot
+    entries,        \* live records, at most Capacity
+    next_sequence,  \* sequence of the next append or reset mark
+    mode,           \* "idle", "count", "counted", "emit", "aborted"
+    cursor,         \* index read in the current pass
+    span,           \* legacy pass length; live entries at pass start
+    snap_head,      \* snapshot fixed before the count pass
+    snap_entries,
+    snap_next,
+    count,          \* matches counted; written as the array header
+    emitted         \* rows write_rows has emitted so far
+
+vars == <<slots, seqs, head, entries, next_sequence, mode, cursor, span,
+          snap_head, snap_entries, snap_next, count, emitted>>
 
 Init ==
-    /\ window = <<>>
+    /\ slots = [i \in 0..Phys-1 |-> Empty]
+    /\ seqs = [i \in 0..Phys-1 |-> 0]
+    /\ head = 0
+    /\ entries = 0
+    /\ next_sequence = 1
     /\ mode = "idle"
     /\ cursor = 0
     /\ span = 0
+    /\ snap_head = 0
+    /\ snap_entries = 0
+    /\ snap_next = 1
     /\ count = 0
     /\ emitted = 0
 
-CountStart ==
+\* The snapshot read: same slot derivation for both passes, plus the stored
+\* sequence must still be the one the snapshot predicts.
+SnapSlot(i) == (snap_head + Phys - snap_entries + i) % Phys
+SnapExpected(i) == snap_next - snap_entries + i
+SnapReadOK(i) ==
+    /\ slots[SnapSlot(i)] # Empty
+    /\ seqs[SnapSlot(i)] = SnapExpected(i)
+
+Start ==
     /\ mode = "idle"
     /\ mode' = "count"
     /\ cursor' = 0
-    /\ span' = Len(window)
+    /\ snap_head' = head
+    /\ snap_entries' = entries
+    /\ snap_next' = next_sequence
     /\ count' = 0
     /\ emitted' = 0
-    /\ UNCHANGED window
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, span>>
 
 CountStep ==
     /\ mode = "count"
-    /\ cursor < span
-    /\ count' = count + (IF window[cursor + 1] \in Matching THEN 1 ELSE 0)
+    /\ cursor < snap_entries
+    /\ SnapReadOK(cursor)
+    /\ count' = count
+               + (IF slots[SnapSlot(cursor)] \in Matching THEN 1 ELSE 0)
     /\ cursor' = cursor + 1
-    /\ UNCHANGED <<window, mode, span, emitted>>
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, mode, span,
+                   snap_head, snap_entries, snap_next, emitted>>
+
+CountAbort ==
+    /\ mode = "count"
+    /\ cursor < snap_entries
+    /\ ~SnapReadOK(cursor)
+    /\ mode' = "aborted"
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
 
 CountDone ==
     /\ mode = "count"
-    /\ cursor = span
+    /\ cursor = snap_entries
     /\ mode' = "counted"
-    /\ UNCHANGED <<window, cursor, span, count, emitted>>
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
 
+\* The emit pass reuses the snapshot; it does not re-read entries.
 EmitStart ==
     /\ mode = "counted"
     /\ mode' = "emit"
     /\ cursor' = 0
-    \* write_rows re-reads nd_profile_store_entries here.
-    /\ span' = Len(window)
-    /\ UNCHANGED <<window, count, emitted>>
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
 
 EmitStep ==
     /\ mode = "emit"
-    /\ cursor < span
-    /\ emitted' = emitted + (IF window[cursor + 1] \in Matching THEN 1 ELSE 0)
+    /\ cursor < snap_entries
+    /\ SnapReadOK(cursor)
+    /\ emitted' = emitted
+                  + (IF slots[SnapSlot(cursor)] \in Matching THEN 1 ELSE 0)
     /\ cursor' = cursor + 1
-    /\ UNCHANGED <<window, mode, span, count>>
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, mode, span,
+                   snap_head, snap_entries, snap_next, count>>
+
+EmitAbort ==
+    /\ mode = "emit"
+    /\ cursor < snap_entries
+    /\ ~SnapReadOK(cursor)
+    /\ mode' = "aborted"
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
 
 EmitDone ==
     /\ mode = "emit"
-    /\ cursor = span
+    /\ cursor = snap_entries
     /\ mode' = "idle"
-    /\ UNCHANGED <<window, cursor, span, count, emitted>>
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
 
+\* The failed GET's partial response is discarded and the client retries.
+AbortDone ==
+    /\ mode = "aborted"
+    /\ mode' = "idle"
+    /\ cursor' = 0
+    /\ count' = 0
+    /\ emitted' = 0
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, span,
+                   snap_head, snap_entries, snap_next>>
+
+\* A second actor may append or reset at any point, including mid-GET.
 AppendRecord(r) ==
-    /\ mode = "idle"
     /\ r \in Records
-    /\ window' = IF Len(window) < Capacity
-                 THEN Append(window, r)
-                 ELSE Append(Tail(window), r)
-    /\ UNCHANGED <<mode, cursor, span, count, emitted>>
+    /\ slots' = [slots EXCEPT ![head] = r]
+    /\ seqs' = [seqs EXCEPT ![head] = next_sequence]
+    /\ head' = (head + 1) % Phys
+    /\ entries' = IF entries < Capacity THEN entries + 1 ELSE entries
+    /\ next_sequence' = next_sequence + 1
+    /\ UNCHANGED <<mode, cursor, span, snap_head, snap_entries, snap_next,
+                   count, emitted>>
 
+\* nd_profile_store_reset clears the window and moves head past the mark.
+\* Slots keep their old records and sequences; a snapshot read of one of
+\* them still returns the pre-reset snapshot, and reuse is caught by seqs.
 Reset ==
-    /\ mode = "idle"
-    /\ window' = <<>>
-    /\ UNCHANGED <<mode, cursor, span, count, emitted>>
+    /\ entries' = 0
+    /\ head' = (head + 1) % Phys
+    /\ next_sequence' = next_sequence + 1
+    /\ UNCHANGED <<slots, seqs, mode, cursor, span, snap_head, snap_entries,
+                   snap_next, count, emitted>>
 
 Next ==
-    \/ CountStart
-    \/ CountStep
-    \/ CountDone
-    \/ EmitStart
-    \/ EmitStep
-    \/ EmitDone
+    \/ Start
+    \/ CountStep \/ CountAbort \/ CountDone
+    \/ EmitStart \/ EmitStep \/ EmitAbort \/ EmitDone
+    \/ AbortDone
     \/ \E r \in Records: AppendRecord(r)
     \/ Reset
 
 Spec == Init /\ [][Next]_vars
 
-\* The concurrent append that the current two-pass does not defend against.
-AppendDuringGet(r) ==
+(***************************************************************************)
+(* Legacy two-pass protocol, kept as the counterexample documented above.   *)
+(***************************************************************************)
+LegacySlot(i) == (head + Phys - entries + i) % Phys
+LegacyReadOK(i) == i < entries /\ slots[LegacySlot(i)] # Empty
+
+LegacyStart ==
+    /\ mode = "idle"
+    /\ mode' = "count"
+    /\ cursor' = 0
+    /\ span' = entries
+    /\ count' = 0
+    /\ emitted' = 0
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, snap_head,
+                   snap_entries, snap_next>>
+
+LegacyCountStep ==
+    /\ mode = "count"
+    /\ cursor < span
+    /\ LegacyReadOK(cursor)
+    /\ count' = count
+               + (IF slots[LegacySlot(cursor)] \in Matching THEN 1 ELSE 0)
+    /\ cursor' = cursor + 1
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, mode, span,
+                   snap_head, snap_entries, snap_next, emitted>>
+
+LegacyCountAbort ==
+    /\ mode = "count"
+    /\ cursor < span
+    /\ ~LegacyReadOK(cursor)
+    /\ mode' = "aborted"
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
+
+LegacyCountDone ==
+    /\ mode = "count"
+    /\ cursor = span
+    /\ mode' = "counted"
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
+
+\* The old defect: the emit pass re-reads the live entries.
+LegacyEmitStart ==
+    /\ mode = "counted"
+    /\ mode' = "emit"
+    /\ cursor' = 0
+    /\ span' = entries
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, snap_head,
+                   snap_entries, snap_next, count, emitted>>
+
+LegacyEmitStep ==
+    /\ mode = "emit"
+    /\ cursor < span
+    /\ LegacyReadOK(cursor)
+    /\ emitted' = emitted
+                  + (IF slots[LegacySlot(cursor)] \in Matching THEN 1 ELSE 0)
+    /\ cursor' = cursor + 1
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, mode, span,
+                   snap_head, snap_entries, snap_next, count>>
+
+LegacyEmitAbort ==
+    /\ mode = "emit"
+    /\ cursor < span
+    /\ ~LegacyReadOK(cursor)
+    /\ mode' = "aborted"
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
+
+LegacyEmitDone ==
+    /\ mode = "emit"
+    /\ cursor = span
+    /\ mode' = "idle"
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, cursor, span,
+                   snap_head, snap_entries, snap_next, count, emitted>>
+
+LegacyAbortDone ==
+    /\ mode = "aborted"
+    /\ mode' = "idle"
+    /\ cursor' = 0
+    /\ count' = 0
+    /\ emitted' = 0
+    /\ UNCHANGED <<slots, seqs, head, entries, next_sequence, span,
+                   snap_head, snap_entries, snap_next>>
+
+LegacyAppendIdle(r) ==
+    /\ mode = "idle"
+    /\ r \in Records
+    /\ slots' = [slots EXCEPT ![head] = r]
+    /\ seqs' = [seqs EXCEPT ![head] = next_sequence]
+    /\ head' = (head + 1) % Phys
+    /\ entries' = IF entries < Capacity THEN entries + 1 ELSE entries
+    /\ next_sequence' = next_sequence + 1
+    /\ UNCHANGED <<mode, cursor, span, snap_head, snap_entries, snap_next,
+                   count, emitted>>
+
+LegacyReset ==
+    /\ mode = "idle"
+    /\ entries' = 0
+    /\ head' = (head + 1) % Phys
+    /\ next_sequence' = next_sequence + 1
+    /\ UNCHANGED <<slots, seqs, mode, cursor, span, snap_head, snap_entries,
+                   snap_next, count, emitted>>
+
+LegacyNext ==
+    \/ LegacyStart
+    \/ LegacyCountStep \/ LegacyCountAbort \/ LegacyCountDone
+    \/ LegacyEmitStart \/ LegacyEmitStep \/ LegacyEmitAbort \/ LegacyEmitDone
+    \/ LegacyAbortDone
+    \/ \E r \in Records: LegacyAppendIdle(r)
+    \/ LegacyReset
+
+LegacySpec == Init /\ [][LegacyNext]_vars
+
+\* Append between count_rows' return and write_rows' entries re-read.
+LegacyAppendInGet(r) ==
     /\ mode = "counted"
     /\ r \in Records
-    /\ window' = IF Len(window) < Capacity
-                 THEN Append(window, r)
-                 ELSE Append(Tail(window), r)
-    /\ UNCHANGED <<mode, cursor, span, count, emitted>>
+    /\ slots' = [slots EXCEPT ![head] = r]
+    /\ seqs' = [seqs EXCEPT ![head] = next_sequence]
+    /\ head' = (head + 1) % Phys
+    /\ entries' = IF entries < Capacity THEN entries + 1 ELSE entries
+    /\ next_sequence' = next_sequence + 1
+    /\ UNCHANGED <<mode, cursor, span, snap_head, snap_entries, snap_next,
+                   count, emitted>>
 
-ConcurrentNext == Next \/ \E r \in Records: AppendDuringGet(r)
+LegacyConcurrentNext ==
+    LegacyNext \/ \E r \in Records: LegacyAppendInGet(r)
 
-ConcurrentSpec == Init /\ [][ConcurrentNext]_vars
+LegacyConcurrentSpec == Init /\ [][LegacyConcurrentNext]_vars
 
+(***************************************************************************)
+(* Checks.                                                                  *)
+(***************************************************************************)
 TypeOK ==
-    /\ mode \in {"idle", "count", "counted", "emit"}
-    /\ Len(window) <= Capacity
+    /\ slots \in [0..Phys-1 -> Records \cup {Empty}]
+    /\ seqs \in [0..Phys-1 -> Nat]
+    /\ head \in 0..Phys-1
+    /\ entries \in 0..Capacity
+    /\ next_sequence \in Nat
+    /\ mode \in {"idle", "count", "counted", "emit", "aborted"}
     /\ cursor \in 0..Capacity
     /\ span \in 0..Capacity
+    /\ snap_head \in 0..Phys-1
+    /\ snap_entries \in 0..Capacity
+    /\ snap_next \in Nat
     /\ count \in 0..Capacity
     /\ emitted \in 0..Capacity
     /\ Capacity + SectorSlots <= Phys
@@ -157,12 +350,10 @@ CountEqualsEmitted ==
     /\ emitted <= count
     /\ (mode = "idle") => emitted = count
 
-\* A pass reads indices 0..cursor-1, and its snapshot is the live window, so
-\* every read stays inside the live window.
-GridStable ==
-    /\ (mode \in {"count", "emit"}) => cursor <= span
-    /\ (mode \in {"count", "emit"}) => span = Len(window)
+Inv == TypeOK /\ CountEqualsEmitted
 
-Inv == TypeOK /\ CountEqualsEmitted /\ GridStable
+\* Bounds the otherwise unbounded sequence counter so TLC's state space stays
+\* finite. The cfg uses a small ring; 6 allows the wrap cases it needs.
+NextSequenceBound == next_sequence < 6
 
 =============================================================================
