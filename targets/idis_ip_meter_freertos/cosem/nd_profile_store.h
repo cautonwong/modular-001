@@ -40,8 +40,10 @@ typedef struct {
     uint8_t legacy; /* pre-v4 image retained; append is refused until reset */
 } nd_profile_store_t;
 
-/* Fixed count-pass values for one GET. read_at derives the slot from these and
- * rejects a record whose stored sequence moved after the snapshot. */
+/* Ring position frozen for one response. read_at derives the slot from these
+ * and rejects a record whose stored sequence moved after the snapshot. A GET
+ * takes one for its count and write passes; class-7 methods 3 and 4 take one
+ * for their row reads. */
 typedef struct {
     uint16_t head;
     uint16_t entries;
