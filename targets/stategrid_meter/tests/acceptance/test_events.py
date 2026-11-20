@@ -116,6 +116,7 @@ def cover_open_event(ctx):
 
     assert b"\x1c" not in before, before.hex()
     assert b"\x1c" in after, after.hex()
+    assert after.count(b"\x1c") == 2, after.hex()
     assert after != before
 
 
@@ -128,3 +129,7 @@ def cover_debounce(ctx):
     data = _cover_value(ctx, "at 2 cover open\nat 3 cover closed\n")
 
     assert data == bytes.fromhex("010102020002020000"), data.hex()
+
+    sustained = _cover_value(ctx, "at 2 cover open\nat 8 cover closed\n")
+    assert sustained.count(b"\x1c") == 2, sustained.hex()
+    assert sustained != data
