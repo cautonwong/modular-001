@@ -20,7 +20,7 @@
 - 60 个组件清单；7 个产品（3 个固件、4 个非固件）；156 个单测文件。
 - `./ci.sh`：158 个 host ctest（156 单测 + 2 仿真）、strict 156；IDIS 验收
   两个 target 各 16 条；stategrid 验收 134 行 / 105 例。
-- 形式化：4 个 CBMC harness、4 个 TLA+ spec、6 个 Lean 模块，`formal: ok`。
+- 形式化：6 个 CBMC harness、4 个 TLA+ spec、6 个 Lean 模块，`formal: ok`。
 - 可变全局 248 条（76 文件，28 在头文件）；product-link 源例外 22 条；
   reachability 例外 1 条；`shortcut:` 7 条。
 - IDIS ROM（pinned Arm GNU 14.3.rel1，103 KiB = 105,472 B）：

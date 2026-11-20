@@ -151,6 +151,13 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   之外的长度、未知 magic 和 CRC 不匹配；接受记录的 payload 不超过
   `slot_size - 20` 和调用者 capacity，payload 拷贝与存储字节一致，store 读取
   不越界，窗口外索引在触碰 store 之前被拒绝。
+- `formal/cbmc/byte_store.c`：直接编译 `byte_store.c`，8 字节后端和请求符号化。
+  CBMC 证明越界读写在触碰目标或后端之前返回 -1，in-range 读只写 length 字节
+  且返回存储字节，in-range 写只改目标范围。
+- `formal/cbmc/sector_store.c`：直接编译 `sector_store.c`，8 字节设备、2 个
+  4 字节扇区，后端和请求符号化。CBMC 证明越界或未对齐的读、写、擦除返回 -1
+  且不改后端；窗口读（填窗和第二次命中）与直接读一致；写保留范围外字节，
+  含跨扇区和重写扇区；擦除只把请求的扇区置 0xFF；写和擦除都使窗口失效。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
@@ -192,6 +199,10 @@ granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖�
 快照，`ConcurrentSpec` 的 TLC 反例是 header 与已发行行数不等的真实行为，修实现
 时需要同一快照或 pass 间校验；`profile_slot.c` 的 payload 内容取固定模式，
 越界只由长度和 capacity 决定，符号化 108 字节 payload 会让 CRC 公式不可解。
+`byte_store.c` 和 `sector_store.c` 的 proof 用 8 字节后端；sector harness 固定
+2 个 4 字节扇区，因为 `nd_sector_store_init` 不检查扇区大小非零且为 2 的幂、
+capacity 为整扇区倍数、扇区缓冲不小于扇区，这三项是 harness 和调用方绑定的
+前置条件。
 `MbaseSearch` 是搜索协议模型，`test_mbase_search_counts` 在
 `nd_storage_read` 边界计数；两者都不穿过 `GET_5_Frozen`/`GET_3_Event` 的
 legacy 编码路径，那条路径没有干净接缝。
