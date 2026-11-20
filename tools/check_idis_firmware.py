@@ -6,6 +6,7 @@ that its code is in the image.  This check fails when a service that the
 product loop must run is absent from the linked ELF.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -31,9 +32,10 @@ REQUIRED_SYMBOLS = [
     "nd_idis_monitor_on_second",
     "nd_idis_limiter_on_second",
     "nd_idis_profiles_on_second",
-    # The legacy release is a local factory entry, not a loop service. No
-    # firmware front end calls it in the current bring-up, so --gc-sections
-    # drops it; the host runner exercises the same entry end to end.
+    "nd_idis_profiles_release_legacy",
+    "nd_maintenance_init",
+    "nd_maintenance_feed",
+    "board_ir_read",
     "nd_idis_profile_table_init",
     "nd_idis_script_execute",
     "nd_idis_script_load",
@@ -64,6 +66,15 @@ REQUIRED_SYMBOLS = [
     "uart_chl_initialize",
     "ndv_timer_tick",
     "mcu_clear_watchdog",
+]
+
+# Link presence alone does not prove a service is driven: the class-7 release
+# was linked but no firmware code called it. Each edge must be a direct BL in
+# the product's per-second loop (on_second is inlined into these callers).
+CALL_EDGES = [
+    ("board_ir_read", ("main", "idis_app_tick")),
+    ("nd_maintenance_feed", ("main", "idis_app_tick")),
+    ("nd_cosem_port_release_legacy", ("maintenance_release", "main", "idis_app_tick")),
 ]
 
 IRQ_HANDLERS = [
@@ -140,6 +151,24 @@ def section_totals(sections):
     return vector, text, data, bss
 
 
+def call_edges(objdump, elf):
+    output = subprocess.check_output(
+        [objdump, "-d", "--no-show-raw-insn", elf], text=True)
+    header = re.compile(r"^[0-9a-f]+ <([^>]+)>:$")
+    call = re.compile(r"\bbl\s+[0-9a-f]+ <([^>]+)>")
+    edges = set()
+    caller = None
+    for line in output.splitlines():
+        match = header.match(line.strip())
+        if match:
+            caller = match.group(1)
+            continue
+        match = call.search(line)
+        if match and caller is not None:
+            edges.add((caller, match.group(1)))
+    return edges
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: check_idis_firmware.py <idis.elf>")
@@ -159,6 +188,15 @@ def main():
     vector = table.get("vector_table")
     if vector is None or vector[1] != 192:
         print("vector_table missing or not 48 entries")
+        return 1
+
+    objdump = os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
+    edges = call_edges(objdump, sys.argv[1])
+    unwired = [f"{'/'.join(callers)} -> {callee}"
+               for callee, callers in CALL_EDGES
+               if not any((caller, callee) in edges for caller in callers)]
+    if unwired:
+        print("missing firmware call edges: " + ", ".join(unwired))
         return 1
 
     vector, text, data, bss = section_totals(elf_sections(sys.argv[1]))

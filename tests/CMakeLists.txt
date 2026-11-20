@@ -45,6 +45,7 @@ add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/bus/nd_bus.c
     ${BLADE_ROOT}/components/core/buf/nd_buf.c
     ${BLADE_ROOT}/components/services/channel/nd_channel.c
+    ${BLADE_ROOT}/components/services/maintenance/nd_maintenance.c
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 
@@ -165,7 +166,7 @@ add_executable(host_runner ${BLADE_ROOT}/targets/host/host_main.c)
 target_link_libraries(host_runner PRIVATE blade_target_host)
 
 add_executable(idis_host_runner ${BLADE_ROOT}/targets/host/idis_host_main.c)
-target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_infra)
+target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_components blade_infra)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c"

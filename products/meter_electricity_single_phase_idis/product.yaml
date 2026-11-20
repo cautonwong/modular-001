@@ -26,6 +26,7 @@ components:
   - driver.security_esam
   - core.fifo
   - services.channel
+  - services.maintenance
   # The firmware links src/nd_axdr.c only; src/nd_dlms_*.c are test-only.
   - protocol.dlms
   - third_party.arm_cmsis

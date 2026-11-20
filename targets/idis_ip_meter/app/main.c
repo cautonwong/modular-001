@@ -4,6 +4,7 @@
 #include "baremetal.h"
 #include "board_ports.h"
 #include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "components/services/maintenance/nd_maintenance.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_registry.h"
 #include "cpu_surport.h"
 #include "domain/common/calendar.h"
@@ -23,6 +24,7 @@
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_setup.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_single_action.h"
+#include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_average.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_calibration.h"
@@ -84,6 +86,7 @@ typedef struct {
     nd_cosem_port_t port;
     nd_clock_port_t clock_port;
     nd_measurement_port_t measurement;
+    nd_maintenance_t maintenance;
     nd_pulse_store_storage_t energy_pulse_storage;
     nd_eeprom_block_t energy_eeprom_block;
     nd_flash_block_t energy_flash_block;
@@ -103,6 +106,16 @@ static int backlight;
 static int relay_connected = -1;
 static int relay_feedback_pending;
 static unsigned relay_feedback_seconds;
+
+/* The local optical port is the physical gate; the release entry additionally
+ * requires management SAP 1 and a local (non-remote) association. */
+static int maintenance_release(void *ctx, uint32_t confirmation)
+{
+    return nd_cosem_port_release_legacy(ctx, ND_IDIS_SAP_MANAGEMENT,
+                                        confirmation) == ND_OK
+               ? 0
+               : -1;
+}
 
 static int clock_read(void *ctx, nd_dlms_datetime_t *now)
 {
@@ -416,6 +429,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
+    nd_maintenance_init(&composition.maintenance);
     nd_idis_profiles_bind_port(&objects.profiles, &composition.port);
     nd_idis_script_bind_port(&objects.scripts, &composition.port);
     nd_idis_script_bind_store(&objects.scripts, board_store_port(),
@@ -581,6 +595,11 @@ static void save_critical_state(void)
 static void on_second(uint32_t seconds)
 {
     mcu_clear_watchdog();
+    uint8_t maintenance_byte;
+    while (board_ir_read(&maintenance_byte)) {
+        (void)nd_maintenance_feed(&composition.maintenance, maintenance_byte,
+                                  maintenance_release, &objects);
+    }
     nd_dlms_datetime_t dlms;
     clock_read(NULL, &dlms);
     nd_datetime_t now = datetime_from_dlms(&dlms);

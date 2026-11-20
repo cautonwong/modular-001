@@ -115,20 +115,37 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   会把该 store 的 v4 ring 打开，而 ring 的扇区可能覆盖别的 store 的旧
   base：BILLING region `[0, 8192)` 包含旧 LOAD_PROFILE_1 元数据（4096），
   只释放 Billing 后它的下一次扇区擦除就会毁掉仍被保护的 LP1 镜像。
-- 维护释放入口（R3）：**不是 COSEM 方法**。class-7 method 1（reset）按 DLMS
+- 维护释放入口（R3-B/C）：**不是 COSEM 方法**。class-7 method 1（reset）按 DLMS
   定义没有参数，合规前置端会拒绝携带 RELG 的 ACTION；因此确认值不进线上
-  APDU。本地工厂工具校验操作员输入的 A-XDR double-long-unsigned
-  `0x52454C47`（ASCII "RELG"）后，直接调用
+  APDU，method 1 本身恢复为纯 reset。本地工厂工具校验操作员输入的 A-XDR
+  double-long-unsigned `0x52454C47`（ASCII "RELG"）后，直接调用
   `nd_cosem_port_release_legacy(objects, sap, confirmation)`。入口要求
   management subject（SAP 1）且 `remote_client == 0`，与
   `nd_cosem_port.c` 的 local-only 脚本表门禁同一写法：pre-established
   （SAP 102）、public（16）、CIP（103）和远程关联一律 access-denied。
   SAP 1 是 management 的证据在 `nd_cosem_port.c` 的 `access_allowed`、
   `test_idis_access.c` 的 `test_management_sap_can_act` 和
-  `docs/idis/idis-pack3-plan.md` 第 5.2 节的关联表。method 1 本身恢复为
-  纯 reset：任何在 hold 期间的单 profile reset 仍被拒。当前 bring-up 镜像
-  没有链接线路协议服务，验收由 host runner 以本地工厂入口调用。无 hold
-  时是 no-op，不碰任何 ring，也不写 marker。
+  `docs/idis/idis-pack3-plan.md` 第 5.2 节的关联表。无 hold 时是 no-op，
+  不碰任何 ring，也不写 marker。
+- 外部触发（R3-A）：本地光口是出厂固件上的可达传输。`board_uart_init`
+  初始化 UART 通道 2（IR，1200 baud，8E1），ISR 把字节写进 `board_ports.c`
+  的 rx fifo；组合根每秒 drain 一次，只有 IR 通道被绑定，RS485 和 module
+  通道不喂维护解析器，物理本地口就是第一道门禁。
+- 帧格式（固定 8 字节）：`0x68 | length=5 | command=1 | confirmation
+  (4 字节 big-endian) | XOR(length..confirmation)`。长度、命令或 checksum
+  不符就丢弃；噪声之后遇到下一个 `0x68` 重新同步。帧里的 confirmation
+  原样交给 `nd_cosem_port_release_legacy`，错误值由入口的确认值门禁拒绝。
+  解析器是 `components/services/maintenance`（services 层，无依赖、无全局
+  状态，状态在组合根 aggregate 里）。
+- 可达性是确定性门禁：`tools/check_idis_firmware.py` 除符号表外，还要求
+  `board_ir_read` 和 `nd_maintenance_feed` 在 `main` 或 `idis_app_tick`
+  （`on_second` 被内联进去）里有直接 BL，并要求
+  `nd_cosem_port_release_legacy` 从 `maintenance_release`、`main` 或
+  `idis_app_tick` 被直接调用。只有符号存在不再算通过。
+- ROM（Arm GNU 14.3.Rel1，HEAD 04003461 对比本次）：baremetal poll/irq
+  各 +336 B，FreeRTOS poll/irq 各 +320 B，RAM 各 +8 B（parser 状态）。
+  R3-B 的 release marker 另加 +120/+112 B ROM、+16 B RAM；最终数字以 CI
+  `<target>:firmware` 的 `tools/check_idis_firmware.py` 输出为准。
 - 释放动作是 operator-confirmed 的破坏性操作，把 22 个 profile ring 全部
   reset：每个 ring 的 entries 清零、写一条 reset mark、清掉 hold，ring 内
   已写入的 v4 记录随 reset 丢弃。reset 只擦当前 head 扇区，pre-v4 旧字节
@@ -234,3 +251,11 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   注入只在 unit gate 上覆盖。host runner 的维护入口就是本地工厂入口；普通
   method 1 在 hold 期间被拒仍由
   `test_reset_refused_while_legacy_image_is_held` 覆盖，不在验收里重复。
+- 验收 `idis.legacy-uart-release`：同一个旧镜像，第一次启动确认
+  `legacy_held=1` 且 append 被拒；第二次用 `--uart-input` 喂入 checksum
+  错误的帧，断言 `maintenance=-1`、`legacy_held=1`、`billing=0`；第三次
+  喂入正确帧 `68050152454C4718`，断言 `maintenance=0`、`legacy_held=0`，
+  `billing` 和 `event_log` 增长；第四次启动断言释放跨重启保持。
+  `test_maintenance` 覆盖帧接受、checksum 拒绝、半帧等待、噪声后重同步
+  和消费者失败。host 侧证明的是解析器和 object-model 路径；target 的
+  IR fifo/ISR 传输仍需 HIL 证据。

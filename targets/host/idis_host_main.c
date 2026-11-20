@@ -1,5 +1,6 @@
 #include <inttypes.h>
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdio.h>
@@ -12,6 +13,7 @@
 #include "infra/memory/sector_store.h"
 #include "infra/storage/block_memory.h"
 #include "infra/storage/pulse_store.h"
+#include "components/services/maintenance/nd_maintenance.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
 #include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
 #include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
@@ -335,13 +337,47 @@ static int parse_obis(const char *text, nd_obis_t *ln)
 
 static void usage(const char *name)
 {
-    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save] [--start-time YYYY-MM-DDTHH:MM:SS] [--release-legacy N]\n", name);
+    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save] [--start-time YYYY-MM-DDTHH:MM:SS] [--release-legacy N] [--uart-input HEX]\n", name);
     printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
     printf("  --seconds N         run N one-second ticks (default 60)\n");
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
     printf("  --no-final-save     leave without the end-of-run state save (power-loss test)\n");
     printf("  --start-time TIME   start the simulated clock at TIME\n");
     printf("  --release-legacy N  run the local factory legacy release with confirmation N (management SAP 1)\n");
+    printf("  --uart-input HEX    feed the local optical maintenance frame before the run\n");
+}
+
+static int parse_hex(const char *text, uint8_t *bytes, size_t capacity,
+                     size_t *length)
+{
+    size_t count = 0;
+    while (text[0] != '\0' && text[1] != '\0') {
+        if (!isxdigit((unsigned char)text[0])
+            || !isxdigit((unsigned char)text[1])) {
+            return -1;
+        }
+        char pair[3] = {text[0], text[1], '\0'};
+        if (count == capacity) {
+            return -1;
+        }
+        bytes[count++] = (uint8_t)strtoul(pair, NULL, 16);
+        text += 2;
+    }
+    if (*text != '\0' || count == 0) {
+        return -1;
+    }
+    *length = count;
+    return 0;
+}
+
+/* The local optical port is the physical gate; the release entry additionally
+ * requires management SAP 1 and a local (non-remote) association. */
+static int host_maintenance_release(void *ctx, uint32_t confirmation)
+{
+    return nd_cosem_port_release_legacy(ctx, ND_IDIS_SAP_MANAGEMENT,
+                                        confirmation) == ND_OK
+               ? 0
+               : -1;
 }
 
 static const char *obis_text(const nd_obis_t *ln, char *buffer,
@@ -566,6 +602,8 @@ int main(int argc, char **argv)
     int have_start_time = 0;
     int have_release_legacy = 0;
     uint32_t release_legacy = 0;
+    uint8_t uart_input[64];
+    size_t uart_input_length = 0;
     for (int index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--backup-files") == 0 && index + 1 < argc) {
             backup_dir = argv[++index];
@@ -585,6 +623,13 @@ int main(int argc, char **argv)
             }
             release_legacy = (uint32_t)value;
             have_release_legacy = 1;
+        } else if (strcmp(argv[index], "--uart-input") == 0
+                   && index + 1 < argc) {
+            if (parse_hex(argv[++index], uart_input, sizeof(uart_input),
+                          &uart_input_length) != 0) {
+                usage(argv[0]);
+                return 2;
+            }
         } else if (strcmp(argv[index], "--start-time") == 0
                    && index + 1 < argc) {
             if (parse_start_time(argv[++index], &start_time) != 0) {
@@ -925,10 +970,21 @@ int main(int argc, char **argv)
     }
     if (have_release_legacy) {
         /* The host runner is the local front end: it verifies the operator
-         * confirmation and drives the maintenance entry directly. */
+         * confirmation and drives the release entry directly. */
         int result = nd_cosem_port_release_legacy(
             &objects, ND_IDIS_SAP_MANAGEMENT, release_legacy);
         printf("maintenance=%d\n", result);
+    }
+    if (uart_input_length > 0) {
+        nd_maintenance_t maintenance;
+        nd_maintenance_init(&maintenance);
+        int accepted = 0;
+        for (size_t index = 0; index < uart_input_length; index++) {
+            accepted = nd_maintenance_feed(&maintenance, uart_input[index],
+                                           host_maintenance_release,
+                                           &objects);
+        }
+        printf("maintenance=%d\n", accepted == 1 ? 0 : -1);
     }
     static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
         {1, 0, 1, 4, 0, 255}, {1, 0, 2, 4, 0, 255},

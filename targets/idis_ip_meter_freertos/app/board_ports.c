@@ -223,6 +223,15 @@ void board_uart_init(void)
     uart_channel_init(2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
 }
 
+int board_ir_read(uint8_t *byte)
+{
+    if (byte == NULL || fifoBuf_getUsed(&uart_fifo[UART_IR_CHL]) == 0) {
+        return 0;
+    }
+    *byte = fifoBuf_getByte(&uart_fifo[UART_IR_CHL]);
+    return 1;
+}
+
 static volatile uint32_t rtc_seconds;
 
 static void board_rtc_isr(void *param)

@@ -11,6 +11,8 @@ nd_store_t *board_flash_port(void);
 void board_store_init(void);
 void board_flash_init(void);
 void board_uart_init(void);
+/* Returns 1 when a byte arrived on the local optical port, 0 when idle. */
+int board_ir_read(uint8_t *byte);
 void board_gpio_init(void);
 int board_key_event_take(void);
 void board_rtc_init(void);

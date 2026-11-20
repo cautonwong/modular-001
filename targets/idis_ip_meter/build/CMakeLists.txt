@@ -37,6 +37,7 @@ list(TRANSFORM PRODUCT_SOURCES PREPEND "${ROOT}/")
 list(FILTER PRODUCT_SOURCES INCLUDE REGEX "/domain/|/infra/drivers/|/infra/storage/")
 set(LAYER_SOURCES ${PRODUCT_SOURCES})
 set(PROTOCOL_SOURCES ${ROOT}/components/protocol/dlms/src/nd_axdr.c)
+set(MAINTENANCE_SOURCES ${ROOT}/components/services/maintenance/nd_maintenance.c)
 set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
     ${ROOT}/infra/memory/sector_store.c
     ${ROOT}/components/core/types/utils.c
@@ -49,6 +50,7 @@ add_executable(idis
     ${IDIS_SOURCES}
     ${LAYER_SOURCES}
     ${PROTOCOL_SOURCES}
+    ${MAINTENANCE_SOURCES}
     ${INFRA_SOURCES})
 
 target_include_directories(idis PRIVATE

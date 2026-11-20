@@ -342,6 +342,47 @@ def legacy_release(ctx):
 
 
 @case(
+    "idis.legacy-uart-release",
+    "a framed maintenance command on the local optical port releases the pre-v4 hold and profile appends resume",
+    ("idis", "profile", "boot", "persistence"),
+)
+def legacy_uart_release(ctx):
+    # 0x68, length 5, command 1, confirmation 0x52454C47 ("RELG"), XOR.
+    frame = "68050152454C4718"
+    meta = legacy_profile_meta()
+    image = bytearray(b"\xFF" * FLASH_SIZE)
+    image[LEGACY_LP1_BASE:LEGACY_LP1_BASE + len(meta)] = meta
+    (ctx.case_dir / "flash.bin").write_bytes(image)
+
+    first = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "legacy_held", "1")
+    require(first, "billing", "0")
+    require(first, "event_log", "0")
+
+    bad = ctx.run(seconds=2, start_time="2026-01-01T00:00:00",
+                  extra_args=("--uart-input", "68050152454C4719"))
+    assert bad.exit_code == 0, f"runner exited {bad.exit_code}: {bad.stderr[-200:]}"
+    require(bad, "maintenance", "-1")
+    require(bad, "legacy_held", "1")
+    require(bad, "billing", "0")
+
+    second = ctx.run(seconds=6, start_time="2026-01-01T00:00:00",
+                     extra_args=("--uart-input", frame))
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "maintenance", "0")
+    require(second, "legacy_held", "0")
+    require(second, "profiles", "22")
+    assert int(require(second, "billing")) >= 1, "billing appends did not resume"
+    assert int(require(second, "event_log")) >= 1, "event log appends did not resume"
+
+    third = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert third.exit_code == 0, f"runner exited {third.exit_code}: {third.stderr[-200:]}"
+    require(third, "legacy_held", "0")
+    require(third, "event_log", require(second, "event_log"))
+
+
+@case(
     "idis.boot-rejects-bad-energy-base",
     "a committed energy base for a different book size stops the boot instead of running a zero book",
     ("idis", "energy", "boot", "persistence"),
