@@ -56,10 +56,10 @@ infra/boot/HD/HD_UART/hd_uart_typedef.h pUartXMap 51
 infra/boot/HD/hd_callback.c g_stCallbackReg 17
 infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table 12
 infra/soc/v85xxp/v8500/time_link.c tick_timer_list 17
-infra/soc/v85xxp/v8500/v8500_for_single.c UART_list 475
-infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 873
-infra/soc/v85xxp/v8500/v8500_for_single.c test 887
-infra/soc/v85xxp/v8500/v8500_for_single.c test 921
+infra/soc/v85xxp/v8500/v8500_for_single.c UART_list 480
+infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 878
+infra/soc/v85xxp/v8500/v8500_for_single.c test 892
+infra/soc/v85xxp/v8500/v8500_for_single.c test 926
 targets/host/host_main.c parameters 15
 targets/host/host_main.c weekend 16
 targets/host/host_main.c weekend_fee 17

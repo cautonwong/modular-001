@@ -88,7 +88,11 @@ target_include_directories(idis_freertos PRIVATE
     ${SOC}/vendor/Lib_Driver/inc
     ${ROOT}/infra/third_party/arm/cmsis)
 
-target_compile_definitions(idis_freertos PRIVATE IDIS_PHASES=${IDIS_PHASES})
+set(ND_ADC_TEMPERATURE_SUPPORT 0 CACHE STRING
+    "0 compiles out the temperature ADC channel; IDIS has no caller")
+target_compile_definitions(idis_freertos PRIVATE
+    IDIS_PHASES=${IDIS_PHASES}
+    ND_ADC_TEMPERATURE_SUPPORT=${ND_ADC_TEMPERATURE_SUPPORT})
 # Board transport modes are compile-time and selected per product. Defaults
 # keep the polling path that has HIL history.
 set(ND_BOARD_UART_MODE 0 CACHE STRING "0 poll, 1 irq")
