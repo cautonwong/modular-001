@@ -25,7 +25,11 @@
   - `targets/stategrid_meter/persistence/legacy_energy_layout.h`：掉电保存区
     偏移不变。
 - 固件 ROM 预算由 `build/idis.ld` 的链接断言和
-  `tools/check_idis_firmware.py` 的 ELF section 实测共同守住。
+  `tools/check_idis_firmware.py` 的 ROM load span 共同守住。`rom=` 是
+  `.isr_vector`、`.text`、`.ARM.exidx` 和 `.data` 的 LMA 跨度，含 section
+  间的对齐填充，等于链接产物的 `.bin` 大小，不是 section 大小之和。CI 矩阵的
+  `[target:irq-rom] rom=` 仍按 section 大小之和打印，比 load span 小 1–2 B；
+  以 checker 的 load span 为准。
 
 ### 加一条新约束
 
@@ -171,7 +175,8 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   失败。CBMC 证明越界的读、写和越界或未对齐的擦除返回 -1 且不改后端；窗口读
   （填窗和第二次命中）与直接读一致；写保留范围外字节，含跨扇区和重写扇区；擦除
   只把请求的扇区置 0xFF；写和擦除都使窗口失效。设备读、擦、写各有一个始终失败的
-  回调，证明错误返回传播到调用者。
+  回调；窗口填充和直接读、擦除、写各分支的错误返回都被断言为 -1，擦除失败还
+  断言后端不变。
 - `formal/frama-c/byte_store_eva.c`：8 字节后端，`Frama_C_interval_split` 让每个
   offset/length 成为独立状态，`-eva-slevel 512 -eva-min-loop-unroll 8` 保持状态
   和循环索引精确。Eva 证明越界读写返回 -1 且不动目标或后端，in-range 读只写
@@ -180,10 +185,13 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 - `formal/frama-c/sector_store_eva.c`：8 字节 NOR、2 个 4 字节扇区，program 只
   清位（`backing &= buffer`），窗口开启，设备回调和确定性故障注入。Eva 证明
   0 alarm、所有逻辑性质成立，覆盖越界读写的拒绝、越界和未对齐擦除的拒绝、窗口
-  填窗与命中、跨扇区读改写、擦除循环、所有设备错误返回，以及拒绝非法几何后
-  fail-closed 的 init 路径；擦除后的窗口失效用断言检查，写后的窗口失效由 CBMC
-  harness 证明（memcmp 的结果对值域不透明）。门禁钉住每条 harness 的语句覆盖数
-  和 Assertions/Preconditions 总数，删除检查调用会失败。
+  填窗与命中、跨扇区读改写、擦除循环、设备错误路径（擦除失败的结果用断言检查），
+  以及 `sector_size` 为 0 和 `sector_buffer` 为 NULL 的 init 拒绝；擦除后的窗口
+  失效用断言检查，写后的窗口失效由 CBMC harness 证明（memcmp 的结果对值域不
+  透明）。5 条语句保持未覆盖：三个 store 函数里的 `store->sector == NULL` 守卫
+  子句（init 失败会清零设备半区，前面的回调 NULL 守卫先命中），以及 init 对
+  非零非 2 的幂 `sector_size` 和 capacity 不是整扇区这两个拒绝分支。门禁钉住
+  语句覆盖数和 Assertions/Preconditions 总数，删除检查调用会失败。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖

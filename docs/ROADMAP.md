@@ -25,8 +25,9 @@
 - 可变全局 248 条（76 文件，28 在头文件）；product-link 源例外 22 条；
   reachability 例外 1 条；`shortcut:` 7 条。
 - IDIS ROM（pinned Arm GNU 14.3.rel1，103 KiB = 105,472 B）：
-  裸机 POLL 94,966、裸机 IRQ 97,450、FreeRTOS POLL 99,187、
-  FreeRTOS IRQ 101,867；最紧余量 3,605 B。
+  裸机 POLL 94,968、裸机 IRQ 97,452、FreeRTOS POLL 99,188、
+  FreeRTOS IRQ 101,868；最紧余量 3,604 B。数字是 ROM load span（含 section
+  间对齐填充），等于链接产物的 `.bin` 大小。
 - `check_layers`、`check_components`、`check_platform_boundary` 全 0。
 
 ## 3. 已完成（从待办中删除）
@@ -53,7 +54,7 @@
    `product.yaml`，保留项必须理由成立。拒绝 stale 例外。
 3. **清 reachability 例外：1 → 0。** 当前只有 `services.channel`：
    补生产调用者或删除组件，二选一。
-4. **ROM 账。** IRQ 余量 3,605 B，新固件功能先看 IRQ 列；数字以
+4. **ROM 账。** IRQ 余量 3,604 B，新固件功能先看 IRQ 列；数字以
    `tools/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：四项清零或明确记录理由，CI 保持全绿。

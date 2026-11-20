@@ -56,10 +56,10 @@ RAM 预算 64 KiB（65536 B）。两套工具链的数字相同：
 常见单帧 APDU，需要 block transfer 或子集策略。
 
 口径说明。ROM 以链接脚本的 `_sidata + SIZEOF(.data)` 断言为准。
-`check_idis_firmware.py` 的 rom 只加 `.isr_vector`、`.text` 和 `.data`，漏掉单独
-存放的 `.ARM.exidx` 孤儿段（8 B），所以同一镜像的 `.bin` 通常比 checker 报的
-rom 大 8 B，个别镜像还会因对齐再多 1 B。上表用 checker 口径；按断言口径，
-两处能放进的余量各少 8 B，结论不变。
+`check_idis_firmware.py` 的 `rom=` 现在是 load span：`.isr_vector`、`.text`、
+`.ARM.exidx` 和 `.data` 的 LMA 跨度，含 section 间对齐填充，等于 `.bin` 大小。
+上表的数字按旧口径（section 大小之和，且不计 `.ARM.exidx`）记录，比 load span
+小 9–10 B；按 load span 口径，两处能放进的余量各少 9–10 B，结论不变。
 
 ## 3. 可选方案
 
