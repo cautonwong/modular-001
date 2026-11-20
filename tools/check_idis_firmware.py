@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 
+RAM_BASE = 0x20000000
 RAM_BYTES = 64 * 1024
 STACK_BYTES = 8 * 1024
 ROM_BYTES = 103 * 1024
@@ -94,6 +95,53 @@ IRQ_HANDLERS = [
     "DMA_IRQHandler",
 ]
 
+# The vector table is frozen by startup.c: 16 system entries plus 32 IRQs.
+# The first word is the initial stack pointer; every handler entry carries
+# the Thumb bit. A table reorder or a missing KEEP shows up here.
+VECTOR_WORDS = {
+    1: "Reset_Handler",
+    2: "Default_Handler", 3: "Default_Handler", 4: "Default_Handler",
+    5: "Default_Handler", 6: "Default_Handler", 7: "Default_Handler",
+    8: "Default_Handler", 9: "Default_Handler", 10: "Default_Handler",
+    11: "SVC_Handler",
+    12: "Default_Handler",
+    13: "Default_Handler",
+    14: "PendSV_Handler",
+    15: "SysTick_Handler",
+    16: "PMU_IRQHandler",
+    17: "RTC_IRQHandler",
+    18: "U32K0_IRQHandler",
+    19: "U32K1_IRQHandler",
+    20: "I2C_IRQHandler",
+    21: "SPI1_IRQHandler",
+    22: "UART0_IRQHandler",
+    23: "UART1_IRQHandler",
+    24: "UART2_IRQHandler",
+    25: "UART3_IRQHandler",
+    26: "UART4_IRQHandler",
+    27: "UART5_IRQHandler",
+    28: "ISO78160_IRQHandler",
+    29: "ISO78161_IRQHandler",
+    30: "TMR0_IRQHandler",
+    31: "TMR1_IRQHandler",
+    32: "TMR2_IRQHandler",
+    33: "TMR3_IRQHandler",
+    34: "PWM0_IRQHandler",
+    35: "PWM1_IRQHandler",
+    36: "PWM2_IRQHandler",
+    37: "PWM3_IRQHandler",
+    38: "DMA_IRQHandler",
+    39: "FLASH_IRQHandler",
+    40: "ANA_IRQHandler",
+    41: "Default_Handler",
+    42: "Default_Handler",
+    43: "SPI2_IRQHandler",
+    44: "Default_Handler",
+    45: "Default_Handler",
+    46: "Default_Handler",
+    47: "Default_Handler",
+}
+
 
 def nm_rows(nm, elf):
     output = subprocess.check_output(
@@ -137,19 +185,58 @@ def elf_sections(path):
     for index in range(shnum):
         header = shoff + index * shentsize
         name_offset = int.from_bytes(data[header:header + 4], "little")
+        offset = int.from_bytes(data[header + 16:header + 20], "little")
         size = int.from_bytes(data[header + 20:header + 24], "little")
         end = names.find(b"\0", name_offset)
         name = names[name_offset:end].decode()
-        sections[name] = size
+        sections[name] = (offset, size)
     return sections
 
 
 def section_totals(sections):
-    text = sections.get(".text", 0)
-    vector = sections.get(".isr_vector", 0)
-    data = sections.get(".data", 0)
-    bss = sections.get(".bss", 0)
+    text = sections.get(".text", (0, 0))[1]
+    vector = sections.get(".isr_vector", (0, 0))[1]
+    data = sections.get(".data", (0, 0))[1]
+    bss = sections.get(".bss", (0, 0))[1]
     return vector, text, data, bss
+
+
+def check_vector_table(elf, sections, table):
+    """The vector table must be 48 entries with the frozen handler order."""
+    span = sections.get(".isr_vector")
+    if span is None:
+        return ["missing .isr_vector section"]
+    offset, size = span
+    if size != 4 * 48:
+        return [f".isr_vector is {size} bytes, expected 192 "
+                "(update VECTOR_WORDS and startup.c together)"]
+    data = open(elf, "rb").read()
+    words = [int.from_bytes(data[offset + 4 * index:offset + 4 * index + 4],
+                            "little") for index in range(48)]
+    failures = []
+    stack = RAM_BASE + RAM_BYTES
+    if words[0] != stack:
+        failures.append(f"vector[0] is 0x{words[0]:08x}, "
+                        f"expected _estack 0x{stack:08x}")
+    if words[0] % 8 != 0:
+        failures.append(f"initial SP 0x{words[0]:08x} is not 8-byte aligned")
+    if not RAM_BASE <= words[0] <= RAM_BASE + RAM_BYTES:
+        failures.append(f"initial SP 0x{words[0]:08x} is outside RAM")
+    for index, name in VECTOR_WORDS.items():
+        symbol = table.get(name)
+        if symbol is None:
+            failures.append(f"missing {name} symbol")
+            continue
+        expected = symbol[0] | 1
+        if words[index] != expected:
+            failures.append(f"vector[{index}] is 0x{words[index]:08x}, "
+                            f"expected {name} 0x{expected:08x}")
+        if words[index] & 1 == 0:
+            failures.append(f"vector[{index}] has no Thumb bit")
+        if words[index] >= ROM_BYTES:
+            failures.append(f"vector[{index}] 0x{words[index]:08x} "
+                            "is outside ROM")
+    return failures
 
 
 def call_edges(objdump, elf):
@@ -191,6 +278,12 @@ def main():
         print("vector_table missing or not 48 entries")
         return 1
 
+    sections = elf_sections(sys.argv[1])
+    vector_failures = check_vector_table(sys.argv[1], sections, table)
+    if vector_failures:
+        print("vector table: " + "; ".join(vector_failures))
+        return 1
+
     objdump = os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
     edges = call_edges(objdump, sys.argv[1])
     unwired = [f"{'/'.join(callers)} -> {callee}"
@@ -200,7 +293,7 @@ def main():
         print("missing firmware call edges: " + ", ".join(unwired))
         return 1
 
-    vector, text, data, bss = section_totals(elf_sections(sys.argv[1]))
+    vector, text, data, bss = section_totals(sections)
     ram = bss + data + STACK_BYTES
     rom = vector + text + data
     if ram > RAM_BYTES:
