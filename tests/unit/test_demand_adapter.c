@@ -10,11 +10,13 @@
 #define BASE 999960u
 #define AT(seconds) (BASE + (seconds))
 
-/* Goldens are the 28 B maxima block documented in record-retrieval.md: one
- * version byte, one reserved byte, a little-endian CRC-16/X-25 over the block
- * with the CRC field zero, then the max value, max fee and max time arrays for
- * both demand objects. The CRC is derived at the documented offsets, not from
- * a firmware run. */
+/* Goldens are the 28 B maxima block whose layout is nd_demand_persist_t in
+ * targets/stategrid_meter/app/metering/demand_adapter.c: one version byte, one
+ * reserved byte, a little-endian CRC-16/X-25 over the block with the CRC field
+ * zero, then the max value, max fee and max time arrays for both demand
+ * objects. record-retrieval.md only records that the block occupies 28 B of
+ * persistent_blank_space. The CRC is derived at the documented offsets, not
+ * from a firmware run. */
 static const uint8_t GOLDEN_DEMAND[28] = {
     0x01, 0x00, 0x9C, 0x97, 0xE8, 0x03, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00,
     0xE8, 0x03, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00, 0x44, 0x43, 0x0F, 0x00,
