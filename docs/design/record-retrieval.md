@@ -46,12 +46,21 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   记录。当前镜像的绝对占用和 103 KiB 余量不在本文复制：CI 的
   `<target>:firmware` 步骤运行 `tools/check_idis_firmware.py` 并打印 ELF
   section 实测值，以那份输出为准。
-- **并发两趟的计数一致性**：count 趟和 write 趟是两次独立扫描，若两趟之间发生
-  append，数组头计数可能与行数不一致；两趟之间发生 reset 则相反。TLA+
-  `formal/tla/ProfileGet.tla` 的并发 spec 给出明确反例（header 0、append 一条
-  匹配记录、emit 1 行）。今天两趟都在同一任务上，不触发；在第二个 actor
-  （save worker、查询 worker 或 block session）可能与 GET 重叠之前，必须加
-  snapshot（count 时固定 head/entries）或 epoch 检查。本条不修，只由模型记录。
+- **并发两趟的计数一致性（已修）**：原实现 count 趟和 write 趟是两次独立扫描，
+  两趟之间 append 会让数组头计数与行数/行集不一致，reset 则会让 header 计数
+  存活而 emit 为空。现在 `nd_ic_profile_generic_get` 在 parse_selection 之前
+  取一次 `nd_profile_store_snapshot`（head/entries/next_sequence 的 RAM 快照），
+  parse_selection 与两趟扫描都只用快照值，不再重读活 entries。每次读由快照
+  计算物理槽，并校验记录头 sequence 等于
+  `snapshot.next_sequence - snapshot.entries + index`。快照之后 append 若未
+  覆盖快照窗口，响应与快照完全一致；若满了环并覆盖旧槽，sequence 不匹配，
+  GET 返回 operation-not-possible，客户端重试即可。reset 之后旧记录仍物理
+  存在，读到的仍是快照时刻的一致视图；槽被后续 append 复用同样由 sequence
+  拒绝。快照只占 RAM，不增加 store 读（P-a/P-c 的读计数不变）。TLA+
+  `formal/tla/ProfileGet.tla` 的 SnapshotSpec 证明 `CountEqualsEmitted`；旧的
+  两趟并发 spec 保留为反例文档（header 1、append 一条匹配记录、emit 2 行）。
+  第二个 actor（save worker、查询 worker 或 block session）现在可以与 GET
+  重叠而不产生不一致响应。
 
 ## 4. 698 的映射与取舍
 
@@ -76,7 +85,9 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 ## 6. 验证
 
 - 运行期：`test_profile_store_read_count`（1 次整槽读、CRC 失败关闭）、
-  `test_idis_profile_path` 的计数断言（value-range 2N、全量 N、entry k）、
+  `test_idis_profile_path` 的计数断言（value-range 2N、全量 N、entry k）和两个
+  并发用例（count 趟末注入 append：未满环时 header 与 emitted 相等，满环覆盖
+  快照槽时 GET 返回 operation-not-possible）、
   `test_sector_store_window`（1152 槽 36 次填充、写失效、跨扇区旁路）、
   `test_idis_profile_window`（128 槽整表 GET 在窗口开关下响应逐字节相同，后备读
   128 → 4 次扇区填充）、`test_mbase_search_counts`（64 槽 mbase 环按序号和时间
@@ -90,8 +101,8 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   （698 mark 搜索的 `ceil(log2 n) + 1` 探测界、窗口单调收缩、记录索引
   `(read_ptr + i) % span` 单射）、`formal/cbmc/profile_slot.c`
   （编译真实的 `nd_profile_store.c`，证明槽头校验与 payload 拷贝边界）、
-  `formal/tla/ProfileGet.tla`（顺序 spec 证明 `CountEqualsEmitted` 和
-  `GridStable`，并发 spec 给出上述反例）；都接进 `tools/check_formal.sh`
+  `formal/tla/ProfileGet.tla`（SnapshotSpec 证明 `CountEqualsEmitted`；旧的
+  两趟并发 spec 保留为反例文档）；都接进 `tools/check_formal.sh`
   （Lean 由 lake 的模块 glob 枚举）。
 
 ## 7. profile 存储的 pre-v4 升级路径与启动扫描预算

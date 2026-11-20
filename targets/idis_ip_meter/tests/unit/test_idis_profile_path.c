@@ -16,16 +16,56 @@ typedef struct {
     nd_store_t port;
     nd_store_t inner;
     unsigned int reads;
+    unsigned int append_at_read;
+    uint8_t append_minute;
+    nd_idis_profile_state_t *append_profile;
 } counting_store_t;
 
 static counting_store_t counted;
+
+/* A save worker appending while GET scans: the hook runs after the read that
+ * took the count to append_at_read, i.e. the last read of the count pass. */
+static void append_matching_record(counting_store_t *store)
+{
+    nd_idis_profile_state_t *profile = store->append_profile;
+    uint8_t record[64];
+    nd_axdr_writer_t writer;
+    nd_axdr_writer_init(&writer, record, sizeof(record));
+    for (uint8_t col = 0; col < profile->capture_count; col++) {
+        const nd_capture_object_t *capture = &profile->captures[col];
+        nd_capture_value_t value = {0};
+        if (capture->class_id == ND_IC_CLOCK) {
+            value.type = ND_CAPTURE_CLOCK;
+            value.value.clock.time.year = 2026;
+            value.value.clock.time.month = 11;
+            value.value.clock.time.day = 11;
+            value.value.clock.time.minute = store->append_minute;
+            value.value.clock.day_of_week = 7;
+        } else {
+            value.type = ND_CAPTURE_SIGNED;
+            value.value.signed_value = fake_measurement_base;
+        }
+        TEST_ASSERT_EQUAL_INT(0,
+                              nd_idis_capture_write(capture, &value, &writer));
+    }
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11,
+                          .minute = store->append_minute};
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_profile_store_append(&profile->store, &time, 0,
+                                                  record, writer.len));
+}
 
 static int counting_read(void *ctx, uint32_t offset, uint8_t *buffer,
                          size_t length)
 {
     counting_store_t *store = ctx;
+    int status = store->inner.read(store->inner.ctx, offset, buffer, length);
     store->reads++;
-    return store->inner.read(store->inner.ctx, offset, buffer, length);
+    if (store->append_at_read != 0 && store->reads == store->append_at_read) {
+        store->append_at_read = 0;
+        append_matching_record(store);
+    }
+    return status;
 }
 
 static int counting_write(void *ctx, uint32_t offset, const uint8_t *buffer,
@@ -577,6 +617,150 @@ static void test_profile_value_range_get_read_counts(void)
     TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
 }
 
+/* Parse a GET response: declared array length and structures actually present. */
+static int response_rows(const uint8_t *buffer, size_t length,
+                         uint16_t *declared, unsigned int *rows)
+{
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, buffer, length);
+    if (nd_axdr_get_tag(&in) != ND_AXDR_ARRAY) {
+        return -1;
+    }
+    *declared = nd_axdr_get_length(&in);
+    unsigned int count = 0;
+    while (nd_axdr_remaining(&in) > 0) {
+        if (nd_axdr_get_tag(&in) != ND_AXDR_STRUCTURE) {
+            return -1;
+        }
+        uint16_t fields = nd_axdr_get_length(&in);
+        for (uint16_t field = 0; field < fields; field++) {
+            if (nd_axdr_skip_value(&in) != 0) {
+                return -1;
+            }
+        }
+        count++;
+    }
+    *rows = count;
+    return 0;
+}
+
+static void test_profile_get_snapshot_holds_header_and_rows(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 0, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    counted.inner = *nd_byte_store_port(&store);
+    counted.port = (nd_store_t){.ctx = &counted,
+                                .read = counting_read,
+                                .write = counting_write,
+                                .erase = counting_erase};
+    counted.append_profile = profile;
+    counted.append_minute = 3;
+    counted.append_at_read = 0;
+    profile->store.store = &counted.port;
+
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    for (uint8_t index = 0; index < 3; index++) {
+        now.time.minute = index;
+        fake_clock_now = (nd_dlms_datetime_t){
+            .year = 2026, .month = 11, .day = 11, .minute = index};
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_idis_profile_capture(profile, &port, 16, &now));
+    }
+
+    uint8_t selector[128];
+    size_t selector_length = make_clock_range_selector(selector,
+                                                       sizeof(selector), 0, 0,
+                                                       0, 3);
+    nd_axdr_reader_t selector_reader;
+    nd_axdr_reader_init(&selector_reader, selector, selector_length);
+    uint8_t buffer[256];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    counted.append_at_read = 3;
+    TEST_ASSERT_EQUAL_INT(ND_OK,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
+                                            &ND_OBIS_BILLING_PROFILE, 2,
+                                            &selector_reader, &out));
+    TEST_ASSERT_EQUAL_UINT16(4, nd_profile_store_entries(&profile->store));
+
+    uint16_t declared = 0;
+    unsigned int rows = 0;
+    TEST_ASSERT_EQUAL_INT(0, response_rows(buffer, out.len, &declared, &rows));
+    TEST_ASSERT_EQUAL_UINT16(3, declared);
+    TEST_ASSERT_EQUAL_UINT(declared, rows);
+}
+
+static void test_profile_get_rejects_append_that_wraps_snapshot(void)
+{
+    static uint8_t memory[4096];
+    nd_byte_store_t store;
+    nd_clock_port_t clock_port = {.ctx = NULL, .read = fake_clock_read};
+    nd_measurement_port_t measurement = {.ctx = NULL,
+                                         .read = fake_measurement};
+    nd_idis_objects_t objects;
+    nd_idis_profile_state_t *profile =
+        setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
+                      &measurement, 0, 0, 0, 0);
+    TEST_ASSERT_NOT_NULL(profile);
+    counted.inner = *nd_byte_store_port(&store);
+    counted.port = (nd_store_t){.ctx = &counted,
+                                .read = counting_read,
+                                .write = counting_write,
+                                .erase = counting_erase};
+    counted.append_profile = profile;
+    counted.append_minute = 8;
+    counted.append_at_read = 0;
+    profile->store.store = &counted.port;
+
+    nd_cosem_port_t port = {
+        .ctx = &objects,
+        .get = nd_cosem_port_get,
+        .set = nd_cosem_port_set,
+        .action = nd_cosem_port_action,
+    };
+    nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
+    for (uint8_t index = 0; index < 8; index++) {
+        now.time.minute = index;
+        fake_clock_now = (nd_dlms_datetime_t){
+            .year = 2026, .month = 11, .day = 11, .minute = index};
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_idis_profile_capture(profile, &port, 16, &now));
+    }
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+
+    uint8_t selector[128];
+    size_t selector_length = make_clock_range_selector(selector,
+                                                       sizeof(selector), 0, 0,
+                                                       0, 8);
+    nd_axdr_reader_t selector_reader;
+    nd_axdr_reader_init(&selector_reader, selector, selector_length);
+    uint8_t buffer[256];
+    nd_axdr_writer_t out;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    counted.reads = 0;
+    counted.append_at_read = 8;
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
+                                            &ND_OBIS_BILLING_PROFILE, 2,
+                                            &selector_reader, &out));
+    TEST_ASSERT_EQUAL_UINT(0, counted.append_at_read);
+}
+
 static void test_profile_compresses_repeated_values(void)
 {
     static uint8_t memory[4096];
@@ -872,6 +1056,8 @@ int main(void)
     RUN_TEST(test_profile_selective_entry);
     RUN_TEST(test_profile_selective_clock_range);
     RUN_TEST(test_profile_value_range_get_read_counts);
+    RUN_TEST(test_profile_get_snapshot_holds_header_and_rows);
+    RUN_TEST(test_profile_get_rejects_append_that_wraps_snapshot);
     RUN_TEST(test_profile_compresses_repeated_values);
     RUN_TEST(test_profile_compresses_status);
     RUN_TEST(test_profile_encodes_delta_values);

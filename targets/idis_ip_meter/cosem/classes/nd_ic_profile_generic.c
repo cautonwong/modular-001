@@ -368,12 +368,13 @@ static int compare_value(const uint8_t *left, uint8_t left_length,
 /* The record the predicate read is handed back so the write pass encodes the
  * same bytes without a second store read. */
 static int row_matches_range(const nd_idis_profile_state_t *profile,
+                             const nd_profile_store_snapshot_t *snapshot,
                              uint32_t index,
                              const profile_selection_t *selection,
                              uint8_t *record, size_t *length)
 {
-    if (nd_profile_store_read(&profile->store, index, record,
-                              ND_IDIS_PROFILE_RECORD_MAX, length) != 0) {
+    if (nd_profile_store_read_at(&profile->store, snapshot, index, record,
+                                 ND_IDIS_PROFILE_RECORD_MAX, length) != 0) {
         return -1;
     }
     uint16_t offsets[ND_IDIS_PROFILE_MAX_CAPTURES];
@@ -399,9 +400,10 @@ static int row_matches_range(const nd_idis_profile_state_t *profile,
 }
 
 static int count_rows(const nd_idis_profile_state_t *profile,
+                      const nd_profile_store_snapshot_t *snapshot,
                       const profile_selection_t *selection)
 {
-    uint32_t entries = nd_profile_store_entries(&profile->store);
+    uint32_t entries = snapshot->entries;
     if (selection->kind == 0) {
         return (int)entries;
     }
@@ -415,8 +417,8 @@ static int count_rows(const nd_idis_profile_state_t *profile,
     uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
     size_t length = 0;
     for (uint32_t index = 0; index < entries; index++) {
-        int match = row_matches_range(profile, index, selection, record,
-                                      &length);
+        int match = row_matches_range(profile, snapshot, index, selection,
+                                      record, &length);
         if (match < 0) {
             return -1;
         }
@@ -547,6 +549,7 @@ static int write_row(nd_axdr_writer_t *out,
 
 static int write_rows(nd_axdr_writer_t *out,
                       const nd_idis_profile_state_t *profile,
+                      const nd_profile_store_snapshot_t *snapshot,
                       const profile_selection_t *selection, int rows)
 {
     uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
@@ -554,7 +557,7 @@ static int write_rows(nd_axdr_writer_t *out,
     uint8_t previous_length[ND_IDIS_PROFILE_MAX_CAPTURES] = {0};
     int have_previous = 0;
     nd_axdr_put_array_header(out, (uint16_t)rows);
-    uint32_t entries = nd_profile_store_entries(&profile->store);
+    uint32_t entries = snapshot->entries;
     for (uint32_t index = 0; index < entries; index++) {
         if (selection->kind == 2
             && (index + 1 < selection->from_entry
@@ -563,16 +566,17 @@ static int write_rows(nd_axdr_writer_t *out,
         }
         size_t length = 0;
         if (selection->kind == 1) {
-            int match = row_matches_range(profile, index, selection, record,
-                                          &length);
+            int match = row_matches_range(profile, snapshot, index, selection,
+                                          record, &length);
             if (match < 0) {
                 return -1;
             }
             if (!match) {
                 continue;
             }
-        } else if (nd_profile_store_read(&profile->store, index, record,
-                                         sizeof(record), &length) != 0) {
+        } else if (nd_profile_store_read_at(&profile->store, snapshot, index,
+                                            record, sizeof(record),
+                                            &length) != 0) {
             return -1;
         }
         if (write_row(out, profile, selection, record, length, previous,
@@ -601,13 +605,16 @@ int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
         nd_axdr_put_octets(out, (const uint8_t *)&profile->ln, 6);
         break;
     case 2: {
+        nd_profile_store_snapshot_t snapshot;
+        nd_profile_store_snapshot(&profile->store, &snapshot);
         profile_selection_t selection;
-        if (parse_selection(selector, nd_profile_store_entries(&profile->store),
-                            profile, &selection) != 0) {
+        if (parse_selection(selector, snapshot.entries, profile,
+                            &selection) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        int rows = count_rows(profile, &selection);
-        if (rows < 0 || write_rows(out, profile, &selection, rows) != 0) {
+        int rows = count_rows(profile, &snapshot, &selection);
+        if (rows < 0
+            || write_rows(out, profile, &snapshot, &selection, rows) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         break;

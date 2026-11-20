@@ -387,26 +387,53 @@ int nd_profile_store_append(nd_profile_store_t *profile,
     return 0;
 }
 
-int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
-                          uint8_t *record, size_t capacity, size_t *length)
+void nd_profile_store_snapshot(const nd_profile_store_t *profile,
+                               nd_profile_store_snapshot_t *snapshot)
 {
-    if (profile == NULL || record == NULL || length == NULL
-        || index >= profile->entries) {
+    if (profile == NULL || snapshot == NULL) {
+        return;
+    }
+    snapshot->head = profile->head;
+    snapshot->entries = profile->entries;
+    snapshot->next_sequence = profile->next_sequence;
+}
+
+int nd_profile_store_read_at(const nd_profile_store_t *profile,
+                             const nd_profile_store_snapshot_t *snapshot,
+                             uint32_t index, uint8_t *record,
+                             size_t capacity, size_t *length)
+{
+    if (profile == NULL || snapshot == NULL || record == NULL
+        || length == NULL || index >= snapshot->entries) {
         return -1;
     }
 
     uint16_t phys = phys_slots(profile);
-    uint16_t oldest = (uint16_t)((profile->head + phys - profile->entries)
+    uint16_t oldest = (uint16_t)((snapshot->head + phys - snapshot->entries)
                                  % phys);
     uint16_t slot = (uint16_t)(((uint32_t)oldest + index) % phys);
     struct slot_view view;
     if (read_slot(profile, slot, &view, record, capacity) != 0
-        || view.kind != SLOT_RECORD) {
+        || view.kind != SLOT_RECORD
+        || view.sequence != (uint16_t)(snapshot->next_sequence
+                                       - snapshot->entries + index)) {
         return -1;
     }
 
     *length = view.length;
     return 0;
+}
+
+int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
+                          uint8_t *record, size_t capacity, size_t *length)
+{
+    if (profile == NULL) {
+        return -1;
+    }
+    nd_profile_store_snapshot_t snapshot;
+    nd_profile_store_snapshot(profile, &snapshot);
+    return nd_profile_store_read_at(profile, &snapshot, index, record,
+                                    capacity, length);
 }
 
 int nd_profile_store_reset(nd_profile_store_t *profile)
