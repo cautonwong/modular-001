@@ -320,8 +320,9 @@ static void erase_invalidates_window(void)
 }
 
 /*
- * Each device callback fails on its own store, so every production error
- * return is proved to reach the caller instead of a silent success.
+ * Each device callback fails on its own store, so the device-error return of
+ * store_read (window fill and direct read), store_erase and each device call
+ * of store_write is proved to reach the caller instead of a silent success.
  */
 static void fault_checks(void)
 {
@@ -342,6 +343,10 @@ static void fault_checks(void)
     result = nd_store_write(nd_sector_store_port(&no_read), 0u, source, 1u);
     __CPROVER_assert(result == -1,
                      "a device read failure fails the write's sector read");
+    result = nd_store_read(nd_sector_store_port(&no_read), 0u, dest,
+                           DEVICE_BYTES);
+    __CPROVER_assert(result == -1,
+                     "a device read failure fails a direct read");
 
     nd_sector_store_init(&no_erase, NULL, device_read, failing_erase,
                          device_write, DEVICE_BYTES, SECTOR_BYTES,
@@ -351,6 +356,10 @@ static void fault_checks(void)
     result = nd_store_write(nd_sector_store_port(&no_erase), 0u, source, 1u);
     __CPROVER_assert(result == -1,
                      "a device erase failure fails the read-modify-write");
+    __CPROVER_assert(memcmp(memory, before, DEVICE_BYTES) == 0,
+                     "a failed erase leaves the device alone");
+    result = nd_store_erase(nd_sector_store_port(&no_erase), 0u, SECTOR_BYTES);
+    __CPROVER_assert(result == -1, "a device erase failure fails the erase");
     __CPROVER_assert(memcmp(memory, before, DEVICE_BYTES) == 0,
                      "a failed erase leaves the device alone");
 

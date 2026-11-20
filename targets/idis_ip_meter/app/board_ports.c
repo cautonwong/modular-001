@@ -25,6 +25,8 @@
 
 _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
                "flash capacity must be a whole number of sectors");
+_Static_assert(BOARD_FLASH_SIZE == ND_MX25L3206E_CAPACITY_BYTES,
+               "the board flash must be the MX25L3206E 4 MiB part");
 
 static struct tm rtc_scratch;
 

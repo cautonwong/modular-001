@@ -21,10 +21,23 @@
  * and the sector buffer holds a sector. docs/guides/verification.md records
  * the fail-closed init rule.
  *
- * Failures are injected deterministically so every production error return is
- * executed. The window check covers the erase invalidation; the write path's
- * value effect is proved in formal/cbmc/sector_store.c, because memcmp's
- * result is opaque to the value domain and the store splits on it.
+ * Failures are injected deterministically so the device-error return of each
+ * store call is executed and asserted. The window check covers the erase
+ * invalidation; the write path's value effect is proved in
+ * formal/cbmc/sector_store.c, because memcmp's result is opaque to the value
+ * domain and the store splits on it.
+ *
+ * Five statements stay unreached; the statement totals are pinned in
+ * tools/check_formal.sh, and this list is the whole gap:
+ * - store_read, store_write and store_erase each have the guard clause
+ *   `store->sector == NULL`. A failed nd_sector_store_init zeroes the device
+ *   half, so an earlier NULL-callback clause fires first; the sector clause
+ *   only triggers on a store struct built or mutated outside init.
+ * - nd_sector_store_init has two rejected-geometry assignments the harness
+ *   does not take: a nonzero non-power-of-two sector_size, and a capacity
+ *   that is not a whole number of sectors. The harness passes sector_size 0
+ *   or 4 with capacity 8, so only the sector_size == 0 and
+ *   sector_buffer == NULL rejects run.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -195,7 +208,8 @@ int main(void)
     fail_write = 0;
 
     fail_erase = 1;
-    (void)store.port.erase(store.port.ctx, 0u, 4u);
+    int erase_result = store.port.erase(store.port.ctx, 0u, 4u);
+    /*@ assert erase_failure_reported: erase_result == -1; */
     fail_erase = 0;
 
     (void)store.port.read(NULL, offset, dst, length);

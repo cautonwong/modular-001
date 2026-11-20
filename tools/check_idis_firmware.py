@@ -241,6 +241,27 @@ def section_totals(sections):
             size(".bss"), exidx)
 
 
+def rom_load_span(sections, data_lma):
+    """The LMA range objcopy writes to .bin: section sizes plus alignment.
+
+    Summing section sizes misses the alignment padding between sections, and
+    the linker's `_sidata + SIZEOF(.data)` ROM assert and the flashed image
+    see the span instead. .isr_vector, .text and .ARM.exidx load at their VMA;
+    .data loads at _sidata.
+    """
+    if data_lma is None:
+        return None
+    ends = [section.vma + section.size for name, section in sections.items()
+            if name == ".isr_vector" or name.startswith(".text")
+            or name.startswith(".ARM.exidx")]
+    data = sections.get(".data")
+    if data is not None:
+        ends.append(data_lma + data.size)
+    if not ends:
+        return None
+    return max(ends)
+
+
 def check_ram_sections(sections):
     """Any alloc section mapped into RAM must join the RAM accounting."""
     stray = [f"{name} at 0x{section.vma:08x}"
@@ -301,14 +322,19 @@ def check_startup_symbols(symbols, sections, data_lma):
     return failures
 
 
-def check_vector_table(elf, sections, table):
-    """The vector table must map at address 0: 48 frozen handler entries."""
+def check_vector_table(elf, sections, table, lma):
+    """The vector table must map and load at address 0: 48 frozen entries."""
     section = sections.get(".isr_vector")
     if section is None:
         return ["missing .isr_vector section"]
     if section.vma != 0:
         return [f".isr_vector VMA is 0x{section.vma:08x}; the vector table "
                 "must map at address 0 or the image cannot boot"]
+    if lma is None:
+        return ["objdump found no .isr_vector load address"]
+    if lma != 0:
+        return [f".isr_vector LMA is 0x{lma:08x}; the vector table must load "
+                "at address 0 or the boot vector reads the wrong data"]
     offset, size = section.offset, section.size
     if size != 4 * 48:
         return [f".isr_vector is {size} bytes, expected 192 "
@@ -364,10 +390,13 @@ def self_check(elf, nm, objdump, sections, table):
     """The reviewer's repro: a consistent-looking shift must be rejected."""
     failures = []
     data_lma = load_address(objdump, elf, ".data")
+    vector_lma = load_address(objdump, elf, ".isr_vector")
     moved = dict(sections)
     moved[".isr_vector"] = moved[".isr_vector"]._replace(vma=0x17D1C)
-    if not check_vector_table(elf, moved, table):
+    if not check_vector_table(elf, moved, table, vector_lma):
         failures.append("a .isr_vector mapped at 0x17d1c was accepted")
+    if not check_vector_table(elf, sections, table, 0x17D1C):
+        failures.append("a .isr_vector loaded at 0x17d1c was accepted")
     symbols = startup_symbols(nm, elf)
     shifted = dict(symbols)
     shifted["_sidata"] += 4
@@ -406,7 +435,8 @@ def main() -> int:
         return 1
 
     sections = elf_sections(args.elf)
-    vector_failures = check_vector_table(args.elf, sections, table)
+    vector_lma = load_address(objdump, args.elf, ".isr_vector")
+    vector_failures = check_vector_table(args.elf, sections, table, vector_lma)
     if vector_failures:
         print("vector table: " + "; ".join(vector_failures))
         return 1
@@ -431,7 +461,11 @@ def main() -> int:
 
     vector, text, data, bss, exidx = section_totals(sections)
     ram = bss + data + STACK_BYTES
-    rom = vector + text + data + exidx
+    sections_rom = vector + text + data + exidx
+    rom = rom_load_span(sections, data_lma)
+    if rom is None:
+        print("objdump found no ROM load addresses")
+        return 1
     if ram > RAM_BYTES:
         print(f"RAM overflow: {ram} > {RAM_BYTES}")
         return 1
@@ -442,8 +476,9 @@ def main() -> int:
     print(f"wired symbols ok ({len(REQUIRED_SYMBOLS)} services, "
           f"{len(IRQ_HANDLERS)} IRQ handlers)")
     print(f"ram={ram} bytes (bss={bss} data={data} stack={STACK_BYTES}) "
-          f"rom={rom} bytes (vector={vector} text={text} data={data} "
-          f"exidx={exidx})")
+          f"rom={rom} bytes (load span; section sizes {sections_rom}, "
+          f"alignment pad {rom - sections_rom}: vector={vector} text={text} "
+          f"data={data} exidx={exidx})")
 
     if args.self_check:
         probes = self_check(args.elf, nm, objdump, sections, table)
