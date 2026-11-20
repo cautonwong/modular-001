@@ -133,10 +133,18 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 
 ## 4.1 形式化检查
 
-`tools/check_formal.sh` 跑三组检查。本地缺工具时跳过，GitHub workflow 安装后
-用 `--strict` 运行。Lean 装在 `~/.elan/bin` 时脚本自己把它加进 PATH；TLA+ 的 jar
-从 `TLA2TOOLS`、`formal/tla/tla2tools.jar` 或 `/tmp/tla2tools.jar` 依次查找，
-不提交 jar。
+`tools/check_formal.sh` 跑四组检查。本地缺工具时跳过，GitHub workflow 安装后
+用 `--strict` 运行。Frama-C 从 `FRAMA_C` 或 PATH 查找；Lean 装在 `~/.elan/bin`
+时脚本自己把它加进 PATH；TLA+ 的 jar 从 `TLA2TOOLS`、
+`formal/tla/tla2tools.jar` 或 `/tmp/tla2tools.jar` 依次查找，不提交 jar。
+
+| 工具 | 方法 | 当前覆盖 |
+| --- | --- | --- |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store |
+| Frama-C Eva | 抽象解释，无外部 prover，小输入空间用状态分裂加循环展开枚举 | 两个 store 的请求范围、内存安全、窗口状态和设备错误路径 |
+| Frama-C WP | 演绎验证，需要 why3 和外部 prover | 当前不可作门禁：bundle 没有 why3 和外部 prover，只剩内置 Qed 能证平凡目标，store 契约无法验证 |
+| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET |
+| Lean | 交互式定理证明（算术模型） | FIFO、脉冲、profile ring、mbase |
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
   0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝。
@@ -158,6 +166,16 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   4 字节扇区，后端和请求符号化。CBMC 证明越界或未对齐的读、写、擦除返回 -1
   且不改后端；窗口读（填窗和第二次命中）与直接读一致；写保留范围外字节，
   含跨扇区和重写扇区；擦除只把请求的扇区置 0xFF；写和擦除都使窗口失效。
+- `formal/frama-c/byte_store_eva.c`：8 字节后端，`Frama_C_interval_split` 让每个
+  offset/length 成为独立状态，`-eva-slevel 512 -eva-min-loop-unroll 8` 保持状态
+  和循环索引精确。Eva 证明越界读写返回 -1 且不动目标或后端，in-range 读只写
+  length 字节且返回存储字节，in-range 写只改请求范围。字节内容取固定模式：
+  值域无法证明两个非单值抽象值相等，符号内容的证明由 CBMC harness 承担。
+- `formal/frama-c/sector_store_eva.c`：8 字节 NOR、2 个 4 字节扇区，窗口开启，
+  设备回调和确定性故障注入。Eva 证明 0 alarm、100% 语句、所有逻辑性质成立，
+  覆盖越界和未对齐拒绝、窗口填窗与命中、跨扇区读改写、擦除循环以及所有设备
+  错误返回；擦除后的窗口失效用断言检查，写后的窗口失效由 CBMC harness 证明
+  （memcmp 的结果对值域不透明）。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
@@ -190,7 +208,9 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   `ceil(log2 n) + 1` 次（`markProbe_bound`）；64 slot 的实例是 7 次。`recordIndex_injective`
   复用 `add_mod_injective`，证明 `(read_ptr + i) % span` 在 `i < span` 上单射。
 
-边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
+边界：CBMC 只证明 harness 声明的输入长度和展开深度；Eva 只覆盖 harness 枚举的
+offset/length 和具体字节内容，且 `-eva-min-loop-unroll` 的界与 harness 的固定
+容量绑定；TLA+ 是协议模型，不是 C
 实现，且 `EnergyPulse` 用 3 bit 的抽象 lane（小于一个字节），C 的 byte-end
 flush 不参与；granularity ≤ 容量时两边的 flush 规则都是 pending ≥
 granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖“设备报错后引擎
@@ -199,10 +219,16 @@ granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖�
 快照，`ConcurrentSpec` 的 TLC 反例是 header 与已发行行数不等的真实行为，修实现
 时需要同一快照或 pass 间校验；`profile_slot.c` 的 payload 内容取固定模式，
 越界只由长度和 capacity 决定，符号化 108 字节 payload 会让 CRC 公式不可解。
-`byte_store.c` 和 `sector_store.c` 的 proof 用 8 字节后端；sector harness 固定
-2 个 4 字节扇区，因为 `nd_sector_store_init` 不检查扇区大小非零且为 2 的幂、
-capacity 为整扇区倍数、扇区缓冲不小于扇区，这三项是 harness 和调用方绑定的
-前置条件。
+`byte_store.c` 和 `sector_store.c` 的 CBMC proof 用 8 字节后端；sector harness
+固定 2 个 4 字节扇区，因为 `nd_sector_store_init` 不检查扇区大小非零且为 2 的
+幂、capacity 为整扇区倍数、扇区缓冲不小于扇区，这三项是 harness 和调用方绑定
+的前置条件。Eva 的两个 harness 用同一几何，并同样绑定这三项；byte harness 的
+字节内容取固定模式，sector harness 只在具体字节上断言窗口值，符号内容仍由
+CBMC 证明。官方 Frama-C bundle 不含 why3，也没有系统 prover，所以 WP 只剩内置
+Qed 能证平凡目标，store 契约无法验证，暂不进 CI；能量累加的 WP 证明留到
+why3/prover 就位后。负例证据在
+`formal/frama-c/negative/`：放宽 byte 写保护、删除擦除的窗口失效各留一份
+Frama-C 输出，`tools/check_formal.sh` 对两者都返回失败。
 `MbaseSearch` 是搜索协议模型，`test_mbase_search_counts` 在
 `nd_storage_read` 边界计数；两者都不穿过 `GET_5_Frozen`/`GET_3_Event` 的
 legacy 编码路径，那条路径没有干净接缝。

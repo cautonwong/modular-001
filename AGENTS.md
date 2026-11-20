@@ -54,10 +54,11 @@
 - IDIS 两个 target 的 Python 验收用例和 `tests/acceptance/runner.py`。
 
 形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码、定长跳过和能量脉冲
-header 解析的边界，`formal/tla` 检查 block transfer 状态机和脉冲 journal 的崩溃
-协议，`formal/lean` 证明 FIFO 容量和脉冲 lane 的整数算术。本地缺工具时
-`tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Java/TLA+
-和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
+header 解析的边界，`formal/frama-c` 用 Eva 抽象解释证明两个 store 的请求范围和
+窗口状态（WP 需 why3/prover，暂不可用），`formal/tla` 检查 block transfer 状态
+机和脉冲 journal 的崩溃协议，`formal/lean` 证明 FIFO 容量和脉冲 lane 的整数算术。
+本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Frama-C、
+Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
 
 每个产品 target 必须有一个 `tests/acceptance` 验收入口。入口里的 case 数按矩阵，
 不限制为一条。共享用例用 `CASES` 指向同一份目录，不复制。缺入口或 `CASES`
@@ -105,8 +106,9 @@ header 解析的边界，`formal/tla` 检查 block transfer 状态机和脉冲 j
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
   host runner）、两个 target 的验收套件（条数见验收矩阵和 runner 输出）、
   EEPROM 损坏采样。
-- [x] 形式化检查。`tools/check_formal.sh`：CBMC（A-XDR）、TLA+（block
-  transfer）、Lean（FIFO 容量）。GitHub workflow 安装工具后按 `--strict` 跑。
+- [x] 形式化检查。`tools/check_formal.sh`：CBMC（A-XDR）、Frama-C/Eva（两个
+  store）、TLA+（block transfer）、Lean（FIFO 容量）。GitHub workflow 安装工具后
+  按 `--strict` 跑。
 - [ ] 并发与性能预算的自动阈值。当前只有 ROM/RAM 断言和验收，没有调度时序预算。
 - [ ] IAR 实编译和 HIL。环境不具备。
 
