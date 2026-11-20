@@ -24,6 +24,27 @@
 #define BLOB_BYTES ((uint32_t)sizeof(nd_energy_set_t))
 #define RECORD_BYTES ND_PULSE_SNAPSHOT_RECORD_BYTES(BLOB_BYTES)
 
+/* Goldens are the layout documented in docs/design/energy-pulse-store.md
+ * section 4.3: little-endian header, blob, CRC-32 (reflected), slot stride
+ * rounded up to 4 bytes. Generation 1 writes slot 1. */
+#define GOLDEN_BLOB_BYTES 8u
+#define GOLDEN_RECORD_BYTES ND_PULSE_SNAPSHOT_RECORD_BYTES(GOLDEN_BLOB_BYTES)
+static const uint8_t GOLDEN_BLOB[GOLDEN_BLOB_BYTES] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+};
+static const uint8_t GOLDEN_SNAPSHOT_GEN1[24] = {
+    0x53, 0x50, 0x44, 0x4E, 0x01, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x6C, 0x44, 0x53, 0x6D,
+};
+static const uint8_t GOLDEN_SNAPSHOT_GEN2[24] = {
+    0x53, 0x50, 0x44, 0x4E, 0x01, 0x00, 0x08, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x9C, 0x96, 0xCD, 0x1A,
+};
+static const uint8_t GOLDEN_SNAPSHOT_V0_GEN2[24] = {
+    0x53, 0x50, 0x44, 0x4E, 0x00, 0x00, 0x08, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0D, 0x07, 0xA5, 0xB4,
+};
+
 static uint8_t snapshot_memory[SNAPSHOT_MEMORY];
 static uint8_t journal_memory[JOURNAL_MEMORY];
 static nd_block_ram_t snapshot_block;
@@ -402,6 +423,73 @@ static void test_the_two_bindings_differ_by_the_window(void)
                                  - pulse_total(&snapshot_set));
 }
 
+static void test_snapshot_record_matches_the_documented_golden(void)
+{
+    nd_pulse_snapshot_config_t config = {
+        .block = nd_block_ram_port(&snapshot_block),
+        .offset = 0,
+        .blob_bytes = GOLDEN_BLOB_BYTES,
+    };
+    nd_pulse_snapshot_storage_t storage;
+
+    TEST_ASSERT_EQUAL_INT(0, nd_pulse_snapshot_init(&storage, &config));
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_OK,
+        nd_pulse_store_commit(nd_pulse_snapshot_port(&storage), GOLDEN_BLOB,
+                              sizeof(GOLDEN_BLOB)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_SNAPSHOT_GEN1,
+                                  snapshot_memory + GOLDEN_RECORD_BYTES,
+                                  sizeof(GOLDEN_SNAPSHOT_GEN1));
+    for (uint32_t index = 0; index < GOLDEN_RECORD_BYTES; index++) {
+        TEST_ASSERT_EQUAL_HEX8(0xFF, snapshot_memory[index]);
+    }
+}
+
+static void test_literal_snapshot_golden_loads(void)
+{
+    nd_pulse_snapshot_config_t config = {
+        .block = nd_block_ram_port(&snapshot_block),
+        .offset = 0,
+        .blob_bytes = GOLDEN_BLOB_BYTES,
+    };
+    nd_pulse_snapshot_storage_t storage;
+    uint8_t out[GOLDEN_BLOB_BYTES];
+    size_t length = 0;
+
+    memcpy(snapshot_memory, GOLDEN_SNAPSHOT_GEN2, sizeof(GOLDEN_SNAPSHOT_GEN2));
+    TEST_ASSERT_EQUAL_INT(0, nd_pulse_snapshot_init(&storage, &config));
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_OK,
+        nd_pulse_store_base(nd_pulse_snapshot_port(&storage), out, sizeof(out),
+                            &length));
+    TEST_ASSERT_EQUAL_UINT(sizeof(GOLDEN_BLOB), length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_BLOB, out, sizeof(GOLDEN_BLOB));
+}
+
+static void test_old_snapshot_version_falls_back_to_the_previous_commit(void)
+{
+    nd_pulse_snapshot_config_t config = {
+        .block = nd_block_ram_port(&snapshot_block),
+        .offset = 0,
+        .blob_bytes = GOLDEN_BLOB_BYTES,
+    };
+    nd_pulse_snapshot_storage_t storage;
+    uint8_t out[GOLDEN_BLOB_BYTES];
+    size_t length = 0;
+
+    memcpy(snapshot_memory, GOLDEN_SNAPSHOT_GEN1,
+           sizeof(GOLDEN_SNAPSHOT_GEN1));
+    memcpy(snapshot_memory + GOLDEN_RECORD_BYTES, GOLDEN_SNAPSHOT_V0_GEN2,
+           sizeof(GOLDEN_SNAPSHOT_V0_GEN2));
+    TEST_ASSERT_EQUAL_INT(0, nd_pulse_snapshot_init(&storage, &config));
+    TEST_ASSERT_EQUAL_INT(
+        ND_PULSE_OK,
+        nd_pulse_store_base(nd_pulse_snapshot_port(&storage), out, sizeof(out),
+                            &length));
+    TEST_ASSERT_EQUAL_UINT(sizeof(GOLDEN_BLOB), length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(GOLDEN_BLOB, out, sizeof(GOLDEN_BLOB));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -414,5 +502,8 @@ int main(void)
     RUN_TEST(test_snapshot_loses_the_199_pulse_window);
     RUN_TEST(test_journal_recovers_the_same_run);
     RUN_TEST(test_the_two_bindings_differ_by_the_window);
+    RUN_TEST(test_snapshot_record_matches_the_documented_golden);
+    RUN_TEST(test_literal_snapshot_golden_loads);
+    RUN_TEST(test_old_snapshot_version_falls_back_to_the_previous_commit);
     return UNITY_END();
 }
