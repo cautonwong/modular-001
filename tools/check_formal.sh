@@ -62,6 +62,30 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: memory-backed byte store =="
+if need cbmc; then
+    # An 8-byte store; --unwind 9 is the first bound whose memcpy and
+    # memcmp unwinding assertions hold.
+    cbmc "$ROOT/formal/cbmc/byte_store.c" "$ROOT/domain/common/store.c" \
+        -I "$ROOT" \
+        --nondet-static --unwind 9 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+echo "== cbmc: sector store window and read-modify-write =="
+if need cbmc; then
+    # Two 4-byte sectors in an 8-byte device; --unwind 9 covers the 8-byte
+    # memcpy, the read-modify-write chunk loops and the erase loop.
+    cbmc "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domain/common/store.c" \
+        -I "$ROOT" \
+        --nondet-static --unwind 9 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 # TLA2TOOLS names the jar; CI downloads it to the runner temp. A local run
 # may also leave it in formal/tla/ or /tmp (the jar is never committed).
 TLA_JAR=""
