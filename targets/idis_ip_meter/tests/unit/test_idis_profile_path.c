@@ -946,8 +946,11 @@ static void test_profile_action_index_snapshot_holds_row(void)
  * cannot observe that window; what the hook does lock is that the row reads
  * use the frozen snapshot. A full ring wraps on the injected appends, so the
  * first row's slot moves after it is emitted and the second row's slot moves
- * before read_at validates it. */
-static void test_profile_action_range_rejection_leaves_partial_writer(void)
+ * before read_at validates it. Method 4 reads one slot and the hook fires
+ * after that read, so the same injection cannot reject its already-buffered
+ * row; both methods reject through the same write_row_at read_at check,
+ * covered here through method 3. */
+static void test_profile_action_range_rejection_retries_cleanly(void)
 {
     static uint8_t memory[4096];
     nd_byte_store_t store;
@@ -1019,9 +1022,8 @@ static void test_profile_action_range_rejection_leaves_partial_writer(void)
                                                ND_IC_PROFILE_GENERIC,
                                                &ND_OBIS_BILLING_PROFILE, 3,
                                                &in, &out));
-    TEST_ASSERT_EQUAL_size_t(22, out.len);
-    TEST_ASSERT_EQUAL_UINT8(ND_AXDR_ARRAY, buffer[0]);
-    TEST_ASSERT_EQUAL_UINT8(2, buffer[1]);
+    /* The port contract leaves the writer contents undefined on an error, so
+     * the retry below is the observable recovery, not the partial bytes. */
     TEST_ASSERT_EQUAL_UINT(2, counted.reads);
 
     /* On a non-OK result the caller discards and re-inits the writer. */
@@ -1383,7 +1385,7 @@ int main(void)
     RUN_TEST(test_profile_get_rejects_append_that_wraps_snapshot);
     RUN_TEST(test_profile_action_range_snapshot_holds_rows);
     RUN_TEST(test_profile_action_index_snapshot_holds_row);
-    RUN_TEST(test_profile_action_range_rejection_leaves_partial_writer);
+    RUN_TEST(test_profile_action_range_rejection_retries_cleanly);
     RUN_TEST(test_profile_action_empty_range_checks_writer);
     RUN_TEST(test_profile_compresses_repeated_values);
     RUN_TEST(test_profile_compresses_status);
