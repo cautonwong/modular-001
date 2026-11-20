@@ -323,7 +323,7 @@ def main() -> int:
             continue
         elf = firmware_elf(build, target.name)
         matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                                                str(elf)])
+                                                "--self-check", str(elf)])
         if target.name in TRANSPORT_TARGETS:
             check_transport_symbols(matrix, f"{target.name}:poll-symbols", elf,
                                     irq=False)
@@ -336,7 +336,7 @@ def main() -> int:
                 irq_elf = firmware_elf(irq_build, target.name)
                 matrix.check(f"{target.name}:firmware-irq",
                              [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                              str(irq_elf)])
+                              "--self-check", str(irq_elf)])
                 check_transport_symbols(matrix, f"{target.name}:irq-symbols",
                                         irq_elf, irq=True)
                 print_rom(f"{target.name}:irq-rom", irq_elf)
