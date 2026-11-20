@@ -261,6 +261,9 @@ int nd_idis_profiles_release_legacy(nd_idis_profiles_t *profiles)
             hold_every_store(profiles);
             return -1;
         }
+        /* Each ring erase can take the datasheet maximum, so the 22-ring
+         * loop feeds like the boot scan instead of relying on on_second. */
+        marker_feed(&profiles->watchdog);
     }
     if (release_marker_clear(profiles) != 0) {
         hold_every_store(profiles);
