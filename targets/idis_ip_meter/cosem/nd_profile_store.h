@@ -9,7 +9,7 @@
 
 /* init returns this when the region holds a valid pre-v4 image. The store is
  * then held: appends are refused so the old image is never overwritten. The
- * caller runs the bench migration or nd_profile_store_reset explicitly. */
+ * caller runs nd_idis_profiles_release_legacy or nd_profile_store_reset. */
 #define ND_PROFILE_STORE_LEGACY_IMAGE (-2)
 #define ND_PROFILE_STORE_LEGACY_NONE 0xFFFFFFFFu
 
@@ -51,9 +51,8 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
                           uint8_t *record, size_t capacity, size_t *length);
 /* Resets this ring and clears this store's hold. Releasing one store while
  * another still holds lets this ring's next sector erase destroy an
- * overlapping pre-v4 image; object-model callers use
- * nd_idis_profiles_reset, and only the table init reset policy discards all
- * holds. */
+ * overlapping pre-v4 image; object-model callers use nd_idis_profiles_reset,
+ * and only nd_idis_profiles_release_legacy discards all holds. */
 int nd_profile_store_reset(nd_profile_store_t *profile);
 /* Fail closed: refuse appends so a retained pre-v4 image cannot be
  * overwritten. Cleared only by a successful reset. */

@@ -31,6 +31,7 @@ REQUIRED_SYMBOLS = [
     "nd_idis_monitor_on_second",
     "nd_idis_limiter_on_second",
     "nd_idis_profiles_on_second",
+    "nd_idis_profiles_release_legacy",
     "nd_idis_profile_table_init",
     "nd_idis_script_execute",
     "nd_idis_script_load",

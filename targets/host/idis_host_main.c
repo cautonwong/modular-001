@@ -335,12 +335,13 @@ static int parse_obis(const char *text, nd_obis_t *ln)
 
 static void usage(const char *name)
 {
-    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save] [--start-time YYYY-MM-DDTHH:MM:SS]\n", name);
+    printf("usage: %s [--backup-files DIR] [--seconds N] [--audit] [--no-final-save] [--start-time YYYY-MM-DDTHH:MM:SS] [--release-legacy N]\n", name);
     printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
     printf("  --seconds N         run N one-second ticks (default 60)\n");
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
     printf("  --no-final-save     leave without the end-of-run state save (power-loss test)\n");
     printf("  --start-time TIME   start the simulated clock at TIME\n");
+    printf("  --release-legacy N  ACTION class 7 method 1 on the standard event log with confirmation N (factory SAP 102)\n");
 }
 
 static const char *obis_text(const nd_obis_t *ln, char *buffer,
@@ -563,6 +564,8 @@ int main(int argc, char **argv)
     int final_save = 1;
     nd_dlms_datetime_t start_time = {0};
     int have_start_time = 0;
+    int have_release_legacy = 0;
+    uint32_t release_legacy = 0;
     for (int index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--backup-files") == 0 && index + 1 < argc) {
             backup_dir = argv[++index];
@@ -572,6 +575,16 @@ int main(int argc, char **argv)
             audit = 1;
         } else if (strcmp(argv[index], "--no-final-save") == 0) {
             final_save = 0;
+        } else if (strcmp(argv[index], "--release-legacy") == 0
+                   && index + 1 < argc) {
+            char *end = NULL;
+            unsigned long value = strtoul(argv[++index], &end, 0);
+            if (end == argv[index] || *end != '\0' || value > UINT32_MAX) {
+                usage(argv[0]);
+                return 2;
+            }
+            release_legacy = (uint32_t)value;
+            have_release_legacy = 1;
         } else if (strcmp(argv[index], "--start-time") == 0
                    && index + 1 < argc) {
             if (parse_start_time(argv[++index], &start_time) != 0) {
@@ -906,6 +919,22 @@ int main(int argc, char **argv)
     if (nd_idis_profiles_legacy_held(&objects.profiles)) {
         (void)nd_idis_event_raise(&objects.event, 12);
     }
+    if (have_release_legacy) {
+        uint8_t parameter[8];
+        nd_axdr_writer_t writer;
+        nd_axdr_writer_init(&writer, parameter, sizeof(parameter));
+        nd_axdr_put_tag(&writer, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(&writer, release_legacy);
+        nd_axdr_reader_t in;
+        nd_axdr_reader_init(&in, parameter, writer.len);
+        /* Drive the production entry with the management association gate on. */
+        objects.access_enforced = 1;
+        int result = nd_cosem_port_action(
+            &objects, ND_IDIS_MANAGEMENT_SAP, ND_IC_PROFILE_GENERIC,
+            &ND_OBIS_STANDARD_EVENT_LOG, 1, &in, NULL);
+        objects.access_enforced = 0;
+        printf("maintenance=%d\n", result);
+    }
     static const nd_obis_t demand_objects[ND_IDIS_DEMAND_MAX] = {
         {1, 0, 1, 4, 0, 255}, {1, 0, 2, 4, 0, 255},
         {1, 0, 3, 4, 0, 255}, {1, 0, 4, 4, 0, 255},
@@ -1222,7 +1251,7 @@ int main(int argc, char **argv)
 
     printf("profiles=%u registry=%u billing=%u lp1=%u lp2=%u pq=%u event_log=%u "
            "event=%u counter=%" PRIu32 " ec2=%" PRIu32
-           " alarm=0x%08" PRIX32 " scripts=%" PRIu32 "\n",
+           " alarm=0x%08" PRIX32 " scripts=%" PRIu32 " legacy_held=%d\n",
            objects.profiles.count,
            objects.association.association.base.count,
            nd_profile_store_entries(&objects.profiles.items[0].store),
@@ -1232,7 +1261,8 @@ int main(int argc, char **argv)
            nd_profile_store_entries(&objects.profiles.items[4].store),
            objects.event.latest_event_code, objects.event.counters[0],
            objects.event.counters[1], nd_alarm_bits(&objects.event.alarm, 0),
-           objects.scheduler.executed);
+           objects.scheduler.executed,
+           nd_idis_profiles_legacy_held(&objects.profiles));
     printf("max_demand=%u,%u,%u,%u rate2=%u\n",
            objects.max_demand[0].value, objects.max_demand[5].value,
            objects.max_demand[10].value, objects.max_demand[15].value,

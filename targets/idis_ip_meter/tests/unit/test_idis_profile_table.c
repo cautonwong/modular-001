@@ -471,6 +471,187 @@ static void test_reset_allowed_without_legacy_hold(void)
     TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
 }
 
+static void reset_parameter(uint32_t confirmation, uint8_t *buffer,
+                            size_t *length)
+{
+    nd_axdr_writer_t writer;
+    nd_axdr_writer_init(&writer, buffer, 8);
+    nd_axdr_put_tag(&writer, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+    nd_axdr_put_u32(&writer, confirmation);
+    *length = writer.len;
+}
+
+static void test_release_legacy_resumes_appends(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    build(configs, &clock);
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    nd_idis_profile_state_t *lp1 =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_LOAD_PROFILE_1);
+    TEST_ASSERT_NOT_NULL(lp1);
+    uint8_t record = 0x42;
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&lp1->store, &time, 0,
+                                                      &record, 1));
+
+    uint8_t parameter[8];
+    size_t length = 0;
+    nd_axdr_reader_t in;
+
+    /* The confirmation is factory-only: a public SAP cannot release it. */
+    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_ACCESS_DENIED,
+        nd_ic_profile_generic_action(&objects.profiles, 16,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    /* A wrong value is not a release and the method-1 reset stays refused. */
+    reset_parameter(0x12345678u, parameter, &length);
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_OPERATION_NOT_POSSIBLE,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&lp1->store, &time, 0,
+                                                     &record, 1));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&lp1->store));
+
+    /* The reset marks keep the release across a reboot: the empty v4 ring is
+     * no longer probed for a pre-v4 image. */
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(
+                                 &objects.profiles, configs,
+                                 ND_IDIS_PROFILE_TABLE_COUNT, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&lp1->store));
+}
+
+static void test_release_without_hold_keeps_profile_records(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    build(configs, &clock);
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    nd_idis_profile_state_t *billing =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
+    TEST_ASSERT_NOT_NULL(billing);
+    uint8_t record = 0x42;
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
+                                                     &record, 1));
+
+    uint8_t parameter[8];
+    size_t length = 0;
+    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
+}
+
+static void test_release_resets_every_profile_store(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    build(configs, &clock);
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    nd_idis_profile_state_t *billing =
+        nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
+    TEST_ASSERT_NOT_NULL(billing);
+    uint8_t record = 0x42;
+    nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
+                                                     &record, 1));
+
+    /* A legacy image elsewhere holds the table; the release also discards
+     * this non-legacy ring's records. */
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
+
+    uint8_t parameter[8];
+    size_t length = 0;
+    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
+}
+
+static void test_release_failure_reholds_every_store(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    build(configs, &clock);
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    ram.fail_erase = 1;
+
+    uint8_t parameter[8];
+    size_t length = 0;
+    reset_parameter(ND_IDIS_LEGACY_RELEASE_CONFIRMATION, parameter, &length);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_ERR_OPERATION_NOT_POSSIBLE,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    ram.fail_erase = 0;
+    nd_axdr_reader_init(&in, parameter, length);
+    TEST_ASSERT_EQUAL_INT(
+        ND_OK,
+        nd_ic_profile_generic_action(&objects.profiles, ND_IDIS_MANAGEMENT_SAP,
+                                     &ND_OBIS_STANDARD_EVENT_LOG, 1, &in,
+                                     NULL));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+}
+
 static void test_boot_refuses_zero_profiles(void)
 {
     nd_clock_port_t clock = {.read = fake_clock};
@@ -569,6 +750,10 @@ int main(void)
     RUN_TEST(test_reset_refused_while_legacy_image_is_held);
     RUN_TEST(test_reset_failure_is_reported);
     RUN_TEST(test_reset_allowed_without_legacy_hold);
+    RUN_TEST(test_release_legacy_resumes_appends);
+    RUN_TEST(test_release_without_hold_keeps_profile_records);
+    RUN_TEST(test_release_resets_every_profile_store);
+    RUN_TEST(test_release_failure_reholds_every_store);
     RUN_TEST(test_boot_refuses_zero_profiles);
     RUN_TEST(test_legacy_hold_is_observable);
     RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);

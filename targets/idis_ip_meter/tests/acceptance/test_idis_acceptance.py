@@ -300,6 +300,47 @@ def legacy_profile_hold(ctx):
 
 
 @case(
+    "idis.legacy-release",
+    "a factory-confirmed maintenance action releases the pre-v4 hold and profile appends resume",
+    ("idis", "profile", "boot", "persistence"),
+)
+def legacy_release(ctx):
+    # The exact runtime trigger: ACTION class 7 (profile generic), standard
+    # event log, method 1 (reset), A-XDR double-long-unsigned 0x52454C47
+    # ("RELG"), management client SAP 102. No reflash, no different build.
+    confirmation = "0x52454C47"
+    meta = legacy_profile_meta()
+    image = bytearray(b"\xFF" * FLASH_SIZE)
+    image[LEGACY_LP1_BASE:LEGACY_LP1_BASE + len(meta)] = meta
+    (ctx.case_dir / "flash.bin").write_bytes(image)
+
+    first = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert first.exit_code == 0, f"runner exited {first.exit_code}: {first.stderr[-200:]}"
+    require(first, "profiles", "22")
+    require(first, "event", "12")
+    require(first, "legacy_held", "1")
+    require(first, "billing", "0")
+    require(first, "event_log", "0")
+
+    second = ctx.run(seconds=6, start_time="2026-01-01T00:00:00",
+                     extra_args=("--release-legacy", confirmation))
+    assert second.exit_code == 0, f"runner exited {second.exit_code}: {second.stderr[-200:]}"
+    require(second, "maintenance", "0")
+    require(second, "legacy_held", "0")
+    require(second, "profiles", "22")
+    # The release resets every ring; the next event and the end-of-run billing
+    # capture must land as records instead of being refused.
+    assert int(require(second, "billing")) >= 1, "billing appends did not resume"
+    assert int(require(second, "event_log")) >= 1, "event log appends did not resume"
+
+    third = ctx.run(seconds=2, start_time="2026-01-01T00:00:00")
+    assert third.exit_code == 0, f"runner exited {third.exit_code}: {third.stderr[-200:]}"
+    require(third, "legacy_held", "0")
+    require(third, "event_log", require(second, "event_log"))
+    assert int(require(third, "billing")) >= int(require(second, "billing"))
+
+
+@case(
     "idis.boot-rejects-bad-energy-base",
     "a committed energy base for a different book size stops the boot instead of running a zero book",
     ("idis", "energy", "boot", "persistence"),

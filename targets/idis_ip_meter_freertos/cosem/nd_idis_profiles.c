@@ -81,6 +81,25 @@ int nd_idis_profiles_legacy_held(const nd_idis_profiles_t *profiles)
     return 0;
 }
 
+int nd_idis_profiles_release_legacy(nd_idis_profiles_t *profiles)
+{
+    if (profiles == NULL) {
+        return -1;
+    }
+    if (!nd_idis_profiles_legacy_held(profiles)) {
+        return 0;
+    }
+    for (uint8_t index = 0; index < profiles->count; index++) {
+        if (nd_profile_store_reset(&profiles->items[index].store) != 0) {
+            for (uint8_t hold = 0; hold < profiles->count; hold++) {
+                nd_profile_store_hold(&profiles->items[hold].store);
+            }
+            return -1;
+        }
+    }
+    return 0;
+}
+
 int nd_idis_profiles_reset(nd_idis_profiles_t *profiles,
                            nd_idis_profile_state_t *profile)
 {

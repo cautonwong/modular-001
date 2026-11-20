@@ -687,17 +687,27 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
                                  nd_axdr_reader_t *in, nd_axdr_writer_t *out)
 {
     nd_idis_profile_state_t *profile = nd_idis_profiles_find(ctx, ln);
-    (void)client_sap;
-    (void)in;
     (void)out;
     if (profile == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     switch (method_id) {
-    case 1:
+    case 1: {
+        uint32_t confirmation = 0;
+        if (in != NULL && nd_obis_eq(ln, &ND_OBIS_STANDARD_EVENT_LOG)
+            && read_unsigned_param(in, &confirmation) == 0
+            && confirmation == ND_IDIS_LEGACY_RELEASE_CONFIRMATION) {
+            if (client_sap != ND_IDIS_MANAGEMENT_SAP) {
+                return ND_ERR_ACCESS_DENIED;
+            }
+            return nd_idis_profiles_release_legacy(ctx) == 0
+                       ? ND_OK
+                       : ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
         return nd_idis_profiles_reset(ctx, profile) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
     case 3: { /* get_buffer_by_range(from, to) */
         uint32_t from = 0;
         uint32_t to = 0;
