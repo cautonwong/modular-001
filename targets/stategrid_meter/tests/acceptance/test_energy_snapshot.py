@@ -8,6 +8,9 @@ nothing after it.
 
 from __future__ import annotations
 
+import struct
+import zlib
+
 from cases import case
 
 import parameters
@@ -458,6 +461,48 @@ def clear_commit_failure_is_reported_on_645(ctx):
 
 
 @case(
+    "ACC-STO-015",
+    "a 645 forward-energy base set (DI A8FFFFF0) whose snapshot commit fails "
+    "answers error byte 01 instead of success, and the committed total "
+    "survives a restart",
+    ("storage", "energy", "base", "645", "fault"),
+)
+def energy_base_set_commit_failure_is_reported_on_645(ctx):
+    lines, cycle = _committed_energy_lines()
+    lines.append(f"at {cycle} uart 0 {_get(1, ENERGY_OAD).hex()}")
+    lines.append(f"at {cycle + 1} eeprom on")
+    base = (
+        protocol.data_id_bytes("A8FFFFF0")
+        + b"\x02\x00\x00\x00"
+        + b"\x00" * 4
+        + (45).to_bytes(4, "little")
+    )
+    lines.append(f"at {cycle + 2} uart 0 {_frame_645(0x14, base).hex()}")
+
+    run = ctx.run(cycles=cycle + 5, scenario="\n".join(lines) + "\n",
+                  seed_eeprom=_image())
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert _get_value(run) == 3000, _get_value(run)
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == 3, f"expected three 645 responses: {run.uart_tx.hex()}"
+    address, control, raw = protocol.parse_frame_645(frames[-1])
+    assert address == "ffffffffffff", address
+    assert control == 0xD4, hex(control)
+    assert bytes((byte - protocol.DATA_OFFSET) & 0xFF for byte in raw) == b"\x01"
+
+    restart = ctx.run(
+        cycles=4,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 2 uart 0 {_get(1, ENERGY_OAD).hex()}\n"
+        ),
+        seed_eeprom=run.eeprom,
+    )
+    assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
+    assert _get_value(restart) == 3000, "the failed base set must not persist"
+
+
+@case(
     "ACC-STO-014",
     "a 698 ACTION 0x4300 method 3 clear whose snapshot commit fails answers "
     "DAR 255 instead of success, and the committed total survives a restart",
@@ -496,3 +541,69 @@ def clear_commit_failure_is_reported_on_698(ctx):
     )
     assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
     assert _get_value(restart) == 3000, "the failed clear must not persist"
+
+
+@case(
+    "ACC-STO-016",
+    "a meter clear whose base restore keeps failing must not overwrite the "
+    "legacy energy record with the zero RAM book: the record bytes stay and a "
+    "restart that re-adopts the legacy mirror reads 700",
+    ("storage", "energy", "clear", "restore", "fault"),
+)
+def clear_while_restore_pending_keeps_the_legacy_record(ctx):
+    image = bytearray(_image())
+    record = _sealed_record(7)
+    image[
+        storage.ENERGY_RECORD_OFFSET:
+        storage.ENERGY_RECORD_OFFSET + len(record)
+    ] = record
+    _set_poweroff_flag(image, storage.ENERGY_POWEROFF_FLAG)
+    # A CRC-valid base whose legacy record checksums do not validate: the
+    # restore refuses the base and retries forever, while EEPROM writes work.
+    header = struct.pack(
+        "<IHHI",
+        storage.ENERGY_SNAPSHOT_MAGIC,
+        storage.ENERGY_SNAPSHOT_VERSION,
+        storage.ENERGY_RECORD_SIZE,
+        1,
+    )
+    blob = bytes(storage.ENERGY_RECORD_SIZE)
+    crc = zlib.crc32(header + blob) & 0xFFFFFFFF
+    slot = header + blob + struct.pack("<I", crc)
+    image[
+        storage.ENERGY_SNAPSHOT_OFFSET:
+        storage.ENERGY_SNAPSHOT_OFFSET + len(slot)
+    ] = slot
+
+    clear = _frame_645(0x1A, bytes((0x02, 0xFF, 0xFF, 0xFF)) + b"\x00" * 4)
+    run = ctx.run(
+        cycles=5,
+        scenario=f"at 2 uart 0 {clear.hex()}\n",
+        seed_eeprom=bytes(image),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    assert run.eeprom[
+        storage.ENERGY_RECORD_OFFSET:
+        storage.ENERGY_RECORD_OFFSET + len(record)
+    ] == record, (
+        "a failed clear must not replace the legacy record with the zero book"
+    )
+
+    # The recovery path: the damaged snapshot region is erased and the next
+    # boot adopts the legacy mirror.
+    recovered = bytearray(run.eeprom)
+    recovered[
+        storage.ENERGY_SNAPSHOT_OFFSET:storage.ENERGY_SNAPSHOT_REGION_END
+    ] = b"\xff" * (
+        storage.ENERGY_SNAPSHOT_REGION_END - storage.ENERGY_SNAPSHOT_OFFSET
+    )
+    restart = ctx.run(
+        cycles=4,
+        scenario=(
+            f"at 1 meter const {METER_CONST} cal 128\n"
+            f"at 2 uart 0 {_get(1, ENERGY_OAD).hex()}\n"
+        ),
+        seed_eeprom=bytes(recovered),
+    )
+    assert restart.exit_code == 0, f"restart exited {restart.exit_code}"
+    assert _get_value(restart) == 700, "the restart must restore the record"
