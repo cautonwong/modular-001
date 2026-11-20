@@ -1,9 +1,13 @@
 # Negative evidence: the Eva gate catches a relaxed byte store guard.
 # Mutation: infra/memory/byte_store.c store_write drops "offset > store->size".
 # Command: frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 -cpp-extra-args="-I ." formal/frama-c/byte_store_eva.c infra/memory/byte_store.c
-# Result: exit 0 (Frama-C does not fail on alarms), 0 memory alarms, 126/127
-# statements (99%), and memcpy valid_dest is unknown. The gate fails because it
-# requires 100% statements and no unknown or invalid logical property.
+# Frama-C: 33.0 (Arsenic)
+# Result: exit 0 (Frama-C does not exit on alarms), 126/127 statements (99%),
+# and memcpy valid_dest is invalid at infra/memory/byte_store.c:23, so the log
+# carries an [eva:alarm] line; Preconditions 9 valid 1 unknown. The validator
+# rejects the [eva:alarm] line, the statement totals and the property totals,
+# so the negative does not depend on the rejected_write assertion, which stays
+# valid because Eva does not return from the failing memcpy call.
 [kernel] Parsing formal/frama-c/byte_store_eva.c (with preprocessing)
 [kernel] Parsing infra/memory/byte_store.c (with preprocessing)
 [eva] Analyzing a complete application starting at main

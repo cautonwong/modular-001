@@ -1,10 +1,12 @@
 # Negative evidence: the Eva gate catches a deleted window invalidation.
 # Mutation: infra/memory/sector_store.c store_erase drops "store->window_valid = 0u;".
 # Command: frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 -cpp-extra-args="-I ." formal/frama-c/sector_store_eva.c infra/memory/sector_store.c
-# Result: exit 0, 0 memory alarms, but erase_window_fresh is invalid (the
-# stale window answers instead of the erased device). Assertions 0 valid
-# 0 unknown 1 invalid; coverage falls to 225/303 because propagation stops.
-# The gate fails on the logical property check.
+# Frama-C: 33.0 (Arsenic)
+# Result: exit 0, 0 alarms in the summary, but erase_window_fresh is invalid
+# (the stale window answers instead of the erased device), so the log carries
+# an [eva:alarm] line at the assertion; 231/314 statements (74%), Assertions
+# 0 valid 0 unknown 1 invalid 1 total. The validator rejects the [eva:alarm]
+# line, the invalid assertion and the pinned totals.
 [kernel] Parsing formal/frama-c/sector_store_eva.c (with preprocessing)
 [kernel] Parsing infra/memory/sector_store.c (with preprocessing)
 [eva] Analyzing a complete application starting at main
@@ -20,14 +22,14 @@
   fail_erase ∈ {0}
   fail_write ∈ {0}
 [eva] using specification for function Frama_C_make_unknown
-[eva:partition] formal/frama-c/sector_store_eva.c:157: 
+[eva:partition] formal/frama-c/sector_store_eva.c:162: 
   Trace partitioning superposing up to 100 states
 [eva:acsl:unsupported] FRAMAC_SHARE/libc/string.h:134: 
   cannot evaluate ACSL term, unsupported ACSL construct: logic function memcmp
 [eva] using specification for function memcmp
 [eva:acsl:unsupported] FRAMAC_SHARE/libc/string.h:63: 
   cannot evaluate ACSL term, unsupported ACSL construct: logic function memcmp
-[eva:alarm] formal/frama-c/sector_store_eva.c:120: Warning: 
+[eva:alarm] formal/frama-c/sector_store_eva.c:121: Warning: 
   assertion 'erase_window_fresh' got status invalid (stopping propagation).
 [eva] ====== VALUES COMPUTED ======
 [eva:final-states] Values at end of function device_erase:
@@ -126,26 +128,33 @@
            .port.read ∈ {{ &store_read }} or UNINITIALIZED
            .port.write ∈ {{ &store_write }} or UNINITIALIZED
            .port.erase ∈ {{ &store_erase }} or UNINITIALIZED
-           .ctx ∈ {0} or UNINITIALIZED
-           .read ∈ {{ &device_read }} or UNINITIALIZED
-           .erase ∈ {{ &device_erase }} or UNINITIALIZED
-           .write ∈ {{ &device_write }} or UNINITIALIZED
-           .capacity ∈ {8} or UNINITIALIZED
-           .sector_size ∈ {4} or UNINITIALIZED
-           {.sector; .window_base; .window_valid} ∈ {0} or UNINITIALIZED
-           .window_enabled ∈ {1} or UNINITIALIZED
-           .[bits 688 to 703] ∈ {0} or UNINITIALIZED
-  __constr_expr_0{.port; .ctx} ∈ {0} or UNINITIALIZED
-                 .read ∈ {{ NULL ; &device_read }} or UNINITIALIZED
-                 .erase ∈ {{ NULL ; &device_erase }} or UNINITIALIZED
-                 .write ∈ {{ NULL ; &device_write }} or UNINITIALIZED
-                 .capacity ∈ {8} or UNINITIALIZED
-                 .sector_size ∈ {4} or UNINITIALIZED
-                 .sector ∈
-                 {{ NULL ; &window_buf[0] ; &direct_buf[0] }} or UNINITIALIZED
-                 {.window_base; .window_valid} ∈ {0} or UNINITIALIZED
-                 .window_enabled ∈ {0; 1} or UNINITIALIZED
-                 .[bits 688 to 703] ∈ {0} or UNINITIALIZED
+           {.ctx; .read; .erase; .write; .capacity; .sector_size; .sector; .window_base; .window_valid; .window_enabled; .[bits 688 to 703]} ∈
+           {0} or UNINITIALIZED
+  bad_geometry.port.ctx ∈ {{ (void *)&bad_geometry }} or UNINITIALIZED
+              .port.read ∈ {{ &store_read }} or UNINITIALIZED
+              .port.write ∈ {{ &store_write }} or UNINITIALIZED
+              .port.erase ∈ {{ &store_erase }} or UNINITIALIZED
+              {.ctx; .read; .erase; .write; .capacity; .sector_size; .sector; .window_base; .window_valid; .window_enabled; .[bits 688 to 703]} ∈
+              {0} or UNINITIALIZED
+  geometry_ok ∈ {0; 1} or UNINITIALIZED
+  valid.port.ctx ∈
+       {{ (void *)&store ; (void *)&direct ; (void *)&null ;
+          (void *)&no_read ; (void *)&no_erase ; (void *)&no_write ;
+          (void *)&no_sector ; (void *)&bad_geometry }} or UNINITIALIZED
+       .port.read ∈ {{ &store_read }} or UNINITIALIZED
+       .port.write ∈ {{ &store_write }} or UNINITIALIZED
+       .port.erase ∈ {{ &store_erase }} or UNINITIALIZED
+       .ctx ∈ {0} or UNINITIALIZED
+       .read ∈ {{ NULL ; &device_read }} or UNINITIALIZED
+       .erase ∈ {{ NULL ; &device_erase }} or UNINITIALIZED
+       .write ∈ {{ NULL ; &device_write }} or UNINITIALIZED
+       .capacity ∈ {8} or UNINITIALIZED
+       .sector_size ∈ {0; 4} or UNINITIALIZED
+       .sector ∈
+       {{ NULL ; &window_buf[0] ; &direct_buf[0] }} or UNINITIALIZED
+       {.window_base; .window_valid} ∈ {0} or UNINITIALIZED
+       .window_enabled ∈ {0; 1} or UNINITIALIZED
+       .[bits 688 to 703] ∈ {0} or UNINITIALIZED
 [eva:final-states] Values at end of function nd_sector_store_port:
   
 [eva:final-states] Values at end of function store_erase:
@@ -153,7 +162,7 @@
   length ∈ [0..12]
   store ∈
        {{ &store ; &direct ; &null ; &no_read ; &no_erase ; &no_write ;
-          &no_sector }}
+          &no_sector ; &bad_geometry }}
   backing[0..7] ∈ [--..--]
   __retres ∈ {-1; 0}
 [eva:final-states] Values at end of function store_read:
@@ -204,7 +213,7 @@
           .[bits 688 to 703] ∈ {0}
   store ∈
        {{ &store ; &direct ; &null ; &no_read ; &no_erase ; &no_write ;
-          &no_sector }}
+          &no_sector ; &bad_geometry }}
   base ∈ {0; 4} or UNINITIALIZED
   last ∈ {0; 4} or UNINITIALIZED
   window_buf[0..3] ∈ [--..--]
@@ -251,7 +260,7 @@
   length ∈ [0..12]
   store ∈
        {{ &store ; &direct ; &null ; &no_read ; &no_erase ; &no_write ;
-          &no_sector }}
+          &no_sector ; &bad_geometry }}
   backing[0..7] ∈ [--..--]
   window_buf[0..3] ∈ [--..--]
   direct_buf[0..3] ∈ [--..--]
@@ -324,7 +333,7 @@
 [eva:summary] ====== ANALYSIS SUMMARY ======
   ----------------------------------------------------------------------------
   11 functions analyzed (out of 11): 100% coverage.
-  In these functions, 225 statements reached (out of 303): 74% coverage.
+  In these functions, 231 statements reached (out of 314): 74% coverage.
   ----------------------------------------------------------------------------
   No errors or warnings raised during the analysis.
   ----------------------------------------------------------------------------
