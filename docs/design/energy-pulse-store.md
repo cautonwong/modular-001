@@ -580,10 +580,14 @@ replay 计数、写入次数、重启后的恢复值。
 | `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
 | `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
 | `targets/idis_ip_meter/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
-| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..014：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂后显式恢复、EC2 迁移来源、结算日月度清零跨秒/重启、EC2 半记录撕裂、645/698 清零 commit 失败返回错误应答且重启值不变 | 产品可观察的丢失窗口、回退、迁移来源、清零路径和故障上报 |
+| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..016：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂后显式恢复、EC2 迁移来源、结算日月度清零跨秒/重启、EC2 半记录撕裂、645/698 清零与 645 底度设置 commit 失败返回错误应答且重启值不变、恢复 pending 时清零不覆盖旧电能记录 | 产品可观察的丢失窗口、回退、迁移来源、清零与底度设置路径、故障上报 |
 | `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
 | `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
 | `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
+
+`PowerOff_Save_data` 的 pending 分支在 `nd_get_offset` 读失败时跳过整块镜像写；
+继续写块会把零 RAM book 覆盖到 durable 镜像。firmware_sim 只注入 EEPROM 写故障，
+没有读故障缝隙，该分支不可验收，靠代码审查保持。
 
 验证证据（E1 收工）：
 

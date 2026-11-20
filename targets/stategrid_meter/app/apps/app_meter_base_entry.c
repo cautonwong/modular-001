@@ -52,6 +52,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
     uint32_t addr = 0;
     uint32_t res = 0, tmp_u32;
+    int mirror = 1;
     struct mbase_control_block_t* mbase_cb;
     void *pipeline = NULL;
     struct message_t *mesg = NULL;
@@ -89,8 +90,13 @@ int PowerOff_Save_data(stategrid_context_t *instance)
 
         get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent,
                              &ram);
-        nd_get_offset(instance, s_index, (uint8_t *)(uintptr_t)ram,
-                      (uint16_t)ec_size);
+        if (nd_get_offset(instance, s_index, (uint8_t *)(uintptr_t)ram,
+                          (uint16_t)ec_size) < 0)
+        {
+            /* The RAM energy prefix stays the unknown (zero) book, so the
+             * block write below would replace the durable mirror with it. */
+            mirror = 0;
+        }
     }
     else
     {
@@ -98,9 +104,12 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     }
 
     //获取对应的RAM地址
-    get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
-    res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
-    nd_set_block(instance, res, (uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;
+    if (mirror)
+    {
+        get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
+        res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
+        nd_set_block(instance, res, (uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;
+    }
 
     //保存 冻结停电时间
     if (nd_mbase_frz_replenish_end(mbase_cb) == 0x5A)
@@ -155,6 +164,12 @@ int Demand_Save_data(stategrid_context_t *instance)
                                nd_mbase_size_persistent_blank_space()) != 0)
     {
         ctx->storage_fault = 1;
+        return 0;
+    }
+    if (metering_energy_restore_pending(instance))
+    {
+        /* The RAM energy prefix is the unknown (zero) book; the block write
+         * below would replace the durable legacy record with it. */
         return 0;
     }
     get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent, &addr);
