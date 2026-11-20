@@ -358,12 +358,25 @@ typedef struct {
     /* 1-based erase call that fails; 0 = never. */
     unsigned fail_erase_at;
     unsigned erases;
+    /* Fail marker reads once the marker sector has been erased twice (the
+     * activate erase and the clear erase). */
+    int fail_marker_read_after_clear;
+    unsigned marker_erases;
+    /* Watchdog feed sequence: transactions between two feeds. */
+    unsigned feeds;
+    size_t since_feed;
+    size_t max_gap;
 } ram_store_t;
 
 static int ram_read(void *ctx, uint32_t offset, uint8_t *buffer,
                     size_t length)
 {
     ram_store_t *ram = ctx;
+    ram->since_feed++;
+    if (ram->fail_marker_read_after_clear && ram->marker_erases >= 2u
+        && offset >= ND_IDIS_RELEASE_MARKER_OFFSET) {
+        return -1;
+    }
     if (offset > ram->size || length > ram->size - offset) {
         return -1;
     }
@@ -375,6 +388,7 @@ static int ram_write(void *ctx, uint32_t offset, const uint8_t *buffer,
                      size_t length)
 {
     ram_store_t *ram = ctx;
+    ram->since_feed++;
     if (offset > ram->size || length > ram->size - offset) {
         return -1;
     }
@@ -386,6 +400,11 @@ static int ram_erase(void *ctx, uint32_t offset, size_t length)
 {
     ram_store_t *ram = ctx;
     ram->erases++;
+    ram->since_feed++;
+    if (offset == ND_IDIS_RELEASE_MARKER_OFFSET
+        && length == ND_IDIS_RELEASE_MARKER_BYTES) {
+        ram->marker_erases++;
+    }
     if (ram->fail_erase
         || (ram->fail_erase_at != 0u && ram->erases >= ram->fail_erase_at)
         || offset > ram->size || length > ram->size - offset) {
@@ -393,6 +412,16 @@ static int ram_erase(void *ctx, uint32_t offset, size_t length)
     }
     memset(ram->data + offset, 0xFF, length);
     return 0;
+}
+
+static void ram_feed(void *ctx)
+{
+    ram_store_t *ram = ctx;
+    ram->feeds++;
+    if (ram->since_feed > ram->max_gap) {
+        ram->max_gap = ram->since_feed;
+    }
+    ram->since_feed = 0;
 }
 
 /* Sector erase comes from this port, so the ring really moves a 4 KiB sector
@@ -610,6 +639,35 @@ static void test_release_resets_every_profile_store(void)
     TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
 }
 
+/* The release loop resets 22 rings, each with a sector erase and a mark
+ * write. on_second feeds once at entry, so each reset must feed too; a feed
+ * after every reset leaves at most two store transactions between feeds. */
+static void test_release_feeds_watchdog_between_rings(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    nd_profile_watchdog_t watchdog = {.ctx = &ram, .feed = ram_feed};
+    TEST_ASSERT_EQUAL_INT(
+        ND_IDIS_PROFILE_TABLE_COUNT,
+        nd_idis_profile_table_build(configs, ND_IDIS_PROFILE_TABLE_COUNT,
+                                    &ram.port, &clock, &watchdog));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(
+                                 &objects.profiles, configs,
+                                 ND_IDIS_PROFILE_TABLE_COUNT, 0, NULL));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    ram.feeds = 0;
+    ram.since_feed = 0;
+    ram.max_gap = 0;
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_idis_profiles_release_legacy(&objects.profiles));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(ND_IDIS_PROFILE_TABLE_COUNT, ram.feeds);
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(2, ram.max_gap);
+}
+
 static void test_release_failure_reholds_every_store(void)
 {
     nd_clock_port_t clock = {.read = fake_clock};
@@ -679,6 +737,90 @@ static void test_release_failure_at_last_ring_survives_reboot(void)
 static void test_release_failure_mid_ring_survives_reboot(void)
 {
     release_failure_stays_held_after_reboot(1u + ND_IDIS_PROFILE_TABLE_COUNT / 2u);
+}
+
+/* A marker sector whose 512 slots are all ACTIVE cannot accept the retry
+ * record, so activation fails closed and every store stays held. */
+static void test_marker_full_refuses_release(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    for (uint16_t slot = 0; slot < ND_IDIS_RELEASE_MARKER_BYTES / 8u; slot++) {
+        uint8_t *record = flash + ND_IDIS_RELEASE_MARKER_OFFSET + slot * 8u;
+        put_u32(&record[0], 0x52454C31u);
+        put_u32(&record[4], (uint32_t)~0x52454C31u);
+    }
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          nd_idis_profiles_release_legacy(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+}
+
+/* A record that is neither the ACTIVE pair nor blank is a torn write. It must
+ * not hold by itself; with a real legacy image the release erases it. */
+static void test_torn_marker_record_is_not_active(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    uint8_t *torn = flash + ND_IDIS_RELEASE_MARKER_OFFSET;
+    put_u32(&torn[0], 0x52454C31u);
+    put_u32(&torn[4], 0x52454C31u); /* not the complement */
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_idis_profiles_release_legacy(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
+    for (uint16_t index = 0; index < ND_IDIS_RELEASE_MARKER_BYTES; index++) {
+        TEST_ASSERT_EQUAL_UINT8(
+            0xFF, flash[ND_IDIS_RELEASE_MARKER_OFFSET + index]);
+    }
+}
+
+/* The clear erase has already run when its proving scan fails. The release
+ * reports failure and re-holds, though every ring is reset and the marker is
+ * blank; a retry (as after a watchdog reboot) finishes idempotently. */
+static void test_failed_clear_scan_reports_after_release_complete(void)
+{
+    nd_clock_port_t clock = {.read = fake_clock};
+    ram_store_t ram;
+    ram_store_init(&ram, flash, sizeof(flash));
+    put_legacy_meta(flash + 4096u);
+    TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
+                          nd_idis_profile_table_init(
+                              &objects.profiles, &ram.port, &clock, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+
+    ram.fail_marker_read_after_clear = 1;
+    TEST_ASSERT_EQUAL_INT(-1,
+                          nd_idis_profiles_release_legacy(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
+    TEST_ASSERT_EQUAL_UINT(2, ram.marker_erases);
+    for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
+        TEST_ASSERT_EQUAL_UINT16(
+            0, nd_profile_store_entries(&objects.profiles.items[index].store));
+    }
+    for (uint16_t index = 0; index < ND_IDIS_RELEASE_MARKER_BYTES; index++) {
+        TEST_ASSERT_EQUAL_UINT8(
+            0xFF, flash[ND_IDIS_RELEASE_MARKER_OFFSET + index]);
+    }
+
+    ram.fail_marker_read_after_clear = 0;
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_idis_profiles_release_legacy(&objects.profiles));
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
 }
 
 static void test_release_refused_for_remote_management(void)
@@ -831,9 +973,13 @@ int main(void)
     RUN_TEST(test_release_legacy_resumes_appends);
     RUN_TEST(test_release_without_hold_keeps_profile_records);
     RUN_TEST(test_release_resets_every_profile_store);
+    RUN_TEST(test_release_feeds_watchdog_between_rings);
     RUN_TEST(test_release_failure_reholds_every_store);
     RUN_TEST(test_release_failure_at_last_ring_survives_reboot);
     RUN_TEST(test_release_failure_mid_ring_survives_reboot);
+    RUN_TEST(test_marker_full_refuses_release);
+    RUN_TEST(test_torn_marker_record_is_not_active);
+    RUN_TEST(test_failed_clear_scan_reports_after_release_complete);
     RUN_TEST(test_release_refused_for_remote_management);
     RUN_TEST(test_profile_method1_cannot_release);
     RUN_TEST(test_boot_refuses_zero_profiles);
