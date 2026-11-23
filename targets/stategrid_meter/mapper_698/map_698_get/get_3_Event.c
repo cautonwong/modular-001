@@ -12,21 +12,17 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 
-//extern uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode);
-
 int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf,void *ctx)
 {
     struct context_698_t* pctx = (struct context_698_t*)ctx;
 
     uint8_t* p = buf;
-    //uint16_t OI = get_OAD_OI(oad);
     uint8_t index = (uint8_t)(oad);
     uint8_t tempbuf[250] = {0};
     uint8_t* tmp = tempbuf;
     uint8_t i, count, unit_size;
-    //int ret;
 
-    if (dl698_report_list_read(pctx->channel, tempbuf, 241) != 0)
+    if (dl698_report_list_read(instance, pctx->channel, tempbuf, 241) != 0)
     {
         return -DAR_OTHERS_ERROR;
     }

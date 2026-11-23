@@ -117,19 +117,22 @@ static int fr_infrared_auth_check(void * instance, void * pipeline, uint8_t cmd,
     return -DAR_RW_REJECT;
 }
 
-#if 1   //----698安全模式字-----------------------------开始
+#if 1
 
 #if 1
 
-static int __explicit_security_mode(void *, void *, uint16_t oi, uint16_t* mode, uint8_t* tmp_buf)
+static int __explicit_security_mode(void * instance, void * pipeline, uint16_t oi, uint16_t* mode, uint8_t* tmp_buf)
 {
     uint8_t* tmp, i, count, maxnum;
     uint16_t oi2;
 
+    (void)pipeline;
+
     *mode = 0xffff;
     tmp = tmp_buf;
 
-    if (dl698_parameter_read(DL698_PARAM_SECURITY_MODE_EXDATA, tmp,
+    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+                             DL698_PARAM_SECURITY_MODE_EXDATA, tmp,
                              SecurityMode_EXData_LEN) != 0)
     {
         return -1;
@@ -170,7 +173,8 @@ static uint16_t __security_mode_word_get(void * instance, void * pipeline, uint3
 
     (void)pipeline;
 
-    if (dl698_parameter_read(DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0)
+    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+                             DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0)
     {
         return 0xffff;
     }
@@ -296,7 +300,7 @@ int security_mode_word_check(void * instance, void * pipeline, uint8_t cmd, uint
 
 }
 #endif
-#endif    //----698安全模式字-----------------------------结束
+#endif
 
 
 

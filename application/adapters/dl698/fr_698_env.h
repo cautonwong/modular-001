@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "application/adapters/dl698/parameter_port.h"
 #include "application/ports/platform.h"
 #include "application/ports/record_storage.h"
 #include "application/ports/resource_access.h"
@@ -64,6 +65,7 @@ struct connect_request_t *nd_fr698_cfg_connect(void *instance);
 const nd_platform_port_t *nd_fr698_platform(void *instance);
 const nd_record_storage_port_t *nd_fr698_record_storage(void *instance);
 const nd_resource_port_t *nd_fr698_resource_access(void *instance);
+const nd_dl698_parameter_port_t *nd_fr698_parameter_port(void *instance);
 
 void *nd_fr698_pipeline_ctx(const void *pipeline);
 uint32_t nd_fr698_pipeline_id(const void *pipeline);

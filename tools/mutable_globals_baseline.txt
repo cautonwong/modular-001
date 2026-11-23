@@ -1,5 +1,4 @@
 # path name line
-application/adapters/dl698/parameter_port.c bound 3
 components/core/bus/nd_bus.c subscriptions 11
 components/core/bus/nd_bus.c subscription_count 12
 components/core/types/utils.c seed 344
@@ -160,7 +159,6 @@ targets/stategrid_meter/app/display.c Buffer 298
 targets/stategrid_meter/app/display.c instance 325
 targets/stategrid_meter/app/display.c pipeline 326
 targets/stategrid_meter/app/display_control_adapter.c battery_state 12
-targets/stategrid_meter/app/dl698_parameter_adapter.c port 83
 targets/stategrid_meter/app/driver_entry.c fifo_buf 21
 targets/stategrid_meter/app/driver_entry.c irq_fifo 22
 targets/stategrid_meter/app/driver_entry.c meter_cover_cnt 23
