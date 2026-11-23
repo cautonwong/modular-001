@@ -467,8 +467,8 @@ int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 int GET_record_sel_1(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
 int GET_record_sel_2(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
 int GET_record_sel_9(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
-uint8_t nd_fr698_report_pending(void);
-void nd_fr698_report_clear(void);
+uint8_t nd_fr698_report_pending(void *instance);
+void nd_fr698_report_clear(void *instance);
 int fr_gatekeeper_698_client(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 #pragma pack(pop)

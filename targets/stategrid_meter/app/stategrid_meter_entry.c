@@ -495,8 +495,7 @@ static void lowpower_tick(stategrid_context_t *instance)
  * busy delay so the last byte leaves the shift register. */
 static void report_poll(stategrid_context_t *instance)
 {
-    (void)instance;
-    if (nd_fr698_report_pending())
+    if (nd_fr698_report_pending(instance))
     {
         uint32_t tick_report = 0x4FFFF;
         uint16_t dly = 0;
@@ -514,7 +513,7 @@ static void report_poll(stategrid_context_t *instance)
             }
             tick_report--;
         }
-        nd_fr698_report_clear();
+        nd_fr698_report_clear(instance);
     }
 }
 

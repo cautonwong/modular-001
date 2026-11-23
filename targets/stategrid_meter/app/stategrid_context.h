@@ -22,6 +22,11 @@
 struct mbase_control_block_t;
 struct nd_demand_adapter;
 
+struct nd_fr698_report_state {
+    uint8_t rtc_cnt;
+    uint16_t report_flag;
+};
+
 /* The stategrid_meter composition context: the resource lists, the protocol
  * channel state and the persistent cache pointers used by the product. */
 typedef struct stategrid_context_t
@@ -68,6 +73,7 @@ typedef struct stategrid_context_t
     nd_backlight_port_t backlight;
     nd_relay_status_port_t relay_status;
     nd_metering_input_port_t metering_input;
+    struct nd_fr698_report_state fr698_report;
 } stategrid_context_t;
 
 static inline const nd_platform_port_t *stategrid_platform_port(

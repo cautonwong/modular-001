@@ -31,6 +31,20 @@ uint32_t *nd_fr698_ac_power_off_sec_cnt(void *instance)
     return ctx != NULL ? &ctx->ac_power_off_sec_cnt : 0;
 }
 
+uint8_t *nd_fr698_rtc_cnt(void *instance)
+{
+    stategrid_context_t *ctx = instance != NULL ? ((stategrid_context_t *)instance) : 0;
+
+    return ctx != NULL ? &ctx->fr698_report.rtc_cnt : 0;
+}
+
+uint16_t *nd_fr698_report_flag(void *instance)
+{
+    stategrid_context_t *ctx = instance != NULL ? ((stategrid_context_t *)instance) : 0;
+
+    return ctx != NULL ? &ctx->fr698_report.report_flag : 0;
+}
+
 uint32_t nd_fr698_ms(void *instance)
 {
     return instance != NULL ? ((stategrid_context_t *)instance)->ms : 0;
