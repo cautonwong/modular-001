@@ -309,15 +309,13 @@ def main() -> int:
     if args.check_all:
         failed = False
         for product_file in product_paths():
-            components, errors = closure(product_file, index)
-            _, source_errors = product_sources(product_file, index)
-            errors.extend(source_errors)
+            groups, errors = product_sources(product_file, index)
             if errors:
                 failed = True
                 for error in errors:
                     print(error)
             else:
-                print(f"{product_file.parent.name}: {len(components)} components")
+                print(f"{product_file.parent.name}: {len(groups)} components")
         return 1 if failed else 0
 
     if args.cmake:

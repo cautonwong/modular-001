@@ -8,16 +8,17 @@ the products whose selected component paths live under it. A firmware target
 with no product fails, as does a non_firmware entry for a target-backed
 product. Every product that is neither is rejected.
 
-Firmware products: every .c under a selected component's paths, after the
-manifest exclude and tests/ rules, must be an input to that product's link.
-The reverse also holds: a source a selected component delivers must be in the
-product's resolved source list, and every repository link input must sit under
-a component path; vendor trees and paths outside the repository are build
-inputs no manifest describes. The stategrid evidence is the set of translation
-units compiled and passed to the GNU ld command by
-tools/check-firmware-link.py, read back from the manifest it writes after a
-successful link. This is link input, not symbol survival: -Wl,--gc-sections
-may discard every section of an input source.
+Firmware products: a selected component's resolved sources must be inputs to
+that product's link. A component without a sources: entry resolves to every .c
+under its paths, after the manifest exclude and tests/ rules. The reverse also
+holds: a source a selected component delivers must be in the product's
+resolved source list, and every repository link input must sit under a
+component path; vendor trees and paths outside the repository are build inputs
+no manifest describes. The stategrid evidence is the set of translation units
+compiled and passed to the GNU ld command by tools/check-firmware-link.py,
+read back from the manifest it writes after a successful link. This is link
+input, not symbol survival: -Wl,--gc-sections may discard every section of an
+input source.
 The two IDIS products use the executable link statement in the generated
 build.ninja. A component with no .c is header-only.
 
