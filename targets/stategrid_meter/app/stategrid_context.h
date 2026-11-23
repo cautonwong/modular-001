@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "application/ports/platform.h"
+#include "application/ports/record_storage.h"
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/list.h"
 #include "infra/drivers/storage/block/block_ops.h"
@@ -56,12 +57,19 @@ typedef struct stategrid_context_t
     struct fifo_t *records;
     void *plc_698_ctx;
     nd_platform_port_t platform;
+    nd_record_storage_port_t record_storage;
 } stategrid_context_t;
 
 static inline const nd_platform_port_t *stategrid_platform_port(
     const stategrid_context_t *ctx)
 {
     return ctx != NULL ? &ctx->platform : NULL;
+}
+
+static inline const nd_record_storage_port_t *stategrid_record_storage_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? &ctx->record_storage : NULL;
 }
 
 void stategrid_context_init(stategrid_context_t *ctx);

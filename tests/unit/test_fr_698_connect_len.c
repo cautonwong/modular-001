@@ -6,6 +6,7 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_internal.h"
 #include "application/adapters/dl698/meter_base_view.h"
+#include "application/ports/record_storage.h"
 
 struct fake_instance_t {
     uint8_t unused;
@@ -27,6 +28,12 @@ static uint32_t term_auth_timeout;
 void *nd_fr698_pipeline_ctx(const void *pipeline)
 {
     return ((const struct fake_pipeline_t *)pipeline)->ctx;
+}
+
+const nd_record_storage_port_t *nd_fr698_record_storage(void *unused)
+{
+    (void)unused;
+    return NULL;
 }
 
 uint32_t (*nd_mb_connect_timeout_ptr(void *unused))[2]

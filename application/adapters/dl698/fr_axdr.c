@@ -779,13 +779,10 @@ int single_len, orig_len;
         for(k=1; k < (rcsd_src[0] + 1); k++)
         {
             if (true == check_capture_exist(rcsd_req[i], rcsd_src[k]))
-            //if (rcsd_req[i] == rcsd_src[k])  // 
             {
-                //特殊rcsd长度处理
-                single_len = nd_record_storage_change_format(tmpbuf, p_src, rcsd_req[i], 0, ND_RECORD_GET_STORE_LEN);
+                single_len = nd_record_storage_change_format(nd_fr698_record_storage(instance), tmpbuf, p_src, rcsd_req[i], 0, ND_RECORD_GET_STORE_LEN);
                 if (single_len < 0)
                 {
-                    //正常处理
                     single_len = nd_size(instance, tmpbuf,rcsd_req[i]);
                 }
 
@@ -810,7 +807,7 @@ int single_len, orig_len;
                     }
                     else
                     {
-                        orig_len = nd_record_storage_change_format(tmpbuf, p_src, rcsd_req[i], rcsd_src[k], ND_RECORD_READ);
+                        orig_len = nd_record_storage_change_format(nd_fr698_record_storage(instance), tmpbuf, p_src, rcsd_req[i], rcsd_src[k], ND_RECORD_READ);
                         if (orig_len >= 0)
                         {
                             if (mode)
@@ -841,7 +838,7 @@ int single_len, orig_len;
             }
             else
             {
-                single_len = nd_record_storage_change_format(tmpbuf, p_src, rcsd_src[k], 0, ND_RECORD_GET_STORE_LEN);
+                single_len = nd_record_storage_change_format(nd_fr698_record_storage(instance), tmpbuf, p_src, rcsd_src[k], 0, ND_RECORD_GET_STORE_LEN);
                 if (single_len < 0)
                 {
                     single_len = nd_size(instance, tmpbuf,rcsd_src[k]);
@@ -1232,10 +1229,9 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
         return record_response_null(buf);
     }
     
-    //方案号 
     rcsd_schem = rcsd_req_schem_pro(oad, rcsd_req);
     oad_schem = oad | (rcsd_schem<<13);
-    ret = nd_record_storage_save_index(oad_schem, &record_save_index);
+    ret = nd_record_storage_save_index(nd_fr698_record_storage(instance), oad_schem, &record_save_index);
     if(ret < 0)
     {
         return -DAR_OBJECT_NOT_EXIST;
