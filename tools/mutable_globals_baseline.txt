@@ -1,6 +1,5 @@
 # path name line
 application/adapters/dl698/fr_698_connect.c cfg_connect 87
-application/adapters/dl698/fr_698_get.c cnt 273
 application/adapters/dl698/fr_report.c rtc_cnt 26
 application/adapters/dl698/fr_report.c report_flag 773
 application/adapters/dl698/parameter_port.c bound 3
