@@ -80,10 +80,7 @@ static int write_parameter(void *ctx, dl698_parameter_t parameter,
 
 void dl698_parameter_bind(stategrid_context_t *instance)
 {
-    static nd_dl698_parameter_port_t port;
-
-    port.ctx = &instance->resource;
-    port.read = read_parameter;
-    port.write = write_parameter;
-    dl698_bind_parameters(&port);
+    instance->parameter.ctx = &instance->resource;
+    instance->parameter.read = read_parameter;
+    instance->parameter.write = write_parameter;
 }

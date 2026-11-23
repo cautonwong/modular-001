@@ -96,14 +96,14 @@ void report_2015state_judge(void * instance)
 
 
 
-//获取跟随上报使能开关
-static uint8_t follow_report_enable_get(void *)
+static uint8_t follow_report_enable_get(void * instance)
 {
     int ret;
     uint8_t buf[5] = {0};
 
-    ret = dl698_parameter_read(DL698_PARAM_REPORT_FOLLOW_EN, buf, 1);
-    if ((ret == 0) && (1 == buf[0]))//是否打开跟随上报
+    ret = dl698_parameter_read(nd_fr698_parameter_port(instance),
+                               DL698_PARAM_REPORT_FOLLOW_EN, buf, 1);
+    if ((ret == 0) && (1 == buf[0]))
     {
         return 1;
     }
@@ -224,7 +224,7 @@ static dl698_parameter_t report_3320_key(uint16_t channel)
     }
 }
 
-int dl698_report_list_read(uint16_t channel, uint8_t* buffer, uint16_t length)
+int dl698_report_list_read(void * instance, uint16_t channel, uint8_t* buffer, uint16_t length)
 {
     dl698_parameter_t key = report_3320_key(channel);
 
@@ -232,10 +232,11 @@ int dl698_report_list_read(uint16_t channel, uint8_t* buffer, uint16_t length)
     {
         return -1;
     }
-    return dl698_parameter_read(key, buffer, length);
+    return dl698_parameter_read(nd_fr698_parameter_port(instance), key, buffer,
+                                length);
 }
 
-int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t length)
+int dl698_report_list_write(void * instance, uint16_t channel, const uint8_t* buffer, uint16_t length)
 {
     dl698_parameter_t key = report_3320_key(channel);
 
@@ -243,28 +244,28 @@ int dl698_report_list_write(uint16_t channel, const uint8_t* buffer, uint16_t le
     {
         return -1;
     }
-    return dl698_parameter_write(key, buffer, length);
+    return dl698_parameter_write(nd_fr698_parameter_port(instance), key,
+                                 buffer, length);
 }
 
-// 上报通道使能检查
-uint8_t report_channel_check(void *, uint16_t channel)
+uint8_t report_channel_check(void * instance, uint16_t channel)
 {
     uint8_t buf[13] = {0};
 
-    if (dl698_parameter_read(DL698_PARAM_REPORT_CHANNEL, buf, sizeof(buf)) < 0)
+    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+                             DL698_PARAM_REPORT_CHANNEL, buf, sizeof(buf)) < 0)
     {
         return false;
     }
 
     return nd_report_channel_enabled(channel, buf, sizeof(buf));
 }
-//获取3320中最新的 跟随上报 oad
 uint32_t follow_report_3320List_Latest_oad_get(void * instance, uint8_t chn)
 {
     nd_report_list_t list;
     uint8_t buf[241], i, rptmode;
 
-    if (dl698_report_list_read((uint16_t)chn, buf, sizeof(buf)) != 0)
+    if (dl698_report_list_read(instance, (uint16_t)chn, buf, sizeof(buf)) != 0)
     {
         return 0;
     }
@@ -346,7 +347,7 @@ void report_3320list_2015state_clear(void * instance)
         nd_mb_report_2015_state(instance)[i] = 0;
 
         buf[0] = 0;
-        dl698_report_list_write((uint16_t)i, buf, 1);
+        dl698_report_list_write(instance, (uint16_t)i, buf, 1);
     }
     //跟随上报状态字 存e2p
     nd_mb_save_report_2015_state(instance);
@@ -490,9 +491,7 @@ static void active_report_normal_CMD_set(void * instance, uint8_t chn, uint8_t s
 
 
 
-//更新 3320列表，
 //add_or_del: 0 删除  1新增,          0xFF: 传入属性6，自动删除属性6/7/8/9 [针对分项事件清零]
-//chn通道
 static uint8_t report_3320list_update(void * instance, uint8_t chn, uint8_t add_or_del, uint32_t oad)
 {
     nd_report_list_t list;
@@ -501,7 +500,7 @@ static uint8_t report_3320list_update(void * instance, uint8_t chn, uint8_t add_
     uint32_t masked_oad = oad & 0xffff1fff;
     uint8_t rptmode;
 
-    if (dl698_report_list_read((uint16_t)chn, buf, sizeof(buf)) != 0)
+    if (dl698_report_list_read(instance, (uint16_t)chn, buf, sizeof(buf)) != 0)
     {
         return false;
     }
@@ -510,7 +509,7 @@ static uint8_t report_3320list_update(void * instance, uint8_t chn, uint8_t add_
         return false;
     }
 
-    if (add_or_del == 0xFF) //针对分项事件清零 删除属性6/7/8/9
+    if (add_or_del == 0xFF)
     {
         variants = 4;
     }
@@ -543,7 +542,7 @@ static uint8_t report_3320list_update(void * instance, uint8_t chn, uint8_t add_
     {
         return false;
     }
-    return dl698_report_list_write((uint16_t)chn, buf, sizeof(buf)) == 0;
+    return dl698_report_list_write(instance, (uint16_t)chn, buf, sizeof(buf)) == 0;
 }
 
 
@@ -589,15 +588,14 @@ void report_3320list_add(void * instance,uint32_t oad)
 
 }
 
-//上报列表中只确认主动上报oad
-uint8_t active_report_3320list_confirmed(void * instance)//确认掉3320里面处于主动上报的OAD
+uint8_t active_report_3320list_confirmed(void * instance)
 {
     nd_report_list_t list;
     uint8_t *tmpbuf = nd_fr698_apdu_cache(instance);
     uint8_t i = 0, removed = 0;
     uint8_t rptmode;
 
-    if (dl698_report_list_read(FR_698_CHL_PLC, tmpbuf, 241) != 0)
+    if (dl698_report_list_read(instance, FR_698_CHL_PLC, tmpbuf, 241) != 0)
     {
         return false;
     }
@@ -629,7 +627,7 @@ uint8_t active_report_3320list_confirmed(void * instance)//确认掉3320里面�
     {
         return false;
     }
-    return dl698_report_list_write(FR_698_CHL_PLC, tmpbuf, 241) == 0;
+    return dl698_report_list_write(instance, FR_698_CHL_PLC, tmpbuf, 241) == 0;
 }
 
 
@@ -720,14 +718,16 @@ uint8_t report_2015state_update(void * instance, uint32_t mask)
     return true;
 }
 
-//主动上报 使能 检查
-uint8_t active_report_enable_check(void *, void *, nd_dl698_msg_t*)
+uint8_t active_report_enable_check(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
     int ret;
 #if 1
     uint8_t flag = 0;
 
-    ret = dl698_parameter_read(DL698_PARAM_REPORT_ACTIVE_EN, &flag, 1);
+    (void)pipeline;
+
+    ret = dl698_parameter_read(nd_fr698_parameter_port(instance),
+                               DL698_PARAM_REPORT_ACTIVE_EN, &flag, 1);
 
 
     if ((ret < 0) || (flag == 0))
@@ -739,7 +739,6 @@ uint8_t active_report_enable_check(void *, void *, nd_dl698_msg_t*)
     return true;
 }
 
-//3011事件的主动上报方式和标识  检查
 //eventtype: 0掉电发生，1掉电恢复
 //返回true 上报， false 不上报
 uint8_t active_report_check_3011(void * instance, void *, nd_dl698_msg_t*, uint8_t *buf, uint8_t eventtype)
@@ -747,11 +746,13 @@ uint8_t active_report_check_3011(void * instance, void *, nd_dl698_msg_t*, uint8
     uint8_t rptflag, rptmode;
     int has_start_record = 1;
 
-    if (eventtype == 1) //恢复
+    if (eventtype == 1)
     {
         nd_report_list_t list;
 
-        if (dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, buf, 241) != 0)
+        if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+                                 DL698_PARAM_REPORT_3320_LIST_PLC, buf,
+                                 241) != 0)
         {
             return false;
         }

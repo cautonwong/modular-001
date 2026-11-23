@@ -123,7 +123,6 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
     return (int)encoder.offset;
 }
 
-//获取模块通道 3320上报列表中主动上报 oad
 //函数返回值为主动上报oad个数，    传入buf空间需保证300字节 
 uint8_t active_report_3320list_get(void * instance, void *, nd_dl698_msg_t*, uint8_t* buf)
 {
@@ -132,7 +131,8 @@ uint8_t active_report_3320list_get(void * instance, void *, nd_dl698_msg_t*, uin
     uint8_t i, count = 0, rptmode;
     uint8_t *p = buf;
 
-    if (dl698_parameter_read(DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf,
+    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+                             DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf,
                              sizeof(tmp_buf)) != 0)
     {
         return 0;
@@ -167,7 +167,7 @@ uint32_t report_2015_get(void * instance, void *, nd_dl698_msg_t*, uint16_t chn,
 
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
 
-    if (rptmode != mode)//上报方式为跟随上报，才能跟随上报
+    if (rptmode != mode)
     {
         return 0;
     }
@@ -176,7 +176,6 @@ uint32_t report_2015_get(void * instance, void *, nd_dl698_msg_t*, uint16_t chn,
 
     return value;
 }
-// 常规的3320和2015 主动上报组帧(apdu)
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
 int active_report_normal_pro(void * instance, void * pipeline, nd_dl698_msg_t* mesg, uint8_t get_data, nd_report_retry_t* retry)
 {
