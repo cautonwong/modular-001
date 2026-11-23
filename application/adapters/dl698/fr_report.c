@@ -23,14 +23,18 @@
 void report_2015state_judge(void * instance)
 {
 
-    static uint8_t   rtc_cnt = 0;
+    uint8_t *rtc_cnt = nd_fr698_rtc_cnt(instance);
     const nd_platform_port_t *platform = nd_fr698_platform(instance);
+
+    if (rtc_cnt == NULL) {
+        return;
+    }
 
 
     if( nd_mb_voltage_battery(instance) < 300 ) //电池电压低
     {
 
-        if(rtc_cnt > 2)
+        if(*rtc_cnt > 2)
         {
             if (!(nd_mb_report_2015_cache(instance) & RPT_2015_RTC_BATTERY_LOW))
             {
@@ -41,12 +45,12 @@ void report_2015state_judge(void * instance)
         }
         else
         {
-            rtc_cnt++;
+            (*rtc_cnt)++;
         }
     }
     else if( nd_mb_voltage_battery(instance) > 305 ) //电池电压低
     {
-        rtc_cnt = 0;
+        *rtc_cnt = 0;
         nd_mb_report_2015_cache(instance) &=~RPT_2015_RTC_BATTERY_LOW;
     }
 
@@ -770,16 +774,20 @@ uint8_t active_report_check_3011(void * instance, void *, nd_dl698_msg_t*, uint8
 }
 
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
-static uint16_t report_flag = 0;
-
-uint8_t nd_fr698_report_pending(void)
+uint8_t nd_fr698_report_pending(void *instance)
 {
-    return report_flag == 0xa55a;
+    uint16_t *flag = nd_fr698_report_flag(instance);
+
+    return flag != NULL && *flag == 0xa55a;
 }
 
-void nd_fr698_report_clear(void)
+void nd_fr698_report_clear(void *instance)
 {
-    report_flag = 0;
+    uint16_t *flag = nd_fr698_report_flag(instance);
+
+    if (flag != NULL) {
+        *flag = 0;
+    }
 }
 
 static void report_retry_load(void * instance,
@@ -846,7 +854,13 @@ static int fr_active_report_pro(void * instance, void * pipeline, nd_dl698_msg_t
             if ((len > 0) && get_data)
             {
                 report_port_open(instance);
-                report_flag = 0xa55a;
+                {
+                    uint16_t *flag = nd_fr698_report_flag(instance);
+
+                    if (flag != NULL) {
+                        *flag = 0xa55a;
+                    }
+                }
             }
         }
     }
