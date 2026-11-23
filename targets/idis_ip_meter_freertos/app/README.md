@@ -64,6 +64,6 @@ registry blob covers. Both keep the compiled default factors in
 `board_ports.c`. Blank media, and a legacy slot overwritten by anything other
 than a registry blob, is indistinguishable from never-calibrated and uses the
 defaults with no event. That is the documented deployment risk of a meter
-whose calibration the registry destroyed before this firmware shipped. The
-legacy `nd_get_index()` resource lookup is still a stub, so factory
-calibration parameters beyond the three scale factors are not read.
+whose calibration the registry destroyed before this firmware shipped. Factory
+calibration parameters beyond the three scale factors are not read; the legacy
+`nd_get_index()` resource lookup has been removed.
