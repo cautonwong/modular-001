@@ -18,6 +18,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 
 uint32_t over_Imax;
@@ -1329,14 +1330,16 @@ void Electrical_measurement(void *instance, void *pipeline)
     
     /****************** 温度采样 ******************/
     temp = 0;
-    if (nd_metering_input_read(ND_METERING_INPUT_TEMPERATURE, &temp))
+    if (nd_metering_input_read(stategrid_metering_input_port(instance),
+                               ND_METERING_INPUT_TEMPERATURE, &temp))
     {
         nd_mb_temperature(instance) = temp/100;
     }
     
     /****************** 电池采样 ******************/
     temp = 0;
-    if (nd_metering_input_read(ND_METERING_INPUT_BATTERY, &temp))
+    if (nd_metering_input_read(stategrid_metering_input_port(instance),
+                               ND_METERING_INPUT_BATTERY, &temp))
     {
         nd_mb_voltage_battery(instance) = temp/100;
         if(temp < 26000)

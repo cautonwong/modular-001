@@ -299,8 +299,10 @@ uint8_t mcu_delay_us(volatile uint16_t count)
     return 0;
 }
 
-int nd_metering_input_read(nd_metering_input_t input, int32_t *value)
+int nd_metering_input_read(const nd_metering_input_port_t *port,
+                           nd_metering_input_t input, int32_t *value)
 {
+    (void)port;
     (void)input;
     (void)value;
     return -1;
