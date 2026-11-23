@@ -112,10 +112,10 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 第 2 节起的新端口用构造注入，没有绑定函数。仓库里还有三个旧端口用文件级
 `bound` 指针 + `*_bind()`，它们违反第 7 节清单，是 P0-2 可变全局的第一批：
 
-| 端口 | 全局 | 绑定函数 | 调用者 | 使用点 |
+| 端口 | 全局 | 绑定函数 | 调用者 | 使用点（不含 bind） |
 | --- | --- | --- | --- | --- |
-| `application/ports/platform.c` | `platform.c:bound` | `nd_platform_bind` | `targets/stategrid_meter/app/platform_adapter.c:52` | `fr_axdr.c`、`fr_report.c`、`gs_freeze.c`、`runstatus.c`，共 12 处 / 5 文件 |
-| `application/ports/record_storage.c` | `record_storage.c:bound` | `nd_record_storage_bind` | `record_storage_adapter.c:47` | `fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，共 11 处 / 4 文件 |
+| `application/ports/platform.c` | `platform.c:bound` | `nd_platform_bind` | `targets/stategrid_meter/app/platform_adapter.c:52` | `fr_axdr.c`、`fr_report.c`、`gs_freeze.c`、`runstatus.c`，共 11 处 / 4 文件 |
+| `application/ports/record_storage.c` | `record_storage.c:bound` | `nd_record_storage_bind` | `record_storage_adapter.c:47` | `fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，共 10 处 / 3 文件 |
 | `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `tools/app_resource_tool/resource_tool.c:1555`（host 工具，不在固件） | 同文件与单元测试，数量大 |
 
 只有 stategrid 固件 ELF 绑 platform 和 record_storage；IDIS 不绑这三个端口。
