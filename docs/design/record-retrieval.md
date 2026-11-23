@@ -16,7 +16,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 | entry-range GET，k 行 | 2k | k | 触达的扇区数 |
 
 - P-a：每条记录一次 128 B 整槽读，替代 20 B 头加 payload 的两次读。
-- P-c：count 趟读过的记录在 write 趟复用，value-range GET 从 3N 降到 2N。
+- P-c：write 趟匹配时读到的记录直接用于编码，value-range GET 从 3N 降到 2N。
 - P-b：`nd_sector_store` 的读透窗口，复用它已有的 4 KiB 扇区缓冲；一次对齐
   填充服务 32 条记录。
 
@@ -55,16 +55,22 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   `snapshot.next_sequence - snapshot.entries + index`。快照之后 append 若未
   覆盖快照窗口，响应与快照完全一致；若满了环并覆盖旧槽，sequence 不匹配，
   GET 返回 operation-not-possible，客户端重试即可。reset 在 head 写一条
-  reset mark 并推进 sequence：mark 落在快照读窗口之外时旧记录仍物理存在，
-  读到的仍是快照时刻的一致视图；mark 落在窗口内（快照后的 append 已把 head
-  推进到窗口）时，只有尚未读到的槽会让 `read_at` 看到非记录 kind 并令 GET
-  返回 operation-not-possible；已读过的槽不受影响，GET 按快照完成。窗口内的
-  槽被后续 append 复用同样由 sequence 拒绝。快照只占 RAM，不增加 store 读
+  reset mark 并推进 sequence；head 扇区对齐时先擦整个 head 扇区，擦除会让
+  该扇区落在快照读窗口内的槽变成空槽，`read_at` 同样按非记录 kind 拒绝。
+  mark 或空槽在快照读窗口之外时旧记录仍物理存在，读到的仍是快照时刻的
+  一致视图；在窗口内时，当前趟尚未读到的槽令 GET 返回
+  operation-not-possible，当前趟已发行的槽不会被重读，响应保持快照。
+  value-range 选择时两趟都会重读每个槽，所以 count 趟读过不保护 emit 趟，
+  只有 emit 趟已经越过的槽才不受影响。非对齐 head 的 mark 走 sector store 的
+  read-modify-erase-write：它重写整个扇区缓冲，其他槽字节不变；只有写窗口
+  内掉电会丢数据，顺序一致性模型不覆盖掉电路径。窗口内的槽被后续 append
+  复用同样由 sequence 拒绝。快照只占 RAM，不增加 store 读
   （P-a/P-c 的读计数不变）。TLA+ `formal/tla/ProfileGet.tla` 的 SnapshotSpec
-  证明 `CountEqualsEmitted`；Reset 在模型里写 head 槽（mark 不可读）并推进
-  sequence，mark 落在窗口外、窗口内未读槽和窗口内已读槽三种情况都在证明范围
-  内。旧的两趟并发 spec 保留为反例文档（header 1、append 一条匹配记录、
-  emit 2 行）。
+  证明 `CountEqualsEmitted`；Reset 在模型里写 head 槽（mark 不可读），head
+  对齐时擦除整个扇区，cfg 用每扇区 2 槽的实例让擦除覆盖 mark 之外的槽。
+  mark/擦除在窗口外、窗口内当前趟未读槽、当前趟已发行槽三种情况都在证明
+  范围内。旧的两趟并发 spec 保留为反例文档（header 1、append 一条匹配
+  记录、emit 2 行）。
   第二个 actor（save worker、查询 worker 或 block session）现在可以与
   **attribute-2 GET** 以及 class-7 methods 3/4（`get_buffer_by_range` /
   `get_buffer_by_index`）重叠而不产生不一致响应。methods 3/4 进入动作时
