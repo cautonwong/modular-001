@@ -18,8 +18,9 @@ justified。评审决定采用产品级源选择（Option A）清零。
 
 ## 变更
 
-- `tools/product_manifest.py`：`source_selection()` / `product_sources()`
-  解析 `sources:`。子单元 1 落地时三个产品都还没使用 `sources:`，`--cmake`
+- `tools/check_components.py` / `tools/product_manifest.py`：共享的
+  `parse_manifest()` 解析 `sources:` 嵌套映射，`product_sources()` 消费它。
+  子单元 1 落地时三个产品都还没使用 `sources:`，`--cmake`
   输出与基线逐字节一致（`cmp` 已核对）；两个 IDIS 产品随后各自收窄 7 个
   test-only 源。`--self-check` 每次调用都跑。
 - `tools/check_product_component_usage.py`：链接覆盖改读 resolver，加反查

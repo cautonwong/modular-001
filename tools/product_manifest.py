@@ -100,46 +100,6 @@ def component_sources(component) -> list[Path]:
     return paths
 
 
-def source_selection(product_file: Path) -> dict[str, list[str]]:
-    """Return {component: [repository-relative source]} from sources: entries.
-
-    Accepts `component: path`, `component: [path, ...]` and a nested `- path`
-    list under `component:`.
-    """
-    selection = {}
-    in_sources = False
-    pending = None
-    for raw in product_file.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].rstrip()
-        if not line.strip():
-            continue
-        if not line[0].isspace():
-            in_sources = line.partition(":")[0].strip() == "sources"
-            pending = None
-            continue
-        if not in_sources:
-            continue
-        item = line.strip()
-        if item.startswith("- "):
-            if pending is None:
-                raise SystemExit(
-                    f"{product_file}: sources list item without a component: "
-                    f"{item!r}")
-            selection[pending].append(item[2:].strip().strip("'\""))
-            continue
-        key, _, value = item.partition(":")
-        pending = key.strip()
-        selection[pending] = []
-        value = value.strip()
-        if value.startswith("[") and value.endswith("]"):
-            selection[pending].extend(
-                part.strip().strip("'\"")
-                for part in value[1:-1].split(",") if part.strip())
-        elif value:
-            selection[pending].append(value.strip("'\""))
-    return selection
-
-
 def product_sources(product_file: Path, index: dict):
     """Resolve a product into ([(component, [source])], errors).
 
@@ -149,7 +109,16 @@ def product_sources(product_file: Path, index: dict):
     """
     data = parse_manifest(product_file)
     selected = data.get("components", [])
-    selection = source_selection(product_file)
+    selection = data.get("sources", {})
+    if "sources" in data and not isinstance(selection, dict):
+        raise SystemExit(
+            f"{product_file}: sources must be a component: path mapping")
+    for name, value in selection.items():
+        if not isinstance(value, (str, list)):
+            raise SystemExit(
+                f"{product_file}: sources {name} must be a path or list")
+    selection = {name: [value] if isinstance(value, str) else value
+                 for name, value in selection.items()}
     components, errors = closure(product_file, index)
     groups = []
     for name in components:
@@ -223,7 +192,7 @@ def self_check() -> int:
             }
             product_file.write_text(
                 "name: demo\ncomponents: [demo.demo]\n", encoding="utf-8")
-            if source_selection(product_file):
+            if parse_manifest(product_file).get("sources"):
                 print("product manifest self-check failed: a product without "
                       "sources selected files")
                 return 1
@@ -255,6 +224,16 @@ def self_check() -> int:
                 print("product manifest self-check failed: a bracketed source "
                       f"list did not resolve: {flat} {errors}")
                 return 1
+            product_file.write_text(
+                "name: demo\ncomponents: [demo.demo]\n"
+                "sources:\n  demo.demo:\n    - demo/one.c\n    - demo/two.c\n",
+                encoding="utf-8")
+            groups, errors = product_sources(product_file, index)
+            flat = [source.name for _, sources in groups for source in sources]
+            if errors or flat != ["three.c", "one.c", "two.c"]:
+                print("product manifest self-check failed: a nested source "
+                      f"list did not resolve: {flat} {errors}")
+                return 1
 
             product_file.write_text(
                 "name: demo\ncomponents: [demo.demo]\n"
@@ -280,6 +259,41 @@ def self_check() -> int:
             if not any("declared twice" in error for error in errors):
                 print("product manifest self-check failed: a duplicate source "
                       f"was accepted: {errors}")
+                return 1
+            product_file.write_text(
+                "name: demo\ncomponents: [demo.demo]\n"
+                "sources:\n  - demo/one.c\n", encoding="utf-8")
+            try:
+                product_sources(product_file, index)
+            except SystemExit:
+                pass
+            else:
+                print("product manifest self-check failed: a bare sources "
+                      "list was accepted")
+                return 1
+            product_file.write_text(
+                "name: demo\ncomponents: [demo.demo]\n"
+                "sources:\n  demo.demo: demo/one.c\n  - demo/two.c\n",
+                encoding="utf-8")
+            try:
+                product_sources(product_file, index)
+            except SystemExit:
+                pass
+            else:
+                print("product manifest self-check failed: a list item "
+                      "outside a mapping entry was accepted")
+                return 1
+            product_file.write_text(
+                "name: demo\ncomponents: [demo.demo]\n"
+                "sources:\n  - demo/one.c\n  demo.demo: demo/two.c\n",
+                encoding="utf-8")
+            try:
+                product_sources(product_file, index)
+            except SystemExit:
+                pass
+            else:
+                print("product manifest self-check failed: a mixed list and "
+                      "mapping block was accepted")
                 return 1
         finally:
             ROOT = saved
