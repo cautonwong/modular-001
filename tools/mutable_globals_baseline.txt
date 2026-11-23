@@ -7,8 +7,6 @@ application/adapters/dl698/parameter_port.c bound 3
 components/core/bus/nd_bus.c subscriptions 11
 components/core/bus/nd_bus.c subscription_count 12
 components/core/types/utils.c seed 344
-domain/common/timer.c bound 4
-domain/display/backlight.c bound 4
 domain/load_control/relay_status.c bound 4
 domain/metering/metering_input.c bound 4
 infra/boot/App/Source/common.c rev_buf 36
@@ -161,12 +159,12 @@ targets/idis_ip_meter_freertos/board/spi_driver.c esam_tx_used 221
 targets/idis_ip_meter_freertos/board/uart_driver.c uart_dev 41
 targets/idis_ip_meter_freertos/board/uart_driver.c uart_tx_fifo 42
 targets/idis_ip_meter_freertos/board/uart_driver.c uart_rx_fifo 43
-targets/stategrid_meter/app/display.c sim_lcd 26
-targets/stategrid_meter/app/display.c Flag 293
-targets/stategrid_meter/app/display.c Lcdcon 296
-targets/stategrid_meter/app/display.c Buffer 297
-targets/stategrid_meter/app/display.c instance 324
-targets/stategrid_meter/app/display.c pipeline 325
+targets/stategrid_meter/app/display.c sim_lcd 27
+targets/stategrid_meter/app/display.c Flag 294
+targets/stategrid_meter/app/display.c Lcdcon 297
+targets/stategrid_meter/app/display.c Buffer 298
+targets/stategrid_meter/app/display.c instance 325
+targets/stategrid_meter/app/display.c pipeline 326
 targets/stategrid_meter/app/display_control_adapter.c battery_state 12
 targets/stategrid_meter/app/dl698_parameter_adapter.c port 83
 targets/stategrid_meter/app/driver_entry.c fifo_buf 21

@@ -9,12 +9,8 @@ static void board_backlight_set(void *ctx, int on)
     nd_board_backlight_set(on);
 }
 
-static const nd_backlight_port_t backlight_port = {
-    .ctx = NULL,
-    .set = board_backlight_set,
-};
-
-void stategrid_backlight_bind(void)
+void stategrid_backlight_bind(stategrid_context_t *instance)
 {
-    nd_backlight_bind(&backlight_port);
+    instance->backlight.ctx = NULL;
+    instance->backlight.set = board_backlight_set;
 }

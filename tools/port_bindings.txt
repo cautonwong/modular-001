@@ -5,6 +5,7 @@
 #   product <TAB> bind symbol <TAB> expected direct calls <TAB> allowed callers
 # A product with no row is still checked: objdump -t lists the ELF function
 # symbols, and any nd_*_bind outside tools/port_binding_exceptions.txt fails.
-# R4 removed the last edge (nd_resource_bind), so the table is empty; the four
-# known remaining domain binds live in the exceptions file with an expiry.
+# R4 removed the last edge (nd_resource_bind), so the table is empty; the two
+# known remaining domain binds (relay_status, metering_input) live in the
+# exceptions file with an expiry.
 # Checked on the stategrid ARM ELF and the host firmware_sim; IDIS binds none.

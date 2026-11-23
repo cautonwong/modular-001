@@ -10,6 +10,8 @@
 #include "application/ports/resource_access.h"
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/list.h"
+#include "domain/common/timer.h"
+#include "domain/display/backlight.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "infra/memory/arena.h"
 #include "infra/storage/pulse_snapshot.h"
@@ -60,6 +62,8 @@ typedef struct stategrid_context_t
     nd_platform_port_t platform;
     nd_record_storage_port_t record_storage;
     nd_resource_port_t resource;
+    nd_timer_port_t timer;
+    nd_backlight_port_t backlight;
 } stategrid_context_t;
 
 static inline const nd_platform_port_t *stategrid_platform_port(
@@ -78,6 +82,18 @@ static inline const nd_resource_port_t *stategrid_resource_port(
     const stategrid_context_t *ctx)
 {
     return ctx != NULL ? &ctx->resource : NULL;
+}
+
+static inline const nd_timer_port_t *stategrid_timer_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? &ctx->timer : NULL;
+}
+
+static inline const nd_backlight_port_t *stategrid_backlight_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? &ctx->backlight : NULL;
 }
 
 void stategrid_context_init(stategrid_context_t *ctx);

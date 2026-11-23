@@ -6,7 +6,6 @@ typedef struct nd_backlight_port {
     void (*set)(void *ctx, int on);
 } nd_backlight_port_t;
 
-void nd_backlight_bind(const nd_backlight_port_t *port);
-void nd_backlight_set(int on);
+void nd_backlight_set(const nd_backlight_port_t *port, int on);
 
 #endif
