@@ -1,8 +1,7 @@
 # product-link 源例外清零（2026-11-23）
 
 原审计（同日早些时候）报 14 条 source 例外：两个 IDIS 产品各 7 条，全部
-justified。评审决定采用产品级源选择（Option A）清零，而不是把例外保留在
-`tools/product_link_baseline.txt`。
+justified。评审决定采用产品级源选择（Option A）清零。
 
 ## 决定
 
@@ -20,8 +19,9 @@ justified。评审决定采用产品级源选择（Option A）清零，而不是
 ## 变更
 
 - `tools/product_manifest.py`：`source_selection()` / `product_sources()`
-  解析 `sources:`；没有产品使用 `sources:` 时 `--cmake` 输出逐字节不变
-  （两个 IDIS 产品和 stategrid 已核对）。`--self-check` 每次调用都跑。
+  解析 `sources:`。子单元 1 落地时三个产品都还没使用 `sources:`，`--cmake`
+  输出与基线逐字节一致（`cmp` 已核对）；两个 IDIS 产品随后各自收窄 7 个
+  test-only 源。`--self-check` 每次调用都跑。
 - `tools/check_product_component_usage.py`：链接覆盖改读 resolver，加反查
   规则和全局 accounting 规则。旧 premise 机制（`load_baseline` source 分支、
   `check_precondition`、`include_reaches`、`owns_path`、`dependency_closure`）

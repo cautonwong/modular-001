@@ -2,13 +2,12 @@
 """Resolve a product descriptor into the component dependency closure.
 
 The output is a deterministic source list for a product build. This keeps
-product.yaml as the selection input while the legacy IAR project remains the
-authoritative firmware build until the CMake firmware target lands.
+product.yaml as the selection input; the IDIS CMake firmware targets consume
+`--cmake`, and the legacy IAR project remains the other build path.
 
 A product can narrow a selected component with `sources:`: a mapping from
 component name to repository-relative .c files. A selected component without
-an entry contributes every source it owns, so existing products resolve
-exactly as before.
+an entry contributes every source it owns.
 """
 
 from __future__ import annotations
@@ -105,7 +104,7 @@ def source_selection(product_file: Path) -> dict[str, list[str]]:
     """Return {component: [repository-relative source]} from sources: entries.
 
     Accepts `component: path`, `component: [path, ...]` and a nested `- path`
-    list under `component:`, which keeps the manifest parser's plain shape.
+    list under `component:`.
     """
     selection = {}
     in_sources = False
@@ -146,7 +145,7 @@ def product_sources(product_file: Path, index: dict):
 
     Groups follow dependency order. A component under sources: contributes
     exactly the declared files; every other selected component contributes all
-    sources it owns, which is the pre-sources behaviour.
+    sources it owns.
     """
     data = parse_manifest(product_file)
     selected = data.get("components", [])

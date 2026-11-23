@@ -60,7 +60,7 @@ product-link 源例外 0（产品级 `sources:` 选择 + 全局 accounting 规�
    IDIS 45、infra/boot 40、host 9、其余 21。先从 `application/ports/*.c`
    的三个 `bound` 标志开始，改为组合根一次性绑定；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
-2. **ROM 账。** IRQ 余量 3,604 B，新固件功能先看 IRQ 列；数字以
+2. **ROM 账。** IRQ 余量 3,504 B，新固件功能先看 IRQ 列；数字以
    `tools/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。

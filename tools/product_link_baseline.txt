@@ -1,8 +1,7 @@
 # Product link baseline: non-firmware product reasons only.
 # A component source must be selected by some firmware product or compiled by
-# tests/CMakeLists.txt; the checker fails otherwise. Per-product source
-# exceptions are gone: product.yaml sources: decides what a selected component
-# contributes.
+# tests/CMakeLists.txt; the checker fails otherwise. product.yaml sources:
+# decides what a selected component contributes.
 # non_firmware <product> <reason>
 
 non_firmware comm_plc no firmware image: PLC communication module assembly; its sources resolve through the product manifest only

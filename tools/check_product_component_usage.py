@@ -308,7 +308,7 @@ def accounting_errors(scope, declared, index):
     """Require every source of a firmware-selected component to land.
 
     A component source that no firmware product selects must be compiled by
-    the host test list, so a source cannot drop out of every build silently.
+    the host test list.
     """
     errors = []
     for name in sorted(scope):
