@@ -115,12 +115,14 @@ static int fr_pack_645_check(void * instance, void * pipeline, nd_dl645_msg_t* m
 
 static unsigned char Password_Check(void * instance, unsigned char* Pass )
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+
     uint32_t s_index = 0;
     uint8_t Buf[4]={0,};
 
     s_index = nd_fr645_password_index(instance, *Pass);
 
-    nd_get_index(instance, s_index, (uint8_t*)&Buf[0], 4);
+    nd_get_index_port(port, s_index, (uint8_t*)&Buf[0], 4);
     return fr_645_password_matches(Pass, Buf);
 }
 const uint32_t CODE dl645_ir_readable_id[] =

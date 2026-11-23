@@ -567,8 +567,9 @@ int month_freeze_judge(void *instance, void *task, void *mesg)
     //待添加
 
     // 周期
+    //const nd_resource_port_t *port = nd_fr698_resource_access(instance);
     //index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
-    //nd_get_index(instance, index, &period[0], sizeof(period));
+    //nd_get_index_port(port, index, &period[0], sizeof(period));
 
     //if (1 == freeze_judge(instance, &period[0], 60 * 24, &record_time))
     {

@@ -2,6 +2,7 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "application/adapters/dl698/fr_698_env.h"
 
 #include "fr_645_report.h"
 #include "fr_698.h"
@@ -20,6 +21,8 @@ uint16_t relay_off_chk, relay_on_chk;
 
 void save_relay_state(stategrid_context_t *instance)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     struct mbase_control_block_t *mbase_cb = ((stategrid_context_t *)instance)->mbase;
     uint32_t s_addr = ((uint32_t)(RES_DEV_EEPROM << 24)
                        + ((uint32_t)mbase_block_persistent_eprom << 16)
@@ -27,7 +30,7 @@ void save_relay_state(stategrid_context_t *instance)
                        - nd_mbase_offset_persistent_section_start());
     uint32_t len = nd_mbase_offset_sta() - nd_mbase_offset_cmd()
                    + sizeof(nd_mbase_sta(mbase_cb));
-    nd_set_offset(instance, s_addr, (uint8_t *)&nd_mbase_cmd(mbase_cb), len);
+    nd_set_offset_port(port, s_addr, (uint8_t *)&nd_mbase_cmd(mbase_cb), len);
 }
 
 /* shortcut: one relay state per firmware. Move it into the target
