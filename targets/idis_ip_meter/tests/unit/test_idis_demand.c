@@ -398,6 +398,48 @@ static void test_demand_unknown_version_is_rejected(void)
                                                  nd_byte_store_port(&store), 0));
 }
 
+static void test_demand_dirty_tail_is_rejected(void)
+{
+    static uint8_t memory[512];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    write_legacy_record(memory, objects.demand);
+    memset(memory + DEMAND_VERSION_OFFSET, 0,
+           DEMAND_RECORD_BYTES - DEMAND_VERSION_OFFSET);
+    nd_idis_objects_t restored = {0};
+    TEST_ASSERT_EQUAL_INT(-1, nd_ic_demand_load(restored.demand,
+                                                 nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT32(0, restored.demand[0].current.current_value);
+
+    write_legacy_record(memory, objects.demand);
+    put_u32_le(memory + DEMAND_VERSION_OFFSET, DEMAND_VERSION);
+    TEST_ASSERT_EQUAL_INT(-1, nd_ic_demand_load(restored.demand,
+                                                 nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT32(0, restored.demand[0].current.current_value);
+}
+
+static void test_demand_downgrade_then_upgrade_is_rejected(void)
+{
+    static uint8_t memory[512];
+    nd_byte_store_t store;
+    nd_byte_store_init(&store, memory, sizeof(memory));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_demand_save(objects.demand,
+                                                nd_byte_store_port(&store), 0));
+    /* Old firmware rewrites the magic and items prefix and never touches the
+     * newer version and CRC tail, so the stored CRC no longer matches. */
+    objects.demand[0].current.current_value = 7;
+    objects.demand[0].history.last_value = 9;
+    put_u32_le(memory, DEMAND_MAGIC);
+    memcpy(memory + DEMAND_ITEMS_OFFSET, objects.demand,
+           ND_IDIS_DEMAND_MAX * sizeof(*objects.demand));
+    TEST_ASSERT_EQUAL_UINT32(DEMAND_VERSION,
+                             get_u32_le(memory + DEMAND_VERSION_OFFSET));
+    nd_idis_objects_t restored = {0};
+    TEST_ASSERT_EQUAL_INT(-1, nd_ic_demand_load(restored.demand,
+                                                 nd_byte_store_port(&store), 0));
+    TEST_ASSERT_EQUAL_UINT32(0, restored.demand[0].current.current_value);
+}
+
 static void test_demand_record_migrates_from_legacy(void)
 {
     static uint8_t memory[512];
@@ -454,6 +496,8 @@ int main(void)
     RUN_TEST(test_demand_new_record_has_documented_tail);
     RUN_TEST(test_demand_corrupted_crc_is_rejected);
     RUN_TEST(test_demand_unknown_version_is_rejected);
+    RUN_TEST(test_demand_dirty_tail_is_rejected);
+    RUN_TEST(test_demand_downgrade_then_upgrade_is_rejected);
     RUN_TEST(test_demand_record_migrates_from_legacy);
     RUN_TEST(test_accumulated_power_feeds_capture);
     return UNITY_END();
