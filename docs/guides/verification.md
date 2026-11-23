@@ -200,12 +200,16 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   slot、granularity 2、2 代 base、每方向 4 个脉冲的界内穷举，检查恢复不重复计数、
   每次 commit 窗口内已接受丢失不超过 granularity、journal 只在代际匹配时计入、
   base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。
-- `formal/tla/ProfileGet.tla`：profile GET 的两趟（`count_rows` 再
-  `write_rows`）。在 6 slot、每 sector 2 slot 的 ring 上，append、reset 和两趟
-  扫描交错，TLC 检查 `CountEqualsEmitted`（header 是已发行行数的上界，结束时
-  相等）和 `GridStable`（每趟只读自己的 live window 快照）。文件显式建模了
-  pass 之间的并发 append（`ConcurrentSpec`）：它违反 `CountEqualsEmitted`，
-  因为当前两趟没有快照，`write_rows` 重新读取 `entries`，会发行比 count 多的行。
+- `formal/tla/ProfileGet.tla`：profile GET 的 `SnapshotSpec`。在 4 slot（2 槽
+  ring 加一个备用扇区、每扇区 2 槽）的界内实例上，append、reset 和两趟扫描
+  交错；GET 先取 head/entries/next_sequence 快照，两趟都从快照推导物理槽并
+  校验记录头 sequence 等于 `snapshot.next_sequence - snapshot.entries +
+  index`。TLC 检查 `TypeOK` 和 `CountEqualsEmitted`（header 是已发行行数的
+  上界，GET 完成时相等）。append 与 reset 在 head 扇区对齐时先擦除整个扇区；
+  快照窗口内被擦空的槽让读失败，GET 返回 operation-not-possible。旧的两趟
+  协议（`LegacySpec`）和 pass 之间并发 append 的反例（`LegacyConcurrentSpec`：
+  count 后 append 一条匹配记录，emit 发行两行）保留为文档，不被 cfg 检查。
+  sequence 抽象为无界 Natural，16 位回绕别名不在证明范围。
 - `formal/lean/BladeFormal/Fifo.lean`：FIFO 容量算术模型，证明
   `used + free = capacity`（`used <= capacity` 时）和满时空闲为 0。
 - `formal/lean/BladeFormal/Pulse.lean`：脉冲引擎的整数算术。证明 unary lane 的
@@ -231,9 +235,11 @@ offset/length 和具体字节内容，且 `-eva-min-loop-unroll` 的界与 harne
 flush 不参与；granularity ≤ 容量时两边的 flush 规则都是 pending ≥
 granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖“设备报错后引擎
 继续运行”的路径，那条路径由 `tests/unit/test_pulse_store_crash.c` 的故障注入
-覆盖。`ProfileGet` 的并发 append 缺口是实现缺口，不是模型缺口：pass 之间没有
-快照，`ConcurrentSpec` 的 TLC 反例是 header 与已发行行数不等的真实行为，修实现
-时需要同一快照或 pass 间校验；`profile_slot.c` 的 payload 内容取固定模式，
+覆盖。`ProfileGet` 的 `SnapshotSpec` 覆盖已实现的快照协议，旧两趟实现的
+反例保留在 `LegacyConcurrentSpec`（pass 之间没有快照，header 与已发行行数
+不等），不是当前实现的缺口；append 与 reset 在 head 扇区对齐时的整扇区
+擦除已建模，但擦除和记录写是原子一步，擦除进行中的并发读和擦除/写窗口内
+掉电不在证明范围；`profile_slot.c` 的 payload 内容取固定模式，
 越界只由长度和 capacity 决定，符号化 108 字节 payload 会让 CRC 公式不可解。
 `byte_store.c` 和 `sector_store.c` 的 CBMC proof 用 8 字节后端；sector harness
 固定 2 个 4 字节扇区，`nd_sector_store_init` 在运行期检查扇区大小非零且为 2 的
