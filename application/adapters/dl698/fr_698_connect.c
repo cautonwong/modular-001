@@ -613,18 +613,17 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     mem_swap_cpy((uint8_t*)&connect.connect_time,(apdu_rx +  ctx->apdu_rx_offset + offset),  4);        //期望的应用链接超时时间
     offset += 4;
 
-    connect.connect_mode = *(apdu_rx +  ctx->apdu_rx_offset + offset);// 认证模式
+    connect.connect_mode = *(apdu_rx +  ctx->apdu_rx_offset + offset);
     offset += 1;
 
-    cfg->connect_mode = connect.connect_mode;
-    
     ctx->apdu_rx_offset += sizeof(struct connect_request_t);
-    
+
     if (connect.connect_mode > 4){
         result = DAR_OTHERS_ERROR;
     }
 
     ndv_memcopy((uint8_t *)&cfg_connect_cache, (uint8_t *)cfg, sizeof(struct connect_request_t));
+    cfg->connect_mode = connect.connect_mode;
     default_connect_para = get_default_connect_para(channel);
     ___get_consult_info(cfg, &connect, &default_connect_para);
     

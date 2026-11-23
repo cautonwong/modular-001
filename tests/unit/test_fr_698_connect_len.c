@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "components/core/fifo/fifo.h"
 #include "application/adapters/dl698/fr_698_context.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_internal.h"
@@ -24,6 +25,8 @@ static uint32_t connect_timeout_cnt[4][2];
 static uint8_t current_connect_channel[2];
 static uint8_t client_addr[16];
 static uint32_t term_auth_timeout;
+static struct connect_request_t test_cfg;
+static int16_t nd_get_result;
 
 void *nd_fr698_pipeline_ctx(const void *pipeline)
 {
@@ -39,7 +42,7 @@ const nd_record_storage_port_t *nd_fr698_record_storage(void *unused)
 struct connect_request_t *nd_fr698_cfg_connect(void *unused)
 {
     (void)unused;
-    return NULL;
+    return &test_cfg;
 }
 
 uint32_t (*nd_mb_connect_timeout_ptr(void *unused))[2]
@@ -105,11 +108,9 @@ void mem_swap_cpy(void *unused, void *unused2, unsigned short unused3)
     (void)unused3;
 }
 
-void ndv_memcopy(void *unused, void *unused2, uint16_t unused3)
+void ndv_memcopy(void *tb, void *sb, uint16_t length)
 {
-    (void)unused;
-    (void)unused2;
-    (void)unused3;
+    memcpy(tb, sb, length);
 }
 
 int read_esam_info(void *unused, uint8_t *unused2,
@@ -137,7 +138,7 @@ int16_t nd_get(void *unused, uint32_t unused2, uint8_t *unused3,
     (void)unused3;
     (void)unused4;
     (void)unused5;
-    return 0;
+    return nd_get_result;
 }
 
 int MeterWr_obj_list_clear(void *unused, void *unused2,
@@ -149,7 +150,11 @@ int MeterWr_obj_list_clear(void *unused, void *unused2,
     return 0;
 }
 
-void setUp(void) {}
+void setUp(void)
+{
+    memset(&test_cfg, 0, sizeof(test_cfg));
+    nd_get_result = 0;
+}
 
 void tearDown(void) {}
 
@@ -204,6 +209,29 @@ static void test_698_connect_rejects_unknown_security(void)
     TEST_ASSERT_EQUAL_INT(-1, get_CONNECT_Request_len(NULL, &pipeline, NULL));
 }
 
+static void test_698_connect_failure_restores_connect_mode(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    struct fifo_t fifo;
+    uint8_t cache_buf[256];
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(&fifo, 0, sizeof(fifo));
+    memset(&test_cfg, 0, sizeof(test_cfg));
+    test_cfg.protocal_conformance[0] = 0xAA;
+    fifo.buf_ptr = cache_buf;
+    fifo.wr = 64;
+    ctx.apdu = &fifo;
+    ctx.apdu_d_rx[37] = 1;  // PasswordSecurity
+    pipeline.ctx = &ctx;
+    nd_get_result = -1;
+
+    TEST_ASSERT_EQUAL_INT(1, fr_handle_connect(NULL, &pipeline, NULL));
+    TEST_ASSERT_EQUAL_INT(0, test_cfg.connect_mode);
+    TEST_ASSERT_EQUAL_UINT8(0xAA, test_cfg.protocal_conformance[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -211,5 +239,6 @@ int main(void)
     RUN_TEST(test_698_connect_password_security_uses_octet_length);
     RUN_TEST(test_698_connect_symmetry_security_uses_two_octet_strings);
     RUN_TEST(test_698_connect_rejects_unknown_security);
+    RUN_TEST(test_698_connect_failure_restores_connect_mode);
     return UNITY_END();
 }
