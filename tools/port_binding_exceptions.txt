@@ -1,0 +1,9 @@
+# Port-binding exceptions. One line exempts exactly one nd_*_bind symbol from
+# the no-legacy-bind guard until that port moves to constructor injection.
+# Fields are tab separated:
+#   bind-symbol <TAB> caller <TAB> reason <TAB> YYYY-MM-DD <TAB> approved-by
+# An expired exception fails CI. Delete the line when the port migrates.
+nd_backlight_bind	stategrid_backlight_bind	predates the frozen table; waits for constructor injection	2027-02-28	reviewer
+nd_metering_input_bind	stategrid_metering_input_bind	predates the frozen table; waits for constructor injection	2027-02-28	reviewer
+nd_relay_status_bind	stategrid_relay_status_bind	predates the frozen table; waits for constructor injection	2027-02-28	reviewer
+nd_timer_bind	stategrid_timer_bind	predates the frozen table; waits for constructor injection	2027-02-28	reviewer

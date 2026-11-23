@@ -1550,7 +1550,6 @@ void resource_tool_bind(stategrid_context_t *ctx)
     ctx->resource.log_clean = resource_log_clean;
     ctx->resource.log_append = resource_log_append;
     ctx->resource.log_append_revise = resource_log_append_revise;
-    nd_resource_bind(&ctx->resource);
 }
 
 

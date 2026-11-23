@@ -4,7 +4,6 @@ application/adapters/dl698/fr_698_get.c cnt 273
 application/adapters/dl698/fr_report.c rtc_cnt 26
 application/adapters/dl698/fr_report.c report_flag 773
 application/adapters/dl698/parameter_port.c bound 3
-application/ports/resource_access.c bound 5
 components/core/bus/nd_bus.c subscriptions 11
 components/core/bus/nd_bus.c subscription_count 12
 components/core/types/utils.c seed 344
