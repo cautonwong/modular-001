@@ -30,6 +30,10 @@
   间对齐填充），等于链接产物的 `.bin` 大小。
 - `check_layers`、`check_components`、`check_platform_boundary` 全 0。
 
+2026-11-23 更新：components 58；host 157（155 单测 + 2 仿真），strict 155；
+product-link 源例外 14（审计后全部 justified，见 `docs/product-link-audit.md`）；
+reachability 0；ROM load span 95,068 / 97,552 / 99,288 / 101,968，最紧余量 3,504 B。
+
 ## 3. 已完成（从待办中删除）
 
 - P0 收尾迁移：组件归属、依赖闭环、严格 ARM 编译、业务规则迁 domain、

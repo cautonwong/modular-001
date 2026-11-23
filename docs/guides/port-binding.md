@@ -143,10 +143,10 @@ stategrid 固件 ELF，不是源码文本：
 
 - 消费者函数接收 `const nd_<能力>_port_t *`，存进自己的不透明结构体；
   删除 `bound` 和 `*_bind()`。
-- platform 的 12 个调用点分布在 698 适配栈和 legacy freeze/runstatus；把端口
+- platform 的 11 个调用点分布在 698 适配栈和 legacy freeze/runstatus；把端口
   从 `fr_axdr`/`fr_report` 的入口传到调用点需要改 698 的调用链，文件数超过
   10，因此本轮只出设计，不实现。
-- record_storage 的 11 个调用点同样在 698 适配栈，ripple 类似。
+- record_storage 的 10 个调用点同样在 698 适配栈，ripple 类似。
 - resource_access 是 legacy 内核接口（accessor 已带 `void *ctx`），迁移最大，
   最后做。
 - 每迁移一个端口，`check:mutable-globals` 的基线下降 3（三个文件各一条）；
