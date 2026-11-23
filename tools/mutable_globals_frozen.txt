@@ -242,4 +242,3 @@ targets/stategrid_meter/board/uart_driver.c	uart_tx_fifo	1
 targets/stategrid_meter/mapper_645/ctl_14_write.c	adj_poffset	1
 targets/stategrid_meter/mapper_645/ctl_14_write.c	factory3	1
 targets/stategrid_meter/mapper_645/upgrade_645_97.c	image_read_id_proc	1
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.c	port	1

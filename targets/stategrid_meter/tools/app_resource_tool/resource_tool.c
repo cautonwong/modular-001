@@ -1535,24 +1535,22 @@ static int16_t resource_log_append_revise(void *ctx, uint32_t index,
                                     offset, unit_size);
 }
 
-static nd_resource_port_t port;
-
 void resource_tool_bind(stategrid_context_t *ctx)
 {
-    port.ctx = ctx;
-    port.get_index = resource_get_index;
-    port.set_index = resource_set_index;
-    port.get_offset = resource_get_offset;
-    port.set_offset = resource_set_offset;
-    port.get_index_e2p = resource_get_index_e2p;
-    port.set_index_e2p = resource_set_index_e2p;
-    port.get_offset_flash = resource_get_offset_flash;
-    port.set_offset_flash = resource_set_offset_flash;
-    port.log_output = resource_log_output;
-    port.log_clean = resource_log_clean;
-    port.log_append = resource_log_append;
-    port.log_append_revise = resource_log_append_revise;
-    nd_resource_bind(&port);
+    ctx->resource.ctx = ctx;
+    ctx->resource.get_index = resource_get_index;
+    ctx->resource.set_index = resource_set_index;
+    ctx->resource.get_offset = resource_get_offset;
+    ctx->resource.set_offset = resource_set_offset;
+    ctx->resource.get_index_e2p = resource_get_index_e2p;
+    ctx->resource.set_index_e2p = resource_set_index_e2p;
+    ctx->resource.get_offset_flash = resource_get_offset_flash;
+    ctx->resource.set_offset_flash = resource_set_offset_flash;
+    ctx->resource.log_output = resource_log_output;
+    ctx->resource.log_clean = resource_log_clean;
+    ctx->resource.log_append = resource_log_append;
+    ctx->resource.log_append_revise = resource_log_append_revise;
+    nd_resource_bind(&ctx->resource);
 }
 
 

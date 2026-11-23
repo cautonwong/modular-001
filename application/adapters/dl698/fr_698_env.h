@@ -8,6 +8,7 @@
 
 #include "application/ports/platform.h"
 #include "application/ports/record_storage.h"
+#include "application/ports/resource_access.h"
 
 struct tm;
 struct nd_dl698_msg;
@@ -58,6 +59,7 @@ uint32_t nd_fr698_ms(void *instance);
 uint32_t *nd_fr698_ac_power_off_sec_cnt(void *instance);
 const nd_platform_port_t *nd_fr698_platform(void *instance);
 const nd_record_storage_port_t *nd_fr698_record_storage(void *instance);
+const nd_resource_port_t *nd_fr698_resource_access(void *instance);
 
 void *nd_fr698_pipeline_ctx(const void *pipeline);
 uint32_t nd_fr698_pipeline_id(const void *pipeline);

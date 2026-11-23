@@ -115,7 +115,7 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 
 | 端口 | 全局 | 绑定函数 | 调用者 | 使用点（不含 bind） |
 | --- | --- | --- | --- | --- |
-| `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:1555`（固件内，函数 `resource_tool_bind`） | 同文件与单元测试，数量大 |
+| `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:1553`（固件内，函数 `resource_tool_bind`） | 同文件与单元测试，数量大 |
 
 stategrid 固件 ELF 绑剩余这一个端口；IDIS 不绑这些端口。record_storage 的
 10 个使用点（`fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，3 文件）已改为在
@@ -166,7 +166,12 @@ platform 和 record_storage 已迁移；resource_access 是最后一个：
   `nd_fr645_record_storage(instance)` 在调用点取端口。10 个调用点已改，
   `nd_record_storage_bind` 与两处可变全局已删除，冻结表只剩 resource_access 行。
 - resource_access 是 legacy 内核接口（accessor 已带 `void *ctx`），迁移最大，
-  最后做。
+  最后做。R0 已落地：`stategrid_context_t` 持有 `nd_resource_port_t` 值，
+  `resource_tool_bind` 填 `ctx->resource` 后再调用 `nd_resource_bind`；目标侧
+  用 `stategrid_resource_port(ctx)` 取端口，`nd_fr698_resource_access(instance)` /
+  `nd_fr645_resource_access(instance)` 两个 accessor 已提供但尚未被引用（ARM
+  GC 丢弃，host sim 保留符号）。R1 把 698/645 调用点切到这两个 accessor；
+  `nd_resource_bind`、`bound` 和 120 个 mapper_645 使用点留到后续阶段。
 - 每迁移一个端口，`check:mutable-globals` 的基线下降该文件集合占用的条目数；
   禁止用例外文件保留它们。
 - 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。
