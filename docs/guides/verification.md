@@ -149,7 +149,7 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 | --- | --- | --- |
 | CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store |
 | Frama-C Eva | 抽象解释，无外部 prover，小输入空间用状态分裂加循环展开枚举 | 两个 store 的请求范围、内存安全、窗口状态和设备错误路径 |
-| Frama-C WP | 演绎验证，需要 why3 和外部 prover | 不作门禁：bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据但不带 prover；装 z3/Alt-Ergo 后 WP 能检测并证简单目标，store 契约仍不闭合（byte_store 26/46） |
+| Frama-C WP | 演绎验证，需要 why3 和外部 prover | 不作门禁：bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据但不带 prover；真目标可证，但假目标在 z3/Alt-Ergo/CVC5 上是 Timeout/Unknown，拿不到 invalid（Phase 0，见 `docs/design/wp-decision.md`）；store 契约仍不闭合（历史 26/46） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET |
 | Lean | 交互式定理证明（算术模型） | FIFO、脉冲、profile ring、mbase |
 
@@ -243,27 +243,37 @@ harness 另执行一次零扇区大小的拒绝调用；byte harness 的字节�
 sector harness 只在具体字节上断言窗口值，符号内容仍由 CBMC 证明。官方 Frama-C
 bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据
 （`share/why3/provers-detection-data.conf`），但不带 prover。本机装 z3 4.8.12/
-4.13.0 或 Alt-Ergo 2.0.0 后 `frama-c -wp` 能检测并证简单目标，但 store 契约
-不闭合：byte_store 的带 behavior 契约副本（临时文件，未入库）26/46 证明、
-12 Timeout、8 Unknown，z3 两个版本结果一致；Alt-Ergo 2.0.0 在另一份 8-goal
-inv 契约上 7/8，`inv_ensures` Timeout。生成的 SMT 上 z3 返回 unknown（`'and' cannot be used
-in patterns`），生成的 `.why` 上 Alt-Ergo Timeout。卡点是 WP 的量化内存/分离
-编码，不是安装；没有确定的全 valid 判定，`-wp` 不作门禁。能量累加的 WP 证明
-同样留到契约形状或 prover 升级后再试（Alt-Ergo 2.6.x、CVC5，或去掉
-`\separated`/全称 region 后缀条件；进门禁需 pin solver 版本与目标数）。负例
-证据在 `formal/frama-c/negative/`：放宽 byte 写保护、删除擦除的窗口失效各留
-一份带 Frama-C 版本头的输出，验证器分别以 `[eva:alarm]` 行和 invalid 断言
-拒绝；同目录的 10-alarm fixture 在门禁启动时自检，证明 0 alarm 计数是锚定的。
+4.13.0、Alt-Ergo 2.0.0 或 CVC5 后 `frama-c -wp` 能证真目标，但假目标拿不到
+`invalid`：Phase 0 玩具契约（`formal/frama-c/wp/`，无内存、无量词）在 z3
+4.8.12 和 Alt-Ergo 2.6.5 上是 Timeout，在 Alt-Ergo 2.0.0 和 CVC5 1.2.1/1.3.1
+上是 Unknown；同一个真目标在五个版本上都是 valid（0.013–0.026 s，且由外部
+prover 而不是 Qed 证明）。卡点是 WP 预置的量化算术 prelude：假目标要求 prover
+对带全称公理的查询返回 sat，三类 solver 都给不出；去掉 prelude 后 z3 立即返回
+sat。没有可复现的 `invalid` 判定，`-wp` 不作门禁，决策与 per-goal 计数见
+`docs/design/wp-decision.md`。store 契约同样不闭合：byte_store 的带 behavior
+契约副本（临时文件，未入库）26/46 证明、12 Timeout、8 Unknown，z3 两个版本
+结果一致；Alt-Ergo 2.0.0 在另一份 8-goal inv 契约上 7/8，`inv_ensures`
+Timeout。生成的 SMT 上 z3 返回 unknown（`'and' cannot be used in patterns`），
+生成的 `.why` 上 Alt-Ergo Timeout。这些 store 数字是历史证据，不是基线；
+卡点是量化内存/分离编码。能量累加的 WP 证明留到 prelude 收窄或
+prover 升级后再试（去掉 `\separated`/全称 region 后缀条件；进门禁需 pin
+solver 版本与目标数）。负例证据在 `formal/frama-c/negative/`：放宽 byte 写
+保护、删除擦除的窗口失效各留一份带 Frama-C 版本头的输出，验证器分别以
+`[eva:alarm]` 行和 invalid 断言拒绝；同目录的 10-alarm fixture 在门禁启动时
+自检，证明 0 alarm 计数是锚定的。
 
-WP 的复现命令（`frama-c` 为 33.0 bundle，契约文件是临时副本，未入库）：
+WP 的复现命令（`frama-c` 为 33.0 bundle；先按决策记录 pin solver 版本）：
 
 ```sh
-# 玩具契约：prover 接线
-frama-c -wp -wp-prover z3 -wp-timeout 30 -wp-cache none toy.c            # 8/8
-# byte_store 契约副本：z3 4.8.12 与 4.13.0 输出一致
+# Phase 0 玩具契约：假目标必须 invalid，真目标必须 valid（默认 5 s）
+python3 tools/check_wp.py --self-check
+FRAMA_C=<frama-c-bundle>/bin/frama-c python3 tools/check_wp.py --solver z3
+# Alt-Ergo 2.6.5 或 CVC5 需要把对应 release 放到 PATH 最前
+PATH=<solver-release>/bin:$PATH FRAMA_C=<frama-c-bundle>/bin/frama-c \
+    python3 tools/check_wp.py --solver alt-ergo
+# 历史 store 契约副本（未入库，仅记录）
 frama-c -wp -wp-prover z3 -wp-timeout 20 -wp-cache none byte_store_wp.c # 26/46
-# 另一份 8-goal inv 契约：Alt-Ergo 2.0.0
-frama-c -wp -wp-prover alt-ergo -wp-timeout 30 -wp-cache none inv_wp.c # 7/8
+frama-c -wp -wp-prover alt-ergo -wp-timeout 30 -wp-cache none inv_wp.c    # 7/8
 ```
 
 `MbaseSearch` 是搜索协议模型，`test_mbase_search_counts` 在
