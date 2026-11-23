@@ -12,6 +12,7 @@
 
 struct tm;
 struct nd_dl698_msg;
+struct connect_request_t;
 
 /* Legacy services the adapter consumes; implemented by kernel or target. */
 void ndv_memcopy(void *tb, void *sb, uint16_t length);
@@ -59,6 +60,7 @@ uint32_t nd_fr698_ms(void *instance);
 uint32_t *nd_fr698_ac_power_off_sec_cnt(void *instance);
 uint8_t *nd_fr698_rtc_cnt(void *instance);
 uint16_t *nd_fr698_report_flag(void *instance);
+struct connect_request_t *nd_fr698_cfg_connect(void *instance);
 const nd_platform_port_t *nd_fr698_platform(void *instance);
 const nd_record_storage_port_t *nd_fr698_record_storage(void *instance);
 const nd_resource_port_t *nd_fr698_resource_access(void *instance);

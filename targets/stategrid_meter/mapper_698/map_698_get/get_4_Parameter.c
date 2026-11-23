@@ -896,7 +896,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 case 0x03:
                     if(0 != nd_mb_connect_timeout(instance)[channel][cilent_index])
                     {
-                        ndv_memcopy(&connect, &cfg_connect, sizeof(cfg_connect));
+                        ndv_memcopy(&connect, nd_fr698_cfg_connect(instance), sizeof(connect));
                     }
                     else
                     {
@@ -949,7 +949,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     *p++ = TYPE_enum;
                     if(0 != nd_mb_connect_timeout(instance)[channel][cilent_index])
                     {
-                        ndv_memcopy(&connect, &cfg_connect, sizeof(cfg_connect));
+                        ndv_memcopy(&connect, nd_fr698_cfg_connect(instance), sizeof(connect));
                     }
                     else
                     {

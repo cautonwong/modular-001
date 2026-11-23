@@ -36,6 +36,12 @@ const nd_record_storage_port_t *nd_fr698_record_storage(void *unused)
     return NULL;
 }
 
+struct connect_request_t *nd_fr698_cfg_connect(void *unused)
+{
+    (void)unused;
+    return NULL;
+}
+
 uint32_t (*nd_mb_connect_timeout_ptr(void *unused))[2]
 {
     (void)unused;

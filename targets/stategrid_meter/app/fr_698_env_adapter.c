@@ -45,6 +45,13 @@ uint16_t *nd_fr698_report_flag(void *instance)
     return ctx != NULL ? &ctx->fr698_report.report_flag : 0;
 }
 
+struct connect_request_t *nd_fr698_cfg_connect(void *instance)
+{
+    stategrid_context_t *ctx = instance != NULL ? ((stategrid_context_t *)instance) : 0;
+
+    return ctx != NULL ? &ctx->cfg_connect : 0;
+}
+
 uint32_t nd_fr698_ms(void *instance)
 {
     return instance != NULL ? ((stategrid_context_t *)instance)->ms : 0;

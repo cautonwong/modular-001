@@ -31,7 +31,7 @@ int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
     if(0 != nd_mb_connect_timeout(instance)[channel][cilent_index])
     {
-        ndv_memcopy(&connect, &cfg_connect, sizeof(cfg_connect));
+        ndv_memcopy(&connect, nd_fr698_cfg_connect(instance), sizeof(connect));
     }
     else
     {
