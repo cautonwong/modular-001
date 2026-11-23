@@ -44,7 +44,6 @@ target_include_directories(blade_domain PUBLIC ${BLADE_ROOT})
 add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/bus/nd_bus.c
     ${BLADE_ROOT}/components/core/buf/nd_buf.c
-    ${BLADE_ROOT}/components/services/channel/nd_channel.c
     ${BLADE_ROOT}/components/services/maintenance/nd_maintenance.c
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
@@ -114,7 +113,6 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/drivers/storage/block/block_ops.c
     ${BLADE_ROOT}/infra/drivers/metering/rn8209/rn8209.c
     ${BLADE_ROOT}/infra/drivers/security/esam/esam.c
-    ${BLADE_ROOT}/infra/channel/fifo_channel.c
     ${BLADE_ROOT}/infra/memory/arena.c
     ${BLADE_ROOT}/infra/memory/byte_store.c
     ${BLADE_ROOT}/infra/memory/sector_store.c

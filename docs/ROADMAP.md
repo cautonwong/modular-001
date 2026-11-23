@@ -17,13 +17,13 @@
 
 ## 2. 当前基线（2026-11-20）
 
-- 60 个组件清单；7 个产品（3 个固件、4 个非固件）；156 个单测文件。
-- `./ci.sh`：158 个 host ctest（156 单测 + 2 仿真）、strict 156；IDIS 验收
+- 58 个组件清单；7 个产品（3 个固件、4 个非固件）；155 个单测文件。
+- `./ci.sh`：157 个 host ctest（155 单测 + 2 仿真）、strict 155；IDIS 验收
   两个 target 各 16 条；stategrid 验收 134 行 / 105 例。
 - 形式化：6 个 CBMC harness、2 个 Frama-C/Eva harness、4 个 TLA+ spec、
   6 个 Lean 模块，`formal: ok`。
 - 可变全局 248 条（76 文件，28 在头文件）；product-link 源例外 22 条；
-  reachability 例外 1 条；`shortcut:` 7 条。
+  reachability 例外 0 条；`shortcut:` 7 条。
 - IDIS ROM（pinned Arm GNU 14.3.rel1，103 KiB = 105,472 B）：
   裸机 POLL 94,968、裸机 IRQ 97,452、FreeRTOS POLL 99,188、
   FreeRTOS IRQ 101,868；最紧余量 3,604 B。数字是 ROM load span（含 section
@@ -34,6 +34,8 @@
 
 - P0 收尾迁移：组件归属、依赖闭环、严格 ARM 编译、业务规则迁 domain、
   adapter 警告抑制删除。
+- P0.3 reachability 例外清零：`services.channel` 及 `infra.channel` 只有
+  host 测试调用，组件、适配器、测试、IAR 源表和产品选择一并删除。
 - P1 核心模型解耦：`instance_t` 删除；计量端口改 `nd_energy_ledger_t`；
   `mbase` 边界隔离（结构体拆分仍待决策）。
 - P2.1 产品清单驱动构建：`product.yaml` 经 `tools/product_manifest.py` 生成
@@ -52,12 +54,10 @@
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
 2. **清 product-link 源例外：22 → 0。** 真死源删除，清单漏选补
    `product.yaml`，保留项必须理由成立。拒绝 stale 例外。
-3. **清 reachability 例外：1 → 0。** 当前只有 `services.channel`：
-   补生产调用者或删除组件，二选一。
-4. **ROM 账。** IRQ 余量 3,604 B，新固件功能先看 IRQ 列；数字以
+3. **ROM 账。** IRQ 余量 3,604 B，新固件功能先看 IRQ 列；数字以
    `tools/check_idis_firmware.py` 的 ELF 输出为准。
 
-完成标准：四项清零或明确记录理由，CI 保持全绿。
+完成标准：待办清零或明确记录理由，CI 保持全绿。
 
 ## 5. P1 中期（产品化）
 
