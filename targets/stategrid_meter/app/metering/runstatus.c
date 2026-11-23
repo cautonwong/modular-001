@@ -43,7 +43,8 @@ void Meter_Run_State(void *instance, void *pipeline)
     inputs.relay_alarm = (nd_mbase_sta(mbase_cb) & F_RemoteAlarm) != 0;
     inputs.relay_commanded_off = (nd_mbase_sta(mbase_cb) & REMOTE_CMD_REALAY_OFF_STA) != 0;
     inputs.protected_supply = (nd_mbase_sta(mbase_cb) & 0x01) != 0;
-    inputs.relay_off = nd_relay_status_is_off();
+    inputs.relay_off =
+        nd_relay_status_is_off(stategrid_relay_status_port(instance));
     inputs.cover_open = get_activeflag(instance, CoverOpenS) == true;
     inputs.power_off = get_activeflag(instance, PowerOffS) == true;
 

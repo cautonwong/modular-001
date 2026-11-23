@@ -12,6 +12,8 @@
 #include "components/core/types/list.h"
 #include "domain/common/timer.h"
 #include "domain/display/backlight.h"
+#include "domain/load_control/relay_status.h"
+#include "domain/metering/metering_input.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "infra/memory/arena.h"
 #include "infra/storage/pulse_snapshot.h"
@@ -64,6 +66,8 @@ typedef struct stategrid_context_t
     nd_resource_port_t resource;
     nd_timer_port_t timer;
     nd_backlight_port_t backlight;
+    nd_relay_status_port_t relay_status;
+    nd_metering_input_port_t metering_input;
 } stategrid_context_t;
 
 static inline const nd_platform_port_t *stategrid_platform_port(
@@ -94,6 +98,18 @@ static inline const nd_backlight_port_t *stategrid_backlight_port(
     const stategrid_context_t *ctx)
 {
     return ctx != NULL ? &ctx->backlight : NULL;
+}
+
+static inline const nd_relay_status_port_t *stategrid_relay_status_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? &ctx->relay_status : NULL;
+}
+
+static inline const nd_metering_input_port_t *stategrid_metering_input_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? &ctx->metering_input : NULL;
 }
 
 void stategrid_context_init(stategrid_context_t *ctx);

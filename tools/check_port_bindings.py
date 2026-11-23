@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a legacy port bind drifts from the frozen table or appears undeclared.
+"""Fail when a legacy port bind drifts from the frozen table or reappears.
 
 tools/port_bindings.txt freezes product -> bind symbol -> expected direct
 calls -> allowed callers. The evidence is the linked ELF: `objdump -d` gives
@@ -8,17 +8,12 @@ function header. Indirect and function-pointer calls are not counted, so a
 bind reachable only that way shows zero direct calls and fails. That is the
 explicit decision from docs/guides/port-binding.md section 8.1.
 
-A product with no frozen row is not retired from checking: `objdump -t` lists
-the ELF function symbols, and any nd_*_bind symbol not in
-tools/port_binding_exceptions.txt fails. That tracked file lists the binds
-that predate the table and wait for their own port migration; each line
-carries a caller, reason, expiry and approver, an expired line fails, and each
-listed symbol is still checked for exactly one direct call from that caller.
+The table has no rows, so every product takes the no-row path: `objdump -t`
+lists the ELF function symbols, and any nd_*_bind symbol fails.
 """
 from __future__ import annotations
 
 import argparse
-import datetime
 import os
 import re
 import shutil
@@ -30,34 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TABLE = ROOT / "tools" / "port_bindings.txt"
-DEFAULT_EXCEPTIONS = ROOT / "tools" / "port_binding_exceptions.txt"
 
 SCRATCH_CC = "arm-none-eabi-gcc"
-
-
-def load_exceptions(path: Path) -> dict[str, tuple[str, str, str, str]]:
-    exceptions = {}
-    if not path.exists():
-        return exceptions
-    for number, line in enumerate(
-            path.read_text(encoding="utf-8").splitlines(), 1):
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        fields = line.split("\t")
-        if len(fields) != 5:
-            raise SystemExit(
-                f"{path}:{number}: expected 5 tab-separated fields")
-        symbol, caller, reason, expiry, approver = fields
-        try:
-            deadline = datetime.date.fromisoformat(expiry)
-        except ValueError:
-            raise SystemExit(f"{path}:{number}: bad expiry {expiry!r}")
-        if deadline < datetime.date.today():
-            raise SystemExit(
-                f"{path}:{number}: {symbol} exception expired {expiry}")
-        exceptions[symbol] = (caller, reason, expiry, approver)
-    return exceptions
 
 
 def scratch_objdump() -> str:
@@ -170,18 +139,6 @@ def bind_symbols(objdump: str, elf: Path) -> list[str]:
         if BIND.match(fields[-1]):
             names.add(fields[-1])
     return sorted(names)
-
-
-def undeclared_binds(objdump: str, elf: Path,
-                     exceptions: dict[str, tuple[str, str, str, str]]) -> list[str]:
-    return [name for name in bind_symbols(objdump, elf)
-            if name not in exceptions]
-
-
-def exception_rows(product: str, symbols: list[str],
-                   exceptions: dict[str, tuple[str, str, str, str]]) -> list[Row]:
-    return [Row(product, name, 1, (exceptions[name][0],))
-            for name in symbols if name in exceptions]
 
 
 def compile_scratch(tmp: Path, name: str, sources: dict[str, str]) -> Path:
@@ -327,47 +284,14 @@ def self_check() -> int:
                   "an indirect call was not rejected")
             return 1
         bind = compile_scratch(tmp, "empty-bind", EMPTY_BIND_SOURCES)
-        undeclared = undeclared_binds(objdump, bind, {})
-        if undeclared != ["nd_platform_bind"]:
+        if bind_symbols(objdump, bind) != ["nd_platform_bind"]:
             print("port-bindings self-check failed: an empty table with a "
-                  f"synthetic nd_*_bind symbol was not rejected ({undeclared})")
+                  "synthetic nd_*_bind symbol was not rejected")
             return 1
         plain = compile_scratch(tmp, "empty-plain", EMPTY_PLAIN_SOURCES)
-        if undeclared_binds(objdump, plain, {}):
+        if bind_symbols(objdump, plain):
             print("port-bindings self-check failed: an empty table with no "
                   "bind symbol was rejected")
-            return 1
-        valid = tmp / "exceptions.txt"
-        valid.write_text(
-            "nd_platform_bind\tstategrid_platform_bind\tprobe\t2099-01-01\t"
-            "reviewer\n", encoding="utf-8")
-        exceptions = load_exceptions(valid)
-        if undeclared_binds(objdump, bind, exceptions):
-            print("port-bindings self-check failed: a listed exception did "
-                  "not exempt its bind")
-            return 1
-        exc_rows = exception_rows("self-check", ["nd_platform_bind"], exceptions)
-        if not any("found 2" in error
-                   for error in evaluate(exc_rows, DUPLICATE_CALLS)):
-            print("port-bindings self-check failed: an exception symbol "
-                  "called twice was accepted")
-            return 1
-        if not any("not allowed" in error
-                   for error in evaluate(exc_rows, DISALLOWED_CALLER)):
-            print("port-bindings self-check failed: an exception symbol "
-                  "called from a wrong caller was accepted")
-            return 1
-        expired = tmp / "expired.txt"
-        expired.write_text(
-            "nd_platform_bind\tstategrid_platform_bind\tprobe\t2000-01-01\t"
-            "reviewer\n", encoding="utf-8")
-        try:
-            load_exceptions(expired)
-        except SystemExit:
-            pass
-        else:
-            print("port-bindings self-check failed: an expired exception was "
-                  "accepted")
             return 1
     print("port-bindings self-check ok: zero, duplicate, disallowed caller, "
           "scratch duplicated bind, and scratch indirect-only call all fail; "
@@ -378,7 +302,6 @@ def self_check() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--table", type=Path, default=DEFAULT_TABLE)
-    parser.add_argument("--exceptions", type=Path, default=DEFAULT_EXCEPTIONS)
     parser.add_argument("--product")
     parser.add_argument("--elf", type=Path,
                         help="linked ELF to inspect (firmware or host sim)")
@@ -393,35 +316,15 @@ def main() -> int:
 
     if self_check() != 0:
         return 1
-    exceptions = load_exceptions(args.exceptions)
     rows = [row for row in load_table(args.table) if row.product == args.product]
     if not rows:
         symbols = bind_symbols(args.objdump, args.elf)
-        remaining = [name for name in symbols
-                     if name in exceptions]
-        undeclared = [name for name in symbols
-                      if name not in exceptions]
-        if remaining:
-            print("[port-bindings] known remaining legacy bind(s): "
-                  + ", ".join(remaining))
-        for name in undeclared:
-            print(f"port-bindings FAILED: {name}: undeclared nd_*_bind "
-                  f"function symbol in {args.elf}")
-        if undeclared:
+        for name in symbols:
+            print(f"port-bindings FAILED: {name}: nd_*_bind function symbol "
+                  f"in {args.elf}")
+        if symbols:
             return 1
-        exc_rows = exception_rows(args.product, symbols, exceptions)
-        text = disassemble(args.objdump, args.elf)
-        calls, errors = analyze(exc_rows, text)
-        for row in exc_rows:
-            callers = calls[row.symbol]
-            print(f"[port-bindings] {row.symbol}: {len(callers)} direct call(s)"
-                  f" from {', '.join(str(caller) for caller in callers) or 'nobody'}")
-        for error in errors:
-            print(f"port-bindings FAILED: {error}")
-        if errors:
-            return 1
-        print(f"port bindings ok (0-bind: no undeclared nd_*_bind symbol in "
-              f"{args.elf})")
+        print(f"port bindings ok (0-bind: no nd_*_bind symbol in {args.elf})")
         return 0
 
     text = disassemble(args.objdump, args.elf)
