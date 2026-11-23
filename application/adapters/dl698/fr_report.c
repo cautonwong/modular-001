@@ -24,6 +24,7 @@ void report_2015state_judge(void * instance)
 {
 
     static uint8_t   rtc_cnt = 0;
+    const nd_platform_port_t *platform = nd_fr698_platform(instance);
 
 
     if( nd_mb_voltage_battery(instance) < 300 ) //电池电压低
@@ -67,7 +68,7 @@ void report_2015state_judge(void * instance)
 
 
     //存储器故障
-    if ( nd_platform_device_error() )
+    if ( nd_platform_device_error(platform) )
     {
         if (!(nd_mb_report_2015_cache(instance) & RPT_2015_MEMORIZER_ERR))
         {
@@ -75,7 +76,7 @@ void report_2015state_judge(void * instance)
             report_645state_judge(instance, RPT_2015_MEMORIZER_ERR);
             report_2015state_update(instance, RPT_2015_MEMORIZER_ERR);
         }
-        nd_platform_device_error_reported();
+        nd_platform_device_error_reported(platform);
     }
     else
     {
@@ -286,6 +287,7 @@ void EventOut_698_check(void *instance)
 {
 uint8_t rptmode, count;
     uint32_t mask;
+    const nd_platform_port_t *platform = nd_fr698_platform(instance);
 
 
     //eventout受43000700允许跟随上报开关影响             //后续做成可配
@@ -293,7 +295,7 @@ uint8_t rptmode, count;
     {
         if (0 == follow_report_enable_get(instance))//是否打开跟随上报
         {
-            nd_platform_event_output_set(false);
+            nd_platform_event_output_set(platform, false);
             return;
         }
     }
@@ -301,7 +303,7 @@ uint8_t rptmode, count;
     //是否是上报通道
     if (false == report_channel_check(instance, FR_698_CHL_PLC))
     {
-        nd_platform_event_output_set(false);
+        nd_platform_event_output_set(platform, false);
         return;
     }
 
@@ -322,11 +324,11 @@ uint8_t rptmode, count;
 
     if ((count == 0) && (mask == 0))
     {
-        nd_platform_event_output_set(false); //关闭
+        nd_platform_event_output_set(platform, false);
     }
     else
     {
-        nd_platform_event_output_set(true);   //打开 置高
+        nd_platform_event_output_set(platform, true);
     }
 }
 

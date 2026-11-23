@@ -1,9 +1,11 @@
 #ifndef ND_TARGET_STATEGRID_CONTEXT_H
 #define ND_TARGET_STATEGRID_CONTEXT_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <time.h>
 
+#include "application/ports/platform.h"
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/list.h"
 #include "infra/drivers/storage/block/block_ops.h"
@@ -53,7 +55,14 @@ typedef struct stategrid_context_t
     struct fifo_t *lowpower_events;
     struct fifo_t *records;
     void *plc_698_ctx;
+    nd_platform_port_t platform;
 } stategrid_context_t;
+
+static inline const nd_platform_port_t *stategrid_platform_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? &ctx->platform : NULL;
+}
 
 void stategrid_context_init(stategrid_context_t *ctx);
 void stategrid_context_set_mbase(stategrid_context_t *ctx,

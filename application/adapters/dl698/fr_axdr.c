@@ -1183,6 +1183,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
 {
 #ifndef WIN32
     struct context_698_t* p_ctx = (struct context_698_t*)ctx;
+    const nd_platform_port_t *platform = nd_fr698_platform(instance);
     uint32_t record_save_index = 0;
     struct circular_info_t circular_info = {0};
     uint32_t *rcsd_req = (uint32_t *)rcsd_info; // 待定
@@ -1321,7 +1322,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
     read_num = circular_info.valid_num;
     for (i = circular_info.curr_num; i < read_num; i++)
     {
-        nd_platform_watchdog_kick();
+        nd_platform_watchdog_kick(platform);
         //获取1条记录内容
         ret = nd_log_output(instance, record_save_index,  ptr_tmp, circular_info.unit_size, &circular_info);
         if(ret < 0)
