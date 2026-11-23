@@ -7,7 +7,7 @@ set(SOC ${ROOT}/infra/soc/v85xxp/v8500)
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
 set(APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app)
-set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/baremetal.c ${APP_DIR}/legacy_stubs.c ${APP_DIR}/board_ports.c)
+set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/baremetal.c ${APP_DIR}/board_ports.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
 file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
     ${SOC}/v8500_for_single.c

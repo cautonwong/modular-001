@@ -246,10 +246,13 @@ R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
   声明。mutable globals 243 → 242。ARM 账：text 207,904 → 207,880 B（-24 B），
   data 584 B 不变，bss 30,212 → 30,204 B（-8 B），exidx 8 B；ROM 208,496 →
   208,472 B（-24 B）；ELF 335,812 → 335,716 字节、233 个对象。IDIS 的
-  `legacy_stubs.c` 本单元只做可达性分析，不改：两个 target 各一个
-  `nd_get_index` 桩，无调用者、被 `--gc-sections` 丢弃、最终 ELF 无符号，
-  IDIS 也不链接 `application/ports`。建议另立单元删除该桩（或整个
-  `legacy_stubs.c`）；在有 IDIS 消费者之前不给它接真实端口。
+  `legacy_stubs.c` 在 R5b 只做可达性分析，不改：两个 target 各一个
+  `nd_get_index` 桩（同文件还定义 `nd_meter_status_metertype` /
+  `nd_meter_status_emu_error_set`），无调用者、被 `--gc-sections` 丢弃、
+  最终 ELF 无符号，IDIS 也不链接 `application/ports`。后续 legacy-stubs 单元
+  已删除两个 `legacy_stubs.c` 和 `APP_SOURCES` 引用；四个 IDIS ELF（两个
+  target × POLL/IRQ）均无这些符号，ROM 四个 lane 不变（95,068 / 97,552 /
+  99,288 / 101,968 B）。在有 IDIS 消费者之前不给它接真实端口。
 - R5a 已迁移 timer 和 backlight：`stategrid_context_t` 分别持有
   `nd_timer_port_t` 和 `nd_backlight_port_t` 值，`stategrid_timer_bind` /
   `stategrid_backlight_bind` 接收实例并只填字段，目标侧用

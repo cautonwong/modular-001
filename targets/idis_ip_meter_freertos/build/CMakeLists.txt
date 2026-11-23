@@ -15,7 +15,7 @@ endif()
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
 set(APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app)
-set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/legacy_stubs.c ${APP_DIR}/board_ports.c ${APP_DIR}/freertos.c)
+set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/board_ports.c ${APP_DIR}/freertos.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
 # The board owns the completion primitive; this product selects the FreeRTOS
 # semaphore variant while keeping the polling transports.
