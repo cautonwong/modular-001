@@ -10,10 +10,14 @@ product. Every product that is neither is rejected.
 
 Firmware products: every .c under a selected component's paths, after the
 manifest exclude and tests/ rules, must be an input to that product's link.
-The stategrid evidence is the set of translation units compiled and passed to
-the GNU ld command by tools/check-firmware-link.py, read back from the
-manifest it writes after a successful link. This is link input, not symbol
-survival: -Wl,--gc-sections may discard every section of an input source.
+The reverse also holds: a source a selected component delivers must be in the
+product's resolved source list, and every repository link input must sit under
+a component path; vendor trees and paths outside the repository are build
+inputs no manifest describes. The stategrid evidence is the set of translation
+units compiled and passed to the GNU ld command by
+tools/check-firmware-link.py, read back from the manifest it writes after a
+successful link. This is link input, not symbol survival: -Wl,--gc-sections
+may discard every section of an input source.
 The two IDIS products use the executable link statement in the generated
 build.ninja. A source compiled only in tests, used only through its header,
 or not used by the product is an explicit source exception in
@@ -224,17 +228,62 @@ def show(path):
         return str(path)
 
 
-def component_coverage(product, selected, index, linked, source_exceptions):
+THIRD_PARTY = "infra/third_party/"
+
+
+def source_claims(index):
+    """Return two source maps: raw path claims and manifest source claims."""
+    raw = {}
+    delivered = {}
+    for name, component in index.items():
+        for owned in component.get("paths", []):
+            root = ROOT / owned
+            if root.is_file():
+                candidates = [root]
+            elif root.is_dir():
+                candidates = sorted(root.rglob("*.c"))
+            else:
+                candidates = []
+            for source in candidates:
+                if source.suffix == ".c":
+                    raw.setdefault(os.path.normpath(str(source)), set()).add(name)
+        for source in product_manifest.component_sources(component):
+            delivered.setdefault(os.path.normpath(str(source)), set()).add(name)
+    return raw, delivered
+
+
+def reverse_coverage(product, selected, declared, linked, raw, delivered):
+    """Fail when a link input is not declared, the dual of forward coverage.
+
+    A linked source a selected component delivers must appear in the product's
+    resolved source list. Every other repository source must at least sit under
+    a component path; vendor trees and paths outside the repository are build
+    inputs no manifest describes. Manifest excludes stay declared by their
+    path: the IDIS targets compile them explicitly.
+    """
+    errors = []
+    for source in sorted(linked):
+        relative = os.path.relpath(source, ROOT)
+        if relative.startswith(".."):
+            continue
+        relative = relative.replace(os.sep, "/")
+        if relative.startswith(THIRD_PARTY):
+            continue
+        if source not in raw:
+            errors.append(f"{product}: linked source {show(Path(source))} is not "
+                          f"declared by any component")
+        elif delivered.get(source, set()) & selected and source not in declared:
+            errors.append(f"{product}: linked source {show(Path(source))} is not "
+                          f"declared for this product by its selected component")
+    return errors
+
+
+def component_coverage(product, groups, linked, source_exceptions):
     """Return (errors, linked components, header-only components)."""
     errors = []
     linked_components = 0
     header_only = 0
-    for name in selected:
-        component = index.get(name)
-        if component is None:
-            errors.append(f"{product}: unknown component {name}")
-            continue
-        sources = product_manifest.component_sources(component)
+    for name, sources in groups:
         if not sources:
             header_only += 1
             continue
@@ -381,6 +430,7 @@ def check_precondition(spec, product, selected, closure, component, source, inde
 def check():
     errors = []
     index = product_manifest.component_index()
+    raw_claims, delivered_claims = source_claims(index)
     source_exceptions, non_firmware = load_baseline(BASELINE)
     firmware, mapping_errors = firmware_products(
         ROOT, product_target_claims(index))
@@ -405,9 +455,16 @@ def check():
             errors.append(str(error))
             continue
         evidence[product] = linked
-        selected = product_manifest.parse_manifest(product_file).get("components", [])
+        groups, resolver_errors = product_manifest.product_sources(
+            product_file, index)
+        errors.extend(resolver_errors)
+        selected = {name for name, _ in groups}
+        declared = {os.path.normpath(str(source))
+                    for _, sources in groups for source in sources}
+        errors.extend(reverse_coverage(product, selected, declared, linked,
+                                       raw_claims, delivered_claims))
         product_errors, linked_count, header_only = component_coverage(
-            product, selected, index, linked, source_exceptions)
+            product, groups, linked, source_exceptions)
         errors.extend(product_errors)
         print(f"{product}: {len(selected)} selected, {linked_count} with linked "
               f"sources, {header_only} header-only")
@@ -460,17 +517,18 @@ def check():
 
 
 def self_check():
+    global ROOT
     with tempfile.TemporaryDirectory(prefix="product-link-self-") as tmp:
         root = Path(tmp)
         linked = root / "linked.c"
         unlinked = root / "unlinked.c"
         linked.write_text("", encoding="utf-8")
         unlinked.write_text("", encoding="utf-8")
-        index = {"demo.partial": {"name": "demo.partial", "paths": [str(root)]}}
+        groups = [("demo.partial", [linked, unlinked])]
         linked_set = {os.path.normpath(str(linked))}
         with redirect_stdout(io.StringIO()):
             errors, _, _ = component_coverage(
-                "demo", ["demo.partial"], index, linked_set, {})
+                "demo", groups, linked_set, {})
         if len(errors) != 1 or "unlinked.c" not in errors[0]:
             print("product link self-check failed: a partially linked component "
                   f"was not rejected on its unlinked source: {errors}")
@@ -479,19 +537,78 @@ def self_check():
             ("demo", "demo.partial", os.path.normpath(str(unlinked))): "probe"}
         with redirect_stdout(io.StringIO()):
             errors, _, _ = component_coverage(
-                "demo", ["demo.partial"], index, linked_set, exceptions)
+                "demo", groups, linked_set, exceptions)
         if errors:
             print("product link self-check failed: a recorded source exception "
                   f"was rejected: {errors}")
             return 1
         with redirect_stdout(io.StringIO()):
             errors, _, _ = component_coverage(
-                "demo", ["demo.partial"], index,
-                linked_set | {os.path.normpath(str(unlinked))}, {})
+                "demo", groups, linked_set | {os.path.normpath(str(unlinked))},
+                {})
         if errors:
             print(f"product link self-check failed: fully linked sources were "
                   f"rejected: {errors}")
             return 1
+    with tempfile.TemporaryDirectory(prefix="product-link-reverse-") as tmp:
+        root = Path(tmp)
+        for directory in ("selected", "spare"):
+            (root / directory).mkdir()
+        declared = root / "selected/declared.c"
+        sneaked = root / "selected/sneaked.c"
+        structural = root / "spare/structural.c"
+        stray = root / "stray.c"
+        for path in (declared, sneaked, structural, stray):
+            path.write_text("", encoding="utf-8")
+        (root / "infra/third_party/freertos").mkdir(parents=True)
+        vendored = root / "infra/third_party/freertos/tasks.c"
+        vendored.write_text("", encoding="utf-8")
+        index = {"demo.selected": {"name": "demo.selected",
+                                   "paths": ["selected"]},
+                 "demo.spare": {"name": "demo.spare", "paths": ["spare"]}}
+        saved = ROOT
+        saved_manifest_root = product_manifest.ROOT
+        ROOT = root
+        product_manifest.ROOT = root
+        try:
+            raw, delivered = source_claims(index)
+            declared_set = {os.path.normpath(str(declared))}
+            errors = reverse_coverage(
+                "demo", {"demo.selected"}, declared_set,
+                {os.path.normpath(str(path))
+                 for path in (declared, sneaked)}, raw, delivered)
+            if len(errors) != 1 or "not declared for this product" not in errors[0]:
+                print("product link self-check failed: a source linked from a "
+                      f"selected component without declaration was accepted: "
+                      f"{errors}")
+                return 1
+            errors = reverse_coverage(
+                "demo", {"demo.selected"}, declared_set,
+                {os.path.normpath(str(path))
+                 for path in (declared, structural)}, raw, delivered)
+            if errors:
+                print("product link self-check failed: a source from an "
+                      f"unselected component was rejected: {errors}")
+                return 1
+            errors = reverse_coverage(
+                "demo", {"demo.selected"}, declared_set,
+                {os.path.normpath(str(path))
+                 for path in (declared, vendored)}, raw, delivered)
+            if errors:
+                print("product link self-check failed: a vendored build input "
+                      f"was rejected: {errors}")
+                return 1
+            errors = reverse_coverage(
+                "demo", {"demo.selected"}, declared_set,
+                {os.path.normpath(str(path))
+                 for path in (declared, stray)}, raw, delivered)
+            if len(errors) != 1 or "not declared by any component" not in errors[0]:
+                print("product link self-check failed: a link input no "
+                      f"component claims was accepted: {errors}")
+                return 1
+        finally:
+            ROOT = saved
+            product_manifest.ROOT = saved_manifest_root
     with tempfile.TemporaryDirectory(prefix="product-target-self-") as tmp:
         root = Path(tmp)
         (root / "targets/cmake_target/build").mkdir(parents=True)
@@ -537,7 +654,6 @@ def self_check():
         lone.write_text("", encoding="utf-8")
         (root / "tests/CMakeLists.txt").write_text(
             "# ${BLADE_ROOT}/demo/inc.c\n", encoding="utf-8")
-        global ROOT
         saved = ROOT
         ROOT = root
         try:
