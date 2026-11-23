@@ -2343,9 +2343,6 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\core\buf\nd_buf.c</name>
             </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\services\channel\nd_channel.c</name>
-            </file>
         </group>
         <group>
             <name>drivers</name>
@@ -2432,9 +2429,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\core\fifo\fifo.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\infra\channel\fifo_channel.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\core\types\list.c</name>

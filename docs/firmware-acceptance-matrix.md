@@ -36,7 +36,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 
 范围外，需在表中显式标 `X`：
 
-- FIFO、list、bitarithm、arena、channel 等基础设施。
+- FIFO、list、bitarithm、arena 等基础设施。
 - A-XDR、帧头、校验和等纯编解码，除非它承载一个业务服务。
 - bootloader 自身、板级驱动、SoC 启动代码。
 - 仅存在于 `exclude` 列表、没有进入 IAR 源表的旧代码。
@@ -46,7 +46,6 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 |---|---|
 | `components/core/fifo` 和 `components/core/types` 的 FIFO、list、bitarithm | 基础设施，已有单元测试 |
 | `infra/memory` 的 arena、byte_store | 基础设施，已有单元测试 |
-| `infra/channel`、`components/services/channel` | 传输管道，不是产品业务 |
 | A-XDR、645/698 帧编解码 | 由协议用例间接覆盖，不单独签收 |
 | `infra/boot`、bootloader、启动汇编 | 不属于应用固件验收 |
 | `targets/stategrid_meter/board`、`soc`、`driver_entry.c` | 板级/SoC 胶水，孪生用桩替代 |
