@@ -86,6 +86,8 @@ void rtc_format_change_from_tm_BCD(struct tm *time, uint8_t* p)
 
 void FeeTable_Change(void *instance, void *pipeline)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 	unsigned char i,j;
 	unsigned long CurrentTime,ChangeTime,addr=0,s_index;
     unsigned int year;
@@ -104,7 +106,7 @@ void FeeTable_Change(void *instance, void *pipeline)
 	for( i=0;i<2;i++ )
 	{
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonTable_Changetime + i);
-        nd_get_index(instance, addr, Buf, 7); 
+        nd_get_index_port(port, addr, Buf, 7);
         Buf[6] = 0;
         year = ((uint16_t)Buf[0]<<8) + Buf[1];
         Buf[1] = (uint8_t)(year-2000);
@@ -134,10 +136,10 @@ void FeeTable_Change(void *instance, void *pipeline)
                     for(j=0; j<14; j++)
                     {
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table1+j);  //读取备用套时区表
-                        nd_get_index(instance, s_index, (uint8_t*)&Buf[j*3], 3);
+                        nd_get_index_port(port, s_index, (uint8_t*)&Buf[j*3], 3);
                         
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table0+j);  //覆盖当前时区表
-                        nd_set_index(instance, s_index, (uint8_t*)&Buf[j*3], 3);
+                        nd_set_index_port(port, s_index, (uint8_t*)&Buf[j*3], 3);
                     }
                     nd_mb_port_tou_cut(instance) = 1;
 					break;
@@ -156,10 +158,10 @@ void FeeTable_Change(void *instance, void *pipeline)
                     for(j=0; j<8; j++)
                     {
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Day_Table10 + j);
-                        nd_get_index(instance, s_index, Buf, 42);//读取备用套日时段表
+                        nd_get_index_port(port, s_index, Buf, 42);
                         
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Day_Table00 + j);
-                        nd_set_index(instance, s_index, Buf, 42);//读取备用套日时段表
+                        nd_set_index_port(port, s_index, Buf, 42);
                     }
 					break;
                 default:
@@ -169,7 +171,7 @@ void FeeTable_Change(void *instance, void *pipeline)
 			memset( Buf, 0x00, 6 );
             Buf[6] = 0xFF;
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonTable_Changetime + i);
-            nd_set_index(instance, addr, Buf, 7); 
+            nd_set_index_port(port, addr, Buf, 7);
 		}
         else
         {

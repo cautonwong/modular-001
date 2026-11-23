@@ -54,6 +54,8 @@ static void freeze_now_datetime(const struct tm* time, nd_datetime_t* out)
 //并且计算保存分钟冻结8个方案中每个方案的空间大小偏移(扇区)
 int cal_record_size_sectors(void *instance, uint8_t *capture_ptr, uint8_t *depth_ptr, uint32_t oad)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t scheme = 0,obj_num, scheme_num, tmpbuf[220] = {0};
     uint16_t i, k, recordID = 0;
     uint16_t sector_size[9];
@@ -188,7 +190,7 @@ int cal_record_size_sectors(void *instance, uint8_t *capture_ptr, uint8_t *depth
         if ((oad & 0xFFFF0000) == 0x50020000)
         {
             addr_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + MinFrez_Sectors);
-            nd_set_index(instance, addr_index, (uint8_t*)&sector_size[0], 18);
+            nd_set_index_port(port, addr_index, (uint8_t*)&sector_size[0], 18);
         }
 
         return 1;
@@ -201,6 +203,8 @@ int cal_record_size_sectors(void *instance, uint8_t *capture_ptr, uint8_t *depth
 //分冻结 各方案空间分配  恢复出厂参数时，分钟冻结必须调用 
 int freez_size_sectors_init(void *instance, uint32_t oad)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t tempbuf[200], depth[1 + 2 * 15];
     uint32_t CaptureId, DepthId /*, oad = 0x50020200*/;
     struct record_storage_id_info_t  record_id_info;
@@ -221,13 +225,13 @@ int freez_size_sectors_init(void *instance, uint32_t oad)
     //maxnum = (CaptureLen - 1) / 4;
 
     //获取捕获对象
-    ret = nd_get_index(instance, CaptureId, &tempbuf[0], sizeof(tempbuf));
+    ret = nd_get_index_port(port, CaptureId, &tempbuf[0], sizeof(tempbuf));
     if (ret < 0)
     {
         return -1;
     }
     // 深度
-    ret = nd_get_index(instance, DepthId, &depth[0], sizeof(depth));
+    ret = nd_get_index_port(port, DepthId, &depth[0], sizeof(depth));
     if (ret < 0)
     {
         return -1;
@@ -285,6 +289,8 @@ int instant_freeze_judge(void *instance, void *task, void *mesg)
 
 int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 
     uint32_t sequence = 0, s_index = 0;
     struct record_storage_id_info_t record_id_info; 
@@ -306,13 +312,13 @@ int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
     }
     else
     {
-        nd_get_index(instance, record_id_info.sequence_index, (uint8_t*)&sequence, sizeof(sequence));
+        nd_get_index_port(port, record_id_info.sequence_index, (uint8_t*)&sequence, sizeof(sequence));
     }
 
     circular_info.start_mark = 0;
     circular_info.end_mark = 0xffffffffU;
     circular_info.mode =   0;
-    ret = nd_log_output(instance, record_id_info.save_index,  tmpbuf, 1, &circular_info);
+    ret = nd_log_output_port(port, record_id_info.save_index,  tmpbuf, 1, &circular_info);
 
     sequence = nd_freeze_sequence_rollback(sequence, rollback_num,
                                            (uint8_t)(circular_info.valid_num != 0));
@@ -323,11 +329,11 @@ int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 
         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mb_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mb_offset_persistent_section_start();
-        nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq], 4);
+        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq], 4);
     }
     else
     {
-        nd_set_index(instance, record_id_info.sequence_index, (uint8_t*)&sequence, sizeof(sequence));
+        nd_set_index_port(port, record_id_info.sequence_index, (uint8_t*)&sequence, sizeof(sequence));
     }
 
     return 1;
@@ -339,6 +345,8 @@ int rollback_sequence(void *instance, uint32_t oad,  uint16_t rollback_num)
 //              其他- 回滚操作
 int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 
     struct record_storage_id_info_t record_id_info; 
     uint8_t i, num = 0, buffer[10] = { 0xFF };
@@ -361,7 +369,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 
     //时间合法性判断 待调整
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSetT_Time);
-    ret = nd_get_index(instance, addr, buffer, 7);
+    ret = nd_get_index_port(port, addr, buffer, 7);
     if (ret < 0)
     {
         return -1;
@@ -371,7 +379,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 
     //时间合法性判断 待调整
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AfterSetT_Time);
-    ret = nd_get_index(instance, addr, buffer, 7);
+    ret = nd_get_index_port(port, addr, buffer, 7);
     if (ret < 0)
     {
         return -1;
@@ -388,7 +396,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
             
             addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
             nd_mb_offset_record_rollback_flag()) -  nd_mb_offset_persistent_section_start();
-            nd_set_offset(instance, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
+            nd_set_offset_port(port, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
         }
         
         num = 0;
@@ -421,7 +429,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
             
             addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
             nd_mb_offset_record_rollback_flag()) -  nd_mb_offset_persistent_section_start();
-            nd_set_offset(instance, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
+            nd_set_offset_port(port, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
         }
     }
 
@@ -430,6 +438,8 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 #endif
 int minute_freeze_judge(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t i, period[24];
     uint32_t index;
     nd_datetime_t now;
@@ -443,7 +453,7 @@ int minute_freeze_judge(void *instance, void *task, void *mesg)
 
     // 周期
     index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
-    nd_get_index(instance, index, &period[0], sizeof(period));
+    nd_get_index_port(port, index, &period[0], sizeof(period));
 
     freeze_now_datetime(nd_fr698_time(instance), &now);
 
@@ -463,6 +473,8 @@ int minute_freeze_judge(void *instance, void *task, void *mesg)
 }
 int hour_freeze_judge(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t period[24];
     uint32_t index;
     nd_datetime_t now;
@@ -478,7 +490,7 @@ int hour_freeze_judge(void *instance, void *task, void *mesg)
     }
     // 周期
     index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
-    nd_get_index(instance, index, &period[0], sizeof(period));
+    nd_get_index_port(port, index, &period[0], sizeof(period));
 
     freeze_now_datetime(nd_fr698_time(instance), &now);
     freeze_period.valid = period[0];
@@ -494,6 +506,8 @@ int hour_freeze_judge(void *instance, void *task, void *mesg)
 
 int day_freeze_judge(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t period[24]= {0}, tmp[10] = {0};
     uint32_t index;
     nd_datetime_t now;
@@ -511,7 +525,7 @@ int day_freeze_judge(void *instance, void *task, void *mesg)
 
     // 周期
     index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
-    nd_get_index(instance, index, &period[0], sizeof(period));
+    nd_get_index_port(port, index, &period[0], sizeof(period));
 
     freeze_now_datetime(nd_fr698_time(instance), &now);
     freeze_period.valid = period[0];
@@ -528,7 +542,7 @@ int day_freeze_judge(void *instance, void *task, void *mesg)
         tmp[5] = (uint8_t)((nd_fr698_time(instance)->tm_year + 1900)-2000);
 
         index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastDayFreezTime);
-        nd_set_index(instance, index, &tmp[0], 6);
+        nd_set_index_port(port, index, &tmp[0], 6);
 
         //send_recordflag_mesg(instance, task,  FlagID, NULL);
         recv_record_process(instance, FlagID, NULL);
@@ -571,6 +585,8 @@ int month_freeze_judge(void *instance, void *task, void *mesg)
 //上电日冻结补冻结处理
 int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     
     uint8_t tmp[10];
     struct tm pd_tm;
@@ -586,7 +602,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 
     //获取周期 天
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + DayFreeze_period);
-    nd_get_index(instance, s_index, &tmp[0], 3);
+    nd_get_index_port(port, s_index, &tmp[0], 3);
     
     period =  buf_to_uint16_msb(&tmp[1]);
     if (period == 0)
@@ -599,7 +615,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
     if (false == rtc_tm_valid(&nd_mb_v_powerdown_tm(instance)))    // 模拟停电时间无效          取上次停电时间
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
-        ret = nd_get_index(instance, s_index, (uint8_t *)&tmp_u32, 4);
+        ret = nd_get_index_port(port, s_index, (uint8_t *)&tmp_u32, 4);
         rtc_localtime(tmp_u32, &pd_tm);
 
         if ((ret < 0) || (tmp_u32 == 0) || (false == rtc_tm_valid(&pd_tm)))   // 冻结停电时间无效  则使用电表停电时间
@@ -616,7 +632,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
     freeze_now_datetime(&pd_tm, &pd_dt);
 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastDayFreezTime);
-    nd_get_index(instance, s_index, &tmp[0], 6);
+    nd_get_index_port(port, s_index, &tmp[0], 6);
     freeze_stored_datetime(tmp, &last_dt);
 
     count = nd_freeze_day_backfill(&now_dt, &pd_dt, &last_dt, period,
@@ -637,7 +653,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
         tmp[5] = (uint8_t)(dates[i].year - 2000);
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastDayFreezTime);
-        nd_set_index(instance, s_index, &tmp[0], 6);
+        nd_set_index_port(port, s_index, &tmp[0], 6);
 
         // 本条记录存储的时间
         uint32_to_buf_msb(0x20210200, &payload[0]);
@@ -658,6 +674,8 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 //  上电补结算冻结处理           上电调用 
 int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     
     uint8_t tmp[10];
     struct tm pd_tm;
@@ -676,7 +694,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
     if (false == rtc_tm_valid(&nd_mb_v_powerdown_tm(instance)))    // 模拟停电时间无效          取上次停电时间
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
-        ret = nd_get_index(instance, s_index, (uint8_t *)&tmp_u32, 4);
+        ret = nd_get_index_port(port, s_index, (uint8_t *)&tmp_u32, 4);
         rtc_localtime(tmp_u32, &pd_tm);
         if ((ret < 0) || (tmp_u32 == 0)  || (false == rtc_tm_valid(&pd_tm)))   // 冻结停电时间无效  则使用电表停电时间
         {
@@ -692,13 +710,13 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
     freeze_now_datetime(&pd_tm, &pd_dt);
 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillingTime);
-    nd_get_index(instance, s_index, &tmp[0], 6);
+    nd_get_index_port(port, s_index, &tmp[0], 6);
     freeze_stored_datetime(tmp, &last_dt);
 
     for(i=0;i<ND_FREEZE_BILL_DATES;i++)
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + i);
-        nd_get_index(instance, s_index, tmp, 2);
+        nd_get_index_port(port, s_index, tmp, 2);
         bill_dates[i].day = tmp[0];
         bill_dates[i].hour = tmp[1];
     }
@@ -726,7 +744,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
         tmp[5] = (uint8_t)(events[i].when.year - 2000);
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillingTime);
-        nd_set_index(instance, s_index, &tmp[0], 6);
+        nd_set_index_port(port, s_index, &tmp[0], 6);
 
         // 本条记录存储的时间
         uint32_to_buf_msb(0x20210200, &payload[0]);
@@ -748,6 +766,8 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 //结算冻结
 int bill_freeze_judge(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
         uint32_t s_index;
         nd_datetime_t now, last_bill;
         uint8_t tmp[20];
@@ -762,7 +782,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
         }
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillTimeID);
-        nd_get_index(instance, s_index, &tmp[0], 6);
+        nd_get_index_port(port, s_index, &tmp[0], 6);
 
         last_bill.second = tmp[0];
         last_bill.minute = tmp[1];
@@ -774,7 +794,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
         for(i=0;i<3;i++)
         {
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + i);
-            nd_get_index(instance, s_index, tmp, 2);
+            nd_get_index_port(port, s_index, tmp, 2);
             billdate[i][0] = tmp[0];
             billdate[i][1] = tmp[1];
         }
@@ -809,7 +829,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
             tmp[5] = (uint8_t)(now.year - 2000);
 
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBillTimeID);
-            nd_set_index(instance, s_index, &tmp[0], 6);
+            nd_set_index_port(port, s_index, &tmp[0], 6);
 
             recv_record_process(instance, FlagID, NULL);
             last_bill = now;
@@ -903,6 +923,8 @@ int recover_minFreeze_sequence(void *instance)
 // 上电调用
 int freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint32_t tmp_u32 = 0, s_index;
     
     nd_mb_trigger_insfreeze_delay_sec(instance) = 0xFFFF; 
@@ -920,7 +942,7 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
     
     tmp_u32 = 0;
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 清冻结停电时间
-    nd_set_index(instance, s_index, (uint8_t *)&tmp_u32, 4);
+    nd_set_index_port(port, s_index, (uint8_t *)&tmp_u32, 4);
     
     memset((uint8_t *)(&nd_mb_v_powerdown_tm(instance)), 0 , sizeof(nd_mb_v_powerdown_tm(instance)));
     return 1;
