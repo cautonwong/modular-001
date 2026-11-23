@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <time.h>
 
+#include "application/adapters/dl698/fr_698.h"
 #include "application/ports/platform.h"
 #include "application/ports/record_storage.h"
 #include "application/ports/resource_access.h"
@@ -74,6 +75,7 @@ typedef struct stategrid_context_t
     nd_relay_status_port_t relay_status;
     nd_metering_input_port_t metering_input;
     struct nd_fr698_report_state fr698_report;
+    struct connect_request_t cfg_connect;
 } stategrid_context_t;
 
 static inline const nd_platform_port_t *stategrid_platform_port(

@@ -84,21 +84,6 @@ struct connect_request_t get_default_connect_para(uint8_t channel)
 
 
 
-struct connect_request_t cfg_connect = {
-    0x0016,
-    {0xFF,0xFF,0xFF,0xff,0xc0,0x00,0x00,0x00},
-    {0xFF,0xFE,0xC4,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00},
-    0x0200,
-    0x0200,
-    0x01,
-    0x07d0,
-    0x00001C20,
-    0x00
-};
-    
-    
-
-
 static int __common_process(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
@@ -130,8 +115,9 @@ const pFunc_security_process Func_security[] =
 };
 
 
-static int __common_process(void *, void * pipeline, nd_dl698_msg_t*)
+static int __common_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
@@ -151,24 +137,24 @@ static int __common_process(void *, void * pipeline, nd_dl698_msg_t*)
     memset((p_apdu+cache->wr), 0x30, 32);//厂家信息
     cache->wr = cache->wr + 32;
     
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.pro_ver, 2);//版本号
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->pro_ver, 2);//版本号
     cache->wr = cache->wr + 2;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.protocal_conformance, 8);//期望协议一致性块
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->protocal_conformance, 8);//期望协议一致性块
     cache->wr = cache->wr + 8;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.function_conformance, 16);  //期望的功能一致性块 
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->function_conformance, 16);  //期望的功能一致性块
     cache->wr = cache->wr + 16;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.send_frm_size, 2);    //发送最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->send_frm_size, 2);    //发送最大尺寸
     cache->wr = cache->wr + 2;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.recv_frm_size, 2);    //接收最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->recv_frm_size, 2);    //接收最大尺寸
     cache->wr = cache->wr + 2;
-    *(p_apdu+cache->wr) = cfg_connect.client_win_size;//客户机接收帧最大窗口尺寸
+    *(p_apdu+cache->wr) = cfg->client_win_size;//客户机接收帧最大窗口尺寸
     cache->wr = cache->wr + 1;
 
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.client_apdu_size, 2);    //客户机最大可处理帧尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->client_apdu_size, 2);    //客户机最大可处理帧尺寸
     cache->wr = cache->wr + 2;
 
     p_connect_timeout = (p_apdu+cache->wr);
-    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg_connect.connect_time, 4);     //期望的应用连接超时时间    
+    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg->connect_time, 4);     //期望的应用连接超时时间
     cache->wr = cache->wr + 4;
 
 
@@ -184,6 +170,7 @@ static int __common_process(void *, void * pipeline, nd_dl698_msg_t*)
 
 static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
 
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -239,24 +226,24 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
     memset((p_apdu+cache->wr), 0x30, 32);//厂家信息
     cache->wr = cache->wr + 32;
     
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.pro_ver, 2);//版本号
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->pro_ver, 2);//版本号
     cache->wr = cache->wr + 2;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.protocal_conformance, 8);//期望协议一致性块
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->protocal_conformance, 8);//期望协议一致性块
     cache->wr = cache->wr + 8;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.function_conformance, 16);  //期望的功能一致性块 
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->function_conformance, 16);  //期望的功能一致性块
     cache->wr = cache->wr + 16;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.send_frm_size, 2);    //发送最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->send_frm_size, 2);    //发送最大尺寸
     cache->wr = cache->wr + 2;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.recv_frm_size, 2);    //接收最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->recv_frm_size, 2);    //接收最大尺寸
     cache->wr = cache->wr + 2;
-    *(p_apdu+cache->wr) = cfg_connect.client_win_size;//客户机接收帧最大窗口尺寸
+    *(p_apdu+cache->wr) = cfg->client_win_size;//客户机接收帧最大窗口尺寸
     cache->wr = cache->wr + 1;
 
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.client_apdu_size, 2);    //客户机最大可处理帧尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->client_apdu_size, 2);    //客户机最大可处理帧尺寸
     cache->wr = cache->wr + 2;
 
     p_connect_timeout = (p_apdu+cache->wr);
-    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg_connect.connect_time, 4);     //期望的应用连接超时时间    
+    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg->connect_time, 4);     //期望的应用连接超时时间
     cache->wr = cache->wr + 4;
 
     if (ret == DL698_SEC_SUCCESS)
@@ -317,6 +304,7 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
     
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -357,27 +345,27 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
     memset((p_apdu+cache->wr), 0x30, 32);//厂家信息
     cache->wr = cache->wr + 32;
     
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.pro_ver, 2);//版本号
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->pro_ver, 2);//版本号
     cache->wr = cache->wr + 2;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.protocal_conformance, 8);//期望协议一致性块
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->protocal_conformance, 8);//期望协议一致性块
     cache->wr = cache->wr + 8;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.function_conformance, 16);  //期望的功能一致性块 
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->function_conformance, 16);  //期望的功能一致性块
     cache->wr = cache->wr + 16;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.send_frm_size, 2);    //发送最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->send_frm_size, 2);    //发送最大尺寸
     cache->wr = cache->wr + 2;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.recv_frm_size, 2);    //接收最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->recv_frm_size, 2);    //接收最大尺寸
     cache->wr = cache->wr + 2;
-    *(p_apdu+cache->wr) = cfg_connect.client_win_size;//客户机接收帧最大窗口尺寸
+    *(p_apdu+cache->wr) = cfg->client_win_size;//客户机接收帧最大窗口尺寸
     cache->wr = cache->wr + 1;
 
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.client_apdu_size, 2);    //客户机最大可处理帧尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->client_apdu_size, 2);    //客户机最大可处理帧尺寸
     cache->wr = cache->wr + 2;
 
     p_connect_timeout = (p_apdu+cache->wr);
-    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg_connect.connect_time, 4);     //期望的应用连接超时时间    
+    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg->connect_time, 4);     //期望的应用连接超时时间
     cache->wr = cache->wr + 4;
 
-    nd_mb_connect_timeout(instance)[channel][cilent_index] = cfg_connect.connect_time;
+    nd_mb_connect_timeout(instance)[channel][cilent_index] = cfg->connect_time;
 
 
     len_len = esam_consult_key(instance, CA_TYPE_TER(ctx->CA) , buf+1 );
@@ -459,8 +447,9 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
     }
 }
 
-static int __signature_process(void *, void * pipeline, nd_dl698_msg_t*)
+static int __signature_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
@@ -480,24 +469,24 @@ static int __signature_process(void *, void * pipeline, nd_dl698_msg_t*)
     memset((p_apdu+cache->wr), 0x30, 32);//厂家信息
     cache->wr = cache->wr + 32;
     
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.pro_ver, 2);//版本号
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->pro_ver, 2);//版本号
     cache->wr = cache->wr + 2;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.protocal_conformance, 8);//期望协议一致性块
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->protocal_conformance, 8);//期望协议一致性块
     cache->wr = cache->wr + 8;
-    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.function_conformance, 16);  //期望的功能一致性块 
+    ndv_memcopy((p_apdu+cache->wr), (uint8_t*)&cfg->function_conformance, 16);  //期望的功能一致性块
     cache->wr = cache->wr + 16;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.send_frm_size, 2);    //发送最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->send_frm_size, 2);    //发送最大尺寸
     cache->wr = cache->wr + 2;
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.recv_frm_size, 2);    //接收最大尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->recv_frm_size, 2);    //接收最大尺寸
     cache->wr = cache->wr + 2;
-    *(p_apdu+cache->wr) = cfg_connect.client_win_size;//客户机接收帧最大窗口尺寸
+    *(p_apdu+cache->wr) = cfg->client_win_size;//客户机接收帧最大窗口尺寸
     cache->wr = cache->wr + 1;
 
-    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg_connect.client_apdu_size, 2);    //客户机最大可处理帧尺寸
+    mem_swap_cpy((p_apdu+cache->wr), (uint8_t*)&cfg->client_apdu_size, 2);    //客户机最大可处理帧尺寸
     cache->wr = cache->wr + 2;
 
     p_connect_timeout = (p_apdu+cache->wr);
-    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg_connect.connect_time, 4);     //期望的应用连接超时时间    
+    mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg->connect_time, 4);     //期望的应用连接超时时间
     cache->wr = cache->wr + 4;
 
 
@@ -576,8 +565,8 @@ int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
+    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    //struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct connect_request_t connect = {0};
     struct connect_request_t default_connect_para = {0};
@@ -627,7 +616,7 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     connect.connect_mode = *(apdu_rx +  ctx->apdu_rx_offset + offset);// 认证模式
     offset += 1;
 
-    cfg_connect.connect_mode = connect.connect_mode;
+    cfg->connect_mode = connect.connect_mode;
     
     ctx->apdu_rx_offset += sizeof(struct connect_request_t);
     
@@ -635,10 +624,9 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         result = DAR_OTHERS_ERROR;
     }
 
-    //先暂存
-    ndv_memcopy((uint8_t *)&cfg_connect_cache, (uint8_t *)&cfg_connect, sizeof(struct connect_request_t));
+    ndv_memcopy((uint8_t *)&cfg_connect_cache, (uint8_t *)cfg, sizeof(struct connect_request_t));
     default_connect_para = get_default_connect_para(channel);
-    ___get_consult_info(&cfg_connect, &connect, &default_connect_para);
+    ___get_consult_info(cfg, &connect, &default_connect_para);
     
     if (Security_MAX > connect.connect_mode){
         if(Func_security[connect.connect_mode]){
@@ -646,12 +634,10 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
             if (result == DL698_SEC_SUCCESS)
             {
                 nd_mb_clientaddr(instance)[channel] = ctx->CA;
-                //mbase_cb->connect_mode[ctx->channel] = cfg_connect.connect_mode;
             }
             else
             {
-                //失败恢复应用链接信息
-                ndv_memcopy((uint8_t *)&cfg_connect, (uint8_t *)&cfg_connect_cache, sizeof(struct connect_request_t));
+                ndv_memcopy((uint8_t *)cfg, (uint8_t *)&cfg_connect_cache, sizeof(struct connect_request_t));
             }
         }
     }

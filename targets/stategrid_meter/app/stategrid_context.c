@@ -19,6 +19,9 @@ void stategrid_context_init(stategrid_context_t *ctx)
     ctx->meter_events = &meter_events;
     ctx->lowpower_events = &lowpower_events;
     ctx->records = &records;
+    ctx->cfg_connect = default_connect;
+    /* The link starts unauthenticated until CONNECT negotiates a mode. */
+    ctx->cfg_connect.connect_mode = 0;
 }
 
 void stategrid_context_set_mbase(stategrid_context_t *ctx,

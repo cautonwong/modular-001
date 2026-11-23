@@ -442,7 +442,6 @@ extern uint8_t get_event_oad_class(uint32_t oad);
 
 
 
-extern struct connect_request_t cfg_connect;
 extern const struct connect_request_t default_connect;
 extern int fr_security_encode(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 extern uint32_t dt_buf_to_second(uint8_t* dt);
