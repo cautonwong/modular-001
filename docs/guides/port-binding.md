@@ -106,3 +106,49 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 - [ ] 端口由组合根构造注入，先于第一次使用，没有绑定全局。
 - [ ] 适配函数不含业务判断。
 - [ ] 有假端口的单元测试。
+
+## 8. 绑定现状与 exactly-once 检查设计（2026-11-23）
+
+第 2 节起的新端口用构造注入，没有绑定函数。仓库里还有三个旧端口用文件级
+`bound` 指针 + `*_bind()`，它们违反第 7 节清单，是 P0-2 可变全局的第一批：
+
+| 端口 | 全局 | 绑定函数 | 调用者 | 使用点 |
+| --- | --- | --- | --- | --- |
+| `application/ports/platform.c` | `platform.c:bound` | `nd_platform_bind` | `targets/stategrid_meter/app/platform_adapter.c:52` | `fr_axdr.c`、`fr_report.c`、`gs_freeze.c`、`runstatus.c`，共 12 处 / 5 文件 |
+| `application/ports/record_storage.c` | `record_storage.c:bound` | `nd_record_storage_bind` | `record_storage_adapter.c:47` | `fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，共 11 处 / 4 文件 |
+| `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `tools/app_resource_tool/resource_tool.c:1555`（host 工具，不在固件） | 同文件与单元测试，数量大 |
+
+只有 stategrid 固件 ELF 绑 platform 和 record_storage；IDIS 不绑这三个端口。
+
+### 8.1 exactly-once 检查
+
+目标：在 DI 迁移完成前，让“漏绑/多绑”在 CI 失败。数据来源是链接后的
+stategrid 固件 ELF，不是源码文本：
+
+1. `tools/check_port_bindings.py` 对每个固件 ELF 用 `objdump -d` 取直接
+   `bl` 边，统计指向每个 `nd_*_bind` 的调用数。
+2. 冻结表 `tools/port_bindings.txt` 写 product → port → 允许的调用者函数
+   （组合根或它调用的适配初始化），以及期望次数 1。
+3. 0 次、>1 次、或调用者不在允许列表，都失败并打印实际调用者。
+4. 间接调用（函数指针）不在计数内；今天没有这种写法。若将来出现，检查器
+   报 0 次并要求更新冻结表，属于显式决定，不是静默放过。
+5. 测试和 host 工具里的 bind 不在固件 ELF 里，天然不参与。
+
+这个检查只覆盖旧绑定端口；新端口没有绑定函数，`exactly-once` 由构造注入
+在类型上成立（消费者只收到一个指针），不需要运行期检查。
+
+### 8.2 最小 DI seam（P0-2 第一批）
+
+做法按端口逐个迁移，顺序 platform → record_storage → resource_access：
+
+- 消费者函数接收 `const nd_<能力>_port_t *`，存进自己的不透明结构体；
+  删除 `bound` 和 `*_bind()`。
+- platform 的 12 个调用点分布在 698 适配栈和 legacy freeze/runstatus；把端口
+  从 `fr_axdr`/`fr_report` 的入口传到调用点需要改 698 的调用链，文件数超过
+  10，因此本轮只出设计，不实现。
+- record_storage 的 11 个调用点同样在 698 适配栈，ripple 类似。
+- resource_access 是 legacy 内核接口（accessor 已带 `void *ctx`），迁移最大，
+  最后做。
+- 每迁移一个端口，`check:mutable-globals` 的基线下降 3（三个文件各一条）；
+  禁止用例外文件保留它们。
+- 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。
