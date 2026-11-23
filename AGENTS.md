@@ -55,7 +55,7 @@
 
 形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码、定长跳过和能量脉冲
 header 解析的边界，`formal/frama-c` 用 Eva 抽象解释证明两个 store 的请求范围和
-窗口状态（WP 需 why3/prover，暂不可用），`formal/tla` 检查 block transfer 状态
+窗口状态（WP 仍不作门禁），`formal/tla` 检查 block transfer 状态
 机和脉冲 journal 的崩溃协议，`formal/lean` 证明 FIFO 容量和脉冲 lane 的整数算术。
 本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Frama-C、
 Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。

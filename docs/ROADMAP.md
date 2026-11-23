@@ -75,8 +75,9 @@
 1. **HIL 自动化。** ESAM MAC/RN、上报确认、掉电重启、IR 光口、MX25
    wait_ready、释放耗时/WDT 时序；见 `MODULAR-001-HIL-2026-11-20.md`。
 2. **形式化扩面。** CBMC 扩到 645 地址/密码解析，TLA+ 扩到冻结/回补状态机，
-   Lean 扩到循环日志容量。Frama-C Eva 已覆盖两个 store；WP 需要 why3 和
-   prover，当前 bundle 没有，能量累加的 WP 证明留到工具就位后。
+   Lean 扩到循环日志容量。Frama-C Eva 已覆盖两个 store；WP 在装 z3/Alt-Ergo
+   后能证简单目标，但 store 契约仍不闭合，能量累加的 WP 证明留到契约形状或
+   prover 升级后。
 3. **性能/功耗预算。** sim 加周期计数、唤醒延迟、`-fstack-usage` 静态栈、
    调度抖动阈值，达标后进 CI 当硬门禁。
 4. **第二个 SoC/板型。** 用真实第二产品验证端口抽象；同时处理 `mbase`
@@ -86,8 +87,10 @@
 
 - `mbase_control_block_t` 拆分：需明确同意后才启动；当前只做边界隔离。
 - IAR 实编译、HIL：环境不具备。
-- Frama-C WP：官方 bundle 没有 why3，也没有系统 prover；演绎证明（含能量
-  累加）留到 why3/prover 就位后，当前 CI 只跑 Eva。
+- Frama-C WP：bundle 带 why3 运行时和 prover 检测数据但不带 prover；装 z3
+  4.8.12/4.13.0 或 Alt-Ergo 2.0.0 后 WP 能检测并证简单目标，但 store 契约
+  26/46（12 Timeout、8 Unknown），卡在量化内存/分离编码；不进 CI，
+  当前 CI 只跑 Eva。
 - 103 KiB 是自限预算，不是硬件限制；若确有 100 KiB 约束再回头砍 IRQ 传输。
 - 威胁模型：用户决定暂时跳过；光口是唯一物理门禁，前端必须置
   `remote_client=1` 且不得把 release 暴露为 COSEM 方法。

@@ -149,7 +149,7 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 | --- | --- | --- |
 | CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store |
 | Frama-C Eva | 抽象解释，无外部 prover，小输入空间用状态分裂加循环展开枚举 | 两个 store 的请求范围、内存安全、窗口状态和设备错误路径 |
-| Frama-C WP | 演绎验证，需要 why3 和外部 prover | 当前不可作门禁：bundle 带 why3 运行时（`lib/why3/why3.cmxs`），但没有外部 prover（Alt-Ergo/Z3/CVC5），`frama-c -wp` 只能用内置 Qed 证平凡目标，store 契约无法验证 |
+| Frama-C WP | 演绎验证，需要 why3 和外部 prover | 不作门禁：bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据但不带 prover；装 z3/Alt-Ergo 后 WP 能检测并证简单目标，store 契约仍不闭合（byte_store 26/46） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET |
 | Lean | 交互式定理证明（算术模型） | FIFO、脉冲、profile ring、mbase |
 
@@ -241,12 +241,31 @@ granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖�
 返回 -1；host 用例覆盖接受和四种拒绝。Eva 的两个 harness 用同一几何，sector
 harness 另执行一次零扇区大小的拒绝调用；byte harness 的字节内容取固定模式，
 sector harness 只在具体字节上断言窗口值，符号内容仍由 CBMC 证明。官方 Frama-C
-bundle 带 why3 运行时（`lib/why3/why3.cmxs`），但没有外部 prover
-（Alt-Ergo/Z3/CVC5），所以 `-wp` 只剩内置 Qed 能证平凡目标，store 契约无法验证，
-暂不进 CI；能量累加的 WP 证明留到外部 prover 就位后。负例证据在
-`formal/frama-c/negative/`：放宽 byte 写保护、删除擦除的窗口失效各留一份带
-Frama-C 版本头的输出，验证器分别以 `[eva:alarm]` 行和 invalid 断言拒绝；同目录
-的 10-alarm fixture 在门禁启动时自检，证明 0 alarm 计数是锚定的。
+bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据
+（`share/why3/provers-detection-data.conf`），但不带 prover。本机装 z3 4.8.12/
+4.13.0 或 Alt-Ergo 2.0.0 后 `frama-c -wp` 能检测并证简单目标，但 store 契约
+不闭合：byte_store 的带 behavior 契约副本（临时文件，未入库）26/46 证明、
+12 Timeout、8 Unknown，z3 两个版本结果一致；Alt-Ergo 2.0.0 在另一份 8-goal
+inv 契约上 7/8，`inv_ensures` Timeout。生成的 SMT 上 z3 返回 unknown（`'and' cannot be used
+in patterns`），生成的 `.why` 上 Alt-Ergo Timeout。卡点是 WP 的量化内存/分离
+编码，不是安装；没有确定的全 valid 判定，`-wp` 不作门禁。能量累加的 WP 证明
+同样留到契约形状或 prover 升级后再试（Alt-Ergo 2.6.x、CVC5，或去掉
+`\separated`/全称 region 后缀条件；进门禁需 pin solver 版本与目标数）。负例
+证据在 `formal/frama-c/negative/`：放宽 byte 写保护、删除擦除的窗口失效各留
+一份带 Frama-C 版本头的输出，验证器分别以 `[eva:alarm]` 行和 invalid 断言
+拒绝；同目录的 10-alarm fixture 在门禁启动时自检，证明 0 alarm 计数是锚定的。
+
+WP 的复现命令（`frama-c` 为 33.0 bundle，契约文件是临时副本，未入库）：
+
+```sh
+# 玩具契约：prover 接线
+frama-c -wp -wp-prover z3 -wp-timeout 30 -wp-cache none toy.c            # 8/8
+# byte_store 契约副本：z3 4.8.12 与 4.13.0 输出一致
+frama-c -wp -wp-prover z3 -wp-timeout 20 -wp-cache none byte_store_wp.c # 26/46
+# 另一份 8-goal inv 契约：Alt-Ergo 2.0.0
+frama-c -wp -wp-prover alt-ergo -wp-timeout 30 -wp-cache none inv_wp.c # 7/8
+```
+
 `MbaseSearch` 是搜索协议模型，`test_mbase_search_counts` 在
 `nd_storage_read` 边界计数；两者都不穿过 `GET_5_Frozen`/`GET_3_Event` 的
 legacy 编码路径，那条路径没有干净接缝。

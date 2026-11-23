@@ -3,9 +3,10 @@
 #
 # --strict makes a missing tool a failure; the GitHub workflow uses it after
 # installing CBMC, Frama-C, Java/TLA+ and Lean. Local runs skip what is not
-# installed. Frama-C 33 runs only the Eva plugin: the bundle carries the why3
-# runtime but no external prover (Alt-Ergo/Z3/CVC5), so WP can only discharge
-# trivial goals with Qed and is not part of this gate.
+# installed. Frama-C 33 runs only the Eva plugin. WP is not part of this gate:
+# the bundle ships the why3 runtime and prover detection data but no prover,
+# and with a system z3 or Alt-Ergo the store contracts still time out or come
+# back unknown.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
