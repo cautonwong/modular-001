@@ -109,16 +109,16 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 
 ## 8. 绑定现状与 exactly-once 检查设计（2026-11-23）
 
-第 2 节起的新端口用构造注入，没有绑定函数。仓库里还有三个旧端口用文件级
-`bound` 指针 + `*_bind()`，它们违反第 7 节清单，是 P0-2 可变全局的第一批：
+第 2 节起的新端口用构造注入，没有绑定函数。platform 已迁移为构造注入；
+仓库里还剩两个旧端口用文件级 `bound` 指针 + `*_bind()`，它们违反
+第 7 节清单，是 P0-2 可变全局的剩余项：
 
 | 端口 | 全局 | 绑定函数 | 调用者 | 使用点（不含 bind） |
 | --- | --- | --- | --- | --- |
-| `application/ports/platform.c` | `platform.c:bound` | `nd_platform_bind` | `targets/stategrid_meter/app/platform_adapter.c:52`（函数 `stategrid_platform_bind`） | `fr_axdr.c`、`fr_report.c`、`gs_freeze.c`、`runstatus.c`，共 11 处 / 4 文件 |
 | `application/ports/record_storage.c` | `record_storage.c:bound` | `nd_record_storage_bind` | `record_storage_adapter.c:47`（函数 `stategrid_record_storage_bind`） | `fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，共 10 处 / 3 文件 |
 | `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:1555`（固件内，函数 `resource_tool_bind`） | 同文件与单元测试，数量大 |
 
-stategrid 固件 ELF 绑全部三个端口；IDIS 不绑这三个端口。
+stategrid 固件 ELF 绑剩余两个端口；IDIS 不绑这些端口。
 
 ### 8.1 exactly-once 检查
 
@@ -138,23 +138,27 @@ stategrid 固件 ELF，不是源码文本：
 `meter_electricity_single_phase_cn:port-bindings` 在 `./ci.sh` 里检查 stategrid
 的 ARM ELF（由 `tools/check-firmware-link.py --elf` 保留），冻结表是
 `tools/port_bindings.txt`。`--self-check` 覆盖 0 次、多次、调用者不符、
-scratch 重复绑定和仅间接调用五种负例。三条边在 ARM ELF 上实测各 1 次。
+scratch 重复绑定和仅间接调用五种负例。冻结表里的两条边在 ARM ELF 上实测各 1 次。
 
 这个检查只覆盖旧绑定端口；新端口没有绑定函数，`exactly-once` 由构造注入
 在类型上成立（消费者只收到一个指针），不需要运行期检查。
 
 ### 8.2 最小 DI seam（P0-2 第一批）
 
-做法按端口逐个迁移，顺序 platform → record_storage → resource_access：
+做法按端口逐个迁移，顺序 platform → record_storage → resource_access。
+platform 已迁移；record_storage 是下一个：
 
 - 消费者函数接收 `const nd_<能力>_port_t *`，存进自己的不透明结构体；
   删除 `bound` 和 `*_bind()`。
-- platform 的 11 个调用点分布在 698 适配栈和 legacy freeze/runstatus；把端口
-  从 `fr_axdr`/`fr_report` 的入口传到调用点需要改 698 的调用链，文件数超过
-  10，因此本轮只出设计，不实现。
-- record_storage 的 10 个调用点同样在 698 适配栈，ripple 类似。
+- platform 已迁移：`stategrid_context_t` 持有 `nd_platform_port_t` 值，组合根
+  `stategrid_platform_bind` 填表，目标侧用 `stategrid_platform_port(ctx)` 取
+  端口。698 适配栈经 `fr_698_env.h` 的 `nd_fr698_platform(instance)` 在调用点
+  取端口，不改 698 调用链。11 个调用点已改，`nd_platform_bind` 与两处可变
+  全局已删除，冻结表删掉 platform 行。
+- record_storage 的 10 个调用点同样在 698 适配栈，下一个迁移；ripple 用同一
+  个访问器模式。
 - resource_access 是 legacy 内核接口（accessor 已带 `void *ctx`），迁移最大，
   最后做。
-- 每迁移一个端口，`check:mutable-globals` 的基线下降 3（三个文件各一条）；
+- 每迁移一个端口，`check:mutable-globals` 的基线下降该文件集合占用的条目数；
   禁止用例外文件保留它们。
 - 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。

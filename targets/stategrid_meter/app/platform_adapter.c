@@ -42,12 +42,9 @@ static void platform_device_error_reported(void *ctx)
 
 void stategrid_platform_bind(stategrid_context_t *instance)
 {
-    static nd_platform_port_t port;
-
-    port.ctx = instance;
-    port.watchdog_kick = platform_watchdog_kick;
-    port.event_output_set = platform_event_output_set;
-    port.device_error = platform_device_error;
-    port.device_error_reported = platform_device_error_reported;
-    nd_platform_bind(&port);
+    instance->platform.ctx = instance;
+    instance->platform.watchdog_kick = platform_watchdog_kick;
+    instance->platform.event_output_set = platform_event_output_set;
+    instance->platform.device_error = platform_device_error;
+    instance->platform.device_error_reported = platform_device_error_reported;
 }

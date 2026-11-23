@@ -346,6 +346,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
     uint32_t addr,last_timesec, curr_timesec;
     uint16_t rollback_seq_num[11] = { 0 };
     int ret = 0;
+    const nd_platform_port_t *platform = nd_fr698_platform(instance);
     //uint16_t FlagID[] = { MinuteFreeze1, MinuteFreeze2, MinuteFreeze3, MinuteFreeze4, MinuteFreeze5, MinuteFreeze6, MinuteFreeze7, MinuteFreeze8, HourFreeze, DayFreeze, MonthFreeze, };
     uint32_t TabOAD[11] = { 0x50020200, 0x50022200, 0x50024200, 0x50026200, 0x50028200, 0x5002A200, 0x5002C200, 0x5002E200, 0x50030200, 0x50040200, 0x50060200, };
 
@@ -398,7 +399,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
             {
                 return 1;
             }
-            nd_platform_watchdog_kick();
+            nd_platform_watchdog_kick(platform);
             ret = get_record_id_info(instance, TabOAD[i], &record_id_info);
             if (ret <= 0)
             {
@@ -581,6 +582,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
     uint16_t    period;
     uint8_t count, i;
     int ret;
+    const nd_platform_port_t *platform = nd_fr698_platform(instance);
 
     //获取周期 天
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + DayFreeze_period);
@@ -644,7 +646,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
         rtc_format_change_from_tm(&record_tm,tmp);
         mem_swap_cpy(&payload[6], &tmp[0], 7);
         recv_record_process(instance, DayFreeze, payload);
-        nd_platform_watchdog_kick();//清看门狗
+        nd_platform_watchdog_kick(platform);
     }
 
 
@@ -667,6 +669,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
     //uint8_t *p = payload;
     uint8_t count, i;
     int ret = 0;
+    const nd_platform_port_t *platform = nd_fr698_platform(instance);
 
     ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_v_powerdown_tm(instance)), sizeof(nd_mb_v_powerdown_tm(instance)));
 
@@ -734,7 +737,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
          // 记录1次结算       需根据i判断需量结算是否填空，
         // 第1结算日过后，最大需量清零                是否需要发送消息？             待添加
         recv_record_process(instance, BillFreeze, payload);
-        nd_platform_watchdog_kick();
+        nd_platform_watchdog_kick(platform);
     }
 
     return 0;

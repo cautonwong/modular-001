@@ -4,6 +4,5 @@
 # list, or only indirect/function-pointer calls fails. One line per binding:
 #   product <TAB> bind symbol <TAB> expected direct calls <TAB> allowed callers
 # Checked on the stategrid ARM ELF and the host firmware_sim; IDIS binds none.
-meter_electricity_single_phase_cn	nd_platform_bind	1	stategrid_platform_bind
 meter_electricity_single_phase_cn	nd_record_storage_bind	1	stategrid_record_storage_bind
 meter_electricity_single_phase_cn	nd_resource_bind	1	resource_tool_bind

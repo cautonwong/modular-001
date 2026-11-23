@@ -31,7 +31,7 @@ void Meter_Run_State(void *instance, void *pipeline)
     inputs.power_direction = nd_mbase_power_dir(mbase_cb);
     inputs.switch_error = nd_mbase_SwitchErrS_status(mbase_cb) == 1;
     inputs.esam_error = nd_mbase_esam_chip_abnormal(mbase_cb) == ND_EVENT_SET;
-    inputs.memory_error = nd_platform_device_error();
+    inputs.memory_error = nd_platform_device_error(nd_fr698_platform(instance));
     inputs.rtc_error = nd_mbase_RTCErrS_status(mbase_cb) == 1;
     inputs.over_current = get_activeflag(instance, OverCurrentAS) == true;
     inputs.infrared_authenticated = nd_mbase_infrared_auth_timeout(mbase_cb) > 0;
