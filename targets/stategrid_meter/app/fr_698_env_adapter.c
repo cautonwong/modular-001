@@ -46,6 +46,11 @@ const nd_record_storage_port_t *nd_fr698_record_storage(void *instance)
     return stategrid_record_storage_port(instance);
 }
 
+const nd_resource_port_t *nd_fr698_resource_access(void *instance)
+{
+    return stategrid_resource_port(instance);
+}
+
 void *nd_fr698_plc_ctx(void *instance)
 {
     return instance != NULL ? ((stategrid_context_t *)instance)->plc_698_ctx : 0;
