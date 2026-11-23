@@ -305,6 +305,37 @@ def component_coverage(product, groups, linked, source_exceptions):
     return errors, linked_components, header_only
 
 
+TEST_LIST = "tests/CMakeLists.txt"
+
+
+def compiled_in(source, manifest=TEST_LIST):
+    """Return True when an uncommented test-list token compiles this source."""
+    path = ROOT / manifest
+    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    relative = os.path.relpath(source, ROOT)
+    tokens = [token for line in text.splitlines()
+              for token in re.split(r"[\s();]+", line.split("#", 1)[0]) if token]
+    return any(token.endswith(relative) for token in tokens)
+
+
+def accounting_errors(scope, declared, index):
+    """Require every source of a firmware-selected component to land.
+
+    A component source that no firmware product selects must be compiled by
+    the host test list, so a source cannot drop out of every build silently.
+    """
+    errors = []
+    for name in sorted(scope):
+        for source in product_manifest.component_sources(index[name]):
+            key = os.path.normpath(str(source))
+            if key in declared or compiled_in(key):
+                continue
+            errors.append(
+                f"{name} source {show(source)} is not selected by any firmware "
+                f"product and not compiled by {TEST_LIST}")
+    return errors
+
+
 def non_firmware_errors(product_file, index):
     product = product_file.parent.name
     components, errors = product_manifest.closure(product_file, index)
@@ -408,13 +439,7 @@ def check_precondition(spec, product, selected, closure, component, source, inde
             return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
                     f"{product} {how} {argument}")
     elif kind == "test":
-        path = ROOT / argument
-        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-        relative = os.path.relpath(source, ROOT)
-        lines = [line.split("#", 1)[0] for line in text.splitlines()]
-        tokens = [token for line in lines
-                  for token in re.split(r"[\s();]+", line) if token]
-        if not any(token.endswith(relative) for token in tokens):
+        if not compiled_in(source, argument):
             return (f"{BASELINE.name}: {os.path.relpath(source, ROOT)} check fails: "
                     f"{argument} does not compile it")
     elif kind == "closure":
@@ -437,6 +462,8 @@ def check():
     errors.extend(mapping_errors)
     evidence = {}
     products = {}
+    scope = set()
+    declared_any = set()
 
     for product_file in product_manifest.product_paths():
         product = product_file.parent.name
@@ -461,6 +488,8 @@ def check():
         selected = {name for name, _ in groups}
         declared = {os.path.normpath(str(source))
                     for _, sources in groups for source in sources}
+        scope.update(selected)
+        declared_any.update(declared)
         errors.extend(reverse_coverage(product, selected, declared, linked,
                                        raw_claims, delivered_claims))
         product_errors, linked_count, header_only = component_coverage(
@@ -505,6 +534,8 @@ def check():
                                    index, evidence[product])
         if error:
             errors.append(error)
+
+    errors.extend(accounting_errors(scope, declared_any, index))
 
     if errors:
         for error in errors:
