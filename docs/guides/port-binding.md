@@ -114,11 +114,11 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 
 | 端口 | 全局 | 绑定函数 | 调用者 | 使用点（不含 bind） |
 | --- | --- | --- | --- | --- |
-| `application/ports/platform.c` | `platform.c:bound` | `nd_platform_bind` | `targets/stategrid_meter/app/platform_adapter.c:52` | `fr_axdr.c`、`fr_report.c`、`gs_freeze.c`、`runstatus.c`，共 11 处 / 4 文件 |
-| `application/ports/record_storage.c` | `record_storage.c:bound` | `nd_record_storage_bind` | `record_storage_adapter.c:47` | `fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，共 10 处 / 3 文件 |
-| `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `tools/app_resource_tool/resource_tool.c:1555`（host 工具，不在固件） | 同文件与单元测试，数量大 |
+| `application/ports/platform.c` | `platform.c:bound` | `nd_platform_bind` | `targets/stategrid_meter/app/platform_adapter.c:52`（函数 `stategrid_platform_bind`） | `fr_axdr.c`、`fr_report.c`、`gs_freeze.c`、`runstatus.c`，共 11 处 / 4 文件 |
+| `application/ports/record_storage.c` | `record_storage.c:bound` | `nd_record_storage_bind` | `record_storage_adapter.c:47`（函数 `stategrid_record_storage_bind`） | `fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，共 10 处 / 3 文件 |
+| `application/ports/resource_access.c` | `resource_access.c:bound` | `nd_resource_bind` | `targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:1555`（固件内，函数 `resource_tool_bind`） | 同文件与单元测试，数量大 |
 
-只有 stategrid 固件 ELF 绑 platform 和 record_storage；IDIS 不绑这三个端口。
+stategrid 固件 ELF 绑全部三个端口；IDIS 不绑这三个端口。
 
 ### 8.1 exactly-once 检查
 
@@ -126,13 +126,19 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 stategrid 固件 ELF，不是源码文本：
 
 1. `tools/check_port_bindings.py` 对每个固件 ELF 用 `objdump -d` 取直接
-   `bl` 边，统计指向每个 `nd_*_bind` 的调用数。
+   `bl`（ARM）/ `call`（host）边，统计指向每个 `nd_*_bind` 的调用数。
 2. 冻结表 `tools/port_bindings.txt` 写 product → port → 允许的调用者函数
    （组合根或它调用的适配初始化），以及期望次数 1。
 3. 0 次、>1 次、或调用者不在允许列表，都失败并打印实际调用者。
 4. 间接调用（函数指针）不在计数内；今天没有这种写法。若将来出现，检查器
-   报 0 次并要求更新冻结表，属于显式决定，不是静默放过。
-5. 测试和 host 工具里的 bind 不在固件 ELF 里，天然不参与。
+   报 0 次并要求更新冻结表。
+5. 测试里的 bind 不在固件 ELF 里，天然不参与。
+
+已落地：`check:port-bindings-sim` 检查 host `firmware_sim`，
+`meter_electricity_single_phase_cn:port-bindings` 在 `./ci.sh` 里检查 stategrid
+的 ARM ELF（由 `tools/check-firmware-link.py --elf` 保留），冻结表是
+`tools/port_bindings.txt`。`--self-check` 覆盖 0 次、多次、调用者不符、
+scratch 重复绑定和仅间接调用五种负例。三条边在 ARM ELF 上实测各 1 次。
 
 这个检查只覆盖旧绑定端口；新端口没有绑定函数，`exactly-once` 由构造注入
 在类型上成立（消费者只收到一个指针），不需要运行期检查。
