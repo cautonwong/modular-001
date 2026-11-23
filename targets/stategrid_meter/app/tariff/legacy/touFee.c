@@ -12,6 +12,7 @@
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 //dependencies
     //1.user define
     //2.mesg[秒]
@@ -260,7 +261,8 @@ void TouFeePro(void *instance, void *pipeline)
     if( (nd_mb_port_tou_cut(instance)) && (nd_mb_mul_port_mode(instance) == ND_MB_FLAG_PORT_TOU_CUT) )
     {
         opreate_second_pluse(2);
-        nd_timer_start_one(ND_TIMER_MULTIFUNCTION_PORT, 8);
+        nd_timer_start_one(stategrid_timer_port(instance),
+                           ND_TIMER_MULTIFUNCTION_PORT, 8);
     }
 }
 

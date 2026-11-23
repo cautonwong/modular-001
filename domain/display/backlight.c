@@ -1,17 +1,10 @@
 #include "domain/display/backlight.h"
 #include <stddef.h>
 
-static const nd_backlight_port_t *bound;
-
-void nd_backlight_bind(const nd_backlight_port_t *port)
+void nd_backlight_set(const nd_backlight_port_t *port, int on)
 {
-    bound = port;
-}
-
-void nd_backlight_set(int on)
-{
-    if (bound != NULL && bound->set != NULL)
+    if (port != NULL && port->set != NULL)
     {
-        bound->set(bound->ctx, on);
+        port->set(port->ctx, on);
     }
 }

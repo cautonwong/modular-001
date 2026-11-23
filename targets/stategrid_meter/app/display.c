@@ -13,6 +13,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "string.h"
 #include "domain/display/backlight.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/display_applications.h"
@@ -685,7 +686,7 @@ void Send_DisplayData(void *instance, void *pipeline)
 void AllDisplayLCD(void *instance, void *pipeline)
 {
 	
-    nd_backlight_set(1);
+    nd_backlight_set(stategrid_backlight_port(instance), 1);
 	if((nd_mb_lcd_poweron_all_dis_time(instance) > 30) || (nd_mb_lcd_poweron_all_dis_time(instance) == 0))
 		nd_mb_auto_inv(instance) = 5;
     else
@@ -719,7 +720,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
         if( *nd_fr698_power_state(instance) == AC_POWER_ON )
         {
             nd_mb_backlight_tmr(instance) = nd_mb_backlight_key_time(instance);//按键时,背光点亮
-            nd_backlight_set(1); // 这里打开背光,保证显示与背光相对同步，测试提出显示与背光没有同步
+            nd_backlight_set(stategrid_backlight_port(instance), 1);
         }
         else
         {

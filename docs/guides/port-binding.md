@@ -112,19 +112,22 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 第 2 节起的新端口用构造注入，没有绑定函数。platform、record_storage 和
 resource_access 已迁移为构造注入；application/ports 里已没有绑定函数和
 绑定全局。R4 删除了 resource_access 的 12 个旧包装、`nd_resource_bind` 与
-文件级 `bound`，`resource_tool_bind` 只填 `ctx->resource`：
+文件级 `bound`，`resource_tool_bind` 只填 `ctx->resource`。R5a 删除了 timer
+和 backlight 的 `nd_*_bind` 与文件级 `bound`，组合根改为填 `ctx->timer` /
+`ctx->backlight`：
 
 | 端口 | 全局 | 绑定函数 | 调用者 | 状态 |
 | --- | --- | --- | --- | --- |
 | `application/ports/resource_access.c` | 无（R4 删除） | 无（R4 删除） | `resource_tool_bind` 只填 `ctx->resource` | 已迁移 |
-| `domain/common/timer.c` | `bound` | `nd_timer_bind` | `stategrid_timer_bind` | 待迁移 |
-| `domain/display/backlight.c` | `bound` | `nd_backlight_bind` | `stategrid_backlight_bind` | 待迁移 |
+| `domain/common/timer.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_timer_bind` 只填 `ctx->timer` | 已迁移 |
+| `domain/display/backlight.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_backlight_bind` 只填 `ctx->backlight` | 已迁移 |
 | `domain/load_control/relay_status.c` | `bound` | `nd_relay_status_bind` | `stategrid_relay_status_bind` | 待迁移 |
 | `domain/metering/metering_input.c` | `bound` | `nd_metering_input_bind` | `stategrid_metering_input_bind` | 待迁移 |
 
-domain 的四个旧端口各自被一个 stategrid adapter 调用一次，`bound` 在
-mutable-globals 冻结集里；迁移它们不在 R4 范围，checker 用
-`KNOWN_REMAINING_BINDS` 列出这四个符号。record_storage 的
+domain 还剩两个旧端口（relay_status、metering_input），各自被一个 stategrid
+adapter 调用一次，`bound` 在 mutable-globals 冻结集里；R5b 迁移它们并删除
+`tools/port_binding_exceptions.txt` 和本节。当前 checker 从该例外文件列出
+这两个符号。record_storage 的
 10 个使用点（`fr_645.c`、`fr_698_connect.c`、`fr_axdr.c`，3 文件）已改为在
 调用点经 `nd_fr698_record_storage(instance)` / `nd_fr645_record_storage(instance)`
 取端口，`nd_record_storage_bind` 与两处可变全局（`record_storage.c:bound`、
@@ -139,23 +142,26 @@ mutable-globals 冻结集里；迁移它们不在 R4 范围，checker 用
    `bl`（ARM）/ `call`（host）边，按行统计指向该 bind 的调用数；0 次、
    >1 次、调用者不在允许列表、或只有间接调用都失败。
 2. 产品没有行时（R4 后表为空），用 `objdump -t` 扫 ELF 定义的函数符号；
-   任何匹配 `nd_*_bind` 且不在 checker 的 `KNOWN_REMAINING_BINDS` 里的
-   符号失败。已知的四个 domain 绑定只打印，不失败。
+   任何不在 `tools/port_binding_exceptions.txt` 里的 `nd_*_bind` 符号失败。
+   例外文件里的两个 domain 绑定按该行记录的 caller 构造成 expected 1 的行，
+   复用第 1 条的 `bl`/`call` 分析：0 次、多次、调用者不符、仅间接调用都失败。
 3. `--self-check` 覆盖 0 次、多次、调用者不符、scratch 重复绑定、仅间接
-   调用、空表 + 合成 `nd_*_bind`（必须失败）、空表 + 无 bind（必须通过）。
+   调用、空表 + 合成 `nd_*_bind`（必须失败）、空表 + 无 bind（必须通过）、
+   例外的有效豁免、例外调两次、例外错误 caller、过期例外（失败）。
 
 已落地：`check:port-bindings-sim` 检查 host `firmware_sim`，
 `meter_electricity_single_phase_cn:port-bindings` 在 `./ci.sh` 里检查 stategrid
 的 ARM ELF（由 `tools/check-firmware-link.py --elf` 保留）。R4 后两个 stage
-都走 0 行路径，打印 `0-bind: no undeclared nd_*_bind symbol` 并列出四个已知
+都走 0 行路径，打印 `0-bind: no undeclared nd_*_bind symbol` 并列出两个已知
 剩余绑定。删除 `nd_resource_bind` 之前的 ELF 会被新扫描判失败（实测
 `nd_resource_bind: undeclared nd_*_bind function symbol`）。
 
 0 行路径把每个命中的例外按 expected 1 + 文件里的 caller 构造成行，复用同一套
 反汇编校验：0 次、多次、调用者不符或仅间接调用都失败；未列出的 `nd_*_bind`
-仍失败。四个绑定登记在 tracked 的 `tools/port_binding_exceptions.txt`
-（符号、调用者、理由、到期日、批准人；过期即失败）。把其中一个迁到构造注入时
-同步删掉该行，0 行扫描才会重新覆盖它。
+仍失败。剩余两个绑定登记在 tracked 的 `tools/port_binding_exceptions.txt`
+（符号、调用者、理由、到期日、批准人；过期即失败）。R5a 已按此删掉 timer 和
+backlight 两行；R5b 迁移 relay_status 和 metering_input 后删除该文件和本节。
+把其中一个迁到构造注入时同步删掉该行，0 行扫描才会重新覆盖它。
 
 这个检查只覆盖旧绑定端口；新端口没有绑定函数，`exactly-once` 由构造注入
 在类型上成立（消费者只收到一个指针），不需要运行期检查。
@@ -255,6 +261,17 @@ mutable-globals 冻结集里；迁移它们不在 R4 范围，checker 用
   `nd_get_index` 桩，无调用者、被 `--gc-sections` 丢弃、最终 ELF 无符号，
   IDIS 也不链接 `application/ports`。建议另立单元删除该桩（或整个
   `legacy_stubs.c`）；在有 IDIS 消费者之前不给它接真实端口。
+- R5a 已迁移 timer 和 backlight：`stategrid_context_t` 分别持有
+  `nd_timer_port_t` 和 `nd_backlight_port_t` 值，`stategrid_timer_bind` /
+  `stategrid_backlight_bind` 接收实例并只填字段，目标侧用
+  `stategrid_timer_port(ctx)` / `stategrid_backlight_port(ctx)` 在调用点取端口
+  （`touFee.c` 1 处、`display.c` 2 处、`display_control_adapter.c` 1 处）。
+  两处 `bound`、两个静态 port 和两个 `nd_*_bind` 已删除；静态 port 是
+  `static const`，本来就不在 mutable 计数里，所以 mutable globals 242 → 240
+  （只减两个 bound），冻结表删掉两行。ARM 账：text 207,880 不变，bss
+  30,204 → 30,196（−8），ELF 335,716 → 335,400（−316），ROM 208,472 不变；
+  context +16 B 在 arena 内。例外文件只剩 relay_status 和 metering_input
+  两行；R5b 迁移这两个端口后删除例外文件和本节。
 - 每迁移一个端口，`check:mutable-globals` 的基线下降该文件集合占用的条目数；
   禁止用例外文件保留它们。
 - 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。

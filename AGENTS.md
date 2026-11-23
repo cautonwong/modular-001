@@ -30,7 +30,7 @@
 | 规则 | 执行 |
 | --- | --- |
 | 不新增可变全局 | `check:mutable-globals` 对比 `tools/mutable_globals_frozen.txt`；增长需在 `tools/mutable_globals_exceptions.txt` 写理由、到期日、批准人，过期即失败 |
-| 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，未声明的 `nd_*_bind` 即失败，`tools/port_binding_exceptions.txt` 里的四个待迁移 domain 绑定按文件中的调用者校验恰好一次，条目需写理由、到期日与批准人，过期即失败 |
+| 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，未声明的 `nd_*_bind` 即失败，`tools/port_binding_exceptions.txt` 里的两个待迁移 domain 绑定按文件中的调用者校验恰好一次，条目需写理由、到期日与批准人，过期即失败 |
 | 设计记录不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 里的 `/tmp/` 路径 |
 | 依赖方向、端口与组合根 | `check:layers`、`check:components` |
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
