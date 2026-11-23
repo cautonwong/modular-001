@@ -77,6 +77,8 @@ static int rn8209_command(uint8_t command)
 static int rn8209_apply_adjustment(void *instance,
                                    const struct Rn8209AdjSet_t *set)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     static const uint16_t heat_defaults[9] = {
         0x3E40, 0x3F41, 0x4042, 0x4143, 0x4244,
         0x4345, 0x4446, 0x4547, 0x4648,
@@ -111,7 +113,7 @@ static int rn8209_apply_adjustment(void *instance,
     if ((nd_meter_status_metertype(instance) & F_Compen_En) == F_Compen_En) {
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16)
                 + Heat_Cmp_Value);
-        nd_get_index(instance, addr, (uint8_t *)&data, 2);
+        nd_get_index_port(port, addr, (uint8_t *)&data, 2);
         for (i = 0; i < 9; i++) {
             if (data == heat_defaults[i]) {
                 break;
@@ -133,6 +135,8 @@ static int rn8209_apply_adjustment(void *instance,
 
 static int rn8209_chip_start(void *instance)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     nd_rn8209_control_param_t param;
     struct Rn8209AdjSet_t set;
     uint32_t temp = 0;
@@ -140,7 +144,7 @@ static int rn8209_chip_start(void *instance)
     uint32_t addr;
 
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
-    nd_get_index(instance, addr, (uint8_t *)&temp, 4);
+    nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
     param.pstart = (uint16_t)temp;
     param.hfconst = (uint16_t)(temp >> 16);
     param.gain = 0;
@@ -158,7 +162,7 @@ static int rn8209_chip_start(void *instance)
     }
 
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index(instance, addr, adj_buf, 8);
+    nd_get_index_port(port, addr, adj_buf, 8);
     memcpy(&set, adj_buf, sizeof(set));
     (void)rn8209_apply_adjustment(instance, &set);
     nd_meter_status_emu_error_set(instance, 0);
@@ -176,6 +180,8 @@ int rn8209_target_power(void *instance, int power_on)
 
 int rn8209_target_check(void *instance)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     nd_rn8209_control_param_t param;
     struct Rn8209AdjSet_t set;
     uint32_t temp = 0;
@@ -183,14 +189,14 @@ int rn8209_target_check(void *instance)
     uint32_t addr;
 
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
-    nd_get_index(instance, addr, (uint8_t *)&temp, 4);
+    nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
     param.hfconst = (uint16_t)(temp >> 16);
     param.pstart = 0;
     if (param.hfconst == 0 || param.hfconst == 0xFFFFu) {
         param.hfconst = Hfconst_default;
     }
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index(instance, addr, adj_buf, 8);
+    nd_get_index_port(port, addr, adj_buf, 8);
     memcpy(&set, adj_buf, sizeof(set));
     param.gain = set.Gpq;
 
@@ -222,6 +228,8 @@ float cal_kp(unsigned int hfcst)
 /*自热补偿函数*/
 void heat_compensate(void *instance, void *pipeline)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 	uint8_t i;
 	uint16_t tmp[15],value=0,nowtime=0;
     uint32_t s_index=0;
@@ -235,7 +243,7 @@ void heat_compensate(void *instance, void *pipeline)
 			{
                 rn8209_read(ND_RN8209_GPQA, &value, 2);   //读取计量芯片寄存器增益值
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
-                nd_get_index(instance, s_index, (uint8_t*)&tmp, 30); //读取EE中的补偿值
+                nd_get_index_port(port, s_index, (uint8_t*)&tmp, 30);
 
                 if(tmp[14-i] != value)
                 {
@@ -258,7 +266,7 @@ void heat_compensate(void *instance, void *pipeline)
 			if(adj_std_source.countend>30)
 			{
 				s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-                nd_get_index(instance, s_index, (uint8_t*)&value, 2); //读取EE中的增益值
+                nd_get_index_port(port, s_index, (uint8_t*)&value, 2);
                 
                 rn8209_write(ND_RN8209_GPQA, &value, 2);
                 adj_std_source.lock &= ~lock_heat_compensate;
@@ -272,6 +280,8 @@ void heat_compensate(void *instance, void *pipeline)
 /* 电压影响量补偿 */
 void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 	uint16_t value=0,tmp=0;
     uint32_t s_index=0;
     uint8_t buf[8];
@@ -279,7 +289,7 @@ void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 	if(mode == compensate_start)    //开始
 	{
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-        nd_get_index(instance, s_index, (uint8_t *)&emu_voltage_adj.un80_offset, 8); //读取EE中的补偿值
+        nd_get_index_port(port, s_index, (uint8_t *)&emu_voltage_adj.un80_offset, 8);
 
 		if(nd_mb_voltage_ac(instance) > 1750)
 		{
@@ -313,7 +323,7 @@ void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 		{
             rn8209_command(ND_RN8209_CMD_WR_EN);
 			s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-            nd_get_index(instance, s_index, (uint8_t *)&buf[0], 8); //读取EE中的补偿值
+            nd_get_index_port(port, s_index, (uint8_t *)&buf[0], 8);
 
             memcpy(&tmp, (uint8_t *)&buf[2], 2);//功率偏移
             rn8209_write(ND_RN8209_APOSA, &tmp, 2);
@@ -388,6 +398,8 @@ uint8_t get_uip(void *instance, uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t c
 /***************************** 0.5L 100%Ib 增益，相位修正 *********************************/
 void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     unsigned char i=0, Tofst , j=0, adj_buf[8];
     signed short Pgain;
     unsigned long TempUrms=0, TempIrms=0, TempPw=0, CalcPw=0, Corretion_Pw=0, U_value=0, I1_value=0, I2_value=0, P_value=0;
@@ -443,12 +455,12 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             }
 
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-            nd_get_index(instance, addr, (uint8_t*)&adj_buf[0], 8);
+            nd_get_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
             memcpy((uint8_t*)&adj_buf[0], (uint8_t*)&Pgain, 2);
-            nd_set_index(instance, addr, (uint8_t*)&adj_buf[0], 8);
+            nd_set_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
             
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-            nd_set_index(instance, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
+            nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
             
             rn8209_write(ND_RN8209_GPQA, &Pgain, 2);
             CalcPw = (unsigned long)((float)TempPw*(1+err));
@@ -467,7 +479,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
             adj_buf[6] = Tofst;
-            nd_set_index(instance, addr, (uint8_t*)adj_buf, 8);
+            nd_set_index_port(port, addr, (uint8_t*)adj_buf, 8);
             
             rn8209_command(ND_RN8209_CMD_WR_DIS);
             
@@ -481,7 +493,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             Rn8209Adj_K.in = (float)Factory3.Ian/10/I2_value;
             
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-            nd_set_index(instance, addr, (uint8_t*)&Rn8209Adj_K.u, 16); 
+            nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
         }
     }
 }
@@ -524,6 +536,8 @@ unsigned long Get_Aver(void *instance, unsigned char Reg_Addr)
 //电流A/B有效值偏置修正(220V,I=0,1.0)
 unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 	unsigned long SPIOpData,s_index=0,index=0;
     unsigned char temp_buffer[8]={0,};
     int32_t offset = 0;
@@ -538,7 +552,7 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
     }
 	
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + index);    
-    nd_get_index(instance, s_index, temp_buffer, 8);
+    nd_get_index_port(port, s_index, temp_buffer, 8);
     
 	if(CH == 1) SPIOpData = Get_Aver(instance, 0X22);
 	else SPIOpData = Get_Aver(instance, 0X23);
@@ -552,7 +566,7 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
     temp_buffer[5] = (unsigned char)(SPIOpData>>16);
     
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + index);    
-    nd_set_index(instance, s_index, temp_buffer, 8);
+    nd_set_index_port(port, s_index, temp_buffer, 8);
 
     memcpy((uint8_t*)&offset, (uint8_t*)&temp_buffer[4], 2);
     
@@ -568,6 +582,8 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
 /************************************ 5%Ib 功率偏移修正 *******************************/
 void Poffset_adj_oneself(void *instance)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     int32_t Gpqa, Aposa;
     uint32_t s_index = 0;
     float temp2=0;
@@ -585,7 +601,7 @@ void Poffset_adj_oneself(void *instance)
             adj_poffset.power_avg = adj_poffset.power_avg/10;//留1位小数
             adj_poffset.ps = adj_poffset.ps/10; //留1位小数
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);    
-            nd_get_index(instance, s_index, buffer, 8);
+            nd_get_index_port(port, s_index, buffer, 8);
             memcpy(&Gpqa, &buffer[0], 2);   //取增益
             
             if(Gpqa&0x8000)
@@ -607,7 +623,7 @@ void Poffset_adj_oneself(void *instance)
             rn8209_command(ND_RN8209_CMD_WR_DIS);
              
             memcpy(&buffer[2] , &Aposa , 2);
-            nd_set_index(instance, s_index, buffer, 8); //写功率偏移
+            nd_set_index_port(port, s_index, buffer, 8);
 
             //写电压影响量补偿
             for(i=0;i<4;i++)  
@@ -615,7 +631,7 @@ void Poffset_adj_oneself(void *instance)
                 memcpy((uint8_t *)&tmp[i*2], &Aposa , 2);
             }
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-            nd_set_index(instance, s_index, (uint8_t *)tmp, 8); 
+            nd_set_index_port(port, s_index, (uint8_t *)tmp, 8);
         }
     }
 }
@@ -642,6 +658,8 @@ const  meterchip  Mtable[9]=
 
 uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t addr=0,lenth=0,i;
     int16_t tmp[15]={0,};
     uint32_t s_index=0,data=0;
@@ -656,7 +674,7 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
         if(slot >= sizeof(tmp) / sizeof(tmp[0]))	return false;
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_05L);
-        nd_get_index(instance, s_index, (uint8_t*)&tmp[0], 30); //读取EE中的补偿值
+        nd_get_index_port(port, s_index, (uint8_t*)&tmp[0], 30);
         memcpy( (p_tx+1), (uint8_t*)&tmp[slot], 2);
         return 2;
     }
@@ -665,14 +683,14 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
         if(addr >= 0x9F)	return false;
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
-        nd_get_index(instance, s_index, (uint8_t*)&tmp[0], 30); //读取EE中的补偿值
+        nd_get_index_port(port, s_index, (uint8_t*)&tmp[0], 30);
         memcpy( (p_tx+1), (uint8_t*)&tmp[addr-0x90], 2);
         return 2;
     }
     else if(addr >= 0x80)//电压影响量
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-        nd_get_index(instance, s_index, (uint8_t *)&tmp[0], 8); //读取EE中的补偿值
+        nd_get_index_port(port, s_index, (uint8_t *)&tmp[0], 8);
         switch(addr)
         {
             case 0x80://80%
@@ -726,6 +744,8 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
 
 int rn8209c_set( void *instance, uint8_t *p_rx )
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint8_t addr=0,lenth=0,temp_buffer[8]={0};
     int16_t tmp,temp[15]={0,};
     uint32_t s_index=0,data=0;
@@ -759,7 +779,7 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
         rn8209_command(ND_RN8209_CMD_WR_DIS);
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);    //火线增益、相位
-        nd_get_index(instance, s_index, temp_buffer, 8); 
+        nd_get_index_port(port, s_index, temp_buffer, 8);
         switch(addr)//存入EEPROM
         {
             case 0x05://增益
@@ -781,20 +801,20 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
                 temp_buffer[7] = (uint8_t)(data>>8);
                 break;
         }
-        nd_set_index(instance, s_index, temp_buffer, 8); 
+        nd_set_index_port(port, s_index, temp_buffer, 8);
         if(addr == 0x0A)    //功率偏置设置时刷新电压影响量参数
         {
             memset(temp_buffer, 0x00, 8);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-            nd_get_index(instance, s_index, (uint8_t *)&temp_buffer, 8);
+            nd_get_index_port(port, s_index, (uint8_t *)&temp_buffer, 8);
             temp_buffer[2] = (uint8_t)data;
             temp_buffer[3] = (uint8_t)(data>>8);
-            nd_set_index(instance, s_index, (uint8_t *)&temp_buffer, 8); 
+            nd_set_index_port(port, s_index, (uint8_t *)&temp_buffer, 8);
         }
           
         memset(temp_buffer, 0x00, 8);
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);    
-        nd_get_index(instance, s_index, temp_buffer, 4);
+        nd_get_index_port(port, s_index, temp_buffer, 4);
         switch(addr)
         {
             case 0x03:  //启动阀值
@@ -806,7 +826,7 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
                 temp_buffer[3] = (uint8_t)(data>>8);
                 break;
         }
-        nd_set_index(instance, s_index, temp_buffer, 4);
+        nd_set_index_port(port, s_index, temp_buffer, 4);
     }
     else if(addr >= 0xA0)//0.5L 自热影响量
     {
@@ -814,23 +834,23 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
         if(slot >= sizeof(temp) / sizeof(temp[0])) return false;
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_05L);
-        nd_get_index(instance, s_index, (uint8_t*)&temp[0], 30);
+        nd_get_index_port(port, s_index, (uint8_t*)&temp[0], 30);
         memcpy((uint8_t*)&temp[slot], (uint8_t*)(buf), 2);
-        nd_set_index(instance, s_index, (uint8_t*)&temp[0], 30);
+        nd_set_index_port(port, s_index, (uint8_t*)&temp[0], 30);
     }
     else if(addr>=0x90)//自热影响
     {
         if(addr >= 0x9F) return false;
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
-        nd_get_index(instance, s_index, (uint8_t*)&temp[0], 30);
+        nd_get_index_port(port, s_index, (uint8_t*)&temp[0], 30);
         memcpy((uint8_t*)&temp[addr-0x90], (uint8_t*)(buf), 2);
-        nd_set_index(instance, s_index, (uint8_t*)&temp[0], 30);
+        nd_set_index_port(port, s_index, (uint8_t*)&temp[0], 30);
     }
     else if(addr>=0x80)//电压影响量
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);    
-        nd_get_index(instance, s_index, (uint8_t*)&temp[0], 8);
+        nd_get_index_port(port, s_index, (uint8_t*)&temp[0], 8);
         switch(addr)
         {
             case 0x80:
@@ -849,12 +869,12 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
                 return false;
                 break;
         }
-        nd_set_index(instance, s_index, (uint8_t*)&temp[0], 8);
+        nd_set_index_port(port, s_index, (uint8_t*)&temp[0], 8);
     }
     else if(addr == 0x51)   //自热补偿（硬件）
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Cmp_Value);
-        nd_set_index(instance, s_index, (uint8_t*)&data, 2);//读取自热补偿值
+        nd_set_index_port(port, s_index, (uint8_t*)&data, 2);
         
         rn8209_command(ND_RN8209_CMD_WR_EN);
         rn8209_command(0x02);
@@ -870,6 +890,8 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
 
 void meteric_para_clr(void *instance, uint8_t *p_rx)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint32_t s_index=0;
     uint16_t pstart=0,hfconst=0;
     uint8_t buf[40]={0,};
@@ -877,10 +899,10 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
     
     memset(buf, 0x00, 8);
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);    //火线增益、相位
-    nd_set_index(instance, s_index, buf, 8); 
+    nd_set_index_port(port, s_index, buf, 8);
     
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain1);    //零线增益、相位
-    nd_set_index(instance, s_index, buf, 8); 
+    nd_set_index_port(port, s_index, buf, 8);
     
     pstart = Pstart_default;
     memcpy(buf, (uint8_t*)&pstart, 2);
@@ -899,7 +921,7 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
     }
         
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
-    nd_set_index(instance, s_index, buf, 4); 
+    nd_set_index_port(port, s_index, buf, 4);
     
     memset((uint8_t*)&Rn8209Adj_K.u, 0x00, 16);
     Rn8209Adj_K.u = REAL_K_U_INIT;
@@ -914,16 +936,16 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
     }
     
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-    nd_set_index(instance, s_index, (uint8_t*)&Rn8209Adj_K.u, 16);//存储至EE
+    nd_set_index_port(port, s_index, (uint8_t*)&Rn8209Adj_K.u, 16);
     
     if((nd_mb_metertype(instance) & F_Compen_En) == F_Compen_En)    //开启补偿功能
     {
         memset(buf, 0x00, 8);
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-        nd_set_index(instance, s_index, (uint8_t*)&buf[0], 8);//清空电压影响量
+        nd_set_index_port(port, s_index, (uint8_t*)&buf[0], 8);
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Cmp_Value);
-        nd_set_index(instance, s_index, (uint8_t*)&buf[0], 2);   //清空自热补偿值
+        nd_set_index_port(port, s_index, (uint8_t*)&buf[0], 2);
     }
 }
 
@@ -952,6 +974,8 @@ void get_std_uip(uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t *p_rx)
 
 uint8_t adj_10L(void *instance , uint8_t *p_rx)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
     uint64_t CalcPw=0;
     uint32_t addr=0,temp=0;
@@ -994,12 +1018,12 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
     }
     
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index(instance, addr, (uint8_t*)&adj_buf[0], 8);
+    nd_get_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
     memcpy((uint8_t*)&adj_buf[0], (uint8_t*)&Pgain, 2);
-    nd_set_index(instance, addr, (uint8_t*)&adj_buf[0], 8);
+    nd_set_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
     
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-    nd_set_index(instance, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
+    nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
     
     rn8209_write(ND_RN8209_GPQA, &Pgain, 2);
     
@@ -1011,6 +1035,8 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
 
 uint8_t adj_05L(void *instance , uint8_t *p_rx)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
     uint64_t CalcPw=0;
     uint32_t addr=0,temp=0;
@@ -1054,9 +1080,9 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
 	Ph &= 0x00FF;
     
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index(instance, addr, (uint8_t*)&adj_buf[0], 8);
+    nd_get_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
     memcpy((uint8_t*)&adj_buf[6], (uint8_t*)&Ph, 2);
-    nd_set_index(instance, addr, (uint8_t*)&adj_buf[0], 8);
+    nd_set_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
     
     rn8209_write(ND_RN8209_PHSA, &Ph, 1);
     
@@ -1068,6 +1094,8 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
 
 unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint32_t id=0,I2_value=0,in=0,addr=0;
     uint8_t cmd = 0;
     
@@ -1113,7 +1141,7 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
                   rn8209_read(ND_RN8209_IBRMS, &I2_value, 3);
                   Rn8209Adj_K.in = (float)in/I2_value;
                   addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-                  nd_set_index(instance, addr, (uint8_t*)&Rn8209Adj_K.u, 16); 
+                  nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
                   break;
                   
                 default:
@@ -1322,6 +1350,8 @@ void Electrical_measurement(void *instance, void *pipeline)
 
 void Electrical_measurement_poweron(void *instance, void *pipeline)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     unsigned long addr=0;
 //    int32_t temp = 0;
     
@@ -1337,7 +1367,7 @@ void Electrical_measurement_poweron(void *instance, void *pipeline)
     
     
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-    nd_get_index(instance, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
+    nd_get_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
 
     rn8209_target_power(instance, 1);
     

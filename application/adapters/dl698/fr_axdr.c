@@ -1178,6 +1178,8 @@ uint8_t *p;
 //读记录型数据打包
 int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size,  void *ctx)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 #ifndef WIN32
     struct context_698_t* p_ctx = (struct context_698_t*)ctx;
     const nd_platform_port_t *platform = nd_fr698_platform(instance);
@@ -1269,7 +1271,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
                 rsd_info->interval = 0; 
                 circular_info.mode = 0;
             }
-            ret = nd_log_output(instance, record_save_index,  ptr_tmp, 1, &circular_info);
+            ret = nd_log_output_port(port, record_save_index,  ptr_tmp, 1, &circular_info);
             circular_info.mode =   rsd_info->mode; 
             
             if ((0 == non_period) && (rsd_info->select == 1) && ((rsd_info->mode == 2) || (rsd_info->mode == 3))) //方法1  周期性冻结 按时间搜索 返回最近一条
@@ -1282,7 +1284,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
             break;
             
         case 9: //上n次
-            ret = nd_log_output(instance, record_save_index,  ptr_tmp, 1, &circular_info);
+            ret = nd_log_output_port(port, record_save_index,  ptr_tmp, 1, &circular_info);
 
             if (rsd_info->last_no == 0) // WS测试要求 读取上0次返回越界
             {
@@ -1320,7 +1322,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
     {
         nd_platform_watchdog_kick(platform);
         //获取1条记录内容
-        ret = nd_log_output(instance, record_save_index,  ptr_tmp, circular_info.unit_size, &circular_info);
+        ret = nd_log_output_port(port, record_save_index,  ptr_tmp, circular_info.unit_size, &circular_info);
         if(ret < 0)
         {
             return -DAR_OTHERS_ERROR;

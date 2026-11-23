@@ -10,6 +10,7 @@
 
 #include "unity.h"
 
+#include "application/adapters/dl698/fr_698_env.h"
 #include "application/adapters/dl698/meter_base_view.h"
 #include "components/core/types/utils.h"
 #include "domain/metering/metering_input.h"
@@ -20,10 +21,6 @@
 #include "targets/stategrid_meter/board/board_rn8209.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 
-int nd_get_index(void *instance, uint32_t index, uint8_t *buffer,
-                 uint16_t length);
-int nd_set_index(void *instance, uint32_t index, const uint8_t *buffer,
-                 uint16_t length);
 int start_emu_signal_pro(void);
 uint8_t rn8209c_get(void *instance, uint8_t *p_rx, uint8_t *p_tx);
 int rn8209c_set(void *instance, uint8_t *p_rx);
@@ -199,10 +196,10 @@ uint32_t *nd_mb_voltage_battery_ptr(void *instance)
     return &mb_voltage_battery;
 }
 
-int nd_get_index(void *instance, uint32_t index, uint8_t *buffer,
-                 uint16_t length)
+static int16_t fake_get_index(void *ctx, uint32_t index, uint8_t *buffer,
+                              uint16_t length)
 {
-    (void)instance;
+    (void)ctx;
     reads++;
     last_index = index;
     last_length = length;
@@ -211,16 +208,27 @@ int nd_get_index(void *instance, uint32_t index, uint8_t *buffer,
     return 0;
 }
 
-int nd_set_index(void *instance, uint32_t index, const uint8_t *buffer,
-                 uint16_t length)
+static int16_t fake_set_index(void *ctx, uint32_t index, uint8_t *buffer,
+                              uint16_t length)
 {
-    (void)instance;
+    (void)ctx;
     sets++;
     last_set_index = index;
     last_set_length = length;
     size_t bytes = length < sizeof(written) ? length : sizeof(written);
     memcpy(written, buffer, bytes);
     return 0;
+}
+
+static const nd_resource_port_t fake_port = {
+    .get_index = fake_get_index,
+    .set_index = fake_set_index,
+};
+
+const nd_resource_port_t *nd_fr698_resource_access(void *instance)
+{
+    (void)instance;
+    return &fake_port;
 }
 
 int start_emu_signal_pro(void)

@@ -192,8 +192,46 @@ platform 和 record_storage 已迁移；resource_access 是最后一个：
   ARM 账：text 207,072 → 207,656 B（+584 B，其中 accessor 12 B、49 次 hoist
   约 570 B；调用点首参替换不增加指令，余量为对齐），data 584 B 和 bss
   30,212 B 不变。
-- app 层约 160 个调用点尚未迁移，留到后续单元；全部迁移后由 R4 删除旧包装、
-  `nd_resource_bind` 和 `bound`。
+- R3 批次 1 已落地：app 层 11 文件、61 个函数、138 个活动调用点改为在函数入口
+  提升一次 `const nd_resource_port_t *port = nd_fr698_resource_access(instance);`
+  后调用端口优先入口。文件：`metering/electrical_measurement.c`（15 函数）、
+  `freeze/legacy/gs_freeze.c`（11）、`events/legacy/gs_record.c`（8）、
+  `adapters/fr_645_report.c`（8）、`metering/legacy/energy.c`（5）、
+  `apps/app_meter_base_entry.c`（3）、`events/legacy/gs_meter_program_event.c`
+  （4）、`events/legacy/gs_rtc_err_event.c`（3）、`stategrid_meter_entry.c`（2）、
+  `tariff/legacy/touFee.c`（1）、`application/adapters/dl698/fr_axdr.c`（1）。
+  批次 1 的实际调用点需要 R1 曾以“无调用者”删掉的 4 个入口
+  （`log_clean`、`log_append`、`log_append_revise`、`get_offset`），本次按真实
+  调用者补回，入口仍是先查空端口和空回调再 `port->fn(port->ctx, ...)`；没有
+  新增无调用者的入口。旧 `nd_<动作>` 包装、`nd_resource_bind` 和 `bound` 留到
+  R4。ARM 账：text 207,656 → 207,936 B（+280 B，含 61 次 hoist 与 4 个入口），
+  data 584 B 和 bss 30,212 B 不变；ELF 335,956 字节、233 个对象；
+  `nd_resource_bind` 仍恰好 1 次（调用者 `resource_tool_bind`）。
+- app 层剩余到批次 2：5 个普通文件共 7 个活动调用点、7 个函数（`display.c` 2、
+  `meter_base_adapter.c` 2、`relay_control_adapter.c` 1、
+  `esam_status_adapter.c` 1、`fr_645.c` 1）。另有 3 个回调适配文件、5 个
+  仅拿 `ctx` 的函数：`dl698_parameter_adapter.c` 的 `read_parameter` /
+  `write_parameter`、`metering_energy_adapter.c` 的 `parameter_read`、
+  `tariff_lookup_eeprom.c` 的 `eeprom_read` / `eeprom_write`。
+- 仅拿 `ctx` 的 5 个函数，分析结论：三处注册代码都把 stategrid 产品上下文
+  指针写进不透明 `ctx`（`dl698_parameter_bind` 的 `port.ctx = instance`、
+  `metering_energy_ledger_from_instance` 的 `parameter_store.ctx = instance`、
+  `tariff_lookup_reload` 构造 store 时传 `instance`），所以调用时的 `ctx` 就是
+  目标 accessor 会转成 `stategrid_context_t` 的同一个指针；今天直接传它给
+  `nd_fr698_resource_access` 不构成未定义行为（有注册点证据），但依赖隐式
+  约定。批次 2 的安全改法是在这三个适配器自己的注册行把 `ctx` 槽改成
+  `&instance->resource`（`tariff_lookup_reload` 在构造 store 处做一次
+  `stategrid_context_t` 转换），回调里把 `ctx` 当 `const nd_resource_port_t *`
+  调端口优先入口。这是注册侧（调用方）的一行改动，不需要全局、service
+  locator，也不改消费者接口。
+- 批次 1 之后，产品代码里旧 `nd_<动作>` 文本调用剩 16 处：12 个活动点分布在
+  上述 8 个文件，4 处注释示例留在已迁移的 `gs_freeze.c`、`gs_record.c`、
+  `fr_645_report.c`。单测夹具另有两处 `nd_log_output` 调用，
+  `test_rn8209c_get` 的夹具经 `nd_fr698_resource_access` 提供假端口（入口进
+  链接后与夹具里旧的 `nd_get_index`/`nd_set_index` 定义冲突，已改夹具）；
+  `fr_698_comm.c` 的 `WIN32_U_TEST` 也定义 `nd_get_index`/`nd_set_index`；
+  IDIS 的两个 `legacy_stubs.c` 各定义一个 `nd_get_index`，都归 R4 处理。全部
+  迁移后由 R4 删除旧包装、`nd_resource_bind` 和 `bound`。
 - 每迁移一个端口，`check:mutable-globals` 的基线下降该文件集合占用的条目数；
   禁止用例外文件保留它们。
 - 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。

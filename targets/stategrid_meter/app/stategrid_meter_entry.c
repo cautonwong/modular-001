@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/board/uart_driver.h"
+#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/board/board_io.h"
@@ -320,6 +321,8 @@ static void publish_power_event(stategrid_context_t *instance, uint8_t on)
 
 static void power_tick(stategrid_context_t *instance)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
 #ifndef WIN32
     uint32_t addr = 0;
     int ret = 0;
@@ -342,7 +345,7 @@ static void power_tick(stategrid_context_t *instance)
     else if (ac_power_on_monitor())
     {
         addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_METER_TYPE_PARAM_ID);
-        ret = nd_get_index(instance, addr, (uint8_t*)&metertype, 2);
+        ret = nd_get_index_port(port, addr, (uint8_t*)&metertype, 2);
         if(ret < 0)
         {
             metertype = (uint16_t)(init_Meter_Type[0] |
@@ -544,6 +547,8 @@ static int energy_region_free(stategrid_context_t *instance, uint32_t *out_used)
 
 int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     stategrid_context_t *ctx = instance;
 
     stategrid_context_init(ctx);
@@ -808,9 +813,9 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     //复位次数
     uint32_t count = 0;
     addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ResetCount);
-    nd_get_index(instance, addr, (uint8_t*)&count, sizeof(count));
+    nd_get_index_port(port, addr, (uint8_t*)&count, sizeof(count));
     count++;
-    nd_set_index(instance, addr, (uint8_t*)&count, sizeof(count));   
+    nd_set_index_port(port, addr, (uint8_t*)&count, sizeof(count));
 
     ctx->ac_power_status = AC_POWER_OFF; // 初始化为停电模式
     
