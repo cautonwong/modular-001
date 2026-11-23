@@ -783,8 +783,8 @@ int report_push_data_judge(void *instance, uint8_t* databuf,  struct context_645
         }
 
         
-        /*读后续帧上报标志*/ /*读698是否开启跟随上报*/   // 山东698跟随上报关联645后续帧  需要特殊处理 
-        //ret = nd_get_index_e2p(instance, (uint8_t *)&charact, mbase_block_parameter, FollowReport_en, 1); 
+        // 山东698跟随上报关联645后续帧
+        //ret = nd_get_index_e2p_port(port, (uint8_t *)&charact, mbase_block_parameter, FollowReport_en, 1);
         ret = nd_get_index_e2p_port(port, (uint8_t *)&charact, mbase_block_parameter, MeterRunWord, 1);
         if(ret < 0)
         {

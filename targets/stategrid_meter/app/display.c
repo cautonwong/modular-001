@@ -708,6 +708,8 @@ void AllDisplayLCD(void *instance, void *pipeline)
 /***********************************************************************/
 void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint16_t pageid=0;
     uint32_t    s_index = 0;
     
@@ -759,7 +761,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
         }
         
         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mb_key(instance));
-        nd_get_index(instance, s_index, (uint8_t*)&pageid, 2); 
+        nd_get_index_port(port, s_index, (uint8_t*)&pageid, 2);
         if(pageid ==  0xFFFF)    pageid = 0xA001;
         nd_mb_page_id(instance) = pageid;
         
@@ -792,6 +794,8 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 /***********************************************************************/
 void Get_DisplayPage(void *instance, void *pipeline)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+
     uint16_t pageid;
     uint32_t s_index = 0;
       
@@ -825,7 +829,7 @@ void Get_DisplayPage(void *instance, void *pipeline)
             }
             
             s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AutoDisplayList + nd_mb_auto_ptr(instance));
-            nd_get_index(instance, s_index, (uint8_t*)&pageid, 2);
+            nd_get_index_port(port, s_index, (uint8_t*)&pageid, 2);
             if(pageid ==  0xFFFF)    pageid = 0xA001;
             nd_mb_page_id(instance) = pageid;
 		}

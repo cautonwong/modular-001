@@ -716,14 +716,15 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
     
     
     
-    //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
+    //const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
-    //nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 100);     
+    //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 100);
 
-    //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
+    //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
     //s_len = nd_mb_offset_v_powerdown_tm() - nd_mb_offset_active_flag();
-    //nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], s_len);  
+    //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], s_len);
     return 1;
 }
 

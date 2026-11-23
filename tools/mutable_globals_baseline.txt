@@ -169,7 +169,7 @@ targets/stategrid_meter/app/display.c Buffer 297
 targets/stategrid_meter/app/display.c instance 324
 targets/stategrid_meter/app/display.c pipeline 325
 targets/stategrid_meter/app/display_control_adapter.c battery_state 12
-targets/stategrid_meter/app/dl698_parameter_adapter.c port 78
+targets/stategrid_meter/app/dl698_parameter_adapter.c port 83
 targets/stategrid_meter/app/driver_entry.c fifo_buf 21
 targets/stategrid_meter/app/driver_entry.c irq_fifo 22
 targets/stategrid_meter/app/driver_entry.c meter_cover_cnt 23
@@ -180,7 +180,7 @@ targets/stategrid_meter/app/driver_entry.c wplse_light_width 59
 targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c sec_state 14
 targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 36
 targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 37
-targets/stategrid_meter/app/freeze/legacy/gs_freeze.c test_freeze 845
+targets/stategrid_meter/app/freeze/legacy/gs_freeze.c test_freeze 846
 targets/stategrid_meter/app/metering/electrical_measurement.c over_Imax 23
 targets/stategrid_meter/app/metering/electrical_measurement.c Rn8209Adj_K 24
 targets/stategrid_meter/app/metering/electrical_measurement.c Buffer 25
@@ -193,11 +193,11 @@ targets/stategrid_meter/app/metering_energy_adapter.c state_buffer 26
 targets/stategrid_meter/app/metering_energy_adapter.c state_arena 27
 targets/stategrid_meter/app/metering_energy_adapter.c energy 28
 targets/stategrid_meter/app/metering_energy_adapter.c ledger 48
-targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk 19
-targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk 19
-targets/stategrid_meter/app/relay_control_adapter.c state_buffer 35
-targets/stategrid_meter/app/relay_control_adapter.c state_arena 36
-targets/stategrid_meter/app/relay_control_adapter.c control 37
+targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk 20
+targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk 20
+targets/stategrid_meter/app/relay_control_adapter.c state_buffer 38
+targets/stategrid_meter/app/relay_control_adapter.c state_arena 39
+targets/stategrid_meter/app/relay_control_adapter.c control 40
 targets/stategrid_meter/app/stategrid_context.c meter_events 6
 targets/stategrid_meter/app/stategrid_context.c meter_events_buf 7
 targets/stategrid_meter/app/stategrid_context.c lowpower_events 8

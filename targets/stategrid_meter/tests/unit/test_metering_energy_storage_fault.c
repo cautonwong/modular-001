@@ -143,6 +143,7 @@ static void test_persistent_ec2_energy_read_fault_stays_pending_until_recovered(
     seed_ec1(2u);
     seed_ec2(5u);
     nd_resource_bind(&test_port);
+    harness.instance.resource = test_port;
     ec2_fail = 1;
     ledger = harness_bind();
 
@@ -178,6 +179,7 @@ static void test_torn_store_ec2_energy_fault_recovers_the_mirror_with_a_fault(vo
     seed_ec1(2u);
     seed_ec2(5u);
     nd_resource_bind(&test_port);
+    harness.instance.resource = test_port;
     ec2_fail = 1;
     harness_reboot();
     ledger = harness_bind();
