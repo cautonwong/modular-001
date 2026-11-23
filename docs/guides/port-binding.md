@@ -169,8 +169,8 @@ platform 和 record_storage 已迁移；resource_access 是最后一个：
   最后做。R0 已落地：`stategrid_context_t` 持有 `nd_resource_port_t` 值，
   `resource_tool_bind` 填 `ctx->resource` 后再调用 `nd_resource_bind`；目标侧
   用 `stategrid_resource_port(ctx)` 取端口，`nd_fr698_resource_access(instance)` /
-  `nd_fr645_resource_access(instance)` 两个 accessor 由 R0 提供，698 侧尚未被
-  引用（ARM GC 丢弃，host sim 保留符号）。
+  `nd_fr645_resource_access(instance)` 两个 accessor 由 R0 提供；698 侧在
+  R0/R1 尚未被引用（ARM GC 丢弃，host sim 保留符号）。
 - R1 已落地：mapper_645 的 120 个调用点（12 文件、65 个函数）在函数入口提升
   一次 `const nd_resource_port_t *port = nd_fr645_resource_access(instance);`，
   每个调用点改用 `resource_access.h` 新增的端口优先入口
@@ -182,7 +182,18 @@ platform 和 record_storage 已迁移；resource_access 是最后一个：
   链接 accessor 12 B，其余为寄存器压力与对齐；逐个调用点取 accessor 的写法
   更贵），data 和 bss 不变。未绑定 instance 的调用现在返回 -1，不再回落到
   旧全局 `bound`；组合根在调用前填 `ctx->resource`。
-- 698 调用点尚未迁移，留到后续阶段。
+- R2 已落地：mapper_698 的 193 处文本调用点（19 文件、49 个函数，其中 2 处
+  是注释里的旧示例）在函数入口提升一次
+  `const nd_resource_port_t *port = nd_fr698_resource_access(instance);`，每个
+  调用点改用端口优先入口。mapper_698 只用 6 个动作（get_index、set_index、
+  set_offset、log_output、get_index_e2p、set_index_e2p），R1 已全部提供，R2
+  没有新增入口。旧 `nd_<动作>` 包装、`nd_resource_bind` 和 `bound` 留到 R4；
+  ARM ELF 上 `nd_resource_bind` 仍恰好 1 次（调用者 `resource_tool_bind`）。
+  ARM 账：text 207,072 → 207,656 B（+584 B，其中 accessor 12 B、49 次 hoist
+  约 570 B；调用点首参替换不增加指令，余量为对齐），data 584 B 和 bss
+  30,212 B 不变。
+- app 层约 160 个调用点尚未迁移，留到后续单元；全部迁移后由 R4 删除旧包装、
+  `nd_resource_bind` 和 `bound`。
 - 每迁移一个端口，`check:mutable-globals` 的基线下降该文件集合占用的条目数；
   禁止用例外文件保留它们。
 - 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。

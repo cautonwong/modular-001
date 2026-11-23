@@ -74,6 +74,7 @@ const general_set4  general_set4_talble[] =
 
 int general_set_4_para(void *instance, uint32_t id, uint8_t* buf)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
 //    struct mbase_control_block_t* mbase_cb;
     uint16_t oad,i,year2;
     uint8_t attribute,timer[6];
@@ -104,7 +105,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf)
                         //保存编程前
                         nd_get(instance, id, timer, 2, NULL);
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
-                        nd_set_index(instance, addr, timer, 2);
+                        nd_set_index_port(port, addr, timer, 2);
                         record_event_no_mesg_pro(instance, NULL, WeekTabWrS, NULL, 1);// 周休日编程事件
                         nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
                         break;
@@ -172,7 +173,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf)
                 ndv_memcopy(ptr_tmp, (p + general_set4_talble[i].offset), datalen);
               
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + general_set4_talble[i].s_index);
-                nd_set_index(instance, addr, ptr_tmp, general_set4_talble[i].len); 
+                nd_set_index_port(port, addr, ptr_tmp, general_set4_talble[i].len); 
                 return tag_datalen;//(general_set4_talble[i].offset + general_set4_talble[i].len);
             }
             else
@@ -187,6 +188,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf)
 
 int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
 
     uint8_t i;
     uint8_t* p = buf;
@@ -237,7 +239,7 @@ int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
         }
 
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Protocol_List);
-        nd_set_index(instance, addr, tmp_cache, (uint16_t)(tmp - tmp_cache)); 
+        nd_set_index_port(port, addr, tmp_cache, (uint16_t)(tmp - tmp_cache)); 
         p = p + (uint16_t)(tmp - tmp_cache);
 
     }
@@ -251,11 +253,11 @@ int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
         }
 
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Protocol_List);
-        nd_get_index(instance, addr, tmp_cache, 76); 
+        nd_get_index_port(port, addr, tmp_cache, 76); 
 
         ndv_memcopy((tmp_cache + (index - 1) * maxlen + 1), &p[1], len + 1);
 
-        nd_set_index(instance, addr, tmp_cache, 76); 
+        nd_set_index_port(port, addr, tmp_cache, 76); 
 
         p += (len + 2);
     }
@@ -266,6 +268,7 @@ int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 
 int set4300(void *instance, uint32_t id, uint8_t* buf)
 {
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
     uint8_t j, i,timer[6], num, Tnum, tmpbuf[60] ={0};
     uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
     uint8_t* p = buf;
@@ -328,7 +331,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf)
             ndv_memcopy(ptr_tmp, (p + set4300_table[i].offset), datalen);
 
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + set4300_table[i].s_index);
-            nd_set_index(instance, addr, ptr_tmp, set4300_table[i].len); 
+            nd_set_index_port(port, addr, ptr_tmp, set4300_table[i].len); 
 
             EventOut_698_check(instance);  
             
@@ -365,7 +368,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf)
                         
                         p = p + set4300_table[i].offset;
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + set4300_table[i].s_index);
-                        nd_set_index(instance, addr, p, set4300_table[i].len); 
+                        nd_set_index_port(port, addr, p, set4300_table[i].len); 
                         p = p + set4300_table[i].len ;
                     }
                 }
@@ -414,7 +417,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf)
             }
 
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Report_channel);
-            nd_set_index(instance, addr, tmpbuf, 13); 
+            nd_set_index_port(port, addr, tmpbuf, 13); 
 
             EventOut_698_check(instance);  
             return (p-buf);            
@@ -483,6 +486,7 @@ int after_Time_set_hook(void *instance)
 }
 int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 {    
+    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
     uint16_t oad,year2,year1;
     uint8_t index,attribute,i,num,buffer[42]={0},temp[114]={0},num_hourtab=0,year,timer[6];
     int dar =0;
@@ -540,7 +544,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
     log_info("%02x-%02x-%02x-%02x-%02x-%02x\n", buffer[0],buffer[1],buffer[2],buffer[3],buffer[4],buffer[5]);
 
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSetT_Time);
-                nd_set_index(instance, addr, buffer, 7);
+                nd_set_index_port(port, addr, buffer, 7);
                 
                 mem_swap_cpy((uint8_t*)&oad, p, 2);
                 year = oad - 2000;
@@ -567,7 +571,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 rtc_get_from_tm(instance,temp);
                 mem_swap_cpy( &buffer[0], &temp[0], 7);
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AfterSetT_Time);
-                nd_set_index(instance, addr, buffer, 7);
+                nd_set_index_port(port, addr, buffer, 7);
 
                 record_event_no_mesg_pro(instance, NULL, SetTimeS, NULL, 1);// 校时记录
                 after_Time_set_hook(instance);
@@ -587,7 +591,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                         mem_swap_cpy((uint8_t*)&nd_mb_limit_t_min(instance), p, 2);
                         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_limit_t_min());
-                        nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_limit_t_min(instance), 2);
+                        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_limit_t_min(instance), 2);
                         p = p + 2;
                     }
                     if((index == 0)||(index == 2))
@@ -596,7 +600,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                         mem_swap_cpy((uint8_t*)&nd_mb_limit_t_max(instance), p, 2);
                         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_limit_t_max());
-                        nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_limit_t_max(instance), 2);
+                        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_limit_t_max(instance), 2);
                         p = p + 2;
                     }
 
@@ -633,12 +637,12 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     mem_swap_cpy(nd_mb_tsa(instance), buffer, 6);
                     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_tsa());
-                    nd_set_offset(instance, s_index, (uint8_t*)nd_mb_tsa(instance), 6);
+                    nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_tsa(instance), 6);
                 }
                 else
                 {
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + User_Number);
-                    nd_set_index(instance, s_index, buffer, 6); 
+                    nd_set_index_port(port, s_index, buffer, 6); 
                 }
                 p = p + len;
                 return (p-buf);
@@ -652,15 +656,15 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 
                 p = p + 2;
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_Location1);
-                nd_set_index(instance, addr, p, 10); 
+                nd_set_index_port(port, addr, p, 10); 
                 p = p + 10;
                 
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_Location2);
-                nd_set_index(instance, addr, p, 10); 
+                nd_set_index_port(port, addr, p, 10); 
                 p = p + 10;
                 
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_Location3);
-                nd_set_index(instance, addr, p, 5); 
+                nd_set_index_port(port, addr, p, 5); 
                 p = p + 5;
                 
                 return (p-buf);
@@ -714,7 +718,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_lcd_poweron_all_dis_time());
                     uint16_t s_len = nd_mb_offset_lcd_autodis_list_num() - nd_mb_offset_lcd_poweron_all_dis_time();
-                    nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_lcd_poweron_all_dis_time(instance), s_len);
+                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_poweron_all_dis_time(instance), s_len);
                     
                     return (p-buf);
                 }
@@ -739,7 +743,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     
                     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_lcd_poweron_all_dis_time() + offset[index-1]);
-                    nd_set_offset(instance, s_index, (uint8_t*)idbuf[index-1], lens[index-1]);
+                    nd_set_offset_port(port, s_index, (uint8_t*)idbuf[index-1], lens[index-1]);
                     
                     p = p + lens[index-1];
                     return (p-buf);
@@ -765,7 +769,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     if( dar != 0 ) return -dar;
                     p++;
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + i);
-                    nd_set_index(instance, s_index, p, 1); 
+                    nd_set_index_port(port, s_index, p, 1); 
                     p++;
                 }
                 nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
@@ -777,7 +781,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 if( dar != 0 ) return -dar;
                 p++;
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + (index - 1));
-                nd_set_index(instance, s_index, p, 1); 
+                nd_set_index_port(port, s_index, p, 1); 
                 p++;
                 nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
                 return (p-buf);
@@ -807,12 +811,12 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             // 编程事件-保存编程前
             nd_get(instance, id, temp, 10, NULL);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_Holiday);
-            nd_set_index(instance, s_index, temp, 10);                                          
+            nd_set_index_port(port, s_index, temp, 10);                                          
 
             temp[0] = TYPE_OAD;
             uint32_to_buf_msb(id, &temp[1]);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Set_Holiday_Oad);
-            nd_set_index(instance, s_index, temp, 5);
+            nd_set_index_port(port, s_index, temp, 5);
        
             p = p + 3;
             memcpy(buffer, p, 5);
@@ -820,7 +824,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             buffer[5] = *p++;
  
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + HoliDay_Table + (index-1));
-            nd_set_index(instance, s_index, buffer, 6); 
+            nd_set_index_port(port, s_index, buffer, 6); 
 
             record_event_no_mesg_pro(instance, NULL, HolidayWrS, NULL, 1);// 公共假日编程事件
             nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
@@ -865,7 +869,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             {
                 nd_get(instance, 0x40150200, temp, 114, NULL);
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_SeasonT);
-                nd_set_index(instance, s_index, temp, 114);
+                nd_set_index_port(port, s_index, temp, 114);
             }
 
             if(index == 0)
@@ -936,7 +940,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     }
                 }
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
-                nd_set_index(instance, s_index, buffer, 3*MaxSeasonNum);
+                nd_set_index_port(port, s_index, buffer, 3*MaxSeasonNum);
             }
             else
             {
@@ -948,17 +952,17 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 buffer[2] = *p++;
                 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);
-                nd_get_index(instance, s_index, &num, 1);
+                nd_get_index_port(port, s_index, &num, 1);
                 if(num > MaxSeasonNum) num = MaxSeasonNum;
                 for(i=0; i<num; i++)
                 {
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + i);
-                    nd_get_index(instance, s_index, temp, 3);
+                    nd_get_index_port(port, s_index, temp, 3);
                     if((buffer[0] == temp[0]) && (buffer[1] == temp[1]) && (buffer[2] != temp[2]))  return -DAR_RW_REJECT;
                 }
                 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + (index-1));
-                nd_set_index(instance, s_index, buffer, 3);
+                nd_set_index_port(port, s_index, buffer, 3);
             }
             record_event_no_mesg_pro(instance, NULL, SeasonTabWrS, NULL, 1);// 
             nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
@@ -1004,7 +1008,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                         }
                     }
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + j);
-                    nd_set_index(instance, s_index, buffer, 42);
+                    nd_set_index_port(port, s_index, buffer, 42);
                 }
             }
             else*/
@@ -1096,17 +1100,17 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 {
                     nd_get(instance, id, temp, 114, NULL);
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_DayTab);
-                    nd_set_index(instance, s_index, temp, 114);
+                    nd_set_index_port(port, s_index, temp, 114);
 
                     temp[0] = TYPE_OAD;
                     uint32_to_buf_msb(id, &temp[1]);
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Set_DayTab_Oad);
-                    nd_set_index(instance, s_index, temp, 5);
+                    nd_set_index_port(port, s_index, temp, 5);
                 }            
                 
                 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + (index - 1));
-                nd_set_index(instance, s_index, buffer, 42);
+                nd_set_index_port(port, s_index, buffer, 42);
                 
             }
 
@@ -1121,13 +1125,13 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 
             nd_get(instance, id, timer, 3, NULL);
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_ActCom);
-            nd_set_index(instance, addr, timer, 3);
+            nd_set_index_port(port, addr, timer, 3);
           
             nd_mb_active_energy_cal_word(instance) = *(p+2);
             
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_active_energy_cal_word());
-            nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_active_energy_cal_word(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_energy_cal_word(instance), 1);
             
             record_event_no_mesg_pro(instance, NULL, ActCombWrS, NULL, 1);// 
             break;
@@ -1136,7 +1140,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             //-保存编程前
             nd_get(instance, 0x41160200, temp, 20, NULL);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_Balance);
-            nd_set_index(instance, s_index, temp, 20);
+            nd_set_index_port(port, s_index, temp, 20);
             temp[0] = temp[5]; // 第一结算日 
             temp[1] = temp[7];
             
@@ -1163,11 +1167,11 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 for(i=0;i<num;i++)
                 {                   
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + i);
-                    nd_set_index(instance, s_index, &buffer[2*i], 2); 
+                    nd_set_index_port(port, s_index, &buffer[2*i], 2); 
                     
                     memset(&buffer[2*i], 0xaa, 2);
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + i);
-                    nd_get_index(instance, s_index, &buffer[2*i], 2);
+                    nd_get_index_port(port, s_index, &buffer[2*i], 2);
                     if(i == 0)
                     {
                         if ( (buffer[2*i] != temp[0]) || (buffer[1 + (2*i)] != temp[1]) ) //第一结算日改变
@@ -1196,7 +1200,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 }
                 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Balance_Time + (index - 1));
-                nd_set_index(instance, s_index, buffer, 2);
+                nd_set_index_port(port, s_index, buffer, 2);
                 if(index == 1)
                 {
                     if ( (buffer[0] != temp[0]) || (buffer[1] != temp[1]) ) //第一结算日改变
@@ -1239,7 +1243,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
     if(len != 0)
     {
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + s_index);
-        nd_set_index(instance, addr, p, len); 
+        nd_set_index_port(port, addr, p, len); 
         p = p + len;
     }
     return (p-buf);
