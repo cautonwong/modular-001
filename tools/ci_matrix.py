@@ -279,6 +279,9 @@ def main() -> int:
         ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py")]),
         ("check:mutable-globals", [sys.executable, str(root / "tools/check_mutable_globals.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
+        ("check:port-bindings-sim", [sys.executable, str(root / "tools/check_port_bindings.py"),
+                                     "--product", "meter_electricity_single_phase_cn",
+                                     "--elf", str(host_build / "firmware_sim")]),
     ]:
         matrix.check(label, command)
 
@@ -309,8 +312,15 @@ def main() -> int:
             matrix.check(f"{target.name}:persistence", [str(root / "tools/check-persistence.sh")])
             matrix.check(f"{target.name}:instance", [sys.executable, str(root / "tools/check_instance_boundary.py")])
             matrix.check(f"{target.name}:mbase", [sys.executable, str(root / "tools/check_mbase_access.py")])
+            bindings_elf = build_root / f"{target.name}-port-bindings.elf"
             matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/check-firmware-link.py"),
-                                                "--product", "meter_electricity_single_phase_cn"])
+                                                "--product", "meter_electricity_single_phase_cn",
+                                                "--elf", str(bindings_elf)])
+            matrix.check(f"{target.name}:port-bindings", [
+                sys.executable, str(root / "tools/check_port_bindings.py"),
+                "--product", "meter_electricity_single_phase_cn",
+                "--elf", str(bindings_elf),
+                "--objdump", os.environ.get("OBJDUMP", "arm-none-eabi-objdump")])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
         if (kind == "cmake"
