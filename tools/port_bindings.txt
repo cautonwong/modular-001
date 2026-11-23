@@ -3,5 +3,8 @@
 # A bind with zero calls, more than one call, a caller outside the allowed
 # list, or only indirect/function-pointer calls fails. One line per binding:
 #   product <TAB> bind symbol <TAB> expected direct calls <TAB> allowed callers
+# A product with no row is still checked: objdump -t lists the ELF function
+# symbols, and any nd_*_bind outside tools/port_binding_exceptions.txt fails.
+# R4 removed the last edge (nd_resource_bind), so the table is empty; the four
+# known remaining domain binds live in the exceptions file with an expiry.
 # Checked on the stategrid ARM ELF and the host firmware_sim; IDIS binds none.
-meter_electricity_single_phase_cn	nd_resource_bind	1	resource_tool_bind

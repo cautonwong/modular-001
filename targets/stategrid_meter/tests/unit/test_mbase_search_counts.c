@@ -3,15 +3,16 @@
  *
  * The production search is `search_mid_way` and the record read is
  * `log_output_engine` in tools/app_resource_tool/resource_tool.c. The test
- * binds `resource_tool_bind` and drives the same `nd_log_output` entry the
- * 698 record GETs call, counting `nd_storage_read` calls at the device
- * boundary. A count query (`valid_num == 0`, one-byte buffer) pays only the
- * mark search; each record call pays one whole-slot read.
+ * fills the instance port with `resource_tool_bind` and drives the same
+ * `nd_log_output_port` entry the 698 record GETs call, counting
+ * `nd_storage_read` calls at the device boundary. A count query
+ * (`valid_num == 0`, one-byte buffer) pays only the mark search; each record
+ * call pays one whole-slot read.
  *
  * A 64-slot ring is indexed by sequence mark (mode 1) and by time mark
  * (mode 2), the two single-frame selections. GET_3_Event has no seam below
  * its 1416-line legacy path; it reaches this same manager through
- * `nd_log_output`, so the manager counts cover it too.
+ * `nd_log_output_port`, so the manager counts cover it too.
  */
 #include "unity.h"
 
@@ -223,8 +224,8 @@ static void run_selection(uint8_t mode, uint32_t start_mark,
     info.end_mark = end_mark;
 
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_log_output(&instance, log_index, record, 1,
-                                        &info));
+                          nd_log_output_port(&instance.resource, log_index,
+                                             record, 1, &info));
     TEST_ASSERT_EQUAL_UINT16(first_slot, info.read_ptr);
     TEST_ASSERT_EQUAL_UINT16(rows, info.valid_num);
     TEST_ASSERT_EQUAL_UINT(0, slot_reads);
@@ -238,8 +239,9 @@ static void run_selection(uint8_t mode, uint32_t start_mark,
     unsigned int probes = mark_reads;
     for (uint32_t row = 0; row < rows; row++) {
         TEST_ASSERT_EQUAL_INT(SLOT_BYTES,
-                              nd_log_output(&instance, log_index, record,
-                                            sizeof(record), &info));
+                              nd_log_output_port(&instance.resource, log_index,
+                                                 record, sizeof(record),
+                                                 &info));
         TEST_ASSERT_EQUAL_UINT8(first_slot + row, record[0]);
         TEST_ASSERT_EQUAL_UINT(probes, mark_reads);
         TEST_ASSERT_EQUAL_UINT(row + 1u, slot_reads);
