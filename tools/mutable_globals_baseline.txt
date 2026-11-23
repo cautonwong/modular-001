@@ -239,6 +239,6 @@ targets/stategrid_meter/board/spi_driver.c esam_tx_used 221
 targets/stategrid_meter/board/uart_driver.c uart_dev 41
 targets/stategrid_meter/board/uart_driver.c uart_tx_fifo 42
 targets/stategrid_meter/board/uart_driver.c uart_rx_fifo 43
-targets/stategrid_meter/mapper_645/ctl_14_write.c factory3 17
-targets/stategrid_meter/mapper_645/ctl_14_write.c adj_poffset 18
-targets/stategrid_meter/mapper_645/upgrade_645_97.c image_read_id_proc 778
+targets/stategrid_meter/mapper_645/ctl_14_write.c factory3 18
+targets/stategrid_meter/mapper_645/ctl_14_write.c adj_poffset 19
+targets/stategrid_meter/mapper_645/upgrade_645_97.c image_read_id_proc 793

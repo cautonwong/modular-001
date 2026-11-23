@@ -3,9 +3,11 @@
 #include "application/adapters/dl698/meter_base_view.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "application/adapters/dl645/fr_645_env.h"
 
 int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
 	unsigned long StAddr,tmp_u32=0;
     unsigned char len;
     uint8_t tmpbuf[10] = {0};
@@ -136,7 +138,7 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
             
         case 0x0280000A:  //电池使用时间
             StAddr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Bat_UseTime);
-            nd_get_index(instance, StAddr, (uint8_t*)&tmp_u32, 4); 
+            nd_get_index_port(port, StAddr, (uint8_t*)&tmp_u32, 4); 
             tmp_u32 = tmp_u32 / 60;
             HEX_BCD(p_tx, tmp_u32);
             //memcpy(p_tx, (unsigned char*)&tmp_u32, 4);

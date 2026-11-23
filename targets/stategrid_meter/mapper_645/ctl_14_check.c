@@ -6,6 +6,7 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "port.h"
+#include "application/adapters/dl645/fr_645_env.h"
 
 
 unsigned char Comm485Baut_Check( unsigned char Baut )
@@ -118,12 +119,13 @@ unsigned char Time_645Format_Check( unsigned char* Addr )
 /***********************************************************************/
 unsigned char SeasonTab_Format_Check( void *instance, unsigned char* Addr, unsigned char* Len )
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     unsigned char i,Num,Sign,buf[5]={0,};
     unsigned int Int1,Int2;
     uint32_t s_index;
 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);//��ȡʱ��������
-    nd_get_index(instance, s_index, buf, 5);
+    nd_get_index_port(port, s_index, buf, 5);
 
 	if( buf[1] > MaxTouTabNum ) buf[1] = MaxTouTabNum;
     Num = (*Len)/3;
@@ -169,12 +171,13 @@ unsigned char SeasonTab_Format_Check( void *instance, unsigned char* Addr, unsig
 /***********************************************************************/
 unsigned char TouTab_Format_Check( void *instance, unsigned char* Addr, unsigned char* Len )
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
 	unsigned char i,Num,Sign,Tmp,buf[5]={0,};
 	unsigned int Int1,Int2;
     uint32_t s_index=0;
 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);//��ȡʱ��������
-    nd_get_index(instance, s_index, buf, 5);
+    nd_get_index_port(port, s_index, buf, 5);
 
    	if( buf[3] > MaxFeeNum ) buf[3] = MaxFeeNum;
 	Num = (*Len)/3;

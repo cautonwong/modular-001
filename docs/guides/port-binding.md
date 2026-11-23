@@ -169,9 +169,20 @@ platform 和 record_storage 已迁移；resource_access 是最后一个：
   最后做。R0 已落地：`stategrid_context_t` 持有 `nd_resource_port_t` 值，
   `resource_tool_bind` 填 `ctx->resource` 后再调用 `nd_resource_bind`；目标侧
   用 `stategrid_resource_port(ctx)` 取端口，`nd_fr698_resource_access(instance)` /
-  `nd_fr645_resource_access(instance)` 两个 accessor 已提供但尚未被引用（ARM
-  GC 丢弃，host sim 保留符号）。R1 把 698/645 调用点切到这两个 accessor；
-  `nd_resource_bind`、`bound` 和 120 个 mapper_645 使用点留到后续阶段。
+  `nd_fr645_resource_access(instance)` 两个 accessor 由 R0 提供，698 侧尚未被
+  引用（ARM GC 丢弃，host sim 保留符号）。
+- R1 已落地：mapper_645 的 120 个调用点（12 文件、65 个函数）在函数入口提升
+  一次 `const nd_resource_port_t *port = nd_fr645_resource_access(instance);`，
+  每个调用点改用 `resource_access.h` 新增的端口优先入口
+  `nd_<动作>_port(port, ...)`。入口先查空端口和空回调（返回 -1），再调
+  `port->fn(port->ctx, ...)`。旧 `nd_<动作>` 包装、`nd_resource_bind` 和
+  `bound` 留到 R4，继续服务 mapper_645 以外的调用点；ARM ELF 上
+  `nd_resource_bind` 仍恰好 1 次（调用者 `resource_tool_bind`）。ARM 账：
+  text +560 B（ELF 保留的 7 个入口 190 B、65 次 hoist 调 accessor 约 260 B、
+  链接 accessor 12 B，其余为寄存器压力与对齐；逐个调用点取 accessor 的写法
+  更贵），data 和 bss 不变。未绑定 instance 的调用现在返回 -1，不再回落到
+  旧全局 `bound`；组合根在调用前填 `ctx->resource`。
+- 698 调用点尚未迁移，留到后续阶段。
 - 每迁移一个端口，`check:mutable-globals` 的基线下降该文件集合占用的条目数；
   禁止用例外文件保留它们。
 - 迁移前先落 8.1 的检查，保证旧绑定在过渡期不漂移。

@@ -4,6 +4,7 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "port.h"
+#include "application/adapters/dl645/fr_645_env.h"
 
 
 typedef struct
@@ -38,6 +39,7 @@ const  DISPTAB Display645Tab[] =
 
 void displayid_to_645id( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     uint8_t IDL1, IDL0, maxnum, i, id[3]={0,};
     uint32_t addr=0, index, id_645=0;
     uint16_t displayid=0;
@@ -53,7 +55,7 @@ void displayid_to_645id( void *instance, unsigned long ID , uint8_t *p_rx, uint8
         addr = KeyDisplayList + IDL0 - 1;
     
     index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
-    nd_get_index(instance, index, (uint8_t *)&displayid, 2);
+    nd_get_index_port(port, index, (uint8_t *)&displayid, 2);
     
     for(i=0; i<maxnum; i++)
     {
@@ -86,6 +88,7 @@ void displayid_to_645id( void *instance, unsigned long ID , uint8_t *p_rx, uint8
 
 uint8_t get_645_Seasonday_table( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     uint32_t addr=0, s_index;
     uint8_t season_num=0, day_num=0, temp[42]={0,}, i, IDL0=0;
     uint16_t IDH = 0;
@@ -101,13 +104,13 @@ uint8_t get_645_Seasonday_table( void *instance, unsigned long ID , uint8_t *p_r
             addr = Season_Table1;
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);
-        nd_get_index(instance, s_index, &season_num, 1);
+        nd_get_index_port(port, s_index, &season_num, 1);
         if(season_num > MaxSeasonNum) season_num = MaxSeasonNum;
 
         for(i=0; i<season_num; i++)
         {
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + i);
-            nd_get_index(instance, s_index, temp, 3);
+            nd_get_index_port(port, s_index, temp, 3);
             *p_tx++ = BYTE_BCD(temp[2]);
             *p_tx++ = BYTE_BCD(temp[1]);
             *p_tx++ = BYTE_BCD(temp[0]);
@@ -122,11 +125,11 @@ uint8_t get_645_Seasonday_table( void *instance, unsigned long ID , uint8_t *p_r
             addr = Day_Table10 + IDL0 - 1;
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para+2);
-        nd_get_index(instance, s_index, &day_num, 1);
+        nd_get_index_port(port, s_index, &day_num, 1);
         if(day_num > MaxTouNum) day_num = MaxTouNum;
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
-        nd_get_index(instance, s_index, temp, 42);
+        nd_get_index_port(port, s_index, temp, 42);
         
         for(i=0; i<day_num; i++)
         {
@@ -140,6 +143,7 @@ uint8_t get_645_Seasonday_table( void *instance, unsigned long ID , uint8_t *p_r
 
 int8_t get_645_holiyday_table( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     uint32_t s_index;
     uint8_t IDL0=0, temp[6] = {0,};
     uint16_t year=0;
@@ -148,7 +152,7 @@ int8_t get_645_holiyday_table( void *instance, unsigned long ID , uint8_t *p_rx,
     if(IDL0 > MaxHolidayNum)    return -1;
     
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + HoliDay_Table + IDL0 - 1);
-    nd_get_index(instance, s_index, temp, 6);
+    nd_get_index_port(port, s_index, temp, 6);
     *p_tx++ = BYTE_BCD(temp[5]);
     *p_tx++ = BYTE_BCD(temp[3]);
     *p_tx++ = BYTE_BCD(temp[2]);
@@ -167,6 +171,7 @@ int8_t get_645_holiyday_table( void *instance, unsigned long ID , uint8_t *p_rx,
 
 int read_04( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     uint8_t MemType,buf[200] = {0,}, Ptr,len=0;
     unsigned short Format=0;
     unsigned long Addr,Info,addr1,IDx=0;
@@ -217,13 +222,13 @@ int read_04( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 	if(MemType == Mem_E2PROM)  
 	{
 		addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Addr);
-		nd_get_index(instance, addr1, buf, len);
+		nd_get_index_port(port, addr1, buf, len);
         mem_swap_cpy(p_tx, buf, len);
 	}
 	else if(MemType == Mem_E2PROM_BP)  
 	{
 		addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Addr);
-		nd_get_index(instance, addr1, p_tx, len);        
+		nd_get_index_port(port, addr1, p_tx, len);        
 	}
 	else
 	{

@@ -4,9 +4,11 @@
 #include "application/adapters/dl698/meter_base_view.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "application/adapters/dl645/fr_645_env.h"
 
 int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     uint8_t IDL0, IDL1, data[100]={0,}, len = 0, i, fv=0;
     uint16_t IDH=0;
     uint32_t oad698=0, temp=0, s_index=0;
@@ -45,7 +47,7 @@ int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
         if((IDH == 0x0000) || (IDH == 0x0001) || (IDH == 0x0002))
         {
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para+3);//读取费率数
-            nd_get_index(instance, s_index, (uint8_t *)&fv, 1);
+            nd_get_index_port(port, s_index, (uint8_t *)&fv, 1);
             if(IDL1 > fv) return -1;
             oad698 = oad698 | (IDL1+1); //费率
         }

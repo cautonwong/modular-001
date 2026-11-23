@@ -13,6 +13,7 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "domain/common/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "application/adapters/dl645/fr_645_env.h"
 
 struct factor_adj_meter_t factory3;
 struct ADJ_POFFSET_T adj_poffset;
@@ -302,6 +303,7 @@ int8_t GetCommAddrInfo(void *instance, uint8_t *p_rx, uint32_t ID, uint8_t* Addr
 /***********************************************************************/
 unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned long ID )
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     unsigned char buf[10] = {0,},settimebuf[7]={0,},day=0;
     unsigned long s_index = 0,temp=0;
     signed char ret = 0,err=0;
@@ -339,7 +341,7 @@ unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned 
 		case 0xA6000305://启动阈值和脉冲速率
                 memcpy(buf, prx, 4);
                 s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);//写入脉冲速率
-                nd_set_index(instance, s_index, buf, 4);
+                nd_set_index_port(port, s_index, buf, 4);
 				break;
         case 0xA8000208://单点校表
                 //0000C350 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 0000D742 0000C350 000055F0
@@ -397,6 +399,7 @@ unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned 
 /***********************************************************************/
 uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t * Len )
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
 	unsigned char Err_Byte=0;
 	unsigned char IDL0,IDL1,IDH0,IDH1,Num = 0;
 	unsigned int Tmp = 0;
@@ -488,7 +491,7 @@ uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t
 					
                 nd_get(instance, 0x40130200, buftmp, 2, NULL);
                 s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
-                nd_set_index(instance, s_index, buftmp, 2);
+                nd_set_index_port(port, s_index, buftmp, 2);
                 //不一定设置成功
                 record_event_no_mesg_pro(instance, NULL, WeekTabWrS, NULL, 1);// 周休日编程事件 
 
@@ -602,7 +605,7 @@ uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t
 				else if( (ID >= 0x04030001) && (ID <= 0x040300FE) )//公共假日
 				{
                     s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 4);    //读取日时段个数
-                    nd_get_index(instance, s_index, (uint8_t*)&Num, 1);
+                    nd_get_index_port(port, s_index, (uint8_t*)&Num, 1);
    					if( Num > MaxTouTabNum ) Num = MaxTouTabNum;
 					if((*p_rx == 0) && (*(p_rx+1) == 0) && (*(p_rx+2) == 0) && (*(p_rx+3) == 0)
                        && (*(p_rx+4) == 0)&& (*(p_rx+5) == 0))
@@ -693,6 +696,7 @@ unsigned char Cmp_CommDataLen( unsigned long ID, unsigned char DataLen, unsigned
 /***********************************************************************/
 signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len, struct context_645_t* ctx)
 {
+    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     signed char ret=0;
 	unsigned char Err_Byte=0,Ptr,Format=0,rx_len=0,buf[32]={0,};
 	uint32_t s_index=0, Addr,Info,addr1,block=0,ID;
@@ -756,7 +760,7 @@ signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *le
         {
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_factor_mode());
-            nd_set_offset(instance, s_index, (uint8_t*)&nd_mb_factor_mode(instance), 1);//存储至EE
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_factor_mode(instance), 1);//存储至EE
             return 0;
         }
         else
@@ -816,7 +820,7 @@ signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *le
             else
                 mem_swap_cpy(buf, p_rx+12, *len);
 			addr1 = ((RES_DEV_EEPROM << 24) + (block << 16) + Addr);
-			nd_set_index(instance, addr1, buf, *len); 
+			nd_set_index_port(port, addr1, buf, *len); 
             return 0;
 		}
         else if(ret == 0)

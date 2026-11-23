@@ -82,4 +82,26 @@ int16_t nd_set_offset_flash(void *ctx, uint8_t blockname,
 int16_t nd_get_offset_flash(void *ctx, uint8_t blockname,
                             uint32_t addr_offset, uint8_t *buf, uint16_t len);
 
+/* The bound wrappers above stay until the remaining call sites migrate. */
+int16_t nd_log_output_port(const nd_resource_port_t *port, uint32_t index,
+                           uint8_t *buf, uint16_t buf_size,
+                           struct circular_info_t *info);
+int16_t nd_get_index_port(const nd_resource_port_t *port, uint32_t index,
+                          uint8_t *buf, uint16_t size);
+int16_t nd_set_index_port(const nd_resource_port_t *port, uint32_t index,
+                          uint8_t *buf, uint16_t size);
+int16_t nd_set_offset_port(const nd_resource_port_t *port, uint32_t offset,
+                           uint8_t *buf, uint16_t len);
+int16_t nd_get_index_e2p_port(const nd_resource_port_t *port, uint8_t *buf,
+                              uint8_t block_name, uint16_t id, uint16_t len);
+int16_t nd_set_index_e2p_port(const nd_resource_port_t *port, uint8_t *buf,
+                              uint8_t block_name, uint16_t id, uint16_t len);
+int16_t nd_set_offset_flash_port(const nd_resource_port_t *port,
+                                 uint8_t blockname, uint32_t addr_offset,
+                                 uint8_t *buf, uint16_t len,
+                                 uint8_t check_erase);
+int16_t nd_get_offset_flash_port(const nd_resource_port_t *port,
+                                 uint8_t blockname, uint32_t addr_offset,
+                                 uint8_t *buf, uint16_t len);
+
 #endif
