@@ -1,39 +1,62 @@
-# product-link 源例外审计（2026-11-23）
+# product-link 源例外清零（2026-11-23）
 
-`python3 tools/check_product_component_usage.py` 报
-`product link ok (3 firmware products, 14 source exceptions, 4 non-firmware products)`。
-14 条全部是 IDIS 两个产品各 7 条。没有删除项，没有清单修正项。
+原审计（同日早些时候）报 14 条 source 例外：两个 IDIS 产品各 7 条，全部
+justified。评审决定采用产品级源选择（Option A）清零。
 
-## 前提复核
+## 决定
 
-四个 `nd_dlms_*.c` 源共享同一证据：固件只在 `cosem/classes/nd_ic_association.h`
-（两个 twin）include `nd_dlms_security.h`，不链接其源；其余只有测试编译并调用；
-IDIS 固件只链 `src/nd_axdr.c`。
+- 两个 IDIS 产品在 `product.yaml` 用 `sources:` 声明固件实际链接的源：
+  `core.types` 的 `components/core/types/utils.c`、`protocol.dlms` 的
+  `components/protocol/dlms/src/nd_axdr.c`。
+- 四个 `nd_dlms_*.c` 保持 host-test-only，由全局 accounting 规则保有：
+  某个固件产品选中的组件，其每个 `.c` 必须被至少一个固件产品选中，或被
+  `tests/CMakeLists.txt` 编译。
+- 采用反查规则：被选中组件交付的源若出现在链接里，必须在产品解析清单中；
+  仓库内每个链接输入必须落在某个组件 `paths` 下，`infra/third_party/` 和
+  仓库外路径是构建输入。
+- `non_firmware` 记录保留在 baseline；两个 twin 继续各自复制组件与源清单。
 
-| # | 产品 | 源 | check 前提 | 复核证据 | 结论 |
-|---:|---|---|---|---|---|
-| 1 | idis | `components/core/types/bitarithm.c` | `test=tests/CMakeLists.txt` | IDIS 选择内只有 `bitarithm.c` 自己 include `bitarithm.h`；`tests/CMakeLists.txt:109` 为 `test_bitarithm.c` 编译它；IDIS 链接清单没有它 | justified |
-| 2 | idis | `components/core/types/list.c` | `test=tests/CMakeLists.txt` | IDIS 选择内只有 `list.c` 自己 include `list.h`；`tests/CMakeLists.txt:111` 为 `test_list.c` 编译它；IDIS 链接清单没有它 | justified |
-| 3 | idis | `components/core/types/rtc.c` | `unselected=application.adapters.dl698` | IDIS 选择内无调用者；未选的 `application/adapters/dl698` 里 `fr_698_frame.c:83`、`fr_axdr.c:90/110/120` 调用它；stategrid 另有调用者，它直接选中 `core.types` | justified |
-| 4 | idis | `components/protocol/dlms/src/nd_dlms_apdu.c` | `test=tests/CMakeLists.txt` | 共享证据见上；`tests/CMakeLists.txt:62` 编译它 | justified |
-| 5 | idis | `components/protocol/dlms/src/nd_dlms_assoc.c` | `test=tests/CMakeLists.txt` | 共享证据见上；`tests/CMakeLists.txt:63` 编译它 | justified |
-| 6 | idis | `components/protocol/dlms/src/nd_dlms_security.c` | `test=tests/CMakeLists.txt` | 共享证据见上；`tests/CMakeLists.txt:64` 编译它 | justified |
-| 7 | idis | `components/protocol/dlms/src/nd_dlms_server.c` | `test=tests/CMakeLists.txt` | 共享证据见上；`tests/CMakeLists.txt:61` 编译它 | justified |
-| 8-14 | idis_freertos | 同上 7 条 | 同上 | 两个 IDIS 产品共享同一 source 选择，前提逐字相同 | justified |
+## 变更
 
-## 为什么没有清零
+- `tools/product_manifest.py`：`source_selection()` / `product_sources()`
+  解析 `sources:`。子单元 1 落地时三个产品都还没使用 `sources:`，`--cmake`
+  输出与基线逐字节一致（`cmp` 已核对）；两个 IDIS 产品随后各自收窄 7 个
+  test-only 源。`--self-check` 每次调用都跑。
+- `tools/check_product_component_usage.py`：链接覆盖改读 resolver，加反查
+  规则和全局 accounting 规则。旧 premise 机制（`load_baseline` source 分支、
+  `check_precondition`、`include_reaches`、`owns_path`、`dependency_closure`）
+  删除，保留测试清单扫描 `compiled_in()`。
+- `tools/product_link_baseline.txt`：删除 14 条 source 记录，只留
+  `non_firmware`。
+- 文档：`docs/architecture.md`、`docs/platform-layout.md`、本文件、
+  `docs/ROADMAP.md`。
 
-清零需要产品级源选择（`product.yaml` 按组件列源）；这是新机制，为 14 条例外
-引入它不符合最小改动，当前组件级选择加 per-product 例外是既有设计。组件级
-`exclude` 不可行：IDIS 靠选中 `core.types` 和 `protocol.dlms` 拿到 `utils.c`、
-`nd_axdr.c`，且 stategrid 也选中 `core.types`。
+## 结果
+
+```
+product link ok (3 firmware products, 0 source exceptions, 4 non-firmware products)
+```
+
+- 两个 IDIS 的链接输入集逐字节不变：裸机 149 个源、FreeRTOS 156 个源；
+  POLL 与 IRQ 两种模式相同。
+- 四个 IDIS 镜像 ROM 不变：95,068 / 97,552 / 99,288 / 101,968 B（裸机 POLL、
+  裸机 IRQ、FreeRTOS POLL、FreeRTOS IRQ），ELF sha256 相同。
+- stategrid 链接清单（231 个源）与 `--cmake` 输出不变。
+- 生成的两个 IDIS 源清单各少 7 个 test-only 源（102 行，原 109 行）。
+
+## 负例
+
+- 新源无落点：给被选中组件加一个既不链接也不在测试清单的 `.c`，失败。
+- linked 未声明：把 `core.types/list.c` 加进 IDIS 的 `INFRA_SOURCES`，反查
+  规则失败。
+- 测试清单删条目：删掉 `tests/CMakeLists.txt` 的 `nd_dlms_apdu.c`，
+  accounting 规则失败。
 
 ## 复现
 
 ```sh
+# arm-none-eabi-gcc 和 python3 在 PATH 上
 python3 tools/check_product_component_usage.py
-rg -n 'include .*bitarithm\.h' components domain application targets infra
-rg -n 'include .*list\.h' components domain application targets infra
-rg -n 'rtc_mktime|rtc_localtime' domain application components targets infra
-rg -n 'nd_dlms_(apdu|assoc|security|server)' domain application components targets infra
+python3 tools/product_manifest.py --self-check
+python3 tools/product_manifest.py --cmake meter_electricity_single_phase_idis
 ```

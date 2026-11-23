@@ -31,8 +31,9 @@
 - `check_layers`、`check_components`、`check_platform_boundary` 全 0。
 
 2026-11-23 更新：components 58；host 157（155 单测 + 2 仿真），strict 155；
-product-link 源例外 14（审计后全部 justified，见 `docs/product-link-audit.md`）；
-reachability 0；ROM load span 95,068 / 97,552 / 99,288 / 101,968，最紧余量 3,504 B。
+product-link 源例外 0（产品级 `sources:` 选择 + 全局 accounting 规则，见
+`docs/product-link-audit.md`）；reachability 0；ROM load span
+95,068 / 97,552 / 99,288 / 101,968，最紧余量 3,504 B。
 
 ## 3. 已完成（从待办中删除）
 
@@ -40,6 +41,9 @@ reachability 0；ROM load span 95,068 / 97,552 / 99,288 / 101,968，最紧余量
   adapter 警告抑制删除。
 - P0.3 reachability 例外清零：`services.channel` 及 `infra.channel` 只有
   host 测试调用，组件、适配器、测试、IAR 源表和产品选择一并删除。
+- P0.1 产品级源选择：两个 IDIS 产品用 `product.yaml` 的 `sources:` 只选
+  固件链接的源，product-link 源例外 14 → 0；test-only 源由全局 accounting
+  规则保有，反查规则拒绝未声明的链接输入，旧 premise 机制删除。
 - P1 核心模型解耦：`instance_t` 删除；计量端口改 `nd_energy_ledger_t`；
   `mbase` 边界隔离（结构体拆分仍待决策）。
 - P2.1 产品清单驱动构建：`product.yaml` 经 `tools/product_manifest.py` 生成
@@ -56,9 +60,7 @@ reachability 0；ROM load span 95,068 / 97,552 / 99,288 / 101,968，最紧余量
    IDIS 45、infra/boot 40、host 9、其余 21。先从 `application/ports/*.c`
    的三个 `bound` 标志开始，改为组合根一次性绑定；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
-2. **清 product-link 源例外：22 → 0。** 真死源删除，清单漏选补
-   `product.yaml`，保留项必须理由成立。拒绝 stale 例外。
-3. **ROM 账。** IRQ 余量 3,604 B，新固件功能先看 IRQ 列；数字以
+2. **ROM 账。** IRQ 余量 3,504 B，新固件功能先看 IRQ 列；数字以
    `tools/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。
