@@ -1,0 +1,24 @@
+#ifndef ND_IDIS_BOARD_STATE_H
+#define ND_IDIS_BOARD_STATE_H
+
+#include <stdint.h>
+
+#include "board_transport.h"
+
+typedef struct {
+    nd_board_uart_rx_t rx;
+    nd_board_op_t tx;
+    uint8_t index;
+} nd_idis_uart_irq_t;
+
+struct nd_idis_board_state {
+#if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
+    nd_idis_uart_irq_t uart[ND_BOARD_UART_CHANNELS];
+#endif
+#if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
+    nd_board_spi_dma_t spi_dma;
+#endif
+    uint8_t spi_dma_ready;
+};
+
+#endif

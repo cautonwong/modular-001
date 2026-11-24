@@ -12,6 +12,7 @@
 #include "targets/idis_ip_meter/cosem/nd_idis_calibration.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 #include "targets/idis_ip_meter/board/board_rn8209.h"
+#include "targets/idis_ip_meter/board/spi_driver.h"
 #include "targets/idis_ip_meter/board/relay_pins.h"
 #include "targets/idis_ip_meter/board/uart_driver.h"
 #include "targets/idis_ip_meter/board/board_eeprom.h"
@@ -27,6 +28,12 @@ _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
                "flash capacity must be a whole number of sectors");
 _Static_assert(BOARD_FLASH_SIZE == ND_MX25L3206E_CAPACITY_BYTES,
                "the board flash must be the MX25L3206E 4 MiB part");
+
+void board_bind(nd_idis_board_state_t *state)
+{
+    board_rn8209_init(state);
+    nd_board_spi_bind(state);
+}
 
 int board_rtc_read(nd_dlms_datetime_t *now)
 {

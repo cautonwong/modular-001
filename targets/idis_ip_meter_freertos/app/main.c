@@ -699,6 +699,7 @@ int main(void)
      * starts; reset the legacy timer list without arming the bare-metal tick. */
     ndv_timer_reset();
     mcu_clear_watchdog();
+    board_bind(&g_idis_app.board);
 
     nd_board_relay_led_set(1);
     board_gpio_init();

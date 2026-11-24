@@ -118,6 +118,31 @@ mutable 计数：三批全部完成后 196 → 180（16 条移除，0 条新增�
   acceptance；IRQ lane 构建 + `firmware-irq`/`irq-symbols`/`irq-rom`；
   mutable checker。
 
+#### B1 实施记录（2026-11-24）
+
+- 状态：已实现，按方案 A。四个符号进 `nd_idis_board_state_t`，嵌入两个
+  IDIS target 的根上下文；`board_bind(&root.board)` 在启动时调用一次。
+- UART ISR para 改为 `&state->uart[index]`（descriptor 含 index、rx、tx）；
+  `board_rn8209_init(state)` 把 state 放进 rn8209 的 bus.ctx，总线回调把它
+  传给 `nd_board_uart_*`。SPI 的 `nd_board_spi_dma_t` 增加 `hw_ctx`，
+  `nd_board_spi_bind(state)` 把它存进 `esam_dma` 对象；hw start 用该 ctx，
+  ISR para 是 `&state->spi_dma`。board 层没有新增全局指针。
+- `spi_dma` 的 inert 完成路径原样保留；`uart_dev`/`uart_tx_fifo`/
+  `uart_rx_fifo`/`uart_ready` 未动。
+- 未绑定时 `nd_board_uart_irq_init/write/read/tx_done/rx_done` 与
+  `nd_board_spi_dma_hw_start` 收到 NULL ctx 会失败；`tx_enable/rx_enable`
+  不依赖 state，仍直接操作硬件。组合根保证 `board_bind` 在任何 UART/DMA
+  使用之前调用一次。
+- mutable：196 → 188（-8），无 exceptions。
+- 实测（IRQ lane，同一工具链）：
+  - ROM：bare 97,610 B（+112 B），freertos 102,099 B（+120 B）；
+    103 KiB 余量 7,862 B / 3,373 B。
+  - `.bss`：bare 37,694 B（+31 B），freertos 50,226 B（+31 B）。
+  - poll lane 也构建通过；board 静态状态随根上下文搬家产生对齐增量。
+- host 夹具：`tests/unit/test_idis_board_transport_context.c`，正面验证
+  bound ctx 到达 hw start，反面验证未绑定 dma 不会继承别的 ctx，以及
+  bind 先于 init 时 hw_ctx 保留。
+
 ### B2：uart_driver 状态
 
 - 符号：`uart_dev` 迁移；`uart_tx_fifo`、`uart_rx_fifo` 删除（3 × 2 = 6 条）。

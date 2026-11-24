@@ -106,6 +106,7 @@ typedef struct {
     int relay_feedback_pending;
     unsigned relay_feedback_seconds;
     int battery_low;
+    nd_idis_board_state_t board;
 } nd_idis_app_context_t;
 
 static nd_idis_app_context_t g_idis_app;
@@ -701,6 +702,7 @@ int main(void)
     mcu_init(NULL);
     cm0_systick_init(1);
     ndv_timer_init();
+    board_bind(&g_idis_app.board);
     __asm volatile("cpsie i" ::: "memory");
     mcu_clear_watchdog();
 

@@ -75,10 +75,6 @@ targets/idis_ip_meter/board/board_flash.c	flash_storage	1
 targets/idis_ip_meter/board/board_rn8209.c	dev	1
 targets/idis_ip_meter/board/board_rn8209.c	storage	1
 targets/idis_ip_meter/board/board_rn8209.c	uart_ready	1
-targets/idis_ip_meter/board/board_transport_soc.c	spi_dma	1
-targets/idis_ip_meter/board/board_transport_soc.c	spi_dma_ready	1
-targets/idis_ip_meter/board/board_transport_soc.c	uart_rx	1
-targets/idis_ip_meter/board/board_transport_soc.c	uart_tx	1
 targets/idis_ip_meter/board/spi_driver.c	esam_dma	1
 targets/idis_ip_meter/board/spi_driver.c	esam_dma_ready	1
 targets/idis_ip_meter/board/spi_driver.c	esam_rx_sink	1
@@ -104,10 +100,6 @@ targets/idis_ip_meter_freertos/board/board_flash.c	flash_storage	1
 targets/idis_ip_meter_freertos/board/board_rn8209.c	dev	1
 targets/idis_ip_meter_freertos/board/board_rn8209.c	storage	1
 targets/idis_ip_meter_freertos/board/board_rn8209.c	uart_ready	1
-targets/idis_ip_meter_freertos/board/board_transport_soc.c	spi_dma	1
-targets/idis_ip_meter_freertos/board/board_transport_soc.c	spi_dma_ready	1
-targets/idis_ip_meter_freertos/board/board_transport_soc.c	uart_rx	1
-targets/idis_ip_meter_freertos/board/board_transport_soc.c	uart_tx	1
 targets/idis_ip_meter_freertos/board/spi_driver.c	esam_dma	1
 targets/idis_ip_meter_freertos/board/spi_driver.c	esam_dma_ready	1
 targets/idis_ip_meter_freertos/board/spi_driver.c	esam_rx_sink	1

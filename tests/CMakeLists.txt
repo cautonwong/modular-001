@@ -246,6 +246,9 @@ target_sources(test_fr_698_set_len PRIVATE
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_client.c
 )
+target_sources(test_idis_board_transport_context PRIVATE
+    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_transport.c
+)
 
 # The mbase search count test compiles the legacy resource manager directly.
 # It is vendor-style code with implicit declarations and unused helpers, so it
