@@ -180,7 +180,7 @@ static int energy_pulse_store_init(void)
 {
     nd_eeprom_block_init(&g_idis_app.composition.energy_eeprom_block, board_eeprom(&g_idis_app.board),
                          BOARD_EEPROM_SIZE);
-    nd_flash_block_init(&g_idis_app.composition.energy_flash_block, board_flash(),
+    nd_flash_block_init(&g_idis_app.composition.energy_flash_block, board_flash(&g_idis_app.board),
                         BOARD_FLASH_SIZE);
     nd_pulse_store_config_t config = {
         .block = nd_flash_block_port(&g_idis_app.composition.energy_flash_block),
@@ -400,7 +400,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
      * A device error instead stops the boot: running with zero profiles
      * leaves every class-7 object undefined, and the watchdog restarts the
      * scan after main returns. */
-    if (nd_idis_profile_table_boot(&g_idis_app.objects.profiles, board_flash_port(),
+    if (nd_idis_profile_table_boot(&g_idis_app.objects.profiles, board_flash_port(&g_idis_app.board),
                                    &g_idis_app.composition.clock_port,
                                    &profile_watchdog) != 0) {
         return -1;
@@ -418,7 +418,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     nd_idis_script_bind_port(&g_idis_app.objects.scripts, &g_idis_app.composition.port);
     nd_idis_script_bind_store(&g_idis_app.objects.scripts, board_store_port(&g_idis_app.board),
                               EEPROM_SCRIPT);
-    nd_idis_image_bind_store(&g_idis_app.objects.image, board_flash_port(), FLASH_IMAGE);
+    nd_idis_image_bind_store(&g_idis_app.objects.image, board_flash_port(&g_idis_app.board), FLASH_IMAGE);
 
     g_idis_app.objects.reg.clock = &g_idis_app.objects.clock;
     g_idis_app.objects.reg.energy = &g_idis_app.objects.energy;
@@ -707,7 +707,7 @@ int main(void)
     nd_board_cover_input_enable();
     nd_board_key_input_enable();
     board_store_init(&g_idis_app.board);
-    board_flash_init();
+    board_flash_init(&g_idis_app.board);
     nd_idis_calibration_status_t calibration =
         board_measurement_init(&g_idis_app.board, &g_idis_app.composition.measurement_calibration);
     board_uart_init(&g_idis_app.board);

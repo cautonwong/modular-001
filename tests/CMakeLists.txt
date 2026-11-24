@@ -262,6 +262,19 @@ target_sources(test_idis_board_eeprom_state PRIVATE
 target_include_directories(test_idis_board_eeprom_state PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
+target_sources(test_idis_board_flash_state PRIVATE
+    ${BLADE_ROOT}/targets/idis_ip_meter/app/board_ports.c
+    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_flash.c
+)
+target_include_directories(test_idis_board_flash_state PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
+)
+target_compile_options(test_idis_board_flash_state PRIVATE
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
+)
 
 # The mbase search count test compiles the legacy resource manager directly.
 # It is vendor-style code with implicit declarations and unused helpers, so it

@@ -9,9 +9,9 @@
 
 void board_bind(nd_idis_board_state_t *state);
 nd_store_t *board_store_port(nd_idis_board_state_t *state);
-nd_store_t *board_flash_port(void);
+nd_store_t *board_flash_port(nd_idis_board_state_t *state);
 void board_store_init(nd_idis_board_state_t *state);
-void board_flash_init(void);
+void board_flash_init(nd_idis_board_state_t *state);
 void board_uart_init(nd_idis_board_state_t *state);
 /* Returns 1 when a byte arrived on the local optical port, 0 when idle. */
 int board_ir_read(uint8_t *byte);

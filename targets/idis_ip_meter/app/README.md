@@ -33,10 +33,10 @@ profiles, push state machine).
 
 Persistence is split by device. Runtime state (clock, energy, demand,
 disconnects, PQ, calendars, scripts, push, monitors, limiter, image metadata,
-setup, events) lives in the board EEPROM through `board_store_port()`. Setup
+setup, events) lives in the board EEPROM through `board_store_port(state)`. Setup
 values are read and written on demand, so the 162 parameters do not occupy
 RAM. Profile records and image blocks live in the external NOR flash through
-`board_flash_port()`; the sector store erases only when a written sector
+`board_flash_port(state)`; the sector store erases only when a written sector
 actually changes.
 
 The interrupt vector table covers all 32 peripheral IRQs and dispatches

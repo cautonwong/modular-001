@@ -150,11 +150,12 @@ static int board_store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
 static int flash_read(void *ctx, uint32_t offset, uint8_t *buffer,
                       size_t length)
 {
-    (void)ctx;
-    if (length > 0xFFFFu) {
+    nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
+
+    if (state == NULL || length > 0xFFFFu) {
         return -1;
     }
-    return nd_mx25l3206e_read(board_flash(), offset, buffer,
+    return nd_mx25l3206e_read(board_flash(state), offset, buffer,
                               (uint16_t)length) == 0
                ? 0
                : -1;
@@ -162,8 +163,13 @@ static int flash_read(void *ctx, uint32_t offset, uint8_t *buffer,
 
 static int flash_erase(void *ctx, uint32_t offset)
 {
-    (void)ctx;
-    return nd_mx25l3206e_erase(board_flash(), offset, BOARD_FLASH_SECTOR) == 0
+    nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
+
+    if (state == NULL) {
+        return -1;
+    }
+    return nd_mx25l3206e_erase(board_flash(state), offset,
+                               BOARD_FLASH_SECTOR) == 0
                ? 0
                : -1;
 }
@@ -171,17 +177,16 @@ static int flash_erase(void *ctx, uint32_t offset)
 static int flash_write(void *ctx, uint32_t offset, const uint8_t *buffer,
                        size_t length)
 {
-    (void)ctx;
-    if (length > 0xFFFFu) {
+    nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
+
+    if (state == NULL || length > 0xFFFFu) {
         return -1;
     }
-    return nd_mx25l3206e_write(board_flash(), offset, buffer,
+    return nd_mx25l3206e_write(board_flash(state), offset, buffer,
                                (uint16_t)length) == 0
                ? 0
                : -1;
 }
-
-static nd_sector_store_t flash_store;
 
 nd_store_t *board_store_port(nd_idis_board_state_t *state)
 {
@@ -191,9 +196,12 @@ nd_store_t *board_store_port(nd_idis_board_state_t *state)
     return &state->store;
 }
 
-nd_store_t *board_flash_port(void)
+nd_store_t *board_flash_port(nd_idis_board_state_t *state)
 {
-    return nd_sector_store_port(&flash_store);
+    if (state == NULL) {
+        return NULL;
+    }
+    return nd_sector_store_port(&state->flash_store);
 }
 
 void board_store_init(nd_idis_board_state_t *state)
@@ -201,11 +209,14 @@ void board_store_init(nd_idis_board_state_t *state)
     (void)board_eeprom(state);
 }
 
-void board_flash_init(void)
+void board_flash_init(nd_idis_board_state_t *state)
 {
-    (void)board_flash();
+    if (state == NULL) {
+        return;
+    }
+    (void)board_flash(state);
     /* Off until the board bus measurement; FreeRTOS also needs a store lock. */
-    nd_sector_store_init(&flash_store, NULL, flash_read, flash_erase,
+    nd_sector_store_init(&state->flash_store, state, flash_read, flash_erase,
                          flash_write, BOARD_FLASH_SIZE, BOARD_FLASH_SECTOR,
                          flash_sector, 0);
 }

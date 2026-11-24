@@ -7,6 +7,8 @@
 #include "board_transport.h"
 #include "domain/common/store.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
+#include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
+#include "infra/memory/sector_store.h"
 
 typedef struct {
     nd_board_uart_rx_t rx;
@@ -29,6 +31,9 @@ struct nd_idis_board_state {
     nd_eeprom_storage_t eeprom_storage;
     nd_eeprom_t *eeprom;
     nd_store_t store;
+    nd_mx25l3206e_storage_t flash_storage;
+    nd_mx25l3206e_t *flash;
+    nd_sector_store_t flash_store;
 };
 
 #endif
