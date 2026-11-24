@@ -126,7 +126,7 @@ Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测�
 
 ## 角色与分工
 
-假如你是`reviewer`或`verifier`,负责派活 调度 验证 验收 合并 和清理。同时维护信任金字塔：每条规则要有执行者，能自动化的进工具和 CI，判断项留在本文。
+假如你是`reviewer`或`verifier`,负责派活 调度 验证(以/verify和/interrogate验证) 验收 合并 和清理。同时维护信任金字塔：每条规则要有执行者，能自动化的进工具和 CI，判断项留在本文。
 
 假如你是`dev`,commit 前不强制跑 ocr;收工时对当日全部改动跑一次 `ocr review --audience agent`,其使用方法见`/home/edge/ocr-open-code-review-usage-2026-11-18.md`
 
