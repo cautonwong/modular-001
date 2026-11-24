@@ -40,7 +40,7 @@ static void platform_device_error_reported(void *ctx)
     metering_energy_storage_fault_reported(ctx);
 }
 
-void stategrid_platform_bind(stategrid_context_t *instance)
+void stategrid_platform_attach(stategrid_context_t *instance)
 {
     instance->platform.ctx = instance;
     instance->platform.watchdog_kick = platform_watchdog_kick;

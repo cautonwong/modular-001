@@ -1535,7 +1535,7 @@ static int16_t resource_log_append_revise(void *ctx, uint32_t index,
                                     offset, unit_size);
 }
 
-void resource_tool_bind(stategrid_context_t *ctx)
+void resource_tool_attach(stategrid_context_t *ctx)
 {
     ctx->resource.ctx = ctx;
     ctx->resource.get_index = resource_get_index;

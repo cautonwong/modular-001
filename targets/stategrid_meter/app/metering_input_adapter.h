@@ -3,6 +3,6 @@
 
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
-void stategrid_metering_input_bind(stategrid_context_t *instance);
+void stategrid_metering_input_attach(stategrid_context_t *instance);
 
 #endif

@@ -78,7 +78,7 @@ static int write_parameter(void *ctx, dl698_parameter_t parameter,
                              (uint16_t)length) < 0 ? -1 : 0;
 }
 
-void dl698_parameter_bind(stategrid_context_t *instance)
+void dl698_parameter_attach(stategrid_context_t *instance)
 {
     instance->parameter.ctx = &instance->resource;
     instance->parameter.read = read_parameter;

@@ -552,7 +552,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
 
     stategrid_context_init(ctx);
 
-    resource_tool_bind(ctx);
+    resource_tool_attach(ctx);
 
 
     csstack_base_init();
@@ -858,13 +858,13 @@ int main(int argc, char** argv)
     {
         return -1;
     }
-    dl698_parameter_bind(instance);
-    stategrid_platform_bind(instance);
-    stategrid_record_storage_bind(instance);
-    stategrid_backlight_bind(instance);
-    stategrid_relay_status_bind(instance);
-    stategrid_metering_input_bind(instance);
-    stategrid_timer_bind(instance);
+    dl698_parameter_attach(instance);
+    stategrid_platform_attach(instance);
+    stategrid_record_storage_attach(instance);
+    stategrid_backlight_attach(instance);
+    stategrid_relay_status_attach(instance);
+    stategrid_metering_input_attach(instance);
+    stategrid_timer_attach(instance);
 
     //初始化硬件
     dev_init(instance, AC_POWER_OFF);

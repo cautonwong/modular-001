@@ -3,7 +3,7 @@
  *
  * The production search is `search_mid_way` and the record read is
  * `log_output_engine` in tools/app_resource_tool/resource_tool.c. The test
- * fills the instance port with `resource_tool_bind` and drives the same
+ * fills the instance port with `resource_tool_attach` and drives the same
  * `nd_log_output_port` entry the 698 record GETs call, counting
  * `nd_storage_read` calls at the device boundary. A count query
  * (`valid_num == 0`, one-byte buffer) pays only the mark search; each record
@@ -196,7 +196,7 @@ static void build_ring(void)
     init_list_head(&manager_block.sibling);
     list_add_tail(&manager_block.sibling, &manager_device.children);
 
-    resource_tool_bind(&instance);
+    resource_tool_attach(&instance);
 }
 
 void setUp(void)
