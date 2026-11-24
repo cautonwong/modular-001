@@ -563,6 +563,46 @@ int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 
 
+static int __connect_reject(void * instance, void * pipeline)
+{
+    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct fifo_t* cache = ctx->apdu;
+    uint8_t *p = cache->buf_ptr;
+
+    cache->wr = cache->wr - 3;
+    *(p + cache->wr) |= 0x82;  //应答
+    cache->wr++;
+    *(p + cache->wr) = ctx->PIID;
+    cache->wr++;
+    memset(p + cache->wr, 0x30, 32);//厂家信息
+    cache->wr = cache->wr + 32;
+
+    mem_swap_cpy(p + cache->wr, (uint8_t*)&cfg->pro_ver, 2);//版本号
+    cache->wr = cache->wr + 2;
+    ndv_memcopy(p + cache->wr, (uint8_t*)&cfg->protocal_conformance, 8);
+    cache->wr = cache->wr + 8;
+    ndv_memcopy(p + cache->wr, (uint8_t*)&cfg->function_conformance, 16);
+    cache->wr = cache->wr + 16;
+    mem_swap_cpy(p + cache->wr, (uint8_t*)&cfg->send_frm_size, 2);
+    cache->wr = cache->wr + 2;
+    mem_swap_cpy(p + cache->wr, (uint8_t*)&cfg->recv_frm_size, 2);
+    cache->wr = cache->wr + 2;
+    *(p + cache->wr) = cfg->client_win_size;
+    cache->wr = cache->wr + 1;
+    mem_swap_cpy(p + cache->wr, (uint8_t*)&cfg->client_apdu_size, 2);
+    cache->wr = cache->wr + 2;
+    mem_swap_cpy(p + cache->wr, (uint8_t*)&cfg->connect_time, 4);
+    cache->wr = cache->wr + 4;
+
+    *(p + cache->wr) = DL698_SEC_OTHERS_ERR;
+    cache->wr++;
+    *(p + cache->wr) = 0;//认证附加信息
+    cache->wr++;
+    return DL698_SEC_OTHERS_ERR;
+}
+
+
 int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
@@ -572,19 +612,20 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     struct connect_request_t default_connect_para = {0};
     struct connect_request_t cfg_connect_cache = {0};
     int result = DAR_OTHERS_ERROR;
+    int reject = 0;
     uint16_t offset = 0;
     uint8_t channel = 0;
-    
+
     if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }
 
 
-    
-    // 通配地址 拒绝服务   //此代码是否有问题？？？  待调整
+
+    // 通配地址 拒绝服务
     if(SA_TYPE_GENERAL == SA_TYPE(ctx->SA)) {
-        result = DAR_OTHERS_ERROR;
+        reject = 1;
     }
     
     //memcpy(&connect, apdu_rx+ctx->apdu_rx_offset, sizeof(struct connect_request_t));
@@ -618,8 +659,13 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
     ctx->apdu_rx_offset += sizeof(struct connect_request_t);
 
-    if (connect.connect_mode > 4){
-        result = DAR_OTHERS_ERROR;
+    if (connect.connect_mode >= Security_MAX){
+        reject = 1;
+    }
+
+    if (reject) {
+        (void)__connect_reject(instance, pipeline);
+        return 1;
     }
 
     ndv_memcopy((uint8_t *)&cfg_connect_cache, (uint8_t *)cfg, sizeof(struct connect_request_t));

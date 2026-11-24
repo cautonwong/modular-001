@@ -1,0 +1,57 @@
+# CONNECT 拒绝规则（698）
+
+2026-11-24。适用于 `application/adapters/dl698/fr_698_connect.c` 的
+`fr_handle_connect`。B5 修复了失败认证的回滚顺序。
+
+## 规则
+
+1. 合法认证机制：`ConnectMechanismInfo::=CHOICE` 的四个选择，
+   `[0] NullSecurity`、`[1] PasswordSecurity`、`[2] SymmetrySecurity`、
+   `[3] SignatureSecurity`，即 `connect_mode < Security_MAX`（0..3）。
+2. 非法机制：`connect_mode >= Security_MAX`（4..255，含 4；CHOICE 没有 `[4]`）
+   一律拒绝，不进入安全分发。
+3. 通配服务器地址：`SA_TYPE(ctx->SA) == SA_TYPE_GENERAL` 一律拒绝。代码原
+   注释即“通配地址 拒绝服务”。组地址和广播地址的处理不在本记录范围，
+   保持现状，另行评估。
+4. 拒绝应答：写一个完整的 CONNECT-Response，连接响应对象
+   `ConnectResponseInfo { 认证结果 ConnectResult, 认证附加信息 OPTIONAL }`
+   的认证结果取“其他错误”(255)，附加信息写 0。响应中的协商参数取**服务端
+   当前 cfg 值**，不采用请求里的期望值。实现是
+   `__connect_reject` helper，与安全函数的应答布局一致。
+5. 状态：非法/通配路径不写 `cfg`（请求中的 mode、一致性块、帧尺寸和超时
+   都不落地），不更新 `nd_mb_clientaddr`、连接状态表和 ESAM 超时，不建立
+   应用连接。因为 cfg 未被改写，这里没有额外的回滚动作；认证失败路径仍走
+   B5 的整份 cfg 快照/恢复。
+6. 通配 SA 的帧行为：若正式标准确认该地址应在
+   链路层静默丢弃，只改 helper 的调用点，安全结论（拒绝、不建连）不变。
+   该点为 TBD，需要标准原文确认。
+
+## 条款依据与置信度
+
+- 建立应用连接服务（CONNECT-Request / CONNECT-Response）、
+  `ConnectMechanismInfo` 的四个选择、`ConnectResult` 枚举
+  （允许建立应用连接(0)、密码错误(1)、对称解密错误(2)、非对称解密错误(3)、
+  签名错误(4)、协议版本不匹配(5)、其他错误(255)）：按 DL/T 698.45 的
+  服务与数据类型定义确认，置信度高。
+- 2026 版对应章节 §7.4.3 建立应用连接（Tables 41/42 与密钥协商）。
+  2017 版章节号未在仓库内核对（仓库没有标准原文，验收表也没有 698 一致性
+  用例，见 `docs/firmware-acceptance-spec-notes.md`），引用前需对照正式版。
+- 通配/广播地址的条款号未确认，置信度低；规则来自代码既有意图和点对点
+  应用连接的语义。
+
+## 残余（另立单元，不在本批改）
+
+1. `__common_process`（NullSecurity）恒写并返回“其他错误”(255)，明文连接
+   实际永远失败；注释“不支持数字签名”与该函数不符。需产品确认明文连接
+   是否禁用；若允许，认证结果应为 0。
+2. `ConnectResult` 的“协议版本不匹配”(5) 没有实现：`pro_ver` 未校验。
+3. gatekeeper（`fr_698_gatekeeper.c`）对 `fr_handle_connect` 返回失败没有
+   兜底应答；任何“没有写响应”的新路径都会把旧缓存发出去。
+
+## 测试
+
+`tests/unit/test_fr_698_connect_len.c`：
+`test_698_connect_rejects_mechanism_four`、`_five`、`_general_address`
+三条红测；断言响应末尾 `[255, 0]`、`wr` 增长、响应首字节 0x82、
+cfg 的 mode 与一致性 canary 不变、clientaddr 与连接状态未写。
+B5 的 `test_698_connect_failure_restores_connect_mode` 作为回滚回归保留。

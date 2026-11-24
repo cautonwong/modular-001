@@ -27,6 +27,7 @@ static uint8_t client_addr[16];
 static uint32_t term_auth_timeout;
 static struct connect_request_t test_cfg;
 static int16_t nd_get_result;
+static int mem_compare_result;
 
 void *nd_fr698_pipeline_ctx(const void *pipeline)
 {
@@ -98,7 +99,7 @@ uint8_t mem_compare(void *unused, void *unused2, uint16_t unused3)
     (void)unused;
     (void)unused2;
     (void)unused3;
-    return 1;
+    return (uint8_t)mem_compare_result;
 }
 
 void mem_swap_cpy(void *unused, void *unused2, unsigned short unused3)
@@ -130,14 +131,15 @@ int esam_consult_key(void *unused, uint8_t unused2, uint8_t *unused3)
     return 0;
 }
 
-int16_t nd_get(void *unused, uint32_t unused2, uint8_t *unused3,
-               uint16_t unused4, void *unused5)
+int16_t nd_get(void *unused, uint32_t unused2, uint8_t *buffer,
+               uint16_t length, void *unused5)
 {
     (void)unused;
     (void)unused2;
-    (void)unused3;
-    (void)unused4;
     (void)unused5;
+    if (nd_get_result >= 0 && buffer != NULL) {
+        memset(buffer, 0, length);
+    }
     return nd_get_result;
 }
 
@@ -154,6 +156,7 @@ void setUp(void)
 {
     memset(&test_cfg, 0, sizeof(test_cfg));
     nd_get_result = 0;
+    mem_compare_result = 1;
 }
 
 void tearDown(void) {}
@@ -232,6 +235,98 @@ static void test_698_connect_failure_restores_connect_mode(void)
     TEST_ASSERT_EQUAL_UINT8(0xAA, test_cfg.protocal_conformance[0]);
 }
 
+struct connect_rejection {
+    uint16_t wr;
+    uint8_t first;
+    uint8_t result;
+    uint8_t extra;
+    uint8_t cfg_mode;
+    uint8_t canary;
+    uint8_t client0;
+    uint8_t status;
+};
+
+static struct connect_rejection run_connect_rejection(uint8_t mode, uint8_t sa,
+                                                      int16_t get_result,
+                                                      int compare_result)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    struct fifo_t fifo;
+    uint8_t cache_buf[256] = {0};
+    struct connect_rejection out = {0};
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(&fifo, 0, sizeof(fifo));
+    memset(&test_cfg, 0, sizeof(test_cfg));
+    memset(client_addr, 0, sizeof(client_addr));
+    client_addr[0] = 0xEE;
+    test_cfg.protocal_conformance[0] = 0xAA;
+    fifo.buf_ptr = cache_buf;
+    fifo.wr = 64;
+    ctx.apdu = &fifo;
+    ctx.apdu_d_rx[37] = mode;
+    ctx.SA = sa;
+    pipeline.ctx = &ctx;
+    nd_get_result = get_result;
+    mem_compare_result = compare_result;
+
+    (void)fr_handle_connect(NULL, &pipeline, NULL);
+    out.wr = fifo.wr;
+    out.first = cache_buf[61];
+    if (fifo.wr >= 2 && fifo.wr <= sizeof(cache_buf)) {
+        out.result = cache_buf[fifo.wr - 2];
+        out.extra = cache_buf[fifo.wr - 1];
+    }
+    out.cfg_mode = test_cfg.connect_mode;
+    out.canary = test_cfg.protocal_conformance[0];
+    out.client0 = client_addr[0];
+    out.status = connect_status[0][0];
+    return out;
+}
+
+static void test_698_connect_rejects_mechanism_four(void)
+{
+    struct connect_rejection out = run_connect_rejection(4, 0, -1, 1);
+
+    TEST_ASSERT_GREATER_THAN_UINT16(64, out.wr);
+    TEST_ASSERT_EQUAL_HEX8(0x82, out.first);
+    TEST_ASSERT_EQUAL_HEX8(255, out.result);
+    TEST_ASSERT_EQUAL_HEX8(0, out.extra);
+    TEST_ASSERT_EQUAL_INT(0, out.cfg_mode);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, out.canary);
+    TEST_ASSERT_EQUAL_HEX8(0xEE, out.client0);
+    TEST_ASSERT_EQUAL_UINT8(0, out.status);
+}
+
+static void test_698_connect_rejects_mechanism_five(void)
+{
+    struct connect_rejection out = run_connect_rejection(5, 0, -1, 1);
+
+    TEST_ASSERT_GREATER_THAN_UINT16(64, out.wr);
+    TEST_ASSERT_EQUAL_HEX8(0x82, out.first);
+    TEST_ASSERT_EQUAL_HEX8(255, out.result);
+    TEST_ASSERT_EQUAL_HEX8(0, out.extra);
+    TEST_ASSERT_EQUAL_INT(0, out.cfg_mode);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, out.canary);
+    TEST_ASSERT_EQUAL_HEX8(0xEE, out.client0);
+    TEST_ASSERT_EQUAL_UINT8(0, out.status);
+}
+
+static void test_698_connect_rejects_general_address(void)
+{
+    struct connect_rejection out = run_connect_rejection(1, 0x40, 0, 0);
+
+    TEST_ASSERT_GREATER_THAN_UINT16(64, out.wr);
+    TEST_ASSERT_EQUAL_HEX8(0x82, out.first);
+    TEST_ASSERT_EQUAL_HEX8(255, out.result);
+    TEST_ASSERT_EQUAL_HEX8(0, out.extra);
+    TEST_ASSERT_EQUAL_INT(0, out.cfg_mode);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, out.canary);
+    TEST_ASSERT_EQUAL_HEX8(0xEE, out.client0);
+    TEST_ASSERT_EQUAL_UINT8(0, out.status);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -240,5 +335,8 @@ int main(void)
     RUN_TEST(test_698_connect_symmetry_security_uses_two_octet_strings);
     RUN_TEST(test_698_connect_rejects_unknown_security);
     RUN_TEST(test_698_connect_failure_restores_connect_mode);
+    RUN_TEST(test_698_connect_rejects_mechanism_four);
+    RUN_TEST(test_698_connect_rejects_mechanism_five);
+    RUN_TEST(test_698_connect_rejects_general_address);
     return UNITY_END();
 }
