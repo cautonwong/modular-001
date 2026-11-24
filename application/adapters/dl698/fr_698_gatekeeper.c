@@ -38,6 +38,22 @@ int fr_check_service_and_choice(void *, void * pipeline, nd_dl698_msg_t* mesg)
 
 
 //struct fifo_t* s_fifo;
+static void __write_error_response(void * pipeline, uint16_t resp_start,
+                                   uint8_t dar)
+{
+    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct fifo_t* cache = ctx->apdu;
+    uint8_t *p = cache->buf_ptr;
+
+    cache->wr = resp_start;
+    *(p + cache->wr) = ERROR_S_Response;
+    cache->wr++;
+    *(p + cache->wr) = ctx->PIID;
+    cache->wr++;
+    *(p + cache->wr) = dar;
+    cache->wr++;
+}
+
 int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -49,6 +65,8 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
     uint8_t service = 0;
     uint32_t tmp_u32 = 0;
     uint32_t apdu_offset_len_cache = 0;
+    uint16_t wr_before = 0;
+    uint16_t resp_start = 0;
     //uint8_t err_s_response_flag = 0;
 
     log_info(" OK.\n");
@@ -162,6 +180,7 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
     fifoBuf_putByte(cache, mesg->ctrl);
     fifoBuf_putByte(cache, mesg->qos);
     fifoBuf_putByte(cache, ctx->PIID);
+    resp_start = (uint16_t)(cache->wr - 3);
 
     if(fr_check_service_and_choice(instance, pipeline, mesg)){
         if (ctx->service != ERROR_S_Response)
@@ -211,11 +230,13 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
         }
     }
     
+    wr_before = cache->wr;
+
     switch (ctx->service)
     {
         case CONNECT_Request:
             err_no = fr_handle_connect(instance, pipeline, mesg);
-            break;   
+            break;
         case RELEASE_Request:
             err_no = fr_handle_disconnect(instance, pipeline, mesg);
             break;
@@ -238,11 +259,17 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
             cache->wr = 4;
             break;
         default:
-            cache->buf_ptr[0] = ERROR_S_Response;
-            cache->buf_ptr[2] = ctx->err_n;
+            __write_error_response(pipeline, resp_start, (uint8_t)ctx->err_n);
             break;
     }
-    
+
+    if ((ctx->service == CONNECT_Request) || (ctx->service == GET_Request) ||
+        (ctx->service == SET_Request) || (ctx->service == ACTION_Request)) {
+        if (cache->wr == wr_before) {
+            __write_error_response(pipeline, resp_start, DAR_OTHERS_ERROR);
+        }
+    }
+
     log_info("security_encode:\n");
     log_hex(ctx->apdu->buf_ptr, fifoBuf_getUsed(ctx->apdu));
     

@@ -168,3 +168,16 @@ def get_object_families(ctx):
             assert len(value.children) == size, (
                 f"OAD {oad:08x} has {len(value.children)} children, expected {size}"
             )
+
+    unsupported = protocol.build_frame(
+        bytes([0x7F, 0x00, 0x33]), sa=BLANK_SA, ca=0x10, ctrl=0x43
+    )
+    error_run = ctx.run(cycles=3, scenario=f"at 1 uart 0 {unsupported.hex()}\n")
+    assert error_run.exit_code == 0, f"firmware_sim exited {error_run.exit_code}"
+    error_frames = protocol.iter_698_frames(error_run.uart_tx)
+    assert error_frames, f"no ERROR_S response: {error_run.uart_tx.hex()}"
+    piid, dar = protocol.parse_error_response(
+        protocol.parse_frame(error_frames[0]).apdu
+    )
+    assert piid == 0x33, piid
+    assert dar == 2, dar
