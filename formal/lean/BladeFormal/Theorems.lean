@@ -54,11 +54,14 @@ open BladeFormal
 #check eraseCount_covers
 #check eraseCount_minimal
 
--- Snapshot (7)
+-- Snapshot (10)
 #check decode_encode
 #check encode_decode
 #check layout_ends_at_172
 #check layout_offsets_distinct
 #check accept_sealed
-#check accept_rejects
+#check accept_rejects_energy
+#check accept_rejects_month
 #check tamper_detected
+#check torn_month_keeps_energy
+#check torn_energy_keeps_month
