@@ -25,6 +25,13 @@ struct nd_idis_board_state {
     nd_board_spi_dma_t spi_dma;
 #endif
     uint8_t spi_dma_ready;
+#if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
+    nd_board_spi_dma_t esam_dma;
+    uint8_t esam_dma_ready;
+    uint8_t esam_tx_stage[ND_BOARD_SPI_DMA_CHUNK];
+    uint8_t esam_rx_sink[ND_BOARD_SPI_DMA_CHUNK];
+    uint16_t esam_tx_used;
+#endif
     uint8_t uart_ready;
     uint8_t DEVICE_ERR;
     uint8_t error_streak;

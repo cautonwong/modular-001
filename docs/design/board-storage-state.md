@@ -150,13 +150,31 @@ static struct {
   freertos 48,705→48,777、IRQ 50,244→50,316），等于把不在镜像里的功能
   实体化。RAM 余量 4,980 B 够，但不为一个无调用者的功能付。
 - 触发条件：`board_esam` 第一个调用者出现时再迁，届时预算 +72 B BSS；
-  实测 commit 与四 lane 明细见 `/home/edge/U3C-S-2026-11-24/`。
+  实测数字见上，S 批延后记录在提交说明与验收证据中。
+- SPI 批已提前把签名改成 `board_esam(state)`：四个 bus 回调要把 state
+  转给 SPI API，ctx 仍为 NULL 会让 ESAM 静默不可用。S 的延后范围因此只剩
+  搬 `esam_storage`/`esam` 进 root 并删 mutable 行，触发条件不变。
 
 **SPI：ESAM 暂存**
 
 - `nd_board_spi_bind(state)` 已存在，改为初始化 state 里的
-  `esam_dma`/`esam_dma_ready`/暂存区；`spi_driver.c` 内部从 state 取，
-  不再有静态对象。
+  `esam_dma.hw_ctx = state`（DMA 模式）；`esam_dma`/`esam_dma_ready`/
+  暂存区随首次 `esam_flush(state)` 懒初始化，`spi_driver.c` 不再有静态
+  对象。
+- API 增加 state 参数（NULL state：transfer 返回 -1，select/flush 为
+  无害 no-op）：
+  ```c
+  void nd_board_spi_select(nd_idis_board_state_t *state, nd_board_spi_t bus,
+                           int active);
+  void nd_board_spi_flush(nd_idis_board_state_t *state, nd_board_spi_t bus);
+  int nd_board_spi_transfer(nd_idis_board_state_t *state, nd_board_spi_t bus,
+                            const uint8_t *tx, uint8_t *rx, uint16_t len);
+  ```
+  `nd_board_spi_init(bus)` 只初始化 FLASH，保持无 state。
+- 调用点：`board_flash.c` 的 `bus_select`/`bus_transfer` 把 bus ctx
+  （state）传入；`board_esam.c` 的 `bus_transfer`/`bus_cs`/`bus_power`/
+  `bus_delay` 同样从 ctx 取 state；`tests/unit/test_idis_board_flash_state.c`
+  的 stub 同步签名。state 只经参数传递，不落文件级 static。
 - `esam_dma`、`esam_tx_stage`/`esam_rx_sink`（两个 256 B 缓冲）在最终
   镜像里是活的（`arm-none-eabi-nm` 可见），搬进 root 的 BSS 净变化
   仍≈0，计划不变。

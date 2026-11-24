@@ -40,8 +40,10 @@ void nd_board_spi_init(nd_board_spi_t bus)
     (void)bus;
 }
 
-void nd_board_spi_select(nd_board_spi_t bus, int active)
+void nd_board_spi_select(nd_idis_board_state_t *state, nd_board_spi_t bus,
+                         int active)
 {
+    (void)state;
     (void)bus;
     chip_selected = active;
     if (!active) {
@@ -49,9 +51,10 @@ void nd_board_spi_select(nd_board_spi_t bus, int active)
     }
 }
 
-int nd_board_spi_transfer(nd_board_spi_t bus, const uint8_t *tx, uint8_t *rx,
-                          uint16_t len)
+int nd_board_spi_transfer(nd_idis_board_state_t *state, nd_board_spi_t bus,
+                          const uint8_t *tx, uint8_t *rx, uint16_t len)
 {
+    (void)state;
     (void)bus;
     if (tx != NULL) {
         if (flash_pp_active) {
