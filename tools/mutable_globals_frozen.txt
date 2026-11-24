@@ -92,11 +92,6 @@ targets/idis_ip_meter_freertos/app/board_ports.c	flash_store	1
 targets/idis_ip_meter_freertos/app/board_ports.c	key_event	1
 targets/idis_ip_meter_freertos/app/board_ports.c	uart_fifo	1
 targets/idis_ip_meter_freertos/app/board_ports.c	uart_fifo_buffer	1
-targets/idis_ip_meter_freertos/app/freertos.c	app_task_handle	1
-targets/idis_ip_meter_freertos/app/freertos.c	critical_pending	1
-targets/idis_ip_meter_freertos/app/freertos.c	save_done	1
-targets/idis_ip_meter_freertos/app/freertos.c	save_queue	1
-targets/idis_ip_meter_freertos/app/freertos.c	worker_task_handle	1
 targets/idis_ip_meter_freertos/app/main.c	g_idis_app	1
 targets/idis_ip_meter_freertos/board/board_eeprom.c	DEVICE_ERR	1
 targets/idis_ip_meter_freertos/board/board_eeprom.c	eeprom	1
