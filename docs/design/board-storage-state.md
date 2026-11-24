@@ -138,15 +138,28 @@ static struct {
 - `flash_store` 随本批进 state（原先放在 BP 会迫使 flash 端口在 F 批
   仍指向静态对象，分批不闭合）。
 
-**S：ESAM**
+**S：ESAM（延后，未执行）**
 
-- `nd_esam_t *board_esam(nd_idis_board_state_t *state)`；当前无调用者。
+- 目标接口 `nd_esam_t *board_esam(nd_idis_board_state_t *state)`；当前无
+  调用者，且 `--gc-sections` 把 `board_esam.o` 整体剥掉：最终
+  `idis.elf`/`idis_freertos.elf` 里没有 `board_esam`、`esam`、
+  `esam_storage` 符号（`arm-none-eabi-nm` 复核；只剩 SPI 批的
+  `esam_dma*`）。
+- 把 `nd_esam_storage_t`（64 B union）和 4 B 指针移进 live root 会净增
+  72 B BSS（四 lane 实测 +72：bare 36,173→36,245、IRQ 37,712→37,784；
+  freertos 48,705→48,777、IRQ 50,244→50,316），等于把不在镜像里的功能
+  实体化。RAM 余量 4,980 B 够，但不为一个无调用者的功能付。
+- 触发条件：`board_esam` 第一个调用者出现时再迁，届时预算 +72 B BSS；
+  实测 commit 与四 lane 明细见 `/home/edge/U3C-S-2026-11-24/`。
 
 **SPI：ESAM 暂存**
 
 - `nd_board_spi_bind(state)` 已存在，改为初始化 state 里的
   `esam_dma`/`esam_dma_ready`/暂存区；`spi_driver.c` 内部从 state 取，
   不再有静态对象。
+- `esam_dma`、`esam_tx_stage`/`esam_rx_sink`（两个 256 B 缓冲）在最终
+  镜像里是活的（`arm-none-eabi-nm` 可见），搬进 root 的 BSS 净变化
+  仍≈0，计划不变。
 
 **RN：rn8209 残余与 measurement**
 
@@ -181,9 +194,10 @@ static struct {
 
 ### 2.3 可变全局预期
 
-- 全部批次完成后：180 → 142。
-  - 17 个符号 × 2 target = 34 条移除（含 `flash_store`，不含
-    `board_store`：后者是 const，不在 baseline 计数）；
+- 全部批次完成后：180 → 146（S 延后）；S 日后落地才到 142。
+  - E/F/SPI/RN/BP 移除 15 个符号 × 2 target = 30 条（含
+    `flash_store`，不含 `board_store`：后者是 const，不在 baseline 计数）；
+    S 若执行再 −4。
   - board_ports 的 3 个缓冲从 3 条 static 合并成 1 条，每 target 再
     −2，共 −4。
 - `board_store` 从 const 静态搬进 root 不改变计数；不新增模板副本。
@@ -198,14 +212,14 @@ static struct {
 | --- | --- | --- | --- | --- |
 | E：EEPROM | `DEVICE_ERR`、`error_streak`、`eeprom_storage`、`eeprom`；`board_store` 搬进 state；measurement init 加 state | 172 | board_eeprom.c/h、board_ports.c/h、board_state.h、main.c | host:strict（EEPROM 单测）、poll/IRQ 构建、验收 |
 | F：FLASH | `flash_storage`、`flash`、`flash_store` | 166 | board_flash.c/h、board_ports.c/h、board_state.h、main.c | 同上，加 sector store 相关单测 |
-| S：ESAM | `esam_storage`、`esam` | 162 | board_esam.c/h、board_state.h | poll/IRQ 构建；ESAM 当前无调用者，补编译/链接证据 |
-| SPI：ESAM 暂存 | `esam_dma`、`esam_dma_ready`、`esam_tx_stage`、`esam_rx_sink`、`esam_tx_used` | 152 | spi_driver.c/h、board_state.h、board_ports.c | host 的 board_transport/SPI 可测部分、IRQ lane、验收 |
-| RN：rn8209 与 measurement | `storage`、`dev`；measurement read 的 calibration+state ctx | 148 | board_rn8209.c/h、board_state.h、board_ports.c/h、main.c | 计量验收、poll/IRQ |
-| BP：board_ports | `key_event`，并把 3 个缓冲合并为 1 个聚合 | 142 | board_ports.c/h、board_state.h、main.c | host:strict、PMU/按键路径、验收、mutable |
+| S：ESAM（延后） | `esam_storage`、`esam` | 延后；若执行 162 | board_esam.c/h、board_state.h | 不执行；最终 ELF 无 board_esam 符号（GC），移入 live root 实测 +72 B BSS |
+| SPI：ESAM 暂存 | `esam_dma`、`esam_dma_ready`、`esam_tx_stage`、`esam_rx_sink`、`esam_tx_used` | 156 | spi_driver.c/h、board_state.h、board_ports.c | host 的 board_transport/SPI 可测部分、IRQ lane、验收 |
+| RN：rn8209 与 measurement | `storage`、`dev`；measurement read 的 calibration+state ctx | 152 | board_rn8209.c/h、board_state.h、board_ports.c/h、main.c | 计量验收、poll/IRQ |
+| BP：board_ports | `key_event`，并把 3 个缓冲合并为 1 个聚合 | 146 | board_ports.c/h、board_state.h、main.c | host:strict、PMU/按键路径、验收、mutable |
 
-顺序 E → F → S → SPI → RN → BP：E/F 先把 store/flash 端口和主调用点
-改完；S 没有调用者；SPI 涉及 DMA 完成路径（保持既有 inert 语义）；
-RN 引入 measurement ctx；BP 最后处理 ISR para 和缓冲聚合。
+顺序 E → F → SPI → RN → BP：E/F 先把 store/flash 端口和主调用点改完；
+S 延后到 `board_esam` 首个调用者出现；SPI 涉及 DMA 完成路径（保持既有
+inert 语义）；RN 引入 measurement ctx；BP 最后处理 ISR para 和缓冲聚合。
 
 每批证据：
 
@@ -226,19 +240,19 @@ E 批实测：IRQ ROM 97,790 / 102,283 B（+132 / +140 B，设计预计 worst
 增量来自 state 间接和 store ctx 守卫，没有新功能。
 
 对象和缓冲只是从静态搬到 root 或合并，RAM 净变化应接近 0。剩余各批按
-每批 ±8 B、累计 worst +58 B 约束。ROM：
+每批 ±8 B、累计 worst +50 B 约束。ROM：
 
 | 批次 | ROM 预计 | 最坏 | BSS |
 | --- | --- | --- | --- |
 | E | 实测 +132 / +140 B | +96 B（已超） | 实测 +18 B |
 | F | +40 B | +80 B | ±8 B |
-| S | +16 B | +32 B | ±8 B |
+| S | 延后（未执行） | — | 若执行实测 +72 B |
 | SPI | +32 B | +64 B | ±8 B |
 | RN | +40 B | +80 B | ±8 B |
 | BP | +32 B | +64 B | ±8 B |
-| 合计 | — | 140 + 320 = 460 B | 已 +18，worst +58 B |
+| 合计 | — | 140 + 288 = 428 B | 已 +18，worst +50 B；S 若执行另 +72 B |
 
-freertos 累计 worst 余量：3,329 − 460 ≈ 2,869 B。E 的超出已由评审接受，
+freertos 累计 worst 余量：3,329 − 428 ≈ 2,901 B。E 的超出已由评审接受，
 不压缩；后续批次仍按“超过本批 worst 就停下重新 scope”执行（F 的 worst
 是 +80 B）。103 KiB 是链接断言，不靠估算：每批用
 `check_idis_firmware.py` 的 poll/irq ELF 测 ROM/BSS。
