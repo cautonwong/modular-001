@@ -323,6 +323,7 @@ END = 0x16
 SVC_GET_REQ = 0x05
 SVC_SET_REQ = 0x06
 SVC_ACTION_REQ = 0x07
+SVC_ERROR_RES = 0xEE
 SVC_GET_RES = 0x85
 SVC_SET_RES = 0x86
 SVC_ACTION_RES = 0x87
@@ -533,6 +534,18 @@ def parse_set_response(apdu: bytes) -> tuple[int, int]:
     if apdu[1] != 0x01:
         raise FrameError(f"only SetResponseNormal([1]) is supported, got [{apdu[1]}]")
     return apdu[2], apdu[7]
+
+
+def parse_error_response(apdu: bytes) -> tuple[int, int]:
+    """Public structure: service 0xEE, PIID, DAR, then the optional time tag.
+    """
+    if not apdu or apdu[0] != SVC_ERROR_RES:
+        raise FrameError(f"not an ERROR_S-Response: {apdu.hex()}")
+    if len(apdu) not in (3, 14):
+        raise FrameError(
+            f"ERROR_S-Response is {len(apdu)} bytes, expected 3 or 14: {apdu.hex()}"
+        )
+    return apdu[1], apdu[2]
 
 
 def action_request(

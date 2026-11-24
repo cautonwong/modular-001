@@ -39,14 +39,29 @@
 - 通配/广播地址的条款号未确认，置信度低；规则来自代码既有意图和点对点
   应用连接的语义。
 
+## 应答兜底（gatekeeper）
+
+分发 switch 之后以 `cache->wr` 为基线：CONNECT、GET、SET、ACTION 的 handler
+没有让 wr 增长时，写一个 ERROR_S-Response 兜底；失败响应的起点单独记录为
+响应头位置，不把 GET/SET/ACTION 的 OAD 数量字节当成响应头。RELEASE 的
+handler 原地改 cache 最后两字节、wr 不变，是文档化例外；REPORT_Response 按
+协议不响应，分发内提前返回；SECURITY_Response 自己写固定帧；default（不支持
+的服务或时间标签解析失败）走同一个 helper，DAR 取 `ctx->err_n`（当前“服务
+不支持”=2，DAR 映射 TBD）。
+最小 ERROR_S 帧为 `[0xEE, PIID, DAR]`，**不带跟随上报标志和时间标签**：
+`fr_timeTag_optional` 对 ERROR_S_Response 提前返回，与 SECURITY_Response
+一致。时间标签是否可选/必须仍是 TBD，需要标准原文；正式版若要求时间标签，
+只在 helper 里追加，不改变“拒绝并回错”的结论。正常响应仍追加跟随上报
+0x00 和可选 11 字节时间标签，`test_fr_698_frame.c` 有回归。
+
 ## 残余（另立单元，不在本批改）
 
 1. `__common_process`（NullSecurity）恒写并返回“其他错误”(255)，明文连接
    实际永远失败；注释“不支持数字签名”与该函数不符。需产品确认明文连接
    是否禁用；若允许，认证结果应为 0。
 2. `ConnectResult` 的“协议版本不匹配”(5) 没有实现：`pro_ver` 未校验。
-3. gatekeeper（`fr_698_gatekeeper.c`）对 `fr_handle_connect` 返回失败没有
-   兜底应答；任何“没有写响应”的新路径都会把旧缓存发出去。
+3. 不支持服务的 DAR 目前沿用 `ctx->err_n`（2），是否映射到更准确的 DAR
+   待产品/标准确认。
 
 ## 测试
 

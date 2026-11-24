@@ -261,6 +261,50 @@ static void test_698_effective_check_masks_wildcard_address(void)
     TEST_ASSERT_EQUAL_UINT8(0x01, ctx.SA);
 }
 
+static void test_698_time_tag_optional_keeps_normal_tail(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    static uint8_t buffer[64];
+    struct fifo_t cache;
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(buffer, 0, sizeof(buffer));
+    fifoBuf_init(&cache, buffer, sizeof(buffer));
+    ctx.apdu = &cache;
+    ctx.service = GET_Request;
+    ctx.timeTag_valid = 1;
+    memset(ctx.timeTag, 0x5a, sizeof(ctx.timeTag));
+    pipeline.ctx = &ctx;
+
+    TEST_ASSERT_EQUAL_INT(1, fr_timeTag_optional(&instance, &pipeline, NULL));
+    TEST_ASSERT_EQUAL_UINT16(sizeof(ctx.timeTag) + 1, cache.wr);
+    TEST_ASSERT_EQUAL_HEX8(0x00, buffer[0]);
+    TEST_ASSERT_EACH_EQUAL_HEX8(0x5a, &buffer[1], sizeof(ctx.timeTag));
+}
+
+static void test_698_time_tag_optional_skips_error_tail(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    static uint8_t buffer[16];
+    struct fifo_t cache;
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(buffer, 0, sizeof(buffer));
+    fifoBuf_init(&cache, buffer, sizeof(buffer));
+    cache.wr = 3;
+    ctx.apdu = &cache;
+    ctx.service = ERROR_S_Response;
+    ctx.timeTag_valid = 1;
+    memset(ctx.timeTag, 0x5a, sizeof(ctx.timeTag));
+    pipeline.ctx = &ctx;
+
+    TEST_ASSERT_EQUAL_INT(1, fr_timeTag_optional(&instance, &pipeline, NULL));
+    TEST_ASSERT_EQUAL_UINT16(3, cache.wr);
+    TEST_ASSERT_EACH_EQUAL_HEX8(0x00, buffer, 3);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -269,5 +313,7 @@ int main(void)
     RUN_TEST(test_698_wildcard_address_matches_and_canonicalizes);
     RUN_TEST(test_698_rejects_broadcast_for_set_and_get);
     RUN_TEST(test_698_effective_check_masks_wildcard_address);
+    RUN_TEST(test_698_time_tag_optional_keeps_normal_tail);
+    RUN_TEST(test_698_time_tag_optional_skips_error_tail);
     return UNITY_END();
 }

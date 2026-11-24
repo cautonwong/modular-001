@@ -246,7 +246,8 @@ int fr_timeTag_optional(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     
-    if(ctx->service == SECURITY_Response){
+    if ((ctx->service == SECURITY_Response) ||
+        (ctx->service == ERROR_S_Response)) {
         return 1;
     }
     if(0 == fr_follow_report_optional(instance, pipeline, mesg)){
