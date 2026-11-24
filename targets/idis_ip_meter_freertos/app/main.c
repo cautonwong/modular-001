@@ -89,6 +89,7 @@ typedef struct {
     nd_cosem_port_t port;
     nd_clock_port_t clock_port;
     nd_measurement_port_t measurement;
+    board_measurement_calibration_t measurement_calibration;
     nd_maintenance_t maintenance;
     nd_pulse_store_storage_t energy_pulse_storage;
     nd_eeprom_block_t energy_eeprom_block;
@@ -355,7 +356,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .write = clock_write,
     };
     composition.measurement = (nd_measurement_port_t){
-        .ctx = NULL,
+        .ctx = &composition.measurement_calibration,
         .read = board_measurement_read,
     };
 
@@ -537,7 +538,8 @@ static void poll_adc(void)
 static void accumulate_energy(void)
 {
     nd_measurement_value_t power;
-    if (board_measurement_read(NULL, ND_MEASURE_ACTIVE_POWER, 0, &power) != 0) {
+    if (board_measurement_read(&composition.measurement_calibration,
+                               ND_MEASURE_ACTIVE_POWER, 0, &power) != 0) {
         return;
     }
     uint32_t pulses = nd_idis_energy_pulses(
@@ -571,7 +573,8 @@ static void accumulate_demand(void)
     };
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         nd_measurement_value_t power;
-        if (board_measurement_read(NULL, quantities[group], 0, &power) == 0) {
+        if (board_measurement_read(&composition.measurement_calibration,
+                                   quantities[group], 0, &power) == 0) {
             nd_idis_demand_accumulate(&objects.demand_acc[group],
                                       (int32_t)power.value);
         }
@@ -729,9 +732,9 @@ int main(void)
     nd_board_key_input_enable();
     board_store_init();
     board_flash_init();
-    nd_idis_calibration_status_t calibration = board_measurement_init();
+    nd_idis_calibration_status_t calibration =
+        board_measurement_init(&composition.measurement_calibration);
     board_uart_init();
-    board_rtc_init();
     rtc_init();
     if (init_objects(calibration) != 0) {
         return -1;

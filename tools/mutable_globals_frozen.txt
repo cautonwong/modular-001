@@ -97,14 +97,9 @@ targets/idis_ip_meter/board/spi_driver.c	esam_tx_used	1
 targets/idis_ip_meter/board/uart_driver.c	uart_dev	1
 targets/idis_ip_meter/board/uart_driver.c	uart_rx_fifo	1
 targets/idis_ip_meter/board/uart_driver.c	uart_tx_fifo	1
-targets/idis_ip_meter_freertos/app/board_ports.c	calibration_current	1
-targets/idis_ip_meter_freertos/app/board_ports.c	calibration_power	1
-targets/idis_ip_meter_freertos/app/board_ports.c	calibration_voltage	1
 targets/idis_ip_meter_freertos/app/board_ports.c	flash_sector	1
 targets/idis_ip_meter_freertos/app/board_ports.c	flash_store	1
 targets/idis_ip_meter_freertos/app/board_ports.c	key_event	1
-targets/idis_ip_meter_freertos/app/board_ports.c	rtc_scratch	1
-targets/idis_ip_meter_freertos/app/board_ports.c	rtc_seconds	1
 targets/idis_ip_meter_freertos/app/board_ports.c	uart_fifo	1
 targets/idis_ip_meter_freertos/app/board_ports.c	uart_fifo_buffer	1
 targets/idis_ip_meter_freertos/app/freertos.c	app_task_handle	1
