@@ -185,6 +185,19 @@ mutable 计数：三批全部完成后 196 → 180（16 条移除，0 条新增�
 - 迁移后 mutable：180。
 - 验证：测量/计量 acceptance、poll/IRQ 构建、mutable checker。
 
+#### B3 实施记录（2026-11-24）
+
+- 状态：已实现。`uart_ready` 成为 `nd_idis_board_state_t` 的字段；
+  `uart_prepare` 置位，`bus_write` 读取，bus_read/bus_reset 增加
+  `state == NULL` 的失败返回。rn8209 的 `storage`/`dev` 两个 static
+  保留为残余，不在本批。
+- mutable：182 → 180（-2），无 exceptions。
+- 实测（IRQ lane，同一工具链）：
+  - ROM：bare 97,658 B（+16 B），freertos 102,143 B（+16 B）；
+    103 KiB 余量 7,814 B / 3,329 B。
+  - `.bss`：bare 37,694 B（-4 B），freertos 50,226 B（-4 B）。
+  - poll/IRQ 两 lane 均构建通过；两个 IDIS 验收 16/16。
+
 批次顺序 B1 → B2 → B3：B1/B2 都动 `uart_driver.c` 的包装签名，先做 B1
 把上下文入口定下来；B3 独立，可提前，但按文件风险放在最后。
 
