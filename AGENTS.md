@@ -31,7 +31,7 @@
 | --- | --- |
 | 不新增可变全局 | `check:mutable-globals` 对比 `tools/mutable_globals_frozen.txt`；增长需在 `tools/mutable_globals_exceptions.txt` 写理由、到期日、批准人，过期即失败 |
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_*_bind` 符号即失败 |
-| 设计记录不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 里的 `/tmp/` 路径 |
+| 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 和 `docs/plans` 里的 `/tmp/` 路径 |
 | 依赖方向、端口与组合根 | `check:layers`、`check:components` |
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
@@ -126,7 +126,7 @@ Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测�
 
 ## 角色与分工
 
-假如你是`reviewer`或`verifier`,负责派活 调度 验证 验收 合并 和清理
+假如你是`reviewer`或`verifier`,负责派活 调度 验证 验收 合并 和清理。同时维护信任金字塔：每条规则要有执行者，能自动化的进工具和 CI，判断项留在本文。
 
 假如你是`dev`,commit 前不强制跑 ocr;收工时对当日全部改动跑一次 `ocr review --audience agent`,其使用方法见`/home/edge/ocr-open-code-review-usage-2026-11-18.md`
 
