@@ -47,7 +47,9 @@
 handler 原地改 cache 最后两字节、wr 不变，是文档化例外；REPORT_Response 按
 协议不响应，分发内提前返回；SECURITY_Response 自己写固定帧；default（不支持
 的服务或时间标签解析失败）走同一个 helper，DAR 取 `ctx->err_n`（当前“服务
-不支持”=2，DAR 映射 TBD）。
+不支持”=2，DAR 映射 TBD）。helper 同时把 `ctx->service` 置为
+ERROR_S_Response，否则 no-write 路径的 service 仍是原请求，帧会重新变成
+5 字节。
 最小 ERROR_S 帧为 `[0xEE, PIID, DAR]`，**不带跟随上报标志和时间标签**：
 `fr_timeTag_optional` 对 ERROR_S_Response 提前返回，与 SECURITY_Response
 一致。时间标签是否可选/必须仍是 TBD，需要标准原文；正式版若要求时间标签，

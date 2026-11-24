@@ -149,11 +149,19 @@ void app_handle_mac_suspend(void *unused, uint32_t unused2)
     (void)unused2;
 }
 
-int fr_timeTag_optional(void *unused, void *unused2, nd_dl698_msg_t *unused3)
+int fr_timeTag_optional(void *unused, void *pipeline, nd_dl698_msg_t *unused3)
 {
+    struct context_698_t *ctx =
+        (struct context_698_t *)nd_fr698_pipeline_ctx(pipeline);
+
     (void)unused;
-    (void)unused2;
     (void)unused3;
+    if ((ctx->service == SECURITY_Response) ||
+        (ctx->service == ERROR_S_Response)) {
+        return 1;
+    }
+    ctx->apdu->buf_ptr[ctx->apdu->wr++] = 0x00;//跟随上报
+    ctx->apdu->buf_ptr[ctx->apdu->wr++] = 0x00;//时间标签缺省
     return 1;
 }
 
@@ -275,6 +283,7 @@ static void test_connect_without_response_gets_error_frame(void)
 {
     run_gatekeeper(CONNECT_Request, 0x21);
 
+    TEST_ASSERT_EQUAL_UINT8(ERROR_S_Response, test_ctx.service);
     TEST_ASSERT_EQUAL_UINT16(3, tx_fifo.wr);
     TEST_ASSERT_EQUAL_HEX8(ERROR_S_Response, tx_buffer[0]);
     TEST_ASSERT_EQUAL_HEX8(0x21, tx_buffer[1]);
@@ -286,8 +295,11 @@ static void test_connect_response_is_not_overwritten(void)
     connect_writes = 1;
     run_gatekeeper(CONNECT_Request, 0x22);
 
-    TEST_ASSERT_EQUAL_UINT16(4, tx_fifo.wr);
+    TEST_ASSERT_EQUAL_UINT8(CONNECT_Request, test_ctx.service);
+    TEST_ASSERT_EQUAL_UINT16(6, tx_fifo.wr);
     TEST_ASSERT_EQUAL_HEX8(0xAA, tx_buffer[3]);
+    TEST_ASSERT_EQUAL_HEX8(0, tx_buffer[4]);
+    TEST_ASSERT_EQUAL_HEX8(0, tx_buffer[5]);
     TEST_ASSERT_NOT_EQUAL(ERROR_S_Response, tx_buffer[0]);
 }
 
@@ -295,10 +307,12 @@ static void test_release_in_place_write_is_not_overwritten(void)
 {
     run_gatekeeper(RELEASE_Request, 0x23);
 
-    TEST_ASSERT_EQUAL_UINT16(3, tx_fifo.wr);
+    TEST_ASSERT_EQUAL_UINT16(5, tx_fifo.wr);
     TEST_ASSERT_EQUAL_HEX8(RELEASE_Request | 0x80, tx_buffer[0]);
     TEST_ASSERT_EQUAL_HEX8(0x23, tx_buffer[1]);
     TEST_ASSERT_EQUAL_HEX8(0, tx_buffer[2]);
+    TEST_ASSERT_EQUAL_HEX8(0, tx_buffer[3]);
+    TEST_ASSERT_EQUAL_HEX8(0, tx_buffer[4]);
 }
 
 static void test_report_response_sends_nothing(void)
@@ -314,6 +328,7 @@ static void test_get_without_response_gets_error_frame(void)
 {
     run_gatekeeper(GET_Request, 0x25);
 
+    TEST_ASSERT_EQUAL_UINT8(ERROR_S_Response, test_ctx.service);
     TEST_ASSERT_EQUAL_UINT16(3, tx_fifo.wr);
     TEST_ASSERT_EQUAL_HEX8(ERROR_S_Response, tx_buffer[0]);
     TEST_ASSERT_EQUAL_HEX8(0x25, tx_buffer[1]);
@@ -324,6 +339,7 @@ static void test_get_empty_oad_list_still_gets_error_frame(void)
 {
     run_gatekeeper_choice(GET_Request, 2, 0x26);
 
+    TEST_ASSERT_EQUAL_UINT8(ERROR_S_Response, test_ctx.service);
     TEST_ASSERT_EQUAL_UINT16(3, tx_fifo.wr);
     TEST_ASSERT_EQUAL_HEX8(ERROR_S_Response, tx_buffer[0]);
     TEST_ASSERT_EQUAL_HEX8(0x26, tx_buffer[1]);
