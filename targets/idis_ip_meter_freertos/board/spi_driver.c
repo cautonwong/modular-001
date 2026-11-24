@@ -15,6 +15,7 @@
 #include "cpu_surport.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/idis_ip_meter_freertos/board/board_transport.h"
+#include "board_state.h"
 #include "targets/idis_ip_meter_freertos/board/spi_driver.h"
 #include "targets/idis_ip_meter_freertos/board/spi_pins.h"
 
@@ -335,6 +336,15 @@ int nd_board_spi_transfer(nd_board_spi_t bus, const uint8_t *tx, uint8_t *rx,
         len--;
     }
     return 0;
+}
+
+void nd_board_spi_bind(nd_idis_board_state_t *state)
+{
+#if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
+    esam_dma.hw_ctx = state;
+#else
+    (void)state;
+#endif
 }
 
 /** @} */

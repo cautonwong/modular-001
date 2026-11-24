@@ -14,6 +14,7 @@
 #include "components/core/fifo/fifo.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/idis_ip_meter/board/board_transport.h"
+#include "board_state.h"
 #include "targets/idis_ip_meter/board/uart_pins.h"
 #include "uart_driver.h"
 
@@ -246,87 +247,100 @@ int uart_chl_open(uint8_t chl_type)
 
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
 
-void nd_board_uart_init(size_t index, const void *config)
+void nd_board_uart_init(nd_idis_board_state_t *state, size_t index,
+                        const void *config)
 {
-    nd_board_uart_irq_init(index, config);
+    nd_board_uart_irq_init(state, index, config);
 }
 
 
-void nd_board_uart_tx_enable(size_t index, uint8_t enable)
+void nd_board_uart_tx_enable(nd_idis_board_state_t *state, size_t index,
+                             uint8_t enable)
 {
-    nd_board_uart_irq_tx_enable(index, enable);
+    nd_board_uart_irq_tx_enable(state, index, enable);
 }
 
 
-void nd_board_uart_rx_enable(size_t index, uint8_t enable)
+void nd_board_uart_rx_enable(nd_idis_board_state_t *state, size_t index,
+                             uint8_t enable)
 {
-    nd_board_uart_irq_rx_enable(index, enable);
+    nd_board_uart_irq_rx_enable(state, index, enable);
 }
 
 
-int nd_board_uart_write(size_t index, uint8_t byte)
+int nd_board_uart_write(nd_idis_board_state_t *state, size_t index, uint8_t byte)
 {
-    return nd_board_uart_irq_write(index, byte);
+    return nd_board_uart_irq_write(state, index, byte);
 }
 
 
-int nd_board_uart_tx_done(size_t index)
+int nd_board_uart_tx_done(nd_idis_board_state_t *state, size_t index)
 {
-    return nd_board_uart_irq_tx_done(index);
+    return nd_board_uart_irq_tx_done(state, index);
 }
 
 
-int nd_board_uart_read(size_t index, uint8_t *byte)
+int nd_board_uart_read(nd_idis_board_state_t *state, size_t index, uint8_t *byte)
 {
-    return nd_board_uart_irq_read(index, byte);
+    return nd_board_uart_irq_read(state, index, byte);
 }
 
 
-int nd_board_uart_rx_done(size_t index)
+int nd_board_uart_rx_done(nd_idis_board_state_t *state, size_t index)
 {
-    return nd_board_uart_irq_rx_done(index);
+    return nd_board_uart_irq_rx_done(state, index);
 }
 
 #else
 
-void nd_board_uart_init(size_t index, const void *config)
+void nd_board_uart_init(nd_idis_board_state_t *state, size_t index,
+                        const void *config)
 {
+    (void)state;
     (void)mcu_uart_init((void *)config, (uint8_t)index, 0);
 }
 
 
-void nd_board_uart_tx_enable(size_t index, uint8_t enable)
+void nd_board_uart_tx_enable(nd_idis_board_state_t *state, size_t index,
+                             uint8_t enable)
 {
+    (void)state;
     mcu_uart_send_enable(enable, index);
 }
 
 
-void nd_board_uart_rx_enable(size_t index, uint8_t enable)
+void nd_board_uart_rx_enable(nd_idis_board_state_t *state, size_t index,
+                             uint8_t enable)
 {
+    (void)state;
     mcu_uart_recive_enable(enable, index);
 }
 
 
-int nd_board_uart_write(size_t index, uint8_t byte)
+int nd_board_uart_write(nd_idis_board_state_t *state, size_t index, uint8_t byte)
 {
+    (void)state;
     return mcu_uart_send_byte(byte, index) ? 0 : -1;
 }
 
 
-int nd_board_uart_tx_done(size_t index)
+int nd_board_uart_tx_done(nd_idis_board_state_t *state, size_t index)
 {
+    (void)state;
     return mcu_uart_get_tx_status(index);
 }
 
 
-int nd_board_uart_read(size_t index, uint8_t *byte)
+int nd_board_uart_read(nd_idis_board_state_t *state, size_t index, uint8_t *byte)
 {
+    (void)state;
     return mcu_uart_recive_byte(byte, index) ? 0 : -1;
 }
 
 
-int nd_board_uart_rx_done(size_t index)
+int nd_board_uart_rx_done(nd_idis_board_state_t *state, size_t index)
 {
+    (void)state;
     return mcu_uart_get_rx_status(index);
 }
 

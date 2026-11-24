@@ -3,9 +3,11 @@
 
 #include "components/protocol/dlms/include/nd_axdr.h"
 #include "domain/common/store.h"
+#include "targets/idis_ip_meter/board/board_state.h"
 #include "targets/idis_ip_meter/cosem/nd_idis_calibration.h"
 #include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
 
+void board_bind(nd_idis_board_state_t *state);
 nd_store_t *board_store_port(void);
 nd_store_t *board_flash_port(void);
 void board_store_init(void);

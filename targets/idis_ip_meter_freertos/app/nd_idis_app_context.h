@@ -12,6 +12,7 @@
 #include "components/services/maintenance/nd_maintenance.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "infra/storage/pulse_store.h"
+#include "targets/idis_ip_meter_freertos/board/board_state.h"
 #include "targets/idis_ip_meter_freertos/cosem/nd_clock_port.h"
 #include "targets/idis_ip_meter_freertos/cosem/nd_idis_objects.h"
 #include "targets/idis_ip_meter_freertos/cosem/nd_measurement_port.h"
@@ -53,6 +54,7 @@ typedef struct {
     QueueHandle_t save_queue;
     SemaphoreHandle_t save_done;
     volatile uint8_t critical_pending;
+    nd_idis_board_state_t board;
 } nd_idis_app_context_t;
 
 nd_idis_app_context_t *nd_idis_app_root(void);
