@@ -243,6 +243,11 @@ if need "$FRAMA_C_BIN"; then
         "$SECTOR_TOTAL_STATEMENTS" || FAILED=1
 fi
 
+echo "== frama-c: negative mutation cases =="
+if need "$FRAMA_C_BIN"; then
+    bash "$ROOT/tools/check_formal_negatives.sh" || FAILED=1
+fi
+
 # TLA2TOOLS names the jar; CI downloads it to the runner temp. A local run
 # may also leave it in formal/tla/ or /tmp (the jar is never committed).
 TLA_JAR=""
@@ -278,6 +283,7 @@ fi
 echo "== lean: FIFO, pulse, profile and energy snapshot arithmetic =="
 if need lean && need lake; then
     (cd "$ROOT/formal/lean" && lake build) || FAILED=1
+    python3 "$ROOT/tools/check_lean_manifest.py" || FAILED=1
 fi
 
 if [ "$FAILED" -ne 0 ]; then
