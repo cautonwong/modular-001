@@ -198,8 +198,8 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
   NO_BASE/INVALID/ACTIVE/FAULT、每方向 unary lane、marker 时间线、base 双 slot
   与 generation、journal header 代际。TLC 在 2 方向、Capacity=2（每方向 2 bit）、
-  2 个 marker slot、granularity 2、2 代 base、MaxPulses=3（每方向 3 个脉冲）的
-  界内穷举，检查恢复不重复计数、
+  Markers=2、Granularity=2、MaxGen=2（2 代 base）、MaxPulses=3（每方向 3 个
+  脉冲）的界内穷举，检查恢复不重复计数、
   每次 commit 窗口内已接受丢失不超过 granularity、journal 只在代际匹配时计入、
   base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。
 - `formal/tla/Snapshot.tla`：stategrid 双 slot 能量快照，MaxGen=3，每个写步可

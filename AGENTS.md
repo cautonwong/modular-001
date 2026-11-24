@@ -36,6 +36,7 @@
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
 | ROM 103 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
+| 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/Lean/CBMC 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
 | 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` |
 | dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
 

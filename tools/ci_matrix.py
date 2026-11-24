@@ -267,6 +267,8 @@ def main() -> int:
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py"),
                                      "--self-check"]),
+        ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py"),
+                               "--self-check"]),
         ("check:layers", [str(root / "tools/check-layers.sh")]),
         ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
         ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
