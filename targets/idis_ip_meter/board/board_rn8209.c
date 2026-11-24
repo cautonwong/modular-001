@@ -21,12 +21,10 @@ static const UART_InitType rn8209_uart_config = {
     4800 * ND_BOARD_RN8209_FR_K,
 };
 
-static int uart_ready;
-
 static void uart_prepare(nd_idis_board_state_t *state)
 {
     nd_board_uart_init(state, ND_BOARD_RN8209_UART, &rn8209_uart_config);
-    uart_ready = 1;
+    state->uart_ready = 1;
 }
 
 static int bus_write(void *ctx, const uint8_t *buf, uint16_t len, int hold_tx)
@@ -36,7 +34,10 @@ static int bus_write(void *ctx, const uint8_t *buf, uint16_t len, int hold_tx)
     int result = 0;
     uint16_t i;
 
-    if (!uart_ready) {
+    if (state == NULL) {
+        return -1;
+    }
+    if (!state->uart_ready) {
         uart_prepare(state);
     }
     nd_board_uart_tx_enable(state, index, 2);
@@ -65,6 +66,10 @@ static int bus_read(void *ctx, uint8_t *buf, uint16_t len)
     nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
     size_t index = ND_BOARD_RN8209_UART;
     uint16_t i;
+
+    if (state == NULL) {
+        return -1;
+    }
 
     nd_board_uart_rx_enable(state, index, 2);
     nd_board_uart_tx_enable(state, index, 0);
@@ -111,6 +116,9 @@ static void bus_reset(void *ctx, int power_on)
 {
     nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
 
+    if (state == NULL) {
+        return;
+    }
     reset_line();
     if (power_on) {
         nd_rn8209_tx_line_output();

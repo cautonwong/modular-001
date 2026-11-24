@@ -21,6 +21,7 @@ struct nd_idis_board_state {
     nd_board_spi_dma_t spi_dma;
 #endif
     uint8_t spi_dma_ready;
+    uint8_t uart_ready;
 };
 
 #endif

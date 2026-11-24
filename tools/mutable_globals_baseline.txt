@@ -72,9 +72,8 @@ targets/idis_ip_meter/board/board_esam.c esam_storage 57
 targets/idis_ip_meter/board/board_esam.c esam 58
 targets/idis_ip_meter/board/board_flash.c flash_storage 35
 targets/idis_ip_meter/board/board_flash.c flash 36
-targets/idis_ip_meter/board/board_rn8209.c uart_ready 24
-targets/idis_ip_meter/board/board_rn8209.c storage 122
-targets/idis_ip_meter/board/board_rn8209.c dev 123
+targets/idis_ip_meter/board/board_rn8209.c storage 130
+targets/idis_ip_meter/board/board_rn8209.c dev 131
 targets/idis_ip_meter/board/spi_driver.c esam_dma 218
 targets/idis_ip_meter/board/spi_driver.c esam_dma_ready 219
 targets/idis_ip_meter/board/spi_driver.c esam_tx_stage 220
@@ -94,9 +93,8 @@ targets/idis_ip_meter_freertos/board/board_esam.c esam_storage 57
 targets/idis_ip_meter_freertos/board/board_esam.c esam 58
 targets/idis_ip_meter_freertos/board/board_flash.c flash_storage 35
 targets/idis_ip_meter_freertos/board/board_flash.c flash 36
-targets/idis_ip_meter_freertos/board/board_rn8209.c uart_ready 24
-targets/idis_ip_meter_freertos/board/board_rn8209.c storage 122
-targets/idis_ip_meter_freertos/board/board_rn8209.c dev 123
+targets/idis_ip_meter_freertos/board/board_rn8209.c storage 130
+targets/idis_ip_meter_freertos/board/board_rn8209.c dev 131
 targets/idis_ip_meter_freertos/board/spi_driver.c esam_dma 218
 targets/idis_ip_meter_freertos/board/spi_driver.c esam_dma_ready 219
 targets/idis_ip_meter_freertos/board/spi_driver.c esam_tx_stage 220
