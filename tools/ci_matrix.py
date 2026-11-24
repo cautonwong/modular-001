@@ -8,11 +8,13 @@ the shell script.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import os
 import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -176,11 +178,63 @@ def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
                    ["bash", str(script), str(runner_path)])
 
 
+def acquire_ci_lock(root: Path, quiet: bool = False):
+    build = root / "build"
+    build.mkdir(parents=True, exist_ok=True)
+    handle = open(build / ".ci.lock", "a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.seek(0)
+        pid = handle.read().strip()
+        if not quiet:
+            print(f"ci: another ci.sh is already running for {root} "
+                  f"(pid {pid or 'unknown'}); wait for it or use another worktree",
+                  file=sys.stderr)
+        handle.close()
+        return None
+    handle.seek(0)
+    handle.truncate()
+    handle.write(f"{os.getpid()}\n")
+    handle.flush()
+    return handle
+
+
+def lock_self_check() -> bool:
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        first = acquire_ci_lock(root, quiet=True)
+        if first is None:
+            return False
+        second = acquire_ci_lock(root, quiet=True)
+        if second is not None:
+            second.close()
+            first.close()
+            return False
+        first.close()
+        third = acquire_ci_lock(root, quiet=True)
+        if third is None:
+            return False
+        third.close()
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--self-check", action="store_true",
+                        help="verify the CI lock exclusivity and exit")
     args = parser.parse_args()
     root = args.root.resolve()
+    if not lock_self_check():
+        print("ci: lock self-check failed", file=sys.stderr)
+        return 1
+    if args.self_check:
+        print("ci lock self-check ok")
+        return 0
+    lock = acquire_ci_lock(root)
+    if lock is None:
+        return 1
     matrix = Matrix(root)
 
     print("== host tests ==")
@@ -267,6 +321,8 @@ def main() -> int:
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py"),
                                      "--self-check"]),
+        ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py"),
+                               "--self-check"]),
         ("check:layers", [str(root / "tools/check-layers.sh")]),
         ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
         ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
