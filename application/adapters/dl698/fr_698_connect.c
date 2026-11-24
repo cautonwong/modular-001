@@ -623,8 +623,8 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
 
 
-    // 通配地址 拒绝服务
-    if(SA_TYPE_GENERAL == SA_TYPE(ctx->SA)) {
+    // 通配地址 拒绝服务；fr_apdu_effective_check 会清掉类型位，用解析时快照
+    if(SA_TYPE_GENERAL == ctx->sa_type_raw) {
         reject = 1;
     }
     
@@ -691,6 +691,10 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 }
 
 
+_Static_assert(sizeof(struct connect_request_t) == 38,
+               "CONNECT wire body must stay 38 bytes; get_CONNECT_Request_len "
+               "and fr_handle_connect share these offsets");
+
 int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -698,6 +702,10 @@ int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
     int offset = 0;
     uint8_t *apdu = ctx->apdu_d_rx + ctx->apdu_rx_offset;
 
+    if (ctx->apdu_len_after_decode
+        < (uint32_t)ctx->apdu_rx_offset + sizeof(struct connect_request_t)) {
+        return -1;
+    }
     offset = 37;
     apdu += offset;
     switch (apdu[0])
@@ -724,7 +732,7 @@ int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
         offset += len;
         break;
     default:
-        return -1;
+        return FRM_LEN_DEFER;
         break;
     }
     return offset;

@@ -168,6 +168,7 @@ static void test_698_connect_null_security_is_two_bytes(void)
 
     memset(&ctx, 0, sizeof(ctx));
     pipeline.ctx = &ctx;
+    ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 0;
 
     TEST_ASSERT_EQUAL_INT(39, get_CONNECT_Request_len(NULL, &pipeline, NULL));
@@ -180,6 +181,7 @@ static void test_698_connect_password_security_uses_octet_length(void)
 
     memset(&ctx, 0, sizeof(ctx));
     pipeline.ctx = &ctx;
+    ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 1;
     ctx.apdu_d_rx[38] = 4;
 
@@ -193,6 +195,7 @@ static void test_698_connect_symmetry_security_uses_two_octet_strings(void)
 
     memset(&ctx, 0, sizeof(ctx));
     pipeline.ctx = &ctx;
+    ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 2;
     ctx.apdu_d_rx[38] = 3;
     ctx.apdu_d_rx[42] = 2;
@@ -200,7 +203,7 @@ static void test_698_connect_symmetry_security_uses_two_octet_strings(void)
     TEST_ASSERT_EQUAL_INT(45, get_CONNECT_Request_len(NULL, &pipeline, NULL));
 }
 
-static void test_698_connect_rejects_unknown_security(void)
+static void test_698_connect_defers_unknown_security(void)
 {
     struct context_698_t ctx;
     struct fake_pipeline_t pipeline;
@@ -208,6 +211,21 @@ static void test_698_connect_rejects_unknown_security(void)
     memset(&ctx, 0, sizeof(ctx));
     pipeline.ctx = &ctx;
     ctx.apdu_d_rx[37] = 9;
+    ctx.apdu_len_after_decode = (uint16_t)sizeof(struct connect_request_t);
+
+    TEST_ASSERT_EQUAL_INT(FRM_LEN_DEFER,
+                          get_CONNECT_Request_len(NULL, &pipeline, NULL));
+}
+
+static void test_698_connect_rejects_short_fixed_body(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+
+    memset(&ctx, 0, sizeof(ctx));
+    pipeline.ctx = &ctx;
+    ctx.apdu_d_rx[37] = 9;
+    ctx.apdu_len_after_decode = (uint16_t)(sizeof(struct connect_request_t) - 1);
 
     TEST_ASSERT_EQUAL_INT(-1, get_CONNECT_Request_len(NULL, &pipeline, NULL));
 }
@@ -246,7 +264,8 @@ struct connect_rejection {
     uint8_t status;
 };
 
-static struct connect_rejection run_connect_rejection(uint8_t mode, uint8_t sa,
+static struct connect_rejection run_connect_rejection(uint8_t mode,
+                                                      uint8_t sa_type_raw,
                                                       int16_t get_result,
                                                       int compare_result)
 {
@@ -266,7 +285,8 @@ static struct connect_rejection run_connect_rejection(uint8_t mode, uint8_t sa,
     fifo.wr = 64;
     ctx.apdu = &fifo;
     ctx.apdu_d_rx[37] = mode;
-    ctx.SA = sa;
+    ctx.SA = 0; // fr_apdu_effective_check 已清掉类型位
+    ctx.sa_type_raw = sa_type_raw;
     pipeline.ctx = &ctx;
     nd_get_result = get_result;
     mem_compare_result = compare_result;
@@ -315,7 +335,7 @@ static void test_698_connect_rejects_mechanism_five(void)
 
 static void test_698_connect_rejects_general_address(void)
 {
-    struct connect_rejection out = run_connect_rejection(1, 0x40, 0, 0);
+    struct connect_rejection out = run_connect_rejection(1, 1, 0, 0);
 
     TEST_ASSERT_GREATER_THAN_UINT16(64, out.wr);
     TEST_ASSERT_EQUAL_HEX8(0x82, out.first);
@@ -333,7 +353,8 @@ int main(void)
     RUN_TEST(test_698_connect_null_security_is_two_bytes);
     RUN_TEST(test_698_connect_password_security_uses_octet_length);
     RUN_TEST(test_698_connect_symmetry_security_uses_two_octet_strings);
-    RUN_TEST(test_698_connect_rejects_unknown_security);
+    RUN_TEST(test_698_connect_defers_unknown_security);
+    RUN_TEST(test_698_connect_rejects_short_fixed_body);
     RUN_TEST(test_698_connect_failure_restores_connect_mode);
     RUN_TEST(test_698_connect_rejects_mechanism_four);
     RUN_TEST(test_698_connect_rejects_mechanism_five);
