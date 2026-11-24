@@ -15,13 +15,19 @@ void board_uart_init(void);
 int board_ir_read(uint8_t *byte);
 void board_gpio_init(void);
 int board_key_event_take(void);
-void board_rtc_init(void);
 int board_rtc_read(nd_dlms_datetime_t *now);
+
+typedef struct {
+    int32_t voltage;
+    int32_t current;
+    int32_t power;
+} board_measurement_calibration_t;
 
 /* Returns the factory calibration result so the composition root can raise
  * the NV memory fault event. Scaling is usable for every status; the compiled
  * defaults stay active unless the record loaded or was adopted. */
-nd_idis_calibration_status_t board_measurement_init(void);
+nd_idis_calibration_status_t
+board_measurement_init(board_measurement_calibration_t *calibration);
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
                            uint8_t phase, nd_measurement_value_t *out);
 int board_adc_read(uint8_t channel, int32_t *value);
