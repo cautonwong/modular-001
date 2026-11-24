@@ -283,6 +283,49 @@ static void test_698_time_tag_optional_keeps_normal_tail(void)
     TEST_ASSERT_EACH_EQUAL_HEX8(0x5a, &buffer[1], sizeof(ctx.timeTag));
 }
 
+static void test_698_time_tag_optional_drops_tail_at_buffer_end(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    static uint8_t buffer[2000];
+    struct fifo_t cache;
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(buffer, 0, sizeof(buffer));
+    fifoBuf_init(&cache, buffer, sizeof(buffer));
+    cache.wr = sizeof(buffer) - 1;
+    ctx.apdu = &cache;
+    ctx.service = GET_Request;
+    ctx.timeTag_valid = 0;
+    pipeline.ctx = &ctx;
+
+    TEST_ASSERT_EQUAL_INT(1, fr_timeTag_optional(&instance, &pipeline, NULL));
+    TEST_ASSERT_EQUAL_UINT16(sizeof(buffer), cache.wr);
+    TEST_ASSERT_EQUAL_HEX8(0x00, buffer[sizeof(buffer) - 1]);
+}
+
+static void test_698_time_tag_optional_writes_nothing_when_full(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    static uint8_t buffer[2000];
+    struct fifo_t cache;
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(buffer, 0xAA, sizeof(buffer));
+    fifoBuf_init(&cache, buffer, sizeof(buffer));
+    cache.wr = sizeof(buffer);
+    ctx.apdu = &cache;
+    ctx.service = GET_Request;
+    ctx.timeTag_valid = 1;
+    memset(ctx.timeTag, 0x5a, sizeof(ctx.timeTag));
+    pipeline.ctx = &ctx;
+
+    TEST_ASSERT_EQUAL_INT(1, fr_timeTag_optional(&instance, &pipeline, NULL));
+    TEST_ASSERT_EQUAL_UINT16(sizeof(buffer), cache.wr);
+    TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, &buffer[sizeof(buffer) - 4], 4);
+}
+
 static void test_698_time_tag_optional_skips_error_tail(void)
 {
     struct context_698_t ctx;
@@ -314,6 +357,8 @@ int main(void)
     RUN_TEST(test_698_rejects_broadcast_for_set_and_get);
     RUN_TEST(test_698_effective_check_masks_wildcard_address);
     RUN_TEST(test_698_time_tag_optional_keeps_normal_tail);
+    RUN_TEST(test_698_time_tag_optional_drops_tail_at_buffer_end);
+    RUN_TEST(test_698_time_tag_optional_writes_nothing_when_full);
     RUN_TEST(test_698_time_tag_optional_skips_error_tail);
     return UNITY_END();
 }

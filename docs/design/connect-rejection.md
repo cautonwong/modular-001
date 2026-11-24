@@ -10,9 +10,11 @@
    `[3] SignatureSecurity`，即 `connect_mode < Security_MAX`（0..3）。
 2. 非法机制：`connect_mode >= Security_MAX`（4..255，含 4；CHOICE 没有 `[4]`）
    一律拒绝，不进入安全分发。
-3. 通配服务器地址：`SA_TYPE(ctx->SA) == SA_TYPE_GENERAL` 一律拒绝。代码原
-   注释即“通配地址 拒绝服务”。组地址和广播地址的处理不在本记录范围，
-   保持现状，另行评估。
+3. 通配服务器地址：解析时快照的 `ctx->sa_type_raw == SA_TYPE_GENERAL`
+   一律拒绝。代码原注释即“通配地址 拒绝服务”。帧层
+   `fr_apdu_effective_check` 会把 `ctx->SA` 的类型位掩掉（回帧地址规范化），
+   所以拒绝判断必须用掩码前的快照，不能改掩码的全局语义。组地址和广播
+   地址的处理不在本记录范围，保持现状，另行评估。
 4. 拒绝应答：写一个完整的 CONNECT-Response，连接响应对象
    `ConnectResponseInfo { 认证结果 ConnectResult, 认证附加信息 OPTIONAL }`
    的认证结果取“其他错误”(255)，附加信息写 0。响应中的协商参数取**服务端
@@ -38,6 +40,31 @@
   用例，见 `docs/firmware-acceptance-spec-notes.md`），引用前需对照正式版。
 - 通配/广播地址的条款号未确认，置信度低；规则来自代码既有意图和点对点
   应用连接的语义。
+
+## 帧层“交 handler 拒绝”契约
+
+`ConnectMechanismInfo` 的未知 choice（如 4/5）无法确定机制负载长度，帧层
+不能可靠定位时间标签。`get_CONNECT_Request_len` 对未知 choice 返回
+`FRM_LEN_DEFER`（`fr_698_internal.h`），语义只有一条：**长度不可判，交给
+service handler 拒绝**，不表示任何服务或最大长度。帧层只在固定体
+（`sizeof(struct connect_request_t)`，packed 38 字节，`_Static_assert` 钉住）
+完整时才返回该值，否则返回 -1 走 ERROR_S。
+
+`fr_timetag_check` 收到 `FRM_LEN_DEFER` 时把 `timeTag_valid` 置 0 并跳过
+时间标签与长度等式；gatekeeper 只区分“哨兵→照常分发”和“其他负值→
+ERROR_S”，不含 CONNECT 语义。handler 在读取机制负载前按
+`connect_mode >= Security_MAX` 拒绝，因此拒绝路径不需要可信的时间标签。
+这是有意的 fail-closed：拒绝不改状态，跳过时标校验没有副作用。
+
+## 可选尾部边界
+
+`fr_timeTag_optional` 的两处可选写入都以 `cache->wr < cache->buf_size` 为
+前提：跟随上报标志字节，以及 11 字节时间标签或其 0x00 占位符。空间不足时
+丢弃该可选尾部，不写占位符；`timeTag_valid` 分支还要满足
+`apdu_cache_getFree(cache) > 11`，避免尾满时 `uint16_t` 下溢绕过检查。
+`wr == buf_size` 时函数不再写任何字节，返回 1。回归见
+`test_fr_698_time_tag_optional_drops_tail_at_buffer_end` 和
+`_writes_nothing_when_full`。
 
 ## 应答兜底（gatekeeper）
 
@@ -69,6 +96,12 @@ ERROR_S_Response，否则 no-write 路径的 service 仍是原请求，帧会重
 
 `tests/unit/test_fr_698_connect_len.c`：
 `test_698_connect_rejects_mechanism_four`、`_five`、`_general_address`
-三条红测；断言响应末尾 `[255, 0]`、`wr` 增长、响应首字节 0x82、
+三条拒绝用例；断言响应末尾 `[255, 0]`、`wr` 增长、响应首字节 0x82、
 cfg 的 mode 与一致性 canary 不变、clientaddr 与连接状态未写。
-B5 的 `test_698_connect_failure_restores_connect_mode` 作为回滚回归保留。
+`_defers_unknown_security` 和 `_rejects_short_fixed_body` 钉住帧层契约。
+B5 的 `test_fr_698_connect_failure_restores_connect_mode` 作为回滚回归保留。
+
+`targets/stategrid_meter/tests/acceptance/test_dl698.py`：
+ACC-698-014/015/016 走 firmware_sim 的 UART 0，覆盖 mode 4、mode 5 和
+通配 SA。断言 CONNECT-Response 结果 255、协商参数等于当前 cfg（0x0200）、
+不等于请求里的 0x0100，证明没有协商。

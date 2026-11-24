@@ -168,8 +168,10 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
     }
     else if (ret < 0)
     {
-        ctx->service = ERROR_S_Response;
-        ctx->err_n = 1; // apdu 无法解析
+        if (FRM_LEN_DEFER != ret) {
+            ctx->service = ERROR_S_Response;
+            ctx->err_n = 1; // apdu 无法解析
+        }
     }
 
     mesg->from  = nd_fr698_pipeline_id(pipeline);//从哪里来
