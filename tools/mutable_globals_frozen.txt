@@ -80,9 +80,6 @@ targets/idis_ip_meter/board/spi_driver.c	esam_dma_ready	1
 targets/idis_ip_meter/board/spi_driver.c	esam_rx_sink	1
 targets/idis_ip_meter/board/spi_driver.c	esam_tx_stage	1
 targets/idis_ip_meter/board/spi_driver.c	esam_tx_used	1
-targets/idis_ip_meter/board/uart_driver.c	uart_dev	1
-targets/idis_ip_meter/board/uart_driver.c	uart_rx_fifo	1
-targets/idis_ip_meter/board/uart_driver.c	uart_tx_fifo	1
 targets/idis_ip_meter_freertos/app/board_ports.c	flash_sector	1
 targets/idis_ip_meter_freertos/app/board_ports.c	flash_store	1
 targets/idis_ip_meter_freertos/app/board_ports.c	key_event	1
@@ -105,9 +102,6 @@ targets/idis_ip_meter_freertos/board/spi_driver.c	esam_dma_ready	1
 targets/idis_ip_meter_freertos/board/spi_driver.c	esam_rx_sink	1
 targets/idis_ip_meter_freertos/board/spi_driver.c	esam_tx_stage	1
 targets/idis_ip_meter_freertos/board/spi_driver.c	esam_tx_used	1
-targets/idis_ip_meter_freertos/board/uart_driver.c	uart_dev	1
-targets/idis_ip_meter_freertos/board/uart_driver.c	uart_rx_fifo	1
-targets/idis_ip_meter_freertos/board/uart_driver.c	uart_tx_fifo	1
 targets/stategrid_meter/app/display.c	Buffer	1
 targets/stategrid_meter/app/display.c	Flag	1
 targets/stategrid_meter/app/display.c	Lcdcon	1

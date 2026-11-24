@@ -209,8 +209,9 @@ static void uart_send_timeout(void *ctx)
     (void)ctx;
 }
 
-static void uart_channel_init(uint8_t channel, const UART_InitType *config,
-                              uint8_t uart_index, uint8_t channel_type)
+static void uart_channel_init(nd_idis_board_state_t *state, uint8_t channel,
+                              const UART_InitType *config, uint8_t uart_index,
+                              uint8_t channel_type)
 {
     struct uart_chl_init_t init = {
         .tx_fifo = &uart_fifo[channel],
@@ -221,19 +222,19 @@ static void uart_channel_init(uint8_t channel, const UART_InitType *config,
         .CallBackReceiveTimeOut = uart_receive_timeout,
         .CallBackSendTimeOut = uart_send_timeout,
     };
-    (void)uart_chl_initialize(&init);
+    (void)uart_chl_initialize(state, &init);
 }
 
-void board_uart_init(void)
+void board_uart_init(nd_idis_board_state_t *state)
 {
     fifoBuf_init(&uart_fifo[0], uart_fifo_buffer[0], BOARD_UART_FIFO_BYTES);
     fifoBuf_init(&uart_fifo[1], uart_fifo_buffer[1], BOARD_UART_FIFO_BYTES);
     fifoBuf_init(&uart_fifo[2], uart_fifo_buffer[2], BOARD_UART_FIFO_BYTES);
-    uart_channel_init(0, &uart_485_config, ND_UART_RS4851,
+    uart_channel_init(state, 0, &uart_485_config, ND_UART_RS4851,
                       UART_RS4851_CHL);
-    uart_channel_init(1, &uart_module_config, ND_UART_MODULE,
+    uart_channel_init(state, 1, &uart_module_config, ND_UART_MODULE,
                       UART_MODULE_CHL);
-    uart_channel_init(2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
+    uart_channel_init(state, 2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
 }
 
 int board_ir_read(uint8_t *byte)

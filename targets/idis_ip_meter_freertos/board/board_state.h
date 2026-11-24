@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "uart_driver.h"
 #include "board_transport.h"
 
 typedef struct {
@@ -12,6 +13,7 @@ typedef struct {
 } nd_idis_uart_irq_t;
 
 struct nd_idis_board_state {
+    struct uart_chl_init_t uart_dev[MCU_UART_NUM];
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
     nd_idis_uart_irq_t uart[ND_BOARD_UART_CHANNELS];
 #endif

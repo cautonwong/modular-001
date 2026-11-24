@@ -153,6 +153,30 @@ mutable 计数：三批全部完成后 196 → 180（16 条移除，0 条新增�
 - 验证：同 B1，加 uart 通道 init/timer 的 host 单测（可测部分）；
   IRQ lane；poll acceptance 行为不变。
 
+#### B2 实施记录（2026-11-24）
+
+- 状态：已实现。`uart_dev[7]` 进 `nd_idis_board_state_t`；ISR 和 timer 的
+  `para/tickpara` 都是 `&state->uart_dev[index]`，descriptor 自带
+  `mcu_uart_index`；`uart_chl_initialize/open` 增加 state 参数，
+  board_ports 把根上下文的 board 传给 `board_uart_init`。
+- 头文件循环：`uart_driver.h` 改为前向声明 `struct nd_idis_board_state`
+  并去掉 board_state.h include；`board_state.h` include `uart_driver.h`
+  取得 `struct uart_chl_init_t` 和 `MCU_UART_NUM`。两个头可独立编译。
+- `uart_tx_fifo`/`uart_rx_fifo` 删除；删除前全 target grep 只有声明。
+- `uart_chl_open` 的无用局部 `tm` 删除；接口/行为不变（该函数当前无
+  调用者）。
+- mutable：188 → 182（-6），无 exceptions。
+- 实测（IRQ lane，同一工具链）：
+  - ROM：bare 97,642 B（+32 B），freertos 102,127 B（+28 B）；
+    103 KiB 余量 7,830 B / 3,345 B。
+  - `.bss`：bare 37,698 B（+4 B），freertos 50,230 B（+4 B）。
+  - “每 target −168 B”没有出现在最终 ELF：两个死数组本来就没有被引用，
+    `-fdata-sections` + `--gc-sections` 已在链接时丢弃；删除只清理对象/
+    源码，链接后 BSS 的 +4 B 来自 `uart_dev` 搬进根上下文的对齐。
+- host 夹具：`tests/unit/test_idis_uart_descriptor.c`，覆盖 initialize 把
+  descriptor 绑到 timer/ISR、RX ISR 用 descriptor、timer 收发用
+  descriptor、open 扫描根状态、NULL state 失败。
+
 ### B3：rn8209 uart_ready
 
 - 符号：`uart_ready`（1 × 2 = 2 条）。
