@@ -56,6 +56,16 @@ ERROR_S”，不含 CONNECT 语义。handler 在读取机制负载前按
 `connect_mode >= Security_MAX` 拒绝，因此拒绝路径不需要可信的时间标签。
 这是有意的 fail-closed：拒绝不改状态，跳过时标校验没有副作用。
 
+## 可选尾部边界
+
+`fr_timeTag_optional` 的两处可选写入都以 `cache->wr < cache->buf_size` 为
+前提：跟随上报标志字节，以及 11 字节时间标签或其 0x00 占位符。空间不足时
+丢弃该可选尾部，不写占位符；`timeTag_valid` 分支还要满足
+`apdu_cache_getFree(cache) > 11`，避免尾满时 `uint16_t` 下溢绕过检查。
+`wr == buf_size` 时函数不再写任何字节，返回 1。回归见
+`test_fr_698_time_tag_optional_drops_tail_at_buffer_end` 和
+`_writes_nothing_when_full`。
+
 ## 应答兜底（gatekeeper）
 
 分发 switch 之后以 `cache->wr` 为基线：CONNECT、GET、SET、ACTION 的 handler

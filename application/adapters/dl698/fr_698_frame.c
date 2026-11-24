@@ -254,13 +254,16 @@ int fr_timeTag_optional(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         return 1;
     }
     if(0 == fr_follow_report_optional(instance, pipeline, mesg)){
-        p[cache->wr++] = 0x00;
+        if (cache->wr < cache->buf_size) {
+            p[cache->wr++] = 0x00;
+        }
     }
 
-    if ((ctx->timeTag_valid >= 1) && (apdu_cache_getFree(cache) > 11)){
+    if ((ctx->timeTag_valid >= 1) && (cache->wr < cache->buf_size)
+        && (apdu_cache_getFree(cache) > 11)){
         memcpy(p+cache->wr, ctx->timeTag, 11);
         cache->wr += 11;
-    }else{
+    }else if (cache->wr < cache->buf_size){
         p[cache->wr++] = 0x00;
     }
     
