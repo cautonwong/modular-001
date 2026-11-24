@@ -45,6 +45,7 @@ static void __write_error_response(void * pipeline, uint16_t resp_start,
     struct fifo_t* cache = ctx->apdu;
     uint8_t *p = cache->buf_ptr;
 
+    ctx->service = ERROR_S_Response;
     cache->wr = resp_start;
     *(p + cache->wr) = ERROR_S_Response;
     cache->wr++;
