@@ -3,6 +3,6 @@
 
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
-void stategrid_timer_bind(stategrid_context_t *instance);
+void stategrid_timer_attach(stategrid_context_t *instance);
 
 #endif

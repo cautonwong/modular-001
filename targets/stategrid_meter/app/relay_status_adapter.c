@@ -9,7 +9,7 @@ static int board_relay_is_off(void *ctx)
     return nd_board_relay_is_off();
 }
 
-void stategrid_relay_status_bind(stategrid_context_t *instance)
+void stategrid_relay_status_attach(stategrid_context_t *instance)
 {
     instance->relay_status.ctx = NULL;
     instance->relay_status.is_off = board_relay_is_off;

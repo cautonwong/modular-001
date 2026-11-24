@@ -9,7 +9,8 @@ bind reachable only that way shows zero direct calls and fails. That is the
 explicit decision from docs/guides/port-binding.md section 8.1.
 
 The table has no rows, so every product takes the no-row path: `objdump -t`
-lists the ELF function symbols, and any nd_*_bind symbol fails.
+lists the ELF function symbols, and any function symbol whose name starts
+with nd_, stategrid_, dl698_ or resource_tool_ and ends in _bind fails.
 """
 from __future__ import annotations
 
@@ -120,7 +121,8 @@ def disassemble(objdump: str, elf: Path) -> str:
     return result.stdout
 
 
-BIND = re.compile(r"^nd_.+_bind$")
+BIND = re.compile(
+    r"^(?:(?:nd_|stategrid_|dl698_).+_bind|resource_tool.*_bind)$")
 
 
 def bind_symbols(objdump: str, elf: Path) -> list[str]:
@@ -237,21 +239,13 @@ void _start(void) { stategrid_platform_bind(0); }
 """,
 }
 
-EMPTY_BIND_SOURCES = {
-    "bind.c": """\
-static void *bound_port;
-void nd_platform_bind(const void *port) { bound_port = (void *)port; }
-""",
-    "caller.c": """\
-void nd_platform_bind(const void *port);
-void stategrid_platform_bind(const void *port) { nd_platform_bind(port); }
-void _start(void) { stategrid_platform_bind(0); }
-""",
+EMPTY_PLAIN_SOURCES = {
+    "start.c": "void sim_uart_bind(void) {}\nvoid _start(void) {}\n",
 }
 
-EMPTY_PLAIN_SOURCES = {
-    "start.c": "void _start(void) {}\n",
-}
+
+def empty_bind_sources(bind_name: str) -> dict[str, str]:
+    return {"bind.c": f"void {bind_name}(void) {{}}\nvoid _start(void) {{}}\n"}
 
 
 def self_check() -> int:
@@ -283,19 +277,23 @@ def self_check() -> int:
             print("port-bindings self-check failed: a scratch link with only "
                   "an indirect call was not rejected")
             return 1
-        bind = compile_scratch(tmp, "empty-bind", EMPTY_BIND_SOURCES)
-        if bind_symbols(objdump, bind) != ["nd_platform_bind"]:
-            print("port-bindings self-check failed: an empty table with a "
-                  "synthetic nd_*_bind symbol was not rejected")
-            return 1
+        for name in ("nd_platform_bind", "stategrid_platform_bind",
+                     "dl698_parameter_bind", "resource_tool_bind"):
+            bind = compile_scratch(tmp, f"empty-{name}",
+                                   empty_bind_sources(name))
+            if bind_symbols(objdump, bind) != [name]:
+                print("port-bindings self-check failed: an empty table with "
+                      f"a synthetic {name} symbol was not rejected")
+                return 1
         plain = compile_scratch(tmp, "empty-plain", EMPTY_PLAIN_SOURCES)
         if bind_symbols(objdump, plain):
-            print("port-bindings self-check failed: an empty table with no "
-                  "bind symbol was rejected")
+            print("port-bindings self-check failed: a non-prefixed *_bind "
+                  "symbol was rejected")
             return 1
     print("port-bindings self-check ok: zero, duplicate, disallowed caller, "
           "scratch duplicated bind, and scratch indirect-only call all fail; "
-          "an empty table rejects a synthetic nd_*_bind and passes without one")
+          "an empty table rejects a synthetic bind for each guarded prefix "
+          "and passes a non-prefixed one")
     return 0
 
 
@@ -320,11 +318,11 @@ def main() -> int:
     if not rows:
         symbols = bind_symbols(args.objdump, args.elf)
         for name in symbols:
-            print(f"port-bindings FAILED: {name}: nd_*_bind function symbol "
-                  f"in {args.elf}")
+            print(f"port-bindings FAILED: {name}: guarded *_bind function "
+                  f"symbol in {args.elf}")
         if symbols:
             return 1
-        print(f"port bindings ok (0-bind: no nd_*_bind symbol in {args.elf})")
+        print(f"port bindings ok (0-bind: no guarded *_bind symbol in {args.elf})")
         return 0
 
     text = disassemble(args.objdump, args.elf)

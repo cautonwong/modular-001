@@ -9,7 +9,7 @@ static void board_backlight_set(void *ctx, int on)
     nd_board_backlight_set(on);
 }
 
-void stategrid_backlight_bind(stategrid_context_t *instance)
+void stategrid_backlight_attach(stategrid_context_t *instance)
 {
     instance->backlight.ctx = NULL;
     instance->backlight.set = board_backlight_set;

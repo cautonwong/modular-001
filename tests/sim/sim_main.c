@@ -271,13 +271,13 @@ int main(int argc, char **argv)
         instance->time.tm_sec = 50;
     }
 
-    dl698_parameter_bind(instance);
-    stategrid_platform_bind(instance);
-    stategrid_record_storage_bind(instance);
-    stategrid_backlight_bind(instance);
-    stategrid_relay_status_bind(instance);
-    stategrid_metering_input_bind(instance);
-    stategrid_timer_bind(instance);
+    dl698_parameter_attach(instance);
+    stategrid_platform_attach(instance);
+    stategrid_record_storage_attach(instance);
+    stategrid_backlight_attach(instance);
+    stategrid_relay_status_attach(instance);
+    stategrid_metering_input_attach(instance);
+    stategrid_timer_attach(instance);
 
     sim_trace_printf("[sim] boot arena=%p instance=%p cycles=%u eeprom=%s "
                      "flash=%s",

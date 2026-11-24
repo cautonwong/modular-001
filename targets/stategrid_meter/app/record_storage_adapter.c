@@ -35,7 +35,7 @@ static int target_trigger_645_record(void *ctx, uint32_t di, uint8_t tag)
     return trigger_MeterWr645_record((stategrid_context_t *)ctx, di, tag);
 }
 
-void stategrid_record_storage_bind(stategrid_context_t *instance)
+void stategrid_record_storage_attach(stategrid_context_t *instance)
 {
     instance->record_storage.ctx = instance;
     instance->record_storage.save_index = target_save_index;
