@@ -65,6 +65,25 @@ Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测�
 不限制为一条。共享用例用 `CASES` 指向同一份目录，不复制。缺入口或 `CASES`
 指向不存在的目录时 `ci_matrix.py` 直接失败。
 
+## 验证强度
+
+`/verify` 和 `/interrogate` 按 skill 文本执行，不是斜杠命令：`/verify` 是
+`cursor-team-kit` 的 `verify-this`，`/interrogate` 是 `pstack` 的 `interrogate`。
+
+任何“已修好 / 有改善”的声明，先写可证伪命题，跑 baseline（修复前或父提交）与
+treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、`NOT VERIFIED` 或
+`INCONCLUSIVE`，保留工件路径。没有 baseline 按 `INCONCLUSIVE`，不靠日志复述。
+
+`/interrogate` 按风险分级。每切片必跑：删除、覆盖或迁移用户数据；并发、事件循环、
+生命周期或资源所有权；解析器、协议帧或网络输入边界；安全、权限或崩溃恢复；
+单次 diff 超过约 500 行或跨模块。可攒到每天或每批一次：纯重命名、移动、格式、
+注释；只加测试或文档；单文件小改且无数据、网络、并发影响，已有 focused 测试覆盖。
+
+对抗评审只收能用运行证明的发现（命令、实际输出、按意图应得的输出）。verifier
+逐条复跑，只保留可复现且违背意图的发现；风格、命名和需要未来改动才成立的推测
+不计。评审发现的缺陷与普通缺陷同规则，在同一次改动里补可执行守卫或正反夹具，
+用现有 checker 的 `--self-check` 和 `ci_matrix.py` 执行，不另建登记脚本。
+
 ## 架构约束
 
 - 依赖方向按层。`domain` 不依赖平台；`application` 依赖 `domain`；`components`
