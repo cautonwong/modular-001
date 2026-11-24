@@ -26,25 +26,25 @@
 _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
                "flash capacity must be a whole number of sectors");
 
-static struct tm rtc_scratch;
-
 int board_rtc_read(nd_dlms_datetime_t *now)
 {
-    if (now == NULL || !read_mcu_rtc(0, &rtc_scratch)) {
+    struct tm scratch;
+
+    if (now == NULL || !read_mcu_rtc(0, &scratch)) {
         return -1;
     }
-    int year = rtc_scratch.tm_year + 1900;
-    int month = rtc_scratch.tm_mon + 1;
+    int year = scratch.tm_year + 1900;
+    int month = scratch.tm_mon + 1;
     if (year < 2020 || month < 1 || month > 12) {
         return -1;
     }
     *now = (nd_dlms_datetime_t){
         .year = (uint16_t)year,
         .month = (uint8_t)month,
-        .day = (uint8_t)rtc_scratch.tm_mday,
-        .hour = (uint8_t)rtc_scratch.tm_hour,
-        .minute = (uint8_t)rtc_scratch.tm_min,
-        .second = (uint8_t)rtc_scratch.tm_sec,
+        .day = (uint8_t)scratch.tm_mday,
+        .hour = (uint8_t)scratch.tm_hour,
+        .minute = (uint8_t)scratch.tm_min,
+        .second = (uint8_t)scratch.tm_sec,
         .status = 0,
     };
     return 0;
@@ -69,11 +69,14 @@ static const UART_InitType uart_ir_config = {
     UART_FIRSTBIT_LSB, 1200,
 };
 
-static int32_t calibration_voltage = 18213639;
-static int32_t calibration_current = 288020000;
-static int32_t calibration_power = 1791867;
+static const board_measurement_calibration_t default_calibration = {
+    .voltage = 18213639,
+    .current = 288020000,
+    .power = 1791867,
+};
 
-static nd_idis_calibration_status_t board_calibration_load(void)
+static nd_idis_calibration_status_t board_calibration_load(
+    board_measurement_calibration_t *calibration)
 {
     nd_idis_calibration_record_t record;
     nd_idis_calibration_status_t status =
@@ -81,9 +84,9 @@ static nd_idis_calibration_status_t board_calibration_load(void)
     switch (status) {
     case ND_IDIS_CALIBRATION_LOADED:
     case ND_IDIS_CALIBRATION_ADOPTED:
-        calibration_voltage = record.voltage;
-        calibration_current = record.current;
-        calibration_power = record.power;
+        calibration->voltage = record.voltage;
+        calibration->current = record.current;
+        calibration->power = record.power;
         break;
     case ND_IDIS_CALIBRATION_FAULT:
     case ND_IDIS_CALIBRATION_LOST:
@@ -233,24 +236,6 @@ int board_ir_read(uint8_t *byte)
     return 1;
 }
 
-static volatile uint32_t rtc_seconds;
-
-static void board_rtc_isr(void *param)
-{
-    (void)param;
-    rtc_seconds++;
-}
-
-void board_rtc_init(void)
-{
-    struct isr_reg_ctx_t registration = {
-        .IsrFunctionRegister = board_rtc_isr,
-        .para = NULL,
-        .irq_index = IRQ_RTC,
-    };
-    (void)Isr_handle_regsit(&registration, IRQ_RTC);
-}
-
 static volatile uint8_t key_event;
 
 static void board_pmu_isr(void *param)
@@ -310,9 +295,11 @@ void board_gpio_init(void)
     (void)Isr_handle_regsit(&registration, IRQ_PMU);
 }
 
-nd_idis_calibration_status_t board_measurement_init(void)
+nd_idis_calibration_status_t
+board_measurement_init(board_measurement_calibration_t *calibration)
 {
-    nd_idis_calibration_status_t status = board_calibration_load();
+    *calibration = default_calibration;
+    nd_idis_calibration_status_t status = board_calibration_load(calibration);
     (void)board_rn8209();
     return status;
 }
@@ -331,7 +318,8 @@ int board_adc_read(uint8_t channel, int32_t *value)
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
                            uint8_t phase, nd_measurement_value_t *out)
 {
-    (void)ctx;
+    const board_measurement_calibration_t *calibration = ctx;
+
     (void)phase;
     uint32_t raw = 0;
     int64_t value = 0;
@@ -342,7 +330,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (nd_rn8209_read(board_rn8209(), ND_RN8209_URMS, &raw, 3) != 0) {
             return -1;
         }
-        value = measurement_scale_clamp(((float)calibration_voltage
+        value = measurement_scale_clamp(((float)calibration->voltage
                                          / 1000000000.0f)
                                         * (float)raw)
                 / 10;
@@ -354,7 +342,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (nd_rn8209_read(board_rn8209(), ND_RN8209_IARMS, &raw, 3) != 0) {
             return -1;
         }
-        value = measurement_scale_clamp(((float)calibration_current
+        value = measurement_scale_clamp(((float)calibration->current
                                          / 1000000000.0f)
                                         * (float)raw)
                 / 10;
@@ -366,7 +354,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         if (nd_rn8209_read(board_rn8209(), ND_RN8209_POWERPA, &raw, 4) != 0) {
             return -1;
         }
-        value = measurement_scale_clamp(((float)calibration_power
+        value = measurement_scale_clamp(((float)calibration->power
                                          / 1000000000.0f)
                                         * (float)(int32_t)raw);
         unit = ND_MEASUREMENT_UNIT_WATT;
