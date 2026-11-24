@@ -154,7 +154,8 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 | Lean | 交互式定理证明（算术模型） | FIFO、脉冲、profile ring、mbase |
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
-  0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝。
+  0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝；0x83 的 24-bit 值在
+  `UINT16_MAX` 以内时返回该值，超出时置 `err` 并返回 0。
 - `formal/cbmc/axdr_skip.c`：符号化的定长标签和缓冲区长度，CBMC 证明完整值
   消耗固定字节数，截断值返回错误，位置始终在缓冲区内。
 - `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
@@ -282,8 +283,6 @@ solver 版本与目标数）。负例证据在 `formal/frama-c/negative/`：放�
   路径未证明。
 - `formal/tla/ProfileGet.tla` 只建模 GET，profile ring 的 SET/ACTION 方法 3/4
   未建模。
-- `formal/cbmc/axdr_length.c` 对 0x83 只断言 `pos == 4`，未断言返回值或
-  `err`；三字节值 > `UINT16_MAX` 必须置 `err` 的路径未证明。
 
 WP 的复现命令（`frama-c` 为 33.0 bundle；先按决策记录 pin solver 版本）：
 
