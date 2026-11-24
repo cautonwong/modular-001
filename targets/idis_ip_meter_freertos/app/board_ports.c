@@ -29,8 +29,19 @@ _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
 _Static_assert(BOARD_FLASH_SIZE == ND_MX25L3206E_CAPACITY_BYTES,
                "the board flash must be the MX25L3206E 4 MiB part");
 
+static int board_store_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                            size_t length);
+static int board_store_write(void *ctx, uint32_t offset,
+                             const uint8_t *buffer, size_t length);
+
 void board_bind(nd_idis_board_state_t *state)
 {
+    if (state == NULL) {
+        return;
+    }
+    state->store.ctx = state;
+    state->store.read = board_store_read;
+    state->store.write = board_store_write;
     board_rn8209_init(state);
     nd_board_spi_bind(state);
 }
@@ -85,11 +96,11 @@ static const board_measurement_calibration_t default_calibration = {
 };
 
 static nd_idis_calibration_status_t board_calibration_load(
-    board_measurement_calibration_t *calibration)
+    nd_idis_board_state_t *state, board_measurement_calibration_t *calibration)
 {
     nd_idis_calibration_record_t record;
     nd_idis_calibration_status_t status =
-        nd_idis_calibration_load(&record, board_store_port());
+        nd_idis_calibration_load(&record, board_store_port(state));
     switch (status) {
     case ND_IDIS_CALIBRATION_LOADED:
     case ND_IDIS_CALIBRATION_ADOPTED:
@@ -108,11 +119,12 @@ static nd_idis_calibration_status_t board_calibration_load(
 static int board_store_read(void *ctx, uint32_t offset, uint8_t *buffer,
                             size_t length)
 {
-    (void)ctx;
-    if (length > 0xFFFFu) {
+    nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
+
+    if (state == NULL || length > 0xFFFFu) {
         return -1;
     }
-    return nd_eeprom_read(board_eeprom(), offset, buffer,
+    return nd_eeprom_read(board_eeprom(state), offset, buffer,
                           (uint16_t)length) == 0
                ? 0
                : -1;
@@ -121,12 +133,13 @@ static int board_store_read(void *ctx, uint32_t offset, uint8_t *buffer,
 static int board_store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
                              size_t length)
 {
-    (void)ctx;
-    if (length > 0xFFFFu) {
+    nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
+
+    if (state == NULL || length > 0xFFFFu) {
         return -1;
     }
     mcu_clear_watchdog();
-    int result = nd_eeprom_write(board_eeprom(), offset, buffer,
+    int result = nd_eeprom_write(board_eeprom(state), offset, buffer,
                                  (uint16_t)length) == 0
                      ? 0
                      : -1;
@@ -170,15 +183,12 @@ static int flash_write(void *ctx, uint32_t offset, const uint8_t *buffer,
 
 static nd_sector_store_t flash_store;
 
-static const nd_store_t board_store = {
-    .ctx = NULL,
-    .read = board_store_read,
-    .write = board_store_write,
-};
-
-nd_store_t *board_store_port(void)
+nd_store_t *board_store_port(nd_idis_board_state_t *state)
 {
-    return (nd_store_t *)&board_store;
+    if (state == NULL) {
+        return NULL;
+    }
+    return &state->store;
 }
 
 nd_store_t *board_flash_port(void)
@@ -186,9 +196,9 @@ nd_store_t *board_flash_port(void)
     return nd_sector_store_port(&flash_store);
 }
 
-void board_store_init(void)
+void board_store_init(nd_idis_board_state_t *state)
 {
-    (void)board_eeprom();
+    (void)board_eeprom(state);
 }
 
 void board_flash_init(void)
@@ -306,10 +316,14 @@ void board_gpio_init(void)
 }
 
 nd_idis_calibration_status_t
-board_measurement_init(board_measurement_calibration_t *calibration)
+board_measurement_init(nd_idis_board_state_t *state,
+                       board_measurement_calibration_t *calibration)
 {
+    if (state == NULL) {
+        return ND_IDIS_CALIBRATION_NONE;
+    }
     *calibration = default_calibration;
-    nd_idis_calibration_status_t status = board_calibration_load(calibration);
+    nd_idis_calibration_status_t status = board_calibration_load(state, calibration);
     (void)board_rn8209();
     return status;
 }

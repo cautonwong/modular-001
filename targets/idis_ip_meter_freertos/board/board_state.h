@@ -5,6 +5,8 @@
 
 #include "uart_driver.h"
 #include "board_transport.h"
+#include "domain/common/store.h"
+#include "infra/drivers/storage/eeprom/eeprom.h"
 
 typedef struct {
     nd_board_uart_rx_t rx;
@@ -22,6 +24,11 @@ struct nd_idis_board_state {
 #endif
     uint8_t spi_dma_ready;
     uint8_t uart_ready;
+    uint8_t DEVICE_ERR;
+    uint8_t error_streak;
+    nd_eeprom_storage_t eeprom_storage;
+    nd_eeprom_t *eeprom;
+    nd_store_t store;
 };
 
 #endif

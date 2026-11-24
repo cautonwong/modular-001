@@ -178,7 +178,7 @@ _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0,
 
 static int energy_pulse_store_init(void)
 {
-    nd_eeprom_block_init(&g_idis_app.composition.energy_eeprom_block, board_eeprom(),
+    nd_eeprom_block_init(&g_idis_app.composition.energy_eeprom_block, board_eeprom(&g_idis_app.board),
                          BOARD_EEPROM_SIZE);
     nd_flash_block_init(&g_idis_app.composition.energy_flash_block, board_flash(),
                         BOARD_FLASH_SIZE);
@@ -200,7 +200,7 @@ static int energy_pulse_store_init(void)
 static int load_persisted(void)
 {
     mcu_clear_watchdog();
-    nd_store_t *eeprom = board_store_port();
+    nd_store_t *eeprom = board_store_port(&g_idis_app.board);
     (void)nd_idis_clock_load(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
     /* A present journal that cannot load the book would keep running on the
      * zero book and silently drop the billing register; fail the boot. */
@@ -253,7 +253,7 @@ static int load_persisted(void)
 static void save_persisted(void)
 {
     mcu_clear_watchdog();
-    nd_store_t *eeprom = board_store_port();
+    nd_store_t *eeprom = board_store_port(&g_idis_app.board);
     (void)nd_idis_clock_save(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_save(&g_idis_app.objects.energy,
                               nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
@@ -298,7 +298,7 @@ static int save_energy_book(void *ctx)
     int result = nd_idis_energy_commit(
         &g_idis_app.objects.energy,
         nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
-        board_store_port(), EEPROM_ENERGY);
+        board_store_port(&g_idis_app.board), EEPROM_ENERGY);
     if (result == 0) {
         g_idis_app.composition.energy_appends_pending = 0;
     }
@@ -416,7 +416,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     nd_maintenance_init(&g_idis_app.composition.maintenance);
     nd_idis_profiles_bind_port(&g_idis_app.objects.profiles, &g_idis_app.composition.port);
     nd_idis_script_bind_port(&g_idis_app.objects.scripts, &g_idis_app.composition.port);
-    nd_idis_script_bind_store(&g_idis_app.objects.scripts, board_store_port(),
+    nd_idis_script_bind_store(&g_idis_app.objects.scripts, board_store_port(&g_idis_app.board),
                               EEPROM_SCRIPT);
     nd_idis_image_bind_store(&g_idis_app.objects.image, board_flash_port(), FLASH_IMAGE);
 
@@ -560,7 +560,7 @@ static void accumulate_demand(void)
 
 static void save_critical_state(void)
 {
-    nd_store_t *eeprom = board_store_port();
+    nd_store_t *eeprom = board_store_port(&g_idis_app.board);
     /* Power-off folds the accepted pulses that only the journal holds. With
      * none since the last commit, the base is already current. */
     if (g_idis_app.composition.energy_appends_pending
@@ -675,7 +675,7 @@ static void on_second(uint32_t seconds)
         && nd_idis_energy_commit(
                &g_idis_app.objects.energy,
                nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
-               board_store_port(), EEPROM_ENERGY) == 0) {
+               board_store_port(&g_idis_app.board), EEPROM_ENERGY) == 0) {
         g_idis_app.composition.energy_commit_pending = 0;
         g_idis_app.composition.energy_appends_pending = 0;
     }
@@ -706,10 +706,10 @@ int main(void)
     nd_board_relay_feedback_input_enable();
     nd_board_cover_input_enable();
     nd_board_key_input_enable();
-    board_store_init();
+    board_store_init(&g_idis_app.board);
     board_flash_init();
     nd_idis_calibration_status_t calibration =
-        board_measurement_init(&g_idis_app.composition.measurement_calibration);
+        board_measurement_init(&g_idis_app.board, &g_idis_app.composition.measurement_calibration);
     board_uart_init(&g_idis_app.board);
     rtc_init();
     if (init_objects(calibration) != 0) {

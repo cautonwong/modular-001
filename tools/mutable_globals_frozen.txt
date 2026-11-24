@@ -64,10 +64,6 @@ targets/idis_ip_meter/app/board_ports.c	key_event	1
 targets/idis_ip_meter/app/board_ports.c	uart_fifo	1
 targets/idis_ip_meter/app/board_ports.c	uart_fifo_buffer	1
 targets/idis_ip_meter/app/main.c	g_idis_app	1
-targets/idis_ip_meter/board/board_eeprom.c	DEVICE_ERR	1
-targets/idis_ip_meter/board/board_eeprom.c	eeprom	1
-targets/idis_ip_meter/board/board_eeprom.c	eeprom_storage	1
-targets/idis_ip_meter/board/board_eeprom.c	error_streak	1
 targets/idis_ip_meter/board/board_esam.c	esam	1
 targets/idis_ip_meter/board/board_esam.c	esam_storage	1
 targets/idis_ip_meter/board/board_flash.c	flash	1
@@ -85,10 +81,6 @@ targets/idis_ip_meter_freertos/app/board_ports.c	key_event	1
 targets/idis_ip_meter_freertos/app/board_ports.c	uart_fifo	1
 targets/idis_ip_meter_freertos/app/board_ports.c	uart_fifo_buffer	1
 targets/idis_ip_meter_freertos/app/main.c	g_idis_app	1
-targets/idis_ip_meter_freertos/board/board_eeprom.c	DEVICE_ERR	1
-targets/idis_ip_meter_freertos/board/board_eeprom.c	eeprom	1
-targets/idis_ip_meter_freertos/board/board_eeprom.c	eeprom_storage	1
-targets/idis_ip_meter_freertos/board/board_eeprom.c	error_streak	1
 targets/idis_ip_meter_freertos/board/board_esam.c	esam	1
 targets/idis_ip_meter_freertos/board/board_esam.c	esam_storage	1
 targets/idis_ip_meter_freertos/board/board_flash.c	flash	1

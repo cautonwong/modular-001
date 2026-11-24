@@ -255,6 +255,13 @@ target_sources(test_idis_uart_descriptor PRIVATE
 target_include_directories(test_idis_uart_descriptor PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
+target_sources(test_idis_board_eeprom_state PRIVATE
+    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_eeprom.c
+    ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
+)
+target_include_directories(test_idis_board_eeprom_state PRIVATE
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+)
 
 # The mbase search count test compiles the legacy resource manager directly.
 # It is vendor-style code with implicit declarations and unused helpers, so it

@@ -8,9 +8,9 @@
 #include "targets/idis_ip_meter_freertos/cosem/nd_measurement_port.h"
 
 void board_bind(nd_idis_board_state_t *state);
-nd_store_t *board_store_port(void);
+nd_store_t *board_store_port(nd_idis_board_state_t *state);
 nd_store_t *board_flash_port(void);
-void board_store_init(void);
+void board_store_init(nd_idis_board_state_t *state);
 void board_flash_init(void);
 void board_uart_init(nd_idis_board_state_t *state);
 /* Returns 1 when a byte arrived on the local optical port, 0 when idle. */
@@ -29,7 +29,8 @@ typedef struct {
  * the NV memory fault event. Scaling is usable for every status; the compiled
  * defaults stay active unless the record loaded or was adopted. */
 nd_idis_calibration_status_t
-board_measurement_init(board_measurement_calibration_t *calibration);
+board_measurement_init(nd_idis_board_state_t *state,
+                       board_measurement_calibration_t *calibration);
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
                            uint8_t phase, nd_measurement_value_t *out);
 int board_adc_read(uint8_t channel, int32_t *value);
