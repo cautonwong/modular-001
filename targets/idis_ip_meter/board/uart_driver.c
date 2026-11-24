@@ -19,9 +19,6 @@
 #include "uart_driver.h"
 
 
-#define MCU_UART_NUM    7
-
-
 #define BAUD_CHG_FLAG    0x01
 #define RST_PLC_FLAG     0x02
 
@@ -39,9 +36,6 @@
 
 
 
-static struct uart_chl_init_t uart_dev[MCU_UART_NUM];
-static struct fifo_t uart_tx_fifo[MCU_UART_NUM];
-static struct fifo_t uart_rx_fifo[MCU_UART_NUM];
 
 
 
@@ -52,38 +46,49 @@ static struct fifo_t uart_rx_fifo[MCU_UART_NUM];
 
 void UartReceiveHandle(void *para)
 {
+    struct uart_chl_init_t *dev = (struct uart_chl_init_t *)para;
     uint8_t rcv_data = 0;
-    
-    uint8_t uartIndex = (uint8_t)(uintptr_t)para;
+    uint8_t uartIndex;
+
+    if (dev == NULL) {
+        return;
+    }
+    uartIndex = dev->mcu_uart_index;
     if(uartIndex < MCU_UART_NUM)
     {
         if(true == mcu_uart_recive_byte(&rcv_data , uartIndex))
         {
-            fifoBuf_putByte(uart_dev[uartIndex].rx_fifo, rcv_data);
-            uart_dev[uartIndex].rx_time_out = UART_RX_TIME_OUT;
+            fifoBuf_putByte(dev->rx_fifo, rcv_data);
+            dev->rx_time_out = UART_RX_TIME_OUT;
         }
     }
 }
 
 void UartTransmissionHandle(void *para)
 {
+    struct uart_chl_init_t *dev = (struct uart_chl_init_t *)para;
     uint8_t tx_data = 0;
-    uint8_t uartIndex = (uint8_t)(uintptr_t)para;
+    uint8_t uartIndex;
+
+    if (dev == NULL) {
+        return;
+    }
+    uartIndex = dev->mcu_uart_index;
     if(uartIndex < MCU_UART_NUM)
     {
-        if(fifoBuf_getUsed(uart_dev[uartIndex].tx_fifo) > 0 )
+        if(fifoBuf_getUsed(dev->tx_fifo) > 0 )
         {
-            tx_data = fifoBuf_getByte(uart_dev[uartIndex].tx_fifo);
+            tx_data = fifoBuf_getByte(dev->tx_fifo);
             mcu_uart_send_byte(tx_data, uartIndex);
-            uart_dev[uartIndex].tx_time_out = UART_TX_TIME_OUT;
+            dev->tx_time_out = UART_TX_TIME_OUT;
         }
         else
         {
             mcu_uart_send_enable(false, uartIndex);
-            
-            if(uart_dev[uartIndex].CallBackSendTimeOut)
+
+            if(dev->CallBackSendTimeOut)
             {
-                uart_dev[uartIndex].CallBackSendTimeOut(uart_dev[uartIndex].CallBackSendPara);
+                dev->CallBackSendTimeOut(dev->CallBackSendPara);
             }
         }
     }
@@ -146,26 +151,32 @@ uint8_t uart_time_process(void *tickpara)
     return true;
 }
 
-int uart_chl_initialize(struct uart_chl_init_t *uart_chl)
+int uart_chl_initialize(nd_idis_board_state_t *state,
+                        struct uart_chl_init_t *uart_chl)
 {
+    struct uart_chl_init_t *dev;
     uint8_t index;
     uint8_t infrared_enable = 0;
     struct tm_list_init_t tm;
     struct isr_reg_ctx_t IsrReg;
-    
+
+    if (state == NULL || uart_chl == NULL) {
+        return false;
+    }
     if(uart_chl->mcu_uart_index < MCU_UART_NUM)
-    {        
+    {
         index = uart_chl->mcu_uart_index;
-        uart_dev[index].tx_fifo = uart_chl->tx_fifo;
-        uart_dev[index].rx_fifo = uart_chl->rx_fifo;
-        uart_dev[index].uart_cfg = uart_chl->uart_cfg;
-        uart_dev[index].mcu_uart_index = uart_chl->mcu_uart_index;
-        uart_dev[index].chl_type = uart_chl->chl_type;
-        uart_dev[index].rx_time_out = 0;
-        uart_dev[index].tx_time_out = 0;
-        uart_dev[index].CallBackReceiveTimeOut = uart_chl->CallBackReceiveTimeOut;
-        uart_dev[index].CallBackSendTimeOut = uart_chl->CallBackSendTimeOut;
-        uart_dev[index].CallBackSendPara = uart_chl->CallBackSendPara;
+        dev = &state->uart_dev[index];
+        dev->tx_fifo = uart_chl->tx_fifo;
+        dev->rx_fifo = uart_chl->rx_fifo;
+        dev->uart_cfg = uart_chl->uart_cfg;
+        dev->mcu_uart_index = uart_chl->mcu_uart_index;
+        dev->chl_type = uart_chl->chl_type;
+        dev->rx_time_out = 0;
+        dev->tx_time_out = 0;
+        dev->CallBackReceiveTimeOut = uart_chl->CallBackReceiveTimeOut;
+        dev->CallBackSendTimeOut = uart_chl->CallBackSendTimeOut;
+        dev->CallBackSendPara = uart_chl->CallBackSendPara;
         switch(uart_chl->chl_type)
         {
             case UART_RS4851_CHL:
@@ -186,19 +197,19 @@ int uart_chl_initialize(struct uart_chl_init_t *uart_chl)
                 break;
         }
         tm.timeout = 1;
-        tm.tickpara = (void*)&uart_dev[index];
+        tm.tickpara = (void*)dev;
         tm.tickfunc = uart_time_process;
         tm.stoped = false;
         ndv_timer_create(&tm);
-        
+
         IsrReg.IsrFunctionRegister = UartTransmissionHandle;
-        IsrReg.para = (void*)(uintptr_t)index;
+        IsrReg.para = (void*)dev;
         Isr_handle_regsit((struct isr_reg_ctx_t*)&IsrReg , IRQ_UART0_TX+(index<<1));
 
         IsrReg.IsrFunctionRegister = UartReceiveHandle;
-        IsrReg.para = (void*)(uintptr_t)index;
+        IsrReg.para = (void*)dev;
         Isr_handle_regsit((struct isr_reg_ctx_t*)&IsrReg , IRQ_UART0_RX+(index<<1));
-        
+
         mcu_uart_init((void*)uart_chl->uart_cfg, index, infrared_enable);
         mcu_uart_recive_enable(1 , index);
     }
@@ -206,15 +217,17 @@ int uart_chl_initialize(struct uart_chl_init_t *uart_chl)
 }
 
 
-int uart_chl_open(uint8_t chl_type)
+int uart_chl_open(nd_idis_board_state_t *state, uint8_t chl_type)
 {
     uint8_t index;
     uint8_t infrared_enable = 0;
-    struct tm_list_init_t tm;
-    
+
+    if (state == NULL) {
+        return false;
+    }
     for(index = 0; index<MCU_UART_NUM ; index++)
     {
-        if(uart_dev[index].chl_type == chl_type)
+        if(state->uart_dev[index].chl_type == chl_type)
         {
               switch(chl_type)
               {
@@ -223,19 +236,16 @@ int uart_chl_open(uint8_t chl_type)
                        nd_uart_rs485_rx_input();
                        nd_uart_rs485_tx_output();
                        nd_uart_rs485_tx_set(1);
-                       tm.tm_id = RS4851_TM;
                        break;
                   case UART_IR_CHL:
                        infrared_enable = 1;
-                       tm.tm_id = IR_TM;
                       break;
                   case UART_MODULE_CHL:
-                      tm.tm_id = MODULE_TM;
                       break;
                   default:
                       break;
               }
-              mcu_uart_init((void*)uart_dev[index].uart_cfg, index, infrared_enable);
+              mcu_uart_init((void*)state->uart_dev[index].uart_cfg, index, infrared_enable);
               mcu_uart_recive_enable(1 , index);
               return true;
         }

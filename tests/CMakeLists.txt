@@ -249,6 +249,12 @@ target_sources(test_fr_698_client PRIVATE
 target_sources(test_idis_board_transport_context PRIVATE
     ${BLADE_ROOT}/targets/idis_ip_meter/board/board_transport.c
 )
+target_sources(test_idis_uart_descriptor PRIVATE
+    ${BLADE_ROOT}/targets/idis_ip_meter/board/uart_driver.c
+)
+target_include_directories(test_idis_uart_descriptor PRIVATE
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+)
 
 # The mbase search count test compiles the legacy resource manager directly.
 # It is vendor-style code with implicit declarations and unused helpers, so it

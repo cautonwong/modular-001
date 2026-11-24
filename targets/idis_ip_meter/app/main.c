@@ -715,7 +715,7 @@ int main(void)
     board_flash_init();
     nd_idis_calibration_status_t calibration =
         board_measurement_init(&g_idis_app.composition.measurement_calibration);
-    board_uart_init();
+    board_uart_init(&g_idis_app.board);
     rtc_init();
     if (init_objects(calibration) != 0) {
         return -1;
