@@ -101,13 +101,39 @@ ISR 可见；其余任务态）。另加：
 
 ## 风险与拆批建议
 
-- 主要风险是 **ISR 共享但没有 volatile**：`uart_rx`/`uart_tx`/`spi_dma`/
-  `uart_dev`/`tick_timer_list`/`isr_table`/`Isr_Function`/`irq_fifo`/
-  `wpulse_*`。迁移顺序应先这些，再任务态存储对象。
+- 主要风险是 ISR 共享的状态，但先证明再改：wpulse 与两张函数指针表经证明
+  不需要 volatile，tick_timer_list 需要临界区——见下一节。迁移顺序仍先 ISR
+  相关项，再任务态存储对象；每批保持“一个文件的符号一起走”。
 - 跨文件间接访问的待核项：`uart_fifo`（谁填）、`spi_dma_ready`、
   `esam_*`（DMA 回调）、`uart_tx_fifo`/`uart_rx_fifo`（是否有宏访问或已死）、
   `meter_cover_cnt`（定时钩子是否在 ISR 内）、`Ir_Cou`。
 - 建议批次：1）bare app（6）→ 2）bare drivers（23）→ 3）freertos app（5）
   → 4）freertos drivers（23）→ 5）stategrid app（7）→ 6）stategrid drivers
-  （24）→ 7）infra 共享（7）。每批保持“一个文件的符号一起走”，并给 ISR
-  共享项先加 volatile 或改为显式队列的单独评审。
+  （24）→ 7）infra 共享（7）。ISR 共享项先按下一节的结论处理，再排迁移。
+
+## Batch A 证据与结论（只读）
+
+对象：`wpulse_light_flag` / `wpulse_light_open` / `wpulse_light_open_flag` /
+`wplse_light_width`（driver_entry.c:56-59）、`Isr_Function`
+（cpu_v85xxp_isr.c:19）、`isr_table`（nd_v8500_irq.c:11）、
+`tick_timer_list`（time_link.c:17）。结论：七个符号都不该只加 volatile，
+A 不写产品代码，ROM/RAM 增量为 0。
+
+- wpulse 四个：uint8_t，只在 ISR 里访问——IO_Interrupt（PMU ISR）写
+  `wpulse_light_open`，timing_ftr（TMR3 ISR）读写另外三个；任务上下文没有
+  访问。目标没有 NVIC_SetPriority 调用，PMU/TMR3 同为默认优先级；Cortex-M0
+  同优先级中断不互相抢占，访问是顺序的。结论：不需要 volatile，约束是
+  ISR-only 状态机。IRQ lane：stategrid 没有 IRQ lane，driver_entry.c 不在
+  host 单测中，真并发证据留 HIL 残余。
+- Isr_Function / isr_table：函数指针表，Isr_handle_regsit 整结构赋值、ISR
+  读取并调用。volatile 不能把多字段拷贝变原子，还会把函数指针读取变成
+  volatile 访问，语义错误。约束是“注册必须在对应 IRQ 使能之前，之后只读”：
+  driver_entry 的 RTC/PMU/TMR3 注册（:305-315）在 __enable_irq（:317）之前；
+  ndv_timer_init 先注册 SYSTICK 再 cm0_systick_init(1)；IDIS 的 DMA 注册在
+  NVIC_EnableIRQ 之前。IDIS 的 UART/PMU 注册路径尚未逐条审计，列为待核。
+- tick_timer_list：任务侧 create/start/stop/start_one 写
+  timeout/dlyctr/stoped，SysTick ISR 的 ndv_timer_tick 递减 dlyctr 并回调；
+  真正共享，volatile 只解决可见性，不解决多字段一致性与 lost update。需要
+  关中断临界区或重构为 ISR 只递减、任务消费；另立单元并需要 IRQ lane/HIL
+  证据，不在 A。
+- irq_fifo 仍归 B。
