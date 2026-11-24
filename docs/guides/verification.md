@@ -196,10 +196,15 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
   NO_BASE/INVALID/ACTIVE/FAULT、每方向 unary lane、marker 时间线、base 双 slot
-  与 generation、journal header 代际。TLC 在 2 方向、每方向 3 bit、2 个 marker
-  slot、granularity 2、2 代 base、每方向 4 个脉冲的界内穷举，检查恢复不重复计数、
+  与 generation、journal header 代际。TLC 在 2 方向、Capacity=2（每方向 2 bit）、
+  2 个 marker slot、granularity 2、2 代 base、MaxPulses=3（每方向 3 个脉冲）的
+  界内穷举，检查恢复不重复计数、
   每次 commit 窗口内已接受丢失不超过 granularity、journal 只在代际匹配时计入、
   base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。
+- `formal/tla/Snapshot.tla`：stategrid 双 slot 能量快照，MaxGen=3，每个写步可
+  撕裂；恢复选最高代且 header/blob/CRC 完整的 slot，检查恢复代/值不混合、
+  无有效 slot 才恢复 0；设备读错误不在模型内，由
+  `tests/unit/test_energy_snapshot_adoption.c` 覆盖。
 - `formal/tla/ProfileGet.tla`：profile GET 的 `SnapshotSpec`。在 4 slot（2 槽
   ring 加一个备用扇区、每扇区 2 槽）的界内实例上，append、reset 和两趟扫描
   交错；GET 先取 head/entries/next_sequence 快照，两趟都从快照推导物理槽并
@@ -216,6 +221,8 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   扫描只数连续清零位、扫描停在第一个置位、在 cursor 写位严格推进扫描；
   pending 缓冲严格小于 granularity，所以 `accepted - recovered <= granularity`；
   以及 wrap 擦除次数 `(pulses + capacity - 1) / capacity` 覆盖脉冲数且是最小值。
+- `formal/lean/BladeFormal/Snapshot.lean`：172 字节 legacy energy 记录的分半
+  checksum 校验，torn half 独立性。
 - `formal/lean/BladeFormal/ProfileRing.lean`：profile ring 和两趟 GET 的算术。
   证明 `nd_profile_store_read` 的环索引到物理 slot 映射在 live window 上单射，
   `entries + sector_slots <= phys` 时 append 前的 spare sector 擦除不碰 live
@@ -231,11 +238,12 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 边界：CBMC 只证明 harness 声明的输入长度和展开深度；Eva 只覆盖 harness 枚举的
 offset/length 和具体字节内容，且 `-eva-min-loop-unroll` 的界与 harness 的固定
 容量绑定；TLA+ 是协议模型，不是 C
-实现，且 `EnergyPulse` 用 3 bit 的抽象 lane（小于一个字节），C 的 byte-end
+实现，且 `EnergyPulse` 用 Capacity=2（每方向 2 bit）的抽象 lane，C 的 byte-end
 flush 不参与；granularity ≤ 容量时两边的 flush 规则都是 pending ≥
-granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型不覆盖“设备报错后引擎
-继续运行”的路径，那条路径由 `tests/unit/test_pulse_store_crash.c` 的故障注入
-覆盖。`ProfileGet` 的 `SnapshotSpec` 覆盖已实现的快照协议，旧两趟实现的
+granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型已建模设备报错后引擎
+继续运行的路径；只有端口状态码 ERROR 与 IO_ERROR 的映射不在模型内，由
+`tests/unit/test_pulse_store_faults.c` 覆盖。`ProfileGet` 的 `SnapshotSpec`
+覆盖已实现的快照协议，旧两趟实现的
 反例保留在 `LegacyConcurrentSpec`（pass 之间没有快照，header 与已发行行数
 不等），不是当前实现的缺口；append 与 reset 在 head 扇区对齐时的整扇区
 擦除已建模，但擦除和记录写是原子一步，擦除进行中的并发读和擦除/写窗口内
@@ -267,6 +275,15 @@ solver 版本与目标数）。负例证据在 `formal/frama-c/negative/`：放�
 保护、删除擦除的窗口失效各留一份带 Frama-C 版本头的输出，验证器分别以
 `[eva:alarm]` 行和 invalid 断言拒绝；同目录的 10-alarm fixture 在门禁启动时
 自检，证明 0 alarm 计数是锚定的。
+
+### 已知盲区
+
+- `formal/cbmc/profile_slot.c` 的 `mock_read` 只在越界时返回 -1，store 读错误
+  路径未证明。
+- `formal/tla/ProfileGet.tla` 只建模 GET，profile ring 的 SET/ACTION 方法 3/4
+  未建模。
+- `formal/cbmc/axdr_length.c` 对 0x83 只断言 `pos == 4`，未断言返回值或
+  `err`；三字节值 > `UINT16_MAX` 必须置 `err` 的路径未证明。
 
 WP 的复现命令（`frama-c` 为 33.0 bundle；先按决策记录 pin solver 版本）：
 
