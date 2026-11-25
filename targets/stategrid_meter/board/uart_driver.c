@@ -93,7 +93,7 @@ void UartTransmissionHandle(void *para)
             
             if(chl->CallBackSendTimeOut)
             {
-                chl->CallBackSendTimeOut(chl->CallBackSendPara);
+                chl->CallBackSendTimeOut(chl->CallBackPara);
             }
         }
     }
@@ -113,7 +113,7 @@ uint8_t uart_time_process(void *tickpara)
         
         if(chl->rx_time_out == 1)
         {
-            chl->CallBackReceiveTimeOut();
+            chl->CallBackReceiveTimeOut(chl->CallBackPara);
             //chl->rx_time_out = 0xFFFFFFFF;
         }  
     //}
@@ -182,7 +182,7 @@ int uart_chl_initialize(struct stategrid_board_state *state,
         chl->tx_time_out = 0;
         chl->CallBackReceiveTimeOut = uart_chl->CallBackReceiveTimeOut;
         chl->CallBackSendTimeOut = uart_chl->CallBackSendTimeOut;
-        chl->CallBackSendPara = uart_chl->CallBackSendPara;
+        chl->CallBackPara = uart_chl->CallBackPara;
         switch(uart_chl->chl_type)
         {
             case UART_RS4851_CHL:

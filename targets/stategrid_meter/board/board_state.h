@@ -5,6 +5,7 @@
 
 #include "board_transport.h"
 #include "uart_driver.h"
+#include "components/core/fifo/fifo.h"
 #include "infra/drivers/metering/rn8209/rn8209.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/security/esam/esam.h"
@@ -23,6 +24,13 @@ typedef struct stategrid_board_state {
     nd_rn8209_storage_t rn8209_storage;
     nd_rn8209_t *rn8209;
     int uart_ready;
+    uint8_t irq_fifo_buf[32];
+    struct fifo_t irq_fifo;
+    uint8_t meter_cover_cnt;
+    uint8_t wpulse_light_flag;
+    uint8_t wpulse_light_open;
+    uint8_t wpulse_light_open_flag;
+    uint8_t wplse_light_width;
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
     nd_board_uart_rx_t uart_rx[ND_BOARD_UART_CHANNELS];
     nd_board_op_t uart_tx[ND_BOARD_UART_CHANNELS];

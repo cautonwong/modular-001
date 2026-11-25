@@ -252,7 +252,7 @@ BSS 预期：静态换成等大字段，净 0（加聚合内对齐 ≤8 B）；E
 | SPI：ESAM DMA | `esam_dma`、`esam_dma_ready`、`esam_tx_stage`、`esam_rx_sink`、`esam_tx_used`、`spi_dma`、`spi_dma_ready` | 132 | spi_driver.c/h、board_transport_soc.c、board_transport.h、board_state.h、board_flash.c、board_esam.c | SPI-DMA 模式编译、UART-IRQ 模式编译、POLL 链接、验收 |
 | T：transport/UART | `uart_dev`、`uart_rx`、`uart_tx`；删除死代码 `uart_tx_fifo`、`uart_rx_fifo` | 127 | uart_driver.c/h、board_transport_soc.c、board_state.h、driver_entry.c、stategrid_meter_entry.c | UART-IRQ 模式编译、POLL 链接、UART 验收 |
 | RN：rn8209 | `uart_ready`、`storage`、`dev` | 124 | board_rn8209.c/h、board_state.h、metering/electrical_measurement.c、rn8209 单测 | 计量验收、poll/IRQ 构建 |
-| G：driver_entry/ISR 胶水 | `fifo_buf`、`irq_fifo`、`meter_cover_cnt`、`wpulse_light_flag`、`wpulse_light_open`、`wpulse_light_open_flag`、`wplse_light_width` | 117 | driver_entry.c/h、board_state.h、stategrid_meter_entry.c、tests/sim/sim_stubs.c | PMU/RTC/定时器路径、验收、mutable |
+| G：driver_entry/ISR 胶水 | `irq_fifo_buf`、`irq_fifo`、`meter_cover_cnt`、`wpulse_light_flag`、`wpulse_light_open`、`wpulse_light_open_flag`、`wplse_light_width` | 117 | driver_entry.c/h、uart_driver.c/h、board_state.h、stategrid_meter_entry.c、tests/sim/sim_stubs.c | PMU/RTC/定时器路径、验收、mutable |
 
 排序 E → F → S → SPI → T → RN → G：store 端口先闭合；SPI 先把 hw 层签名改
 成带 state（POLL 产品不受影响，DMA 模式保持 inert）；transport 批删死 fifo；
@@ -305,10 +305,15 @@ G 最后处理 ISR para 和 SysTick 定时回调。
   （legacy 文件，函数已带 instance 或可沿调用链传）、`test_rn8209c_get.c:239`
   stub、`sim_devices.c:198`。
 - **G**：`void board_irq_bind(stategrid_board_state_t *state)` 替代
-  `irq_system_init(void)`；`RTC_Second/IO_Interrupt/timing_ftr` 的 para 指向
-  state 字段；`board_meter_cover(state)` / `board_key_event_take(state)` 一类
-  访问器按需；`irq_transform_to_instance` 仍从 instance 取 fifo，但 fifo 的
-  存储搬进 state。
+  `irq_system_init(void)`；`RTC_Second/IO_Interrupt/timing_ftr` 的 para 就是
+  board state，中断里直接写 state 字段；`uart_chl_init_t` 的
+  `CallBackSendPara` 更名 `CallBackPara`，接收超时回调与发送回调共用同一个
+  instance para（`rs485/plc/ir_receive_timeout` 经 `stategrid_context_board`
+  取 state）；`IOState` 的 `tm.tickpara` 是 state；`irq_transform_to_instance`
+  仍从 instance 取 `board`，队列存储 `irq_fifo`/`irq_fifo_buf` 在 state 里；
+  `stategrid_board_init` 对整个聚合 memset，覆盖全部字段（含条件字段），
+  不再逐字段列举。`Isr_Function` 留在 `cpu_v85xxp_isr.c`，是硬件分发表，
+  不搬。G 表里的 7 个文件级静态全部消失，mutable 终值 117。
 
 每批预算与停止线（以 `check-firmware-link.py` 的 GNU ELF 为准，POLL 产品）：
 
@@ -316,11 +321,11 @@ G 最后处理 ISR para 和 SysTick 定时回调。
   实测 +32 B（产品闭包 +32 B），S（ESAM 状态）实测 +108 B（产品闭包 +104 B），
   SPI（ESAM DMA/暂存）实测 +36 B（BSS 0，POLL 字段编译期不存在），T
   （transport/UART）实测 +288 B（产品闭包 +288 B，BSS −8），RN（rn8209
-  状态）实测 +0 B（`.text`/`.data`/`.bss` 与 T 逐 section 一致）；超出单批
-  上限的批次均由评审接受、不再压缩。其后 G 批 ≤ +64 B worst，累计上限
-  312 + 176 + 32 + 108 + 36 + 288 + 0 + 64 = 1,016 B。legacy link 镜像
-  余量 57,305 → 56,357 B（RN 后实测；再留 64 B worst → 56,293 B）。预算基线
-  从 RN 提交之后起算。
+  状态）实测 +0 B（`.text`/`.data`/`.bss` 与 T 逐 section 一致），G
+  （driver_entry/ISR 胶水）实测 +52 B（BSS +8，49 B 静态换成 56 B 字段，
+  余差是对齐）。超过单批上限的批次均由评审接受、不再压缩。最终累计
+  312 + 176 + 32 + 108 + 36 + 288 + 0 + 52 = 1,004 B。legacy link 镜像
+  余量 57,305 → 56,305 B（G 后实测）。预算基线从 G 提交之后起算。
 - BSS：每批 ±8 B（对象搬家净 0，只有对齐）；合计 ≤ +32 B。当前余 2,888 B
   （含栈）。
 - 任何一批让 `ram_budget.h` 的 metadata/arena 断言需要改常数，或让死对象进

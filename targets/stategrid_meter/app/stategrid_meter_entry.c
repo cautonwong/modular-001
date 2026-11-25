@@ -276,9 +276,7 @@ void stategrid_board_init(stategrid_board_state_t *state)
     if (state == NULL) {
         return;
     }
-    state->eeprom = NULL;
-    state->DEVICE_ERR = 0;
-    state->error_streak = 0;
+    memset(state, 0, sizeof(*state));
 }
 
 stategrid_board_state_t *stategrid_board_root(void)
@@ -888,7 +886,7 @@ int main(int argc, char** argv)
     dev_init(instance, AC_POWER_OFF);
 
     //初始化固件
-    irq_system_init();
+    board_irq_bind(instance->board);
 #endif // !WIN32
 
     baremetal_instance_entry_main(instance, argc, argv);

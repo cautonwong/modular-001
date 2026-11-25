@@ -73,13 +73,6 @@ targets/stategrid_meter/app/display.c Buffer 298
 targets/stategrid_meter/app/display.c instance 325
 targets/stategrid_meter/app/display.c pipeline 326
 targets/stategrid_meter/app/display_control_adapter.c battery_state 12
-targets/stategrid_meter/app/driver_entry.c fifo_buf 21
-targets/stategrid_meter/app/driver_entry.c irq_fifo 22
-targets/stategrid_meter/app/driver_entry.c meter_cover_cnt 23
-targets/stategrid_meter/app/driver_entry.c wpulse_light_flag 56
-targets/stategrid_meter/app/driver_entry.c wpulse_light_open 57
-targets/stategrid_meter/app/driver_entry.c wpulse_light_open_flag 58
-targets/stategrid_meter/app/driver_entry.c wplse_light_width 59
 targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c sec_state 14
 targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 36
 targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 37
