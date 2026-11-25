@@ -6,7 +6,7 @@
 #include "domain/common/status.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "domain/tariff/tariff_lookup.h"
+#include "targets/stategrid_meter/app/tariff_lookup.h"
 #include "domain/common/timer.h"
 #include "domain/common/time_format.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
