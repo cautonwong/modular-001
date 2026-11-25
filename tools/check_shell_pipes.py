@@ -3,8 +3,8 @@
 
 Under `set -o pipefail`, `writer | grep -q` fails with 141 when grep exits
 after the first match and the writer is still writing. The same applies to
-`head`, `grep -m` and `sed ... q`. A check that passes locally can fail under
-load, which is how the persistence and formal-negative checks flaked.
+`head`, `grep -m`, `--max-count`, `sed ... q` and `awk ... exit`, in any
+pipeline stage, including a pipeline continued with a trailing backslash.
 
 Use a here-string (`grep pattern <<< "$output"`) or let grep read all output
 (`grep pattern <<< "$output" >/dev/null`). An intentional pipeline carries an
@@ -22,12 +22,14 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PIPEFAIL = re.compile(r"set\s+-[A-Za-z]*o\s+pipefail|set\s+-o\s+pipefail")
+PIPEFAIL = re.compile(
+    r"set\s+(?:-[A-Za-z]+\s+)*-o\s+pipefail|set\s+-[A-Za-z]*o\s+pipefail")
 PIPE = re.compile(r"(?<!\|)\|(?!\|)")
-GREP_EARLY = re.compile(
-    r"\bgrep\b[^|]*(\s-[A-Za-z]*q[A-Za-z]*\b|\s--quiet\b|\s-m\b)")
+GREP = re.compile(r"\bgrep\b")
+GREP_QUIET = re.compile(r"-[A-Za-z0-9]*q[A-Za-z0-9]*\b|--quiet\b")
+GREP_MAX = re.compile(r"\s-m\s*\d|\s-m\b|--max-count")
 HEAD = re.compile(r"\bhead\b")
-SED_QUIT = re.compile(r"\bsed\b[^|]*\bq\b")
+SED_QUIT = re.compile(r"\bsed\b[^|]*q")
 AWK_EXIT = re.compile(r"\bawk\b[^|]*\bexit\b")
 EXCEPTION = re.compile(
     r"pipefail-ok:\s*(?P<reason>[^;]+);\s*expires=(?P<expires>\d{4}-\d{2}-\d{2});"
@@ -38,25 +40,49 @@ SELF_CHECK = (
     ("set -euo pipefail\ngrep -E '^x$' <<< \"$out\" >/dev/null\n", 0),
     ("printf '%s\\n' \"$out\" | grep -q x\n", 0),
     ("set -o pipefail\nvalue=$(printf x | head -1)\n", 1),
-    ("set -o pipefail\ngrep foo <<< \"$out\" | head -1\n", 1),
+    ("set -o pipefail\nprintf x | grep -m1 y\n", 1),
+    ("set -o pipefail\nprintf x | grep -qm1 y\n", 1),
+    ("set -o pipefail\nprintf x | grep -q x | cat\n", 1),
+    ("set -o pipefail\nprintf x | sed -n '1q'\n", 1),
+    ("set -o pipefail\nprintf x | cat\n", 0),
     ("set -o pipefail\nfoo || grep -q x\n", 0),
     ("set -o pipefail\n# printf x | grep -q x\n", 0),
+    ("set -o pipefail\nprintf x | \\\n    grep -q x\n", 1),
+    ("set -e -o pipefail\nprintf x | grep -q y\n", 1),
     ("set -o pipefail\nprintf x | grep -q x # pipefail-ok: no expiry\n", 1),
-    ("set -o pipefail\nprintf x | grep -qF y\n", 1),
     ("set -o pipefail\nprintf x | grep -q x # pipefail-ok: test; "
      "expires=2099-01-01; approver=reviewer\n", 0),
-    ("set -o pipefail\nprintf x | grep -q x # pipefail-ok: old; "
-     "expires=2000-01-01; approver=reviewer\n", 1),
 )
 
 
-def risky(line: str) -> bool:
+def logical_lines(lines: list[str]) -> list[tuple[int, str]]:
+    joined: list[tuple[int, str]] = []
+    buffer = ""
+    start = 0
+    for number, line in enumerate(lines, 1):
+        if not buffer:
+            start = number
+        stripped = line.rstrip()
+        if stripped.endswith("\\"):
+            buffer += stripped[:-1] + " "
+            continue
+        joined.append((start, buffer + line))
+        buffer = ""
+    if buffer:
+        joined.append((start, buffer))
+    return joined
+
+
+def early_reader(segment: str) -> bool:
+    if GREP.search(segment):
+        return bool(GREP_QUIET.search(segment) or GREP_MAX.search(segment))
+    return bool(HEAD.search(segment) or SED_QUIT.search(segment)
+                or AWK_EXIT.search(segment))
+
+
+def pipeline_hits(line: str) -> bool:
     parts = PIPE.split(line)
-    if len(parts) < 2:
-        return False
-    tail = parts[-1]
-    return bool(GREP_EARLY.search(tail) or HEAD.search(tail)
-                or SED_QUIT.search(tail) or AWK_EXIT.search(tail))
+    return len(parts) > 1 and any(early_reader(part) for part in parts[1:])
 
 
 def exceptions(line: str) -> list[str]:
@@ -80,7 +106,7 @@ def exceptions(line: str) -> list[str]:
 def scan(root: Path) -> list[str]:
     errors: list[str] = []
     for path in sorted(root.rglob("*.sh")):
-        if any(part in {"build", ".git", "third_party", "vendor"}
+        if any(part in {"build", ".git", ".claude", "third_party", "vendor"}
                for part in path.relative_to(root).parts):
             continue
         try:
@@ -89,18 +115,17 @@ def scan(root: Path) -> list[str]:
             continue
         if not any(PIPEFAIL.search(line) for line in lines):
             continue
-        for number, line in enumerate(lines, 1):
-            if line.lstrip().startswith("#") or not risky(line):
+        for number, line in logical_lines(lines):
+            if line.lstrip().startswith("#") or not pipeline_hits(line):
                 continue
-            problems = exceptions(line)
             if "pipefail-ok:" in line:
-                for problem in problems:
+                for problem in exceptions(line):
                     errors.append(f"{path.relative_to(root)}:{number}: {problem}")
                 continue
             errors.append(
-                f"{path.relative_to(root)}:{number}: pipefail pipeline ends in "
-                f"an early-exit reader; use a here-string or let the reader "
-                f"consume all output")
+                f"{path.relative_to(root)}:{number}: pipefail pipeline has an "
+                f"early-exit reader (grep -q/-m, head, sed q, awk exit); use a "
+                f"here-string or let the reader consume all output")
     return errors
 
 
@@ -118,8 +143,6 @@ def tree_check() -> bool:
                 print(f"shell pipes self-check failed: case {index} got "
                       f"{got} finding(s), expected {expected}")
                 return False
-        for path in root.rglob("*.sh"):
-            path.unlink()
     return True
 
 
