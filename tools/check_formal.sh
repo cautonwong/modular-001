@@ -15,6 +15,17 @@ STRICT=0
 FAILED=0
 MISSING=0
 
+# One lock per worktree, shared with ci_matrix.py and kept outside build/ so
+# wiping the build directory does not release a running job.
+exec 9>>"$ROOT/.ci.lock"
+if command -v flock >/dev/null 2>&1; then
+    if ! flock -n 9; then
+        echo "formal: another ci.sh or check_formal.sh is running for $ROOT" >&2
+        exit 1
+    fi
+fi
+printf '%s\n' "$$" >&9
+
 # Property and statement totals per harness. A check call added or removed,
 # or production code reaching new statements, changes these; the mismatch
 # message says which pin to update. The Frama-C version is pinned in CI so the

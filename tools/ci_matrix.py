@@ -179,9 +179,7 @@ def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
 
 
 def acquire_ci_lock(root: Path, quiet: bool = False):
-    build = root / "build"
-    build.mkdir(parents=True, exist_ok=True)
-    handle = open(build / ".ci.lock", "a+", encoding="utf-8")
+    handle = open(root / ".ci.lock", "a+", encoding="utf-8")
     try:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -209,6 +207,14 @@ def lock_self_check() -> bool:
         second = acquire_ci_lock(root, quiet=True)
         if second is not None:
             second.close()
+            first.close()
+            return False
+        build = root / "build"
+        build.mkdir()
+        build.rmdir()
+        after_wipe = acquire_ci_lock(root, quiet=True)
+        if after_wipe is not None:
+            after_wipe.close()
             first.close()
             return False
         first.close()
