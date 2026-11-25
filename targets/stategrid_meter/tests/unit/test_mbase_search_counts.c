@@ -41,9 +41,10 @@ static unsigned int mark_reads;
 static unsigned int slot_reads;
 static unsigned int other_reads;
 
-int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
-                    uint16_t len)
+int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
+                    uint32_t addr, uint8_t *buf, uint16_t len)
 {
+    (void)instance;
     const uint8_t *memory =
         device_name == RES_DEV_FLASH ? flash_memory : eeprom_memory;
     if (len == 4u) {
@@ -57,25 +58,30 @@ int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
     return 0;
 }
 
-int nd_storage_write(uint8_t device_name, uint32_t addr, const uint8_t *buf,
-                     uint16_t len)
+int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr, const uint8_t *buf, uint16_t len)
 {
+    (void)instance;
     uint8_t *memory =
         device_name == RES_DEV_FLASH ? flash_memory : eeprom_memory;
     memcpy(memory + addr, buf, len);
     return 0;
 }
 
-int nd_storage_erase(uint8_t device_name, uint32_t addr)
+int nd_storage_erase(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr)
 {
+    (void)instance;
     uint8_t *memory =
         device_name == RES_DEV_FLASH ? flash_memory : eeprom_memory;
     memset(memory + addr, 0xFF, 4096u);
     return 0;
 }
 
-uint32_t nd_storage_size(uint8_t device_name)
+uint32_t nd_storage_size(stategrid_context_t *instance,
+                         uint8_t device_name)
 {
+    (void)instance;
     return device_name == RES_DEV_FLASH ? FLASH_BYTES : EEPROM_BYTES;
 }
 

@@ -68,9 +68,10 @@ nd_eeprom_t *board_eeprom(void)
     return sim_eeprom;
 }
 
-int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
-                    uint16_t len)
+int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
+                    uint32_t addr, uint8_t *buf, uint16_t len)
 {
+    (void)instance;
     if (device_name == RES_DEV_EEPROM) {
         return nd_store_read(file_store_port(&eeprom_store), addr, buf, len);
     }
@@ -80,9 +81,10 @@ int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
     return -1;
 }
 
-int nd_storage_write(uint8_t device_name, uint32_t addr, const uint8_t *buf,
-                     uint16_t len)
+int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr, const uint8_t *buf, uint16_t len)
 {
+    (void)instance;
     if (device_name == RES_DEV_EEPROM) {
         return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
     }
@@ -92,16 +94,20 @@ int nd_storage_write(uint8_t device_name, uint32_t addr, const uint8_t *buf,
     return -1;
 }
 
-int nd_storage_erase(uint8_t device_name, uint32_t addr)
+int nd_storage_erase(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr)
 {
     /* The old sim control stub ignored erase; the image must stay untouched. */
+    (void)instance;
     (void)device_name;
     (void)addr;
     return 0;
 }
 
-uint32_t nd_storage_size(uint8_t device_name)
+uint32_t nd_storage_size(stategrid_context_t *instance,
+                         uint8_t device_name)
 {
+    (void)instance;
     if (device_name == RES_DEV_EEPROM) {
         return BOARD_EEPROM_SIZE;
     }

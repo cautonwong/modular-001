@@ -50,8 +50,8 @@ static struct nd_energy_ledger ledger;
 static int legacy_read(void *ctx, uint32_t offset, uint8_t *buffer,
                        size_t length)
 {
-    return nd_storage_read((uint8_t)(uintptr_t)ctx, offset, buffer,
-                           (uint16_t)length);
+    return nd_storage_read(ledger.instance, (uint8_t)(uintptr_t)ctx, offset,
+                           buffer, (uint16_t)length);
 }
 
 /* The parameter manager serves each EC2 item by its composite resource index,

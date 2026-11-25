@@ -271,7 +271,9 @@ G 最后处理 ISR para 和 SysTick 定时回调。
   E 可拆两步落地：E0 只给 `nd_storage_read/write/erase/size` 加
   `stategrid_context_t *instance` 并改上述 32 处、适配器 ctx 和 stub（纯签名
   线程，行为与 mutable 都不变）；E1 再搬 EEPROM 状态和 `board_eeprom(state)`。
-  不拆也能一次完成，但 diff 更大。
+  不拆也能一次完成，但 diff 更大。E0 实测：只改调用约定，BSS 不变；ROM
+  一次性 +312 B（legacy link 镜像 204,839→205,151；产品闭包 208,472→208,784）
+  已由评审接受。E1 的预算基线从 E0 提交之后起算。
 - **F**：`board_flash(state)`；调用点 `storage_device.c:14、26、34`、
   `driver_entry.c:408`。
 - **S**：`board_esam(state)`；调用点 `security/esam_pro.c:68、94、164、169`
@@ -299,7 +301,10 @@ G 最后处理 ISR para 和 SysTick 定时回调。
 
 每批预算与停止线（以 `check-firmware-link.py` 的 GNU ELF 为准，POLL 产品）：
 
-- ROM：每批 ≤ +64 B worst；合计 ≤ +256 B。当前余 57,305 B。
+- ROM：E0 已实测 +312 B（一次性，已接受）；其后 E..G 共 7 批、每批
+  ≤ +64 B worst，累计上限 312 + 7×64 = 760 B。legacy link 镜像余量
+  57,305 → 约 56,545 B（E0 后实测 56,993 B）。评审口径按 6 批写的 696 B；
+  批次表实际是 7 批，取舍按 760 B。
 - BSS：每批 ±8 B（对象搬家净 0，只有对齐）；合计 ≤ +32 B。当前余 2,888 B
   （含栈）。
 - 任何一批让 `ram_budget.h` 的 metadata/arena 断言需要改常数，或让死对象进

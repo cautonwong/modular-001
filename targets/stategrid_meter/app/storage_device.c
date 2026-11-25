@@ -4,9 +4,10 @@
 #include "targets/stategrid_meter/board/board_eeprom.h"
 #include "targets/stategrid_meter/board/board_flash.h"
 
-int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
-                    uint16_t len)
+int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
+                    uint32_t addr, uint8_t *buf, uint16_t len)
 {
+    (void)instance;
     if (device_name == RES_DEV_EEPROM) {
         return nd_eeprom_read(board_eeprom(), addr, buf, len);
     }
@@ -16,9 +17,10 @@ int nd_storage_read(uint8_t device_name, uint32_t addr, uint8_t *buf,
     return -1;
 }
 
-int nd_storage_write(uint8_t device_name, uint32_t addr, const uint8_t *buf,
-                     uint16_t len)
+int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr, const uint8_t *buf, uint16_t len)
 {
+    (void)instance;
     if (device_name == RES_DEV_EEPROM) {
         return nd_eeprom_write(board_eeprom(), addr, buf, len);
     }
@@ -28,8 +30,10 @@ int nd_storage_write(uint8_t device_name, uint32_t addr, const uint8_t *buf,
     return -1;
 }
 
-int nd_storage_erase(uint8_t device_name, uint32_t addr)
+int nd_storage_erase(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr)
 {
+    (void)instance;
     if (device_name == RES_DEV_FLASH) {
         return nd_mx25l3206e_erase(board_flash(), addr,
                                    ND_MX25L3206E_SECTOR_SIZE);
@@ -37,8 +41,10 @@ int nd_storage_erase(uint8_t device_name, uint32_t addr)
     return 0;
 }
 
-uint32_t nd_storage_size(uint8_t device_name)
+uint32_t nd_storage_size(stategrid_context_t *instance,
+                         uint8_t device_name)
 {
+    (void)instance;
     if (device_name == RES_DEV_EEPROM) {
         return BOARD_EEPROM_SIZE;
     }
