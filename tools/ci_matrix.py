@@ -317,6 +317,8 @@ def main() -> int:
         ("check:board-modes", [str(root / "tools/check-board-modes.sh")]),
         ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py"),
                           "--self-check"]),
+        ("check:domain-definitions", [sys.executable, str(root / "tools/check_domain_definitions.py"),
+                                      "--self-check"]),
         ("check:public-structs", [sys.executable, str(root / "tools/check_public_structs.py"),
                                  "--self-check"]),
         ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
