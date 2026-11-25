@@ -19,6 +19,7 @@
 #include "infra/drivers/storage/block/block_ops.h"
 #include "infra/memory/arena.h"
 #include "infra/storage/pulse_snapshot.h"
+#include "targets/stategrid_meter/board/board_state.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
 
 struct mbase_control_block_t;
@@ -78,6 +79,7 @@ typedef struct stategrid_context_t
     nd_dl698_parameter_port_t parameter;
     struct nd_fr698_report_state fr698_report;
     struct connect_request_t cfg_connect;
+    stategrid_board_state_t *board;
 } stategrid_context_t;
 
 static inline const nd_platform_port_t *stategrid_platform_port(

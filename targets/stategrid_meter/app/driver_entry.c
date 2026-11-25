@@ -401,7 +401,7 @@ void dev_init(stategrid_context_t * instance, uint8_t power_mode)
 	
     IOStateCheckInit();
     
-    (void)board_eeprom();
+    (void)board_eeprom(instance->board);
 
     nd_board_key_input_enable();
 

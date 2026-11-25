@@ -48,8 +48,9 @@ static void sim_eeprom_bus_delay(void *ctx, uint32_t us)
 static nd_eeprom_storage_t sim_eeprom_storage;
 static nd_eeprom_t *sim_eeprom;
 
-nd_eeprom_t *board_eeprom(void)
+nd_eeprom_t *board_eeprom(stategrid_board_state_t *state)
 {
+    (void)state;
     if (sim_eeprom == NULL) {
         static const nd_eeprom_config_t config = {
             .bus = {

@@ -269,6 +269,23 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
 
 __no_init uint8_t nd_memory[STG_RAM_ARENA_SIZE]; //26
 
+static stategrid_board_state_t stategrid_board;
+
+void stategrid_board_init(stategrid_board_state_t *state)
+{
+    if (state == NULL) {
+        return;
+    }
+    state->eeprom = NULL;
+    state->DEVICE_ERR = 0;
+    state->error_streak = 0;
+}
+
+stategrid_board_state_t *stategrid_board_root(void)
+{
+    return &stategrid_board;
+}
+
 static void trace_event(uint8_t to, uint8_t ctrl)
 {
 #ifdef ND_FIRMWARE_SIM
@@ -744,7 +761,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         {
             return -1;
         }
-        nd_eeprom_block_init(&ctx->energy_block, board_eeprom(),
+        nd_eeprom_block_init(&ctx->energy_block, board_eeprom(ctx->board),
                              BOARD_EEPROM_SIZE);
         energy_config.block = nd_eeprom_block_port(&ctx->energy_block);
         energy_config.offset = STG_ENERGY_SNAPSHOT_OFFSET;
@@ -853,6 +870,7 @@ int main(int argc, char** argv)
     
     ndv_timer_init();
     
+    stategrid_board_init(&stategrid_board);
     instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)&nd_memory, STG_RAM_ARENA_SIZE, STG_RAM_METADATA_SIZE, resource_block_name);
     if (instance == NULL)
     {

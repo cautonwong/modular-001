@@ -275,6 +275,21 @@ target_include_directories(test_idis_board_flash_state PRIVATE
 target_compile_options(test_idis_board_flash_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
+target_sources(test_stategrid_storage_state PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/storage_device.c
+    ${BLADE_ROOT}/targets/stategrid_meter/board/board_eeprom.c
+    ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
+)
+target_include_directories(test_stategrid_storage_state PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
+    ${BLADE_ROOT}/targets/stategrid_meter/board
+)
+target_compile_options(test_stategrid_storage_state PRIVATE
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
+)
 target_sources(test_idis_board_esam_state PRIVATE
     ${BLADE_ROOT}/targets/idis_ip_meter/board/board_esam.c
 )

@@ -116,12 +116,9 @@ targets/stategrid_meter/app/stategrid_meter_entry.c	link_plc	1
 targets/stategrid_meter/app/stategrid_meter_entry.c	mbase_cb_do_not_operation	1
 targets/stategrid_meter/app/stategrid_meter_entry.c	nd_memory	1
 targets/stategrid_meter/app/stategrid_meter_entry.c	rx645_view	1
+targets/stategrid_meter/app/stategrid_meter_entry.c	stategrid_board	1
 targets/stategrid_meter/app/tariff_lookup.c	last_period	1
 targets/stategrid_meter/app/tariff_lookup.c	tariff_table	1
-targets/stategrid_meter/board/board_eeprom.c	DEVICE_ERR	1
-targets/stategrid_meter/board/board_eeprom.c	eeprom	1
-targets/stategrid_meter/board/board_eeprom.c	eeprom_storage	1
-targets/stategrid_meter/board/board_eeprom.c	error_streak	1
 targets/stategrid_meter/board/board_esam.c	esam	1
 targets/stategrid_meter/board/board_esam.c	esam_storage	1
 targets/stategrid_meter/board/board_flash.c	flash	1

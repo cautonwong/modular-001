@@ -179,7 +179,11 @@ void gpio_configuration_AC(void) {}
 void fnINTTC3_Init(uint8_t cmd) { (void)cmd; }
 uint8_t Magnetic_hold_relay_Init(void) { return 0; }
 
-uint8_t DEVICE_ERR = 0;
+uint8_t nd_board_device_error(const stategrid_board_state_t *state)
+{
+    (void)state;
+    return 0;
+}
 
 uint8_t ANA_GetStatus(uint32_t status_mask) { (void)status_mask; return 0; }
 void CLK_AHBPeriphralCmd(uint32_t peripheral, uint32_t state)

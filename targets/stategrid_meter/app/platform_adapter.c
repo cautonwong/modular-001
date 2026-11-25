@@ -31,8 +31,11 @@ static bool platform_device_error(void *ctx)
 {
     stategrid_context_t *instance = ctx;
 
-    return (DEVICE_ERR & (1u << 1)) != 0
-        || (instance != NULL && instance->storage_fault != 0);
+    if (instance == NULL) {
+        return false;
+    }
+    return nd_board_device_error(instance->board) != 0
+        || instance->storage_fault != 0;
 }
 
 static void platform_device_error_reported(void *ctx)

@@ -399,6 +399,7 @@ stategrid_context_t *stategrid_context_create(uint8_t device_name, uint32_t firs
 
     instance = __nd_malloc(first_addr,&used,sizeof(stategrid_context_t), size);
     res_conditions_true(instance == NULL, NULL);
+    instance->board = stategrid_board_root();
     //初始化链表头
     init_list_head(&instance->dev_list);
     init_list_head(&instance->map_list);
