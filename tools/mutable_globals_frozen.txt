@@ -119,8 +119,6 @@ targets/stategrid_meter/app/stategrid_meter_entry.c	rx645_view	1
 targets/stategrid_meter/app/stategrid_meter_entry.c	stategrid_board	1
 targets/stategrid_meter/app/tariff_lookup.c	last_period	1
 targets/stategrid_meter/app/tariff_lookup.c	tariff_table	1
-targets/stategrid_meter/board/board_esam.c	esam	1
-targets/stategrid_meter/board/board_esam.c	esam_storage	1
 targets/stategrid_meter/board/board_rn8209.c	dev	1
 targets/stategrid_meter/board/board_rn8209.c	storage	1
 targets/stategrid_meter/board/board_rn8209.c	uart_ready	1

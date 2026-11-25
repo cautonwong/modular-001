@@ -119,8 +119,6 @@ targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory 270
 targets/stategrid_meter/app/stategrid_meter_entry.c stategrid_board 272
 targets/stategrid_meter/app/tariff_lookup.c tariff_table 7
 targets/stategrid_meter/app/tariff_lookup.c last_period 8
-targets/stategrid_meter/board/board_esam.c esam_storage 57
-targets/stategrid_meter/board/board_esam.c esam 58
 targets/stategrid_meter/board/board_rn8209.c uart_ready 23
 targets/stategrid_meter/board/board_rn8209.c storage 120
 targets/stategrid_meter/board/board_rn8209.c dev 121

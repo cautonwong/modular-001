@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "infra/drivers/storage/eeprom/eeprom.h"
+#include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
 
 typedef struct stategrid_board_state {
@@ -13,9 +14,12 @@ typedef struct stategrid_board_state {
     uint8_t error_streak;
     nd_mx25l3206e_storage_t flash_storage;
     nd_mx25l3206e_t *flash;
+    nd_esam_storage_t esam_storage;
+    nd_esam_t *esam;
 } stategrid_board_state_t;
 
 void stategrid_board_init(stategrid_board_state_t *state);
 stategrid_board_state_t *stategrid_board_root(void);
+stategrid_board_state_t *stategrid_context_board(void *instance);
 
 #endif

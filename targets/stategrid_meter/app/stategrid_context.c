@@ -29,3 +29,10 @@ void stategrid_context_set_mbase(stategrid_context_t *ctx,
 {
     ctx->mbase = mbase;
 }
+
+stategrid_board_state_t *stategrid_context_board(void *instance)
+{
+    stategrid_context_t *ctx = instance;
+
+    return ctx != NULL ? ctx->board : NULL;
+}

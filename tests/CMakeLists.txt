@@ -292,6 +292,19 @@ target_include_directories(test_stategrid_storage_state PRIVATE
 target_compile_options(test_stategrid_storage_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
+target_sources(test_stategrid_esam_state PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/board/board_esam.c
+)
+target_include_directories(test_stategrid_esam_state PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
+    ${BLADE_ROOT}/targets/stategrid_meter/board
+)
+target_compile_options(test_stategrid_esam_state PRIVATE
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
+)
 target_sources(test_idis_board_esam_state PRIVATE
     ${BLADE_ROOT}/targets/idis_ip_meter/board/board_esam.c
 )

@@ -276,8 +276,13 @@ G 最后处理 ISR para 和 SysTick 定时回调。
   已由评审接受。E1 的预算基线从 E0 提交之后起算。
 - **F**：`board_flash(state)`；调用点 `storage_device.c:14、26、34`、
   `driver_entry.c:408`。
-- **S**：`board_esam(state)`；调用点 `security/esam_pro.c:68、94、164、169`
-  （`esam_pro_handle` 有 `instance`）；sim `sim_stubs.c:193`。
+- **S**：`board_esam(state)`。`esam_pro_handle` 的原分发把 `esam_hal` 写死
+  传 0，本批改为传 `stategrid_context_board(instance)`，handler 从 esam_hal
+  取回 board 状态后再调 `board_esam`；调用点 `security/esam_pro.c:76、102、
+  172、177`；sim `sim_stubs.c:197`。`stategrid_context_board(void *)` 的声明
+  放在 `board_state.h`、实现放 `stategrid_context.c`：esam_pro.c 直接 include
+  `stategrid_context.h` 会拉进 `fr_698.h` 的 `enum sec`，与其本地同名 enum
+  在 GNU link 下冲突。这不是层间倒置——访问器只做 void* → board 指针转换。
 - **SPI**：`nd_board_spi_flush/select/transfer(state, ...)`；
   `nd_board_spi_dma_hw_start/stop/wait_idle(state, ...)`（transport_soc 的
   `spi_dma` 进 state）；调用点 `board_flash.c` 的 bus 回调、`board_esam.c`
@@ -302,11 +307,11 @@ G 最后处理 ISR para 和 SysTick 定时回调。
 每批预算与停止线（以 `check-firmware-link.py` 的 GNU ELF 为准，POLL 产品）：
 
 - ROM：E0 实测 +312 B，E1 实测 +172 B（产品闭包 +176 B），F（FLASH 状态）
-  实测 +32 B（产品闭包 +32 B）；此前的超出均由评审接受、不再压缩。其后
-  S/SPI/T/RN/G 共 5 批、每批 ≤ +64 B worst，累计上限
-  312 + 176 + 32 + 5×64 = 840 B。legacy link 镜像余量 57,305 → 56,789 B
-  （F 后实测；再留 320 B worst → 56,469 B）。后续批次的预算基线从 F 提交
-  之后起算。
+  实测 +32 B（产品闭包 +32 B），S（ESAM 状态）实测 +108 B（产品闭包 +104 B）；
+  超出单批上限的批次均由评审接受、不再压缩。其后 SPI/T/RN/G 共 4 批、每批
+  ≤ +64 B worst，累计上限 312 + 176 + 32 + 108 + 4×64 = 884 B。legacy link
+  镜像余量 57,305 → 56,681 B（S 后实测；再留 256 B worst → 56,425 B）。预算
+  基线从 S 提交之后起算。
 - BSS：每批 ±8 B（对象搬家净 0，只有对齐）；合计 ≤ +32 B。当前余 2,888 B
   （含栈）。
 - 任何一批让 `ram_budget.h` 的 metadata/arena 断言需要改常数，或让死对象进
