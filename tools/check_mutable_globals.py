@@ -21,9 +21,10 @@ return, are not variables and are skipped.
 Owned sources are domain, application, components, targets and infra.
 infra/third_party, infra/soc/**/vendor and infra/security/crypto are vendor trees,
 tests are not shipped, and build/backupfiles directories are generated, so
-the scan skips them. Declarations produced by macros and overlapping #if
-branches are not parsed. Macro expansion needs per-file preprocessor flags,
-so a macro-generated global stays a blind spot.
+the scan skips them. Declarations produced by macros are expanded from the
+`#define` bodies in the scanned tree before parsing: object-like and
+function-like macros, including token pasting and multi-line bodies, count at
+the invocation line. Overlapping #if branches are still not parsed.
 """
 from __future__ import annotations
 
@@ -43,6 +44,9 @@ SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__", "tests"}
 VENDOR = {("infra", "third_party"), ("infra", "security", "crypto")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
+DEFINE = re.compile(
+    r"^\s*#\s*define\s+(?P<name>[A-Za-z_]\w*)"
+    r"(?:\((?P<args>[^)]*)\))?\s+(?P<body>.*)$")
 IDENT = re.compile(r"[A-Za-z_]\w*")
 FUNCTION_POINTER = re.compile(r"\(\s*\*(?P<const>const\s+)?(?P<name>[A-Za-z_]\w*)")
 ATTRIBUTE = re.compile(r"__attribute__|__declspec")
@@ -106,11 +110,109 @@ SELF_CHECK = (
     ("int helper(void) { return 0; }", []),
     ("void run(void) {\n    int local;\n}", []),
     ("void run(void) {\nint unindented;\n}", []),
+    # macros expanding to file-scope declarations
+    ("#define HOLD static int counter\nHOLD;", [("counter", 2)]),
+    ("#define DECL(name) static uint8_t name[4]\nDECL(buffer);",
+     [("buffer", 2)]),
+    ("#define DECL(name) static int *name\nDECL(cursor);", [("cursor", 2)]),
+    ("#define PIN static int *const\nPIN fixed;", []),
+    ("#define PASTE(a, b) static int a##b\nPASTE(shared, _count);",
+     [("shared_count", 2)]),
+    ("#define HOLD \\\n    static int counter\nHOLD;", [("counter", 3)]),
 )
 
 
 def strip_comments(text: str) -> str:
     return COMMENTS.sub(lambda match: "\n" * match.group(0).count("\n"), text)
+
+
+def join_continuations(text: str) -> str:
+    return re.sub(r"\\\n", " ", text)
+
+
+def collect_macros(text: str) -> dict[str, tuple[list[str] | None, str]]:
+    macros: dict[str, tuple[list[str] | None, str]] = {}
+    for line in join_continuations(strip_comments(text)).splitlines():
+        match = DEFINE.match(line)
+        if match is None:
+            continue
+        name, arglist, body = match.group("name"), match.group("args"), match.group("body")
+        params = None
+        if arglist is not None:
+            params = [param.strip() for param in arglist.split(",") if param.strip()]
+        macros[name] = (params, body.strip())
+    return macros
+
+
+def matching_paren(text: str, start: int) -> int | None:
+    depth = 0
+    for position in range(start, len(text)):
+        if text[position] == "(":
+            depth += 1
+        elif text[position] == ")":
+            depth -= 1
+            if depth == 0:
+                return position
+    return None
+
+
+def split_args(text: str) -> list[str]:
+    parts: list[str] = []
+    depth = 0
+    current: list[str] = []
+    for char in text:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        if char == "," and depth == 0:
+            parts.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+    if current or parts:
+        parts.append("".join(current).strip())
+    return parts
+
+
+def expand(text: str, macros: dict[str, tuple[list[str] | None, str]],
+           active: frozenset[str] = frozenset(), depth: int = 0) -> str:
+    if depth > 8:
+        return text
+    for _ in range(64):
+        for match in IDENT.finditer(text):
+            name = match.group(0)
+            if name not in macros or name in active:
+                continue
+            params, body = macros[name]
+            if body.startswith("#") and not body.startswith("##"):
+                continue
+            if params is None:
+                replacement = expand(body, macros, active | {name}, depth + 1)
+                text = text[:match.start()] + replacement + text[match.end():]
+                break
+            position = match.end()
+            while position < len(text) and text[position].isspace():
+                position += 1
+            if position >= len(text) or text[position] != "(":
+                continue
+            end = matching_paren(text, position)
+            if end is None:
+                continue
+            args = [expand(arg, macros, active | {name}, depth + 1)
+                    for arg in split_args(text[position + 1:end])]
+            if len(args) != len(params):
+                continue
+            replacement = body
+            for param, arg in zip(params, args):
+                replacement = re.sub(rf"\b{re.escape(param)}\b", arg, replacement)
+            replacement = re.sub(r"\s*##\s*", "", replacement)
+            replacement = expand(replacement, macros, active | {name}, depth + 1)
+            text = text[:match.start()] + replacement + text[end + 1:]
+            break
+        else:
+            return text
+    return text
 
 
 def statement(text: str, start: int) -> str | None:
@@ -311,8 +413,28 @@ def depth_zero_lines(text: str) -> list[int]:
     return offsets
 
 
-def mutable(text: str) -> list[tuple[str, str, int]]:
-    text = strip_attributes(strip_comments(text))
+def mask_defines(text: str) -> str:
+    """Blank macro definitions, keeping line numbers, so a body line is not
+    mistaken for a declaration where it is written."""
+    out: list[str] = []
+    in_define = False
+    for line in text.splitlines(keepends=True):
+        stripped = line.rstrip("\n")
+        if in_define or re.match(r"\s*#\s*define\b", line):
+            out.append("\n" if line.endswith("\n") else "")
+            in_define = stripped.endswith("\\")
+            continue
+        out.append(line)
+    return "".join(out)
+
+
+def mutable(text: str,
+            macros: dict[str, tuple[list[str] | None, str]] | None = None
+            ) -> list[tuple[str, str, int]]:
+    text = strip_comments(text)
+    if macros is None:
+        macros = collect_macros(text)
+    text = strip_attributes(mask_defines(text))
     found: list[tuple[str, str, int]] = []
     for match in STATIC.finditer(text):
         stmt = statement(text, match.start())
@@ -322,6 +444,23 @@ def mutable(text: str) -> list[tuple[str, str, int]]:
     for offset in depth_zero_lines(text):
         if not text[offset].isalpha() and text[offset] != "_":
             continue
+        first = IDENT.match(text, offset)
+        if first is not None and first.group(0) in macros:
+            stmt = statement(text, offset)
+            if stmt is None:
+                newline = text.find("\n", offset)
+                invocation = text[offset:newline if newline >= 0 else len(text)]
+            else:
+                invocation = stmt
+            expanded = expand(invocation, macros)
+            if expanded.strip() != invocation.strip():
+                line = text.count("\n", 0, offset) + 1
+                for segment in expanded.split(";"):
+                    if segment.strip():
+                        found.extend(
+                            (kind, name, line)
+                            for kind, name in declared(segment))
+                continue
         stmt = statement(text, offset)
         if stmt is None or re.match(r"\s*(static|extern|typedef)\b", stmt):
             continue
@@ -330,8 +469,8 @@ def mutable(text: str) -> list[tuple[str, str, int]]:
     return found
 
 
-def names(root: Path = ROOT) -> dict[str, set[tuple[str, int]]]:
-    found: dict[str, set[tuple[str, int]]] = {}
+def scanned(root: Path) -> list[tuple[str, Path]]:
+    files: list[tuple[str, Path]] = []
     for base in BASES:
         if not (root / base).is_dir():
             continue
@@ -345,10 +484,25 @@ def names(root: Path = ROOT) -> dict[str, set[tuple[str, int]]]:
                 continue
             if rel.parts[:2] == ("infra", "soc") and "vendor" in rel.parts:
                 continue
-            entries = {(name, line) for _, name, line in mutable(
-                path.read_text(encoding="utf-8", errors="replace"))}
-            if entries:
-                found[rel.as_posix()] = entries
+            files.append((rel.as_posix(), path))
+    return files
+
+
+def names(root: Path = ROOT) -> dict[str, set[tuple[str, int]]]:
+    files = scanned(root)
+    macros: dict[str, tuple[list[str] | None, str]] = {}
+    for _rel, path in files:
+        for name, macro in collect_macros(
+                path.read_text(encoding="utf-8", errors="replace")).items():
+            macros.setdefault(name, macro)
+    found: dict[str, set[tuple[str, int]]] = {}
+    for rel, path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        merged = dict(macros)
+        merged.update(collect_macros(text))
+        entries = {(name, line) for _, name, line in mutable(text, merged)}
+        if entries:
+            found[rel] = entries
     return found
 
 
@@ -492,10 +646,13 @@ def tree_check() -> bool:
             "static const int limit = 3;\n"
             "extern int shared;\n"
             "int helper(void);\n"
-            "static inline int read(void) { return 0; }\n",
+            "static inline int read(void) { return 0; }\n"
+            "#define SHARED_STATE static int shared_state\n",
             encoding="utf-8")
         (root / "domain" / "state.c").write_text(
-            "static int local_state;\n", encoding="utf-8")
+            "#define LOCAL_STATE static int local_state\n"
+            "LOCAL_STATE;\n"
+            "SHARED_STATE;\n", encoding="utf-8")
         (root / "tests").mkdir()
         (root / "tests" / "test_state.c").write_text(
             "static int test_state;\n", encoding="utf-8")
@@ -504,7 +661,7 @@ def tree_check() -> bool:
             "static int vendor_state;\n", encoding="utf-8")
         expected = {
             "domain/state.h": {("counter", 1), ("buffer", 2), ("cursor", 3)},
-            "domain/state.c": {("local_state", 1)},
+            "domain/state.c": {("local_state", 2), ("shared_state", 3)},
         }
         got = names(root)
         if got != expected:
