@@ -1,5 +1,5 @@
-#ifndef ND_DOMAIN_MBUS_CLIENT_H
-#define ND_DOMAIN_MBUS_CLIENT_H
+#ifndef ND_SERVICES_MBUS_CLIENT_H
+#define ND_SERVICES_MBUS_CLIENT_H
 
 #include <stddef.h>
 #include <stdint.h>

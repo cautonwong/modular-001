@@ -75,12 +75,6 @@ domain/load_control/load_control.h nd_load_feedback_inputs_t
 domain/load_control/load_control.h nd_load_feedback_t
 domain/load_control/load_control.h nd_load_inputs_t
 domain/load_control/relay_status.h nd_relay_status_port_t
-domain/mbus/mbus_client.h nd_mbus_client_t
-domain/mbus/mbus_client.h nd_mbus_identity_t
-domain/mbus/mbus_client.h nd_mbus_port_t
-domain/mbus/mbus_client.h nd_mbus_readout_t
-domain/mbus/mbus_client.h nd_mbus_state_t
-domain/mbus/mbus_client.h nd_mbus_value_t
 domain/metering/demand.h nd_demand_config_t
 domain/metering/demand.h nd_demand_snapshot_t
 domain/metering/demand_history.h nd_demand_history_t

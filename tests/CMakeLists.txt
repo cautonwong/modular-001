@@ -30,7 +30,6 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
     "${BLADE_ROOT}/domain/metering/*.c"
     "${BLADE_ROOT}/domain/tariff/*.c"
     "${BLADE_ROOT}/domain/load_control/*.c"
-    "${BLADE_ROOT}/domain/mbus/*.c"
     "${BLADE_ROOT}/domain/events/*.c"
     "${BLADE_ROOT}/domain/freeze/*.c"
     "${BLADE_ROOT}/domain/security/*.c"
@@ -45,6 +44,7 @@ add_library(blade_components STATIC
     ${BLADE_ROOT}/components/services/security/esam_result.c
     ${BLADE_ROOT}/components/services/time_format/time_format.c
     ${BLADE_ROOT}/components/services/push/push.c
+    ${BLADE_ROOT}/components/services/mbus/mbus_client.c
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_components PUBLIC blade_domain)
