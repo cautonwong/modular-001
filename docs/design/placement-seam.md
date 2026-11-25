@@ -1,0 +1,156 @@
+# 放置与语义端口设计（D0）
+
+日期：2026-11-25。基线：`f0f0ae08`。本文只写设计；W2 起按本文执行，评审通过前不动固件。
+
+## 1. 问题与前提
+
+剩余审计项（C2.2、C2.4-C2.9、C6.1 剩余、C6.2、C6.3）不是文件放错，而是组件图
+没有表达四类关注点的所有权：wire（协议编码/对象号）、UI（页面/按键/LED）、
+storage（块/扇区/布局）、customer（客户定制常量）。文件按“当前消费者”被放
+在 domain，后续每出现一个消费者就再搬一次；每次搬迁都要改 PATH_FINDINGS、
+基线条目、product.yaml、IAR 源表和测试，这正是补丁模式。
+
+证据（已完成的单元）：
+
+| 单元 | 提交 | 搬迁内容 | 每次都要动的东西 | 基线变化 |
+| --- | --- | --- | --- | --- |
+| P1a | `0d05d65d` | display/backlight 出 domain | PATH_FINDINGS C3.1、purity/public-structs 基线、manifest、.ewp、tests | purity 66→56，structs 117→114 |
+| P1b | `9e96b789` | 按键/LED 出 domain | PATH_FINDINGS C3.2、基线条目、context 状态、tests | purity 56→49 |
+| P1c（非搬迁参照） | `7a2be6fc` | 两通道校验重复，改成 domain validator + 映射 | 两 mapper、宏、checker | 无 purity 变化（说明“不搬文件也要改多处的校验重复”） |
+| P2a1 | `f0f0ae08` | report/retry 出 domain | C2.1/C2.3 路径规则删除、public-structs/definitions、manifest、.ewp | purity 49→26，definitions 203→193 |
+
+共同点：每轮都靠“删一条 per-finding path 规则 + 缩一次基线”收尾，而路径规则
+本身只是把当前文件标成“待搬走”。要停止补丁，需要先固定所有权与接口，再让
+wave 按所有权执行；守卫只检查所有权不变式，不再为单个 finding 加规则。
+
+## 2. 所有权表
+
+层级规则以 `tools/check_components.py` 的 `FORBIDDEN` 为准（见第 3 节）。
+“端口”一律消费者定义、`void *ctx` 不透明、组合根绑定一次。
+
+| 项 | 当前文件 | 目标层/组件 | 接口或端口 | wave |
+| --- | --- | --- | --- | --- |
+| C2.2 权限策略 | `domain/security/security_mode.{c,h}` | 语义判定留 `domain/security`；OI/OAD/word 表进 `application/adapters/dl698` | domain 新 `security_policy`：按操作类（GET/SET/ACTION）× 安全等级判定；dl698 把 OI/OAD 映射成操作类 | W2 |
+| C2.2 请求分类 | `domain/security/security_request.{c,h}` | 语义请求结构与判定留 `domain/security`（去掉 oad 与 wire choice）；OI/OAD/wire choice 映射进 `application/adapters/dl698` | domain `nd_security_request_t`：security/verification choice 的语义值、auth timeout、plain_read_allowed、report/get 判定；dl698 把 OI/OAD 和 wire choice 映射进该结构 | W2 |
+| C2.2 ESAM 结果 | `domain/security/esam_result.{c,h}` | `components/services/security`（*） | `nd_esam_result_class_t` 语义分类；adapter 消费 | W2 |
+| C2.4 时间编码 | `domain/common/time_format.{c,h}` | `application/adapters/dl698` | 无（wire 编码；product 可直接 include application） | W3 |
+| C2.5 push 设置 | `domain/push/push.{c,h}` | `components/services/push` | 设置/目标结构；IDIS cosem 与 stategrid adapter 都消费 | W3 |
+| C2.6 记录捕获/事件 OAD | `domain/events/record_capture.{c,h}`、`power_event.{c,h}`、`program_list.{c,h}`、`event_catalog.{c,h}` | 事件 identity/kind/去抖留 `domain/events`；OAD 映射、可见性规则、`0xAA` 后缀进 `application/adapters/dl698` | domain 保留 kind/identity；dl698 提供 `record_capture_view`、`event_oad_view`（含 power-off 后缀判定） | W3 |
+| C2.7 冻结容量 | `domain/freeze/storage.{c,h}` | 端口留 `domain/freeze`（按字节/记录数表达容量）；实现进 `infra/storage/freeze_layout` | domain 定义 `nd_freeze_capacity_port_t { void *ctx; uint32_t (*units)(void *ctx, uint8_t on_flash, uint32_t record_bytes, uint32_t records); }`，组合根绑定；扇区几何（擦除块、扇区首尾、flash/EEPROM 差异）由 infra 实现持有 | W3 |
+| C2.8 M-Bus | `domain/mbus/mbus_client.{c,h}` | `components/services/mbus` | 地址分配与身份归 adapter/服务；IDIS cosem 消费 | W3 |
+| C2.9 bus 主题 | `components/core/bus/nd_bus.{c,h}` | 保留协议中立事件；帧主题由 adapter 注册 | `nd_bus_register_topic()` 返回 topic id，组合根注册 | W4 |
+| C6.1 客户常量（剩余） | `domain/events/power_event.*` 的 `0xAA` 后缀；`domain/common/status.h` 的 `0xAA`/`0x55` 客户事件码 | 后缀规则进 `application/adapters/dl698`；客户码不放 domain 枚举，由 target adapter 把 wire 值映射成 domain 语义事件 | dl698 `event_oad_view` 判后缀；target `customer_event_map(state->wire_code)` → `nd_event_kind_t`，domain 只见语义值 | W3（后缀）/W5（客户码） |
+| C6.2 清单可达性 | IDIS 清单含无 caller 的 domain 组件 | 按 product 闭包删选未用组件；comm_plc 保留 dl698 | 无（清单 + 新守卫） | W2 起逐 wave |
+| C6.3 meter_base_view | `application/adapters/dl698/meter_base_view.h` | 头移到 `targets/stategrid_meter/persistence` | `application/ports/meter_base_view.h`：消费者定义取值端口，target 实现，组合根绑定 | W5 |
+
+（*）`esam_result` 若放 `infra/security` 会违反第 3 节：application 禁止 include
+infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/security`
+（application 允许 include services）。若要回到 `infra/security`，须先单独评审
+修改 FORBIDDEN，不能在搬迁里顺手放宽。
+
+## 3. 层级规则（check:components 的 FORBIDDEN）
+
+| 层 | 禁止 include |
+| --- | --- |
+| core | domain, application, protocol, services, infra, platform, legacy, product |
+| domain | application, protocol, services, infra, platform, legacy, product |
+| application | protocol, infra, platform, legacy, product |
+| protocol | application, infra, platform, legacy, product |
+| services | protocol, application, infra, platform, legacy, product |
+| infra | product |
+| platform | product |
+| product | 无 |
+
+推论（写进文档避免再猜）：
+- wire 协议编码只能进 application/adapters（application 不能 include protocol，
+  protocol 也不能被 application 看见）；domain 只能放协议中立语义。
+- application 不得 include infra，所以“驱动结果类型”若要被 application 使用，
+  必须放 components/services 或 domain，不能放 infra。
+- domain 不得 include services，所以 services 模块只能被 application/product 消费。
+- product 全开，target 可以直接 include application/adapters 与 infra/storage。
+
+## 4. 语义端口
+
+- 安全权限按“操作类 × 安全等级”判定（GET/SET/ACTION × plain/cipher/…），不按
+  OI/OAD；OI/OAD 到操作类的映射表是 dl698 的 wire 细节。
+- 报表决策按语义事件类（起报/止报/2015 类）而不是 OAD；OAD 选择留给 adapter。
+- 冻结容量由 domain/freeze 以端口表达（字节/记录数，`void *ctx` 不透明），
+  `infra/storage/freeze_layout` 实现并持有扇区几何（擦除块、扇区首尾、
+  flash/EEPROM 差异）；组合根注入，domain 只做时间与回补状态机。
+- 安全请求语义（security/verification choice 的语义值、auth timeout、
+  plain_read_allowed、report/get 判定）留 `domain/security`；`domain/security/
+  security_request` 去掉 oad 与 wire choice 字段，dl698 负责 OI/OAD 与 wire
+  choice 到语义结构的映射。
+- M-Bus 地址分配与身份编码归 adapter/service；domain 只保留“读值/时间”语义。
+- bus 只带协议中立事件（秒/分、电源、按键、告警）；DL645/DL698 帧主题由
+  adapter 在组合根注册，core 不出现协议名。
+- 事件 identity（kind/去抖状态）留 domain；可见性与 OAD 后缀规则归 dl698。
+- `meter_base_view` 的取值端口由 application 定义，`targets/stategrid_meter/
+  persistence` 实现；application 不再知道 target 存储布局。
+
+## 5. Wave 表
+
+| wave | 文件 | 测试 | 验收 lane | ELF 预算 | 删除的 path 规则 / 基线 |
+| --- | --- | --- | --- | --- | --- |
+| W1（完成） | report_policy/retry | test_report_* | firmware_acceptance | +8 B | C2.1/C2.3 path 已删 |
+| W2 security | security_mode 拆分（语义策略留 domain、OI/OAD 表进 dl698）、security_request 语义化（去 oad/wire choice）、esam_result | test_security_*、ACC-SEC-*（含 blocked 探针不翻） | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM 0（仅清单变化） | 删 C2.2 path（security_mode/esam_result）与对应 oad token 基线；IDIS 清单去 domain.security |
+| W3 语义模块 | time_format、push、record_capture/power_event/program_list/event_catalog 的 OAD 与可见性拆分、freeze 容量端口 + freeze_layout、M-Bus、`0xAA` 后缀 | 各模块单测（含 freeze 端口形状、四个事件文件的 OAD 映射）+ ACC-TAR/ACC-EVT/ACC-MB 相关；IDIS cosem 用例 | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM/BSS 0（纯移动） | 删 C2.4/C2.5/C2.6/C2.7/C2.8 path 与 C6.1 后缀条；基线删除覆盖 record_capture/power_event/program_list/event_catalog 的 oad token；IDIS 清单把 domain.push/mbus 换成 services 组件；W3 结束启用 check:product-callers |
+| W4 bus | nd_bus 帧主题、adapter 注册、组合根 | 新增 topic 注册测试；自检断言 `nd_bus.h` 不含 DL645/DL698 名字且注册是唯一路径 | firmware_acceptance | stategrid ≤ +64 B | 无 domain-purity 项；C2.9 由新 topic API 消除 |
+| W5 meter_base_view + 客户码 | meter_base_view 头、application/ports 端口、target persistence、status.h 客户码映射 | test_meter_base_view、`customer_event_map(0xAA)=SET`、`customer_event_map(0x55)=...`、ACC-LC/ACC-EVT 回归 | firmware_acceptance | stategrid ≤ +200 B | 删 C6.1 剩余客户常量条目；C6.3 由端口替代 |
+
+每个 wave 结束时的 product 清单只保留“product 闭包里有 caller”的组件；W2 删
+IDIS 的 domain.security，W3 再把 domain.push/domain.mbus 换成 services 组件，
+IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保留 dl698，
+闭包里 fr_report/fr_698 系列就是这些组件的 caller，不能靠全局 credit 证明。
+
+## 6. 守卫模型
+
+- 结构规则：`check:layers`、`check:components`（FORBIDDEN + manifest
+  dependencies）保持唯一结构门禁；不加 per-finding 例外。
+- 新守卫 `check:product-callers`：对每个 product.yaml 的组件闭包（组件 paths
+  解析出的 .c 集合 + target 源）建立 caller 图；非 product 层组件的公共函数必须
+  有同一 product 闭包内的 caller（include 可见的声明），全局其它 product 的
+  caller 不计；组件内部的自调用不 credit（调用点所在 .c 不属于该组件 paths 才算）。
+  基线为空；任何无 caller 的选中组件直接失败。现有
+  `check_component_reachability.py` 的全局 caller + `reachability_baseline.txt`
+  由它替代（或缩为 legacy 主机路径的专用检查）。自检：同 product caller 通过、
+  跨 product caller 不 credit、测试/host caller 不 credit、只有组件内部自调用
+  必须失败。
+- 启用时序：W2 结束时 IDIS 仍选 domain.push/domain.mbus（W3 才换成 services），
+  空基线 checker 会误报；因此 W2 只用现有 reachability 检查并删 IDIS 的
+  domain.security，W3 完成 push/mbus 清单切换后再启用 check:product-callers。
+- `check:domain` 的 token 规则保留（防止新代码写回 OAD/report/backlight 等词）；
+  path 规则随 wave 删除，且不新增 per-finding path 规则；每个 wave 用
+  `--update` 缩基线，最终基线为空，或只留带 reason、到期日、批准人的语义例外
+  （沿用 mutable_globals_exceptions 的格式，由新例外文件承载）。
+- `domain_definitions_allowlist.txt` 是消费者实现端口的清单，不是债务；wave
+  新增端口时更新理由，不设到期日。
+- 其它既有守卫：`check:public-structs`、`check:dead-code`、`check:mutable-globals`
+  随搬迁 `--update` 缩基线；`check:product-link` 继续证明清单源与链接输入一致；
+  `check:tariff-limits` 是“限制只能定义在 domain”的示例，后续客户常量沿用该
+  模式（定义点唯一）。
+
+## 7. 明确禁止
+
+- wire 类型（OAD/OI/帧结构/BCD 字节布局）回到 domain。
+- application include protocol 或 infra。
+- 为单个 finding 再加一条 domain-purity path 规则或 allowlist 条目。
+- product 选中的组件在该 product 闭包里没有 caller（靠基线或全局 credit 保留）。
+- 用放宽 FORBIDDEN 的方式解决放置冲突；先改规则表必须单独评审。
+
+## 8. 每个 wave 的完成定义
+
+1. 行为/验收证据：host 全量、相关 mapper 单测、对应验收 lane 全绿；行为变化
+   必须在设计记录里列明规则、通道、DAR/错误映射与测试名。
+2. ELF 账：stategrid `.text`/`.data`/`.bss` 实测 delta；IDIS 若未选受影响代码，
+   ROM/BSS 与上一基线逐项相同；超预算即停。
+3. 基线缩减：该 wave 对应的 domain-purity path 规则与基线条目删除；public-
+   structs/dead-code/mutable 按实际 `--update`；无新增例外。
+4. 新增守卫（如 `check:product-callers`）先有 self-check 负例和正例，再进
+   `ci_matrix.py`。
+5. 清单：product.yaml、IAR .ewp、tests/CMakeLists、component.yaml 与源码同
+   commit 更新；`firmware_sim_manifest.py` 输出无死路径。
+
+最终状态：`tools/domain_purity_baseline.txt` 为空（或只剩带 reason/到期日/
+批准人的语义例外），`check:product-callers` 基线为空，所有 product 闭包自洽，
+domain 只保留协议中立的业务语义。
