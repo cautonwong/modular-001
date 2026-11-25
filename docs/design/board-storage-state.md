@@ -258,7 +258,7 @@ E 批实测：IRQ ROM 97,790 / 102,283 B（+132 / +140 B，设计预计 worst
 增量来自 state 间接和 store ctx 守卫，没有新功能。
 
 对象和缓冲只是从静态搬到 root 或合并，RAM 净变化应接近 0。剩余各批按
-每批 ±8 B、累计 worst +50 B 约束。ROM：
+每批 ±8 B、累计 worst +43 B 约束。ROM：
 
 | 批次 | ROM 预计 | 最坏 | BSS |
 | --- | --- | --- | --- |
@@ -266,14 +266,15 @@ E 批实测：IRQ ROM 97,790 / 102,283 B（+132 / +140 B，设计预计 worst
 | F | +40 B | +80 B | ±8 B |
 | S | 延后（未执行） | — | 若执行实测 +72 B |
 | SPI | +32 B | +64 B | ±8 B |
-| RN | +40 B | +80 B | ±8 B |
+| RN | +40 B | +80 B | 实测 +12 B（state +72、measurement_ctx +8、删静态 −68） |
 | BP | +32 B | +64 B | ±8 B |
-| 合计 | — | 140 + 288 = 428 B | 已 +18，worst +50 B；S 若执行另 +72 B |
+| 合计 | — | 140 + 288 = 428 B | 实测 35 B（18+0+5+12），BP ±8 → worst ≤43 B；S 若执行另 +72 B |
 
-freertos 累计 worst 余量：3,329 − 428 ≈ 2,901 B。E 的超出已由评审接受，
+freertos 累计 worst 余量：3,329 − 428 ≈ 2,901 B。RAM 余量：freertos IRQ
+BSS 50,261 B + 8 KiB 栈 ≤ 64 KiB，余 5,035 B。E 的超出已由评审接受，
 不压缩；后续批次仍按“超过本批 worst 就停下重新 scope”执行（F 的 worst
-是 +80 B）。103 KiB 是链接断言，不靠估算：每批用
-`check_idis_firmware.py` 的 poll/irq ELF 测 ROM/BSS。
+是 +80 B，BP 的 BSS 停止线是 ±8 B）。103 KiB 是链接断言，不靠估算：
+每批用 `check_idis_firmware.py` 的 poll/irq ELF 测 ROM/BSS。
 
 ## 5. 失败模式、回滚与边界
 

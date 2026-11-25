@@ -332,8 +332,12 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .read = clock_read,
         .write = clock_write,
     };
+    g_idis_app.measurement_ctx = (board_measurement_ctx_t){
+        .calibration = &g_idis_app.composition.measurement_calibration,
+        .state = &g_idis_app.board,
+    };
     g_idis_app.composition.measurement = (nd_measurement_port_t){
-        .ctx = &g_idis_app.composition.measurement_calibration,
+        .ctx = &g_idis_app.measurement_ctx,
         .read = board_measurement_read,
     };
 
@@ -514,7 +518,7 @@ static void poll_adc(void)
 static void accumulate_energy(void)
 {
     nd_measurement_value_t power;
-    if (board_measurement_read(&g_idis_app.composition.measurement_calibration,
+    if (board_measurement_read(&g_idis_app.measurement_ctx,
                                ND_MEASURE_ACTIVE_POWER, 0, &power) != 0) {
         return;
     }
@@ -549,7 +553,7 @@ static void accumulate_demand(void)
     };
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         nd_measurement_value_t power;
-        if (board_measurement_read(&g_idis_app.composition.measurement_calibration,
+        if (board_measurement_read(&g_idis_app.measurement_ctx,
                                    quantities[group], 0, &power) == 0) {
             nd_idis_demand_accumulate(&g_idis_app.objects.demand_acc[group],
                                       (int32_t)power.value);

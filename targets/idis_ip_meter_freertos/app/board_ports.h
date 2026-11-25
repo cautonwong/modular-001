@@ -25,6 +25,11 @@ typedef struct {
     int32_t power;
 } board_measurement_calibration_t;
 
+typedef struct {
+    board_measurement_calibration_t *calibration;
+    nd_idis_board_state_t *state;
+} board_measurement_ctx_t;
+
 /* Returns the factory calibration result so the composition root can raise
  * the NV memory fault event. Scaling is usable for every status; the compiled
  * defaults stay active unless the record loaded or was adopted. */

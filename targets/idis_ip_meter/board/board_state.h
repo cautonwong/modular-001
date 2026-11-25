@@ -6,6 +6,7 @@
 #include "uart_driver.h"
 #include "board_transport.h"
 #include "domain/common/store.h"
+#include "infra/drivers/metering/rn8209/rn8209.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
 #include "infra/memory/sector_store.h"
@@ -41,6 +42,8 @@ struct nd_idis_board_state {
     nd_mx25l3206e_storage_t flash_storage;
     nd_mx25l3206e_t *flash;
     nd_sector_store_t flash_store;
+    nd_rn8209_storage_t rn8209_storage;
+    nd_rn8209_t *rn8209;
 };
 
 #endif

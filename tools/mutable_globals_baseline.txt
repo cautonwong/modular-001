@@ -62,11 +62,9 @@ targets/idis_ip_meter/app/board_ports.c flash_sector 73
 targets/idis_ip_meter/app/board_ports.c uart_fifo 76
 targets/idis_ip_meter/app/board_ports.c uart_fifo_buffer 77
 targets/idis_ip_meter/app/board_ports.c key_event 270
-targets/idis_ip_meter/app/main.c g_idis_app 112
+targets/idis_ip_meter/app/main.c g_idis_app 113
 targets/idis_ip_meter/board/board_esam.c esam_storage 61
 targets/idis_ip_meter/board/board_esam.c esam 62
-targets/idis_ip_meter/board/board_rn8209.c storage 130
-targets/idis_ip_meter/board/board_rn8209.c dev 131
 targets/idis_ip_meter_freertos/app/board_ports.c flash_sector 73
 targets/idis_ip_meter_freertos/app/board_ports.c uart_fifo 76
 targets/idis_ip_meter_freertos/app/board_ports.c uart_fifo_buffer 77
@@ -74,8 +72,6 @@ targets/idis_ip_meter_freertos/app/board_ports.c key_event 270
 targets/idis_ip_meter_freertos/app/main.c g_idis_app 84
 targets/idis_ip_meter_freertos/board/board_esam.c esam_storage 61
 targets/idis_ip_meter_freertos/board/board_esam.c esam 62
-targets/idis_ip_meter_freertos/board/board_rn8209.c storage 130
-targets/idis_ip_meter_freertos/board/board_rn8209.c dev 131
 targets/stategrid_meter/app/display.c sim_lcd 27
 targets/stategrid_meter/app/display.c Flag 294
 targets/stategrid_meter/app/display.c Lcdcon 297

@@ -55,6 +55,7 @@ typedef struct {
     SemaphoreHandle_t save_done;
     volatile uint8_t critical_pending;
     nd_idis_board_state_t board;
+    board_measurement_ctx_t measurement_ctx;
 } nd_idis_app_context_t;
 
 nd_idis_app_context_t *nd_idis_app_root(void);

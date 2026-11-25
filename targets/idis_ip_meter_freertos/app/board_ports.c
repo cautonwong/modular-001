@@ -335,7 +335,7 @@ board_measurement_init(nd_idis_board_state_t *state,
     }
     *calibration = default_calibration;
     nd_idis_calibration_status_t status = board_calibration_load(state, calibration);
-    (void)board_rn8209();
+    (void)board_rn8209(state);
     return status;
 }
 
@@ -353,8 +353,15 @@ int board_adc_read(uint8_t channel, int32_t *value)
 int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
                            uint8_t phase, nd_measurement_value_t *out)
 {
-    const board_measurement_calibration_t *calibration = ctx;
+    const board_measurement_ctx_t *measurement = ctx;
+    const board_measurement_calibration_t *calibration;
+    nd_rn8209_t *rn8209;
 
+    if (measurement == NULL || measurement->calibration == NULL) {
+        return -1;
+    }
+    calibration = measurement->calibration;
+    rn8209 = board_rn8209(measurement->state);
     (void)phase;
     uint32_t raw = 0;
     int64_t value = 0;
@@ -362,7 +369,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
     nd_measurement_unit_t unit = ND_MEASUREMENT_UNIT_NONE;
     switch (quantity) {
     case ND_MEASURE_VOLTAGE:
-        if (nd_rn8209_read(board_rn8209(), ND_RN8209_URMS, &raw, 3) != 0) {
+        if (nd_rn8209_read(rn8209, ND_RN8209_URMS, &raw, 3) != 0) {
             return -1;
         }
         value = measurement_scale_clamp(((float)calibration->voltage
@@ -374,7 +381,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         break;
     case ND_MEASURE_CURRENT:
     case ND_MEASURE_CURRENT_SUM:
-        if (nd_rn8209_read(board_rn8209(), ND_RN8209_IARMS, &raw, 3) != 0) {
+        if (nd_rn8209_read(rn8209, ND_RN8209_IARMS, &raw, 3) != 0) {
             return -1;
         }
         value = measurement_scale_clamp(((float)calibration->current
@@ -386,7 +393,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         break;
     case ND_MEASURE_ACTIVE_POWER:
     case ND_MEASURE_TOTAL_ACTIVE_POWER:
-        if (nd_rn8209_read(board_rn8209(), ND_RN8209_POWERPA, &raw, 4) != 0) {
+        if (nd_rn8209_read(rn8209, ND_RN8209_POWERPA, &raw, 4) != 0) {
             return -1;
         }
         value = measurement_scale_clamp(((float)calibration->power
@@ -395,7 +402,7 @@ int board_measurement_read(void *ctx, nd_measure_quantity_t quantity,
         unit = ND_MEASUREMENT_UNIT_WATT;
         break;
     case ND_MEASURE_FREQUENCY:
-        if (nd_rn8209_read(board_rn8209(), ND_RN8209_UFREQ, &raw, 2) != 0) {
+        if (nd_rn8209_read(rn8209, ND_RN8209_UFREQ, &raw, 2) != 0) {
             return -1;
         }
         value = raw;

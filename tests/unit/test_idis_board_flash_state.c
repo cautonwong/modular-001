@@ -113,14 +113,57 @@ nd_eeprom_t *board_eeprom(struct nd_idis_board_state *state)
     return NULL;
 }
 
+static nd_rn8209_storage_t rn8209_storage;
+static nd_rn8209_t *rn8209_device;
+static nd_idis_board_state_t *rn8209_state_seen;
+static char rn8209_bus_marker;
+static uint8_t rn8209_register;
+
+static int rn8209_bus_write(void *ctx, const uint8_t *buf, uint16_t len,
+                            int hold_tx)
+{
+    (void)ctx;
+    (void)hold_tx;
+    if (len > 0) {
+        rn8209_register = buf[0];
+    }
+    return 0;
+}
+
+static int rn8209_bus_read(void *ctx, uint8_t *buf, uint16_t len)
+{
+    uint8_t sum = rn8209_register;
+    uint16_t i;
+
+    (void)ctx;
+    for (i = 0; i + 1u < len; i++) {
+        buf[i] = 0;
+    }
+    buf[len - 1u] = (uint8_t)~sum;
+    return 0;
+}
+
+static void rn8209_bus_delay(void *ctx, uint32_t us)
+{
+    (void)ctx;
+    (void)us;
+}
+
+static void rn8209_bus_reset(void *ctx, int power_on)
+{
+    (void)ctx;
+    (void)power_on;
+}
+
 void board_rn8209_init(nd_idis_board_state_t *state)
 {
     (void)state;
 }
 
-nd_rn8209_t *board_rn8209(void)
+nd_rn8209_t *board_rn8209(nd_idis_board_state_t *state)
 {
-    return NULL;
+    rn8209_state_seen = state;
+    return rn8209_device;
 }
 
 void nd_relay_on_pulse(int active)
@@ -210,9 +253,27 @@ uint8_t mcu_delay_us(volatile uint16_t count)
     return 0;
 }
 
+static void reset_measurement_device(void)
+{
+    nd_rn8209_config_t config = {
+        .bus = {
+            .ctx = &rn8209_bus_marker,
+            .write = rn8209_bus_write,
+            .read = rn8209_bus_read,
+            .delay_us = rn8209_bus_delay,
+            .reset = rn8209_bus_reset,
+        },
+    };
+
+    rn8209_register = 0;
+    rn8209_state_seen = NULL;
+    rn8209_device = nd_rn8209_init(&rn8209_storage, &config);
+}
+
 void setUp(void)
 {
     reset_device();
+    reset_measurement_device();
 }
 
 void tearDown(void) {}
@@ -283,6 +344,45 @@ static void test_store_read_write_traverse_the_bound_state(void)
     TEST_ASSERT_EQUAL_MEMORY(second, readback, sizeof(second));
 }
 
+static void test_measurement_null_ctx_is_rejected(void)
+{
+    nd_measurement_value_t value;
+    board_measurement_ctx_t ctx;
+    nd_idis_board_state_t state;
+
+    memset(&state, 0, sizeof(state));
+    memset(&value, 0, sizeof(value));
+    TEST_ASSERT_EQUAL_INT(-1, board_measurement_read(NULL, ND_MEASURE_VOLTAGE,
+                                                     0, &value));
+    ctx.calibration = NULL;
+    ctx.state = &state;
+    TEST_ASSERT_EQUAL_INT(-1, board_measurement_read(&ctx, ND_MEASURE_VOLTAGE,
+                                                     0, &value));
+}
+
+static void test_measurement_read_uses_the_ctx_state(void)
+{
+    nd_idis_board_state_t state;
+    board_measurement_calibration_t calibration = {
+        .voltage = 1000000000,
+        .current = 1000000000,
+        .power = 1000000000,
+    };
+    board_measurement_ctx_t ctx;
+    nd_measurement_value_t value;
+
+    memset(&state, 0, sizeof(state));
+    memset(&value, 0, sizeof(value));
+    ctx.calibration = &calibration;
+    ctx.state = &state;
+    TEST_ASSERT_EQUAL_INT(0, board_measurement_read(&ctx, ND_MEASURE_VOLTAGE,
+                                                    0, &value));
+    TEST_ASSERT_EQUAL_PTR(&state, rn8209_state_seen);
+    TEST_ASSERT_EQUAL_INT64(0, value.value);
+    TEST_ASSERT_EQUAL_INT(-1, value.scaler);
+    TEST_ASSERT_EQUAL_INT(ND_MEASUREMENT_UNIT_VOLT, value.unit);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -291,5 +391,7 @@ int main(void)
     RUN_TEST(test_two_states_have_independent_flash);
     RUN_TEST(test_store_port_is_bound_to_state);
     RUN_TEST(test_store_read_write_traverse_the_bound_state);
+    RUN_TEST(test_measurement_null_ctx_is_rejected);
+    RUN_TEST(test_measurement_read_uses_the_ctx_state);
     return UNITY_END();
 }

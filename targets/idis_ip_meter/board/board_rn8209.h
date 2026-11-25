@@ -5,6 +5,6 @@
 #include "board_state.h"
 
 void board_rn8209_init(nd_idis_board_state_t *state);
-nd_rn8209_t *board_rn8209(void);
+nd_rn8209_t *board_rn8209(nd_idis_board_state_t *state);
 
 #endif

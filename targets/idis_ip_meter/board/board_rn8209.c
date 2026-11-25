@@ -127,27 +127,30 @@ static void bus_reset(void *ctx, int power_on)
     }
 }
 
-static nd_rn8209_storage_t storage;
-static nd_rn8209_t *dev;
-
 void board_rn8209_init(nd_idis_board_state_t *state)
 {
-    nd_rn8209_config_t config = {
-        .bus = {
-            .ctx = state,
-            .write = bus_write,
-            .read = bus_read,
-            .delay_us = bus_delay,
-            .reset = bus_reset,
-        },
-    };
+    if (state == NULL) {
+        return;
+    }
+    if (state->rn8209 == NULL) {
+        nd_rn8209_config_t config = {
+            .bus = {
+                .ctx = state,
+                .write = bus_write,
+                .read = bus_read,
+                .delay_us = bus_delay,
+                .reset = bus_reset,
+            },
+        };
 
-    if (dev == NULL) {
-        dev = nd_rn8209_init(&storage, &config);
+        state->rn8209 = nd_rn8209_init(&state->rn8209_storage, &config);
     }
 }
 
-nd_rn8209_t *board_rn8209(void)
+nd_rn8209_t *board_rn8209(nd_idis_board_state_t *state)
 {
-    return dev;
+    if (state == NULL) {
+        return NULL;
+    }
+    return state->rn8209;
 }
