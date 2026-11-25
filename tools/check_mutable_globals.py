@@ -11,7 +11,8 @@ statics included, and non-static file-scope declarations that start at column 0
 and live at brace depth 0. Function-local non-statics are indented or inside
 braces, so they do not count. const objects, const pointers, extern
 declarations, typedefs, prototypes and function definitions are not counted.
-IAR @ placement is dropped before the declarator name is read.
+IAR @ placement is dropped before the declarator name is read. Anonymous
+struct, union and enum objects are counted through their declarator name.
 
 Owned sources are domain, application, components, targets and infra.
 infra/third_party, infra/soc/**/vendor and infra/security/crypto are vendor trees,
@@ -39,6 +40,7 @@ VENDOR = {("infra", "third_party"), ("infra", "security", "crypto")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 IDENT = re.compile(r"[A-Za-z_]\w*")
+AGGREGATE_KEYWORD = re.compile(r"\b(?:struct|union|enum)\b")
 QUALIFIERS = {"const", "volatile", "static", "inline", "struct", "union",
               "enum", "register", "extern"}
 STATEMENT_KEYWORDS = {"return", "goto", "if", "else", "while", "for",
@@ -56,6 +58,19 @@ SELF_CHECK = (
     ("static int helper(void) { return 0; }", []),
     ("    static int local;", [("local", 1)]),
     ("static int first, *second;", [("first", 1), ("second", 1)]),
+    # anonymous aggregates: the brace body hides the type, so the single
+    # declarator name is the first fragment's last identifier
+    ("static struct { int x; } state;", [("state", 1)]),
+    ("static union { int x; uint8_t b[4]; } *shared;", [("shared", 1)]),
+    ("static enum { A, B } mode;", [("mode", 1)]),
+    ("static struct { int x; } first, *second;",
+     [("first", 1), ("second", 1)]),
+    ("static const struct { int x; } fixed = {0};", []),
+    ("static struct { int x; } *const pinned = 0;", []),
+    ("struct { int x; } value;", [("value", 1)]),
+    ("void run(void) {\n    static struct { int x; } local;\n}",
+     [("local", 2)]),
+    ("static struct named { int x; } tagged;", [("tagged", 1)]),
     # two same-named statics in one file stay distinct
     ("void a(void) {\n    static int state;\n}\n"
      "void b(void) {\n    static int state;\n}",
@@ -132,10 +147,21 @@ def fragments(stmt: str) -> list[str]:
     return parts
 
 
+def anonymous_aggregate(stmt: str) -> bool:
+    """True when the declaration's first aggregate keyword is followed by the
+    brace body, so the single declarator name is the declaration's last
+    identifier. Nested anonymous members in a named tag do not count."""
+    match = AGGREGATE_KEYWORD.search(stmt)
+    if match is None:
+        return False
+    return stmt[match.end():].lstrip().startswith("{")
+
+
 def declared(stmt: str) -> list[tuple[str, str]]:
     """Classify every declarator in a declaration as a mutable pointer,
     array, or object."""
     found: list[tuple[str, str]] = []
+    anonymous = anonymous_aggregate(stmt)
     base_const = False
     for index, fragment in enumerate(fragments(strip_braces(stmt))):
         decl = fragment.split("@", 1)[0].split("=", 1)[0]
@@ -155,7 +181,7 @@ def declared(stmt: str) -> list[tuple[str, str]]:
         if any(token in STATEMENT_KEYWORDS for token in tokens):
             continue
         names = [token for token in tokens if token not in QUALIFIERS]
-        if not names or (index == 0 and len(names) < 2):
+        if not names or (index == 0 and len(names) < 2 and not anonymous):
             continue
         name = names[-1]
         position = flat.rfind(name)
@@ -455,10 +481,13 @@ def self_check() -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true")
+    parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args()
 
     if not self_check():
         return 1
+    if args.self_check:
+        return 0
 
     current = names()
     if args.update:
