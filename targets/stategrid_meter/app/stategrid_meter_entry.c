@@ -188,14 +188,6 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
         link->ctx->fr_err = fr_rx_698_entry(instance, &pipeline, &mesg);
         if (link->ctx->fr_err > 0)
         {
-            nd_event_t event = { 0 };
-
-            event.topic = ND_EVENT_DL698_FRAME;
-            event.timestamp_ms = instance->ms;
-            event.data.frame.channel = link->ctx->channel;
-            event.data.frame.length = (uint16_t)(link->ctx->min_len + 2);
-            nd_bus_publish(&event);
-
             link->ctx->fr_err = fr_gatekeeper_698_server(instance, &pipeline,
                                                          &mesg);
         }

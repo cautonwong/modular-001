@@ -195,6 +195,10 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_board_transport")
         target_link_libraries(${name} PRIVATE blade_board_transport)
     endif()
+    if(name STREQUAL "test_nd_bus")
+        target_compile_definitions(${name} PRIVATE
+            ND_BUS_HEADER="${BLADE_ROOT}/components/core/bus/nd_bus.h")
+    endif()
     if(name STREQUAL "test_mbase_search_counts")
         # The 698 resource manager is packed to 4 bytes and hosts 8-byte
         # pointers, so its list nodes are misaligned only on the host. The
