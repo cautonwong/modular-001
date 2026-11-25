@@ -1,4 +1,4 @@
-#include "domain/events/event_catalog.h"
+#include "application/adapters/dl698/event_oad_view.h"
 
 #include "domain/events/event_id.h"
 #include "domain/events/record_capture.h"
@@ -135,4 +135,20 @@ int nd_event_catalog_lookup(uint16_t record_id, nd_event_catalog_entry_t *entry)
     }
 
     return 0;
+}
+
+uint8_t nd_event_close_uses_poweron(uint32_t oad)
+{
+    return (uint8_t)((oad & 0xFFu) == 0xAAu);
+}
+
+uint8_t nd_program_list_sets_time_698(uint32_t oad)
+{
+    return (uint8_t)(oad == 0x40000200u);
+}
+
+uint8_t nd_program_list_sets_time_645(uint32_t oad)
+{
+    return (uint8_t)(oad == 0x04000101u || oad == 0x04000102u
+                     || oad == 0x0400010Cu);
 }

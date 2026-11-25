@@ -1,4 +1,4 @@
-#include "domain/freeze/storage.h"
+#include "infra/storage/freeze_layout.h"
 
 uint32_t nd_freeze_scheme_units(uint8_t on_flash, uint32_t record_bytes,
                                 uint32_t depth)

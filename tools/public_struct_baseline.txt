@@ -3,6 +3,7 @@ application/adapters/dl645/645id_table.h COMMTAB
 application/adapters/dl645/645id_table.h union:dl645_DI_t
 application/adapters/dl645/fr_645_context.h struct:context_645_t
 application/adapters/dl645/fr_645_message.h nd_dl645_msg_t
+application/adapters/dl698/event_oad_view.h nd_event_catalog_entry_t
 application/adapters/dl698/fr_698.h struct:connect_request_t
 application/adapters/dl698/fr_698.h struct:data_time_s_t
 application/adapters/dl698/fr_698.h struct:dl698_date_t
@@ -47,7 +48,6 @@ domain/common/timer.h nd_timer_port_t
 domain/events/cover_open.h nd_cover_open_rule_t
 domain/events/cover_open.h nd_cover_open_state_t
 domain/events/duration.h nd_event_duration_t
-domain/events/event_catalog.h nd_event_catalog_entry_t
 domain/events/event_log.h nd_event_log_storage_t
 domain/events/event_record.h nd_event_record_t
 domain/events/generic.h nd_generic_event_state_t

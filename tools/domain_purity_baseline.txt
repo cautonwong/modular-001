@@ -1,15 +1,1 @@
 # path finding word
-domain/events/event_catalog.c C2.2 oad
-domain/events/event_catalog.h C2.2 oad
-domain/events/power_event.c C2.2 oad
-domain/events/power_event.c C6.1 path
-domain/events/power_event.h C2.2 oad
-domain/events/power_event.h C6.1 path
-domain/events/program_list.c C2.2 oad
-domain/events/program_list.h C2.2 oad
-domain/events/record_capture.c C2.2 oad
-domain/events/record_capture.c C2.6 path
-domain/events/record_capture.h C2.2 oad
-domain/events/record_capture.h C2.6 path
-domain/freeze/storage.c C2.7 path
-domain/freeze/storage.h C2.7 path

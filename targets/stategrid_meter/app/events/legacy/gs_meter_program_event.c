@@ -11,6 +11,7 @@
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/program_list.h"
+#include "application/adapters/dl698/event_oad_view.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 

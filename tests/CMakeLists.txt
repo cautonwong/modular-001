@@ -122,6 +122,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/storage/pulse_store.c
     ${BLADE_ROOT}/infra/storage/pulse_snapshot.c
     ${BLADE_ROOT}/infra/storage/block_memory.c
+    ${BLADE_ROOT}/infra/storage/freeze_layout.c
 )
 target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_infra PUBLIC blade_domain)
@@ -218,6 +219,19 @@ target_sources(test_demand_adapter PRIVATE
 # rn8209c_get lives in the legacy metering translation unit. The test drives
 # that entry directly and supplies the rest of the unit's linker surface.
 target_link_libraries(test_time_format PRIVATE blade_domain)
+
+target_sources(test_event_catalog PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/event_oad_view.c
+)
+target_sources(test_record_capture PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/record_capture_view.c
+)
+target_sources(test_power_event PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/event_oad_view.c
+)
+target_sources(test_program_list PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/event_oad_view.c
+)
 
 target_sources(test_security_mode PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c

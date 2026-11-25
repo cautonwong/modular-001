@@ -17,7 +17,7 @@
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
-#include "domain/freeze/storage.h"
+#include "infra/storage/freeze_layout.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #define CONVERT_TM_MONTH(x)  ((x<1)?0:(x-1))
 
