@@ -329,6 +329,8 @@ def main() -> int:
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py"),
                                      "--self-check"]),
+        ("check:board-esam-deferral", [sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                                       "--self-check"]),
         ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py"),
                                "--self-check"]),
         ("check:layers", [str(root / "tools/check-layers.sh")]),
@@ -386,6 +388,9 @@ def main() -> int:
                 "--product", "meter_electricity_single_phase_cn",
                 "--elf", str(bindings_elf),
                 "--objdump", os.environ.get("OBJDUMP", "arm-none-eabi-objdump")])
+            matrix.check(f"{target.name}:board-esam-deferral", [
+                sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                "--elf", f"{target.name}={bindings_elf}"])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
         if (kind == "cmake"
@@ -399,6 +404,9 @@ def main() -> int:
         elf = firmware_elf(build, target.name)
         matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
                                                 "--self-check", str(elf)])
+        matrix.check(f"{target.name}:board-esam-deferral", [
+            sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+            "--elf", f"{target.name}={elf}"])
         if target.name in TRANSPORT_TARGETS:
             check_transport_symbols(matrix, f"{target.name}:poll-symbols", elf,
                                     irq=False)
