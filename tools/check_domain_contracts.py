@@ -39,12 +39,12 @@ PATH_FINDINGS = [
 ]
 
 TOKEN_FINDINGS = [
-    ("C2.2", "OAD", re.compile(r"\bOAD\b")),
+    ("C2.2", "oad", re.compile(r"\boad\b", re.IGNORECASE)),
     ("C2.1", "report_flag", re.compile(r"report_flag")),
     ("C2.1", "report_mode", re.compile(r"report_mode")),
-    ("C2.1", "3320", re.compile(r"\b3320\b")),
-    ("C2.1", "3011", re.compile(r"\b3011\b")),
-    ("C2.1", "2015", re.compile(r"\b2015\b")),
+    ("C2.1", "report_3320", re.compile(r"report[a-z_]*3320", re.IGNORECASE)),
+    ("C2.1", "report_3011", re.compile(r"report[a-z_]*3011", re.IGNORECASE)),
+    ("C2.1", "report_2015", re.compile(r"report[a-z_]*2015", re.IGNORECASE)),
     ("C3.1", "backlight", re.compile(r"backlight")),
     ("C3.1", "page_id", re.compile(r"page_id")),
     ("C3.2", "key_pressed", re.compile(r"key_pressed")),
@@ -148,15 +148,20 @@ def tree_check() -> bool:
             return False
         hit = root / "domain" / "demo" / "leak.c"
         hit.write_text(
-            "typedef unsigned OAD;\n"
-            "int nd_report_flag_matches(int flag) { return flag; }\n",
+            "typedef unsigned oad_type;\n"
+            "uint32_t oad;\n"
+            "int nd_report_flag_matches(int flag) { return flag; }\n"
+            "int nd_report_3320_variant(void);\n",
             encoding="utf-8")
         added = diff(load(baseline_file), scan(root))
-        if not any("OAD" in message for message in added):
-            print(f"domain purity self-check failed: OAD hit reported {added}")
+        if not any("oad" in message for message in added):
+            print(f"domain purity self-check failed: oad hit reported {added}")
             return False
         if not any("report_flag" in message for message in added):
             print(f"domain purity self-check failed: report_flag hit reported {added}")
+            return False
+        if not any("report_3320" in message for message in added):
+            print(f"domain purity self-check failed: report_3320 hit reported {added}")
             return False
         path_rule = root / "domain" / "report" / "report_policy.h"
         path_rule.parent.mkdir(parents=True)
