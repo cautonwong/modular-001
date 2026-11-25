@@ -88,6 +88,8 @@ SELF_CHECK = (
      [("aligned_buf", 1)]),
     ("static struct { int x; } state __attribute__((aligned(4)));",
      [("state", 1)]),
+    ("static struct __attribute__((packed)) { int x; } packed;",
+     [("packed", 1)]),
     # two same-named statics in one file stay distinct
     ("void a(void) {\n    static int state;\n}\n"
      "void b(void) {\n    static int state;\n}",
@@ -171,7 +173,7 @@ def strip_attributes(stmt: str) -> str:
                 if depth == 0:
                     end = index + 1
                     break
-        out.append(" ")
+        out.append(" " + "\n" * stmt[match.start():end].count("\n"))
         position = end
 
 
@@ -310,7 +312,7 @@ def depth_zero_lines(text: str) -> list[int]:
 
 
 def mutable(text: str) -> list[tuple[str, str, int]]:
-    text = strip_comments(text)
+    text = strip_attributes(strip_comments(text))
     found: list[tuple[str, str, int]] = []
     for match in STATIC.finditer(text):
         stmt = statement(text, match.start())
