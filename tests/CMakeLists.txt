@@ -213,6 +213,25 @@ target_sources(test_demand_adapter PRIVATE
 
 # rn8209c_get lives in the legacy metering translation unit. The test drives
 # that entry directly and supplies the rest of the unit's linker surface.
+target_sources(test_tariff_check_645 PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/mapper_645/ctl_14_check.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+)
+target_include_directories(test_tariff_check_645 PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl645
+    ${BLADE_ROOT}/targets/stategrid_meter/app
+    ${BLADE_ROOT}/targets/stategrid_meter
+)
+target_compile_options(test_tariff_check_645 PRIVATE
+    -ffunction-sections -fdata-sections
+)
+target_link_options(test_tariff_check_645 PRIVATE -Wl,--gc-sections)
+set_source_files_properties(
+    ${BLADE_ROOT}/targets/stategrid_meter/mapper_645/ctl_14_check.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+    PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration;-ffunction-sections;-fdata-sections"
+)
+
 target_sources(test_relay_control_ui PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/relay_control_ui.c
 )
