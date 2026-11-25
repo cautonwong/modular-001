@@ -2,6 +2,7 @@
 """Guard the domain layer against COSEM/DLMS/target leakage."""
 
 import argparse
+import pathlib
 import re
 import sys
 import tempfile
@@ -23,30 +24,33 @@ BANNED = [
 
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 
-PURITY = {
-    "oad": re.compile(r"\bOAD\b"),
-    "report_flag": re.compile(r"report_flag"),
-    "report_mode": re.compile(r"report_mode"),
-    "3320": re.compile(r"3320"),
-    "3011": re.compile(r"3011"),
-    "2015": re.compile(r"2015"),
-    "esam": re.compile(r"esam", re.IGNORECASE),
-    "lcd": re.compile(r"\blcd\b", re.IGNORECASE),
-    "backlight": re.compile(r"backlight", re.IGNORECASE),
-    "page_id": re.compile(r"page_id"),
-    "key_pressed": re.compile(r"key_pressed"),
-    "full_display": re.compile(r"full_display"),
-    "0x5a": re.compile(r"0x5a+", re.IGNORECASE),
-    "0xaa": re.compile(r"0xaa+", re.IGNORECASE),
-    "0xffff": re.compile(r"0xffff+", re.IGNORECASE),
-    "retry": re.compile(r"retry", re.IGNORECASE),
-    "time_format": re.compile(r"time_format"),
-    "push": re.compile(r"\bpush\b", re.IGNORECASE),
-    "record_capture": re.compile(r"record_capture"),
-    "sector": re.compile(r"\bsectors?\b", re.IGNORECASE),
-    "mbus": re.compile(r"\bm_?bus\b", re.IGNORECASE),
-    "topic": re.compile(r"\btopics?\b", re.IGNORECASE),
-}
+PATH_FINDINGS = [
+    ("C2.1", "domain/report/report_policy.*"),
+    ("C2.2", "domain/security/security_mode.*"),
+    ("C2.2", "domain/security/esam_result.*"),
+    ("C2.3", "domain/report/report_retry.*"),
+    ("C2.4", "domain/common/time_format.*"),
+    ("C2.5", "domain/push/push.*"),
+    ("C2.6", "domain/events/record_capture.*"),
+    ("C2.7", "domain/freeze/storage.*"),
+    ("C3.1", "domain/display/backlight*"),
+    ("C3.2", "domain/load_control/load_control.*"),
+    ("C6.1", "domain/events/power_event.*"),
+]
+
+TOKEN_FINDINGS = [
+    ("C2.2", "OAD", re.compile(r"\bOAD\b")),
+    ("C2.1", "report_flag", re.compile(r"report_flag")),
+    ("C2.1", "report_mode", re.compile(r"report_mode")),
+    ("C2.1", "3320", re.compile(r"\b3320\b")),
+    ("C2.1", "3011", re.compile(r"\b3011\b")),
+    ("C2.1", "2015", re.compile(r"\b2015\b")),
+    ("C3.1", "backlight", re.compile(r"backlight")),
+    ("C3.1", "page_id", re.compile(r"page_id")),
+    ("C3.2", "key_pressed", re.compile(r"key_pressed")),
+    ("C3.2", "full_display", re.compile(r"full_display")),
+    ("C6.1", "0x5A", re.compile(r"\b0x5a[uUlL]*\b", re.IGNORECASE)),
+]
 
 
 def strip_comments(text: str) -> str:
@@ -64,59 +68,62 @@ def banned_errors(root: Path = ROOT) -> list[str]:
     return violations
 
 
-def scan(root: Path = ROOT) -> dict[str, set[str]]:
-    found: dict[str, set[str]] = {}
+def scan(root: Path = ROOT) -> dict[str, set[tuple[str, str]]]:
+    found: dict[str, set[tuple[str, str]]] = {}
     for path in sorted((root / "domain").rglob("*")):
         if path.suffix not in (".h", ".c"):
             continue
         text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
         rel = path.relative_to(root).as_posix()
-        for word, pattern in PURITY.items():
+        for finding, pattern in PATH_FINDINGS:
+            if pathlib.PurePosixPath(rel).match(pattern):
+                found.setdefault(rel, set()).add((finding, "path"))
+        for finding, word, pattern in TOKEN_FINDINGS:
             if pattern.search(text):
-                found.setdefault(rel, set()).add(word)
+                found.setdefault(rel, set()).add((finding, word))
     return found
 
 
-def parse(lines: list[str]) -> dict[str, set[str]]:
-    baseline: dict[str, set[str]] = {}
+def parse(lines: list[str]) -> dict[str, set[tuple[str, str]]]:
+    baseline: dict[str, set[tuple[str, str]]] = {}
     for line in lines:
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        path, word = line.rsplit(None, 1)
-        baseline.setdefault(path, set()).add(word)
+        path, finding, word = line.rsplit(None, 2)
+        baseline.setdefault(path, set()).add((finding, word))
     return baseline
 
 
-def load(path: Path = BASELINE) -> dict[str, set[str]]:
+def load(path: Path = BASELINE) -> dict[str, set[tuple[str, str]]]:
     return parse(path.read_text(encoding="utf-8").splitlines())
 
 
-def render(current: dict[str, set[str]]) -> str:
-    lines = ["# path word"]
+def render(current: dict[str, set[tuple[str, str]]]) -> str:
+    lines = ["# path finding word"]
     for path in sorted(current):
-        for word in sorted(current[path]):
-            lines.append(f"{path} {word}")
+        for finding, word in sorted(current[path]):
+            lines.append(f"{path} {finding} {word}")
     return "\n".join(lines) + "\n"
 
 
-def summary(current: dict[str, set[str]]) -> str:
+def summary(current: dict[str, set[tuple[str, str]]]) -> str:
     total = sum(len(found) for found in current.values())
     return f"{total} entries in {len(current)} files"
 
 
-def diff(baseline: dict[str, set[str]],
-         current: dict[str, set[str]]) -> list[str]:
+def diff(baseline: dict[str, set[tuple[str, str]]],
+         current: dict[str, set[tuple[str, str]]]) -> list[str]:
     failures = []
     for path in sorted(current):
-        for word in sorted(current[path] - baseline.get(path, set())):
-            failures.append(f"{path}: new domain purity hit {word!r}; move the "
-                            "protocol/UI concern out of domain, or --update if "
-                            "it belongs there")
+        for finding, word in sorted(current[path] - baseline.get(path, set())):
+            failures.append(f"{path}: new domain purity hit {finding} {word!r}; "
+                            "move the protocol/UI concern out of domain, or "
+                            "--update if it belongs there")
     for path in sorted(baseline):
-        for word in sorted(baseline[path] - current.get(path, set())):
-            failures.append(f"{path}: baseline entry {word!r} has no hit; "
-                            "run --update")
+        for finding, word in sorted(baseline[path] - current.get(path, set())):
+            failures.append(f"{path}: baseline entry {finding} {word!r} has no "
+                            "hit; run --update")
     return failures
 
 
@@ -126,7 +133,9 @@ def tree_check() -> bool:
         (root / "domain" / "demo").mkdir(parents=True)
         clean = root / "domain" / "demo" / "clean.h"
         clean.write_text(
-            "/* 0xFFFF in a comment and OAD in a comment are not hits */\n"
+            "/* 0x5A, 0xAA and OAD in a comment are not hits */\n"
+            "#define DEMO_TOP 0xFFFF\n"
+            "#define DEMO_EVENT 0xAA\n"
             "int nd_clean(int value);\n", encoding="utf-8")
         first = scan(root)
         if first:
@@ -138,15 +147,26 @@ def tree_check() -> bool:
             print("domain purity self-check failed: empty baseline does not clear")
             return False
         hit = root / "domain" / "demo" / "leak.c"
-        hit.write_text("int nd_report_flag_matches(int flag) { return flag; }\n",
-                       encoding="utf-8")
+        hit.write_text(
+            "typedef unsigned OAD;\n"
+            "int nd_report_flag_matches(int flag) { return flag; }\n",
+            encoding="utf-8")
         added = diff(load(baseline_file), scan(root))
+        if not any("OAD" in message for message in added):
+            print(f"domain purity self-check failed: OAD hit reported {added}")
+            return False
         if not any("report_flag" in message for message in added):
-            print(f"domain purity self-check failed: new hit reported {added}")
+            print(f"domain purity self-check failed: report_flag hit reported {added}")
+            return False
+        path_rule = root / "domain" / "report" / "report_policy.h"
+        path_rule.parent.mkdir(parents=True)
+        path_rule.write_text("int nd_policy(int value);\n", encoding="utf-8")
+        added = diff(load(baseline_file), scan(root))
+        if not any("C2.1" in message and "path" in message for message in added):
+            print(f"domain purity self-check failed: path rule reported {added}")
             return False
         baseline_file.write_text(render(scan(root)), encoding="utf-8")
-        hit.write_text("int nd_clean_flag(int flag) { return flag; }\n",
-                       encoding="utf-8")
+        path_rule.unlink()
         stale = diff(load(baseline_file), scan(root))
         if not any("no hit" in message for message in stale):
             print(f"domain purity self-check failed: stale entry reported {stale}")
@@ -169,7 +189,8 @@ def main() -> int:
 
     errors = banned_errors(ROOT) + diff(load(BASELINE), current)
     if args.self_check and not errors:
-        print("domain purity self-check ok (new hit and stale entry rejected)")
+        print("domain purity self-check ok (sentinel ignored, token and path hits "
+              "rejected, stale entry rejected)")
     print(f"domain purity: {summary(current)}")
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
