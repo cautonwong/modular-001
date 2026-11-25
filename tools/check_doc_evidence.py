@@ -2,13 +2,15 @@
 """Design and plan records must cite repo paths or gates, not ephemeral or
 out-of-repo evidence.
 
-A /tmp path is gone after a reboot or a cleanup, and a /home, /root or
-/var/tmp path exists only on one machine, so a reader cannot reproduce the
-claim. Command examples that need a scratch directory belong in the guides,
-not in a design or plan record.
+A /tmp path is gone after a reboot or a cleanup, and a /home, /root,
+/var/tmp, /mnt, home-relative, parent-relative or Windows path exists only on
+one machine, so a reader cannot reproduce the claim. Untracked design and plan
+records are scanned too. Command examples that need a scratch directory belong
+in the guides, not in a design or plan record.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,7 +22,8 @@ SCAN_ROOTS = ("docs/design", "docs/plans")
 
 def tracked_markdown(root: Path) -> list[Path]:
     result = subprocess.run(
-        ["git", "ls-files", "-z", "--", *SCAN_ROOTS],
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+         "--", *SCAN_ROOTS],
         cwd=root, check=True, capture_output=True, text=True,
     )
     names = [name for name in result.stdout.split("\0")
@@ -28,11 +31,15 @@ def tracked_markdown(root: Path) -> list[Path]:
     return [root / name for name in names]
 
 
-EPHEMERAL_PREFIXES = ("/tmp/", "/home/", "/root/", "/var/tmp/")
+EPHEMERAL = re.compile(
+    r"(?:(?<![\w.-])/(?:tmp|home|root|var/tmp|mnt)(?:/|\b)"
+    r"|(?<![\w.-])~/"
+    r"|(?<![\w.])\.\./(?!\.)"
+    r"|[A-Za-z]:\\)")
 
 
 def ephemeral_reference(line: str) -> bool:
-    return any(prefix in line for prefix in EPHEMERAL_PREFIXES)
+    return EPHEMERAL.search(line) is not None
 
 
 def failures(root: Path) -> list[str]:
@@ -55,6 +62,12 @@ def self_check() -> list[str]:
                            ("see /home/edge/evidence/design.md", True),
                            ("see /root/evidence/design.md", True),
                            ("see /var/tmp/evidence/design.md", True),
+                           ("see /mnt/c/Users/edge/run.log", True),
+                           ("see ~/run.log", True),
+                           ("see ../../outside/run.log", True),
+                           ("see C:\\Users\\edge\\run.log", True),
+                           ("see /homepage/design.md", False),
+                           ("see /tmpfoo", False),
                            ("see docs/design/record-retrieval.md", False)):
         if ephemeral_reference(text) != expected:
             errors.append(f"self-check failed for {text!r}")
@@ -83,6 +96,12 @@ def self_check() -> list[str]:
         if len(reported) != 2 or not any(
                 "docs/plans/dirty.md" in error for error in reported):
             errors.append("self-check: the docs/plans negative was not caught")
+        (root / "docs/design/untracked.md").write_text(
+            "see /tmp/untracked-log\n", encoding="utf-8")
+        reported = failures(root)
+        if len(reported) != 3 or not any(
+                "docs/design/untracked.md" in error for error in reported):
+            errors.append("self-check: the untracked record was not caught")
     return errors
 
 
