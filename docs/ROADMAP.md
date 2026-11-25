@@ -1,7 +1,7 @@
 # 下一阶段路线图
 
-日期：2026-11-20
-基线：`c9f7214d`。数字以 `./ci.sh` 和各 checker 的输出为准，本文只记当前值。
+日期：2026-11-25
+基线：`1287f017`。数字以 `./ci.sh` 和各 checker 的输出为准，本文只记当前值。
 
 ## 1. 目标
 
@@ -15,25 +15,25 @@
 
 硬约束：只做本地提交，不 push 远端。
 
-## 2. 当前基线（2026-11-20）
+## 2. 当前基线（2026-11-25）
 
-- 58 个组件清单；7 个产品（3 个固件、4 个非固件）；155 个单测文件。
-- `./ci.sh`：157 个 host ctest（155 单测 + 2 仿真）、strict 155；IDIS 验收
-  两个 target 各 16 条；stategrid 验收 134 行 / 105 例。
+- 58 个组件清单；7 个产品（3 个固件、4 个非固件）；164 个单测文件。
+- `./ci.sh`：166 个 host ctest（164 单测 + 2 仿真）、strict 164；IDIS 验收
+  两个 target 各 16 条；stategrid 验收 143 行 / 109 例。
 - 形式化：6 个 CBMC harness、2 个 Frama-C/Eva harness、4 个 TLA+ spec、
   6 个 Lean 模块，`formal: ok`。
-- 可变全局 248 条（76 文件，28 在头文件）；product-link 源例外 22 条；
+- 可变全局 117 条（40 文件，28 在头文件）；product-link 源例外 0 条；
   reachability 例外 0 条；`shortcut:` 7 条。
 - IDIS ROM（pinned Arm GNU 14.3.rel1，103 KiB = 105,472 B）：
-  裸机 POLL 94,968、裸机 IRQ 97,452、FreeRTOS POLL 99,188、
-  FreeRTOS IRQ 101,868；最紧余量 3,604 B。数字是 ROM load span（含 section
+  裸机 POLL 95,344、裸机 IRQ 97,948、FreeRTOS POLL 99,624、
+  FreeRTOS IRQ 102,432；最紧余量 3,040 B。数字是 ROM load span（含 section
   间对齐填充），等于链接产物的 `.bin` 大小。
 - `check_layers`、`check_components`、`check_platform_boundary` 全 0。
 
-2026-11-23 更新：components 58；host 157（155 单测 + 2 仿真），strict 155；
+2026-11-25 更新：components 58；host 166（164 单测 + 2 仿真），strict 164；
 product-link 源例外 0（产品级 `sources:` 选择 + 全局 accounting 规则，见
 `docs/product-link-audit.md`）；reachability 0；ROM load span
-95,068 / 97,552 / 99,288 / 101,968，最紧余量 3,504 B。
+95,344 / 97,948 / 99,624 / 102,432，最紧余量 3,040 B。
 
 ## 3. 已完成（从待办中删除）
 
@@ -56,11 +56,11 @@ product-link 源例外 0（产品级 `sources:` 选择 + 全局 accounting 规�
 
 ## 4. P0 近期（守住绿色 + 还债）
 
-1. **烧可变全局：248 → 0。** 分布：stategrid 83、IDIS FreeRTOS 50、
-   IDIS 45、infra/boot 40、host 9、其余 21。先从 `application/ports/*.c`
+1. **烧可变全局：117 → 0。** 分布：stategrid 50、infra 46、host 9、
+   IDIS 5、IDIS FreeRTOS 4、components 3。先从 `application/ports/*.c`
    的三个 `bound` 标志开始，改为组合根一次性绑定；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
-2. **ROM 账。** IRQ 余量 3,504 B，新固件功能先看 IRQ 列；数字以
+2. **ROM 账。** IRQ 余量 3,040 B，新固件功能先看 IRQ 列；数字以
    `tools/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。
