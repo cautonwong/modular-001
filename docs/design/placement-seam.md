@@ -33,8 +33,8 @@ wave 按所有权执行；守卫只检查所有权不变式，不再为单个 fi
 | C2.2 权限策略 | `domain/security/security_mode.{c,h}` | 语义判定留 `domain/security`；OI/OAD/word 表进 `application/adapters/dl698` | domain 新 `security_policy`：按操作类（GET/SET/ACTION）× 安全等级判定；dl698 把 OI/OAD 映射成操作类 | W2 |
 | C2.2 请求分类 | `domain/security/security_request.{c,h}` | 语义请求结构与判定留 `domain/security`（去掉 oad 与 wire choice）；OI/OAD/wire choice 映射进 `application/adapters/dl698` | domain `nd_security_request_t`：security/verification choice 的语义值、auth timeout、plain_read_allowed、report/get 判定；dl698 把 OI/OAD 和 wire choice 映射进该结构 | W2 |
 | C2.2 ESAM 结果 | `domain/security/esam_result.{c,h}` | `components/services/security`（*） | `nd_esam_result_class_t` 语义分类；adapter 消费 | W2 |
-| C2.4 时间编码 | `domain/common/time_format.{c,h}` | `application/adapters/dl698` | 无（wire 编码；product 可直接 include application） | W3 |
-| C2.5 push 设置 | `domain/push/push.{c,h}` | `components/services/push` | 设置/目标结构；IDIS cosem 与 stategrid adapter 都消费 | W3 |
+| C2.4 时间编码 | `domain/common/time_format.{c,h}` | `components/services/time_format` | 共享 wire 时间编解码；消费者同时有 645 mapper（ctl_14_check.c、ctl_14_write.c、ctl_other.c）与 698 mapper（fr_axdr.c、set_4_Parameter.c、action_4_Parameter.c、action_f_Other.c），另有 `tariff/legacy/touFee.c` 与 host 测试。application 不能 include protocol，645/698 mapper 也不能互相依赖，services 是唯一被 application 与 product 同时允许的共享层 | W3 |
+| C2.5 push 设置 | `domain/push/push.{c,h}` | `components/services/push` | 设置/目标结构；消费者只有 IDIS 两个 target（`app/main.c`、cosem `nd_ic_push.c`）与 host 测试，没有 application/stategrid 消费者 | W3 |
 | C2.6 记录捕获/事件 OAD | `domain/events/record_capture.{c,h}`、`power_event.{c,h}`、`program_list.{c,h}`、`event_catalog.{c,h}` | 事件 identity/kind/去抖留 `domain/events`；OAD 映射、可见性规则、`0xAA` 后缀进 `application/adapters/dl698` | domain 保留 kind/identity；dl698 提供 `record_capture_view`、`event_oad_view`（含 power-off 后缀判定） | W3 |
 | C2.7 冻结容量 | `domain/freeze/storage.{c,h}` | 端口留 `domain/freeze`（按字节/记录数表达容量）；实现进 `infra/storage/freeze_layout` | domain 定义 `nd_freeze_capacity_port_t { void *ctx; uint32_t (*units)(void *ctx, uint8_t on_flash, uint32_t record_bytes, uint32_t records); }`，组合根绑定；扇区几何（擦除块、扇区首尾、flash/EEPROM 差异）由 infra 实现持有 | W3 |
 | C2.8 M-Bus | `domain/mbus/mbus_client.{c,h}` | `components/services/mbus` | 地址分配与身份归 adapter/服务；IDIS cosem 消费 | W3 |
@@ -81,6 +81,12 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
   plain_read_allowed、report/get 判定）留 `domain/security`；`domain/security/
   security_request` 去掉 oad 与 wire choice 字段，dl698 负责 OI/OAD 与 wire
   choice 到语义结构的映射。
+- 时间编解码是 645 与 698 共享的 wire codec，放 `components/services/time_format`；
+  services 可被 application 与 product 同时 include，避免 645 mapper 依赖 698
+  adapter（application 也不能 include protocol）。
+- push 与 M-Bus 的消费者是 IDIS target 与 host 测试；模块放
+  `components/services/push` 与 `components/services/mbus`，IDIS 清单从 domain
+  换成 services 组件。
 - M-Bus 地址分配与身份编码归 adapter/service；domain 只保留“读值/时间”语义。
 - bus 只带协议中立事件（秒/分、电源、按键、告警）；DL645/DL698 帧主题由
   adapter 在组合根注册，core 不出现协议名。
@@ -94,7 +100,7 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
 | --- | --- | --- | --- | --- | --- |
 | W1（完成） | report_policy/retry | test_report_* | firmware_acceptance | +8 B | C2.1/C2.3 path 已删 |
 | W2 security | security_mode 拆分（语义策略留 domain、OI/OAD 表进 dl698）、security_request 语义化（去 oad/wire choice）、esam_result | test_security_*、ACC-SEC-*（含 blocked 探针不翻） | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM 0（仅清单变化） | 删 C2.2 path（security_mode/esam_result）与对应 oad token 基线；IDIS 清单去 domain.security |
-| W3 语义模块 | time_format、push、record_capture/power_event/program_list/event_catalog 的 OAD 与可见性拆分、freeze 容量端口 + freeze_layout、M-Bus、`0xAA` 后缀 | 各模块单测（含 freeze 端口形状、四个事件文件的 OAD 映射）+ ACC-TAR/ACC-EVT/ACC-MB 相关；IDIS cosem 用例 | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM/BSS 0（纯移动） | 删 C2.4/C2.5/C2.6/C2.7/C2.8 path 与 C6.1 后缀条；基线删除覆盖 record_capture/power_event/program_list/event_catalog 的 oad token；IDIS 清单把 domain.push/mbus 换成 services 组件；W3 结束启用 check:product-callers |
+| W3 语义模块 | time_format、push、record_capture/power_event/program_list/event_catalog 的 OAD 与可见性拆分、freeze 容量端口 + freeze_layout、M-Bus、`0xAA` 后缀 | 各模块单测（含 freeze 端口形状、四个事件文件的 OAD 映射）+ ACC-TAR/ACC-EVT/ACC-MB 相关；IDIS cosem 用例 | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM/BSS 0（纯移动） | 删 C2.4/C2.5/C2.6/C2.7/C2.8 path 与 C6.1 后缀条（time_format 进 services/time_format，push/mbus 进 services，IDIS 清单换组件）；基线删除覆盖 record_capture/power_event/program_list/event_catalog 的 oad token；IDIS 清单把 domain.push/mbus 换成 services 组件；W3 结束启用 check:product-callers |
 | W4 bus | nd_bus 帧主题、adapter 注册、组合根 | 新增 topic 注册测试；自检断言 `nd_bus.h` 不含 DL645/DL698 名字且注册是唯一路径 | firmware_acceptance | stategrid ≤ +64 B | 无 domain-purity 项；C2.9 由新 topic API 消除 |
 | W5 meter_base_view + 客户码 | meter_base_view 头、application/ports 端口、target persistence、status.h 客户码映射 | test_meter_base_view、`customer_event_map(0xAA)=SET`、`customer_event_map(0x55)=...`、ACC-LC/ACC-EVT 回归 | firmware_acceptance | stategrid ≤ +200 B | 删 C6.1 剩余客户常量条目；C6.3 由端口替代 |
 
