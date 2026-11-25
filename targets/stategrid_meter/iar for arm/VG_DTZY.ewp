@@ -2812,6 +2812,7 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\relay_control_adapter.c</name>
+        <name>$PROJ_DIR$\..\app\relay_control_ui.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\record_storage_adapter.c</name>

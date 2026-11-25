@@ -15,13 +15,6 @@ domain/events/record_capture.h C2.2 oad
 domain/events/record_capture.h C2.6 path
 domain/freeze/storage.c C2.7 path
 domain/freeze/storage.h C2.7 path
-domain/load_control/load_control.c C3.2 full_display
-domain/load_control/load_control.c C3.2 key_pressed
-domain/load_control/load_control.c C3.2 path
-domain/load_control/load_control.c C6.1 0x5A
-domain/load_control/load_control.h C3.2 full_display
-domain/load_control/load_control.h C3.2 key_pressed
-domain/load_control/load_control.h C3.2 path
 domain/push/push.c C2.5 path
 domain/push/push.h C2.5 path
 domain/report/report_policy.c C2.1 path

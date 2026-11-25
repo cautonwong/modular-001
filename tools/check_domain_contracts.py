@@ -34,7 +34,6 @@ PATH_FINDINGS = [
     ("C2.6", "domain/events/record_capture.*"),
     ("C2.7", "domain/freeze/storage.*"),
     ("C3.1", "domain/display/backlight*"),
-    ("C3.2", "domain/load_control/load_control.*"),
     ("C6.1", "domain/events/power_event.*"),
 ]
 

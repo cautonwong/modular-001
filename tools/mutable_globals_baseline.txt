@@ -89,11 +89,11 @@ targets/stategrid_meter/app/metering_energy_adapter.c state_buffer 26
 targets/stategrid_meter/app/metering_energy_adapter.c state_arena 27
 targets/stategrid_meter/app/metering_energy_adapter.c energy 28
 targets/stategrid_meter/app/metering_energy_adapter.c ledger 48
-targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk 20
-targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk 20
-targets/stategrid_meter/app/relay_control_adapter.c state_buffer 38
-targets/stategrid_meter/app/relay_control_adapter.c state_arena 39
-targets/stategrid_meter/app/relay_control_adapter.c control 40
+targets/stategrid_meter/app/relay_control_adapter.c relay_off_chk 21
+targets/stategrid_meter/app/relay_control_adapter.c relay_on_chk 21
+targets/stategrid_meter/app/relay_control_adapter.c state_buffer 39
+targets/stategrid_meter/app/relay_control_adapter.c state_arena 40
+targets/stategrid_meter/app/relay_control_adapter.c control 41
 targets/stategrid_meter/app/stategrid_context.c meter_events 6
 targets/stategrid_meter/app/stategrid_context.c meter_events_buf 7
 targets/stategrid_meter/app/stategrid_context.c lowpower_events 8

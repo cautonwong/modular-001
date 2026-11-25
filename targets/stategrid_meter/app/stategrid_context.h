@@ -15,6 +15,7 @@
 #include "domain/common/timer.h"
 #include "targets/stategrid_meter/app/display/backlight.h"
 #include "domain/load_control/relay_status.h"
+#include "targets/stategrid_meter/app/relay_control_ui.h"
 #include "domain/metering/metering_input.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "infra/memory/arena.h"
@@ -78,6 +79,7 @@ typedef struct stategrid_context_t
     nd_metering_input_port_t metering_input;
     nd_dl698_parameter_port_t parameter;
     struct nd_fr698_report_state fr698_report;
+    relay_control_ui_state_t relay_ui;
     struct connect_request_t cfg_connect;
     stategrid_board_state_t *board;
 } stategrid_context_t;

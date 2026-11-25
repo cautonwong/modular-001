@@ -213,6 +213,10 @@ target_sources(test_demand_adapter PRIVATE
 
 # rn8209c_get lives in the legacy metering translation unit. The test drives
 # that entry directly and supplies the rest of the unit's linker surface.
+target_sources(test_relay_control_ui PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/relay_control_ui.c
+)
+
 target_sources(test_rn8209c_get PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/metering/electrical_measurement.c
 )
