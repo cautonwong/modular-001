@@ -28,7 +28,7 @@ PATH_FINDINGS = [
 ]
 
 TOKEN_FINDINGS = [
-    ("C2.2", "oad", re.compile(r"\boad\b", re.IGNORECASE)),
+    ("C2.2", "oad", re.compile(r"(?:\b|_)oad(?:_|\b)", re.IGNORECASE)),
     ("C2.1", "report_flag", re.compile(r"report_flag")),
     ("C2.1", "report_mode", re.compile(r"report_mode")),
     ("C2.1", "report_3320", re.compile(r"report[a-z_]*3320", re.IGNORECASE)),
@@ -128,7 +128,7 @@ def tree_check() -> bool:
             "/* 0x5A, 0xAA and OAD in a comment are not hits */\n"
             "#define DEMO_TOP 0xFFFF\n"
             "#define DEMO_EVENT 0xAA\n"
-            "struct demo_fifo { uint16_t push; };\n"
+            "struct demo_fifo { uint16_t push; uint16_t download; uint16_t road; };\n"
             "int nd_clean(int value);\n", encoding="utf-8")
         first = scan(root)
         if first:
@@ -160,9 +160,10 @@ def tree_check() -> bool:
         module_probe.write_text(
             "int nd_mbus_init(void);\n"
             "int nd_push_init(void);\n"
-            "int time_format_probe(void);\n", encoding="utf-8")
+            "int time_format_probe(void);\n"
+            "uint32_t nd_event_oad_view(void);\n", encoding="utf-8")
         module = diff(load(baseline_file), scan(root))
-        for label in ("nd_mbus_", "nd_push_", "time_format"):
+        for label in ("nd_mbus_", "nd_push_", "time_format", "oad"):
             if not any(label in message for message in module):
                 print(f"domain purity self-check failed: {label} hit reported {module}")
                 return False

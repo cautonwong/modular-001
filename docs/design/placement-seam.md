@@ -76,8 +76,8 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
 - 报表决策按语义事件类（起报/止报/2015 类）而不是 OAD；OAD 选择留给 adapter。
 - 冻结容量数学（扇区/字节、flash/EEPROM 差异）放 `infra/storage/
   freeze_layout`，target `gs_freeze` 直接调用；domain/freeze 只做时间与回补
-  状态机。domain 没有容量消费者，因此不定义 `nd_freeze_capacity_port_t`，也
-  不在组合根绑定；将来 domain 真需要容量时再按消费者定义端口。
+  状态机。domain 没有容量消费者，因此不定义容量端口，也不在组合根绑定；将来
+  domain 真需要容量时再按消费者定义端口。
 - 安全请求语义（security/verification choice 的语义值、auth timeout、
   plain_read_allowed、report/get 判定）留 `domain/security`；`domain/security/
   security_request` 去掉 oad 与 wire choice 字段，dl698 负责 OI/OAD 与 wire
@@ -101,7 +101,7 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
 | --- | --- | --- | --- | --- | --- |
 | W1（完成） | report_policy/retry | test_report_* | firmware_acceptance | +8 B | C2.1/C2.3 path 已删 |
 | W2 security | security_mode 拆分（语义策略留 domain、OI/OAD 表进 dl698）、security_request 语义化（去 oad/wire choice）、esam_result | test_security_*、ACC-SEC-*（含 blocked 探针不翻） | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM 0（仅清单变化） | 删 C2.2 path（security_mode/esam_result）与对应 oad token 基线；IDIS 清单去 domain.security |
-| W3 语义模块 | time_format、push、record_capture/power_event/program_list/event_catalog 的 OAD 与可见性拆分、freeze 容量端口 + freeze_layout、M-Bus、`0xAA` 后缀 | 各模块单测（含 freeze 端口形状、四个事件文件的 OAD 映射）+ ACC-TAR/ACC-EVT/ACC-MB 相关；IDIS cosem 用例 | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM/BSS 0（纯移动） | 删 C2.4/C2.5/C2.6/C2.7/C2.8 path 与 C6.1 后缀条（time_format 进 services/time_format，push/mbus 进 services，IDIS 清单换组件；freeze 容量进 infra/storage/freeze_layout，无 domain 端口）；基线删除覆盖 record_capture/power_event/program_list/event_catalog 的 oad token；IDIS 清单把 domain.push/mbus 换成 services 组件；W3 结束启用 check:product-callers |
+| W3 语义模块 | time_format、push、record_capture/power_event/program_list/event_catalog 的 OAD 与可见性拆分、freeze 容量数学 + infra/storage/freeze_layout、M-Bus、`0xAA` 后缀 | 各模块单测（含 freeze 布局数学（flash/EEPROM）、四个事件文件的 OAD 映射）+ ACC-TAR/ACC-EVT/ACC-MB 相关；IDIS cosem 用例 | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM/BSS 0（纯移动） | 删 C2.4/C2.5/C2.6/C2.7/C2.8 path 与 C6.1 后缀条（time_format 进 services/time_format，push/mbus 进 services，IDIS 清单换组件；freeze 容量进 infra/storage/freeze_layout，无 domain 端口）；基线删除覆盖 record_capture/power_event/program_list/event_catalog 的 oad token；IDIS 清单把 domain.push/mbus 换成 services 组件；W3 结束启用 check:product-callers |
 | W4 bus | nd_bus 帧主题、adapter 注册、组合根 | 新增 topic 注册测试；自检断言 `nd_bus.h` 不含 DL645/DL698 名字且注册是唯一路径 | firmware_acceptance | stategrid ≤ +64 B | 无 domain-purity 项；C2.9 由新 topic API 消除 |
 | W5 meter_base_view + 客户码 | meter_base_view 头、application/ports 端口、target persistence、status.h 客户码映射 | test_meter_base_view、`customer_event_map(0xAA)=SET`、`customer_event_map(0x55)=...`、ACC-LC/ACC-EVT 回归 | firmware_acceptance | stategrid ≤ +200 B | 删 C6.1 剩余客户常量条目；C6.3 由端口替代 |
 
