@@ -156,6 +156,8 @@ IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保
    `ci_matrix.py`。
 5. 清单：product.yaml、IAR .ewp、tests/CMakeLists、component.yaml 与源码同
    commit 更新；`firmware_sim_manifest.py` 输出无死路径。
+6. 组件收尾：wave 结束时删除原组件的 component.yaml 与空目录，不留空组件；
+   tools 里的分析元数据同步改到新路径，grep 全仓（排除历史设计记录）无旧路径。
 
 最终状态：`tools/domain_purity_baseline.txt` 为空（或只剩带 reason/到期日/
 批准人的语义例外），`check:product-callers` 基线为空，所有 product 闭包自洽，
