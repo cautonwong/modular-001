@@ -13,6 +13,10 @@ braces, so they do not count. const objects, const pointers, extern
 declarations, typedefs, prototypes and function definitions are not counted.
 IAR @ placement is dropped before the declarator name is read. Anonymous
 struct, union and enum objects are counted through their declarator name.
+Function-pointer declarators are counted unless the pointer itself is const,
+and __attribute__/__declspec clauses are stripped before parsing. Function
+prototypes, including ones with function-pointer parameters or a pointer
+return, are not variables and are skipped.
 
 Owned sources are domain, application, components, targets and infra.
 infra/third_party, infra/soc/**/vendor and infra/security/crypto are vendor trees,
@@ -40,6 +44,8 @@ VENDOR = {("infra", "third_party"), ("infra", "security", "crypto")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 IDENT = re.compile(r"[A-Za-z_]\w*")
+FUNCTION_POINTER = re.compile(r"\(\s*\*(?P<const>const\s+)?(?P<name>[A-Za-z_]\w*)")
+ATTRIBUTE = re.compile(r"__attribute__|__declspec")
 AGGREGATE_KEYWORD = re.compile(r"\b(?:struct|union|enum)\b")
 QUALIFIERS = {"const", "volatile", "static", "inline", "struct", "union",
               "enum", "register", "extern"}
@@ -71,6 +77,17 @@ SELF_CHECK = (
     ("void run(void) {\n    static struct { int x; } local;\n}",
      [("local", 2)]),
     ("static struct named { int x; } tagged;", [("tagged", 1)]),
+    # function pointers and attribute clauses
+    ("static void (*handler)(void);", [("handler", 1)]),
+    ("static void (*const handler)(void);", []),
+    ("static int (*handlers[2])(void);", [("handlers", 1)]),
+    ("int filter(int (*callback)(void *), void *ctx);", []),
+    ("uint32_t (*get_ptr(void *instance))[2];", []),
+    ("static int x = f(1);", [("x", 1)]),
+    ("static int aligned_buf[4] __attribute__((aligned(4)));",
+     [("aligned_buf", 1)]),
+    ("static struct { int x; } state __attribute__((aligned(4)));",
+     [("state", 1)]),
     # two same-named statics in one file stay distinct
     ("void a(void) {\n    static int state;\n}\n"
      "void b(void) {\n    static int state;\n}",
@@ -128,6 +145,36 @@ def strip_braces(stmt: str) -> str:
     return "".join(kept)
 
 
+def strip_attributes(stmt: str) -> str:
+    """Drop __attribute__/__declspec clauses, which may contain parentheses."""
+    out = []
+    position = 0
+    while True:
+        match = ATTRIBUTE.search(stmt, position)
+        if match is None:
+            out.append(stmt[position:])
+            return "".join(out)
+        out.append(stmt[position:match.start()])
+        start = match.end()
+        while start < len(stmt) and stmt[start].isspace():
+            start += 1
+        if start >= len(stmt) or stmt[start] != "(":
+            position = match.end()
+            continue
+        depth = 0
+        end = start
+        for index in range(start, len(stmt)):
+            if stmt[index] == "(":
+                depth += 1
+            elif stmt[index] == ")":
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+        out.append(" ")
+        position = end
+
+
 def fragments(stmt: str) -> list[str]:
     """Split a declaration at top-level commas, including initializers."""
     parts: list[str] = []
@@ -157,14 +204,38 @@ def anonymous_aggregate(stmt: str) -> bool:
     return stmt[match.end():].lstrip().startswith("{")
 
 
+def is_prototype(stmt: str) -> bool:
+    """True for a function prototype, including one returning a pointer."""
+    head = stmt.split("=", 1)[0]
+    match = re.search(r"\(", head)
+    if match is None:
+        return False
+    if head[match.end():].lstrip().startswith("*"):
+        pointer = FUNCTION_POINTER.search(head)
+        return bool(pointer is not None
+                    and head[pointer.end():].lstrip().startswith("("))
+    before = head[:match.start()].rstrip()
+    return bool(before and (before[-1].isalnum() or before[-1] == "_"))
+
+
 def declared(stmt: str) -> list[tuple[str, str]]:
     """Classify every declarator in a declaration as a mutable pointer,
     array, or object."""
     found: list[tuple[str, str]] = []
+    stmt = strip_attributes(stmt)
+    if is_prototype(stmt):
+        return found
     anonymous = anonymous_aggregate(stmt)
     base_const = False
     for index, fragment in enumerate(fragments(strip_braces(stmt))):
         decl = fragment.split("@", 1)[0].split("=", 1)[0]
+        pointer = FUNCTION_POINTER.search(decl)
+        if pointer is not None:
+            if pointer.group("const") is None:
+                found.append(("pointer", pointer.group("name")))
+            if index == 0:
+                base_const = "const" in decl[:pointer.start()].split()
+            continue
         if "(" in decl:
             continue
         bare = []
