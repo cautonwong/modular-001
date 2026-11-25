@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "board_transport.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
@@ -16,6 +17,15 @@ typedef struct stategrid_board_state {
     nd_mx25l3206e_t *flash;
     nd_esam_storage_t esam_storage;
     nd_esam_t *esam;
+#if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
+    nd_board_spi_dma_t spi_dma;
+    uint8_t spi_dma_ready;
+    nd_board_spi_dma_t esam_dma;
+    uint8_t esam_dma_ready;
+    uint8_t esam_tx_stage[ND_BOARD_SPI_DMA_CHUNK];
+    uint8_t esam_rx_sink[ND_BOARD_SPI_DMA_CHUNK];
+    uint16_t esam_tx_used;
+#endif
 } stategrid_board_state_t;
 
 void stategrid_board_init(stategrid_board_state_t *state);

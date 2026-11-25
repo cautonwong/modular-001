@@ -28,20 +28,24 @@ void nd_esam_power_set(int on)
     power_state = on;
 }
 
-void nd_board_spi_flush(nd_board_spi_t bus)
+void nd_board_spi_flush(stategrid_board_state_t *state, nd_board_spi_t bus)
 {
+    (void)state;
     (void)bus;
 }
 
-void nd_board_spi_select(nd_board_spi_t bus, int active)
+void nd_board_spi_select(stategrid_board_state_t *state, nd_board_spi_t bus,
+                         int active)
 {
+    (void)state;
     (void)bus;
     (void)active;
 }
 
-int nd_board_spi_transfer(nd_board_spi_t bus, const uint8_t *tx, uint8_t *rx,
-                          uint16_t len)
+int nd_board_spi_transfer(stategrid_board_state_t *state, nd_board_spi_t bus,
+                          const uint8_t *tx, uint8_t *rx, uint16_t len)
 {
+    (void)state;
     (void)bus;
     (void)tx;
     (void)rx;

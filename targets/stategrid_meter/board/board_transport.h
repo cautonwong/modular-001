@@ -100,6 +100,7 @@ int nd_board_uart_rx_read(nd_board_uart_rx_t *rx, uint8_t *byte,
 
 typedef struct {
     nd_board_op_t op;
+    void *hw_ctx;
     const uint8_t *tx;
     uint8_t *rx;
     uint16_t len;
@@ -117,13 +118,14 @@ int nd_board_spi_dma_transfer(nd_board_spi_dma_t *dma, const uint8_t *tx,
                               uint8_t *rx, uint16_t len, uint32_t timeout_us);
 
 /* Implemented by the SoC glue in firmware and by a fake in host tests. */
-int nd_board_spi_dma_hw_start(const uint8_t *tx, uint8_t *rx, uint16_t len);
-void nd_board_spi_dma_hw_stop(void);
+int nd_board_spi_dma_hw_start(void *ctx, const uint8_t *tx, uint8_t *rx,
+                              uint16_t len);
+void nd_board_spi_dma_hw_stop(void *ctx);
 /*
  * TX DMA completion means the bytes reached the SPI FIFO, not that they left
  * the shifter. The caller waits here before releasing chip select.
  */
-void nd_board_spi_dma_hw_wait_idle(void);
+void nd_board_spi_dma_hw_wait_idle(void *ctx);
 void nd_board_watchdog_kick(void);
 
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ

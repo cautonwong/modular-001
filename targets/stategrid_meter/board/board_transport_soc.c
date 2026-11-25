@@ -1,4 +1,5 @@
 #include "board_transport.h"
+#include "board_state.h"
 
 #include "cpu_surport.h"
 #include "target.h"
@@ -116,9 +117,6 @@ int nd_board_uart_irq_rx_done(size_t index)
 #define ND_BOARD_SPI_DMA_TX_CH DMA_CHANNEL_2
 #define ND_BOARD_SPI_DMA_RX_CH DMA_CHANNEL_3
 
-static nd_board_spi_dma_t spi_dma;
-static uint8_t spi_dma_ready;
-
 static void spi_dma_config(DMA_InitType *cfg, uint32_t src, uint32_t dst,
                            uint16_t len, uint32_t request, uint32_t src_mode,
                            uint32_t dst_mode)
@@ -139,8 +137,11 @@ static void spi_dma_config(DMA_InitType *cfg, uint32_t src, uint32_t dst,
     cfg->TransSize = DMA_TRANSSIZE_BYTE;
 }
 
-static void spi_dma_stop(void)
+static void spi_dma_stop(stategrid_board_state_t *state)
 {
+    if (state == NULL) {
+        return;
+    }
     DMA_StopTransmit(ND_BOARD_SPI_DMA_TX_CH, ENABLE);
     DMA_Cmd(ND_BOARD_SPI_DMA_TX_CH, DISABLE);
     DMA_INTConfig(DMA_INT_C2DA, DISABLE);
@@ -155,35 +156,43 @@ static void spi_dma_stop(void)
 
 static void spi_dma_isr(void *para)
 {
-    (void)para;
+    stategrid_board_state_t *state = (stategrid_board_state_t *)para;
 
+    if (state == NULL) {
+        return;
+    }
     if (DMA_GetINTStatus(DMA_INTSTS_C2DA)) {
         DMA_ClearINTStatus(DMA_INTSTS_C2DA);
         DMA_INTConfig(DMA_INT_C2DA, DISABLE);
-        nd_board_spi_dma_tx_done(&spi_dma);
+        nd_board_spi_dma_tx_done(&state->spi_dma);
     }
     if (DMA_GetINTStatus(DMA_INTSTS_C3DA)) {
         DMA_ClearINTStatus(DMA_INTSTS_C3DA);
         DMA_INTConfig(DMA_INT_C3DA, DISABLE);
-        nd_board_spi_dma_rx_done(&spi_dma);
+        nd_board_spi_dma_rx_done(&state->spi_dma);
     }
-    if (spi_dma.tx_active == 0 && spi_dma.rx_active == 0) {
-        spi_dma_stop();
+    if (state->spi_dma.tx_active == 0 && state->spi_dma.rx_active == 0) {
+        spi_dma_stop(state);
     }
 }
 
-int nd_board_spi_dma_hw_start(const uint8_t *tx, uint8_t *rx, uint16_t len)
+int nd_board_spi_dma_hw_start(void *ctx, const uint8_t *tx, uint8_t *rx,
+                              uint16_t len)
 {
+    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
     DMA_InitType cfg;
 
-    if (spi_dma_ready == 0) {
+    if (state == NULL) {
+        return -1;
+    }
+    if (state->spi_dma_ready == 0) {
         struct isr_reg_ctx_t reg;
 
         reg.IsrFunctionRegister = spi_dma_isr;
-        reg.para = NULL;
+        reg.para = state;
         reg.irq_index = 0;
         (void)Isr_handle_regsit(&reg, IRQ_DMA);
-        spi_dma_ready = 1;
+        state->spi_dma_ready = 1;
     }
 
     DMA_DeInit(ND_BOARD_SPI_DMA_TX_CH);
@@ -215,14 +224,16 @@ int nd_board_spi_dma_hw_start(const uint8_t *tx, uint8_t *rx, uint16_t len)
     return 0;
 }
 
-void nd_board_spi_dma_hw_stop(void)
+void nd_board_spi_dma_hw_stop(void *ctx)
 {
-    spi_dma_stop();
+    spi_dma_stop((stategrid_board_state_t *)ctx);
 }
 
-void nd_board_spi_dma_hw_wait_idle(void)
+void nd_board_spi_dma_hw_wait_idle(void *ctx)
 {
     uint32_t timeout = ND_BOARD_SPI_TIMEOUT_US;
+
+    (void)ctx;
 
     while ((SPI2->MISC_ & SPI_MISC_BSY_Msk) != 0
            || (SPI2->MISC_ & SPI_MISC_TFE) == 0) {
@@ -239,20 +250,24 @@ void nd_board_spi_dma_hw_wait_idle(void)
 
 #else
 
-int nd_board_spi_dma_hw_start(const uint8_t *tx, uint8_t *rx, uint16_t len)
+int nd_board_spi_dma_hw_start(void *ctx, const uint8_t *tx, uint8_t *rx,
+                              uint16_t len)
 {
+    (void)ctx;
     (void)tx;
     (void)rx;
     (void)len;
     return -1;
 }
 
-void nd_board_spi_dma_hw_stop(void)
+void nd_board_spi_dma_hw_stop(void *ctx)
 {
+    (void)ctx;
 }
 
-void nd_board_spi_dma_hw_wait_idle(void)
+void nd_board_spi_dma_hw_wait_idle(void *ctx)
 {
+    (void)ctx;
 }
 
 #endif

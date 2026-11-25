@@ -10,22 +10,27 @@ static int bus_select(void *ctx, int active)
     if (ctx == NULL) {
         return -1;
     }
-    nd_board_spi_select(ND_BOARD_SPI_FLASH, active);
+    nd_board_spi_select((stategrid_board_state_t *)ctx, ND_BOARD_SPI_FLASH,
+                        active);
     return 0;
 }
 
 static int bus_transfer(void *ctx, const uint8_t *tx, uint16_t tx_len,
                         uint8_t *rx, uint16_t rx_len)
 {
-    if (ctx == NULL) {
+    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
+
+    if (state == NULL) {
         return -1;
     }
     if (tx_len != 0
-        && nd_board_spi_transfer(ND_BOARD_SPI_FLASH, tx, NULL, tx_len) != 0) {
+        && nd_board_spi_transfer(state, ND_BOARD_SPI_FLASH, tx, NULL,
+                                 tx_len) != 0) {
         return -1;
     }
     if (rx_len != 0
-        && nd_board_spi_transfer(ND_BOARD_SPI_FLASH, NULL, rx, rx_len) != 0) {
+        && nd_board_spi_transfer(state, ND_BOARD_SPI_FLASH, NULL, rx,
+                                 rx_len) != 0) {
         return -1;
     }
     return 0;

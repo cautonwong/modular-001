@@ -10,55 +10,63 @@
 
 static int bus_transfer(void *ctx, uint8_t tx, uint8_t *rx)
 {
-    if (ctx == NULL) {
+    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
+
+    if (state == NULL) {
         return -1;
     }
     if (rx == NULL) {
-        (void)nd_board_spi_transfer(ND_BOARD_SPI_ESAM, &tx, NULL, 1);
+        (void)nd_board_spi_transfer(state, ND_BOARD_SPI_ESAM, &tx, NULL, 1);
         return 0;
     }
     if (ANA_GetStatus(ANA_STATUS_VDCINDROP)) {
         return ND_ESAM_BUS_POWER_DOWN;
     }
     mcu_clear_watchdog();
-    (void)nd_board_spi_transfer(ND_BOARD_SPI_ESAM, NULL, rx, 1);
+    (void)nd_board_spi_transfer(state, ND_BOARD_SPI_ESAM, NULL, rx, 1);
     return 0;
 }
 
 static void bus_cs(void *ctx, int high)
 {
-    if (ctx == NULL) {
+    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
+
+    if (state == NULL) {
         return;
     }
     if (high) {
-        nd_board_spi_flush(ND_BOARD_SPI_ESAM);
+        nd_board_spi_flush(state, ND_BOARD_SPI_ESAM);
     }
     nd_esam_cs_set(high);
 }
 
 static void bus_power(void *ctx, int on)
 {
-    if (ctx == NULL) {
+    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
+
+    if (state == NULL) {
         return;
     }
     if (on) {
         nd_esam_power_set(1);
-        nd_board_spi_select(ND_BOARD_SPI_ESAM, 1);
+        nd_board_spi_select(state, ND_BOARD_SPI_ESAM, 1);
         (void)mcu_delay_ms_power_down_quit(100);
         return;
     }
     nd_esam_power_set(0);
-    nd_board_spi_select(ND_BOARD_SPI_ESAM, 0);
+    nd_board_spi_select(state, ND_BOARD_SPI_ESAM, 0);
 }
 
 static void bus_delay(void *ctx, uint32_t us)
 {
-    if (ctx == NULL) {
+    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
+
+    if (state == NULL) {
         return;
     }
     /* The driver holds CS after the last request byte; clock staged DMA
        before that hold so the chip sees the same transfer-then-hold order. */
-    nd_board_spi_flush(ND_BOARD_SPI_ESAM);
+    nd_board_spi_flush(state, ND_BOARD_SPI_ESAM);
     mcu_clear_watchdog();
     mcu_delay_us((uint16_t)us);
 }
