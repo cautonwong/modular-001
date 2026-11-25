@@ -6,8 +6,8 @@
 #include "report_list.h"
 #include "meter_base_view.h"
 #include "domain/common/status.h"
-#include "domain/report/report_policy.h"
-#include "domain/report/report_retry.h"
+#include "application/adapters/dl698/report_policy.h"
+#include "application/adapters/dl698/report_retry.h"
 #include "report_encoder.h"
 
 int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)

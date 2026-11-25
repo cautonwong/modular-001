@@ -2651,10 +2651,10 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\report\report_policy.c</name>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_policy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\report\report_retry.c</name>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_retry.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>

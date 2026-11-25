@@ -1,5 +1,5 @@
-#ifndef ND_DOMAIN_REPORT_POLICY_H
-#define ND_DOMAIN_REPORT_POLICY_H
+#ifndef ND_APPLICATION_DL698_REPORT_POLICY_H
+#define ND_APPLICATION_DL698_REPORT_POLICY_H
 
 #include <stddef.h>
 #include <stdint.h>

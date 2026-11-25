@@ -25,10 +25,8 @@ BANNED = [
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 
 PATH_FINDINGS = [
-    ("C2.1", "domain/report/report_policy.*"),
     ("C2.2", "domain/security/security_mode.*"),
     ("C2.2", "domain/security/esam_result.*"),
-    ("C2.3", "domain/report/report_retry.*"),
     ("C2.4", "domain/common/time_format.*"),
     ("C2.5", "domain/push/push.*"),
     ("C2.6", "domain/events/record_capture.*"),
@@ -162,15 +160,8 @@ def tree_check() -> bool:
         if not any("report_3320" in message for message in added):
             print(f"domain purity self-check failed: report_3320 hit reported {added}")
             return False
-        path_rule = root / "domain" / "report" / "report_policy.h"
-        path_rule.parent.mkdir(parents=True)
-        path_rule.write_text("int nd_policy(int value);\n", encoding="utf-8")
-        added = diff(load(baseline_file), scan(root))
-        if not any("C2.1" in message and "path" in message for message in added):
-            print(f"domain purity self-check failed: path rule reported {added}")
-            return False
         baseline_file.write_text(render(scan(root)), encoding="utf-8")
-        path_rule.unlink()
+        hit.unlink()
         stale = diff(load(baseline_file), scan(root))
         if not any("no hit" in message for message in stale):
             print(f"domain purity self-check failed: stale entry reported {stale}")

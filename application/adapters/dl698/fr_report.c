@@ -8,8 +8,8 @@
 #include "meter_base_view.h"
 #include "application/ports/platform.h"
 #include "domain/common/status.h"
-#include "domain/report/report_policy.h"
-#include "domain/report/report_retry.h"
+#include "application/adapters/dl698/report_policy.h"
+#include "application/adapters/dl698/report_retry.h"
 #include "fr_645_report.h"
 #include "fr_report_frames.h"
 

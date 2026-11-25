@@ -34,7 +34,6 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
     "${BLADE_ROOT}/domain/push/*.c"
     "${BLADE_ROOT}/domain/events/*.c"
     "${BLADE_ROOT}/domain/freeze/*.c"
-    "${BLADE_ROOT}/domain/report/*.c"
     "${BLADE_ROOT}/domain/security/*.c"
 )
 add_library(blade_domain STATIC ${DOMAIN_SOURCES})
@@ -149,6 +148,8 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/adapters/dl645/fr_645_data.c
     ${BLADE_ROOT}/application/adapters/dl645/fr_645_addr.c
     ${BLADE_ROOT}/application/adapters/dl645/fr_645_password.c
+    ${BLADE_ROOT}/application/adapters/dl698/report_policy.c
+    ${BLADE_ROOT}/application/adapters/dl698/report_retry.c
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_matcher.c
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_pack.c
     ${BLADE_ROOT}/application/adapters/dl698/fr_axdr_codec.c

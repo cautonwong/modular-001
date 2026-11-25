@@ -1,4 +1,4 @@
-#include "domain/report/report_policy.h"
+#include "application/adapters/dl698/report_policy.h"
 
 static uint32_t channel_oad(uint16_t channel)
 {

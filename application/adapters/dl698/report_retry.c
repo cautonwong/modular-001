@@ -1,4 +1,4 @@
-#include "domain/report/report_retry.h"
+#include "application/adapters/dl698/report_retry.h"
 
 static int retry_due(const nd_report_retry_t *state, uint8_t item)
 {
