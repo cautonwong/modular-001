@@ -4,12 +4,15 @@
 #include <stdint.h>
 
 #include "infra/drivers/storage/eeprom/eeprom.h"
+#include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
 
 typedef struct stategrid_board_state {
     nd_eeprom_storage_t eeprom_storage;
     nd_eeprom_t *eeprom;
     uint8_t DEVICE_ERR;
     uint8_t error_streak;
+    nd_mx25l3206e_storage_t flash_storage;
+    nd_mx25l3206e_t *flash;
 } stategrid_board_state_t;
 
 void stategrid_board_init(stategrid_board_state_t *state);

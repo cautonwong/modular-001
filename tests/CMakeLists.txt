@@ -278,7 +278,9 @@ target_compile_options(test_idis_board_flash_state PRIVATE
 target_sources(test_stategrid_storage_state PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/storage_device.c
     ${BLADE_ROOT}/targets/stategrid_meter/board/board_eeprom.c
+    ${BLADE_ROOT}/targets/stategrid_meter/board/board_flash.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
+    ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
 )
 target_include_directories(test_stategrid_storage_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include

@@ -405,7 +405,7 @@ void dev_init(stategrid_context_t * instance, uint8_t power_mode)
 
     nd_board_key_input_enable();
 
-    (void)board_flash();
+    (void)board_flash(instance->board);
 
     rn8209_target_power(instance, power_mode == AC_POWER_ON);
     
