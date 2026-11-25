@@ -8,7 +8,7 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "domain/common/time_format.h"
+#include "components/services/time_format/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 
 #define PROGRAMEND1	0x03FFFF	//程序空间1结束地址

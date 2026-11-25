@@ -1,6 +1,4 @@
 # path finding word
-domain/common/time_format.c C2.4 path
-domain/common/time_format.h C2.4 path
 domain/events/event_catalog.c C2.2 oad
 domain/events/event_catalog.h C2.2 oad
 domain/events/power_event.c C2.2 oad

@@ -25,7 +25,6 @@ BANNED = [
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 
 PATH_FINDINGS = [
-    ("C2.4", "domain/common/time_format.*"),
     ("C2.5", "domain/push/push.*"),
     ("C2.6", "domain/events/record_capture.*"),
     ("C2.7", "domain/freeze/storage.*"),
