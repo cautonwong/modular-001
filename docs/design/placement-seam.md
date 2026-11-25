@@ -114,18 +114,23 @@ IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保
 
 - 结构规则：`check:layers`、`check:components`（FORBIDDEN + manifest
   dependencies）保持唯一结构门禁；不加 per-finding 例外。
-- 新守卫 `check:product-callers`：对每个 product.yaml 的组件闭包（组件 paths
-  解析出的 .c 集合 + target 源）建立 caller 图；非 product 层组件的公共函数必须
-  有同一 product 闭包内的 caller（include 可见的声明），全局其它 product 的
-  caller 不计；组件内部的自调用不 credit（调用点所在 .c 不属于该组件 paths 才算）。
-  基线为空；任何无 caller 的选中组件直接失败。现有
-  `check_component_reachability.py` 的全局 caller + `reachability_baseline.txt`
-  由它替代（或缩为 legacy 主机路径的专用检查）。自检：同 product caller 通过、
-  跨 product caller 不 credit、测试/host caller 不 credit、只有组件内部自调用
-  必须失败。
+- 新守卫 `check:product-callers`（`tools/check_product_callers.py`）：只对固件产品
+  （由 target 的 CMake `PRODUCT` 或 IAR 项目派生）建立产品闭包（`product.yaml`
+  解析出的组件 `.c` + 该产品 target 目录下的 `.c`，扣除 tests 和构建目录）。非
+  product 层组件的公共函数必须有同一 product 闭包内的 caller（include 可见的
+  声明）；组件内部自调用、全局其它 product 的 caller、测试/host caller 都不
+  credit。基线为空；任何无 caller 的选中组件直接失败。非固件产品（comm_plc、
+  comm_rf、meter_gas、meter_water）是 source assembly，没有 target 源也没有
+  链接，caller 本来就不在闭包里，这是职责边界而不是例外；它们由
+  `check:product-component-usage` 证明源可解析，不由本检查判定。自检：同 product
+  caller 通过、跨 product caller 不 credit、测试/host caller 不 credit、只有组件
+  内部自调用必须失败。旧 `check_component_reachability.py`、其
+  `reachability_baseline.txt` 和 ci_matrix lane 由本检查替代并删除，不保留两套
+  重叠守卫。
 - 启用时序：W2 结束时 IDIS 仍选 domain.push/domain.mbus（W3 才换成 services），
-  空基线 checker 会误报；因此 W2 只用现有 reachability 检查并删 IDIS 的
-  domain.security，W3 完成 push/mbus 清单切换后再启用 check:product-callers。
+  空基线 checker 会误报；因此 W2 只用当时的 reachability 检查并删 IDIS 的
+  domain.security。W3 完成 push/mbus 清单切换后，W3c 启用
+  `check:product-callers` 并删除旧的全局 reachability 检查。
 - `check:domain` 的 token 规则保留（防止新代码写回 OAD/report/backlight 等词）；
   path 规则随 wave 删除，且不新增 per-finding path 规则；每个 wave 用
   `--update` 缩基线，最终基线为空，或只留带 reason、到期日、批准人的语义例外
@@ -161,5 +166,5 @@ IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保
    tools 里的分析元数据同步改到新路径，grep 全仓（排除历史设计记录）无旧路径。
 
 最终状态：`tools/domain_purity_baseline.txt` 为空（或只剩带 reason/到期日/
-批准人的语义例外），`check:product-callers` 基线为空，所有 product 闭包自洽，
+批准人的语义例外），`check:product-callers` 基线为空，所有固件 product 闭包自洽，
 domain 只保留协议中立的业务语义。

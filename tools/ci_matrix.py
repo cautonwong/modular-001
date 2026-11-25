@@ -312,7 +312,8 @@ def main() -> int:
     print("== shared checks ==")
     for label, command in [
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
-        ("check:component-reachability", [sys.executable, str(root / "tools/check_component_reachability.py")]),
+        ("check:product-callers", [sys.executable, str(root / "tools/check_product_callers.py"),
+                                   "--self-check"]),
         ("check:component-standard", [sys.executable, str(root / "tools/check_component_standard.py")]),
         ("check:board-modes", [str(root / "tools/check-board-modes.sh")]),
         ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py"),
