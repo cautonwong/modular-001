@@ -50,8 +50,8 @@ while IFS='@' read -r name harness source want_count want_location mutation; do
         failed=1
         continue
     fi
-    if ! grep -A2 '^\[eva:alarm\]' "$dir/mutated.log" \
-        | grep -qF "$want_location"; then
+    alarm_context="$(grep -A2 '^\[eva:alarm\]' "$dir/mutated.log" || true)"
+    if ! grep -qF "$want_location" <<< "$alarm_context"; then
         echo "negative: $name: no alarm at '$want_location'"
         failed=1
         continue
