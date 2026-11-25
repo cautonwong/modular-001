@@ -343,6 +343,8 @@ def main() -> int:
         ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
         ("check:drivers", [sys.executable, str(root / "tools/check_drivers.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
+        ("check:tariff-limits", [sys.executable, str(root / "tools/check_tariff_limits.py"),
+                                 "--self-check"]),
         ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
                                 "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
                                 "--elf", str(host_build / "firmware_sim")]),

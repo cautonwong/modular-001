@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "domain/tariff/tariff.h"
 #include "fr_698.h"
 #include "application/adapters/dl698/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
@@ -101,7 +102,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf)
                         break;
                     case 0x4013://周休日日时段表号
                         if(*p != 17) return -DAR_TYPE_NOT_MATCH;
-                        if (( p[1] ==  0 ) || ( p[1] >  MaxTouTabNum )) return -DAR_OTHERS_ERROR;
+                        if (( p[1] ==  0 ) || ( p[1] >  ND_TARIFF_MAX_DAY_TABLES )) return -DAR_OTHERS_ERROR;
                         //保存编程前
                         nd_get(instance, id, timer, 2, NULL);
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
@@ -446,19 +447,19 @@ int CheckData400C(uint8_t *p,uint8_t index)
     switch(index)
     {
         case 0:
-          if(*(p+1) > 14)   return DAR_TIME_ZONE_EXCEED;
+          if(*(p+1) > ND_TARIFF_MAX_SEASONS)   return DAR_TIME_ZONE_EXCEED;
           break;
         case 2:
-          if(*(p+1) > 14)   return DAR_DAY_INTERVAL_EXCEED;
+          if(*(p+1) > ND_TARIFF_MAX_PERIODS)   return DAR_DAY_INTERVAL_EXCEED;
           break;
         case 1:
-          if(*(p+1) > 8)   return DAR_OTHERS_ERROR;
+          if(*(p+1) > ND_TARIFF_MAX_DAY_TABLES)   return DAR_OTHERS_ERROR;
           break;
         case 3:
-          if(*(p+1) > 12)   return DAR_TARIFF_NUM_EXCEED;
+          if(*(p+1) > ND_TARIFF_MAX_FEES)   return DAR_TARIFF_NUM_EXCEED;
           break;
         case 4:
-          if(*(p+1) > 20)   return DAR_BUFFER_OVERFLOW;
+          if(*(p+1) > ND_TARIFF_MAX_HOLIDAYS)   return DAR_BUFFER_OVERFLOW;
           break;
     }
     return 0;
@@ -493,6 +494,9 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
     uint8_t* p = buf;
     uint32_t s_index = 0x00,addr=0;
     uint16_t cur_v = 0, last_v = 0xFFFF, first_v = 0,max_v = 0, period = 15, last_fee=1, first_fee=1; //时段检查
+    nd_tariff_interval_t tariff_entries[ND_TARIFF_MAX_SEASONS];
+    nd_tariff_error_t tariff_error;
+    uint8_t tariff_count = 0;
     int len=0;
     
     if(!nd_mb_valid(instance))
@@ -788,14 +792,14 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             }
             break;
         case 0x4011://公共假日表
-            if((index == 0) || (index > 20))    return -DAR_RW_REJECT;
+            if((index == 0) || (index > ND_TARIFF_MAX_HOLIDAYS))    return -DAR_RW_REJECT;
             if((p[3] == 0xFF) && (p[4] == 0xFF) && (p[5] == 0xFF) && (p[6] == 0xFF) && (p[7] == 0xFF) && (p[9] == 0xFF))
             {
                 //支持全FF  湖北
             }
             else
             {
-                if(((*(p+9)) == 0) || ((*(p+9)) > MaxTouTabNum))    return -DAR_RW_REJECT;
+                if(((*(p+9)) == 0) || ((*(p+9)) > ND_TARIFF_MAX_DAY_TABLES))    return -DAR_RW_REJECT;
             
                 mem_swap_cpy((uint8_t*)&year2, p+3, 2);
                 if(year2 < 2000) return -DAR_OTHERS_ERROR;
@@ -835,19 +839,19 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             max_v = 0;
             last_v = 0xFFFF;
             period = 1;
-            if(index > MaxSeasonNum)    return -DAR_TIME_ZONE_EXCEED;
+            if(index > ND_TARIFF_MAX_SEASONS)    return -DAR_TIME_ZONE_EXCEED;
             if((oad == 0x4014) && (nd_mb_factor_mode(instance) == false))    return    -DAR_RW_REJECT;
             if(index == 0)
             {
                 num = *(p+1);
-                if(num>MaxSeasonNum) return -DAR_TIME_ZONE_EXCEED;
+                if(num>ND_TARIFF_MAX_SEASONS) return -DAR_TIME_ZONE_EXCEED;
                 if(num == 0) return -DAR_RW_REJECT;
                 for(i=0; i<num; i++)
                 {
                     if((*(p+2+8*i+3) > 12) || (*(p+2+8*i+3) == 0)) return -DAR_RW_REJECT;
                     if((*(p+2+8*i+5) > 31) || (*(p+2+8*i+5) == 0)) return -DAR_RW_REJECT;
                     if(*(p+2+8*i+5) > MonTab[*(p+2+8*i+3)]) return -DAR_RW_REJECT;
-                    if(((*(p+2+8*i+7)) == 0)||((*(p+2+8*i+7)) > MaxTouTabNum))  return -DAR_RW_REJECT;
+                    if(((*(p+2+8*i+7)) == 0)||((*(p+2+8*i+7)) > ND_TARIFF_MAX_DAY_TABLES))  return -DAR_RW_REJECT;
                 }
             }
             else
@@ -856,7 +860,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 if((*(p+3) > 12) || (*(p+3) == 0))  return -DAR_RW_REJECT;
                 if((*(p+5) > 31) || (*(p+5) == 0))  return -DAR_RW_REJECT;
                 if(*(p+5) > MonTab[*(p+3)])     return -DAR_RW_REJECT;
-                if(((*(p+7)) == 0)||((*(p+7)) > MaxTouTabNum)) return -DAR_RW_REJECT;
+                if(((*(p+7)) == 0)||((*(p+7)) > ND_TARIFF_MAX_DAY_TABLES)) return -DAR_RW_REJECT;
             }
             
             if(oad == 0x4014)   
@@ -875,7 +879,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             if(index == 0)
             {
                 num = *(p+1);
-                if(num>MaxSeasonNum) num = MaxSeasonNum;
+                if(num>ND_TARIFF_MAX_SEASONS) num = ND_TARIFF_MAX_SEASONS;
                 p = p + 2;
                 for(i=0; i<num; i++)
                 {
@@ -930,9 +934,22 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 }
                 
                 
-                if(num < MaxSeasonNum)
+                for(i=0; i<num; i++)
                 {
-                    for(i=num; i<MaxSeasonNum; i++)
+                    tariff_entries[i].start = (uint16_t)(((uint16_t)buffer[0+i*3] << 8) | buffer[1+i*3]);
+                    tariff_entries[i].value = buffer[2+i*3];
+                }
+                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 1);
+                nd_get_index_port(port, s_index, &tariff_count, 1);
+                tariff_error = nd_tariff_validate_seasons(tariff_entries, num, tariff_count);
+                if(tariff_error == ND_TARIFF_ERR_COUNT || tariff_error == ND_TARIFF_ERR_EMPTY)
+                    return -DAR_TIME_ZONE_EXCEED;
+                if(tariff_error != ND_TARIFF_VALID)
+                    return -DAR_RW_REJECT;
+
+                if(num < ND_TARIFF_MAX_SEASONS)
+                {
+                    for(i=num; i<ND_TARIFF_MAX_SEASONS; i++)
                     {
                         buffer[0+i*3] = buffer[0+(num-1)*3];
                         buffer[1+i*3] = buffer[1+(num-1)*3];
@@ -940,7 +957,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     }
                 }
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
-                nd_set_index_port(port, s_index, buffer, 3*MaxSeasonNum);
+                nd_set_index_port(port, s_index, buffer, 3*ND_TARIFF_MAX_SEASONS);
             }
             else
             {
@@ -953,7 +970,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);
                 nd_get_index_port(port, s_index, &num, 1);
-                if(num > MaxSeasonNum) num = MaxSeasonNum;
+                if(num > ND_TARIFF_MAX_SEASONS) num = ND_TARIFF_MAX_SEASONS;
                 for(i=0; i<num; i++)
                 {
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + i);
@@ -970,7 +987,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             break;
         case 0x4016://当前套日时段表
         case 0x4017://备用套日时段表
-            if((index > MaxTouTabNum) || (index == 0))    return -DAR_RW_REJECT;
+            if((index > ND_TARIFF_MAX_DAY_TABLES) || (index == 0))    return -DAR_RW_REJECT;
             if((oad == 0x4016) && (nd_mb_factor_mode(instance) == false))    return    -DAR_RW_REJECT;
             
             if(oad == 0x4016)
@@ -1015,7 +1032,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             {
                 p++;
                 num_hourtab = *p++; //日时段数，每日切换数
-                if((num_hourtab > MaxTouNum)) 
+                if((num_hourtab > ND_TARIFF_MAX_PERIODS)) 
                 {
                     return -DAR_DAY_INTERVAL_EXCEED;
                 }
@@ -1026,10 +1043,10 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 for(i=0; i<num_hourtab; i++)
                 {
                     if ((p[0] != TYPE_structure) || (p[1] != 3) || (p[2] != TYPE_unsigned)  || (p[4] != TYPE_unsigned) || (p[6] != TYPE_unsigned)
-                        || (p[3] > 23) || (p[5] > 59) || (p[7] > MaxFeeNum)|| (p[7] == 0)) 
+                        || (p[3] > 23) || (p[5] > 59) || (p[7] > ND_TARIFF_MAX_FEES)|| (p[7] == 0)) 
                     
                     {
-                        if (p[7] > MaxFeeNum) 
+                        if (p[7] > ND_TARIFF_MAX_FEES) 
                         {
                             return -DAR_TARIFF_NUM_EXCEED;
                         }
@@ -1088,7 +1105,22 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 }
                 
 
-                for(i=num_hourtab; i < MaxTouNum; i++)
+                for(i=0; i<num_hourtab; i++)
+                {
+                    tariff_entries[i].start = (uint16_t)(((uint16_t)buffer[0+i*3] << 8) | buffer[1+i*3]);
+                    tariff_entries[i].value = buffer[2+i*3];
+                }
+                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 3);
+                nd_get_index_port(port, s_index, &tariff_count, 1);
+                tariff_error = nd_tariff_validate_periods(tariff_entries, num_hourtab, tariff_count);
+                if(tariff_error == ND_TARIFF_ERR_VALUE)
+                    return -DAR_TARIFF_NUM_EXCEED;
+                if(tariff_error == ND_TARIFF_ERR_COUNT)
+                    return -DAR_DAY_INTERVAL_EXCEED;
+                if(tariff_error != ND_TARIFF_VALID)
+                    return -DAR_RW_REJECT;
+
+                for(i=num_hourtab; i < ND_TARIFF_MAX_PERIODS; i++)
                 {
                     buffer[0+i*3] = buffer[0+(num_hourtab-1)*3];
                     buffer[1+i*3] = buffer[1+(num_hourtab-1)*3];

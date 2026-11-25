@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "domain/tariff/tariff.h"
 #include "fr_698.h"
 #include "application/adapters/dl698/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
@@ -645,12 +646,12 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 p += fr_698_get_logic_name(p, oad);
                 return (p-buf);
             }
-            if(index > MaxHolidayNum)    return -DAR_OBJECT_NOT_EXIST;
+            if(index > ND_TARIFF_MAX_HOLIDAYS)    return -DAR_OBJECT_NOT_EXIST;
             if(index == 0)
             {
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 4);
                 nd_get_index_port(port, s_index, &num, 1);
-                if(num > MaxHolidayNum ) num = MaxHolidayNum;
+                if(num > ND_TARIFF_MAX_HOLIDAYS ) num = ND_TARIFF_MAX_HOLIDAYS;
                 *p++ = TYPE_array;
                 *p++ = num;
                 for(i=0;i<num;i++)
@@ -714,7 +715,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             {
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para);
                 nd_get_index_port(port, s_index, &num, 1);
-                if(num > MaxSeasonNum) num = MaxSeasonNum;
+                if(num > ND_TARIFF_MAX_SEASONS) num = ND_TARIFF_MAX_SEASONS;
                 *p++ = TYPE_array;
                 *p++ = num;
                 for(i=0; i<num; i++)
@@ -765,7 +766,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 1);//日时段表数
                 nd_get_index_port(port, s_index, p, 1);
                 num = *p++;
-                if(num > MaxTouTabNum)     num = MaxTouTabNum;
+                if(num > ND_TARIFF_MAX_DAY_TABLES)     num = ND_TARIFF_MAX_DAY_TABLES;
                 for(j=0;j<num;j++)//日时段表数
                 {
                     *p++ = TYPE_array;
@@ -773,7 +774,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     nd_get_index_port(port, s_index, p, 1);
                     num_hourtab = *p++; 
                     
-                    if(num_hourtab > MaxTouNum)     num_hourtab = MaxTouNum;
+                    if(num_hourtab > ND_TARIFF_MAX_PERIODS)     num_hourtab = ND_TARIFF_MAX_PERIODS;
                     
                     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + j);
                     nd_get_index_port(port, s_index, temp, 3*num_hourtab);
@@ -799,7 +800,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 nd_get_index_port(port, s_index, p, 1);
                 num_hourtab = *p++; 
                 
-                if(num_hourtab > MaxTouNum)     num_hourtab = MaxTouNum;
+                if(num_hourtab > ND_TARIFF_MAX_PERIODS)     num_hourtab = ND_TARIFF_MAX_PERIODS;
                 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr + (index-1));
                 nd_get_index_port(port, s_index, temp, 3*num_hourtab);

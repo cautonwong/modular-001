@@ -1,4 +1,6 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
+#define MaxStepNum 6
+#include "domain/tariff/tariff.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "resource_ids.h"
 #include "components/core/types/utils.h"
@@ -212,7 +214,7 @@ uint8_t get_645daytable_info( void *instance,  uint8_t* prx, uint32_t ID, uint8_
     
     IDH = (uint16_t)((ID & 0xFFFF0000) >> 16);
     IDL0 = (uint8_t)(ID & 0x000000FF);
-    if(IDL0 > MaxTouTabNum) return RS_ERR_OTHERS;
+    if(IDL0 > ND_TARIFF_MAX_DAY_TABLES) return RS_ERR_OTHERS;
     
     switch(IDH)
     {
@@ -233,7 +235,7 @@ uint8_t get_645daytable_info( void *instance,  uint8_t* prx, uint32_t ID, uint8_
     }
     memcpy(Addr, (uint8_t*)&addr1, 4);
     *Format = FORMAT_0D;
-    addr1 = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3*MaxSeasonNum;
+    addr1 = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3*ND_TARIFF_MAX_SEASONS;
     memcpy(Info, (uint8_t*)&addr1, 2);
     return 0;
 }
@@ -245,7 +247,7 @@ uint8_t get_645holiday_info( void *instance,  uint8_t* prx, uint32_t ID, uint8_t
     uint16_t year=0;
     
     IDL0 = ID & 0x000000FF;
-    if((IDL0 > MaxHolidayNum) || (IDL0 == 0))    return RS_ERR_OTHERS;
+    if((IDL0 > ND_TARIFF_MAX_HOLIDAYS) || (IDL0 == 0))    return RS_ERR_OTHERS;
     
     temp[5] = BCD_BYTE(*(prx+12));
     temp[3] = BCD_BYTE(*(prx+13));     //日
@@ -434,20 +436,20 @@ uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t
 				break;
 		case 0x04000201://年时区数
 		        u16_tmp = BCD_BYTE(*p_rx);
-				if(( u16_tmp > MaxSeasonNum ) || ( u16_tmp == 0))
+				if(( u16_tmp > ND_TARIFF_MAX_SEASONS ) || ( u16_tmp == 0))
 					Err_Byte = RS_ERR_SEAOV;
 
 			    nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
 				break;
 		case 0x04000202://日时段表数
 		        u16_tmp = BCD_BYTE(*p_rx);
-				if(( u16_tmp > MaxTouTabNum ) || ( u16_tmp == 0))
+				if(( u16_tmp > ND_TARIFF_MAX_DAY_TABLES ) || ( u16_tmp == 0))
 					Err_Byte = RS_ERR_OTHERS;
 				nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;	
 				break;
 		case 0x04000203://日时段数
 				u16_tmp = BCD_BYTE(*p_rx);
-				if(( u16_tmp > MaxTouNum ) || ( u16_tmp == 0))
+				if(( u16_tmp > ND_TARIFF_MAX_PERIODS ) || ( u16_tmp == 0))
 					Err_Byte = RS_ERR_TOUOV;
                 nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
 				break;
@@ -477,14 +479,14 @@ uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t
 		case 0x04000205://公共假日数
                 u16_tmp = buf_to_uint16_lsb(p_rx);
 				Tmp = word_bcd_to_hex( u16_tmp );
-				if( Tmp > MaxHolidayNum )
+				if( Tmp > ND_TARIFF_MAX_HOLIDAYS )
 					Err_Byte = RS_ERR_OTHERS;
 				nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;	
 				break;
 		case 0x04000802://周休日时段表号
 				//E2P_Read( (unsigned char*)&Num, Day_Table_Num, 1 );
-				Num = MaxTouTabNum; 
-				if( ((*p_rx) == 0) || ((*p_rx) > MaxTouTabNum ) )
+				Num = ND_TARIFF_MAX_DAY_TABLES; 
+				if( ((*p_rx) == 0) || ((*p_rx) > ND_TARIFF_MAX_DAY_TABLES ) )
 					Err_Byte = RS_ERR_OTHERS;
                 //else
 					//HisRecord_Write(WeekendProRec,START);
@@ -591,7 +593,7 @@ uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t
 						//if(Err_Byte == 0)
 							//HisRecord_Write(SeasonTabProRec,START);
 					}
-					else if( IDL0 <= MaxTouTabNum )//日时段表
+					else if( IDL0 <= ND_TARIFF_MAX_DAY_TABLES )//日时段表
 					{
 						//if(nd_mb_factor_mode(instance) == true)
 						//	Err_Byte = 0;
@@ -606,7 +608,7 @@ uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t
 				{
                     s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 4);    //读取日时段个数
                     nd_get_index_port(port, s_index, (uint8_t*)&Num, 1);
-   					if( Num > MaxTouTabNum ) Num = MaxTouTabNum;
+   					if( Num > ND_TARIFF_MAX_DAY_TABLES ) Num = ND_TARIFF_MAX_DAY_TABLES;
 					if((*p_rx == 0) && (*(p_rx+1) == 0) && (*(p_rx+2) == 0) && (*(p_rx+3) == 0)
                        && (*(p_rx+4) == 0)&& (*(p_rx+5) == 0))
 					{
@@ -657,14 +659,14 @@ unsigned char Cmp_CommDataLen( unsigned long ID, unsigned char DataLen, unsigned
 		{
 			if( (DataLen%3) != 0 )//数据长度不是3的倍数
 				Err_Byte = RS_ERR_LEN;
-			else if( DataLen > 3*MaxSeasonNum )
+			else if( DataLen > 3*ND_TARIFF_MAX_SEASONS )
 				Err_Byte = RS_ERR_SEAOV;//年时区数超
 		}
-		else if( IDL0 <= MaxTouTabNum )//日时段表
+		else if( IDL0 <= ND_TARIFF_MAX_DAY_TABLES )//日时段表
 		{
 			if( (DataLen%3) != 0 )//数据长度不是3的倍数
 				Err_Byte = RS_ERR_LEN;
-			else if( DataLen > 3*MaxTouNum )
+			else if( DataLen > 3*ND_TARIFF_MAX_PERIODS )
 				Err_Byte = RS_ERR_TOUOV;//日时段数超
 		}
 	}

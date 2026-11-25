@@ -2633,6 +2633,7 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\tariff\tariff.c</name>
+                <name>$PROJ_DIR$\..\..\..\domain\tariff\validate.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\metering\energy.c</name>

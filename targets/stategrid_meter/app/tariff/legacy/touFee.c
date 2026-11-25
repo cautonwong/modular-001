@@ -1,5 +1,6 @@
 
 #include "application/adapters/dl698/meter_base_view.h"
+#include "domain/tariff/tariff.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -211,7 +212,7 @@ void GetTOUFee(void *instance, void *pipeline)
     uint8_t fee, period_changed;
 
     if (nd_mb_day_table_no(instance) == 0) nd_mb_day_table_no(instance) = 1;
-    if (nd_mb_day_table_no(instance) > MaxTouTabNum) nd_mb_day_table_no(instance) = MaxTouTabNum;
+    if (nd_mb_day_table_no(instance) > ND_TARIFF_MAX_DAY_TABLES) nd_mb_day_table_no(instance) = ND_TARIFF_MAX_DAY_TABLES;
 
     tariff_now_datetime(nd_fr698_time(instance), &now);
     if (tariff_lookup_reload(instance) != 0)

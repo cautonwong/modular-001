@@ -1,4 +1,5 @@
 #include "target.h"
+#include "domain/tariff/tariff.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "resource_ids.h"
@@ -492,7 +493,7 @@ unsigned short display_oad_to_id(unsigned char *oad, unsigned char *oad_son, uns
         memcpy((unsigned char*)&oad2, (unsigned char*)oad, 4);
         if(((oad2 & 0xFFFFFF00) != 0x00000400) && ((oad2 & 0xFFFFFF00) != 0x00100400) && ((oad2 & 0xFFFFFF00) != 0x00200400)
                && ((oad2 & 0xFFFFFF00) != 0x00000200) && ((oad2 & 0xFFFFFF00) != 0x00100200) && ((oad2 & 0xFFFFFF00) != 0x00200200))   return 0;
-        if (((oad2 & 0x000000FF) == 0) || ((oad2 & 0x000000FF) > (MaxFeeNum + 1))) //电能不支持块, 
+        if (((oad2 & 0x000000FF) == 0) || ((oad2 & 0x000000FF) > (ND_TARIFF_MAX_FEES + 1))) //电能不支持块, 
         {
             return 0;
         }

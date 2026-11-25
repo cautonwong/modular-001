@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "domain/tariff/tariff.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "application/adapters/dl698/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
@@ -1088,7 +1089,7 @@ static uint8_t dl645wt_daytable(void *instance, uint32_t addr, uint8_t *databuf,
             temp[i*3+0] = BCD_BYTE(*databuf++);
         }
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
-        nd_set_index_port(port, s_index, temp, 3*MaxTouNum);
+        nd_set_index_port(port, s_index, temp, 3*ND_TARIFF_MAX_PERIODS);
     }
     return 0;
 }
