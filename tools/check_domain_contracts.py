@@ -43,6 +43,9 @@ TOKEN_FINDINGS = [
     ("C3.2", "key_pressed", re.compile(r"key_pressed")),
     ("C3.2", "full_display", re.compile(r"full_display")),
     ("C6.1", "0x5A", re.compile(r"\b0x5a[uUlL]*\b", re.IGNORECASE)),
+    ("C2.8", "nd_mbus_", re.compile(r"\bnd_mbus_")),
+    ("C2.5", "nd_push_", re.compile(r"\bnd_push_")),
+    ("C2.4", "time_format", re.compile(r"time_format")),
 ]
 
 
@@ -129,6 +132,7 @@ def tree_check() -> bool:
             "/* 0x5A, 0xAA and OAD in a comment are not hits */\n"
             "#define DEMO_TOP 0xFFFF\n"
             "#define DEMO_EVENT 0xAA\n"
+            "struct demo_fifo { uint16_t push; };\n"
             "int nd_clean(int value);\n", encoding="utf-8")
         first = scan(root)
         if first:
@@ -156,6 +160,17 @@ def tree_check() -> bool:
         if not any("report_3320" in message for message in added):
             print(f"domain purity self-check failed: report_3320 hit reported {added}")
             return False
+        module_probe = root / "domain" / "demo" / "module_probe.c"
+        module_probe.write_text(
+            "int nd_mbus_init(void);\n"
+            "int nd_push_init(void);\n"
+            "int time_format_probe(void);\n", encoding="utf-8")
+        module = diff(load(baseline_file), scan(root))
+        for label in ("nd_mbus_", "nd_push_", "time_format"):
+            if not any(label in message for message in module):
+                print(f"domain purity self-check failed: {label} hit reported {module}")
+                return False
+        module_probe.unlink()
         baseline_file.write_text(render(scan(root)), encoding="utf-8")
         hit.unlink()
         stale = diff(load(baseline_file), scan(root))
