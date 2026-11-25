@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "guides" / "verification.md"
 ASSIGNMENT = re.compile(r"(?:^|\s)([A-Za-z_]\w*)\s*=\s*(\d+)\s*$")
+LISTED = re.compile(
+    r"`(formal/(?:tla/[^`]+\.tla|lean/BladeFormal/[^`]+\.lean|cbmc/[^`]+\.c))`")
 
 
 def section(text: str, needle: str) -> str:
@@ -55,6 +57,11 @@ def errors_for(text: str, root: Path) -> list[str]:
         if name not in text:
             errors.append(f"{name} is missing from the verification guide")
 
+    for name in sorted(set(LISTED.findall(text))):
+        if not (root / name).is_file():
+            errors.append(
+                f"{name} is listed in the verification guide but does not exist")
+
     energy_cfg = cfg_constants(root / "formal" / "tla" / "EnergyPulse.cfg")
     energy_section = section(text, "EnergyPulse.tla")
     for key in ("Capacity", "Markers", "Granularity", "MaxGen", "MaxPulses"):
@@ -81,6 +88,11 @@ def self_check(root: Path) -> list[str]:
     errors: list[str] = []
     if errors_for(text, root):
         errors.append("self-check: clean guide was rejected")
+    missing = text + "\n`formal/tla/Missing.tla`\n"
+    if not any("Missing.tla" in error and "does not exist" in error
+               for error in errors_for(missing, root)):
+        errors.append(
+            "self-check: a listed but deleted artifact was not caught")
     mutations = (
         ("tla inventory", text.replace("formal/tla/Snapshot.tla",
                                        "formal/tla/Removed.tla", 1),
