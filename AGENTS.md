@@ -33,6 +33,7 @@
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_`、`stategrid_`、`dl698_` 或 `resource_tool_` 前缀的 `*_bind` 符号即失败 |
 | 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 和 `docs/plans` 里的临时或仓库外路径（`/tmp`、`/home`、`/root`、`/var/tmp`） |
 | 依赖方向、端口与组合根 | `check:layers`、`check:components` |
+| 产品选中的组件必须有同一产品闭包 caller | `check:product-callers`：只查固件产品；组件公共函数必须在同一 product 闭包内被 include 可见地调用，跨产品、测试/host 和组件自调用不 credit，基线为空 |
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
 | ROM 103 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
