@@ -24,8 +24,8 @@ struct nd_idis_board_state {
 #endif
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
     nd_board_spi_dma_t spi_dma;
-#endif
     uint8_t spi_dma_ready;
+#endif
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
     nd_board_spi_dma_t esam_dma;
     uint8_t esam_dma_ready;

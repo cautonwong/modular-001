@@ -139,6 +139,11 @@ mutable 计数：三批全部完成后 196 → 180（16 条移除，0 条新增�
     103 KiB 余量 7,862 B / 3,373 B。
   - `.bss`：bare 37,694 B（+31 B），freertos 50,226 B（+31 B）。
   - poll lane 也构建通过；board 静态状态随根上下文搬家产生对齐增量。
+    修正：`spi_dma_ready` 最初留在 `#if` 外，POLL 根结构多 8 B
+    （600 对 592，root 对象 0x258 对 0x250）。后续把它移进 DMA 守卫；
+    CI 实测（`check_idis_firmware.py`）：poll BSS bare 36,192→36,184
+    （−8）、freertos 48,724→48,716（−8）；IRQ 37,728/50,260 不变；
+    poll ROM +4 B（对齐），IRQ 不变。
 - host 夹具：`tests/unit/test_idis_board_transport_context.c`，正面验证
   bound ctx 到达 hw start，反面验证未绑定 dma 不会继承别的 ctx，以及
   bind 先于 init 时 hw_ctx 保留。
