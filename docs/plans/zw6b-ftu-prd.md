@@ -8,7 +8,7 @@
 
 **Reviewers:** Product, primary hardware, protection, quality, cybersecurity.
 
-**Source poster:** `/home/power/IMG_4076.HEIC.JPG.JPG`.
+**Source poster:** product poster supplied by the requester (outside the repo).
 
 **Standards source:** `docs/plans/zw6b-ftu-standards.md`.
 
@@ -891,7 +891,7 @@ Method codes used in every traceability table: A analysis; I inspection; T bench
 
 ## 10. Evidence limits and source status
 
-- I read the poster at `/home/power/IMG_4076.HEIC.JPG.JPG`. It shows 12 kV and 50 Hz and the product claims quoted in section 1.1. It does not show the internal hardware, the connector, or the performance targets.
+- I read the product poster supplied by the requester. It shows 12 kV and 50 Hz and the product claims quoted in section 1.1. It does not show the internal hardware, the connector, or the performance targets.
 - I read `docs/plans/zw6b-ftu-standards.md`. It confirms the standard numbers, names, and versions listed in section 1.7 at evidence level A or B. It does not contain clause-level limits. It records that Q/GDW 1519 is not the aviation connector standard.
 - The standards matrix and the verified research supply DL/T 634.5101-2022, the 2022 edition that replaces 2002, DL/T 2859-2024, the 12kV 一二次融合柱上开关 standard effective 2025-06-25, and the 26-pin aviation connector baseline from Q/GDW 11815-2023 Appendix B/C, the 2021 standardized design, and the CEPRI 2026 Annex 4. The 37-pin layout is an early proposal kept for provincial tenders.
 - I read `docs/plans/zw6b-ftu-hardware.md`. It supplies the hardware architecture, interfaces, target parameters, and constraints. Its target values are design inputs, not standard limits. This PRD references that document and does not duplicate its detail.

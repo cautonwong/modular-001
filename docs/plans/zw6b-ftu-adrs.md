@@ -156,7 +156,7 @@ The safety goals are: SG1, do not fail to trip on high current when the trip coi
 
 **Options considered.**
 1. Main controller internal ADC with synchronized channels. Lowest cost, but sample-and-hold skew and noise may not meet the phase and zero-sequence accuracy.
-2. External simultaneous-sampling SAR ADC, AD7616 class, 16-bit, 8 channels. Deterministic and well understood. The workspace contains AD7616, AD7771, and AD7779 datasheets [V file presence in `/home/power`; part specs are E].
+2. External simultaneous-sampling SAR ADC, AD7616 class, 16-bit, 8 channels. Deterministic and well understood. The supplied datasheet set contains AD7616, AD7771, and AD7779 [V file presence in the supplied set; part specs are E].
 3. External delta-sigma modulators, AD7771 or AD7779 class, 24-bit. Higher resolution and isolation, but group delay and filter design complicate protection timing. Better for the metering AFE.
 4. Metering IC with hardware RMS and DFT plus a comparator. Good for measurement, weak for protection flexibility and fault recording.
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Design and plan records must cite repo paths or gates, not /tmp evidence.
+"""Design and plan records must cite repo paths or gates, not ephemeral or
+out-of-repo evidence.
 
-A /tmp path is gone after a reboot or a cleanup, so a reader cannot reproduce
-the claim. Command examples that need a scratch directory belong in the guides,
+A /tmp path is gone after a reboot or a cleanup, and a /home, /root or
+/var/tmp path exists only on one machine, so a reader cannot reproduce the
+claim. Command examples that need a scratch directory belong in the guides,
 not in a design or plan record.
 """
 from __future__ import annotations
@@ -26,8 +28,11 @@ def tracked_markdown(root: Path) -> list[Path]:
     return [root / name for name in names]
 
 
+EPHEMERAL_PREFIXES = ("/tmp/", "/home/", "/root/", "/var/tmp/")
+
+
 def ephemeral_reference(line: str) -> bool:
-    return "/tmp/" in line
+    return any(prefix in line for prefix in EPHEMERAL_PREFIXES)
 
 
 def failures(root: Path) -> list[str]:
@@ -39,14 +44,17 @@ def failures(root: Path) -> list[str]:
             if ephemeral_reference(line):
                 errors.append(
                     f"{path.relative_to(root)}:{number}: design and plan "
-                    "records must cite a repo path or a gate, not /tmp "
-                    "evidence")
+                    "records must cite a repo path or a gate, not temporary "
+                    "or out-of-repo evidence")
     return errors
 
 
 def self_check() -> list[str]:
     errors: list[str] = []
     for text, expected in (("see /tmp/arena/design.md", True),
+                           ("see /home/edge/evidence/design.md", True),
+                           ("see /root/evidence/design.md", True),
+                           ("see /var/tmp/evidence/design.md", True),
                            ("see docs/design/record-retrieval.md", False)):
         if ephemeral_reference(text) != expected:
             errors.append(f"self-check failed for {text!r}")
