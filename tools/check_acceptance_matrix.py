@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs" / "firmware-acceptance-matrix.md"
 ACCEPTANCE = ROOT / "targets" / "stategrid_meter" / "tests" / "acceptance"
+EXEMPTIONS = ROOT / "tools" / "acceptance_matrix_exemptions.txt"
 
 ROW_RE = re.compile(r"^\|\s*(ACC-[A-Z0-9-]+)\s*\|(.*)\|\s*$")
 DOMAIN_RE = re.compile(r"^### 6\.\d+\s+(.+?)\s*$")
@@ -72,6 +73,58 @@ def cases(directory: Path = ACCEPTANCE) -> set[str]:
                 raise SystemExit(f"duplicate acceptance case {name}")
             found.add(name)
     return found
+
+
+def exemptions(path: Path = EXEMPTIONS) -> dict[str, str]:
+    found: dict[str, str] = {}
+    if not path.is_file():
+        return found
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2 or not parts[1].strip():
+            raise SystemExit(f"exemption line {number} has no reason")
+        if parts[0] in found:
+            raise SystemExit(f"duplicate exemption {parts[0]}")
+        found[parts[0]] = parts[1].strip()
+    return found
+
+
+def reverse_errors(
+    matrix: list[dict[str, str]],
+    registered: set[str],
+    exempt: dict[str, str],
+) -> list[str]:
+    by_id = {row["id"]: row for row in matrix}
+    errors: list[str] = []
+    for case in sorted(registered):
+        if case in by_id:
+            continue
+        if case.endswith("-BLOCKED"):
+            base = case[: -len("-BLOCKED")]
+            row = by_id.get(base)
+            if row is None:
+                errors.append(
+                    f"{case} is a blocked probe but {base} has no matrix row")
+            elif row["status"] != "X":
+                errors.append(
+                    f"{case} pins {base} but that row is {row['status']}, not X")
+            continue
+        if case not in exempt:
+            errors.append(
+                f"{case} is registered but has no matrix row and no exemption")
+    for case in sorted(exempt):
+        if case not in registered:
+            errors.append(f"exemption {case} is stale: no registered case")
+            continue
+        mapped = case in by_id
+        if case.endswith("-BLOCKED"):
+            base = by_id.get(case[: -len("-BLOCKED")])
+            mapped = mapped or (base is not None and base["status"] == "X")
+        if mapped:
+            errors.append(f"exemption {case} is stale: the case is mapped now")
+    return errors
 
 
 def summary_counts(matrix: list[dict[str, str]]) -> dict[str, int]:
@@ -194,6 +247,7 @@ def update_counts(matrix: list[dict[str, str]]) -> None:
 def self_check_errors() -> list[str]:
     text = MATRIX.read_text(encoding="utf-8")
     matrix = rows()
+    registered_cases = cases()
     counts = summary_counts(matrix)
     errors: list[str] = []
 
@@ -245,6 +299,37 @@ def self_check_errors() -> list[str]:
             errors.append(
                 f"self-check: commented case counted, got {sorted(got)}")
 
+    mapped = next(row["id"] for row in matrix if row["status"] == "A")
+    excluded = next(row["id"] for row in matrix if row["status"] == "X")
+    fixtures: list[tuple[str, str, dict[str, str], str | None]] = [
+        ("mapped case", f'@case("{mapped}")\n', {}, None),
+        ("unmapped case", '@case("ACC-UNMAPPED")\n', {}, "ACC-UNMAPPED"),
+        ("exempt case", '@case("ACC-UNMAPPED")\n',
+         {"ACC-UNMAPPED": "fixture reason"}, None),
+        ("blocked probe of an X row", f'@case("{excluded}-BLOCKED")\n', {}, None),
+        ("blocked probe of an A row", f'@case("{mapped}-BLOCKED")\n', {},
+         f"{mapped}-BLOCKED"),
+        ("orphan blocked probe", '@case("ACC-ORPHAN-BLOCKED")\n', {},
+         "ACC-ORPHAN-BLOCKED"),
+    ]
+    for name, text, exempt, expected in fixtures:
+        with tempfile.TemporaryDirectory() as directory:
+            acceptance = Path(directory) / "acceptance"
+            acceptance.mkdir()
+            (acceptance / "test_fixture.py").write_text(text, encoding="utf-8")
+            found = reverse_errors(matrix, cases(acceptance), exempt)
+        if expected is None and found:
+            errors.append(f"self-check: {name} was rejected: {found}")
+        elif expected is not None and not any(expected in message for message in found):
+            errors.append(f"self-check: {name} was not rejected")
+
+    stale = reverse_errors(matrix, registered_cases, {"ACC-STALE": "fixture reason"})
+    if not any("ACC-STALE" in message and "stale" in message for message in stale):
+        errors.append("self-check: stale exemption was not rejected")
+    remapped = reverse_errors(matrix, registered_cases, {mapped: "fixture reason"})
+    if not any(mapped in message and "stale" in message for message in remapped):
+        errors.append("self-check: remapped exemption was not rejected")
+
     return errors
 
 
@@ -279,6 +364,7 @@ def main() -> int:
             errors.append(f"{row['id']} is X but has no exclusion reason")
         if args.strict and row["status"] not in {"A", "X"}:
             errors.append(f"{row['id']} is still {row['status']}")
+    errors.extend(reverse_errors(matrix, registered, exemptions()))
 
     if args.update:
         update_counts(matrix)
@@ -295,7 +381,8 @@ def main() -> int:
         for domain, domain_counts in by_domain.items():
             print(f"{domain}: " + " ".join(f"{key}={domain_counts[key]}" for key in sorted(domain_counts)))
         if args.self_check and not self_errors:
-            print("matrix guard self-check ok (3 mutations rejected, clean text accepted)")
+            print("matrix guard self-check ok (3 summary mutations, 6 reverse "
+                  "fixtures and 2 exemption fixtures rejected or accepted as intended)")
 
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
