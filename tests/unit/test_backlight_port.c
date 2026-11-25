@@ -1,5 +1,5 @@
 #include "unity.h"
-#include "domain/display/backlight.h"
+#include "targets/stategrid_meter/app/display/backlight.h"
 
 static int last_on;
 static int calls_a;

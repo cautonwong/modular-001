@@ -1,16 +1,6 @@
 # path finding word
 domain/common/time_format.c C2.4 path
 domain/common/time_format.h C2.4 path
-domain/display/backlight.c C3.1 backlight
-domain/display/backlight.c C3.1 path
-domain/display/backlight.h C3.1 backlight
-domain/display/backlight.h C3.1 path
-domain/display/backlight_control.c C3.1 backlight
-domain/display/backlight_control.c C3.1 page_id
-domain/display/backlight_control.c C3.1 path
-domain/display/backlight_control.h C3.1 backlight
-domain/display/backlight_control.h C3.1 page_id
-domain/display/backlight_control.h C3.1 path
 domain/events/event_catalog.c C2.2 oad
 domain/events/event_catalog.h C2.2 oad
 domain/events/power_event.c C2.2 oad

@@ -34,7 +34,6 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
     "${BLADE_ROOT}/domain/push/*.c"
     "${BLADE_ROOT}/domain/events/*.c"
     "${BLADE_ROOT}/domain/freeze/*.c"
-    "${BLADE_ROOT}/domain/display/*.c"
     "${BLADE_ROOT}/domain/report/*.c"
     "${BLADE_ROOT}/domain/security/*.c"
 )
@@ -130,6 +129,8 @@ add_library(blade_target_stategrid STATIC
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_store.c
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_tariff_parser.c
     ${BLADE_ROOT}/targets/stategrid_meter/app/tariff_lookup.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/display/backlight.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/display/backlight_control.c
 )
 target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
 

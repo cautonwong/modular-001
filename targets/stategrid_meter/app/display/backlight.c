@@ -1,4 +1,4 @@
-#include "domain/display/backlight.h"
+#include "targets/stategrid_meter/app/display/backlight.h"
 #include <stddef.h>
 
 void nd_backlight_set(const nd_backlight_port_t *port, int on)

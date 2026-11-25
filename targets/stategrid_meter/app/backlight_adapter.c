@@ -1,5 +1,5 @@
 #include "targets/stategrid_meter/app/backlight_adapter.h"
-#include "domain/display/backlight.h"
+#include "targets/stategrid_meter/app/display/backlight.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include <stddef.h>
 

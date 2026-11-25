@@ -2626,10 +2626,10 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\display\backlight.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display\backlight.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\display\backlight_control.c</name>
+                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display\backlight_control.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\tariff\tariff.c</name>

@@ -13,7 +13,7 @@
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/list.h"
 #include "domain/common/timer.h"
-#include "domain/display/backlight.h"
+#include "targets/stategrid_meter/app/display/backlight.h"
 #include "domain/load_control/relay_status.h"
 #include "domain/metering/metering_input.h"
 #include "infra/drivers/storage/block/block_ops.h"

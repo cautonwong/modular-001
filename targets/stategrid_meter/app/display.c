@@ -12,7 +12,7 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "string.h"
-#include "domain/display/backlight.h"
+#include "targets/stategrid_meter/app/display/backlight.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"

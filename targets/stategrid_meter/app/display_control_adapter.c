@@ -4,8 +4,8 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 
 #include "targets/stategrid_meter/app/app_config.h"
-#include "domain/display/backlight.h"
-#include "domain/display/backlight_control.h"
+#include "targets/stategrid_meter/app/display/backlight.h"
+#include "targets/stategrid_meter/app/display/backlight_control.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 

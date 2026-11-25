@@ -1,4 +1,4 @@
-#include "domain/display/backlight_control.h"
+#include "targets/stategrid_meter/app/display/backlight_control.h"
 
 void nd_rtc_battery_tick(uint32_t voltage, uint32_t low, uint32_t high,
                          nd_rtc_battery_state_t *state)

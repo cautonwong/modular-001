@@ -42,9 +42,6 @@ domain/common/clock_value.h nd_clock_value_t
 domain/common/parameter_store.h nd_parameter_store_t
 domain/common/store.h nd_store_t
 domain/common/timer.h nd_timer_port_t
-domain/display/backlight.h nd_backlight_port_t
-domain/display/backlight_control.h nd_backlight_inputs_t
-domain/display/backlight_control.h nd_rtc_battery_state_t
 domain/events/cover_open.h nd_cover_open_rule_t
 domain/events/cover_open.h nd_cover_open_state_t
 domain/events/duration.h nd_event_duration_t
