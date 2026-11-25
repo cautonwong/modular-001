@@ -39,6 +39,7 @@
 | 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/Lean/CBMC 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
 | 同一根目录同时只跑一个 CI | `ci_matrix.py` 的 `build/.ci.lock`；第二实例立即失败并报占用 pid |
 | 验证脚本不得在 pipefail 下用会提前退出的管道读者 | `check:shell-pipes` 拒绝以 `grep -q/-m`、`head`、`sed q`、`awk exit` 结尾的管道；例外需同行理由、到期日、批准人 |
+| ISR 向量处理不得给回调传裸 NULL | `check:isr-para` 扫描 target 的 `*_IRQHandler`，发现 `foo(NULL)` 即失败；必须走注册表 para |
 | 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` |
 | dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
 

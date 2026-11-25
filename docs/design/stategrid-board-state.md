@@ -76,8 +76,10 @@ SOC 所有权，不在本单元。LCD/display 的 app 全局（`display.c`、
   SysTick handler 还直接读写 `relay_off_chk`/`relay_on_chk`（app 全局）。
 - RTC：`RTC_IRQHandler` 271-280 → `Isr_Function[IRQ_RTC]` → `RTC_Second`。
 - PMU：`PMU_IRQHandler` 288-299 → `Isr_Function[IRQ_PMU]` → `IO_Interrupt`。
-- TMR3：`TMR3_IRQHandler` 163-177 **直接调用** `timing_ftr(NULL)`（表分发被
-  注释掉；driver_entry.c:313 的注册因此是死注册）。
+- TMR3：`TMR3_IRQHandler` 163-177 → `Isr_Function[IRQ_TMR3]` → `timing_ftr`。
+  G 批最初仍直接调用 `timing_ftr(NULL)`，而 `timing_ftr` 已改为需要 state，
+  会直接返回；后续修正恢复表分发，`check:isr-para` 阻止向量处理给回调传裸
+  NULL。
 - DMA：`DMA_IRQHandler` 218-223 → `Isr_Function[IRQ_DMA]` → `spi_dma_isr`。
 - UART0..5：`UARTn_IRQHandler` 301-... 分别分发 TX/RX →
   `UartTransmissionHandle` / `UartReceiveHandle`（POLL 产品的 legacy 栈）或在
@@ -347,9 +349,11 @@ G 最后处理 ISR para 和 SysTick 定时回调。
 - **双重 UART 栈**：legacy `uart_chl_initialize` 与 `nd_board_uart_irq_init`
   注册同一组 UART IRQ 槽位，后注册者生效。POLL 产品只有第一套；UART-IRQ 模式
   没有产品配置，T 批保留现状并在设计里标注，不顺带合并两套栈。
-- **TMR3 死注册**：`driver_entry.c:313` 注册的 `timing_ftr` 走不到，
-  `TMR3_IRQHandler` 直接调用它。G 批只搬 para，不修这个既有行为；单独确认
-  是否删注册。
+- **TMR3/PMU 表分发（已修）**：G 批把 `timing_ftr`/`IO_Interrupt` 改成接收
+  state，但向量处理仍传 NULL，两个中断入口会直接返回。后续修正让
+  `TMR3_IRQHandler` 和 `PMU_IRQHandler` 走 `Isr_Function` 表分发，注册的
+  para 就是 board state；`check:isr-para` 阻止向量处理给回调传裸 NULL。
+  真机时序仍要 HIL。
 - **app 全局的 ISR 触点**：`relay_off_chk`/`relay_on_chk`（SysTick handler
   直接读写，app 全局）、`over_Imax`（TMR3 ISR 读）、`ec_pluse_cnt`
   （`Energy_Pluse_Add` 在 TMR3 ISR 里写）。不在本单元，列作后续 app 状态
