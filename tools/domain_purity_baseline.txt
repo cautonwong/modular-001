@@ -17,11 +17,3 @@ domain/freeze/storage.c C2.7 path
 domain/freeze/storage.h C2.7 path
 domain/push/push.c C2.5 path
 domain/push/push.h C2.5 path
-domain/security/esam_result.c C2.2 path
-domain/security/esam_result.h C2.2 path
-domain/security/security_mode.c C2.2 oad
-domain/security/security_mode.c C2.2 path
-domain/security/security_mode.h C2.2 oad
-domain/security/security_mode.h C2.2 path
-domain/security/security_request.c C2.2 oad
-domain/security/security_request.h C2.2 oad

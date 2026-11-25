@@ -43,6 +43,7 @@ add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/bus/nd_bus.c
     ${BLADE_ROOT}/components/core/buf/nd_buf.c
     ${BLADE_ROOT}/components/services/maintenance/nd_maintenance.c
+    ${BLADE_ROOT}/components/services/security/esam_result.c
 )
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 
@@ -214,6 +215,14 @@ target_sources(test_demand_adapter PRIVATE
 
 # rn8209c_get lives in the legacy metering translation unit. The test drives
 # that entry directly and supplies the rest of the unit's linker surface.
+target_sources(test_security_mode PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
+)
+
+target_sources(test_security_mode_map PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
+)
+
 target_sources(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/mapper_645/ctl_14_check.c
     ${BLADE_ROOT}/components/core/types/utils.c

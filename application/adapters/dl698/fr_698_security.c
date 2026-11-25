@@ -10,6 +10,7 @@
 #include "domain/common/status.h"
 #include "domain/security/security_mode.h"
 #include "domain/security/security_request.h"
+#include "application/adapters/dl698/security_mode_map.h"
 #include "fr_698_esam_flow.h"
 
 static int fr_698_security_request_check(void * instance, void * pipeline);
@@ -341,12 +342,14 @@ static int fr_698_security_request_check(void * instance, void * pipeline)
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     nd_security_request_t request = {0};
     uint8_t* data = ctx->security_data;
+    uint32_t oad;
     int result;
 
-    request.security_choice = ctx->security_choice;
-    request.verification_choice = ctx->verification_choice;
+    request.security_choice = nd_security_choice_from_wire(ctx->security_choice);
+    request.verification_choice =
+        nd_security_verification_from_wire(ctx->verification_choice);
     request.client_index = CA_TYPE_TER(ctx->CA) ? 1 : 0;
-    request.sa_type = (uint8_t)SA_TYPE(ctx->SA);
+    request.sa_type = nd_security_sa_from_wire((uint8_t)SA_TYPE(ctx->SA));
     request.channel_is_ir = (ctx->channel == FR_698_CHL_IR);
     request.connected = fr_698_current_connect_status_get(
         instance, pipeline, request.client_index);
@@ -356,22 +359,24 @@ static int fr_698_security_request_check(void * instance, void * pipeline)
     request.report_response = (ctx->service == SECURITY_Response)
                               && (data[0] == REPORT_Response);
     request.get_request = (data[0] == GET_Request);
-    request.oad = ((uint32_t)data[3] << 24) | ((uint32_t)data[4] << 16)
-                  | ((uint32_t)data[5] << 8) | data[6];
+    oad = ((uint32_t)data[3] << 24) | ((uint32_t)data[4] << 16)
+          | ((uint32_t)data[5] << 8) | data[6];
 
     if ((request.security_choice == ND_SECURITY_CHOICE_PLAIN)
         && (request.verification_choice == ND_SECURITY_AUTH_RN)
         && request.get_request) {
         request.plain_read_allowed =
             fr_698_esam_plain_read_check(instance, pipeline,
-                                         request.client_index,
-                                         request.oad) > 0;
+                                         request.client_index, oad) > 0;
         request.any_connected =
             fr_698_current_connect_status_get(instance, pipeline, 0)
             || fr_698_current_connect_status_get(instance, pipeline, 1);
     }
 
     result = nd_security_request_check(&request);
+    if (result == ND_SECURITY_REQUEST_ALLOW) {
+        result = nd_security_broadcast_time_rule(oad, &request);
+    }
     if (result == ND_SECURITY_REQUEST_ALLOW) {
         return 1;
     }

@@ -2294,6 +2294,7 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_security.c</name>
+                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\security_mode_map.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_flow.c</name>
@@ -2660,7 +2661,7 @@
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\security\esam_result.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\services\security\esam_result.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_request.c</name>

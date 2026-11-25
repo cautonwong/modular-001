@@ -6,7 +6,7 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "meter_base_view.h"
 #include "domain/common/status.h"
-#include "domain/security/esam_result.h"
+#include "components/services/security/esam_result.h"
 #include "fr_698_esam_input.h"
 #include "application/adapters/dl698/fr_698_esam_flow.h"
 
