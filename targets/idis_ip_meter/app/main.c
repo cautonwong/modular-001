@@ -518,7 +518,7 @@ static void poll_gpio(void)
     g_idis_app.cover_open = open;
 
     int pressed = nd_board_key_pressed();
-    if ((pressed && !g_idis_app.key_down) || (board_key_event_take() && !g_idis_app.key_down)) {
+    if ((pressed && !g_idis_app.key_down) || (board_key_event_take(&g_idis_app.board) && !g_idis_app.key_down)) {
         g_idis_app.backlight = !g_idis_app.backlight;
         nd_board_backlight_set(g_idis_app.backlight);
     }
@@ -712,7 +712,7 @@ int main(void)
     mcu_clear_watchdog();
 
     nd_board_relay_led_set(1);
-    board_gpio_init();
+    board_gpio_init(&g_idis_app.board);
     nd_board_relay_feedback_input_enable();
     nd_board_cover_input_enable();
     nd_board_key_input_enable();

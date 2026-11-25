@@ -203,10 +203,27 @@ static struct {
 
 **BP：board_ports**
 
-- `void board_gpio_init(nd_idis_board_state_t *state)`：main.c:710；PMU
-  ISR 注册（board_ports.c:298-303）的 para 改为 `&state->key_event`。
-- `int board_key_event_take(nd_idis_board_state_t *state)`：main.c:516。
-- 3 个硬件缓冲合并成一个 board-owned 聚合（见 2.1）。
+- `void board_gpio_init(nd_idis_board_state_t *state)`：main.c:715；NULL
+  state 直接返回（不注册）；PMU ISR 注册（board_ports.c 的
+  `Isr_handle_regsit` 调用）的 `.para = (void *)&state->key_event`。
+- `board_pmu_isr(void *param)` 把 param 当 `volatile uint8_t *`，NULL
+  守卫后写 1；`key_event` 字段保持 `volatile uint8_t`。
+- `int board_key_event_take(nd_idis_board_state_t *state)`：main.c:521；
+  NULL 返回 0；读后清零 state 字段。
+- 3 个硬件缓冲合并成一个 board-owned 静态聚合（不进 root），用命名类型
+  让 mutable 检查器看得见，计数 3→1：
+  ```c
+  typedef struct {
+      uint8_t flash_sector[BOARD_FLASH_SECTOR];
+      struct fifo_t uart_fifo[3];
+      uint8_t uart_fifo_buffer[3][BOARD_UART_FIFO_BYTES];
+  } board_buffers_t;
+
+  static board_buffers_t board_buffers;
+  ```
+  `board_flash_init` 传 `board_buffers.flash_sector`；
+  `uart_channel_init`/`board_uart_init`/`board_ir_read` 用
+  `board_buffers.uart_fifo*`。地址仍固定，ISR/timer 持有的指针不变。
 
 `board_uart_init(state)` 已在 B2 接收 state，本设计不再改。
 

@@ -15,8 +15,8 @@ void board_flash_init(nd_idis_board_state_t *state);
 void board_uart_init(nd_idis_board_state_t *state);
 /* Returns 1 when a byte arrived on the local optical port, 0 when idle. */
 int board_ir_read(uint8_t *byte);
-void board_gpio_init(void);
-int board_key_event_take(void);
+void board_gpio_init(nd_idis_board_state_t *state);
+int board_key_event_take(nd_idis_board_state_t *state);
 int board_rtc_read(nd_dlms_datetime_t *now);
 
 typedef struct {

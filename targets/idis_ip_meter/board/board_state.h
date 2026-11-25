@@ -36,6 +36,7 @@ struct nd_idis_board_state {
     uint8_t uart_ready;
     uint8_t DEVICE_ERR;
     uint8_t error_streak;
+    volatile uint8_t key_event;
     nd_eeprom_storage_t eeprom_storage;
     nd_eeprom_t *eeprom;
     nd_store_t store;

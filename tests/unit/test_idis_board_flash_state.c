@@ -1,6 +1,7 @@
 #include "unity.h"
 
 #include <string.h>
+#include <sys/mman.h>
 #include <time.h>
 
 #include "cpu_surport.h"
@@ -14,6 +15,8 @@
 #include "targets/idis_ip_meter/board/uart_driver.h"
 
 #define FLASH_BYTES 4096u
+#define REGISTER_WINDOW_BASE ((void *)0x40000000u)
+#define REGISTER_WINDOW_BYTES (1024u * 1024u)
 
 static uint8_t flash_mem[FLASH_BYTES];
 static uint8_t flash_opcode;
@@ -193,10 +196,16 @@ nd_idis_calibration_load(nd_idis_calibration_record_t *record,
     return ND_IDIS_CALIBRATION_NONE;
 }
 
+static struct isr_reg_ctx_t registered_isr;
+static int register_calls;
+
 uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isrRegctx, uint8_t irq)
 {
-    (void)isrRegctx;
     (void)irq;
+    if (isrRegctx != NULL) {
+        registered_isr = *isrRegctx;
+    }
+    register_calls++;
     return 0;
 }
 
@@ -206,10 +215,12 @@ void PMU_INTConfig(uint32_t INTMask, uint32_t NewState)
     (void)NewState;
 }
 
+static uint16_t pmu_int_status;
+
 uint16_t PMU_GetIOAINTStatus(uint16_t INTMask)
 {
     (void)INTMask;
-    return 0;
+    return pmu_int_status;
 }
 
 void PMU_ClearIOAINTStatus(uint16_t INTMask)
@@ -270,10 +281,34 @@ static void reset_measurement_device(void)
     rn8209_device = nd_rn8209_init(&rn8209_storage, &config);
 }
 
+static int map_registers(void)
+{
+    static int mapped;
+    void *base;
+
+    if (mapped) {
+        return 0;
+    }
+    base = mmap(REGISTER_WINDOW_BASE, REGISTER_WINDOW_BYTES,
+                PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (base == MAP_FAILED) {
+        return -1;
+    }
+    if (base != REGISTER_WINDOW_BASE) {
+        munmap(base, REGISTER_WINDOW_BYTES);
+        return -1;
+    }
+    mapped = 1;
+    return 0;
+}
+
 void setUp(void)
 {
     reset_device();
     reset_measurement_device();
+    register_calls = 0;
+    pmu_int_status = 0;
+    memset(&registered_isr, 0, sizeof(registered_isr));
 }
 
 void tearDown(void) {}
@@ -383,9 +418,55 @@ static void test_measurement_read_uses_the_ctx_state(void)
     TEST_ASSERT_EQUAL_INT(ND_MEASUREMENT_UNIT_VOLT, value.unit);
 }
 
+static void test_key_event_null_state_is_rejected(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, board_key_event_take(NULL));
+    board_gpio_init(NULL);
+    TEST_ASSERT_EQUAL_INT(0, register_calls);
+}
+
+static void test_registered_isr_sets_the_bound_state(void)
+{
+    nd_idis_board_state_t state;
+
+    memset(&state, 0, sizeof(state));
+    if (map_registers() != 0) {
+        TEST_IGNORE_MESSAGE("peripheral register window unavailable");
+    }
+    pmu_int_status = 1;
+    board_gpio_init(&state);
+    TEST_ASSERT_EQUAL_INT(1, register_calls);
+    TEST_ASSERT_NOT_NULL(registered_isr.IsrFunctionRegister);
+    TEST_ASSERT_TRUE((void *)&state.key_event == registered_isr.para);
+    registered_isr.IsrFunctionRegister(registered_isr.para);
+    TEST_ASSERT_EQUAL_INT(1, board_key_event_take(&state));
+    TEST_ASSERT_EQUAL_INT(0, board_key_event_take(&state));
+}
+
+static void test_key_events_are_per_state(void)
+{
+    nd_idis_board_state_t first;
+    nd_idis_board_state_t second;
+
+    memset(&first, 0, sizeof(first));
+    memset(&second, 0, sizeof(second));
+    if (map_registers() != 0) {
+        TEST_IGNORE_MESSAGE("peripheral register window unavailable");
+    }
+    pmu_int_status = 1;
+    board_gpio_init(&first);
+    board_gpio_init(&second);
+    registered_isr.IsrFunctionRegister(registered_isr.para);
+    TEST_ASSERT_EQUAL_INT(1, board_key_event_take(&second));
+    TEST_ASSERT_EQUAL_INT(0, board_key_event_take(&first));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_key_event_null_state_is_rejected);
+    RUN_TEST(test_registered_isr_sets_the_bound_state);
+    RUN_TEST(test_key_events_are_per_state);
     RUN_TEST(test_null_state_is_rejected);
     RUN_TEST(test_lazy_init_binds_state_storage);
     RUN_TEST(test_two_states_have_independent_flash);
