@@ -120,14 +120,9 @@ targets/stategrid_meter/app/stategrid_meter_entry.c stategrid_board 272
 targets/stategrid_meter/app/tariff_lookup.c tariff_table 7
 targets/stategrid_meter/app/tariff_lookup.c last_period 8
 targets/stategrid_meter/board/board_rn8209.c uart_ready 23
-targets/stategrid_meter/board/board_rn8209.c storage 120
-targets/stategrid_meter/board/board_rn8209.c dev 121
-targets/stategrid_meter/board/board_transport_soc.c uart_rx 18
-targets/stategrid_meter/board/board_transport_soc.c uart_tx 19
+targets/stategrid_meter/board/board_rn8209.c storage 130
+targets/stategrid_meter/board/board_rn8209.c dev 131
 targets/stategrid_meter/board/cpu_v85xxp_isr.c Isr_Function 19
-targets/stategrid_meter/board/uart_driver.c uart_dev 41
-targets/stategrid_meter/board/uart_driver.c uart_tx_fifo 42
-targets/stategrid_meter/board/uart_driver.c uart_rx_fifo 43
 targets/stategrid_meter/mapper_645/ctl_14_write.c factory3 18
 targets/stategrid_meter/mapper_645/ctl_14_write.c adj_poffset 19
 targets/stategrid_meter/mapper_645/upgrade_645_97.c image_read_id_proc 793

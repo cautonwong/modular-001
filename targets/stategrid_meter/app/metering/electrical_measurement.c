@@ -55,24 +55,27 @@ struct emu_voltage_adj_t
 static struct adj_std_source_t	adj_std_source;
 static struct emu_voltage_adj_t	emu_voltage_adj;
 
-static int rn8209_read(uint8_t reg, void *buf, uint8_t len)
+static int rn8209_read(void *instance, uint8_t reg, void *buf,
+                       uint8_t len)
 {
-    return nd_rn8209_read(board_rn8209(), reg, buf, len);
+    return nd_rn8209_read(board_rn8209(stategrid_context_board(instance)), reg, buf, len);
 }
 
-static int rn8209_write(uint8_t reg, const void *buf, uint8_t len)
+static int rn8209_write(void *instance, uint8_t reg, const void *buf,
+                        uint8_t len)
 {
-    return nd_rn8209_write(board_rn8209(), reg, buf, len);
+    return nd_rn8209_write(board_rn8209(stategrid_context_board(instance)), reg, buf, len);
 }
 
-static int rn8209_write_raw(uint8_t reg, const void *buf, uint8_t len)
+static int rn8209_write_raw(void *instance, uint8_t reg,
+                            const void *buf, uint8_t len)
 {
-    return nd_rn8209_write_raw(board_rn8209(), reg, buf, len);
+    return nd_rn8209_write_raw(board_rn8209(stategrid_context_board(instance)), reg, buf, len);
 }
 
-static int rn8209_command(uint8_t command)
+static int rn8209_command(void *instance, uint8_t command)
 {
-    return nd_rn8209_command(board_rn8209(), command);
+    return nd_rn8209_command(board_rn8209(stategrid_context_board(instance)), command);
 }
 
 static int rn8209_apply_adjustment(void *instance,
@@ -89,17 +92,17 @@ static int rn8209_apply_adjustment(void *instance,
     uint32_t addr;
     uint8_t i;
 
-    rn8209_command(ND_RN8209_CMD_WR_EN);
+    rn8209_command(instance, ND_RN8209_CMD_WR_EN);
     /* The old adjustment sequence waited an extra 10 ms before the first
      * write; the chip needs the write-enable command to settle. */
-    nd_rn8209_delay_us(board_rn8209(), 10000);
-    if (rn8209_write(ND_RN8209_GPQA, &set->Gpq, 2) != 0
-        || rn8209_write(ND_RN8209_PHSA, &set->Phs, 1) != 0
-        || rn8209_write(ND_RN8209_APOSA, &set->Apos, 2) != 0
-        || rn8209_write(ND_RN8209_IARMSOS, &set->Irmsos, 2) != 0) {
+    nd_rn8209_delay_us(board_rn8209(stategrid_context_board(instance)), 10000);
+    if (rn8209_write(instance, ND_RN8209_GPQA, &set->Gpq, 2) != 0
+        || rn8209_write(instance, ND_RN8209_PHSA, &set->Phs, 1) != 0
+        || rn8209_write(instance, ND_RN8209_APOSA, &set->Apos, 2) != 0
+        || rn8209_write(instance, ND_RN8209_IARMSOS, &set->Irmsos, 2) != 0) {
         return -1;
     }
-    if (rn8209_read(ND_RN8209_EMUCON2, &emucon2, 2) != 0) {
+    if (rn8209_read(instance, ND_RN8209_EMUCON2, &emucon2, 2) != 0) {
         return -1;
     }
     if ((set->Phs & 0x0100u) == 0x0100u) {
@@ -107,7 +110,7 @@ static int rn8209_apply_adjustment(void *instance,
     } else {
         emucon2 &= (uint16_t)~0x0100u;
     }
-    if (rn8209_write(ND_RN8209_EMUCON2, &emucon2, 2) != 0) {
+    if (rn8209_write(instance, ND_RN8209_EMUCON2, &emucon2, 2) != 0) {
         return -1;
     }
 
@@ -123,14 +126,14 @@ static int rn8209_apply_adjustment(void *instance,
         if (i >= 9) {
             data = 0x4244;
         }
-        rn8209_command(0x02);
-        rn8209_command(0xBA);
-        rn8209_command(0x7F);
-        rn8209_command(0x5C);
-        rn8209_write_raw(ND_RN8209_HEAT_CMP, &data, 2);
+        rn8209_command(instance, 0x02);
+        rn8209_command(instance, 0xBA);
+        rn8209_command(instance, 0x7F);
+        rn8209_command(instance, 0x5C);
+        rn8209_write_raw(instance, ND_RN8209_HEAT_CMP, &data, 2);
     }
 
-    rn8209_command(ND_RN8209_CMD_WR_DIS);
+    rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     return 0;
 }
 
@@ -156,7 +159,7 @@ static int rn8209_chip_start(void *instance)
         param.hfconst = Hfconst_default;
     }
 
-    if (nd_rn8209_control(board_rn8209(), ND_RN8209_CONTROL_POWER_ON,
+    if (nd_rn8209_control(board_rn8209(stategrid_context_board(instance)), ND_RN8209_CONTROL_POWER_ON,
                           &param) != 0) {
         nd_meter_status_emu_error_set(instance, 1);
         return -1;
@@ -173,7 +176,7 @@ static int rn8209_chip_start(void *instance)
 int rn8209_target_power(void *instance, int power_on)
 {
     if (!power_on) {
-        return nd_rn8209_control(board_rn8209(), ND_RN8209_CONTROL_POWER_OFF,
+        return nd_rn8209_control(board_rn8209(stategrid_context_board(instance)), ND_RN8209_CONTROL_POWER_OFF,
                                  NULL);
     }
     return rn8209_chip_start(instance);
@@ -201,7 +204,7 @@ int rn8209_target_check(void *instance)
     memcpy(&set, adj_buf, sizeof(set));
     param.gain = set.Gpq;
 
-    return nd_rn8209_control(board_rn8209(), ND_RN8209_CONTROL_CHECK, &param);
+    return nd_rn8209_control(board_rn8209(stategrid_context_board(instance)), ND_RN8209_CONTROL_CHECK, &param);
 }
 
 unsigned int cal_pstart(float k)
@@ -242,13 +245,13 @@ void heat_compensate(void *instance, void *pipeline)
 			nowtime = (3600-(i*4)*60);
 			if(adj_std_source.countstart >= nowtime)    //3600sec,60min，15个点，4分钟1个点
 			{
-                rn8209_read(ND_RN8209_GPQA, &value, 2);   //读取计量芯片寄存器增益值
+                rn8209_read(instance, ND_RN8209_GPQA, &value, 2);   //读取计量芯片寄存器增益值
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
                 nd_get_index_port(port, s_index, (uint8_t*)&tmp, 30);
 
                 if(tmp[14-i] != value)
                 {
-                    rn8209_write(ND_RN8209_GPQA, &tmp[14-i], 2);
+                    rn8209_write(instance, ND_RN8209_GPQA, &tmp[14-i], 2);
                 }
                 adj_std_source.countend = 0;
                 adj_std_source.lock |= lock_heat_compensate;
@@ -269,7 +272,7 @@ void heat_compensate(void *instance, void *pipeline)
 				s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
                 nd_get_index_port(port, s_index, (uint8_t*)&value, 2);
                 
-                rn8209_write(ND_RN8209_GPQA, &value, 2);
+                rn8209_write(instance, ND_RN8209_GPQA, &value, 2);
                 adj_std_source.lock &= ~lock_heat_compensate;
                 adj_std_source.countend = 0;
                 adj_std_source.countstart = 0;
@@ -308,28 +311,28 @@ void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 		{
 			tmp = emu_voltage_adj.un115_offset;
 		}
-        rn8209_read(ND_RN8209_APOSA, &value, 2);   //读取计量芯片寄存器功率偏移
+        rn8209_read(instance, ND_RN8209_APOSA, &value, 2);   //读取计量芯片寄存器功率偏移
         
         if(tmp != value)
         {
-            rn8209_command(ND_RN8209_CMD_WR_EN);
-            rn8209_write(ND_RN8209_APOSA, &tmp, 2);
+            rn8209_command(instance, ND_RN8209_CMD_WR_EN);
+            rn8209_write(instance, ND_RN8209_APOSA, &tmp, 2);
             adj_std_source.lock |= lock_voltage_compensate;
-            rn8209_command(ND_RN8209_CMD_WR_DIS);
+            rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
         }
 	}
 	else//结束
 	{
 		if((adj_std_source.lock & lock_voltage_compensate) == lock_voltage_compensate)
 		{
-            rn8209_command(ND_RN8209_CMD_WR_EN);
+            rn8209_command(instance, ND_RN8209_CMD_WR_EN);
 			s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
             nd_get_index_port(port, s_index, (uint8_t *)&buf[0], 8);
 
             memcpy(&tmp, (uint8_t *)&buf[2], 2);//功率偏移
-            rn8209_write(ND_RN8209_APOSA, &tmp, 2);
+            rn8209_write(instance, ND_RN8209_APOSA, &tmp, 2);
             adj_std_source.lock &= ~lock_voltage_compensate;
-            rn8209_command(ND_RN8209_CMD_WR_DIS);
+            rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
 		}
 	}
 }
@@ -343,10 +346,10 @@ void emu_calibration_clear(void *instance)
     Rn8209Adj_K.il = REAL_K_I_INIT;
     Rn8209Adj_K.p = REAL_K_P_INIT;
     
-    rn8209_command(ND_RN8209_CMD_WR_EN);
-    rn8209_write(ND_RN8209_GPQA, &Pgain, 2);
-    rn8209_write(ND_RN8209_PHSA, &Tofst, 1);
-    rn8209_command(ND_RN8209_CMD_WR_DIS);
+    rn8209_command(instance, ND_RN8209_CMD_WR_EN);
+    rn8209_write(instance, ND_RN8209_GPQA, &Pgain, 2);
+    rn8209_write(instance, ND_RN8209_PHSA, &Tofst, 1);
+    rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     
 }
 
@@ -360,7 +363,7 @@ uint8_t get_uip(void *instance, uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t c
     for (i = 0; i < cnt; i++)
     {
         //获取电压
-        rn8209_read(ND_RN8209_URMS, &U_value, 3);
+        rn8209_read(instance, ND_RN8209_URMS, &U_value, 3);
         if( U_value & 0x00800000 )//电压最高位为1时，数据无效
             U_value = 0;
         else
@@ -368,7 +371,7 @@ uint8_t get_uip(void *instance, uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t c
         TempUrms += U_value;
 
         //获取电流
-        rn8209_read(ND_RN8209_IARMS, &I1_value, 3);
+        rn8209_read(instance, ND_RN8209_IARMS, &I1_value, 3);
         if( I1_value & 0x00800000 )//电流最高位为1时，数据无效
             I1_value = 0;
         else
@@ -376,7 +379,7 @@ uint8_t get_uip(void *instance, uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t c
         TempIrms += I1_value;
 
         //获取功率
-        rn8209_read(ND_RN8209_POWERPA, &P_value, 4);
+        rn8209_read(instance, ND_RN8209_POWERPA, &P_value, 4);
         if(P_value >= 0x80000000)
             P_value=~P_value;
         TempPw += P_value;
@@ -435,7 +438,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
 
         if (mem_compare( &Factory3.Ua, Buffer, 12 ) != 0)
         {
-            rn8209_command(ND_RN8209_CMD_WR_EN);
+            rn8209_command(instance, ND_RN8209_CMD_WR_EN);
             
             Corretion_Pw = (unsigned long)(((float)Factory3.Ua*(float)Factory3.Ia/100000)/Rn8209Adj_K.p);//台体视在功率
             CalcPw = (unsigned long)(((float)TempUrms * (float)TempIrms)/32768); //表视在功率
@@ -463,7 +466,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
             nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
             
-            rn8209_write(ND_RN8209_GPQA, &Pgain, 2);
+            rn8209_write(instance, ND_RN8209_GPQA, &Pgain, 2);
             CalcPw = (unsigned long)((float)TempPw*(1+err));
             Corretion_Pw = (unsigned long)(((float)Factory3.Pa/10)/Rn8209Adj_K.p);
             err = (float)(CalcPw - Corretion_Pw)/(Corretion_Pw);
@@ -476,13 +479,13 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
         	{
         		Tofst = (unsigned char)(((unsigned int)(512+err))>>1);
         	}
-            rn8209_write(ND_RN8209_PHSA, &Tofst, 1);
+            rn8209_write(instance, ND_RN8209_PHSA, &Tofst, 1);
             
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
             adj_buf[6] = Tofst;
             nd_set_index_port(port, addr, (uint8_t*)adj_buf, 8);
             
-            rn8209_command(ND_RN8209_CMD_WR_DIS);
+            rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
             
         }
     }
@@ -490,7 +493,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
     {
         if (mem_compare( &Factory3.Ian, Buffer, 4 ) != 0)
         {
-            rn8209_read(ND_RN8209_IBRMS, &I2_value, 3);
+            rn8209_read(instance, ND_RN8209_IBRMS, &I2_value, 3);
             Rn8209Adj_K.in = (float)Factory3.Ian/10/I2_value;
             
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
@@ -509,7 +512,7 @@ unsigned long Get_Aver(void *instance, unsigned char Reg_Addr)
 	Cnt = 0;
 	for(i=0; i<Num; i++)
 	{
-        rn8209_read(Reg_Addr, &SPIOpData, 3);
+        rn8209_read(instance, Reg_Addr, &SPIOpData, 3);
         if(SPIOpData & 0x00800000) //最高位为1做零处理(电流非法)
         {
             SPIOpData = 0;
@@ -571,12 +574,12 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
 
     memcpy((uint8_t*)&offset, (uint8_t*)&temp_buffer[4], 2);
     
-    rn8209_command(ND_RN8209_CMD_WR_EN);
+    rn8209_command(instance, ND_RN8209_CMD_WR_EN);
     if(CH == 1)
-        rn8209_write(ND_RN8209_IARMSOS, (uint8_t *)&offset, 2);
+        rn8209_write(instance, ND_RN8209_IARMSOS, (uint8_t *)&offset, 2);
     else if(CH == 2)
-        rn8209_write(ND_RN8209_IBRMSOS, (uint8_t *)&offset, 2);
-    rn8209_command(ND_RN8209_CMD_WR_DIS);
+        rn8209_write(instance, ND_RN8209_IBRMSOS, (uint8_t *)&offset, 2);
+    rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
 	return 0;
 }
 
@@ -619,9 +622,9 @@ void Poffset_adj_oneself(void *instance)
             {
                 Aposa += 65535;
             }
-            rn8209_command(ND_RN8209_CMD_WR_EN);
-            rn8209_write(ND_RN8209_APOSA, (uint8_t *)&Aposa, 2);
-            rn8209_command(ND_RN8209_CMD_WR_DIS);
+            rn8209_command(instance, ND_RN8209_CMD_WR_EN);
+            rn8209_write(instance, ND_RN8209_APOSA, (uint8_t *)&Aposa, 2);
+            rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
              
             memcpy(&buffer[2] , &Aposa , 2);
             nd_set_index_port(port, s_index, buffer, 8);
@@ -718,7 +721,7 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
             lenth = 1;
         else
             lenth = 2;
-        rn8209_read(addr, &data, lenth);
+        rn8209_read(instance, addr, &data, lenth);
         
         if(addr == 0x17)
         {
@@ -734,7 +737,7 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
         {
             if(addr == Mtable[i].address)
             {
-                rn8209_read(addr, &data, Mtable[i].len);
+                rn8209_read(instance, addr, &data, Mtable[i].len);
                 memcpy( p_tx+1, (uint8_t*)&data, Mtable[i].len);
                 return Mtable[i].len;
             }
@@ -762,10 +765,10 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
     
     if(addr<=0x17)//00~17H,需要效验
     {
-        rn8209_command(ND_RN8209_CMD_WR_EN);
+        rn8209_command(instance, ND_RN8209_CMD_WR_EN);
         if(addr == 0x17)
         {
-            rn8209_read(ND_RN8209_EMUCON2, &tmp, 2);
+            rn8209_read(instance, ND_RN8209_EMUCON2, &tmp, 2);
             if(data == 0x01)
             {
                 data = tmp | 0x0100;
@@ -775,9 +778,9 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
                 data = tmp & 0xFEFF;
             }
         }
-        rn8209_write(addr, (uint8_t *)&data, lenth);
+        rn8209_write(instance, addr, (uint8_t *)&data, lenth);
         memcpy((uint8_t*)&tmp, (uint8_t*)&data, lenth);
-        rn8209_command(ND_RN8209_CMD_WR_DIS);
+        rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);    //火线增益、相位
         nd_get_index_port(port, s_index, temp_buffer, 8);
@@ -877,13 +880,13 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Cmp_Value);
         nd_set_index_port(port, s_index, (uint8_t*)&data, 2);
         
-        rn8209_command(ND_RN8209_CMD_WR_EN);
-        rn8209_command(0x02);
-        rn8209_command(0xBA);
-        rn8209_command(0x7F);
-        rn8209_command(0x5C);
-        rn8209_write_raw(ND_RN8209_HEAT_CMP, (uint8_t*)&data, 2);
-        rn8209_command(ND_RN8209_CMD_WR_DIS);
+        rn8209_command(instance, ND_RN8209_CMD_WR_EN);
+        rn8209_command(instance, 0x02);
+        rn8209_command(instance, 0xBA);
+        rn8209_command(instance, 0x7F);
+        rn8209_command(instance, 0x5C);
+        rn8209_write_raw(instance, ND_RN8209_HEAT_CMP, (uint8_t*)&data, 2);
+        rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     }
     return true;
 }
@@ -990,7 +993,7 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
     
     if((std_u == 0) || (std_i == 0) || (std_p == 0))    return 0;
     
-    rn8209_command(ND_RN8209_CMD_WR_EN);
+    rn8209_command(instance, ND_RN8209_CMD_WR_EN);
     
     Corretion_Pw = (unsigned long)(((float)std_u*(float)std_i/100000)/Rn8209Adj_K.p);//台体视在功率
     CalcPw = (uint64_t)TempUrms * TempIrms / 32768;//表视在功率
@@ -1026,9 +1029,9 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
     nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
     
-    rn8209_write(ND_RN8209_GPQA, &Pgain, 2);
+    rn8209_write(instance, ND_RN8209_GPQA, &Pgain, 2);
     
-    rn8209_command(ND_RN8209_CMD_WR_DIS);
+    rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     
     
     return 1;
@@ -1051,7 +1054,7 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
     
     if((std_u == 0) || (std_i == 0) || (std_p == 0))    return 0;
     
-    rn8209_command(ND_RN8209_CMD_WR_EN);
+    rn8209_command(instance, ND_RN8209_CMD_WR_EN);
     
     TempPw = Rn8209Adj_K.p * TempPw * 10;
     
@@ -1085,9 +1088,9 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
     memcpy((uint8_t*)&adj_buf[6], (uint8_t*)&Ph, 2);
     nd_set_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
     
-    rn8209_write(ND_RN8209_PHSA, &Ph, 1);
+    rn8209_write(instance, ND_RN8209_PHSA, &Ph, 1);
     
-    rn8209_command(ND_RN8209_CMD_WR_DIS);
+    rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     
     
     return 0;
@@ -1139,7 +1142,7 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
                   memcpy((uint8_t*)&I2_value, p_rx+6, 4);
                   in = long_bcd_tohex(I2_value);
                   I2_value = 0;
-                  rn8209_read(ND_RN8209_IBRMS, &I2_value, 3);
+                  rn8209_read(instance, ND_RN8209_IBRMS, &I2_value, 3);
                   Rn8209Adj_K.in = (float)in/I2_value;
                   addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
                   nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
@@ -1173,7 +1176,7 @@ void Electrical_measurement(void *instance, void *pipeline)
        start_emu_signal_pro();
     }
     
-    rn8209_read(ND_RN8209_DEVICEID, &temp, 3);
+    rn8209_read(instance, ND_RN8209_DEVICEID, &temp, 3);
     if(temp != 0x00820900)
     {
         nd_mb_emu_err_s_status(instance) = EVENT_SET;
@@ -1184,7 +1187,7 @@ void Electrical_measurement(void *instance, void *pipeline)
     
     //读计量芯片电压
     temp = 0;
-    rn8209_read(ND_RN8209_URMS, &temp, 3);
+    rn8209_read(instance, ND_RN8209_URMS, &temp, 3);
     
     nd_mb_voltage_ac(instance) = (uint32_t)(Rn8209Adj_K.u * temp)/10;
     if(nd_mb_voltage_ac(instance) > MAX_VOLTAGE)
@@ -1198,7 +1201,7 @@ void Electrical_measurement(void *instance, void *pipeline)
     
     //读计量芯片电流
     temp = 0;
-    rn8209_read(ND_RN8209_IARMS, &temp, 3);
+    rn8209_read(instance, ND_RN8209_IARMS, &temp, 3);
     nd_mb_current_l(instance) = (int32_t)(Rn8209Adj_K.il * temp)/10;
     
     //视在功率
@@ -1206,7 +1209,7 @@ void Electrical_measurement(void *instance, void *pipeline)
     
     //读计量芯片功率
     temp = 0;
-    rn8209_read(ND_RN8209_POWERPA, &temp, 4);
+    rn8209_read(instance, ND_RN8209_POWERPA, &temp, 4);
     nd_mb_active_power(instance) = (int32_t)(Rn8209Adj_K.p * temp);
     
     if( nd_mb_no_filt(instance) != 0xAA)   //0xAA关闭启动一下过滤功能，用于调试工频
@@ -1274,16 +1277,16 @@ void Electrical_measurement(void *instance, void *pipeline)
     
     //读计量芯片频率 
     temp = 0;
-    rn8209_read(ND_RN8209_UFREQ, &temp, 2);
+    rn8209_read(instance, ND_RN8209_UFREQ, &temp, 2);
     nd_mb_frequency(instance) = (uint32_t)((44744312.5/temp)*Fr_K);
     
     //读计量芯片零线电流
     temp = 0;
-    rn8209_read(ND_RN8209_IBRMS, &temp, 3);
+    rn8209_read(instance, ND_RN8209_IBRMS, &temp, 3);
     nd_mb_current_n(instance) = (int32_t)(Rn8209Adj_K.in * temp);
     //读计量芯片零线电流功率
     temp = 0;
-    rn8209_read(ND_RN8209_POWERPB, &temp, 4);
+    rn8209_read(instance, ND_RN8209_POWERPB, &temp, 4);
     if(temp < 0)
     {
         nd_mb_current_n(instance) = -nd_mb_current_n(instance);

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "board_transport.h"
+#include "uart_driver.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
@@ -17,6 +18,15 @@ typedef struct stategrid_board_state {
     nd_mx25l3206e_t *flash;
     nd_esam_storage_t esam_storage;
     nd_esam_t *esam;
+    struct uart_chl_init_t uart_dev[7];
+#if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
+    nd_board_uart_rx_t uart_rx[ND_BOARD_UART_CHANNELS];
+    nd_board_op_t uart_tx[ND_BOARD_UART_CHANNELS];
+    struct {
+        struct stategrid_board_state *state;
+        uint8_t index;
+    } uart_irq[ND_BOARD_UART_CHANNELS];
+#endif
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
     nd_board_spi_dma_t spi_dma;
     uint8_t spi_dma_ready;

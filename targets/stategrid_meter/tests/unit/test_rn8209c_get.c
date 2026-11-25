@@ -236,8 +236,17 @@ int start_emu_signal_pro(void)
     return 0;
 }
 
-nd_rn8209_t *board_rn8209(void)
+static stategrid_board_state_t test_board_state;
+
+stategrid_board_state_t *stategrid_context_board(void *instance)
 {
+    (void)instance;
+    return &test_board_state;
+}
+
+nd_rn8209_t *board_rn8209(stategrid_board_state_t *state)
+{
+    (void)state;
     return NULL;
 }
 

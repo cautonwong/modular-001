@@ -293,7 +293,7 @@ void communication_chlx_init(struct fifo_t* txfifo , struct fifo_t* rxfifo , uin
     chl_init.tx_fifo = txfifo;
     chl_init.rx_fifo = rxfifo;
     chl_init.chl_type = chl_type;    
-    uart_chl_initialize(&chl_init);
+    uart_chl_initialize(p_instance->board, &chl_init);
 }
 
 void irq_system_init(void)
@@ -438,7 +438,7 @@ void report_port_open(stategrid_context_t * instance)
     GPIOB->ATT |= BIT0;//plcrx
     GPIOB->ATT |= BIT6;//plctx
     cm0_systick_init(1);
-    uart_chl_open(UART_MODULE_CHL);
+    uart_chl_open(instance->board, UART_MODULE_CHL);
 
     if(nd_mbase_Baut_plc_neg(mbase_cb) <= 10)
     {
@@ -612,7 +612,7 @@ void rs485_init(stategrid_context_t * instance, void * pipeline)
     uint8_t i;
     struct mbase_control_block_t* mbase_cb = ((stategrid_context_t *)instance)->mbase;
     
-    uart_chl_open(UART_RS4851_CHL);
+    uart_chl_open(instance->board, UART_RS4851_CHL);
 
     for(i=0;i<11;i++)
     {
@@ -654,8 +654,8 @@ void reset_all_channel_baud(stategrid_context_t * instance)
     
     rs485_init(instance, pipeline);
 
-    uart_chl_open(UART_IR_CHL);
-    uart_chl_open(UART_MODULE_CHL);
+    uart_chl_open(instance->board, UART_IR_CHL);
+    uart_chl_open(instance->board, UART_MODULE_CHL);
 
     opreate_second_pluse(1);
     

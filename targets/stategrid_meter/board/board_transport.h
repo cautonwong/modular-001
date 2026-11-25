@@ -129,13 +129,21 @@ void nd_board_spi_dma_hw_wait_idle(void *ctx);
 void nd_board_watchdog_kick(void);
 
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
-void nd_board_uart_irq_init(size_t index, const void *config);
-void nd_board_uart_irq_tx_enable(size_t index, uint8_t enable);
-void nd_board_uart_irq_rx_enable(size_t index, uint8_t enable);
-int nd_board_uart_irq_write(size_t index, uint8_t byte);
-int nd_board_uart_irq_tx_done(size_t index);
-int nd_board_uart_irq_read(size_t index, uint8_t *byte);
-int nd_board_uart_irq_rx_done(size_t index);
+struct stategrid_board_state;
+void nd_board_uart_irq_init(struct stategrid_board_state *state, size_t index,
+                            const void *config);
+void nd_board_uart_irq_tx_enable(struct stategrid_board_state *state,
+                                 size_t index, uint8_t enable);
+void nd_board_uart_irq_rx_enable(struct stategrid_board_state *state,
+                                 size_t index, uint8_t enable);
+int nd_board_uart_irq_write(struct stategrid_board_state *state, size_t index,
+                            uint8_t byte);
+int nd_board_uart_irq_tx_done(struct stategrid_board_state *state,
+                              size_t index);
+int nd_board_uart_irq_read(struct stategrid_board_state *state, size_t index,
+                           uint8_t *byte);
+int nd_board_uart_irq_rx_done(struct stategrid_board_state *state,
+                              size_t index);
 #endif
 
 #endif

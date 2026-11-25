@@ -288,11 +288,17 @@ G 最后处理 ISR para 和 SysTick 定时回调。
   `spi_dma` 进 state）；调用点 `board_flash.c` 的 bus 回调、`board_esam.c`
   的四个 bus 回调、`board_transport.c` 的 DMA 包装；NULL state 的返回语义
   与 IDIS SPI 批一致。
-- **T**：`uart_chl_initialize(state, chl)`、`uart_chl_open(state, type)`；
-  ISR para 改为 `&state->uart_dev[index]`；`UartReceiveHandle/TransmissionHandle`
-  和 `uart_time_process` 从 para 取 state；`nd_board_uart_irq_*` 的 state 经
-  `nd_board_uart_init(state, index, cfg)` 传入。调用点：`driver_entry.c:265-296、
-  441、615、657-658`、`stategrid_meter_entry.c:241`、`board_rn8209.c:27`。
+- **T**：所有 `nd_board_uart_*` 加 state 首参（POLL 分支忽略 state）；
+  `uart_chl_initialize(state, chl)`、`uart_chl_open(state, type)`；legacy
+  UART ISR 的 para 是 `&state->uart_dev[index]`，`UartReceiveHandle/
+  TransmissionHandle` 和 `uart_time_process` 从该项取；UART-IRQ 传输的 ISR
+  para 是每通道 `{state,index}` 记录（不是裸下标，也不是文件级指针），数组
+  在 `#if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ` 下。`board_rn8209` 在本批
+  提前取 `board_rn8209(stategrid_board_state_t *state)` 签名（config 局部
+  拷贝、ctx=state），storage/dev/uart_ready 仍静态，RN 批只搬字段、不再改
+  签名。调用点：`driver_entry.c:296、441、615、657-658`、
+  `stategrid_meter_entry.c:241`、`electrical_measurement.c`（18 个已带
+  instance 的函数把 instance 传给 4 个静态 helper）、`board_rn8209.c:27`。
   删除 `uart_tx_fifo`/`uart_rx_fifo` 时同步 `tools/dead_code_baseline.txt`
   （若有条目）和 mutable 文件。
 - **RN**：`board_rn8209(state)`；调用点 `electrical_measurement.c:60-204`
@@ -308,11 +314,12 @@ G 最后处理 ISR para 和 SysTick 定时回调。
 
 - ROM：E0 实测 +312 B，E1 实测 +172 B（产品闭包 +176 B），F（FLASH 状态）
   实测 +32 B（产品闭包 +32 B），S（ESAM 状态）实测 +108 B（产品闭包 +104 B），
-  SPI（ESAM DMA/暂存）实测 +36 B（BSS 0，POLL 字段编译期不存在）；超出单批
-  上限的批次均由评审接受、不再压缩。其后 T/RN/G 共 3 批、每批 ≤ +64 B worst，
-  累计上限 312 + 176 + 32 + 108 + 36 + 3×64 = 856 B。legacy link 镜像余量
-  57,305 → 56,645 B（SPI 后实测；再留 192 B worst → 56,453 B）。预算基线从
-  SPI 提交之后起算。
+  SPI（ESAM DMA/暂存）实测 +36 B（BSS 0，POLL 字段编译期不存在），T
+  （transport/UART）实测 +288 B（产品闭包 +288 B，BSS −8）；超出单批上限的
+  批次均由评审接受、不再压缩。其后 RN/G 共 2 批、每批 ≤ +64 B worst，累计
+  上限 312 + 176 + 32 + 108 + 36 + 288 + 2×64 = 1,080 B。legacy link 镜像
+  余量 57,305 → 56,357 B（T 后实测；再留 128 B worst → 56,229 B）。预算基线
+  从 T 提交之后起算。
 - BSS：每批 ±8 B（对象搬家净 0，只有对齐）；合计 ≤ +32 B。当前余 2,888 B
   （含栈）。
 - 任何一批让 `ram_budget.h` 的 metadata/arena 断言需要改常数，或让死对象进

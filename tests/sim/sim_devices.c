@@ -202,8 +202,9 @@ static const nd_rn8209_config_t sim_rn8209_config = {
     },
 };
 
-nd_rn8209_t *board_rn8209(void)
+nd_rn8209_t *board_rn8209(stategrid_board_state_t *state)
 {
+    (void)state;
     if (sim_rn8209 == NULL) {
         sim_rn8209_regs[ND_RN8209_SYSCON] = 0x1643u;
         sim_rn8209_regs[ND_RN8209_EMUCON] = 0x0001u;

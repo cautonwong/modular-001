@@ -15,43 +15,55 @@ void nd_board_watchdog_kick(void)
 
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
 
-static nd_board_uart_rx_t uart_rx[ND_BOARD_UART_CHANNELS];
-static nd_board_op_t uart_tx[ND_BOARD_UART_CHANNELS];
-
 static void uart_rx_isr(void *para)
 {
-    size_t index = (size_t)(uintptr_t)para;
+    struct {
+        stategrid_board_state_t *state;
+        uint8_t index;
+    } *ctx = para;
     uint8_t byte;
 
-    if (mcu_uart_recive_byte(&byte, index)) {
-        nd_board_uart_rx_isr(&uart_rx[index], byte);
+    if (ctx == NULL || ctx->state == NULL) {
+        return;
+    }
+    if (mcu_uart_recive_byte(&byte, ctx->index)) {
+        nd_board_uart_rx_isr(&ctx->state->uart_rx[ctx->index], byte);
     }
 }
 
 static void uart_tx_isr(void *para)
 {
-    size_t index = (size_t)(uintptr_t)para;
+    struct {
+        stategrid_board_state_t *state;
+        uint8_t index;
+    } *ctx = para;
 
-    nd_board_op_complete(&uart_tx[index], ND_BOARD_OK);
+    if (ctx == NULL || ctx->state == NULL) {
+        return;
+    }
+    nd_board_op_complete(&ctx->state->uart_tx[ctx->index], ND_BOARD_OK);
 }
 
-void nd_board_uart_irq_init(size_t index, const void *config)
+void nd_board_uart_irq_init(struct stategrid_board_state *state, size_t index,
+                            const void *config)
 {
     struct isr_reg_ctx_t reg;
 
-    if (index >= ND_BOARD_UART_CHANNELS) {
+    if (state == NULL || index >= ND_BOARD_UART_CHANNELS) {
         return;
     }
-    nd_board_uart_rx_init(&uart_rx[index]);
-    (void)nd_board_op_init(&uart_tx[index]);
+    nd_board_uart_rx_init(&state->uart_rx[index]);
+    (void)nd_board_op_init(&state->uart_tx[index]);
+    state->uart_irq[index].state = state;
+    state->uart_irq[index].index = (uint8_t)index;
 
     reg.IsrFunctionRegister = uart_rx_isr;
-    reg.para = (void *)(uintptr_t)index;
+    reg.para = &state->uart_irq[index];
     reg.irq_index = 0;
     (void)Isr_handle_regsit(&reg, IRQ_UART0_RX + (index << 1));
 
     reg.IsrFunctionRegister = uart_tx_isr;
-    reg.para = (void *)(uintptr_t)index;
+    reg.para = &state->uart_irq[index];
     reg.irq_index = 0;
     (void)Isr_handle_regsit(&reg, IRQ_UART0_TX + (index << 1));
 
@@ -59,55 +71,63 @@ void nd_board_uart_irq_init(size_t index, const void *config)
     mcu_uart_recive_enable(1, index);
 }
 
-void nd_board_uart_irq_tx_enable(size_t index, uint8_t enable)
+void nd_board_uart_irq_tx_enable(struct stategrid_board_state *state,
+                                 size_t index, uint8_t enable)
 {
+    (void)state;
     if (index < ND_BOARD_UART_CHANNELS) {
         mcu_uart_send_enable(enable != 0 ? 1 : 0, index);
     }
 }
 
-void nd_board_uart_irq_rx_enable(size_t index, uint8_t enable)
+void nd_board_uart_irq_rx_enable(struct stategrid_board_state *state,
+                                 size_t index, uint8_t enable)
 {
+    (void)state;
     if (index < ND_BOARD_UART_CHANNELS) {
         mcu_uart_recive_enable(enable != 0 ? 1 : 0, index);
     }
 }
 
-int nd_board_uart_irq_write(size_t index, uint8_t byte)
+int nd_board_uart_irq_write(struct stategrid_board_state *state, size_t index,
+                            uint8_t byte)
 {
-    if (index >= ND_BOARD_UART_CHANNELS) {
+    if (state == NULL || index >= ND_BOARD_UART_CHANNELS) {
         return -1;
     }
-    nd_board_op_reset(&uart_tx[index]);
+    nd_board_op_reset(&state->uart_tx[index]);
     return mcu_uart_send_byte(byte, index) ? 0 : -1;
 }
 
-int nd_board_uart_irq_tx_done(size_t index)
+int nd_board_uart_irq_tx_done(struct stategrid_board_state *state,
+                              size_t index)
 {
-    if (index >= ND_BOARD_UART_CHANNELS) {
+    if (state == NULL || index >= ND_BOARD_UART_CHANNELS) {
         return 0;
     }
-    return nd_board_op_take(&uart_tx[index]);
+    return nd_board_op_take(&state->uart_tx[index]);
 }
 
-int nd_board_uart_irq_read(size_t index, uint8_t *byte)
+int nd_board_uart_irq_read(struct stategrid_board_state *state, size_t index,
+                           uint8_t *byte)
 {
-    if (index >= ND_BOARD_UART_CHANNELS) {
+    if (state == NULL || index >= ND_BOARD_UART_CHANNELS) {
         return -1;
     }
-    return nd_board_uart_rx_read(&uart_rx[index], byte,
+    return nd_board_uart_rx_read(&state->uart_rx[index], byte,
                               ND_BOARD_UART_RX_TIMEOUT_US)
                == ND_BOARD_OK
            ? 0
            : -1;
 }
 
-int nd_board_uart_irq_rx_done(size_t index)
+int nd_board_uart_irq_rx_done(struct stategrid_board_state *state,
+                              size_t index)
 {
-    if (index >= ND_BOARD_UART_CHANNELS) {
+    if (state == NULL || index >= ND_BOARD_UART_CHANNELS) {
         return 0;
     }
-    return nd_board_uart_rx_statue(&uart_rx[index]);
+    return nd_board_uart_rx_statue(&state->uart_rx[index]);
 }
 
 #endif
