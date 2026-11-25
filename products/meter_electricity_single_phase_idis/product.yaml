@@ -10,7 +10,7 @@ components:
   - domain.events
   - domain.load_control
   - domain.mbus
-  - domain.push
+  - services.push
   - soc.v85xxp_v8500
   - driver.storage_block
   - driver.storage_eeprom

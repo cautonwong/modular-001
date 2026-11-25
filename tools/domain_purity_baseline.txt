@@ -13,5 +13,3 @@ domain/events/record_capture.h C2.2 oad
 domain/events/record_capture.h C2.6 path
 domain/freeze/storage.c C2.7 path
 domain/freeze/storage.h C2.7 path
-domain/push/push.c C2.5 path
-domain/push/push.h C2.5 path

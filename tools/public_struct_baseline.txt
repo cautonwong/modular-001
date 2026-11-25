@@ -95,10 +95,6 @@ domain/metering/metering.h metering_config_t
 domain/metering/metering.h nd_metering_snapshot_t
 domain/metering/metering_input.h nd_metering_input_port_t
 domain/metering/run_status.h nd_run_status_inputs_t
-domain/push/push.h nd_push_destination_t
-domain/push/push.h nd_push_port_t
-domain/push/push.h nd_push_setup_t
-domain/push/push.h nd_push_state_t
 domain/security/security_request.h nd_security_request_t
 domain/tariff/activity_calendar.h nd_activity_calendar_t
 domain/tariff/activity_calendar.h nd_calendar_action_t

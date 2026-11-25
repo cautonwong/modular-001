@@ -1,5 +1,5 @@
-#ifndef ND_DOMAIN_PUSH_PUSH_H
-#define ND_DOMAIN_PUSH_PUSH_H
+#ifndef ND_SERVICES_PUSH_PUSH_H
+#define ND_SERVICES_PUSH_PUSH_H
 
 #include <stddef.h>
 #include <stdint.h>
