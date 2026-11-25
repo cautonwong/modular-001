@@ -20,12 +20,10 @@ static const UART_InitType rn8209_uart_config = {
     4800 * ND_BOARD_RN8209_FR_K,
 };
 
-static int uart_ready;
-
 static void uart_prepare(stategrid_board_state_t *state)
 {
     nd_board_uart_init(state, ND_BOARD_RN8209_UART, &rn8209_uart_config);
-    uart_ready = 1;
+    state->uart_ready = 1;
 }
 
 static int bus_write(void *ctx, const uint8_t *buf, uint16_t len, int hold_tx)
@@ -38,7 +36,7 @@ static int bus_write(void *ctx, const uint8_t *buf, uint16_t len, int hold_tx)
     if (state == NULL) {
         return -1;
     }
-    if (!uart_ready) {
+    if (!state->uart_ready) {
         uart_prepare(state);
     }
     nd_board_uart_tx_enable(state, index, 2);
@@ -127,15 +125,12 @@ static void bus_reset(void *ctx, int power_on)
     }
 }
 
-static nd_rn8209_storage_t storage;
-static nd_rn8209_t *dev;
-
 nd_rn8209_t *board_rn8209(stategrid_board_state_t *state)
 {
     if (state == NULL) {
         return NULL;
     }
-    if (dev == NULL) {
+    if (state->rn8209 == NULL) {
         nd_rn8209_config_t config = {
             .bus = {
                 .ctx = state,
@@ -146,7 +141,7 @@ nd_rn8209_t *board_rn8209(stategrid_board_state_t *state)
             },
         };
 
-        dev = nd_rn8209_init(&storage, &config);
+        state->rn8209 = nd_rn8209_init(&state->rn8209_storage, &config);
     }
-    return dev;
+    return state->rn8209;
 }

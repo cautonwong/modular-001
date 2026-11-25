@@ -119,9 +119,6 @@ targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory 270
 targets/stategrid_meter/app/stategrid_meter_entry.c stategrid_board 272
 targets/stategrid_meter/app/tariff_lookup.c tariff_table 7
 targets/stategrid_meter/app/tariff_lookup.c last_period 8
-targets/stategrid_meter/board/board_rn8209.c uart_ready 23
-targets/stategrid_meter/board/board_rn8209.c storage 130
-targets/stategrid_meter/board/board_rn8209.c dev 131
 targets/stategrid_meter/board/cpu_v85xxp_isr.c Isr_Function 19
 targets/stategrid_meter/mapper_645/ctl_14_write.c factory3 18
 targets/stategrid_meter/mapper_645/ctl_14_write.c adj_poffset 19

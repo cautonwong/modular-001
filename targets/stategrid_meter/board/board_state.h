@@ -5,6 +5,7 @@
 
 #include "board_transport.h"
 #include "uart_driver.h"
+#include "infra/drivers/metering/rn8209/rn8209.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
@@ -19,6 +20,9 @@ typedef struct stategrid_board_state {
     nd_esam_storage_t esam_storage;
     nd_esam_t *esam;
     struct uart_chl_init_t uart_dev[7];
+    nd_rn8209_storage_t rn8209_storage;
+    nd_rn8209_t *rn8209;
+    int uart_ready;
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
     nd_board_uart_rx_t uart_rx[ND_BOARD_UART_CHANNELS];
     nd_board_op_t uart_tx[ND_BOARD_UART_CHANNELS];
