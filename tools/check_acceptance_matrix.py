@@ -60,10 +60,14 @@ def rows() -> list[dict[str, str]]:
     return found
 
 
-def cases() -> set[str]:
+def cases(directory: Path = ACCEPTANCE) -> set[str]:
     found: set[str] = set()
-    for path in sorted(ACCEPTANCE.glob("test_*.py")):
-        for name in CASE_RE.findall(path.read_text(encoding="utf-8")):
+    for path in sorted(directory.glob("test_*.py")):
+        text = path.read_text(encoding="utf-8")
+        code = "\n".join(
+            line for line in text.splitlines()
+            if not line.lstrip().startswith("#"))
+        for name in CASE_RE.findall(code):
             if name in found:
                 raise SystemExit(f"duplicate acceptance case {name}")
             found.add(name)
@@ -229,6 +233,17 @@ def self_check_errors() -> list[str]:
                 errors.append(
                     f"self-check: {name} mutation was not rejected at {location}"
                 )
+
+    with tempfile.TemporaryDirectory() as directory:
+        acceptance = Path(directory) / "acceptance"
+        acceptance.mkdir()
+        (acceptance / "test_case.py").write_text(
+            '@case(\n    "ACC-REAL",\n    "clause",\n)\n'
+            '# @case("ACC-COMMENTED")\n', encoding="utf-8")
+        got = cases(acceptance)
+        if got != {"ACC-REAL"}:
+            errors.append(
+                f"self-check: commented case counted, got {sorted(got)}")
 
     return errors
 
