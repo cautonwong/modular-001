@@ -32,8 +32,9 @@ def tracked_markdown(root: Path) -> list[Path]:
 
 
 EPHEMERAL = re.compile(
-    r"(?:(?<![\w.-])/(?:tmp|home|root|var/tmp|mnt)(?:/|\b)"
+    r"(?:(?<![\w.-])/(?:tmp|home|root|var/tmp|mnt|dev/shm)(?:/|\b)"
     r"|(?<![\w.-])~/"
+    r"|\$(?:HOME|\{HOME\})/"
     r"|(?<![\w.])\.\./(?!\.)"
     r"|[A-Za-z]:\\)")
 
@@ -63,7 +64,10 @@ def self_check() -> list[str]:
                            ("see /root/evidence/design.md", True),
                            ("see /var/tmp/evidence/design.md", True),
                            ("see /mnt/c/Users/edge/run.log", True),
+                           ("see /dev/shm/run.log", True),
                            ("see ~/run.log", True),
+                           ("see $HOME/run.log", True),
+                           ("see ${HOME}/run.log", True),
                            ("see ../../outside/run.log", True),
                            ("see C:\\Users\\edge\\run.log", True),
                            ("see /homepage/design.md", False),
