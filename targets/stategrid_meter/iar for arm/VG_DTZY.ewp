@@ -2278,6 +2278,9 @@
                 <name>$PROJ_DIR$\..\..\..\application\ports\platform.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\application\ports\meter_base.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\application\ports\record_storage.c</name>
             </file>
             <file>
@@ -2824,6 +2827,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\meter_base_adapter.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\meter_base_port.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\meter_status_adapter.c</name>

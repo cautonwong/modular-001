@@ -13,6 +13,7 @@
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
+#include "targets/stategrid_meter/app/meter_base_port.h"
 #include "targets/stategrid_meter/app/backlight_adapter.h"
 #include "targets/stategrid_meter/app/record_storage_adapter.h"
 #include "targets/stategrid_meter/app/relay_status_adapter.h"
@@ -38,7 +39,7 @@
 #include "application/adapters/dl698/fr_698_message.h"
 #include "application/ports/uart_timeout.h"
 #include "application/adapters/dl645/fr_645_context.h"
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "infra/memory/arena.h"
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
@@ -869,6 +870,7 @@ int main(int argc, char** argv)
     dl698_parameter_attach(instance);
     stategrid_platform_attach(instance);
     stategrid_record_storage_attach(instance);
+    stategrid_meter_base_attach(instance);
     stategrid_backlight_attach(instance);
     stategrid_relay_status_attach(instance);
     stategrid_metering_input_attach(instance);

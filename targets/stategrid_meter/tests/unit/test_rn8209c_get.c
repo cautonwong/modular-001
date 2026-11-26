@@ -11,7 +11,7 @@
 #include "unity.h"
 
 #include "application/adapters/dl698/fr_698_env.h"
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/core/types/utils.h"
 #include "domain/metering/metering_input.h"
 #include "infra/drivers/metering/rn8209/rn8209.h"

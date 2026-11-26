@@ -6,7 +6,7 @@
 #include "application/adapters/dl698/fr_698_context.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "application/adapters/dl698/fr_698_internal.h"
-#include "application/adapters/dl698/meter_base_view.h"
+#include "support/fake_meter_base.h"
 
 struct fake_pipeline_t {
     void *ctx;
@@ -133,14 +133,6 @@ int fr_apdu_effective_check(void *unused, void *unused2, nd_dl698_msg_t *unused3
     (void)unused2;
     (void)unused3;
     return 1;
-}
-
-uint8_t *nd_mb_mac_suspend_state_ptr(void *unused)
-{
-    static uint8_t state;
-
-    (void)unused;
-    return &state;
 }
 
 void app_handle_mac_suspend(void *unused, uint32_t unused2)
@@ -270,6 +262,7 @@ static void run_gatekeeper(uint8_t service, uint8_t piid)
 
 void setUp(void)
 {
+    test_meter_base_reset();
     connect_writes = 0;
     report_calls = 0;
     sends = 0;

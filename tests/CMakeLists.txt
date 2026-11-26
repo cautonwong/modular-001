@@ -18,7 +18,7 @@ add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity PUBLIC third_party/unity/src)
 
 add_library(test_support STATIC support/fake_allocator.c support/file_store.c
-    support/pulse_harness.c)
+    support/pulse_harness.c support/fake_meter_base.c)
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
@@ -141,6 +141,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/metering/application.c
     ${BLADE_ROOT}/application/metering/demand_registry.c
     ${BLADE_ROOT}/application/ports/record_storage.c
+    ${BLADE_ROOT}/application/ports/meter_base.c
     ${BLADE_ROOT}/application/ports/resource_access.c
     ${BLADE_ROOT}/application/adapters/dl698/dl698_time.c
     ${BLADE_ROOT}/application/adapters/dl698/parameter_port.c
@@ -194,6 +195,15 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_board_transport")
         target_link_libraries(${name} PRIVATE blade_board_transport)
+    endif()
+    if(name STREQUAL "test_meter_base_port")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/stategrid_meter/app/meter_base_adapter.c
+            ${BLADE_ROOT}/targets/stategrid_meter/app/meter_base_port.c)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/targets/stategrid_meter/app)
+        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+        target_link_options(${name} PRIVATE -Wl,--gc-sections)
     endif()
     if(name STREQUAL "test_nd_bus")
         target_compile_definitions(${name} PRIVATE

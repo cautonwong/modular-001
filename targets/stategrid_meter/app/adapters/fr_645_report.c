@@ -2,7 +2,7 @@
 #include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/channels.h"

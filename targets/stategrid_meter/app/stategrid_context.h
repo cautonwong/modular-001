@@ -7,6 +7,7 @@
 
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/parameter_port.h"
+#include "application/ports/meter_base.h"
 #include "application/ports/platform.h"
 #include "application/ports/record_storage.h"
 #include "application/ports/resource_access.h"
@@ -78,6 +79,7 @@ typedef struct stategrid_context_t
     nd_relay_status_port_t relay_status;
     nd_metering_input_port_t metering_input;
     nd_dl698_parameter_port_t parameter;
+    const nd_meter_base_port_t *meter_base;
     struct nd_fr698_report_state fr698_report;
     relay_control_ui_state_t relay_ui;
     struct connect_request_t cfg_connect;
@@ -124,6 +126,12 @@ static inline const nd_metering_input_port_t *stategrid_metering_input_port(
     const stategrid_context_t *ctx)
 {
     return ctx != NULL ? &ctx->metering_input : NULL;
+}
+
+static inline const nd_meter_base_port_t *stategrid_meter_base_port(
+    const stategrid_context_t *ctx)
+{
+    return ctx != NULL ? ctx->meter_base : NULL;
 }
 
 void stategrid_context_init(stategrid_context_t *ctx);

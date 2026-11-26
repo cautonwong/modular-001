@@ -2,7 +2,7 @@
 #include "components/core/fifo/fifo.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
-#include "meter_base_view.h"
+#include "application/ports/meter_base.h"
 #include "fr_698_internal.h"
 
 int fr_check_service_and_choice(void *, void * pipeline, nd_dl698_msg_t* mesg)
@@ -201,7 +201,7 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
 
     
     //mac挂起判断
-    if((nd_mb_mac_suspend_state(instance) == true) && ((service == SECURITY_Request) || (ctx->service == SET_Request) || (ctx->service == ACTION_Request)))
+    if((nd_mb_get_mac_suspend_state(instance) == true) && ((service == SECURITY_Request) || (ctx->service == SET_Request) || (ctx->service == ACTION_Request)))
     {
         //ctx->service = SECURITY_Response;
         //service = SECURITY_Response;

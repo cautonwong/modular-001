@@ -32,6 +32,7 @@ application/adapters/dl698/report_retry.h nd_report_retry_t
 application/metering/application.h meter_status_t
 application/metering/application.h meter_tick_t
 application/metering/demand_registry.h nd_demand_entry_config_t
+application/ports/meter_base.h nd_meter_base_port_t
 application/ports/pipeline_view.h nd_pipeline_view_t
 application/ports/platform.h nd_platform_port_t
 application/ports/record_storage.h nd_record_storage_port_t

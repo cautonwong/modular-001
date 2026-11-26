@@ -6,7 +6,7 @@
 #include "fr_698_internal.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "meter_base_view.h"
+#include "application/ports/meter_base.h"
 
 
 
@@ -268,20 +268,25 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
         if (esam_session_timeout == 0)
         {
-            esam_session_timeout = nd_mb_connect_timeout(instance)[channel][cilent_index];
+            esam_session_timeout = (uint32_t)nd_mb_get_connect_timeout(
+                instance, channel, cilent_index);
         }
 
-        if (nd_mb_connect_timeout(instance)[channel][cilent_index] > esam_session_timeout)
+        if ((uint32_t)nd_mb_get_connect_timeout(instance, channel,
+                                                cilent_index)
+            > esam_session_timeout)
         {
-            nd_mb_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
-            mem_swap_cpy(p_connect_timeout, (uint8_t*)&nd_mb_connect_timeout(instance)[channel][cilent_index], 4);     //期望的应用连接超时时间
+            nd_mb_set_connect_timeout(instance, channel, cilent_index,
+                                      (int32_t)esam_session_timeout);
+            mem_swap_cpy(p_connect_timeout, (uint8_t*)&esam_session_timeout, 4);     //期望的应用连接超时时间
         }
-        
-        nd_mb_esam_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
-        
-        nd_mb_current_connect_channel(instance)[cilent_index] = channel;
-        nd_mb_connect_status(instance)[channel][cilent_index] = true;
-        nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] = 0;
+
+        nd_mb_set_esam_connect_timeout(instance, channel, cilent_index,
+                                       (int32_t)esam_session_timeout);
+
+        nd_mb_set_current_connect_channel(instance, cilent_index, channel);
+        nd_mb_set_connect_status(instance, channel, cilent_index, true);
+        nd_mb_set_connect_timeout_cnt(instance, channel, cilent_index, 0);
 
         
         nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL);
@@ -365,7 +370,7 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
     mem_swap_cpy(p_connect_timeout, (uint8_t*)&cfg->connect_time, 4);     //期望的应用连接超时时间
     cache->wr = cache->wr + 4;
 
-    nd_mb_connect_timeout(instance)[channel][cilent_index] = cfg->connect_time;
+    nd_mb_set_connect_timeout(instance, channel, cilent_index, cfg->connect_time);
 
 
     len_len = esam_consult_key(instance, CA_TYPE_TER(ctx->CA) , buf+1 );
@@ -410,25 +415,30 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
         if (esam_session_timeout == 0)
         {
-            esam_session_timeout = nd_mb_connect_timeout(instance)[channel][cilent_index];
+            esam_session_timeout = (uint32_t)nd_mb_get_connect_timeout(
+                instance, channel, cilent_index);
         }
 
-        if (nd_mb_connect_timeout(instance)[channel][cilent_index] > esam_session_timeout)
+        if ((uint32_t)nd_mb_get_connect_timeout(instance, channel,
+                                                cilent_index)
+            > esam_session_timeout)
         {
-            nd_mb_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
-            mem_swap_cpy(p_connect_timeout, (uint8_t*)&nd_mb_connect_timeout(instance)[channel][cilent_index], 4);     //期望的应用连接超时时间
+            nd_mb_set_connect_timeout(instance, channel, cilent_index,
+                                      (int32_t)esam_session_timeout);
+            mem_swap_cpy(p_connect_timeout, (uint8_t*)&esam_session_timeout, 4);     //期望的应用连接超时时间
         }
-        
-        nd_mb_esam_connect_timeout(instance)[channel][cilent_index] = esam_session_timeout;
-        
-        nd_mb_current_connect_channel(instance)[cilent_index] = channel;
-        nd_mb_connect_status(instance)[channel][cilent_index] = true;
-        nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] = 0;
+
+        nd_mb_set_esam_connect_timeout(instance, channel, cilent_index,
+                                       (int32_t)esam_session_timeout);
+
+        nd_mb_set_current_connect_channel(instance, cilent_index, channel);
+        nd_mb_set_connect_status(instance, channel, cilent_index, true);
+        nd_mb_set_connect_timeout_cnt(instance, channel, cilent_index, 0);
 
         
         if(1 == cilent_index)//建立终端应用链接时，要失效终端身份认证
         {
-            nd_mb_term_auth_timeout(instance) = 0;
+            nd_mb_set_term_auth_timeout(instance, 0);
         }
 
         nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL);
@@ -441,8 +451,8 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
         *(p_apdu+cache->wr) = 0;//认证附加信息
         cache->wr++;
 
-        nd_mb_connect_status(instance)[channel][cilent_index] = false;
-        nd_mb_connect_timeout(instance)[channel][cilent_index]   = 0;
+        nd_mb_set_connect_status(instance, channel, cilent_index, false);
+        nd_mb_set_connect_timeout(instance, channel, cilent_index, 0);
         return DAR_ESAM_CHECK_FAILED;
     }
 }
@@ -545,11 +555,11 @@ int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
     }
     
         
-    nd_mb_connect_timeout(instance)[ctx->channel][cilent_index] = 0;
-    nd_mb_esam_connect_timeout(instance)[ctx->channel][cilent_index] = 0;
-    nd_mb_connect_status(instance)[ctx->channel][cilent_index] = false;
+    nd_mb_set_connect_timeout(instance, ctx->channel, cilent_index, 0);
+    nd_mb_set_esam_connect_timeout(instance, ctx->channel, cilent_index, 0);
+    nd_mb_set_connect_status(instance, ctx->channel, cilent_index, false);
     
-    if ((nd_mb_connect_status(instance)[ctx->channel][0] == false)&& (nd_mb_connect_status(instance)[ctx->channel][1] == false))
+    if ((nd_mb_get_connect_status(instance, ctx->channel, 0) == false)&& (nd_mb_get_connect_status(instance, ctx->channel, 1) == false))
     {
         nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL);
     }
@@ -678,7 +688,7 @@ int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
             result = Func_security[connect.connect_mode](instance, pipeline, mesg);
             if (result == DL698_SEC_SUCCESS)
             {
-                nd_mb_clientaddr(instance)[channel] = ctx->CA;
+                nd_mb_set_clientaddr(instance, channel, ctx->CA);
             }
             else
             {
@@ -763,11 +773,11 @@ int fr_handle_disconnect2(void * instance,  void * pipeline,  uint8_t cilent_ind
     }
 
      
-    nd_mb_connect_timeout(instance)[channel][cilent_index] = 0;
-    nd_mb_esam_connect_timeout(instance)[channel][cilent_index] = 0;
-    nd_mb_connect_status(instance)[channel][cilent_index] = false;
+    nd_mb_set_connect_timeout(instance, channel, cilent_index, 0);
+    nd_mb_set_esam_connect_timeout(instance, channel, cilent_index, 0);
+    nd_mb_set_connect_status(instance, channel, cilent_index, false);
     
-    if ((nd_mb_connect_status(instance)[channel][0] == false)&& (nd_mb_connect_status(instance)[channel][1] == false))
+    if ((nd_mb_get_connect_status(instance, channel, 0) == false)&& (nd_mb_get_connect_status(instance, channel, 1) == false))
     {
         nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL);
     }

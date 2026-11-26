@@ -12,6 +12,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
+#include "targets/stategrid_meter/app/meter_base_port.h"
 #include "targets/stategrid_meter/app/backlight_adapter.h"
 #include "targets/stategrid_meter/app/record_storage_adapter.h"
 #include "targets/stategrid_meter/app/relay_status_adapter.h"
@@ -274,6 +275,7 @@ int main(int argc, char **argv)
     dl698_parameter_attach(instance);
     stategrid_platform_attach(instance);
     stategrid_record_storage_attach(instance);
+    stategrid_meter_base_attach(instance);
     stategrid_backlight_attach(instance);
     stategrid_relay_status_attach(instance);
     stategrid_metering_input_attach(instance);

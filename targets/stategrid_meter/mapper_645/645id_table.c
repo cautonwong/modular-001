@@ -1,7 +1,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "domain/tariff/tariff.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "645id_table.h"
 #include "port.h"

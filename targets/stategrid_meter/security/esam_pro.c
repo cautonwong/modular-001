@@ -1,6 +1,6 @@
 #include "components/core/types/type_def.h"
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
-#include "domain/common/status.h"
+#include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/board/board_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
@@ -97,7 +97,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     else
     {
         esam_out->esam_chip_abnormal =
-            nd_esam_link_ok(board_esam(board_from_hal(esam_hal))) ? ND_EVENT_RESET : ND_EVENT_SET;
+            nd_esam_link_ok(board_esam(board_from_hal(esam_hal))) ? ND_WIRE_STATUS_RESET : ND_WIRE_STATUS_SET;
         esam_out->esam_err_no = sw;
         return -1;
     }

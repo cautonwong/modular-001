@@ -5,7 +5,7 @@
 #include "fr_698_internal.h"
 #include "parameter_port.h"
 #include "report_list.h"
-#include "meter_base_view.h"
+#include "application/ports/meter_base.h"
 #include "application/ports/platform.h"
 #include "domain/common/status.h"
 #include "application/adapters/dl698/report_policy.h"
@@ -31,14 +31,14 @@ void report_2015state_judge(void * instance)
     }
 
 
-    if( nd_mb_voltage_battery(instance) < 300 ) //电池电压低
+    if( nd_mb_get_voltage_battery(instance) < 300 ) //电池电压低
     {
 
         if(*rtc_cnt > 2)
         {
-            if (!(nd_mb_report_2015_cache(instance) & RPT_2015_RTC_BATTERY_LOW))
+            if (!(nd_mb_get_report_2015_cache(instance) & RPT_2015_RTC_BATTERY_LOW))
             {
-                nd_mb_report_2015_cache(instance) |= RPT_2015_RTC_BATTERY_LOW;
+                nd_mb_set_report_2015_cache(instance, nd_mb_get_report_2015_cache(instance) | RPT_2015_RTC_BATTERY_LOW);
                 report_645state_judge(instance, RPT_2015_RTC_BATTERY_LOW);
                 report_2015state_update(instance, RPT_2015_RTC_BATTERY_LOW);
             }
@@ -48,25 +48,25 @@ void report_2015state_judge(void * instance)
             (*rtc_cnt)++;
         }
     }
-    else if( nd_mb_voltage_battery(instance) > 305 ) //电池电压低
+    else if( nd_mb_get_voltage_battery(instance) > 305 ) //电池电压低
     {
         *rtc_cnt = 0;
-        nd_mb_report_2015_cache(instance) &=~RPT_2015_RTC_BATTERY_LOW;
+        nd_mb_set_report_2015_cache(instance, nd_mb_get_report_2015_cache(instance) & ~RPT_2015_RTC_BATTERY_LOW);
     }
 
     //ESAM故障
-    if ( nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET )
+    if ( nd_mb_get_esam_chip_abnormal(instance) == ND_STATUS_SET )
     {
-        if (!(nd_mb_report_2015_cache(instance) & RPT_2015_ESAM_ERR))
+        if (!(nd_mb_get_report_2015_cache(instance) & RPT_2015_ESAM_ERR))
         {
-            nd_mb_report_2015_cache(instance) |= RPT_2015_ESAM_ERR;
+            nd_mb_set_report_2015_cache(instance, nd_mb_get_report_2015_cache(instance) | RPT_2015_ESAM_ERR);
             report_645state_judge(instance, RPT_2015_ESAM_ERR);
             report_2015state_update(instance, RPT_2015_ESAM_ERR);
         }
     }
     else
     {
-        nd_mb_report_2015_cache(instance) &=~RPT_2015_ESAM_ERR;
+        nd_mb_set_report_2015_cache(instance, nd_mb_get_report_2015_cache(instance) & ~RPT_2015_ESAM_ERR);
     }
 
 
@@ -74,9 +74,9 @@ void report_2015state_judge(void * instance)
     //存储器故障
     if ( nd_platform_device_error(platform) )
     {
-        if (!(nd_mb_report_2015_cache(instance) & RPT_2015_MEMORIZER_ERR))
+        if (!(nd_mb_get_report_2015_cache(instance) & RPT_2015_MEMORIZER_ERR))
         {
-            nd_mb_report_2015_cache(instance) |= RPT_2015_MEMORIZER_ERR;
+            nd_mb_set_report_2015_cache(instance, nd_mb_get_report_2015_cache(instance) | RPT_2015_MEMORIZER_ERR);
             report_645state_judge(instance, RPT_2015_MEMORIZER_ERR);
             report_2015state_update(instance, RPT_2015_MEMORIZER_ERR);
         }
@@ -84,7 +84,7 @@ void report_2015state_judge(void * instance)
     }
     else
     {
-        nd_mb_report_2015_cache(instance) &=~RPT_2015_MEMORIZER_ERR;
+        nd_mb_set_report_2015_cache(instance, nd_mb_get_report_2015_cache(instance) & ~RPT_2015_MEMORIZER_ERR);
     }
 
 
@@ -125,7 +125,7 @@ uint16_t len = 0;
     uint8_t num = 0, flag = 0, rptmode = 0;
 
 
-    if((ctx == NULL) || !nd_mb_valid(instance))
+    if((ctx == NULL) || !nd_mb_get_valid(instance))
     {
         return 0;
     }
@@ -148,7 +148,7 @@ uint16_t len = 0;
         flag |= 0x01;
     }
 
-    mask = nd_mb_report_2015_state(instance)[ctx->channel];
+    mask = nd_mb_get_report_2015_state(instance, ctx->channel);
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
     if(rptmode != 1 )
     {
@@ -319,7 +319,7 @@ uint8_t rptmode, count;
         count = 1;
     }
 
-    mask = nd_mb_report_2015_state(instance)[FR_698_CHL_PLC];
+    mask = nd_mb_get_report_2015_state(instance, FR_698_CHL_PLC);
 
     rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
     if(rptmode != 1 )
@@ -344,16 +344,16 @@ void report_3320list_2015state_clear(void * instance)
 
     for (i = 0; i< 4; i++)
     {
-        nd_mb_report_2015_state(instance)[i] = 0;
+        nd_mb_set_report_2015_state(instance, i, 0);
 
         buf[0] = 0;
         dl698_report_list_write(instance, (uint16_t)i, buf, 1);
     }
     //跟随上报状态字 存e2p
-    nd_mb_save_report_2015_state(instance);
+    nd_mb_do_save_report_2015_state(instance);
 
 
-    nd_mb_report_2015_cache(instance) = 0;
+    nd_mb_set_report_2015_cache(instance, 0);
 
 
     EventOut_698_check(instance);
@@ -395,8 +395,8 @@ uint8_t need_report_piid = false;
         {
             if(active_report_3320list_confirmed(instance))
             {
-                nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3320;
-                nd_mb_active_report_retry_cnt(instance)[R_3320] = 0;
+                nd_mb_set_active_report_cmdtype(instance, nd_mb_get_active_report_cmdtype(instance) & ~ACTIVE_REPORT_3320);
+                nd_mb_set_active_report_retry_cnt(instance, R_3320, 0);
                 need_report_piid = true;
             }
         }
@@ -405,20 +405,20 @@ uint8_t need_report_piid = false;
 
             if(report_3320list_confirmed(instance, FR_698_CHL_PLC, oad&0xFFFFFF00, 0))
             {
-                //nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END; //挪report_3320list_confirmed里面
-                //nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
+                //nd_mb_set_active_report_cmdtype(instance, nd_mb_get_active_report_cmdtype(instance) & ~ACTIVE_REPORT_3011_END); //挪report_3320list_confirmed里面
+                //nd_mb_set_active_report_retry_cnt(instance, R_3011_END, 0);
                 need_report_piid = true;
             }
         }
         else if(oad == 0x20150200)
         {
-            if(nd_mb_report_2015_state(instance)[FR_698_CHL_PLC] == 0)//确认2015时没有要确认的数据，则不做后续处理
+            if(nd_mb_get_report_2015_state(instance, FR_698_CHL_PLC) == 0)//确认2015时没有要确认的数据，则不做后续处理
             {
                 return 0;
             }
-            nd_mb_report_2015_state(instance)[FR_698_CHL_PLC] = 0;
-            nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_2015;
-            nd_mb_active_report_retry_cnt(instance)[R_2015] = 0;
+            nd_mb_set_report_2015_state(instance, FR_698_CHL_PLC, 0);
+            nd_mb_set_active_report_cmdtype(instance, nd_mb_get_active_report_cmdtype(instance) & ~ACTIVE_REPORT_2015);
+            nd_mb_set_active_report_retry_cnt(instance, R_2015, 0);
             need_report_piid = true;
 
             State2015_reset = 0xFFFFFFFF;
@@ -426,7 +426,7 @@ uint8_t need_report_piid = false;
         }
     }
     if(need_report_piid)
-        nd_mb_report_piid(instance)++;
+        nd_mb_set_report_piid(instance, nd_mb_get_report_piid(instance) + 1);
 
     EventOut_698_check(instance);
     return 0;
@@ -442,15 +442,15 @@ uint8_t need_report_piid = false;
 void clear_active_report_time_count(void * instance, enum active_report_type_t type)
 {
 
-    nd_mb_active_report_retry_dly(instance)[type] = 0;
-    nd_mb_active_report_retry_cnt(instance)[type] = 0;
+    nd_mb_set_active_report_retry_dly(instance, type, 0);
+    nd_mb_set_active_report_retry_cnt(instance, type, 0);
 
     if ((type == R_3011_START)||(type == R_3011_END))
     {
-        nd_mb_active_report_retry_dly(instance)[R_3011_START] = 0;
-        nd_mb_active_report_retry_cnt(instance)[R_3011_START] = 0;
-        nd_mb_active_report_retry_dly(instance)[R_3011_END] = 0;
-        nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
+        nd_mb_set_active_report_retry_dly(instance, R_3011_START, 0);
+        nd_mb_set_active_report_retry_cnt(instance, R_3011_START, 0);
+        nd_mb_set_active_report_retry_dly(instance, R_3011_END, 0);
+        nd_mb_set_active_report_retry_cnt(instance, R_3011_END, 0);
     }
 
 }
@@ -467,20 +467,20 @@ static void active_report_normal_CMD_set(void * instance, uint8_t chn, uint8_t s
     {
         if(setType)//3320
         {
-            nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_3320;
+            nd_mb_set_active_report_cmdtype(instance, nd_mb_get_active_report_cmdtype(instance) | ACTIVE_REPORT_3320);
         }
         else//2015
         {
-            nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_2015;
+            nd_mb_set_active_report_cmdtype(instance, nd_mb_get_active_report_cmdtype(instance) | ACTIVE_REPORT_2015);
         }
 
         //3320和2015 可合并上报，可分开确认
         clear_active_report_time_count(instance, R_3320);
         clear_active_report_time_count(instance, R_2015);
 
-        if (*nd_fr698_power_state(instance) == ND_AC_POWER_OFF)
+        if (nd_mb_get_power_state(instance) == ND_POWER_OFF)
         {
-            nd_mb_save_active_report_state(instance);
+            nd_mb_do_save_active_report_state(instance);
         }
     }
 }
@@ -569,7 +569,7 @@ void report_3320list_add(void * instance,uint32_t oad)
     if (get_OAD_OI(oad) == 0x3013)
     {
         //测试秘钥状态0-私钥 1-公钥
-        if ( nd_mb_key_state(instance) == true )
+        if ( nd_mb_get_key_state(instance) == true )
         {
             return;
         }
@@ -653,8 +653,8 @@ uint8_t report_3320list_confirmed(void * instance, uint8_t chn, uint32_t oad, ui
     {
         if(0x3011 == get_OAD_OI(oad)) // 3320中确认3011，同步也要确认停电上报事件
         {
-            nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END;
-            nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
+            nd_mb_set_active_report_cmdtype(instance, nd_mb_get_active_report_cmdtype(instance) & ~ACTIVE_REPORT_3011_END);
+            nd_mb_set_active_report_retry_cnt(instance, R_3011_END, 0);
         }
 
     }
@@ -697,11 +697,11 @@ uint8_t report_2015state_update(void * instance, uint32_t mask)
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
     uint8_t i, rptmode;
 
-    if (nd_report_2015_enabled(nd_mb_report_2015_mode(instance), mask))
+    if (nd_report_2015_enabled(nd_mb_get_report_2015_mode(instance), mask))
     {
         for (i = 0; i< (sizeof(comm_chn) / sizeof(comm_chn[0])); i++)
         {
-            nd_mb_report_2015_state(instance)[i] |= mask;
+            nd_mb_set_report_2015_state(instance, i, nd_mb_get_report_2015_state(instance, i) | mask);
             if(comm_chn[i] == FR_698_CHL_PLC)
             {
                 rptmode = read_event_report_flag_mode(instance, 0x20150200, 1);
@@ -796,12 +796,12 @@ static void report_retry_load(void * instance,
 {
     uint8_t i;
 
-    retry->cmdtype = nd_mb_active_report_cmdtype(instance);
-    retry->piid = nd_mb_report_piid(instance);
+    retry->cmdtype = nd_mb_get_active_report_cmdtype(instance);
+    retry->piid = nd_mb_get_report_piid(instance);
     for (i = 0; i < ND_REPORT_RETRY_COUNT; i++)
     {
-        retry->retry_dly[i] = nd_mb_active_report_retry_dly(instance)[i];
-        retry->retry_cnt[i] = nd_mb_active_report_retry_cnt(instance)[i];
+        retry->retry_dly[i] = nd_mb_get_active_report_retry_dly(instance, i);
+        retry->retry_cnt[i] = nd_mb_get_active_report_retry_cnt(instance, i);
     }
 }
 
@@ -810,12 +810,12 @@ static void report_retry_store(void * instance,
 {
     uint8_t i;
 
-    nd_mb_active_report_cmdtype(instance) = retry->cmdtype;
-    nd_mb_report_piid(instance) = retry->piid;
+    nd_mb_set_active_report_cmdtype(instance, retry->cmdtype);
+    nd_mb_set_report_piid(instance, retry->piid);
     for (i = 0; i < ND_REPORT_RETRY_COUNT; i++)
     {
-        nd_mb_active_report_retry_dly(instance)[i] = retry->retry_dly[i];
-        nd_mb_active_report_retry_cnt(instance)[i] = retry->retry_cnt[i];
+        nd_mb_set_active_report_retry_dly(instance, i, retry->retry_dly[i]);
+        nd_mb_set_active_report_retry_cnt(instance, i, retry->retry_cnt[i]);
     }
 }
 
@@ -828,12 +828,12 @@ static int fr_active_report_pro(void * instance, void * pipeline, nd_dl698_msg_t
 
     report_retry_load(instance, &retry);
 
-    input.power_on = (*nd_fr698_power_state(instance) == ND_AC_POWER_ON);
+    input.power_on = (nd_mb_get_power_state(instance) == ND_POWER_ON);
     input.reset_flag = *nd_fr698_reset_flag(instance);
     input.ac_power_off_sec = *nd_fr698_ac_power_off_sec_cnt(instance);
-    input.power_on_sec = nd_mb_power_on_sec_accum(instance);
-    input.power_on_sec_limit = nd_mb_active_report_sec_limit(instance);
-    input.power_on_report_delay = nd_mb_poweron_active_report_dly(instance);
+    input.power_on_sec = nd_mb_get_power_on_sec_accum(instance);
+    input.power_on_sec_limit = nd_mb_get_active_report_sec_limit(instance);
+    input.power_on_report_delay = nd_mb_get_poweron_active_report_dly(instance);
 
     action = nd_report_retry_next(&retry, &input);
 

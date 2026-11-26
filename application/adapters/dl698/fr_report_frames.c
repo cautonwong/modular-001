@@ -4,7 +4,7 @@
 #include "fr_698_env.h"
 #include "parameter_port.h"
 #include "report_list.h"
-#include "meter_base_view.h"
+#include "application/ports/meter_base.h"
 #include "domain/common/status.h"
 #include "application/adapters/dl698/report_policy.h"
 #include "application/adapters/dl698/report_retry.h"
@@ -46,7 +46,7 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
     {
         return 0;
     }
-    if (nd_report_encoder_begin_3011(&encoder, nd_mb_report_piid(instance),
+    if (nd_report_encoder_begin_3011(&encoder, nd_mb_get_report_piid(instance),
                                      eventtype) != 0)
     {
         return 0;
@@ -102,16 +102,18 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
 
     if (eventtype)
     {
-        int esam_abnormal = (nd_mb_esam_chip_abnormal(instance)
-                             == ND_EVENT_SET);
+        int esam_abnormal = (nd_mb_get_esam_chip_abnormal(instance)
+                             == ND_STATUS_SET);
+        uint8_t random_data[12] = {0};
 
+        nd_mb_get_report_random_data(instance, random_data, 12);
         if (!esam_abnormal)
         {
             get_upreport_esam_rn_mac(instance, esam_apdu_p, apdu_len,
                                      esam_tail);
         }
         if (nd_report_encoder_rn_mac_tail(&encoder,
-                                          nd_mb_report_random_data(instance),
+                                          random_data,
                                           esam_abnormal ? NULL : esam_tail,
                                           esam_abnormal) != 0)
         {
@@ -172,7 +174,7 @@ uint32_t report_2015_get(void * instance, void *, nd_dl698_msg_t*, uint16_t chn,
         return 0;
     }
 
-    value = nd_mb_report_2015_state(instance)[chn%4];  //FR_698_CHL_PLC
+    value = nd_mb_get_report_2015_state(instance, chn%4);  //FR_698_CHL_PLC
 
     return value;
 }
@@ -237,7 +239,7 @@ int active_report_normal_pro(void * instance, void * pipeline, nd_dl698_msg_t* m
         return 0;
     }
     if (nd_report_encoder_begin_normal(&encoder,
-                                       nd_mb_report_piid(instance), num) != 0)
+                                       nd_mb_get_report_piid(instance), num) != 0)
     {
         return 0;
     }
@@ -259,10 +261,13 @@ int active_report_normal_pro(void * instance, void * pipeline, nd_dl698_msg_t* m
     apdu = data_buf + encoder.apdu_start;
     len_apdu = (uint16_t)(encoder.offset - encoder.apdu_start);
 
-    if (nd_mb_esam_chip_abnormal(instance) == ND_EVENT_SET)
+    uint8_t random_data[12] = {0};
+
+    nd_mb_get_report_random_data(instance, random_data, 12);
+    if (nd_mb_get_esam_chip_abnormal(instance) == ND_STATUS_SET)
     {
         if (nd_report_encoder_rn_mac_tail(&encoder,
-                                          nd_mb_report_random_data(instance),
+                                          random_data,
                                           NULL, 1) != 0)
         {
             return 0;
@@ -272,7 +277,7 @@ int active_report_normal_pro(void * instance, void * pipeline, nd_dl698_msg_t* m
     {
         get_upreport_esam_rn_mac(instance, apdu, len_apdu, esam_tail);
         if (nd_report_encoder_rn_mac_tail(&encoder,
-                                          nd_mb_report_random_data(instance),
+                                          random_data,
                                           esam_tail, 0) != 0)
         {
             return 0;

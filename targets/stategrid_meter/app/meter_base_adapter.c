@@ -1,4 +1,4 @@
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 
 #include <stddef.h>

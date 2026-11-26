@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
@@ -13,7 +13,7 @@
 #include "fr_698.h"
 #include "application/ports/resource_access.h"
 #include "fr_645_report.h"
-#include "domain/common/status.h"
+#include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "domain/events/record_message.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/app_entry.h"
@@ -1218,7 +1218,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
         report_3320list_add(instance,Oad|(event_scheme<<13)); 
         if(PowerOffS == record_id)
         {
-            if(( *nd_fr698_power_state(instance) == ND_AC_POWER_ON ) && (nd_mb_power_on_sec_accum(instance) >= nd_mb_active_report_sec_limit(instance)))
+            if(( *nd_fr698_power_state(instance) == ND_WIRE_POWER_ON ) && (nd_mb_power_on_sec_accum(instance) >= nd_mb_active_report_sec_limit(instance)))
             {
                 nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_3011_START;
                 nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END;

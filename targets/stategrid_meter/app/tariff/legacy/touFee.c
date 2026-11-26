@@ -1,10 +1,10 @@
 
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "domain/tariff/tariff.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "domain/common/status.h"
+#include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff_lookup.h"
@@ -272,7 +272,7 @@ void Rtc_Prossecc(void *instance, void *pipeline)
 //    uint8_t buf[7];
     
     
-    if( *nd_fr698_power_state(instance) == ND_AC_POWER_ON )
+    if( *nd_fr698_power_state(instance) == ND_WIRE_POWER_ON )
     {
         if(nd_fr698_time(instance)->tm_sec != 20)//每分鐘的20秒對時
         {

@@ -6,8 +6,8 @@
 #include "application/adapters/dl698/fr_698_context.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_internal.h"
-#include "application/adapters/dl698/meter_base_view.h"
 #include "application/ports/record_storage.h"
+#include "support/fake_meter_base.h"
 
 struct fake_instance_t {
     uint8_t unused;
@@ -18,13 +18,6 @@ struct fake_pipeline_t {
     uint8_t id;
 };
 
-static uint32_t connect_timeout[4][2];
-static uint32_t esam_connect_timeout[4][2];
-static uint8_t connect_status[4][2];
-static uint32_t connect_timeout_cnt[4][2];
-static uint8_t current_connect_channel[2];
-static uint8_t client_addr[16];
-static uint32_t term_auth_timeout;
 static struct connect_request_t test_cfg;
 static int16_t nd_get_result;
 static int mem_compare_result;
@@ -44,48 +37,6 @@ struct connect_request_t *nd_fr698_cfg_connect(void *unused)
 {
     (void)unused;
     return &test_cfg;
-}
-
-uint32_t (*nd_mb_connect_timeout_ptr(void *unused))[2]
-{
-    (void)unused;
-    return connect_timeout;
-}
-
-uint32_t (*nd_mb_esam_connect_timeout_ptr(void *unused))[2]
-{
-    (void)unused;
-    return esam_connect_timeout;
-}
-
-uint8_t (*nd_mb_connect_status_ptr(void *unused))[2]
-{
-    (void)unused;
-    return connect_status;
-}
-
-uint32_t (*nd_mb_connect_timeout_cnt_ptr(void *unused))[2]
-{
-    (void)unused;
-    return connect_timeout_cnt;
-}
-
-uint8_t *nd_mb_current_connect_channel_ptr(void *unused)
-{
-    (void)unused;
-    return current_connect_channel;
-}
-
-uint8_t *nd_mb_clientaddr_ptr(void *unused)
-{
-    (void)unused;
-    return client_addr;
-}
-
-uint32_t *nd_mb_term_auth_timeout_ptr(void *unused)
-{
-    (void)unused;
-    return &term_auth_timeout;
 }
 
 uint32_t buf_to_uint32_msb(uint8_t *unused)
@@ -155,6 +106,7 @@ int MeterWr_obj_list_clear(void *unused, void *unused2,
 void setUp(void)
 {
     memset(&test_cfg, 0, sizeof(test_cfg));
+    test_meter_base_reset();
     nd_get_result = 0;
     mem_compare_result = 1;
 }
@@ -278,8 +230,8 @@ static struct connect_rejection run_connect_rejection(uint8_t mode,
     memset(&ctx, 0, sizeof(ctx));
     memset(&fifo, 0, sizeof(fifo));
     memset(&test_cfg, 0, sizeof(test_cfg));
-    memset(client_addr, 0, sizeof(client_addr));
-    client_addr[0] = 0xEE;
+    test_meter_base_reset();
+    test_meter_base_clientaddr()[0] = 0xEE;
     test_cfg.protocal_conformance[0] = 0xAA;
     fifo.buf_ptr = cache_buf;
     fifo.wr = 64;
@@ -300,8 +252,8 @@ static struct connect_rejection run_connect_rejection(uint8_t mode,
     }
     out.cfg_mode = test_cfg.connect_mode;
     out.canary = test_cfg.protocal_conformance[0];
-    out.client0 = client_addr[0];
-    out.status = connect_status[0][0];
+    out.client0 = test_meter_base_clientaddr()[0];
+    out.status = test_meter_base_connect_status()[0];
     return out;
 }
 

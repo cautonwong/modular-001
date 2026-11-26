@@ -1,7 +1,7 @@
 #include <stdbool.h>
 
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "application/adapters/dl698/meter_base_view.h"
+#include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
