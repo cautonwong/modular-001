@@ -105,7 +105,9 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
   target 测试和 IAR 源表同步；target 为每个指针提供薄包装（能直接指向现有
   accessor 的直接指向，status/power 两个做 wire->语义映射），组合根绑定一次；
   application 只 include `application/ports/meter_base.h`，不 include target，
-  也不再知道存储布局。
+  也不再知道存储布局。out-of-line 的 `nd_mb_*` wrapper 归 application（每个 entry
+  一个真实函数，拿 instance、取端口、调 entry，签名不变）；target 只实现 entry
+  和 vtable，不暴露 wrapper。
 
 ## 5. Wave 表
 
