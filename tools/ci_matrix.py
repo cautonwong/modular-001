@@ -352,6 +352,8 @@ def main() -> int:
                                 "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/check_ram_budget_counts.py")]),
+        ("check:budgets", [sys.executable, str(root / "tools/check_budgets.py"),
+                           "--sim", str(host_build / "firmware_sim")]),
         ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py"),
                            "--self-check"]),
         ("check:unused-result", [sys.executable, str(root / "tools/check_unused_result.py"),

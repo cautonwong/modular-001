@@ -540,6 +540,7 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
         switch (event->kind) {
         case SIM_SCENARIO_POWER:
             scenario_power_on = event->value;
+            sim_stats_power(event->value, cycle);
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] power %s", event->value ? "on" : "off");
             }

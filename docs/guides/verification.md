@@ -108,6 +108,10 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 - `nd_idis_single_action_load` 接受持久化记录里超过 8 个时段的 `time_count`；
 - `ctl_11_read.c` 用 `unsigned long` 接收 4 字节 DI，LP64 host 上高 4 字节未初始化。
 
+执行性能、功耗与唤醒、掉电安全三项预算的目标、测量方法和当前值见
+[运行预算](../design/timing-budget.md)。`check:budgets` 在 CI 里重跑 sim 测量并
+记录当前值；没有 HIL 证据的项保持 pending。
+
 ## 4. 有界穷举与性质测试
 
 对状态空间小、输入长度有界的纯函数，用穷举代替抽样。当前覆盖：
