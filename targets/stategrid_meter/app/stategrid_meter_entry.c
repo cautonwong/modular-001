@@ -41,6 +41,7 @@
 #include "application/adapters/dl645/fr_645_context.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "infra/memory/arena.h"
+#include "domain/load_control/load_control.h"
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
@@ -678,6 +679,15 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     ctx->demand = nd_demand_adapter_create(nd_arena_allocator(&ctx->demand_arena),
                                            nd_mb_active_power_ptr(instance));
     if (ctx->demand == NULL)
+    {
+        return -1;
+    }
+
+    /* Relay load control owns a fixed arena in the instance like demand. */
+    nd_arena_init(&ctx->relay_state_arena, ctx->relay_state_buffer,
+                  sizeof(ctx->relay_state_buffer));
+    ctx->relay_control = load_control_create(nd_arena_allocator(&ctx->relay_state_arena));
+    if (ctx->relay_control == NULL)
     {
         return -1;
     }
