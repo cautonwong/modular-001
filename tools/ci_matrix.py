@@ -334,6 +334,8 @@ def main() -> int:
                          str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py"),
                                      "--self-check"]),
+        ("check:risk-register", [sys.executable, str(root / "tools/check_risk_register.py"),
+                                 "--self-check"]),
         ("check:board-esam-deferral", [sys.executable, str(root / "tools/check_board_esam_deferral.py"),
                                        "--self-check"]),
         ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py"),
