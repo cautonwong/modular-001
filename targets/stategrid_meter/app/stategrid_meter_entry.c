@@ -253,7 +253,7 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
     {
         return;
     }
-    fifoBuf_getByte(irq);
+    (void)fifoBuf_getByte(irq);
     memset(&mesg, 0, sizeof(mesg));
     if (fr_rx_645_entry(instance, &rx645_view, &mesg) > 0)
     {
@@ -379,7 +379,7 @@ static void second_tick(stategrid_context_t *instance)
 
     if (fifoBuf_getUsed(&ctx->pipe_rtc) > 0)
     {
-        uint8_t byte = fifoBuf_getByte(&ctx->pipe_rtc);
+        uint8_t byte = (uint8_t)fifoBuf_getByte(&ctx->pipe_rtc);
 #if WIN32
         if (byte == 1)
 #else
@@ -406,7 +406,7 @@ static void key_tick(stategrid_context_t *instance)
 
     if (fifoBuf_getUsed(&ctx->pipe_key) > 0)
     {
-        uint8_t byte = fifoBuf_getByte(&ctx->pipe_key);
+        uint8_t byte = (uint8_t)fifoBuf_getByte(&ctx->pipe_key);
 #if WIN32
         if (byte == 2)
 #else
@@ -460,7 +460,7 @@ static void meter_base_tick(stategrid_context_t *instance)
 
     if (fifoBuf_getUsed(ctx->meter_events) > 0)
     {
-        uint8_t ctrl = fifoBuf_getByte(ctx->meter_events);
+        uint8_t ctrl = (uint8_t)fifoBuf_getByte(ctx->meter_events);
         int ret = app_meter_base_event(instance, ctrl);
 
 #ifdef ND_FIRMWARE_SIM
@@ -490,7 +490,7 @@ static void lowpower_tick(stategrid_context_t *instance)
 
     if (fifoBuf_getUsed(ctx->lowpower_events) > 0)
     {
-        uint8_t ctrl = fifoBuf_getByte(ctx->lowpower_events);
+        uint8_t ctrl = (uint8_t)fifoBuf_getByte(ctx->lowpower_events);
         int ret = app_meter_lowpower_event(instance, ctrl);
 
 #ifdef ND_FIRMWARE_SIM

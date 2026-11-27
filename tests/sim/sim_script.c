@@ -863,7 +863,7 @@ void sim_uart_drain(void)
             continue;
         }
         while (fifoBuf_getUsed(tx) > 0) {
-            uint8_t byte = fifoBuf_getByte(tx);
+            uint8_t byte = (uint8_t)fifoBuf_getByte(tx);
 
             if (channel == UART_RS4851_CHL) {
                 uart_emit(byte);

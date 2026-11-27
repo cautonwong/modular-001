@@ -352,6 +352,8 @@ def main() -> int:
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/check_ram_budget_counts.py")]),
         ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py"),
                            "--self-check"]),
+        ("check:unused-result", [sys.executable, str(root / "tools/check_unused_result.py"),
+                                 "--self-check"]),
         ("check:mutable-globals", [sys.executable, str(root / "tools/check_mutable_globals.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/check_port_bindings.py"),

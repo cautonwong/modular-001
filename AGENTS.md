@@ -35,6 +35,7 @@
 | 依赖方向、端口与组合根 | `check:layers`、`check:components` |
 | 产品选中的组件必须有同一产品闭包 caller | `check:product-callers`：只查固件产品；组件公共函数必须在同一 product 闭包内被 include 可见地调用，跨产品、测试/host 和组件自调用不 credit，基线为空 |
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
+| 存储端口返回值不得静默丢弃 | `check:unused-result`：`ND_MUST_USE` 调用点的丢弃计数冻结在 `tools/unused_result_baseline.txt`，增加失败；`(void)` 也计入 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
 | ROM 103 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
 | 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/Lean/CBMC 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
