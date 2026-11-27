@@ -1,6 +1,8 @@
 # Blade 四层架构
 
-状态：草案，等待勘察报告校订。
+状态：已接受（2026-11-27）。依赖方向和组件边界由 `check:layers`、
+`check:components` 和 `AGENTS.md` 门禁；第 2 节的部分条目是 2026-11-10 的
+迁移基线记录。
 工作分支：`main`。
 
 ## 1. 四层与依赖规则
@@ -284,6 +286,18 @@ int main(void)
 旧工程文件在和旧目录一起删除的单元里统一处理，不作为新代码的验证依据。
 
 
-## 9. 待确认
+## 9. 已确认
 
-1. 存量设备的 EEPROM 字节布局是否必须保持完全兼容？如果必须，`serialize` 需要复刻当前 `offsetof` 布局并加版本号。
+1. 存量设备的 EEPROM 字节布局必须逐字节兼容。`serialize` 复刻当前 `offsetof`
+   布局并加版本号，见 §2.1。
+
+## 10. 决策记录
+
+已落地的核心决定记录在 `docs/adr/`。本文只保留架构规则，不复述决定。
+
+- [ADR-0001：mbase 拆分](adr/0001-mbase-split.md)
+- [ADR-0002：IDIS ROM 预算 103 KiB](adr/0002-rom-budget-103-kib.md)
+- [ADR-0003：端口绑定](adr/0003-port-binding.md)
+- [ADR-0004：IDIS FreeRTOS 线程模型](adr/0004-rtos-thread-model.md)
+
+索引见 [docs/adr/README.md](adr/README.md)。
