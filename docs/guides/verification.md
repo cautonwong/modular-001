@@ -173,6 +173,11 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   `UINT16_MAX` 以内时返回该值，超出时置 `err` 并返回 0。
 - `formal/cbmc/axdr_skip.c`：符号化的定长标签和缓冲区长度，CBMC 证明完整值
   消耗固定字节数，截断值返回错误，位置始终在缓冲区内。
+- `formal/cbmc/axdr_698_len.c`：直接编译 698 legacy 长度解码器
+  （`fr_axdr_codec.c`），剩余字节数符号化。CBMC 证明字符串、bit string 和
+  定长标量的返回值不超过剩余字节，帧长不足时返回 0 且不越界读取；递归的
+  array/structure 由 `tests/unit/test_fr_axdr_codec.c` 覆盖，CBMC 5.12 无法
+  在可用规模内编码该递归。
 - `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
   CBMC 证明 base 记录和 journal header 的解析不越界，magic、version、长度或
   代际不匹配时不接受，接受时字段与 CRC 一致。
