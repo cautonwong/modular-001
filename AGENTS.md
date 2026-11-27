@@ -79,6 +79,13 @@ Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测�
 treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、`NOT VERIFIED` 或
 `INCONCLUSIVE`，保留工件路径。没有 baseline 按 `INCONCLUSIVE`，不靠日志复述。
 
+- 先写规格再写代码。规格至少包含业务规则、不变量、可观测输出、验收判据和
+  非目标，放单元 brief 或 `docs/plans/<unit>-spec.md`。实现、测试和 VERDICT
+  引用同一份规格。执行：reviewer 在 brief 里写，verifier 按规格验收。
+- 独立测试的预期值来自规格，不从实现或新代码输出反推。verifier 至少独立
+  推导一个期望值并保留推导记录；baseline/treatment 只证明差异，不替代规格
+  推导。执行：verifier 判断，VERDICT 引用规格条目。
+
 `/interrogate` 按风险分级。每切片必跑：删除、覆盖或迁移用户数据；并发、事件循环、
 生命周期或资源所有权；解析器、协议帧或网络输入边界；安全、权限或崩溃恢复；
 单次 diff 超过约 500 行或跨模块。可攒到每天或每批一次：纯重命名、移动、格式、
