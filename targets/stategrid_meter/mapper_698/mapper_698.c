@@ -2345,7 +2345,14 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
         case 0x5://冻结
             return ACTION_5_Frozen(instance, id, buf, ctx);
         case 0x8://控制类
-            return ACTION_8_Parameter(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                int r;
+                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
+                r = ACTION_8_Parameter(instance, id, buf, &rsp);
+                return r;
+            }
         case 0xf://其他
             return ACTION_F_Other(instance, id, buf, buf_size, ctx);
         default:

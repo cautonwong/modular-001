@@ -26,7 +26,8 @@ int ACTION_3_Event(void *instance, uint32_t id, uint8_t *buf,
 int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
                        nd_dl698_object_rsp_t *rsp);
 int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t *buf, void *pctx);
+int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t *buf,
+                       nd_dl698_object_rsp_t *rsp);
 int ACTION_F_Other(void *instance, uint32_t id, uint8_t *buf,
                    uint16_t buf_size, void *ctx);
 int GET_5_Frozen(void *instance, uint32_t oad, uint8_t *buf, void *ctx);

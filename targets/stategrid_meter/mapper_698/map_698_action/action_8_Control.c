@@ -45,18 +45,18 @@ void app_handle_mac_suspend(void *instance, uint32_t oad)
 }
 
 
-int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
-{   
+int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
+{
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-    struct context_698_t* ctx = (struct context_698_t*)pctx;
-    
+    const nd_dl698_object_req_t* req = rsp->req;
+
     uint8_t* p = buf;
     uint8_t method,relayon_type=0,password[8]={0},password_des[8]={0},client_index = 0;
     uint16_t oad;
     uint32_t OI,addr=0,Alarm_min=0;
 
 
-    if (CA_TYPE_TER(ctx->CA))//终端
+    if (CA_TYPE_TER(req->ca))//终端
     {
         client_index = 1;
     }
@@ -95,7 +95,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
             switch(method)//方法
             {
                 case 0x7F://告警
-                    if((1 != ctx->timeTag_valid) || (ctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         if(nd_mb_factor_mode(instance) == false)
                             return -DAR_TIME_TAG_INVALID;
                     }
@@ -105,7 +105,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
                     return 1;
                     break;
                 case 0x80://解除告警
-                    if((1 != ctx->timeTag_valid) || (ctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         if(nd_mb_factor_mode(instance) == false)
                             return -DAR_TIME_TAG_INVALID;
 
@@ -116,7 +116,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
                     return 1;
                     break;
                 case 0x81://拉闸
-                    if((1 != ctx->timeTag_valid) || (ctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         if(nd_mb_factor_mode(instance) == false)
                             return -DAR_TIME_TAG_INVALID;
 
@@ -204,7 +204,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
                     break;
                 case 0x82://合闸
                 case 0x83://明文合闸
-                    if((1 != ctx->timeTag_valid) || (ctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         if(nd_mb_factor_mode(instance) == false)
                             return -DAR_TIME_TAG_INVALID;
 
@@ -274,7 +274,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
             switch(method)
             {
                 case 0x7F://投入保电
-                    if((1 != ctx->timeTag_valid) || (ctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         if(nd_mb_factor_mode(instance) == false)
                             return -DAR_TIME_TAG_INVALID;
 
@@ -307,7 +307,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, void *pctx)
                     return 1;
                     break;
                 case 0x80://解除保电
-                    if((1 != ctx->timeTag_valid) || (ctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         if(nd_mb_factor_mode(instance) == false)
                             return -DAR_TIME_TAG_INVALID;
 
