@@ -141,7 +141,22 @@ static void test_698_connect_null_security_is_two_bytes(void)
     TEST_ASSERT_EQUAL_INT(39, get_CONNECT_Request_len(NULL, &pipeline, NULL));
 }
 
-static void test_698_connect_password_security_uses_octet_length(void)
+static void test_698_connect_password_security_uses_visible_string(void)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+
+    memset(&ctx, 0, sizeof(ctx));
+    pipeline.ctx = &ctx;
+    ctx.apdu_len_after_decode = 64;
+    ctx.apdu_d_rx[37] = 1;
+    ctx.apdu_d_rx[38] = 0x0A;
+    ctx.apdu_d_rx[39] = 4;
+
+    TEST_ASSERT_EQUAL_INT(44, get_CONNECT_Request_len(NULL, &pipeline, NULL));
+}
+
+static void test_698_connect_non_visible_password_defers(void)
 {
     struct context_698_t ctx;
     struct fake_pipeline_t pipeline;
@@ -152,7 +167,7 @@ static void test_698_connect_password_security_uses_octet_length(void)
     ctx.apdu_d_rx[37] = 1;
     ctx.apdu_d_rx[38] = 4;
 
-    TEST_ASSERT_EQUAL_INT(43, get_CONNECT_Request_len(NULL, &pipeline, NULL));
+    TEST_ASSERT_EQUAL_INT(-2, get_CONNECT_Request_len(NULL, &pipeline, NULL));
 }
 
 static void test_698_connect_symmetry_security_uses_two_octet_strings(void)
@@ -318,7 +333,8 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_698_connect_null_security_is_two_bytes);
-    RUN_TEST(test_698_connect_password_security_uses_octet_length);
+    RUN_TEST(test_698_connect_password_security_uses_visible_string);
+    RUN_TEST(test_698_connect_non_visible_password_defers);
     RUN_TEST(test_698_connect_symmetry_security_uses_two_octet_strings);
     RUN_TEST(test_698_connect_defers_unknown_security);
     RUN_TEST(test_698_connect_rejects_short_fixed_body);
