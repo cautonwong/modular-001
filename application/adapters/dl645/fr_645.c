@@ -287,6 +287,7 @@ int fr_gatekeeper_645_server(void * instance, void * pipeline, nd_dl645_msg_t* m
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     int8_t ERRBYTE=0;//data[8]={0},
     uint16_t tx_len = 0, RemotCtrResult=0;
+    uint8_t tx_len_byte = 0;
 uint32_t ID=0;
     uint8_t buffer[10] = {0};
     int ret = 0;
@@ -377,14 +378,20 @@ uint32_t ID=0;
     switch (ctx->ctrl)
     {
         case 0x01:  //97读 升级
-            ERRBYTE = dlt645_image_read(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+            tx_len_byte = (uint8_t)tx_len;
+            ERRBYTE = dlt645_image_read(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+            tx_len = tx_len_byte;
             break;
         case 0x04:  //97写 升级
-            ERRBYTE = dlt645_image_transfer(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+            tx_len_byte = (uint8_t)tx_len;
+            ERRBYTE = dlt645_image_transfer(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+            tx_len = tx_len_byte;
             break;
 
         case 0x03:  //安全认证
-            ERRBYTE = safe_Authen03_645(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+            tx_len_byte = (uint8_t)tx_len;
+            ERRBYTE = safe_Authen03_645(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+            tx_len = tx_len_byte;
             break;
         case 0x08:  //广播校时
             ERRBYTE = Broadcast_timeadj(instance, ctx->channel, apdu_rx);//无需应答
@@ -392,7 +399,9 @@ uint32_t ID=0;
         case 0x11:  //读数据
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
             {
-                ERRBYTE = Comm_Read(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+                tx_len_byte = (uint8_t)tx_len;
+                ERRBYTE = Comm_Read(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+                tx_len = tx_len_byte;
             }
             else
                 return -1;
@@ -423,7 +432,9 @@ uint32_t ID=0;
             memcpy((unsigned char*)nd_fr645_handler_code(instance), apdu_rx + 10 + 4 + 4, 4);
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
-                ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+                tx_len_byte = (uint8_t)tx_len;
+                ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+                tx_len = tx_len_byte;
                 if(ERRBYTE == 0)
                 {
                     ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(nd_fr645_record_storage(instance), ID, 0));
@@ -440,7 +451,9 @@ uint32_t ID=0;
 
                 if(ID == 0xA8000100)
                 {
-                    ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+                    tx_len_byte = (uint8_t)tx_len;
+                    ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+                    tx_len = tx_len_byte;
                     if(ERRBYTE == 0)
                     {
                         ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(nd_fr645_record_storage(instance), ID, 0));
@@ -469,16 +482,22 @@ uint32_t ID=0;
             break;
         case 0x1A:  //电表清零
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10, 4);//拷贝密码
-            ERRBYTE = dl645_meter_clear(instance, apdu_rx, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+            tx_len_byte = (uint8_t)tx_len;
+            ERRBYTE = dl645_meter_clear(instance, apdu_rx, ctx->apdu_tx, &tx_len_byte, ctx);
+            tx_len = tx_len_byte;
             break;
         case 0x1B:  //事件清零
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10, 4);//拷贝密码
-            ERRBYTE = dl645_event_clear(instance, apdu_rx, ctx->apdu_tx, (uint8_t*)&tx_len, ctx);
+            tx_len_byte = (uint8_t)tx_len;
+            ERRBYTE = dl645_event_clear(instance, apdu_rx, ctx->apdu_tx, &tx_len_byte, ctx);
+            tx_len = tx_len_byte;
             break;
         case 0x1C:  //远程控制
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10, 4);//拷贝密码
 
-            ERRBYTE = CommRemoteCtl_Process(instance,apdu_rx, ctx->apdu_tx, (uint8_t*)&tx_len, ctx,  RemotCtrResult);
+            tx_len_byte = (uint8_t)tx_len;
+            ERRBYTE = CommRemoteCtl_Process(instance,apdu_rx, ctx->apdu_tx, &tx_len_byte, ctx,  RemotCtrResult);
+            tx_len = tx_len_byte;
             break;
         case 0x1D:  //多功能口控制
             ERRBYTE = MulPort_set(instance, ctx->channel, apdu_rx);
@@ -486,7 +505,9 @@ uint32_t ID=0;
         case 0x1F:  //飞腾扩展
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
-                ERRBYTE = Comm_Other(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len);
+                tx_len_byte = (uint8_t)tx_len;
+                ERRBYTE = Comm_Other(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
+                tx_len = tx_len_byte;
             }
             else
                 return -1;
@@ -494,7 +515,9 @@ uint32_t ID=0;
         case 0xfa:
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
             {
-                ERRBYTE = upgrade_file_handle(instance, apdu_rx+11,  ctx->apdu_rx_len, ctx->apdu_tx, (uint8_t*)&tx_len);
+                tx_len_byte = (uint8_t)tx_len;
+                ERRBYTE = upgrade_file_handle(instance, apdu_rx+11,  ctx->apdu_rx_len, ctx->apdu_tx, &tx_len_byte);
+                tx_len = tx_len_byte;
             }
             else
                 return -1;
@@ -502,7 +525,9 @@ uint32_t ID=0;
         case 0x60:  //ft校表读命令
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
             {
-                ERRBYTE = ft_adj_get_meter(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len);
+                tx_len_byte = (uint8_t)tx_len;
+                ERRBYTE = ft_adj_get_meter(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
+                tx_len = tx_len_byte;
             }
             else
                 return -1;
@@ -511,7 +536,9 @@ uint32_t ID=0;
         case 0x61:  //ft校表写命令
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
             {
-                ERRBYTE = ft_adj_set_meter(instance, apdu_rx+10, ctx->apdu_tx, (uint8_t*)&tx_len);
+                tx_len_byte = (uint8_t)tx_len;
+                ERRBYTE = ft_adj_set_meter(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
+                tx_len = tx_len_byte;
             }
             else
                 return -1;
@@ -532,7 +559,7 @@ uint32_t ID=0;
     else
     {
         mesg->ctrl = ctx->ctrl | 0xC0;
-        if((ctx->ctrl == 0x1C) && (*(apdu_rx+10) == 0x01) && (*(apdu_rx+10) == 0x98))   //增加新标准应答方式
+        if((ctx->ctrl == 0x1C) && (*(apdu_rx+10) == 0x01) && (*(apdu_rx+11) == 0x98))   //增加新标准应答方式
         {
             tx_len = 2;
             *ctx->apdu_tx = (uint8_t)RemotCtrResult;
@@ -549,7 +576,6 @@ uint32_t ID=0;
         }
     }
 
-    tx_len = tx_len;
     ctx->apdu.wr = tx_len;
     ctx->ctrl = mesg->ctrl;
     mesg->len = fifoBuf_getUsed(&ctx->apdu);

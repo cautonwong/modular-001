@@ -355,3 +355,22 @@ def write_parameter_survives_restart(ctx):
     assert control == 0x91, hex(control)
     assert data[:4] == protocol.data_id_bytes("04000207"), data.hex()
     assert data[4:] == b"\x01", data.hex()
+
+
+@case(
+    "ACC-645-010",
+    "a 645 remote-control frame whose data starts with the new-standard "
+    "marker 01 98 answers with the two-byte result word, not the one-byte "
+    "error code",
+    ("645", "control"),
+)
+def remote_control_new_standard(ctx):
+    data = bytes([0x01, 0x98, 0, 0, 0, 0, 0, 0, 0x1B, 0, 0, 0, 0, 0, 0, 0])
+    run = _run(ctx, [_frame(BLANK_ADDRESS, 0x1C, data)])
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == 1, f"expected one response: {run.uart_tx.hex()}"
+    address, control, payload = _decode(frames[0])
+    assert address == "ffffffffffff", address
+    assert control == 0xDC, hex(control)
+    assert payload == b"\x00\x00", payload.hex()
