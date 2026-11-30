@@ -286,6 +286,34 @@ static int other(void *ctx, const nd_dl698_object_req_t *req,
     }
 }
 
+static int monitor(void *ctx, const nd_dl698_object_req_t *req,
+                   nd_dl698_object_rsp_t *rsp)
+{
+    stategrid_context_t *instance = ctx;
+    int r;
+
+    if (object_begin(ctx, req, rsp) != 0) {
+        return -1;
+    }
+    if (req->access != ND_DL698_ACCESS_GET) {
+        rsp->dar = DAR_RW_REJECT;
+        return -1;
+    }
+
+    switch (req->oid >> 12) {
+    case 0x6:
+        r = GET_6_Collection(instance, req->oad, rsp->data, rsp);
+        break;
+    case 0xE:
+        r = GET_e_Monitor(instance, req->oad, rsp->data, rsp);
+        break;
+    default:
+        rsp->dar = DAR_OBJECT_NOT_EXIST;
+        return -1;
+    }
+    return object_finish(rsp, r);
+}
+
 /* The remaining classes keep refusing until their call sites land. */
 static int reject(void *ctx, const nd_dl698_object_req_t *req,
                   nd_dl698_object_rsp_t *rsp)
@@ -306,6 +334,6 @@ void dl698_object_port_attach(stategrid_context_t *instance)
     instance->dl698_object.freeze = freeze;
     instance->dl698_object.parameter = parameter;
     instance->dl698_object.control = control;
-    instance->dl698_object.monitor = reject;
+    instance->dl698_object.monitor = monitor;
     instance->dl698_object.other = other;
 }

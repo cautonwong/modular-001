@@ -80,6 +80,9 @@ static nd_dl698_object_fn fr_set_port_method(const nd_dl698_object_port_t *port,
     case 0x7:
     case 0xF:
         return port->other;
+    case 0x6:
+    case 0xE:
+        return port->monitor;
     default:
         return NULL;
     }
