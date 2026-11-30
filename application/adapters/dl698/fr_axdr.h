@@ -88,6 +88,7 @@ struct rsd_info_t
 
 
 uint16_t axdr_record_len_get(uint8_t* data, uint16_t remaining, uint16_t* rsdLen, uint16_t* rcsdLen);
+uint32_t nd_dl698_ti_to_second(uint8_t unit, uint16_t interval);
 uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src);
 uint32_t dt_buf_to_month(uint8_t* dt);
 struct data_time_s_t;

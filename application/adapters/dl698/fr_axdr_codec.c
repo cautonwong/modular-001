@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <string.h>
 #include "application/adapters/dl698/fr_axdr_codec.h"
 
 uint8_t axdr_decode(uint8_t, const uint8_t *buf, uint16_t *len)
@@ -412,4 +413,71 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
     default:
         return 0;
     }
+}
+
+uint32_t nd_dl698_ti_to_second(uint8_t unit, uint16_t interval)
+{
+    switch (unit)
+    {
+    case 0: /* second */
+        return interval;
+    case 1: /* minute */
+        return (uint32_t)interval * 60u;
+    case 2: /* hour */
+        return (uint32_t)interval * 3600u;
+    case 3: /* day */
+        return (uint32_t)interval * 86400u;
+    case 4: /* month, 30 days */
+        return (uint32_t)interval * 2592000u;
+    case 5: /* year, 365 days */
+        return (uint32_t)interval * 31536000u;
+    default:
+        return 0;
+    }
+}
+
+/* axdr_get_len reads a component tag before the payload. Copy the component
+ * to a stack buffer so the received APDU stays read-only. */
+static uint16_t record_component_len(const uint8_t *data, uint16_t remaining,
+                                     uint8_t tag)
+{
+    uint8_t buf[64];
+    uint16_t take = remaining < (uint16_t)(sizeof(buf) - 1)
+                    ? remaining : (uint16_t)(sizeof(buf) - 1);
+
+    buf[0] = tag;
+    memcpy(buf + 1, data, take);
+    return axdr_get_len(buf, (uint16_t)(take + 1));
+}
+
+uint16_t axdr_record_len_get(uint8_t *data, uint16_t remaining,
+                             uint16_t *rsdLen, uint16_t *rcsdLen)
+{
+    uint8_t *p = data;
+    uint16_t len;
+
+    len = record_component_len(p, remaining, TYPE_RSD);
+    if (len == 0 || len > remaining)
+    {
+        return 0;
+    }
+    p += len;
+    remaining = (uint16_t)(remaining - len);
+    if (rsdLen != NULL)
+    {
+        *rsdLen = len;
+    }
+
+    len = record_component_len(p, remaining, TYPE_RCSD);
+    if (len == 0)
+    {
+        return 0;
+    }
+    p += len;
+
+    if (rcsdLen != NULL)
+    {
+        *rcsdLen = len;
+    }
+    return (uint16_t)(p - data);
 }

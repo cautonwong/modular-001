@@ -22,56 +22,6 @@ uint16_t fr_698_rx_remaining(const struct context_698_t *ctx)
     return (uint16_t)(ctx->apdu_rx_len - ctx->apdu_rx_offset);
 }
 
-uint16_t axdr_record_len_get(uint8_t* data, uint16_t remaining, uint16_t* rsdLen, uint16_t* rcsdLen)
-{
-    uint8_t  tmpData, * p = data;
-    uint16_t len;
-
-    //p += 4; //oad
-    /* rsd */
-    tmpData = *(p - 1);
-    *(p - 1) = TYPE_RSD;
-    len = axdr_get_len(p - 1, (uint16_t)(remaining + 1));
-    if (len == 0)
-    {
-        *(p - 1) = tmpData;
-        return 0;
-    }
-    //len -= 1;
-    *(p - 1) = tmpData;
-    if (len > remaining)
-    {
-        return 0;
-    }
-    p += len;
-    remaining = (uint16_t)(remaining - len);
-
-    if (rsdLen != NULL)
-    {
-        *rsdLen = len;
-    }
-
-    /* rcsd */
-    tmpData = *(p - 1);
-    *(p - 1) = TYPE_RCSD;
-    len = axdr_get_len(p - 1, (uint16_t)(remaining + 1));
-    if (len == 0)
-    {
-        *(p - 1) = tmpData;
-        return 0;
-    }
-    //len -= 1;
-    *(p - 1) = tmpData;
-    p += len;
-
-    if (rcsdLen != NULL)
-    {
-        *rcsdLen = len;
-    }
-
-    return p - data;
-}
-
 uint16_t get_octet_string(struct context_698_t* ctx, uint16_t *offset, uint16_t *len_len)
 {
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -147,36 +97,6 @@ int second_to_dt_buf(uint32_t timesec, uint8_t* dt)
     return (p - dt);
 }
 
-static uint32_t ti_to_second(uint8_t unit, uint16_t interval)
-{
-    uint32_t tmp = 0;
-
-    switch (unit)
-    {
-    case 0: // second
-        tmp = interval;
-        break;
-    case 1: // minute
-        tmp = interval * 60l;
-        break;
-    case 2: // hour 
-        tmp = interval * 3600l;
-        break;
-    case 3: // day 
-        tmp = interval * 3600l * 24;
-        break;
-    case 4: // month 
-        tmp = interval * 3600l * 30 * 12;
-        break;
-    case 5: // year 
-        tmp = interval * 3600l * 30 * 12 * 365;
-        break;
-    default:
-        break;
-    }
-
-    return tmp;
-}
 //year, month, day, hour, minute, secon
 uint32_t dt_buf_to_month(uint8_t* dt)
 {
@@ -480,7 +400,7 @@ static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32
                     return 0;//DAR_TYPE_NOT_MATCH;
                 }
 
-                rsd_info->interval = ti_to_second(*p, value);
+                rsd_info->interval = nd_dl698_ti_to_second(*p, value);
                 rsd_info->interval_special = 0;
                 if ((p[0] == 4) && (oi == 0x5006) && (value != 0))    //月冻结月间隔特殊处理
                 {
@@ -651,7 +571,7 @@ static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_
                 //return -DAR_TYPE_NOT_MATCH;
             }
 
-            rsd_info->interval = ti_to_second(*p, value);
+            rsd_info->interval = nd_dl698_ti_to_second(*p, value);
             memcpy(p, apdu_rx + ctx->apdu_rx_offset, 3);
             ctx->apdu_rx_offset += 4;
         }
