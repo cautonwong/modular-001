@@ -24,6 +24,9 @@ application/adapters/dl698/fr_698_esam.h struct:esam_data_t
 application/adapters/dl698/fr_698_message.h nd_dl698_msg_t
 application/adapters/dl698/fr_axdr.h struct:rsd_info_t
 application/adapters/dl698/legacy_message.h nd_message_t
+application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_port_t
+application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_req_t
+application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_rsp_t
 application/adapters/dl698/parameter_port.h nd_dl698_parameter_port_t
 application/adapters/dl698/report_encoder.h nd_report_encoder_t
 application/adapters/dl698/report_list.h nd_report_list_t

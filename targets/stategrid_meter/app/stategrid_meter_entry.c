@@ -12,6 +12,7 @@
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
+#include "targets/stategrid_meter/app/dl698_object_port.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
 #include "targets/stategrid_meter/app/meter_base_port.h"
 #include "targets/stategrid_meter/app/backlight_adapter.h"
@@ -208,6 +209,7 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
         return false;
     }
     ctx_698 = link->ctx;
+    ctx_698->object_port = &ctx->dl698_object;
 
     ctx_698->apdu = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
     uint8_t* apdu = nd_malloc(p_instance, control_block_698_name, Max698_apdu);
@@ -562,6 +564,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     stategrid_context_init(ctx);
 
     resource_tool_attach(ctx);
+    dl698_object_port_attach(ctx);
 
 
     csstack_base_init();

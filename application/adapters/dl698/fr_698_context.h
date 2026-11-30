@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "fr_698_message.h"
+#include "nd_dl698_object_port.h"
 #include "components/core/buf/nd_buf.h"
 
 struct connect_cfg_info_t;
@@ -121,6 +122,7 @@ struct context_698_t
     void * pipeline;//to-be-deleted
     nd_dl698_send_fn send;
     nd_dl698_send_fn forward;
+    const nd_dl698_object_port_t *object_port;
 
     nd_block_t rx_block;
     nd_frame_t rx_frames[6];

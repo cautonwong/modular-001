@@ -2826,6 +2826,9 @@
         <name>$PROJ_DIR$\..\app\dl698_parameter_adapter.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\app\dl698_object_port.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\app\meter_base_adapter.c</name>
     </file>
     <file>
