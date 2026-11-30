@@ -321,3 +321,24 @@ def action_other_class(ctx):
         for frame in frames
     )
     assert dars == (3, 255), dars
+
+
+@case(
+    "ACC-698-020",
+    "a PasswordSecurity CONNECT with a visible-string mechanism is framed and "
+    "answered as a CONNECT response, and the password check fails closed "
+    "because the twin cannot read the stored password",
+    ("698", "connect"),
+)
+def connect_password_mechanism(ctx):
+    mechanism = bytes([0x0A, 8]) + b"00000000"
+    request = protocol.build_frame(
+        protocol.connect_request(1, 1, mechanism), sa=BLANK_SA, ca=0x10, ctrl=0x43
+    )
+    run = ctx.run(cycles=3, scenario=f"at 1 uart 0 {request.hex()}\n")
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_698_frames(run.uart_tx)
+    assert len(frames) == 1, f"expected one response: {run.uart_tx.hex()}"
+    reply = protocol.parse_connect_response(protocol.parse_frame(frames[0]).apdu)
+    assert reply.piid == 1, reply.piid
+    assert reply.result == 1, reply.result

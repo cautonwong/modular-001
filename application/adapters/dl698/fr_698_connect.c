@@ -168,6 +168,33 @@ static int __common_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 }
 
+/* PasswordSecurity ::= visible-string. The mechanism payload follows the
+ * 38-byte CONNECT body. Parse it from the received APDU with bounds. */
+static int connect_password_extract(const uint8_t *p, uint16_t remaining,
+                                    uint8_t *out, uint16_t out_size)
+{
+    uint16_t total;
+    uint16_t payload = 0;
+    uint16_t form;
+
+    if (remaining < 2 || p[0] != TYPE_visible_string) {
+        return -1;
+    }
+    total = axdr_get_len(p, remaining);
+    if (total == 0 || total > remaining) {
+        return -1;
+    }
+    form = axdr_decode(TYPE_visible_string, p + 1, &payload);
+    if (form == 0 || (uint32_t)1 + form + payload > remaining) {
+        return -1;
+    }
+    if (payload > out_size) {
+        return -1;
+    }
+    memcpy(out, p + 1 + form, payload);
+    return (int)payload;
+}
+
 static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
     struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
@@ -175,37 +202,36 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
-    
+
     uint8_t *p_apdu = cache->buf_ptr;
     uint8_t buf[70];
     uint8_t cilent_index = 0;
     uint32_t esam_session_timeout = 0xffffffffU;
     uint8_t *p_connect_timeout = cache->buf_ptr;
 
-    uint8_t *p_password = cache->buf_ptr;
-    uint8_t password[33] = {0};
-    uint32_t oad = 0;
+    uint8_t received[33] = {0};
+    uint8_t stored[8] = {0};
+    int received_len;
     int ret = DL698_SEC_SUCCESS;
     uint8_t channel = 0;
-    
+
     if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
     {
         channel = ctx->channel;
     }
 
-
-
-    if (fr_698_get(instance, oad, password, sizeof(password), NULL) < 0)
+    received_len = connect_password_extract(apdu_rx + ctx->apdu_rx_offset,
+                                            fr_698_rx_remaining(ctx),
+                                            received, sizeof(received));
+    if ((received_len != (int)sizeof(stored))
+        || (dl698_parameter_read(nd_fr698_parameter_port(instance),
+                                 DL698_PARAM_CONNECT_PASSWORD, stored,
+                                 sizeof(stored)) != 0)
+        || (0 != mem_compare(received, stored, sizeof(stored))))
     {
         ret = DL698_SEC_PASSWORD_ERR;
     }
 
-    if(0 != mem_compare(password, p_password, p_password[0])){
-        ret =  DL698_SEC_PASSWORD_ERR;
-    }
-
-
-   
     if (CA_TYPE_TER(ctx->CA))//from 终端
     {
         cilent_index = 1;
@@ -726,9 +752,21 @@ int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 
     case PasswordSecurity:
         offset += 1;
-        apdu++;
-        len += axdr_decode(TYPE_octet_string, apdu, &len);
-        offset += len;
+        if (ctx->apdu_len_after_decode
+            > (uint32_t)(ctx->apdu_rx_offset + offset)
+            && (apdu[1] == TYPE_visible_string)) {
+            uint16_t available = (uint16_t)(ctx->apdu_len_after_decode
+                                - (uint32_t)(ctx->apdu_rx_offset + offset));
+            len = axdr_get_len(apdu + 1, available);
+            if (len == 0) {
+                return FRM_LEN_DEFER;
+            }
+            offset += len;
+        } else {
+            /* Not a visible-string mechanism. Let the handler reject it
+             * instead of failing frame decoding. */
+            return FRM_LEN_DEFER;
+        }
         break;
 
     case SymmetrySecurity:

@@ -37,6 +37,9 @@ static int parameter_index(dl698_parameter_t parameter, uint16_t *id)
     case DL698_PARAM_REPORT_3320_LIST_RS485_2:
         *id = Report3320_OADList4;
         break;
+    case DL698_PARAM_CONNECT_PASSWORD:
+        *id = Meter_Password;
+        break;
     default:
         return -1;
     }
