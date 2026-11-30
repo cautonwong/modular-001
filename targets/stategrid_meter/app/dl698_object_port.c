@@ -2,6 +2,7 @@
 
 #include "application/adapters/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 
@@ -325,15 +326,18 @@ static int reject(void *ctx, const nd_dl698_object_req_t *req,
     return -1;
 }
 
-void dl698_object_port_attach(stategrid_context_t *instance)
+static const nd_dl698_object_port_t dl698_object_table = {
+    .energy = energy,
+    .demand = demand,
+    .event = event,
+    .freeze = freeze,
+    .parameter = parameter,
+    .control = control,
+    .monitor = monitor,
+    .other = other,
+};
+
+const nd_dl698_object_port_t *dl698_object_port(void)
 {
-    instance->dl698_object.ctx = instance;
-    instance->dl698_object.energy = energy;
-    instance->dl698_object.demand = demand;
-    instance->dl698_object.event = event;
-    instance->dl698_object.freeze = freeze;
-    instance->dl698_object.parameter = parameter;
-    instance->dl698_object.control = control;
-    instance->dl698_object.monitor = monitor;
-    instance->dl698_object.other = other;
+    return &dl698_object_table;
 }

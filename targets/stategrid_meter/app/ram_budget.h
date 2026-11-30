@@ -21,9 +21,8 @@
  */
 #define STG_RAM_ARENA_SIZE (24u * 1024u + 128u)
 /* The relay load-control arena lives in the context, so the metadata block
- * carries its 128-byte buffer on top of the 2 KiB. The product's 698 object
- * port table (8 pointers) is in the context; the 64-bit host layout needs
- * 128 B for it, the Cortex-M0 layout stays inside 24 KiB. */
+ * carries its 128-byte buffer on top of the 2 KiB. The 256 B margin keeps the
+ * 64-bit host context layout inside the same block. */
 #define STG_RAM_METADATA_SIZE (2u * 1024u + 256u)
 #define STG_RAM_CACHE_BLOCK_SIZE 2108u
 #define STG_RAM_MBASE_BLOCK_SIZE (3u * 1024u)

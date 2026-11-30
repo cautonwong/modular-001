@@ -134,7 +134,7 @@ static int fr_set_object(void * instance, struct context_698_t *ctx,
     rsp.dar = DAR_SUCCESS;
     rsp.no_reply = 0;
 
-    r = method(port->ctx, &req, &rsp);
+    r = method(ctx->object_ctx, &req, &rsp);
     if (r < 0) {
         return (rsp.dar > 0) ? -(int)rsp.dar : -DAR_OTHERS_ERROR;
     }

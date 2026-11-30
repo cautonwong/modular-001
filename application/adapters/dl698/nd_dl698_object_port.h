@@ -43,8 +43,10 @@ typedef struct nd_dl698_object_rsp {
 typedef int (*nd_dl698_object_fn)(void *ctx, const nd_dl698_object_req_t *req,
                                   nd_dl698_object_rsp_t *rsp);
 
+/* The table holds no state so the product publishes one static const copy;
+ * the opaque context is bound by the composition root in the consumer's
+ * context and passed with every call. */
 typedef struct nd_dl698_object_port {
-    void *ctx;
     nd_dl698_object_fn energy;
     nd_dl698_object_fn demand;
     nd_dl698_object_fn event;

@@ -105,8 +105,8 @@ targets/stategrid_meter/app/stategrid_meter_entry.c ctx_645_server 106
 targets/stategrid_meter/app/stategrid_meter_entry.c rx645_view 107
 targets/stategrid_meter/app/stategrid_meter_entry.c dl698_plc_link 138
 targets/stategrid_meter/app/stategrid_meter_entry.c dl698_instance 139
-targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory 266
-targets/stategrid_meter/app/stategrid_meter_entry.c stategrid_board 268
+targets/stategrid_meter/app/stategrid_meter_entry.c nd_memory 267
+targets/stategrid_meter/app/stategrid_meter_entry.c stategrid_board 269
 targets/stategrid_meter/app/tariff_lookup.c tariff_table 7
 targets/stategrid_meter/app/tariff_lookup.c last_period 8
 targets/stategrid_meter/board/cpu_v85xxp_isr.c Isr_Function 19

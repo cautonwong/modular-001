@@ -16,6 +16,7 @@ struct fake_pipeline_t {
 };
 
 static int energy_calls;
+static void *last_ctx;
 static nd_dl698_object_req_t last_req;
 static uint16_t last_capacity;
 static int nd_get_calls;
@@ -164,7 +165,7 @@ int security_mode_word_check(void *instance, void *pipeline, uint8_t cmd,
 static int fake_energy(void *ctx, const nd_dl698_object_req_t *req,
                        nd_dl698_object_rsp_t *rsp)
 {
-    (void)ctx;
+    last_ctx = ctx;
     energy_calls++;
     last_req = *req;
     last_capacity = rsp->capacity;
@@ -187,14 +188,14 @@ static int failing_energy(void *ctx, const nd_dl698_object_req_t *req,
 }
 
 static const nd_dl698_object_port_t fake_port = {
-    .ctx = NULL,
     .energy = fake_energy,
 };
 
 static const nd_dl698_object_port_t failing_port = {
-    .ctx = NULL,
     .energy = failing_energy,
 };
+
+static int ctx_marker;
 
 static int run_get(uint32_t oad, const nd_dl698_object_port_t *port,
                    uint8_t time_tag_valid, uint8_t *out, size_t out_size)
@@ -222,6 +223,7 @@ static int run_get(uint32_t oad, const nd_dl698_object_port_t *port,
     ctx.service = GET_Request;
     ctx.choice = 1;
     ctx.object_port = port;
+    ctx.object_ctx = &ctx_marker;
 
     pipeline.ctx = &ctx;
     mesg.oad_n = 1;
@@ -236,6 +238,7 @@ static int run_get(uint32_t oad, const nd_dl698_object_port_t *port,
 void setUp(void)
 {
     energy_calls = 0;
+    last_ctx = NULL;
     nd_get_calls = 0;
     nd_get_result = 2;
     last_capacity = 0;
@@ -254,6 +257,7 @@ static void test_energy_call_reaches_port(void)
     int written = run_get(0x00000201, &fake_port, 0, out, sizeof(out));
 
     TEST_ASSERT_EQUAL_INT(1, energy_calls);
+    TEST_ASSERT_EQUAL_PTR(&ctx_marker, last_ctx);
     TEST_ASSERT_EQUAL_INT(0, nd_get_calls);
     TEST_ASSERT_EQUAL_HEX32(0x00000201, last_req.oad);
     TEST_ASSERT_EQUAL_HEX16(0x0000, last_req.oid);

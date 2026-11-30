@@ -209,7 +209,8 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
         return false;
     }
     ctx_698 = link->ctx;
-    ctx_698->object_port = &ctx->dl698_object;
+    ctx_698->object_port = dl698_object_port();
+    ctx_698->object_ctx = ctx;
 
     ctx_698->apdu = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
     uint8_t* apdu = nd_malloc(p_instance, control_block_698_name, Max698_apdu);
@@ -564,7 +565,6 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     stategrid_context_init(ctx);
 
     resource_tool_attach(ctx);
-    dl698_object_port_attach(ctx);
 
 
     csstack_base_init();
