@@ -162,6 +162,31 @@ static int parameter(void *ctx, const nd_dl698_object_req_t *req,
     }
 }
 
+static int event(void *ctx, const nd_dl698_object_req_t *req,
+                 nd_dl698_object_rsp_t *rsp)
+{
+    stategrid_context_t *instance = ctx;
+    int r;
+
+    if (object_begin(ctx, req, rsp) != 0) {
+        return -1;
+    }
+
+    switch (req->access) {
+    case ND_DL698_ACCESS_GET:
+        r = GET_3_Event(instance, req->oad, rsp->data, rsp);
+        return object_finish(rsp, r);
+
+    case ND_DL698_ACCESS_SET:
+        r = SET_3_Event(instance, req->oad, (uint8_t *)req->data, rsp);
+        return object_finish_set(rsp, r);
+
+    default:
+        r = ACTION_3_Event(instance, req->oad, (uint8_t *)req->data, rsp);
+        return object_finish_set(rsp, r);
+    }
+}
+
 /* The remaining classes keep refusing until their call sites land. */
 static int reject(void *ctx, const nd_dl698_object_req_t *req,
                   nd_dl698_object_rsp_t *rsp)
@@ -178,7 +203,7 @@ void dl698_object_port_attach(stategrid_context_t *instance)
     instance->dl698_object.ctx = instance;
     instance->dl698_object.energy = energy;
     instance->dl698_object.demand = demand;
-    instance->dl698_object.event = reject;
+    instance->dl698_object.event = event;
     instance->dl698_object.freeze = reject;
     instance->dl698_object.parameter = parameter;
     instance->dl698_object.control = reject;

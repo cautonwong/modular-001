@@ -12,17 +12,15 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 
-int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf,void *ctx)
+int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_object_req_t *req)
 {
-    struct context_698_t* pctx = (struct context_698_t*)ctx;
-
     uint8_t* p = buf;
     uint8_t index = (uint8_t)(oad);
     uint8_t tempbuf[250] = {0};
     uint8_t* tmp = tempbuf;
     uint8_t i, count, unit_size;
 
-    if (dl698_report_list_read(instance, pctx->channel, tempbuf, 241) != 0)
+    if (dl698_report_list_read(instance, req->channel, tempbuf, 241) != 0)
     {
         return -DAR_OTHERS_ERROR;
     }
@@ -1088,10 +1086,10 @@ int check_record_table_oad__support(void *instance, uint32_t oad)
 
 
 
-int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, void *ctx)
-{    
+int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
+{
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-    struct context_698_t* pctx = (struct context_698_t*)ctx;
+    const nd_dl698_object_req_t* req = rsp->req;
     uint8_t* p = buf;
     uint8_t tempbuf[200];
 //    uint8_t* src = tempbuf;
@@ -1222,11 +1220,11 @@ int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                             return (p-buf);
                             break;
                         case 2://新增事件列表
-                            return get_3320_attr2(instance, id, buf, pctx);
+                            return get_3320_attr2(instance, id, buf, req);
                         
                         break;
                         case 3://需上报事件列表
-                            return get_3320_attr3(instance, id, buf, pctx);
+                            return get_3320_attr3(instance, id, buf, req);
                         break;
                         default:
                         break;

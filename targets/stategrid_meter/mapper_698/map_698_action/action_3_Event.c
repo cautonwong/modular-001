@@ -297,9 +297,9 @@ int event_delete_one_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_t
 
 
 
-int ACTION_3_Event(void *instance, uint32_t id, uint8_t* buf, void *ctx)
-{    
-    struct context_698_t* pctx = (struct context_698_t*)ctx;
+int ACTION_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
+{
+    const nd_dl698_object_req_t* req = rsp->req;
     uint8_t* p = buf;
 //    uint16_t i;
 //    uint8_t tempbuf[200];
@@ -330,7 +330,7 @@ int ACTION_3_Event(void *instance, uint32_t id, uint8_t* buf, void *ctx)
         p += 2;
         if(nd_mb_factor_mode(instance) == false)
         {
-            if((1 != pctx->timeTag_valid) || (pctx->timeTag[0] == 0))
+            if((1 != req->time_tag_valid) || (req->time_tag[0] == 0))
             {
                 return -DAR_TIME_TAG_INVALID;
             }

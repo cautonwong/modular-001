@@ -2235,7 +2235,12 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
                 return GET_2_Variable(instance, id, buf, h_mode, &rsp);
             }
         case 0x3://事件
-            return GET_3_Event(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
+                return GET_3_Event(instance, id, buf, &rsp);
+            }
         case 0x4://参变量
             {
                 nd_dl698_object_req_t view;
@@ -2278,7 +2283,12 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
                 return SET_2_Variable(instance, id, buf, &rsp);
             }
         case 0x3:// 事件
-            return SET_3_Event(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_SET, buf, buf_size, pctx);
+                return SET_3_Event(instance, id, buf, &rsp);
+            }
         case 0x4://参变量
             {
                 nd_dl698_object_req_t view;
@@ -2312,7 +2322,14 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
                 return r;
             }
         case 0x3://事件
-            return ACTION_3_Event(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                int r;
+                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
+                r = ACTION_3_Event(instance, id, buf, &rsp);
+                return r;
+            }
         case 0x4://参变量
             {
                 nd_dl698_object_req_t view;

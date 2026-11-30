@@ -264,3 +264,25 @@ def get_demand_object(ctx):
     expected = ("8501011100020000060000", "850102110003000159ff1b0000")
     for frame, apdu_hex in zip(frames, expected):
         assert protocol.parse_frame(frame).apdu.hex() == apdu_hex
+
+
+@case(
+    "ACC-698-018",
+    "a 698 ACTION event reset on OI 0x301B accepts an integer zero argument "
+    "and returns DAR success",
+    ("698", "event"),
+)
+def action_event_reset(ctx):
+    request = protocol.build_frame(
+        protocol.action_request(1, 0x301B, 1, param=b"\x0f\x00"),
+        sa=BLANK_SA,
+        ca=0x10,
+        ctrl=0x43,
+    )
+    run = ctx.run(cycles=3, scenario=f"at 1 uart 0 {request.hex()}\n")
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_698_frames(run.uart_tx)
+    assert len(frames) == 1, f"expected one response: {run.uart_tx.hex()}"
+    result = protocol.parse_action_response(protocol.parse_frame(frames[0]).apdu)
+    assert (result.piid, result.oi, result.method) == (1, 0x301B, 1)
+    assert result.dar == 0, result.dar
