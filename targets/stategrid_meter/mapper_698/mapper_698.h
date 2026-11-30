@@ -28,8 +28,8 @@ int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
 int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t *buf,
                        nd_dl698_object_rsp_t *rsp);
-int ACTION_F_Other(void *instance, uint32_t id, uint8_t *buf,
-                   uint16_t buf_size, void *ctx);
+int ACTION_F_Other(void *instance, uint32_t id,
+                   nd_dl698_object_rsp_t *rsp);
 int GET_5_Frozen(void *instance, uint32_t oad, uint8_t *buf, void *ctx);
 int SET_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_6_Collection(void *instance, uint32_t id, uint8_t *buf, void *ctx);
@@ -37,7 +37,8 @@ int GET_7_Aggregate(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_8_Control(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_8_Control(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_e_Monitor(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_f_Other(void *instance, uint32_t id, uint8_t *buf,
+                nd_dl698_object_rsp_t *rsp);
 int SET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 uint8_t get_current_plc_baud(void *instance);
 

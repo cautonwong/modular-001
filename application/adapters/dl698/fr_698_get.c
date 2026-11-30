@@ -74,6 +74,9 @@ static nd_dl698_object_fn fr_get_port_method(const nd_dl698_object_port_t *port,
         return port->freeze;
     case 0x8:
         return port->control;
+    case 0x7:
+    case 0xF:
+        return port->other;
     default:
         return NULL;
     }

@@ -30,12 +30,12 @@ uint8_t get_current_plc_baud(void *instance)
 }
 
 
-int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  void *ctx)
+int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_t *rsp)
 {
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_dl698_object_req_t* req = rsp->req;
 #ifndef WIN32
     void *pipeline = NULL;
-    struct context_698_t* p_ctx = (struct context_698_t*)ctx;
     uint16_t oad,displayid;
     uint8_t index,attribute,i,len,maxnum, count = 0;
     uint8_t* p = buf;
@@ -55,7 +55,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  void *ctx)
     index = (unsigned char)(id & 0x000000FF);
     attribute = (unsigned char)((id & 0x00001F00) >> 8);    //属性
     schem = get_OAD_Schem(id);
-    if ((p_ctx != NULL) && CA_TYPE_TER(p_ctx->CA))
+    if ((req != NULL) && CA_TYPE_TER(req->ca))
     {
         cilent_index = 1;
     }

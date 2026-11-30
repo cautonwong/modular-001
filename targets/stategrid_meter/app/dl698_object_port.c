@@ -237,6 +237,55 @@ static int control(void *ctx, const nd_dl698_object_req_t *req,
     }
 }
 
+static int other(void *ctx, const nd_dl698_object_req_t *req,
+                 nd_dl698_object_rsp_t *rsp)
+{
+    stategrid_context_t *instance = ctx;
+    int r;
+
+    if (object_begin(ctx, req, rsp) != 0) {
+        return -1;
+    }
+
+    switch (req->access) {
+    case ND_DL698_ACCESS_GET:
+        switch (req->oid >> 12) {
+        case 0x7:
+            r = GET_7_Aggregate(instance, req->oad, rsp->data, rsp);
+            break;
+        case 0xF:
+            r = GET_f_Other(instance, req->oad, rsp->data, rsp);
+            break;
+        default:
+            rsp->dar = DAR_OBJECT_NOT_EXIST;
+            return -1;
+        }
+        return object_finish(rsp, r);
+
+    case ND_DL698_ACCESS_SET:
+        switch (req->oid >> 12) {
+        case 0xF:
+            r = SET_f_Other(instance, req->oad, (uint8_t *)req->data, rsp);
+            break;
+        default:
+            rsp->dar = DAR_RW_REJECT;
+            return -1;
+        }
+        return object_finish_set(rsp, r);
+
+    default:
+        switch (req->oid >> 12) {
+        case 0xF:
+            r = ACTION_F_Other(instance, req->oad, rsp);
+            break;
+        default:
+            rsp->dar = DAR_RW_REJECT;
+            return -1;
+        }
+        return object_finish_set(rsp, r);
+    }
+}
+
 /* The remaining classes keep refusing until their call sites land. */
 static int reject(void *ctx, const nd_dl698_object_req_t *req,
                   nd_dl698_object_rsp_t *rsp)
@@ -258,5 +307,5 @@ void dl698_object_port_attach(stategrid_context_t *instance)
     instance->dl698_object.parameter = parameter;
     instance->dl698_object.control = control;
     instance->dl698_object.monitor = reject;
-    instance->dl698_object.other = reject;
+    instance->dl698_object.other = other;
 }

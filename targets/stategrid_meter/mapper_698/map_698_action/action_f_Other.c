@@ -372,27 +372,27 @@ int _f101_m129_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
 }
 
 //协商失效
-int connect_failture(void *instance, uint8_t* req_buf, struct context_698_t* ctx )
+int connect_failture(void *instance, uint8_t* req_buf, nd_dl698_object_rsp_t* rsp)
 {
-    struct fifo_t* cache = ctx->apdu;
+    const nd_dl698_object_req_t* req = rsp->req;
     uint8_t cilent_index, temp[42]={0};
     uint8_t *p_req = req_buf;
-    uint8_t *p_res = &cache->buf_ptr[cache->wr];
+    uint8_t *p_res = &rsp->data[rsp->length];
     uint8_t *p_res_tmp = p_res;
     uint8_t channel = 0;
-    
-    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
+
+    if(req->channel < FR_698_CHL_NUM)
     {
-        channel = ctx->channel;
+        channel = req->channel;
     }
 
-    
+
     if (*p_req++ != 0)
     {
         return -DAR_OTHERS_ERROR;
     }
-    
-    if (CA_TYPE_TER(ctx->CA)) 
+
+    if (CA_TYPE_TER(req->ca))
     {
         cilent_index = 1;
     }
@@ -415,7 +415,7 @@ int connect_failture(void *instance, uint8_t* req_buf, struct context_698_t* ctx
     *p_res++ = temp[1];
     *p_res++ = temp[0];
 
-    cache->wr += (p_res - p_res_tmp);
+    rsp->length += (uint16_t)(p_res - p_res_tmp);
 
     return (p_req - req_buf);
 }
@@ -423,14 +423,17 @@ int connect_failture(void *instance, uint8_t* req_buf, struct context_698_t* ctx
 
 
 
-int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
 {
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_dl698_object_req_t* req = rsp->req;
+    struct fifo_t out = { rsp->data, 0, 0, rsp->capacity };
+    struct fifo_t* cache = &out;
+    uint8_t* buf = (uint8_t*)req->data;
+    uint16_t buf_size = req->data_len;
+    uint8_t *apdu_rx = (uint8_t*)req->data;
     void *pipeline = NULL;
-    struct context_698_t* p_ctx = (struct context_698_t*)ctx;
-    struct fifo_t* cache = p_ctx->apdu;
-    uint8_t *apdu_rx = p_ctx->apdu_d_rx + p_ctx->apdu_rx_offset;
-    uint8_t esam_inf[45] = {0}; 
+    uint8_t esam_inf[45] = {0};
     uint8_t  method,buffer[162],keybuf[162],len1=0,len2=0, cilent_index = 0,len=0;
     uint16_t oad,pageid=0,txlen=0;
     int rxlen=0, ret =0;
@@ -439,26 +442,25 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
     uint32_t temp = 0,s_index=0,addr=0,displayid=0,displayoad1=0,displayoad2=0;
     uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
     uint8_t i, tmp_len = 0;
-    //struct fifo_t* cache_t = p_ctx->apdu;
     uint8_t* p_tx = cache->buf_ptr;
     uint8_t* p_data;
     uint8_t channel = 0;
-    
-    if((p_ctx)&&(p_ctx->channel < FR_698_CHL_NUM))
+
+    if(req->channel < FR_698_CHL_NUM)
     {
-        channel = p_ctx->channel;
+        channel = req->channel;
     }
 
     oad = (unsigned short)((id & 0xFFFF0000) >> 16);
     method = (unsigned char)((id & 0x0000FF00) >> 8);    //方法
-    
-    
+
+
     if(!nd_mb_valid(instance))
     {
         return -DAR_OTHERS_ERROR;
     }
-    
-    if (CA_TYPE_TER(p_ctx->CA)) 
+
+    if (CA_TYPE_TER(req->ca))
     {
         cilent_index = 1;
     }
@@ -472,7 +474,7 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
         case 0xF001://软件比对
             if(method != 0x0a)  return -DAR_OTHERS_ERROR;
             
-            complen = ActionFile(instance, id, p, buf_size, ctx, ptr_tmp);
+            complen = ActionFile(instance, id, p, buf_size, (void*)req, ptr_tmp);
             if(complen > 0)
             {
                 //p[cache->wr++] = 0;  //成功
@@ -500,6 +502,7 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
                 
                 memcpy((uint8_t*)&p_tx[cache->wr], ptr_tmp, complen);
                 cache->wr = cache->wr + complen;
+                rsp->length = cache->wr;
                 return (22);
             }
             else 
@@ -536,7 +539,8 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
                 }
                 memcpy((uint8_t*)&cache->buf_ptr[cache->wr], (uint8_t*)&keybuf[2], rxlen);
                 cache->wr = cache->wr + rxlen;
-                
+                rsp->length = cache->wr;
+
                 return (p-buf);
             }
             else if(method == 0x04) //ESAM数据更新
@@ -621,7 +625,7 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
             }
             else if(method == 0x05) //协商失效
             {
-                return connect_failture(instance, buf, ctx); 
+                return connect_failture(instance, buf, rsp);
             }
             else if(method == 0x07) //秘钥更新
             {
@@ -754,6 +758,7 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
                 memcpy((uint8_t*)&cache->buf_ptr[cache->wr], (uint8_t*)&keybuf[24], 8);//随机数2
                 cache->wr = cache->wr + 8;
                 nd_mb_esam_power_close_dly(instance) = 60;
+                rsp->length = cache->wr;
                 return (p-buf);
             }
             else if(method == 0x0C) //红外认证
@@ -823,15 +828,15 @@ int ACTION_F_Other(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size,
             }
             else if (method == 127)
             {
-                return _f101_m127_action(instance, id, buf, buf_size, ctx);
+                return _f101_m127_action(instance, id, buf, buf_size, (void*)req);
             }
             else if (method == 128)
             {
-                return _f101_m128_action(instance, id, buf, buf_size, ctx);
+                return _f101_m128_action(instance, id, buf, buf_size, (void*)req);
             }
             else if (method == 129)
             {
-                return _f101_m129_action(instance, id, buf, buf_size, ctx);
+                return _f101_m129_action(instance, id, buf, buf_size, (void*)req);
             }
             else
                 return -DAR_RW_REJECT;

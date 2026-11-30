@@ -286,3 +286,38 @@ def action_event_reset(ctx):
     result = protocol.parse_action_response(protocol.parse_frame(frames[0]).apdu)
     assert (result.piid, result.oi, result.method) == (1, 0x301B, 1)
     assert result.dar == 0, result.dar
+
+
+@case(
+    "ACC-698-019",
+    "an ACTION on an unknown OI rejects with DAR 3, and the vendor "
+    "security-list action on a blank meter rejects with DAR 255",
+    ("698", "other"),
+)
+def action_other_class(ctx):
+    unknown = protocol.build_frame(
+        protocol.action_request(1, 0xFFFF, 1, param=b"\x0f\x00"),
+        sa=BLANK_SA,
+        ca=0x10,
+        ctrl=0x43,
+    )
+    vendor = protocol.build_frame(
+        protocol.action_request(
+            2, 0xF101, 0x7F, param=bytes.fromhex("0202502015120004")
+        ),
+        sa=BLANK_SA,
+        ca=0x10,
+        ctrl=0x43,
+    )
+    run = ctx.run(
+        cycles=5,
+        scenario=f"at 1 uart 0 {unknown.hex()}\nat 3 uart 0 {vendor.hex()}\n",
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_698_frames(run.uart_tx)
+    assert len(frames) == 2, f"expected two responses: {run.uart_tx.hex()}"
+    dars = tuple(
+        protocol.parse_action_response(protocol.parse_frame(frame).apdu).dar
+        for frame in frames
+    )
+    assert dars == (3, 255), dars

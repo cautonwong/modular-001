@@ -2264,7 +2264,12 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
             return GET_e_Monitor(instance, id, buf, ctx);
             break;
         case 0xf://其他
-            return GET_f_Other(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
+                return GET_f_Other(instance, id, buf, &rsp);
+            }
             break;
         default:
             return -DAR_OBJECT_NOT_EXIST;
@@ -2354,7 +2359,14 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
                 return r;
             }
         case 0xf://其他
-            return ACTION_F_Other(instance, id, buf, buf_size, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                int r;
+                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
+                r = ACTION_F_Other(instance, id, &rsp);
+                return r;
+            }
         default:
             return -DAR_RW_REJECT;
             break;
