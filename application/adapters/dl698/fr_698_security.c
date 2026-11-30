@@ -187,7 +187,9 @@ static uint16_t __security_mode_word_get(void * instance, void * pipeline, uint3
 
     oi = get_OAD_OI(oad);
 
-    if (__explicit_security_mode(instance, pipeline, oi, &mode, tmp_buf))
+    /* -1 means the explicit table did not supply a mode. Treating it as
+     * success returns mode 0xffff, which the caller reads as unrestricted. */
+    if (__explicit_security_mode(instance, pipeline, oi, &mode, tmp_buf) > 0)
     {
         return mode;
     }

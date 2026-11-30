@@ -309,6 +309,10 @@ target_sources(test_fr_698_get_len PRIVATE
 target_sources(test_dl698_object_port PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
 )
+target_sources(test_dl698_security_mode PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/fr_698_security.c
+    ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
+)
 target_sources(test_fr_698_set_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_set.c
 )

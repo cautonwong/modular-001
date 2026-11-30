@@ -83,8 +83,8 @@ def security_mode_lookup(ctx):
     enabled = ctx.run(
         cycles=12,
         scenario=(
-            f"at 1 uart 0 {_set(1, 0xF1010200, SEC_ON)}\n"
-            f"at 2 uart 0 {_set(2, 0xF1010300, table)}\n"
+            f"at 1 uart 0 {_set(1, 0xF1010300, table)}\n"
+            f"at 2 uart 0 {_set(2, 0xF1010200, SEC_ON)}\n"
             f"at 3 uart 0 {_645(0x14, FACTORY_LEAVE_DATA)}\n"
             f"at 5 uart 0 {_get(3, 0x30110400)}\n"
             f"at 6 uart 0 {_get(4, 0x202C0200)}\n"
@@ -165,8 +165,8 @@ def security_mode_transition(ctx):
     run = ctx.run(
         cycles=10,
         scenario=(
-            f"at 1 uart 0 {_set(1, 0xF1010200, SEC_ON)}\n"
-            f"at 2 uart 0 {_set(2, 0xF1010300, table)}\n"
+            f"at 1 uart 0 {_set(1, 0xF1010300, table)}\n"
+            f"at 2 uart 0 {_set(2, 0xF1010200, SEC_ON)}\n"
             f"at 3 uart 0 {_645(0x14, FACTORY_LEAVE_DATA)}\n"
             f"at 5 uart 0 {_get(3, 0x80000400)}\n"
             f"at 6 uart 0 {_action(4, 0x2015, 0x7F, bytes.fromhex('042000000001'))}\n"
