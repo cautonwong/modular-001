@@ -137,3 +137,11 @@ A 不写产品代码，ROM/RAM 增量为 0。
   关中断临界区或重构为 ISR 只递减、任务消费；另立单元并需要 IRQ lane/HIL
   证据，不在 A。
 - irq_fifo 仍归 B。
+
+## BUG-06 隔离状态
+
+BUG-06 的代码级隔离按 Batch A 的结论落地，本单元不写产品代码：wpulse 四个
+字段保持 ISR-only 状态机，不加 volatile；Isr_Function 保持“先注册后使能，
+之后只读”的顺序约束；irq_fifo 归 Batch B；tick_timer_list 是唯一真正共享
+的状态，需要关中断临界区或 ISR 只递减、任务消费的重构，另立单元。所有结论
+的真并发证据都依赖 IRQ lane 或 HIL，当前环境不具备，作为残余风险保留。
