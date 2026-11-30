@@ -8,7 +8,7 @@
 1. 需要能力的组件是消费者。消费者定义端口。
 2. 端口头文件放在消费者组件里。application 的端口放 `application/ports/`，协议、服务和驱动的端口放各自组件的 `include/`。
 3. 组合根实现端口。组合根是唯一同时看见消费者和实现的地方。
-4. 端口方法表达语义动作，不表达设备类型、寄存器或线协议。方法数保持 1 到 8 个，按能力或对象类分组。
+4. 端口方法表达语义动作，不表达设备类型、寄存器或线协议。协议端口不表达 UART、PLC、IR 或任何收发字节的传输动作。传输由 target 负责。方法数保持 1 到 8 个，按能力或对象类分组。
 5. 组合根的实现用显式 `switch` 或 `if`。每个 case 直接调用 domain 或 infra。运行时没有按 key 查找的数据表。
 6. 端口在构造时注入一次。`void *ctx` 不透明。没有绑定函数，没有文件级可变指针。
 7. 消费者只 include 自己的端口头和 foundation。消费者不 include domain、infra、target 或 application。
@@ -26,7 +26,7 @@
 | `infra/drivers/metering/rn8209` | `infra/drivers/metering/rn8209/rn8209.h` 的 bus 端口 | `targets/<t>/board/board_rn8209.c` |
 | domain 聚合 | `domain/<context>/<aggregate>_port.h` | `targets/<t>/app/` 或 `infra/` 的具体实现 |
 
-`targets/<t>` 是组合根。它把端口结构填好，传给消费者的构造函数。一个端口实例可以服务多个通道，通道号放在请求里。
+`targets/<t>` 是组合根。它把端口结构填好，传给消费者的构造函数。一个协议引擎实例对应一个 link。target 负责 UART、PLC、IR 的收发，把字节喂给引擎，取回应答后发送。协议不定义传输端口。
 
 表中标“新增”的端口头由本文要求，当前还没有。端口跟着消费者走，组件目录是否调整不在本文范围。
 
@@ -97,6 +97,7 @@ static int board_read(void *ctx, const nd_example_req_t *req,
 3. 组合根把 `const` 端口指针传给消费者的构造函数。
 4. 消费者保存端口指针，收到输入后调用 `port->method(port->ctx, ...)`。
 5. 组合根把请求翻译成 domain 或 infra 调用，填应答。
+6. 协议引擎的输入是 target 喂进来的字节或帧，输出是 target 提供的应答缓冲。引擎不调用 UART、PLC 或 IR 的收发函数。
 
 端口先于第一次使用注入。没有绑定函数，没有全局 `bound`。
 
@@ -128,13 +129,13 @@ static int board_read(void *ctx, const nd_example_req_t *req,
 
 ### 10.1 协议
 
-698 端口按对象类收敛到 8 个方法。`energy`、`demand`、`event`、`freeze`、`parameter`、`control`、`monitor`、`other`。组合根在每个类方法里显式 switch OID，直接调用 domain 或 infra。`resource_map_698` 的数据分派退役。
+698 端口按对象类收敛到 8 个方法。`energy`、`demand`、`event`、`freeze`、`parameter`、`control`、`monitor`、`other`。组合根在每个类方法里显式 switch OID，直接调用 domain 或 infra。`resource_map_698` 的数据分派退役。协议不定义 UART 端口。target 的 UART、PLC、IR 代码负责收发，协议只处理内存中的帧和应答缓冲。
 
 645 端口按命令类收敛到 6 个方法。`read_di`、`write_di`、`control`、`freeze`、`clear`、`upgrade`。`CommTab` 退役，组合根用显式 switch 处理 DI。
 
 ### 10.2 服务
 
-`components/services/mbus` 需要发送、接收和通道状态。它在自己的公开头里新增 `nd_mbus_port_t`。组合根把端口绑到具体 UART 或 PLC 通道。服务不 include target 或 infra。
+`components/services/mbus` 需要发送、接收和通道状态。它在自己的公开头里新增 `nd_mbus_port_t`。组合根把端口绑到具体 UART 或 PLC 通道。服务不 include target 或 infra。服务可以定义通道端口。协议不行。两者的边界不同，不要照搬。
 
 ### 10.3 驱动
 
@@ -158,3 +159,4 @@ domain 聚合需要存储、分配器和时钟。聚合在自己的头文件里�
 3. 端口版本。加方法会破坏 ABI。当前静态链接可以接受；以后动态加载需要版本字段。
 4. 安全、发送和时间能力是否也走端口。建议各自定义小端口，仍由消费者定义，组合根实现。
 5. `check:dispatch-tables` 和端口覆盖测试的扫描规则。需要先定误报边界。
+6. 协议引擎的应答缓冲由 target 提供还是引擎内嵌。建议 target 提供，按最大帧和通道配额。
