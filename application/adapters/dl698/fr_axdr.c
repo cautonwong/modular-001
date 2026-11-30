@@ -22,6 +22,52 @@ uint16_t fr_698_rx_remaining(const struct context_698_t *ctx)
     return (uint16_t)(ctx->apdu_rx_len - ctx->apdu_rx_offset);
 }
 
+/* axdr_get_len reads a component tag before the payload. Parse a stack copy
+ * so the received APDU stays read-only. */
+static uint16_t record_component_len(const uint8_t *data, uint16_t remaining,
+                                     uint8_t tag)
+{
+    uint8_t buf[64];
+    uint16_t take = remaining < (uint16_t)(sizeof(buf) - 1)
+                    ? remaining : (uint16_t)(sizeof(buf) - 1);
+
+    buf[0] = tag;
+    memcpy(buf + 1, data, take);
+    return axdr_get_len(buf, (uint16_t)(take + 1));
+}
+
+uint16_t axdr_record_len_get(uint8_t *data, uint16_t remaining,
+                             uint16_t *rsdLen, uint16_t *rcsdLen)
+{
+    uint8_t *p = data;
+    uint16_t len;
+
+    len = record_component_len(p, remaining, TYPE_RSD);
+    if (len == 0 || len > remaining)
+    {
+        return 0;
+    }
+    p += len;
+    remaining = (uint16_t)(remaining - len);
+    if (rsdLen != NULL)
+    {
+        *rsdLen = len;
+    }
+
+    len = record_component_len(p, remaining, TYPE_RCSD);
+    if (len == 0)
+    {
+        return 0;
+    }
+    p += len;
+
+    if (rcsdLen != NULL)
+    {
+        *rcsdLen = len;
+    }
+    return (uint16_t)(p - data);
+}
+
 uint16_t get_octet_string(struct context_698_t* ctx, uint16_t *offset, uint16_t *len_len)
 {
     uint8_t *apdu_rx = ctx->apdu_d_rx;

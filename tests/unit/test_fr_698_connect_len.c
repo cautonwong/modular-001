@@ -6,6 +6,7 @@
 #include "application/adapters/dl698/fr_698_context.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_internal.h"
+#include "application/adapters/dl698/parameter_port.h"
 #include "application/ports/record_storage.h"
 #include "support/fake_meter_base.h"
 
@@ -25,6 +26,20 @@ static int mem_compare_result;
 void *nd_fr698_pipeline_ctx(const void *pipeline)
 {
     return ((const struct fake_pipeline_t *)pipeline)->ctx;
+}
+
+uint16_t fr_698_rx_remaining(const struct context_698_t *ctx)
+{
+    if (ctx->apdu_rx_offset >= ctx->apdu_rx_len) {
+        return 0;
+    }
+    return (uint16_t)(ctx->apdu_rx_len - ctx->apdu_rx_offset);
+}
+
+const nd_dl698_parameter_port_t *nd_fr698_parameter_port(void *unused)
+{
+    (void)unused;
+    return NULL;
 }
 
 const nd_record_storage_port_t *nd_fr698_record_storage(void *unused)
