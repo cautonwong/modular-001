@@ -313,6 +313,12 @@ target_sources(test_dl698_security_mode PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_security.c
     ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
 )
+target_sources(test_time_link PRIVATE
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
+)
+target_include_directories(test_time_link PRIVATE
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+)
 target_sources(test_fr_698_set_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_set.c
 )
