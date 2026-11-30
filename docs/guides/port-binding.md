@@ -2,6 +2,8 @@
 
 端口表达业务需要的一个动作。它不是设备驱动模型。仓库里没有 device ops、驱动注册表或运行期设备工厂，也不为"一个版本服务多个产品"设计抽象。一个 board 服务一个产品，产品在构建期选定，组合根直接调用具体实现。
 
+通用规则见 `docs/design/consumer-port.md`。本文以 application 端口为例。协议、服务和驱动的端口放在各自组件的公开头里，不限于 `application/ports/`。
+
 ## 1. 什么时候需要端口
 
 domain、application 或 components 需要一项平台能力，但不能 include 具体实现时。
