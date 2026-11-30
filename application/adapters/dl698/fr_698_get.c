@@ -60,6 +60,41 @@ int get_GET_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 }
 
 
+/* OIA1 0x0 reads go through the product port. Every other class keeps the
+ * legacy resource map until its own call site lands. */
+static int fr_get_object(void * instance, struct context_698_t *ctx,
+                         uint32_t oad, struct fifo_t *cache)
+{
+    const nd_dl698_object_port_t *port = ctx->object_port;
+    nd_dl698_object_req_t req;
+    nd_dl698_object_rsp_t rsp;
+    int r;
+
+    if ((get_OAD_OIA1(oad) != 0x0) || (port == NULL) || (port->energy == NULL)) {
+        return fr_698_get(instance, oad, nd_fr698_apdu_cache(instance), 0,
+                          (void *)ctx);
+    }
+
+    req.oad = oad;
+    req.oid = get_OAD_OI(oad);
+    req.data = NULL;
+    req.data_len = 0;
+    req.access = ND_DL698_ACCESS_GET;
+    req.selector = 0;
+    req.channel = ctx->channel;
+
+    rsp.data = nd_fr698_apdu_cache(instance);
+    rsp.capacity = apdu_cache_getFree(cache);
+    rsp.length = 0;
+    rsp.dar = DAR_SUCCESS;
+
+    r = port->energy(port->ctx, &req, &rsp);
+    if (r < 0) {
+        return (rsp.dar > 0) ? -(int)rsp.dar : -DAR_OTHERS_ERROR;
+    }
+    return (int)rsp.length;
+}
+
 static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -67,7 +102,6 @@ static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* m
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
     uint32_t oad = mesg->id;
-    uint16_t len= 0;
     uint16_t offset = 0;
     int r = 0;
 
@@ -99,7 +133,7 @@ static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* m
         }
 
         if(2 != ctx->timeTag_valid){
-            r = fr_698_get(instance, oad, nd_fr698_apdu_cache(instance), len, (void*)ctx); // p + cache->wr   改为协议临时缓存
+            r = fr_get_object(instance, ctx, oad, cache);
         }else{
             r = -DAR_TIME_TAG_INVALID;
         }

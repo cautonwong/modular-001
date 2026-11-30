@@ -306,6 +306,9 @@ target_sources(test_fr_698_gatekeeper PRIVATE
 target_sources(test_fr_698_get_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
 )
+target_sources(test_dl698_object_port PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
+)
 target_sources(test_fr_698_set_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_set.c
 )
