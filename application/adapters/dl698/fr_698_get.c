@@ -60,17 +60,34 @@ int get_GET_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 }
 
 
-/* OIA1 0x0 reads go through the product port. Every other class keeps the
- * legacy resource map until its own call site lands. */
+static nd_dl698_object_fn fr_get_port_method(const nd_dl698_object_port_t *port,
+                                             uint8_t oia1)
+{
+    switch (oia1) {
+    case 0x0:
+        return port->energy;
+    case 0x1:
+        return port->demand;
+    default:
+        return NULL;
+    }
+}
+
+/* Classes served by the product port go through it. Every other class keeps
+ * the legacy resource map until its own call site lands. */
 static int fr_get_object(void * instance, struct context_698_t *ctx,
                          uint32_t oad, struct fifo_t *cache)
 {
     const nd_dl698_object_port_t *port = ctx->object_port;
+    nd_dl698_object_fn method = NULL;
     nd_dl698_object_req_t req;
     nd_dl698_object_rsp_t rsp;
     int r;
 
-    if ((get_OAD_OIA1(oad) != 0x0) || (port == NULL) || (port->energy == NULL)) {
+    if (port != NULL) {
+        method = fr_get_port_method(port, get_OAD_OIA1(oad));
+    }
+    if (method == NULL) {
         return fr_698_get(instance, oad, nd_fr698_apdu_cache(instance), 0,
                           (void *)ctx);
     }
@@ -82,13 +99,19 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
     req.access = ND_DL698_ACCESS_GET;
     req.selector = 0;
     req.channel = ctx->channel;
+    req.sa = ctx->SA;
+    req.ca = ctx->CA;
+    req.security_choice = ctx->security_choice;
+    req.verification_choice = ctx->verification_choice;
+    req.time_tag_valid = ctx->timeTag_valid;
+    memcpy(req.time_tag, ctx->timeTag, sizeof(req.time_tag));
 
     rsp.data = nd_fr698_apdu_cache(instance);
     rsp.capacity = apdu_cache_getFree(cache);
     rsp.length = 0;
     rsp.dar = DAR_SUCCESS;
 
-    r = port->energy(port->ctx, &req, &rsp);
+    r = method(port->ctx, &req, &rsp);
     if (r < 0) {
         return (rsp.dar > 0) ? -(int)rsp.dar : -DAR_OTHERS_ERROR;
     }

@@ -22,6 +22,12 @@ typedef struct nd_dl698_object_req {
     uint8_t access;     /* nd_dl698_access_t */
     uint8_t selector;   /* RSD selector; 0 for GET normal and SET/ACTION */
     uint8_t channel;    /* link the request arrived on */
+    uint8_t sa;         /* caller SA byte; SA_TYPE() reads its class */
+    uint8_t ca;         /* caller CA byte; CA_TYPE_TER() reads it */
+    uint8_t security_choice;
+    uint8_t verification_choice;
+    uint8_t time_tag_valid;
+    uint8_t time_tag[11];
 } nd_dl698_object_req_t;
 
 typedef struct nd_dl698_object_rsp {
@@ -31,24 +37,19 @@ typedef struct nd_dl698_object_rsp {
     int16_t dar;        /* positive DAR when the method fails */
 } nd_dl698_object_rsp_t;
 
+typedef int (*nd_dl698_object_fn)(void *ctx, const nd_dl698_object_req_t *req,
+                                  nd_dl698_object_rsp_t *rsp);
+
 typedef struct nd_dl698_object_port {
     void *ctx;
-    int (*energy)(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp);
-    int (*demand)(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp);
-    int (*event)(void *ctx, const nd_dl698_object_req_t *req,
-                 nd_dl698_object_rsp_t *rsp);
-    int (*freeze)(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp);
-    int (*parameter)(void *ctx, const nd_dl698_object_req_t *req,
-                     nd_dl698_object_rsp_t *rsp);
-    int (*control)(void *ctx, const nd_dl698_object_req_t *req,
-                   nd_dl698_object_rsp_t *rsp);
-    int (*monitor)(void *ctx, const nd_dl698_object_req_t *req,
-                   nd_dl698_object_rsp_t *rsp);
-    int (*other)(void *ctx, const nd_dl698_object_req_t *req,
-                 nd_dl698_object_rsp_t *rsp);
+    nd_dl698_object_fn energy;
+    nd_dl698_object_fn demand;
+    nd_dl698_object_fn event;
+    nd_dl698_object_fn freeze;
+    nd_dl698_object_fn parameter;
+    nd_dl698_object_fn control;
+    nd_dl698_object_fn monitor;
+    nd_dl698_object_fn other;
 } nd_dl698_object_port_t;
 
 #endif /* ND_APPLICATION_ADAPTERS_DL698_OBJECT_PORT_H */

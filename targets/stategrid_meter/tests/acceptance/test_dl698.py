@@ -234,3 +234,33 @@ def connect_rejects_mechanism_five(ctx):
 )
 def connect_rejects_wildcard_address(ctx):
     _connect_reject(ctx, 1, b"\x06" + b"000000", sa_type=1)
+
+
+@case(
+    "ACC-698-017",
+    "a 698 GET of the demand scaler unit returns the declared type and unit, "
+    "and a demand structure read without demand data returns DAR 6",
+    ("698", "object-model"),
+)
+def get_demand_object(ctx):
+    requests = [
+        protocol.build_frame(
+            protocol.get_request(1, 0x11000200), sa=BLANK_SA, ca=0x10, ctrl=0x43
+        ),
+        protocol.build_frame(
+            protocol.get_request(2, 0x11000300), sa=BLANK_SA, ca=0x10, ctrl=0x43
+        ),
+    ]
+    run = ctx.run(
+        cycles=4,
+        scenario="".join(
+            f"at {index + 1} uart 0 {request.hex()}\n"
+            for index, request in enumerate(requests)
+        ),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_698_frames(run.uart_tx)
+    assert len(frames) == 2, f"expected two responses: {run.uart_tx.hex()}"
+    expected = ("8501011100020000060000", "850102110003000159ff1b0000")
+    for frame, apdu_hex in zip(frames, expected):
+        assert protocol.parse_frame(frame).apdu.hex() == apdu_hex
