@@ -69,6 +69,18 @@ static int board_read(void *ctx, const nd_example_req_t *req,
 
 每个 case 显式调用 domain 或 infra。错误在组合根翻译成协议要的返回码。组合根只做翻译和分派，不放业务规则。
 
+## 4.1 内部模块不共用协议端口
+
+display、freeze、event 这类内部模块不 include 协议端口，也不复用组合根的协议端口适配。
+
+- 每个内部消费者定义自己的语义端口。display 的显示项端口、freeze 的冻结查询端口、event 的事件查询端口各自独立。
+- 组合根实现这些端口。它可以把同一个 domain 或 infra 调用接到多个端口上。
+- OAD 是 698 的线键，只在协议端口边界出现。内部模块用 domain key 或值对象。
+- 同一个数据被协议和内部模块同时需要时，共享 domain 或 infra 调用，不共享协议端口。
+- 禁止通用 `read_oad` 或 `nd_get` 查找。内部模块不做 OAD 分派。
+
+例子。display 需要总电能时调用 domain 的电能读操作，698 的 energy 端口也调用同一个读操作。freeze 需要日冻结时调用冻结查询端口，698 的 freeze 端口也调用同一个查询。event 同理。
+
 ## 5. 无表规则
 
 禁止。
