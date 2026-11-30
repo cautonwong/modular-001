@@ -350,10 +350,10 @@ int apply_context_element_get(void *instance, uint8_t index, uint8_t* buf, struc
 
 }
 
-int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
-{    
+int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
+{
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-    struct context_698_t* p_ctx = (struct context_698_t*)ctx;
+    const nd_dl698_object_req_t* req = rsp->req;
     uint32_t addr = 0,s_index=0;
     uint16_t oad;
     uint8_t index,attribute,i,j,temp[42]={0},num=0,num_hourtab = 0, cilent_index = 0;
@@ -362,12 +362,12 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
     struct connect_request_t connect = {0};
     int ret;
     uint8_t channel = 0;
-    
-    /* Internal before-set snapshots call this with ctx == NULL; the channel
-     * and client index then fall back to 0. */
-    if((p_ctx)&&(p_ctx->channel < FR_698_CHL_NUM))
+
+    /* Internal before-set snapshots call this with a zeroed request; the
+     * channel and client index then fall back to 0. */
+    if((req)&&(req->channel < FR_698_CHL_NUM))
     {
-        channel = p_ctx->channel;
+        channel = req->channel;
     }
 
 
@@ -378,16 +378,16 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 
     oad = (unsigned short)((id & 0xFFFF0000) >> 16);
     index = (unsigned char)(id & 0x000000FF);
-    attribute = (unsigned char)((id & 0x0000FF00) >> 8); 
+    attribute = (unsigned char)((id & 0x0000FF00) >> 8);
 
-    
+
     len = general_get_4_para(instance, id, buf);
     if( len != -1)
     {
         return len;
     }
 
-    if ((p_ctx != NULL) && CA_TYPE_TER(p_ctx->CA)) 
+    if ((req != NULL) && CA_TYPE_TER(req->ca))
     {
         cilent_index = 1;
     }

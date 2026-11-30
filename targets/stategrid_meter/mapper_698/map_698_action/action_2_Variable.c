@@ -7,18 +7,18 @@
 #endif // !WIN32
 
 
-int ACTION_2_Variable(void *instance, uint32_t id, uint8_t* buf, void *ctx)
-{    
-    struct context_698_t* p_ctx = (struct context_698_t*)ctx;
+int ACTION_2_Variable(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
+{
+    const nd_dl698_object_req_t* req = rsp->req;
     uint8_t  method;
     uint16_t oad;
     uint8_t *p = buf;
     uint32_t Temp32A;
     uint8_t channel = 0;
-    
-    if((p_ctx)&&(p_ctx->channel < FR_698_CHL_NUM))
+
+    if((req)&&(req->channel < FR_698_CHL_NUM))
     {
-        channel = p_ctx->channel;
+        channel = req->channel;
     }
     
     oad = (unsigned short)((id & 0xFFFF0000) >> 16);

@@ -40,6 +40,18 @@ static int object_finish(nd_dl698_object_rsp_t *rsp, int r)
     return 0;
 }
 
+/* SET and ACTION handlers report success with a non-negative value and write
+ * no encoded bytes unless they set rsp->length themselves. */
+static int object_finish_set(nd_dl698_object_rsp_t *rsp, int r)
+{
+    if (r < 0) {
+        rsp->length = 0;
+        rsp->dar = (int16_t)-r;
+        return -1;
+    }
+    return 0;
+}
+
 static int energy(void *ctx, const nd_dl698_object_req_t *req,
                   nd_dl698_object_rsp_t *rsp)
 {
@@ -92,6 +104,64 @@ static int demand(void *ctx, const nd_dl698_object_req_t *req,
     return object_finish(rsp, r);
 }
 
+static int parameter(void *ctx, const nd_dl698_object_req_t *req,
+                     nd_dl698_object_rsp_t *rsp)
+{
+    stategrid_context_t *instance = ctx;
+    int r;
+
+    if (object_begin(ctx, req, rsp) != 0) {
+        return -1;
+    }
+
+    switch (req->access) {
+    case ND_DL698_ACCESS_GET:
+        switch (req->oid >> 12) {
+        case 0x2:
+            r = GET_2_Variable(instance, req->oad, rsp->data, 0, rsp);
+            break;
+        case 0x4:
+            r = GET_4_Parameter(instance, req->oad, rsp->data, rsp);
+            break;
+        default:
+            rsp->dar = DAR_OBJECT_NOT_EXIST;
+            return -1;
+        }
+        return object_finish(rsp, r);
+
+    case ND_DL698_ACCESS_SET:
+        switch (req->oid >> 12) {
+        case 0x2:
+            r = SET_2_Variable(instance, req->oad, (uint8_t *)req->data, rsp);
+            break;
+        case 0x4:
+            r = SET_4_Parameter(instance, req->oad, (uint8_t *)req->data,
+                                req->data_len, rsp);
+            break;
+        default:
+            rsp->dar = DAR_RW_REJECT;
+            return -1;
+        }
+        return object_finish_set(rsp, r);
+
+    default:
+        switch (req->oid >> 12) {
+        case 0x2:
+            r = ACTION_2_Variable(instance, req->oad, (uint8_t *)req->data,
+                                  rsp);
+            break;
+        case 0x4:
+            r = ACTION_4_Parameter(instance, req->oad, (uint8_t *)req->data,
+                                   rsp);
+            break;
+        default:
+            rsp->dar = DAR_RW_REJECT;
+            return -1;
+        }
+        return object_finish_set(rsp, r);
+    }
+}
+
 /* The remaining classes keep refusing until their call sites land. */
 static int reject(void *ctx, const nd_dl698_object_req_t *req,
                   nd_dl698_object_rsp_t *rsp)
@@ -110,7 +180,7 @@ void dl698_object_port_attach(stategrid_context_t *instance)
     instance->dl698_object.demand = demand;
     instance->dl698_object.event = reject;
     instance->dl698_object.freeze = reject;
-    instance->dl698_object.parameter = reject;
+    instance->dl698_object.parameter = parameter;
     instance->dl698_object.control = reject;
     instance->dl698_object.monitor = reject;
     instance->dl698_object.other = reject;

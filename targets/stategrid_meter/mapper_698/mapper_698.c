@@ -2174,6 +2174,34 @@ int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t o
 }
 
 
+/* The migrated handler contract takes the port request. Build one from the
+ * legacy caller's context. A NULL context means the caller passed none, as
+ * the 645 mapper does; ca 0xFF keeps CA_TYPE_TER() false, which is what the
+ * old NULL guard produced. */
+static void object_request_view(nd_dl698_object_req_t *req, uint32_t id,
+                                uint8_t access, const uint8_t *data,
+                                uint16_t data_len,
+                                const struct context_698_t *pctx)
+{
+    memset(req, 0, sizeof(*req));
+    req->oad = id;
+    req->oid = get_OAD_OI(id);
+    req->access = access;
+    req->data = data;
+    req->data_len = data_len;
+    req->ca = 0xFF;
+    req->no_context = (pctx == NULL);
+    if (pctx != NULL) {
+        req->channel = pctx->channel;
+        req->sa = pctx->SA;
+        req->ca = pctx->CA;
+        req->security_choice = pctx->security_choice;
+        req->verification_choice = pctx->verification_choice;
+        req->time_tag_valid = pctx->timeTag_valid;
+        memcpy(req->time_tag, pctx->timeTag, sizeof(req->time_tag));
+    }
+}
+
 int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx, uint16_t mode)
 {
     uint8_t OIA1 = get_OAD_OIA1(id);
@@ -2200,14 +2228,21 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
             return GET_1_Demand(instance, id, buf, ctx);
             break;
         case 0x2://变量
-            return GET_2_Variable(instance, id, buf, h_mode, ctx);
-            break;
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
+                return GET_2_Variable(instance, id, buf, h_mode, &rsp);
+            }
         case 0x3://事件
             return GET_3_Event(instance, id, buf, ctx);
-            break;
         case 0x4://参变量
-            return GET_4_Parameter(instance, id, buf, ctx);
-            break;
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
+                return GET_4_Parameter(instance, id, buf, &rsp);
+            }
         case 0x5://冻结
             return GET_5_Frozen(instance, id, buf, ctx);
             break;
@@ -2236,11 +2271,21 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
       	switch (OIA1)
         {
         case 0x2:// 变量
-            return SET_2_Variable(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_SET, buf, buf_size, pctx);
+                return SET_2_Variable(instance, id, buf, &rsp);
+            }
         case 0x3:// 事件
             return SET_3_Event(instance, id, buf, ctx);
         case 0x4://参变量
-            return SET_4_Parameter(instance, id, buf, buf_size, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                object_request_view(&view, id, ND_DL698_ACCESS_SET, buf, buf_size, pctx);
+                return SET_4_Parameter(instance, id, buf, buf_size, &rsp);
+            }
         case 0x5:// 事件
             return SET_5_Frozen(instance, id, buf, ctx);
         case 0x8:// 控制类
@@ -2258,11 +2303,28 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
         switch (OIA1)
         {
         case 0x2://变量
-            return ACTION_2_Variable(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                int r;
+                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
+                r = ACTION_2_Variable(instance, id, buf, &rsp);
+                return r;
+            }
         case 0x3://事件
             return ACTION_3_Event(instance, id, buf, ctx);
         case 0x4://参变量
-            return ACTION_4_Parameter(instance, id, buf, ctx);
+            {
+                nd_dl698_object_req_t view;
+                nd_dl698_object_rsp_t rsp = { .req = &view };
+                int r;
+                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
+                r = ACTION_4_Parameter(instance, id, buf, &rsp);
+                if ((pctx != NULL) && rsp.no_reply) {
+                    pctx->resp_choice = 1;
+                }
+                return r;
+            }
         case 0x5://冻结
             return ACTION_5_Frozen(instance, id, buf, ctx);
         case 0x8://控制类

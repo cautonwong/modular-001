@@ -28,13 +28,16 @@ typedef struct nd_dl698_object_req {
     uint8_t verification_choice;
     uint8_t time_tag_valid;
     uint8_t time_tag[11];
+    uint8_t no_context; /* legacy internal read with no live 698 session */
 } nd_dl698_object_req_t;
 
 typedef struct nd_dl698_object_rsp {
+    const struct nd_dl698_object_req *req; /* request being answered */
     uint8_t *data;      /* caller-owned encode buffer */
     uint16_t capacity;  /* writable bytes in data */
-    uint16_t length;    /* encoded bytes on success */
+    uint16_t length;    /* encoded bytes written on success */
     int16_t dar;        /* positive DAR when the method fails */
+    uint8_t no_reply;   /* the method suppressed the response */
 } nd_dl698_object_rsp_t;
 
 typedef int (*nd_dl698_object_fn)(void *ctx, const nd_dl698_object_req_t *req,

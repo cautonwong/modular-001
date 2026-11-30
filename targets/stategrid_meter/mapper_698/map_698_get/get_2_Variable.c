@@ -32,20 +32,20 @@ const ATBE3 Atbe3_table[] =
     0x2041,     0,      unit_undefined,
 };
 
-int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, void *ctx)
-{    
+int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, nd_dl698_object_rsp_t *rsp)
+{
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
     uint8_t* p = buf;
     uint8_t i,j,maxnum=0;
     uint16_t oad;
     uint8_t index,attribute, temp[10] = {0};
-    struct context_698_t* p_ctx = (struct context_698_t*)ctx;
+    const nd_dl698_object_req_t* req = rsp->req;
     uint32_t tmp_u32 = 0, s_addr;
     uint8_t channel = 0;
-    
-    if((p_ctx)&&(p_ctx->channel < FR_698_CHL_NUM))
+
+    if((req)&&(req->channel < FR_698_CHL_NUM))
     {
-        channel = p_ctx->channel;
+        channel = req->channel;
     }
 
 
@@ -271,7 +271,7 @@ int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, void
     }
 
 
-    if (ctx == NULL)//record部分
+    if (req->no_context)//record部分
     {
         switch (id & 0xFFFF1FFF)
         {

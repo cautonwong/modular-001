@@ -105,11 +105,14 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
     req.verification_choice = ctx->verification_choice;
     req.time_tag_valid = ctx->timeTag_valid;
     memcpy(req.time_tag, ctx->timeTag, sizeof(req.time_tag));
+    req.no_context = 0;
 
+    rsp.req = &req;
     rsp.data = nd_fr698_apdu_cache(instance);
     rsp.capacity = apdu_cache_getFree(cache);
     rsp.length = 0;
     rsp.dar = DAR_SUCCESS;
+    rsp.no_reply = 0;
 
     r = method(port->ctx, &req, &rsp);
     if (r < 0) {

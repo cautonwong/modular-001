@@ -3,21 +3,26 @@
 
 #include <stdint.h>
 
+#include "application/adapters/dl698/nd_dl698_object_port.h"
+
 
 int GET_0_Energy(void *instance, uint32_t id, uint8_t *buf,
                  uint8_t mode, void *ctx);
 int GET_1_Demand(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_2_Variable(void *instance, uint32_t id, uint8_t *buf,
-                   uint8_t mode, void *ctx);
+                   uint8_t mode, nd_dl698_object_rsp_t *rsp);
 int SET_2_Variable(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int GET_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int SET_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int GET_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int GET_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
+                    nd_dl698_object_rsp_t *rsp);
 int SET_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
                     uint16_t buf_size, void *ctx);
-int ACTION_2_Variable(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int ACTION_2_Variable(void *instance, uint32_t id, uint8_t *buf,
+                      nd_dl698_object_rsp_t *rsp);
 int ACTION_3_Event(void *instance, uint32_t id, uint8_t *buf, void *ctx);
-int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf, void *ctx);
+int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
+                       nd_dl698_object_rsp_t *rsp);
 int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t *buf, void *pctx);
 int ACTION_F_Other(void *instance, uint32_t id, uint8_t *buf,

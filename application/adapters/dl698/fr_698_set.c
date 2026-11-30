@@ -64,6 +64,75 @@ int get_SET_and_ACTION_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
     return len;
 }
 
+static nd_dl698_object_fn fr_set_port_method(const nd_dl698_object_port_t *port,
+                                             uint8_t oia1)
+{
+    switch (oia1) {
+    case 0x2:
+    case 0x4:
+        return port->parameter;
+    default:
+        return NULL;
+    }
+}
+
+/* SET and ACTION objects served by the product port go through it. Every
+ * other class keeps the legacy resource map until its own call site lands. */
+static int fr_set_object(void * instance, struct context_698_t *ctx,
+                         uint8_t access, uint32_t oad, struct fifo_t *cache)
+{
+    const nd_dl698_object_port_t *port = ctx->object_port;
+    nd_dl698_object_fn method = NULL;
+    nd_dl698_object_req_t req;
+    nd_dl698_object_rsp_t rsp;
+    int r;
+
+    if (port != NULL) {
+        method = fr_set_port_method(port, get_OAD_OIA1(oad));
+    }
+    if (method == NULL) {
+        if (access == ND_DL698_ACCESS_ACTION) {
+            return fr_698_action(instance, oad,
+                                 ctx->apdu_d_rx + ctx->apdu_rx_offset,
+                                 fr_698_rx_remaining(ctx), (void *)ctx);
+        }
+        return fr_698_set(instance, oad, ctx->apdu_d_rx + ctx->apdu_rx_offset,
+                          fr_698_rx_remaining(ctx), (void *)ctx);
+    }
+
+    req.oad = oad;
+    req.oid = get_OAD_OI(oad);
+    req.data = ctx->apdu_d_rx + ctx->apdu_rx_offset;
+    req.data_len = fr_698_rx_remaining(ctx);
+    req.access = access;
+    req.selector = 0;
+    req.channel = ctx->channel;
+    req.sa = ctx->SA;
+    req.ca = ctx->CA;
+    req.security_choice = ctx->security_choice;
+    req.verification_choice = ctx->verification_choice;
+    req.time_tag_valid = ctx->timeTag_valid;
+    memcpy(req.time_tag, ctx->timeTag, sizeof(req.time_tag));
+    req.no_context = 0;
+
+    rsp.req = &req;
+    rsp.data = cache->buf_ptr + cache->wr;
+    rsp.capacity = apdu_cache_getFree(cache);
+    rsp.length = 0;
+    rsp.dar = DAR_SUCCESS;
+    rsp.no_reply = 0;
+
+    r = method(port->ctx, &req, &rsp);
+    if (r < 0) {
+        return (rsp.dar > 0) ? -(int)rsp.dar : -DAR_OTHERS_ERROR;
+    }
+    if (rsp.no_reply) {
+        ctx->resp_choice = 1;
+    }
+    cache->wr += rsp.length;
+    return 0;
+}
+
 static int __fr_handle_one_object(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
@@ -71,7 +140,6 @@ static int __fr_handle_one_object(void * instance, void * pipeline, nd_dl698_msg
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     uint32_t oad = mesg->id;
-    uint16_t len = fr_698_rx_remaining(ctx);
     uint16_t offset = 0;
     uint8_t req_type = 0;
     int r = 0;
@@ -115,13 +183,11 @@ static int __fr_handle_one_object(void * instance, void * pipeline, nd_dl698_msg
         }  
         
         if(2 != ctx->timeTag_valid){
-            if(ACTION_Request == ctx->service){
-                r = fr_698_action(instance, oad, apdu_rx + ctx->apdu_rx_offset, len, (void*)ctx);
-            }
-            
-            if(SET_Request == ctx->service){
-                r = fr_698_set(instance, oad, apdu_rx + ctx->apdu_rx_offset, len, (void*)ctx);
-            }
+            r = fr_set_object(instance, ctx,
+                              (ACTION_Request == ctx->service)
+                                  ? ND_DL698_ACCESS_ACTION
+                                  : ND_DL698_ACCESS_SET,
+                              oad, cache);
         }else{
             //app_handle_timeTag_invalid(instance, oad);
             r = -DAR_TIME_TAG_INVALID;

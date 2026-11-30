@@ -52,10 +52,10 @@ unsigned long GetTotalSec( unsigned char* Addr )
 	return Sec;
 }
 
-int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t* buf, void *ctx)
+int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
     const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-    struct context_698_t* pctx = (struct context_698_t*)ctx;
+    const nd_dl698_object_req_t* req = rsp->req;
     uint8_t  method,i, tmpbuf[20] = {0};
     uint16_t oad,temp=0;
     uint8_t *p = buf;
@@ -75,9 +75,9 @@ switch (oad)
             if(method == 127)//广播校时
             {
                 uint8_t timer_set[7],timer[7],time_js[7],timeout=0,year;
-                pctx->resp_choice = 1;  //不做回复
+                rsp->no_reply = 1;  //不做回复
 
-                if(SA_TYPE_GENERAL == SA_TYPE(pctx->SA)) {  //通配地址 不执行广播
+                if(SA_TYPE_GENERAL == SA_TYPE(req->sa)) {  //通配地址 不执行广播
                     return -DAR_OTHERS_ERROR;
                 }
 
@@ -87,14 +87,14 @@ switch (oad)
                 }
                 else
                 {
-                    if(pctx->security_choice == 0x01)
+                    if(req->security_choice == 0x01)
                     {
-                        if( pctx->verification_choice != AUTH_SID_MAC) //密文+SID广播校时(程序不支持)
+                        if( req->verification_choice != AUTH_SID_MAC) //密文+SID广播校时(程序不支持)
                         {
                             return -DAR_UNAUTHORIZED;
                         }
                     }
-                    else if(pctx->security_choice == 0x00)  //明文广播校时(带安全)(程序不支持)
+                    else if(req->security_choice == 0x00)  //明文广播校时(带安全)(程序不支持)
                     {
                         return -DAR_UNAUTHORIZED;
                     }
@@ -106,7 +106,7 @@ switch (oad)
                     timer_set[5] = *(p+6);  //sec
                     if(Time_Format_Check(&timer_set[3]) || Date_Format_Check(timer_set))  return -DAR_OTHERS_ERROR;  //时间非法
                     
-                    if((pctx->security_choice != 0x01) && (nd_mb_boardadjtime(instance) == 0xAA))//当日已校时且是明文校时
+                    if((req->security_choice != 0x01) && (nd_mb_boardadjtime(instance) == 0xAA))//当日已校时且是明文校时
                     {
                         return -DAR_OTHERS_ERROR;
                     }
@@ -134,7 +134,7 @@ switch (oad)
                     if( Temp32A >= Temp32B ) Temp32C= Temp32A-Temp32B;
                     else Temp32C = Temp32B-Temp32A;
                     
-                    if(pctx->security_choice != 0x01)	//明文广播校时
+                    if(req->security_choice != 0x01)	//明文广播校时
                     {
 
                         
@@ -262,7 +262,7 @@ switch (oad)
                 case 0x03://数据初始化（电表清零）
                     if(nd_mb_factor_mode(instance) == false)
                     {
-                        if((1 != pctx->timeTag_valid) || (pctx->timeTag[0] == 0))
+                        if((1 != req->time_tag_valid) || (req->time_tag[0] == 0))
                         {
                             return -DAR_TIME_TAG_INVALID;
                         }
@@ -287,7 +287,7 @@ switch (oad)
                     return (p-buf);
                     break;
                 case 0x05://事件初始化
-                    if((1 != pctx->timeTag_valid) || (pctx->timeTag[0] == 0)){
+                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
                         return -DAR_TIME_TAG_INVALID;
                     }
                     event_clear_omd_add(instance, id, 0 );
