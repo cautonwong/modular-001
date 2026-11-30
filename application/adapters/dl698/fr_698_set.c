@@ -73,6 +73,8 @@ static nd_dl698_object_fn fr_set_port_method(const nd_dl698_object_port_t *port,
         return port->parameter;
     case 0x3:
         return port->event;
+    case 0x5:
+        return port->freeze;
     default:
         return NULL;
     }
