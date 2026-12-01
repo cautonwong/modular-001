@@ -33,7 +33,6 @@
 #define FR_645_CHL_PLC 2
 #define FR_645_CHL_RS485_2 3
 #define FR_645_PASSWORD_EN 0x0002
-#define eleof(x) (sizeof(x) / sizeof((x)[0]))
 
 
 
@@ -46,6 +45,8 @@ int fr_decode_645_11(void *, void *, nd_dl645_msg_t*)
 int fr_encode_645_11(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
+
+    (void)instance;
 //    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_in_queue(pipeline);
     //memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
     uint8_t* p= ctx->apdu_cache + sizeof(nd_dl645_msg_t);//���������ʼ

@@ -1,6 +1,7 @@
 #ifndef ND_APPLICATION_PORTS_PIPELINE_VIEW_H
 #define ND_APPLICATION_PORTS_PIPELINE_VIEW_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* The channel fields the protocol adapters read for one dispatch pass. The
