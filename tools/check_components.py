@@ -8,13 +8,21 @@ component includes a layer it may not depend on. Declared
 cannot bypass the include ban. Legacy components are checked for metadata
 only.
 
+The declared dependencies and the resolved component-to-component includes
+form one graph. A DFS reports every dependency cycle with its full path, and
+a per-component BFS fails when any component whose layer is in FORBIDDEN is
+reachable, printing the path that reaches it. tools/component_edges_exceptions.txt
+registers `rule|src|dst|reason` lines for forbidden edges; a line that no
+longer matches a forbidden edge is stale and fails.
+
 A relative include is resolved against the including file's directory before
 its layer is classified, so a parent-relative path cannot dodge the ban.
 System includes and paths outside the repo are skipped.
 
 --self-check builds a throwaway tree and proves the include ban for both a
 repo-relative and a parent-relative include, the dependency-direction ban for
-protocol and services, and a clean component. The self-check runs on every
+protocol and services, a cycle, a transitive upward edge with its path, a
+stale exception, and a clean component. The self-check runs on every
 invocation, so the CI gate always exercises it.
 """
 import argparse
@@ -42,6 +50,8 @@ FORBIDDEN = {
 }
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 SOURCE = re.compile(r"\.(c|h)$")
+EXCEPTIONS = "component_edges_exceptions.txt"
+_EXACT_CACHE = {}
 # One FIFO storage type. A copy reappears as a struct with the same fields.
 FIFO_FIELDS = {"buf_ptr", "rd", "wr", "buf_size"}
 STRUCT_BODY = re.compile(r"struct\s+\w+\s*\{([^{}]*)\}", re.DOTALL)
@@ -128,6 +138,66 @@ def discover(root=ROOT):
     return components
 
 
+def load_edge_exceptions(root, names):
+    """Parse and validate `rule|src|dst|reason` exception lines."""
+    path = os.path.join(root, "tools", EXCEPTIONS)
+    entries = {}
+    errors = []
+    if not os.path.isfile(path):
+        return entries, errors
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for number, raw in enumerate(handle, 1):
+            text = raw.split("#", 1)[0].strip()
+            if not text:
+                continue
+            fields = [field.strip() for field in text.split("|")]
+            if len(fields) != 4 or not all(fields):
+                errors.append(f"tools/{EXCEPTIONS}:{number}: expected "
+                              "rule|src|dst|reason")
+                continue
+            rule, src, dst, _reason = fields
+            if rule != "layer":
+                errors.append(f"tools/{EXCEPTIONS}:{number}: unknown rule "
+                              f"{rule!r}")
+                continue
+            if src not in names or dst not in names:
+                missing = src if src not in names else dst
+                errors.append(f"tools/{EXCEPTIONS}:{number}: unknown component "
+                              f"{missing}")
+                continue
+            if names[dst].get("layer") not in FORBIDDEN.get(
+                    names[src].get("layer"), set()):
+                errors.append(f"tools/{EXCEPTIONS}:{number}: {src} -> {dst} "
+                              "is not a forbidden edge")
+                continue
+            if (src, dst) in entries:
+                errors.append(f"tools/{EXCEPTIONS}:{number}: duplicate "
+                              f"exception {src} -> {dst}")
+                continue
+            entries[(src, dst)] = {"line": number, "raw": text}
+    return entries, errors
+
+
+def _exists_exact(path):
+    """True only when every path component matches the on-disk name.
+
+    A case-insensitive mount (WSL /home) makes isfile() accept a
+    differently-cased include, which would invent a component dependency.
+    """
+    path = os.path.abspath(path)
+    parent = os.path.dirname(path)
+    if parent == path:
+        return os.path.isdir(path)
+    try:
+        listing = _EXACT_CACHE.get(parent)
+        if listing is None:
+            listing = set(os.listdir(parent))
+            _EXACT_CACHE[parent] = listing
+    except OSError:
+        return False
+    return os.path.basename(path) in listing and _exists_exact(parent)
+
+
 def target_layer(include):
     if include.startswith("components/"):
         parts = include.split("/")
@@ -142,28 +212,13 @@ def target_layer(include):
     return None
 
 
-_DIR_ENTRIES = {}
-
-
-def is_exact_file(path):
-    """Case-sensitive file check; 9p resolves names case-insensitively."""
-    if not os.path.isfile(path):
-        return False
-    directory = os.path.dirname(path)
-    entries = _DIR_ENTRIES.get(directory)
-    if entries is None:
-        entries = frozenset(os.listdir(directory))
-        _DIR_ENTRIES[directory] = entries
-    return os.path.basename(path) in entries
-
-
 def include_layer(include, source, component, root=ROOT):
     """Layer of an include, resolving a relative path against the source dir."""
     layer = target_layer(include)
     if layer is not None:
         return layer
     resolved = os.path.normpath(os.path.join(os.path.dirname(source), include))
-    if not is_exact_file(resolved):
+    if not _exists_exact(resolved):
         return None
     rel = os.path.relpath(resolved, root)
     if rel == ".." or rel.startswith(".." + os.sep):
@@ -227,7 +282,7 @@ def resolve_include(source, include, projects, root=ROOT):
     candidates.append(os.path.join(root, include))
     for candidate in candidates:
         candidate = os.path.normpath(candidate)
-        if is_exact_file(candidate):
+        if _exists_exact(candidate):
             return candidate
     return None
 
@@ -251,6 +306,7 @@ def check(root=ROOT):
         return match[1] if match else None
 
     names = {}
+    include_edges = set()
     for component in components:
         rel = os.path.relpath(component["_file"], root)
         for key in ("name", "layer", "paths"):
@@ -324,17 +380,91 @@ def check(root=ROOT):
                                     f"dependency {dependency.get('name')} "
                                     f"for {include}"
                                 )
+                            if (dependency is not None
+                                    and dependency is not component
+                                    and name is not None
+                                    and dependency.get("name") is not None):
+                                include_edges.add((name, dependency["name"]))
 
+    exceptions, exception_errors = load_edge_exceptions(root, names)
+    errors.extend(exception_errors)
+    used_exceptions = set()
+
+    edges = set(include_edges)
     for component in components:
         rel = os.path.relpath(component["_file"], root)
         for dependency in component.get("dependencies", []):
             if dependency not in names:
                 errors.append(f"{rel}: unknown dependency {dependency}")
-            elif names[dependency].get("layer") in FORBIDDEN.get(component.get("layer"), set()):
-                errors.append(
-                    f"{rel}: {component.get('layer')} component may not depend "
-                    f"on {dependency} ({names[dependency].get('layer')})"
-                )
+            else:
+                edges.add((component.get("name"), dependency))
+                if names[dependency].get("layer") in FORBIDDEN.get(component.get("layer"), set()):
+                    key = (component.get("name"), dependency)
+                    if key in exceptions:
+                        used_exceptions.add(key)
+                    else:
+                        errors.append(
+                            f"{rel}: {component.get('layer')} component may not depend "
+                            f"on {dependency} ({names[dependency].get('layer')})"
+                        )
+
+    adjacency = {name: set() for name in names if name is not None}
+    for source, destination in edges:
+        if source in adjacency and destination in adjacency and source != destination:
+            adjacency[source].add(destination)
+
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = {name: WHITE for name in adjacency}
+    stack = []
+
+    def visit(node):
+        color[node] = GRAY
+        stack.append(node)
+        for dependency in sorted(adjacency[node]):
+            if color[dependency] == GRAY:
+                cycle = stack[stack.index(dependency):] + [dependency]
+                errors.append("component cycle: " + " -> ".join(cycle))
+            elif color[dependency] == WHITE:
+                visit(dependency)
+        stack.pop()
+        color[node] = BLACK
+
+    for name in sorted(adjacency):
+        if color[name] == WHITE:
+            visit(name)
+
+    for source in sorted(adjacency):
+        reached = {source: [source]}
+        pending = [source]
+        while pending:
+            current = pending.pop(0)
+            for destination in sorted(adjacency[current]):
+                if destination in reached:
+                    continue
+                path = reached[current] + [destination]
+                reached[destination] = path
+                pending.append(destination)
+                if len(path) <= 2:
+                    continue
+                if names[destination].get("layer") in FORBIDDEN.get(
+                        names[source].get("layer"), set()):
+                    key = (source, destination)
+                    if key in exceptions:
+                        used_exceptions.add(key)
+                    else:
+                        rel = os.path.relpath(names[source]["_file"], root)
+                        errors.append(
+                            f"{rel}: {names[source].get('layer')} component "
+                            f"{source} may not transitively depend on "
+                            f"{destination} ({names[destination].get('layer')}) "
+                            "via " + " -> ".join(path))
+
+    for key, entry in sorted(exceptions.items(),
+                             key=lambda item: item[1]["line"]):
+        if key not in used_exceptions:
+            errors.append(
+                f"tools/{EXCEPTIONS}:{entry['line']}: stale exception "
+                f"{key[0]} -> {key[1]} (edge no longer exists; delete this entry)")
 
     owned_roots = [
         os.path.join(root, path)
@@ -418,12 +548,21 @@ def self_check():
                 ("demo.protocol_relative", "protocol", "[]"),
                 ("demo.protocol_dep", "protocol", "[demo.app]"),
                 ("demo.services_dep", "services", "[demo.protocol]"),
+                ("demo.cycle_a", "protocol", "[demo.cycle_b]"),
+                ("demo.cycle_b", "protocol", "[demo.cycle_a]"),
+                ("demo.trans_app", "application", "[demo.trans_services]"),
+                ("demo.trans_services", "services", "[demo.trans_infra]"),
+                ("demo.trans_infra", "infra", "[]"),
                 ("demo.fifo", "protocol", "[]")):
             short = name.split(".")[1]
             path = f"components/demo/{short}"
             _write(tmp, f"{path}/component.yaml",
                    _manifest(name, layer, path, dependencies))
             _write(tmp, f"{path}/{short}.c", "")
+        _write(tmp, "tools/component_edges_exceptions.txt",
+               "layer|demo.trans_services|demo.trans_infra|"
+               "self-check: except the direct hop\n"
+               "layer|demo.protocol|demo.app|self-check: stale fixture\n")
         _write(tmp, "components/demo/protocol_include/protocol_include.c",
                '#include "application/ports/uart_timeout.h"\n')
         _write(tmp, "components/demo/protocol_relative/protocol_relative.c",
@@ -442,6 +581,11 @@ def self_check():
             "protocol component may not depend on demo.app (application)",
             "services component may not depend on demo.protocol (protocol)",
             "components/demo/fifo/fifo.h: a second FIFO type",
+            "component cycle: demo.cycle_a -> demo.cycle_b -> demo.cycle_a",
+            "application component demo.trans_app may not transitively depend on "
+            "demo.trans_infra (infra) via demo.trans_app -> demo.trans_services -> "
+            "demo.trans_infra",
+            "stale exception demo.protocol -> demo.app",
         )
         for fragment in expected:
             if fragment not in joined:
@@ -450,8 +594,13 @@ def self_check():
         if "demo.clean" in joined:
             print("components self-check failed: clean component was rejected")
             return False
+        if "services component may not depend on demo.trans_infra" in joined:
+            print("components self-check failed: used exception did not suppress "
+                  "the direct edge")
+            return False
     print("components self-check ok: repo-relative and parent-relative include "
-          "bans, dependency direction, clean pass")
+          "bans, dependency direction, cycles, transitive edges with paths, "
+          "stale exceptions, clean pass")
     return True
 
 

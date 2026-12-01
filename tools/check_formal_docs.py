@@ -127,10 +127,7 @@ def main() -> int:
     doc = args.doc or (root / "docs" / "guides" / "verification.md")
 
     errors = errors_for(doc.read_text(encoding="utf-8"), root)
-    if args.self_check:
-        errors.extend(self_check(root))
-    else:
-        errors = [error for error in errors if "self-check" not in error]
+    errors.extend(self_check(root))
 
     if errors:
         for error in errors:

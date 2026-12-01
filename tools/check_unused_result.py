@@ -6,7 +6,9 @@ discard fails the compiler only where -Wall -Werror is on. Target builds and
 deliberate discards escape that check. This scan counts every call of an
 annotated function whose result is not consumed, including `(void)` casts and
 ND_RECORD_STORAGE_DISCARD wrappers, and freezes the current count per file. A new discard, or a higher count in a
-file, fails; delete a discard and run --update to lower the baseline.
+file, fails; delete a discard and run --update to lower the baseline. --update
+lowers counts without a reason; a new file or a higher count needs
+--allow-raise "<reason>", which is written into the baseline header.
 """
 from __future__ import annotations
 
@@ -165,9 +167,25 @@ def load(path: Path = BASELINE) -> dict[str, int]:
     return baseline
 
 
-def render(current: dict[str, int]) -> str:
-    return "\n".join(["# file discarded_calls",
+def render(current: dict[str, int], reason: str | None = None) -> str:
+    header = "# file discarded_calls"
+    if reason:
+        header += f" (--allow-raise: {reason})"
+    return "\n".join([header,
                       *[f"{path} {n}" for path, n in current.items()]]) + "\n"
+
+
+def update(current: dict[str, int], baseline: dict[str, int],
+           reason: str | None) -> tuple[str | None, list[str]]:
+    """Rewrite the baseline; a higher count needs an explicit reason."""
+    rejected = []
+    for path, number in sorted(current.items()):
+        allowed = baseline.get(path, 0)
+        if number > allowed:
+            rejected.append(f"{path}: {allowed} -> {number} discarded results")
+    if rejected and reason is None:
+        return None, rejected
+    return render(current, reason), []
 
 
 def diff(baseline: dict[str, int], current: dict[str, int]) -> list[str]:
@@ -232,6 +250,19 @@ def tree_check() -> bool:
         if not any("sample.c" in message for message in diff(load(baseline), counts(root))):
             print("unused-result self-check failed: new discard not rejected")
             return False
+        text, rejected = update(counts(root), load(baseline), None)
+        if text is not None or not rejected:
+            print("unused-result self-check failed: silent count raise not "
+                  "rejected")
+            return False
+        text, rejected = update(counts(root), load(baseline), "self-check")
+        if rejected or text is None or "--allow-raise: self-check" not in text:
+            print("unused-result self-check failed: reasoned raise not written")
+            return False
+        text, rejected = update({"application/sample.c": 3}, load(baseline), None)
+        if rejected or text is None:
+            print("unused-result self-check failed: lower count rejected")
+            return False
         source.write_text(original.replace(
             "void discard(void) { must_use_fn(1); }\n", ""), encoding="utf-8")
         if not any("run --update" in message for message in diff(load(baseline), counts(root))):
@@ -243,9 +274,12 @@ def tree_check() -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true")
+    parser.add_argument("--allow-raise", metavar="REASON")
     parser.add_argument("--self-check", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
+    if args.allow_raise is not None and not args.update:
+        parser.error("--allow-raise requires --update")
 
     if not tree_check():
         return 1
@@ -253,12 +287,24 @@ def main() -> int:
     current = counts(args.root)
     baseline = args.root / "tools" / "unused_result_baseline.txt"
     if args.update:
-        baseline.write_text(render(current), encoding="utf-8")
+        reason = args.allow_raise.strip() if args.allow_raise is not None else None
+        if reason == "":
+            print("--allow-raise needs a non-empty reason", file=sys.stderr)
+            return 1
+        text, rejected = update(current, load(baseline), reason)
+        if rejected:
+            for item in rejected:
+                print(f"refusing to raise the baseline: {item}",
+                      file=sys.stderr)
+            print("baseline not written; rerun with --update --allow-raise "
+                  "\"<reason>\"", file=sys.stderr)
+            return 1
+        baseline.write_text(text, encoding="utf-8")
         print(f"unused-result baseline updated: {sum(current.values())} discards")
         return 0
 
     errors = diff(load(baseline), current)
-    if args.self_check and not errors:
+    if not errors:
         print("unused-result self-check ok (discard, void cast, used, "
               "macro discard, declaration and continuation classified)")
     for error in errors:

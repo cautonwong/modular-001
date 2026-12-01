@@ -157,7 +157,7 @@ def main() -> int:
     if not tree_check():
         return 1
     found = errors()
-    if args.self_check and not found:
+    if not found:
         print("domain definitions self-check ok (declared-in-domain passes, "
               "target definition fails, port allowlist passes, stale line "
               "fails)")

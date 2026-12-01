@@ -1,0 +1,4 @@
+# <id> <revision> <digest> [same-revision reason]
+# Written by tools/check_evidence_stale.py --write. A revision bump
+# with unchanged inputs is refused; wrong edits show up as evidence
+# stale. Revisions live in the checker's IDS table.

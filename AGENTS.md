@@ -31,9 +31,14 @@
 | 规则 | 执行 |
 | --- | --- |
 | 不新增可变全局 | `check:mutable-globals` 对比 `tools/mutable_globals_frozen.txt`；增长需在 `tools/mutable_globals_exceptions.txt` 写理由、到期日、批准人，过期即失败 |
+| user alloc：全局和静态可写变量只允许在 targets/ 下定义 | `check:user-alloc`：按链接镜像的 SHF_ALLOC+SHF_WRITE 输出段取 OBJECT 符号，用链接 map 的地址区间归属到定义源；gc 丢掉的符号不计，vendor 豁免，baseline 只降 |
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_`、`stategrid_`、`dl698_` 或 `resource_tool_` 前缀的 `*_bind` 符号即失败 |
 | 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 和 `docs/plans` 里的临时或仓库外路径（`/tmp`、`/home`、`/root`、`/var/tmp`） |
-| 依赖方向、端口与组合根 | `check:layers`、`check:components` |
+| 依赖方向、端口与组合根 | `check:layers`、`check:components`；后者对 manifest 依赖和解析后的 include 图做 DFS 环检测与传递 BFS 越层检测，失败时打印完整路径；例外只能登记 FORBIDDEN 边，未被用到即失败 |
+| adapters 行数只降 | `check:adapters-size` 对比 `tools/adapters_size_baseline.txt` 的逐文件与 `total` 上限；新文件超过 200 行必须登记 |
+| 目录形状棘轮 | `check:folder-shape`：同一目录里 `x_` 前缀有 2 个以上兄弟且无 `x/` 子目录即违规；超过 50 个源文件的目录只告警；baseline 只降 |
+| 证据与输入同步 | `check:evidence-stale`：输入 digest 变而 revision 不变、revision 变而 digest 不变都失败；`--write` 同 revision 需 `--reason` |
+| baseline 更新不得静默抬高 | `check:public-structs`、`check:unused-result`、`check:mutable-globals`、`check:adapters-size`、`check:folder-shape`、`check:user-alloc` 的 `--update` 只允许删条目和降低；新增或抬高需 `--allow-raise "<理由>"`，理由写入 baseline 头注释 |
 | 产品选中的组件必须有同一产品闭包 caller | `check:product-callers`：只查固件产品；组件公共函数必须在同一 product 闭包内被 include 可见地调用，跨产品、测试/host 和组件自调用不 credit，基线为空 |
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
 | P0/P1 X 验收行必须有风险记录 | `check:risk-register`：从 `docs/firmware-acceptance-matrix.md` 动态取 P0/P1 X 集合，与 `docs/risk-register.md` 的 id 集合严格相等；`accept` 需批准人，`fix`/`defer` 过期即失败 |

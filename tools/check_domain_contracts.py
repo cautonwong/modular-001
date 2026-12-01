@@ -191,7 +191,7 @@ def main() -> int:
         BASELINE.write_text(render(current), encoding="utf-8")
 
     errors = banned_errors(ROOT) + diff(load(BASELINE), current)
-    if args.self_check and not errors:
+    if not errors:
         print("domain purity self-check ok (sentinel ignored, token and path hits "
               "rejected, stale entry rejected)")
     print(f"domain purity: {summary(current)}")

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Link a product source list into a final GNU ELF using the V85XXP map."""
+"""Link a product source list into a final GNU ELF using the V85XXP map.
+
+--symbols writes the numbered object to repo-relative source map that
+check_user_alloc.py needs to attribute linker-map addresses back to sources.
+"""
 
 from __future__ import annotations
 
@@ -36,6 +40,10 @@ def main() -> int:
                         help="copy the linked ELF here for later checks")
     parser.add_argument("--manifest", metavar="FILE",
                         help="write the linked source list after a successful link")
+    parser.add_argument("--symbols", metavar="FILE",
+                        help="write the object -> source map after a successful link")
+    parser.add_argument("--map", metavar="FILE",
+                        help="copy the linker map here after a successful link")
     parser.add_argument("--product")
     args = parser.parse_args()
 
@@ -107,6 +115,7 @@ def main() -> int:
     build_dir = Path(tempfile.mkdtemp(prefix="blade-firmware-"))
     objects = []
     linked_sources = []
+    object_sources = {}
     for index, source in enumerate(sources):
         if not os.path.isfile(source):
             continue
@@ -120,16 +129,20 @@ def main() -> int:
             return 1
         objects.append(obj)
         linked_sources.append(source)
+        object_sources[str(obj)] = os.path.relpath(source, ROOT)
 
     for extra in ("startup.c", "link_stubs.c"):
-        result = compile_one(GNU_DIR / extra, build_dir / extra.replace(".c", ".o"), flags)
+        extra_source = GNU_DIR / extra
+        extra_object = build_dir / extra.replace(".c", ".o")
+        result = compile_one(extra_source, extra_object, flags)
         if result.returncode != 0:
             print(f"compile failed: {extra}")
             print(result.stderr[:2000])
             if not args.keep:
                 shutil.rmtree(build_dir, ignore_errors=True)
             return 1
-        objects.append(build_dir / extra.replace(".c", ".o"))
+        objects.append(extra_object)
+        object_sources[str(extra_object)] = os.path.relpath(extra_source, ROOT)
 
     elf = build_dir / "firmware.elf"
     link = [
@@ -179,6 +192,21 @@ def main() -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(elf, target)
         print(f"linked ELF: {target}")
+
+    if args.map:
+        target = Path(args.map)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(build_dir / "firmware.map", target)
+        print(f"linker map: {target}")
+
+    if args.symbols:
+        target = Path(args.symbols)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            "".join(f"{obj}\t{source}\n"
+                    for obj, source in sorted(object_sources.items())),
+            encoding="utf-8")
+        print(f"object map: {target}")
 
     if args.manifest:
         Path(args.manifest).write_text(

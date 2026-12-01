@@ -4,9 +4,11 @@
 Rules live in docs/architecture.md. New code uses repo-root-relative includes
 such as "domain/metering/metering.h", so the first path segment is the layer.
 """
+import argparse
 import os
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("domain", "application", "infra", "targets")
@@ -25,6 +27,9 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 # may).
 VENDOR_DIRS = ("infra/soc/", "infra/drivers/", "infra/boards/", "infra/rtos/",
                "infra/third_party/")
+# docs/guides/foundation.md: core is the shared kernel domain may use. Other
+# components paths stay governed by check:components FORBIDDEN.domain.
+CORE_DIR = "components/core/"
 UPPER_LAYERS = ("application", "domain", "components", "targets")
 HARNESS_TARGET = "host"
 
@@ -47,45 +52,87 @@ def source_files(layer):
                 yield os.path.join(dirpath, name)
 
 
+def check_file(path, rel_posix, layer):
+    errors = []
+    owner = rel_posix.split("/", 2)[1] if rel_posix.startswith("targets/") else None
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for number, line in enumerate(handle, 1):
+            match = INCLUDE.match(line)
+            if match:
+                target = match.group(1)
+                first = target.split("/", 1)[0]
+                if first in LAYERS:
+                    if first not in ALLOWED[layer]:
+                        errors.append(
+                            f"{rel_posix}:{number}: {layer} may not include {target}"
+                        )
+                elif layer == "domain":
+                    if (target not in SYSTEM_HEADERS
+                            and not target.startswith(CORE_DIR)):
+                        errors.append(
+                            f"{rel_posix}:{number}: domain may not include {target}"
+                        )
+                if (rel_posix.startswith(VENDOR_DIRS)
+                        and first in UPPER_LAYERS
+                        and not target.startswith(CORE_DIR)):
+                    errors.append(
+                        f"{rel_posix}:{number}: vendor layer may not include {target}"
+                    )
+                if (layer == "targets" and owner != HARNESS_TARGET
+                        and first == "targets"
+                        and target.split("/", 2)[1] != owner):
+                    errors.append(
+                        f"{rel_posix}:{number}: {owner} may not include {target}"
+                    )
+            if layer == "domain" and FORBIDDEN_ALLOC.search(line):
+                errors.append(
+                    f"{rel_posix}:{number}: domain may not allocate directly"
+                )
+    return errors
+
+
+def self_check():
+    cases = (
+        ("components/core/bus/nd_bus.h", True),
+        ("components/services/foo.h", False),
+        ("stdint.h", True),
+        ("application/adapters/foo.h", False),
+    )
+    failures = []
+    with tempfile.TemporaryDirectory() as temporary:
+        path = os.path.join(temporary, "case.c")
+        for target, accepted in cases:
+            if target in SYSTEM_HEADERS:
+                text = f"#include <{target}>\n"
+            else:
+                text = f'#include "{target}"\n'
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            errors = check_file(path, "domain/case.c", "domain")
+            if (not errors) != accepted:
+                failures.append(
+                    f"{target}: expected {'pass' if accepted else 'fail'}, "
+                    f"got {errors or 'pass'}")
+    for failure in failures:
+        print(f"check_layers self-check: {failure}")
+    if failures:
+        return False
+    print("check_layers self-check ok: core and system headers pass; "
+          "services and application fail")
+    return True
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--self-check", action="store_true")
+    parser.parse_args()
+    if not self_check():
+        return 1
     errors = []
     for layer in LAYERS:
         for path in source_files(layer):
-            rel = os.path.relpath(path, ROOT)
-            rel_posix = rel.replace(os.sep, "/")
-            owner = rel_posix.split("/", 2)[1] if rel_posix.startswith("targets/") else None
-            with open(path, encoding="utf-8", errors="replace") as handle:
-                for number, line in enumerate(handle, 1):
-                    match = INCLUDE.match(line)
-                    if match:
-                        target = match.group(1)
-                        first = target.split("/", 1)[0]
-                        if first in LAYERS:
-                            if first not in ALLOWED[layer]:
-                                errors.append(
-                                    f"{rel}:{number}: {layer} may not include {target}"
-                                )
-                        elif layer == "domain":
-                            if target not in SYSTEM_HEADERS:
-                                errors.append(
-                                    f"{rel}:{number}: domain may not include {target}"
-                                )
-                        if (rel_posix.startswith(VENDOR_DIRS)
-                                and first in UPPER_LAYERS
-                                and not target.startswith("components/core/")):
-                            errors.append(
-                                f"{rel}:{number}: vendor layer may not include {target}"
-                            )
-                        if (layer == "targets" and owner != HARNESS_TARGET
-                                and first == "targets"
-                                and target.split("/", 2)[1] != owner):
-                            errors.append(
-                                f"{rel}:{number}: {owner} may not include {target}"
-                            )
-                    if layer == "domain" and FORBIDDEN_ALLOC.search(line):
-                        errors.append(
-                            f"{rel}:{number}: domain may not allocate directly"
-                        )
+            rel_posix = os.path.relpath(path, ROOT).replace(os.sep, "/")
+            errors.extend(check_file(path, rel_posix, layer))
     for error in errors:
         print(error)
     return 1 if errors else 0

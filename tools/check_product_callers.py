@@ -440,7 +440,7 @@ def main():
     if not tree_check():
         return 1
     errors = check()
-    if args.self_check and not errors:
+    if not errors:
         print("product callers self-check ok (same-product caller passes; "
               "cross-product, self-only and test/host callers fail)")
     for error in errors:

@@ -4,7 +4,9 @@
 The baseline records every mutable declaration as one line per path, name and
 line. The line keeps two same-named globals in one file distinct: removing one
 and adding another at a different line fails. Moving a declaration to another
-line also fails until --update rewrites the current set.
+line also fails until --update rewrites the current set. --update accepts line
+drift and removals; a new (path, name) or a higher count for one needs
+--allow-raise "<reason>", which is written into the baseline header.
 
 The scan covers .c and .h files. It counts static declarations, function-local
 statics included, and non-static file-scope declarations that start at column 0
@@ -521,13 +523,36 @@ def load(path: Path = BASELINE) -> dict[str, set[tuple[str, int]]]:
     return parse(path.read_text(encoding="utf-8").splitlines())
 
 
-def render(current: dict[str, set[tuple[str, int]]]) -> str:
-    lines = ["# path name line"]
+def render(current: dict[str, set[tuple[str, int]]],
+           reason: str | None = None) -> str:
+    header = "# path name line"
+    if reason:
+        header += f" (--allow-raise: {reason})"
+    lines = [header]
     for path in sorted(current):
         for name, line in sorted(current[path],
                                  key=lambda item: (item[1], item[0])):
             lines.append(f"{path} {name} {line}")
     return "\n".join(lines) + "\n"
+
+
+def update(current: dict[str, set[tuple[str, int]]],
+           baseline: dict[str, set[tuple[str, int]]],
+           reason: str | None) -> tuple[str | None, list[str]]:
+    """Rewrite the baseline; a higher per-name count needs a reason.
+
+    Line drift for the same path and name is allowed without one.
+    """
+    rejected = []
+    current_counts = counts(current)
+    baseline_counts = counts(baseline)
+    for (path, name), number in sorted(current_counts.items()):
+        allowed = baseline_counts.get((path, name), 0)
+        if number > allowed:
+            rejected.append(f"{path}: {name!r} {allowed} -> {number}")
+    if rejected and reason is None:
+        return None, rejected
+    return render(current, reason), []
 
 
 def summary(current: dict[str, set[tuple[str, int]]]) -> str:
@@ -705,14 +730,33 @@ def self_check() -> bool:
             print("mutable globals self-check failed: --update output does "
                   "not clear")
             return False
+    baseline_entries = {"f.c": {("a", 1)}}
+    text, rejected = update({"f.c": {("a", 1), ("b", 2)}},
+                            baseline_entries, None)
+    if text is not None or len(rejected) != 1 or "'b'" not in rejected[0]:
+        print(f"mutable globals self-check failed: silent raise not rejected "
+              f"({text!r}, {rejected})")
+        return False
+    text, rejected = update({"f.c": {("a", 1), ("b", 2)}},
+                            baseline_entries, "self-check")
+    if rejected or text is None or "--allow-raise: self-check" not in text:
+        print("mutable globals self-check failed: reasoned raise not written")
+        return False
+    text, rejected = update({"f.c": {("a", 7)}}, baseline_entries, None)
+    if rejected or text is None:
+        print("mutable globals self-check failed: line drift rejected")
+        return False
     return tree_check()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true")
+    parser.add_argument("--allow-raise", metavar="REASON")
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args()
+    if args.allow_raise is not None and not args.update:
+        parser.error("--allow-raise requires --update")
 
     if not self_check():
         return 1
@@ -721,7 +765,19 @@ def main() -> int:
 
     current = names()
     if args.update:
-        BASELINE.write_text(render(current), encoding="utf-8")
+        reason = args.allow_raise.strip() if args.allow_raise is not None else None
+        if reason == "":
+            print("--allow-raise needs a non-empty reason", file=sys.stderr)
+            return 1
+        text, rejected = update(current, load(), reason)
+        if rejected:
+            for item in rejected:
+                print(f"refusing to raise the baseline: {item}",
+                      file=sys.stderr)
+            print("baseline not written; rerun with --update --allow-raise "
+                  "\"<reason>\"", file=sys.stderr)
+            return 1
+        BASELINE.write_text(text, encoding="utf-8")
         print(f"mutable globals baseline updated: {summary(current)}")
         return 0
 
