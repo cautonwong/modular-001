@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <time.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "port.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -15,12 +14,12 @@ static nd_mac_suspend_state_t sec_state;
 
 static void now_datetime(void *instance, nd_datetime_t *now)
 {
-    now->second = (uint8_t)nd_fr698_time(instance)->tm_sec;
-    now->minute = (uint8_t)nd_fr698_time(instance)->tm_min;
-    now->hour = (uint8_t)nd_fr698_time(instance)->tm_hour;
-    now->day = (uint8_t)nd_fr698_time(instance)->tm_mday;
-    now->month = (uint8_t)(nd_fr698_time(instance)->tm_mon + 1);
-    now->year = (uint16_t)(nd_fr698_time(instance)->tm_year + 1900);
+    now->second = (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_sec;
+    now->minute = (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_min;
+    now->hour = (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_hour;
+    now->day = (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mday;
+    now->month = (uint8_t)((&((stategrid_context_t *)instance)->time)->tm_mon + 1);
+    now->year = (uint16_t)((&((stategrid_context_t *)instance)->time)->tm_year + 1900);
 }
 
 static void state_from_mbase(struct mbase_control_block_t *mbase_cb,

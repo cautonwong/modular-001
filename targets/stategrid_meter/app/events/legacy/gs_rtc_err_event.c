@@ -3,8 +3,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
+#include "components/core/types/utils.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/ports/resource_access.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
@@ -61,7 +62,7 @@ void tm_to_mcu_rtc_bcd(struct tm t, uint8_t *des)
 //保存时钟电池工作时间
 int save_RtcBat_work_time(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t addr = 0, batTime = 0;
     int ret;
@@ -79,7 +80,7 @@ int save_RtcBat_work_time(void *instance)
 //上电时钟检查
 int rtc_check_poweron(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t year = 0, mark = 0, buffer[8] = {0}, temp[8] = {0}, settimebuf[8] = {0};
     uint32_t t_now = 0, t_pd = 0, addr = 0;
@@ -95,10 +96,10 @@ int rtc_check_poweron(void *instance)
         set_default_rtc(&temp_tm);//优化 可取上一次分钟冻结的时间 待调整
     }
 
-    t_now = rtc_mktime(nd_fr698_time(instance));
+    t_now = rtc_mktime((&((stategrid_context_t *)instance)->time));
     t_pd  = rtc_mktime(&temp_tm);
 
-    if (nd_rtc_poweron_fault((uint8_t)(rtc_tm_valid(nd_fr698_time(instance)) ? 1 : 0),
+    if (nd_rtc_poweron_fault((uint8_t)(rtc_tm_valid((&((stategrid_context_t *)instance)->time)) ? 1 : 0),
                              t_now, t_pd))
     {
         mark = 0x5A;
@@ -111,7 +112,7 @@ int rtc_check_poweron(void *instance)
         record_rollback_after_set_time(instance, 0x5A); // 检查可能有未完成的覆盖
     
         //保存校时前时间 
-        rtc_format_change_from_tm(nd_fr698_time(instance),temp); 
+        rtc_format_change_from_tm((&((stategrid_context_t *)instance)->time),temp); 
         mem_swap_cpy( &buffer[0], &temp[0], 7);
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSetT_Time);
         nd_set_index_port(port, addr, buffer, 7);
@@ -127,7 +128,7 @@ int rtc_check_poweron(void *instance)
         // 上一次停电时间 写 rtc
         tm_to_mcu_rtc_bcd(temp_tm, settimebuf);
         write_mcu_rtc(0, settimebuf, 7);
-        read_mcu_rtc(0x00, nd_fr698_time(instance));
+        read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
         nd_mb_rtc_errs_status(instance) = 1;
 
 
@@ -143,11 +144,11 @@ int rtc_check_poweron(void *instance)
 //写当前时间到停电时间
 void write_powerdown_time(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t addr;
 
-    *nd_mb_powerdown_tm_ptr(instance) = *nd_fr698_time(instance);
+    *nd_mb_powerdown_tm_ptr(instance) = *(&((stategrid_context_t *)instance)->time);
 
     addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mbase_offset_powerdown_tm()) -  nd_mbase_offset_persistent_section_start();
@@ -161,7 +162,7 @@ void updata_powerdown_time(void *instance)
 {
     nd_datetime_t now;
 
-    tm_to_datetime(nd_fr698_time(instance), &now);
+    tm_to_datetime((&((stategrid_context_t *)instance)->time), &now);
     if (nd_rtc_snapshot_due(&now))
     {
         write_powerdown_time(instance);

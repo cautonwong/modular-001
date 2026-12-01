@@ -1,10 +1,10 @@
+#include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -22,7 +22,7 @@
 // 编程列表清零
 int MeterWr_obj_list_clear(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t tempbuf[52];
     uint32_t index = 0;
@@ -40,7 +40,7 @@ int MeterWr_obj_list_clear(void *instance, void *task, void *mesg)
 // 更新编程列表
 int MeterWr_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
     uint8_t payload[100];
@@ -95,7 +95,7 @@ int MeterWr_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, u
 // 编程列表清零
 int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t tempbuf[52];
     uint32_t index = 0;
@@ -113,7 +113,7 @@ int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg)
 // 更新编程列表
 int MeterWr645_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
     uint8_t payload[100];

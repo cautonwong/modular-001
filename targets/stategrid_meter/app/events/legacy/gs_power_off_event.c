@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <time.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -57,7 +56,7 @@ void PowerOff_LowPower_pro(void *instance, void *task, void *mesg)
     uint32_t* accumulate_time = &ctrl_block->PowerOffS_time_low_power_cnt;
     uint16_t RecordId = PowerOffS;
 
-    if (*nd_fr698_ac_power_off_sec_cnt(instance) == 1) {
+    if (*(&((stategrid_context_t *)instance)->ac_power_off_sec_cnt) == 1) {
         nd_event_duration_t debounce = {
             .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
         };

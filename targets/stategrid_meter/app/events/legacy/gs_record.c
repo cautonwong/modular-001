@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <time.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/message.h"
@@ -354,7 +353,7 @@ void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uin
 
 void clr_sequence(void *instance, uint32_t sequence_index)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t sequence = 0, s_index = 0;
     uint16_t SeqId = (uint16_t)sequence_index;
@@ -377,7 +376,7 @@ void clr_sequence(void *instance, uint32_t sequence_index)
 //冻结或事件清零 接口    传入要清除的oad 
 int clr_record(void *instance, uint32_t oad)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index = 0;
     uint8_t i, tmpbuf[10] = {0};
@@ -604,7 +603,7 @@ int freeze_clr(void *instance)
 // 电表清零
 int meter_clr(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     const uint8_t tmpbuf[30] = {0};
     uint32_t s_addr = 0;
@@ -667,7 +666,7 @@ int clr_MonthEC(void *instance)
 //清最近一次结算时间   //清最近一次日冻结时间 // LastBillingTime +  LastDayFreezTime
 int clr_last_bill_time(void *instance, uint32_t ID)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
     uint8_t tmpbuf[10] = {0};
@@ -723,7 +722,7 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
     
     
     
-    //const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    //const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
     //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 100);
@@ -738,12 +737,12 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
 //停电下每秒调用  主要处理事件累计时间
 int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
 
     /*
-    if(*nd_fr698_reset_flag(instance) == 0x5A) //未上过电
+    if(*(&((stategrid_context_t *)instance)->reset_flag) == 0x5A) //未上过电
     {
         return true;
     }
@@ -789,7 +788,7 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
 
         if (nd_event_close_uses_poweron(power_grid_event_oad[i]))
         {
-            ndv_memcopy((uint8_t *)&tmpTM, (uint8_t *)nd_fr698_time(instance), sizeof(struct tm));
+            ndv_memcopy((uint8_t *)&tmpTM, (uint8_t *)(&((stategrid_context_t *)instance)->time), sizeof(struct tm));
         }
         else
         {
