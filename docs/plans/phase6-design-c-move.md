@@ -50,11 +50,11 @@
 
 77 个文件全部搬迁或删除，无字段改动：
 
-- `dl698/*`（58 文件）→ `components/protocol/dl698/src|include`；两个
-  `component.yaml` 重写为 `protocol.dl698`。
-- `dl645/*`（19 文件）→ `components/protocol/dl645/src|include`。
+- `dl698/*`（58 文件）→ `components/protocol/dl698/`（平铺，实际布局）；
+  两个 `component.yaml` 重写为 `protocol.dl698`。
+- `dl645/*`（19 文件）→ `components/protocol/dl645/`（平铺）。
 - `application/ports/{pipeline_view.h,meter_base.*,platform.*,record_storage.*,
-  resource_access.*}` → `components/core/ports/src|include`（`core.ports`）。
+  resource_access.*}` → `components/core/ports/`（平铺，`core.ports`）。
 - `components/services/security/esam_result.{c,h}` → `domain/security/`；
   `services.security` 清单删除。
 - `components/services/time_format/time_format.{c,h}` → `domain/common/`；
@@ -67,7 +67,7 @@
 
 ## 3. A-XDR 与形式化
 
-- `fr_axdr_codec.c/.h` 随 dl698 迁到 `components/protocol/dl698/src|include`，
+- `fr_axdr_codec.c/.h` 随 dl698 迁到 `components/protocol/dl698/`，
   函数名和语义不动。
 - CBMC：`formal/cbmc/axdr_698_len.c` 的 include 改为新头路径；
   `tools/check_formal.sh` 的源路径改为新 .c；324 条属性数与属性名不变。
@@ -242,7 +242,7 @@ record/report 端口实现，不单独建端口。645 的 `read_password`、
   更新所有 include（adapters 此时仍在 application，include core/domain
   合法）、EWP、tests/CMakeLists、baselines。行为不变，语料证据。
 - C2 协议栈搬迁（2–3 天）：新建 `protocol.dl698`/`protocol.dl645` 清单；
-  77 个文件迁入 `src|include`；更新 repo-relative include、EWP、
+  77 个文件迁入平铺目录；更新 repo-relative include、EWP、
   product.yaml、tests/CMakeLists、baselines、formal 路径；删除
   `application/adapters`。仍在原位置时行为不变，语料证据。
 - C3 起重写按 A 的 P1–P6 在新位置执行，并按 <3,000 预算
