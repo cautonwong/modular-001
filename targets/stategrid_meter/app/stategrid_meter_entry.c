@@ -81,6 +81,7 @@ typedef struct
     struct context_698_t *ctx;
     struct fifo_t *in;
     struct fifo_t *out;
+    nd_dl698_record_ctx_t record_ctx;
 } stategrid_698_link_t;
 
 static stategrid_698_link_t link_4851;
@@ -231,8 +232,14 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     ctx_698 = link->ctx;
     ctx_698->object_port = dl698_object_port();
     ctx_698->object_ctx = ctx;
+    link->record_ctx.instance = ctx;
+    link->record_ctx.record_storage = &ctx->record_storage;
+    link->record_ctx.resource = &ctx->resource;
+    link->record_ctx.platform = &ctx->platform;
+    link->record_ctx.apdu_cache = ctx->apdu_cache;
+    link->record_ctx.object_size = nd_size;
     ctx_698->record_port = dl698_record_port();
-    ctx_698->record_ctx = ctx_698;
+    ctx_698->record_ctx = &link->record_ctx;
     ctx_698->apdu_cache = ctx->apdu_cache;
     ctx_698->time = &ctx->time;
     ctx_698->cfg_connect = &ctx->cfg_connect;

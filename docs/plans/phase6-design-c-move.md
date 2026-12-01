@@ -112,18 +112,28 @@ const`、不含 `void *ctx`；`record_ctx/report_ctx/security_ctx/esam_ctx`
 
 **record_read**（`components/protocol/dl698/nd_dl698_record_port.h`）
 
+协议负责线层：读 OAD、解 RSD（选择器分派）和 RCSD、回显 RCSD、安全模式
+判断、写选择字节和 DAR 字节、推进 `apdu_rx_offset` 与缓存容量。端口只接收
+解码后的选择值和缓冲区，写入记录包（首部 3 字节条数预留 + 记录内容）。
+
 ```c
 typedef struct nd_dl698_record_req {
-    uint32_t oad;        /* requested record OAD */
-    uint8_t selector;    /* RSD selector kind */
-    const uint8_t *rsd;  /* bounded decoded selector bytes */
-    uint16_t rsd_len;
-    uint8_t *out;        /* capture buffer */
-    uint16_t capacity;
+    uint32_t oad;              /* requested record OAD */
+    uint8_t selector;          /* decoded RSD selector: 0/1/2/9 */
+    uint8_t mode;              /* decoded search mode: 0/1/2/3 */
+    uint16_t last_no;          /* selector 9: last N records */
+    uint32_t start_mark;       /* decoded search start */
+    uint32_t end_mark;         /* decoded search end */
+    uint32_t interval;         /* decoded search interval (s) */
+    uint32_t interval_special; /* month interval override */
+    const uint32_t *rcsd;      /* rcsd_n capture OADs; no count slot */
+    uint8_t rcsd_n;
+    uint8_t *out;              /* package buffer */
+    uint16_t capacity;         /* package bytes after the caller's reserve */
 } nd_dl698_record_req_t;
 
 typedef struct nd_dl698_record_rsp {
-    uint16_t length;     /* bytes written */
+    uint16_t length;     /* package bytes written */
     int16_t dar;         /* positive error */
 } nd_dl698_record_rsp_t;
 
@@ -133,10 +143,15 @@ typedef struct nd_dl698_record_port {
 } nd_dl698_record_port_t;
 ```
 
-OAD 到记录键/搜索标记的解释在实现里
-（`targets/stategrid_meter/app/dl698_record_port.c` + `mapper_698`）；协议只做
-结构解码。绑定 `context_698_t.record_port/record_ctx`。单测：假端口验证
-适配器传参/容量/DAR；实现单测验证 OAD→记录键和容量边界。
+OAD 到记录键、关联对象筛选、存储读取和打包在实现里
+（`targets/stategrid_meter/app/dl698_record_port.c` + `mapper_698`）。实现
+不 include 协议头、不传协议指针或原始 RSD/RCSD 字节。`context_698_t.record_port`
+存端口表，`record_ctx` 指向 target 自己的绑定结构
+（`nd_dl698_record_ctx_t`：产品句柄、record_storage/resource/platform 端口、
+apdu 暂存和 object_size），组合根在
+`targets/stategrid_meter/app/stategrid_meter_entry.c` 每链路一次填充并绑定。
+单测：假端口验证适配器传参（解码值/容量/DAR）；实现单测验证 OAD→记录键和
+容量边界。
 
 **report**（`components/protocol/dl698/nd_dl698_report_port.h`）
 

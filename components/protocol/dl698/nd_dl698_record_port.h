@@ -3,35 +3,39 @@
 
 #include <stdint.h>
 
-/* The 698 adapter asks the product for the record-selection business behind
- * GET-Request-Record: reading the RSD/RCSD selection, walking the stored
- * record, and writing the response tail. The request carries the selector
- * kind and the undecoded bytes after the selector byte; the method parses
- * them the way the legacy selector decoders did, writes the response bytes
- * at out, and reports how far it advanced through input. The table holds no
- * state; the composition root binds the static const table and a per-link
- * context once, and passes the context with every call. */
+/* The 698 adapter decodes the RSD/RCSD selection, checks the security mode and
+ * owns the response framing; the product only performs the record selection it
+ * decoded: turning the OAD/capture list into stored-record reads and writing
+ * the record package. The request carries decoded values only; the table holds
+ * no state and the composition root binds the static const table and a
+ * per-link context once. */
 
-struct context_698_t;
+#define ND_DL698_RECORD_MAX_RCSD 30u
 
-/* Selector value reserved for an internal package fetch: input is the RSD
- * selector-9 payload followed by the RCSD, out receives only the record
- * package (no RCSD echo or selection byte). */
-#define ND_DL698_RECORD_SELECT_PACKAGE 0x89u
+/* DAR codes the record package can report through rsp.dar. */
+enum {
+    ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST = 6,
+    ND_DL698_RECORD_DAR_BUFFER_OVERFLOW = 8,
+    ND_DL698_RECORD_DAR_OTHERS_ERROR = 255,
+};
 
 typedef struct nd_dl698_record_req {
     uint32_t oad;        /* requested record OAD */
-    uint8_t selector;    /* RSD selector kind, already consumed from input */
-    void *pipeline;      /* opaque nd_pipeline_view_t of the request */
-    const uint8_t *input; /* bytes after the selector byte */
-    uint16_t input_len;
-    uint8_t *out;        /* response buffer at p + cache->wr */
-    uint16_t capacity;   /* writable bytes in out */
+    uint8_t selector;    /* decoded RSD selector: 0, 1, 2 or 9 */
+    uint8_t mode;        /* decoded search mode: 0 all, 1 sequence, 2/3 time */
+    uint16_t last_no;    /* selector 9: read the last N records */
+    uint32_t start_mark; /* decoded search start */
+    uint32_t end_mark;   /* decoded search end */
+    uint32_t interval;   /* decoded search interval in seconds */
+    uint32_t interval_special; /* month interval override */
+    const uint32_t *rcsd; /* rcsd_n capture OADs; no count slot */
+    uint8_t rcsd_n;
+    uint8_t *out;        /* package buffer; the count header reserve is inside */
+    uint16_t capacity;   /* package bytes available after the caller's reserve */
 } nd_dl698_record_req_t;
 
 typedef struct nd_dl698_record_rsp {
-    uint16_t length;     /* response bytes written at out */
-    uint16_t consumed;   /* input bytes consumed */
+    uint16_t length;     /* package bytes written at out */
     int16_t dar;         /* positive DAR when the record read fails */
 } nd_dl698_record_rsp_t;
 

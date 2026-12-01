@@ -148,6 +148,25 @@ int rcsd_decode(void *unused, void *unused2,
     return 0;
 }
 
+int check_record_table_oad__support(void *unused, uint32_t unused2)
+{
+    (void)unused;
+    (void)unused2;
+    return 0;
+}
+
+uint8_t report_3320list_confirmed(void *unused, uint8_t unused2,
+                                  uint32_t unused3, uint8_t unused4,
+                                  struct context_698_t *unused5)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    (void)unused4;
+    (void)unused5;
+    return 0;
+}
+
 void setUp(void)
 {
     record_len_return = 5;

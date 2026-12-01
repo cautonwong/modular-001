@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "components/protocol/dl698/fr_698.h"
-#include "targets/stategrid_meter/app/dl698_record_port.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 

@@ -25,10 +25,6 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
     uint8_t esam_tail[17] = {0};
     uint8_t data_tag = 1;
     uint8_t end_tag[2] = {0, 0};
-    uint8_t record_input[2 + REQ_RCSD_MAXNUM * 5];
-    uint16_t record_input_len = 0;
-    uint16_t capacity;
-    uint16_t i;
     nd_dl698_record_req_t record_req;
     nd_dl698_record_rsp_t record_rsp;
     int ret;
@@ -77,33 +73,21 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
         return 0;
     }
 
-    /* The 3011 frame carries one record package. Feed the record port the
-     * selector-9 payload and RCSD it would have parsed from a GET request;
-     * the package-only selector writes just the package bytes. */
-    record_input[record_input_len++] = 0x01; /* last_no */
-    record_input[record_input_len++] = (uint8_t)rcsd_list[0];
-    for (i = 0; i < rcsd_list[0]; i++)
-    {
-        record_input[record_input_len++] = 0x00;
-        uint32_to_buf_msb(rcsd_list[1 + i], &record_input[record_input_len]);
-        record_input_len = (uint16_t)(record_input_len + 4);
-    }
-    capacity = 300;
-    capacity = (uint16_t)(capacity + 3); /* undo the package count reserve */
-    if ((ctx->security_choice == SECURITY_CHOICE_0_Plaintext)
-        || (ctx->security_choice == SECURITY_CHOICE_1_Ciphertext))
-    {
-        capacity = (uint16_t)(capacity + Reserved_EsamENCode_Len);
-    }
+    /* The 3011 frame carries one record package: the decoded selector-9 values
+     * a client GET would produce, with the legacy 300-byte package capacity. */
     record_req.oad = oad;
-    record_req.selector = ND_DL698_RECORD_SELECT_PACKAGE;
-    record_req.pipeline = pipeline;
-    record_req.input = record_input;
-    record_req.input_len = record_input_len;
+    record_req.selector = 9;
+    record_req.mode = 0;
+    record_req.last_no = 1;
+    record_req.start_mark = 0;
+    record_req.end_mark = 0xffffffffU;
+    record_req.interval = 0;
+    record_req.interval_special = 0;
+    record_req.rcsd = &rcsd_list[1];
+    record_req.rcsd_n = (uint8_t)rcsd_list[0];
     record_req.out = ctx->apdu_cache + 500;
-    record_req.capacity = capacity;
+    record_req.capacity = 300;
     record_rsp.length = 0;
-    record_rsp.consumed = 0;
     record_rsp.dar = 0;
     ret = ctx->record_port->read(ctx->record_ctx, &record_req, &record_rsp);
     if (ret < 0)
