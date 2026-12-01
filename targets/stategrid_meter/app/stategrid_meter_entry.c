@@ -12,6 +12,7 @@
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
+#include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "targets/stategrid_meter/app/dl698_object_port.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
 #include "targets/stategrid_meter/app/meter_base_port.h"
@@ -563,6 +564,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     stategrid_context_t *ctx = instance;
 
     stategrid_context_init(ctx);
+    ctx->display_data = nd_display_data_port();
 
     resource_tool_attach(ctx);
 

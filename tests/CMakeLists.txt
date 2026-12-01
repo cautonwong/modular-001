@@ -309,6 +309,9 @@ target_sources(test_fr_698_get_len PRIVATE
 target_sources(test_dl698_object_port PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
 )
+target_sources(test_display_data_port PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/display_data_adapter.c
+)
 target_sources(test_dl698_security_mode PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_security.c
     ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c

@@ -8,7 +8,8 @@
 #include <stdint.h>
 #include <time.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
+#include "components/core/types/utils.h"
+#include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -19,7 +20,6 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "fr_698.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 
@@ -34,6 +34,21 @@ void nd_sim_lcd_snapshot(void)
     sim_log_lcd((const uint8_t *)sim_lcd.FB, (unsigned)sizeof(sim_lcd.FB));
 }
 #endif
+
+static struct tm *display_time(void *instance)
+{
+    return &((stategrid_context_t *)instance)->time;
+}
+
+static uint8_t *display_power_state(void *instance)
+{
+    return &((stategrid_context_t *)instance)->ac_power_status;
+}
+
+static const nd_display_data_port_t *display_data(void *instance)
+{
+    return ((const stategrid_context_t *)instance)->display_data;
+}
 
 
 /**********************************************************************/
@@ -277,7 +292,7 @@ void nd_sim_lcd_snapshot(void)
 typedef struct
 {
     unsigned short  Id; //显示项ID
-    unsigned long   Oad; //oad
+    unsigned char   Source; //语义数据源, 仅 E2PROM 项使用
     unsigned char   Sequ;//序号
 	unsigned int    Info;//数据信息
 	uintptr_t       Sign;//显示内容信息（指向显示符号表）
@@ -330,25 +345,24 @@ void *pipeline;
 const  DISPLAYTAB DisplayTab[] =
 {
     //当前时间
-    0xA001,     0x40000200,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_RIQI,//日期
-    0xA002,     0x40000200,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_SHIJIAN,//时间
-    0xA003,     0x20000201,     0x00,   DispData_RAM + DispData_HEX + 2,						(uintptr_t)SIGN_DIANYA,//电压
-    0xA006,     0x20010201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_DIANLIU,//火线电流
-    0xA009,     0x20010400,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_LINGXIANDIANLIU,//零线电流
-    0xA00A,     0x20040201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_GONGLV,//A相功率
-    0xA00B,     0x20040202,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +3,		    (uintptr_t)SIGN_GONGLV,//A相功率
-    0xA012,     0x200A0201,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +2,		    (uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
-    0xA013,     0x200A0202,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 2,		(uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
+    0xA001,     0,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_RIQI,//日期
+    0xA002,     0,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_SHIJIAN,//时间
+    0xA003,     0,     0x00,   DispData_RAM + DispData_HEX + 2,						(uintptr_t)SIGN_DIANYA,//电压
+    0xA006,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_DIANLIU,//火线电流
+    0xA009,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_LINGXIANDIANLIU,//零线电流
+    0xA00A,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_GONGLV,//A相功率
+    0xA00B,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +3,		    (uintptr_t)SIGN_GONGLV,//A相功率
+    0xA012,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +2,		    (uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
+    0xA013,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 2,		(uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
     
-    0xB001,		0x40010200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_NULL,//表地址高4位
-    0xB002,		0x40010200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_NULL,//表地址低8位
-    0xB003,		0x40020200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_BIAOHAO,//表号高4位
-    0xB004,		0x40020200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_BIAOHAO,//表号低8位
-    0xB005,		0x40030200,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_HUHAO,//客户编号高4位
-    0xB006,		0x40030200,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_HUHAO,//客户编号低8位
-    0xB007,		0x41090200,     0x00,   DispData_E2PROM + DispData_HEX +4,						(uintptr_t)SIGN_CHANGSHU,//电表有功常数  
+    0xB001,		ND_DISPLAY_ID_METER_ADDRESS,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_NULL,//表地址高4位
+    0xB002,		ND_DISPLAY_ID_METER_ADDRESS,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_NULL,//表地址低8位
+    0xB003,		ND_DISPLAY_ID_METER_NUMBER,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_BIAOHAO,//表号高4位
+    0xB004,		ND_DISPLAY_ID_METER_NUMBER,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_BIAOHAO,//表号低8位
+    0xB005,		ND_DISPLAY_ID_CUSTOMER_NUMBER,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_HUHAO,//客户编号高4位
+    0xB006,		ND_DISPLAY_ID_CUSTOMER_NUMBER,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_HUHAO,//客户编号低8位
+    0xB007,		ND_DISPLAY_ID_METER_CONSTANT,     0x00,   DispData_E2PROM + DispData_HEX +4,						(uintptr_t)SIGN_CHANGSHU,//电表有功常数  
 };
-
 #define 	DisplayTabNum		sizeof(DisplayTab)/sizeof(DISPLAYTAB)
 
 typedef struct
@@ -710,7 +724,7 @@ void AllDisplayLCD(void *instance, void *pipeline)
 /***********************************************************************/
 void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint16_t pageid=0;
     uint32_t    s_index = 0;
@@ -718,7 +732,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
     if(ctr == MSG_PAGE_KEY_UP)    //按键
     {
         Flag.Run |= F_Disp;
-        if( *nd_fr698_power_state(instance) == AC_POWER_ON )
+        if( *display_power_state(instance) == AC_POWER_ON )
         {
             nd_mb_backlight_tmr(instance) = nd_mb_backlight_key_time(instance);//按键时,背光点亮
             nd_backlight_set(stategrid_backlight_port(instance), 1);
@@ -767,7 +781,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
         if(pageid ==  0xFFFF)    pageid = 0xA001;
         nd_mb_page_id(instance) = pageid;
         
-        if( *nd_fr698_power_state(instance) == AC_POWER_ON )
+        if( *display_power_state(instance) == AC_POWER_ON )
         {
             if( nd_mb_lcd_keydis_keep_sec(instance) == 0 )
                 nd_mb_key_inv(instance) = 5;
@@ -782,7 +796,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 	{
 		nd_mb_key_byte(instance) &= ~F_KeyDispay;
 		nd_mb_auto_ptr(instance) = 0xFF;
-		if( *nd_fr698_power_state(instance) != AC_POWER_ON )//按键显示结束后,进入掉电暂显
+		if( *display_power_state(instance) != AC_POWER_ON )//按键显示结束后,进入掉电暂显
 		{
 			Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
             nd_mb_key_byte(instance) &= ~F_KeyAwake;
@@ -796,7 +810,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 /***********************************************************************/
 void Get_DisplayPage(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint16_t pageid;
     uint32_t s_index = 0;
@@ -805,7 +819,7 @@ void Get_DisplayPage(void *instance, void *pipeline)
 	{
 		if( nd_mb_auto_inv(instance) == 0 )
 		{
-            if( (*nd_fr698_power_state(instance) != AC_POWER_ON) && ((nd_mb_auto_ptr(instance) == (nd_mb_lcd_autodis_list_num(instance)-1))) )//自动循环显示一遍后，进入掉电暂显
+            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mb_auto_ptr(instance) == (nd_mb_lcd_autodis_list_num(instance)-1))) )//自动循环显示一遍后，进入掉电暂显
 			{
                 memset((uint8_t *)&nd_mb_auto_ptr(instance), 0x00, 10);
                 nd_mb_key_byte(instance) &= ~F_KeyAwake;
@@ -950,8 +964,9 @@ void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t i
 unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID, unsigned char* data, unsigned long Info, unsigned char* SignBuf )
 {
 	unsigned char D1,D2,D3,len=0;
-    unsigned long oad,temp=0;
-    uint32_t Record_oad=0;
+    unsigned long temp=0;
+    nd_display_energy_dir_t direction;
+    const nd_display_data_port_t *port = display_data(instance);
 
     D2 = (ID & 0x07F0)>>4;
     if(D2 > 0x18)   return 1;
@@ -977,35 +992,17 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
         case 0xC0://正向
             temp |= DispData_HEX;
             *(SignBuf+5) = Sign_Zhengxiang;//正向
-            if(D2 == 0x00)  
-                oad = 0x00100400;
-            else 
-            {
-                Record_oad = 0x50050200;
-                oad = 0x00100400;
-            }
+            direction = ND_DISPLAY_ENERGY_FORWARD;
             break;
         case 0xD0://反向
             temp |= DispData_HEX;
             *(SignBuf+5) = Sign_Fanxiang;//反向
-            if(D2 == 0x00)  
-                oad = 0x00200400;
-            else
-            {
-                Record_oad = 0x50050200;
-                oad = 0x00200400;
-            }
+            direction = ND_DISPLAY_ENERGY_REVERSE;
             break;
         case 0xE0://组合
             temp |= DispData_Sign+DispData_HEX;//组合有功电量最高位是符号位
             *(SignBuf+5) = Sign_Zuhe;//组合
-            if(D2 == 0x00)  
-                oad = 0x00000400;
-            else
-            {
-                Record_oad = 0x50050200;
-                oad = 0x00000400;
-            }
+            direction = ND_DISPLAY_ENERGY_COMBINED;
             break;
         default:
             return 1;
@@ -1013,12 +1010,13 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
     }
     if(D2 == 0x00)//当前
     {
-        nd_get(instance, oad + D3, data, 9, NULL);
+        port->energy(instance, direction, D3, data);
         ndv_move_buffer(data+1, data, 8);
     }
     else
     {   
-        len = read_record_data_form_698_protocol(instance, data, Record_oad, oad + D3, D2, 20);
+        len = (unsigned char)port->settlement(instance, direction, D3, D2,
+                                               data, 20);
         if(len == 10)   //电量10字节
         {
             ndv_move_buffer(data+2, data, 8);   //历史电量返回成功01+TAG+8字节数据
@@ -1050,7 +1048,7 @@ void Display_Meter(void *instance, void *pipeline)
     if(( nd_mb_mac_suspend_state(instance) == true ) || (nd_mb_password_err_cnt(instance) >= 3))   //MAC锁
         Lcdcon[17] |= DS_Chr_Lock;      
 	
-	if( *nd_fr698_power_state(instance) == AC_POWER_ON )
+	if( *display_power_state(instance) == AC_POWER_ON )
 	{
 		if( nd_mb_infrared_auth_timeout(instance) > 0 )//红外认证有效
             Lcdcon[17] |= DS_Chr_KeyProgram;
@@ -1515,7 +1513,8 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
 void Display_Page(void *instance, void *pipeline)
 {
     unsigned char i,buf[40]={0,},Len=0,temp[7];
-	unsigned long oad,Info=0,Info1;
+	unsigned char source;
+	unsigned long Info=0,Info1;
 	unsigned char SignBuf[9]={0,};
     signed long value=0;
     uint16_t year;
@@ -1526,8 +1525,8 @@ void Display_Page(void *instance, void *pipeline)
     };
     struct idmatch idbuf[] = 
     {
-        0xA001, (unsigned char*)nd_fr698_time(instance)->tm_mday, //日期
-        0xA002, (unsigned char*)nd_fr698_time(instance)->tm_sec,  //时间
+        0xA001, (unsigned char*)display_time(instance)->tm_mday, //日期
+        0xA002, (unsigned char*)display_time(instance)->tm_sec,  //时间
         0xA003, (unsigned char*)&nd_mb_voltage_ac(instance), //电压
         0xA006, (unsigned char*)&nd_mb_current_l(instance), //火线电流
         0xA009, (unsigned char*)&nd_mb_current_n(instance), //零线电流
@@ -1550,12 +1549,14 @@ void Display_Page(void *instance, void *pipeline)
         }
         if( i >= DisplayTabNum )//如果显示项在表格里不存在,则显示第一项内容
             i = 0;
-        oad = DisplayTab[i].Oad;
+        source = DisplayTab[i].Source;
         Info1 = DisplayTab[i].Info;
         Len = (unsigned char)(Info1 & DispDataLen);
         if((Info1 & DispData_E2PROM) == DispData_E2PROM)
         {
-            nd_get(instance, oad, buf, 10, NULL);
+            display_data(instance)->identity(instance,
+                                             (nd_display_identity_t)source,
+                                             buf);
         }   
         else if((Info1 & DispData_RAM) == DispData_RAM)
         {
@@ -1608,7 +1609,7 @@ void Display_Page(void *instance, void *pipeline)
 void Display(void *instance, void *pipeline)
 {
     
-    if(*nd_fr698_power_state(instance) != AC_POWER_ON)
+    if(*display_power_state(instance) != AC_POWER_ON)
     {
         if(ANA_GetStatus(ANA_STATUS_COMP1)==0)
         {
@@ -1619,7 +1620,7 @@ void Display(void *instance, void *pipeline)
         }
     }
 	//获取显示项ID
-    //if(*nd_fr698_power_state(instance) == AC_POWER_ON)
+    //if(*display_power_state(instance) == AC_POWER_ON)
     {
         Get_DisplayPage(instance,  pipeline);
     }

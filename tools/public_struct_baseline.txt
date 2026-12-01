@@ -24,6 +24,8 @@ application/adapters/dl698/fr_698_esam.h struct:esam_data_t
 application/adapters/dl698/fr_698_message.h nd_dl698_msg_t
 application/adapters/dl698/fr_axdr.h struct:rsd_info_t
 application/adapters/dl698/legacy_message.h nd_message_t
+# 698 object port: a function table and two request/response DTOs. No identity
+# or invariants, so they are not aggregates.
 application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_port_t
 application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_req_t
 application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_rsp_t
