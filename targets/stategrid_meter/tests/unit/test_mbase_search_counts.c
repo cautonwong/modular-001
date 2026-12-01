@@ -1,3 +1,4 @@
+#include "targets/stategrid_meter/app/stategrid_context.h"
 /*
  * Instrumented read counts for the stategrid 698 mbase record path.
  *

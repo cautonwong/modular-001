@@ -4,7 +4,6 @@
 #include "components/core/types/type_def.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "cpu_surport.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -13,6 +12,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 // 单个事件是否支持复位判断
 int single_event_clear_judge(uint16_t oi)
 {
@@ -29,7 +29,7 @@ int single_event_clear_judge(uint16_t oi)
 //记录事件清零列表
 int event_clear_omd_add(void *instance, uint32_t omd, uint16_t chn)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t tempbuf[7];
 //    uint16_t id;
     uint32_t index;
@@ -51,7 +51,7 @@ int event_clear_omd_add(void *instance, uint32_t omd, uint16_t chn)
 
 int event_add_one_capture(void *instance, uint32_t oad , uint8_t *buf, uint8_t *dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t* p = buf;
     uint16_t i;
@@ -62,7 +62,7 @@ int event_add_one_capture(void *instance, uint32_t oad , uint8_t *buf, uint8_t *
     uint8_t* oadlist = tempbuf;
     uint16_t CaptureLen;
     uint32_t CaptureId, capture_oad, temp_oad;
-    uint8_t* apdu_cache = nd_fr698_apdu_cache(instance); 
+    uint8_t* apdu_cache = ((stategrid_context_t *)instance)->apdu_cache; 
 
 
     if (!nd_mb_valid(instance))
@@ -183,7 +183,7 @@ int event_add_one_capture(void *instance, uint32_t oad , uint8_t *buf, uint8_t *
 
 int event_delete_one_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t* p = buf;
     uint16_t i;
     uint8_t tempbuf[200] = { 0 };

@@ -2,7 +2,6 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "application/adapters/dl698/fr_698_env.h"
 
 #include "fr_645_report.h"
 #include "fr_698.h"
@@ -16,6 +15,7 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/board/relay_config.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/core/types/utils.h"
 
 /* The SysTick vector handler owns these feedback counters. IRQ_SYSTICK is
  * registered by ndv_timer_init with a NULL para, so the handler cannot reach
@@ -24,7 +24,7 @@ uint16_t relay_off_chk, relay_on_chk;
 
 void save_relay_state(stategrid_context_t *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *mbase_cb = ((stategrid_context_t *)instance)->mbase;
     uint32_t s_addr = ((uint32_t)(RES_DEV_EEPROM << 24)

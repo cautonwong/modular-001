@@ -5,12 +5,12 @@
 
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "application/ports/resource_access.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
+#include "components/core/types/utils.h"
 
 static struct mbase_control_block_t *mb(void *instance)
 {
@@ -189,7 +189,7 @@ uint16_t *nd_mb_backlight_tmr_ptr(void *instance)
 
 void nd_mb_save_report_2015_state(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *mbase_cb = mb(instance);
     uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)
@@ -204,7 +204,7 @@ void nd_mb_save_report_2015_state(void *instance)
 
 void nd_mb_save_active_report_state(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *mbase_cb = mb(instance);
     uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)

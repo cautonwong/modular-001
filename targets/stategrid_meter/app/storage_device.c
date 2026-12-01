@@ -3,6 +3,7 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
 #include "targets/stategrid_meter/board/board_flash.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
                     uint32_t addr, uint8_t *buf, uint16_t len)

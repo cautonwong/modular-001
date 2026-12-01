@@ -1,5 +1,4 @@
 #include "fr_698.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698_esam.h"
 #include "infra/security/esam/io_type.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
@@ -7,6 +6,8 @@
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "infra/security/esam/esam_status.h"
 #include "targets/stategrid_meter/security/esam_pro.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 enum verification_choice_e
 {
@@ -27,7 +28,7 @@ uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t 
     struct esam_698_output_t output= {0};
     
     input.cmd_type      = p2;//这里填秘钥索引
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     input.Dispersion_factor = key;//这里填比对因子内容。
     input.Dispersion_factor_len = 8;
@@ -60,7 +61,7 @@ int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
     input.data      = buf;
     input.data_len  = len;
     input.sid_id    = addr;
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data = buf;
@@ -109,7 +110,7 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     input.MAC_data = buf + offset + 1;
     input.MAC_len = 4;
     offset += 4 + 1;
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data = buf;
@@ -136,7 +137,7 @@ int read_esam_no(void *instance, uint8_t *esam_info)
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 64;            //临时缓冲长度
-    //input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     //input.data_buf_len  = cache_max;            //临时缓冲长度
 
     output.data  = esam_info;
@@ -171,7 +172,7 @@ int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 164;            //临时缓冲长度
-    //input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     //input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data = buf;
@@ -230,7 +231,7 @@ int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
     input.data_len = 32;
     input.MAC_data = p + 32 + 1;
     input.MAC_len  = 4;
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data     = p;
@@ -267,7 +268,7 @@ int read_esam_info(void *instance, uint8_t *esam_info, uint8_t index)
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 64;            //临时缓冲长度
-    //input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     //input.data_buf_len  = cache_max;            //临时缓冲长度
 
     param.input  = (struct esam_698_input_t *)&input;
@@ -460,7 +461,7 @@ uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint8_t apdu_len
     struct esam_698_output_t output= {0};
     int ret = 0;
     
-    input.data_buf      = nd_fr698_apdu_cache(instance); //临时缓冲区
+    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
     input.data = apdu;
@@ -512,7 +513,7 @@ void esam_sec_pro(void *instance, void *pipeline)
 
     esam_698_power_supply_ctrl(instance, pipeline);
     
-    if ((nd_fr698_time(instance)->tm_sec == 35) && ((nd_fr698_time(instance)->tm_min%15) == 2)) 
+    if (((&((stategrid_context_t *)instance)->time)->tm_sec == 35) && (((&((stategrid_context_t *)instance)->time)->tm_min%15) == 2)) 
     {
         esam_self_check(instance, pipeline);
     }

@@ -1,3 +1,4 @@
+#include "application/ports/resource_access.h"
 /*
  * rn8209c_get and rn8209c_set serve the two 30-byte self-heating compensation
  * blocks. The 1.0L block is selected by sub-address 0x90..0x9E and the 0.5L
@@ -10,7 +11,6 @@
 
 #include "unity.h"
 
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/core/types/utils.h"
 #include "domain/metering/metering_input.h"

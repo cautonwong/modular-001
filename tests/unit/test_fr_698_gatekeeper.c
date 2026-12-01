@@ -4,9 +4,10 @@
 
 #include "components/core/fifo/fifo.h"
 #include "application/adapters/dl698/fr_698_context.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/adapters/dl698/fr_698_internal.h"
 #include "support/fake_meter_base.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 struct fake_pipeline_t {
     uint8_t id;

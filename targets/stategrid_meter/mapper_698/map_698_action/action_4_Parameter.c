@@ -1,9 +1,9 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/ports/resource_access.h"
 #include "port.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #ifndef WIN32
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -54,7 +54,7 @@ unsigned long GetTotalSec( unsigned char* Addr )
 
 int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     uint8_t  method,i, tmpbuf[20] = {0};
     uint16_t oad,temp=0;
@@ -147,12 +147,12 @@ switch (oad)
                             //记录时钟故障(时钟非法)
                             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
                             nd_get_index_port(port, s_index, (uint8_t*)&tmpbuf[0], 3);
-                            if((tmpbuf[0] != (uint8_t)nd_fr698_time(instance)->tm_year)||(tmpbuf[1] != (uint8_t)nd_fr698_time(instance)->tm_mon)||(tmpbuf[2] != (uint8_t)nd_fr698_time(instance)->tm_mday))
+                            if((tmpbuf[0] != (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_year)||(tmpbuf[1] != (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mon)||(tmpbuf[2] != (uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mday))
                             {
 
-                                tmpbuf[0] = nd_fr698_time(instance)->tm_year;
-                                tmpbuf[1] = nd_fr698_time(instance)->tm_mon;
-                                tmpbuf[2] = nd_fr698_time(instance)->tm_mday;
+                                tmpbuf[0] = (&((stategrid_context_t *)instance)->time)->tm_year;
+                                tmpbuf[1] = (&((stategrid_context_t *)instance)->time)->tm_mon;
+                                tmpbuf[2] = (&((stategrid_context_t *)instance)->time)->tm_mday;
                                 
                                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
                                 nd_set_index_port(port, s_index, (uint8_t*)&tmpbuf[0], 3);
@@ -218,7 +218,7 @@ switch (oad)
                     timer_set[0] = BYTE_BCD(*p++);//秒
                     timer_set[6] = GetWeek(&timer[0]);
                     write_mcu_rtc(0, timer_set, 7);
-                    read_mcu_rtc(0x00, nd_fr698_time(instance));
+                    read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
 
 
                     //保存校时后时间 

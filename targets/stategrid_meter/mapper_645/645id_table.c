@@ -2,7 +2,6 @@
 #include "domain/tariff/tariff.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "645id_table.h"
 #include "port.h"
 #include "components/core/types/utils.h"
@@ -16,6 +15,7 @@
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "application/adapters/dl645/fr_645_env.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 typedef uint8_t (*data_check_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
 
@@ -166,10 +166,10 @@ static uint8_t dl645rd_date(void *instance, uint32_t addr, uint8_t *databuf, uin
 {
     uint8_t temp=0;
     
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_wday);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_mday);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_mon + 1);
-    temp = nd_fr698_time(instance)->tm_year + 1900 - 2000;
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_wday);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mday);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mon + 1);
+    temp = (&((stategrid_context_t *)instance)->time)->tm_year + 1900 - 2000;
     *databuf++ = BYTE_BCD((uint8_t)temp);
     
     return 0;
@@ -177,22 +177,22 @@ static uint8_t dl645rd_date(void *instance, uint32_t addr, uint8_t *databuf, uin
 
 static uint8_t dl645rd_time(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_sec);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_min);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_hour);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_sec);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_min);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_hour);
     return 0;
 }
 
 static uint8_t dl645rd_datetime(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
     uint8_t temp=0;
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_sec);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_min);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_hour);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_wday);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_mday);
-    *databuf++ = BYTE_BCD((uint8_t)nd_fr698_time(instance)->tm_mon + 1);
-    temp = nd_fr698_time(instance)->tm_year + 1900 - 2000;
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_sec);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_min);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_hour);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_wday);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mday);
+    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mon + 1);
+    temp = (&((stategrid_context_t *)instance)->time)->tm_year + 1900 - 2000;
     *databuf++ = BYTE_BCD((uint8_t)temp);
     return 0;
 }
@@ -553,14 +553,14 @@ static uint8_t dl645wt_date(void *instance, uint32_t addr, uint8_t *prx, uint8_t
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSetT_Time);
     nd_set_index_port(port, s_index, buffer, 7);
 
-    day = nd_fr698_time(instance)->tm_mday;
+    day = (&((stategrid_context_t *)instance)->time)->tm_mday;
     prx++;
     settimebuf[0] = *prx++;//日
     settimebuf[1] = *prx++;//月
     settimebuf[2] = *prx++;//年
     settimebuf[3] = GetWeek645(&settimebuf[0]);
     write_mcu_rtc_date(0, settimebuf, 4);
-    read_mcu_rtc(0x00, nd_fr698_time(instance));
+    read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
 
     //保存校时后时间 
     rtc_get_from_tm(instance,temp);
@@ -568,7 +568,7 @@ static uint8_t dl645wt_date(void *instance, uint32_t addr, uint8_t *prx, uint8_t
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AfterSetT_Time);
     nd_set_index_port(port, s_index, buffer, 7);
     
-    if(day != nd_fr698_time(instance)->tm_mday)  //跨日，清除广播校时标志位
+    if(day != (&((stategrid_context_t *)instance)->time)->tm_mday)  //跨日，清除广播校时标志位
     {
         nd_mb_boardadjtime(instance) = 0;
     }
@@ -596,7 +596,7 @@ static uint8_t dl645wt_time(void *instance, uint32_t addr, uint8_t *prx, uint8_t
     settimebuf[1] = *prx++;//月
     settimebuf[2] = *prx++;//年
     write_mcu_rtc_time(0, settimebuf, 3);
-    read_mcu_rtc(0x00, nd_fr698_time(instance));
+    read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
 
     //保存校时后时间 
     rtc_get_from_tm(instance,temp);
@@ -624,7 +624,7 @@ static uint8_t dl645wt_datetime(void *instance, uint32_t addr, uint8_t *prx, uin
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSetT_Time);
     nd_set_index_port(port, s_index, buffer, 7);
     
-    day = nd_fr698_time(instance)->tm_mday;
+    day = (&((stategrid_context_t *)instance)->time)->tm_mday;
     settimebuf[0] = *prx++;//秒
     settimebuf[1] = *prx++;//分
     settimebuf[2] = *prx++;//时
@@ -634,8 +634,8 @@ static uint8_t dl645wt_datetime(void *instance, uint32_t addr, uint8_t *prx, uin
     settimebuf[5] = *prx++;//年
     settimebuf[6] = GetWeek645(&settimebuf[3]);
     write_mcu_rtc(0, settimebuf, 7);
-    read_mcu_rtc(0x00, nd_fr698_time(instance));
-    if(day != nd_fr698_time(instance)->tm_mday)  //跨日，清除广播校时标志位
+    read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
+    if(day != (&((stategrid_context_t *)instance)->time)->tm_mday)  //跨日，清除广播校时标志位
     {
         nd_mb_boardadjtime(instance) = 0;
     }

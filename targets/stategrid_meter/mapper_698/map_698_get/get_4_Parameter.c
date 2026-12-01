@@ -2,10 +2,11 @@
 #include "domain/tariff/tariff.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 const uint8_t messagebuf1[8] = {0xff,0xff,0xff,0xff,0xfc, 0x00, 0x00, 0x00};
 const uint8_t messagebuf2[16] = {0xff,0xfe,0xc4,0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
@@ -70,7 +71,7 @@ const general_get4  general_get4_talble[] =
 
 int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t* p = buf;
     uint32_t addr = 0;
     uint8_t index = 0;
@@ -144,7 +145,7 @@ int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 
 int get4300_para(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t idl=0, tmpid1;
     uint8_t j, i, tmpbuf[13] = {0}, num, Tnum;
     uint8_t* p = buf;
@@ -245,7 +246,7 @@ int get4300_para(void *instance, uint32_t id, uint8_t* buf)
 
 int general_get_4_para(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t oad,i;
     uint8_t attribute;
     uint8_t* p = buf;
@@ -352,7 +353,7 @@ int apply_context_element_get(void *instance, uint8_t index, uint8_t* buf, struc
 
 int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     uint32_t addr = 0,s_index=0;
     uint16_t oad;
@@ -899,7 +900,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
                 case 0x03:
                     if(0 != nd_mb_connect_timeout(instance)[channel][cilent_index])
                     {
-                        ndv_memcopy(&connect, nd_fr698_cfg_connect(instance), sizeof(connect));
+                        ndv_memcopy(&connect, (&((stategrid_context_t *)instance)->cfg_connect), sizeof(connect));
                     }
                     else
                     {
@@ -952,7 +953,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
                     *p++ = TYPE_enum;
                     if(0 != nd_mb_connect_timeout(instance)[channel][cilent_index])
                     {
-                        ndv_memcopy(&connect, nd_fr698_cfg_connect(instance), sizeof(connect));
+                        ndv_memcopy(&connect, (&((stategrid_context_t *)instance)->cfg_connect), sizeof(connect));
                     }
                     else
                     {

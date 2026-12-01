@@ -3,9 +3,10 @@
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "application/ports/pipeline_view.h"
+#include "components/core/types/utils.h"
 
 #define eleof(a) (sizeof(a) / sizeof((a)[0]))
 #include "fr_645_report.h"
@@ -597,7 +598,7 @@ int16_t supply_event_info(void *instance, uint16_t event_flag, uint32_t* addr, u
 
 int16_t supply_event_flash_1_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i;
     uint32_t addr_index;
     uint16_t sector_size[9] = { 0 };
@@ -1266,7 +1267,7 @@ int get_record_id_info(void *instance, uint32_t oad, struct record_storage_id_in
 // mode = 1，获取记录头；   mode=2，获取配置关联对象， mode = 3，获取所有关联对象
 int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i, num;
     uint32_t *p = (rcsd_list + 1);
     uint32_t rcsd_num = 0;
@@ -1737,7 +1738,7 @@ int fc_fun_07(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, 
 // 电能数据 存储和协议转换  
 int fc_fun_Energy(void *instance, uint32_t oad_req, uint32_t oad_src,uint8_t *des, uint8_t* src, enum format_conversion_mode mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, /*type,*/ attr, index, index_src,  /*len, */block_num = (4+1);
     uint16_t oi;
@@ -1999,7 +2000,7 @@ const struct format_conversion_t format_conversion_tab[] =
 //
 int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i, OI;
     uint8_t type, attr, index, len, block_num = (4+1);
     uint32_t addr, cmp_oad = 0;
@@ -2382,7 +2383,7 @@ int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_siz
 
 int para_init(void *instance )
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i,num=0,s_len,j,sm=0;
     uint32_t s_index=0;
     int ret;
@@ -2533,10 +2534,10 @@ int para_init(void *instance )
 //条件: 开盖,参数校验区异常, 表型读取异常,
 int auto_parameter_inital(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index = 0;
     int ret = 0;
-    uint8_t* buf = nd_fr698_apdu_cache(instance);
+    uint8_t* buf = ((stategrid_context_t *)instance)->apdu_cache;
     uint8_t i,meter_cover_flag = 0;
     uint16_t check_id[3] = {KeyDisplayList, Report_channel, OverCurrentAS_oad  }; //mbase_block_parameter 区参数   按键显示项、上报通道、过流事件关联对象
 
@@ -2586,7 +2587,7 @@ int auto_parameter_inital(void *instance)
 //action   类7  24 的 方法 4/5(OMD)；    类9 的 方法 4/5/7/8(OMD);    类21 的方法4（OAD）/7(OMD = 0xF1000700)/9（OMD = 0xF1000900）
 void fr_698_MeterWr_program_judge(void *instance, void *pipeline,  struct nd_dl698_msg* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t cilent_index = 0;
     uint32_t id = mesg->id;
     uint8_t tag = TYPE_OAD;
@@ -2649,7 +2650,7 @@ void fr_698_MeterWr_program_judge(void *instance, void *pipeline,  struct nd_dl6
 //更新（重新计数）应用连接超时时间
 void update_connect_timeout_cnt(void *instance, void *pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t cilent_index = 0;
     uint8_t channel = 0;
     
@@ -2792,7 +2793,7 @@ void fr_dl698_power_on(void *instance,  void *pipeline)
 
 int update_plc_baut_tick(void *instance, void *pipeline, struct nd_dl698_msg* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     if(FR_698_CHL_PLC == ctx->channel){
         nd_mb_plc_baut_tick(instance) = 3600;    

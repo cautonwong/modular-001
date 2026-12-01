@@ -2,6 +2,7 @@
 #include "domain/metering/metering_input.h"
 #include "targets/stategrid_meter/board/meter_config.h"
 #include "cpu_surport.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static int board_read(void *ctx, nd_metering_input_t input, int32_t *value)
 {

@@ -3,10 +3,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 
 #define Max_tou_fee 12
@@ -112,7 +113,7 @@ int updata_EC_checksum(void *instance, uint8_t type)
 //type :0 电量   1 用电量
 int16_t Save_EC2(void *instance, uint8_t type)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint16_t len_tmp, energy_len =  (legacy_energy_checksum_span());
     uint16_t use_energy_len =  (legacy_energy_use_checksum_span());
@@ -157,7 +158,7 @@ int16_t Save_EC2(void *instance, uint8_t type)
 //mode :0 上电校验恢复   1 运行期校验恢复
 int16_t Check_EC_recover(void *instance, uint8_t type, uint8_t mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t check_sum[2] = {0,};
     uint32_t addr = 0x00,s_index;
@@ -304,7 +305,7 @@ void Energy_Meter(void *instance, void *pipeline)
 
 void Energy_Meter_PowerON(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
     int ret = 0;
@@ -521,7 +522,7 @@ void Energy_Pluse_Add(void)
 
 int Energy_clr(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
     uint16_t block_len = (legacy_energy_block_span());
@@ -548,7 +549,7 @@ int Energy_clr(void *instance)
 
 int Energy_Set(void *instance, uint32_t basedata, uint8_t dir)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
     uint16_t block_len = (legacy_energy_block_span());

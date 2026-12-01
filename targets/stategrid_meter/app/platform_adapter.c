@@ -6,6 +6,7 @@
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 
 #include "application/ports/platform.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static void platform_watchdog_kick(void *ctx)
 {

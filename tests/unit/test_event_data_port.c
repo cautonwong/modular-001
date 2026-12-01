@@ -4,7 +4,6 @@
 
 #include "application/adapters/dl698/event_oad_view.h"
 #include "application/adapters/dl698/fr_698.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/adapters/dl698/record_capture_view.h"
 #include "application/ports/resource_access.h"
 #include "components/core/types/utils.h"

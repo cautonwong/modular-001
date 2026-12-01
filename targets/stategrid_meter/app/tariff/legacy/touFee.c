@@ -1,7 +1,6 @@
 
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "domain/tariff/tariff.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
@@ -14,6 +13,7 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 //dependencies
     //1.user define
     //2.mesg[秒]
@@ -43,12 +43,12 @@ unsigned long GetTotalMin( unsigned char* Addr )
 void rtc_get_from_tm(void *instance, uint8_t* p)
 {
     unsigned long temp = 0;
-    *p = nd_fr698_time(instance)->tm_sec;
-    *(p+1) = nd_fr698_time(instance)->tm_min;
-    *(p+2) = nd_fr698_time(instance)->tm_hour;
-    *(p+3) = nd_fr698_time(instance)->tm_mday;
-    *(p+4)= nd_fr698_time(instance)->tm_mon + 1;
-    temp = nd_fr698_time(instance)->tm_year + 1900;
+    *p = (&((stategrid_context_t *)instance)->time)->tm_sec;
+    *(p+1) = (&((stategrid_context_t *)instance)->time)->tm_min;
+    *(p+2) = (&((stategrid_context_t *)instance)->time)->tm_hour;
+    *(p+3) = (&((stategrid_context_t *)instance)->time)->tm_mday;
+    *(p+4)= (&((stategrid_context_t *)instance)->time)->tm_mon + 1;
+    temp = (&((stategrid_context_t *)instance)->time)->tm_year + 1900;
     memcpy((uint8_t*)(p+5), (uint8_t*)&temp, 2);
 }
 
@@ -88,7 +88,7 @@ void rtc_format_change_from_tm_BCD(struct tm *time, uint8_t* p)
 
 void FeeTable_Change(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 	unsigned char i,j;
 	unsigned long CurrentTime,ChangeTime,addr=0,s_index;
@@ -98,11 +98,11 @@ void FeeTable_Change(void *instance, void *pipeline)
     uint8_t payload[20] = {0};
 
 //	ptr = (unsigned char*)&mbase_cb->SeasonTable;
-    Buf[0] = nd_fr698_time(instance)->tm_min; //min,hour,day,mon,year
-    Buf[1] = nd_fr698_time(instance)->tm_hour;
-    Buf[2] = nd_fr698_time(instance)->tm_mday;
-    Buf[3] = nd_fr698_time(instance)->tm_mon+1;
-    Buf[4] = (unsigned char)(nd_fr698_time(instance)->tm_year+1900 - 2000);
+    Buf[0] = (&((stategrid_context_t *)instance)->time)->tm_min; //min,hour,day,mon,year
+    Buf[1] = (&((stategrid_context_t *)instance)->time)->tm_hour;
+    Buf[2] = (&((stategrid_context_t *)instance)->time)->tm_mday;
+    Buf[3] = (&((stategrid_context_t *)instance)->time)->tm_mon+1;
+    Buf[4] = (unsigned char)((&((stategrid_context_t *)instance)->time)->tm_year+1900 - 2000);
 	CurrentTime = GetTotalMin( Buf );
 
 	for( i=0;i<2;i++ )
@@ -128,7 +128,7 @@ void FeeTable_Change(void *instance, void *pipeline)
                     uint32_to_buf_msb(0x20210200, &payload[0]);
                     payload[4] = 8; //data len
                     payload[5] = 0x1C;//TYPE_date_time_s;
-                    rtc_format_change_from_tm(nd_fr698_time(instance),tmp);
+                    rtc_format_change_from_tm((&((stategrid_context_t *)instance)->time),tmp);
                     tmp[0] = 0; //sec = 0;
                     mem_swap_cpy(&payload[6], &tmp[0], 7);
                     recv_record_process(instance, SeasonTabCutFreeze, payload);
@@ -150,7 +150,7 @@ void FeeTable_Change(void *instance, void *pipeline)
                     uint32_to_buf_msb(0x20210200, &payload[0]);
                     payload[4] = 8; //data len
                     payload[5] = 0x1C;//TYPE_date_time_s;
-                    rtc_format_change_from_tm(nd_fr698_time(instance),tmp);
+                    rtc_format_change_from_tm((&((stategrid_context_t *)instance)->time),tmp);
                     tmp[0] = 0; //sec = 0;
                     mem_swap_cpy(&payload[6], &tmp[0], 7);
                     recv_record_process(instance, DayTabCutFreeze, payload);
@@ -191,7 +191,7 @@ void GetFeeTab(void *instance, void *pipeline)
     nd_datetime_t now;
     uint8_t day_table;
 
-    tariff_now_datetime(nd_fr698_time(instance), &now);
+    tariff_now_datetime((&((stategrid_context_t *)instance)->time), &now);
     if (tariff_lookup_reload(instance) != 0)
     {
         return;
@@ -214,7 +214,7 @@ void GetTOUFee(void *instance, void *pipeline)
     if (nd_mb_day_table_no(instance) == 0) nd_mb_day_table_no(instance) = 1;
     if (nd_mb_day_table_no(instance) > ND_TARIFF_MAX_DAY_TABLES) nd_mb_day_table_no(instance) = ND_TARIFF_MAX_DAY_TABLES;
 
-    tariff_now_datetime(nd_fr698_time(instance), &now);
+    tariff_now_datetime((&((stategrid_context_t *)instance)->time), &now);
     if (tariff_lookup_reload(instance) != 0)
     {
         return;
@@ -272,39 +272,39 @@ void Rtc_Prossecc(void *instance, void *pipeline)
 //    uint8_t buf[7];
     
     
-    if( *nd_fr698_power_state(instance) == ND_WIRE_POWER_ON )
+    if( *(&((stategrid_context_t *)instance)->ac_power_status) == ND_WIRE_POWER_ON )
     {
-        if(nd_fr698_time(instance)->tm_sec != 20)//每分鐘的20秒對時
+        if((&((stategrid_context_t *)instance)->time)->tm_sec != 20)//每分鐘的20秒對時
         {
-            nd_fr698_time(instance)->tm_sec++;
+            (&((stategrid_context_t *)instance)->time)->tm_sec++;
             
-            rtc_tm_normalize(nd_fr698_time(instance));
+            rtc_tm_normalize((&((stategrid_context_t *)instance)->time));
         }
         else
         {
-            read_mcu_rtc(0x00, nd_fr698_time(instance));
+            read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
         }
         
-        if(nd_fr698_time(instance)->tm_sec == 0)
+        if((&((stategrid_context_t *)instance)->time)->tm_sec == 0)
         {
             nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
         }
     }
     else
     {
-        nd_fr698_time(instance)->tm_sec++;
-        rtc_tm_normalize(nd_fr698_time(instance));
+        (&((stategrid_context_t *)instance)->time)->tm_sec++;
+        rtc_tm_normalize((&((stategrid_context_t *)instance)->time));
     }
     
-    if((nd_fr698_time(instance)->tm_hour == 0) && (nd_fr698_time(instance)->tm_min == 0) && (nd_fr698_time(instance)->tm_sec == 0))
+    if(((&((stategrid_context_t *)instance)->time)->tm_hour == 0) && ((&((stategrid_context_t *)instance)->time)->tm_min == 0) && ((&((stategrid_context_t *)instance)->time)->tm_sec == 0))
     {
         nd_mb_boardadjtime(instance) = 0;
-        if(nd_fr698_time(instance)->tm_year == 200) //2100年时立即归为2000年
+        if((&((stategrid_context_t *)instance)->time)->tm_year == 200) //2100年时立即归为2000年
         {
-            nd_fr698_time(instance)->tm_year = 100;
+            (&((stategrid_context_t *)instance)->time)->tm_year = 100;
         }
     }
-/*    if(nd_fr698_time(instance)->tm_min == 0)
+/*    if((&((stategrid_context_t *)instance)->time)->tm_min == 0)
     {
         nd_mb_fee(instance) |= F_ChangeTmOn + F_DAYTABChange;
     }*/

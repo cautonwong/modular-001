@@ -6,6 +6,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 
 #include "application/adapters/dl698/parameter_port.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static int parameter_index(dl698_parameter_t parameter, uint16_t *id)
 {

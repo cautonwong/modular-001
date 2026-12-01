@@ -1,6 +1,5 @@
 #include "upgrade_645_97.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "application/adapters/dl645/fr_645_context.h"
@@ -8,6 +7,8 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "port.h"
 #include "application/adapters/dl645/fr_645_env.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 //待调整     函数名替换
 
@@ -251,7 +252,7 @@ uint8_t meter_update_check(void *instance)
 		return false;
 	}
 
-	now_second = rtc_mktime(nd_fr698_time(instance));
+	now_second = rtc_mktime((&((stategrid_context_t *)instance)->time));
 	check_second = buf_to_uint32_lsb(image_transfer_state.datatime);
 	if((check_second) && (now_second >= check_second))
 	{

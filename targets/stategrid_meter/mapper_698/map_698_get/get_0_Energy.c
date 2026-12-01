@@ -1,14 +1,15 @@
 #include "fr_698.h"
 #include "port.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 
 int GET_0_Energy(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, void *ctx)
 {    
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i;
     uint16_t OI;
     uint8_t attr_index, attribute,Num;

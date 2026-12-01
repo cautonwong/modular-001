@@ -1,6 +1,7 @@
 #include "domain/events/record_message.h"
 
 #include "targets/stategrid_meter/app/app_entry.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 /* The record manager runs later in the same loop pass, after the meter-base
  * tick, so the write order matches the old pipeline recipe. */

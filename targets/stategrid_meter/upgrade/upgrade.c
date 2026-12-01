@@ -1,7 +1,8 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
+#include "components/core/types/utils.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 //测试某位是否为1
 #define	TEST_BIT_BYTE(a,x)	((a)[(x)/8] & (1<<((x)%8)))
@@ -49,7 +50,7 @@ int upgrade_file_handle(void *instance, uint8_t *data, uint16_t len, uint8_t *da
         factor_mode = true;
     }
     
-    struct upgrade_info_t *_info = (struct upgrade_info_t *)nd_instance_upgrade_info(instance);
+    struct upgrade_info_t *_info = (struct upgrade_info_t *)(&((stategrid_context_t *)instance)->upgrade_info);
     
     uint16_t frm_no = 0;
     uint16_t frm_size = 0;
@@ -127,7 +128,7 @@ int upgrade_check_handle(void *instance)
         factor_mode = true;
     }
     
-    struct upgrade_info_t *_info = (struct upgrade_info_t *)nd_instance_upgrade_info(instance);
+    struct upgrade_info_t *_info = (struct upgrade_info_t *)(&((stategrid_context_t *)instance)->upgrade_info);
     
     
     if(0xef87 != _info->magic_num){

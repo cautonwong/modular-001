@@ -2,6 +2,7 @@
 #include "domain/load_control/relay_status.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include <stddef.h>
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static int board_relay_is_off(void *ctx)
 {

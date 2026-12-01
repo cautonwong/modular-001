@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "cpu_surport.h"
@@ -81,7 +80,7 @@ static int rn8209_command(void *instance, uint8_t command)
 static int rn8209_apply_adjustment(void *instance,
                                    const struct Rn8209AdjSet_t *set)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     static const uint16_t heat_defaults[9] = {
         0x3E40, 0x3F41, 0x4042, 0x4143, 0x4244,
@@ -139,7 +138,7 @@ static int rn8209_apply_adjustment(void *instance,
 
 static int rn8209_chip_start(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     nd_rn8209_control_param_t param;
     struct Rn8209AdjSet_t set;
@@ -184,7 +183,7 @@ int rn8209_target_power(void *instance, int power_on)
 
 int rn8209_target_check(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     nd_rn8209_control_param_t param;
     struct Rn8209AdjSet_t set;
@@ -232,7 +231,7 @@ float cal_kp(unsigned int hfcst)
 /*自热补偿函数*/
 void heat_compensate(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 	uint8_t i;
 	uint16_t tmp[15],value=0,nowtime=0;
@@ -284,7 +283,7 @@ void heat_compensate(void *instance, void *pipeline)
 /* 电压影响量补偿 */
 void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 	uint16_t value=0,tmp=0;
     uint32_t s_index=0;
@@ -402,7 +401,7 @@ uint8_t get_uip(void *instance, uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t c
 /***************************** 0.5L 100%Ib 增益，相位修正 *********************************/
 void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     unsigned char i=0, Tofst , j=0, adj_buf[8];
     signed short Pgain;
@@ -540,7 +539,7 @@ unsigned long Get_Aver(void *instance, unsigned char Reg_Addr)
 //电流A/B有效值偏置修正(220V,I=0,1.0)
 unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 	unsigned long SPIOpData,s_index=0,index=0;
     unsigned char temp_buffer[8]={0,};
@@ -586,7 +585,7 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
 /************************************ 5%Ib 功率偏移修正 *******************************/
 void Poffset_adj_oneself(void *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     int32_t Gpqa, Aposa;
     uint32_t s_index = 0;
@@ -662,7 +661,7 @@ const  meterchip  Mtable[9]=
 
 uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t addr=0,lenth=0,i;
     int16_t tmp[15]={0,};
@@ -748,7 +747,7 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
 
 int rn8209c_set( void *instance, uint8_t *p_rx )
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t addr=0,lenth=0,temp_buffer[8]={0};
     int16_t tmp,temp[15]={0,};
@@ -894,7 +893,7 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
 
 void meteric_para_clr(void *instance, uint8_t *p_rx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index=0;
     uint16_t pstart=0,hfconst=0;
@@ -978,7 +977,7 @@ void get_std_uip(uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t *p_rx)
 
 uint8_t adj_10L(void *instance , uint8_t *p_rx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
     uint64_t CalcPw=0;
@@ -1039,7 +1038,7 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
 
 uint8_t adj_05L(void *instance , uint8_t *p_rx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
     uint64_t CalcPw=0;
@@ -1098,7 +1097,7 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
 
 unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t id=0,I2_value=0,in=0,addr=0;
     uint8_t cmd = 0;
@@ -1356,7 +1355,7 @@ void Electrical_measurement(void *instance, void *pipeline)
 
 void Electrical_measurement_poweron(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     unsigned long addr=0;
 //    int32_t temp = 0;

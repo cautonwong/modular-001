@@ -1,5 +1,4 @@
 #include "targets/stategrid_meter/app/message.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "resource_tool.h"
@@ -49,7 +48,7 @@ void nd_sim_stage(const char *name);
 
 int PowerOff_Save_data(stategrid_context_t *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
@@ -287,7 +286,7 @@ void SecTick_Task(stategrid_context_t * instance,  void * pipeline)
 // !!!在此app中不做IO操作!!!
 int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
@@ -490,7 +489,7 @@ int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
 
 int app_meter_lowpower_event(stategrid_context_t * instance, uint8_t event)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
     struct mbase_control_block_t* mbase_control_block;

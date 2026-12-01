@@ -5,6 +5,7 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b
 

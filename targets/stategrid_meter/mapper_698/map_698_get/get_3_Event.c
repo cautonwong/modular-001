@@ -1,5 +1,4 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "resource_ids.h"
 #include "components/core/types/type_def.h"
@@ -13,6 +12,7 @@
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_object_req_t *req)
 {
@@ -116,7 +116,7 @@ int get_3320_attr3(void *instance, uint32_t oad, uint8_t* buf,void *ctx)
 //返回0xFF 未找到对象
 uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t tempbuf[2] = {0};
     struct record_storage_id_info_t  record_id_info;
     int ret;
@@ -193,7 +193,7 @@ uint8_t get_event_oad_class(uint32_t oad)
 // 获取事件关联对象
 int get_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, num, maxnum;
     uint8_t tempbuf[200];
@@ -251,7 +251,7 @@ int get_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 // 获取事件当前记录数
 int get_current_record_number(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
     struct circular_info_t circular_info = { 0 };
     uint8_t temp[200]; 
@@ -293,7 +293,7 @@ int get_current_record_number(void *instance, uint32_t oad, uint8_t* buf, uint8_
 
 int get_current_record_number_ic_24(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
     uint8_t  i, num;
     uint16_t tims;
@@ -472,7 +472,7 @@ int get_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf, uint8_t*
 
 int get_current_value(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar )
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t sequence;
     uint8_t* p = buf;
     struct record_storage_id_info_t  record_id_info;
@@ -540,7 +540,7 @@ int get_current_value(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar )
 }
 int get_current_value_one_element_ic_24(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar, void* current_value)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
     uint32_t sequence;
     //struct circular_info_t circular_info = { 0 };
@@ -699,7 +699,7 @@ int get_current_value_ic_24(void *instance, uint32_t oad, uint8_t* buf, uint8_t*
 
 int get_time_status_record(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
     uint32_t sequence, time;
     struct circular_info_t circular_info = { 0 };
@@ -823,7 +823,7 @@ int get_time_status_record(void *instance, uint32_t oad, uint8_t* buf, uint8_t* 
 
 int get_time_status_record_one_element_ic_24(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
     uint32_t sequence, time;
     struct circular_info_t circular_info = { 0 };
@@ -1090,7 +1090,7 @@ int check_record_table_oad__support(void *instance, uint32_t oad)
 
 int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     uint8_t* p = buf;
     uint8_t tempbuf[200];

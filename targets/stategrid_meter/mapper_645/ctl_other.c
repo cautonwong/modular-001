@@ -4,7 +4,6 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "resource_ids.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "application/adapters/dl645/fr_645_context.h"
@@ -20,6 +19,7 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "components/services/time_format/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static unsigned char Cmp_RemoteCtlTime( void *instance, uint8_t* Addr );
 
@@ -66,10 +66,10 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
                 }   
             }
         }
-        TimeSec = nd_fr698_time(instance)->tm_hour;
+        TimeSec = (&((stategrid_context_t *)instance)->time)->tm_hour;
         TimeSec = TimeSec*60;
-        Lng1 = TimeSec + nd_fr698_time(instance)->tm_min;
-        Lng1 = Lng1*60 + nd_fr698_time(instance)->tm_sec;
+        Lng1 = TimeSec + (&((stategrid_context_t *)instance)->time)->tm_min;
+        Lng1 = Lng1*60 + (&((stategrid_context_t *)instance)->time)->tm_sec;
         if( ( Lng1 > 86100 ) || ( Lng1 < 301 ) )        //避免午夜零时前后5分钟校时
         {
             if(maddr_type == SA_TYPE_BROADECAST645)
@@ -86,7 +86,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
             if( (Buf[0]>23) || (Buf[1]>28) )
                 continue;
             
-            if( Buf[1] == nd_fr698_time(instance)->tm_mday )
+            if( Buf[1] == (&((stategrid_context_t *)instance)->time)->tm_mday )
             {
                 Lng2 = Buf[0];
                 Lng2 = Lng2*3600;
@@ -100,9 +100,9 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
                 }
             }
         }
-        Buf[0] = nd_fr698_time(instance)->tm_mday;  //日
-        Buf[1] = nd_fr698_time(instance)->tm_mon+1;  //月
-        Buf[2] = (uint8_t)((nd_fr698_time(instance)->tm_year + 1900)-2000);  //年
+        Buf[0] = (&((stategrid_context_t *)instance)->time)->tm_mday;  //日
+        Buf[1] = (&((stategrid_context_t *)instance)->time)->tm_mon+1;  //月
+        Buf[2] = (uint8_t)(((&((stategrid_context_t *)instance)->time)->tm_year + 1900)-2000);  //年
         Lng1 = GetTotalDay( Buf );  //当前时间
         
         Buf[0] = BCD_BYTE(*(p_rx+13));  //日
@@ -127,12 +127,12 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
                 Buf[6] = GetWeek(&Buf[3]);
                 Lng2 = GetTotalSec( Buf );  //校时时间
                 
-                Buf[0] = nd_fr698_time(instance)->tm_sec;
-                Buf[1] = nd_fr698_time(instance)->tm_min;
-                Buf[2] = nd_fr698_time(instance)->tm_hour;
-                Buf[3] = nd_fr698_time(instance)->tm_mday;
-                Buf[4] = nd_fr698_time(instance)->tm_mon+1;
-                Buf[5] = (uint8_t)((nd_fr698_time(instance)->tm_year + 1900)-2000);
+                Buf[0] = (&((stategrid_context_t *)instance)->time)->tm_sec;
+                Buf[1] = (&((stategrid_context_t *)instance)->time)->tm_min;
+                Buf[2] = (&((stategrid_context_t *)instance)->time)->tm_hour;
+                Buf[3] = (&((stategrid_context_t *)instance)->time)->tm_mday;
+                Buf[4] = (&((stategrid_context_t *)instance)->time)->tm_mon+1;
+                Buf[5] = (uint8_t)(((&((stategrid_context_t *)instance)->time)->tm_year + 1900)-2000);
                 
                 Lng1 = GetTotalSec( Buf );//当前时间
                 
@@ -156,7 +156,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
                     Buf[5] = (*(p_rx+15));
                     write_mcu_rtc(0, Buf, 7);
 
-                    read_mcu_rtc(0x00, nd_fr698_time(instance));
+                    read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
 
                     //保存校时后时间 
                     rtc_get_from_tm(instance,temp);
@@ -452,12 +452,12 @@ static unsigned char Cmp_RemoteCtlTime( void *instance, uint8_t* Addr )
 	unsigned long Lng1,Lng2;
     unsigned char Buf[6]={0,},Buf1[6]={0,},i;
     
-    Buf[0] = nd_fr698_time(instance)->tm_sec;
-    Buf[1] = nd_fr698_time(instance)->tm_min; //min,hour,day,mon,year
-    Buf[2] = nd_fr698_time(instance)->tm_hour;
-    Buf[3] = nd_fr698_time(instance)->tm_mday;
-    Buf[4] = nd_fr698_time(instance)->tm_mon+1;
-    Buf[5] = (unsigned char)(nd_fr698_time(instance)->tm_year+1900 - 2000);
+    Buf[0] = (&((stategrid_context_t *)instance)->time)->tm_sec;
+    Buf[1] = (&((stategrid_context_t *)instance)->time)->tm_min; //min,hour,day,mon,year
+    Buf[2] = (&((stategrid_context_t *)instance)->time)->tm_hour;
+    Buf[3] = (&((stategrid_context_t *)instance)->time)->tm_mday;
+    Buf[4] = (&((stategrid_context_t *)instance)->time)->tm_mon+1;
+    Buf[5] = (unsigned char)((&((stategrid_context_t *)instance)->time)->tm_year+1900 - 2000);
 	Lng1 = GetTotalSec( Buf );  //当前时间
     
 	mem_swap_cpy( Buf, Addr, 6 );    //命令有效截至时间

@@ -1,17 +1,18 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 
 int freeze_add_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
 //    uint8_t* tmp0, * tmp1;
@@ -20,7 +21,7 @@ int freeze_add_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* 
     uint16_t period, depth, OI, CaptureLen, PeriodLen, DepthLen;
     uint32_t CaptureId, PeriodId, DepthId;
     uint32_t capture_oad;
-    uint8_t* apdu_cache = nd_fr698_apdu_cache(instance); 
+    uint8_t* apdu_cache = ((stategrid_context_t *)instance)->apdu_cache; 
 
 
     struct record_storage_id_info_t  record_id_info;
@@ -178,7 +179,7 @@ int freeze_add_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* 
 
 int freeze_delete_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i, num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8],depth_buf[1 + 2 * 15];
 //    uint8_t* tmp0, * tmp1;
@@ -290,7 +291,7 @@ int freeze_delete_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_
 
 int freeze_add_multi_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t add_num, num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
 //    uint8_t* tmp0, * tmp1;
@@ -299,7 +300,7 @@ int freeze_add_multi_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t
     uint16_t period, depth, OI, CaptureLen, PeriodLen, DepthLen;
     uint32_t CaptureId, PeriodId, DepthId;
     uint32_t capture_oad;
-    uint8_t* apdu_cache = nd_fr698_apdu_cache(instance); 
+    uint8_t* apdu_cache = ((stategrid_context_t *)instance)->apdu_cache; 
 
     struct record_storage_id_info_t  record_id_info;
     int ret;
@@ -455,7 +456,7 @@ int freeze_add_multi_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t
 
 int freeze_delete_all_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t maxnum;//, scheme;//, offset;num, 
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
     uint8_t* p = buf;

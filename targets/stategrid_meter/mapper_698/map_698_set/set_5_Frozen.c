@@ -4,12 +4,13 @@
 #include "fr_698.h"
 #include "port.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/ports/resource_access.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 
 int period_check1(uint16_t oi, uint16_t* capture_period)
@@ -148,14 +149,14 @@ uint8_t capture_check(uint32_t oad, uint8_t* oad_buf)
 }
 int set_frozen_capture(void *instance, uint32_t id, uint8_t* buf, struct frozen_obj_t frozen_obj, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i,num, maxnum, scheme, offset;
     uint8_t tempbuf[200],period_buf[3 * 8], depth_buf[1 + 2 * 15];
     uint8_t* p = buf;
     uint16_t period, depth, OI, CaptureLen, PeriodLen, DepthLen;
     uint32_t CaptureId, PeriodId, DepthId;
     uint32_t oad;
-    uint8_t* apdu_cache = nd_fr698_apdu_cache(instance); 
+    uint8_t* apdu_cache = ((stategrid_context_t *)instance)->apdu_cache; 
 
     struct record_storage_id_info_t  record_id_info;
     int ret;

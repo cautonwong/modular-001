@@ -9,6 +9,7 @@
 #include "targets/stategrid_meter/board/board_flash.h"
 #include "targets/stategrid_meter/board/spi_driver.h"
 #include "targets/stategrid_meter/board/board_state.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static int iic_read_result;
 static int iic_write_result;

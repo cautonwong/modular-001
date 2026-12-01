@@ -3,7 +3,6 @@
 #include "resource_ids.h"
 #include "components/core/types/type_def.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/ports/resource_access.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
@@ -16,6 +15,8 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "application/adapters/dl645/fr_645_env.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 
 
@@ -2275,7 +2276,7 @@ int record_data_package645(void *instance, uint32_t ID, uint8_t* buf,  struct rs
 
     struct circular_info_t circular_info = {0};
     uint32_t *rcsd_req = (uint32_t *)rcsd_info; 
-    uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance) + 500;    
+    uint8_t *ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache + 500;    
     uint32_t rcsd_src[50] = {0};
     uint16_t i, read_num, number = 0;
     uint16_t judge_size, one_len = 0,len = 0;
@@ -2516,7 +2517,7 @@ int read_05( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, ui
     uint16_t rcsd_645len[51] = {0};
     struct rsd_info_t rsd_info;
     int total_len = 0, data_len = 0;
-    uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t *ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     uint8_t di1_index = 0;
 
     uint8_t *p_err = (p_tx - 4);
@@ -2781,7 +2782,7 @@ int load_search_copy_first_time(void *instance, uint8_t *buf, struct load_rsd_in
     const nd_resource_port_t *port = nd_fr645_resource_access(instance);
     uint32_t start_sec = 0, first_sec = 0, spec_sec = 0, end_sec = 0, cur_sec = 0, tmp_sec = 0;  
     struct circular_info_t circular_info = {0};
-    uint8_t *ptr_tmp = buf;//nd_fr698_apdu_cache(instance);  
+    uint8_t *ptr_tmp = buf;//((stategrid_context_t *)instance)->apdu_cache;  
     uint8_t tmpbuf[100];
     int ret = 0, orig_len = 0;
 
@@ -2810,7 +2811,7 @@ int load_search_copy_first_time(void *instance, uint8_t *buf, struct load_rsd_in
 
     start_sec = 0; //负荷记录起始时间         默认0
     
-    cur_sec = rtc_mktime(nd_fr698_time(instance)); //系统当前时间
+    cur_sec = rtc_mktime((&((stategrid_context_t *)instance)->time)); //系统当前时间
     
     spec_sec = load_rsd_info->rsd_info.start_mark; //指定 
 
@@ -2997,7 +2998,7 @@ int load_data_package645(void *instance, uint32_t ID, uint8_t* buf,  struct load
 
     struct circular_info_t circular_info = {0};
     uint32_t *rcsd_req = (uint32_t *)rcsd_info; 
-    uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance) + 500;    
+    uint8_t *ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache + 500;    
     uint32_t rcsd_src[50] = {0};
     uint16_t i, read_num, number = 0;
     uint16_t judge_size, one_len = 0,len = 0;
@@ -3196,7 +3197,7 @@ int read_06( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, ui
     struct rsd_info_t rsd_info;
     struct load_rsd_info_t load_rsd_info;
     int total_len = 0, data_len = 0;
-    uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance); //至少保证 500字节
+    uint8_t *ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache; //至少保证 500字节
     uint8_t di0_index = 0;
 
     uint8_t *p_err = (p_tx - 4);

@@ -4,6 +4,7 @@
 #include "application/ports/record_storage.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static int target_save_index(void *ctx, uint32_t oad, uint32_t *index)
 {

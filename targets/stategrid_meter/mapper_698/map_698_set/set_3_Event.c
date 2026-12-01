@@ -4,7 +4,6 @@
 #include "components/core/types/type_def.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_645_report.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -12,11 +11,12 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 // 设置事件上报标识或上报方式   mode  0: 上报标识      1:上报方式 (无tag)
 int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct record_storage_id_info_t  record_id_info;
     int ret;
     uint32_t AddrID = 0;
@@ -95,7 +95,7 @@ int fr_set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t* buf, ui
 // 设置事件关联对象
 int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, num, maxnum, Schem;
     uint8_t tempbuf[200]; //oadlist
@@ -105,7 +105,7 @@ int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
     uint16_t CaptureLen;
 //    uint32_t CaptureId;
     uint32_t oad_tmp;
-    uint8_t* apdu_cache = nd_fr698_apdu_cache(instance); 
+    uint8_t* apdu_cache = ((stategrid_context_t *)instance)->apdu_cache; 
 
     struct record_storage_id_info_t  info;
     int ret;
@@ -190,7 +190,7 @@ int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 
 int set_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct event_para_pack_t para_pack;
     uint8_t* p;
     int16_t ret;

@@ -2,7 +2,6 @@
 #include "domain/tariff/tariff.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
@@ -11,6 +10,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 
 typedef struct 
@@ -76,12 +76,12 @@ const general_set4  general_set4_talble[] =
 
 int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 //    struct mbase_control_block_t* mbase_cb;
     uint16_t oad,i,year2;
     uint8_t attribute,timer[6];
     uint8_t* p = buf;
-    uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     uint32_t addr=0;
     uint16_t tag_datalen = 0, datalen = 0;
     
@@ -190,14 +190,14 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_s
 
 int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i;
     uint8_t* p = buf;
     uint32_t addr=0;
     uint8_t index = 0;
-    uint8_t *tmp = nd_fr698_apdu_cache(instance);
-    uint8_t *tmp_cache = nd_fr698_apdu_cache(instance);
+    uint8_t *tmp = ((stategrid_context_t *)instance)->apdu_cache;
+    uint8_t *tmp_cache = ((stategrid_context_t *)instance)->apdu_cache;
     uint8_t count, len,maxlen;
 
     if(!nd_mb_valid(instance))
@@ -270,9 +270,9 @@ int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 
 int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t j, i,timer[6], num, Tnum, tmpbuf[60] ={0};
-    uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     uint8_t* p = buf;
     uint32_t addr=0, chn;
     uint16_t idl = 0,year2, tmpid1;
@@ -478,9 +478,9 @@ int after_Time_set_hook(void *instance)
     clr_last_bill_time(instance, LastBillingTime);
     clr_last_bill_time(instance, LastDayFreezTime);
     
-    if (nd_fr698_time(instance)->tm_sec == 0)
+    if ((&((stategrid_context_t *)instance)->time)->tm_sec == 0)
     {
-        nd_fr698_time(instance)->tm_sec = 1; //规避冻结临界时间。最坏情况为时间跳1秒 ，30s后恢复
+        (&((stategrid_context_t *)instance)->time)->tm_sec = 1; //规避冻结临界时间。最坏情况为时间跳1秒 ，30s后恢复
     }
     write_powerdown_time(instance);
     
@@ -488,7 +488,7 @@ int after_Time_set_hook(void *instance)
 }
 int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {    
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t oad,year2,year1;
     uint8_t index,attribute,i,num,buffer[42]={0},temp[114]={0},num_hourtab=0,year,timer[6];
     int dar =0;
@@ -563,11 +563,11 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                 settimebuf[6] = GetWeek(&timer[0]);
                 write_mcu_rtc(0, settimebuf, 7);
 
-                read_mcu_rtc(0x00, nd_fr698_time(instance));
+                read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
                 
                 mem_swap_cpy((uint8_t*)&year2, buffer, 2);
-                year1 = nd_fr698_time(instance)->tm_year + 1900;
-                if((buffer[3] != nd_fr698_time(instance)->tm_mday) || (buffer[2] != (nd_fr698_time(instance)->tm_mon+1)) || (year2 != year1))  //跨日，清除广播校时标志位
+                year1 = (&((stategrid_context_t *)instance)->time)->tm_year + 1900;
+                if((buffer[3] != (&((stategrid_context_t *)instance)->time)->tm_mday) || (buffer[2] != ((&((stategrid_context_t *)instance)->time)->tm_mon+1)) || (year2 != year1))  //跨日，清除广播校时标志位
                 {
                     nd_mb_boardadjtime(instance) = 0;
                 }

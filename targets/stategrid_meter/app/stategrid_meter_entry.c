@@ -1,5 +1,4 @@
 #include "targets/stategrid_meter/board/uart_driver.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/board/board_io.h"
@@ -353,7 +352,7 @@ static void publish_power_event(stategrid_context_t *instance, uint8_t on)
 
 static void power_tick(stategrid_context_t *instance)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 #ifndef WIN32
     uint32_t addr = 0;
@@ -578,7 +577,7 @@ static int energy_region_free(stategrid_context_t *instance, uint32_t *out_used)
 
 int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     stategrid_context_t *ctx = instance;
 

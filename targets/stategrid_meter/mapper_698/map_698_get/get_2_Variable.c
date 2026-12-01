@@ -1,10 +1,11 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 typedef struct 
 {
@@ -34,7 +35,7 @@ const ATBE3 Atbe3_table[] =
 
 int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t* p = buf;
     uint8_t i,j,maxnum=0;
     uint16_t oad;

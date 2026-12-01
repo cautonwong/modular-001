@@ -2,6 +2,7 @@
 #include "domain/common/timer.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include <stddef.h>
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 static void board_start_one(void *ctx, uint8_t timer_id, uint32_t count)
 {

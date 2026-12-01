@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "application/adapters/dl698/event_oad_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/adapters/dl698/record_capture_view.h"
 #include "application/ports/resource_access.h"
 #include "components/core/types/utils.h"
@@ -237,7 +236,7 @@ static int event_report_committed(void *ctx, uint16_t record_id)
     }
     report_3320list_add(ctx, oad | (event_scheme << 13), (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
     if (PowerOffS == record_id) {
-        if ((*nd_fr698_power_state(ctx) == ND_WIRE_POWER_ON)
+        if ((((stategrid_context_t *)ctx)->ac_power_status == ND_WIRE_POWER_ON)
             && (nd_mb_power_on_sec_accum(ctx)
                 >= nd_mb_active_report_sec_limit(ctx))) {
             nd_mb_active_report_cmdtype(ctx) |= ACTIVE_REPORT_3011_START;

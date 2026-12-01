@@ -1,7 +1,6 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "components/core/fifo/fifo.h"
 #include "targets/stategrid_meter/app/display_applications.h"
 #include "application/adapters/dl698/fr_698.h"
@@ -11,6 +10,7 @@
 #include "components/services/time_format/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "components/core/types/utils.h"
 
 #define PROGRAMEND1	0x03FFFF	//程序空间1结束地址
 #define PROGRAMPROZ	0x03FFFF//0x03F800	//程序保护区起始地址
@@ -45,7 +45,7 @@ int16_t ActionFile( void *instance, uint32_t id, uint8_t* inbuf, uint16_t buf_si
 	unsigned char BufA[16], RnBuf[64];
 //	unsigned char code *Code_Flash_Char;
     const unsigned char *Code_Flash_Char;
-	unsigned char *RtBuf = nd_fr698_apdu_cache(instance);
+	unsigned char *RtBuf = ((stategrid_context_t *)instance)->apdu_cache;
 	uint16_t cc16,DataLen;
 	uint32_t cc32;
     uint8_t *p = inbuf;
@@ -131,12 +131,12 @@ int16_t ActionFile( void *instance, uint32_t id, uint8_t* inbuf, uint16_t buf_si
 
 int _f101_m127_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void* ctx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t  i, count, maxnum;
     uint8_t* p = buf;
     uint32_t s_index = 0;
-    uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
 
     if (!nd_mb_valid(instance))
     {
@@ -163,7 +163,7 @@ int _f101_m127_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
     obj_right = buf_to_uint16_msb(p + 4);
     p += 4;
 
-    nd_fr698_apdu_cache(instance)[0] = 0;
+    ((stategrid_context_t *)instance)->apdu_cache[0] = 0;
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
     nd_get_index_port(port, s_index, ptr_tmp, SecurityMode_EXData_LEN);
 
@@ -191,7 +191,7 @@ int _f101_m127_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
                 memcpy(ptr_tmp + 2, (uint8_t*)&obj_right, 2);
 
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
-                nd_set_index_port(port, s_index, nd_fr698_apdu_cache(instance), SecurityMode_EXData_LEN);
+                nd_set_index_port(port, s_index, ((stategrid_context_t *)instance)->apdu_cache, SecurityMode_EXData_LEN);
 
                 return (p - buf);
             }
@@ -202,20 +202,20 @@ int _f101_m127_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
 
     memcpy(ptr_tmp, (uint8_t*)&obj_oi, 2);
     memcpy(ptr_tmp+2, (uint8_t*)&obj_right, 2);
-    nd_fr698_apdu_cache(instance)[0]++;
+    ((stategrid_context_t *)instance)->apdu_cache[0]++;
 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
-    nd_set_index_port(port, s_index, nd_fr698_apdu_cache(instance), SecurityMode_EXData_LEN);
+    nd_set_index_port(port, s_index, ((stategrid_context_t *)instance)->apdu_cache, SecurityMode_EXData_LEN);
 
     return (p - buf);
 }
 int _f101_m128_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void* ctx) 
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t  i, count, maxnum;
     uint8_t* p = buf;
     uint32_t s_index = 0;
-    uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     uint16_t oi, tmp_oi;
     if (!nd_mb_valid(instance))
     {
@@ -230,7 +230,7 @@ int _f101_m128_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
 
     oi = buf_to_uint16_msb(p);
     p += 2;
-    nd_fr698_apdu_cache(instance)[0] = 0;
+    ((stategrid_context_t *)instance)->apdu_cache[0] = 0;
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
     nd_get_index_port(port, s_index, ptr_tmp, SecurityMode_EXData_LEN);
 
@@ -259,22 +259,22 @@ int _f101_m128_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
         return -DAR_OTHERS_ERROR;
     }
 
-    nd_fr698_apdu_cache(instance)[0]--;
-    memcpy(ptr_tmp, ptr_tmp + 4, nd_fr698_apdu_cache(instance) + SecurityMode_EXData_LEN - ptr_tmp);
+    ((stategrid_context_t *)instance)->apdu_cache[0]--;
+    memcpy(ptr_tmp, ptr_tmp + 4, ((stategrid_context_t *)instance)->apdu_cache + SecurityMode_EXData_LEN - ptr_tmp);
 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
-    nd_set_index_port(port, s_index, nd_fr698_apdu_cache(instance), SecurityMode_EXData_LEN);
+    nd_set_index_port(port, s_index, ((stategrid_context_t *)instance)->apdu_cache, SecurityMode_EXData_LEN);
 
     return (p - buf);
 
 }
 int _f101_m129_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void* ctx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t  i,count;
     uint8_t* p = buf;
     uint32_t s_index = 0;
-    uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     if (!nd_mb_valid(instance))
     {
         return -DAR_OTHERS_ERROR;
@@ -292,7 +292,7 @@ int _f101_m129_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
     }
     p++;
 
-    nd_fr698_apdu_cache(instance)[0] = 0;
+    ((stategrid_context_t *)instance)->apdu_cache[0] = 0;
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
     nd_get_index_port(port, s_index, ptr_tmp, SecurityMode_EXData_LEN);
 
@@ -310,7 +310,7 @@ int _f101_m129_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
     while (num--)
     {
         noadd_flag = 0;
-        ptr_tmp = nd_fr698_apdu_cache(instance) + 1;
+        ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache + 1;
         p += 2;
 
         if ((p[0] != TYPE_OI) || (p[3] != TYPE_long_unsigned))
@@ -361,10 +361,10 @@ int _f101_m129_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
 
     if (write_flag == 1)
     {
-        nd_fr698_apdu_cache(instance)[0] = count;
+        ((stategrid_context_t *)instance)->apdu_cache[0] = count;
 
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SecurityMode_EXData);
-        nd_set_index_port(port, s_index, nd_fr698_apdu_cache(instance), SecurityMode_EXData_LEN);
+        nd_set_index_port(port, s_index, ((stategrid_context_t *)instance)->apdu_cache, SecurityMode_EXData_LEN);
 
         return (p - buf);
     }
@@ -426,7 +426,7 @@ int connect_failture(void *instance, uint8_t* req_buf, nd_dl698_object_rsp_t* rs
 
 int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     struct fifo_t out = { rsp->data, 0, 0, rsp->capacity };
     struct fifo_t* cache = &out;
@@ -441,7 +441,7 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
     int16_t complen;
     uint8_t *p = buf,disp_sequ=0;
     uint32_t temp = 0,s_index=0,addr=0,displayid=0,displayoad1=0,displayoad2=0;
-    uint8_t* ptr_tmp = nd_fr698_apdu_cache(instance);
+    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     uint8_t i, tmp_len = 0;
     uint8_t* p_tx = cache->buf_ptr;
     uint8_t* p_data;
