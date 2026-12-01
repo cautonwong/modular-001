@@ -5,8 +5,8 @@
 `domain/events/legacy/gs_record.h` 声明了一批 target 侧记录存储函数。两个
 application 适配器直接 include 它：
 
-- `application/adapters/dl698/fr_698_connect.c`
-- `application/adapters/dl698/fr_axdr.c`
+- `components/protocol/dl698/fr_698_connect.c`
+- `components/protocol/dl698/fr_axdr.c`
 
 这违反依赖方向。application 应该依赖消费者定义的端口，target 实现端口。
 `gs_record.h` 目前还被 18 个 target 文件使用，不能直接删除。

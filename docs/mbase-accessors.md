@@ -23,7 +23,7 @@
 - 布局操作：112 处 `offsetof` 分布在 24 个文件，70 处 `nd_set_offset`，29 处 `sizeof(字段)`，62 处 `memcpy/memset`。
 - 分域统计：适配器 6 个文件约 117 处；mapper_645 13 个文件 324 处；mapper_698 24 个文件 404 处；legacy 功能 21 个文件 352 处；组装入口 4 个文件约 92 处。
 - 已有三种访问器模式：
-  - `application/adapters/dl698/meter_base_view.h` 加 `targets/stategrid_meter/app/meter_base_adapter.c`，30 个指针 getter，231 次调用。
+  - `components/protocol/dl698/meter_base_view.h` 加 `targets/stategrid_meter/app/meter_base_adapter.c`，30 个指针 getter，231 次调用。
   - `fr_645_env` 加 `targets/stategrid_meter/app/fr_645_env_adapter.c`，12 个指针 getter，104 次调用。
   - `fr_698_env` 加 `targets/stategrid_meter/app/fr_698_env_adapter.c`，管 instance 和 pipeline，不碰 mbase 字段。
 - `domain/metering/metering_energy_port.h` 已把电能账本变成不透明 `nd_energy_ledger_t`。

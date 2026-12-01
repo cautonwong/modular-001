@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/dl698_time.h"
+#include "components/protocol/dl698/dl698_time.h"
 
 void setUp(void) {}
 

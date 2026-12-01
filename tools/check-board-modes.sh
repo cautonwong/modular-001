@@ -17,7 +17,7 @@ freertos="${FREERTOS_KERNEL_DIR:-$root/infra/third_party/freertos/FreeRTOS-Kerne
 common_includes=(
     -I "$root"
     -I "$root/infra/kernel"
-    -I "$root/application/adapters/dl698"
+    -I "$root/components/protocol/dl698"
     -I "$soc"
     -I "$soc/vendor"
     -I "$soc/vendor/Lib_Driver/inc"

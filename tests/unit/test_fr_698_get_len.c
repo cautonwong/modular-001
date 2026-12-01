@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/fr_698_esam.h"
-#include "application/adapters/dl698/fr_698_internal.h"
+#include "components/protocol/dl698/fr_698_esam.h"
+#include "components/protocol/dl698/fr_698_internal.h"
 
 struct fake_instance_t {
     uint8_t unused;

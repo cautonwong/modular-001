@@ -143,21 +143,21 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/core/ports/record_storage.c
     ${BLADE_ROOT}/components/core/ports/meter_base.c
     ${BLADE_ROOT}/components/core/ports/resource_access.c
-    ${BLADE_ROOT}/application/adapters/dl698/dl698_time.c
-    ${BLADE_ROOT}/application/adapters/dl698/parameter_port.c
-    ${BLADE_ROOT}/application/adapters/dl698/report_list.c
-    ${BLADE_ROOT}/application/adapters/dl698/report_encoder.c
-    ${BLADE_ROOT}/application/adapters/dl698/security_encoder.c
-    ${BLADE_ROOT}/application/adapters/dl645/fr_645_matcher.c
-    ${BLADE_ROOT}/application/adapters/dl645/fr_645_pack.c
-    ${BLADE_ROOT}/application/adapters/dl645/fr_645_data.c
-    ${BLADE_ROOT}/application/adapters/dl645/fr_645_addr.c
-    ${BLADE_ROOT}/application/adapters/dl645/fr_645_password.c
-    ${BLADE_ROOT}/application/adapters/dl698/report_policy.c
-    ${BLADE_ROOT}/application/adapters/dl698/report_retry.c
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_matcher.c
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_pack.c
-    ${BLADE_ROOT}/application/adapters/dl698/fr_axdr_codec.c
+    ${BLADE_ROOT}/components/protocol/dl698/dl698_time.c
+    ${BLADE_ROOT}/components/protocol/dl698/parameter_port.c
+    ${BLADE_ROOT}/components/protocol/dl698/report_list.c
+    ${BLADE_ROOT}/components/protocol/dl698/report_encoder.c
+    ${BLADE_ROOT}/components/protocol/dl698/security_encoder.c
+    ${BLADE_ROOT}/components/protocol/dl645/fr_645_matcher.c
+    ${BLADE_ROOT}/components/protocol/dl645/fr_645_pack.c
+    ${BLADE_ROOT}/components/protocol/dl645/fr_645_data.c
+    ${BLADE_ROOT}/components/protocol/dl645/fr_645_addr.c
+    ${BLADE_ROOT}/components/protocol/dl645/fr_645_password.c
+    ${BLADE_ROOT}/components/protocol/dl698/report_policy.c
+    ${BLADE_ROOT}/components/protocol/dl698/report_retry.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_matcher.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_pack.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_axdr_codec.c
     ${BLADE_ROOT}/components/core/ports/platform.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
@@ -235,24 +235,24 @@ target_sources(test_demand_adapter PRIVATE
 target_link_libraries(test_time_format PRIVATE blade_domain)
 
 target_sources(test_event_catalog PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/event_oad_view.c
+    ${BLADE_ROOT}/components/protocol/dl698/event_oad_view.c
 )
 target_sources(test_record_capture PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/record_capture_view.c
+    ${BLADE_ROOT}/components/protocol/dl698/record_capture_view.c
 )
 target_sources(test_power_event PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/event_oad_view.c
+    ${BLADE_ROOT}/components/protocol/dl698/event_oad_view.c
 )
 target_sources(test_program_list PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/event_oad_view.c
+    ${BLADE_ROOT}/components/protocol/dl698/event_oad_view.c
 )
 
 target_sources(test_security_mode PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
+    ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
 )
 
 target_sources(test_security_mode_map PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
+    ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
 )
 
 target_sources(test_tariff_check_645 PRIVATE
@@ -260,7 +260,7 @@ target_sources(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/components/core/types/utils.c
 )
 target_include_directories(test_tariff_check_645 PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl645
+    ${BLADE_ROOT}/components/protocol/dl645
     ${BLADE_ROOT}/targets/stategrid_meter/app
     ${BLADE_ROOT}/targets/stategrid_meter
 )
@@ -291,26 +291,26 @@ set_source_files_properties(
 )
 
 target_sources(test_fr_698_frame PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_frame.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
 )
 target_sources(test_fr_698_segment PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_segment.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_segment.c
 )
 target_sources(test_fr_698_connect_len PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_connect.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_connect.c
     ${BLADE_ROOT}/components/core/ports/record_storage.c
 )
 target_sources(test_fr_698_gatekeeper PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_gatekeeper.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_gatekeeper.c
 )
 target_sources(test_fr_698_get_len PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_get.c
 )
 target_sources(test_dl698_object_port PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_get.c
 )
 target_sources(test_dl645_object_port_mapping PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl645/fr_645.c
+    ${BLADE_ROOT}/components/protocol/dl645/fr_645.c
     ${BLADE_ROOT}/components/core/types/utils.c
 )
 target_sources(test_dl645_object_port_root PRIVATE
@@ -328,8 +328,8 @@ target_sources(test_event_data_port PRIVATE
     ${BLADE_ROOT}/components/core/types/utils.c
 )
 target_sources(test_dl698_security_mode PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_security.c
-    ${BLADE_ROOT}/application/adapters/dl698/security_mode_map.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_security.c
+    ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
 )
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
@@ -338,10 +338,10 @@ target_include_directories(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_fr_698_set_len PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_set.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_set.c
 )
 target_sources(test_fr_698_client PRIVATE
-    ${BLADE_ROOT}/application/adapters/dl698/fr_698_client.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c
 )
 target_sources(test_idis_board_transport_context PRIVATE
     ${BLADE_ROOT}/targets/idis_ip_meter/board/board_transport.c

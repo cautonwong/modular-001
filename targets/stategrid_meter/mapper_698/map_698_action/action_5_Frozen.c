@@ -2,7 +2,7 @@
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "application/adapters/dl698/fr_698.h"
+#include "components/protocol/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"

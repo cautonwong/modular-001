@@ -3,7 +3,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/display_applications.h"
-#include "application/adapters/dl698/fr_698_esam.h"
+#include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "components/core/types/utils.h"

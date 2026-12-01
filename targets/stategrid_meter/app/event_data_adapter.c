@@ -2,14 +2,14 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/event_oad_view.h"
-#include "application/adapters/dl698/record_capture_view.h"
+#include "components/protocol/dl698/event_oad_view.h"
+#include "components/protocol/dl698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/port.h"
-#include "application/adapters/dl645/fr_645_report.h"
+#include "components/protocol/dl645/fr_645_report.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

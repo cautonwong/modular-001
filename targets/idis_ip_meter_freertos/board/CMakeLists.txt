@@ -18,7 +18,7 @@ target_include_directories(board PRIVATE
     ${SOC}/vendor
     ${SOC}/vendor/Lib_Driver/inc
     ${ROOT}/infra/third_party/arm/cmsis
-    ${ROOT}/application/adapters/dl698)
+    ${ROOT}/components/protocol/dl698)
 target_compile_options(board PRIVATE
     -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables
     -Werror=incompatible-pointer-types

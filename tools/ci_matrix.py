@@ -312,7 +312,7 @@ def main() -> int:
     print("== shared checks ==")
     for label, command in [
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
-        ("check:adapters-size", [sys.executable, str(root / "tools/check_adapters_size.py")]),
+        ("check:protocol-size", [sys.executable, str(root / "tools/check_protocol_size.py")]),
         ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),
         ("check:evidence-stale", [sys.executable, str(root / "tools/check_evidence_stale.py")]),
         ("check:product-callers", [sys.executable, str(root / "tools/check_product_callers.py")]),

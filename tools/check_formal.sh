@@ -105,7 +105,7 @@ if need cbmc; then
     # recursion at a useful size.
     cbmc_check "698 A-XDR bounded length decoder" 324 \
         "$ROOT/formal/cbmc/axdr_698_len.c" \
-        "$ROOT/application/adapters/dl698/fr_axdr_codec.c" \
+        "$ROOT/components/protocol/dl698/fr_axdr_codec.c" \
         -I "$ROOT" \
         --unwind 3 --unwinding-assertions --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check || FAILED=1

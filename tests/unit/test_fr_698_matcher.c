@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/fr_698_context.h"
-#include "application/adapters/dl698/fr_698_matcher.h"
+#include "components/protocol/dl698/fr_698_context.h"
+#include "components/protocol/dl698/fr_698_matcher.h"
 
 void setUp(void) {}
 void tearDown(void) {}

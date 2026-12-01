@@ -49,7 +49,7 @@
 | 业务策略 / 规则 | 语义策略在 `domain/`；客户策略数据在 `products/` 和 `targets/`；不下沉到适配器 |
 | 工作流 / Agent / Skill | `tools/` 与开发侧脚本，不进产品固件 |
 | 客户定制逻辑 | `products/`、`targets/<product>/` 和 board 包 |
-| 外部系统适配器 | `application/adapters/`、`components/protocol`、`components/services`、`infra/` |
+| 外部系统适配器 | `components/protocol/`、`components/protocol`、`components/services`、`infra/` |
 | UI / 页面 / 交互 | `targets/` 的人机交互与显示代码 |
 
 判据：新增或修改逻辑时，先问它变化的频率有多高，再问它该待在哪一层。`check:layers` 和 `check:components` 固定依赖方向，`check:product-callers` 固定产品闭包；变化频率是它们管不到的语义判据。
@@ -135,7 +135,7 @@ flowchart TB
         Bus["bus"]
     end
 
-    subgraph Application["application/adapters"]
+    subgraph Application["components/protocol"]
         DL698["DL/T 698 适配"]
         DL645["DL/T 645 适配"]
     end

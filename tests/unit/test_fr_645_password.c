@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl645/fr_645_password.h"
+#include "components/protocol/dl645/fr_645_password.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -211,7 +211,7 @@ R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
   `adapters/fr_645_report.c`（8）、`metering/legacy/energy.c`（5）、
   `apps/app_meter_base_entry.c`（3）、`events/legacy/gs_meter_program_event.c`
   （4）、`events/legacy/gs_rtc_err_event.c`（3）、`stategrid_meter_entry.c`（2）、
-  `tariff/legacy/touFee.c`（1）、`application/adapters/dl698/fr_axdr.c`（1）。
+  `tariff/legacy/touFee.c`（1）、`components/protocol/dl698/fr_axdr.c`（1）。
   批次 1 的实际调用点需要 R1 曾以“无调用者”删掉的 4 个入口
   （`log_clean`、`log_append`、`log_append_revise`、`get_offset`），本次按真实
   调用者补回，入口仍是先查空端口和空回调再 `port->fn(port->ctx, ...)`；没有

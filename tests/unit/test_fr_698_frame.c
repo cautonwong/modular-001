@@ -3,8 +3,8 @@
 #include <string.h>
 #include <time.h>
 
-#include "application/adapters/dl698/fr_698_context.h"
-#include "application/adapters/dl698/fr_698_internal.h"
+#include "components/protocol/dl698/fr_698_context.h"
+#include "components/protocol/dl698/fr_698_internal.h"
 #include "components/core/fifo/fifo.h"
 #include "support/fake_meter_base.h"
 

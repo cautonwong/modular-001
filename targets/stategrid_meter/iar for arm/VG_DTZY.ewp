@@ -357,8 +357,8 @@
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\mapper_645</state>
-                    <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
-                    <state>$PROJ_DIR$\..\..\..\application\adapters\dl645</state>
+                    <state>$PROJ_DIR$\..\..\..\components\protocol\dl698</state>
+                    <state>$PROJ_DIR$\..\..\..\components\protocol\dl645</state>
                     <state>$PROJ_DIR$\..\board</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
                     <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
@@ -1426,7 +1426,7 @@
                     <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
-                    <state>$PROJ_DIR$\..\..\..\application\adapters\dl698</state>
+                    <state>$PROJ_DIR$\..\..\..\components\protocol\dl698</state>
                     <state>$PROJ_DIR$\..\board</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
                     <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
@@ -2209,22 +2209,22 @@
         <group>
             <name>dl645</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\fr_645.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_matcher.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\fr_645_matcher.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_pack.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\fr_645_pack.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_data.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\fr_645_data.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_addr.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\fr_645_addr.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl645\fr_645_password.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl645\fr_645_password.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\app\adapters\fr_645_report.c</name>
@@ -2233,46 +2233,46 @@
         <group>
             <name>dl698</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_frame.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_frame.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_pack.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_pack.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_matcher.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_matcher.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_segment.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_segment.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_gatekeeper.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_gatekeeper.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_tx.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_tx.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_client.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_client.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_state.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_state.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_action.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_action.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_comm.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_comm.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\dl698_time.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\dl698_time.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\parameter_port.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\parameter_port.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_list.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_list.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\core\ports\platform.c</name>
@@ -2287,47 +2287,47 @@
                 <name>$PROJ_DIR$\..\..\..\components\core\ports\resource_access.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_connect.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\security\fr_698_esam.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_get.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_get.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_security.c</name>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\security_mode_map.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_security.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\security_mode_map.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_flow.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_flow.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_input.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_input.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_esam_encode.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_encode.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_set.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_set.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_axdr.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_axdr.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_axdr_codec.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_axdr_codec.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_report.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_report.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_report_frames.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_report_frames.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_encoder.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_encoder.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\security_encoder.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\security_encoder.c</name>
             </file>
         </group>
         <group>
@@ -2655,10 +2655,10 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_policy.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_policy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_retry.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_retry.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
@@ -2697,10 +2697,10 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\power_event.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\event_oad_view.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\event_oad_view.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\record_capture_view.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\record_capture_view.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\neutral_current.c</name>

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/fr_axdr_codec.h"
+#include "components/protocol/dl698/fr_axdr_codec.h"
 
 void setUp(void) {}
 void tearDown(void) {}

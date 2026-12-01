@@ -1,6 +1,6 @@
 # CONNECT 拒绝规则（698）
 
-2026-11-24。适用于 `application/adapters/dl698/fr_698_connect.c` 的
+2026-11-24。适用于 `components/protocol/dl698/fr_698_connect.c` 的
 `fr_handle_connect`。B5 修复了失败认证的回滚顺序。
 
 ## 规则

@@ -30,18 +30,18 @@ wave 按所有权执行；守卫只检查所有权不变式，不再为单个 fi
 
 | 项 | 当前文件 | 目标层/组件 | 接口或端口 | wave |
 | --- | --- | --- | --- | --- |
-| C2.2 权限策略 | `domain/security/security_mode.{c,h}` | 语义判定留 `domain/security`；OI/OAD/word 表进 `application/adapters/dl698` | domain 新 `security_policy`：按操作类（GET/SET/ACTION）× 安全等级判定；dl698 把 OI/OAD 映射成操作类 | W2 |
-| C2.2 请求分类 | `domain/security/security_request.{c,h}` | 语义请求结构与判定留 `domain/security`（去掉 oad 与 wire choice）；OI/OAD/wire choice 映射进 `application/adapters/dl698` | domain `nd_security_request_t`：security/verification choice 的语义值、auth timeout、plain_read_allowed、report/get 判定；dl698 把 OI/OAD 和 wire choice 映射进该结构 | W2 |
+| C2.2 权限策略 | `domain/security/security_mode.{c,h}` | 语义判定留 `domain/security`；OI/OAD/word 表进 `components/protocol/dl698` | domain 新 `security_policy`：按操作类（GET/SET/ACTION）× 安全等级判定；dl698 把 OI/OAD 映射成操作类 | W2 |
+| C2.2 请求分类 | `domain/security/security_request.{c,h}` | 语义请求结构与判定留 `domain/security`（去掉 oad 与 wire choice）；OI/OAD/wire choice 映射进 `components/protocol/dl698` | domain `nd_security_request_t`：security/verification choice 的语义值、auth timeout、plain_read_allowed、report/get 判定；dl698 把 OI/OAD 和 wire choice 映射进该结构 | W2 |
 | C2.2 ESAM 结果 | `domain/security/esam_result.{c,h}` | `components/services/security`（*） | `nd_esam_result_class_t` 语义分类；adapter 消费 | W2 |
 | C2.4 时间编码 | `domain/common/time_format.{c,h}` | `components/services/time_format` | 共享 wire 时间编解码；消费者同时有 645 mapper（ctl_14_check.c、ctl_14_write.c、ctl_other.c）与 698 mapper（fr_axdr.c、set_4_Parameter.c、action_4_Parameter.c、action_f_Other.c），另有 `tariff/legacy/touFee.c` 与 host 测试。application 不能 include protocol，645/698 mapper 也不能互相依赖，services 是唯一被 application 与 product 同时允许的共享层 | W3 |
 | C2.5 push 设置 | `domain/push/push.{c,h}` | `components/services/push` | 设置/目标结构；消费者只有 IDIS 两个 target（`app/main.c`、cosem `nd_ic_push.c`）与 host 测试，没有 application/stategrid 消费者 | W3 |
-| C2.6 记录捕获/事件 OAD | `domain/events/record_capture.{c,h}`、`power_event.{c,h}`、`program_list.{c,h}`、`event_catalog.{c,h}` | 事件 identity/kind/去抖留 `domain/events`；OAD 映射、可见性规则、`0xAA` 后缀进 `application/adapters/dl698` | domain 保留 kind/identity；dl698 提供 `record_capture_view`、`event_oad_view`（含 power-off 后缀判定） | W3 |
+| C2.6 记录捕获/事件 OAD | `domain/events/record_capture.{c,h}`、`power_event.{c,h}`、`program_list.{c,h}`、`event_catalog.{c,h}` | 事件 identity/kind/去抖留 `domain/events`；OAD 映射、可见性规则、`0xAA` 后缀进 `components/protocol/dl698` | domain 保留 kind/identity；dl698 提供 `record_capture_view`、`event_oad_view`（含 power-off 后缀判定） | W3 |
 | C2.7 冻结容量 | `domain/freeze/storage.{c,h}` | `infra/storage/freeze_layout` | `nd_freeze_scheme_units` 的扇区/字节数学；唯一调用者是 target `gs_freeze.c`，product 可直接 include infra；domain 不定义容量端口、组合根不绑定（将来 domain 真需要容量时再按消费者定义端口） | W3 |
 | C2.8 M-Bus | `domain/mbus/mbus_client.{c,h}` | `components/services/mbus` | 地址分配与身份归 adapter/服务；IDIS cosem 消费 | W3 |
 | C2.9 bus 主题 | `components/core/bus/nd_bus.{c,h}` | 保留协议中立事件；删除无订阅者的帧主题 | 全仓唯一订阅者是 `tests/unit/test_nd_bus.c`，生产代码没有订阅者；DL698/DL645 frame 主题和 frame payload 删除，stategrid entry 的 frame publish 同步删除；等出现真实订阅者时再评审 adapter 注册 API | W4 |
-| C6.1 客户常量（剩余） | `domain/events/power_event.*` 的 `0xAA` 后缀；`domain/common/status.h` 的 `0xAA`/`0x55` 客户事件码 | 后缀规则进 `application/adapters/dl698`；`status.h` 只留语义值，客户码进 target wire 头 | domain 只留 `ND_STATUS_SET/RESET`、`ND_POWER_ON/OFF` 语义值（1/0）；`0xAA`/`0x55` 移到 target `meter_wire_status.h`；target 端口 read 把 wire 映射成语义、write 反向映射；target 直接比较控制块用 wire 头，application 只比较语义；dl698 `event_oad_view` 判后缀；target `customer_event_map(wire_code)` → `nd_event_kind_t` | W3（后缀）/W5（客户码） |
+| C6.1 客户常量（剩余） | `domain/events/power_event.*` 的 `0xAA` 后缀；`domain/common/status.h` 的 `0xAA`/`0x55` 客户事件码 | 后缀规则进 `components/protocol/dl698`；`status.h` 只留语义值，客户码进 target wire 头 | domain 只留 `ND_STATUS_SET/RESET`、`ND_POWER_ON/OFF` 语义值（1/0）；`0xAA`/`0x55` 移到 target `meter_wire_status.h`；target 端口 read 把 wire 映射成语义、write 反向映射；target 直接比较控制块用 wire 头，application 只比较语义；dl698 `event_oad_view` 判后缀；target `customer_event_map(wire_code)` → `nd_event_kind_t` | W3（后缀）/W5（客户码） |
 | C6.2 清单可达性 | IDIS 清单含无 caller 的 domain 组件 | 按 product 闭包删选未用组件；comm_plc 保留 dl698 | 无（清单 + 新守卫） | W2 起逐 wave |
-| C6.3 meter_base_view | `application/adapters/dl698/meter_base_view.h` | 头移到 `targets/stategrid_meter/persistence`（该组件 paths 拥有）；`application/ports/meter_base.h` 定义 typed vtable | 34 个 `nd_mb_*` 符号各一个函数指针，真实签名（数组显式 channel/client，字节缓冲返回指针，save 无参，status/power 返回语义）；无 field enum/switch；const 放 flash；target 薄包装，组合根绑定一次 | W5 |
+| C6.3 meter_base_view | `components/protocol/dl698/meter_base_view.h` | 头移到 `targets/stategrid_meter/persistence`（该组件 paths 拥有）；`application/ports/meter_base.h` 定义 typed vtable | 34 个 `nd_mb_*` 符号各一个函数指针，真实签名（数组显式 channel/client，字节缓冲返回指针，save 无参，status/power 返回语义）；无 field enum/switch；const 放 flash；target 薄包装，组合根绑定一次 | W5 |
 
 （*）`esam_result` 若放 `infra/security` 会违反第 3 节：application 禁止 include
 infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/security`
@@ -62,12 +62,13 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
 | product | 无 |
 
 推论（写进文档避免再猜）：
-- wire 协议编码只能进 application/adapters（application 不能 include protocol，
-  protocol 也不能被 application 看见）；domain 只能放协议中立语义。
+- wire 协议编码进 `components/protocol/<protocol>`；application 不能 include
+  protocol，protocol 也不能 include application。协议需要的业务能力由协议
+  定义端口、target 实现；domain 只放协议中立语义。
 - application 不得 include infra，所以“驱动结果类型”若要被 application 使用，
   必须放 components/services 或 domain，不能放 infra。
 - domain 不得 include services，所以 services 模块只能被 application/product 消费。
-- product 全开，target 可以直接 include application/adapters 与 infra/storage。
+- product 全开，target 可以直接 include components/protocol 与 infra/storage。
 
 ## 4. 语义端口
 

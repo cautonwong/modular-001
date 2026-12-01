@@ -1,6 +1,6 @@
 #include "targets/stategrid_meter/app/dl698_object_port.h"
 
-#include "application/adapters/dl698/fr_698.h"
+#include "components/protocol/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"

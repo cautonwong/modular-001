@@ -21,6 +21,10 @@
 | platform | `infra/soc/`、`infra/drivers/`、`infra/rtos/`、`infra/third_party/` | core, infra | domain, application, services, protocol, 其他 components, targets, product |
 | product | `targets/<product>/` | 全部 | 其他 product target |
 
+协议层承载 `components/protocol/dl698`、`dl645`、`dlms` 三个协议组件；协议
+需要的业务能力由协议定义端口，组合根在 `targets/<product>/app/` 实现。
+`application` 不 include protocol；共享能力端口放 `components/core/ports/`。
+
 ```mermaid
 flowchart TB
   CORE[components/core]
@@ -85,8 +89,8 @@ components 一律禁止。`products/<product>/product.yaml` 只做选择，不�
 | --- | --- | --- |
 | 业务规则、不变量、聚合 | `domain/<context>/` | 聚合头 + 单测 |
 | 用例编排、应用服务 | `application/<feature>/` | 用例接口 |
-| 端口定义 | 消费者组件里（`application/ports/`、`domain/<context>/`、协议组件自身） | 端口头独立可编译 |
-| 协议适配、编解码 | `application/adapters/<protocol>/` | 协议自行定义对象端口 |
+| 端口定义 | 消费者组件里（`components/core/ports/` 共享能力端口、`domain/<context>/`、协议组件自身） | 端口头独立可编译 |
+| 协议适配、编解码 | `components/protocol/<protocol>/` | 协议自行定义对象端口 |
 | 共享服务 | `components/services/<name>/` | `component.yaml` |
 | 基础类型、容器、FIFO | `components/core/` | `component.yaml` |
 | 器件驱动 | `infra/drivers/<class>/<chip>/` | bus 端口 |

@@ -16,7 +16,7 @@
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include "targets/stategrid_meter/app/app_config.h"
-#include "application/adapters/dl698/fr_698.h"
+#include "components/protocol/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "infra/storage/freeze_layout.h"

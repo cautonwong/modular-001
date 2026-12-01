@@ -10,7 +10,7 @@
 |---|---|---|
 | `domain/<x>` | `domain.<x>` | `domain` |
 | `application/<x>` | `application.<x>` | `application` |
-| `application/adapters/<x>` | `application.adapters.<x>` | `protocol` |
+| `components/protocol/<x>` | `protocol.<x>` | `protocol` |
 | `components/<类别>/<x>` | `<类别>.<x>` | 该类别 |
 | `infra/<x>` | `infra.<x>` | `infra` |
 | `infra/soc/<vendor>/<soc>` | `soc.<vendor>_<soc>` | `platform` |

@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/nd_dl698_object_port.h"
+#include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 
 static uint32_t energy_id;

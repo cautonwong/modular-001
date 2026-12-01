@@ -171,7 +171,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 新增 domain 或协议：
 
 1. 在 `domain/profiles/<profile>/` 组合领域规则和对象模型。
-2. 在 `application/adapters/<protocol>/` 实现新的协议适配器。
+2. 在 `components/protocol/<protocol>/` 实现新的协议适配器。
 3. 在 target 组合根里选择和绑定。
 4. 已有 domain 规则尽量复用，不复制。
 
@@ -194,7 +194,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 
 ## 9. 迁移顺序
 
-1. `application/adapters/dl698` 已从旧 kernel 伞头解耦，改为显式包含领域和端口头。
+1. `components/protocol/dl698` 已从旧 kernel 伞头解耦，改为显式包含领域和端口头。
 2. ~~把 `targets/stategrid_meter/pin_function_def.h` 的引脚宏拆到 board 层，由 board 端口暴露语义。~~ 引脚头已删除，线级操作在私有 pin 模块里，语义接口走 `board_io`。
 3. ~~保持 `board_io` 的 stategrid 专用定位，把 IIC、SPI、UART 线级操作移到 board 驱动私有头。~~ 已完成。应用和领域需要的共享能力通过消费者端口进入。
 4. ~~把 `infra/kernel` 里依赖 target 的部分收口到 `targets/<product>/rtos` 或对应平台实现。~~ 已完成：`infra/kernel` 已删除，FIFO 和通用工具进 `components/core`，timer 进 `infra/soc`，target 专属头回到 target。

@@ -23,7 +23,7 @@ core 组件不依赖任何其他组件，供 domain、application、services、i
 
 不满足就留在消费方：只被一个 target 使用的头放回该 target（例如
 `resource_blocks.h`、`key_config.h`），只被 SoC 使用的代码进 `infra/soc`
-（例如 tick 定时器 `time_link`），协议状态机进 `application/adapters`。
+（例如 tick 定时器 `time_link`），协议状态机进 `components/protocol`。
 
 ## 边界
 

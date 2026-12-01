@@ -21,8 +21,8 @@
 | 消费者 | 端口位置 | 实现位置 |
 | --- | --- | --- |
 | application 用例 | `application/ports/<capability>.h` | `targets/<t>/app/<capability>_adapter.c` |
-| `application/adapters/dl698` | `application/adapters/dl698/nd_dl698_object_port.h`（新增） | `targets/<t>/app/dl698_object_port.c` |
-| `application/adapters/dl645` | `application/adapters/dl645/nd_dl645_object_port.h`（新增） | `targets/<t>/app/dl645_object_port.c` |
+| `components/protocol/dl698` | `components/protocol/dl698/nd_dl698_object_port.h`（新增） | `targets/<t>/app/dl698_object_port.c` |
+| `components/protocol/dl645` | `components/protocol/dl645/nd_dl645_object_port.h`（新增） | `targets/<t>/app/dl645_object_port.c` |
 | 跨层共享能力（存储、平台、资源、表计基座、管线视图） | `components/core/ports/<capability>.h` | `targets/<t>/app/` 的对应适配器 |
 | `components/services/mbus` | `components/services/mbus/` 下的公开端口头（新增） | `targets/<t>/app/mbus_adapter.c` |
 | `infra/drivers/metering/rn8209` | `infra/drivers/metering/rn8209/rn8209.h` 的 bus 端口 | `targets/<t>/board/board_rn8209.c` |

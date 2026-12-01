@@ -1,6 +1,0 @@
-name: application.adapters.dl698
-version: 0.1.0
-layer: application
-paths: [application/adapters/dl698]
-dependencies: [application.adapters.dl645, core.ports, domain.common, domain.events, domain.security, domain.tariff, core.buf, core.fifo, core.types]
-legacy: false

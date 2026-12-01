@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/report_encoder.h"
+#include "components/protocol/dl698/report_encoder.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -2,14 +2,14 @@
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
 # --allow-raise: uart_timeout port moved next to its target consumer; the pair forms its own prefix family
-application/adapters/dl645/fr_* 15
-application/adapters/dl698/dl698_* 2
-application/adapters/dl698/event_* 2
-application/adapters/dl698/fr_* 35
-application/adapters/dl698/parameter_* 2
-application/adapters/dl698/record_* 2
-application/adapters/dl698/report_* 8
-application/adapters/dl698/security_* 4
+components/protocol/dl645/fr_* 15
+components/protocol/dl698/dl698_* 2
+components/protocol/dl698/event_* 2
+components/protocol/dl698/fr_* 35
+components/protocol/dl698/parameter_* 2
+components/protocol/dl698/record_* 2
+components/protocol/dl698/report_* 8
+components/protocol/dl698/security_* 4
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/ports/meter_* 2

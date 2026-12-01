@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "application/adapters/dl698/nd_dl698_object_port.h"
+#include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 
 

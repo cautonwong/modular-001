@@ -2,7 +2,7 @@
 #include "fr_698_esam.h"
 #include "infra/security/esam/io_type.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
-#include "application/adapters/dl698/fr_698_esam.h"
+#include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "infra/security/esam/esam_status.h"
 #include "targets/stategrid_meter/security/esam_pro.h"

@@ -2,10 +2,10 @@
 
 #include <string.h>
 
-#include "application/adapters/dl645/fr_645_context.h"
-#include "application/adapters/dl645/fr_645_matcher.h"
-#include "application/adapters/dl698/fr_698_context.h"
-#include "application/adapters/dl698/fr_698_matcher.h"
+#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/fr_645_matcher.h"
+#include "components/protocol/dl698/fr_698_context.h"
+#include "components/protocol/dl698/fr_698_matcher.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/report_list.h"
+#include "components/protocol/dl698/report_list.h"
 
 #include <string.h>
 

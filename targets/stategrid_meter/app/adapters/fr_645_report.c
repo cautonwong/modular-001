@@ -6,7 +6,7 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/channels.h"
 #include "components/core/ports/platform.h"
-#include "application/adapters/dl645/fr_645_context.h"
+#include "components/protocol/dl645/fr_645_context.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "645id_table.h"
 #include "fr_698.h"

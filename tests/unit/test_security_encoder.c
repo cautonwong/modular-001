@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/security_encoder.h"
+#include "components/protocol/dl698/security_encoder.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -252,7 +252,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-698-004 | REPORT | 主动上报 | 上报对象、通道、帧正确 | X | P0 | 主动上报走 PLC 通道，孪生只捕获 RS485-1；3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化，空白镜像 GET 0x33200200 返回 DAR 255 |
 | ACC-698-005 | 安全/ESAM | 安全请求 | MAC/加密/拒绝正确 | X | P0 | ESAM 安全会话不可用：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，安全模式/密钥路径无法完成；孪生没有 ESAM 响应模型 |
 | ACC-698-006 | 分帧/分段 | 长响应/长请求 | 分帧重组正确 | A | P0 | 无 |
-| ACC-698-007 | 地址/连接 | 建链、心跳、断开 | 连接状态与超时正确 | X | P0 | 连接状态未实现：`application/adapters/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 |
+| ACC-698-007 | 地址/连接 | 建链、心跳、断开 | 连接状态与超时正确 | X | P0 | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 |
 | ACC-698-008 | 事件/冻结读取 | 698 读记录 | last-N 读取返回事件/月冻结记录内容 | A | P0 | 无（选择器、事件号、时间与时间范围选择由 ACC-698-013 覆盖） |
 | ACC-698-009 | 参数/变量/控制对象 | 各对象读写 | 对象模型映射正确 | A | P0 | 无 |
 | ACC-698-010 | GET 对象族 | 读电能/需量/变量/事件/参数/冻结/采集/聚合/控制/监控/其他 | 各对象类返回正确 | A | P0 | 无 |

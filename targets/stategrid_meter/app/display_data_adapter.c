@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/fr_698.h"
+#include "components/protocol/dl698/fr_698.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 

@@ -14,7 +14,7 @@ BLANK_SA = b"\xff" * 6
 ZERO = b"\x00"
 # 2099-12-31 23:59:59 plus a zero interval. Outside factory mode the control
 # actions require a valid time tag; this one is future-dated so it passes
-# dl_data_time_check in application/adapters/dl698/fr_698_frame.c.
+# dl_data_time_check in components/protocol/dl698/fr_698_frame.c.
 TIME_TAG = bytes.fromhex("0108330c1f173b3b020000")
 
 TRIP = bytes.fromhex("0205110005f205020111001200001100")

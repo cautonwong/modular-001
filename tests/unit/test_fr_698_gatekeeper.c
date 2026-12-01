@@ -3,8 +3,8 @@
 #include <string.h>
 
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_context.h"
-#include "application/adapters/dl698/fr_698_internal.h"
+#include "components/protocol/dl698/fr_698_context.h"
+#include "components/protocol/dl698/fr_698_internal.h"
 #include "support/fake_meter_base.h"
 #include "components/core/types/utils.h"
 #include "components/core/ports/pipeline_view.h"

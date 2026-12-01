@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "application/adapters/dl645/fr_645_context.h"
-#include "application/adapters/dl645/fr_645_pack.h"
+#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/fr_645_pack.h"
 #include "components/core/fifo/fifo.h"
 
 struct fake_pipeline_t {

@@ -4,7 +4,7 @@
 
 #include "domain/tariff/tariff.h"
 
-#include "application/adapters/dl645/645id_table.h"
+#include "components/protocol/dl645/645id_table.h"
 #include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/app/port.h"

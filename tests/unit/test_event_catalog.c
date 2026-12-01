@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/event_oad_view.h"
+#include "components/protocol/dl698/event_oad_view.h"
 #include "domain/events/event_id.h"
 
 void setUp(void) {}

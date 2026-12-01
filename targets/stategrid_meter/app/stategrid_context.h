@@ -5,8 +5,8 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "application/adapters/dl698/fr_698.h"
-#include "application/adapters/dl698/parameter_port.h"
+#include "components/protocol/dl698/fr_698.h"
+#include "components/protocol/dl698/parameter_port.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"

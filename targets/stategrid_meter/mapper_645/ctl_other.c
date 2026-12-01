@@ -6,7 +6,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "application/adapters/dl645/fr_645_context.h"
+#include "components/protocol/dl645/fr_645_context.h"
 #include "components/core/ports/resource_access.h"
 #include "645id_table.h"
 #include "components/core/types/utils.h"

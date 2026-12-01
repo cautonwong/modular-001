@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/fr_698.h"
+#include "components/protocol/dl698/fr_698.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"

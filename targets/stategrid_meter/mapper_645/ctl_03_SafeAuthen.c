@@ -1,15 +1,15 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include <stdbool.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/adapters/dl698/fr_698_context.h"
+#include "components/protocol/dl698/fr_698_context.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
-#include "application/adapters/dl645/fr_645_context.h"
+#include "components/protocol/dl645/fr_645_context.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "fr_axdr.h"
 #include "fr_698.h"
 #include "ctl_03_SafeAuthen.h"
-#include "application/adapters/dl698/fr_698_esam.h"
+#include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 

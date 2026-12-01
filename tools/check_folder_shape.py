@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "folder_shape_baseline.txt"
 WIDTH_WARN = 50
-SCOPE = ("application/adapters/", "components/", "domain/", "infra/")
+SCOPE = ("components/", "domain/", "infra/")
 SKIP_PARTS = {"third_party", "build"}
 
 

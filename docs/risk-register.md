@@ -53,7 +53,7 @@
 | ACC-LC-009 | P1 | product | 产品未启用预付费，仅保留映射字段，无业务路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-698-004 | P0 | firmware | 主动上报走 PLC 通道，孪生只捕获 RS485-1；3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化，空白镜像 GET 0x33200200 返回 DAR 255 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-698-005 | P0 | firmware_sim | ESAM 安全会话不可用：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，安全模式/密钥路径无法完成；孪生没有 ESAM 响应模型 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-698-007 | P0 | firmware | 连接状态未实现：`application/adapters/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
+| ACC-698-007 | P0 | firmware | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-SEC-002 | P1 | firmware_sim | ESAM 不建模：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，MAC/密文合法路径在 `fr_698_gatekeeper.c:196-279` 以 `90 02 ff 00` 结束，只能验证拒绝分支 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-SEC-005 | P1 | firmware_sim | 红外通道不在孪生观测范围：RS485-1 之外的 TX 未捕获，IR RX 注入触发 SIGSEGV | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-SEC-006 | P0 | firmware_sim | 安全模式转换的密文+MAC 支路依赖 ESAM；`openM_ioctl` 桩返回 -1，只有明文/拒绝支路可观测 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |

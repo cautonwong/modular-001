@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/parameter_port.h"
+#include "components/protocol/dl698/parameter_port.h"
 
 #include <string.h>
 

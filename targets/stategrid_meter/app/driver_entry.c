@@ -8,7 +8,7 @@
 #include "targets/stategrid_meter/board/uart_pins.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/display_applications.h"
-#include "application/adapters/dl698/fr_698_esam.h"
+#include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
 #include "targets/stategrid_meter/board/board_flash.h"

@@ -137,7 +137,7 @@ IOStateCheck
    误以为接收路径没跑。
 4. `COMMTAB.Addr` 和 `DISPLAYTAB.Sign` 原来用 `unsigned int` 存指针，64 位主机
    无法把数组地址当常量初始化。已改为 `uintptr_t`
-   （`application/adapters/dl645/645id_table.h:111`、
+   （`components/protocol/dl645/645id_table.h:111`、
    `targets/stategrid_meter/app/display.c:266`）；32 位 ARM 布局不变。
 5. `Rtc_Prossecc` 在每秒第 20 秒调用 `read_mcu_rtc` 对时
    （`targets/stategrid_meter/app/tariff/legacy/touFee.c:321`）。主机桩必须让时间

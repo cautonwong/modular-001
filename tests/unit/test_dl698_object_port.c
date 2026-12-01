@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "application/adapters/dl698/fr_698.h"
-#include "application/adapters/dl698/fr_698_internal.h"
+#include "components/protocol/dl698/fr_698.h"
+#include "components/protocol/dl698/fr_698_internal.h"
 #include "components/core/fifo/fifo.h"
 
 struct fake_instance_t {
