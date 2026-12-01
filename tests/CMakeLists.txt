@@ -235,16 +235,16 @@ target_sources(test_demand_adapter PRIVATE
 target_link_libraries(test_time_format PRIVATE blade_domain)
 
 target_sources(test_event_catalog PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/event_oad_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c
 )
 target_sources(test_record_capture PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/record_capture_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/record_capture_view.c
 )
 target_sources(test_power_event PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/event_oad_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c
 )
 target_sources(test_program_list PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/event_oad_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c
 )
 
 target_sources(test_security_mode PRIVATE

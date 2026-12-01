@@ -147,7 +147,6 @@ extern int read_00(void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_
 extern int read_02(void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx);
 extern int read_04(void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx);
 extern int read_06(void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, uint8_t *tx_len, struct context_645_t* ctx);
-extern int read_record_data_form_698_protocol(void * instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize, struct context_698_t *ctx);
 int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
                      uint32_t *info);
 extern signed char ctl_freeze(void *instance, uint8_t chl, uint8_t* p_rx);

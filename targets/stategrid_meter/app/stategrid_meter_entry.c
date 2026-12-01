@@ -16,6 +16,7 @@
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
 #include "targets/stategrid_meter/app/dl698_object_port.h"
+#include "targets/stategrid_meter/app/dl698_record_port.h"
 #include "targets/stategrid_meter/app/dl645_object_port.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
 #include "targets/stategrid_meter/app/meter_base_port.h"
@@ -230,6 +231,8 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     ctx_698 = link->ctx;
     ctx_698->object_port = dl698_object_port();
     ctx_698->object_ctx = ctx;
+    ctx_698->record_port = dl698_record_port();
+    ctx_698->record_ctx = ctx_698;
     ctx_698->apdu_cache = ctx->apdu_cache;
     ctx_698->time = &ctx->time;
     ctx_698->cfg_connect = &ctx->cfg_connect;

@@ -6,6 +6,7 @@
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"
+#include "targets/stategrid_meter/app/dl698_record_port.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/port.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

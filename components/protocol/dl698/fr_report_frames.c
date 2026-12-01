@@ -25,7 +25,12 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
     uint8_t esam_tail[17] = {0};
     uint8_t data_tag = 1;
     uint8_t end_tag[2] = {0, 0};
-    struct rsd_info_t rsd_info;
+    uint8_t record_input[2 + REQ_RCSD_MAXNUM * 5];
+    uint16_t record_input_len = 0;
+    uint16_t capacity;
+    uint16_t i;
+    nd_dl698_record_req_t record_req;
+    nd_dl698_record_rsp_t record_rsp;
     int ret;
 
     if (false == active_report_enable_check(instance, pipeline, mesg))
@@ -72,20 +77,40 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
         return 0;
     }
 
-    memset((uint8_t *)&rsd_info, 0, sizeof(rsd_info));
-    rsd_info.select = 9;
-    rsd_info.last_no = 1;
-    rsd_info.start_mark = 0;
-    rsd_info.end_mark = 0xffffffffU;
-    rsd_info.mode = 0;
-
-    ret = record_data_package(instance, oad, ctx->apdu_cache + 500,
-                              &rsd_info, rcsd_list, 300, NULL);
+    /* The 3011 frame carries one record package. Feed the record port the
+     * selector-9 payload and RCSD it would have parsed from a GET request;
+     * the package-only selector writes just the package bytes. */
+    record_input[record_input_len++] = 0x01; /* last_no */
+    record_input[record_input_len++] = (uint8_t)rcsd_list[0];
+    for (i = 0; i < rcsd_list[0]; i++)
+    {
+        record_input[record_input_len++] = 0x00;
+        uint32_to_buf_msb(rcsd_list[1 + i], &record_input[record_input_len]);
+        record_input_len = (uint16_t)(record_input_len + 4);
+    }
+    capacity = 300;
+    capacity = (uint16_t)(capacity + 3); /* undo the package count reserve */
+    if ((ctx->security_choice == SECURITY_CHOICE_0_Plaintext)
+        || (ctx->security_choice == SECURITY_CHOICE_1_Ciphertext))
+    {
+        capacity = (uint16_t)(capacity + Reserved_EsamENCode_Len);
+    }
+    record_req.oad = oad;
+    record_req.selector = ND_DL698_RECORD_SELECT_PACKAGE;
+    record_req.pipeline = pipeline;
+    record_req.input = record_input;
+    record_req.input_len = record_input_len;
+    record_req.out = ctx->apdu_cache + 500;
+    record_req.capacity = capacity;
+    record_rsp.length = 0;
+    record_rsp.consumed = 0;
+    record_rsp.dar = 0;
+    ret = ctx->record_port->read(ctx->record_ctx, &record_req, &record_rsp);
     if (ret < 0)
     {
         return 0;
     }
-    data_len = ret;
+    data_len = record_rsp.length;
     if (nd_report_encoder_append(&encoder,
                                  ctx->apdu_cache + 500,
                                  data_len) != 0)

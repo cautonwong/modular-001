@@ -1,4 +1,4 @@
-#include "components/protocol/dl698/record_capture_view.h"
+#include "targets/stategrid_meter/mapper_698/record_capture_view.h"
 
 uint32_t nd_record_capture_oad(nd_record_capture_kind_t kind, uint32_t oad,
                                uint8_t program_first_is_time_set)

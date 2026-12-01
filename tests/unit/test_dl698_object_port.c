@@ -322,6 +322,126 @@ static void test_failing_port_reports_its_dar(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, out, sizeof(expected));
 }
 
+static int record_calls;
+static void *record_ctx_seen;
+static uint32_t record_oad_seen;
+static uint8_t record_selector_seen;
+static uint8_t record_first_input;
+static uint16_t record_input_len_seen;
+static uint16_t record_capacity_seen;
+static int record_result;
+static uint16_t record_length;
+static uint16_t record_consumed;
+static int16_t record_dar;
+
+static int fake_record_read(void *ctx, const nd_dl698_record_req_t *req,
+                            nd_dl698_record_rsp_t *rsp)
+{
+    record_calls++;
+    record_ctx_seen = ctx;
+    record_oad_seen = req->oad;
+    record_selector_seen = req->selector;
+    record_first_input = req->input[0];
+    record_input_len_seen = req->input_len;
+    record_capacity_seen = req->capacity;
+    req->out[0] = 0x55;
+    req->out[1] = 0x66;
+    req->out[2] = 0x77;
+    rsp->length = record_length;
+    rsp->consumed = record_consumed;
+    rsp->dar = record_dar;
+    return record_result;
+}
+
+static const nd_dl698_record_port_t fake_record_port = {
+    .read = fake_record_read,
+};
+
+/* Drive GET-Request-Record: OAD, selector byte, then one payload byte. */
+static int run_record(uint8_t selector, uint8_t payload, uint16_t expected_offset,
+                      uint8_t *out, size_t out_size)
+{
+    struct context_698_t ctx;
+    struct fake_pipeline_t pipeline;
+    struct fake_instance_t instance;
+    struct fifo_t fifo;
+    uint8_t fifo_buf[64];
+    nd_dl698_msg_t mesg;
+
+    memset(&ctx, 0, sizeof(ctx));
+    memset(&instance, 0, sizeof(instance));
+    memset(&mesg, 0, sizeof(mesg));
+    fifoBuf_init(&fifo, fifo_buf, sizeof(fifo_buf));
+
+    ctx.apdu = &fifo;
+    ctx.apdu_d_rx[0] = 0x50;
+    ctx.apdu_d_rx[1] = 0x04;
+    ctx.apdu_d_rx[2] = 0x02;
+    ctx.apdu_d_rx[3] = 0x00;
+    ctx.apdu_d_rx[4] = selector;
+    ctx.apdu_d_rx[5] = payload;
+    ctx.apdu_rx_len = 6;
+    ctx.service = GET_Request;
+    ctx.choice = 3;
+    ctx.apdu_cache = instance.apdu_cache;
+    ctx.record_port = &fake_record_port;
+    ctx.record_ctx = &ctx_marker;
+
+    pipeline.ctx = &ctx;
+    mesg.oad_n = 1;
+
+    TEST_ASSERT_EQUAL_INT(1, fr_handle_get_request(&instance, &pipeline, &mesg));
+    TEST_ASSERT_TRUE(fifo.wr <= out_size);
+    memcpy(out, fifo.buf_ptr, fifo.wr);
+    TEST_ASSERT_EQUAL_UINT16(expected_offset, ctx.apdu_rx_offset);
+    return fifo.wr;
+}
+
+static void test_record_request_reaches_record_port(void)
+{
+    static const uint8_t expected[] = { 0x50, 0x04, 0x02, 0x00,
+                                        0x55, 0x66, 0x77 };
+    uint8_t out[16];
+    int written;
+
+    record_calls = 0;
+    record_result = 0;
+    record_length = 3;
+    record_consumed = 1;
+    record_dar = 0;
+    written = run_record(9, 0x01, 6, out, sizeof(out));
+
+    TEST_ASSERT_EQUAL_INT(1, record_calls);
+    TEST_ASSERT_EQUAL_PTR(&ctx_marker, record_ctx_seen);
+    TEST_ASSERT_EQUAL_HEX32(0x50040200, record_oad_seen);
+    TEST_ASSERT_EQUAL_UINT8(9, record_selector_seen);
+    TEST_ASSERT_EQUAL_UINT8(0x01, record_first_input);
+    TEST_ASSERT_EQUAL_UINT16(1, record_input_len_seen);
+    TEST_ASSERT_EQUAL_UINT16(59, record_capacity_seen);
+    TEST_ASSERT_EQUAL_INT(7, written);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, out, sizeof(expected));
+}
+
+static void test_record_failure_keeps_its_dar_bytes(void)
+{
+    static const uint8_t expected[] = { 0x50, 0x04, 0x02, 0x00, 0x55, 0x66 };
+    uint8_t out[16];
+    int written;
+
+    record_calls = 0;
+    record_result = -1;
+    record_length = 2;
+    record_consumed = 0;
+    record_dar = DAR_BUFFER_OVERFLOW;
+    written = run_record(1, 0x20, 5, out, sizeof(out));
+
+    TEST_ASSERT_EQUAL_INT(1, record_calls);
+    TEST_ASSERT_EQUAL_UINT8(1, record_selector_seen);
+    TEST_ASSERT_EQUAL_UINT16(1, record_input_len_seen);
+    TEST_ASSERT_EQUAL_INT(6, written);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, out, sizeof(expected));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -330,5 +450,7 @@ int main(void)
     RUN_TEST(test_missing_port_is_rejected);
     RUN_TEST(test_invalid_time_tag_rejects_before_port);
     RUN_TEST(test_failing_port_reports_its_dar);
+    RUN_TEST(test_record_request_reaches_record_port);
+    RUN_TEST(test_record_failure_keeps_its_dar_bytes);
     return UNITY_END();
 }

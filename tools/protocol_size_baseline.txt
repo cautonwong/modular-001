@@ -1,6 +1,6 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: P1-A adds the fr_698_object_get helper used by ACTION-then-GET and removes the legacy fallbacks; P2/P3 compaction recovers the lines before the <3000 gate
+# --allow-raise: the record request carries the pipeline view so the target port runs the security check in the legacy order
 components/protocol/dl645/fr_645.c 691
 components/protocol/dl645/fr_645_addr.c 35
 components/protocol/dl645/fr_645_data.c 17
@@ -8,7 +8,6 @@ components/protocol/dl645/fr_645_matcher.c 110
 components/protocol/dl645/fr_645_pack.c 127
 components/protocol/dl645/fr_645_password.c 14
 components/protocol/dl698/dl698_time.c 73
-components/protocol/dl698/event_oad_view.c 154
 components/protocol/dl698/fr_698.c 36
 components/protocol/dl698/fr_698_client.c 70
 components/protocol/dl698/fr_698_connect.c 844
@@ -17,7 +16,7 @@ components/protocol/dl698/fr_698_esam_flow.c 232
 components/protocol/dl698/fr_698_esam_input.c 61
 components/protocol/dl698/fr_698_frame.c 274
 components/protocol/dl698/fr_698_gatekeeper.c 310
-components/protocol/dl698/fr_698_get.c 457
+components/protocol/dl698/fr_698_get.c 402
 components/protocol/dl698/fr_698_matcher.c 174
 components/protocol/dl698/fr_698_pack.c 159
 components/protocol/dl698/fr_698_security.c 454
@@ -25,16 +24,15 @@ components/protocol/dl698/fr_698_segment.c 202
 components/protocol/dl698/fr_698_set.c 354
 components/protocol/dl698/fr_698_state.c 26
 components/protocol/dl698/fr_698_tx.c 126
-components/protocol/dl698/fr_axdr.c 1507
+components/protocol/dl698/fr_axdr.c 181
 components/protocol/dl698/fr_axdr_codec.c 438
 components/protocol/dl698/fr_report.c 941
-components/protocol/dl698/fr_report_frames.c 296
+components/protocol/dl698/fr_report_frames.c 321
 components/protocol/dl698/parameter_port.c 21
-components/protocol/dl698/record_capture_view.c 112
 components/protocol/dl698/report_encoder.c 215
 components/protocol/dl698/report_list.c 117
 components/protocol/dl698/report_policy.c 89
 components/protocol/dl698/report_retry.c 140
 components/protocol/dl698/security_encoder.c 35
 components/protocol/dl698/security_mode_map.c 223
-total 9225
+total 7603

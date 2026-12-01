@@ -1,4 +1,4 @@
-#include "components/protocol/dl698/event_oad_view.h"
+#include "targets/stategrid_meter/mapper_698/event_oad_view.h"
 
 #include "domain/events/event_id.h"
 #include "domain/events/record_capture.h"

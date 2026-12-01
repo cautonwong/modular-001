@@ -460,15 +460,11 @@ extern int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, u
 extern uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint8_t apdu_len , uint8_t *dst);
 extern uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode);
 extern uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI);
-extern int read_record_data_form_698_protocol(void * instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize, struct context_698_t *ctx);
 extern int check_record_table_oad__support(void *instance, uint32_t oad);
 int fr_handle_disconnect_all_channel(void * instance, void *pipeline, struct context_698_t *ctx, uint8_t client_index);
 int fr_handle_disconnect2(void * instance, void *pipeline, struct context_698_t *ctx, uint8_t client_index, uint8_t channel);
 int fr_rx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
-int GET_record_sel_1(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
-int GET_record_sel_2(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
-int GET_record_sel_9(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
 uint8_t nd_fr698_report_pending(void *instance, struct context_698_t *ctx);
 void nd_fr698_report_clear(void *instance, struct context_698_t *ctx);
 int fr_gatekeeper_698_client(void * instance, void * pipeline, nd_dl698_msg_t* mesg);

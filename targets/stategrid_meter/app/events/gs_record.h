@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 struct context_698_t;
+struct rsd_info_t;
 
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 
@@ -152,6 +153,13 @@ extern void esam_sec_pro(void *instance, void *pipeline);
 extern void updata_powerdown_time(void *instance);
 extern int check_record_item_support(void *instance, uint32_t oad);
 extern int check_record_table_oad__support(void *instance, uint32_t oad);
+/* Record-selection helpers shared by the 698 record port and the 645 record
+ * package. */
+extern uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src);
+extern uint8_t select_record_time_check(uint8_t *src, uint8_t non_period,
+                                        struct rsd_info_t *rsd_info);
+extern uint32_t get_interval_basic_value(uint8_t *src,
+                                         struct rsd_info_t *rsd_info);
 extern int updata_EC_checksum(void *instance, uint8_t type);
 extern int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg);
 extern int16_t Save_EC2(void *instance, uint8_t type);

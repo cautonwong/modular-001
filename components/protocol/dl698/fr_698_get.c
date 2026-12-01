@@ -256,111 +256,56 @@ static int __fr_handle_get_record_request(void * instance, void * pipeline, nd_d
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
-    uint16_t offset = 0;
-    uint8_t Selector = 0;
     uint8_t oad_n = mesg->oad_n;
-    uint32_t rcsd_list[(REQ_RCSD_MAXNUM+1)]; //个数 + n个OAD  //[0][]协议筛选  [1][]事件全关联对象
-    struct rsd_info_t rsd_info;
-    int ret, rsd_ret, rcsd_ret;
+    int ret;
+
+    (void)instance;
 
     while (oad_n-- > 0)
     {
         if (apdu_cache_getFree(cache) > 8) //待调整
         {
+            nd_dl698_record_req_t req;
+            nd_dl698_record_rsp_t rsp;
+            uint8_t select;
+
             //OAD
             mesg->id = buf_to_uint32_msb(apdu_rx+ctx->apdu_rx_offset);
             memcpy(p + cache->wr, apdu_rx+ctx->apdu_rx_offset, 4);
             cache->wr += 4;
             ctx->apdu_rx_offset += 4;
 
-
-            //RSD
-            rsd_ret = rsd_decode(instance, pipeline, mesg->id, &rsd_info);
-            if (rsd_ret < 0)
+            //RSD selector byte
+            select = apdu_rx[ctx->apdu_rx_offset++];
+            if ((select != 0) && (select != 1) && (select != 2) && (select != 9))
             {
+                // The legacy decoder rejected an unknown selector before
+                // reading its payload; keep the same offset and DAR bytes.
                 ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
-                                                fr_698_rx_remaining(ctx));
+                                                    fr_698_rx_remaining(ctx));
                 p[cache->wr++] = 0x00; //rcsd
                 p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = -rsd_ret;
-                return rsd_ret;
+                p[cache->wr++] = DAR_RW_REJECT;
+                return -DAR_RW_REJECT;
             }
-            else
+
+            req.oad = mesg->id;
+            req.selector = select;
+            req.pipeline = pipeline;
+            req.input = apdu_rx + ctx->apdu_rx_offset;
+            req.input_len = fr_698_rx_remaining(ctx);
+            req.out = p + cache->wr;
+            req.capacity = apdu_cache_getFree(cache);
+            rsp.length = 0;
+            rsp.consumed = 0;
+            rsp.dar = 0;
+
+            ret = ctx->record_port->read(ctx->record_ctx, &req, &rsp);
+            ctx->apdu_rx_offset += rsp.consumed;
+            cache->wr += rsp.length;
+            if (ret < 0)
             {
-
-            }
-
-            Selector = rsd_info.select;
-
-            //RCSD
-            rcsd_ret = rcsd_decode(instance, pipeline,mesg->id, rcsd_list);
-
-            if(rsd_ret == 0)
-            {
-                //ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset);
-                if (rcsd_ret < 0)
-                {
-
-                }
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = DAR_TYPE_NOT_MATCH;
-                return -DAR_TYPE_NOT_MATCH;
-            }
-
-            if ((rcsd_ret < 0 ))
-            {
-
-                ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
-                                                fr_698_rx_remaining(ctx));
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = -rcsd_ret;
-                return rcsd_ret;  // 想返回dar  如何处理 ？？
-            }
-
-            //安全模式判断
-            ret = security_mode_word_check(instance, pipeline, 0, mesg->id);
-            if(ret < 0){
-                ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
-                                                fr_698_rx_remaining(ctx));
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = -ret;
-                return ret;
-            }
-
-            if ((Selector == 0) || (Selector == 1) || (Selector == 2)|| (Selector == 9))
-            {
-                offset = cache->wr++;
-                switch(Selector)
-                {
-                    case 0:
-                        //ret = GET_record_sel_0(instance, pipeline, mesg);
-                        break;
-                    case 1:
-                        ret = GET_record_sel_1(instance, mesg->id, p + cache->wr, &rsd_info, rcsd_list, apdu_cache_getFree(cache), ctx); //指定时间或序号
-                        break;
-                    case 2:
-                        ret = GET_record_sel_2(instance, mesg->id, p + cache->wr, &rsd_info, rcsd_list, apdu_cache_getFree(cache), ctx);// 按序号、时间范围搜索，带间隔
-                        break;
-                    case 9:
-                        ret = GET_record_sel_9(instance, mesg->id, p + cache->wr, &rsd_info, rcsd_list, apdu_cache_getFree(cache), ctx);// 上X次
-                        break;
-                    default:
-                        break;
-                }
-
-                if (ret < 0)
-                {
-                    p[offset] = 0;
-                    p[offset + 1] = -ret; // 无记录
-                    //p[offset+1] = ret;
-                    cache->wr += 1;
-                    return -DAR_OTHERS_ERROR;
-                }
-                else
-                {
-                    p[offset] = 1;// 有记录
-                    cache->wr += ret;
-                }
+                return (rsp.dar > 0) ? -(int)rsp.dar : ret;
             }
         }
     }
