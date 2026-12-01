@@ -1,0 +1,42 @@
+# <path> <lines>: per-file ceilings for application/adapters/*.c.
+# The last line is `total <lines>`. Refresh with tools/check_adapters_size.py --update; ceilings only go down.
+# --allow-raise: initial baseline at main 2c57d1d1
+application/adapters/dl645/fr_645.c 628
+application/adapters/dl645/fr_645_addr.c 35
+application/adapters/dl645/fr_645_data.c 17
+application/adapters/dl645/fr_645_matcher.c 110
+application/adapters/dl645/fr_645_pack.c 103
+application/adapters/dl645/fr_645_password.c 14
+application/adapters/dl698/dl698_time.c 73
+application/adapters/dl698/event_oad_view.c 154
+application/adapters/dl698/fr_698.c 35
+application/adapters/dl698/fr_698_action.c 179
+application/adapters/dl698/fr_698_client.c 69
+application/adapters/dl698/fr_698_comm.c 38
+application/adapters/dl698/fr_698_connect.c 801
+application/adapters/dl698/fr_698_esam_encode.c 90
+application/adapters/dl698/fr_698_esam_flow.c 231
+application/adapters/dl698/fr_698_esam_input.c 60
+application/adapters/dl698/fr_698_frame.c 271
+application/adapters/dl698/fr_698_gatekeeper.c 308
+application/adapters/dl698/fr_698_get.c 368
+application/adapters/dl698/fr_698_matcher.c 173
+application/adapters/dl698/fr_698_pack.c 134
+application/adapters/dl698/fr_698_security.c 450
+application/adapters/dl698/fr_698_segment.c 201
+application/adapters/dl698/fr_698_set.c 278
+application/adapters/dl698/fr_698_state.c 25
+application/adapters/dl698/fr_698_tx.c 124
+application/adapters/dl698/fr_axdr.c 1534
+application/adapters/dl698/fr_axdr_codec.c 415
+application/adapters/dl698/fr_report.c 933
+application/adapters/dl698/fr_report_frames.c 291
+application/adapters/dl698/parameter_port.c 21
+application/adapters/dl698/record_capture_view.c 112
+application/adapters/dl698/report_encoder.c 215
+application/adapters/dl698/report_list.c 117
+application/adapters/dl698/report_policy.c 89
+application/adapters/dl698/report_retry.c 140
+application/adapters/dl698/security_encoder.c 35
+application/adapters/dl698/security_mode_map.c 223
+total 9094

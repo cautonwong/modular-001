@@ -10,7 +10,9 @@ tagged definition without a typedef is recorded as `struct:tag` or
 not counted, and definitions nested inside another definition belong to the
 outer entry. The baseline records the current set as one `path name` line per
 definition: a new definition fails, and a baseline entry with no definition
-behind it also fails until --update rewrites the baseline.
+behind it also fails until --update rewrites the baseline. --update may remove
+entries, but a new definition needs --allow-raise "<reason>", which is written
+into the baseline header.
 
 Making an aggregate opaque keeps the typedef name in the header and moves the
 body into the .c file, so the definition leaves the scan and its baseline line
@@ -127,12 +129,27 @@ def load(path: Path = BASELINE) -> dict[str, set[str]]:
     return parse(path.read_text(encoding="utf-8").splitlines())
 
 
-def render(current: dict[str, set[str]]) -> str:
-    lines = ["# path name"]
+def render(current: dict[str, set[str]], reason: str | None = None) -> str:
+    header = "# path name"
+    if reason:
+        header += f" (--allow-raise: {reason})"
+    lines = [header]
     for path in sorted(current):
         for name in sorted(current[path]):
             lines.append(f"{path} {name}")
     return "\n".join(lines) + "\n"
+
+
+def update(current: dict[str, set[str]], baseline: dict[str, set[str]],
+           reason: str | None) -> tuple[str | None, list[str]]:
+    """Rewrite the baseline; additions need an explicit reason."""
+    rejected = []
+    for path in sorted(current):
+        for name in sorted(current[path] - baseline.get(path, set())):
+            rejected.append(f"{path}: new public struct {name!r}")
+    if rejected and reason is None:
+        return None, rejected
+    return render(current, reason), []
 
 
 def summary(current: dict[str, set[str]]) -> str:
@@ -146,7 +163,8 @@ def diff(baseline: dict[str, set[str]],
     for path in sorted(current):
         for name in sorted(current[path] - baseline.get(path, set())):
             failures.append(f"{path}: new public struct {name!r}; declare it "
-                            "opaque, or --update if it is a DTO")
+                            "opaque, or --update --allow-raise \"<reason>\" if "
+                            "it is a DTO")
     for path in sorted(baseline):
         for name in sorted(baseline[path] - current.get(path, set())):
             failures.append(f"{path}: baseline entry {name!r} has no struct "
@@ -210,25 +228,56 @@ def tree_check() -> bool:
             print(f"public structs self-check failed: removed struct reported "
                   f"{stale}")
             return False
+        added_set = {"domain/thing.h": {"nd_thing_t", "nd_probe_t"}}
+        text, rejected = update(added_set, load(baseline), None)
+        if text is not None or len(rejected) != 1 or "nd_probe_t" not in rejected[0]:
+            print(f"public structs self-check failed: silent raise not "
+                  f"rejected ({text!r}, {rejected})")
+            return False
+        text, rejected = update(added_set, load(baseline), "self-check DTO")
+        if rejected or text is None or "--allow-raise: self-check DTO" not in text:
+            print("public structs self-check failed: reasoned raise not written")
+            return False
+        text, rejected = update({"domain/thing.h": set()},
+                                {"domain/thing.h": {"nd_thing_t"}}, None)
+        if rejected or text is None:
+            print("public structs self-check failed: removal rejected")
+            return False
     return True
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true")
+    parser.add_argument("--allow-raise", metavar="REASON")
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args()
+    if args.allow_raise is not None and not args.update:
+        parser.error("--allow-raise requires --update")
 
     if not tree_check():
         return 1
     if args.self_check:
         print("public structs self-check ok (typedef, tagged and union "
-              "definitions counted; opaque and nested bodies ignored)")
+              "definitions counted; opaque and nested bodies ignored; "
+              "silent baseline raises rejected)")
         return 0
 
     current = scan()
     if args.update:
-        BASELINE.write_text(render(current), encoding="utf-8")
+        reason = args.allow_raise.strip() if args.allow_raise is not None else None
+        if reason == "":
+            print("--allow-raise needs a non-empty reason", file=sys.stderr)
+            return 1
+        text, rejected = update(current, load(), reason)
+        if rejected:
+            for item in rejected:
+                print(f"refusing to raise the baseline: {item}",
+                      file=sys.stderr)
+            print("baseline not written; rerun with --update --allow-raise "
+                  "\"<reason>\"", file=sys.stderr)
+            return 1
+        BASELINE.write_text(text, encoding="utf-8")
         print(f"public structs baseline updated: {summary(current)}")
         return 0
 

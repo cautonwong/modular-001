@@ -312,6 +312,9 @@ def main() -> int:
     print("== shared checks ==")
     for label, command in [
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
+        ("check:adapters-size", [sys.executable, str(root / "tools/check_adapters_size.py")]),
+        ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),
+        ("check:evidence-stale", [sys.executable, str(root / "tools/check_evidence_stale.py")]),
         ("check:product-callers", [sys.executable, str(root / "tools/check_product_callers.py"),
                                    "--self-check"]),
         ("check:component-standard", [sys.executable, str(root / "tools/check_component_standard.py")]),
@@ -320,8 +323,7 @@ def main() -> int:
                           "--self-check"]),
         ("check:domain-definitions", [sys.executable, str(root / "tools/check_domain_definitions.py"),
                                       "--self-check"]),
-        ("check:public-structs", [sys.executable, str(root / "tools/check_public_structs.py"),
-                                 "--self-check"]),
+        ("check:public-structs", [sys.executable, str(root / "tools/check_public_structs.py")]),
         ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
         ("check:rtos-model", [sys.executable, str(root / "tools/check_rtos_model.py")]),
         ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),

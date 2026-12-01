@@ -1,0 +1,3 @@
+# Forbidden component dependency edges, one `rule|src|dst|reason` line each.
+# rule is `layer`; src and dst name components and their layers must be in
+# FORBIDDEN. check:components fails on a line whose edge no longer exists.
