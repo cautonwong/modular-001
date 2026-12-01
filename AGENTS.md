@@ -49,6 +49,7 @@
 | 同一根目录同时只跑一个 CI/formal | `ci_matrix.py` 和 `check_formal.sh` 共用 worktree 根 `.ci.lock`；第二实例立即失败并报占用 pid；锁不在 `build/` 下，清 build 不会释放 |
 | 验证脚本不得在 pipefail 下用会提前退出的管道读者 | `check:shell-pipes` 拒绝以 `grep -q/-m`、`head`、`sed q`、`awk exit` 结尾的管道；例外需同行理由、到期日、批准人 |
 | ISR 向量处理不得给回调传裸 NULL | `check:isr-para` 扫描 target 的 `*_IRQHandler`，发现 `foo(NULL)` 即失败；必须走注册表 para |
+| CI 注册表不漂移 | `check:ci-registry`：CI 命令不得带 `--self-check`、label 不重复、工具路径存在 |
 | 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` |
 | dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
 
