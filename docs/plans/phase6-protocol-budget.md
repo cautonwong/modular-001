@@ -9,8 +9,8 @@ Today the same code is `find application/adapters -name '*.c' -exec cat {} + | w
 `application/adapters/dl698/fr_698_action.c`, has no final newline, so `wc -l`
 counts its 180 lines as 179. Both numbers describe the same tree; this budget
 uses the newline metric consistently. `components/protocol` also holds DLMS
-(5 `.c`, 821) and will hold `protocol.common` port shims (442 `.c`); the metric
-excludes both. Do not widen it.
+(5 `.c`, 821); the moved `application/ports` shims (442 `.c`) go to
+`components/core/ports`; the metric excludes both. Do not widen it.
 
 All target numbers are **estimates**; only current numbers are measured. C1
 (the move into `components/protocol`) is decided in
@@ -106,8 +106,7 @@ Function-level evidence for the split:
   `_2:349`, `event_2:532`, `selector_9:699`), capture/package
   (`check_capture_exist:716`, `_record_data_package_01:803`,
   `record_data_package:1214`); report state (`report_2015state_judge:24`,
-  `fr_handle_report_response:369`, `active_report_handle:912`,
-  `get_report_apdu:936`), retry (`nd_report_retry_next:9`), list state
+  `active_report_handle:912`, `get_report_apdu:936`), retry (`nd_report_retry_next:9`), list state
   (`nd_report_list_find:60`, `_remove:89`, `_insert_front:99`), frame
   sourcing (`active_report_3011_pro:15`, `active_report_normal_pro:186`);
   the two OAD catalogs. All of it is product/record policy and all of it can be
@@ -118,6 +117,18 @@ Because S4 leaves only 63 lines of headroom and the smallest business block is
 views at 220, the whole 2,786-line business class is **only-migrate**: it can
 be compressed in place (to 2,120) but it cannot stay if the total is to be
 under 3,000. The 764 wire lines are the only part of the 3,571 set that stays.
+
+B receivers, in the same order: report business -> `domain/events` (retry and
+policy state) plus `targets/stategrid_meter/app` (scheduler and list), P2;
+`fr_axdr` business -> `domain/freeze` plus
+`targets/stategrid_meter/mapper_698/map_698_record`, P1; views -> the same
+target mapper catalogs, P1; security policy -> `domain/security`, P4; ESAM ->
+`targets/stategrid_meter/security` (or `infra/security/esam`), P4.
+Not moved: display OAD conversion is already target-owned
+(`targets/stategrid_meter/app/display.c:426,489`), 0 protocol lines. Connect's
+product state is reached through the meter-base port (moved to
+`components/core/ports`), so its 844 lines are wire and rewrite in place; no
+session-policy block leaves.
 
 Outside the 3,571 set, two more candidate blocks decide the outcome:
 
