@@ -101,6 +101,133 @@
     （不含 DLMS），今天同一批代码是 `application/adapters` 的 9,432。
   - `ARCHITECTURE.md` 的层表、模块图和构建接线同步更新。
 
+### 4.1 P1 起的端口规格（协议定义，target 实现）
+
+用户形状：协议定义端口，`targets/` 实现。domain 只在有纯规则且不属于
+线层时使用，不作为默认接收方。四个端口都是 `const` 函数表 + `void *ctx`，
+在 `targets/stategrid_meter/app/stategrid_meter_entry.c` 一次绑定；对象端口
+头保持不变。
+
+**record_read**（`components/protocol/dl698/include/nd_dl698_record_port.h`）
+
+```c
+typedef struct nd_dl698_record_req {
+    uint32_t oad;        /* requested record OAD */
+    uint8_t selector;    /* RSD selector kind */
+    const uint8_t *rsd;  /* bounded decoded selector bytes */
+    uint16_t rsd_len;
+    uint8_t *out;        /* capture buffer */
+    uint16_t capacity;
+} nd_dl698_record_req_t;
+
+typedef struct nd_dl698_record_rsp {
+    uint16_t length;     /* bytes written */
+    int16_t dar;         /* positive error */
+} nd_dl698_record_rsp_t;
+
+typedef struct nd_dl698_record_port {
+    void *ctx;
+    int (*read)(void *ctx, const nd_dl698_record_req_t *req,
+                nd_dl698_record_rsp_t *rsp);
+} nd_dl698_record_port_t;
+```
+
+OAD 到记录键/搜索标记的解释在实现里
+（`targets/stategrid_meter/app/dl698_record_port.c` + `mapper_698`）；协议只做
+结构解码。绑定 `context_698_t.record_port/record_ctx`。单测：假端口验证
+适配器传参/容量/DAR；实现单测验证 OAD→记录键和容量边界。
+
+**report**（`components/protocol/dl698/include/nd_dl698_report_port.h`）
+
+```c
+typedef enum {
+    ND_DL698_REPORT_NONE = 0,
+    ND_DL698_REPORT_3011_START,
+    ND_DL698_REPORT_3011_END,
+    ND_DL698_REPORT_NORMAL
+} nd_dl698_report_kind_t;
+
+typedef struct nd_dl698_report_job {
+    nd_dl698_report_kind_t kind;
+    uint32_t oad;
+    uint16_t record_index;
+    uint8_t state[2];
+} nd_dl698_report_job_t;
+
+typedef struct nd_dl698_report_port {
+    void *ctx;
+    int (*next)(void *ctx, nd_dl698_report_job_t *job);   /* 1 job, 0 none, <0 error */
+    int (*commit)(void *ctx, const nd_dl698_report_job_t *job, int delivered);
+    int (*retry_next)(void *ctx, uint8_t *wait_seconds);
+} nd_dl698_report_port_t;
+```
+
+调度/列表/重试状态在 `targets/stategrid_meter/app/dl698_report_port.c`；线层
+编码（report_encoder、帧布局、list wire）留协议。绑定
+`context_698_t.report_port/report_ctx`。单测：假端口驱动 step
+（job→encode→commit）；实现单测覆盖列表增删和重试时序。
+
+**security_verify**（`components/protocol/dl698/include/nd_dl698_security_port.h`）
+
+```c
+typedef struct nd_dl698_security_in {
+    uint8_t sid;
+    uint8_t verification;
+    const uint8_t *apdu;
+    uint16_t apdu_len;
+    const uint8_t *mac;
+    uint8_t mac_len;
+} nd_dl698_security_in_t;
+
+typedef struct nd_dl698_security_out {
+    uint8_t dar;
+    uint16_t apdu_len;
+    uint8_t mac_match;
+    uint8_t result_code;
+} nd_dl698_security_out_t;
+
+typedef struct nd_dl698_security_port {
+    void *ctx;
+    int (*verify)(void *ctx, const nd_dl698_security_in_t *in,
+                  nd_dl698_security_out_t *out);
+} nd_dl698_security_port_t;
+```
+
+实现 `targets/stategrid_meter/security/security_verify_port.c`；策略表进实现，
+纯规则可用 `domain/security`。绑定
+`context_698_t.security_port/security_ctx`。单测：假端口验证各验证选择的
+传参；实现单测覆盖 MAC 失败和 DAR 映射。
+
+**esam**（`components/protocol/dl698/include/nd_esam_port.h`）
+
+```c
+typedef struct nd_esam_req {
+    const uint8_t *in;
+    uint16_t in_len;
+    uint8_t mode;
+} nd_esam_req_t;
+
+typedef struct nd_esam_rsp {
+    uint8_t *out;
+    uint16_t capacity;
+    uint16_t length;
+    uint8_t err;
+} nd_esam_rsp_t;
+
+typedef struct nd_esam_port {
+    void *ctx;
+    int (*exchange)(void *ctx, const nd_esam_req_t *req, nd_esam_rsp_t *rsp);
+} nd_esam_port_t;
+```
+
+实现 `targets/stategrid_meter/security/esam_port.c`，包现有芯片 API。绑定
+`context_698_t.esam_port/esam_ctx`。单测：假端口验证编排顺序；实现单测覆盖
+错误码和长度边界。
+
+视图目录（`event_oad_view`、`record_capture_view` 的 OAD 映射）进 target 的
+record/report 端口实现，不单独建端口。645 的 `read_password`、
+`report_append` 用 context 回调，不新增 struct。
+
 ## 5. 阶段
 
 - C0 设计与接线清单（0.5–1 天）：本文件；sha256 基线（两个对象端口头、

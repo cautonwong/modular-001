@@ -73,10 +73,10 @@ merges the five frame helpers; helpers are already lean.
 
 `A now` is the line count if the file stays in protocol and is rewritten;
 `A target` is its estimated result. `B protocol` is what stays if the business
-migrates; `B dest` is the estimated receiver cost. Wire/business splits are
-function-level, cited below.
+migrates; `Target impl` is the estimated cost of the target port
+implementation. Wire/business splits are function-level, cited below.
 
-| File | Now | Wire stay (target) | Business (target) | Dead | A target | B protocol | B dest |
+| File | Now | Wire stay (target) | Business (target) | Dead | A target | B protocol | Target impl |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `fr_report.c` | 941 | ACK `:369-438` 70 (30) | state/policy (`:24-941` minus ACK) 871 (600) | 0 | 630 | 30 | 600 |
 | `report_retry.c` | 140 | 0 | retry state 140 (120) | 0 | 120 | 0 | 120 |
@@ -118,24 +118,48 @@ views at 220, the whole 2,786-line business class is **only-migrate**: it can
 be compressed in place (to 2,120) but it cannot stay if the total is to be
 under 3,000. The 764 wire lines are the only part of the 3,571 set that stays.
 
-B receivers, in the same order: report business -> `domain/events` (retry and
-policy state) plus `targets/stategrid_meter/app` (scheduler and list), P2;
-`fr_axdr` business -> `domain/freeze` plus
-`targets/stategrid_meter/mapper_698/map_698_record`, P1; views -> the same
-target mapper catalogs, P1; security policy -> `domain/security`, P4; ESAM ->
-`targets/stategrid_meter/security` (or `infra/security/esam`), P4.
-Not moved: display OAD conversion is already target-owned
-(`targets/stategrid_meter/app/display.c:426,489`), 0 protocol lines. Connect's
-product state is reached through the meter-base port (moved to
-`components/core/ports`), so its 844 lines are wire and rewrite in place; no
-session-policy block leaves.
+Port shape (user decision): each S4 block becomes a **protocol-defined port
+implemented under `targets/`**. Domain is used only for pure rules that are
+not wire, never as a default receiver.
+
+- `record_read`: protocol header `nd_dl698_record_port.h`; target
+  implementation `targets/stategrid_meter/app/dl698_record_port.c`, forwarding
+  to `mapper_698` record code; ~930 lines. The OAD-to-record-key/selector
+  interpretation goes into this implementation; structural A-XDR decode stays
+  in protocol.
+- report: protocol report port (state/commit/retry semantics); target
+  implementation `targets/stategrid_meter/app/dl698_report_port.c` (scheduler
+  and list state); ~1,000 lines. `report_encoder` and frame layout stay wire in
+  protocol.
+- `security_verify`: protocol port; target implementation
+  `targets/stategrid_meter/security/security_verify_port.c`, using
+  `domain/security` only for pure rules; ~380 lines. The policy table moves
+  into the implementation.
+- ESAM: protocol port; target implementation
+  `targets/stategrid_meter/security/esam_port.c` over the existing chip API;
+  ~380 lines.
+- View catalogs (event/record OAD maps): move into the target port
+  implementations; ~220 lines.
+
+Display OAD conversion is already target-owned (`display.c:426,489`), 0
+protocol lines. Connect's product state is reached through the meter-base port
+(moved to `components/core/ports`), so its 844 lines are wire and rewrite in
+place; no session-policy block leaves.
+
+Port signatures, opaque contexts, composition-root binding points and unit
+tests are specified in `phase6-design-c-move.md` §4.1. All four are const
+function-pointer tables with `void *ctx`, bound once in
+`targets/stategrid_meter/app/stategrid_meter_entry.c`; each gets a fake-port
+unit test plus a target-implementation unit test. The two object port headers
+stay byte-for-byte (sha256 each phase). The 645 password/report hooks use
+callbacks (`read_password`, `report_append`), not new structs.
 
 Outside the 3,571 set, two more candidate blocks decide the outcome:
 
-| Block | Now | A target (in place) | B dest (est) | Why it is a candidate |
+| Block | Now | A target (in place) | Target impl (est) | Why it is a candidate |
 |---|---:|---:|---:|---|
-| Security policy: `fr_698_security.c` 289 + `security_mode_map.c` 223 | 512 | 430 | 380 | `domain/security` already owns the engine (`security_mode.c` 52, `security_request.c` 58); the adapter is a product policy table plus a request builder. |
-| ESAM orchestration: `fr_698_esam_flow.c` 232 + `fr_698_esam_encode.c` 91 + `fr_698_esam_input.c` 61 | 384 | 300 | 380 | The chip API already lives in the target (`targets/stategrid_meter/security/fr_698_esam.c:391`); the adapter calls `fr_698_handle_esam` directly (`fr_698_esam_flow.c:51`, `fr_698_esam_encode.c:38`). |
+| Security policy: `fr_698_security.c` 289 + `security_mode_map.c` 223 | 512 | 430 | 380 | `domain/security` owns the pure rules (`security_mode.c` 52, `security_request.c` 58); the adapter's table and request builder move into `targets/.../security_verify_port.c`. |
+| ESAM orchestration: `fr_698_esam_flow.c` 232 + `fr_698_esam_encode.c` 91 + `fr_698_esam_input.c` 61 | 384 | 300 | 380 | The chip API already lives in the target (`targets/stategrid_meter/security/fr_698_esam.c:391`); the adapter calls `fr_698_handle_esam` directly (`fr_698_esam_flow.c:51`, `fr_698_esam_encode.c:38`). Move behind `esam_port`. |
 
 New ports, only if the corresponding block migrates: `record_read`
 (protocol consumer; opaque ctx; replaces `GET_record_sel_1/2/9`) and
@@ -180,9 +204,9 @@ from 2,937, keeping views costs +220 (3,157), keeping ESAM +300 (3,237),
 keeping policy +430 (3,367), keeping `fr_axdr` business +900 (3,837), keeping
 report business +1,000 (3,937). There is no cheaper mix.
 
-Destination cost for S4 is **+2,910** (est): report 1,000 + `fr_axdr` 930 +
-views 220 + policy 380 + ESAM 380. The repo total is then
-821 DLMS + 2,937 protocol + 2,910 destination + 442 common = 7,110 versus
+Target implementation cost for S4 is **+2,910** (est): report 1,000 +
+`fr_axdr` 930 + views 220 + policy 380 + ESAM 380. The repo total is then
+821 DLMS + 2,937 protocol + 2,910 target impl + 442 common = 7,110 versus
 today's 10,253 (31% lower); the 698+645 code alone drops 69%. The gain is
 smaller than the protocol number suggests because the moved lines are
 rewritten, not erased.
