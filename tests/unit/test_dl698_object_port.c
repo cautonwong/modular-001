@@ -274,27 +274,26 @@ static void test_energy_call_reaches_port(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, out, sizeof(expected));
 }
 
-static void test_other_classes_keep_legacy_path(void)
+static void test_unmapped_class_is_rejected(void)
 {
-    static const uint8_t expected[] = { 0x10, 0x00, 0x02, 0x00, 0x01,
-                                        0x11, 0x22 };
     uint8_t out[16];
     int written = run_get(0x10000200, &fake_port, 0, out, sizeof(out));
 
     TEST_ASSERT_EQUAL_INT(0, energy_calls);
-    TEST_ASSERT_EQUAL_INT(1, nd_get_calls);
-    TEST_ASSERT_EQUAL_INT(7, written);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, out, sizeof(expected));
+    TEST_ASSERT_EQUAL_INT(0, nd_get_calls);
+    TEST_ASSERT_EQUAL_INT(6, written);
+    TEST_ASSERT_EQUAL_HEX8(DAR_OBJECT_NOT_EXIST, out[written - 1]);
 }
 
-static void test_missing_port_falls_back_to_legacy(void)
+static void test_missing_port_is_rejected(void)
 {
     uint8_t out[16];
     int written = run_get(0x00000201, NULL, 0, out, sizeof(out));
 
     TEST_ASSERT_EQUAL_INT(0, energy_calls);
-    TEST_ASSERT_EQUAL_INT(1, nd_get_calls);
-    TEST_ASSERT_EQUAL_INT(7, written);
+    TEST_ASSERT_EQUAL_INT(0, nd_get_calls);
+    TEST_ASSERT_EQUAL_INT(6, written);
+    TEST_ASSERT_EQUAL_HEX8(DAR_OBJECT_NOT_EXIST, out[written - 1]);
 }
 
 static void test_invalid_time_tag_rejects_before_port(void)
@@ -327,8 +326,8 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_energy_call_reaches_port);
-    RUN_TEST(test_other_classes_keep_legacy_path);
-    RUN_TEST(test_missing_port_falls_back_to_legacy);
+    RUN_TEST(test_unmapped_class_is_rejected);
+    RUN_TEST(test_missing_port_is_rejected);
     RUN_TEST(test_invalid_time_tag_rejects_before_port);
     RUN_TEST(test_failing_port_reports_its_dar);
     return UNITY_END();

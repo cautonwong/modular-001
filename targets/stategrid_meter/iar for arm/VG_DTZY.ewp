@@ -2260,12 +2260,6 @@
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_state.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_action.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_comm.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\dl698_time.c</name>
             </file>
             <file>

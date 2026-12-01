@@ -3,6 +3,7 @@
 #include "resource_ids.h"
 #include "components/core/types/type_def.h"
 #include "fr_698.h"
+#include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "cpu_surport.h"

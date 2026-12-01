@@ -2,6 +2,7 @@
 #include "components/core/fifo/fifo.h"
 #include "fr_698_pack.h"
 #include "fr_698.h"
+#include "dl698_time.h"
 #include "components/core/ports/meter_base.h"
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"

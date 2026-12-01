@@ -11,6 +11,9 @@
 
 int __get_apdu_data_len(struct context_698_t* ctx);
 uint16_t fr_698_rx_remaining(const struct context_698_t *ctx);
+int fr_698_object_get(void * instance, struct context_698_t *ctx,
+                      uint32_t oad, uint8_t *out, uint16_t capacity,
+                      uint8_t no_context);
 int fr_segments_handle(void * instance, void * pipeline,
                        nd_dl698_msg_t* mesg);
 int handle_scrambler(void * instance, void * pipeline,
@@ -53,8 +56,6 @@ int support_broadcast_addr_cmd_check(uint8_t cmd, uint32_t oad);
 
 int __matcher_698(void* pctx, uint8_t* b);
 int __pack_apdu_byte(void* pctx, uint8_t* byte);
-int fr_handle_action_request(void * instance, void * pipeline,
-                             nd_dl698_msg_t* mesg);
 uint8_t fr_698_current_channel_num_get(void * instance,
                                        void * pipeline);
 uint16_t get_crc16(uint16_t cs);

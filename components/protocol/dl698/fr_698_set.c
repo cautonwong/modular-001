@@ -90,8 +90,8 @@ static nd_dl698_object_fn fr_set_port_method(const nd_dl698_object_port_t *port,
     }
 }
 
-/* SET and ACTION objects served by the product port go through it. Every
- * other class keeps the legacy resource map until its own call site lands. */
+/* Every SET/ACTION object class goes through the product port; an unknown
+ * class is rejected with the same DAR the legacy resource map returned. */
 static int fr_set_object(void * instance, struct context_698_t *ctx,
                          uint8_t access, uint32_t oad, struct fifo_t *cache)
 {
@@ -101,17 +101,12 @@ static int fr_set_object(void * instance, struct context_698_t *ctx,
     nd_dl698_object_rsp_t rsp;
     int r;
 
+    (void)instance;
     if (port != NULL) {
         method = fr_set_port_method(port, get_OAD_OIA1(oad));
     }
     if (method == NULL) {
-        if (access == ND_DL698_ACCESS_ACTION) {
-            return fr_698_action(instance, oad,
-                                 ctx->apdu_d_rx + ctx->apdu_rx_offset,
-                                 fr_698_rx_remaining(ctx), (void *)ctx);
-        }
-        return fr_698_set(instance, oad, ctx->apdu_d_rx + ctx->apdu_rx_offset,
-                          fr_698_rx_remaining(ctx), (void *)ctx);
+        return -DAR_RW_REJECT;
     }
 
     req.oad = oad;
@@ -339,7 +334,8 @@ int fr_handle_set_action_request(void * instance, void * pipeline, nd_dl698_msg_
                 offset = cache->wr;
                 p[cache->wr++] = 0x01;
                 
-                r = fr_698_get(instance, get_oad, p+cache->wr, 0, NULL);
+                r = fr_698_object_get(instance, ctx, get_oad, p + cache->wr,
+                                      apdu_cache_getFree(cache), 1);
                 if (r < 0)
                 {
                     p[offset] = 0x00;//DAR

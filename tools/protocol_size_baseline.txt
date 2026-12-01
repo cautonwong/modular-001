@@ -1,6 +1,6 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: initial baseline after moving application/adapters into components/protocol; measured 9432 lines
+# --allow-raise: P1-A adds the fr_698_object_get helper used by ACTION-then-GET and removes the legacy fallbacks; P2/P3 compaction recovers the lines before the <3000 gate
 components/protocol/dl645/fr_645.c 691
 components/protocol/dl645/fr_645_addr.c 35
 components/protocol/dl645/fr_645_data.c 17
@@ -10,21 +10,19 @@ components/protocol/dl645/fr_645_password.c 14
 components/protocol/dl698/dl698_time.c 73
 components/protocol/dl698/event_oad_view.c 154
 components/protocol/dl698/fr_698.c 36
-components/protocol/dl698/fr_698_action.c 181
 components/protocol/dl698/fr_698_client.c 70
-components/protocol/dl698/fr_698_comm.c 39
 components/protocol/dl698/fr_698_connect.c 844
 components/protocol/dl698/fr_698_esam_encode.c 91
 components/protocol/dl698/fr_698_esam_flow.c 232
 components/protocol/dl698/fr_698_esam_input.c 61
-components/protocol/dl698/fr_698_frame.c 273
+components/protocol/dl698/fr_698_frame.c 274
 components/protocol/dl698/fr_698_gatekeeper.c 310
-components/protocol/dl698/fr_698_get.c 442
+components/protocol/dl698/fr_698_get.c 457
 components/protocol/dl698/fr_698_matcher.c 174
 components/protocol/dl698/fr_698_pack.c 159
 components/protocol/dl698/fr_698_security.c 454
 components/protocol/dl698/fr_698_segment.c 202
-components/protocol/dl698/fr_698_set.c 358
+components/protocol/dl698/fr_698_set.c 354
 components/protocol/dl698/fr_698_state.c 26
 components/protocol/dl698/fr_698_tx.c 126
 components/protocol/dl698/fr_axdr.c 1507
@@ -39,4 +37,4 @@ components/protocol/dl698/report_policy.c 89
 components/protocol/dl698/report_retry.c 140
 components/protocol/dl698/security_encoder.c 35
 components/protocol/dl698/security_mode_map.c 223
-total 9433
+total 9225

@@ -1,5 +1,6 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
+#include "targets/stategrid_meter/mapper_698/mapper_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "components/protocol/dl698/fr_698.h"

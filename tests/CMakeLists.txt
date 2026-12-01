@@ -339,6 +339,7 @@ target_include_directories(test_time_link PRIVATE
 )
 target_sources(test_fr_698_set_len PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_set.c
+    ${BLADE_ROOT}/components/core/types/utils.c
 )
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c

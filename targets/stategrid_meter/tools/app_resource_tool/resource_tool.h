@@ -87,6 +87,12 @@ struct resource_block_t* register_parameter(stategrid_context_t *instance, uint8
     int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t *offset));
 
 int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
+int16_t nd_get(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
+               void *ctx);
+int16_t nd_set(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
+               void *ctx);
+int16_t nd_action(void *instance, uint32_t id, uint8_t *buf,
+                  uint16_t buf_size, void *ctx);
 
 void resource_tool_attach(stategrid_context_t *ctx);
 

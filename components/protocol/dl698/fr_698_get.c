@@ -70,6 +70,9 @@ static nd_dl698_object_fn fr_get_port_method(const nd_dl698_object_port_t *port,
         return port->energy;
     case 0x1:
         return port->demand;
+    case 0x2:
+    case 0x4:
+        return port->parameter;
     case 0x3:
         return port->event;
     case 0x5:
@@ -87,10 +90,12 @@ static nd_dl698_object_fn fr_get_port_method(const nd_dl698_object_port_t *port,
     }
 }
 
-/* Classes served by the product port go through it. Every other class keeps
- * the legacy resource map until its own call site lands. */
-static int fr_get_object(void * instance, struct context_698_t *ctx,
-                         uint32_t oad, struct fifo_t *cache)
+/* Runs one GET through the product port. The caller supplies the output
+ * buffer and capacity; no_context mirrors the legacy internal read with no
+ * live 698 session. */
+int fr_698_object_get(void * instance, struct context_698_t *ctx,
+                      uint32_t oad, uint8_t *out, uint16_t capacity,
+                      uint8_t no_context)
 {
     const nd_dl698_object_port_t *port = ctx->object_port;
     nd_dl698_object_fn method = NULL;
@@ -98,32 +103,33 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
     nd_dl698_object_rsp_t rsp;
     int r;
 
+    (void)instance;
     if (port != NULL) {
         method = fr_get_port_method(port, get_OAD_OIA1(oad));
     }
     if (method == NULL) {
-        return fr_698_get(instance, oad, ctx->apdu_cache, 0,
-                          (void *)ctx);
+        return -DAR_OBJECT_NOT_EXIST;
     }
 
+    memset(&req, 0, sizeof(req));
     req.oad = oad;
     req.oid = get_OAD_OI(oad);
-    req.data = NULL;
-    req.data_len = 0;
     req.access = ND_DL698_ACCESS_GET;
-    req.selector = 0;
-    req.channel = ctx->channel;
-    req.sa = ctx->SA;
-    req.ca = ctx->CA;
-    req.security_choice = ctx->security_choice;
-    req.verification_choice = ctx->verification_choice;
-    req.time_tag_valid = ctx->timeTag_valid;
-    memcpy(req.time_tag, ctx->timeTag, sizeof(req.time_tag));
-    req.no_context = 0;
+    req.ca = 0xFF;
+    req.no_context = no_context;
+    if (!no_context) {
+        req.channel = ctx->channel;
+        req.sa = ctx->SA;
+        req.ca = ctx->CA;
+        req.security_choice = ctx->security_choice;
+        req.verification_choice = ctx->verification_choice;
+        req.time_tag_valid = ctx->timeTag_valid;
+        memcpy(req.time_tag, ctx->timeTag, sizeof(req.time_tag));
+    }
 
     rsp.req = &req;
-    rsp.data = ctx->apdu_cache;
-    rsp.capacity = apdu_cache_getFree(cache);
+    rsp.data = out;
+    rsp.capacity = capacity;
     rsp.length = 0;
     rsp.dar = DAR_SUCCESS;
     rsp.no_reply = 0;
@@ -133,6 +139,15 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
         return (rsp.dar > 0) ? -(int)rsp.dar : -DAR_OTHERS_ERROR;
     }
     return (int)rsp.length;
+}
+
+/* Every object class goes through the product port; an unknown class is
+ * rejected with the same DAR the legacy resource map returned. */
+static int fr_get_object(void * instance, struct context_698_t *ctx,
+                         uint32_t oad, struct fifo_t *cache)
+{
+    return fr_698_object_get(instance, ctx, oad, ctx->apdu_cache,
+                             apdu_cache_getFree(cache), 0);
 }
 
 static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* mesg)

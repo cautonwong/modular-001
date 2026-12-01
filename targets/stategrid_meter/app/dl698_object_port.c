@@ -14,7 +14,7 @@ static int object_begin(void *ctx, const nd_dl698_object_req_t *req,
 {
     stategrid_context_t *instance = ctx;
 
-    if (check_metertype_OI_valid(instance, req->oid) < 0) {
+    if (!req->no_context && check_metertype_OI_valid(instance, req->oid) < 0) {
         rsp->dar = DAR_OBJECT_UNDEF;
         return -1;
     }

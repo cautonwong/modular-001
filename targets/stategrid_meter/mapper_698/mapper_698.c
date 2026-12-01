@@ -9,6 +9,17 @@
 #include "components/core/types/utils.h"
 
 #define eleof(a) (sizeof(a) / sizeof((a)[0]))
+
+int check_oad(uint32_t oad)
+{
+    uint16_t val = 0xF000 & (oad >> 16);
+
+    if ((val >= 0x8000) && (0xF000 != val)) {
+        return -DAR_OTHERS_ERROR;
+    }
+    return 0;
+}
+
 #include "fr_645_report.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/events/gs_record_tables.h"

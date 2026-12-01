@@ -104,11 +104,13 @@
 ### 4.1 P1 起的端口规格（协议定义，target 实现）
 
 用户形状：协议定义端口，`targets/` 实现。domain 只在有纯规则且不属于
-线层时使用，不作为默认接收方。四个端口都是 `const` 函数表 + `void *ctx`，
-在 `targets/stategrid_meter/app/stategrid_meter_entry.c` 一次绑定；对象端口
-头保持不变。
+线层时使用，不作为默认接收方。四个端口与对象端口同形：端口表 `static
+const`、不含 `void *ctx`；`record_ctx/report_ctx/security_ctx/esam_ctx`
+放在 `context_698_t`，与端口指针并列，组合根在
+`targets/stategrid_meter/app/stategrid_meter_entry.c` 一次绑定；方法第一
+参数传 ctx。对象端口头保持不变。
 
-**record_read**（`components/protocol/dl698/include/nd_dl698_record_port.h`）
+**record_read**（`components/protocol/dl698/nd_dl698_record_port.h`）
 
 ```c
 typedef struct nd_dl698_record_req {
@@ -126,7 +128,6 @@ typedef struct nd_dl698_record_rsp {
 } nd_dl698_record_rsp_t;
 
 typedef struct nd_dl698_record_port {
-    void *ctx;
     int (*read)(void *ctx, const nd_dl698_record_req_t *req,
                 nd_dl698_record_rsp_t *rsp);
 } nd_dl698_record_port_t;
@@ -137,7 +138,7 @@ OAD 到记录键/搜索标记的解释在实现里
 结构解码。绑定 `context_698_t.record_port/record_ctx`。单测：假端口验证
 适配器传参/容量/DAR；实现单测验证 OAD→记录键和容量边界。
 
-**report**（`components/protocol/dl698/include/nd_dl698_report_port.h`）
+**report**（`components/protocol/dl698/nd_dl698_report_port.h`）
 
 ```c
 typedef enum {
@@ -151,23 +152,27 @@ typedef struct nd_dl698_report_job {
     nd_dl698_report_kind_t kind;
     uint32_t oad;
     uint16_t record_index;
-    uint8_t state[2];
 } nd_dl698_report_job_t;
 
 typedef struct nd_dl698_report_port {
-    void *ctx;
     int (*next)(void *ctx, nd_dl698_report_job_t *job);   /* 1 job, 0 none, <0 error */
     int (*commit)(void *ctx, const nd_dl698_report_job_t *job, int delivered);
     int (*retry_next)(void *ctx, uint8_t *wait_seconds);
 } nd_dl698_report_port_t;
 ```
 
+调度/列表/重试状态在 `targets/stategrid_meter/app/dl698_report_port.c`，按
+job 键或实现自持，协议值对象不携带不透明状态字节；线层编码
+（report_encoder、帧布局、list wire）留协议。绑定
+`context_698_t.report_port/report_ctx`。单测：假端口驱动 step
+（job→encode→commit）；实现单测覆盖列表增删和重试时序。
+
 调度/列表/重试状态在 `targets/stategrid_meter/app/dl698_report_port.c`；线层
 编码（report_encoder、帧布局、list wire）留协议。绑定
 `context_698_t.report_port/report_ctx`。单测：假端口驱动 step
 （job→encode→commit）；实现单测覆盖列表增删和重试时序。
 
-**security_verify**（`components/protocol/dl698/include/nd_dl698_security_port.h`）
+**security_verify**（`components/protocol/dl698/nd_dl698_security_port.h`）
 
 ```c
 typedef struct nd_dl698_security_in {
@@ -187,7 +192,6 @@ typedef struct nd_dl698_security_out {
 } nd_dl698_security_out_t;
 
 typedef struct nd_dl698_security_port {
-    void *ctx;
     int (*verify)(void *ctx, const nd_dl698_security_in_t *in,
                   nd_dl698_security_out_t *out);
 } nd_dl698_security_port_t;
@@ -198,7 +202,7 @@ typedef struct nd_dl698_security_port {
 `context_698_t.security_port/security_ctx`。单测：假端口验证各验证选择的
 传参；实现单测覆盖 MAC 失败和 DAR 映射。
 
-**esam**（`components/protocol/dl698/include/nd_esam_port.h`）
+**esam**（`components/protocol/dl698/nd_esam_port.h`）
 
 ```c
 typedef struct nd_esam_req {
@@ -215,7 +219,6 @@ typedef struct nd_esam_rsp {
 } nd_esam_rsp_t;
 
 typedef struct nd_esam_port {
-    void *ctx;
     int (*exchange)(void *ctx, const nd_esam_req_t *req, nd_esam_rsp_t *rsp);
 } nd_esam_port_t;
 ```

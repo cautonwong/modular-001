@@ -29,12 +29,19 @@ uint16_t fr_698_rx_remaining(const struct context_698_t *ctx)
     }
     return (uint16_t)(ctx->apdu_rx_len - ctx->apdu_rx_offset);
 }
-
-uint32_t buf_to_uint32_msb(uint8_t *unused)
+int fr_698_object_get(void *unused, struct context_698_t *unused2,
+                      uint32_t unused3, uint8_t *unused4,
+                      uint16_t unused5, uint8_t unused6)
 {
     (void)unused;
+    (void)unused2;
+    (void)unused3;
+    (void)unused4;
+    (void)unused5;
+    (void)unused6;
     return 0;
 }
+
 
 int16_t nd_get(void *unused, uint32_t unused2, uint8_t *unused3,
                uint16_t unused4, void *unused5)

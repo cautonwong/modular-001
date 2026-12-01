@@ -4,7 +4,6 @@
 #include "fr_698_context.h"
 #include "fr_698_message.h"
 #include "fr_axdr.h"
-#include "fr_698_comm.h"
 
 #define is_scrambler_set(ctrl) ((((ctrl)>>3)&0x01) != 0)
 #define DIR(ctrl)  ((((ctrl)>>7)&0x01))
@@ -465,7 +464,6 @@ extern int read_record_data_form_698_protocol(void * instance, uint8_t* buf, uin
 extern int check_record_table_oad__support(void *instance, uint32_t oad);
 int fr_handle_disconnect_all_channel(void * instance, void *pipeline, struct context_698_t *ctx, uint8_t client_index);
 int fr_handle_disconnect2(void * instance, void *pipeline, struct context_698_t *ctx, uint8_t client_index, uint8_t channel);
-int check_oad(uint32_t oad);
 int fr_rx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 int GET_record_sel_1(void *instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size, void *ctx);
