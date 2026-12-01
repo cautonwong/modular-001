@@ -14,6 +14,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 
 static int event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)
 {

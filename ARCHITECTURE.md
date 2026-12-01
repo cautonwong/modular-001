@@ -18,7 +18,7 @@
 | protocol | `components/protocol/` | core, domain, protocol | application, services, infra, platform, product |
 | application | `application/` | core, domain, services, application | protocol, infra, platform, product |
 | infra | `infra/` | 除 product 外全部 | product |
-| platform | `infra/soc/`、`infra/drivers/`、`infra/rtos/`、`infra/third_party/` | 除 product 外全部 | product |
+| platform | `infra/soc/`、`infra/drivers/`、`infra/rtos/`、`infra/third_party/` | core, infra | domain, application, services, protocol, 其他 components, targets, product |
 | product | `targets/<product>/` | 全部 | 其他 product target |
 
 ```mermaid

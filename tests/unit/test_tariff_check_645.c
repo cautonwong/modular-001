@@ -1,5 +1,7 @@
 #include "unity.h"
 
+#include <string.h>
+
 #include "domain/tariff/tariff.h"
 
 #include "application/adapters/dl645/645id_table.h"

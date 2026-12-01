@@ -142,11 +142,19 @@ def target_layer(include):
     return None
 
 
+_DIR_ENTRIES = {}
+
+
 def is_exact_file(path):
     """Case-sensitive file check; 9p resolves names case-insensitively."""
     if not os.path.isfile(path):
         return False
-    return os.path.basename(path) in os.listdir(os.path.dirname(path))
+    directory = os.path.dirname(path)
+    entries = _DIR_ENTRIES.get(directory)
+    if entries is None:
+        entries = frozenset(os.listdir(directory))
+        _DIR_ENTRIES[directory] = entries
+    return os.path.basename(path) in entries
 
 
 def include_layer(include, source, component, root=ROOT):
