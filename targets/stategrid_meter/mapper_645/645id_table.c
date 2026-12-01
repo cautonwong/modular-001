@@ -19,147 +19,682 @@
 typedef uint8_t (*data_check_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
 
 
-const COMMTAB  CommTab[] =
+int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
+                     uint32_t *info)
 {
-    0x04000101,	0xFFFF,				            FORMAT_01,      CommData_WR + CommData_RAM + CommData_SECONDLY + 4,//日期及星期
-    0x04000102,	0xFFFF,                         FORMAT_02,      CommData_WR + CommData_RAM + CommData_SECONDLY + 3,//时间
-    0x0400010C,	0xFFFF,                         FORMAT_03,      CommData_WR + CommData_RAM + CommData_SECONDLY + 7,//日期、星期、时间
-    0x04000106,	SeasonTable_Changetime,         FORMAT_04,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5,//两套时区表切换时间
-    0x04000107,	DayTable_Changetime,            FORMAT_04,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5,//两套时段表切换时间
-//    0x04000108, ToupriceTable_Changetime,       FORMAT_04,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5,	//两套分时费率切换时间
-//    0x04000109, StepZone_Changetime,            FORMAT_04,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5,	//两套阶梯切换时间
-    
-    0x04000201, SeasonDay_Para,                 FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,   //年时区数(<=14)
-    0x04000202, SeasonDay_Para+1,               FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,   //日时段表数(<=8)
-    0x04000203, SeasonDay_Para+2,               FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,   //日时段数(<=14)
-    0x04000204, SeasonDay_Para+3,               FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,   //费率数(<=12)
-    0x04000205, SeasonDay_Para+4,               FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,   //公共假日数
-    0x04000207, Step_Num,                       FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,   //阶梯数
-    
-    0x04000301, 0xFFFF,	 						FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//自动循环显示屏数
-	0x04000302, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//自动循环显示每屏显示时间
-    0x04000303, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//显示电能小数位数
-	0x04000304, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//显示功率小数位数
-	0x04000305, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//按键循环显示屏数
-	0x04000306, Meter_CT,                       FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3,	//CT
-    0x04000307, Meter_PT,                       FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3,	//PT
-    0x04000308, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//全屏显示时间
-    
-    0x04000401, 0xFFFF,                         FORMAT_05,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 6,	//表地址
-    0x04000402, 0xFFFF,                         FORMAT_07,      CommData_WR + CommData_E2PROM + CommData_PROGRAM + 6,	//表号
-    0x04000403, ASCII_AssetsMan,				FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 32,//资产管理编码
-    0x04000404, ASCII_Un,						FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 6,//额定电压
-	0x04000405, ASCII_Ib,						FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 6,//额定电流
-	0x04000406, ASCII_Imax,						FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 6,//最大电流
-	0x04000407, ASCII_AccuracyClass1,			FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 4,//计量精度
-	0x04000409, Meter_Const1,					FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 3,//脉冲常数
-	0x0400040B, ASCII_MeterType,                FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 10,//电表型号
-	0x0400040C, Produced_Date645,				FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 10,//生产日期
-	0x0400040D, ASCII_ptl645_Version,           FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 16,//协议版本号
-	0x0400040E, User_Number,                    FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 6,	//客户编号
-    0x0400040F, 0xFFFF,					        FORMAT_09,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 11,//电能表位置信息
-    
-    0x04000501,	0xFFFF,                  	    FORMAT_08,      CommData_R + CommData_RAM + 2,//电表运行状态字1
-	0x04000502,	0xFFFF,                  	    FORMAT_08,      CommData_R + CommData_RAM + 2,//电表运行状态字1
-	0x04000503,	0xFFFF,                  	    FORMAT_08,      CommData_R + CommData_RAM + 2,//电表运行状态字3
-	0x04000504,	0xFFFF,                  	    FORMAT_08,      CommData_R + CommData_RAM + 2,//电表运行状态字4	
-	0x04000507,	0xFFFF,						    FORMAT_08,      CommData_R + CommData_RAM + 2,//电表运行状态字7
-    0x040005FF,	0xFFFF,						    FORMAT_08,      CommData_R + CommData_RAM + 14,//电表运行状态字1~7
-    
-    0x04000601, Measure_Mode,					FORMAT_0C,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//有功组合方式字
-    
-    0x04000705, 0xFFFF,							FORMAT_08,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//PLC波特率
-	0x04000703, 0xFFFF,							FORMAT_08,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//485通信波特率特征字
-	0x04000701, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//红外通信速率
-    
-    0x04000801, Weekend,                        FORMAT_0C,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//周休日特征字
-    0x04000802, WeekendFee,                     FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//周休日采用的日时段表号
-    
-    0x04000901, LoadRec_Mode,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//负荷记录模式字
-    0x04000902, TimeFroze_Mode,                 FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//定时冻结模式字
-	0x04000903, InsFroze_Mode,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//瞬时冻结模式字
-	0x04000904, AppointFroze_Mode,              FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//约定冻结模式字
-	0x04000905, HourFroze_Mode,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//整点冻结模式字
-	0x04000906, DayFroze_Mode,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//日冻结模式字
-    
-    0x04000A01, LoadRec_Time,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 4,//负荷记录起始时间
-	0x04000A02, LoadRec_Inv1,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//负荷记录间隔时间
-	0x04000A03, LoadRec_Inv2,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//负荷记录间隔时间
-	0x04000A04, LoadRec_Inv3,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//负荷记录间隔时间
-	0x04000A05, LoadRec_Inv4,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//负荷记录间隔时间
-    
-    0x04000B01, Balance_Time,                   FORMAT_0A,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//结算日1
-	0x04000B02, Balance_Time+1,                 FORMAT_0A,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//结算日2
-	0x04000B03, Balance_Time+2,                 FORMAT_0A,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//结算日3
-    
-    0x04000C03,	Meter_02Password,				FORMAT_00,      CommData_W + CommData_E2PROM + CommData_SECONDLY + 4,//02级密码
-	0x04000C05,	Meter_04Password,				FORMAT_00,      CommData_W + CommData_E2PROM + CommData_SECONDLY + 4,//04级密码
-	
-//    0x04001001, Alarm_Credit1,                  FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 4,    //报警金额1
-//    0x04001002, Alarm_Credit2,                  FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 4,    //报警金额2
-    0x04001101, MeterRunWord,					FORMAT_0B,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,  //电表运行特征字1
-    0x04001104, 0xFFFF,                         FORMAT_08,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 8,  //主动上报模式字
+    switch (id)
+    {
+    case 0x04000101:
+        *addr = 0xFFFF;
+        *format = FORMAT_01;
+        *info = CommData_WR + CommData_RAM + CommData_SECONDLY + 4;
+        return 1;
 
-    0x04001201,	HourFroze_StartTime,            FORMAT_00,	    CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5,  //整点冻结
-    0x04001202,	HourFroze_Inv,                  FORMAT_00,	    CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,  //整点冻结间隔时间
-	0x04001203,	DayFroze_Time,                  FORMAT_00,	    CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,  //日冻结时间
-	0x04001401,	Remote_RelayOffTime,            FORMAT_06,	    CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,  //拉闸延时时间
-    0x04001402,	ImaxProtectValue,				FORMAT_06,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3,  //过流拉闸门限值
-    0x04001403,	ImaxProtectTime,				FORMAT_06,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,  //过流拉闸延时时间
-    0x04001404, IrAuthenTime,                   FORMAT_06,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,  //红外认证时间
-    0x04001405, ReportRstTime,					FORMAT_00,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,  //主动上报复位延时时间
+    case 0x04000102:
+        *addr = 0xFFFF;
+        *format = FORMAT_02;
+        *info = CommData_WR + CommData_RAM + CommData_SECONDLY + 3;
+        return 1;
 
-    0x04001501, 0xFFFF,					        FORMAT_10,		CommData_R  + 12,                                       //主动上报状态字
+    case 0x0400010C:
+        *addr = 0xFFFF;
+        *format = FORMAT_03;
+        *info = CommData_WR + CommData_RAM + CommData_SECONDLY + 7;
+        return 1;
 
-    0x04001503, 0xFFFF,					        FORMAT_0F,		CommData_W  + 12,                                       //复位主动上报状态字
-    
-    0x04100901, 0xFFFF,							FORMAT_08,		CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//按键循环显示每屏显示时间
-    
-    0x04090801, 0xFFFF,							FORMAT_08,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2,//过流事件电流阈值
-    0x04090802, 0xFFFF,							FORMAT_08,      CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1,//过流事件延时时间
-    
-    0x04800001, ASCII_SoftWareNo,				FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 32,//软件版本号
-	0x04800002, ASCII_HardWareNo,				FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 32,//硬件版本号
-	0x04800003, ASCII_Factor,					FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 32,//工厂编号
-	0x04800004, SoftWareNo_645,                 FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 8,//软件备案号
-    
-    0xA6000300,	ADJ_Pgain0,                     FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8,	//火线计量参数
-	0xA6000301,	ADJ_Pgain1,						FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8,	//零线计量参数
-	0xA6000303,	ADJ_K,							FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 24,	//k系数
-	0xA6000305,	ADJ_Other,						FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 4,	//脉冲速率和启动阈值
-	0xA6000306,	0xFFFF,							FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 4,	//表内计量常数
-	0xA6000307,	0xFFFF,							FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 18,	//交采规格配置
-	0xA6000309,	Un_Cmp_Value,                   FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8,	//电压影响量补偿
-	0xA6011054, ResetCount,                     FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 4,//复位次数
-	0xA601100F, 0xFFFF,							FORMAT_08,      CommData_WR + CommData_RAM + 4, //校验码
-    
-	0xA8000100,	0xFFFF,							FORMAT_08,      CommData_WR + CommData_RAM + 1,	    //工厂模式
-	0xA8000105, 0xFFFF,							FORMAT_00,      CommData_W + CommData_FACTORY + 0,  //默认参数初始化
-	
-	0xA8001001,	(uintptr_t)FirmWareVersion,  FORMAT_00,      CommData_R + CommData_RAM + 20,//厂家内部软件版本号
-	0xA8F00002,	0xFFFF,					        FORMAT_08,      CommData_WR + CommData_E2PROM + 4,	//背光报警控制字
-	0xA8F00003,	0xFFFF,						    FORMAT_08,      CommData_WR + CommData_RAM + 2,	//电能表类型、功能配置字
-	0xA8F00051,	0xFFFF,							FORMAT_08,      CommData_WR + 2,	//掉电主动上报的阈值时间
-	0xA8F00052,	0xFFFF,						    FORMAT_08,      CommData_WR + CommData_E2PROM + 1,	//小电流不滤除 AA开启
-    0xA8F00053, 0xFFFF,                         FORMAT_00,      CommData_WR + 6, //停电时间（测试补冻结用）
-    0xA8F00055,	0xFFFF,						    FORMAT_08,      CommData_WR + CommData_RAM + 2,	//电能定量保存阈值hex     
-	0xA8F000FF,	0xFFFF,							FORMAT_00,      CommData_WR + CommData_E2PROM + 0xFF,//万能读写
+    case 0x04000106:
+        *addr = SeasonTable_Changetime;
+        *format = FORMAT_04;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5;
+        return 1;
 
-    0xA8000200, 0xFFFF,							FORMAT_00,      CommData_WR + CommData_E2PROM + CommData_FACTORY + 8,
-	0xA8000202, 0xFFFF,							FORMAT_00,      CommData_W + CommData_FACTORY+ 0,	//初始化校表参数
-    0xA8000203,	ADJ_Pgain0,                     FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8,//A相校表参数
-	0xA8000204,	ADJ_Pgain1,                     FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8,//B相校表参数
-    0xA8000208, 0xFFFF,							FORMAT_00,      CommData_W + CommData_FACTORY + 52,	//台体瞬时数据 交采包
-    0xA800020A,	ADJ_K,							FORMAT_00,      CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 20,//K系数
-    0xA800020B, 0xFFFF,							FORMAT_00,      CommData_W + CommData_FACTORY + 8,	//小信号交采包
-	0xA800020C, 0xFFFF,							FORMAT_0E,      CommData_WR + CommData_FACTORY + 5,	//计量芯片万能读写
-	0xA8000101,	0xFFFF,							FORMAT_00,      CommData_WR + CommData_RAM + CommData_FACTORY + 1,//生产测试模式
-	0xA8000102,	0xFFFF,							FORMAT_00,      CommData_W + CommData_RAM + CommData_FACTORY + 1,//测试命令
-	0xA8000103,	0xFFFF,							FORMAT_00,      CommData_R + CommData_RAM + 6,//自检状态字
-    
-    0xA8FFFFF0,	0xFFFF,							FORMAT_00,      CommData_WR + CommData_FACTORY + 4,//正向电能设置底度
-    0xA8FFFFF1,	0xFFFF,							FORMAT_00,      CommData_WR + CommData_FACTORY + 4,//反向电能设置底度
-};
+    case 0x04000107:
+        *addr = DayTable_Changetime;
+        *format = FORMAT_04;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5;
+        return 1;
+
+    case 0x04000201:
+        *addr = SeasonDay_Para;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000202:
+        *addr = SeasonDay_Para+1;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000203:
+        *addr = SeasonDay_Para+2;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000204:
+        *addr = SeasonDay_Para+3;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000205:
+        *addr = SeasonDay_Para+4;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000207:
+        *addr = Step_Num;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000301:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000302:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000303:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000304:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000305:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000306:
+        *addr = Meter_CT;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3;
+        return 1;
+
+    case 0x04000307:
+        *addr = Meter_PT;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3;
+        return 1;
+
+    case 0x04000308:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000401:
+        *addr = 0xFFFF;
+        *format = FORMAT_05;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 6;
+        return 1;
+
+    case 0x04000402:
+        *addr = 0xFFFF;
+        *format = FORMAT_07;
+        *info = CommData_WR + CommData_E2PROM + CommData_PROGRAM + 6;
+        return 1;
+
+    case 0x04000403:
+        *addr = ASCII_AssetsMan;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 32;
+        return 1;
+
+    case 0x04000404:
+        *addr = ASCII_Un;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 6;
+        return 1;
+
+    case 0x04000405:
+        *addr = ASCII_Ib;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 6;
+        return 1;
+
+    case 0x04000406:
+        *addr = ASCII_Imax;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 6;
+        return 1;
+
+    case 0x04000407:
+        *addr = ASCII_AccuracyClass1;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 4;
+        return 1;
+
+    case 0x04000409:
+        *addr = Meter_Const1;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 3;
+        return 1;
+
+    case 0x0400040B:
+        *addr = ASCII_MeterType;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 10;
+        return 1;
+
+    case 0x0400040C:
+        *addr = Produced_Date645;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 10;
+        return 1;
+
+    case 0x0400040D:
+        *addr = ASCII_ptl645_Version;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 16;
+        return 1;
+
+    case 0x0400040E:
+        *addr = User_Number;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 6;
+        return 1;
+
+    case 0x0400040F:
+        *addr = 0xFFFF;
+        *format = FORMAT_09;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 11;
+        return 1;
+
+    case 0x04000501:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_R + CommData_RAM + 2;
+        return 1;
+
+    case 0x04000502:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_R + CommData_RAM + 2;
+        return 1;
+
+    case 0x04000503:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_R + CommData_RAM + 2;
+        return 1;
+
+    case 0x04000504:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_R + CommData_RAM + 2;
+        return 1;
+
+    case 0x04000507:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_R + CommData_RAM + 2;
+        return 1;
+
+    case 0x040005FF:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_R + CommData_RAM + 14;
+        return 1;
+
+    case 0x04000601:
+        *addr = Measure_Mode;
+        *format = FORMAT_0C;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000705:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000703:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000701:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000801:
+        *addr = Weekend;
+        *format = FORMAT_0C;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000802:
+        *addr = WeekendFee;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000901:
+        *addr = LoadRec_Mode;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000902:
+        *addr = TimeFroze_Mode;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000903:
+        *addr = InsFroze_Mode;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000904:
+        *addr = AppointFroze_Mode;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000905:
+        *addr = HourFroze_Mode;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000906:
+        *addr = DayFroze_Mode;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04000A01:
+        *addr = LoadRec_Time;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 4;
+        return 1;
+
+    case 0x04000A02:
+        *addr = LoadRec_Inv1;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000A03:
+        *addr = LoadRec_Inv2;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000A04:
+        *addr = LoadRec_Inv3;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000A05:
+        *addr = LoadRec_Inv4;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000B01:
+        *addr = Balance_Time;
+        *format = FORMAT_0A;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000B02:
+        *addr = Balance_Time+1;
+        *format = FORMAT_0A;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000B03:
+        *addr = Balance_Time+2;
+        *format = FORMAT_0A;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04000C03:
+        *addr = Meter_02Password;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_E2PROM + CommData_SECONDLY + 4;
+        return 1;
+
+    case 0x04000C05:
+        *addr = Meter_04Password;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_E2PROM + CommData_SECONDLY + 4;
+        return 1;
+
+    case 0x04001101:
+        *addr = MeterRunWord;
+        *format = FORMAT_0B;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04001104:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 8;
+        return 1;
+
+    case 0x04001201:
+        *addr = HourFroze_StartTime;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5;
+        return 1;
+
+    case 0x04001202:
+        *addr = HourFroze_Inv;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04001203:
+        *addr = DayFroze_Time;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04001401:
+        *addr = Remote_RelayOffTime;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04001402:
+        *addr = ImaxProtectValue;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3;
+        return 1;
+
+    case 0x04001403:
+        *addr = ImaxProtectTime;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04001404:
+        *addr = IrAuthenTime;
+        *format = FORMAT_06;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04001405:
+        *addr = ReportRstTime;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04001501:
+        *addr = 0xFFFF;
+        *format = FORMAT_10;
+        *info = CommData_R  + 12;
+        return 1;
+
+    case 0x04001503:
+        *addr = 0xFFFF;
+        *format = FORMAT_0F;
+        *info = CommData_W  + 12;
+        return 1;
+
+    case 0x04100901:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04090801:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2;
+        return 1;
+
+    case 0x04090802:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1;
+        return 1;
+
+    case 0x04800001:
+        *addr = ASCII_SoftWareNo;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 32;
+        return 1;
+
+    case 0x04800002:
+        *addr = ASCII_HardWareNo;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 32;
+        return 1;
+
+    case 0x04800003:
+        *addr = ASCII_Factor;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 32;
+        return 1;
+
+    case 0x04800004:
+        *addr = SoftWareNo_645;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA6000300:
+        *addr = ADJ_Pgain0;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA6000301:
+        *addr = ADJ_Pgain1;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA6000303:
+        *addr = ADJ_K;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 24;
+        return 1;
+
+    case 0xA6000305:
+        *addr = ADJ_Other;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 4;
+        return 1;
+
+    case 0xA6000306:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 4;
+        return 1;
+
+    case 0xA6000307:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 18;
+        return 1;
+
+    case 0xA6000309:
+        *addr = Un_Cmp_Value;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA6011054:
+        *addr = ResetCount;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 4;
+        return 1;
+
+    case 0xA601100F:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_RAM + 4;
+        return 1;
+
+    case 0xA8000100:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_RAM + 1;
+        return 1;
+
+    case 0xA8000105:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_FACTORY + 0;
+        return 1;
+
+    case 0xA8001001:
+        *addr = (uintptr_t)FirmWareVersion;
+        *format = FORMAT_00;
+        *info = CommData_R + CommData_RAM + 20;
+        return 1;
+
+    case 0xA8F00002:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + 4;
+        return 1;
+
+    case 0xA8F00003:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_RAM + 2;
+        return 1;
+
+    case 0xA8F00051:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + 2;
+        return 1;
+
+    case 0xA8F00052:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_E2PROM + 1;
+        return 1;
+
+    case 0xA8F00053:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + 6;
+        return 1;
+
+    case 0xA8F00055:
+        *addr = 0xFFFF;
+        *format = FORMAT_08;
+        *info = CommData_WR + CommData_RAM + 2;
+        return 1;
+
+    case 0xA8F000FF:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + 0xFF;
+        return 1;
+
+    case 0xA8000200:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA8000202:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_FACTORY+ 0;
+        return 1;
+
+    case 0xA8000203:
+        *addr = ADJ_Pgain0;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA8000204:
+        *addr = ADJ_Pgain1;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA8000208:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_FACTORY + 52;
+        return 1;
+
+    case 0xA800020A:
+        *addr = ADJ_K;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 20;
+        return 1;
+
+    case 0xA800020B:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_FACTORY + 8;
+        return 1;
+
+    case 0xA800020C:
+        *addr = 0xFFFF;
+        *format = FORMAT_0E;
+        *info = CommData_WR + CommData_FACTORY + 5;
+        return 1;
+
+    case 0xA8000101:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_RAM + CommData_FACTORY + 1;
+        return 1;
+
+    case 0xA8000102:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_W + CommData_RAM + CommData_FACTORY + 1;
+        return 1;
+
+    case 0xA8000103:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_R + CommData_RAM + 6;
+        return 1;
+
+    case 0xA8FFFFF0:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_FACTORY + 4;
+        return 1;
+
+    case 0xA8FFFFF1:
+        *addr = 0xFFFF;
+        *format = FORMAT_00;
+        *info = CommData_WR + CommData_FACTORY + 4;
+        return 1;
+
+    default:
+        return 0;
+    }
+}
+
 
 static uint8_t dl645rd_date(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {

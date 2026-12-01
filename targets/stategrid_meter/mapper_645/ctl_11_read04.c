@@ -173,7 +173,7 @@ int8_t get_645_holiyday_table( void *instance, unsigned long ID , uint8_t *p_rx,
 int read_04( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
     const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t MemType,buf[200] = {0,}, Ptr,len=0;
+    uint8_t MemType,buf[200] = {0,}, len=0;
     unsigned short Format=0;
     unsigned long Addr,Info,addr1,IDx=0;
     
@@ -197,12 +197,17 @@ int read_04( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 
     }
     
-    Ptr = GetCommTable( ID );//���
-	if( Ptr == 0xFF )
-		return -1;
-	Addr = CommTab[Ptr].Addr;
-    Format = CommTab[Ptr].format;
-	Info = CommTab[Ptr].Info;
+    {
+        uintptr_t t_addr;
+        uint16_t t_format;
+        uint32_t t_info;
+
+        if (!dl645_table_get((uint32_t)ID, &t_addr, &t_format, &t_info))
+            return -1;
+        Addr = (unsigned long)t_addr;
+        Format = t_format;
+        Info = t_info;
+    }
 
 	if( (Info & CommData_R) == 0 ) //���ݲ��ɶ�
 		return -1;

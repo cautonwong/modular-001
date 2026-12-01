@@ -700,7 +700,7 @@ signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *le
 {
     const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     signed char ret=0;
-	unsigned char Err_Byte=0,Ptr,Format=0,rx_len=0,buf[32]={0,};
+	unsigned char Err_Byte=0,Format=0,rx_len=0,buf[32]={0,};
 	uint32_t s_index=0, Addr,Info,addr1,block=0,ID;
     int16_t err = 0;
     if(!nd_mb_valid(instance))
@@ -723,16 +723,18 @@ signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *le
 
 
 	//根据ID,获取相应的数据地址和信息
-	Ptr = GetCommTable( ID );//查表
-	if( Ptr != 0xFF )
     {
-		Addr = CommTab[Ptr].Addr;
-        Format = CommTab[Ptr].format;
-        Info = CommTab[Ptr].Info;
-    }
-    else
-    {
-        if(GetCommAddrInfo(instance, p_rx, ID, (uint8_t*)&Addr, (uint8_t*)&Format, (uint8_t*)&Info) != 0)
+        uintptr_t t_addr;
+        uint16_t t_format;
+        uint32_t t_info;
+
+        if (dl645_table_get((uint32_t)ID, &t_addr, &t_format, &t_info))
+        {
+            Addr = (uint32_t)t_addr;
+            Format = (unsigned char)t_format;
+            Info = t_info;
+        }
+        else if(GetCommAddrInfo(instance, p_rx, ID, (uint8_t*)&Addr, (uint8_t*)&Format, (uint8_t*)&Info) != 0)
         {
             Err_Byte = RS_ERR_OTHERS;
             return Err_Byte;

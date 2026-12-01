@@ -15,17 +15,7 @@
 /*  输出参数：如给定ID正确,则返回其在CommTab里的位置；                */
 /*            如错误,则返回0xFF。                                     */
 /***********************************************************************/
-unsigned char GetCommTable( unsigned long ID )
-{
-	unsigned char i;
 
-	for( i=0;i<CommTabNum;i++ )
-	{
-		if( ID == CommTab[i].ID )
-			return i;
-	}
-	return 0xFF;
-}
 
 /***********************************************************************/
 /*  函数名称：SoftwareCHK                                              */
