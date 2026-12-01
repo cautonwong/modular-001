@@ -43,6 +43,9 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t *buf,
 int SET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 uint8_t get_current_plc_baud(void *instance);
 
+extern const uint32_t event_oad_list[];
+extern const uint8_t event_oad_num;
+
 /* Wire OAD entry points used by the 698 SET/ACTION handlers. They translate
  * to the freeze key here, at the protocol boundary. */
 int freeze_key_from_oad(uint32_t oad, nd_freeze_key_t *key);

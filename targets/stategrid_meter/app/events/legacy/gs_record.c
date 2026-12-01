@@ -8,18 +8,13 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/message.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/events/gs_record_tables.h"
-#include "fr_698.h"
 #include "application/ports/resource_access.h"
-#include "fr_645_report.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "domain/events/record_message.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "domain/events/power_event.h"
 #include "domain/events/record_capture.h"
-#include "application/adapters/dl698/event_oad_view.h"
-#include "application/adapters/dl698/record_capture_view.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
@@ -35,188 +30,11 @@ static const nd_event_data_port_t *event_data(void *instance)
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "components/core/types/utils.h"
 
-#define U32toBufLSB(x)  ((uint8_t)(x)), ((uint8_t)(x>>8)), ((uint8_t)(x>>16)), ((uint8_t)(x>>24))
-#define U32toBufMSB(x)  ((uint8_t)(x>>24)),((uint8_t)(x>>16)), ((uint8_t)(x>>8)), ((uint8_t)(x))
 
 #if RESET_INFO   
 __no_init uint32_t resetinfo_file;  //复位信息
 __no_init uint32_t resetinfo_line;  //复位信息   扩展 OAD 0xFFFF02
 #endif
-
-// 初始化默认数据
-// 过流事件关联对象
-//const uint8_t init_30050200[] = { 0x01,0x08, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x20002200), U32toBufMSB(0x20012200), U32toBufMSB(0x20042200), U32toBufMSB(0x200A2200), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-//const uint8_t init_302B0200[] = { 0x01,0x05, U32toBufMSB(0xf2052201), U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-//const uint8_t init_50020300[] = { 0x01,0x07, U32toBufMSB(0x00100401), U32toBufMSB(0x00200401), U32toBufMSB(0x20000200), U32toBufMSB(0x20010200), U32toBufMSB(0x20010400), U32toBufMSB(0x20040200), U32toBufMSB(0x200A0200) };
-
-
-const uint8_t  init_MinuteFreeze_oad[ND_EVENT_OAD_LIST_BYTES]      = { 0x07, U32toBufMSB(0x00100401), U32toBufMSB(0x00200401), U32toBufMSB(0x20000200), U32toBufMSB(0x20010200), U32toBufMSB(0x20010400), U32toBufMSB(0x20040200), U32toBufMSB(0x200A0200) };
-const uint8_t  init_HourFreeze_oad[ND_EVENT_OAD_LIST_BYTES]        = { 0x02, U32toBufMSB(0x00100401), U32toBufMSB(0x00200401) };
-const uint8_t  init_DayFreeze_oad[ND_EVENT_OAD_LIST_BYTES]         = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-const uint8_t  init_BillFreeze_oad[ND_EVENT_OAD_LIST_BYTES]        = { 0x04, U32toBufMSB(0x00000400), U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20310200) };
-const uint8_t  init_MonthFreeze_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x03, U32toBufMSB(0x00000400), U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), };
-const uint8_t  init_SeasonTabCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]= { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-const uint8_t  init_DayTabCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]   = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-const uint8_t  init_FeePriceCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES] = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-#if RESET_INFO  
-const uint8_t  init_StepCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0xFFFF0201), U32toBufMSB(0xFFFF0202), }; //复位次数      测试代码
-#else
-const uint8_t  init_StepCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-#endif
-const uint8_t  init_StepBillFreeze_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x20320200)};
-const uint8_t  init_InstantFreeze_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-
-const uint8_t  init_Event_ReportFlag_3[]    = { 0x03 };
-const uint8_t  init_Event_ReportFlag_1[]    = { 0x01 };
-const uint8_t  init_Event_ReportFlag_0[]    = { 0x00 };
-
-const uint8_t  init_Event_ReportMode_1[] = { 0x01 }; // 跟随
-const uint8_t  init_Event_ReportMode_0[] = { 0x00 }; // 主动
-
-const uint8_t  init_MinuteFreeze_period[]   = { 0x07, 0x00, 0x0F,     0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00, };   
-const uint8_t  init_HourFreeze_period[]     = { 0x02, 0x00, 0x01 };
-const uint8_t  init_DayFreeze_period[]      = { 0x03, 0x00, 0x01 };
-const uint8_t  init_BillFreeze_period[]     = { 0x04, 0x00, 0x01 };
-const uint8_t  init_MonthFreeze_period[]    = { 0x03, 0x00, 0x01 };
-const uint8_t  init_SeasonTabCutFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_DayTabCutFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_FeePriceCutFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_StepCutFreeze_period[]  = { 0x03, 0x00, 0x01 };
-const uint8_t  init_StepBillFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_InstantFreeze_period[]  = { 0x03, 0x00, 0x00 };                                           
-                                                                                         
-const uint8_t  init_MinuteFreeze_depth[ND_MINUTE_FREEZE_DEPTH_BYTES] = { 0x88, 0xE0,    0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00, };
-const uint8_t  init_HourFreeze_depth[] = { 0x00,0xFE };
-const uint8_t  init_DayFreeze_depth[] = { 0x01,0x6D };
-const uint8_t  init_BillFreeze_depth[] = { 0x00,0x0C };
-const uint8_t  init_MonthFreeze_depth[] = { 0x00,0x18};
-const uint8_t  init_SeasonTabCutFreeze_depth[] = { 0x00,0x02 };
-const uint8_t  init_DayTabCutFreeze_depth[] = { 0x00,0x02 };
-const uint8_t  init_FeePriceCutFreeze_depth[] = { 0x00,0x02 };                                                     
-
-#if RESET_INFO  
-const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x05 };//复位记录  测试 
-#else
-const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x02 };
-#endif
-
-const uint8_t  init_StepBillFreeze_depth[] = { 0x00,0x02 };                                                        
-const uint8_t  init_InstantFreeze_depth[] = { 0x00,0x03 };
-
-const uint8_t  init_BeforSet_SeasonT [ND_BEFOR_SET_SEASON_T_BYTES] = { 0x01,0x01,0x02,0x03,0x11,0x01,0x11,0x01,0x11,0x11};
-
-
-
-const uint8_t  init_SecurityMode_En[] = { 0x01 };
-const uint8_t  init_SecurityMode_EXData[ND_SECURITY_MODE_EXDATA_BYTES] = { 0x00 };
-const uint8_t  init_AuthTime_DL645[] = {  0x1E, 0x00 };
-
-
-
-
-const uint8_t  init_OverCurrentAS_oad[ND_EVENT_OAD_LIST_BYTES] = { 0x08, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x20002200), U32toBufMSB(0x20012200), U32toBufMSB(0x20042200), U32toBufMSB(0x200A2200), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-const uint8_t  init_PowerOffS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201)};
-const uint8_t  init_MeterWrS_oad[ND_EVENT_OAD_LIST_BYTES]      = { 0x00 };
-const uint8_t  init_MeterClrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201)};
-const uint8_t  init_EventClrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_SetTimeS_oad[ND_EVENT_OAD_LIST_BYTES]      = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_DayTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_SeasonTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x01, U32toBufMSB(0x40152200)};
-const uint8_t  init_WeekTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x40132200) };
-const uint8_t  init_BillDayWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x41162200) };
-const uint8_t  init_CoverOpenS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x04, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201)};
-const uint8_t  init_SwitchOffS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_SwitchOnS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_HolidayWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x00 };
-const uint8_t  init_ActCombWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x41122200) };
-const uint8_t  init_FeeTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_StepTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x00 };
-const uint8_t  init_SecretKeyWrS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x01, U32toBufMSB(0xF1002400) };
-const uint8_t  init_ErrPlugCardS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x00 };
-const uint8_t  init_RechargeS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_RefundS_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x00 };
-const uint8_t  init_SwitchErrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x05, U32toBufMSB(0xF2052201), U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-const uint8_t  init_PowerAbnormalS_oad[ND_EVENT_OAD_LIST_BYTES]= { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_RTCErrS_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x04, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-const uint8_t  init_EmuErrS_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_BroadcastTimeS_oad[ND_EVENT_OAD_LIST_BYTES]= { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_ZeroLineErrS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x02, U32toBufMSB(0x20012201), U32toBufMSB(0x20012400) };
-
-
-
-
-
-// 获取事件参数配置表
-int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *para_pack)
-{
-
-    uint16_t OI = ((uint16_t)((oad & 0xFFFF0000) >> 16));
-    if (!nd_mb_valid(instance))
-    {
-        return -1;
-    }
-
-    switch (OI) //
-    {
-        case 0x3005:// 过流
-        {
-            struct para_698_tag_t OverCurrentAS_para[2] =
-            {
-                {TYPE_double_long,      (uint8_t*)&nd_mb_over_current_threshold(instance),      4},
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_over_current_duration_para(instance),  1},
-            };
-            
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)OverCurrentAS_para , sizeof(OverCurrentAS_para));
-            para_pack->para_num = sizeof(OverCurrentAS_para)/ sizeof(OverCurrentAS_para[0]);
-            return 1;
-        }
-        break;
-        case 0x3011:// 掉电事件
-        {
-            struct para_698_tag_t PowerOffS_para[1] =
-            {
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_power_off_s_duration_para(instance),        1},
-            };
-          
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)PowerOffS_para, sizeof(PowerOffS_para));
-            para_pack->para_num = sizeof(PowerOffS_para) / sizeof(PowerOffS_para[0]);
-            return 1;
-        }
-        break;   
-        case 0x302F:// 计量芯片故障
-        {
-            struct para_698_tag_t EmuErrS__para[1] =
-            {
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_emu_err_s_duration_para(instance),        1},
-            };
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)EmuErrS__para, sizeof(EmuErrS__para));
-            para_pack->para_num = sizeof(EmuErrS__para) / sizeof(EmuErrS__para[0]);
-            return 1;
-        }
-        break;         
-        case 0x3040:// 零线电流异常
-        {
-            struct para_698_tag_t ZeroLineErrS_para[3] =
-            {
-                {TYPE_double_long,      (uint8_t*)&nd_mb_zero_line_err_s_current_threshold(instance),    4},
-                {TYPE_long_unsigned,    (uint8_t*)&nd_mb_zero_line_err_s_rate_threshold(instance),       2},
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_zero_line_errs_duration_para(instance),        1},
-            };
-
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)ZeroLineErrS_para, sizeof(ZeroLineErrS_para));
-            para_pack->para_num = sizeof(ZeroLineErrS_para) / sizeof(ZeroLineErrS_para[0]);
-            return 1;
-        }
-        break;
-
-    default:
-        return -1;
-        break;
-    }
-}
-
-
-
 
 uint8_t get_activeflag(void *instance, uint16_t RecordId)
 {
@@ -373,20 +191,20 @@ void clr_sequence(void *instance, uint32_t sequence_index)
     }
 }
 
-//冻结或事件清零 接口    传入要清除的oad 
-int clr_record(void *instance, uint32_t oad)
+//冻结或事件清零 接口    传入要清除的oad
+static int clr_record_id(void *instance, uint16_t record_id)
 {
     const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    const nd_event_data_port_t *data = event_data(instance);
 
     uint32_t s_index = 0;
     uint8_t i, tmpbuf[10] = {0};
-    struct record_storage_id_info_t info;
-    uint16_t OI = get_OAD_OI(oad);
-    int ret = get_record_id_info(instance, oad, &info);
-    
-    if (ret < 0)
+    nd_event_clear_info_t info;
+    int ret;
+
+    if (data == NULL || data->clear_info(instance, record_id, &info) < 0)
     {
-        return ret;
+        return -1;
     }
 
     //清记录
@@ -402,81 +220,78 @@ int clr_record(void *instance, uint32_t oad)
 
     clr_recordflag(instance, (uint16_t)info.save_index);
     //清事件标志
-    if((oad & 0xF0000000) == 0x30000000)
+    if (info.event_class)
     {
         clr_activeflag(instance, (uint16_t)info.save_index);
         clr_event_duration(instance, (uint16_t)info.save_index);
     }
 
-
-    switch(OI)
+    switch(record_id)
     {
-        case 0x3012://编程记录
+        case MeterWrS://编程记录
         {   //清编程列表
             MeterWr_obj_list_clear(instance, NULL, NULL);
         }
             break;
-        case 0x301F: //电能表跳闸事件 
-        case 0x3020: //电能表合闸事件 
+        case SwitchOffS: //电能表跳闸事件
+        case SwitchOnS: //电能表合闸事件
         {   //2015 拉合闸成功 状态清除
-            for(i = 0; i < 4; i++)
-            {
-                if (get_OAD_OI(oad) == 0x301F)
-                {
-                    nd_mb_report_2015_state(instance)[i] &= ~RPT_2015_SWITCH_OFF_SUCCEES;
-                    report_stat_reset_from_698(instance,  RPT_2015_SWITCH_OFF_SUCCEES);
-                }
-                else
-                {
-                    nd_mb_report_2015_state(instance)[i] &= ~RPT_2015_SWITCH_ON_SUCCEES;
-                    report_stat_reset_from_698(instance,  RPT_2015_SWITCH_ON_SUCCEES);
-                }
-            }
-            //保存e2p
+            (void)data->report_switch_cleared(instance, record_id);
         }
-            break;  
-        case 0x302E://时钟故障
+            break;
+        case RTCErrS://时钟故障
         {
             //清最近一次广播导致时钟异常时间
             memset(tmpbuf, 0, sizeof(tmpbuf));
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
             nd_set_index_port(port, s_index, &tmpbuf[0], 3);
-            nd_mb_rtc_errs_status(instance) = 0; //清时钟故障标志   
+            nd_mb_rtc_errs_status(instance) = 0; //清时钟故障标志
         }
             break;
-        case 0xFF31://电能表编程事件645 
+        case MeterWr645S://电能表编程事件645
         {   //清编程列表
             MeterWr645_obj_list_clear(instance, NULL, NULL);
         }
-            break;          
-        case 0x5004://日冻结
+            break;
+        case DayFreeze://日冻结
         {   //清最近一次日冻结时间
             clr_last_bill_time(instance, LastDayFreezTime);
         }
-            break;  
-        case 0x5005://结算冻结
+            break;
+        case BillFreeze://结算冻结
         {   //清最近一次结算冻结时间
             clr_last_bill_time(instance, LastBillingTime);
         }
-            break;    
-        
+            break;
+
         default:
             break;
     }
-    
-    
+
     return 1;
 }
 
-//多个记录 清零    根据oad_list
-static int list_record_clr(void *instance, const uint32_t* oad_list, uint16_t num)
+int clr_record(void *instance, uint32_t oad)
+{
+    const nd_event_data_port_t *data = event_data(instance);
+    uint16_t record_id;
+
+    if (data == NULL || data->record_id_from_oad(instance, oad, &record_id) < 0)
+    {
+        return -1;
+    }
+    return clr_record_id(instance, record_id);
+}
+
+//多个记录 清零    根据id列表
+static int list_record_clr(void *instance, const uint16_t* id_list, uint16_t num)
 {
     uint16_t i;
     int ret;
 
     for (i = 0; i < num; i++)
     {
-        ret = clr_record(instance, oad_list[i]);
+        ret = clr_record_id(instance, id_list[i]);
         if (ret < 0)
         {
             return -1;
@@ -486,19 +301,19 @@ static int list_record_clr(void *instance, const uint32_t* oad_list, uint16_t nu
 }
 
 
-//多个记录 清零    根据oad_list中      除去事件清零事件和电表清零事件
-static int list_record_clr_2(void *instance, const uint32_t* oad_list, uint16_t num)
+//多个记录 清零    除去事件清零事件和电表清零事件
+static int list_record_clr_2(void *instance, const uint16_t* id_list, uint16_t num)
 {
     uint16_t i;
     int ret;
 
     for (i = 0; i < num; i++)
     {
-        if((oad_list[i] == 0x30130200) || (oad_list[i] == 0x30150200)) //除去事件清零事件和电表清零事件
+        if((id_list[i] == MeterClrS) || (id_list[i] == EventClrS))
         {
             continue;
         }
-        ret = clr_record(instance, oad_list[i]);
+        ret = clr_record_id(instance, id_list[i]);
         if (ret < 0)
         {
             return -1;
@@ -507,89 +322,48 @@ static int list_record_clr_2(void *instance, const uint32_t* oad_list, uint16_t 
     return 1;
 }
 
-
-
-//现存冻结oad列表
-const uint32_t freeze_oad[] =
+//现存冻结记录列表
+static const uint16_t freeze_clear_ids[] =
 {
-    0x50020200,   //分钟冻结记录方案1 
-    0x50022200,   //分钟冻结记录方案2       
-    0x50024200,   //分钟冻结记录方案3
-    0x50026200,   //分钟冻结记录方案4
-    0x50028200,   //分钟冻结记录方案5
-    0x5002A200,   //分钟冻结记录方案6
-    0x5002C200,   //分钟冻结记录方案7
-    0x5002E200,   //分钟冻结记录方案8
-    0x50030200,   //小时冻结
-    0x50040200,   //日冻结
-    0x50050200,   //结算日冻结
-    0x50060200,   //月冻结
-    //0x50070200,   //年冻结 （不要求，但需占用位置）
-    0x50080200,   //时区表切换冻结
-    0x50090200,   //日时段表切换冻结
-    //0x500A0200,   //费率电价切换冻结
-    0x500B0200,   //阶梯切换冻结
-    //0x50110200,   //阶梯结算冻结
-    0x50000200,   //瞬时冻结
+    MinuteFreeze1, MinuteFreeze2, MinuteFreeze3, MinuteFreeze4,
+    MinuteFreeze5, MinuteFreeze6, MinuteFreeze7, MinuteFreeze8,
+    HourFreeze, DayFreeze, BillFreeze, MonthFreeze,
+    SeasonTabCutFreeze, DayTabCutFreeze, StepCutFreeze, InstantFreeze,
 };
 
-//停电结束或上电结束的事件           --- 上电结束表示：xxxxxxAA            停电结束表示：xxxxxx00
-const uint32_t power_grid_event_oad[] = 
+//停电结束或上电结束的事件   上电结束: uses_poweron = 1
+static const struct
 {
-    0x30050700,   //A过流      -停电结束                           
-    0x302B0200,   //电能表负荷开关误动作事件    -停电结束 
-    0x302F0200,   //电能表计量芯片故障事件   -停电结束
-    0x30400200,   //零线电流异常事件   -停电结束 
-    0x302C02AA,   //电能表电源异常事件  -上电结束  
+    uint16_t id;
+    uint8_t uses_poweron;
+} power_grid_close_ids[] =
+{
+    { OverCurrentAS, 0 },
+    { SwitchErrS, 0 },
+    { EmuErrS, 0 },
+    { ZeroLineErrS, 0 },
+    { PowerAbnormalS, 1 },
 };
 
-
-
-//现存事件oad列表
-const uint32_t event_oad_list[] =
+//现存事件列表
+static const uint16_t event_clear_ids[] =
 {
-    0x30050700,   //A过流 
-    0x30110200,   //电能表掉电事件                      
-    0x30120200,   //电能表编程事件            
-    0x30130200,   //电能表清零事件       // 单独处理      
-    0x30150200,   //电能表事件清零事件   // 单独处理      
-    0x30160200,   //电能表校时事件            
-    0x30170200,   //电能表时段表编程事件      
-    0x30180200,   //电能表时区表编程事件      
-    0x30190200,   //电能表周休日编程事件      
-    0x301A0200,   //电能表结算日编程事件  
-    0x301B0200,   //电能表开盖事件            
-    0x301F0200,   //电能表跳闸事件            
-    0x30200200,   //电能表合闸事件            
-    0x30210200,   //电能表节假日编程事件      
-    0x30220200,   //电能表有功组合方式编程事件
-    //0x30240200,   //电能表费率参数表编程事件  
-    //0x30250200,   //电能表阶梯表编程事件      
-    0x30260200,   //电能表密钥更新事件 
-    //0x30270200,   //电能表异常插卡事件        
-    //0x30280200,   //电能表购电记录            
-    //0x30290200,   //电能表退费记录  
-    0x302B0200,   //电能表负荷开关误动作事件  
-    0x302C0200,   //电能表电源异常事件 
-    0x302E0200,   //电能表时钟故障事件 
-    0x302F0200,   //电能表计量芯片故障事件
-    0x303C0200,   //广播校时事件 
-    0x30400200,   //零线电流异常事件  
-
-    0xFF310000,   //电能表编程事件645  // 不允许与698上报相关联
+    OverCurrentAS, PowerOffS, MeterWrS, MeterClrS, EventClrS, SetTimeS,
+    DayTabWrS, SeasonTabWrS, WeekTabWrS, BillDayWrS, CoverOpenS,
+    SwitchOffS, SwitchOnS, HolidayWrS, ActCombWrS, SecretKeyWrS,
+    SwitchErrS, PowerAbnormalS, RTCErrS, EmuErrS, BroadcastTimeS,
+    ZeroLineErrS, MeterWr645S,
 };
-const uint8_t event_oad_num = sizeof(event_oad_list) / sizeof(event_oad_list[0]);
 
 //事件清零 // 不包含事件清零事件 和电表清零事件
 int event_clr(void *instance)
 {
     int ret;
 
-    ret = list_record_clr_2(instance, event_oad_list, (sizeof(event_oad_list) / sizeof(event_oad_list[0])));
+    ret = list_record_clr_2(instance, event_clear_ids,
+                            (sizeof(event_clear_ids) / sizeof(event_clear_ids[0])));
 
-    report_645stat_clear(instance);
-    report_3320list_2015state_clear(instance); // 清事件上报列表和状态
-
+    (void)event_data(instance)->report_state_clear(instance);
     return ret;
 }
 //冻结清零
@@ -597,7 +371,8 @@ int freeze_clr(void *instance)
 {
     int ret;
 
-    ret = list_record_clr(instance, freeze_oad, (sizeof(freeze_oad) / sizeof(freeze_oad[0])));
+    ret = list_record_clr(instance, freeze_clear_ids,
+                          (sizeof(freeze_clear_ids) / sizeof(freeze_clear_ids[0])));
     return ret;
 }
 // 电表清零
@@ -622,12 +397,12 @@ int meter_clr(void *instance)
     }
     freeze_clr(instance); //冻结清零
     event_clr(instance);  // 事件清零
-    clr_record(instance, 0x30150200); //事件清零事件 清零
+    clr_record_id(instance, EventClrS); //事件清零事件 清零
     clr_last_bill_time(instance, LastBillingTime);
     clr_last_bill_time(instance, LastDayFreezTime);
     if ((nd_mb_factor_mode(instance) == true)) //电表清零事件 清零
     {
-        clr_record(instance, 0x30130200);
+        clr_record_id(instance, MeterClrS);
 
         s_addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Bat_UseTime);// 电池使用时间
         nd_set_index_port(port, s_addr, (uint8_t*)tmpbuf, 4);
@@ -681,17 +456,27 @@ int clr_last_bill_time(void *instance, uint32_t ID)
 //修改关联对象时 调用 清零
 int modify_capture_clr_pro(void *instance, uint32_t oad)
 {
-    uint8_t i, schem_num = 1;
+    const nd_event_data_port_t *data = event_data(instance);
+    uint16_t record_id;
+    uint8_t i, scheme;
     int ret = 0;
-    
-    if (0x5002 == get_OAD_OI(oad))
+
+    if (data == NULL || data->record_id_from_oad(instance, oad, &record_id) < 0)
     {
-        schem_num = 8;
+        return -1;
     }
-        
-    for (i = 0; i < schem_num; i++)
+
+    if ((record_id >= MinuteFreeze1) && (record_id <= MinuteFreeze8))
     {
-        ret = clr_record(instance, (oad | (i<<13)));
+        scheme = (uint8_t)(record_id - MinuteFreeze1);
+        for (i = 0; i < 8; i++)
+        {
+            ret = clr_record_id(instance, (uint16_t)(MinuteFreeze1 + (scheme | i)));
+        }
+    }
+    else
+    {
+        ret = clr_record_id(instance, record_id);
     }
     return ret;
 }
@@ -708,7 +493,7 @@ int event_pro(void *instance, void *pipeline, void *mesg)
       EmuErr_event_judge(instance, pipeline, mesg);     // 电能表计量芯片故障事件
 
 
-      report_2015state_judge(instance);
+      (void)event_data(instance)->report_poll(instance);
 
       return 1;
 
@@ -775,41 +560,40 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
     int ret;
 
 
-    nd_mb_active_report_cmdtype(instance) &=~ (ACTIVE_REPORT_3011_END | ACTIVE_REPORT_3011_START);
+    (void)event_data(instance)->active_report_clear(instance);
 
-    for (i = 0; i < (sizeof(power_grid_event_oad) / sizeof(power_grid_event_oad[0])); i++)
+    for (i = 0; i < (sizeof(power_grid_close_ids) / sizeof(power_grid_close_ids[0])); i++)
     {
+        struct tm *when;
 
-        ret = get_record_id_info(instance, (power_grid_event_oad[i] & 0xFFFFFF00), &info);
-        if(ret < 0)
+        if (event_data(instance)->record_slot(instance, power_grid_close_ids[i].id,
+                                              &info.save_index) < 0)
         {
             continue;
         }
 
-        if (nd_event_close_uses_poweron(power_grid_event_oad[i]))
+        if (power_grid_close_ids[i].uses_poweron)
         {
-            ndv_memcopy((uint8_t *)&tmpTM, (uint8_t *)(&((stategrid_context_t *)instance)->time), sizeof(struct tm));
+            when = &((stategrid_context_t *)instance)->time;
         }
         else
         {
-            ndv_memcopy((uint8_t *)&tmpTM, (uint8_t *)&nd_mb_powerdown_tm(instance), sizeof(struct tm));
+            when = &nd_mb_powerdown_tm(instance);
         }
-        
-        RecordId = (uint16_t)info.save_index;
+
+        RecordId = power_grid_close_ids[i].id;
         if (true == get_activeflag(instance, RecordId))
         {
-            // 本条记录存储的时间
-            uint32_to_buf_msb(0x20200200, &payload[0]);
-            payload[4] = 8; //data len
-            payload[5] = 0x1C;//TYPE_date_time_s;
-            rtc_format_change_from_tm(&tmpTM,  tmp);
-            mem_swap_cpy(&payload[6], &tmp[0], 7);
+            if (event_data(instance)->close_payload(instance, when, payload,
+                                                    sizeof(payload)) < 0)
+            {
+                continue;
+            }
             clr_activeflag(instance, RecordId);
             clr_event_duration(instance, RecordId);
             recv_record_process(instance, RecordId + 1, payload);
         }
     }
-
 
     //上电结束电源异常事件
     

@@ -11,6 +11,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/mapper_698/mapper_698.h"
 
 int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_object_req_t *req)
 {

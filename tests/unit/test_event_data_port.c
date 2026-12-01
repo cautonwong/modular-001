@@ -13,9 +13,9 @@
 #include "targets/stategrid_meter/app/port.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 
-static int catalog_found;
-static uint32_t catalog_oad;
-static uint8_t catalog_mode;
+static uint32_t catalog_map_oad[RECORD_ID_END];
+static uint8_t catalog_map_mode[RECORD_ID_END];
+static uint8_t catalog_map_present[RECORD_ID_END];
 
 static struct record_storage_id_info_t info_out;
 static int info_ret;
@@ -51,12 +51,11 @@ static uint32_t report_3320_oad;
 
 int nd_event_catalog_lookup(uint16_t record_id, nd_event_catalog_entry_t *entry)
 {
-    (void)record_id;
-    if (!catalog_found) {
+    if (record_id >= RECORD_ID_END || !catalog_map_present[record_id]) {
         return 0;
     }
-    entry->oad = catalog_oad;
-    entry->mode = catalog_mode;
+    entry->oad = catalog_map_oad[record_id];
+    entry->mode = catalog_map_mode[record_id];
     return 1;
 }
 
@@ -233,11 +232,61 @@ int16_t nd_set_offset_port(const nd_resource_port_t *port, uint32_t offset,
     return (int16_t)length;
 }
 
+
+uint32_t *nd_mb_report_2015_state_ptr(void *instance)
+{
+    static uint32_t state[4];
+    (void)instance;
+    return state;
+}
+
+void report_stat_reset_from_698(void *instance, uint32_t bit)
+{
+    (void)instance;
+    (void)bit;
+}
+
+void report_2015state_judge(void *instance)
+{
+    (void)instance;
+}
+
+void report_645stat_clear(void *instance)
+{
+    (void)instance;
+}
+
+void report_3320list_2015state_clear(void *instance)
+{
+    (void)instance;
+}
+
+void rtc_format_change_from_tm(struct tm *time, uint8_t *p)
+{
+    (void)time;
+    p[0] = 0x40;
+    p[1] = 0x41;
+    p[2] = 0x42;
+    p[3] = 0x43;
+    p[4] = 0x44;
+    p[5] = 0x45;
+    p[6] = 0x46;
+}
+
 void setUp(void)
 {
-    catalog_found = 1;
-    catalog_oad = 0x30220200;
-    catalog_mode = ND_EVENT_MODE_START;
+    memset(catalog_map_oad, 0, sizeof(catalog_map_oad));
+    memset(catalog_map_mode, 0, sizeof(catalog_map_mode));
+    memset(catalog_map_present, 0, sizeof(catalog_map_present));
+    catalog_map_present[0] = 1;
+    catalog_map_oad[0] = 0x30220200;
+    catalog_map_mode[0] = ND_EVENT_MODE_START;
+    catalog_map_present[MinuteFreeze1] = 1;
+    catalog_map_oad[MinuteFreeze1] = 0x50020200;
+    catalog_map_mode[MinuteFreeze1] = ND_EVENT_MODE_END;
+    catalog_map_present[MinuteFreeze2] = 1;
+    catalog_map_oad[MinuteFreeze2] = 0x50022200;
+    catalog_map_mode[MinuteFreeze2] = ND_EVENT_MODE_END;
     memset(&info_out, 0, sizeof(info_out));
     info_out.save_index = 0x01020304;
     info_out.sequence_index = 42;
@@ -285,11 +334,11 @@ static void test_record_mode_and_slot(void)
     TEST_ASSERT_EQUAL_INT(0, port->record_slot(NULL, 0, &save));
     TEST_ASSERT_EQUAL_HEX32(0x01020304, save);
 
-    catalog_found = 0;
+    catalog_map_present[0] = 0;
     TEST_ASSERT_EQUAL_INT(-1, port->record_mode(NULL, 0, &mode));
     TEST_ASSERT_EQUAL_INT(-1, port->record_slot(NULL, 0, &save));
 
-    catalog_found = 1;
+    catalog_map_present[0] = 1;
     info_ret = 0;
     TEST_ASSERT_EQUAL_INT(-1, port->record_slot(NULL, 0, &save));
 }
@@ -426,10 +475,68 @@ static void test_report_committed_start_and_end(void)
     TEST_ASSERT_EQUAL_INT(1, report_3320_calls);
     TEST_ASSERT_EQUAL_HEX32(0x30220200 | (1u << 13), report_3320_oad);
 
-    catalog_mode = ND_EVENT_MODE_END;
+    catalog_map_mode[0] = ND_EVENT_MODE_END;
     TEST_ASSERT_EQUAL_INT(0, port->report_committed(NULL, 0));
     TEST_ASSERT_EQUAL_INT(1, report_645_calls);
     TEST_ASSERT_EQUAL_HEX32(0x30220200 | (4u << 13), report_3320_oad);
+}
+
+
+static void test_record_id_from_oad_and_clear_info(void)
+{
+    uint16_t record_id = 0xFFFF;
+    nd_event_clear_info_t info;
+    const nd_event_data_port_t *port = nd_event_data_port();
+
+    TEST_ASSERT_EQUAL_INT(0, port->record_id_from_oad(NULL, 0x30220201,
+                                                      &record_id));
+    TEST_ASSERT_EQUAL_UINT16(0, record_id);
+    TEST_ASSERT_EQUAL_INT(0, port->record_id_from_oad(NULL, 0x50022200,
+                                                      &record_id));
+    TEST_ASSERT_EQUAL_UINT16(MinuteFreeze2, record_id);
+    TEST_ASSERT_EQUAL_INT(-1, port->record_id_from_oad(NULL, 0x99999999,
+                                                       &record_id));
+
+    info_out.acc_time = &sequence_written;
+    TEST_ASSERT_EQUAL_INT(0, port->clear_info(NULL, 0, &info));
+    TEST_ASSERT_EQUAL_HEX32(0x01020304, info.save_index);
+    TEST_ASSERT_EQUAL_UINT32(42, info.sequence_index);
+    TEST_ASSERT_EQUAL_PTR(&sequence_written, info.acc_time);
+    TEST_ASSERT_EQUAL_UINT8(1, info.event_class);
+
+    TEST_ASSERT_EQUAL_INT(0, port->clear_info(NULL, MinuteFreeze1, &info));
+    TEST_ASSERT_EQUAL_UINT8(0, info.event_class);
+}
+
+static void test_report_switch_cleared_sets_bit(void)
+{
+    uint32_t *state;
+    const nd_event_data_port_t *port = nd_event_data_port();
+
+    state = nd_mb_report_2015_state_ptr(NULL);
+    state[0] = 0xFFFFFFFFu;
+    TEST_ASSERT_EQUAL_INT(0, port->report_switch_cleared(NULL, SwitchOffS));
+    TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu & ~RPT_2015_SWITCH_OFF_SUCCEES,
+                            state[0]);
+}
+
+static void test_close_payload_layout(void)
+{
+    struct tm when;
+    uint8_t out[20] = {0};
+    const nd_event_data_port_t *port = nd_event_data_port();
+
+    memset(&when, 0, sizeof(when));
+    TEST_ASSERT_EQUAL_INT(13, port->close_payload(NULL, &when, out,
+                                                  sizeof(out)));
+    TEST_ASSERT_EQUAL_HEX8(0x20, out[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x20, out[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x02, out[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, out[3]);
+    TEST_ASSERT_EQUAL_HEX8(8, out[4]);
+    TEST_ASSERT_EQUAL_HEX8(0x1C, out[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x46, out[6]);
+    TEST_ASSERT_EQUAL_HEX8(0x40, out[12]);
 }
 
 int main(void)
@@ -444,5 +551,8 @@ int main(void)
     RUN_TEST(test_sequence_next_minute_uses_ram);
     RUN_TEST(test_sequence_next_parameter_round_trip);
     RUN_TEST(test_report_committed_start_and_end);
+    RUN_TEST(test_record_id_from_oad_and_clear_info);
+    RUN_TEST(test_report_switch_cleared_sets_bit);
+    RUN_TEST(test_close_payload_layout);
     return UNITY_END();
 }

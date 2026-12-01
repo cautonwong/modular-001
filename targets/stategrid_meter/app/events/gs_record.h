@@ -93,8 +93,6 @@ struct event_duration_t
     uint8_t state;
 };
 
-extern const uint32_t event_oad_list[];
-extern const uint8_t event_oad_num;
 
 void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
 uint8_t get_activeflag(void *instance, uint16_t RecordId);

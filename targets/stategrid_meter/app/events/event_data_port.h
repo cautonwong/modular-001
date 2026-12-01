@@ -2,6 +2,7 @@
 #define ND_TARGET_STATEGRID_EVENT_DATA_PORT_H
 
 #include <stdint.h>
+#include <time.h>
 
 /* The event module defines the record data it needs and the composition root
  * answers it. The semantic key is the record id from domain/events/event_id.h;
@@ -11,6 +12,13 @@ typedef enum {
     ND_EVENT_MODE_START = 10,
     ND_EVENT_MODE_END = 11
 } nd_event_mode_t;
+
+typedef struct nd_event_clear_info {
+    uint32_t save_index;     /* log area base */
+    uint32_t sequence_index; /* sequence counter location */
+    uint32_t *acc_time;      /* accumulated-time cell, may be NULL */
+    uint8_t event_class;     /* wire class 3: clear active flag and duration */
+} nd_event_clear_info_t;
 
 typedef struct nd_event_data_port {
     /* Start/end mode of a record. */
@@ -30,6 +38,22 @@ typedef struct nd_event_data_port {
     int (*sequence_next)(void *ctx, uint16_t record_id, uint8_t *out);
     /* Report state after a record was appended. */
     int (*report_committed)(void *ctx, uint16_t record_id);
+    /* Wire OAD to record id; used by the mapper-facing clear entry. */
+    int (*record_id_from_oad)(void *ctx, uint32_t oad, uint16_t *record_id);
+    /* Storage cells needed to clear a record. */
+    int (*clear_info)(void *ctx, uint16_t record_id,
+                      nd_event_clear_info_t *out);
+    /* Switch-event report bits and their 645 reflection. */
+    int (*report_switch_cleared)(void *ctx, uint16_t record_id);
+    /* Per-second 698 report state poll. */
+    int (*report_poll)(void *ctx);
+    /* Clear the 645 and 3320/2015 report state. */
+    int (*report_state_clear)(void *ctx);
+    /* Build the end-time capture payload; returns its byte length. */
+    int (*close_payload)(void *ctx, const struct tm *when, uint8_t *out,
+                         uint16_t capacity);
+    /* Clear the 3011 active-report start/end bits. */
+    int (*active_report_clear)(void *ctx);
 } nd_event_data_port_t;
 
 /* Composition-root implementation; the table is static const. */

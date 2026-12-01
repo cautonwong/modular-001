@@ -275,6 +275,101 @@ static int event_report_committed(void *ctx, uint16_t record_id)
     return 0;
 }
 
+
+static int event_record_id_from_oad(void *ctx, uint32_t oad, uint16_t *record_id)
+{
+    uint16_t id;
+    nd_event_catalog_entry_t entry;
+
+    (void)ctx;
+    for (id = 0; id < RECORD_ID_END; id++) {
+        if (!nd_event_catalog_lookup(id, &entry)) {
+            continue;
+        }
+        if ((entry.oad >> 24) != (oad >> 24)) {
+            continue;
+        }
+        if ((entry.oad >> 16) != (oad >> 16)) {
+            continue;
+        }
+        if (((entry.oad >> 13) & 0x07) != ((oad >> 13) & 0x07)) {
+            continue;
+        }
+        *record_id = id;
+        return 0;
+    }
+    return -1;
+}
+
+static int event_clear_info(void *ctx, uint16_t record_id,
+                            nd_event_clear_info_t *out)
+{
+    nd_event_catalog_entry_t entry;
+    struct record_storage_id_info_t info;
+
+    if (!nd_event_catalog_lookup(record_id, &entry)) {
+        return -1;
+    }
+    if (get_record_id_info(ctx, entry.oad, &info) < 0) {
+        return -1;
+    }
+    out->save_index = info.save_index;
+    out->sequence_index = info.sequence_index;
+    out->acc_time = info.acc_time;
+    out->event_class = (uint8_t)((entry.oad & 0xF0000000u) == 0x30000000u);
+    return 0;
+}
+
+static int event_report_switch_cleared(void *ctx, uint16_t record_id)
+{
+    uint32_t bit = (record_id == SwitchOffS) ? RPT_2015_SWITCH_OFF_SUCCEES
+                                             : RPT_2015_SWITCH_ON_SUCCEES;
+    uint8_t i;
+
+    for (i = 0; i < 4; i++) {
+        nd_mb_report_2015_state(ctx)[i] &= ~bit;
+        report_stat_reset_from_698(ctx, bit);
+    }
+    return 0;
+}
+
+static int event_report_poll(void *ctx)
+{
+    report_2015state_judge(ctx);
+    return 0;
+}
+
+static int event_report_state_clear(void *ctx)
+{
+    report_645stat_clear(ctx);
+    report_3320list_2015state_clear(ctx);
+    return 0;
+}
+
+static int event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
+                               uint16_t capacity)
+{
+    uint8_t tmp[10] = {0};
+
+    (void)ctx;
+    if (out == NULL || when == NULL || capacity < 13) {
+        return -1;
+    }
+    uint32_to_buf_msb(0x20200200, &out[0]);
+    out[4] = 8;
+    out[5] = 0x1C;
+    rtc_format_change_from_tm((struct tm *)when, tmp);
+    mem_swap_cpy(&out[6], &tmp[0], 7);
+    return 13;
+}
+
+static int event_active_report_clear(void *ctx)
+{
+    nd_mb_active_report_cmdtype(ctx) &=
+        ~(ACTIVE_REPORT_3011_END | ACTIVE_REPORT_3011_START);
+    return 0;
+}
+
 static const nd_event_data_port_t event_data_table = {
     .record_mode = event_record_mode,
     .record_slot = event_record_slot,
@@ -282,6 +377,13 @@ static const nd_event_data_port_t event_data_table = {
     .capture_value = event_capture_value,
     .sequence_next = event_sequence_next,
     .report_committed = event_report_committed,
+    .record_id_from_oad = event_record_id_from_oad,
+    .clear_info = event_clear_info,
+    .report_switch_cleared = event_report_switch_cleared,
+    .report_poll = event_report_poll,
+    .report_state_clear = event_report_state_clear,
+    .close_payload = event_close_payload,
+    .active_report_clear = event_active_report_clear,
 };
 
 const nd_event_data_port_t *nd_event_data_port(void)
