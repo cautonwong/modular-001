@@ -9,6 +9,7 @@
 #include "components/services/time_format/time_format.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 
 
@@ -188,6 +189,7 @@ static uint8_t check_698DateTime_valid(uint8_t *p)
 // 方法1 事件rsd解析
 static int decode_rsd_event_selector_1(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t* p = ctx->apdu_cache; //当临时缓存
     uint32_t rsd_oad = 0;
@@ -346,6 +348,7 @@ static int decode_rsd_freeze_selector_1(void * instance, void * pipeline, uint32
 
 static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = ctx->apdu_cache;//当临时缓存
@@ -528,6 +531,7 @@ static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32
 
 static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = ctx->apdu_cache; //当临时缓存
@@ -694,6 +698,7 @@ static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_
 
 static int decode_rsd_selector_9(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = ctx->apdu_cache; //当临时缓存

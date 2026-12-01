@@ -99,6 +99,7 @@ int fr_rx_645_end(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 
 static int fr_pack_645_check(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
+    (void)instance;
     struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
     (void)pipeline;
     (void)mesg;
@@ -133,6 +134,7 @@ const uint32_t CODE dl645_ir_readable_id[] =
 //红外权限判断
 unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl, struct context_645_t* ctx)
 {
+    (void)instance;
     uint8_t i;
     if(chl != FR_645_CHL_IR)
     {

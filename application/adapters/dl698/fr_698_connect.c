@@ -8,6 +8,7 @@
 #include "application/ports/meter_base.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 
 
@@ -118,6 +119,7 @@ const pFunc_security_process Func_security[] =
 
 static int __common_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -486,6 +488,7 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __signature_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -602,6 +605,7 @@ int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __connect_reject(void * instance, void * pipeline)
 {
+    (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct connect_request_t *cfg = ctx->cfg_connect;
     struct fifo_t* cache = ctx->apdu;

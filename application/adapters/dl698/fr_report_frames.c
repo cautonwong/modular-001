@@ -10,6 +10,7 @@
 #include "report_encoder.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)
 {

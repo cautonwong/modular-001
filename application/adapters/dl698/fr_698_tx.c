@@ -5,6 +5,7 @@
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {

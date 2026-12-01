@@ -5,6 +5,7 @@
 #include "fr_698_esam.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 #define SetRequestNormal            1
 #define SetRequestNormalList        2

@@ -6,6 +6,7 @@
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI)
 {

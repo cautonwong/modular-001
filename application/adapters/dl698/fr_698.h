@@ -423,6 +423,11 @@ enum report_mode_t {
 // 上报相关
 extern uint8_t report_2015state_update(void * instance, uint32_t mask, struct context_698_t *ctx);
 extern void report_3320list_add(void * instance,uint32_t oad, struct context_698_t *ctx);
+void fr_698_MeterWr_program_judge(void *instance, void *pipeline,
+                                  struct nd_dl698_msg *mesg);
+int update_plc_baut_tick(void *instance, void *pipeline,
+                        struct nd_dl698_msg *mesg);
+void app_handle_mac_suspend(void *instance, uint32_t oad);
 extern uint8_t active_report_3320list_confirmed(void * instance, struct context_698_t *ctx);
 extern uint8_t report_3320list_confirmed(void * instance, uint8_t cnl, uint32_t oad, uint8_t confirm_SUB_event, struct context_698_t *ctx);
 extern uint8_t report_3320list_confirmed_All_channel(void * instance, uint32_t oad, struct context_698_t *ctx);

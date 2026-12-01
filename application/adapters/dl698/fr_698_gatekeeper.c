@@ -5,6 +5,7 @@
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
+#include <string.h>
 
 int fr_check_service_and_choice(void *, void * pipeline, nd_dl698_msg_t* mesg)
 {

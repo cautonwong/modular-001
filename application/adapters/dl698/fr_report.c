@@ -99,6 +99,7 @@ void report_2015state_judge(void * instance, struct context_698_t *ctx)
 
 static uint8_t follow_report_enable_get(void * instance, struct context_698_t *ctx)
 {
+    (void)instance;
     int ret;
     uint8_t buf[5] = {0};
 
@@ -227,6 +228,7 @@ static dl698_parameter_t report_3320_key(uint16_t channel)
 
 int dl698_report_list_read(void * instance, uint16_t channel, uint8_t* buffer, uint16_t length, struct context_698_t *ctx)
 {
+    (void)instance;
     dl698_parameter_t key = report_3320_key(channel);
 
     if (key == DL698_PARAM_COUNT)
@@ -239,6 +241,7 @@ int dl698_report_list_read(void * instance, uint16_t channel, uint8_t* buffer, u
 
 int dl698_report_list_write(void * instance, uint16_t channel, const uint8_t* buffer, uint16_t length, struct context_698_t *ctx)
 {
+    (void)instance;
     dl698_parameter_t key = report_3320_key(channel);
 
     if (key == DL698_PARAM_COUNT)
@@ -251,6 +254,7 @@ int dl698_report_list_write(void * instance, uint16_t channel, const uint8_t* bu
 
 uint8_t report_channel_check(void * instance, uint16_t channel, struct context_698_t *ctx)
 {
+    (void)instance;
     uint8_t buf[13] = {0};
 
     if (dl698_parameter_read(ctx->parameter,
@@ -721,6 +725,7 @@ uint8_t report_2015state_update(void * instance, uint32_t mask, struct context_6
 
 uint8_t active_report_enable_check(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
+    (void)instance;
     struct context_698_t *ctx = (struct context_698_t *)nd_pipeline_ctx(pipeline);
     int ret;
 #if 1
@@ -780,6 +785,7 @@ uint8_t active_report_check_3011(void * instance, void *pipeline, nd_dl698_msg_t
 // 掉电事件 发生和恢复 主动上报组帧(apdu)
 uint8_t nd_fr698_report_pending(void *instance, struct context_698_t *ctx)
 {
+    (void)instance;
     uint16_t *flag = ctx->report_flag;
 
     return flag != NULL && *flag == 0xa55a;
@@ -787,6 +793,7 @@ uint8_t nd_fr698_report_pending(void *instance, struct context_698_t *ctx)
 
 void nd_fr698_report_clear(void *instance, struct context_698_t *ctx)
 {
+    (void)instance;
     uint16_t *flag = ctx->report_flag;
 
     if (flag != NULL) {

@@ -125,6 +125,7 @@ static int fr_infrared_auth_check(void * instance, void * pipeline, uint8_t cmd,
 
 static int __explicit_security_mode(void * instance, void * pipeline, uint16_t oi, uint16_t* mode, uint8_t* tmp_buf)
 {
+    (void)instance;
     uint8_t* tmp, i, count, maxnum;
     uint16_t oi2;
 

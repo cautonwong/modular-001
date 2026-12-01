@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "unity.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/core/types/utils.h"
@@ -237,6 +238,7 @@ int start_emu_signal_pro(void)
 }
 
 static stategrid_board_state_t test_board_state;
+static stategrid_context_t test_ctx;
 
 stategrid_board_state_t *stategrid_context_board(void *instance)
 {
@@ -346,7 +348,7 @@ static void test_05l_blocks_use_their_own_registers(void)
     for (uint8_t addr = 0xA0; addr <= 0xAE; addr++) {
         uint8_t rx = addr;
         uint8_t tx[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-        TEST_ASSERT_EQUAL_UINT8(2, rn8209c_get(NULL, &rx, tx));
+        TEST_ASSERT_EQUAL_UINT8(2, rn8209c_get(&test_ctx, &rx, tx));
         TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&block[addr - 0xA0],
                                       (const uint8_t *)(tx + 1), 2);
         TEST_ASSERT_EQUAL_UINT32(Heat_Value_05L, last_index & 0xFFFFu);
@@ -359,7 +361,7 @@ static void test_10l_blocks_use_their_own_registers(void)
     for (uint8_t addr = 0x90; addr <= 0x9E; addr++) {
         uint8_t rx = addr;
         uint8_t tx[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-        TEST_ASSERT_EQUAL_UINT8(2, rn8209c_get(NULL, &rx, tx));
+        TEST_ASSERT_EQUAL_UINT8(2, rn8209c_get(&test_ctx, &rx, tx));
         TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&block[addr - 0x90],
                                       (const uint8_t *)(tx + 1), 2);
         TEST_ASSERT_EQUAL_UINT32(Heat_Value_10L, last_index & 0xFFFFu);
@@ -375,7 +377,7 @@ static void test_out_of_range_sub_addresses_are_rejected(void)
         uint8_t rx = rejected[index];
         uint8_t tx[8];
         memset(tx, 0xFF, sizeof(tx));
-        TEST_ASSERT_EQUAL_UINT8(0, rn8209c_get(NULL, &rx, tx));
+        TEST_ASSERT_EQUAL_UINT8(0, rn8209c_get(&test_ctx, &rx, tx));
         TEST_ASSERT_EQUAL_UINT(before, reads);
     }
 }
@@ -388,7 +390,7 @@ static void test_set_writes_the_05l_block(void)
     memcpy(expected, block, sizeof(expected));
     expected[addr - 0xA0] = 0x1234;
 
-    TEST_ASSERT_EQUAL_INT(1, rn8209c_set(NULL, request));
+    TEST_ASSERT_EQUAL_INT(1, rn8209c_set(&test_ctx, request));
     TEST_ASSERT_EQUAL_UINT(1u, sets);
     TEST_ASSERT_EQUAL_UINT32(Heat_Value_05L, last_set_index & 0xFFFFu);
     TEST_ASSERT_EQUAL_UINT16(sizeof(written), last_set_length);
@@ -403,7 +405,7 @@ static void test_set_writes_the_10l_block(void)
     memcpy(expected, block, sizeof(expected));
     expected[addr - 0x90] = 0x5678;
 
-    TEST_ASSERT_EQUAL_INT(1, rn8209c_set(NULL, request));
+    TEST_ASSERT_EQUAL_INT(1, rn8209c_set(&test_ctx, request));
     TEST_ASSERT_EQUAL_UINT(1u, sets);
     TEST_ASSERT_EQUAL_UINT32(Heat_Value_10L, last_set_index & 0xFFFFu);
     TEST_ASSERT_EQUAL_UINT16(sizeof(written), last_set_length);
@@ -417,7 +419,7 @@ static void test_set_rejects_out_of_range_sub_addresses(void)
         unsigned int reads_before = reads;
         unsigned int sets_before = sets;
         uint8_t request[5] = {0x34, 0x12, 0, 0, rejected[index]};
-        TEST_ASSERT_EQUAL_INT(0, rn8209c_set(NULL, request));
+        TEST_ASSERT_EQUAL_INT(0, rn8209c_set(&test_ctx, request));
         TEST_ASSERT_EQUAL_UINT(reads_before, reads);
         TEST_ASSERT_EQUAL_UINT(sets_before, sets);
     }
@@ -425,6 +427,7 @@ static void test_set_rejects_out_of_range_sub_addresses(void)
 
 void setUp(void)
 {
+    test_ctx.resource = fake_port;
     for (size_t index = 0; index < 15; index++) {
         block[index] = (int16_t)(0x1000 + index * 0x0101);
     }

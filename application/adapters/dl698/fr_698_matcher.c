@@ -1,6 +1,7 @@
 #include "application/adapters/dl698/fr_698_matcher.h"
 #include "application/adapters/dl698/fr_698_context.h"
 #include "fr_698.h"
+#include <string.h>
 
 static uint16_t update_crc16(uint16_t init, uint8_t byte)
 {

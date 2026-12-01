@@ -4,6 +4,7 @@
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "fr_698_esam.h"
+#include <string.h>
 
 #define GetRequestNormal            1
 #define GetRequestNormalList        2

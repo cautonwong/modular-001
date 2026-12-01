@@ -32,6 +32,9 @@ static int __pack_apdu_byte_645(void* pctx, uint8_t* byte)
 int fr_pack_645_apdu(void *, void * pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
+    if (ctx == NULL) {
+        return 0;
+    }
     fifo_popData(&ctx->apdu, mesg->len, __pack_apdu_byte_645, pipeline);
     return 1;
 }
@@ -39,6 +42,13 @@ int fr_pack_645_head(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_out_queue(pipeline);
+    if (ctx == NULL) {
+        return 0;
+    }
+    if (fifo == NULL) {
+        return 0;
+    }
+    (void)instance;
     ctx->cs = 0;
     ctx->tx_len = 0;
     uint8_t buf[6];
@@ -70,6 +80,13 @@ int fr_pack_645_data(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
+    if (ctx == NULL) {
+        return 0;
+    }
+    if (fifo == NULL) {
+        return 0;
+    }
+    (void)instance;
     uint8_t len = mesg->len;
 
     if ((ctx->segment_tx) && (ctx->segment_tx_no != 0)) //后续帧情况下 发帧序号
@@ -97,6 +114,12 @@ int fr_pack_645_tail(void *, void * pipeline, nd_dl645_msg_t*)
 {
     struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_out_queue(pipeline);
+    if (ctx == NULL) {
+        return 0;
+    }
+    if (fifo == NULL) {
+        return 0;
+    }
     fifoBuf_putByte(fifo, ctx->cs);
     fifoBuf_putByte(fifo, 0x16);
     ctx->tx_len += 2;
