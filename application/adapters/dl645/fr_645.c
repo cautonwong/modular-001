@@ -13,7 +13,6 @@
 #include "645id_table.h"
 #include "fr_645_report.h"
 #include <string.h>
-#include "application/adapters/dl645/ctl_other.h"
 #include "application/adapters/dl645/fr_645_matcher.h"
 #include "application/adapters/dl645/fr_645_pack.h"
 #include "application/adapters/dl645/fr_645_data.h"
@@ -285,6 +284,7 @@ int fr_gatekeeper_645_server(void * instance, void * pipeline, nd_dl645_msg_t* m
     uint16_t tx_len = 0, RemotCtrResult=0;
     uint8_t tx_len_byte = 0;
 uint32_t ID=0;
+    nd_dl645_request_t req;
     uint8_t buffer[10] = {0};
     int ret = 0;
 
@@ -371,32 +371,47 @@ uint32_t ID=0;
 
     memcpy((unsigned char*)&ID, apdu_rx+10, 4);
 
+    req.channel = ctx->channel;
+    req.rx_len = ctx->apdu_rx_len;
+    req.tx = ctx->apdu_tx;
+    req.tx_len = &tx_len_byte;
+
     switch (ctx->ctrl)
     {
         case 0x01:  //97读 升级
             tx_len_byte = (uint8_t)tx_len;
-            ERRBYTE = dlt645_image_read(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+            req.action = ND_DL645_UPGRADE_IMAGE_READ;
+            req.rx = apdu_rx + 10;
+            ERRBYTE = ctx->object_port->upgrade(ctx->object_ctx, ctx, &req);
             tx_len = tx_len_byte;
             break;
         case 0x04:  //97写 升级
             tx_len_byte = (uint8_t)tx_len;
-            ERRBYTE = dlt645_image_transfer(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+            req.action = ND_DL645_UPGRADE_IMAGE_WRITE;
+            req.rx = apdu_rx + 10;
+            ERRBYTE = ctx->object_port->upgrade(ctx->object_ctx, ctx, &req);
             tx_len = tx_len_byte;
             break;
 
         case 0x03:  //安全认证
             tx_len_byte = (uint8_t)tx_len;
-            ERRBYTE = safe_Authen03_645(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+            req.action = ND_DL645_SECURITY_AUTHENTICATE;
+            req.rx = apdu_rx + 10;
+            ERRBYTE = ctx->object_port->security(ctx->object_ctx, ctx, &req);
             tx_len = tx_len_byte;
             break;
         case 0x08:  //广播校时
-            ERRBYTE = Broadcast_timeadj(instance, ctx->channel, apdu_rx);//无需应答
+            req.action = ND_DL645_OTHER_TIME_ADJUST;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->other(ctx->object_ctx, ctx, &req);//无需应答
             break;
         case 0x11:  //读数据
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
-                ERRBYTE = Comm_Read(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+                req.action = ND_DL645_READ_DI;
+                req.rx = apdu_rx + 10;
+                ERRBYTE = ctx->object_port->read_di(ctx->object_ctx, ctx, &req);
                 tx_len = tx_len_byte;
             }
             else
@@ -429,7 +444,9 @@ uint32_t ID=0;
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
-                ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+                req.action = ND_DL645_WRITE_DI;
+                req.rx = apdu_rx + 10;
+                ERRBYTE = ctx->object_port->write_di(ctx->object_ctx, ctx, &req);
                 tx_len = tx_len_byte;
                 if(ERRBYTE == 0)
                 {
@@ -448,7 +465,9 @@ uint32_t ID=0;
                 if(ID == 0xA8000100)
                 {
                     tx_len_byte = (uint8_t)tx_len;
-                    ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
+                    req.action = ND_DL645_WRITE_DI;
+                    req.rx = apdu_rx + 10;
+                    ERRBYTE = ctx->object_port->write_di(ctx->object_ctx, ctx, &req);
                     tx_len = tx_len_byte;
                     if(ERRBYTE == 0)
                     {
@@ -468,41 +487,57 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0x15:  //写通信地址
-            ERRBYTE = meteraddr_write(instance, apdu_rx);
+            req.action = ND_DL645_OTHER_WRITE_ADDRESS;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->other(ctx->object_ctx, ctx, &req);
             break;
         case 0x16:  //冻结
-            ERRBYTE = ctl_freeze(instance, ctx->channel, apdu_rx);
+            req.action = ND_DL645_FREEZE_RECORD;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->freeze(ctx->object_ctx, ctx, &req);
             break;
         case 0x17:  //修改波特率
-            ERRBYTE = chg_baut(instance, apdu_rx,  ctx);
+            req.action = ND_DL645_OTHER_SET_BAUD;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->other(ctx->object_ctx, ctx, &req);
             break;
         case 0x1A:  //电表清零
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10, 4);//拷贝密码
             tx_len_byte = (uint8_t)tx_len;
-            ERRBYTE = dl645_meter_clear(instance, apdu_rx, ctx->apdu_tx, &tx_len_byte, ctx);
+            req.action = ND_DL645_CLEAR_METER;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->clear(ctx->object_ctx, ctx, &req);
             tx_len = tx_len_byte;
             break;
         case 0x1B:  //事件清零
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10, 4);//拷贝密码
             tx_len_byte = (uint8_t)tx_len;
-            ERRBYTE = dl645_event_clear(instance, apdu_rx, ctx->apdu_tx, &tx_len_byte, ctx);
+            req.action = ND_DL645_CLEAR_EVENTS;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->clear(ctx->object_ctx, ctx, &req);
             tx_len = tx_len_byte;
             break;
         case 0x1C:  //远程控制
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10, 4);//拷贝密码
 
             tx_len_byte = (uint8_t)tx_len;
-            ERRBYTE = CommRemoteCtl_Process(instance,apdu_rx, ctx->apdu_tx, &tx_len_byte, ctx,  RemotCtrResult);
+            req.action = ND_DL645_CONTROL_REMOTE;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->control(ctx->object_ctx, ctx, &req);
             tx_len = tx_len_byte;
             break;
         case 0x1D:  //多功能口控制
-            ERRBYTE = MulPort_set(instance, ctx->channel, apdu_rx);
+            req.action = ND_DL645_CONTROL_MULTIPORT;
+            req.rx = apdu_rx;
+            ERRBYTE = ctx->object_port->control(ctx->object_ctx, ctx, &req);
             break;
         case 0x1F:  //飞腾扩展
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
-                ERRBYTE = Comm_Other(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
+                req.action = ND_DL645_OTHER_VENDOR;
+                req.rx = apdu_rx + 10;
+                ERRBYTE = ctx->object_port->other(ctx->object_ctx, ctx, &req);
                 tx_len = tx_len_byte;
             }
             else
@@ -512,7 +547,9 @@ uint32_t ID=0;
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
-                ERRBYTE = upgrade_file_handle(instance, apdu_rx+11,  ctx->apdu_rx_len, ctx->apdu_tx, &tx_len_byte);
+                req.action = ND_DL645_UPGRADE_FILE;
+                req.rx = apdu_rx + 11;
+                ERRBYTE = ctx->object_port->upgrade(ctx->object_ctx, ctx, &req);
                 tx_len = tx_len_byte;
             }
             else
@@ -522,7 +559,9 @@ uint32_t ID=0;
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
-                ERRBYTE = ft_adj_get_meter(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
+                req.action = ND_DL645_READ_CALIBRATION;
+                req.rx = apdu_rx + 10;
+                ERRBYTE = ctx->object_port->read_di(ctx->object_ctx, ctx, &req);
                 tx_len = tx_len_byte;
             }
             else
@@ -533,7 +572,9 @@ uint32_t ID=0;
             if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
-                ERRBYTE = ft_adj_set_meter(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
+                req.action = ND_DL645_WRITE_CALIBRATION;
+                req.rx = apdu_rx + 10;
+                ERRBYTE = ctx->object_port->write_di(ctx->object_ctx, ctx, &req);
                 tx_len = tx_len_byte;
             }
             else

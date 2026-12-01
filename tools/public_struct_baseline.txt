@@ -3,6 +3,10 @@ application/adapters/dl645/645id_table.h COMMTAB
 application/adapters/dl645/645id_table.h union:dl645_DI_t
 application/adapters/dl645/fr_645_context.h struct:context_645_t
 application/adapters/dl645/fr_645_message.h nd_dl645_msg_t
+# 645 object port: a semantic-action function table and one request DTO. No
+# identity or invariants, so they are not aggregates.
+application/adapters/dl645/nd_dl645_object_port.h nd_dl645_object_port_t
+application/adapters/dl645/nd_dl645_object_port.h nd_dl645_request_t
 application/adapters/dl698/event_oad_view.h nd_event_catalog_entry_t
 application/adapters/dl698/fr_698.h struct:connect_request_t
 application/adapters/dl698/fr_698.h struct:data_time_s_t
@@ -24,8 +28,6 @@ application/adapters/dl698/fr_698_esam.h struct:esam_data_t
 application/adapters/dl698/fr_698_message.h nd_dl698_msg_t
 application/adapters/dl698/fr_axdr.h struct:rsd_info_t
 application/adapters/dl698/legacy_message.h nd_message_t
-# 698 object port: a function table and two request/response DTOs. No identity
-# or invariants, so they are not aggregates.
 application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_port_t
 application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_req_t
 application/adapters/dl698/nd_dl698_object_port.h nd_dl698_object_rsp_t

@@ -2829,6 +2829,9 @@
         <name>$PROJ_DIR$\..\app\dl698_object_port.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\app\dl645_object_port.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\app\display_data_adapter.c</name>
     </file>
     <file>

@@ -147,7 +147,7 @@ display、freeze、event 这类内部模块不 include 协议端口，也不复�
 
 698 端口按对象类收敛到 8 个方法。`energy`、`demand`、`event`、`freeze`、`parameter`、`control`、`monitor`、`other`。组合根在每个类方法里显式 switch OID，直接调用 domain 或 infra。`resource_map_698` 的数据分派退役。协议不定义 UART 端口。target 的 UART、PLC、IR 代码负责收发，协议只处理内存中的帧和应答缓冲。
 
-645 端口按命令类收敛到 6 个方法。`read_di`、`write_di`、`control`、`freeze`、`clear`、`upgrade`。`CommTab` 退役，组合根用显式 switch 处理 DI。
+645 端口按命令类收敛到 8 个方法。`read_di`、`write_di`、`control`、`freeze`、`clear`、`upgrade`、`security`、`other`。每个方法带语义动作，适配器把线控制码翻成动作，组合根每个动作一个 case，default 拒绝；端口不传原始命令字节。映射：`read_di` 的 `DI`（0x11）和 `CALIBRATION`（0x60）；`write_di` 的 `DI`（0x14）和 `CALIBRATION`（0x61）；`control` 的 `REMOTE`（0x1C）和 `MULTIPORT`（0x1D）；`freeze` 的 `RECORD`（0x16）；`clear` 的 `METER`（0x1A）和 `EVENTS`（0x1B）；`upgrade` 的 `IMAGE_READ`（0x01）、`IMAGE_WRITE`（0x04）和 `FILE`（0xFA）；`security` 的 `AUTHENTICATE`（0x03）；`other` 的 `TIME_ADJUST`（0x08）、`WRITE_ADDRESS`（0x15）、`SET_BAUD`（0x17）和 `VENDOR`（0x1F）。`CommTab` 退役，组合根用显式 switch 处理 DI。0x13 读地址由适配器用帧过滤同一地址值应答，不进端口。
 
 ### 10.2 服务
 

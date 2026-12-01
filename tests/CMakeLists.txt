@@ -309,6 +309,13 @@ target_sources(test_fr_698_get_len PRIVATE
 target_sources(test_dl698_object_port PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_get.c
 )
+target_sources(test_dl645_object_port_mapping PRIVATE
+    ${BLADE_ROOT}/application/adapters/dl645/fr_645.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+)
+target_sources(test_dl645_object_port_root PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/dl645_object_port.c
+)
 target_sources(test_display_data_port PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/display_data_adapter.c
 )

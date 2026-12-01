@@ -16,6 +16,7 @@
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
 #include "targets/stategrid_meter/app/dl698_object_port.h"
+#include "targets/stategrid_meter/app/dl645_object_port.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
 #include "targets/stategrid_meter/app/meter_base_port.h"
 #include "targets/stategrid_meter/app/backlight_adapter.h"
@@ -719,6 +720,8 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         ctx_645_server.handler_code =
             mb != NULL ? nd_mbase_handler_code(mb) : NULL;
         ctx_645_server.password_index = stategrid_645_password_index;
+        ctx_645_server.object_port = dl645_object_port();
+        ctx_645_server.object_ctx = product;
     }
     //mbase分三个区
     //mbase_block_static

@@ -6,6 +6,7 @@
 
 
 #include "fr_645_message.h"
+#include "nd_dl645_object_port.h"
 #include "application/ports/record_storage.h"
 #include "application/ports/resource_access.h"
 #include "components/core/fifo/fifo.h"
@@ -71,6 +72,8 @@ struct context_645_t
     uint8_t *commdisp_ir485;
     uint8_t *commdisp_plc;
     uint32_t (*password_index)(void *ctx, uint8_t level);
+    const nd_dl645_object_port_t *object_port;
+    void *object_ctx;
 };
 
 extern struct context_645_t ctx_msta_rx_from_meter;//rx ctx
