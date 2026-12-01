@@ -74,8 +74,8 @@ targets/stategrid_meter/app/display.c instance 341
 targets/stategrid_meter/app/display.c pipeline 342
 targets/stategrid_meter/app/display_control_adapter.c battery_state 12
 targets/stategrid_meter/app/events/legacy/gs_mac_suspend.c sec_state 13
-targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 42
-targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 43
+targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_file 35
+targets/stategrid_meter/app/events/legacy/gs_record.c resetinfo_line 36
 targets/stategrid_meter/app/freeze/legacy/gs_freeze.c test_freeze 731
 targets/stategrid_meter/app/metering/electrical_measurement.c over_Imax 24
 targets/stategrid_meter/app/metering/electrical_measurement.c Rn8209Adj_K 25

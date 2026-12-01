@@ -142,13 +142,20 @@ def target_layer(include):
     return None
 
 
+def is_exact_file(path):
+    """Case-sensitive file check; 9p resolves names case-insensitively."""
+    if not os.path.isfile(path):
+        return False
+    return os.path.basename(path) in os.listdir(os.path.dirname(path))
+
+
 def include_layer(include, source, component, root=ROOT):
     """Layer of an include, resolving a relative path against the source dir."""
     layer = target_layer(include)
     if layer is not None:
         return layer
     resolved = os.path.normpath(os.path.join(os.path.dirname(source), include))
-    if not os.path.isfile(resolved):
+    if not is_exact_file(resolved):
         return None
     rel = os.path.relpath(resolved, root)
     if rel == ".." or rel.startswith(".." + os.sep):
@@ -212,7 +219,7 @@ def resolve_include(source, include, projects, root=ROOT):
     candidates.append(os.path.join(root, include))
     for candidate in candidates:
         candidate = os.path.normpath(candidate)
-        if os.path.isfile(candidate):
+        if is_exact_file(candidate):
             return candidate
     return None
 
