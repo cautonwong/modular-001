@@ -396,9 +396,18 @@ def main() -> int:
             matrix.check(f"{target.name}:instance", [sys.executable, str(root / "tools/check_instance_boundary.py")])
             matrix.check(f"{target.name}:mbase", [sys.executable, str(root / "tools/check_mbase_access.py")])
             bindings_elf = build_root / f"{target.name}-port-bindings.elf"
+            objects_map = build_root / f"{target.name}-objects.tsv"
+            link_map = build_root / f"{target.name}-link.map"
             matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/check-firmware-link.py"),
                                                 "--product", "meter_electricity_single_phase_cn",
-                                                "--elf", str(bindings_elf)])
+                                                "--elf", str(bindings_elf),
+                                                "--symbols", str(objects_map),
+                                                "--map", str(link_map)])
+            matrix.check(f"{target.name}:user-alloc", [
+                sys.executable, str(root / "tools/check_user_alloc.py"),
+                "--elf", str(bindings_elf),
+                "--map", str(link_map),
+                "--manifest", str(objects_map)])
             matrix.check(f"{target.name}:port-bindings", [
                 sys.executable, str(root / "tools/check_port_bindings.py"),
                 "--product", "meter_electricity_single_phase_cn",
