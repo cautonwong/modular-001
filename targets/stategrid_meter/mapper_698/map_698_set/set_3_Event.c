@@ -171,7 +171,7 @@ int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
         p += 4;
     }
 
-    ret = cal_record_size_sectors(instance,tempbuf, __NULL, oad);
+    ret = event_record_size_sectors(instance,tempbuf, oad);
     if (ret <= 0)
     {
         return -DAR_BUFFER_OVERFLOW;

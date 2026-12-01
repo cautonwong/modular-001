@@ -153,7 +153,7 @@ int event_add_one_capture(void *instance, uint32_t oad , uint8_t *buf, uint8_t *
 
     tempbuf[0] = num + 1;
 
-    ret = cal_record_size_sectors(instance,tempbuf, __NULL, oad);
+    ret = event_record_size_sectors(instance,tempbuf, oad);
     if (ret <= 0)
     {
         return -DAR_BUFFER_OVERFLOW;

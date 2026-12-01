@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
+
 struct tm;
 
 #define _value(a) a = ((int32_t)a < 0)? (int32_t)(-a) : (int32_t)a
@@ -124,7 +126,7 @@ int SwitchErr_event_judge(void *instance, void *task, void *mesg);
 int event_clr(void *instance);
 int freeze_clr(void *instance);
 int meter_clr(void *instance);
-int freez_size_sectors_init(void *instance, uint32_t oad);
+int freez_size_sectors_init(void *instance, nd_freeze_key_t key);
 int record_rollback_after_set_time(void *instance, uint8_t finish_check);
 int modify_capture_clr_pro(void *instance, uint32_t oad);
 

@@ -286,7 +286,7 @@ int set_frozen_capture(void *instance, uint32_t id, uint8_t* buf, struct frozen_
     }
 
 #if 1
-    ret = cal_record_size_sectors(instance,tempbuf, depth_buf, id);
+    ret = freeze_record_size_sectors(instance,tempbuf, depth_buf, id);
     if (ret <= 0)
     {
         return -DAR_BUFFER_OVERFLOW;

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "application/adapters/dl698/nd_dl698_object_port.h"
+#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 
 
 int GET_0_Energy(void *instance, uint32_t id, uint8_t *buf,
@@ -41,5 +42,13 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t *buf,
                 nd_dl698_object_rsp_t *rsp);
 int SET_f_Other(void *instance, uint32_t id, uint8_t *buf, void *ctx);
 uint8_t get_current_plc_baud(void *instance);
+
+/* Wire OAD entry points used by the 698 SET/ACTION handlers. They translate
+ * to the freeze key here, at the protocol boundary. */
+int freeze_key_from_oad(uint32_t oad, nd_freeze_key_t *key);
+int freeze_record_size_sectors(void *instance, uint8_t *capture_ptr,
+                               uint8_t *depth_ptr, uint32_t oad);
+int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
+                              uint32_t oad);
 
 #endif

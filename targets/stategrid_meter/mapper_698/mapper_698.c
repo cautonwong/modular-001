@@ -17,6 +17,7 @@
 #include "application/adapters/dl698/fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
+#include "infra/storage/freeze_layout.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
@@ -2518,7 +2519,7 @@ int para_init(void *instance )
         }
     }
 
-    ret = freez_size_sectors_init(instance, 0x50020200);//分钟冻结 空间分配
+    ret = freez_size_sectors_init(instance, (nd_freeze_key_t){ ND_FREEZE_MINUTE, 0 });//分钟冻结 空间分配
     if(ret < 0)
     {
         return -1;
@@ -2796,4 +2797,112 @@ int update_plc_baut_tick(void *instance, void *pipeline, struct nd_dl698_msg* me
         nd_mb_plc_baut_tick(instance) = 3600;    
     }
     return 1;
+}
+
+int freeze_key_from_oad(uint32_t oad, nd_freeze_key_t *key)
+{
+    if (key == NULL)
+    {
+        return -1;
+    }
+    key->scheme = (uint8_t)((oad >> 13) & 0x07);
+    switch (oad & 0xFFFF0000u)
+    {
+    case 0x50020000u:
+        key->kind = ND_FREEZE_MINUTE;
+        break;
+    case 0x50030000u:
+        key->kind = ND_FREEZE_HOUR;
+        key->scheme = 0;
+        break;
+    case 0x50040000u:
+        key->kind = ND_FREEZE_DAY;
+        key->scheme = 0;
+        break;
+    case 0x50060000u:
+        key->kind = ND_FREEZE_MONTH;
+        key->scheme = 0;
+        break;
+    case 0x50050000u:
+        key->kind = ND_FREEZE_BILL;
+        key->scheme = 0;
+        break;
+    case 0x50000000u:
+        key->kind = ND_FREEZE_INSTANT;
+        key->scheme = 0;
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+int freeze_record_size_sectors(void *instance, uint8_t *capture_ptr,
+                               uint8_t *depth_ptr, uint32_t oad)
+{
+    nd_freeze_key_t key;
+
+    if (freeze_key_from_oad(oad, &key) < 0)
+    {
+        return -1;
+    }
+    return nd_freeze_record_size_sectors(instance, key, capture_ptr, depth_ptr);
+}
+
+/* Event records still size themselves through the OAD-keyed record tables;
+ * the event slice moves this behind its own semantic port. */
+int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
+                              uint32_t oad)
+{
+    uint8_t obj_num = capture_ptr[0];
+    uint8_t tmpbuf[220] = {0};
+    uint16_t k, recordID = 0;
+    int16_t single_len = 0;
+    uint32_t offset = 0, obj, addr_index = 0, sectorMax = 0, sector = 0;
+    uint32_t depth = 0;
+    struct record_storage_id_info_t record_id_info;
+    int ret;
+
+    ret = get_record_id_info(instance, oad, &record_id_info);
+    if (ret < 0)
+    {
+        return -1;
+    }
+    recordID = (uint16_t)record_id_info.save_index;
+    ret = supply_event_info(instance, recordID, &addr_index, &sectorMax,
+                            &depth);
+    if (ret < 0)
+    {
+        return -1;
+    }
+
+    offset = 5 + 5;
+    for (k = 0; k < obj_num; k++)
+    {
+        obj = buf_to_uint32_msb(&capture_ptr[4 * k + 1]);
+        if (((obj >> 13) & 0x07) != 0)
+        {
+            continue;
+        }
+        single_len = nd_size(instance, tmpbuf, obj);
+        if (single_len > 0)
+        {
+            ret = record_change_format(instance, NULL, NULL, obj, 0,
+                                       RFC_GET_STORE_LEN);
+            if (ret >= 0)
+            {
+                single_len = (int16_t)ret;
+            }
+        }
+        else
+        {
+            single_len = 1;
+        }
+        offset += (uint32_t)single_len;
+    }
+    if (depth != 0)
+    {
+        sector += nd_freeze_scheme_units(0, offset, depth);
+    }
+    return (sector <= sectorMax) ? 1 : -1;
 }

@@ -148,7 +148,7 @@ int freeze_add_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* 
     uint16_to_buf_msb(depth, depth_buf + offset);
 
 #if 1
-    ret = cal_record_size_sectors(instance,tempbuf, depth_buf, oad);
+    ret = freeze_record_size_sectors(instance,tempbuf, depth_buf, oad);
     if (ret <= 0)
     {
         return -DAR_BUFFER_OVERFLOW;
@@ -427,7 +427,7 @@ int freeze_add_multi_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t
     }
 
 #if 1
-    ret = cal_record_size_sectors(instance,tempbuf, depth_buf, oad);
+    ret = freeze_record_size_sectors(instance,tempbuf, depth_buf, oad);
     if (ret <= 0)
     {
         return -DAR_BUFFER_OVERFLOW;
