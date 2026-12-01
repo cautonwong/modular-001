@@ -156,11 +156,11 @@ void relay_control_led(void *instance)
     if (feedback.event_switch_off && nd_mbase_switch_off_succees(mbase_cb) == 0x5A) {
         nd_mbase_switch_off_succees(mbase_cb) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_OFF_SUCCEES);
-        report_2015state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES);
+        report_2015state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
     }
     if (feedback.event_switch_on && nd_mbase_switch_on_succees(mbase_cb) == 0x5A) {
         nd_mbase_switch_on_succees(mbase_cb) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_ON_SUCCEES);
-        report_2015state_update(instance, RPT_2015_SWITCH_ON_SUCCEES);
+        report_2015state_update(instance, RPT_2015_SWITCH_ON_SUCCEES, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
     }
 }

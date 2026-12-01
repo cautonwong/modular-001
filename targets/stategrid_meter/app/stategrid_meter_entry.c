@@ -227,6 +227,10 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     ctx_698->rtc_cnt = &ctx->fr698_report.rtc_cnt;
     ctx_698->report_flag = &ctx->fr698_report.report_flag;
     ctx_698->object_size = nd_size;
+    if (chl_type == FR_698_CHL_PLC)
+    {
+        ctx->dl698_plc_ctx = ctx_698;
+    }
 
     ctx_698->apdu = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
     uint8_t* apdu = nd_malloc(p_instance, control_block_698_name, Max698_apdu);
@@ -523,7 +527,7 @@ static void lowpower_tick(stategrid_context_t *instance)
  * busy delay so the last byte leaves the shift register. */
 static void report_poll(stategrid_context_t *instance)
 {
-    if (nd_fr698_report_pending(instance))
+    if (nd_fr698_report_pending(instance, link_plc.ctx))
     {
         uint32_t tick_report = 0x4FFFF;
         uint16_t dly = 0;
@@ -541,7 +545,7 @@ static void report_poll(stategrid_context_t *instance)
             }
             tick_report--;
         }
-        nd_fr698_report_clear(instance);
+        nd_fr698_report_clear(instance, link_plc.ctx);
     }
 }
 

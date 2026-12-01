@@ -5,6 +5,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "application/adapters/dl698/fr_698_env.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 #define eleof(a) (sizeof(a) / sizeof((a)[0]))
 #include "fr_645_report.h"
@@ -2732,7 +2733,7 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
                 {
                     //待调整    释放链接通知
                     //return release_notification(channel, s,cilent_index);
-                    fr_handle_disconnect2(instance,  pipeline, cilent_index,  channel);
+                    fr_handle_disconnect2(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), cilent_index,  channel);
                     
                 }
             }
@@ -2777,11 +2778,11 @@ void fr_dl698_power_on(void *instance,  void *pipeline)
     nd_mb_report_piid(instance) = 0;
     
 
-    fr_handle_disconnect_all_channel(instance,  pipeline, 0);
-    fr_handle_disconnect_all_channel(instance,  pipeline, 1);
+    fr_handle_disconnect_all_channel(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), 0);
+    fr_handle_disconnect_all_channel(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), 1);
 
 
-    EventOut_698_check(instance);  
+    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
 }
 
 

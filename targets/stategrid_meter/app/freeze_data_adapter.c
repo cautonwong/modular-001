@@ -175,7 +175,8 @@ static int freeze_last_sequence(void *ctx, uint8_t scheme, uint32_t *out)
     }
     ret = read_record_data_form_698_protocol(
         ctx, buf, 0x50020200u,
-        0x20230200u + ((uint32_t)(scheme & 0x07u) << 13), 1, sizeof(buf));
+        0x20230200u + ((uint32_t)(scheme & 0x07u) << 13), 1, sizeof(buf),
+        (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
     if (ret <= 0) {
         return -1;
     }

@@ -4,10 +4,10 @@
 #include "fr_698.h"
 #include "application/adapters/dl698/report_retry.h"
 
-uint8_t report_channel_check(void * instance, uint16_t channel);
+uint8_t report_channel_check(void * instance, uint16_t channel, struct context_698_t *ctx);
 void report_port_open(void * instance);
-void report_2015state_judge(void * instance);
-uint32_t follow_report_3320List_Latest_oad_get(void * instance, uint8_t chn);
+void report_2015state_judge(void * instance, struct context_698_t *ctx);
+uint32_t follow_report_3320List_Latest_oad_get(void * instance, uint8_t chn, struct context_698_t *ctx);
 uint8_t active_report_enable_check(void * instance,
                                    void * pipeline,
                                    nd_dl698_msg_t* mesg);

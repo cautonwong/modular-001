@@ -1,6 +1,5 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "application/ports/resource_access.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
@@ -8,6 +7,8 @@
 #include "application/ports/platform.h"
 #include "application/ports/record_storage.h"
 #include "components/services/time_format/time_format.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 
 
@@ -187,8 +188,8 @@ static uint8_t check_698DateTime_valid(uint8_t *p)
 // 方法1 事件rsd解析
 static int decode_rsd_event_selector_1(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    uint8_t* p = ctx->apdu_cache; //当临时缓存
     uint32_t rsd_oad = 0;
     uint16_t data_len = 0;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -285,9 +286,9 @@ static int frz_selector_1_add_period(void * instance, void * pipeline, uint32_t 
 
 static int decode_rsd_freeze_selector_1(void * instance, void * pipeline, uint32_t oad,  struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
+    uint8_t* p = ctx->apdu_cache; //当临时缓存
     uint32_t rsd_oad;
     uint16_t data_len = 0;
     uint16_t rx_offset_cache = 0;
@@ -345,9 +346,9 @@ static int decode_rsd_freeze_selector_1(void * instance, void * pipeline, uint32
 
 static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = nd_fr698_apdu_cache(instance);//当临时缓存
+    uint8_t* p = ctx->apdu_cache;//当临时缓存
     uint16_t value;
     uint32_t rsd_oad;
     uint16_t oi = get_OAD_OI(oad);
@@ -527,9 +528,9 @@ static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32
 
 static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
+    uint8_t* p = ctx->apdu_cache; //当临时缓存
 
     uint16_t value=0, data_len = 0;
     uint32_t rsd_oad = 0;
@@ -693,9 +694,9 @@ static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_
 
 static int decode_rsd_selector_9(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
+    uint8_t* p = ctx->apdu_cache; //当临时缓存
 
     *p = apdu_rx[ctx->apdu_rx_offset++];
     rsd_info->last_no = *p;
@@ -794,8 +795,9 @@ uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src)
 
 //协议列选打包    rcsd_req:列选oad，   rcsd_src：原关联对象oad，   
 //mode：0，不拷贝数据，只计算长度   1，  解析数据，并返回长度 
-static int _record_data_package_01(void * instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src, uint8_t mode)
+static int _record_data_package_01(void * instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src, uint8_t mode, void *ctx)
 {
+    struct context_698_t *p_ctx = (struct context_698_t *)ctx;
     uint32_t i, k, n;
     uint8_t *p_des = des, *p_src = src;
 int single_len, orig_len;
@@ -808,10 +810,10 @@ int single_len, orig_len;
         {
             if (true == check_capture_exist(rcsd_req[i], rcsd_src[k]))
             {
-                single_len = nd_record_storage_change_format(nd_fr698_record_storage(instance), tmpbuf, p_src, rcsd_req[i], 0, ND_RECORD_GET_STORE_LEN);
+                single_len = nd_record_storage_change_format(p_ctx->record_storage, tmpbuf, p_src, rcsd_req[i], 0, ND_RECORD_GET_STORE_LEN);
                 if (single_len < 0)
                 {
-                    single_len = nd_size(instance, tmpbuf,rcsd_req[i]);
+                    single_len = p_ctx->object_size(instance, tmpbuf, rcsd_req[i]);
                 }
 
                 if (single_len > 0)
@@ -835,7 +837,7 @@ int single_len, orig_len;
                     }
                     else
                     {
-                        orig_len = nd_record_storage_change_format(nd_fr698_record_storage(instance), tmpbuf, p_src, rcsd_req[i], rcsd_src[k], ND_RECORD_READ);
+                        orig_len = nd_record_storage_change_format(p_ctx->record_storage, tmpbuf, p_src, rcsd_req[i], rcsd_src[k], ND_RECORD_READ);
                         if (orig_len >= 0)
                         {
                             if (mode)
@@ -866,10 +868,10 @@ int single_len, orig_len;
             }
             else
             {
-                single_len = nd_record_storage_change_format(nd_fr698_record_storage(instance), tmpbuf, p_src, rcsd_src[k], 0, ND_RECORD_GET_STORE_LEN);
+                single_len = nd_record_storage_change_format(p_ctx->record_storage, tmpbuf, p_src, rcsd_src[k], 0, ND_RECORD_GET_STORE_LEN);
                 if (single_len < 0)
                 {
-                    single_len = nd_size(instance, tmpbuf,rcsd_src[k]);
+                    single_len = p_ctx->object_size(instance, tmpbuf, rcsd_src[k]);
                 }
 
                 if (single_len > 0)
@@ -897,24 +899,24 @@ int single_len, orig_len;
 }
 
 //获取协议列选打包长度   rcsd_req:列选oad，   rcsd_src：原关联对象oad，   mode：0，不拷贝数据，只计算长度。  1，  解析数据，并返回长度 
-static int get_package_01_len(void * instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src)
+static int get_package_01_len(void * instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src, void *ctx)
 {
-    return _record_data_package_01(instance,  des, src, rcsd_req, rcsd_src, 0);
+    return _record_data_package_01(instance,  des, src, rcsd_req, rcsd_src, 0, ctx);
 }
 
 //协议列选打包   rcsd_req:列选oad，   rcsd_src：原关联对象oad，   mode：0，不拷贝数据，只计算长度。  1，  解析数据，并返回长度 
-static int record_package_01(void * instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src)
+static int record_package_01(void * instance,  uint8_t *des, uint8_t *src, uint32_t *rcsd_req, uint32_t *rcsd_src, void *ctx)
 {
-    return _record_data_package_01(instance,  des, src, rcsd_req, rcsd_src, 1);
+    return _record_data_package_01(instance,  des, src, rcsd_req, rcsd_src, 1, ctx);
 }
 
 
 //rsd 解析
 int rsd_decode(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = nd_fr698_apdu_cache(instance); //当临时缓存
+    uint8_t* p = ctx->apdu_cache; //当临时缓存
     int ret = -DAR_RW_REJECT; //0;
     uint8_t oad_type = (uint8_t)(oad>>28);
 
@@ -967,7 +969,7 @@ int rsd_decode(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t
 //rcsd 解析   到rcsd_list[]. 第一个元素为 rcsd个数
 int rcsd_decode(void * instance, void * pipeline, uint32_t oad,  uint32_t *rcsd_list)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
@@ -1206,15 +1208,15 @@ uint8_t *p;
 //读记录型数据打包
 int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t buf_size,  void *ctx)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
+    const nd_resource_port_t *port = ((struct context_698_t *)ctx)->resource;
 
 #ifndef WIN32
     struct context_698_t* p_ctx = (struct context_698_t*)ctx;
-    const nd_platform_port_t *platform = nd_fr698_platform(instance);
+    const nd_platform_port_t *platform = ((struct context_698_t *)ctx)->platform;
     uint32_t record_save_index = 0;
     struct circular_info_t circular_info = {0};
     uint32_t *rcsd_req = (uint32_t *)rcsd_info; // 待定
-    uint8_t *ptr_tmp = nd_fr698_apdu_cache(instance);   
+    uint8_t *ptr_tmp = ((struct context_698_t *)ctx)->apdu_cache;   
     uint32_t rcsd_src[REQ_RCSD_MAXNUM];//设置的关联对象，用于与请求的关联对象作比对筛选
     uint16_t i, read_num, number = 0;
     uint16_t judge_size, one_len = 0,len = 0;
@@ -1261,7 +1263,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
     
     rcsd_schem = rcsd_req_schem_pro(oad, rcsd_req);
     oad_schem = oad | (rcsd_schem<<13);
-    ret = nd_record_storage_save_index(nd_fr698_record_storage(instance), oad_schem, &record_save_index);
+    ret = nd_record_storage_save_index(((struct context_698_t *)ctx)->record_storage, oad_schem, &record_save_index);
     if(ret < 0)
     {
         return -DAR_OBJECT_NOT_EXIST;
@@ -1280,7 +1282,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
     {
         if ((oad & 0xF0000000) == 0x30000000) 
         {
-            report_3320list_confirmed(instance, channel, oad, 0);
+            report_3320list_confirmed(instance, channel, oad, 0, ctx);
         }
     }
     //--------
@@ -1361,7 +1363,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
         if (one_len == 0)
         {   
             //预算打包长度
-            one_len = get_package_01_len(instance, p+len, ptr_tmp, rcsd_req, rcsd_src);
+            one_len = get_package_01_len(instance, p+len, ptr_tmp, rcsd_req, rcsd_src, ctx);
         }
         
         if (check_result == 1) //非周期性 方法1 按时间检索 若有多条，返回记录序号最大的一条  
@@ -1402,7 +1404,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
             
             if (value == circular_info.start_mark)
             {
-                one_len = record_package_01(instance, p+len, ptr_tmp, rcsd_req, rcsd_src);
+                one_len = record_package_01(instance, p+len, ptr_tmp, rcsd_req, rcsd_src, ctx);
                 len += one_len;
                 number++;
                 circular_info.start_mark += rsd_info->interval;
@@ -1411,7 +1413,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
             {
                 if (((value - circular_info.start_mark) % rsd_info->interval) == 0)
                 {
-                    one_len = record_package_01(instance, p+len, ptr_tmp, rcsd_req, rcsd_src);
+                    one_len = record_package_01(instance, p+len, ptr_tmp, rcsd_req, rcsd_src, ctx);
                     len += one_len;
                     number++;
                     circular_info.start_mark = value + rsd_info->interval;
@@ -1439,7 +1441,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
                 }
             
                 //开始打包
-                one_len = record_package_01(instance, p+len, ptr_tmp, rcsd_req, rcsd_src);
+                one_len = record_package_01(instance, p+len, ptr_tmp, rcsd_req, rcsd_src, ctx);
                 len += one_len;
                 number++;
             }
@@ -1466,7 +1468,7 @@ int record_data_package(void * instance, uint32_t oad, uint8_t* buf, struct rsd_
 // 函数返回 长度   698格式带tag，  返回0时，无数据。
 // Record_oad 记录种类，  capture_oad 关联对象， last_no，上n次
 // 举例：获取上一条日冻结 正向有功总电能 :Record_oad = 0x50040200, capture_oad = 0x00100200， last_no = 1;
-int read_record_data_form_698_protocol(void * instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize)
+int read_record_data_form_698_protocol(void * instance, uint8_t* buf, uint32_t Record_oad, uint32_t capture_oad, uint8_t last_no, uint16_t bufsize, struct context_698_t *ctx)
 {
     int ret = 0;
     struct rsd_info_t rsd_info;
@@ -1483,7 +1485,7 @@ int read_record_data_form_698_protocol(void * instance, uint8_t* buf, uint32_t R
     rcsd_info[0] = 1;
     rcsd_info[1] = capture_oad;
     
-    ret = record_data_package(instance, Record_oad, buf, &rsd_info, &rcsd_info[0], bufsize,  NULL);
+    ret = record_data_package(instance, Record_oad, buf, &rsd_info, &rcsd_info[0], bufsize,  ctx);
 
     if ((ret <= 1)) //  1 为读不到数据
     {

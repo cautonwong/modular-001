@@ -6,6 +6,7 @@
 #include "fr_645_report.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 int SET_2_Variable(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 {    
@@ -44,7 +45,7 @@ int SET_2_Variable(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 
                 report_2015mode_set_from_698(instance);
 
-                EventOut_698_check(instance);
+                EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
                 return (p-buf);
             }
             else if(attribute == 0x05) //上报方式

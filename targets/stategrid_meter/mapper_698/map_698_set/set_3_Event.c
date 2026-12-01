@@ -11,6 +11,7 @@
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 // 设置事件上报标识或上报方式   mode  0: 上报标识      1:上报方式 (无tag)
 int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode)
@@ -85,7 +86,7 @@ int fr_set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t* buf, ui
         report_3320flag_set_from_698(instance, oad, tempbuf[0]);
     }
 
-    EventOut_698_check(instance);  
+    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
     return (p - buf);
 }
 
@@ -182,7 +183,7 @@ int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
     //修改关联对象后 清零处理
     ret = modify_capture_clr_pro(instance, oad);
     
-    report_3320list_confirmed_All_channel(instance, oad);
+    report_3320list_confirmed_All_channel(instance, oad, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
     
     return (p - buf);
 }

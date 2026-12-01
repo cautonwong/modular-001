@@ -235,7 +235,7 @@ static int event_report_committed(void *ctx, uint16_t record_id)
     } else {
         event_scheme = 4;
     }
-    report_3320list_add(ctx, oad | (event_scheme << 13));
+    report_3320list_add(ctx, oad | (event_scheme << 13), (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
     if (PowerOffS == record_id) {
         if ((*nd_fr698_power_state(ctx) == ND_WIRE_POWER_ON)
             && (nd_mb_power_on_sec_accum(ctx)
@@ -335,14 +335,14 @@ static int event_report_switch_cleared(void *ctx, uint16_t record_id)
 
 static int event_report_poll(void *ctx)
 {
-    report_2015state_judge(ctx);
+    report_2015state_judge(ctx, (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
     return 0;
 }
 
 static int event_report_state_clear(void *ctx)
 {
     report_645stat_clear(ctx);
-    report_3320list_2015state_clear(ctx);
+    report_3320list_2015state_clear(ctx, (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
     return 0;
 }
 

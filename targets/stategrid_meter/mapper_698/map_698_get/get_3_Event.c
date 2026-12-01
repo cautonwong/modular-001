@@ -12,6 +12,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_object_req_t *req)
 {
@@ -21,7 +22,7 @@ int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_ob
     uint8_t* tmp = tempbuf;
     uint8_t i, count, unit_size;
 
-    if (dl698_report_list_read(instance, req->channel, tempbuf, 241) != 0)
+    if (dl698_report_list_read(instance, req->channel, tempbuf, 241, (struct context_698_t *)stategrid_dl698_plc_ctx(instance)) != 0)
     {
         return -DAR_OTHERS_ERROR;
     }

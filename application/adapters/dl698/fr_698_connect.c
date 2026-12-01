@@ -797,9 +797,8 @@ int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 
 
 //给定通道号的 断开应用链接
-int fr_handle_disconnect2(void * instance,  void * pipeline,  uint8_t cilent_index, uint8_t channel)
+int fr_handle_disconnect2(void * instance,  void * pipeline, struct context_698_t *ctx,  uint8_t cilent_index, uint8_t channel)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     //uint8_t result = DAR_SUCCESS;
    
     if (cilent_index > 1)//终端
@@ -826,14 +825,14 @@ int fr_handle_disconnect2(void * instance,  void * pipeline,  uint8_t cilent_ind
 }
 
 // 断开所有通道 应用链接
-int fr_handle_disconnect_all_channel(void * instance,  void * pipeline,  uint8_t cilent_index)
+int fr_handle_disconnect_all_channel(void * instance,  void * pipeline, struct context_698_t *ctx,  uint8_t cilent_index)
 {
     uint8_t i;
    
 
     for(i = 0; i< 4; i++)
     {
-         fr_handle_disconnect2(instance,  pipeline, cilent_index,  i);
+         fr_handle_disconnect2(instance,  pipeline, ctx, cilent_index,  i);
     }
 
     return 1;

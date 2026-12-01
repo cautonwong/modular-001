@@ -188,9 +188,10 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
     report_645_oad = OAD_State698;
 }
 
-void report_3320list_add(void *instance, uint32_t oad)
+void report_3320list_add(void *instance, uint32_t oad, struct context_698_t *ctx)
 {
     (void)instance;
+    (void)ctx;
     report_3320_calls++;
     report_3320_oad = oad;
 }
@@ -246,9 +247,10 @@ void report_stat_reset_from_698(void *instance, uint32_t bit)
     (void)bit;
 }
 
-void report_2015state_judge(void *instance)
+void report_2015state_judge(void *instance, struct context_698_t *ctx)
 {
     (void)instance;
+    (void)ctx;
 }
 
 void report_645stat_clear(void *instance)
@@ -256,9 +258,10 @@ void report_645stat_clear(void *instance)
     (void)instance;
 }
 
-void report_3320list_2015state_clear(void *instance)
+void report_3320list_2015state_clear(void *instance, struct context_698_t *ctx)
 {
     (void)instance;
+    (void)ctx;
 }
 
 void rtc_format_change_from_tm(struct tm *time, uint8_t *p)

@@ -1,7 +1,6 @@
 #include <stdbool.h>
 #include "application/adapters/dl698/fr_report_frames.h"
 
-#include "fr_698_env.h"
 #include "parameter_port.h"
 #include "report_list.h"
 #include "application/ports/meter_base.h"
@@ -9,9 +8,12 @@
 #include "application/adapters/dl698/report_policy.h"
 #include "application/adapters/dl698/report_retry.h"
 #include "report_encoder.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)
 {
+    struct context_698_t *ctx = (struct context_698_t *)nd_pipeline_ctx(pipeline);
     uint8_t data_buf[500] = {0};
     nd_report_encoder_t encoder;
     uint32_t rcsd_list[(REQ_RCSD_MAXNUM + 1)];
@@ -30,13 +32,13 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
         return 0;
     }
 
-    if (false == report_channel_check(instance, FR_698_CHL_PLC))
+    if (false == report_channel_check(instance, FR_698_CHL_PLC, ctx))
     {
         return 0;
     }
 
     if (false == active_report_check_3011(instance, pipeline, mesg,
-                                          nd_fr698_apdu_cache(instance) + 500,
+                                          ctx->apdu_cache + 500,
                                           eventtype))
     {
         return 0;
@@ -76,7 +78,7 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
     rsd_info.end_mark = 0xffffffffU;
     rsd_info.mode = 0;
 
-    ret = record_data_package(instance, oad, nd_fr698_apdu_cache(instance) + 500,
+    ret = record_data_package(instance, oad, ctx->apdu_cache + 500,
                               &rsd_info, rcsd_list, 300, NULL);
     if (ret < 0)
     {
@@ -84,7 +86,7 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
     }
     data_len = ret;
     if (nd_report_encoder_append(&encoder,
-                                 nd_fr698_apdu_cache(instance) + 500,
+                                 ctx->apdu_cache + 500,
                                  data_len) != 0)
     {
         return 0;
@@ -121,19 +123,20 @@ int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mes
         }
     }
 
-    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, encoder.offset);
+    ndv_memcopy(ctx->apdu_cache, data_buf, encoder.offset);
     return (int)encoder.offset;
 }
 
 //函数返回值为主动上报oad个数，    传入buf空间需保证300字节 
-uint8_t active_report_3320list_get(void * instance, void *, nd_dl698_msg_t*, uint8_t* buf)
+uint8_t active_report_3320list_get(void * instance, void *pipeline, nd_dl698_msg_t*, uint8_t* buf)
 {
+    struct context_698_t *ctx = (struct context_698_t *)nd_pipeline_ctx(pipeline);
     nd_report_list_t list;
     uint8_t tmp_buf[241];
     uint8_t i, count = 0, rptmode;
     uint8_t *p = buf;
 
-    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+    if (dl698_parameter_read(ctx->parameter,
                              DL698_PARAM_REPORT_3320_LIST_PLC, tmp_buf,
                              sizeof(tmp_buf)) != 0)
     {
@@ -181,20 +184,21 @@ uint32_t report_2015_get(void * instance, void *, nd_dl698_msg_t*, uint16_t chn,
 // get_data:0 只判断是否需要上报。  其他:获取一次上报内容
 int active_report_normal_pro(void * instance, void * pipeline, nd_dl698_msg_t* mesg, uint8_t get_data, nd_report_retry_t* retry)
 {
+    struct context_698_t *ctx = (struct context_698_t *)nd_pipeline_ctx(pipeline);
     uint8_t* apdu, num, count = 0;
     uint32_t value = 0;
     uint16_t len_apdu = 0;
     int include_3320 = 0, include_2015 = 0;
     uint8_t data_buf[500] = {0};
     uint8_t esam_tail[17] = {0};
-    uint8_t* tmp_buff = nd_fr698_apdu_cache(instance) + 500;
+    uint8_t* tmp_buff = ctx->apdu_cache + 500;
 
     if (false == active_report_enable_check(instance, pipeline, mesg))
     {
         return 0;
     }
 
-    if (false == report_channel_check(instance, FR_698_CHL_PLC))
+    if (false == report_channel_check(instance, FR_698_CHL_PLC, ctx))
     {
         return 0;
     }
@@ -284,7 +288,7 @@ int active_report_normal_pro(void * instance, void * pipeline, nd_dl698_msg_t* m
         }
     }
 
-    ndv_memcopy(nd_fr698_apdu_cache(instance), data_buf, encoder.offset);
+    ndv_memcopy(ctx->apdu_cache, data_buf, encoder.offset);
 
     return (int)encoder.offset;
 }

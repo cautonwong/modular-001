@@ -281,7 +281,7 @@ void SecTick_Task(stategrid_context_t * instance,  void * pipeline)
         
     }
     
-    active_report_handle(instance); // 上电每秒调用  下电前X秒调用
+    active_report_handle(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance)); // 上电每秒调用  下电前X秒调用
 }
 
 // !!!在此app中不做IO操作!!!

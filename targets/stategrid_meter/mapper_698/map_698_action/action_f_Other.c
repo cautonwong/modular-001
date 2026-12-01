@@ -10,6 +10,7 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "components/services/time_format/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 #define PROGRAMEND1	0x03FFFF	//程序空间1结束地址
 #define PROGRAMPROZ	0x03FFFF//0x03F800	//程序保护区起始地址
@@ -801,11 +802,11 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                     
                     if(cilent_index)//终端需断开所有应用链接
                     {
-                        fr_handle_disconnect_all_channel(instance,  pipeline, cilent_index);
+                        fr_handle_disconnect_all_channel(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), cilent_index);
                     }
                     else
                     {
-                        fr_handle_disconnect2(instance,  pipeline, cilent_index,  channel);
+                        fr_handle_disconnect2(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), cilent_index,  channel);
                     }
                     
                     return (p-buf);

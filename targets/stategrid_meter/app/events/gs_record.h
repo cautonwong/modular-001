@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+struct context_698_t;
+
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 
 struct tm;
@@ -135,7 +137,7 @@ void write_powerdown_time(void *instance);
 int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag);
 
 //ⲿӿ
-extern void report_2015state_judge(void *instance);
+extern void report_2015state_judge(void *instance, struct context_698_t *ctx);
 extern void rtc_format_change_from_tm(struct tm *time, uint8_t* p);
 extern int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload);
 extern int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
@@ -156,7 +158,7 @@ extern int16_t Save_EC2(void *instance, uint8_t type);
 extern int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg);
 extern int after_Time_set_hook(void *instance);
 extern int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode);
-extern void EventOut_698_check(void *instance);
+extern void EventOut_698_check(void *instance, struct context_698_t *ctx);
 extern int save_RtcBat_work_time(void *instance);
 #pragma pack(pop)
 #endif //__GS_RECORD_H__

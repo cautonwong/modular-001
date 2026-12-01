@@ -12,6 +12,7 @@
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 // 单个事件是否支持复位判断
 int single_event_clear_judge(uint16_t oi)
 {
@@ -175,7 +176,7 @@ int event_add_one_capture(void *instance, uint32_t oad , uint8_t *buf, uint8_t *
         return -DAR_OTHERS_ERROR;
     }
 
-    report_3320list_confirmed_All_channel(instance, oad);
+    report_3320list_confirmed_All_channel(instance, oad, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
     
     return (int)(p - buf);
 }
@@ -290,7 +291,7 @@ int event_delete_one_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_t
 
 
 
-    report_3320list_confirmed_All_channel(instance, oad);
+    report_3320list_confirmed_All_channel(instance, oad, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
     
     return (int)(p - buf);
 }
@@ -358,7 +359,7 @@ int ACTION_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rs
             return -DAR_OBJECT_NOT_EXIST;
         }
 
-        report_3320list_confirmed_All_channel(instance, id); //   77个 action  共 20秒  占用 17秒    测试 
+        report_3320list_confirmed_All_channel(instance, id, (struct context_698_t *)stategrid_dl698_plc_ctx(instance)); //   77个 action  共 20秒  占用 17秒    测试 
 
         nd_mb_flag_event_clear(instance) = 0;
         record_event_no_mesg_pro(instance, NULL, EventClrS, NULL, 1);

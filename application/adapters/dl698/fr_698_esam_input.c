@@ -4,7 +4,6 @@
 
 #include "fr_698.h"
 #include "fr_698_esam.h"
-#include "fr_698_env.h"
 #include "components/core/types/utils.h"
 #include "application/ports/pipeline_view.h"
 

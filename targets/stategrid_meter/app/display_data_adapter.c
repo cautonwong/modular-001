@@ -4,6 +4,7 @@
 
 #include "application/adapters/dl698/fr_698.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 /* Every OAD the display needs is built here, at the protocol boundary. */
 static uint32_t display_energy_oad(nd_display_energy_dir_t direction,
@@ -33,7 +34,8 @@ static int display_settlement(void *ctx, nd_display_energy_dir_t direction,
 {
     return read_record_data_form_698_protocol(
         ctx, out, 0x50050200u, display_energy_oad(direction, tariff),
-        months_ago, capacity);
+        months_ago, capacity,
+        (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
 }
 
 static int display_identity(void *ctx, nd_display_identity_t item,

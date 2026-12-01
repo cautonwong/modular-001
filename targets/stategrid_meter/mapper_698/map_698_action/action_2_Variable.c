@@ -1,6 +1,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #ifndef WIN32
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "fr_645_report.h"
@@ -45,7 +46,7 @@ int ACTION_2_Variable(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object
                 p += 4;
                 nd_mb_report_2015_state(instance)[channel] &= ~Temp32A;
                 report_stat_reset_from_698(instance,  Temp32A);
-                EventOut_698_check(instance);
+                EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
                 return (p-buf);
             }                
             break;
