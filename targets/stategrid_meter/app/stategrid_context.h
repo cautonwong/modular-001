@@ -9,6 +9,7 @@
 #include "application/adapters/dl698/parameter_port.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
+#include "targets/stategrid_meter/app/events/event_data_port.h"
 #include "application/ports/meter_base.h"
 #include "application/ports/platform.h"
 #include "application/ports/record_storage.h"
@@ -84,6 +85,7 @@ typedef struct stategrid_context_t
     nd_dl698_parameter_port_t parameter;
     const nd_display_data_port_t *display_data;
     const nd_freeze_data_port_t *freeze_data;
+    const nd_event_data_port_t *event_data;
     const nd_meter_base_port_t *meter_base;
     struct nd_fr698_report_state fr698_report;
     relay_control_ui_state_t relay_ui;

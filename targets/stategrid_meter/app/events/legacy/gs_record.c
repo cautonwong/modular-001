@@ -27,6 +27,12 @@
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/events/event_data_port.h"
+
+static const nd_event_data_port_t *event_data(void *instance)
+{
+    return ((stategrid_context_t *)instance)->event_data;
+}
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "components/core/types/utils.h"
 
@@ -850,169 +856,16 @@ enum scheme_mode
 
 //record_head 记录头 首字节为个数，后续为OAD，  
 //mode 0-7 为冻结方案， 10为 事件发生 11位 结束
-int read_record_head(void *instance, uint8_t* databuf, const uint32_t* record_head, enum scheme_mode mode, uint16_t *remain_size,  struct record_storage_id_info_t *record_id_info)
-{
-    uint8_t *p , i, scheme_valid = true,  normal_type, tmpbuf[220] = {0};
-    int16_t single_len = 0;
-    uint32_t obj;
-    
-    
-    p = databuf;
-    if (record_head)
-    {
-        for (i = 0; i < (record_head[0]); i++)
-        {
-            normal_type = 1;
-            scheme_valid = true;
-            obj = record_head[i+1];
-            switch (obj)
-            {
-                case 0x20220200: //事件记录序号
-                    break;
-                case 0x201E0200: //事件发生时间
-                    if (mode == END_MODE)
-                    {
-                        scheme_valid = false;
-                    }
-                    break;
-                case 0x20200200: //事件结束时间
-                    if (mode == START_MODE)
-                    {
-                        scheme_valid = false;
-                    }
-                    break;
-                default:
-                    break;
-            }
-
-            if (normal_type)
-            {
-                single_len = 0;
-                
-                if (true == scheme_valid)
-                {
-                    single_len = nd_get(instance, obj, p, *remain_size, NULL);
-                    if (single_len > 0)
-                    {
-                        p += single_len;
-                    }
-                    else
-                    {
-                        single_len = 1;
-                        memset(p, 0, single_len); //找不到填 NULL 
-                        p += single_len;
-                    }
-                }
-                else
-                {
-                    single_len = nd_size(instance, tmpbuf,obj);
-                    if (single_len > 0)
-                    {
-                        memset(p, 0xFF, single_len);
-                        p += single_len;
-                    }
-                    else
-                    {
-                        single_len = 1;
-                        memset(p, 0, single_len); //找不到填 NULL 
-                        p += single_len;
-                        
-                    }
-                }
-                *remain_size -= single_len;
-            }
-        }
-    }
-    return (p - databuf);
-}
-//记录时捕获对象转换
-uint32_t record_capture_change(void *instance, uint32_t obj, uint16_t record_id)
-{
-    nd_record_capture_kind_t kind = ND_RECORD_CAPTURE_DEFAULT;
-
-    switch (record_id)
-    {
-    case BroadcastTimeS:
-    case SetTimeS:
-        kind = ND_RECORD_CAPTURE_SET_TIME;
-        break;
-    case MeterWr645S:
-    case MeterWrS:
-        kind = ND_RECORD_CAPTURE_PROGRAM;
-        break;
-    default:
-        break;
-    }
-
-    return nd_record_capture_oad(kind, obj,
-                                 nd_mb_meter_wr_set_time_flag(instance) == 0x5A);
-}
-//方案号 & 属性特征 判断
+//capturelist  关联对象列表  首字节为个数，后续为OAD，
 //mode 0-7 为冻结方案， 10为 事件发生 11为 结束
-uint8_t check_scheme(enum scheme_mode mode, uint32_t obj, uint16_t record_id)
+int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList, enum scheme_mode mode, uint16_t* remain_size, uint16_t record_id, uint32_t save_index, uint8_t* payload)
 {
-    nd_record_kind_t kind = ND_RECORD_KIND_DEFAULT;
+    const nd_event_data_port_t *data = event_data(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
-    switch (record_id)
-    {
-    case MeterWrS:
-        kind = ND_RECORD_KIND_METER_WR;
-        break;
-    case MeterWr645S:
-        kind = ND_RECORD_KIND_METER_WR_645;
-        break;
-    case MeterWrR:
-        kind = ND_RECORD_KIND_METER_WR_R;
-        break;
-    case MeterWr645R:
-        kind = ND_RECORD_KIND_METER_WR_645_R;
-        break;
-    case SetTimeS:
-    case BroadcastTimeS:
-        kind = ND_RECORD_KIND_SET_TIME;
-        break;
-    default:
-        break;
-    }
-
-    return nd_record_capture_visible((uint8_t)mode, obj, kind);
-}
-
-//获取当前序号值 序号累加 分钟冻结序号 存ram，掉电存e2p
-void get_record_sequence_add(void *instance, uint32_t sequence_index, uint8_t *dst)
-{
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-
-    uint32_t sequence = 0;
-    uint16_t SeqId = (uint16_t)sequence_index;
-
-    if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
-    {
-        mem_swap_cpy(dst, (uint8_t*)&nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq], 4);
-        nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq]++;
-    }
-    else
-    {
-        nd_get_index_port(port, sequence_index, (uint8_t*)&sequence, sizeof(sequence));
-        mem_swap_cpy(dst, (uint8_t*)&sequence, 4);
-        sequence++;
-        nd_set_index_port(port, sequence_index, (uint8_t*)&sequence, sizeof(sequence));
-    }
-}
-
-//capturelist  关联对象列表  首字节为个数，后续为OAD，  
-//mode 0-7 为冻结方案， 10为 事件发生 11为 结束
-int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList, enum scheme_mode mode, uint16_t* remain_size,  struct record_storage_id_info_t *record_id_info, uint8_t* payload)
-{
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-
-    uint8_t* p, i, scheme_valid = true;
-    int16_t single_len = 0;
-    uint32_t obj;
-    uint8_t tmpbuf[SINGLE_CAPTURE_MAXLEN];//单个关联对象 最大长度
-    uint16_t RecordID =  (uint16_t)record_id_info->save_index;
+    uint8_t* p;
+    uint8_t i;
     struct circular_info_t circular_info = {0};
-    uint8_t scheme_invalid_wr_flag = true;
     int ret;
 
     p = databuf;
@@ -1021,7 +874,7 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
         //read last1
         if(mode == END_MODE)  // 结束需要先获取上一次存储数据
         {
-            ret = nd_log_output_port(port, record_id_info->save_index,  p, 1, &circular_info);
+            ret = nd_log_output_port(port, save_index,  p, 1, &circular_info);
             if(ret < 0)
             {
                 return -1;
@@ -1034,7 +887,7 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
             
             circular_info.curr_num = circular_info.valid_num - 1;//上1次
 
-            ret = nd_log_output_port(port, record_id_info->save_index,  p, circular_info.unit_size, &circular_info);
+            ret = nd_log_output_port(port, save_index,  p, circular_info.unit_size, &circular_info);
             if(ret < 0)
             {
                 return -1;
@@ -1043,96 +896,14 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
         
         for (i = 0; i < (CaptureList[0]); i++)
         {
-            obj = CaptureList[1 + i];
-            //scheme = (obj >> 13) & 0x07; 
-
-            obj = record_capture_change(instance, obj,RecordID);
-           
-            scheme_valid = true;
-            scheme_valid = check_scheme(mode,obj, RecordID); //方案号 & 属性特征 判断
-            
-            scheme_invalid_wr_flag = true; 
-            if (( mode == END_MODE ) && ( scheme_valid == false ))
+            ret = data->capture_value(instance, record_id, CaptureList[1 + i],
+                                      (uint8_t)mode, payload, p, *remain_size);
+            if (ret < 0)
             {
-                scheme_invalid_wr_flag = false;//结束记录时 不更新不相关数据。
+                return -1;
             }
-            
-            single_len = 0;
- 
-            if (true == scheme_valid)
-            {
-                //外部传入内容
-                if(payload)
-                {   //oad[4] + len[1] + 内容
-                    if (obj == buf_to_uint32_msb(&payload[0]))
-                    {
-                        single_len = payload[4];
-                        ndv_memcopy(tmpbuf, &payload[5], single_len);
-                    }
-                }
-                //map获取
-                if(single_len == 0)
-                {
-                    single_len = nd_get(instance, obj, tmpbuf, *remain_size, NULL);
-                }
-
-                if ((single_len > 0) && (single_len < (sizeof(tmpbuf))))
-                {
-                    // 特殊事件关联对象的特殊处理 
-                    // format改变，长度改变
-                    ret = record_change_format(instance, p, tmpbuf, obj, 0, RFC_WRITE);
-                    if (ret >= 0)
-                    {
-                        single_len = ret;
-                    }
-                    else
-                    {
-                        memcpy(p, tmpbuf, single_len);
-                    }
-                }
-                if (single_len > 0)
-                {
-                    p += single_len;
-                    *remain_size -= single_len;
-                }
-                else
-                {
-                    memset(p, 0, 1); //找不到填 NULL 
-                    p += 1;
-                    *remain_size -= 1;
-                }
-            }
-            else
-            {
-                single_len = nd_size(instance, tmpbuf, obj);
-                if (single_len > 0)
-                {
-                    ret = record_change_format(instance, tmpbuf, p, obj, 0, RFC_GET_STORE_LEN);
-                    if (ret >= 0)
-                    {
-                        single_len = ret;
-                    }
-                }
-
-                if (single_len > 0)
-                {
-                    if (scheme_invalid_wr_flag == true)
-                    {
-                        memset(p, 0xFF, single_len);
-                    }
-                    p += single_len;
-                    *remain_size -= single_len;
-                }
-                else
-                {
-                    if (scheme_invalid_wr_flag == true)
-                    {
-                        memset(p, 0, 1); //找不到填 NULL 
-                    }
-                    p += 1;
-                    *remain_size -= 1;
-                }
-            }
+            p += ret;
+            *remain_size -= (uint16_t)ret;
         }
     }
     return (p - databuf);
@@ -1142,56 +913,50 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
 //直接提供record_id  可不走消息 记录事件
 int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
 {
-    const nd_resource_port_t *port = nd_fr698_resource_access(instance);
-
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    const nd_event_data_port_t *data = event_data(instance);
 
     uint8_t mode = START_MODE;//enum scheme_mode mode = START_MODE;
     uint8_t data_buff[400] = { 0 };
     uint8_t *pdata = data_buff;
     uint16_t remain_size;
-    uint32_t sequence = 0,Oad;
     uint32_t CaptureList[50 + 1] = { 0 };
-    struct record_storage_id_info_t record_id_info; 
-    nd_event_catalog_entry_t catalog_entry;
-    uint8_t event_scheme = START_MODE;
-    uint32_t s_index, last_poweron_time = 0;
+    uint32_t save_index = 0;
     int ret;
     uint8_t report_updata = 0;
 
-    if (!nd_event_catalog_lookup((uint16_t)record_id, &catalog_entry))
+    if (data == NULL)
     {
         return 0;
     }
-    Oad = catalog_entry.oad;
-    mode = catalog_entry.mode;
-    //以下部分共用
-    //获取 存储地址信息
-    ret = get_record_id_info(instance, Oad, &record_id_info);
-    if (ret <= 0)
+    if (data->record_mode(instance, record_id, &mode) < 0)
+    {
+        return 0;
+    }
+    if (data->record_slot(instance, record_id, &save_index) < 0)
     {
         return -1;
     }
 
-    //获取 关联对象列表
-    get_capture_list(instance, Oad, CaptureList, 3);
+    (void)data->capture_list(instance, record_id, CaptureList, 50 + 1);
 
     //读取关联对象数据
-    pdata += read_record_capture(instance, pdata, CaptureList, (enum scheme_mode)mode, &remain_size, &record_id_info, payload);
+    pdata += read_record_capture(instance, pdata, CaptureList, (enum scheme_mode)mode, &remain_size, record_id, save_index, payload);
 
     // 读取序号 ++
     if ((mode != END_MODE))  // 结束 不需要加序号
     {
-        get_record_sequence_add(instance, record_id_info.sequence_index, (data_buff+1));
+        (void)data->sequence_next(instance, record_id, (data_buff+1));
     }
 
     //调用ND_SET保存数据
     if (mode == END_MODE)
     {
-        nd_log_append_revise_port(port, record_id_info.save_index, data_buff, 0, (pdata - data_buff));
+        nd_log_append_revise_port(port, save_index, data_buff, 0, (pdata - data_buff));
     }
     else
     {
-        nd_log_append_port(port, record_id_info.save_index, data_buff, (pdata - data_buff));
+        nd_log_append_port(port, save_index, data_buff, (pdata - data_buff));
     }
 
 
@@ -1206,49 +971,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
     //上报列表 新增
     if(report_updata)                
     {
-        if((mode == START_MODE))
-        {
-            event_scheme = 1; 
-            report_645state_judge(instance, Oad); //事件发生
-        }
-        else
-        {
-            event_scheme = 4;
-        }
-        report_3320list_add(instance,Oad|(event_scheme<<13)); 
-        if(PowerOffS == record_id)
-        {
-            if(( *nd_fr698_power_state(instance) == ND_WIRE_POWER_ON ) && (nd_mb_power_on_sec_accum(instance) >= nd_mb_active_report_sec_limit(instance)))
-            {
-                nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_3011_START;
-                nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_END;
-                clear_active_report_time_count(instance, R_3011_START);
-                
-                s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                nd_mb_offset_power_on_sec_accum()) -  nd_mb_offset_persistent_section_start();
-                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_power_on_sec_accum(instance), 4);
-            }
-        }
-        else if(PowerOffE == record_id)
-        {
-            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            nd_mb_offset_power_on_sec_accum())  -  nd_mb_offset_persistent_section_start();
-            nd_get_offset_port(port, s_index, (uint8_t*)&last_poweron_time, 4);
-        
-            nd_mb_active_report_cmdtype(instance) &=~ ACTIVE_REPORT_3011_START;
-            
-            if (last_poweron_time >= nd_mb_active_report_sec_limit(instance))
-            {
-                nd_mb_active_report_cmdtype(instance) |= ACTIVE_REPORT_3011_END;
-                clear_active_report_time_count(instance, R_3011_END);
-            }
-
-            last_poweron_time = 0;
-            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            nd_mb_offset_power_on_sec_accum())  -  nd_mb_offset_persistent_section_start();
-            nd_set_offset_port(port, s_index, (uint8_t*)&last_poweron_time, 4);
-        }
-
+        (void)data->report_committed(instance, record_id);
     }
     //结算日
     if(BillFreeze == record_id)

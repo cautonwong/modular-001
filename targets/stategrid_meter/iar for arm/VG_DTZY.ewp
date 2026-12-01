@@ -2835,6 +2835,9 @@
         <name>$PROJ_DIR$\..\app\freeze_data_adapter.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\app\event_data_adapter.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\app\meter_base_adapter.c</name>
     </file>
     <file>
