@@ -181,13 +181,11 @@ def main() -> int:
         1 for row in matrix
         if row["status"] == "X" and row["priority"] in RISK_PRIORITIES)
     errors = register_errors(records, matrix)
-    self_errors: list[str] = []
-    if args.self_check:
-        self_errors = self_check()
-        errors.extend(self_errors)
+    self_errors = self_check()
+    errors.extend(self_errors)
 
     print(f"risk rows={len(records)} matrix P0/P1 X={risk_count}")
-    if args.self_check and not self_errors:
+    if not self_errors:
         print("risk register self-check ok (clean, missing, duplicate, "
               "overdue, accept, stale A, evidence, date and decision "
               "fixtures rejected or accepted as intended)")

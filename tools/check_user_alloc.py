@@ -310,8 +310,6 @@ def main() -> int:
     reason = args.allow_raise.strip() if args.allow_raise is not None else None
     if args.allow_raise is not None and not reason:
         parser.error("--allow-raise needs a non-empty reason")
-    if args.self_check:
-        return 0 if self_check(args.elf, args.map_path, args.manifest) else 1
     missing = [name for name, value in (("--elf", args.elf),
                                         ("--map", args.map_path),
                                         ("--manifest", args.manifest))
@@ -319,6 +317,8 @@ def main() -> int:
     if missing:
         parser.error(" and ".join(missing) + (" is required" if len(missing) == 1
                                               else " are required"))
+    if not self_check(args.elf, args.map_path, args.manifest):
+        return 1
     try:
         offending = analyse(args.elf, args.map_path, args.manifest)
     except UserAllocError as error:

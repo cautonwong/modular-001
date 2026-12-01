@@ -304,7 +304,7 @@ def main() -> int:
         return 0
 
     errors = diff(load(baseline), current)
-    if args.self_check and not errors:
+    if not errors:
         print("unused-result self-check ok (discard, void cast, used, "
               "macro discard, declaration and continuation classified)")
     for error in errors:

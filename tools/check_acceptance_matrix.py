@@ -370,17 +370,15 @@ def main() -> int:
         update_counts(matrix)
 
     errors.extend(summary_errors(MATRIX.read_text(encoding="utf-8"), matrix))
-    self_errors: list[str] = []
-    if args.self_check:
-        self_errors = self_check_errors()
-        errors.extend(self_errors)
+    self_errors = self_check_errors()
+    errors.extend(self_errors)
 
     if not args.quiet:
         print(f"rows={len(matrix)} cases={len(registered)}")
         print(" ".join(f"{key}={by_status[key]}" for key in sorted(by_status)))
         for domain, domain_counts in by_domain.items():
             print(f"{domain}: " + " ".join(f"{key}={domain_counts[key]}" for key in sorted(domain_counts)))
-        if args.self_check and not self_errors:
+        if not self_errors:
             print("matrix guard self-check ok (3 summary mutations, 6 reverse "
                   "fixtures and 2 exemption fixtures rejected or accepted as intended)")
 

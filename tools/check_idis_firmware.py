@@ -479,12 +479,11 @@ def main() -> int:
           f"alignment pad {rom - sections_rom}: vector={vector} text={text} "
           f"data={data} exidx={exidx})")
 
-    if args.self_check:
-        probes = self_check(args.elf, nm, objdump, sections, table)
-        if probes:
-            print("self-check: " + "; ".join(probes))
-            return 1
-        print("self-check ok")
+    probes = self_check(args.elf, nm, objdump, sections, table)
+    if probes:
+        print("self-check: " + "; ".join(probes))
+        return 1
+    print("self-check ok")
     return 0
 
 

@@ -140,8 +140,7 @@ def main() -> int:
 
     boards = deferred_boards()
     errors = source_errors() + elf_errors(ROOT, boards, args.nm, images)
-    if args.self_check:
-        errors.extend(self_check_errors())
+    errors.extend(self_check_errors())
 
     print(f"deferred boards: {[str(board.relative_to(ROOT)) for board in boards]}")
     if not errors:

@@ -127,7 +127,7 @@ def main() -> int:
         return 0
 
     errors = diff(load(), current)
-    if args.self_check and not errors:
+    if not errors:
         print("dead code self-check ok (nested, header, new and removed blocks "
               "classified)")
     for error in errors:

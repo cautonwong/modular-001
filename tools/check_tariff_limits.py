@@ -80,7 +80,7 @@ def main() -> int:
     if not tree_check():
         return 1
     found = scan()
-    if args.self_check and not found:
+    if not found:
         print("tariff limits self-check ok (domain define accepted, target "
               "copy rejected)")
     for message in found:
