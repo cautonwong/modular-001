@@ -1,10 +1,11 @@
 #include "components/core/types/type_def.h"
 #include <stdbool.h>
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 #ifndef n_assert
 #define n_assert(x) ((void)0)
 #endif
-#include "application/adapters/dl645/fr_645_env.h"
 #include "components/core/fifo/fifo.h"
 #include "application/ports/record_storage.h"
 #include "application/adapters/dl645/fr_645_context.h"
@@ -37,15 +38,6 @@
 
 
 
-static uint8_t uint32_to_buf_lsb(uint32_t data, uint8_t *buf)
-{
-    buf[0] = (uint8_t)data;
-    buf[1] = (uint8_t)(data >> 8);
-    buf[2] = (uint8_t)(data >> 16);
-    buf[3] = (uint8_t)(data >> 24);
-    return 4;
-}
-
 int fr_decode_645_11(void *, void *, nd_dl645_msg_t*)
 {
     return 1;
@@ -53,14 +45,14 @@ int fr_decode_645_11(void *, void *, nd_dl645_msg_t*)
 
 int fr_encode_645_11(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
-//    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
-//    struct fifo_t* fifo = (struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
+    struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
+//    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_in_queue(pipeline);
     //memcpy(instance->cache, mesg, sizeof(nd_dl645_msg_t));
-    uint8_t* p= nd_fr645_apdu_cache(instance) + sizeof(nd_dl645_msg_t);//���������ʼ
+    uint8_t* p= ctx->apdu_cache + sizeof(nd_dl645_msg_t);//���������ʼ
     uint32_to_buf_lsb(mesg->id, p);
     if (mesg->len > 4)
     {
-        fifoBuf_getData((struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline), p + 4, mesg->len - 4);
+        fifoBuf_getData((struct fifo_t*)nd_pipeline_in_queue(pipeline), p + 4, mesg->len - 4);
     }
 
     return 1;
@@ -106,21 +98,22 @@ int fr_rx_645_end(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 
 static int fr_pack_645_check(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
+    struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
     (void)pipeline;
     (void)mesg;
-    return nd_fr645_mbase_valid(instance) ? 1 : -1;
+    return ctx->mbase_valid ? 1 : -1;
 }
 
 
 
-static unsigned char Password_Check(void * instance, unsigned char* Pass )
+static unsigned char Password_Check(void * instance, unsigned char* Pass, struct context_645_t* ctx )
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = ctx->resource;
 
     uint32_t s_index = 0;
     uint8_t Buf[4]={0,};
 
-    s_index = nd_fr645_password_index(instance, *Pass);
+    s_index = ctx->password_index(instance, *Pass);
 
     nd_get_index_port(port, s_index, (uint8_t*)&Buf[0], 4);
     return fr_645_password_matches(Pass, Buf);
@@ -137,7 +130,7 @@ const uint32_t CODE dl645_ir_readable_id[] =
 };
 
 //红外权限判断
-unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl)
+unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl, struct context_645_t* ctx)
 {
     uint8_t i;
     if(chl != FR_645_CHL_IR)
@@ -145,7 +138,7 @@ unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl)
         return true;
     }
 
-    if(((*nd_fr645_metertype(instance) & FR_645_PASSWORD_EN) == 0) && (*nd_fr645_infrared_auth_timeout(instance) == 0) && (*nd_fr645_factor_mode(instance) == false))//红外通道必须在红外认证有效期间进行操作。
+    if(((*ctx->metertype & FR_645_PASSWORD_EN) == 0) && (*ctx->infrared_auth_timeout == 0) && (*ctx->factor_mode == false))//红外通道必须在红外认证有效期间进行操作。
     {
 
         if (0x00000000 == (id & 0xFF0000FF))
@@ -174,37 +167,37 @@ unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl)
 
 
 
-unsigned char Cmp_Password(void * instance, unsigned char* Addr )
+unsigned char Cmp_Password(void * instance, unsigned char* Addr, struct context_645_t* ctx )
 {
 
-    if((*nd_fr645_factor_mode(instance) == true ))
+    if((*ctx->factor_mode == true ))
     {
         return 0;
     }
 
-	if( (*Addr == 0x02) && (*nd_fr645_pass02_err_cnt(instance) < 3) )
+	if( (*Addr == 0x02) && (*ctx->pass02_err_cnt < 3) )
 	{
-		if( Password_Check( instance, Addr ) == 1 )
+		if( Password_Check( instance, Addr, ctx ) == 1 )
 		{
-			(*nd_fr645_pass02_err_cnt(instance))++;
+			(*ctx->pass02_err_cnt)++;
 			return 1;
 		}
 		else
 		{
-			*nd_fr645_pass02_err_cnt(instance) = 0;
+			*ctx->pass02_err_cnt = 0;
 			return 0;
 		}
 	}
-	else if( (*Addr == 0x04) && (*nd_fr645_pass04_err_cnt(instance) < 3) )
+	else if( (*Addr == 0x04) && (*ctx->pass04_err_cnt < 3) )
 	{
-		if( Password_Check( instance, Addr ) == 1 )
+		if( Password_Check( instance, Addr, ctx ) == 1 )
 		{
-			(*nd_fr645_pass04_err_cnt(instance))++;
+			(*ctx->pass04_err_cnt)++;
 			return 1;
 		}
 		else
 		{
-			*nd_fr645_pass04_err_cnt(instance) = 0;
+			*ctx->pass04_err_cnt = 0;
 			return 0;
 		}
 	}
@@ -213,7 +206,7 @@ unsigned char Cmp_Password(void * instance, unsigned char* Addr )
 }
 static int __fr_segment_tx_645_handle(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
+    struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t segment_no = 0;
     uint8_t data[10] ={0};
@@ -282,8 +275,8 @@ static int __fr_segment_tx_645_handle(void * instance, void * pipeline, nd_dl645
 
 int fr_gatekeeper_645_server(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 {
-    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
+    struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     int8_t ERRBYTE=0;//data[8]={0},
     uint16_t tx_len = 0, RemotCtrResult=0;
@@ -299,7 +292,7 @@ uint32_t ID=0;
         return -1;
     }
 
-    switch(nd_fr645_pipeline_id(pipeline))
+    switch(nd_pipeline_id(pipeline))
     {
         case FR_645_PID_IR_RX:
             ctx->channel = FR_645_CHL_IR;
@@ -320,12 +313,12 @@ uint32_t ID=0;
 
     if((ctx->channel == FR_645_CHL_IR) || (ctx->channel == FR_645_CHL_RS485_1))
     {
-        if(ctx->channel == FR_645_CHL_IR)  *nd_fr645_backlight_tmr(instance) = 2* (*nd_fr645_lcd_autodis_list_num(instance)) * (*nd_fr645_lcd_autodis_keep_sec(instance));
-        *nd_fr645_commdisp_ir485(instance) = 2;
+        if(ctx->channel == FR_645_CHL_IR)  *ctx->backlight_tmr = 2* (*ctx->lcd_autodis_list_num) * (*ctx->lcd_autodis_keep_sec);
+        *ctx->commdisp_ir485 = 2;
     }
     else if(ctx->channel == FR_645_CHL_PLC)
     {
-        *nd_fr645_commdisp_plc(instance) = 2;
+        *ctx->commdisp_plc = 2;
     }
 
 
@@ -355,11 +348,11 @@ uint32_t ID=0;
 
      memcpy(buffer, apdu_rx + 1, 6);
     //地址信息
-    if(( fr_645_addr_match(buffer, nd_fr645_tsa(instance), 0) == 0 ))
+    if(( fr_645_addr_match(buffer, ctx->tsa, 0) == 0 ))
     {
         ctx->SA = SA_TYPE_SINGLE645;  //实际地址
     }
-    else if(( fr_645_addr_match(buffer, nd_fr645_tsa(instance), 1) == 0 ))
+    else if(( fr_645_addr_match(buffer, ctx->tsa, 1) == 0 ))
     {
         ctx->SA = SA_TYPE_GENERAL645;  //通配
     }
@@ -397,7 +390,7 @@ uint32_t ID=0;
             ERRBYTE = Broadcast_timeadj(instance, ctx->channel, apdu_rx);//无需应答
             break;
         case 0x11:  //读数据
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
                 ERRBYTE = Comm_Read(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
@@ -407,7 +400,7 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0x12: //后续帧
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 if(__fr_segment_tx_645_handle(instance, pipeline, mesg))
                 {
@@ -420,7 +413,7 @@ uint32_t ID=0;
         case 0x13://读地址
             if((fr_645_addr_all( (unsigned char*)&apdu_rx[1], 0xAA ) == 0) && (apdu_rx[9] == 0))
             {
-                memcpy(ctx->apdu_tx, nd_fr645_tsa(instance), 6);
+                memcpy(ctx->apdu_tx, ctx->tsa, 6);
                 tx_len = 6;
                 ERRBYTE = 0;
             }
@@ -429,15 +422,15 @@ uint32_t ID=0;
             break;
         case 0x14:  //写数据
             memcpy((unsigned char*)&ctx->password[0], apdu_rx + 10 + 4, 4);//拷贝密码
-            memcpy((unsigned char*)nd_fr645_handler_code(instance), apdu_rx + 10 + 4 + 4, 4);
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
+            memcpy((unsigned char*)ctx->handler_code, apdu_rx + 10 + 4 + 4, 4);
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
                 ERRBYTE = Comm_Write(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte, ctx);
                 tx_len = tx_len_byte;
                 if(ERRBYTE == 0)
                 {
-                    ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(nd_fr645_record_storage(instance), ID, 0));
+                    ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(ctx->record_storage, ID, 0));
                     tx_len = 0;
                 }
                 else
@@ -446,7 +439,7 @@ uint32_t ID=0;
                     *ctx->apdu_tx = ERRBYTE;
                 }
             }
-            else if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )   //支持全A进厂内
+            else if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )   //支持全A进厂内
             {
 
                 if(ID == 0xA8000100)
@@ -456,7 +449,7 @@ uint32_t ID=0;
                     tx_len = tx_len_byte;
                     if(ERRBYTE == 0)
                     {
-                        ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(nd_fr645_record_storage(instance), ID, 0));
+                        ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(ctx->record_storage, ID, 0));
                         tx_len = 0;
                     }
                     else
@@ -503,7 +496,7 @@ uint32_t ID=0;
             ERRBYTE = MulPort_set(instance, ctx->channel, apdu_rx);
             break;
         case 0x1F:  //飞腾扩展
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
                 ERRBYTE = Comm_Other(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
@@ -513,7 +506,7 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0xfa:
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 0) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 0) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
                 ERRBYTE = upgrade_file_handle(instance, apdu_rx+11,  ctx->apdu_rx_len, ctx->apdu_tx, &tx_len_byte);
@@ -523,7 +516,7 @@ uint32_t ID=0;
                 return -1;
             break;
         case 0x60:  //ft校表读命令
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
                 ERRBYTE = ft_adj_get_meter(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
@@ -534,7 +527,7 @@ uint32_t ID=0;
             break;
             break;
         case 0x61:  //ft校表写命令
-            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], nd_fr645_tsa(instance), 1) == 0 )
+            if( fr_645_addr_match((unsigned char*)&apdu_rx[1], ctx->tsa, 1) == 0 )
             {
                 tx_len_byte = (uint8_t)tx_len;
                 ERRBYTE = ft_adj_set_meter(instance, apdu_rx+10, ctx->apdu_tx, &tx_len_byte);
@@ -607,8 +600,8 @@ uint32_t ID=0;
 
 int fr_rx_645_entry(void *, void * pipeline, nd_dl645_msg_t*)
 {
-    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
+    struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
     ctx->step = 0;
     uint16_t rd = fifo->rd;
     int r = ringbuffer_filter(fifo, __matcher_645, ctx);
@@ -640,8 +633,8 @@ int fr_tx_645_end(void * instance, void * pipeline, nd_dl645_msg_t* mesg)
 
 int fr_tx_645_entry(void *, void *, nd_dl645_msg_t* mesg)
 {
-//    struct context_645_t* ctx = (struct context_645_t*)nd_fr645_pipeline_ctx(pipeline);
-//    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_fr645_pipeline_in_queue(pipeline);
+//    struct context_645_t* ctx = (struct context_645_t*)nd_pipeline_ctx(pipeline);
+//    struct fifo_t* ififo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
 //    uint16_t len = 0;
 
     if (mesg != NULL)

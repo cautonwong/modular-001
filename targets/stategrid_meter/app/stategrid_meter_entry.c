@@ -1,6 +1,7 @@
 #include "targets/stategrid_meter/board/uart_driver.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
+#include "targets/stategrid_meter/app/port.h"
 #include "targets/stategrid_meter/board/board_io.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/ports/pipeline_view.h"
@@ -197,6 +198,21 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
                                                          &mesg);
         }
     }
+}
+
+
+static uint32_t stategrid_645_password_index(void *instance, uint8_t level)
+{
+    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
+                     + ((uint32_t)mbase_block_parameter << 16);
+
+    (void)instance;
+    if (level == 0x02) {
+        index += Meter_02Password;
+    } else if (level == 0x04) {
+        index += Meter_04Password;
+    }
+    return index;
 }
 
 static int communication_channel_init(stategrid_context_t * p_instance, stategrid_698_link_t *link, uint8_t chl_type)
@@ -672,6 +688,38 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     }
     mbase_cb_do_not_operation = (struct mbase_control_block_t*)mbase_addr;
     stategrid_context_set_mbase(ctx, mbase_cb_do_not_operation);
+    {
+        stategrid_context_t *product = (stategrid_context_t *)instance;
+        struct mbase_control_block_t *mb = product->mbase;
+
+        ctx_645_server.resource = &product->resource;
+        ctx_645_server.record_storage = &product->record_storage;
+        ctx_645_server.apdu_cache = product->apdu_cache;
+        ctx_645_server.mbase_valid = mb != NULL;
+        ctx_645_server.tsa = mb != NULL ? nd_mbase_tsa(mb) : NULL;
+        ctx_645_server.metertype = mb != NULL ? &nd_mbase_metertype(mb) : NULL;
+        ctx_645_server.infrared_auth_timeout =
+            mb != NULL ? &nd_mbase_infrared_auth_timeout(mb) : NULL;
+        ctx_645_server.factor_mode =
+            mb != NULL ? &nd_mbase_factor_mode(mb) : NULL;
+        ctx_645_server.pass02_err_cnt =
+            mb != NULL ? &nd_mbase_Pass02Err_Cnt(mb) : NULL;
+        ctx_645_server.pass04_err_cnt =
+            mb != NULL ? &nd_mbase_Pass04Err_Cnt(mb) : NULL;
+        ctx_645_server.backlight_tmr =
+            mb != NULL ? &nd_mbase_BackLightTmr(mb) : NULL;
+        ctx_645_server.lcd_autodis_list_num =
+            mb != NULL ? &nd_mbase_lcd_autodis_list_num(mb) : NULL;
+        ctx_645_server.lcd_autodis_keep_sec =
+            mb != NULL ? &nd_mbase_lcd_autodis_keep_sec(mb) : NULL;
+        ctx_645_server.commdisp_ir485 =
+            mb != NULL ? &nd_mbase_commdisp_ir485(mb) : NULL;
+        ctx_645_server.commdisp_plc =
+            mb != NULL ? &nd_mbase_commdisp_plc(mb) : NULL;
+        ctx_645_server.handler_code =
+            mb != NULL ? nd_mbase_handler_code(mb) : NULL;
+        ctx_645_server.password_index = stategrid_645_password_index;
+    }
     //mbase分三个区
     //mbase_block_static
     size_t mbase_block_static_size = STG_RAM_MBASE_STATIC_SIZE;

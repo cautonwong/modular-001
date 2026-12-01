@@ -159,7 +159,7 @@ extern int upgrade_file_handle(void * instance, uint8_t *data, uint16_t len, uin
 extern signed char ft_adj_get_meter(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);
 extern unsigned long GetTotalSec( unsigned char* Addr );
 extern unsigned char ChangeTime_Format_Check( unsigned char* Addr );
-extern unsigned char Cmp_Password(void * instance, unsigned char* Addr );
+extern unsigned char Cmp_Password(void * instance, unsigned char* Addr, struct context_645_t* ctx );
 extern signed char ctl_freeze(void *instance, uint8_t chl, uint8_t* p_rx);
 extern signed char ft_adj_get_meter(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);
 extern int upgrade_file_handle(void * instance, uint8_t *data, uint16_t len, uint8_t *data_tx, uint8_t *tx_len);
@@ -173,5 +173,5 @@ extern uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, u
 extern unsigned char GetWeek645( unsigned char* Addr );
 extern unsigned long SoftwareCHK(void);
 extern int read_05(void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, uint8_t *tx_len);
-extern unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl);
+extern unsigned char Dl645_IR_chl_Check(void * instance, uint32_t id, uint8_t chl, struct context_645_t* ctx);
 extern int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx);

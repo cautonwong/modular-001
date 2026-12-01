@@ -4,11 +4,11 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
-#include "application/adapters/dl645/fr_645_env.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 
 int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t IDL0, IDL1, data[100]={0,}, len = 0, i, fv=0;
     uint16_t IDH=0;
     uint32_t oad698=0, temp=0, s_index=0;

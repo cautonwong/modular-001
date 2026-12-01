@@ -7,7 +7,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "application/adapters/dl645/fr_645_env.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 /***********************************************************************/
 /*  函数名称：GetCommTable                                             */
 /*  函数功能：根据给定的ID,找出其在CommTab里的位置                    */
@@ -53,7 +53,7 @@ unsigned long SoftwareCHK(void)
 /***********************************************************************/
 int Direct_Read( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     unsigned char len;
     uint8_t tmpbuf[10] = {0};
     uint32_t s_index,temp=0;
@@ -127,7 +127,7 @@ signed char Comm_Read(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len
         return RS_ERR_ID;
     }
 
-    if (false == Dl645_IR_chl_Check(instance, ID, ctx->channel))
+    if (false == Dl645_IR_chl_Check(instance, ID, ctx->channel, ctx))
     {
         *len = 1;
         return RS_ERR_PASS;        

@@ -1,4 +1,5 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
 #define MaxStepNum 6
 #include "domain/tariff/tariff.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
@@ -15,7 +16,6 @@
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "components/services/time_format/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
-#include "application/adapters/dl645/fr_645_env.h"
 
 struct factor_adj_meter_t factory3;
 struct ADJ_POFFSET_T adj_poffset;
@@ -305,7 +305,7 @@ int8_t GetCommAddrInfo(void *instance, uint8_t *p_rx, uint32_t ID, uint8_t* Addr
 /***********************************************************************/
 unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned long ID )
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     unsigned char buf[10] = {0,},settimebuf[7]={0,},day=0;
     unsigned long s_index = 0,temp=0;
     signed char ret = 0,err=0;
@@ -401,7 +401,7 @@ unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned 
 /***********************************************************************/
 uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t * Len )
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 	unsigned char Err_Byte=0;
 	unsigned char IDL0,IDL1,IDH0,IDH1,Num = 0;
 	unsigned int Tmp = 0;
@@ -698,7 +698,7 @@ unsigned char Cmp_CommDataLen( unsigned long ID, unsigned char DataLen, unsigned
 /***********************************************************************/
 signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     signed char ret=0;
 	unsigned char Err_Byte=0,Ptr,Format=0,rx_len=0,buf[32]={0,};
 	uint32_t s_index=0, Addr,Info,addr1,block=0,ID;

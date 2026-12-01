@@ -8,29 +8,12 @@
 
 struct fake_pipeline_t {
     uint8_t id;
-    char *name;
     void *ctx;
     struct fifo_t *in_queue;
     struct fifo_t *out_queue;
 };
 
 static uint8_t meter_addr[6] = {0x12, 0x34, 0x56, 0x78, 0x90, 0x12};
-
-void *nd_fr645_pipeline_ctx(const void *pipeline)
-{
-    return ((const struct fake_pipeline_t *)pipeline)->ctx;
-}
-
-void *nd_fr645_pipeline_out_queue(const void *pipeline)
-{
-    return ((const struct fake_pipeline_t *)pipeline)->out_queue;
-}
-
-uint8_t *nd_fr645_tsa(void *instance)
-{
-    (void)instance;
-    return meter_addr;
-}
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -45,6 +28,7 @@ static void test_645_head_data_and_tail(void)
 
     memset(&ctx, 0, sizeof(ctx));
     memset(&mesg, 0, sizeof(mesg));
+    ctx.tsa = meter_addr;
     fifoBuf_init(&out, out_buffer, sizeof(out_buffer));
     pipeline.ctx = &ctx;
     pipeline.out_queue = &out;
@@ -79,6 +63,7 @@ static void test_645_apdu_bytes_are_scrambled(void)
 
     memset(&ctx, 0, sizeof(ctx));
     memset(&mesg, 0, sizeof(mesg));
+    ctx.tsa = meter_addr;
     ctx.apdu.buf_ptr = apdu_buffer;
     ctx.apdu.buf_size = sizeof(apdu_buffer);
     ctx.apdu.rd = 0;

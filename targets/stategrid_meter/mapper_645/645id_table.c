@@ -14,7 +14,6 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
 #include "targets/stategrid_meter/mapper_698/mapper_698.h"
-#include "application/adapters/dl645/fr_645_env.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 typedef uint8_t (*data_check_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
@@ -199,7 +198,7 @@ static uint8_t dl645rd_datetime(void *instance, uint32_t addr, uint8_t *databuf,
 
 static uint8_t dl645rd_chgtime(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t addr1=0;
     uint16_t temp=0;
     uint8_t buf[7] = {0,};
@@ -229,7 +228,7 @@ static uint8_t dl645rd_meteraddr(void *instance, uint32_t addr, uint8_t *databuf
 
 static uint8_t dl645rd_hex_bcd(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t addr1=0;
     uint32_t temp=0;
     uint8_t buf[4] = {0,},len=0, storage_len = 0;
@@ -274,7 +273,7 @@ const uint8_t baud645[8] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
 const uint8_t baud698[8] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x07, 0x00};
 static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t id=0,StAddr=0, s_index = 0;
     uint8_t i=0,j,index=0, Baut = 0;
     uint16_t sate=0,sate1=0;
@@ -426,7 +425,7 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
 
 static uint8_t dl645rd_loction(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t addr1=0;
     uint8_t buf[10] = {0,};
     
@@ -455,7 +454,7 @@ static uint8_t dl645rd_loction(void *instance, uint32_t addr, uint8_t *databuf, 
 
 static uint8_t dl645rd_blanceday(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t addr1=0;
     uint8_t buf[2] = {0,};
     
@@ -468,7 +467,7 @@ static uint8_t dl645rd_blanceday(void *instance, uint32_t addr, uint8_t *databuf
 
 static uint8_t dl645rd_runbyte(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index = 0;
  
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
@@ -495,7 +494,7 @@ static uint8_t dl645rd_runbyte(void *instance, uint32_t addr, uint8_t *databuf, 
 
 static uint8_t dl645rd_hex_string(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i=0,word=0;
     uint32_t addr1 = 0;
     
@@ -542,7 +541,7 @@ static uint8_t dl645rd_report_stat(void *instance, uint32_t addr, uint8_t *datab
 
 static uint8_t dl645wt_date(void *instance, uint32_t addr, uint8_t *prx, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t day = 0, settimebuf[4]={0,};
     uint8_t buffer[10]={0},temp[10]={0};
     uint32_t s_index = 0;
@@ -581,7 +580,7 @@ static uint8_t dl645wt_date(void *instance, uint32_t addr, uint8_t *prx, uint8_t
 
 static uint8_t dl645wt_time(void *instance, uint32_t addr, uint8_t *prx, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t settimebuf[3]={0,};
     uint8_t buffer[10]={0},temp[10]={0};
     uint32_t s_index = 0;
@@ -613,7 +612,7 @@ static uint8_t dl645wt_time(void *instance, uint32_t addr, uint8_t *prx, uint8_t
 
 static uint8_t dl645wt_datetime(void *instance, uint32_t addr, uint8_t *prx, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t day = 0, settimebuf[7]={0,};
     uint8_t buffer[10]={0},temp[10]={0};
     uint32_t s_index = 0;
@@ -656,7 +655,7 @@ static uint8_t dl645wt_datetime(void *instance, uint32_t addr, uint8_t *prx, uin
 
 static uint8_t dl645wt_chgtime(void *instance, uint32_t addr, uint8_t *prx, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t addr1=0;
     uint16_t year=0;
     uint8_t buf[7] = {0,};
@@ -677,7 +676,7 @@ static uint8_t dl645wt_chgtime(void *instance, uint32_t addr, uint8_t *prx, uint
 
 static uint8_t dl645wt_meteraddr(void *instance, uint32_t addr, uint8_t *prx, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index=0;
     
     memcpy(nd_mb_tsa(instance), prx, 6);
@@ -691,7 +690,7 @@ static uint8_t dl645wt_meteraddr(void *instance, uint32_t addr, uint8_t *prx, ui
 
 static uint8_t dl645wt_hex_bcd(void *instance, uint32_t addr, uint8_t *prx, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t addr1=0;
     uint32_t temp=0,data=0;
@@ -775,7 +774,7 @@ static uint8_t dl645wt_hex_bcd(void *instance, uint32_t addr, uint8_t *prx, uint
 
 static uint8_t dl645wt_ram(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     
     uint32_t id=0,s_index=0,dt=0;
     uint16_t temp=0;
@@ -942,7 +941,7 @@ static uint8_t dl645wt_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
 
 static uint8_t dl645wt_loction(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index = 0;
   
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_Location1);
@@ -959,7 +958,7 @@ static uint8_t dl645wt_loction(void *instance, uint32_t addr, uint8_t *databuf, 
 
 static uint8_t dl645wt_blanceday(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t addr1=0;
     uint8_t buf[2] = {0};
@@ -995,7 +994,7 @@ static uint8_t dl645wt_blanceday(void *instance, uint32_t addr, uint8_t *databuf
 
 static uint8_t dl645wt_runbyte(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index =0;
     
     if(*databuf & 0x01)
@@ -1026,7 +1025,7 @@ static uint8_t dl645wt_runbyte(void *instance, uint32_t addr, uint8_t *databuf, 
 
 static uint8_t dl645wt_hex_string(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i=0,word=0;
     uint32_t s_index = 0;
     uint8_t tmpbuf[30] = {0};
@@ -1065,7 +1064,7 @@ static uint8_t dl645wt_hex_string(void *instance, uint32_t addr, uint8_t *databu
 
 static uint8_t dl645wt_daytable(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    const nd_resource_port_t *port = nd_fr645_resource_access(instance);
+    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index;
     uint8_t i,temp[42]={0,};
     

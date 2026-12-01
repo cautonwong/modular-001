@@ -6,6 +6,8 @@
 
 
 #include "fr_645_message.h"
+#include "application/ports/record_storage.h"
+#include "application/ports/resource_access.h"
 #include "components/core/fifo/fifo.h"
 
 #define max_apdu_cache_645  1200 
@@ -50,6 +52,25 @@ struct context_645_t
     //接收和发送都要用的状态
     void *pipeline;//to-be-deleted
     nd_dl645_send_fn forward;
+
+    /* Composition-root bindings; the adapter never reaches the product. */
+    const nd_resource_port_t *resource;
+    const nd_record_storage_port_t *record_storage;
+    uint8_t *apdu_cache;
+    uint8_t *handler_code;
+    uint8_t mbase_valid;
+    uint8_t *tsa;
+    uint16_t *metertype;
+    uint32_t *infrared_auth_timeout;
+    uint8_t *factor_mode;
+    uint8_t *pass02_err_cnt;
+    uint8_t *pass04_err_cnt;
+    uint16_t *backlight_tmr;
+    uint8_t *lcd_autodis_list_num;
+    uint16_t *lcd_autodis_keep_sec;
+    uint8_t *commdisp_ir485;
+    uint8_t *commdisp_plc;
+    uint32_t (*password_index)(void *ctx, uint8_t level);
 };
 
 extern struct context_645_t ctx_msta_rx_from_meter;//rx ctx
