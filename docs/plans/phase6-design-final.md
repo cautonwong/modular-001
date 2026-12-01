@@ -103,9 +103,12 @@ keep/rewrite/split/merge/delete 以 `phase6-design-a.md` §2 为准。要点：
 - 645：0x12 后续帧是会话状态，0x13 读地址用帧过滤同一 tsa 值；端口只收
   语义动作。`Func_security[]`、`Func_verification[]`、广播 OAD 表改成显式
   switch；const 安全策略数据保留。
-- 目标态没有 `nd_get/nd_set/nd_action/resource_map_698/CommTab`。注意
-  `resource_map_698` 的完全删除还依赖 target mapper 内部的 `nd_get` 调用点，
-  这是重写范围外的已知残留，P6 才可能清零。
+- 目标态：`application/adapters` 内没有 `nd_get/nd_set/nd_action/
+  resource_map_698/CommTab`，P6 的零残留扫描只扫这个范围，写清它是受控
+  范围。target mapper 内仍有 `nd_get` 调用点（如 `mapper_645/645id_table.c`、
+  `ctl_11_read00.c`、`ctl_11_read05.c`、`ctl_14_write.c`、
+  `mapper_698/map_698_set/set_4_Parameter.c`、`app/event_data_adapter.c`），
+  这些列进清单、另立单元清理，不计入本重写，也不被 P6 扫描误判为清零。
 
 ## 5. 阶段计划
 
@@ -142,10 +145,31 @@ mutable-globals/dead-code baseline；新 helper 保持 static 以过
 每阶段的停止条件：语料出现非 trace 差异、验收非 clean、IDIS 数值变化、
 check:arm 失败、CBMC 属性数变化，立即停并回到设计。
 
+### P1 起的硬性前置
+
+1. 0x1 demand 和 0x7 aggregate 今天没有语料。P1 若触碰这两类，先补语料
+   或影子抓包并保留原始字节；每个被触碰的 OIA1 类都要有字节一致证据，
+   不允许“单测兜底”。
+2. CRC 收敛为单一出口后，用已知测试向量固定算法，语料覆盖不同帧长。
+3. 每个阶段加 `sizeof(context_698_t)` 的编译期断言并与
+   `STG_698_CHANNEL_SIZE` 对比，防 RAM 漂移；每阶段记录 stategrid ELF 段。
+4. P6 的零残留扫描做成带 `--self-check` 的真 checker，范围先限
+   `application/adapters`；target mapper 的 `nd_get` 清单进文档和后续单元，
+   不靠手工 grep。
+5. 两个对象端口头每阶段用 diff 或哈希证明字节不变；需要改先停，评审后
+   再动。
+6. 形式化门每阶段绿：CBMC 的 include 路径和 324 属性数不变；Frama-C、
+   TLA+、Lean 的数值不动。
+7. P0 的 `remain_size` 修复是唯一行为变化，前后语料、focused 证据和
+   `host:strict` 的 ASan/UBSan 运行一起保留。
+
 ## 6. 行数账
 
+计量命令：`find application/adapters -name '*.c' -exec cat {} + | wc -l`。
 实测（01805b8c）：adapters `.c` 9,432（dl698 8,438、dl645 994），
-`components/protocol` 821；合计 10,253。头文件 1,905 + 314。
+`components/protocol` 821；合计 10,253。头文件 1,905 + 314。评审侧同日
+用 `wc -l` 逐文件相加得 9,433，差一个换行，属计量方式差异；P6 统一用上面
+这条命令。
 
 估计终态（P6 后以 `wc` 实测替换）：adapters `.c` 7,400–8,000，protocol 821
 不变，合计 8,200–8,800（约降 18%）。下降来自删除与合并，不靠搬迁。
