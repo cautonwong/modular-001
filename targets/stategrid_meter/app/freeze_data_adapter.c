@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "application/adapters/dl698/fr_698.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"

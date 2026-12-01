@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "application/ports/meter_base.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/meter_base.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_base_port.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 #include "domain/common/store.h"

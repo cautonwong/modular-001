@@ -3,13 +3,13 @@
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "domain/common/status.h"
-#include "components/services/security/esam_result.h"
+#include "domain/security/esam_result.h"
 #include "fr_698_esam_input.h"
 #include "application/adapters/dl698/fr_698_esam_flow.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 static int __verification_SID_MAC(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 static int __verification_RN(void * instance, void * pipeline, nd_dl698_msg_t* mesg);

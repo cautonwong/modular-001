@@ -10,7 +10,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "string.h"

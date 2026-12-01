@@ -1,0 +1,6 @@
+name: core.ports
+version: 0.1.0
+layer: core
+paths: [components/core/ports]
+dependencies: []
+legacy: false

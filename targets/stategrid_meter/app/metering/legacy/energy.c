@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

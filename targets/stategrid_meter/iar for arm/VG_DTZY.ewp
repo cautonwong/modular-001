@@ -2275,16 +2275,16 @@
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\report_list.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\ports\platform.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\ports\platform.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\ports\meter_base.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\ports\meter_base.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\ports\record_storage.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\ports\record_storage.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\ports\resource_access.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\core\ports\resource_access.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\application\adapters\dl698\fr_698_connect.c</name>
@@ -2624,7 +2624,7 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\store.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\services\time_format\time_format.c</name>
+                <name>$PROJ_DIR$\..\..\..\domain\common\time_format.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>
@@ -2664,7 +2664,7 @@
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\services\security\esam_result.c</name>
+                <name>$PROJ_DIR$\..\..\..\domain\security\esam_result.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_request.c</name>

@@ -5,7 +5,7 @@
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/parameter_port.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include "domain/security/security_mode.h"
 #include "support/fake_meter_base.h"
 

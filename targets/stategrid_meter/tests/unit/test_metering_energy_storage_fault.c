@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "metering_energy_harness.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
 

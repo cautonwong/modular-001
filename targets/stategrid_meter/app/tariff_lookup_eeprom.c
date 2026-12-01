@@ -2,7 +2,7 @@
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 
 
 static uint32_t parameter_index(uint16_t id)

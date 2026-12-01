@@ -1,13 +1,13 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/ports/record_storage.h"
+#include "components/core/ports/record_storage.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
 

@@ -1,7 +1,7 @@
 #include "targets/stategrid_meter/app/message.h"
 #include "targets/stategrid_meter/app/record_storage_adapter.h"
 
-#include "application/ports/record_storage.h"
+#include "components/core/ports/record_storage.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

@@ -1,14 +1,14 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #ifndef WIN32
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "components/services/time_format/time_format.h"
+#include "domain/common/time_format.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #endif // !WIN32

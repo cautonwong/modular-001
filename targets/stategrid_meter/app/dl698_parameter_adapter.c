@@ -2,7 +2,7 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 
 #include "port.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 
 #include "application/adapters/dl698/parameter_port.h"

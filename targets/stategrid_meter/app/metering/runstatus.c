@@ -6,7 +6,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "components/core/types/type_def.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "domain/metering/run_status.h"
@@ -16,7 +16,7 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
-#include "application/ports/platform.h"
+#include "components/core/ports/platform.h"
 #include "components/core/types/utils.h"
 
 

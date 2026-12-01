@@ -5,7 +5,7 @@
 #include "domain/security/security_mode.h"
 #include "security_encoder.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 static int ___get_encode_and_mac(void * instance, void * pipeline, nd_dl698_msg_t*)
 {

@@ -3,8 +3,6 @@ application/adapters/dl645/645id_table.h COMMTAB
 application/adapters/dl645/645id_table.h union:dl645_DI_t
 application/adapters/dl645/fr_645_context.h struct:context_645_t
 application/adapters/dl645/fr_645_message.h nd_dl645_msg_t
-# 645 object port: a semantic-action function table and one request DTO. No
-# identity or invariants, so they are not aggregates.
 application/adapters/dl645/nd_dl645_object_port.h nd_dl645_object_port_t
 application/adapters/dl645/nd_dl645_object_port.h nd_dl645_request_t
 application/adapters/dl698/event_oad_view.h nd_event_catalog_entry_t
@@ -39,12 +37,6 @@ application/adapters/dl698/report_retry.h nd_report_retry_t
 application/metering/application.h meter_status_t
 application/metering/application.h meter_tick_t
 application/metering/demand_registry.h nd_demand_entry_config_t
-application/ports/meter_base.h nd_meter_base_port_t
-application/ports/pipeline_view.h nd_pipeline_view_t
-application/ports/platform.h nd_platform_port_t
-application/ports/record_storage.h nd_record_storage_port_t
-application/ports/resource_access.h nd_resource_port_t
-application/ports/resource_access.h struct:circular_info_t
 domain/common/allocator.h nd_allocator_t
 domain/common/calendar.h nd_datetime_t
 domain/common/clock.h nd_clock_config_t

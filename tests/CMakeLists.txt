@@ -41,8 +41,8 @@ add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/bus/nd_bus.c
     ${BLADE_ROOT}/components/core/buf/nd_buf.c
     ${BLADE_ROOT}/components/services/maintenance/nd_maintenance.c
-    ${BLADE_ROOT}/components/services/security/esam_result.c
-    ${BLADE_ROOT}/components/services/time_format/time_format.c
+    ${BLADE_ROOT}/domain/security/esam_result.c
+    ${BLADE_ROOT}/domain/common/time_format.c
     ${BLADE_ROOT}/components/services/push/push.c
     ${BLADE_ROOT}/components/services/mbus/mbus_client.c
 )
@@ -140,9 +140,9 @@ target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
 add_library(blade_application STATIC
     ${BLADE_ROOT}/application/metering/application.c
     ${BLADE_ROOT}/application/metering/demand_registry.c
-    ${BLADE_ROOT}/application/ports/record_storage.c
-    ${BLADE_ROOT}/application/ports/meter_base.c
-    ${BLADE_ROOT}/application/ports/resource_access.c
+    ${BLADE_ROOT}/components/core/ports/record_storage.c
+    ${BLADE_ROOT}/components/core/ports/meter_base.c
+    ${BLADE_ROOT}/components/core/ports/resource_access.c
     ${BLADE_ROOT}/application/adapters/dl698/dl698_time.c
     ${BLADE_ROOT}/application/adapters/dl698/parameter_port.c
     ${BLADE_ROOT}/application/adapters/dl698/report_list.c
@@ -158,7 +158,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_matcher.c
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_pack.c
     ${BLADE_ROOT}/application/adapters/dl698/fr_axdr_codec.c
-    ${BLADE_ROOT}/application/ports/platform.c
+    ${BLADE_ROOT}/components/core/ports/platform.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_application PUBLIC blade_domain)
@@ -298,7 +298,7 @@ target_sources(test_fr_698_segment PRIVATE
 )
 target_sources(test_fr_698_connect_len PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_connect.c
-    ${BLADE_ROOT}/application/ports/record_storage.c
+    ${BLADE_ROOT}/components/core/ports/record_storage.c
 )
 target_sources(test_fr_698_gatekeeper PRIVATE
     ${BLADE_ROOT}/application/adapters/dl698/fr_698_gatekeeper.c

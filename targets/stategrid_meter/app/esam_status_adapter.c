@@ -2,7 +2,7 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include <stddef.h>

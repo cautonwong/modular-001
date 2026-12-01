@@ -8,8 +8,8 @@
 #include "application/adapters/dl645/fr_645_pack.h"
 #include "application/adapters/dl645/fr_645_report.h"
 #include "application/adapters/dl645/nd_dl645_object_port.h"
-#include "application/ports/pipeline_view.h"
-#include "application/ports/record_storage.h"
+#include "components/core/ports/pipeline_view.h"
+#include "components/core/ports/record_storage.h"
 #include "components/core/fifo/fifo.h"
 
 /* Adapter neighbours the mapping test does not exercise. */

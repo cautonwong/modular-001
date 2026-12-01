@@ -5,7 +5,7 @@
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 void fr_698_esam_input_init(struct context_698_t* ctx,
                             struct esam_698_input_t* input, uint8_t cmd_type)

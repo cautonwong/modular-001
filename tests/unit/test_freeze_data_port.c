@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/port.h"

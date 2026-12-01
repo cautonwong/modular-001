@@ -7,7 +7,7 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_internal.h"
 #include "application/adapters/dl698/parameter_port.h"
-#include "application/ports/record_storage.h"
+#include "components/core/ports/record_storage.h"
 #include "support/fake_meter_base.h"
 
 struct fake_instance_t {

@@ -1,14 +1,14 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "fr_axdr_codec.h"
-#include "application/ports/platform.h"
-#include "application/ports/record_storage.h"
-#include "components/services/time_format/time_format.h"
+#include "components/core/ports/platform.h"
+#include "components/core/ports/record_storage.h"
+#include "domain/common/time_format.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
 

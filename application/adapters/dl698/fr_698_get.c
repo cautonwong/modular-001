@@ -1,5 +1,5 @@
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include "components/core/fifo/fifo.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"

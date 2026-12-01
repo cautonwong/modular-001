@@ -5,7 +5,7 @@
 #include "application/adapters/dl698/event_oad_view.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/record_capture_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"

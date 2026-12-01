@@ -5,7 +5,7 @@
 #include "application/adapters/dl698/fr_698.h"
 #include "dl698_time.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 
 #ifdef WIN32_U_TEST

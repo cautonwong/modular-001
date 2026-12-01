@@ -1,4 +1,4 @@
-#include "application/ports/platform.h"
+#include "components/core/ports/platform.h"
 
 #include <stddef.h>
 

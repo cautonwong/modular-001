@@ -1,10 +1,10 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
 #include "fr_698.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 int __get_apdu_data_len(struct context_698_t* ctx){
     return ctx->min_len - 4 - (SA_LEN(ctx->SA) + 1) - 5;

@@ -8,7 +8,7 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff_lookup.h"
 #include "domain/common/timer.h"
-#include "components/services/time_format/time_format.h"
+#include "domain/common/time_format.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

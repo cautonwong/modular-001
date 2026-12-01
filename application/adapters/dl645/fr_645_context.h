@@ -7,8 +7,8 @@
 
 #include "fr_645_message.h"
 #include "nd_dl645_object_port.h"
-#include "application/ports/record_storage.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/record_storage.h"
+#include "components/core/ports/resource_access.h"
 #include "components/core/fifo/fifo.h"
 
 #define max_apdu_cache_645  1200 

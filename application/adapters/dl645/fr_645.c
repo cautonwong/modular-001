@@ -1,13 +1,13 @@
 #include "components/core/types/type_def.h"
 #include <stdbool.h>
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 #ifndef n_assert
 #define n_assert(x) ((void)0)
 #endif
 #include "components/core/fifo/fifo.h"
-#include "application/ports/record_storage.h"
+#include "components/core/ports/record_storage.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "application/adapters/dl645/fr_645.h"
 #include "645id_table.h"
@@ -18,7 +18,7 @@
 #include "application/adapters/dl645/fr_645_data.h"
 #include "application/adapters/dl645/fr_645_addr.h"
 #include "application/adapters/dl645/fr_645_password.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #define FR_645_PID_MSTA 12
 #define FR_645_PID_RX_698 14
 #define FR_645_PID_TX_698 15

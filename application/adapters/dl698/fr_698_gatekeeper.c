@@ -1,10 +1,10 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
 #include "fr_698.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
 int fr_check_service_and_choice(void *, void * pipeline, nd_dl698_msg_t* mesg)

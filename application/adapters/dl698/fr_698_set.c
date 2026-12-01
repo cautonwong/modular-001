@@ -4,7 +4,7 @@
 #include "fr_698_internal.h"
 #include "fr_698_esam.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
 #define SetRequestNormal            1

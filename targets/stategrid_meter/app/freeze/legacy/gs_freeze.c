@@ -4,8 +4,8 @@
 #include <string.h>
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/platform.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/platform.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "lib_ana.h"
 #include "domain/freeze/schedule.h"

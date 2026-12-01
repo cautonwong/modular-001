@@ -2,10 +2,10 @@
 #include "components/core/fifo/fifo.h"
 #include "fr_698_pack.h"
 #include "fr_698.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
 uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI)

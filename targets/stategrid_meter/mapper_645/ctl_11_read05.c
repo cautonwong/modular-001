@@ -3,7 +3,7 @@
 #include "resource_ids.h"
 #include "components/core/types/type_def.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"

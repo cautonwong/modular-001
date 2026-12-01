@@ -3,7 +3,7 @@
 #include "resource_ids.h"
 #include "components/core/types/type_def.h"
 #include "port.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "cpu_surport.h"

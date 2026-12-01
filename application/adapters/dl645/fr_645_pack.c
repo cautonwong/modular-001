@@ -3,7 +3,7 @@
 #include "application/adapters/dl645/fr_645_context.h"
 #include "components/core/fifo/fifo.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 int __update_cs(void* pctx, uint8_t* byte)
 {

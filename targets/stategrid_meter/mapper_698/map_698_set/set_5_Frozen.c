@@ -4,7 +4,7 @@
 #include "fr_698.h"
 #include "port.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

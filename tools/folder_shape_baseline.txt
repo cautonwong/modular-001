@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: phase 5 display/freeze/event semantic ports and the phase 4 645 object port added same-prefix files; the rewrite merges them
+# --allow-raise: uart_timeout port moved next to its target consumer; the pair forms its own prefix family
 application/adapters/dl645/fr_* 15
 application/adapters/dl698/dl698_* 2
 application/adapters/dl698/event_* 2
@@ -12,13 +12,15 @@ application/adapters/dl698/report_* 8
 application/adapters/dl698/security_* 4
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
+components/core/ports/meter_* 2
+components/core/ports/record_* 2
+components/core/ports/resource_* 2
 components/protocol/dlms/include/nd_* 6
 components/protocol/dlms/src/nd_* 5
 components/services/maintenance/nd_* 2
 components/services/mbus/mbus_* 2
-components/services/security/esam_* 2
-components/services/time_format/time_* 2
 domain/common/profile_* 2
+domain/common/time_* 2
 domain/events/cover_* 2
 domain/events/event_* 4
 domain/events/mac_* 2
@@ -36,6 +38,7 @@ domain/metering/measurement_* 2
 domain/metering/metering_* 3
 domain/metering/pulse_* 2
 domain/metering/run_* 2
+domain/security/esam_* 2
 domain/security/security_* 4
 domain/tariff/activity_* 2
 infra/drivers/storage/block/block_* 2
@@ -73,3 +76,4 @@ targets/stategrid_meter/app/resource_* 2
 targets/stategrid_meter/app/stategrid_* 3
 targets/stategrid_meter/app/storage_* 2
 targets/stategrid_meter/app/timer_* 2
+targets/stategrid_meter/app/uart_* 2

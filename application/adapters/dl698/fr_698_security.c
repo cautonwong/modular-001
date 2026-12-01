@@ -5,14 +5,14 @@
 #include "fr_698_esam.h"
 #include "parameter_port.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "domain/common/status.h"
 #include "domain/security/security_mode.h"
 #include "domain/security/security_request.h"
 #include "application/adapters/dl698/security_mode_map.h"
 #include "fr_698_esam_flow.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 static int fr_698_security_request_check(void * instance, void * pipeline);
 

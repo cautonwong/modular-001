@@ -3,7 +3,7 @@
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 int fr_gatekeeper_698_client(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {

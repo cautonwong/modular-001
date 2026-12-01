@@ -2,10 +2,10 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/channels.h"
-#include "application/ports/platform.h"
+#include "components/core/ports/platform.h"
 #include "application/adapters/dl645/fr_645_context.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "645id_table.h"

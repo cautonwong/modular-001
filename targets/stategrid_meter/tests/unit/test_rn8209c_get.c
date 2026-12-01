@@ -1,4 +1,4 @@
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 /*
  * rn8209c_get and rn8209c_set serve the two 30-byte self-heating compensation
  * blocks. The 1.0L block is selected by sub-address 0x90..0x9E and the 0.5L

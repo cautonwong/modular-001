@@ -3,13 +3,13 @@
 
 #include "parameter_port.h"
 #include "report_list.h"
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 #include "domain/common/status.h"
 #include "application/adapters/dl698/report_policy.h"
 #include "application/adapters/dl698/report_retry.h"
 #include "report_encoder.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
 int active_report_3011_pro(void * instance, void * pipeline, nd_dl698_msg_t* mesg, uint8_t eventtype)

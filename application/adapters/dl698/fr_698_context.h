@@ -7,9 +7,9 @@
 #include "fr_698_message.h"
 #include "nd_dl698_object_port.h"
 #include "parameter_port.h"
-#include "application/ports/platform.h"
-#include "application/ports/record_storage.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/platform.h"
+#include "components/core/ports/record_storage.h"
+#include "components/core/ports/resource_access.h"
 #include "components/core/buf/nd_buf.h"
 
 struct connect_request_t;

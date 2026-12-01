@@ -4,15 +4,15 @@
 #include "fr_698_internal.h"
 #include "parameter_port.h"
 #include "report_list.h"
-#include "application/ports/meter_base.h"
-#include "application/ports/platform.h"
+#include "components/core/ports/meter_base.h"
+#include "components/core/ports/platform.h"
 #include "domain/common/status.h"
 #include "application/adapters/dl698/report_policy.h"
 #include "application/adapters/dl698/report_retry.h"
 #include "fr_645_report.h"
 #include "fr_report_frames.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 
 

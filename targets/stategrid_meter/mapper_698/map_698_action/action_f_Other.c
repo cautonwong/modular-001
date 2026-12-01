@@ -7,7 +7,7 @@
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "components/services/time_format/time_format.h"
+#include "domain/common/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "components/core/types/utils.h"

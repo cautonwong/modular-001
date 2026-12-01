@@ -5,7 +5,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 #include "components/core/types/utils.h"
 
 #define eleof(a) (sizeof(a) / sizeof((a)[0]))

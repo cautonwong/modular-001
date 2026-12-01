@@ -3,7 +3,7 @@
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "components/core/types/utils.h"
-#include "application/ports/pipeline_view.h"
+#include "components/core/ports/pipeline_view.h"
 
 static uint16_t pack_crc16(uint16_t init, uint8_t byte)
 {

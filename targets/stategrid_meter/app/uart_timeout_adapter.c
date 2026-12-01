@@ -1,4 +1,4 @@
-#include "application/ports/uart_timeout.h"
+#include "targets/stategrid_meter/app/uart_timeout.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/pids.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

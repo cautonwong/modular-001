@@ -23,9 +23,12 @@
 | application 用例 | `application/ports/<capability>.h` | `targets/<t>/app/<capability>_adapter.c` |
 | `application/adapters/dl698` | `application/adapters/dl698/nd_dl698_object_port.h`（新增） | `targets/<t>/app/dl698_object_port.c` |
 | `application/adapters/dl645` | `application/adapters/dl645/nd_dl645_object_port.h`（新增） | `targets/<t>/app/dl645_object_port.c` |
+| 跨层共享能力（存储、平台、资源、表计基座、管线视图） | `components/core/ports/<capability>.h` | `targets/<t>/app/` 的对应适配器 |
 | `components/services/mbus` | `components/services/mbus/` 下的公开端口头（新增） | `targets/<t>/app/mbus_adapter.c` |
 | `infra/drivers/metering/rn8209` | `infra/drivers/metering/rn8209/rn8209.h` 的 bus 端口 | `targets/<t>/board/board_rn8209.c` |
 | domain 聚合 | `domain/<context>/<aggregate>_port.h` | `targets/<t>/app/` 或 `infra/` 的具体实现 |
+
+`components/core/ports` 是共享能力端口的例外：同一能力同时被多个层（如协议组件和 target）消费时，端口头放在 core 层，实现仍在组合根，调用方各自 include core；不因此放宽任何 FORBIDDEN 边。
 
 `targets/<t>` 是组合根。它把端口结构填好，传给消费者的构造函数。一个协议引擎实例对应一个 link。target 负责 UART、PLC、IR 的收发，把字节喂给引擎，取回应答后发送。协议不定义传输端口。
 

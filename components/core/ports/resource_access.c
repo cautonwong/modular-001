@@ -1,4 +1,4 @@
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 
 #include <stddef.h>
 

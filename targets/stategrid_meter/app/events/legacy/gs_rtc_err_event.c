@@ -6,7 +6,7 @@
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "port.h"

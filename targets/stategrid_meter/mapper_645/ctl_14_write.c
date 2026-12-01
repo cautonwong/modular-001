@@ -14,7 +14,7 @@
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "components/services/time_format/time_format.h"
+#include "domain/common/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 
 struct factor_adj_meter_t factory3;

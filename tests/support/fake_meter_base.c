@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "application/ports/meter_base.h"
+#include "components/core/ports/meter_base.h"
 
 #define FAKE_CONNECT_ROWS 4
 #define FAKE_BYTES 16

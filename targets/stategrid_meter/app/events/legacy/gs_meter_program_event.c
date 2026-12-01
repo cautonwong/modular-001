@@ -8,7 +8,7 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "application/ports/resource_access.h"
+#include "components/core/ports/resource_access.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "domain/events/program_list.h"
 #include "application/adapters/dl698/event_oad_view.h"
