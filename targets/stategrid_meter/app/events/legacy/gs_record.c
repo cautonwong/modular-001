@@ -702,7 +702,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
     uint8_t mode = START_MODE;//enum scheme_mode mode = START_MODE;
     uint8_t data_buff[400] = { 0 };
     uint8_t *pdata = data_buff;
-    uint16_t remain_size;
+    uint16_t remain_size = (uint16_t)sizeof(data_buff);
     uint32_t CaptureList[50 + 1] = { 0 };
     uint32_t save_index = 0;
     int ret;
