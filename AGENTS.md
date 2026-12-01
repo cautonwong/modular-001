@@ -98,6 +98,20 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 不计。评审发现的缺陷与普通缺陷同规则，在同一次改动里补可执行守卫或正反夹具，
 用现有 checker 的 `--self-check` 和 `ci_matrix.py` 执行，不另建登记脚本。
 
+## 研发环境与验证节奏
+
+- dev worktree 放 `/home/power/worktrees`。源码和证据都在这里，不再往
+  `/home/edge` 新建任何东西。
+- 9p 上的 worktree 内不构建。构建产物的实际目录放 `/tmp`，worktree 里用
+  `build -> /tmp/<name>/build` 符号链接；语料的 run 目录也放 `/tmp`。
+  原因：9p 的写入和编译读取比 overlayfs 慢一个数量级以上（实测 226 个
+  run 的语料：overlayfs 23s，9p 1246s）。
+- 语料原始工件不落 9p。9p 上只回写摘要证据（jsonl、diff 摘要、exit 码、
+  耗时表）到 `/home/power/worktrees/modular-001-dev/`；原始工件留在
+  `/tmp`，报告里写路径和清理时间。
+- 全量 `./ci.sh` 和全量语料每 6 小时最多一次；每个切片只跑 focused 单测和
+  触及类的语料。发起验收请求前必须有一次全量。
+
 ## 架构约束
 
 - 依赖方向按层。`domain` 不依赖平台；`application` 依赖 `domain`；`components`
