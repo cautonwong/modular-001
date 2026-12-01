@@ -204,7 +204,7 @@ static int __security_mode_word_check(void * instance, void * pipeline, uint8_t 
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
 
-    uint8_t *tmp_buf = nd_fr698_apdu_cache(instance);
+    uint8_t *tmp_buf = ctx->apdu_cache;
     uint8_t client_index = 0; 
     uint16_t security_mode = 0;
     int ret;

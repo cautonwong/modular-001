@@ -86,7 +86,10 @@ uint16_t buf_to_uint16_lsb(uint8_t *buf)
 
 static void setup_pipeline(struct fake_pipeline_t *pipeline)
 {
+    static uint8_t cache[64];
+
     memset(pipeline, 0, sizeof(*pipeline));
+    pipeline->ctx.apdu_cache = cache;
     pipeline->ctx.channel = FR_698_CHL_RS485_1;
     pipeline->ctx.CA = 0x10;
     pipeline->ctx.security_choice = ND_SECURITY_CHOICE_PLAIN;

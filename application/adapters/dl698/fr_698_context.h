@@ -124,6 +124,7 @@ struct context_698_t
     nd_dl698_send_fn forward;
     const nd_dl698_object_port_t *object_port;
     void *object_ctx;
+    uint8_t *apdu_cache;
 
     nd_block_t rx_block;
     nd_frame_t rx_frames[6];

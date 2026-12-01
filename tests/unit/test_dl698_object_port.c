@@ -225,6 +225,7 @@ static int run_get(uint32_t oad, const nd_dl698_object_port_t *port,
     ctx.service = GET_Request;
     ctx.choice = 1;
     ctx.object_port = port;
+    ctx.apdu_cache = instance.apdu_cache;
     ctx.object_ctx = &ctx_marker;
 
     pipeline.ctx = &ctx;

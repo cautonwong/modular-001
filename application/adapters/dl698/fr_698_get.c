@@ -1,5 +1,6 @@
-﻿#include "components/core/fifo/fifo.h"
-#include "fr_698_env.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
+#include "components/core/fifo/fifo.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "fr_698_esam.h"
@@ -15,7 +16,7 @@
 
 int get_GET_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint16_t tmp_num = 1, rsd_len = 0, rcsd_len = 0;
     int i = 0;
     uint8_t list = 0;
@@ -100,7 +101,7 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
         method = fr_get_port_method(port, get_OAD_OIA1(oad));
     }
     if (method == NULL) {
-        return fr_698_get(instance, oad, nd_fr698_apdu_cache(instance), 0,
+        return fr_698_get(instance, oad, ctx->apdu_cache, 0,
                           (void *)ctx);
     }
 
@@ -120,7 +121,7 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
     req.no_context = 0;
 
     rsp.req = &req;
-    rsp.data = nd_fr698_apdu_cache(instance);
+    rsp.data = ctx->apdu_cache;
     rsp.capacity = apdu_cache_getFree(cache);
     rsp.length = 0;
     rsp.dar = DAR_SUCCESS;
@@ -135,7 +136,7 @@ static int fr_get_object(void * instance, struct context_698_t *ctx,
 
 static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
@@ -191,7 +192,7 @@ static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* m
             }
             else
             {
-                ndv_memcopy((p + cache->wr), nd_fr698_apdu_cache(instance), r);
+                ndv_memcopy((p + cache->wr), ctx->apdu_cache, r);
                 cache->wr += r;//DAR
             }
         }
@@ -202,7 +203,7 @@ static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* m
 
 static int __fr_handle_get_normal_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
@@ -234,7 +235,7 @@ static int __fr_handle_get_normal_request(void * instance, void * pipeline, nd_d
 
 static int __fr_handle_get_record_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     struct fifo_t* cache = ctx->apdu;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
@@ -376,7 +377,7 @@ static int __fr_handle_get_simplify_record_request(void *, void *, nd_dl698_msg_
 
 int fr_handle_get_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t data[16] = {0};
     uint8_t next_choice = 0;
