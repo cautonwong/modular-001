@@ -1,6 +1,5 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "fr_698_esam.h"
@@ -12,12 +11,14 @@
 #include "domain/security/security_request.h"
 #include "application/adapters/dl698/security_mode_map.h"
 #include "fr_698_esam_flow.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 static int fr_698_security_request_check(void * instance, void * pipeline);
 
 int fr_security_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t len  = 0;
     int ret = 0;
@@ -71,7 +72,7 @@ static int fr_698_esam_plain_read_check(void * instance, void * pipeline, uint8_
 //红外通道 认证检查
 static int fr_infrared_auth_check(void * instance, void * pipeline, uint8_t cmd, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     if (ctx->channel != FR_698_CHL_IR || (nd_mb_get_infrared_auth_timeout(instance) != 0) || (nd_mb_get_factor_mode(instance) == true))
     {
         return 1;
@@ -127,12 +128,12 @@ static int __explicit_security_mode(void * instance, void * pipeline, uint16_t o
     uint8_t* tmp, i, count, maxnum;
     uint16_t oi2;
 
-    (void)pipeline;
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     *mode = 0xffff;
     tmp = tmp_buf;
 
-    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+    if (dl698_parameter_read(ctx->parameter,
                              DL698_PARAM_SECURITY_MODE_EXDATA, tmp,
                              SecurityMode_EXData_LEN) != 0)
     {
@@ -172,9 +173,9 @@ static uint16_t __security_mode_word_get(void * instance, void * pipeline, uint3
     uint16_t oi;
     uint16_t mode = 0;
 
-    (void)pipeline;
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
-    if (dl698_parameter_read(nd_fr698_parameter_port(instance),
+    if (dl698_parameter_read(ctx->parameter,
                              DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0)
     {
         return 0xffff;
@@ -202,7 +203,7 @@ static uint16_t __security_mode_word_get(void * instance, void * pipeline, uint3
 // cmd : 0 get, 1 set, 2 action
 static int __security_mode_word_check(void * instance, void * pipeline, uint8_t cmd, uint32_t oad)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     uint8_t *tmp_buf = ctx->apdu_cache;
     uint8_t client_index = 0; 
@@ -310,7 +311,7 @@ int security_mode_word_check(void * instance, void * pipeline, uint8_t cmd, uint
 
 uint8_t fr_698_current_connect_status_get(void * instance, void *, uint8_t client_index)
 {
-    //struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    //struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     uint8_t rlt = 0, i;
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };
@@ -341,7 +342,7 @@ uint8_t fr_698_current_connect_status_get(void * instance, void *, uint8_t clien
 //返回 : 1 成功；     0 不需要应答；     ＜ 0 错误dar ；
 static int fr_698_security_request_check(void * instance, void * pipeline)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     nd_security_request_t request = {0};
     uint8_t* data = ctx->security_data;
     uint32_t oad;
@@ -425,7 +426,7 @@ uint32_t fr_698_current_esam_timeout_get(void * instance, void *, uint8_t client
 uint8_t fr_698_current_channel_num_get(void * instance, void * pipeline)
 {
     uint8_t i = 0;
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     uint8_t client_index = 0;
     uint8_t comm_chn[4] = { FR_698_CHL_IR, FR_698_CHL_RS485_1,  FR_698_CHL_PLC,  FR_698_CHL_RS485_2 };

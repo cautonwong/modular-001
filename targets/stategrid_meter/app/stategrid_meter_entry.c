@@ -217,6 +217,16 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     ctx_698->apdu_cache = ctx->apdu_cache;
     ctx_698->time = &ctx->time;
     ctx_698->cfg_connect = &ctx->cfg_connect;
+    ctx_698->parameter = &ctx->parameter;
+    ctx_698->record_storage = &ctx->record_storage;
+    ctx_698->platform = &ctx->platform;
+    ctx_698->resource = &ctx->resource;
+    ctx_698->plc_ctx = ctx->plc_698_ctx;
+    ctx_698->reset_flag = &ctx->reset_flag;
+    ctx_698->ac_power_off_sec_cnt = &ctx->ac_power_off_sec_cnt;
+    ctx_698->rtc_cnt = &ctx->fr698_report.rtc_cnt;
+    ctx_698->report_flag = &ctx->fr698_report.report_flag;
+    ctx_698->object_size = nd_size;
 
     ctx_698->apdu = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
     uint8_t* apdu = nd_malloc(p_instance, control_block_698_name, Max698_apdu);

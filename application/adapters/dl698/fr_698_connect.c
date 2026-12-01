@@ -1,12 +1,13 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
 #include "application/ports/record_storage.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/ports/meter_base.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 
 
@@ -117,8 +118,8 @@ const pFunc_security_process Func_security[] =
 
 static int __common_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -197,9 +198,9 @@ static int connect_password_extract(const uint8_t *p, uint16_t remaining,
 
 static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -224,7 +225,7 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
                                             fr_698_rx_remaining(ctx),
                                             received, sizeof(received));
     if ((received_len != (int)sizeof(stored))
-        || (dl698_parameter_read(nd_fr698_parameter_port(instance),
+        || (dl698_parameter_read(ctx->parameter,
                                  DL698_PARAM_CONNECT_PASSWORD, stored,
                                  sizeof(stored)) != 0)
         || (0 != mem_compare(received, stored, sizeof(stored))))
@@ -315,7 +316,7 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
         nd_mb_set_connect_timeout_cnt(instance, channel, cilent_index, 0);
 
         
-        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL));
+        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(ctx->record_storage, pipeline, NULL));
         return DL698_SEC_SUCCESS;        
     }
     else
@@ -335,9 +336,9 @@ static int __password_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -467,7 +468,7 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
             nd_mb_set_term_auth_timeout(instance, 0);
         }
 
-        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL));
+        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(ctx->record_storage, pipeline, NULL));
         return DAR_SUCCESS;
     }
     else
@@ -485,8 +486,8 @@ static int __symmetry_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __signature_process(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
 
@@ -566,7 +567,7 @@ static void ___get_consult_info(struct connect_request_t *connect, struct connec
 int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
     uint8_t cilent_index = 0;
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     uint16_t offset= 0;
@@ -587,7 +588,7 @@ int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
     
     if ((nd_mb_get_connect_status(instance, ctx->channel, 0) == false)&& (nd_mb_get_connect_status(instance, ctx->channel, 1) == false))
     {
-        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL));
+        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(ctx->record_storage, pipeline, NULL));
     }
     
     offset = cache->wr;
@@ -601,8 +602,8 @@ int fr_handle_disconnect(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __connect_reject(void * instance, void * pipeline)
 {
-    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct connect_request_t *cfg = ctx->cfg_connect;
     struct fifo_t* cache = ctx->apdu;
     uint8_t *p = cache->buf_ptr;
 
@@ -641,8 +642,8 @@ static int __connect_reject(void * instance, void * pipeline)
 
 int fr_handle_connect(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct connect_request_t *cfg = nd_fr698_cfg_connect(instance);
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct connect_request_t *cfg = ctx->cfg_connect;
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct connect_request_t connect = {0};
     struct connect_request_t default_connect_para = {0};
@@ -733,7 +734,7 @@ _Static_assert(sizeof(struct connect_request_t) == 38,
 
 int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint16_t len = 0;
     int offset = 0;
     uint8_t *apdu = ctx->apdu_d_rx + ctx->apdu_rx_offset;
@@ -798,6 +799,7 @@ int get_CONNECT_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 //给定通道号的 断开应用链接
 int fr_handle_disconnect2(void * instance,  void * pipeline,  uint8_t cilent_index, uint8_t channel)
 {
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     //uint8_t result = DAR_SUCCESS;
    
     if (cilent_index > 1)//终端
@@ -817,7 +819,7 @@ int fr_handle_disconnect2(void * instance,  void * pipeline,  uint8_t cilent_ind
     
     if ((nd_mb_get_connect_status(instance, channel, 0) == false)&& (nd_mb_get_connect_status(instance, channel, 1) == false))
     {
-        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(nd_fr698_record_storage(instance), pipeline, NULL));
+        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(ctx->record_storage, pipeline, NULL));
     }
     
     return 1;

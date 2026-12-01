@@ -136,6 +136,7 @@ static void test_698_connect_null_security_is_two_bytes(void)
     struct fake_pipeline_t pipeline;
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     pipeline.ctx = &ctx;
     ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 0;
@@ -149,6 +150,7 @@ static void test_698_connect_password_security_uses_visible_string(void)
     struct fake_pipeline_t pipeline;
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     pipeline.ctx = &ctx;
     ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 1;
@@ -164,6 +166,7 @@ static void test_698_connect_non_visible_password_defers(void)
     struct fake_pipeline_t pipeline;
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     pipeline.ctx = &ctx;
     ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 1;
@@ -178,6 +181,7 @@ static void test_698_connect_symmetry_security_uses_two_octet_strings(void)
     struct fake_pipeline_t pipeline;
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     pipeline.ctx = &ctx;
     ctx.apdu_len_after_decode = 64;
     ctx.apdu_d_rx[37] = 2;
@@ -193,6 +197,7 @@ static void test_698_connect_defers_unknown_security(void)
     struct fake_pipeline_t pipeline;
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     pipeline.ctx = &ctx;
     ctx.apdu_d_rx[37] = 9;
     ctx.apdu_len_after_decode = (uint16_t)sizeof(struct connect_request_t);
@@ -207,6 +212,7 @@ static void test_698_connect_rejects_short_fixed_body(void)
     struct fake_pipeline_t pipeline;
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     pipeline.ctx = &ctx;
     ctx.apdu_d_rx[37] = 9;
     ctx.apdu_len_after_decode = (uint16_t)(sizeof(struct connect_request_t) - 1);
@@ -222,6 +228,7 @@ static void test_698_connect_failure_restores_connect_mode(void)
     uint8_t cache_buf[256];
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     memset(&fifo, 0, sizeof(fifo));
     memset(&test_cfg, 0, sizeof(test_cfg));
     test_cfg.protocal_conformance[0] = 0xAA;
@@ -260,6 +267,7 @@ static struct connect_rejection run_connect_rejection(uint8_t mode,
     struct connect_rejection out = {0};
 
     memset(&ctx, 0, sizeof(ctx));
+    ctx.cfg_connect = &test_cfg;
     memset(&fifo, 0, sizeof(fifo));
     memset(&test_cfg, 0, sizeof(test_cfg));
     test_meter_base_reset();

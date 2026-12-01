@@ -6,7 +6,13 @@
 
 #include "fr_698_message.h"
 #include "nd_dl698_object_port.h"
+#include "parameter_port.h"
+#include "application/ports/platform.h"
+#include "application/ports/record_storage.h"
+#include "application/ports/resource_access.h"
 #include "components/core/buf/nd_buf.h"
+
+struct connect_request_t;
 
 struct connect_cfg_info_t;
 struct factory_version_t;
@@ -127,6 +133,16 @@ struct context_698_t
     uint8_t *apdu_cache;
     struct tm *time;
     struct connect_request_t *cfg_connect;
+    const nd_dl698_parameter_port_t *parameter;
+    const nd_record_storage_port_t *record_storage;
+    const nd_platform_port_t *platform;
+    const nd_resource_port_t *resource;
+    void *plc_ctx;
+    uint8_t *reset_flag;
+    uint32_t *ac_power_off_sec_cnt;
+    uint8_t *rtc_cnt;
+    uint16_t *report_flag;
+    int16_t (*object_size)(void *instance, uint8_t *buf, uint32_t oad);
 
     nd_block_t rx_block;
     nd_frame_t rx_frames[6];

@@ -5,10 +5,12 @@
 #include "application/adapters/dl698/fr_698.h"
 #include "application/adapters/dl698/fr_698_esam.h"
 #include "application/adapters/dl698/parameter_port.h"
+#include "application/ports/pipeline_view.h"
 #include "domain/security/security_mode.h"
 #include "support/fake_meter_base.h"
 
 struct fake_pipeline_t {
+    nd_pipeline_view_t view;
     struct context_698_t ctx;
 };
 
@@ -89,7 +91,9 @@ static void setup_pipeline(struct fake_pipeline_t *pipeline)
     static uint8_t cache[64];
 
     memset(pipeline, 0, sizeof(*pipeline));
+    pipeline->view.ctx = &pipeline->ctx;
     pipeline->ctx.apdu_cache = cache;
+    pipeline->ctx.parameter = &fake_parameter;
     pipeline->ctx.channel = FR_698_CHL_RS485_1;
     pipeline->ctx.CA = 0x10;
     pipeline->ctx.security_choice = ND_SECURITY_CHOICE_PLAIN;
