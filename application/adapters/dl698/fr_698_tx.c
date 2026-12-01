@@ -1,13 +1,14 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "application/ports/meter_base.h"
 #include "fr_698_internal.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t data[2]={0};
     uint16_t apdu_send_max = 512;
     uint16_t apdu_len = fifoBuf_getUsed(ctx->apdu);
@@ -31,7 +32,7 @@ int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
     if(0 != nd_mb_get_connect_timeout(instance, channel, cilent_index))
     {
-        ndv_memcopy(&connect, nd_fr698_cfg_connect(instance), sizeof(connect));
+        ndv_memcopy(&connect, ctx->cfg_connect, sizeof(connect));
     }
     else
     {
@@ -78,7 +79,7 @@ int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 }
 int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     int len = 0;
     //client  或者 主动上报 或者 延时读取发送
     if ((mesg->len >= 4) && (mesg->payload != NULL)){
@@ -102,7 +103,7 @@ int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
             {   
                 fr_pack_698_head(instance, pipeline, mesg);
                 ringbuffer_clear(ctx->apdu);
-                fifoBuf_putData(ctx->apdu, nd_fr698_apdu_cache(instance), mesg->len);
+                fifoBuf_putData(ctx->apdu, ctx->apdu_cache, mesg->len);
                 
                 fr_pack_698_apdu(instance, pipeline, mesg);
                 /*

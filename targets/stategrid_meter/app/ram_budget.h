@@ -19,7 +19,7 @@
  * the compiling toolchain's: the host simulation and the Cortex-M0 build each
  * check their own layout.
  */
-#define STG_RAM_ARENA_SIZE (24u * 1024u + 128u)
+#define STG_RAM_ARENA_SIZE (25u * 1024u)
 /* The relay load-control arena lives in the context, so the metadata block
  * carries its 128-byte buffer on top of the 2 KiB. The 256 B margin keeps the
  * 64-bit host context layout inside the same block. */

@@ -125,6 +125,8 @@ struct context_698_t
     const nd_dl698_object_port_t *object_port;
     void *object_ctx;
     uint8_t *apdu_cache;
+    struct tm *time;
+    struct connect_request_t *cfg_connect;
 
     nd_block_t rx_block;
     nd_frame_t rx_frames[6];

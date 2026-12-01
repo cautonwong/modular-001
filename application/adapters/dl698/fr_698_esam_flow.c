@@ -72,7 +72,7 @@ static int __verification_SID_MAC(void * instance, void * pipeline, nd_dl698_msg
     fr_698_esam_input_sid(ctx, &input);
     input.MAC_len = fr_698_esam_input_octet(ctx, &offset, &input.MAC_data,
                                             &len);
-    fr_698_esam_input_buffers(instance, &input);
+    fr_698_esam_input_buffers(ctx, &input);
     
     output.data         = ctx->security_data;
     output.data_len     = Max698_apdu_rx - 5;
@@ -106,7 +106,7 @@ static int __verification_RN(void * instance, void * pipeline, nd_dl698_msg_t*)
     fr_698_esam_input_init(ctx, &input, 2);
     input.RN_Data_len = fr_698_esam_input_octet(ctx, &offset,
                                                 &input.RN_Data, &len);
-    fr_698_esam_input_buffers(instance, &input);
+    fr_698_esam_input_buffers(ctx, &input);
     
     
     nd_mb_get_report_random_data(instance, rn_buf, 12);
@@ -171,7 +171,7 @@ static int __verification_RN_MAC(void * instance, void * pipeline, nd_dl698_msg_
     ctx->apdu_len_valid += len + input.MAC_len;
 
     fr_698_esam_input_store_rn(ctx, input.RN_Data, input.RN_Data_len);
-    fr_698_esam_input_buffers(instance, &input);
+    fr_698_esam_input_buffers(ctx, &input);
     
     output.MAC_data = cache->buf_ptr + ctx->security_data_len + 3;
     output.MAC_len = 0;
@@ -196,7 +196,7 @@ static int __verification_SID(void * instance, void * pipeline, nd_dl698_msg_t*)
     
     fr_698_esam_input_init(ctx, &input, 4);
     fr_698_esam_input_sid(ctx, &input);
-    fr_698_esam_input_buffers(instance, &input);
+    fr_698_esam_input_buffers(ctx, &input);
     
     output.data     = ctx->security_data;
     output.data_len = Max698_apdu_rx - 5;

@@ -1,10 +1,11 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
 #include "fr_698_pack.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "application/ports/meter_base.h"
 #include "fr_698_internal.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 uint8_t fr_698_get_logic_name(uint8_t *buf, uint16_t OI)
 {
@@ -36,7 +37,7 @@ int fr_rx_698_end(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
 int fr_timetag_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint32_t interval_sec = 0;
     uint32_t time_sec = 0;
@@ -83,7 +84,7 @@ int fr_timetag_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         }else{
             interval_sec = dl_timeTag_interval(&ctx->timeTag[8], 0);
             time_tag_sec = dl_datetime_to_second(&ctx->timeTag[1], 0);
-            time_sec     = rtc_mktime(nd_fr698_time(instance));
+            time_sec     = rtc_mktime(ctx->time);
             
             //if((time_tag_sec >= time_sec) && 
                if(((time_tag_sec + interval_sec) > time_sec)){
@@ -109,7 +110,7 @@ int fr_timetag_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
 int fr_addr_handle(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t i = 0;
     
     if (2 == get_addr_type(ctx->SA)) {
@@ -160,9 +161,9 @@ int fr_addr_handle(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
-    //struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
+    //struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)nd_pipeline_ctx(pipeline);
     
     if(!nd_mb_get_valid(instance))
     {
@@ -187,7 +188,7 @@ int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     }
     
 
-    switch(nd_fr698_pipeline_id(pipeline))
+    switch(nd_pipeline_id(pipeline))
     {
         case FR_698_PID_IR_RX: 
             ctx->channel = FR_698_CHL_IR;
@@ -221,7 +222,7 @@ int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
 int fr_apdu_effective_check(void *, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     
     if((3 == get_addr_type(ctx->SA)) &&  (ctx->service != ACTION_Request)){
@@ -244,7 +245,7 @@ int fr_apdu_effective_check(void *, void * pipeline, nd_dl698_msg_t*)
 
 int fr_timeTag_optional(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     

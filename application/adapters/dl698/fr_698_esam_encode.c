@@ -2,13 +2,14 @@
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_esam.h"
-#include "fr_698_env.h"
 #include "domain/security/security_mode.h"
 #include "security_encoder.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 static int ___get_encode_and_mac(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
@@ -24,7 +25,7 @@ static int ___get_encode_and_mac(void * instance, void * pipeline, nd_dl698_msg_
 
     input.RN_Data_len           = ctx->RN_len;
     input.RN_Data               = ctx->RN_data;
-    input.data_buf              = nd_fr698_apdu_cache(instance); //临时缓冲区
+    input.data_buf              = ctx->apdu_cache; //临时缓冲区
     input.data_buf_len          = cache_max;            //临时缓冲长度
     if (CA_TYPE_TER(ctx->CA))
         input.from_type = 1;
@@ -69,7 +70,7 @@ static int ___get_encode_and_mac(void * instance, void * pipeline, nd_dl698_msg_
 
 int fr_security_encode(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
         
     if(ctx->verification_choice > ND_SECURITY_AUTH_SID){

@@ -5,6 +5,8 @@
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "fr_698_env.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 void fr_698_esam_input_init(struct context_698_t* ctx,
                             struct esam_698_input_t* input, uint8_t cmd_type)
@@ -16,10 +18,10 @@ void fr_698_esam_input_init(struct context_698_t* ctx,
     input->data_len = ctx->security_data_len;
 }
 
-void fr_698_esam_input_buffers(void * instance,
+void fr_698_esam_input_buffers(struct context_698_t *ctx,
                                struct esam_698_input_t* input)
 {
-    input->data_buf = nd_fr698_apdu_cache(instance);
+    input->data_buf = ctx->apdu_cache;
     input->data_buf_len = cache_max;
 }
 

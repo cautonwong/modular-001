@@ -215,6 +215,8 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     ctx_698->object_port = dl698_object_port();
     ctx_698->object_ctx = ctx;
     ctx_698->apdu_cache = ctx->apdu_cache;
+    ctx_698->time = &ctx->time;
+    ctx_698->cfg_connect = &ctx->cfg_connect;
 
     ctx_698->apdu = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
     uint8_t* apdu = nd_malloc(p_instance, control_block_698_name, Max698_apdu);
