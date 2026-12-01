@@ -1,9 +1,10 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "fr_698_internal.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 #define SetRequestNormal            1
 #define SetRequestNormalList        2
@@ -16,7 +17,7 @@
 
 static int __fr_handle_one_object(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
@@ -100,7 +101,7 @@ static int __fr_handle_one_object(void * instance, void * pipeline, nd_dl698_msg
 
 int fr_handle_action_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;

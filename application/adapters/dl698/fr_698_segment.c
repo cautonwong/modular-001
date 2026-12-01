@@ -1,9 +1,10 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "application/ports/meter_base.h"
 #include "fr_698_internal.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 int __get_apdu_data_len(struct context_698_t* ctx){
     return ctx->min_len - 4 - (SA_LEN(ctx->SA) + 1) - 5;
@@ -62,8 +63,8 @@ static void fr_rx_block_truncate(struct context_698_t* ctx, uint16_t length)
 
 int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t data_len = 0;
     uint16_t s = 0;
@@ -139,7 +140,7 @@ int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
             fifoBuf_putByte(ctx->apdu, ctx->segment_rx & 0x00ff);
             fifoBuf_putByte(ctx->apdu, (ctx->segment_rx >> 8));
             mesg->len = fifoBuf_getUsed(ctx->apdu);
-            mesg->from  = nd_fr698_pipeline_id(pipeline);
+            mesg->from  = nd_pipeline_id(pipeline);
             mesg->to    = FR_698_PID_TX;
             mesg->ctrl  = ctx->service |(1<<7);
             mesg->qos   = ctx->choice;
@@ -155,7 +156,7 @@ int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 int handle_scrambler(void *, void * pipeline, nd_dl698_msg_t*)
 {
     int i = 0;
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     
     if (is_scrambler_set(ctx->ctrl)){
@@ -168,8 +169,8 @@ int handle_scrambler(void *, void * pipeline, nd_dl698_msg_t*)
 
 int __fr_segment_tx_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t type = 0;
     uint16_t segment_no = 0;

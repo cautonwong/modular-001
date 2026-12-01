@@ -11,8 +11,10 @@ struct fake_instance_t {
 };
 
 struct fake_pipeline_t {
-    void *ctx;
     uint8_t id;
+    void *ctx;
+    void *in_queue;
+    void *out_queue;
 };
 
 static int energy_calls;

@@ -10,6 +10,14 @@
 #define n_assert(test) ((void)0)
 #endif
 
+#ifndef log_info
+#define log_info(...) ((void)0)
+#endif
+
+#ifndef log_hex
+#define log_hex(...) ((void)0)
+#endif
+
 #define eleof(x)                    (sizeof(x) / sizeof(x[0]))
 #define MIN(a, b)  (((a) < (b)) ? (a) : (b))
 #define MAX(a, b)  (((a) > (b)) ? (a) : (b))

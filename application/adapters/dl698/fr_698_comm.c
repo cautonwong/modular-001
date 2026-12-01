@@ -1,10 +1,11 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_axdr.h"
 #include "fr_698.h"
 #include "application/adapters/dl698/fr_698.h"
 #include "dl698_time.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 
 #ifdef WIN32_U_TEST

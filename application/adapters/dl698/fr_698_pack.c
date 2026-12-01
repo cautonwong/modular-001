@@ -2,7 +2,8 @@
 #include "components/core/fifo/fifo.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
-#include "fr_698_env.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 static uint16_t pack_crc16(uint16_t init, uint8_t byte)
 {
@@ -39,8 +40,8 @@ static int update_fcs(void* pctx, uint8_t* byte)
 int __pack_apdu_byte(void* pctx, uint8_t* byte)
 {
     void * pipeline = pctx;
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_out_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
     if (is_scrambler_set(ctx->ctrl)){
         *byte += 0x33;
     }
@@ -53,8 +54,8 @@ int __pack_apdu_byte(void* pctx, uint8_t* byte)
 
 int fr_pack_698_head(void *, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_out_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
     uint16_t len = mesg->len + SA_LEN(ctx->SA) + 10;
     ctx->hcs = 0xffff;
     ctx->fcs = 0xffff;
@@ -85,8 +86,8 @@ int fr_pack_698_head(void *, void * pipeline, nd_dl698_msg_t* mesg)
 
 int fr_pack_698_tx_head(void *, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_out_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
     uint16_t len = mesg->len + SA_LEN(ctx->SA) + 10;
     ctx->hcs = 0xffff;
     ctx->fcs = 0xffff;
@@ -112,15 +113,15 @@ int fr_pack_698_tx_head(void *, void * pipeline, nd_dl698_msg_t* mesg)
 
 int fr_pack_698_apdu(void *, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     fifo_popData(ctx->apdu, mesg->len, __pack_apdu_byte, pipeline);
     return 1;
 }
 
 int fr_pack_698_tail(void *, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_out_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
     ctx->fcs = pack_crc_finish(ctx->fcs);
     fifoBuf_putByte(fifo, ctx->fcs & 0xff);
     ctx->tx_len++;

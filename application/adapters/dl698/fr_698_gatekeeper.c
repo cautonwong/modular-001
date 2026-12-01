@@ -1,13 +1,14 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "application/ports/meter_base.h"
 #include "fr_698_internal.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 int fr_check_service_and_choice(void *, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     uint16_t len = 0;
@@ -41,7 +42,7 @@ int fr_check_service_and_choice(void *, void * pipeline, nd_dl698_msg_t* mesg)
 static void __write_error_response(void * pipeline, uint16_t resp_start,
                                    uint8_t dar)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint8_t *p = cache->buf_ptr;
 
@@ -57,8 +58,8 @@ static void __write_error_response(void * pipeline, uint16_t resp_start,
 
 int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t data[8]={0};
     struct fifo_t* cache = ctx->apdu;
@@ -71,7 +72,7 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
     //uint8_t err_s_response_flag = 0;
 
     log_info(" OK.\n");
-    //s_fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
+    //s_fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
     
     //协议一致性判断和apdu合法判断
     if(0 == fr_pack_698_check(instance, pipeline, mesg)){
@@ -174,7 +175,7 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
         }
     }
 
-    mesg->from  = nd_fr698_pipeline_id(pipeline);//从哪里来
+    mesg->from  = nd_pipeline_id(pipeline);//从哪里来
     mesg->to    = FR_698_PID_TX;//要到哪里去
     mesg->ctrl  = ctx->service |(1<<7);
     mesg->qos   = ctx->choice;

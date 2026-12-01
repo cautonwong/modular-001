@@ -1,13 +1,14 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
 #include "application/ports/meter_base.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 int fr_ctx_clear(void *, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     ctx->apdu_len_valid = 0;
     ctx->segment_tx = 0;
     ctx->resp_choice = 0;

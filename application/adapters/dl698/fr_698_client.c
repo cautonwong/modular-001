@@ -1,13 +1,14 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_internal.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 int fr_gatekeeper_698_client(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_fr698_pipeline_in_queue(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
 
     //todo 合法性和一致性判断
     if ((ctx->ctrl & (1 << 7)) == 0){
@@ -59,7 +60,7 @@ int fr_gatekeeper_698_client(void * instance, void * pipeline, nd_dl698_msg_t* m
         mesg->ctrl = ctx->ctrl;
         mesg->qos = ctx->choice;
         mesg->id = 0;
-        mesg->from = nd_fr698_pipeline_id(pipeline);
+        mesg->from = nd_pipeline_id(pipeline);
         ctx->forward(instance, pipeline, mesg);
     } else {
         fifoBuf_removeData(fifo, (fifo->wr - fifo->rd));

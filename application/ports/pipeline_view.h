@@ -13,4 +13,32 @@ typedef struct nd_pipeline_view_t
     void *out_queue;
 } nd_pipeline_view_t;
 
+static inline void *nd_pipeline_ctx(const void *pipeline)
+{
+    const nd_pipeline_view_t *p = pipeline;
+
+    return p != NULL ? p->ctx : NULL;
+}
+
+static inline uint32_t nd_pipeline_id(const void *pipeline)
+{
+    const nd_pipeline_view_t *p = pipeline;
+
+    return p != NULL ? p->id : 0;
+}
+
+static inline void *nd_pipeline_in_queue(const void *pipeline)
+{
+    const nd_pipeline_view_t *p = pipeline;
+
+    return p != NULL ? p->in_queue : NULL;
+}
+
+static inline void *nd_pipeline_out_queue(const void *pipeline)
+{
+    const nd_pipeline_view_t *p = pipeline;
+
+    return p != NULL ? p->out_queue : NULL;
+}
+
 #endif

@@ -1,6 +1,5 @@
 #include <stdbool.h>
 #include "components/core/fifo/fifo.h"
-#include "application/adapters/dl698/fr_698_env.h"
 #include "fr_698.h"
 #include "fr_698_esam.h"
 #include "application/adapters/dl698/fr_698_esam.h"
@@ -9,6 +8,8 @@
 #include "components/services/security/esam_result.h"
 #include "fr_698_esam_input.h"
 #include "application/adapters/dl698/fr_698_esam_flow.h"
+#include "components/core/types/utils.h"
+#include "application/ports/pipeline_view.h"
 
 static int __verification_SID_MAC(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 static int __verification_RN(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
@@ -60,7 +61,7 @@ static int ___verification_handle(void * instance, struct esam_698_input_t *p_in
 
 static int __verification_SID_MAC(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint16_t offset = 0;
     uint16_t len = 0;
     struct esam_698_input_t input = {0};
@@ -91,7 +92,7 @@ static int __verification_SID_MAC(void * instance, void * pipeline, nd_dl698_msg
 }
 static int __verification_RN(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t offset = 0;
     uint16_t len = 0;
@@ -151,7 +152,7 @@ static int __verification_RN(void * instance, void * pipeline, nd_dl698_msg_t*)
 
 static int __verification_RN_MAC(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     uint16_t offset = 0;
     uint16_t len = 0;
@@ -187,7 +188,7 @@ static int __verification_RN_MAC(void * instance, void * pipeline, nd_dl698_msg_
 
 static int __verification_SID(void * instance, void * pipeline, nd_dl698_msg_t*)
 {
-    struct context_698_t* ctx = (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
     struct esam_698_input_t input = {0};
     struct esam_698_output_t output = {0};
@@ -222,7 +223,7 @@ int fr_698_esam_verify(void * instance, void * pipeline,
                        nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx =
-        (struct context_698_t*)nd_fr698_pipeline_ctx(pipeline);
+        (struct context_698_t*)nd_pipeline_ctx(pipeline);
 
     if (ctx->verification_choice > verification_choice_SID) {
         return -1;

@@ -13,10 +13,10 @@ struct fake_instance_t {
 };
 
 struct fake_pipeline_t {
+    uint8_t id;
     void *ctx;
     struct fifo_t *in_queue;
     struct fifo_t *out_queue;
-    uint8_t id;
 };
 
 static struct fake_instance_t instance;

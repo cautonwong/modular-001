@@ -8,10 +8,10 @@
 
 struct fake_pipeline_t {
     uint8_t id;
-    char *name;
     void *ctx;
     struct fifo_t *in_queue;
     struct fifo_t *out_queue;
+    char *name;
 };
 
 void *nd_fr698_pipeline_ctx(const void *pipeline)

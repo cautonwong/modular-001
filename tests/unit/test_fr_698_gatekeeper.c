@@ -9,8 +9,10 @@
 #include "support/fake_meter_base.h"
 
 struct fake_pipeline_t {
-    void *ctx;
     uint8_t id;
+    void *ctx;
+    void *in_queue;
+    void *out_queue;
 };
 
 static struct context_698_t test_ctx;
@@ -251,6 +253,8 @@ static void run_gatekeeper_choice(uint8_t service, uint8_t choice, uint8_t piid)
     test_ctx.min_len = 0;
     pipeline.ctx = &test_ctx;
     pipeline.id = 0;
+    pipeline.in_queue = &rx_fifo;
+    pipeline.out_queue = &tx_fifo;
 
     (void)fr_gatekeeper_698_server(NULL, &pipeline, &mesg);
 }
