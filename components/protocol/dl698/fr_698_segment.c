@@ -30,7 +30,6 @@ static int fr_rx_block_append(struct context_698_t* ctx, uint16_t offset,
     if (offset != ctx->rx_block.total_len) {
         return -1;
     }
-
     frame = &ctx->rx_frames[ctx->rx_frame_count++];
     frame->data = ctx->apdu_d_rx + offset;
     frame->len = length;
@@ -64,7 +63,7 @@ static void fr_rx_block_truncate(struct context_698_t* ctx, uint16_t length)
 int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t data_len = 0;
     uint16_t s = 0;
@@ -196,7 +195,7 @@ uint16_t nd698_segment_tx_step(struct context_698_t *ctx, uint16_t apdu_len,
 int __fr_segment_tx_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_in_queue(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t type = 0;
     uint16_t segment_no = 0;

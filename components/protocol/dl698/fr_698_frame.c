@@ -25,74 +25,71 @@ uint16_t nd698_crc16_finish(uint16_t crc)
     return (uint16_t)(crc ^ 0xFFFFu);
 }
 
+static enum nd698_frame_result rx_reject(struct context_698_t *ctx, uint8_t type)
+{
+    ctx->rx_phase = ND698_RX_HEADER;
+    ctx->err_n++;
+    ctx->err_type = type;
+    return ND698_FRAME_REJECT;
+}
+
+/* One byte per call. Header bytes feed both CRC registers; the two CRC
+ * compare phases and the tail only compare. */
 enum nd698_frame_result nd698_frame_step(struct context_698_t *ctx,
                                          uint8_t byte)
 {
-    switch (ctx->rx_phase)
+    uint8_t phase = ctx->rx_phase;
+
+    if ((phase >= ND698_RX_LEN_LO) && (phase <= ND698_RX_ADDR)){
+        ctx->hcs = nd698_crc16(ctx->hcs, byte);
+    }
+    if (((phase >= ND698_RX_LEN_LO) && (phase <= ND698_RX_ADDR)) ||
+        (phase == ND698_RX_HCS_LO) || (phase == ND698_RX_HCS_HI) ||
+        (phase == ND698_RX_PAYLOAD)){
+        ctx->fcs = nd698_crc16(ctx->fcs, byte);
+    }
+
+    switch (phase)
     {
-    case ND698_RX_HEADER://帧头68判断
+    case ND698_RX_HEADER:
         if (byte != 0x68){
-            ctx->err_n++;
-            ctx->err_type = 1;
-            return ND698_FRAME_REJECT;
+            return rx_reject(ctx, 1);
         }
+        ctx->hcs = 0xffff;
+        ctx->fcs = 0xffff;
         ctx->rx_phase = ND698_RX_LEN_LO;
         return ND698_FRAME_NEED_MORE;
     case ND698_RX_LEN_LO:
-        ctx->hcs = nd698_crc16(0xffff, byte);
-        ctx->fcs = nd698_crc16(0xffff, byte);
         ctx->min_len = byte;
         ctx->rx_phase = ND698_RX_LEN_HI;
         return ND698_FRAME_NEED_MORE;
     case ND698_RX_LEN_HI:
-        ctx->hcs = nd698_crc16(ctx->hcs, byte);
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
-        ctx->min_len |= (byte << 8);
+        ctx->min_len |= (uint16_t)(byte << 8);
         ctx->min_len &= 0x3fff;
-        //bit14：帧数据长度单位，0 表示帧数据长度单位为字节，1 表示帧数据长度单位为千字节；
-        ctx->len_unit = (byte & 0x40) >> 6;
         if (ctx->min_len < 11){
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_n++;
-            ctx->err_type = 2;
-            return ND698_FRAME_REJECT;
+            return rx_reject(ctx, 2);
         }
         ctx->rx_phase = ND698_RX_CTRL;
         return ND698_FRAME_NEED_MORE;
     case ND698_RX_CTRL:
-        ctx->hcs = nd698_crc16(ctx->hcs, byte);
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
-        if ( (FC_CODE(byte) != 1) && (FC_CODE(byte) != 3)){
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_type = 3;
-            return ND698_FRAME_REJECT;
+        if ((FC_CODE(byte) != 1) && (FC_CODE(byte) != 3)){
+            return rx_reject(ctx, 3);
         }
-        ctx->ctrl = byte;//控制域
+        ctx->ctrl = byte;
         ctx->rx_phase = ND698_RX_SA;
         return ND698_FRAME_NEED_MORE;
     case ND698_RX_SA:
-        ctx->hcs = nd698_crc16(ctx->hcs, byte);
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
-        ctx->SA = byte;//SA
+        ctx->SA = byte;
         ctx->sa_type_raw = (uint8_t)get_addr_type(ctx->SA);
         ctx->index = 0;
-        ctx->rx_phase = ND698_RX_ADDR;
-        if(SA_LOGIC_TYPE(ctx->SA)){
-            ctx->rx_phase = ND698_RX_LA;
-        }
+        ctx->rx_phase = SA_LOGIC_TYPE(ctx->SA) ? ND698_RX_LA : ND698_RX_ADDR;
         return ND698_FRAME_NEED_MORE;
-
-    case ND698_RX_LA: //扩展逻辑地址处理
-        ctx->hcs = nd698_crc16(ctx->hcs, byte);
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
+    case ND698_RX_LA:
         ctx->LA = byte;
         ctx->index = 0;
         ctx->rx_phase = ND698_RX_ADDR;
         return ND698_FRAME_NEED_MORE;
-
     case ND698_RX_ADDR:
-        ctx->hcs = nd698_crc16(ctx->hcs, byte);
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
         if (ctx->index == SA_LEN(ctx->SA) + 1){
             ctx->CA = byte;
             ctx->rx_phase = ND698_RX_HCS_LO;
@@ -102,38 +99,23 @@ enum nd698_frame_result nd698_frame_step(struct context_698_t *ctx,
         return ND698_FRAME_NEED_MORE;
     case ND698_RX_HCS_LO:
         ctx->hcs = nd698_crc16_finish(ctx->hcs);
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
         if (byte != (ctx->hcs & 0xff)){
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_n++;
-            ctx->err_type = 4;
-            return ND698_FRAME_REJECT;
+            return rx_reject(ctx, 4);
         }
         ctx->rx_phase = ND698_RX_HCS_HI;
         return ND698_FRAME_NEED_MORE;
     case ND698_RX_HCS_HI:
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
         if (byte != ((ctx->hcs >> 8) & 0xff)){
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_n++;
-            ctx->err_type = 5;
-            return ND698_FRAME_REJECT;
+            return rx_reject(ctx, 5);
         }
         ctx->index = 0;
         ctx->rx_phase = ND698_RX_PAYLOAD;
         return ND698_FRAME_HEADER_OK;
-    case ND698_RX_PAYLOAD://用户链路数据
-        ctx->fcs = nd698_crc16(ctx->fcs, byte);
-        if (ctx->min_len > 2048)// 长度大于2048 暂时删除一个字节  为了台体能跑下去。  注意： 还需要超时删除报文！
-        {
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_n++;
-            ctx->err_type = 6;
-            return ND698_FRAME_REJECT;
+    case ND698_RX_PAYLOAD:
+        if (ctx->min_len > 2048){
+            return rx_reject(ctx, 6);
         }
-
-        if (ctx->index == ctx->min_len - 11 - SA_LEN(ctx->SA))//超过最大长度未测试？？
-        {
+        if (ctx->index == ctx->min_len - 11 - SA_LEN(ctx->SA)){
             ctx->rx_phase = ND698_RX_FCS_LO;
             return ND698_FRAME_NEED_MORE;
         }
@@ -142,20 +124,13 @@ enum nd698_frame_result nd698_frame_step(struct context_698_t *ctx,
     case ND698_RX_FCS_LO:
         ctx->fcs = nd698_crc16_finish(ctx->fcs);
         if (byte != (ctx->fcs & 0xff)){
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_n++;
-            ctx->err_type = 7;
-            return ND698_FRAME_REJECT;
+            return rx_reject(ctx, 7);
         }
         ctx->rx_phase = ND698_RX_FCS_HI;
         return ND698_FRAME_NEED_MORE;
-
     case ND698_RX_FCS_HI:
         if (byte != ((ctx->fcs >> 8) & 0xff)){
-            ctx->rx_phase = ND698_RX_HEADER;
-            ctx->err_n++;
-            ctx->err_type = 8;
-            return ND698_FRAME_REJECT;
+            return rx_reject(ctx, 8);
         }
         ctx->rx_phase = ND698_RX_TAIL;
         return ND698_FRAME_NEED_MORE;
@@ -187,7 +162,6 @@ int nd698_frame_match_byte(void *pctx, uint8_t *b)
 static int update_hcs_fcs(void* pctx, uint8_t* byte)
 {
     struct context_698_t* ctx = pctx;
-    ctx->tx_len++;
     ctx->hcs = nd698_crc16(ctx->hcs, *byte);
     ctx->fcs = nd698_crc16(ctx->fcs, *byte);
     return 0;
@@ -196,7 +170,6 @@ static int update_hcs_fcs(void* pctx, uint8_t* byte)
 static int update_fcs(void* pctx, uint8_t* byte)
 {
     struct context_698_t* ctx = pctx;
-    ctx->tx_len++;
     ctx->fcs = nd698_crc16(ctx->fcs, *byte);
     return 0;
 }
@@ -205,11 +178,11 @@ static int pack_apdu_byte(void* pctx, uint8_t* byte)
 {
     void * pipeline = pctx;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_out_queue(pipeline);
     if (ctx == NULL || fifo == NULL) {
         return 0;
     }
-    if (is_scrambler_set(ctx->ctrl)){
+    if (is_scrambler_set(ctx->ctrl)) {
         *byte += 0x33;
     }
     append_byte(fifo, *byte, update_fcs, ctx);
@@ -219,23 +192,18 @@ static int pack_apdu_byte(void* pctx, uint8_t* byte)
 int fr_pack_698_head(void *, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
-    if (ctx == NULL) {
-        return 0;
-    }
-    if (fifo == NULL) {
+    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_out_queue(pipeline);
+    if (ctx == NULL || fifo == NULL) {
         return 0;
     }
     uint16_t len = mesg->len + SA_LEN(ctx->SA) + 10;
     ctx->hcs = 0xffff;
     ctx->fcs = 0xffff;
-    ctx->tx_len = 0;
 
     for(int i = 0; i < 4; i ++){
         fifoBuf_putByte(fifo, 0xfe);
     }
     fifoBuf_putByte(fifo, 0x68);
-    ctx->tx_len++;
 
     append_byte(fifo, (len & 0xff), update_hcs_fcs, ctx);
     append_byte(fifo, ((len >> 8) & 0xff), update_hcs_fcs, ctx);
@@ -264,20 +232,14 @@ int fr_pack_698_apdu(void *, void * pipeline, nd_dl698_msg_t* mesg)
 int fr_pack_698_tail(void *, void * pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_out_queue(pipeline);
-    if (ctx == NULL) {
-        return 0;
-    }
-    if (fifo == NULL) {
+    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_out_queue(pipeline);
+    if (ctx == NULL || fifo == NULL) {
         return 0;
     }
     ctx->fcs = nd698_crc16_finish(ctx->fcs);
     fifoBuf_putByte(fifo, ctx->fcs & 0xff);
-    ctx->tx_len++;
     fifoBuf_putByte(fifo, ((ctx->fcs >> 8) & 0xff));
-    ctx->tx_len++;
     fifoBuf_putByte(fifo, 0x16);
-    ctx->tx_len++;
     return 1;
 }
 
@@ -302,15 +264,12 @@ int fr_rx_698_end(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     return 0;
 }
 
-
 int fr_timetag_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint32_t interval_sec = 0;
-    uint32_t time_sec = 0;
-    uint32_t time_tag_sec = 0;
-    int offset = 0;
+    uint32_t interval_sec, time_sec, time_tag_sec;
+    int offset;
 
     ctx->timeTag_valid = 0;
     if ((ctx->service == LINK_Request) || (ctx->service == SECURITY_Request)){
@@ -347,15 +306,12 @@ int fr_timetag_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     ctx->timeTag_valid = ctx->timeTag[0];
     if (1 == ctx->timeTag_valid) {
         ctx->timeTag_valid = 2;
-        if (false == dl_data_time_check(&ctx->timeTag[1], TIME_WILDCARD)){
-
-        }else{
+        if (true == dl_data_time_check(&ctx->timeTag[1], TIME_WILDCARD)){
             interval_sec = dl_timeTag_interval(&ctx->timeTag[8], 0);
             time_tag_sec = dl_datetime_to_second(&ctx->timeTag[1], 0);
             time_sec     = rtc_mktime(ctx->time);
 
-            //if((time_tag_sec >= time_sec) &&
-               if(((time_tag_sec + interval_sec) > time_sec)){
+            if(((time_tag_sec + interval_sec) > time_sec)){
                 ctx->timeTag_valid = 1;
             }
         }
@@ -395,7 +351,7 @@ int fr_addr_handle(void * instance, void * pipeline, nd_dl698_msg_t*)
     }
     uint8_t tsa[16] = {0};
     nd_mb_get_tsa(instance, tsa, SA_LEN(ctx->SA) + 1);
-#if 1
+
     if(0 == get_addr_type(ctx->SA)){
         if (0 != mem_compare(ctx->addr, tsa, SA_LEN(ctx->SA) + 1)){
             return 0;
@@ -422,16 +378,31 @@ int fr_addr_handle(void * instance, void * pipeline, nd_dl698_msg_t*)
     }else{
         return 0;
     }
-#endif
 
     return 1;
+}
+
+static uint8_t fr_in_channel(uint32_t id)
+{
+    switch (id)
+    {
+        case FR_698_PID_IR_RX:
+            return FR_698_CHL_IR;
+        case FR_698_PID_RX:
+            return FR_698_CHL_RS485_1;
+        case FR_698_PID_PLC_RX:
+            return FR_698_CHL_PLC;
+        case FR_698_PID_4852_RX:
+            return FR_698_CHL_RS485_2;
+        default:
+            return FR_698_CHL_IR;
+    }
 }
 
 int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
-    //struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)nd_pipeline_in_queue(pipeline);
 
     if(!nd_mb_get_valid(instance))
     {
@@ -440,10 +411,6 @@ int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
     if (DIR(ctx->ctrl)) {   //合法性和一致性判断
         fifoBuf_removeData(fifo, ctx->min_len + 2);
-        return 0;
-    }
-    //控制域判断
-    if ((1 == DIR(ctx->ctrl)) && (1 == PRM(ctx->ctrl))) {
         return 0;
     }
 
@@ -455,24 +422,7 @@ int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         return 0;
     }
 
-
-    switch(nd_pipeline_id(pipeline))
-    {
-        case FR_698_PID_IR_RX:
-            ctx->channel = FR_698_CHL_IR;
-            break;
-        case FR_698_PID_RX:
-            ctx->channel = FR_698_CHL_RS485_1;
-            break;
-        case FR_698_PID_PLC_RX:
-            ctx->channel = FR_698_CHL_PLC;
-            break;
-        case FR_698_PID_4852_RX:
-            ctx->channel = FR_698_CHL_RS485_2;
-            break;
-        default:
-            ctx->channel = FR_698_CHL_IR;
-    }
+    ctx->channel = fr_in_channel(nd_pipeline_id(pipeline));
 
     if((ctx->channel == FR_698_CHL_IR) || (ctx->channel == FR_698_CHL_RS485_1))
     {
@@ -487,11 +437,9 @@ int fr_pack_698_check(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     return 1;
 }
 
-
 int fr_apdu_effective_check(void *, void * pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-
 
     if((3 == get_addr_type(ctx->SA)) &&  (ctx->service != ACTION_Request)){
         return 0;
@@ -504,10 +452,6 @@ int fr_apdu_effective_check(void *, void * pipeline, nd_dl698_msg_t*)
         ctx->SA &= 0x3F;
     }
 
-    if(ctx->apdu_len_valid != ctx->apdu_rx_len){
-        //ctx->service = ERROR_S_Response;
-        //ctx->err_n = 1;
-    }
     return 1;
 }
 
@@ -537,4 +481,3 @@ int fr_timeTag_optional(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
     return 1;
 }
-
