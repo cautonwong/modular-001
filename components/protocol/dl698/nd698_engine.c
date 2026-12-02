@@ -69,15 +69,6 @@ static void reset_frame(nd698_engine_t *engine)
     engine->payload_len = 0;
 }
 
-static void report_event_out(const nd698_engine_bind_t *bind)
-{
-    if ((bind->report_port != NULL) && (bind->report_port->state != NULL)) {
-        (void)bind->report_port->state(bind->report_ctx,
-                                       ND_DL698_REPORT_STATE_EVENT_OUT, 0,
-                                       NULL);
-    }
-}
-
 static void append_tail(nd698_engine_t *engine, uint16_t *len, uint8_t service,
                         const nd698_request_t *request)
 {

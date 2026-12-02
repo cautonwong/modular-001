@@ -79,3 +79,6 @@ __pycache__/
 # Per-worktree CI lock and agent worktrees
 /.ci.lock
 /.claude/worktrees/
+
+# Build directories
+/build/

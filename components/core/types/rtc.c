@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include "components/core/types/utils.h"
@@ -113,35 +114,6 @@ static int _yday(int day, int month, int year)
     /* subtract 1 as counting starts at zero, e.g.
        2019-01-01 will be be day 0 in year 2019 */
     return d[month] + day - 1;
-}
-static int _yday_1(int day, int month, int year)
-{
-    /* Cumulative number of days since start of the year. In order to squeeze this into
-       8 bits, we wrap around at 255 and handle this later. */
-    static const uint8_t d[] = { 0,  31,  59, 90, 120, 151,
-                               181, 212, 243, 17,  48,  78};
-
-    /* If year is a leap year, February (1) has an extra day. */
-    if (month > 1) {
-        day += _is_leap_year(year);
-    }
-
-    /* For months October (9), November (10), and December (11) number in d was wrapped
-       around to fit into 8 bits. We undo this now. */
-    if (month > 8) {
-        day |= 0x100;
-    }
-
-    /* subtract 1 as counting starts at zero, e.g.
-       2019-01-01 will be be day 0 in year 2019 */
-    if(d[month] + day > 1)
-    {
-        return d[month] + day - 1;
-    }
-    else
-    {
-        return 0;
-    }
 }
 void rtc_tm_normalize(struct tm *t)
 {
@@ -293,6 +265,7 @@ int tm_diff(struct tm* a, struct tm* b)
 int time_to_array_0(struct tm *time, uint8_t* buf, size_t len)
 {
     n_assert(len >= 6);
+    (void)len;
     buf[0] = time->tm_year-100;
     buf[1] = time->tm_mon+1;
     buf[2] = time->tm_mday;
@@ -305,6 +278,7 @@ int time_to_array_0(struct tm *time, uint8_t* buf, size_t len)
 int array_0_to_time(struct tm* time, uint8_t* buf, size_t len)
 {
     n_assert(len >= 6);
+    (void)len;
     time->tm_year = buf[0] + 100;
     time->tm_mon = buf[1] - 1;
     time->tm_mday = buf[2];
@@ -316,6 +290,7 @@ int array_0_to_time(struct tm* time, uint8_t* buf, size_t len)
 int time_to_array_1(struct tm* time, uint8_t* buf, size_t len)
 {
     n_assert(len >= 6);
+    (void)len;
     buf[5] = time->tm_year - 100;
     buf[4] = time->tm_mon + 1;
     buf[3] = time->tm_mday;
@@ -328,6 +303,7 @@ int time_to_array_1(struct tm* time, uint8_t* buf, size_t len)
 int time_to_array_2(struct tm* time, uint8_t* buf, size_t len)
 {
     n_assert(len >= 7);
+    (void)len;
     buf[0] = time->tm_year - 100;
     buf[1] = time->tm_mon + 1;
     buf[2] = time->tm_mday;
@@ -341,6 +317,7 @@ int time_to_array_2(struct tm* time, uint8_t* buf, size_t len)
 int time_to_array_3(struct tm* time, uint8_t* buf, size_t len)
 {
     n_assert(len >= 7);
+    (void)len;
     buf[6] = time->tm_year - 100;
     buf[5] = time->tm_mon + 1;
     buf[4] = time->tm_mday;

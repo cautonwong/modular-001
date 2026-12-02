@@ -1,6 +1,7 @@
 #include "unity.h"
 
 #include <string.h>
+#include <time.h>
 
 #include "components/protocol/dl698/nd698_engine.h"
 #include "components/protocol/dl698/nd698_frame.h"
