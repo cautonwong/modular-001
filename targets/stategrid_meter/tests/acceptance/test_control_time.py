@@ -12,9 +12,9 @@ import protocol
 BLANK_ADDRESS = b"\xff" * 6
 BROADCAST_ADDRESS = b"\x99" * 6
 
-# A blank EEPROM leaves Pass02Err_Cnt at 0xFF, which Cmp_Password() treats as a
+# A blank EEPROM leaves Pass02Err_Cnt at 0xFF, which nd645_cmp_password() treats as a
 # permanent lockout. Seed it to 0 so the plaintext password is compared
-# (fr_645.c:557, test_dl645.py:15-22).
+# (nd645_cmp_password in mapper_645/dl645_policy.c, test_dl645.py:15-22).
 PASS02_ERR_CNT_OFFSET = 18138
 
 STATUS_OAD = 0x80000500

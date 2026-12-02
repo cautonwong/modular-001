@@ -12,8 +12,8 @@ BROADCAST_ADDRESS = b"\x99" * 6
 
 DATA_OFFSET = protocol.DATA_OFFSET
 
-# A blank EEPROM leaves Pass02Err_Cnt at 0xFF, which Cmp_Password() treats as a
-# permanent lockout (fr_645.c:557 requires the counter below 3 and does not
+# A blank EEPROM leaves Pass02Err_Cnt at 0xFF, which nd645_cmp_password() treats as a
+# permanent lockout (nd645_cmp_password requires the counter below 3 and does not
 # increment it once it is not). Seed the register to 0 so the comparison runs.
 # Layout: static EEPROM starts at 17408 and is followed by two 133-byte static
 # blocks; Pass02Err_Cnt sits 464 bytes into the persistent section
@@ -120,7 +120,7 @@ def read_object_family(ctx):
     "ACC-645-006",
     "a frame with a bad checksum produces no response and the parser "
     "resynchronises to a following valid read in the same UART event "
-    "(fr_645_matcher.c, ringbuffer_filter in components/core/fifo/fifo.c:216-267)",
+    "(nd645_engine.c resync; ringbuffer_filter in components/core/fifo/fifo.c:216-267)",
     ("645", "robustness"),
 )
 def malformed_frame_is_ignored(ctx):
@@ -142,7 +142,7 @@ def malformed_frame_is_ignored(ctx):
 @case(
     "ACC-645-004",
     "wildcard AA*6 and broadcast 99*6 addressing follows the gatekeeper in "
-    "fr_645.c:733-796: AA reads the meter but 99 is silent, AA may read the "
+    "nd645_request.c route: AA reads the meter but 99 is silent, AA may read the "
     "address (C=13) and an exact address may not",
     ("645", "addressing"),
 )
@@ -249,8 +249,8 @@ def write_address_survives_restart(ctx):
 @case(
     "ACC-645-005",
     "event clear (C=1B) rejects a wrong plaintext password with error byte 04 "
-    "and accepts the correct one with C=9B and no error byte; Cmp_Password in "
-    "fr_645.c:548-585, dl645_event_clear in ctl_other.c:362-450",
+    "and accepts the correct one with C=9B and no error byte; nd645_cmp_password in "
+    "mapper_645/dl645_policy.c, dl645_event_clear in ctl_other.c:362-450",
     ("645", "security"),
 )
 def password_checked(ctx):

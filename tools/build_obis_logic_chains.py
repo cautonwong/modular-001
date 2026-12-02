@@ -443,7 +443,7 @@ prof('ASSOCIATION', [r'^0-0:40\.0\.0\.255$'],
      'nd_cosem_port.get -> nd_ic_association_get -> association state',
      'SET secret/user list -> EEPROM',
      'ACTION {member} -> nd_association_{member} -> nd_dlms_assoc + nd_crypto_port',
-     'application/adapters/dlms staging only; no runtime DLMS association',
+     'components/protocol/dlms staging only; no runtime DLMS association',
      'new DLMS component and target association class; reuse nd_crypto_port',
      'EEPROM',
      'No runtime DLMS association/SAP')
