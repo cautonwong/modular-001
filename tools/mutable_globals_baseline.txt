@@ -1,7 +1,7 @@
 # path name line
 components/core/bus/nd_bus.c subscriptions 11
 components/core/bus/nd_bus.c subscription_count 12
-components/core/types/utils.c seed 344
+components/core/types/utils.c seed 333
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12

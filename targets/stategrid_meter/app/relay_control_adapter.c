@@ -5,7 +5,7 @@
 #include "targets/stategrid_meter/app/dl698_report_adapter.h"
 
 #include "targets/stategrid_meter/app/adapters/fr_645_report.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/board/board_io.h"
 

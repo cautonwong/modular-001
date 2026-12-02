@@ -1,5 +1,6 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
+#include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/app_config.h"
 #include "targets/stategrid_meter/app/display_applications.h"

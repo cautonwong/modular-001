@@ -22,7 +22,8 @@
 #define ND_REPORT_3011_OAD 0x30110200u
 #define ND_REPORT_2015_OAD 0x20150200u
 
-/* fr_698.h RPT_2015_* masks, kept numeric so this file stays protocol-free. */
+/* RPT_2015_* masks from nd698_types.h, kept numeric so this file stays
+ * protocol-free. */
 #define ND_REPORT_2015_ESAM_ERR (1u << 30)
 #define ND_REPORT_2015_RTC_BATTERY_LOW (1u << 28)
 #define ND_REPORT_2015_MEMORIZER_ERR (1u << 26)

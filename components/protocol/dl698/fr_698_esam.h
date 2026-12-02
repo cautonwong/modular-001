@@ -2,9 +2,8 @@
 #define __FR_698_ESAM_H__
 
 #include <stdint.h>
-/* fr_698.h leaves #pragma pack(1) active. Pin the ESAM wire structs so a
- * translation unit that includes fr_698.h first and one that does not still
- * agree; on ARM32 the packed and default layouts are identical. */
+/* Pin the ESAM wire structs explicitly so every consumer agrees on the
+ * layout; on ARM32 the packed and default layouts are identical. */
 #pragma pack(push, 1)
 
 struct esam_698_input_t

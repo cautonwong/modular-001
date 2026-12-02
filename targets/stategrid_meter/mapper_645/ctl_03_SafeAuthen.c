@@ -2,11 +2,11 @@
 #include <stdbool.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_types.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/mapper_645/dl645_policy.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "ctl_03_SafeAuthen.h"
 #include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

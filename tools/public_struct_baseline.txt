@@ -1,7 +1,20 @@
-# path name
-application/metering/application.h meter_status_t
-application/metering/application.h meter_tick_t
-application/metering/demand_registry.h nd_demand_entry_config_t
+# path name (--allow-raise: S4: the public-struct ratchet now covers components/services; the metering and push public types are pre-existing, moved or newly in scope, not new API)
+components/services/ip/include/nd_ip_port.h nd_ip_endpoint_t
+components/services/ip/include/nd_ip_port.h nd_ip_port_t
+components/services/maintenance/nd_maintenance.h nd_maintenance_t
+components/services/mbus/mbus_client.h nd_mbus_client_t
+components/services/mbus/mbus_client.h nd_mbus_identity_t
+components/services/mbus/mbus_client.h nd_mbus_port_t
+components/services/mbus/mbus_client.h nd_mbus_readout_t
+components/services/mbus/mbus_client.h nd_mbus_state_t
+components/services/mbus/mbus_client.h nd_mbus_value_t
+components/services/metering/application.h meter_status_t
+components/services/metering/application.h meter_tick_t
+components/services/metering/demand_registry.h nd_demand_entry_config_t
+components/services/push/push.h nd_push_destination_t
+components/services/push/push.h nd_push_port_t
+components/services/push/push.h nd_push_setup_t
+components/services/push/push.h nd_push_state_t
 domain/common/allocator.h nd_allocator_t
 domain/common/calendar.h nd_datetime_t
 domain/common/clock.h nd_clock_config_t

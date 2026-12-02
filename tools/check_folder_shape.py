@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ratchet two folder-shape smells in tracked C sources.
 
-Scope: application/adapters/, components/, domain/, infra/, and
+Scope: components/, domain/, infra/, and
 targets/*/app/. vendor trees (third_party, infra/boot) and build directories
 are skipped.
 

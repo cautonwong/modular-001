@@ -19,7 +19,7 @@ infra/third_party = 原样引入的上游代码
 product = domain profile + protocol adapters + platform(soc + board + rtos)
 ```
 
-平台差异只允许出现在 `infra/soc`、`infra/drivers`、`infra/rtos` 和 `targets/<product>`。domain、application、components 不出现具体 SoC、board、RTOS 的头文件或条件编译。
+平台差异只允许出现在 `infra/soc`、`infra/drivers`、`infra/rtos` 和 `targets/<product>`。domain 和 components 不出现具体 SoC、board、RTOS 的头文件或条件编译。
 
 共享基础层是 `components/core`（`core.types`、`core.buf`、`core.bus`、`core.fifo`），
 不依赖任何组件，规则和新增步骤见 `docs/guides/foundation.md`。
@@ -83,7 +83,7 @@ products/
 
 - **一块 board 对应一个产品**。board 放 `targets/<product>/board`。多个产品需要同一块板时复制一份到各自的 target，不建 `infra/boards`。
 - **driver 不放在 board 里**。RN8209、EEPROM、LCD 这类器件驱动放 `infra/drivers`，board 只提供引脚和设备实例。
-- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party`。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/<rtos>` 只放具体实现/胶水，不定义共享 `nd_os_port_t`，也不要求 domain/application 走统一 OS 抽象。
+- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party`。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/<rtos>` 只放具体实现/胶水，不定义共享 `nd_os_port_t`，也不要求 domain/components 走统一 OS 抽象。
 
 ## 3.1 RTOS 选择规则（2026-11-13 修订）
 
@@ -91,28 +91,30 @@ RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在
 
 - 外部内核原样放 `infra/third_party/freertos/`（或对应 RTOS 目录），保留 LICENSE 和版本。
 - `FreeRTOSConfig.h`、`freertos.c`、任务/队列/工作队列和端口接线放 `targets/<product>_freertos/app/`。
-- `infra/rtos/freertos/` 只允许放具体实现或可复用的 glue；它不是共享抽象层，不暴露 `nd_os_port_t`，也不强制 domain/application 使用统一 OS API。
+- `infra/rtos/freertos/` 只允许放具体实现或可复用的 glue；它不是共享抽象层，不暴露 `nd_os_port_t`，也不强制 domain/components 使用统一 OS API。
 - 需要换 RTOS 时，复制 product target 和构建配置，改具体依赖；共享 layer 仍不得出现 `FreeRTOS.h`、`xTaskCreate`、RTOS 句柄。
-- target 可以直接 include 具体 RTOS 头并调用其 API；`tools/check_platform_boundary.py` 只禁止 domain、application、components 这样做。
+- target 可以直接 include 具体 RTOS 头并调用其 API；`tools/check_platform_boundary.py` 只禁止 domain 和 components 这样做。
 
 ## 4. 可见性矩阵
 
 行是消费者，列是提供者。`Y` 表示允许 include，`-` 表示禁止。
 
-| 消费者 \ 提供者 | domain | application | components | infra/soc | infra/drivers | infra/rtos | infra/third_party | targets |
-|---|---|---|---|---|---|---|---|---|
-| domain | Y | - | - | - | - | - | - | - |
-| application | Y | Y | Y | - | - | - | - | - |
-| components | Y | Y | Y | - | - | - | - | - |
-| infra/soc | - | - | - | Y | - | - | Y | - |
-| infra/drivers | - | - | - | Y | Y | - | Y | - |
-| infra/rtos | - | - | - | Y | - | Y | Y | - |
-| infra/security | - | - | - | Y | - | Y | Y | - |
-| targets/<product> | Y | Y | Y | Y | Y | Y | Y | Y |
+| 消费者 \ 提供者 | domain | components | infra/soc | infra/drivers | infra/rtos | infra/third_party | targets |
+|---|---|---|---|---|---|---|---|
+| domain | Y | - | - | - | - | - | - |
+| components | Y | Y | - | - | - | - | - |
+| infra/soc | - | - | Y | - | - | Y | - |
+| infra/drivers | - | - | Y | Y | - | Y | - |
+| infra/rtos | - | - | Y | - | Y | Y | - |
+| infra/security | - | - | Y | - | Y | Y | - |
+| targets/<product> | Y | Y | Y | Y | Y | Y | Y |
+
+`application/`、`application/ports`、`application/adapters` 是禁用路径，矩阵里没有该层；
+`check:layers` 与 `check:components` 对目录和 include 都直接失败。
 
 补充规则。
 
-- `infra/third_party` 只能被 `infra` 适配层和 `targets` include。domain、application、components 一律禁止。
+- `infra/third_party` 只能被 `infra` 适配层和 `targets` include。domain 和 components 一律禁止。
 - `targets` 是唯一同时看见全部层的目录。其他 target 不允许互相 include。
 - `products/<product>/product.yaml` 只做选择，不写代码，不 include 任何头。
 - `infra/drivers` 只依赖总线回调和自己的头，不 include board 引脚或产品配置。
@@ -127,7 +129,7 @@ RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在
 name: meter_electricity_single_phase_idis
 components:
   - domain.metering
-  - application.metering
+  - services.mbus
   - protocol.dlms
   - soc.v85xxp_v8530
   - driver.rn8209
@@ -180,7 +182,7 @@ components:
 
 ## 8. 边界
 
-- 平台层不实现业务规则。计量、费率、事件、冻结的语义只在 domain 和 application。
+- 平台层不实现业务规则。计量、费率、事件、冻结的语义只在 domain 和 components/services。
 - board 文件只描述引脚、器件实例和初始化顺序。校准参数、费率表、对象模型不属于 board。
 - 第三方库暴露的原生类型不穿透到 domain。适配层把它翻译成消费者端口的值对象。
 - 产品线不修改 `infra/soc` 的厂商文件。需要改行为时在 `targets/<product>` 做覆盖。

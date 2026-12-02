@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "application/metering/application.h"
+#include "components/services/metering/application.h"
 #include "domain/common/allocator.h"
 #include "domain/common/parameter_store.h"
 #include "domain/common/store.h"

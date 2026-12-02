@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ratchet public struct definitions in domain and application headers.
+"""Ratchet public struct definitions in domain and services headers.
 
 `typedef struct { ... } name_t;` in a public header exposes the field layout
 to every consumer, so callers can offsetof or mutate it and the type can never
@@ -32,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "public_struct_baseline.txt"
-BASES = ("domain", "application")
+BASES = ("domain", "components/services")
 TYPEDEF_AGGREGATE = re.compile(r"\btypedef\s+(?:struct|union)\b")
 TAGGED_AGGREGATE = re.compile(r"\b(struct|union)\s+([A-Za-z_]\w*)\s*\{")
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
@@ -176,9 +176,9 @@ def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         (root / "domain").mkdir()
-        (root / "application" / "ports").mkdir(parents=True)
+        (root / "components" / "services" / "ports").mkdir(parents=True)
         header = root / "domain" / "thing.h"
-        (root / "application" / "ports" / "store.h").write_text(
+        (root / "components" / "services" / "ports" / "store.h").write_text(
             "typedef struct nd_store { void *ctx; } nd_store_t;\n",
             encoding="utf-8")
         header.write_text(
@@ -199,7 +199,7 @@ def tree_check() -> bool:
         expected = {
             "domain/thing.h": {"nd_thing_t", "nd_union_t",
                                "struct:nd_tagged", "union:nd_shared"},
-            "application/ports/store.h": {"nd_store_t"},
+            "components/services/ports/store.h": {"nd_store_t"},
         }
         if first != expected:
             print(f"public structs self-check failed: scan found {first}, "

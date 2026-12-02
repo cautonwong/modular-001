@@ -1,4 +1,4 @@
-#include "application/metering/application.h"
+#include "components/services/metering/application.h"
 
 struct meter_application {
     metering_state_t *metering;

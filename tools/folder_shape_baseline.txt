@@ -1,14 +1,13 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: S3: the 645 engine files share the nd645_ name and the moved 645 report adapter keeps the fr_645_report name
+# --allow-raise: S4: application/metering moved to components/services/metering and time_format to components/services/time_format
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/ports/meter_* 2
 components/core/ports/record_* 2
 components/core/ports/resource_* 2
 components/protocol/dl645/nd645_* 11
-components/protocol/dl698/fr_* 2
 components/protocol/dl698/nd698_* 27
 components/protocol/dl698/nd_* 6
 components/protocol/dl698/parameter_* 2
@@ -16,8 +15,9 @@ components/protocol/dlms/include/nd_* 6
 components/protocol/dlms/src/nd_* 5
 components/services/maintenance/nd_* 2
 components/services/mbus/mbus_* 2
+components/services/metering/demand_* 2
+components/services/time_format/time_* 2
 domain/common/profile_* 2
-domain/common/time_* 2
 domain/events/cover_* 2
 domain/events/event_* 4
 domain/events/mac_* 2

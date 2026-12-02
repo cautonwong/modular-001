@@ -1,7 +1,7 @@
 #include "components/core/types/utils.h"
 #include <stddef.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "domain/common/time_format.h"
+#include "components/services/time_format/time_format.h"
 #include "domain/tariff/tariff.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"

@@ -1,4 +1,4 @@
-#include "application/metering/demand_registry.h"
+#include "components/services/metering/demand_registry.h"
 
 #include <stddef.h>
 

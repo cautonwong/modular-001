@@ -28,7 +28,7 @@ are host-test-only through that rule; a removed test-list entry fails.
 
 A non-firmware product is recorded with a non_firmware reason, and every .c
 of its selected components must resolve into the product manifest source
-list. The non-firmware gas and water products select application.metering
+list. The non-firmware gas and water products select services.metering
 but build no image.
 
 A missing build, a link object with no compile rule, a newly unlinked source,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ratchet the ad-hoc extern declarations in owned sources.
 
-The scan covers targets/, application/, components/ and infra/.
+The scan covers targets/, components/ and infra/.
 Vendor trees (infra/third_party, infra/boards, infra/soc/**/vendor and
 infra/security/crypto) stay out.
 
@@ -25,7 +25,7 @@ VENDOR = (("infra", "third_party"), ("infra", "boards"),
 
 def counts() -> dict[str, int]:
     found: dict[str, int] = {}
-    for base in (ROOT / "targets", ROOT / "application",
+    for base in (ROOT / "targets",
                  ROOT / "components", ROOT / "infra"):
         for path in sorted(base.rglob("*.c")):
             rel = path.relative_to(ROOT)

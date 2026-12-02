@@ -5,7 +5,7 @@
 #include "target.h"
 #include "lib_clk.h"
 #include "lib_conf.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "components/core/types/utils.h"
 #include "cpu_surport.h"

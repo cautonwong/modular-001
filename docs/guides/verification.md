@@ -20,7 +20,7 @@ verifier 至少独立推导一个期望值，并把推导写在 VERDICT 里。ba
 
 ## 1. 编译期约束
 
-- `tools/check-arm.sh` 对 `domain/`、`application/` 用
+- `tools/check-arm.sh` 对 `domain/`、`components/` 用
   `-Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef
   -Wstrict-prototypes` 按 Cortex-M0 交叉编译。
 - `host:strict` 对共享主机代码再加 `-Wshadow -Wundef -Wstrict-prototypes
@@ -61,7 +61,7 @@ cmake -S tests -B build/ci-analyzer -G Ninja -DBLADE_BUILD_SIM=OFF \
   "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror -fanalyzer"
 cmake --build build/ci-analyzer --target \
   blade_domain blade_components blade_idis_skeleton blade_infra \
-  blade_target_stategrid blade_application blade_target_host
+  blade_target_stategrid blade_services blade_target_host
 ```
 
 测试夹具不参与这一层：fake 端口的空指针/未初始化告警是噪声。生产库当前零告警，

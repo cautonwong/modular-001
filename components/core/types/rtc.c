@@ -248,20 +248,6 @@ bool rtc_tm_valid(const struct tm *t)
     return rtc_tm_compare(t, &norm) == 0;
 }
 
-int tm_diff(struct tm* a, struct tm* b)
-{
-    uint32_t ta = rtc_mktime(a);
-    uint32_t tb = rtc_mktime(b);
-    if (ta >= tb)
-    {
-        return ta - tb;
-    }
-    else
-    {
-        return tb - ta;
-    }
-}
-
 int time_to_array_0(struct tm *time, uint8_t* buf, size_t len)
 {
     n_assert(len >= 6);
@@ -285,45 +271,5 @@ int array_0_to_time(struct tm* time, uint8_t* buf, size_t len)
     time->tm_hour = buf[3] ;
     time->tm_min = buf[4];
     time->tm_sec = buf[5];
-    return 0;
-}
-int time_to_array_1(struct tm* time, uint8_t* buf, size_t len)
-{
-    n_assert(len >= 6);
-    (void)len;
-    buf[5] = time->tm_year - 100;
-    buf[4] = time->tm_mon + 1;
-    buf[3] = time->tm_mday;
-    buf[2] = time->tm_hour;
-    buf[1] = time->tm_min;
-    buf[0] = time->tm_sec;
-    return 0;
-}
-
-int time_to_array_2(struct tm* time, uint8_t* buf, size_t len)
-{
-    n_assert(len >= 7);
-    (void)len;
-    buf[0] = time->tm_year - 100;
-    buf[1] = time->tm_mon + 1;
-    buf[2] = time->tm_mday;
-    buf[3] = time->tm_wday;
-    buf[4] = time->tm_hour;
-    buf[5] = time->tm_min;
-    buf[6] = time->tm_sec;
-    return 0;
-}
-
-int time_to_array_3(struct tm* time, uint8_t* buf, size_t len)
-{
-    n_assert(len >= 7);
-    (void)len;
-    buf[6] = time->tm_year - 100;
-    buf[5] = time->tm_mon + 1;
-    buf[4] = time->tm_mday;
-    buf[3] = time->tm_wday;
-    buf[2] = time->tm_hour;
-    buf[1] = time->tm_min;
-    buf[0] = time->tm_sec;
     return 0;
 }

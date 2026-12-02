@@ -1,6 +1,6 @@
 #ifndef __UPGRADE_645_97__H_
 #include "components/core/types/type_def.h"
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_types.h"
 #define  __UPGRADE_645_97__H_
 
 #include "645id_table.h"

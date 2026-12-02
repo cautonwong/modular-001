@@ -1,8 +1,7 @@
 # 基础层 `components/core`
 
 `components/core` 就是本仓库的 foundation。没有单独的 `foundation` 层，也不建。
-core 组件不依赖任何其他组件，供 domain、application、services、infra 和 targets
-共用。
+core 组件不依赖任何其他组件，供 domain、components、infra 和 targets 共用。
 
 ## 现有组件
 
@@ -27,12 +26,12 @@ core 组件不依赖任何其他组件，供 domain、application、services、i
 
 ## 边界
 
-- `check:components` 的层规则：core 不能 include domain、application、
-  protocol、services、infra、platform、targets。依赖清单必须为空。
-- `tools/check-arm.sh` 只严格编译 domain 和 application；core 的公开头仍需独立可编译，
-  不引入 host libc 之外的新依赖。
+- `check:components` 的层规则：core 不能 include domain、protocol、services、
+  infra、platform、targets；`application/` 路径被直接拒绝。依赖清单必须为空。
+- `tools/check-arm.sh` 严格编译 domain 和 components（含 core）；公开头通过临时
+  TU include 检查独立可编译，不引入 host libc 之外的新依赖。
 - 一个组件一个公开头。FIFO 只有 `components/core/fifo/fifo.h` 一个存储类型。
-  在 domain 或 application 里定义第二套 FIFO 结构会被 `check:layers` 拒绝。
+  在 domain 或 components 里定义第二套 FIFO 结构会被 `check:layers`/`check:components` 拒绝。
 - `infra/kernel` 已于 2026-11-18 删除：FIFO 进 `core.fifo`，通用工具和时间换算
   进 `core.types`，tick 定时器进 `soc.v85xxp_v8500`，target 专属头回到 target。
   `check:component-standard` 在 `infra/kernel` 目录重新出现时失败。

@@ -1,7 +1,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "resource_ids.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/display_applications.h"

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/metering/demand_registry.h"
+#include "components/services/metering/demand_registry.h"
 #include "support/fake_allocator.h"
 
 static unsigned char arena[512];

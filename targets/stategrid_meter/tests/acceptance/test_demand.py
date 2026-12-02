@@ -22,7 +22,7 @@ INTERVAL_OAD = 0x11000201
 SLIDING_OAD = 0x11000202
 DEMAND_SOURCE_PREFIXES = (
     "domain/metering/",
-    "application/metering/",
+    "components/services/metering/",
     "targets/stategrid_meter/app/metering/",
 )
 LEGACY_SYMBOLS = (

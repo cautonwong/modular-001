@@ -2,7 +2,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_types.h"
 #include "target.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "port.h"

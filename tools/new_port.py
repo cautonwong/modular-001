@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORTS = ROOT / "application" / "ports"
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 ACTION = re.compile(r"^([a-z][a-z0-9_]*)\s*\((.*)\)$")
 PARAM = re.compile(r"^(.*?)\s*([A-Za-z_][A-Za-z0-9_]*)\s*(\[\s*\d*\s*\])?$")
@@ -41,14 +40,16 @@ def format_param(kind: str, name: str) -> str:
     return f"{kind}{name}" if kind.endswith("*") else f"{kind} {name}"
 
 
-def guard(capability: str) -> str:
-    return f"ND_APPLICATION_PORTS_{capability.upper()}_H"
+def guard(directory: Path, capability: str) -> str:
+    parts = ["ND"] + list(directory.parts) + [capability.upper(), "H"]
+    return "_".join(part.upper() for part in parts)
 
 
-def render_header(capability: str, actions: list[tuple[str, list[tuple[str, str]]]]) -> str:
+def render_header(directory: Path, capability: str,
+                  actions: list[tuple[str, list[tuple[str, str]]]]) -> str:
     lines = [
-        f"#ifndef {guard(capability)}",
-        f"#define {guard(capability)}",
+        f"#ifndef {guard(directory, capability)}",
+        f"#define {guard(directory, capability)}",
         "",
         "#include <stdbool.h>",
         "#include <stdint.h>",
@@ -76,6 +77,9 @@ def main() -> int:
     parser.add_argument("--action", action="append", required=True,
                         help='signature without return type, for example '
                              '"set(bool enable)"')
+    parser.add_argument("--dir", default=None,
+                        help="repository-relative consumer directory; "
+                             "default components/services/<capability>")
     args = parser.parse_args()
 
     capability = args.capability
@@ -86,12 +90,19 @@ def main() -> int:
         return 1
     actions = [parse_action(text) for text in args.action]
 
-    header = PORTS / f"{capability}.h"
+    directory = (Path(args.dir) if args.dir
+                 else Path("components/services") / capability)
+    header = ROOT / directory / f"{capability}.h"
     if header.exists():
         print(f"{header.relative_to(ROOT)} already exists", file=sys.stderr)
         return 1
 
-    header.write_text(render_header(capability, actions), encoding="utf-8")
+    if not header.parent.is_dir():
+        print(f"{directory} does not exist; create the consumer component first",
+              file=sys.stderr)
+        return 1
+    header.write_text(render_header(directory, capability, actions),
+                      encoding="utf-8")
     print(f"created {header.relative_to(ROOT)}")
     print(f"next: take const nd_{capability}_port_t * in the consumer "
           "constructor, write the target adapter, and add a fake-port unit test")

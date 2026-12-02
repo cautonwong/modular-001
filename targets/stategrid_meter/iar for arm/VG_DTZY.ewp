@@ -2293,10 +2293,10 @@
         <group>
             <name>metering</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\metering\application.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\services\metering\application.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\application\metering\demand_registry.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\services\metering\demand_registry.c</name>
             </file>
         </group>
         <group>
@@ -2578,7 +2578,7 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\store.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\common\time_format.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\services\time_format\time_format.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>

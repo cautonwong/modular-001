@@ -10,7 +10,7 @@
 name: meter_electricity_single_phase_idis
 components:
   - domain.metering
-  - application.metering
+  - services.metering
   - protocol.dlms
   - soc.v85xxp_v8530
   - driver.rn8209
@@ -80,7 +80,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 6. target 直接 include `FreeRTOS.h` 并调用 `xTaskCreate` 等 API；共享层仍不得出现这些头或调用。
 7. 复制 target 不保留对原 target 的 include；CMake 源列表和链接脚本一起复制并改名。
 
-检查。`tools/check_platform_boundary.py` 只检查 domain、application、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet` 或 `xTaskCreate`。
+检查。`tools/check_platform_boundary.py` 只检查 domain、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet` 或 `xTaskCreate`。
 
 ## 4. 新增驱动
 
@@ -104,7 +104,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 4. 只有 `infra` 适配层和 `targets` 可以 include `infra/third_party`。
 5. 在 `component.yaml` 的依赖里记录适配层，不把上游类型写进公开头。
 
-检查。domain、application、components 不得出现 `infra/third_party/` 或厂商头。适配层公开头只暴露值对象和不透明句柄。
+检查。domain 和 components 不得出现 `infra/third_party/` 或厂商头。适配层公开头只暴露值对象和不透明句柄。
 
 ## 6. 新增产品
 
@@ -137,7 +137,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 - `tools/check_components.py` 通过，`product.yaml` 的选择都能解析。
 - `tools/check_rtos_targets.py` 通过，`*_freertos` target 的配置/胶水齐全且未复制内核。
 - 新目录有 `component.yaml`，`layer` 正确。
-- domain、application、components 没有平台头。
+- domain 和 components 没有平台头。
 - `targets` 之外没有 include `targets/`。
 - `infra/third_party` 只被 `infra` 适配层和 `targets` include。
 - 新驱动有 host 测试，新 board 有冒烟启动测试，新产品有完整业务链测试。
@@ -155,7 +155,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 裸机 target 的参考是 `targets/idis_ip_meter`，RTOS target 的参考是
 `targets/idis_ip_meter_freertos`。两者共用业务对象，不共用任务模型。
 
-规则。共享层不出现 OS API。domain、application、components 不 include
+规则。共享层不出现 OS API。domain 和 components 不 include
 `FreeRTOS.h`，也不定义 `nd_os_port_t`。target 直接调用内核 API。不做通用
 RTOS 抽象层。
 

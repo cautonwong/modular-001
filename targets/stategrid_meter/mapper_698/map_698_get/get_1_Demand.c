@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

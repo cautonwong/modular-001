@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "application/metering/demand_registry.h"
+#include "components/services/metering/demand_registry.h"
 
 #define ND_DEMAND_COUNT 2u
 #define ND_DEMAND_PERSIST_VERSION 1u

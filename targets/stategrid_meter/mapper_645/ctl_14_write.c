@@ -8,13 +8,13 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_types.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/metering/rn8209_target.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "domain/common/time_format.h"
+#include "components/services/time_format/time_format.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 
 struct factor_adj_meter_t factory3;

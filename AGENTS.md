@@ -125,9 +125,14 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 ## 架构约束
 
-- 依赖方向按层。`domain` 不依赖平台；`application` 依赖 `domain`；`components`
-  提供协议和服务；`infra` 放 SoC、驱动、板级和 RTOS；`targets` 是产品组合根。
-  门禁是 `check:layers` 和 `check:components`。
+- 依赖方向按层：core → domain → components（protocol/services）→
+  infra/platform → targets。`domain` 不依赖平台；`components/services` 可依赖
+  core/domain/services，`components/protocol` 可依赖 core/domain/services/
+  protocol；`infra` 放 SoC、驱动、板级和 RTOS；`targets` 是产品组合根。
+  `application/` 层已删除（用例编排在 `components/services`，协议适配在
+  `components/protocol`）；`check:components` 与 `check:layers` 对
+  `application/`、`application/ports`、`application/adapters` 的路径和 include
+  直接失败。门禁是 `check:layers` 和 `check:components`。
 - 限界上下文之间通过消费者定义的端口交互。端口用 `void *ctx` 不透明上下文，
   在组合根绑定一次。没有设备驱动模型、`device_ops` 表或驱动注册表。
 - 目录结构表达边界。能用依赖图、include 方向、命名和清单检查强制的，不在本文
@@ -148,7 +153,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 ## 项目约束
 
-- C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 application 必须能按
+- C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 components 必须能按
   Cortex-M0 严格编译，不能引入 host libc。
 - IDIS 两个 target 的 ROM 必须小于 103 KiB，链接脚本有断言。余量以
   `tools/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复

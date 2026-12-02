@@ -28,8 +28,6 @@ int check_date(int year, int month, int day, int hour, int min, int sec)
 	tm_new.tm_hour = hour;
 	tm_new.tm_min = min;
 	tm_new.tm_sec = sec;
-	time_t time_new = mktime(&tm_new);
-	//localtime_r(&time_new, &tm_new);
 	if (tm_new.tm_year != (year - 1900) || tm_new.tm_mon != (month - 1) || tm_new.tm_mday != day) {
 		return -1;
 	}
@@ -101,15 +99,6 @@ void bcd_to_hex_array(uint8_t *hexary, uint8_t *bcdary, uint32_t len)
 }
 
 
-void hex_to_bcd_array(uint8_t *hexary, uint8_t *bcdary, uint32_t len)
-{
-    uint32_t i;
-
-    for (i = 0; i < len; i++)
-    {
-        bcdary[i] = BYTE_BCD(hexary[i]);
-    }
-}
 
 
 uint16_t word_bcd_to_hex(uint16_t bcd)

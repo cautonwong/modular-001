@@ -11,12 +11,12 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LAYERS = ("domain", "application", "infra", "targets")
+LAYERS = ("domain", "infra", "targets")
+BANNED_DIRS = ("application",)
 ALLOWED = {
     "domain": {"domain"},
-    "application": {"domain", "application"},
-    "infra": {"domain", "application", "infra"},
-    "targets": {"domain", "application", "infra", "targets"},
+    "infra": {"domain", "infra"},
+    "targets": {"domain", "infra", "targets"},
 }
 SYSTEM_HEADERS = {"stdint.h", "stddef.h", "stdbool.h", "string.h"}
 FORBIDDEN_ALLOC = re.compile(r"\b(malloc|calloc|realloc|free|strdup)\s*\(")
@@ -30,7 +30,7 @@ VENDOR_DIRS = ("infra/soc/", "infra/drivers/", "infra/boards/", "infra/rtos/",
 # docs/guides/foundation.md: core is the shared kernel domain may use. Other
 # components paths stay governed by check:components FORBIDDEN.domain.
 CORE_DIR = "components/core/"
-UPPER_LAYERS = ("application", "domain", "components", "targets")
+UPPER_LAYERS = ("domain", "components", "targets")
 HARNESS_TARGET = "host"
 
 # Not yet split into bounded contexts. Remove entries as each module migrates.
@@ -61,7 +61,13 @@ def check_file(path, rel_posix, layer):
             if match:
                 target = match.group(1)
                 first = target.split("/", 1)[0]
-                if first in LAYERS:
+                if (first in BANNED_DIRS
+                        or any("/" + banned + "/" in target
+                               for banned in BANNED_DIRS)):
+                    errors.append(
+                        f"{rel_posix}:{number}: application/ is banned: {target}"
+                    )
+                elif first in LAYERS:
                     if first not in ALLOWED[layer]:
                         errors.append(
                             f"{rel_posix}:{number}: {layer} may not include {target}"
@@ -118,7 +124,7 @@ def self_check():
     if failures:
         return False
     print("check_layers self-check ok: core and system headers pass; "
-          "services and application fail")
+          "services and the banned application layer fail")
     return True
 
 

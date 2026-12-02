@@ -13,17 +13,23 @@
 | 层 | 目录 | 可以 include | 不能 include |
 | --- | --- | --- | --- |
 | core | `components/core/` | core | 其他全部 |
-| domain | `domain/` | core, domain | application, services, protocol, infra, platform, product |
-| services | `components/services/` | core, domain, services | application, protocol, infra, platform, product |
-| protocol | `components/protocol/` | core, domain, protocol | application, services, infra, platform, product |
-| application | `application/` | core, domain, services, application | protocol, infra, platform, product |
+| domain | `domain/` | core, domain | services, protocol, infra, platform, product |
+| services | `components/services/` | core, domain, services | protocol, infra, platform, product |
+| protocol | `components/protocol/` | core, domain, services, protocol | infra, platform, product |
 | infra | `infra/` | 除 product 外全部 | product |
-| platform | `infra/soc/`、`infra/drivers/`、`infra/rtos/`、`infra/third_party/` | core, infra | domain, application, services, protocol, 其他 components, targets, product |
+| platform | `infra/soc/`、`infra/drivers/`、`infra/rtos/`、`infra/third_party/` | core, infra | domain, services, protocol, 其他 components, targets, product |
 | product | `targets/<product>/` | 全部 | 其他 product target |
+
+`application/` 层已删除：用例编排在 `components/services`，协议适配在
+`components/protocol`，产品装配在 `targets/<product>/app/`。`check:components`
+和 `check:layers` 对 `application/`、`application/ports`、`application/adapters`
+的目录和 include 直接失败，没有例外登记。
 
 协议层承载 `components/protocol/dl698`、`dl645`、`dlms` 三个协议组件；协议
 需要的业务能力由协议定义端口，组合根在 `targets/<product>/app/` 实现。
-`application` 不 include protocol；共享能力端口放 `components/core/ports/`。
+components 不 include targets/platform；共享能力端口放
+`components/core/ports/`，wire 时间编解码这类 645/698 共用能力放
+`components/services/`。
 
 ```mermaid
 flowchart TB
@@ -31,7 +37,6 @@ flowchart TB
   DOM[domain]
   SVC[components/services]
   PROTO[components/protocol]
-  APP[application]
   INFRA[infra]
   PLAT[infra/soc · infra/drivers · infra/rtos]
   PROD[targets/<product>]
@@ -39,12 +44,9 @@ flowchart TB
   DOM --> CORE
   SVC --> DOM
   SVC --> CORE
-  APP --> SVC
-  APP --> DOM
-  APP --> CORE
+  PROTO --> SVC
   PROTO --> DOM
   PROTO --> CORE
-  INFRA --> APP
   INFRA --> PROTO
   INFRA --> SVC
   INFRA --> DOM
@@ -52,14 +54,13 @@ flowchart TB
   PLAT --> INFRA
   PROD --> PLAT
   PROD --> INFRA
-  PROD --> APP
   PROD --> PROTO
   PROD --> SVC
   PROD --> DOM
   PROD --> CORE
 ```
 
-`infra/third_party` 只能被 infra 适配层和 target include；domain、application、
+`infra/third_party` 只能被 infra 适配层和 target include；domain、
 components 一律禁止。`products/<product>/product.yaml` 只做选择，不写代码。
 产品构建的 domain 源列表从 `product.yaml` 解析，CMake 不 GLOB 目录；清单里没有
 的组件不会进固件。
@@ -88,7 +89,7 @@ components 一律禁止。`products/<product>/product.yaml` 只做选择，不�
 | 要加的东西 | 放哪 | 入口 |
 | --- | --- | --- |
 | 业务规则、不变量、聚合 | `domain/<context>/` | 聚合头 + 单测 |
-| 用例编排、应用服务 | `application/<feature>/` | 用例接口 |
+| 用例编排、应用服务 | `components/services/<feature>/` | 用例接口 |
 | 端口定义 | 消费者组件里（`components/core/ports/` 共享能力端口、`domain/<context>/`、协议组件自身） | 端口头独立可编译 |
 | 协议适配、编解码 | `components/protocol/<protocol>/` | 协议自行定义对象端口 |
 | 共享服务 | `components/services/<name>/` | `component.yaml` |

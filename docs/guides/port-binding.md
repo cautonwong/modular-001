@@ -2,11 +2,11 @@
 
 端口表达业务需要的一个动作。它不是设备驱动模型。仓库里没有 device ops、驱动注册表或运行期设备工厂，也不为"一个版本服务多个产品"设计抽象。一个 board 服务一个产品，产品在构建期选定，组合根直接调用具体实现。
 
-通用规则见 `docs/design/consumer-port.md`。本文以 application 端口为例。协议、服务和驱动的端口放在各自组件的公开头里，不限于 `application/ports/`。
+通用规则见 `docs/design/consumer-port.md`。本文以 services 端口为例。端口放在消费者组件里：协议端口在 `components/protocol/<protocol>/`，服务端口在 `components/services/<name>/`，共享能力端口在 `components/core/ports/`。
 
 ## 1. 什么时候需要端口
 
-domain、application 或 components 需要一项平台能力，但不能 include 具体实现时。
+domain 或 components 需要一项平台能力，但不能 include 具体实现时。
 
 例子。背光开关、继电器反馈、参数读写、存储读写、上报发送。
 
@@ -19,11 +19,11 @@ python3 tools/new_port.py --capability backlight \
   --action "set(bool enable)" --action "read(uint8_t *buffer, uint16_t length)"
 ```
 
-生成 `application/ports/backlight.h`，只包含能力结构体和动作函数指针。动作按 `name(type arg, ...)` 传入，返回值固定为 `int`。生成后写 target 适配表、在组合根把表传给消费者的构造函数、补假端口测试。生成器不产生 `.c`、绑定函数或全局 `bound`。
+生成 `components/services/backlight/backlight.h`（可用 `--dir` 指定具体消费者目录），只包含能力结构体和动作函数指针。动作按 `name(type arg, ...)` 传入，返回值固定为 `int`。生成后写 target 适配表、在组合根把表传给消费者的构造函数、补假端口测试。生成器不产生 `.c`、绑定函数或全局 `bound`。
 
 ## 3. 端口头文件
 
-位置 `application/ports/<能力>.h`。
+位置 `components/services/<name>/<能力>.h`（或协议/共享能力端口各自的组件目录）。
 
 ```c
 #ifndef ND_APPLICATION_PORTS_EXAMPLE_H
@@ -57,7 +57,7 @@ typedef struct nd_example_port {
 位置 `targets/<t>/app/<能力>_adapter.c`。
 
 ```c
-#include "application/ports/example.h"
+#include "components/services/example/example.h"
 #include "targets/<t>/board/board_io.h"
 
 static int example_read(void *ctx, uint8_t *buffer, uint16_t length)
@@ -112,7 +112,7 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 ## 8. 绑定现状与 no-legacy-bind 检查设计（2026-11-23）
 
 第 2 节起的新端口用构造注入，没有绑定函数。platform、record_storage 和
-resource_access 已迁移为构造注入；application/ports 里已没有绑定函数和
+resource_access 已迁移为构造注入；`components/core/ports` 里已没有绑定函数和
 绑定全局。R4 删除了 resource_access 的 12 个旧包装、`nd_resource_bind` 与
 文件级 `bound`，`resource_tool_attach` 只填 `ctx->resource`。R5a 删除了 timer
 和 backlight 的 `nd_*_bind` 与文件级 `bound`，R5b 删除了 relay_status 和

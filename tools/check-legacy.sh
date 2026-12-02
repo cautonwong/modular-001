@@ -41,8 +41,8 @@ files=(
     targets/stategrid_meter/persistence/legacy_energy_store.c
     targets/stategrid_meter/app/relay_control_adapter.c
     targets/stategrid_meter/app/record_storage_adapter.c
-    application/ports/record_storage.c
-    application/ports/resource_access.c
+    components/core/ports/record_storage.c
+    components/core/ports/resource_access.c
     targets/stategrid_meter/app/display_control_adapter.c
     targets/stategrid_meter/app/stategrid_meter_entry.c
     targets/stategrid_meter/app/stategrid_context.c

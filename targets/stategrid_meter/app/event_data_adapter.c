@@ -4,7 +4,7 @@
 
 #include "targets/stategrid_meter/app/dl698_report_port.h"
 #include "targets/stategrid_meter/app/dl698_report_adapter.h"
-#include "components/protocol/dl698/fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "targets/stategrid_meter/mapper_698/event_oad_view.h"
 #include "targets/stategrid_meter/mapper_698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"

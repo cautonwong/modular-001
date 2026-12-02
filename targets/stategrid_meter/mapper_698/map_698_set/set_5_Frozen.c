@@ -1,7 +1,7 @@
 #include <stdbool.h>
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include <string.h>
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "port.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/core/ports/resource_access.h"

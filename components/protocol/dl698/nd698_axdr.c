@@ -6,7 +6,7 @@
 #include "components/core/types/utils.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "domain/common/time_format.h"
+#include "components/services/time_format/time_format.h"
 
 /* Bytes received but not parsed yet. Bounds every A-XDR read on the APDU. */
 static uint16_t cursor_remaining(const nd698_axdr_cursor_t *cur)

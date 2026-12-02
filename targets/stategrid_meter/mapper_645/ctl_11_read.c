@@ -2,7 +2,7 @@
 
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_types.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/mapper_645/dl645_policy.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

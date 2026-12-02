@@ -1,5 +1,5 @@
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "port.h"
 
 

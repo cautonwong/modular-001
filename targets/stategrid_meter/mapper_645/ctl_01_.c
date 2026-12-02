@@ -1,9 +1,9 @@
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_types.h"
 #include <stddef.h>
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 //#include "645id_table.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "upgrade_645_97.h"
 #include "port.h"
 

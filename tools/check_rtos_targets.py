@@ -3,7 +3,7 @@
 
 Under docs/device-model.md a target that switches RTOS is copied and owns
 FreeRTOSConfig.h and freertos.c. The FreeRTOS kernel itself stays under
-infra/third_party; shared domain/application/components must not include it.
+infra/third_party; shared domain/components must not include it.
 """
 import os
 import re
@@ -11,7 +11,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
-SHARED = ("domain", "application", "components")
+SHARED = ("domain", "components")
 FREERTOS_HEADERS = {
     "FreeRTOS.h", "task.h", "queue.h", "semphr.h", "timers.h",
     "event_groups.h", "stream_buffer.h", "portmacro.h", "FreeRTOSConfig.h",

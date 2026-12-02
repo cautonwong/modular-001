@@ -36,18 +36,21 @@ import legacy_baseline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_ROOTS = ("components", "domain", "application", "infra", "targets")
-LAYERS = ("core", "domain", "application", "protocol", "services", "infra", "platform", "product")
+LAYERS = ("core", "domain", "protocol", "services", "infra", "platform", "product")
 LEGACY_LAYER = "legacy"
 FORBIDDEN = {
-    "core": {"domain", "application", "protocol", "services", "infra", "platform", LEGACY_LAYER, "product"},
-    "domain": {"application", "protocol", "services", "infra", "platform", LEGACY_LAYER, "product"},
-    "application": {"protocol", "infra", "platform", LEGACY_LAYER, "product"},
-    "protocol": {"application", "infra", "platform", LEGACY_LAYER, "product"},
-    "services": {"protocol", "application", "infra", "platform", LEGACY_LAYER, "product"},
+    "core": {"domain", "protocol", "services", "infra", "platform", LEGACY_LAYER, "product"},
+    "domain": {"protocol", "services", "infra", "platform", LEGACY_LAYER, "product"},
+    "protocol": {"infra", "platform", LEGACY_LAYER, "product"},
+    "services": {"protocol", "infra", "platform", LEGACY_LAYER, "product"},
     "infra": {"product"},
     "platform": {"product"},
     "product": set(),
 }
+# The pre-migration application layer is gone; metering lives under
+# components/services and everything else under its product. Any path that
+# reintroduces it fails, including a relative include that normalizes into it.
+BANNED_DIRS = ("application",)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 SOURCE = re.compile(r"\.(c|h)$")
 EXCEPTIONS = "component_edges_exceptions.txt"
@@ -212,6 +215,18 @@ def target_layer(include):
     return None
 
 
+def banned_path(include, source, root):
+    """True when an include names a banned directory, raw or normalized."""
+    text = include.replace("\\", "/")
+    if (text == BANNED_DIRS[0] or text.startswith(BANNED_DIRS[0] + "/")
+            or "/" + BANNED_DIRS[0] + "/" in text):
+        return True
+    resolved = os.path.normpath(os.path.join(os.path.dirname(source), include))
+    rel = os.path.relpath(resolved, root).replace(os.sep, "/")
+    return (rel == BANNED_DIRS[0] or rel.startswith(BANNED_DIRS[0] + "/")
+            or "/" + BANNED_DIRS[0] + "/" in rel)
+
+
 def include_layer(include, source, component, root=ROOT):
     """Layer of an include, resolving a relative path against the source dir."""
     layer = target_layer(include)
@@ -289,6 +304,11 @@ def resolve_include(source, include, projects, root=ROOT):
 
 def check(root=ROOT):
     errors = []
+    for banned in BANNED_DIRS:
+        if os.path.isdir(os.path.join(root, banned)):
+            errors.append(
+                f"{banned}/ is banned; move the code to components/services "
+                "or the product that owns it")
     components = discover(root)
     projects = ewp_projects(root)
     owned_components = [
@@ -360,6 +380,11 @@ def check(root=ROOT):
                             if not match:
                                 continue
                             include = match.group(1)
+                            if banned_path(include, source, root):
+                                errors.append(
+                                    f"{rel_source}:{number}: application/ is "
+                                    f"banned: {include}")
+                                continue
                             target = include_layer(include, source, component, root)
                             if target is not None and target != layer:
                                 if target in FORBIDDEN.get(layer, set()):
@@ -536,21 +561,18 @@ def _manifest(name, layer, path, dependencies="[]"):
 
 def self_check():
     with tempfile.TemporaryDirectory() as tmp:
-        _write(tmp, "application/ports/component.yaml",
-               _manifest("application.ports", "application", "application/ports"))
         _write(tmp, "application/ports/uart_timeout.h",
                "#ifndef DEMO_FIFO_H\n#define DEMO_FIFO_H\n#endif\n")
         for name, layer, dependencies in (
                 ("demo.clean", "protocol", "[demo.protocol]"),
                 ("demo.protocol", "protocol", "[]"),
-                ("demo.app", "application", "[]"),
                 ("demo.protocol_include", "protocol", "[]"),
                 ("demo.protocol_relative", "protocol", "[]"),
-                ("demo.protocol_dep", "protocol", "[demo.app]"),
+                ("demo.protocol_dep", "protocol", "[demo.trans_infra]"),
                 ("demo.services_dep", "services", "[demo.protocol]"),
                 ("demo.cycle_a", "protocol", "[demo.cycle_b]"),
                 ("demo.cycle_b", "protocol", "[demo.cycle_a]"),
-                ("demo.trans_app", "application", "[demo.trans_services]"),
+                ("demo.trans_domain", "domain", "[demo.trans_services]"),
                 ("demo.trans_services", "services", "[demo.trans_infra]"),
                 ("demo.trans_infra", "infra", "[]"),
                 ("demo.fifo", "protocol", "[]")):
@@ -562,7 +584,7 @@ def self_check():
         _write(tmp, "tools/component_edges_exceptions.txt",
                "layer|demo.trans_services|demo.trans_infra|"
                "self-check: except the direct hop\n"
-               "layer|demo.protocol|demo.app|self-check: stale fixture\n")
+               "layer|demo.protocol|demo.trans_infra|self-check: stale fixture\n")
         _write(tmp, "components/demo/protocol_include/protocol_include.c",
                '#include "application/ports/uart_timeout.h"\n')
         _write(tmp, "components/demo/protocol_relative/protocol_relative.c",
@@ -574,18 +596,17 @@ def self_check():
 
         joined = "\n".join(check(tmp))
         expected = (
-            "protocol component may not include application/ports/uart_timeout.h "
-            "(application)",
-            "protocol component may not include ../../../application/ports/uart_timeout.h "
-            "(application)",
-            "protocol component may not depend on demo.app (application)",
+            "application/ is banned",
+            "application/ is banned: application/ports/uart_timeout.h",
+            "application/ is banned: ../../../application/ports/uart_timeout.h",
+            "protocol component may not depend on demo.trans_infra (infra)",
             "services component may not depend on demo.protocol (protocol)",
             "components/demo/fifo/fifo.h: a second FIFO type",
             "component cycle: demo.cycle_a -> demo.cycle_b -> demo.cycle_a",
-            "application component demo.trans_app may not transitively depend on "
-            "demo.trans_infra (infra) via demo.trans_app -> demo.trans_services -> "
+            "domain component demo.trans_domain may not transitively depend on "
+            "demo.trans_infra (infra) via demo.trans_domain -> demo.trans_services -> "
             "demo.trans_infra",
-            "stale exception demo.protocol -> demo.app",
+            "stale exception demo.protocol -> demo.trans_infra",
         )
         for fragment in expected:
             if fragment not in joined:
@@ -598,9 +619,9 @@ def self_check():
             print("components self-check failed: used exception did not suppress "
                   "the direct edge")
             return False
-    print("components self-check ok: repo-relative and parent-relative include "
-          "bans, dependency direction, cycles, transitive edges with paths, "
-          "stale exceptions, clean pass")
+    print("components self-check ok: banned application paths (absolute and "
+          "parent-relative), dependency direction, cycles, transitive edges "
+          "with paths, stale exceptions, clean pass")
     return True
 
 

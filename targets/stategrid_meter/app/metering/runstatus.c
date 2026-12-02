@@ -10,7 +10,7 @@
 #include "components/core/types/type_def.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "domain/metering/run_status.h"
-#include "fr_698.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "domain/load_control/relay_status.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"

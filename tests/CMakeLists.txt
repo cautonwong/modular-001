@@ -42,7 +42,7 @@ add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/buf/nd_buf.c
     ${BLADE_ROOT}/components/services/maintenance/nd_maintenance.c
     ${BLADE_ROOT}/domain/security/esam_result.c
-    ${BLADE_ROOT}/domain/common/time_format.c
+    ${BLADE_ROOT}/components/services/time_format/time_format.c
     ${BLADE_ROOT}/components/services/push/push.c
     ${BLADE_ROOT}/components/services/mbus/mbus_client.c
 )
@@ -137,9 +137,9 @@ add_library(blade_target_stategrid STATIC
 )
 target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
 
-add_library(blade_application STATIC
-    ${BLADE_ROOT}/application/metering/application.c
-    ${BLADE_ROOT}/application/metering/demand_registry.c
+add_library(blade_services STATIC
+    ${BLADE_ROOT}/components/services/metering/application.c
+    ${BLADE_ROOT}/components/services/metering/demand_registry.c
     ${BLADE_ROOT}/components/core/ports/record_storage.c
     ${BLADE_ROOT}/components/core/ports/meter_base.c
     ${BLADE_ROOT}/components/core/ports/resource_access.c
@@ -147,13 +147,13 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
     ${BLADE_ROOT}/components/core/ports/platform.c
 )
-target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
-target_link_libraries(blade_application PUBLIC blade_domain)
+target_include_directories(blade_services PUBLIC ${BLADE_ROOT})
+target_link_libraries(blade_services PUBLIC blade_domain)
 
 add_library(blade_target_host STATIC
     ${BLADE_ROOT}/targets/host/composition.c
 )
-target_link_libraries(blade_target_host PUBLIC blade_application blade_infra blade_target_stategrid blade_components)
+target_link_libraries(blade_target_host PUBLIC blade_services blade_infra blade_target_stategrid blade_components)
 
 add_executable(host_runner ${BLADE_ROOT}/targets/host/host_main.c)
 target_link_libraries(host_runner PRIVATE blade_target_host)
@@ -219,7 +219,7 @@ target_sources(test_demand_adapter PRIVATE
 
 # rn8209c_get lives in the legacy metering translation unit. The test drives
 # that entry directly and supplies the rest of the unit's linker surface.
-target_link_libraries(test_time_format PRIVATE blade_domain)
+target_link_libraries(test_time_format PRIVATE blade_components)
 
 target_sources(test_event_catalog PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c

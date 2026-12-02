@@ -6,12 +6,12 @@
 ## 1. 规则
 
 1. 需要能力的组件是消费者。消费者定义端口。
-2. 端口头文件放在消费者组件里。application 的端口放 `application/ports/`，协议、服务和驱动的端口放各自组件的 `include/`。
+2. 端口头文件放在消费者组件里：协议端口在 `components/protocol/<protocol>/`，服务端口在 `components/services/<name>/`，共享能力端口在 `components/core/ports/`。`application/`、`application/ports`、`application/adapters` 是禁用路径，不再是端口位置。
 3. 组合根实现端口。组合根是唯一同时看见消费者和实现的地方。
 4. 端口方法表达语义动作，不表达设备类型、寄存器或线协议。协议端口不表达 UART、PLC、IR 或任何收发字节的传输动作。传输由 target 负责。方法数保持 1 到 8 个，按能力或对象类分组。
 5. 组合根的实现用显式 `switch` 或 `if`。每个 case 直接调用 domain 或 infra。运行时没有按 key 查找的数据表。
 6. 端口在构造时注入一次。`void *ctx` 不透明。没有绑定函数，没有文件级可变指针。
-7. 消费者只 include 自己的端口头和 foundation。消费者不 include domain、infra、target 或 application。
+7. 消费者只 include 自己的端口头和 foundation。消费者不 include infra、target 或 platform；`application/` 路径被门禁拒绝。
 8. 终态没有通用对象访问 API。`nd_get`、`nd_set`、`nd_action`、`resource_map_698`、`CommTab` 这类按 OAD 或 DI 查数据的接口在终态不存在。645 也走消费者端口。
 
 ## 2. 端口放在哪
@@ -20,7 +20,7 @@
 
 | 消费者 | 端口位置 | 实现位置 |
 | --- | --- | --- |
-| application 用例 | `application/ports/<capability>.h` | `targets/<t>/app/<capability>_adapter.c` |
+| services 用例 | `components/services/<name>/<capability>_port.h` | `targets/<t>/app/<capability>_adapter.c` |
 | `components/protocol/dl698` | `components/protocol/dl698/nd_dl698_object_port.h`（新增） | `targets/<t>/app/dl698_object_port.c` |
 | `components/protocol/dl645` | `components/protocol/dl645/nd_dl645_object_port.h`（新增） | `targets/<t>/app/dl645_object_port.c` |
 | 跨层共享能力（存储、平台、资源、表计基座、管线视图） | `components/core/ports/<capability>.h` | `targets/<t>/app/` 的对应适配器 |
@@ -32,7 +32,7 @@
 
 `targets/<t>` 是组合根。它把端口结构填好，传给消费者的构造函数。一个协议引擎实例对应一个 link。target 负责 UART、PLC、IR 的收发，把字节喂给引擎，取回应答后发送。协议不定义传输端口。
 
-表中标“新增”的端口头由本文要求，当前还没有。端口跟着消费者走，组件目录是否调整不在本文范围。
+表中的协议端口已经落地：698 的 object/record/report/security/esam/connect 端口和 645 的 object 端口都在各自协议组件里；表格里的“新增”是本文提案时的状态。端口跟着消费者走，组件目录是否调整不在本文范围。
 
 ## 3. 端口形状
 
