@@ -441,6 +441,45 @@ static void test_set_success_and_no_reply(void)
     TEST_ASSERT_EQUAL_UINT16(1, objects.last.data_len);
 }
 
+static void test_set_normal_list_steps_each_value(void)
+{
+    static const uint8_t body[] = {
+        0x02,
+        0x20, 0x01, 0x02, 0x00, 0x11, 0x05,
+        0x20, 0x01, 0x03, 0x00, 0x11, 0x07
+    };
+    static const uint8_t expected[] = {
+        0x20, 0x01, 0x02, 0x00, 0x00,
+        0x20, 0x01, 0x03, 0x00, 0x00
+    };
+    uint8_t out_buf[32];
+    uint8_t scratch_buf[16];
+    fake_object_t objects;
+    fake_security_t security;
+    nd698_request_t req = make_request(2, body, sizeof(body));
+    nd_mut_span_t out = { out_buf, sizeof(out_buf), 0 };
+    nd_mut_span_t scratch = { scratch_buf, sizeof(scratch_buf), 0 };
+    nd698_engine_bind_t bind;
+    nd698_result_t result;
+    uint16_t out_len = 0;
+    uint8_t no_reply = 0;
+    uint8_t zero_service = 0;
+
+    memset(&objects, 0, sizeof(objects));
+    memset(&security, 0, sizeof(security));
+    bind = make_bind(&objects, &security, scratch);
+
+    result = nd698_object_set_action(&bind, &req, out, &out_len,
+                                     ND_DL698_ACCESS_SET, &no_reply,
+                                     &zero_service);
+
+    TEST_ASSERT_EQUAL_INT(ND698_STATUS_OK, result.status);
+    TEST_ASSERT_EQUAL_UINT16(sizeof(expected), out_len);
+    TEST_ASSERT_EQUAL_MEMORY(expected, out_buf, sizeof(expected));
+    TEST_ASSERT_EQUAL_UINT16(2, objects.calls);
+    TEST_ASSERT_EQUAL_HEX32(0x20010300u, objects.last.oad);
+}
+
 static void test_set_dar(void)
 {
     static const uint8_t body[] = { 0x20, 0x01, 0x02, 0x00, 0x00 };
@@ -744,6 +783,7 @@ int main(void)
     RUN_TEST(test_get_next_has_empty_body);
     RUN_TEST(test_get_record_choice_rejected_here);
     RUN_TEST(test_set_success_and_no_reply);
+    RUN_TEST(test_set_normal_list_steps_each_value);
     RUN_TEST(test_set_dar);
     RUN_TEST(test_set_unknown_direction_dar);
     RUN_TEST(test_action_success);

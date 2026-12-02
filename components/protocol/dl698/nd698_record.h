@@ -27,10 +27,10 @@
  *
  * Product access is only through bind->record_port; the handler never reads
  * meter_base, record_storage or target code. A port failure encodes its
- * positive DAR and stops the list. The 3320-list confirmation and
- * programming-record registration run inside the target record read, which
- * sees the OAD and channel and owns both state updates (rule
- * record_port_side_effects). */
+ * positive DAR and stops the list. The 3320-list confirmation and index save
+ * run inside the target record read (rule report_3320_confirm_side_effect);
+ * programming-record registration belongs to the target object port's
+ * SET/ACTION methods (rule programming_record_side_effect). */
 
 nd698_result_t nd698_record_get(const nd698_engine_bind_t *bind,
                                 const nd698_request_t *req,

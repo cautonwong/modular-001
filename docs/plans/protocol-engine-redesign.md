@@ -871,7 +871,6 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `action_then_get_deny_quirk` | 安全失败写外层 p[offset]=0 | object ACTION-then-GET |
 | `then_get_no_context` | 合成 GET 置 no_context=1 | object 请求构造 |
 | `object_selector_zero` | object 请求 selector 恒 0 | object 请求构造 |
-| `record_default_capture_list` | RCSD count==0 且 OAD≠0x50020200：协议返回 count 0，target record 实现在自己的选择里展开默认 capture；输出包字节与旧 get_capture_list 一致 | record GET / target record port |
 | `record_deny_rcsd_echo` | 安全拒绝前回显 RCSD 0 占位 | record GET |
 | `record_rsd_fail_double_zero` | RSD 失败先写 0 再 DAR | record GET |
 | `record_type_mismatch` | rsd_ret==0 → TYPE_NOT_MATCH（rcsd 已解） | record GET |
@@ -893,8 +892,9 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `report_follow_flag` | 跟随上报标志与时间标记尾 | report |
 | `record_default_capture_list` | RCSD count 0 且 OAD≠0x50020200：解码器返回 count 0，target record port 在自己的 read 里扩展默认采集列表 | record port 单测 |
 | `record_special_oad_reject` | 0x50020200 且 count 0 返回 DAR_RW_REJECT | record 单测 |
-| `record_port_side_effects` | 3320 列表确认与编程记录登记在 target record read 内完成，协议不调用 record_storage | target 验收 |
-| `set_action_value_step` | SET/ACTION 成功路径按 A-XDR 值长度前进（旧实现 0 前进是缺陷）；多 item/then-GET 语料验证 | object 单测 + 语料 |
+| `programming_record_side_effect` | SET/ACTION 成功后编程记录登记在 target object port 的 SET/ACTION 实现内完成，协议不调用 record_storage | target 验收 |
+| `report_3320_confirm_side_effect` | 3320 列表确认与索引保存在 target record read（或 report list action，按旧调用点）内完成 | target 验收 |
+| `get_next_unsupported` | GET-Next（choice 5）不实现 block transfer：空体 → ERROR-S-Response / DAR_OTHERS_ERROR | object 单测 |
 | `report_2015_ack_early_return` | 2015 ACK 时 `report_2015_state==0`：立即返回，跳过 PIID 与 EventOut；pending 时清 2015 state/cmdtype/retry 并走 EventOut | report ACK + state 单测 |
 | `645_scramble_33` | 645 APDU 始终 +0x33 | 645 frame |
 | `645_cs_sum` | 校验和=字节和 | 645 frame |
@@ -910,6 +910,11 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `log_wire_oracle` | stdout 日志文本/顺序/次数属于语料 | 全模块，保留原字符串 |
 
 未列出的微行为由 oracle 与验收固定；重写若发现缺项，先补规则再写代码。
+
+**行为修正（非兼容规则）**：`set_action_value_step`。旧 SET/ACTION 成功
+路径不前进 A-XDR 值长度，多 item 与 then-GET 会读错；新引擎按值长度前进。
+S2 oracle 须 0 非 trace 差异；多 item SET/ACTION 与 then-GET 有单测覆盖。
+语料若红，先查这一项并在 S2 报告单列给用户。
 
 ## 12. 风险与开放问题
 
@@ -942,9 +947,9 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
     host 语料不能钉日志文本；`log_wire_oracle` 只是兼容意图，不算已验证
     证据。若未来构建启用日志，需要另建语料 oracle。新引擎不携带空日志
     调用。
-15. 端口 sha：`nd_dl698_esam_port.h` 由 601cd745 变为
-    df40a9e8（加 report_sign）；`nd_dl698_report_port.h` 由 16f39797 变为
-    bd253e71（state 加 CONFIRM_2015）；`nd_dl698_object_port.h` 保持
-    dbf63730 冻结。S2 报告记录三个 sha 与检查命令。
+15. 端口 sha（变更后口径）：`nd_dl698_esam_port.h` = df40a9e8（新增
+    report_sign）；`nd_dl698_report_port.h` = bd253e71（state 新增
+    CONFIRM_2015）；`nd_dl698_object_port.h` = dbf63730（冻结基线，未改）。
+    S2 报告记录三个值与 `sha256sum` 检查命令。
 16. S2 删除旧文件前执行零残留检查：`targets/` 对 §9.7 旧符号的引用必须
     为 0，且 target 全量链接通过，避免转发头掩盖未迁移调用。
