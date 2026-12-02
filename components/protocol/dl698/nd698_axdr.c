@@ -31,10 +31,10 @@ static uint16_t record_component_len(const uint8_t *data, uint16_t remaining,
     return axdr_get_len(buf, (uint16_t)(take + 1));
 }
 
-uint16_t nd698_axdr_record_len_get(uint8_t *data, uint16_t remaining,
+uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
                                    uint16_t *rsd_len, uint16_t *rcsd_len)
 {
-    uint8_t *p = data;
+    const uint8_t *p = data;
     uint16_t len;
 
     len = record_component_len(p, remaining, ND698_TYPE_RSD);
@@ -62,7 +62,7 @@ uint16_t nd698_axdr_record_len_get(uint8_t *data, uint16_t remaining,
 uint16_t nd698_axdr_get_octet_string(nd698_axdr_cursor_t *cur,
                                      uint16_t *offset, uint16_t *len_len)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
     uint16_t len = 0;
 
     *len_len = axdr_decode(ND698_TYPE_OCTET_STRING, apdu + cur->offset, &len);
@@ -72,12 +72,12 @@ uint16_t nd698_axdr_get_octet_string(nd698_axdr_cursor_t *cur,
     return len;
 }
 
-static uint32_t dt_buf_to_second(uint8_t *dt)
+static uint32_t dt_buf_to_second(const uint8_t *dt)
 {
     uint16_t year;
     struct tm time;
 
-    year = buf_to_uint16_msb(dt);
+    year = (uint16_t)(((uint16_t)dt[0] << 8) | (uint16_t)dt[1]);
     dt += 2;
 
     time.tm_year = (uint8_t)(year - 1900);
@@ -122,7 +122,9 @@ static uint8_t read_u8(nd698_axdr_cursor_t *cur)
 
 static uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
 {
-    uint32_t value = buf_to_uint32_msb(cur->data + cur->offset);
+    const uint8_t *p = cur->data + cur->offset;
+    uint32_t value = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
+                     | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 
     cur->offset += 4;
     return value;
@@ -132,7 +134,7 @@ static uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
  * rolls back to its cache point on failure. */
 static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
 
     if ((read_u8(cur) != ND698_TYPE_DATE_TIME_S)
         || (0 == nd698_check_datetime_valid(&apdu[cur->offset]))) {
@@ -146,7 +148,7 @@ static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 /* Selector 2 carries three consecutive length-prefixed A-XDR values. */
 static int selector_2_payload_len(nd698_axdr_cursor_t *cur, uint16_t *total)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
     uint16_t remain = cursor_remaining(cur);
     uint16_t data_len;
     uint16_t item_len;
@@ -185,7 +187,7 @@ static void normalize_search_range(nd698_rsd_info_t *rsd)
 static int decode_rsd_event_selector_1(nd698_axdr_cursor_t *cur,
                                        nd698_rsd_info_t *rsd)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
     uint32_t rsd_oad;
     uint16_t data_len;
     uint16_t offset_cache;
@@ -233,7 +235,7 @@ static int decode_rsd_event_selector_1(nd698_axdr_cursor_t *cur,
     return 1;
 }
 
-static uint8_t frz_non_period_type_judge(uint16_t oi)
+static uint8_t freeze_non_period_type_judge(uint16_t oi)
 {
     if ((oi <= 0x5007) && (oi >= 0x5001) && (oi != 0x5005)) {
         return 0; /* periodic freeze */
@@ -244,11 +246,11 @@ static uint8_t frz_non_period_type_judge(uint16_t oi)
 
 /* A periodic freeze (other than month) searched by a single time point also
  * searches one period forward. */
-static int frz_selector_1_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
+static int freeze_selector_1_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
 {
     uint16_t frz_oi = (uint16_t)((oad & 0xFFFF0000) >> 16);
 
-    if ((1 == frz_non_period_type_judge(frz_oi)) || (frz_oi == 0x5006)) {
+    if ((1 == freeze_non_period_type_judge(frz_oi)) || (frz_oi == 0x5006)) {
         return -DAR_TYPE_NOT_MATCH;
     }
 
@@ -259,7 +261,7 @@ static int frz_selector_1_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
 static int decode_rsd_freeze_selector_1(nd698_axdr_cursor_t *cur, uint32_t oad,
                                         nd698_rsd_info_t *rsd)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
     uint32_t rsd_oad;
     uint16_t data_len;
     uint16_t offset_cache;
@@ -283,7 +285,7 @@ static int decode_rsd_freeze_selector_1(nd698_axdr_cursor_t *cur, uint32_t oad,
         rsd->end_mark = rsd->start_mark;
         rsd->mode = 2;
         /* Legacy ignores this result; a non-periodic freeze keeps one point. */
-        (void)frz_selector_1_add_period(oad, rsd);
+        (void)freeze_selector_1_add_period(oad, rsd);
         break;
 
     case 0x20230200: /* freeze record number */
@@ -307,7 +309,7 @@ static int decode_rsd_freeze_selector_1(nd698_axdr_cursor_t *cur, uint32_t oad,
 static int decode_rsd_freeze_selector_2(nd698_axdr_cursor_t *cur, uint32_t oad,
                                         nd698_rsd_info_t *rsd)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
     uint16_t value;
     uint8_t tag;
     uint32_t rsd_oad;
@@ -342,7 +344,8 @@ static int decode_rsd_freeze_selector_2(nd698_axdr_cursor_t *cur, uint32_t oad,
                     return 0;
                 }
 
-                value = buf_to_uint16_msb(apdu + cur->offset + 2);
+                value = (uint16_t)(((uint16_t)apdu[cur->offset + 2] << 8)
+                                   | (uint16_t)apdu[cur->offset + 3]);
 
                 if (!(((unit == 1) && (oi == 0x5002))
                       || ((unit == 2) && (oi == 0x5003))
@@ -414,7 +417,7 @@ static int decode_rsd_freeze_selector_2(nd698_axdr_cursor_t *cur, uint32_t oad,
 static int decode_rsd_event_selector_2(nd698_axdr_cursor_t *cur,
                                        nd698_rsd_info_t *rsd)
 {
-    uint8_t *apdu = cur->data;
+    const uint8_t *apdu = cur->data;
     uint16_t value = 0;
     uint8_t tag;
     uint16_t data_len;
@@ -441,7 +444,8 @@ static int decode_rsd_event_selector_2(nd698_axdr_cursor_t *cur,
 
         if (apdu[cur->offset] != ND698_TYPE_NULL) {
             uint8_t unit;
-            value = buf_to_uint16_msb(apdu + cur->offset + 2);
+            value = (uint16_t)(((uint16_t)apdu[cur->offset + 2] << 8)
+                               | (uint16_t)apdu[cur->offset + 3]);
 
             unit = apdu[cur->offset + 1];
             rsd->interval = nd_dl698_ti_to_second(unit, value);

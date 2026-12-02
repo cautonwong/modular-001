@@ -821,6 +821,7 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `action_then_get_deny_quirk` | 安全失败写外层 p[offset]=0 | object ACTION-then-GET |
 | `then_get_no_context` | 合成 GET 置 no_context=1 | object 请求构造 |
 | `object_selector_zero` | object 请求 selector 恒 0 | object 请求构造 |
+| `record_default_capture_list` | RCSD count==0 且 OAD≠0x50020200：协议返回 count 0，target record 实现在自己的选择里展开默认 capture；输出包字节与旧 get_capture_list 一致 | record GET / target record port |
 | `record_deny_rcsd_echo` | 安全拒绝前回显 RCSD 0 占位 | record GET |
 | `record_rsd_fail_double_zero` | RSD 失败先写 0 再 DAR | record GET |
 | `record_type_mismatch` | rsd_ret==0 → TYPE_NOT_MATCH（rcsd 已解） | record GET |

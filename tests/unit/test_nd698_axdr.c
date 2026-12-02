@@ -343,6 +343,21 @@ static void test_rcsd_empty_on_all_select_oad_rejects(void)
     TEST_ASSERT_EQUAL_UINT16(1, cur.offset);
 }
 
+/* record_default_capture_list: a zero RCSD count on a non-0x50020200 OAD is
+ * not an error. The decoder returns count 0 and the target record
+ * implementation expands its own default capture list, so the package bytes
+ * match the legacy get_capture_list expansion. */
+static void test_rcsd_zero_count_is_deferred_to_target(void)
+{
+    uint8_t apdu[] = { 0 };
+    nd698_axdr_cursor_t cur = { apdu, (uint16_t)sizeof(apdu), 0 };
+    uint32_t rcsd[ND698_REQ_RCSD_MAX + 1];
+
+    TEST_ASSERT_EQUAL_INT(1, nd698_rcsd_decode(&cur, 0x40000200u, rcsd));
+    TEST_ASSERT_EQUAL_UINT32(0, rcsd[0]);
+    TEST_ASSERT_EQUAL_UINT16(1, cur.offset);
+}
+
 /* Freeze OI 0x5002 OADs must share one scheme: (oad >> 13) & 7.
  * 0x50042000 is scheme 1 and 0x50044000 is scheme 2, so the list is
  * rejected. */
@@ -426,6 +441,7 @@ int main(void)
     RUN_TEST(test_rcsd_two_oads);
     RUN_TEST(test_rcsd_rejects_over_max);
     RUN_TEST(test_rcsd_empty_on_all_select_oad_rejects);
+    RUN_TEST(test_rcsd_zero_count_is_deferred_to_target);
     RUN_TEST(test_rcsd_rejects_mixed_scheme);
     RUN_TEST(test_record_len_get_rsd_rcsd_pair);
     RUN_TEST(test_get_octet_string);
