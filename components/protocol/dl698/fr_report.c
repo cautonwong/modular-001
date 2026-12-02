@@ -25,37 +25,25 @@
 #define ND_REPORT_SCRATCH_ITEMS 800u
 #define ND_REPORT_SCRATCH_LIST 1040u
 
-static const dl698_parameter_t report_3320_keys[4] = {
-    DL698_PARAM_REPORT_3320_LIST_IR,
-    DL698_PARAM_REPORT_3320_LIST_RS485_1,
-    DL698_PARAM_REPORT_3320_LIST_PLC,
-    DL698_PARAM_REPORT_3320_LIST_RS485_2,
-};
-
-static int report_list_io(void *instance, uint16_t channel, uint8_t *buffer,
-                          uint16_t length, struct context_698_t *ctx, int write)
+/* Thin 3320 list storage forwarders: the product port owns the parameter
+ * access, the protocol owns only the byte codec. */
+static int report_list_read(void *instance, uint16_t channel, uint8_t *buffer,
+                            uint16_t length, struct context_698_t *ctx)
 {
     (void)instance;
-    if (channel >= 4u) {
-        return -1;
-    }
-    return write
-               ? dl698_parameter_write(ctx->parameter,
-                                       report_3320_keys[channel], buffer,
-                                       length)
-               : dl698_parameter_read(ctx->parameter,
-                                      report_3320_keys[channel], buffer,
-                                      length);
+    return ctx->report_port->storage(ctx->report_ctx,
+                                     ND_DL698_REPORT_STORAGE_READ,
+                                     channel, buffer, length);
 }
 
-int dl698_report_list_read(void * instance, uint16_t channel, uint8_t* buffer, uint16_t length, struct context_698_t *ctx)
+static int report_list_write(void *instance, uint16_t channel,
+                             const uint8_t *buffer, uint16_t length,
+                             struct context_698_t *ctx)
 {
-    return report_list_io(instance, channel, buffer, length, ctx, 0);
-}
-
-int dl698_report_list_write(void * instance, uint16_t channel, const uint8_t* buffer, uint16_t length, struct context_698_t *ctx)
-{
-    return report_list_io(instance, channel, (uint8_t *)buffer, length, ctx, 1);
+    (void)instance;
+    return ctx->report_port->storage(ctx->report_ctx,
+                                     ND_DL698_REPORT_STORAGE_WRITE,
+                                     channel, (uint8_t *)buffer, length);
 }
 
 static const nd_dl698_report_port_t *report_port_of(struct context_698_t *ctx)
@@ -108,7 +96,7 @@ int fr_follow_report_optional(void * instance, void * pipeline, nd_dl698_msg_t*)
         return 0;
     }
 
-    if ((dl698_report_list_read(instance, ctx->channel, list_buf,
+    if ((report_list_read(instance, ctx->channel, list_buf,
                                 sizeof(list_buf), ctx) == 0)
         && (nd_report_list_parse(&list, list_buf, sizeof(list_buf)) == 0)
         && port->follow(ctx->report_ctx, ND_DL698_REPORT_LATEST_OAD,
@@ -193,7 +181,7 @@ void EventOut_698_check(void *instance, struct context_698_t *ctx)
         return;
     }
 
-    if ((dl698_report_list_read(instance, FR_698_CHL_PLC, list_buf,
+    if ((report_list_read(instance, FR_698_CHL_PLC, list_buf,
                                 sizeof(list_buf), ctx) == 0)
         && (nd_report_list_parse(&list, list_buf, sizeof(list_buf)) == 0)) {
         list_ptr = &list;
@@ -214,7 +202,7 @@ void report_3320list_2015state_clear(void * instance, struct context_698_t *ctx)
     for (i = 0; i< 4; i++)
     {
         nd_mb_set_report_2015_state(instance, i, 0);
-        (void)dl698_report_list_write(instance, (uint16_t)i, buf, 1, ctx);
+        (void)report_list_write(instance, (uint16_t)i, buf, 1, ctx);
     }
     //跟随上报状态字 存e2p
     nd_mb_do_save_report_2015_state(instance);
@@ -310,11 +298,8 @@ static uint8_t report_3320list_update(void * instance, uint8_t chn, uint8_t add_
     if (port == NULL) {
         return false;
     }
-    if (dl698_report_list_read(instance, (uint16_t)chn, buf, sizeof(buf), ctx) != 0)
-    {
-        return false;
-    }
-    if (nd_report_list_parse(&list, buf, sizeof(buf)) != 0)
+    if ((report_list_read(instance, (uint16_t)chn, buf, sizeof(buf), ctx) != 0)
+        || (nd_report_list_parse(&list, buf, sizeof(buf)) != 0))
     {
         return false;
     }
@@ -340,7 +325,7 @@ static uint8_t report_3320list_update(void * instance, uint8_t chn, uint8_t add_
     {
         return false;
     }
-    return dl698_report_list_write(instance, (uint16_t)chn, buf, sizeof(buf), ctx) == 0;
+    return report_list_write(instance, (uint16_t)chn, buf, sizeof(buf), ctx) == 0;
 }
 
 
@@ -376,11 +361,8 @@ uint8_t active_report_3320list_confirmed(void * instance, struct context_698_t *
     }
     tmpbuf = ctx->apdu_cache;
 
-    if (dl698_report_list_read(instance, FR_698_CHL_PLC, tmpbuf, 241, ctx) != 0)
-    {
-        return false;
-    }
-    if (nd_report_list_parse(&list, tmpbuf, 241) != 0)
+    if ((report_list_read(instance, FR_698_CHL_PLC, tmpbuf, 241, ctx) != 0)
+        || (nd_report_list_parse(&list, tmpbuf, 241) != 0))
     {
         return false;
     }
@@ -394,7 +376,7 @@ uint8_t active_report_3320list_confirmed(void * instance, struct context_698_t *
     {
         return false;
     }
-    return dl698_report_list_write(instance, FR_698_CHL_PLC, tmpbuf, 241, ctx) == 0;
+    return report_list_write(instance, FR_698_CHL_PLC, tmpbuf, 241, ctx) == 0;
 }
 
 
@@ -505,7 +487,7 @@ static int report_build_job(void *instance, struct context_698_t *ctx,
         return 0;
     }
     list_buf = ctx->apdu_cache + ND_REPORT_SCRATCH_LIST;
-    if ((dl698_report_list_read(instance, FR_698_CHL_PLC, list_buf, 241,
+    if ((report_list_read(instance, FR_698_CHL_PLC, list_buf, 241,
                                 ctx) == 0)
         && (nd_report_list_parse(&list, list_buf, 241) == 0)) {
         list_ptr = &list;
@@ -591,7 +573,7 @@ int active_report_handle(void * instance, struct context_698_t *ctx)
         mesg.to = FR_698_PID_PLC_TX;
         mesg.from = FR_698_PID_PLC_TX;
 
-        if ((ctx != NULL) && (ctx->send != NULL)) {
+        if (ctx->send != NULL) {
             ctx->send(instance, NULL, &mesg);
         }
     }

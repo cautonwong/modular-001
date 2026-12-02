@@ -708,6 +708,33 @@ static int report_state(void *ctxp, nd_dl698_report_state_action_t action,
     }
 }
 
+static const uint16_t report_3320_list_ids[4] = {
+    Report3320_OADList1,
+    Report3320_OADList2,
+    Report3320_OADList3,
+    Report3320_OADList4,
+};
+
+static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
+                          uint16_t channel, uint8_t *buffer, uint16_t length)
+{
+    nd_dl698_report_ctx_t *ctx = ctxp;
+    uint32_t address;
+
+    if ((ctx == NULL) || (ctx->resource == NULL) || (channel >= 4u)) {
+        return -1;
+    }
+    address = ((uint32_t)RES_DEV_EEPROM << 24)
+              + ((uint32_t)mbase_block_parameter << 16)
+              + report_3320_list_ids[channel];
+    if (action == ND_DL698_REPORT_STORAGE_READ) {
+        return nd_get_index_port(ctx->resource, address, buffer, length) < 0
+                   ? -1 : 0;
+    }
+    return nd_set_index_port(ctx->resource, address, buffer, length) < 0
+               ? -1 : 0;
+}
+
 static const nd_dl698_report_port_t report_port = {
     .next = report_next,
     .source = report_source,
@@ -716,6 +743,7 @@ static const nd_dl698_report_port_t report_port = {
     .state = report_state,
     .list = report_list,
     .follow = report_follow,
+    .storage = report_storage,
 };
 
 const nd_dl698_report_port_t *dl698_report_port(void)

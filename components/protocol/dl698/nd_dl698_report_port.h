@@ -84,6 +84,11 @@ typedef struct nd_dl698_report_value {
     uint8_t sub;   /* confirmation variant sub-index out */
 } nd_dl698_report_value_t;
 
+typedef enum {
+    ND_DL698_REPORT_STORAGE_READ = 0, /* 3320 list parameter bytes */
+    ND_DL698_REPORT_STORAGE_WRITE
+} nd_dl698_report_storage_action_t;
+
 typedef struct nd_dl698_report_port {
     /* 1: job ready, 0: nothing due (wait/none), <0: error. */
     int (*next)(void *ctx, const nd_dl698_report_query_t *query,
@@ -109,6 +114,9 @@ typedef struct nd_dl698_report_port {
     int (*follow)(void *ctx, nd_dl698_report_follow_action_t action,
                   uint16_t channel, const nd_dl698_report_list_t *list,
                   nd_dl698_report_value_t *value);
+    /* 3320 list parameter storage; the protocol owns the byte codec only. */
+    int (*storage)(void *ctx, nd_dl698_report_storage_action_t action,
+                   uint16_t channel, uint8_t *buffer, uint16_t length);
 } nd_dl698_report_port_t;
 
 #endif /* ND_PROTOCOL_DL698_REPORT_PORT_H */

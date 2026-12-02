@@ -21,8 +21,13 @@ int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_ob
     uint8_t tempbuf[250] = {0};
     uint8_t* tmp = tempbuf;
     uint8_t i, count, unit_size;
+    struct context_698_t *ctx_698 =
+        (struct context_698_t *)stategrid_dl698_plc_ctx(instance);
 
-    if (dl698_report_list_read(instance, req->channel, tempbuf, 241, (struct context_698_t *)stategrid_dl698_plc_ctx(instance)) != 0)
+    if (ctx_698->report_port->storage(ctx_698->report_ctx,
+                                      ND_DL698_REPORT_STORAGE_READ,
+                                      (uint16_t)req->channel, tempbuf, 241)
+        != 0)
     {
         return -DAR_OTHERS_ERROR;
     }

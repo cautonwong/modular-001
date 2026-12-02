@@ -25,11 +25,11 @@ components/protocol/dl698/fr_698_state.c 26
 components/protocol/dl698/fr_698_tx.c 126
 components/protocol/dl698/fr_axdr.c 1003
 components/protocol/dl698/fr_axdr_codec.c 438
-components/protocol/dl698/fr_report.c 611
+components/protocol/dl698/fr_report.c 593
 components/protocol/dl698/fr_report_frames.c 181
 components/protocol/dl698/parameter_port.c 21
 components/protocol/dl698/report_encoder.c 215
 components/protocol/dl698/report_list.c 58
 components/protocol/dl698/security_encoder.c 35
 components/protocol/dl698/security_mode_map.c 223
-total 7736
+total 7718
