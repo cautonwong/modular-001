@@ -376,7 +376,7 @@ static void test_esam_info_error_falls_back_to_body_seconds(void)
                              effect_value(&sink, ND698_EFFECT_ESAM_DEADLINE));
 }
 
-static void test_connect_deadline_keeps_body_time_without_clamp(void)
+static void test_stored_timeout_below_esam_is_kept(void)
 {
     uint8_t request[38 + 10];
     uint8_t out[160];
@@ -387,6 +387,7 @@ static void test_connect_deadline_keeps_body_time_without_clamp(void)
     uint16_t out_len = 0;
 
     info_timeout = 600;
+    meter_timeout[0] = 100;
     make_body(request, 1, 0x0100, 0x0200, 0x0100);
     request[38] = ND698_TYPE_VISIBLE_STRING;
     request[39] = 8;
@@ -397,9 +398,9 @@ static void test_connect_deadline_keeps_body_time_without_clamp(void)
                                  0, 100, (nd_span_t){ request, sizeof(request) },
                                  (nd_mut_span_t){ out, sizeof(out), 0 },
                                  &out_len, &sink));
-    TEST_ASSERT_EQUAL_UINT32(356, session.connect_deadline);
+    TEST_ASSERT_EQUAL_UINT32(200, session.connect_deadline);
     TEST_ASSERT_EQUAL_UINT32(700, session.esam_deadline);
-    TEST_ASSERT_EQUAL_UINT32(256,
+    TEST_ASSERT_EQUAL_UINT32(100,
                              effect_value(&sink, ND698_EFFECT_CONNECT_DEADLINE));
     TEST_ASSERT_EQUAL_UINT32(600,
                              effect_value(&sink, ND698_EFFECT_ESAM_DEADLINE));
@@ -441,7 +442,7 @@ int main(void)
     RUN_TEST(test_symmetry_connect_writes_rn_mac_tail);
     RUN_TEST(test_symmetry_failure_rejects_without_clearing_esam);
     RUN_TEST(test_esam_info_error_falls_back_to_body_seconds);
-    RUN_TEST(test_connect_deadline_keeps_body_time_without_clamp);
+    RUN_TEST(test_stored_timeout_below_esam_is_kept);
     RUN_TEST(test_effect_sink_counts_overflow);
     RUN_TEST(test_release_clears_and_requests_program_list_clear);
     RUN_TEST(test_tick_emits_session_timeout);

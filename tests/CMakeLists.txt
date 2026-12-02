@@ -372,6 +372,9 @@ target_sources(test_nd698_session PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
     ${BLADE_ROOT}/components/core/types/utils.c
 )
+target_sources(test_nd698_security PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
+)
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c
 )

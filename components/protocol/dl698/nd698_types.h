@@ -211,6 +211,19 @@ enum {
 #define RPT_2015_SWITCH_OFF_SUCCEES (1u << 17)
 #define RPT_2015_SWITCH_ON_SUCCEES  (1u << 16)
 
+/* Internal result: status for control flow, DAR only when an error answer is
+ * built at the response boundary. */
+typedef enum {
+    ND698_STATUS_OK = 0,
+    ND698_STATUS_SILENT,
+    ND698_STATUS_ERROR
+} nd698_status_t;
+
+typedef struct {
+    nd698_status_t status;
+    int dar;
+} nd698_result_t;
+
 /* Write an octet-string OI header (TYPE 0x09, length 2, OI). */
 uint8_t nd698_axdr_put_oid(uint8_t *buf, uint16_t oi);
 

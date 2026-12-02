@@ -154,6 +154,15 @@ static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
     }
 }
 
+static uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
+                                      uint8_t client)
+{
+    if ((bind->meter != NULL) && (bind->meter->connect_timeout != NULL)) {
+        return (*bind->meter->connect_timeout(bind->meter->ctx))[client];
+    }
+    return 0;
+}
+
 /* Visible-string password after the 38-byte body. */
 static int password_extract(nd_span_t request, const uint8_t **data,
                             uint16_t *data_len)
@@ -189,7 +198,7 @@ static void session_start(nd698_session_t *session,
                           const nd698_engine_bind_t *bind,
                           uint8_t client, uint8_t channel,
                           uint8_t invalidate_term, const uint8_t *body,
-                          uint32_t now, nd_mut_span_t out,
+                          uint32_t current, uint32_t now, nd_mut_span_t out,
                           uint16_t timeout_offset,
                           nd698_effect_sink_t *effects)
 {
@@ -197,7 +206,7 @@ static void session_start(nd698_session_t *session,
     nd_dl698_connect_info_t info_req;
     nd_dl698_connect_status_t status = ND_DL698_CONNECT_ESAM_INFO_ERROR;
     uint32_t timeout = 0;
-    uint32_t connect_timeout;
+    uint32_t connect_timeout = current;
 
     memcpy(info, body, sizeof(info));
     info_req.client_index = client;
@@ -214,11 +223,10 @@ static void session_start(nd698_session_t *session,
                         | ((uint32_t)info[2] << 8) | (uint32_t)info[3]);
     }
 
-    connect_timeout = session->cfg.connect_time;
     if (timeout == 0) {
-        timeout = connect_timeout;
+        timeout = current;
     }
-    if (connect_timeout > timeout) {
+    if (current > timeout) {
         mem_swap_cpy(out.ptr + timeout_offset, (uint8_t *)&timeout, 4);
         connect_timeout = timeout;
     }
@@ -310,8 +318,9 @@ int nd698_session_connect(nd698_session_t *session,
         if (status == ND_DL698_CONNECT_OK) {
             write_result(out, out_len, 0, 0);
             session_start(session, bind, client_index, channel, 0,
-                          request.ptr, now_seconds, out, timeout_offset,
-                          effects);
+                          request.ptr,
+                          meter_connect_timeout(bind, client_index),
+                          now_seconds, out, timeout_offset, effects);
             push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
                         client_index, channel, ca);
             return 1;
@@ -353,8 +362,8 @@ int nd698_session_connect(nd698_session_t *session,
             }
             session_start(session, bind, client_index, channel,
                           (uint8_t)(client_index == 1), request.ptr,
-                          now_seconds, out, timeout_offset,
-                          effects);
+                          session->cfg.connect_time, now_seconds, out,
+                          timeout_offset, effects);
             push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
                         client_index, channel, ca);
             return 1;
