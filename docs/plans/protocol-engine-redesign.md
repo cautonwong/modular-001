@@ -880,7 +880,7 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `esam_rn_clamp_64` | RN 存储截断 64 | esam handle |
 | `esam_encode_9000` | esam_err 0x9000 且 MAC 0/4 才写尾 | esam encode |
 | `report_3011_selector_9` | 3011 用 selector 9、容量 300、end tag 0 | report encode |
-| `report_event_esam_tail` | event_type 才带 RN/MAC 尾，异常芯片带随机数 | report encode |
+| `report_event_esam_tail` | 3011 与正常帧都带 `02 0c 随机12 04 MAC` 尾；异常芯片用 `ff ff ff ff` 且不取 ESAM 签名；随机数始终在尾里 | report encode |
 | `report_list_lsb` | 3320 列表 OAD 小端 | report list |
 | `report_follow_flag` | 跟随上报标志与时间标记尾 | report |
 | `645_scramble_33` | 645 APDU 始终 +0x33 | 645 frame |

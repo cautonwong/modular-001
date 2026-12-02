@@ -379,11 +379,23 @@ target_sources(test_nd698_esam PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
 )
+target_sources(test_nd698_report PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_report.c
+)
 target_sources(test_nd698_request PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_request.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_time.c
     ${BLADE_ROOT}/components/core/types/utils.c
+)
+target_sources(test_nd698_object PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_object.c
+)
+target_sources(test_nd698_record PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_record.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/core/types/rtc.c
 )
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c

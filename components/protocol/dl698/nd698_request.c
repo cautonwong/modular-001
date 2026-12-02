@@ -221,7 +221,9 @@ int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
         }
         return ((uint32_t)pos + (uint32_t)tag_len == apdu.len) ? 0 : -1;
     default:
-        /* REPORT-Response carries no OAD list and no time tag. */
+        /* REPORT-Response: the ACK body is the count octet plus the OADs. */
+        req->oads = (nd_span_t){ apdu.ptr + body_start,
+                                 (uint16_t)(apdu.len - body_start) };
         return 0;
     }
 
