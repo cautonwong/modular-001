@@ -29,9 +29,10 @@ uint16_t fr_698_rx_remaining(const struct context_698_t *ctx)
     }
     return (uint16_t)(ctx->apdu_rx_len - ctx->apdu_rx_offset);
 }
-int fr_698_object_get(void *unused, struct context_698_t *unused2,
-                      uint32_t unused3, uint8_t *unused4,
-                      uint16_t unused5, uint8_t unused6)
+int fr_698_object_call(struct context_698_t *unused, uint8_t unused2,
+                       uint32_t unused3, uint8_t *unused4,
+                       uint16_t unused5, uint8_t unused6,
+                       uint8_t *unused7)
 {
     (void)unused;
     (void)unused2;
@@ -39,6 +40,7 @@ int fr_698_object_get(void *unused, struct context_698_t *unused2,
     (void)unused4;
     (void)unused5;
     (void)unused6;
+    (void)unused7;
     return 0;
 }
 

@@ -11,9 +11,9 @@
 
 int __get_apdu_data_len(struct context_698_t* ctx);
 uint16_t fr_698_rx_remaining(const struct context_698_t *ctx);
-int fr_698_object_get(void * instance, struct context_698_t *ctx,
-                      uint32_t oad, uint8_t *out, uint16_t capacity,
-                      uint8_t no_context);
+int fr_698_object_call(struct context_698_t *ctx, uint8_t access,
+                       uint32_t oad, uint8_t *out, uint16_t capacity,
+                       uint8_t no_context, uint8_t *no_reply);
 int fr_segments_handle(void * instance, void * pipeline,
                        nd_dl698_msg_t* mesg);
 int handle_scrambler(void * instance, void * pipeline,
@@ -22,10 +22,6 @@ int __fr_segment_tx_handle(void * instance,
                            void * pipeline, nd_dl698_msg_t* mesg);
 int __fr_send_handle(void * instance, void * pipeline,
                      nd_dl698_msg_t* mesg);
-int fr_check_service_and_choice(void * instance,
-                                void * pipeline,
-                                nd_dl698_msg_t* mesg);
-
 int fr_ctx_clear(void * instance, void * pipeline,
                  nd_dl698_msg_t* mesg);
 
@@ -51,8 +47,6 @@ int get_GET_Request_len(void * instance,
 int get_SET_and_ACTION_Request_len(void * instance,
                                    void * pipeline,
                                    nd_dl698_msg_t* mesg);
-int support_broadcast_addr_cmd_check(uint8_t cmd, uint32_t oad);
-
 /* One CRC-16/X-25 update step for the 698 frame layer. */
 uint16_t nd698_crc16(uint16_t crc, uint8_t byte);
 uint16_t nd698_crc16_finish(uint16_t crc);

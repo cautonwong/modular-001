@@ -18,35 +18,30 @@
 int get_GET_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint16_t tmp_num = 1, rsd_len = 0, rcsd_len = 0;
-    int i = 0;
-    uint8_t list = 0;
-
+    uint16_t tmp_num = 1, rsd_len, rcsd_len;
     uint8_t *apdu = ctx->apdu_d_rx + ctx->apdu_rx_offset;
-    uint8_t  *p;
+    uint8_t *p = apdu;
+    uint8_t list = 1;
+    int i;
 
-    p = apdu;
     if (ctx->choice > GetRequestNext){
         return -1;
     }
-    if (ctx->choice == GetRequestNext){
+    if (GetRequestNext == ctx->choice){
         p += 2;
     }else{
-        list = 1;
-        if ((ctx->choice == 0x02) || (ctx->choice == 0x04)){
-
+        if ((ctx->choice == GetRequestNormalList) ||
+            (ctx->choice == GetRequestRecordList)){
             p += axdr_decode(TYPE_octet_string, p, &tmp_num);
-            list = tmp_num;
-            //list = apdu[0];
-            //len++;
+            list = (uint8_t)tmp_num;
         }
-
         for (i = 0; i < list; i++){
             if ((uint16_t)(p - apdu) + 4 > fr_698_rx_remaining(ctx)){
                 return -1;
             }
             p += 4;
-            if ((ctx->choice == 0x03) || (ctx->choice == 0x04)){
+            if ((ctx->choice == GetRequestRecord) ||
+                (ctx->choice == GetRequestRecordList)){
                 rsd_len = 0;
                 rcsd_len = 0;
                 p += axdr_record_len_get(p,
@@ -61,15 +56,16 @@ int get_GET_Request_len(void *, void * pipeline, nd_dl698_msg_t*)
     return (p - apdu);
 }
 
-
-static nd_dl698_object_fn fr_get_port_method(const nd_dl698_object_port_t *port,
-                                             uint8_t oia1)
+/* Class OI to port method. GET may read energy and demand; SET/ACTION may
+ * not, so the shared switch guards those two entries by access. */
+static nd_dl698_object_fn fr_object_method(const nd_dl698_object_port_t *port,
+                                           uint8_t access, uint8_t oia1)
 {
     switch (oia1) {
     case 0x0:
-        return port->energy;
+        return (ND_DL698_ACCESS_GET == access) ? port->energy : NULL;
     case 0x1:
-        return port->demand;
+        return (ND_DL698_ACCESS_GET == access) ? port->demand : NULL;
     case 0x2:
     case 0x4:
         return port->parameter;
@@ -77,46 +73,49 @@ static nd_dl698_object_fn fr_get_port_method(const nd_dl698_object_port_t *port,
         return port->event;
     case 0x5:
         return port->freeze;
-    case 0x8:
-        return port->control;
-    case 0x7:
-    case 0xF:
-        return port->other;
     case 0x6:
     case 0xE:
         return port->monitor;
+    case 0x7:
+    case 0xF:
+        return port->other;
+    case 0x8:
+        return port->control;
     default:
         return NULL;
     }
 }
 
-/* Runs one GET through the product port. The caller supplies the output
- * buffer and capacity; no_context mirrors the legacy internal read with no
- * live 698 session. */
-int fr_698_object_get(void * instance, struct context_698_t *ctx,
-                      uint32_t oad, uint8_t *out, uint16_t capacity,
-                      uint8_t no_context)
+/* One product-port round trip for GET, SET and ACTION. GET answers into out
+ * and returns its length; SET/ACTION pass the request tail as data. An
+ * unknown class keeps the legacy DAR of its direction. */
+int fr_698_object_call(struct context_698_t *ctx, uint8_t access, uint32_t oad,
+                       uint8_t *out, uint16_t capacity, uint8_t no_context,
+                       uint8_t *no_reply)
 {
-    const nd_dl698_object_port_t *port = ctx->object_port;
     nd_dl698_object_fn method = NULL;
     nd_dl698_object_req_t req;
     nd_dl698_object_rsp_t rsp;
     int r;
 
-    (void)instance;
-    if (port != NULL) {
-        method = fr_get_port_method(port, get_OAD_OIA1(oad));
+    if (ctx->object_port != NULL) {
+        method = fr_object_method(ctx->object_port, access, get_OAD_OIA1(oad));
     }
     if (method == NULL) {
-        return -DAR_OBJECT_NOT_EXIST;
+        return (ND_DL698_ACCESS_GET == access) ? -DAR_OBJECT_NOT_EXIST
+                                               : -DAR_RW_REJECT;
     }
 
     memset(&req, 0, sizeof(req));
     req.oad = oad;
     req.oid = get_OAD_OI(oad);
-    req.access = ND_DL698_ACCESS_GET;
+    req.access = access;
     req.ca = 0xFF;
     req.no_context = no_context;
+    if (ND_DL698_ACCESS_GET != access) {
+        req.data = ctx->apdu_d_rx + ctx->apdu_rx_offset;
+        req.data_len = fr_698_rx_remaining(ctx);
+    }
     if (!no_context) {
         req.channel = ctx->channel;
         req.sa = ctx->SA;
@@ -138,116 +137,69 @@ int fr_698_object_get(void * instance, struct context_698_t *ctx,
     if (r < 0) {
         return (rsp.dar > 0) ? -(int)rsp.dar : -DAR_OTHERS_ERROR;
     }
+    if (no_reply != NULL) {
+        *no_reply = rsp.no_reply;
+    }
     return (int)rsp.length;
 }
 
-/* Every object class goes through the product port; an unknown class is
- * rejected with the same DAR the legacy resource map returned. */
-static int fr_get_object(void * instance, struct context_698_t *ctx,
-                         uint32_t oad, struct fifo_t *cache)
-{
-    return fr_698_object_get(instance, ctx, oad, ctx->apdu_cache,
-                             apdu_cache_getFree(cache), 0);
-}
-
-static int fr_get_one_object(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
+/* GET-Request-Normal[List]: echo the OAD, reserve the result byte, then the
+ * product answer or its DAR. */
+static int fr_get_normal(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     struct fifo_t* cache = ctx->apdu;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
-    uint32_t oad = mesg->id;
-    uint16_t offset = 0;
-    int r = 0;
+    uint8_t* rx = ctx->apdu_d_rx;
+    int r;
 
-    if (((mesg->ctrl & 0x7f) == 0x06) ||
-        ((mesg->ctrl & 0x7f) == 0x07))
+    while (mesg->oad_n-- > 0)
     {
-        uint8_t type = apdu_rx[ctx->apdu_rx_offset++];
-        if (type == 0x09)//octet-string
-        {
-            uint8_t octet_len = apdu_rx[ctx->apdu_rx_offset++];
-            memcpy(p + cache->wr, apdu_rx+ctx->apdu_rx_offset, octet_len);
-            ctx->apdu_rx_offset += octet_len;
-            //todo write data
-            p[cache->wr++] = 0x00;
+        uint16_t offset;
+
+        if (apdu_cache_getFree(cache) <= 6){
+            continue;
         }
-    }
-    else
-    {
+        mesg->id = buf_to_uint32_msb(rx + ctx->apdu_rx_offset);
+        memcpy(p + cache->wr, rx + ctx->apdu_rx_offset, 4);
+        cache->wr += 4;
+        ctx->apdu_rx_offset += 4;
+
         offset = cache->wr;
         p[cache->wr++] = 0x01;
-
-        r = security_mode_word_check(instance, pipeline, 0, oad);
+        r = security_mode_word_check(instance, pipeline, 0, mesg->id);
         if(r < 0){
-            ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
+            ctx->apdu_rx_offset += axdr_get_len(rx + ctx->apdu_rx_offset,
                                                 fr_698_rx_remaining(ctx));
             p[offset] = 0x00;//DAR
-            p[cache->wr++] = -r;
-            return 1;
+            p[cache->wr++] = (uint8_t)-r;
+            continue;
         }
 
-        if(2 != ctx->timeTag_valid){
-            r = fr_get_object(instance, ctx, oad, cache);
-        }else{
-            r = -DAR_TIME_TAG_INVALID;
-        }
+        r = (2 != ctx->timeTag_valid)
+            ? fr_698_object_call(ctx, ND_DL698_ACCESS_GET, mesg->id,
+                                 ctx->apdu_cache, apdu_cache_getFree(cache),
+                                 0, NULL)
+            : -DAR_TIME_TAG_INVALID;
         if (r < 0)
         {
             p[offset] = 0x00;//DAR
-            p[cache->wr++] = -r;
-            //r = axdr_get_len(apdu_rx + ctx->apdu_rx_offset);
+            p[cache->wr++] = (uint8_t)-r;
+        }
+        else if (apdu_cache_getFree(cache) < (uint16_t)r)
+        {
+            p[offset] = 0x00;//DAR
+            p[cache->wr++] = DAR_BUFFER_OVERFLOW;
         }
         else
         {
-
-            if (apdu_cache_getFree(cache) < r)
-            {
-                p[offset] = 0x00;//DAR
-                p[cache->wr++] = DAR_BUFFER_OVERFLOW; //越界
-            }
-            else
-            {
-                ndv_memcopy((p + cache->wr), ctx->apdu_cache, r);
-                cache->wr += r;//DAR
-            }
+            ndv_memcopy((p + cache->wr), ctx->apdu_cache, (uint16_t)r);
+            cache->wr += (uint16_t)r;
         }
     }
 
     return 1;
 }
-
-static int __fr_handle_get_normal_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
-{
-    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* cache = ctx->apdu;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = cache->buf_ptr;
-    uint16_t n = 0;
-
-    uint8_t oad_n = mesg->oad_n;
-
-    while (oad_n-- > 0)
-    {
-        if (apdu_cache_getFree(cache) > 6){
-            mesg->id = buf_to_uint32_msb(apdu_rx+ctx->apdu_rx_offset);
-            memcpy(p + cache->wr, apdu_rx+ctx->apdu_rx_offset, 4);
-            cache->wr += 4;
-            ctx->apdu_rx_offset += 4;
-
-            if (fr_get_one_object(instance, pipeline, mesg) < 0)
-            {
-                return DAR_OTHERS_ERROR;
-            }
-            cache->wr += n;
-        }
-    }
-
-
-    return 1;
-}
-
-
 
 /* Skip the rest of the failed field and write the DAR tail. Callers that
  * already echoed an RCSD placeholder write it before calling. */
@@ -261,156 +213,119 @@ static int record_request_fail(struct context_698_t *ctx, struct fifo_t *cache,
     return result;
 }
 
-static int __fr_handle_get_record_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
+/* GET-Request-Record[List]: decode the selection in the protocol, let the
+ * product read the records, then flag the package or its DAR. */
+static int fr_get_record(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-
     struct fifo_t* cache = ctx->apdu;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint8_t* p = cache->buf_ptr;
-    uint8_t oad_n = mesg->oad_n;
-    uint32_t rcsd_list[(REQ_RCSD_MAXNUM+1)]; //个数 + n个OAD  //[0][]协议筛选  [1][]事件全关联对象
+    uint8_t* rx = ctx->apdu_d_rx;
+    uint32_t rcsd_list[(REQ_RCSD_MAXNUM+1)];
     struct rsd_info_t rsd_info;
-    int ret, rsd_ret, rcsd_ret;
+    int rsd_ret, ret;
 
-    while (oad_n-- > 0)
+    while (mesg->oad_n-- > 0)
     {
-        if (apdu_cache_getFree(cache) > 8) //待调整
-        {
-            nd_dl698_record_req_t req;
-            nd_dl698_record_rsp_t rsp;
-            uint16_t offset;
-            uint16_t capacity;
+        nd_dl698_record_req_t req;
+        nd_dl698_record_rsp_t rsp;
+        uint16_t offset;
+        uint16_t capacity;
 
-            //OAD
-            mesg->id = buf_to_uint32_msb(apdu_rx+ctx->apdu_rx_offset);
-            memcpy(p + cache->wr, apdu_rx+ctx->apdu_rx_offset, 4);
-            cache->wr += 4;
-            ctx->apdu_rx_offset += 4;
-
-
-            //RSD
-            rsd_ret = rsd_decode(instance, pipeline, mesg->id, &rsd_info);
-            if (rsd_ret < 0)
-            {
-                p[cache->wr++] = 0x00; //rcsd
-                return record_request_fail(ctx, cache, p, rsd_ret);
-            }
-
-            //RCSD
-            rcsd_ret = rcsd_decode(instance, pipeline,mesg->id, rcsd_list);
-
-            if(rsd_ret == 0)
-            {
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = DAR_TYPE_NOT_MATCH;
-                return -DAR_TYPE_NOT_MATCH;
-            }
-
-            if ((rcsd_ret < 0 ))
-            {
-                return record_request_fail(ctx, cache, p, rcsd_ret);  // 想返回dar  如何处理 ？？
-            }
-
-            //安全模式判断
-            ret = security_mode_word_check(instance, pipeline, 0, mesg->id);
-            if(ret < 0){
-                return record_request_fail(ctx, cache, p, ret);
-            }
-
-            //--------读取事件时 确认上报         - 读取失败也确认
-            if ((mesg->id & 0xF0000000) == 0x30000000)
-            {
-                uint32_t record_index;
-                uint8_t channel = (ctx->channel < FR_698_CHL_NUM) ? ctx->channel : 0;
-
-                if ((check_record_table_oad__support(instance, mesg->id) >= 0)
-                    && !((get_OAD_OI(mesg->id) == 0x3005)
-                         && (get_OAD_Attribute(mesg->id) != 7))
-                    && (nd_record_storage_save_index(ctx->record_storage,
-                                                     mesg->id,
-                                                     &record_index) >= 0))
-                {
-                    report_3320list_confirmed(instance, channel, mesg->id, 0, ctx);
-                }
-            }
-            //--------
-
-            offset = cache->wr++;
-            capacity = apdu_cache_getFree(cache);
-            if (capacity > 3) //预留 长度数据
-            {
-                capacity -= 3;
-            }
-            if ((ctx->security_choice == SECURITY_CHOICE_0_Plaintext)
-                || (ctx->security_choice == SECURITY_CHOICE_1_Ciphertext))
-            {
-                if (capacity > Reserved_EsamENCode_Len) //预留 加密数据
-                {
-                    capacity -= Reserved_EsamENCode_Len;
-                }
-            }
-            memset(&req, 0, sizeof(req));
-            req.oad = mesg->id;
-            req.selector = rsd_info.select;
-            req.mode = rsd_info.mode;
-            req.last_no = rsd_info.last_no;
-            req.start_mark = rsd_info.start_mark;
-            req.end_mark = rsd_info.end_mark;
-            req.interval = rsd_info.interval;
-            req.interval_special = rsd_info.interval_special;
-            req.rcsd = &rcsd_list[1];
-            req.rcsd_n = (uint8_t)rcsd_list[0];
-            req.out = p + cache->wr;
-            req.capacity = capacity;
-            rsp.length = 0;
-            rsp.dar = 0;
-
-            ret = ctx->record_port->read(ctx->record_ctx, &req, &rsp);
-            if (ret < 0)
-            {
-                p[offset] = 0;
-                p[offset + 1] = (uint8_t)rsp.dar; // 无记录
-                cache->wr += 1;
-                return -DAR_OTHERS_ERROR;
-            }
-            p[offset] = 1;// 有记录
-            cache->wr += rsp.length;
+        if (apdu_cache_getFree(cache) <= 8){
+            continue;
         }
+        mesg->id = buf_to_uint32_msb(rx + ctx->apdu_rx_offset);
+        memcpy(p + cache->wr, rx + ctx->apdu_rx_offset, 4);
+        cache->wr += 4;
+        ctx->apdu_rx_offset += 4;
+
+        rsd_ret = rsd_decode(instance, pipeline, mesg->id, &rsd_info);
+        if (rsd_ret < 0)
+        {
+            p[cache->wr++] = 0x00; //rcsd
+            return record_request_fail(ctx, cache, p, rsd_ret);
+        }
+        ret = rcsd_decode(instance, pipeline, mesg->id, rcsd_list);
+        if (0 == rsd_ret)
+        {
+            p[cache->wr++] = 0x00;//DAR
+            p[cache->wr++] = DAR_TYPE_NOT_MATCH;
+            return -DAR_TYPE_NOT_MATCH;
+        }
+        if (ret < 0)
+        {
+            return record_request_fail(ctx, cache, p, ret);
+        }
+
+        ret = security_mode_word_check(instance, pipeline, 0, mesg->id);
+        if(ret < 0){
+            return record_request_fail(ctx, cache, p, ret);
+        }
+
+        if ((mesg->id & 0xF0000000) == 0x30000000)
+        {
+            uint32_t record_index;
+            uint8_t channel = (ctx->channel < FR_698_CHL_NUM) ? ctx->channel : 0;
+
+            if ((check_record_table_oad__support(instance, mesg->id) >= 0)
+                && !((get_OAD_OI(mesg->id) == 0x3005)
+                     && (get_OAD_Attribute(mesg->id) != 7))
+                && (nd_record_storage_save_index(ctx->record_storage,
+                                                 mesg->id,
+                                                 &record_index) >= 0))
+            {
+                report_3320list_confirmed(instance, channel, mesg->id, 0, ctx);
+            }
+        }
+
+        offset = cache->wr++;
+        capacity = apdu_cache_getFree(cache);
+        if (capacity > 3)
+        {
+            capacity -= 3;
+        }
+        if ((ctx->security_choice == SECURITY_CHOICE_0_Plaintext)
+            || (ctx->security_choice == SECURITY_CHOICE_1_Ciphertext))
+        {
+            if (capacity > Reserved_EsamENCode_Len)
+            {
+                capacity -= Reserved_EsamENCode_Len;
+            }
+        }
+        memset(&req, 0, sizeof(req));
+        req.oad = mesg->id;
+        req.selector = rsd_info.select;
+        req.mode = rsd_info.mode;
+        req.last_no = rsd_info.last_no;
+        req.start_mark = rsd_info.start_mark;
+        req.end_mark = rsd_info.end_mark;
+        req.interval = rsd_info.interval;
+        req.interval_special = rsd_info.interval_special;
+        req.rcsd = &rcsd_list[1];
+        req.rcsd_n = (uint8_t)rcsd_list[0];
+        req.out = p + cache->wr;
+        req.capacity = capacity;
+        rsp.length = 0;
+        rsp.dar = 0;
+
+        if (ctx->record_port->read(ctx->record_ctx, &req, &rsp) < 0)
+        {
+            p[offset] = 0;
+            p[offset + 1] = (uint8_t)rsp.dar;
+            cache->wr += 1;
+            return -DAR_OTHERS_ERROR;
+        }
+        p[offset] = 1;
+        cache->wr += rsp.length;
     }
 
-    return 1;
-}
-
-static int __fr_handle_get_next_request(void *, void *, nd_dl698_msg_t*)
-{
-
-    // 恢复上一个读取上下文信息
-
-    //调用api获取内容
-    //    return record_data_package(instance, oad, buf, rsd_info, rcsd_info,  ctx);
-    //  ctx->next_que = 1; 几条
-    //判断是否大于1800
-
-    return 1;
-}
-
-static int __fr_handle_get_md5_request(void *, void *, nd_dl698_msg_t*)
-{
-    return 1;
-}
-
-static int __fr_handle_get_simplify_record_request(void *, void *, nd_dl698_msg_t*)
-{
     return 1;
 }
 
 int fr_handle_get_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    struct fifo_t* cache = ctx->apdu;
-    uint8_t data[16] = {0};
-    uint8_t next_choice = 0;
 
     if(GET_Request != ctx->service){
         return 0;
@@ -420,52 +335,17 @@ int fr_handle_get_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg
     {
         case GetRequestNormal:
         case GetRequestNormalList:
-            ctx->next_index = 0;
-            __fr_handle_get_normal_request(instance, pipeline, mesg);
-            next_choice = 1;
-            ctx->next_last_frm = 0;
-            ctx->next_index2_frm = 0;
-            break;
+            fr_get_normal(instance, pipeline, mesg);
+            return 1;
         case GetRequestRecord:
         case GetRequestRecordList:
-            ctx->next_index = 0;
-            __fr_handle_get_record_request(instance, pipeline, mesg);
-            next_choice = 2;
-            ctx->next_last_frm = 0;
-            ctx->next_index2_frm = 0;
-            break;
+            fr_get_record(instance, pipeline, mesg);
+            return 1;
         case GetRequestNext:
-            __fr_handle_get_next_request(instance, pipeline, mesg);
-            ctx->next_index2_frm++;
-            next_choice = ctx->next_choice;
-            break;
         case GetRequestMD5:
-            ctx->next_index = 0;
-            __fr_handle_get_md5_request(instance, pipeline, mesg);
-            break;
         case GetRequestSimplifyRecord:
-            ctx->next_index = 0;
-            __fr_handle_get_simplify_record_request(instance, pipeline, mesg);
-            break;
+            return 1;
         default:
             return -2;
-            break;
     }
-
-    if(1 == ctx->next_index){
-        ctx->next_index1_frm=0;
-        ctx->next_choice = next_choice;
-        ctx->next_que = 1;
-        if(0 == ctx->next_choice){
-            ctx->next_que = 0;
-        }
-        data[0] = 0x85;
-        data[1] = 0x05;
-        data[2] = cache->buf_ptr[2];
-        memcpy(data + 3, &ctx->next_last_frm, 5);
-        memcpy(ctx->apdu->buf_ptr, data+5, 3);
-        fifoBuf_update_rd(ctx->apdu, 5, 0);
-        memcpy(ctx->apdu->buf_ptr + ctx->apdu->rd, data, 5);
-    }
-    return 1;
 }
