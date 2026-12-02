@@ -103,8 +103,8 @@ size_t nd698_engine_size(void);
 void nd698_engine_init(void *storage, size_t size,
                        const nd698_engine_bind_t *bind);
 
-/* 送入一个接收字节；FRAME_OK 表示可以取响应。 */
-nd698_rx_event_t nd698_engine_feed(void *engine, uint8_t byte);
+/* 送入一个接收字节；FRAME_READY 表示可以取响应。 */
+nd698_engine_rx_t nd698_engine_feed(void *engine, uint8_t byte);
 
 /* 推进上报重试与会话 deadline；只读 now。 */
 void nd698_engine_tick(void *engine, uint32_t now_seconds);
@@ -133,7 +133,7 @@ effect 队列固定 8 条：`take_effects` 取走至多 `capacity` 条，剩余�
 target 侧替换（`stategrid_meter_entry.c`）：
 
 - `stategrid_698_poll`：删掉 `fr_rx_698_entry` → `fr_gatekeeper_698_server`
-  链，改成逐字节 `nd698_engine_feed`；`FRAME_OK` 时 `take_response` 到
+  链，改成逐字节 `nd698_engine_feed`；`FRAME_READY` 时 `take_response` 到
   target 自己的 tx 缓冲（每次调用传入，不是 bind 字段），再写
   `link->out`；末尾 `tick(now)` 并把 effects 应用到 meter_base。
 - `stategrid_698_send` / `stategrid_dl698_send`：删掉 `fr_tx_698_entry`，
@@ -816,8 +816,8 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `connect_signature_unsupported` | 签名回 SIGNATURE_ERR | session 机制 switch |
 | `connect_password_port` | 解码密码 span 交 target 比对参数块；BAD_PASSWORD → 旧 PASSWORD_ERR 响应路径 | session 机制 switch + connect port |
 | `connect_symmetry_port` | consult 把 RN/MAC 写调用者缓冲；会话固定 rn_len 64/48、MAC 4 字节；NO_KEY → 旧 SYMMETRIC_DECODE_ERR 路径 | session 机制 switch + connect port |
-| `connect_esam_info_port` | info 缓冲预填 CONNECT 体，target 读 ESAM 后返回 60×值；失败沿用旧“忽略返回、用缓冲首 4 字节”的路径 | session connect + connect port |
-| `connect_status_dar` | status 枚举统一映射：OK→成功、BAD_PASSWORD→PASSWORD_ERR、NO_KEY→SYMMETRIC_DECODE_ERR、ESAM_INFO_ERROR→timeout 0 回退 | session 机制 switch |
+| `connect_esam_info_port` | info 缓冲预填 CONNECT 体，target 读 ESAM 后返回 60×值；ESAM_INFO_ERROR 时**用缓冲首 4 字节**（旧“忽略返回”路径），不回退 timeout 0 | session connect + connect port |
+| `connect_status_dar` | status 枚举统一映射：OK→成功、BAD_PASSWORD→PASSWORD_ERR、NO_KEY→SYMMETRIC_DECODE_ERR、ESAM_INFO_ERROR→沿用 info 缓冲的 timeout | session 机制 switch |
 | `action_then_get_deny_quirk` | 安全失败写外层 p[offset]=0 | object ACTION-then-GET |
 | `then_get_no_context` | 合成 GET 置 no_context=1 | object 请求构造 |
 | `object_selector_zero` | object 请求 selector 恒 0 | object 请求构造 |
