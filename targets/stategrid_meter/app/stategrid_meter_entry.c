@@ -18,6 +18,7 @@
 #include "targets/stategrid_meter/app/dl698_object_port.h"
 #include "targets/stategrid_meter/app/dl698_record_port.h"
 #include "targets/stategrid_meter/app/dl698_report_port.h"
+#include "targets/stategrid_meter/app/dl698_security_port.h"
 #include "targets/stategrid_meter/app/dl645_object_port.h"
 #include "targets/stategrid_meter/app/platform_adapter.h"
 #include "targets/stategrid_meter/app/meter_base_port.h"
@@ -84,6 +85,7 @@ typedef struct
     struct fifo_t *out;
     nd_dl698_record_ctx_t record_ctx;
     nd_dl698_report_ctx_t report_ctx;
+    nd_dl698_security_ctx_t security_ctx;
 } stategrid_698_link_t;
 
 static stategrid_698_link_t link_4851;
@@ -251,6 +253,10 @@ static int communication_channel_init(stategrid_context_t * p_instance, stategri
     link->report_ctx.report_flag = &ctx->fr698_report.report_flag;
     ctx_698->report_port = dl698_report_port();
     ctx_698->report_ctx = &link->report_ctx;
+    link->security_ctx.instance = ctx;
+    link->security_ctx.parameter = &ctx->parameter;
+    ctx_698->security_port = dl698_security_port();
+    ctx_698->security_ctx = &link->security_ctx;
     ctx_698->apdu_cache = ctx->apdu_cache;
     ctx_698->time = &ctx->time;
     ctx_698->cfg_connect = &ctx->cfg_connect;

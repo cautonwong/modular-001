@@ -8,7 +8,7 @@ components/protocol/dl645/fr_645_pack.c 127
 components/protocol/dl645/fr_645_password.c 14
 components/protocol/dl698/dl698_time.c 73
 components/protocol/dl698/fr_698_client.c 70
-components/protocol/dl698/fr_698_connect.c 844
+components/protocol/dl698/fr_698_connect.c 529
 components/protocol/dl698/fr_698_engine.c 113
 components/protocol/dl698/fr_698_esam_encode.c 91
 components/protocol/dl698/fr_698_esam_flow.c 232
@@ -16,7 +16,7 @@ components/protocol/dl698/fr_698_esam_input.c 61
 components/protocol/dl698/fr_698_frame.c 483
 components/protocol/dl698/fr_698_gatekeeper.c 264
 components/protocol/dl698/fr_698_get.c 351
-components/protocol/dl698/fr_698_security.c 454
+components/protocol/dl698/fr_698_security.c 233
 components/protocol/dl698/fr_698_segment.c 229
 components/protocol/dl698/fr_698_set.c 222
 components/protocol/dl698/fr_axdr.c 886
@@ -27,5 +27,4 @@ components/protocol/dl698/parameter_port.c 21
 components/protocol/dl698/report_encoder.c 215
 components/protocol/dl698/report_list.c 58
 components/protocol/dl698/security_encoder.c 35
-components/protocol/dl698/security_mode_map.c 223
-total 7131
+total 6372

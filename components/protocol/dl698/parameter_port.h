@@ -4,6 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Explicit security-mode table: one count byte, then 4-byte {OI, mode}
+ * entries. The length is part of the parameter-block layout. */
+#define SecurityMode_EXData_LEN 101
+
 typedef enum {
     DL698_PARAM_SECURITY_MODE_EXDATA = 0,
     DL698_PARAM_SECURITY_MODE_EN,

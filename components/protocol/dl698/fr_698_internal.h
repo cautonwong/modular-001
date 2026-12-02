@@ -14,6 +14,11 @@ uint16_t fr_698_rx_remaining(const struct context_698_t *ctx);
 int fr_698_object_call(struct context_698_t *ctx, uint8_t access,
                        uint32_t oad, uint8_t *out, uint16_t capacity,
                        uint8_t no_context, uint8_t *no_reply);
+
+/* Wire choice decoding for the security request glue. */
+uint8_t security_choice_from_wire(uint8_t wire_choice);
+uint8_t security_verification_from_wire(uint8_t wire_choice);
+uint8_t security_sa_from_wire(uint8_t wire_sa);
 int fr_segments_handle(void * instance, void * pipeline,
                        nd_dl698_msg_t* mesg);
 int handle_scrambler(void * instance, void * pipeline,

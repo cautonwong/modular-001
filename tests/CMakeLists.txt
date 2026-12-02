@@ -245,7 +245,7 @@ target_sources(test_program_list PRIVATE
 )
 
 target_sources(test_security_mode PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
 )
 
 target_sources(test_report_policy PRIVATE
@@ -259,7 +259,7 @@ target_sources(test_report_list PRIVATE
 )
 
 target_sources(test_security_mode_map PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
 )
 
 target_sources(test_tariff_check_645 PRIVATE
@@ -345,7 +345,9 @@ target_sources(test_event_data_port PRIVATE
 )
 target_sources(test_dl698_security_mode PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_security.c
-    ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
+    ${BLADE_ROOT}/components/protocol/dl698/parameter_port.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
+    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_security_port.c
 )
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c

@@ -4,10 +4,13 @@
 
 #include "components/protocol/dl698/fr_698.h"
 #include "components/protocol/dl698/fr_698_esam.h"
+#include "components/protocol/dl698/fr_698_internal.h"
 #include "components/protocol/dl698/parameter_port.h"
 #include "components/core/ports/pipeline_view.h"
 #include "domain/security/security_mode.h"
+#include "domain/security/security_request.h"
 #include "support/fake_meter_base.h"
+#include "targets/stategrid_meter/app/dl698_security_port.h"
 
 struct fake_pipeline_t {
     nd_pipeline_view_t view;
@@ -16,6 +19,7 @@ struct fake_pipeline_t {
 
 static int explicit_read_result;
 static uint16_t explicit_mode_value;
+static nd_dl698_security_ctx_t security_ctx;
 
 static int fake_parameter_read(void *ctx, dl698_parameter_t parameter,
                                uint8_t *buffer, size_t length)
@@ -46,12 +50,6 @@ static const nd_dl698_parameter_port_t fake_parameter = {
     .ctx = NULL,
     .read = fake_parameter_read,
 };
-
-const nd_dl698_parameter_port_t *nd_fr698_parameter_port(void *instance)
-{
-    (void)instance;
-    return &fake_parameter;
-}
 
 void *nd_fr698_pipeline_ctx(const void *pipeline)
 {
@@ -93,11 +91,15 @@ static void setup_pipeline(struct fake_pipeline_t *pipeline)
     memset(pipeline, 0, sizeof(*pipeline));
     pipeline->view.ctx = &pipeline->ctx;
     pipeline->ctx.apdu_cache = cache;
-    pipeline->ctx.parameter = &fake_parameter;
     pipeline->ctx.channel = FR_698_CHL_RS485_1;
     pipeline->ctx.CA = 0x10;
     pipeline->ctx.security_choice = ND_SECURITY_CHOICE_PLAIN;
     pipeline->ctx.verification_choice = ND_SECURITY_AUTH_SID_MAC;
+
+    security_ctx.instance = NULL;
+    security_ctx.parameter = &fake_parameter;
+    pipeline->ctx.security_port = dl698_security_port();
+    pipeline->ctx.security_ctx = &security_ctx;
 }
 
 void setUp(void)
@@ -139,10 +141,37 @@ static void test_explicit_mode_is_used_when_read_succeeds(void)
                                     0xFFFE0200u));
 }
 
+static void test_wire_choices_map_to_semantic_values(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_CHOICE_PLAIN,
+                            security_choice_from_wire(0u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_CHOICE_CIPHER,
+                            security_choice_from_wire(1u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_CHOICE_NONE,
+                            security_choice_from_wire(0xFFu));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_SID_MAC,
+                            security_verification_from_wire(0u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_RN,
+                            security_verification_from_wire(1u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_RN_MAC,
+                            security_verification_from_wire(2u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_SID,
+                            security_verification_from_wire(3u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_WILDCARD,
+                            security_sa_from_wire(1u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_GROUP,
+                            security_sa_from_wire(2u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_BROADCAST,
+                            security_sa_from_wire(3u));
+    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_UNICAST,
+                            security_sa_from_wire(0u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_unreadable_explicit_table_falls_back_to_lookup);
     RUN_TEST(test_explicit_mode_is_used_when_read_succeeds);
+    RUN_TEST(test_wire_choices_map_to_semantic_values);
     return UNITY_END();
 }

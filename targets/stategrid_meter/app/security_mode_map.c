@@ -1,4 +1,4 @@
-#include "components/protocol/dl698/security_mode_map.h"
+#include "targets/stategrid_meter/app/security_mode_map.h"
 
 #include <stddef.h>
 
@@ -152,48 +152,6 @@ int nd_security_plain_read_allowed(uint32_t oad)
 int nd_security_infrared_oad_allowed(uint32_t oad)
 {
     return plain_read_listed(oad);
-}
-
-uint8_t nd_security_choice_from_wire(uint8_t wire_choice)
-{
-    switch (wire_choice) {
-    case 0u:
-        return ND_SECURITY_CHOICE_PLAIN;
-    case 1u:
-        return ND_SECURITY_CHOICE_CIPHER;
-    default:
-        return ND_SECURITY_CHOICE_NONE;
-    }
-}
-
-uint8_t nd_security_verification_from_wire(uint8_t wire_choice)
-{
-    switch (wire_choice) {
-    case 0u:
-        return ND_SECURITY_AUTH_SID_MAC;
-    case 1u:
-        return ND_SECURITY_AUTH_RN;
-    case 2u:
-        return ND_SECURITY_AUTH_RN_MAC;
-    case 3u:
-        return ND_SECURITY_AUTH_SID;
-    default:
-        return ND_SECURITY_AUTH_SID_MAC;
-    }
-}
-
-uint8_t nd_security_sa_from_wire(uint8_t wire_sa)
-{
-    switch (wire_sa) {
-    case 1u:
-        return ND_SECURITY_SA_WILDCARD;
-    case 2u:
-        return ND_SECURITY_SA_GROUP;
-    case 3u:
-        return ND_SECURITY_SA_BROADCAST;
-    default:
-        return ND_SECURITY_SA_UNICAST;
-    }
 }
 
 int nd_security_broadcast_time_rule(uint32_t oad,

@@ -2279,7 +2279,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_security.c</name>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\security_mode_map.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_flow.c</name>
@@ -2804,6 +2803,12 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\dl698_report_port.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\dl698_security_port.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\security_mode_map.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\dl698_report_list_state.c</name>

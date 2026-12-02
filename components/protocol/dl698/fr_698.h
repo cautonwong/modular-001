@@ -413,7 +413,6 @@ enum report_mode_t {
 
 
 #define REQ_RCSD_MAXNUM 30 //待调整 单相
-#define SecurityMode_EXData_LEN 101 
 
 
 //厂家扩展 ------------OI  
