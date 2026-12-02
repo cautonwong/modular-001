@@ -7,6 +7,46 @@
 #include "components/core/ports/pipeline_view.h"
 #include <string.h>
 
+int fr_ctx_clear(void *, void * pipeline, nd_dl698_msg_t*)
+{
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    ctx->apdu_len_valid = 0;
+    ctx->segment_tx_phase = ND698_SEG_TX_IDLE;
+    ctx->resp_choice = 0;
+    ctx->err_n = 0;
+    ringbuffer_clear(ctx->apdu);
+    ctx->apdu_rx_offset = 0;
+    return 0;
+}
+
+int fr_rx_698_entry(void *, void * pipeline, nd_dl698_msg_t*)
+{
+    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
+    struct fifo_t* fifo = (struct fifo_t*)(struct fifo_t*)nd_pipeline_in_queue(pipeline);
+    ctx->rx_phase = ND698_RX_HEADER;
+#ifdef __DEBUG_LOG__
+    uint16_t val_rd = fifo->rd;
+    uint16_t val_wr = fifo->wr;
+#endif
+    int r = ringbuffer_filter(fifo, nd698_frame_match_byte, ctx);
+    if (r > 0){
+        n_assert(r == ctx->min_len + 2);
+#ifdef WIN32
+        log_hex(fifo->buf_ptr + fifo->rd, fifo->wr - fifo->rd);
+#endif
+        return 1;
+    }
+#ifdef __DEBUG_LOG__
+    uint8_t i = 0;
+    log_err("rd:%d, wr:%d, phase=%d, err_type=%d, r=%d.\n", val_rd, val_wr, ctx->rx_phase, ctx->err_type, r);
+    for(i =0; i<4; i++){
+        log_hex(fifo->buf_ptr+128*i, 128);
+    }
+    log_hex(fifo->buf_ptr+128*i, 32);
+#endif
+    return r;
+}
+
 int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
@@ -21,7 +61,7 @@ int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         channel = ctx->channel;
     }
 
-    if (CA_TYPE_TER(ctx->CA)) 
+    if (CA_TYPE_TER(ctx->CA))
     {
         cilent_index = 1;
     }
@@ -42,30 +82,14 @@ int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
     apdu_send_max = connect.send_frm_size;
 
-    
-    if (apdu_len > 0){
-        if (apdu_len > apdu_send_max){
-            set_segment(ctx->ctrl);
-            if(0 == ctx->segment_tx){
-                ctx->segment_tx_no = 0;
-                ctx->segment_tx = 1;
-                set_first_segment_no(ctx->segment_tx_no);
-            }else{
-                set_middle_segment_no(ctx->segment_tx_no);
-            }
-            mesg->len = apdu_send_max;
-        } else {
-            if(ctx->segment_tx){
-                set_segment(ctx->ctrl);
-                set_last_segment_no(ctx->segment_tx_no);
-            }
-            mesg->len = apdu_len;
-        }
 
-        if(ctx->segment_tx){
-            data[0] = ctx->segment_tx_no;
-            data[1] = ctx->segment_tx_no>>8;
-            fifoBuf_update_rd(ctx->apdu, 2, 0);          
+    if (apdu_len > 0){
+        mesg->len = nd698_segment_tx_step(ctx, apdu_len, apdu_send_max);
+
+        if(ctx->segment_tx_phase != ND698_SEG_TX_IDLE){
+            data[0] = (uint8_t)(ctx->segment_tx_no);
+            data[1] = (uint8_t)(ctx->segment_tx_no >> 8);
+            fifoBuf_update_rd(ctx->apdu, 2, 0);
             mesg->len+=2;
             memcpy(ctx->apdu->buf_ptr + ctx->apdu->rd, data, 2);
         }
@@ -73,11 +97,12 @@ int __fr_send_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         if (apdu_len <= apdu_send_max){
             ringbuffer_clear(ctx->apdu);
             ctx->segment_tx_no = 0;
-            ctx->segment_tx = 0;
+            ctx->segment_tx_phase = ND698_SEG_TX_IDLE;
         }
     }
     return 0;
 }
+
 int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
@@ -87,7 +112,7 @@ int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 
         uint8_t *payload = mesg->payload;
 
-        ctx->ctrl = 0x83;        
+        ctx->ctrl = 0x83;
         ctx->CA = 0x00;
         ctx->SA = 0x05;
         ctx->addr[0] = 0x08;
@@ -97,22 +122,16 @@ int fr_tx_698_entry(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
             mem_swap_cpy(ctx->addr, tsa, SA_LEN(ctx->SA) + 1);
         }
         mesg->from = FR_698_PID_PLC_TX;
-        mesg->len = (payload[2]<<8) + payload[3];
-        
+        mesg->len = (uint16_t)((payload[2]<<8) + payload[3]);
+
         if(mesg->len){
             if((len = get_report_apdu(instance, pipeline, mesg)) > 0)
-            {   
+            {
                 fr_pack_698_head(instance, pipeline, mesg);
                 ringbuffer_clear(ctx->apdu);
                 fifoBuf_putData(ctx->apdu, ctx->apdu_cache, mesg->len);
-                
+
                 fr_pack_698_apdu(instance, pipeline, mesg);
-                /*
-                if(0 == fr_follow_report_optional(instance, pipeline, mesg)){
-                    fifoBuf_putByte(cache, 0);
-                }
-                fifoBuf_putByte(cache, 0);
-                */
             }
             else
             {

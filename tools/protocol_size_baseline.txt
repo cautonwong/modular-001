@@ -1,5 +1,6 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
+# --allow-raise: P3 merges matcher+pack into fr_698_frame.c, adds fr_698_engine.c (fr_698.c+fr_698_tx.c+fr_698_state.c), and drops five files; total decreases 7718->7519
 components/protocol/dl645/fr_645.c 691
 components/protocol/dl645/fr_645_addr.c 35
 components/protocol/dl645/fr_645_data.c 17
@@ -7,23 +8,19 @@ components/protocol/dl645/fr_645_matcher.c 110
 components/protocol/dl645/fr_645_pack.c 127
 components/protocol/dl645/fr_645_password.c 14
 components/protocol/dl698/dl698_time.c 73
-components/protocol/dl698/fr_698.c 36
 components/protocol/dl698/fr_698_client.c 70
 components/protocol/dl698/fr_698_connect.c 844
+components/protocol/dl698/fr_698_engine.c 145
 components/protocol/dl698/fr_698_esam_encode.c 91
 components/protocol/dl698/fr_698_esam_flow.c 232
 components/protocol/dl698/fr_698_esam_input.c 61
-components/protocol/dl698/fr_698_frame.c 274
+components/protocol/dl698/fr_698_frame.c 540
 components/protocol/dl698/fr_698_gatekeeper.c 310
 components/protocol/dl698/fr_698_get.c 471
-components/protocol/dl698/fr_698_matcher.c 174
-components/protocol/dl698/fr_698_pack.c 159
 components/protocol/dl698/fr_698_security.c 454
-components/protocol/dl698/fr_698_segment.c 202
+components/protocol/dl698/fr_698_segment.c 230
 components/protocol/dl698/fr_698_set.c 354
-components/protocol/dl698/fr_698_state.c 26
-components/protocol/dl698/fr_698_tx.c 126
-components/protocol/dl698/fr_axdr.c 1003
+components/protocol/dl698/fr_axdr.c 886
 components/protocol/dl698/fr_axdr_codec.c 438
 components/protocol/dl698/fr_report.c 593
 components/protocol/dl698/fr_report_frames.c 181
@@ -32,4 +29,4 @@ components/protocol/dl698/report_encoder.c 215
 components/protocol/dl698/report_list.c 58
 components/protocol/dl698/security_encoder.c 35
 components/protocol/dl698/security_mode_map.c 223
-total 7718
+total 7519

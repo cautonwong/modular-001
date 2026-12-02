@@ -310,6 +310,17 @@ static void test_698_time_tag_optional_skips_error_tail(void)
     TEST_ASSERT_EACH_EQUAL_HEX8(0x00, buffer, 3);
 }
 
+static void test_698_crc16_is_crc16_x25(void)
+{
+    static const uint8_t check[] = "123456789";
+    uint16_t crc = 0xffff;
+
+    for (size_t i = 0; i < sizeof(check) - 1; i++) {
+        crc = nd698_crc16(crc, check[i]);
+    }
+    TEST_ASSERT_EQUAL_HEX16(0x906e, nd698_crc16_finish(crc));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -322,5 +333,6 @@ int main(void)
     RUN_TEST(test_698_time_tag_optional_drops_tail_at_buffer_end);
     RUN_TEST(test_698_time_tag_optional_writes_nothing_when_full);
     RUN_TEST(test_698_time_tag_optional_skips_error_tail);
+    RUN_TEST(test_698_crc16_is_crc16_x25);
     return UNITY_END();
 }

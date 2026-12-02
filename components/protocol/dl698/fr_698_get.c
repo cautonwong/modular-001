@@ -249,6 +249,18 @@ static int __fr_handle_get_normal_request(void * instance, void * pipeline, nd_d
 
 
 
+/* Skip the rest of the failed field and write the DAR tail. Callers that
+ * already echoed an RCSD placeholder write it before calling. */
+static int record_request_fail(struct context_698_t *ctx, struct fifo_t *cache,
+                               uint8_t *p, int result)
+{
+    ctx->apdu_rx_offset += axdr_get_len(ctx->apdu_d_rx + ctx->apdu_rx_offset,
+                                        fr_698_rx_remaining(ctx));
+    p[cache->wr++] = 0x00;//DAR
+    p[cache->wr++] = (uint8_t)-result;
+    return result;
+}
+
 static int __fr_handle_get_record_request(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
@@ -281,12 +293,8 @@ static int __fr_handle_get_record_request(void * instance, void * pipeline, nd_d
             rsd_ret = rsd_decode(instance, pipeline, mesg->id, &rsd_info);
             if (rsd_ret < 0)
             {
-                ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
-                                                fr_698_rx_remaining(ctx));
                 p[cache->wr++] = 0x00; //rcsd
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = (uint8_t)-rsd_ret;
-                return rsd_ret;
+                return record_request_fail(ctx, cache, p, rsd_ret);
             }
 
             //RCSD
@@ -301,21 +309,13 @@ static int __fr_handle_get_record_request(void * instance, void * pipeline, nd_d
 
             if ((rcsd_ret < 0 ))
             {
-                ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
-                                                fr_698_rx_remaining(ctx));
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = (uint8_t)-rcsd_ret;
-                return rcsd_ret;  // 想返回dar  如何处理 ？？
+                return record_request_fail(ctx, cache, p, rcsd_ret);  // 想返回dar  如何处理 ？？
             }
 
             //安全模式判断
             ret = security_mode_word_check(instance, pipeline, 0, mesg->id);
             if(ret < 0){
-                ctx->apdu_rx_offset += axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
-                                                fr_698_rx_remaining(ctx));
-                p[cache->wr++] = 0x00;//DAR
-                p[cache->wr++] = (uint8_t)-ret;
-                return ret;
+                return record_request_fail(ctx, cache, p, ret);
             }
 
             //--------读取事件时 确认上报         - 读取失败也确认

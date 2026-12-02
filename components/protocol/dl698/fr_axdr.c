@@ -87,20 +87,6 @@ uint16_t get_octet_string(struct context_698_t* ctx, uint16_t *offset, uint16_t 
 /////////////////////////////////////////////////
 //GS   暂存
 
-uint32_t datetimes_to_second(struct data_time_s_t* dt)
-{
-    struct tm time;
-
-    time.tm_sec = dt->second;
-    time.tm_min = dt->minute;
-    time.tm_hour = dt->hour;
-    time.tm_mday = dt->day;
-    time.tm_mon = dt->month - 1;
-    time.tm_year = (uint8_t)(dt->year - 1900);
-
-    return rtc_mktime(&time);
-}
-
 //year, month, day, hour, minute, secon
 uint32_t dt_buf_to_second(uint8_t* dt)
 {
@@ -142,24 +128,6 @@ int second_to_dt_buf(uint32_t timesec, uint8_t* dt)
     return (p - dt);
 }
 
-//year, month, day, hour, minute, secon
-uint32_t dt_buf_to_month(uint8_t* dt)
-{
-    uint16_t time[2];
-    uint16_t year;
-    uint32_t month;
-
-    year = buf_to_uint16_msb(dt);
-    dt += 2;
-
-    time[1] = (year - 2000);
-    time[0] = *dt++;
-    month = time[1] * 12;
-    month += time[0];
-
-    return month;
-}
-
 //698格式 不带tag 判断合法性 YYYY MM DD hh mm ss  7 字节
 uint8_t check_698DateTime_valid(const uint8_t *p)
 {
@@ -181,22 +149,89 @@ uint8_t check_698DateTime_valid(const uint8_t *p)
     return true;
 }
 
+static uint8_t read_u8(struct context_698_t *ctx)
+{
+    return ctx->apdu_d_rx[ctx->apdu_rx_offset++];
+}
+
+static uint32_t read_u32_msb(struct context_698_t *ctx)
+{
+    uint32_t value = buf_to_uint32_msb(ctx->apdu_d_rx + ctx->apdu_rx_offset);
+    ctx->apdu_rx_offset += 4;
+    return value;
+}
+
+/* Consume one date_time_s mark; leaves the offset advanced and the caller
+ * rolls back to its cache point on failure. */
+static int read_datetime_mark(struct context_698_t *ctx, uint32_t *mark)
+{
+    uint8_t *apdu_rx = ctx->apdu_d_rx;
+
+    if ((read_u8(ctx) != TYPE_date_time_s)
+        || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
+    {
+        return 0;
+    }
+    *mark = dt_buf_to_second(apdu_rx + ctx->apdu_rx_offset);
+    ctx->apdu_rx_offset += 7;
+    return 1;
+}
+
+/* Selector 2 carries three consecutive length-prefixed A-XDR values. */
+static int selector_2_payload_len(struct context_698_t *ctx, uint16_t *total)
+{
+    uint8_t *apdu_rx = ctx->apdu_d_rx;
+    uint16_t remain = fr_698_rx_remaining(ctx);
+    uint16_t data_len;
+    uint16_t item_len;
+
+    data_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset, remain);
+    if (data_len == 0)
+    {
+        return 0;
+    }
+    remain = (uint16_t)(remain - data_len);
+    item_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset + data_len, remain);
+    if (item_len == 0)
+    {
+        return 0;
+    }
+    data_len = (uint16_t)(data_len + item_len);
+    remain = (uint16_t)(remain - item_len);
+    item_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset + data_len, remain);
+    if (item_len == 0)
+    {
+        return 0;
+    }
+    *total = (uint16_t)(data_len + item_len);
+    return 1;
+}
+
+/* 协议搜索范围前闭后开，表内部读取驱动为前闭后闭。 */
+static void normalize_search_range(struct rsd_info_t *rsd_info)
+{
+    if ((rsd_info->start_mark == 0) && (rsd_info->end_mark == 0))
+    {
+        rsd_info->start_mark = 1;
+    }
+    if (rsd_info->end_mark > 0)
+    {
+        rsd_info->end_mark--;
+    }
+}
+
 // 方法1 事件rsd解析
 static int decode_rsd_event_selector_1(void * instance, void * pipeline, uint32_t, struct rsd_info_t* rsd_info)
 {
     (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint8_t* p = ctx->apdu_cache; //当临时缓存
+    uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint32_t rsd_oad = 0;
     uint16_t data_len = 0;
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
     uint16_t rx_offset_cache = 0;
 
-    
-    memcpy(p, apdu_rx + ctx->apdu_rx_offset, 4);
-    ctx->apdu_rx_offset += 4;
-    rsd_oad = buf_to_uint32_msb(p);
-    
+    rsd_oad = read_u32_msb(ctx);
+
     rx_offset_cache = ctx->apdu_rx_offset;
     data_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
                             fr_698_rx_remaining(ctx));
@@ -208,16 +243,12 @@ static int decode_rsd_event_selector_1(void * instance, void * pipeline, uint32_
     switch (rsd_oad)
     {
     case 0x201e0200: // 事件发生时间
-    case 0x20200200: // 事件结束时间 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        //(*p != TYPE_date_time_s)
-        if (((*p) != TYPE_date_time_s) || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
+    case 0x20200200: // 事件结束时间
+        if (!read_datetime_mark(ctx, &rsd_info->start_mark))
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
-        rsd_info->start_mark = dt_buf_to_second(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 7;
         rsd_info->end_mark = rsd_info->start_mark;
 
         if (rsd_oad == 0x201e0200)
@@ -226,21 +257,19 @@ static int decode_rsd_event_selector_1(void * instance, void * pipeline, uint32_
         }
         else
         {
-            rsd_info->mode = 3; 
+            rsd_info->mode = 3;
         }
         break;
 
     case 0x20220200: //事件记录序号
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_double_long_unsigned)
+        if (read_u8(ctx) != TYPE_double_long_unsigned)
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
 
         }
 
-        rsd_info->start_mark = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 4;
+        rsd_info->start_mark = read_u32_msb(ctx);
         rsd_info->end_mark = rsd_info->start_mark;
         rsd_info->mode = 1;
         break;
@@ -285,14 +314,11 @@ static int decode_rsd_freeze_selector_1(void * instance, void * pipeline, uint32
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = ctx->apdu_cache; //当临时缓存
     uint32_t rsd_oad;
     uint16_t data_len = 0;
     uint16_t rx_offset_cache = 0;
 
-    memcpy(p, apdu_rx + ctx->apdu_rx_offset, 4);
-    ctx->apdu_rx_offset += 4;
-    rsd_oad = buf_to_uint32_msb(p);
+    rsd_oad = read_u32_msb(ctx);
 
     rx_offset_cache = ctx->apdu_rx_offset;
     data_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset,
@@ -302,33 +328,28 @@ static int decode_rsd_freeze_selector_1(void * instance, void * pipeline, uint32
         return 0;
     }
     rx_offset_cache += data_len;
-    
+
     switch (rsd_oad)
     {
-    case 0x20210200: // 冻结时间    
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (((*p) != TYPE_date_time_s) || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
+    case 0x20210200: // 冻结时间
+        if (!read_datetime_mark(ctx, &rsd_info->start_mark))
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
 
-        rsd_info->start_mark = dt_buf_to_second(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 7;
         rsd_info->end_mark = rsd_info->start_mark;
         rsd_info->mode = 2;
         frz_selector_1_add_period(instance,pipeline,oad, rsd_info);
         break;
 
     case 0x20230200: // 冻结记录序号
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_double_long_unsigned)
+        if (read_u8(ctx) != TYPE_double_long_unsigned)
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//-DAR_TYPE_NOT_MATCH;
         }
-        rsd_info->start_mark = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 4;
+        rsd_info->start_mark = read_u32_msb(ctx);
         rsd_info->end_mark = rsd_info->start_mark;
         rsd_info->mode = 1;
         break;
@@ -346,108 +367,59 @@ static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32
     (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = ctx->apdu_cache;//当临时缓存
     uint16_t value;
+    uint8_t tag;
     uint32_t rsd_oad;
     uint16_t oi = get_OAD_OI(oad);
     uint16_t data_len = 0;
     uint16_t rx_offset_cache = 0;
-    uint16_t remain = 0, item_len = 0;
 
-    rsd_oad = buf_to_uint32_msb(&apdu_rx[ctx->apdu_rx_offset]);
-    ctx->apdu_rx_offset += 4;
+    rsd_oad = read_u32_msb(ctx);
 
     rx_offset_cache = ctx->apdu_rx_offset;
-    remain = fr_698_rx_remaining(ctx);
-    data_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset, remain);
-    if (data_len == 0)
+    if (!selector_2_payload_len(ctx, &data_len))
     {
         return 0;
     }
-    remain = (uint16_t)(remain - data_len);
-    item_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset + data_len, remain);
-    if (item_len == 0)
-    {
-        return 0;
-    }
-    data_len = (uint16_t)(data_len + item_len);
-    remain = (uint16_t)(remain - item_len);
-    item_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset + data_len, remain);
-    if (item_len == 0)
-    {
-        return 0;
-    }
-    data_len = (uint16_t)(data_len + item_len);
     rx_offset_cache += data_len;
     
     switch (rsd_oad)
     {
     case 0x20210200: // 冻结时间   
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (((*p) != TYPE_date_time_s) || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
+        if (!read_datetime_mark(ctx, &rsd_info->start_mark)
+            || !read_datetime_mark(ctx, &rsd_info->end_mark))
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
-        rsd_info->start_mark = dt_buf_to_second(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 7;
+        normalize_search_range(rsd_info);
 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (((*p) != TYPE_date_time_s) || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
-        {
-            ctx->apdu_rx_offset = rx_offset_cache;
-            return 0;//DAR_TYPE_NOT_MATCH;
-        }
-        
-        rsd_info->end_mark = dt_buf_to_second(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 7;
-        
-        // 协议搜索范围前闭后开 ，表内部读取驱动为前闭后闭 
-        if ((rsd_info->start_mark == 0) && (rsd_info->end_mark == 0))
-        {
-            rsd_info->start_mark = 1; 
-        }
-        if (rsd_info->end_mark > 0)
-        {
-            rsd_info->end_mark--;
-        }
-
-        //fifoBuf_getDataPeek(fifo, p, 4);
-        memcpy(p, apdu_rx + ctx->apdu_rx_offset, 4);
-        
-        if (*p != TYPE_null)
+        if (apdu_rx[ctx->apdu_rx_offset] != TYPE_null)
         {
             //周期性冻结  间隔必须与冻结周期单位一致,否则返回 DAR=3
             if ((oi <= 0x5007) && (oi >= 0x5001) && (oi != 0x5005))
             {
+                uint8_t unit = apdu_rx[ctx->apdu_rx_offset + 1];
                 //只支持秒，分，时，日, 月 间隔
-                if ((p[0] != TYPE_TI) || (p[1] > 5))
+                if ((apdu_rx[ctx->apdu_rx_offset] != TYPE_TI) || (unit > 5))
                 {
                     ctx->apdu_rx_offset = rx_offset_cache;
                     return 0;//DAR_TYPE_NOT_MATCH;
                 }
 
-                //只有冻结支持冻结间隔搜索
-                if ((oi < 0x5000) || (oi > 0x5011))
-                {
-                    ctx->apdu_rx_offset = rx_offset_cache;
-                    return 0;//DAR_TYPE_NOT_MATCH;
-                }
-                
-                p++;
-                value = buf_to_uint16_msb(p + 1);
+                value = buf_to_uint16_msb(apdu_rx + ctx->apdu_rx_offset + 2);
 
-                if (!(((p[0] == 1) && (oi == 0x5002)) || ((p[0] == 2) && (oi == 0x5003))
-                    || ((p[0] == 3) && (oi == 0x5004)) || ((p[0] == 4) && (oi == 0x5006))
-                    || ((p[0] == 0) && (oi == 0x5001)) || ((p[0] == 5) && (oi == 0x5007))))
+                if (!(((unit == 1) && (oi == 0x5002)) || ((unit == 2) && (oi == 0x5003))
+                    || ((unit == 3) && (oi == 0x5004)) || ((unit == 4) && (oi == 0x5006))
+                    || ((unit == 0) && (oi == 0x5001)) || ((unit == 5) && (oi == 0x5007))))
                 {
                     ctx->apdu_rx_offset = rx_offset_cache;
                     return 0;//DAR_TYPE_NOT_MATCH;
                 }
 
-                rsd_info->interval = nd_dl698_ti_to_second(*p, value);
+                rsd_info->interval = nd_dl698_ti_to_second(unit, value);
                 rsd_info->interval_special = 0;
-                if ((p[0] == 4) && (oi == 0x5006) && (value != 0))    //月冻结月间隔特殊处理
+                if ((unit == 4) && (oi == 0x5006) && (value != 0))    //月冻结月间隔特殊处理
                 {
                     rsd_info->interval_special = value;
                 }
@@ -458,58 +430,42 @@ static int decode_rsd_freeze_selector_2(void * instance, void * pipeline, uint32
                 rsd_info->interval_special = 0;
             }
 
-            //fifoBuf_getData(fifo, p, 3); // 剪切3个字节
-            //memcpy(p, apdu_rx + ctx->apdu_rx_offset, 3);
             ctx->apdu_rx_offset += 3;
         }
 
-        //fifoBuf_getData(fifo, p, 1);// 剪切1个字节
-        //*p = apdu_rx[ctx->apdu_rx_offset++];
         ctx->apdu_rx_offset++;//
 
         rsd_info->mode = 2;
         break;
 
     case 0x20230200: // 冻结记录序号     selector_2_seq()
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_double_long_unsigned)
-        {
-            ctx->apdu_rx_offset = rx_offset_cache;
-            return 0;//DAR_TYPE_NOT_MATCH;
-        }
-        
-        rsd_info->start_mark = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 4;
-        
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_double_long_unsigned)
+        if (read_u8(ctx) != TYPE_double_long_unsigned)
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
 
-        rsd_info->end_mark = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 4;
-        
-        if ((rsd_info->start_mark == 0) && (rsd_info->end_mark == 0))
+        rsd_info->start_mark = read_u32_msb(ctx);
+
+        if (read_u8(ctx) != TYPE_double_long_unsigned)
         {
-            rsd_info->start_mark = 1;
-        }
-        if (rsd_info->end_mark > 0)
-        {
-            rsd_info->end_mark--;
+            ctx->apdu_rx_offset = rx_offset_cache;
+            return 0;//DAR_TYPE_NOT_MATCH;
         }
 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_null)
+        rsd_info->end_mark = read_u32_msb(ctx);
+
+        normalize_search_range(rsd_info);
+
+        tag = read_u8(ctx);
+        if (tag != TYPE_null)
         {
-            if (*p != TYPE_double_long_unsigned)
+            if (tag != TYPE_double_long_unsigned)
             {
                 ctx->apdu_rx_offset = rx_offset_cache;
                 return 0;//DAR_TYPE_NOT_MATCH;
             }
-            rsd_info->interval = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-            ctx->apdu_rx_offset += 4;
+            rsd_info->interval = read_u32_msb(ctx);
         }
 
         rsd_info->mode = 1;
@@ -529,96 +485,40 @@ static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_
     (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = ctx->apdu_cache; //当临时缓存
-
-    uint16_t value=0, data_len = 0;
+    uint16_t value = 0;
+    uint8_t tag;
+    uint16_t data_len = 0;
     uint32_t rsd_oad = 0;
     uint16_t rx_offset_cache = 0;
-    uint16_t remain = 0, item_len = 0;
 
-    
-    memcpy(p, apdu_rx + ctx->apdu_rx_offset, 4);
-    ctx->apdu_rx_offset += 4;    
-    rsd_oad = buf_to_uint32_msb(p);
+    rsd_oad = read_u32_msb(ctx);
 
     rx_offset_cache = ctx->apdu_rx_offset;
-    remain = fr_698_rx_remaining(ctx);
-    data_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset, remain);
-    if (data_len == 0)
+    if (!selector_2_payload_len(ctx, &data_len))
     {
         return 0;
     }
-    remain = (uint16_t)(remain - data_len);
-    item_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset + data_len, remain);
-    if (item_len == 0)
-    {
-        return 0;
-    }
-    data_len = (uint16_t)(data_len + item_len);
-    remain = (uint16_t)(remain - item_len);
-    item_len = axdr_get_len(apdu_rx + ctx->apdu_rx_offset + data_len, remain);
-    if (item_len == 0)
-    {
-        return 0;
-    }
-    data_len = (uint16_t)(data_len + item_len);
     rx_offset_cache += data_len;
-    
+
     switch (rsd_oad)
     {
     case 0x201e0200: // 事件发生时间
     case 0x20200200: // 事件结束时间 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (((*p) != TYPE_date_time_s) || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
+        if (!read_datetime_mark(ctx, &rsd_info->start_mark)
+            || !read_datetime_mark(ctx, &rsd_info->end_mark))
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
-        rsd_info->start_mark = dt_buf_to_second(apdu_rx+ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 7;  
-    
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (((*p) != TYPE_date_time_s) || (false == check_698DateTime_valid(&apdu_rx[ctx->apdu_rx_offset])))
+        normalize_search_range(rsd_info);
+
+        if (apdu_rx[ctx->apdu_rx_offset] != TYPE_null)
         {
-            ctx->apdu_rx_offset = rx_offset_cache;
-            return 0;//DAR_TYPE_NOT_MATCH;
-        }
+            uint8_t unit;
+            value = buf_to_uint16_msb(apdu_rx + ctx->apdu_rx_offset + 2);
 
-        rsd_info->end_mark = dt_buf_to_second(apdu_rx+ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 7;  
-
-        // 协议搜索范围前闭后开 ，表内部读取驱动为前闭后闭 
-        if ((rsd_info->start_mark == 0) && (rsd_info->end_mark == 0))
-        {
-            rsd_info->start_mark = 1;
-        }
-        if (rsd_info->end_mark > 0)
-        {
-            rsd_info->end_mark--;
-        }
-        
-        memcpy(p, apdu_rx + ctx->apdu_rx_offset, 4);
-        
-        if (*p != TYPE_null)
-        {
-            //只支持秒，分，时，日间隔
-            if ((p[0] != TYPE_TI) || (p[1] > 5))
-            {
-                //ctx->apdu_rx_offset = rx_offset_cache;
-                //return -DAR_TYPE_NOT_MATCH;
-            }
-
-            p++;
-            value = buf_to_uint16_msb(p + 1);
-
-            if ((p[0] == 4 || p[0] == 5) && (value != 0))
-            {
-                //ctx->apdu_rx_offset = rx_offset_cache;
-                //return -DAR_TYPE_NOT_MATCH;
-            }
-
-            rsd_info->interval = nd_dl698_ti_to_second(*p, value);
-            memcpy(p, apdu_rx + ctx->apdu_rx_offset, 3);
+            unit = apdu_rx[ctx->apdu_rx_offset + 1];
+            rsd_info->interval = nd_dl698_ti_to_second(unit, value);
             ctx->apdu_rx_offset += 4;
         }
         else
@@ -636,46 +536,34 @@ static int decode_rsd_event_selector_2(void * instance, void * pipeline, uint32_
         break;
 
     case 0x20220200: // 事件记录序号 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_double_long_unsigned)
+        if (read_u8(ctx) != TYPE_double_long_unsigned)
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
 
-        rsd_info->start_mark = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 4;
+        rsd_info->start_mark = read_u32_msb(ctx);
 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_double_long_unsigned)
+        if (read_u8(ctx) != TYPE_double_long_unsigned)
         {
             ctx->apdu_rx_offset = rx_offset_cache;
             return 0;//DAR_TYPE_NOT_MATCH;
         }
 
-        rsd_info->end_mark = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-        ctx->apdu_rx_offset += 4;
+        rsd_info->end_mark = read_u32_msb(ctx);
 
-        if ((rsd_info->start_mark == 0) && (rsd_info->end_mark == 0))
-        {
-            rsd_info->start_mark = 1;
-        }
-        if (rsd_info->end_mark > 0)
-        {
-            rsd_info->end_mark--;
-        }
+        normalize_search_range(rsd_info);
 
-        *p = apdu_rx[ctx->apdu_rx_offset++];
-        if (*p != TYPE_null)
+        tag = read_u8(ctx);
+        if (tag != TYPE_null)
         {
-            if (*p != TYPE_double_long_unsigned)
+            if (tag != TYPE_double_long_unsigned)
             {
                 ctx->apdu_rx_offset = rx_offset_cache;
                 return 0;//DAR_TYPE_NOT_MATCH;
             }
 
-            rsd_info->interval = buf_to_uint32_msb(apdu_rx + ctx->apdu_rx_offset);
-            ctx->apdu_rx_offset += 4;
+            rsd_info->interval = read_u32_msb(ctx);
         }
 
         rsd_info->mode = 1;
@@ -695,11 +583,8 @@ static int decode_rsd_selector_9(void * instance, void * pipeline, uint32_t, str
 {
     (void)instance;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = ctx->apdu_cache; //当临时缓存
 
-    *p = apdu_rx[ctx->apdu_rx_offset++];
-    rsd_info->last_no = *p;
+    rsd_info->last_no = read_u8(ctx);
 
     rsd_info->start_mark = 0;
     rsd_info->end_mark = 0xffffffffU;
@@ -712,14 +597,11 @@ static int decode_rsd_selector_9(void * instance, void * pipeline, uint32_t, str
 int rsd_decode(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t* rsd_info)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
-    uint8_t* p = ctx->apdu_cache; //当临时缓存
     int ret = -DAR_RW_REJECT; //0;
     uint8_t oad_type = (uint8_t)(oad>>28);
 
     memset((uint8_t *)rsd_info, 0, sizeof(struct rsd_info_t));
-    *p = apdu_rx[ctx->apdu_rx_offset++];
-    rsd_info->select = *p;
+    rsd_info->select = read_u8(ctx);
 
     switch (rsd_info->select)
     {
@@ -767,14 +649,13 @@ int rsd_decode(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t
 int rcsd_decode(void * instance, void * pipeline, uint32_t oad,  uint32_t *rcsd_list)
 {
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint8_t *apdu_rx = ctx->apdu_d_rx;
     struct fifo_t* cache = ctx->apdu;
     uint8_t* p = cache->buf_ptr;
     uint8_t i,schemNo=0xFF;
     //int ret;
 
     //RCSD 个数
-    rcsd_list[0] = apdu_rx[ctx->apdu_rx_offset++];
+    rcsd_list[0] = read_u8(ctx);
 
     if (rcsd_list[0] > REQ_RCSD_MAXNUM) // 请求的rcsd个数超出，返回错误 
     {
@@ -808,10 +689,12 @@ int rcsd_decode(void * instance, void * pipeline, uint32_t oad,  uint32_t *rcsd_
             
             for (i = 0; i < rcsd_list[0]; i++)
             {
-                p[cache->wr++] = apdu_rx[ctx->apdu_rx_offset++]; // csd
-                memcpy(p + cache->wr, apdu_rx + ctx->apdu_rx_offset, 4);
-                ctx->apdu_rx_offset += 4;    
-                rcsd_list[1 + i] = buf_to_uint32_msb(&p[cache->wr]);
+                uint32_t rcsd_oad;
+
+                p[cache->wr++] = read_u8(ctx); // csd
+                rcsd_oad = read_u32_msb(ctx);
+                uint32_to_buf_msb(rcsd_oad, &p[cache->wr]);
+                rcsd_list[1 + i] = rcsd_oad;
                 cache->wr += 4;
 
                 if ((oad&0xFFFF0000) == 0x50020000)

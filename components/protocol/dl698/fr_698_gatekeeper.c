@@ -82,7 +82,7 @@ int fr_gatekeeper_698_server(void * instance, void * pipeline, nd_dl698_msg_t* m
     }
     
     fifoBuf_removeData(fifo, APDU_OFFSET(ctx->SA));
-    ctx->segment_rx = 0xffff;
+    ctx->segment_rx_phase = ND698_SEG_RX_NEED_FIELD;
     if(__fr_segment_tx_handle(instance, pipeline, mesg)){
         return -1;
     }

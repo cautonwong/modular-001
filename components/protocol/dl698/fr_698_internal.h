@@ -25,7 +25,6 @@ int __fr_send_handle(void * instance, void * pipeline,
 int fr_check_service_and_choice(void * instance,
                                 void * pipeline,
                                 nd_dl698_msg_t* mesg);
-int fr698_inital(void * instance, void * pipeline);
 
 int fr_ctx_clear(void * instance, void * pipeline,
                  nd_dl698_msg_t* mesg);
@@ -54,19 +53,30 @@ int get_SET_and_ACTION_Request_len(void * instance,
                                    nd_dl698_msg_t* mesg);
 int support_broadcast_addr_cmd_check(uint8_t cmd, uint32_t oad);
 
-int __matcher_698(void* pctx, uint8_t* b);
-int __pack_apdu_byte(void* pctx, uint8_t* byte);
-uint8_t fr_698_current_channel_num_get(void * instance,
-                                       void * pipeline);
-uint16_t get_crc16(uint16_t cs);
+/* One CRC-16/X-25 update step for the 698 frame layer. */
+uint16_t nd698_crc16(uint16_t crc, uint8_t byte);
+uint16_t nd698_crc16_finish(uint16_t crc);
+
+/* Frame matcher: one byte per call. */
+enum nd698_frame_result
+{
+    ND698_FRAME_NEED_MORE = 0,
+    ND698_FRAME_HEADER_OK,
+    ND698_FRAME_FRAME_OK,
+    ND698_FRAME_REJECT,
+};
+enum nd698_frame_result nd698_frame_step(struct context_698_t *ctx,
+                                         uint8_t byte);
+int nd698_frame_match_byte(void *pctx, uint8_t *b);
+
 int fr_pack_698_head(void * instance, void * pipeline,
                      nd_dl698_msg_t* mesg);
-int fr_pack_698_tx_head(void * instance,
-                        void * pipeline, nd_dl698_msg_t* mesg);
 int fr_pack_698_apdu(void * instance, void * pipeline,
                      nd_dl698_msg_t* mesg);
 int fr_pack_698_tail(void * instance, void * pipeline,
                      nd_dl698_msg_t* mesg);
+uint16_t nd698_segment_tx_step(struct context_698_t *ctx, uint16_t apdu_len,
+                               uint16_t max_len);
 int fr_rx_698_end(void * instance, void * pipeline,
                   nd_dl698_msg_t* mesg);
 int fr_timetag_check(void * instance, void * pipeline,

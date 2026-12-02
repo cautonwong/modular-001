@@ -1,13 +1,68 @@
 #include "unity.h"
 
 #include <string.h>
+#include <time.h>
 
 #include "components/protocol/dl645/fr_645_context.h"
 #include "components/protocol/dl645/fr_645_matcher.h"
 #include "components/protocol/dl698/fr_698_context.h"
-#include "components/protocol/dl698/fr_698_matcher.h"
+#include "components/protocol/dl698/fr_698_internal.h"
+#include "support/fake_meter_base.h"
 
-void setUp(void) {}
+uint8_t mem_compare(void *data1, void *data2, uint16_t length)
+{
+    return memcmp(data1, data2, length) == 0 ? 0 : 1;
+}
+
+uint32_t rtc_mktime(struct tm *unused)
+{
+    (void)unused;
+    return 0;
+}
+
+int get_CONNECT_Request_len(void *unused,
+                            void *unused2,
+                            nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+int get_GET_Request_len(void *unused,
+                        void *unused2, nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+int get_SET_and_ACTION_Request_len(void *unused,
+                                   void *unused2,
+                                   nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+int fr_follow_report_optional(void *unused,
+                              void *unused2,
+                              nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+void setUp(void)
+{
+    test_meter_base_reset();
+}
 void tearDown(void) {}
 
 static uint8_t frame_645_control_11[] = {
@@ -46,15 +101,15 @@ static int match_645(uint8_t *frame, size_t length,
     return result;
 }
 
-static int match_698(uint8_t *frame, size_t length,
-                     struct context_698_t *ctx)
+static enum nd698_frame_result match_698(uint8_t *frame, size_t length,
+                                         struct context_698_t *ctx)
 {
-    int result = 0;
+    enum nd698_frame_result result = ND698_FRAME_NEED_MORE;
 
     memset(ctx, 0, sizeof(*ctx));
     for (size_t i = 0; i < length; i++) {
-        result = __matcher_698(ctx, &frame[i]);
-        if (result < 0) {
+        result = nd698_frame_step(ctx, frame[i]);
+        if (result == ND698_FRAME_REJECT) {
             break;
         }
     }
@@ -84,8 +139,9 @@ static void test_corpus_698_read_request(void)
 {
     struct context_698_t ctx;
 
-    TEST_ASSERT_EQUAL_INT(1, match_698(frame_698_read_request,
-                                       sizeof(frame_698_read_request), &ctx));
+    TEST_ASSERT_EQUAL_INT(ND698_FRAME_FRAME_OK,
+                          match_698(frame_698_read_request,
+                                    sizeof(frame_698_read_request), &ctx));
     TEST_ASSERT_EQUAL_UINT16(0x17, ctx.min_len);
     TEST_ASSERT_EQUAL_UINT8(0x43, ctx.ctrl);
     TEST_ASSERT_EQUAL_UINT8(0x05, ctx.SA);
@@ -95,8 +151,9 @@ static void test_corpus_698_bad_hcs(void)
 {
     struct context_698_t ctx;
 
-    TEST_ASSERT_EQUAL_INT(-1, match_698(frame_698_bad_hcs,
-                                        sizeof(frame_698_bad_hcs), &ctx));
+    TEST_ASSERT_EQUAL_INT(ND698_FRAME_REJECT,
+                          match_698(frame_698_bad_hcs,
+                                    sizeof(frame_698_bad_hcs), &ctx));
 }
 
 int main(void)

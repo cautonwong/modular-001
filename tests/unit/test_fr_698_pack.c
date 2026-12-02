@@ -1,10 +1,62 @@
 #include "unity.h"
 
 #include <string.h>
+#include <time.h>
 
 #include "components/protocol/dl698/fr_698_context.h"
-#include "components/protocol/dl698/fr_698_pack.h"
+#include "components/protocol/dl698/fr_698_internal.h"
 #include "components/core/fifo/fifo.h"
+#include "support/fake_meter_base.h"
+
+uint8_t mem_compare(void *data1, void *data2, uint16_t length)
+{
+    return memcmp(data1, data2, length) == 0 ? 0 : 1;
+}
+
+uint32_t rtc_mktime(struct tm *unused)
+{
+    (void)unused;
+    return 0;
+}
+
+int get_CONNECT_Request_len(void *unused,
+                            void *unused2,
+                            nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+int get_GET_Request_len(void *unused,
+                        void *unused2, nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+int get_SET_and_ACTION_Request_len(void *unused,
+                                   void *unused2,
+                                   nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
+
+int fr_follow_report_optional(void *unused,
+                              void *unused2,
+                              nd_dl698_msg_t *unused3)
+{
+    (void)unused;
+    (void)unused2;
+    (void)unused3;
+    return 0;
+}
 
 struct fake_pipeline_t {
     uint8_t id;
@@ -24,7 +76,10 @@ void *nd_fr698_pipeline_out_queue(const void *pipeline)
     return ((const struct fake_pipeline_t *)pipeline)->out_queue;
 }
 
-void setUp(void) {}
+void setUp(void)
+{
+    test_meter_base_reset();
+}
 void tearDown(void) {}
 
 static void test_698_head_and_tail_bytes(void)

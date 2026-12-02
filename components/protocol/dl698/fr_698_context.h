@@ -45,10 +45,44 @@ struct fifo_t;
 
 #define Reserved_EsamENCode_Len 64 //预留esam加密 数据变长问题
 
+/* Frame matcher phases; one byte advances exactly one phase. */
+enum nd698_rx_phase
+{
+    ND698_RX_HEADER = 0,
+    ND698_RX_LEN_LO,
+    ND698_RX_LEN_HI,
+    ND698_RX_CTRL,
+    ND698_RX_SA,
+    ND698_RX_LA,
+    ND698_RX_ADDR,
+    ND698_RX_HCS_LO,
+    ND698_RX_HCS_HI,
+    ND698_RX_PAYLOAD,
+    ND698_RX_FCS_LO,
+    ND698_RX_FCS_HI,
+    ND698_RX_TAIL,
+};
+
+/* Segment receive phase: the segment field is either still in the fifo or
+ * already decoded into segment_rx for this frame. */
+enum nd698_seg_rx_phase
+{
+    ND698_SEG_RX_NEED_FIELD = 0,
+    ND698_SEG_RX_HAVE_FIELD,
+};
+
+/* Segment transmit phase; the wire type bits live in segment_tx_no. */
+enum nd698_seg_tx_phase
+{
+    ND698_SEG_TX_IDLE = 0,
+    ND698_SEG_TX_FIRST,
+    ND698_SEG_TX_MIDDLE,
+    ND698_SEG_TX_LAST,
+};
+
 struct context_698_t
 {
     int magic_num;
-    int rx_count;//暂时用下to-be-deleted
     //配置信息
     struct connect_cfg_info_t *connect_info;
     struct factory_version_t *factory_version;
@@ -60,7 +94,7 @@ struct context_698_t
     uint8_t sa_type_raw; //SA 掩码前地址类型，供 CONNECT 拒绝判断
     uint8_t LA;
     uint8_t ctrl;//接收到的控制字
-    uint8_t step;
+    uint8_t rx_phase; //enum nd698_rx_phase
     uint8_t PIID;
     uint8_t len_unit;
     uint8_t service;
@@ -77,7 +111,8 @@ struct context_698_t
     uint8_t addr[16];
   
     int32_t fr_err;
-    uint16_t segment_rx; 
+    uint8_t segment_rx_phase; //enum nd698_seg_rx_phase
+    uint16_t segment_rx;
     uint16_t segment;
     uint16_t last_segment;
     uint16_t segment_no;
@@ -109,7 +144,7 @@ struct context_698_t
     uint8_t seconds;//超时时间
     uint16_t tx_len;
 
-    uint16_t segment_tx; 
+    uint8_t segment_tx_phase; //enum nd698_seg_tx_phase
     uint16_t segment_tx_no;
     
 
@@ -127,7 +162,6 @@ struct context_698_t
 
    
     //接收和发送都要用的状态
-    void * pipeline;//to-be-deleted
     nd_dl698_send_fn send;
     nd_dl698_send_fn forward;
     const nd_dl698_object_port_t *object_port;

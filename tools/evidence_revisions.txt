@@ -3,4 +3,4 @@
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
 acceptance-matrix 2 647f1859e2a08f310524d02a3e74dbf449086df99bbfb97632c7ada2f0008d83
-adapters-rewrite 7 ba7271dc8e21ae50c2d9c186dedb82966d5e6224ba3ca8845e592d5669c25a94
+adapters-rewrite 9 e791cfcc7ac4d05e466b6d8da17d775d22fa023f739a99e67b3e6a118f442230

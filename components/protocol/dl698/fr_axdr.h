@@ -89,9 +89,6 @@ struct rsd_info_t
 
 uint16_t axdr_record_len_get(uint8_t* data, uint16_t remaining, uint16_t* rsdLen, uint16_t* rcsdLen);
 uint32_t nd_dl698_ti_to_second(uint8_t unit, uint16_t interval);
-uint32_t dt_buf_to_month(uint8_t* dt);
-struct data_time_s_t;
-uint32_t datetimes_to_second(struct data_time_s_t* dt);
 uint8_t check_698DateTime_valid(const uint8_t *p);
 extern int rsd_decode(void * instance, void * pipeline, uint32_t oad, struct rsd_info_t* rsd_info);
 extern int rcsd_decode(void * instance, void * pipeline, uint32_t oad, uint32_t *rcsd_list);

@@ -2233,16 +2233,10 @@
         <group>
             <name>dl698</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_engine.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_frame.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_pack.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_matcher.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_segment.c</name>
@@ -2251,13 +2245,7 @@
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_gatekeeper.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_tx.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_client.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_state.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\dl698_time.c</name>

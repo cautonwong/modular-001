@@ -112,7 +112,7 @@ static void test_698_first_segment_accumulates_and_confirms(void)
     memset(&mesg, 0, sizeof(mesg));
     ctx.min_len = 17;
     ctx.SA = 0;
-    ctx.segment_rx = 0xffff;
+    ctx.segment_rx_phase = ND698_SEG_RX_NEED_FIELD;
     fifoBuf_init(&in, in_buffer, sizeof(in_buffer));
     fifoBuf_init(&out, out_buffer, sizeof(out_buffer));
     fifoBuf_putData(&in, payload, sizeof(payload));
@@ -148,7 +148,7 @@ static void test_698_out_of_order_segment_resets_block(void)
     memset(&mesg, 0, sizeof(mesg));
     ctx.min_len = 17;
     ctx.SA = 0;
-    ctx.segment_rx = 0xffff;
+    ctx.segment_rx_phase = ND698_SEG_RX_NEED_FIELD;
     ctx.segment_no = 5;
     fifoBuf_init(&in, in_buffer, sizeof(in_buffer));
     fifoBuf_init(&out, out_buffer, sizeof(out_buffer));
@@ -179,7 +179,7 @@ static void test_698_segment_tx_confirm_advances_and_sends(void)
     memset(&ctx, 0, sizeof(ctx));
     memset(&mesg, 0, sizeof(mesg));
     ctx.ctrl = 0x20;
-    ctx.segment_tx = 1;
+    ctx.segment_tx_phase = ND698_SEG_TX_MIDDLE;
     ctx.segment_tx_no = 3;
     fifoBuf_init(&in, in_buffer, sizeof(in_buffer));
     fifoBuf_putData(&in, payload, sizeof(payload));
@@ -191,7 +191,7 @@ static void test_698_segment_tx_confirm_advances_and_sends(void)
     TEST_ASSERT_EQUAL_INT(1, send_calls);
 
     ctx.ctrl = 0;
-    ctx.segment_tx = 1;
+    ctx.segment_tx_phase = ND698_SEG_TX_MIDDLE;
     ctx.segment_tx_no = 3;
     TEST_ASSERT_EQUAL_INT(0, __fr_segment_tx_handle(NULL, &pipeline, &mesg));
     TEST_ASSERT_EQUAL_UINT16(0, ctx.segment_tx_no);

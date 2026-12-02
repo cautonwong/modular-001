@@ -2,8 +2,6 @@
 components/protocol/dl645/fr_645_data.c -Wcast-qual 1
 components/protocol/dl645/fr_645_matcher.c -Wconversion 1
 components/protocol/dl645/fr_645_pack.c -Wconversion 2
-components/protocol/dl698/fr_698_pack.c -Wconversion 12
-components/protocol/dl698/fr_698_pack.c -Wsign-conversion 1
 components/protocol/dl698/fr_axdr_codec.c -Wconversion 8
 domain/events/pq.c -Wconversion 7
 components/core/types/bitarithm.h -Wconversion 1

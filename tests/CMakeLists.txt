@@ -153,9 +153,8 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_data.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_addr.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_password.c
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_matcher.c
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_pack.c
     ${BLADE_ROOT}/components/protocol/dl698/fr_axdr_codec.c
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_engine.c
     ${BLADE_ROOT}/components/core/ports/platform.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
@@ -299,6 +298,15 @@ set_source_files_properties(
 )
 
 target_sources(test_fr_698_frame PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
+)
+target_sources(test_fr_698_matcher PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
+)
+target_sources(test_fr_698_pack PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
+)
+target_sources(test_protocol_corpus PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
 )
 target_sources(test_fr_698_segment PRIVATE

@@ -69,8 +69,8 @@ int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
     uint16_t data_len = 0;
     uint16_t s = 0;
     uint32_t offset=0;
-    
-    if(ctx->segment_rx == 0xffff){
+
+    if(ctx->segment_rx_phase == ND698_SEG_RX_NEED_FIELD){
         int16_t segment_lo = fifoBuf_getByte(fifo);
         int16_t segment_hi = fifoBuf_getByte(fifo);
         if (segment_lo < 0 || segment_hi < 0) {
@@ -78,12 +78,13 @@ int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
         }
         ctx->segment_rx = (uint16_t)segment_lo;
         ctx->segment_rx += (uint16_t)(segment_hi << 8);
+        ctx->segment_rx_phase = ND698_SEG_RX_HAVE_FIELD;
     }
-    
+
     s = ctx->segment_rx;
     if(is_first_segment(s)|| is_middle_segment(s) || is_last_segment(s)){
         data_len = __get_apdu_data_len(ctx) - 2;
-        
+
         if(is_first_segment(s)){
             fr_rx_block_reset(ctx);
             ctx->segment_no = 1;
@@ -116,7 +117,7 @@ int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
                     fifoBuf_update_rd(fifo, data_len, 1);
                     fr_rx_block_reset(ctx);
                     return -1;
-                }           
+                }
                 fifoBuf_getData(fifo, apdu_rx + offset,  data_len);
                 if (fr_rx_block_append(ctx, (uint16_t)offset, data_len) != 0) {
                     fr_rx_block_reset(ctx);
@@ -129,7 +130,7 @@ int fr_segments_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
             ctx->segment_no = 0;
             log_info("segments5: %d.\n", ctx->segment_no);
         }
-        
+
         if (is_last_segment(ctx->segment_rx)) {
             clr_segment(ctx->ctrl);
             log_info("segments6: %d.\n", ctx->segment_no);
@@ -158,13 +159,38 @@ int handle_scrambler(void *, void * pipeline, nd_dl698_msg_t*)
     int i = 0;
     struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
     uint8_t *apdu_rx = ctx->apdu_d_rx;
-    
+
     if (is_scrambler_set(ctx->ctrl)){
         for(i = 0; i<ctx->apdu_rx_len; i++){
             apdu_rx[i] = apdu_rx[i] - 0x33;
         }
     }
     return 1;
+}
+
+/* TX segmentation step: choose the wire segment type for this chunk and
+ * return the APDU bytes to send. */
+uint16_t nd698_segment_tx_step(struct context_698_t *ctx, uint16_t apdu_len,
+                               uint16_t max_len)
+{
+    if (apdu_len > max_len) {
+        set_segment(ctx->ctrl);
+        if (ctx->segment_tx_phase == ND698_SEG_TX_IDLE) {
+            ctx->segment_tx_no = 0;
+            ctx->segment_tx_phase = ND698_SEG_TX_FIRST;
+            set_first_segment_no(ctx->segment_tx_no);
+        } else {
+            ctx->segment_tx_phase = ND698_SEG_TX_MIDDLE;
+            set_middle_segment_no(ctx->segment_tx_no);
+        }
+        return max_len;
+    }
+    if (ctx->segment_tx_phase != ND698_SEG_TX_IDLE) {
+        set_segment(ctx->ctrl);
+        ctx->segment_tx_phase = ND698_SEG_TX_LAST;
+        set_last_segment_no(ctx->segment_tx_no);
+    }
+    return apdu_len;
 }
 
 int __fr_segment_tx_handle(void * instance, void * pipeline, nd_dl698_msg_t* mesg)
@@ -175,11 +201,11 @@ int __fr_segment_tx_handle(void * instance, void * pipeline, nd_dl698_msg_t* mes
     uint8_t type = 0;
     uint16_t segment_no = 0;
     uint16_t segment = 0;
-    
-    if((is_segment_set(ctx->ctrl)) && (ctx->segment_tx)){
+
+    if((is_segment_set(ctx->ctrl)) && (ctx->segment_tx_phase != ND698_SEG_TX_IDLE)){
         fifoBuf_getData(fifo, apdu_rx,  2);
         handle_scrambler(instance, pipeline, mesg);
-        
+
         segment = apdu_rx[0] + (apdu_rx[1]<< 8);
         type = get_segment_type(segment);
         if(type == 2)
@@ -193,10 +219,12 @@ int __fr_segment_tx_handle(void * instance, void * pipeline, nd_dl698_msg_t* mes
             }
         }else{
             ctx->segment_rx = segment;
+            ctx->segment_rx_phase = (segment == 0xffff)
+                                    ? ND698_SEG_RX_NEED_FIELD
+                                    : ND698_SEG_RX_HAVE_FIELD;
         }
     }
-    ctx->segment_tx = 0;
+    ctx->segment_tx_phase = ND698_SEG_TX_IDLE;
     ctx->segment_tx_no = 0;
     return 0;
 }
-
