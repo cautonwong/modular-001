@@ -122,7 +122,7 @@ void rtc_format_change_from_tm(struct tm *time, uint8_t *p)
     p[6] = 0x36;
 }
 
-int read_record_data_form_698_protocol(void *instance, uint8_t *buf,
+int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
                                        uint32_t Record_oad,
                                        uint32_t capture_oad, uint8_t last_no,
                                        uint16_t bufsize)

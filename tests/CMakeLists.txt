@@ -143,18 +143,13 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/core/ports/record_storage.c
     ${BLADE_ROOT}/components/core/ports/meter_base.c
     ${BLADE_ROOT}/components/core/ports/resource_access.c
-    ${BLADE_ROOT}/components/protocol/dl698/dl698_time.c
     ${BLADE_ROOT}/components/protocol/dl698/parameter_port.c
-    ${BLADE_ROOT}/components/protocol/dl698/report_list.c
-    ${BLADE_ROOT}/components/protocol/dl698/report_encoder.c
-    ${BLADE_ROOT}/components/protocol/dl698/security_encoder.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_matcher.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_pack.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_data.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_addr.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_password.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_engine.c
     ${BLADE_ROOT}/components/core/ports/platform.c
 )
 target_include_directories(blade_application PUBLIC ${BLADE_ROOT})
@@ -254,9 +249,6 @@ target_sources(test_report_policy PRIVATE
 target_sources(test_report_retry PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_retry.c
 )
-target_sources(test_report_list PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_list_state.c
-)
 
 target_sources(test_security_mode_map PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
@@ -297,34 +289,6 @@ set_source_files_properties(
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
 )
 
-target_sources(test_fr_698_frame PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
-)
-target_sources(test_fr_698_matcher PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
-)
-target_sources(test_fr_698_pack PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
-)
-target_sources(test_protocol_corpus PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_frame.c
-)
-target_sources(test_fr_698_segment PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_segment.c
-)
-target_sources(test_fr_698_connect_len PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_connect.c
-    ${BLADE_ROOT}/components/core/ports/record_storage.c
-)
-target_sources(test_fr_698_gatekeeper PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_gatekeeper.c
-)
-target_sources(test_fr_698_get_len PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_get.c
-)
-target_sources(test_dl698_object_port PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_get.c
-)
 target_sources(test_dl645_object_port_mapping PRIVATE
     ${BLADE_ROOT}/components/protocol/dl645/fr_645.c
     ${BLADE_ROOT}/components/core/types/utils.c
@@ -343,21 +307,11 @@ target_sources(test_event_data_port PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/event_data_adapter.c
     ${BLADE_ROOT}/components/core/types/utils.c
 )
-target_sources(test_dl698_security_mode PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_security.c
-    ${BLADE_ROOT}/components/protocol/dl698/parameter_port.c
-    ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
-    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_security_port.c
-)
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
 )
 target_include_directories(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
-)
-target_sources(test_fr_698_set_len PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_set.c
-    ${BLADE_ROOT}/components/core/types/utils.c
 )
 target_sources(test_nd698_frame PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_frame.c
@@ -411,9 +365,6 @@ target_sources(test_nd698_record PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
     ${BLADE_ROOT}/components/core/types/utils.c
     ${BLADE_ROOT}/components/core/types/rtc.c
-)
-target_sources(test_fr_698_client PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c
 )
 target_sources(test_idis_board_transport_context PRIVATE
     ${BLADE_ROOT}/targets/idis_ip_meter/board/board_transport.c

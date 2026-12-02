@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "components/protocol/dl698/fr_698_context.h"
+#include "components/protocol/dl698/nd698_types.h"
 #include "components/core/fifo/fifo.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
@@ -19,7 +19,10 @@
  * the compiling toolchain's: the host simulation and the Cortex-M0 build each
  * check their own layout.
  */
-#define STG_RAM_ARENA_SIZE (25u * 1024u)
+/* The 698 engine carries three APDU-sized buffers per link (bounded by its
+ * own _Static_assert), so the arena grew; the V85XXP part has 32 KiB and the
+ * integrator must resolve the physical budget before the ARM link. */
+#define STG_RAM_ARENA_SIZE (52u * 1024u)
 /* The relay load-control arena lives in the context, so the metadata block
  * carries its 128-byte buffer on top of the 2 KiB. The 256 B margin keeps the
  * 64-bit host context layout inside the same block. */
@@ -38,13 +41,31 @@
 
 #define STG_ALIGN4(n) (((n) + 3u) & ~3u)
 
+/* Product wire limits the old 698 frame layer used; the new engine keeps its
+ * own 2048-byte buffers, but this product's UART framing stays at 544. */
+#define STG_698_WIRE_FRAME_MAX 544u
+#define STG_698_APDU_MAX 2000u
+#define STG_698_APDU_CACHE_SIZE 2048u
+
+/* The engine is opaque, so the budget uses the size bound its own
+ * _Static_assert guarantees; the real size is below this. The response APDU
+ * is staged at STG_698_TX_OFFSET inside the shared frame buffer. */
+#define STG_698_ENGINE_STORAGE (3u * ND698_MAX_APDU_RX + 4096u)
+#define STG_698_TX_OFFSET 24u
+#define STG_698_TX_SIZE (ND698_MAX_APDU_RX + 32u)
+
 #define STG_698_CHANNEL_SIZE                  \
-    (STG_ALIGN4(sizeof(struct context_698_t)) \
-     + 3u * STG_ALIGN4(sizeof(struct fifo_t)) \
-     + STG_ALIGN4(Max698_apdu) + 2u * STG_ALIGN4(Max698len))
+    (STG_ALIGN4(STG_698_ENGINE_STORAGE)       \
+     + 2u * STG_ALIGN4(sizeof(struct fifo_t)) \
+     + STG_ALIGN4(STG_698_WIRE_FRAME_MAX)     \
+     + STG_ALIGN4(STG_698_APDU_MAX + 32u))
+
+/* One scratch span and one frame buffer are shared by the three links. */
+#define STG_698_SHARED_SIZE                                      \
+    (STG_ALIGN4(ND698_MAX_APDU_RX) + STG_ALIGN4(STG_698_TX_SIZE))
 
 #define STG_698_BLOCK_SIZE \
-    ((uint32_t)(STG_698_LINK_COUNT * STG_698_CHANNEL_SIZE))
+    ((uint32_t)(STG_698_SHARED_SIZE + STG_698_LINK_COUNT * STG_698_CHANNEL_SIZE))
 
 /*
  * Cache block contents: the RTC and key FIFOs, the APDU buffer and one
@@ -52,7 +73,7 @@
  */
 #define STG_RAM_CACHE_RTC_SIZE 4u
 #define STG_RAM_CACHE_KEY_SIZE 8u
-#define STG_RAM_CACHE_APDU_SIZE ((uint32_t)cache_max)
+#define STG_RAM_CACHE_APDU_SIZE ((uint32_t)STG_698_APDU_CACHE_SIZE)
 #define STG_RAM_CACHE_CHANNEL_SIZE 8u
 #define STG_RAM_CACHE_USED                                      \
     (STG_ALIGN4(STG_RAM_CACHE_RTC_SIZE)                          \

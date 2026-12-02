@@ -10,6 +10,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/dl698_report_adapter.h"
 #include "components/core/types/utils.h"
 
 
@@ -335,7 +336,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + set4300_table[i].s_index);
             nd_set_index_port(port, addr, ptr_tmp, set4300_table[i].len); 
 
-            EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
+            stategrid_event_out_check(instance);  
             
             return tag_datalen;
 
@@ -421,7 +422,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Report_channel);
             nd_set_index_port(port, addr, tmpbuf, 13); 
 
-            EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
+            stategrid_event_out_check(instance);  
             return (p-buf);            
         }
         break;

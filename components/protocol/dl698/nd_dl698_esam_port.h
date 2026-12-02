@@ -32,6 +32,8 @@ typedef struct nd_dl698_esam_verify_req {
     const uint8_t *mac;          /* SID_MAC/RN_MAC: decoded MAC */
     uint16_t mac_len;
     uint16_t mac_encoded_len;
+    const uint8_t *data;         /* protected security data */
+    uint16_t data_len;
     uint8_t *out;                /* caller-owned response buffer */
     uint16_t capacity;
     uint8_t *mac_out;            /* caller-owned MAC buffer */

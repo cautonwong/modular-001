@@ -27,6 +27,12 @@ typedef struct {
     uint8_t response[ND698_MAX_APDU_RX];
     uint16_t response_len;
     uint8_t pending;
+    uint8_t response_ctrl;
+    uint16_t tx_len;
+    uint16_t tx_offset;
+    uint8_t tx_phase;
+    uint16_t tx_segment_no;
+    uint8_t tx_active;
     nd698_effect_t effects[8];
     uint8_t effect_count;
     uint32_t dropped;
@@ -54,6 +60,7 @@ void nd698_engine_init(void *storage, size_t size,
     nd698_frame_rx_reset(&engine->rx);
     nd698_segment_rx_init(&engine->segment);
     nd698_session_init(&engine->session);
+    engine->session.cfg = nd698_session_default_config(engine->bind.channel);
 }
 
 static void reset_frame(nd698_engine_t *engine)
@@ -100,13 +107,72 @@ static void append_tail(nd698_engine_t *engine, uint16_t *len, uint8_t service,
     }
 }
 
+static uint16_t tx_max_len(const nd698_engine_t *engine)
+{
+    uint16_t max_len = engine->session.cfg.send_frm_size;
+
+    return (max_len == 0u) ? 0x200u : max_len;
+}
+
+static void tx_reset(nd698_engine_t *engine)
+{
+    engine->tx_active = 0;
+    engine->tx_len = 0;
+    engine->tx_offset = 0;
+    engine->tx_phase = (uint8_t)ND698_TX_SINGLE;
+    engine->tx_segment_no = 0;
+}
+
+static void tx_build_next(nd698_engine_t *engine)
+{
+    nd698_tx_segment_t phase = (nd698_tx_segment_t)engine->tx_phase;
+    uint16_t chunk = nd698_segment_tx_step(
+        &engine->response_ctrl, &engine->tx_segment_no, &phase,
+        (uint16_t)(engine->tx_len - engine->tx_offset), tx_max_len(engine));
+
+    engine->tx_phase = (uint8_t)phase;
+    if ((engine->response_ctrl & 0x20u) != 0u) {
+        engine->response[0] = (uint8_t)(engine->tx_segment_no & 0xffu);
+        engine->response[1] = (uint8_t)(engine->tx_segment_no >> 8);
+        memcpy(engine->response + 2, engine->apdu + engine->tx_offset,
+               chunk);
+        engine->response_len = (uint16_t)(chunk + 2u);
+    } else {
+        memcpy(engine->response, engine->apdu + engine->tx_offset, chunk);
+        engine->response_len = chunk;
+    }
+    engine->tx_offset = (uint16_t)(engine->tx_offset + chunk);
+    engine->pending = 1;
+}
+
+/* A response at or below the negotiated send size goes out as one frame; a
+ * longer one is held and handed out one segment per confirmation. */
+static void queue_response(nd698_engine_t *engine, uint8_t ctrl)
+{
+    (void)ctrl;
+    /* The wire control follows the request frame; the service lives in the
+     * APDU. This also keeps the scrambler bit off error responses. */
+    engine->response_ctrl = (uint8_t)(engine->rx.ctrl | 0x80u);
+    if (engine->response_len <= tx_max_len(engine)) {
+        engine->pending = 1;
+        return;
+    }
+    memcpy(engine->apdu, engine->response, engine->response_len);
+    engine->tx_len = engine->response_len;
+    engine->tx_offset = 0;
+    engine->tx_phase = (uint8_t)ND698_TX_SINGLE;
+    engine->tx_segment_no = 0;
+    engine->tx_active = 1;
+    tx_build_next(engine);
+}
+
 static void build_error(nd698_engine_t *engine, uint8_t dar)
 {
     engine->response[0] = ND698_SVC_ERROR_RESPONSE;
     engine->response[1] = engine->request.piid;
     engine->response[2] = dar;
     engine->response_len = 3;
-    engine->pending = 1;
+    queue_response(engine, ND698_SVC_ERROR_RESPONSE);
 }
 
 static void build_service_error(nd698_engine_t *engine, uint8_t dar)
@@ -116,7 +182,7 @@ static void build_service_error(nd698_engine_t *engine, uint8_t dar)
     engine->response[2] = dar;
     engine->response[3] = 0x00;
     engine->response_len = 4;
-    engine->pending = 1;
+    queue_response(engine, ND698_SVC_SECURITY_RESPONSE);
 }
 
 /* Append the verification tail and wrap the inner response in the security
@@ -242,7 +308,7 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
             return;
         }
     }
-    engine->pending = 1;
+    queue_response(engine, (uint8_t)(service | 0x80u));
 }
 
 static void handle_connect(nd698_engine_t *engine)
@@ -274,7 +340,7 @@ static void handle_connect(nd698_engine_t *engine)
     engine->response_len = (uint16_t)(2 + body_len);
     append_tail(engine, &engine->response_len, ND698_SVC_CONNECT_REQUEST,
                 request);
-    engine->pending = 1;
+    queue_response(engine, (uint8_t)(ND698_SVC_CONNECT_REQUEST | 0x80u));
 }
 
 static void handle_release(nd698_engine_t *engine)
@@ -301,7 +367,7 @@ static void handle_release(nd698_engine_t *engine)
     engine->response_len = (uint16_t)(2 + body_len);
     append_tail(engine, &engine->response_len, ND698_SVC_RELEASE_REQUEST,
                 request);
-    engine->pending = 1;
+    queue_response(engine, (uint8_t)(ND698_SVC_RELEASE_REQUEST | 0x80u));
 }
 
 static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
@@ -337,7 +403,7 @@ static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
     if ((request->service == ND698_SVC_SECURITY_REQUEST)
         || (request->service == ND698_SVC_SECURITY_RESPONSE)) {
         if (nd698_security_parse(apdu, offset, &wire) != 0) {
-            build_error(engine, DAR_HARDWARE_INVALID);
+            build_service_error(engine, DAR_HARDWARE_INVALID);
             return;
         }
         request->security_choice = wire.raw_choice;
@@ -362,13 +428,14 @@ static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
                           && (wire.data.len > 0u)
                           && (wire.data.ptr[0] == ND698_SVC_REPORT_RESPONSE)),
                 &fields) != 0) {
-            build_error(engine, DAR_HARDWARE_INVALID);
+            build_service_error(engine, DAR_HARDWARE_INVALID);
             return;
         }
         verified = nd698_esam_verify(
             engine->bind.esam_port, engine->bind.esam_ctx, &fields,
             (nd_mut_span_t){ engine->apdu + data_offset,
-                             (uint16_t)(sizeof(engine->apdu) - data_offset), 0 },
+                             (uint16_t)(sizeof(engine->apdu) - data_offset),
+                             wire.data.len },
             engine->bind.scratch.ptr, engine->bind.scratch.cap,
             engine->session.rn, (uint16_t)sizeof(engine->session.rn),
             &response_len);
@@ -431,6 +498,24 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
             return engine->pending ? ND698_RX_FRAME_READY
                                    : ND698_RX_NEED_MORE;
         }
+        if (engine->payload_len >= 2u) {
+            uint16_t field = (uint16_t)(engine->payload[0]
+                                        | ((uint16_t)engine->payload[1] << 8));
+            if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_CONFIRM) {
+                if (engine->tx_active
+                    && (ND698_SEGMENT_NO(field)
+                        == (uint16_t)(engine->tx_segment_no & 0x0fffu))) {
+                    engine->tx_segment_no++;
+                    tx_build_next(engine);
+                }
+                reset_frame(engine);
+                return engine->pending ? ND698_RX_FRAME_READY
+                                       : ND698_RX_NEED_MORE;
+            }
+            if (engine->tx_active) {
+                tx_reset(engine);
+            }
+        }
         seg = nd698_segment_rx_step(
             &engine->segment, engine->apdu, sizeof(engine->apdu),
             engine->payload, engine->payload_len, confirm, &confirm_len);
@@ -484,8 +569,19 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
     memcpy(out.ptr, engine->response, engine->response_len);
     length = (int)engine->response_len;
     engine->pending = 0;
-    engine->response_len = 0;
+    if (engine->tx_active
+        && ((engine->response_ctrl & 0x20u) != 0u)
+        && (engine->tx_phase == (uint8_t)ND698_TX_LAST)) {
+        tx_reset(engine);
+    }
     return length;
+}
+
+uint8_t nd698_engine_response_ctrl(void *storage)
+{
+    const nd698_engine_t *engine = storage;
+
+    return (engine == NULL) ? 0 : engine->response_ctrl;
 }
 
 int nd698_engine_report_poll(void *storage, uint32_t now_seconds,

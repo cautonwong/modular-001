@@ -5,6 +5,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/dl698_report_adapter.h"
 #include "components/core/ports/pipeline_view.h"
 #include "components/core/types/utils.h"
 
@@ -1317,9 +1318,8 @@ int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t 
     }
 
     if(mode & 0x02)
-    {  
+    {
         nd_get_index_port(port, info.capture_index, &tempbuf[0], sizeof(tempbuf));
-     
         num = tempbuf[0];
         if (num > REQ_RCSD_MAXNUM)
         {
@@ -2192,205 +2192,6 @@ int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t o
  * legacy caller's context. A NULL context means the caller passed none, as
  * the 645 mapper does; ca 0xFF keeps CA_TYPE_TER() false, which is what the
  * old NULL guard produced. */
-static void object_request_view(nd_dl698_object_req_t *req, uint32_t id,
-                                uint8_t access, const uint8_t *data,
-                                uint16_t data_len,
-                                const struct context_698_t *pctx)
-{
-    memset(req, 0, sizeof(*req));
-    req->oad = id;
-    req->oid = get_OAD_OI(id);
-    req->access = access;
-    req->data = data;
-    req->data_len = data_len;
-    req->ca = 0xFF;
-    req->no_context = (pctx == NULL);
-    if (pctx != NULL) {
-        req->channel = pctx->channel;
-        req->sa = pctx->SA;
-        req->ca = pctx->CA;
-        req->security_choice = pctx->security_choice;
-        req->verification_choice = pctx->verification_choice;
-        req->time_tag_valid = pctx->timeTag_valid;
-        memcpy(req->time_tag, pctx->timeTag, sizeof(req->time_tag));
-    }
-}
-
-int resource_map_698(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx, uint16_t mode)
-{
-    uint8_t OIA1 = get_OAD_OIA1(id);
-    uint8_t h_mode = (uint8_t) (mode >> 8);
-    uint8_t l_mode = (uint8_t) mode;
-    int16_t err = 0;
-    int ret = 0;
-    struct context_698_t* pctx = (struct context_698_t*)ctx;
-
-    if ((ctx)&&(0 > check_metertype_OI_valid(instance, get_OAD_OI(id))))
-    {
-        return -DAR_OBJECT_UNDEF;
-    }
-    
-    switch (l_mode)
-	{
-    case RESOURCE_MAP_GET:
-        switch (OIA1)
-        {
-        case 0x0://电量
-            return GET_0_Energy(instance, id, buf, h_mode, ctx);
-            break;
-        case 0x1://需量
-            return GET_1_Demand(instance, id, buf, ctx);
-            break;
-        case 0x2://变量
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
-                return GET_2_Variable(instance, id, buf, h_mode, &rsp);
-            }
-        case 0x3://事件
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
-                return GET_3_Event(instance, id, buf, &rsp);
-            }
-        case 0x4://参变量
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
-                return GET_4_Parameter(instance, id, buf, &rsp);
-            }
-        case 0x5://冻结
-            return GET_5_Frozen(instance, id, buf, ctx);
-            break;
-        case 0x6://采集
-            return GET_6_Collection(instance, id, buf, ctx);
-            break;
-        case 0x7://集合
-            return GET_7_Aggregate(instance, id, buf, ctx);
-            break;
-        case 0x8://控制
-            return GET_8_Control(instance, id, buf, ctx);
-            break;
-        case 0xe://监控
-            return GET_e_Monitor(instance, id, buf, ctx);
-            break;
-        case 0xf://其他
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_GET, NULL, 0, pctx);
-                return GET_f_Other(instance, id, buf, &rsp);
-            }
-            break;
-        default:
-            return -DAR_OBJECT_NOT_EXIST;
-            break;
-        }
-        break;
-    case RESOURCE_MAP_SET:
-        err = Check_para_Pro(instance);
-      	switch (OIA1)
-        {
-        case 0x2:// 变量
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_SET, buf, buf_size, pctx);
-                return SET_2_Variable(instance, id, buf, &rsp);
-            }
-        case 0x3:// 事件
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_SET, buf, buf_size, pctx);
-                return SET_3_Event(instance, id, buf, &rsp);
-            }
-        case 0x4://参变量
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                object_request_view(&view, id, ND_DL698_ACCESS_SET, buf, buf_size, pctx);
-                return SET_4_Parameter(instance, id, buf, buf_size, &rsp);
-            }
-        case 0x5:// 事件
-            return SET_5_Frozen(instance, id, buf, ctx);
-        case 0x8:// 控制类
-            return SET_8_Control(instance, id, buf, ctx);
-        case 0xf://其他
-            return SET_f_Other(instance, id, buf, ctx);
-        default:
-            return -DAR_RW_REJECT;
-            break;
-        }
-        break;
-    case RESOURCE_MAP_ACTION:
-        if((1 != pctx->timeTag_valid) && (pctx->timeTag[0] == 1)) return -DAR_TIME_TAG_INVALID;
-        err = Check_para_Pro(instance);
-        switch (OIA1)
-        {
-        case 0x2://变量
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                int r;
-                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
-                r = ACTION_2_Variable(instance, id, buf, &rsp);
-                return r;
-            }
-        case 0x3://事件
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                int r;
-                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
-                r = ACTION_3_Event(instance, id, buf, &rsp);
-                return r;
-            }
-        case 0x4://参变量
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                int r;
-                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
-                r = ACTION_4_Parameter(instance, id, buf, &rsp);
-                if ((pctx != NULL) && rsp.no_reply) {
-                    pctx->resp_choice = 1;
-                }
-                return r;
-            }
-        case 0x5://冻结
-            return ACTION_5_Frozen(instance, id, buf, ctx);
-        case 0x8://控制类
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                int r;
-                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
-                r = ACTION_8_Parameter(instance, id, buf, &rsp);
-                return r;
-            }
-        case 0xf://其他
-            {
-                nd_dl698_object_req_t view;
-                nd_dl698_object_rsp_t rsp = { .req = &view };
-                int r;
-                object_request_view(&view, id, ND_DL698_ACCESS_ACTION, buf, buf_size, pctx);
-                r = ACTION_F_Other(instance, id, &rsp);
-                return r;
-            }
-        default:
-            return -DAR_RW_REJECT;
-            break;
-        }
-        break;
-	default:
-		break;
-	}
-	return -1;
-}
 
 int para_init(void *instance )
 {
@@ -2596,99 +2397,7 @@ int auto_parameter_inital(void *instance)
 //编程记录 判断  协议set和 action 调用
 //set (OAD)
 //action   类7  24 的 方法 4/5(OMD)；    类9 的 方法 4/5/7/8(OMD);    类21 的方法4（OAD）/7(OMD = 0xF1000700)/9（OMD = 0xF1000900）
-void fr_698_MeterWr_program_judge(void *instance, void *pipeline,  struct nd_dl698_msg* mesg)
-{
-    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint8_t cilent_index = 0;
-    uint32_t id = mesg->id;
-    uint8_t tag = TYPE_OAD;
-    uint16_t oi;
-    uint8_t attribute, result = 0;
-   
 
-    oi = (unsigned short)((id & 0xFFFF0000) >> 16);
-    attribute = (unsigned char)((id & 0x0000FF00) >> 8); // FF
-
-    if (ctx->service == 7) //action
-    {
-        tag = TYPE_OMD;
-        if ((((oi & 0xF000) == 0x3000) && ((attribute == 4) || (attribute == 5))) 
-         || (((oi & 0xF000) == 0x5000) && ((attribute == 4) || (attribute == 5) || (attribute == 7) || (attribute == 8)))
-         || ((oi == 0xF100) && ((attribute == 4) || (attribute == 7) || (attribute == 9)))
-         || ((oi == 0xF101) && ((attribute == 1) || (attribute == 127) || (attribute == 128) || (attribute == 129)))
-         || (((oi == 0xF201)||(oi == 0xF202)||(oi == 0xF209)||(oi == 0xF205)) && ((attribute == 127)|| (attribute == 128))))
-        {
-            if ((oi == 0xF100))
-            {
-                if (attribute == 4)
-                {
-                    tag = TYPE_OAD;  // 填解密后具体oad
-                    //id =    ;   // 待调整
-                }
-            }
-
-            result = 1;
-        }
-    }
-    else if (ctx->service == 6) //set
-    {
-        result = 1;
-    }
-
-    
-    if (1 == result)
-    {
-        if (CA_TYPE_TER(ctx->CA))//终端
-        {
-            cilent_index = 1;
-        }
-        else
-        {
-            cilent_index = 0;
-        }
-
-        if (true == fr_698_current_connect_status_get(instance, pipeline, cilent_index))
-        {
-            MeterWr_obj_list_add(instance, pipeline, mesg, id, tag);
-        }
-    }
-    
-}
-
-
-// 协议相关 、应用链接相关----------------start
-
-//更新（重新计数）应用连接超时时间
-void update_connect_timeout_cnt(void *instance, void *pipeline, nd_dl698_msg_t* mesg)
-{
-    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-    uint8_t cilent_index = 0;
-    uint8_t channel = 0;
-    
-    if((ctx)&&(ctx->channel < FR_698_CHL_NUM))
-    {
-        channel = ctx->channel;
-    }
-
-
-
-    if (CA_TYPE_TER(ctx->CA))//from 终端
-    {
-        cilent_index = 1;
-    }
-    else
-    {
-        cilent_index = 0;
-    }
-
-
-    if (nd_mb_connect_status(instance)[ctx->channel][cilent_index] == true)
-    {
-        nd_mb_connect_timeout_cnt(instance)[ctx->channel][cilent_index] = 0;
-    }
-}
-
-// 645协议 秒任务
 void fr_dl645_sec_task(void *instance,  void *pipeline)
 {
     uint8_t i,cilent_index, channel;
@@ -2745,7 +2454,7 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
                 {
                     //待调整    释放链接通知
                     //return release_notification(channel, s,cilent_index);
-                    fr_handle_disconnect2(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), cilent_index,  channel);
+                    stategrid_dl698_disconnect(instance, cilent_index, channel);
                     
                 }
             }
@@ -2790,11 +2499,11 @@ void fr_dl698_power_on(void *instance,  void *pipeline)
     nd_mb_report_piid(instance) = 0;
     
 
-    fr_handle_disconnect_all_channel(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), 0);
-    fr_handle_disconnect_all_channel(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), 1);
+    stategrid_dl698_disconnect_all_channel(instance, 0);
+    stategrid_dl698_disconnect_all_channel(instance, 1);
 
 
-    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
+    stategrid_event_out_check(instance);  
 }
 
 
@@ -2802,15 +2511,6 @@ void fr_dl698_power_on(void *instance,  void *pipeline)
 
 
 
-int update_plc_baut_tick(void *instance, void *pipeline, struct nd_dl698_msg* mesg)
-{
-    struct context_698_t* ctx = (struct context_698_t*)nd_pipeline_ctx(pipeline);
-
-    if(FR_698_CHL_PLC == ctx->channel){
-        nd_mb_plc_baut_tick(instance) = 3600;    
-    }
-    return 1;
-}
 
 int freeze_key_from_oad(uint32_t oad, nd_freeze_key_t *key)
 {

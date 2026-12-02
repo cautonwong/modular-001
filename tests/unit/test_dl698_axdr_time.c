@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "components/protocol/dl698/fr_axdr.h"
+#include "components/protocol/dl698/nd698_axdr_codec.h"
 
 void setUp(void)
 {

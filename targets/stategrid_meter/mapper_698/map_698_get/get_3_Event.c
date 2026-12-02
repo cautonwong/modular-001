@@ -21,13 +21,13 @@ int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_ob
     uint8_t tempbuf[250] = {0};
     uint8_t* tmp = tempbuf;
     uint8_t i, count, unit_size;
-    struct context_698_t *ctx_698 =
-        (struct context_698_t *)stategrid_dl698_plc_ctx(instance);
+    stategrid_context_t *ctx = instance;
+    nd_dl698_report_ctx_t *report = ctx != NULL ? ctx->dl698_report_ctx : NULL;
 
-    if (ctx_698->report_port->storage(ctx_698->report_ctx,
-                                      ND_DL698_REPORT_STORAGE_READ,
-                                      (uint16_t)req->channel, tempbuf, 241)
-        != 0)
+    if ((report == NULL)
+        || (dl698_report_port()->storage(report, ND_DL698_REPORT_STORAGE_READ,
+                                         (uint16_t)req->channel, tempbuf, 241)
+            != 0))
     {
         return -DAR_OTHERS_ERROR;
     }
@@ -1223,7 +1223,7 @@ int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t
                     switch(attr)
                     {                
                         case 1://
-                            p += fr_698_get_logic_name(p, OI);
+                            p += stategrid_698_logic_name(p, OI);
                             return (p-buf);
                             break;
                         case 2://新增事件列表
@@ -1255,7 +1255,7 @@ int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t
             switch (attr) //属性
             {
                 case 1://
-                    p += fr_698_get_logic_name(p, OI);
+                    p += stategrid_698_logic_name(p, OI);
                     return (p-buf);
                     break;
                 case 2: //返回拒绝读写
@@ -1350,7 +1350,7 @@ int GET_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t
             switch (attr) //属性
             {
                 case 1://
-                    p += fr_698_get_logic_name(p, OI);
+                    p += stategrid_698_logic_name(p, OI);
                     return (p-buf);
                     break;
                 case 2: // 关联对象属性表 

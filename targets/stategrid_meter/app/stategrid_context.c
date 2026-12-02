@@ -1,5 +1,10 @@
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
+#include <string.h>
+
+#include "components/protocol/dl698/nd698_session.h"
+#include "targets/stategrid_meter/app/dl698_record_port.h"
+
 /* Typed replacements for the legacy pipeline inboxes. Producers append in the
  * first half of a loop pass; the ticks consume one entry per pass, which is
  * the depth the kernel's one-message-per-pass dispatch allowed. */
@@ -10,6 +15,60 @@ static uint8_t lowpower_events_buf[16];
 static struct fifo_t records;
 static uint8_t records_buf[64];
 
+stg698_connect_t stategrid_698_default_connect(uint8_t channel)
+{
+    nd698_connect_t source = nd698_session_default_config(channel);
+    stg698_connect_t out;
+
+    memset(&out, 0, sizeof(out));
+    out.pro_ver = source.pro_ver;
+    memcpy(out.protocal_conformance, source.protocal_conformance,
+           sizeof(out.protocal_conformance));
+    memcpy(out.function_conformance, source.function_conformance,
+           sizeof(out.function_conformance));
+    out.send_frm_size = source.send_frm_size;
+    out.recv_frm_size = source.recv_frm_size;
+    out.client_win_size = source.client_win_size;
+    out.client_apdu_size = source.client_apdu_size;
+    out.connect_time = source.connect_time;
+    out.connect_mode = source.connect_mode;
+    return out;
+}
+
+/* Internal record read used by display/freeze: the legacy record helper took
+ * the 698 context; the product now goes through its own record port. */
+int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
+                                     uint32_t record_oad,
+                                     uint32_t capture_oad, uint8_t last_no,
+                                     uint16_t bufsize)
+{
+    stategrid_context_t *ctx = instance;
+    nd_dl698_record_req_t req = { 0 };
+    nd_dl698_record_rsp_t rsp;
+    uint32_t rcsd[1] = { capture_oad };
+    uint16_t capacity = bufsize;
+
+    if ((ctx == NULL) || (ctx->dl698_record_ctx == NULL)
+        || (ctx->dl698_record_port == NULL) || (buf == NULL)) {
+        return 0;
+    }
+    if (capacity > 3u) {
+        capacity = (uint16_t)(capacity - 3u);
+    }
+    req.oad = record_oad;
+    req.selector = 9;
+    req.last_no = last_no;
+    req.end_mark = 0xffffffffu;
+    req.rcsd = rcsd;
+    req.rcsd_n = 1;
+    req.out = buf;
+    req.capacity = capacity;
+    if (ctx->dl698_record_port->read(ctx->dl698_record_ctx, &req, &rsp) < 0) {
+        return 0;
+    }
+    return (rsp.length <= 1u) ? 0 : rsp.length;
+}
+
 void stategrid_context_init(stategrid_context_t *ctx)
 {
     fifoBuf_init(&meter_events, meter_events_buf, sizeof(meter_events_buf));
@@ -19,7 +78,7 @@ void stategrid_context_init(stategrid_context_t *ctx)
     ctx->meter_events = &meter_events;
     ctx->lowpower_events = &lowpower_events;
     ctx->records = &records;
-    ctx->cfg_connect = default_connect;
+    ctx->cfg_connect = stategrid_698_default_connect(0);
     /* The link starts unauthenticated until CONNECT negotiates a mode. */
     ctx->cfg_connect.connect_mode = 0;
     ctx->relay_ui.key_ticks = 0;

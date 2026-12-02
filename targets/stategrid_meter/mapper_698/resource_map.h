@@ -36,8 +36,4 @@ int fr_set_event_report_flag_mode(void *instance, uint32_t oad,
                                   uint8_t *buf, uint8_t mode);
 int get_event_report_flag_mode(void *instance, uint32_t oad,
                                uint8_t *buf, uint8_t mode);
-void fr_698_MeterWr_program_judge(void *instance,
-                                  void *pipeline,
-                                  struct nd_dl698_msg *mesg);
-
 #endif

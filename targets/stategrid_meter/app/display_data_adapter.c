@@ -32,10 +32,9 @@ static int display_settlement(void *ctx, nd_display_energy_dir_t direction,
                               uint8_t tariff, uint8_t months_ago,
                               uint8_t *out, uint16_t capacity)
 {
-    return read_record_data_form_698_protocol(
+    return stategrid_dl698_read_record_data(
         ctx, out, 0x50050200u, display_energy_oad(direction, tariff),
-        months_ago, capacity,
-        (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
+        months_ago, capacity);
 }
 
 static int display_identity(void *ctx, nd_display_identity_t item,

@@ -303,7 +303,7 @@ int general_get_4_para(void *instance, uint32_t id, uint8_t* buf)
 }
 
 //读取应用语境 44000300
-int apply_context_element_get(void *instance, uint8_t index, uint8_t* buf, struct connect_request_t *connect)
+int apply_context_element_get(void *instance, uint8_t index, uint8_t* buf, stg698_connect_t *connect)
 {
     uint8_t *p = buf;
 	uint32_t data;
@@ -360,7 +360,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
     uint8_t index,attribute,i,j,temp[42]={0},num=0,num_hourtab = 0, cilent_index = 0;
     uint8_t* p = buf;
     int len = 0;
-    struct connect_request_t connect = {0};
+    stg698_connect_t connect = {0};
     int ret;
     uint8_t channel = 0;
 
@@ -406,7 +406,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
             {
                 case 1:
                 {
-                    p += fr_698_get_logic_name(p, oad);
+                    p += stategrid_698_logic_name(p, oad);
                     return (p-buf);
                 }
                 break;
@@ -484,7 +484,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4001://地址
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)
@@ -503,7 +503,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4002://表号
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)
@@ -523,7 +523,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4004://设备地理位置
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(index == 0x00)
@@ -567,7 +567,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4007://LCD参数
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)
@@ -615,7 +615,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x400C://时区时段表数
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             
@@ -646,7 +646,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4011://公共假日表
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(index > ND_TARIFF_MAX_HOLIDAYS)    return -DAR_OBJECT_NOT_EXIST;
@@ -691,7 +691,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4015://备用套时区表
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if (id == 0x40152200) // 编程事件用
@@ -755,7 +755,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4017://备用套日时段表
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }        
             if(index > 0x08)    return -DAR_OBJECT_NOT_EXIST;
@@ -835,7 +835,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4116://结算日
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if (id == 0x41162200) // 编程事件用
@@ -883,7 +883,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
         case 0x4300:
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             return get4300_para(instance,  id,  buf);
@@ -893,7 +893,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
             {
                 case 1:
                 {
-                    p += fr_698_get_logic_name(p, oad);
+                    p += stategrid_698_logic_name(p, oad);
                     return (p-buf);
                 }
                 break;
@@ -904,7 +904,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
                     }
                     else
                     {
-                        connect = get_default_connect_para(channel);
+                        connect = stategrid_698_default_connect(channel);
                     }
                     
                     switch(index)
@@ -957,7 +957,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_r
                     }
                     else
                     {
-                        connect = get_default_connect_para(channel);
+                        connect = stategrid_698_default_connect(channel);
                     }
 
                     if(connect.connect_mode > 3)  connect.connect_mode = 0;

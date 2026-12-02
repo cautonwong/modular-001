@@ -40,7 +40,7 @@ int metering_energy_commit(stategrid_context_t *instance);
 int metering_energy_restore_pending(stategrid_context_t *instance);
 
 /* The storage fault latches until the device-error reporter observes it:
- * Energy_Meter runs before report_2015state_judge in the same second, so a
+ * Energy_Meter runs before stategrid_report_2015_state_judge in the same second, so a
  * recovery must not erase the fault before it is reported. */
 void metering_energy_storage_fault_reported(stategrid_context_t *instance);
 

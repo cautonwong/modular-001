@@ -17,6 +17,9 @@ typedef struct nd_dl698_report_ctx {
     uint32_t *ac_power_off_sec_cnt;
     uint8_t *reset_flag;
     uint16_t *report_flag;
+    /* Set by an ACK confirmation, consumed by the next EVENT_OUT so the
+     * report PIID advances once per ACK (legacy need_report_piid). */
+    uint8_t piid_pending;
 } nd_dl698_report_ctx_t;
 
 struct stategrid_context_t;

@@ -7,8 +7,9 @@
 #include "components/protocol/dl645/fr_645_context.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "fr_axdr.h"
 #include "fr_698.h"
+#include "ctl_11_rsd_info.h"
+#include "targets/stategrid_meter/app/dl698_mapper_compat.h"
 #include "ctl_11_record.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -24,6 +25,65 @@ struct load_rsd_info_t
     struct rsd_info_t rsd_info;
     uint8_t read_num;
 };
+
+/* 645 record search interval base, computed from the record's time field.
+ * Kept in the 645 mapper so it never reaches into the 698 protocol. */
+static uint32_t ctl_11_interval_basic_value(uint8_t *src,
+                                            struct rsd_info_t *rsd_info)
+{
+    uint8_t *p;
+    uint32_t value = 0xffffffffU;
+
+    p = src;
+
+    switch (rsd_info->mode)
+    {
+    case 0x02:
+    case 0x03:
+        if (rsd_info->mode == 2)
+        {
+            p = src + 5;
+        }
+        else
+        {
+            p = src + 10;
+
+            if (p[1] == 0xff)
+            {
+                p = src + 6;
+            }
+        }
+
+        if (*p != TYPE_date_time_s)
+        {
+            break;
+        }
+
+        if ((rsd_info->interval_special) > 0)
+        {
+            // 月间隔换算待调整
+        }
+        else
+        {
+            value = buf_to_uint32_msb(p + 1);
+        }
+        break;
+
+    case 0x01:
+        if (*p != TYPE_double_long_unsigned)
+        {
+            break;
+        }
+
+        value = buf_to_uint32_msb(p + 1);
+        break;
+
+    default:
+        break;
+    }
+
+    return value;
+}
 
 //645 部分
 
@@ -2393,7 +2453,7 @@ int record_data_package645(void *instance, uint32_t ID, uint8_t* buf,  struct rs
         }
         if (rsd_info->interval > 0)
         {
-            value = get_interval_basic_value(ptr_tmp, rsd_info);
+            value = ctl_11_interval_basic_value(ptr_tmp, rsd_info);
             
             if (number == 0)
             {
@@ -3128,7 +3188,7 @@ int load_data_package645(void *instance, uint32_t ID, uint8_t* buf,  struct load
         }
         if (rsd_info->interval > 0)
         {
-            value = get_interval_basic_value(ptr_tmp, rsd_info);
+            value = ctl_11_interval_basic_value(ptr_tmp, rsd_info);
             if (value == circular_info.start_mark)
             {
                 one_len = record_package_01_645(instance, p+len, ptr_tmp, rcsd_req, rcsd_src, capture_645len,  ID);

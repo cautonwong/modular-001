@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "targets/stategrid_meter/app/dl698_report_port.h"
+#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+#include "components/protocol/dl698/fr_698.h"
 #include "targets/stategrid_meter/mapper_698/event_oad_view.h"
 #include "targets/stategrid_meter/mapper_698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
@@ -236,7 +238,7 @@ static int event_report_committed(void *ctx, uint16_t record_id)
     } else {
         event_scheme = 4;
     }
-    report_3320list_add(ctx, oad | (event_scheme << 13), (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
+    stategrid_report_3320_list_add(ctx, oad | (event_scheme << 13));
     if (PowerOffS == record_id) {
         if ((((stategrid_context_t *)ctx)->ac_power_status == ND_WIRE_POWER_ON)
             && (nd_mb_power_on_sec_accum(ctx)
@@ -336,14 +338,14 @@ static int event_report_switch_cleared(void *ctx, uint16_t record_id)
 
 static int event_report_poll(void *ctx)
 {
-    report_2015state_judge(ctx, (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
+    stategrid_report_2015_state_judge(ctx);
     return 0;
 }
 
 static int event_report_state_clear(void *ctx)
 {
     report_645stat_clear(ctx);
-    report_3320list_2015state_clear(ctx, (struct context_698_t *)stategrid_dl698_plc_ctx(ctx));
+    stategrid_report_2015_state_clear(ctx);
     return 0;
 }
 

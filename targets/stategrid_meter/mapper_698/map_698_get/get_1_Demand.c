@@ -57,7 +57,7 @@ int GET_1_Demand(void *instance, uint32_t id, uint8_t* buf, void *ctx)
     }
     if (attribute == 1)
     {
-        return fr_698_get_logic_name(p, oi);
+        return stategrid_698_logic_name(p, oi);
     }
     if (attribute == 3)
     {

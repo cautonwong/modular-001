@@ -129,7 +129,7 @@ int GET_5_Frozen(void *instance, uint32_t oad, uint8_t* buf, void *ctx)
             {
                 return ret;
             }
-            p += fr_698_get_logic_name(p, get_OAD_OI(oad));
+            p += stategrid_698_logic_name(p, get_OAD_OI(oad));
             return (p-buf);
         }
         break;

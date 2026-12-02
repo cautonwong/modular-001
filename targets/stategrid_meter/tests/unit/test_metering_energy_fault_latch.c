@@ -1,4 +1,4 @@
-/* Energy_Meter runs before report_2015state_judge in the same second. A
+/* Energy_Meter runs before stategrid_report_2015_state_judge in the same second. A
  * successful persist must not clear a storage fault the reporter has not seen
  * yet, or the device error is never reported. */
 #include "unity.h"
@@ -24,7 +24,7 @@ static void test_storage_fault_stays_latched_after_a_later_success(void)
     TEST_ASSERT_EQUAL_INT(0, metering_energy_clear(ledger));
     TEST_ASSERT_EQUAL_UINT8(1u, harness.instance.storage_fault);
 
-    /* report_2015state_judge acknowledges after it queues the event. */
+    /* stategrid_report_2015_state_judge acknowledges after it queues the event. */
     metering_energy_storage_fault_reported(&harness.instance);
     TEST_ASSERT_EQUAL_UINT8(0u, harness.instance.storage_fault);
 }

@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "components/core/ports/meter_base.h"
+#include "components/protocol/dl645/fr_645_report.h"
 #include "domain/common/status.h"
 #include "targets/stategrid_meter/app/dl698_report_list_state.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
@@ -681,27 +682,66 @@ static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
                        uint8_t remove_variants,
                        nd_dl698_report_list_t *list)
 {
+    nd_dl698_report_ctx_t *ctx = ctxp;
+    int result;
+
     switch (action) {
     case ND_DL698_REPORT_LIST_ADD:
         return report_list_add(ctxp, (uint8_t)channel, oad, list);
     case ND_DL698_REPORT_LIST_REMOVE:
         return report_list_remove(ctxp, oad, remove_variants, list);
     case ND_DL698_REPORT_LIST_ACTIVE_CONFIRM:
-        return report_active_confirm(ctxp, list);
+        result = report_active_confirm(ctxp, list);
+        if ((result != 0) && (ctx != NULL)) {
+            ctx->piid_pending = 1;
+        }
+        return result;
     case ND_DL698_REPORT_LIST_CONFIRM_DONE:
-        return report_confirm_done(ctxp, (uint8_t)channel, oad);
+        result = report_confirm_done(ctxp, (uint8_t)channel, oad);
+        if ((ctx != NULL) && (((oad & 0xFFFF0000u) >> 16) == 0x3011u)) {
+            ctx->piid_pending = 1;
+        }
+        return result;
     default:
         return 0;
     }
 }
 
+static int report_confirm_2015(void *ctxp)
+{
+    nd_dl698_report_ctx_t *ctx = ctxp;
+    void *instance = ctx->instance;
+
+    if (nd_mb_get_report_2015_state(instance, ND_DL698_REPORT_CHANNEL_PLC)
+        == 0) {
+        return 0;
+    }
+    nd_mb_set_report_2015_state(instance, ND_DL698_REPORT_CHANNEL_PLC, 0);
+    nd_mb_set_active_report_cmdtype(
+        instance,
+        nd_mb_get_active_report_cmdtype(instance) & ~ND_REPORT_CMD_2015);
+    nd_mb_set_active_report_retry_cnt(instance, ND_REPORT_RETRY_2015, 0);
+    report_stat_reset_from_698(instance, 0xFFFFFFFFu);
+    ctx->piid_pending = 1;
+    return 1;
+}
+
 static int report_state(void *ctxp, nd_dl698_report_state_action_t action,
                         uint32_t mask, const nd_dl698_report_list_t *list)
 {
+    nd_dl698_report_ctx_t *ctx = ctxp;
+
     switch (action) {
     case ND_DL698_REPORT_STATE_UPDATE_2015:
         return report_state_update(ctxp, mask);
+    case ND_DL698_REPORT_STATE_CONFIRM_2015:
+        return report_confirm_2015(ctxp);
     case ND_DL698_REPORT_STATE_EVENT_OUT:
+        if ((ctx != NULL) && (ctx->piid_pending != 0)) {
+            ctx->piid_pending = 0;
+            nd_mb_set_report_piid(
+                ctx->instance, nd_mb_get_report_piid(ctx->instance) + 1);
+        }
         return report_event_out(ctxp, list);
     default:
         return 0;

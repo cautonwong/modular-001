@@ -2,6 +2,7 @@
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/dl698_report_adapter.h"
 
 #include "fr_645_report.h"
 #include "fr_698.h"
@@ -156,11 +157,11 @@ void relay_control_led(void *instance)
     if (feedback.event_switch_off && nd_mbase_switch_off_succees(mbase_cb) == 0x5A) {
         nd_mbase_switch_off_succees(mbase_cb) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_OFF_SUCCEES);
-        report_2015state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
+        stategrid_report_2015_state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES);
     }
     if (feedback.event_switch_on && nd_mbase_switch_on_succees(mbase_cb) == 0x5A) {
         nd_mbase_switch_on_succees(mbase_cb) = 0;
         report_645state_judge(instance, RPT_2015_SWITCH_ON_SUCCEES);
-        report_2015state_update(instance, RPT_2015_SWITCH_ON_SUCCEES, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));
+        stategrid_report_2015_state_update(instance, RPT_2015_SWITCH_ON_SUCCEES);
     }
 }

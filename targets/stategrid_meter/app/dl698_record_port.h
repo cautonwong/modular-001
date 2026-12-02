@@ -15,6 +15,7 @@ typedef struct nd_dl698_record_ctx {
     const nd_resource_port_t *resource;
     const nd_platform_port_t *platform;
     uint8_t *apdu_cache;
+    uint8_t channel;
     int16_t (*object_size)(void *instance, uint8_t *buf, uint32_t oad);
 } nd_dl698_record_ctx_t;
 

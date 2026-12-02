@@ -120,7 +120,7 @@ int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, nd_d
     {
         if((attribute == 1) && (id & 0xFFFF0000) == (idbuf[i].id & 0xFFFF0000))
         {
-            p += fr_698_get_logic_name(p, oad);
+            p += stategrid_698_logic_name(p, oad);
             return (p-buf);
         }
         
@@ -177,7 +177,7 @@ int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, nd_d
         case 0x2013://电池工作时间 
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
 
@@ -200,7 +200,7 @@ int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, nd_d
         case 0x2014://电能表运行状态字
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(index > 7)  return -DAR_OBJECT_NOT_EXIST;
@@ -242,7 +242,7 @@ int GET_2_Variable(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, nd_d
         case 0x2015://跟随上报状态字
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)

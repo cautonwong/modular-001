@@ -135,6 +135,8 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
         return result;
     }
     fill_request(&req, fields);
+    req.data = data.ptr;
+    req.data_len = data.len;
     req.out = data.ptr;
     req.capacity = data.cap;
     req.mac_out = mac_out;

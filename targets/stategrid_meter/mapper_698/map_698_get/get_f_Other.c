@@ -83,7 +83,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
         case 0xF209://载波模块
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)
@@ -146,7 +146,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
         case 0xF205://继电器输出
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)
@@ -195,7 +195,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
         case 0xF207://多功能端子
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
             if(attribute == 0x02)
@@ -214,7 +214,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
             {
                 case 1:
                 {
-                    p += fr_698_get_logic_name(p, oad);
+                    p += stategrid_698_logic_name(p, oad);
                     return (p-buf);
                 }
                 break;
@@ -394,7 +394,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
             {
                 case 1:
                 {
-                    p += fr_698_get_logic_name(p, oad);
+                    p += stategrid_698_logic_name(p, oad);
                     return (p-buf);
                 }
                 break;
@@ -443,13 +443,13 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
                     //p = p + 4;
                     //return (p - buf);
 
-                    if(0 == fr_698_current_connect_status_get(instance,pipeline,  0))//连接失效返回0
+                    if(0 == stategrid_698_connect_status(instance, 0))//连接失效返回0
                     {
                         tmp32 = 0;
                     }
                     else
                     {
-                        tmp32 = fr_698_current_esam_timeout_get( instance, pipeline, 0);
+                        tmp32 = stategrid_698_esam_timeout(instance, 0);
                     }
                     if ((tmp32%60) > 0 && (tmp32%60) < 60)
                     {
@@ -549,13 +549,13 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
                         p = p + 4;
 
                         *p++ = TYPE_double_long_unsigned;
-                        if(0 == fr_698_current_connect_status_get(instance,pipeline,  1))//连接失效返回 0
+                        if(0 == stategrid_698_connect_status(instance, 1))//连接失效返回 0
                         {
                             tmp32 = 0;
                         }
                         else
                         {
-                            tmp32 = fr_698_current_esam_timeout_get( instance, pipeline, 1);
+                            tmp32 = stategrid_698_esam_timeout(instance, 1);
                         }
                         if ((tmp32%60) > 0 && (tmp32%60) < 60)//
                         {
@@ -577,13 +577,13 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
                     else if(index == 2)
                     {
                         *p++ = TYPE_double_long_unsigned;
-                        if(0 == fr_698_current_connect_status_get(instance,pipeline,  1))//连接失效返回 0
+                        if(0 == stategrid_698_connect_status(instance, 1))//连接失效返回 0
                         {
                             tmp32 = 0;
                         }
                         else
                         {
-                            tmp32 = fr_698_current_esam_timeout_get( instance, pipeline, 1);
+                            tmp32 = stategrid_698_esam_timeout(instance, 1);
                         }
                         if ((tmp32%60) > 0 && (tmp32%60) < 60)
                         {
@@ -610,7 +610,7 @@ int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_
             {
                 case 1:
                 {
-                    p += fr_698_get_logic_name(p, oad);
+                    p += stategrid_698_logic_name(p, oad);
                     return (p-buf);
                 }
                 break;

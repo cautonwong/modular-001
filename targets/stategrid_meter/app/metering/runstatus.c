@@ -36,9 +36,9 @@ void Meter_Run_State(void *instance, void *pipeline)
     inputs.over_current = get_activeflag(instance, OverCurrentAS) == true;
     inputs.infrared_authenticated = nd_mbase_infrared_auth_timeout(mbase_cb) > 0;
     inputs.terminal_authenticated = nd_mbase_term_auth_timeout(mbase_cb) > 0;
-    inputs.terminal_security = fr_698_current_connect_status_get(instance, NULL, 1) == true;
+    inputs.terminal_security = stategrid_698_connect_status(instance, 1) == true;
     inputs.master_security =
-        fr_698_current_connect_status_get(instance, NULL, 0) == true ||
+        stategrid_698_connect_status(instance, 0) == true ||
         nd_mbase_auth_timeout_645(mbase_cb) != 0;
     inputs.relay_alarm = (nd_mbase_sta(mbase_cb) & F_RemoteAlarm) != 0;
     inputs.relay_commanded_off = (nd_mbase_sta(mbase_cb) & REMOTE_CMD_REALAY_OFF_STA) != 0;

@@ -82,6 +82,10 @@ void nd698_engine_tick(void *engine, uint32_t now_seconds);
 /* Build the pending response: length, 0 silent, <0 error. */
 int nd698_engine_take_response(void *engine, nd_mut_span_t out);
 
+/* Control byte for framing the pending response (the segment bit is set on
+ * a segmented response). */
+uint8_t nd698_engine_response_ctrl(void *engine);
+
 /* Build one due report: length, 0 none, <0 error. */
 int nd698_engine_report_poll(void *engine, uint32_t now_seconds,
                              nd_mut_span_t out);

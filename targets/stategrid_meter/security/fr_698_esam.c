@@ -353,8 +353,8 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
         return;
     }
 
-    if ((fr_698_current_connect_status_get(instance, pipeline, 0)== true)
-        || (fr_698_current_connect_status_get(instance, pipeline, 1)== true)
+    if ((stategrid_698_connect_status(instance, 0)== true)
+        || (stategrid_698_connect_status(instance, 1)== true)
         || nd_esam_status_auth_pending(instance)
         || (nd_meter_status_esam_close_delay(instance) != 0))
     {

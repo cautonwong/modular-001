@@ -1,5 +1,7 @@
 #include "targets/stategrid_meter/app/dl698_record_port.h"
 
+#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+
 #include <stdbool.h>
 #include <string.h>
 
@@ -491,6 +493,14 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
         return -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST;
     }
 
+    /* Legacy record GET confirmed the 3320 list for class-3 OADs once the
+     * index was saved; keep the side effect inside the target read. */
+    if ((req->oad & 0xF0000000u) == 0x30000000u)
+    {
+        (void)stategrid_report_3320_list_confirmed(ctx->instance, ctx->channel,
+                                                   req->oad, 0);
+    }
+
     non_period = frz_non_period_type_judge((uint16_t)(req->oad>>16));
 
     //---获取条数
@@ -679,10 +689,27 @@ static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
         return -1;
     }
 
-    rcsd_req[0] = req->rcsd_n;
-    for (i = 0; i < req->rcsd_n; i++)
+    if (req->rcsd_n == 0)
     {
-        rcsd_req[1 + i] = req->rcsd[i];
+        /* Legacy default capture list: RCSD count 0 expands to the stored
+         * capture list for every record OAD except 0x50020200, which the
+         * protocol rejects before reaching the port. The legacy decoder
+         * ignored the helper result and kept the record-head entries it had
+         * already filled, so a failed capture read is not fatal. */
+        (void)get_capture_list(binding->instance, req->oad, rcsd_req, 3);
+        if (rcsd_req[0] > ND_DL698_RECORD_MAX_RCSD)
+        {
+            rsp->dar = ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+            return -1;
+        }
+    }
+    else
+    {
+        rcsd_req[0] = req->rcsd_n;
+        for (i = 0; i < req->rcsd_n; i++)
+        {
+            rcsd_req[1 + i] = req->rcsd[i];
+        }
     }
 
     ret = record_data_package(binding, req, rcsd_req);

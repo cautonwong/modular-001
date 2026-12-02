@@ -802,11 +802,11 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                     
                     if(cilent_index)//终端需断开所有应用链接
                     {
-                        fr_handle_disconnect_all_channel(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), cilent_index);
+                        stategrid_dl698_disconnect_all_channel(instance, cilent_index);
                     }
                     else
                     {
-                        fr_handle_disconnect2(instance,  pipeline, (struct context_698_t *)stategrid_dl698_plc_ctx(instance), cilent_index,  channel);
+                        stategrid_dl698_disconnect(instance, cilent_index, channel);
                     }
                     
                     return (p-buf);

@@ -14,6 +14,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/app/dl698_report_adapter.h"
 //参数  
 //0x04001405  主动上报状态字自动复位延时时间     //默认30min
 //0x04001104   8字节 主动上报模式字
@@ -69,7 +70,7 @@ void event_out_check(void *instance)
 {    
     uint8_t tmp[12] = {0};
 
-    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance)); //以698上报为准
+    stategrid_event_out_check(instance); //以698上报为准
 
 }
 
@@ -263,7 +264,7 @@ void report_2015mode_set_from_698(void *instance)
     nd_mb_offset_report_mode_645());
     nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
 
-    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
+    stategrid_event_out_check(instance);  
 }
 
 // 698设置事件上报标识,同时修改645上报模式字数据
@@ -334,7 +335,7 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
     nd_mb_offset_report_mode_645());
     nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
 
-    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
+    stategrid_event_out_check(instance);  
 
 }
 
@@ -383,7 +384,7 @@ void report_3320mode_set_from_698(void *instance, uint32_t oad, uint8_t value)
     nd_mb_offset_report_mode_645());
     nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
 
-    EventOut_698_check(instance, (struct context_698_t *)stategrid_dl698_plc_ctx(instance));  
+    stategrid_event_out_check(instance);  
 
 }
 
@@ -615,7 +616,7 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
         {
             if (event_oad != 0xFFFFFFFF) // 3320 
             {
-                 value = report_3320list_confirmed(instance, comm_chn[i], event_oad, 0, (struct context_698_t *)stategrid_dl698_plc_ctx(instance)); 
+                 value = stategrid_report_3320_list_confirmed(instance, comm_chn[i], event_oad, 0); 
                  if (state_cnt645 == 14)// 拉闸 可能同时存在事件和状态 
                  {
                     nd_mb_report_2015_state(instance)[i] &=~ RPT_2015_SWITCH_OFF_SUCCEES;

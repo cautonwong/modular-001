@@ -31,10 +31,11 @@ def init_failure_is_visible(ctx):
     assert reference.exit_code == 0, (reference.exit_code, reference.stdout,
                                       reference.stderr)
     total = malloc_count(reference)
-    # 49 is the current boot path: context create, block and device
-    # registration and the 698 buffers. A drop means an allocation stopped
-    # going through the shared hook.
-    assert total >= 49, reference.trace
+    # 45 is the current boot path after the 698 engine switch: context
+    # create, block and device registration, the per-link engine and FIFO
+    # buffers, and the shared scratch/frame buffers. A drop means an
+    # allocation stopped going through the shared hook.
+    assert total >= 45, reference.trace
 
     # Every allocation result, including the context's first one, has to
     # fail closed instead of being dereferenced.

@@ -35,7 +35,7 @@ int GET_0_Energy(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, void *
 
     if(attribute == 1)
     {
-        p += fr_698_get_logic_name(p, OI);
+        p += stategrid_698_logic_name(p, OI);
         return (p-buf);
     }
 

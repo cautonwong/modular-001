@@ -48,7 +48,7 @@ int GET_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
     return parameter_result;
 }
 
-int read_record_data_form_698_protocol(void *instance, uint8_t *buf,
+int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
                                        uint32_t Record_oad,
                                        uint32_t capture_oad_in,
                                        uint8_t last_no, uint16_t bufsize)

@@ -87,7 +87,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_objec
                 }
             }
             /*  如果开启 需要判断 安全模式字
-            if((fr_698_current_connect_status_get(instance, NULL, client_index)== false) && (nd_mb_factor_mode(instance) != true))   //安全认证超时
+            if((stategrid_698_connect_status(instance, client_index)== false) && (nd_mb_factor_mode(instance) != true))   //安全认证超时
             {
                 nd_mb_cmd_errstate(instance) = 0x1000;    //安全认证超时
                 return  -DAR_SECURITY_AUTH_FAILED;

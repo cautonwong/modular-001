@@ -2233,28 +2233,7 @@
         <group>
             <name>dl698</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_engine.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_frame.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_segment.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_gatekeeper.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_client.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\dl698_time.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\parameter_port.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_list.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\core\ports\platform.c</name>
@@ -2269,46 +2248,49 @@
                 <name>$PROJ_DIR$\..\..\..\components\core\ports\resource_access.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_connect.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\security\fr_698_esam.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_get.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_security.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_flow.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_input.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_esam_encode.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_698_set.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_axdr.c</name>
+                <name>$PROJ_DIR$\..\security\dl698_esam_port.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_axdr_codec.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_report.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_axdr.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_report_frames.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_engine.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_encoder.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_esam.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\security_encoder.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_frame.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_object.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_record.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_report.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_request.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_security.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_segment.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_session.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_time.c</name>
             </file>
         </group>
         <group>
@@ -2802,6 +2784,12 @@
         <name>$PROJ_DIR$\..\app\dl698_record_port.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\app\dl698_connect_security_port.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\dl698_report_adapter.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\app\dl698_report_port.c</name>
     </file>
     <file>
@@ -2873,6 +2861,9 @@
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_meter_entry.c</name>
     </file>
+                <file>
+                    <name>$PROJ_DIR$\..\app\dl698_mapper_compat.c</name>
+                </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\domain\common\clock.c</name>
     </file>

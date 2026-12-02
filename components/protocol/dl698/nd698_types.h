@@ -227,4 +227,147 @@ typedef struct {
 /* Write an octet-string OI header (TYPE 0x09, length 2, OI). */
 uint8_t nd698_axdr_put_oid(uint8_t *buf, uint16_t oi);
 
+/* ------------------------------------------------------------------ *
+ * Target-visible compatibility surface, one definition each. The names
+ * and values are the pre-rewrite public surface that target code still
+ * uses; S4 replaces the include paths, not the values.
+ * ------------------------------------------------------------------ */
+
+#define CA_TYPE_TER(ca)     (((ca) & 0xF0u) == 0u)
+#define DIR(ctrl)           (((ctrl) >> 7) & 0x01)
+#define SA_TYPE(sa)         (((sa) & 0xC0u) >> 6)
+#define is_scrambler_set(ctrl) ((((ctrl) >> 3) & 0x01) != 0)
+
+#define get_OAD_OIA1(oad)       ((uint8_t)(((oad) & 0xF0000000u) >> 28))
+#define get_OAD_Class(oad)      ((uint8_t)(((oad) & 0xF0000000u) >> 28))
+#define get_OAD_Attribute(oad)  ((uint8_t)(((oad) & 0x00001F00u) >> 8))
+#define get_OAD_Index(oad)      ((uint8_t)((oad) & 0x000000FFu))
+#define get_OAD_Schem(oad)      ((uint8_t)(0x07u & (uint8_t)((oad) >> 13)))
+#define get_OAD_OI(oad)         ((uint16_t)(((oad) & 0xFFFF0000u) >> 16))
+#define ignore_OAD_Schem(oad)   ((uint32_t)((oad) & 0xFFFF1FFFu))
+
+enum {
+    SA_TYPE_SINGLE = 0,
+    SA_TYPE_GENERAL = 1,
+    SA_TYPE_GROUP = 2,
+    SA_TYPE_BROADECAST = 3
+};
+
+/* A-XDR tag names used by target encoders. Values match ND698_TYPE_*. */
+enum {
+    TYPE_null = ND698_TYPE_NULL,
+    TYPE_array = ND698_TYPE_ARRAY,
+    TYPE_structure = ND698_TYPE_STRUCTURE,
+    TYPE_bool = ND698_TYPE_BOOL,
+    TYPE_bit_string = ND698_TYPE_BIT_STRING,
+    TYPE_double_long = ND698_TYPE_DOUBLE_LONG,
+    TYPE_double_long_unsigned = ND698_TYPE_DOUBLE_LONG_UNSIGNED,
+    TYPE_octet_string = ND698_TYPE_OCTET_STRING,
+    TYPE_visible_string = ND698_TYPE_VISIBLE_STRING,
+    TYPE_integer = ND698_TYPE_INTEGER,
+    TYPE_long = ND698_TYPE_LONG,
+    TYPE_unsigned = ND698_TYPE_UNSIGNED,
+    TYPE_long_unsigned = ND698_TYPE_LONG_UNSIGNED,
+    TYPE_long64 = ND698_TYPE_LONG64,
+    TYPE_long64_unsigned = ND698_TYPE_LONG64_UNSIGNED,
+    TYPE_enum = ND698_TYPE_ENUM,
+    TYPE_date_time_s = ND698_TYPE_DATE_TIME_S,
+    TYPE_date = ND698_TYPE_DATE,
+    TYPE_OI = ND698_TYPE_OI,
+    TYPE_OAD = ND698_TYPE_OAD,
+    TYPE_OMD = ND698_TYPE_OMD,
+    TYPE_RN = ND698_TYPE_RN,
+    TYPE_CSD = ND698_TYPE_CSD,
+    TYPE_COMDCB = ND698_TYPE_COMDCB,
+    TYPE_Scaler_Unit = ND698_TYPE_SCALER_UNIT
+};
+
+/* Scaler units as carried on the wire. */
+enum {
+    unit_year = 1,
+    unit_month = 2,
+    unit_week = 3,
+    unit_day = 4,
+    unit_hour = 5,
+    unit_minute = 6,
+    unit_second = 7,
+    unit_angle = 8,
+    unit_tempture = 9,
+    unit_currency = 10,
+    unit_W = 27,
+    unit_kW = 28,
+    unit_VA = 29,
+    unit_kVA = 30,
+    unit_var = 31,
+    unit_kvar = 32,
+    unit_kWh = 33,
+    unit_kVAh = 34,
+    unit_kvarh = 35,
+    unit_A = 36,
+    unit_V = 38,
+    unit_Hz = 47,
+    unit_percent = 51,
+    unit_byte = 52,
+    unit_price = 54,
+    unit_Ah = 55,
+    unit_ohters = 254,
+    unit_undefined = 255
+};
+
+enum {
+    SECURITY_CHOICE_0_Plaintext = 0,
+    SECURITY_CHOICE_1_Ciphertext = 1
+};
+
+enum {
+    AUTH_SID_MAC = 0,
+    AUTH_RN = 1,
+    AUTH_RN_MAC = 2,
+    AUTH_SID = 3
+};
+
+enum {
+    R_3320 = 0,
+    R_2015 = 1,
+    R_3011_END = 2,
+    R_3011_START = 3
+};
+
+#define ACTIVE_REPORT_3320       (1u << R_3320)
+#define ACTIVE_REPORT_2015       (1u << R_2015)
+#define ACTIVE_REPORT_3011_END   (1u << R_3011_END)
+#define ACTIVE_REPORT_3011_START (1u << R_3011_START)
+
+#define FR_698_CHL_IR       ND698_CHL_IR
+#define FR_698_CHL_RS485_1  ND698_CHL_RS485_1
+#define FR_698_CHL_PLC      ND698_CHL_PLC
+#define FR_698_CHL_RS485_2  ND698_CHL_RS485_2
+#define FR_698_CHL_NUM      ND698_CHL_NUM
+
+#define Max698len       544
+#define Max698_apdu     ND698_MAX_APDU
+#define Max698_apdu_rx  ND698_MAX_APDU_RX
+#define cache_max       ND698_MAX_APDU_RX
+#define REQ_RCSD_MAXNUM ND698_REQ_RCSD_MAX
+
+struct para_698_tag_t {
+    uint8_t tag;
+    uint8_t *ctrlblock_para;
+    uint8_t datalen;
+};
+
+struct event_para_pack_t {
+    struct para_698_tag_t event_para[10];
+    uint8_t para_num;
+};
+
+struct frozen_obj_t {
+    uint16_t PeriodId;
+    uint16_t PeriodLen;
+    uint16_t CaptureId;
+    uint16_t CaptureLen;
+    uint16_t DepthId;
+    uint16_t DepthLen;
+};
+
 #endif

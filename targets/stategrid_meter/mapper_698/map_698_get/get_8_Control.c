@@ -33,7 +33,7 @@ int GET_8_Control(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             {
                 case 1:
                 {
-                    p += fr_698_get_logic_name(p, oad);
+                    p += stategrid_698_logic_name(p, oad);
                     return (p-buf);
                 }
                 break;
@@ -91,7 +91,7 @@ int GET_8_Control(void *instance, uint32_t id, uint8_t* buf, void *ctx)
         case 0x8001://保电
             if(attribute == 1)
             {
-                p += fr_698_get_logic_name(p, oad);
+                p += stategrid_698_logic_name(p, oad);
                 return (p-buf);
             }
 

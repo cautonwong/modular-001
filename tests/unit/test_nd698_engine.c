@@ -32,7 +32,7 @@ static const uint8_t canonical[] = {
 
 static void test_canonical_get_round_trip(void)
 {
-    uint8_t storage[8192];
+    uint8_t storage[12288];
     uint8_t response[256];
     nd698_engine_bind_t bind;
     nd698_engine_rx_t rx = ND698_RX_NEED_MORE;
@@ -59,7 +59,7 @@ static void test_canonical_get_round_trip(void)
 
 static void test_effects_and_dropped_start_empty(void)
 {
-    uint8_t storage[8192];
+    uint8_t storage[12288];
     nd698_engine_bind_t bind;
     nd698_effect_t effects[8];
 
@@ -76,7 +76,7 @@ static void test_effects_and_dropped_start_empty(void)
 
 static void test_tick_advances_time_without_session(void)
 {
-    uint8_t storage[8192];
+    uint8_t storage[12288];
     nd698_engine_bind_t bind;
 
     memset(&bind, 0, sizeof(bind));
