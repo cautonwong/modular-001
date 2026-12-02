@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: S2 rewrite replaces the fr_/dl698_/report_/security_ families with the nd698_ engine and target adapter families; prefixes are stable until S4 cleanup
+# --allow-raise: S2 target adapters (connect security, mapper compat, report adapter) join the dl698_ family in the app folder; S4 groups them
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/ports/meter_* 2
@@ -59,7 +59,7 @@ targets/stategrid_meter/app/app_* 2
 targets/stategrid_meter/app/backlight_* 2
 targets/stategrid_meter/app/display/backlight_* 2
 targets/stategrid_meter/app/dl645_* 2
-targets/stategrid_meter/app/dl698_* 16
+targets/stategrid_meter/app/dl698_* 22
 targets/stategrid_meter/app/driver_* 2
 targets/stategrid_meter/app/events/gs_* 2
 targets/stategrid_meter/app/events/legacy/gs_* 11

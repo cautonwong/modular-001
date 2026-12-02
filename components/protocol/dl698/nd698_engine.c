@@ -20,7 +20,6 @@ typedef struct {
     nd698_segment_rx_t segment;
     nd698_session_t session;
     nd698_request_t request;
-    uint8_t payload[ND698_MAX_APDU_RX];
     uint16_t payload_len;
     uint8_t apdu[ND698_MAX_APDU_RX];
     uint16_t apdu_len;
@@ -471,8 +470,8 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
         return ND698_RX_NEED_MORE;
     }
     if (engine->rx.phase == ND698_RX_PAYLOAD) {
-        if (engine->payload_len < sizeof(engine->payload)) {
-            engine->payload[engine->payload_len++] = byte;
+        if (engine->payload_len < sizeof(engine->response)) {
+            engine->response[engine->payload_len++] = byte;
         } else {
             reset_frame(engine);
             return ND698_RX_NEED_MORE;
@@ -490,7 +489,7 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
                 reset_frame(engine);
                 return ND698_RX_NEED_MORE;
             }
-            memcpy(engine->apdu, engine->payload, engine->payload_len);
+            memcpy(engine->apdu, engine->response, engine->payload_len);
             engine->apdu_len = engine->payload_len;
             reset_frame(engine);
             handle_request(engine, (nd_span_t){ engine->apdu,
@@ -499,8 +498,8 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
                                    : ND698_RX_NEED_MORE;
         }
         if (engine->payload_len >= 2u) {
-            uint16_t field = (uint16_t)(engine->payload[0]
-                                        | ((uint16_t)engine->payload[1] << 8));
+            uint16_t field = (uint16_t)(engine->response[0]
+                                        | ((uint16_t)engine->response[1] << 8));
             if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_CONFIRM) {
                 if (engine->tx_active
                     && (ND698_SEGMENT_NO(field)
@@ -518,7 +517,7 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
         }
         seg = nd698_segment_rx_step(
             &engine->segment, engine->apdu, sizeof(engine->apdu),
-            engine->payload, engine->payload_len, confirm, &confirm_len);
+            engine->response, engine->payload_len, confirm, &confirm_len);
         reset_frame(engine);
         if (seg == ND698_SEG_CONFIRM) {
             engine->response[0] = confirm[0];

@@ -446,13 +446,13 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     link->out = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
     fifo = link->out;
     out_buf = nd_malloc(p_instance, control_block_698_name,
-                        STG_698_APDU_MAX + 32);
+                        STG_698_TX_SIZE);
     if ((link->in == NULL) || (buffer == NULL) || (link->out == NULL)
         || (out_buf == NULL)) {
         return false;
     }
     fifoBuf_init(link->in, buffer, STG_698_WIRE_FRAME_MAX);
-    fifoBuf_init(fifo, out_buf, STG_698_APDU_MAX + 32);
+    fifoBuf_init(fifo, out_buf, STG_698_TX_SIZE);
 
     if (uart_chl < 4) {
         uint8_t *buf = nd_malloc(p_instance, control_block_cache, 8);
@@ -464,7 +464,7 @@ static int communication_channel_init(stategrid_context_t * p_instance,
 
     link->meter = *nd_meter_base_get(ctx);
     link->meter.ctx = ctx;
-    bind.scratch = (nd_mut_span_t){ ctx->dl698_scratch, ND698_MAX_APDU_RX, 0 };
+    bind.scratch = (nd_mut_span_t){ ctx->dl698_scratch, STG_698_SCRATCH_SIZE, 0 };
     bind.object_port = dl698_object_port();
     bind.object_ctx = ctx;
     bind.record_port = dl698_record_port();
@@ -877,7 +877,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     /* One scratch and one frame buffer serve all 698 links; the poll call is
      * serial, so no two engines use them at once. */
     ctx->dl698_scratch = nd_malloc(instance, control_block_698_name,
-                                   ND698_MAX_APDU_RX);
+                                   STG_698_SCRATCH_SIZE);
     ctx->dl698_tx = nd_malloc(instance, control_block_698_name,
                               STG_698_TX_SIZE);
     if ((ctx->dl698_scratch == NULL) || (ctx->dl698_tx == NULL))

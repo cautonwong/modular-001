@@ -1,6 +1,5 @@
 #include "unity.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_engine.h"

@@ -19,10 +19,9 @@
  * the compiling toolchain's: the host simulation and the Cortex-M0 build each
  * check their own layout.
  */
-/* The 698 engine carries three APDU-sized buffers per link (bounded by its
- * own _Static_assert), so the arena grew; the V85XXP part has 32 KiB and the
- * integrator must resolve the physical budget before the ARM link. */
-#define STG_RAM_ARENA_SIZE (52u * 1024u)
+/* The arena is the sum of its blocks plus a small margin, so the ARM link
+ * fails if a block grows past the part's RAM instead of reserving slack. */
+#define STG_RAM_ARENA_MARGIN 256u
 /* The relay load-control arena lives in the context, so the metadata block
  * carries its 128-byte buffer on top of the 2 KiB. The 256 B margin keeps the
  * 64-bit host context layout inside the same block. */
@@ -50,19 +49,20 @@
 /* The engine is opaque, so the budget uses the size bound its own
  * _Static_assert guarantees; the real size is below this. The response APDU
  * is staged at STG_698_TX_OFFSET inside the shared frame buffer. */
-#define STG_698_ENGINE_STORAGE (3u * ND698_MAX_APDU_RX + 4096u)
+#define STG_698_ENGINE_STORAGE ND698_ENGINE_STORAGE_MAX
+#define STG_698_SCRATCH_SIZE 1024u
 #define STG_698_TX_OFFSET 24u
-#define STG_698_TX_SIZE (ND698_MAX_APDU_RX + 32u)
+#define STG_698_TX_SIZE (STG_698_WIRE_FRAME_MAX + 32u)
 
 #define STG_698_CHANNEL_SIZE                  \
     (STG_ALIGN4(STG_698_ENGINE_STORAGE)       \
      + 2u * STG_ALIGN4(sizeof(struct fifo_t)) \
      + STG_ALIGN4(STG_698_WIRE_FRAME_MAX)     \
-     + STG_ALIGN4(STG_698_APDU_MAX + 32u))
+     + STG_ALIGN4(STG_698_TX_SIZE))
 
 /* One scratch span and one frame buffer are shared by the three links. */
 #define STG_698_SHARED_SIZE                                      \
-    (STG_ALIGN4(ND698_MAX_APDU_RX) + STG_ALIGN4(STG_698_TX_SIZE))
+    (STG_ALIGN4(STG_698_SCRATCH_SIZE) + STG_ALIGN4(STG_698_TX_SIZE))
 
 #define STG_698_BLOCK_SIZE \
     ((uint32_t)(STG_698_SHARED_SIZE + STG_698_LINK_COUNT * STG_698_CHANNEL_SIZE))
@@ -119,6 +119,11 @@ _Static_assert(STG_RAM_METADATA_USED <= STG_RAM_METADATA_SIZE,
 
 _Static_assert(STG_RAM_MBASE_USED <= STG_RAM_MBASE_BLOCK_SIZE,
                "stategrid_meter mbase sections exceed the mbase block");
+
+#define STG_RAM_ARENA_SIZE                                            \
+    (STG_RAM_METADATA_SIZE + STG_RAM_CACHE_BLOCK_SIZE                 \
+     + STG_698_BLOCK_SIZE + STG_RAM_MBASE_BLOCK_SIZE                  \
+     + STG_RAM_ARENA_MARGIN)
 
 _Static_assert(STG_RAM_METADATA_SIZE + STG_RAM_CACHE_BLOCK_SIZE
                        + STG_698_BLOCK_SIZE + STG_RAM_MBASE_BLOCK_SIZE
