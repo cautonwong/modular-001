@@ -58,10 +58,10 @@ typedef struct {
 } nd698_rx_frame_t;
 
 typedef enum {
-    ND698_RX_NEED_MORE = 0,
-    ND698_RX_HEADER_OK,
-    ND698_RX_FRAME_OK,
-    ND698_RX_REJECT
+    ND698_RX_EV_NEED_MORE = 0,
+    ND698_RX_EV_HEADER_OK,
+    ND698_RX_EV_FRAME_OK,
+    ND698_RX_EV_REJECT
 } nd698_rx_event_t;
 
 void nd698_frame_rx_reset(nd698_rx_frame_t *rx);

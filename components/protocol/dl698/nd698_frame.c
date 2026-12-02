@@ -29,7 +29,7 @@ static nd698_rx_event_t rx_reject(nd698_rx_frame_t *rx,
     rx->phase = ND698_RX_HEADER;
     rx->err = error;
     rx->err_count++;
-    return ND698_RX_REJECT;
+    return ND698_RX_EV_REJECT;
 }
 
 nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
@@ -57,11 +57,11 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         rx->crc_h = 0xffff;
         rx->crc_f = 0xffff;
         rx->phase = ND698_RX_LEN_LO;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_LEN_LO:
         rx->frame_len = byte;
         rx->phase = ND698_RX_LEN_HI;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_LEN_HI:
         rx->frame_len = (uint16_t)(rx->frame_len | (uint16_t)(byte << 8));
         rx->frame_len &= 0x3fff;
@@ -69,25 +69,25 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
             return rx_reject(rx, ND698_RX_ERR_LENGTH);
         }
         rx->phase = ND698_RX_CTRL;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_CTRL:
         if ((ND698_FC_CODE(byte) != 1) && (ND698_FC_CODE(byte) != 3)) {
             return rx_reject(rx, ND698_RX_ERR_CTRL);
         }
         rx->ctrl = byte;
         rx->phase = ND698_RX_SA;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_SA:
         rx->sa = byte;
         rx->addr_len = ND698_SA_LEN(byte);
         rx->index = 0;
         rx->phase = ND698_SA_LOGIC_TYPE(byte) ? ND698_RX_LA : ND698_RX_ADDR;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_LA:
         rx->la = byte;
         rx->index = 0;
         rx->phase = ND698_RX_ADDR;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_ADDR:
         if (rx->index == (uint16_t)rx->addr_len + 1) {
             rx->ca = byte;
@@ -95,21 +95,21 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         } else {
             rx->addr[rx->index++] = byte;
         }
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_HCS_LO:
         rx->crc_h = nd698_crc16_finish(rx->crc_h);
         if (byte != (rx->crc_h & 0xff)) {
             return rx_reject(rx, ND698_RX_ERR_HCS_LO);
         }
         rx->phase = ND698_RX_HCS_HI;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_HCS_HI:
         if (byte != ((rx->crc_h >> 8) & 0xff)) {
             return rx_reject(rx, ND698_RX_ERR_HCS_HI);
         }
         rx->index = 0;
         rx->phase = ND698_RX_PAYLOAD;
-        return ND698_RX_HEADER_OK;
+        return ND698_RX_EV_HEADER_OK;
     case ND698_RX_PAYLOAD:
         if (rx->frame_len > 2048) {
             return rx_reject(rx, ND698_RX_ERR_SIZE);
@@ -117,33 +117,33 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         if (rx->index
             == (uint16_t)(rx->frame_len - 11 - rx->addr_len)) {
             rx->phase = ND698_RX_FCS_LO;
-            return ND698_RX_NEED_MORE;
+            return ND698_RX_EV_NEED_MORE;
         }
         rx->index++;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_FCS_LO:
         rx->crc_f = nd698_crc16_finish(rx->crc_f);
         if (byte != (rx->crc_f & 0xff)) {
             return rx_reject(rx, ND698_RX_ERR_FCS_LO);
         }
         rx->phase = ND698_RX_FCS_HI;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_FCS_HI:
         if (byte != ((rx->crc_f >> 8) & 0xff)) {
             return rx_reject(rx, ND698_RX_ERR_FCS_HI);
         }
         rx->phase = ND698_RX_TAIL;
-        return ND698_RX_NEED_MORE;
+        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_TAIL:
         if (byte != 0x16) {
             rx->phase = ND698_RX_HEADER;
             rx->err = ND698_RX_ERR_TAIL;
-            return ND698_RX_REJECT;
+            return ND698_RX_EV_REJECT;
         }
-        return ND698_RX_FRAME_OK;
+        return ND698_RX_EV_FRAME_OK;
     }
     rx->err = ND698_RX_ERR_PHASE;
-    return ND698_RX_REJECT;
+    return ND698_RX_EV_REJECT;
 }
 
 static int tx_put(nd698_tx_frame_t *tx, uint8_t byte)
