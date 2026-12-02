@@ -730,6 +730,7 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
 | `nd698_types.h` | span 引用、DAR、A-XDR 标签、OAD 宏、SA、连接 DTO、公共 target 表面 |
 | `nd698_axdr_codec.c/.h` | 冻结 A-XDR 长度/跳过 codec（CBMC 324） |
 | `nd698_axdr.c/.h` | 结构解码、RSD/RCSD 选择器解释、时间标记 |
+| `nd698_time.c/.h` | 时标字段校验与换算（旧 `dl698_time.c` 逐函数重命名） |
 | `nd698_frame.c/.h` | RX 相位机 + TX 构建器 |
 | `nd698_segment.c/.h` | RX 重组 + TX 分段 |
 | `nd698_request.c/.h` | 头解析、请求值对象、service switch |
@@ -787,7 +788,7 @@ S2 同一阶段内按依赖顺序写、最后一次性删旧文件并切换：
 2. `nd698_axdr_codec.c/.h` 改名（formal/check_formal/conversion baseline
    同提交，CBMC 324 重跑）。
 3. `nd698_axdr.c`（结构解码 + 选择器）。
-4. `nd698_frame.c`、`nd698_segment.c`。
+4. `nd698_frame.c`、`nd698_segment.c`、`nd698_time.c`。
 5. `nd698_request.c`（头解析 + service switch）。
 6. `nd698_object.c`、`nd698_record.c`。
 7. `nd698_session.c`、`nd698_security.c`、`nd698_esam.c`。

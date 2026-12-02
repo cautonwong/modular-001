@@ -15,7 +15,7 @@ typedef struct {
     uint8_t ca;
     uint8_t la;
     uint8_t addr_len;
-    uint8_t addr[6];
+    uint8_t addr[16];
     uint8_t time_tag_valid;   /* 0/1/2, as decoded */
 } nd698_header_t;
 
@@ -27,7 +27,8 @@ typedef struct {
     uint8_t client_index;     /* 0 server, 1 terminal */
     uint8_t channel;
     nd_span_t oads;           /* OAD list bytes as carried */
-    nd_span_t time_tag;       /* 10 bytes or empty */
+    uint16_t oad_count;
+    nd_span_t time_tag;       /* 0 or 11 bytes */
     uint8_t security_choice;  /* raw wire byte, 0xff absent */
     uint8_t verification_choice;
     nd_span_t security_data;
@@ -39,7 +40,14 @@ typedef struct {
     nd_mut_span_t body;
     uint16_t oad_count;
     nd698_status_t status;
-    int dar;
+    int dar;                  /* only converted when written */
 } nd698_response_t;
+
+/* Parse the request body after the service octet (already security-unwrapped):
+ * choice, PIID, the OAD list (span + count), the request body length, and the
+ * trailing time tag. now_seconds is the last tick value used to decide tag
+ * validity. Returns 0 or -1 when the APDU length does not match. */
+int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
+                        nd698_request_t *req);
 
 #endif

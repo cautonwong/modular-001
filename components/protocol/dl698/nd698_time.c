@@ -12,7 +12,7 @@ static uint8_t field_ok(uint16_t value, uint16_t min, uint16_t max, uint8_t wild
     return (uint8_t)(value >= min && value <= max);
 }
 
-uint8_t nd698_data_time_check(uint8_t *date_time, uint8_t type)
+uint8_t nd698_data_time_check(const uint8_t *date_time, uint8_t type)
 {
     uint16_t year = ((uint16_t)date_time[0] << 8) | date_time[1];
     uint8_t month = date_time[2];
@@ -41,7 +41,7 @@ uint8_t nd698_data_time_check(uint8_t *date_time, uint8_t type)
     return field_ok(date_time[6], 0, 59, wildcard);
 }
 
-uint32_t nd698_time_tag_interval(uint8_t *date, uint8_t type)
+uint32_t nd698_time_tag_interval(const uint8_t *date, uint8_t type)
 {
     static const uint32_t unit_seconds[6] = {
         1, 60, 3600, 86400, 86400ul * 30, 86400ul * 365
@@ -56,7 +56,7 @@ uint32_t nd698_time_tag_interval(uint8_t *date, uint8_t type)
     return interval * unit_seconds[unit];
 }
 
-uint32_t nd698_datetime_to_second(uint8_t *date, uint8_t type)
+uint32_t nd698_datetime_to_second(const uint8_t *date, uint8_t type)
 {
     nd_datetime_t datetime;
 
@@ -70,4 +70,20 @@ uint32_t nd698_datetime_to_second(uint8_t *date, uint8_t type)
 
     return (nd_calendar_total_minutes(&datetime) - EPOCH_MINUTES) * 60u
            + datetime.second;
+}
+
+uint8_t nd698_time_tag_check(const uint8_t *tag, uint32_t now_seconds)
+{
+    uint32_t interval;
+    uint32_t tag_seconds;
+
+    if (tag[0] != 1u) {
+        return 0;
+    }
+    if (!nd698_data_time_check(&tag[1], ND698_TIME_WILDCARD)) {
+        return 2;
+    }
+    interval = nd698_time_tag_interval(&tag[8], 0);
+    tag_seconds = nd698_datetime_to_second(&tag[1], 0);
+    return (uint8_t)((tag_seconds + interval > now_seconds) ? 1 : 2);
 }
