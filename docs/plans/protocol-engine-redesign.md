@@ -408,24 +408,46 @@ FOLLOW/ADDRESS/SILENT 不是 object port 动作，不进 `nd_dl645_action_t`。
 `_Static_assert`（DAR 码、TYPE 标签、SA 类型位）或等价的 checker，防止
 迁移漂移。645 同理：`fr_645_context.h` 从 S3 起只转发 `nd645_types.h`。
 
-include 点清单（S7 一次替换）：
+include 点清单（S4/S7 一次替换；协议内部用户在 S2/S3 随旧文件删除，
+这里列的是 target 与测试的存量）：
 
-- `fr_698.h`：`targets/stategrid_meter/app/{display_data_adapter.c,
-  dl698_object_port.c, freeze_data_adapter.c, stategrid_context.h,
-  stategrid_meter_entry.c}`、`mapper_698/{mapper_698.c,
-  map_698_action/action_3_Event.c, action_5_Frozen.c, action_f_Other.c}`、
-  `tests/unit/{test_dl698_object_port.c, test_dl698_security_mode.c,
-  test_event_data_port.c}`。
-- `fr_698_esam.h`：协议 connect/esam_encode/esam_flow；
-  `targets/.../app/driver_entry.c`、`mapper_645/ctl_03_SafeAuthen.c`、
-  `mapper_698/{action_f_Other.c, get_4_Parameter.c, get_f_Other.c}`、
-  `security/fr_698_esam.c`；tests security_mode/connect_len/get_len/set_len。
-- `fr_645_context.h`：协议 fr_645/matcher/pack；
-  `targets/.../app/adapters/fr_645_report.c`、`stategrid_meter_entry.c`、
+- `fr_698.h`（43 个 target + 3 个测试）：
+  - `targets/stategrid_meter/app/`：`adapters/fr_645_report.c`、
+    `apps/app_meter_base_entry.c`、`display_data_adapter.c`、
+    `dl698_object_port.c`、`freeze_data_adapter.c`、`metering/runstatus.c`、
+    `relay_control_adapter.c`、`stategrid_context.h`、
+    `stategrid_meter_entry.c`、`tariff/legacy/touFee.c`。
+  - `mapper_645/`：`ctl_01_.c`、`ctl_03_SafeAuthen.c`、`ctl_04_.c`、
+    `ctl_11_read03.c`、`ctl_11_read05.c`。
+  - `mapper_698/`：`factory_cfg.c`、`mapper_698.c`、
+    `map_698_action/{action_2_Variable, action_3_Event,
+    action_4_Parameter, action_5_Frozen, action_8_Control,
+    action_f_Other}.c`、
+    `map_698_get/{get_0_Energy, get_1_Demand, get_2_Variable,
+    get_3_Event, get_4_Parameter, get_5_Frozen, get_6_Collection,
+    get_7_Aggregate, get_8_Control, get_e_Monitor, get_f_Other}.c`、
+    `map_698_record/{record_sel_0, record_sel_11}.c`、
+    `map_698_set/{set_2_Variable, set_3_Event, set_4_Parameter,
+    set_5_Frozen, set_8_Control, set_f_Other}.c`。
+  - `security/fr_698_esam.c`；`tests/unit/{test_dl698_object_port.c,
+    test_dl698_security_mode.c, test_event_data_port.c}`。
+- `fr_698_esam.h`（7 个 target + 4 个测试）：`app/driver_entry.c`、
+  `mapper_645/ctl_03_SafeAuthen.c`、`mapper_698/{action_f_Other.c,
+  get_4_Parameter.c, get_f_Other.c}`、`security/{esam_pro.c,
+  fr_698_esam.c}`；`tests/unit/{test_dl698_security_mode.c,
+  test_fr_698_connect_len.c, test_fr_698_get_len.c,
+  test_fr_698_set_len.c}`。
+- `fr_645_context.h`（11 个 target + 5 个测试）：
+  `app/adapters/fr_645_report.c`、`app/stategrid_meter_entry.c`、
   `mapper_645/{ctl_01_.c, ctl_03_SafeAuthen.c, ctl_04_.c, ctl_11_read.c,
-  ctl_11_read05.c, ctl_14_write.c, ctl_other.c, upgrade_645_97.c/.h}`；
-  tests dl645_object_port_mapping/root、fr_645_matcher/pack、
-  protocol_corpus。
+  ctl_11_read05.c, ctl_14_write.c, ctl_other.c, upgrade_645_97.c,
+  upgrade_645_97.h}`；`tests/unit/{test_dl645_object_port_mapping.c,
+  test_dl645_object_port_root.c, test_fr_645_matcher.c,
+  test_fr_645_pack.c, test_protocol_corpus.c}`。
+
+以上两种 include 写法（裸文件名与 repo 相对路径）都出现过；迁移时一并
+改成 `nd698_types.h` / `nd645_types.h`。`stategrid_context.h` 的传递
+包含会在 S4 断开，使用它的 app 文件同时列入上面的直接清单。
 
 ## 4. 状态机与事件/效果
 
@@ -672,8 +694,8 @@ formal 文档/check_formal.sh/conversion baseline 同提交。
    持有。
 3. ESAM port 已批准契约；实现时配 `apdu_len_add` 单测。
 4. 645 地址低字节序与 0xFA 长帧是历史线格式，只做命名迁移，不改字节。
-5. 公共头迁移触碰 target 的 14+ 个 include 点；宏名和值不变，S4 一次
-   完成，转发头保证无双份定义。
+5. 公共头迁移触碰 target 的 43/7/11 个文件（fr_698.h / fr_698_esam.h /
+   fr_645_context.h）；宏名和值不变，S4 一次完成，转发头保证无双份定义。
 6. CBMC harness 依赖 `fr_axdr_codec.c` 文件名与函数名；S4 同步改名并
    重跑 324。
 7. 会话 deadline 存绝对秒，target 传 now；effects 由 target 应用。
