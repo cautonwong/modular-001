@@ -6,7 +6,7 @@
 #include "port.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/tariff/tariff_applications.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

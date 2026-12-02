@@ -1,7 +1,8 @@
 #include "targets/stategrid_meter/app/dl645_object_port.h"
 
-#include "components/protocol/dl645/645id_table.h"
-#include "components/protocol/dl645/ctl_other.h"
+#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/mapper_645/645id_table.h"
+#include "targets/stategrid_meter/mapper_645/ctl_other.h"
 
 /* Every method dispatches on the semantic action the adapter put in the
  * request. A known method with an action it does not own is rejected with the
@@ -24,8 +25,21 @@ static int8_t write_di(void *ctx, struct context_645_t *link,
                        const nd_dl645_request_t *req)
 {
     switch (req->action) {
-    case ND_DL645_WRITE_DI:
-        return Comm_Write(ctx, req->rx, req->tx, req->tx_len, link);
+    case ND_DL645_WRITE_DI: {
+        uint32_t di;
+        int8_t result = Comm_Write(ctx, req->rx, req->tx, req->tx_len, link);
+
+        /* A successful DI write stores the 645 record; the result never
+         * reaches the response. */
+        if (result == 0) {
+            di = (uint32_t)req->rx[0] | ((uint32_t)req->rx[1] << 8)
+                 | ((uint32_t)req->rx[2] << 16)
+                 | ((uint32_t)req->rx[3] << 24);
+            ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(
+                stategrid_record_storage_port(ctx), di, 0));
+        }
+        return result;
+    }
     case ND_DL645_WRITE_CALIBRATION:
         return ft_adj_set_meter(ctx, req->rx, req->tx, req->tx_len);
     default:

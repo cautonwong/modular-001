@@ -21,7 +21,7 @@ int check_oad(uint32_t oad)
     return 0;
 }
 
-#include "fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/events/gs_record_tables.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"

@@ -7,6 +7,8 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_request.h"
+#include "targets/stategrid_meter/mapper_645/dl645_policy.h"
 #include "components/core/ports/resource_access.h"
 #include "645id_table.h"
 #include "components/core/types/utils.h"
@@ -34,15 +36,15 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
     uint8_t buffer[10]={0},temp[10]={0};
 
 
-    if(( fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0 ))
+    if(( nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0 ))
     {
         maddr_type = SA_TYPE_SINGLE645;  //实际地址
     }
-    else if(( fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 1) == 0 ))
+    else if(( nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 1) == 0 ))
     {
         maddr_type = SA_TYPE_GENERAL645;  //通配 
     }
-    else if((fr_645_addr_all(p_rx+1, 0x99) == 0))
+    else if((nd645_addr_all(p_rx+1, 0x99) == 0))
     {
         maddr_type = SA_TYPE_BROADECAST645;  //  99 广播
     }
@@ -191,7 +193,7 @@ signed char meteraddr_write(void *instance, uint8_t* p_rx)
     
     if( (nd_mb_factor_mode(instance) == true) || (nd_mb_cover_open_s_status(instance) == EVENT_SET) )
     {
-        if( (fr_645_addr_all( p_rx+1, 0xAA ) == 0) && (*(p_rx+9) == 6) && (BCD_Check( p_rx+10, 6 ) == 0) )
+        if( (nd645_addr_all( p_rx+1, 0xAA ) == 0) && (*(p_rx+9) == 6) && (BCD_Check( p_rx+10, 6 ) == 0) )
         {
             memcpy(nd_mb_tsa(instance), p_rx+10, 6);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
@@ -210,7 +212,7 @@ signed char MulPort_set(void *instance, uint8_t chl, uint8_t* p_rx)
 {
     uint8_t len = *(p_rx+9);
     
-    if( (fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0) || (fr_645_addr_all(p_rx+1, 0x99) == 0) )
+    if( (nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0) || (nd645_addr_all(p_rx+1, 0x99) == 0) )
     {
         if( len == 1 )
         {
@@ -240,7 +242,7 @@ signed char MulPort_set(void *instance, uint8_t chl, uint8_t* p_rx)
         }
         else
             return RS_ERR_LEN;
-        if( fr_645_addr_all(p_rx+1, 0x99) == 0 )//广播不要求应答
+        if( nd645_addr_all(p_rx+1, 0x99) == 0 )//广播不要求应答
             return -1;
         else
             return 0;
@@ -259,9 +261,9 @@ signed char dl645_meter_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
     int8_t ret = 0;
     uint8_t len_judge = 8;
     uint8_t TmpBuffer[10] ={0};
-    if( fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0 )
+    if( nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0 )
     {
-        if (false == Dl645_IR_chl_Check(instance, 0xFFFFFFFF, ctx->channel, ctx))
+        if (false == nd645_ir_chl_check(instance, 0xFFFFFFFF, ctx->channel))
         {
             return RS_ERR_PASS;        
         }
@@ -354,9 +356,9 @@ signed char dl645_event_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
     uint8_t TmpBuffer[10] = {0};
     uint32_t id_645 = 0;
     
-    if( fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0 )
+    if( nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0 )
     {
-        if (false == Dl645_IR_chl_Check(instance, 0xFFFFFFFF, ctx->channel, ctx))
+        if (false == nd645_ir_chl_check(instance, 0xFFFFFFFF, ctx->channel))
         {
             return RS_ERR_PASS;        
         }
@@ -826,10 +828,10 @@ signed char ctl_freeze(void *instance, uint8_t chl, uint8_t* p_rx)
 {
     uint8_t Err = 0;
     
-    if( (fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0) || (fr_645_addr_all(p_rx+1, 0x99) == 0) )
+    if( (nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0) || (nd645_addr_all(p_rx+1, 0x99) == 0) )
     {
         Err = FrozeCmd_Check(instance, chl, p_rx);
-        if( fr_645_addr_all(p_rx+1, 0x99) == 0 )//广播不要求应答
+        if( nd645_addr_all(p_rx+1, 0x99) == 0 )//广播不要求应答
         {
             return -1;
         }
@@ -850,9 +852,9 @@ signed char chg_baut(void *instance, uint8_t* p_rx, struct context_645_t* ctx)
     uint8_t len = *(p_rx+9), Err=0;
     uint32_t s_index=0;
     
-    if(fr_645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0)
+    if(nd645_addr_match(p_rx+1, nd_mbase_tsa(((stategrid_context_t *)instance)->mbase), 0) == 0)
     {
-        if (false == Dl645_IR_chl_Check(instance, 0xFFFFFFFF, ctx->channel, ctx))
+        if (false == nd645_ir_chl_check(instance, 0xFFFFFFFF, ctx->channel))
         {
             return RS_ERR_PASS;        
         }

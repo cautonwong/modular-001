@@ -20,6 +20,8 @@ enum resourenc_block_name
     mbase_block_event_flash1,           /* shared with upgrade, first flash block */
     mbase_block_event_flash2,
     public_block_flash,
+    /* Appended so the persisted EEPROM block ids above keep their values. */
+    control_block_645,
 };
 
 enum resourenc_map_name

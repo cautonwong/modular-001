@@ -4,7 +4,7 @@
 #include "components/core/types/type_def.h"
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/freeze/freeze_applications.h"

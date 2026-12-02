@@ -2,7 +2,7 @@
 #include "fr_698.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "port.h"
-#include "fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

@@ -198,42 +198,45 @@ feed(byte) ── nd645_frame_rx.step ── FRAME_OK ──> nd645_rx_request_t
 typedef enum {
     ND645_EFFECT_COMM_DISPLAY,   /* channel：IR/485 或 PLC 通信显示计时 */
     ND645_EFFECT_BACKLIGHT,      /* value=秒 */
-    ND645_EFFECT_PASSWORD_COUNT, /* level=2/4，value=新计数 */
-    ND645_EFFECT_HANDLER_STORE   /* value/bytes：4 字节 handler code */
+    ND645_EFFECT_HANDLER_STORE   /* bytes[4]：0x14 handler code */
 } nd645_effect_kind_t;
 
 typedef struct {
     nd645_effect_kind_t kind;
     uint8_t channel;
-    uint8_t level;
     uint32_t value;
     uint8_t bytes[4];            /* HANDLER_STORE 内联，effect 自包含 */
 } nd645_effect_t;
 
 /* 冻结端口把 struct context_645_t 作为链路上下文传给 target；见 §3.7。
- * 引擎每请求填一次，只含 target mapper 读的字段。 */
+ * 引擎每请求填一次，只含 target mapper 读的字段。scratch 由 target
+ * 提供（≥1200，旧 645 端口缓冲宽度），可与 698 引擎共用，见 §9.8。 */
 typedef struct {
     nd_mut_span_t scratch;       /* 端口 tx 缓冲与响应暂存 */
     const nd_dl645_object_port_t *object_port;  void *object_ctx;
     const nd_meter_base_port_t *meter;
     const uint8_t *tsa;
     uint8_t channel;
+    nd645_follow_report_fn follow_report;  /* 0x91 后续上报块，可为 NULL */
+    void *follow_ctx;
 } nd645_engine_bind_t;
 
 size_t nd645_engine_size(void);
 void nd645_engine_init(void *storage, size_t size,
                        const nd645_engine_bind_t *bind);
-nd645_rx_event_t nd645_engine_feed(void *engine, uint8_t byte);
-void nd645_engine_tick(void *engine, uint32_t now_seconds);
+nd645_engine_rx_t nd645_engine_feed(void *engine, uint8_t byte);
+void nd645_engine_rx_reset(void *engine);
 int  nd645_engine_take_response(void *engine, nd_mut_span_t out);
 uint8_t nd645_engine_take_effects(void *engine, nd645_effect_t *effects,
                                   uint8_t capacity);
 uint32_t nd645_engine_effects_dropped(void *engine);
 ```
 
-`nd645_rx_event_t` 是 `NEED_MORE` / `FRAME_OK` / `REJECT`；645 没有 698 的
-HEADER_OK 事件。effect 队列语义同 §2.1（固定 8 条，取不完保留，满则丢弃
-最新并计数）。
+`nd645_engine_rx_t` 只有 `NEED_MORE` / `FRAME_READY`（见 §9.8）：645 没有
+698 的 HEADER_OK，重同步在引擎内部完成；`FRAME_READY` 表示消耗了一帧，
+响应可能为空（静默）。effect 队列语义同 §2.1（固定 8 条，取不完保留，
+满则丢弃最新并计数）。`PASSWORD_COUNT` 在落地时删除：密码计数与 IR 权限
+是 target 策略，见 §9.8。
 
 target 侧替换（`stategrid_meter_entry.c`）：
 
@@ -732,9 +735,12 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
 ### 9.2 删除（645）
 
 `fr_645.c`、`fr_645_matcher.c`、`fr_645_pack.c`、`fr_645_addr.c`、
-`fr_645_data.c`、`fr_645_password.c`、`fr_645_message.h` 及对应头与
-`645id_table.h`。`struct context_645_t` 不删除，按 §3.7 收窄为端口链路
-上下文并移入 `nd645_types.h`。
+`fr_645_data.c`、`fr_645_password.c`、`fr_645_message.h` 及对应头。
+`struct context_645_t` 不删除，按 §3.7 收窄为端口链路上下文并移入
+`nd645_types.h`。三个 target 依赖的头不做删除：`645id_table.h` 与
+`ctl_other.h` 移入 `targets/stategrid_meter/mapper_645/`，`fr_645_report.h`
+移入 `targets/stategrid_meter/app/adapters/`（常量并入 `nd645_types.h`）。
+`fr_645_context.h` 变为 `nd645_types.h` 的转发头，S4 删除。
 
 ### 9.3 新文件集（698）
 
@@ -837,6 +843,48 @@ S2 删除旧文件前，`targets/` 对这些旧符号的引用必须为 0（零�
 映射表落地时同步 `check:product-callers` 与 `ci_matrix.py` 的 target 构建，
 确认删除旧文件后 target 无未定义引用。
 
+### 9.8 S3 落地偏差（实现记录）
+
+S3 按 §9.4 写 `nd645_types/frame/request/command/report/engine`，旧文件物理
+删除。与计划的差异及理由：
+
+1. **IR 权限与密码计数留在 target**。它们读 `metertype`、`infrared_auth_timeout`、
+   `factor_mode`、`Pass02/04Err_Cnt` 和 EEPROM 密码块，且被 target mapper 在
+   逐 DI 循环内调用（`ctl_11_read.c` 的 `Comm_Read`、`ctl_other.c` 的 clear /
+   remote 路径）。收窄后的 `context_645_t`（§3.7）不含这些数据，因此按
+   “消费者定接口”迁到 `targets/stategrid_meter/mapper_645/dl645_policy.c`：
+   `nd645_ir_chl_check`、`nd645_cmp_password`。`PASSWORD_COUNT` effect 随之
+   删除；`HANDLER_STORE` 仍由引擎在 0x14 帧上产生。
+2. **副作用/显示计时按 effect 交给 target**：`COMM_DISPLAY` 每帧一条，
+   `BACKLIGHT` 仅 IR 通道（值=2×list_num×keep_sec），target 写 meter_base。
+   旧 `fr_pack_645_check` 的 mbase 门是死代码（`0 == mvalid?1:-1` 恒假），
+   不迁移；mbase 有效性由 handler 自己的 `nd_mb_valid` 检查。
+3. **follow 窗口移入引擎存储**（`ND645_FOLLOW_WINDOW_MAX`=260，前缀 4 字节
+   放 0x12 回显的标识）。协议 scratch（1200，旧 `apdu_tx` 宽度）由此可与三个
+   698 引擎共用：组合根在单线程 poll 循环里串行调用两个协议，引擎不跨请求
+   持有 scratch。这是本产品 32 KiB RAM 下唯一可行的分配；共用一个 scratch
+   与三个 698 link 已有做法一致。target 的 645 线帧缓冲复用 `dl698_tx`。
+4. **RX 事件只有 NEED_MORE / FRAME_READY**：旧 filter 的“失败回卷 rd、成功
+   丢弃前导垃圾”语义由引擎内部“丢弃首字节后重解析”复现；target 在扫描结束
+   仍无帧时调 `nd645_engine_rx_reset` 并保留队列字节。`FRAME_READY` 表示
+   “消耗了一帧”，响应可为空。
+5. **无 `tick`**：645 没有会话/超时状态，时间语义全在 meter_base 与 handler。
+6. **TX 地址恒为表地址**：旧 packer 的 `ctrl==0x08→0x99`、`0x13→0xAA` 分支
+   以响应 ctrl 比较，而响应 ctrl 必然带 0x80，分支不可达；新 packer 直接用
+   `bind.tsa`。
+7. **0xFA 解扰偏移是旧行为**：旧 gatekeeper 对所有 ctrl 都从帧偏移 10 起解扰
+   `data_len` 字节，长帧因此把长度高字节一并解扰、最后一个数据字节保持加扰。
+   `nd645_request_decode` 原样保留，由单测钉住。
+8. **错段号应答保留旧字节**：0x12 段号不符时回 `ctrl|0xC0` + 1 字节（取自
+   follow 窗口当前 rd 处）；旧代码额外写 `apdu_tx[0]=0x34` 只在 rd==0 时可见，
+   窗口保证 rd≥4，故不迁移。
+9. **0x14 记录触发移到 target**：`dl645_object_port.c` 的 `write_di` 在
+   `Comm_Write` 返回 0 后调用 `nd_record_storage_trigger_645_record` 并
+   DISCARD；旧栈的两个分支在端口里合成一处，丢弃总数 3→2。
+10. **`report_push_data_judge` 改为纯函数**：target 侧签名去掉 `context_645_t`
+    与死分支，只保留 MeterRunWord 位与待上报状态字检查；引擎仅在非分段
+    0x91 响应后调用它，并保证剩余容量 ≥110（状态块上界）。
+
 ## 10. 分阶段落地与证据
 
 S2 开始前：按 §9.6 给出文件级落地顺序（已列）。
@@ -849,6 +897,14 @@ checker 全绿；新模块
 补单测（期望值来自本文与验收矩阵）。S2 的 oracle 已包含 codec 改名后的
 CBMC 324（formal 文档/check_formal.sh/conversion baseline 同一提交）；
 S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回滚。
+
+S3 的实测语料（vs 8643ae4b，按 case 内 run 顺序配对）：224 对/2,393 工件、
+0 非 trace 差异；ACC-BOOT-002 51→49 run（S3 boot malloc 47 vs 基线 49，多
+出的一个 645 engine 分配与一个 add_block 记账），配对区间内有 2 个
+fail-malloc 点因分配序列前移多一行 `eeprom-used` trace；stack 峰值 3,864。
+host 173/173（含 114 clean）、strict 173/173、analyzer/sim-san 绿、ARM
+233 objects/340,680 bytes、CBMC 324、checker 全绿、端口 sha 不变
+（645 对象端口 cec28320）。
 
 ## 11. Legacy 怪行为映射
 
@@ -912,9 +968,14 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `645_rx_offset_quirk` | 部分动作 rx 从 APDU+10 起，0xFA 从 +11 起，其余传帧基址 | 645 route |
 | `645_tx_len_u8` | 端口 tx_len 是 uint8_t 指针，长度按 8-bit 截断后读回 | 645 command |
 | `645_write_preread` | 0x14 先拷密码/handler 再判地址 | 645 request |
-| `645_record_trigger` | 0x14 write_di 成功后触发 645 记录（仅该动作，两个地址分支参数相同）；触发在 target 端口实现内调用 record_storage | 645 command（target 侧） |
-| `645_record_trigger_result_ignored` | 触发结果不进入响应；target 实现用带原因的 DISCARD 保留旧行为，丢弃计数仍为 2 处（同一组调用从 fr_645.c 移到 target 实现，不新增） | 645 command（target 侧） |
-| `645_ir_and_password` | IR 权限、密码计数、mbase 有效 | 645 session |
+| `645_record_trigger` | 0x14 write_di 成功后触发 645 记录（仅该动作，两个地址分支参数相同）；触发在 target 的 `dl645_object_port.c` write_di 内调用 record_storage | 645 command（target 侧） |
+| `645_record_trigger_result_ignored` | 触发结果不进入响应；target 实现用带原因的 DISCARD 保留旧行为；两个旧分支在端口里合成一处，丢弃总数 3→2 | 645 command（target 侧） |
+| `645_ir_and_password` | IR 权限与密码计数读 meter_base/EEPROM，由 target mapper 在请求内调用；mbase 门 `fr_pack_645_check` 恒假（死代码），不迁移 | target `mapper_645/dl645_policy.c` |
+| `645_long_decode_offset` | 所有 ctrl（含 0xFA）都从帧偏移 10 解扰 data_len 字节；长帧末数据字节保持加扰 | 645 request |
+| `645_wrong_seq_byte` | 0x12 段号不符回 ctrl|0xC0 + follow 窗口当前 rd 处 1 字节，并清 follow 状态/上限 | 645 report |
+| `645_tx_address_tsa` | 线帧地址恒为表地址；旧 packer 的 0x08/0x13 特殊地址分支不可达 | 645 frame TX |
+| `645_follow_window_owned` | follow 窗口（首帧之后待拉取的数据/上报块）存引擎存储 260B，前缀 4B 放 0x12 回显标识；协议不跨请求持有 target scratch | 645 report/engine |
+| `645_shared_scratch` | 1200B 协议 scratch 由三个 698 引擎与 645 端口在单线程 poll 循环里串行共用；645 线帧复用 dl698_tx | 组合根（target） |
 | `log_wire_oracle` | stdout 日志文本/顺序/次数属于语料 | 全模块，保留原字符串 |
 
 未列出的微行为由 oracle 与验收固定；重写若发现缺项，先补规则再写代码。

@@ -12,7 +12,7 @@
 #include "domain/events/event_id.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/port.h"
-#include "components/protocol/dl645/fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

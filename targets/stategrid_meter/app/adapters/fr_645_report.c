@@ -8,7 +8,7 @@
 #include "components/core/ports/platform.h"
 #include "components/protocol/dl645/fr_645_context.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "645id_table.h"
+#include "targets/stategrid_meter/mapper_645/645id_table.h"
 #include "fr_698.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
@@ -756,18 +756,7 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
     }
 }
 
-void dlt645_clear_follow_para(void *instance, struct context_645_t* ctx)
-{
-    ctx->segment_tx_no = 0;
-    ctx->segment_tx = 0;
-    ctx->report_stat_follow_flag = 0;
-}
-
-/**************************************************
-*判断无后续帧时是否上报主动上报状态字
-*
-***************************************************/
-int report_push_data_judge(void *instance, uint8_t* databuf,  struct context_645_t* ctx)
+int report_push_data_judge(void *instance, uint8_t *databuf)
 {
     const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
 
@@ -775,43 +764,22 @@ int report_push_data_judge(void *instance, uint8_t* databuf,  struct context_645
     uint8_t tmp[12] = {0};
     int ret = 0;
 
-    if ((0 == (ctx->ctrl & FOLLOW_FRAM_FLAG)))
-    {   
-        if ((1 == ctx->report_stat_follow_flag) || ((0x91 != ctx->ctrl) && (0x92 != ctx->ctrl)))
-        {
-            dlt645_clear_follow_para(instance, ctx);
-            return -1;          
-        }
-
-        
-        // 山东698跟随上报关联645后续帧
-        //ret = nd_get_index_e2p_port(port, (uint8_t *)&charact, mbase_block_parameter, FollowReport_en, 1);
-        ret = nd_get_index_e2p_port(port, (uint8_t *)&charact, mbase_block_parameter, MeterRunWord, 1);
-        if(ret < 0)
-        {
-            charact = 0;
-        }
-        
-        //if ((0 == charact))     
-        if (0 == (charact & 0x04))       
-        {
-            dlt645_clear_follow_para(instance, ctx);
-           return -1;
-        }  
-
-        if (0 == mem_compare(tmp, nd_mb_report_stat_645(instance), 12))
-        {
-            dlt645_clear_follow_para(instance, ctx);
-            return -1;
-        }  
-
-        report_state_read_pro(instance, databuf, &length);
-        //report_state_read_pro(pdlt645_para->push_para.remain_data, (uint8*)&pdlt645_para->push_para.remain_len);
-
-
-        return length;
+    ret = nd_get_index_e2p_port(port, (uint8_t *)&charact, mbase_block_parameter, MeterRunWord, 1);
+    if(ret < 0)
+    {
+        charact = 0;
     }
-    return -1;
+
+    if (0 == (charact & 0x04))
+    {
+        return -1;
+    }
+
+    if (0 == mem_compare(tmp, nd_mb_report_stat_645(instance), 12))
+    {
+        return -1;
+    }
+
+    report_state_read_pro(instance, databuf, &length);
+    return length;
 }
-
-

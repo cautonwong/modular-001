@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 #include "components/core/ports/meter_base.h"
-#include "components/protocol/dl645/fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "domain/common/status.h"
 #include "targets/stategrid_meter/app/dl698_report_list_state.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"

@@ -50,7 +50,8 @@
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/stategrid_meter/app/key_config.h"
 #include "targets/stategrid_meter/app/uart_timeout.h"
-#include "components/protocol/dl645/fr_645_context.h"
+#include "components/protocol/dl645/nd645_engine.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "infra/memory/arena.h"
 #include "domain/load_control/load_control.h"
@@ -124,8 +125,14 @@ _Static_assert(STG_698_LINK_COUNT
                           / sizeof(stategrid_698_channels[0]),
                "STG_698_LINK_COUNT must match the 698 channel table");
 
-static struct context_645_t ctx_645_server;
-static nd_pipeline_view_t rx645_view;
+typedef struct
+{
+    void *engine;
+    nd_meter_base_port_t meter;
+    nd645_effect_t effects[4];
+} stategrid_645_link_t;
+
+static stategrid_645_link_t ctx_645_server;
 
 
 void csstack_base_init(void)
@@ -381,20 +388,6 @@ int stategrid_dl698_active_report(void *instance)
 }
 
 
-static uint32_t stategrid_645_password_index(void *instance, uint8_t level)
-{
-    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
-                     + ((uint32_t)mbase_block_parameter << 16);
-
-    (void)instance;
-    if (level == 0x02) {
-        index += Meter_02Password;
-    } else if (level == 0x04) {
-        index += Meter_04Password;
-    }
-    return index;
-}
-
 static int communication_channel_init(stategrid_context_t * p_instance,
                                       stategrid_698_link_t *link,
                                       uint8_t uart_chl, uint8_t channel)
@@ -492,15 +485,60 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     return true;
 }
 
+static void stategrid_645_apply_effect(stategrid_context_t *instance,
+                                       const nd645_effect_t *effect)
+{
+    switch (effect->kind) {
+    case ND645_EFFECT_COMM_DISPLAY:
+        if ((effect->channel == ND645_CHL_IR)
+            || (effect->channel == ND645_CHL_RS485_1)) {
+            nd_mb_set_commdisp_ir485(instance, 2);
+        } else if (effect->channel == ND645_CHL_PLC) {
+            nd_mb_set_commdisp_plc(instance, 2);
+        }
+        break;
+    case ND645_EFFECT_BACKLIGHT:
+        nd_mb_set_backlight_tmr(instance, (int32_t)effect->value);
+        break;
+    case ND645_EFFECT_HANDLER_STORE:
+        memcpy(nd_mbase_handler_code(instance->mbase), effect->bytes, 4);
+        break;
+    default:
+        break;
+    }
+}
+
+static void stategrid_645_apply_effects(stategrid_context_t *instance)
+{
+    uint8_t count;
+
+    while ((count = nd645_engine_take_effects(ctx_645_server.engine,
+                                              ctx_645_server.effects, 4)) > 0) {
+        uint8_t i;
+
+        for (i = 0; i < count; i++) {
+            stategrid_645_apply_effect(instance, &ctx_645_server.effects[i]);
+        }
+    }
+}
+
+static int stategrid_645_follow_report(void *ctx, nd_mut_span_t out)
+{
+    return report_push_data_judge(ctx, out.ptr);
+}
+
 /* RS485-1 carries both 698 and 645. A 645 frame is 68 | 6-byte address | 68,
  * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
 static void dispatch_645_rs4851(stategrid_context_t * instance)
 {
     struct fifo_t* irq = &((stategrid_context_t *)instance)->pipe_uart[UART_RS4851_CHL];
     struct fifo_t* rx = link_4851.in;
-    nd_dl645_msg_t mesg;
+    nd645_engine_rx_t event = ND645_RX_NEED_MORE;
+    uint16_t used;
+    uint16_t fed = 0;
+    int length;
 
-    if ((rx645_view.ctx == NULL) || (fifoBuf_getUsed(irq) == 0)
+    if ((ctx_645_server.engine == NULL) || (fifoBuf_getUsed(irq) == 0)
         || (fifoBuf_getUsed(rx) < 8)
         || (fifoBuf_peekByteB(rx, 0) != 0x68)
         || (fifoBuf_peekByteB(rx, 7) != 0x68))
@@ -508,11 +546,35 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
         return;
     }
     (void)fifoBuf_getByte(irq);
-    memset(&mesg, 0, sizeof(mesg));
-    if (fr_rx_645_entry(instance, &rx645_view, &mesg) > 0)
+    used = fifoBuf_getUsed(rx);
+    while (fed < used)
     {
-        fr_gatekeeper_645_server(instance, &rx645_view, &mesg);
+        uint8_t byte = (uint8_t)fifoBuf_peekByteB(rx, fed);
+
+        fed++;
+        event = nd645_engine_feed(ctx_645_server.engine, byte);
+        if (event == ND645_RX_FRAME_READY)
+        {
+            break;
+        }
     }
+    if (event != ND645_RX_FRAME_READY)
+    {
+        /* The legacy filter rewinds the queue when no frame completes. */
+        nd645_engine_rx_reset(ctx_645_server.engine);
+        return;
+    }
+    fifoBuf_removeData(rx, fed);
+    length = nd645_engine_take_response(ctx_645_server.engine,
+        (nd_mut_span_t){ ((stategrid_context_t *)instance)->dl698_tx,
+                         STG_698_TX_SIZE, 0 });
+    if (length > 0)
+    {
+        (void)fifoBuf_putData(link_4851.out,
+                              ((stategrid_context_t *)instance)->dl698_tx,
+                              (uint16_t)length);
+    }
+    stategrid_645_apply_effects(instance);
 }
 
 __no_init uint8_t nd_memory[STG_RAM_ARENA_SIZE]; //26
@@ -884,6 +946,12 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         return -1;
     }
 
+    if (NULL == add_block(instance, RES_DEV_RAM, control_block_645,
+                          STG_645_BLOCK_SIZE))
+    {
+        return -1;
+    }
+
     ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
     if (NULL == add_block(instance, RES_DEV_RAM, mbase_control_block_name, STG_RAM_MBASE_BLOCK_SIZE))
     {
@@ -908,44 +976,28 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
             return -1;
         }
     }
-    rx645_view.id = STG_PID_RX_645;
-    rx645_view.ctx = &ctx_645_server;
-    rx645_view.in_queue = link_4851.in;
-    rx645_view.out_queue = link_4851.out;
-
     {
         stategrid_context_t *product = (stategrid_context_t *)instance;
-        struct mbase_control_block_t *mb = product->mbase;
+        nd645_engine_bind_t bind = { 0 };
 
-        ctx_645_server.resource = &product->resource;
-        ctx_645_server.record_storage = &product->record_storage;
-        ctx_645_server.apdu_cache = product->apdu_cache;
-        ctx_645_server.mbase_valid = mb != NULL;
-        ctx_645_server.tsa = mb != NULL ? nd_mbase_tsa(mb) : NULL;
-        ctx_645_server.metertype = mb != NULL ? &nd_mbase_metertype(mb) : NULL;
-        ctx_645_server.infrared_auth_timeout =
-            mb != NULL ? &nd_mbase_infrared_auth_timeout(mb) : NULL;
-        ctx_645_server.factor_mode =
-            mb != NULL ? &nd_mbase_factor_mode(mb) : NULL;
-        ctx_645_server.pass02_err_cnt =
-            mb != NULL ? &nd_mbase_Pass02Err_Cnt(mb) : NULL;
-        ctx_645_server.pass04_err_cnt =
-            mb != NULL ? &nd_mbase_Pass04Err_Cnt(mb) : NULL;
-        ctx_645_server.backlight_tmr =
-            mb != NULL ? &nd_mbase_BackLightTmr(mb) : NULL;
-        ctx_645_server.lcd_autodis_list_num =
-            mb != NULL ? &nd_mbase_lcd_autodis_list_num(mb) : NULL;
-        ctx_645_server.lcd_autodis_keep_sec =
-            mb != NULL ? &nd_mbase_lcd_autodis_keep_sec(mb) : NULL;
-        ctx_645_server.commdisp_ir485 =
-            mb != NULL ? &nd_mbase_commdisp_ir485(mb) : NULL;
-        ctx_645_server.commdisp_plc =
-            mb != NULL ? &nd_mbase_commdisp_plc(mb) : NULL;
-        ctx_645_server.handler_code =
-            mb != NULL ? nd_mbase_handler_code(mb) : NULL;
-        ctx_645_server.password_index = stategrid_645_password_index;
-        ctx_645_server.object_port = dl645_object_port();
-        ctx_645_server.object_ctx = product;
+        ctx_645_server.engine = nd_malloc(instance, control_block_645,
+                                          nd645_engine_size());
+        if (ctx_645_server.engine == NULL)
+        {
+            return -1;
+        }
+        ctx_645_server.meter = *nd_meter_base_get(instance);
+        ctx_645_server.meter.ctx = instance;
+        bind.scratch = (nd_mut_span_t){ product->dl698_scratch,
+                                        STG_698_SCRATCH_SIZE, 0 };
+        bind.object_port = dl645_object_port();
+        bind.object_ctx = product;
+        bind.meter = &ctx_645_server.meter;
+        bind.tsa = nd_mb_tsa(product);
+        bind.channel = ND645_CHL_RS485_1;
+        bind.follow_report = stategrid_645_follow_report;
+        bind.follow_ctx = instance;
+        nd645_engine_init(ctx_645_server.engine, nd645_engine_size(), &bind);
     }
     //mbase分三个区
     //mbase_block_static

@@ -5,7 +5,7 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "645id_table.h"
 #include "cpu_surport.h"
-#include "components/protocol/dl645/ctl_other.h"
+#include "targets/stategrid_meter/mapper_645/ctl_other.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

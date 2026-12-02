@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dl698/nd698_types.h"
+#include "components/protocol/dl645/nd645_types.h"
 #include "components/core/fifo/fifo.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
@@ -50,7 +51,12 @@
  * _Static_assert guarantees; the real size is below this. The response APDU
  * is staged at STG_698_TX_OFFSET inside the shared frame buffer. */
 #define STG_698_ENGINE_STORAGE ND698_ENGINE_STORAGE_MAX
-#define STG_698_SCRATCH_SIZE 1024u
+/* One protocol scratch serves the three 698 engines and the 645 object
+ * port. The simulation and the product loop run the two protocols
+ * serially, and the 645 engine keeps its follow window in its own
+ * storage, so no request outlives a poll pass. 1200 is the legacy 645
+ * port buffer width. */
+#define STG_698_SCRATCH_SIZE 1200u
 #define STG_698_TX_OFFSET 24u
 #define STG_698_TX_SIZE (STG_698_WIRE_FRAME_MAX + 32u)
 
@@ -66,6 +72,11 @@
 
 #define STG_698_BLOCK_SIZE \
     ((uint32_t)(STG_698_SHARED_SIZE + STG_698_LINK_COUNT * STG_698_CHANNEL_SIZE))
+
+/* The single 645 link owns its engine, including the follow window. The
+ * port scratch and the wire frame buffer are shared with the 698 links. */
+#define STG_645_ENGINE_STORAGE ND645_ENGINE_STORAGE_MAX
+#define STG_645_BLOCK_SIZE ((uint32_t)STG_ALIGN4(STG_645_ENGINE_STORAGE))
 
 /*
  * Cache block contents: the RTC and key FIFOs, the APDU buffer and one
@@ -86,12 +97,12 @@ _Static_assert(STG_RAM_CACHE_USED <= STG_RAM_CACHE_BLOCK_SIZE,
 
 /*
  * Metadata contents: the context, four block_device_t records (the RAM
- * device, the EEPROM and flash devices, and the 698 map) and seventeen
- * resource_block_t records (the root block, seven add_block, three
+ * device, the EEPROM and flash devices, and the 698 map) and eighteen
+ * resource_block_t records (the root block, eight add_block, three
  * add_inside_block and six register_parameter/register_log).
  */
 #define STG_RAM_METADATA_DEVICES 4u
-#define STG_RAM_METADATA_BLOCKS 17u
+#define STG_RAM_METADATA_BLOCKS 18u
 #define STG_RAM_METADATA_USED                                            \
     (STG_ALIGN4(sizeof(stategrid_context_t))                             \
      + STG_RAM_METADATA_DEVICES * STG_ALIGN4(sizeof(struct block_device_t)) \
@@ -122,11 +133,12 @@ _Static_assert(STG_RAM_MBASE_USED <= STG_RAM_MBASE_BLOCK_SIZE,
 
 #define STG_RAM_ARENA_SIZE                                            \
     (STG_RAM_METADATA_SIZE + STG_RAM_CACHE_BLOCK_SIZE                 \
-     + STG_698_BLOCK_SIZE + STG_RAM_MBASE_BLOCK_SIZE                  \
-     + STG_RAM_ARENA_MARGIN)
+     + STG_698_BLOCK_SIZE + STG_645_BLOCK_SIZE                        \
+     + STG_RAM_MBASE_BLOCK_SIZE + STG_RAM_ARENA_MARGIN)
 
 _Static_assert(STG_RAM_METADATA_SIZE + STG_RAM_CACHE_BLOCK_SIZE
-                       + STG_698_BLOCK_SIZE + STG_RAM_MBASE_BLOCK_SIZE
+                       + STG_698_BLOCK_SIZE + STG_645_BLOCK_SIZE
+                       + STG_RAM_MBASE_BLOCK_SIZE
                    <= STG_RAM_ARENA_SIZE,
                "stategrid_meter RAM blocks exceed the nd_memory arena");
 

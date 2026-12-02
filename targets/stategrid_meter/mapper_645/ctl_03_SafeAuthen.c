@@ -4,6 +4,7 @@
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "components/protocol/dl645/fr_645_context.h"
 #include "645id_table.h"
+#include "targets/stategrid_meter/mapper_645/dl645_policy.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "fr_698.h"
 #include "ctl_03_SafeAuthen.h"
@@ -274,7 +275,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t 
 	{
 	case DL645_PA_PLAIN_02:  
 	case DL645_PA_PLAIN_04: 
-        if((Cmp_Password(instance, ctx->password, ctx) == 0)) //开启明文设参 且密码正确
+        if((nd645_cmp_password(instance, ctx->password) == 0)) //开启明文设参 且密码正确
         {
             if(ctx->ctrl == 0x14)
             {

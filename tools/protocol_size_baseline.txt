@@ -1,15 +1,14 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: S2 final fixes add the record captures path and the report scratch staging; the total is the final S2 floor
-components/protocol/dl645/fr_645.c 691
-components/protocol/dl645/fr_645_addr.c 35
-components/protocol/dl645/fr_645_data.c 17
-components/protocol/dl645/fr_645_matcher.c 110
-components/protocol/dl645/fr_645_pack.c 127
-components/protocol/dl645/fr_645_password.c 14
+# --allow-raise: S3: the 645 engine replaces six fr_645 modules; nd645_engine.c is 293 lines and the total is the new floor
+components/protocol/dl645/nd645_command.c 131
+components/protocol/dl645/nd645_engine.c 293
+components/protocol/dl645/nd645_frame.c 121
+components/protocol/dl645/nd645_report.c 89
+components/protocol/dl645/nd645_request.c 199
 components/protocol/dl698/nd698_axdr.c 622
 components/protocol/dl698/nd698_axdr_codec.c 439
-components/protocol/dl698/nd698_engine.c 653
+components/protocol/dl698/nd698_engine.c 644
 components/protocol/dl698/nd698_esam.c 224
 components/protocol/dl698/nd698_frame.c 269
 components/protocol/dl698/nd698_object.c 641
@@ -21,4 +20,4 @@ components/protocol/dl698/nd698_segment.c 172
 components/protocol/dl698/nd698_session.c 465
 components/protocol/dl698/nd698_time.c 89
 components/protocol/dl698/parameter_port.c 21
-total 6069
+total 5899

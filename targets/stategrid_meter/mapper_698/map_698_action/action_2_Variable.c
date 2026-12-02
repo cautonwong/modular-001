@@ -5,7 +5,7 @@
 #include "targets/stategrid_meter/app/dl698_report_adapter.h"
 #ifndef WIN32
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "fr_645_report.h"
+#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #endif // !WIN32
 
 

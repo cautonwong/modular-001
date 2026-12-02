@@ -1,13 +1,13 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: S2 target adapters (connect security, mapper compat, report adapter) join the dl698_ family in the app folder; S4 groups them
+# --allow-raise: S3: the 645 engine files share the nd645_ name and the moved 645 report adapter keeps the fr_645_report name
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/ports/meter_* 2
 components/core/ports/record_* 2
 components/core/ports/resource_* 2
-components/protocol/dl645/fr_* 15
+components/protocol/dl645/nd645_* 11
 components/protocol/dl698/fr_* 2
 components/protocol/dl698/nd698_* 27
 components/protocol/dl698/nd_* 6
@@ -55,6 +55,7 @@ infra/storage/freeze_* 2
 infra/storage/pulse_* 5
 targets/idis_ip_meter/app/board_* 2
 targets/idis_ip_meter_freertos/app/board_* 2
+targets/stategrid_meter/app/adapters/fr_* 2
 targets/stategrid_meter/app/app_* 2
 targets/stategrid_meter/app/backlight_* 2
 targets/stategrid_meter/app/display/backlight_* 2

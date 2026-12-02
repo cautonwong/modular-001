@@ -4,6 +4,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "components/protocol/dl645/fr_645_context.h"
 #include "645id_table.h"
+#include "targets/stategrid_meter/mapper_645/dl645_policy.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
@@ -117,7 +118,7 @@ signed char Comm_Read(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len
         return RS_ERR_ID;
     }
 
-    if (false == Dl645_IR_chl_Check(instance, ID, ctx->channel, ctx))
+    if (false == nd645_ir_chl_check(instance, ID, ctx->channel))
     {
         *len = 1;
         return RS_ERR_PASS;        

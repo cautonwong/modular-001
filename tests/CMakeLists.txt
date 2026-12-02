@@ -144,11 +144,6 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/core/ports/meter_base.c
     ${BLADE_ROOT}/components/core/ports/resource_access.c
     ${BLADE_ROOT}/components/protocol/dl698/parameter_port.c
-    ${BLADE_ROOT}/components/protocol/dl645/fr_645_matcher.c
-    ${BLADE_ROOT}/components/protocol/dl645/fr_645_pack.c
-    ${BLADE_ROOT}/components/protocol/dl645/fr_645_data.c
-    ${BLADE_ROOT}/components/protocol/dl645/fr_645_addr.c
-    ${BLADE_ROOT}/components/protocol/dl645/fr_645_password.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
     ${BLADE_ROOT}/components/core/ports/platform.c
 )
@@ -289,9 +284,22 @@ set_source_files_properties(
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
 )
 
-target_sources(test_dl645_object_port_mapping PRIVATE
-    ${BLADE_ROOT}/components/protocol/dl645/fr_645.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+target_sources(test_nd645_frame PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_frame.c
+)
+target_sources(test_nd645_request PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_frame.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_request.c
+)
+target_sources(test_nd645_report PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_report.c
+)
+target_sources(test_nd645_engine PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_engine.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_command.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_frame.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_report.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_request.c
 )
 target_sources(test_dl645_object_port_root PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/dl645_object_port.c

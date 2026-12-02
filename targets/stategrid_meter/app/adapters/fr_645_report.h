@@ -16,5 +16,5 @@ extern void report_mode_set_from_645(void * instance, uint8_t* report_mode);
 extern uint8_t report_645stat_reset_from_645(void * instance, uint8_t state_cnt645);
 extern uint8_t report_stat_reset_from_3320_698(void * instance, uint32_t OAD_State698);
 extern void event_out_check(void * instance);
-extern int report_push_data_judge(void * instance, uint8_t* databuf,  struct context_645_t* ctx);
+extern int report_push_data_judge(void * instance, uint8_t * databuf);
 #endif//__FR_645_REPORT_H__
