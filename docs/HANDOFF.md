@@ -243,7 +243,7 @@ infra 实现这些端口。target 在组合根里注入。
 77. 协议报文主机测试：`__matcher_645` 和 `__matcher_698` 从各自适配器文件中移出，新增 `fr_645_matcher` / `fr_698_matcher`。主机测试直接喂入真实 645 和 698 帧，覆盖正常帧、645 校验和错误和 698 HCS 错误。191/191 编译链接通过，52/52 主机测试通过。
 78. 698 组帧主机测试：`fr_698_pack.c` 承接 698 帧头、APDU 字节和帧尾打包，matcher 之外再拆出一个可独立测试的模块。主机测试校验头长度、控制字、地址、APDU 数据和 `0x16` 帧尾。192/192 编译链接通过，53/53 主机测试通过。
 79. 645 组帧主机测试：`fr_645_pack.c` 承接 645 帧头、APDU、数据域和帧尾打包，包含本地 FIFO 弹出和校验和回调。主机测试校验地址域、控制字、长度、校验和、`0x16` 帧尾，以及 APDU 的扰码。193/193 编译链接通过，54/54 主机测试通过。
-80. 698 APDU 解析测试：`axdr_decode`、`axdr_len_encode` 和 `axdr_get_len` 移到 `fr_axdr_codec.c`，与协议上下文解耦。主机测试覆盖短/长长度形式、长度编码边界、标量、字符串、位串和数组 TLV 长度。194/194 编译链接通过，55/55 主机测试通过。
+80. 698 APDU 解析测试：`axdr_decode`、`axdr_len_encode` 和 `axdr_get_len` 移到 `nd698_axdr_codec.c`，与协议上下文解耦。主机测试覆盖短/长长度形式、长度编码边界、标量、字符串、位串和数组 TLV 长度。194/194 编译链接通过，55/55 主机测试通过。
 81. 645 数据域解析测试：`fr_645_parse_91_data` 负责从 91 数据域解析 LSB ID、长度和 payload 偏移，`fr_645_decode_91_from_meter` 改为调用它。主机测试覆盖 ID 字节序、payload 长度和偏移。195/195 编译链接通过，56/56 主机测试通过。
 82. adapters 进入 ARM 检查：`tools/check-arm.sh` 不再跳过 `application/adapters`，domain 仍用 `-Wall -Wextra -Werror`，adapters 用 `-fpermissive -w` 加显式 stdint/string 预包含做语法和 Cortex-M0 编译检查。195/195 编译链接通过，56/56 主机测试通过。
 83. adapter 警告收紧：去掉 `-w`、`-fpermissive` 和强制预包含，改为在 `-Wall -Wextra -Werror` 下只抑制未使用参数/变量、符号比较、缺花括号、隐式声明、未使用函数、type-limits 和恒真比较这些 legacy 类别。`fr_axdr.h` 补 `stdint.h` 后头文件可独立检查。195/195 编译链接通过，56/56 主机测试通过。

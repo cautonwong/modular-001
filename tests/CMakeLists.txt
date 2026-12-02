@@ -153,7 +153,7 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_data.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_addr.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_password.c
-    ${BLADE_ROOT}/components/protocol/dl698/fr_axdr_codec.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_engine.c
     ${BLADE_ROOT}/components/core/ports/platform.c
 )

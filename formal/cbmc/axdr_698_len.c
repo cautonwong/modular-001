@@ -5,13 +5,13 @@
  * scalar and string encodings is checked: the decoder must never read past
  * data + remaining, must return zero for a value that does not fit, and must
  * never return a length larger than the remaining bytes. The recursive
- * structured encodings are covered by tests/unit/test_fr_axdr_codec.c; CBMC
+ * structured encodings are covered by tests/unit/test_nd698_axdr_codec.c; CBMC
  * 5.12 does not encode that recursion at a useful size.
  */
 #include <stddef.h>
 #include <stdint.h>
 
-#include "components/protocol/dl698/fr_axdr_codec.h"
+#include "components/protocol/dl698/nd698_axdr_codec.h"
 
 #define INPUT_SIZE 8
 

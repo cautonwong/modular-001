@@ -1,7 +1,7 @@
 #include <stdbool.h>
 #include "fr_698.h"
 #include "fr_698_internal.h"
-#include "fr_axdr_codec.h"
+#include "nd698_axdr_codec.h"
 #include "components/core/fifo/fifo.h"
 #include "components/core/ports/pipeline_view.h"
 #include "domain/common/time_format.h"

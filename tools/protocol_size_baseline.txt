@@ -20,9 +20,9 @@ components/protocol/dl698/fr_698_security.c 233
 components/protocol/dl698/fr_698_segment.c 229
 components/protocol/dl698/fr_698_set.c 222
 components/protocol/dl698/fr_axdr.c 886
-components/protocol/dl698/fr_axdr_codec.c 438
 components/protocol/dl698/fr_report.c 593
 components/protocol/dl698/fr_report_frames.c 181
+components/protocol/dl698/nd698_axdr_codec.c 438
 components/protocol/dl698/parameter_port.c 21
 components/protocol/dl698/report_encoder.c 215
 components/protocol/dl698/report_list.c 58

@@ -2296,7 +2296,7 @@
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_axdr.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_axdr_codec.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\nd698_axdr_codec.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\fr_report.c</name>
