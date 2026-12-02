@@ -28,7 +28,7 @@ typedef struct {
     uint8_t channel;
     nd_span_t oads;           /* OAD list bytes as carried */
     uint16_t oad_count;
-    nd_span_t time_tag;       /* 0 or 11 bytes */
+    nd_span_t time_tag;       /* 1 byte (tag 0/2) or 11 bytes (tag 1) */
     uint8_t security_choice;  /* raw wire byte, 0xff absent */
     uint8_t verification_choice;
     nd_span_t security_data;
