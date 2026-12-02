@@ -51,16 +51,12 @@ uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list,
 int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel,
                         nd_mut_span_t out);
 
-/* ESAM report signature over the 3011/normal APDU body (3-byte prefix
- * excluded). Returns 0 and fills mac[4] on success. */
-typedef int (*nd698_report_sign_fn)(void *ctx, nd_span_t apdu, uint8_t mac[4]);
-
 /* One report job pass. Writes the report APDU to out and returns its length,
- * 0 when no report is due (or the source declined), <0 on port error. `sign`
- * is called for a healthy 3011-end or normal report; it is not called on the
- * abnormal-chip random path. The engine frames the returned APDU. */
+ * 0 when no report is due (or the source declined), <0 on port error. A
+ * healthy 3011-end or normal report is signed through the bound ESAM port;
+ * the abnormal-chip path writes ff ff ff ff and does not call it. The engine
+ * frames the returned APDU. */
 int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
-                      nd698_report_sign_fn sign, void *sign_ctx,
                       nd_mut_span_t out);
 
 /* REPORT-Response (service 8) ACK. The request parser fills request->oads

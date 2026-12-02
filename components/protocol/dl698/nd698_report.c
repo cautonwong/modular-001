@@ -438,7 +438,6 @@ static int report_power_on(const nd698_engine_bind_t *bind)
 static int report_build_job(const nd698_engine_bind_t *bind,
                             const nd_dl698_report_job_t *job,
                             const nd_dl698_report_query_t *query,
-                            nd698_report_sign_fn sign, void *sign_ctx,
                             nd_mut_span_t apdu)
 {
     const nd_dl698_report_port_t *port = bind->report_port;
@@ -487,17 +486,21 @@ static int report_build_job(const nd698_engine_bind_t *bind,
         uint16_t total = (uint16_t)len;
 
         if (job->kind != ND_DL698_REPORT_3011_START) {
-            /* The signature and MAC cover the APDU body from 0x88 on. */
-            if (abnormal == 0u) {
-                if (sign == NULL) {
-                    len = 0;
-                } else {
-                    nd_span_t signed_span = {
-                        apdu.ptr + 3u, (uint16_t)(total - 3u)
-                    };
+            /* The signature and MAC cover the APDU body from 0x88 on. The
+             * legacy adapter ignores the chip result; on failure the zeroed
+             * MAC bytes stay. */
+            if ((abnormal == 0u) && (bind->esam_port != NULL)
+                && (bind->esam_port->report_sign != NULL)) {
+                nd_dl698_esam_sign_req_t req;
+                nd_dl698_esam_sign_rsp_t rsp;
 
-                    (void)sign(sign_ctx, signed_span, mac);
-                }
+                req.data = apdu.ptr + 3u;
+                req.data_len = (uint16_t)(total - 3u);
+                req.mac_out = mac;
+                req.mac_capacity = (uint16_t)sizeof(mac);
+                memset(&rsp, 0, sizeof(rsp));
+                (void)bind->esam_port->report_sign(bind->esam_ctx, &req,
+                                                   &rsp);
             }
             if ((len > 0)
                 && (nd698_report_append_tail(apdu, &total, abnormal, random,
@@ -514,7 +517,6 @@ static int report_build_job(const nd698_engine_bind_t *bind,
 }
 
 int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
-                      nd698_report_sign_fn sign, void *sign_ctx,
                       nd_mut_span_t out)
 {
     const nd_dl698_report_port_t *port;
@@ -543,13 +545,13 @@ int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
         return 0;
     }
 
-    len = report_build_job(bind, &job, &query, sign, sign_ctx, out);
+    len = report_build_job(bind, &job, &query, out);
     if ((len <= 0) && report_power_on(bind)
         && (job.kind != ND_DL698_REPORT_NORMAL)) {
         query.skip_3011_start = 1;
         status = port->next(bind->report_ctx, &query, &job);
         if ((status > 0) && (job.kind == ND_DL698_REPORT_NORMAL)) {
-            len = report_build_job(bind, &job, &query, sign, sign_ctx, out);
+            len = report_build_job(bind, &job, &query, out);
         } else {
             len = 0;
         }
@@ -649,9 +651,16 @@ nd698_result_t nd698_report_response(const nd698_engine_bind_t *bind,
             (void)report_confirm_3011(bind, oad & 0xffffff00u);
             break;
         case ND698_REPORT_2015_OAD:
-            /* The 2015 ACK clears target state (report_2015_state, the
-             * active command bits, the retry counters and the statistics)
-             * and the frozen report port exposes no action for it. */
+            /* No pending 2015 state means the legacy ACK handler returns
+             * before the PIID bump and EventOut. */
+            if ((bind->report_port->state == NULL)
+                || (bind->report_port->state(bind->report_ctx,
+                                             ND_DL698_REPORT_STATE_CONFIRM_2015,
+                                             0, NULL) == 0)) {
+                result.status = ND698_STATUS_SILENT;
+                result.dar = 0;
+                return result;
+            }
             break;
         default:
             break;

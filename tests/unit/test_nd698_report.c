@@ -44,6 +44,9 @@ static int list_confirm_calls;
 static int list_active_calls;
 static nd_dl698_report_state_action_t seen_state_action;
 static int state_calls;
+static int state_result;
+static int confirm_2015_calls;
+static int event_out_calls;
 static int storage_read_count;
 static int storage_write_count;
 static uint8_t storage_write_buffer[241];
@@ -189,7 +192,13 @@ static int fake_state(void *ctx, nd_dl698_report_state_action_t action,
     (void)list;
     seen_state_action = action;
     state_calls++;
-    return 1;
+    if (action == ND_DL698_REPORT_STATE_CONFIRM_2015) {
+        confirm_2015_calls++;
+    }
+    if (action == ND_DL698_REPORT_STATE_EVENT_OUT) {
+        event_out_calls++;
+    }
+    return state_result;
 }
 
 static int fake_follow(void *ctx, nd_dl698_report_follow_action_t action,
@@ -255,33 +264,42 @@ static const nd_dl698_report_port_t fake_port = {
 static const uint8_t fake_tsa[6] = { 1, 2, 3, 4, 5, 6 };
 static uint8_t report_buffer[512];
 
+static int fake_report_sign(void *ctx, const nd_dl698_esam_sign_req_t *req,
+                            nd_dl698_esam_sign_rsp_t *rsp)
+{
+    (void)ctx;
+    sign_calls++;
+    seen_sign_len = req->data_len;
+    if ((req->data_len > sizeof(seen_sign_apdu))
+        || (req->mac_capacity < 4u)) {
+        return -1;
+    }
+    memcpy(seen_sign_apdu, req->data, req->data_len);
+    req->mac_out[0] = 0xa1;
+    req->mac_out[1] = 0xa2;
+    req->mac_out[2] = 0xa3;
+    req->mac_out[3] = 0xa4;
+    rsp->result = 1;
+    rsp->mac_len = 4;
+    return 0;
+}
+
+static const nd_dl698_esam_port_t fake_esam = {
+    .report_sign = fake_report_sign,
+};
+
 static nd698_engine_bind_t make_bind(void)
 {
     nd698_engine_bind_t bind;
 
     memset(&bind, 0, sizeof(bind));
     bind.report_port = &fake_port;
+    bind.esam_port = &fake_esam;
     bind.meter = &fake_meter;
     bind.record_port = &fake_record;
     bind.tsa = fake_tsa;
     bind.channel = ND698_CHL_PLC;
     return bind;
-}
-
-static int fake_sign(void *ctx, nd_span_t apdu, uint8_t mac[4])
-{
-    (void)ctx;
-    sign_calls++;
-    seen_sign_len = apdu.len;
-    if (apdu.len > sizeof(seen_sign_apdu)) {
-        return -1;
-    }
-    memcpy(seen_sign_apdu, apdu.ptr, apdu.len);
-    mac[0] = 0xa1;
-    mac[1] = 0xa2;
-    mac[2] = 0xa3;
-    mac[3] = 0xa4;
-    return 0;
 }
 
 void setUp(void)
@@ -322,6 +340,9 @@ void setUp(void)
     list_active_calls = 0;
     seen_state_action = (nd_dl698_report_state_action_t)0xff;
     state_calls = 0;
+    state_result = 1;
+    confirm_2015_calls = 0;
+    event_out_calls = 0;
     storage_read_count = 0;
     storage_write_count = 0;
     memset(storage_write_buffer, 0, sizeof(storage_write_buffer));
@@ -616,13 +637,13 @@ static void test_poll_none_and_error(void)
 
     next_result = 0;
     TEST_ASSERT_EQUAL_INT(0, nd698_report_poll(
-                                 &bind, 0, fake_sign, NULL,
+                                 &bind, 0,
                                  (nd_mut_span_t){ report_buffer,
                                                   sizeof(report_buffer), 0 }));
     TEST_ASSERT_EQUAL_INT(0, commit_calls);
     next_result = -1;
     TEST_ASSERT_EQUAL_INT(-1, nd698_report_poll(
-                                  &bind, 0, fake_sign, NULL,
+                                  &bind, 0,
                                   (nd_mut_span_t){ report_buffer,
                                                    sizeof(report_buffer), 0 }));
 }
@@ -635,7 +656,7 @@ static void test_poll_source_declined_commits_not_delivered(void)
     next_job.kind = ND_DL698_REPORT_NORMAL;
     source_result = 0;
     TEST_ASSERT_EQUAL_INT(0, nd698_report_poll(
-                                 &bind, 0, fake_sign, NULL,
+                                 &bind, 0,
                                  (nd_mut_span_t){ report_buffer,
                                                   sizeof(report_buffer), 0 }));
     TEST_ASSERT_EQUAL_INT(1, commit_calls);
@@ -661,7 +682,7 @@ static void test_poll_normal_report_with_tail(void)
     next_job.kind = ND_DL698_REPORT_NORMAL;
     source_include_2015 = 1;
     source_mask = 0x00000005u;
-    len = nd698_report_poll(&bind, 0, fake_sign, NULL,
+    len = nd698_report_poll(&bind, 0,
                             (nd_mut_span_t){ report_buffer,
                                              sizeof(report_buffer), 0 });
     TEST_ASSERT_EQUAL_INT(sizeof(expected), len);
@@ -692,7 +713,7 @@ static void test_poll_3011_start_has_no_tail(void)
     source_rcsd_n = 2;
     source_rcsd[0] = 0x30130200u;
     source_rcsd[1] = 0x30150200u;
-    len = nd698_report_poll(&bind, 0, fake_sign, NULL,
+    len = nd698_report_poll(&bind, 0,
                             (nd_mut_span_t){ report_buffer,
                                              sizeof(report_buffer), 0 });
     TEST_ASSERT_EQUAL_INT(sizeof(expected), len);
@@ -725,7 +746,7 @@ static void test_poll_3011_end_carries_rn_mac_tail(void)
     source_rcsd_n = 2;
     source_rcsd[0] = 0x30130200u;
     source_rcsd[1] = 0x30150200u;
-    len = nd698_report_poll(&bind, 0, fake_sign, NULL,
+    len = nd698_report_poll(&bind, 0,
                             (nd_mut_span_t){ report_buffer,
                                              sizeof(report_buffer), 0 });
     TEST_ASSERT_EQUAL_INT(sizeof(expected), len);
@@ -751,7 +772,7 @@ static void test_poll_abnormal_chip_skips_sign_and_fills_ff(void)
     source_include_2015 = 1;
     source_mask = 0x00000005u;
     meter_abnormal = 1;
-    len = nd698_report_poll(&bind, 0, fake_sign, NULL,
+    len = nd698_report_poll(&bind, 0,
                             (nd_mut_span_t){ report_buffer,
                                              sizeof(report_buffer), 0 });
     TEST_ASSERT_EQUAL_INT(39, len);
@@ -769,7 +790,7 @@ static void test_poll_capacity_overflow_commits_failure(void)
     source_include_2015 = 1;
     source_mask = 0x00000005u;
     TEST_ASSERT_EQUAL_INT(0, nd698_report_poll(
-                                 &bind, 0, fake_sign, NULL,
+                                 &bind, 0,
                                  (nd_mut_span_t){ report_buffer, 30, 0 }));
     TEST_ASSERT_EQUAL_INT(0, commit_delivered);
 }
@@ -817,6 +838,42 @@ static void test_response_active_confirms_3320(void)
     TEST_ASSERT_EQUAL_INT(1, list_active_calls);
     TEST_ASSERT_EQUAL_INT(1, storage_write_count);
     TEST_ASSERT_EQUAL_INT(ND_DL698_REPORT_STATE_EVENT_OUT, seen_state_action);
+}
+
+static void test_response_2015_confirms_and_runs_event_out(void)
+{
+    static const uint8_t ack[] = { 0x01, 0x20, 0x15, 0x02, 0x00 };
+    nd698_engine_bind_t bind = make_bind();
+    nd698_request_t request;
+    nd698_result_t result;
+
+    memset(&request, 0, sizeof(request));
+    request.header.sa = 0x05;
+    request.channel = ND698_CHL_PLC;
+    request.oads = (nd_span_t){ ack, sizeof(ack) };
+    state_result = 1;
+    result = nd698_report_response(&bind, &request);
+    TEST_ASSERT_EQUAL_INT(ND698_STATUS_SILENT, result.status);
+    TEST_ASSERT_EQUAL_INT(1, confirm_2015_calls);
+    TEST_ASSERT_EQUAL_INT(1, event_out_calls);
+}
+
+static void test_response_2015_without_pending_skips_event_out(void)
+{
+    static const uint8_t ack[] = { 0x01, 0x20, 0x15, 0x02, 0x00 };
+    nd698_engine_bind_t bind = make_bind();
+    nd698_request_t request;
+    nd698_result_t result;
+
+    memset(&request, 0, sizeof(request));
+    request.header.sa = 0x05;
+    request.channel = ND698_CHL_PLC;
+    request.oads = (nd_span_t){ ack, sizeof(ack) };
+    state_result = 0;
+    result = nd698_report_response(&bind, &request);
+    TEST_ASSERT_EQUAL_INT(ND698_STATUS_SILENT, result.status);
+    TEST_ASSERT_EQUAL_INT(1, confirm_2015_calls);
+    TEST_ASSERT_EQUAL_INT(0, event_out_calls);
 }
 
 static void test_response_rejects_bad_or_foreign_ack(void)
@@ -867,6 +924,8 @@ int main(void)
     RUN_TEST(test_poll_capacity_overflow_commits_failure);
     RUN_TEST(test_response_confirms_3011_through_port);
     RUN_TEST(test_response_active_confirms_3320);
+    RUN_TEST(test_response_2015_confirms_and_runs_event_out);
+    RUN_TEST(test_response_2015_without_pending_skips_event_out);
     RUN_TEST(test_response_rejects_bad_or_foreign_ack);
     return UNITY_END();
 }
