@@ -60,7 +60,10 @@ typedef struct nd_dl698_report_source {
 
 typedef enum {
     ND_DL698_REPORT_STATE_UPDATE_2015 = 0, /* queue mask */
-    ND_DL698_REPORT_STATE_EVENT_OUT        /* drive the report output pin */
+    ND_DL698_REPORT_STATE_CONFIRM_2015,    /* 1: pending cleared, 0: none */
+    ND_DL698_REPORT_STATE_EVENT_OUT        /* drive the output pin; the target
+                                              bumps the report PIID once here
+                                              when a confirmation is pending */
 } nd_dl698_report_state_action_t;
 
 typedef enum {

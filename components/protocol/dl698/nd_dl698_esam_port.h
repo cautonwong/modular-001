@@ -71,11 +71,28 @@ typedef struct nd_dl698_esam_encode_rsp {
     uint16_t mac_len;            /* 0 or 4; protocol appends the tail */
 } nd_dl698_esam_encode_rsp_t;
 
+/* Report signature over a built 3011/normal APDU body. The product runs the
+ * chip command and writes 4 MAC bytes; the protocol appends them in the
+ * 02 0c random 04 mac tail. */
+typedef struct nd_dl698_esam_sign_req {
+    const uint8_t *data;
+    uint16_t data_len;
+    uint8_t *mac_out;
+    uint16_t mac_capacity;
+} nd_dl698_esam_sign_req_t;
+
+typedef struct nd_dl698_esam_sign_rsp {
+    int result;                  /* 1 signed, <0 error */
+    uint16_t mac_len;            /* 4 on success */
+} nd_dl698_esam_sign_rsp_t;
+
 typedef struct nd_dl698_esam_port {
     int (*verify)(void *ctx, const nd_dl698_esam_verify_req_t *req,
                   nd_dl698_esam_verify_rsp_t *rsp);
     int (*encode)(void *ctx, const nd_dl698_esam_encode_req_t *req,
                   nd_dl698_esam_encode_rsp_t *rsp);
+    int (*report_sign)(void *ctx, const nd_dl698_esam_sign_req_t *req,
+                       nd_dl698_esam_sign_rsp_t *rsp);
 } nd_dl698_esam_port_t;
 
 #endif

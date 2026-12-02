@@ -20,18 +20,17 @@
  *
  * RCSD count 0 (any record OAD except 0x50020200) is left at count 0: the
  * decoder reports rcsd_n == 0 and the product record port expands the
- * default capture list inside its own read (design rule
- * record_default_capture_list). The response therefore echoes a zero RCSD
- * count while the record package bytes match the legacy expanded selection.
- * 0x50020200 keeps the legacy DAR_RW_REJECT.
+ * default capture list inside its own read (rule
+ * record_default_capture_list). The response echoes a zero RCSD count while
+ * the record package bytes match the expanded selection. 0x50020200 returns
+ * DAR_RW_REJECT (rule record_special_oad_reject).
  *
  * Product access is only through bind->record_port; the handler never reads
  * meter_base, record_storage or target code. A port failure encodes its
- * positive DAR and stops the list, exactly like the legacy handler whose
- * return code was ignored by the response builder. The 3320-list confirmation
- * and programming-record side effects have no port method and are not called
- * here (reported as an open item, legacy fr_698_get.c:271-278 and
- * fr_698_set.c:177). */
+ * positive DAR and stops the list. The 3320-list confirmation and
+ * programming-record registration run inside the target record read, which
+ * sees the OAD and channel and owns both state updates (rule
+ * record_port_side_effects). */
 
 nd698_result_t nd698_record_get(const nd698_engine_bind_t *bind,
                                 const nd698_request_t *req,

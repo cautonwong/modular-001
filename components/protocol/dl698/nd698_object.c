@@ -529,54 +529,50 @@ nd698_result_t nd698_object_get(const nd698_engine_bind_t *bind,
                                 const nd698_request_t *req,
                                 nd_mut_span_t out, uint16_t *out_len)
 {
-    nd698_result_t result = { ND698_STATUS_OK, DAR_SUCCESS };
+    nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     const uint8_t *body = req->oads.ptr;
     uint16_t body_len = req->oads.len;
     uint16_t cursor = 0;
     uint8_t count = 1;
-    int r;
+    uint8_t ok = 0;
 
     *out_len = 0;
     if ((out.ptr == NULL) && (out.cap != 0)) {
-        goto fatal;
+        return result;
     }
     out.len = 0;
-
     switch (req->choice) {
     case ND698_GET_NORMAL:
-        r = get_normal_item(bind, req, &out, body, body_len, &cursor);
-        if (r < 0) {
-            goto fatal;
-        }
+        ok = (uint8_t)(get_normal_item(bind, req, &out, body, body_len,
+                                       &cursor) >= 0);
         break;
     case ND698_GET_NORMAL_LIST:
-        if (!decode_list(body, body_len, &cursor, &count)) {
-            goto fatal;
-        }
-        while (count-- > 0) {
-            r = get_normal_item(bind, req, &out, body, body_len, &cursor);
-            if (r < 0) {
-                goto fatal;
+        if (decode_list(body, body_len, &cursor, &count)) {
+            ok = 1;
+            while (count-- > 0) {
+                if (get_normal_item(bind, req, &out, body, body_len,
+                                    &cursor) < 0) {
+                    ok = 0;
+                    break;
+                }
             }
         }
         break;
     case ND698_GET_NEXT:
         /* The legacy handler wrote nothing; the engine turns the empty body
          * into ERROR-S-Response/DAR_OTHERS_ERROR. */
+        ok = 1;
         break;
     default:
         /* Record choices belong to nd698_record_get; 6 and 23 never reach a
          * handler because request dispatch rejects them. */
-        goto fatal;
+        break;
     }
-
     *out_len = out.len;
-    return result;
-
-fatal:
-    *out_len = out.len;
-    result.status = ND698_STATUS_ERROR;
-    result.dar = DAR_OTHERS_ERROR;
+    if (ok) {
+        result.status = ND698_STATUS_OK;
+        result.dar = DAR_SUCCESS;
+    }
     return result;
 }
 
@@ -586,12 +582,13 @@ nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
                                        uint8_t access, uint8_t *no_reply,
                                        uint8_t *zero_service)
 {
-    nd698_result_t result = { ND698_STATUS_OK, DAR_SUCCESS };
+    nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     const uint8_t *body = req->oads.ptr;
     uint16_t body_len = req->oads.len;
     uint16_t cursor = 0;
     uint16_t deny_offset = 0;
     uint8_t count = 1;
+    uint8_t ok = 0;
     int r;
 
     *out_len = 0;
@@ -602,46 +599,43 @@ nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
         *zero_service = 0;
     }
     if ((out.ptr == NULL) && (out.cap != 0)) {
-        goto fatal;
+        return result;
     }
     out.len = 0;
     if ((access != ND_DL698_ACCESS_SET)
         && (access != ND_DL698_ACCESS_ACTION)) {
         result.dar = DAR_RW_REJECT;
-        goto fatal;
+        return result;
     }
 
     switch (req->choice) {
     case ND698_SET_NORMAL:
+        ok = 1;
         break;
     case ND698_SET_NORMAL_LIST:
     case ND698_SET_THEN_GET_LIST:
-        if (!decode_list(body, body_len, &cursor, &count)) {
-            goto fatal;
-        }
+        ok = (uint8_t)decode_list(body, body_len, &cursor, &count);
         break;
     default:
-        goto fatal;
+        break;
     }
 
-    while (count-- > 0) {
+    while (ok && (count-- > 0)) {
         r = set_action_item(bind, req, &out, body, body_len, access,
                             req->choice, &cursor, &deny_offset, no_reply,
                             zero_service);
         if (r < 0) {
             result.dar = (r == -2) ? DAR_BUFFER_OVERFLOW : DAR_OTHERS_ERROR;
-            goto fatal;
-        }
-        if (r > 0) {
+            ok = 0;
+        } else if (r > 0) {
             break;
         }
     }
 
     *out_len = out.len;
-    return result;
-
-fatal:
-    *out_len = out.len;
-    result.status = ND698_STATUS_ERROR;
+    if (ok) {
+        result.status = ND698_STATUS_OK;
+        result.dar = DAR_SUCCESS;
+    }
     return result;
 }

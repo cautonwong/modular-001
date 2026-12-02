@@ -406,7 +406,9 @@ typedef struct {
 ```
 
 策略问题走 `nd_dl698_security_port_t`；芯片问题走
-`nd_dl698_esam_port_t`。协议不做权限判断，也不碰芯片。
+`nd_dl698_esam_port_t`（verify/encode/report_sign 三方法）。上报签名由
+report 构建经 `esam_port->report_sign` 取得 4 字节 MAC；异常芯片映射为
+`ff ff ff ff`，不调用端口。协议不做权限判断，也不碰芯片。
 
 ### 3.6 上报
 
@@ -424,6 +426,12 @@ typedef struct {
     uint8_t follow;
 } nd698_report_source_t;
 ```
+
+`nd_dl698_report_port_t` 共 8 个方法（next/source/commit/poll/state/list/
+follow/storage）。`state` 的 `CONFIRM_2015` 返回 1 表示清掉了 pending，
+0 表示没有可确认数据；协议 ACK 在 0 时立即返回，跳过 PIID 与 EventOut
+（旧 `fr_report.c:267-272`）。PIID 由 target 在 `EVENT_OUT` 时按是否
+有确认发生自增一次，协议不存 PIID。
 
 job/重试/列表状态归 target（现有 report port）；协议只做 3011/正常帧的
 布局与编码，以及 3320 列表的线解析。
@@ -883,6 +891,11 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `report_event_esam_tail` | 3011 与正常帧都带 `02 0c 随机12 04 MAC` 尾；异常芯片用 `ff ff ff ff` 且不取 ESAM 签名；随机数始终在尾里 | report encode |
 | `report_list_lsb` | 3320 列表 OAD 小端 | report list |
 | `report_follow_flag` | 跟随上报标志与时间标记尾 | report |
+| `record_default_capture_list` | RCSD count 0 且 OAD≠0x50020200：解码器返回 count 0，target record port 在自己的 read 里扩展默认采集列表 | record port 单测 |
+| `record_special_oad_reject` | 0x50020200 且 count 0 返回 DAR_RW_REJECT | record 单测 |
+| `record_port_side_effects` | 3320 列表确认与编程记录登记在 target record read 内完成，协议不调用 record_storage | target 验收 |
+| `set_action_value_step` | SET/ACTION 成功路径按 A-XDR 值长度前进（旧实现 0 前进是缺陷）；多 item/then-GET 语料验证 | object 单测 + 语料 |
+| `report_2015_ack_early_return` | 2015 ACK 时 `report_2015_state==0`：立即返回，跳过 PIID 与 EventOut；pending 时清 2015 state/cmdtype/retry 并走 EventOut | report ACK + state 单测 |
 | `645_scramble_33` | 645 APDU 始终 +0x33 | 645 frame |
 | `645_cs_sum` | 校验和=字节和 | 645 frame |
 | `645_long_fa` | 0xFA 长帧 2 字节长度、上限 1024 | 645 frame |
@@ -929,5 +942,9 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
     host 语料不能钉日志文本；`log_wire_oracle` 只是兼容意图，不算已验证
     证据。若未来构建启用日志，需要另建语料 oracle。新引擎不携带空日志
     调用。
-15. S2 删除旧文件前执行零残留检查：`targets/` 对 §9.7 旧符号的引用必须
+15. 端口 sha：`nd_dl698_esam_port.h` 由 601cd745 变为
+    df40a9e8（加 report_sign）；`nd_dl698_report_port.h` 由 16f39797 变为
+    bd253e71（state 加 CONFIRM_2015）；`nd_dl698_object_port.h` 保持
+    dbf63730 冻结。S2 报告记录三个 sha 与检查命令。
+16. S2 删除旧文件前执行零残留检查：`targets/` 对 §9.7 旧符号的引用必须
     为 0，且 target 全量链接通过，避免转发头掩盖未迁移调用。
