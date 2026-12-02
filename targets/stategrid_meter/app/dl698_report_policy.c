@@ -1,4 +1,4 @@
-#include "components/protocol/dl698/report_policy.h"
+#include "targets/stategrid_meter/app/dl698_report_policy.h"
 
 static uint32_t channel_oad(uint16_t channel)
 {

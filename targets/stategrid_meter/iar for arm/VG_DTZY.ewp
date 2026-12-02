@@ -2640,10 +2640,8 @@
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_policy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\report_retry.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
@@ -2815,6 +2813,18 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\dl698_record_port.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\dl698_report_port.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\dl698_report_list_state.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\dl698_report_policy.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\dl698_report_retry.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\dl645_object_port.c</name>

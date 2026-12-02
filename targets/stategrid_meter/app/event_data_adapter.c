@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "targets/stategrid_meter/app/dl698_report_port.h"
 #include "targets/stategrid_meter/mapper_698/event_oad_view.h"
 #include "targets/stategrid_meter/mapper_698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
@@ -242,7 +243,7 @@ static int event_report_committed(void *ctx, uint16_t record_id)
                 >= nd_mb_active_report_sec_limit(ctx))) {
             nd_mb_active_report_cmdtype(ctx) |= ACTIVE_REPORT_3011_START;
             nd_mb_active_report_cmdtype(ctx) &= ~ACTIVE_REPORT_3011_END;
-            clear_active_report_time_count(ctx, R_3011_START);
+            dl698_report_retry_clear(ctx, R_3011_START);
 
             s_index = ((uint32_t)(DEV_EEPROM << 24)
                        + ((uint32_t)mbase_block_persistent_eprom << 16)
@@ -262,7 +263,7 @@ static int event_report_committed(void *ctx, uint16_t record_id)
 
         if (last_poweron_time >= nd_mb_active_report_sec_limit(ctx)) {
             nd_mb_active_report_cmdtype(ctx) |= ACTIVE_REPORT_3011_END;
-            clear_active_report_time_count(ctx, R_3011_END);
+            dl698_report_retry_clear(ctx, R_3011_END);
         }
 
         last_poweron_time = 0;

@@ -142,6 +142,10 @@ extern void report_2015state_judge(void *instance, struct context_698_t *ctx);
 extern void rtc_format_change_from_tm(struct tm *time, uint8_t* p);
 extern int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload);
 extern int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
+extern uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode);
+extern uint8_t get_event_oad_class(uint32_t oad);
+extern void report_645state_judge(void *instance, uint32_t OAD_State698);
+extern uint8_t report_stat_reset_from_3320_698(void *instance, uint32_t OAD_State698);
 extern uint16_t nd_log_append_rollback(void *instance, uint32_t index, uint8_t public_flash_name, uint32_t last_time,uint32_t curr_time);
 
 extern uint32_t dt_buf_to_second(uint8_t* dt);

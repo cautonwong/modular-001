@@ -7,6 +7,7 @@
 #include "fr_698_message.h"
 #include "nd_dl698_object_port.h"
 #include "nd_dl698_record_port.h"
+#include "nd_dl698_report_port.h"
 #include "parameter_port.h"
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
@@ -133,6 +134,8 @@ struct context_698_t
     void *object_ctx;
     const nd_dl698_record_port_t *record_port;
     void *record_ctx;
+    const nd_dl698_report_port_t *report_port;
+    void *report_ctx;
     uint8_t *apdu_cache;
     struct tm *time;
     struct connect_request_t *cfg_connect;

@@ -19,6 +19,7 @@ void device_power_close(stategrid_context_t *instance);
 void device_power_close1(stategrid_context_t *instance);
 void device_power_open(stategrid_context_t *instance, void *pipeline);
 void cpu_sleep_manage(stategrid_context_t *instance, void *pipeline);
+void report_port_open(stategrid_context_t *instance);
 extern const uint32_t baud_table[11];
 
 extern const uint8_t init_Meter_Type[];

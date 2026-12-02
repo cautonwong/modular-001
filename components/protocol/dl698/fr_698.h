@@ -433,7 +433,6 @@ extern uint8_t report_3320list_confirmed_All_channel(void * instance, uint32_t o
 extern int fr_handle_report_response(void * instance, void * pipeline, nd_dl698_msg_t* mesg);
 extern void EventOut_698_check(void *instance, struct context_698_t *ctx);
 extern void report_3320list_2015state_clear(void * instance, struct context_698_t *ctx);
-extern void clear_active_report_time_count(void * instance, enum active_report_type_t type);
 extern int active_report_handle(void * instance, struct context_698_t *ctx);
 
 extern int get_report_apdu(void * instance, void * pipeline, nd_dl698_msg_t* mesg);

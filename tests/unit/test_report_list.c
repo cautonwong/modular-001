@@ -1,6 +1,7 @@
 #include "unity.h"
 
 #include "components/protocol/dl698/report_list.h"
+#include "targets/stategrid_meter/app/dl698_report_list_state.h"
 
 #include <string.h>
 

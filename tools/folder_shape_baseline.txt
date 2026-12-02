@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: the 698 record port header joins the object port header, and the target app gains the record port implementation next to the object port
+# --allow-raise: S4 report port: nd_dl698_report_port.h joins the port-header family; report policy/retry/list state live next to the report port under the target dl698_ module prefix
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/ports/meter_* 2
@@ -10,9 +10,9 @@ components/core/ports/resource_* 2
 components/protocol/dl645/fr_* 15
 components/protocol/dl698/dl698_* 2
 components/protocol/dl698/fr_* 32
-components/protocol/dl698/nd_* 2
+components/protocol/dl698/nd_* 3
 components/protocol/dl698/parameter_* 2
-components/protocol/dl698/report_* 8
+components/protocol/dl698/report_* 4
 components/protocol/dl698/security_* 4
 components/protocol/dlms/include/nd_* 6
 components/protocol/dlms/src/nd_* 5
@@ -61,7 +61,7 @@ targets/stategrid_meter/app/app_* 2
 targets/stategrid_meter/app/backlight_* 2
 targets/stategrid_meter/app/display/backlight_* 2
 targets/stategrid_meter/app/dl645_* 2
-targets/stategrid_meter/app/dl698_* 6
+targets/stategrid_meter/app/dl698_* 14
 targets/stategrid_meter/app/driver_* 2
 targets/stategrid_meter/app/events/gs_* 2
 targets/stategrid_meter/app/events/legacy/gs_* 11

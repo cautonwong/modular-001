@@ -153,8 +153,6 @@ add_library(blade_application STATIC
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_data.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_addr.c
     ${BLADE_ROOT}/components/protocol/dl645/fr_645_password.c
-    ${BLADE_ROOT}/components/protocol/dl698/report_policy.c
-    ${BLADE_ROOT}/components/protocol/dl698/report_retry.c
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_matcher.c
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_pack.c
     ${BLADE_ROOT}/components/protocol/dl698/fr_axdr_codec.c
@@ -249,6 +247,16 @@ target_sources(test_program_list PRIVATE
 
 target_sources(test_security_mode PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/security_mode_map.c
+)
+
+target_sources(test_report_policy PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_policy.c
+)
+target_sources(test_report_retry PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_retry.c
+)
+target_sources(test_report_list PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_list_state.c
 )
 
 target_sources(test_security_mode_map PRIVATE

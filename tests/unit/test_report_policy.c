@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "components/protocol/dl698/report_policy.h"
+#include "targets/stategrid_meter/app/dl698_report_policy.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -174,7 +174,7 @@ uint32_t nd_mb_offset_persistent_section_start(void)
     return 0x1000;
 }
 
-void clear_active_report_time_count(void *instance, enum active_report_type_t type)
+void dl698_report_retry_clear(void *instance, uint8_t type)
 {
     (void)instance;
     (void)type;
