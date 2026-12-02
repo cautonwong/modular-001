@@ -1,9 +1,10 @@
-# 698/645 协议引擎重设计（评审稿 v3）
+# 698/645 协议引擎重设计（评审稿 v4）
 
 日期：2026-12-02
 状态：8643ae4b 冻结为检查点，不回滚；本文只做设计，不写代码。
-v2 按 D0 首轮改 4 个阻断项和 4 个必改项；v3 按二轮复核补 3 个契约缺口和
-4 个小项；实现审批前不动。
+v2 按 D0 首轮改 4 个阻断项和 4 个必改项；v3 补 3 个契约缺口和 4 个小项；
+v4 收 4 项（effect 自包含、S2 codec 转发头、645 记录触发边界、丢弃计数
+读取方）；实现审批前不动。
 范围：`components/protocol/dl698` 与 `components/protocol/dl645` 的引擎、
 帧、会话、安全、上报、645 命令。端口头（object/record/report/security/
 esam）保留、sha 不变；`targets/` 实现保留；行为 oracle 不变；行数按重写
@@ -29,6 +30,10 @@ esam）保留、sha 不变；`targets/` 实现保留；行为 oracle 不变；�
 | 小项 6 bridge 时点 | §9.5 | 若用 bridge 必须在 S2 结束删除；本计划不用 |
 | 小项 7 双 tx span | §2.1 | bind 只留 scratch；tx/report 每次调用传入 |
 | 小项 8 effect 容量 | §2.1 | 队列固定 8 条，取不完保留，满则丢最新并计数 |
+| v4-1 effect 自包含 | §2.4 | `nd645_effect_t.bytes` 改内联 `uint8_t[4]`，不带生命周期风险 |
+| v4-2 S2 codec 转发头 | §9.1/§9.6 | S2 新增 `nd698_axdr_codec.h` 转发旧头，S4 换真实头并删除 |
+| v4-3 645 记录触发 | §2.4/§11/§12 | 移入 target 的 write_di/freeze 端口实现；bind 不持 record_storage |
+| v4-4 丢弃计数读取方 | §2.1/§2.4 | 增加 `effects_dropped` getter；单测覆盖队列满语义 |
 
 ## 1. 目标与评审标准
 
@@ -111,10 +116,16 @@ int nd698_engine_report_poll(void *engine, uint32_t now_seconds,
 /* 取待应用 effect；target 逐条写 meter_base。 */
 uint8_t nd698_engine_take_effects(void *engine, nd698_effect_t *effects,
                                   uint8_t capacity);
+
+/* effect 队列丢弃计数，供单测和调试读取。 */
+uint32_t nd698_engine_effects_dropped(void *engine);
 ```
 
-effect 队列固定 8 条：`take_effects` 取走至多 `capacity` 条，剩余保留到下次；
-队列满时丢弃最新一条并置内部 `effect_dropped` 计数，不阻塞协议。
+effect 队列固定 8 条：`take_effects` 取走至多 `capacity` 条，剩余保留到
+下次；队列满时保留已入队的较早条目、丢弃最新一条（不打乱 target 已见的
+顺序），并计数；`nd698_engine_effects_dropped` 提供读取方，避免只写不读。
+8 条远大于单请求的 effect 数，队列满属于实现缺陷，单测要注入超限并断言
+计数。
 
 target 侧替换（`stategrid_meter_entry.c`）：
 
@@ -165,7 +176,7 @@ feed(byte) ── nd645_frame_rx.step ── FRAME_OK ──> nd645_rx_request_t
                      ┌────────────────┬───────────────┴────────────┐
                      ▼                ▼                            ▼
               ND645_DISPATCH_OBJECT  FOLLOW                     ADDRESS
-              nd_dl645_action_t      nd645_report_follow        address reply
+              nd_dl645_action_t      nd645_report             address reply
                      ▼
               object port（8 方法）── nd645_response_build
                      ▼
@@ -187,7 +198,7 @@ typedef struct {
     uint8_t channel;
     uint8_t level;
     uint32_t value;
-    const uint8_t *bytes;        /* HANDLER_STORE 的 4 字节源 */
+    uint8_t bytes[4];            /* HANDLER_STORE 内联，effect 自包含 */
 } nd645_effect_t;
 
 /* 冻结端口把 struct context_645_t 作为链路上下文传给 target；见 §3.7。
@@ -196,7 +207,6 @@ typedef struct {
     nd_mut_span_t scratch;       /* 端口 tx 缓冲与响应暂存 */
     const nd_dl645_object_port_t *object_port;  void *object_ctx;
     const nd_meter_base_port_t *meter;
-    const nd_record_storage_port_t *record_storage;
     const uint8_t *tsa;
     uint8_t channel;
 } nd645_engine_bind_t;
@@ -209,6 +219,7 @@ void nd645_engine_tick(void *engine, uint32_t now_seconds);
 int  nd645_engine_take_response(void *engine, nd_mut_span_t out);
 uint8_t nd645_engine_take_effects(void *engine, nd645_effect_t *effects,
                                   uint8_t capacity);
+uint32_t nd645_engine_effects_dropped(void *engine);
 ```
 
 `nd645_rx_event_t` 是 `NEED_MORE` / `FRAME_OK` / `REJECT`；645 没有 698 的
@@ -673,9 +684,10 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
   （零引用）、`fr_report*.h`、`security_encoder.h`、`report_encoder.h`、
   `report_list.h`、`dl698_time.h`、`parameter_port.h`（枚举/长度并入
   nd698_types.h）。
-- 冻结 codec：`fr_axdr_codec.c/.h` 改名 `nd698_axdr_codec.c/.h`，CBMC
-  harness、check_formal.sh、formal 文档、conversion baseline 同一提交；
-  属性数 324 不变。
+- 冻结 codec：`fr_axdr_codec.c/.h` 改名 `nd698_axdr_codec.c/.h`。S2 期间
+  新代码通过转发头 `nd698_axdr_codec.h`（include 旧头）引用旧实现；S4
+  改名时删除转发头，CBMC harness、check_formal.sh、formal 文档、
+  conversion baseline 同一提交；属性数 324 不变。
 
 ### 9.2 删除（645）
 
@@ -742,7 +754,9 @@ S2 删旧帧后旧 gatekeeper 无法链接；任何 bridge 都要复刻整套旧
 S2 同一阶段内按依赖顺序写、最后一次性删旧文件并切换：
 
 1. `nd698_types.h`（含 `nd_span.h` 引用、DAR/TYPE/OAD/SA、`nd698_connect_t`
-   连接 DTO）。
+   连接 DTO），以及 S2 转发头 `nd698_axdr_codec.h`（include 旧
+   `fr_axdr_codec.h`；新代码只 include 新头，S4 改名时换成真实头并删除
+   转发）。
 2. `nd698_axdr.c`（结构解码 + 选择器）。
 3. `nd698_frame.c`、`nd698_segment.c`。
 4. `nd698_request.c`（头解析 + service switch）。
@@ -816,7 +830,7 @@ diff 检查点，不回滚。
 | `645_rx_offset_quirk` | 部分动作 rx 从 APDU+10 起，0xFA 从 +11 起，其余传帧基址 | 645 route |
 | `645_tx_len_u8` | 端口 tx_len 是 uint8_t 指针，长度按 8-bit 截断后读回 | 645 command |
 | `645_write_preread` | 0x14 先拷密码/handler 再判地址 | 645 request |
-| `645_record_trigger` | 写成功触发 645 记录 | 645 command |
+| `645_record_trigger` | 写成功后的 645 记录触发在 target 的 write_di/freeze 端口实现内调用 record_storage（协议不碰存储，失败路径沿用旧顺序） | 645 command（target 侧） |
 | `645_ir_and_password` | IR 权限、密码计数、mbase 有效 | 645 session |
 | `log_wire_oracle` | stdout 日志文本/顺序/次数属于语料 | 全模块，保留原字符串 |
 
@@ -840,3 +854,7 @@ diff 检查点，不回滚。
    （唯一命名例外），字段集按 target 实际读取收窄。
 9. 行数按实测地板，不再以 3,000 为目标，也不为行数删功能。
 10. 垂直替换阶段必须整模块删除旧文件，避免两套实现同时链接。
+11. 645 记录触发移入 target 的 write_di/freeze 端口实现：引擎 bind 不持
+    record_storage，协议不做静默丢弃；失败路径保持旧顺序。
+12. effect 自包含（645 handler 字节内联）；丢弃计数有 getter，单测覆盖
+    队列满的语义。
