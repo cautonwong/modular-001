@@ -1,12 +1,14 @@
-#ifndef ND_ESAM_PORT_H
-#define ND_ESAM_PORT_H
+#ifndef ND_DL698_ESAM_PORT_H
+#define ND_DL698_ESAM_PORT_H
 
 #include <stdint.h>
 
-/* ESAM chip work behind the 698 security layer. The protocol decodes the
+/* 698 ESAM chip work behind the security layer. The protocol decodes the
  * A-XDR mechanism fields and owns the final APDU assembly and DAR mapping;
  * the product runs the chip calls and writes response/MAC bytes into the
- * caller-owned buffers. */
+ * caller-owned buffers. The implementation switches explicitly on `choice`;
+ * the *_encoded_len fields describe the wire and never select the
+ * structure. */
 
 enum nd_dl698_esam_choice {
     ND_DL698_ESAM_SID_MAC = 0,
@@ -43,7 +45,10 @@ typedef struct nd_dl698_esam_verify_rsp {
     uint16_t out_len;
     uint16_t mac_len;
     uint16_t rn_len;             /* stored RN length */
-    uint16_t apdu_len_add;       /* A-XDR bytes consumed by the mechanism */
+    /* Total request bytes the mechanism consumed: SID (4) plus the A-XDR
+     * header and payload of each decoded field (AttachData/RN/MAC). The
+     * protocol adds it once to apdu_len_valid after verify succeeds. */
+    uint16_t apdu_len_add;
 } nd_dl698_esam_verify_rsp_t;
 
 typedef struct nd_dl698_esam_encode_req {
@@ -66,11 +71,11 @@ typedef struct nd_dl698_esam_encode_rsp {
     uint16_t mac_len;            /* 0 or 4; protocol appends the tail */
 } nd_dl698_esam_encode_rsp_t;
 
-typedef struct nd_esam_port {
+typedef struct nd_dl698_esam_port {
     int (*verify)(void *ctx, const nd_dl698_esam_verify_req_t *req,
                   nd_dl698_esam_verify_rsp_t *rsp);
     int (*encode)(void *ctx, const nd_dl698_esam_encode_req_t *req,
                   nd_dl698_esam_encode_rsp_t *rsp);
-} nd_esam_port_t;
+} nd_dl698_esam_port_t;
 
 #endif
