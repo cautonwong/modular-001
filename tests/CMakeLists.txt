@@ -362,6 +362,9 @@ target_sources(test_fr_698_set_len PRIVATE
 target_sources(test_nd698_frame PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_frame.c
 )
+target_sources(test_nd698_segment PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_segment.c
+)
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c
 )
