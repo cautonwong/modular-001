@@ -127,11 +127,11 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
 
     switch (type)
     {
-    case TYPE_null:
+    case ND698_TYPE_NULL:
         return 1;
 
-    case TYPE_array:
-    case TYPE_structure:
+    case ND698_TYPE_ARRAY:
+    case ND698_TYPE_STRUCTURE:
         if (remaining < 2)
         {
             return 0;
@@ -154,35 +154,35 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return total_len;
 
-    case TYPE_bool:
-    case TYPE_enum:
-    case TYPE_integer:
-    case TYPE_unsigned:
+    case ND698_TYPE_BOOL:
+    case ND698_TYPE_ENUM:
+    case ND698_TYPE_INTEGER:
+    case ND698_TYPE_UNSIGNED:
         return remaining >= 2 ? 2 : 0;
 
-    case TYPE_long:
-    case TYPE_long_unsigned:
-    case TYPE_Scaler_Unit:
-    case TYPE_OI:
+    case ND698_TYPE_LONG:
+    case ND698_TYPE_LONG_UNSIGNED:
+    case ND698_TYPE_SCALER_UNIT:
+    case ND698_TYPE_OI:
         return remaining >= 3 ? 3 : 0;
 
-    case TYPE_double_long:
-    case TYPE_double_long_unsigned:
-    case TYPE_OAD:
-    case TYPE_OMD:
+    case ND698_TYPE_DOUBLE_LONG:
+    case ND698_TYPE_DOUBLE_LONG_UNSIGNED:
+    case ND698_TYPE_OAD:
+    case ND698_TYPE_OMD:
         return remaining >= 5 ? 5 : 0;
 
-    case TYPE_long64:
-    case TYPE_long64_unsigned:
+    case ND698_TYPE_LONG64:
+    case ND698_TYPE_LONG64_UNSIGNED:
         return remaining >= 9 ? 9 : 0;
 
-    case TYPE_bit_string:
-    case TYPE_octet_string:
-    case TYPE_visible_string:
-    case TYPE_UTF8_string:
-    case TYPE_TSA:
-    case TYPE_MAC:
-    case TYPE_RN:
+    case ND698_TYPE_BIT_STRING:
+    case ND698_TYPE_OCTET_STRING:
+    case ND698_TYPE_VISIBLE_STRING:
+    case ND698_TYPE_UTF8_STRING:
+    case ND698_TYPE_TSA:
+    case ND698_TYPE_MAC:
+    case ND698_TYPE_RN:
         form_len = axdr_len_form_decode(data + 1,
                                         (uint16_t)(remaining - 1), &data_len);
         if (form_len == 0)
@@ -190,7 +190,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
             return 0;
         }
         total_len = (uint16_t)(1 + form_len);
-        if (TYPE_bit_string == type)
+        if (ND698_TYPE_BIT_STRING == type)
         {
             data_len = (uint16_t)((data_len + 7) / 8);
         }
@@ -200,21 +200,21 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return (uint16_t)(total_len + data_len);
 
-    case TYPE_date_time:
+    case ND698_TYPE_DATE_TIME:
         return remaining >= 11 ? 11 : 0;
 
-    case TYPE_date:
-    case TYPE_COMDCB:
+    case ND698_TYPE_DATE:
+    case ND698_TYPE_COMDCB:
         return remaining >= 6 ? 6 : 0;
 
-    case TYPE_time:
-    case TYPE_TI:
+    case ND698_TYPE_TIME:
+    case ND698_TYPE_TI:
         return remaining >= 4 ? 4 : 0;
 
-    case TYPE_date_time_s:
+    case ND698_TYPE_DATE_TIME_S:
         return remaining >= 8 ? 8 : 0;
 
-    case TYPE_Region:
+    case ND698_TYPE_REGION:
         if (remaining < 2)
         {
             return 0;
@@ -237,7 +237,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return (uint16_t)(total_len + data_len);
 
-    case TYPE_RSD:
+    case ND698_TYPE_RSD:
     {
         const uint8_t *rsd = data + 1;
 
@@ -295,7 +295,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         return total_len;
     }
 
-    case TYPE_CSD:
+    case ND698_TYPE_CSD:
         if (remaining < 6)
         {
             return 0;
@@ -315,7 +315,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return total_len;
 
-    case TYPE_SID:
+    case ND698_TYPE_SID:
         if (remaining < 6)
         {
             return 0;
@@ -333,7 +333,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return (uint16_t)(total_len + data_len);
 
-    case TYPE_SID_MAC:
+    case ND698_TYPE_SID_MAC:
         if (remaining < 6)
         {
             return 0;
@@ -363,7 +363,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return (uint16_t)(total_len + form_len + data_len);
 
-    case TYPE_ROAD:
+    case ND698_TYPE_ROAD:
         if (remaining < 5)
         {
             return 0;
@@ -375,7 +375,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         }
         return (uint16_t)(4 + num * 4);
 
-    case TYPE_RCSD:
+    case ND698_TYPE_RCSD:
     {
         uint16_t len = 1;
         uint8_t count;

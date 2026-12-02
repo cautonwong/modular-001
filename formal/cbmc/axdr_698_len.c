@@ -18,10 +18,10 @@
 int main(void)
 {
     uint8_t string_input[INPUT_SIZE] =
-        {TYPE_octet_string, 0x82, 0x00, 0x03, 0xaa, 0xbb, 0xcc, 0xdd};
+        {ND698_TYPE_OCTET_STRING, 0x82, 0x00, 0x03, 0xaa, 0xbb, 0xcc, 0xdd};
     uint8_t bit_string_input[INPUT_SIZE] =
-        {TYPE_bit_string, 0x81, 0x09, 0xaa, 0x80};
-    uint8_t scalar_input[INPUT_SIZE] = {TYPE_long, 0x01, 0x02};
+        {ND698_TYPE_BIT_STRING, 0x81, 0x09, 0xaa, 0x80};
+    uint8_t scalar_input[INPUT_SIZE] = {ND698_TYPE_LONG, 0x01, 0x02};
     uint8_t remaining;
     uint16_t length;
 

@@ -267,13 +267,3 @@ int nd698_frame_tx_finish(nd698_tx_frame_t *tx)
     return tx_put(tx, 0x16);
 }
 
-uint8_t nd698_axdr_put_oid(uint8_t *buf, uint16_t oi)
-{
-    uint8_t *p = buf;
-
-    *p++ = ND698_TYPE_OCTET_STRING;
-    *p++ = 2;
-    *p++ = (uint8_t)(oi >> 8);
-    *p++ = (uint8_t)oi;
-    return (uint8_t)(p - buf);
-}
