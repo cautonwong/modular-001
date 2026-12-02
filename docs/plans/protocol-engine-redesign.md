@@ -805,17 +805,20 @@ S2 删除旧文件前，`targets/` 对这些旧符号的引用必须为 0（零�
 | 旧符号 | 新归属 | 调用点 | 规则/测试 |
 |---|---|---|---|
 | `fr_rx_698_entry` / `fr_gatekeeper_698_server` / `fr_tx_698_entry` | `nd698_engine_feed` / `take_response` / `report_poll` | `stategrid_meter_entry.c` | §2.1 |
-| `fr_handle_disconnect2` | `nd698_engine_disconnect` | `mapper_698.c` | `disconnect_channel_scope` 单测 |
-| `fr_handle_disconnect_all_channel` | target 遍历 link 调 `nd698_engine_disconnect` | `mapper_698.c` | 同上 |
-| `active_report_handle` | `nd698_engine_report_poll` | `mapper_698.c` | §2.1 |
-| `report_2015state_judge` / `report_2015state_update` | target 2015 状态适配器（report port） | `mapper_698.c`、`fr_645_report.c`、`gs_record` | §3.6 |
-| `report_3320list_add` / `confirmed` / `confirmed_All_channel` / `2015state_clear` | target 列表状态；3320 线编码/解析留在 `nd698_report` | 同上 | §3.6，target 遍历 link 实现 All_channel |
-| `EventOut_698_check` | target 事件上报适配器（report port） | 7 个文件 | §3.6 |
-| `fr_698_current_connect_status_get` | target 读 `nd_mb_get_connect_status` | 5 个文件 | 无协议符号 |
+| `fr_handle_disconnect2` | `nd698_engine_disconnect` | `mapper_698.c`、`map_698_action/action_f_Other.c` | `disconnect_channel_scope` 单测 |
+| `fr_handle_disconnect_all_channel` | target 遍历 link 调 `nd698_engine_disconnect` | `mapper_698.c`、`action_f_Other.c` | 同上 |
+| `active_report_handle` | `nd698_engine_report_poll` | `app_meter_base_entry.c` | §2.1 |
+| `report_2015state_judge` | target 2015 状态适配器（report port） | `events/gs_record.h`、`event_data_adapter.c`、`metering_energy_adapter.h` | §3.6 |
+| `report_2015state_update` | 同上 | `relay_control_adapter.c` | §3.6 |
+| `report_3320list_add` / `2015state_clear` | target 列表状态；3320 线编码/解析留在 `nd698_report` | `event_data_adapter.c` | §3.6 |
+| `report_3320list_confirmed` | 同上 | `adapters/fr_645_report.c` | §3.6 |
+| `report_3320list_confirmed_All_channel` | target 遍历 link 实现 | `action_3_Event.c`、`set_3_Event.c` | §3.6 |
+| `EventOut_698_check` | target 事件上报适配器（report port） | `fr_645_report.c`、`gs_record.h`、`mapper_698.c`、`action_2_Variable.c`、`set_2_Variable.c`、`set_3_Event.c`、`set_4_Parameter.c` | §3.6 |
+| `fr_698_current_connect_status_get` | target 读 `nd_mb_get_connect_status` | `runstatus.c`、`mapper_698.c`、`action_8_Control.c`、`get_f_Other.c`、`security/fr_698_esam.c` | 无协议符号 |
 | `fr_698_current_esam_timeout_get` | target 读 `nd_mb_get_esam_connect_timeout` | `get_f_Other.c` | 无协议符号 |
-| `fr_698_get_logic_name` | target OAD helper | 8 个文件 | 无协议符号 |
-| `get_default_connect_para` | `nd698_session_default_config` 或 target 存储值 | `mapper_698.c` | §3.4 |
-| `get_interval_basic_value` | `nd698_axdr`（线层，改名 `nd698_*`） | `touFee.c` | 单测 |
+| `fr_698_get_logic_name` | target OAD helper | `get_0_Energy.c`、`get_1_Demand.c`、`get_2_Variable.c`、`get_3_Event.c`、`get_4_Parameter.c`、`get_5_Frozen.c`、`get_8_Control.c`、`get_f_Other.c` | 无协议符号 |
+| `get_default_connect_para` | `nd698_session_default_config` 或 target 存储值 | `map_698_get/get_4_Parameter.c` | §3.4 |
+| `get_interval_basic_value` | **target/domain helper**（645 mapper 的 interval 计算，不跨到 698 协议）；698 内部如仍需用，留在 `nd698_axdr` 改名 | `mapper_645/ctl_11_read05.c` | 单测 |
 
 映射表落地时同步 `check:product-callers` 与 `ci_matrix.py` 的 target 构建，
 确认删除旧文件后 target 无未定义引用。
