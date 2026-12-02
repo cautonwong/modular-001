@@ -190,6 +190,18 @@ typedef struct {
     uint8_t connect_mode;
 } nd698_connect_t;
 
+/* CONNECT mechanism result bytes (wire values). */
+enum {
+    DL698_SEC_SUCCESS = 0,
+    DL698_SEC_PASSWORD_ERR = 1,
+    DL698_SEC_SYMMETRIC_DECODE_ERR = 2,
+    DL698_SEC_ASYMMETRIC_DECODE_ERR = 3,
+    DL698_SEC_SIGNATURE_ERR = 4,
+    DL698_SEC_VERSION_NOT_MATCH = 5,
+    DL698_SEC_ESM_ERR = 6,
+    DL698_SEC_OTHERS_ERR = 255
+};
+
 /* Report masks and 2015 status bits (target policy contract). */
 #define RPT_2015_ESAM_ERR           (1u << 30)
 #define RPT_2015_RTC_BATTERY_LOW    (1u << 28)
