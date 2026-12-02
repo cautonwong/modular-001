@@ -93,6 +93,7 @@ typedef struct {
     const nd_dl698_report_port_t *report_port;  void *report_ctx;
     const nd_dl698_security_port_t *security_port; void *security_ctx;
     const nd_dl698_esam_port_t *esam_port;      void *esam_ctx;
+    const nd_dl698_connect_security_port_t *connect_port; void *connect_ctx;
     const nd_meter_base_port_t *meter;          /* 只读状态 */
     const uint8_t *tsa;            /* 6 字节表地址 */
     uint8_t channel;               /* 链路通道 */
@@ -377,6 +378,12 @@ typedef struct {
 
 deadline 归属：**session 存绝对 deadline，target 只传 now**（§7）。会话
 状态变化不直接写 meter_base，改为返回 `nd698_effect_t`，target 应用。
+effect 语义：CONNECT_SET = status true + 当前通道 + 超时计数清零；
+CONNECT_CLEAR = status false + connect/esam 超时清零；CONNECT_DEADLINE /
+ESAM_DEADLINE = 设定绝对秒；SESSION_TIMEOUT = 清状态；PROGRAM_LIST_CLEAR
+= 清编程列表；TERM_AUTH_CLEAR = 终端认证超时清零；CLIENT_ADDR_SET = 写
+客户机地址。没有 raw setter 式 effect；session 里不再出现
+`ND_RECORD_STORAGE_DISCARD`。
 
 ### 3.5 安全
 
@@ -507,6 +514,10 @@ struct context_645_t {
 | security req.* | wire choice 解码 + 帧头 + 载荷首字节 |
 | esam verify.sid/attach/rn/mac | 安全层按 choice 解码的值与长度 |
 | esam verify.out/mac_out/rn_store | engine 各 span |
+| connect password.password | 机制 visible-string 解码值；client/channel 来自会话 |
+| connect symmetry.body | CONNECT 38 字节体中 version 之后的 span |
+| connect symmetry.rn_out | engine scratch（RN/MAC 写回） |
+| connect info.info | 预填 CONNECT 体的 scratch；timeout 出参 |
 | 645 req.action | `nd645_route_t.action`（来自 ctrl switch） |
 | 645 req.rx/rx_len | 本帧 APDU span；偏移按动作（规则 `645_rx_offset_quirk`） |
 | 645 req.tx | engine scratch 的响应缓冲 |
@@ -728,8 +739,10 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
 
 端口头保留：`nd_dl698_object_port.h`、`nd_dl698_record_port.h`、
 `nd_dl698_report_port.h`、`nd_dl698_security_port.h`、
-`nd_dl698_esam_port.h`；target 实现不动（含 `security_mode_map.c`、
-`dl698_security_port.c`、各 adapter）。
+`nd_dl698_esam_port.h`；S2 新增
+`nd_dl698_connect_security_port.h`（CONNECT 的密码/对称/ESAM 会话信息，
+3 方法、status 枚举、无 ctx），从 S2 起冻结。target 实现不动（含
+`security_mode_map.c`、`dl698_security_port.c`、各 adapter）。
 
 ### 9.5 阶段接缝
 
@@ -801,6 +814,10 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `connect_timeout_clamp` | ESAM 会话超时与配置取小，回写响应槽 | session CONNECT |
 | `connect_null_others_err` | NullSecurity 回 OTHERS_ERR | session 机制 switch |
 | `connect_signature_unsupported` | 签名回 SIGNATURE_ERR | session 机制 switch |
+| `connect_password_port` | 解码密码 span 交 target 比对参数块；BAD_PASSWORD → 旧 PASSWORD_ERR 响应路径 | session 机制 switch + connect port |
+| `connect_symmetry_port` | consult 把 RN/MAC 写调用者缓冲；会话固定 rn_len 64/48、MAC 4 字节；NO_KEY → 旧 SYMMETRIC_DECODE_ERR 路径 | session 机制 switch + connect port |
+| `connect_esam_info_port` | info 缓冲预填 CONNECT 体，target 读 ESAM 后返回 60×值；失败沿用旧“忽略返回、用缓冲首 4 字节”的路径 | session connect + connect port |
+| `connect_status_dar` | status 枚举统一映射：OK→成功、BAD_PASSWORD→PASSWORD_ERR、NO_KEY→SYMMETRIC_DECODE_ERR、ESAM_INFO_ERROR→timeout 0 回退 | session 机制 switch |
 | `action_then_get_deny_quirk` | 安全失败写外层 p[offset]=0 | object ACTION-then-GET |
 | `then_get_no_context` | 合成 GET 置 no_context=1 | object 请求构造 |
 | `object_selector_zero` | object 请求 selector 恒 0 | object 请求构造 |
@@ -862,3 +879,10 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
     旧行为，unused-result 基线仍为 2 处（同一组调用移动，不新增）。
 12. effect 自包含（645 handler 字节内联）；丢弃计数有 getter，单测覆盖
     队列满的语义。
+13. CONNECT 机制端口：`nd_dl698_connect_security_port.h` 从 S2 起冻结；
+    session 不直接调 target、meter_base setter 或 record_storage，所有
+    状态写入走 effect。
+14. 日志：`components/core/types/utils.h` 的 `log_info`/`log_hex` 是空宏，
+    host 语料不能钉日志文本；`log_wire_oracle` 只是兼容意图，不算已验证
+    证据。若未来构建启用日志，需要另建语料 oracle。新引擎不携带空日志
+    调用。

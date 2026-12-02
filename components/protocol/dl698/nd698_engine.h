@@ -1,0 +1,84 @@
+#ifndef ND_DL698_ENGINE_H
+#define ND_DL698_ENGINE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "components/core/ports/meter_base.h"
+#include "components/core/types/nd_span.h"
+#include "components/protocol/dl698/nd698_types.h"
+#include "components/protocol/dl698/nd_dl698_connect_security_port.h"
+#include "components/protocol/dl698/nd_dl698_esam_port.h"
+#include "components/protocol/dl698/nd_dl698_object_port.h"
+#include "components/protocol/dl698/nd_dl698_record_port.h"
+#include "components/protocol/dl698/nd_dl698_report_port.h"
+#include "components/protocol/dl698/nd_dl698_security_port.h"
+
+/* The 698 engine is an opaque aggregate: the target allocates the storage,
+ * binds ports and buffers once, then feeds bytes and pulls responses. */
+
+typedef enum {
+    ND698_EFFECT_CONNECT_SET = 0,
+    ND698_EFFECT_CONNECT_CLEAR,
+    ND698_EFFECT_CONNECT_DEADLINE,
+    ND698_EFFECT_ESAM_DEADLINE,
+    ND698_EFFECT_SESSION_TIMEOUT,
+    ND698_EFFECT_PROGRAM_LIST_CLEAR,
+    ND698_EFFECT_TERM_AUTH_CLEAR,
+    ND698_EFFECT_CLIENT_ADDR_SET
+} nd698_effect_kind_t;
+
+typedef struct {
+    nd698_effect_kind_t kind;
+    uint8_t client;
+    uint8_t channel;
+    uint32_t value;
+} nd698_effect_t;
+
+typedef struct {
+    nd_mut_span_t scratch;      /* caller-owned protocol scratch */
+    const nd_dl698_object_port_t *object_port;
+    void *object_ctx;
+    const nd_dl698_record_port_t *record_port;
+    void *record_ctx;
+    const nd_dl698_report_port_t *report_port;
+    void *report_ctx;
+    const nd_dl698_security_port_t *security_port;
+    void *security_ctx;
+    const nd_dl698_esam_port_t *esam_port;
+    void *esam_ctx;
+    const nd_dl698_connect_security_port_t *connect_port;
+    void *connect_ctx;
+    const nd_meter_base_port_t *meter;
+    const uint8_t *tsa;         /* 6-byte meter address */
+    uint8_t channel;
+} nd698_engine_bind_t;
+
+typedef enum {
+    ND698_RX_NEED_MORE = 0,
+    ND698_RX_FRAME_READY
+} nd698_engine_rx_t;
+
+size_t nd698_engine_size(void);
+void nd698_engine_init(void *storage, size_t size,
+                       const nd698_engine_bind_t *bind);
+
+/* Feed one byte. FRAME_READY means take_response can produce the answer. */
+nd698_engine_rx_t nd698_engine_feed(void *engine, uint8_t byte);
+
+/* Advance time-based work (session deadlines). */
+void nd698_engine_tick(void *engine, uint32_t now_seconds);
+
+/* Build the pending response: length, 0 silent, <0 error. */
+int nd698_engine_take_response(void *engine, nd_mut_span_t out);
+
+/* Build one due report: length, 0 none, <0 error. */
+int nd698_engine_report_poll(void *engine, uint32_t now_seconds,
+                             nd_mut_span_t out);
+
+/* Pull pending effects; the target applies them to meter_base. */
+uint8_t nd698_engine_take_effects(void *engine, nd698_effect_t *effects,
+                                  uint8_t capacity);
+uint32_t nd698_engine_effects_dropped(void *engine);
+
+#endif
