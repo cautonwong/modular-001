@@ -134,6 +134,27 @@ static int echo_rcsd(nd_mut_span_t *out, const uint8_t *body,
     return 1;
 }
 
+/* Expanded default captures: count byte, then CSD 0 and the OAD big-endian
+ * for every capture. */
+static int echo_expanded(nd_mut_span_t *out, const uint32_t *captures,
+                         uint8_t count)
+{
+    uint8_t i;
+
+    if (free_out(out) < (uint16_t)(1u + 5u * count)) {
+        return 0;
+    }
+    if (!put_u8(out, count)) {
+        return 0;
+    }
+    for (i = 0; i < count; i++) {
+        if (!put_u8(out, 0) || !put_u32(out, captures[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* Failed selection: skip the rest of the field, then flag 0 and the DAR. */
 static int append_record_fail(nd_mut_span_t *out, const uint8_t *body,
                               uint16_t body_len, nd698_axdr_cursor_t *cur,
@@ -163,6 +184,7 @@ static int record_item(const nd698_engine_bind_t *bind,
     uint16_t capacity;
     uint16_t flag;
     uint8_t count;
+    uint8_t expanded = 0;
     int rsd_ret;
     int rcsd_ret;
     int r;
@@ -211,9 +233,29 @@ static int record_item(const nd698_engine_bind_t *bind,
     count = (uint8_t)rcsd[0];
     *cursor = cur.offset;
 
+    if ((count == 0u) && (oad != 0x50020200u)) {
+        int captures = 0;
+
+        if ((bind->record_port != NULL)
+            && (bind->record_port->captures != NULL)) {
+            captures = bind->record_port->captures(
+                bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX);
+        }
+        if (captures < 0) {
+            captures = 0;
+        }
+        rcsd[0] = (uint32_t)captures;
+        count = (uint8_t)captures;
+        expanded = 1;
+    }
+
     if ((count > ND698_REQ_RCSD_MAX)
         || ((count == 0) && (oad == 0x50020200u))) {
         if (!put_u8(out, 0)) {
+            return -2;
+        }
+    } else if (expanded) {
+        if (!echo_expanded(out, &rcsd[1], count)) {
             return -2;
         }
     } else if (!echo_rcsd(out, body, rcsd_start, count)) {

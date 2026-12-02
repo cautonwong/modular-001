@@ -42,6 +42,12 @@ typedef struct nd_dl698_record_rsp {
 typedef struct nd_dl698_record_port {
     int (*read)(void *ctx, const nd_dl698_record_req_t *req,
                 nd_dl698_record_rsp_t *rsp);
+    /* Default capture list for an RCSD count of zero: writes up to capacity
+     * OADs and returns the count, or <0 on failure. The protocol calls this
+     * while decoding the request so the echo and every failure path see the
+     * same expanded list. */
+    int (*captures)(void *ctx, uint32_t oad, uint32_t *list,
+                    uint16_t capacity);
 } nd_dl698_record_port_t;
 
 #endif /* ND_PROTOCOL_DL698_RECORD_PORT_H */

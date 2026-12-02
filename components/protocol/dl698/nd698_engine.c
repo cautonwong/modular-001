@@ -20,6 +20,7 @@ typedef struct {
     nd698_segment_rx_t segment;
     nd698_session_t session;
     nd698_request_t request;
+    nd698_esam_fields_t esam_fields;
     uint16_t payload_len;
     uint8_t apdu[ND698_MAX_APDU_RX];
     uint16_t apdu_len;
@@ -38,8 +39,8 @@ typedef struct {
     uint32_t now;
 } nd698_engine_t;
 
-_Static_assert(sizeof(nd698_engine_t) <= 3u * ND698_MAX_APDU_RX + 4096u,
-               "engine storage stays bounded by two APDU buffers");
+_Static_assert(sizeof(nd698_engine_t) <= ND698_ENGINE_STORAGE_MAX,
+               "engine storage stays within the declared bound");
 
 size_t nd698_engine_size(void)
 {
@@ -149,9 +150,10 @@ static void tx_build_next(nd698_engine_t *engine)
 static void queue_response(nd698_engine_t *engine, uint8_t ctrl)
 {
     (void)ctrl;
-    /* The wire control follows the request frame; the service lives in the
-     * APDU. This also keeps the scrambler bit off error responses. */
-    engine->response_ctrl = (uint8_t)(engine->rx.ctrl | 0x80u);
+    /* Responses carry DIR|PRM|FC=3; the service lives in the APDU. A
+     * segmented *request* does not make the response segmented. */
+    engine->response_ctrl =
+        (uint8_t)((engine->rx.ctrl & (uint8_t)~0x20u) | 0x80u);
     if (engine->response_len <= tx_max_len(engine)) {
         engine->pending = 1;
         return;
@@ -369,19 +371,73 @@ static void handle_release(nd698_engine_t *engine)
     queue_response(engine, (uint8_t)(ND698_SVC_RELEASE_REQUEST | 0x80u));
 }
 
-static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
+static int security_unwrap(nd698_engine_t *engine, nd_span_t apdu,
+                           uint16_t *inner_offset)
 {
-    nd698_request_t *request = &engine->request;
     nd698_security_wire_t wire;
-    nd698_esam_fields_t fields;
     nd698_result_t checked;
     nd698_result_t verified;
-    uint8_t security_wrapped = 0;
-    uint16_t offset = 1;
     uint16_t data_offset = 0;
     uint16_t response_len = 0;
     uint8_t sa_type;
     uint8_t channel_is_ir;
+    nd698_request_t *request = &engine->request;
+
+    if (nd698_security_parse(apdu, 1, &wire) != 0) {
+        build_service_error(engine, DAR_HARDWARE_INVALID);
+        return 0;
+    }
+    request->security_choice = wire.raw_choice;
+    request->verification_choice = wire.raw_verification;
+    request->security_data = wire.data;
+    data_offset = (uint16_t)(wire.data.ptr - apdu.ptr);
+    sa_type = (uint8_t)((request->header.sa >> 6) & 3u);
+    channel_is_ir = (uint8_t)(request->channel == ND698_CHL_IR);
+    checked = nd698_security_request_check(
+        engine->bind.security_port, engine->bind.security_ctx, &wire,
+        request->service, sa_type, request->client_index, channel_is_ir);
+    if (checked.status == ND698_STATUS_SILENT) {
+        return 0;
+    }
+    if (checked.status == ND698_STATUS_ERROR) {
+        build_service_error(engine, (uint8_t)checked.dar);
+        return 0;
+    }
+    if (nd698_esam_parse(
+            apdu, (uint16_t)(1 + wire.encoded_len),
+            wire.raw_choice, wire.raw_verification, request->client_index,
+            (uint8_t)((request->service == ND698_SVC_SECURITY_RESPONSE)
+                      && (wire.data.len > 0u)
+                      && (wire.data.ptr[0] == ND698_SVC_REPORT_RESPONSE)),
+            &engine->esam_fields) != 0) {
+        build_service_error(engine, DAR_HARDWARE_INVALID);
+        return 0;
+    }
+    verified = nd698_esam_verify(
+        engine->bind.esam_port, engine->bind.esam_ctx, &engine->esam_fields,
+        (nd_mut_span_t){ engine->apdu + data_offset,
+                         (uint16_t)(sizeof(engine->apdu) - data_offset),
+                         wire.data.len },
+        engine->bind.scratch.ptr, engine->bind.scratch.cap,
+        engine->session.rn, (uint16_t)sizeof(engine->session.rn),
+        &response_len);
+    if (verified.status == ND698_STATUS_SILENT) {
+        return 0;
+    }
+    if (verified.status == ND698_STATUS_ERROR) {
+        build_service_error(engine, DAR_UNAUTHORIZED);
+        return 0;
+    }
+    request->service = engine->apdu[data_offset];
+    *inner_offset = (uint16_t)(data_offset + 1u);
+    return 1;
+}
+
+static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
+{
+    nd698_request_t *request = &engine->request;
+    uint8_t security_wrapped = 0;
+    uint16_t offset = 1;
 
     memset(request, 0, sizeof(*request));
     request->header.ctrl = engine->rx.ctrl;
@@ -396,57 +452,12 @@ static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
     request->security_choice = 0xFF;
     request->verification_choice = 0xFF;
     request->service = engine->apdu[0];
-    sa_type = (uint8_t)((request->header.sa >> 6) & 3u);
-    channel_is_ir = (uint8_t)(request->channel == ND698_CHL_IR);
 
     if ((request->service == ND698_SVC_SECURITY_REQUEST)
         || (request->service == ND698_SVC_SECURITY_RESPONSE)) {
-        if (nd698_security_parse(apdu, offset, &wire) != 0) {
-            build_service_error(engine, DAR_HARDWARE_INVALID);
+        if (!security_unwrap(engine, apdu, &offset)) {
             return;
         }
-        request->security_choice = wire.raw_choice;
-        request->verification_choice = wire.raw_verification;
-        request->security_data = wire.data;
-        data_offset = (uint16_t)(wire.data.ptr - apdu.ptr);
-        checked = nd698_security_request_check(
-            engine->bind.security_port, engine->bind.security_ctx, &wire,
-            request->service, sa_type, request->client_index, channel_is_ir);
-        if (checked.status == ND698_STATUS_SILENT) {
-            return;
-        }
-        if (checked.status == ND698_STATUS_ERROR) {
-            build_service_error(engine, (uint8_t)checked.dar);
-            return;
-        }
-        if (nd698_esam_parse(
-                apdu, (uint16_t)(offset + wire.encoded_len),
-                wire.raw_choice, wire.raw_verification,
-                request->client_index,
-                (uint8_t)((request->service == ND698_SVC_SECURITY_RESPONSE)
-                          && (wire.data.len > 0u)
-                          && (wire.data.ptr[0] == ND698_SVC_REPORT_RESPONSE)),
-                &fields) != 0) {
-            build_service_error(engine, DAR_HARDWARE_INVALID);
-            return;
-        }
-        verified = nd698_esam_verify(
-            engine->bind.esam_port, engine->bind.esam_ctx, &fields,
-            (nd_mut_span_t){ engine->apdu + data_offset,
-                             (uint16_t)(sizeof(engine->apdu) - data_offset),
-                             wire.data.len },
-            engine->bind.scratch.ptr, engine->bind.scratch.cap,
-            engine->session.rn, (uint16_t)sizeof(engine->session.rn),
-            &response_len);
-        if (verified.status == ND698_STATUS_SILENT) {
-            return;
-        }
-        if (verified.status == ND698_STATUS_ERROR) {
-            build_service_error(engine, DAR_UNAUTHORIZED);
-            return;
-        }
-        request->service = engine->apdu[data_offset];
-        offset = (uint16_t)(data_offset + 1u);
         security_wrapped = 1;
     }
 
@@ -458,7 +469,7 @@ static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
         handle_release(engine);
         return;
     }
-    handle_inner(engine, offset, security_wrapped, &fields);
+    handle_inner(engine, offset, security_wrapped, &engine->esam_fields);
 }
 
 nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
@@ -520,6 +531,7 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
             engine->response, engine->payload_len, confirm, &confirm_len);
         reset_frame(engine);
         if (seg == ND698_SEG_CONFIRM) {
+            engine->response_ctrl = (uint8_t)(engine->rx.ctrl | 0x80u);
             engine->response[0] = confirm[0];
             engine->response[1] = confirm[1];
             engine->response_len = confirm_len;

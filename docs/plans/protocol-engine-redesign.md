@@ -436,6 +436,11 @@ follow/storage）。`state` 的 `CONFIRM_2015` 返回 1 表示清掉了 pending�
 job/重试/列表状态归 target（现有 report port）；协议只做 3011/正常帧的
 布局与编码，以及 3320 列表的线解析。
 
+`nd_dl698_record_port_t` 有两个方法：`read`（记录包）与 `captures`
+（RCSD count 0 的默认采集列表）。协议在解码时就调用 `captures`，让回显、
+security deny 和 DAR 失败三条路径看到同一份展开列表；`read` 的
+rcsd_n==0 内部扩展只作兜底。
+
 ### 3.7 645 请求与动作（不与端口撞名）
 
 端口 `nd_dl645_object_port.h` 已有 `nd_dl645_action_t` 和
@@ -761,7 +766,7 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
 | `nd645_report.c/.h` | 0x12 后续帧、0x11 分段与 follow 状态 |
 | `nd645_engine.c/.h` | 引擎 API 与组合 |
 
-端口头保留：`nd_dl698_object_port.h`、`nd_dl698_record_port.h`、
+端口头保留（record 含 read/captures 两方法）：`nd_dl698_object_port.h`、`nd_dl698_record_port.h`、
 `nd_dl698_report_port.h`、`nd_dl698_security_port.h`、
 `nd_dl698_esam_port.h`；S2 新增
 `nd_dl698_connect_security_port.h`（CONNECT 的密码/对称/ESAM 会话信息，
@@ -836,8 +841,11 @@ S2 删除旧文件前，`targets/` 对这些旧符号的引用必须为 0（零�
 
 S2 开始前：按 §9.6 给出文件级落地顺序（已列）。
 S2 结束后：报 `git diff 8643ae4b..S2` 的统计和完整 oracle 数字。
-S3/S4 的每阶段证据：226 run/2,413 工件 0 非 trace 差异、114 验收
-clean、stack ≤3,928、CBMC 324、对象端口 sha 不变、checker 全绿；新模块
+S2 的实测语料：222 run/2,373 工件、0 非 trace 差异、114 验收 clean、
+stack 峰值 3,800、CBMC 324；BOOT-002 的 fail-closed 循环随 boot malloc
+49→45 少 4 次（226→222 run），差额记入 S2 报告。S3/S4 的每阶段证据：
+同一口径、114 验收 clean、stack ≤3,928、CBMC 324、对象端口 sha 不变、
+checker 全绿；新模块
 补单测（期望值来自本文与验收矩阵）。S2 的 oracle 已包含 codec 改名后的
 CBMC 324（formal 文档/check_formal.sh/conversion baseline 同一提交）；
 S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回滚。
@@ -890,7 +898,7 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `report_event_esam_tail` | 3011 与正常帧都带 `02 0c 随机12 04 MAC` 尾；异常芯片用 `ff ff ff ff` 且不取 ESAM 签名；随机数始终在尾里 | report encode |
 | `report_list_lsb` | 3320 列表 OAD 小端 | report list |
 | `report_follow_flag` | 跟随上报标志与时间标记尾 | report |
-| `record_default_capture_list` | RCSD count 0 且 OAD≠0x50020200：解码器返回 count 0，target record port 在自己的 read 里扩展默认采集列表 | record port 单测 |
+| `record_default_capture_list` | RCSD count 0 且 OAD≠0x50020200：协议解码时经 `record_port->captures(oad)` 查询默认采集列表，回显展开后的 count+CSD0+OAD BE；成功、security deny、DAR 失败路径共用同一列表；target read 的 rcsd_n==0 扩展只作兜底 | record port 单测 |
 | `record_special_oad_reject` | 0x50020200 且 count 0 返回 DAR_RW_REJECT | record 单测 |
 | `programming_record_side_effect` | SET/ACTION 成功后编程记录登记在 target object port 的 SET/ACTION 实现内完成，协议不调用 record_storage | target 验收 |
 | `report_3320_confirm_side_effect` | 3320 列表确认与索引保存在 target record read（或 report list action，按旧调用点）内完成 | target 验收 |
@@ -947,9 +955,11 @@ S2 oracle 须 0 非 trace 差异；多 item SET/ACTION 与 then-GET 有单测覆
     host 语料不能钉日志文本；`log_wire_oracle` 只是兼容意图，不算已验证
     证据。若未来构建启用日志，需要另建语料 oracle。新引擎不携带空日志
     调用。
-15. 端口 sha（变更后口径）：`nd_dl698_esam_port.h` = df40a9e8（新增
-    report_sign）；`nd_dl698_report_port.h` = bd253e71（state 新增
-    CONFIRM_2015）；`nd_dl698_object_port.h` = dbf63730（冻结基线，未改）。
+15. 端口 sha（变更后口径）：`nd_dl698_esam_port.h` = 237b4b08（新增
+    report_sign 与 verify 的 data/data_len）；`nd_dl698_report_port.h` =
+    bd253e71（state 新增 CONFIRM_2015）；`nd_dl698_record_port.h` =
+    663ed003（新增 captures）；`nd_dl698_object_port.h` = dbf63730
+    （冻结基线，未改）。
     S2 报告记录三个值与 `sha256sum` 检查命令。
 16. S2 删除旧文件前执行零残留检查：`targets/` 对 §9.7 旧符号的引用必须
     为 0，且 target 全量链接通过，避免转发头掩盖未迁移调用。

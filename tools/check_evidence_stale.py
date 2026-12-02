@@ -35,14 +35,14 @@ RECORD = ROOT / "tools" / "evidence_revisions.txt"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 IDS = {
     "adapters-rewrite": {
-        "revision": 12,
+        "revision": 13,
         "patterns": ("components/protocol/dl698",
                      "components/protocol/dl645",
                      "targets/stategrid_meter/app/*_adapter.c",
                      "tests/unit/*adapter*"),
     },
     "acceptance-matrix": {
-        "revision": 2,
+        "revision": 3,
         "patterns": ("docs/firmware-acceptance-matrix.md",
                      "tests/acceptance",
                      "targets/*/tests/**"),
@@ -209,7 +209,7 @@ def self_check() -> bool:
             print(f"evidence stale self-check failed: input change not "
                   f"reported ({errors})")
             return False
-        both = {"demo": {"revision": 2, "patterns": ("evidence",)}}
+        both = {"demo": {"revision": 3, "patterns": ("evidence",)}}
         errors, notes = compare(root, both, records)
         if errors or not notes:
             print(f"evidence stale self-check failed: both changed not "

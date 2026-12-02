@@ -65,9 +65,9 @@ enum {
 
 /* Opaque engine storage bound; nd698_engine.c asserts against it. */
 #if UINTPTR_MAX > 0xFFFFFFFFu
-#define ND698_ENGINE_STORAGE_MAX (2u * ND698_MAX_APDU_RX + 800u)
+#define ND698_ENGINE_STORAGE_MAX (2u * ND698_MAX_APDU_RX + 896u)
 #else
-#define ND698_ENGINE_STORAGE_MAX (2u * ND698_MAX_APDU_RX + 544u)
+#define ND698_ENGINE_STORAGE_MAX (2u * ND698_MAX_APDU_RX + 576u)
 #endif
 #define ND698_SECURITY_EXDATA_LEN 101u
 

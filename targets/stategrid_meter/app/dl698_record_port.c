@@ -722,8 +722,32 @@ static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
     return 0;
 }
 
+static int record_port_captures(void *ctx, uint32_t oad, uint32_t *list,
+                                uint16_t capacity)
+{
+    nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
+    uint32_t captures[ND_DL698_RECORD_MAX_RCSD + 1] = { 0 };
+    uint8_t i;
+
+    if ((list == NULL) || (capacity == 0u)) {
+        return -1;
+    }
+    (void)get_capture_list(binding->instance, oad, captures, 3);
+    if (captures[0] > ND_DL698_RECORD_MAX_RCSD) {
+        return -1;
+    }
+    if (captures[0] > capacity) {
+        return -1;
+    }
+    for (i = 0; i < (uint8_t)captures[0]; i++) {
+        list[i] = captures[1 + i];
+    }
+    return (int)captures[0];
+}
+
 static const nd_dl698_record_port_t record_port = {
     .read = record_port_read,
+    .captures = record_port_captures,
 };
 
 const nd_dl698_record_port_t *dl698_record_port(void)

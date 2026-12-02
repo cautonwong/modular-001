@@ -183,18 +183,17 @@ static void stategrid_698_send_response(stategrid_context_t *instance,
 {
     nd_mut_span_t out = { instance->dl698_tx + STG_698_TX_OFFSET,
                           (uint16_t)(STG_698_TX_SIZE - STG_698_TX_OFFSET), 0 };
-    uint8_t addr_len = (uint8_t)(ND698_SA_LEN(link->shadow.sa) + 1u);
+    uint8_t tsa[6] = { 0 };
     int length;
 
     length = nd698_engine_take_response(link->engine, out);
     if (length <= 0) {
         return;
     }
-    if (addr_len > 6u) {
-        addr_len = 6u;
-    }
-    stategrid_698_frame_to_out(instance, link, link->shadow.addr, addr_len,
-                               link->shadow.sa, link->shadow.ca,
+    nd_mb_get_tsa(instance, tsa, sizeof(tsa));
+    stategrid_698_frame_to_out(instance, link, tsa, sizeof(tsa),
+                               (uint8_t)((sizeof(tsa) - 1u) & 0x0Fu),
+                               link->shadow.ca,
                                nd698_engine_response_ctrl(link->engine),
                                (uint16_t)length);
 }

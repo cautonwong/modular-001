@@ -288,6 +288,8 @@ static const nd_dl698_esam_port_t fake_esam = {
     .report_sign = fake_report_sign,
 };
 
+static uint8_t report_scratch[256];
+
 static nd698_engine_bind_t make_bind(void)
 {
     nd698_engine_bind_t bind;
@@ -297,6 +299,7 @@ static nd698_engine_bind_t make_bind(void)
     bind.esam_port = &fake_esam;
     bind.meter = &fake_meter;
     bind.record_port = &fake_record;
+    bind.scratch = (nd_mut_span_t){ report_scratch, sizeof(report_scratch), 0 };
     bind.tsa = fake_tsa;
     bind.channel = ND698_CHL_PLC;
     return bind;
