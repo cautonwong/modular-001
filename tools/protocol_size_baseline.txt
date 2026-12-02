@@ -1,6 +1,6 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: S2 nd698 rewrite registers the report module after commit; the total drops back when the old 698 files are deleted at the S2 swap
+# --allow-raise: S2 nd698 rewrite adds the object and record modules; the total drops back when the old 698 files are deleted at the S2 swap
 components/protocol/dl645/fr_645.c 691
 components/protocol/dl645/fr_645_addr.c 35
 components/protocol/dl645/fr_645_data.c 17
@@ -27,7 +27,9 @@ components/protocol/dl698/nd698_axdr.c 622
 components/protocol/dl698/nd698_axdr_codec.c 439
 components/protocol/dl698/nd698_esam.c 222
 components/protocol/dl698/nd698_frame.c 269
-components/protocol/dl698/nd698_report.c 664
+components/protocol/dl698/nd698_object.c 647
+components/protocol/dl698/nd698_record.c 343
+components/protocol/dl698/nd698_report.c 673
 components/protocol/dl698/nd698_request.c 238
 components/protocol/dl698/nd698_security.c 182
 components/protocol/dl698/nd698_segment.c 170
@@ -37,4 +39,4 @@ components/protocol/dl698/parameter_port.c 21
 components/protocol/dl698/report_encoder.c 215
 components/protocol/dl698/report_list.c 58
 components/protocol/dl698/security_encoder.c 35
-total 9294
+total 10293
