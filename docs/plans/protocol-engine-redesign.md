@@ -1,10 +1,10 @@
-# 698/645 协议引擎重设计（评审稿 v4）
+# 698/645 协议引擎重设计（评审稿 v5）
 
 日期：2026-12-02
 状态：8643ae4b 冻结为检查点，不回滚；本文只做设计，不写代码。
 v2 按 D0 首轮改 4 个阻断项和 4 个必改项；v3 补 3 个契约缺口和 4 个小项；
-v4 收 4 项（effect 自包含、S2 codec 转发头、645 记录触发边界、丢弃计数
-读取方）；实现审批前不动。
+v4 收 4 项；v5 把 codec 改名同步提前到 S2，并钉住 645 记录触发的返回
+语义；实现审批前不动。
 范围：`components/protocol/dl698` 与 `components/protocol/dl645` 的引擎、
 帧、会话、安全、上报、645 命令。端口头（object/record/report/security/
 esam）保留、sha 不变；`targets/` 实现保留；行为 oracle 不变；行数按重写
@@ -31,9 +31,11 @@ esam）保留、sha 不变；`targets/` 实现保留；行为 oracle 不变；�
 | 小项 7 双 tx span | §2.1 | bind 只留 scratch；tx/report 每次调用传入 |
 | 小项 8 effect 容量 | §2.1 | 队列固定 8 条，取不完保留，满则丢最新并计数 |
 | v4-1 effect 自包含 | §2.4 | `nd645_effect_t.bytes` 改内联 `uint8_t[4]`，不带生命周期风险 |
-| v4-2 S2 codec 转发头 | §9.1/§9.6 | S2 新增 `nd698_axdr_codec.h` 转发旧头，S4 换真实头并删除 |
-| v4-3 645 记录触发 | §2.4/§11/§12 | 移入 target 的 write_di/freeze 端口实现；bind 不持 record_storage |
+| v4-2 codec 命名 | §9.1/§9.6 | **v5 改为 S2 直接改名并同步 formal**，不用转发头 |
+| v4-3 645 记录触发 | §2.4/§11/§12 | 移入 target 的 write_di 端口实现；bind 不持 record_storage |
 | v4-4 丢弃计数读取方 | §2.1/§2.4 | 增加 `effects_dropped` getter；单测覆盖队列满语义 |
+| v5-1 codec 提前改名 | §9.1/§9.6/§10/§12 | S2 改名 `nd698_axdr_codec`，formal/check_formal/conversion 同提交，CBMC 324 重跑 |
+| v5-2 触发返回语义 | §11/§12 | 规则 `645_record_trigger_result_ignored`：结果不进响应，DISCARD 计数仍 2 处，不新增 |
 
 ## 1. 目标与评审标准
 
@@ -684,10 +686,9 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
   （零引用）、`fr_report*.h`、`security_encoder.h`、`report_encoder.h`、
   `report_list.h`、`dl698_time.h`、`parameter_port.h`（枚举/长度并入
   nd698_types.h）。
-- 冻结 codec：`fr_axdr_codec.c/.h` 改名 `nd698_axdr_codec.c/.h`。S2 期间
-  新代码通过转发头 `nd698_axdr_codec.h`（include 旧头）引用旧实现；S4
-  改名时删除转发头，CBMC harness、check_formal.sh、formal 文档、
-  conversion baseline 同一提交；属性数 324 不变。
+- 冻结 codec：`fr_axdr_codec.c/.h` 在 **S2** 改名 `nd698_axdr_codec.c/.h`；
+  CBMC harness、check_formal.sh、formal 文档、conversion baseline 同一
+  提交；属性数 324 不变。不用转发头。
 
 ### 9.2 删除（645）
 
@@ -739,11 +740,11 @@ S2 删旧帧后旧 gatekeeper 无法链接；任何 bridge 都要复刻整套旧
 等于第二套引擎。因此阶段改为垂直替换，无 bridge：
 
 - S1 设计评审通过（本文）。
-- S2 **整个 698**：新文件集全部落地，物理删除全部旧 698 文件，target
-  切到 §2.1 引擎 API；跑完整 oracle。
+- S2 **整个 698**：新文件集全部落地（含 codec 改名与 formal 同步），物理
+  删除全部旧 698 文件，target 切到 §2.1 引擎 API；跑完整 oracle。
 - S3 **整个 645**：同上。
-- S4 收尾：公共头 include 迁移（§3.9）、axdr codec 改名与 formal 同步、
-  EWP/product/tests/baseline、最终全量 oracle。
+- S4 收尾：公共头 include 迁移（§3.9）、EWP/product/tests/baseline、最终
+  全量 oracle。
 
 每阶段必须物理删除对应旧文件，不能两个实现同时链接。中间桥不采用：
 若评审坚持，唯一允许的是命名临时文件 `nd698_legacy_bridge.c`，且必须在
@@ -754,17 +755,17 @@ S2 删旧帧后旧 gatekeeper 无法链接；任何 bridge 都要复刻整套旧
 S2 同一阶段内按依赖顺序写、最后一次性删旧文件并切换：
 
 1. `nd698_types.h`（含 `nd_span.h` 引用、DAR/TYPE/OAD/SA、`nd698_connect_t`
-   连接 DTO），以及 S2 转发头 `nd698_axdr_codec.h`（include 旧
-   `fr_axdr_codec.h`；新代码只 include 新头，S4 改名时换成真实头并删除
-   转发）。
-2. `nd698_axdr.c`（结构解码 + 选择器）。
-3. `nd698_frame.c`、`nd698_segment.c`。
-4. `nd698_request.c`（头解析 + service switch）。
-5. `nd698_object.c`、`nd698_record.c`。
-6. `nd698_session.c`、`nd698_security.c`、`nd698_esam.c`。
-7. `nd698_report.c`。
-8. `nd698_engine.c`（API + 组合）+ target `entry.c` 切换 + 公共头转发。
-9. 物理删除 §9.1 全部旧文件；跑完整 oracle，报 diff 与 oracle 数字。
+   连接 DTO）。
+2. `nd698_axdr_codec.c/.h` 改名（formal/check_formal/conversion baseline
+   同提交，CBMC 324 重跑）。
+3. `nd698_axdr.c`（结构解码 + 选择器）。
+4. `nd698_frame.c`、`nd698_segment.c`。
+5. `nd698_request.c`（头解析 + service switch）。
+6. `nd698_object.c`、`nd698_record.c`。
+7. `nd698_session.c`、`nd698_security.c`、`nd698_esam.c`。
+8. `nd698_report.c`。
+9. `nd698_engine.c`（API + 组合）+ target `entry.c` 切换 + 公共头转发。
+10. 物理删除 §9.1 全部旧文件；跑完整 oracle，报 diff 与 oracle 数字。
 
 S3 用同样的顺序写 `nd645_*`（types → frame → request → command → report →
 engine → target 切换 → 删旧文件）。8643ae4b 保留做 diff 对照。
@@ -775,9 +776,9 @@ S2 开始前：按 §9.6 给出文件级落地顺序（已列）。
 S2 结束后：报 `git diff 8643ae4b..S2` 的统计和完整 oracle 数字。
 S3/S4 的每阶段证据：226 run/2,413 工件 0 非 trace 差异、114 验收
 clean、stack ≤3,928、CBMC 324、对象端口 sha 不变、checker 全绿；新模块
-补单测（期望值来自本文与验收矩阵）。S4 额外：CBMC 改名后重跑 324，
-formal 文档/check_formal.sh/conversion baseline 同提交。8643ae4b 保留做
-diff 检查点，不回滚。
+补单测（期望值来自本文与验收矩阵）。S2 的 oracle 已包含 codec 改名后的
+CBMC 324（formal 文档/check_formal.sh/conversion baseline 同一提交）；
+S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回滚。
 
 ## 11. Legacy 怪行为映射
 
@@ -830,7 +831,8 @@ diff 检查点，不回滚。
 | `645_rx_offset_quirk` | 部分动作 rx 从 APDU+10 起，0xFA 从 +11 起，其余传帧基址 | 645 route |
 | `645_tx_len_u8` | 端口 tx_len 是 uint8_t 指针，长度按 8-bit 截断后读回 | 645 command |
 | `645_write_preread` | 0x14 先拷密码/handler 再判地址 | 645 request |
-| `645_record_trigger` | 写成功后的 645 记录触发在 target 的 write_di/freeze 端口实现内调用 record_storage（协议不碰存储，失败路径沿用旧顺序） | 645 command（target 侧） |
+| `645_record_trigger` | 0x14 write_di 成功后触发 645 记录（仅该动作，两个地址分支参数相同）；触发在 target 端口实现内调用 record_storage | 645 command（target 侧） |
+| `645_record_trigger_result_ignored` | 触发结果不进入响应；target 实现用带原因的 DISCARD 保留旧行为，丢弃计数仍为 2 处（同一组调用从 fr_645.c 移到 target 实现，不新增） | 645 command（target 侧） |
 | `645_ir_and_password` | IR 权限、密码计数、mbase 有效 | 645 session |
 | `log_wire_oracle` | stdout 日志文本/顺序/次数属于语料 | 全模块，保留原字符串 |
 
@@ -846,7 +848,8 @@ diff 检查点，不回滚。
 4. 645 地址低字节序与 0xFA 长帧是历史线格式，只做命名迁移，不改字节。
 5. 公共头迁移触碰 target 的 43/7/11 个文件（fr_698.h / fr_698_esam.h /
    fr_645_context.h）；宏名和值不变，S4 一次完成，转发头保证无双份定义。
-6. CBMC harness 依赖 `fr_axdr_codec.c` 文件名与函数名；S4 同步改名并
+6. CBMC harness 依赖 `fr_axdr_codec.c` 文件名与函数名；S2 改名时同步
+   formal/cbmc、check_formal.sh、formal 文档与 conversion baseline，并
    重跑 324。
 7. 会话 deadline 存绝对秒，target 传 now；effects 由 target 应用；effect
    队列固定 8 条，取不完保留，满则丢弃最新并计数。
@@ -854,7 +857,8 @@ diff 检查点，不回滚。
    （唯一命名例外），字段集按 target 实际读取收窄。
 9. 行数按实测地板，不再以 3,000 为目标，也不为行数删功能。
 10. 垂直替换阶段必须整模块删除旧文件，避免两套实现同时链接。
-11. 645 记录触发移入 target 的 write_di/freeze 端口实现：引擎 bind 不持
-    record_storage，协议不做静默丢弃；失败路径保持旧顺序。
+11. 645 记录触发移入 target 的 write_di 端口实现（仅 0x14）：引擎 bind 不
+    持 record_storage；触发结果不进入响应，target 用带原因的 DISCARD 保留
+    旧行为，unused-result 基线仍为 2 处（同一组调用移动，不新增）。
 12. effect 自包含（645 handler 字节内联）；丢弃计数有 getter，单测覆盖
     队列满的语义。
