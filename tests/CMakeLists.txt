@@ -375,6 +375,10 @@ target_sources(test_nd698_session PRIVATE
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
 )
+target_sources(test_nd698_esam PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
+)
 target_sources(test_fr_698_client PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/fr_698_client.c
 )

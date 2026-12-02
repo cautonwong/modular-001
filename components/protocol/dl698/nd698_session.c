@@ -434,3 +434,32 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
         session->esam_deadline = 0;
     }
 }
+
+int nd698_session_disconnect(nd698_session_t *session,
+                             const nd698_engine_bind_t *bind,
+                             uint8_t client_index, uint8_t channel,
+                             nd698_effect_sink_t *effects)
+{
+    uint8_t other_connected = 0;
+
+    if ((client_index > 1u) || (channel >= ND698_CHL_NUM)) {
+        return -1;
+    }
+    if ((bind->meter != NULL) && (bind->meter->connect_status != NULL)) {
+        other_connected =
+            (*bind->meter->connect_status(bind->meter->ctx))[client_index ^ 1u];
+    }
+    push_effect(effects, ND698_EFFECT_CONNECT_CLEAR, client_index, channel, 0);
+    if (!other_connected) {
+        push_effect(effects, ND698_EFFECT_PROGRAM_LIST_CLEAR, client_index,
+                    channel, 0);
+    }
+    if ((session->phase != ND698_SESSION_NONE)
+        && (session->client_index == client_index)
+        && (session->channel == channel)) {
+        session->phase = ND698_SESSION_NONE;
+        session->connect_deadline = 0;
+        session->esam_deadline = 0;
+    }
+    return 0;
+}

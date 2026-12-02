@@ -50,4 +50,12 @@ int nd698_session_release(nd698_session_t *session,
 void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
                         nd698_effect_sink_t *effects);
 
+/* Target-driven disconnect (timeout or reset) for one client and channel.
+ * Mirrors the old channel-scoped disconnect: clear the connection, and clear
+ * the program list only when the other client on this channel is idle. */
+int nd698_session_disconnect(nd698_session_t *session,
+                             const nd698_engine_bind_t *bind,
+                             uint8_t client_index, uint8_t channel,
+                             nd698_effect_sink_t *effects);
+
 #endif

@@ -22,6 +22,10 @@ typedef struct {
 int nd698_security_parse(nd_span_t apdu, uint16_t offset,
                          nd698_security_wire_t *wire);
 
+/* Wire choice to domain value; 0xff maps to NONE / SID_MAC as legacy. */
+uint8_t nd698_security_choice_from_wire(uint8_t wire_choice);
+uint8_t nd698_security_verification_from_wire(uint8_t wire_choice);
+
 /* Port wrappers. Results map once: allow/silent keep their status, deny
  * results become the legacy DAR code. */
 nd698_result_t nd698_security_request_check(

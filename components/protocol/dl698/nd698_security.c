@@ -6,7 +6,7 @@
 #include "domain/security/security_mode.h"
 #include "domain/security/security_request.h"
 
-static uint8_t security_choice_from_wire(uint8_t wire_choice)
+uint8_t nd698_security_choice_from_wire(uint8_t wire_choice)
 {
     switch (wire_choice) {
     case 0u:
@@ -18,7 +18,7 @@ static uint8_t security_choice_from_wire(uint8_t wire_choice)
     }
 }
 
-static uint8_t security_verification_from_wire(uint8_t wire_choice)
+uint8_t nd698_security_verification_from_wire(uint8_t wire_choice)
 {
     switch (wire_choice) {
     case 0u:
@@ -143,8 +143,8 @@ nd698_result_t nd698_security_request_check(
         nd698_result_t bad = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
         return bad;
     }
-    req.security_choice = security_choice_from_wire(wire->raw_choice);
-    req.verification_choice = security_verification_from_wire(
+    req.security_choice = nd698_security_choice_from_wire(wire->raw_choice);
+    req.verification_choice = nd698_security_verification_from_wire(
         wire->raw_verification);
     req.client_index = client_index;
     req.sa_type = security_sa_from_wire(sa_type);

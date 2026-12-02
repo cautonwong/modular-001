@@ -86,6 +86,11 @@ int nd698_engine_take_response(void *engine, nd_mut_span_t out);
 int nd698_engine_report_poll(void *engine, uint32_t now_seconds,
                              nd_mut_span_t out);
 
+/* Target-driven disconnect for one client and channel (timeout or reset):
+ * emits CONNECT_CLEAR and, when the other client is idle, PROGRAM_LIST_CLEAR,
+ * then clears the matching session. Returns 0 or -1 on bad client/channel. */
+int nd698_engine_disconnect(void *engine, uint8_t client, uint8_t channel);
+
 /* Pull pending effects; the target applies them to meter_base. */
 uint8_t nd698_engine_take_effects(void *engine, nd698_effect_t *effects,
                                   uint8_t capacity);

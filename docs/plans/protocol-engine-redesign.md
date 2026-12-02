@@ -117,6 +117,11 @@ int nd698_engine_take_response(void *engine, nd_mut_span_t out);
 int nd698_engine_report_poll(void *engine, uint32_t now_seconds,
                              nd_mut_span_t out);
 
+/* target 驱动的断开（超时或复位）：client/channel 越界返回 -1。产生
+ * CONNECT_CLEAR；同通道另一 client 未连接时再产生 PROGRAM_LIST_CLEAR；
+ * 匹配的 session 清 phase/deadline。 */
+int nd698_engine_disconnect(void *engine, uint8_t client, uint8_t channel);
+
 /* 取待应用 effect；target 逐条写 meter_base。 */
 uint8_t nd698_engine_take_effects(void *engine, nd698_effect_t *effects,
                                   uint8_t capacity);
@@ -625,6 +630,12 @@ SESSION_TIMEOUT（tick 到 deadline 时产生）、PROGRAM_LIST_CLEAR、
 TERM_AUTH_CLEAR、CLIENT_ADDR_SET；target 在 `take_effects` 后逐条应用，
 协议不写 meter_base 状态。
 
+target 驱动的断开走 `nd698_engine_disconnect(client, channel)`：client>1
+或 channel>3 返回 -1；产生 CONNECT_CLEAR；若同通道另一 client 未连接再
+产生 PROGRAM_LIST_CLEAR；session 的 client/channel 匹配时清
+phase/deadline。旧 `fr_handle_disconnect_all_channel` 由 target 遍历各
+link 调用本 API 实现。
+
 ### 4.5 上报
 
 IDLE → NEXT_JOB → BUILD → SEND → WAIT_ACK → COMMIT，失败回
@@ -787,6 +798,28 @@ S2 同一阶段内按依赖顺序写、最后一次性删旧文件并切换：
 S3 用同样的顺序写 `nd645_*`（types → frame → request → command → report →
 engine → target 切换 → 删旧文件）。8643ae4b 保留做 diff 对照。
 
+### 9.7 target 引用的旧 698 符号归属
+
+S2 删除旧文件前，`targets/` 对这些旧符号的引用必须为 0（零残留检查）。
+
+| 旧符号 | 新归属 | 调用点 | 规则/测试 |
+|---|---|---|---|
+| `fr_rx_698_entry` / `fr_gatekeeper_698_server` / `fr_tx_698_entry` | `nd698_engine_feed` / `take_response` / `report_poll` | `stategrid_meter_entry.c` | §2.1 |
+| `fr_handle_disconnect2` | `nd698_engine_disconnect` | `mapper_698.c` | `disconnect_channel_scope` 单测 |
+| `fr_handle_disconnect_all_channel` | target 遍历 link 调 `nd698_engine_disconnect` | `mapper_698.c` | 同上 |
+| `active_report_handle` | `nd698_engine_report_poll` | `mapper_698.c` | §2.1 |
+| `report_2015state_judge` / `report_2015state_update` | target 2015 状态适配器（report port） | `mapper_698.c`、`fr_645_report.c`、`gs_record` | §3.6 |
+| `report_3320list_add` / `confirmed` / `confirmed_All_channel` / `2015state_clear` | target 列表状态；3320 线编码/解析留在 `nd698_report` | 同上 | §3.6，target 遍历 link 实现 All_channel |
+| `EventOut_698_check` | target 事件上报适配器（report port） | 7 个文件 | §3.6 |
+| `fr_698_current_connect_status_get` | target 读 `nd_mb_get_connect_status` | 5 个文件 | 无协议符号 |
+| `fr_698_current_esam_timeout_get` | target 读 `nd_mb_get_esam_connect_timeout` | `get_f_Other.c` | 无协议符号 |
+| `fr_698_get_logic_name` | target OAD helper | 8 个文件 | 无协议符号 |
+| `get_default_connect_para` | `nd698_session_default_config` 或 target 存储值 | `mapper_698.c` | §3.4 |
+| `get_interval_basic_value` | `nd698_axdr`（线层，改名 `nd698_*`） | `touFee.c` | 单测 |
+
+映射表落地时同步 `check:product-callers` 与 `ci_matrix.py` 的 target 构建，
+确认删除旧文件后 target 无未定义引用。
+
 ## 10. 分阶段落地与证据
 
 S2 开始前：按 §9.6 给出文件级落地顺序（已列）。
@@ -822,6 +855,7 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
 | `connect_symmetry_port` | consult 把 RN/MAC 写调用者缓冲；会话固定 rn_len 64/48、MAC 4 字节；NO_KEY → 旧 SYMMETRIC_DECODE_ERR 路径 | session 机制 switch + connect port |
 | `connect_esam_info_port` | info 缓冲预填 CONNECT 体，target 读 ESAM 后返回 60×值；ESAM_INFO_ERROR 时**用缓冲首 4 字节**（旧“忽略返回”路径），不回退 timeout 0 | session connect + connect port |
 | `connect_status_dar` | status 枚举统一映射：OK→成功、BAD_PASSWORD→PASSWORD_ERR、NO_KEY→SYMMETRIC_DECODE_ERR、ESAM_INFO_ERROR→沿用 info 缓冲的 timeout | session 机制 switch |
+| `disconnect_channel_scope` | `nd698_engine_disconnect`：client>1 或 channel>3 返回 -1；CONNECT_CLEAR；同通道另一 client 未连接才 PROGRAM_LIST_CLEAR；匹配 session 清 phase/deadline；All_channel 由 target 遍历 link | session disconnect 单测 |
 | `action_then_get_deny_quirk` | 安全失败写外层 p[offset]=0 | object ACTION-then-GET |
 | `then_get_no_context` | 合成 GET 置 no_context=1 | object 请求构造 |
 | `object_selector_zero` | object 请求 selector 恒 0 | object 请求构造 |
@@ -891,3 +925,5 @@ S4 只做公共头迁移与清理。8643ae4b 保留做 diff 检查点，不回�
     host 语料不能钉日志文本；`log_wire_oracle` 只是兼容意图，不算已验证
     证据。若未来构建启用日志，需要另建语料 oracle。新引擎不携带空日志
     调用。
+15. S2 删除旧文件前执行零残留检查：`targets/` 对 §9.7 旧符号的引用必须
+    为 0，且 target 全量链接通过，避免转发头掩盖未迁移调用。

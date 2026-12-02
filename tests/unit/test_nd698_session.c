@@ -434,6 +434,86 @@ static void test_effect_sink_counts_overflow(void)
     TEST_ASSERT_EQUAL_UINT32(4, dropped);
 }
 
+static void test_disconnect_clears_and_lists_when_other_idle(void)
+{
+    nd698_session_t session;
+    nd698_engine_bind_t bind = make_bind();
+    nd698_effect_t effects[8];
+    nd698_effect_sink_t sink = { effects, 8, 0, &dropped };
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    session.client_index = 0;
+    session.channel = ND698_CHL_RS485_1;
+    session.connect_deadline = 500;
+    session.esam_deadline = 600;
+    meter_status[1] = 0;
+
+    TEST_ASSERT_EQUAL_INT(0, nd698_session_disconnect(&session, &bind, 0,
+                                                      ND698_CHL_RS485_1,
+                                                      &sink));
+    TEST_ASSERT_TRUE(has_effect(&sink, ND698_EFFECT_CONNECT_CLEAR));
+    TEST_ASSERT_TRUE(has_effect(&sink, ND698_EFFECT_PROGRAM_LIST_CLEAR));
+    TEST_ASSERT_EQUAL_INT(ND698_SESSION_NONE, session.phase);
+    TEST_ASSERT_EQUAL_UINT32(0, session.connect_deadline);
+    TEST_ASSERT_EQUAL_UINT32(0, session.esam_deadline);
+}
+
+static void test_disconnect_keeps_program_list_when_other_connected(void)
+{
+    nd698_session_t session;
+    nd698_engine_bind_t bind = make_bind();
+    nd698_effect_t effects[8];
+    nd698_effect_sink_t sink = { effects, 8, 0, &dropped };
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    session.client_index = 0;
+    session.channel = ND698_CHL_RS485_1;
+    meter_status[1] = 1;
+
+    TEST_ASSERT_EQUAL_INT(0, nd698_session_disconnect(&session, &bind, 0,
+                                                      ND698_CHL_RS485_1,
+                                                      &sink));
+    TEST_ASSERT_TRUE(has_effect(&sink, ND698_EFFECT_CONNECT_CLEAR));
+    TEST_ASSERT_FALSE(has_effect(&sink, ND698_EFFECT_PROGRAM_LIST_CLEAR));
+}
+
+static void test_disconnect_rejects_bad_client_and_channel(void)
+{
+    nd698_session_t session;
+    nd698_engine_bind_t bind = make_bind();
+    nd698_effect_t effects[8];
+    nd698_effect_sink_t sink = { effects, 8, 0, &dropped };
+
+    nd698_session_init(&session);
+    TEST_ASSERT_EQUAL_INT(-1, nd698_session_disconnect(&session, &bind, 2,
+                                                       ND698_CHL_RS485_1,
+                                                       &sink));
+    TEST_ASSERT_EQUAL_INT(-1, nd698_session_disconnect(&session, &bind, 0,
+                                                       ND698_CHL_NUM, &sink));
+    TEST_ASSERT_EQUAL_UINT8(0, sink.count);
+}
+
+static void test_disconnect_keeps_other_client_session(void)
+{
+    nd698_session_t session;
+    nd698_engine_bind_t bind = make_bind();
+    nd698_effect_t effects[8];
+    nd698_effect_sink_t sink = { effects, 8, 0, &dropped };
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    session.client_index = 0;
+    session.channel = ND698_CHL_RS485_1;
+    meter_status[0] = 1;
+
+    TEST_ASSERT_EQUAL_INT(0, nd698_session_disconnect(&session, &bind, 1,
+                                                      ND698_CHL_RS485_1,
+                                                      &sink));
+    TEST_ASSERT_EQUAL_INT(ND698_SESSION_CONNECTED, session.phase);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -446,5 +526,9 @@ int main(void)
     RUN_TEST(test_effect_sink_counts_overflow);
     RUN_TEST(test_release_clears_and_requests_program_list_clear);
     RUN_TEST(test_tick_emits_session_timeout);
+    RUN_TEST(test_disconnect_clears_and_lists_when_other_idle);
+    RUN_TEST(test_disconnect_keeps_program_list_when_other_connected);
+    RUN_TEST(test_disconnect_rejects_bad_client_and_channel);
+    RUN_TEST(test_disconnect_keeps_other_client_session);
     return UNITY_END();
 }
