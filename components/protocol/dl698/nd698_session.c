@@ -48,16 +48,17 @@ void nd698_session_init(nd698_session_t *session)
     session->cfg = nd698_session_default_config(ND698_CHL_PLC);
 }
 
-static void push_effect(nd698_effect_t *effects, uint8_t *count,
-                        nd698_effect_kind_t kind, uint8_t client,
-                        uint8_t channel, uint32_t value)
+static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
+                        uint8_t client, uint8_t channel, uint32_t value)
 {
-    if (*count < 8) {
-        effects[*count].kind = kind;
-        effects[*count].client = client;
-        effects[*count].channel = channel;
-        effects[*count].value = value;
-        (*count)++;
+    if (sink->count < sink->capacity) {
+        sink->items[sink->count].kind = kind;
+        sink->items[sink->count].client = client;
+        sink->items[sink->count].channel = channel;
+        sink->items[sink->count].value = value;
+        sink->count++;
+    } else if (sink->dropped != NULL) {
+        (*sink->dropped)++;
     }
 }
 
@@ -190,12 +191,12 @@ static void session_start(nd698_session_t *session,
                           uint8_t invalidate_term, const uint8_t *body,
                           uint32_t now, nd_mut_span_t out,
                           uint16_t timeout_offset,
-                          nd698_effect_t *effects, uint8_t *effect_count)
+                          nd698_effect_sink_t *effects)
 {
     uint8_t info[38];
     nd_dl698_connect_info_t info_req;
+    nd_dl698_connect_status_t status = ND_DL698_CONNECT_ESAM_INFO_ERROR;
     uint32_t timeout = 0;
-    uint32_t current = 0;
     uint32_t connect_timeout;
 
     memcpy(info, body, sizeof(info));
@@ -205,35 +206,29 @@ static void session_start(nd698_session_t *session,
     info_req.info_capacity = (uint16_t)sizeof(info);
     if ((bind->connect_port != NULL)
         && (bind->connect_port->esam_session_info != NULL)) {
-        (void)bind->connect_port->esam_session_info(bind->connect_ctx,
-                                                    &info_req, &timeout);
-    } else {
+        status = bind->connect_port->esam_session_info(bind->connect_ctx,
+                                                       &info_req, &timeout);
+    }
+    if (status != ND_DL698_CONNECT_OK) {
         timeout = 60 * (((uint32_t)info[0] << 24) | ((uint32_t)info[1] << 16)
                         | ((uint32_t)info[2] << 8) | (uint32_t)info[3]);
     }
 
-    if ((bind->meter != NULL) && (bind->meter->connect_timeout != NULL)) {
-        current = (*bind->meter->connect_timeout(bind->meter->ctx))[client];
-    }
-    connect_timeout = current;
+    connect_timeout = session->cfg.connect_time;
     if (timeout == 0) {
-        timeout = current;
+        timeout = connect_timeout;
     }
-    if (current > timeout) {
+    if (connect_timeout > timeout) {
         mem_swap_cpy(out.ptr + timeout_offset, (uint8_t *)&timeout, 4);
         connect_timeout = timeout;
-        push_effect(effects, effect_count, ND698_EFFECT_CONNECT_DEADLINE,
-                    client, channel, timeout);
     }
-    push_effect(effects, effect_count, ND698_EFFECT_ESAM_DEADLINE,
-                client, channel, timeout);
-    push_effect(effects, effect_count, ND698_EFFECT_CONNECT_SET,
-                client, channel, 0);
-    push_effect(effects, effect_count, ND698_EFFECT_PROGRAM_LIST_CLEAR,
-                client, channel, 0);
+    push_effect(effects, ND698_EFFECT_CONNECT_DEADLINE, client, channel,
+                connect_timeout);
+    push_effect(effects, ND698_EFFECT_ESAM_DEADLINE, client, channel, timeout);
+    push_effect(effects, ND698_EFFECT_CONNECT_SET, client, channel, 0);
+    push_effect(effects, ND698_EFFECT_PROGRAM_LIST_CLEAR, client, channel, 0);
     if (invalidate_term) {
-        push_effect(effects, effect_count, ND698_EFFECT_TERM_AUTH_CLEAR,
-                    client, channel, 0);
+        push_effect(effects, ND698_EFFECT_TERM_AUTH_CLEAR, client, channel, 0);
     }
 
     session->phase = ND698_SESSION_CONNECTED;
@@ -250,7 +245,7 @@ int nd698_session_connect(nd698_session_t *session,
                           uint8_t sa_type_raw, uint32_t now_seconds,
                           nd_span_t request,
                           nd_mut_span_t out, uint16_t *out_len,
-                          nd698_effect_t *effects, uint8_t *effect_count)
+                          nd698_effect_sink_t *effects)
 {
     nd698_connect_t connect;
     nd698_connect_t saved;
@@ -316,8 +311,8 @@ int nd698_session_connect(nd698_session_t *session,
             write_result(out, out_len, 0, 0);
             session_start(session, bind, client_index, channel, 0,
                           request.ptr, now_seconds, out, timeout_offset,
-                          effects, effect_count);
-            push_effect(effects, effect_count, ND698_EFFECT_CLIENT_ADDR_SET,
+                          effects);
+            push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
                         client_index, channel, ca);
             return 1;
         }
@@ -327,7 +322,6 @@ int nd698_session_connect(nd698_session_t *session,
     }
     case ND698_CONNECT_SYMMETRY: {
         nd_dl698_connect_symmetry_t req;
-        uint16_t rn_len = 0;
         uint8_t fixed_rn = (client_index == 1) ? 64 : 48;
 
         req.body = request.ptr + 1;
@@ -342,7 +336,7 @@ int nd698_session_connect(nd698_session_t *session,
                   && bind->scratch.ptr != NULL
                   && bind->scratch.cap >= (uint16_t)(fixed_rn + 4))
                  ? bind->connect_port->symmetry_consult(bind->connect_ctx,
-                                                        &req, &rn_len)
+                                                        &req)
                  : ND_DL698_CONNECT_NO_KEY;
         if (status == ND_DL698_CONNECT_OK) {
             write_result(out, out_len, 0, 1);
@@ -360,13 +354,13 @@ int nd698_session_connect(nd698_session_t *session,
             session_start(session, bind, client_index, channel,
                           (uint8_t)(client_index == 1), request.ptr,
                           now_seconds, out, timeout_offset,
-                          effects, effect_count);
-            push_effect(effects, effect_count, ND698_EFFECT_CLIENT_ADDR_SET,
+                          effects);
+            push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
                         client_index, channel, ca);
             return 1;
         }
         write_result(out, out_len, DL698_SEC_SYMMETRIC_DECODE_ERR, 0);
-        push_effect(effects, effect_count, ND698_EFFECT_CONNECT_CLEAR,
+        push_effect(effects, ND698_EFFECT_CONNECT_REJECT,
                     client_index, channel, 0);
         session->cfg = saved;
         return 1;
@@ -386,7 +380,7 @@ int nd698_session_release(nd698_session_t *session,
                           const nd698_engine_bind_t *bind,
                           uint8_t client_index, uint8_t channel,
                           nd_mut_span_t out, uint16_t *out_len,
-                          nd698_effect_t *effects, uint8_t *effect_count)
+                          nd698_effect_sink_t *effects)
 {
     uint8_t other_connected = 0;
 
@@ -400,10 +394,10 @@ int nd698_session_release(nd698_session_t *session,
         other_connected =
             (*bind->meter->connect_status(bind->meter->ctx))[client_index ^ 1u];
     }
-    push_effect(effects, effect_count, ND698_EFFECT_CONNECT_CLEAR,
+    push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,
                 client_index, channel, 0);
     if (!other_connected) {
-        push_effect(effects, effect_count, ND698_EFFECT_PROGRAM_LIST_CLEAR,
+        push_effect(effects, ND698_EFFECT_PROGRAM_LIST_CLEAR,
                     client_index, channel, 0);
     }
     session->phase = ND698_SESSION_NONE;
@@ -413,7 +407,7 @@ int nd698_session_release(nd698_session_t *session,
 }
 
 void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
-                        nd698_effect_t *effects, uint8_t *effect_count)
+                        nd698_effect_sink_t *effects)
 {
     if (session->phase == ND698_SESSION_NONE) {
         return;
@@ -422,9 +416,9 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
          && (now_seconds >= session->connect_deadline))
         || ((session->esam_deadline != 0)
             && (now_seconds >= session->esam_deadline))) {
-        push_effect(effects, effect_count, ND698_EFFECT_SESSION_TIMEOUT,
+        push_effect(effects, ND698_EFFECT_SESSION_TIMEOUT,
                     session->client_index, session->channel, 0);
-        push_effect(effects, effect_count, ND698_EFFECT_CONNECT_CLEAR,
+        push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,
                     session->client_index, session->channel, 0);
         session->phase = ND698_SESSION_NONE;
         session->connect_deadline = 0;

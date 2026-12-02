@@ -39,15 +39,15 @@ int nd698_session_connect(nd698_session_t *session,
                           uint8_t sa_type_raw, uint32_t now_seconds,
                           nd_span_t request,
                           nd_mut_span_t out, uint16_t *out_len,
-                          nd698_effect_t *effects, uint8_t *effect_count);
+                          nd698_effect_sink_t *effects);
 
 int nd698_session_release(nd698_session_t *session,
                           const nd698_engine_bind_t *bind,
                           uint8_t client_index, uint8_t channel,
                           nd_mut_span_t out, uint16_t *out_len,
-                          nd698_effect_t *effects, uint8_t *effect_count);
+                          nd698_effect_sink_t *effects);
 
 void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
-                        nd698_effect_t *effects, uint8_t *effect_count);
+                        nd698_effect_sink_t *effects);
 
 #endif

@@ -44,7 +44,7 @@ typedef struct nd_dl698_connect_security_port {
     nd_dl698_connect_status_t (*password_check)(
         void *ctx, const nd_dl698_connect_password_t *req);
     nd_dl698_connect_status_t (*symmetry_consult)(
-        void *ctx, const nd_dl698_connect_symmetry_t *req, uint16_t *rn_len);
+        void *ctx, const nd_dl698_connect_symmetry_t *req);
     nd_dl698_connect_status_t (*esam_session_info)(
         void *ctx, const nd_dl698_connect_info_t *req,
         uint32_t *timeout_seconds);

@@ -70,7 +70,8 @@ typedef struct { uint8_t *ptr; uint16_t cap; uint16_t len; } nd_mut_span_t;
 
 typedef enum {
     ND698_EFFECT_CONNECT_SET,      /* client, channel */
-    ND698_EFFECT_CONNECT_CLEAR,    /* client, channel */
+    ND698_EFFECT_CONNECT_CLEAR,    /* client, channel：status false + connect/esam 清零 */
+    ND698_EFFECT_CONNECT_REJECT,   /* client, channel：status false + connect 清零，esam 保留 */
     ND698_EFFECT_CONNECT_DEADLINE, /* client, channel, value=秒 */
     ND698_EFFECT_ESAM_DEADLINE,    /* client, channel, value=秒 */
     ND698_EFFECT_SESSION_TIMEOUT,  /* client, channel；target 清状态并回 NONE */
@@ -379,11 +380,14 @@ typedef struct {
 deadline 归属：**session 存绝对 deadline，target 只传 now**（§7）。会话
 状态变化不直接写 meter_base，改为返回 `nd698_effect_t`，target 应用。
 effect 语义：CONNECT_SET = status true + 当前通道 + 超时计数清零；
-CONNECT_CLEAR = status false + connect/esam 超时清零；CONNECT_DEADLINE /
-ESAM_DEADLINE = 设定绝对秒；SESSION_TIMEOUT = 清状态；PROGRAM_LIST_CLEAR
-= 清编程列表；TERM_AUTH_CLEAR = 终端认证超时清零；CLIENT_ADDR_SET = 写
-客户机地址。没有 raw setter 式 effect；session 里不再出现
-`ND_RECORD_STORAGE_DISCARD`。
+CONNECT_DEADLINE = 写协商后的 connect 超时秒（总是发，含 clamp 后值）；
+ESAM_DEADLINE = 写 ESAM 会话秒；CONNECT_CLEAR = status false + connect/esam
+超时清零（RELEASE、SESSION_TIMEOUT）；CONNECT_REJECT = status false +
+connect 超时清零、esam 保留（对称密钥协商失败，对齐旧
+`__symmetry_process` 失败路径）；SESSION_TIMEOUT = 清状态；
+PROGRAM_LIST_CLEAR = 清编程列表；TERM_AUTH_CLEAR = 终端认证超时清零；
+CLIENT_ADDR_SET = 写客户机地址。没有 raw setter 式 effect；session 里不再
+出现 `ND_RECORD_STORAGE_DISCARD`。effect sink 满时丢弃最新一条并计数。
 
 ### 3.5 安全
 

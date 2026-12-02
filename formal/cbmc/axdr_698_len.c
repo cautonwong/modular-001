@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 
 #define INPUT_SIZE 8

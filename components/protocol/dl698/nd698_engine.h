@@ -18,14 +18,15 @@
  * binds ports and buffers once, then feeds bytes and pulls responses. */
 
 typedef enum {
-    ND698_EFFECT_CONNECT_SET = 0,
-    ND698_EFFECT_CONNECT_CLEAR,
-    ND698_EFFECT_CONNECT_DEADLINE,
-    ND698_EFFECT_ESAM_DEADLINE,
-    ND698_EFFECT_SESSION_TIMEOUT,
+    ND698_EFFECT_CONNECT_SET = 0,     /* status true, channel, count 0 */
+    ND698_EFFECT_CONNECT_CLEAR,       /* status false, connect+esam 0 */
+    ND698_EFFECT_CONNECT_REJECT,      /* status false, connect 0, esam kept */
+    ND698_EFFECT_CONNECT_DEADLINE,    /* value = negotiated seconds */
+    ND698_EFFECT_ESAM_DEADLINE,       /* value = esam seconds */
+    ND698_EFFECT_SESSION_TIMEOUT,     /* client, channel */
     ND698_EFFECT_PROGRAM_LIST_CLEAR,
     ND698_EFFECT_TERM_AUTH_CLEAR,
-    ND698_EFFECT_CLIENT_ADDR_SET
+    ND698_EFFECT_CLIENT_ADDR_SET      /* value = CA */
 } nd698_effect_kind_t;
 
 typedef struct {
@@ -34,6 +35,15 @@ typedef struct {
     uint8_t channel;
     uint32_t value;
 } nd698_effect_t;
+
+/* Effect sink shared by the engine queue and the session. A full sink drops
+ * the newest entry and counts it, so the target keeps the order it saw. */
+typedef struct {
+    nd698_effect_t *items;
+    uint8_t capacity;
+    uint8_t count;
+    uint32_t *dropped;
+} nd698_effect_sink_t;
 
 typedef struct {
     nd_mut_span_t scratch;      /* caller-owned protocol scratch */

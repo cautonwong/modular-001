@@ -1,5 +1,6 @@
 #include "unity.h"
 
+#include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 
 void setUp(void) {}
@@ -13,13 +14,13 @@ static void test_axdr_decode_short_and_long_forms(void)
     const uint8_t form_82[] = {0x82, 0x01, 0x20, 0x00};
     const uint8_t invalid[] = {0x83, 0x00};
 
-    TEST_ASSERT_EQUAL_UINT8(1, axdr_decode(TYPE_octet_string, short_form, &len));
+    TEST_ASSERT_EQUAL_UINT8(1, axdr_decode(ND698_TYPE_OCTET_STRING, short_form, &len));
     TEST_ASSERT_EQUAL_UINT16(5, len);
-    TEST_ASSERT_EQUAL_UINT8(2, axdr_decode(TYPE_octet_string, form_81, &len));
+    TEST_ASSERT_EQUAL_UINT8(2, axdr_decode(ND698_TYPE_OCTET_STRING, form_81, &len));
     TEST_ASSERT_EQUAL_UINT16(0x80, len);
-    TEST_ASSERT_EQUAL_UINT8(3, axdr_decode(TYPE_octet_string, form_82, &len));
+    TEST_ASSERT_EQUAL_UINT8(3, axdr_decode(ND698_TYPE_OCTET_STRING, form_82, &len));
     TEST_ASSERT_EQUAL_UINT16(0x0120, len);
-    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(TYPE_octet_string, invalid, &len));
+    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, invalid, &len));
     TEST_ASSERT_EQUAL_UINT16(0, len);
 }
 
@@ -42,14 +43,14 @@ static void test_axdr_len_encode_boundaries(void)
 
 static void test_axdr_get_len_scalars_strings_and_array(void)
 {
-    const uint8_t null_value[] = {TYPE_null};
-    const uint8_t long_value[] = {TYPE_long, 0x00, 0x01};
+    const uint8_t null_value[] = {ND698_TYPE_NULL};
+    const uint8_t long_value[] = {ND698_TYPE_LONG, 0x00, 0x01};
     const uint8_t string_value[] = {
-        TYPE_octet_string, 5, 1, 2, 3, 4, 5
+        ND698_TYPE_OCTET_STRING, 5, 1, 2, 3, 4, 5
     };
-    const uint8_t bit_string[] = {TYPE_bit_string, 9, 0xaa, 0x80};
+    const uint8_t bit_string[] = {ND698_TYPE_BIT_STRING, 9, 0xaa, 0x80};
     const uint8_t array_value[] = {
-        TYPE_array, 2, TYPE_bool, 0, TYPE_long, 0x00, 0x01
+        ND698_TYPE_ARRAY, 2, ND698_TYPE_BOOL, 0, ND698_TYPE_LONG, 0x00, 0x01
     };
 
     TEST_ASSERT_EQUAL_UINT16(1, axdr_get_len(null_value, sizeof(null_value)));
@@ -61,10 +62,10 @@ static void test_axdr_get_len_scalars_strings_and_array(void)
 
 static void test_axdr_get_len_rejects_truncated_values(void)
 {
-    const uint8_t short_string[] = {TYPE_octet_string, 5, 1, 2};
-    const uint8_t long_form_string[] = {TYPE_octet_string, 0x82, 0x01, 0x00, 1};
-    const uint8_t truncated_array[] = {TYPE_array, 2, TYPE_bool, 0};
-    const uint8_t truncated_scalar[] = {TYPE_long, 0};
+    const uint8_t short_string[] = {ND698_TYPE_OCTET_STRING, 5, 1, 2};
+    const uint8_t long_form_string[] = {ND698_TYPE_OCTET_STRING, 0x82, 0x01, 0x00, 1};
+    const uint8_t truncated_array[] = {ND698_TYPE_ARRAY, 2, ND698_TYPE_BOOL, 0};
+    const uint8_t truncated_scalar[] = {ND698_TYPE_LONG, 0};
 
     TEST_ASSERT_EQUAL_UINT16(0,
         axdr_get_len(short_string, sizeof(short_string)));
