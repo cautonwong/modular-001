@@ -20,8 +20,8 @@
 | 目标级 `component.yaml` | 约 90 条显式路径 | 手工列举文件，目录一变就要同步，容易漂移 |
 
 设计目标：target 目录回到“组合根 + 板级 + 测试 + 构建描述”四类；业务规则
-进 domain/components，端口实现进 `app/ports`，薄适配器进 `app/adapters`；
-不再有 mapper、运行时管理器、原厂 HAL 和通用对象访问。
+进 domain/components，端口实现（含翻译）进 `app/ports`，持久化布局进
+`app/persistence`；不再有 mapper、运行时管理器、原厂 HAL 和通用对象访问。
 
 ## 2. 终态目录
 
@@ -30,15 +30,10 @@ targets/stategrid_meter/
   app/                     # 组合根：装配、端口实现、产品上下文
     entry.c                # stategrid_meter_entry.c：创建上下文、绑端口、起节拍
     context.c/.h           # stategrid_context + 资源块/链接状态
-    ports/                 # 端口实现（消费者接口）
-      dl698_object_port.c
-      dl698_record_port.c
-      dl698_report_port.c
-      dl698_security_port.c
-      dl698_connect_security_port.c
-      dl698_esam_port.c
-      dl645_object_port.c
-    adapters/              # 薄翻译层：meter base、存储、显示/冻结/事件数据、费率
+    ports/                 # 所有消费者端口的方法表实现，按消费者分组
+      protocol/            # dl698/dl645 object/record/report/security/connect/ESAM
+      core/                # meter base、platform、timer、record storage、resource access
+      services/            # display/freeze/event data、metering 能量/输入、控制/状态
     persistence/           # 产品持久化布局、codec、meter record view（字节布局冻结）
     upgrade/               # 升级状态与信息
   board/                   # 引脚、寄存器访问、器件实例、ISR 入口、初始化顺序
@@ -56,30 +51,36 @@ targets/stategrid_meter/
 
 | 目录 | 放什么 | 不放什么 |
 |---|---|---|
-| `app/ports/` | 协议/域消费者端口的方法表实现：698/645 的 object/record/report/security/connect/ESAM 端口，按端口调用 domain/adapters | 业务规则、帧解析、字节布局、驱动 |
-| `app/adapters/` | 核心/共享端口（`components/core/ports`、domain、services 定义）的 target 实现与值翻译：meter base、platform、timer、UART 超时、record storage、storage device、event/freeze/display data、display/backlight/relay 控制、metering 能量/输入 | 业务判断（阈值、费率、事件判定）、协议帧构造（如 `fr_645_report` 应进协议/上报服务）、寄存器访问 |
+| `app/ports/protocol/` | 协议消费者端口的方法表实现：698/645 的 object/record/report/security/connect/ESAM | 业务规则、帧解析、字节布局、驱动 |
+| `app/ports/core/` | 核心端口的方法表实现：meter base、platform、timer、record storage、resource access | 业务判断、寄存器访问 |
+| `app/ports/services/` | services/domain 端口的方法表实现：display/freeze/event data、metering 能量/输入、display/backlight/relay 控制与状态 | 业务规则（阈值、费率、事件判定）、协议帧构造 |
 | `app/persistence/` | 产品持久化字节布局与 codec：`meter_record.h`、`meter_base_view.h`、`legacy_control_block.h`、EC2 能量布局/record/codec/store、费率字节格式 | 业务规则、EEPROM/flash 块驱动、器件初始化、参数默认值策略 |
 | `app/upgrade/` | 升级状态与信息（产品决定桩去留） | 升级协议帧（进 components）、flash 驱动（infra） |
 
-一句话边界：`ports` = 协议/域端口方法表；`adapters` = 核心/共享端口方法表 +
-翻译；`persistence` = 冻结字节布局与 codec；`board` = 引脚/寄存器；`infra` =
-驱动/HAL；`domain`/`components` = 规则与协议。
+**没有单独的 adapters 层。** 端口实现里的取值、换算、状态视图都写在该端口
+文件内；业务判断进 domain/services，协议帧构造进 components/protocol。
+`fr_645_report.c` 这类构帧代码不留在 target。
+
+一句话边界：`ports` = 所有消费者端口方法表；`persistence` = 冻结字节布局与
+codec；`board` = 引脚/寄存器；`infra` = 驱动/HAL；`domain`/`components` =
+规则与协议。
 
 ## 3. 迁移映射
 
 | 现路径 | 去向 | 波次 | 说明 |
 |---|---|---|---|
-| `app/*_port.c` | `app/ports/` | W0 | 机械移动；`component.yaml` 拆分 |
-| `app/*_adapter.c`、`app/meter_*`、`app/storage_device.c`、`app/timer_*`、`app/platform_adapter.c` | `app/adapters/` | W0 | 机械移动 |
+| `app/*_port.c` | `app/ports/protocol/` | W0 | 机械移动；`component.yaml` 拆分 |
+| `app/*_adapter.c`、`app/meter_*`、`app/storage_device.c`、`app/timer_*`、`app/platform_adapter.c`、`app/record_*` | `app/ports/core/` 或 `app/ports/services/` | W0 | 按端口归属分组；翻译留在端口实现内 |
 | `app/stategrid_meter_entry.c`、`app/stategrid_context.*` | `app/entry.c`、`app/context.*` | W0 | 机械改名 |
 | `app/port.h`、`app/port_header/` | `app/ports/` 或 `app/` | W0 | 删除独立组件，头随端口走 |
-| `app/display.c`、`app/display/` | `components/services/display` + `app/adapters/display_*` | W5 | 渲染规则进 services，LCD 端口由 target 提供 |
-| `app/events/`、`app/freeze/`、`app/tariff/`、`app/apps/` | `domain/*` + `components/services/*` + 薄适配器 | W5 | 复用 ROM 方案 E 的合并结果 |
-| `app/metering/` | `domain/metering` + `components/services/metering` + 适配器 | W5 | 统一计量入口 |
+| `app/display.c`、`app/display/` | `components/services/display` + `app/ports/services/` | W5 | 渲染规则进 services，LCD 端口由 target 实现 |
+| `app/events/`、`app/freeze/`、`app/tariff/`、`app/apps/` | `domain/*` + `components/services/*` + 端口实现 | W5 | 复用 ROM 方案 E 的合并结果 |
+| `app/metering/` | `domain/metering` + `components/services/metering` + 端口实现 | W5 | 统一计量入口 |
+| `app/adapters/` | 删除目录，内容并入 `app/ports/` | W0 | 不保留 adapter 层 |
 | `app/dl698_mapper_compat.*` | 删除 | W2 | 随 698 mapper |
-| `mapper_645/`、`mapper_698/` | 删除 | W1/W2 | ROM 方案 A/B；生成式显式 switch 进 `app/ports/` |
+| `mapper_645/`、`mapper_698/` | 删除 | W1/W2 | ROM 方案 A/B；生成式显式 switch 进 `app/ports/protocol/` |
 | `tools/app_resource_tool/` | 删除 | W4 | ROM 方案 D；调用点迁资源端口 |
-| `security/dl698_esam_port.c` | `app/ports/` | W5 | 产品端口 |
+| `security/dl698_esam_port.c` | `app/ports/protocol/` | W5 | 产品端口 |
 | `security/fr_698_esam.c`、`esam_pro.c` | `infra/drivers/security/esam/` | W5 | 芯片命令层；把 `stategrid_context_t` 换成不透明 ESAM 命令 ctx + data 缓冲指针（唯一非机械移动） |
 | `persistence/` | `app/persistence/` | W5 | 机械移动 |
 | `upgrade/` | `app/upgrade/` | W5 | 产品决定桩去留 |
@@ -90,15 +91,14 @@ targets/stategrid_meter/
 ## 4. 组件与清单
 
 - 目录级组件：`target.stategrid_meter`（entry/context/board/tests 的显式短列表）、
-  `target.stategrid_meter.ports`、`target.stategrid_meter.adapters`、
-  `target.stategrid_meter.persistence`、`platform.stategrid_upgrade`、
-  `infra.security.esam`（命令层）。
+  `target.stategrid_meter.ports`、`target.stategrid_meter.persistence`、
+  `platform.stategrid_upgrade`、`infra.security.esam`（命令层）。
 - `product.yaml` 按组件选目录；目标级 `component.yaml` 不再出现约 90 条
   逐文件路径。
-- `app/port_header`、`target.stategrid_meter.apps`、`.events`、`.freeze`、
-  `.metering`、`.tariff`、`.mapper_645`、`.mapper_698`、`.tools` 这些组件
-  随迁移删除；删除前先确认 `check:components` 与 `product_manifest --check-all`
-  的闭包。
+- `app/port_header`、`target.stategrid_meter.adapters`、
+  `target.stategrid_meter.apps`、`.events`、`.freeze`、`.metering`、`.tariff`、
+  `.mapper_645`、`.mapper_698`、`.tools` 这些组件随迁移删除；删除前先确认
+  `check:components` 与 `product_manifest --check-all` 的闭包。
 - `check:folder-shape`：迁移后同一目录不再有 `x_` 前缀兄弟与 `x/` 子目录并存。
 
 ## 5. 门禁与机械同步
@@ -112,9 +112,9 @@ mapper/security 路径）、`tests/CMakeLists.txt`、`tools/check-firmware-link.
 
 ## 6. 波次与验收
 
-- W0（无 ROM 影响，机械）：build 描述合并、`app/ports`/`app/adapters` 分组、
-  组件清单瘦身、陈旧 vcxproj 审计。
-- W1/W2：删 mapper，生成式显式 switch 落 `app/ports/`。
+- W0（无 ROM 影响，机械）：build 描述合并、`app/ports/{protocol,core,services}`
+  分组、删除 `app/adapters/`、组件清单瘦身、陈旧 vcxproj 审计。
+- W1/W2：删 mapper，生成式显式 switch 落 `app/ports/protocol/`。
 - W4：删运行时资源管理器。
 - W5：业务实现合并 + security/persistence/upgrade 迁移。
 - W6：board 接管寄存器访问（ROM 方案 F）。
