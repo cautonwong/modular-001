@@ -62,12 +62,14 @@ int check_upreport_esam_rn_mac(void *instance,
     return report_check_result;
 }
 
+static uint16_t last_report_len;
+
 uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu,
-                                 uint8_t apdu_len, uint8_t *dst)
+                                 uint16_t apdu_len, uint8_t *dst)
 {
     (void)instance;
     (void)apdu;
-    (void)apdu_len;
+    last_report_len = apdu_len;
     memset(dst, 0x5A, 16);
     return 0;
 }
@@ -97,6 +99,7 @@ void setUp(void)
     chip_data_len = 0;
     report_check_result = 1;
     report_check_calls = 0;
+    last_report_len = 0;
     chip_abnormal = ND_STATUS_RESET;
 }
 
@@ -385,6 +388,12 @@ static void test_report_sign_writes_only_the_four_mac_bytes(void)
     TEST_ASSERT_EQUAL_UINT8(0x5A, out[0]);
     TEST_ASSERT_EQUAL_UINT8(0x00, out[4]);
     TEST_ASSERT_EQUAL_UINT8(0x00, out[7]);
+    TEST_ASSERT_EQUAL_UINT16(3, last_report_len);
+
+    /* The report body is not truncated to eight bits. */
+    req.data_len = 300;
+    TEST_ASSERT_EQUAL_INT(0, port()->report_sign(&esam, &req, &rsp));
+    TEST_ASSERT_EQUAL_UINT16(300, last_report_len);
 }
 
 int main(void)

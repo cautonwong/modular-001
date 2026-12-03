@@ -13,7 +13,7 @@
 
 /* Defined by the product ESAM file and not declared in the legacy header. */
 uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu,
-                                 uint8_t apdu_len, uint8_t *dst);
+                                 uint16_t apdu_len, uint8_t *dst);
 
 /* Report ack RN buffer: 12 random bytes plus four zero bytes, as the legacy
  * __verification_RN built it. */
@@ -253,7 +253,25 @@ static int esam_encode(void *ctx,
 
     if ((esam == NULL) || (esam->instance == NULL) || (req == NULL)
         || (rsp == NULL) || (req->out == NULL) || (req->mac_out == NULL)
-        || (req->mac_capacity < 4u)) {
+        || (req->mac_capacity < 4u)
+        || ((req->data == NULL) && (req->data_len != 0u))
+        || ((req->rn == NULL) && (req->rn_len != 0u))) {
+        return -1;
+    }
+    /* Only the RN mechanisms stage the nonce; SID and SID_MAC clear it. */
+    if ((req->verification_choice == ND_SECURITY_AUTH_RN)
+        || (req->verification_choice == ND_SECURITY_AUTH_RN_MAC)) {
+        if ((uint32_t)req->data_len + (uint32_t)req->rn_len > cache_max) {
+            return -1;
+        }
+    } else if (req->data_len > cache_max) {
+        return -1;
+    }
+    /* The terminal-session SID_MAC command appends a six-byte APDU header to
+     * the staged body. */
+    if ((req->from_terminal != 0u)
+        && (req->verification_choice == ND_SECURITY_AUTH_SID_MAC)
+        && ((uint32_t)req->data_len + 6u > cache_max)) {
         return -1;
     }
 
@@ -276,7 +294,7 @@ static int esam_encode(void *ctx,
     output.data = req->out;
     output.data_len = capacity;
     output.MAC_data = req->mac_out;
-    output.MAC_len = 16;
+    output.MAC_len = 0;
 
     fr_698_handle_esam(esam->instance, &input, &output);
     if ((output.esam_err_no == 0x9000)
@@ -306,7 +324,7 @@ static int esam_report_sign(void *ctx,
      * zeroed bytes on failure; keep that. The chip writes 16 bytes, so it
      * gets its own buffer and only the four MAC bytes reach the caller. */
     (void)get_upreport_esam_rn_mac(esam->instance, (uint8_t *)req->data,
-                                   (uint8_t)req->data_len, mac);
+                                   req->data_len, mac);
     memcpy(req->mac_out, mac, 4);
     rsp->result = 1;
     rsp->mac_len = 4;

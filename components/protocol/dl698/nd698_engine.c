@@ -221,6 +221,31 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
     return 1;
 }
 
+/* An error raised while handling a secured request is still protected: the
+ * legacy gatekeeper encoded the error APDU through the same security path. */
+static void build_inner_error(nd698_engine_t *engine, uint8_t dar,
+                              uint8_t security_wrapped,
+                              const nd698_esam_fields_t *fields)
+{
+    uint16_t len;
+
+    engine->response[0] = ND698_SVC_ERROR_RESPONSE;
+    engine->response[1] = engine->request.piid;
+    engine->response[2] = dar;
+    engine->response_len = 3;
+    len = engine->response_len;
+    if (security_wrapped) {
+        if (security_wrap(engine, &len, fields)) {
+            engine->response_len = len;
+            queue_response(engine, ND698_SVC_SECURITY_RESPONSE);
+            return;
+        }
+        build_service_error(engine, DAR_OTHERS_ERROR);
+        return;
+    }
+    queue_response(engine, ND698_SVC_ERROR_RESPONSE);
+}
+
 static void handle_inner(nd698_engine_t *engine, uint16_t offset,
                          uint8_t security_wrapped,
                          const nd698_esam_fields_t *esam_fields)
@@ -237,7 +262,8 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
 
     if (nd698_request_parse((nd_span_t){ engine->apdu, engine->apdu_len },
                             offset, engine->now, request) != 0) {
-        build_error(engine, DAR_HARDWARE_INVALID);
+        build_inner_error(engine, DAR_HARDWARE_INVALID, security_wrapped,
+                          esam_fields);
         return;
     }
 
@@ -268,16 +294,19 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
                                          &zero_service);
         break;
     default:
-        build_error(engine, DAR_TEMP_INVALID);
+        build_inner_error(engine, DAR_TEMP_INVALID, security_wrapped,
+                          esam_fields);
         return;
     }
 
     if (result.status != ND698_STATUS_OK) {
-        build_error(engine, (uint8_t)result.dar);
+        build_inner_error(engine, (uint8_t)result.dar, security_wrapped,
+                          esam_fields);
         return;
     }
     if (body_len == 0u) {
-        build_error(engine, DAR_OTHERS_ERROR);
+        build_inner_error(engine, DAR_OTHERS_ERROR, security_wrapped,
+                          esam_fields);
         return;
     }
     if ((service == ND698_SVC_GET_REQUEST)
@@ -487,6 +516,11 @@ static void handle_request(nd698_engine_t *engine, nd_span_t apdu)
     }
     if (request->service == ND698_SVC_RELEASE_REQUEST) {
         handle_release(engine);
+        return;
+    }
+    if (request->service == ND698_SVC_REPORT_RESPONSE) {
+        /* Report ack: the legacy gatekeeper consumed it and sent nothing.
+         * Confirming the reported record is the report policy path. */
         return;
     }
     handle_inner(engine, offset, security_wrapped, &engine->esam_fields);

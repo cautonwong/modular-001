@@ -14,10 +14,12 @@
  * burst. `esam ok|deny|fault` in the scenario selects the outcome: allow,
  * reject every verification with 0x6985, or drop the bus for a chip fault.
  *
- * MAC convention (mirrored by tests/acceptance/protocol.py): four bytes of
- * FNV-1a over the command head followed by the protected bytes. SID
- * verification treats the trailing four payload bytes as the received MAC;
- * the other commands return the MAC the caller compares or appends.
+ * MAC convention (mirrored by the acceptance helpers): four bytes of FNV-1a
+ * over the command head followed by the plaintext bytes. The SID verification
+ * uses the low byte of the wire SID as the model mode: bit0 = ciphertext,
+ * bit1 = SID without a MAC. Ciphertext bytes go through a reversible XOR
+ * transform so the twin actually exercises encryption/decryption; the RN
+ * commands are modelled for plaintext only.
  */
 
 enum {
@@ -25,6 +27,7 @@ enum {
     SIM_ESAM_RX_MAX = 2048,
     SIM_ESAM_RN_LEN = 16,
     SIM_ESAM_MAC_LEN = 4,
+    SIM_ESAM_CIPHER_XOR = 0x5A,
     SIM_ESAM_STATUS_OK = 0x9000,
     SIM_ESAM_STATUS_LEN = 0x6700,
     SIM_ESAM_STATUS_DENIED = 0x6985,
@@ -96,21 +99,47 @@ static void esam_reply(uint16_t status, const uint8_t *data, uint16_t len)
     bus.rx_pos = 0;
 }
 
-static uint16_t esam_sid_verify(const uint8_t head[4], const uint8_t *payload,
-                                uint16_t len, uint8_t *out)
+static void esam_crypt(uint8_t *data, uint16_t len)
 {
+    uint16_t i;
+
+    for (i = 0; i < len; i++) {
+        data[i] ^= SIM_ESAM_CIPHER_XOR;
+    }
+}
+
+static uint16_t esam_sid_verify(const uint8_t head[4], const uint8_t *payload,
+                                uint16_t len, uint8_t *out, uint16_t *out_len)
+{
+    uint8_t mode = (uint8_t)(head[3] & 0x03u);
+    int sid_only = (mode & 0x02u) != 0;
+    int cipher = (mode & 0x01u) != 0;
+    uint16_t data_len = len;
     uint8_t mac[4];
 
-    if (len < SIM_ESAM_MAC_LEN) {
-        return SIM_ESAM_STATUS_LEN;
+    if (!sid_only) {
+        if (len < SIM_ESAM_MAC_LEN) {
+            return SIM_ESAM_STATUS_LEN;
+        }
+        data_len = (uint16_t)(len - SIM_ESAM_MAC_LEN);
     }
-    esam_mac(mac, head, payload, (uint16_t)(len - SIM_ESAM_MAC_LEN));
-    if ((sim_esam_mode == SIM_ESAM_DENY)
-        || (memcmp(mac, payload + len - SIM_ESAM_MAC_LEN,
-                   SIM_ESAM_MAC_LEN) != 0)) {
+    if (data_len != 0u) {
+        memcpy(out, payload, data_len);
+        if (cipher) {
+            esam_crypt(out, data_len);
+        }
+    }
+    if (sim_esam_mode == SIM_ESAM_DENY) {
         return SIM_ESAM_STATUS_DENIED;
     }
-    memcpy(out, payload, len - SIM_ESAM_MAC_LEN);
+    if (!sid_only) {
+        /* The wire MAC covers the plaintext data unit. */
+        esam_mac(mac, head, out, data_len);
+        if (memcmp(mac, payload + data_len, SIM_ESAM_MAC_LEN) != 0) {
+            return SIM_ESAM_STATUS_DENIED;
+        }
+    }
+    *out_len = data_len;
     return SIM_ESAM_STATUS_OK;
 }
 
@@ -232,9 +261,16 @@ static void esam_execute(void)
             memcpy(data + want, mac, SIM_ESAM_MAC_LEN);
             len = (uint16_t)(want + SIM_ESAM_MAC_LEN);
         } else if ((head[1] == 0x1Cu) || (head[1] == 0x24u)) {
+            int cipher = (head[3] == 0x12u) || (head[3] == 0xA6u)
+                         || (head[3] == 0xA7u);
+            int with_mac = (head[3] != 0x12u) && (head[3] != 0xA6u);
+
             memcpy(data, payload, payload_len);
+            if (cipher) {
+                esam_crypt(data, payload_len);
+            }
             len = payload_len;
-            if ((head[3] != 0x12u) && (head[3] != 0xA6u)) {
+            if (with_mac) {
                 esam_mac(mac, head, payload, payload_len);
                 memcpy(data + payload_len, mac, SIM_ESAM_MAC_LEN);
                 len = (uint16_t)(payload_len + SIM_ESAM_MAC_LEN);
@@ -243,10 +279,10 @@ static void esam_execute(void)
             status = SIM_ESAM_STATUS_INS;
         }
     } else {
-        status = esam_sid_verify(head, payload, payload_len, data);
-        if (status == SIM_ESAM_STATUS_OK) {
-            len = (uint16_t)(payload_len - SIM_ESAM_MAC_LEN);
-        }
+        uint16_t sid_len = 0;
+
+        status = esam_sid_verify(head, payload, payload_len, data, &sid_len);
+        len = (status == SIM_ESAM_STATUS_OK) ? sid_len : 0u;
     }
     esam_reply(status, data, len);
 }

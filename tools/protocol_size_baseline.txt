@@ -1,6 +1,6 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: ESAM verify 契约接线：nd698_esam_verify 返回 rn_len/apdu_len_add，engine 校验机制字段总长并把 stored RN 长度写入 session.rn_len，RN 响应 MAC 才能覆盖随机数
+# --allow-raise: 对抗评审 E1/P2：安全请求的内层错误也走 security_wrap，REPORT_Response 成功保持静默（旧 gatekeeper 语义）
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 293
 components/protocol/dl645/nd645_frame.c 121
@@ -8,7 +8,7 @@ components/protocol/dl645/nd645_report.c 89
 components/protocol/dl645/nd645_request.c 199
 components/protocol/dl698/nd698_axdr.c 622
 components/protocol/dl698/nd698_axdr_codec.c 439
-components/protocol/dl698/nd698_engine.c 673
+components/protocol/dl698/nd698_engine.c 707
 components/protocol/dl698/nd698_esam.c 229
 components/protocol/dl698/nd698_frame.c 283
 components/protocol/dl698/nd698_object.c 641
@@ -20,4 +20,4 @@ components/protocol/dl698/nd698_segment.c 172
 components/protocol/dl698/nd698_session.c 465
 components/protocol/dl698/nd698_time.c 89
 components/protocol/dl698/parameter_port.c 21
-total 5947
+total 5981

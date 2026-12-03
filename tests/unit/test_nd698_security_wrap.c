@@ -175,6 +175,71 @@ static void test_unwrap_rejects_a_frame_with_trailing_bytes(void)
     TEST_ASSERT_EQUAL_UINT8(DAR_HARDWARE_INVALID, engine.response[2]);
 }
 
+static void test_report_ack_is_consumed_without_a_response(void)
+{
+    static const uint8_t report_ack[] = { 0x08, 0x01, 0x01, 0x00,
+                                          0x00, 0x00, 0x00 };
+    uint8_t response[64];
+    uint16_t total = 0;
+    uint8_t i;
+
+    engine.apdu[total++] = ND698_SVC_SECURITY_RESPONSE;
+    engine.apdu[total++] = 0x00; /* plaintext */
+    engine.apdu[total++] = (uint8_t)sizeof(report_ack);
+    memcpy(engine.apdu + total, report_ack, sizeof(report_ack));
+    total = (uint16_t)(total + sizeof(report_ack));
+    engine.apdu[total++] = 0x01; /* RN verification */
+    engine.apdu[total++] = 0x10;
+    for (i = 0; i < 16u; i++) {
+        engine.apdu[total++] = i;
+    }
+    engine.apdu_len = total;
+    engine.bind.security_port = &fake_security_port;
+    engine.bind.esam_port = &fake_port;
+    fake_mechanism_len = 17; /* the 16-byte RN octet plus its header */
+    fake_rn_len = 16;
+
+    handle_request(&engine, (nd_span_t){ engine.apdu, engine.apdu_len });
+    TEST_ASSERT_EQUAL_INT(
+        0, nd698_engine_take_response(
+               &engine, (nd_mut_span_t){ response, sizeof(response), 0 }));
+}
+
+static void test_inner_error_of_a_secured_request_is_protected(void)
+{
+    static const uint8_t inner[] = { 0x05, 0x09, 0x01, 0x02,
+                                     0x03, 0x04, 0x05, 0x06 };
+    uint8_t response[64];
+    uint16_t total = 0;
+    uint8_t i;
+    int len;
+
+    engine.apdu[total++] = ND698_SVC_SECURITY_REQUEST;
+    engine.apdu[total++] = 0x00;
+    engine.apdu[total++] = (uint8_t)sizeof(inner);
+    memcpy(engine.apdu + total, inner, sizeof(inner));
+    total = (uint16_t)(total + sizeof(inner));
+    engine.apdu[total++] = 0x01; /* RN verification */
+    engine.apdu[total++] = 0x10;
+    for (i = 0; i < 16u; i++) {
+        engine.apdu[total++] = i;
+    }
+    engine.apdu_len = total;
+    engine.bind.security_port = &fake_security_port;
+    engine.bind.esam_port = &fake_port;
+    fake_out_len = sizeof(inner); /* the fake keeps the protected APDU */
+    fake_mechanism_len = 17;
+    fake_rn_len = 16;
+
+    handle_request(&engine, (nd_span_t){ engine.apdu, engine.apdu_len });
+    len = nd698_engine_take_response(
+        &engine, (nd_mut_span_t){ response, sizeof(response), 0 });
+    TEST_ASSERT_TRUE(len > 0);
+    TEST_ASSERT_EQUAL_UINT8(ND698_SVC_SECURITY_RESPONSE, response[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x00, response[1]);
+    TEST_ASSERT_EQUAL_UINT8(sizeof(inner), response[2]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -182,5 +247,7 @@ int main(void)
     RUN_TEST(test_wrap_rejects_a_length_beyond_the_response_capacity);
     RUN_TEST(test_unwrap_bounds_the_inner_apdu_to_the_data_unit);
     RUN_TEST(test_unwrap_rejects_a_frame_with_trailing_bytes);
+    RUN_TEST(test_report_ack_is_consumed_without_a_response);
+    RUN_TEST(test_inner_error_of_a_secured_request_is_protected);
     return UNITY_END();
 }

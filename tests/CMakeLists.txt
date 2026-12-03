@@ -344,6 +344,22 @@ target_sources(test_nd698_esam PRIVATE
 target_sources(test_dl698_esam_port PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/security/dl698_esam_port.c
 )
+target_sources(test_esam_port_bounds PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/security/dl698_esam_port.c
+    ${BLADE_ROOT}/targets/stategrid_meter/security/fr_698_esam.c
+    ${BLADE_ROOT}/targets/stategrid_meter/security/esam_pro.c
+    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
+)
+target_compile_options(test_esam_port_bounds PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_esam_port_bounds PRIVATE -Wl,--gc-sections)
+target_include_directories(test_esam_port_bounds PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/security
+    ${BLADE_ROOT}/components/protocol/dl698
+)
 target_sources(test_nd698_report PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_report.c
 )

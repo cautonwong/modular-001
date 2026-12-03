@@ -1,6 +1,8 @@
 #include "components/protocol/dl698/nd698_types.h"
+#include <string.h>
 #include "fr_698_esam.h"
 #include "infra/security/esam/io_type.h"
+#include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
@@ -88,10 +90,11 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
-    uint16_t offset = 0; 
+    uint16_t offset = 0;
     uint16_t data_len = 0;
     uint32_t addr = 0;
-    
+
+    (void)len;    
     offset = axdr_decode(TYPE_octet_string, buf, &data_len);
     input.data      = buf+offset;
     input.data_len  = data_len;
@@ -347,6 +350,7 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
     int request = 0;
     struct esam_698_data_t param;
 
+    (void)pipeline;
 
     if (nd_meter_status_esam_power(instance) == 0) //电源未开启
     {
@@ -373,6 +377,7 @@ int esam_self_check(void *instance, void *pipeline)
 {
     uint8_t result = 0, temp[42] = {0};
 
+    (void)pipeline;
 
     result = read_esam_no(instance, temp);
     
@@ -395,20 +400,24 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
     struct esam_698_data_t param;
 
     if(0 == p_input->cmd_type){
-      
+
         if((verification_choice_RN == p_input->verification_choice)||
           (verification_choice_RN_MAC == p_input->verification_choice))
         {
             request = esam_type_rn_mac_cmd;
             if(SECURITY_CHOICE_0_Plaintext == p_input->security_choice) {
                 p_input->cmd_type = 1;
+            } else if(verification_choice_RN == p_input->verification_choice) {
+                p_input->cmd_type = 2;
+            } else {
+                p_input->cmd_type = 3;
             }
         }
-        
+
         if((verification_choice_SID_MAC == p_input->verification_choice)||
            (verification_choice_SID == p_input->verification_choice)){
             request = esam_type_sid_mac_cmd;
-            
+
             if((SECURITY_CHOICE_1_Ciphertext == p_input->security_choice) &&
                (verification_choice_SID == p_input->verification_choice)){
                 p_input->cmd_type = 2;
@@ -425,7 +434,6 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
                 request = esam_type_sid_mac_cmd;
             }
         }
-        p_output->MAC_len = 4;
     }else{
       
         if((verification_choice_RN == p_input->verification_choice)||
@@ -451,8 +459,8 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
     return esam_pro_handle(instance, fd, request, (void *)&param);
 }
 
-//主动上报  
-uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint8_t apdu_len , uint8_t *dst)
+//主动上报
+uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint16_t apdu_len , uint8_t *dst)
 {
     int fd = 0;
     int request = esam_type_upreport_cmd;
@@ -481,7 +489,6 @@ int check_upreport_esam_rn_mac(void *instance, struct esam_698_input_t *p_input,
     int fd = 0;
     int request = esam_type_upreportcheck_cmd;
     struct esam_698_data_t param;
-    int ret = 0;
     //struct esam_698_input_t  input = {0};
     //struct esam_698_output_t output= {0};
 
@@ -504,7 +511,6 @@ int check_upreport_esam_rn_mac(void *instance, struct esam_698_input_t *p_input,
 void esam_sec_pro(void *instance, void *pipeline)
 {
     uint16_t close_delay = nd_meter_status_esam_close_delay(instance);
-    uint32_t s_addr;
 
     if (close_delay > 0)
     {

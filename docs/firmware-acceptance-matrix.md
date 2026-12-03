@@ -250,7 +250,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-698-002 | SET | 698 SET 请求 | 参数生效，重启保持 | A | P0 | 无 |
 | ACC-698-003 | ACTION | 698 ACTION 请求 | 方法执行，ACTION 响应 DAR 成功且字段正确 | A | P0 | 无（本 ACTION 只清上报确认标志，不写事件记录；事件路径由 ACC-698-012 覆盖） |
 | ACC-698-004 | REPORT | 主动上报 | 上报对象、通道、帧正确 | X | P0 | 主动上报走 PLC 通道，孪生只捕获 RS485-1；3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化，空白镜像 GET 0x33200200 返回 DAR 255 |
-| ACC-698-005 | 安全/ESAM | 安全请求 | MAC/加密/拒绝正确 | A | P0 | 无（host 孪生 ESAM 模型覆盖密文 SID_MAC 解密、MAC 尾和错误 MAC/芯片拒绝；真机 ESAM 与 HIL 未验证） |
+| ACC-698-005 | 安全/ESAM | 安全请求 | MAC/加密/拒绝正确 | A | P0 | 无（host 孪生用可逆变换覆盖 SID_MAC 密文与 MAC 尾、明文 RN/RN_MAC、错误 MAC 与芯片拒绝；SID-only 仅端口单测，密文 RN/RN_MAC 请求解密未建模；真机 ESAM 与 HIL 未验证） |
 | ACC-698-006 | 分帧/分段 | 长响应/长请求 | 分帧重组正确 | A | P0 | 无 |
 | ACC-698-007 | 地址/连接 | 建链、心跳、断开 | 连接状态与超时正确 | X | P0 | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 |
 | ACC-698-008 | 事件/冻结读取 | 698 读记录 | last-N 读取返回事件/月冻结记录内容 | A | P0 | 无（选择器、事件号、时间与时间范围选择由 ACC-698-013 覆盖） |
@@ -275,11 +275,11 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ID | 能力 | 触发 | 验收判据 | 现状 | 优先级 | 阻塞 |
 |---|---|---|---|---|---|---|
 | ACC-SEC-001 | 安全模式查找 | 不同 OI/命令 | 允许/拒绝符合表 | A | P0 | 无 |
-| ACC-SEC-002 | 安全请求校验 | 构造请求 | 字段、MAC、权限正确 | A | P1 | 无（host 孪生 ESAM 模型覆盖 SID_MAC 密文、RN 明文和错误 MAC 拒绝；真机 ESAM 与 HIL 未验证） |
+| ACC-SEC-002 | 安全请求校验 | 构造请求 | 字段、MAC、权限正确 | A | P1 | 无（host 孪生用可逆变换覆盖 SID_MAC 密文、RN 明文和错误 MAC 拒绝；真机 ESAM 与 HIL 未验证） |
 | ACC-SEC-003 | ESAM 结果 | 错误码/校验结果 | 返回码和事件正确 | X | P2 | ESAM 结果不可观测：`openM_ioctl` 桩返回 -1，孪生没有 ESAM 响应模型 |
 | ACC-SEC-004 | 密钥更新 | 645/698 密钥帧 | 版本更新，旧密钥失效 | X | P2 | 密钥更新缺少产品规范且依赖 ESAM；孪生无 ESAM 会话，无法验证密钥写入/生效 |
 | ACC-SEC-005 | 红外/明文限制 | 红外访问明文对象 | 按策略拒绝/允许 | X | P1 | 红外通道不在孪生观测范围：RS485-1 之外的 TX 未捕获，IR RX 注入触发 SIGSEGV |
-| ACC-SEC-006 | 安全模式转换 | 明文 GET、密文 MAC、SET/ACTION | 各模式允许/拒绝/返回 DAR 正确 | A | P0 | 无（host 孪生 ESAM 模型覆盖密文+MAC 的 ACTION 允许路径，与明文 RN 的 DAR 20 对照；真机 ESAM 与 HIL 未验证） |
+| ACC-SEC-006 | 安全模式转换 | 明文 GET、密文 MAC、SET/ACTION | 各模式允许/拒绝/返回 DAR 正确 | A | P0 | 无（host 孪生用可逆变换覆盖密文+MAC 的 ACTION 允许路径，与明文 RN 的 DAR 20 对照；真机 ESAM 与 HIL 未验证） |
 
 ### 6.12 上报
 
