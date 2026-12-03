@@ -5,7 +5,7 @@
 ## 1. 硬指标与当前落差
 
 所有产品 ROM load span 必须小于 100 KiB（102,400 B），不砍功能，优先优化设计。
-gate 不变，本方案只讨论设计。
+gate 不变，本方案只讨论设计。下文预算统一用 KiB（1 KiB = 1024 B）。
 
 测量方法：`tools/check-firmware-link.py --product
 meter_electricity_single_phase_cn --elf <out.elf> --map <out.map>`，再按
@@ -14,36 +14,36 @@ load span；分文件数字来自链接 map 的 `.text*`/`.rodata*` 输入段。
 
 | 项 | 当前 |
 |---|---:|
-| ROM load span（含 ESAM verify 两次提交） | 212,155 B |
+| ROM load span（含 ESAM verify 两次提交） | 212,155 B = 207.2 KiB |
 | 100 KiB 上限 | 102,400 B |
-| 差额 | 109,755 B |
+| 差额 | 109,755 B = 107.2 KiB |
 | `.bss` | 32,740 B（32 KiB RAM 仅余 4 B；本方案不新增 RAM） |
 
-按地图分组的 live `.text + .rodata`（合计 211,857 B）：
+按地图分组的 live `.text + .rodata`（合计 211,857 B = 206.9 KiB）：
 
-| 区域 | 字节 | 说明 |
-|---|---:|---|
-| `targets/stategrid_meter/app` | 54,808 | 计量、显示、冻结、事件、适配器、入口 |
-| `targets/stategrid_meter/mapper_698` | 47,948 | 旧 698 对象处理器与表 |
-| `targets/stategrid_meter/mapper_645` | 31,262 | 旧 645 处理器与 645 ID 表 |
-| `components/protocol/dl698` | 17,188 | 新 698 引擎 |
-| `libc/libgcc` | 14,206 | 软浮点 7,554；`asin/sqrt` 1,404；memcpy/memmove 1,208 |
-| `infra/soc/v85xxp` | 9,420 | vendor 库与 SoC 文件 |
-| `tools (resource_tool)` | 6,510 | 旧资源管理器 |
-| `board` + `security` | 11,779 | 板级、ESAM 命令层 |
-| `components/protocol/dl645` | 2,850 | 新 645 引擎 |
-| 其余 domain/infra/core/persistence | ~18,000 | 逐个小于 1 KB |
+| 区域 | 字节 | KiB | 说明 |
+|---|---:|---:|---|
+| `targets/stategrid_meter/app` | 54,808 | 53.5 | 计量、显示、冻结、事件、适配器、入口 |
+| `targets/stategrid_meter/mapper_698` | 47,948 | 46.8 | 旧 698 对象处理器与表 |
+| `targets/stategrid_meter/mapper_645` | 31,262 | 30.5 | 旧 645 处理器与 645 ID 表 |
+| `components/protocol/dl698` | 17,188 | 16.8 | 新 698 引擎 |
+| `libc/libgcc` | 14,206 | 13.9 | 软浮点 7.4 KiB；`asin/sqrt` 1.4 KiB；memcpy/memmove 1.2 KiB |
+| `infra/soc/v85xxp` | 9,420 | 9.2 | vendor 库与 SoC 文件 |
+| `tools (resource_tool)` | 6,510 | 6.4 | 旧资源管理器 |
+| `board` + `security` | 11,779 | 11.5 | 板级、ESAM 命令层 |
+| `components/protocol/dl645` | 2,850 | 2.8 | 新 645 引擎 |
+| 其余 domain/infra/core/persistence | ~18,000 | ~17.6 | 逐个小于 1 KiB |
 
-结论先说：mapper 层终态不存在，79 KB 的 645/698 旧处理器是**删除**，不是压缩。
-`ARCHITECTURE.md` 规定协议自行定义对象端口，`ENDSTATE.md` 3.3 要求终态没有
-通用对象访问 API、target mapper 残留按清单清零，且不引入按 key 查 handler 的
-运行时表；生成器只能生成显式 `switch` 并签入。按这个口径，W1–W8 估算合计
-104–116 KB，落点约 96–108 KB（100 KiB = 102,400 B）；第 10 节给出每波数字与
-保底路径。
+结论先说：mapper 层终态不存在，79 KB 的 645/698 旧处理器是**删除**，不是压缩；
+SoC 不走原厂 HAL，寄存器访问落到 target。`ARCHITECTURE.md` 规定协议自行定义
+对象端口，`ENDSTATE.md` 3.3 要求终态没有通用对象访问 API、target mapper 残留
+按清单清零，且不引入按 key 查 handler 的运行时表；生成器只能生成显式
+`switch` 并签入。按这个口径，W1–W8 估算合计约 106–115 KiB，落点约
+93–101 KiB；第 10 节给出每波数字与保底路径。
 
 ## 2. 候选 A：删除 645 mapper 层
 
-现状：`mapper_645/` **31.3 KB** live，另有 `CommTab`、`GET_record_sel_`、
+现状：`mapper_645/` **30.5 KiB** live，另有 `CommTab`、`GET_record_sel_`、
 `resource_map_698` 等通用对象访问残留。一个 ID 一个处理函数的形状把对象语义
 锁在 target，违反“协议自行定义对象端口”和“消费者定接口”。
 
@@ -58,100 +58,112 @@ load span；分文件数字来自链接 map 的 `.text*`/`.rodata*` 输入段。
    引用；目录不存在；`check:dead_code`、`check:layers`、`check:product-callers`
    通过。
 
-新增量：端口实现与生成的显式 switch 约 4–5 KB（复用现有 `nd645` 引擎、
-domain 和适配器），替换 31.3 KB。预计：**节省 26–27 KB**。风险：逐 ID
-语义等价；行为基线用 645 语料 oracle 和现有 acceptance 钉住，按域分批删旧
-文件，禁止两套实现同时链接。
+新增量：端口实现与生成的显式 switch 约 4–5 KiB（复用现有 `nd645` 引擎、
+domain 和适配器）。预计：**节省约 26 KiB**。风险：逐 ID 语义等价；行为基线
+用 645 语料 oracle 和现有 acceptance 钉住，按域分批删旧文件，禁止两套实现
+同时链接。
 
 ## 3. 候选 B：删除 698 mapper 层
 
-现状：`mapper_698/` **47.9 KB** live（其中 `.rodata` 约 11.4 KB：
-`mapper_698.c` 7.7、`factory_cfg` 2.0、645/事件表 1.7），另有
+现状：`mapper_698/` **46.8 KiB** live（其中 `.rodata` 约 11.1 KiB：
+`mapper_698.c` 7.5、`factory_cfg` 1.9、事件/参数表 1.7），另有
 `nd_get/nd_set/nd_action`、`fr_698_comm` 等残留。
 
 做法与 A 相同：对象/记录/参数端口实现放在 target 组合根，按 OI/OAD 生成
 签入的显式 `switch`；OAD 只出现在协议端口边界，内部模块用 domain key；
 参数、事件、冻结、控制各留通用实现，数据表保留为数据。
-预计：47.9 → 6–7 KB，**节省 41–42 KB**。风险：OI 数量多（验收矩阵 21 行），
+预计：46.8 → 6–7 KiB，**节省约 40 KiB**。风险：OI 数量多（验收矩阵 21 行），
 按域分批迁移，用 698 语料 oracle 与现有 acceptance 钉住。
 
 ## 4. 候选 C：删除软浮点与超越函数
 
-现状：`libgcc` 双精度 add/sub/mul/div 5,280 B，单精度 2,248 B，
-`asin/asinl` 956 + `sqrt` 448，合计 **8.9 KB**。计量、费率、显示里有
+现状：`libgcc` 双精度 add/sub/mul/div 5.2 KiB，单精度 2.2 KiB，
+`asin/asinl` 0.9 + `sqrt` 0.4，合计 **8.7 KiB**。计量、费率、显示里有
 double 运算。
 
 做法：电参/费率/显示改定点（Q 格式，按现有精度需求定标），相位/功率因数
 改用查表或整数近似；用属性测试对拍旧 double 结果，误差在验收阈值内。
-预计：**节省 8–9 KB**，同时提升执行性能（三大指标之一）。风险：费率与
+预计：**节省 8–9 KiB**，同时提升执行性能（三大指标之一）。风险：费率与
 计量精度必须逐项对拍，显示值需与当前外观一致。
 
 ## 5. 候选 D：旧资源管理器退役
 
-现状：`tools/app_resource_tool/resource_tool.c` 6.5 KB，是旧块/参数/日志
+现状：`tools/app_resource_tool/resource_tool.c` 6.4 KiB，是旧块/参数/日志
 管理器，新的 `core/ports/resource_access` 与 `infra/memory` 已存在。
 
 做法：把剩余调用点（`add_block`/`add_device`/`register_*`）迁到资源端口，
-删除旧实现。预计：6.5 → 1.5 KB，**节省约 5 KB**。风险：初始化顺序、
+删除旧实现。预计：6.4 → 1.5 KiB，**节省约 5 KiB**。风险：初始化顺序、
 EEPROM 布局字节不变（持久化验收）。
 
 ## 6. 候选 E：应用层旧实现合并（冻结/事件/费率/入口）
 
-现状：`app` 54.8 KB 中，`gs_freeze.c` 3.1、`gs_record.c` 2.4、事件 legacy
+现状：`app` 53.5 KiB 中，`gs_freeze.c` 3.0、`gs_record.c` 2.3、事件 legacy
 约 1.8、`touFee.c` 1.2、`meter_base_adapter` 2.2、`dl698_report_port` 2.4、
-`dl698_record_port` 2.0、`fr_645_report` 2.5。domain 已有对应实现。
+`dl698_record_port` 1.9、`fr_645_report` 2.4。domain 已有对应实现。
 
 做法：逐模块把 legacy 实现收敛到 domain/services，删除重复路径；入口
-`stategrid_meter_entry.c` 3.8 与 `driver_entry.c` 3.0 只保留组合根接线。
-预计：**节省 10–12 KB**。风险：事件/冻结记录字节格式与重启保持。
+`stategrid_meter_entry.c` 3.7 与 `driver_entry.c` 3.0 只保留组合根接线。
+预计：**节省 10–12 KiB**。风险：事件/冻结记录字节格式与重启保持。
 
-## 7. 候选 F：SoC vendor 库瘦身
+## 7. 候选 F：去掉原厂 HAL，寄存器访问落到 target
 
-现状：`infra/soc/v85xxp` 9.4 KB（`v8500_for_single.c` 3.0，`lib_pmu`
-2.9、`lib_gpio` 2.2、`lib_adc` 2.1 等）。部分函数只被 legacy driver 调用。
+现状：`infra/soc/v85xxp` 9.2 KiB，其中 vendor `Lib_Driver`（pmu/gpio/adc/
+lcd/iic 等）约 6 KiB，`v8500_for_single.c` 3.0 KiB。产品闭包仍在用原厂 HAL
+包装，target 的 board 层再包一层。
 
-做法：按实际用到的寄存器操作收敛为小型驱动端口，删除未用的 vendor 包装；
-iic/display 等按现有 `infra/drivers` 模式重写。
-预计：9.4 → 5 KB，**节省约 4–5 KB**。风险：低功耗/唤醒时序属于三大指标，
-必须有 HIL 或现有验收覆盖后才动。
+做法（按产品线“一块板一个产品、不做 board/device 抽象”的原则）：
+1. 产品闭包删除原厂 `Lib_Driver` 与 `v8500_for_single.c`；vendor 头只作
+   数据手册参考，不参与编译。
+2. `targets/stategrid_meter/board/` 增加**最小寄存器定义与访问**：只保留
+   产品实际用到的 UART/SPI/IIC/GPIO/ADC/PMU/LCD 位域和时序，寄存器宏与
+   访问函数归 target 所有，不上抽象层、不做驱动注册表。
+3. `infra/soc/v85xxp/v8500` 只保留启动、向量和链接所需的最小产物（若启动
+   也可由 target 持有，评审时一并决定）；`check:platform_boundary`、
+   `check:target_kernel` 的 baseline 随迁移机械更新，理由登记，不削弱门禁。
+
+预计：9.2 → 2–3 KiB，**节省 6–7 KiB**，并去掉一层间接调用（性能指标）。
+风险：PMU/低功耗/唤醒时序是三大指标，寄存器序列必须对照数据手册和现有
+时序验收，没有 HIL 证据前不改掉电安全路径；UART/SPI 的 Errata 行为要有
+注释出处。
 
 ## 8. 候选 G：冷 rodata 移外部 flash 或压缩
 
-现状：`.rodata` 共 15.9 KB，A/B 删除后仍留的冷表（事件目录、显示字符串、
-参数默认值）约 4–6 KB。板上有 4 MB 外部 NOR（MX25L3206E 驱动已在）。
+现状：`.rodata` 共 15.9 KiB，A/B 删除后仍留的冷表（事件目录、显示字符串、
+参数默认值）约 4–6 KiB。板上有 4 MB 外部 NOR（MX25L3206E 驱动已在）。
 
 做法（评审选一）：
 - 移到外部 flash：冷表按块读入小缓存，热路径表留内部 flash。预计内部
-  ROM **节省 4–6 KB**；代价是冷读延迟与外部 flash 依赖。
-- 留在内部但压缩：加约 0.5 KB 解压器，冷块上电解压到 RAM（RAM 只剩 4 B，
+  ROM **节省 4–6 KiB**；代价是冷读延迟与外部 flash 依赖。
+- 留在内部但压缩：加约 0.5 KiB 解压器，冷块上电解压到 RAM（RAM 只剩 4 B，
   需先腾出 RAM，不推荐）。
-预计：**节省 4–6 KB**。风险：外部 flash 失效时的降级要定义；掉电一致性
+预计：**节省 4–6 KiB**。风险：外部 flash 失效时的降级要定义；掉电一致性
 不受影响（只读表）。
 
 ## 9. 候选 H：补充杠杆（A–G 不足时启用）
 
-- 显示：`display.c` 5.9 KB，段码渲染收敛 + 字符串外置，约 2 KB。
-- 升级桩：`upgrade_645_97.c` 1.6 KB 是桩（ACC-645-007 X），产品决定是否保留。
-- newlib：memcpy/memmove/64 位除法约 1.2 KB，可用项目内实现替换。
-- 入口/板级重复：`board` 6.3 KB 与 vendor 库有重叠，去重约 1–2 KB。
+- 显示：`display.c` 5.8 KiB，段码渲染收敛 + 字符串外置，约 2 KiB。
+- 升级桩：`upgrade_645_97.c` 1.6 KiB 是桩（ACC-645-007 X），产品决定是否保留。
+- newlib：memcpy/memmove/64 位除法约 1.2 KiB，可用项目内实现替换。
+- 入口/板级重复：board 与 vendor 去重、入口再收敛，约 1–2 KiB。
 
 ## 10. 汇总结算与波次
 
-| 波次 | 项 | 预计节省 | 落点 ROM |
+| 波次 | 项 | 预计节省 | 落点 ROM（KiB） |
 |---|---|---:|---:|
-| W1 | A 删除 645 mapper | 26–27 KB | 185–186 KB |
-| W2 | B 删除 698 mapper | 41–42 KB | 143–145 KB |
-| W3 | C 定点化 | 8–9 KB | 134–137 KB |
-| W4 | D 资源管理器退役 | 5 KB | 129–132 KB |
-| W5 | E 应用层合并 | 10–12 KB | 117–122 KB |
-| W6 | F SoC 瘦身 | 4–5 KB | 112–118 KB |
-| W7 | G 冷 rodata | 4–6 KB | 106–114 KB |
-| W8 | H 补充杠杆 | 6–10 KB | 96–108 KB |
+| W1 | A 删除 645 mapper | 26.0 | 181.2 |
+| W2 | B 删除 698 mapper | 40.3 | 140.9 |
+| W3 | C 定点化 | 8.7 | 132.2 |
+| W4 | D 资源管理器退役 | 4.9 | 127.3 |
+| W5 | E 应用层合并 | 10–12 | 115.3–117.3 |
+| W6 | F 去原厂 HAL，target 直写寄存器 | 6–7 | 108.3–111.3 |
+| W7 | G 冷 rodata | 4–6 | 102.3–107.3 |
+| W8 | H 补充杠杆 | 6–10 | 92.3–101.3 |
 
-合计 104–116 KB。W1/W2 是最大且最先做的两项；W2 完成后重新分解一次，估算
-才会收敛。保底路径：W8 全部落地仍差时，优先把事件目录等冷表移外部 flash
-（G 的高端），并确认显示字符串外置；仍不足 100 KiB 时，产品决定升级桩去留
-（1.6 KB）与 board/vendor 去重。
+合计约 106–115 KiB。W1/W2 是最大且最先做的两项；W2 完成后重新分解一次，
+估算才会收敛。保底路径：W8 全部落地仍差时，优先把事件目录等冷表移外部
+flash（G 的高端），并确认显示字符串外置；仍不足 100 KiB 时，产品决定升级
+桩去留（1.6 KiB）与入口再收敛（1–2 KiB）。按当前估算，W8 取高端可到
+约 92 KiB，取低端约 101 KiB，评审时需要把 W5/W8 的区间收紧。
 
 ## 11. 非目标与约束
 
@@ -159,6 +171,7 @@ iic/display 等按现有 `infra/drivers` 模式重写。
 - mapper 层终态不存在：不保留 `mapper_*` 目录，不保留通用对象访问 API。
 - 不引入按 key 查 handler 的运行时表；生成器只生成显式 `switch` 并签入；
   数据表保留为数据。
+- 不恢复原厂 HAL，不新增 device/board 抽象层；寄存器访问是产品板级代码。
 - 不改协议线格式；对象端口实现属于 target 组合根，不是 wire 变更。
 - 不为省 ROM 新增可变全局或运行时表；不破坏 `check:user-alloc`、
   `check:unused-result`、`check:mutable-globals` 棘轮。
@@ -175,7 +188,8 @@ iic/display 等按现有 `infra/drivers` 模式重写。
 2. 生成器必须签入显式 switch，不能在运行时按 key 查表；生成结果要过
    `check:layers`、`check:dead-code` 和行为语料。
 3. 计量/费率定点化的精度阈值需要产品确认；显示值外观需逐屏对照。
-4. 外部 flash 冷表方案引入新的失效模式，需在验收里加“外部 flash 读失败
+4. 去原厂 HAL 的寄存器序列必须对照数据手册、Errata 和现有低功耗时序验收；
+   没有 HIL 证据前不改掉电安全路径。
+5. 外部 flash 冷表方案引入新的失效模式，需在验收里加“外部 flash 读失败
    仍能计量/通信”的降级用例，否则不采用。
-5. SoC/低功耗改动没有 HIL 前不应合并到掉电安全路径。
 6. 本方案的数字来自当前链接镜像；W2 之后必须重新分解一次，估算才能收敛。
