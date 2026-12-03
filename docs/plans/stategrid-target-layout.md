@@ -52,6 +52,19 @@ targets/stategrid_meter/
 约束：`app/` 不写业务规则；`board/` 不写校准、费率表或对象模型；持久化
 字节布局不改；一块板一个产品，不做 board/device 抽象。
 
+### 2.1 app 子目录放什么
+
+| 目录 | 放什么 | 不放什么 |
+|---|---|---|
+| `app/ports/` | 协议/域消费者端口的方法表实现：698/645 的 object/record/report/security/connect/ESAM 端口，按端口调用 domain/adapters | 业务规则、帧解析、字节布局、驱动 |
+| `app/adapters/` | 核心/共享端口（`components/core/ports`、domain、services 定义）的 target 实现与值翻译：meter base、platform、timer、UART 超时、record storage、storage device、event/freeze/display data、display/backlight/relay 控制、metering 能量/输入 | 业务判断（阈值、费率、事件判定）、协议帧构造（如 `fr_645_report` 应进协议/上报服务）、寄存器访问 |
+| `app/persistence/` | 产品持久化字节布局与 codec：`meter_record.h`、`meter_base_view.h`、`legacy_control_block.h`、EC2 能量布局/record/codec/store、费率字节格式 | 业务规则、EEPROM/flash 块驱动、器件初始化、参数默认值策略 |
+| `app/upgrade/` | 升级状态与信息（产品决定桩去留） | 升级协议帧（进 components）、flash 驱动（infra） |
+
+一句话边界：`ports` = 协议/域端口方法表；`adapters` = 核心/共享端口方法表 +
+翻译；`persistence` = 冻结字节布局与 codec；`board` = 引脚/寄存器；`infra` =
+驱动/HAL；`domain`/`components` = 规则与协议。
+
 ## 3. 迁移映射
 
 | 现路径 | 去向 | 波次 | 说明 |
