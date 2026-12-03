@@ -373,6 +373,8 @@ static int security_unwrap(nd698_engine_t *engine, nd_span_t apdu,
     nd698_result_t verified;
     uint16_t data_offset = 0;
     uint16_t response_len = 0;
+    uint16_t stored_rn = 0;
+    uint16_t mechanism_len = 0;
     uint16_t inner_len;
     uint8_t sa_type;
     uint8_t channel_is_ir;
@@ -415,13 +417,27 @@ static int security_unwrap(nd698_engine_t *engine, nd_span_t apdu,
                          wire.data.len },
         engine->bind.scratch.ptr, engine->bind.scratch.cap,
         engine->session.rn, (uint16_t)sizeof(engine->session.rn),
-        &response_len);
+        &response_len, &stored_rn, &mechanism_len);
     if (verified.status == ND698_STATUS_SILENT) {
         return 0;
     }
     if (verified.status == ND698_STATUS_ERROR) {
         build_service_error(engine, DAR_UNAUTHORIZED);
         return 0;
+    }
+    /* The verification octet is followed only by the mechanism fields the
+     * port consumed; trailing bytes are not part of the frame contract. */
+    if ((uint32_t)1u + (uint32_t)wire.encoded_len + (uint32_t)mechanism_len
+        != apdu.len) {
+        build_service_error(engine, DAR_HARDWARE_INVALID);
+        return 0;
+    }
+    if ((engine->esam_fields.choice == ND_DL698_ESAM_RN)
+        || (engine->esam_fields.choice == ND_DL698_ESAM_RN_MAC)) {
+        engine->session.rn_len =
+            (stored_rn > (uint16_t)sizeof(engine->session.rn))
+                ? (uint8_t)sizeof(engine->session.rn)
+                : (uint8_t)stored_rn;
     }
     request->service = engine->apdu[data_offset];
     *inner_offset = (uint16_t)(data_offset + 1u);

@@ -125,12 +125,15 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
                                  nd_mut_span_t data, uint8_t *mac_out,
                                  uint16_t mac_capacity, uint8_t *rn_store,
                                  uint16_t rn_capacity,
-                                 uint16_t *response_len)
+                                 uint16_t *response_len, uint16_t *rn_len,
+                                 uint16_t *apdu_len_add)
 {
     nd_dl698_esam_verify_req_t req;
     nd_dl698_esam_verify_rsp_t rsp;
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_UNAUTHORIZED };
 
+    *rn_len = 0;
+    *apdu_len_add = 0;
     if ((port == NULL) || (port->verify == NULL)) {
         return result;
     }
@@ -156,6 +159,8 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
         return result;
     }
     *response_len = rsp.out_len;
+    *rn_len = rsp.rn_len;
+    *apdu_len_add = rsp.apdu_len_add;
     result.status = ND698_STATUS_OK;
     result.dar = 0;
     return result;

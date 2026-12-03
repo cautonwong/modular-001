@@ -161,6 +161,8 @@ static void test_verify_forwards_request_and_length(void)
     const uint8_t mac_in[4] = { 4, 5, 6, 7 };
     nd698_result_t result;
     uint16_t response_len = 0;
+    uint16_t rn_len = 0;
+    uint16_t apdu_len_add = 0;
 
     fields.rn = (nd_span_t){ rn, sizeof(rn) };
     fields.rn_encoded_len = 4;
@@ -168,13 +170,17 @@ static void test_verify_forwards_request_and_length(void)
     fields.mac_encoded_len = 5;
     verify_rsp.result = 1;
     verify_rsp.out_len = 3;
+    verify_rsp.rn_len = 3;
+    verify_rsp.apdu_len_add = 9;
 
     result = nd698_esam_verify(&fake_port, NULL, &fields,
                                (nd_mut_span_t){ data, sizeof(data), 0 }, mac,
                                sizeof(mac), rn_store, sizeof(rn_store),
-                               &response_len);
+                               &response_len, &rn_len, &apdu_len_add);
     TEST_ASSERT_EQUAL_INT(ND698_STATUS_OK, result.status);
     TEST_ASSERT_EQUAL_UINT16(3, response_len);
+    TEST_ASSERT_EQUAL_UINT16(3, rn_len);
+    TEST_ASSERT_EQUAL_UINT16(9, apdu_len_add);
     TEST_ASSERT_EQUAL_UINT8(ND_DL698_ESAM_RN_MAC, seen_verify.choice);
     TEST_ASSERT_EQUAL_UINT8(1, seen_verify.security_choice);
     TEST_ASSERT_EQUAL_UINT8(1, seen_verify.from_terminal);
@@ -196,19 +202,23 @@ static void test_verify_maps_silent_and_error(void)
     nd698_esam_fields_t fields = make_fields(0x01);
     nd698_result_t result;
     uint16_t response_len = 0;
+    uint16_t rn_len = 0;
+    uint16_t apdu_len_add = 0;
 
     verify_rsp.result = 0;
     result = nd698_esam_verify(&fake_port, NULL, &fields,
                                (nd_mut_span_t){ data, sizeof(data), 0 }, mac,
                                sizeof(mac), rn_store, sizeof(rn_store),
-                               &response_len);
+                               &response_len, &rn_len, &apdu_len_add);
     TEST_ASSERT_EQUAL_INT(ND698_STATUS_SILENT, result.status);
+    TEST_ASSERT_EQUAL_UINT16(0, rn_len);
+    TEST_ASSERT_EQUAL_UINT16(0, apdu_len_add);
 
     verify_rsp.result = -1;
     result = nd698_esam_verify(&fake_port, NULL, &fields,
                                (nd_mut_span_t){ data, sizeof(data), 0 }, mac,
                                sizeof(mac), rn_store, sizeof(rn_store),
-                               &response_len);
+                               &response_len, &rn_len, &apdu_len_add);
     TEST_ASSERT_EQUAL_INT(ND698_STATUS_ERROR, result.status);
     TEST_ASSERT_EQUAL_INT(DAR_UNAUTHORIZED, result.dar);
 }

@@ -16,6 +16,8 @@ uint32_t rtc_mktime(struct tm *t)
 }
 
 static uint16_t fake_out_len;
+static uint16_t fake_rn_len;
+static uint16_t fake_mechanism_len;
 static uint8_t fake_result;
 static int fake_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
                        nd_dl698_esam_encode_rsp_t *rsp)
@@ -34,6 +36,8 @@ static int fake_verify(void *ctx, const nd_dl698_esam_verify_req_t *req,
     (void)ctx;
     rsp->result = 1;
     rsp->out_len = (fake_out_len != 0u) ? fake_out_len : req->data_len;
+    rsp->rn_len = fake_rn_len;
+    rsp->apdu_len_add = fake_mechanism_len;
     return 0;
 }
 
@@ -65,6 +69,8 @@ void setUp(void)
     engine.bind.scratch = (nd_mut_span_t){ scratch, sizeof(scratch), 0 };
     fake_result = 1;
     fake_out_len = 0;
+    fake_rn_len = 16;
+    fake_mechanism_len = 17;
 }
 
 void tearDown(void)
@@ -109,11 +115,10 @@ static void test_wrap_rejects_a_length_beyond_the_response_capacity(void)
     TEST_ASSERT_EQUAL_UINT8(0x5A, engine.response[0]);
 }
 
-static void test_unwrap_bounds_the_inner_apdu_to_the_data_unit(void)
+static void unwrap_rn_request(void)
 {
     static const uint8_t inner[] = { 0x05, 0x01, 0x07, 0x80,
                                      0x00, 0x04, 0x00, 0x00 };
-    uint16_t offset = 0;
     uint16_t total;
     uint8_t i;
 
@@ -132,18 +137,42 @@ static void test_unwrap_bounds_the_inner_apdu_to_the_data_unit(void)
     engine.bind.security_port = &fake_security_port;
     engine.bind.esam_port = &fake_port;
     fake_out_len = 0;
+}
 
+static void test_unwrap_bounds_the_inner_apdu_to_the_data_unit(void)
+{
+    uint16_t offset = 0;
+    static const uint8_t inner_len = 8;
+
+    unwrap_rn_request();
     TEST_ASSERT_EQUAL_INT(
         1, security_unwrap(&engine,
-                           (nd_span_t){ engine.apdu, total }, &offset));
+                           (nd_span_t){ engine.apdu, engine.apdu_len },
+                           &offset));
     TEST_ASSERT_EQUAL_UINT16(4, offset);
     TEST_ASSERT_EQUAL_UINT8(ND698_SVC_GET_REQUEST, engine.request.service);
+    /* The stored RN length reaches the session for the response encode. */
+    TEST_ASSERT_EQUAL_UINT8(16, engine.session.rn_len);
     /* The verification and RN bytes after the data unit are not part of the
      * inner APDU. */
-    TEST_ASSERT_EQUAL_UINT16(3u + sizeof(inner), engine.apdu_len);
+    TEST_ASSERT_EQUAL_UINT16(3u + inner_len, engine.apdu_len);
     TEST_ASSERT_EQUAL_INT(
         0, nd698_request_parse((nd_span_t){ engine.apdu, engine.apdu_len },
                                offset, 0, &engine.request));
+}
+
+static void test_unwrap_rejects_a_frame_with_trailing_bytes(void)
+{
+    uint16_t offset = 0;
+
+    unwrap_rn_request();
+    fake_mechanism_len = 16; /* one byte short of the RN octet */
+    TEST_ASSERT_EQUAL_INT(
+        0, security_unwrap(&engine,
+                           (nd_span_t){ engine.apdu, engine.apdu_len },
+                           &offset));
+    TEST_ASSERT_EQUAL_UINT8(ND698_SVC_SECURITY_RESPONSE, engine.response[0]);
+    TEST_ASSERT_EQUAL_UINT8(DAR_HARDWARE_INVALID, engine.response[2]);
 }
 
 int main(void)
@@ -152,5 +181,6 @@ int main(void)
     RUN_TEST(test_wrap_header_uses_three_length_bytes_at_256);
     RUN_TEST(test_wrap_rejects_a_length_beyond_the_response_capacity);
     RUN_TEST(test_unwrap_bounds_the_inner_apdu_to_the_data_unit);
+    RUN_TEST(test_unwrap_rejects_a_frame_with_trailing_bytes);
     return UNITY_END();
 }

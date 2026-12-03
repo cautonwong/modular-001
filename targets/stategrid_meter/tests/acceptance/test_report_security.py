@@ -233,6 +233,12 @@ def security_request_checks(ctx):
     assert protocol.parse_connect_response(apdus[0]).result == 0, apdus[0].hex()
     _assert_protected_get(apdus[1], 1, 2, 0x80000400, bytes.fromhex("040800"))
     _assert_protected_get(apdus[2], 0, 2, 0x80000400, bytes.fromhex("040800"))
+    # The RN response is chip-protected with the stored nonce: the tail MAC
+    # is the model MAC over the RN plaintext command head, the 16-byte RN and
+    # the protected data.
+    _, rn_protected, rn_tail = _split_security(apdus[2])
+    assert rn_tail[3:] == _esam_mac(bytes([0x80, 0x0E, 0x40, 0x02]),
+                                    bytes(range(16)), rn_protected), rn_tail.hex()
     assert apdus[3].hex() == "90020f00", apdus[3].hex()
 
 

@@ -49,7 +49,7 @@ typedef struct nd_dl698_esam_verify_rsp {
     uint16_t rn_len;             /* stored RN length */
     /* Total request bytes the mechanism consumed: SID (4) plus the A-XDR
      * header and payload of each decoded field (AttachData/RN/MAC). The
-     * protocol adds it once to apdu_len_valid after verify succeeds. */
+     * engine checks the frame APDU ends after these bytes. */
     uint16_t apdu_len_add;
 } nd_dl698_esam_verify_rsp_t;
 

@@ -34,13 +34,16 @@ int nd698_esam_parse(nd_span_t apdu, uint16_t offset,
                      nd698_esam_fields_t *fields);
 
 /* Verify through the port. On success the decrypted data sits in `data` and
- * response_len is the length the pipeline continues with. */
+ * response_len is the length the pipeline continues with. rn_len is the
+ * stored RN length (0 unless the mechanism carried RN) and apdu_len_add is
+ * the mechanism bytes the frame carries after the verification octet. */
 nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
                                  const nd698_esam_fields_t *fields,
                                  nd_mut_span_t data, uint8_t *mac_out,
                                  uint16_t mac_capacity, uint8_t *rn_store,
                                  uint16_t rn_capacity,
-                                 uint16_t *response_len);
+                                 uint16_t *response_len, uint16_t *rn_len,
+                                 uint16_t *apdu_len_add);
 
 /* Encode the built response in place and append the verification tail.
  * data_len is the protected length before the tail. Returns the new APDU
