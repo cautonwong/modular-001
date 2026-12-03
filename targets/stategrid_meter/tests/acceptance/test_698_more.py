@@ -318,3 +318,33 @@ def event_and_freeze_reads(ctx):
     assert month_run.exit_code == 0, f"firmware_sim exited {month_run.exit_code}"
     month = _one_record(_apdus(month_run)[0])
     assert month.startswith(bytes.fromhex("06ffffffff1c07e50501000000")), month.hex()
+
+
+@case(
+    "ACC-698-021",
+    "a frame whose SA length nibble demands more address bytes than its L "
+    "allows is dropped without a response, and the link then serves a SET "
+    "and GET",
+    ("dl698", "frame"),
+)
+def oversized_sa_length_frame_is_rejected(ctx):
+    # L=11 leaves no room for SA nibble 15 (16 address bytes): an empty
+    # payload needs L >= 11 + addr_len.
+    malformed = bytes([0x68, 0x0B, 0x00, 0x43, 0x0F]) + b"\x11" * 16
+    set_frame = _set(1, 0x20150400, bytes.fromhex("042000000005"))
+    get_frame = _get(2, 0x20150400)
+    run = ctx.run(
+        cycles=8,
+        scenario=(
+            f"at 2 uart 0 {malformed.hex()}\n"
+            f"at 4 uart 0 {set_frame.hex()}\n"
+            f"at 5 uart 0 {get_frame.hex()}\n"
+        ),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    apdus = _apdus(run)
+    assert len(apdus) == 2, [apdu.hex() for apdu in apdus]
+    piid, dar = protocol.parse_set_response(apdus[0])
+    assert (piid, dar) == (1, 0), (piid, dar)
+    value = protocol.parse_get_response(apdus[1])
+    assert value.data == bytes.fromhex("042000000005"), value.data.hex()

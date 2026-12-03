@@ -49,7 +49,7 @@ typedef struct {
     uint8_t sa;
     uint8_t ca;
     uint8_t la;
-    uint8_t addr[6];
+    uint8_t addr[16];      /* SA length nibble max 15 -> 16 address bytes */
     uint8_t addr_len;
     uint16_t index;
     uint16_t crc_h;
@@ -86,7 +86,7 @@ typedef struct {
     uint8_t ctrl;
     uint8_t sa;
     uint8_t ca;
-    uint8_t addr[6];
+    uint8_t addr[16];
     uint8_t addr_len;      /* SA_LEN + 1 bytes passed to the header */
     nd698_tx_segment_t segment;
     uint16_t segment_no;

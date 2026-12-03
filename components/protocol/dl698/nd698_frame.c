@@ -2,6 +2,15 @@
 
 #include <stddef.h>
 
+/* The SA length nibble addresses up to 16 bytes; both frame endpoints must
+ * hold that many before the address phase or the TX copy runs. */
+_Static_assert((ND698_SA_LEN(0xFFu) + 1u)
+                   <= sizeof(((nd698_rx_frame_t *)0)->addr),
+               "rx address buffer holds the longest SA");
+_Static_assert((ND698_SA_LEN(0xFFu) + 1u)
+                   <= sizeof(((nd698_tx_frame_t *)0)->addr),
+               "tx address buffer holds the longest SA");
+
 uint16_t nd698_crc16(uint16_t crc, uint8_t byte)
 {
     crc = (uint16_t)(crc ^ byte);
@@ -81,6 +90,11 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         rx->sa = byte;
         rx->addr_len = ND698_SA_LEN(byte);
         rx->index = 0;
+        /* L counts from the length field through the tail, so an empty
+         * payload needs 11 + addr_len; a shorter L underflows PAYLOAD. */
+        if (rx->frame_len < (uint16_t)(11u + rx->addr_len)) {
+            return rx_reject(rx, ND698_RX_ERR_LENGTH);
+        }
         rx->phase = ND698_SA_LOGIC_TYPE(byte) ? ND698_RX_LA : ND698_RX_ADDR;
         return ND698_RX_EV_NEED_MORE;
     case ND698_RX_LA:
@@ -169,7 +183,7 @@ int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
     uint16_t len;
 
     if ((tx == NULL) || (out.ptr == NULL) || (addr == NULL)
-        || (addr_len == 0)) {
+        || (addr_len == 0) || (addr_len > sizeof(tx->addr))) {
         return -1;
     }
     tx->out = out;

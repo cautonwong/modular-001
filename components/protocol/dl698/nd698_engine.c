@@ -41,6 +41,9 @@ typedef struct {
 
 _Static_assert(sizeof(nd698_engine_t) <= ND698_ENGINE_STORAGE_MAX,
                "engine storage stays within the declared bound");
+_Static_assert(sizeof(((nd698_engine_t *)0)->rx.addr)
+                   == sizeof(((nd698_request_t *)0)->header.addr),
+               "rx address buffer matches the request header");
 
 size_t nd698_engine_size(void)
 {
@@ -185,7 +188,7 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
 {
     nd_mut_span_t apdu = { engine->response, sizeof(engine->response), *len };
     uint16_t protected_len = 0;
-    uint8_t header[4];
+    uint8_t header[2 + 3]; /* service, choice, up to a 3-byte A-XDR length */
     uint16_t header_len;
     int total;
 

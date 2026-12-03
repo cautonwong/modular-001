@@ -162,11 +162,13 @@ struct context_645_t {
  * of prefix hold the identifier the follow reply repeats. */
 #define ND645_FOLLOW_WINDOW_MAX 260u
 
-/* Opaque engine storage bound; nd645_engine.c asserts against it. */
+/* Opaque engine storage bound; nd645_engine.c asserts against it. The ARM
+ * figure is the measured Cortex-M0 size, so the 32 KiB product link keeps
+ * its remaining headroom after the 698 address fix. */
 #if UINTPTR_MAX > 0xFFFFFFFFu
 #define ND645_ENGINE_STORAGE_MAX 1664u
 #else
-#define ND645_ENGINE_STORAGE_MAX 1536u
+#define ND645_ENGINE_STORAGE_MAX 1512u
 #endif
 
 #endif

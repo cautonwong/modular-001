@@ -885,6 +885,39 @@ S3 按 §9.4 写 `nd645_types/frame/request/command/report/engine`，旧文件�
     与死分支，只保留 MeterRunWord 位与待上报状态字检查；引擎仅在非分段
     0x91 响应后调用它，并保证剩余容量 ≥110（状态块上界）。
 
+### 9.9 边界修复 wave（2026-12-03，fix/698-bounds）
+
+OCR 收工评审确认的三条发现中，#1 和 #2 在本 wave 用运行证明修复；#3 只把
+过时注释改为产品阻塞说明，不动实现。
+
+1. **698 地址缓冲上界**。`nd698_rx_frame_t`/`nd698_tx_frame_t` 的
+   `addr[6]` 扩到 `addr[16]`：SA 长度半字节最大 15，地址阶段写
+   `addr_len+1` 字节。RX 在 SA 阶段检查 `frame_len < 11 + addr_len` 即按
+   `ND698_RX_ERR_LENGTH` 拒绝（L 从长度字段起算，空载荷需 11+addr_len；
+   旧代码在 PAYLOAD 用无符号减法下溢）。TX 拒绝 `addr_len > 16`。
+   两个 `_Static_assert` 把 SA 半字节上界绑到缓冲容量，engine 内
+   `rx.addr` 与 `request.header.addr` 的整块 memcpy 由断言钉住长度相等。
+2. **security_wrap 头部容量**。`header[4]` 改为 `header[2 + 3]`：A-XDR
+   长度形式最多 3 字节（0x82 + 2 字节长度），`protected_len >= 256` 时旧
+   数组被写越界 1 字节。响应容量检查保留。由于 `esam_verify` 仍是返回
+   -1 的产品阻塞桩，公开管线到不了 wrap；测试用 `#include nd698_engine.c`
+   的 harness 直接调 static `security_wrap`，fake ESAM encode 返回 256 与
+   65535 两种长度。`dl698_esam_port.c` 的注释改为明确的产品阻塞说明
+   （端口已有 `data/data_len`，缺的是芯片 verify 实现与
+   ESAM/HIL 证据）。
+3. **有意行为偏离与基线可比性**。合法帧的字节行为不变：语料 224 对
+   /2,169 个非 trace 工件 0 差异。偏离仅发生在旧代码会写越界或下溢的
+   畸形帧上（SA 半字节 >5 且 L 不足，或 TX 地址 >6 字节）：旧代码可能
+   接受、错位或破坏相邻字段，新代码统一拒绝且不回响应。这类帧不在
+   8643ae4b 语料里，故基线对比不可覆盖该分支；由单测红→绿和验收用例
+   ACC-698-021 钉住（修复前 sim-san 在 `nd698_frame.c:96` UBSan 中止，
+   修复后该用例 clean）。**这是安全性修复，不承诺对畸形帧保持旧行为。**
+4. **RAM 预算**。698 引擎 ARM 存储上界 4672→4676（Cortex-M0 实测
+   `sizeof`），host 保持 4992（实测恰为 4992）；645 引擎 ARM 上界
+   1536→1512（实测），以吸收 698 地址缓冲的 3×12 字节且保住 32 KiB
+   链接。ARM 产品链接 233 objects / 340,664 bytes，比 495ffddc 少 16
+   字节；`_Static_assert` 与 `check:user-alloc` 继续把关。
+
 ## 10. 分阶段落地与证据
 
 S2 开始前：按 §9.6 给出文件级落地顺序（已列）。
@@ -905,6 +938,18 @@ fail-malloc 点因分配序列前移多一行 `eeprom-used` trace；stack 峰值
 host 173/173（含 114 clean）、strict 173/173、analyzer/sim-san 绿、ARM
 233 objects/340,680 bytes、CBMC 324、checker 全绿、端口 sha 不变
 （645 对象端口 cec28320）。
+
+边界修复 wave（fix/698-bounds，基于 495ffddc）的实测：语料仍 114 个共享
+case、224 对/2,169 个非 trace 工件、0 差异，旧基线 ACC-BOOT-002 的 2 个
+trace 差异不变；新增验收 ACC-698-021（畸形 SA 长度帧）只在修复树存在，
+故不计入配对。host 174/174（含 115 验收 clean）、strict 172/172、
+sim-san 2/2 且 115/115 clean、analyzer 绿、conversion 26 warn/8 groups、
+stack 峰值 3,864（上限 3,928，未增长）、ARM 233/340,664、formal 全绿且
+698 A-XDR harness 的 324 属性 pin 未变。红→绿运行证据：修复前 UBSan
+`nd698_frame.c:96`（RX 地址写）与 `:183`（TX 地址拷）、ASan
+`axdr_len_encode` 经 `security_wrap`（`nd698_engine.c:210`）栈溢出；
+修复后对应单测与 harness 全绿。运行工件属临时证据，保留在交付报告
+约定的临时构建目录，清理前可供复核。
 
 ## 11. Legacy 怪行为映射
 

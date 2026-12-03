@@ -99,6 +99,67 @@ static void test_tx_builds_head_and_tail(void)
     TEST_ASSERT_EQUAL_INT(0, out.len);
 }
 
+static void test_rx_accepts_addresses_up_to_sixteen_bytes(void)
+{
+    for (uint8_t addr_len = 6; addr_len <= 16; addr_len++) {
+        uint8_t addr[16];
+        uint8_t buffer[64];
+        nd_mut_span_t out = { buffer, sizeof(buffer), 0 };
+        nd698_tx_frame_t tx;
+        nd698_rx_frame_t rx;
+        nd698_rx_event_t event = ND698_RX_EV_NEED_MORE;
+        uint8_t apdu = 0xAA;
+
+        for (uint8_t i = 0; i < addr_len; i++) {
+            addr[i] = (uint8_t)(0x10u + i);
+        }
+        memset(&tx, 0, sizeof(tx));
+        TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_begin(
+                                     &tx, out, addr, addr_len,
+                                     (uint8_t)(addr_len - 1u), 0x10, 0x43, 1));
+        TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_apdu(
+                                     &tx, (nd_span_t){ &apdu, 1 }));
+        TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_finish(&tx));
+
+        memset(&rx, 0, sizeof(rx));
+        nd698_frame_rx_reset(&rx);
+        for (uint16_t i = 4; i < tx.length; i++) {
+            event = nd698_frame_rx_step(&rx, buffer[i]);
+        }
+        TEST_ASSERT_EQUAL_INT(ND698_RX_EV_FRAME_OK, event);
+        TEST_ASSERT_EQUAL_UINT8(addr_len - 1u, rx.addr_len);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(addr, rx.addr, addr_len);
+    }
+}
+
+static void test_rx_rejects_a_frame_too_short_for_its_address(void)
+{
+    /* L=11 cannot hold SA len 15: the address field alone needs 16 bytes. */
+    const uint8_t head[] = { 0x68, 0x0B, 0x00, 0x43, 0x0F };
+    nd698_rx_frame_t rx;
+    nd698_rx_event_t event = ND698_RX_EV_NEED_MORE;
+
+    memset(&rx, 0, sizeof(rx));
+    nd698_frame_rx_reset(&rx);
+    for (size_t i = 0; i < sizeof(head); i++) {
+        event = nd698_frame_rx_step(&rx, head[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(ND698_RX_EV_REJECT, event);
+    TEST_ASSERT_EQUAL_INT(ND698_RX_ERR_LENGTH, rx.err);
+}
+
+static void test_tx_rejects_an_address_beyond_its_capacity(void)
+{
+    uint8_t buffer[64];
+    nd_mut_span_t out = { buffer, sizeof(buffer), 0 };
+    nd698_tx_frame_t tx;
+    uint8_t addr[17] = { 0 };
+
+    memset(&tx, 0, sizeof(tx));
+    TEST_ASSERT_EQUAL_INT(-1, nd698_frame_tx_begin(&tx, out, addr, 17, 0,
+                                                   0x10, 0x43, 0));
+}
+
 static void test_tx_scrambles_apdu_when_flag_set(void)
 {
     uint8_t buffer[32] = { 0 };
@@ -122,7 +183,10 @@ int main(void)
     RUN_TEST(test_rx_accepts_canonical_frame);
     RUN_TEST(test_rx_reports_header_ok_before_payload);
     RUN_TEST(test_rx_rejects_bad_hcs);
+    RUN_TEST(test_rx_accepts_addresses_up_to_sixteen_bytes);
+    RUN_TEST(test_rx_rejects_a_frame_too_short_for_its_address);
     RUN_TEST(test_tx_builds_head_and_tail);
     RUN_TEST(test_tx_scrambles_apdu_when_flag_set);
+    RUN_TEST(test_tx_rejects_an_address_beyond_its_capacity);
     return UNITY_END();
 }

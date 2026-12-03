@@ -21,12 +21,11 @@ static int esam_verify(void *ctx,
     (void)ctx;
     (void)req;
     (void)rsp;
-    /* The port carries the decoded mechanism fields but not the protected
-     * data length the chip command needs (old security_data_len). Returning
-     * the failure the legacy flow produced on a chip error keeps the DAR
-     * path; the length must come from the protocol before allow paths work.
-     * Needed change: add data_len to nd_dl698_esam_verify_req_t and fill it
-     * from wire.data.len in nd698_engine.c. */
+    /* Product blocker: the ESAM chip verify sequence has not been ported,
+     * so every secured 698 session is refused here and the allow path stays
+     * disabled. The port already carries the protected data
+     * (req->data/data_len); enabling it needs the chip implementation and
+     * real-ESAM/HIL evidence, tracked separately from the bounds fix. */
     return -1;
 }
 
