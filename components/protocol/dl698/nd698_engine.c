@@ -373,6 +373,7 @@ static int security_unwrap(nd698_engine_t *engine, nd_span_t apdu,
     nd698_result_t verified;
     uint16_t data_offset = 0;
     uint16_t response_len = 0;
+    uint16_t inner_len;
     uint8_t sa_type;
     uint8_t channel_is_ir;
     nd698_request_t *request = &engine->request;
@@ -424,6 +425,15 @@ static int security_unwrap(nd698_engine_t *engine, nd_span_t apdu,
     }
     request->service = engine->apdu[data_offset];
     *inner_offset = (uint16_t)(data_offset + 1u);
+    /* The verification byte and the SID/attach/MAC fields follow the data
+     * unit inside the same APDU. Bound the inner parse to the protected data
+     * so those mechanism bytes are not read as part of the inner request. */
+    inner_len = (response_len != 0u) ? response_len
+                                     : (uint16_t)wire.data.len;
+    if ((inner_len != 0u)
+        && ((uint32_t)data_offset + inner_len <= engine->apdu_len)) {
+        engine->apdu_len = (uint16_t)(data_offset + inner_len);
+    }
     return 1;
 }
 

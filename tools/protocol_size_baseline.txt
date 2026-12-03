@@ -1,6 +1,6 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: 698 地址上界修复：nd698_frame.c 增加 SA 容量断言、L 不足拒绝和 TX 容量拒绝；nd698_engine.c 增加 header 容量注释与两个 static assert（OCR 评审 #1/#2）
+# --allow-raise: ESAM verify 落地：security_unwrap 把内层 APDU 上界收窄到安全数据单元，SID/RN/MAC 机制字段不再被内层解析读到
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 293
 components/protocol/dl645/nd645_frame.c 121
@@ -8,7 +8,7 @@ components/protocol/dl645/nd645_report.c 89
 components/protocol/dl645/nd645_request.c 199
 components/protocol/dl698/nd698_axdr.c 622
 components/protocol/dl698/nd698_axdr_codec.c 439
-components/protocol/dl698/nd698_engine.c 647
+components/protocol/dl698/nd698_engine.c 657
 components/protocol/dl698/nd698_esam.c 224
 components/protocol/dl698/nd698_frame.c 283
 components/protocol/dl698/nd698_object.c 641
@@ -20,4 +20,4 @@ components/protocol/dl698/nd698_segment.c 172
 components/protocol/dl698/nd698_session.c 465
 components/protocol/dl698/nd698_time.c 89
 components/protocol/dl698/parameter_port.c 21
-total 5916
+total 5926

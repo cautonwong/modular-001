@@ -34,6 +34,7 @@ enum sim_scenario_kind {
     SIM_SCENARIO_CHIP,
     SIM_SCENARIO_ADC,
     SIM_SCENARIO_EEPROM,
+    SIM_SCENARIO_ESAM,
 };
 
 enum sim_meter_field {
@@ -345,6 +346,25 @@ int sim_scenario_load(const char *path)
                 return scenario_error(path, line_number, "adc expects an integer");
             }
             event->meter[0] = (int32_t)adc_value;
+        } else if (strcmp(token, "esam") == 0) {
+            event->kind = SIM_SCENARIO_ESAM;
+            token = next_token(&cursor);
+            if (token == NULL) {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "esam expects ok|deny|fault");
+            }
+            if (strcmp(token, "ok") == 0) {
+                event->value = SIM_ESAM_OK;
+            } else if (strcmp(token, "deny") == 0) {
+                event->value = SIM_ESAM_DENY;
+            } else if (strcmp(token, "fault") == 0) {
+                event->value = SIM_ESAM_FAULT;
+            } else {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "esam expects ok|deny|fault");
+            }
         } else if (strcmp(token, "eeprom") == 0) {
             event->kind = SIM_SCENARIO_EEPROM;
             token = next_token(&cursor);
@@ -633,6 +653,15 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] adc channel=%u value=%ld",
                                  event->channel, (long)event->meter[0]);
+            }
+            break;
+        case SIM_SCENARIO_ESAM:
+            sim_esam_set_mode(event->value);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] esam %s",
+                                 event->value == SIM_ESAM_DENY ? "deny"
+                                 : (event->value == SIM_ESAM_FAULT ? "fault"
+                                                                   : "ok"));
             }
             break;
         case SIM_SCENARIO_EEPROM:

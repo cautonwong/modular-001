@@ -2,5 +2,5 @@
 # Written by tools/check_evidence_stale.py --write. A revision bump
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
-acceptance-matrix 6 e42e2fdaa000ff5815130e7ee732a48d3aec5fa686ec5e8c663ddce128c3b6b6 matrix totals 149/107 -> 150/108 after ACC-698-021
-adapters-rewrite 16 c06245b7c091a1c2a15a807041893ab32b7a5f4dce4997a3e6684dad2f739fff
+acceptance-matrix 7 e5a42d434abd8fceaa9fee36a4b86a444c20074d45d5d40040723d3a09f49751 矩阵过程记录计数修正 108->111/42->39
+adapters-rewrite 17 6a73d8581f2804672c6b4871395d7dabc38bdbbde2e9ea1d2f16d0a716cf779f

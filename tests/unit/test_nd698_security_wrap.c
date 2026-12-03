@@ -3,10 +3,10 @@
 #include <string.h>
 #include <time.h>
 
-/* Include the engine translation unit so the static security_wrap entry is
- * reachable: the verify port is still a product-scheduled stub, so a secured
- * session cannot drive the wrap through the public pipeline yet. The test
- * fakes only the ESAM encode port and pins the header capacity. */
+/* Include the engine translation unit so the static security_wrap and
+ * security_unwrap entries are reachable. The tests fake the ESAM verify and
+ * encode ports and pin the response header capacity and the inner APDU
+ * bound. */
 #include "components/protocol/dl698/nd698_engine.c"
 
 uint32_t rtc_mktime(struct tm *t)
@@ -28,8 +28,28 @@ static int fake_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
     return 0;
 }
 
+static int fake_verify(void *ctx, const nd_dl698_esam_verify_req_t *req,
+                       nd_dl698_esam_verify_rsp_t *rsp)
+{
+    (void)ctx;
+    rsp->result = 1;
+    rsp->out_len = (fake_out_len != 0u) ? fake_out_len : req->data_len;
+    return 0;
+}
+
+static int fake_request_check(void *ctx, const nd_dl698_security_req_t *req)
+{
+    (void)ctx;
+    (void)req;
+    return ND_DL698_SEC_ALLOW;
+}
+
+static const nd_dl698_security_port_t fake_security_port = {
+    .request_check = fake_request_check,
+};
+
 static const nd_dl698_esam_port_t fake_port = {
-    .verify = NULL,
+    .verify = fake_verify,
     .encode = fake_encode,
     .report_sign = NULL,
 };
@@ -89,10 +109,48 @@ static void test_wrap_rejects_a_length_beyond_the_response_capacity(void)
     TEST_ASSERT_EQUAL_UINT8(0x5A, engine.response[0]);
 }
 
+static void test_unwrap_bounds_the_inner_apdu_to_the_data_unit(void)
+{
+    static const uint8_t inner[] = { 0x05, 0x01, 0x07, 0x80,
+                                     0x00, 0x04, 0x00, 0x00 };
+    uint16_t offset = 0;
+    uint16_t total;
+    uint8_t i;
+
+    engine.apdu[0] = ND698_SVC_SECURITY_REQUEST;
+    engine.apdu[1] = 0x00; /* plaintext */
+    engine.apdu[2] = (uint8_t)sizeof(inner);
+    memcpy(engine.apdu + 3, inner, sizeof(inner));
+    total = (uint16_t)(3u + sizeof(inner));
+    engine.apdu[total++] = 0x01; /* RN verification */
+    engine.apdu[total++] = 0x10; /* 16-byte RN octet */
+    for (i = 0; i < 16u; i++) {
+        engine.apdu[total++] = i;
+    }
+    engine.apdu_len = total;
+    engine.request.service = ND698_SVC_SECURITY_REQUEST;
+    engine.bind.security_port = &fake_security_port;
+    engine.bind.esam_port = &fake_port;
+    fake_out_len = 0;
+
+    TEST_ASSERT_EQUAL_INT(
+        1, security_unwrap(&engine,
+                           (nd_span_t){ engine.apdu, total }, &offset));
+    TEST_ASSERT_EQUAL_UINT16(4, offset);
+    TEST_ASSERT_EQUAL_UINT8(ND698_SVC_GET_REQUEST, engine.request.service);
+    /* The verification and RN bytes after the data unit are not part of the
+     * inner APDU. */
+    TEST_ASSERT_EQUAL_UINT16(3u + sizeof(inner), engine.apdu_len);
+    TEST_ASSERT_EQUAL_INT(
+        0, nd698_request_parse((nd_span_t){ engine.apdu, engine.apdu_len },
+                               offset, 0, &engine.request));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_wrap_header_uses_three_length_bytes_at_256);
     RUN_TEST(test_wrap_rejects_a_length_beyond_the_response_capacity);
+    RUN_TEST(test_unwrap_bounds_the_inner_apdu_to_the_data_unit);
     return UNITY_END();
 }

@@ -2,8 +2,9 @@
 
 SecurityMode_En (0xF1010200) gates the SecurityMode_EXData table (0xF1010300).
 The mode cases configure the table in factory mode, leave factory through 645,
-then read the response DARs. Cipher/MAC allow paths stay blocked on the ESAM
-stub in tests/sim/sim_stubs.c; only the denial paths are asserted.
+then read the response DARs. The twin's ESAM chip model in tests/sim/sim_esam.c
+answers the security commands, so the cipher/MAC allow paths run end to end;
+`esam deny|fault` forces the reject branches.
 """
 
 from __future__ import annotations
@@ -63,6 +64,72 @@ def _apdus(run) -> list[bytes]:
 def _get_dar(apdu: bytes) -> int:
     assert apdu[:2] == b"\x85\x01", apdu.hex()
     return apdu[8]
+
+
+def _esam_mac(*parts: bytes) -> bytes:
+    """The twin ESAM model: four bytes of FNV-1a over the protected bytes."""
+    value = 0x811C9DC5
+    for part in parts:
+        for byte in part:
+            value = ((value ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return value.to_bytes(4, "big")
+
+
+def _connect() -> str:
+    """Symmetry CONNECT; the twin ESAM model answers the key consult."""
+    return _frame(protocol.connect_request(1, 2)).hex()
+
+
+def _security_sid_mac(inner: bytes, *, choice: int, mac: bytes | None = None,
+                      sid: int = 0x01020304) -> str:
+    head = sid.to_bytes(4, "big")
+    mac = _esam_mac(head, inner) if mac is None else mac
+    apdu = (
+        bytes([0x10, choice, len(inner)])
+        + inner
+        + b"\x00"
+        + head
+        + b"\x00"
+        + bytes([len(mac)])
+        + mac
+    )
+    return _frame(apdu).hex()
+
+
+def _security_rn(inner: bytes) -> str:
+    apdu = (
+        bytes([0x10, 0x00, len(inner)])
+        + inner
+        + bytes([0x01, 0x10])
+        + bytes(range(16))
+    )
+    return _frame(apdu).hex()
+
+
+def _split_security(apdu: bytes) -> tuple[int, bytes, bytes]:
+    """Return (security choice, protected data, verification tail)."""
+    assert apdu[0] == 0x90, apdu.hex()
+    length = apdu[2]  # the test responses stay under the one-byte A-XDR form
+    return apdu[1], apdu[3 : 3 + length], apdu[3 + length :]
+
+
+def _assert_protected_get(apdu: bytes, choice: int, piid: int, oad: int,
+                          data: bytes) -> None:
+    got_choice, inner, tail = _split_security(apdu)
+    assert got_choice == choice, apdu.hex()
+    result = protocol.parse_get_response(inner)
+    assert (result.piid, result.oad, result.data) == (piid, oad, data), inner.hex()
+    assert tail[:3] == b"\x01\x00\x04", tail.hex()
+    assert len(tail) == 7, tail.hex()
+
+
+def _assert_protected_action(apdu: bytes, choice: int, oi: int, method: int,
+                             dar: int) -> None:
+    got_choice, inner, tail = _split_security(apdu)
+    assert got_choice == choice, apdu.hex()
+    result = protocol.parse_action_response(inner)
+    assert (result.oi, result.method, result.dar) == (oi, method, dar), inner.hex()
+    assert tail[:3] == b"\x01\x00\x04", tail.hex()
 
 
 @case(
@@ -125,14 +192,17 @@ def security_mode_lookup(ctx):
 
 
 @case(
-    "ACC-SEC-002-BLOCKED",
+    "ACC-SEC-002",
     "a security request with verification choice 4, with ciphertext plus "
     "SID_MAC on an unconnected link, and a unicast plaintext ACTION on the "
-    "broadcast-time object 0x40007F00 each return the expected SECURITY_Response DAR",
+    "broadcast-time object 0x40007F00 each return the expected "
+    "SECURITY_Response DAR; connected, a SID_MAC ciphertext request and a "
+    "plaintext RN request are served through the ESAM model, and a wrong MAC "
+    "is rejected with DAR 15",
     ("dl698", "security"),
 )
 def security_request_checks(ctx):
-    run = ctx.run(
+    denied = ctx.run(
         cycles=6,
         scenario=(
             f"at 1 uart 0 {_security_request(0x00, protocol.get_request(1, 0xF1010200), 0x04)}\n"
@@ -140,18 +210,39 @@ def security_request_checks(ctx):
             f"at 3 uart 0 {_security_request(0x00, protocol.action_request(3, 0x4000, 0x7F, mode=0), 0x01)}\n"
         ),
     )
-    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
-    apdus = _apdus(run)
+    assert denied.exit_code == 0, f"firmware_sim exited {denied.exit_code}"
+    apdus = _apdus(denied)
     assert [apdu.hex() for apdu in apdus] == ["90020100", "90020f00", "90020300"], [
         apdu.hex() for apdu in apdus
     ]
 
+    inner = protocol.get_request(2, 0x80000400)
+    wrong_mac = b"\x00\x00\x00\x00"
+    allowed = ctx.run(
+        cycles=8,
+        scenario=(
+            f"at 1 uart 0 {_connect()}\n"
+            f"at 2 uart 0 {_security_sid_mac(inner, choice=1)}\n"
+            f"at 3 uart 0 {_security_rn(inner)}\n"
+            f"at 4 uart 0 {_security_sid_mac(inner, choice=1, mac=wrong_mac)}\n"
+        ),
+    )
+    assert allowed.exit_code == 0, f"firmware_sim exited {allowed.exit_code}"
+    apdus = _apdus(allowed)
+    assert len(apdus) == 4, [apdu.hex() for apdu in apdus]
+    assert protocol.parse_connect_response(apdus[0]).result == 0, apdus[0].hex()
+    _assert_protected_get(apdus[1], 1, 2, 0x80000400, bytes.fromhex("040800"))
+    _assert_protected_get(apdus[2], 0, 2, 0x80000400, bytes.fromhex("040800"))
+    assert apdus[3].hex() == "90020f00", apdus[3].hex()
+
 
 @case(
-    "ACC-SEC-006-BLOCKED",
+    "ACC-SEC-006",
     "with SecurityMode_En on, plaintext GET is served where GET_PLAIN is set, "
     "plaintext ACTION runs where ACTION_PLAIN is set, and plaintext ACTION is "
-    "denied with DAR 20 where only ACTION_PLAIN_MAC is set",
+    "denied with DAR 20 where only ACTION_PLAIN_MAC is set; a ciphertext "
+    "SID_MAC ACTION on the same object is allowed where the plaintext RN "
+    "variant is denied",
     ("dl698", "security"),
 )
 def security_mode_transition(ctx):
@@ -183,3 +274,60 @@ def security_mode_transition(ctx):
     assert (allowed.oi, allowed.method, allowed.dar) == (0x2015, 0x7F, 0), apdus[3].hex()
     denied = protocol.parse_action_response(apdus[4])
     assert (denied.oi, denied.method, denied.dar) == (0x5000, 3, 20), apdus[4].hex()
+
+    secured = ctx.run(
+        cycles=10,
+        scenario=(
+            f"at 1 uart 0 {_set(1, 0xF1010300, table)}\n"
+            f"at 2 uart 0 {_set(2, 0xF1010200, SEC_ON)}\n"
+            f"at 3 uart 0 {_645(0x14, FACTORY_LEAVE_DATA)}\n"
+            f"at 4 uart 0 {_connect()}\n"
+            f"at 5 uart 0 {_security_rn(protocol.action_request(3, 0x5000, 3, mode=0, param=bytes.fromhex('120000')))}\n"
+            f"at 6 uart 0 {_security_sid_mac(protocol.action_request(4, 0x5000, 3, mode=0, param=bytes.fromhex('120000')), choice=1)}\n"
+        ),
+    )
+    assert secured.exit_code == 0, f"firmware_sim exited {secured.exit_code}"
+    apdus = _apdus(secured)
+    assert len(apdus) == 5, [apdu.hex() for apdu in apdus]
+    assert protocol.parse_connect_response(apdus[2]).result == 0, apdus[2].hex()
+    _assert_protected_action(apdus[3], 0, 0x5000, 3, 20)
+    _assert_protected_action(apdus[4], 1, 0x5000, 3, 0)
+
+
+@case(
+    "ACC-698-005",
+    "a ciphertext SID_MAC request is served under a SECURITY_Response MAC "
+    "tail, a wrong MAC is rejected with DAR 15, and the injectable ESAM model "
+    "can deny or fault the chip check",
+    ("dl698", "security"),
+)
+def esam_security_request(ctx):
+    inner = protocol.get_request(2, 0x80000400)
+    forced_mac = b"\xde\xad\xbe\xef"
+    run = ctx.run(
+        cycles=12,
+        scenario=(
+            f"at 1 uart 0 {_connect()}\n"
+            f"at 2 uart 0 {_security_sid_mac(inner, choice=1)}\n"
+            f"at 3 uart 0 {_security_sid_mac(inner, choice=1, mac=forced_mac)}\n"
+            f"at 4 esam deny\n"
+            f"at 5 uart 0 {_security_sid_mac(inner, choice=1)}\n"
+            f"at 6 esam ok\n"
+            f"at 7 uart 0 {_security_sid_mac(inner, choice=1)}\n"
+            f"at 8 esam fault\n"
+            f"at 9 uart 0 {_security_sid_mac(inner, choice=1)}\n"
+        ),
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    apdus = _apdus(run)
+    assert len(apdus) == 6, [apdu.hex() for apdu in apdus]
+    assert protocol.parse_connect_response(apdus[0]).result == 0, apdus[0].hex()
+    _assert_protected_get(apdus[1], 1, 2, 0x80000400, bytes.fromhex("040800"))
+    # The response is chip-protected: the tail MAC is the model MAC over the
+    # protected data with the SID_MAC ciphertext command head.
+    _, protected, tail = _split_security(apdus[1])
+    assert tail[3:] == _esam_mac(bytes([0x81, 0x1C, 0x00, 0xA7]), protected), tail.hex()
+    assert apdus[2].hex() == "90020f00", apdus[2].hex()
+    assert apdus[3].hex() == "90020f00", apdus[3].hex()
+    _assert_protected_get(apdus[4], 1, 2, 0x80000400, bytes.fromhex("040800"))
+    assert apdus[5].hex() == "90020f00", apdus[5].hex()

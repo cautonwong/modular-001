@@ -341,6 +341,9 @@ target_sources(test_nd698_esam PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
 )
+target_sources(test_dl698_esam_port PRIVATE
+    ${BLADE_ROOT}/targets/stategrid_meter/security/dl698_esam_port.c
+)
 target_sources(test_nd698_report PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_report.c
 )
@@ -555,6 +558,7 @@ add_executable(firmware_sim
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_main.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_trace.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_devices.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_esam.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_stubs.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_script.c
     ${CMAKE_CURRENT_SOURCE_DIR}/support/file_store.c
