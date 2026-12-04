@@ -1,8 +1,8 @@
 #include "targets/stategrid_meter/app/dl645_object_port.h"
 
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/mapper_645/645id_table.h"
-#include "targets/stategrid_meter/mapper_645/ctl_other.h"
+#include "targets/stategrid_meter/protocol645/645id_table.h"
+#include "targets/stategrid_meter/protocol645/ctl_other.h"
 
 /* Every method dispatches on the semantic action the adapter put in the
  * request. A known method with an action it does not own is rejected with the

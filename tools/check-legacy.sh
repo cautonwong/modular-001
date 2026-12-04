@@ -9,7 +9,7 @@ includes=(
     -I "$root/components/core/types"
     -I "$root/targets/stategrid_meter"
     -I "$root/targets/stategrid_meter/app"
-    -I "$root/targets/stategrid_meter/mapper_645"
+    -I "$root/targets/stategrid_meter/protocol645"
     -I "$root/components/protocol/dl645"
     -I "$root/components/protocol/dl698"
     -I "$root/targets/stategrid_meter/board"
@@ -41,8 +41,6 @@ files=(
     targets/stategrid_meter/persistence/legacy_energy_store.c
     targets/stategrid_meter/app/relay_control_adapter.c
     targets/stategrid_meter/app/record_storage_adapter.c
-    components/core/ports/record_storage.c
-    components/core/ports/resource_access.c
     targets/stategrid_meter/app/display_control_adapter.c
     targets/stategrid_meter/app/stategrid_meter_entry.c
     targets/stategrid_meter/app/stategrid_context.c

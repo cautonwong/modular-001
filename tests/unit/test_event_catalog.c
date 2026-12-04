@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "targets/stategrid_meter/mapper_698/event_oad_view.h"
+#include "targets/stategrid_meter/protocol698/event_oad_view.h"
 #include "domain/events/event_id.h"
 
 void setUp(void) {}

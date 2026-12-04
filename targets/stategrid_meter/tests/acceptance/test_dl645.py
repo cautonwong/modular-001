@@ -250,7 +250,7 @@ def write_address_survives_restart(ctx):
     "ACC-645-005",
     "event clear (C=1B) rejects a wrong plaintext password with error byte 04 "
     "and accepts the correct one with C=9B and no error byte; nd645_cmp_password in "
-    "mapper_645/dl645_policy.c, dl645_event_clear in ctl_other.c:362-450",
+    "protocol645/dl645_policy.c, dl645_event_clear in ctl_other.c:362-450",
     ("645", "security"),
 )
 def password_checked(ctx):

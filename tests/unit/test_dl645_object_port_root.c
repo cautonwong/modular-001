@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/mapper_645/645id_table.h"
-#include "targets/stategrid_meter/mapper_645/ctl_other.h"
+#include "targets/stategrid_meter/protocol645/645id_table.h"
+#include "targets/stategrid_meter/protocol645/ctl_other.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/protocol/dl645/nd_dl645_object_port.h"
 #include "targets/stategrid_meter/app/dl645_object_port.h"

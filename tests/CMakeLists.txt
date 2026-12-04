@@ -190,6 +190,10 @@ foreach(src ${TEST_SOURCES})
         target_compile_definitions(${name} PRIVATE
             ND_BUS_HEADER="${BLADE_ROOT}/components/core/bus/nd_bus.h")
     endif()
+    if(name STREQUAL "test_schema_generated")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/stategrid_meter/object/generated/nd_persist_migrate.c)
+    endif()
     if(name STREQUAL "test_mbase_search_counts")
         # The 698 resource manager is packed to 4 bytes and hosts 8-byte
         # pointers, so its list nodes are misaligned only on the host. The
@@ -219,16 +223,16 @@ target_sources(test_demand_adapter PRIVATE
 target_link_libraries(test_time_format PRIVATE blade_components)
 
 target_sources(test_event_catalog PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/event_oad_view.c
 )
 target_sources(test_record_capture PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/record_capture_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/record_capture_view.c
 )
 target_sources(test_power_event PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/event_oad_view.c
 )
 target_sources(test_program_list PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/mapper_698/event_oad_view.c
+    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/event_oad_view.c
 )
 
 target_sources(test_security_mode PRIVATE
@@ -251,7 +255,7 @@ target_sources(test_security_mode_map PRIVATE
 )
 
 target_sources(test_tariff_check_645 PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/mapper_645/ctl_14_check.c
+    ${BLADE_ROOT}/targets/stategrid_meter/protocol645/ctl_14_check.c
     ${BLADE_ROOT}/components/core/types/utils.c
 )
 target_include_directories(test_tariff_check_645 PRIVATE
@@ -264,7 +268,7 @@ target_compile_options(test_tariff_check_645 PRIVATE
 )
 target_link_options(test_tariff_check_645 PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/stategrid_meter/mapper_645/ctl_14_check.c
+    ${BLADE_ROOT}/targets/stategrid_meter/protocol645/ctl_14_check.c
     ${BLADE_ROOT}/components/core/types/utils.c
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration;-ffunction-sections;-fdata-sections"
 )

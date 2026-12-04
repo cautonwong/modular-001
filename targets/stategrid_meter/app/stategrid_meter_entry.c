@@ -16,11 +16,12 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/board/meter_config.h"
 #include "targets/stategrid_meter/board/meter_status.h"
-#include "targets/stategrid_meter/mapper_698/factory_cfg.h"
+#include "targets/stategrid_meter/protocol698/factory_cfg.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
 #include "targets/stategrid_meter/app/dl698_object_port.h"
+#include "targets/stategrid_meter/protocol698/resource_map.h"
 #include "targets/stategrid_meter/app/dl698_record_port.h"
 #include "targets/stategrid_meter/app/dl698_report_port.h"
 #include "targets/stategrid_meter/app/dl698_security_port.h"
@@ -39,7 +40,6 @@
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
 #include "targets/stategrid_meter/app/iar_linker_symbols.h"
-#include "targets/stategrid_meter/mapper_698/resource_map.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/stategrid_meter/app/key_config.h"
 #include "targets/stategrid_meter/app/uart_timeout.h"
@@ -1151,7 +1151,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
 
     //注册一个698的MAP
     if (NULL == register_map(instance, res_map_698,
-                             (resource_map_fn)resource_map_698))
+                             (resource_map_fn)nd_sg698_resource))
     {
         return -1;
     }

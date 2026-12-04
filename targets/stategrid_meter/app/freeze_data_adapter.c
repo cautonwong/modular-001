@@ -11,7 +11,7 @@
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
-#include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/protocol698/resource_map.h"
 
 /* Every OAD the freeze module needs is built here, at the protocol boundary. */
 static uint32_t freeze_oad(nd_freeze_key_t key)

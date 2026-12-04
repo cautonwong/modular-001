@@ -2,9 +2,9 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/mapper_698/event_oad_view.h"
+#include "targets/stategrid_meter/protocol698/event_oad_view.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "targets/stategrid_meter/mapper_698/record_capture_view.h"
+#include "targets/stategrid_meter/protocol698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
@@ -77,13 +77,12 @@ int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list,
     return 1;
 }
 
-int16_t nd_get(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
-               void *ctx)
+int16_t nd_sg698_read_oad(void *ctx, uint32_t oad, uint8_t *buf,
+                          uint16_t capacity)
 {
-    (void)instance;
     (void)ctx;
-    nd_get_obj = id;
-    nd_get_capacity = buf_size;
+    nd_get_obj = oad;
+    nd_get_capacity = capacity;
     if (nd_get_ret > 0) {
         memset(buf, 0x5A, (size_t)nd_get_ret);
     }

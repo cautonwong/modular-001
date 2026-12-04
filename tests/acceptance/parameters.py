@@ -1,6 +1,6 @@
 """Write individual parameters into a stategrid_meter EEPROM image.
 
-Layout source of truth: mapper_698.c parameter_item[] and parameter_item_1[],
+Layout source of truth: protocol698/nd698_core.c parameter_item[] and parameter_item_1[],
 walked exactly as supply_parameter_info does.  Every entry is `same * len`
 data bytes followed by a 2-byte big-endian checksum: 0xA5A5 plus the entry
 bytes, mod 0x10000 (resource_tool.c verify_data/update_verify).

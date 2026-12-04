@@ -3,7 +3,7 @@
 #include <time.h>
 
 #include "components/core/types/utils.h"
-#include "targets/stategrid_meter/mapper_645/ctl_11_rsd_info.h"
+#include "targets/stategrid_meter/protocol645/ctl_11_rsd_info.h"
 
 /* Date time <-> seconds for the mapper data encoders. */
 uint32_t dt_buf_to_second(uint8_t *dt)

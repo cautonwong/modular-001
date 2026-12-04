@@ -16,7 +16,7 @@ except ModuleNotFoundError:
     import storage
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MAPPER_C = REPO_ROOT / "targets/stategrid_meter/mapper_698/mapper_698.c"
+MAPPER_C = REPO_ROOT / "targets/stategrid_meter/protocol698/nd698_core.c"
 PORT_H = REPO_ROOT / "targets/stategrid_meter/app/port.h"
 ACCEPTANCE_WORK = REPO_ROOT / "build/acceptance/work"
 

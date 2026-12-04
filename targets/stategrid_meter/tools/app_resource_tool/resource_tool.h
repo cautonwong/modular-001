@@ -5,7 +5,7 @@
 #include "components/core/types/list.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
-enum resource_map_698_e
+enum resource_map_mode_e
 {
     RESOURCE_MAP_GET = 0,
     RESOURCE_MAP_SET = 1,
@@ -87,11 +87,11 @@ struct resource_block_t* register_parameter(stategrid_context_t *instance, uint8
     int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t *offset));
 
 int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
-int16_t nd_get(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
+int16_t nd_resource_get(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
                void *ctx);
-int16_t nd_set(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
+int16_t nd_resource_set(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
                void *ctx);
-int16_t nd_action(void *instance, uint32_t id, uint8_t *buf,
+int16_t nd_resource_action(void *instance, uint32_t id, uint8_t *buf,
                   uint16_t buf_size, void *ctx);
 
 

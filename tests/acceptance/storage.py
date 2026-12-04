@@ -4,8 +4,8 @@ The offsets below come from firmware code, not from guessing:
 
 * EEPROM block layout: stategrid_meter_entry.c registration order.
 * Energy record: legacy_energy_record.h, checked against meter_record.h.
-* Parameter offsets: mapper_698.c parameter_item[].
-* Event and freeze regions: mapper_698.c record_item[], record_item_2[].
+* Parameter offsets: protocol698/nd698_core.c parameter_item[].
+* Event and freeze regions: protocol698/nd698_core.c record_item[], record_item_2[].
 * Checksums: resource_tool.c verify_data/update_verify and do_checksum.
 
 test_storage.py re-derives these offsets from the C sources and fails when the
@@ -78,7 +78,7 @@ ENERGY_MONTH_DEC_OFFSET = 160
 ENERGY_MONTH_OFFSET = 164
 ENERGY_USE_CHECKSUM_OFFSET = 168
 
-# EC2 backup items inside parameter_1 (mapper_698.c parameter_item_1[], each
+# EC2 backup items inside parameter_1 (protocol698/nd698_core.c parameter_item_1[], each
 # item is its data followed by a 2-byte checksum). The main copy starts at
 # offset 0 and nd_set_index mirrors it into the block at 1024.
 ENERGY_EC2_ENERGY_OFFSET = 198
