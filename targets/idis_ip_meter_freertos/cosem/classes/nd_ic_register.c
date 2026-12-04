@@ -76,6 +76,13 @@ static int32_t time_value(uint16_t specific, uint16_t fallback)
 static int32_t param_value(const nd_idis_register_state_t *state,
                            param_kind_t kind, int8_t *scaler, uint8_t *unit)
 {
+    nd_pq_config_t pq = nd_pq_config_get(state->pq);
+    int has_pq = state->pq != NULL;
+    nd_power_failure_state_view_t power = {0};
+    int has_power = state->power != NULL;
+    if (has_power) {
+        nd_power_failure_state_get(state->power, &power);
+    }
     *scaler = -1;
     *unit = 35; /* V, in 0.1 V */
     switch (kind) {
@@ -84,40 +91,40 @@ static int32_t param_value(const nd_idis_register_state_t *state,
         *unit = 7; /* seconds */
         return state->clock != NULL ? state->clock->time_shift_limit : 0;
     case PARAM_PQ_SAG:
-        return state->pq != NULL ? state->pq->config.voltage_sag : 0;
+        return has_pq ? pq.voltage_sag : 0;
     case PARAM_PQ_SWELL:
-        return state->pq != NULL ? state->pq->config.voltage_swell : 0;
+        return has_pq ? pq.voltage_swell : 0;
     case PARAM_PQ_CUT:
-        return state->pq != NULL ? state->pq->config.voltage_cut : 0;
+        return has_pq ? pq.voltage_cut : 0;
     case PARAM_PQ_SAG_TIME:
         *scaler = 0;
         *unit = 7;
         return state->pq != NULL
-                   ? time_value(state->pq->config.sag_debounce_seconds,
-                                state->pq->config.debounce_seconds)
+                   ? time_value(pq.sag_debounce_seconds,
+                                pq.debounce_seconds)
                    : 0;
     case PARAM_PQ_SWELL_TIME:
         *scaler = 0;
         *unit = 7;
         return state->pq != NULL
-                   ? time_value(state->pq->config.swell_debounce_seconds,
-                                state->pq->config.debounce_seconds)
+                   ? time_value(pq.swell_debounce_seconds,
+                                pq.debounce_seconds)
                    : 0;
     case PARAM_PQ_CUT_TIME:
         *scaler = 0;
         *unit = 7;
         return state->pq != NULL
-                   ? time_value(state->pq->config.cut_debounce_seconds,
-                                state->pq->config.debounce_seconds)
+                   ? time_value(pq.cut_debounce_seconds,
+                                pq.debounce_seconds)
                    : 0;
     case PARAM_POWER_DURATION:
         *scaler = 0;
         *unit = 7;
-        return state->power != NULL ? (int32_t)state->power->last_duration : 0;
+        return has_power ? (int32_t)power.last_duration : 0;
     case PARAM_POWER_THRESHOLD:
         *scaler = 0;
         *unit = 7;
-        return state->power != NULL ? state->power->threshold_seconds : 0;
+        return has_power ? power.threshold_seconds : 0;
     case PARAM_MEASUREMENT_PERIOD:
         *scaler = 0;
         *unit = 7;
@@ -129,12 +136,23 @@ static int32_t param_value(const nd_idis_register_state_t *state,
 
 static int param_reset(nd_idis_register_state_t *state, param_kind_t kind)
 {
+    nd_pq_config_t pq = nd_pq_config_get(state->pq);
+    nd_power_failure_state_view_t power = {0};
+    if (state->power != NULL) {
+        nd_power_failure_state_get(state->power, &power);
+    }
     switch (kind) {
     case PARAM_CLOCK_SHIFT:
         if (state->clock == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
         state->clock->time_shift_limit = 60;
+        if (state->pq != NULL) {
+            nd_pq_config_set(state->pq, &pq);
+        }
+        if (state->power != NULL) {
+            nd_power_failure_state_set(state->power, &power);
+        }
         return ND_OK;
     case PARAM_PQ_SAG:
     case PARAM_PQ_SWELL:
@@ -146,33 +164,57 @@ static int param_reset(nd_idis_register_state_t *state, param_kind_t kind)
             return ND_ERR_OBJECT_UNDEFINED;
         }
         if (kind == PARAM_PQ_SAG) {
-            state->pq->config.voltage_sag = 0;
+            pq.voltage_sag = 0;
         } else if (kind == PARAM_PQ_SWELL) {
-            state->pq->config.voltage_swell = 0;
+            pq.voltage_swell = 0;
         } else if (kind == PARAM_PQ_CUT) {
-            state->pq->config.voltage_cut = 0;
+            pq.voltage_cut = 0;
         } else if (kind == PARAM_PQ_SAG_TIME) {
-            state->pq->config.sag_debounce_seconds = 0;
+            pq.sag_debounce_seconds = 0;
         } else if (kind == PARAM_PQ_SWELL_TIME) {
-            state->pq->config.swell_debounce_seconds = 0;
+            pq.swell_debounce_seconds = 0;
         } else {
-            state->pq->config.cut_debounce_seconds = 0;
+            pq.cut_debounce_seconds = 0;
+        }
+        if (state->pq != NULL) {
+            nd_pq_config_set(state->pq, &pq);
+        }
+        if (state->power != NULL) {
+            nd_power_failure_state_set(state->power, &power);
         }
         return ND_OK;
     case PARAM_POWER_DURATION:
         if (state->power == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
-        state->power->last_duration = 0;
+        power.last_duration = 0;
+        if (state->pq != NULL) {
+            nd_pq_config_set(state->pq, &pq);
+        }
+        if (state->power != NULL) {
+            nd_power_failure_state_set(state->power, &power);
+        }
         return ND_OK;
     case PARAM_POWER_THRESHOLD:
         if (state->power == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
-        state->power->threshold_seconds = 0;
+        power.threshold_seconds = 0;
+        if (state->pq != NULL) {
+            nd_pq_config_set(state->pq, &pq);
+        }
+        if (state->power != NULL) {
+            nd_power_failure_state_set(state->power, &power);
+        }
         return ND_OK;
     case PARAM_MEASUREMENT_PERIOD:
         state->measurement_period_3 = 0;
+        if (state->pq != NULL) {
+            nd_pq_config_set(state->pq, &pq);
+        }
+        if (state->power != NULL) {
+            nd_power_failure_state_set(state->power, &power);
+        }
         return ND_OK;
     default:
         return ND_ERR_OPERATION_NOT_POSSIBLE;
@@ -198,40 +240,42 @@ static int pq_stat_for(const nd_obis_t *ln, const nd_pq_state_t *pq,
                        int32_t *value, int8_t *scaler, uint8_t *unit,
                        int *has_unit)
 {
+    nd_pq_state_view_t view;
+    nd_pq_state_get(pq, &view);
     for (uint8_t phase = 0; phase < 3; phase++) {
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])) {
-            *value = pq->sag_phase_count[phase];
+            *value = view.sag_phase_count[phase];
             *has_unit = 0;
             return 0;
         }
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])) {
-            *value = (int32_t)pq->sag_phase_duration[phase];
+            *value = (int32_t)view.sag_phase_duration[phase];
             *scaler = 0;
             *unit = 7;
             *has_unit = 1;
             return 0;
         }
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])) {
-            *value = pq->sag_phase_magnitude[phase];
+            *value = view.sag_phase_magnitude[phase];
             *scaler = -1;
             *unit = 35;
             *has_unit = 1;
             return 0;
         }
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])) {
-            *value = pq->swell_phase_count[phase];
+            *value = view.swell_phase_count[phase];
             *has_unit = 0;
             return 0;
         }
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])) {
-            *value = (int32_t)pq->swell_phase_duration[phase];
+            *value = (int32_t)view.swell_phase_duration[phase];
             *scaler = 0;
             *unit = 7;
             *has_unit = 1;
             return 0;
         }
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
-            *value = pq->swell_phase_magnitude[phase];
+            *value = view.swell_phase_magnitude[phase];
             *scaler = -1;
             *unit = 35;
             *has_unit = 1;
@@ -598,6 +642,11 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (state == NULL || ln == NULL || in == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    nd_pq_config_t pq = nd_pq_config_get(state->pq);
+    nd_power_failure_state_view_t power = {0};
+    if (state->power != NULL) {
+        nd_power_failure_state_get(state->power, &power);
+    }
     param_kind_t kind = param_kind_for(ln);
     if (kind == PARAM_NONE) {
         return ND_ERR_OBJECT_UNDEFINED;
@@ -627,7 +676,7 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (state->power == NULL) {
             return ND_ERR_OBJECT_UNDEFINED;
         }
-        state->power->threshold_seconds = (uint16_t)value;
+        power.threshold_seconds = (uint16_t)value;
         return ND_OK;
     }
     if (kind == PARAM_POWER_DURATION) {
@@ -640,47 +689,54 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_ERR_TYPE_MISMATCH;
     }
     if (kind == PARAM_PQ_SAG) {
-        state->pq->config.voltage_sag = (int32_t)value;
+        pq.voltage_sag = (int32_t)value;
     } else if (kind == PARAM_PQ_SWELL) {
-        state->pq->config.voltage_swell = (int32_t)value;
+        pq.voltage_swell = (int32_t)value;
     } else if (kind == PARAM_PQ_CUT) {
-        state->pq->config.voltage_cut = (int32_t)value;
+        pq.voltage_cut = (int32_t)value;
     } else {
         if (value > 3600) {
             return ND_ERR_TYPE_MISMATCH;
         }
         if (kind == PARAM_PQ_SAG_TIME) {
-            state->pq->config.sag_debounce_seconds = (uint16_t)value;
+            pq.sag_debounce_seconds = (uint16_t)value;
         } else if (kind == PARAM_PQ_SWELL_TIME) {
-            state->pq->config.swell_debounce_seconds = (uint16_t)value;
+            pq.swell_debounce_seconds = (uint16_t)value;
         } else {
-            state->pq->config.cut_debounce_seconds = (uint16_t)value;
+            pq.cut_debounce_seconds = (uint16_t)value;
         }
+    }
+    if (state->pq != NULL) {
+        nd_pq_config_set(state->pq, &pq);
     }
     return ND_OK;
 }
 
 static void reset_pq_phase(nd_pq_state_t *pq, const nd_obis_t *ln)
 {
+    nd_pq_state_view_t view;
+    nd_pq_state_get(pq, &view);
     for (uint8_t phase = 0; phase < 3; phase++) {
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
             || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
             || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])) {
-            pq->sag_phase_count[phase] = 0;
-            pq->sag_phase_duration[phase] = 0;
-            pq->sag_phase_magnitude[phase] = 0;
-            pq->sag_phase_timer[phase] = 0;
-            pq->sag_phase_active[phase] = 0;
+            view.sag_phase_count[phase] = 0;
+            view.sag_phase_duration[phase] = 0;
+            view.sag_phase_magnitude[phase] = 0;
+            view.sag_phase_timer[phase] = 0;
+            view.sag_phase_active[phase] = 0;
+            nd_pq_state_set(pq, &view);
             return;
         }
         if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
             || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
             || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
-            pq->swell_phase_count[phase] = 0;
-            pq->swell_phase_duration[phase] = 0;
-            pq->swell_phase_magnitude[phase] = 0;
-            pq->swell_phase_timer[phase] = 0;
-            pq->swell_phase_active[phase] = 0;
+            view.swell_phase_count[phase] = 0;
+            view.swell_phase_duration[phase] = 0;
+            view.swell_phase_magnitude[phase] = 0;
+            view.swell_phase_timer[phase] = 0;
+            view.swell_phase_active[phase] = 0;
+            nd_pq_state_set(pq, &view);
             return;
         }
     }

@@ -62,7 +62,7 @@ static void open_store(nd_profile_store_t *profile, uint16_t capacity)
                          flash_write, sizeof(flash), SECTOR_SIZE,
                          sector_buffer, 0);
     TEST_ASSERT_EQUAL_INT(
-        0, nd_profile_store_init(profile,
+        0, nd_profile_store_init(nd_profile_store_storage_of(profile),
                                  nd_sector_store_port(&sector_store), 0,
                                  capacity, SLOT_SIZE, SECTOR_SIZE, NULL));
 }
@@ -95,24 +95,26 @@ static void test_fail_after_n_operations_loses_no_acknowledged_record(void)
         memset(flash, 0xFF, sizeof(flash));
         ops = 0;
         fail_at = fail;
-        nd_profile_store_t profile;
-        open_store(&profile, 60);
+        nd_profile_store_storage_t profile_storage;
+        nd_profile_store_t *profile = nd_profile_store_of(&profile_storage);
+        open_store(profile, 60);
 
         uint16_t ack = 0;
         for (int count = 1; count <= appends; count++) {
             uint8_t value = (uint8_t)count;
-            if (nd_profile_store_append(&profile, &time, 0, &value, 1) != 0) {
+            if (nd_profile_store_append(profile, &time, 0, &value, 1) != 0) {
                 break;
             }
             ack++;
         }
         uint16_t entries = ack < 60u ? ack : 60u;
-        TEST_ASSERT_EQUAL_UINT16(entries, nd_profile_store_entries(&profile));
+        TEST_ASSERT_EQUAL_UINT16(entries, nd_profile_store_entries(profile));
 
         fail_at = -1;
-        nd_profile_store_t reopened;
-        open_store(&reopened, 60);
-        check_records(&reopened, ack, entries);
+        nd_profile_store_storage_t reopened_storage;
+        nd_profile_store_t *reopened = nd_profile_store_of(&reopened_storage);
+        open_store(reopened, 60);
+        check_records(reopened, ack, entries);
     }
 }
 
@@ -124,24 +126,27 @@ static void test_torn_reset_keeps_previous_records(void)
     memset(flash, 0xFF, sizeof(flash));
     ops = 0;
     fail_at = -1;
-    nd_profile_store_t profile;
-    open_store(&profile, 60);
+    nd_profile_store_storage_t profile_storage;
+    nd_profile_store_t *profile = nd_profile_store_of(&profile_storage);
+    open_store(profile, 60);
     for (uint8_t count = 1; count <= 3; count++) {
-        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
                                                          &count, 1));
     }
 
     fail_at = ops;
-    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_reset(&profile));
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_reset(profile));
     fail_at = -1;
 
-    nd_profile_store_t reopened;
-    open_store(&reopened, 60);
-    check_records(&reopened, 3, 3);
+    nd_profile_store_storage_t reopened_storage;
 
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(&reopened));
-    open_store(&profile, 60);
-    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&profile));
+    nd_profile_store_t *reopened = nd_profile_store_of(&reopened_storage);
+    open_store(reopened, 60);
+    check_records(reopened, 3, 3);
+
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(reopened));
+    open_store(profile, 60);
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(profile));
 }
 
 static uint16_t crc16_update(uint16_t crc, const uint8_t *data, size_t length)
@@ -196,32 +201,34 @@ static void test_sequence_wrap_recovers_adjacent_records(void)
     put_record(memory, 65534u, 0xAA);
     put_record(memory + 64, 65535u, 0xBB);
 
-    nd_profile_store_t profile;
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &byte_store.port,
+    nd_profile_store_storage_t profile_storage;
+
+    nd_profile_store_t *profile = nd_profile_store_of(&profile_storage);
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile_storage, &byte_store.port,
                                                    0, 3, 64, 0, NULL));
-    TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(&profile));
-    check_payload(&profile, 0, 0xAA);
-    check_payload(&profile, 1, 0xBB);
+    TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(profile));
+    check_payload(profile, 0, 0xAA);
+    check_payload(profile, 1, 0xBB);
 
     uint8_t record = 0xCC;
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
                                                      &record, 1));
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &byte_store.port,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile_storage, &byte_store.port,
                                                    0, 3, 64, 0, NULL));
-    TEST_ASSERT_EQUAL_UINT16(3, nd_profile_store_entries(&profile));
-    check_payload(&profile, 0, 0xAA);
-    check_payload(&profile, 1, 0xBB);
-    check_payload(&profile, 2, 0xCC);
+    TEST_ASSERT_EQUAL_UINT16(3, nd_profile_store_entries(profile));
+    check_payload(profile, 0, 0xAA);
+    check_payload(profile, 1, 0xBB);
+    check_payload(profile, 2, 0xCC);
 
     record = 0xDD;
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
                                                      &record, 1));
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &byte_store.port,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile_storage, &byte_store.port,
                                                    0, 3, 64, 0, NULL));
-    TEST_ASSERT_EQUAL_UINT16(3, nd_profile_store_entries(&profile));
-    check_payload(&profile, 0, 0xBB);
-    check_payload(&profile, 1, 0xCC);
-    check_payload(&profile, 2, 0xDD);
+    TEST_ASSERT_EQUAL_UINT16(3, nd_profile_store_entries(profile));
+    check_payload(profile, 0, 0xBB);
+    check_payload(profile, 1, 0xCC);
+    check_payload(profile, 2, 0xDD);
 }
 
 int main(void)

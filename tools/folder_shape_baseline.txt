@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: S4: application/metering moved to components/services/metering and time_format to components/services/time_format
+# --allow-raise: W0-03 added the ota_verify and secure_wipe prefix families
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/ports/meter_* 2
@@ -16,8 +16,10 @@ components/protocol/dlms/src/nd_* 5
 components/services/maintenance/nd_* 2
 components/services/mbus/mbus_* 2
 components/services/metering/demand_* 2
+components/services/ota_verify/ota_* 2
 components/services/time_format/time_* 2
 domain/common/profile_* 2
+domain/common/secure_* 2
 domain/events/cover_* 2
 domain/events/event_* 4
 domain/events/mac_* 2

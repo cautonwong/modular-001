@@ -1,3 +1,4 @@
+#include "targets/idis_ip_meter/board/time_link_instance.h"
 #include <stddef.h>
 #include "baremetal.h"
 
@@ -13,7 +14,7 @@ uint32_t baremetal_uptime_seconds(void)
 void SysTick_Handler(void)
 {
     systick_ticks++;
-    ndv_timer_tick(NULL);
+    ndv_timer_tick(&ndv_time_link_instance);
 }
 
 /* Bare metal never uses SVC or PendSV, but keeping the entries named makes the

@@ -7,7 +7,7 @@
 
 
 
-enum tick_time_id_t 
+enum tick_time_id_t
 {
     SYS_HOOK_TM = 0,
     RS4851_TM,
@@ -28,17 +28,34 @@ struct tm_list_init_t
     uint8_t stoped;
 };
 
-extern uint8_t ndv_timer_create(struct tm_list_init_t *tm_init);
+struct tick_timer_list_t
+{
+    uint8_t (*tickfunc)(void *);
+    void                 *tickpara;
+    uint32_t             timeout;
+    uint32_t             dlyctr;
+    uint8_t                stoped;
+};
 
-extern uint8_t ndv_timer_start(uint8_t timerid);
+/* Caller-owned timer table. The SysTick ISR receives it as its parameter, so
+ * no timer state lives in a writable global. */
+struct ndv_time_link {
+    struct tick_timer_list_t timers[TIME_OBJ_NUM];
+};
 
-extern uint8_t ndv_timer_stop(uint8_t timerid);
+uint8_t ndv_timer_create(struct ndv_time_link *link,
+                         struct tm_list_init_t *tm_init);
 
-extern void ndv_timer_tick(void *para);
-extern void ndv_timer_reset(void);
+uint8_t ndv_timer_start(struct ndv_time_link *link, uint8_t timerid);
 
-extern uint8_t ndv_timer_start_one(uint8_t timerid, uint32_t count);
+uint8_t ndv_timer_stop(struct ndv_time_link *link, uint8_t timerid);
 
-extern void ndv_timer_init(void);
+void ndv_timer_tick(void *para);
+void ndv_timer_reset(struct ndv_time_link *link);
+
+uint8_t ndv_timer_start_one(struct ndv_time_link *link, uint8_t timerid,
+                            uint32_t count);
+
+void ndv_timer_init(struct ndv_time_link *link);
 
 #endif

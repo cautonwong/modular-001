@@ -28,7 +28,8 @@ typedef struct {
 } nd_idis_push_window_t;
 
 typedef struct {
-    nd_push_state_t state;
+    nd_push_state_storage_t state_storage;
+    nd_push_state_t *state;
     uint8_t object_count[ND_PUSH_SETUPS];
     nd_idis_push_object_t objects[ND_PUSH_SETUPS][ND_IDIS_PUSH_OBJECTS_MAX];
     uint8_t window_count[ND_PUSH_SETUPS];

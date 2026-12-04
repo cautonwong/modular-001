@@ -17,7 +17,7 @@ add_custom_target(products_check ALL
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity PUBLIC third_party/unity/src)
 
-add_library(test_support STATIC support/fake_allocator.c support/file_store.c
+add_library(test_support STATIC support/file_store.c
     support/pulse_harness.c support/fake_meter_base.c)
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -114,7 +114,6 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/drivers/storage/block/block_ops.c
     ${BLADE_ROOT}/infra/drivers/metering/rn8209/rn8209.c
     ${BLADE_ROOT}/infra/drivers/security/esam/esam.c
-    ${BLADE_ROOT}/infra/memory/arena.c
     ${BLADE_ROOT}/infra/memory/byte_store.c
     ${BLADE_ROOT}/infra/memory/sector_store.c
     ${BLADE_ROOT}/infra/memory/file_store.c

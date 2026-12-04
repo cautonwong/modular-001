@@ -20,7 +20,8 @@ typedef struct {
 } nd_idis_mbus_capture_t;
 
 typedef struct {
-    nd_mbus_state_t state;
+    nd_mbus_state_storage_t state_storage;
+    nd_mbus_state_t *state;
     nd_idis_mbus_value_t values[ND_MBUS_CHANNELS]
                                 [ND_IDIS_MBUS_VALUES_PER_CHANNEL];
     uint8_t port_speed[ND_IDIS_MBUS_PORTS];

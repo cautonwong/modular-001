@@ -2,3 +2,8 @@
 # beyond tools/mutable_globals_frozen.txt. Fields are tab separated:
 #   path <TAB> name <TAB> reason <TAB> YYYY-MM-DD <TAB> approved-by
 # An expired exception fails CI. Remove the line and the global when it ends.
+targets/idis_ip_meter/app/main.c	ndv_time_link_instance	W1-01: caller-owned timer table replacing the infra time_link writable global	2026-12-31	HFP-3.0 W1-01 spec
+targets/idis_ip_meter_freertos/app/freertos.c	ndv_time_link_instance	W1-01: caller-owned timer table replacing the infra time_link writable global	2026-12-31	HFP-3.0 W1-01 spec
+targets/stategrid_meter/app/timer_adapter.c	ndv_time_link_instance	W1-01: caller-owned timer table replacing the infra time_link writable global	2026-12-31	HFP-3.0 W1-01 spec
+targets/stategrid_meter/app/stategrid_meter_entry.c	s_bus_storage	W1-01: caller-owned subscription table replacing the components/core/bus writable global	2026-12-31	HFP-3.0 W1-01 spec
+targets/stategrid_meter/app/stategrid_meter_entry.c	s_bus	W1-01: handle to the caller-owned bus table replacing the components/core/bus writable global	2026-12-31	HFP-3.0 W1-01 spec

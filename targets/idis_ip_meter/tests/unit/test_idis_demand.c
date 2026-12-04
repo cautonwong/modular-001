@@ -31,16 +31,35 @@ void setUp(void)
         .period_seconds = 900,
         .periods = 15,
     };
-    objects.demand[0].history = (nd_demand_history_t){
+    nd_demand_history_view_t history_value = {
         .last_value = 50,
         .last_fee_value = 60,
         .last_capture_time = {.year = 2026, .month = 11, .day = 11},
         .period_start = {.year = 2026, .month = 11, .day = 11},
         .status = 4,
     };
+    nd_demand_history_set(
+        nd_demand_history_of(&objects.demand[0].history),
+        &history_value);
 }
 
 void tearDown(void) {}
+
+static nd_demand_history_view_t history_of(const nd_idis_demand_state_t *state)
+{
+    nd_demand_history_view_t view;
+    nd_demand_history_get(nd_demand_history_of_const(&state->history), &view);
+    return view;
+}
+
+static void history_put_last(nd_idis_demand_state_t *state, uint32_t value,
+                             uint8_t status)
+{
+    nd_demand_history_view_t view = history_of(state);
+    view.last_value = value;
+    view.status = status;
+    nd_demand_history_set(nd_demand_history_of(&state->history), &view);
+}
 
 static uint32_t read_u32(uint8_t attribute_id)
 {
@@ -90,14 +109,14 @@ static void test_demand_reset_and_next_period(void)
                                                &ND_OBIS_DEMAND_ACTIVE_IMPORT, 1,
                                                NULL, NULL));
     TEST_ASSERT_EQUAL_UINT32(0, objects.demand[0].current.current_value);
-    TEST_ASSERT_EQUAL_UINT32(0, objects.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(0, history_of(&objects.demand[0]).last_value);
     objects.demand[0].current.current_value = 7;
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
                                                ND_IC_DEMAND_REGISTER,
                                                &ND_OBIS_DEMAND_ACTIVE_IMPORT, 2,
                                                NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT32(7, objects.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(7, history_of(&objects.demand[0]).last_value);
     TEST_ASSERT_EQUAL_UINT32(7, objects.max_demand[0].value);
 }
 
@@ -135,10 +154,13 @@ static void test_capture_updates_reactive_group(void)
         .period_seconds = 900,
         .periods = 15,
     };
-    objects.demand[2].history = (nd_demand_history_t){
+    nd_demand_history_view_t history_value = {
         .last_capture_time = {.year = 2026, .month = 11, .day = 11},
         .period_start = {.year = 2026, .month = 11, .day = 11},
     };
+    nd_demand_history_set(
+        nd_demand_history_of(&objects.demand[2].history),
+        &history_value);
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
                                                ND_IC_DEMAND_REGISTER,
@@ -150,8 +172,7 @@ static void test_capture_updates_reactive_group(void)
 
 static void test_last_average_and_apparent_groups(void)
 {
-    objects.demand[4].history.last_value = 42; /* apparent import */
-    objects.demand[4].history.status = 7;
+    history_put_last(&objects.demand[4], 42, 7); /* apparent import */
     const nd_obis_t last = {1, 0, 9, 5, 0, 255};
     uint8_t buffer[16];
     nd_axdr_writer_t out;
@@ -187,7 +208,7 @@ static void test_last_average_and_apparent_groups(void)
                           nd_cosem_port_action(&objects, 16,
                                                ND_IC_EXTENDED_REGISTER, &last,
                                                1, &in, NULL));
-    TEST_ASSERT_EQUAL_UINT32(0, objects.demand[4].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(0, history_of(&objects.demand[4]).last_value);
 }
 
 static int fake_power(void *ctx, nd_measure_quantity_t quantity,
@@ -275,8 +296,8 @@ static void test_demand_state_persists(void)
     TEST_ASSERT_EQUAL_INT(0, nd_ic_demand_load(restored.demand,
                                                 nd_byte_store_port(&store), 0));
     TEST_ASSERT_EQUAL_UINT32(100, restored.demand[0].current.current_value);
-    TEST_ASSERT_EQUAL_UINT32(50, restored.demand[0].history.last_value);
-    TEST_ASSERT_EQUAL_UINT8(4, restored.demand[0].history.status);
+    TEST_ASSERT_EQUAL_UINT32(50, history_of(&restored.demand[0]).last_value);
+    TEST_ASSERT_EQUAL_UINT8(4, history_of(&restored.demand[0]).status);
 }
 
 static void put_u32_le(uint8_t *out, uint32_t value)
@@ -330,8 +351,8 @@ static void test_demand_legacy_record_loads(void)
     TEST_ASSERT_EQUAL_INT(0, nd_ic_demand_load(restored.demand,
                                                 nd_byte_store_port(&store), 0));
     TEST_ASSERT_EQUAL_UINT32(100, restored.demand[0].current.current_value);
-    TEST_ASSERT_EQUAL_UINT32(50, restored.demand[0].history.last_value);
-    TEST_ASSERT_EQUAL_UINT8(4, restored.demand[0].history.status);
+    TEST_ASSERT_EQUAL_UINT32(50, history_of(&restored.demand[0]).last_value);
+    TEST_ASSERT_EQUAL_UINT8(4, history_of(&restored.demand[0]).status);
 }
 
 static void test_demand_new_record_has_documented_tail(void)
@@ -428,7 +449,7 @@ static void test_demand_downgrade_then_upgrade_is_rejected(void)
     /* Old firmware rewrites the magic and items prefix and never touches the
      * newer version and CRC tail, so the stored CRC no longer matches. */
     objects.demand[0].current.current_value = 7;
-    objects.demand[0].history.last_value = 9;
+    history_put_last(&objects.demand[0], 9, history_of(&objects.demand[0]).status);
     put_u32_le(memory, DEMAND_MAGIC);
     memcpy(memory + DEMAND_ITEMS_OFFSET, objects.demand,
            ND_IDIS_DEMAND_MAX * sizeof(*objects.demand));
@@ -464,7 +485,7 @@ static void test_demand_record_migrates_from_legacy(void)
     nd_idis_objects_t reloaded = {0};
     TEST_ASSERT_EQUAL_INT(0, nd_ic_demand_load(reloaded.demand,
                                                 nd_byte_store_port(&store), 0));
-    TEST_ASSERT_EQUAL_UINT32(50, reloaded.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(50, history_of(&reloaded.demand[0]).last_value);
 }
 
 static void test_accumulated_power_feeds_capture(void)
@@ -477,7 +498,7 @@ static void test_accumulated_power_feeds_capture(void)
                                                ND_IC_DEMAND_REGISTER,
                                                &ND_OBIS_DEMAND_ACTIVE_IMPORT, 2,
                                                NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT32(2000, objects.demand[0].history.last_value);
+    TEST_ASSERT_EQUAL_UINT32(2000, history_of(&objects.demand[0]).last_value);
     TEST_ASSERT_EQUAL_UINT32(2000, read_u32(3));
     TEST_ASSERT_EQUAL_UINT32(0, objects.demand_acc[0].samples);
 }

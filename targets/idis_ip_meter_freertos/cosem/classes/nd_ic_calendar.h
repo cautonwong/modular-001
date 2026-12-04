@@ -25,7 +25,7 @@ typedef struct {
 #define ND_IDIS_SPECIAL_DAYS_MAX 16
 
 typedef struct {
-    nd_activity_calendar_t calendar;
+    nd_activity_calendar_storage_t calendar;
     nd_idis_calendar_bank_t active;
     nd_idis_calendar_bank_t passive;
     nd_calendar_special_day_t special_days[ND_IDIS_SPECIAL_DAYS_MAX];

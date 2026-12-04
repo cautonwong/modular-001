@@ -248,7 +248,7 @@ def rom_load_span(sections, data_lma):
     see the span instead. .isr_vector, .text and .ARM.exidx load at their VMA;
     .data loads at _sidata.
     """
-    if data_lma is None:
+    if data_lma is None and ".data" in sections:
         return None
     ends = [section.vma + section.size for name, section in sections.items()
             if name == ".isr_vector" or name.startswith(".text")

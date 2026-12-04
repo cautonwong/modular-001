@@ -35,16 +35,16 @@ void setUp(void)
     objects = (nd_idis_objects_t){0};
     clock_port = (nd_clock_port_t){.ctx = NULL, .read = fake_clock};
     objects.clock.port = &clock_port;
-    nd_disconnect_init(&objects.disconnect, 2, NULL);
-    nd_disconnect_init(&objects.load_control_1, 2, NULL);
-    nd_disconnect_init(&objects.load_control_2, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_1), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_2), 2, NULL);
     for (uint8_t relay = 0; relay < 4; relay++) {
-        nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.mbus_disconnect[relay]), 2, NULL);
     }
     nd_ic_register_activation_init(&objects.activation);
     nd_ic_function_control_init(&objects.functions);
     nd_idis_push_init(&objects.push);
-    nd_push_bind_port(&objects.push.state, &fake_push_port);
+    nd_push_bind_port(objects.push.state, &fake_push_port);
     nd_idis_script_init(&objects.scripts);
     port = (nd_cosem_port_t){
         .ctx = &objects,
@@ -68,6 +68,15 @@ static int execute_script(const nd_obis_t *table, uint16_t script_id)
     nd_axdr_reader_init(&in, buffer, out.len);
     return nd_cosem_port_action(&objects, 16, ND_IC_SCRIPT_TABLE, table, 1,
                                 &in, NULL);
+}
+
+
+static nd_disconnect_snapshot_view_t disconnect_view_of(
+    const nd_disconnect_snapshot_storage_t *storage)
+{
+    nd_disconnect_snapshot_view_t view;
+    nd_disconnect_snapshot_get(nd_disconnect_snapshot_of_const(storage), &view);
+    return view;
 }
 
 static void test_get_logical_name(void)
@@ -119,22 +128,22 @@ static void test_disconnect_scripts_change_state(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 1));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     /* Script 2 sets control_state 1 = local reconnect. */
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 2));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     /* Script 3 is the remote_disconnect method. */
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 3));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     /* Script 4 is the remote_connect method. */
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 4));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
 }
 
 static void test_unknown_script_and_empty_table(void)
@@ -158,7 +167,7 @@ static void test_multiple_actions_per_script(void)
     TEST_ASSERT_EQUAL_MEMORY("2", objects.activation.energy.mask, 1);
     TEST_ASSERT_EQUAL_MEMORY("2", objects.activation.demand.mask, 1);
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
 
     uint8_t buffer[16];
     nd_axdr_writer_t out;
@@ -176,17 +185,17 @@ static void test_load_control_and_mbus_targets(void)
 {
     TEST_ASSERT_EQUAL_INT(ND_OK, execute_script(&ND_OBIS_SCRIPT_LOAD_MGMT, 1));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.load_control_1.control_state);
+                            disconnect_view_of(&objects.load_control_1).control_state);
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_INT(
         ND_OK, execute_script(&ND_OBIS_SCRIPT_MBUS_DISCONNECT, 1));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.mbus_disconnect[0].control_state);
+                            disconnect_view_of(&objects.mbus_disconnect[0]).control_state);
     TEST_ASSERT_EQUAL_INT(
         ND_OK, execute_script(&ND_OBIS_SCRIPT_MBUS_DISCONNECT, 2));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.mbus_disconnect[0].control_state);
+                            disconnect_view_of(&objects.mbus_disconnect[0]).control_state);
 }
 
 static void test_function_control_and_push_targets(void)
@@ -199,10 +208,10 @@ static void test_function_control_and_push_targets(void)
                             objects.functions.local.functions[1].enabled);
     TEST_ASSERT_EQUAL_UINT8(1,
                             objects.functions.local.functions[2].enabled);
-    objects.push.state.setups[1].enabled = 1;
+    nd_push_setup_at(objects.push.state, 1)->enabled = 1;
     TEST_ASSERT_EQUAL_INT(ND_OK, execute_script(&ND_OBIS_SCRIPT_PUSH, 1));
-    TEST_ASSERT_EQUAL_UINT32(1, objects.push.state.setups[1].pushes);
-    TEST_ASSERT_EQUAL_UINT8(1, objects.push.state.setups[1].has_confirmation);
+    TEST_ASSERT_EQUAL_UINT32(1, nd_push_setup_at(objects.push.state, 1)->pushes);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_push_setup_at(objects.push.state, 1)->has_confirmation);
 }
 
 static int build_script_set(uint8_t *buffer, size_t capacity)
@@ -254,7 +263,7 @@ static void test_script_table_set(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 5));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 1));
 }
@@ -273,7 +282,7 @@ static void test_script_table_set_rejects_bad_payload(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 1));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
 }
 
 static void test_script_table_set_persists(void)
@@ -295,7 +304,7 @@ static void test_script_table_set_persists(void)
                                             &in));
 
     restored = (nd_idis_objects_t){0};
-    nd_disconnect_init(&restored.disconnect, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&restored.disconnect), 2, NULL);
     nd_idis_script_init(&restored.scripts);
     nd_cosem_port_t restored_port = {
         .ctx = &restored,
@@ -325,7 +334,7 @@ static void test_script_table_set_persists(void)
                                                &ND_OBIS_SCRIPT_DISCONNECT, 1,
                                                &in, NULL));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
-                            restored.disconnect.control_state);
+                            disconnect_view_of(&restored.disconnect).control_state);
 }
 
 static void test_script_table_load_rejects_corrupt_record(void)

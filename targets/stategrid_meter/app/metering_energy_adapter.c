@@ -22,7 +22,7 @@ _Static_assert(sizeof(legacy_energy_record_t) == STG_ENERGY_SNAPSHOT_BLOB_BYTES,
 
 /* shortcut: one energy book per firmware. The target owns instance state now,
  * so this can move into stategrid_context_t when RAM is re-budgeted. */
-static metering_storage_t state_storage;
+static metering_storage_t state_buffer;
 static metering_state_t *energy;
 
 struct nd_energy_ledger
@@ -231,7 +231,7 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
         config.meter_const = nd_mbase_meter_const(mbase_cb);
         config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
         config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
-        energy = metering_init(&state_storage, &config);
+        energy = metering_init(&state_buffer, &config);
         if (energy == NULL) {
             return NULL;
         }

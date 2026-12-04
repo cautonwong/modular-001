@@ -1,3 +1,4 @@
+#include "targets/stategrid_meter/board/time_link_instance.h"
 /**
  * @ingroup    drivers_uart_bus
  * @brief      uart 总线驱动
@@ -206,7 +207,7 @@ int uart_chl_initialize(struct stategrid_board_state *state,
         tm.tickpara = (void*)chl;
         tm.tickfunc = uart_time_process;
         tm.stoped = false;
-        ndv_timer_create(&tm);
+        ndv_timer_create(&ndv_time_link_instance, &tm);
         
         IsrReg.IsrFunctionRegister = UartTransmissionHandle;
         IsrReg.para = (void*)chl;

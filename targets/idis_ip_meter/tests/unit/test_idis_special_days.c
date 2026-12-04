@@ -49,7 +49,7 @@ static void test_insert_overrides_and_selects_day(void)
                                                NULL));
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
     TEST_ASSERT_EQUAL_UINT8(
-        2, nd_calendar_day_id(&objects.calendar.calendar.active, &now));
+        2, nd_calendar_day_id(nd_calendar_active_bank(nd_activity_calendar_of(&objects.calendar.calendar)), &now));
 
     length = make_insert(buffer, sizeof(buffer), 1, 2026, 11, 11, 3);
     nd_axdr_reader_init(&in, buffer, length);
@@ -123,7 +123,9 @@ static void test_special_days_persist(void)
     TEST_ASSERT_EQUAL_UINT8(2, restored.special_days[0].day_id);
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
     TEST_ASSERT_EQUAL_UINT8(2,
-                            nd_calendar_day_id(&restored.calendar.active, &now));
+                            nd_calendar_day_id(
+        nd_calendar_active_bank(nd_activity_calendar_of(&restored.calendar)),
+        &now));
 }
 
 int main(void)

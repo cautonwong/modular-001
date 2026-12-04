@@ -1,3 +1,4 @@
+#include "targets/idis_ip_meter_freertos/board/time_link_instance.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -212,21 +213,24 @@ static int load_persisted(void)
     }
     (void)nd_ic_demand_load(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_load(g_idis_app.objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
-    (void)nd_ic_disconnect_load(&g_idis_app.objects.disconnect, eeprom,
+    (void)nd_ic_disconnect_load(nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect), eeprom,
                                 EEPROM_DISCONNECT);
-    nd_disconnect_snapshot_t relays[6] = {
-        g_idis_app.objects.load_control_1, g_idis_app.objects.load_control_2,
-        g_idis_app.objects.mbus_disconnect[0], g_idis_app.objects.mbus_disconnect[1],
-        g_idis_app.objects.mbus_disconnect[2], g_idis_app.objects.mbus_disconnect[3],
-    };
-    (void)nd_ic_relays_load(relays, eeprom, EEPROM_RELAYS);
-    g_idis_app.objects.load_control_1 = relays[0];
-    g_idis_app.objects.load_control_2 = relays[1];
+    nd_disconnect_snapshot_storage_t relays[6];
+    memcpy(&relays[0], &g_idis_app.objects.load_control_1, sizeof(relays[0]));
+    memcpy(&relays[1], &g_idis_app.objects.load_control_2, sizeof(relays[1]));
     for (uint8_t relay = 0; relay < 4; relay++) {
-        g_idis_app.objects.mbus_disconnect[relay] = relays[2 + relay];
+        memcpy(&relays[2 + relay], &g_idis_app.objects.mbus_disconnect[relay],
+               sizeof(relays[0]));
     }
-    (void)nd_idis_pq_load(&g_idis_app.objects.pq, eeprom, EEPROM_PQ);
-    (void)nd_idis_power_load(&g_idis_app.objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_ic_relays_load(relays, eeprom, EEPROM_RELAYS);
+    memcpy(&g_idis_app.objects.load_control_1, &relays[0], sizeof(relays[0]));
+    memcpy(&g_idis_app.objects.load_control_2, &relays[1], sizeof(relays[1]));
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        memcpy(&g_idis_app.objects.mbus_disconnect[relay], &relays[2 + relay],
+               sizeof(relays[0]));
+    }
+    (void)nd_idis_pq_load(nd_pq_state_of(&g_idis_app.objects.pq), eeprom, EEPROM_PQ);
+    (void)nd_idis_power_load(nd_power_failure_state_of(&g_idis_app.objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_calendar_load(&g_idis_app.objects.calendar, eeprom, EEPROM_CALENDAR);
     for (uint8_t index = 0; index < 3; index++) {
         (void)nd_idis_calendar_load(&g_idis_app.objects.calendar_extra[index], eeprom,
@@ -260,16 +264,18 @@ static void save_persisted(void)
                               eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(g_idis_app.objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
-    (void)nd_ic_disconnect_save(&g_idis_app.objects.disconnect, eeprom,
+    (void)nd_ic_disconnect_save(nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect), eeprom,
                                 EEPROM_DISCONNECT);
-    nd_disconnect_snapshot_t relays[6] = {
-        g_idis_app.objects.load_control_1, g_idis_app.objects.load_control_2,
-        g_idis_app.objects.mbus_disconnect[0], g_idis_app.objects.mbus_disconnect[1],
-        g_idis_app.objects.mbus_disconnect[2], g_idis_app.objects.mbus_disconnect[3],
-    };
+    nd_disconnect_snapshot_storage_t relays[6];
+    memcpy(&relays[0], &g_idis_app.objects.load_control_1, sizeof(relays[0]));
+    memcpy(&relays[1], &g_idis_app.objects.load_control_2, sizeof(relays[1]));
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        memcpy(&relays[2 + relay], &g_idis_app.objects.mbus_disconnect[relay],
+               sizeof(relays[0]));
+    }
     (void)nd_ic_relays_save(relays, eeprom, EEPROM_RELAYS);
-    (void)nd_idis_pq_save(&g_idis_app.objects.pq, eeprom, EEPROM_PQ);
-    (void)nd_idis_power_save(&g_idis_app.objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_pq_save(nd_pq_state_of(&g_idis_app.objects.pq), eeprom, EEPROM_PQ);
+    (void)nd_idis_power_save(nd_power_failure_state_of(&g_idis_app.objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_calendar_save(&g_idis_app.objects.calendar, eeprom, EEPROM_CALENDAR);
     for (uint8_t index = 0; index < 3; index++) {
         (void)nd_idis_calendar_save(&g_idis_app.objects.calendar_extra[index], eeprom,
@@ -354,8 +360,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .debounce_seconds = 1,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&g_idis_app.objects.pq, &pq_config);
-    nd_power_failure_init(&g_idis_app.objects.power_failure, 60);
+    nd_idis_pq_init(nd_pq_state_of(&g_idis_app.objects.pq), &pq_config);
+    nd_power_failure_init(nd_power_failure_state_of(&g_idis_app.objects.power_failure), 60);
 
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         g_idis_app.objects.demand[group].current.period_seconds = 900;
@@ -365,11 +371,11 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         g_idis_app.objects.demand_acc[group] = (nd_idis_demand_acc_t){0};
     }
 
-    nd_disconnect_init(&g_idis_app.objects.disconnect, 2, NULL);
-    nd_disconnect_init(&g_idis_app.objects.load_control_1, 2, NULL);
-    nd_disconnect_init(&g_idis_app.objects.load_control_2, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.load_control_1), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.load_control_2), 2, NULL);
     for (uint8_t relay = 0; relay < 4; relay++) {
-        nd_disconnect_init(&g_idis_app.objects.mbus_disconnect[relay], 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.mbus_disconnect[relay]), 2, NULL);
     }
 
     nd_ic_register_activation_init(&g_idis_app.objects.activation);
@@ -418,7 +424,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
-    nd_maintenance_init(&g_idis_app.composition.maintenance);
+    g_idis_app.composition.maintenance =
+        nd_maintenance_init(&g_idis_app.composition.maintenance_storage);
     nd_idis_profiles_bind_port(&g_idis_app.objects.profiles, &g_idis_app.composition.port);
     nd_idis_script_bind_port(&g_idis_app.objects.scripts, &g_idis_app.composition.port);
     nd_idis_script_bind_store(&g_idis_app.objects.scripts, board_store_port(&g_idis_app.board),
@@ -434,8 +441,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
 #endif
     g_idis_app.objects.reg.phases = IDIS_PHASES;
     g_idis_app.objects.reg.average = &g_idis_app.objects.average;
-    g_idis_app.objects.reg.pq = &g_idis_app.objects.pq;
-    g_idis_app.objects.reg.power = &g_idis_app.objects.power_failure;
+    g_idis_app.objects.reg.pq = nd_pq_state_of(&g_idis_app.objects.pq);
+    g_idis_app.objects.reg.power = nd_power_failure_state_of(&g_idis_app.objects.power_failure);
 
     nd_idis_event_bind_log(
         &g_idis_app.objects.event,
@@ -578,7 +585,7 @@ static void save_critical_state(void)
     (void)nd_ic_demand_save(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(g_idis_app.objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_idis_event_save(&g_idis_app.objects.event, eeprom, EEPROM_EVENT);
-    (void)nd_idis_power_save(&g_idis_app.objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_power_save(nd_power_failure_state_of(&g_idis_app.objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_clock_save(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
 }
 
@@ -595,12 +602,12 @@ static void on_second(uint32_t seconds)
     mcu_clear_watchdog();
     uint8_t maintenance_byte;
     while (board_ir_read(&maintenance_byte)) {
-        (void)nd_maintenance_feed(&g_idis_app.composition.maintenance, maintenance_byte,
+        (void)nd_maintenance_feed(g_idis_app.composition.maintenance, maintenance_byte,
                                   maintenance_release, &g_idis_app.objects);
     }
     /* One drain is the inter-byte timeout: a prefix left over from an
      * earlier cycle cannot be completed by later, unrelated bytes. */
-    nd_maintenance_abort(&g_idis_app.composition.maintenance);
+    nd_maintenance_abort(g_idis_app.composition.maintenance);
     nd_dlms_datetime_t dlms;
     clock_read(NULL, &dlms);
     nd_datetime_t now = datetime_from_dlms(&dlms);
@@ -608,11 +615,11 @@ static void on_second(uint32_t seconds)
 
     int failed = ac_power_off_monitor() != 0u;
     if (failed && !g_idis_app.power_failed) {
-        (void)nd_power_failure_off(&g_idis_app.objects.power_failure, &now);
+        (void)nd_power_failure_off(nd_power_failure_state_of(&g_idis_app.objects.power_failure), &now);
         (void)nd_idis_event_raise(&g_idis_app.objects.event, 1);
         (void)freertos_request_critical_save(SAVE_CRITICAL_TIMEOUT_MS);
     } else if (!failed && g_idis_app.power_failed) {
-        (void)nd_power_failure_on(&g_idis_app.objects.power_failure, &now);
+        (void)nd_power_failure_on(nd_power_failure_state_of(&g_idis_app.objects.power_failure), &now);
         (void)nd_idis_event_raise(&g_idis_app.objects.event, 2);
         (void)freertos_request_critical_save(SAVE_CRITICAL_TIMEOUT_MS);
     }
@@ -622,7 +629,7 @@ static void on_second(uint32_t seconds)
     accumulate_demand();
 
     (void)nd_idis_average_on_second(&g_idis_app.objects.average);
-    (void)nd_idis_pq_on_second(&g_idis_app.objects.pq, &g_idis_app.composition.measurement,
+    (void)nd_idis_pq_on_second(nd_pq_state_of(&g_idis_app.objects.pq), &g_idis_app.composition.measurement,
                                &g_idis_app.objects.event, &now);
     (void)nd_idis_calendar_tick(&g_idis_app.objects.calendar, &now);
     for (uint8_t index = 0; index < 3; index++) {
@@ -635,7 +642,7 @@ static void on_second(uint32_t seconds)
     (void)nd_idis_scheduler_on_second_multi(
         &g_idis_app.objects.scheduler, calendars, 4, &g_idis_app.objects.scripts, &g_idis_app.composition.port,
         1, &now);
-    (void)nd_push_on_second(&g_idis_app.objects.push.state, &now);
+    (void)nd_push_on_second(g_idis_app.objects.push.state, &now);
     (void)nd_idis_single_action_on_second(&g_idis_app.objects.single_action,
                                           &g_idis_app.composition.port, &g_idis_app.objects.scripts,
                                           1, &now);
@@ -649,8 +656,12 @@ static void on_second(uint32_t seconds)
     (void)nd_idis_profiles_on_second(&g_idis_app.objects.profiles, &g_idis_app.composition.port,
                                      16, &clock);
 
+    nd_disconnect_snapshot_view_t disconnect_view;
+    nd_disconnect_snapshot_get(
+        nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect),
+        &disconnect_view);
     int connected =
-        g_idis_app.objects.disconnect.control_state == ND_DISCONNECT_CONNECTED;
+        disconnect_view.control_state == ND_DISCONNECT_CONNECTED;
     if (connected != g_idis_app.relay_connected) {
         board_relay_apply(connected);
         g_idis_app.relay_connected = connected;
@@ -702,7 +713,7 @@ int main(void)
     mcu_init(NULL);
     /* FreeRTOS owns SysTick and enables interrupts when the scheduler
      * starts; reset the legacy timer list without arming the bare-metal tick. */
-    ndv_timer_reset();
+    ndv_timer_reset(&ndv_time_link_instance);
     mcu_clear_watchdog();
     board_bind(&g_idis_app.board);
 

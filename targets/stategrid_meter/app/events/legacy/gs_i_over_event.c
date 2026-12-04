@@ -13,6 +13,8 @@
 
 // 上电运行期间 每秒的调用
 // 过流事件 判断:  返回1:记录发生                0:不记录        -1:记录结束
+
+
 int ia_over_event_judge(void *instance, void *task, void *mesg)
 {
     struct mbase_control_block_t* ctrl_block = ((stategrid_context_t *)instance)->mbase;
@@ -22,18 +24,19 @@ int ia_over_event_judge(void *instance, void *task, void *mesg)
         .threshold = ctrl_block->OverCurrent_threshold / 10,
         .debounce_seconds = ctrl_block->OverCurrent_duration_para,
     };
-    nd_over_current_state_t state = {
-        .debounce = {
-            .duration = ctrl_block->OverCurrentAS_duration,
-            .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
-        },
+    nd_over_current_state_storage_t storage;
+nd_over_current_state_t *state = nd_over_current_state_of(&storage);
+nd_over_current_state_view_t state_view = {
+        .duration = ctrl_block->OverCurrentAS_duration, .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
         .accumulated_seconds = ctrl_block->OverCurrentAS_acc_time,
     };
+nd_over_current_state_set(state, &state_view);
 
-    nd_event_transition_t result = nd_over_current_step(&state, &rule, ctrl_block->current_l);
+    nd_event_transition_t result = nd_over_current_step(state, &rule, ctrl_block->current_l);
+    nd_over_current_state_get(state, &state_view);
 
-    ctrl_block->OverCurrentAS_duration = state.debounce.duration;
-    ctrl_block->OverCurrentAS_acc_time = state.accumulated_seconds;
+    ctrl_block->OverCurrentAS_duration = state_view.duration;
+    ctrl_block->OverCurrentAS_acc_time = state_view.accumulated_seconds;
     if (result == ND_EVENT_STARTED) {
         set_activeflag(instance, RecordId);
     } else if (result == ND_EVENT_ENDED) {

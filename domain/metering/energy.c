@@ -4,14 +4,7 @@
 
 #include "domain/metering/pulse_lane.h"
 
-struct nd_energy_book {
-    nd_energy_channel_t forward;
-    nd_energy_channel_t reverse;
-    uint32_t meter_const;
-    uint8_t cal_word;
-    uint32_t save_step;
-    nd_energy_amount_t month;
-};
+#include "domain/metering/energy_defs.inc"
 
 _Static_assert(sizeof(struct nd_energy_book) <= ND_ENERGY_BOOK_STORAGE_BYTES,
                "nd_energy_book_storage_t is too small");

@@ -8,7 +8,7 @@
 
 typedef struct {
     uint32_t magic;
-    nd_disconnect_snapshot_t snapshot;
+    nd_disconnect_snapshot_view_t snapshot;
 } nd_idis_disconnect_record_t;
 
 static uint8_t wire_state(nd_disconnect_state_t state)
@@ -85,25 +85,25 @@ static nd_disconnect_snapshot_t *snapshot_for(nd_idis_objects_t *objects,
         return NULL;
     }
     if (nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
-        return &objects->disconnect;
+        return nd_disconnect_snapshot_of(&objects->disconnect);
     }
     if (nd_obis_eq(ln, &ND_OBIS_LOAD_CONTROL_1)) {
-        return &objects->load_control_1;
+        return nd_disconnect_snapshot_of(&objects->load_control_1);
     }
     if (nd_obis_eq(ln, &ND_OBIS_LOAD_CONTROL_2)) {
-        return &objects->load_control_2;
+        return nd_disconnect_snapshot_of(&objects->load_control_2);
     }
     if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_1)) {
-        return &objects->mbus_disconnect[0];
+        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[0]);
     }
     if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_2)) {
-        return &objects->mbus_disconnect[1];
+        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[1]);
     }
     if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_3)) {
-        return &objects->mbus_disconnect[2];
+        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[2]);
     }
     if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_4)) {
-        return &objects->mbus_disconnect[3];
+        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[3]);
     }
     return NULL;
 }
@@ -120,6 +120,8 @@ int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (snapshot == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    nd_disconnect_snapshot_view_t view;
+    nd_disconnect_snapshot_get(snapshot, &view);
     switch (attribute_id) {
     case 1:
         nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
@@ -128,15 +130,15 @@ int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 2:
         nd_axdr_put_tag(out, ND_AXDR_BOOLEAN);
-        nd_axdr_put_u8(out, snapshot->output_state);
+        nd_axdr_put_u8(out, view.output_state);
         break;
     case 3:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, wire_state(snapshot->control_state));
+        nd_axdr_put_u8(out, wire_state(view.control_state));
         break;
     case 4:
         nd_axdr_put_tag(out, ND_AXDR_ENUM);
-        nd_axdr_put_u8(out, snapshot->control_mode);
+        nd_axdr_put_u8(out, view.control_mode);
         break;
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
@@ -162,7 +164,10 @@ int nd_ic_disconnect_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (value > 6) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        snapshot->control_mode = value;
+        nd_disconnect_snapshot_view_t view;
+        nd_disconnect_snapshot_get(snapshot, &view);
+        view.control_mode = value;
+        nd_disconnect_snapshot_set(snapshot, &view);
         return ND_OK;
     }
     if (attribute_id == 3) {
@@ -224,8 +229,8 @@ int nd_ic_disconnect_save(const nd_disconnect_snapshot_t *snapshot,
     }
     nd_idis_disconnect_record_t record = {
         .magic = ND_IDIS_DISCONNECT_MAGIC,
-        .snapshot = *snapshot,
     };
+    nd_disconnect_snapshot_get(snapshot, &record.snapshot);
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -241,7 +246,7 @@ int nd_ic_disconnect_load(nd_disconnect_snapshot_t *snapshot,
         || record.magic != ND_IDIS_DISCONNECT_MAGIC) {
         return -1;
     }
-    *snapshot = record.snapshot;
+    nd_disconnect_snapshot_set(snapshot, &record.snapshot);
     return 0;
 }
 
@@ -250,10 +255,10 @@ int nd_ic_disconnect_load(nd_disconnect_snapshot_t *snapshot,
 
 typedef struct {
     uint32_t magic;
-    nd_disconnect_snapshot_t snapshots[ND_IDIS_RELAY_COUNT];
+    nd_disconnect_snapshot_view_t snapshots[ND_IDIS_RELAY_COUNT];
 } nd_idis_relays_record_t;
 
-int nd_ic_relays_save(const nd_disconnect_snapshot_t snapshots[6],
+int nd_ic_relays_save(const nd_disconnect_snapshot_storage_t snapshots[6],
                       nd_store_t *store, uint32_t offset)
 {
     if (snapshots == NULL || store == NULL) {
@@ -261,14 +266,16 @@ int nd_ic_relays_save(const nd_disconnect_snapshot_t snapshots[6],
     }
     nd_idis_relays_record_t record = {.magic = ND_IDIS_RELAYS_MAGIC};
     for (uint8_t index = 0; index < ND_IDIS_RELAY_COUNT; index++) {
-        record.snapshots[index] = snapshots[index];
+        nd_disconnect_snapshot_get(
+            nd_disconnect_snapshot_of_const(&snapshots[index]),
+            &record.snapshots[index]);
     }
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
 
-int nd_ic_relays_load(nd_disconnect_snapshot_t snapshots[6], nd_store_t *store,
-                      uint32_t offset)
+int nd_ic_relays_load(nd_disconnect_snapshot_storage_t snapshots[6],
+                      nd_store_t *store, uint32_t offset)
 {
     if (snapshots == NULL || store == NULL) {
         return -1;
@@ -279,7 +286,9 @@ int nd_ic_relays_load(nd_disconnect_snapshot_t snapshots[6], nd_store_t *store,
         return -1;
     }
     for (uint8_t index = 0; index < ND_IDIS_RELAY_COUNT; index++) {
-        snapshots[index] = record.snapshots[index];
+        nd_disconnect_snapshot_set(
+            nd_disconnect_snapshot_of(&snapshots[index]),
+            &record.snapshots[index]);
     }
     return 0;
 }

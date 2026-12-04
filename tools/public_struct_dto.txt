@@ -66,3 +66,18 @@ domain/tariff/activity_calendar.h nd_time_of_day_t plain time-of-day value recor
 domain/tariff/tariff.h nd_tariff_holiday_t plain holiday value record passed as const T *
 domain/tariff/tariff.h nd_tariff_interval_t plain tariff interval value record passed as const T *
 domain/tariff/tariff.h nd_tariff_table_t caller-filled tariff configuration table consumed as const T *; no pointers or dynamic buffers
+components/services/metering/demand_registry.h nd_demand_registry_config_t caller-filled registry config holding pointers to caller-owned entry and demand-storage arrays
+domain/events/cover_open.h nd_cover_open_state_view_t scalar view record exchanged with the opaque cover-open state; plain data, no pointers
+domain/events/duration.h nd_event_duration_view_t scalar view record exchanged with the opaque debounce state; plain data
+domain/events/generic.h nd_generic_event_view_t scalar view record exchanged with the opaque generic-event state; plain data
+domain/events/mac_suspend.h nd_mac_suspend_state_view_t scalar view record exchanged with the opaque MAC-suspend state; plain data
+domain/events/neutral_current.h nd_neutral_current_state_view_t scalar view record exchanged with the opaque neutral-current state; plain data
+domain/events/over_current.h nd_over_current_state_view_t scalar view record exchanged with the opaque over-current state; plain data
+domain/events/power_event.h nd_event_power_resume_view_t scalar view record exchanged with the opaque power-resume state; plain data
+domain/events/power_failure.h nd_power_failure_state_view_t scalar view record exchanged with the opaque power-failure state; plain data
+domain/events/power_off.h nd_power_off_state_view_t scalar view record exchanged with the opaque power-off state; plain data
+domain/events/pq.h nd_pq_state_view_t scalar view record exchanged with the opaque PQ state; plain data, no pointers
+domain/events/switch_err.h nd_switch_err_state_view_t scalar view record exchanged with the opaque switch-error state; plain data
+domain/freeze/schedule.h nd_freeze_instant_view_t scalar view record exchanged with the opaque freeze-instant state; plain data
+domain/load_control/disconnect.h nd_disconnect_snapshot_view_t scalar view record exchanged with the opaque disconnect state; plain data
+domain/metering/demand_history.h nd_demand_history_view_t scalar view record exchanged with the opaque demand-history state; plain data

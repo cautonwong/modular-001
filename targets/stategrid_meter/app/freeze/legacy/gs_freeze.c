@@ -155,7 +155,9 @@ int freez_size_sectors_init(void *instance, nd_freeze_key_t key)
 
 int instant_freeze_judge(void *instance, void *task, void *mesg)
 {
-    nd_freeze_instant_t instant;
+    nd_freeze_instant_storage_t instant_storage;
+    nd_freeze_instant_t *instant = nd_freeze_instant_of(&instant_storage);
+    nd_freeze_instant_view_t instant_view = {0};
 
     nd_freeze_key_t key = { ND_FREEZE_INSTANT, 0 };
 
@@ -165,12 +167,14 @@ int instant_freeze_judge(void *instance, void *task, void *mesg)
         return -1;
     }
 
-    instant.remaining = nd_mb_trigger_insfreeze_delay_sec(instance);
-    instant.armed = 1;
+    instant_view.remaining = nd_mb_trigger_insfreeze_delay_sec(instance);
+    instant_view.armed = 1;
+    nd_freeze_instant_set(instant, &instant_view);
 
-    if (!nd_freeze_instant_step(&instant))
+    if (!nd_freeze_instant_step(instant))
     {
-        nd_mb_trigger_insfreeze_delay_sec(instance) = instant.remaining;
+        nd_freeze_instant_get(instant, &instant_view);
+        nd_mb_trigger_insfreeze_delay_sec(instance) = instant_view.remaining;
         return -1;
     }
 

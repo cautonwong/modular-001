@@ -27,11 +27,13 @@ static uint8_t tx_sent_byte;
 static size_t tx_sent_index;
 static int rs485_disable_calls;
 static int mcu_init_calls;
+struct ndv_time_link ndv_time_link_instance;
 static size_t mcu_init_index;
 static int send_enable_calls;
 
-uint8_t ndv_timer_create(struct tm_list_init_t *tm)
+uint8_t ndv_timer_create(struct ndv_time_link *link, struct tm_list_init_t *tm)
 {
+    (void)link;
     timer_created++;
     timer_para = tm->tickpara;
     timer_func = tm->tickfunc;

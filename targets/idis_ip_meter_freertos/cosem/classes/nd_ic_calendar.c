@@ -57,8 +57,8 @@ void nd_idis_calendar_init(nd_idis_calendar_state_t *state)
     memset(state, 0, sizeof(*state));
     bind_days(&state->active);
     bind_days(&state->passive);
-    state->calendar.active = bank_view(state, &state->active);
-    state->calendar.passive = bank_view(state, &state->passive);
+    nd_calendar_set_active_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->active));
+    nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
 }
 
 
@@ -95,17 +95,17 @@ void nd_idis_calendar_apply_defaults(nd_idis_calendar_state_t *state,
     };
     memcpy(bank->actions[0][0].script_ln, script_ln, 6);
     bind_days(bank);
-    state->calendar.active = bank_view(state, bank);
-    state->calendar.passive = bank_view(state, &state->passive);
+    nd_calendar_set_active_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, bank));
+    nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
 }
 
 static void deep_activate(nd_idis_calendar_state_t *state)
 {
     state->active = state->passive;
     bind_days(&state->active);
-    state->calendar.active = bank_view(state, &state->active);
-    state->calendar.passive = bank_view(state, &state->passive);
-    state->calendar.has_passive = 0;
+    nd_calendar_set_active_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->active));
+    nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
+    nd_calendar_set_has_passive(nd_activity_calendar_of(&state->calendar), 0);
 }
 
 static int read_string(nd_axdr_reader_t *in, uint8_t *data, uint8_t max,
@@ -275,7 +275,9 @@ int nd_ic_calendar_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     } else if (attribute_id >= 7 && attribute_id <= 9) {
         put_bank(out, &state->passive, attribute_id);
     } else if (attribute_id == 10) {
-        put_datetime(out, &state->calendar.activate_time);
+        nd_calendar_datetime_t activate_time =
+            nd_calendar_activate_time(nd_activity_calendar_of(&state->calendar));
+        put_datetime(out, &activate_time);
     } else {
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
@@ -389,23 +391,27 @@ int nd_ic_calendar_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         if (read_name(in, &state->passive.name) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->calendar.passive = bank_view(state, &state->passive);
-        state->calendar.has_passive = 1;
+        nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
+        nd_calendar_set_has_passive(nd_activity_calendar_of(&state->calendar), 1);
         return ND_OK;
     }
     if (attribute_id == 10) {
-        if (read_datetime(in, &state->calendar.activate_time) != 0) {
+        nd_calendar_datetime_t activate_time =
+            nd_calendar_activate_time(nd_activity_calendar_of(&state->calendar));
+        if (read_datetime(in, &activate_time) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->calendar.has_passive = 1;
+        nd_calendar_set_activate_time(
+            nd_activity_calendar_of(&state->calendar), &activate_time);
+        nd_calendar_set_has_passive(nd_activity_calendar_of(&state->calendar), 1);
         return ND_OK;
     }
     if (attribute_id >= 7 && attribute_id <= 9) {
         if (read_bank(in, &state->passive, attribute_id) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        state->calendar.passive = bank_view(state, &state->passive);
-        state->calendar.has_passive = 1;
+        nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
+        nd_calendar_set_has_passive(nd_activity_calendar_of(&state->calendar), 1);
         return ND_OK;
     }
     return ND_ERR_ATTRIBUTE_UNDEFINED;
@@ -423,7 +429,7 @@ int nd_ic_calendar_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         || !is_calendar_ln(ln)) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (method_id != 1 || !state->calendar.has_passive) {
+    if (method_id != 1 || !nd_calendar_has_passive(nd_activity_calendar_of(&state->calendar))) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     deep_activate(state);
@@ -460,8 +466,10 @@ int nd_idis_calendar_save(const nd_idis_calendar_state_t *state,
         .magic = ND_IDIS_CALENDAR_MAGIC,
         .active = state->active,
         .passive = state->passive,
-        .activate_time = state->calendar.activate_time,
-        .has_passive = state->calendar.has_passive,
+        .activate_time = nd_calendar_activate_time(
+            nd_activity_calendar_of_const(&state->calendar)),
+        .has_passive = nd_calendar_has_passive(
+            nd_activity_calendar_of_const(&state->calendar)),
         .special_day_count = state->special_day_count,
     };
     memcpy(record.special_days, state->special_days,
@@ -488,8 +496,8 @@ int nd_idis_calendar_load(nd_idis_calendar_state_t *state, nd_store_t *store,
     }
     state->active = record.active;
     state->passive = record.passive;
-    state->calendar.activate_time = record.activate_time;
-    state->calendar.has_passive = record.has_passive;
+    nd_calendar_set_activate_time(nd_activity_calendar_of(&state->calendar), &record.activate_time);
+    nd_calendar_set_has_passive(nd_activity_calendar_of(&state->calendar), record.has_passive);
     state->special_day_count = record.special_day_count;
     memcpy(state->special_days, record.special_days,
            sizeof(state->special_days));
@@ -497,18 +505,18 @@ int nd_idis_calendar_load(nd_idis_calendar_state_t *state, nd_store_t *store,
            sizeof(state->special_index));
     bind_days(&state->active);
     bind_days(&state->passive);
-    state->calendar.active = bank_view(state, &state->active);
-    state->calendar.passive = bank_view(state, &state->passive);
+    nd_calendar_set_active_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->active));
+    nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
     return 0;
 }
 
 int nd_idis_calendar_tick(nd_idis_calendar_state_t *state,
                           const nd_datetime_t *now)
 {
-    if (state == NULL || now == NULL || !state->calendar.has_passive) {
+    if (state == NULL || now == NULL || !nd_calendar_has_passive(nd_activity_calendar_of(&state->calendar))) {
         return 0;
     }
-    if (!nd_calendar_activation_due(&state->calendar, now)) {
+    if (!nd_calendar_activation_due(nd_activity_calendar_of(&state->calendar), now)) {
         return 0;
     }
     deep_activate(state);
@@ -646,8 +654,8 @@ int nd_ic_special_days_action(void *ctx, uint8_t client_sap,
         state->special_index[slot] = entry_index;
         state->special_days[slot].day = date;
         state->special_days[slot].day_id = day_id;
-        state->calendar.active = bank_view(state, &state->active);
-        state->calendar.passive = bank_view(state, &state->passive);
+        nd_calendar_set_active_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->active));
+        nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
         return ND_OK;
     }
     if (method_id == 2) {
@@ -663,8 +671,8 @@ int nd_ic_special_days_action(void *ctx, uint8_t client_sap,
                     state->special_days[move] = state->special_days[move + 1];
                 }
                 state->special_day_count--;
-                state->calendar.active = bank_view(state, &state->active);
-                state->calendar.passive = bank_view(state, &state->passive);
+                nd_calendar_set_active_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->active));
+                nd_calendar_set_passive_bank(nd_activity_calendar_of(&state->calendar), bank_view(state, &state->passive));
                 return ND_OK;
             }
         }

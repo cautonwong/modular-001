@@ -24,10 +24,35 @@ typedef struct {
 
 uint8_t nd_freeze_bill_date_valid(const nd_freeze_bill_date_t *bill);
 
+typedef struct nd_freeze_instant nd_freeze_instant_t;
+
+#define ND_FREEZE_INSTANT_STORAGE_BYTES 4u
+typedef union {
+    uint8_t bytes[ND_FREEZE_INSTANT_STORAGE_BYTES];
+    uint16_t align;
+} nd_freeze_instant_storage_t;
+
+static inline nd_freeze_instant_t *
+nd_freeze_instant_of(nd_freeze_instant_storage_t *storage)
+{
+    return (nd_freeze_instant_t *)(void *)storage;
+}
+
+static inline const nd_freeze_instant_t *
+nd_freeze_instant_of_const(const nd_freeze_instant_storage_t *storage)
+{
+    return (const nd_freeze_instant_t *)(const void *)storage;
+}
+
 typedef struct {
     uint16_t remaining;
     uint8_t armed;
-} nd_freeze_instant_t;
+} nd_freeze_instant_view_t;
+
+void nd_freeze_instant_get(const nd_freeze_instant_t *state,
+                           nd_freeze_instant_view_t *view);
+void nd_freeze_instant_set(nd_freeze_instant_t *state,
+                           const nd_freeze_instant_view_t *view);
 
 /* Due on the minute boundary every interval*unit_minutes of wall clock since
  * 2000-01-01 00:00. */

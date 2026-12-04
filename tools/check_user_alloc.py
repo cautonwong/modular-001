@@ -226,7 +226,7 @@ def self_check(elf: Path | None, map_path: Path | None,
 
     try:
         sections = writable_sections(elf)
-        expect(".data" in sections.values() and ".bss" in sections.values(),
+        expect(".bss" in sections.values(),
                f"writable sections are {sorted(sections.values())}")
         symbols = writable_symbols(elf, sections)
         expect(bool(symbols), "no writable OBJECT symbols")

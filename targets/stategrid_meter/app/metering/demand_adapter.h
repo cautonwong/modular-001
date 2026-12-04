@@ -29,11 +29,19 @@ typedef struct {
 typedef struct nd_demand_adapter nd_demand_adapter_t;
 
 /* Owns the registry, both demand objects, their slide buffers and entries. */
-#define ND_DEMAND_ADAPTER_STORAGE_BYTES 288u
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define ND_DEMAND_ADAPTER_STORAGE_BYTES 280u
 typedef union {
     uint8_t bytes[ND_DEMAND_ADAPTER_STORAGE_BYTES];
     uint64_t align;
 } nd_demand_adapter_storage_t;
+#else
+#define ND_DEMAND_ADAPTER_STORAGE_BYTES 240u
+typedef union {
+    uint8_t bytes[ND_DEMAND_ADAPTER_STORAGE_BYTES];
+    uint64_t align;
+} nd_demand_adapter_storage_t;
+#endif
 
 static inline nd_demand_adapter_t *
 nd_demand_adapter_of(nd_demand_adapter_storage_t *storage)

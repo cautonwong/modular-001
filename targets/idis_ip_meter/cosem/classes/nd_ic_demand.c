@@ -201,6 +201,9 @@ int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (state == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    nd_demand_history_view_t history;
+    nd_demand_history_get(nd_demand_history_of_const(&state->history),
+                          &history);
     switch (attribute_id) {
     case 1:
         nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
@@ -213,7 +216,7 @@ int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 3:
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-        nd_axdr_put_u32(out, state->history.last_value);
+        nd_axdr_put_u32(out, history.last_value);
         break;
     case 4:
         nd_axdr_put_structure_header(out, 2);
@@ -224,13 +227,13 @@ int nd_ic_demand_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 5:
         nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-        nd_axdr_put_u8(out, state->history.status);
+        nd_axdr_put_u8(out, history.status);
         break;
     case 6:
-        put_datetime_octets(out, &state->history.last_capture_time);
+        put_datetime_octets(out, &history.last_capture_time);
         break;
     case 7:
-        put_datetime_octets(out, &state->history.period_start);
+        put_datetime_octets(out, &history.period_start);
         break;
     case 8:
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
@@ -323,9 +326,12 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (state == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
+    nd_demand_history_view_t history;
+    nd_demand_history_get(nd_demand_history_of_const(&state->history),
+                          &history);
     if (method_id == 1) {
         state->current = (nd_demand_snapshot_t){0};
-        nd_demand_history_reset(&state->history);
+        nd_demand_history_reset(nd_demand_history_of(&state->history));
         return ND_OK;
     }
     if (method_id == 2) {
@@ -340,18 +346,21 @@ int nd_ic_demand_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         nd_datetime_t capture;
         read_now(objects, &capture);
         if (capture.year == 0) {
-            capture = state->history.last_capture_time;
+            capture = history.last_capture_time;
         }
-        nd_datetime_t start = state->history.period_start;
-        if (nd_demand_history_capture(&state->history, &state->current,
-                                      &capture, &start, 0) != 0) {
+        nd_datetime_t start = history.period_start;
+        if (nd_demand_history_capture(nd_demand_history_of(&state->history),
+                                      &state->current, &capture, &start, 0)
+            != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
+        nd_demand_history_get(nd_demand_history_of_const(&state->history),
+                              &history);
         uint8_t group =
             demand_group((uint8_t)(state - objects->demand));
         uint8_t rate = active_rate(objects);
-        uint32_t value = state->history.last_value;
-        uint8_t status = state->history.status;
+        uint32_t value = history.last_value;
+        uint8_t status = history.status;
         (void)nd_idis_extended_update(objects->max_demand, group, 0, value,
                                       status, &capture);
         if (rate != 0) {
@@ -393,6 +402,9 @@ int nd_ic_demand_last_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_ERR_OBJECT_UNDEFINED;
     }
     nd_idis_demand_state_t *state = &objects->demand[index];
+    nd_demand_history_view_t history;
+    nd_demand_history_get(nd_demand_history_of_const(&state->history),
+                          &history);
     switch (attribute_id) {
     case 1:
         nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
@@ -401,7 +413,7 @@ int nd_ic_demand_last_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 2:
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-        nd_axdr_put_u32(out, state->history.last_value);
+        nd_axdr_put_u32(out, history.last_value);
         break;
     case 3:
         nd_axdr_put_structure_header(out, 2);
@@ -412,10 +424,10 @@ int nd_ic_demand_last_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         break;
     case 4:
         nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-        nd_axdr_put_u8(out, state->history.status);
+        nd_axdr_put_u8(out, history.status);
         break;
     case 5:
-        put_datetime_octets(out, &state->history.last_capture_time);
+        put_datetime_octets(out, &history.last_capture_time);
         break;
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
@@ -443,8 +455,13 @@ int nd_ic_demand_last_action(void *ctx, uint8_t client_sap,
     if (index < 0) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    objects->demand[index].history.last_value = 0;
-    objects->demand[index].history.status = 0;
+    nd_demand_history_view_t history;
+    nd_demand_history_get(
+        nd_demand_history_of_const(&objects->demand[index].history), &history);
+    history.last_value = 0;
+    history.status = 0;
+    nd_demand_history_set(
+        nd_demand_history_of(&objects->demand[index].history), &history);
     return ND_OK;
 }
 

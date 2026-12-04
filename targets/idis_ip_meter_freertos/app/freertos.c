@@ -1,3 +1,5 @@
+#include "targets/idis_ip_meter_freertos/board/time_link_instance.h"
+struct ndv_time_link ndv_time_link_instance;
 #include "freertos_app.h"
 #include "nd_idis_app_context.h"
 
@@ -96,7 +98,7 @@ static void app_task(void *argument)
     (void)argument;
     TickType_t last_wake = xTaskGetTickCount();
     for (;;) {
-        ndv_timer_tick(NULL);
+        ndv_timer_tick(&ndv_time_link_instance);
         idis_app_tick();
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(10));
     }

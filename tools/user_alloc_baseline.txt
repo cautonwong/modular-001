@@ -1,8 +1,3 @@
 # <source> <symbol>: writable globals outside targets/.
 # Refresh with tools/check_user_alloc.py --update. Entries only go
 # down; a vanished entry is stale and must be removed.
-# --allow-raise: initial baseline at main 2c57d1d1
-components/core/bus/nd_bus.c subscription_count
-components/core/bus/nd_bus.c subscriptions
-infra/soc/v85xxp/v8500/time_link.c tick_timer_list
-infra/soc/v85xxp/v8500/v8500_for_single.c UART_list

@@ -39,10 +39,12 @@ static int counting_erase(void *ctx, uint32_t offset, size_t length)
 static uint8_t memory[3u * SLOT_BYTES];
 static nd_byte_store_t byte_store;
 static counting_store_t store;
-static nd_profile_store_t profile;
+static nd_profile_store_storage_t profile_storage;
+nd_profile_store_t *profile;
 
 void setUp(void)
 {
+    profile = nd_profile_store_of(&profile_storage);
     memset(memory, 0, sizeof(memory));
     nd_byte_store_init(&byte_store, memory, sizeof(memory));
     store.inner = *nd_byte_store_port(&byte_store);
@@ -50,7 +52,7 @@ void setUp(void)
                               .read = counting_read,
                               .write = counting_write,
                               .erase = counting_erase};
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile, &store.port, 0, 3,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(&profile_storage, &store.port, 0, 3,
                                                    SLOT_BYTES, 0, NULL));
     store.reads = 0;
     store.last_length = 0;
@@ -62,7 +64,7 @@ static void append_one(const uint8_t *record, size_t length)
 {
     nd_datetime_t time = {.second = 0, .minute = 1, .hour = 8, .day = 11,
                           .month = 11, .year = 2026};
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
                                                      record, length));
 }
 
@@ -74,7 +76,7 @@ static void test_read_uses_one_whole_slot_store_read(void)
 
     append_one(record, sizeof(record));
     store.reads = 0;
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&profile, 0, out, sizeof(out),
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(profile, 0, out, sizeof(out),
                                                    &length));
     TEST_ASSERT_EQUAL_UINT(1, store.reads);
     TEST_ASSERT_EQUAL_size_t(SLOT_BYTES, store.last_length);
@@ -91,7 +93,7 @@ static void test_corrupt_crc_fails_closed_after_one_read(void)
     append_one(record, sizeof(record));
     memory[20] ^= 0x01;
     store.reads = 0;
-    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_read(&profile, 0, out, sizeof(out),
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_read(profile, 0, out, sizeof(out),
                                                     &length));
     TEST_ASSERT_EQUAL_UINT(1, store.reads);
 }

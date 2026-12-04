@@ -80,8 +80,8 @@ int main(int argc, char **argv)
     }
 
     static uint8_t energy_memory[4096];
-    static host_composition_storage_t composition_storage;
-    static uint32_t demand_slide[8];
+    host_composition_storage_t composition_storage;
+    uint32_t demand_slide[8] = {0};
 
     nd_byte_store_t memory_store;
     nd_file_store_t eeprom;

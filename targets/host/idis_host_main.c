@@ -722,9 +722,9 @@ int main(int argc, char **argv)
     nd_idis_objects_t objects = {0};
     nd_idis_clock_init(&objects.clock, &clock_port);
     objects.reg.measurement = &measurement;
-    objects.reg.energy = &objects.energy;
+    objects.energy = nd_energy_set_init(&objects.energy_storage, 2000);
+    objects.reg.energy = objects.energy;
     objects.reg.average = &objects.average;
-    nd_energy_set_init(&objects.energy, 2000);
     nd_idis_average_init(&objects.average, &measurement);
     nd_pq_config_t pq_config = {
         .voltage_sag = 2000,
@@ -735,9 +735,9 @@ int main(int argc, char **argv)
         .debounce_seconds = 1,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&objects.pq, &pq_config);
-    nd_power_failure_init(&objects.power_failure, 60);
-    (void)nd_energy_set_add_pulses(&objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+    nd_idis_pq_init(nd_pq_state_of(&objects.pq), &pq_config);
+    nd_power_failure_init(nd_power_failure_state_of(&objects.power_failure), 60);
+    (void)nd_energy_set_add_pulses(objects.energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                    1, 4000);
     objects.demand[0].current = (nd_demand_snapshot_t){
         .current_value = 100,
@@ -745,13 +745,16 @@ int main(int argc, char **argv)
         .period_seconds = 900,
         .periods = 15,
     };
-    objects.demand[0].history = (nd_demand_history_t){
+    nd_demand_history_view_t history_value = {
         .last_value = 90,
         .last_fee_value = 180,
         .status = 0,
         .last_capture_time = {.year = 2026, .month = 11, .day = 11},
         .period_start = {.year = 2026, .month = 11, .day = 11},
     };
+    nd_demand_history_set(
+        nd_demand_history_of(&objects.demand[0].history),
+        &history_value);
     for (uint8_t group = 1; group < ND_IDIS_DEMAND_MAX; group++) {
         objects.demand[group].current = (nd_demand_snapshot_t){
             .current_value = 100 + group * 10,
@@ -759,30 +762,33 @@ int main(int argc, char **argv)
             .period_seconds = 900,
             .periods = 15,
         };
-        objects.demand[group].history = (nd_demand_history_t){
+        nd_demand_history_view_t history_group = {
             .last_value = 90 + group * 10,
             .last_fee_value = 180,
             .status = 0,
             .last_capture_time = {.year = 2026, .month = 11, .day = 11},
             .period_start = {.year = 2026, .month = 11, .day = 11},
         };
+        nd_demand_history_set(
+            nd_demand_history_of(&objects.demand[group].history),
+            &history_group);
     }
     objects.max_demand[0] = (nd_idis_extended_state_t){
         .value = 110,
         .status = 0,
         .capture_time = {.year = 2026, .month = 11, .day = 11},
     };
-    nd_disconnect_init(&objects.disconnect, 2, NULL);
-    nd_disconnect_init(&objects.load_control_1, 2, NULL);
-    nd_disconnect_init(&objects.load_control_2, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_1), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_2), 2, NULL);
     for (uint8_t relay = 0; relay < 4; relay++) {
-        nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.mbus_disconnect[relay]), 2, NULL);
     }
     nd_ic_register_activation_init(&objects.activation);
     nd_ic_function_control_init(&objects.functions);
     nd_idis_push_init(&objects.push);
     nd_push_port_t push_port = {.ctx = NULL, .send = host_push_send};
-    nd_push_bind_port(&objects.push.state, &push_port);
+    nd_push_bind_port(objects.push.state, &push_port);
     nd_idis_mbus_init(&objects.mbus);
     nd_mbus_port_t mbus_port = {
         .ctx = NULL,
@@ -790,7 +796,7 @@ int main(int argc, char **argv)
         .write = host_mbus_write,
         .command = host_mbus_command,
     };
-    nd_mbus_bind_port(&objects.mbus.state, &mbus_port);
+    nd_mbus_bind_port(objects.mbus.state, &mbus_port);
     nd_idis_calendar_init(&objects.calendar);
     nd_idis_calendar_apply_defaults(&objects.calendar, &ND_OBIS_SCRIPT_TARIFF, 1);
     for (uint8_t index = 0; index < 3; index++) {
@@ -798,12 +804,12 @@ int main(int argc, char **argv)
     }
     (void)nd_ic_demand_load(objects.demand, nd_file_store_port(&eeprom),
                             EEPROM_DEMAND);
-    (void)nd_ic_disconnect_load(&objects.disconnect,
+    (void)nd_ic_disconnect_load(nd_disconnect_snapshot_of(&objects.disconnect),
                                 nd_file_store_port(&eeprom),
                                 EEPROM_DISCONNECT);
     (void)nd_ic_extended_load(objects.max_demand, nd_file_store_port(&eeprom),
                               EEPROM_MAX_DEMAND);
-    if (nd_idis_energy_load(&objects.energy, energy_pulses,
+    if (nd_idis_energy_load(objects.energy, energy_pulses,
                             nd_file_store_port(&eeprom),
                             EEPROM_ENERGY) != 0) {
         fprintf(stderr, "cannot load the energy book\n");
@@ -811,8 +817,8 @@ int main(int argc, char **argv)
     }
     (void)nd_idis_clock_load(&objects.clock, nd_file_store_port(&eeprom),
                              EEPROM_CLOCK);
-    (void)nd_idis_pq_load(&objects.pq, nd_file_store_port(&eeprom), EEPROM_PQ);
-    (void)nd_idis_power_load(&objects.power_failure,
+    (void)nd_idis_pq_load(nd_pq_state_of(&objects.pq), nd_file_store_port(&eeprom), EEPROM_PQ);
+    (void)nd_idis_power_load(nd_power_failure_state_of(&objects.power_failure),
                              nd_file_store_port(&eeprom), EEPROM_POWER);
     (void)nd_idis_calendar_load(&objects.calendar, nd_file_store_port(&eeprom),
                                 EEPROM_CALENDAR);
@@ -853,16 +859,19 @@ int main(int argc, char **argv)
         objects.demand[group].current.period_seconds = 900;
         objects.demand[group].current.periods = 15;
     }
-    nd_disconnect_snapshot_t relays[6] = {
-        objects.load_control_1, objects.load_control_2,
-        objects.mbus_disconnect[0], objects.mbus_disconnect[1],
-        objects.mbus_disconnect[2], objects.mbus_disconnect[3],
-    };
-    (void)nd_ic_relays_load(relays, nd_file_store_port(&eeprom), EEPROM_RELAYS);
-    objects.load_control_1 = relays[0];
-    objects.load_control_2 = relays[1];
+    nd_disconnect_snapshot_storage_t relays[6];
+    memcpy(&relays[0], nd_disconnect_snapshot_of(&objects.load_control_1), sizeof(relays[0]));
+    memcpy(&relays[1], nd_disconnect_snapshot_of(&objects.load_control_2), sizeof(relays[1]));
     for (uint8_t relay = 0; relay < 4; relay++) {
-        objects.mbus_disconnect[relay] = relays[2 + relay];
+        memcpy(&relays[2 + relay], nd_disconnect_snapshot_of(&objects.mbus_disconnect[relay]),
+               sizeof(relays[0]));
+    }
+    (void)nd_ic_relays_load(relays, nd_file_store_port(&eeprom), EEPROM_RELAYS);
+    memcpy(nd_disconnect_snapshot_of(&objects.load_control_1), &relays[0], sizeof(relays[0]));
+    memcpy(nd_disconnect_snapshot_of(&objects.load_control_2), &relays[1], sizeof(relays[1]));
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        memcpy(nd_disconnect_snapshot_of(&objects.mbus_disconnect[relay]), &relays[2 + relay],
+               sizeof(relays[0]));
     }
 
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
@@ -932,8 +941,8 @@ int main(int argc, char **argv)
     }
     nd_idis_scheduler_init(&objects.scheduler);
     objects.reg.clock = &objects.clock;
-    objects.reg.pq = &objects.pq;
-    objects.reg.power = &objects.power_failure;
+    objects.reg.pq = nd_pq_state_of(&objects.pq);
+    objects.reg.power = nd_power_failure_state_of(&objects.power_failure);
 
     nd_idis_event_init(&objects.event, nd_idis_event_rules,
                        nd_idis_event_rule_count);
@@ -976,11 +985,12 @@ int main(int argc, char **argv)
         printf("maintenance=%d\n", result);
     }
     if (uart_input_length > 0) {
-        nd_maintenance_t maintenance;
-        nd_maintenance_init(&maintenance);
+        nd_maintenance_storage_t maintenance_storage;
+        nd_maintenance_t *maintenance =
+            nd_maintenance_init(&maintenance_storage);
         int accepted = 0;
         for (size_t index = 0; index < uart_input_length; index++) {
-            accepted = nd_maintenance_feed(&maintenance, uart_input[index],
+            accepted = nd_maintenance_feed(maintenance, uart_input[index],
                                            host_maintenance_release,
                                            &objects);
         }
@@ -1007,7 +1017,7 @@ int main(int argc, char **argv)
         host_clock_tick(&clock_state);
         nd_clock_value_t now = host_clock_value(&clock_state);
         (void)nd_idis_average_on_second(&objects.average);
-        (void)nd_idis_pq_on_second(&objects.pq, &measurement, &objects.event,
+        (void)nd_idis_pq_on_second(nd_pq_state_of(&objects.pq), &measurement, &objects.event,
                                    &now.time);
         (void)nd_idis_calendar_tick(&objects.calendar, &now.time);
         for (uint8_t index = 0; index < 3; index++) {
@@ -1020,7 +1030,7 @@ int main(int argc, char **argv)
         (void)nd_idis_scheduler_on_second_multi(
             &objects.scheduler, calendars, 4, &objects.scripts, &port, 16,
             &now.time);
-        (void)nd_push_on_second(&objects.push.state, &now.time);
+        (void)nd_push_on_second(objects.push.state, &now.time);
         (void)nd_idis_single_action_on_second(&objects.single_action, &port,
                                               &objects.scripts, 16,
                                               &now.time);
@@ -1038,7 +1048,7 @@ int main(int argc, char **argv)
         }
         /* Simulated meter input: one active-import pulse on the active tariff. */
         (void)nd_idis_energy_pulse(
-            &objects.energy, energy_pulses, ND_ENERGY_FORWARD,
+            objects.energy, energy_pulses, ND_ENERGY_FORWARD,
             nd_ic_register_activation_tariff(&objects.activation));
         if (second == 30) {
             (void)nd_idis_script_execute(&objects.scripts, &port, 16,
@@ -1053,10 +1063,10 @@ int main(int argc, char **argv)
         }
         if (second == 5) {
             (void)nd_idis_event_raise(&objects.event, 7);
-            (void)nd_power_failure_off(&objects.power_failure, &now.time);
+            (void)nd_power_failure_off(nd_power_failure_state_of(&objects.power_failure), &now.time);
         }
         if (second == 10) {
-            (void)nd_power_failure_on(&objects.power_failure, &now.time);
+            (void)nd_power_failure_on(nd_power_failure_state_of(&objects.power_failure), &now.time);
         }
     }
 
@@ -1090,8 +1100,8 @@ int main(int argc, char **argv)
     };
     uint8_t capture_parameter[2] = {ND_AXDR_INTEGER, 0};
     for (uint8_t channel = 0; channel < ND_MBUS_CHANNELS; channel++) {
-        if (objects.mbus.state.clients[channel].primary_address == 0) {
-            (void)nd_mbus_install(&objects.mbus.state, (uint8_t)(channel + 1),
+        if (nd_mbus_client_at(objects.mbus.state, channel)->primary_address == 0) {
+            (void)nd_mbus_install(objects.mbus.state, (uint8_t)(channel + 1),
                                   (uint8_t)(channel + 1));
         }
         nd_axdr_reader_t in;
@@ -1136,16 +1146,19 @@ int main(int argc, char **argv)
         }
         printf("AUDIT SUMMARY ok=%zu fail=%zu total=%zu\n", ok, fail,
                ok + fail);
-        nd_disconnect_init(&objects.disconnect, 2, NULL);
-        nd_disconnect_init(&objects.load_control_1, 2, NULL);
-        nd_disconnect_init(&objects.load_control_2, 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_1), 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_2), 2, NULL);
         for (uint8_t relay = 0; relay < 4; relay++) {
-            nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+            nd_disconnect_init(nd_disconnect_snapshot_of(&objects.mbus_disconnect[relay]), 2, NULL);
         }
-        objects.calendar.calendar.has_passive = 1;
+        nd_calendar_set_has_passive(
+            nd_activity_calendar_of(&objects.calendar.calendar), 1);
         objects.calendar.passive = objects.calendar.active;
         for (uint8_t extra = 0; extra < 3; extra++) {
-            objects.calendar_extra[extra].calendar.has_passive = 1;
+            nd_calendar_set_has_passive(
+                nd_activity_calendar_of(&objects.calendar_extra[extra].calendar),
+                1);
             objects.calendar_extra[extra].passive =
                 objects.calendar_extra[extra].active;
         }
@@ -1200,11 +1213,11 @@ int main(int argc, char **argv)
             &ND_OBIS_SCRIPT_MBUS_DISCONNECT,
             &ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL,
             &ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL};
-        nd_disconnect_init(&objects.disconnect, 2, NULL);
-        nd_disconnect_init(&objects.load_control_1, 2, NULL);
-        nd_disconnect_init(&objects.load_control_2, 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_1), 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&objects.load_control_2), 2, NULL);
         for (uint8_t relay = 0; relay < 4; relay++) {
-            nd_disconnect_init(&objects.mbus_disconnect[relay], 2, NULL);
+            nd_disconnect_init(nd_disconnect_snapshot_of(&objects.mbus_disconnect[relay]), 2, NULL);
         }
         size_t sok = 0;
         size_t sfail = 0;
@@ -1246,18 +1259,18 @@ int main(int argc, char **argv)
                            EEPROM_EVENT) != 0
         || nd_ic_demand_save(objects.demand, nd_file_store_port(&eeprom),
                              EEPROM_DEMAND) != 0
-        || nd_ic_disconnect_save(&objects.disconnect,
+        || nd_ic_disconnect_save(nd_disconnect_snapshot_of(&objects.disconnect),
                                  nd_file_store_port(&eeprom),
                                  EEPROM_DISCONNECT) != 0
         || nd_ic_extended_save(objects.max_demand,
                                nd_file_store_port(&eeprom),
                                EEPROM_MAX_DEMAND) != 0
-        || nd_idis_energy_commit(&objects.energy, energy_pulses,
+        || nd_idis_energy_commit(objects.energy, energy_pulses,
                                  nd_file_store_port(&eeprom),
                                  EEPROM_ENERGY) != 0
         || nd_idis_clock_save(&objects.clock, nd_file_store_port(&eeprom),
                               EEPROM_CLOCK) != 0
-        || nd_idis_pq_save(&objects.pq, nd_file_store_port(&eeprom),
+        || nd_idis_pq_save(nd_pq_state_of(&objects.pq), nd_file_store_port(&eeprom),
                            EEPROM_PQ) != 0
         || nd_idis_calendar_save(&objects.calendar,
                                  nd_file_store_port(&eeprom),
@@ -1282,7 +1295,7 @@ int main(int argc, char **argv)
         || nd_idis_single_action_save(&objects.single_action,
                                       nd_file_store_port(&eeprom),
                                       EEPROM_SINGLE_ACTION) != 0
-        || nd_idis_power_save(&objects.power_failure,
+        || nd_idis_power_save(nd_power_failure_state_of(&objects.power_failure),
                               nd_file_store_port(&eeprom),
                               EEPROM_POWER) != 0
         || nd_idis_monitor_save(&objects.monitors,
@@ -1305,11 +1318,11 @@ int main(int argc, char **argv)
            " alarm=0x%08" PRIX32 " scripts=%" PRIu32 " legacy_held=%d\n",
            objects.profiles.count,
            objects.association.association.base.count,
-           nd_profile_store_entries(&objects.profiles.items[0].store),
-           nd_profile_store_entries(&objects.profiles.items[1].store),
-           nd_profile_store_entries(&objects.profiles.items[2].store),
-           nd_profile_store_entries(&objects.profiles.items[3].store),
-           nd_profile_store_entries(&objects.profiles.items[4].store),
+           nd_profile_store_entries(objects.profiles.items[0].store),
+           nd_profile_store_entries(objects.profiles.items[1].store),
+           nd_profile_store_entries(objects.profiles.items[2].store),
+           nd_profile_store_entries(objects.profiles.items[3].store),
+           nd_profile_store_entries(objects.profiles.items[4].store),
            objects.event.latest_event_code, objects.event.counters[0],
            objects.event.counters[1], nd_alarm_bits(&objects.event.alarm, 0),
            objects.scheduler.executed,
@@ -1320,27 +1333,29 @@ int main(int argc, char **argv)
            objects.max_demand[2].value);
     uint8_t mbus_installed = 0;
     for (uint8_t channel = 0; channel < ND_MBUS_CHANNELS; channel++) {
-        if (objects.mbus.state.clients[channel].primary_address != 0) {
+        if (nd_mbus_client_at(objects.mbus.state, channel)->primary_address != 0) {
             mbus_installed++;
         }
     }
     printf("energy_raw=%lld tariff1=%lld tariff2=%lld\n",
-           (long long)nd_energy_set_read_raw(&objects.energy,
+           (long long)nd_energy_set_read_raw(objects.energy,
                                              ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                              0),
-           (long long)nd_energy_set_read_raw(&objects.energy,
+           (long long)nd_energy_set_read_raw(objects.energy,
                                              ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                              1),
-           (long long)nd_energy_set_read_raw(&objects.energy,
+           (long long)nd_energy_set_read_raw(objects.energy,
                                              ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                              2));
     printf("mbus=%u values=%u\n", mbus_installed,
            objects.mbus.values[0][0].value);
-    printf("push=%" PRIu32 "\n", objects.push.state.setups[1].pushes);
+    printf("push=%" PRIu32 "\n", nd_push_setup_at(objects.push.state, 1)->pushes);
     printf("script=%u\n",
            host_script_count(&objects, &ND_OBIS_SCRIPT_DISCONNECT));
-    printf("power=%u/%u\n", objects.power_failure.count,
-           objects.power_failure.last_duration);
+    nd_power_failure_state_view_t power_view;
+    nd_power_failure_state_get(
+        nd_power_failure_state_of(&objects.power_failure), &power_view);
+    printf("power=%u/%u\n", power_view.count, power_view.last_duration);
 
     nd_file_store_close(&eeprom);
     nd_file_store_close(&flash);

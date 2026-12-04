@@ -501,7 +501,7 @@ def print_report(image: Image, target: Target, report: dict) -> None:
     print(f"TARGET {target.name}")
     print(f"  ROM load span {rom} B / limit {target.rom_limit} B "
           f"(headroom {target.rom_limit - rom} B)")
-    if "legacy_rom" in report:
+    if report.get("legacy_rom") is not None:
         print(f"  check_idis_firmware ROM {report['legacy_rom']} B "
               f"(delta {rom - report['legacy_rom']} B)")
     if image.bin_size is not None:

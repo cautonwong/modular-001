@@ -51,17 +51,23 @@ static void test_clock_and_disconnect_contracts(void)
         .deviation = 60,
         .status = 0,
     };
-    nd_disconnect_snapshot_t disconnect = {
+    nd_disconnect_snapshot_storage_t disconnect_storage;
+    nd_disconnect_snapshot_t *disconnect =
+        nd_disconnect_snapshot_of(&disconnect_storage);
+    nd_disconnect_snapshot_view_t disconnect_view = {
         .control_state = ND_DISCONNECT_CONNECTED,
         .output_state = 1,
         .control_mode = 2,
         .last_trigger = ND_DISCONNECT_REMOTE_RECONNECT,
     };
+    nd_disconnect_snapshot_set(disconnect, &disconnect_view);
+    nd_disconnect_snapshot_get(disconnect, &disconnect_view);
 
     TEST_ASSERT_EQUAL_UINT8(25, clock.hundredths);
     TEST_ASSERT_EQUAL_INT16(60, clock.deviation);
-    TEST_ASSERT_EQUAL_INT(ND_DISCONNECT_CONNECTED, disconnect.control_state);
-    TEST_ASSERT_EQUAL_UINT8(1, disconnect.output_state);
+    TEST_ASSERT_EQUAL_INT(ND_DISCONNECT_CONNECTED,
+                          disconnect_view.control_state);
+    TEST_ASSERT_EQUAL_UINT8(1, disconnect_view.output_state);
 }
 
 static void test_energy_demand_and_calendar_contracts(void)
@@ -77,12 +83,16 @@ static void test_energy_demand_and_calendar_contracts(void)
     nd_energy_set_set_channel(energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, &import);
     nd_energy_set_set_channel(energy, ND_ENERGY_CHANNEL_REACTIVE_Q4, &reactive);
 
-    nd_demand_history_t demand = {
+    nd_demand_history_storage_t demand_storage;
+    nd_demand_history_t *demand = nd_demand_history_of(&demand_storage);
+    nd_demand_history_view_t demand_view = {
         .last_value = 500,
         .last_capture_time = {.year = 2026, .month = 11, .day = 11},
         .period_start = {.year = 2026, .month = 11, .day = 1},
         .status = 0,
     };
+    nd_demand_history_set(demand, &demand_view);
+    nd_demand_history_get(demand, &demand_view);
 
     nd_calendar_action_t action = {
         .start = {.hour = 8, .minute = 0},
@@ -95,7 +105,9 @@ static void test_energy_demand_and_calendar_contracts(void)
         .day_count = 1,
         .days = &day,
     };
-    nd_activity_calendar_t calendar = {.active = bank, .has_passive = 0};
+    nd_activity_calendar_storage_t calendar_storage;
+    nd_activity_calendar_t *calendar = nd_activity_calendar_of(&calendar_storage);
+    nd_calendar_init(calendar, &bank);
 
     TEST_ASSERT_EQUAL_UINT32(
         100, nd_energy_set_channel(energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT)
@@ -103,9 +115,10 @@ static void test_energy_demand_and_calendar_contracts(void)
     TEST_ASSERT_EQUAL_UINT16(
         7, nd_energy_set_channel(energy, ND_ENERGY_CHANNEL_REACTIVE_Q4)
                .slots[2].fraction);
-    TEST_ASSERT_EQUAL_UINT32(500, demand.last_value);
-    TEST_ASSERT_EQUAL_UINT8(1, calendar.active.day_count);
-    TEST_ASSERT_EQUAL_UINT16(1, calendar.active.days[0].actions[0].script_selector);
+    TEST_ASSERT_EQUAL_UINT32(500, demand_view.last_value);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_calendar_active_bank(calendar)->day_count);
+    TEST_ASSERT_EQUAL_UINT16(
+        1, nd_calendar_active_bank(calendar)->days[0].actions[0].script_selector);
 }
 
 static void test_capture_value_is_tagged(void)

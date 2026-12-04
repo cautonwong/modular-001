@@ -233,7 +233,7 @@ static void test_lower_profile_write_stays_inside_its_region(void)
     for (uint16_t index = 0; index < configs[0].capacity + 40u; index++) {
         uint8_t record = (uint8_t)index;
         TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(
-                                     &profiles.items[0].store, &time, 0,
+                                     profiles.items[0].store, &time, 0,
                                      &record, 1));
     }
     TEST_ASSERT_EQUAL_UINT8_ARRAY(before, region + configs[1].base_offset,
@@ -294,7 +294,7 @@ static void test_every_profile_captures(void)
                                   &objects.profiles.items[index], &port, 16,
                                   &now));
         TEST_ASSERT_EQUAL_UINT16(
-            1, nd_profile_store_entries(&objects.profiles.items[index].store));
+            1, nd_profile_store_entries(objects.profiles.items[index].store));
     }
 }
 
@@ -324,9 +324,9 @@ static void test_legacy_image_at_moved_base_is_detected(void)
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
     /* Retain holds every store: an active v4 ring could otherwise overwrite
      * the old image, whose region overlaps a neighbouring v4 region. */
-    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&pq->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(pq->store, &time, 0,
                                                       &record, 1));
-    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&billing->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(billing->store, &time, 0,
                                                       &record, 1));
 }
 
@@ -343,7 +343,7 @@ static void test_legacy_reset_policy_extinguishes_image(void)
     TEST_ASSERT_NOT_NULL(pq);
     uint8_t record = 0x31;
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&pq->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(pq->store, &time, 0,
                                                      &record, 1));
     TEST_ASSERT_EQUAL_INT(ND_IDIS_PROFILE_TABLE_COUNT,
                           nd_idis_profile_table_init(
@@ -447,13 +447,15 @@ static void test_reset_refused_while_legacy_image_is_held(void)
     ram_store_init(&ram, flash, sizeof(flash));
     /* 32 Billing records park its head on the sector that holds the pre-v4
      * LOAD_PROFILE_1 metadata at 4096; a per-store reset would erase it. */
-    nd_profile_store_t billing;
+    nd_profile_store_storage_t billing_storage;
+    nd_profile_store_t *billing = nd_profile_store_of(&billing_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_profile_store_init(
-        &billing, &ram.port, configs[0].base_offset, configs[0].capacity,
-        configs[0].slot_size, configs[0].sector_size, NULL));
+        &billing_storage, &ram.port, configs[0].base_offset,
+        configs[0].capacity, configs[0].slot_size, configs[0].sector_size,
+        NULL));
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
     for (uint8_t index = 0; index < 32; index++) {
-        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing, &time, 0,
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(billing, &time, 0,
                                                          &index, 1));
     }
     uint8_t meta[32];
@@ -498,13 +500,13 @@ static void test_reset_allowed_without_legacy_hold(void)
     TEST_ASSERT_NOT_NULL(billing);
     uint8_t record = 0x42;
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(billing->store, &time, 0,
                                                      &record, 1));
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_ic_profile_generic_action(
                               &objects.profiles, 0,
                               &ND_OBIS_BILLING_PROFILE, 1, NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(billing->store));
 }
 
 static void reset_parameter(uint32_t confirmation, uint8_t *buffer,
@@ -533,7 +535,7 @@ static void test_release_legacy_resumes_appends(void)
     TEST_ASSERT_NOT_NULL(lp1);
     uint8_t record = 0x42;
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(&lp1->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(lp1->store, &time, 0,
                                                       &record, 1));
 
     /* Management subject only: public, pre-established and CIP are refused. */
@@ -563,9 +565,9 @@ static void test_release_legacy_resumes_appends(void)
                    &objects, ND_IDIS_SAP_MANAGEMENT,
                    ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&lp1->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(lp1->store, &time, 0,
                                                      &record, 1));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&lp1->store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(lp1->store));
 
     /* The cleared marker and the reset marks keep the release across a boot:
      * no ring probes for a pre-v4 image and no hold is re-applied. */
@@ -577,7 +579,7 @@ static void test_release_legacy_resumes_appends(void)
                                  &objects.profiles, configs,
                                  ND_IDIS_PROFILE_TABLE_COUNT, 0, &marker));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&lp1->store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(lp1->store));
 }
 
 static void test_release_without_hold_keeps_profile_records(void)
@@ -595,14 +597,14 @@ static void test_release_without_hold_keeps_profile_records(void)
     TEST_ASSERT_NOT_NULL(billing);
     uint8_t record = 0x42;
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(billing->store, &time, 0,
                                                      &record, 1));
 
     TEST_ASSERT_EQUAL_INT(
         ND_OK, nd_cosem_port_release_legacy(
                    &objects, ND_IDIS_SAP_MANAGEMENT,
                    ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(billing->store));
 }
 
 static void test_release_resets_every_profile_store(void)
@@ -620,7 +622,7 @@ static void test_release_resets_every_profile_store(void)
     TEST_ASSERT_NOT_NULL(billing);
     uint8_t record = 0x42;
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&billing->store, &time, 0,
+    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(billing->store, &time, 0,
                                                      &record, 1));
 
     /* A legacy image elsewhere holds the table; the release also discards
@@ -630,14 +632,14 @@ static void test_release_resets_every_profile_store(void)
                           nd_idis_profile_table_init(
                               &objects.profiles, &ram.port, &clock, NULL, 0));
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(billing->store));
 
     TEST_ASSERT_EQUAL_INT(
         ND_OK, nd_cosem_port_release_legacy(
                    &objects, ND_IDIS_SAP_MANAGEMENT,
                    ND_IDIS_LEGACY_RELEASE_CONFIRMATION));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_legacy_held(&objects.profiles));
-    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&billing->store));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(billing->store));
 }
 
 /* The release loop resets 22 rings, each with a sector erase and a mark
@@ -722,7 +724,7 @@ static void release_failure_stays_held_after_reboot(unsigned fail_erase_at)
                               &objects.profiles, &ram.port, &clock, NULL, 0));
     TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_legacy_held(&objects.profiles));
     TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(
-                                  &objects.profiles.items[0].store,
+                                  objects.profiles.items[0].store,
                                   &(nd_datetime_t){.year = 2026, .month = 11,
                                                    .day = 11},
                                   0, (const uint8_t *)"x", 1));
@@ -811,7 +813,7 @@ static void test_failed_clear_scan_reports_after_release_complete(void)
     TEST_ASSERT_EQUAL_UINT(2, ram.marker_erases);
     for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
         TEST_ASSERT_EQUAL_UINT16(
-            0, nd_profile_store_entries(&objects.profiles.items[index].store));
+            0, nd_profile_store_entries(objects.profiles.items[index].store));
     }
     for (uint16_t index = 0; index < ND_IDIS_RELEASE_MARKER_BYTES; index++) {
         TEST_ASSERT_EQUAL_UINT8(

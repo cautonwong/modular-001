@@ -1,5 +1,34 @@
 #include "domain/events/neutral_current.h"
 
+#include "domain/events/state_defs.inc"
+
+#include <string.h>
+
+struct nd_neutral_current_state {
+    struct nd_event_duration debounce;
+    uint32_t accumulated_seconds;
+};
+
+_Static_assert(sizeof(struct nd_neutral_current_state)
+                   <= ND_NEUTRAL_CURRENT_STATE_STORAGE_BYTES,
+               "nd_neutral_current_state_storage_t is too small");
+_Static_assert(_Alignof(struct nd_neutral_current_state)
+                   <= _Alignof(nd_neutral_current_state_storage_t),
+               "nd_neutral_current_state_storage_t is under-aligned");
+
+_Static_assert(sizeof(struct nd_neutral_current_state) == sizeof(nd_neutral_current_state_view_t),
+               "view layout differs from the state");
+
+void nd_neutral_current_state_get(const nd_neutral_current_state_t *state, nd_neutral_current_state_view_t *view)
+{
+    memcpy(view, state, sizeof(*view));
+}
+
+void nd_neutral_current_state_set(nd_neutral_current_state_t *state, const nd_neutral_current_state_view_t *view)
+{
+    memcpy(state, view, sizeof(*view));
+}
+
 static uint32_t magnitude(int32_t value)
 {
     return value < 0 ? (uint32_t)(-(value + 1)) + 1u : (uint32_t)value;

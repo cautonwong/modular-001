@@ -24,7 +24,8 @@ typedef struct {
     nd_clock_port_t clock_port;
     nd_measurement_port_t measurement;
     board_measurement_calibration_t measurement_calibration;
-    nd_maintenance_t maintenance;
+    nd_maintenance_storage_t maintenance_storage;
+    nd_maintenance_t *maintenance;
     nd_pulse_store_storage_t energy_pulse_storage;
     nd_eeprom_block_t energy_eeprom_block;
     nd_flash_block_t energy_flash_block;

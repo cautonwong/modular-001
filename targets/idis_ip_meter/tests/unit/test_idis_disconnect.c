@@ -21,10 +21,18 @@ void setUp(void)
     objects = (nd_idis_objects_t){0};
     clock_port = (nd_clock_port_t){.read = fake_clock};
     objects.clock.port = &clock_port;
-    nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
 }
 
 void tearDown(void) {}
+
+static nd_disconnect_snapshot_view_t view_of(
+    const nd_disconnect_snapshot_storage_t *storage)
+{
+    nd_disconnect_snapshot_view_t view;
+    nd_disconnect_snapshot_get(nd_disconnect_snapshot_of_const(storage), &view);
+    return view;
+}
 
 static void test_disconnect_attributes(void)
 {
@@ -63,8 +71,8 @@ static void test_remote_disconnect_and_reconnect(void)
                                                &ND_OBIS_DISCONNECT_CONTROL, 1,
                                                NULL, NULL));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
-                            objects.disconnect.control_state);
-    TEST_ASSERT_EQUAL_UINT8(0, objects.disconnect.output_state);
+                            view_of(&objects.disconnect).control_state);
+    TEST_ASSERT_EQUAL_UINT8(0, view_of(&objects.disconnect).output_state);
     TEST_ASSERT_EQUAL_UINT8(62, objects.event.latest_event_code);
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
@@ -72,8 +80,8 @@ static void test_remote_disconnect_and_reconnect(void)
                                                &ND_OBIS_DISCONNECT_CONTROL, 2,
                                                NULL, NULL));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.disconnect.control_state);
-    TEST_ASSERT_EQUAL_UINT8(1, objects.disconnect.output_state);
+                            view_of(&objects.disconnect).control_state);
+    TEST_ASSERT_EQUAL_UINT8(1, view_of(&objects.disconnect).output_state);
     TEST_ASSERT_EQUAL_UINT8(63, objects.event.latest_event_code);
 }
 
@@ -85,18 +93,21 @@ static void test_disconnect_state_persists(void)
     nd_byte_store_init(&store, memory, sizeof(memory));
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
     TEST_ASSERT_EQUAL_INT(0, nd_disconnect_request(
-                                 &objects.disconnect,
+                                 nd_disconnect_snapshot_of(&objects.disconnect),
                                  ND_DISCONNECT_REMOTE_DISCONNECT, &now));
     TEST_ASSERT_EQUAL_INT(0, nd_ic_disconnect_save(
-                                 &objects.disconnect, nd_byte_store_port(&store),
+                                 nd_disconnect_snapshot_of(&objects.disconnect), nd_byte_store_port(&store),
                                  0));
-    nd_disconnect_snapshot_t restored = {0};
+    nd_disconnect_snapshot_storage_t restored_storage = {0};
+    nd_disconnect_snapshot_t *restored =
+        nd_disconnect_snapshot_of(&restored_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_ic_disconnect_load(
-                                 &restored, nd_byte_store_port(&store), 0));
+                                 restored, nd_byte_store_port(&store), 0));
+    nd_disconnect_snapshot_view_t restored_view = view_of(&restored_storage);
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_DISCONNECTED,
-                            restored.control_state);
-    TEST_ASSERT_EQUAL_UINT8(0, restored.output_state);
-    TEST_ASSERT_EQUAL_UINT8(2, restored.control_mode);
+                            restored_view.control_state);
+    TEST_ASSERT_EQUAL_UINT8(0, restored_view.output_state);
+    TEST_ASSERT_EQUAL_UINT8(2, restored_view.control_mode);
 }
 
 int main(void)

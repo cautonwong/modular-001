@@ -349,8 +349,10 @@ static void test_active_mask_selects_tariff(void)
 static void test_parameter_reset_sets_zero(void)
 {
     nd_idis_objects_t objects = {0};
-    objects.reg.pq = &objects.pq;
-    objects.pq.config.voltage_sag = 207;
+    objects.reg.pq = nd_pq_state_of(&objects.pq);
+    nd_pq_config_t pq_config = nd_pq_config_get(nd_pq_state_of(&objects.pq));
+    pq_config.voltage_sag = 207;
+    nd_pq_config_set(nd_pq_state_of(&objects.pq), &pq_config);
     uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
     nd_axdr_reader_t in;
     nd_axdr_reader_init(&in, parameter, sizeof(parameter));
@@ -358,7 +360,8 @@ static void test_parameter_reset_sets_zero(void)
                           nd_cosem_port_action(&objects, 16, ND_IC_REGISTER,
                                                &ND_OBIS_PQ_SAG_THRESHOLD, 1,
                                                &in, NULL));
-    TEST_ASSERT_EQUAL_INT32(0, objects.pq.config.voltage_sag);
+    TEST_ASSERT_EQUAL_INT32(
+        0, nd_pq_config_get(nd_pq_state_of(&objects.pq)).voltage_sag);
     uint8_t buffer[8];
     nd_axdr_writer_t out;
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -412,8 +415,8 @@ static void test_single_phase_rejects_l2_and_l3(void)
         .debounce_seconds = 1,
         .phase_count = 1,
     };
-    nd_idis_pq_init(&objects.pq, &pq_config);
-    objects.reg.pq = &objects.pq;
+    nd_idis_pq_init(nd_pq_state_of(&objects.pq), &pq_config);
+    objects.reg.pq = nd_pq_state_of(&objects.pq);
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
                           nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,

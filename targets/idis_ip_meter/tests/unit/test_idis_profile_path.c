@@ -52,7 +52,7 @@ static void append_matching_record(counting_store_t *store)
     nd_datetime_t time = {.year = 2026, .month = 11, .day = 11,
                           .minute = store->append_minute};
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_profile_store_append(&profile->store, &time, 0,
+                          nd_profile_store_append(profile->store, &time, 0,
                                                   record, writer.len));
 }
 
@@ -162,7 +162,7 @@ static void test_profile_action_capture_and_get(void)
                                                ND_IC_PROFILE_GENERIC,
                                                &ND_OBIS_BILLING_PROFILE, 2,
                                                NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profiles.items[0].store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(objects.profiles.items[0].store));
     TEST_ASSERT_EQUAL_UINT32(1, objects.event.counters[1]);
 
     uint8_t buffer[64] = {0};
@@ -253,7 +253,7 @@ static void test_profile_on_second_uses_capture_period(void)
     now.time.second = 1;
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_on_second(&objects.profiles, &port,
                                                        16, &now));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&objects.profiles.items[0].store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(objects.profiles.items[0].store));
 }
 
 static void test_multiple_profiles_are_independent(void)
@@ -305,8 +305,8 @@ static void test_multiple_profiles_are_independent(void)
     TEST_ASSERT_NOT_NULL(lp);
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     TEST_ASSERT_EQUAL_INT(ND_OK, nd_idis_profile_capture(billing, &port, 16, &now));
-    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(&billing->store));
-    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&lp->store));
+    TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(billing->store));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(lp->store));
 }
 
 
@@ -549,7 +549,7 @@ static void test_profile_value_range_get_read_counts(void)
                                 .read = counting_read,
                                 .write = counting_write,
                                 .erase = counting_erase};
-    profile->store.store = &counted.port;
+    nd_profile_store_bind_store(profile->store, &counted.port);
 
     nd_cosem_port_t port = {
         .ctx = &objects,
@@ -711,7 +711,7 @@ static void test_profile_get_snapshot_holds_header_and_rows(void)
     counted.append_profile = profile;
     counted.append_minute = 3;
     counted.append_at_read = 0;
-    profile->store.store = &counted.port;
+    nd_profile_store_bind_store(profile->store, &counted.port);
 
     nd_cosem_port_t port = {
         .ctx = &objects,
@@ -743,7 +743,7 @@ static void test_profile_get_snapshot_holds_header_and_rows(void)
                           nd_cosem_port_get(&objects, 16, ND_IC_PROFILE_GENERIC,
                                             &ND_OBIS_BILLING_PROFILE, 2,
                                             &selector_reader, &out));
-    TEST_ASSERT_EQUAL_UINT16(4, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(4, nd_profile_store_entries(profile->store));
 
     uint16_t declared = 0;
     unsigned int rows = 0;
@@ -772,7 +772,7 @@ static void test_profile_get_rejects_append_that_wraps_snapshot(void)
     counted.append_profile = profile;
     counted.append_minute = 8;
     counted.append_at_read = 0;
-    profile->store.store = &counted.port;
+    nd_profile_store_bind_store(profile->store, &counted.port);
 
     nd_cosem_port_t port = {
         .ctx = &objects,
@@ -788,7 +788,7 @@ static void test_profile_get_rejects_append_that_wraps_snapshot(void)
         TEST_ASSERT_EQUAL_INT(ND_OK,
                               nd_idis_profile_capture(profile, &port, 16, &now));
     }
-    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(profile->store));
 
     uint8_t selector[128];
     size_t selector_length = make_clock_range_selector(selector,
@@ -828,7 +828,7 @@ static void test_profile_action_range_snapshot_holds_rows(void)
     counted.append_profile = profile;
     counted.append_minute = 8;
     counted.append_at_read = 0;
-    profile->store.store = &counted.port;
+    nd_profile_store_bind_store(profile->store, &counted.port);
 
     nd_cosem_port_t port = {
         .ctx = &objects,
@@ -844,7 +844,7 @@ static void test_profile_action_range_snapshot_holds_rows(void)
         TEST_ASSERT_EQUAL_INT(ND_OK,
                               nd_idis_profile_capture(profile, &port, 16, &now));
     }
-    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(profile->store));
 
     uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 8};
     nd_axdr_reader_t in;
@@ -861,7 +861,7 @@ static void test_profile_action_range_snapshot_holds_rows(void)
                                                &in, &out));
     TEST_ASSERT_EQUAL_UINT(0, counted.append_at_read);
     TEST_ASSERT_EQUAL_UINT(8, counted.reads);
-    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(profile->store));
 
     uint16_t declared = 0;
     unsigned int rows = 0;
@@ -895,7 +895,7 @@ static void test_profile_action_index_snapshot_holds_row(void)
     counted.append_profile = profile;
     counted.append_minute = 8;
     counted.append_at_read = 0;
-    profile->store.store = &counted.port;
+    nd_profile_store_bind_store(profile->store, &counted.port);
 
     nd_cosem_port_t port = {
         .ctx = &objects,
@@ -927,7 +927,7 @@ static void test_profile_action_index_snapshot_holds_row(void)
                                                &in, &out));
     TEST_ASSERT_EQUAL_UINT(0, counted.append_at_read);
     TEST_ASSERT_EQUAL_UINT(1, counted.reads);
-    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(profile->store));
 
     uint16_t declared = 0;
     unsigned int rows = 0;
@@ -996,7 +996,7 @@ static void test_profile_action_range_rejection_retries_cleanly(void)
     counted.append_profile = profile;
     counted.append_minute = 8;
     counted.append_at_read = 0;
-    profile->store.store = &counted.port;
+    nd_profile_store_bind_store(profile->store, &counted.port);
 
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 2; index++) {
@@ -1006,7 +1006,7 @@ static void test_profile_action_range_rejection_retries_cleanly(void)
         TEST_ASSERT_EQUAL_INT(ND_OK,
                               nd_idis_profile_capture(profile, &port, 16, &now));
     }
-    TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(profile->store));
 
     uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 2};
     nd_axdr_reader_t in;
@@ -1059,7 +1059,7 @@ static void test_profile_action_empty_range_checks_writer(void)
         setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
                       &measurement, 0, 0, 0, 0);
     TEST_ASSERT_NOT_NULL(profile);
-    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(&profile->store));
+    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(profile->store));
 
     uint8_t range[4] = {ND_AXDR_INTEGER, 1, ND_AXDR_INTEGER, 2};
     nd_axdr_reader_t in;
