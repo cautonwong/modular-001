@@ -1,0 +1,23 @@
+# Dual-core AMP mailbox slot. Pure POD: fixed size, no pointers, cache-line
+# aligned by the consumer. hx schema gen emits nd_ipc_msg_t and the
+# sizeof/_Alignof/offset static asserts.
+version: 1
+kind: ipc_pod
+name: amp_ipc
+c_type: nd_ipc_msg_t
+ring_capacity: 8
+cache_line_bytes: 64
+fields:
+  - name: seq
+    type: u32
+  - name: kind
+    type: u16
+  - name: flags
+    type: u16
+  - name: value
+    type: i32
+  - name: stamp
+    type: u32
+  - name: payload
+    type: u8
+    count: 48

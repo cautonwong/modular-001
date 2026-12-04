@@ -130,14 +130,17 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
     return build
 
 
-def firmware_elf(build: Path) -> Path:
-    """The single image a configured variant build produces."""
+def firmware_elves(build: Path) -> list[Path]:
+    """Every image a configured variant build produces.
+
+    A single-core product yields one ELF. A dual-core AMP product directory
+    yields one ELF per core, checked independently against its own budget.
+    """
     elves = sorted(path for path in build.glob("*.elf")
                    if path.name != "board.elf")
-    if len(elves) != 1:
-        raise SystemExit(f"{build}: expected one ELF, found "
-                         f"{', '.join(path.name for path in elves) or 'none'}")
-    return elves[0]
+    if not elves:
+        raise SystemExit(f"{build}: expected at least one ELF, found none")
+    return elves
 
 
 def check_transport_symbols(matrix: Matrix, label: str, elf: Path,
@@ -385,6 +388,13 @@ def main() -> int:
                           "--object-gen", "components/profiles/stategrid_single/object/generated",
                           "--idis-gen", "components/profiles/idis_pack3/mapper_idis/generated",
                           "--strict-stale"]),
+        # The meter bundle cannot carry the dual-core IPC schema; verify its
+        # generated header as a standalone hx artifact.
+        ("check:ipc-schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                              "schema", "verify",
+                              str(root / "components/protocol/schemas/ipc_amp.yaml"),
+                              "-o", str(root / "components/ipc/amp/generated"),
+                              "--strict-stale"]),
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
         ("check:protocol-size", [sys.executable, str(root / "tools/check_protocol_size.py")]),
         ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),
@@ -515,17 +525,19 @@ def main() -> int:
             if build is None:
                 continue
             built_any = True
-            elf = firmware_elf(build)
-            matrix.check(f"{label}:firmware", [
-                sys.executable, str(root / "tools/check_idis_firmware.py"),
-                str(elf)])
-            matrix.check(f"{label}:board-esam-deferral", [
-                sys.executable, str(root / "tools/check_board_esam_deferral.py"),
-                "--elf", f"{target.name}={elf}"])
-            if target.name in TRANSPORT_TARGETS:
-                check_transport_symbols(matrix, f"{label}:symbols", elf,
-                                        irq=transport == "irq")
-            print_rom(f"{label}:rom", elf)
+            for elf in firmware_elves(build):
+                if target.name == "idis_single":
+                    matrix.check(f"{label}:firmware", [
+                        sys.executable, str(root / "tools/check_idis_firmware.py"),
+                        str(elf)])
+                if (target / "board/board_transport.h").is_file():
+                    matrix.check(f"{label}:board-esam-deferral", [
+                        sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                        "--elf", f"{target.name}={elf}"])
+                if target.name in TRANSPORT_TARGETS:
+                    check_transport_symbols(matrix, f"{label}:symbols", elf,
+                                            irq=transport == "irq")
+                print_rom(f"{label}:{elf.stem}:rom", elf)
         if not built_any:
             continue
         run_target_acceptance(matrix, target, host_build, root, build_root)

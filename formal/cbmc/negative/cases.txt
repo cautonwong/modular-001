@@ -18,4 +18,6 @@ profile_slot_length_bound_released@profile_slot.c@components/profiles/idis_pack3
 byte_store_offset_guard_dropped@byte_store.c@components/storage/memory/byte_store.c@include@domains/common/store.c@--nondet-static --unwind 9 --unwinding-assertions@s/if (offset > store->size || length > store->size - offset) {/if (length > store->size - offset) {/
 sector_store_erase_window_stale@sector_store.c@components/storage/memory/sector_store.c@include@domains/common/store.c@--nondet-static --unwind 9 --unwinding-assertions@/^static int store_write/,/^}/ s/    store->window_valid = 0u;//
 spsc_ring_full_check_released@spsc_ring.c@domains/common/spsc_ring.c@input@@-DND_SPSC_NO_ATOMICS --unwind 32 --unwinding-assertions@s/if (head - tail >= ring->capacity) {/if (head - tail > ring->capacity) {/
+amp_spsc_full_check_released@amp_ipc_spsc.c@components/ipc/amp/dualcore.c@input@@-DND_AMP_NO_ATOMICS --unwind 9 --function check_full_empty@s/if (head - tail >= ring->capacity) {/if (head - tail > ring->capacity) {/
+amp_mailbox_ready_before_release@amp_ipc_mailbox.c@components/ipc/amp/dualcore.c@input@@-DND_AMP_NO_ATOMICS --unwind 9@s/if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {/if (ipc == NULL) {/
 brownout_delta_crc_bypassed@brownout_delta.c@domains/common/brownout_delta.c@input@@--unwind 130 --unwinding-assertions@s/&& delta->crc32 == delta_crc(delta)/\&\& 1u/

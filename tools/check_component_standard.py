@@ -17,7 +17,7 @@ import product_manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 LAYERS = {"core", "domain", "application", "protocol", "services", "profiles",
-          "storage", "security", "infra", "platform", "product"}
+          "storage", "security", "ipc", "infra", "platform", "product"}
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 # Dissolved buckets. The paths must stay gone so a new bucket cannot reappear.

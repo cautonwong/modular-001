@@ -60,6 +60,11 @@ MODELS = {
         "sources": ["components/storage/engine/pulse_snapshot.c",
                     "components/storage/engine/pulse_store.c"],
     },
+    "dual_core_ipc": {
+        "module": "DualCoreIpcTrace",
+        "base": ["DualCoreIpc.tla"],
+        "sources": ["components/ipc/amp/dualcore.c"],
+    },
 }
 
 # One injected production bug per model. The replay must reject each one.
@@ -76,6 +81,10 @@ MUTANTS = {
         "components/storage/engine/pulse_store.c",
         "value = journal->shadow[direction];",
         "value = 0xFFu;"),
+    "dual_core_ipc": (
+        "components/ipc/amp/dualcore.c",
+        "store_release(&ring->head, head + 1u);",
+        "store_release(&ring->head, head + 2u);"),
 }
 
 
@@ -367,10 +376,44 @@ def energy_steps(states: list) -> list[tuple[str, dict]]:
     return steps
 
 
+def dual_core_ipc_steps(states: list) -> list[tuple[str, dict]]:
+    steps = []
+    for index, state in enumerate(states):
+        action = state["action"]
+        if index == 0:
+            command = "INIT"
+        elif action == "Release":
+            command = "RELEASE"
+        elif action == "Ready":
+            command = "READY"
+        elif action == "Send":
+            command = f"SEND {state['sent'][-1]}"
+        elif action == "Recv":
+            command = "RECV"
+        elif action == "Idle":
+            command = "IDLE"
+        elif action == "Gate":
+            command = "GATE"
+        else:
+            raise SystemExit(f"replay: unknown dual-core IPC action {action}")
+        expected = {
+            "SENT": len(state["sent"]),
+            "RECEIVED": len(state["received"]),
+            "RING": len(state["ring"]),
+            "IDLE": 1 if state["core1Idle"] else 0,
+            "RELEASE": 1 if state["boot"] in ("RELEASED", "READY") else 0,
+            "READY": 1 if state["boot"] == "READY" else 0,
+            "GATE": 1 if state["gated"] else 0,
+        }
+        steps.append((command, expected))
+    return steps
+
+
 STEP_BUILDERS = {
     "power_sleep": power_steps,
     "snapshot": snapshot_steps,
     "energy_pulse": energy_steps,
+    "dual_core_ipc": dual_core_ipc_steps,
 }
 
 

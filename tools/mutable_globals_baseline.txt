@@ -1,4 +1,4 @@
-# path name line (--allow-raise: W2-01b: SoC local helpers shift line numbers; no global added)
+# path name line (--allow-raise: W3-02: dual-core AMP composition root owns its shared SRAM blob, app core and FreeRTOS task/idle storage under targets/energy_control; the user-alloc rule allows target-owned writable memory, and these are the static objects it requires)
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -42,6 +42,11 @@ infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table 13
 infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 906
 infra/soc/v85xxp/v8500/v8500_for_single.c test 920
 infra/soc/v85xxp/v8500/v8500_for_single.c test 954
+targets/energy_control/bms_pcs_dualcore/board/board.c board_shared_ipc 8
+targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 34
+targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_stack 5
+targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_tcb 6
+targets/energy_control/bms_pcs_dualcore/core0/main.c freertos_storage 5
 targets/host/host_main.c parameters 14
 targets/host/host_main.c weekend 15
 targets/host/host_main.c weekend_fee 16

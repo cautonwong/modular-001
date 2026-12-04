@@ -1,0 +1,6 @@
+name: target.energy_control.bms_pcs_dualcore
+version: 0.1.0
+layer: product
+paths: [targets/energy_control/bms_pcs_dualcore]
+dependencies: []
+legacy: false
