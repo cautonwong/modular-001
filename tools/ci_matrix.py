@@ -61,7 +61,7 @@ ANALYZER_FLAGS = "-Wall -Wextra -Werror -fanalyzer"
 ANALYZER_TARGETS = [
     "blade_domain", "blade_components", "blade_idis_skeleton", "blade_infra",
     "blade_target_stategrid", "blade_services", "blade_target_host",
-    "blade_ai", "blade_npu",
+    "blade_ai", "blade_npu", "blade_mod_abi",
 ]
 
 # Conversion warnings are a ratchet: the build does not fail on them, but the
@@ -396,6 +396,14 @@ def main() -> int:
                               str(root / "components/protocol/schemas/ipc_amp.yaml"),
                               "-o", str(root / "components/ipc/amp/generated"),
                               "--strict-stale"]),
+        # The versioned module ABI is a standalone hx artifact as well.
+        ("check:mod-abi-schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                                  "schema", "verify",
+                                  str(root / "components/protocol/schemas/mod_abi.yaml"),
+                                  "-o", str(root / "components/mod_abi/generated"),
+                                  "--strict-stale"]),
+        ("check:module-contracts", [str(root / "tools/check_module_contracts.sh")]),
+        ("check:profile-s", [str(root / "tools/check_profile_s.sh")]),
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
         ("check:protocol-size", [sys.executable, str(root / "tools/check_protocol_size.py")]),
         ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),

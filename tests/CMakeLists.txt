@@ -63,6 +63,13 @@ add_library(blade_ota STATIC
 )
 target_include_directories(blade_ota PUBLIC ${BLADE_ROOT})
 
+add_library(blade_mod_abi STATIC
+    ${BLADE_ROOT}/components/mod_abi/nd_mod_header.c
+    ${BLADE_ROOT}/components/mod_abi/nd_mod_slot.c
+)
+target_include_directories(blade_mod_abi PUBLIC ${BLADE_ROOT})
+target_link_libraries(blade_mod_abi PUBLIC blade_ota)
+
 add_library(blade_ai STATIC
     ${BLADE_ROOT}/components/ai/runner/ai.c
     ${BLADE_ROOT}/components/ai/runner/model.c
@@ -205,6 +212,9 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_ipc_amp")
         target_link_libraries(${name} PRIVATE blade_ipc)
+    endif()
+    if(name STREQUAL "test_mod_abi")
+        target_link_libraries(${name} PRIVATE blade_mod_abi)
     endif()
     if(name STREQUAL "test_ai_runner")
         target_sources(${name} PRIVATE

@@ -148,12 +148,17 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
 - `tests/fuzz/` 和 `tools/check_fuzz.sh`
-  - 六个 libFuzzer target（dl698、dl645、dlms、ESAM、OTA header、EEPROM/Flash
-    recovery）在 ASan+UBSan 下各跑 seed corpus 加 10000 次变异；任何 crash、
-    leak 或 UB 失败。seed 以文本 hex 提交，raw corpus 和二进制只落在 `/tmp`。
-    缺 clang 时打印 `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。
-    首个 W2-04 运行发现并修复了 698 截断长度 form 的越界读（见
-    `tests/fuzz/README.md`）。
+  - 八个 libFuzzer target（dl698、dl645、dlms、ESAM、OTA header、模块 header、
+    EEPROM/Flash recovery、AI 模型 header）在 ASan+UBSan 下各跑 seed corpus 加
+    10000 次变异；任何 crash、leak 或 UB 失败。seed 以文本 hex 提交，raw corpus
+    和二进制只落在 `/tmp`。缺 clang 时打印
+    `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。首个 W2-04 运行
+    发现并修复了 698 截断长度 form 的越界读（见 `tests/fuzz/README.md`）。
+- `tests/platform/renode/` 和 `tools/check_renode_modules.py`
+  - Profile S 固定地址双分区跳转/验签与 Profile M 恶意模块越界写触发 MPU 故障
+    隔离的 Renode 脚本。本机缺 Renode/dotnet 和 MPU MCU 模型，脚本打印
+    `SKIP` 并以 2 退出（`--strict` 为 1），从不伪装通过；真实执行前这两条断言
+    按未验证处理。
 - `tests/renode/` 和 `tools/check_renode.sh`
   - 真实 `arm-none-eabi` ELF 在 V85XXP/V8500 Cortex-M0 平台上跑四类断言：
     RTC 步 <= 2 ms（26.2144 MHz、1 CPI 下 52429 条指令）、LPTIM 跨 WFI 深睡
@@ -187,8 +192,8 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
-| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（13 条） |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片、模块 ABI 指针区间与元数据门禁 |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（14 条） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
 | Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱；每模型注入一个 C bug 必失败 |
 
@@ -207,6 +212,12 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   magic、版本、回滚计数、长度、SHA-256 和注入 Ed25519 端口各分支上的读取都
   不越界，返回值属于契约错误码；去掉长度相等检查并用符号长度做哈希的变异会
   被证明报出 payload 越界读取。
+- `formal/cbmc/mod_abi_bounds.c`：直接编译 `nd_mod_abi` 的元数据门禁。CBMC
+  证明 magic、ABI major/minor、flash/RAM 槽容量和 Capability ACL 各拒绝分支返回
+  对应错误码，兼容元数据返回 OK；生成的 `nd_mod_ptr_in_slot` 拒绝下溢、超长和
+  越界区间，接受区间的偏移加法不溢出；`nd_mod_verify_image` 的空端口和短镜像在
+  进入 SHA-256 之前被拒绝（整镜像哈希由 `ota_header.c` 覆盖）。删除 metadata
+  magic 检查的变异会被 negative 断言报出。
 - `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
   CBMC 证明 base 记录和 journal header 的解析不越界，magic、version、长度或
   代际不匹配时不接受，接受时字段与 CRC 一致。

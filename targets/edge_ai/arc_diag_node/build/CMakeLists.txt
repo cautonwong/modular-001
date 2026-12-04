@@ -44,6 +44,23 @@ include(${CMAKE_CURRENT_BINARY_DIR}/product_sources.cmake)
 set(HFP_ROOT ${ROOT})
 include(${ROOT}/cmake/hfp_visibility.cmake)
 
+# Profile M static module slots. Compiled from product.toml [modules] as a
+# separate object library: it proves the reservation reaches C with the MPU
+# alignment and zero heap, but is deliberately not linked into core0 (the
+# Profile M loader is contract-only until ThreadX/Zephyr/RT-Thread toolchains
+# and silicon are available).
+if(DEFINED PRODUCT_MODULES_MAX_MODULES)
+    hfp_object_library(hfp_module_slots VIEW domains components
+        SOURCES ${CORE0}/module_slots.c)
+    target_compile_definitions(hfp_module_slots PRIVATE
+        ND_MOD_MAX_MODULES=${PRODUCT_MODULES_MAX_MODULES}
+        ND_MOD_SLOT_FLASH_BASE=${PRODUCT_MODULES_SLOT_FLASH_BASE}
+        ND_MOD_SLOT_FLASH_BYTES=${PRODUCT_MODULES_SLOT_FLASH_BYTES}
+        ND_MOD_SLOT_RAM_BASE=${PRODUCT_MODULES_SLOT_RAM_BASE}
+        ND_MOD_SLOT_RAM_BYTES=${PRODUCT_MODULES_SLOT_RAM_BYTES}
+        ND_MOD_MPU_ALIGN_BYTES=${PRODUCT_MODULES_MPU_ALIGN_BYTES})
+endif()
+
 # One object library per selected component, in the recipe's declared order.
 set(HFP_COMPONENT_LIBS "")
 set(CORE1_COMPONENT_LIBS "")

@@ -1,6 +1,6 @@
 # libFuzzer targets (gate G2)
 
-Six ASan+UBSan libFuzzer targets cover the bounded host parsers. Each binary
+Eight ASan+UBSan libFuzzer targets cover the bounded host parsers. Each binary
 runs the seed corpus at startup and then `RUNS` mutations (default 10000).
 Sources, seeds and the runner are all text; binaries and raw corpora are built
 under a directory outside the worktree.
@@ -12,6 +12,7 @@ under a directory outside the worktree.
 | `dlms` | `dlms/src/nd_axdr.c`, `nd_dlms_apdu.c` | reader get/skip/octets stepping, `nd_dlms_apdu_decode_aarq`, `decode_aare` |
 | `esam` | `nd698_esam.c`, `nd698_axdr_codec.c`, `nd698_security.c`, `domains/common/secure_wipe.c`, `security_mode.c`, `security_request.c` | `nd698_esam_parse` for all four verification choices and offsets 0/4 |
 | `ota_header` | `services/ota_verify/ota_verify.c` | `nd_ota_verify_image` with an injected signature check returning 1; input split at the 112-byte header so the payload is the rest |
+| `mod_header` | `components/mod_abi/nd_mod_header.c`, `services/ota_verify/ota_verify.c` | `nd_mod_check_meta` on the first 20 input bytes plus `nd_mod_verify_image` on inputs at least 132 bytes, with an input-driven Ed25519 port |
 | `recovery` | `storage/engine/pulse_store.c`, `pulse_snapshot.c` | journal and snapshot engines on memory-backed `nd_block_ops_t` media built from the input (padded 0xFF); init, base, replay, append, commit |
 
 ## Seeds
@@ -31,6 +32,8 @@ raw corpus directory under the build dir before each run.
   `tests/unit/test_nd698_esam.c`.
 - `ota_header.txt`: the signed header + signature + `abc` payload vector from
   `tests/unit/test_ota_verify.c`.
+- `mod_header.txt`: the valid signed module image from
+  `tests/unit/test_mod_abi.c` (OTA1 envelope, 0x5A signature, MODM metadata).
 - `recovery.txt`: media images composed from the `test_pulse_store.c`
   journal/base goldens and the `test_pulse_store_snapshot.c` generation-1
   record, on this harness's 1024-byte geometry.

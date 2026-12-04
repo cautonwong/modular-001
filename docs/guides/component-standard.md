@@ -13,6 +13,7 @@
 | `components/profiles/<x>` | `profiles.<x>` | `profiles` |
 | `components/ipc/<x>` | `ipc.<x>` | `ipc` |
 | `components/ai/<x>` | `ai.<x>` | `ai` |
+| `components/mod_abi` | `mod_abi` | `mod_abi` |
 | `components/<类别>/<x>` | `<类别>.<x>` | 该类别 |
 | `infra/<x>` | `infra.<x>` | `infra` |
 | `infra/soc/<vendor>/<soc>` | `soc.<vendor>_<soc>` | `platform` |

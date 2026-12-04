@@ -107,6 +107,10 @@ build_target esam \
 build_target ota_header \
     "$ROOT/components/services/ota_verify/ota_verify.c"
 
+build_target mod_header \
+    "$ROOT/components/mod_abi/nd_mod_header.c" \
+    "$ROOT/components/services/ota_verify/ota_verify.c"
+
 build_target recovery \
     "$ROOT/components/storage/engine/pulse_store.c" \
     "$ROOT/components/storage/engine/pulse_snapshot.c"
@@ -114,4 +118,4 @@ build_target recovery \
 build_target model_header \
     "$ROOT/components/ai/runner/model.c"
 
-echo "fuzz: built 7 targets in $BUILD_DIR"
+echo "fuzz: built 8 targets in $BUILD_DIR"

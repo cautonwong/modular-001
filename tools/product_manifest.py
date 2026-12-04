@@ -31,10 +31,14 @@ ROOT = Path(ROOT_TEXT)
 CYCLE_ALLOWLIST = ROOT / "tools/component_cycles.txt"
 ELF_BUDGETS = ROOT / "tools/elf_budgets.toml"
 TOP_KEYS = {"name", "version", "line", "target", "platform", "selection",
-            "budgets", "notes"}
+            "modules", "budgets", "notes"}
 SELECTION_KEYS = {"domains", "components", "profiles", "order"}
 PLATFORM_KEYS = {"soc", "runtimes", "transports", "phases"}
 BUDGET_KEYS = {"rom_bytes", "ram_bytes", "stack_bytes", "wcet_us"}
+# Profile M static module slots: product.toml is the only place a product
+# reserves module space; the build turns these into compile definitions.
+MODULE_KEYS = {"max_modules", "slot_flash_base", "slot_flash_bytes",
+               "slot_ram_base", "slot_ram_bytes", "mpu_align_bytes"}
 RUNTIMES = {"baremetal", "freertos"}
 TRANSPORTS = {"poll", "irq"}
 # Platform components are compiled by the target build from the declared SoC
@@ -124,6 +128,35 @@ def load_product(path: Path) -> dict:
             if not isinstance(value, int) or value <= 0:
                 raise ProductError(
                     f"{path}: budget {image}.{field} must be a positive int")
+
+    modules = data.get("modules")
+    if modules is not None:
+        if not isinstance(modules, dict) or set(modules) != MODULE_KEYS:
+            raise ProductError(
+                f"{path}: [modules] must declare exactly {sorted(MODULE_KEYS)}")
+        for field, value in modules.items():
+            if not isinstance(value, int) or value <= 0:
+                raise ProductError(
+                    f"{path}: modules.{field} must be a positive int")
+        if modules["max_modules"] > 32:
+            raise ProductError(
+                f"{path}: modules.max_modules must fit the 32-bit active_mask")
+        align = modules["mpu_align_bytes"]
+        if align & (align - 1):
+            raise ProductError(
+                f"{path}: modules.mpu_align_bytes must be a power of two")
+        for field in ("slot_flash_base", "slot_ram_base"):
+            if modules[field] % align:
+                raise ProductError(
+                    f"{path}: modules.{field} must be MPU-aligned")
+        if (modules["slot_flash_base"]
+                + modules["max_modules"] * modules["slot_flash_bytes"]
+                > 0x100000000):
+            raise ProductError(f"{path}: modules flash span overflows 32 bits")
+        if (modules["slot_ram_base"]
+                + modules["max_modules"] * modules["slot_ram_bytes"]
+                > 0x100000000):
+            raise ProductError(f"{path}: modules RAM span overflows 32 bits")
     return data
 
 
@@ -358,8 +391,10 @@ def render_cmake(product_file: Path, index: dict) -> str:
         "set(PRODUCT_TRANSPORTS " + " ".join(
             data["platform"].get("transports", [])) + ")",
         f'set(PRODUCT_PHASES {data["platform"].get("phases", 1)})',
-        "set(PRODUCT_COMPONENTS",
     ]
+    for field, value in sorted(data.get("modules", {}).items()):
+        lines.append(f"set(PRODUCT_MODULES_{field.upper()} {value})")
+    lines.append("set(PRODUCT_COMPONENTS")
     lines.extend(f'    "{name}"' for name, _ in groups)
     lines.append(")")
     # Per-component lists in closure order. The target build creates one
