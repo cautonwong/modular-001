@@ -58,6 +58,10 @@ typedef int (*nd_ota_ed25519_verify_fn)(
     const uint8_t signature[ND_OTA_SIGNATURE_LEN], const uint8_t *message,
     size_t message_len);
 
+/* Single-method verification seam (1 <= 8). The product binds its Ed25519
+ * verify callback at composition; the host fixture in
+ * tests/unit/test_ota_verify.c links the same prototype. -fstack-usage:
+ * callees are those implementations only. */
 typedef struct {
     nd_ota_ed25519_verify_fn verify;
     void *ctx;

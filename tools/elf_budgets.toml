@@ -40,7 +40,7 @@ map = "idis-freertos-poll/idis_freertos.map"
 analysis = ["idis-freertos-poll"]
 rom_limit = 89360
 ram_bytes = 65536
-ram_limit = 51268
+ram_limit = 51252
 ram_target_deferred = "W2-01a"
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -53,7 +53,7 @@ map = "idis-freertos-irq/idis_freertos.map"
 analysis = ["idis-freertos-irq"]
 rom_limit = 89900
 ram_bytes = 65536
-ram_limit = 52812
+ram_limit = 52796
 ram_target_deferred = "W2-01a"
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -68,8 +68,8 @@ symbols = "stategrid/stategrid-objects.tsv"
 # LTO partition hashing measures the same sources +/-~52 B when the checkout
 # path changes; the tolerance covers that. W1-02 lowered the ceiling by 1,300 B
 # against W1-01, so a real regression still fails.
-rom_limit = 194420
+rom_limit = 193880
 rom_tolerance = 64
 ram_bytes = 32768
-ram_limit = 33678
+ram_limit = 33670
 ram_target_deferred = "W1-04/W2-02"

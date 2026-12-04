@@ -306,7 +306,7 @@ W1-02 之后，消费者端口按基数选择形态，不再一律用运行时�
 
 - 基数 = 1 的平台/系统能力改为链接期静态直接原型：平台（WDT、事件输出、设备故障）、
   record storage、resource access、timer、backlight、relay status、metering input、
-  698 参数读写、IDIS COSEM，以及 `nd_mb_*` 计量基座语义查询。消费者头文件只声明
+  698 参数读写、IDIS COSEM、事件记录视图（`nd_event_*`），以及 `nd_mb_*` 计量基座语义查询。消费者头文件只声明
   C11 原型（`void *ctx` 为不透明产品上下文），目标侧 `.c` 直接实现，Host 单测链接
   `tests/support/fake_*.c`；没有 `*_bind`、没有计量基座门面 getter、没有运行时表。
 - 基数 >= 2 的异构接缝保留 `static const` Flash 表加 `void *ctx`：EEPROM/NOR 存储、

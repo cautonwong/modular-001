@@ -871,7 +871,6 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     stategrid_context_init(ctx);
     ctx->display_data = nd_display_data_port();
     ctx->freeze_data = nd_freeze_data_port();
-    ctx->event_data = nd_event_data_port();
 
 
 
