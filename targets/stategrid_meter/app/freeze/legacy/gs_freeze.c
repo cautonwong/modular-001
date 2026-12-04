@@ -58,7 +58,7 @@ static void freeze_now_datetime(const struct tm* time, nd_datetime_t* out)
 int nd_freeze_record_size_sectors(void *instance, nd_freeze_key_t key,
                                   uint8_t *capture_ptr, uint8_t *depth_ptr)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((stategrid_context_t *)instance);
     const nd_freeze_data_port_t *data = freeze_data(instance);
     nd_freeze_record_info_t info;
@@ -120,7 +120,7 @@ int nd_freeze_record_size_sectors(void *instance, nd_freeze_key_t key,
 //分冻结 各方案空间分配  恢复出厂参数时，分钟冻结必须调用 
 int freez_size_sectors_init(void *instance, nd_freeze_key_t key)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((stategrid_context_t *)instance);
     const nd_freeze_data_port_t *data = freeze_data(instance);
     nd_freeze_record_info_t info;
@@ -192,7 +192,7 @@ int instant_freeze_judge(void *instance, void *task, void *mesg)
 
 int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollback_num)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 
     uint32_t sequence = 0, s_index = 0;
@@ -256,7 +256,7 @@ static const nd_freeze_key_t freeze_rollback_keys[11] = {
 
 int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 
     uint8_t i, num = 0, buffer[10] = { 0xFF };
@@ -264,7 +264,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
     uint32_t addr,last_timesec, curr_timesec;
     uint16_t rollback_seq_num[11] = { 0 };
     int ret = 0;
-    const nd_platform_port_t *platform = stategrid_platform_port((stategrid_context_t *)instance);
+    void *platform = instance;
 
 
     if (finish_check == 0x5A)
@@ -341,7 +341,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 #endif
 int minute_freeze_judge(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, period[24];
     uint32_t index;
@@ -378,7 +378,7 @@ int minute_freeze_judge(void *instance, void *task, void *mesg)
 }
 int hour_freeze_judge(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t period[24];
     uint32_t index;
@@ -411,7 +411,7 @@ int hour_freeze_judge(void *instance, void *task, void *mesg)
 
 int day_freeze_judge(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t period[24]= {0}, tmp[10] = {0};
     uint32_t index;
@@ -471,7 +471,7 @@ int month_freeze_judge(void *instance, void *task, void *mesg)
     //待添加
 
     // 周期
-    //const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    //void *port = stategrid_resource_port((stategrid_context_t *)instance);
     //index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PeriodID);
     //nd_get_index_port(port, index, &period[0], sizeof(period));
 
@@ -489,7 +489,7 @@ int month_freeze_judge(void *instance, void *task, void *mesg)
 //上电日冻结补冻结处理
 int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     
     uint8_t tmp[10];
@@ -500,7 +500,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
     uint16_t    period;
     uint8_t count, i;
     int ret;
-    const nd_platform_port_t *platform = stategrid_platform_port((stategrid_context_t *)instance);
+    void *platform = instance;
 
     //获取周期 天
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + DayFreeze_period);
@@ -571,7 +571,7 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 //  上电补结算冻结处理           上电调用 
 int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     
     uint8_t tmp[10];
@@ -582,7 +582,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
     uint32_t s_index, tmp_u32;
     uint8_t count, i;
     int ret = 0;
-    const nd_platform_port_t *platform = stategrid_platform_port((stategrid_context_t *)instance);
+    void *platform = instance;
 
     ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_v_powerdown_tm(instance)), sizeof(nd_mb_v_powerdown_tm(instance)));
 
@@ -656,7 +656,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 //结算冻结
 int bill_freeze_judge(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
         uint32_t s_index;
         nd_datetime_t now, last_bill;
@@ -807,7 +807,7 @@ int recover_minFreeze_sequence(void *instance)
 // 上电调用
 int freeze_power_on_pro(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t tmp_u32 = 0, s_index;
     

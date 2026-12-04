@@ -77,7 +77,7 @@ const general_set4  general_set4_talble[] =
 
 int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 //    struct mbase_control_block_t* mbase_cb;
     uint16_t oad,i,year2;
     uint8_t attribute,timer[6];
@@ -191,7 +191,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_s
 
 int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i;
     uint8_t* p = buf;
@@ -271,7 +271,7 @@ int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 
 int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t j, i,timer[6], num, Tnum, tmpbuf[60] ={0};
     uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
     uint8_t* p = buf;
@@ -489,7 +489,7 @@ int after_Time_set_hook(void *instance)
 }
 int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {    
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t oad,year2,year1;
     uint8_t index,attribute,i,num,buffer[42]={0},temp[114]={0},num_hourtab=0,year,timer[6];
     int dar =0;

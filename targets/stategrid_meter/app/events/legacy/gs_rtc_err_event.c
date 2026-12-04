@@ -62,7 +62,7 @@ void tm_to_mcu_rtc_bcd(struct tm t, uint8_t *des)
 //保存时钟电池工作时间
 int save_RtcBat_work_time(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t addr = 0, batTime = 0;
     int ret;
@@ -80,7 +80,7 @@ int save_RtcBat_work_time(void *instance)
 //上电时钟检查
 int rtc_check_poweron(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t year = 0, mark = 0, buffer[8] = {0}, temp[8] = {0}, settimebuf[8] = {0};
     uint32_t t_now = 0, t_pd = 0, addr = 0;
@@ -144,7 +144,7 @@ int rtc_check_poweron(void *instance)
 //写当前时间到停电时间
 void write_powerdown_time(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t addr;
 

@@ -8,6 +8,9 @@
  * Consumer-defined record store. The legacy parameter area addresses records
  * by a 16-bit id, so the port speaks ids instead of byte offsets.
  */
+/* Cardinality >= 2 media seam: the EEPROM-backed store in
+ * targets/stategrid_meter/app/tariff_lookup_eeprom.c and the table-backed store
+ * in infra/memory/parameter_store.c. -fstack-usage: callees are those two. */
 typedef struct nd_parameter_store {
     void *ctx;
     int (*read)(void *ctx, uint16_t id, uint8_t *buffer, size_t length);

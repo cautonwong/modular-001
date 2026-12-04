@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "domain/common/status.h"
 #include "targets/stategrid_meter/app/dl698_report_list_state.h"
@@ -252,7 +252,7 @@ static int report_poll(void *ctxp)
     nd_dl698_report_ctx_t *ctx = ctxp;
     void *instance = ctx->instance;
     uint8_t *rtc_cnt = ctx->rtc_cnt;
-    const nd_platform_port_t *platform = ctx->platform;
+    void *platform = ctx->platform;
     uint32_t cache;
 
     if (rtc_cnt == NULL) {
@@ -321,7 +321,7 @@ static int report_event_out(void *ctxp, const nd_dl698_report_list_t *list)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
     void *instance = ctx->instance;
-    const nd_platform_port_t *platform = ctx->platform;
+    void *platform = ctx->platform;
     uint32_t latest = 0;
     uint32_t mask;
 

@@ -149,13 +149,8 @@ static void test_profile_action_capture_and_get(void)
     config.captures[0] = captures[0];
     config.captures[1] = captures[1];
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1, 0, NULL));
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    void *port = &objects;
+    nd_idis_profiles_bind_port(&objects.profiles, port);
 
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           nd_cosem_port_action(&objects, 16,
@@ -238,20 +233,15 @@ static void test_profile_on_second_uses_capture_period(void)
     };
     config.captures[0] = captures[0];
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1, 0, NULL));
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    void *port = &objects;
+    nd_idis_profiles_bind_port(&objects.profiles, port);
 
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11,
                                      .hour = 0, .minute = 0, .second = 0}};
-    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_on_second(&objects.profiles, &port,
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_profiles_on_second(&objects.profiles, port,
                                                        16, &now));
     now.time.second = 1;
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_on_second(&objects.profiles, &port,
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_on_second(&objects.profiles, port,
                                                        16, &now));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(objects.profiles.items[0].store));
 }
@@ -289,13 +279,8 @@ static void test_multiple_profiles_are_independent(void)
     nd_idis_objects_t objects = {0};
     objects.clock.port = &clock_port;
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs, 2, 0, NULL));
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    void *port = &objects;
+    nd_idis_profiles_bind_port(&objects.profiles, port);
 
     nd_idis_profile_state_t *billing =
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
@@ -304,7 +289,7 @@ static void test_multiple_profiles_are_independent(void)
     TEST_ASSERT_NOT_NULL(billing);
     TEST_ASSERT_NOT_NULL(lp);
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
-    TEST_ASSERT_EQUAL_INT(ND_OK, nd_idis_profile_capture(billing, &port, 16, &now));
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_idis_profile_capture(billing, port, 16, &now));
     TEST_ASSERT_EQUAL_UINT16(1, nd_profile_store_entries(billing->store));
     TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(lp->store));
 }
@@ -420,13 +405,8 @@ static nd_idis_profile_state_t *setup_profile(nd_idis_objects_t *objects,
     if (nd_idis_profiles_init(&objects->profiles, &config, 1, 0, NULL) != 0) {
         return NULL;
     }
-    nd_cosem_port_t port = {
-        .ctx = objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects->profiles, &port);
+    void *port = objects;
+    nd_idis_profiles_bind_port(&objects->profiles, port);
     return &objects->profiles.items[0];
 }
 
@@ -442,18 +422,13 @@ static void test_profile_selective_entry(void)
         setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
                       &measurement, 0, 0, 0, 0);
     TEST_ASSERT_NOT_NULL(profile);
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11,
                                      .hour = 0, .minute = 0, .second = 0}};
     for (uint8_t index = 0; index < 3; index++) {
         now.time.minute = index;
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     uint8_t selector[128];
     size_t selector_length = make_entry_selector(selector, sizeof(selector),
@@ -500,19 +475,14 @@ static void test_profile_selective_clock_range(void)
         setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
                       &measurement, 0, 60, 0, 0);
     TEST_ASSERT_NOT_NULL(profile);
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 3; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     uint8_t selector[128];
     size_t selector_length = make_clock_range_selector(
@@ -551,19 +521,14 @@ static void test_profile_value_range_get_read_counts(void)
                                 .erase = counting_erase};
     nd_profile_store_bind_store(profile->store, &counted.port);
 
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 3; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
 
     uint8_t selector[128];
@@ -713,19 +678,14 @@ static void test_profile_get_snapshot_holds_header_and_rows(void)
     counted.append_at_read = 0;
     nd_profile_store_bind_store(profile->store, &counted.port);
 
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 3; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
 
     uint8_t selector[128];
@@ -774,19 +734,14 @@ static void test_profile_get_rejects_append_that_wraps_snapshot(void)
     counted.append_at_read = 0;
     nd_profile_store_bind_store(profile->store, &counted.port);
 
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 8; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(profile->store));
 
@@ -830,19 +785,14 @@ static void test_profile_action_range_snapshot_holds_rows(void)
     counted.append_at_read = 0;
     nd_profile_store_bind_store(profile->store, &counted.port);
 
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 8; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     TEST_ASSERT_EQUAL_UINT16(8, nd_profile_store_entries(profile->store));
 
@@ -897,19 +847,14 @@ static void test_profile_action_index_snapshot_holds_row(void)
     counted.append_at_read = 0;
     nd_profile_store_bind_store(profile->store, &counted.port);
 
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 8; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
 
     uint8_t index_bytes[2] = {ND_AXDR_INTEGER, 1};
@@ -980,13 +925,8 @@ static void test_profile_action_range_rejection_retries_cleanly(void)
     TEST_ASSERT_EQUAL_INT(0,
                           nd_idis_profiles_init(&objects.profiles, &config, 1,
                                                 0, NULL));
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    void *port = &objects;
+    nd_idis_profiles_bind_port(&objects.profiles, port);
     nd_idis_profile_state_t *profile = &objects.profiles.items[0];
     counted.inner = *nd_byte_store_port(&store);
     counted.port = (nd_store_t){.ctx = &counted,
@@ -1004,7 +944,7 @@ static void test_profile_action_range_rejection_retries_cleanly(void)
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     TEST_ASSERT_EQUAL_UINT16(2, nd_profile_store_entries(profile->store));
 
@@ -1098,19 +1038,14 @@ static void test_profile_compresses_repeated_values(void)
         setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
                       &measurement, 1, 60, 0, 0);
     TEST_ASSERT_NOT_NULL(profile);
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     for (uint8_t index = 0; index < 3; index++) {
         now.time.minute = index;
         fake_clock_now = (nd_dlms_datetime_t){
             .year = 2026, .month = 11, .day = 11, .minute = index};
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     uint8_t buffer[256];
     nd_axdr_writer_t out;
@@ -1152,15 +1087,10 @@ static void test_profile_after_capture_callback(void)
     unsigned int calls = 0;
     profile->after_capture = after_capture_count;
     profile->after_capture_ctx = &calls;
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     TEST_ASSERT_EQUAL_INT(ND_OK,
-                          nd_idis_profile_capture(profile, &port, 16, &now));
+                          nd_idis_profile_capture(profile, port, 16, &now));
     TEST_ASSERT_EQUAL_UINT(1, calls);
 }
 
@@ -1218,12 +1148,7 @@ static void test_profile_compresses_status(void)
     TEST_ASSERT_EQUAL_UINT8(3, profile->capture_count);
     TEST_ASSERT_EQUAL_UINT8(ND_IC_DATA, profile->captures[1].class_id);
     TEST_ASSERT_TRUE(nd_obis_eq(&profile->captures[1].ln, &ND_OBIS_PROFILE_STATUS_1));
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     const uint8_t statuses[] = {0, 0, 1};
     for (uint8_t index = 0; index < 3; index++) {
@@ -1232,7 +1157,7 @@ static void test_profile_compresses_status(void)
             .year = 2026, .month = 11, .day = 11, .minute = index};
         nd_idis_profile_set_status(profile, statuses[index]);
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     uint8_t buffer[256];
     nd_axdr_writer_t out;
@@ -1277,12 +1202,7 @@ static void test_profile_encodes_delta_values(void)
         setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
                       &measurement, 1, 0, 0, 1);
     TEST_ASSERT_NOT_NULL(profile);
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     const uint32_t values[] = {1000, 1041, 1082};
     for (uint8_t index = 0; index < 3; index++) {
@@ -1291,7 +1211,7 @@ static void test_profile_encodes_delta_values(void)
             .year = 2026, .month = 11, .day = 11, .minute = index};
         fake_measurement_base = values[index];
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     uint8_t buffer[256];
     nd_axdr_writer_t out;
@@ -1324,12 +1244,7 @@ static void test_profile_delta_falls_back_on_decrease(void)
         setup_profile(&objects, &store, memory, sizeof(memory), &clock_port,
                       &measurement, 1, 0, 0, 1);
     TEST_ASSERT_NOT_NULL(profile);
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    void *port = &objects;
     nd_clock_value_t now = {.time = {.year = 2026, .month = 11, .day = 11}};
     const uint32_t values[] = {1000, 900, 950};
     for (uint8_t index = 0; index < 3; index++) {
@@ -1338,7 +1253,7 @@ static void test_profile_delta_falls_back_on_decrease(void)
             .year = 2026, .month = 11, .day = 11, .minute = index};
         fake_measurement_base = values[index];
         TEST_ASSERT_EQUAL_INT(ND_OK,
-                              nd_idis_profile_capture(profile, &port, 16, &now));
+                              nd_idis_profile_capture(profile, port, 16, &now));
     }
     uint8_t buffer[256];
     nd_axdr_writer_t out;

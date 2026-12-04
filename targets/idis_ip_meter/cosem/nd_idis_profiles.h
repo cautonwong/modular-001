@@ -69,7 +69,7 @@ int nd_idis_profiles_marker_begin(nd_idis_profiles_t *profiles,
                                   const nd_profile_watchdog_t *watchdog);
 
 void nd_idis_profiles_bind_port(nd_idis_profiles_t *profiles,
-                                const nd_cosem_port_t *port);
+                                void *port);
 
 nd_idis_profile_state_t *nd_idis_profiles_find(nd_idis_profiles_t *profiles,
                                                const nd_obis_t *ln);
@@ -93,7 +93,7 @@ int nd_idis_profiles_reset(nd_idis_profiles_t *profiles,
                            nd_idis_profile_state_t *profile);
 
 int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
-                               const nd_cosem_port_t *port, uint8_t client_sap,
+                               void *port, uint8_t client_sap,
                                const nd_clock_value_t *now);
 
 #endif

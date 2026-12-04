@@ -26,7 +26,6 @@ domain/common/clock.h nd_clock_datetime_t plain wildcard clock value record pass
 domain/common/clock_value.h nd_clock_value_t plain clock snapshot value record passed by value
 domain/common/parameter_store.h nd_parameter_store_t function-pointer record store port table the caller initializes
 domain/common/store.h nd_store_t function-pointer byte store port table the caller initializes
-domain/common/timer.h nd_timer_port_t function-pointer timer port table the caller initializes
 domain/events/cover_open.h nd_cover_open_rule_t caller-filled event rule config record passed as const T *
 domain/events/event_record.h nd_event_record_t plain event value record passed by value or const T *
 domain/events/neutral_current.h nd_neutral_current_rule_t caller-filled event rule config record passed as const T *
@@ -42,7 +41,6 @@ domain/load_control/load_control.h nd_load_actions_t per-second output action va
 domain/load_control/load_control.h nd_load_feedback_inputs_t per-second feedback input record passed as const T *
 domain/load_control/load_control.h nd_load_feedback_t feedback output value record
 domain/load_control/load_control.h nd_load_inputs_t per-second load input record passed as const T *
-domain/load_control/relay_status.h nd_relay_status_port_t function-pointer relay status port table the caller initializes
 domain/metering/demand.h nd_demand_config_t caller-filled demand configuration record passed as const T *
 domain/metering/demand.h nd_demand_snapshot_t read-only demand snapshot filled by the consumer
 domain/metering/energy.h nd_energy_amount_t plain hundredths-of-kWh value record passed by value
@@ -51,7 +49,6 @@ domain/metering/energy.h nd_energy_update_t plain change flags value record retu
 domain/metering/measurement.h nd_measurement_value_t plain measurement value record passed by value or const T *
 domain/metering/metering.h metering_config_t caller-filled metering configuration record passed as const T *
 domain/metering/metering.h nd_metering_snapshot_t read-only metering snapshot filled by the consumer
-domain/metering/metering_input.h nd_metering_input_port_t function-pointer metering input port table the caller initializes
 domain/metering/run_status.h nd_run_status_inputs_t run-state input record passed as const T *
 domain/security/security_request.h nd_security_request_t access request input record passed as const T *
 domain/tariff/activity_calendar.h nd_calendar_action_t plain schedule action value record embedded by value

@@ -17,7 +17,7 @@
 // 设置事件上报标识或上报方式   mode  0: 上报标识      1:上报方式 (无tag)
 int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct record_storage_id_info_t  record_id_info;
     int ret;
     uint32_t AddrID = 0;
@@ -96,7 +96,7 @@ int fr_set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t* buf, ui
 // 设置事件关联对象
 int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, num, maxnum, Schem;
     uint8_t tempbuf[200]; //oadlist
@@ -191,7 +191,7 @@ int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 
 int set_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct event_para_pack_t para_pack;
     uint8_t* p;
     int16_t ret;

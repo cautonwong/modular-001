@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "components/protocol/dl698/nd698_report.h"
 #include "targets/stategrid_meter/app/dl698_report_port.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

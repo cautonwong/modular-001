@@ -334,7 +334,7 @@ output:
 // 返回0 正常应答          ＞0 其他异常应答          -1 不应答
 int dl645_remote_authenticate(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t Authen_Tmr = 0;
     int ret=0;
     uint8_t *apdu = p_rx;  // 4 + 4 + 8密文 + 8 + 8
@@ -436,7 +436,7 @@ int dl645_esamcleartime(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *t
 
 int dl645_Identity_auth_time_set(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t time = 0;
     int ret=0;
@@ -550,7 +550,7 @@ int dl645_ir_atuh_request_step1(void *instance, uint8_t *p_rx, uint8_t *p_tx, ui
 
 int dl645_ir_atuh_request_step2(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     int ret=0;
     uint8_t *apdu = p_rx;  
     uint8_t *p_tx_cache = p_tx;

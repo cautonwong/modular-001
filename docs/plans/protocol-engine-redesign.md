@@ -95,7 +95,7 @@ typedef struct {
     const nd_dl698_security_port_t *security_port; void *security_ctx;
     const nd_dl698_esam_port_t *esam_port;      void *esam_ctx;
     const nd_dl698_connect_security_port_t *connect_port; void *connect_ctx;
-    const nd_meter_base_port_t *meter;          /* 只读状态 */
+    void *meter;                  /* opaque product context */          /* 只读状态 */
     const uint8_t *tsa;            /* 6 字节表地址 */
     uint8_t channel;               /* 链路通道 */
 } nd698_engine_bind_t;
@@ -214,7 +214,7 @@ typedef struct {
 typedef struct {
     nd_mut_span_t scratch;       /* 端口 tx 缓冲与响应暂存 */
     const nd_dl645_object_port_t *object_port;  void *object_ctx;
-    const nd_meter_base_port_t *meter;
+    void *meter;                  /* opaque product context */
     const uint8_t *tsa;
     uint8_t channel;
     nd645_follow_report_fn follow_report;  /* 0x91 后续上报块，可为 NULL */

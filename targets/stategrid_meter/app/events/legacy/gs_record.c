@@ -23,10 +23,6 @@
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
 
-static const nd_event_data_port_t *event_data(void *instance)
-{
-    return ((stategrid_context_t *)instance)->event_data;
-}
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "components/core/types/utils.h"
 
@@ -171,7 +167,7 @@ void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uin
 
 void clr_sequence(void *instance, uint32_t sequence_index)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t sequence = 0, s_index = 0;
     uint16_t SeqId = (uint16_t)sequence_index;
@@ -194,15 +190,14 @@ void clr_sequence(void *instance, uint32_t sequence_index)
 //冻结或事件清零 接口    传入要清除的oad
 static int clr_record_id(void *instance, uint16_t record_id)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
-    const nd_event_data_port_t *data = event_data(instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index = 0;
     uint8_t i, tmpbuf[10] = {0};
     nd_event_clear_info_t info;
     int ret;
 
-    if (data == NULL || data->clear_info(instance, record_id, &info) < 0)
+    if (instance == NULL || nd_event_clear_info(instance, record_id, &info) < 0)
     {
         return -1;
     }
@@ -236,7 +231,7 @@ static int clr_record_id(void *instance, uint16_t record_id)
         case SwitchOffS: //电能表跳闸事件
         case SwitchOnS: //电能表合闸事件
         {   //2015 拉合闸成功 状态清除
-            (void)data->report_switch_cleared(instance, record_id);
+            (void)nd_event_report_switch_cleared(instance, record_id);
         }
             break;
         case RTCErrS://时钟故障
@@ -273,10 +268,9 @@ static int clr_record_id(void *instance, uint16_t record_id)
 
 int clr_record(void *instance, uint32_t oad)
 {
-    const nd_event_data_port_t *data = event_data(instance);
     uint16_t record_id;
 
-    if (data == NULL || data->record_id_from_oad(instance, oad, &record_id) < 0)
+    if (instance == NULL || nd_event_record_id_from_oad(instance, oad, &record_id) < 0)
     {
         return -1;
     }
@@ -363,7 +357,7 @@ int event_clr(void *instance)
     ret = list_record_clr_2(instance, event_clear_ids,
                             (sizeof(event_clear_ids) / sizeof(event_clear_ids[0])));
 
-    (void)event_data(instance)->report_state_clear(instance);
+    (void)nd_event_report_state_clear(instance);
     return ret;
 }
 //冻结清零
@@ -378,7 +372,7 @@ int freeze_clr(void *instance)
 // 电表清零
 int meter_clr(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     const uint8_t tmpbuf[30] = {0};
     uint32_t s_addr = 0;
@@ -441,7 +435,7 @@ int clr_MonthEC(void *instance)
 //清最近一次结算时间   //清最近一次日冻结时间 // LastBillingTime +  LastDayFreezTime
 int clr_last_bill_time(void *instance, uint32_t ID)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
     uint8_t tmpbuf[10] = {0};
@@ -456,12 +450,11 @@ int clr_last_bill_time(void *instance, uint32_t ID)
 //修改关联对象时 调用 清零
 int modify_capture_clr_pro(void *instance, uint32_t oad)
 {
-    const nd_event_data_port_t *data = event_data(instance);
     uint16_t record_id;
     uint8_t i, scheme;
     int ret = 0;
 
-    if (data == NULL || data->record_id_from_oad(instance, oad, &record_id) < 0)
+    if (instance == NULL || nd_event_record_id_from_oad(instance, oad, &record_id) < 0)
     {
         return -1;
     }
@@ -493,7 +486,7 @@ int event_pro(void *instance, void *pipeline, void *mesg)
       EmuErr_event_judge(instance, pipeline, mesg);     // 电能表计量芯片故障事件
 
 
-      (void)event_data(instance)->report_poll(instance);
+      (void)nd_event_report_poll(instance);
 
       return 1;
 
@@ -507,7 +500,7 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
     
     
     
-    //const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    //void *port = stategrid_resource_port((stategrid_context_t *)instance);
     //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
     //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 100);
@@ -522,7 +515,7 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
 //停电下每秒调用  主要处理事件累计时间
 int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
 
@@ -560,13 +553,13 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
     int ret;
 
 
-    (void)event_data(instance)->active_report_clear(instance);
+    (void)nd_event_active_report_clear(instance);
 
     for (i = 0; i < (sizeof(power_grid_close_ids) / sizeof(power_grid_close_ids[0])); i++)
     {
         struct tm *when;
 
-        if (event_data(instance)->record_slot(instance, power_grid_close_ids[i].id,
+        if (nd_event_record_slot(instance, power_grid_close_ids[i].id,
                                               &info.save_index) < 0)
         {
             continue;
@@ -584,7 +577,7 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
         RecordId = power_grid_close_ids[i].id;
         if (true == get_activeflag(instance, RecordId))
         {
-            if (event_data(instance)->close_payload(instance, when, payload,
+            if (nd_event_close_payload(instance, when, payload,
                                                     sizeof(payload)) < 0)
             {
                 continue;
@@ -648,8 +641,7 @@ enum scheme_mode
 //mode 0-7 为冻结方案， 10为 事件发生 11为 结束
 int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList, enum scheme_mode mode, uint16_t* remain_size, uint16_t record_id, uint32_t save_index, uint8_t* payload)
 {
-    const nd_event_data_port_t *data = event_data(instance);
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t* p;
     uint8_t i;
@@ -684,7 +676,7 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
         
         for (i = 0; i < (CaptureList[0]); i++)
         {
-            ret = data->capture_value(instance, record_id, CaptureList[1 + i],
+            ret = nd_event_capture_value(instance, record_id, CaptureList[1 + i],
                                       (uint8_t)mode, payload, p, *remain_size);
             if (ret < 0)
             {
@@ -701,8 +693,7 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
 //直接提供record_id  可不走消息 记录事件
 int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
-    const nd_event_data_port_t *data = event_data(instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t mode = START_MODE;//enum scheme_mode mode = START_MODE;
     uint8_t data_buff[400] = { 0 };
@@ -713,20 +704,20 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
     int ret;
     uint8_t report_updata = 0;
 
-    if (data == NULL)
+    if (instance == NULL)
     {
         return 0;
     }
-    if (data->record_mode(instance, record_id, &mode) < 0)
+    if (nd_event_record_mode(instance, record_id, &mode) < 0)
     {
         return 0;
     }
-    if (data->record_slot(instance, record_id, &save_index) < 0)
+    if (nd_event_record_slot(instance, record_id, &save_index) < 0)
     {
         return -1;
     }
 
-    (void)data->capture_list(instance, record_id, CaptureList, 50 + 1);
+    (void)nd_event_capture_list(instance, record_id, CaptureList, 50 + 1);
 
     //读取关联对象数据
     pdata += read_record_capture(instance, pdata, CaptureList, (enum scheme_mode)mode, &remain_size, record_id, save_index, payload);
@@ -734,7 +725,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
     // 读取序号 ++
     if ((mode != END_MODE))  // 结束 不需要加序号
     {
-        (void)data->sequence_next(instance, record_id, (data_buff+1));
+        (void)nd_event_sequence_next(instance, record_id, (data_buff+1));
     }
 
     //调用ND_SET保存数据
@@ -759,7 +750,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
     //上报列表 新增
     if(report_updata)                
     {
-        (void)data->report_committed(instance, record_id);
+        (void)nd_event_report_committed(instance, record_id);
     }
     //结算日
     if(BillFreeze == record_id)

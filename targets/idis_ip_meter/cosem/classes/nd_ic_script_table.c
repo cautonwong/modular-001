@@ -315,7 +315,7 @@ void nd_idis_script_init(nd_script_state_t *state)
 }
 
 void nd_idis_script_bind_port(nd_script_state_t *state,
-                              const nd_cosem_port_t *port)
+                              void *port)
 {
     if (state != NULL) {
         state->port = port;
@@ -733,11 +733,10 @@ int nd_idis_script_id(const nd_script_state_t *state, const nd_obis_t *table_ln,
 }
 
 int nd_idis_script_execute(const nd_script_state_t *state,
-                           const nd_cosem_port_t *port, uint8_t client_sap,
+                           void *port, uint8_t client_sap,
                            const nd_obis_t *table_ln, uint16_t script_id)
 {
-    if (state == NULL || port == NULL || table_ln == NULL
-        || (port->set == NULL && port->action == NULL)) {
+    if (state == NULL || port == NULL || table_ln == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     int table = find_table_index(state, table_ln);
@@ -760,11 +759,11 @@ int nd_idis_script_execute(const nd_script_state_t *state,
             nd_axdr_writer_t out;
             nd_axdr_writer_init(&out, scratch, sizeof(scratch));
             int result;
-            if (item->service_id == 1 && port->set != NULL) {
-                result = port->set(port->ctx, client_sap, item->class_id,
+            if (item->service_id == 1 && port != NULL) {
+                result = nd_cosem_port_set(port, client_sap, item->class_id,
                                    &item->ln, item->member, &reader);
-            } else if (item->service_id == 2 && port->action != NULL) {
-                result = port->action(port->ctx, client_sap, item->class_id,
+            } else if (item->service_id == 2 && port != NULL) {
+                result = nd_cosem_port_action(port, client_sap, item->class_id,
                                       &item->ln, item->member, &reader, &out);
             } else {
                 result = ND_ERR_OPERATION_NOT_POSSIBLE;

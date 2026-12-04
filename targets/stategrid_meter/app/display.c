@@ -724,7 +724,7 @@ void AllDisplayLCD(void *instance, void *pipeline)
 /***********************************************************************/
 void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint16_t pageid=0;
     uint32_t    s_index = 0;
@@ -810,7 +810,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 /***********************************************************************/
 void Get_DisplayPage(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint16_t pageid;
     uint32_t s_index = 0;

@@ -24,6 +24,9 @@ typedef enum {
     ND_MEASURE_POWER_FACTOR_AVG
 } nd_measure_quantity_t;
 
+/* IDIS measurement view. Possible implementations:
+ * targets/idis_ip_meter/app/main.c and the host fixture in
+ * targets/host/idis_host_main.c. -fstack-usage: callees are those two. */
 typedef struct {
     void *ctx;
     int (*read)(void *ctx, nd_measure_quantity_t quantity, uint8_t phase,

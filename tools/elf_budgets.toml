@@ -14,11 +14,11 @@ elf = "idis-poll/idis.elf"
 bin = "idis-poll/idis.bin"
 map = "idis-poll/idis.map"
 analysis = ["idis-poll"]
-rom_limit = 86724
+rom_limit = 85104
 ram_bytes = 65536
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
-# TODO(W1-02): fold it into the target's dispatch aggregate and drop this.
+# TODO(W2-03): fold it into the target's dispatch aggregate and drop this.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
 [[target]]
@@ -27,7 +27,7 @@ elf = "idis-irq/idis.elf"
 bin = "idis-irq/idis.bin"
 map = "idis-irq/idis.map"
 analysis = ["idis-irq"]
-rom_limit = 87072
+rom_limit = 85452
 ram_bytes = 65536
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -38,9 +38,9 @@ elf = "idis-freertos-poll/idis_freertos.elf"
 bin = "idis-freertos-poll/idis_freertos.bin"
 map = "idis-freertos-poll/idis_freertos.map"
 analysis = ["idis-freertos-poll"]
-rom_limit = 90984
+rom_limit = 89360
 ram_bytes = 65536
-ram_limit = 51268
+ram_limit = 51252
 ram_target_deferred = "W2-01a"
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -51,9 +51,9 @@ elf = "idis-freertos-irq/idis_freertos.elf"
 bin = "idis-freertos-irq/idis_freertos.bin"
 map = "idis-freertos-irq/idis_freertos.map"
 analysis = ["idis-freertos-irq"]
-rom_limit = 91492
+rom_limit = 89900
 ram_bytes = 65536
-ram_limit = 52812
+ram_limit = 52796
 ram_target_deferred = "W2-01a"
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -66,10 +66,10 @@ map = "stategrid/stategrid.map"
 analysis = ["stategrid/analysis"]
 symbols = "stategrid/stategrid-objects.tsv"
 # LTO partition hashing measures the same sources +/-~52 B when the checkout
-# path changes; the tolerance covers that, while the W0-02 ceiling is 16,780 B
-# higher, so a real regression still fails.
-rom_limit = 195720
+# path changes; the tolerance covers that. W1-02 lowered the ceiling by 1,300 B
+# against W1-01, so a real regression still fails.
+rom_limit = 193880
 rom_tolerance = 64
 ram_bytes = 32768
-ram_limit = 34536
+ram_limit = 33670
 ram_target_deferred = "W1-04/W2-02"

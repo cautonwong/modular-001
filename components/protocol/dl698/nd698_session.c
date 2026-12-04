@@ -166,8 +166,8 @@ static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
 static uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
                                       uint8_t client)
 {
-    if ((bind->meter != NULL) && (bind->meter->connect_timeout != NULL)) {
-        return (*bind->meter->connect_timeout(bind->meter->ctx))[client];
+    if (bind->meter != NULL) {
+        return (*nd_mb_connect_timeout_ptr(bind->meter))[client];
     }
     return 0;
 }
@@ -408,9 +408,9 @@ int nd698_session_release(nd698_session_t *session,
     out.ptr[0] = 0;
     *out_len = 1;
 
-    if ((bind->meter != NULL) && (bind->meter->connect_status != NULL)) {
+    if (bind->meter != NULL) {
         other_connected =
-            (*bind->meter->connect_status(bind->meter->ctx))[client_index ^ 1u];
+            (*nd_mb_connect_status_ptr(bind->meter))[client_index ^ 1u];
     }
     push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,
                 client_index, channel, 0);
@@ -456,9 +456,9 @@ int nd698_session_disconnect(nd698_session_t *session,
     if ((client_index > 1u) || (channel >= ND698_CHL_NUM)) {
         return -1;
     }
-    if ((bind->meter != NULL) && (bind->meter->connect_status != NULL)) {
+    if (bind->meter != NULL) {
         other_connected =
-            (*bind->meter->connect_status(bind->meter->ctx))[client_index ^ 1u];
+            (*nd_mb_connect_status_ptr(bind->meter))[client_index ^ 1u];
     }
     push_effect(effects, ND698_EFFECT_CONNECT_CLEAR, client_index, channel, 0);
     if (!other_connected) {

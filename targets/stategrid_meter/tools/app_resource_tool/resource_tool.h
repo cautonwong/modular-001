@@ -94,6 +94,5 @@ int16_t nd_set(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
 int16_t nd_action(void *instance, uint32_t id, uint8_t *buf,
                   uint16_t buf_size, void *ctx);
 
-void resource_tool_attach(stategrid_context_t *ctx);
 
 #endif

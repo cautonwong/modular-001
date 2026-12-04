@@ -1290,7 +1290,7 @@ int16_t __nd_get_index(stategrid_context_t *instance, uint32_t index, uint8_t* b
 
 
 
-static int16_t resource_get_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
+int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
     stategrid_context_t *instance = (stategrid_context_t *)ctx;
     int ret = 0;
@@ -1329,7 +1329,7 @@ int16_t __nd_set_index(stategrid_context_t *instance, uint32_t index, uint8_t* b
 }
 
 
-static int16_t resource_set_index(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
+int16_t nd_set_index_port(void *ctx, uint32_t index, uint8_t* buf, uint16_t size)
 {
     stategrid_context_t *instance = (stategrid_context_t *)ctx;
     int ret = 0;
@@ -1346,7 +1346,7 @@ static int16_t resource_set_index(void *ctx, uint32_t index, uint8_t* buf, uint1
     return ret;
 }
 
-static int16_t resource_get_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
+int16_t nd_get_offset_port(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
     stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct block_device_t* device = NULL;
@@ -1387,7 +1387,7 @@ int16_t __nd_set_offset(stategrid_context_t *instance, uint32_t offset, uint8_t*
 
 
 
-static int16_t resource_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
+int16_t nd_set_offset_port(void *ctx, uint32_t offset, uint8_t* buf, uint16_t len)
 {
     stategrid_context_t *context = ctx;
     stategrid_context_t *instance = (stategrid_context_t *)ctx;
@@ -1436,27 +1436,27 @@ static int16_t resource_set_offset(void *ctx, uint32_t offset, uint8_t* buf, uin
 
 
 
-static int16_t resource_get_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
+int16_t nd_get_index_e2p_port(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
 {
     uint32_t s_index = 0;
 
     s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
-    return resource_get_index(ctx, s_index, buf, len);
+    return nd_get_index_port(ctx, s_index, buf, len);
 }
 
-static int16_t resource_set_index_e2p(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
+int16_t nd_set_index_e2p_port(void *ctx, uint8_t* buf, uint8_t block_name,  uint16_t id, uint16_t len)
 {
     uint32_t s_index = 0;
 
     s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
-    return resource_set_index(ctx, s_index, buf, len);
+    return nd_set_index_port(ctx, s_index, buf, len);
 }
 
 
 
 //addr_offset为偏移地址
 //check_erase  0,跨页不擦除，其他     跨页擦除 
-static int16_t resource_set_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
+int16_t nd_set_offset_flash_port(void *ctx, uint8_t blockname, uint32_t addr_offset, uint8_t* buf, uint16_t len, uint8_t check_erase)
 {
     stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct block_device_t* device = NULL;
@@ -1482,7 +1482,7 @@ static int16_t resource_set_offset_flash(void *ctx, uint8_t blockname, uint32_t 
     return len;
 }
 
-static int16_t resource_get_offset_flash(void *ctx, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
+int16_t nd_get_offset_flash_port(void *ctx, uint8_t blockname, uint32_t addr_offset,  uint8_t* buf, uint16_t len)
 {
     stategrid_context_t *instance = (stategrid_context_t *)ctx;
     struct block_device_t* device = NULL;
@@ -1510,7 +1510,7 @@ static int16_t resource_get_offset_flash(void *ctx, uint8_t blockname, uint32_t 
 // 情况1：当前块的分布是通过结构体来分配的，通过块的首地址和偏移来访问；这种情况需要通过结构体变量名来获取偏移值
 // 情况2：当前块的分布是通过表格来分配的，通过块的收地址和偏移来访问；这种情况需要初始化的时候把数据表格注册到reource；
 
-static int16_t resource_log_output(void *ctx, uint32_t index, uint8_t *buf,
+int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
                                    uint16_t buf_size,
                                    struct circular_info_t *info)
 {
@@ -1518,44 +1518,21 @@ static int16_t resource_log_output(void *ctx, uint32_t index, uint8_t *buf,
                              info);
 }
 
-static int resource_log_clean(void *ctx, uint32_t index)
+int nd_log_clean_port(void *ctx, uint32_t index)
 {
     return log_clean_engine((stategrid_context_t *)ctx, index);
 }
 
-static int16_t resource_log_append(void *ctx, uint32_t index, uint8_t *buf,
+int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf,
                                    uint16_t unit_size)
 {
     return log_append_engine((stategrid_context_t *)ctx, index, buf, unit_size);
 }
 
-static int16_t resource_log_append_revise(void *ctx, uint32_t index,
+int16_t nd_log_append_revise_port(void *ctx, uint32_t index,
                                           uint8_t *buf, uint16_t offset,
                                           uint16_t unit_size)
 {
     return log_append_revise_engine((stategrid_context_t *)ctx, index, buf,
                                     offset, unit_size);
 }
-
-void resource_tool_attach(stategrid_context_t *ctx)
-{
-    ctx->resource.ctx = ctx;
-    ctx->resource.get_index = resource_get_index;
-    ctx->resource.set_index = resource_set_index;
-    ctx->resource.get_offset = resource_get_offset;
-    ctx->resource.set_offset = resource_set_offset;
-    ctx->resource.get_index_e2p = resource_get_index_e2p;
-    ctx->resource.set_index_e2p = resource_set_index_e2p;
-    ctx->resource.get_offset_flash = resource_get_offset_flash;
-    ctx->resource.set_offset_flash = resource_set_offset_flash;
-    ctx->resource.log_output = resource_log_output;
-    ctx->resource.log_clean = resource_log_clean;
-    ctx->resource.log_append = resource_log_append;
-    ctx->resource.log_append_revise = resource_log_append_revise;
-}
-
-
-
-
-
-

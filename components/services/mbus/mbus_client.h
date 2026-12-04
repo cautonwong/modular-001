@@ -47,6 +47,8 @@ typedef enum {
  * Link port. The target binds this to a wired or wireless M-Bus driver; the
  * domain only sees readouts and commands, never EN 13757 frames.
  */
+/* Cardinality >= 2 bus seam: the IDIS mbus product implementation and host
+ * fixtures. -fstack-usage: callees are those implementations only. */
 typedef struct {
     void *ctx;
     int (*read)(void *ctx, uint8_t channel, nd_mbus_readout_t *out);

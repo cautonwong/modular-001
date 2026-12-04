@@ -53,7 +53,7 @@ int nd_ic_single_action_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 
 /* Runs scripts whose execution time matches the current second, once. */
 int nd_idis_single_action_on_second(nd_single_action_t *state,
-                                    const nd_cosem_port_t *port,
+                                    void *port,
                                     const nd_script_state_t *scripts,
                                     uint8_t client_sap,
                                     const nd_datetime_t *now);

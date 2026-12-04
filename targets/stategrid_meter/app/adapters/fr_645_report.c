@@ -31,7 +31,7 @@ struct double_protocol_report_map_t
 
 int report_645stat_save(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     int ret = 0;
     
@@ -42,7 +42,7 @@ int report_645stat_save(void *instance)
 
 int report_645stat_recover(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     int ret = 0;
 
@@ -133,7 +133,7 @@ static const uint8_t  double_protocol_report_map_num =sizeof(double_protocol_rep
 // 入参:mode 645上报模式字数据，  数据长度8byte
 void report_mode_set_from_645(void *instance, uint8_t* report_mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 
     uint8_t cnt, mod_cnt645 = 0,  value = 0;
@@ -207,7 +207,7 @@ void report_mode_set_from_645(void *instance, uint8_t* report_mode)
 //698设置跟随上报模式字,更新645的上报模式字
 void report_2015mode_set_from_698(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t cnt, mod_cnt645 = 0, value = 0;
 
@@ -271,7 +271,7 @@ void report_2015mode_set_from_698(void *instance)
 // 入参:mode 698设置事件oad和上报标识，
 void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t cnt, mod_cnt645 = 0, rptmode = 0;
     uint32_t s_index;
@@ -344,7 +344,7 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
 // 入参:mode 698设置事件oad和上报标识，
 void report_3320mode_set_from_698(void *instance, uint32_t oad, uint8_t value)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t cnt, mod_cnt645 = 0, rptmode = 0;
     uint32_t s_index;
@@ -715,7 +715,7 @@ void report_645state_reset_sec_judge(void *instance)
 
 void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t delay = 1;
     uint8_t cnt, index, num = 0;
@@ -758,7 +758,7 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
 
 int report_push_data_judge(void *instance, uint8_t *databuf)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t charact = 0, length = 0;
     uint8_t tmp[12] = {0};

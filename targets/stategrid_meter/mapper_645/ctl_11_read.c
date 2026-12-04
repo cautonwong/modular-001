@@ -44,7 +44,7 @@ unsigned long SoftwareCHK(void)
 /***********************************************************************/
 int Direct_Read( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     unsigned char len;
     uint8_t tmpbuf[10] = {0};
     uint32_t s_index,temp=0;

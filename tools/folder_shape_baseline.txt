@@ -1,16 +1,11 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: W0-03 added the ota_verify and secure_wipe prefix families
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
-components/core/ports/meter_* 2
-components/core/ports/record_* 2
-components/core/ports/resource_* 2
 components/protocol/dl645/nd645_* 11
 components/protocol/dl698/nd698_* 27
 components/protocol/dl698/nd_* 6
-components/protocol/dl698/parameter_* 2
 components/protocol/dlms/include/nd_* 6
 components/protocol/dlms/src/nd_* 5
 components/services/maintenance/nd_* 2
@@ -30,11 +25,11 @@ domain/events/program_* 2
 domain/events/record_* 2
 domain/events/switch_* 2
 domain/load_control/load_* 2
-domain/load_control/relay_* 3
+domain/load_control/relay_* 2
 domain/metering/demand_* 2
 domain/metering/energy_* 2
 domain/metering/measurement_* 2
-domain/metering/metering_* 3
+domain/metering/metering_* 2
 domain/metering/pulse_* 2
 domain/metering/run_* 2
 domain/security/esam_* 2
@@ -59,22 +54,19 @@ targets/idis_ip_meter/app/board_* 2
 targets/idis_ip_meter_freertos/app/board_* 2
 targets/stategrid_meter/app/adapters/fr_* 2
 targets/stategrid_meter/app/app_* 2
-targets/stategrid_meter/app/backlight_* 2
 targets/stategrid_meter/app/display/backlight_* 2
 targets/stategrid_meter/app/dl645_* 2
-targets/stategrid_meter/app/dl698_* 22
+targets/stategrid_meter/app/dl698_* 21
 targets/stategrid_meter/app/driver_* 2
 targets/stategrid_meter/app/events/gs_* 2
 targets/stategrid_meter/app/events/legacy/gs_* 11
 targets/stategrid_meter/app/freeze/freeze_* 2
-targets/stategrid_meter/app/meter_* 6
+targets/stategrid_meter/app/meter_* 4
 targets/stategrid_meter/app/metering/demand_* 2
-targets/stategrid_meter/app/platform_* 2
-targets/stategrid_meter/app/record_* 3
-targets/stategrid_meter/app/relay_* 6
+targets/stategrid_meter/app/record_* 2
+targets/stategrid_meter/app/relay_* 5
 targets/stategrid_meter/app/resource_* 2
 targets/stategrid_meter/app/security_* 2
 targets/stategrid_meter/app/stategrid_* 3
 targets/stategrid_meter/app/storage_* 2
-targets/stategrid_meter/app/timer_* 2
 targets/stategrid_meter/app/uart_* 2

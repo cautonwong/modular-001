@@ -13,7 +13,7 @@
 
 int freeze_add_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
 //    uint8_t* tmp0, * tmp1;
@@ -180,7 +180,7 @@ int freeze_add_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* 
 
 int freeze_delete_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i, num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8],depth_buf[1 + 2 * 15];
 //    uint8_t* tmp0, * tmp1;
@@ -292,7 +292,7 @@ int freeze_delete_one_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_
 
 int freeze_add_multi_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t add_num, num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
 //    uint8_t* tmp0, * tmp1;
@@ -457,7 +457,7 @@ int freeze_add_multi_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t
 
 int freeze_delete_all_capture(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t maxnum;//, scheme;//, offset;num, 
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
     uint8_t* p = buf;

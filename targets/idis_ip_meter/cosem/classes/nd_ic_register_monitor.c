@@ -230,7 +230,7 @@ int nd_ic_register_monitor_set(void *ctx, uint8_t client_sap,
     return result == 0 ? ND_OK : ND_ERR_TYPE_MISMATCH;
 }
 
-static int read_monitored(const nd_cosem_port_t *port, uint8_t client_sap,
+static int read_monitored(void *port, uint8_t client_sap,
                           const nd_monitor_state_t *state, uint32_t *value)
 {
     uint8_t buffer[16];
@@ -238,8 +238,8 @@ static int read_monitored(const nd_cosem_port_t *port, uint8_t client_sap,
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     nd_obis_t target;
     memcpy(&target, state->target_ln, sizeof(target));
-    if (port->get == NULL
-        || port->get(port->ctx, client_sap, state->target_class, &target,
+    if (port == NULL
+        || nd_cosem_port_get(port, client_sap, state->target_class, &target,
                      state->target_attr, NULL, &out) != ND_OK) {
         return -1;
     }
@@ -249,7 +249,7 @@ static int read_monitored(const nd_cosem_port_t *port, uint8_t client_sap,
 }
 
 static int run_action(const nd_script_state_t *scripts,
-                      const nd_cosem_port_t *port, uint8_t client_sap,
+                      void *port, uint8_t client_sap,
                       const nd_monitor_action_t *action)
 {
     int configured = 0;
@@ -268,7 +268,7 @@ static int run_action(const nd_script_state_t *scripts,
 }
 
 int nd_idis_monitor_on_second(nd_idis_monitors_t *state,
-                              const nd_cosem_port_t *port,
+                              void *port,
                               const nd_script_state_t *scripts,
                               uint8_t client_sap)
 {

@@ -14,7 +14,7 @@
 #include "components/protocol/dl698/nd698_esam.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_esam_port.h"
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "domain/security/security_mode.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
@@ -152,13 +152,6 @@ void nd_meter_status_esam_close_delay_set(void *ctx, uint16_t close_delay)
 {
     (void)ctx;
     (void)close_delay;
-}
-
-static const nd_meter_base_port_t empty_meter_base;
-const nd_meter_base_port_t *nd_meter_base_get(void *instance)
-{
-    (void)instance;
-    return &empty_meter_base;
 }
 
 void setUp(void)

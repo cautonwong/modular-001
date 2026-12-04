@@ -11,8 +11,8 @@
  * link context. */
 typedef struct nd_dl698_report_ctx {
     void *instance;
-    const nd_platform_port_t *platform;
-    const nd_resource_port_t *resource;
+    void *platform;
+    void *resource;
     uint8_t *rtc_cnt;
     uint32_t *ac_power_off_sec_cnt;
     uint8_t *reset_flag;

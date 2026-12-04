@@ -1,8 +1,7 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: W0-03: ESAM fail-closed zeroization adds secure-wipe calls on rejection, timeout and session teardown; no protocol behavior added
 components/protocol/dl645/nd645_command.c 131
-components/protocol/dl645/nd645_engine.c 293
+components/protocol/dl645/nd645_engine.c 291
 components/protocol/dl645/nd645_frame.c 121
 components/protocol/dl645/nd645_report.c 89
 components/protocol/dl645/nd645_request.c 199
@@ -13,11 +12,10 @@ components/protocol/dl698/nd698_esam.c 246
 components/protocol/dl698/nd698_frame.c 283
 components/protocol/dl698/nd698_object.c 641
 components/protocol/dl698/nd698_record.c 381
-components/protocol/dl698/nd698_report.c 679
+components/protocol/dl698/nd698_report.c 668
 components/protocol/dl698/nd698_request.c 238
 components/protocol/dl698/nd698_security.c 182
 components/protocol/dl698/nd698_segment.c 172
 components/protocol/dl698/nd698_session.c 477
 components/protocol/dl698/nd698_time.c 89
-components/protocol/dl698/parameter_port.c 21
-total 6010
+total 5976

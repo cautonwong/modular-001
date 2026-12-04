@@ -30,7 +30,7 @@ void nd_idis_scheduler_init(nd_idis_scheduler_state_t *state);
 int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
                                 const nd_idis_calendar_state_t *calendar,
                                 const nd_script_state_t *scripts,
-                                const nd_cosem_port_t *port,
+                                void *port,
                                 uint8_t client_sap,
                                 const nd_datetime_t *now);
 
@@ -38,7 +38,7 @@ int nd_idis_scheduler_on_second(nd_idis_scheduler_state_t *state,
 int nd_idis_scheduler_on_second_multi(
     nd_idis_scheduler_state_t *state,
     const nd_idis_calendar_state_t *const *calendars, uint8_t count,
-    const nd_script_state_t *scripts, const nd_cosem_port_t *port,
+    const nd_script_state_t *scripts, void *port,
     uint8_t client_sap, const nd_datetime_t *now);
 
 #endif

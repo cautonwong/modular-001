@@ -4,7 +4,7 @@
  *
  * The production search is `search_mid_way` and the record read is
  * `log_output_engine` in tools/app_resource_tool/resource_tool.c. The test
- * fills the instance port with `resource_tool_attach` and drives the same
+ * drives the same
  * `nd_log_output_port` entry the 698 record GETs call, counting
  * `nd_storage_read` calls at the device boundary. A count query
  * (`valid_num == 0`, one-byte buffer) pays only the mark search; each record
@@ -210,7 +210,6 @@ static void build_ring(void)
     init_list_head(&manager_block.sibling);
     list_add_tail(&manager_block.sibling, &manager_device.children);
 
-    resource_tool_attach(&instance);
 }
 
 void setUp(void)
@@ -238,7 +237,7 @@ static void run_selection(uint8_t mode, uint32_t start_mark,
     info.end_mark = end_mark;
 
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_log_output_port(&instance.resource, log_index,
+                          nd_log_output_port(&instance, log_index,
                                              record, 1, &info));
     TEST_ASSERT_EQUAL_UINT16(first_slot, info.read_ptr);
     TEST_ASSERT_EQUAL_UINT16(rows, info.valid_num);
@@ -253,7 +252,7 @@ static void run_selection(uint8_t mode, uint32_t start_mark,
     unsigned int probes = mark_reads;
     for (uint32_t row = 0; row < rows; row++) {
         TEST_ASSERT_EQUAL_INT(SLOT_BYTES,
-                              nd_log_output_port(&instance.resource, log_index,
+                              nd_log_output_port(&instance, log_index,
                                                  record, sizeof(record),
                                                  &info));
         TEST_ASSERT_EQUAL_UINT8(first_slot + row, record[0]);

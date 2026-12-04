@@ -88,6 +88,10 @@ typedef struct nd_dl698_esam_sign_rsp {
     uint16_t mac_len;            /* 4 on success */
 } nd_dl698_esam_sign_rsp_t;
 
+/* Cardinality >= 2 protocol seam: targets/stategrid_meter/security/dl698_esam_port.c
+ * and the host fakes in tests/unit/test_nd698_esam.c, test_nd698_report.c,
+ * test_nd698_security_wrap.c and test_esam_port_bounds.c. -fstack-usage: callees
+ * are those implementations only. */
 typedef struct nd_dl698_esam_port {
     int (*verify)(void *ctx, const nd_dl698_esam_verify_req_t *req,
                   nd_dl698_esam_verify_rsp_t *rsp);

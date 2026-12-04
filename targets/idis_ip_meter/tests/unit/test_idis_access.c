@@ -105,14 +105,9 @@ static void test_internal_script_execution_uses_management_sap(void)
 {
     nd_idis_script_init(&objects.scripts);
     nd_ic_register_activation_init(&objects.activation);
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_script_bind_port(&objects.scripts, &port);
-    int result = nd_idis_script_execute(&objects.scripts, &port, 1,
+    void *port = &objects;
+    nd_idis_script_bind_port(&objects.scripts, port);
+    int result = nd_idis_script_execute(&objects.scripts, port, 1,
                                         &ND_OBIS_SCRIPT_TARIFF, 1);
     TEST_ASSERT_EQUAL_INT(0, result);
 }

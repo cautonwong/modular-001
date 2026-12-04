@@ -12,7 +12,7 @@
 
 int SET_F10103XX(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t count,maxnum = 0, offset = 0, index=0,i, tempbuf[SecurityMode_EXData_LEN+1] = {0};
     uint8_t *p = buf, *Ptmp = tempbuf;
     uint32_t s_index=0;
@@ -91,7 +91,7 @@ int SET_F10103XX(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 
 int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 {    
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t oad,displayid;
     uint8_t index=0,attribute,i,num=0, tempbuf[10] = {0};
     uint8_t* p = buf,Sequ=0;

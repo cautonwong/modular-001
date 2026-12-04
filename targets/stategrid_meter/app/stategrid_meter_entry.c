@@ -17,7 +17,6 @@
 #include "targets/stategrid_meter/board/meter_config.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "targets/stategrid_meter/mapper_698/factory_cfg.h"
-#include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
@@ -26,13 +25,6 @@
 #include "targets/stategrid_meter/app/dl698_report_port.h"
 #include "targets/stategrid_meter/app/dl698_security_port.h"
 #include "targets/stategrid_meter/app/dl645_object_port.h"
-#include "targets/stategrid_meter/app/platform_adapter.h"
-#include "targets/stategrid_meter/app/meter_base_port.h"
-#include "targets/stategrid_meter/app/backlight_adapter.h"
-#include "targets/stategrid_meter/app/record_storage_adapter.h"
-#include "targets/stategrid_meter/app/relay_status_adapter.h"
-#include "targets/stategrid_meter/app/metering_input_adapter.h"
-#include "targets/stategrid_meter/app/timer_adapter.h"
 #include "resource_tool.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/app_entry.h"
@@ -88,7 +80,7 @@ typedef struct
     uint8_t id;
     uint8_t channel;
     void *engine;
-    nd_meter_base_port_t meter;
+    void *meter;
     struct fifo_t *in;
     struct fifo_t *out;
     nd_dl698_record_ctx_t record_ctx;
@@ -128,7 +120,7 @@ _Static_assert(STG_698_LINK_COUNT
 typedef struct
 {
     void *engine;
-    nd_meter_base_port_t meter;
+    void *meter;
     nd645_effect_t effects[4];
 } stategrid_645_link_t;
 
@@ -259,7 +251,7 @@ static void stategrid_698_apply_effect(stategrid_context_t *instance,
         break;
     case ND698_EFFECT_PROGRAM_LIST_CLEAR:
         ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(
-            &instance->record_storage, NULL, NULL));
+            instance, NULL, NULL));
         break;
     case ND698_EFFECT_TERM_AUTH_CLEAR:
         nd_mb_set_term_auth_timeout(instance, 0);
@@ -412,27 +404,27 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     }
 
     link->record_ctx.instance = ctx;
-    link->record_ctx.record_storage = &ctx->record_storage;
-    link->record_ctx.resource = &ctx->resource;
-    link->record_ctx.platform = &ctx->platform;
+    link->record_ctx.record_storage = ctx;
+    link->record_ctx.resource = ctx;
+    link->record_ctx.platform = ctx;
     link->record_ctx.apdu_cache = ctx->apdu_cache;
     link->record_ctx.channel = channel;
     link->record_ctx.object_size = nd_size;
 
     link->report_ctx.instance = ctx;
-    link->report_ctx.platform = &ctx->platform;
-    link->report_ctx.resource = &ctx->resource;
+    link->report_ctx.platform = ctx;
+    link->report_ctx.resource = ctx;
     link->report_ctx.rtc_cnt = &ctx->fr698_report.rtc_cnt;
     link->report_ctx.ac_power_off_sec_cnt = &ctx->ac_power_off_sec_cnt;
     link->report_ctx.reset_flag = &ctx->reset_flag;
     link->report_ctx.report_flag = &ctx->fr698_report.report_flag;
 
     link->security_ctx.instance = ctx;
-    link->security_ctx.parameter = &ctx->parameter;
+    link->security_ctx.parameter = ctx;
 
     link->esam_ctx.instance = ctx;
     link->connect_ctx.instance = ctx;
-    link->connect_ctx.parameter = &ctx->parameter;
+    link->connect_ctx.parameter = ctx;
     link->channel = channel;
 
     link->in = nd_malloc(p_instance, control_block_698_name, sizeof(struct fifo_t));
@@ -456,8 +448,7 @@ static int communication_channel_init(stategrid_context_t * p_instance,
         fifoBuf_init(&ctx->pipe_uart[uart_chl], buf, 8);
     }
 
-    link->meter = *nd_meter_base_get(ctx);
-    link->meter.ctx = ctx;
+    link->meter = ctx;
     bind.scratch = (nd_mut_span_t){ ctx->dl698_scratch, STG_698_SCRATCH_SIZE, 0 };
     bind.object_port = dl698_object_port();
     bind.object_ctx = ctx;
@@ -471,7 +462,7 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     bind.esam_ctx = &link->esam_ctx;
     bind.connect_port = dl698_connect_security_port();
     bind.connect_ctx = &link->connect_ctx;
-    bind.meter = &link->meter;
+    bind.meter = link->meter;
     bind.tsa = nd_mb_tsa(ctx);
     bind.channel = channel;
     nd698_engine_init(link->engine, nd698_engine_size(), &bind);
@@ -648,7 +639,7 @@ static void publish_power_event(stategrid_context_t *instance, uint8_t on)
 
 static void power_tick(stategrid_context_t *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 #ifndef WIN32
     uint32_t addr = 0;
@@ -873,16 +864,14 @@ static int energy_region_free(stategrid_context_t *instance, uint32_t *out_used)
 
 int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     stategrid_context_t *ctx = instance;
 
     stategrid_context_init(ctx);
     ctx->display_data = nd_display_data_port();
     ctx->freeze_data = nd_freeze_data_port();
-    ctx->event_data = nd_event_data_port();
 
-    resource_tool_attach(ctx);
 
 
     csstack_base_init();
@@ -988,13 +977,12 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         {
             return -1;
         }
-        ctx_645_server.meter = *nd_meter_base_get(instance);
-        ctx_645_server.meter.ctx = instance;
+        ctx_645_server.meter = instance;
         bind.scratch = (nd_mut_span_t){ product->dl698_scratch,
                                         STG_698_SCRATCH_SIZE, 0 };
         bind.object_port = dl645_object_port();
         bind.object_ctx = product;
-        bind.meter = &ctx_645_server.meter;
+        bind.meter = ctx_645_server.meter;
         bind.tsa = nd_mb_tsa(product);
         bind.channel = ND645_CHL_RS485_1;
         bind.follow_report = stategrid_645_follow_report;
@@ -1232,14 +1220,6 @@ int main(int argc, char** argv)
     {
         return -1;
     }
-    dl698_parameter_attach(instance);
-    stategrid_platform_attach(instance);
-    stategrid_record_storage_attach(instance);
-    stategrid_meter_base_attach(instance);
-    stategrid_backlight_attach(instance);
-    stategrid_relay_status_attach(instance);
-    stategrid_metering_input_attach(instance);
-    stategrid_timer_attach(instance);
 
     //初始化硬件
     dev_init(instance, AC_POWER_OFF);

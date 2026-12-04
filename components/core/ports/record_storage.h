@@ -23,24 +23,17 @@ enum nd_record_format_mode {
     ND_RECORD_GET_STORE_LEN,
 };
 
-typedef struct nd_record_storage_port {
-    void *ctx;
-    int (*save_index)(void *ctx, uint32_t oad, uint32_t *index);
-    int (*change_format)(void *ctx, uint8_t *des, const uint8_t *src,
-                         uint32_t oad_req, uint32_t oad_src, int mode);
-    int (*clear_program_list)(void *ctx, void *pipeline, void *mesg);
-    int (*trigger_645_record)(void *ctx, uint32_t di, uint8_t tag);
-} nd_record_storage_port_t;
-
-ND_MUST_USE int nd_record_storage_save_index(const nd_record_storage_port_t *port,
-                                 uint32_t oad, uint32_t *index);
-ND_MUST_USE int nd_record_storage_change_format(const nd_record_storage_port_t *port,
-                                    uint8_t *des, const uint8_t *src,
-                                    uint32_t oad_req, uint32_t oad_src,
-                                    int mode);
-ND_MUST_USE int nd_record_storage_clear_program_list(const nd_record_storage_port_t *port,
-                                         void *pipeline, void *mesg);
-ND_MUST_USE int nd_record_storage_trigger_645_record(
-    const nd_record_storage_port_t *port, uint32_t di, uint8_t tag);
+/* Consumer-owned record store. Cardinality 1: one record store per image,
+ * implemented directly by the firmware target; host tests link fakes. */
+ND_MUST_USE int nd_record_storage_save_index(void *ctx, uint32_t oad,
+                                             uint32_t *index);
+ND_MUST_USE int nd_record_storage_change_format(void *ctx, uint8_t *des,
+                                                const uint8_t *src,
+                                                uint32_t oad_req,
+                                                uint32_t oad_src, int mode);
+ND_MUST_USE int nd_record_storage_clear_program_list(void *ctx, void *pipeline,
+                                                     void *mesg);
+ND_MUST_USE int nd_record_storage_trigger_645_record(void *ctx, uint32_t di,
+                                                     uint8_t tag);
 
 #endif

@@ -207,7 +207,7 @@ int nd_idis_profiles_init(nd_idis_profiles_t *profiles,
 }
 
 void nd_idis_profiles_bind_port(nd_idis_profiles_t *profiles,
-                                const nd_cosem_port_t *port)
+                                void *port)
 {
     if (profiles == NULL) {
         return;
@@ -283,7 +283,7 @@ int nd_idis_profiles_reset(nd_idis_profiles_t *profiles,
 }
 
 int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,
-                               const nd_cosem_port_t *port, uint8_t client_sap,
+                               void *port, uint8_t client_sap,
                                const nd_clock_value_t *now)
 {
     if (profiles == NULL || port == NULL || now == NULL) {

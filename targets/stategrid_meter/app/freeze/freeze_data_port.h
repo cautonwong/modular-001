@@ -32,6 +32,9 @@ typedef struct nd_freeze_record_info {
     uint8_t on_flash;
 } nd_freeze_record_info_t;
 
+/* Target-local data-view port. Possible implementations:
+ * targets/stategrid_meter/app/freeze_data_adapter.c and the host fake in
+ * tests/unit/test_freeze_data_port.c. -fstack-usage: callees are those two. */
 typedef struct nd_freeze_data_port {
     /* Storage slots and area capacity for one freeze kind. */
     int (*record_info)(void *ctx, nd_freeze_key_t key,

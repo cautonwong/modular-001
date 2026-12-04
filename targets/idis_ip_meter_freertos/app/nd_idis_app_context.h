@@ -20,7 +20,7 @@
 #include "board_ports.h"
 
 typedef struct {
-    nd_cosem_port_t port;
+    void *port;
     nd_clock_port_t clock_port;
     nd_measurement_port_t measurement;
     board_measurement_calibration_t measurement_calibration;

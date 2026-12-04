@@ -9,7 +9,7 @@
 
 int GET_0_Energy(void *instance, uint32_t id, uint8_t* buf, uint8_t mode, void *ctx)
 {    
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i;
     uint16_t OI;
     uint8_t attr_index, attribute,Num;

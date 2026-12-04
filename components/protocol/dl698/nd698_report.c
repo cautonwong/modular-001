@@ -337,8 +337,7 @@ int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel,
         || (bind->report_port->follow == NULL) || (out.ptr == NULL)) {
         return 0;
     }
-    if ((bind->meter != NULL) && (bind->meter->valid != NULL)
-        && (bind->meter->valid(bind->meter->ctx) == 0)) {
+    if ((bind->meter != NULL) && (nd_mb_get_valid(bind->meter) == 0)) {
         return 0;
     }
     if ((bind->report_port->follow(bind->report_ctx,
@@ -403,7 +402,7 @@ int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel,
 static void meter_values(const nd698_engine_bind_t *bind, uint8_t *piid,
                          uint8_t *abnormal, uint8_t random[12])
 {
-    const nd_meter_base_port_t *meter = bind->meter;
+    void *meter = bind->meter;
 
     *piid = 0;
     *abnormal = 0;
@@ -411,27 +410,17 @@ static void meter_values(const nd698_engine_bind_t *bind, uint8_t *piid,
     if (meter == NULL) {
         return;
     }
-    if (meter->report_piid != NULL) {
-        *piid = *meter->report_piid(meter->ctx);
-    }
-    if ((meter->esam_chip_abnormal != NULL)
-        && (meter->esam_chip_abnormal(meter->ctx)
-            == ND698_REPORT_STATUS_SET)) {
+    *piid = (uint8_t)nd_mb_get_report_piid(meter);
+    if (nd_mb_get_esam_chip_abnormal(meter) == ND698_REPORT_STATUS_SET) {
         *abnormal = 1;
     }
-    if (meter->report_random_data != NULL) {
-        const uint8_t *data = meter->report_random_data(meter->ctx);
-
-        if (data != NULL) {
-            memcpy(random, data, 12);
-        }
-    }
+    nd_mb_get_report_random_data(meter, random, 12);
 }
 
 static int report_power_on(const nd698_engine_bind_t *bind)
 {
-    return (bind->meter != NULL) && (bind->meter->power_state != NULL)
-           && (bind->meter->power_state(bind->meter->ctx)
+    return (bind->meter != NULL)
+           && (nd_mb_get_power_state(bind->meter)
                == ND698_REPORT_POWER_ON);
 }
 

@@ -22,7 +22,7 @@ void nd_idis_event_init(nd_idis_event_state_t *state,
 
 void nd_idis_event_bind_log(nd_idis_event_state_t *state,
                             nd_idis_profile_state_t *log_profile,
-                            const nd_cosem_port_t *port,
+                            void *port,
                             const nd_clock_port_t *clock, uint8_t client_sap)
 {
     if (state == NULL) {

@@ -88,7 +88,7 @@ void rtc_format_change_from_tm_BCD(struct tm *time, uint8_t* p)
 
 void FeeTable_Change(void *instance, void *pipeline)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
 	unsigned char i,j;
 	unsigned long CurrentTime,ChangeTime,addr=0,s_index;

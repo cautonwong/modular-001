@@ -299,3 +299,18 @@ IDIS 的可变状态收在一个根 context `g_idis_app` 里
 翻译单元。两个 IDIS target 都已落地。
 `tools/mutable_globals_baseline.txt` 里每个 IDIS 的 main.c 路径应恰好只有
 一条 `g_idis_app`。该项没有 checker，由 verifier 验收时核对。
+
+## 9. 基数分流（W1-02 落地）
+
+W1-02 之后，消费者端口按基数选择形态，不再一律用运行时函数指针表。
+
+- 基数 = 1 的平台/系统能力改为链接期静态直接原型：平台（WDT、事件输出、设备故障）、
+  record storage、resource access、timer、backlight、relay status、metering input、
+  698 参数读写、IDIS COSEM、事件记录视图（`nd_event_*`），以及 `nd_mb_*` 计量基座语义查询。消费者头文件只声明
+  C11 原型（`void *ctx` 为不透明产品上下文），目标侧 `.c` 直接实现，Host 单测链接
+  `tests/support/fake_*.c`；没有 `*_bind`、没有计量基座门面 getter、没有运行时表。
+- 基数 >= 2 的异构接缝保留 `static const` Flash 表加 `void *ctx`：EEPROM/NOR 存储、
+  多链路传输、多总线、协议适配端口。每个保留表在定义处用注释写明基数、可能实现和
+  `-fstack-usage` 最坏栈的候选被调者。
+- `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 是这条规则的度量；
+  W1-02 后 State Grid 与四个 IDIS 镜像都必须继续下降。

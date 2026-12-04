@@ -55,7 +55,7 @@ unsigned long GetTotalSec( unsigned char* Addr )
 
 int ACTION_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     uint8_t  method,i, tmpbuf[20] = {0};
     uint16_t oad,temp=0;

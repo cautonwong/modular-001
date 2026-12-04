@@ -19,7 +19,7 @@
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 
-static int event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)
+int nd_event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)
 {
     nd_event_catalog_entry_t entry;
 
@@ -31,7 +31,7 @@ static int event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)
     return 0;
 }
 
-static int event_record_slot(void *ctx, uint16_t record_id,
+int nd_event_record_slot(void *ctx, uint16_t record_id,
                              uint32_t *save_index)
 {
     nd_event_catalog_entry_t entry;
@@ -47,7 +47,7 @@ static int event_record_slot(void *ctx, uint16_t record_id,
     return 0;
 }
 
-static int event_capture_list(void *ctx, uint16_t record_id, uint32_t *list,
+int nd_event_capture_list(void *ctx, uint16_t record_id, uint32_t *list,
                               uint8_t capacity)
 {
     nd_event_catalog_entry_t entry;
@@ -121,7 +121,7 @@ static uint8_t event_check_scheme(uint8_t mode, uint32_t obj,
     return nd_record_capture_visible(mode, obj, kind);
 }
 
-static int event_capture_value(void *ctx, uint16_t record_id,
+int nd_event_capture_value(void *ctx, uint16_t record_id,
                                uint32_t capture_key, uint8_t mode,
                                const uint8_t *payload, uint8_t *out,
                                uint16_t capacity)
@@ -185,9 +185,9 @@ static int event_capture_value(void *ctx, uint16_t record_id,
     return 1;
 }
 
-static int event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
+int nd_event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((const stategrid_context_t *)ctx);
     nd_event_catalog_entry_t entry;
     struct record_storage_id_info_t info;
@@ -218,9 +218,9 @@ static int event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
     return 0;
 }
 
-static int event_report_committed(void *ctx, uint16_t record_id)
+int nd_event_report_committed(void *ctx, uint16_t record_id)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((const stategrid_context_t *)ctx);
     nd_event_catalog_entry_t entry;
     uint8_t event_scheme;
@@ -279,7 +279,7 @@ static int event_report_committed(void *ctx, uint16_t record_id)
 }
 
 
-static int event_record_id_from_oad(void *ctx, uint32_t oad, uint16_t *record_id)
+int nd_event_record_id_from_oad(void *ctx, uint32_t oad, uint16_t *record_id)
 {
     uint16_t id;
     nd_event_catalog_entry_t entry;
@@ -304,7 +304,7 @@ static int event_record_id_from_oad(void *ctx, uint32_t oad, uint16_t *record_id
     return -1;
 }
 
-static int event_clear_info(void *ctx, uint16_t record_id,
+int nd_event_clear_info(void *ctx, uint16_t record_id,
                             nd_event_clear_info_t *out)
 {
     nd_event_catalog_entry_t entry;
@@ -323,7 +323,7 @@ static int event_clear_info(void *ctx, uint16_t record_id,
     return 0;
 }
 
-static int event_report_switch_cleared(void *ctx, uint16_t record_id)
+int nd_event_report_switch_cleared(void *ctx, uint16_t record_id)
 {
     uint32_t bit = (record_id == SwitchOffS) ? RPT_2015_SWITCH_OFF_SUCCEES
                                              : RPT_2015_SWITCH_ON_SUCCEES;
@@ -336,20 +336,20 @@ static int event_report_switch_cleared(void *ctx, uint16_t record_id)
     return 0;
 }
 
-static int event_report_poll(void *ctx)
+int nd_event_report_poll(void *ctx)
 {
     stategrid_report_2015_state_judge(ctx);
     return 0;
 }
 
-static int event_report_state_clear(void *ctx)
+int nd_event_report_state_clear(void *ctx)
 {
     report_645stat_clear(ctx);
     stategrid_report_2015_state_clear(ctx);
     return 0;
 }
 
-static int event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
+int nd_event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
                                uint16_t capacity)
 {
     uint8_t tmp[10] = {0};
@@ -366,30 +366,9 @@ static int event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
     return 13;
 }
 
-static int event_active_report_clear(void *ctx)
+int nd_event_active_report_clear(void *ctx)
 {
     nd_mb_active_report_cmdtype(ctx) &=
         ~(ACTIVE_REPORT_3011_END | ACTIVE_REPORT_3011_START);
     return 0;
-}
-
-static const nd_event_data_port_t event_data_table = {
-    .record_mode = event_record_mode,
-    .record_slot = event_record_slot,
-    .capture_list = event_capture_list,
-    .capture_value = event_capture_value,
-    .sequence_next = event_sequence_next,
-    .report_committed = event_report_committed,
-    .record_id_from_oad = event_record_id_from_oad,
-    .clear_info = event_clear_info,
-    .report_switch_cleared = event_report_switch_cleared,
-    .report_poll = event_report_poll,
-    .report_state_clear = event_report_state_clear,
-    .close_payload = event_close_payload,
-    .active_report_clear = event_active_report_clear,
-};
-
-const nd_event_data_port_t *nd_event_data_port(void)
-{
-    return &event_data_table;
 }

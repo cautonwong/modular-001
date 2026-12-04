@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Cardinality >= 2 protocol seam: the IDIS security implementation and the host
+ * fakes in the DLMS tests. -fstack-usage: callees are those implementations only. */
 typedef struct {
     void *ctx;
     int (*aes_gcm_encrypt)(void *ctx, const uint8_t key[16],

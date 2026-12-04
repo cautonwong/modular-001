@@ -72,7 +72,7 @@ const general_get4  general_get4_talble[] =
 
 int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t* p = buf;
     uint32_t addr = 0;
     uint8_t index = 0;
@@ -146,7 +146,7 @@ int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 
 int get4300_para(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t idl=0, tmpid1;
     uint8_t j, i, tmpbuf[13] = {0}, num, Tnum;
     uint8_t* p = buf;
@@ -247,7 +247,7 @@ int get4300_para(void *instance, uint32_t id, uint8_t* buf)
 
 int general_get_4_para(void *instance, uint32_t id, uint8_t* buf)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t oad,i;
     uint8_t attribute;
     uint8_t* p = buf;
@@ -354,7 +354,7 @@ int apply_context_element_get(void *instance, uint8_t index, uint8_t* buf, stg69
 
 int GET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     uint32_t addr = 0,s_index=0;
     uint16_t oad;

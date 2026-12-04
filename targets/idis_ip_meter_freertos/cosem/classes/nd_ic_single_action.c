@@ -286,7 +286,7 @@ static int script_configured(const uint8_t script_ln[6])
 }
 
 int nd_idis_single_action_on_second(nd_single_action_t *state,
-                                    const nd_cosem_port_t *port,
+                                    void *port,
                                     const nd_script_state_t *scripts,
                                     uint8_t client_sap,
                                     const nd_datetime_t *now)

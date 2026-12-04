@@ -8,6 +8,8 @@
  * Consumer-defined persistence port. The domain asks for byte ranges at an
  * offset. Infra maps that to EEPROM, flash, or a RAM buffer in tests.
  */
+/* Cardinality >= 2 media seam: infra/memory/byte_store.c (EEPROM), sector_store.c
+ * (NOR) and file_store.c (host). -fstack-usage: callees are those three. */
 typedef struct nd_store {
     void *ctx;
     int (*read)(void *ctx, uint32_t offset, uint8_t *buffer, size_t length);

@@ -70,13 +70,11 @@ static void frame_effects(nd645_engine_t *engine)
     effect.channel = engine->bind.channel;
     effect_push(engine, &effect);
     if ((engine->bind.channel == ND645_CHL_IR)
-        && (engine->bind.meter != NULL)
-        && (engine->bind.meter->lcd_autodis_list_num != NULL)
-        && (engine->bind.meter->lcd_autodis_keep_sec != NULL)) {
+        && (engine->bind.meter != NULL)) {
         uint32_t list_num =
-            *engine->bind.meter->lcd_autodis_list_num(engine->bind.meter->ctx);
+            (uint32_t)nd_mb_get_lcd_autodis_list_num(engine->bind.meter);
         uint32_t keep_sec =
-            *engine->bind.meter->lcd_autodis_keep_sec(engine->bind.meter->ctx);
+            (uint32_t)nd_mb_get_lcd_autodis_keep_sec(engine->bind.meter);
 
         effect.kind = ND645_EFFECT_BACKLIGHT;
         effect.value = 2u * list_num * keep_sec;

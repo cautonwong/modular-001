@@ -1,11 +1,7 @@
 #ifndef ND_LOAD_CONTROL_RELAY_STATUS_H
 #define ND_LOAD_CONTROL_RELAY_STATUS_H
 
-typedef struct nd_relay_status_port {
-    void *ctx;
-    int (*is_off)(void *ctx);
-} nd_relay_status_port_t;
-
-int nd_relay_status_is_off(const nd_relay_status_port_t *port);
+/* Consumer-owned relay feedback, cardinality 1: linked directly. */
+int nd_relay_status_is_off(void *ctx);
 
 #endif

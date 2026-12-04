@@ -56,7 +56,7 @@ typedef struct {
     nd_idis_profile_state_t
         *category_logs[ND_IDIS_EVENT_LOG_CATEGORY_COUNT];
     nd_idis_profiles_t *profiles;
-    const nd_cosem_port_t *port;
+    void *port;
     const nd_clock_port_t *clock;
     uint8_t client_sap;
 } nd_idis_event_state_t;
@@ -66,7 +66,7 @@ void nd_idis_event_init(nd_idis_event_state_t *state,
 
 void nd_idis_event_bind_log(nd_idis_event_state_t *state,
                             nd_idis_profile_state_t *log_profile,
-                            const nd_cosem_port_t *port,
+                            void *port,
                             const nd_clock_port_t *clock, uint8_t client_sap);
 void nd_idis_event_bind_category_log(nd_idis_event_state_t *state,
                                      nd_idis_event_log_category_t category,

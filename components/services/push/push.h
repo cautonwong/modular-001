@@ -39,6 +39,8 @@ typedef struct {
  * Transport adapter. The adapter builds the Data-Notification APDU from the
  * setup and returns 0 when the lower layer confirmed the transmission.
  */
+/* Cardinality >= 2 transport seam: the IDIS push implementation and host
+ * fixtures. -fstack-usage: callees are those implementations only. */
 typedef struct {
     void *ctx;
     int (*send)(void *ctx, uint8_t setup_index, const nd_push_setup_t *setup);

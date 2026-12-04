@@ -58,7 +58,7 @@ static uint8_t get_UPmode_len(const uint8_t mode, uint8_t *len)
 
 static uint8_t clear_image_data(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t buf = 0xFF;
     //只需擦除第一个扇区， 其余的下载文件时自动清除
 	nd_set_offset_flash_port(port, IMAGE_DATA_ID_BLOCK, 0, &buf, 1, 1); //跨页擦除
@@ -67,7 +67,7 @@ static uint8_t clear_image_data(void *instance)
 
 uint8_t set_image_state(void *instance, const uint8_t state, struct image_transfer_state_t *image_transfer_state)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	if (state != image_transfer_state->transfer_enable)/*写升级参数*/
 	{
 		image_transfer_state->transfer_enable = state;
@@ -84,7 +84,7 @@ uint8_t set_image_state(void *instance, const uint8_t state, struct image_transf
 
 static uint8_t process_id_0xcb50(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t *pdata = p_rx + 0x04;
 	struct image_transfer_state_t image_transfer_state;
 
@@ -106,7 +106,7 @@ static uint8_t process_id_0xcb50(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 uint8_t get_imange_transfer_para(void *instance, uint8_t *buff, const uint8_t len, const uint8_t offset)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	struct image_transfer_state_t image_transfer_state;
 
 	memset((uint8_t *)&image_transfer_state, 0x00, sizeof(struct image_transfer_state_t));
@@ -124,7 +124,7 @@ uint8_t get_imange_transfer_para(void *instance, uint8_t *buff, const uint8_t le
 
 static uint8_t process_id_0xcb51(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t position;
 	uint8_t transfer_state;
 	uint8_t *pdata = p_rx + 0x04;
@@ -165,7 +165,7 @@ static uint8_t process_id_0xcb51(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t *pdata = p_rx + 0x04;
     uint32_t second = 1;
 	struct image_transfer_state_t image_transfer_state;
@@ -213,7 +213,7 @@ static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 void reboot(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t value = IMAGE_ENABLE_FLAG;
 
     nd_mb_frz_min_start_dlysec(instance) = 0; //单相
@@ -227,7 +227,7 @@ void reboot(void *instance)
 
 uint8_t meter_update_check(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 //	uint32_t value;
 	uint32_t now_second = 0,check_second = 0;
 
@@ -270,7 +270,7 @@ uint8_t meter_update_check(void *instance)
 
 static uint8_t image_crc_check(void *instance, uint8_t *buff)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t len, result;
 	uint16_t crc16 = 0xFFFF;
 	uint16_t image_crc;
@@ -356,7 +356,7 @@ static uint8_t process_id_0xcb55(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 static uint8_t process_id_0xcb58(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     int ret = 0;
     struct tm  upgrade_time;
 	uint32_t second;
@@ -437,7 +437,7 @@ static uint8_t is_illagle_frame_len(struct image_transfer_state_t *image_transfe
 
 static uint8_t process_id_0xcafd(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     int ret = 0;
 
 	uint8_t image_data_len = 0, bit_map = 0, erase_flag = 1;
@@ -642,7 +642,7 @@ static uint8_t process_id_0xcb52(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 static uint8_t process_id_0xcb54(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t count;
 	uint8_t *p_rxdata = p_rx + 2;
 	uint8_t *p_txdata = p_tx;
@@ -695,7 +695,7 @@ static uint8_t process_id_0xcb54(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 static uint8_t process_id_0xcb56(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t *pbuff = p_tx;
 
 	struct image_transfer_state_t image_transfer_state;
@@ -727,7 +727,7 @@ static uint8_t process_id_0xcb56(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
 static uint8_t process_id_0xcb57(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	uint8_t *pbuff = p_tx;
 	uint32_t block_size;
 	uint32_t image_size;
@@ -822,7 +822,7 @@ const struct image_read_id_t  *find_image_read_id_processor(uint16_t id)
 //升级状态失效   _单相
 uint8_t disable_upgrade(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct image_transfer_state_t image_transfer_state;
     memset((uint8_t*)&image_transfer_state, 0x00, sizeof(struct image_transfer_state_t));
     image_transfer_state.transfer_enable = transfer_not_initiated;

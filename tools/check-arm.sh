@@ -26,5 +26,12 @@ while IFS= read -r -d '' header; do
     printf '#include "%s"\n' "$header" | arm-none-eabi-gcc "${flags[@]}" -x c -fsyntax-only - || status=1
 done < <(find "$root/domain" "$root/components" -name '*.h' -print0 2>/dev/null)
 
-echo "domain and components compile strictly for Cortex-M0"
+# The firmware images link with -flto; compile the same sources into LTO
+# bitcode so the Cortex-M0/Thumb-1 constraints hold in that path too.
+while IFS= read -r -d '' src; do
+    is_skipped "$src" && continue
+    arm-none-eabi-gcc "${flags[@]}" -flto -c "$src" -o /dev/null || status=1
+done < <(find "$root/domain" "$root/components" -name '*.c' -print0 2>/dev/null)
+
+echo "domain and components compile strictly for Cortex-M0 (plain and LTO)"
 exit "$status"

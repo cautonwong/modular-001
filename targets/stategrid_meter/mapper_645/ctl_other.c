@@ -27,7 +27,7 @@ static unsigned char Cmp_RemoteCtlTime( void *instance, uint8_t* Addr );
 
 signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t Buf[7] = {0,},i;
     int32_t Lng1=0,Lng2=0;
     uint32_t s_index=0;
@@ -188,7 +188,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
 
 signed char meteraddr_write(void *instance, uint8_t* p_rx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index = 0;    
     
     if( (nd_mb_factor_mode(instance) == true) || (nd_mb_cover_open_s_status(instance) == EVENT_SET) )
@@ -484,7 +484,7 @@ static unsigned char Cmp_RemoteCtlTime( void *instance, uint8_t* Addr )
 
 signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t* ctx,  uint16_t RemotCtrResult)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	signed char Err_Byte=0;
 	unsigned long Lng1,s_index=0;
 	unsigned char DataLen, Cmd=0, TmpBuffer[20]={0,};
@@ -848,7 +848,7 @@ signed char ctl_freeze(void *instance, uint8_t chl, uint8_t* p_rx)
 
 signed char chg_baut(void *instance, uint8_t* p_rx, struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t len = *(p_rx+9), Err=0;
     uint32_t s_index=0;
     

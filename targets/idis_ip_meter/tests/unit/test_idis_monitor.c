@@ -8,7 +8,7 @@
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 static nd_idis_objects_t objects;
-static nd_cosem_port_t port;
+static void *port;
 static nd_measurement_port_t measurement_port;
 static int64_t voltage;
 
@@ -33,13 +33,8 @@ void setUp(void)
     nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
     nd_idis_script_init(&objects.scripts);
     nd_idis_monitors_init(&objects.monitors);
-    port = (nd_cosem_port_t){
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_script_bind_port(&objects.scripts, &port);
+    port = &objects;
+    nd_idis_script_bind_port(&objects.scripts, port);
     voltage = 2300;
 }
 
@@ -114,22 +109,22 @@ static void test_threshold_crossings_run_scripts(void)
 {
     configure_monitor();
     TEST_ASSERT_EQUAL_INT(0, nd_idis_monitor_on_second(
-                                 &objects.monitors, &port, &objects.scripts,
+                                 &objects.monitors, port, &objects.scripts,
                                  16));
     voltage = 2400;
     TEST_ASSERT_EQUAL_INT(1, nd_idis_monitor_on_second(
-                                 &objects.monitors, &port, &objects.scripts,
+                                 &objects.monitors, port, &objects.scripts,
                                  16));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
                             disconnect_view_of(&objects.disconnect).control_state);
     voltage = 2300;
     TEST_ASSERT_EQUAL_INT(1, nd_idis_monitor_on_second(
-                                 &objects.monitors, &port, &objects.scripts,
+                                 &objects.monitors, port, &objects.scripts,
                                  16));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
                             disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_monitor_on_second(
-                                 &objects.monitors, &port, &objects.scripts,
+                                 &objects.monitors, port, &objects.scripts,
                                  16));
 }
 

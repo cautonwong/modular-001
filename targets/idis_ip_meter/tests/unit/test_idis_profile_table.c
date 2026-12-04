@@ -15,7 +15,7 @@
 static uint8_t flash[ND_IDIS_PROFILE_FLASH_BYTES];
 static nd_byte_store_t store;
 static nd_idis_objects_t objects;
-static nd_cosem_port_t port;
+static void *port;
 
 static int fake_clock(void *ctx, nd_dlms_datetime_t *now)
 {
@@ -274,16 +274,11 @@ static void test_every_profile_captures(void)
     (void)nd_energy_set_add_pulses(objects.energy,
                                    ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 0, 4000);
     nd_idis_average_init(&objects.average, &measurement);
-    port = (nd_cosem_port_t){
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    port = &objects;
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, configs,
                                                    ND_IDIS_PROFILE_TABLE_COUNT,
                                                    0, NULL));
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_profiles_bind_port(&objects.profiles, port);
 
     nd_clock_value_t now = {
         .time = {.year = 2026, .month = 11, .day = 11, .hour = 9},
@@ -291,7 +286,7 @@ static void test_every_profile_captures(void)
     for (uint8_t index = 0; index < objects.profiles.count; index++) {
         TEST_ASSERT_EQUAL_INT(ND_OK,
                               nd_idis_profile_capture(
-                                  &objects.profiles.items[index], &port, 16,
+                                  &objects.profiles.items[index], port, 16,
                                   &now));
         TEST_ASSERT_EQUAL_UINT16(
             1, nd_profile_store_entries(objects.profiles.items[index].store));

@@ -418,16 +418,11 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     }
     mcu_clear_watchdog();
 
-    g_idis_app.composition.port = (nd_cosem_port_t){
-        .ctx = &g_idis_app.objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
+    g_idis_app.composition.port = &g_idis_app.objects;
     g_idis_app.composition.maintenance =
         nd_maintenance_init(&g_idis_app.composition.maintenance_storage);
-    nd_idis_profiles_bind_port(&g_idis_app.objects.profiles, &g_idis_app.composition.port);
-    nd_idis_script_bind_port(&g_idis_app.objects.scripts, &g_idis_app.composition.port);
+    nd_idis_profiles_bind_port(&g_idis_app.objects.profiles, g_idis_app.composition.port);
+    nd_idis_script_bind_port(&g_idis_app.objects.scripts, g_idis_app.composition.port);
     nd_idis_script_bind_store(&g_idis_app.objects.scripts, board_store_port(&g_idis_app.board),
                               EEPROM_SCRIPT);
     nd_idis_image_bind_store(&g_idis_app.objects.image, board_flash_port(&g_idis_app.board), FLASH_IMAGE);
@@ -447,7 +442,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     nd_idis_event_bind_log(
         &g_idis_app.objects.event,
         nd_idis_profiles_find(&g_idis_app.objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
-        &g_idis_app.composition.port, &g_idis_app.composition.clock_port, 16);
+        g_idis_app.composition.port, &g_idis_app.composition.clock_port, 16);
     nd_idis_event_bind_category_log(
         &g_idis_app.objects.event, ND_IDIS_EVENT_LOG_FRAUD,
         nd_idis_profiles_find(&g_idis_app.objects.profiles, &ND_OBIS_FRAUD_LOG));
@@ -477,7 +472,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     if (clock_read(NULL, &boot_clock) != 0
         || (boot_clock.status & 0x01) != 0) {
         /* IDIS default tariff: script 1 when the clock is invalid. */
-        (void)nd_idis_script_execute(&g_idis_app.objects.scripts, &g_idis_app.composition.port, 1,
+        (void)nd_idis_script_execute(&g_idis_app.objects.scripts, g_idis_app.composition.port, 1,
                                      &ND_OBIS_SCRIPT_TARIFF, 1);
     }
     /* Event 12: a retained pre-v4 image or an interrupted release holds every
@@ -640,20 +635,20 @@ static void on_second(uint32_t seconds)
         &g_idis_app.objects.calendar_extra[1], &g_idis_app.objects.calendar_extra[2],
     };
     (void)nd_idis_scheduler_on_second_multi(
-        &g_idis_app.objects.scheduler, calendars, 4, &g_idis_app.objects.scripts, &g_idis_app.composition.port,
+        &g_idis_app.objects.scheduler, calendars, 4, &g_idis_app.objects.scripts, g_idis_app.composition.port,
         1, &now);
     (void)nd_push_on_second(g_idis_app.objects.push.state, &now);
     (void)nd_idis_single_action_on_second(&g_idis_app.objects.single_action,
-                                          &g_idis_app.composition.port, &g_idis_app.objects.scripts,
+                                          g_idis_app.composition.port, &g_idis_app.objects.scripts,
                                           1, &now);
-    (void)nd_idis_monitor_on_second(&g_idis_app.objects.monitors, &g_idis_app.composition.port,
+    (void)nd_idis_monitor_on_second(&g_idis_app.objects.monitors, g_idis_app.composition.port,
                                     &g_idis_app.objects.scripts, 1);
-    (void)nd_idis_limiter_on_second(&g_idis_app.objects.limiter, &g_idis_app.composition.port,
+    (void)nd_idis_limiter_on_second(&g_idis_app.objects.limiter, g_idis_app.composition.port,
                                     &g_idis_app.objects.scripts, 1);
     for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
         (void)nd_idis_mbus_on_second(&g_idis_app.objects.mbus, channel);
     }
-    (void)nd_idis_profiles_on_second(&g_idis_app.objects.profiles, &g_idis_app.composition.port,
+    (void)nd_idis_profiles_on_second(&g_idis_app.objects.profiles, g_idis_app.composition.port,
                                      16, &clock);
 
     nd_disconnect_snapshot_view_t disconnect_view;

@@ -36,6 +36,9 @@ typedef int (*nd_display_settlement_fn)(void *ctx,
 typedef int (*nd_display_identity_fn)(void *ctx, nd_display_identity_t item,
                                       uint8_t *out);
 
+/* Target-local data-view port. Possible implementations:
+ * targets/stategrid_meter/app/display_data_adapter.c and the host fake in
+ * tests/unit/test_display_data_port.c. -fstack-usage: callees are those two. */
 typedef struct nd_display_data_port {
     nd_display_energy_fn energy;
     nd_display_settlement_fn settlement;

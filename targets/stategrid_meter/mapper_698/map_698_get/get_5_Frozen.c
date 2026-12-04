@@ -8,7 +8,7 @@
 // 获取冻结关联对象
 int get_frozen_obj(void *instance, uint32_t oad, uint8_t* buf, struct frozen_obj_t frozen_obj, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, num, maxnum, scheme;
     uint8_t tempbuf[200], period[1 + 3 * 8], depth[1 + 2 * 15];

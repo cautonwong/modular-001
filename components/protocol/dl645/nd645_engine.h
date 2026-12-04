@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "components/core/types/nd_span.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/protocol/dl645/nd_dl645_object_port.h"
@@ -33,7 +33,7 @@ typedef struct {
     nd_mut_span_t scratch;       /* response/port tx buffer, >= 1200 bytes */
     const nd_dl645_object_port_t *object_port;
     void *object_ctx;
-    const nd_meter_base_port_t *meter;
+    void *meter;                 /* opaque product context */
     const uint8_t *tsa;          /* 6-byte meter address */
     uint8_t channel;
     nd645_follow_report_fn follow_report;

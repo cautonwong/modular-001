@@ -186,7 +186,7 @@ static int freeze_last_sequence(void *ctx, uint8_t scheme, uint32_t *out)
 static int freeze_time_change_markers(void *ctx, uint32_t *before_seconds,
                                       uint32_t *after_seconds)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((const stategrid_context_t *)ctx);
     uint8_t buffer[7];
     uint32_t addr;

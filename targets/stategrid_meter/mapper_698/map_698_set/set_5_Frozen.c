@@ -149,7 +149,7 @@ uint8_t capture_check(uint32_t oad, uint8_t* oad_buf)
 }
 int set_frozen_capture(void *instance, uint32_t id, uint8_t* buf, struct frozen_obj_t frozen_obj, uint8_t* dar)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i,num, maxnum, scheme, offset;
     uint8_t tempbuf[200],period_buf[3 * 8], depth_buf[1 + 2 * 15];
     uint8_t* p = buf;
