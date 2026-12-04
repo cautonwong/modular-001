@@ -3,10 +3,13 @@ ENTRY(Reset_Handler)
 
 /* W0-02 measured GNU link-check baseline. Non-rising ceilings: W1-04/W2-02
  * lower these, and no change may raise them.
- * TODO(W1-04/W2-02): drive ROM below 100 KiB and static RAM plus the
- * worst-case call-graph stack to <= 80% of RAM (26,214 B for 32 KiB). */
-__w0_02_rom_budget = 212552;
-__w0_02_ram_budget = 32764;
+ * W2-02 measured ROM 191,736 B and static RAM 31,906 B after the
+ * single-precision metrology and iterative A-XDR length walk. The 102,400 B
+ * ENDSTATE target remains escalated: the non-protocol feature floor alone is
+ * above it. The ENDSTATE RAM+stack target (26,214 B) stays with the same
+ * escalation because the 698 per-link engine arena is 19,236 B. */
+__w0_02_rom_budget = 191736;
+__w0_02_ram_budget = 31906;
 
 MEMORY
 {
@@ -45,6 +48,6 @@ SECTIONS
 }
 
 ASSERT(_sidata + SIZEOF(.data) <= __w0_02_rom_budget,
-       "ROM budget exceeded: W0-02 baseline is 212552 B")
+       "ROM budget exceeded: W2-02 measured ceiling is 191736 B")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_ram_budget,
-       "RAM budget exceeded: W0-02 static baseline is 32764 B")
+       "RAM budget exceeded: W2-02 measured static ceiling is 31906 B")

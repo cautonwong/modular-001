@@ -212,7 +212,7 @@ unsigned int cal_pstart(float k)
 
     //p_start = (unsigned int)(0.8 * 220 * 5 * 0.4 / k / 256);
 
-    p_start = (unsigned int)(0.1375 / k);
+    p_start = (unsigned int)(0.1375f / k);
     
     return p_start;
 }
@@ -223,7 +223,7 @@ float cal_kp(unsigned int hfcst)
     
     //kp = (float)(3221550000000/(4294967296*IMP*hfcst))*100;
 
-    K = 7500.7556/((float)hfcst*IMP);
+    K = 7500.7556f/((float)hfcst*(float)IMP);
     
     return K;
 }
@@ -446,7 +446,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             Rn8209Adj_K.il = (float)Factory3.Ia/TempIrms;
 
             err = (CalcPw - (float)Corretion_Pw)/(float)Corretion_Pw;
-            err = err + BaseErr*0.01;
+            err = err + (float)BaseErr*0.01f;
             err = (-err/(1+err));
             if (err >= 0)
             {
@@ -469,7 +469,7 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             CalcPw = (unsigned long)((float)TempPw*(1+err));
             Corretion_Pw = (unsigned long)(((float)Factory3.Pa/10)/Rn8209Adj_K.p);
             err = (float)(CalcPw - Corretion_Pw)/(Corretion_Pw);
-            err = (float)(asin(-err/1.732))*100*57.29578;
+            err = asinf(-err/1.732f)*100.0f*57.29578f;
             if (err >= 0)
         	{
         		Tofst = (unsigned char)((unsigned int)(err)>>1);
@@ -980,7 +980,7 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
-    uint64_t CalcPw=0;
+    uint32_t CalcPw=0;
     uint32_t addr=0,temp=0;
     uint8_t adj_buf[8];
     float a,b,err;
@@ -995,7 +995,7 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
     rn8209_command(instance, ND_RN8209_CMD_WR_EN);
     
     Corretion_Pw = (unsigned long)(((float)std_u*(float)std_i/100000)/Rn8209Adj_K.p);//台体视在功率
-    CalcPw = (uint64_t)TempUrms * TempIrms / 32768;//表视在功率
+    CalcPw = (uint32_t)(((uint64_t)TempUrms * TempIrms) / 32768u);//表视在功率
 
     Rn8209Adj_K.u = (float)std_u/TempUrms;
     Rn8209Adj_K.il = (float)std_i/TempIrms;
@@ -1041,7 +1041,7 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
-    uint64_t CalcPw=0;
+    uint32_t CalcPw=0;
     uint32_t addr=0,temp=0;
     uint8_t adj_buf[8];
     float a,b,err;
@@ -1070,7 +1070,7 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
         err = -err;
     }
     
-    err = (asin(-err/1.732))*100*57.29578;
+    err = asinf(-err/1.732f)*100.0f*57.29578f;
     
 	if(err <= 0)
 	{
@@ -1277,7 +1277,7 @@ void Electrical_measurement(void *instance, void *pipeline)
     //读计量芯片频率 
     temp = 0;
     rn8209_read(instance, ND_RN8209_UFREQ, &temp, 2);
-    nd_mb_frequency(instance) = (uint32_t)((44744312.5/temp)*Fr_K);
+    nd_mb_frequency(instance) = (uint32_t)((44744312.5f/temp)*Fr_K);
     
     //读计量芯片零线电流
     temp = 0;
@@ -1392,9 +1392,9 @@ void Electrical_measurement_poweron(void *instance, void *pipeline)
     nd_mb_avg_cal_start_flag(instance) = 0;
     
     /********* 各类门限 *********/
-    nd_mb_volt_60(instance) = AS_Un*0.6;   //60%电压
-    nd_mb_volt_78(instance) = AS_Un*0.78;   //78%电压
-    nd_mb_volt_120(instance) = AS_Un*1.20;  //120%电压
+    nd_mb_volt_60(instance) = (AS_Un * 60u) / 100u;   //60%电压
+    nd_mb_volt_78(instance) = (AS_Un * 78u) / 100u;   //78%电压
+    nd_mb_volt_120(instance) = (AS_Un * 120u) / 100u;  //120%电压
     
     nd_mb_curt_33(instance) = (uint32_t)(AS_Ib*0.0033);  //0.3%电流
     nd_mb_power_33(instance) = (uint32_t)(AS_P*0.0033);  //启动功率0.33%*P

@@ -4,7 +4,8 @@
 
 ## Status
 
-Accepted。决定已落地，由链接断言、ELF checker 和文档一致性 checker 守护。
+Superseded。由 [ADR-0006](0006-rom-budget-100-kib.md) 取代（2026-12-04），
+100 KiB 预算取代本文的 103 KiB。以下决定和数字保留为历史记录。
 
 ## Context
 

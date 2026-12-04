@@ -5,7 +5,7 @@
 
 /* Product calibration and metering-chip constants. The chip protocol lives
  * in infra/drivers/metering/rn8209; these values belong to this meter. */
-#define Fr_K 1.676191
+#define Fr_K 1.676191f
 
 #define REAL_K_U_INIT 0.018213639
 #define REAL_K_I_INIT 0.28802
