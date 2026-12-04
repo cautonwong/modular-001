@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/common/power_fsm.h"
+#include "domains/common/power_fsm.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"

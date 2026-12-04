@@ -16,7 +16,7 @@ HEADER = os.path.join(
 TABLES = os.path.join(
     ROOT, "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c")
 INVENTORY = os.path.join(ROOT, "tests/gen/all_obis.csv")
-TARGET = os.path.join(ROOT, "targets/idis_single")
+TARGET = os.path.join(ROOT, "targets/metering/idis_single")
 
 # Computed values and document wildcards that are not concrete inventory rows.
 ALLOWED = {

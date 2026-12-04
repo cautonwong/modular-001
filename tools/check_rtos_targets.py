@@ -3,7 +3,7 @@
 
 Under docs/device-model.md a target that switches RTOS is copied and owns
 FreeRTOSConfig.h and freertos.c. The FreeRTOS kernel itself stays under
-infra/third_party; shared domain/components must not include it.
+infra/third_party; shared domains/components must not include it.
 """
 import os
 import re
@@ -11,7 +11,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
-SHARED = ("domain", "components")
+SHARED = ("domains", "components")
 FREERTOS_HEADERS = {
     "FreeRTOS.h", "task.h", "queue.h", "semphr.h", "timers.h",
     "event_groups.h", "stream_buffer.h", "portmacro.h", "FreeRTOSConfig.h",
@@ -27,10 +27,14 @@ def target_dirs():
     if not os.path.isdir(base):
         return []
     found = []
-    for name in sorted(os.listdir(base)):
-        app = os.path.join(base, name, "app")
-        if os.path.isfile(os.path.join(app, "entry_freertos.c")):
-            found.append(os.path.join(base, name))
+    for line in sorted(os.listdir(base)):
+        line_dir = os.path.join(base, line)
+        if not os.path.isdir(line_dir):
+            continue
+        for name in sorted(os.listdir(line_dir)):
+            app = os.path.join(line_dir, name, "app")
+            if os.path.isfile(os.path.join(app, "entry_freertos.c")):
+                found.append(os.path.join(line_dir, name))
     return found
 
 

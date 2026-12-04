@@ -2,8 +2,8 @@
 #define ND_IC_DISCONNECT_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
-#include "domain/load_control/disconnect.h"
+#include "domains/common/store.h"
+#include "domains/power_control/load_control/disconnect.h"
 
 int nd_ic_disconnect_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                          uint8_t attribute_id,

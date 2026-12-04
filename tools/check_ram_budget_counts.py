@@ -4,7 +4,7 @@
 ram_budget.h sizes the stategrid_meter metadata arena from the number of
 block_device_t and resource_block_t objects the boot code allocates. Those
 objects come from the registration API in
-targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:
+targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c:
 
   stategrid_context_create  allocates one block_device_t and one resource_block_t
   add_device                allocates one block_device_t
@@ -14,7 +14,7 @@ targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:
   register_parameter        allocates one resource_block_t through __register
   register_log              allocates one resource_block_t through __register
 
-The scan reads the product sources under targets/stategrid_meter/app, so a
+The scan reads the product sources under targets/metering/stategrid_single/app, so a
 call added without bumping ram_budget.h fails here instead of at boot time.
 A file-scope occurrence is a prototype or definition, so only calls inside a
 function body count.
@@ -29,8 +29,8 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-BUDGET = Path("targets/stategrid_meter/app/ram_budget.h")
-APP = Path("targets/stategrid_meter/app")
+BUDGET = Path("targets/metering/stategrid_single/app/ram_budget.h")
+APP = Path("targets/metering/stategrid_single/app")
 
 # name -> (block_device_t, resource_block_t) charged per call
 CALLS = {

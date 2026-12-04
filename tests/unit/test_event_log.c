@@ -1,7 +1,7 @@
 #include "unity.h"
 #include <string.h>
 
-#include "domain/events/event_log.h"
+#include "domains/telemetry/events/event_log.h"
 
 static nd_event_log_storage_t event_log_storage;
 static nd_event_log_t *event_log;

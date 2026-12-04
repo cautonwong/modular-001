@@ -139,7 +139,7 @@ if need cbmc; then
     # bound a checked fact; at 128 the seed_memory loop fails it.
     # 894 after the W1-02 store growth; the proof still reports 0 failed.
     cbmc_check "profile record slot reader" 894 \
-        "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domain/common/store.c" \
+        "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 129 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -152,7 +152,7 @@ if need cbmc; then
     # An 8-byte store; --unwind 9 is the first bound whose memcpy and
     # memcmp unwinding assertions hold.
     cbmc_check "memory-backed byte store" 242 \
-        "$ROOT/formal/cbmc/byte_store.c" "$ROOT/domain/common/store.c" \
+        "$ROOT/formal/cbmc/byte_store.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 9 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -165,7 +165,7 @@ if need cbmc; then
     # Two 4-byte sectors in an 8-byte device; --unwind 9 covers the 8-byte
     # memcpy, the read-modify-write chunk loops and the erase loop.
     cbmc_check "sector store window and read-modify-write" 1128 \
-        "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domain/common/store.c" \
+        "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 9 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -176,7 +176,7 @@ fi
 echo "== cbmc: SPSC ring =="
 if need cbmc; then
     cbmc_check "SPSC ring" 132 \
-        "$ROOT/formal/cbmc/spsc_ring.c" "$ROOT/domain/common/spsc_ring.c" \
+        "$ROOT/formal/cbmc/spsc_ring.c" "$ROOT/domains/common/spsc_ring.c" \
         -I "$ROOT" -DND_SPSC_NO_ATOMICS \
         --unwind 32 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -190,7 +190,7 @@ if need cbmc; then
     # seal, decode and the 124-position corruption loop.
     cbmc_check "brownout delta" 172 \
         "$ROOT/formal/cbmc/brownout_delta.c" \
-        "$ROOT/domain/common/brownout_delta.c" \
+        "$ROOT/domains/common/brownout_delta.c" \
         -I "$ROOT" \
         --unwind 130 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -205,7 +205,7 @@ echo "== cbmc negative: SPSC full check removed =="
 if need cbmc; then
     neg_dir="$(mktemp -d)"
     sed 's/if (head - tail >= ring->capacity)/if (head - tail > ring->capacity)/' \
-        "$ROOT/domain/common/spsc_ring.c" >"$neg_dir/spsc_ring.c"
+        "$ROOT/domains/common/spsc_ring.c" >"$neg_dir/spsc_ring.c"
     if ! grep -q '> ring->capacity' "$neg_dir/spsc_ring.c"; then
         echo "formal: SPSC mutation was not applied"
         FAILED=1
@@ -226,7 +226,7 @@ echo "== cbmc negative: brownout CRC check removed =="
 if need cbmc; then
     neg_dir="$(mktemp -d)"
     sed 's/&& delta->crc32 == delta_crc(delta)/\&\& 1u/' \
-        "$ROOT/domain/common/brownout_delta.c" >"$neg_dir/brownout_delta.c"
+        "$ROOT/domains/common/brownout_delta.c" >"$neg_dir/brownout_delta.c"
     if ! grep -q '&& 1u' "$neg_dir/brownout_delta.c"; then
         echo "formal: brownout mutation was not applied"
         FAILED=1
@@ -337,7 +337,7 @@ fi
 echo "== frama-c: byte store Eva =="
 if need "$FRAMA_C_BIN"; then
     eva "byte store" "$ROOT/formal/frama-c/byte_store_eva.c" \
-        "$ROOT/infra/memory/byte_store.c" \
+        "$ROOT/components/storage/memory/byte_store.c" \
         "$BYTE_ASSERTIONS" "$BYTE_PRECONDITIONS" "$BYTE_STATEMENTS" \
         "$BYTE_TOTAL_STATEMENTS" || FAILED=1
 fi
@@ -345,7 +345,7 @@ fi
 echo "== frama-c: sector store Eva =="
 if need "$FRAMA_C_BIN"; then
     eva "sector store" "$ROOT/formal/frama-c/sector_store_eva.c" \
-        "$ROOT/infra/memory/sector_store.c" \
+        "$ROOT/components/storage/memory/sector_store.c" \
         "$SECTOR_ASSERTIONS" "$SECTOR_PRECONDITIONS" "$SECTOR_STATEMENTS" \
         "$SECTOR_TOTAL_STATEMENTS" || FAILED=1
 fi

@@ -21,7 +21,7 @@ prototypes, including ones with function-pointer parameters or a pointer
 return, are not variables and are skipped.
 
 Owned sources are domain, application, components, targets and infra.
-infra/third_party, infra/soc/**/vendor and infra/security/crypto are vendor trees,
+infra/third_party, infra/soc/**/vendor and infra/third_party/netx/crypto are vendor trees,
 tests are not shipped, and build/backupfiles directories are generated, so
 the scan skips them. Declarations produced by macros are expanded from the
 `#define` bodies in the scanned tree before parsing: object-like and
@@ -41,9 +41,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "mutable_globals_baseline.txt"
 FROZEN = ROOT / "tools" / "mutable_globals_frozen.txt"
 EXCEPTIONS = ROOT / "tools" / "mutable_globals_exceptions.txt"
-BASES = ("domain", "application", "components", "targets", "infra")
+BASES = ("domains", "components", "targets", "infra")
 SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__", "tests"}
-VENDOR = {("infra", "third_party"), ("infra", "security", "crypto")}
+VENDOR = {("infra", "third_party")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 DEFINE = re.compile(
@@ -663,8 +663,8 @@ def growth_check(baseline: dict[str, set[tuple[str, int]]],
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain").mkdir()
-        (root / "domain" / "state.h").write_text(
+        (root / "domains").mkdir()
+        (root / "domains" / "state.h").write_text(
             "static int counter;\n"
             "static uint8_t buffer[8];\n"
             "static int *cursor;\n"
@@ -674,7 +674,7 @@ def tree_check() -> bool:
             "static inline int read(void) { return 0; }\n"
             "#define SHARED_STATE static int shared_state\n",
             encoding="utf-8")
-        (root / "domain" / "state.c").write_text(
+        (root / "domains" / "state.c").write_text(
             "#define LOCAL_STATE static int local_state\n"
             "LOCAL_STATE;\n"
             "SHARED_STATE;\n", encoding="utf-8")
@@ -685,8 +685,8 @@ def tree_check() -> bool:
         (root / "infra" / "third_party" / "vendor.h").write_text(
             "static int vendor_state;\n", encoding="utf-8")
         expected = {
-            "domain/state.h": {("counter", 1), ("buffer", 2), ("cursor", 3)},
-            "domain/state.c": {("local_state", 2), ("shared_state", 3)},
+            "domains/state.h": {("counter", 1), ("buffer", 2), ("cursor", 3)},
+            "domains/state.c": {("local_state", 2), ("shared_state", 3)},
         }
         got = names(root)
         if got != expected:

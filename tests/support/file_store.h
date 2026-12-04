@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 
 /*
  * Host-side file-backed nd_store_t. Mirrors the flat byte-addressed EEPROM and

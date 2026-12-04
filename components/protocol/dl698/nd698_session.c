@@ -2,9 +2,9 @@
 
 #include <string.h>
 
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
-#include "domain/common/secure_wipe.h"
+#include "domains/common/secure_wipe.h"
 
 /* CONNECT mechanism modes on the wire. */
 enum {

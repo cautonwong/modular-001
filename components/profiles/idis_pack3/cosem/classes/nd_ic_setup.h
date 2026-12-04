@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 
 #define ND_SETUP_BLOB_MAX 48
 #define ND_SETUP_MAX 162

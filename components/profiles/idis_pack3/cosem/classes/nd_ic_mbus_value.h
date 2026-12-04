@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 
 #define ND_IDIS_MBUS_VALUES_PER_CHANNEL 8
 

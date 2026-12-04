@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/services/time_format/time_format.h"

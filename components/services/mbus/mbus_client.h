@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 
 #define ND_MBUS_CHANNELS 4
 #define ND_MBUS_VALUES 8

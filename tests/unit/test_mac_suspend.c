@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/events/mac_suspend.h"
+#include "domains/telemetry/events/mac_suspend.h"
 
 void setUp(void) {}
 void tearDown(void) {}

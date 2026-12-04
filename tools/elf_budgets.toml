@@ -10,7 +10,7 @@
 # ROM ceilings rise by the W1-03 zero-OS runtime (~2.4 KiB) that the twin
 # never carried; the full dlms sources also become link inputs. This raise is
 # recorded for the planner; it is not a silent baseline update.
-build_root = "/tmp/hfp-build/w2-01a"
+build_root = "/tmp/hfp-build/w2-01b"
 ram_usage_percent = 80
 # ARMv6-M NVIC implements four priority levels, so up to four handlers nest.
 isr_nesting = 4

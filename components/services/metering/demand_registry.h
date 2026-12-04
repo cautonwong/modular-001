@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "domain/metering/demand.h"
+#include "domains/metering/demand.h"
 
 typedef struct {
     const int32_t *power;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ratchet two folder-shape smells in tracked C sources.
 
-Scope: components/, domain/, infra/, and
+Scope: components/, domains/, infra/, and
 targets/*/app/. vendor trees (third_party, infra/boot) and build directories
 are skipped.
 
@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "folder_shape_baseline.txt"
 WIDTH_WARN = 50
-SCOPE = ("components/", "domain/", "infra/")
+SCOPE = ("components/", "domains/", "infra/")
 SKIP_PARTS = {"third_party", "build"}
 
 
@@ -41,7 +41,8 @@ def in_scope(path: str) -> bool:
         return False
     if path.startswith(SCOPE):
         return True
-    return len(parts) > 3 and parts[0] == "targets" and parts[2] == "app"
+    return (len(parts) > 4 and parts[0] == "targets"
+            and parts[1] == "metering" and parts[3] == "app")
 
 
 def tracked(root: Path) -> list[str]:

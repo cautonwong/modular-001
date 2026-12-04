@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/common/profile_status.h"
+#include "domains/common/profile_status.h"
 
 void setUp(void) {}
 void tearDown(void) {}

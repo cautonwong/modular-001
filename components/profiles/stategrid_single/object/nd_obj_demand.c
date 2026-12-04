@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/demand_adapter.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "components/profiles/stategrid_single/include/context_view.h"

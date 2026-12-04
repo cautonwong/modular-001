@@ -16,7 +16,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "infra/memory/sector_store.c"
+#include "components/storage/memory/sector_store.c"
 
 #define DEVICE_BYTES 8u
 #define SECTOR_BYTES 4u

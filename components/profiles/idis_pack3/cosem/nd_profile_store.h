@@ -4,8 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/calendar.h"
-#include "domain/common/store.h"
+#include "domains/common/calendar.h"
+#include "domains/common/store.h"
 
 /* init returns this when the region holds a valid pre-v4 image. The store is
  * then held: appends are refused so the old image is never overwritten. The

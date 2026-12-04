@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/metering/demand.h"
+#include "domains/metering/demand.h"
 
 static nd_demand_storage_t storage;
 static uint32_t slides[3];

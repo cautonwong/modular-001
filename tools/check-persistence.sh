@@ -7,8 +7,8 @@ binary="$(mktemp /tmp/legacy-probe-XXXXXX)"
 trap 'rm -f "${binary}"' EXIT
 
 gcc -std=gnu11 -DWIN32 -I "${root}" \
-    -I "${root}/targets/stategrid_meter" \
-    -I "${root}/targets/stategrid_meter/app" \
+    -I "${root}/targets/metering/stategrid_single" \
+    -I "${root}/targets/metering/stategrid_single/app" \
     "${root}/tools/legacy_probe.c" -o "${binary}"
 
 output="$("${binary}")"

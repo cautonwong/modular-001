@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/metering/demand_history.h"
+#include "domains/metering/demand_history.h"
 
 static nd_demand_history_storage_t storage;
 static nd_demand_history_t *history;

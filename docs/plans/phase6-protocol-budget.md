@@ -123,20 +123,20 @@ implemented under `targets/`**. Domain is used only for pure rules that are
 not wire, never as a default receiver.
 
 - `record_read`: protocol header `nd_dl698_record_port.h`; target
-  implementation `targets/stategrid_meter/app/dl698_record_port.c`, forwarding
+  implementation `targets/metering/stategrid_single/app/dl698_record_port.c`, forwarding
   to `mapper_698` record code; ~930 lines. The OAD-to-record-key/selector
   interpretation goes into this implementation; structural A-XDR decode stays
   in protocol.
 - report: protocol report port (state/commit/retry semantics); target
-  implementation `targets/stategrid_meter/app/dl698_report_port.c` (scheduler
+  implementation `targets/metering/stategrid_single/app/dl698_report_port.c` (scheduler
   and list state); ~1,000 lines. `report_encoder` and frame layout stay wire in
   protocol.
 - `security_verify`: protocol port; target implementation
-  `targets/stategrid_meter/security/security_verify_port.c`, using
-  `domain/security` only for pure rules; ~380 lines. The policy table moves
+  `targets/metering/stategrid_single/security/security_verify_port.c`, using
+  `domains/common/security` only for pure rules; ~380 lines. The policy table moves
   into the implementation.
 - ESAM: protocol port; target implementation
-  `targets/stategrid_meter/security/esam_port.c` over the existing chip API;
+  `targets/metering/stategrid_single/security/esam_port.c` over the existing chip API;
   ~380 lines.
 - View catalogs (event/record OAD maps): move into the target port
   implementations; ~220 lines.
@@ -149,7 +149,7 @@ place; no session-policy block leaves.
 Port signatures, opaque contexts, composition-root binding points and unit
 tests are specified in `phase6-design-c-move.md` §4.1. All four are const
 function-pointer tables with `void *ctx`, bound once in
-`targets/stategrid_meter/app/stategrid_meter_entry.c`; each gets a fake-port
+`targets/metering/stategrid_single/app/stategrid_meter_entry.c`; each gets a fake-port
 unit test plus a target-implementation unit test. The two object port headers
 stay byte-for-byte (sha256 each phase). The 645 password/report hooks use
 callbacks (`read_password`, `report_append`), not new structs.
@@ -158,8 +158,8 @@ Outside the 3,571 set, two more candidate blocks decide the outcome:
 
 | Block | Now | A target (in place) | Target impl (est) | Why it is a candidate |
 |---|---:|---:|---:|---|
-| Security policy: `fr_698_security.c` 289 + `security_mode_map.c` 223 | 512 | 430 | 380 | `domain/security` owns the pure rules (`security_mode.c` 52, `security_request.c` 58); the adapter's table and request builder move into `targets/.../security_verify_port.c`. |
-| ESAM orchestration: `fr_698_esam_flow.c` 232 + `fr_698_esam_encode.c` 91 + `fr_698_esam_input.c` 61 | 384 | 300 | 380 | The chip API already lives in the target (`targets/stategrid_meter/security/fr_698_esam.c:391`); the adapter calls `fr_698_handle_esam` directly (`fr_698_esam_flow.c:51`, `fr_698_esam_encode.c:38`). Move behind `esam_port`. |
+| Security policy: `fr_698_security.c` 289 + `security_mode_map.c` 223 | 512 | 430 | 380 | `domains/common/security` owns the pure rules (`security_mode.c` 52, `security_request.c` 58); the adapter's table and request builder move into `targets/.../security_verify_port.c`. |
+| ESAM orchestration: `fr_698_esam_flow.c` 232 + `fr_698_esam_encode.c` 91 + `fr_698_esam_input.c` 61 | 384 | 300 | 380 | The chip API already lives in the target (`targets/metering/stategrid_single/security/fr_698_esam.c:391`); the adapter calls `fr_698_handle_esam` directly (`fr_698_esam_flow.c:51`, `fr_698_esam_encode.c:38`). Move behind `esam_port`. |
 
 New ports, only if the corresponding block migrates: `record_read`
 (protocol consumer; opaque ctx; replaces `GET_record_sel_1/2/9`) and
@@ -234,7 +234,7 @@ Phase order, each phase behavior-identical and independently landable:
 3. **P2 report** move; wire encoder stays.
 4. **P3 frame** (single CRC, merged pack/segment).
 5. **P4 session/security**: `security_verify`, ESAM move, policy to
-   `domain/security`.
+   `domains/common/security`.
 6. **P5 645**.
 7. **P6 cleanup + gate**.
 

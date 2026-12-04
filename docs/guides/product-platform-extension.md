@@ -4,7 +4,7 @@
 
 ## 0. 先选组合
 
-一个产品在 `products/<product>/product.yaml` 里选择四类东西。
+一个产品在 `targets/<line>/<product>/product.toml` 里选择四类东西。
 
 ```yaml
 name: meter_electricity_single_phase_idis
@@ -58,7 +58,7 @@ dependencies: []
 1. 建目录 `targets/<product>/board/`。
 2. 放板级文件。 `board.c`、`pins.c`、`devices.c`、`board.h`。
 3. 板级文件只做三件事。配置引脚，实例化 `infra/drivers` 里的器件，按顺序初始化。
-4. 产品选择自己的 board。`product.yaml` 里不再单列 board 组件，board 随产品 target 构建。
+4. 产品选择自己的 board。`product.toml` 里不再单列 board 组件，board 随产品 target 构建。
 5. 多个产品需要同一块 board 时，复制到各自的 `targets/<product>/board/`。不建 `infra/boards/`，也不做共享 board 组件。
 6. 复制后各产品可以独立修改引脚和器件，不需要向后兼容另一块板。
 
@@ -108,12 +108,12 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 ## 6. 新增产品
 
-1. 建 `products/<product>/product.yaml`，选择业务组件、SoC、driver 和 RTOS。board 不在这里选，默认随产品 target。
+1. 建 `targets/<line>/<product>/product.toml`，选择业务组件、SoC、driver 和 RTOS。board 不在这里选，默认随产品 target。
 2. 建 `targets/<product>/`，只放 `app/`、`config/`、`build/` 和必要的 `board/` 覆盖。
 3. 在 `app/main.c` 里创建对象、绑定端口、启动节拍。
 4. 加产品测试。至少覆盖启动、端口绑定、一次完整业务链。
 5. 跑 `tools/check-idis-prep.sh` 或对应产品的检查脚本。
-6. 确认 `product.yaml` 里每个名字都能在 `component.yaml` 中找到。
+6. 确认 `product.toml` 里每个名字都能在 `component.yaml` 中找到。
 
 ## 7. 定制已有产品
 
@@ -134,7 +134,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 - `tools/check_layers.py` 通过。
 - `tools/check_platform_boundary.py` 通过，baseline 没有新增。
-- `tools/check_components.py` 通过，`product.yaml` 的选择都能解析。
+- `tools/check_components.py` 通过，`product.toml` 的选择都能解析。
 - `tools/check_rtos_targets.py` 通过，`*_freertos` target 的配置/胶水齐全且未复制内核。
 - 新目录有 `component.yaml`，`layer` 正确。
 - domain 和 components 没有平台头。
@@ -152,8 +152,8 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 | 有阻塞式驱动、协议栈、持久化后台任务或明确的优先级 | RTOS |
 | RAM 余量小于 8 KiB，或 ROM 余量小于 2 KiB | 裸机，先做预算 |
 
-裸机 target 的参考是 `targets/idis_single`，RTOS target 的参考是
-`targets/idis_single`。两者共用业务对象，不共用任务模型。
+裸机 target 的参考是 `targets/metering/idis_single`，RTOS target 的参考是
+`targets/metering/idis_single`。两者共用业务对象，不共用任务模型。
 
 规则。共享层不出现 OS API。domain 和 components 不 include
 `FreeRTOS.h`，也不定义 `nd_os_port_t`。target 直接调用内核 API。不做通用
@@ -164,7 +164,7 @@ RTOS 抽象层。
 推荐模型。一个业务 task 加一个工作 task，按职责分，不按外设分。
 
 1. 业务 task 周期延迟 10 ms，秒变化时执行一次业务 tick。参考
-   `targets/idis_single/app/freertos.c` 的 `app_task`。
+   `targets/metering/idis_single/app/freertos.c` 的 `app_task`。
 2. 慢操作放工作 task。持久化、慢总线、文件写入走队列，请求合并。
 3. 跨 task 只传消息或完成信号。队列传请求，二值信号量传完成，不用全局忙等。
 4. 对象模型只允许一个 task 修改。写者 task 的优先级要低于修改者，或者写者在
@@ -216,7 +216,7 @@ targets/<product>/
 
 产品清单按名字引用组件，改名就是破坏性改动。
 
-1. 组件改名。同时更新所有 `products/*/product.yaml`，跑 `./ci.sh` 的
+1. 组件改名。同时更新所有 `targets/metering/*/product.toml`，跑 `./ci.sh` 的
    `check:products`。不能只改一边。
 2. 公共头。只加新函数、新字段。不改已有签名，不重排已有结构体字段。
 3. 持久化布局。字段顺序和偏移是冻结的。`tools/check-persistence.sh` 和

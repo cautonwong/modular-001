@@ -7,10 +7,10 @@
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
 #include "components/core/ports/resource_access.h"
-#include "domain/common/timer.h"
-#include "domain/load_control/relay_status.h"
-#include "domain/metering/metering_input.h"
-#include "targets/stategrid_meter/app/display/backlight.h"
+#include "domains/common/timer.h"
+#include "domains/power_control/load_control/relay_status.h"
+#include "domains/metering/metering_input.h"
+#include "targets/metering/stategrid_single/app/display/backlight.h"
 
 #define WEAK __attribute__((weak))
 

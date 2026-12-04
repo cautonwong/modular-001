@@ -9,10 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "infra/memory/file_store.h"
-#include "infra/memory/sector_store.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/pulse_store.h"
+#include "components/storage/memory/file_store.h"
+#include "components/storage/memory/sector_store.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/pulse_store.h"
 #include "components/services/maintenance/nd_maintenance.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_data.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"

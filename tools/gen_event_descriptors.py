@@ -167,7 +167,7 @@ with OUT_CSV.open("w", encoding="utf-8", newline="") as f:
 
 with OUT_H.open("w", encoding="utf-8") as f:
     f.write("#ifndef ND_IDIS_EVENT_DESC_H\n#define ND_IDIS_EVENT_DESC_H\n\n")
-    f.write('#include "domain/events/event_record.h"\n\n')
+    f.write('#include "domains/telemetry/events/event_record.h"\n\n')
     f.write("#define ND_EVENT_SOURCE_OTHER 0\n")
     f.write("#define ND_EVENT_SOURCE_SUPPLY 1\n")
     f.write("#define ND_EVENT_SOURCE_COVER 2\n")

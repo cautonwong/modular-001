@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/common/brownout_delta.h"
+#include "domains/common/brownout_delta.h"
 
 static nd_brownout_delta_t first;
 static nd_brownout_delta_t second;

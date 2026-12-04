@@ -30,7 +30,7 @@ def blocks(path: Path) -> int:
 
 def counts(root: Path = ROOT) -> dict[str, int]:
     found: dict[str, int] = {}
-    for base in ("domain", "application", "components", "infra", "targets"):
+    for base in ("domains", "components", "infra", "targets"):
         if not (root / base).is_dir():
             continue
         for path in sorted((root / base).rglob("*")):
@@ -77,19 +77,19 @@ def diff(baseline: dict[str, int], current: dict[str, int]) -> list[str]:
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain").mkdir()
-        header = root / "domain" / "dead.h"
+        (root / "domains").mkdir()
+        header = root / "domains" / "dead.h"
         header.write_text("#if 1\n#if 0\nint nested_in_header;\n#endif\n#endif\n"
                           "#if 0\nint top_in_header;\n#endif\n"
                           "#if defined(X)\nint live;\n#endif\n", encoding="utf-8")
-        source = root / "domain" / "dead.c"
+        source = root / "domains" / "dead.c"
         source.write_text("#if defined(X)\n#if 0\nint nested_in_source;\n#endif\n"
                           "#endif\n", encoding="utf-8")
         (root / "infra" / "third_party").mkdir(parents=True)
         (root / "infra" / "third_party" / "vendor.h").write_text(
             "#if 0\nint vendor;\n#endif\n", encoding="utf-8")
         got = counts(root)
-        expected = {"domain/dead.h": 2, "domain/dead.c": 1}
+        expected = {"domains/dead.h": 2, "domains/dead.c": 1}
         if got != expected:
             print(f"dead code self-check failed: scan counted {got}, "
                   f"expected {expected}")

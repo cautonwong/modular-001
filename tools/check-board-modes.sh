@@ -100,8 +100,8 @@ run_board() {
         "$base_defines -DND_BOARD_UART_MODE=0 -DND_BOARD_SPI_MODE=0 -DND_BOARD_IIC_MODE=2"
 }
 
-run_board "$root/targets/stategrid_meter/board"
-run_board "$root/targets/idis_single/board"
+run_board "$root/targets/metering/stategrid_single/board"
+run_board "$root/targets/metering/idis_single/board"
 
 echo "skip: UART-DMA (RN8209 byte protocol has no buffer API)"
 echo "skip: SPI-IRQ (no byte-interrupt transport; ESAM uses DMA, flash stays bit-bang)"

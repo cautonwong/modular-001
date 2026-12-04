@@ -49,7 +49,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "public_struct_baseline.txt"
 DTO = ROOT / "tools" / "public_struct_dto.txt"
-BASES = ("domain", "components/services")
+BASES = ("domains", "components/services")
 TYPEDEF_AGGREGATE = re.compile(r"\btypedef\s+(?:struct|union)\b")
 TAGGED_AGGREGATE = re.compile(r"\b(struct|union)\s+([A-Za-z_]\w*)\s*\{")
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
@@ -239,9 +239,9 @@ def diff(baseline: dict[str, set[str]],
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain").mkdir()
+        (root / "domains").mkdir()
         (root / "components" / "services" / "ports").mkdir(parents=True)
-        header = root / "domain" / "thing.h"
+        header = root / "domains" / "thing.h"
         (root / "components" / "services" / "ports" / "store.h").write_text(
             "typedef struct nd_store { void *ctx; } nd_store_t;\n",
             encoding="utf-8")
@@ -266,7 +266,7 @@ def tree_check() -> bool:
         baseline = root / "baseline.txt"
         first = scan(root)
         expected = {
-            "domain/thing.h": {"nd_thing_t", "nd_union_t",
+            "domains/thing.h": {"nd_thing_t", "nd_union_t",
                                "struct:nd_tagged", "union:nd_shared"},
             "components/services/ports/store.h": {"nd_store_t"},
         }
@@ -275,11 +275,11 @@ def tree_check() -> bool:
                   f"expected {expected}")
             return False
         dto_path.write_text(
-            "domain/thing.h nd_thing_t self-check value record\n",
+            "domains/thing.h nd_thing_t self-check value record\n",
             encoding="utf-8")
         dto = load_dto(dto_path)
         reduced = without_dto(first, dto)
-        if "nd_thing_t" in reduced.get("domain/thing.h", set()):
+        if "nd_thing_t" in reduced.get("domains/thing.h", set()):
             print("public structs self-check failed: DTO entry still counted")
             return False
         baseline.write_text(render(reduced), encoding="utf-8")
@@ -288,7 +288,7 @@ def tree_check() -> bool:
                   "does not clear")
             return False
         dto_path.write_text(
-            "domain/thing.h nd_absent_t stale registration\n",
+            "domains/thing.h nd_absent_t stale registration\n",
             encoding="utf-8")
         stale_dto = dto_failures(first, load_dto(dto_path))
         if len(stale_dto) != 1 or "nd_absent_t" not in stale_dto[0]:
@@ -296,7 +296,7 @@ def tree_check() -> bool:
                   f"{stale_dto}")
             return False
         dto_path.write_text(
-            "domain/thing.h nd_thing_t self-check value record\n",
+            "domains/thing.h nd_thing_t self-check value record\n",
             encoding="utf-8")
         header.write_text(header.read_text(encoding="utf-8")
                           + "typedef struct { int probe; } nd_probe_t;\n",
@@ -316,7 +316,7 @@ def tree_check() -> bool:
             print(f"public structs self-check failed: removed struct reported "
                   f"{stale}")
             return False
-        added_set = {"domain/thing.h": {"nd_union_t", "nd_probe_t"}}
+        added_set = {"domains/thing.h": {"nd_union_t", "nd_probe_t"}}
         text, rejected = update(added_set, load(baseline), None)
         if text is not None or len(rejected) != 1 or "nd_probe_t" not in rejected[0]:
             print(f"public structs self-check failed: silent raise not "
@@ -326,8 +326,8 @@ def tree_check() -> bool:
         if rejected or text is None or "--allow-raise: self-check DTO" not in text:
             print("public structs self-check failed: reasoned raise not written")
             return False
-        text, rejected = update({"domain/thing.h": set()},
-                                {"domain/thing.h": {"nd_union_t"}}, None)
+        text, rejected = update({"domains/thing.h": set()},
+                                {"domains/thing.h": {"nd_union_t"}}, None)
         if rejected or text is None:
             print("public structs self-check failed: removal rejected")
             return False

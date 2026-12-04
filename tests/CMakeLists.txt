@@ -24,18 +24,18 @@ target_include_directories(test_fakes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${BLADE
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
-    ${BLADE_ROOT}/targets/stategrid_meter/app
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app
     ${BLADE_ROOT}/components/profiles/stategrid_single/include
 )
 
 file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
-    "${BLADE_ROOT}/domain/common/*.c"
-    "${BLADE_ROOT}/domain/metering/*.c"
-    "${BLADE_ROOT}/domain/tariff/*.c"
-    "${BLADE_ROOT}/domain/load_control/*.c"
-    "${BLADE_ROOT}/domain/events/*.c"
-    "${BLADE_ROOT}/domain/freeze/*.c"
-    "${BLADE_ROOT}/domain/security/*.c"
+    "${BLADE_ROOT}/domains/common/*.c"
+    "${BLADE_ROOT}/domains/metering/*.c"
+    "${BLADE_ROOT}/domains/power_control/tariff/*.c"
+    "${BLADE_ROOT}/domains/power_control/load_control/*.c"
+    "${BLADE_ROOT}/domains/telemetry/events/*.c"
+    "${BLADE_ROOT}/domains/telemetry/freeze/*.c"
+    "${BLADE_ROOT}/domains/common/security/*.c"
 )
 add_library(blade_domain STATIC ${DOMAIN_SOURCES})
 target_include_directories(blade_domain PUBLIC ${BLADE_ROOT})
@@ -44,7 +44,7 @@ add_library(blade_components STATIC
     ${BLADE_ROOT}/components/core/bus/nd_bus.c
     ${BLADE_ROOT}/components/core/buf/nd_buf.c
     ${BLADE_ROOT}/components/services/maintenance/nd_maintenance.c
-    ${BLADE_ROOT}/domain/security/esam_result.c
+    ${BLADE_ROOT}/domains/common/security/esam_result.c
     ${BLADE_ROOT}/components/services/time_format/time_format.c
     ${BLADE_ROOT}/components/services/push/push.c
     ${BLADE_ROOT}/components/services/mbus/mbus_client.c
@@ -53,11 +53,11 @@ target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_components PUBLIC blade_domain)
 
 add_library(blade_board_transport STATIC
-    ${BLADE_ROOT}/targets/stategrid_meter/board/board_transport.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_transport.c
 )
 target_include_directories(blade_board_transport PUBLIC
     ${BLADE_ROOT}
-    ${BLADE_ROOT}/targets/stategrid_meter/board)
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board)
 
 add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_axdr.c
@@ -110,22 +110,22 @@ add_library(blade_idis_skeleton STATIC
 target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 
 add_library(blade_infra STATIC
-    ${BLADE_ROOT}/components/core/types/bitarithm.c
+    ${BLADE_ROOT}/components/core/utils/bitarithm.c
     ${BLADE_ROOT}/components/core/fifo/fifo.c
-    ${BLADE_ROOT}/components/core/types/list.c
+    ${BLADE_ROOT}/components/core/utils/list.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
     ${BLADE_ROOT}/infra/drivers/storage/block/block_ops.c
     ${BLADE_ROOT}/infra/drivers/metering/rn8209/rn8209.c
     ${BLADE_ROOT}/infra/drivers/security/esam/esam.c
-    ${BLADE_ROOT}/infra/memory/byte_store.c
-    ${BLADE_ROOT}/infra/memory/sector_store.c
-    ${BLADE_ROOT}/infra/memory/file_store.c
-    ${BLADE_ROOT}/infra/memory/parameter_store.c
-    ${BLADE_ROOT}/infra/storage/pulse_store.c
-    ${BLADE_ROOT}/infra/storage/pulse_snapshot.c
-    ${BLADE_ROOT}/infra/storage/block_memory.c
-    ${BLADE_ROOT}/infra/storage/freeze_layout.c
+    ${BLADE_ROOT}/components/storage/memory/byte_store.c
+    ${BLADE_ROOT}/components/storage/memory/sector_store.c
+    ${BLADE_ROOT}/components/storage/memory/file_store.c
+    ${BLADE_ROOT}/components/storage/memory/parameter_store.c
+    ${BLADE_ROOT}/components/storage/engine/pulse_store.c
+    ${BLADE_ROOT}/components/storage/engine/pulse_snapshot.c
+    ${BLADE_ROOT}/components/storage/engine/block_memory.c
+    ${BLADE_ROOT}/components/storage/engine/freeze_layout.c
 )
 target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_infra PUBLIC blade_domain)
@@ -134,8 +134,8 @@ add_library(blade_target_stategrid STATIC
     ${BLADE_ROOT}/components/profiles/stategrid_single/persistence/legacy_energy_codec.c
     ${BLADE_ROOT}/components/profiles/stategrid_single/persistence/legacy_energy_store.c
     ${BLADE_ROOT}/components/profiles/stategrid_single/persistence/legacy_tariff_parser.c
-    ${BLADE_ROOT}/targets/stategrid_meter/app/tariff_lookup.c
-    ${BLADE_ROOT}/targets/stategrid_meter/app/display/backlight_control.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/tariff_lookup.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/display/backlight_control.c
 )
 target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
 
@@ -160,8 +160,8 @@ target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_compone
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c"
-    "${BLADE_ROOT}/targets/idis_single/tests/unit/*.c"
-    "${BLADE_ROOT}/targets/stategrid_meter/tests/unit/*.c")
+    "${BLADE_ROOT}/targets/metering/idis_single/tests/unit/*.c"
+    "${BLADE_ROOT}/targets/metering/stategrid_single/tests/unit/*.c")
 foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
@@ -171,7 +171,7 @@ foreach(src ${TEST_SOURCES})
     target_compile_options(${name} PRIVATE -Wno-missing-prototypes
                                             -Wno-missing-braces
                                             -Wno-missing-field-initializers)
-    if(src MATCHES "/targets/idis_single/tests/unit/"
+    if(src MATCHES "/targets/metering/idis_single/tests/unit/"
        OR name STREQUAL "test_dlms_assoc"
        OR name STREQUAL "test_dlms_apdu"
        OR name STREQUAL "test_axdr")
@@ -182,9 +182,9 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/stategrid_meter/app/meter_base_adapter.c)
+            ${BLADE_ROOT}/targets/metering/stategrid_single/app/meter_base_adapter.c)
         target_include_directories(${name} PRIVATE
-            ${BLADE_ROOT}/targets/stategrid_meter/app)
+            ${BLADE_ROOT}/targets/metering/stategrid_single/app)
         target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
         target_link_options(${name} PRIVATE -Wl,--gc-sections)
     endif()
@@ -204,7 +204,7 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name MATCHES "^test_metering_energy_")
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/stategrid_meter/app/metering_energy_adapter.c)
+            ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering_energy_adapter.c)
     endif()
     if(NOT name STREQUAL "test_meter_base_port")
         target_link_libraries(${name} PRIVATE test_fakes)
@@ -213,11 +213,11 @@ foreach(src ${TEST_SOURCES})
 endforeach()
 
 target_include_directories(test_file_persistence PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter
+    ${BLADE_ROOT}/targets/metering/stategrid_single
 )
 
 target_sources(test_demand_adapter PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/metering/demand_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering/demand_adapter.c
 )
 
 # rn8209c_get lives in the legacy metering translation unit. The test drives
@@ -225,20 +225,20 @@ target_sources(test_demand_adapter PRIVATE
 target_link_libraries(test_time_format PRIVATE blade_components)
 
 target_sources(test_event_catalog PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/event_oad_view.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/protocol698/event_oad_view.c
 )
 target_sources(test_record_capture PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/record_capture_view.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/protocol698/record_capture_view.c
 )
 target_sources(test_power_event PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/event_oad_view.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/protocol698/event_oad_view.c
 )
 target_sources(test_program_list PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/protocol698/event_oad_view.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/protocol698/event_oad_view.c
 )
 
 target_sources(test_security_mode PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/security_mode_map.c
 )
 
 target_sources(test_ota_verify PRIVATE
@@ -246,48 +246,48 @@ target_sources(test_ota_verify PRIVATE
 )
 
 target_sources(test_report_policy PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_policy.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/dl698_report_policy.c
 )
 target_sources(test_report_retry PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_retry.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/dl698_report_retry.c
 )
 
 target_sources(test_security_mode_map PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/security_mode_map.c
 )
 
 target_sources(test_tariff_check_645 PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/protocol645/ctl_14_check.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/protocol645/ctl_14_check.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_include_directories(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/components/protocol/dl645
-    ${BLADE_ROOT}/targets/stategrid_meter/app
-    ${BLADE_ROOT}/targets/stategrid_meter
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app
+    ${BLADE_ROOT}/targets/metering/stategrid_single
 )
 target_compile_options(test_tariff_check_645 PRIVATE
     -ffunction-sections -fdata-sections
 )
 target_link_options(test_tariff_check_645 PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/stategrid_meter/protocol645/ctl_14_check.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/protocol645/ctl_14_check.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration;-ffunction-sections;-fdata-sections"
 )
 
 target_sources(test_relay_control_ui PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/relay_control_ui.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/relay_control_ui.c
 )
 
 target_sources(test_rn8209c_get PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/metering/electrical_measurement.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering/electrical_measurement.c
 )
 target_include_directories(test_rn8209c_get PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_link_libraries(test_rn8209c_get PRIVATE m)
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/stategrid_meter/app/metering/electrical_measurement.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering/electrical_measurement.c
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
 )
 
@@ -309,18 +309,18 @@ target_sources(test_nd645_engine PRIVATE
     ${BLADE_ROOT}/components/protocol/dl645/nd645_request.c
 )
 target_sources(test_dl645_object_port_root PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/dl645_object_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/dl645_object_port.c
 )
 target_sources(test_display_data_port PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/display_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/display_data_adapter.c
 )
 target_sources(test_freeze_data_port PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/freeze_data_adapter.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/freeze_data_adapter.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_event_data_port PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/event_data_adapter.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/event_data_adapter.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
@@ -339,7 +339,7 @@ target_sources(test_nd698_axdr PRIVATE
 )
 target_sources(test_nd698_session PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
@@ -349,13 +349,13 @@ target_sources(test_nd698_esam PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
 )
 target_sources(test_dl698_esam_port PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/security/dl698_esam_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/security/dl698_esam_port.c
 )
 target_sources(test_esam_port_bounds PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/security/dl698_esam_port.c
-    ${BLADE_ROOT}/targets/stategrid_meter/security/fr_698_esam.c
-    ${BLADE_ROOT}/targets/stategrid_meter/security/esam_pro.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/security/dl698_esam_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/security/fr_698_esam.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/security/esam_pro.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
@@ -364,7 +364,7 @@ target_compile_options(test_esam_port_bounds PRIVATE
     -ffunction-sections -fdata-sections)
 target_link_options(test_esam_port_bounds PRIVATE -Wl,--gc-sections)
 target_include_directories(test_esam_port_bounds PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/security
+    ${BLADE_ROOT}/targets/metering/stategrid_single/security
     ${BLADE_ROOT}/components/protocol/dl698
 )
 target_sources(test_nd698_report PRIVATE
@@ -383,7 +383,7 @@ target_sources(test_nd698_engine PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_report.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_time.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_nd698_security_wrap PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_frame.c
@@ -397,13 +397,13 @@ target_sources(test_nd698_security_wrap PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_report.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_time.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_nd698_request PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_request.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_time.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_nd698_object PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_object.c
@@ -411,28 +411,28 @@ target_sources(test_nd698_object PRIVATE
 target_sources(test_nd698_record PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_record.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
-    ${BLADE_ROOT}/components/core/types/utils.c
-    ${BLADE_ROOT}/components/core/types/rtc.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
+    ${BLADE_ROOT}/components/core/utils/rtc.c
 )
 target_sources(test_idis_board_transport_context PRIVATE
-    ${BLADE_ROOT}/targets/idis_single/board/board_transport.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/board_transport.c
 )
 target_sources(test_idis_uart_descriptor PRIVATE
-    ${BLADE_ROOT}/targets/idis_single/board/uart_driver.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/uart_driver.c
 )
 target_include_directories(test_idis_uart_descriptor PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_idis_board_eeprom_state PRIVATE
-    ${BLADE_ROOT}/targets/idis_single/board/board_eeprom.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/board_eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
 )
 target_include_directories(test_idis_board_eeprom_state PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_idis_board_flash_state PRIVATE
-    ${BLADE_ROOT}/targets/idis_single/app/board_ports.c
-    ${BLADE_ROOT}/targets/idis_single/board/board_flash.c
+    ${BLADE_ROOT}/targets/metering/idis_single/app/board_ports.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/board_flash.c
 )
 target_include_directories(test_idis_board_flash_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -444,9 +444,9 @@ target_compile_options(test_idis_board_flash_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_storage_state PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/app/storage_device.c
-    ${BLADE_ROOT}/targets/stategrid_meter/board/board_eeprom.c
-    ${BLADE_ROOT}/targets/stategrid_meter/board/board_flash.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/storage_device.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_eeprom.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_flash.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
 )
@@ -455,39 +455,39 @@ target_include_directories(test_stategrid_storage_state PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
-    ${BLADE_ROOT}/targets/stategrid_meter/board
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board
 )
 target_compile_options(test_stategrid_storage_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/board/board_esam.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_esam.c
 )
 target_include_directories(test_stategrid_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
-    ${BLADE_ROOT}/targets/stategrid_meter/board
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board
 )
 target_compile_options(test_stategrid_esam_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_rn8209_state PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/board/board_rn8209.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_rn8209.c
 )
 target_include_directories(test_stategrid_rn8209_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
-    ${BLADE_ROOT}/targets/stategrid_meter/board
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board
 )
 target_compile_options(test_stategrid_rn8209_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_idis_board_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/idis_single/board/board_esam.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/board_esam.c
 )
 target_include_directories(test_idis_board_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -503,13 +503,13 @@ target_compile_options(test_idis_board_esam_state PRIVATE
 # It is vendor-style code with implicit declarations and unused helpers, so it
 # keeps its own -w; the test file itself stays under the shared warning flags.
 target_sources(test_mbase_search_counts PRIVATE
-    ${BLADE_ROOT}/targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
-    ${BLADE_ROOT}/components/core/types/utils.c
-    ${BLADE_ROOT}/components/core/types/list.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
+    ${BLADE_ROOT}/components/core/utils/list.c
 )
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
-    ${BLADE_ROOT}/components/core/types/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
 )
 
@@ -538,14 +538,14 @@ if(NOT FIRMWARE_SIM_MANIFEST_RESULT EQUAL 0)
 endif()
 include(${FIRMWARE_SIM_MANIFEST})
 
-set(FIRMWARE_SIM_ENTRY ${BLADE_ROOT}/targets/stategrid_meter/app/stategrid_meter_entry.c)
+set(FIRMWARE_SIM_ENTRY ${BLADE_ROOT}/targets/metering/stategrid_single/app/stategrid_meter_entry.c)
 
 # The target app translation units skip the sim's -w so callback signature
 # mismatches fail the build. GCC 11 only warns about them unless they are
 # made errors.
 set(FIRMWARE_SIM_TARGET_APPS)
 foreach(source ${FIRMWARE_SIM_SOURCES})
-    if(source MATCHES "/targets/stategrid_meter/app/")
+    if(source MATCHES "/targets/metering/stategrid_single/app/")
         list(APPEND FIRMWARE_SIM_TARGET_APPS ${source})
     endif()
 endforeach()
@@ -614,7 +614,7 @@ add_test(NAME firmware_sim
 
 add_test(NAME firmware_acceptance
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/acceptance/run.py
-            --cases ${BLADE_ROOT}/targets/stategrid_meter/tests/acceptance
+            --cases ${BLADE_ROOT}/targets/metering/stategrid_single/tests/acceptance
             --sim $<TARGET_FILE:firmware_sim>
             --workdir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/work
             --evidence-dir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/evidence

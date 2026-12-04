@@ -14,10 +14,10 @@
 
 #include <string.h>
 
-#include "domain/metering/metering.h"
-#include "infra/memory/byte_store.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/pulse_snapshot.h"
+#include "domains/metering/metering.h"
+#include "components/storage/memory/byte_store.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/pulse_snapshot.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"

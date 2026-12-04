@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/common/secure_wipe.h"
+#include "domains/common/secure_wipe.h"
 
 void setUp(void)
 {

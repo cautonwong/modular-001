@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "infra/storage/pulse_store.c"
+#include "components/storage/engine/pulse_store.c"
 
 #define STORE_BYTES 96u
 #define BASE_CAPACITY 17u      /* 12 header + at most 1 blob + 4 CRC */

@@ -2,7 +2,7 @@
 #define ND_IC_LIMITER_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
 
 typedef struct {

@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 
 #define ND_SCRIPT_PARAM_MAX 32
 #define ND_SCRIPT_TABLE_MAX 10

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/metering/metering.h"
+#include "domains/metering/metering.h"
 
 static metering_storage_t storage;
 static metering_storage_t other_storage;

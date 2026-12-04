@@ -36,7 +36,7 @@ C6.3 和 W5 行）。
 1. 拆分结构体，按限界上下文各自建聚合和记录。否决，因为字节兼容是硬约束；
    拆分要改变持久化布局，并处理旧记录的版本迁移（`docs/architecture.md`
    §2.1）。
-2. 保持结构体并把布局暴露给所有消费者。否决，因为 domain/application 会继续
+2. 保持结构体并把布局暴露给所有消费者。否决，因为 domains/application 会继续
    依赖 target 布局，`check_instance_boundary.py` 禁止这条边界
    （`docs/mbase-accessors.md` §4.1）。
 3. 保持一条持久化记录，把它降级为 target 私有的持久化格式，对外按上下文提供
@@ -70,7 +70,7 @@ C6.3 和 W5 行）。
 ## Consequences
 
 - target 内部签名仍然出现 `struct mbase_control_block_t *`。硬边界是
-  domain/application，由 `tools/check_instance_boundary.py` 强制
+  domains/application，由 `tools/check_instance_boundary.py` 强制
   （`docs/mbase-accessors.md` §4.3 末段）。
 - 字段访问必须走生成宏。新增直接字段访问会让 `stategrid_meter:mbase` 失败；
   布局操作只剩生成的 persistence 头（`docs/mbase-accessors.md` §5 P5、§7）。
@@ -111,4 +111,4 @@ C6.3 和 W5 行）。
 - 第二个产品必须共享同一条 mbase 记录。target 私有归属不再成立，记录要移入
   共享持久化组件，并自带版本和迁移路径。
 - 生成宏无法表达某类真实访问，例如需要运行期字段选择。那时先补生成器能力，
-  仍不把布局暴露给 domain/application。
+  仍不把布局暴露给 domains/application。

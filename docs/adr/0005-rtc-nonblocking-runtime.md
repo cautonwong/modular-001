@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted。适用于 `targets/idis_single` 与 `targets/stategrid_meter` 的运行时
+Accepted。适用于 `targets/metering/idis_single` 与 `targets/metering/stategrid_single` 的运行时
 模型；W2-01a 之后 IDIS 的裸机和 FreeRTOS 入口共用同一个零 OS `app_core`。
 取代 [ADR-0004](0004-rtos-thread-model.md) 的 worker 高一级原子性做法。由
 `check:rtos-model`、`check-arm.sh`、host 单测和 formal 门禁守护。

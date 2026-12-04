@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Keep tariff table limits defined only in domain/tariff.
+"""Keep tariff table limits defined only in domains/power_control/tariff.
 
 The legacy mappers used their own MaxSeasonNum/MaxTouNum/MaxFeeNum/
 MaxHolidayNum/MaxTouTabNum copies; the table validator reads the
-ND_TARIFF_MAX_* values from domain/tariff/tariff.h. A second definition of
-any legacy name outside domain/tariff means a mapper can drift from the
+ND_TARIFF_MAX_* values from domains/power_control/tariff/tariff.h. A second definition of
+any legacy name outside domains/power_control/tariff means a mapper can drift from the
 validated limits again.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASES = ("domain", "application", "components", "targets", "infra")
+BASES = ("domains", "application", "components", "targets", "infra")
 SKIP_PARTS = {"build", "backupfiles"}
 LEGACY = ("MaxSeasonNum", "MaxTouNum", "MaxFeeNum", "MaxHolidayNum",
           "MaxTouTabNum")
@@ -38,21 +38,21 @@ def scan(root: Path = ROOT) -> list[str]:
             if path.suffix not in (".c", ".h") or SKIP_PARTS & set(path.parts):
                 continue
             rel = path.relative_to(root).as_posix()
-            if rel.startswith("domain/tariff/"):
+            if rel.startswith("domains/power_control/tariff/"):
                 continue
             text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
             for match in DEFINE.finditer(text):
                 line = text.count("\n", 0, match.start()) + 1
                 found.append(f"{rel}:{line}: defines {match.group(1)} outside "
-                             "domain/tariff; use ND_TARIFF_MAX_*")
+                             "domains/power_control/tariff; use ND_TARIFF_MAX_*")
     return found
 
 
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain" / "tariff").mkdir(parents=True)
-        (root / "domain" / "tariff" / "tariff.h").write_text(
+        (root / "domains" / "tariff").mkdir(parents=True)
+        (root / "domains" / "tariff" / "tariff.h").write_text(
             "#define ND_TARIFF_MAX_FEES 12\n", encoding="utf-8")
         (root / "targets" / "app").mkdir(parents=True)
         (root / "targets" / "app" / "clean.c").write_text(
@@ -87,7 +87,7 @@ def main() -> int:
         print(f"error: {message}", file=sys.stderr)
     if found:
         return 1
-    print("tariff limits ok (defined only in domain/tariff)")
+    print("tariff limits ok (defined only in domains/power_control/tariff)")
     return 0
 
 

@@ -10,7 +10,7 @@
 #define AT(seconds) (BASE + (seconds))
 
 /* Goldens are the 28 B maxima block whose layout is nd_demand_persist_t in
- * targets/stategrid_meter/app/metering/demand_adapter.c: one version byte, one
+ * targets/metering/stategrid_single/app/metering/demand_adapter.c: one version byte, one
  * reserved byte, a little-endian CRC-16/X-25 over the block with the CRC field
  * zero, then the max value, max fee and max time arrays for both demand
  * objects. record-retrieval.md only records that the block occupies 28 B of

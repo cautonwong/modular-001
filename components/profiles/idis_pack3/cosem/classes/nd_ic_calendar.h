@@ -2,8 +2,8 @@
 #define ND_IC_CALENDAR_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
-#include "domain/tariff/activity_calendar.h"
+#include "domains/common/store.h"
+#include "domains/power_control/tariff/activity_calendar.h"
 
 #define ND_IDIS_CAL_MAX_SEASONS 4
 #define ND_IDIS_CAL_MAX_WEEKS 4

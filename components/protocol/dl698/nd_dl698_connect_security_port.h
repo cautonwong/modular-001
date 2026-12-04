@@ -40,7 +40,7 @@ typedef struct {
     uint16_t info_capacity;
 } nd_dl698_connect_info_t;
 
-/* Cardinality >= 2 protocol seam: targets/stategrid_meter/app/dl698_connect_security_port.c
+/* Cardinality >= 2 protocol seam: targets/metering/stategrid_single/app/dl698_connect_security_port.c
  * and the host fake in tests/unit/test_nd698_session.c. -fstack-usage: callees are
  * those implementations only. */
 typedef struct nd_dl698_connect_security_port {

@@ -3,9 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "infra/memory/byte_store.h"
-#include "infra/memory/file_store.h"
-#include "infra/memory/parameter_store.h"
+#include "components/storage/memory/byte_store.h"
+#include "components/storage/memory/file_store.h"
+#include "components/storage/memory/parameter_store.h"
 #include "targets/host/composition.h"
 
 #define EEPROM_SIZE (64u * 1024u)

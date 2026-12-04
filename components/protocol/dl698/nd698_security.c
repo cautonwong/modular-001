@@ -3,8 +3,8 @@
 #include <stddef.h>
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
-#include "domain/security/security_mode.h"
-#include "domain/security/security_request.h"
+#include "domains/common/security/security_mode.h"
+#include "domains/common/security/security_request.h"
 
 uint8_t nd698_security_choice_from_wire(uint8_t wire_choice)
 {

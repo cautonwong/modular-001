@@ -3,10 +3,10 @@
 
 #include <stdint.h>
 
-#include "domain/common/store.h"
-#include "domain/metering/energy.h"
-#include "domain/metering/energy_set.h"
-#include "domain/metering/pulse_store.h"
+#include "domains/common/store.h"
+#include "domains/metering/energy.h"
+#include "domains/metering/energy_set.h"
+#include "domains/metering/pulse_store.h"
 
 /* EEPROM map for the two IDIS targets: adjacent 1 KiB snapshot slots. */
 #define ND_IDIS_ENERGY_BASE_OFFSET 0xE800u

@@ -315,7 +315,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   让清除后的证明扫描读失败，断言 release 返回 -1、22 个 ring 已清空、
   marker 已空白，重试幂等成功。最后一条固定了“release 可能已经完成却仍
   报告失败并重新 hold”的语义：操作员重试即可，不会重复破坏其它数据。
-- 验收 `idis.legacy-profile-hold`（`targets/idis_single/tests/acceptance`）：
+- 验收 `idis.legacy-profile-hold`（`targets/metering/idis_single/tests/acceptance`）：
   在 `flash.bin` 的 4096 写入 pre-v4 LOAD_PROFILE_1 元数据，host runner 连续
   启动两次，断言 `profiles=22`、`event=12`（hold 可观测）、`legacy_held=1`、
   `billing=0` 和 `event_log=0`（append 被拒），并逐字节核对旧元数据未被

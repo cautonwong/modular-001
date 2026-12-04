@@ -7,8 +7,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/pulse_store.h"
 
 #define JOURNAL_BYTES 16384u
 #define BASE_BYTES 1024u

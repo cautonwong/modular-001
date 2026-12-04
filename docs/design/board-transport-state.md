@@ -3,11 +3,11 @@
 2026-11-24。基线 main ea34a823。范围：两个 IDIS target 的板级传输状态，
 每 target 一份，共 8 个符号：
 
-- `targets/idis_single/board/board_transport_soc.c`：`uart_rx`、`uart_tx`、
+- `targets/metering/idis_single/board/board_transport_soc.c`：`uart_rx`、`uart_tx`、
   `spi_dma`、`spi_dma_ready`
-- `targets/idis_single/board/uart_driver.c`：`uart_dev`、`uart_tx_fifo`、
+- `targets/metering/idis_single/board/uart_driver.c`：`uart_dev`、`uart_tx_fifo`、
   `uart_rx_fifo`
-- `targets/idis_single/board/board_rn8209.c`：`uart_ready`
+- `targets/metering/idis_single/board/board_rn8209.c`：`uart_ready`
 
 freertos target 是同一份文件的副本，行号和访问方式相同；差异只在定时
 回调的运行上下文（见 1.2）。只读设计，不改产品 C、配置、测试或 mutable

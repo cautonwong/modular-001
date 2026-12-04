@@ -1,13 +1,13 @@
 #include "unity.h"
 
-#include "domain/common/clock_value.h"
-#include "domain/events/event_record.h"
-#include "domain/freeze/capture.h"
-#include "domain/load_control/disconnect.h"
-#include "domain/metering/demand_history.h"
-#include "domain/metering/energy_set.h"
-#include "domain/metering/measurement.h"
-#include "domain/tariff/activity_calendar.h"
+#include "domains/common/clock_value.h"
+#include "domains/telemetry/events/event_record.h"
+#include "domains/telemetry/freeze/capture.h"
+#include "domains/power_control/load_control/disconnect.h"
+#include "domains/metering/demand_history.h"
+#include "domains/metering/energy_set.h"
+#include "domains/metering/measurement.h"
+#include "domains/power_control/tariff/activity_calendar.h"
 
 void setUp(void) {}
 void tearDown(void) {}

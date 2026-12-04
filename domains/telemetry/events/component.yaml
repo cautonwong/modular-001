@@ -1,0 +1,6 @@
+name: domain.telemetry.events
+version: 0.1.0
+layer: domain
+paths: [domains/telemetry/events]
+dependencies: [domain.common, domain.metering]
+legacy: false

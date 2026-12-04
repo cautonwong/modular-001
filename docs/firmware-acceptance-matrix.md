@@ -45,10 +45,10 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | X 范围 | 排除理由 |
 |---|---|
 | `components/core/fifo` 和 `components/core/types` 的 FIFO、list、bitarithm | 基础设施，已有单元测试 |
-| `infra/memory` 的 arena、byte_store | 基础设施，已有单元测试 |
+| `components/storage/memory` 的 arena、byte_store | 基础设施，已有单元测试 |
 | A-XDR、645/698 帧编解码 | 由协议用例间接覆盖，不单独签收 |
 | `infra/boot`、bootloader、启动汇编 | 不属于应用固件验收 |
-| `targets/stategrid_meter/board`、`soc`、`driver_entry.c` | 板级/SoC 胶水，孪生用桩替代 |
+| `targets/metering/stategrid_single/board`、`soc`、`driver_entry.c` | 板级/SoC 胶水，孪生用桩替代 |
 | component.yaml `exclude` 的未构建源 | 不在产品二进制内 |
 | 生产校准、厂测模式、`Rn8209Adj_K` | 工厂流程，不是现场业务 |
 | 主机 `struct tm` 字节布局 | 主机工具链差异，不是 ARM 契约 |
@@ -149,7 +149,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-MET-011 | 费率索引越界 | 配置非法费率号/未定义寄存器 | 配置期非法费率号返回 DAR 19，已定义费率槽写入并回读 | A | P1 | 无（非法费率数 13 返回 DAR 19，2 个费率写入成功并回读；运行期越界无注入路径，`meter tariff` 限制 0..12） |
 | ACC-MET-012 | 温度/电池输入 | 注入温度、电池电压 | 温度、电池电压读数可读且标度正确；电池欠压置位、恢复后清除 LCD 电池段 | A | P2 | 无（读数、标度与 LCD 电池段已覆盖；温度越限没有产品事件路径；欠压驱动告警背光需要告警配置字 bit 0x00400000，未纳入本行判据） |
 | ACC-INPUT-PULSE | 脉冲输入换算 | 脚本注入脉冲 | 按表常数与 cal 字换算正向有功电能 | A | P0 | 无 |
-| ACC-MET-005-MANIFEST | 需量聚合源清单 | 解析 product.yaml 闭包 | 选择 domain 需量聚合、排除 legacy 暂存、源码无 malloc | A | P1 | 无 |
+| ACC-MET-005-MANIFEST | 需量聚合源清单 | 解析 product.toml 闭包 | 选择 domain 需量聚合、排除 legacy 暂存、源码无 malloc | A | P1 | 无 |
 
 ### 6.4 费率与结算
 
@@ -158,7 +158,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-TAR-001 | 季节表切换 | 设定季节边界，跨边界 | 选中正确日表 | A | P0 | 无 |
 | ACC-TAR-002 | 日时段/费率切换 | 跨时段边界 | 当前费率正确，电能入对应槽 | A | P0 | 无 |
 | ACC-TAR-003 | 节假日/休息日 | 设定节假日和工作日掩码 | 选中休息日表 | A | P1 | 无（698 SET 0x4011 写入 2021-05-01 假日表后 GET 回读一致；工作日掩码把该周六选中休息日表 3，假日表优先选出表 2） |
-| ACC-TAR-004 | 阶梯电价 | 跨阶梯阈值 | 阶梯号和电价正确 | X | P1 | 产品路径未进固件：`targets/stategrid_meter/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 |
+| ACC-TAR-004 | 阶梯电价 | 跨阶梯阈值 | 阶梯号和电价正确 | X | P1 | 产品路径未进固件：`targets/metering/stategrid_single/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 |
 | ACC-TAR-008 | 阶梯结算/切换冻结 | 跨阶梯结算点 | 阶梯结算冻结与事件正确 | X | P1 | 阶梯结算/切换冻结依赖被排除的 `gs_step_bill.c`，固件没有产品路径 |
 | ACC-TAR-009 | TOU 边界与节假日优先 | 时段起点/终点、节假日与休息日重叠 | 起点含、终点不含；节假日与休息日重叠按写入顺序优先级 | A | P0 | 无（00:15 起点含、终点不含；2021-05-01 假日表覆盖休息日表 3。残余：实现是固定节假日优先，`docs/firmware-acceptance-spec-notes.md` 记录与标准写入顺序优先的冲突，未在本行裁决） |
 | ACC-TAR-005 | 结算日/月结 | 跨结算日 | 结算电能、需量、冻结正确 | X | P0 | 结算电能未实现：同一 component.yaml:6 排除 `gs_month_bill.c`；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 |

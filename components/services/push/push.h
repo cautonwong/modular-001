@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 
 #define ND_PUSH_SETUPS 8
 #define ND_PUSH_DESTINATION_MAX 32

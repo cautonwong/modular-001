@@ -2,8 +2,8 @@
 #define ND_IC_REGISTER_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/events/power_failure.h"
-#include "domain/metering/energy_set.h"
+#include "domains/telemetry/events/power_failure.h"
+#include "domains/metering/energy_set.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_clock.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_average.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_pq.h"

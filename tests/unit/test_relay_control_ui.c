@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "domain/load_control/load_control.h"
-#include "targets/stategrid_meter/app/relay_control_ui.h"
+#include "domains/power_control/load_control/load_control.h"
+#include "targets/metering/stategrid_single/app/relay_control_ui.h"
 
 static relay_control_ui_state_t ui;
 

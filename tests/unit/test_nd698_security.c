@@ -3,8 +3,8 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_security.h"
-#include "domain/security/security_mode.h"
-#include "domain/security/security_request.h"
+#include "domains/common/security/security_mode.h"
+#include "domains/common/security/security_request.h"
 
 static int request_result;
 static int mode_result;

@@ -1,7 +1,7 @@
 #include "unity.h"
 #include <string.h>
 
-#include "domain/tariff/activity_calendar.h"
+#include "domains/power_control/tariff/activity_calendar.h"
 
 static const nd_calendar_action_t actions[] = {
     {.start = {8, 0, 0, 0}, .script_ln = {1, 2, 3, 4, 5, 6},

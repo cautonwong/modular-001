@@ -3,12 +3,12 @@
 
 #include <stdint.h>
 
-#include "domain/common/calendar.h"
-#include "domain/load_control/load_control.h"
-#include "domain/metering/demand.h"
-#include "domain/metering/energy.h"
-#include "domain/metering/metering.h"
-#include "domain/tariff/tariff.h"
+#include "domains/common/calendar.h"
+#include "domains/power_control/load_control/load_control.h"
+#include "domains/metering/demand.h"
+#include "domains/metering/energy.h"
+#include "domains/metering/metering.h"
+#include "domains/power_control/tariff/tariff.h"
 
 typedef struct {
     nd_energy_direction_t direction;

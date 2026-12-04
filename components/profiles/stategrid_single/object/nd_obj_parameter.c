@@ -1,9 +1,9 @@
 #include <string.h>
 
 #include "components/core/ports/resource_access.h"
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "domain/tariff/tariff.h"
+#include "domains/power_control/tariff/tariff.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 

@@ -92,7 +92,7 @@ typedef enum {
     ND_DL698_REPORT_STORAGE_WRITE
 } nd_dl698_report_storage_action_t;
 
-/* Cardinality >= 2 protocol seam: targets/stategrid_meter/app/dl698_report_port.c
+/* Cardinality >= 2 protocol seam: targets/metering/stategrid_single/app/dl698_report_port.c
  * and the host fake in tests/unit/test_nd698_report.c. -fstack-usage: callees are
  * those implementations only. */
 typedef struct nd_dl698_report_port {

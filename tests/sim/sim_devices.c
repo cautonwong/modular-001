@@ -4,9 +4,9 @@
 
 #include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "support/file_store.h"
-#include "targets/stategrid_meter/board/board_eeprom.h"
-#include "targets/stategrid_meter/board/board_flash.h"
-#include "targets/stategrid_meter/board/board_rn8209.h"
+#include "targets/metering/stategrid_single/board/board_eeprom.h"
+#include "targets/metering/stategrid_single/board/board_flash.h"
+#include "targets/metering/stategrid_single/board/board_rn8209.h"
 
 static file_store_t eeprom_store;
 static file_store_t flash_store;

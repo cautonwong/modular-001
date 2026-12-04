@@ -2,7 +2,7 @@
 
 Date: 2026-11-25. Baseline: `9e96b789`.
 
-`domain/tariff` owns the tariff table limits and one validator that both the
+`domains/power_control/tariff` owns the tariff table limits and one validator that both the
 645 and the 698 configuration paths call. Before this change each mapper read
 the legacy EEPROM bytes and applied its own bounds; the two rule sets differed
 on day-table/fee bounds, spacing and wrap handling.

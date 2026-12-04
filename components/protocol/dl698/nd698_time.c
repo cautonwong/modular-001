@@ -1,6 +1,6 @@
 #include "components/protocol/dl698/nd698_time.h"
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 
 #define EPOCH_MINUTES (24u * 60u)
 

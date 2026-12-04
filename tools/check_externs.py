@@ -3,7 +3,7 @@
 
 The scan covers targets/, components/ and infra/.
 Vendor trees (infra/third_party, infra/boards, infra/soc/**/vendor and
-infra/security/crypto) stay out.
+infra/third_party/netx/crypto) stay out.
 
 A declaration belongs in the header of the module that defines the
 symbol. The baseline records the current debt. The check fails when a file

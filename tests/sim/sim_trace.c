@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "cpu_surport.h"
-#include "targets/stategrid_meter/app/ram_budget.h"
+#include "targets/metering/stategrid_single/app/ram_budget.h"
 
 sim_config_t g_sim = {
     .cycles = 10,

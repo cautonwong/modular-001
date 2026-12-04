@@ -26,7 +26,7 @@ def guard(path: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--path", required=True,
-                        help="repo-relative directory, for example domain/foo")
+                        help="repo-relative directory, for example domains/foo")
     parser.add_argument("--name", help="override the derived component name")
     parser.add_argument("--layer", help="manifest layer")
     parser.add_argument("--dep", action="append", default=[],

@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "infra/memory/sector_store.h"
+#include "components/storage/memory/sector_store.h"
 
 #define SECTOR_SIZE 16u
 #define CAPACITY 64u

@@ -8,11 +8,11 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/crc32.h"
-#include "infra/storage/pulse_snapshot.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/crc32.h"
+#include "components/storage/engine/pulse_snapshot.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define SNAPSHOT_MEMORY 2048u

@@ -1,6 +1,6 @@
 # IDIS FreeRTOS 线程模型（记录与评审）
 
-状态：2026-12-04，W2-01a 单目标基线。适用于 `targets/idis_single`；裸机和
+状态：2026-12-04，W2-01a 单目标基线。适用于 `targets/metering/idis_single`；裸机和
 FreeRTOS 共用同一个 `app/`，stategrid 是裸机，不在本文范围。依据是《RTOS
 编程中的线程使用模型》工程实践指南 v2.2 的 §1、§5、§6.5、§7、§9、§13；
 本文只记录本项目怎么选、为什么、哪些没做。

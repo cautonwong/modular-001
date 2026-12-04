@@ -139,7 +139,7 @@
 <text x="835.0" y="787.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.5" font-weight="800" fill="#065F46" text-anchor="middle">telemetry/</text>
 <text x="835.0" y="807.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="middle"><tspan x="835.0" dy="0.0">事件去抖 / 告警分级 / 历史环 / 时钟</tspan><tspan x="835.0" dy="14.4">与电源故障</tspan></text>
 <rect x="950.0" y="766.0" width="212.0" height="86.0" rx="7" fill="#ECFDF5" stroke="#059669" stroke-width="1.4" />
-<text x="1056.0" y="787.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.5" font-weight="800" fill="#065F46" text-anchor="middle">domain/&lt;new&gt;/</text>
+<text x="1056.0" y="787.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.5" font-weight="800" fill="#065F46" text-anchor="middle">domains/&lt;new&gt;/</text>
 <text x="1056.0" y="807.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="middle"><tspan x="1056.0" dy="0.0">按新业务线按需扩展的纯领域有界上下文</tspan></text>
 <rect x="66.0" y="862.0" width="1098.0" height="28.0" rx="6" fill="#D1FAE5" stroke="none" stroke-width="1.5" />
 <text x="80.0" y="880.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.7" font-weight="700" fill="#065F46" text-anchor="start">100% Static Opaque 占位 (_Static_assert 双锁)</text>

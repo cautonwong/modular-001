@@ -1,7 +1,7 @@
 #ifndef ND_MEASUREMENT_PORT_H
 #define ND_MEASUREMENT_PORT_H
 
-#include "domain/metering/measurement.h"
+#include "domains/metering/measurement.h"
 
 /* Target-owned measurement channel selector, not an OBIS list. */
 typedef enum {
@@ -25,7 +25,7 @@ typedef enum {
 } nd_measure_quantity_t;
 
 /* IDIS measurement view. Possible implementations:
- * targets/idis_single/app/main.c and the host fixture in
+ * targets/metering/idis_single/app/main.c and the host fixture in
  * targets/host/idis_host_main.c. -fstack-usage: callees are those two. */
 typedef struct {
     void *ctx;

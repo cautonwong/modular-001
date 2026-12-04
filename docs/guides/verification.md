@@ -20,7 +20,7 @@ verifier 至少独立推导一个期望值，并把推导写在 VERDICT 里。ba
 
 ## 1. 编译期约束
 
-- `tools/check-arm.sh` 对 `domain/`、`components/` 用
+- `tools/check-arm.sh` 对 `domains/`、`components/` 用
   `-Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef
   -Wstrict-prototypes` 按 Cortex-M0 交叉编译。
 - `host:strict` 对共享主机代码再加 `-Wshadow -Wundef -Wstrict-prototypes
@@ -35,7 +35,7 @@ verifier 至少独立推导一个期望值，并把推导写在 VERDICT 里。ba
   - `components/profiles/idis_pack3/cosem/nd_idis_registry.h`：注册表条目、RAM 镜像、
     EEPROM 地址空间。
   - `components/profiles/idis_pack3/cosem/nd_idis_profile_table.h`：表项数不超过聚合容量。
-  - `domain/common/allocator.h`：`ND_ALLOC_ALIGNMENT`；每个通过分配器获得的
+  - `domains/common/allocator.h`：`ND_ALLOC_ALIGNMENT`；每个通过分配器获得的
     聚合在自己的 `.c` 里断言 `_Alignof` 不超过该值。
   - `components/profiles/stategrid_single/persistence/legacy_energy_layout.h`：掉电保存区
     偏移不变。
@@ -124,9 +124,9 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 - `tests/unit/test_calendar.c`
   - 2000-2099 的每一天：`total_day` 单调递增且 `from_total_day` 往返一致。
   - 记录两位年份公式在 2100 年回绕的既有约束。
-- `targets/idis_single/tests/unit/test_idis_registry.c`
+- `targets/metering/idis_single/tests/unit/test_idis_registry.c`
   - 有效 blob 的每个字节位置取遍 0..255，除原值外全部被校验和/格式检查拒绝。
-- `targets/idis_single/tests/unit/test_idis_single_action.c`
+- `targets/metering/idis_single/tests/unit/test_idis_single_action.c`
   - 持久化记录的 `time_count` 取遍 0..8 通过，9..255 全部拒绝。
 - `tests/unit/test_bitarithm.c`
   - 全部 16 位输入与参考实现逐位比较 `msb`、`lsb` 和置位数。
@@ -135,12 +135,12 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
     第一个置位之后不再计数（TLA+ 前缀不变量的实现侧）。
   - 三个 marker 的 16 字节各取一个 bit 翻转（384 个样本）：CRC 失败的 slot
     被跳过，replay 总数保持 6 且不重复计数。
-- `targets/idis_single/tests/unit/test_profile_store.c`
+- `targets/metering/idis_single/tests/unit/test_profile_store.c`
   - 元数据前 32 字节逐字节取遍 0..255，初始化、条目数和索引读取在任意损坏下不越界。
-- `targets/idis_single/tests/unit/test_idis_profile_window.c`
+- `targets/metering/idis_single/tests/unit/test_idis_profile_window.c`
   - 128 条记录的整表 GET 在窗口关闭和开启下返回逐字节相同的响应；后备读从
     128 次整槽读降到 4 次扇区填充，即触达的扇区数。
-- `targets/stategrid_meter/tests/unit/test_mbase_search_counts.c`
+- `targets/metering/stategrid_single/tests/unit/test_mbase_search_counts.c`
   - 64 slot 的 mbase 环按序号（mode 1）和时间（mode 2）各查一次。计数趟只付
     mark 搜索，实测 15 / 19 次 4 字节 mark 读，上界 30（2 次 smoke 加每趟最多
     7 个窗口、每窗口一次 mid 加一次边界读）；每条记录再付一次整槽读。

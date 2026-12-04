@@ -50,7 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import product_manifest
-from ci_matrix import cmake_dir, target_kind
+from ci_matrix import target_kind
 
 ROOT = product_manifest.ROOT
 BASELINE = ROOT / "tools/product_link_baseline.txt"
@@ -127,42 +127,45 @@ def linked_sources(spec):
     return ninja_sources(build_dir)
 
 
-def product_target_claims(index):
-    """Map product -> absolute component paths, for target ownership."""
-    claims = {}
-    for product_file in product_manifest.product_paths():
-        components, _ = product_manifest.closure(product_file, index)
-        paths = []
-        for name in components:
-            for owned in index[name].get("paths", []):
-                paths.append(os.path.normpath(str(ROOT / owned)))
-        claims[product_file.parent.name] = paths
-    return claims
+def firmware_targets(root):
+    """Firmware target directories: targets/<line>/<product> with a build."""
+    found = []
+    targets_root = root / "targets"
+    for line in sorted(targets_root.iterdir()):
+        if not line.is_dir() or line.name == "host":
+            continue
+        candidates = [line]
+        candidates += sorted(path for path in line.iterdir() if path.is_dir())
+        for target in candidates:
+            if target_kind(target) in ("cmake", "legacy"):
+                found.append(target)
+    return found
 
 
-def firmware_products(root, claims):
-    """Derive {product: spec} from the targets/ build descriptors.
+def firmware_products(root):
+    """Derive {product: spec} from each firmware target's product.toml.
 
-    A target with a CMake build is firmware and names its product with
-    set(PRODUCT ...). A target with an "iar for arm" project is firmware and
-    owns every product that selects a component under its directory. Specs
-    are the evidence readers, not a product list.
+    A target with a CMake build is firmware and names its product in
+    product.toml. A target with an "iar for arm" project is firmware and
+    names it the same way. Specs are the evidence readers, not a product
+    list.
     """
     firmware = {}
     errors = []
-    legacy_targets = []
-    for target in sorted(path for path in (root / "targets").iterdir()
-                         if path.is_dir()):
+    for target in firmware_targets(root):
         kind = target_kind(target)
+        product_file = target / "product.toml"
+        if not product_file.is_file():
+            errors.append(f"{show(target)}: firmware target has no "
+                          "product.toml")
+            continue
+        data = product_manifest.load_toml(product_file)
+        product = data.get("name")
+        if not isinstance(product, str) or not product:
+            errors.append(f"{show(product_file)}: product name is missing")
+            continue
+        target_rel = target.relative_to(root / "targets").as_posix()
         if kind == "cmake":
-            cmake = cmake_dir(target)
-            text = (cmake / "CMakeLists.txt").read_text(
-                encoding="utf-8", errors="replace")
-            match = re.search(r"^\s*set\(PRODUCT\s+([^\s)]+)\s*\)", text, re.M)
-            if not match:
-                errors.append(f"{show(target)}: firmware build sets no PRODUCT")
-                continue
-            products = [match.group(1)]
             # One target may configure several image variants. Use the
             # canonical build dir or the first variant that was built.
             canonical = root / "build" / f"ci-{target.name}"
@@ -173,30 +176,13 @@ def firmware_products(root, claims):
             build_dir = next(
                 (path for path in candidates
                  if (path / "build.ninja").is_file()), canonical)
-            spec = ("ninja", str(build_dir.relative_to(root)), target.name)
-        elif kind == "legacy":
-            legacy_targets.append(target.name)
-            if len(legacy_targets) > 1:
-                errors.append(f"{show(target)}: only one IAR firmware target is "
-                              f"supported by {FIRMWARE_LINK.name}")
-                continue
-            prefix = str(target) + os.sep
-            products = sorted(name for name, paths in claims.items()
-                              if any(path == str(target) or path.startswith(prefix)
-                                     for path in paths))
-            if not products:
-                errors.append(f"{show(target)}: firmware target has no product "
-                              f"selecting its sources")
-                continue
-            spec = ("ewp-link",)
+            entry = ("ninja", str(build_dir.relative_to(root)), target_rel)
         else:
+            entry = ("ewp-link", product, target_rel)
+        if product in firmware and firmware[product] != entry:
+            errors.append(f"{product}: mapped to more than one firmware target")
             continue
-        for product in products:
-            entry = spec if spec[0] != "ewp-link" else ("ewp-link", product)
-            if product in firmware and firmware[product] != entry:
-                errors.append(f"{product}: mapped to more than one firmware target")
-                continue
-            firmware[product] = entry
+        firmware[product] = entry
     return firmware, errors
 
 
@@ -245,7 +231,7 @@ def source_claims(index):
             for source in candidates:
                 if source.suffix == ".c":
                     raw.setdefault(os.path.normpath(str(source)), set()).add(name)
-        for source in product_manifest.component_sources(component):
+        for source in product_manifest.component_sources(component, index):
             delivered.setdefault(os.path.normpath(str(source)), set()).add(name)
     return raw, delivered
 
@@ -321,7 +307,7 @@ def accounting_errors(scope, declared, index):
     """
     errors = []
     for name in sorted(scope):
-        for source in product_manifest.component_sources(index[name]):
+        for source in product_manifest.component_sources(index[name], index):
             key = os.path.normpath(str(source))
             if key in declared or compiled_in(key):
                 continue
@@ -332,21 +318,25 @@ def accounting_errors(scope, declared, index):
 
 
 def non_firmware_errors(product_file, index):
-    product = product_file.parent.name
+    data = product_manifest.load_product(product_file)
+    product = data["name"]
     components, errors = product_manifest.closure(product_file, index)
     if errors:
         return errors
     manifest_sources = set()
     for name in components:
-        for source in product_manifest.component_sources(index[name]):
+        for source in product_manifest.component_sources(index[name], index):
             manifest_sources.add(os.path.normpath(str(source)))
-    selected = product_manifest.parse_manifest(product_file).get("components", [])
+    selection = data["selection"]
+    selected = (list(selection.get("domains", []))
+                + list(selection.get("profiles", []))
+                + list(selection.get("components", [])))
     for name in selected:
         component = index.get(name)
         if component is None:
             errors.append(f"{product}: unknown component {name}")
             continue
-        for source in product_manifest.component_sources(component):
+        for source in product_manifest.component_sources(component, index):
             if os.path.normpath(str(source)) not in manifest_sources:
                 errors.append(
                     f"{product}: {name} source {show(source)} is not in the "
@@ -361,15 +351,14 @@ def check():
     index = product_manifest.component_index()
     raw_claims, delivered_claims = source_claims(index)
     non_firmware = load_baseline(BASELINE)
-    firmware, mapping_errors = firmware_products(
-        ROOT, product_target_claims(index))
+    firmware, mapping_errors = firmware_products(ROOT)
     errors.extend(mapping_errors)
     products = {}
     scope = set()
     declared_any = set()
 
     for product_file in product_manifest.product_paths():
-        product = product_file.parent.name
+        product = product_manifest.load_product(product_file)["name"]
         products[product] = product_file
         if product not in firmware:
             if product in non_firmware:
@@ -401,12 +390,12 @@ def check():
               f"sources, {header_only} header-only")
 
     for product in sorted(set(firmware) - set(products)):
-        errors.append(f"{product}: firmware product.yaml is missing")
+        errors.append(f"{product}: firmware product.toml is missing")
 
     for product in sorted(non_firmware):
         if product not in products:
             errors.append(
-                f"{BASELINE.name}: non_firmware {product} has no product.yaml")
+                f"{BASELINE.name}: non_firmware {product} has no product.toml")
         elif product in firmware:
             errors.append(
                 f"{BASELINE.name}: non_firmware {product} is a firmware product")
@@ -506,31 +495,40 @@ def self_check():
             product_manifest.ROOT = saved_manifest_root
     with tempfile.TemporaryDirectory(prefix="product-target-self-") as tmp:
         root = Path(tmp)
-        (root / "targets/cmake_target/build").mkdir(parents=True)
-        (root / "targets/cmake_target/build/CMakeLists.txt").write_text(
-            "set(PRODUCT demo_product)\n", encoding="utf-8")
-        (root / "targets/iar_target/iar for arm").mkdir(parents=True)
-        (root / "targets/iar_target/iar for arm/demo.ewp").write_text(
+        (root / "targets/metering/cmake_target/build").mkdir(parents=True)
+        (root / "targets/metering/cmake_target/build/CMakeLists.txt").write_text(
             "", encoding="utf-8")
+        (root / "targets/metering/cmake_target/product.toml").write_text(
+            'name = "demo_product"\n', encoding="utf-8")
+        (root / "targets/metering/iar_target/iar for arm").mkdir(parents=True)
+        (root / "targets/metering/iar_target/iar for arm/demo.ewp").write_text(
+            "", encoding="utf-8")
+        (root / "targets/metering/iar_target/product.toml").write_text(
+            'name = "demo_legacy"\n', encoding="utf-8")
         (root / "targets/host").mkdir()
-        claims = {"demo_legacy": [str(root / "targets/iar_target/src/demo.c")]}
-        firmware, errors = firmware_products(root, claims)
+        firmware, errors = firmware_products(root)
         expected = {"demo_product": ("ninja", "build/ci-cmake_target",
-                                     "cmake_target"),
-                    "demo_legacy": ("ewp-link", "demo_legacy")}
+                                     "metering/cmake_target"),
+                    "demo_legacy": ("ewp-link", "demo_legacy",
+                                    "metering/iar_target")}
         if errors or firmware != expected:
             print(f"product link self-check failed: firmware targets derived "
                   f"{firmware} with errors {errors}, expected {expected}")
             return 1
-        firmware, errors = firmware_products(root, {})
-        if not any("no product" in error for error in errors):
+        (root / "targets/metering/cmake_target/product.toml").unlink()
+        firmware, errors = firmware_products(root)
+        if not any("no product.toml" in error for error in errors):
             print("product link self-check failed: a firmware target with no "
-                  f"product was accepted: {firmware} {errors}")
+                  f"product.toml was accepted: {firmware} {errors}")
             return 1
-        (root / "targets/cmake_twin/build").mkdir(parents=True)
-        (root / "targets/cmake_twin/build/CMakeLists.txt").write_text(
-            "set(PRODUCT demo_product)\n", encoding="utf-8")
-        _, errors = firmware_products(root, claims)
+        (root / "targets/metering/cmake_twin/build").mkdir(parents=True)
+        (root / "targets/metering/cmake_twin/build/CMakeLists.txt").write_text(
+            "", encoding="utf-8")
+        (root / "targets/metering/cmake_twin/product.toml").write_text(
+            'name = "demo_product"\n', encoding="utf-8")
+        (root / "targets/metering/cmake_target/product.toml").write_text(
+            'name = "demo_product"\n', encoding="utf-8")
+        _, errors = firmware_products(root)
         if not any("more than one firmware target" in error for error in errors):
             print("product link self-check failed: a product under two firmware "
                   f"targets was accepted: {errors}")

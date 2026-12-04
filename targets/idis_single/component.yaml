@@ -1,6 +1,0 @@
-name: target.idis_single
-version: 0.1.0
-layer: product
-paths: [targets/idis_single]
-dependencies: []
-legacy: false

@@ -3,7 +3,7 @@
 
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_clock.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_register.h"
-#include "domain/load_control/disconnect.h"
+#include "domains/power_control/load_control/disconnect.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_demand.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_calendar.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_extended_register.h"
@@ -22,9 +22,9 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_association.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_event.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_scheduler.h"
-#include "domain/metering/energy_set.h"
+#include "domains/metering/energy_set.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_mbus.h"
-#include "domain/events/power_failure.h"
+#include "domains/telemetry/events/power_failure.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profiles.h"
 
 /*

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/freeze/schedule.h"
+#include "domains/telemetry/freeze/schedule.h"
 
 void setUp(void) {}
 

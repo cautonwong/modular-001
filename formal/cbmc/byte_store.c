@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "infra/memory/byte_store.c"
+#include "components/storage/memory/byte_store.c"
 
 #define STORE_BYTES 8u
 

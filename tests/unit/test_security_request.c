@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "domain/security/security_request.h"
-#include "domain/security/security_mode.h"
+#include "domains/common/security/security_request.h"
+#include "domains/common/security/security_mode.h"
 
 void setUp(void) {}
 void tearDown(void) {}

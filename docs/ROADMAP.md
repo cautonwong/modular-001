@@ -33,7 +33,7 @@
 2026-11-27 更新（基线 `8cdf7c30`）：169 个单测文件；host 166→171（164→169
 单测加 2 个仿真），strict 164→169；stategrid 验收 143→144 行 / 109 例；
 CBMC harness 6→7；可变全局 117→114（stategrid 50→47，40 文件，28 在头文件）；
-components 58；product-link 源例外 0（产品级 `sources:` 选择加全局 accounting
+components 58；product-link 源例外 0（产品级 `selection options:` 选择加全局 accounting
 规则，见 `docs/product-link-audit.md`）；reachability 0；ROM load span
 95,356 / 97,956 / 99,632 / 102,444，最紧余量 3,028 B。
 
@@ -43,12 +43,12 @@ components 58；product-link 源例外 0（产品级 `sources:` 选择加全局 
   adapter 警告抑制删除。
 - P0.3 reachability 例外清零：`services.channel` 及 `infra.channel` 只有
   host 测试调用，组件、适配器、测试、IAR 源表和产品选择一并删除。
-- P0.1 产品级源选择：两个 IDIS 产品用 `product.yaml` 的 `sources:` 只选
+- P0.1 产品级源选择：两个 IDIS 产品用 `product.toml` 的 `selection options:` 只选
   固件链接的源，product-link 源例外 14 → 0；test-only 源由全局 accounting
   规则保有，反查规则拒绝未声明的链接输入，旧 premise 机制删除。
 - P1 核心模型解耦：`instance_t` 删除；计量端口改 `nd_energy_ledger_t`；
   `mbase` 边界隔离（结构体拆分仍待决策）。
-- P2.1 产品清单驱动构建：`product.yaml` 经 `tools/product_manifest.py` 生成
+- P2.1 产品清单驱动构建：`product.toml` 经 `tools/product_manifest.py` 生成
   确定性源清单；固件链接与 `.ewp` 源表双向一致。
 - P2.2 兜底组件拆除：legacy 容器按目录拆开；`legacy.*`、`nidavellir/`、
   `infra.os.baremetal` 已删除。

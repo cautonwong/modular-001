@@ -6,8 +6,8 @@
 #include "cpu_surport.h"
 #include "components/core/fifo/fifo.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
-#include "targets/idis_single/board/board_state.h"
-#include "targets/idis_single/board/uart_driver.h"
+#include "targets/metering/idis_single/board/board_state.h"
+#include "targets/metering/idis_single/board/uart_driver.h"
 
 static int timer_created;
 static void *timer_para;

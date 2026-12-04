@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/events/power_off.h"
+#include "domains/telemetry/events/power_off.h"
 
 static nd_power_off_state_storage_t storage;
 static nd_power_off_state_t *state;

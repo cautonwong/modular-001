@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd_dl698_object_port.h"
-#include "targets/stategrid_meter/app/display/display_data_port.h"
+#include "targets/metering/stategrid_single/app/display/display_data_port.h"
 
 static uint32_t display_oad;
 static uint16_t display_capacity;

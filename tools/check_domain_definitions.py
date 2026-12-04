@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOMAIN = ROOT / "domain"
+DOMAIN = ROOT / "domains"
 ALLOWLIST = ROOT / "tools" / "domain_definitions_allowlist.txt"
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 PROTOTYPE = re.compile(r"\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;")
@@ -48,7 +48,7 @@ def brace_depths(text: str) -> list[int]:
 
 def declarations(root: Path = ROOT) -> dict[str, str]:
     found: dict[str, str] = {}
-    for path in sorted((root / "domain").rglob("*.h")):
+    for path in sorted((root / "domains").rglob("*.h")):
         text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
         depths = brace_depths(text)
         for match in PROTOTYPE.finditer(text):
@@ -68,7 +68,7 @@ def declarations(root: Path = ROOT) -> dict[str, str]:
 
 def definitions(root: Path = ROOT) -> set[str]:
     found: set[str] = set()
-    for path in list((root / "domain").rglob("*.c")) + list((root / "domain").rglob("*.h")):
+    for path in list((root / "domains").rglob("*.c")) + list((root / "domains").rglob("*.h")):
         text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
         found.update(match.group(1) for match in DEFINITION.finditer(text))
     return found
@@ -112,15 +112,15 @@ def errors(root: Path = ROOT, allowlist_path: Path = ALLOWLIST) -> list[str]:
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain").mkdir()
-        (root / "domain" / "aggregate.h").write_text(
+        (root / "domains").mkdir()
+        (root / "domains" / "aggregate.h").write_text(
             "int nd_defined(void);\n"
             "_Static_assert(sizeof(int) >= 2, \"self-check\");\n"
             "#define ND_MACRO(x) (x + 1)\n"
             "typedef int (*nd_callback_t)(void *ctx);\n", encoding="utf-8")
-        (root / "domain" / "aggregate.c").write_text(
+        (root / "domains" / "aggregate.c").write_text(
             "int nd_defined(void) { return 0; }\n", encoding="utf-8")
-        (root / "domain" / "port.h").write_text(
+        (root / "domains" / "port.h").write_text(
             "int port_impl(void);\n", encoding="utf-8")
         allowlist = root / "allowlist.txt"
         allowlist.write_text("port_impl the target implements this port\n",
@@ -134,34 +134,34 @@ def tree_check() -> bool:
             print("domain definitions self-check failed: a static assertion "
                   "was read as a function declaration")
             return False
-        (root / "domain" / "missing.h").write_text(
+        (root / "domains" / "missing.h").write_text(
             "int nd_missing_impl(void);\n", encoding="utf-8")
         found = errors(root, allowlist)
         if not any("nd_missing_impl" in message for message in found):
             print(f"domain definitions self-check failed: a genuine missing "
                   f"implementation was accepted {found}")
             return False
-        (root / "domain" / "missing.h").unlink()
+        (root / "domains" / "missing.h").unlink()
         (root / "targets").mkdir()
         (root / "targets" / "impl.c").write_text(
             "int nd_defined(void) { return 0; }\n"
             "int target_impl(void) { return 0; }\n", encoding="utf-8")
-        (root / "domain" / "staged.h").write_text(
+        (root / "domains" / "staged.h").write_text(
             "int target_impl(void);\n", encoding="utf-8")
         found = errors(root, allowlist)
         if not any("target_impl" in message for message in found):
             print(f"domain definitions self-check failed: target-defined "
                   f"declaration reported {found}")
             return False
-        (root / "domain" / "staged.h").unlink()
-        (root / "domain" / "port.c").write_text(
+        (root / "domains" / "staged.h").unlink()
+        (root / "domains" / "port.c").write_text(
             "int port_impl(void) { return 0; }\n", encoding="utf-8")
         found = errors(root, allowlist)
         if not any("remove its allowlist line" in message for message in found):
             print(f"domain definitions self-check failed: port that moved "
                   f"into domain reported {found}")
             return False
-        (root / "domain" / "port.h").unlink()
+        (root / "domains" / "port.h").unlink()
         found = errors(root, allowlist)
         if not any("stale" in message for message in found):
             print(f"domain definitions self-check failed: stale allowlist "

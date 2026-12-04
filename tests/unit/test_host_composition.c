@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "infra/memory/byte_store.h"
-#include "infra/memory/parameter_store.h"
+#include "components/storage/memory/byte_store.h"
+#include "components/storage/memory/parameter_store.h"
 #include "targets/host/composition.h"
 
 static host_composition_storage_t composition_storage;

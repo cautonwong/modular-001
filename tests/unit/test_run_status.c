@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/metering/run_status.h"
+#include "domains/metering/run_status.h"
 
 #include <string.h>
 

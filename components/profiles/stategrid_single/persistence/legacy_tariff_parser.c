@@ -1,6 +1,6 @@
 #include "components/profiles/stategrid_single/persistence/legacy_tariff_parser.h"
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 #include "components/profiles/stategrid_single/persistence/legacy_tariff_ids.h"
 
 static uint8_t cap(uint8_t value, uint8_t maximum)

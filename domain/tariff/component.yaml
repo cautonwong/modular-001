@@ -1,6 +1,0 @@
-name: domain.tariff
-version: 0.1.0
-layer: domain
-paths: [domain/tariff]
-dependencies: [domain.common]
-legacy: false

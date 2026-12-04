@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* Customer wire codes in the legacy control block. Application code uses the
- * semantic ND_STATUS_* and ND_POWER_* values from domain/common/status.h; the
+ * semantic ND_STATUS_* and ND_POWER_* values from domains/common/status.h; the
  * meter-base port maps between the two. Target code that touches the control
  * block directly compares these codes. */
 #define ND_WIRE_STATUS_RESET 0x55

@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_calendar.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
 

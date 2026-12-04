@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 #include "components/profiles/idis_pack3/cosem/nd_clock_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profiles.h"
 

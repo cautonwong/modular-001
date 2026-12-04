@@ -4,7 +4,7 @@
  * Run from the repository root:
  *   frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 \
  *     -cpp-extra-args="-I ." formal/frama-c/byte_store_eva.c \
- *     infra/memory/byte_store.c
+ *     components/storage/memory/byte_store.c
  *
  * byte_store.c is compiled as production code; requests come from symbolic
  * offsets and lengths. Frama_C_interval_split gives every value its own
@@ -22,7 +22,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "__fc_builtin.h"
-#include "infra/memory/byte_store.h"
+#include "components/storage/memory/byte_store.h"
 
 #define CAP 8u
 

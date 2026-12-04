@@ -1,0 +1,8 @@
+name: target.metering.stategrid_single.protocol645
+version: 0.1.0
+layer: product
+paths: [targets/metering/stategrid_single/protocol645]
+# Owned but not in the VG_DTZY firmware source table.
+exclude: [targets/metering/stategrid_single/protocol645/ctl_11_read03.c]
+dependencies: [target.metering.stategrid_single.metering, profiles.stategrid_single]
+legacy: true

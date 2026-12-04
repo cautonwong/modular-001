@@ -138,9 +138,8 @@ def target_dirs() -> list[Path]:
     base = ROOT / "targets"
     if not base.is_dir():
         return []
-    return sorted(path for path in base.iterdir()
-                  if path.is_dir()
-                  and (path / "app" / "entry_freertos.c").is_file())
+    return sorted(path.parent.parent
+                  for path in base.glob("*/*/app/entry_freertos.c"))
 
 
 def check_target(target: Path) -> list[str]:
@@ -246,6 +245,8 @@ def main() -> int:
 
     failures = check_doc()
     targets = target_dirs()
+    if not targets:
+        failures.append("no FreeRTOS target found under targets/*/*/app")
     for target in targets:
         failures += check_target(target)
     for failure in failures:

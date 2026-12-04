@@ -25,9 +25,9 @@ INCLUDES = [
     "-I",
     str(ROOT),
     "-I",
-    str(ROOT / "targets" / "stategrid_meter"),
+    str(ROOT / "targets" / "metering" / "stategrid_single"),
     "-I",
-    str(ROOT / "targets" / "stategrid_meter" / "app"),
+    str(ROOT / "targets" / "metering" / "stategrid_single" / "app"),
 ]
 
 

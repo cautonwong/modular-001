@@ -2,7 +2,7 @@
 #define ND_IDIS_ENERGY_H
 
 #include "components/protocol/dlms/include/nd_axdr.h"
-#include "domain/metering/energy_set.h"
+#include "domains/metering/energy_set.h"
 
 typedef struct {
     nd_energy_channel_id_t first;

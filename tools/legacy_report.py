@@ -12,7 +12,7 @@ from pathlib import Path
 from check_components import ROOT as ROOT_TEXT, discover
 
 ROOT = Path(ROOT_TEXT)
-EWP = ROOT / "targets/stategrid_meter/iar for arm/VG_DTZY.ewp"
+EWP = ROOT / "targets/metering/stategrid_single/iar for arm/VG_DTZY.ewp"
 
 
 def ewp_sources() -> set[Path]:

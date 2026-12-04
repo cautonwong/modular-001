@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/load_control/load_control.h"
+#include "domains/power_control/load_control/load_control.h"
 
 static load_control_storage_t storage;
 static load_control_state_t *state;

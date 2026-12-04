@@ -1,7 +1,7 @@
 /-
   Arithmetic of the stategrid 698 mbase record path.
 
-  The C code is `targets/stategrid_meter/tools/app_resource_tool/resource_tool.c`:
+  The C code is `targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c`:
   `search_mid_way` probes marks at `mid = (min + max) / 2` and moves one
   window end past the probe, and `log_output_engine` reads record `i` at
   `(read_ptr + i) % span` where `span = len / unit_size`.

@@ -2,7 +2,7 @@
 #define ND_IDIS_CAPTURE_H
 
 #include "components/protocol/dlms/include/nd_axdr.h"
-#include "domain/freeze/capture.h"
+#include "domains/telemetry/freeze/capture.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profile.h"
 
 int nd_idis_capture_read(const nd_capture_object_t *capture,
