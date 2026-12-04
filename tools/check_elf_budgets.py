@@ -29,6 +29,7 @@ except ModuleNotFoundError:  # Python 3.10
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_idis_firmware as idis_firmware
+import dwarf_sources
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "tools" / "elf_budgets.toml"
@@ -473,10 +474,16 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
         if archive in TOOLCHAIN_ARCHIVES:
             continue
         source = source_for(owner, symbol_map)
-        if source is not None and (source, symbol) in allow:
-            used_allow.add((source, symbol))
+        identity = dwarf_sources.canonical(symbol)
+        if source is None and dwarf_sources.is_lto_object(owner):
+            source = dwarf_sources.pick(
+                target.elf, symbol,
+                lambda s: s.startswith("targets/") or is_vendor(s)
+                or (s, identity) in baseline)
+        if source is not None and (source, identity) in allow:
+            used_allow.add((source, identity))
             continue
-        if not attributable(source, symbol, baseline):
+        if not attributable(source, identity, baseline):
             offenders.append((source or owner, symbol))
     report["offenders"] = offenders
     report["writable"] = len(image.symbols)

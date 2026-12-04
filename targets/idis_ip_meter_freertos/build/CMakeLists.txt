@@ -69,6 +69,10 @@ set(FREERTOS_SOURCES
     ${FREERTOS}/portable/GCC/ARM_CM0/portasm.c
     ${FREERTOS}/portable/GCC/ARM_CM0/mpu_wrappers_v2_asm.c
     ${FREERTOS}/portable/MemMang/heap_1.c)
+# The CM0 port uses ldr rX,=symbol inside naked functions. LTO can move the
+# literal pool past Thumb-1's 1 KiB range, so keep the kernel out of LTO.
+set_source_files_properties(${FREERTOS_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-fno-lto")
 
 add_executable(idis_freertos
     ${APP_SOURCES}
@@ -108,7 +112,7 @@ foreach(mode_target board idis_freertos)
         ND_BOARD_IIC_MODE=${ND_BOARD_IIC_MODE})
 endforeach()
 target_compile_options(idis_freertos PRIVATE
-    -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
+    -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g -flto
     -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables
     -Werror=incompatible-pointer-types)
 # The SoC and its vendor driver library are imported as-is. GCC 14 still
@@ -118,7 +122,8 @@ set_source_files_properties(${SOC_SOURCES} PROPERTIES
     COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration")
 target_link_libraries(idis_freertos PRIVATE board)
 target_link_options(idis_freertos PRIVATE
-    -mcpu=cortex-m0 -mthumb -nostartfiles
+    -mcpu=cortex-m0 -mthumb -nostartfiles -flto
+    -fstack-usage -fcallgraph-info=su
     -T ${CMAKE_CURRENT_SOURCE_DIR}/idis.ld
     -Wl,--gc-sections
     -Wl,--sort-section=alignment

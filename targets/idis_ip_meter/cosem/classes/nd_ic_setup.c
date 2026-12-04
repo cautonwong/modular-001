@@ -254,6 +254,9 @@ int nd_ic_setup_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
+/* Empty by contract: each SET writes through the bound store. used keeps the
+ * symbol visible to check_idis_firmware when LTO deletes the empty call. */
+__attribute__((used))
 int nd_idis_setup_save(const nd_idis_setup_t *setup, nd_store_t *store,
                        uint32_t offset)
 {

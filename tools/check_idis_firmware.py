@@ -3,7 +3,9 @@
 
 The build uses --gc-sections, so compiling a translation unit is not proof
 that its code is in the image.  This check fails when a service that the
-product loop must run is absent from the linked ELF.
+product loop must run is absent from the linked ELF. LTO may inline a
+service away, so an out-of-line symbol is not required: DWARF must show the
+service inlined under a function that survived the link.
 """
 import argparse
 import os
@@ -11,6 +13,8 @@ import re
 import subprocess
 import sys
 from collections import namedtuple
+
+import dwarf_sources
 
 RAM_BASE = 0x20000000
 RAM_BYTES = 64 * 1024
@@ -289,15 +293,32 @@ def check_startup_symbols(symbols, sections, data_lma):
         return ["missing linker symbols: " + ", ".join(missing)]
     data = sections.get(".data", Section(0, 0, 0, 0))
     bss = sections.get(".bss", Section(0, 0, 0, 0))
-    if data_lma is None:
-        return ["objdump found no .data load address"]
-    anchors = [
-        ("_sdata", data.vma, ".data VMA"),
-        ("_edata", data.vma + data.size, ".data VMA + size"),
-        ("_sbss", bss.vma, ".bss VMA"),
-        ("_ebss", bss.vma + bss.size, ".bss VMA + size"),
-        ("_sidata", data_lma, ".data LMA"),
-    ]
+    if ".data" not in sections:
+        # LTO can drop the empty .data output section entirely. The copy is
+        # zero-length, so only the empty-data bounds and _sidata's ROM range
+        # are meaningful; _sidata is bounded below.
+        if data_lma is not None:
+            return ["objdump found a .data load address but no .data section"]
+        anchors = [
+            ("_sdata", RAM_BASE, "empty .data start"),
+            ("_edata", RAM_BASE, "empty .data end"),
+            ("_sbss", bss.vma, ".bss VMA"),
+            ("_ebss", bss.vma + bss.size, ".bss VMA + size"),
+        ]
+        rom_end = rom_load_span(sections, None)
+        if rom_end is None:
+            return ["no loaded ROM section to anchor the empty .data"]
+        anchors.append(("_sidata", rom_end, "ROM load end"))
+    else:
+        if data_lma is None:
+            return ["objdump found no .data load address"]
+        anchors = [
+            ("_sdata", data.vma, ".data VMA"),
+            ("_edata", data.vma + data.size, ".data VMA + size"),
+            ("_sbss", bss.vma, ".bss VMA"),
+            ("_ebss", bss.vma + bss.size, ".bss VMA + size"),
+            ("_sidata", data_lma, ".data LMA"),
+        ]
     for name, expected, source in anchors:
         if symbols[name] != expected:
             failures.append(f"{name} is 0x{symbols[name]:08x}, expected "
@@ -419,9 +440,19 @@ def main() -> int:
     objdump = os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
     rows = nm_rows(nm, args.elf)
     table = symbol_table(rows)
+    present = {dwarf_sources.canonical(name) for name in table}
 
-    missing = [name for name in REQUIRED_SYMBOLS if name not in table]
-    if "ndv_timer_init" not in table and "ndv_timer_reset" not in table:
+    def survived(root: str) -> bool:
+        return dwarf_sources.canonical(root) in present
+
+    records = dwarf_sources.inlined(args.elf)
+    inlined = {callee for root, callee, _caller in records if survived(root)}
+    inline_edges = {(caller, callee) for root, callee, caller in records
+                    if survived(root) and caller}
+
+    missing = [name for name in REQUIRED_SYMBOLS
+               if name not in present and name not in inlined]
+    if not ({"ndv_timer_init", "ndv_timer_reset"} & (present | inlined)):
         missing.append("ndv_timer_init/ndv_timer_reset")
     missing += [name for name in IRQ_HANDLERS if name not in table]
     if missing:
@@ -453,7 +484,9 @@ def main() -> int:
     edges = call_edges(objdump, args.elf)
     unwired = [f"{'/'.join(callers)} -> {callee}"
                for callee, callers in CALL_EDGES
-               if not any((caller, callee) in edges for caller in callers)]
+               if not any((caller, callee) in edges or
+                          (caller, callee) in inline_edges
+                          for caller in callers)]
     if unwired:
         print("missing firmware call edges: " + ", ".join(unwired))
         return 1
