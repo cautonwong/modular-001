@@ -116,7 +116,7 @@ modular-001/
         acceptance/                # 产品级验收用例
   tests/                           # 单元测试、Schema 契约测试、libFuzzer 语料与 Renode 脚本
   formal/                          # CBMC 源码证明、TLA+ 模型与 C Trace 回放夹具
-  tools/                           # 收敛在 10 个以内的核心工具（schema_gen、ELF/栈预算、Renode）
+  tools/                           # 收敛在 10 个以内的核心工具（hx schema、ELF/栈预算、Renode）
   docs/                            # ADR、设计记录与操作指南
 ```
 
@@ -162,7 +162,7 @@ modular-001/
 
 唯一入口为 `./ci.sh`，按五级串联门禁执行，核心工具总数不超过 10 个：
 
-1. **G1 构建图、编译器与 Schema 原生门禁。** 构建系统 `PRIVATE` 可见性强制四平面单向依赖、产品线隔离与双核/模块边界；多架构严格 `-Werror` 拦截转换、遮蔽、未用返回值与死代码；`schema_gen --verify` 锁死 SoA 10B 协议表、IPC POD、模块 ABI 与持久化偏移零漂移。
+1. **G1 构建图、编译器与 Schema 原生门禁。** 构建系统 `PRIVATE` 可见性强制四平面单向依赖、产品线隔离与双核/模块边界；多架构严格 `-Werror` 拦截转换、遮蔽、未用返回值与死代码；`hx schema hfp-bundle verify` 锁死 SoA 10B 协议表、IPC POD、模块 ABI 与持久化偏移零漂移。
 2. **G2 CBMC 源码符号验证加 libFuzzer 连续模糊测试。** CBMC 作为唯一 C 源码级有界证明引擎（覆盖 A-XDR、698/645 边界、异步存储、掉电头、核间 SPSC 与模块 ABI 指针区间校验），配自动化变异负例防假绿。libFuzzer 在 ASan/UBSan 下持续模糊测试全部协议解析器、ESAM、模型头、模块头与恢复器。
 3. **G3 TLA+ 模型检验加 C Trace 回放。** TLC 穷举块传输、脉冲日志、双槽快照、并发 Profile、双核 IPC 握手与 `power_fsm` 休眠/掉电抢占，自动导出 Trace 驱动真实 C 实现逐状态比对，彻底闭合模型与代码断链。
 4. **G4 全程序 ELF/栈预算门禁加 Renode 多核/MPU 指令级仿真。** `check_elf_budgets.py` 逐核、逐分区与逐模块槽强制 ROM、RAM、Tensor Arena 与完整调用图最坏栈预算；Renode 加载真实 `.elf` 验证目标对齐、WCET <= 2 ms、LPTIM 跨休眠单调性、WDT、Profile S 固定地址跳转、Profile M MPU 越界故障隔离与任意字节虚拟断电恢复。
@@ -178,7 +178,7 @@ modular-001/
 1. 干净检出执行 `./ci.sh` 退出码为 0，G1 至 G4 全部通过且零跳过。
 2. 所有产品（含双核各核与模块槽）严守 `product.toml` 的 ROM、RAM、Tensor Arena 与静态栈预算（100 KiB 级表计 ROM < 100 KiB，RAM 加完整调用图最坏栈 <= 80%，栈余量 >= 20%）。
 3. 单核 target 自身装配代码不超过 1,500 LOC，零裸机/RTOS 孪生目录复制，零 `nd_allocator_t`、零 `device_ops`、零 `nd_os_port_t`、零 `CommTab`/`nd_get` 残留。
-4. 全部 SoA 10B 协议表、IPC 消息、模块 ABI 与持久化偏移由 `schemas/` 单一生成并通过 `schema_gen --verify` 与 Golden 字节回归。
+4. 全部 SoA 10B 协议表、IPC 消息、模块 ABI 与持久化偏移由 `schemas/` 单一生成并通过 `hx schema hfp-bundle verify` 与 Golden 字节回归。
 5. CBMC 含负例变异回归全绿；libFuzzer 覆盖协议、ESAM、模型头、模块头与恢复路径且零崩溃；TLA+ Trace 回放与真实 C 实现 100% 一致。
 6. Renode 运行真实 `.elf` 通过单步 WCET <= 2 ms、WDT、休眠唤醒时基连续性、Profile S 固定地址跳转、Profile M MPU 越界拦截与任意字节虚拟断电恢复验收。
 7. 至少 3 个 SoC 家族与多 RTOS（裸机及六大 RTOS 演进矩阵）具备可构建与冒烟证据；ESAM 认证与 DLMS 端到端接线闭合。
