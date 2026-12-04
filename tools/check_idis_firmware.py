@@ -19,7 +19,7 @@ import dwarf_sources
 RAM_BASE = 0x20000000
 RAM_BYTES = 64 * 1024
 STACK_BYTES = 8 * 1024
-ROM_BYTES = 103 * 1024
+ROM_BYTES = 100 * 1024
 SHF_ALLOC = 0x2
 
 Section = namedtuple("Section", "offset size vma flags")

@@ -44,7 +44,7 @@
 | P0/P1 X 验收行必须有风险记录 | `check:risk-register`：从 `docs/firmware-acceptance-matrix.md` 动态取 P0/P1 X 集合，与 `docs/risk-register.md` 的 id 集合严格相等；`accept` 需批准人，`fix`/`defer` 过期即失败 |
 | 存储端口返回值不得静默丢弃 | `check:unused-result`：`ND_MUST_USE` 调用点的丢弃计数冻结在 `tools/unused_result_baseline.txt`，增加失败；`(void)` 也计入 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
-| ROM 103 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
+| ROM 100 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
 | 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/Lean/CBMC 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
 | 同一根目录同时只跑一个 CI/formal | `ci_matrix.py` 和 `check_formal.sh` 共用 worktree 根 `.ci.lock`；第二实例立即失败并报占用 pid；锁不在 `build/` 下，清 build 不会释放 |
 | 验证脚本不得在 pipefail 下用会提前退出的管道读者 | `check:shell-pipes` 拒绝以 `grep -q/-m`、`head`、`sed q`、`awk exit` 结尾的管道；例外需同行理由、到期日、批准人 |
@@ -60,7 +60,7 @@
 - `./ci.sh` 全绿输出。
 - `host:strict`、`host:analyzer`、`host:sim-san` 的 ctest 或告警输出。
 - target 验收 `verdict=clean` 和 evidence 目录。
-- ELF section 实测数字，以及 IDIS 的 103 KiB 链接断言。
+- ELF section 实测数字，以及 IDIS 的 100 KiB 链接断言。
 - `[clean-clone] ok`。
 
 没有证据不算完成。验证覆盖用户视角。本项目用验收矩阵当 feature map：
@@ -155,7 +155,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 - C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 components 必须能按
   Cortex-M0 严格编译，不能引入 host libc。
-- IDIS 两个 target 的 ROM 必须小于 103 KiB，链接脚本有断言。余量以
+- IDIS 两个 target 的 ROM 必须小于 100 KiB，链接脚本有断言。余量以
   `tools/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复
   数字；任何固件功能先做 ROM 账。
 - 代码执行性能、功耗与唤醒、掉电安全是三大优先指标。掉电安全路径的改动需要
