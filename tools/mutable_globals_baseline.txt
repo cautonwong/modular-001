@@ -31,7 +31,6 @@ infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_PwrCtrl_t 112
 infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_SDO_t 113
 infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_CLK_t 114
 infra/boot/HD/HD_GPIO/hd_gpio_typedef.h Flash_SDI_t 115
-infra/boot/HD/HD_SPI/hd_spi_hard.c pucDataBuf 233
 infra/boot/HD/HD_SPI/nor_flash.c nTicks 16
 infra/boot/HD/HD_SPI/nor_flash.c rData 506
 infra/boot/HD/HD_SPI/nor_flash.c wData 507
