@@ -168,4 +168,3 @@ void idis_app_save_critical_now(void)
     (void)nd_idis_power_save(nd_power_failure_state_of(&idis_metering()->objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_clock_save(&idis_metering()->objects.clock, eeprom, EEPROM_CLOCK);
 }
-

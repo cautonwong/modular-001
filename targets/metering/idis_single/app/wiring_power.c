@@ -281,4 +281,3 @@ void idis_app_second_step(void)
     idis_power()->last_second = seconds;
     on_second(seconds);
 }
-

@@ -83,4 +83,3 @@ void profile_watchdog_feed(void *ctx)
     (void)ctx;
     mcu_clear_watchdog();
 }
-

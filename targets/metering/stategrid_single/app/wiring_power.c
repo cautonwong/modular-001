@@ -30,8 +30,8 @@ int stategrid_wiring_power_init(stategrid_context_t *ctx)
     ctx->ms = 0;
     /*struct tm time =
     {
-        .tm_year = 2021 - 1900,  
-        .tm_mon = 3,                     
+        .tm_year = 2021 - 1900,
+        .tm_mon = 3,
         .tm_mday = 30,
         .tm_hour = 23,
         .tm_min = 59,

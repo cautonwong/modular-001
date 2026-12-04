@@ -833,13 +833,13 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     {
         return -1;
     }
-    
+
 
     if (stategrid_wiring_comm_buffers(ctx) != 0)
     {
         return -1;
     }
-        
+
     if (stategrid_wiring_comm_698_block(ctx) != 0)
     {
         return -1;
@@ -916,8 +916,8 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     }
 
     ctx->ac_power_status = AC_POWER_OFF; // 初始化为停电模式
-    
-    
+
+
     for (;;)
     {
 #ifdef ND_FIRMWARE_SIM
@@ -948,7 +948,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
 int main(int argc, char** argv)
 {
     stategrid_context_t * instance = NULL;
-    
+
 #ifndef WIN32
     mcu_init(NULL);
 
@@ -970,4 +970,3 @@ int main(int argc, char** argv)
 
     baremetal_instance_entry_main(instance, argc, argv);
 }
-

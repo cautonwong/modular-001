@@ -262,4 +262,3 @@ void brownout_count_pulse(nd_energy_direction_t direction,
             brownout_count_add(idis_storage()->brownout_delta.fwd_pulses[slot], 1u);
     }
 }
-

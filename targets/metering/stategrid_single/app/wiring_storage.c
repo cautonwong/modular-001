@@ -181,10 +181,10 @@ int stategrid_wiring_storage_restore(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
     void *port = stategrid_resource_port(instance);
-    uint32_t addr = 0;  
+    uint32_t addr = 0;
     get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
     uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
-    nd_get_block(instance, res, (uint8_t*)addr, STG_RAM_MBASE_STATIC_SIZE); //将EPROM中的数据恢复到RAM;  
+    nd_get_block(instance, res, (uint8_t*)addr, STG_RAM_MBASE_STATIC_SIZE); //将EPROM中的数据恢复到RAM;
 
     //复位次数
     uint32_t count = 0;

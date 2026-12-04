@@ -1,15 +1,15 @@
 #ifndef __INSTANCE_PORT_H__
 #define __INSTANCE_PORT_H__
 //!!!移植时的两种做法之设想!!!
-//1. 静态移植  
+//1. 静态移植
 //删减功能时的步骤  a.去掉下面的某些字段(难点在于还得去掉该字段对应的外设资源)  b. 编译   c. 去掉编译不过的源文件
 //添加功能时的步骤  a.在extension中添加字段  b. 增加处理该字段的api源文件   c. 添加该源文件到工程中 d.编译
 //2，动态移植
-//大量使用链表和环境变量   
+//大量使用链表和环境变量
 #define instance_info           uint32_t            pt;\
                                 uint32_t            ct;\
 
-#define U_data_extension1       
+#define U_data_extension1
 
 #define U_data_extension0       uint32_t  d_time[4];   /**< 日总检测时间 */ \
                                 uint16_t  d_ok_rate[4]; /**< 日合格率 */ \
@@ -56,14 +56,14 @@
                                 In_data_fields\
 
 #define alert_ctrl_extension    uint8_t     alert_status[4];  \
-#define local_ctrl_extension    
+#define local_ctrl_extension
 //报警相关字段  报警继电器  报警灯  背光
 #define alert_ctrl_fields       uint32_t    alert_duration;   \
                                 uint32_t    alert_relay_ctrl_word;  \
                                 uint32_t    backlight_ctrl_word;   \
                                 alert_ctrl_extension
 //远程费控字段
-#define remote_ctrl_fields      uint8_t      reason; 
+#define remote_ctrl_fields      uint8_t      reason;
 //本地费控字段
 #define local_ctrl_fields       uint8_t      status; /* 当前状态  0正常 1 达到报警门限1 2 达到报警门限2  3 透支 */  \
                                 uint32_t     rate_price;  /* 当前费率电价 */   \
@@ -81,7 +81,7 @@
 //负荷控制相关字段
 #define load_ctrl_fields        uint8_t     load_ctrl_status; \
                                 remote_ctrl_fields  \
-                                local_ctrl_fields 
+                                local_ctrl_fields
 
 
 //os相关的字段  比如信号量 队列等
@@ -91,7 +91,7 @@
 //每个app的control block分区,每个分区在存储介质中存在独立的实际分区，以便支持页对齐地整块读写。分别是
 //1.掉电保存区且上电需要读出初始化的区域  如电量数据     persistent段
 //2.上电需要初始化但掉电不需要保存的区域  如参数         static段
-//3.上电需要清零的区域                  如中间状态数据  cache段 
+//3.上电需要清零的区域                  如中间状态数据  cache段
 
 #define static_start                 uint8_t static_section_start;
 #define static_end                   uint8_t static_section_end;
@@ -110,21 +110,21 @@
 #define  max_event_flag    16*8
 
 #define  event_flags_xxx_start  0
-                                    
 
-                                    
-                               
+
+
+
 //存flash的记录 最大扇区数定义
 #define MinuteFreeze_SECTION_SIZE   406
 #define HourFreeze_SECTION_SIZE     4
 #define DayFreeze_SECTION_SIZE      20
-#define MonthFreeze_SECTION_SIZE    4                                    
-                                    
-                                    
+#define MonthFreeze_SECTION_SIZE    4
+
+
 //------------------------事件ID 新定义
 #include "domains/telemetry/events/event_id.h"
 //mbase_block_parameter  E2P存储ID------开始
-//从201后开始  前200用于冻结或事件记录的存储id，e2p管理区id 
+//从201后开始  前200用于冻结或事件记录的存储id，e2p管理区id
 enum block_parameter_item_id_t
 {
     //-----关联对象列表 存储EE块号
@@ -132,16 +132,16 @@ enum block_parameter_item_id_t
     MinuteFreeze_oad        =        300, // 分钟冻结关联对象             // 初始化特殊处理起始
     HourFreeze_oad          =        301, // 小时冻结关联对象
     DayFreeze_oad           =        302, // 日冻结关联对象
-    BillFreeze_oad          =        303, //结算日冻结   
-    MonthFreeze_oad         =        304, //月冻结    
-    YearFreeze_oad          =        305, //年冻结 （不要求，但需占用位置） 
-    SeasonTabCutFreeze_oad  =        306, //时区表切换冻结 
-    DayTabCutFreeze_oad     =        307, //日时段表切换冻结 
-    FeePriceCutFreeze_oad   =        308, //费率电价切换冻结 
-    StepCutFreeze_oad       =        309, //阶梯切换冻结 
-    StepBillFreeze_oad      =        310, //阶梯结算冻结 
-    InstantFreeze_oad       =        311, //瞬时冻结 
-    //冻结周期   顺序不随意改变  
+    BillFreeze_oad          =        303, //结算日冻结
+    MonthFreeze_oad         =        304, //月冻结
+    YearFreeze_oad          =        305, //年冻结 （不要求，但需占用位置）
+    SeasonTabCutFreeze_oad  =        306, //时区表切换冻结
+    DayTabCutFreeze_oad     =        307, //日时段表切换冻结
+    FeePriceCutFreeze_oad   =        308, //费率电价切换冻结
+    StepCutFreeze_oad       =        309, //阶梯切换冻结
+    StepBillFreeze_oad      =        310, //阶梯结算冻结
+    InstantFreeze_oad       =        311, //瞬时冻结
+    //冻结周期   顺序不随意改变
     MinuteFreeze_period     =        313, //分钟冻结 周期   3*8   每种方案3个字节，第一个字节为0，表示该周期值无效，非零值表示该周期值有效，后面2个字节表示周期值
     HourFreeze_period       =        314, //小时冻结 周期   3
     DayFreeze_period        =        315, //日冻结 周期   3
@@ -155,7 +155,7 @@ enum block_parameter_item_id_t
     StepBillFreeze_period   =        323, //阶梯结算冻结 冻结 周期   3
     InstantFreeze_period    =        324, //瞬时冻结 冻结 周期   3
     //冻结深度    顺序不随意改变
-    MinuteFreeze_depth      =        326, //分钟冻结 深度   2*8 
+    MinuteFreeze_depth      =        326, //分钟冻结 深度   2*8
     HourFreeze_depth        =        327, //小时冻结 深度   2
     DayFreeze_depth         =        328, //日冻结 深度   2
     BillFreeze_depth        =        329, //结算日 深度     2
@@ -167,7 +167,7 @@ enum block_parameter_item_id_t
     StepCutFreeze_depth     =        335, //阶梯切换冻结冻结 深度   2
     StepBillFreeze_depth    =        336, //阶梯结算冻结冻结 深度   2
     InstantFreeze_depth     =        337, //瞬时冻结冻结 深度   2
-    //冻结记录序号  顺序不随意改变 
+    //冻结记录序号  顺序不随意改变
     MinuteFreeze1_seq       =        339, //分钟冻结记录方案1 记录序号
     MinuteFreeze2_seq       =        340, //分钟冻结记录方案2 记录序号
     MinuteFreeze3_seq       =        341, //分钟冻结记录方案3 记录序号
@@ -190,140 +190,140 @@ enum block_parameter_item_id_t
 
 
 
-    //事件关联对象 顺序不随意改变 
+    //事件关联对象 顺序不随意改变
     OverCurrentAS_oad                   ,   //关联对象    电能表A相过流事件
-    PowerOffS_oad                       ,   //关联对象    电能表掉电事件            
-    MeterWrS_oad                        ,   //关联对象    电能表编程事件            
-    MeterClrS_oad                       ,   //关联对象    电能表清零事件            
-    EventClrS_oad                       ,   //关联对象    电能表事件清零事件        
-    SetTimeS_oad                        ,   //关联对象    电能表校时事件            
-    DayTabWrS_oad                       ,   //关联对象    电能表时段表编程事件      
-    SeasonTabWrS_oad                    ,   //关联对象    电能表时区表编程事件      
-    WeekTabWrS_oad                      ,   //关联对象    电能表周休日编程事件      
-    BillDayWrS_oad                      ,   //关联对象    电能表结算日编程事件  
-    CoverOpenS_oad                      ,   //关联对象    电能表开盖事件            
-    SwitchOffS_oad                      ,   //关联对象    电能表跳闸事件            
-    SwitchOnS_oad                       ,   //关联对象    电能表合闸事件            
-    HolidayWrS_oad                      ,   //关联对象    电能表节假日编程事件      
+    PowerOffS_oad                       ,   //关联对象    电能表掉电事件
+    MeterWrS_oad                        ,   //关联对象    电能表编程事件
+    MeterClrS_oad                       ,   //关联对象    电能表清零事件
+    EventClrS_oad                       ,   //关联对象    电能表事件清零事件
+    SetTimeS_oad                        ,   //关联对象    电能表校时事件
+    DayTabWrS_oad                       ,   //关联对象    电能表时段表编程事件
+    SeasonTabWrS_oad                    ,   //关联对象    电能表时区表编程事件
+    WeekTabWrS_oad                      ,   //关联对象    电能表周休日编程事件
+    BillDayWrS_oad                      ,   //关联对象    电能表结算日编程事件
+    CoverOpenS_oad                      ,   //关联对象    电能表开盖事件
+    SwitchOffS_oad                      ,   //关联对象    电能表跳闸事件
+    SwitchOnS_oad                       ,   //关联对象    电能表合闸事件
+    HolidayWrS_oad                      ,   //关联对象    电能表节假日编程事件
     ActCombWrS_oad                      ,   //关联对象    电能表有功组合方式编程事件
-    FeeTabWrS_oad                       ,   //关联对象    电能表费率参数表编程事件  
-    StepTabWrS_oad                      ,   //关联对象    电能表阶梯表编程事件      
-    SecretKeyWrS_oad                    ,   //关联对象    电能表密钥更新事件 
-    ErrPlugCardS_oad                    ,   //关联对象    电能表异常插卡事件        
-    RechargeS_oad                       ,   //关联对象    电能表购电记录            
-    RefundS_oad                         ,   //关联对象    电能表退费记录  
-    SwitchErrS_oad                      ,   //关联对象    电能表负荷开关误动作事件  
-    PowerAbnormalS_oad                  ,   //关联对象    电能表电源异常事件 
-    RTCErrS_oad                         ,   //关联对象    电能表时钟故障事件 
+    FeeTabWrS_oad                       ,   //关联对象    电能表费率参数表编程事件
+    StepTabWrS_oad                      ,   //关联对象    电能表阶梯表编程事件
+    SecretKeyWrS_oad                    ,   //关联对象    电能表密钥更新事件
+    ErrPlugCardS_oad                    ,   //关联对象    电能表异常插卡事件
+    RechargeS_oad                       ,   //关联对象    电能表购电记录
+    RefundS_oad                         ,   //关联对象    电能表退费记录
+    SwitchErrS_oad                      ,   //关联对象    电能表负荷开关误动作事件
+    PowerAbnormalS_oad                  ,   //关联对象    电能表电源异常事件
+    RTCErrS_oad                         ,   //关联对象    电能表时钟故障事件
     EmuErrS_oad                         ,   //关联对象    电能表计量芯片故障事件
-    BroadcastTimeS_oad                  ,   //关联对象    广播校时事件 
-    ZeroLineErrS_oad                    ,   //关联对象    零线电流异常事件 
+    BroadcastTimeS_oad                  ,   //关联对象    广播校时事件
+    ZeroLineErrS_oad                    ,   //关联对象    零线电流异常事件
 
-    //上报标识  顺序不随意改变 
+    //上报标识  顺序不随意改变
     OverCurrentAS_RptFlag               ,   //上报标识   电能表A相过流事件
-    PowerOffS_RptFlag                   ,   //上报标识   电能表掉电事件            
-    MeterWrS_RptFlag                    ,   //上报标识   电能表编程事件            
-    MeterClrS_RptFlag                   ,   //上报标识   电能表清零事件            
-    EventClrS_RptFlag                   ,   //上报标识   电能表事件清零事件        
-    SetTimeS_RptFlag                    ,   //上报标识   电能表校时事件            
-    DayTabWrS_RptFlag                   ,   //上报标识   电能表时段表编程事件      
-    SeasonTabWrS_RptFlag                ,   //上报标识   电能表时区表编程事件      
-    WeekTabWrS_RptFlag                  ,   //上报标识   电能表周休日编程事件      
-    BillDayWrS_RptFlag                  ,   //上报标识   电能表结算日编程事件  
-    CoverOpenS_RptFlag                  ,   //上报标识   电能表开盖事件            
-    SwitchOffS_RptFlag                  ,   //上报标识   电能表跳闸事件            
-    SwitchOnS_RptFlag                   ,   //上报标识   电能表合闸事件            
-    HolidayWrS_RptFlag                  ,   //上报标识   电能表节假日编程事件      
+    PowerOffS_RptFlag                   ,   //上报标识   电能表掉电事件
+    MeterWrS_RptFlag                    ,   //上报标识   电能表编程事件
+    MeterClrS_RptFlag                   ,   //上报标识   电能表清零事件
+    EventClrS_RptFlag                   ,   //上报标识   电能表事件清零事件
+    SetTimeS_RptFlag                    ,   //上报标识   电能表校时事件
+    DayTabWrS_RptFlag                   ,   //上报标识   电能表时段表编程事件
+    SeasonTabWrS_RptFlag                ,   //上报标识   电能表时区表编程事件
+    WeekTabWrS_RptFlag                  ,   //上报标识   电能表周休日编程事件
+    BillDayWrS_RptFlag                  ,   //上报标识   电能表结算日编程事件
+    CoverOpenS_RptFlag                  ,   //上报标识   电能表开盖事件
+    SwitchOffS_RptFlag                  ,   //上报标识   电能表跳闸事件
+    SwitchOnS_RptFlag                   ,   //上报标识   电能表合闸事件
+    HolidayWrS_RptFlag                  ,   //上报标识   电能表节假日编程事件
     ActCombWrS_RptFlag                  ,   //上报标识   电能表有功组合方式编程事件
-    FeeTabWrS_RptFlag                   ,   //上报标识   电能表费率参数表编程事件  
-    StepTabWrS_RptFlag                  ,   //上报标识   电能表阶梯表编程事件      
-    SecretKeyWrS_RptFlag                ,   //上报标识   电能表密钥更新事件 
-    ErrPlugCardS_RptFlag                ,   //上报标识   电能表异常插卡事件        
-    RechargeS_RptFlag                   ,   //上报标识   电能表购电记录            
-    RefundS_RptFlag                     ,   //上报标识   电能表退费记录  
-    SwitchErrS_RptFlag                  ,   //上报标识   电能表负荷开关误动作事件  
-    PowerAbnormalS_RptFlag              ,   //上报标识   电能表电源异常事件 
-    RTCErrS_RptFlag                     ,   //上报标识   电能表时钟故障事件 
+    FeeTabWrS_RptFlag                   ,   //上报标识   电能表费率参数表编程事件
+    StepTabWrS_RptFlag                  ,   //上报标识   电能表阶梯表编程事件
+    SecretKeyWrS_RptFlag                ,   //上报标识   电能表密钥更新事件
+    ErrPlugCardS_RptFlag                ,   //上报标识   电能表异常插卡事件
+    RechargeS_RptFlag                   ,   //上报标识   电能表购电记录
+    RefundS_RptFlag                     ,   //上报标识   电能表退费记录
+    SwitchErrS_RptFlag                  ,   //上报标识   电能表负荷开关误动作事件
+    PowerAbnormalS_RptFlag              ,   //上报标识   电能表电源异常事件
+    RTCErrS_RptFlag                     ,   //上报标识   电能表时钟故障事件
     EmuErrS_RptFlag                     ,   //上报标识   电能表计量芯片故障事件
-    BroadcastTimeS_RptFlag              ,   //上报标识   广播校时事件 
-    ZeroLineErrS_RptFlag                ,   //上报标识   零线电流异常事件 
+    BroadcastTimeS_RptFlag              ,   //上报标识   广播校时事件
+    ZeroLineErrS_RptFlag                ,   //上报标识   零线电流异常事件
 
     //上报方式 顺序不随意改变
     OverCurrentAS_RptMode               ,   //上报方式   电能表A相过流事件
-    PowerOffS_RptMode                   ,   //上报方式   电能表掉电事件            
-    MeterWrS_RptMode                    ,   //上报方式   电能表编程事件            
-    MeterClrS_RptMode                   ,   //上报方式   电能表清零事件            
-    EventClrS_RptMode                   ,   //上报方式   电能表事件清零事件        
-    SetTimeS_RptMode                    ,   //上报方式   电能表校时事件            
-    DayTabWrS_RptMode                   ,   //上报方式   电能表时段表编程事件      
-    SeasonTabWrS_RptMode                ,   //上报方式   电能表时区表编程事件      
-    WeekTabWrS_RptMode                  ,   //上报方式   电能表周休日编程事件      
-    BillDayWrS_RptMode                  ,   //上报方式   电能表结算日编程事件  
-    CoverOpenS_RptMode                  ,   //上报方式   电能表开盖事件            
-    SwitchOffS_RptMode                  ,   //上报方式   电能表跳闸事件            
-    SwitchOnS_RptMode                   ,   //上报方式   电能表合闸事件            
-    HolidayWrS_RptMode                  ,   //上报方式   电能表节假日编程事件      
+    PowerOffS_RptMode                   ,   //上报方式   电能表掉电事件
+    MeterWrS_RptMode                    ,   //上报方式   电能表编程事件
+    MeterClrS_RptMode                   ,   //上报方式   电能表清零事件
+    EventClrS_RptMode                   ,   //上报方式   电能表事件清零事件
+    SetTimeS_RptMode                    ,   //上报方式   电能表校时事件
+    DayTabWrS_RptMode                   ,   //上报方式   电能表时段表编程事件
+    SeasonTabWrS_RptMode                ,   //上报方式   电能表时区表编程事件
+    WeekTabWrS_RptMode                  ,   //上报方式   电能表周休日编程事件
+    BillDayWrS_RptMode                  ,   //上报方式   电能表结算日编程事件
+    CoverOpenS_RptMode                  ,   //上报方式   电能表开盖事件
+    SwitchOffS_RptMode                  ,   //上报方式   电能表跳闸事件
+    SwitchOnS_RptMode                   ,   //上报方式   电能表合闸事件
+    HolidayWrS_RptMode                  ,   //上报方式   电能表节假日编程事件
     ActCombWrS_RptMode                  ,   //上报方式   电能表有功组合方式编程事件
-    FeeTabWrS_RptMode                   ,   //上报方式   电能表费率参数表编程事件  
-    StepTabWrS_RptMode                  ,   //上报方式   电能表阶梯表编程事件      
-    SecretKeyWrS_RptMode                ,   //上报方式   电能表密钥更新事件 
-    ErrPlugCardS_RptMode                ,   //上报方式   电能表异常插卡事件        
-    RechargeS_RptMode                   ,   //上报方式   电能表购电记录            
-    RefundS_RptMode                     ,   //上报方式   电能表退费记录  
-    SwitchErrS_RptMode                  ,   //上报方式   电能表负荷开关误动作事件  
-    PowerAbnormalS_RptMode              ,   //上报方式   电能表电源异常事件 
-    RTCErrS_RptMode                     ,   //上报方式   电能表时钟故障事件 
+    FeeTabWrS_RptMode                   ,   //上报方式   电能表费率参数表编程事件
+    StepTabWrS_RptMode                  ,   //上报方式   电能表阶梯表编程事件
+    SecretKeyWrS_RptMode                ,   //上报方式   电能表密钥更新事件
+    ErrPlugCardS_RptMode                ,   //上报方式   电能表异常插卡事件
+    RechargeS_RptMode                   ,   //上报方式   电能表购电记录
+    RefundS_RptMode                     ,   //上报方式   电能表退费记录
+    SwitchErrS_RptMode                  ,   //上报方式   电能表负荷开关误动作事件
+    PowerAbnormalS_RptMode              ,   //上报方式   电能表电源异常事件
+    RTCErrS_RptMode                     ,   //上报方式   电能表时钟故障事件
     EmuErrS_RptMode                     ,   //上报方式   电能表计量芯片故障事件
-    BroadcastTimeS_RptMode              ,   //上报方式   广播校时事件 
-    ZeroLineErrS_RptMode                ,   //上报方式   零线电流异常事件 
+    BroadcastTimeS_RptMode              ,   //上报方式   广播校时事件
+    ZeroLineErrS_RptMode                ,   //上报方式   零线电流异常事件
     //以上不能改变顺序
 
-    Follow2015_RptMode                  ,   //上报方式   2015跟随上报状态字  
+    Follow2015_RptMode                  ,   //上报方式   2015跟随上报状态字
 
-    //事件记录序号 顺序不随意改变               
+    //事件记录序号 顺序不随意改变
     OverCurrentAS_seq                   ,   //记录序号  电能表A相过流事件
-    PowerOffS_seq                       ,   //记录序号  电能表掉电事件            
-    MeterWrS_seq                        ,   //记录序号  电能表编程事件            
-    MeterClrS_seq                       ,   //记录序号  电能表清零事件            
-    EventClrS_seq                       ,   //记录序号  电能表事件清零事件        
-    SetTimeS_seq                        ,   //记录序号  电能表校时事件            
-    DayTabWrS_seq                       ,   //记录序号  电能表时段表编程事件      
-    SeasonTabWrS_seq                    ,   //记录序号  电能表时区表编程事件      
-    WeekTabWrS_seq                      ,   //记录序号  电能表周休日编程事件      
-    BillDayWrS_seq                      ,   //记录序号  电能表结算日编程事件  
-    CoverOpenS_seq                      ,   //记录序号  电能表开盖事件            
-    SwitchOffS_seq                      ,   //记录序号  电能表跳闸事件            
-    SwitchOnS_seq                       ,   //记录序号  电能表合闸事件            
-    HolidayWrS_seq                      ,   //记录序号  电能表节假日编程事件      
+    PowerOffS_seq                       ,   //记录序号  电能表掉电事件
+    MeterWrS_seq                        ,   //记录序号  电能表编程事件
+    MeterClrS_seq                       ,   //记录序号  电能表清零事件
+    EventClrS_seq                       ,   //记录序号  电能表事件清零事件
+    SetTimeS_seq                        ,   //记录序号  电能表校时事件
+    DayTabWrS_seq                       ,   //记录序号  电能表时段表编程事件
+    SeasonTabWrS_seq                    ,   //记录序号  电能表时区表编程事件
+    WeekTabWrS_seq                      ,   //记录序号  电能表周休日编程事件
+    BillDayWrS_seq                      ,   //记录序号  电能表结算日编程事件
+    CoverOpenS_seq                      ,   //记录序号  电能表开盖事件
+    SwitchOffS_seq                      ,   //记录序号  电能表跳闸事件
+    SwitchOnS_seq                       ,   //记录序号  电能表合闸事件
+    HolidayWrS_seq                      ,   //记录序号  电能表节假日编程事件
     ActCombWrS_seq                      ,   //记录序号  电能表有功组合方式编程事件
-    FeeTabWrS_seq                       ,   //记录序号  电能表费率参数表编程事件  
-    StepTabWrS_seq                      ,   //记录序号  电能表阶梯表编程事件      
-    SecretKeyWrS_seq                    ,   //记录序号  电能表密钥更新事件 
-    ErrPlugCardS_seq                    ,   //记录序号  电能表异常插卡事件        
-    RechargeS_seq                       ,   //记录序号  电能表购电记录            
-    RefundS_seq                         ,   //记录序号  电能表退费记录  
-    SwitchErrS_seq                      ,   //记录序号  电能表负荷开关误动作事件  
-    PowerAbnormalS_seq                  ,   //记录序号  电能表电源异常事件 
-    RTCErrS_seq                         ,   //记录序号  电能表时钟故障事件 
+    FeeTabWrS_seq                       ,   //记录序号  电能表费率参数表编程事件
+    StepTabWrS_seq                      ,   //记录序号  电能表阶梯表编程事件
+    SecretKeyWrS_seq                    ,   //记录序号  电能表密钥更新事件
+    ErrPlugCardS_seq                    ,   //记录序号  电能表异常插卡事件
+    RechargeS_seq                       ,   //记录序号  电能表购电记录
+    RefundS_seq                         ,   //记录序号  电能表退费记录
+    SwitchErrS_seq                      ,   //记录序号  电能表负荷开关误动作事件
+    PowerAbnormalS_seq                  ,   //记录序号  电能表电源异常事件
+    RTCErrS_seq                         ,   //记录序号  电能表时钟故障事件
     EmuErrS_seq                         ,   //记录序号  电能表计量芯片故障事件
-    BroadcastTimeS_seq                  ,   //记录序号  广播校时事件 
+    BroadcastTimeS_seq                  ,   //记录序号  广播校时事件
     ZeroLineErrS_seq                    ,   //记录序号  零线电流异常事件              // 初始化特殊处理结束
 
-    MeterWr645S_seq                     ,   //记录序号  电能表编程事件645  
+    MeterWr645S_seq                     ,   //记录序号  电能表编程事件645
     //以上不能改变顺序
 
 
 
-                         
+
 //    DisplayPara             =        600,  //显示参数    22
     AutoDisplayList         =        700,  //轮显项目700-800
     KeyDisplayList          =        800,  //键显项目800-900
-};               
+};
 
 
 
-//mbase_block_parameter E2P存储ID------结束                           
-                                  
+//mbase_block_parameter E2P存储ID------结束
+
 #define     Comm_Number                 900 //表地址
 #define     Meter_Number                901 //表号
 #define     User_Number                 902 //客户编号
@@ -360,12 +360,12 @@ enum block_parameter_item_id_t
 #define     SoftWareNo                  981 //软件备案号 1
 #define     Measure_Mode                982 //有功组合特征字   1
 #define     Balance_Time                983 //结算日   3
-#define     Meter_Password              986 //应用连接密码    1     
-                                  
+#define     Meter_Password              986 //应用连接密码    1
+
 #define     Meter_Location1             987 //设备地理位置经度
 #define     Meter_Location2             988 //设备地理位置纬度
-#define     Meter_Location3             989 //设备地理位置高度    
-                                  
+#define     Meter_Location3             989 //设备地理位置高度
+
 #define     Device_descriptor           990 //设备描述符
 #define     Factory_No                  991 //厂家代码
 #define     Version_SoftWare            992 //软件版本
@@ -419,7 +419,7 @@ enum block_parameter_item_id_t
 #define     Produced_Date645            1062 //生产日期645
 
 
-/***************** 计量相关 *****************/ 
+/***************** 计量相关 *****************/
 #define     Heat_Value_10L              1100    //1.0L自热补偿  15*2=30
 #define     Heat_Value_05L              1101    //0.5L自热补偿  15*2=30
 #define     Un_Cmp_Value                1102    //电压补偿 80%，90%，110%，115%    4*2=8
@@ -447,17 +447,17 @@ enum block_parameter_item_id_t
 #define     DispMean12Show              707 //液晶12字符意义
 */
 
-#define     __INITFLAG2_Start           1400 //初始化 特殊处理标记  
+#define     __INITFLAG2_Start           1400 //初始化 特殊处理标记
 
 #define     MinFrez_Sectors             1400 //分钟冻结各方案的扇区偏移 9*2   // 待调整 不易改和易改的区分开
 #define     SecurityMode_En             1401 //安全模式参数使能0-dis   1-en
-#define     SecurityMode_EXData         1402 //显式安全模式参数缓存    
+#define     SecurityMode_EXData         1402 //显式安全模式参数缓存
 #define     EventClr_List               1500 //事件清零列表  array OMD   事件清零事件记录用
 #define     SwitchErr_State             1501 //负荷开关误动作状态040A0130160?16001600
 #define     BeforSetT_Time              1502 //校时前时间 秒 分 时 日 月 年(2字节)
 #define     AfterSetT_Time              1503 //校时后时间 秒 分 时 日 月 年(2字节)
-#define     MeterWr_List                1504 //编程对象列表        
-#define     BeforSet_SeasonT            1505 //编程前备用套时区表 
+#define     MeterWr_List                1504 //编程对象列表
+#define     BeforSet_SeasonT            1505 //编程前备用套时区表
 #define     Set_DayTab_Oad              1506 //编程时段表对象
 #define     BeforSet_DayTab             1507 //编程前备用套时段表
 #define     BeforSet_WeekTab            1508 //编程前备用套时段表
@@ -465,8 +465,8 @@ enum block_parameter_item_id_t
 #define     BeforSet_Holiday            1510 //编程前节假日
 #define     BeforSet_Balance            1511 //编程前结算日
 #define     BeforSet_ActCom             1512 //编程前有功组合特征字
-#define     LastBillingTime             1513 //最近一次结算时间 
-#define     LastDayFreezTime            1514 //最近一次日冻结时间 
+#define     LastBillingTime             1513 //最近一次结算时间
+#define     LastDayFreezTime            1514 //最近一次日冻结时间
 #define     LastBroadcastTimeERR        1515 //最近一次广播校时引起时钟故障 年月日
 #define     BeforSet_KeyVer             1516 //秘钥更新前对称秘钥版本
 #define     ResetCount                  1517 //复位次数
@@ -477,21 +477,21 @@ enum block_parameter_item_id_t
 #define     Report3320_EnableList       1521 // 3320 上报使能列表  1 + 2*80
 #define     Report3320_OADList1         1522 // 3320 oad上报列表   1 + 4*60     //红外
 #define     Report3320_OADList2         1523 // 3320 oad上报列表   1 + 4*60     //rs485-1
-#define     Report3320_OADList3         1524 // 3320 oad上报列表   1 + 4*60     //PLC  
+#define     Report3320_OADList3         1524 // 3320 oad上报列表   1 + 4*60     //PLC
 #define     Report3320_OADList4         1525 // 3320 oad上报列表   1 + 4*60     //rs485-2
 #define     ActReport_Info              1526 // 主动上报 停电下缓存信息    ----未使用
 
 #define     AuthTime_DL645              1527 // 身份认证时效
 #define     report_stat_645_E           1528 // 645上报状态字
-#define     MeterWr645_List             1529 //编程对象列表645            扩展OAD:0xFFFE0000        
+#define     MeterWr645_List             1529 //编程对象列表645            扩展OAD:0xFFFE0000
 
 #define     BeforSetT_Time_RB           1530 //校时前时间 秒 分 时 日 月 年(2字节)    -用于冻结回滚
 #define     AfterSetT_Time_RB           1531 //校时后时间 秒 分 时 日 月 年(2字节)    -用于冻结回滚
 
 
 #define     ParaInitFinish_Flag         1999 //参数初始化完成标志
-#define     __INITFLAG2_End             ParaInitFinish_Flag //初始化 特殊处理标记  
-// ------------------------------------------ 
+#define     __INITFLAG2_End             ParaInitFinish_Flag //初始化 特殊处理标记
+// ------------------------------------------
 
 
 
@@ -499,7 +499,7 @@ enum block_parameter_item_id_t
 #define      Energy_block                    2000 // 电能保存区域          长度由dyn_persistent_EC_label位置确定
 #define      UseEnergy_block                 2001 // 电能保存区域          长度由dyn_persistent_EC_label位置确定
 
-#define      EC_SaveDiff_E                   2020 // 电能定量保存阈值hex       --0.01kwh  
+#define      EC_SaveDiff_E                   2020 // 电能定量保存阈值hex       --0.01kwh
 
 
 //升级   mbase_block_parameter_1
@@ -511,7 +511,6 @@ enum block_parameter_item_id_t
 
 
 
-#define     MAX_FEE_NO                  12                                  
+#define     MAX_FEE_NO                  12
 
 #endif
-

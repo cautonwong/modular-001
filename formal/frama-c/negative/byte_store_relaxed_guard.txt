@@ -18,27 +18,27 @@
   src[0..7] ∈ {0}
   before[0..7] ∈ {0}
   dst_before[0..7] ∈ {0}
-[eva:partition] formal/frama-c/byte_store_eva.c:46: 
+[eva:partition] formal/frama-c/byte_store_eva.c:46:
   Trace partitioning superposing up to 100 states
-[eva:acsl:unsupported] FRAMAC_SHARE/libc/string.h:134: 
+[eva:acsl:unsupported] FRAMAC_SHARE/libc/string.h:134:
   cannot evaluate ACSL term, unsupported ACSL construct: logic function memcmp
-[eva:partition] formal/frama-c/byte_store_eva.c:53: 
+[eva:partition] formal/frama-c/byte_store_eva.c:53:
   Trace partitioning superposing up to 200 states
-[eva:partition] formal/frama-c/byte_store_eva.c:53: 
+[eva:partition] formal/frama-c/byte_store_eva.c:53:
   Trace partitioning superposing up to 300 states
-[eva:partition] formal/frama-c/byte_store_eva.c:53: 
+[eva:partition] formal/frama-c/byte_store_eva.c:53:
   Trace partitioning superposing up to 400 states
-[eva:partition] formal/frama-c/byte_store_eva.c:53: 
+[eva:partition] formal/frama-c/byte_store_eva.c:53:
   Trace partitioning superposing up to 500 states
-[eva:partition] formal/frama-c/byte_store_eva.c:74: 
+[eva:partition] formal/frama-c/byte_store_eva.c:74:
   Trace partitioning superposing up to 100 states
-[eva:alarm] components/storage/memory/byte_store.c:23: Warning: 
+[eva:alarm] components/storage/memory/byte_store.c:23: Warning:
   function memcpy: precondition 'valid_dest' got status invalid.
-[eva:partition] formal/frama-c/byte_store_eva.c:80: 
+[eva:partition] formal/frama-c/byte_store_eva.c:80:
   Trace partitioning superposing up to 200 states
-[eva:partition] formal/frama-c/byte_store_eva.c:80: 
+[eva:partition] formal/frama-c/byte_store_eva.c:80:
   Trace partitioning superposing up to 300 states
-[eva:partition] formal/frama-c/byte_store_eva.c:80: 
+[eva:partition] formal/frama-c/byte_store_eva.c:80:
   Trace partitioning superposing up to 400 states
 [eva] ====== VALUES COMPUTED ======
 [eva:final-states] Values at end of function nd_byte_store_init:
