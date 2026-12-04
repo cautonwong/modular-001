@@ -29,7 +29,10 @@ EXCLUDED = (
 )
 
 # The tick list is plain data, not register access, and the simulation runs it.
-SOC_ALLOWED = ("infra/soc/v85xxp/v8500/time_link.c",)
+SOC_ALLOWED = (
+    "infra/soc/v85xxp/v8500/time_link.c",
+    "infra/soc/v85xxp/v8500/clock_timebase.c",
+)
 
 
 def ewp_sources() -> list[str]:

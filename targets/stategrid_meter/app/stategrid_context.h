@@ -28,6 +28,7 @@
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "targets/stategrid_meter/board/board_state.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
+#include "app_core.h"
 
 struct mbase_control_block_t;
 
@@ -106,6 +107,7 @@ typedef struct stategrid_context_t
     struct load_control_state *relay_control;
     stg698_connect_t cfg_connect;
     stategrid_board_state_t *board;
+    nd_app_core_t core;
 } stategrid_context_t;
 
 static inline void *stategrid_record_storage_port(

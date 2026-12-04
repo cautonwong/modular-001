@@ -137,7 +137,8 @@ if need cbmc; then
     # The seed loop fills 128 bytes per slot; --unwind 129 is the first bound
     # whose unwinding assertion holds. --unwinding-assertions makes that
     # bound a checked fact; at 128 the seed_memory loop fails it.
-    cbmc_check "profile record slot reader" 871 \
+    # 894 after the W1-02 store growth; the proof still reports 0 failed.
+    cbmc_check "profile record slot reader" 894 \
         "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domain/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 129 --unwinding-assertions \
@@ -170,6 +171,76 @@ if need cbmc; then
         --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
         || FAILED=1
+fi
+
+echo "== cbmc: SPSC ring =="
+if need cbmc; then
+    cbmc_check "SPSC ring" 132 \
+        "$ROOT/formal/cbmc/spsc_ring.c" "$ROOT/domain/common/spsc_ring.c" \
+        -I "$ROOT" -DND_SPSC_NO_ATOMICS \
+        --unwind 32 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+echo "== cbmc: brownout delta =="
+if need cbmc; then
+    # 128-byte record plus the 8-bit CRC loop; --unwind 130 covers init,
+    # seal, decode and the 124-position corruption loop.
+    cbmc_check "brownout delta" 172 \
+        "$ROOT/formal/cbmc/brownout_delta.c" \
+        "$ROOT/domain/common/brownout_delta.c" \
+        -I "$ROOT" \
+        --unwind 130 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+# Mutation negatives: the same harness must reject a copy of the source with
+# the load-bearing check removed. A mutation that is not found, or one that
+# still verifies, fails the gate.
+echo "== cbmc negative: SPSC full check removed =="
+if need cbmc; then
+    neg_dir="$(mktemp -d)"
+    sed 's/if (head - tail >= ring->capacity)/if (head - tail > ring->capacity)/' \
+        "$ROOT/domain/common/spsc_ring.c" >"$neg_dir/spsc_ring.c"
+    if ! grep -q '> ring->capacity' "$neg_dir/spsc_ring.c"; then
+        echo "formal: SPSC mutation was not applied"
+        FAILED=1
+    elif cbmc "$ROOT/formal/cbmc/spsc_ring.c" "$neg_dir/spsc_ring.c" \
+        -I "$ROOT" -DND_SPSC_NO_ATOMICS \
+        --unwind 32 --unwinding-assertions --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        >"$neg_dir/log" 2>&1; then
+        echo "formal: the SPSC mutation still verified"
+        FAILED=1
+    else
+        echo "formal: SPSC mutation rejected as expected"
+    fi
+    rm -rf "$neg_dir"
+fi
+
+echo "== cbmc negative: brownout CRC check removed =="
+if need cbmc; then
+    neg_dir="$(mktemp -d)"
+    sed 's/&& delta->crc32 == delta_crc(delta)/\&\& 1u/' \
+        "$ROOT/domain/common/brownout_delta.c" >"$neg_dir/brownout_delta.c"
+    if ! grep -q '&& 1u' "$neg_dir/brownout_delta.c"; then
+        echo "formal: brownout mutation was not applied"
+        FAILED=1
+    elif cbmc "$ROOT/formal/cbmc/brownout_delta.c" \
+        "$neg_dir/brownout_delta.c" -I "$ROOT" \
+        --unwind 130 --unwinding-assertions --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        >"$neg_dir/log" 2>&1; then
+        echo "formal: the brownout mutation still verified"
+        FAILED=1
+    else
+        echo "formal: brownout mutation rejected as expected"
+    fi
+    rm -rf "$neg_dir"
 fi
 
 # Eva proves the bounded stores by abstract interpretation. Frama-C exits 0
@@ -287,7 +358,8 @@ fi
 # TLA2TOOLS names the jar; CI downloads it to the runner temp. A local run
 # may also leave it in formal/tla/ or /tmp (the jar is never committed).
 TLA_JAR=""
-for candidate in "${TLA2TOOLS:-}" "$ROOT/formal/tla/tla2tools.jar" /tmp/tla2tools.jar; do
+for candidate in "${TLA2TOOLS:-}" "$ROOT/formal/tla/tla2tools.jar" \
+    /tmp/tla2tools.jar /opt/formal/tla2tools.jar; do
     if [ -n "$candidate" ] && [ -f "$candidate" ]; then
         TLA_JAR="$candidate"
         break
@@ -311,6 +383,10 @@ if need java && [ -n "$TLA_JAR" ]; then
     java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
         -config "$ROOT/formal/tla/Snapshot.cfg" \
         "$ROOT/formal/tla/Snapshot.tla" || FAILED=1
+    echo "== tla+: power sleep and brownout preemption =="
+    java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
+        -config "$ROOT/formal/tla/PowerSleep.cfg" \
+        "$ROOT/formal/tla/PowerSleep.tla" || FAILED=1
 else
     [ -n "$TLA_JAR" ] || echo "formal: missing TLA+ tools (TLA2TOOLS, formal/tla/tla2tools.jar or /tmp/tla2tools.jar)"
     MISSING=1

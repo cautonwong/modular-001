@@ -15,10 +15,12 @@ stategrid 是裸机，不在本文范围。依据是《RTOS 编程中的线程�
 | IR UART ISR | 读字节、写 rx FIFO、清标志 | 不阻塞、不调用非 ISR-safe API；不碰 flash/EEPROM |
 | 计量/秒中断 | 秒计数、脉冲累计 | 只置状态；持久化在任务里做 |
 | app task（优先级 3） | 10 ms tick：`idis_app_tick`、on_second 的 drain、对象读写、维护帧 | 唯一的对象修改者；调度的主循环 |
-| worker task（优先级 4） | `idis_save_persisted`：EEPROM/flash 持久化 | 只在 app 发送保存请求后运行；长阻塞（擦除 45–400 ms） |
+| worker task（优先级 3，同 app） | `idis_save_persisted`：EEPROM/flash 持久化 | 只在 app 阻塞时运行；长阻塞（擦除 45–400 ms） |
 | idle | FreeRTOS 空闲 | 不喂狗、不做业务 |
 
 FreeRTOS 数值越大优先级越高；`configUSE_TIME_SLICING = 0`，同优先级不轮转。
+worker 与 app 同优先级：worker 只在 app 调用 `vTaskDelayUntil` 或等待临界
+保存信号量而阻塞时运行，既不能抢占对象修改，也不会拉长 10 ms tick。
 
 ### 1.1 配置冻结
 
@@ -38,7 +40,7 @@ FreeRTOS 数值越大优先级越高；`configUSE_TIME_SLICING = 0`，同优先�
 | `configMAX_SYSCALL_INTERRUPT_PRIORITY` | 0xC0u | Cortex-M0 内核临界区上限 |
 
 任务常量同样冻结：`APP_TASK_PRIORITY 3u`、`WORKER_TASK_PRIORITY
-(APP_TASK_PRIORITY + 1u)`、`APP_TASK_STACK_WORDS 768u`、worker 栈 512 words、
+APP_TASK_PRIORITY`、`APP_TASK_STACK_WORDS 768u`、worker 栈 512 words、
 `SAVE_QUEUE_DEPTH 1u`。
 
 ## 2. 任务、栈与时间属性
@@ -46,12 +48,13 @@ FreeRTOS 数值越大优先级越高；`configUSE_TIME_SLICING = 0`，同优先�
 | 任务 | 优先级 | 栈 | 触发/周期 | 阻塞点 | WCET |
 | --- | --- | --- | --- | --- | --- |
 | app | 3 | 768 words = 3 KiB | `vTaskDelayUntil` 10 ms | 队列发送（非阻塞）、临界保存信号量（≤2000 ms） | 未实测 |
-| worker | 4（`APP_TASK_PRIORITY + 1`） | 512 words = 2 KiB | 保存队列 | 队列接收（无限期） | 未实测；单次保存含多个持久化块 |
+| worker | 3（`APP_TASK_PRIORITY`） | 512 words = 2 KiB | 保存队列 | 队列接收（无限期） | 未实测；单次保存含多个持久化块 |
 | idle | 0 | `configMINIMAL_STACK_SIZE` 128 words | 调度器 | 无 | 无 |
 
-worker 比 app 高一级是有意的：保存必须相对对象修改原子。代价是长保存期间
-app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优先级换原子性，不是
-漏配。栈大小来自链接期预算，**没有** `uxTaskGetStackHighWaterMark` 实测；
+worker 与 app 同优先级是有意的：保存必须相对对象修改原子。`configUSE_TIME_SLICING = 0`
+下同优先级任务不轮转，worker 只能在 app 阻塞后运行；app 在 `vTaskDelayUntil`
+或临界保存等待中阻塞，因此保存期间不会有对象修改，同时 10 ms tick 不再被
+高优先级 worker 推迟。旧模型让 worker 高一级换原子性，ADR-0005 已取代。栈大小来自链接期预算，**没有** `uxTaskGetStackHighWaterMark` 实测；
 溢出检测已开（`configCHECK_FOR_STACK_OVERFLOW = 2`，canary，两 lane +72 B），
 只覆盖任务栈，ISR/MSP 栈不在检测范围；high-water 仍是已知缺口（§9.4/§13）。
 
@@ -99,7 +102,7 @@ app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优�
 | ISR 只用 ISR-safe API | 是 | `board_ir_read` 的 ISR 只写 FIFO |
 | 硬实时路径在硬件/ISR | 是 | 计量脉冲在中断累计，线程只消费 |
 | 每个线程有拆分理由 | 是 | app=对象所有者；worker=长阻塞持久化 |
-| 优先级有依据、方向正确 | 是 | FreeRTOS 大数优先；worker 高一级换原子性 |
+| 优先级有依据、方向正确 | 是 | FreeRTOS 大数优先；worker 同优先级，靠不轮转换原子性 |
 | 栈实测 + 溢出检测 | 部分 | canary 只覆盖任务栈，ISR/MSP 不在内；high-water 未测 |
 | 无忙等高优先级线程 | 是 | worker 阻塞在队列；app 用 `vTaskDelayUntil` |
 | 无 workqueue/阻塞 handler | 是 | 不用 workqueue；长阻塞用独立线程 |
@@ -110,7 +113,7 @@ app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优�
 | 无轮询式同步 | 是 | 队列/信号量；10 ms 是周期任务不是忙等 |
 | 无“标志+原语”窗口 | 是 | 见 §3，单写者论证 |
 | 单一所有者/仲裁 | 是（今天） | 存储总线靠发送点纪律；未来加锁 |
-| 管理线程优先级不低于客户端 | 是 | worker 高于 app |
+| 管理线程优先级不低于客户端 | 是 | worker 与 app 同优先级，靠阻塞点串行 |
 | 异步链路容量/背压/计数 | 部分 | 容量 1 + 合并；无计数，因为幂等 |
 | 硬件隐性阻塞源已审查 | 是 | flash 擦除、SPI 事务在文档与 HIL 清单 |
 | 看门狗集中监控 | 部分 | 两任务各自喂；HIL 测最坏间隔 |
@@ -129,7 +132,7 @@ app 不能运行，计量/通信延迟被拉长；这是 §7.4 意义上的优�
   3. tickless idle 与唤醒合并：功耗指标，需 HIL 量测。
   4. 运行统计：CPU 占用、栈水位、队列水位、丢弃计数；先设计再进固件。
   5. store 级锁：第二个存储 actor 或扇区窗口开启前必须落地。
-  6. worker 优先级重审：若 HIL 证明长保存拉长计量/通信超出预算，改用快照 +
-     低优先级 worker，或把保存搬回 app 任务并分段。
+  6. worker 调度重审：若 HIL 证明同优先级下 app 的临界保存等待超出预算，
+     改用快照加低优先级 worker，或把保存搬回 app 任务并分段。
 - 门禁：`tools/check_rtos_model.py` 冻结配置与任务常量；`check:rtos` 继续管
   目标副本和 include 边界。

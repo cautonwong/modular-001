@@ -2562,6 +2562,27 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\calendar.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\spsc_ring.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\rtc_event.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\power_fsm.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\clock_timebase.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\brownout_delta.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\clock_timebase.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\app\app_core.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\store.c</name>
             </file>
             <file>

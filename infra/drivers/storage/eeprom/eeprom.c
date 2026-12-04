@@ -1,6 +1,7 @@
 #include "infra/drivers/storage/eeprom/eeprom.h"
 
 #include <stddef.h>
+#include <string.h>
 
 struct nd_eeprom {
     nd_eeprom_config_t config;
@@ -9,60 +10,41 @@ struct nd_eeprom {
 _Static_assert(sizeof(struct nd_eeprom) <= sizeof(nd_eeprom_storage_t),
                "eeprom storage too small");
 
-#define ND_EEPROM_RETRIES 8u
+enum {
+    EEPROM_ASYNC_MATCH = 0,
+    EEPROM_ASYNC_WRITE,
+    EEPROM_ASYNC_WAIT,
+    EEPROM_ASYNC_VERIFY,
+    EEPROM_ASYNC_DONE,
+    EEPROM_ASYNC_FAILED
+};
+
+struct nd_eeprom_async {
+    uint8_t state;
+    uint8_t attempts;
+    uint16_t page_size;
+    uint16_t page_write_ms;
+    uint32_t base_addr;
+    uint32_t addr;
+    const uint8_t *base_buf;
+    const uint8_t *buf;
+    uint16_t base_len;
+    uint16_t len;
+    uint16_t seg_len;
+    uint16_t offset;
+    uint32_t wait_until_ms;
+    uint8_t probe[ND_EEPROM_VERIFY_CHUNK];
+};
+
+_Static_assert(sizeof(struct nd_eeprom_async)
+                   <= sizeof(nd_eeprom_async_storage_t),
+               "eeprom async storage too small");
 
 static int read_once(nd_eeprom_t *dev, uint16_t addr, uint8_t *buf,
                      uint16_t len)
 {
     return dev->config.bus.read(dev->config.bus.ctx, dev->config.device_address,
                                 addr, buf, len);
-}
-
-static int matches(nd_eeprom_t *dev, uint16_t addr, const uint8_t *buf,
-                   uint16_t len)
-{
-    uint8_t probe[32];
-    uint16_t done = 0;
-
-    while (done < len) {
-        uint16_t chunk = (uint16_t)(len - done);
-        uint16_t i;
-
-        if (chunk > sizeof(probe)) {
-            chunk = (uint16_t)sizeof(probe);
-        }
-        if (read_once(dev, (uint16_t)(addr + done), probe, chunk) != 0) {
-            return 0;
-        }
-        for (i = 0; i < chunk; i++) {
-            if (probe[i] != buf[done + i]) {
-                return 0;
-            }
-        }
-        done = (uint16_t)(done + chunk);
-    }
-    return 1;
-}
-
-static int write_pages(nd_eeprom_t *dev, uint16_t addr, const uint8_t *buf,
-                       uint16_t len)
-{
-    while (len > 0) {
-        uint16_t chunk = (uint16_t)(dev->config.page_size
-                                    - (addr & (dev->config.page_size - 1u)));
-        if (chunk > len) {
-            chunk = len;
-        }
-        if (dev->config.bus.write(dev->config.bus.ctx,
-                                  dev->config.device_address, addr, buf,
-                                  chunk) != 0) {
-            return -1;
-        }
-        addr = (uint16_t)(addr + chunk);
-        buf += chunk;
-        len = (uint16_t)(len - chunk);
-    }
-    return 0;
 }
 
 nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
@@ -76,6 +58,9 @@ nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
         return NULL;
     }
     dev->config = *config;
+    if (dev->config.page_write_ms == 0u) {
+        dev->config.page_write_ms = ND_EEPROM_DEFAULT_PAGE_WRITE_MS;
+    }
     return dev;
 }
 
@@ -87,7 +72,7 @@ int nd_eeprom_read(nd_eeprom_t *dev, uint32_t addr, uint8_t *buf, uint16_t len)
         || len > dev->config.size - addr) {
         return -1;
     }
-    for (attempt = 0; attempt < ND_EEPROM_RETRIES; attempt++) {
+    for (attempt = 0; attempt < ND_EEPROM_WRITE_ATTEMPTS; attempt++) {
         if (read_once(dev, (uint16_t)addr, buf, len) == 0) {
             return 0;
         }
@@ -95,28 +80,190 @@ int nd_eeprom_read(nd_eeprom_t *dev, uint32_t addr, uint8_t *buf, uint16_t len)
     return -1;
 }
 
+static uint16_t segment_length(const struct nd_eeprom_async *op)
+{
+    uint16_t in_page = (uint16_t)(op->page_size
+                                  - (op->addr & (op->page_size - 1u)));
+
+    return in_page < op->len ? in_page : op->len;
+}
+
+static void begin_segment(struct nd_eeprom_async *op)
+{
+    op->seg_len = segment_length(op);
+    op->offset = 0u;
+}
+
+static void begin_write(nd_eeprom_async_t *op)
+{
+    op->addr = op->base_addr;
+    op->buf = op->base_buf;
+    op->len = op->base_len;
+    op->attempts = 0u;
+    begin_segment(op);
+    op->state = EEPROM_ASYNC_WRITE;
+}
+
+nd_eeprom_async_t *nd_eeprom_write_start(nd_eeprom_t *dev,
+                                         nd_eeprom_async_storage_t *storage,
+                                         uint32_t addr, const uint8_t *buf,
+                                         uint16_t len, uint32_t now_ms)
+{
+    struct nd_eeprom_async *op = (struct nd_eeprom_async *)storage;
+
+    (void)now_ms;
+    if (dev == NULL || storage == NULL || buf == NULL
+        || addr > dev->config.size || len > dev->config.size - addr) {
+        return NULL;
+    }
+    op->state = EEPROM_ASYNC_MATCH;
+    op->attempts = 0u;
+    op->page_size = dev->config.page_size;
+    op->page_write_ms = dev->config.page_write_ms;
+    op->base_addr = addr;
+    op->addr = addr;
+    op->base_buf = buf;
+    op->buf = buf;
+    op->base_len = len;
+    op->len = len;
+    op->seg_len = 0u;
+    op->offset = 0u;
+    op->wait_until_ms = 0u;
+    if (len == 0u) {
+        op->state = EEPROM_ASYNC_DONE;
+    }
+    return op;
+}
+
+int nd_eeprom_write_step(nd_eeprom_t *dev, nd_eeprom_async_t *op,
+                         uint32_t now_ms)
+{
+    uint16_t chunk;
+
+    if (dev == NULL || op == NULL) {
+        return -1;
+    }
+    switch (op->state) {
+    case EEPROM_ASYNC_MATCH:
+        if (op->offset >= op->len) {
+            op->state = EEPROM_ASYNC_DONE;
+            return 1;
+        }
+        chunk = (uint16_t)(op->len - op->offset);
+        if (chunk > ND_EEPROM_VERIFY_CHUNK) {
+            chunk = ND_EEPROM_VERIFY_CHUNK;
+        }
+        if (read_once(dev, (uint16_t)(op->base_addr + op->offset), op->probe,
+                      chunk) != 0
+            || memcmp(op->probe, op->base_buf + op->offset, chunk) != 0) {
+            begin_write(op);
+            return 0;
+        }
+        op->offset = (uint16_t)(op->offset + chunk);
+        return 0;
+
+    case EEPROM_ASYNC_WRITE:
+        if (dev->config.bus.write(dev->config.bus.ctx,
+                                  dev->config.device_address,
+                                  (uint16_t)op->addr, op->buf,
+                                  op->seg_len) != 0) {
+            op->attempts++;
+            if (op->attempts >= ND_EEPROM_WRITE_ATTEMPTS) {
+                op->state = EEPROM_ASYNC_FAILED;
+                return -1;
+            }
+            return 0;
+        }
+        op->wait_until_ms = now_ms + op->page_write_ms;
+        op->state = EEPROM_ASYNC_WAIT;
+        return 0;
+
+    case EEPROM_ASYNC_WAIT:
+        if ((int32_t)(now_ms - op->wait_until_ms) < 0) {
+            return 0;
+        }
+        op->offset = 0u;
+        op->state = EEPROM_ASYNC_VERIFY;
+        return 0;
+
+    case EEPROM_ASYNC_VERIFY:
+        chunk = (uint16_t)(op->seg_len - op->offset);
+        if (chunk > ND_EEPROM_VERIFY_CHUNK) {
+            chunk = ND_EEPROM_VERIFY_CHUNK;
+        }
+        if (read_once(dev, (uint16_t)(op->addr + op->offset), op->probe,
+                      chunk) != 0
+            || memcmp(op->probe, op->buf + op->offset, chunk) != 0) {
+            op->attempts++;
+            if (op->attempts >= ND_EEPROM_WRITE_ATTEMPTS) {
+                op->state = EEPROM_ASYNC_FAILED;
+                return -1;
+            }
+            op->offset = 0u;
+            op->state = EEPROM_ASYNC_WRITE;
+            return 0;
+        }
+        op->offset = (uint16_t)(op->offset + chunk);
+        if (op->offset < op->seg_len) {
+            return 0;
+        }
+        op->addr += op->seg_len;
+        op->buf += op->seg_len;
+        op->len = (uint16_t)(op->len - op->seg_len);
+        op->attempts = 0u;
+        if (op->len == 0u) {
+            op->state = EEPROM_ASYNC_DONE;
+            return 1;
+        }
+        begin_segment(op);
+        op->state = EEPROM_ASYNC_WRITE;
+        return 0;
+
+    case EEPROM_ASYNC_DONE:
+        return 1;
+    case EEPROM_ASYNC_FAILED:
+    default:
+        return -1;
+    }
+}
+
+int nd_eeprom_async_waiting(const nd_eeprom_async_t *op)
+{
+    return op != NULL && op->state == EEPROM_ASYNC_WAIT;
+}
+
+void nd_eeprom_async_abort(nd_eeprom_async_t *op)
+{
+    if (op != NULL) {
+        op->state = EEPROM_ASYNC_FAILED;
+    }
+}
+
 int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
                     uint16_t len)
 {
-    uint8_t attempt;
+    nd_eeprom_async_storage_t storage;
+    nd_eeprom_async_t *op;
+    uint32_t now = 0u;
+    uint32_t guard = 0u;
+    int result;
 
-    if (dev == NULL || buf == NULL || addr > dev->config.size
-        || len > dev->config.size - addr) {
+    op = nd_eeprom_write_start(dev, &storage, addr, buf, len, now);
+    if (op == NULL) {
         return -1;
     }
-    for (attempt = 0; attempt < ND_EEPROM_RETRIES; attempt++) {
-        if (matches(dev, (uint16_t)addr, buf, len)) {
-            return 0;
+    for (;;) {
+        result = nd_eeprom_write_step(dev, op, now);
+        if (result != 0) {
+            return result > 0 ? 0 : -1;
         }
-        if (write_pages(dev, (uint16_t)addr, buf, len) != 0) {
-            continue;
+        if (nd_eeprom_async_waiting(op) && dev->config.bus.delay_us != NULL) {
+            dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
-        if (dev->config.bus.delay_us != NULL) {
-            dev->config.bus.delay_us(dev->config.bus.ctx, 3000);
-        }
-        if (matches(dev, (uint16_t)addr, buf, len)) {
-            return 0;
+        now++;
+        if (++guard > 2000000u) {
+            nd_eeprom_async_abort(op);
+            return -1;
         }
     }
-    return -1;
 }

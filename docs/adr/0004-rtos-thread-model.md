@@ -4,8 +4,9 @@
 
 ## Status
 
-Accepted，仅适用于 `targets/idis_ip_meter_freertos`。stategrid 是裸机，不在
-本决定范围。决定已落地，由 `check:rtos-model` 和 `check:rtos` 守护。
+Superseded by [ADR-0005](0005-rtc-nonblocking-runtime.md)。本文保留为
+2026-11-27 的历史决定；worker 高一级的原子性做法已由 ADR-0005 的同优先级
+协作模型取代。stategrid 是裸机，不在本决定范围。
 
 ## Context
 
