@@ -322,6 +322,12 @@ def main() -> int:
 
     print("== shared checks ==")
     for label, command in [
+        ("check:schema-self", [str(root / ".local/linux-x86_64/bin/hx"),
+                               "schema", "self-check"]),
+        ("check:schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                          "schema", "hfp-bundle", "verify",
+                          "--schemas", str(root / "components/protocol/schemas"),
+                          "--root", str(root)]),
         ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
         ("check:protocol-size", [sys.executable, str(root / "tools/check_protocol_size.py")]),
         ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),
