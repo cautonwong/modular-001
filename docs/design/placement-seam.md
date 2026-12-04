@@ -41,7 +41,7 @@ wave 按所有权执行；守卫只检查所有权不变式，不再为单个 fi
 | C2.9 bus 主题 | `components/core/bus/nd_bus.{c,h}` | 保留协议中立事件；删除无订阅者的帧主题 | 全仓唯一订阅者是 `tests/unit/test_nd_bus.c`，生产代码没有订阅者；DL698/DL645 frame 主题和 frame payload 删除，stategrid entry 的 frame publish 同步删除；等出现真实订阅者时再评审 adapter 注册 API | W4 |
 | C6.1 客户常量（剩余） | `domain/events/power_event.*` 的 `0xAA` 后缀；`domain/common/status.h` 的 `0xAA`/`0x55` 客户事件码 | 后缀规则进 `components/protocol/dl698`；`status.h` 只留语义值，客户码进 target wire 头 | domain 只留 `ND_STATUS_SET/RESET`、`ND_POWER_ON/OFF` 语义值（1/0）；`0xAA`/`0x55` 移到 target `meter_wire_status.h`；target 端口 read 把 wire 映射成语义、write 反向映射；target 直接比较控制块用 wire 头，application 只比较语义；dl698 `event_oad_view` 判后缀；target `customer_event_map(wire_code)` → `nd_event_kind_t` | W3（后缀）/W5（客户码） |
 | C6.2 清单可达性 | IDIS 清单含无 caller 的 domain 组件 | 按 product 闭包删选未用组件；comm_plc 保留 dl698 | 无（清单 + 新守卫） | W2 起逐 wave |
-| C6.3 meter_base_view | `components/protocol/dl698/meter_base_view.h` | 头移到 `targets/stategrid_meter/persistence`（该组件 paths 拥有）；`application/ports/meter_base.h` 定义 typed vtable | 34 个 `nd_mb_*` 符号各一个函数指针，真实签名（数组显式 channel/client，字节缓冲返回指针，save 无参，status/power 返回语义）；无 field enum/switch；const 放 flash；target 薄包装，组合根绑定一次 | W5 |
+| C6.3 meter_base_view | `components/protocol/dl698/meter_base_view.h` | 头移到 `targets/stategrid_meter/persistence`（该组件 paths 拥有）；`components/core/ports 的 meter-base consumer 头（W1-02 已删除）` 定义 typed vtable | 34 个 `nd_mb_*` 符号各一个函数指针，真实签名（数组显式 channel/client，字节缓冲返回指针，save 无参，status/power 返回语义）；无 field enum/switch；const 放 flash；target 薄包装，组合根绑定一次 | W5 |
 
 （*）`esam_result` 若放 `infra/security` 会违反第 3 节：application 禁止 include
 infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/security`
@@ -97,15 +97,15 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
   评审，core 不出现协议名。
 - 事件 identity（kind/去抖状态）留 domain；可见性与 OAD 后缀规则归 dl698。
 - `meter_base_view` 的取值端口由 application 定义在
-  `application/ports/meter_base.h`：typed vtable，按 `surface.txt` 的 34 个
+  `components/core/ports 的 meter-base consumer 头（W1-02 已删除）`：typed vtable，按 `surface.txt` 的 34 个
   `nd_mb_*` 符号每个一个函数指针，签名就是该访问形状的真实签名（标量/数组返回
   存储指针，显式 channel/client 参数；tsa/report_random_data 返回字节指针；
   save actions 无返回值无参数；status/power 返回语义值），不做 field id 解释器，
-  没有枚举和 switch。vtable 为 `const`，放 flash。原 `meter_base_view.h` 移到
+  没有枚举和 switch。vtable 为 `const`，放 flash。原 `meter_base_view.h`（target persistence） 移到
   target（persistence 的 paths 拥有，放 persistence），46 个 target include、
   target 测试和 IAR 源表同步；target 为每个指针提供薄包装（能直接指向现有
   accessor 的直接指向，status/power 两个做 wire->语义映射），组合根绑定一次；
-  application 只 include `application/ports/meter_base.h`，不 include target，
+  application 只 include `components/core/ports 的 meter-base consumer 头（W1-02 已删除）`，不 include target，
   也不再知道存储布局。out-of-line 的 `nd_mb_*` wrapper 归 application（每个 entry
   一个真实函数，拿 instance、取端口、调 entry，签名不变）；target 只实现 entry
   和 vtable，不暴露 wrapper。residual：端口隐藏了 target 布局，但 accessor 仍是
@@ -120,7 +120,7 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
 | W2 security | security_mode 拆分（语义策略留 domain、OI/OAD 表进 dl698）、security_request 语义化（去 oad/wire choice）、esam_result | test_security_*、ACC-SEC-*（含 blocked 探针不翻） | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM 0（仅清单变化） | 删 C2.2 path（security_mode/esam_result）与对应 oad token 基线；IDIS 清单去 domain.security |
 | W3 语义模块 | time_format、push、record_capture/power_event/program_list/event_catalog 的 OAD 与可见性拆分、freeze 容量数学 + infra/storage/freeze_layout、M-Bus、`0xAA` 后缀 | 各模块单测（含 freeze 布局数学（flash/EEPROM）、四个事件文件的 OAD 映射）+ ACC-TAR/ACC-EVT/ACC-MB 相关；IDIS cosem 用例 | firmware_acceptance；IDIS 16/16 | stategrid ≤ +256 B；IDIS ROM/BSS 0（纯移动） | 删 C2.4/C2.5/C2.6/C2.7/C2.8 path 与 C6.1 后缀条（time_format 进 services/time_format，push/mbus 进 services，IDIS 清单换组件；freeze 容量进 infra/storage/freeze_layout，无 domain 端口）；基线删除覆盖 record_capture/power_event/program_list/event_catalog 的 oad token；IDIS 清单把 domain.push/mbus 换成 services 组件；W3 结束启用 check:product-callers |
 | W4 bus | 删除无订阅者的 DL698/DL645 frame 主题与 frame payload、stategrid entry 的 frame publish；保留 TICK_SECOND/TICK_MINUTE/POWER_CHANGE/KEY/ALARM | 更新 test_nd_bus；新增断言 `nd_bus.h` 不含 DL645/DL698/FRAME 名字 | firmware_acceptance | stategrid 预期不变或变小；IDIS 不变（不选 core.bus） | 无 domain-purity 项；C2.9 随无订阅者主题删除而关闭 |
-| W5 meter_base_view + 客户码 | meter_base_view 移 target、`application/ports/meter_base.h` typed vtable、target 薄包装、`status.h` 语义化 + target wire 头 | test_meter_base_view（34 个 vtable 项的读写/索引/字节/save 映射）、status wire<->semantic 正反映射、ACC-MET/ACC-EVT/ACC-LC 回归 | firmware_acceptance | stategrid ≤ +1,120 B；最终实测 +1,104（vtable 144、target 实现 60、application wrappers 982、调用点 -78；修复 unused-local 前为 +1,120）；IDIS 四个镜像 ROM/RAM 逐项不变 | 删 C6.1 剩余客户常量条目；C6.3 由端口替代；residual：端口隐藏 target 布局，但 accessor 仍是产品字段语义，不是 domain value object；C6.3 层次边界已修，value-object/snapshot 留给后续，不阻塞本 wave |
+| W5 meter_base_view + 客户码 | meter_base_view 移 target、`components/core/ports 的 meter-base consumer 头（W1-02 已删除）` typed vtable、target 薄包装、`status.h` 语义化 + target wire 头 | test_meter_base_view（34 个 vtable 项的读写/索引/字节/save 映射）、status wire<->semantic 正反映射、ACC-MET/ACC-EVT/ACC-LC 回归 | firmware_acceptance | stategrid ≤ +1,120 B；最终实测 +1,104（vtable 144、target 实现 60、application wrappers 982、调用点 -78；修复 unused-local 前为 +1,120）；IDIS 四个镜像 ROM/RAM 逐项不变 | 删 C6.1 剩余客户常量条目；C6.3 由端口替代；residual：端口隐藏 target 布局，但 accessor 仍是产品字段语义，不是 domain value object；C6.3 层次边界已修，value-object/snapshot 留给后续，不阻塞本 wave |
 
 每个 wave 结束时的 product 清单只保留“product 闭包里有 caller”的组件；W2 删
 IDIS 的 domain.security，W3 再把 domain.push/domain.mbus 换成 services 组件，

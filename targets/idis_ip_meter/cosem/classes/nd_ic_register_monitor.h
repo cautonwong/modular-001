@@ -44,7 +44,7 @@ int nd_ic_register_monitor_set(void *ctx, uint8_t client_sap,
 
 /* Evaluates thresholds and runs crossing scripts; returns executions. */
 int nd_idis_monitor_on_second(nd_idis_monitors_t *state,
-                              const nd_cosem_port_t *port,
+                              void *port,
                               const nd_script_state_t *scripts,
                               uint8_t client_sap);
 

@@ -171,7 +171,7 @@ void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uin
 
 void clr_sequence(void *instance, uint32_t sequence_index)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t sequence = 0, s_index = 0;
     uint16_t SeqId = (uint16_t)sequence_index;
@@ -194,7 +194,7 @@ void clr_sequence(void *instance, uint32_t sequence_index)
 //冻结或事件清零 接口    传入要清除的oad
 static int clr_record_id(void *instance, uint16_t record_id)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_event_data_port_t *data = event_data(instance);
 
     uint32_t s_index = 0;
@@ -378,7 +378,7 @@ int freeze_clr(void *instance)
 // 电表清零
 int meter_clr(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     const uint8_t tmpbuf[30] = {0};
     uint32_t s_addr = 0;
@@ -441,7 +441,7 @@ int clr_MonthEC(void *instance)
 //清最近一次结算时间   //清最近一次日冻结时间 // LastBillingTime +  LastDayFreezTime
 int clr_last_bill_time(void *instance, uint32_t ID)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
     uint8_t tmpbuf[10] = {0};
@@ -507,7 +507,7 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
     
     
     
-    //const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    //void *port = stategrid_resource_port((stategrid_context_t *)instance);
     //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
     //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 100);
@@ -522,7 +522,7 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
 //停电下每秒调用  主要处理事件累计时间
 int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index;
 
@@ -649,7 +649,7 @@ enum scheme_mode
 int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList, enum scheme_mode mode, uint16_t* remain_size, uint16_t record_id, uint32_t save_index, uint8_t* payload)
 {
     const nd_event_data_port_t *data = event_data(instance);
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t* p;
     uint8_t i;
@@ -701,7 +701,7 @@ int read_record_capture(void *instance, uint8_t* databuf, uint32_t* CaptureList,
 //直接提供record_id  可不走消息 记录事件
 int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_event_data_port_t *data = event_data(instance);
 
     uint8_t mode = START_MODE;//enum scheme_mode mode = START_MODE;

@@ -453,9 +453,9 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
                                const nd_dl698_record_req_t *req,
                                uint32_t *rcsd_req)
 {
-    const nd_resource_port_t *port = ctx->resource;
+    void *port = ctx->resource;
     void *instance = ctx->instance;
-    const nd_platform_port_t *platform = ctx->platform;
+    void *platform = ctx->platform;
     uint8_t *buf = req->out;
     uint16_t buf_size = req->capacity;
     uint32_t record_save_index = 0;

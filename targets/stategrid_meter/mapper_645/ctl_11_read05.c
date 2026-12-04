@@ -445,7 +445,7 @@ const uint16_t Load_di2_06_645oad_len[] =
 
 uint16_t get_645record_rate_obj_len(void *instance,uint16_t obj_len)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t single_len = 0;
     uint32_t addr;
@@ -520,7 +520,7 @@ int SwitchOn_sub_index_check(uint32_t ID)
 // 通过oad 获取 事件相关的存储地址信息
 int get_record_645_id_info(void *instance, uint32_t ID, struct record_storage_645_id_info_t* info)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     union dl645_DI_t DI;
     uint32_t oad = 0;
     uint16_t SaveId = 0, SeqId = 0, CaptureId = 0, PeriodId = 0, DepthId = 0, ReportFlagId = 0, ReportModeId = 0;
@@ -1536,7 +1536,7 @@ int fc_fun_12_645(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *d
 // 电能数据 存储和协议转换  
 int fc_fun_Energy_645(void *instance, uint32_t oad_req, uint32_t oad_src,uint8_t *des, uint8_t* src, enum format_conversion_mode mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, /*type,*/ attr, index, index_src,  /*len, */block_num = (4+1);
     uint16_t oi;
@@ -1711,7 +1711,7 @@ const struct format_conversion_t format_conversion_tab_645[] =
 //
 int record_change_format_645(void *instance, uint8_t *des,  uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i;
     uint8_t type, attr, index, len, block_num = (4+1);
     uint32_t addr, cmp_oad = 0;
@@ -1933,7 +1933,7 @@ int event_acc_number_times_DI_check(void *instance, unsigned long ID)
 //获取冻结模式字
 uint8_t get_freeze_mode(void *instance,  uint8_t dlt645_id_d2)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t mode;
     uint32_t s_addr = 0;
     int ret = 0;
@@ -2326,7 +2326,7 @@ int record_response_null_645(void *instance,  uint8_t *des, uint8_t *src, uint32
 //645读记录型数据打包
 int record_data_package645(void *instance, uint32_t ID, uint8_t* buf,  struct rsd_info_t *rsd_info, uint32_t *rcsd_info, uint16_t *capture_645len,  uint8_t  package_type,   void *ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
 
     union dl645_DI_t DI;
@@ -2568,7 +2568,7 @@ int record_data_package645_packageAA(void *instance, uint8_t* dest, uint8_t* src
 // 返回0 正常应答        返回＞0 异常应答
 int read_05( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, uint8_t *tx_len)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     union dl645_DI_t DI;
     struct record_storage_645_id_info_t  info;
     int ret;
@@ -2838,7 +2838,7 @@ int read_05( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, ui
 // -1 无数据
 int load_search_copy_first_time(void *instance, uint8_t *buf, struct load_rsd_info_t *load_rsd_info, struct record_storage_645_id_info_t  *info)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t start_sec = 0, first_sec = 0, spec_sec = 0, end_sec = 0, cur_sec = 0, tmp_sec = 0;  
     struct circular_info_t circular_info = {0};
     uint8_t *ptr_tmp = buf;//((stategrid_context_t *)instance)->apdu_cache;  
@@ -2950,7 +2950,7 @@ int load_search_copy_first_time(void *instance, uint8_t *buf, struct load_rsd_in
 //新负荷记录补数据.  src_buf 缓存长度 大于1500字节
 int load_response_fill_645(void *instance,  uint8_t *des, uint8_t *src_buf, uint32_t *rcsd_req, uint32_t *rcsd_src, uint16_t *capture_645len,  uint32_t ID, struct circular_info_t fill_info)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     union dl645_DI_t DI;
     int one_len = 0;
     uint8_t *p = des;
@@ -3008,7 +3008,7 @@ int load_response_fill_645(void *instance,  uint8_t *des, uint8_t *src_buf, uint
 
 int search_load_scheme_No(void *instance, uint32_t rcsd_req, uint8_t *scheme, uint32_t *period_sec, struct record_storage_645_id_info_t  *info)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct circular_info_t circular_info = {0};
     uint8_t i,k,scheme_no = 0;
     uint32_t tmpU32 = 0,rcsd_src[50] = {0};
@@ -3050,7 +3050,7 @@ int search_load_scheme_No(void *instance, uint32_t rcsd_req, uint8_t *scheme, ui
 //645读负荷数据
 int load_data_package645(void *instance, uint32_t ID, uint8_t* buf,  struct load_rsd_info_t *load_rsd_info, struct record_storage_645_id_info_t *record_id_info, uint32_t *rcsd_info, uint16_t *capture_645len,  uint8_t  package_type,  struct context_645_t* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 #ifndef WIN32
 
     union dl645_DI_t DI;

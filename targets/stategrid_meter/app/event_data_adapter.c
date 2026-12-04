@@ -187,7 +187,7 @@ static int event_capture_value(void *ctx, uint16_t record_id,
 
 static int event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((const stategrid_context_t *)ctx);
     nd_event_catalog_entry_t entry;
     struct record_storage_id_info_t info;
@@ -220,7 +220,7 @@ static int event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
 
 static int event_report_committed(void *ctx, uint16_t record_id)
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((const stategrid_context_t *)ctx);
     nd_event_catalog_entry_t entry;
     uint8_t event_scheme;

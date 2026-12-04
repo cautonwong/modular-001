@@ -15,10 +15,9 @@ unsigned char TouTab_Format_Check(void *instance, unsigned char *Addr,
                                   unsigned char *Len);
 
 static unsigned char eeprom[2048];
-static nd_resource_port_t port;
 static stategrid_context_t test_ctx;
 
-static int16_t fake_get_index(void *ctx, uint32_t index, uint8_t *buf,
+int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf,
                               uint16_t size)
 {
     uint16_t offset = (uint16_t)(index & 0xFFFFu);
@@ -36,9 +35,7 @@ void setUp(void)
     }
     eeprom[SeasonDay_Para + 1] = 2;
     eeprom[SeasonDay_Para + 3] = 2;
-    port.get_index = fake_get_index;
     memset(&test_ctx, 0, sizeof(test_ctx));
-    test_ctx.resource = port;
 }
 
 void tearDown(void) {}

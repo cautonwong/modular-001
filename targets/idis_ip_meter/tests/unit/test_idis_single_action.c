@@ -12,7 +12,7 @@
 #include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
 
 static nd_idis_objects_t objects;
-static nd_cosem_port_t port;
+static void *port;
 
 void setUp(void)
 {
@@ -20,13 +20,8 @@ void setUp(void)
     nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
     nd_idis_script_init(&objects.scripts);
     nd_idis_single_action_init(&objects.single_action);
-    port = (nd_cosem_port_t){
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_script_bind_port(&objects.scripts, &port);
+    port = &objects;
+    nd_idis_script_bind_port(&objects.scripts, port);
 }
 
 void tearDown(void) {}
@@ -126,17 +121,17 @@ static void test_tick_executes_script_once(void)
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11,
                          .hour = 10, .minute = 7, .second = 31};
     TEST_ASSERT_EQUAL_INT(1, nd_idis_single_action_on_second(
-                                 &objects.single_action, &port,
+                                 &objects.single_action, port,
                                  &objects.scripts, 16, &now));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
                             disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_single_action_on_second(
-                                 &objects.single_action, &port,
+                                 &objects.single_action, port,
                                  &objects.scripts, 16, &now));
 
     now.second = 30;
     TEST_ASSERT_EQUAL_INT(0, nd_idis_single_action_on_second(
-                                 &objects.single_action, &port,
+                                 &objects.single_action, port,
                                  &objects.scripts, 16, &now));
 }
 
@@ -247,19 +242,19 @@ static void test_default_billing_schedule_captures(void)
         ND_IC_CLOCK, ND_OBIS_CLOCK, 2, 0};
     TEST_ASSERT_EQUAL_INT(0,
                           nd_idis_profiles_init(&objects.profiles, &config, 1, 0, NULL));
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    nd_idis_profiles_bind_port(&objects.profiles, port);
     nd_idis_single_action_apply_defaults(&objects.single_action);
 
     nd_datetime_t now = {.year = 2026, .month = 1, .day = 1,
                          .hour = 0, .minute = 0, .second = 0};
     TEST_ASSERT_EQUAL_INT(1, nd_idis_single_action_on_second(
-                                 &objects.single_action, &port,
+                                 &objects.single_action, port,
                                  &objects.scripts, 1, &now));
     TEST_ASSERT_EQUAL_UINT16(
         1, nd_profile_store_entries(objects.profiles.items[0].store));
     TEST_ASSERT_EQUAL_UINT32(1, objects.event.counters[1]);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_single_action_on_second(
-                                 &objects.single_action, &port,
+                                 &objects.single_action, port,
                                  &objects.scripts, 1, &now));
 }
 

@@ -132,7 +132,7 @@ int16_t ActionFile( void *instance, uint32_t id, uint8_t* inbuf, uint16_t buf_si
 
 int _f101_m127_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t  i, count, maxnum;
     uint8_t* p = buf;
@@ -212,7 +212,7 @@ int _f101_m127_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
 }
 int _f101_m128_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void* ctx) 
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t  i, count, maxnum;
     uint8_t* p = buf;
     uint32_t s_index = 0;
@@ -271,7 +271,7 @@ int _f101_m128_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_si
 }
 int _f101_m129_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void* ctx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t  i,count;
     uint8_t* p = buf;
     uint32_t s_index = 0;
@@ -427,7 +427,7 @@ int connect_failture(void *instance, uint8_t* req_buf, nd_dl698_object_rsp_t* rs
 
 int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
     struct fifo_t out = { rsp->data, 0, 0, rsp->capacity };
     struct fifo_t* cache = &out;

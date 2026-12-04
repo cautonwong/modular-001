@@ -11,9 +11,9 @@
  * binds the static const table with it into the link context. */
 typedef struct nd_dl698_record_ctx {
     void *instance;
-    const nd_record_storage_port_t *record_storage;
-    const nd_resource_port_t *resource;
-    const nd_platform_port_t *platform;
+    void *record_storage;
+    void *resource;
+    void *platform;
     uint8_t *apdu_cache;
     uint8_t channel;
     int16_t (*object_size)(void *instance, uint8_t *buf, uint32_t oad);

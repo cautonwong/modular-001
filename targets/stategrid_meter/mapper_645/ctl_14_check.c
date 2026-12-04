@@ -120,7 +120,7 @@ unsigned char Time_645Format_Check( unsigned char* Addr )
 /***********************************************************************/
 unsigned char SeasonTab_Format_Check( void *instance, unsigned char* Addr, unsigned char* Len )
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     unsigned char i,Num,buf[5]={0,};
     nd_tariff_interval_t seasons[ND_TARIFF_MAX_SEASONS];
     uint32_t s_index;
@@ -154,7 +154,7 @@ unsigned char SeasonTab_Format_Check( void *instance, unsigned char* Addr, unsig
 /***********************************************************************/
 unsigned char TouTab_Format_Check( void *instance, unsigned char* Addr, unsigned char* Len )
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     unsigned char i,Num,buf[5]={0,};
     nd_tariff_interval_t periods[ND_TARIFF_MAX_PERIODS];
     nd_tariff_error_t error;

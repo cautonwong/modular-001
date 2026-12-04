@@ -34,7 +34,7 @@ uint8_t get_current_plc_baud(void *instance)
 
 int GET_f_Other(void *instance, uint32_t id, uint8_t* buf,  nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
 #ifndef WIN32
     void *pipeline = NULL;

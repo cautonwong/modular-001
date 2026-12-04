@@ -3,16 +3,14 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_report.h"
+#include "support/fake_mb.h"
 
 /* Expected bytes below are derived from the legacy builders:
  * fr_report_frames.c / report_encoder.c for the APDU layout and
  * report_list.c for the little-endian 3320 list. */
 
 static uint8_t report_random[12];
-static uint8_t meter_piid;
-static int32_t meter_abnormal;
-static int32_t meter_power;
-static int meter_valid;
+static uint8_t fake_meter_ctx;
 static nd_dl698_record_req_t seen_record_req;
 static const uint8_t record_package[] = { 0xaa, 0xbb, 0xcc };
 static int record_calls;
@@ -57,44 +55,6 @@ static uint32_t follow_oad;
 static uint32_t follow_mask;
 static uint8_t follow_list_wire[5];
 static uint8_t follow_list_wire_len;
-
-static uint8_t *fake_report_piid(void *ctx)
-{
-    (void)ctx;
-    return &meter_piid;
-}
-
-static uint8_t *fake_random(void *ctx)
-{
-    (void)ctx;
-    return report_random;
-}
-
-static int32_t fake_abnormal(void *ctx)
-{
-    (void)ctx;
-    return meter_abnormal;
-}
-
-static int32_t fake_power(void *ctx)
-{
-    (void)ctx;
-    return meter_power;
-}
-
-static int fake_valid(void *ctx)
-{
-    (void)ctx;
-    return meter_valid;
-}
-
-static const nd_meter_base_port_t fake_meter = {
-    .report_piid = fake_report_piid,
-    .report_random_data = fake_random,
-    .esam_chip_abnormal = fake_abnormal,
-    .power_state = fake_power,
-    .valid = fake_valid,
-};
 
 static int fake_record_read(void *ctx, const nd_dl698_record_req_t *req,
                             nd_dl698_record_rsp_t *rsp)
@@ -297,7 +257,7 @@ static nd698_engine_bind_t make_bind(void)
     memset(&bind, 0, sizeof(bind));
     bind.report_port = &fake_port;
     bind.esam_port = &fake_esam;
-    bind.meter = &fake_meter;
+    bind.meter = &fake_meter_ctx;
     bind.record_port = &fake_record;
     bind.scratch = (nd_mut_span_t){ report_scratch, sizeof(report_scratch), 0 };
     bind.tsa = fake_tsa;
@@ -311,10 +271,11 @@ void setUp(void)
     for (uint8_t i = 0; i < sizeof(report_random); i++) {
         report_random[i] = (uint8_t)(i + 1u);
     }
-    meter_piid = 0x21;
-    meter_abnormal = 0;
-    meter_power = 1;
-    meter_valid = 1;
+    test_meter_base_reset();
+    test_meter_base_set_report_random(report_random, sizeof(report_random));
+    test_meter_base_set_report_piid(0x21);
+    test_meter_base_set_power_state(1);
+    test_meter_base_set_valid(1);
     memset(&seen_record_req, 0, sizeof(seen_record_req));
     record_calls = 0;
     sign_calls = 0;
@@ -627,7 +588,7 @@ static void test_follow_flag_disabled_or_full(void)
     TEST_ASSERT_EQUAL_INT(0, nd698_report_follow(
                                  &bind, ND698_CHL_IR,
                                  (nd_mut_span_t){ report_buffer, 20, 0 }));
-    meter_valid = 0;
+    test_meter_base_set_valid(0);
     TEST_ASSERT_EQUAL_INT(0, nd698_report_follow(
                                  &bind, ND698_CHL_IR,
                                  (nd_mut_span_t){ report_buffer,
@@ -774,7 +735,7 @@ static void test_poll_abnormal_chip_skips_sign_and_fills_ff(void)
     next_job.kind = ND_DL698_REPORT_NORMAL;
     source_include_2015 = 1;
     source_mask = 0x00000005u;
-    meter_abnormal = 1;
+    test_meter_base_set_esam_chip_abnormal(1);
     len = nd698_report_poll(&bind, 0,
                             (nd_mut_span_t){ report_buffer,
                                              sizeof(report_buffer), 0 });

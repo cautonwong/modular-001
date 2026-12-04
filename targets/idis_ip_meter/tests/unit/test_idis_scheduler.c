@@ -9,7 +9,7 @@
 
 static nd_idis_objects_t objects;
 static nd_clock_port_t clock_port;
-static nd_cosem_port_t port;
+static void *port;
 
 static int fake_clock(void *ctx, nd_dlms_datetime_t *now)
 {
@@ -27,13 +27,8 @@ void setUp(void)
     nd_idis_calendar_init(&objects.calendar);
     nd_idis_script_init(&objects.scripts);
     nd_idis_scheduler_init(&objects.scheduler);
-    port = (nd_cosem_port_t){
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_script_bind_port(&objects.scripts, &port);
+    port = &objects;
+    nd_idis_script_bind_port(&objects.scripts, port);
 }
 
 void tearDown(void) {}
@@ -141,7 +136,7 @@ static void test_action_runs_once_at_start_time(void)
     TEST_ASSERT_EQUAL_INT(1,
                           nd_idis_scheduler_on_second(
                               &objects.scheduler, &objects.calendar,
-                              &objects.scripts, &port, 16, &now));
+                              &objects.scripts, port, 16, &now));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
                             disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_UINT32(1, objects.scheduler.executed);
@@ -149,12 +144,12 @@ static void test_action_runs_once_at_start_time(void)
     TEST_ASSERT_EQUAL_INT(0,
                           nd_idis_scheduler_on_second(
                               &objects.scheduler, &objects.calendar,
-                              &objects.scripts, &port, 16, &now));
+                              &objects.scripts, port, 16, &now));
     now.second = 5;
     TEST_ASSERT_EQUAL_INT(0,
                           nd_idis_scheduler_on_second(
                               &objects.scheduler, &objects.calendar,
-                              &objects.scripts, &port, 16, &now));
+                              &objects.scripts, port, 16, &now));
     TEST_ASSERT_EQUAL_UINT32(1, objects.scheduler.executed);
 }
 
@@ -167,7 +162,7 @@ static void test_action_runs_again_next_day(void)
     TEST_ASSERT_EQUAL_INT(1,
                           nd_idis_scheduler_on_second(
                               &objects.scheduler, &objects.calendar,
-                              &objects.scripts, &port, 16, &now));
+                              &objects.scripts, port, 16, &now));
     nd_datetime_t reconnect = now;
     TEST_ASSERT_EQUAL_INT(0,
                           nd_disconnect_request(nd_disconnect_snapshot_of(&objects.disconnect),
@@ -177,7 +172,7 @@ static void test_action_runs_again_next_day(void)
     TEST_ASSERT_EQUAL_INT(1,
                           nd_idis_scheduler_on_second(
                               &objects.scheduler, &objects.calendar,
-                              &objects.scripts, &port, 16, &now));
+                              &objects.scripts, port, 16, &now));
     TEST_ASSERT_EQUAL_UINT32(2, objects.scheduler.executed);
 }
 
@@ -187,7 +182,7 @@ static void test_no_schedule_does_nothing(void)
     TEST_ASSERT_EQUAL_INT(0,
                           nd_idis_scheduler_on_second(
                               &objects.scheduler, &objects.calendar,
-                              &objects.scripts, &port, 16, &now));
+                              &objects.scripts, port, 16, &now));
 }
 
 static void test_multi_runs_each_calendar_once(void)
@@ -202,7 +197,7 @@ static void test_multi_runs_each_calendar_once(void)
                          .hour = 0, .minute = 0, .second = 0};
     TEST_ASSERT_EQUAL_INT(
         1, nd_idis_scheduler_on_second_multi(&objects.scheduler, calendars, 2,
-                                             &objects.scripts, &port, 16,
+                                             &objects.scripts, port, 16,
                                              &now));
     TEST_ASSERT_EQUAL_UINT32(1, objects.scheduler.executed);
 }

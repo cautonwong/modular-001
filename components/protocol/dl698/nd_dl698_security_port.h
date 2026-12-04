@@ -39,6 +39,10 @@ enum nd_dl698_security_result {
     ND_DL698_SEC_DENY_OTHER = -4
 };
 
+/* Cardinality >= 2 protocol seam: targets/stategrid_meter/app/dl698_security_port.c
+ * and the host fakes in tests/unit/test_nd698_object.c, test_nd698_record.c,
+ * test_nd698_security.c and test_nd698_security_wrap.c. -fstack-usage: callees
+ * are those implementations only. */
 typedef struct nd_dl698_security_port {
     int (*mode_check)(void *ctx, const nd_dl698_security_access_t *access);
     int (*request_check)(void *ctx, const nd_dl698_security_req_t *req);

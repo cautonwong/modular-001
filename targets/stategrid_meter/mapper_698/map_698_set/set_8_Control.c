@@ -10,7 +10,7 @@
 
 int SET_8_Control(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 {    
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t oad;
     uint8_t index,attribute;
     uint8_t* p = buf;

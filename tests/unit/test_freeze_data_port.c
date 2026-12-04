@@ -146,7 +146,7 @@ uint32_t dt_buf_to_second(uint8_t *dt)
     return (uint32_t)dt[0] + 1000u;
 }
 
-int16_t nd_get_index_port(const nd_resource_port_t *port, uint32_t index,
+int16_t nd_get_index_port(void *port, uint32_t index,
                           uint8_t *buf, uint16_t length)
 {
     (void)port;

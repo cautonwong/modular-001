@@ -2230,19 +2230,6 @@
         <group>
             <name>dl698</name>
             <file>
-                <name>$PROJ_DIR$\..\..\..\components\protocol\dl698\parameter_port.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\core\ports\platform.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\core\ports\meter_base.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\core\ports\record_storage.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\components\core\ports\resource_access.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\security\fr_698_esam.c</name>
@@ -2581,13 +2568,7 @@
                 <name>$PROJ_DIR$\..\..\..\components\services\time_format\time_format.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\common\secure_wipe.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display\backlight.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display\backlight_control.c</name>
@@ -2600,9 +2581,6 @@
                 <name>$PROJ_DIR$\..\..\..\domain\metering\energy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\metering\metering_input.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\domain\metering\metering.c</name>
             </file>
             <file>
@@ -2610,10 +2588,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\events\duration.c</name>
-            </file>
-            <file>
-            </file>
-            <file>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\domain\security\security_mode.c</name>
@@ -2709,9 +2683,6 @@
                 <name>$PROJ_DIR$\..\..\..\domain\load_control\load_control.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\domain\load_control\relay_status.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\metering\runstatus.c</name>
             </file>
             <file>
@@ -2763,8 +2734,6 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\infra\storage\pulse_store.c</name>
-    </file>
-    <file>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\metering_energy_adapter.c</name>
@@ -2823,9 +2792,6 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\meter_base_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\meter_base_port.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\meter_status_adapter.c</name>
@@ -2901,7 +2867,5 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\time_link.c</name>
-    </file>
-    <file>
     </file>
 </project>

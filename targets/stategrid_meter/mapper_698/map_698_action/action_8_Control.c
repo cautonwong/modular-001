@@ -49,7 +49,7 @@ void app_handle_mac_suspend(void *instance, uint32_t oad)
 
 int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const nd_dl698_object_req_t* req = rsp->req;
 
     uint8_t* p = buf;

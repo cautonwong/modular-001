@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "components/core/types/nd_span.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_connect_security_port.h"
@@ -59,7 +59,7 @@ typedef struct {
     void *esam_ctx;
     const nd_dl698_connect_security_port_t *connect_port;
     void *connect_ctx;
-    const nd_meter_base_port_t *meter;
+    void *meter;                /* opaque product context */
     const uint8_t *tsa;         /* 6-byte meter address */
     uint8_t channel;
 } nd698_engine_bind_t;

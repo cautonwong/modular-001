@@ -20,6 +20,11 @@ typedef struct nd_event_clear_info {
     uint8_t event_class;     /* wire class 3: clear active flag and duration */
 } nd_event_clear_info_t;
 
+/* Target-local data-view port (13 methods). Cardinality 1 in the image, but it
+ * is a product view seam selected at link time; possible implementations:
+ * targets/stategrid_meter/app/event_data_adapter.c and the host fake in
+ * tests/unit/test_event_data_port.c. -fstack-usage: callees are those two.
+ * TODO(W2-02): split the 13 methods into <=8 semantic groups. */
 typedef struct nd_event_data_port {
     /* Start/end mode of a record. */
     int (*record_mode)(void *ctx, uint16_t record_id, uint8_t *mode);

@@ -7,7 +7,7 @@
 
 int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 	unsigned long StAddr,tmp_u32=0;
     unsigned char len;
     uint8_t tmpbuf[10] = {0};

@@ -20,21 +20,21 @@ typedef enum {
  * selector is NULL for a normal GET, otherwise it holds the Green Book
  * Selective-Access-Descriptor: structure { access-selector, access-parameters }.
  *
- * Error contract: on any non-OK result the writer contents are undefined and
+ * Error contract: on any non-OK result the writer contents is undefined and
  * may hold a partial response. The writer has no reset, so the caller must
  * discard it and re-init before the next request.
+ *
+ * Cardinality 1: one COSEM dispatcher per image, linked directly. ctx is the
+ * IDIS object aggregate.
  */
-typedef struct nd_cosem_port {
-    void *ctx;
-    int (*get)(void *ctx, uint8_t client_sap, uint16_t class_id,
-               const nd_obis_t *ln, uint8_t attribute_id,
-               const nd_axdr_reader_t *selector, nd_axdr_writer_t *out);
-    int (*set)(void *ctx, uint8_t client_sap, uint16_t class_id,
-               const nd_obis_t *ln, uint8_t attribute_id,
-               nd_axdr_reader_t *in);
-    int (*action)(void *ctx, uint8_t client_sap, uint16_t class_id,
-                  const nd_obis_t *ln, uint8_t method_id,
-                  nd_axdr_reader_t *in, nd_axdr_writer_t *out);
-} nd_cosem_port_t;
+int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
+                      const nd_obis_t *ln, uint8_t attribute_id,
+                      const nd_axdr_reader_t *selector, nd_axdr_writer_t *out);
+int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
+                      const nd_obis_t *ln, uint8_t attribute_id,
+                      nd_axdr_reader_t *in);
+int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
+                         const nd_obis_t *ln, uint8_t method_id,
+                         nd_axdr_reader_t *in, nd_axdr_writer_t *out);
 
 #endif

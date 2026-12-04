@@ -25,7 +25,7 @@ uint16_t relay_off_chk, relay_on_chk;
 
 void save_relay_state(stategrid_context_t *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *mbase_cb = ((stategrid_context_t *)instance)->mbase;
     uint32_t s_addr = ((uint32_t)(RES_DEV_EEPROM << 24)

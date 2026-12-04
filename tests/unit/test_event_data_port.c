@@ -194,7 +194,7 @@ void stategrid_report_3320_list_add(void *instance, uint32_t oad)
     report_3320_oad = oad;
 }
 
-int16_t nd_get_index_port(const nd_resource_port_t *port, uint32_t index,
+int16_t nd_get_index_port(void *port, uint32_t index,
                           uint8_t *buf, uint16_t length)
 {
     (void)port;
@@ -203,7 +203,7 @@ int16_t nd_get_index_port(const nd_resource_port_t *port, uint32_t index,
     return (int16_t)length;
 }
 
-int16_t nd_set_index_port(const nd_resource_port_t *port, uint32_t index,
+int16_t nd_set_index_port(void *port, uint32_t index,
                           uint8_t *buf, uint16_t length)
 {
     (void)port;
@@ -212,7 +212,7 @@ int16_t nd_set_index_port(const nd_resource_port_t *port, uint32_t index,
     return (int16_t)length;
 }
 
-int16_t nd_get_offset_port(const nd_resource_port_t *port, uint32_t offset,
+int16_t nd_get_offset_port(void *port, uint32_t offset,
                            uint8_t *buf, uint16_t length)
 {
     (void)port;
@@ -221,7 +221,7 @@ int16_t nd_get_offset_port(const nd_resource_port_t *port, uint32_t offset,
     return (int16_t)length;
 }
 
-int16_t nd_set_offset_port(const nd_resource_port_t *port, uint32_t offset,
+int16_t nd_set_offset_port(void *port, uint32_t offset,
                            uint8_t *buf, uint16_t length)
 {
     (void)port;

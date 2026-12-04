@@ -49,7 +49,7 @@ static uint8_t password_matches(const uint8_t entered[4],
 
 static uint8_t password_check(void *instance, const uint8_t entered[4])
 {
-    const nd_resource_port_t *port =
+    void *port =
         stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t stored[4] = { 0, 0, 0, 0 };
 

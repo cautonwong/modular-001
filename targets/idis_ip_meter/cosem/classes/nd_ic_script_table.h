@@ -41,7 +41,7 @@ typedef struct {
 typedef struct {
     const nd_script_table_t *tables;
     uint8_t count;
-    const nd_cosem_port_t *port;
+    void *port;
     /* RAM overrides written through attribute 2; a valid table replaces the
      * predefined script list until the next reset. */
     uint8_t ram_valid[ND_SCRIPT_TABLE_MAX];
@@ -57,7 +57,7 @@ typedef struct {
 void nd_idis_script_init(nd_script_state_t *state);
 
 void nd_idis_script_bind_port(nd_script_state_t *state,
-                              const nd_cosem_port_t *port);
+                              void *port);
 
 /* Binds the parameter store used to persist RAM overrides. */
 void nd_idis_script_bind_store(nd_script_state_t *state, nd_store_t *store,
@@ -83,7 +83,7 @@ int nd_idis_script_count(const nd_script_state_t *state,
 int nd_idis_script_id(const nd_script_state_t *state, const nd_obis_t *table_ln,
                       uint8_t index);
 int nd_idis_script_execute(const nd_script_state_t *state,
-                           const nd_cosem_port_t *port, uint8_t client_sap,
+                           void *port, uint8_t client_sap,
                            const nd_obis_t *table_ln, uint16_t script_id);
 
 #endif

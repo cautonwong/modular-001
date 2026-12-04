@@ -56,17 +56,12 @@ static void test_event_log_uses_profile_store(void)
     config.captures[0] = captures[0];
     config.captures[1] = captures[1];
     TEST_ASSERT_EQUAL_INT(0, nd_idis_profiles_init(&objects.profiles, &config, 1, 0, NULL));
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    void *port = &objects;
+    nd_idis_profiles_bind_port(&objects.profiles, port);
     nd_idis_event_bind_log(
         &objects.event,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
-        &port, &clock_port, 16);
+        port, &clock_port, 16);
     nd_idis_event_bind_profiles(&objects.event, &objects.profiles);
 
     TEST_ASSERT_EQUAL_INT(0, nd_idis_event_raise(&objects.event, 1));

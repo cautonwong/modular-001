@@ -1,4 +1,3 @@
-#include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 
 #include "port.h"
@@ -53,38 +52,27 @@ static uint32_t parameter_address(uint16_t id)
            + ((uint32_t)mbase_block_parameter << 16) + id;
 }
 
-static int read_parameter(void *ctx, dl698_parameter_t parameter,
-                          uint8_t *buffer, size_t length)
+int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
+                         uint8_t *buffer, size_t length)
 {
-    const nd_resource_port_t *port = ctx;
-
     uint16_t id;
 
-    if (parameter_index(parameter, &id) != 0) {
+    if ((ctx == NULL) || (parameter_index(parameter, &id) != 0)) {
         return -1;
     }
-    return nd_get_index_port(port, parameter_address(id), buffer,
+    return nd_get_index_port(ctx, parameter_address(id), buffer,
                              (uint16_t)length) < 0
            ? -1 : 0;
 }
 
-static int write_parameter(void *ctx, dl698_parameter_t parameter,
-                           const uint8_t *buffer, size_t length)
+int dl698_parameter_write(void *ctx, dl698_parameter_t parameter,
+                          const uint8_t *buffer, size_t length)
 {
-    const nd_resource_port_t *port = ctx;
-
     uint16_t id;
 
-    if (parameter_index(parameter, &id) != 0) {
+    if ((ctx == NULL) || (parameter_index(parameter, &id) != 0)) {
         return -1;
     }
-    return nd_set_index_port(port, parameter_address(id), (uint8_t *)buffer,
+    return nd_set_index_port(ctx, parameter_address(id), (uint8_t *)buffer,
                              (uint16_t)length) < 0 ? -1 : 0;
-}
-
-void dl698_parameter_attach(stategrid_context_t *instance)
-{
-    instance->parameter.ctx = &instance->resource;
-    instance->parameter.read = read_parameter;
-    instance->parameter.write = write_parameter;
 }

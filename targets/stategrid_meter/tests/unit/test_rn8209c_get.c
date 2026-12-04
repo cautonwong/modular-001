@@ -197,7 +197,7 @@ uint32_t *nd_mb_voltage_battery_ptr(void *instance)
     return &mb_voltage_battery;
 }
 
-static int16_t fake_get_index(void *ctx, uint32_t index, uint8_t *buffer,
+int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buffer,
                               uint16_t length)
 {
     (void)ctx;
@@ -209,7 +209,7 @@ static int16_t fake_get_index(void *ctx, uint32_t index, uint8_t *buffer,
     return 0;
 }
 
-static int16_t fake_set_index(void *ctx, uint32_t index, uint8_t *buffer,
+int16_t nd_set_index_port(void *ctx, uint32_t index, uint8_t *buffer,
                               uint16_t length)
 {
     (void)ctx;
@@ -219,17 +219,6 @@ static int16_t fake_set_index(void *ctx, uint32_t index, uint8_t *buffer,
     size_t bytes = length < sizeof(written) ? length : sizeof(written);
     memcpy(written, buffer, bytes);
     return 0;
-}
-
-static const nd_resource_port_t fake_port = {
-    .get_index = fake_get_index,
-    .set_index = fake_set_index,
-};
-
-const nd_resource_port_t *nd_fr698_resource_access(void *instance)
-{
-    (void)instance;
-    return &fake_port;
 }
 
 int start_emu_signal_pro(void)
@@ -310,8 +299,8 @@ uint8_t mcu_delay_us(volatile uint16_t count)
     return 0;
 }
 
-int nd_metering_input_read(const nd_metering_input_port_t *port,
-                           nd_metering_input_t input, int32_t *value)
+int nd_metering_input_read(void *port, nd_metering_input_t input,
+                           int32_t *value)
 {
     (void)port;
     (void)input;
@@ -427,7 +416,6 @@ static void test_set_rejects_out_of_range_sub_addresses(void)
 
 void setUp(void)
 {
-    test_ctx.resource = fake_port;
     for (size_t index = 0; index < 15; index++) {
         block[index] = (int16_t)(0x1000 + index * 0x0101);
     }

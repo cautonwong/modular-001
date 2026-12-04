@@ -40,7 +40,7 @@ int nd_ic_limiter_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                       uint8_t attribute_id, nd_axdr_reader_t *in);
 
 int nd_idis_limiter_on_second(nd_limiter_state_t *state,
-                              const nd_cosem_port_t *port,
+                              void *port,
                               const nd_script_state_t *scripts,
                               uint8_t client_sap);
 

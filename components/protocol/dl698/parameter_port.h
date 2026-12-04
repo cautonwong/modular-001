@@ -22,20 +22,12 @@ typedef enum {
     DL698_PARAM_COUNT
 } dl698_parameter_t;
 
-typedef struct nd_dl698_parameter_port {
-    void *ctx;
-    int (*read)(void *ctx, dl698_parameter_t parameter, uint8_t *buffer,
-                size_t length);
-    int (*write)(void *ctx, dl698_parameter_t parameter,
-                 const uint8_t *buffer, size_t length);
-} nd_dl698_parameter_port_t;
+/* Cardinality 1: one parameter store per stategrid image, linked directly.
+ * ctx is the product context. */
+int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
+                         uint8_t *buffer, size_t length);
 
-int dl698_parameter_read(const nd_dl698_parameter_port_t *port,
-                         dl698_parameter_t parameter, uint8_t *buffer,
-                         size_t length);
-
-int dl698_parameter_write(const nd_dl698_parameter_port_t *port,
-                          dl698_parameter_t parameter,
+int dl698_parameter_write(void *ctx, dl698_parameter_t parameter,
                           const uint8_t *buffer, size_t length);
 
 #endif

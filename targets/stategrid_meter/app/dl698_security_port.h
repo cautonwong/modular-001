@@ -8,7 +8,7 @@
  * meter-base state and the parameter block holding the mode tables. */
 typedef struct nd_dl698_security_ctx {
     void *instance;
-    const nd_dl698_parameter_port_t *parameter;
+    void *parameter;
 } nd_dl698_security_ctx_t;
 
 const nd_dl698_security_port_t *dl698_security_port(void);

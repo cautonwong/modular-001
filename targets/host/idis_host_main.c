@@ -889,13 +889,8 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_profiles_bind_port(&objects.profiles, &port);
+    void *port = &objects;
+    nd_idis_profiles_bind_port(&objects.profiles, port);
     nd_idis_single_action_init(&objects.single_action);
     nd_idis_monitors_init(&objects.monitors);
     nd_idis_limiter_init(&objects.limiter);
@@ -916,7 +911,7 @@ int main(int argc, char **argv)
         objects.firmware_sig_len[index] = 5;
     }
     nd_idis_script_init(&objects.scripts);
-    nd_idis_script_bind_port(&objects.scripts, &port);
+    nd_idis_script_bind_port(&objects.scripts, port);
     nd_idis_script_bind_store(&objects.scripts, nd_file_store_port(&eeprom),
                               EEPROM_SCRIPT);
     (void)nd_idis_script_load(&objects.scripts, nd_file_store_port(&eeprom),
@@ -1028,7 +1023,7 @@ int main(int argc, char **argv)
             &objects.calendar, &objects.calendar_extra[0],
             &objects.calendar_extra[1], &objects.calendar_extra[2]};
         (void)nd_idis_scheduler_on_second_multi(
-            &objects.scheduler, calendars, 4, &objects.scripts, &port, 16,
+            &objects.scheduler, calendars, 4, &objects.scripts, port, 16,
             &now.time);
         (void)nd_push_on_second(objects.push.state, &now.time);
         (void)nd_idis_single_action_on_second(&objects.single_action, &port,
@@ -1051,13 +1046,13 @@ int main(int argc, char **argv)
             objects.energy, energy_pulses, ND_ENERGY_FORWARD,
             nd_ic_register_activation_tariff(&objects.activation));
         if (second == 30) {
-            (void)nd_idis_script_execute(&objects.scripts, &port, 16,
+            (void)nd_idis_script_execute(&objects.scripts, port, 16,
                                          &ND_OBIS_SCRIPT_TARIFF, 2);
         }
         for (uint8_t channel = 1; channel <= ND_MBUS_CHANNELS; channel++) {
             (void)nd_idis_mbus_on_second(&objects.mbus, channel);
         }
-        if (nd_idis_profiles_on_second(&objects.profiles, &port, 16, &now) < 0) {
+        if (nd_idis_profiles_on_second(&objects.profiles, port, 16, &now) < 0) {
             fprintf(stderr, "profile capture failed\n");
             return 1;
         }
@@ -1231,7 +1226,7 @@ int main(int argc, char **argv)
                                            script_tables[table],
                                            (uint8_t)index);
                 int result = nd_idis_script_execute(
-                    &objects.scripts, &port, 16, script_tables[table],
+                    &objects.scripts, port, 16, script_tables[table],
                     (uint16_t)id);
                 if (result == ND_OK) {
                     sok++;

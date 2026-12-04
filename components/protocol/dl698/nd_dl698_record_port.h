@@ -39,6 +39,9 @@ typedef struct nd_dl698_record_rsp {
     int16_t dar;         /* positive DAR when the record read fails */
 } nd_dl698_record_rsp_t;
 
+/* Cardinality >= 2 protocol seam: targets/stategrid_meter/app/dl698_record_port.c
+ * and the host fakes in tests/unit/test_nd698_record.c and test_nd698_report.c.
+ * -fstack-usage: callees are those implementations only. */
 typedef struct nd_dl698_record_port {
     int (*read)(void *ctx, const nd_dl698_record_req_t *req,
                 nd_dl698_record_rsp_t *rsp);

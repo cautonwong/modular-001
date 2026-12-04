@@ -18,7 +18,7 @@
 /***********************************************************************/
 signed char Comm_Other(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     signed char ret=0;
 	unsigned char Err_Byte=0, rx_len=0;
     uint32_t s_index=0;

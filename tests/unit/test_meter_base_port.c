@@ -2,9 +2,8 @@
 
 #include <string.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/meter_base_port.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
@@ -13,10 +12,16 @@
 static stategrid_context_t context;
 static struct mbase_control_block_t block;
 
-const nd_resource_port_t *nd_fr698_resource_access(void *instance)
+/* The adapter's save helpers link the resource store directly; this test only
+ * exercises the semantic queries, so the store is a no-op. */
+int16_t nd_set_offset_port(void *ctx, uint32_t offset, uint8_t *buf,
+                           uint16_t len)
 {
-    (void)instance;
-    return NULL;
+    (void)ctx;
+    (void)offset;
+    (void)buf;
+    (void)len;
+    return 0;
 }
 
 void setUp(void)
@@ -24,7 +29,6 @@ void setUp(void)
     memset(&context, 0, sizeof(context));
     memset(&block, 0, sizeof(block));
     context.mbase = &block;
-    stategrid_meter_base_attach(&context);
 }
 
 void tearDown(void)

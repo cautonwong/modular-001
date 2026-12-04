@@ -610,7 +610,7 @@ int16_t supply_event_info(void *instance, uint16_t event_flag, uint32_t* addr, u
 
 int16_t supply_event_flash_1_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i;
     uint32_t addr_index;
     uint16_t sector_size[9] = { 0 };
@@ -1279,7 +1279,7 @@ int get_record_id_info(void *instance, uint32_t oad, struct record_storage_id_in
 // mode = 1，获取记录头；   mode=2，获取配置关联对象， mode = 3，获取所有关联对象
 int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t i, num;
     uint32_t *p = (rcsd_list + 1);
     uint32_t rcsd_num = 0;
@@ -1749,7 +1749,7 @@ int fc_fun_07(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, 
 // 电能数据 存储和协议转换  
 int fc_fun_Energy(void *instance, uint32_t oad_req, uint32_t oad_src,uint8_t *des, uint8_t* src, enum format_conversion_mode mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t i, /*type,*/ attr, index, index_src,  /*len, */block_num = (4+1);
     uint16_t oi;
@@ -2011,7 +2011,7 @@ const struct format_conversion_t format_conversion_tab[] =
 //
 int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i, OI;
     uint8_t type, attr, index, len, block_num = (4+1);
     uint32_t addr, cmp_oad = 0;
@@ -2195,7 +2195,7 @@ int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t o
 
 int para_init(void *instance )
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint16_t i,num=0,s_len,j,sm=0;
     uint32_t s_index=0;
     int ret;
@@ -2346,7 +2346,7 @@ int para_init(void *instance )
 //条件: 开盖,参数校验区异常, 表型读取异常,
 int auto_parameter_inital(void *instance)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index = 0;
     int ret = 0;
     uint8_t* buf = ((stategrid_context_t *)instance)->apdu_cache;

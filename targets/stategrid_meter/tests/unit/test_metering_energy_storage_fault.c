@@ -22,7 +22,7 @@ static uint8_t ec2_energy[EC2_ENERGY_BYTES];
 static uint8_t ec2_month[EC2_MONTH_BYTES];
 static int ec2_fail;
 
-static int16_t test_get_index(void *ctx, uint32_t index, uint8_t *buf,
+int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf,
                               uint16_t size)
 {
     (void)ctx;
@@ -39,11 +39,6 @@ static int16_t test_get_index(void *ctx, uint32_t index, uint8_t *buf,
     }
     return -1;
 }
-
-static const nd_resource_port_t test_port = {
-    .ctx = NULL,
-    .get_index = test_get_index,
-};
 
 static void seal_steps(uint32_t steps, legacy_energy_record_t *record)
 {
@@ -138,7 +133,6 @@ static void test_persistent_ec2_energy_read_fault_stays_pending_until_recovered(
 
     seed_ec1(2u);
     seed_ec2(5u);
-    harness.instance.resource = test_port;
     ec2_fail = 1;
     ledger = harness_bind();
 
@@ -173,7 +167,6 @@ static void test_torn_store_ec2_energy_fault_recovers_the_mirror_with_a_fault(vo
                             + ND_PULSE_SNAPSHOT_HEADER_BYTES] ^= 2u;
     seed_ec1(2u);
     seed_ec2(5u);
-    harness.instance.resource = test_port;
     ec2_fail = 1;
     harness_reboot();
     ledger = harness_bind();

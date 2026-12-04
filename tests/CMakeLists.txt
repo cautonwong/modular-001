@@ -17,8 +17,10 @@ add_custom_target(products_check ALL
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity PUBLIC third_party/unity/src)
 
-add_library(test_support STATIC support/file_store.c
-    support/pulse_harness.c support/fake_meter_base.c)
+add_library(test_support STATIC support/file_store.c support/fake_ports.c
+    support/pulse_harness.c)
+add_library(test_fakes STATIC support/fake_meter_base.c)
+target_include_directories(test_fakes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${BLADE_ROOT})
 target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
@@ -131,7 +133,6 @@ add_library(blade_target_stategrid STATIC
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_store.c
     ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_tariff_parser.c
     ${BLADE_ROOT}/targets/stategrid_meter/app/tariff_lookup.c
-    ${BLADE_ROOT}/targets/stategrid_meter/app/display/backlight.c
     ${BLADE_ROOT}/targets/stategrid_meter/app/display/backlight_control.c
 )
 target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
@@ -139,12 +140,7 @@ target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
 add_library(blade_services STATIC
     ${BLADE_ROOT}/components/services/metering/application.c
     ${BLADE_ROOT}/components/services/metering/demand_registry.c
-    ${BLADE_ROOT}/components/core/ports/record_storage.c
-    ${BLADE_ROOT}/components/core/ports/meter_base.c
-    ${BLADE_ROOT}/components/core/ports/resource_access.c
-    ${BLADE_ROOT}/components/protocol/dl698/parameter_port.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
-    ${BLADE_ROOT}/components/core/ports/platform.c
 )
 target_include_directories(blade_services PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_services PUBLIC blade_domain)
@@ -184,8 +180,7 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/stategrid_meter/app/meter_base_adapter.c
-            ${BLADE_ROOT}/targets/stategrid_meter/app/meter_base_port.c)
+            ${BLADE_ROOT}/targets/stategrid_meter/app/meter_base_adapter.c)
         target_include_directories(${name} PRIVATE
             ${BLADE_ROOT}/targets/stategrid_meter/app)
         target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
@@ -204,6 +199,9 @@ foreach(src ${TEST_SOURCES})
     if(name MATCHES "^test_metering_energy_")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/stategrid_meter/app/metering_energy_adapter.c)
+    endif()
+    if(NOT name STREQUAL "test_meter_base_port")
+        target_link_libraries(${name} PRIVATE test_fakes)
     endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()

@@ -1,4 +1,3 @@
-#include "targets/stategrid_meter/app/platform_adapter.h"
 
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/board/board_io.h"
@@ -8,13 +7,13 @@
 #include "components/core/ports/platform.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
-static void platform_watchdog_kick(void *ctx)
+void nd_platform_watchdog_kick(void *ctx)
 {
     (void)ctx;
     v85xxp_clear_watchdog();
 }
 
-static void platform_event_output_set(void *ctx, bool enable)
+void nd_platform_event_output_set(void *ctx, bool enable)
 {
     (void)ctx;
 
@@ -28,7 +27,7 @@ static void platform_event_output_set(void *ctx, bool enable)
     }
 }
 
-static bool platform_device_error(void *ctx)
+bool nd_platform_device_error(void *ctx)
 {
     stategrid_context_t *instance = ctx;
 
@@ -39,16 +38,9 @@ static bool platform_device_error(void *ctx)
         || instance->storage_fault != 0;
 }
 
-static void platform_device_error_reported(void *ctx)
+void nd_platform_device_error_reported(void *ctx)
 {
     metering_energy_storage_fault_reported(ctx);
 }
 
-void stategrid_platform_attach(stategrid_context_t *instance)
-{
-    instance->platform.ctx = instance;
-    instance->platform.watchdog_kick = platform_watchdog_kick;
-    instance->platform.event_output_set = platform_event_output_set;
-    instance->platform.device_error = platform_device_error;
-    instance->platform.device_error_reported = platform_device_error_reported;
-}
+

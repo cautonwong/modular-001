@@ -22,7 +22,7 @@
 // 编程列表清零
 int MeterWr_obj_list_clear(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t tempbuf[52];
     uint32_t index = 0;
@@ -40,7 +40,7 @@ int MeterWr_obj_list_clear(void *instance, void *task, void *mesg)
 // 更新编程列表
 int MeterWr_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
     uint8_t payload[100];
@@ -95,7 +95,7 @@ int MeterWr_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, u
 // 编程列表清零
 int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t tempbuf[52];
     uint32_t index = 0;
@@ -113,7 +113,7 @@ int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg)
 // 更新编程列表
 int MeterWr645_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad, uint8_t tag)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t* ctrl_block  = ((stategrid_context_t *)instance)->mbase;
     uint8_t payload[100];

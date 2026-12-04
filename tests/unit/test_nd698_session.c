@@ -2,7 +2,8 @@
 
 #include <string.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
+#include "support/fake_mb.h"
 #include "components/protocol/dl698/nd698_session.h"
 
 static uint8_t password_ok;
@@ -10,8 +11,9 @@ static uint8_t symmetry_ok;
 static uint32_t info_timeout;
 static nd_dl698_connect_status_t info_status;
 static uint32_t dropped;
-static uint32_t meter_timeout[2];
-static uint8_t meter_status[2];
+static uint32_t *meter_timeout;
+static uint8_t *meter_status;
+static uint8_t fake_meter_ctx;
 static uint8_t scratch[80];
 
 void setUp(void)
@@ -21,10 +23,11 @@ void setUp(void)
     info_timeout = 120;
     info_status = ND_DL698_CONNECT_OK;
     dropped = 0;
+    test_meter_base_reset();
+    meter_timeout = test_meter_base_connect_timeout();
+    meter_status = test_meter_base_connect_status();
     meter_timeout[0] = 300;
     meter_timeout[1] = 300;
-    meter_status[0] = 0;
-    meter_status[1] = 0;
     memset(scratch, 0, sizeof(scratch));
 }
 
@@ -76,23 +79,6 @@ static const nd_dl698_connect_security_port_t fake_port = {
     .esam_session_info = fake_info,
 };
 
-static uint32_t (*fake_meter_connect_timeout(void *ctx))[2]
-{
-    (void)ctx;
-    return &meter_timeout;
-}
-
-static uint8_t (*fake_meter_connect_status(void *ctx))[2]
-{
-    (void)ctx;
-    return &meter_status;
-}
-
-static const nd_meter_base_port_t fake_meter = {
-    .connect_status = fake_meter_connect_status,
-    .connect_timeout = fake_meter_connect_timeout,
-};
-
 static void make_body(uint8_t body[38], uint8_t mode, uint16_t send,
                       uint16_t recv, uint32_t connect_time)
 {
@@ -119,7 +105,7 @@ static nd698_engine_bind_t make_bind(void)
 
     memset(&bind, 0, sizeof(bind));
     bind.connect_port = &fake_port;
-    bind.meter = &fake_meter;
+    bind.meter = &fake_meter_ctx;
     bind.scratch.ptr = scratch;
     bind.scratch.cap = sizeof(scratch);
     bind.channel = ND698_CHL_RS485_1;

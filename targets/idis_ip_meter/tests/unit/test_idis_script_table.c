@@ -9,7 +9,7 @@
 
 static nd_idis_objects_t objects;
 static nd_clock_port_t clock_port;
-static nd_cosem_port_t port;
+static void *port;
 
 static int fake_clock(void *ctx, nd_dlms_datetime_t *now)
 {
@@ -46,13 +46,8 @@ void setUp(void)
     nd_idis_push_init(&objects.push);
     nd_push_bind_port(objects.push.state, &fake_push_port);
     nd_idis_script_init(&objects.scripts);
-    port = (nd_cosem_port_t){
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_script_bind_port(&objects.scripts, &port);
+    port = &objects;
+    nd_idis_script_bind_port(&objects.scripts, port);
 }
 
 void tearDown(void) {}
@@ -306,13 +301,8 @@ static void test_script_table_set_persists(void)
     restored = (nd_idis_objects_t){0};
     nd_disconnect_init(nd_disconnect_snapshot_of(&restored.disconnect), 2, NULL);
     nd_idis_script_init(&restored.scripts);
-    nd_cosem_port_t restored_port = {
-        .ctx = &restored,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_idis_script_bind_port(&restored.scripts, &restored_port);
+    void *restored_port = &restored;
+    nd_idis_script_bind_port(&restored.scripts, restored_port);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_script_load(
                                  &restored.scripts, nd_byte_store_port(&store),
                                  0));

@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "components/core/types/utils.h"
 #include "domain/common/status.h"
 #include "domain/security/security_mode.h"

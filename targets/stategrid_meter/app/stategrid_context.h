@@ -11,7 +11,7 @@
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 #include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
 #include "targets/stategrid_meter/app/events/event_data_port.h"
-#include "components/core/ports/meter_base.h"
+#include "components/core/ports/meter_base_queries.h"
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
 #include "components/core/ports/resource_access.h"
@@ -97,18 +97,9 @@ typedef struct stategrid_context_t
     nd_dl698_report_ctx_t *dl698_report_ctx;
     const nd_dl698_record_port_t *dl698_record_port;
     void *dl698_record_ctx;
-    nd_platform_port_t platform;
-    nd_record_storage_port_t record_storage;
-    nd_resource_port_t resource;
-    nd_timer_port_t timer;
-    nd_backlight_port_t backlight;
-    nd_relay_status_port_t relay_status;
-    nd_metering_input_port_t metering_input;
-    nd_dl698_parameter_port_t parameter;
     const nd_display_data_port_t *display_data;
     const nd_freeze_data_port_t *freeze_data;
     const nd_event_data_port_t *event_data;
-    const nd_meter_base_port_t *meter_base;
     struct nd_fr698_report_state fr698_report;
     relay_control_ui_state_t relay_ui;
     /* Relay load control owns instance storage like demand. */
@@ -118,22 +109,15 @@ typedef struct stategrid_context_t
     stategrid_board_state_t *board;
 } stategrid_context_t;
 
-static inline const nd_platform_port_t *stategrid_platform_port(
+static inline void *stategrid_record_storage_port(
     const stategrid_context_t *ctx)
 {
-    return ctx != NULL ? &ctx->platform : NULL;
+    return (void *)ctx;
 }
 
-static inline const nd_record_storage_port_t *stategrid_record_storage_port(
-    const stategrid_context_t *ctx)
+static inline void *stategrid_resource_port(const stategrid_context_t *ctx)
 {
-    return ctx != NULL ? &ctx->record_storage : NULL;
-}
-
-static inline const nd_resource_port_t *stategrid_resource_port(
-    const stategrid_context_t *ctx)
-{
-    return ctx != NULL ? &ctx->resource : NULL;
+    return (void *)ctx;
 }
 
 /* 698 helpers the target used to borrow from the protocol: the OAD header
@@ -193,34 +177,24 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
                                      uint32_t capture_oad, uint8_t last_no,
                                      uint16_t bufsize);
 
-static inline const nd_timer_port_t *stategrid_timer_port(
-    const stategrid_context_t *ctx)
+static inline void *stategrid_timer_port(const stategrid_context_t *ctx)
 {
-    return ctx != NULL ? &ctx->timer : NULL;
+    return (void *)ctx;
 }
 
-static inline const nd_backlight_port_t *stategrid_backlight_port(
-    const stategrid_context_t *ctx)
+static inline void *stategrid_backlight_port(const stategrid_context_t *ctx)
 {
-    return ctx != NULL ? &ctx->backlight : NULL;
+    return (void *)ctx;
 }
 
-static inline const nd_relay_status_port_t *stategrid_relay_status_port(
-    const stategrid_context_t *ctx)
+static inline void *stategrid_relay_status_port(const stategrid_context_t *ctx)
 {
-    return ctx != NULL ? &ctx->relay_status : NULL;
+    return (void *)ctx;
 }
 
-static inline const nd_metering_input_port_t *stategrid_metering_input_port(
-    const stategrid_context_t *ctx)
+static inline void *stategrid_metering_input_port(const stategrid_context_t *ctx)
 {
-    return ctx != NULL ? &ctx->metering_input : NULL;
-}
-
-static inline const nd_meter_base_port_t *stategrid_meter_base_port(
-    const stategrid_context_t *ctx)
-{
-    return ctx != NULL ? ctx->meter_base : NULL;
+    return (void *)ctx;
 }
 
 void stategrid_context_init(stategrid_context_t *ctx);

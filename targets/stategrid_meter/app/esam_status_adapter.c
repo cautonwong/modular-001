@@ -47,7 +47,7 @@ void nd_esam_status_auth_on_set(void *instance, uint8_t on)
 int nd_esam_status_meter_no_update(void *instance,
                                    const uint8_t *meter_no)
 {
-    const nd_resource_port_t *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *block = mb(instance);
     uint32_t addr;

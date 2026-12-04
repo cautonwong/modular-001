@@ -69,13 +69,8 @@ static void test_voltage_l1_value_and_scaler(void)
 {
     nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
     nd_idis_objects_t objects = {.reg = {.measurement = &measurement}};
-    nd_cosem_port_t port = {
-        .ctx = &objects,
-        .get = nd_cosem_port_get,
-        .set = nd_cosem_port_set,
-        .action = nd_cosem_port_action,
-    };
-    nd_dlms_server_t server = {.port = &port};
+    void *port = &objects;
+    nd_dlms_server_t server = {.port = port};
     uint8_t buffer[8] = {0};
     nd_axdr_writer_t out;
 

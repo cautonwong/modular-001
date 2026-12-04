@@ -25,9 +25,9 @@ kernel 的 `applications.h` 移到 `targets/stategrid_meter/persistence/legacy_c
 2. domain 和 application 不得看到 `instance_t` 或 mbase 布局，也不能
    `offsetof` 或直接改字段（`docs/architecture.md` §2；AGENTS.md 架构约束）。
 
-W5 之前，`meter_base_view.h` 位于 `application/adapters/dl698`，application
+W5 之前，`meter_base_view.h`（target persistence） 位于 `application/adapters/dl698`，application
 仍然知道 target 布局。W5 把该头移到 target，并在 application 定义
-`application/ports/meter_base.h` 的 typed vtable，按 34 个 `nd_mb_*` 符号
+`components/core/ports 的 meter-base consumer 头（W1-02 已删除）` 的 typed vtable，按 34 个 `nd_mb_*` 符号
 每个一个函数指针，签名是真实访问形状（`docs/design/placement-seam.md`
 C6.3 和 W5 行）。
 
@@ -60,7 +60,7 @@ C6.3 和 W5 行）。
 - domain 和 application 通过消费者定义的端口访问数据。P1 到 P5 的迁移没有新增
   领域端口，现有端口加生成宏已经满足跨层边界（`docs/mbase-accessors.md` §4.3、
   §5 P3）。
-- W5 落地：`meter_base_view.h` 移到 target persistence，`application/ports/meter_base.h`
+- W5 落地：`meter_base_view.h`（target persistence） 移到 target persistence，`components/core/ports 的 meter-base consumer 头（W1-02 已删除）`
   定义 34 项 `const` typed vtable，target 为每项提供薄包装，组合根绑定一次，
   application 只 include 端口头。out-of-line 的 `nd_mb_*` wrapper 归
   application，签名不变（`docs/design/placement-seam.md` C6.3、W5 行）。

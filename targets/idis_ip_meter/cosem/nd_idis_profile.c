@@ -56,7 +56,7 @@ static int is_status_capture(const nd_capture_object_t *capture)
 }
 
 int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
-                            const nd_cosem_port_t *port, uint8_t client_sap,
+                            void *port, uint8_t client_sap,
                             const nd_clock_value_t *now)
 {
     if (profile == NULL || port == NULL) {
@@ -74,7 +74,7 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
         uint8_t temp[32];
         nd_axdr_writer_t raw;
         nd_axdr_writer_init(&raw, temp, sizeof(temp));
-        int result = port->get(port->ctx, client_sap, capture->class_id,
+        int result = nd_cosem_port_get(port, client_sap, capture->class_id,
                                &capture->ln, capture->attribute_id, NULL,
                                &raw);
         /*
@@ -124,7 +124,7 @@ int nd_idis_profile_capture(nd_idis_profile_state_t *profile,
     return ND_OK;
 }
 int nd_idis_profile_on_second(nd_idis_profile_state_t *profile,
-                              const nd_cosem_port_t *port, uint8_t client_sap,
+                              void *port, uint8_t client_sap,
                               const nd_clock_value_t *now)
 {
     if (profile == NULL || now == NULL || profile->capture_period == 0) {
