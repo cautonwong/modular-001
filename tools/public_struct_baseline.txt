@@ -1,4 +1,4 @@
-# path name (--allow-raise: S4: the public-struct ratchet now covers components/services; the metering and push public types are pre-existing, moved or newly in scope, not new API)
+# path name (--allow-raise: W0-03: nd_signed_hdr_t is the fixed A/B image contract (offsets pinned by _Static_assert) and nd_ota_verify_port_t is the injected Ed25519 static-link port; both are consumed by the bootloader)
 components/services/ip/include/nd_ip_port.h nd_ip_endpoint_t
 components/services/ip/include/nd_ip_port.h nd_ip_port_t
 components/services/maintenance/nd_maintenance.h nd_maintenance_t
@@ -11,6 +11,8 @@ components/services/mbus/mbus_client.h nd_mbus_value_t
 components/services/metering/application.h meter_status_t
 components/services/metering/application.h meter_tick_t
 components/services/metering/demand_registry.h nd_demand_entry_config_t
+components/services/ota_verify/ota_verify.h nd_ota_verify_port_t
+components/services/ota_verify/ota_verify.h nd_signed_hdr_t
 components/services/push/push.h nd_push_destination_t
 components/services/push/push.h nd_push_port_t
 components/services/push/push.h nd_push_setup_t

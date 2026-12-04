@@ -238,6 +238,10 @@ target_sources(test_security_mode PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/security_mode_map.c
 )
 
+target_sources(test_ota_verify PRIVATE
+    ${BLADE_ROOT}/components/services/ota_verify/ota_verify.c
+)
+
 target_sources(test_report_policy PRIVATE
     ${BLADE_ROOT}/targets/stategrid_meter/app/dl698_report_policy.c
 )

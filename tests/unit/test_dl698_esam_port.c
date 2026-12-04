@@ -348,6 +348,77 @@ static void test_rn_mac_ciphertext_returns_the_plaintext(void)
     TEST_ASSERT_EQUAL_UINT8(0x85, out[0]);
 }
 
+static void test_tampered_ciphertext_is_rejected_and_wiped(void)
+{
+    nd_dl698_esam_verify_req_t req;
+    nd_dl698_esam_verify_rsp_t rsp;
+    uint8_t rn[16] = { 1 };
+    uint8_t cipher[2] = { 0x10, 0x20 };
+    uint8_t mac[4] = { 0xAA, 0xBB, 0xCC, 0xDD };
+    uint8_t out[8];
+    unsigned i;
+
+    chip_data[0] = 0x85;
+    chip_data[1] = 0x01;
+    chip_data_len = 2;
+    memcpy(chip_mac, mac, sizeof(mac));
+    make_request(&req, ND_DL698_ESAM_RN_MAC);
+    req.security_choice = 1;
+    req.data = cipher;
+    req.data_len = sizeof(cipher);
+    req.rn = rn;
+    req.rn_len = sizeof(rn);
+    req.mac = mac;
+    req.mac_len = sizeof(mac);
+    req.out = out;
+    req.capacity = sizeof(out);
+    req.rn_store = cache;
+    req.rn_store_capacity = 64;
+
+    verify(&req, &rsp);
+    TEST_ASSERT_EQUAL_INT(1, rsp.result);
+    TEST_ASSERT_EQUAL_UINT8(0x85, out[0]);
+
+    /* A flipped ciphertext byte makes the chip compute a different MAC. */
+    cipher[0] ^= 0xFF;
+    chip_mac[0] ^= 0xFF;
+    memset(out, 0xA5, sizeof(out));
+    verify(&req, &rsp);
+    TEST_ASSERT_EQUAL_INT(-1, rsp.result);
+    for (i = 0; i < sizeof(out); i++) {
+        TEST_ASSERT_EQUAL_UINT8(0x00, out[i]);
+    }
+}
+
+static void test_rn_mac_chip_failure_wipes_the_output(void)
+{
+    nd_dl698_esam_verify_req_t req;
+    nd_dl698_esam_verify_rsp_t rsp;
+    uint8_t rn[16] = { 1 };
+    uint8_t mac[4] = { 0 };
+    uint8_t out[8];
+    unsigned i;
+
+    make_request(&req, ND_DL698_ESAM_RN_MAC);
+    req.security_choice = 1;
+    req.rn = rn;
+    req.rn_len = sizeof(rn);
+    req.mac = mac;
+    req.mac_len = sizeof(mac);
+    req.out = out;
+    req.capacity = sizeof(out);
+    req.rn_store = cache;
+    req.rn_store_capacity = 64;
+    memset(out, 0xA5, sizeof(out));
+    chip_status = 0x6985;
+
+    verify(&req, &rsp);
+    TEST_ASSERT_EQUAL_INT(-1, rsp.result);
+    for (i = 0; i < sizeof(out); i++) {
+        TEST_ASSERT_EQUAL_UINT8(0x00, out[i]);
+    }
+}
+
 static void test_rejects_arguments_it_cannot_serve(void)
 {
     nd_dl698_esam_verify_req_t req;
@@ -407,6 +478,8 @@ int main(void)
     RUN_TEST(test_report_ack_verifies_and_fails_silently);
     RUN_TEST(test_rn_mac_compares_the_chip_mac);
     RUN_TEST(test_rn_mac_ciphertext_returns_the_plaintext);
+    RUN_TEST(test_tampered_ciphertext_is_rejected_and_wiped);
+    RUN_TEST(test_rn_mac_chip_failure_wipes_the_output);
     RUN_TEST(test_rejects_arguments_it_cannot_serve);
     RUN_TEST(test_report_sign_writes_only_the_four_mac_bytes);
     return UNITY_END();

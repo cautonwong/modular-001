@@ -111,6 +111,18 @@ if need cbmc; then
         --div-by-zero-check --signed-overflow-check --conversion-check || FAILED=1
 fi
 
+echo "== cbmc: OTA signed header =="
+if need cbmc; then
+    cbmc_check "OTA signed header" 290 \
+        "$ROOT/formal/cbmc/ota_header.c" \
+        "$ROOT/components/services/ota_verify/ota_verify.c" \
+        -I "$ROOT" \
+        --unwind 65 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: pulse base record and journal header parsers =="
 if need cbmc; then
     cbmc_check "pulse header parsers" 1770 \

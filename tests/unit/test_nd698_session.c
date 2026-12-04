@@ -346,6 +346,56 @@ static void test_tick_emits_session_timeout(void)
                                 ND698_EFFECT_CONNECT_CLEAR));
 }
 
+static void assert_rn_wiped(const nd698_session_t *session)
+{
+    unsigned i;
+
+    for (i = 0; i < sizeof(session->rn); i++) {
+        TEST_ASSERT_EQUAL_UINT8(0x00, session->rn[i]);
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, session->rn_len);
+}
+
+static void test_release_timeout_and_disconnect_wipe_the_rn(void)
+{
+    nd698_session_t session;
+    nd698_engine_bind_t bind = make_bind();
+    nd698_effect_t effects[8];
+    nd698_effect_sink_t sink = { effects, 8, 0, &dropped };
+    uint16_t out_len = 0;
+    uint8_t out[8] = { 0 };
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    memset(session.rn, 0xA5, sizeof(session.rn));
+    session.rn_len = 16;
+    TEST_ASSERT_EQUAL_INT(
+        1, nd698_session_release(&session, &bind, 0, ND698_CHL_RS485_1,
+                                 (nd_mut_span_t){ out, sizeof(out), 0 },
+                                 &out_len, &sink));
+    assert_rn_wiped(&session);
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    session.esam_deadline = 5;
+    memset(session.rn, 0xA5, sizeof(session.rn));
+    session.rn_len = 16;
+    nd698_session_tick(&session, 5, &sink);
+    TEST_ASSERT_EQUAL_INT(ND698_SESSION_NONE, session.phase);
+    assert_rn_wiped(&session);
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    session.client_index = 0;
+    session.channel = ND698_CHL_RS485_1;
+    memset(session.rn, 0xA5, sizeof(session.rn));
+    session.rn_len = 16;
+    TEST_ASSERT_EQUAL_INT(
+        0, nd698_session_disconnect(&session, &bind, 0, ND698_CHL_RS485_1,
+                                    &sink));
+    assert_rn_wiped(&session);
+}
+
 static void test_esam_info_error_falls_back_to_body_seconds(void)
 {
     uint8_t request[38 + 10];
@@ -526,6 +576,7 @@ int main(void)
     RUN_TEST(test_effect_sink_counts_overflow);
     RUN_TEST(test_release_clears_and_requests_program_list_clear);
     RUN_TEST(test_tick_emits_session_timeout);
+    RUN_TEST(test_release_timeout_and_disconnect_wipe_the_rn);
     RUN_TEST(test_disconnect_clears_and_lists_when_other_idle);
     RUN_TEST(test_disconnect_keeps_program_list_when_other_connected);
     RUN_TEST(test_disconnect_rejects_bad_client_and_channel);

@@ -2,6 +2,7 @@
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #include <string.h>
 #include "components/core/types/utils.h"
+#include "domain/common/secure_wipe.h"
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/board/board_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
@@ -47,6 +48,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     uint16_t len = 0;
     uint16_t sw = 0;
     uint16_t rx_len;
+    uint16_t staged_len;
     uint16_t outdata_size = esam_out->data_len;
     uint16_t capacity = esam_in->data_buf_len;
 
@@ -104,6 +106,8 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
         len += esam_in->MAC_len;
     }
 
+    staged_len = len;
+
     if(esam_in->AttachData_len >= 2){
         uint16_t declared = (uint16_t)((esam_in->AttachData[0] << 8)
                                        + esam_in->AttachData[1]);
@@ -111,6 +115,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
         /* The attach prefix declares the transceive length; it may only
          * shorten what was actually staged, never read past it. */
         if (declared > len) {
+            nd_secure_wipe(esam_in->data_buf, len);
             return comm_length_error(esam_out);
         }
         len = declared;
@@ -142,6 +147,9 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     }
     else
     {
+        /* Timeout, link loss or a chip reject: erase the staged key material,
+         * RN and MAC rather than leaving it in the shared APDU cache. */
+        nd_secure_wipe(esam_in->data_buf, staged_len);
         esam_out->esam_chip_abnormal =
             nd_esam_link_ok(board_esam(board_from_hal(esam_hal))) ? ND_WIRE_STATUS_RESET : ND_WIRE_STATUS_SET;
         esam_out->esam_err_no = sw;
