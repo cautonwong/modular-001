@@ -1,7 +1,8 @@
 # 能量脉冲持久化（port 与引擎层）
 
 状态：E1 实现完成。E2a 已把 journal 接到 IDIS 裸机、FreeRTOS 与 host；
-stategrid 已绑定双 slot snapshot（见 8.1）。
+stategrid 已绑定双 slot snapshot（见 8.1）。本文引用的 Lean/Frama-C 证据已随
+ADR-0007 退役；当前形式化门禁见 `docs/guides/verification.md` 第 4.1 节。
 
 参考输入：2026-11-19 的能量脉冲 arena 合成。基线取 candidate 2（引擎与崩溃
 协议），嫁接 candidate 3 的两级端口和 candidate 1 的 program granularity。

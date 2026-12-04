@@ -1,6 +1,7 @@
 # 记录型数据的检索（策略、实现与门禁）
 
-状态：P-a/P-b/P-c 已实现；P-e 形式化在跑。本文是决定记录，三种策略各自
+状态：P-a/P-b/P-c 已实现；P-e 形式化已按 ADR-0007 收敛（Lean/Frama-C 退役，
+保留 CBMC、TLA+ 与 trace replay）。本文是决定记录，三种策略各自
 单页见 `docs/design/record-strategies/`。
 
 ## 1. 问题与基线

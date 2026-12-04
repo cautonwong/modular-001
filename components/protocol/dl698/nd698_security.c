@@ -61,7 +61,7 @@ static int parse_form_len(const uint8_t *p, uint16_t remaining,
         *form = 0;
         return -1;
     }
-    *form = axdr_decode(ND698_TYPE_OCTET_STRING, p, payload);
+    *form = axdr_decode(ND698_TYPE_OCTET_STRING, p, remaining, payload);
     return (*form == 0) ? -1 : 0;
 }
 

@@ -45,12 +45,12 @@
 | 存储端口返回值不得静默丢弃 | `check:unused-result`：`ND_MUST_USE` 调用点的丢弃计数冻结在 `tools/unused_result_baseline.txt`，增加失败；`(void)` 也计入 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
 | ROM 100 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
-| 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/Lean/CBMC 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
+| 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/CBMC/replay trace 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
 | 同一根目录同时只跑一个 CI/formal | `ci_matrix.py` 和 `check_formal.sh` 共用 worktree 根 `.ci.lock`；第二实例立即失败并报占用 pid；锁不在 `build/` 下，清 build 不会释放 |
 | 验证脚本不得在 pipefail 下用会提前退出的管道读者 | `check:shell-pipes` 拒绝以 `grep -q/-m`、`head`、`sed q`、`awk exit` 结尾的管道；例外需同行理由、到期日、批准人 |
 | ISR 向量处理不得给回调传裸 NULL | `check:isr-para` 扫描 target 的 `*_IRQHandler`，发现 `foo(NULL)` 即失败；必须走注册表 para |
 | CI 注册表不漂移 | `check:ci-registry`：CI 命令不得带 `--self-check`、label 不重复、工具路径存在 |
-| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` |
+| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` + `check_formal_negatives.sh`、`check_fuzz.sh --strict`、Renode 严格门禁（工具可用时） |
 | dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
 
 ## 完成定义
@@ -68,12 +68,14 @@
 - stategrid 的验收矩阵和 `tools/check_acceptance_matrix.py`。
 - IDIS 两个 target 的 Python 验收用例和 `tests/acceptance/runner.py`。
 
-形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码、定长跳过和能量脉冲
-header 解析的边界，`formal/frama-c` 用 Eva 抽象解释证明两个 store 的请求范围和
-窗口状态（WP 仍不作门禁），`formal/tla` 检查 block transfer 状态
-机和脉冲 journal 的崩溃协议，`formal/lean` 证明 FIFO 容量和脉冲 lane 的整数算术。
-本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Frama-C、
-Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
+形式化工具已进 CI。`formal/cbmc` 是唯一的 C 源码级有界验证器，覆盖 A-XDR、
+698 边界、两个 store、脉冲 header、profile slot、SPSC 环、掉电 delta 和 OTA
+头；`tools/check_formal_negatives.sh` 对每个 harness 注入一个具体故障，要求
+CBMC 报失败。`formal/tla` 检查五个协议模型，`formal/tla/replay` 用 TLC 导出的
+边界 trace 逐步驱动生产 C 并比较状态，每模型有一个必须失败的 C bug mutant。
+Frama-C/Eva 与 Lean 算术模型已按 `docs/adr/0007-formal-verification-consolidation.md`
+退役。本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC 和
+Java/TLA+ 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
 
 每个产品 target 必须有一个 `tests/acceptance` 验收入口。入口里的 case 数按矩阵，
 不限制为一条。共享用例用 `CASES` 指向同一份目录，不复制。缺入口或 `CASES`
@@ -178,9 +180,9 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
   host runner）、两个 target 的验收套件（条数见验收矩阵和 runner 输出）、
   EEPROM 损坏采样。
-- [x] 形式化检查。`tools/check_formal.sh`：CBMC（A-XDR）、Frama-C/Eva（两个
-  store）、TLA+（block transfer）、Lean（FIFO 容量）。GitHub workflow 安装工具后
-  按 `--strict` 跑。
+- [x] 形式化检查。`tools/check_formal.sh`（CBMC 十个 harness、TLA+ 五个模型、
+  trace replay）、`tools/check_formal_negatives.sh`（每个 CBMC harness 一条变异
+  负例）。GitHub workflow 安装 CBMC 和 Java/TLA+ 后按 `--strict` 跑。
 - [ ] 并发与性能预算的自动阈值。当前只有 ROM/RAM 断言和验收，没有调度时序预算。
 - [ ] IAR 实编译和 HIL。环境不具备。
 

@@ -155,6 +155,24 @@ static void test_past_time_tag_is_invalid(void)
     TEST_ASSERT_EQUAL_UINT8(2, req.header.time_tag_valid);
 }
 
+static void test_get_list_rejects_truncated_count_form(void)
+{
+    const uint8_t form_81[] = { ND698_SVC_GET_REQUEST, 2, 0x43, 0x81 };
+    const uint8_t form_82[] = { ND698_SVC_GET_REQUEST, 2, 0x43, 0x82, 0x01 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ form_81, sizeof(form_81) }, 1,
+                                  1000, &req));
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ form_82, sizeof(form_82) }, 1,
+                                  1000, &req));
+}
+
 static void test_get_record_rejects_short_body(void)
 {
     const uint8_t apdu[] = { ND698_SVC_GET_REQUEST, 3, 0x44,
@@ -180,5 +198,6 @@ int main(void)
     RUN_TEST(test_valid_time_tag_is_future_checked);
     RUN_TEST(test_past_time_tag_is_invalid);
     RUN_TEST(test_get_record_rejects_short_body);
+    RUN_TEST(test_get_list_rejects_truncated_count_form);
     return UNITY_END();
 }

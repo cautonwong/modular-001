@@ -65,7 +65,7 @@ uint16_t nd698_axdr_get_octet_string(nd698_axdr_cursor_t *cur,
     const uint8_t *apdu = cur->data;
     uint16_t len = 0;
 
-    *len_len = axdr_decode(ND698_TYPE_OCTET_STRING, apdu + cur->offset, &len);
+    *len_len = axdr_decode(ND698_TYPE_OCTET_STRING, apdu + cur->offset, (uint16_t)(cur->len > cur->offset ? cur->len - cur->offset : 0), &len);
     cur->offset += *len_len;
     *offset = cur->offset;
     cur->offset += len;

@@ -46,7 +46,7 @@ static int get_body_len(const uint8_t *p, uint16_t remaining, uint8_t choice,
         if (remaining < 1) {
             return -1;
         }
-        form = axdr_decode(ND698_TYPE_OCTET_STRING, p, &count);
+        form = axdr_decode(ND698_TYPE_OCTET_STRING, p, remaining, &count);
         if (form == 0) {
             return -1;
         }
@@ -90,7 +90,7 @@ static int get_set_action_len(const uint8_t *p, uint16_t remaining,
         if (remaining < 1) {
             return -1;
         }
-        form = axdr_decode(ND698_TYPE_OCTET_STRING, p, &count);
+        form = axdr_decode(ND698_TYPE_OCTET_STRING, p, remaining, &count);
         if (form == 0) {
             return -1;
         }
@@ -179,7 +179,7 @@ int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
             if ((uint32_t)pos + 1u > apdu.len) {
                 return -1;
             }
-            form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + pos, &count);
+            form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + pos, (uint16_t)(apdu.len - pos), &count);
             if (form == 0) {
                 return -1;
             }
@@ -202,7 +202,7 @@ int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
             if ((uint32_t)pos + 1u > apdu.len) {
                 return -1;
             }
-            form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + pos, &count);
+            form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + pos, (uint16_t)(apdu.len - pos), &count);
             if (form == 0) {
                 return -1;
             }

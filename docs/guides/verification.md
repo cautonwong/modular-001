@@ -147,6 +147,22 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 - `tools/fuzz_idis_eeprom.py`
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
+- `tests/fuzz/` 和 `tools/check_fuzz.sh`
+  - 六个 libFuzzer target（dl698、dl645、dlms、ESAM、OTA header、EEPROM/Flash
+    recovery）在 ASan+UBSan 下各跑 seed corpus 加 10000 次变异；任何 crash、
+    leak 或 UB 失败。seed 以文本 hex 提交，raw corpus 和二进制只落在 `/tmp`。
+    缺 clang 时打印 `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。
+    首个 W2-04 运行发现并修复了 698 截断长度 form 的越界读（见
+    `tests/fuzz/README.md`）。
+- `tests/renode/` 和 `tools/check_renode.sh`
+  - 真实 `arm-none-eabi` ELF 在 V85XXP/V8500 Cortex-M0 平台上跑四类断言：
+    RTC 步 <= 2 ms（26.2144 MHz、1 CPI 下 52429 条指令）、LPTIM 跨 WFI 深睡
+    单调、WDT kick 间隔 < 2 s、SPI Flash/EEPROM 写中虚拟断电后重启。
+  - 本机 Renode 不可运行（缺 dotnet/mono），门禁打印
+    `SKIP (tool missing: .NET or mono runtime for Renode)`；`--strict` 失败，
+    套件被 Robot 跳过也算失败。首次真实执行在
+    `.github/workflows/renode.yml`；在该 job 跑通前这些断言按未验证处理，
+    平台寄存器和盲区见 `tests/renode/README.md`。
 
 ### 加一个有界穷举测试
 
@@ -156,21 +172,25 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 
 ## 4.1 形式化检查
 
-`tools/check_formal.sh` 跑四组检查。本地缺工具时跳过，GitHub workflow 安装后
-用 `--strict` 运行。Frama-C 从 `FRAMA_C` 或 PATH 查找；Lean 装在 `~/.elan/bin`
-时脚本自己把它加进 PATH；TLA+ 的 jar 从 `TLA2TOOLS`、
-`formal/tla/tla2tools.jar` 或 `/tmp/tla2tools.jar` 依次查找，不提交 jar。
-每个 CBMC stage 钉住 property 数，每条 Eva harness 钉住语句覆盖数和
-Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5.12（jammy
-包，下载时校验 sha256）和 Frama-C 33.0，版本不符即失败。
+`tools/check_formal.sh` 跑两组检查：CBMC（C 源码有界验证）和 TLA+（协议模型
+检验加 trace conformance replay）。`tools/check_formal_negatives.sh` 对每个
+CBMC harness 注入一个具体故障，要求 CBMC 报出失败属性。两个脚本都支持
+`--strict`，本地缺工具时跳过，GitHub workflow 安装后按 `--strict` 运行。
+TLA+ 的 jar 从 `TLA2TOOLS`、`formal/tla/tla2tools.jar`、`/tmp/tla2tools.jar`
+或 `/opt/formal/tla2tools.jar` 依次查找，不提交 jar。每个 CBMC stage 钉住
+property 数，CI 用 CBMC 5.12（jammy 包，下载时校验 sha256），版本不符即失败。
+
+Frama-C/Eva 和 Lean 算术模型已按
+[ADR-0007](../adr/0007-formal-verification-consolidation.md) 退役：Eva 的
+store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化到 C 实现。
+退役后 CBMC 是唯一的 C 源码级有界验证器；变异负例保证 proof 不会静默缩小。
 
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
-| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、掉电 delta |
-| Frama-C Eva | 抽象解释，无外部 prover，小输入空间用状态分裂加循环展开枚举 | 两个 store 的请求范围、内存安全、窗口状态和设备错误路径 |
-| Frama-C WP | 演绎验证，需要 why3 和外部 prover | 不作门禁：bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据但不带 prover；真目标可证，但假目标在 z3/Alt-Ergo/CVC5 上是 Timeout/Unknown，拿不到 invalid（Phase 0，见 `docs/design/wp-decision.md`）；store 契约仍不闭合（历史 26/46） |
-| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep |
-| Lean | 交互式定理证明（算术模型） | FIFO、脉冲、profile ring、mbase |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、掉电 delta、OTA 头 |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（10 条） |
+| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照 |
+| Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | power sleep、双 slot 快照、能量脉冲 journal；每模型注入一个 C bug 必失败 |
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
   0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝；0x83 的 24-bit 值在
@@ -217,21 +237,6 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   124 个字节的任意单 bit 改动都被 CRC 拒绝、null 输入被拒绝、newest 在
   两槽有效时选较高代、单槽 torn 时选有效槽、双无效返回 NULL，且代际比较
   在 0xFFFFFFFF→1 回绕时仍选新槽；删除 CRC 检查的变异会被 negative 断言报出。
-- `formal/frama-c/byte_store_eva.c`：8 字节后端，`Frama_C_interval_split` 让每个
-  offset/length 成为独立状态，`-eva-slevel 512 -eva-min-loop-unroll 8` 保持状态
-  和循环索引精确。Eva 证明越界读写返回 -1 且不动目标或后端，in-range 读只写
-  length 字节且返回存储字节，in-range 写只改请求范围。字节内容取固定模式：
-  值域无法证明两个非单值抽象值相等，符号内容的证明由 CBMC harness 承担。
-- `formal/frama-c/sector_store_eva.c`：8 字节 NOR、2 个 4 字节扇区，program 只
-  清位（`backing &= buffer`），窗口开启，设备回调和确定性故障注入。Eva 证明
-  0 alarm、所有逻辑性质成立，覆盖越界读写的拒绝、越界和未对齐擦除的拒绝、窗口
-  填窗与命中、跨扇区读改写、擦除循环、设备错误路径（擦除失败的结果用断言检查），
-  以及 `sector_size` 为 0 和 `sector_buffer` 为 NULL 的 init 拒绝；擦除后的窗口
-  失效用断言检查，写后的窗口失效由 CBMC harness 证明（memcmp 的结果对值域不
-  透明）。5 条语句保持未覆盖：三个 store 函数里的 `store->sector == NULL` 守卫
-  子句（init 失败会清零设备半区，前面的回调 NULL 守卫先命中），以及 init 对
-  非零非 2 的幂 `sector_size` 和 capacity 不是整扇区这两个拒绝分支。门禁钉住
-  语句覆盖数和 Assertions/Preconditions 总数，删除检查调用会失败。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
@@ -261,91 +266,55 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   协议（`LegacySpec`）和 pass 之间并发 append 的反例（`LegacyConcurrentSpec`：
   count 后 append 一条匹配记录，emit 发行两行）保留为文档，不被 cfg 检查。
   sequence 抽象为无界 Natural，16 位回绕别名不在证明范围。
-- `formal/lean/BladeFormal/Fifo.lean`：FIFO 容量算术模型，证明
-  `used + free = capacity`（`used <= capacity` 时）和满时空闲为 0。
-- `formal/lean/BladeFormal/Pulse.lean`：脉冲引擎的整数算术。证明 unary lane 的
-  扫描只数连续清零位、扫描停在第一个置位、在 cursor 写位严格推进扫描；
-  pending 缓冲严格小于 granularity，所以 `accepted - recovered <= granularity`；
-  以及 wrap 擦除次数 `(pulses + capacity - 1) / capacity` 覆盖脉冲数且是最小值。
-- `formal/lean/BladeFormal/Snapshot.lean`：172 字节 legacy energy 记录的分半
-  checksum 校验，torn half 独立性。
-- `formal/lean/BladeFormal/ProfileRing.lean`：profile ring 和两趟 GET 的算术。
-  证明 `nd_profile_store_read` 的环索引到物理 slot 映射在 live window 上单射，
-  `entries + sector_slots <= phys` 时 append 前的 spare sector 擦除不碰 live
-  记录；连续扫描 128 字节 slot 的填充数是 `ceil(records * 128 / 4096)`，1152 行
-  最坏 37 个 sector；value-range GET 是每 entry 两次读（count 一趟加 write
-  一趟），与 `test_profile_value_range_get_read_counts` 的 3 行 6 次读一致。
-- `formal/lean/BladeFormal/MbaseSearch.lean`：stategrid 698 mbase 的 mark 搜索
-  和记录索引。`SearchStep` 建模 `search_mid_way` 的继续探测：窗口两端只向内
-  移动，一次探测至少减半，所以 n 个 slot 的窗口最多探测
-  `ceil(log2 n) + 1` 次（`markProbe_bound`）；64 slot 的实例是 7 次。`recordIndex_injective`
-  复用 `add_mod_injective`，证明 `(read_ptr + i) % span` 在 `i < span` 上单射。
+- `formal/tla/replay/PowerSleepTrace.tla`：power FSM 的确定性边界 trace
+  （事件投递、job 启停、两次被拒/一次允许的休眠请求、深睡唤醒、brownout 与
+  delta 提交、AC 恢复）。TLC 导出 15 步 trace，`formal/tla/replay/replay.py`
+  逐步驱动 `domains/common/power_fsm.c`，比较状态、active mask、ring 标志、
+  effects 和 wakeup reasons；把深睡转换改坏的 C mutant 必须失败。
+- `formal/tla/replay/SnapshotTrace.tla`：双 slot 快照的边界 trace（gen1 完整
+  提交、gen2 blob 撕裂、重启、重试 gen2）。每一步的 TLA 写阶段映射为
+  `nd_pulse_snapshot` 的 program-limited commit，比较重启后消费者扫描到的
+  status/generation/value；关闭 CRC 校验的 C mutant 必须失败。
+- `formal/tla/replay/EnergyPulseTrace.tla`：能量脉冲 journal 的边界 trace
+  （首次 commit、跨 tariff 的 buffered append、programmed append、掉电、
+  恢复、第二次 commit、再次掉电）。`nd_pulse_store_commit` 在一次调用内完成
+  base 写、journal 擦除和两个 header，所以 wrapper 用一个 `ApiCommit` 表达
+  公开 API 边界；append/crash/attach 保持基模型的细粒度。比较 base blob 的
+  generation/counts 和 journal replay 计数；把 flush 写坏的 C mutant 必须失败。
 
-边界：CBMC 只证明 harness 声明的输入长度和展开深度；Eva 只覆盖 harness 枚举的
-offset/length 和具体字节内容，且 `-eva-min-loop-unroll` 的界与 harness 的固定
-容量绑定；TLA+ 是协议模型，不是 C
-实现，且 `EnergyPulse` 用 Capacity=2（每方向 2 bit）的抽象 lane，C 的 byte-end
-flush 不参与；granularity ≤ 容量时两边的 flush 规则都是 pending ≥
-granularity；Lean 是算术模型，尚未做 C 细化。脉冲模型已建模设备报错后引擎
-继续运行的路径；只有端口状态码 ERROR 与 IO_ERROR 的映射不在模型内，由
-`tests/unit/test_pulse_store_faults.c` 覆盖。`ProfileGet` 的 `SnapshotSpec`
-覆盖已实现的快照协议，旧两趟实现的
-反例保留在 `LegacyConcurrentSpec`（pass 之间没有快照，header 与已发行行数
-不等），不是当前实现的缺口；append 与 reset 在 head 扇区对齐时的整扇区
-擦除已建模，但擦除和记录写是原子一步，擦除进行中的并发读和擦除/写窗口内
-掉电不在证明范围；`profile_slot.c` 的 payload 内容取固定模式，
-越界只由长度和 capacity 决定，符号化 108 字节 payload 会让 CRC 公式不可解。
-`byte_store.c` 和 `sector_store.c` 的 CBMC proof 用 8 字节后端；sector harness
-固定 2 个 4 字节扇区，`nd_sector_store_init` 在运行期检查扇区大小非零且为 2 的
-幂、capacity 为整扇区倍数、扇区缓冲非空，非法几何会把设备半边清零并让端口调用
-返回 -1；host 用例覆盖接受和四种拒绝。Eva 的两个 harness 用同一几何，sector
-harness 另执行一次零扇区大小的拒绝调用；byte harness 的字节内容取固定模式，
-sector harness 只在具体字节上断言窗口值，符号内容仍由 CBMC 证明。官方 Frama-C
-bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据
-（`share/why3/provers-detection-data.conf`），但不带 prover。本机装 z3 4.8.12/
-4.13.0、Alt-Ergo 2.0.0 或 CVC5 后 `frama-c -wp` 能证真目标，但假目标拿不到
-`invalid`：Phase 0 玩具契约（`formal/frama-c/wp/`，无内存、无量词）在 z3
-4.8.12 和 Alt-Ergo 2.6.5 上是 Timeout，在 Alt-Ergo 2.0.0 和 CVC5 1.2.1/1.3.1
-上是 Unknown；同一个真目标在五个版本上都是 valid（0.013–0.026 s，且由外部
-prover 而不是 Qed 证明）。卡点是 WP 预置的量化算术 prelude：假目标要求 prover
-对带全称公理的查询返回 sat，三类 solver 都给不出；去掉 prelude 后 z3 立即返回
-sat。没有可复现的 `invalid` 判定，`-wp` 不作门禁，决策与 per-goal 计数见
-`docs/design/wp-decision.md`。store 契约同样不闭合：byte_store 的带 behavior
-契约副本（临时文件，未入库）26/46 证明、12 Timeout、8 Unknown，z3 两个版本
-结果一致；Alt-Ergo 2.0.0 在另一份 8-goal inv 契约上 7/8，`inv_ensures`
-Timeout。生成的 SMT 上 z3 返回 unknown（`'and' cannot be used in patterns`），
-生成的 `.why` 上 Alt-Ergo Timeout。这些 store 数字是历史证据，不是基线；
-卡点是量化内存/分离编码。能量累加的 WP 证明留到 prelude 收窄或
-prover 升级后再试（去掉 `\separated`/全称 region 后缀条件；进门禁需 pin
-solver 版本与目标数）。负例证据在 `formal/frama-c/negative/`：放宽 byte 写
-保护、删除擦除的窗口失效各留一份带 Frama-C 版本头的输出，验证器分别以
-`[eva:alarm]` 行和 invalid 断言拒绝；同目录的 10-alarm fixture 在门禁启动时
-自检，证明 0 alarm 计数是锚定的。
+边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
+实现，且 `EnergyPulse` 的 base cfg 用 Capacity=2（每方向 2 bit）的抽象 lane，
+replay cfg 用 Capacity=8 对齐 C 的 byte lane，C 的 byte-end flush 不在模型内；
+granularity ≤ 容量时两边的 flush 规则都是 pending ≥ granularity。脉冲模型
+已建模设备报错后引擎继续运行的路径；只有端口状态码 ERROR 与 IO_ERROR 的映射
+不在模型内，由 `tests/unit/test_pulse_store_faults.c` 覆盖。`ProfileGet` 的
+`SnapshotSpec` 覆盖已实现的快照协议，旧两趟实现的反例保留在
+`LegacyConcurrentSpec`（pass 之间没有快照，header 与已发行行数不等），不是
+当前实现的缺口；append 与 reset 在 head 扇区对齐时的整扇区擦除已建模，但
+擦除和记录写是原子一步，擦除进行中的并发读和擦除/写窗口内掉电不在证明范围。
+`profile_slot.c` 的 payload 内容取固定模式，越界只由长度和 capacity 决定，
+符号化 108 字节 payload 会让 CRC 公式不可解。`byte_store.c` 和
+`sector_store.c` 的 CBMC proof 用 8 字节后端；sector harness 固定 2 个 4 字节
+扇区，`nd_sector_store_init` 在运行期检查扇区大小非零且为 2 的幂、capacity
+为整扇区倍数、扇区缓冲非空，非法几何会把设备半边清零并让端口调用返回 -1；
+host 用例覆盖接受和四种拒绝。变异负例的覆盖边界：每条负例只注入一个故障，
+要求 control 通过、mutant 以 `VERIFICATION FAILED` 失败；注入点必须仍能编译，
+语法错误不算负例。Trace replay 的覆盖边界：PowerSleep 和 Snapshot 逐步比较
+公开 API 之后的消费者可见状态；EnergyPulse 的 commit 是公开 API 的原子边界，
+模型内部的 base/erase/header 子步骤不单独回放；BlockTransfer 没有生产 C 实现，
+ProfileGet 的两趟在一次 C 调用内完成，二者只保留 TLC 模型检查。
 
 ### 已知盲区
 
 - `formal/cbmc/profile_slot.c` 的 `mock_read` 只在越界时返回 -1，store 读错误
   路径未证明。
 - `formal/tla/ProfileGet.tla` 只建模 GET，profile ring 的 SET/ACTION 方法 3/4
-  未建模。
-
-WP 的复现命令（`frama-c` 为 33.0 bundle；先按决策记录 pin solver 版本）：
-
-```sh
-# Phase 0 玩具契约：假目标必须 invalid，真目标必须 valid（默认 5 s）
-python3 tools/check_wp.py --self-check
-FRAMA_C=<frama-c-bundle>/bin/frama-c python3 tools/check_wp.py --solver z3
-# Alt-Ergo 2.6.5 或 CVC5 需要把对应 release 放到 PATH 最前
-PATH=<solver-release>/bin:$PATH FRAMA_C=<frama-c-bundle>/bin/frama-c \
-    python3 tools/check_wp.py --solver alt-ergo
-# 历史 store 契约副本（未入库，仅记录）
-frama-c -wp -wp-prover z3 -wp-timeout 20 -wp-cache none byte_store_wp.c # 26/46
-frama-c -wp -wp-prover alt-ergo -wp-timeout 30 -wp-cache none inv_wp.c    # 7/8
-```
-
-`MbaseSearch` 是搜索协议模型，`test_mbase_search_counts` 在
-`nd_storage_read` 边界计数；两者都不穿过 `GET_5_Frozen`/`GET_3_Event` 的
-legacy 编码路径，那条路径没有干净接缝。
+  未建模；该模型没有 trace replay，因为两趟在一次 C 调用内完成，race 由
+  `targets/metering/idis_single/tests/unit/test_idis_profile_path.c` 覆盖。
+- `formal/tla/BlockTransfer.tla` 没有生产 C 实现（`docs/idis-block-transfer.md`
+  标注未实现），只做 TLC 模型检查，没有 trace replay。
+- `test_mbase_search_counts` 在 `nd_storage_read` 边界计数，不穿过
+  `GET_5_Frozen`/`GET_3_Event` 的 legacy 编码路径，那条路径没有干净接缝。
 
 ## 5. 当前边界
 
