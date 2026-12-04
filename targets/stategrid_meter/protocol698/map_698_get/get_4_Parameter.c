@@ -351,4 +351,3 @@ int apply_context_element_get(void *instance, uint8_t index, uint8_t* buf, stg69
 	return (uint16_t)(p - buf);
 
 }
-

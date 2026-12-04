@@ -30,5 +30,3 @@ uint8_t get_current_plc_baud(void *instance)
 
     return baud;
 }
-
-
