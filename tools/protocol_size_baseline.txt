@@ -6,7 +6,7 @@ components/protocol/dl645/nd645_frame.c 121
 components/protocol/dl645/nd645_report.c 89
 components/protocol/dl645/nd645_request.c 199
 components/protocol/dl698/nd698_axdr.c 622
-components/protocol/dl698/nd698_axdr_codec.c 439
+components/protocol/dl698/nd698_axdr_codec.c 402
 components/protocol/dl698/nd698_engine.c 707
 components/protocol/dl698/nd698_esam.c 246
 components/protocol/dl698/nd698_frame.c 283
@@ -18,4 +18,4 @@ components/protocol/dl698/nd698_security.c 182
 components/protocol/dl698/nd698_segment.c 172
 components/protocol/dl698/nd698_session.c 477
 components/protocol/dl698/nd698_time.c 89
-total 5976
+total 5939
