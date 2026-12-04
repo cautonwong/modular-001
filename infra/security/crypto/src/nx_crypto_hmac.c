@@ -699,12 +699,6 @@ NX_CRYPTO_KEEP UINT  _nx_crypto_method_hmac_init(struct  NX_CRYPTO_METHOD_STRUCT
         return(NX_CRYPTO_PTR_ERROR);
     }
 
-#if 0
-    hmac = (NX_CRYPTO_HMAC *)crypto_metadata;
-
-    /* Set the method for later. */
-    hmac->hash_method = method;
-#endif
 
     return(NX_CRYPTO_SUCCESS);
 }

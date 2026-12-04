@@ -15,15 +15,6 @@ uint8_t get_mac(uint8_t*input, uint16_t len, uint8_t* mac)
 
 	SM3Calc(input, len, output);
 
-#if 0
-	printf("output Hash:\n   ");
-	for (i = 0; i < 32; i++)
-	{
-		printf("%02x", output[i]);
-		if (((i + 1) % 4) == 0) printf(" ");
-	}
-	printf("\n");
-#endif
 	for (i = 0; i < 8; i++)
 	{
 		mac[0] ^= output[i * 4];
@@ -74,40 +65,12 @@ int m_test()
 	uint8_t mac_2[4] = { 0 };
 
 	uint8_t mac_len = get_mac(input, ilen, mac);
-#if 0
-	printf("input:\n   ");
-	for (i = 0; i < 16; i++)
-	{
-		printf("%02x ", input[i]);
-	}
-	printf("\n");
-	printf("mac1:\n   ");
-	for (i = 0; i < 4; i++)
-	{
-		printf("%02x ", mac[i]);
-	}
-	printf("\n");
-#endif
 	encrypt_or_decrypt(input, output, 1);
 	memcpy(data, output, 16);
 	memcpy(data + 16, mac, 4);
 
 	encrypt_or_decrypt(data, output, 0);
 	uint8_t mac_len_2 = get_mac(output, 16, mac_2);
-#if 0
-	printf("output:\n   ");
-	for (i = 0; i < 16; i++)
-	{
-		printf("%02x ", output[i]);
-	}
-	printf("\n");
-	printf("mac2:\n   ");
-	for (i = 0; i < 4; i++)
-	{
-		printf("%02x ", mac_2[i]);
-	}
-	printf("\n");
-#endif
 	if (0 == memcmp(mac, mac_2, 4)) {
 		if (0 == memcmp(input, output, 16)) {
 			//printf("test sm ok!!!", output[i]);

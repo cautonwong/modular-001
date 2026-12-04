@@ -62,28 +62,4 @@ void WDT_Clear(void)
                WDT_0_25_SECS
   * @retval None
   */
-#if 0
-void WDT_SetPeriod(uint32_t period)
-{
-  uint32_t tmp;
-  
-  assert_parameters(IS_WDT_PERIOD(period));
-    
-  tmp = PMU->WDTEN;
-  tmp &= ~PMU_WDTEN_WDTSEL;
-  tmp |= period;
-  PMU->WDTPASS = WDTPASS_KEY;
-  PMU->WDTEN = tmp;
-}
-
-/**
-  * @brief  Get WDT counter value.
-  * @param  None
-  * @retval current counter value.
-  */
-uint16_t WDT_GetCounterValue(void)
-{
-  return (PMU->WDTCLR & PMU_WDTCLR_WDTCNT);
-}
-#endif
 /*********************************** END OF FILE ******************************/
