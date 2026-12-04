@@ -94,8 +94,7 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     uint16_t data_len = 0;
     uint32_t addr = 0;
 
-    (void)len;    
-    offset = axdr_decode(TYPE_octet_string, buf, &data_len);
+    offset = axdr_decode(TYPE_octet_string, buf, len, &data_len);
     input.data      = buf+offset;
     input.data_len  = data_len;
     offset = offset + data_len;

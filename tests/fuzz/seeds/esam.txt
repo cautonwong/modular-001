@@ -1,0 +1,9 @@
+# Mechanism fields from tests/unit/test_nd698_esam.c.
+# test_parse_sid_mac_fields (offset 0, verification 0)
+11 22 33 44 01 aa 02 bb cc
+# test_parse_rn_field (offset 4, verification 1)
+00 00 00 00 04 01 02 03 04
+# test_parse_rn_mac_fields (offset 4, verification 2)
+00 00 00 00 03 01 02 03 04 09 08 07 06
+# test_parse_sid_field (offset 0, verification 3)
+de ad be ef 02 55 66

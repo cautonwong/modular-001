@@ -10,6 +10,7 @@
  */
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "components/services/ota_verify/ota_verify.h"
 
@@ -43,6 +44,7 @@ int main(void)
     size_t payload_len;
     uint32_t current_counter;
     nd_ota_verify_result_t result;
+    nd_signed_hdr_t seen;
 
     __CPROVER_assume(payload_len <= PAYLOAD_BOUND);
     port.verify = accept_signature;
@@ -53,5 +55,21 @@ int main(void)
     __CPROVER_assert(result >= ND_OTA_VERIFY_SIGNATURE
                          && result <= ND_OTA_VERIFY_OK,
                      "the verifier returns a contract code");
+    memcpy(&seen, header, sizeof(seen));
+    if (seen.magic != ND_OTA_HDR_MAGIC) {
+        __CPROVER_assert(result == ND_OTA_VERIFY_HEADER,
+                         "a wrong magic is rejected");
+    }
+    if (seen.format_ver != ND_OTA_FORMAT_VERSION) {
+        __CPROVER_assert(result == ND_OTA_VERIFY_HEADER,
+                         "a wrong format version is rejected");
+    }
+    if (seen.payload_len != (uint32_t)payload_len
+        && seen.magic == ND_OTA_HDR_MAGIC
+        && seen.format_ver == ND_OTA_FORMAT_VERSION
+        && seen.anti_rollback_counter >= current_counter) {
+        __CPROVER_assert(result == ND_OTA_VERIFY_LENGTH,
+                         "a payload length mismatch is rejected");
+    }
     return 0;
 }

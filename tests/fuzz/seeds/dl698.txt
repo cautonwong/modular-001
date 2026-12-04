@@ -1,0 +1,19 @@
+# Valid 698 request APDUs from tests/unit/test_nd698_request.c; the service
+# octet is first, matching the engine's received APDU.
+# test_get_normal_parses_oad_and_empty_tag
+05 01 42 00 00 01 00 00
+# test_get_list_counts_oads
+05 02 43 02 00 00 01 00 40 00 02 00 00
+# test_get_record_parses_rsd_rcsd
+05 03 44 00 00 01 00 01 20 1e 02 00 1c 07 e8 05 04 03 02 01 02 00 20 21 02 00 00 20 23 02 00 00
+# test_set_normal_parses_value_length
+06 01 45 00 00 01 00 11 05 00
+# test_release_parses_tag
+03 46 00
+# test_valid_time_tag_is_future_checked
+05 01 42 00 00 01 00 01 07 d0 01 02 00 01 00 00 00 0a
+# REPORT-Response ACK from tests/unit/test_nd698_security_wrap.c.
+08 01 01 00 00 00 00
+# RSD/RCSD record from test_get_record_parses_rsd_rcsd; drives the
+# nd698_rsd_decode / nd698_rcsd_decode path after the prescan.
+01 20 1e 02 00 1c 07 e8 05 04 03 02 01 02 00 20 21 02 00 00 20 23 02 00

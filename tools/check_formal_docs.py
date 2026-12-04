@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check that the verification guide lists every formal artifact and pins
-the TLA constants it states."""
+the TLA constants and replay modules it states."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "guides" / "verification.md"
 ASSIGNMENT = re.compile(r"(?:^|\s)([A-Za-z_]\w*)\s*=\s*(\d+)\s*$")
 LISTED = re.compile(
-    r"`(formal/(?:tla/[^`]+\.tla|lean/BladeFormal/[^`]+\.lean|cbmc/[^`]+\.c))`")
+    r"`(formal/(?:tla/(?:replay/)?[^`]+\.tla|cbmc/[^`]+\.c))`")
 
 
 def section(text: str, needle: str) -> str:
@@ -41,27 +41,22 @@ def cfg_constants(path: Path) -> dict[str, int]:
 
 def errors_for(text: str, root: Path) -> list[str]:
     errors: list[str] = []
-
     for path in sorted((root / "formal" / "tla").glob("*.tla")):
         name = f"formal/tla/{path.name}"
         if name not in text:
             errors.append(f"{name} is missing from the verification guide")
-    for path in sorted((root / "formal" / "lean" / "BladeFormal").glob("*.lean")):
-        if path.name == "Theorems.lean":
-            continue
-        name = f"formal/lean/BladeFormal/{path.name}"
+    for path in sorted((root / "formal" / "tla" / "replay").glob("*.tla")):
+        name = f"formal/tla/replay/{path.name}"
         if name not in text:
             errors.append(f"{name} is missing from the verification guide")
     for path in sorted((root / "formal" / "cbmc").glob("*.c")):
         name = f"formal/cbmc/{path.name}"
         if name not in text:
             errors.append(f"{name} is missing from the verification guide")
-
     for name in sorted(set(LISTED.findall(text))):
         if not (root / name).is_file():
             errors.append(
                 f"{name} is listed in the verification guide but does not exist")
-
     energy_cfg = cfg_constants(root / "formal" / "tla" / "EnergyPulse.cfg")
     energy_section = section(text, "EnergyPulse.tla")
     for key in ("Capacity", "Markers", "Granularity", "MaxGen", "MaxPulses"):
@@ -79,7 +74,6 @@ def errors_for(text: str, root: Path) -> list[str]:
     elif f"MaxGen={value}" not in snapshot_section:
         errors.append(
             f"Snapshot section does not state MaxGen={value} from Snapshot.cfg")
-
     return errors
 
 
@@ -99,10 +93,14 @@ def self_check(root: Path) -> list[str]:
          "formal/tla/Snapshot.tla"),
         ("energy constant", text.replace("Capacity=2", "Capacity=9", 1),
          "Capacity=2"),
-        ("lean inventory",
-         text.replace("formal/lean/BladeFormal/Snapshot.lean",
-                      "formal/lean/BladeFormal/Removed.lean", 1),
-         "formal/lean/BladeFormal/Snapshot.lean"),
+        ("cbmc inventory",
+         text.replace("formal/cbmc/spsc_ring.c",
+                      "formal/cbmc/Removed.c", 1),
+         "formal/cbmc/spsc_ring.c"),
+        ("replay inventory",
+         text.replace("formal/tla/replay/SnapshotTrace.tla",
+                      "formal/tla/replay/RemovedTrace.tla", 1),
+         "formal/tla/replay/SnapshotTrace.tla"),
     )
     with tempfile.TemporaryDirectory() as temporary:
         for name, variant, expected in mutations:
@@ -125,20 +123,18 @@ def main() -> int:
     args = parser.parse_args()
     root = args.root.resolve()
     doc = args.doc or (root / "docs" / "guides" / "verification.md")
-
     errors = errors_for(doc.read_text(encoding="utf-8"), root)
     errors.extend(self_check(root))
-
     if errors:
         for error in errors:
             print(f"error: {error}", file=sys.stderr)
         print("formal docs: FAILED")
         return 1
     tla = len(list((root / "formal" / "tla").glob("*.tla")))
-    lean = len([path for path in (root / "formal" / "lean" / "BladeFormal").glob("*.lean")
-                if path.name != "Theorems.lean"])
+    replay = len(list((root / "formal" / "tla" / "replay").glob("*.tla")))
     cbmc = len(list((root / "formal" / "cbmc").glob("*.c")))
-    print(f"formal docs ok ({tla} TLA files, {lean} Lean modules, {cbmc} CBMC harnesses)")
+    print(f"formal docs ok ({tla} TLA files, {replay} replay traces, "
+          f"{cbmc} CBMC harnesses)")
     return 0
 
 

@@ -194,7 +194,7 @@ static int password_extract(nd_span_t request, const uint8_t **data,
     if ((total == 0) || (total > available)) {
         return -1;
     }
-    form = axdr_decode(ND698_TYPE_VISIBLE_STRING, p + 1, &payload);
+    form = axdr_decode(ND698_TYPE_VISIBLE_STRING, p + 1, (uint16_t)(available - 1u), &payload);
     if ((form == 0) || ((uint32_t)1 + form + payload > available)) {
         return -1;
     }

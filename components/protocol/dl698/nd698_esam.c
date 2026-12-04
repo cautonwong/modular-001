@@ -25,7 +25,7 @@ static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
     if (remaining < need) {
         return -1;
     }
-    form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + *offset, &payload);
+    form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + *offset, remaining, &payload);
     if ((form == 0) || ((uint32_t)form + payload > remaining)) {
         return -1;
     }

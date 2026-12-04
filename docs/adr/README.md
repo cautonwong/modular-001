@@ -18,6 +18,7 @@
 | [ADR-0003](0003-port-binding.md) | 端口绑定 | Accepted | 消费者定义端口，`void *ctx` 不透明，组合根构造注入或 attach 一次；没有 `device_ops`、驱动注册表和绑定全局 |
 | [ADR-0004](0004-rtos-thread-model.md) | IDIS FreeRTOS 线程模型 | Superseded | app 任务拥有对象，worker 任务做长阻塞持久化，保存队列深度 1，无 mutex；worker 高一级的原子性做法由 ADR-0005 取代 |
 | [ADR-0005](0005-rtc-nonblocking-runtime.md) | 非阻塞 RTC 运行时与休眠投票 | Accepted | worker 与 app 同优先级靠阻塞点串行；`app_poll_once()`、三环事件、`active_mask` 休眠门禁、异步存储/ESAM 步进机、LSE/LPTIM 单调时基与 128 B 掉电 delta |
+| [ADR-0007](0007-formal-verification-consolidation.md) | 形式化验证收敛 | Accepted | CBMC 是唯一 C 源码有界验证器，十类变异负例守门；退役 Frama-C/Eva 与 Lean；TLA+ 增加对生产 C 的 trace replay |
 
 ## 维护规则
 

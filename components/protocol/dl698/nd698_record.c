@@ -109,7 +109,7 @@ static int decode_list(const uint8_t *body, uint16_t body_len,
     if ((body == NULL) || (body_len == 0)) {
         return 0;
     }
-    form = axdr_decode(ND698_TYPE_OCTET_STRING, body, &n);
+    form = axdr_decode(ND698_TYPE_OCTET_STRING, body, body_len, &n);
     if ((form == 0) || (form > body_len)) {
         return 0;
     }

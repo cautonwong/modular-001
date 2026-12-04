@@ -1,7 +1,8 @@
 # 策略：对齐读透窗口（cache-first）
 
 状态：**已实现**（P-b，`nd_sector_store`）。固件默认关闭，等总线测量和
-FreeRTOS store 锁；host 测试已证明填充次数。
+FreeRTOS store 锁；host 测试已证明填充次数。本文引用的 Lean 证据已随
+ADR-0007 退役。
 
 ## 问题
 

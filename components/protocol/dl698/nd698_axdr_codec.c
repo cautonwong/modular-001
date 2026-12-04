@@ -3,38 +3,35 @@
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
 
-uint8_t axdr_decode(uint8_t, const uint8_t *buf, uint16_t *len)
+uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t remaining,
+                    uint16_t *len)
 {
+    (void)type;
+    if (buf == NULL || remaining < 1u
+        || (buf[0] == 0x81 && remaining < 2u)
+        || (buf[0] == 0x82 && remaining < 3u))
+    {
+        if (len != NULL) *len = 0;
+        return 0;
+    }
     if (buf[0] < 128)
     {
-        if (len != NULL)
-        {
-            *len = buf[0];
-        }
+        if (len != NULL) *len = buf[0];
         return 1;
     }
     else if (buf[0] == 0x81)
     {
-        if (len != NULL)
-        {
-            *len = buf[1];
-        }
+        if (len != NULL) *len = buf[1];
         return 2;
     }
     else if (buf[0] == 0x82)
     {
-        if (len != NULL)
-        {
-            *len = ((uint16_t)buf[1] << 8) + buf[2];
-        }
+        if (len != NULL) *len = ((uint16_t)buf[1] << 8) + buf[2];
         return 3;
     }
     else
     {
-        if (len != NULL)
-        {
-            *len = 0;
-        }
+        if (len != NULL) *len = 0;
         return 0;
     }
 }

@@ -516,7 +516,9 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                 p++;
                 memcpy((uint8_t*)&addr, p, 4);//sid
                 p = p + 4;
-                p += axdr_decode(TYPE_octet_string, p, &txlen);
+                p += axdr_decode(TYPE_octet_string, p,
+                                 (uint16_t)(buf_size - (uint16_t)(p - buf)),
+                                 &txlen);
                 //txlen = *p++;
                 memcpy(keybuf, p, txlen);
                 p = p + txlen;
@@ -549,7 +551,9 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
             {
                 displayoad2 = 0;
                 p = p + 3;
-                p += axdr_decode(TYPE_octet_string, p, &txlen);
+                p += axdr_decode(TYPE_octet_string, p,
+                                 (uint16_t)(buf_size - (uint16_t)(p - buf)),
+                                 &txlen);
                 len1 = (uint8_t)txlen;
                 //len1 = *p++;
                 memcpy(buffer, p, len1);//oad+data
@@ -655,7 +659,9 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                 //len1 = *p++; 
 
                 p = p + 3;
-                p += axdr_decode(TYPE_octet_string, p, &txlen);
+                p += axdr_decode(TYPE_octet_string, p,
+                                 (uint16_t)(buf_size - (uint16_t)(p - buf)),
+                                 &txlen);
                 len1 = (uint8_t)txlen;
 
                 memcpy(buffer, p, len1);//oad+data

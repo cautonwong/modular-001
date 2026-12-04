@@ -14,14 +14,38 @@ static void test_axdr_decode_short_and_long_forms(void)
     const uint8_t form_82[] = {0x82, 0x01, 0x20, 0x00};
     const uint8_t invalid[] = {0x83, 0x00};
 
-    TEST_ASSERT_EQUAL_UINT8(1, axdr_decode(ND698_TYPE_OCTET_STRING, short_form, &len));
+    TEST_ASSERT_EQUAL_UINT8(1, axdr_decode(ND698_TYPE_OCTET_STRING, short_form,
+                                           sizeof(short_form), &len));
     TEST_ASSERT_EQUAL_UINT16(5, len);
-    TEST_ASSERT_EQUAL_UINT8(2, axdr_decode(ND698_TYPE_OCTET_STRING, form_81, &len));
+    TEST_ASSERT_EQUAL_UINT8(2, axdr_decode(ND698_TYPE_OCTET_STRING, form_81,
+                                           sizeof(form_81), &len));
     TEST_ASSERT_EQUAL_UINT16(0x80, len);
-    TEST_ASSERT_EQUAL_UINT8(3, axdr_decode(ND698_TYPE_OCTET_STRING, form_82, &len));
+    TEST_ASSERT_EQUAL_UINT8(3, axdr_decode(ND698_TYPE_OCTET_STRING, form_82,
+                                           sizeof(form_82), &len));
     TEST_ASSERT_EQUAL_UINT16(0x0120, len);
-    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, invalid, &len));
+    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, invalid,
+                                           sizeof(invalid), &len));
     TEST_ASSERT_EQUAL_UINT16(0, len);
+}
+
+/* A form whose continuation bytes do not fit must be rejected before they
+ * are read; the one-byte arrays make an over-read an ASan failure. */
+static void test_axdr_decode_rejects_truncated_forms(void)
+{
+    uint16_t len = 0xFFFFu;
+    const uint8_t form_81[] = {0x81};
+    const uint8_t form_82[] = {0x82, 0x01};
+
+    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, form_81,
+                                           sizeof(form_81), &len));
+    TEST_ASSERT_EQUAL_UINT16(0, len);
+    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, form_82,
+                                           sizeof(form_82), &len));
+    TEST_ASSERT_EQUAL_UINT16(0, len);
+    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, form_81, 0,
+                                           &len));
+    TEST_ASSERT_EQUAL_UINT8(0, axdr_decode(ND698_TYPE_OCTET_STRING, NULL, 1,
+                                           &len));
 }
 
 static void test_axdr_len_encode_boundaries(void)
@@ -81,6 +105,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_axdr_decode_short_and_long_forms);
+    RUN_TEST(test_axdr_decode_rejects_truncated_forms);
     RUN_TEST(test_axdr_len_encode_boundaries);
     RUN_TEST(test_axdr_get_len_scalars_strings_and_array);
     RUN_TEST(test_axdr_get_len_rejects_truncated_values);
