@@ -12,12 +12,9 @@ product, a test or the host runner does not credit. There is no baseline: a
 selected component without such a caller fails, so the product.yaml list has
 to shrink instead of growing an exception.
 
-Non-firmware products (comm_plc, comm_rf, meter_gas, meter_water) are source
-assemblies with no firmware link. Their closure has no target source, so
-their selected components' callers are not in the assembly by construction.
-check_product_component_usage.py proves their sources resolve; caller
-reachability is a firmware invariant and is checked only for firmware
-products.
+Only firmware products are kept. A product without a firmware link is
+rejected. check_product_component_usage.py still accepts a non_firmware
+reason, but the baseline is empty.
 """
 from __future__ import annotations
 

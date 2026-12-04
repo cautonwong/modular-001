@@ -186,6 +186,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 ## 链接
 
+- 终态与完成判据。`ENDSTATE.md`。
 - 分层、端口与归属。`ARCHITECTURE.md`。
 - 验证分层与盲区。`docs/guides/verification.md`。
 - 平台布局与门禁。`docs/platform-layout.md`。

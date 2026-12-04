@@ -7,7 +7,7 @@
 - 主语言为 C，并包含少量 Python、Assembly、CMake、C++ 和 Go。
 - 已落地领域、应用、协议、服务、基础设施和产品 target 分层。
 - 支持裸机及 FreeRTOS 构建。
-- 当前固件产品是 stategrid 单相表和两个 IDIS IP 电表；PLC、RF、气表、水表是非固件装配。host 是仿真 target。
+- 当前固件产品是 stategrid 单相表和两个 IDIS IP 电表。host 是仿真 target。
 - 业务组件和平台组件通过 `product.yaml` 选择。
 - 持久化兼容、依赖方向、组件归属、Cortex-M0 编译和固件链接受自动检查约束。
 
@@ -259,6 +259,7 @@ flowchart LR
 
 补充架构文档：
 
+- [终态与完成判据](ENDSTATE.md)
 - [架构层与依赖规则](docs/architecture.md)
 - [组件化 monorepo 设计](docs/monorepo.md)
 - [平台目录与可见性规范](docs/platform-layout.md)

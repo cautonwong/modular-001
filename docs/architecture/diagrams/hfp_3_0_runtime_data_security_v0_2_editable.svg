@@ -1,0 +1,264 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1440" viewBox="0 0 1920 1440">
+<defs>
+  <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#EA580C" /></marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+  <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5" /></marker>
+  <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488" /></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" /></marker>
+  <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626" /></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" /></marker>
+</defs>
+<rect x="0.0" y="0.0" width="1920.0" height="1440.0" rx="0" fill="#F4F7FB" stroke="none" stroke-width="1.5" />
+<g id="header">
+<text x="32.0" y="52.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="25.5" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 嵌入式运行时全景: 双核/NPU、模块隔离、低功耗时钟与安全 (v0.6)</text>
+<text x="32.0" y="78.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.6" font-weight="400" fill="#475569" text-anchor="start">微秒级 ISR + 无锁 SPSC 环 + 零 OS RTC 核 + 六大 RTOS 入口 + Profile S 固定分区 / Profile M MPU 模块 + active_mask 休眠投票与 LPTIM 时基</text>
+<rect x="1572.0" y="34.0" width="316.0" height="28.0" rx="6" fill="#DBEAFE" stroke="#60A5FA" stroke-width="1" />
+<text x="1730.0" y="53.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="700" fill="#1E3A8A" text-anchor="middle">图 2 · 双核/NPU、模块隔离与低功耗安全</text>
+<line x1="32.0" y1="94.0" x2="1888.0" y2="94.0" stroke="#CBD5E1" stroke-width="2" />
+</g>
+<g id="runtime-invariants">
+<rect x="32.0" y="110.0" width="1856.0" height="86.0" rx="12" fill="#0F172A" stroke="#0F172A" stroke-width="1.5" />
+<rect x="50.0" y="122.0" width="152.0" height="22.0" rx="4" fill="#EF4444" stroke="#EF4444" stroke-width="1" />
+<text x="126.0" y="137.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="700" fill="#FFFFFF" text-anchor="middle">运行时五条硬不变量</text>
+<text x="214.0" y="138.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.0" font-weight="700" fill="#E2E8F0" text-anchor="start">彻底消除高优先级阻塞擦写与同步 NPU 推理、双核共享指针竞态、深睡/调频导致时基跳变、掉电未关高耗域与明文密钥风险</text>
+<rect x="50.0" y="153.0" width="356.0" height="32.0" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="50.0" y="153.0" width="4.0" height="32.0" rx="2" fill="#38BDF8" stroke="none" stroke-width="1.5" />
+<text x="62.0" y="173.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#F8FAFC" text-anchor="start">1. ISR 微秒级无阻塞，只推定长事件入 SPSC 环</text>
+<rect x="416.0" y="153.0" width="356.0" height="32.0" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="416.0" y="153.0" width="4.0" height="32.0" rx="2" fill="#34D399" stroke="none" stroke-width="1.5" />
+<text x="428.0" y="173.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#F8FAFC" text-anchor="start">2. 零 OS 核配六大 RTOS/裸机原生静态入口</text>
+<rect x="782.0" y="153.0" width="356.0" height="32.0" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="782.0" y="153.0" width="4.0" height="32.0" rx="2" fill="#A78BFA" stroke="none" stroke-width="1.5" />
+<text x="794.0" y="173.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#F8FAFC" text-anchor="start">3. 双核走 POD IPC；模块走固定分区或 MPU 隔离</text>
+<rect x="1148.0" y="153.0" width="356.0" height="32.0" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="1148.0" y="153.0" width="4.0" height="32.0" rx="2" fill="#FBBF24" stroke="none" stroke-width="1.5" />
+<text x="1160.0" y="173.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#F8FAFC" text-anchor="start">4. NPU/存储全异步，active_mask 投票 + LPTIM 时基</text>
+<rect x="1514.0" y="153.0" width="356.0" height="32.0" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="1514.0" y="153.0" width="4.0" height="32.0" rx="2" fill="#F87171" stroke="none" stroke-width="1.5" />
+<text x="1526.0" y="173.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#F8FAFC" text-anchor="start">5. 固件/模型/动态模块全 Ed25519 验签 + 硬件加密</text>
+</g>
+<g id="panel-execution-topology">
+<rect x="32.0" y="212.0" width="1856.0" height="756.0" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50.0" y="228.0" width="26.0" height="26.0" rx="6" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="63.0" y="246.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="86.0" y="247.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">MCU 五大执行与信任域、双核/NPU 异步协同与低功耗唤醒闭环</text>
+<text x="1870.0" y="246.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">裸机与 FreeRTOS / ThreadX / Zephyr / RTEMS / uC/OS-III / RT-Thread 共享零 OS 事件核</text>
+<line x1="50.0" y1="264.0" x2="1870.0" y2="264.0" stroke="#E2E8F0" stroke-width="1.5" />
+<g id="zone-a-external">
+<rect x="50.0" y="278.0" width="250.0" height="484.0" rx="10" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5" stroke-dasharray="6,4" />
+<rect x="64.0" y="290.0" width="198.0" height="21.0" rx="4" fill="#FEE2E2" stroke="#F87171" stroke-width="1" />
+<text x="163.0" y="304.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="700" fill="#991B1B" text-anchor="middle">Zone A · 外部总线与唤醒激励</text>
+<rect x="64.0" y="324.0" width="222.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.2" />
+<text x="74.0" y="345.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#7F1D1D" text-anchor="start">主站 / 工业总线</text>
+<text x="74.0" y="364.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#475569" text-anchor="start"><tspan x="74.0" dy="0.0">RS485 / PLC / CAN / IP: DL/T</tspan><tspan x="74.0" dy="14.4">698/645、DLMS、Modbus、CANopen 不</tspan><tspan x="74.0" dy="14.4">可信帧流</tspan></text>
+<rect x="64.0" y="430.0" width="222.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.2" />
+<text x="74.0" y="451.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#7F1D1D" text-anchor="start">本地物理维护与光口</text>
+<text x="74.0" y="470.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#475569" text-anchor="start"><tspan x="74.0" dy="0.0">红外 IR 光口或本地维护口，高危操作与唤</tspan><tspan x="74.0" dy="14.4">醒受物理接近门禁约束</tspan></text>
+<rect x="64.0" y="536.0" width="222.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.2" />
+<text x="74.0" y="557.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#7F1D1D" text-anchor="start">采样前端与低压比较器</text>
+<text x="74.0" y="576.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#475569" text-anchor="start"><tspan x="74.0" dy="0.0">RN8209 / AFE 波形与脉冲采样、硬件</tspan><tspan x="74.0" dy="14.4">LVD 掉电预警边沿与时钟失振 CSS</tspan></text>
+<rect x="64.0" y="642.0" width="222.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.2" />
+<text x="74.0" y="663.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#7F1D1D" text-anchor="start">唤醒源、防拆与执行机构</text>
+<text x="74.0" y="682.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#475569" text-anchor="start"><tspan x="74.0" dy="0.0">RTC 定时闹钟、开盖触点、按键唤醒、继电</tspan><tspan x="74.0" dy="14.4">器/开关反馈回采</tspan></text>
+</g>
+<g id="zone-b-isr">
+<rect x="338.0" y="278.0" width="286.0" height="484.0" rx="10" fill="#FFFBF7" stroke="#EA580C" stroke-width="2" />
+<rect x="352.0" y="290.0" width="174.0" height="21.0" rx="4" fill="#FFEDD5" stroke="#FB923C" stroke-width="1" />
+<text x="439.0" y="304.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="700" fill="#9A3412" text-anchor="middle">Zone B · ISR / DMA / 时基</text>
+<rect x="532.0" y="290.0" width="78.0" height="21.0" rx="4" fill="#FEE2E2" stroke="#FCA5A5" stroke-width="1" />
+<text x="571.0" y="304.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#991B1B" text-anchor="middle">微秒级</text>
+<rect x="352.0" y="324.0" width="258.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2" />
+<text x="362.0" y="345.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.2" font-weight="800" fill="#9A3412" text-anchor="start">UART / CAN / SPI DMA-IRQ</text>
+<text x="362.0" y="364.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="362.0" dy="0.0">字节与波形帧直入无锁 SPSC 环，严禁在 ISR 中解</tspan><tspan x="362.0" dy="14.3">析协议或执行业务判断</tspan></text>
+<rect x="352.0" y="430.0" width="258.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2" />
+<text x="362.0" y="451.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.2" font-weight="800" fill="#9A3412" text-anchor="start">32.768k LSE LPTIM 单调时基</text>
+<text x="362.0" y="470.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="362.0" dy="0.0">跨 Deep Sleep、动态调频与校时跳变持续递增，统</tspan><tspan x="362.0" dy="14.3">一驱动全部超时状态机</tspan></text>
+<rect x="352.0" y="536.0" width="258.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2" />
+<text x="362.0" y="557.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.2" font-weight="800" fill="#9A3412" text-anchor="start">LVD / CSS 失振与唤醒 IRQ</text>
+<text x="362.0" y="576.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="362.0" dy="0.0">最高优先级抢占: 锁存 wakeup_reason_t，LVD</tspan><tspan x="362.0" dy="14.3">立即推 EVT_BROWNOUT 切抢救</tspan></text>
+<rect x="352.0" y="642.0" width="258.0" height="94.0" rx="8" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2" />
+<text x="362.0" y="663.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.2" font-weight="800" fill="#9A3412" text-anchor="start">Mailbox 门铃与 NPU 完成 IRQ</text>
+<text x="362.0" y="682.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="362.0" dy="0.0">接收副核 IPC 门铃与 NPU 推理结束中断，向 SPSC</tspan><tspan x="362.0" dy="14.3">环投递异步完成事件</tspan></text>
+</g>
+<g id="zone-c-rtc">
+<rect x="662.0" y="278.0" width="720.0" height="484.0" rx="10" fill="#F2FCF7" stroke="#059669" stroke-width="2.5" />
+<rect x="676.0" y="290.0" width="240.0" height="22.0" rx="4" fill="#D1FAE5" stroke="#34D399" stroke-width="1" />
+<text x="796.0" y="305.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#047857" text-anchor="middle">Zone C · 零 OS 依赖 RTC 核</text>
+<rect x="926.0" y="290.0" width="252.0" height="22.0" rx="4" fill="#ECFDF5" stroke="#10B981" stroke-width="1" />
+<text x="1052.0" y="305.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#065F46" text-anchor="middle">wiring_*.c 静态 .bss + active_mask</text>
+<rect x="1188.0" y="290.0" width="180.0" height="22.0" rx="4" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1" />
+<text x="1278.0" y="305.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="700" fill="#334155" text-anchor="middle">单步 WCET &lt;= 2 ms</text>
+<rect x="676.0" y="322.0" width="692.0" height="42.0" rx="7" fill="#ECFDF5" stroke="#10B981" stroke-width="1.2" />
+<text x="688.0" y="340.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="800" fill="#065F46" text-anchor="start">无锁 SPSC 分级事件环 + 32 位 active_mask 休眠投票 (全空闲即准许深睡)</text>
+<text x="688.0" y="356.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.9" font-weight="600" fill="#047857" text-anchor="start">P0: BROWNOUT / PULSE / CSS   |   P1: LPTIM_TICK / IO_DONE / NPU_DONE / IPC   |   P2: RX_FRAME / UI</text>
+<rect x="676.0" y="376.0" width="222.0" height="316.0" rx="8" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.2" />
+<rect x="676.0" y="376.0" width="222.0" height="4.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="686.0" y="398.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">domains/ 领域与电源核</text>
+<text x="686.0" y="420.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="686.0" dy="0.0">• 顶层 power_fsm (全速/低频/掉电/深</tspan><tspan x="686.0" dy="14.6">睡)</tspan></text>
+<text x="686.0" y="456.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="686.0" dy="0.0">• metering / power_control /</tspan><tspan x="686.0" dy="14.6">telemetry 聚合</tspan></text>
+<text x="686.0" y="492.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="686.0" dy="0.0">• nd_*_storage_t 静态不透明 .bss 布</tspan><tspan x="686.0" dy="14.6">局</tspan></text>
+<text x="686.0" y="528.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="686.0" dy="0.0">• 仅收强类型 NPU 结果，保留硬保护兜底</tspan></text>
+<text x="686.0" y="550.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="686.0" dy="0.0">• 0 可变全局、0 阻塞、0 硬件/OS 头</tspan></text>
+<rect x="910.0" y="376.0" width="222.0" height="316.0" rx="8" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.2" />
+<rect x="910.0" y="376.0" width="222.0" height="4.0" rx="2" fill="#2563EB" stroke="none" stroke-width="1.5" />
+<text x="920.0" y="398.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">components/ 协议与对象族</text>
+<text x="920.0" y="420.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="920.0" dy="0.0">• dl698 / dl645 / dlms / modbus /</tspan><tspan x="920.0" dy="14.6">canopen</tspan></text>
+<text x="920.0" y="456.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="920.0" dy="0.0">• 边界一次性验长度、嵌套深度(&lt;=16)与权</tspan><tspan x="920.0" dy="14.6">限</tspan></text>
+<text x="920.0" y="492.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="920.0" dy="0.0">• O(log N) 查 SoA 10B (4B+6B) Flash</tspan><tspan x="920.0" dy="14.6">表</tspan></text>
+<text x="920.0" y="528.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="920.0" dy="0.0">• 复用 profiles/ 行业对象族，零拷贝</tspan></text>
+<text x="920.0" y="550.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="920.0" dy="0.0">• 应答直写调用方静态帧缓冲，零堆分配</tspan></text>
+<rect x="1144.0" y="376.0" width="224.0" height="316.0" rx="8" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.2" />
+<rect x="1144.0" y="376.0" width="224.0" height="4.0" rx="2" fill="#0D9488" stroke="none" stroke-width="1.5" />
+<text x="1154.0" y="398.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">app_core 副作用与睡眠投票</text>
+<text x="1154.0" y="420.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1154.0" dy="0.0">• wiring_*.c 按子域装配，.map 分账清晰</tspan></text>
+<text x="1154.0" y="441.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1154.0" dy="0.0">• 推进异步存储、NPU、IPC 与 ESAM 切片</tspan></text>
+<text x="1154.0" y="463.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1154.0" dy="0.0">• 各活跃状态机置位 active_mask 阻塞休</tspan><tspan x="1154.0" dy="14.6">眠</tspan></text>
+<text x="1154.0" y="499.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1154.0" dy="0.0">• active_mask==0 且环空即切低功耗/深</tspan><tspan x="1154.0" dy="14.6">睡</tspan></text>
+<text x="1154.0" y="535.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1154.0" dy="0.0">• 汇总核健康心跳后统一喂硬件 WDT</tspan></text>
+<line x1="898.0" y1="520.0" x2="908.0" y2="520.0" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)" />
+<line x1="908.0" y1="544.0" x2="900.0" y2="544.0" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arr-blue)" />
+<line x1="1132.0" y1="532.0" x2="1142.0" y2="532.0" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arr-teal)" />
+<rect x="676.0" y="704.0" width="692.0" height="46.0" rx="7" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.2" />
+<text x="688.0" y="722.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.9" font-weight="600" fill="#9A3412" text-anchor="start"><tspan x="688.0" dy="0.0">六大 RTOS 极薄入口 (无 nd_os_port_t): 裸机或 FreeRTOS/ThreadX/Zephyr/RTEMS/uC/OS-III/RT-Thread (静态任务+Tickless</tspan><tspan x="688.0" dy="14.4">Idle) 直驱同一 app_poll_once()。</tspan></text>
+</g>
+<g id="zone-d-async">
+<rect x="1420.0" y="278.0" width="450.0" height="484.0" rx="10" fill="#FAF5FF" stroke="#7C3AED" stroke-width="2" />
+<rect x="1434.0" y="290.0" width="258.0" height="21.0" rx="4" fill="#EDE9FE" stroke="#A78BFA" stroke-width="1" />
+<text x="1563.0" y="304.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.9" font-weight="700" fill="#5B21B6" text-anchor="middle">Zone D · 异步存储、NPU、AMP 与模块</text>
+<rect x="1700.0" y="290.0" width="156.0" height="21.0" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+<text x="1778.0" y="304.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.9" font-weight="700" fill="#475569" text-anchor="middle">零阻塞 · 硬件隔离</text>
+<rect x="1434.0" y="324.0" width="422.0" height="136.0" rx="8" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="1.4" />
+<rect x="1434.0" y="324.0" width="5.0" height="136.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="1448.0" y="345.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#5B21B6" text-anchor="start">异步存储与 ESAM 状态机</text>
+<text x="1448.0" y="364.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• NOR/EEPROM 擦写与 ESAM 认证全非阻塞切片，LVD 掉电立即抢占直写 &lt;=128B</tspan><tspan x="1448.0" dy="14.4">日志</tspan></text>
+<text x="1448.0" y="396.8" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• 擦写与 ESAM 期间置位 active_mask 阻断误入深睡，验签失败严格</tspan><tspan x="1448.0" dy="14.4">fail-closed</tspan></text>
+<text x="1448.0" y="429.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• 会话密钥仅驻留安全 RAM，超时或断电立即清零</tspan></text>
+<rect x="1434.0" y="472.0" width="422.0" height="142.0" rx="8" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="1.4" />
+<rect x="1434.0" y="472.0" width="5.0" height="142.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="1448.0" y="493.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#5B21B6" text-anchor="start">片上 NPU 异步推理域 (components/ai/)</text>
+<text x="1448.0" y="512.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• PREPROCESS -&gt; DMA_SUBMIT -&gt; WAIT_NPU_IRQ -&gt; POSTPROCESS 全非阻塞</tspan></text>
+<text x="1448.0" y="530.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• 静态 16B 对齐 Tensor Arena 放 .bss/TCM；模型经 Ed25519 + 张量哈希验签</tspan></text>
+<text x="1448.0" y="548.8" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• 空闲与掉电瞬间关断 NPU 电源域/时钟；异常或低置信度默认 fail-safe</tspan></text>
+<rect x="1434.0" y="626.0" width="422.0" height="124.0" rx="8" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="1.4" />
+<rect x="1434.0" y="626.0" width="5.0" height="124.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="1448.0" y="647.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.6" font-weight="800" fill="#5B21B6" text-anchor="start">双核 AMP IPC 与 Profile S/M 模块沙箱</text>
+<text x="1448.0" y="666.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• 双核经共享 SRAM POD SPSC 环 + IPCC 门铃 + DMB/Cache 维护，零共享可变</tspan><tspan x="1448.0" dy="14.4">对象</tspan></text>
+<text x="1448.0" y="698.8" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• Profile S 固定地址双分区经 .resident_abi_table 跨区；无 PIC 开销</tspan></text>
+<text x="1448.0" y="717.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.1" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1448.0" dy="0.0">• Profile M (ThreadX Modules / Zephyr Userspace+LLEXT) 经 MPU 静态</tspan><tspan x="1448.0" dy="14.4">槽 + Syscall 隔离</tspan></text>
+</g>
+<g id="zone-e-hw">
+<rect x="50.0" y="804.0" width="1820.0" height="148.0" rx="10" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2.2" />
+<rect x="66.0" y="816.0" width="336.0" height="22.0" rx="4" fill="#4F46E5" stroke="#4F46E5" stroke-width="1" />
+<text x="234.0" y="831.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">Zone E · 硬件信任根、多电源域、时钟树与物理边界</text>
+<rect x="412.0" y="816.0" width="342.0" height="22.0" rx="4" fill="#E0E7FF" stroke="#818CF8" stroke-width="1" />
+<text x="583.0" y="831.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.9" font-weight="700" fill="#3730A3" text-anchor="middle">ROM Bootloader + A/B 固件/模型 + 多电源域门控</text>
+<text x="1854.0" y="831.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.3" font-weight="800" fill="#3730A3" text-anchor="end">1 PCB 专属 board/ 锁死物理与功耗边界</text>
+<rect x="66.0" y="848.0" width="438.0" height="90.0" rx="8" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="1.2" />
+<rect x="66.0" y="848.0" width="5.0" height="90.0" rx="2" fill="#4F46E5" stroke="none" stroke-width="1.5" />
+<text x="80.0" y="870.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#312E81" text-anchor="start">A/B 固件/模型/模块验签</text>
+<text x="80.0" y="890.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="80.0" dy="0.0">固化公钥验固件、模型与动态模块 Ed25519 签名、ABI 版本及防回滚；自检失败 WDT</tspan><tspan x="80.0" dy="14.8">回退。</tspan></text>
+<rect x="516.0" y="848.0" width="438.0" height="90.0" rx="8" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="1.2" />
+<rect x="516.0" y="848.0" width="5.0" height="90.0" rx="2" fill="#4F46E5" stroke="none" stroke-width="1.5" />
+<text x="530.0" y="870.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#312E81" text-anchor="start">多电源域与掉电降载门控</text>
+<text x="530.0" y="890.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="530.0" dy="0.0">掉电 LVD 瞬间关断 NPU、副核、射频与背光时钟以延长电容保持窗，锁死 &lt;= 50% 写</tspan><tspan x="530.0" dy="14.8">耗时余量。</tspan></text>
+<rect x="966.0" y="848.0" width="438.0" height="90.0" rx="8" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="1.2" />
+<rect x="966.0" y="848.0" width="5.0" height="90.0" rx="2" fill="#4F46E5" stroke="none" stroke-width="1.5" />
+<text x="980.0" y="870.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#312E81" text-anchor="start">时钟树 DFS 与失振容错</text>
+<text x="980.0" y="890.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="980.0" dy="0.0">board/clock_power.c 静配高频 PLL / 低频 MSI / 电池档；CSS/LSE 失振自动切</tspan><tspan x="980.0" dy="14.8">内部 RC 并记事件。</tspan></text>
+<rect x="1416.0" y="848.0" width="438.0" height="90.0" rx="8" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="1.2" />
+<rect x="1416.0" y="848.0" width="5.0" height="90.0" rx="2" fill="#4F46E5" stroke="none" stroke-width="1.5" />
+<text x="1430.0" y="870.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#312E81" text-anchor="start">逐核静态空间与栈守护</text>
+<text x="1430.0" y="890.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1430.0" dy="0.0">双核各自独立链接脚本与 .map，静态锁定 .bss、Tensor Arena 与完整调用图最坏栈</tspan><tspan x="1430.0" dy="14.8">顶。</tspan></text>
+</g>
+<g id="zone-connectors">
+<line x1="300.0" y1="368.0" x2="336.0" y2="368.0" stroke="#EA580C" stroke-width="2.0" marker-end="url(#arr-orange)" />
+<line x1="300.0" y1="474.0" x2="336.0" y2="474.0" stroke="#EA580C" stroke-width="2.0" marker-end="url(#arr-orange)" />
+<line x1="300.0" y1="580.0" x2="336.0" y2="580.0" stroke="#EA580C" stroke-width="2.0" marker-end="url(#arr-orange)" />
+<line x1="300.0" y1="686.0" x2="336.0" y2="686.0" stroke="#EA580C" stroke-width="2.0" marker-end="url(#arr-orange)" />
+<line x1="336.0" y1="384.0" x2="302.0" y2="384.0" stroke="#EA580C" stroke-width="1.8" marker-end="url(#arr-orange)" />
+<line x1="624.0" y1="344.0" x2="660.0" y2="344.0" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-green)" />
+<line x1="624.0" y1="580.0" x2="660.0" y2="580.0" stroke="#DC2626" stroke-width="2.2" marker-end="url(#arr-red)" />
+<line x1="1382.0" y1="460.0" x2="1418.0" y2="460.0" stroke="#7C3AED" stroke-width="2.2" marker-end="url(#arr-purple)" />
+<line x1="1418.0" y1="510.0" x2="1384.0" y2="510.0" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#arr-purple)" />
+<line x1="900.0" y1="762.0" x2="900.0" y2="802.0" stroke="#4F46E5" stroke-width="2.2" marker-end="url(#arr-indigo)" />
+<line x1="1640.0" y1="762.0" x2="1640.0" y2="802.0" stroke="#4F46E5" stroke-width="2.2" marker-end="url(#arr-indigo)" />
+<rect x="924.0" y="771.0" width="692.0" height="22.0" rx="10" fill="#EEF2FF" stroke="#818CF8" stroke-width="1" />
+<text x="1270.0" y="786.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#3730A3" text-anchor="middle">端口分流: 单实例链接期静态内联 | 多实例极简 const 虚表 | 跨分区/模块走版本化 POD ABI</text>
+</g>
+</g>
+<g id="panel-data-layout">
+<rect x="32.0" y="984.0" width="960.0" height="428.0" rx="14" fill="#FFFFFF" stroke="#0D9488" stroke-width="2" />
+<rect x="50.0" y="1000.0" width="26.0" height="26.0" rx="6" fill="#0D9488" stroke="#0D9488" stroke-width="1" />
+<text x="63.0" y="1018.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="86.0" y="1019.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">两层掉电数据面、双核 IPC POD 与 Schema 只读表布局</text>
+<text x="974.0" y="1018.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">先锁定字节形状、缓存行与电容时间账，再写逻辑</text>
+<line x1="50.0" y1="1036.0" x2="974.0" y2="1036.0" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="50.0" y="1052.0" width="924.0" height="152.0" rx="10" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.5" />
+<text x="64.0" y="1075.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#115E59" text-anchor="start">A. 掉电紧急增量记录 brownout_delta_t (定长 128 B，掉电先关 NPU/副核再单页原子落盘)</text>
+<rect x="746.0" y="1059.0" width="214.0" height="20.0" rx="4" fill="#CCFBF1" stroke="#2DD4BF" stroke-width="1" />
+<text x="853.0" y="1072.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#0F766E" text-anchor="middle">_Static_assert(&lt;= 50% 电容窗)</text>
+<rect x="64.0" y="1088.0" width="94.0" height="52.0" rx="5" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2" />
+<text x="111.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">magic/ver</text>
+<text x="111.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint32 (4B)</text>
+<rect x="161.0" y="1088.0" width="94.0" height="52.0" rx="5" fill="#FEF3C7" stroke="#0D9488" stroke-width="1.2" />
+<text x="208.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">gen_seq</text>
+<text x="208.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint32 (4B)</text>
+<rect x="258.0" y="1088.0" width="142.0" height="52.0" rx="5" fill="#ECFEFF" stroke="#0D9488" stroke-width="1.2" />
+<text x="329.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">fwd_pulses[13]</text>
+<text x="329.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint16x13 (26B)</text>
+<rect x="403.0" y="1088.0" width="142.0" height="52.0" rx="5" fill="#ECFEFF" stroke="#0D9488" stroke-width="1.2" />
+<text x="474.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">rev_pulses[13]</text>
+<text x="474.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint16x13 (26B)</text>
+<rect x="548.0" y="1088.0" width="106.0" height="52.0" rx="5" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2" />
+<text x="601.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">flags/tariff</text>
+<text x="601.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint64 (8B)</text>
+<rect x="657.0" y="1088.0" width="102.0" height="52.0" rx="5" fill="#D1FAE5" stroke="#0D9488" stroke-width="1.2" />
+<text x="708.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">power_ts</text>
+<text x="708.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint64 (8B)</text>
+<rect x="762.0" y="1088.0" width="122.0" height="52.0" rx="5" fill="#F1F5F9" stroke="#0D9488" stroke-width="1.2" />
+<text x="823.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">tail_rsv[48]</text>
+<text x="823.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">尾部扩展 (48B)</text>
+<rect x="887.0" y="1088.0" width="78.0" height="52.0" rx="5" fill="#FEE2E2" stroke="#0D9488" stroke-width="1.2" />
+<text x="926.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="middle">crc32</text>
+<text x="926.0" y="1126.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#475569" text-anchor="middle">uint32 (4B)</text>
+<text x="64.0" y="1158.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.4" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">LVD 触发 power_fsm 切入 BROWNOUT_SAVING，瞬间关断 NPU/副核/高耗外设，仅追加写入 1 条 128 B 增量记录；上电按最高合法 gen_seq 且 CRC32 有效者叠加快照恢复，丢失</tspan><tspan x="64.0" dy="15.0">&lt;= 1 脉冲粒度。</tspan></text>
+<rect x="50.0" y="1218.0" width="454.0" height="176.0" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="50.0" y="1218.0" width="5.0" height="176.0" rx="2" fill="#2563EB" stroke="none" stroke-width="1.5" />
+<text x="66.0" y="1242.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.9" font-weight="800" fill="#1E3A8A" text-anchor="start">B. 双槽快照、Profile Ring 与双核共享内存 IPC 环</text>
+<text x="66.0" y="1263.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.4" font-weight="400" fill="#334155" text-anchor="start"><tspan x="66.0" dy="0.0">• 双槽快照仅在市电正常期异步落盘；Profile Ring 两趟扫描锁游标防并发漂移。</tspan></text>
+<text x="66.0" y="1282.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.4" font-weight="400" fill="#334155" text-anchor="start"><tspan x="66.0" dy="0.0">• 双核 IPC 环定长 POD (按 32B/64B 缓存行对齐，零裸指针)，收发边界显式</tspan><tspan x="66.0" dy="15.0">DMB/Cache 维护。</tspan></text>
+<text x="66.0" y="1316.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.4" font-weight="400" fill="#334155" text-anchor="start"><tspan x="66.0" dy="0.0">• 存量持久化与核间 IPC 均由 Schema 生成 _Static_assert 偏移锁，新字段只追加</tspan><tspan x="66.0" dy="15.0">尾部。</tspan></text>
+<rect x="520.0" y="1218.0" width="454.0" height="176.0" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="520.0" y="1218.0" width="5.0" height="176.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="536.0" y="1242.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.7" font-weight="800" fill="#5B21B6" text-anchor="start">C. SoA 10B 自然对齐 Schema 表与静态 Arena/模块槽</text>
+<text x="536.0" y="1263.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="536.0" dy="0.0">• 并列双数组驻留 .rodata: 4B 对齐 uint32 升序键表 + 6B(2B对齐) 元数据表，零</tspan><tspan x="536.0" dy="14.9">M0 非对齐惩罚。</tspan></text>
+<text x="536.0" y="1296.8" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="536.0" dy="0.0">• 统一 8-12 大类引擎调强类型领域接口 (仅 ~20% 复杂对象走 ND_KIND_CUSTOM)，</tspan><tspan x="536.0" dy="14.9">零裸 RAM 指针。</tspan></text>
+<text x="536.0" y="1330.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.3" font-weight="400" fill="#334155" text-anchor="start"><tspan x="536.0" dy="0.0">• NPU Tensor Arena 与 Profile M 动态模块 RAM 槽均静态预留并满足 MPU 对齐，</tspan><tspan x="536.0" dy="14.9">零动态堆。</tspan></text>
+</g>
+<g id="panel-security-hardening">
+<rect x="1010.0" y="984.0" width="878.0" height="428.0" rx="14" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2" />
+<rect x="1028.0" y="1000.0" width="26.0" height="26.0" rx="6" fill="#4F46E5" stroke="#4F46E5" stroke-width="1" />
+<text x="1041.0" y="1018.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="1064.0" y="1019.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">低功耗唤醒、时钟治理、双核安全与固件加固</text>
+<text x="1870.0" y="1018.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">覆盖 15 年现场运行与异构多核安全红线</text>
+<line x1="1028.0" y1="1036.0" x2="1870.0" y2="1036.0" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="1028.0" y="1052.0" width="414.0" height="162.0" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1028.0" y="1052.0" width="5.0" height="162.0" rx="2" fill="#2563EB" stroke="none" stroke-width="1.5" />
+<text x="1044.0" y="1079.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">1. 低功耗、局部唤醒与时钟治理</text>
+<text x="1044.0" y="1101.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1044.0" dy="0.0">四态 power_fsm 配 32 位 active_mask 投票 (全零进 WFI/深睡</tspan><tspan x="1044.0" dy="15.8">/Tickless Idle)。电池局部唤醒不开 PLL/NPU，&lt;=1 ms 完结回睡；LSE 驱</tspan><tspan x="1044.0" dy="15.8">动 LPTIM 免疫深睡与动态调频，CSS 失振自动回退内部 RC。</tspan></text>
+<rect x="1454.0" y="1052.0" width="414.0" height="162.0" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1454.0" y="1052.0" width="5.0" height="162.0" rx="2" fill="#DC2626" stroke="none" stroke-width="1.5" />
+<text x="1470.0" y="1079.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">2. 逐核编译器、链接器与完整静态栈加固</text>
+<text x="1470.0" y="1101.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1470.0" dy="0.0">单/双核各自独立链接脚本与 .map，统一开启 -Os -ffunction-sections</tspan><tspan x="1470.0" dy="15.8">-fdata-sections -Werror。基数=1 静态端口闭合调用图，结合</tspan><tspan x="1470.0" dy="15.8">-fstack-usage 核算每核主栈、中断栈与 Tensor Arena。</tspan></text>
+<rect x="1028.0" y="1228.0" width="414.0" height="162.0" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1028.0" y="1228.0" width="5.0" height="162.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1044.0" y="1255.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">3. A/B 固件、模型与模块原子升级防变砖</text>
+<text x="1044.0" y="1277.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1044.0" dy="0.0">ota_block 分块写入固件槽、模型槽、Profile S 固定分区或 Profile M 模</tspan><tspan x="1044.0" dy="15.8">块槽并验哈希；Ed25519 + ABI 版本 + 防回滚校验；自检未确认则 WDT 自动</tspan><tspan x="1044.0" dy="15.8">回退。</tspan></text>
+<rect x="1454.0" y="1228.0" width="414.0" height="162.0" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1454.0" y="1228.0" width="5.0" height="162.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="1470.0" y="1255.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">4. 零信任边界、MPU 沙箱与硬件加密</text>
+<text x="1470.0" y="1277.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1470.0" dy="0.0">入站字节在边界校验长度/深度/权限；Profile M 经 MPU/PMP 锁死模块 RAM</tspan><tspan x="1470.0" dy="15.8">与 Syscall 指针区间，越界仅杀单模块；ESAM 默认 fail-closed，零明文密</tspan><tspan x="1470.0" dy="15.8">钥。</tspan></text>
+</g>
+</svg>

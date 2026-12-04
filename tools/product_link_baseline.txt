@@ -3,8 +3,3 @@
 # tests/CMakeLists.txt; the checker fails otherwise. product.yaml sources:
 # decides what a selected component contributes.
 # non_firmware <product> <reason>
-
-non_firmware comm_plc no firmware image: PLC communication module assembly; its sources resolve through the product manifest only
-non_firmware comm_rf no firmware image: RF communication module assembly; its sources resolve through the product manifest only
-non_firmware meter_gas no firmware image: gas meter assembly; its sources resolve through the product manifest only
-non_firmware meter_water no firmware image: water meter assembly; its sources resolve through the product manifest only
