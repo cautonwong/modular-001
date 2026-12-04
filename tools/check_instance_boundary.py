@@ -6,7 +6,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN_DIRS = ("domain", "application")
+SCAN_DIRS = ("domains", "application")
 
 FORBIDDEN_INCLUDES = (
     "kernel/instance.h",

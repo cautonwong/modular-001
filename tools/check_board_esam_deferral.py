@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ROOT / "targets"
-SHARED = ("application", "components", "domain", "infra")
+SHARED = ("application", "components", "domains", "infra")
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 REFERENCE = re.compile(r"\bboard_esam\b")
 DEFERRED_STORAGE = re.compile(r"\bstatic\s+nd_esam_storage_t\b")
@@ -36,7 +36,7 @@ def sources(directory: Path) -> list[Path]:
 
 def deferred_boards(root: Path = ROOT) -> list[Path]:
     found = []
-    for path in sorted((root / "targets").glob("*/board/board_esam.c")):
+    for path in sorted((root / "targets").glob("*/*/board/board_esam.c")):
         text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
         if DEFERRED_STORAGE.search(text):
             found.append(path)
@@ -99,18 +99,18 @@ def self_check_errors() -> list[str]:
     errors: list[str] = []
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        board = root / "targets" / "demo" / "board" / "board_esam.c"
+        board = root / "targets" / "metering" / "demo" / "board" / "board_esam.c"
         board.parent.mkdir(parents=True)
         board.write_text(
             "static nd_esam_storage_t esam_storage;\n"
             "static nd_esam_t *esam;\n", encoding="utf-8")
-        clean = root / "targets" / "demo" / "app" / "clean.c"
+        clean = root / "targets" / "metering" / "demo" / "app" / "clean.c"
         clean.parent.mkdir(parents=True)
         clean.write_text("/* board_esam lives elsewhere */\nint noop(void) { return 0; }\n",
                          encoding="utf-8")
         if source_errors(root):
             errors.append("self-check: deferred board with no caller was rejected")
-        caller = root / "targets" / "demo" / "app" / "caller.c"
+        caller = root / "targets" / "metering" / "demo" / "app" / "caller.c"
         caller.write_text("void use(void) { (void)board_esam(0); }\n", encoding="utf-8")
         found = source_errors(root)
         if not any("caller.c" in message for message in found):

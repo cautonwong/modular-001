@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOMAIN = ROOT / "domain"
+DOMAIN = ROOT / "domains"
 BASELINE = ROOT / "tools" / "domain_purity_baseline.txt"
 
 BANNED = [
@@ -51,7 +51,7 @@ def strip_comments(text: str) -> str:
 
 def banned_errors(root: Path = ROOT) -> list[str]:
     violations = []
-    for path in sorted((root / "domain").rglob("*.h")):
+    for path in sorted((root / "domains").rglob("*.h")):
         text = path.read_text(encoding="utf-8", errors="replace")
         for pattern in BANNED:
             for match in re.finditer(pattern, text):
@@ -62,7 +62,7 @@ def banned_errors(root: Path = ROOT) -> list[str]:
 
 def scan(root: Path = ROOT) -> dict[str, set[tuple[str, str]]]:
     found: dict[str, set[tuple[str, str]]] = {}
-    for path in sorted((root / "domain").rglob("*")):
+    for path in sorted((root / "domains").rglob("*")):
         if path.suffix not in (".h", ".c"):
             continue
         text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
@@ -122,8 +122,8 @@ def diff(baseline: dict[str, set[tuple[str, str]]],
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain" / "demo").mkdir(parents=True)
-        clean = root / "domain" / "demo" / "clean.h"
+        (root / "domains" / "demo").mkdir(parents=True)
+        clean = root / "domains" / "demo" / "clean.h"
         clean.write_text(
             "/* 0x5A, 0xAA and OAD in a comment are not hits */\n"
             "#define DEMO_TOP 0xFFFF\n"
@@ -139,7 +139,7 @@ def tree_check() -> bool:
         if diff(load(baseline_file), first):
             print("domain purity self-check failed: empty baseline does not clear")
             return False
-        hit = root / "domain" / "demo" / "leak.c"
+        hit = root / "domains" / "demo" / "leak.c"
         hit.write_text(
             "typedef unsigned oad_type;\n"
             "uint32_t oad;\n"
@@ -156,7 +156,7 @@ def tree_check() -> bool:
         if not any("report_3320" in message for message in added):
             print(f"domain purity self-check failed: report_3320 hit reported {added}")
             return False
-        module_probe = root / "domain" / "demo" / "module_probe.c"
+        module_probe = root / "domains" / "demo" / "module_probe.c"
         module_probe.write_text(
             "int nd_mbus_init(void);\n"
             "int nd_push_init(void);\n"
