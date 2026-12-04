@@ -1536,11 +1536,3 @@ int16_t nd_log_append_revise_port(void *ctx, uint32_t index,
     return log_append_revise_engine((stategrid_context_t *)ctx, index, buf,
                                     offset, unit_size);
 }
-
-
-
-
-
-
-
-

@@ -26,5 +26,3 @@ int nd_metering_input_read(void *ctx, nd_metering_input_t input,
     }
     return read_mcu_adc_measure_value(channel, value) != 0;
 }
-
-

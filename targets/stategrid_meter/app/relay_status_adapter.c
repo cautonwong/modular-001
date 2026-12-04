@@ -8,5 +8,3 @@ int nd_relay_status_is_off(void *ctx)
     (void)ctx;
     return nd_board_relay_is_off();
 }
-
-

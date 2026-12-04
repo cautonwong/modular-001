@@ -10,5 +10,3 @@ void nd_timer_start_one(void *ctx, uint8_t timer_id, uint32_t count)
     (void)ctx;
     ndv_timer_start_one(&ndv_time_link_instance, timer_id, count);
 }
-
-

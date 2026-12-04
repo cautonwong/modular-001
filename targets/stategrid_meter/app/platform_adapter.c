@@ -42,5 +42,3 @@ void nd_platform_device_error_reported(void *ctx)
 {
     metering_energy_storage_fault_reported(ctx);
 }
-
-

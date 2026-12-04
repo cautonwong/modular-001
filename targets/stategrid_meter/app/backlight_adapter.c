@@ -8,5 +8,3 @@ void nd_backlight_set(void *ctx, int on)
     (void)ctx;
     nd_board_backlight_set(on);
 }
-
-
