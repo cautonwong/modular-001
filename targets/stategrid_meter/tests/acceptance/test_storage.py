@@ -17,7 +17,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MAPPER_C = REPO_ROOT / "targets/stategrid_meter/protocol698/nd698_core.c"
-PORT_H = REPO_ROOT / "targets/stategrid_meter/app/port.h"
+PORT_H = REPO_ROOT / "components/profiles/stategrid_single/include/port.h"
 ACCEPTANCE_WORK = REPO_ROOT / "build/acceptance/work"
 
 BLANK_EEPROM = b"\xff" * storage.EEPROM_SIZE
@@ -254,7 +254,7 @@ class FirmwareLayoutTests(unittest.TestCase):
         source = r"""
 #include <stddef.h>
 #include <stdio.h>
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #define P(name) printf("%s %zu\n", #name, offsetof(struct mbase_control_block_t, name))
 int main(void) {
     printf("sizeof %zu\n", sizeof(struct mbase_control_block_t));

@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
-#include "targets/stategrid_meter/persistence/legacy_tariff_parser.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_tariff_parser.h"
 
 struct host_composition {
     nd_store_t *energy_store;

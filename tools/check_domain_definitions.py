@@ -7,6 +7,11 @@ header was only a staging point for a product API. Every such name must be
 listed in the port allowlist with a reason: the allowlist documents
 consumer-implemented ports. An allowlisted name that gains a domain
 definition fails until the line is removed.
+
+File-scope `_Static_assert(...)` is a compile-time check, not a function
+declaration, and is ignored. The self-check proves both that a static
+assertion is not reported and that a genuine missing implementation still
+fails.
 """
 from __future__ import annotations
 
@@ -48,6 +53,8 @@ def declarations(root: Path = ROOT) -> dict[str, str]:
         depths = brace_depths(text)
         for match in PROTOTYPE.finditer(text):
             if depths[match.start()] != 0:
+                continue
+            if match.group(1) in ("_Static_assert", "static_assert"):
                 continue
             line_start = text.rfind("\n", 0, match.start()) + 1
             statement = text[line_start:match.end()]
@@ -108,6 +115,7 @@ def tree_check() -> bool:
         (root / "domain").mkdir()
         (root / "domain" / "aggregate.h").write_text(
             "int nd_defined(void);\n"
+            "_Static_assert(sizeof(int) >= 2, \"self-check\");\n"
             "#define ND_MACRO(x) (x + 1)\n"
             "typedef int (*nd_callback_t)(void *ctx);\n", encoding="utf-8")
         (root / "domain" / "aggregate.c").write_text(
@@ -121,6 +129,19 @@ def tree_check() -> bool:
             print(f"domain definitions self-check failed: clean tree rejected "
                   f"{errors(root, allowlist)}")
             return False
+        if ("_Static_assert" in declarations(root)
+                or "static_assert" in declarations(root)):
+            print("domain definitions self-check failed: a static assertion "
+                  "was read as a function declaration")
+            return False
+        (root / "domain" / "missing.h").write_text(
+            "int nd_missing_impl(void);\n", encoding="utf-8")
+        found = errors(root, allowlist)
+        if not any("nd_missing_impl" in message for message in found):
+            print(f"domain definitions self-check failed: a genuine missing "
+                  f"implementation was accepted {found}")
+            return False
+        (root / "domain" / "missing.h").unlink()
         (root / "targets").mkdir()
         (root / "targets" / "impl.c").write_text(
             "int nd_defined(void) { return 0; }\n"
@@ -159,8 +180,9 @@ def main() -> int:
     found = errors()
     if not found:
         print("domain definitions self-check ok (declared-in-domain passes, "
-              "target definition fails, port allowlist passes, stale line "
-              "fails)")
+              "a static assertion is ignored, a genuine missing "
+              "implementation fails, target definition fails, port allowlist "
+              "passes, stale line fails)")
     print(f"domain definitions: {len(declarations())} declarations, "
           f"{len(load_allowlist())} allowlisted ports")
     for message in found:

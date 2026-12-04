@@ -82,9 +82,13 @@ REQUIRED_SYMBOLS = [
 # the product's per-second loop. on_second is inlined today, but a compiler
 # change must not turn that into a false failure, so it is an allowed caller.
 CALL_EDGES = [
-    ("board_ir_read", ("main", "idis_app_tick", "on_second")),
-    ("nd_maintenance_feed", ("main", "idis_app_tick", "on_second")),
-    ("nd_cosem_port_release_legacy", ("maintenance_release", "main", "idis_app_tick")),
+    ("board_ir_read", ("main", "idis_app_tick", "on_second",
+                       "idis_app_second_step", "idis_app_poll")),
+    ("nd_maintenance_feed", ("main", "idis_app_tick", "on_second",
+                             "idis_app_second_step", "idis_app_poll")),
+    ("nd_cosem_port_release_legacy", ("maintenance_release", "main",
+                                      "idis_app_tick", "on_second",
+                                      "idis_app_second_step")),
 ]
 
 IRQ_HANDLERS = [

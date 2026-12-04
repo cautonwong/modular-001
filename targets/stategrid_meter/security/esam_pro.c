@@ -3,7 +3,7 @@
 #include <string.h>
 #include "components/core/types/utils.h"
 #include "domain/common/secure_wipe.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "targets/stategrid_meter/board/board_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"

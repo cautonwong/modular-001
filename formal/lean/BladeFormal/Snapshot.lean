@@ -1,6 +1,6 @@
 /-
   Model of the stategrid 172-byte energy record codec
-  (targets/stategrid_meter/persistence/legacy_energy_codec.c) and of the CRC
+  (components/profiles/stategrid_single/persistence/legacy_energy_codec.c) and of the CRC
   gate the dual-slot snapshot puts around it.
 
   The record is abstracted at the field level: the codec's risk is dropping,

@@ -7,10 +7,10 @@
 #include "targets/stategrid_meter/protocol698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
-#include "targets/stategrid_meter/app/events/event_data_port.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/port.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/event_data_port.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/port.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 
 static uint32_t catalog_map_oad[RECORD_ID_END];
 static uint8_t catalog_map_mode[RECORD_ID_END];

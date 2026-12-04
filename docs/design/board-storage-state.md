@@ -23,7 +23,7 @@ B1/B2/B3 已把 transport SoC、`uart_dev` 和 `uart_ready` 放进
 
 ## 1. 访问矩阵
 
-行号按 `idis_ip_meter`；freertos 副本同构。`ISR` 指真正在中断里执行的
+行号按 `idis_single`；freertos 副本同构。`ISR` 指真正在中断里执行的
 访问；任务列包含启动、存储回调和后台任务。
 
 | 符号 | ISR | 任务 | 顺序/生命周期 | volatile | 引用 |

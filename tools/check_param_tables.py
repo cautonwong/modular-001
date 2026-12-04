@@ -20,6 +20,8 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 ROW = re.compile(r"\{([^{}]*)\}")
 INT = re.compile(r"^(?:0[xX][0-9a-fA-F]+|\d+)$")
@@ -238,14 +240,15 @@ def main() -> int:
 
     source = Path(args.source)
     target = source.parent.parent
-    port = target / "app" / "port.h"
+    port = ROOT / "components" / "profiles" / "stategrid_single" / "include" / "port.h"
     if not port.is_file():
         print(f"missing {port}; cannot resolve table indices", file=sys.stderr)
         return 1
     values = parse_values(port)
     macros: dict[str, object] = {}
     for header in (target / "app" / "events" / "gs_record_tables.h",
-                   source.parent / "factory_cfg.h"):
+                   ROOT / "components" / "profiles" / "stategrid_single"
+                   / "protocol698" / "factory_cfg.h"):
         if header.is_file():
             macros.update(parse_values(header))
         else:

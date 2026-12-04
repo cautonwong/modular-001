@@ -1,8 +1,8 @@
 #include "targets/stategrid_meter/board/meter_status.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include <stddef.h>
 
 static struct mbase_control_block_t *mb(stategrid_context_t *instance)

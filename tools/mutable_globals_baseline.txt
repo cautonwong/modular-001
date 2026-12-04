@@ -1,4 +1,4 @@
-# path name line
+# path name line (--allow-raise: W2-01a: host-runner DLMS check mode moves the audit buffer line)
 components/core/types/utils.c seed 333
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
@@ -50,18 +50,25 @@ targets/host/host_main.c season0 17
 targets/host/host_main.c day0 18
 targets/host/host_main.c records 19
 targets/host/host_main.c energy_memory 82
-targets/host/idis_host_main.c buffer 1119
-targets/idis_ip_meter/app/baremetal.c systick_ticks 8
-targets/idis_ip_meter/app/board_ports.c board_buffers 80
-targets/idis_ip_meter/app/main.c ndv_time_link_instance 2
-targets/idis_ip_meter/app/main.c g_idis_app 132
-targets/idis_ip_meter/board/board_esam.c esam_storage 61
-targets/idis_ip_meter/board/board_esam.c esam 62
-targets/idis_ip_meter_freertos/app/board_ports.c board_buffers 80
-targets/idis_ip_meter_freertos/app/freertos.c ndv_time_link_instance 2
-targets/idis_ip_meter_freertos/app/main.c g_idis_app 85
-targets/idis_ip_meter_freertos/board/board_esam.c esam_storage 61
-targets/idis_ip_meter_freertos/board/board_esam.c esam 62
+targets/host/idis_host_main.c buffer 1134
+targets/idis_single/app/board_ports.c board_buffers 80
+targets/idis_single/app/entry_baremetal.c systick_ticks 11
+targets/idis_single/app/entry_freertos.c app_stack 27
+targets/idis_single/app/entry_freertos.c app_tcb 28
+targets/idis_single/app/entry_freertos.c worker_stack 29
+targets/idis_single/app/entry_freertos.c worker_tcb 30
+targets/idis_single/app/entry_freertos.c idle_stack 31
+targets/idis_single/app/entry_freertos.c idle_tcb 32
+targets/idis_single/app/entry_freertos.c save_queue_storage 33
+targets/idis_single/app/entry_freertos.c save_queue_buffer 34
+targets/idis_single/app/entry_freertos.c save_done_buffer 35
+targets/idis_single/app/entry_freertos.c save_queue 37
+targets/idis_single/app/entry_freertos.c save_done 38
+targets/idis_single/app/entry_freertos.c critical_pending 39
+targets/idis_single/app/wiring_idis.c ndv_time_link_instance 2
+targets/idis_single/app/wiring_idis.c g_idis_app 133
+targets/idis_single/board/board_esam.c esam_storage 61
+targets/idis_single/board/board_esam.c esam 62
 targets/stategrid_meter/app/display.c sim_lcd 28
 targets/stategrid_meter/app/display.c Flag 310
 targets/stategrid_meter/app/display.c Lcdcon 313

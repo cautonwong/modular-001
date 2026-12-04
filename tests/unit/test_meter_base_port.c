@@ -4,10 +4,10 @@
 
 #include "components/core/ports/meter_base_queries.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 
 static stategrid_context_t context;
 static struct mbase_control_block_t block;

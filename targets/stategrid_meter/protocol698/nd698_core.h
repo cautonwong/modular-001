@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dl698/nd_dl698_object_port.h"
-#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
+#include "components/profiles/stategrid_single/include/freeze_data_port.h"
 
 
 int GET_0_Energy(void *instance, uint32_t id, uint8_t *buf,

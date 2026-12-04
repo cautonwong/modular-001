@@ -12,3 +12,6 @@ nd_pulse_store_replay infra/storage/pulse_store implements the pulse journal por
 nd_record_message_send the target record_message_adapter implements the record message port
 relay_control_led the target relay_control_adapter implements the relay command port
 relay_control_second the target relay_control_adapter implements the relay command port
+nd_metering_input_read the stategrid metering_input_adapter implements the cardinality-1 ADC input port
+nd_relay_status_is_off the stategrid relay_status_adapter implements the cardinality-1 relay feedback port
+nd_timer_start_one the stategrid timer_adapter implements the cardinality-1 board timer port

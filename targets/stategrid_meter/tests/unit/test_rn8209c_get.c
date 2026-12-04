@@ -12,13 +12,13 @@
 #include "unity.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/core/types/utils.h"
 #include "domain/metering/metering_input.h"
 #include "infra/drivers/metering/rn8209/rn8209.h"
 #include "infra/soc/v85xxp/v8500/cpu_surport.h"
 #include "targets/stategrid_meter/app/metering/rn8209_target.h"
-#include "targets/stategrid_meter/app/port.h"
+#include "components/profiles/stategrid_single/include/port.h"
 #include "targets/stategrid_meter/board/board_rn8209.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 

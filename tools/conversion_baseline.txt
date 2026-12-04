@@ -6,4 +6,4 @@ components/core/types/bitarithm.h -Wconversion 1
 components/core/types/bitarithm.h -Wsign-conversion 1
 components/protocol/dl698/nd698_axdr_codec.c -Wconversion 2
 domain/events/pq.c -Wconversion 7
-targets/idis_ip_meter/cosem/classes/nd_ic_setup.c -Wconversion 1
+components/profiles/idis_pack3/cosem/classes/nd_ic_setup.c -Wconversion 1

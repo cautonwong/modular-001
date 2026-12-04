@@ -15,6 +15,31 @@ static uint8_t lowpower_events_buf[16];
 static struct fifo_t records;
 static uint8_t records_buf[64];
 
+void *nd_sg_profile_resource(const stategrid_context_t *ctx)
+{
+    return (void *)ctx;
+}
+
+const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx)
+{
+    return &ctx->time;
+}
+
+void *nd_sg_profile_demand(const stategrid_context_t *ctx)
+{
+    return ctx->demand;
+}
+
+void *nd_sg_profile_report_ctx(const stategrid_context_t *ctx)
+{
+    return ctx->dl698_report_ctx;
+}
+
+stg698_connect_t nd_sg_profile_connect(const stategrid_context_t *ctx)
+{
+    return ctx->cfg_connect;
+}
+
 stg698_connect_t stategrid_698_default_connect(uint8_t channel)
 {
     nd698_connect_t source = nd698_session_default_config(channel);

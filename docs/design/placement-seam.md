@@ -41,7 +41,7 @@ wave 按所有权执行；守卫只检查所有权不变式，不再为单个 fi
 | C2.9 bus 主题 | `components/core/bus/nd_bus.{c,h}` | 保留协议中立事件；删除无订阅者的帧主题 | 全仓唯一订阅者是 `tests/unit/test_nd_bus.c`，生产代码没有订阅者；DL698/DL645 frame 主题和 frame payload 删除，stategrid entry 的 frame publish 同步删除；等出现真实订阅者时再评审 adapter 注册 API | W4 |
 | C6.1 客户常量（剩余） | `domain/events/power_event.*` 的 `0xAA` 后缀；`domain/common/status.h` 的 `0xAA`/`0x55` 客户事件码 | 后缀规则进 `components/protocol/dl698`；`status.h` 只留语义值，客户码进 target wire 头 | domain 只留 `ND_STATUS_SET/RESET`、`ND_POWER_ON/OFF` 语义值（1/0）；`0xAA`/`0x55` 移到 target `meter_wire_status.h`；target 端口 read 把 wire 映射成语义、write 反向映射；target 直接比较控制块用 wire 头，application 只比较语义；dl698 `event_oad_view` 判后缀；target `customer_event_map(wire_code)` → `nd_event_kind_t` | W3（后缀）/W5（客户码） |
 | C6.2 清单可达性 | IDIS 清单含无 caller 的 domain 组件 | 按 product 闭包删选未用组件；comm_plc 保留 dl698 | 无（清单 + 新守卫） | W2 起逐 wave |
-| C6.3 meter_base_view | `components/protocol/dl698/meter_base_view.h` | 头移到 `targets/stategrid_meter/persistence`（该组件 paths 拥有）；`components/core/ports 的 meter-base consumer 头（W1-02 已删除）` 定义 typed vtable | 34 个 `nd_mb_*` 符号各一个函数指针，真实签名（数组显式 channel/client，字节缓冲返回指针，save 无参，status/power 返回语义）；无 field enum/switch；const 放 flash；target 薄包装，组合根绑定一次 | W5 |
+| C6.3 meter_base_view | `components/protocol/dl698/meter_base_view.h` | 头移到 `components/profiles/stategrid_single/persistence`（该组件 paths 拥有）；`components/core/ports 的 meter-base consumer 头（W1-02 已删除）` 定义 typed vtable | 34 个 `nd_mb_*` 符号各一个函数指针，真实签名（数组显式 channel/client，字节缓冲返回指针，save 无参，status/power 返回语义）；无 field enum/switch；const 放 flash；target 薄包装，组合根绑定一次 | W5 |
 
 （*）`esam_result` 若放 `infra/security` 会违反第 3 节：application 禁止 include
 infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/security`

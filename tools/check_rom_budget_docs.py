@@ -24,8 +24,7 @@ def markers(k: int) -> dict[Path, tuple[str, ...]]:
     rom = f"ORIGIN(ROM) + {k}K"
     limit = f"product limit is {k} KiB"
     return {
-        Path("targets/idis_ip_meter/build/idis.ld"): (rom, limit),
-        Path("targets/idis_ip_meter_freertos/build/idis.ld"): (rom, limit),
+        Path("targets/idis_single/build/idis.ld"): (rom, limit),
         Path("AGENTS.md"): (f"IDIS 的 {k} KiB 链接断言",
                             f"ROM 必须小于 {k} KiB"),
         Path(".opencodereview/rule.json"): (f"IDIS {k} KiB",),
@@ -76,7 +75,7 @@ def self_check(root: Path) -> int:
                 (tmp_root / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(root / rel, tmp_root / rel)
 
-        target = Path("targets/idis_ip_meter/build/idis.ld")
+        target = Path("targets/idis_single/build/idis.ld")
         text = (tmp_root / target).read_text(encoding="utf-8")
         text = text.replace(f"{k}K", "102K").replace(f"{k} KiB", "102 KiB")
         (tmp_root / target).write_text(text, encoding="utf-8")

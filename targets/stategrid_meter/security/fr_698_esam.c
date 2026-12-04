@@ -3,7 +3,7 @@
 #include "fr_698_esam.h"
 #include "infra/security/esam/io_type.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "components/protocol/dl698/fr_698_esam.h"
 #include "targets/stategrid_meter/board/meter_status.h"
 #include "infra/security/esam/esam_status.h"

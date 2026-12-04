@@ -1,20 +1,20 @@
 #include <string.h>
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "targets/stategrid_meter/app/channels.h"
 #include "components/core/ports/platform.h"
 #include "components/protocol/dl645/nd645_types.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "targets/stategrid_meter/protocol645/645id_table.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/core/types/utils.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+#include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 //参数  
 //0x04001405  主动上报状态字自动复位延时时间     //默认30min
 //0x04001104   8字节 主动上报模式字

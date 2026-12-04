@@ -1,10 +1,10 @@
 #include "infra/security/esam/esam_status.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include <stddef.h>
 #include "components/core/types/utils.h"
 

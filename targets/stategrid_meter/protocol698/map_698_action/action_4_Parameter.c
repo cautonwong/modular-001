@@ -1,17 +1,17 @@
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_object_port.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/core/ports/resource_access.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #ifndef WIN32
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/tariff/tariff_applications.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/tariff_applications.h"
 #include "components/services/time_format/time_format.h"
 #include "components/core/types/utils.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #endif // !WIN32
 
 

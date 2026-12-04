@@ -18,9 +18,9 @@
 #include "infra/memory/byte_store.h"
 #include "infra/storage/block_memory.h"
 #include "infra/storage/pulse_snapshot.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_record.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 
 #define SNAPSHOT_MEMORY 512u
 #define LEGACY_MEMORY 512u

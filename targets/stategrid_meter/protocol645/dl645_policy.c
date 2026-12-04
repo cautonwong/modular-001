@@ -1,13 +1,13 @@
 #include "targets/stategrid_meter/protocol645/dl645_policy.h"
 
 #include "targets/stategrid_meter/app/channels.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
-#include "targets/stategrid_meter/app/port.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
+#include "components/profiles/stategrid_single/include/port.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 
 /* DIs the infrared channel may read without an infrared authentication. */
 static const uint32_t dl645_ir_readable_id[] = {

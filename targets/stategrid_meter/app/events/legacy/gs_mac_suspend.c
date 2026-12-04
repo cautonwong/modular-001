@@ -3,11 +3,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "port.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "domain/events/mac_suspend.h"
 
 static nd_mac_suspend_state_storage_t sec_state;

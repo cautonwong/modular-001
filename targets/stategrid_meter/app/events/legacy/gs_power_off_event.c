@@ -3,13 +3,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "port.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "domain/events/power_off.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 
 #define PHASE_NUM 1   //单相或三相 支持1或3
 

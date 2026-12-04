@@ -271,7 +271,10 @@ def claimed_targets(product, claims, root):
 def product_targets(product, spec, claims, root):
     targets = set()
     if spec[0] == "ninja":
-        targets.add(Path(spec[1]).name.removeprefix("ci-"))
+        if len(spec) > 2:
+            targets.add(spec[2])
+        else:
+            targets.add(Path(spec[1]).name.removeprefix("ci-"))
     targets |= claimed_targets(product, claims, root)
     return {name for name in targets if (root / "targets" / name).is_dir()}
 

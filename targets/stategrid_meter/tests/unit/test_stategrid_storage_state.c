@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "cpu_surport.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "targets/stategrid_meter/app/storage_device.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
 #include "targets/stategrid_meter/board/board_flash.h"

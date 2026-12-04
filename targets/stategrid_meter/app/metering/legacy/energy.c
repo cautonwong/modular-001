@@ -2,10 +2,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "components/core/types/utils.h"
 
@@ -18,8 +18,8 @@
 #define  DEC_NEG    0x10
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_layout.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_layout.h"
 
 static uint32_t ec_pluse_cnt = 0;
 

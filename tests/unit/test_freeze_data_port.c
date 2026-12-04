@@ -4,9 +4,9 @@
 #include <time.h>
 
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
-#include "targets/stategrid_meter/app/port.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/freeze_data_port.h"
+#include "components/profiles/stategrid_single/include/port.h"
 
 static uint32_t record_info_oad;
 static uint16_t supply_flag;

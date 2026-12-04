@@ -1,13 +1,13 @@
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "resource_ids.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "645id_table.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/protocol645/ctl_other.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 

@@ -1,12 +1,12 @@
-#include "targets/stategrid_meter/app/message.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
+#include "components/profiles/stategrid_single/include/message.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "targets/stategrid_meter/app/display_control_adapter.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 
-#include "targets/stategrid_meter/app/app_config.h"
+#include "components/profiles/stategrid_single/include/app_config.h"
 #include "targets/stategrid_meter/app/display/backlight.h"
 #include "targets/stategrid_meter/app/display/backlight_control.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 static nd_rtc_battery_state_t battery_state;

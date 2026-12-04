@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "support/file_store.h"
 #include "targets/stategrid_meter/board/board_eeprom.h"
 #include "targets/stategrid_meter/board/board_flash.h"

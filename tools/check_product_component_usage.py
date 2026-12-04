@@ -163,7 +163,17 @@ def firmware_products(root, claims):
                 errors.append(f"{show(target)}: firmware build sets no PRODUCT")
                 continue
             products = [match.group(1)]
-            spec = ("ninja", f"build/ci-{target.name}")
+            # One target may configure several image variants. Use the
+            # canonical build dir or the first variant that was built.
+            canonical = root / "build" / f"ci-{target.name}"
+            candidates = [canonical]
+            candidates += sorted(
+                path for path in (root / "build").glob(f"ci-{target.name}-*")
+                if (path / "build.ninja").is_file())
+            build_dir = next(
+                (path for path in candidates
+                 if (path / "build.ninja").is_file()), canonical)
+            spec = ("ninja", str(build_dir.relative_to(root)), target.name)
         elif kind == "legacy":
             legacy_targets.append(target.name)
             if len(legacy_targets) > 1:
@@ -505,7 +515,8 @@ def self_check():
         (root / "targets/host").mkdir()
         claims = {"demo_legacy": [str(root / "targets/iar_target/src/demo.c")]}
         firmware, errors = firmware_products(root, claims)
-        expected = {"demo_product": ("ninja", "build/ci-cmake_target"),
+        expected = {"demo_product": ("ninja", "build/ci-cmake_target",
+                                     "cmake_target"),
                     "demo_legacy": ("ewp-link", "demo_legacy")}
         if errors or firmware != expected:
             print(f"product link self-check failed: firmware targets derived "

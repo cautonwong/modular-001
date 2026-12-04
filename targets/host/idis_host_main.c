@@ -14,20 +14,22 @@
 #include "infra/storage/block_memory.h"
 #include "infra/storage/pulse_store.h"
 #include "components/services/maintenance/nd_maintenance.h"
-#include "targets/idis_ip_meter/cosem/classes/nd_ic_data.h"
-#include "targets/idis_ip_meter/cosem/classes/nd_ic_script_table.h"
-#include "targets/idis_ip_meter/cosem/nd_cosem_classes.h"
-#include "targets/idis_ip_meter/cosem/nd_cosem_port.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_profile_table.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_scheduler.h"
-#include "targets/idis_ip_meter/cosem/nd_measurement_port.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_energy_store.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_event_map.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_objects.h"
-#include "targets/idis_ip_meter/cosem/nd_idis_registry.h"
+#include "components/profiles/idis_pack3/cosem/classes/nd_ic_data.h"
+#include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
+#include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
+#include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_dlms.h"
+#include "components/protocol/dlms/include/nd_dlms_apdu.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_profile_table.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_scheduler.h"
+#include "components/profiles/idis_pack3/cosem/nd_measurement_port.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_energy_store.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_event_map.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_registry.h"
 #include "tests/gen/obis_audit_table.h"
 #include "tests/gen/obis_audit_methods.h"
-#include "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h"
+#include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
 #define EEPROM_SIZE (64u * 1024u)
 #define FLASH_SIZE (4u * 1024u * 1024u)
@@ -341,6 +343,7 @@ static void usage(const char *name)
     printf("  --backup-files DIR  persist EEPROM/flash to DIR/eeprom.bin and DIR/flash.bin\n");
     printf("  --seconds N         run N one-second ticks (default 60)\n");
     printf("  --audit             GET every attribute listed in the OBIS table and exit\n");
+    printf("  --dlms-check        run the APDU/association/security end-to-end proof and exit\n");
     printf("  --no-final-save     leave without the end-of-run state save (power-loss test)\n");
     printf("  --start-time TIME   start the simulated clock at TIME\n");
     printf("  --release-legacy N  run the local factory legacy release with confirmation N (management SAP 1)\n");
@@ -597,6 +600,7 @@ int main(int argc, char **argv)
     const char *backup_dir = NULL;
     unsigned seconds = 60;
     int audit = 0;
+    int dlms_check = 0;
     int final_save = 1;
     nd_dlms_datetime_t start_time = {0};
     int have_start_time = 0;
@@ -611,6 +615,8 @@ int main(int argc, char **argv)
             seconds = (unsigned)strtoul(argv[++index], NULL, 10);
         } else if (strcmp(argv[index], "--audit") == 0) {
             audit = 1;
+        } else if (strcmp(argv[index], "--dlms-check") == 0) {
+            dlms_check = 1;
         } else if (strcmp(argv[index], "--no-final-save") == 0) {
             final_save = 0;
         } else if (strcmp(argv[index], "--release-legacy") == 0
@@ -946,7 +952,7 @@ int main(int argc, char **argv)
     nd_idis_event_bind_log(
         &objects.event,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_STANDARD_EVENT_LOG),
-        &port, &clock_port, 16);
+        port, &clock_port, 16);
     nd_idis_event_bind_category_log(
         &objects.event, ND_IDIS_EVENT_LOG_FRAUD,
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_FRAUD_LOG));
@@ -1008,6 +1014,15 @@ int main(int argc, char **argv)
         host_configure_push(&objects, &push_setups[index]);
     }
 
+    if (dlms_check) {
+        nd_idis_dlms_t dlms;
+        int result;
+        nd_idis_dlms_init(&dlms, &objects);
+        result = nd_idis_dlms_self_check(&dlms, 16);
+        printf("DLMS CHECK %d\n", result);
+        return result == 0 ? 0 : 1;
+    }
+
     for (unsigned second = 0; second < seconds; second++) {
         host_clock_tick(&clock_state);
         nd_clock_value_t now = host_clock_value(&clock_state);
@@ -1026,12 +1041,12 @@ int main(int argc, char **argv)
             &objects.scheduler, calendars, 4, &objects.scripts, port, 16,
             &now.time);
         (void)nd_push_on_second(objects.push.state, &now.time);
-        (void)nd_idis_single_action_on_second(&objects.single_action, &port,
+        (void)nd_idis_single_action_on_second(&objects.single_action, port,
                                               &objects.scripts, 16,
                                               &now.time);
-        (void)nd_idis_monitor_on_second(&objects.monitors, &port,
+        (void)nd_idis_monitor_on_second(&objects.monitors, port,
                                         &objects.scripts, 16);
-        (void)nd_idis_limiter_on_second(&objects.limiter, &port,
+        (void)nd_idis_limiter_on_second(&objects.limiter, port,
                                         &objects.scripts, 16);
         for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
             nd_measurement_value_t power;
@@ -1076,7 +1091,7 @@ int main(int argc, char **argv)
         nd_idis_profiles_find(&objects.profiles, &ND_OBIS_BILLING_PROFILE);
     nd_clock_value_t now = host_clock_value(&clock_state);
     if (billing != NULL) {
-        (void)nd_idis_profile_capture(billing, &port, 16, &now);
+        (void)nd_idis_profile_capture(billing, port, 16, &now);
     }
 
     /* Install the four M-Bus slaves (once), capture their values through the
@@ -1106,7 +1121,7 @@ int main(int argc, char **argv)
         nd_idis_profile_state_t *profile = nd_idis_profiles_find(
             &objects.profiles, &mbus_profiles[channel]);
         if (profile != NULL) {
-            (void)nd_idis_profile_capture(profile, &port, 16, &now);
+            (void)nd_idis_profile_capture(profile, port, 16, &now);
         }
     }
     uint8_t push_parameter[2] = {ND_AXDR_INTEGER, 0};
@@ -1120,6 +1135,27 @@ int main(int argc, char **argv)
         char script_buf[32];
         size_t ok = 0;
         size_t fail = 0;
+        /* The audit proves the end-to-end DLMS path: A-XDR and APDU frame the
+         * association, the association gate admits the public SAP, and the
+         * DLMS server forwards to the COSEM classes. */
+        nd_idis_dlms_t dlms;
+        nd_dlms_aarq_t aarq = {
+            .client_sap = 16,
+            .auth = ND_DLMS_AUTH_NONE,
+            .security_policy = 0,
+            .security_suite = 0,
+            .max_rx_pdu = 512,
+            .max_tx_pdu = 512,
+        };
+        uint8_t aarq_pdu[96];
+        size_t aarq_len = 0;
+        nd_idis_dlms_init(&dlms, &objects);
+        if (nd_dlms_apdu_encode_aarq(&aarq, aarq_pdu, sizeof(aarq_pdu),
+                                     &aarq_len) != 0
+            || nd_idis_dlms_aarq(&dlms, aarq_pdu, aarq_len, 16) != ND_OK) {
+            fprintf(stderr, "cannot establish the audit association\n");
+            return 1;
+        }
         for (size_t index = 0; index < OBIS_AUDIT_COUNT; index++) {
             nd_obis_t ln;
             if (parse_obis(obis_audit_entries[index].ln, &ln) != 0) {
@@ -1127,8 +1163,8 @@ int main(int argc, char **argv)
             }
             nd_axdr_writer_t out;
             nd_axdr_writer_init(&out, buffer, sizeof(buffer));
-            int result = nd_cosem_port_get(
-                &objects, 16, obis_audit_entries[index].ic, &ln,
+            int result = nd_idis_dlms_get(
+                &dlms, 0u, 16, obis_audit_entries[index].ic, &ln,
                 obis_audit_entries[index].attr, NULL, &out);
             if (result == ND_OK) {
                 ok++;

@@ -1,29 +1,29 @@
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "port.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
-#include "targets/stategrid_meter/app/message.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
+#include "components/profiles/stategrid_single/include/message.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "domain/events/record_message.h"
-#include "targets/stategrid_meter/app/app_config.h"
+#include "components/profiles/stategrid_single/include/app_config.h"
 #include "targets/stategrid_meter/app/app_entry.h"
 #include "domain/events/power_event.h"
 #include "domain/events/record_capture.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/app/events/event_data_port.h"
+#include "components/profiles/stategrid_single/include/event_data_port.h"
 
-#include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "components/profiles/stategrid_single/include/demand_adapter.h"
 #include "components/core/types/utils.h"
 
 

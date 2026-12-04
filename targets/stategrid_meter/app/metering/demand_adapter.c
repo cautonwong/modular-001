@@ -1,4 +1,4 @@
-#include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "components/profiles/stategrid_single/include/demand_adapter.h"
 
 #include <string.h>
 

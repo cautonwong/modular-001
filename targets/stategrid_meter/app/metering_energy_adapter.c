@@ -1,5 +1,5 @@
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 
 #include <string.h>
 
@@ -10,12 +10,12 @@
 #include "domain/metering/metering.h"
 #include "domain/metering/pulse_lane.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "targets/stategrid_meter/app/storage_device.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_layout.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_record.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_layout.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 
 _Static_assert(sizeof(legacy_energy_record_t) == STG_ENERGY_SNAPSHOT_BLOB_BYTES,
                "snapshot blob must be the legacy 172-byte record");

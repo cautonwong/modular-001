@@ -115,7 +115,7 @@ python3 tools/legacy_baseline.py
 ### 4.2 工具说明
 
 - `tools/legacy_baseline.py` 解析 `targets/stategrid_meter/iar for arm/VG_DTZY.ewp`，收集源文件、include 路径和宏定义，用 ARM GCC 逐个编译，再把全部目标文件重定位链接，用 `nm -u` 检查内部未定义符号，按错误归类。每次移动目录后都要跑。
-- `tools/legacy_probe.c` 从旧头文件实测持久化偏移。修改旧结构体时重跑，并更新 `targets/stategrid_meter/persistence/legacy_energy_record.h` 的静态断言。
+- `tools/legacy_probe.c` 从旧头文件实测持久化偏移。修改旧结构体时重跑，并更新 `components/profiles/stategrid_single/persistence/legacy_energy_record.h` 的静态断言。
 - `tools/check-legacy.sh` 是快速子集，适合频繁迭代。
 - `tools/check-layers.sh` 检查 include 方向和 domain 内的直接分配。
 - `tools/check-arm.sh` 检查新代码在 Cortex-M0 下可编译且不依赖宿主 libc。
@@ -148,7 +148,7 @@ infra 实现这些端口。target 在组合根里注入。
 
 ### 5.4 持久化兼容
 
-电能切片是 172 字节，冻结在 `targets/stategrid_meter/persistence/legacy_energy_record.h`。
+电能切片是 172 字节，冻结在 `components/profiles/stategrid_single/persistence/legacy_energy_record.h`。
 偏移由 `_Static_assert` 锁定。
 实测值：active_p 0，active_n 52，active_p_dec 104，active_n_dec 130，energy_checksum 156，month_energy_dec 160，month_energy 164，use_energy_checksum 168。
 该切片在旧持久化块内的起始偏移是 3。
@@ -206,7 +206,7 @@ infra 实现这些端口。target 在组合根里注入。
 40. 698 分段重组改用 `nd_block`：`context_698_t` 增加 `rx_block` 和 6 个 `rx_frame` 节点。首帧、中间帧、末帧都通过 `nd_block_append` 追加，末帧序号回退时用 `nd_block_truncate` 截断，`apdu_rx_len` 由块总长同步。帧节点指向现有 `apdu_d_rx` 存储，不新增分片缓冲；当前仍是连续 APDU 视图上的链，下一步可以把帧节点指向独立接收缓冲并用 `nd_cursor` 解析。150/150 编译链接通过，38/38 主机测试通过。
 41. 基础设施状态端口：新增 `infra/board/meter_status.h`，由消费者声明表类型、计量芯片故障状态和 ESAM 电源状态；`targets/stategrid_meter/app/meter_status_adapter.c` 在旧控制块上实现。`infra/board/ndv_RN8209.c`、`infra/security/esam/esam_pro.c`、`infra/kernel/nidavellir.c` 不再 include `kernel/legacy_control_block.h`，也不再直接读写 `mbase_cb` 的这些字段。151/151 编译链接通过，38/38 主机测试通过。
 42. ESAM 状态端口：新增 `infra/security/esam/esam_status.h`，声明计量芯片异常、密钥状态、认证开关、表号更新和认证超时挂起；`targets/stategrid_meter/app/esam_status_adapter.c` 在旧控制块上实现，表号更新仍在变化时保存到原来的静态 EEPROM 切片。`infra/security/esam/fr_698_esam.c` 不再 include `kernel/legacy_control_block.h`，也不再直接访问 `mbase_cb`；ESAM 电源开关和关闭延时继续走 `meter_status` 端口。152/152 编译链接通过，38/38 主机测试通过。
-43. 基础设施目标头清理：删除未在 IAR 工程中的 Windows 专用 `infra/board/esam698_win.c`。新增 `infra/board/meter_config.h`，把表类型、计量校准和自热补偿参数 ID 固定为 `ND_*_PARAM_ID`。`infra/board/ndv_RN8209.c` 和 `infra/kernel/nidavellir.c` 不再 include `targets/stategrid_meter/app/port.h`，`fr_698_esam.c` 不再 include `cpu_surport.h`，改用 `domain/common/status.h` 的 `ND_AC_POWER_ON`。`infra/` 下已没有 `port.h` 引用。152/152 编译链接通过，38/38 主机测试通过。
+43. 基础设施目标头清理：删除未在 IAR 工程中的 Windows 专用 `infra/board/esam698_win.c`。新增 `infra/board/meter_config.h`，把表类型、计量校准和自热补偿参数 ID 固定为 `ND_*_PARAM_ID`。`infra/board/ndv_RN8209.c` 和 `infra/kernel/nidavellir.c` 不再 include `components/profiles/stategrid_single/include/port.h`，`fr_698_esam.c` 不再 include `cpu_surport.h`，改用 `domain/common/status.h` 的 `ND_AC_POWER_ON`。`infra/` 下已没有 `port.h` 引用。152/152 编译链接通过，38/38 主机测试通过。
 44. 引脚宏迁移：`targets/stategrid_meter/pin_function_def.h` 移到 `infra/board/stategrid_meter/pin_function_def.h`，23 个消费文件的 include 和 IAR 工程路径同步更新，旧路径删除。文件内容未改，板级引脚仍直接暴露 GPIO 寄存器宏；下一步按外设拆成语义 board 端口。152/152 编译链接通过，38/38 主机测试通过。
 45. 语义 board 端口：新增 `infra/board/stategrid_meter/board_io.{h,c}`，提供背光、PLC 事件输出、继电器 LED、继电器反馈、表盖输入、按键输入和 RS485 接收使能，以及 ADC 和 UART 通道常量。`display.c`、`gs_backlight_ctrl.c`、`electrical_measurement.c`、`runstatus.c`、`driver_entry.c`、`mapper_698.c`、`platform_adapter.c`、`relay_control_adapter.c` 和 `nidavellir.c` 改走语义接口。`fr_645_report.c` 的 PLC 事件改用 `application/ports/platform.h`。`infra/soc/v85xxp/cpu_v85xxp_isr.c` 和 ESAM 安全代码也不再 include 引脚头。现在只有 board 驱动和 `board_io.c` 使用原始引脚宏。153/153 编译链接通过，38/38 主机测试通过。
 46. board 驱动内部收口：`board_io` 增加 EEPROM 电源和 IIC 线、SPI Flash 电源和 SPI 线、RS485 方向、继电器线圈、RN8209 复位和 TX 线、ESAM 片选和电源接口。`iic_driver.c`、`spi_driver.c`、`ndv_Norflash.c`、`uart_driver.c`、`relay.c`、`ndv_RN8209.c` 和 `esam698*.c` 全部改走这些接口。这一步后只有 `board_io.c` include `pin_function_def.h`，其他源码不再出现原始引脚宏。153/153 编译链接通过，38/38 主机测试通过。
@@ -268,7 +268,7 @@ infra 实现这些端口。target 在组合根里注入。
 102. 上电事件恢复迁移：新增 `domain/events/power_event.c`，承接 0xAA 结束时间选择和停电累计时间合并清零；`event_PowerOn_pro` 只做记录查找、活动标志和上报。2 个主机测试覆盖结束时间选择与累计合并。70/70 主机测试、203/203 编译链接通过。
 103. 记录捕获 OAD 映射迁移：新增 `domain/events/record_capture.c`，承接校时/编程/默认三类捕获对象映射和普通电能量 OAD 转高精度。`record_capture_change` 只把 record id 映射为类别。4 个主机测试覆盖起止时间、编程首条、默认映射和高精度转换。71/71 主机测试、204/204 编译链接通过。
 104. 记录方案可见性迁移：`domain/events/record_capture` 新增 `nd_record_capture_visible`，承接只结束对象、事件起止时间、方案 0-7 分档和 MeterWr/SetTime 覆盖规则。`check_scheme` 只映射 record id。新增 4 个可见性测试，共 8 个。71/71 主机测试、204/204 编译链接通过。
-105. 事件目录迁移：记录 id 和冻结 id 移到 `domain/events/event_id.h`，`targets/stategrid_meter/app/port.h` 改为 include 该头；新增 `domain/events/event_catalog.c`，承接事件 id 到 OAD、模式（冻结方案 0-7、发生 10、结束 11）的完整目录。`recv_record_process` 只调用 `nd_event_catalog_lookup`，删除 140 行 switch 和未使用的 `pairs_event`。5 个主机测试覆盖事件对、单事件、表组、冻结组和未映射 id。72/72 主机测试、205/205 编译链接通过。
+105. 事件目录迁移：记录 id 和冻结 id 移到 `domain/events/event_id.h`，`components/profiles/stategrid_single/include/port.h` 改为 include 该头；新增 `domain/events/event_catalog.c`，承接事件 id 到 OAD、模式（冻结方案 0-7、发生 10、结束 11）的完整目录。`recv_record_process` 只调用 `nd_event_catalog_lookup`，删除 140 行 switch 和未使用的 `pairs_event`。5 个主机测试覆盖事件对、单事件、表组、冻结组和未映射 id。72/72 主机测试、205/205 编译链接通过。
 106. 计量端口不透明化：`metering_energy_port.h` 只暴露 `nd_energy_ledger_t`，不再出现 `instance_t` 或 `mbase_control_block_t`；target 适配器提供 `metering_energy_ledger_from_instance/from_mbase`，legacy 调用点只负责换句柄。新增 `tools/check_instance_boundary.py`，禁止 domain/application include `kernel/instance.h`、`legacy_control_block.h` 或定义这两个布局。72/72 主机测试、205/205 编译链接、ARM/layers/components 通过。
 107. 产品清单闭环：`check_components.py` 增加产品依赖闭包检查，五个 `product.yaml` 补齐缺失组件；新增 `tools/product_manifest.py`，按 product.yaml 解析组件闭包并生成确定性的 CMake 源清单。宿主构建新增 `products_check` 目标，每次构建校验产品清单。51 个组件清单，产品闭包检查通过。
 108. target 兜底组件拆分：`targets/stategrid_meter` 根清单只列根目录 33 个文件，不再用宽路径加排除项；18 个子目录各自建立 `target.stategrid_meter.<dir>` legacy 清单。组件清单从 33 增至 51，所有源文件仍有归属。

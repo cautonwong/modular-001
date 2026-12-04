@@ -7,10 +7,10 @@
 #include <unistd.h>
 
 #include "domain/metering/metering.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "support/file_store.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_record.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 
 #define EEPROM_PATH "backupfiles/eeprom.bin"
 #define FLASH_PATH "backupfiles/flash.bin"

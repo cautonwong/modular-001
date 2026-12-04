@@ -3,8 +3,8 @@
 #include <string.h>
 
 #include "domain/metering/metering.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
 
 /* The frozen 172 B legacy layout from legacy_energy_record.h and the Lean
  * model: 13 x u32 active_p, 13 x u32 active_n, two 13 x u16 fraction arrays,

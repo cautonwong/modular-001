@@ -1,11 +1,11 @@
 #include <stdbool.h>
 
-#include "targets/stategrid_meter/persistence/meter_record.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "645id_table.h"
 #include "targets/stategrid_meter/protocol645/dl645_policy.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

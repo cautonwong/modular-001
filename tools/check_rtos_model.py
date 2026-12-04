@@ -29,26 +29,22 @@ CONFIG_EXPECTED = {
     "configUSE_TASK_NOTIFICATIONS": "0",
     "configUSE_MUTEXES": "0",
     "configUSE_TIMERS": "0",
-    "configTOTAL_HEAP_SIZE": "(12u * 1024u)",
+    "configSUPPORT_DYNAMIC_ALLOCATION": "0",
+    "configSUPPORT_STATIC_ALLOCATION": "1",
+    "configUSE_TICKLESS_IDLE": "1",
     "configCHECK_FOR_STACK_OVERFLOW": "2",
-    "configSUPPORT_STATIC_ALLOCATION": "0",
-    "configUSE_TICKLESS_IDLE": "0",
     "configMAX_SYSCALL_INTERRUPT_PRIORITY": "0xC0u",
 }
 TASK_EXPECTED = {
     "APP_TASK_PRIORITY": "3u",
     "WORKER_TASK_PRIORITY": "APP_TASK_PRIORITY",
     "APP_TASK_STACK_WORDS": "768u",
+    "WORKER_TASK_STACK_WORDS": "512u",
     "SAVE_QUEUE_DEPTH": "1u",
 }
-WORKER_STACK_WORDS = "512"
 
 DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(.+?)[ \t]*$",
                     re.MULTILINE)
-WORKER_TASK = re.compile(r'xTaskCreate\(worker_task,\s*"[^"]*",\s*(\w+)')
-APP_TASK = re.compile(
-    r'xTaskCreate\(app_task,\s*"[^"]*",\s*([^,]+),\s*[^,]+,\s*([^,]+)')
-
 SELF_CHECK_CONFIG = """
 #define configTICK_RATE_HZ 100u
 #define configUSE_PREEMPTION 1
@@ -57,22 +53,24 @@ SELF_CHECK_CONFIG = """
 #define configUSE_TASK_NOTIFICATIONS 0
 #define configUSE_MUTEXES 0
 #define configUSE_TIMERS 0
-#define configTOTAL_HEAP_SIZE (12u * 1024u)
+#define configSUPPORT_DYNAMIC_ALLOCATION 0
+#define configSUPPORT_STATIC_ALLOCATION 1
+#define configUSE_TICKLESS_IDLE 1
 #define configCHECK_FOR_STACK_OVERFLOW 2
-#define configSUPPORT_STATIC_ALLOCATION 0
-#define configUSE_TICKLESS_IDLE 0
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY 0xC0u
 """
 SELF_CHECK_TASKS = """
 #define APP_TASK_PRIORITY 3u
 #define WORKER_TASK_PRIORITY APP_TASK_PRIORITY
 #define APP_TASK_STACK_WORDS 768u
+#define WORKER_TASK_STACK_WORDS 512u
 #define SAVE_QUEUE_DEPTH 1u
-xTaskCreate(worker_task, "work", 512, NULL, WORKER_TASK_PRIORITY, NULL);
+xTaskCreateStatic(worker_task, "work", WORKER_TASK_STACK_WORDS,
+                  NULL, WORKER_TASK_PRIORITY, worker_stack, &worker_tcb);
 """
 SELF_CHECK_APP = """
-xTaskCreate(app_task, "app", APP_TASK_STACK_WORDS, NULL,
-            APP_TASK_PRIORITY, &app_task_handle);
+xTaskCreateStatic(app_task, "app", APP_TASK_STACK_WORDS, NULL,
+                  APP_TASK_PRIORITY, app_stack, &app_tcb);
 """
 SELF_CHECK_DOC = "\n".join(
     [f"| `{name}` | {value} | reason |"
@@ -90,9 +88,11 @@ def macros(text: str) -> dict[str, str]:
 
 def app_task_failures(where: str, text: str) -> list[str]:
     """The app task must pass the frozen stack and priority macros."""
-    match = APP_TASK.search(text)
+    match = re.search(
+        r'xTaskCreateStatic\(\s*app_task,\s*"[^"]*",\s*([^,]+),\s*[^,]+,\s*([^,]+),',
+        text)
     if match is None:
-        return [f"{where}: app xTaskCreate not found"]
+        return [f"{where}: app xTaskCreateStatic not found"]
     failures = []
     stack, priority = (group.strip() for group in match.groups())
     if stack != "APP_TASK_STACK_WORDS":
@@ -139,36 +139,43 @@ def target_dirs() -> list[Path]:
     if not base.is_dir():
         return []
     return sorted(path for path in base.iterdir()
-                  if path.is_dir() and path.name.endswith("_freertos"))
+                  if path.is_dir()
+                  and (path / "app" / "entry_freertos.c").is_file())
 
 
 def check_target(target: Path) -> list[str]:
     failures = []
     app = target / "app"
     config = app / "FreeRTOSConfig.h"
-    tasks = app / "freertos.c"
+    tasks = app / "entry_freertos.c"
     rel = target.relative_to(ROOT).as_posix()
     if not config.is_file():
         return [f"{rel}: missing app/FreeRTOSConfig.h"]
     if not tasks.is_file():
-        return [f"{rel}: missing app/freertos.c"]
+        return [f"{rel}: missing app/entry_freertos.c"]
 
     failures += compare(f"{rel}/FreeRTOSConfig.h",
                         macros(config.read_text(encoding="utf-8")),
                         CONFIG_EXPECTED)
     task_text = tasks.read_text(encoding="utf-8")
-    failures += compare(f"{rel}/freertos.c", macros(task_text), TASK_EXPECTED)
-    failures += app_task_failures(f"{rel}/freertos.c", task_text)
-    for name in ("xTaskCreate(app_task", "xTaskCreate(worker_task"):
+    failures += compare(f"{rel}/entry_freertos.c", macros(task_text),
+                        TASK_EXPECTED)
+    failures += app_task_failures(f"{rel}/entry_freertos.c", task_text)
+    for name in ("xTaskCreateStatic(app_task", "xTaskCreateStatic(worker_task"):
         if name not in task_text:
-            failures.append(f"{rel}/freertos.c: missing {name}")
-    match = WORKER_TASK.search(task_text)
+            failures.append(f"{rel}/entry_freertos.c: missing {name}")
+    match = re.search(
+        r'xTaskCreateStatic\(\s*worker_task,\s*"[^"]*",\s*([^,]+),',
+        task_text)
     if match is None:
-        failures.append(f"{rel}/freertos.c: worker xTaskCreate not found")
-    elif match.group(1) != WORKER_STACK_WORDS:
-        failures.append(
-            f"{rel}/freertos.c: worker stack {match.group(1)}, "
-            f"expected {WORKER_STACK_WORDS}")
+        failures.append(f"{rel}/entry_freertos.c: worker xTaskCreateStatic "
+                        "not found")
+    else:
+        stack = match.group(1).strip()
+        if stack != "WORKER_TASK_STACK_WORDS":
+            failures.append(
+                f"{rel}/entry_freertos.c: worker stack {stack}, "
+                "expected WORKER_TASK_STACK_WORDS")
     return failures
 
 
