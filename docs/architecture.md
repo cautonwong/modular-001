@@ -299,6 +299,7 @@ int main(void)
 - [ADR-0001：mbase 拆分](adr/0001-mbase-split.md)
 - [ADR-0002：IDIS ROM 预算 103 KiB](adr/0002-rom-budget-103-kib.md)
 - [ADR-0003：端口绑定](adr/0003-port-binding.md)
-- [ADR-0004：IDIS FreeRTOS 线程模型](adr/0004-rtos-thread-model.md)
+- [ADR-0004：IDIS FreeRTOS 线程模型](adr/0004-rtos-thread-model.md)（Superseded）
+- [ADR-0005：非阻塞 RTC 运行时与休眠投票](adr/0005-rtc-nonblocking-runtime.md)
 
 索引见 [docs/adr/README.md](adr/README.md)。

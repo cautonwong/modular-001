@@ -43,6 +43,7 @@
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/stategrid_meter/app/key_config.h"
 #include "targets/stategrid_meter/app/uart_timeout.h"
+#include "app_core.h"
 #include "components/protocol/dl645/nd645_engine.h"
 #include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
@@ -651,6 +652,9 @@ static void power_tick(stategrid_context_t *instance)
     {
         if (ac_power_off_monitor())
         {
+            nd_power_event_t event = {.kind = ND_POWER_EVENT_AC_LOST};
+            (void)nd_power_fsm_dispatch(app_core_power(&((stategrid_context_t *)instance)->core), &event,
+                                        app_core_rings_empty(&((stategrid_context_t *)instance)->core));
             device_power_close(instance);
             PowerOff_Save_data(instance);
 
@@ -662,6 +666,9 @@ static void power_tick(stategrid_context_t *instance)
     }
     else if (ac_power_on_monitor())
     {
+        nd_power_event_t event = {.kind = ND_POWER_EVENT_AC_RESTORED};
+        (void)nd_power_fsm_dispatch(app_core_power(&((stategrid_context_t *)instance)->core), &event,
+                                    app_core_rings_empty(&((stategrid_context_t *)instance)->core));
         addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_METER_TYPE_PARAM_ID);
         ret = nd_get_index_port(port, addr, (uint8_t*)&metertype, 2);
         if(ret < 0)
@@ -837,7 +844,9 @@ static void report_poll(stategrid_context_t *instance)
 
 static void sleep_tick(stategrid_context_t *instance)
 {
-    if (((stategrid_context_t *)instance)->ac_power_status != AC_POWER_ON)
+    if (((stategrid_context_t *)instance)->ac_power_status != AC_POWER_ON
+        && nd_power_fsm_sleep_allowed(app_core_power(&((stategrid_context_t *)instance)->core),
+                                      app_core_rings_empty(&((stategrid_context_t *)instance)->core)))
     {
         cpu_sleep_manage(instance, NULL);
     }
@@ -869,6 +878,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     stategrid_context_t *ctx = instance;
 
     stategrid_context_init(ctx);
+    app_core_init(&ctx->core);
     ctx->display_data = nd_display_data_port();
     ctx->freeze_data = nd_freeze_data_port();
 
@@ -1188,6 +1198,8 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
             break;
         }
 #endif
+        (void)app_poll_once(&ctx->core);
+        app_core_tick(&ctx->core);
         io_poll(instance);
         event_tick(instance);
         meter_base_tick(instance);
@@ -1211,9 +1223,9 @@ int main(int argc, char** argv)
     
 #ifndef WIN32
     mcu_init(NULL);
-    
+
     ndv_timer_init(&ndv_time_link_instance);
-    
+
     stategrid_board_init(&stategrid_board);
     instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)&nd_memory, STG_RAM_ARENA_SIZE, STG_RAM_METADATA_SIZE, resource_block_name);
     if (instance == NULL)

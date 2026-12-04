@@ -46,6 +46,9 @@ struct ndv_time_link ndv_time_link_instance;
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/idis_ip_meter/board/board_eeprom.h"
 #include "targets/idis_ip_meter/board/board_flash.h"
+#include "app_core.h"
+#include "domain/common/brownout_delta.h"
+#include "domain/metering/pulse_lane.h"
 
 
 enum {
@@ -76,7 +79,10 @@ enum {
     /* Free between the 640 KiB profile region and the 1 MiB image region. */
     FLASH_ENERGY_JOURNAL = 0xA0000u,
     FLASH_ENERGY_JOURNAL_BYTES = 16384u,
-    FLASH_IMAGE = 1048576u
+    FLASH_IMAGE = 1048576u,
+    /* After both 1 KiB energy snapshot slots (0xE800..0xF000). */
+    EEPROM_BROWNOUT_A = 0xF000u,
+    EEPROM_BROWNOUT_B = 0xF080u
 };
 
 typedef struct {
@@ -96,24 +102,42 @@ typedef struct {
     int energy_appends_pending;
 } nd_idis_composition_t;
 
+typedef enum {
+    ND_RELAY_FEEDBACK_IDLE = 0,
+    ND_RELAY_FEEDBACK_WAIT
+} nd_relay_feedback_state_t;
+
 /* Board-owned hardware buffers stay in board_ports.c. */
 typedef struct {
     nd_idis_objects_t objects;
     nd_idis_composition_t composition;
     uint32_t last_save;
-    int power_failed;
     int cover_open;
     int key_down;
     int backlight;
     int relay_connected;
-    int relay_feedback_pending;
-    unsigned relay_feedback_seconds;
+    nd_relay_feedback_state_t relay_feedback;
+    uint8_t relay_feedback_seconds;
     int battery_low;
     nd_idis_board_state_t board;
     board_measurement_ctx_t measurement_ctx;
+    nd_app_core_t core;
+    nd_brownout_delta_t brownout_delta;
+    nd_eeprom_async_storage_t brownout_storage;
+    nd_eeprom_async_t *brownout_op;
+    nd_eeprom_t *brownout_dev;
+    uint32_t brownout_generation;
 } nd_idis_app_context_t;
 
 static nd_idis_app_context_t g_idis_app;
+
+nd_app_core_t *nd_idis_app_core(void)
+{
+    return &g_idis_app.core;
+}
+
+static void brownout_count_pulse(nd_energy_direction_t direction,
+                                 uint8_t tariff);
 
 /* The local optical port is the physical gate; the release entry additionally
  * requires management SAP 1 and a local (non-remote) association. */
@@ -568,6 +592,8 @@ static void accumulate_energy(void)
             if (nd_idis_energy_pulse(g_idis_app.objects.energy, store, direction,
                                      tariff) != 0) {
                 g_idis_app.composition.energy_commit_pending = 1;
+            } else {
+                brownout_count_pulse(direction, tariff);
             }
         }
     }
@@ -610,6 +636,111 @@ static void save_critical_state(void)
     (void)nd_idis_clock_save(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
 }
 
+static uint16_t brownout_count_add(uint16_t current, uint32_t add)
+{
+    uint32_t sum = (uint32_t)current + add;
+
+    return (uint16_t)(sum > 0xFFFFu ? 0xFFFFu : sum);
+}
+
+static void brownout_count_pulse(nd_energy_direction_t direction,
+                                 uint8_t tariff)
+{
+    uint8_t slot = nd_energy_pulse_tariff(tariff);
+
+    if (slot >= ND_BROWNOUT_PULSE_SLOTS) {
+        return;
+    }
+    if (direction == ND_ENERGY_REVERSE) {
+        g_idis_app.brownout_delta.rev_pulses[slot] =
+            brownout_count_add(g_idis_app.brownout_delta.rev_pulses[slot], 1u);
+    } else {
+        g_idis_app.brownout_delta.fwd_pulses[slot] =
+            brownout_count_add(g_idis_app.brownout_delta.fwd_pulses[slot], 1u);
+    }
+}
+
+static void brownout_seed(void)
+{
+    uint8_t bytes[ND_BROWNOUT_DELTA_BYTES];
+    nd_brownout_delta_t first;
+    nd_brownout_delta_t second;
+    const nd_brownout_delta_t *newest = NULL;
+
+    nd_brownout_delta_init(&g_idis_app.brownout_delta);
+    g_idis_app.brownout_op = NULL;
+    g_idis_app.brownout_dev = board_eeprom(&g_idis_app.board);
+    if (g_idis_app.brownout_dev != NULL
+        && nd_eeprom_read(g_idis_app.brownout_dev, EEPROM_BROWNOUT_A, bytes,
+                          sizeof(bytes)) == 0
+        && nd_brownout_delta_decode(bytes, sizeof(bytes), &first) == 0
+        && nd_eeprom_read(g_idis_app.brownout_dev, EEPROM_BROWNOUT_B, bytes,
+                          sizeof(bytes)) == 0
+        && nd_brownout_delta_decode(bytes, sizeof(bytes), &second) == 0) {
+        newest = nd_brownout_delta_newest(&first, &second);
+    } else if (g_idis_app.brownout_dev != NULL
+               && nd_eeprom_read(g_idis_app.brownout_dev, EEPROM_BROWNOUT_A, bytes,
+                                 sizeof(bytes)) == 0
+               && nd_brownout_delta_decode(bytes, sizeof(bytes), &first) == 0) {
+        newest = &first;
+    } else if (g_idis_app.brownout_dev != NULL
+               && nd_eeprom_read(g_idis_app.brownout_dev, EEPROM_BROWNOUT_B, bytes,
+                                 sizeof(bytes)) == 0
+               && nd_brownout_delta_decode(bytes, sizeof(bytes), &second)
+                      == 0) {
+        newest = &second;
+    }
+    g_idis_app.brownout_generation = newest != NULL ? newest->gen_seq : 0u;
+}
+
+static int brownout_capture(void)
+{
+    uint32_t now_ms;
+    uint32_t address;
+
+    if (g_idis_app.brownout_op != NULL || g_idis_app.brownout_dev == NULL) {
+        return 0;
+    }
+    g_idis_app.brownout_generation++;
+    g_idis_app.brownout_delta.gen_seq = g_idis_app.brownout_generation;
+    now_ms = app_core_now_ms(&g_idis_app.core);
+    g_idis_app.brownout_delta.power_ts_lo = now_ms;
+    g_idis_app.brownout_delta.power_ts_hi = 0u;
+    nd_brownout_delta_seal(&g_idis_app.brownout_delta);
+    address = (g_idis_app.brownout_generation & 1u) != 0u ? EEPROM_BROWNOUT_A
+                                                 : EEPROM_BROWNOUT_B;
+    g_idis_app.brownout_op = nd_eeprom_write_start(
+        g_idis_app.brownout_dev, &g_idis_app.brownout_storage, address,
+        (const uint8_t *)&g_idis_app.brownout_delta, ND_BROWNOUT_DELTA_BYTES, now_ms);
+    if (g_idis_app.brownout_op == NULL) {
+        return 0;
+    }
+    (void)nd_power_fsm_hold(app_core_power(&g_idis_app.core), ND_ACTIVE_STORAGE);
+    return 1;
+}
+
+static void brownout_step(void)
+{
+    nd_power_event_t event = {.kind = ND_POWER_EVENT_DELTA_COMMITTED};
+    int result;
+
+    if (g_idis_app.brownout_op == NULL) {
+        return;
+    }
+    result = nd_eeprom_write_step(g_idis_app.brownout_dev, g_idis_app.brownout_op,
+                                  app_core_now_ms(&g_idis_app.core));
+    if (result == 0) {
+        return;
+    }
+    g_idis_app.brownout_op = NULL;
+    (void)nd_power_fsm_release(app_core_power(&g_idis_app.core), ND_ACTIVE_STORAGE);
+    if (result > 0) {
+        nd_brownout_delta_init(&g_idis_app.brownout_delta);
+        (void)nd_power_fsm_dispatch(app_core_power(&g_idis_app.core), &event,
+                                    app_core_rings_empty(&g_idis_app.core));
+    }
+}
+
 static void on_second(uint32_t seconds)
 {
     mcu_clear_watchdog();
@@ -627,16 +758,25 @@ static void on_second(uint32_t seconds)
     nd_clock_value_t clock = {.time = now, .day_of_week = 0};
 
     int failed = ac_power_off_monitor() != 0u;
-    if (failed && !g_idis_app.power_failed) {
+    int was_failed = nd_power_fsm_state(app_core_power(&g_idis_app.core)) != ND_POWER_RUN_FULL;
+    if (failed != was_failed) {
+        nd_power_event_t event = {
+            .kind = failed ? ND_POWER_EVENT_AC_LOST
+                           : ND_POWER_EVENT_AC_RESTORED,
+            .value = 0u,
+        };
+        (void)nd_power_fsm_dispatch(app_core_power(&g_idis_app.core), &event,
+                                    app_core_rings_empty(&g_idis_app.core));
+    }
+    if (failed && !was_failed) {
         (void)nd_power_failure_off(nd_power_failure_state_of(&g_idis_app.objects.power_failure), &now);
         (void)nd_idis_event_raise(&g_idis_app.objects.event, 1);
         save_critical_state();
-    } else if (!failed && g_idis_app.power_failed) {
+    } else if (!failed && was_failed) {
         (void)nd_power_failure_on(nd_power_failure_state_of(&g_idis_app.objects.power_failure), &now);
         (void)nd_idis_event_raise(&g_idis_app.objects.event, 2);
         save_critical_state();
     }
-    g_idis_app.power_failed = failed;
 
     accumulate_energy();
     accumulate_demand();
@@ -678,17 +818,17 @@ static void on_second(uint32_t seconds)
     if (connected != g_idis_app.relay_connected) {
         board_relay_apply(connected);
         g_idis_app.relay_connected = connected;
-        g_idis_app.relay_feedback_pending = 1;
+        g_idis_app.relay_feedback = ND_RELAY_FEEDBACK_WAIT;
         g_idis_app.relay_feedback_seconds = 0;
     }
-    if (g_idis_app.relay_feedback_pending) {
+    if (g_idis_app.relay_feedback == ND_RELAY_FEEDBACK_WAIT) {
         g_idis_app.relay_feedback_seconds++;
         if (g_idis_app.relay_feedback_seconds >= 2u) {
             int actual = nd_board_relay_is_off() ? 0 : 1;
             if (actual != g_idis_app.relay_connected) {
                 (void)nd_idis_event_raise(&g_idis_app.objects.event, 68);
             }
-            g_idis_app.relay_feedback_pending = 0;
+            g_idis_app.relay_feedback = ND_RELAY_FEEDBACK_IDLE;
         }
     }
 
@@ -716,6 +856,7 @@ int main(void)
     mcu_init(NULL);
     cm0_systick_init(1);
     ndv_timer_init(&ndv_time_link_instance);
+    app_core_init(&g_idis_app.core);
     board_bind(&g_idis_app.board);
     __asm volatile("cpsie i" ::: "memory");
     mcu_clear_watchdog();
@@ -727,6 +868,8 @@ int main(void)
     nd_board_key_input_enable();
     board_store_init(&g_idis_app.board);
     board_flash_init(&g_idis_app.board);
+    brownout_seed();
+    app_core_set_brownout_capture(&g_idis_app.core, brownout_capture);
     nd_idis_calibration_status_t calibration =
         board_measurement_init(&g_idis_app.board, &g_idis_app.composition.measurement_calibration);
     board_uart_init(&g_idis_app.board);
@@ -738,9 +881,14 @@ int main(void)
 
     uint32_t last_second = 0;
     while (1) {
+        (void)app_poll_once(&g_idis_app.core);
+        brownout_step();
         uint32_t seconds = baremetal_uptime_seconds();
         if (seconds == last_second) {
-            __asm volatile("wfi" ::: "memory");
+            if (nd_power_fsm_sleep_allowed(app_core_power(&g_idis_app.core),
+                                           app_core_rings_empty(&g_idis_app.core))) {
+                __asm volatile("wfi" ::: "memory");
+            }
             continue;
         }
         last_second = seconds;

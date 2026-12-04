@@ -10,7 +10,7 @@ set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
 # call graph. These flags must not change codegen or emitted sections.
 add_compile_options(-fstack-usage -fcallgraph-info=su)
 set(APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app)
-set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/baremetal.c ${APP_DIR}/board_ports.c)
+set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/baremetal.c ${APP_DIR}/board_ports.c ${APP_DIR}/app_core.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
 file(GLOB SOC_SOURCES CONFIGURE_DEPENDS
     ${SOC}/v8500_for_single.c
@@ -45,7 +45,8 @@ set(INFRA_SOURCES ${ROOT}/infra/memory/byte_store.c
     ${ROOT}/infra/memory/sector_store.c
     ${ROOT}/components/core/types/utils.c
     ${ROOT}/components/core/fifo/fifo.c
-    ${ROOT}/infra/soc/v85xxp/v8500/time_link.c)
+    ${ROOT}/infra/soc/v85xxp/v8500/time_link.c
+    ${ROOT}/infra/soc/v85xxp/v8500/clock_timebase.c)
 
 add_executable(idis
     ${APP_SOURCES}

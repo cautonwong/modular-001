@@ -26,6 +26,10 @@ domain/common/clock.h nd_clock_datetime_t plain wildcard clock value record pass
 domain/common/clock_value.h nd_clock_value_t plain clock snapshot value record passed by value
 domain/common/parameter_store.h nd_parameter_store_t function-pointer record store port table the caller initializes
 domain/common/store.h nd_store_t function-pointer byte store port table the caller initializes
+domain/common/brownout_delta.h nd_brownout_delta_t fixed 128-byte power-fail persistence contract; field offsets and size pinned by _Static_assert
+domain/common/power_fsm.h nd_power_event_t plain step-machine input event value record passed by value
+domain/common/rtc_event.h nd_rtc_event_t plain queued event value record
+domain/common/spsc_ring.h nd_spsc_item_t plain ring item value record
 domain/events/cover_open.h nd_cover_open_rule_t caller-filled event rule config record passed as const T *
 domain/events/event_record.h nd_event_record_t plain event value record passed by value or const T *
 domain/events/neutral_current.h nd_neutral_current_rule_t caller-filled event rule config record passed as const T *

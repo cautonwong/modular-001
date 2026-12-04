@@ -11,4 +11,17 @@
 #define ND_ADC_CHANNEL_BATTERY 2
 #define ND_ADC_CHANNEL_TEMPERATURE 10
 
+#include "domain/common/brownout_delta.h"
+
+/* Board power-fail budget: the holdup rail must cover the worst-case
+ * 128-byte delta page write plus its verify read, with 2x margin. Values are
+ * board assumptions until HIL measures the actual rail. */
+#define BOARD_HOLDUP_MS 20u
+#define BOARD_EEPROM_PAGE_WRITE_MS 5u
+#define BOARD_EEPROM_PAGE_BYTES 128u
+_Static_assert(ND_BROWNOUT_MAX_WRITE_MS(BOARD_EEPROM_PAGE_WRITE_MS,
+                                        BOARD_EEPROM_PAGE_BYTES)
+                   <= BOARD_HOLDUP_MS / 2u,
+               "brownout delta write must fit half the holdup window");
+
 #endif

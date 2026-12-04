@@ -11,9 +11,11 @@ struct ndv_time_link ndv_time_link_instance;
 
 #define APP_TASK_STACK_WORDS 768u
 #define APP_TASK_PRIORITY 3u
-/* Higher than the app task so a save cannot be preempted by an object
- * mutation; the app task is the only object writer. */
-#define WORKER_TASK_PRIORITY (APP_TASK_PRIORITY + 1u)
+/* Equal priority: with configUSE_TIME_SLICING = 0 the worker can only run
+ * while the app blocks (vTaskDelayUntil or the critical-save wait), so a save
+ * is never preempted by an object mutation and the 10 ms tick is not delayed
+ * by a higher-priority worker. */
+#define WORKER_TASK_PRIORITY APP_TASK_PRIORITY
 
 #define SAVE_QUEUE_DEPTH 1u
 #define SAVE_WORK_ITEM 1u

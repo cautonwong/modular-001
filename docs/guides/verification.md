@@ -166,10 +166,10 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
 
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
-| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、掉电 delta |
 | Frama-C Eva | 抽象解释，无外部 prover，小输入空间用状态分裂加循环展开枚举 | 两个 store 的请求范围、内存安全、窗口状态和设备错误路径 |
 | Frama-C WP | 演绎验证，需要 why3 和外部 prover | 不作门禁：bundle 带 why3 运行时（`lib/why3/why3.cmxs`）和 prover 检测数据但不带 prover；真目标可证，但假目标在 z3/Alt-Ergo/CVC5 上是 Timeout/Unknown，拿不到 invalid（Phase 0，见 `docs/design/wp-decision.md`）；store 契约仍不闭合（历史 26/46） |
-| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET |
+| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep |
 | Lean | 交互式定理证明（算术模型） | FIFO、脉冲、profile ring、mbase |
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
@@ -207,6 +207,16 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   只把请求的扇区置 0xFF；写和擦除都使窗口失效。设备读、擦、写各有一个始终失败的
   回调；窗口填充和直接读、擦除、写各分支的错误返回都被断言为 -1，擦除失败还
   断言后端不变。
+- `formal/cbmc/spsc_ring.c`：直接编译 `spsc_ring.c`，容量符号化为 1/2/4/8/16。
+  CBMC 证明满环拒绝额外 push、未读槽不被覆盖、pop 只返回已 push 的项且保持
+  FIFO 顺序、清空后为空、环回绕后仍保持这些性质。host 单测覆盖原子实现；
+  CBMC 用 `-DND_SPSC_NO_ATOMICS` 的单核模型证明边界。删除满检查的变异会
+  被 `check_formal.sh` 的 negative 断言报出。
+- `formal/cbmc/brownout_delta.c`：直接编译 `brownout_delta.c`。CBMC 证明
+  seal 后的 128 字节记录有效、decode 只接受精确长度且保留字段、覆盖前缀
+  124 个字节的任意单 bit 改动都被 CRC 拒绝、null 输入被拒绝、newest 在
+  两槽有效时选较高代、单槽 torn 时选有效槽、双无效返回 NULL，且代际比较
+  在 0xFFFFFFFF→1 回绕时仍选新槽；删除 CRC 检查的变异会被 negative 断言报出。
 - `formal/frama-c/byte_store_eva.c`：8 字节后端，`Frama_C_interval_split` 让每个
   offset/length 成为独立状态，`-eva-slevel 512 -eva-min-loop-unroll 8` 保持状态
   和循环索引精确。Eva 证明越界读写返回 -1 且不动目标或后端，in-range 读只写
@@ -235,6 +245,12 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   撕裂；恢复选最高代且 header/blob/CRC 完整的 slot，检查恢复代/值不混合、
   无有效 slot 才恢复 0；设备读错误不在模型内，由
   `tests/unit/test_energy_snapshot_adoption.c` 覆盖。
+- `formal/tla/PowerSleep.tla`：power FSM 的休眠门禁与掉电抢占。状态为
+  RUN_FULL/RUN_LOW_POWER/BROWNOUT_SAVING/DEEP_SLEEP，`Jobs` 为 storage/esam
+  两个投票位。TLC 检查 `active_mask != 0 => state != DEEP_SLEEP`、
+  DEEP_SLEEP 时 mask 全零且事件环空且无待提交 delta、以及 brownout 一旦置
+  deltaPending 就必在 BROWNOUT_SAVING；事件投递、job 启停、休眠请求、掉电、
+  delta 提交和 AC 恢复交错穷举，0 错误。
 - `formal/tla/ProfileGet.tla`：profile GET 的 `SnapshotSpec`。在 4 slot（2 槽
   ring 加一个备用扇区、每扇区 2 槽）的界内实例上，append、reset 和两趟扫描
   交错；GET 先取 head/entries/next_sequence 快照，两趟都从快照推导物理槽并

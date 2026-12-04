@@ -16,7 +16,8 @@
 | [ADR-0001](0001-mbase-split.md) | mbase 拆分 | Accepted | 不拆 1368 字节持久化结构体，降级为 target 私有记录，跨层走消费者端口；W5 把 `meter_base_view` 移到 target，application 定义 34 项 typed vtable |
 | [ADR-0002](0002-rom-budget-103-kib.md) | IDIS ROM 预算 103 KiB | Accepted | 两个 IDIS target 的四个镜像以 103 KiB 为上限，链接断言加 ELF checker 强制，`ROM_BYTES` 是唯一来源，自限预算不是硬件限制 |
 | [ADR-0003](0003-port-binding.md) | 端口绑定 | Accepted | 消费者定义端口，`void *ctx` 不透明，组合根构造注入或 attach 一次；没有 `device_ops`、驱动注册表和绑定全局 |
-| [ADR-0004](0004-rtos-thread-model.md) | IDIS FreeRTOS 线程模型 | Accepted | app 任务拥有对象，worker 任务做长阻塞持久化，保存队列深度 1，无 mutex，配置和任务常量由 checker 冻结 |
+| [ADR-0004](0004-rtos-thread-model.md) | IDIS FreeRTOS 线程模型 | Superseded | app 任务拥有对象，worker 任务做长阻塞持久化，保存队列深度 1，无 mutex；worker 高一级的原子性做法由 ADR-0005 取代 |
+| [ADR-0005](0005-rtc-nonblocking-runtime.md) | 非阻塞 RTC 运行时与休眠投票 | Accepted | worker 与 app 同优先级靠阻塞点串行；`app_poll_once()`、三环事件、`active_mask` 休眠门禁、异步存储/ESAM 步进机、LSE/LPTIM 单调时基与 128 B 掉电 delta |
 
 ## 维护规则
 

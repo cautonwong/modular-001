@@ -1,6 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
+# --allow-raise: W1-03 new runtime modules (spsc/rtc/power/timebase/async storage); organised in W2-01b
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/protocol/dl645/nd645_* 11
@@ -13,8 +14,13 @@ components/services/mbus/mbus_* 2
 components/services/metering/demand_* 2
 components/services/ota_verify/ota_* 2
 components/services/time_format/time_* 2
+domain/common/brownout_* 2
+domain/common/clock_* 3
+domain/common/power_* 2
 domain/common/profile_* 2
+domain/common/rtc_* 2
 domain/common/secure_* 2
+domain/common/spsc_* 2
 domain/events/cover_* 2
 domain/events/event_* 4
 domain/events/mac_* 2
@@ -42,6 +48,7 @@ infra/memory/parameter_* 2
 infra/memory/sector_* 2
 infra/security/crypto/src/nx_* 57
 infra/security/esam/esam_* 3
+infra/soc/v85xxp/v8500/clock_* 2
 infra/soc/v85xxp/v8500/lib_* 3
 infra/soc/v85xxp/v8500/time_* 2
 infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_* 22
@@ -50,10 +57,11 @@ infra/soc/v85xxp/v8500/vendor/lib_* 4
 infra/storage/block_* 2
 infra/storage/freeze_* 2
 infra/storage/pulse_* 5
+targets/idis_ip_meter/app/app_* 2
 targets/idis_ip_meter/app/board_* 2
 targets/idis_ip_meter_freertos/app/board_* 2
 targets/stategrid_meter/app/adapters/fr_* 2
-targets/stategrid_meter/app/app_* 2
+targets/stategrid_meter/app/app_* 4
 targets/stategrid_meter/app/display/backlight_* 2
 targets/stategrid_meter/app/dl645_* 2
 targets/stategrid_meter/app/dl698_* 21
