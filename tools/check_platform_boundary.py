@@ -43,6 +43,18 @@ PLATFORM_HEADERS = {
     "stream_buffer.h",
     "portmacro.h",
     "FreeRTOSConfig.h",
+    "tx_api.h",
+    "tx_thread.h",
+    "tx_semaphore.h",
+    "zephyr/kernel.h",
+    "zephyr.h",
+    "rtems.h",
+    "rtthread.h",
+    "os.h",
+    "ucos_ii.h",
+    "ucos_iii.h",
+    "cmsis_os.h",
+    "cmsis_os2.h",
 }
 # Platform implementations are allowed to include their own SDK headers.
 PLATFORM_IMPLEMENTATION = (

@@ -1,0 +1,5 @@
+name: infra.rtos.zephyr
+version: 0.1.0
+layer: infra
+paths: [infra/rtos/zephyr]
+dependencies: []
