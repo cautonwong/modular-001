@@ -1,0 +1,71 @@
+# Non-rising ROM/RAM ceilings and the ENDSTATE 80% target for each firmware
+# image. Baselines are measured by this tool at W0-02; raise a ceiling only
+# with a recorded reduction in the owning wave.
+
+[settings]
+build_root = "/tmp/hfp-build/w0-02-elf-stack-budget-gate"
+ram_usage_percent = 80
+# ARMv6-M NVIC implements four priority levels, so up to four handlers nest.
+isr_nesting = 4
+
+[[target]]
+name = "idis_ip_meter_poll"
+elf = "idis-poll/idis.elf"
+bin = "idis-poll/idis.bin"
+map = "idis-poll/idis.map"
+analysis = ["idis-poll"]
+rom_limit = 94088
+ram_bytes = 65536
+legacy_idis = true
+# Pre-existing SoC-global table, owned by the interrupt-dispatch port.
+# TODO(W1-02): fold it into the target's dispatch aggregate and drop this.
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "idis_ip_meter_irq"
+elf = "idis-irq/idis.elf"
+bin = "idis-irq/idis.bin"
+map = "idis-irq/idis.map"
+analysis = ["idis-irq"]
+rom_limit = 96688
+ram_bytes = 65536
+legacy_idis = true
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "idis_ip_meter_freertos_poll"
+elf = "idis-freertos-poll/idis_freertos.elf"
+bin = "idis-freertos-poll/idis_freertos.bin"
+map = "idis-freertos-poll/idis_freertos.map"
+analysis = ["idis-freertos-poll"]
+rom_limit = 98364
+ram_bytes = 65536
+ram_limit = 54864
+ram_target_deferred = "W2-01a"
+legacy_idis = true
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "idis_ip_meter_freertos_irq"
+elf = "idis-freertos-irq/idis_freertos.elf"
+bin = "idis-freertos-irq/idis_freertos.bin"
+map = "idis-freertos-irq/idis_freertos.map"
+analysis = ["idis-freertos-irq"]
+rom_limit = 101176
+ram_bytes = 65536
+ram_limit = 56408
+ram_target_deferred = "W2-01a"
+legacy_idis = true
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "stategrid_gnu_linkcheck"
+elf = "stategrid/stategrid.elf"
+bin = "stategrid/stategrid.bin"
+map = "stategrid/stategrid.map"
+analysis = ["stategrid/analysis"]
+symbols = "stategrid/stategrid-objects.tsv"
+rom_limit = 212552
+ram_bytes = 32768
+ram_limit = 35372
+ram_target_deferred = "W1-04/W2-02"

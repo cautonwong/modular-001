@@ -44,6 +44,8 @@ def main() -> int:
                         help="write the object -> source map after a successful link")
     parser.add_argument("--map", metavar="FILE",
                         help="copy the linker map here after a successful link")
+    parser.add_argument("--analysis", metavar="DIR",
+                        help="copy the .su and .ci analysis files here")
     parser.add_argument("--product")
     args = parser.parse_args()
 
@@ -104,6 +106,8 @@ def main() -> int:
         "-Os",
         "-ffunction-sections",
         "-fdata-sections",
+        "-fstack-usage",
+        "-fcallgraph-info=su",
         "-I",
         str(ROOT),
     ]
@@ -207,6 +211,16 @@ def main() -> int:
                     for obj, source in sorted(object_sources.items())),
             encoding="utf-8")
         print(f"object map: {target}")
+
+    if args.analysis:
+        target = Path(args.analysis)
+        target.mkdir(parents=True, exist_ok=True)
+        copied = 0
+        for pattern in ("*.su", "*.ci"):
+            for path in build_dir.glob(pattern):
+                shutil.copyfile(path, target / path.name)
+                copied += 1
+        print(f"analysis files: {target} ({copied} .su/.ci)")
 
     if args.manifest:
         Path(args.manifest).write_text(

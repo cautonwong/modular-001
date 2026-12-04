@@ -14,6 +14,9 @@ if(NOT EXISTS "${FREERTOS}/tasks.c")
 endif()
 
 set(IDIS_PHASES 1 CACHE STRING "Meter phase count for this product")
+# Analysis outputs only: check_elf_budgets.py reads the .su frames and .ci
+# call graph. These flags must not change codegen or emitted sections.
+add_compile_options(-fstack-usage -fcallgraph-info=su)
 set(APP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app)
 set(APP_SOURCES ${APP_DIR}/main.c ${APP_DIR}/startup.c ${APP_DIR}/board_ports.c ${APP_DIR}/freertos.c)
 add_subdirectory(${BOARD} ${CMAKE_BINARY_DIR}/board)
