@@ -105,6 +105,19 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: module ABI pointer bounds and metadata =="
+if need cbmc; then
+    # Pure metadata gate plus the generated pointer validator; the verify
+    # guards return before the OTA hash, which formal/cbmc/ota_header.c owns.
+    cbmc_check "module ABI bounds and metadata" 78 \
+        "$ROOT/formal/cbmc/mod_abi_bounds.c" \
+        "$ROOT/components/mod_abi/nd_mod_header.c" \
+        -I "$ROOT" \
+        --unwind 1 --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: pulse base record and journal header parsers =="
 if need cbmc; then
     cbmc_check "pulse header parsers" 1770 \

@@ -17,9 +17,12 @@ import product_manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 LAYERS = {"core", "domain", "application", "protocol", "services", "profiles",
-          "storage", "security", "ipc", "ai", "infra", "platform", "product"}
+          "storage", "security", "ipc", "ai", "mod_abi", "infra", "platform",
+          "product"}
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
-NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
+# Top-level single-segment components such as components/mod_abi are
+# named by their directory; every other component keeps a dotted name.
+NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$")
 # Dissolved buckets. The paths must stay gone so a new bucket cannot reappear.
 BANNED_PATHS = ("infra/kernel", "infra/foundation", "domain", "products",
                 "targets/stategrid_meter", "targets/idis_single")

@@ -41,6 +41,18 @@ order = [
     "soc.nxp_mcxn947",
 ]
 
+# Profile M static module reservation: four MPU-aligned slots, 64 KiB flash and
+# 8 KiB RAM each, no heap. The target build compiles the slot table from these
+# values; the module loader glue never allocates. Module images are signed and
+# ABI-checked before relocation.
+[modules]
+max_modules = 4
+slot_flash_base = 0x00040000
+slot_flash_bytes = 65536
+slot_ram_base = 0x20018000
+slot_ram_bytes = 8192
+mpu_align_bytes = 32
+
 # Ceilings are the measured W3-03 values; tools/elf_budgets.toml is the gate.
 [budgets.arc_diag_node_core0]
 rom_bytes = 8612

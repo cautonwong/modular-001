@@ -1,0 +1,6 @@
+name: mod_abi
+version: 0.1.0
+layer: mod_abi
+paths: [components/mod_abi]
+dependencies: [services.ota_verify]
+legacy: false

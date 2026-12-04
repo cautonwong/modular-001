@@ -3,6 +3,10 @@
 # go down; a vanished key is stale and must be removed.
 # --allow-raise: W2-01b: IDIS composition roots use the mandated wiring_* names
 # --allow-raise: W2-01b: State Grid composition roots use the mandated wiring_* names
+# --allow-raise: W3-03b: components/mod_abi and per-RTOS module_loader glue are mandated flat files; no matching prefix/ subdirectory
+components/core/buf/nd_* 2
+components/core/bus/nd_* 2
+components/mod_abi/nd_* 5
 components/profiles/idis_pack3/cosem/classes/nd_* 43
 components/profiles/idis_pack3/cosem/nd_* 40
 components/profiles/idis_pack3/mapper_idis/nd_* 4
@@ -60,8 +64,9 @@ domains/telemetry/events/program_* 2
 domains/telemetry/events/record_* 2
 domains/telemetry/events/switch_* 2
 infra/drivers/storage/block/block_* 2
-components/core/buf/nd_* 2
-components/core/bus/nd_* 2
+infra/rtos/rtthread/module_* 2
+infra/rtos/threadx/module_* 2
+infra/rtos/zephyr/module_* 2
 infra/soc/v85xxp/v8500/clock_* 2
 infra/soc/v85xxp/v8500/lib_* 3
 infra/soc/v85xxp/v8500/time_* 2

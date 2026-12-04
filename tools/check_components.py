@@ -37,7 +37,7 @@ import legacy_baseline
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_ROOTS = ("components", "domains", "infra", "targets")
 LAYERS = ("core", "domain", "protocol", "services", "profiles", "storage",
-          "security", "ipc", "ai", "infra", "platform", "product")
+          "security", "ipc", "ai", "mod_abi", "infra", "platform", "product")
 LEGACY_LAYER = "legacy"
 FORBIDDEN = {
     "core": {"domain", "protocol", "services", "profiles", "infra", "platform",
@@ -60,6 +60,10 @@ FORBIDDEN = {
     # protocol table, persistent storage or hardware.
     "ai": {"protocol", "profiles", "storage", "security", "ipc", "infra",
            "platform", LEGACY_LAYER, "product"},
+    # The versioned module ABI reuses the OTA verifier (services) and the
+    # schema-generated tables; it never sees a product or hardware.
+    "mod_abi": {"profiles", "protocol", "infra", "platform", LEGACY_LAYER,
+                "product"},
     "infra": {"core", "domain", "protocol", "services", "profiles", "storage",
               "security", LEGACY_LAYER, "product"},
     "platform": {"core", "domain", "protocol", "services", "profiles",
@@ -227,7 +231,8 @@ def target_layer(include):
         if len(parts) > 2:
             category = parts[1]
             if category in ("core", "protocol", "services", "profiles",
-                            "storage", "security", "ipc", "ai", "platform"):
+                            "storage", "security", "ipc", "ai", "mod_abi",
+                            "platform"):
                 return category
         return "infra"
     if include.startswith("domains/"):
