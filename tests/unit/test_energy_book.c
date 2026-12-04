@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/metering/energy.h"
+#include "domains/metering/energy.h"
 
 static nd_energy_book_storage_t storage;
 static nd_energy_book_t *book;

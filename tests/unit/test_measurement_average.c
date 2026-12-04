@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/metering/measurement_average.h"
+#include "domains/metering/measurement_average.h"
 
 static nd_measurement_average_storage_t storage;
 static nd_measurement_average_t *average;

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/metering/metering.h"
+#include "domains/metering/metering.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
 
 /*

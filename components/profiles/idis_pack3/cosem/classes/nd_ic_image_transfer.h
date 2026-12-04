@@ -2,7 +2,7 @@
 #define ND_IC_IMAGE_TRANSFER_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 
 #define ND_IDIS_IMAGE_BLOCKS_MAX 64
 

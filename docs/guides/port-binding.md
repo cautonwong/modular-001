@@ -121,10 +121,10 @@ metering_input 的同一套旧绑定；四个 domain 端口全部改为组合根
 | 端口 | 全局 | 绑定函数 | 调用者 | 状态 |
 | --- | --- | --- | --- | --- |
 | `application/ports/resource_access.c` | 无（R4 删除） | 无（R4 删除） | `resource_tool_attach` 只填 `ctx->resource` | 已迁移 |
-| `domain/common/timer.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_timer_attach` 只填 `ctx->timer` | 已迁移 |
-| `domain/display/backlight.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_backlight_attach` 只填 `ctx->backlight` | 已迁移 |
-| `domain/load_control/relay_status.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_relay_status_attach` 只填 `ctx->relay_status` | 已迁移 |
-| `domain/metering/metering_input.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_metering_input_attach` 只填 `ctx->metering_input` | 已迁移 |
+| `domains/common/timer.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_timer_attach` 只填 `ctx->timer` | 已迁移 |
+| `domains/common/display/backlight.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_backlight_attach` 只填 `ctx->backlight` | 已迁移 |
+| `domains/power_control/load_control/relay_status.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_relay_status_attach` 只填 `ctx->relay_status` | 已迁移 |
+| `domains/metering/metering_input.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_metering_input_attach` 只填 `ctx->metering_input` | 已迁移 |
 
 R5b 之后没有任何产品保留旧绑定，`tools/port_bindings.txt` 无行，
 `tools/port_binding_exceptions.txt` 已删除：两个 stage 都走 0 行路径，
@@ -294,7 +294,7 @@ R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
 ### 8.3 根 context（IDIS）
 
 IDIS 的可变状态收在一个根 context `g_idis_app` 里
-（`targets/idis_single*/app/main.c`）：port 表、对象聚合、引擎存储、脉冲
+（`targets/metering/idis_single*/app/main.c`）：port 表、对象聚合、引擎存储、脉冲
 累加和循环标志都在这个聚合内，`board_ports.c` 的硬件缓冲和存储属于另一个
 翻译单元。两个 IDIS target 都已落地。
 `tools/mutable_globals_baseline.txt` 里每个 IDIS 的 main.c 路径应恰好只有

@@ -1,15 +1,15 @@
 # Negative evidence: the Eva gate catches a relaxed byte store guard.
-# Mutation: infra/memory/byte_store.c store_write drops "offset > store->size".
-# Command: frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 -cpp-extra-args="-I ." formal/frama-c/byte_store_eva.c infra/memory/byte_store.c
+# Mutation: components/storage/memory/byte_store.c store_write drops "offset > store->size".
+# Command: frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 -cpp-extra-args="-I ." formal/frama-c/byte_store_eva.c components/storage/memory/byte_store.c
 # Frama-C: 33.0 (Arsenic)
 # Result: exit 0 (Frama-C does not exit on alarms), 126/127 statements (99%),
-# and memcpy valid_dest is invalid at infra/memory/byte_store.c:23, so the log
+# and memcpy valid_dest is invalid at components/storage/memory/byte_store.c:23, so the log
 # carries an [eva:alarm] line; Preconditions 9 valid 1 unknown. The validator
 # rejects the [eva:alarm] line, the statement totals and the property totals,
 # so the negative does not depend on the rejected_write assertion, which stays
 # valid because Eva does not return from the failing memcpy call.
 [kernel] Parsing formal/frama-c/byte_store_eva.c (with preprocessing)
-[kernel] Parsing infra/memory/byte_store.c (with preprocessing)
+[kernel] Parsing components/storage/memory/byte_store.c (with preprocessing)
 [eva] Analyzing a complete application starting at main
 [eva:initial-state] Values of globals at initialization
   store ∈ {0}
@@ -32,7 +32,7 @@
   Trace partitioning superposing up to 500 states
 [eva:partition] formal/frama-c/byte_store_eva.c:74: 
   Trace partitioning superposing up to 100 states
-[eva:alarm] infra/memory/byte_store.c:23: Warning: 
+[eva:alarm] components/storage/memory/byte_store.c:23: Warning: 
   function memcpy: precondition 'valid_dest' got status invalid.
 [eva:partition] formal/frama-c/byte_store_eva.c:80: 
   Trace partitioning superposing up to 200 states

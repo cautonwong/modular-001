@@ -17,12 +17,12 @@ import product_manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 LAYERS = {"core", "domain", "application", "protocol", "services", "profiles",
-          "infra", "platform", "product"}
+          "storage", "security", "infra", "platform", "product"}
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
-# Dissolved 2026-11-18: FIFO to core.fifo, maths to core.types, timer to
-# infra/soc. The path must stay gone so a new bucket cannot reappear.
-BANNED_PATHS = ("infra/kernel",)
+# Dissolved buckets. The paths must stay gone so a new bucket cannot reappear.
+BANNED_PATHS = ("infra/kernel", "infra/foundation", "domain", "products",
+                "targets/stategrid_meter", "targets/idis_single")
 
 
 def special_name(parts: list[str]) -> str | None:
@@ -32,9 +32,9 @@ def special_name(parts: list[str]) -> str | None:
         return f"third_party.{parts[2]}_{parts[3]}"
     if parts[:2] == ["infra", "drivers"] and len(parts) == 4:
         return f"driver.{parts[2]}_{parts[3]}"
-    if parts[:3] == ["targets", "stategrid_meter", "board"]:
+    if parts[:4] == ["targets", "metering", "stategrid_single", "board"]:
         return "platform.stategrid_board"
-    if parts[:3] == ["targets", "stategrid_meter", "upgrade"]:
+    if parts[:4] == ["targets", "metering", "stategrid_single", "upgrade"]:
         return "platform.stategrid_upgrade"
     return None
 
@@ -50,17 +50,18 @@ def expected_name(path: str) -> str | None:
         rest = [part for part in parts[1:] if part != "app"]
         return "target." + ".".join(part.replace(" ", "_").replace("-", "_")
                                     for part in rest).lower()
-    if parts[0] in ("domain", "application", "infra"):
+    if parts[0] == "domains" and len(parts) >= 2:
+        return "domain." + ".".join(part.replace(" ", "_")
+                                    for part in parts[1:]).lower()
+    if parts[0] == "infra":
         return ".".join(part.replace(" ", "_") for part in parts).lower()
     return None
 
 
 def allowed_layers(path: str) -> set[str]:
     parts = path.split("/")
-    if parts[0] == "domain":
+    if parts[0] == "domains":
         return {"domain"}
-    if parts[0] == "application":
-        return {"application", "protocol"}
     if parts[0] == "components" and len(parts) > 1:
         return {parts[1]}
     if parts[0] == "infra":
@@ -77,8 +78,8 @@ def main() -> int:
     index = product_manifest.component_index()
     for banned in BANNED_PATHS:
         if (ROOT / banned).exists():
-            errors.append(f"{banned}: dissolved into core.fifo, core.types and "
-                          "soc.v85xxp_v8500; do not recreate it")
+            errors.append(f"{banned}: dissolved by the four-plane layout; "
+                          "do not recreate the old root")
     for name, component in sorted(index.items()):
         path = Path(component["_file"]).parent.relative_to(ROOT).as_posix()
         manifest = Path(component["_file"]).relative_to(ROOT)

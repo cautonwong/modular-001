@@ -1,0 +1,7 @@
+name: target.metering.stategrid_single
+version: 0.1.0
+layer: product
+paths: [targets/metering/stategrid_single]
+# Owned but not in the VG_DTZY firmware source table.
+dependencies: []
+legacy: false

@@ -16,15 +16,15 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-EWP = ROOT / "targets/stategrid_meter/iar for arm/VG_DTZY.ewp"
-PROJECT_DIR = ROOT / "targets/stategrid_meter/iar for arm"
+EWP = ROOT / "targets/metering/stategrid_single/iar for arm/VG_DTZY.ewp"
+PROJECT_DIR = ROOT / "targets/metering/stategrid_single/iar for arm"
 
 EXCLUDED = (
     "/board/",
     "/boards/",
-    "targets/stategrid_meter/app/driver_entry.c",
-    "targets/stategrid_meter/app/storage_device.c",
-    "targets/stategrid_meter/app/stategrid_meter_entry.c",
+    "targets/metering/stategrid_single/app/driver_entry.c",
+    "targets/metering/stategrid_single/app/storage_device.c",
+    "targets/metering/stategrid_single/app/stategrid_meter_entry.c",
     "infra/soc/",
 )
 

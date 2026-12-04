@@ -5,7 +5,7 @@
 #include "components/core/ports/meter_base_queries.h"
 #include "components/core/ports/resource_access.h"
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
-#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 

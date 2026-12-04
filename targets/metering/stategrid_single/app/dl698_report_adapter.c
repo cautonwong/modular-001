@@ -1,0 +1,193 @@
+#include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
+
+#include <stddef.h>
+
+#include "components/core/ports/meter_base_queries.h"
+#include "components/protocol/dl698/nd698_report.h"
+#include "components/profiles/stategrid_single/include/dl698_report_port.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
+
+/* Legacy 3320 list storage is one count octet plus 60 little-endian OADs. */
+#define ND_STG_REPORT_LIST_BYTES (1u + ND_DL698_REPORT_LIST_MAX * 4u)
+
+static nd_dl698_report_ctx_t *report_ctx_of(void *instance)
+{
+    stategrid_context_t *ctx = instance;
+
+    return ctx != NULL ? ctx->dl698_report_ctx : NULL;
+}
+
+static int list_read(nd_dl698_report_ctx_t *ctx, uint16_t channel,
+                     uint8_t *buffer, nd_dl698_report_list_t *list)
+{
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return -1;
+    }
+    if (dl698_report_port()->storage(ctx, ND_DL698_REPORT_STORAGE_READ,
+                                     channel, buffer,
+                                     ND_STG_REPORT_LIST_BYTES) != 0) {
+        return -1;
+    }
+    return nd698_report_list_parse(
+        list, (nd_span_t){ buffer, ND_STG_REPORT_LIST_BYTES });
+}
+
+static int list_write(nd_dl698_report_ctx_t *ctx, uint16_t channel,
+                      const nd_dl698_report_list_t *list)
+{
+    uint8_t buffer[ND_STG_REPORT_LIST_BYTES];
+    uint16_t length;
+
+    length = nd698_report_list_encode(
+        list, (nd_mut_span_t){ buffer, sizeof(buffer), 0 });
+    if (length == 0u) {
+        return -1;
+    }
+    return dl698_report_port()->storage(ctx, ND_DL698_REPORT_STORAGE_WRITE,
+                                        channel, buffer, length);
+}
+
+static void event_out(void *instance)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+    nd_dl698_report_list_t list;
+    uint8_t buffer[ND_STG_REPORT_LIST_BYTES];
+    const nd_dl698_report_list_t *list_ptr = NULL;
+
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return;
+    }
+    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0) {
+        list_ptr = &list;
+    }
+    (void)dl698_report_port()->state(ctx, ND_DL698_REPORT_STATE_EVENT_OUT, 0,
+                                     list_ptr);
+}
+
+void stategrid_event_out_check(void *instance)
+{
+    event_out(instance);
+}
+
+/* add_or_del: 1 add, 0 remove one variant, 0xFF remove four variants. */
+static int list_update(void *instance, uint8_t channel, uint8_t add_or_del,
+                       uint32_t oad)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+    nd_dl698_report_list_t list;
+    uint8_t buffer[ND_STG_REPORT_LIST_BYTES];
+    int changed;
+
+    if ((ctx == NULL) || (ctx->instance == NULL)
+        || (list_read(ctx, channel, buffer, &list) != 0)) {
+        return 0;
+    }
+    if (add_or_del == 1u) {
+        changed = dl698_report_port()->list(
+            ctx, ND_DL698_REPORT_LIST_ADD, channel, oad, 0, &list);
+    } else {
+        changed = dl698_report_port()->list(
+            ctx, ND_DL698_REPORT_LIST_REMOVE, 0, oad,
+            (add_or_del == 0xFFu) ? 4u : 1u, &list);
+    }
+    if (!changed) {
+        return 1;
+    }
+    return list_write(ctx, channel, &list) == 0;
+}
+
+void stategrid_report_3320_list_add(void *instance, uint32_t oad)
+{
+    uint16_t i;
+
+    for (i = 0; i < 4u; i++) {
+        (void)list_update(instance, (uint8_t)i, 1u, oad);
+    }
+    event_out(instance);
+}
+
+uint8_t stategrid_report_3320_list_confirmed(void *instance, uint8_t channel,
+                                             uint32_t oad,
+                                             uint8_t confirm_sub_event)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+
+    if (ctx == NULL) {
+        return 0;
+    }
+    if (confirm_sub_event != 0xFFu) {
+        confirm_sub_event = 0;
+    }
+    if (!list_update(instance, channel, confirm_sub_event, oad)) {
+        return 0;
+    }
+    (void)dl698_report_port()->list(ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE,
+                                    channel, oad, 0, NULL);
+    event_out(instance);
+    return 1;
+}
+
+uint8_t stategrid_report_3320_list_confirmed_all_channel(void *instance,
+                                                         uint32_t oad)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+    nd_dl698_report_value_t value = { 0 };
+    uint16_t i;
+
+    if (ctx == NULL) {
+        return 0;
+    }
+    value.oad = oad;
+    if (!dl698_report_port()->follow(ctx, ND_DL698_REPORT_CONFIRM_VARIANT, 0,
+                                     NULL, &value)) {
+        return 0;
+    }
+    for (i = 0; i < 4u; i++) {
+        (void)stategrid_report_3320_list_confirmed(instance, (uint8_t)i,
+                                                   value.oad, value.sub);
+    }
+    return 1;
+}
+
+void stategrid_report_2015_state_judge(void *instance)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return;
+    }
+    (void)dl698_report_port()->poll(ctx);
+    event_out(instance);
+}
+
+uint8_t stategrid_report_2015_state_update(void *instance, uint32_t mask)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return 0;
+    }
+    (void)dl698_report_port()->state(ctx, ND_DL698_REPORT_STATE_UPDATE_2015,
+                                     mask, NULL);
+    event_out(instance);
+    return 1;
+}
+
+void stategrid_report_2015_state_clear(void *instance)
+{
+    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+    uint8_t empty[1] = { 0 };
+    uint16_t i;
+
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return;
+    }
+    for (i = 0; i < 4u; i++) {
+        nd_mb_set_report_2015_state(ctx->instance, i, 0);
+        (void)dl698_report_port()->storage(ctx, ND_DL698_REPORT_STORAGE_WRITE,
+                                           i, empty, sizeof(empty));
+    }
+    nd_mb_do_save_report_2015_state(ctx->instance);
+    nd_mb_set_report_2015_cache(ctx->instance, 0);
+    event_out(instance);
+}

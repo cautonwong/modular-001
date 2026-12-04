@@ -4,7 +4,7 @@
 
 ## 1. 问题
 
-`targets/stategrid_meter/` 现在把组合根、端口实现、业务实现、旧处理器、
+`targets/metering/stategrid_single/` 现在把组合根、端口实现、业务实现、旧处理器、
 运行时管理器、构建描述混在一起，和 `docs/platform-layout.md` 的“target 只做
 组合根 / board 只做引脚、器件实例和初始化”不一致。具体表现：
 
@@ -20,13 +20,13 @@
 | 目标级 `component.yaml` | 约 90 条显式路径 | 手工列举文件，目录一变就要同步，容易漂移 |
 
 设计目标：target 目录回到“组合根 + 板级 + 测试 + 构建描述”四类；业务规则
-进 domain/components，端口实现（含翻译）进 `app/ports`，持久化布局进
+进 domains/components，端口实现（含翻译）进 `app/ports`，持久化布局进
 `app/persistence`；不再有 mapper、运行时管理器、原厂 HAL 和通用对象访问。
 
 ## 2. 终态目录
 
 ```
-targets/stategrid_meter/
+targets/metering/stategrid_single/
   app/                     # 组合根：装配、端口实现、产品上下文
     entry.c                # stategrid_meter_entry.c：创建上下文、绑端口、起节拍
     context.c/.h           # stategrid_context + 资源块/链接状态
@@ -58,7 +58,7 @@ targets/stategrid_meter/
 | `app/upgrade/` | 升级状态与信息（产品决定桩去留） | 升级协议帧（进 components）、flash 驱动（infra） |
 
 **没有单独的 adapters 层。** 端口实现里的取值、换算、状态视图都写在该端口
-文件内；业务判断进 domain/services，协议帧构造进 components/protocol。
+文件内；业务判断进 domains/services，协议帧构造进 components/protocol。
 `fr_645_report.c` 这类构帧代码不留在 target。
 
 一句话边界：`ports` = 所有消费者端口方法表；`persistence` = 冻结字节布局与
@@ -74,8 +74,8 @@ codec；`board` = 引脚/寄存器；`infra` = 驱动/HAL；`domain`/`components
 | `app/stategrid_meter_entry.c`、`app/stategrid_context.*` | `app/entry.c`、`app/context.*` | W0 | 机械改名 |
 | `app/port.h`、`app/port_header/` | `app/ports/` 或 `app/` | W0 | 删除独立组件，头随端口走 |
 | `app/display.c`、`app/display/` | `components/services/display` + `app/ports/services/` | W5 | 渲染规则进 services，LCD 端口由 target 实现 |
-| `app/events/`、`app/freeze/`、`app/tariff/`、`app/apps/` | `domain/*` + `components/services/*` + 端口实现 | W5 | 复用 ROM 方案 E 的合并结果 |
-| `app/metering/` | `domain/metering` + `components/services/metering` + 端口实现 | W5 | 统一计量入口 |
+| `app/events/`、`app/freeze/`、`app/tariff/`、`app/apps/` | `domains/*` + `components/services/*` + 端口实现 | W5 | 复用 ROM 方案 E 的合并结果 |
+| `app/metering/` | `domains/metering` + `components/services/metering` + 端口实现 | W5 | 统一计量入口 |
 | `app/adapters/` | 删除目录，内容并入 `app/ports/` | W0 | 不保留 adapter 层 |
 | `app/dl698_mapper_compat.*` | 删除 | W2 | 随 698 mapper |
 | `mapper_645/`、`mapper_698/` | 删除 | W1/W2 | ROM 方案 A/B；生成式显式 switch 进 `app/ports/protocol/` |
@@ -90,20 +90,20 @@ codec；`board` = 引脚/寄存器；`infra` = 驱动/HAL；`domain`/`components
 
 ## 4. 组件与清单
 
-- 目录级组件：`target.stategrid_meter`（entry/context/board/tests 的显式短列表）、
-  `target.stategrid_meter.ports`、`target.stategrid_meter.persistence`、
-  `platform.stategrid_upgrade`、`infra.security.esam`（命令层）。
-- `product.yaml` 按组件选目录；目标级 `component.yaml` 不再出现约 90 条
+- 目录级组件：`target.metering.stategrid_single`（entry/context/board/tests 的显式短列表）、
+  `target.metering.stategrid_single.ports`、`target.metering.stategrid_single.persistence`、
+  `platform.stategrid_upgrade`、`security.esam.esam`（命令层）。
+- `product.toml` 按组件选目录；目标级 `component.yaml` 不再出现约 90 条
   逐文件路径。
-- `app/port_header`、`target.stategrid_meter.adapters`、
-  `target.stategrid_meter.apps`、`.events`、`.freeze`、`.metering`、`.tariff`、
+- `app/port_header`、`target.metering.stategrid_single.adapters`、
+  `target.metering.stategrid_single.apps`、`.events`、`.freeze`、`.metering`、`.tariff`、
   `.mapper_645`、`.mapper_698`、`.tools` 这些组件随迁移删除；删除前先确认
   `check:components` 与 `product_manifest --check-all` 的闭包。
 - `check:folder-shape`：迁移后同一目录不再有 `x_` 前缀兄弟与 `x/` 子目录并存。
 
 ## 5. 门禁与机械同步
 
-每次移动同时更新：`product.yaml`、各 `component.yaml`、IAR `.ewp`（56 处
+每次移动同时更新：`product.toml`、各 `component.yaml`、IAR `.ewp`（56 处
 mapper/security 路径）、`tests/CMakeLists.txt`、`tools/check-firmware-link.py`、
 `tools/firmware_sim_manifest.py` 的源清单、`tools/ci_matrix.py` 的路径。
 门禁不削弱：`check:layers`、`check:components`、`check:dead-code`、

@@ -8,7 +8,7 @@
 
 | 目录 | 组件名 | layer |
 |---|---|---|
-| `domain/<x>` | `domain.<x>` | `domain` |
+| `domains/<x>` | `domain.<x>` | `domain` |
 | `components/protocol/<x>` | `protocol.<x>` | `protocol` |
 | `components/profiles/<x>` | `profiles.<x>` | `profiles` |
 | `components/<类别>/<x>` | `<类别>.<x>` | 该类别 |
@@ -33,7 +33,7 @@
 name: domain.example
 version: 0.1.0
 layer: domain
-paths: [domain/example]
+paths: [domains/example]
 dependencies: [domain.common]
 ```
 
@@ -45,7 +45,7 @@ dependencies: [domain.common]
 
 每个组件有一个公开头文件，其他组件只 include 它。
 
-- 用仓库根相对路径 include，例如 `"domain/example/example.h"`。
+- 用仓库根相对路径 include，例如 `"domains/example/example.h"`。
 - 头文件自己能编译。需要的前置类型用前向声明，不靠调用方先 include。
 - 函数全部在头文件里声明。`check-arm.sh` 对 domain 和 components 启用了 `-Wmissing-prototypes`。
 - 可变全局变量不进头文件。需要共享状态时给访问器，参考 `nd_fr698_time()`。
@@ -61,10 +61,10 @@ dependencies: [domain.common]
 ## 5. 新建组件
 
 ```sh
-python3 tools/new_component.py --path domain/example --dep domain.common
+python3 tools/new_component.py --path domains/example --dep domain.common
 ```
 
-工具会生成 `component.yaml`、`example.h`、`example.c`，并跳过不符合标准的路径或名字。生成后把组件名加进 `products/<product>/product.yaml` 的 `components` 列表，再跑：
+工具会生成 `component.yaml`、`example.h`、`example.c`，并跳过不符合标准的路径或名字。生成后把组件名加进 `targets/<line>/<product>/product.toml` 的 `components` 列表，再跑：
 
 ```sh
 FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 ./ci.sh

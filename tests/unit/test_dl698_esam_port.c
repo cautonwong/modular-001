@@ -4,9 +4,9 @@
 
 #include "components/protocol/dl698/fr_698_esam.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "domain/common/status.h"
-#include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/security/dl698_esam_port.h"
+#include "domains/common/status.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/security/dl698_esam_port.h"
 
 /* Linker fakes for the product chip layer and the meter-base view. */
 

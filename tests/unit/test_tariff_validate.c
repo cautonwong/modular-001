@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/tariff/tariff.h"
+#include "domains/power_control/tariff/tariff.h"
 
 void setUp(void) {}
 void tearDown(void) {}

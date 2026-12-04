@@ -1,0 +1,6 @@
+name: security.esam
+version: 0.1.0
+layer: security
+paths: [components/security]
+dependencies: []
+legacy: false

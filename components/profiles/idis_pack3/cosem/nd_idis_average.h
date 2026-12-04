@@ -1,7 +1,7 @@
 #ifndef ND_IDIS_AVERAGE_H
 #define ND_IDIS_AVERAGE_H
 
-#include "domain/metering/measurement_average.h"
+#include "domains/metering/measurement_average.h"
 #include "components/profiles/idis_pack3/cosem/nd_measurement_port.h"
 
 #define ND_IDIS_AVERAGE_CHANNELS 6

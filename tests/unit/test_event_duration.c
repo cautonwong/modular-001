@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/events/duration.h"
+#include "domains/telemetry/events/duration.h"
 
 static nd_event_duration_storage_t storage;
 static nd_event_duration_t *state;

@@ -122,7 +122,7 @@
                                     
                                     
 //------------------------事件ID 新定义
-#include "domain/events/event_id.h"
+#include "domains/telemetry/events/event_id.h"
 //mbase_block_parameter  E2P存储ID------开始
 //从201后开始  前200用于冻结或事件记录的存储id，e2p管理区id 
 enum block_parameter_item_id_t

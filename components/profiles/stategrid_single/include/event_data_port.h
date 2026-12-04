@@ -5,7 +5,7 @@
 #include <time.h>
 
 /* The event module defines the record data it needs and the composition root
- * answers it. The semantic key is the record id from domain/events/event_id.h;
+ * answers it. The semantic key is the record id from domains/telemetry/events/event_id.h;
  * capture keys and wire OADs stay opaque to the module. */
 
 typedef enum {

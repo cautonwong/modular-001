@@ -4,7 +4,7 @@
  * Run from the repository root:
  *   frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 \
  *     -cpp-extra-args="-I ." formal/frama-c/sector_store_eva.c \
- *     infra/memory/sector_store.c
+ *     components/storage/memory/sector_store.c
  *
  * The device is 8 bytes of NOR in two 4-byte sectors: erase fills a sector
  * with 0xFF, a program only clears bits (backing &= buffer), reads copy the
@@ -42,7 +42,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "__fc_builtin.h"
-#include "infra/memory/sector_store.h"
+#include "components/storage/memory/sector_store.h"
 
 #define CAP 8u
 #define SECTOR 4u

@@ -3,9 +3,9 @@
 
 #include <stdint.h>
 
-#include "domain/common/store.h"
-#include "domain/metering/metering.h"
-#include "domain/metering/pulse_store.h"
+#include "domains/common/store.h"
+#include "domains/metering/metering.h"
+#include "domains/metering/pulse_store.h"
 
 int legacy_energy_load(const nd_store_t *store, uint32_t block_offset,
                        metering_state_t *state);

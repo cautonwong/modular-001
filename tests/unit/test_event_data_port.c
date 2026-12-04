@@ -2,11 +2,11 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/protocol698/event_oad_view.h"
+#include "targets/metering/stategrid_single/protocol698/event_oad_view.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "targets/stategrid_meter/protocol698/record_capture_view.h"
+#include "targets/metering/stategrid_single/protocol698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/event_data_port.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/profiles/stategrid_single/include/port.h"

@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "domain/common/clock_timebase.h"
-#include "domain/common/power_fsm.h"
+#include "domains/common/clock_timebase.h"
+#include "domains/common/power_fsm.h"
 
 static nd_power_fsm_storage_t fsm_storage;
 static nd_power_fsm_t *fsm;

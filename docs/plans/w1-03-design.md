@@ -6,13 +6,13 @@ the runtime model only; protocol and persistence bytes are unchanged.
 
 ## 1. Business rules
 
-1. One zero-OS RTC event core. `domain/common/spsc_ring.{h,c}` is a fixed
-   capacity, caller-storage SPSC ring. `domain/common/rtc_event.{h,c}` owns
+1. One zero-OS RTC event core. `domains/common/spsc_ring.{h,c}` is a fixed
+   capacity, caller-storage SPSC ring. `domains/common/rtc_event.{h,c}` owns
    three rings, one per strict priority tier: P0 `BROWNOUT/PULSE/CSS/
    CLOCK_FAULT`, P1 `LPTIM_TICK/IO_DONE/NPU_DONE/IPC`, P2 `RX_FRAME/UI`.
    `nd_rtc_poll_once()` fetches and dispatches exactly one highest-priority
    event; the target wrapper is `app_poll_once()`. No OS header and no
-   blocking loop is in `domain/`.
+   blocking loop is in `domains/`.
 2. Async storage and ESAM. The blocking waits are replaced by caller-driven
    step machines with an explicit state enum:
    - EEPROM page write/verify: `infra/drivers/storage/eeprom/eeprom.c:27`
@@ -29,30 +29,30 @@ the runtime model only; protocol and persistence bytes are unchanged.
    The synchronous entry points survive only for callers whose asynchronous
    migration is outside this unit; they run the same state machine and never
    add a second implementation.
-3. Power FSM and sleep voting. `domain/common/power_fsm.{h,c}` is the only
+3. Power FSM and sleep voting. `domains/common/power_fsm.{h,c}` is the only
    power state owner: `RUN_FULL`, `RUN_LOW_POWER`, `BROWNOUT_SAVING`,
    `DEEP_SLEEP`; latched `wakeup_reason_t`; 32-bit `active_mask`; a
    `step(state, event) -> effects` transition. Sleep is granted only when
    `active_mask == 0`, every event ring is empty, and no brownout commit is
    pending. `BROWNOUT` preempts every state, gates non-essential domains and
    requests the delta commit. The IDIS baremetal flags at
-   `targets/idis_single/app/main.c:104` (`power_failed`) and `:109`
+   `targets/metering/idis_single/app/main.c:104` (`power_failed`) and `:109`
    (`relay_feedback_pending`) move behind the FSM / an explicit enum.
    Existing power transitions: `main.c:629-639`; relay feedback:
    `main.c:678-693`; WFI loop: `main.c:740-748`. State Grid transitions:
-   `targets/stategrid_meter/app/stategrid_meter_entry.c:640` (`power_tick`),
+   `targets/metering/stategrid_single/app/stategrid_meter_entry.c:640` (`power_tick`),
    `:796` (`lowpower_tick`), `:838` (`sleep_tick`), main loop `:1183-1201`.
-   The FreeRTOS worker hack is `targets/idis_single/app/freertos.c:
+   The FreeRTOS worker hack is `targets/metering/idis_single/app/freertos.c:
    12-16` (worker priority = app + 1) with the rationale in
    `docs/adr/0004-rtos-thread-model.md:17-21,52-54`. ADR-0005 supersedes that
    model.
-4. Monotonic timebase. `domain/common/clock_timebase.{h,c}` derives a
+4. Monotonic timebase. `domains/common/clock_timebase.{h,c}` derives a
    monotonic 64-bit tick count from a 32-bit (24-bit usable) LSE-backed
    counter. A source change (LSE -> RC) is reported once so the caller emits
    `EVT_CLOCK_FAULT`; the tick count never decreases across a stopped counter
    (simulated Deep Sleep), a DFS profile switch, or a wall-clock adjustment.
    The v85xxp adapter reads `RTC->WKUCNTR` (32.768 kHz, `target.h:227`).
-5. Brownout delta. `domain/common/brownout_delta.{h,c}` defines the exact
+5. Brownout delta. `domains/common/brownout_delta.{h,c}` defines the exact
    128-byte two-tier record and CRC validation. Board configuration owns
    `BOARD_HOLDUP_MS` and `BOARD_EEPROM_PAGE_WRITE_MS`; a compile-time assert
    enforces `MAX_BROWNOUT_WRITE_MS <= BOARD_HOLDUP_MS / 2`. Two slots are
@@ -101,13 +101,13 @@ the runtime model only; protocol and persistence bytes are unchanged.
 | `infra/drivers/storage/mx25l3206e/mx25l3206e.c:79,141,167,216` | status/verify/write/erase loops | `nd_mx25l3206e_async_t` step machine with deadline; sync wrapper drives it |
 | `infra/drivers/storage/block/block_ops.c:41` | chunked erase loop of sync writes | block erase remains the compatibility path; async users call the EEPROM/NOR machines directly |
 | `infra/drivers/security/esam/esam.c:119` | reply busy-wait with `delay_us` | `nd_esam_async_t` byte-step machine; sync wrapper drives it |
-| `targets/idis_single/app/main.c:104,109,629-693,740-748` | `power_failed` / `relay_feedback_pending`, WFI loop | `nd_power_fsm_t` + relay enum; `app_poll_once()` in the loop |
-| `targets/idis_single/app/baremetal.c:14-18` | SysTick increments seconds | SysTick posts `EVT_LPTIM_TICK` |
-| `targets/idis_single/board/board_transport.c:47-77` | `__WFI` wait loop | unchanged transport, callers now step FSMs (transports still used by sync wrappers) |
-| `targets/idis_single/app/freertos.c:12-16,40-52` | worker above app for atomicity | worker moved to equal `APP_TASK_PRIORITY`; with time slicing off it runs only while app blocks, so the higher-priority hack is gone (ADR-0005) |
-| `targets/stategrid_meter/app/stategrid_meter_entry.c:640,796,838,1183` | AC flag + `cpu_sleep_manage` | power FSM events/effects; sleep gate checks mask/rings |
-| `targets/stategrid_meter/board/board_{eeprom,flash,esam}.c` | synchronous drivers | unchanged board glue; async machines are driven from the app core |
-| `domain/common/clock.c` | calendar only | no change; new `clock_timebase.c` is the elapsed-time contract |
+| `targets/metering/idis_single/app/main.c:104,109,629-693,740-748` | `power_failed` / `relay_feedback_pending`, WFI loop | `nd_power_fsm_t` + relay enum; `app_poll_once()` in the loop |
+| `targets/metering/idis_single/app/baremetal.c:14-18` | SysTick increments seconds | SysTick posts `EVT_LPTIM_TICK` |
+| `targets/metering/idis_single/board/board_transport.c:47-77` | `__WFI` wait loop | unchanged transport, callers now step FSMs (transports still used by sync wrappers) |
+| `targets/metering/idis_single/app/freertos.c:12-16,40-52` | worker above app for atomicity | worker moved to equal `APP_TASK_PRIORITY`; with time slicing off it runs only while app blocks, so the higher-priority hack is gone (ADR-0005) |
+| `targets/metering/stategrid_single/app/stategrid_meter_entry.c:640,796,838,1183` | AC flag + `cpu_sleep_manage` | power FSM events/effects; sleep gate checks mask/rings |
+| `targets/metering/stategrid_single/board/board_{eeprom,flash,esam}.c` | synchronous drivers | unchanged board glue; async machines are driven from the app core |
+| `domains/common/clock.c` | calendar only | no change; new `clock_timebase.c` is the elapsed-time contract |
 | `docs/design/freertos-thread-model.md` | ADR-0004 constants | updated only where constants change; otherwise ADR-0005 records supersession |
 
 ## 6. Cortex-M0 atomic decision
@@ -139,7 +139,7 @@ same and is checked by the CBMC harness.
    headroom, but `tools/check_elf_budgets.py`'s W0-02 ceiling (85,104 B) is
    exceeded. No ceiling or baseline was raised. IRQ lane: 88,072 B.
 3. **FreeRTOS twin build.** The FreeRTOS 11.3.3 checkout is absent from this
-   worktree, so `targets/idis_single` could not be compiled. The
+   worktree, so `targets/metering/idis_single` could not be compiled. The
    priority change and the checker/doc pins were updated and
    `check:rtos-model` passes.
 4. **IDIS host runner under ASan.** `idis_host_runner` crashes in

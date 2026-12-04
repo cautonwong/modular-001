@@ -1,5 +1,5 @@
 #include "components/core/ports/resource_access.h"
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"

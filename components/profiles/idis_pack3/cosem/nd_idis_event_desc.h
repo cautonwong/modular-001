@@ -1,7 +1,7 @@
 #ifndef ND_IDIS_EVENT_DESC_H
 #define ND_IDIS_EVENT_DESC_H
 
-#include "domain/events/event_record.h"
+#include "domains/telemetry/events/event_record.h"
 
 #define ND_EVENT_SOURCE_OTHER 0
 #define ND_EVENT_SOURCE_SUPPLY 1

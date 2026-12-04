@@ -2,8 +2,8 @@
 #define ND_IC_EXTENDED_REGISTER_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/calendar.h"
-#include "domain/common/store.h"
+#include "domains/common/calendar.h"
+#include "domains/common/store.h"
 
 #define ND_IDIS_MAX_DEMAND 30
 

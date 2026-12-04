@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Zero-residue guard for legacy APIs and tables (W0-01).
 
-Scans .c/.h files under domain/, components/ and targets/ for forbidden
-identifiers. A hit in domain/ or components/ is always a hard failure. A
+Scans .c/.h files under domains/, components/ and targets/ for forbidden
+identifiers. A hit in domains/ or components/ is always a hard failure. A
 hit under targets/ must be isolated in tools/legacy_symbols_temp.txt, one
 exact repo-relative path per line. The allowlist expires at W1-04 and must
 shrink: an entry whose file no longer contains a forbidden symbol is stale
@@ -79,7 +79,7 @@ def check(root: Path = ROOT) -> list[str]:
     errors = []
     for path in sorted(hits):
         symbols = ", ".join(sorted(hits[path]))
-        if path.startswith(("domain/", "components/")):
+        if path.startswith(("domains/", "components/")):
             errors.append(f"{path}: forbidden legacy symbol {symbols}")
         elif path not in allowed:
             errors.append(f"{path}: forbidden legacy symbol {symbols} "
@@ -88,7 +88,7 @@ def check(root: Path = ROOT) -> list[str]:
     for entry in allowed:
         if not entry.startswith("targets/"):
             errors.append(f"{ALLOWLIST}: {entry} is not under targets/; "
-                          "domain/components hits are hard failures")
+                          "domains/components hits are hard failures")
         if entry not in hits:
             errors.append(f"{ALLOWLIST}: stale entry {entry} no longer "
                           "contains a forbidden symbol")
@@ -121,12 +121,12 @@ def self_check() -> bool:
 
         bad = root / "domain" / "bad.h"
         bad.write_text("enum { CommTab };\n")
-        if not any("domain/bad.h" in error for error in check(root)):
+        if not any("domains/bad.h" in error for error in check(root)):
             print("legacy symbols self-check failed: CommTab in domain passed")
             return False
 
         allowlist.write_text(f"# Temporary residue; expires {EXPIRY}.\n"
-                             "domain/bad.h\n")
+                             "domains/bad.h\n")
         if not any("not under targets/" in error for error in check(root)):
             print("legacy symbols self-check failed: allowlisted domain hit passed")
             return False
@@ -163,7 +163,7 @@ def main() -> int:
         print(f"error: {error}", file=sys.stderr)
     if errors:
         return 1
-    print(f"legacy symbols ok (0 in domain/components, {len(scan())} "
+    print(f"legacy symbols ok (0 in domains/components, {len(scan())} "
           "allowlisted targets files)")
     return 0
 

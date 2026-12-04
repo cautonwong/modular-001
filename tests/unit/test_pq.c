@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/events/pq.h"
+#include "domains/telemetry/events/pq.h"
 
 static nd_pq_state_storage_t storage;
 static nd_pq_state_t *state;

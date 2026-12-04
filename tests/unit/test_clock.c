@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/common/clock.h"
+#include "domains/common/clock.h"
 
 static nd_clock_config_t config;
 

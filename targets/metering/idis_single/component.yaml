@@ -1,0 +1,6 @@
+name: target.metering.idis_single
+version: 0.1.0
+layer: product
+paths: [targets/metering/idis_single]
+dependencies: []
+legacy: false

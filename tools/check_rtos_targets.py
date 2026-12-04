@@ -3,7 +3,7 @@
 
 Under docs/device-model.md a target that switches RTOS is copied and owns
 FreeRTOSConfig.h and freertos.c. The FreeRTOS kernel itself stays under
-infra/third_party; shared domain/components must not include it.
+infra/third_party; shared domains/components must not include it.
 """
 import os
 import re

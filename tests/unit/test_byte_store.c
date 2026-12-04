@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "infra/memory/byte_store.h"
+#include "components/storage/memory/byte_store.h"
 
 static unsigned char data[64];
 static nd_byte_store_t store;

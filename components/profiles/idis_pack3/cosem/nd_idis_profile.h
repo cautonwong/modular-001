@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/clock_value.h"
+#include "domains/common/clock_value.h"
 #include "components/profiles/idis_pack3/cosem/nd_clock_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_profile_store.h"
 

@@ -2,21 +2,17 @@
 # beyond tools/mutable_globals_frozen.txt. Fields are tab separated:
 #   path <TAB> name <TAB> reason <TAB> YYYY-MM-DD <TAB> approved-by
 # An expired exception fails CI. Remove the line and the global when it ends.
-targets/stategrid_meter/app/timer_adapter.c	ndv_time_link_instance	W1-01: caller-owned timer table replacing the infra time_link writable global	2026-12-31	HFP-3.0 W1-01 spec
-targets/stategrid_meter/app/stategrid_meter_entry.c	s_bus_storage	W1-01: caller-owned subscription table replacing the components/core/bus writable global	2026-12-31	HFP-3.0 W1-01 spec
-targets/stategrid_meter/app/stategrid_meter_entry.c	s_bus	W1-01: handle to the caller-owned bus table replacing the components/core/bus writable global	2026-12-31	HFP-3.0 W1-01 spec
-targets/idis_single/app/wiring_idis.c	ndv_time_link_instance	W2-01a: moved from main.c; caller-owned timer table (W1-01)	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/wiring_idis.c	g_idis_app	W2-01a: moved from the twin main.c; single target composition aggregate	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_baremetal.c	systick_ticks	W2-01a: moved from baremetal.c; the bare-metal 10 ms tick counter	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	app_stack	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	app_tcb	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	worker_stack	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	worker_tcb	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	idle_stack	W2-01a: static FreeRTOS idle task storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	idle_tcb	W2-01a: static FreeRTOS idle task storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	save_queue_storage	W2-01a: static save queue storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	save_queue_buffer	W2-01a: static save queue control block replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	save_done_buffer	W2-01a: static save completion semaphore replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	save_queue	W2-01a: handle to the static save queue	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	save_done	W2-01a: handle to the static save semaphore	2027-06-30	HFP-3.0 W2-01a spec
-targets/idis_single/app/entry_freertos.c	critical_pending	W2-01a: worker/app single-writer critical-save flag	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/stategrid_single/app/timer_adapter.c	ndv_time_link_instance	W1-01: caller-owned timer table replacing the infra time_link writable global	2026-12-31	HFP-3.0 W1-01 spec
+targets/metering/idis_single/app/entry_baremetal.c	systick_ticks	W2-01a: moved from baremetal.c; the bare-metal 10 ms tick counter	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	app_stack	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	app_tcb	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	worker_stack	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	worker_tcb	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	idle_stack	W2-01a: static FreeRTOS idle task storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	idle_tcb	W2-01a: static FreeRTOS idle task storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	save_queue_storage	W2-01a: static save queue storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	save_queue_buffer	W2-01a: static save queue control block replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	save_done_buffer	W2-01a: static save completion semaphore replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	save_queue	W2-01a: handle to the static save queue	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	save_done	W2-01a: handle to the static save semaphore	2027-06-30	HFP-3.0 W2-01a spec
+targets/metering/idis_single/app/entry_freertos.c	critical_pending	W2-01a: worker/app single-writer critical-save flag	2027-06-30	HFP-3.0 W2-01a spec

@@ -2,8 +2,8 @@
 #define ND_IC_DEMAND_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
-#include "domain/metering/demand_history.h"
+#include "domains/common/store.h"
+#include "domains/metering/demand_history.h"
 
 #define ND_IDIS_DEMAND_MAX 6
 

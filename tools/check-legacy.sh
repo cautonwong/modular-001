@@ -7,19 +7,19 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 includes=(
     -I "$root"
     -I "$root/components/core/types"
-    -I "$root/targets/stategrid_meter"
-    -I "$root/targets/stategrid_meter/app"
-    -I "$root/targets/stategrid_meter/protocol645"
+    -I "$root/targets/metering/stategrid_single"
+    -I "$root/targets/metering/stategrid_single/app"
+    -I "$root/targets/metering/stategrid_single/protocol645"
     -I "$root/components/protocol/dl645"
     -I "$root/components/protocol/dl698"
-    -I "$root/targets/stategrid_meter/board"
+    -I "$root/targets/metering/stategrid_single/board"
     -I "$root/infra/soc/v85xxp/v8500"
     -I "$root/infra/third_party/arm/cmsis"
     -I "$root/infra/soc/v85xxp/v8500/vendor"
     -I "$root/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc"
-    -I "$root/domain/display/legacy"
-    -I "$root/targets/stategrid_meter/tools/app_resource_tool"
-    -I "$root/targets/stategrid_meter/app/apps"
+    -I "$root/domains/common/display/legacy"
+    -I "$root/targets/metering/stategrid_single/tools/app_resource_tool"
+    -I "$root/targets/metering/stategrid_single/app/apps"
 )
 # -w keeps vendor noise down. The explicit -Werror flag still promotes
 # implicit declarations, which are defects even in legacy code.
@@ -27,25 +27,25 @@ flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w
        -Werror=implicit-function-declaration -fpermissive "${includes[@]}")
 
 files=(
-    components/core/types/utils.c
-    targets/stategrid_meter/app/uart_timeout_adapter.c
-    components/core/types/rtc.c
-    targets/stategrid_meter/app/metering/legacy/energy.c
-    targets/stategrid_meter/app/tariff/legacy/touFee.c
-    targets/stategrid_meter/app/metering/runstatus.c
-    targets/stategrid_meter/app/metering/static_checksum.c
-    targets/stategrid_meter/tools/app_resource_tool/resource_tool.c
-    targets/stategrid_meter/app/apps/app_meter_base_entry.c
-    targets/stategrid_meter/app/metering_energy_adapter.c
+    components/core/utils/utils.c
+    targets/metering/stategrid_single/app/uart_timeout_adapter.c
+    components/core/utils/rtc.c
+    targets/metering/stategrid_single/app/metering/legacy/energy.c
+    targets/metering/stategrid_single/app/tariff/legacy/touFee.c
+    targets/metering/stategrid_single/app/metering/runstatus.c
+    targets/metering/stategrid_single/app/metering/static_checksum.c
+    targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    targets/metering/stategrid_single/app/apps/app_meter_base_entry.c
+    targets/metering/stategrid_single/app/metering_energy_adapter.c
     components/profiles/stategrid_single/persistence/legacy_energy_codec.c
     components/profiles/stategrid_single/persistence/legacy_energy_store.c
-    targets/stategrid_meter/app/relay_control_adapter.c
-    targets/stategrid_meter/app/record_storage_adapter.c
-    targets/stategrid_meter/app/display_control_adapter.c
-    targets/stategrid_meter/app/stategrid_meter_entry.c
-    targets/stategrid_meter/app/stategrid_context.c
-    targets/stategrid_meter/app/tariff_lookup.c
-    targets/stategrid_meter/app/tariff_lookup_eeprom.c
+    targets/metering/stategrid_single/app/relay_control_adapter.c
+    targets/metering/stategrid_single/app/record_storage_adapter.c
+    targets/metering/stategrid_single/app/display_control_adapter.c
+    targets/metering/stategrid_single/app/stategrid_meter_entry.c
+    targets/metering/stategrid_single/app/stategrid_context.c
+    targets/metering/stategrid_single/app/tariff_lookup.c
+    targets/metering/stategrid_single/app/tariff_lookup_eeprom.c
 )
 
 errors="$(mktemp)"

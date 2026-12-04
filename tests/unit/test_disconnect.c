@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/load_control/disconnect.h"
+#include "domains/power_control/load_control/disconnect.h"
 
 static nd_disconnect_snapshot_storage_t storage;
 static nd_disconnect_snapshot_t *snapshot;

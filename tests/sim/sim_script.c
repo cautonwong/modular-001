@@ -8,9 +8,9 @@
 #include "cpu_surport.h"
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
-#include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/board/meter_config.h"
-#include "targets/stategrid_meter/board/uart_driver.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/board/meter_config.h"
+#include "targets/metering/stategrid_single/board/uart_driver.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 
 #define SIM_SCENARIO_MAX_EVENTS 96

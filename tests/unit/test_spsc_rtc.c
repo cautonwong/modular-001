@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "domain/common/rtc_event.h"
-#include "domain/common/spsc_ring.h"
+#include "domains/common/rtc_event.h"
+#include "domains/common/spsc_ring.h"
 
 static nd_spsc_storage_t ring_storage;
 static nd_rtc_events_storage_t events_storage;

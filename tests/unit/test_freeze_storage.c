@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "infra/storage/freeze_layout.h"
+#include "components/storage/engine/freeze_layout.h"
 
 void setUp(void) {}
 void tearDown(void) {}

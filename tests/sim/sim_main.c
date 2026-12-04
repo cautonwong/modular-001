@@ -13,7 +13,7 @@
 
 #include "resource_tool.h"
 #include "components/profiles/stategrid_single/include/resource_ids.h"
-#include "targets/stategrid_meter/app/ram_budget.h"
+#include "targets/metering/stategrid_single/app/ram_budget.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 
 #ifndef MAP_32BIT

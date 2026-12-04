@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/events/rtc.h"
+#include "domains/telemetry/events/rtc.h"
 
 void setUp(void) {}
 void tearDown(void) {}

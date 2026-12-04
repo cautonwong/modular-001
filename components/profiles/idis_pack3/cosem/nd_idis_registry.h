@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_axdr.h"
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 
 /*
  * External object registry, path C in docs/idis-object-registry.md.

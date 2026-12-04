@@ -21,11 +21,11 @@
 
 | 文件/目录 | 行数 | 内容 |
 | --- | --- | --- |
-| `targets/stategrid_meter/mapper_698` | 12,852（26 个 .c） | OIA1 分派、11 个 GET 类、6 个 SET 类、6 个 ACTION 类、记录选择器、factory 配置 |
-| `targets/stategrid_meter/mapper_645` | 9,131 | 17 个命令 handler、`CommTab`、格式检查表 |
-| `targets/stategrid_meter/app/fr_698_env_adapter.c` | 116 | 698 env 访问器 |
-| `targets/stategrid_meter/app/fr_645_env_adapter.c` | 162 | 645 env 访问器 |
-| `targets/stategrid_meter/app/adapters/fr_645_report.c` | 816 | 645 主动上报，名字是 645 但住在 target |
+| `targets/metering/stategrid_single/mapper_698` | 12,852（26 个 .c） | OIA1 分派、11 个 GET 类、6 个 SET 类、6 个 ACTION 类、记录选择器、factory 配置 |
+| `targets/metering/stategrid_single/mapper_645` | 9,131 | 17 个命令 handler、`CommTab`、格式检查表 |
+| `targets/metering/stategrid_single/app/fr_698_env_adapter.c` | 116 | 698 env 访问器 |
+| `targets/metering/stategrid_single/app/fr_645_env_adapter.c` | 162 | 645 env 访问器 |
+| `targets/metering/stategrid_single/app/adapters/fr_645_report.c` | 816 | 645 主动上报，名字是 645 但住在 target |
 
 最大的适配器文件：
 
@@ -63,7 +63,7 @@ target: stategrid_698_poll
 
 `fr_698_get/set/action` 是宏（`fr_698_comm.h:5-14`），固件展开为
 `nd_get/nd_set/nd_action`，WIN32 单测展开为 `__nd_get/__nd_set/__nd_action`。
-`nd_get` 由 `targets/stategrid_meter/tools/app_resource_tool/resource_tool.c:505`
+`nd_get` 由 `targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c:505`
 实现：`look_up_map` 遍历注册表，命中 `resource_map_698`
 （`mapper_698.c:2177`），后者按 OIA1 再分派到 `GET_x/SET_x/ACTION_x`。
 `res_map_698` 在 `stategrid_meter_entry.c:811` 注册。
@@ -98,7 +98,7 @@ target: fr_rx_645_entry                    (application/adapters/dl645/fr_645.c:
 | 0x1C | 远程控制 | `mapper_645/ctl_1c_*.c`（CommRemoteCtl_Process） |
 | 0x1D | 多功能口控制 | `mapper_645/ctl_other.c:209` |
 | 0x1F | 飞腾扩展 | `mapper_645/ctl_1f_other.c:19` |
-| 0xFA | 升级长帧 | `targets/stategrid_meter/upgrade/`（upgrade_file_handle） |
+| 0xFA | 升级长帧 | `targets/metering/stategrid_single/upgrade/`（upgrade_file_handle） |
 | 0x60 / 0x61 | 飞腾校表读/写 | `mapper_645/ctl_60_ft.c`、`ctl_61_ft.c` |
 
 ### 2.3 target 反向调用适配器
@@ -135,7 +135,7 @@ env 头把 `void *instance` 当 service locator，返回内部字段的可写指
 | --- | --- | --- |
 | `fr_698_comm.h` | 3 | `nd_get/nd_set/nd_action` → `resource_tool.c:505` |
 | `fr_698.h` | 10 | `GET_record_sel_1/2/9` → `map_698_record/`；`check_record_table_oad__support`、`get_event_oad_class`、`read_event_report_flag_mode` → `get_3_Event.c`；`get_capture_list`、`update_connect_timeout_cnt` → `mapper_698.c`；`get_event_para_pack` → `app/events/legacy/gs_record.c:145`；`get_upreport_esam_rn_mac` → `security/fr_698_esam.c` |
-| `fr_698_esam.h` | 11 | 全部 `targets/stategrid_meter/security/fr_698_esam.c` |
+| `fr_698_esam.h` | 11 | 全部 `targets/metering/stategrid_single/security/fr_698_esam.c` |
 | `fr_report_frames.h` | 1 | `report_port_open` → `app/driver_entry.c:434` |
 | `fr_axdr.h` | 1 | `axdr_data_len_decode` 无实现（见第 7 节） |
 | `fr_698_env.h` | 33 | 见 3.1 |
@@ -154,11 +154,11 @@ include。现状：
 
 | 文件 | domain 头 |
 | --- | --- |
-| `security_mode_map.c/.h` | `domain/security/security_mode.h`、`security_request.h` |
-| `fr_698_security.c` | `domain/common/status.h`、`domain/security/*` |
-| `fr_report.c`、`fr_report_frames.c` | `domain/common/status.h` |
-| `dl698_time.c` | `domain/common/calendar.h` |
-| `record_capture_view.h` | `domain/events/record_capture.h` |
+| `security_mode_map.c/.h` | `domains/common/security/security_mode.h`、`security_request.h` |
+| `fr_698_security.c` | `domains/common/status.h`、`domains/common/security/*` |
+| `fr_report.c`、`fr_report_frames.c` | `domains/common/status.h` |
+| `dl698_time.c` | `domains/common/calendar.h` |
+| `record_capture_view.h` | `domains/telemetry/events/record_capture.h` |
 
 645 目前不 include domain。
 
@@ -198,7 +198,7 @@ include。现状：
   `rx_frames[6]`。
 - 回调/指针：`apdu`（FIFO 指针）、`security_data`、`send`、`forward`、
   `pipeline`（注释 to-be-deleted）、`connect_info`、`factory_version`。
-- 块大小：`targets/stategrid_meter/app/ram_budget.h` 的
+- 块大小：`targets/metering/stategrid_single/app/ram_budget.h` 的
   `STG_698_CHANNEL_SIZE` = `sizeof(context_698_t)` + 3 个 FIFO + 2000 + 2×544。
 - 死声明：`fr_698_context.h:130-131` 的 `ctx_698`、`client_ctx_698` 没有定义，
   也没有引用。

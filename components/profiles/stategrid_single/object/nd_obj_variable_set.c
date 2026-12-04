@@ -1,5 +1,5 @@
 #include "components/core/ports/resource_access.h"
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/profiles/stategrid_single/include/fr_645_report.h"
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"

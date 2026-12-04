@@ -11,7 +11,7 @@ echo "== host =="
 cmake -S tests -B "$BUILD" -G Ninja
 cmake --build "$BUILD"
 ctest --test-dir "$BUILD" --output-on-failure
-for acceptance in targets/idis_single/tests/acceptance/*.sh; do
+for acceptance in targets/metering/idis_single/tests/acceptance/*.sh; do
     bash "$acceptance" "$BUILD/idis_host_runner"
 done
 python3 tools/check_idis_audit.py "$BUILD/idis_host_runner"
@@ -28,7 +28,7 @@ for variant in "baremetal poll" "baremetal irq" "freertos poll" "freertos irq"; 
     runtime=$1
     transport=$2
     image_build="${FW_BUILD}-${runtime}-${transport}"
-    cmake -S targets/idis_single/build -B "$image_build" -G Ninja \
+    cmake -S targets/metering/idis_single/build -B "$image_build" -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/arm-none-eabi.cmake" \
         -DFREERTOS_KERNEL_DIR="$FREERTOS_KERNEL_DIR" \
         -DAPP_RUNTIME="$runtime" -DND_BOARD_TRANSPORT="$transport"

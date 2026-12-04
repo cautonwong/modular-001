@@ -2,8 +2,8 @@
 #define ND_IC_DATA_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/events/power_failure.h"
-#include "domain/common/store.h"
+#include "domains/telemetry/events/power_failure.h"
+#include "domains/common/store.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_event.h"
 
 int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,

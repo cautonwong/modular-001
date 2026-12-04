@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/events/over_current.h"
+#include "domains/telemetry/events/over_current.h"
 
 static nd_over_current_state_storage_t storage;
 static nd_over_current_state_t *state;

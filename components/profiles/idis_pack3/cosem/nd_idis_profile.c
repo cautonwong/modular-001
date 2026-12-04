@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "domain/freeze/capture.h"
-#include "domain/freeze/schedule.h"
+#include "domains/telemetry/freeze/capture.h"
+#include "domains/telemetry/freeze/schedule.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_capture.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"

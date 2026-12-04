@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-#include "domain/common/profile_status.h"
-#include "domain/events/event_log.h"
+#include "domains/common/profile_status.h"
+#include "domains/telemetry/events/event_log.h"
 #include "components/profiles/idis_pack3/cosem/nd_alarm_state.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profile.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profiles.h"

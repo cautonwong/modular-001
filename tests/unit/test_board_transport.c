@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/board/board_transport.h"
+#include "targets/metering/stategrid_single/board/board_transport.h"
 
 static int hw_start_calls;
 static int hw_stop_calls;

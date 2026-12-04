@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_extended_register.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"

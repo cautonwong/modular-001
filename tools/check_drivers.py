@@ -28,7 +28,7 @@ BANNED_INCLUDES = (
 BANNED_PREFIXES = (
     "kernel/",
     "targets/",
-    "domain/",
+    "domains/",
     "components/",
 )
 BANNED_TOKENS = (

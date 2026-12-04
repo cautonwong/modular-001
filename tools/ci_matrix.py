@@ -210,7 +210,49 @@ def acquire_ci_lock(root: Path, quiet: bool = False):
     return handle
 
 
+def discover_targets(root: Path) -> list[Path]:
+    """Host plus every buildable target under targets/<line>/<product>/."""
+    found = [root / "targets" / "host"]
+    for line in sorted(path for path in (root / "targets").iterdir()
+                       if path.is_dir()):
+        if line.name == "host":
+            continue
+        if target_kind(line) != "skip":
+            found.append(line)
+            continue
+        found.extend(sorted(path for path in line.iterdir()
+                            if path.is_dir() and target_kind(path) != "skip"))
+    return found
+
+
 def lock_self_check() -> bool:
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        first = acquire_ci_lock(root, quiet=True)
+        if first is None:
+            return False
+        second = acquire_ci_lock(root, quiet=True)
+        if second is not None:
+            second.close()
+            first.close()
+            return False
+        build = root / "build"
+        build.mkdir()
+        build.rmdir()
+        after_wipe = acquire_ci_lock(root, quiet=True)
+        if after_wipe is not None:
+            after_wipe.close()
+            first.close()
+            return False
+        first.close()
+        third = acquire_ci_lock(root, quiet=True)
+        if third is None:
+            return False
+        third.close()
+    return True
+
+
+
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         first = acquire_ci_lock(root, quiet=True)
@@ -311,7 +353,7 @@ def main() -> int:
     matrix.run("host:sim-san-test", ["ctest", "--test-dir", str(sim_build),
                                      "-R", "firmware_sim|firmware_acceptance",
                                      "--output-on-failure"])
-    run_target_acceptance(matrix, root / "targets" / "idis_single", sim_build,
+    run_target_acceptance(matrix, root / "targets" / "metering" / "idis_single", sim_build,
                           root, build_root, suffix="-san",
                           runner=sim_build / "idis_host_runner")
     matrix.run("host:sim-san-fuzz", [sys.executable,
@@ -356,6 +398,8 @@ def main() -> int:
         ("check:board-esam-deferral", [sys.executable, str(root / "tools/check_board_esam_deferral.py")]),
         ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py")]),
         ("check:layers", [str(root / "tools/check-layers.sh")]),
+        ("check:build-visibility", [sys.executable,
+                                    str(root / "tools/check_build_visibility.py")]),
         ("check:ci-registry", [sys.executable, str(root / "tools/check_ci_registry.py")]),
         ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
         ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
@@ -363,7 +407,7 @@ def main() -> int:
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
         ("check:tariff-limits", [sys.executable, str(root / "tools/check_tariff_limits.py")]),
         ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
-                                "--source", str(root / "targets/stategrid_meter/protocol698/nd698_core.c"),
+                                "--source", str(root / "targets/metering/stategrid_single/protocol698/nd698_core.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/check_ram_budget_counts.py")]),
         ("check:budgets", [sys.executable, str(root / "tools/check_budgets.py"),
@@ -379,7 +423,7 @@ def main() -> int:
     ]:
         matrix.check(label, command)
 
-    targets = sorted(path for path in (root / "targets").iterdir() if path.is_dir())
+    targets = discover_targets(root)
     for target in targets:
         if target_kind(target) in ("skip", "host"):
             continue

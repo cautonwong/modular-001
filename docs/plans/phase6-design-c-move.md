@@ -18,13 +18,13 @@
   - 5 个能力端口移到新组件 `core.ports`（core 层，application 和 protocol
     都可 include）：`pipeline_view.h`、`meter_base.{h,c}`、
     `platform.{h,c}`、`record_storage.{h,c}`、`resource_access.{h,c}`。
-  - `esam_result.{c,h}` 移到 `domain/security/`（语义分类属安全域）；
+  - `esam_result.{c,h}` 移到 `domains/common/security/`（语义分类属安全域）；
     `services.security` 组件随之为空，删除。
-  - `time_format.{c,h}` 移到 `domain/common/`（`services.time_format` 已依赖
+  - `time_format.{c,h}` 移到 `domains/common/`（`services.time_format` 已依赖
     domain.common，迁移自然；target 和 protocol 都可 include domain）；
     `services.time_format` 组件删除。
   - `application/ports/uart_timeout.h` 只被 target 消费并实现，随消费者迁到
-    `targets/stategrid_meter/app/`；`application/ports` 组件删除。
+    `targets/metering/stategrid_single/app/`；`application/ports` 组件删除。
 - 两个对象端口头内容字节不变，只换路径；每阶段用 sha256 对比证明。
 - 先搬边界、后重写：C 只搬位置和端口归属，行为不变；A 的状态机重写在新的
   `components/protocol/dl698|dl645` 内继续（原 P1–P6）。
@@ -34,9 +34,9 @@
 | 组件 | 目录 | 内容 | 依赖 |
 | --- | --- | --- | --- |
 | `core.ports` | `components/core/ports` | 共享能力端口与派发：`pipeline_view.h`、`meter_base.{h,c}`、`platform.{h,c}`、`record_storage.{h,c}`、`resource_access.{h,c}` | core.types, core.fifo |
-| `domain.security`（既有） | `domain/security` | 新增 `esam_result.{c,h}` | core.types |
-| `domain.common`（既有） | `domain/common` | 新增 `time_format.{c,h}` | core.types |
-| `protocol.dl698` | `components/protocol/dl698` | 全部 698 引擎/编解码/帧/会话/上报文件 + `nd_dl698_object_port.h` | core.ports, core.*, domain.security, domain.common, domain.*（按需） |
+| `domain.common.security`（既有） | `domains/common/security` | 新增 `esam_result.{c,h}` | core.types |
+| `domain.common`（既有） | `domains/common` | 新增 `time_format.{c,h}` | core.types |
+| `protocol.dl698` | `components/protocol/dl698` | 全部 698 引擎/编解码/帧/会话/上报文件 + `nd_dl698_object_port.h` | core.ports, core.*, domain.common.security, domain.common, domain.*（按需） |
 | `protocol.dl645` | `components/protocol/dl645` | 全部 645 引擎/帧/打包文件 + `nd_dl645_object_port.h` | core.ports, core.*, domain.common（按需） |
 | `protocol.dlms` | 不变 | DLMS | 不变 |
 
@@ -55,11 +55,11 @@
 - `dl645/*`（19 文件）→ `components/protocol/dl645/`（平铺）。
 - `application/ports/{pipeline_view.h,meter_base.*,platform.*,record_storage.*,
   resource_access.*}` → `components/core/ports/`（平铺，`core.ports`）。
-- `components/services/security/esam_result.{c,h}` → `domain/security/`；
+- `components/services/security/esam_result.{c,h}` → `domains/common/security/`；
   `services.security` 清单删除。
-- `components/services/time_format/time_format.{c,h}` → `domain/common/`；
+- `components/services/time_format/time_format.{c,h}` → `domains/common/`；
   `services.time_format` 清单删除。
-- `application/ports/uart_timeout.h` → `targets/stategrid_meter/app/`。
+- `application/ports/uart_timeout.h` → `targets/metering/stategrid_single/app/`。
 - `application/ports/component.yaml`、`application/adapters/*/component.yaml`
   删除；`application/ports` 目录删除。
 - 迁后 `phase6-design-a.md` §2 的重写去留表在新位置执行（删除
@@ -72,7 +72,7 @@
 - CBMC：`formal/cbmc/axdr_698_len.c` 的 include 改为新头路径；
   `tools/check_formal.sh` 的源路径改为新 .c；324 条属性数与属性名不变。
   定长跳过用 DLMS 头、脉冲 header 独立 harness，不引用适配器；Frama-C 证
-  `domain/common/store.c` 和 `infra/memory/*`，TLA+/Lean 不涉及，均零改动。
+  `domains/common/store.c` 和 `components/storage/memory/*`，TLA+/Lean 不涉及，均零改动。
 - `tools/conversion_baseline.txt` 的 `fr_axdr_codec.c` 路径同步。
 
 ## 4. 端口与门禁
@@ -83,11 +83,11 @@
   表计基座、管线视图），消费者是协议组件和 target；`application/ports`
   的旧归属取消。`docs/design/consumer-port.md` §2 的放置表补
   `core.ports` 行并说明这是共享能力端口的例外。
-- `esam_result` 归 `domain/security`（ESAM 结果分类是安全域语义）；
-  `time_format` 归 `domain/common`（日期/时间格式化是通用语义）。
+- `esam_result` 归 `domains/common/security`（ESAM 结果分类是安全域语义）；
+  `time_format` 归 `domains/common`（日期/时间格式化是通用语义）。
 - FORBIDDEN 不动。`check:components` 的组件归属、依赖、闭包照常；新清单
   必须列全路径。
-- 构建接线：EWP 源表和 include 组、`product.yaml` 闭包（源必须与 EWP 完全
+- 构建接线：EWP 源表和 include 组、`product.toml` 闭包（源必须与 EWP 完全
   相等）、`firmware_sim_manifest`（随 EWP）、`tests/CMakeLists` 源列表、
   conversion/public-struct/mutable-globals/unused-result/dead-code baseline
   路径、`check_product_callers`（公开函数必须有产品闭包 caller；测试专用
@@ -107,7 +107,7 @@
 线层时使用，不作为默认接收方。四个端口与对象端口同形：端口表 `static
 const`、不含 `void *ctx`；`record_ctx/report_ctx/security_ctx/esam_ctx`
 放在 `context_698_t`，与端口指针并列，组合根在
-`targets/stategrid_meter/app/stategrid_meter_entry.c` 一次绑定；方法第一
+`targets/metering/stategrid_single/app/stategrid_meter_entry.c` 一次绑定；方法第一
 参数传 ctx。对象端口头保持不变。
 
 **record_read**（`components/protocol/dl698/nd_dl698_record_port.h`）
@@ -144,12 +144,12 @@ typedef struct nd_dl698_record_port {
 ```
 
 OAD 到记录键、关联对象筛选、存储读取和打包在实现里
-（`targets/stategrid_meter/app/dl698_record_port.c` + `mapper_698`）。实现
+（`targets/metering/stategrid_single/app/dl698_record_port.c` + `mapper_698`）。实现
 不 include 协议头、不传协议指针或原始 RSD/RCSD 字节。`context_698_t.record_port`
 存端口表，`record_ctx` 指向 target 自己的绑定结构
 （`nd_dl698_record_ctx_t`：产品句柄、record_storage/resource/platform 端口、
 apdu 暂存和 object_size），组合根在
-`targets/stategrid_meter/app/stategrid_meter_entry.c` 每链路一次填充并绑定。
+`targets/metering/stategrid_single/app/stategrid_meter_entry.c` 每链路一次填充并绑定。
 单测：假端口验证适配器传参（解码值/容量/DAR）；实现单测验证 OAD→记录键和
 容量边界。
 
@@ -176,13 +176,13 @@ typedef struct nd_dl698_report_port {
 } nd_dl698_report_port_t;
 ```
 
-调度/列表/重试状态在 `targets/stategrid_meter/app/dl698_report_port.c`，按
+调度/列表/重试状态在 `targets/metering/stategrid_single/app/dl698_report_port.c`，按
 job 键或实现自持，协议值对象不携带不透明状态字节；线层编码
 （report_encoder、帧布局、list wire）留协议。绑定
 `context_698_t.report_port/report_ctx`。单测：假端口驱动 step
 （job→encode→commit）；实现单测覆盖列表增删和重试时序。
 
-调度/列表/重试状态在 `targets/stategrid_meter/app/dl698_report_port.c`；线层
+调度/列表/重试状态在 `targets/metering/stategrid_single/app/dl698_report_port.c`；线层
 编码（report_encoder、帧布局、list wire）留协议。绑定
 `context_698_t.report_port/report_ctx`。单测：假端口驱动 step
 （job→encode→commit）；实现单测覆盖列表增删和重试时序。
@@ -212,8 +212,8 @@ typedef struct nd_dl698_security_port {
 } nd_dl698_security_port_t;
 ```
 
-实现 `targets/stategrid_meter/security/security_verify_port.c`；策略表进实现，
-纯规则可用 `domain/security`。绑定
+实现 `targets/metering/stategrid_single/security/security_verify_port.c`；策略表进实现，
+纯规则可用 `domains/common/security`。绑定
 `context_698_t.security_port/security_ctx`。单测：假端口验证各验证选择的
 传参；实现单测覆盖 MAC 失败和 DAR 映射。
 
@@ -238,7 +238,7 @@ typedef struct nd_esam_port {
 } nd_esam_port_t;
 ```
 
-实现 `targets/stategrid_meter/security/esam_port.c`，包现有芯片 API。绑定
+实现 `targets/metering/stategrid_single/security/esam_port.c`，包现有芯片 API。绑定
 `context_698_t.esam_port/esam_ctx`。单测：假端口验证编排顺序；实现单测覆盖
 错误码和长度边界。
 
@@ -252,13 +252,13 @@ record/report 端口实现，不单独建端口。645 的 `read_password`、
   五个能力端口头）；EWP/product/tests/baseline 逐项清单；门禁口径已定
   （protocol-size 替换 adapters-size）。
 - C1 端口归位（2–3 天）：新建 `core.ports` 清单；移动 5 个能力端口、
-  `esam_result` 到 domain/security、`time_format` 到 domain/common、
+  `esam_result` 到 domains/common/security、`time_format` 到 domains/common、
   `uart_timeout.h` 到 target；删除 `application/ports` 与两个 services 清单；
   更新所有 include（adapters 此时仍在 application，include core/domain
   合法）、EWP、tests/CMakeLists、baselines。行为不变，语料证据。
 - C2 协议栈搬迁（2–3 天）：新建 `protocol.dl698`/`protocol.dl645` 清单；
   77 个文件迁入平铺目录；更新 repo-relative include、EWP、
-  product.yaml、tests/CMakeLists、baselines、formal 路径；删除
+  product.toml、tests/CMakeLists、baselines、formal 路径；删除
   `application/adapters`。仍在原位置时行为不变，语料证据。
 - C3 起重写按 A 的 P1–P6 在新位置执行，并按 <3,000 预算
   （`phase6-protocol-budget.md`）裁线层、迁业务。

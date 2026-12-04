@@ -2,7 +2,7 @@
 #define ND_IC_PUSH_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 #include "components/services/push/push.h"
 
 #define ND_IDIS_PUSH_OBJECTS_MAX 16

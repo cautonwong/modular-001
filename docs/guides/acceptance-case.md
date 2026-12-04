@@ -4,8 +4,8 @@
 
 ## 1. 位置和命名
 
-- IDIS target：`targets/idis_single/tests/acceptance/test_<area>.py`。
-- stategrid target：`targets/stategrid_meter/tests/acceptance/test_<area>.py`。
+- IDIS target：`targets/metering/idis_single/tests/acceptance/test_<area>.py`。
+- stategrid target：`targets/metering/stategrid_single/tests/acceptance/test_<area>.py`。
 - 用例 id 用 `<产品>.<行为>`，例如 `idis.power-failure`。
 - 一个文件放同一行为域的用例。不要按实现文件拆分。
 
@@ -19,7 +19,7 @@ python3 tools/new_acceptance_case.py --id idis.example-behavior \
   --require profiles=22 --restart-require registry=5
 ```
 
-生成 `targets/idis_single/tests/acceptance/test_<behavior>.py`，断言来自 `--require` 和 `--restart-require` 的 key=value。生成后按需补场景和预置数据。
+生成 `targets/metering/idis_single/tests/acceptance/test_<behavior>.py`，断言来自 `--require` 和 `--restart-require` 的 key=value。生成后按需补场景和预置数据。
 
 ## 3. 用例骨架
 
@@ -70,7 +70,7 @@ stategrid 的验收走 `tests/acceptance/run.py --sim <firmware_sim>`，用例�
 # IDIS
 python3 tests/acceptance/run.py \
   --runner build/ci-host/idis_host_runner \
-  --cases targets/idis_single/tests/acceptance \
+  --cases targets/metering/idis_single/tests/acceptance \
   --workdir /tmp/acc --evidence-dir /tmp/acc-ev
 
 # 只跑一条

@@ -18,7 +18,7 @@ merging duplicate wire layers.
 
 The engine instance is the per-link record the target already allocates: three
 `context_698_t` links bound at
-`targets/stategrid_meter/app/stategrid_meter_entry.c:231-245` and one
+`targets/metering/stategrid_single/app/stategrid_meter_entry.c:231-245` and one
 `ctx_645_server` bound at `stategrid_meter_entry.c:696-724`. No second
 allocation is introduced. State is grouped in that record; the public struct
 gate (`check:public-structs`) forbids new aggregate definitions in
@@ -180,7 +180,7 @@ Actions: K keep, R rewrite, S split, M merge, D delete. All 77 files listed
 
 | File | Lines | Action | Target |
 | --- | ---: | --- | --- |
-| `645id_table.h` | 174 | S | `fr_645_wire.h`; target declarations move to `targets/stategrid_meter/mapper_645/` |
+| `645id_table.h` | 174 | S | `fr_645_wire.h`; target declarations move to `targets/metering/stategrid_single/mapper_645/` |
 | `component.yaml` | 6 | K | same |
 | `ctl_other.h` | 35 | D | target declarations move to target |
 | `fr_645.c` | 691 | S | `fr_645_engine.c`, `fr_645_command.c`, `fr_645_session.c` |
@@ -213,7 +213,7 @@ Keep the proven codec; rewrite only the business around it.
 - The other CBMC harnesses are outside this tree: the fixed-size skipper uses
   `components/protocol/dlms/include/nd_axdr.h` (`formal/cbmc/axdr_skip.c:11`),
   energy-pulse headers use their own parser, and the two Frama-C/Eva proofs
-  target `domain/common/store.c` (`formal/frama-c/byte_store_eva.c`,
+  target `domains/common/store.c` (`formal/frama-c/byte_store_eva.c`,
   `sector_store_eva.c`). None reference the adapter, so none change.
 - `fr_axdr.c` splits by responsibility. Pure code: `axdr_decode` paths,
   `get_octet_string`, date/time conversion, RSD/CSD selectors 1/2/9 and
@@ -224,7 +224,7 @@ Keep the proven codec; rewrite only the business around it.
   `:1309`, `:1352`, `:1358`). That half moves to `fr_698_record.c`.
 - `read_record_data_form_698_protocol` stays a public wrapper over
   `fr_698_record.c` because target display/freeze adapters call it
-  (`targets/stategrid_meter/app/display_data_adapter.c:35`,
+  (`targets/metering/stategrid_single/app/display_data_adapter.c:35`,
   `freeze_data_adapter.c:176`).
 - If a later slice needs A-XDR outside 698, extract it then with its own proof;
   it is not part of this rewrite.
@@ -244,13 +244,13 @@ The two object ports are served unchanged.
   `fr_698_get.c:105`, `fr_698_set.c:109/113`, `fr_698_set.c:342` and
   `fr_698_action.c:69/73/165` disappear. GET classes 0x2/0x4 are added to the
   get map; the target `parameter` method already serves them
-  (`targets/stategrid_meter/app/dl698_object_port.c:108-164`).
+  (`targets/metering/stategrid_single/app/dl698_object_port.c:108-164`).
   ACTION-then-GET (choice 3) calls the GET command path through the same port.
 - **Delete `fr_698_comm.h/.c`** and the `nd_get`/`nd_set`/`nd_action`
   declarations. The adapter no longer names them.
 - **Remove the record trampoline**: the adapter calls `record_data_package`
   directly. `GET_record_sel_1/2/9` only call back into it
-  (`targets/stategrid_meter/mapper_698/map_698_record/record_sel_1.c:10-13`,
+  (`targets/metering/stategrid_single/mapper_698/map_698_record/record_sel_1.c:10-13`,
   `record_sel_2.c:10`, `record_sel_9.c:7`); delete the three functions, their
   prototypes (`fr_698.h:471-473`), target files and unit fakes.
 - **`resource_map_698`**: the adapter stops calling it; registration at
@@ -314,7 +314,7 @@ Residuals:
   compared. The claim becomes "same bytes under a defined value", so P2
   evidence includes a repeat run and ASan.
 - **Display OAD conversion ownership**: `display_id_to_oad` /
-  `display_oad_to_id` (`targets/stategrid_meter/app/display.c:426/489`) stay
+  `display_oad_to_id` (`targets/metering/stategrid_single/app/display.c:426/489`) stay
   target-owned. P6 moves them to the target's 698 mapper boundary or records
   the deferral against `docs/plans/phase5b-display-port-spec.md:47-49`; OAD
   never becomes an adapter display table.
@@ -378,7 +378,7 @@ Risks, in order:
    the target mapper keeps calling `nd_get`. Enforcing the terminal state here
    grows P1 into the target mapper; otherwise the zero-residue gate waits.
 3. **RAM/ROM.** `STG_698_CHANNEL_SIZE` is `sizeof(context_698_t)`
-   (`targets/stategrid_meter/app/ram_budget.h`); new phase fields must be
+   (`targets/metering/stategrid_single/app/ram_budget.h`); new phase fields must be
    offset by removing dead fields (`rx_count`, `pipeline`, dead globals at
    `fr_698_context.h:152-153`, `fr_645_context.h:79-93`). Every phase records
    stategrid ELF sections; IDIS must stay unchanged.

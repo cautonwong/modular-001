@@ -1,7 +1,7 @@
 #include "unity.h"
 
 
-#include "domain/events/cover_open.h"
+#include "domains/telemetry/events/cover_open.h"
 
 static nd_cover_open_state_storage_t storage;
 static nd_cover_open_state_t *state;

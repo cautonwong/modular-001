@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/spsc_ring.h"
+#include "domains/common/spsc_ring.h"
 
 #define MAX_ITEMS 16u
 

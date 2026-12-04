@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
+#include "domains/metering/pulse_lane.h"
 
 static nd_energy_channel_id_t channel_of(nd_energy_direction_t direction)
 {

@@ -26,7 +26,7 @@
 | 跨层共享能力（存储、平台、资源、表计基座、管线视图） | `components/core/ports/<capability>.h` | `targets/<t>/app/` 的对应适配器 |
 | `components/services/mbus` | `components/services/mbus/` 下的公开端口头（新增） | `targets/<t>/app/mbus_adapter.c` |
 | `infra/drivers/metering/rn8209` | `infra/drivers/metering/rn8209/rn8209.h` 的 bus 端口 | `targets/<t>/board/board_rn8209.c` |
-| domain 聚合 | `domain/<context>/<aggregate>_port.h` | `targets/<t>/app/` 或 `infra/` 的具体实现 |
+| domain 聚合 | `domains/<context>/<aggregate>_port.h` | `targets/<t>/app/` 或 `infra/` 的具体实现 |
 
 `components/core/ports` 是共享能力端口的例外：同一能力同时被多个层（如协议组件和 target）消费时，端口头放在 core 层，实现仍在组合根，调用方各自 include core；不因此放宽任何 FORBIDDEN 边。
 
@@ -101,7 +101,7 @@ display、freeze、event 这类内部模块不 include 协议端口，也不复�
 - 端口结构。它是固定接口，不是按 key 查找。
 - 组合根里的显式 `switch` 或 `if`。
 - 构建期生成器生成的显式 `switch`。生成物签入、可 review，运行时没有表。
-- 不是分派的 const 数据。引脚表、校准表、布局表、`product.yaml`、`component.yaml`。
+- 不是分派的 const 数据。引脚表、校准表、布局表、`product.toml`、`component.yaml`。
 
 端口和表的区别。
 
@@ -162,7 +162,7 @@ display、freeze、event 这类内部模块不 include 协议端口，也不复�
 
 ### 10.4 domain
 
-domain 聚合需要存储、分配器和时钟。聚合在自己的头文件里定义端口，例如 `domain/common/store.h`、`domain/common/parameter_store.h`。组合根把端口绑到 target 或 infra 的具体实现。domain 不 include infra 或 target。
+domain 聚合需要存储、分配器和时钟。聚合在自己的头文件里定义端口，例如 `domains/common/store.h`、`domains/common/parameter_store.h`。组合根把端口绑到 target 或 infra 的具体实现。domain 不 include infra 或 target。
 
 ## 11. 与现有文档的关系
 

@@ -20,7 +20,7 @@ from runner import RunnerHarness  # noqa: E402
 from sim import HarnessError, SimHarness, SimRun, SimTimeout, evidence_record  # noqa: E402
 from sim import write_jsonl  # noqa: E402
 
-DEFAULT_CASE_DIR = ROOT / "targets/stategrid_meter/tests/acceptance"
+DEFAULT_CASE_DIR = ROOT / "targets/metering/stategrid_single/tests/acceptance"
 
 STATUS_EXIT = {
     "clean": 0,

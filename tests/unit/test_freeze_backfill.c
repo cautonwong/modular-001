@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/freeze/backfill.h"
+#include "domains/telemetry/freeze/backfill.h"
 
 void setUp(void) {}
 

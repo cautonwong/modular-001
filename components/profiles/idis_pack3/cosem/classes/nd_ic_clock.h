@@ -2,8 +2,8 @@
 #define ND_IC_CLOCK_H
 
 #include "components/protocol/dlms/include/nd_cosem_port.h"
-#include "domain/common/clock.h"
-#include "domain/common/store.h"
+#include "domains/common/clock.h"
+#include "domains/common/store.h"
 #include "components/profiles/idis_pack3/cosem/nd_clock_port.h"
 
 typedef struct {

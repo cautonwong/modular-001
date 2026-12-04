@@ -71,7 +71,7 @@ void nd_eeprom_block_init(nd_eeprom_block_t *block, nd_eeprom_t *device,
     };
 }
 
-nd_block_ops_t *nd_eeprom_block_port(nd_eeprom_block_t *block)
+nd_driver_block_ops_t *nd_eeprom_block_port(nd_eeprom_block_t *block)
 {
     return block != NULL ? &block->ops : NULL;
 }
@@ -130,7 +130,7 @@ void nd_flash_block_init(nd_flash_block_t *block, nd_mx25l3206e_t *device,
     };
 }
 
-nd_block_ops_t *nd_flash_block_port(nd_flash_block_t *block)
+nd_driver_block_ops_t *nd_flash_block_port(nd_flash_block_t *block)
 {
     return block != NULL ? &block->ops : NULL;
 }

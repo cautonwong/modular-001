@@ -31,7 +31,7 @@ this commit. `components/protocol` holds DLMS only (5 `.c`, 821 lines).
   commit. If it is refused, B collapses to candidate A; the only fallback that
   passes gates is putting the cores under `components/services` (application may
   include services), which mislabels wire codecs as shared services.
-- The only firmware consumer is stategrid (`products/meter_electricity_single_phase_cn/product.yaml:3`);
+- The only firmware consumer is stategrid (`targets/metering/stategrid_single/product.toml:3`);
   `comm_plc` is a non-firmware source assembly. Reuse is prospective. What
   survives scrutiny is proof/test ownership and header hygiene, not sharing.
 
@@ -207,15 +207,15 @@ Gate updates required by the move:
   so this is review-enforced accuracy, not a checker failure.
 - `tools/conversion_baseline.txt:7`: path for the 8 `-Wconversion` warnings.
 - `tests/unit/test_fr_axdr_codec.c:3` include; `tests/CMakeLists.txt:160`.
-- EWP `targets/stategrid_meter/iar for arm/VG_DTZY.ewp:2318` source entry and
+- EWP `targets/metering/stategrid_single/iar for arm/VG_DTZY.ewp:2318` source entry and
   the include-path group at `:360-361`; `firmware_sim_manifest.py` derives from
   the EWP, so the simulator follows automatically.
 - `tools/public_struct_baseline.txt` has no entry for the codec's function-only
   header, so no public-struct baseline change for phase 1.
 
 Frama-C needs no update. `formal/frama-c/byte_store_eva.c` proves
-`infra/memory/byte_store.c` and `sector_store_eva.c` proves
-`infra/memory/sector_store.c` (`tools/check_formal.sh:254-268`); neither
+`components/storage/memory/byte_store.c` and `sector_store_eva.c` proves
+`components/storage/memory/sector_store.c` (`tools/check_formal.sh:254-268`); neither
 includes adapter headers and neither has a cfg file. Any diff touching
 `formal/frama-c` in this phase is out of scope. TLA+ and Lean are also
 untouched: `BlockTransfer.tla` models IDIS DLMS block transfer, not the 698
@@ -246,7 +246,7 @@ candidate A, and it is the honest choice when the policy change has no owner.
   - `nd_dl645_report_port_t` replaces `report_push_data_judge`
     (`fr_645.c:630`), which currently receives `instance`, not the port
     context, and writes into the adapter's APDU buffer from the target
-    (`targets/stategrid_meter/app/adapters/fr_645_report.c:769`). New shape:
+    (`targets/metering/stategrid_single/app/adapters/fr_645_report.c:769`). New shape:
     `int append(void *ctx, uint8_t *buf, uint16_t capacity, uint8_t channel)`.
 - OAD/OI stay in adapters. The 698 port request carries `oad`/`oid`
   (`nd_dl698_object_port.h:17-32`); the target root switches on `oid`. OAD
@@ -277,7 +277,7 @@ corpus diff (226 runs / 2,413 artifacts, byte-identical except `trace.txt`).
   standalone `FORBIDDEN` review: `tools/check_components.py:36`, a positive
   self-check case for application→protocol, and docs `architecture.md:40,45`
   and `placement-seam.md:65`. (b) Fix the `remain_size` UB in
-  `targets/stategrid_meter/app/events/legacy/gs_record.c:705`: the local is
+  `targets/metering/stategrid_single/app/events/legacy/gs_record.c:705`: the local is
   passed uninitialized and dereferenced at `:689`; initialize it to
   `sizeof(data_buff)` or change `read_record_capture` to take a capacity.
   Evidence: focused unit test plus `host:strict` and corpus. (c) Record the

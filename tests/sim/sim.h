@@ -1,7 +1,7 @@
 #ifndef ND_TESTS_SIM_SIM_H
 #define ND_TESTS_SIM_SIM_H
 
-#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 #include <stdint.h>
 typedef struct {

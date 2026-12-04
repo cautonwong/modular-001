@@ -1,7 +1,7 @@
 #include "components/profiles/stategrid_single/object/nd_obj_record.h"
 
 #include "components/protocol/dl698/nd698_types.h"
-#include "domain/events/event_id.h"
+#include "domains/telemetry/events/event_id.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"

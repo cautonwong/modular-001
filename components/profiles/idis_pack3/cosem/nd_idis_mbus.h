@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 #include "components/services/mbus/mbus_client.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_mbus_value.h"
 

@@ -2,7 +2,7 @@
  * Prints the persisted offsets of the legacy aggregate root. Run from the repo
  * root:
  *
- *   gcc -std=gnu11 -DWIN32 -I . -I targets/stategrid_meter/app \
+ *   gcc -std=gnu11 -DWIN32 -I . -I targets/metering/stategrid_single/app \
  *       tools/legacy_probe.c -o /tmp/legacy_probe && /tmp/legacy_probe
  *
  * The values are frozen in

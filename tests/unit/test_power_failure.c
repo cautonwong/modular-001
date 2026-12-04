@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/events/power_failure.h"
+#include "domains/telemetry/events/power_failure.h"
 
 void setUp(void) {}
 

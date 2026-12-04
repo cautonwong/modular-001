@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/events/neutral_current.h"
+#include "domains/telemetry/events/neutral_current.h"
 
 static nd_neutral_current_state_storage_t storage;
 static nd_neutral_current_state_t *state;

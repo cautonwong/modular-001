@@ -53,8 +53,8 @@ ENERGY_RECORD_OFFSET = EEPROM_PERSISTENT_BLOCK_OFFSET + 3
 ENERGY_RECORD_SIZE = 172
 
 # Energy snapshot slots: composition-root defaults in
-# targets/stategrid_meter/app/metering_energy_adapter.h and the record format
-# in infra/storage/pulse_snapshot.h. Two 4-byte aligned slots; the region end
+# targets/metering/stategrid_single/app/metering_energy_adapter.h and the record format
+# in components/storage/engine/pulse_snapshot.h. Two 4-byte aligned slots; the region end
 # must stay above the allocator high-water mark and below BOARD_EEPROM_SIZE.
 ENERGY_SNAPSHOT_OFFSET = 0xC000
 ENERGY_SNAPSHOT_MAGIC = 0x4E445053  # "NDPS"
@@ -90,7 +90,7 @@ ENERGY_EC2_MONTH_SIZE = 12
 ENERGY_POWEROFF_FLAG = 0x5AA5
 ENERGY_POWEROFF_FLAG_OFFSET = EEPROM_PERSISTENT_BLOCK_OFFSET + 177
 
-# Record IDs from domain/events/event_id.h.
+# Record IDs from domains/telemetry/events/event_id.h.
 HOUR_FREEZE_RECORD_ID = 178
 DAY_FREEZE_RECORD_ID = 179
 MONTH_FREEZE_RECORD_ID = 181
@@ -269,7 +269,7 @@ def energy_snapshots(image: bytes) -> tuple[SnapshotSlot, ...]:
     """Decode both energy snapshot slots; the caller picks the latest valid.
 
     A slot is blank when its 12-byte header is all 0xFF. The CRC is standard
-    reflected CRC-32 over header + blob, which is what infra/storage/crc32.h
+    reflected CRC-32 over header + blob, which is what components/storage/engine/crc32.h
     implements.
     """
     slots = []

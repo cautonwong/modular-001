@@ -1,0 +1,7 @@
+name: storage.engine
+version: 0.1.0
+layer: storage
+paths: [components/storage/engine]
+dependencies: [domain.metering]
+# Host-only file I/O; the firmware engine has no stdio.
+exclude: [components/storage/engine/block_memory.c]

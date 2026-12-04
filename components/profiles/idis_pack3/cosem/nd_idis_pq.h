@@ -1,8 +1,8 @@
 #ifndef ND_IDIS_PQ_H
 #define ND_IDIS_PQ_H
 
-#include "domain/common/store.h"
-#include "domain/events/pq.h"
+#include "domains/common/store.h"
+#include "domains/telemetry/events/pq.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_event.h"
 #include "components/profiles/idis_pack3/cosem/nd_measurement_port.h"
 

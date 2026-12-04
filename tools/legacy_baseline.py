@@ -15,7 +15,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EWP = os.path.join(ROOT, "targets/stategrid_meter/iar for arm/VG_DTZY.ewp")
+EWP = os.path.join(ROOT, "targets/metering/stategrid_single/iar for arm/VG_DTZY.ewp")
 PROJ_DIR = os.path.dirname(EWP)
 
 # Symbols the IAR runtime and the C library provide at the final link. Any

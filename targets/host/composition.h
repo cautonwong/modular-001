@@ -4,12 +4,12 @@
 #include <stdint.h>
 
 #include "components/services/metering/application.h"
-#include "domain/common/parameter_store.h"
-#include "domain/common/store.h"
-#include "domain/load_control/load_control.h"
-#include "domain/metering/demand.h"
-#include "domain/metering/energy.h"
-#include "domain/metering/metering.h"
+#include "domains/common/parameter_store.h"
+#include "domains/common/store.h"
+#include "domains/power_control/load_control/load_control.h"
+#include "domains/metering/demand.h"
+#include "domains/metering/energy.h"
+#include "domains/metering/metering.h"
 
 typedef struct {
     nd_store_t *energy_store;

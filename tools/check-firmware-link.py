@@ -20,7 +20,7 @@ import legacy_baseline as baseline
 import product_manifest
 
 ROOT = Path(baseline.ROOT)
-GNU_DIR = ROOT / "targets/stategrid_meter/firmware/gnu"
+GNU_DIR = ROOT / "targets/metering/stategrid_single/firmware/gnu"
 
 
 def compile_one(source: Path, obj: Path, flags: list[str]) -> subprocess.CompletedProcess:
@@ -51,9 +51,10 @@ def main() -> int:
 
     product_sources = None
     if args.product:
-        product_file = ROOT / "products" / args.product / "product.yaml"
-        if not product_file.exists():
-            print(f"unknown product: {args.product}")
+        try:
+            product_file = product_manifest.find_product(args.product)
+        except product_manifest.ProductError as error:
+            print(error)
             return 1
         index = product_manifest.component_index()
         ordered, errors = product_manifest.closure(product_file, index)
@@ -63,7 +64,7 @@ def main() -> int:
         product_sources = []
         seen = set()
         for name in ordered:
-            for source in product_manifest.component_sources(index[name]):
+            for source in product_manifest.component_sources(index[name], index):
                 key = os.path.normpath(str(source))
                 if key not in seen:
                     seen.add(key)

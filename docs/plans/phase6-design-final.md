@@ -14,7 +14,7 @@
   复用收益是预期的（固件消费者只有 stategrid 一个），而形式化路径和
   2,413 工件字节一致的风险是实打实的。
 - 从 B 吸收三处（graft）：
-  1. 构建接线附录：每个阶段同步 EWP、product.yaml 闭包、
+  1. 构建接线附录：每个阶段同步 EWP、product.toml 闭包、
      firmware_sim_manifest（随 EWP 派生）、tests/CMakeLists、conversion/
      public-struct/unused-result/mutable-globals/dead-code baseline，以及
      check_product_callers 的“测试专用 helper 必须 static”规则。
@@ -72,7 +72,7 @@ keep/rewrite/split/merge/delete 以 `phase6-design-a.md` §2 为准。要点：
 - 拆分：`fr_698.h`（入口/上报/记录三个公开头）、`fr_axdr.c`（纯解码 vs
   记录打包）、`fr_698_frame.c` 从 matcher/pack 合并而来、
   `645id_table.h`（wire 常量留 `fr_645_wire.h`，target mapper 声明移到
-  `targets/stategrid_meter/mapper_645/`）。
+  `targets/metering/stategrid_single/mapper_645/`）。
 - 645 适配器不再声明 target 函数：`ctl_other.h` 删除后，其声明与
   `645id_table.h` 的 target 原型一起进 mapper_645 的公开头。
 - 645 上报回调签名按 graft 带 channel；密码改为
@@ -89,7 +89,7 @@ keep/rewrite/split/merge/delete 以 `phase6-design-a.md` §2 为准。要点：
   （`fr_698_record.c`，读 `ctx->resource/record_storage/platform` 和 target
   capture helper）。`read_record_data_form_698_protocol` 保持公开包装，
   display/freeze 适配器继续调用。
-- Frama-C/Eva 证明的是 `domain/common/store.c` 和 `infra/memory/*`，不引用
+- Frama-C/Eva 证明的是 `domains/common/store.c` 和 `components/storage/memory/*`，不引用
   适配器，零改动。TLA+/Lean 不涉及。
 
 ## 4. 端口
@@ -115,7 +115,7 @@ keep/rewrite/split/merge/delete 以 `phase6-design-a.md` §2 为准。要点：
 每阶段独立落地、行为不变；oracle 是 114 条验收（verdict=clean）、226 run /
 2,413 工件语料（仅 `trace.txt` 不同）、`host:strict`、`host:sim-san`，
 IDIS 数值不动。每阶段同时更新构建接线：EWP 源表与 include 组、
-product.yaml 闭包（`product_manifest.py` 会 rglob 组件路径下所有 .c）、
+product.toml 闭包（`product_manifest.py` 会 rglob 组件路径下所有 .c）、
 `tests/CMakeLists.txt` 源列表、conversion/public-struct/unused-result/
 mutable-globals/dead-code baseline；新 helper 保持 static 以过
 `check:product_callers`；`check-firmware-link` 要求 product 闭包源与 EWP

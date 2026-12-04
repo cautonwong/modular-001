@@ -15,11 +15,11 @@
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_esam_port.h"
 #include "components/core/ports/meter_base_queries.h"
-#include "domain/security/security_mode.h"
+#include "domains/common/security/security_mode.h"
 #include "infra/drivers/security/esam/esam.h"
-#include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/board/board_esam.h"
-#include "targets/stategrid_meter/security/dl698_esam_port.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/board/board_esam.h"
+#include "targets/metering/stategrid_single/security/dl698_esam_port.h"
 
 /* Exactly the product cache size from STG_698_APDU_CACHE_SIZE so ASan
  * polices the boundary of the buffer the port shares with the chip layer. */

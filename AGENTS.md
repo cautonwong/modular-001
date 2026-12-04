@@ -127,7 +127,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 - 依赖方向按层：core → domain → components（protocol/services）→
   infra/platform → targets。`domain` 不依赖平台；`components/services` 可依赖
-  core/domain/services，`components/protocol` 可依赖 core/domain/services/
+  core/domains/services，`components/protocol` 可依赖 core/domains/services/
   protocol；`infra` 放 SoC、驱动、板级和 RTOS；`targets` 是产品组合根。
   `application/` 层已删除（用例编排在 `components/services`，协议适配在
   `components/protocol`）；`check:components` 与 `check:layers` 对
@@ -138,9 +138,9 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - 目录结构表达边界。能用依赖图、include 方向、命名和清单检查强制的，不在本文
   重复。见 `docs/platform-layout.md`、`docs/guides/component-standard.md`、
   `docs/guides/port-binding.md`。
-- 产品构建的 domain 源列表从 `product.yaml` 经
+- 产品构建的 domain 源列表从 `product.toml` 经
   `tools/product_manifest.py --cmake` 解析，CMake 不再 GLOB 目录。清单里没有的
-  组件不会进固件；加组件先改 `product.yaml`。
+  组件不会进固件；加组件先改 `product.toml`。
 - 不新增可变全局。端口和聚合通过构造注入。public 头必须独立可编译。
 - 协议行为以 698 规范和现有语料为准，645 以语料和验收矩阵为准。实现与规范或
   语料不一致时，在代码注释给条款号或语料用例位置；有意偏离写理由。执行：评审项

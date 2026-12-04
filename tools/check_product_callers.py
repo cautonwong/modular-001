@@ -258,25 +258,11 @@ def verification(path, root):
     return bool({"tests", "formal"} & set(parts)) or parts[:2] == ("targets", "host")
 
 
-def claimed_targets(product, claims, root):
-    """Target directories a product's component paths claim."""
-    names = set()
-    for claimed in claims.get(product, []):
-        parts = Path(claimed).relative_to(root).parts
-        if len(parts) > 1 and parts[0] == "targets":
-            names.add(parts[1])
-    return names
-
-
-def product_targets(product, spec, claims, root):
-    targets = set()
-    if spec[0] == "ninja":
-        if len(spec) > 2:
-            targets.add(spec[2])
-        else:
-            targets.add(Path(spec[1]).name.removeprefix("ci-"))
-    targets |= claimed_targets(product, claims, root)
-    return {name for name in targets if (root / "targets" / name).is_dir()}
+def product_targets(product, spec, root):
+    if len(spec) > 2:
+        return {name for name in (spec[2],)
+                if (root / "targets" / name).is_dir()}
+    return set()
 
 
 def target_sources(targets, root):
@@ -290,13 +276,13 @@ def target_sources(targets, root):
     return texts
 
 
-def product_closure(product, spec, index, claims, root=ROOT):
-    product_file = root / "products" / product / "product.yaml"
+def product_closure(product, spec, index, root=ROOT):
+    product_file = product_manifest.find_product(product, root)
     groups, errors = product_manifest.product_sources(product_file, index)
     if errors:
         raise SystemExit(f"{product}: {'; '.join(errors)}")
     closure = {path.resolve() for _component, sources in groups for path in sources}
-    closure |= set(target_sources(product_targets(product, spec, claims, root), root))
+    closure |= set(target_sources(product_targets(product, spec, root), root))
     return closure
 
 
@@ -330,15 +316,14 @@ def check():
     typedefs = header_typedefs(ROOT)
     projects = check_components.ewp_projects(ROOT)
     declarations = header_declarations(ROOT, components.values(), typedefs)
-    claims = usage.product_target_claims(index)
-    firmware, errors = usage.firmware_products(ROOT, claims)
+    firmware, errors = usage.firmware_products(ROOT)
     errors = list(errors)
     for product, spec in sorted(firmware.items()):
-        closure = product_closure(product, spec, index, claims)
+        closure = product_closure(product, spec, index)
         texts = {path: path.read_text(encoding="utf-8", errors="replace")
                  for path in closure}
         selected, selection_errors = product_manifest.closure(
-            ROOT / "products" / product / "product.yaml", index)
+            product_manifest.find_product(product), index)
         errors.extend(selection_errors)
         checked = 0
         for name in selected:
@@ -362,42 +347,42 @@ def tree_check():
     with tempfile_root() as root:
         components = {
             name: {"name": f"demo.{name}", "layer": "domain",
-                   "paths": [f"domain/{name}"]}
+                   "paths": [f"domains/{name}"]}
             for name in ("a", "b", "c", "d")
         }
         for name in ("a", "b", "c", "d"):
-            directory = root / "domain" / name
+            directory = root / "domains" / name
             directory.mkdir(parents=True)
             (directory / f"{name}.h").write_text(
                 f"int nd_{name}(void);\n", encoding="utf-8")
-        (root / "domain" / "c" / "c.c").write_text(
-            '#include "domain/c/c.h"\nint nd_c(void) { return 0; }\n',
+        (root / "domains" / "c" / "c.c").write_text(
+            '#include "domains/c/c.h"\nint nd_c(void) { return 0; }\n',
             encoding="utf-8")
         (root / "targets" / "one" / "app").mkdir(parents=True)
         (root / "targets" / "one" / "app" / "one.c").write_text(
-            '#include "domain/a/a.h"\n'
+            '#include "domains/a/a.h"\n'
             "void one(void) { nd_a(); }\n", encoding="utf-8")
         (root / "targets" / "one" / "tests").mkdir(parents=True)
         (root / "targets" / "one" / "tests" / "test_one.c").write_text(
-            '#include "domain/d/d.h"\n'
+            '#include "domains/d/d.h"\n'
             "void test(void) { nd_d(); }\n", encoding="utf-8")
         (root / "targets" / "host").mkdir(parents=True)
         (root / "targets" / "host" / "host_main.c").write_text(
-            '#include "domain/d/d.h"\n'
+            '#include "domains/d/d.h"\n'
             "void host(void) { nd_d(); }\n", encoding="utf-8")
         (root / "targets" / "two" / "app").mkdir(parents=True)
         (root / "targets" / "two" / "app" / "two.c").write_text(
-            '#include "domain/b/b.h"\n'
+            '#include "domains/b/b.h"\n'
             "void two(void) { nd_b(); }\n", encoding="utf-8")
 
         typedefs = set()
         declarations = {}
         for name in ("a", "b", "c", "d"):
-            declarations[(root / "domain" / name / f"{name}.h").resolve()] = {
+            declarations[(root / "domains" / name / f"{name}.h").resolve()] = {
                 f"nd_{name}"}
         closure = target_sources({"one"}, root)
-        closure[(root / "domain" / "c" / "c.c").resolve()] = (
-            root / "domain" / "c" / "c.c").read_text(encoding="utf-8")
+        closure[(root / "domains" / "c" / "c.c").resolve()] = (
+            root / "domains" / "c" / "c.c").read_text(encoding="utf-8")
         test_text = (root / "targets" / "one" / "tests" / "test_one.c").read_text(
             encoding="utf-8")
         host_text = (root / "targets" / "host" / "host_main.c").read_text(

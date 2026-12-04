@@ -570,7 +570,7 @@ include 点清单（S4/S7 一次替换；协议内部用户在 S2/S3 随旧文�
 这里列的是 target 与测试的存量）：
 
 - `fr_698.h`（43 个 target + 3 个测试）：
-  - `targets/stategrid_meter/app/`：`adapters/fr_645_report.c`、
+  - `targets/metering/stategrid_single/app/`：`adapters/fr_645_report.c`、
     `apps/app_meter_base_entry.c`、`display_data_adapter.c`、
     `dl698_object_port.c`、`freeze_data_adapter.c`、`metering/runstatus.c`、
     `relay_control_adapter.c`、`stategrid_context.h`、
@@ -738,8 +738,8 @@ typedef struct { nd698_status_t status; int dar; } nd698_result_t;
 `fr_645_data.c`、`fr_645_password.c`、`fr_645_message.h` 及对应头。
 `struct context_645_t` 不删除，按 §3.7 收窄为端口链路上下文并移入
 `nd645_types.h`。三个 target 依赖的头不做删除：`645id_table.h` 与
-`ctl_other.h` 移入 `targets/stategrid_meter/mapper_645/`，`fr_645_report.h`
-移入 `targets/stategrid_meter/app/adapters/`（常量并入 `nd645_types.h`）。
+`ctl_other.h` 移入 `targets/metering/stategrid_single/mapper_645/`，`fr_645_report.h`
+移入 `targets/metering/stategrid_single/app/adapters/`（常量并入 `nd645_types.h`）。
 `fr_645_context.h` 变为 `nd645_types.h` 的转发头，S4 删除。
 
 ### 9.3 新文件集（698）
@@ -852,7 +852,7 @@ S3 按 §9.4 写 `nd645_types/frame/request/command/report/engine`，旧文件�
    `factor_mode`、`Pass02/04Err_Cnt` 和 EEPROM 密码块，且被 target mapper 在
    逐 DI 循环内调用（`ctl_11_read.c` 的 `Comm_Read`、`ctl_other.c` 的 clear /
    remote 路径）。收窄后的 `context_645_t`（§3.7）不含这些数据，因此按
-   “消费者定接口”迁到 `targets/stategrid_meter/mapper_645/dl645_policy.c`：
+   “消费者定接口”迁到 `targets/metering/stategrid_single/mapper_645/dl645_policy.c`：
    `nd645_ir_chl_check`、`nd645_cmp_password`。`PASSWORD_COUNT` effect 随之
    删除；`HANDLER_STORE` 仍由引擎在 0x14 帧上产生。
 2. **副作用/显示计时按 effect 交给 target**：`COMM_DISPLAY` 每帧一条，
@@ -1057,7 +1057,7 @@ S2 oracle 须 0 非 trace 差异；多 item SET/ACTION 与 then-GET 有单测覆
 13. CONNECT 机制端口：`nd_dl698_connect_security_port.h` 从 S2 起冻结；
     session 不直接调 target、meter_base setter 或 record_storage，所有
     状态写入走 effect。
-14. 日志：`components/core/types/utils.h` 的 `log_info`/`log_hex` 是空宏，
+14. 日志：`components/core/utils/utils.h` 的 `log_info`/`log_hex` 是空宏，
     host 语料不能钉日志文本；`log_wire_oracle` 只是兼容意图，不算已验证
     证据。若未来构建启用日志，需要另建语料 oracle。新引擎不携带空日志
     调用。

@@ -1,11 +1,11 @@
 #include "sim.h"
-#include "targets/stategrid_meter/board/relay_config.h"
+#include "targets/metering/stategrid_single/board/relay_config.h"
 
 #include <stdint.h>
 
 #include "cpu_surport.h"
 #include "driver_entry.h"
-#include "targets/stategrid_meter/board/board_io.h"
+#include "targets/metering/stategrid_single/board/board_io.h"
 
 /*
  * Hardware entry points that are not linked into the simulation. They are

@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "domain/common/store.h"
+#include "domains/common/store.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_energy_store.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_registry.h"
 

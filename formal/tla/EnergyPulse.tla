@@ -1,7 +1,7 @@
 --------------------------- MODULE EnergyPulse ----------------------------
 (***************************************************************************)
 (* An abstract model of the energy pulse journal engine in                 *)
-(* infra/storage/pulse_store.c, covering the protocol in                   *)
+(* components/storage/engine/pulse_store.c, covering the protocol in                   *)
 (* docs/design/energy-pulse-store.md sections 3 to 6.                      *)
 (*                                                                         *)
 (* The engine has two directions with unary bit lanes, a tariff marker     *)

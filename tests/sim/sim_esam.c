@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/board/board_esam.h"
+#include "targets/metering/stategrid_single/board/board_esam.h"
 
 /*
  * Scriptable ESAM chip model.

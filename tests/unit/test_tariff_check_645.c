@@ -2,11 +2,11 @@
 
 #include <string.h>
 
-#include "domain/tariff/tariff.h"
+#include "domains/power_control/tariff/tariff.h"
 
-#include "targets/stategrid_meter/protocol645/645id_table.h"
+#include "targets/metering/stategrid_single/protocol645/645id_table.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "components/profiles/stategrid_single/include/port.h"
 
 unsigned char SeasonTab_Format_Check(void *instance, unsigned char *Addr,

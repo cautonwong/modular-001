@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
+#include "domains/metering/pulse_lane.h"
 
 #define ND_IDIS_ENERGY_MAGIC 0x454E4531u
 

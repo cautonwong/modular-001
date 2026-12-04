@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/events/switch_err.h"
+#include "domains/telemetry/events/switch_err.h"
 
 void setUp(void) {}
 void tearDown(void) {}

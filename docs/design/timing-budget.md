@@ -56,7 +56,7 @@ CI 的 `check:budgets` 复用这份输出并把 `budget:` 行写进日志。
 ### 3.1 PERF 代码执行性能
 
 目标依据是 `docs/firmware-acceptance-matrix.md` 的 ACC-PERF-001 行，用例在
-`targets/stategrid_meter/tests/acceptance/test_timing_budget.py`。这条 P0 用例
+`targets/metering/stategrid_single/tests/acceptance/test_timing_budget.py`。这条 P0 用例
 已经约束输入到带周期戳的效果最多 1 个 pass，每 pass 14 个阶段各一次、顺序固定。
 本预算记录同一组数字，不新增期望。
 
@@ -84,7 +84,7 @@ sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于
 
 看门狗周期是 2 s。`infra/soc/v85xxp/v8500/v8500_for_single.c` 调
 `WDT_SetPeriod(WDT_2_SECS)`，`infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_wdt.h`
-定义 `WDT_2_SECS`。`targets/stategrid_meter/app/stategrid_meter_entry.c` 的
+定义 `WDT_2_SECS`。`targets/metering/stategrid_single/app/stategrid_meter_entry.c` 的
 `event_tick` 每个 pass 调一次 `mcu_clear_watchdog`。sim 把这个调用计成喂狗，
 测得最大间隔 1 个 pass，即 1 个模拟秒。真实最坏间隔包含 EEPROM 擦写和长上报
 循环，sim 的 EEPROM 延时是空操作（`tests/sim/sim_devices.c`），所以真实余量

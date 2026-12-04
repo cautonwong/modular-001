@@ -23,16 +23,16 @@ load span；分文件数字来自链接 map 的 `.text*`/`.rodata*` 输入段。
 
 | 区域 | 字节 | KiB | 说明 |
 |---|---:|---:|---|
-| `targets/stategrid_meter/app` | 54,808 | 53.5 | 计量、显示、冻结、事件、适配器、入口 |
-| `targets/stategrid_meter/mapper_698` | 47,948 | 46.8 | 旧 698 对象处理器与表 |
-| `targets/stategrid_meter/mapper_645` | 31,262 | 30.5 | 旧 645 处理器与 645 ID 表 |
+| `targets/metering/stategrid_single/app` | 54,808 | 53.5 | 计量、显示、冻结、事件、适配器、入口 |
+| `targets/metering/stategrid_single/mapper_698` | 47,948 | 46.8 | 旧 698 对象处理器与表 |
+| `targets/metering/stategrid_single/mapper_645` | 31,262 | 30.5 | 旧 645 处理器与 645 ID 表 |
 | `components/protocol/dl698` | 17,188 | 16.8 | 新 698 引擎 |
 | `libc/libgcc` | 14,206 | 13.9 | 软浮点 7.4 KiB；`asin/sqrt` 1.4 KiB；memcpy/memmove 1.2 KiB |
 | `infra/soc/v85xxp` | 9,420 | 9.2 | vendor 库与 SoC 文件 |
 | `tools (resource_tool)` | 6,510 | 6.4 | 旧资源管理器 |
 | `board` + `security` | 11,779 | 11.5 | 板级、ESAM 命令层 |
 | `components/protocol/dl645` | 2,850 | 2.8 | 新 645 引擎 |
-| 其余 domain/infra/core/persistence | ~18,000 | ~17.6 | 逐个小于 1 KiB |
+| 其余 domains/infra/core/persistence | ~18,000 | ~17.6 | 逐个小于 1 KiB |
 
 结论先说：mapper 层终态不存在，79 KB 的 645/698 旧处理器是**删除**，不是压缩；
 SoC 不走原厂 HAL，寄存器访问落到 target。`ARCHITECTURE.md` 规定协议自行定义
@@ -54,11 +54,11 @@ SoC 不走原厂 HAL，寄存器访问落到 target。`ARCHITECTURE.md` 规定�
 
 做法（不是压缩，是替换）：
 1. 协议组件保留不透明引擎和对象/记录/参数端口；对象语义从 mapper 迁到
-   `domain/<context>` 的业务聚合与 `app/` 的端口实现。
+   `domains/<context>` 的业务聚合与 `app/` 的端口实现。
 2. target 组合根实现对象端口，用生成器产出**签入的显式 `switch`**（按 ID
-   分派到 domain/适配器），运行时不建 key→handler 表；数据表保留为数据。
-3. 删除 `targets/stategrid_meter/mapper_645/` 及只喂它的适配文件；IAR 工程
-   与 `product.yaml` 同步删除源。
+   分派到 domains/适配器），运行时不建 key→handler 表；数据表保留为数据。
+3. 删除 `targets/metering/stategrid_single/mapper_645/` 及只喂它的适配文件；IAR 工程
+   与 `product.toml` 同步删除源。
 4. 清零判据：仓库内不再有 `CommTab`、`GET_record_sel_`、`resource_map_698`
    引用；目录不存在；`check:dead_code`、`check:layers`、`check:product-callers`
    通过。
@@ -97,7 +97,7 @@ double 运算。
 ## 5. 候选 D：旧资源管理器退役
 
 现状：`tools/app_resource_tool/resource_tool.c` 6.4 KiB，是旧块/参数/日志
-管理器，新的 `core/ports/resource_access` 与 `infra/memory` 已存在。
+管理器，新的 `core/ports/resource_access` 与 `components/storage/memory` 已存在。
 
 做法：把剩余调用点（`add_block`/`add_device`/`register_*`）迁到资源端口，
 删除旧实现。预计：6.4 → 1.5 KiB，**节省约 5 KiB**。风险：初始化顺序、
@@ -109,7 +109,7 @@ EEPROM 布局字节不变（持久化验收）。
 约 1.8、`touFee.c` 1.2、`meter_base_adapter` 2.2、`dl698_report_port` 2.4、
 `dl698_record_port` 1.9、`fr_645_report` 2.4。domain 已有对应实现。
 
-做法：逐模块把 legacy 实现收敛到 domain/services，删除重复路径；入口
+做法：逐模块把 legacy 实现收敛到 domains/services，删除重复路径；入口
 `stategrid_meter_entry.c` 3.7 与 `driver_entry.c` 3.0 只保留组合根接线。
 预计：**节省 10–12 KiB**。风险：事件/冻结记录字节格式与重启保持。
 
@@ -122,7 +122,7 @@ lcd/iic 等）约 6 KiB，`v8500_for_single.c` 3.0 KiB。产品闭包仍在用�
 做法（按产品线“一块板一个产品、不做 board/device 抽象”的原则）：
 1. 产品闭包删除原厂 `Lib_Driver` 与 `v8500_for_single.c`；vendor 头只作
    数据手册参考，不参与编译。
-2. `targets/stategrid_meter/board/` 增加**最小寄存器定义与访问**：只保留
+2. `targets/metering/stategrid_single/board/` 增加**最小寄存器定义与访问**：只保留
    产品实际用到的 UART/SPI/IIC/GPIO/ADC/PMU/LCD 位域和时序，寄存器宏与
    访问函数归 target 所有，不上抽象层、不做驱动注册表。
 3. `infra/soc/v85xxp/v8500` 只保留启动、向量和链接所需的最小产物（若启动

@@ -1,6 +1,6 @@
 # Negative evidence: the Eva gate catches a deleted window invalidation.
-# Mutation: infra/memory/sector_store.c store_erase drops "store->window_valid = 0u;".
-# Command: frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 -cpp-extra-args="-I ." formal/frama-c/sector_store_eva.c infra/memory/sector_store.c
+# Mutation: components/storage/memory/sector_store.c store_erase drops "store->window_valid = 0u;".
+# Command: frama-c -eva -eva-slevel 512 -eva-min-loop-unroll 8 -cpp-extra-args="-I ." formal/frama-c/sector_store_eva.c components/storage/memory/sector_store.c
 # Frama-C: 33.0 (Arsenic)
 # Result: exit 0, 0 alarms in the summary, but erase_window_fresh is invalid
 # (the stale window answers instead of the erased device), so the log carries
@@ -8,7 +8,7 @@
 # 0 valid 0 unknown 1 invalid 1 total. The validator rejects the [eva:alarm]
 # line, the invalid assertion and the pinned totals.
 [kernel] Parsing formal/frama-c/sector_store_eva.c (with preprocessing)
-[kernel] Parsing infra/memory/sector_store.c (with preprocessing)
+[kernel] Parsing components/storage/memory/sector_store.c (with preprocessing)
 [eva] Analyzing a complete application starting at main
 [eva:initial-state] Values of globals at initialization
   backing[0..7] ∈ {0}

@@ -35,30 +35,35 @@ import xml.etree.ElementTree as ET
 import legacy_baseline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-COMPONENT_ROOTS = ("components", "domain", "application", "infra", "targets")
-LAYERS = ("core", "domain", "protocol", "services", "profiles", "infra",
-          "platform", "product")
+COMPONENT_ROOTS = ("components", "domains", "infra", "targets")
+LAYERS = ("core", "domain", "protocol", "services", "profiles", "storage",
+          "security", "infra", "platform", "product")
 LEGACY_LAYER = "legacy"
 FORBIDDEN = {
     "core": {"domain", "protocol", "services", "profiles", "infra", "platform",
              LEGACY_LAYER, "product"},
-    "domain": {"protocol", "services", "profiles", "infra", "platform",
-               LEGACY_LAYER, "product"},
+    "domain": {"core", "protocol", "services", "profiles", "storage",
+               "security", "infra", "platform", LEGACY_LAYER, "product"},
     "protocol": {"profiles", "infra", "platform", LEGACY_LAYER, "product"},
     "services": {"profiles", "protocol", "infra", "platform", LEGACY_LAYER,
                  "product"},
     # Profiles are reusable industry object models. They sit above the
-    # protocol/domain/service layers and below the product composition root;
+    # protocol/domains/service layers and below the product composition root;
     # they never see hardware (infra/platform) or a product target.
     "profiles": {"infra", "platform", LEGACY_LAYER, "product"},
-    "infra": {"product"},
-    "platform": {"product"},
+    "storage": {"platform", LEGACY_LAYER, "product"},
+    "security": {"platform", LEGACY_LAYER, "product"},
+    "infra": {"core", "domain", "protocol", "services", "profiles", "storage",
+              "security", LEGACY_LAYER, "product"},
+    "platform": {"core", "domain", "protocol", "services", "profiles",
+                 "storage", "security", LEGACY_LAYER, "product"},
     "product": set(),
 }
-# The pre-migration application layer is gone; metering lives under
-# components/services and everything else under its product. Any path that
-# reintroduces it fails, including a relative include that normalizes into it.
-BANNED_DIRS = ("application",)
+# The pre-migration application layer and the v0.5 flat roots are gone. Any
+# path that reintroduces one fails, including a relative include that
+# normalizes into it.
+BANNED_DIRS = ("application", "domain", "products",
+               "targets/stategrid_meter", "targets/idis_single")
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 SOURCE = re.compile(r"\.(c|h)$")
 EXCEPTIONS = "component_edges_exceptions.txt"
@@ -214,26 +219,35 @@ def target_layer(include):
         parts = include.split("/")
         if len(parts) > 2:
             category = parts[1]
-            if category in ("core", "domain", "application", "protocol",
-                            "services", "profiles", "platform"):
+            if category in ("core", "protocol", "services", "profiles",
+                            "storage", "security", "platform"):
                 return category
         return "infra"
-    for layer in ("domain", "application", "infra", "targets", "products"):
+    if include.startswith("domains/"):
+        return "domain"
+    for layer in ("infra", "targets", "products"):
         if include.startswith(layer + "/"):
             return "product" if layer in ("targets", "products") else layer
     return None
 
 
+def _banned_segments(path):
+    parts = path.replace("\\", "/").split("/")
+    for banned in BANNED_DIRS:
+        wanted = banned.split("/")
+        for index in range(len(parts) - len(wanted) + 1):
+            if parts[index:index + len(wanted)] == wanted:
+                return True
+    return False
+
+
 def banned_path(include, source, root):
     """True when an include names a banned directory, raw or normalized."""
-    text = include.replace("\\", "/")
-    if (text == BANNED_DIRS[0] or text.startswith(BANNED_DIRS[0] + "/")
-            or "/" + BANNED_DIRS[0] + "/" in text):
+    if _banned_segments(include):
         return True
     resolved = os.path.normpath(os.path.join(os.path.dirname(source), include))
     rel = os.path.relpath(resolved, root).replace(os.sep, "/")
-    return (rel == BANNED_DIRS[0] or rel.startswith(BANNED_DIRS[0] + "/")
-            or "/" + BANNED_DIRS[0] + "/" in rel)
+    return _banned_segments(rel)
 
 
 def include_layer(include, source, component, root=ROOT):
@@ -369,6 +383,11 @@ def check(root=ROOT):
                         continue
                     source = os.path.join(dirpath, filename)
                     if any(source == ex for ex in excludes):
+                        continue
+                    # A nested component owns its subtree. Without this skip
+                    # the parent component would re-walk the child's files
+                    # and report the child as an undeclared dependency.
+                    if component_for(source) is not component:
                         continue
                     rel_source = os.path.relpath(source, root)
                     with open(source, encoding="utf-8", errors="replace") as handle:
@@ -518,18 +537,25 @@ def check(root=ROOT):
                     rel_source = os.path.relpath(source, root)
                     errors.append(f"{rel_source}: source is not owned by any component")
 
-    # Product descriptors may only select components that exist.
-    products_root = os.path.join(root, "products")
-    if os.path.isdir(products_root):
-        for dirpath, _dirs, files in os.walk(products_root):
-            if "product.yaml" not in files:
+    # Product recipes may only select components that exist.
+    for base in ("targets",):
+        for dirpath, _dirs, files in os.walk(os.path.join(root, base)):
+            if "product.toml" not in files:
                 continue
-            path = os.path.join(dirpath, "product.yaml")
-            data = parse_manifest(path)
+            path = os.path.join(dirpath, "product.toml")
+            try:
+                import tomllib
+            except ModuleNotFoundError:
+                import tomli as tomllib
+            with open(path, "rb") as handle:
+                data = tomllib.load(handle)
             rel = os.path.relpath(path, root)
-            if "name" not in data:
+            if not data.get("name"):
                 errors.append(f"{rel}: missing name")
-            selected = data.get("components", [])
+            selection = data.get("selection", {})
+            selected = []
+            for key in ("domains", "profiles", "components"):
+                selected.extend(selection.get(key, []))
             for component in selected:
                 if component not in names:
                     errors.append(f"{rel}: unknown component {component}")
@@ -586,12 +612,18 @@ def self_check():
                 ("demo.trans_infra", "infra", "[]"),
                 ("demo.profiles_clean", "profiles", "[demo.protocol]"),
                 ("demo.profiles_bad", "profiles", "[]"),
+                ("demo.protocol_core", "protocol", "[demo.core]"),
+                ("demo.domain_core", "domain", "[]"),
+                ("demo.infra_core", "infra", "[]"),
+                ("demo.core", "core", "[]"),
                 ("demo.fifo", "protocol", "[]")):
             short = name.split(".")[1]
             path = f"components/demo/{short}"
             _write(tmp, f"{path}/component.yaml",
                    _manifest(name, layer, path, dependencies))
             _write(tmp, f"{path}/{short}.c", "")
+        _write(tmp, "components/core/types/type_def.h",
+               "#ifndef DEMO_TYPE_DEF_H\n#define DEMO_TYPE_DEF_H\n#endif\n")
         _write(tmp, "tools/component_edges_exceptions.txt",
                "layer|demo.trans_services|demo.trans_infra|"
                "self-check: except the direct hop\n"
@@ -602,6 +634,12 @@ def self_check():
                '#include "../../../application/ports/uart_timeout.h"\n')
         _write(tmp, "components/demo/profiles_bad/profiles_bad.c",
                '#include "infra/demo/infra.h"\n')
+        _write(tmp, "components/demo/protocol_core/protocol_core.c",
+               '#include "components/core/types/type_def.h"\n')
+        _write(tmp, "components/demo/domain_core/domain_core.c",
+               '#include "components/core/types/type_def.h"\n')
+        _write(tmp, "components/demo/infra_core/infra_core.c",
+               '#include "components/core/types/type_def.h"\n')
         _write(tmp, "components/demo/fifo/fifo.h",
                "struct second_fifo {\n    uint8_t *buf_ptr;\n"
                "    volatile uint16_t rd;\n    volatile uint16_t wr;\n"
@@ -621,6 +659,10 @@ def self_check():
             "demo.trans_infra (infra) via demo.trans_domain -> demo.trans_services -> "
             "demo.trans_infra",
             "stale exception demo.protocol -> demo.trans_infra",
+            "domain component may not include "
+            "components/core/types/type_def.h (core)",
+            "infra component may not include "
+            "components/core/types/type_def.h (core)",
         )
         for fragment in expected:
             if fragment not in joined:
@@ -633,12 +675,17 @@ def self_check():
             print("components self-check failed: clean profiles component was "
                   "rejected")
             return False
+        if "demo.protocol_core" in joined:
+            print("components self-check failed: a protocol component must be "
+                  "able to include components/core")
+            return False
         if "services component may not depend on demo.trans_infra" in joined:
             print("components self-check failed: used exception did not suppress "
                   "the direct edge")
             return False
     print("components self-check ok: banned application paths (absolute and "
-          "parent-relative), dependency direction, cycles, transitive edges "
+          "parent-relative), dependency direction, components/core allowed "
+          "inside components, infra->components rejected, cycles, transitive edges "
           "with paths, stale exceptions, clean pass")
     return True
 

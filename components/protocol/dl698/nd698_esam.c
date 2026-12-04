@@ -5,8 +5,8 @@
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_security.h"
-#include "domain/common/secure_wipe.h"
-#include "domain/security/security_mode.h"
+#include "domains/common/secure_wipe.h"
+#include "domains/common/security/security_mode.h"
 
 static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
                       uint16_t *encoded_len)

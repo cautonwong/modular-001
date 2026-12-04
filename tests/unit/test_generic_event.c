@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "domain/events/generic.h"
+#include "domains/telemetry/events/generic.h"
 
 static nd_generic_event_state_storage_t storage;
 static nd_generic_event_state_t *state;

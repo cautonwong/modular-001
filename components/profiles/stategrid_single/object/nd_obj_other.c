@@ -1,7 +1,7 @@
 #include <string.h>
 
 #include "components/core/ports/resource_access.h"
-#include "components/core/types/utils.h"
+#include "components/core/utils/utils.h"
 #include "components/protocol/dl698/fr_698_esam.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/parameter_port.h"

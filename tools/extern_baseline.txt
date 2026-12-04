@@ -1,5 +1,5 @@
 # target/file count
-targets/stategrid_meter/board/cpu_v85xxp_isr.c 1
+targets/metering/stategrid_single/board/cpu_v85xxp_isr.c 1
 infra/boot/App/Source/common.c 3
 infra/boot/App/Source/main.c 6
 infra/boot/Drivers/Libraries/Lib_Driver/src/lib_adc.c 1
