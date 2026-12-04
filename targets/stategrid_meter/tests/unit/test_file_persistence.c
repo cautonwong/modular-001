@@ -7,7 +7,6 @@
 #include <unistd.h>
 
 #include "domain/metering/metering.h"
-#include "infra/memory/arena.h"
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "support/file_store.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_record.h"
@@ -23,16 +22,16 @@
 #define ENERGY_OFFSET (PERSISTENT_OFFSET + (uint32_t)ND_LEGACY_ENERGY_OFFSET_IN_BLOCK)
 #define ENERGY_END (ENERGY_OFFSET + (uint32_t)sizeof(legacy_energy_record_t))
 
-static unsigned char arena_memory[4096];
-static nd_arena_t arena;
+static metering_storage_t state_storage;
+static metering_storage_t restored_storage;
 static file_store_t eeprom;
 static file_store_t flash;
 static metering_config_t config;
 static metering_state_t *state;
 
-static metering_state_t *new_metering(void)
+static metering_state_t *new_metering(metering_storage_t *storage)
 {
-    return metering_create(nd_arena_allocator(&arena), &config);
+    return metering_init(storage, &config);
 }
 
 static void assert_bytes(const uint8_t *bytes, size_t length, uint8_t value)
@@ -49,12 +48,11 @@ void setUp(void)
     unlink(EEPROM_PATH);
     unlink(FLASH_PATH);
 
-    nd_arena_init(&arena, arena_memory, sizeof(arena_memory));
     config.meter_const = 2000;
     config.cal_word = ND_CAL_ADD_POS | ND_CAL_ADD_NEG;
     config.save_step = 200;
 
-    state = new_metering();
+    state = new_metering(&state_storage);
     TEST_ASSERT_NOT_NULL(state);
 
     TEST_ASSERT_EQUAL_INT(0, file_store_open(&eeprom, EEPROM_PATH, EEPROM_SIZE, 0xFF));
@@ -65,7 +63,6 @@ void tearDown(void)
 {
     file_store_close(&eeprom);
     file_store_close(&flash);
-    metering_destroy(state, nd_arena_allocator(&arena));
 }
 
 static void test_layout_matches_the_file_image(void)
@@ -94,7 +91,7 @@ static void test_energy_survives_close_and_reopen(void)
     file_store_close(&eeprom);
     TEST_ASSERT_EQUAL_INT(0, file_store_open(&eeprom, EEPROM_PATH, EEPROM_SIZE, 0xFF));
 
-    metering_state_t *restored = new_metering();
+    metering_state_t *restored = new_metering(&restored_storage);
     TEST_ASSERT_NOT_NULL(restored);
     TEST_ASSERT_EQUAL_INT(0, legacy_energy_load(file_store_port(&eeprom),
                                                 PERSISTENT_OFFSET, restored));
@@ -102,7 +99,6 @@ static void test_energy_survives_close_and_reopen(void)
                                           ND_ENERGY_RES_0_0001_KWH),
                             metering_read(restored, ND_ENERGY_FORWARD, 1,
                                           ND_ENERGY_RES_0_0001_KWH));
-    metering_destroy(restored, nd_arena_allocator(&arena));
 
     TEST_ASSERT_EQUAL_INT(0, nd_store_read(file_store_port(&eeprom), ENERGY_OFFSET,
                                            (uint8_t *)&record, sizeof(record)));

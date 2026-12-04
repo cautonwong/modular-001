@@ -2,6 +2,35 @@
 
 #include <string.h>
 
+struct nd_power_failure_state {
+    uint16_t threshold_seconds;
+    uint16_t count;
+    uint16_t long_count;
+    uint32_t last_duration;
+    uint8_t active;
+    nd_datetime_t off_time;
+};
+
+_Static_assert(sizeof(struct nd_power_failure_state)
+                   <= ND_POWER_FAILURE_STATE_STORAGE_BYTES,
+               "nd_power_failure_state_storage_t is too small");
+_Static_assert(_Alignof(struct nd_power_failure_state)
+                   <= _Alignof(nd_power_failure_state_storage_t),
+               "nd_power_failure_state_storage_t is under-aligned");
+
+_Static_assert(sizeof(struct nd_power_failure_state) == sizeof(nd_power_failure_state_view_t),
+               "view layout differs from the state");
+
+void nd_power_failure_state_get(const nd_power_failure_state_t *state, nd_power_failure_state_view_t *view)
+{
+    memcpy(view, state, sizeof(*view));
+}
+
+void nd_power_failure_state_set(nd_power_failure_state_t *state, const nd_power_failure_state_view_t *view)
+{
+    memcpy(state, view, sizeof(*view));
+}
+
 void nd_power_failure_init(nd_power_failure_state_t *state,
                            uint16_t threshold_seconds)
 {

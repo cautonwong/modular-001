@@ -26,7 +26,7 @@ void nd_idis_push_init(nd_idis_push_t *push)
 {
     if (push != NULL) {
         memset(push, 0, sizeof(*push));
-        nd_push_init(&push->state);
+        push->state = nd_push_init(&push->state_storage);
     }
 }
 
@@ -43,7 +43,7 @@ static nd_push_setup_t *setup_for(nd_idis_objects_t *objects,
                                   const nd_obis_t *ln)
 {
     int index = setup_index(ln);
-    return index < 0 ? NULL : &objects->push.state.setups[index];
+    return index < 0 ? NULL : nd_push_setup_at(objects->push.state, (uint8_t)index);
 }
 
 static void read_now(nd_idis_objects_t *objects, nd_datetime_t *now)
@@ -260,7 +260,7 @@ static int set_object_list(nd_idis_push_t *push, uint8_t index,
         push->objects[index][object] = parsed[object];
     }
     push->object_count[index] = (uint8_t)count;
-    push->state.setups[index].enabled = count > 0 ? 1 : 0;
+    nd_push_setup_at(push->state, (uint8_t)index)->enabled = count > 0 ? 1 : 0;
     return 0;
 }
 
@@ -456,12 +456,12 @@ int nd_ic_push_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         }
         nd_datetime_t now;
         read_now(objects, &now);
-        return nd_push_trigger(&objects->push.state, (uint8_t)index, &now) == 0
+        return nd_push_trigger(objects->push.state, (uint8_t)index, &now) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     if (method_id == 2) {
-        return nd_push_reset(&objects->push.state, (uint8_t)index) == 0
+        return nd_push_reset(objects->push.state, (uint8_t)index) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -476,7 +476,7 @@ int nd_idis_push_save(const nd_idis_push_t *push, nd_store_t *store,
     }
     nd_idis_push_record_t record = {.magic = ND_IDIS_PUSH_MAGIC};
     for (uint8_t index = 0; index < ND_PUSH_SETUPS; index++) {
-        record.setups[index] = push->state.setups[index];
+        record.setups[index] = *nd_push_setup_at_const(push->state, (uint8_t)index);
         record.object_count[index] = push->object_count[index];
         for (uint8_t object = 0; object < ND_IDIS_PUSH_OBJECTS_MAX; object++) {
             record.objects[index][object] = push->objects[index][object];
@@ -508,7 +508,7 @@ int nd_idis_push_load(nd_idis_push_t *push, nd_store_t *store, uint32_t offset)
         return -1;
     }
     for (uint8_t index = 0; index < ND_PUSH_SETUPS; index++) {
-        push->state.setups[index] = record.setups[index];
+        *nd_push_setup_at(push->state, (uint8_t)index) = record.setups[index];
         push->object_count[index] = record.object_count[index];
         for (uint8_t object = 0; object < ND_IDIS_PUSH_OBJECTS_MAX; object++) {
             push->objects[index][object] = record.objects[index][object];

@@ -176,15 +176,19 @@ int RTCErr_event_judge(void *instance, void *task, void *mesg)
 {
     uint16_t RecordId = RTCErrS;
 
-    nd_event_duration_t state = {
+    nd_event_duration_storage_t storage;
+    nd_event_duration_t *state = nd_event_duration_of(&storage);
+    nd_event_duration_view_t state_view = {
         .duration = nd_mb_rtcerr_s_duration(instance),
         .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
     };
+    nd_event_duration_set(state, &state_view);
 
     nd_event_transition_t result =
-        nd_event_duration_step(&state, 0, nd_mb_rtc_errs_status(instance));
+        nd_event_duration_step(state, 0, nd_mb_rtc_errs_status(instance));
 
-    nd_mb_rtcerr_s_duration(instance) = state.duration;
+    nd_event_duration_get(state, &state_view);
+    nd_mb_rtcerr_s_duration(instance) = state_view.duration;
     if (result == ND_EVENT_STARTED) {
         set_activeflag(instance, RecordId);
     } else if (result == ND_EVENT_ENDED) {

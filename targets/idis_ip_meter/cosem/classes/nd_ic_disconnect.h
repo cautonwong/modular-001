@@ -19,9 +19,9 @@ int nd_ic_disconnect_save(const nd_disconnect_snapshot_t *snapshot,
 int nd_ic_disconnect_load(nd_disconnect_snapshot_t *snapshot,
                           nd_store_t *store, uint32_t offset);
 /* Load control 1/2 plus the four M-Bus channels, in object order. */
-int nd_ic_relays_save(const nd_disconnect_snapshot_t snapshots[6],
+int nd_ic_relays_save(const nd_disconnect_snapshot_storage_t snapshots[6],
                       nd_store_t *store, uint32_t offset);
-int nd_ic_relays_load(nd_disconnect_snapshot_t snapshots[6], nd_store_t *store,
+int nd_ic_relays_load(nd_disconnect_snapshot_storage_t snapshots[6], nd_store_t *store,
                       uint32_t offset);
 
 #endif

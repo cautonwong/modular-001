@@ -20,7 +20,7 @@ typedef struct {
 
 typedef struct {
     nd_demand_snapshot_t current;
-    nd_demand_history_t history;
+    nd_demand_history_storage_t history;
 } nd_idis_demand_state_t;
 
 /* Adds one power sample to a group's period accumulator. */

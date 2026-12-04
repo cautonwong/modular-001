@@ -32,14 +32,25 @@ typedef struct {
     nd_energy_amount_t slots[ND_TARIFF_SLOTS];
 } nd_energy_channel_t;
 
-typedef struct {
-    nd_energy_channel_t forward;
-    nd_energy_channel_t reverse;
-    uint32_t meter_const;
-    uint8_t cal_word;
-    uint32_t save_step;
-    nd_energy_amount_t month;
-} nd_energy_book_t;
+typedef struct nd_energy_book nd_energy_book_t;
+
+#define ND_ENERGY_BOOK_STORAGE_BYTES 228u
+typedef union {
+    uint8_t bytes[ND_ENERGY_BOOK_STORAGE_BYTES];
+    uint32_t align;
+} nd_energy_book_storage_t;
+
+static inline nd_energy_book_t *
+nd_energy_book_of(nd_energy_book_storage_t *storage)
+{
+    return (nd_energy_book_t *)(void *)storage;
+}
+
+static inline const nd_energy_book_t *
+nd_energy_book_of_const(const nd_energy_book_storage_t *storage)
+{
+    return (const nd_energy_book_t *)(const void *)storage;
+}
 
 typedef struct {
     int energy_changed;
@@ -48,8 +59,21 @@ typedef struct {
     int month_save_due;
 } nd_energy_update_t;
 
-void nd_energy_book_init(nd_energy_book_t *book, uint32_t meter_const,
-                         uint8_t cal_word, uint32_t save_step);
+nd_energy_book_t *nd_energy_book_init(nd_energy_book_storage_t *storage,
+                                      uint32_t meter_const, uint8_t cal_word,
+                                      uint32_t save_step);
+
+/* Value accessors for the aggregate's opaque channels and month slot. */
+nd_energy_channel_t nd_energy_book_channel(const nd_energy_book_t *book,
+                                           nd_energy_direction_t direction);
+nd_energy_amount_t nd_energy_book_month(const nd_energy_book_t *book);
+void nd_energy_book_set_channel(nd_energy_book_t *book,
+                                nd_energy_direction_t direction,
+                                const nd_energy_channel_t *channel);
+void nd_energy_book_set_month(nd_energy_book_t *book,
+                              const nd_energy_amount_t *month);
+void nd_energy_book_configure(nd_energy_book_t *book, uint32_t meter_const,
+                              uint8_t cal_word, uint32_t save_step);
 
 nd_energy_update_t nd_energy_add_pulses(nd_energy_book_t *book,
                                         nd_energy_direction_t direction,

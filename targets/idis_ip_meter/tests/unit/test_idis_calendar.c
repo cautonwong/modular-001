@@ -178,7 +178,7 @@ static void test_time_activation(void)
     set_activation_time();
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 12};
     TEST_ASSERT_EQUAL_INT(1, nd_idis_calendar_tick(&objects.calendar, &now));
-    TEST_ASSERT_EQUAL_UINT8(2, objects.calendar.calendar.active.name.len);
+    TEST_ASSERT_EQUAL_UINT8(2, nd_calendar_active_bank(nd_activity_calendar_of(&objects.calendar.calendar))->name.len);
     now.day = 11;
     set_name("P3", 2);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_calendar_tick(&objects.calendar, &now));
@@ -234,10 +234,10 @@ static void test_default_tariff_calendar(void)
 
     nd_datetime_t now = {.year = 2026, .month = 6, .day = 17,
                          .hour = 12, .minute = 0, .second = 0};
-    uint8_t day_id = nd_calendar_day_id(&objects.calendar.calendar.active,
+    uint8_t day_id = nd_calendar_day_id(nd_calendar_active_bank(nd_activity_calendar_of(&objects.calendar.calendar)),
                                         &now);
     const nd_calendar_day_t *day =
-        nd_calendar_find_day(&objects.calendar.calendar.active, day_id);
+        nd_calendar_find_day(nd_calendar_active_bank(nd_activity_calendar_of(&objects.calendar.calendar)), day_id);
     TEST_ASSERT_NOT_NULL(day);
     const nd_calendar_action_t *action = nd_calendar_select_action(day, &now);
     TEST_ASSERT_NOT_NULL(action);

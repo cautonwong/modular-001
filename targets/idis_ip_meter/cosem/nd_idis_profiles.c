@@ -158,7 +158,7 @@ static int release_marker_clear(nd_idis_profiles_t *profiles)
 static void hold_every_store(nd_idis_profiles_t *profiles)
 {
     for (uint8_t index = 0; index < profiles->count; index++) {
-        nd_profile_store_hold(&profiles->items[index].store);
+        nd_profile_store_hold(profiles->items[index].store);
     }
 }
 
@@ -190,7 +190,7 @@ int nd_idis_profiles_init(nd_idis_profiles_t *profiles,
             if (reset_legacy == 0 || release_pending) {
                 legacy = 1;
             } else if (nd_profile_store_reset(
-                           &profiles->items[index].store) != 0) {
+                           profiles->items[index].store) != 0) {
                 return -1;
             }
             continue;
@@ -237,7 +237,7 @@ int nd_idis_profiles_legacy_held(const nd_idis_profiles_t *profiles)
         return 0;
     }
     for (uint8_t index = 0; index < profiles->count; index++) {
-        if (profiles->items[index].store.legacy != 0) {
+        if (nd_profile_store_legacy(profiles->items[index].store) != 0) {
             return 1;
         }
     }
@@ -257,7 +257,7 @@ int nd_idis_profiles_release_legacy(nd_idis_profiles_t *profiles)
         return -1;
     }
     for (uint8_t index = 0; index < profiles->count; index++) {
-        if (nd_profile_store_reset(&profiles->items[index].store) != 0) {
+        if (nd_profile_store_reset(profiles->items[index].store) != 0) {
             hold_every_store(profiles);
             return -1;
         }
@@ -279,7 +279,7 @@ int nd_idis_profiles_reset(nd_idis_profiles_t *profiles,
         || nd_idis_profiles_legacy_held(profiles)) {
         return -1;
     }
-    return nd_profile_store_reset(&profile->store);
+    return nd_profile_store_reset(profile->store);
 }
 
 int nd_idis_profiles_on_second(nd_idis_profiles_t *profiles,

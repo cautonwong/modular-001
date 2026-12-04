@@ -79,7 +79,7 @@ int nd_idis_pq_save(const nd_pq_state_t *state, nd_store_t *store,
     }
     nd_idis_pq_record_t record = {
         .magic = ND_IDIS_PQ_MAGIC,
-        .config = state->config,
+        .config = nd_pq_config_get(state),
     };
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
@@ -95,6 +95,6 @@ int nd_idis_pq_load(nd_pq_state_t *state, nd_store_t *store, uint32_t offset)
         || record.magic != ND_IDIS_PQ_MAGIC) {
         return -1;
     }
-    state->config = record.config;
+    nd_pq_config_set(state, &record.config);
     return 0;
 }

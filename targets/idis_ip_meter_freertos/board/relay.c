@@ -1,3 +1,4 @@
+#include "targets/idis_ip_meter_freertos/board/time_link_instance.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -6,6 +7,7 @@
 #include "targets/idis_ip_meter_freertos/board/relay_pins.h"
 
 #define   RELAY_PLUSE_WD  8
+
 
 
 static uint8_t shut_pluse_driver(void *ptr)
@@ -31,7 +33,7 @@ uint8_t Magnetic_hold_relay_Init(void)
    tm.tm_id = RELAY_TM;
    tm.stoped = true;
    
-   ndv_timer_create(&tm);
+   ndv_timer_create(&ndv_time_link_instance, &tm);
    
    return true;
 }
@@ -42,7 +44,7 @@ uint8_t Magnetic_hold_relay_connect(void)
     
     nd_relay_on_pulse(1);
     
-    ndv_timer_start_one(RELAY_TM, RELAY_PLUSE_WD);
+    ndv_timer_start_one(&ndv_time_link_instance, RELAY_TM, RELAY_PLUSE_WD);
     
     return true;
 }
@@ -53,7 +55,7 @@ uint8_t Magnetic_hold_relay_disconnect(void)
 {
     nd_relay_off_pulse(1);
   
-    ndv_timer_start_one(RELAY_TM, RELAY_PLUSE_WD);
+    ndv_timer_start_one(&ndv_time_link_instance, RELAY_TM, RELAY_PLUSE_WD);
     
     return true;
 }

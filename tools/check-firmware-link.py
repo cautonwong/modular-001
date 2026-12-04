@@ -104,6 +104,8 @@ def main() -> int:
         "-w",
         "-fpermissive",
         "-Os",
+        "-g",
+        "-flto",
         "-ffunction-sections",
         "-fdata-sections",
         "-fstack-usage",
@@ -153,6 +155,9 @@ def main() -> int:
         "arm-none-eabi-gcc",
         "-mcpu=cortex-m0",
         "-mthumb",
+        "-flto",
+        "-fstack-usage",
+        "-fcallgraph-info=su",
         "-nostartfiles",
         "-T",
         str(GNU_DIR / "link.ld"),
@@ -168,7 +173,8 @@ def main() -> int:
         "-lm",
         "-Wl,--end-group",
     ]
-    result = subprocess.run(link, capture_output=True, text=True, errors="replace")
+    result = subprocess.run(link, capture_output=True, text=True,
+                            errors="replace", cwd=build_dir)
     if result.returncode != 0:
         print("firmware link failed")
         print(result.stderr[:4000])

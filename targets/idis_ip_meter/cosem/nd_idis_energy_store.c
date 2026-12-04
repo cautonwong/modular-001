@@ -9,7 +9,7 @@
 
 typedef struct {
     uint32_t magic;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set;
 } nd_idis_energy_record_t;
 
 int nd_idis_energy_save_legacy(const nd_energy_set_t *set, nd_store_t *store,
@@ -20,8 +20,8 @@ int nd_idis_energy_save_legacy(const nd_energy_set_t *set, nd_store_t *store,
     }
     nd_idis_energy_record_t record = {
         .magic = ND_IDIS_ENERGY_MAGIC,
-        .set = *set,
     };
+    memcpy(record.set.bytes, set, sizeof(record.set));
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -37,7 +37,7 @@ int nd_idis_energy_load_legacy(nd_energy_set_t *set, nd_store_t *store,
         || record.magic != ND_IDIS_ENERGY_MAGIC) {
         return -1;
     }
-    *set = record.set;
+    memcpy(set, record.set.bytes, sizeof(record.set));
     return 0;
 }
 
@@ -61,9 +61,10 @@ static void replay_pulses(void *ctx, uint8_t lane, uint32_t count)
 static int book_matches_legacy(const nd_energy_set_t *set, nd_store_t *legacy,
                                uint32_t legacy_offset)
 {
-    nd_energy_set_t base;
+    nd_energy_set_storage_t base;
 
-    return nd_idis_energy_load_legacy(&base, legacy, legacy_offset) == 0
+    return nd_idis_energy_load_legacy(nd_energy_set_of(&base), legacy,
+                                      legacy_offset) == 0
            && memcmp(set, &base, sizeof(base)) == 0;
 }
 
@@ -109,7 +110,7 @@ int nd_idis_energy_commit(const nd_energy_set_t *set, nd_pulse_store_t *store,
                    ? 0
                    : nd_idis_energy_save_legacy(set, legacy, legacy_offset);
     }
-    return nd_pulse_store_commit(store, (const uint8_t *)set, sizeof(*set))
+    return nd_pulse_store_commit(store, (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES)
                    == ND_PULSE_OK
                ? 0
                : -1;
@@ -120,7 +121,7 @@ int nd_idis_energy_load(nd_energy_set_t *set, nd_pulse_store_t *store,
                         nd_store_t *legacy, uint32_t legacy_offset)
 {
 #ifndef ND_IDIS_ENERGY_LEGACY_ONLY
-    nd_energy_set_t base;
+    nd_energy_set_storage_t base;
     size_t length = 0;
     nd_pulse_status_t status;
 #endif
@@ -135,20 +136,21 @@ int nd_idis_energy_load(nd_energy_set_t *set, nd_pulse_store_t *store,
     if (store == NULL) {
         return nd_idis_energy_load_legacy(set, legacy, legacy_offset);
     }
-    status = nd_pulse_store_base(store, (uint8_t *)&base, sizeof(base),
+    status = nd_pulse_store_base(store, base.bytes, sizeof(base),
                                  &length);
     if (status == ND_PULSE_OK) {
         if (length != sizeof(base)) {
             return -1;
         }
-        *set = base;
+        memcpy(set, base.bytes, sizeof(base));
     } else if (status == ND_PULSE_EMPTY) {
         /* First boot or upgrade: adopt the legacy record, then make the
          * caller's initialized book the generation 1 base so appends work. */
-        if (nd_idis_energy_load_legacy(&base, legacy, legacy_offset) == 0) {
-            *set = base;
+        if (nd_idis_energy_load_legacy(nd_energy_set_of(&base), legacy,
+                                       legacy_offset) == 0) {
+            memcpy(set, base.bytes, sizeof(base));
         }
-        if (nd_pulse_store_commit(store, (const uint8_t *)set, sizeof(*set))
+        if (nd_pulse_store_commit(store, (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES)
             != ND_PULSE_OK) {
             return -1;
         }
@@ -164,7 +166,7 @@ int nd_idis_energy_load(nd_energy_set_t *set, nd_pulse_store_t *store,
 int nd_idis_energy_adopt(nd_energy_set_t *set, nd_pulse_store_t *store,
                          nd_store_t *legacy, uint32_t legacy_offset)
 {
-    uint8_t check[sizeof(nd_energy_set_t)];
+    uint8_t check[ND_ENERGY_SET_STORAGE_BYTES];
     size_t length = 0;
     nd_pulse_status_t status;
 
@@ -181,7 +183,7 @@ int nd_idis_energy_adopt(nd_energy_set_t *set, nd_pulse_store_t *store,
     if (nd_idis_energy_load_legacy(set, legacy, legacy_offset) != 0) {
         return 1;
     }
-    return nd_pulse_store_commit(store, (const uint8_t *)set, sizeof(*set))
+    return nd_pulse_store_commit(store, (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES)
                    == ND_PULSE_OK
                ? 0
                : -1;

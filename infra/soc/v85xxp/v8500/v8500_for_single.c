@@ -477,7 +477,7 @@ void mcu_init(void *init_type)
 
 
 
-UART_TypeDef* UART_list[] =
+static UART_TypeDef *const UART_list[] =
 {
     UART0,
     UART1,

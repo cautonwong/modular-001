@@ -19,7 +19,8 @@ typedef struct {
 } nd_capture_object_t;
 
 typedef struct {
-    nd_profile_store_t store;
+    nd_profile_store_storage_t store_storage;
+    nd_profile_store_t *store;
     nd_obis_t ln;
     const nd_clock_port_t *clock;
     const nd_cosem_port_t *port;

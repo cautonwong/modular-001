@@ -17,7 +17,7 @@ static nd_cosem_port_t port;
 void setUp(void)
 {
     objects = (nd_idis_objects_t){0};
-    nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
     nd_idis_script_init(&objects.scripts);
     nd_idis_single_action_init(&objects.single_action);
     port = (nd_cosem_port_t){
@@ -30,6 +30,15 @@ void setUp(void)
 }
 
 void tearDown(void) {}
+
+
+static nd_disconnect_snapshot_view_t disconnect_view_of(
+    const nd_disconnect_snapshot_storage_t *storage)
+{
+    nd_disconnect_snapshot_view_t view;
+    nd_disconnect_snapshot_get(nd_disconnect_snapshot_of_const(storage), &view);
+    return view;
+}
 
 static void set_executed_script(uint16_t selector)
 {
@@ -120,7 +129,7 @@ static void test_tick_executes_script_once(void)
                                  &objects.single_action, &port,
                                  &objects.scripts, 16, &now));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_single_action_on_second(
                                  &objects.single_action, &port,
                                  &objects.scripts, 16, &now));
@@ -247,7 +256,7 @@ static void test_default_billing_schedule_captures(void)
                                  &objects.single_action, &port,
                                  &objects.scripts, 1, &now));
     TEST_ASSERT_EQUAL_UINT16(
-        1, nd_profile_store_entries(&objects.profiles.items[0].store));
+        1, nd_profile_store_entries(objects.profiles.items[0].store));
     TEST_ASSERT_EQUAL_UINT32(1, objects.event.counters[1]);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_single_action_on_second(
                                  &objects.single_action, &port,

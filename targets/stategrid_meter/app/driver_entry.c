@@ -1,3 +1,4 @@
+#include "targets/stategrid_meter/board/time_link_instance.h"
 #include "cpu_surport.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
@@ -416,7 +417,7 @@ void dev_init(stategrid_context_t * instance, uint8_t power_mode)
 {
     mcu_main_power_on_config(power_mode);
     
-    //ndv_timer_init();
+    //ndv_timer_init(&ndv_time_link_instance);
 	
     IOStateCheckInit(instance->board);
     
@@ -620,7 +621,7 @@ uint8_t multifunction_port_Init(void)
    tm.tm_id = MULTIFUNCTION_PORT;
    tm.stoped = true;
    
-   ndv_timer_create(&tm);
+   ndv_timer_create(&ndv_time_link_instance, &tm);
    
    return true;
 }
@@ -985,7 +986,7 @@ void IOStateCheckInit(stategrid_board_state_t *state)
    tm.tm_id = METER_COVER_TM;
    tm.stoped = false;
 
-   ndv_timer_create(&tm);
+   ndv_timer_create(&ndv_time_link_instance, &tm);
 
    state->meter_cover_cnt = 0;
 

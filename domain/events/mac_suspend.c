@@ -1,5 +1,40 @@
 #include "domain/events/mac_suspend.h"
 
+#include <string.h>
+
+struct nd_mac_suspend_state {
+    uint16_t error_count;
+    uint8_t suspended;
+    uint8_t suspend_date_set;
+    uint8_t suspend_day;
+    uint8_t suspend_month;
+    uint16_t suspend_year;
+    uint8_t last_date_set;
+    uint8_t last_day;
+    uint8_t last_month;
+    uint16_t last_year;
+};
+
+_Static_assert(sizeof(struct nd_mac_suspend_state)
+                   <= ND_MAC_SUSPEND_STATE_STORAGE_BYTES,
+               "nd_mac_suspend_state_storage_t is too small");
+_Static_assert(_Alignof(struct nd_mac_suspend_state)
+                   <= _Alignof(nd_mac_suspend_state_storage_t),
+               "nd_mac_suspend_state_storage_t is under-aligned");
+
+_Static_assert(sizeof(struct nd_mac_suspend_state) == sizeof(nd_mac_suspend_state_view_t),
+               "view layout differs from the state");
+
+void nd_mac_suspend_state_get(const nd_mac_suspend_state_t *state, nd_mac_suspend_state_view_t *view)
+{
+    memcpy(view, state, sizeof(*view));
+}
+
+void nd_mac_suspend_state_set(nd_mac_suspend_state_t *state, const nd_mac_suspend_state_view_t *view)
+{
+    memcpy(state, view, sizeof(*view));
+}
+
 static uint8_t same_date(uint8_t day, uint8_t month, uint16_t year,
                          const nd_datetime_t *now)
 {

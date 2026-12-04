@@ -27,18 +27,35 @@ typedef struct {
     const nd_profile_watchdog_t *watchdog; /* NULL = no feed */
 } nd_profile_store_opts_t;
 
-typedef struct {
-    nd_store_t *store;
-    uint32_t base_offset;   /* sector-aligned; slot 0 starts here */
-    uint16_t capacity;      /* live records kept */
-    uint16_t slot_size;     /* bytes per slot, at most 256 */
-    uint16_t sector_slots;  /* slots per erase sector; 0 = no sector erase */
-    uint16_t head;          /* next write slot, 0 .. phys_slots-1 */
-    uint16_t entries;       /* live records, 0 .. capacity */
-    uint16_t next_sequence; /* sequence of the next record */
-    nd_profile_watchdog_t watchdog;
-    uint8_t legacy; /* pre-v4 image retained; append is refused until reset */
-} nd_profile_store_t;
+typedef struct nd_profile_store nd_profile_store_t;
+
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define ND_PROFILE_STORE_STORAGE_BYTES 48u
+#else
+#define ND_PROFILE_STORE_STORAGE_BYTES 32u
+#endif
+typedef union {
+    uint8_t bytes[ND_PROFILE_STORE_STORAGE_BYTES];
+    uintptr_t align;
+} nd_profile_store_storage_t;
+
+static inline nd_profile_store_t *
+nd_profile_store_of(nd_profile_store_storage_t *storage)
+{
+    return (nd_profile_store_t *)(void *)storage;
+}
+
+static inline const nd_profile_store_t *
+nd_profile_store_of_const(const nd_profile_store_storage_t *storage)
+{
+    return (const nd_profile_store_t *)(const void *)storage;
+}
+
+static inline nd_profile_store_storage_t *
+nd_profile_store_storage_of(nd_profile_store_t *profile)
+{
+    return (nd_profile_store_storage_t *)(void *)profile;
+}
 
 /* Ring position frozen for one response. read_at derives the slot from these
  * and rejects a record whose stored sequence moved after the snapshot. A GET
@@ -50,9 +67,10 @@ typedef struct {
     uint16_t next_sequence;
 } nd_profile_store_snapshot_t;
 
-int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
-                          uint32_t base_offset, uint16_t capacity,
-                          uint16_t slot_size, uint32_t sector_size,
+int nd_profile_store_init(nd_profile_store_storage_t *storage,
+                          nd_store_t *store, uint32_t base_offset,
+                          uint16_t capacity, uint16_t slot_size,
+                          uint32_t sector_size,
                           const nd_profile_store_opts_t *opts);
 int nd_profile_store_append(nd_profile_store_t *profile,
                             const nd_datetime_t *time, uint8_t status,
@@ -74,6 +92,10 @@ int nd_profile_store_reset(nd_profile_store_t *profile);
  * overwritten. Cleared only by a successful reset. */
 void nd_profile_store_hold(nd_profile_store_t *profile);
 uint16_t nd_profile_store_entries(const nd_profile_store_t *profile);
+uint16_t nd_profile_store_head(const nd_profile_store_t *profile);
 uint16_t nd_profile_store_capacity(const nd_profile_store_t *profile);
+uint8_t nd_profile_store_legacy(const nd_profile_store_t *profile);
+/* Test seam: replaces the backing store after init, for fault injection. */
+void nd_profile_store_bind_store(nd_profile_store_t *profile, nd_store_t *store);
 
 #endif

@@ -1,3 +1,4 @@
+#include "targets/idis_ip_meter_freertos/board/time_link_instance.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -205,28 +206,31 @@ static int load_persisted(void)
     /* A present journal that cannot load the book would keep running on the
      * zero book and silently drop the billing register; fail the boot. */
     if (nd_idis_energy_load(
-            &g_idis_app.objects.energy,
+            g_idis_app.objects.energy,
             nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage), eeprom,
             EEPROM_ENERGY) != 0) {
         return -1;
     }
     (void)nd_ic_demand_load(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_load(g_idis_app.objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
-    (void)nd_ic_disconnect_load(&g_idis_app.objects.disconnect, eeprom,
+    (void)nd_ic_disconnect_load(nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect), eeprom,
                                 EEPROM_DISCONNECT);
-    nd_disconnect_snapshot_t relays[6] = {
-        g_idis_app.objects.load_control_1, g_idis_app.objects.load_control_2,
-        g_idis_app.objects.mbus_disconnect[0], g_idis_app.objects.mbus_disconnect[1],
-        g_idis_app.objects.mbus_disconnect[2], g_idis_app.objects.mbus_disconnect[3],
-    };
-    (void)nd_ic_relays_load(relays, eeprom, EEPROM_RELAYS);
-    g_idis_app.objects.load_control_1 = relays[0];
-    g_idis_app.objects.load_control_2 = relays[1];
+    nd_disconnect_snapshot_storage_t relays[6];
+    memcpy(&relays[0], &g_idis_app.objects.load_control_1, sizeof(relays[0]));
+    memcpy(&relays[1], &g_idis_app.objects.load_control_2, sizeof(relays[1]));
     for (uint8_t relay = 0; relay < 4; relay++) {
-        g_idis_app.objects.mbus_disconnect[relay] = relays[2 + relay];
+        memcpy(&relays[2 + relay], &g_idis_app.objects.mbus_disconnect[relay],
+               sizeof(relays[0]));
     }
-    (void)nd_idis_pq_load(&g_idis_app.objects.pq, eeprom, EEPROM_PQ);
-    (void)nd_idis_power_load(&g_idis_app.objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_ic_relays_load(relays, eeprom, EEPROM_RELAYS);
+    memcpy(&g_idis_app.objects.load_control_1, &relays[0], sizeof(relays[0]));
+    memcpy(&g_idis_app.objects.load_control_2, &relays[1], sizeof(relays[1]));
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        memcpy(&g_idis_app.objects.mbus_disconnect[relay], &relays[2 + relay],
+               sizeof(relays[0]));
+    }
+    (void)nd_idis_pq_load(nd_pq_state_of(&g_idis_app.objects.pq), eeprom, EEPROM_PQ);
+    (void)nd_idis_power_load(nd_power_failure_state_of(&g_idis_app.objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_calendar_load(&g_idis_app.objects.calendar, eeprom, EEPROM_CALENDAR);
     for (uint8_t index = 0; index < 3; index++) {
         (void)nd_idis_calendar_load(&g_idis_app.objects.calendar_extra[index], eeprom,
@@ -255,21 +259,23 @@ static void save_persisted(void)
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port(&g_idis_app.board);
     (void)nd_idis_clock_save(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_save(&g_idis_app.objects.energy,
+    (void)nd_idis_energy_save(g_idis_app.objects.energy,
                               nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
                               eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(g_idis_app.objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
-    (void)nd_ic_disconnect_save(&g_idis_app.objects.disconnect, eeprom,
+    (void)nd_ic_disconnect_save(nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect), eeprom,
                                 EEPROM_DISCONNECT);
-    nd_disconnect_snapshot_t relays[6] = {
-        g_idis_app.objects.load_control_1, g_idis_app.objects.load_control_2,
-        g_idis_app.objects.mbus_disconnect[0], g_idis_app.objects.mbus_disconnect[1],
-        g_idis_app.objects.mbus_disconnect[2], g_idis_app.objects.mbus_disconnect[3],
-    };
+    nd_disconnect_snapshot_storage_t relays[6];
+    memcpy(&relays[0], &g_idis_app.objects.load_control_1, sizeof(relays[0]));
+    memcpy(&relays[1], &g_idis_app.objects.load_control_2, sizeof(relays[1]));
+    for (uint8_t relay = 0; relay < 4; relay++) {
+        memcpy(&relays[2 + relay], &g_idis_app.objects.mbus_disconnect[relay],
+               sizeof(relays[0]));
+    }
     (void)nd_ic_relays_save(relays, eeprom, EEPROM_RELAYS);
-    (void)nd_idis_pq_save(&g_idis_app.objects.pq, eeprom, EEPROM_PQ);
-    (void)nd_idis_power_save(&g_idis_app.objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_pq_save(nd_pq_state_of(&g_idis_app.objects.pq), eeprom, EEPROM_PQ);
+    (void)nd_idis_power_save(nd_power_failure_state_of(&g_idis_app.objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_calendar_save(&g_idis_app.objects.calendar, eeprom, EEPROM_CALENDAR);
     for (uint8_t index = 0; index < 3; index++) {
         (void)nd_idis_calendar_save(&g_idis_app.objects.calendar_extra[index], eeprom,
@@ -296,7 +302,7 @@ static int save_energy_book(void *ctx)
     /* A reset is not a pulse: fold it into a new base and reset the journal
      * before reporting success, or replay would resurrect the cleared bills. */
     int result = nd_idis_energy_commit(
-        &g_idis_app.objects.energy,
+        g_idis_app.objects.energy,
         nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
         board_store_port(&g_idis_app.board), EEPROM_ENERGY);
     if (result == 0) {
@@ -342,7 +348,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     };
 
     nd_idis_clock_init(&g_idis_app.objects.clock, &g_idis_app.composition.clock_port);
-    nd_energy_set_init(&g_idis_app.objects.energy, 2000);
+    g_idis_app.objects.energy = nd_energy_set_init(
+        &g_idis_app.objects.energy_storage, 2000);
     nd_idis_average_init(&g_idis_app.objects.average, &g_idis_app.composition.measurement);
     nd_pq_config_t pq_config = {
         .voltage_sag = 2000,
@@ -353,8 +360,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .debounce_seconds = 1,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&g_idis_app.objects.pq, &pq_config);
-    nd_power_failure_init(&g_idis_app.objects.power_failure, 60);
+    nd_idis_pq_init(nd_pq_state_of(&g_idis_app.objects.pq), &pq_config);
+    nd_power_failure_init(nd_power_failure_state_of(&g_idis_app.objects.power_failure), 60);
 
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         g_idis_app.objects.demand[group].current.period_seconds = 900;
@@ -364,11 +371,11 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         g_idis_app.objects.demand_acc[group] = (nd_idis_demand_acc_t){0};
     }
 
-    nd_disconnect_init(&g_idis_app.objects.disconnect, 2, NULL);
-    nd_disconnect_init(&g_idis_app.objects.load_control_1, 2, NULL);
-    nd_disconnect_init(&g_idis_app.objects.load_control_2, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.load_control_1), 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.load_control_2), 2, NULL);
     for (uint8_t relay = 0; relay < 4; relay++) {
-        nd_disconnect_init(&g_idis_app.objects.mbus_disconnect[relay], 2, NULL);
+        nd_disconnect_init(nd_disconnect_snapshot_of(&g_idis_app.objects.mbus_disconnect[relay]), 2, NULL);
     }
 
     nd_ic_register_activation_init(&g_idis_app.objects.activation);
@@ -417,7 +424,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
         .set = nd_cosem_port_set,
         .action = nd_cosem_port_action,
     };
-    nd_maintenance_init(&g_idis_app.composition.maintenance);
+    g_idis_app.composition.maintenance =
+        nd_maintenance_init(&g_idis_app.composition.maintenance_storage);
     nd_idis_profiles_bind_port(&g_idis_app.objects.profiles, &g_idis_app.composition.port);
     nd_idis_script_bind_port(&g_idis_app.objects.scripts, &g_idis_app.composition.port);
     nd_idis_script_bind_store(&g_idis_app.objects.scripts, board_store_port(&g_idis_app.board),
@@ -425,7 +433,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     nd_idis_image_bind_store(&g_idis_app.objects.image, board_flash_port(&g_idis_app.board), FLASH_IMAGE);
 
     g_idis_app.objects.reg.clock = &g_idis_app.objects.clock;
-    g_idis_app.objects.reg.energy = &g_idis_app.objects.energy;
+    g_idis_app.objects.reg.energy = g_idis_app.objects.energy;
     g_idis_app.objects.reg.save_energy = save_energy_book;
     g_idis_app.objects.reg.measurement = &g_idis_app.composition.measurement;
 #ifndef IDIS_PHASES
@@ -433,8 +441,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
 #endif
     g_idis_app.objects.reg.phases = IDIS_PHASES;
     g_idis_app.objects.reg.average = &g_idis_app.objects.average;
-    g_idis_app.objects.reg.pq = &g_idis_app.objects.pq;
-    g_idis_app.objects.reg.power = &g_idis_app.objects.power_failure;
+    g_idis_app.objects.reg.pq = nd_pq_state_of(&g_idis_app.objects.pq);
+    g_idis_app.objects.reg.power = nd_power_failure_state_of(&g_idis_app.objects.power_failure);
 
     nd_idis_event_bind_log(
         &g_idis_app.objects.event,
@@ -524,7 +532,7 @@ static void accumulate_energy(void)
     }
     uint32_t pulses = nd_idis_energy_pulses(
         &g_idis_app.composition.energy_pulse_fraction, power.value,
-        g_idis_app.objects.energy.meter_const);
+        nd_energy_set_meter_const(g_idis_app.objects.energy));
     if (pulses > 0) {
         nd_energy_direction_t direction =
             power.value < 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
@@ -536,7 +544,7 @@ static void accumulate_energy(void)
         for (uint32_t pulse = 0; pulse < pulses; pulse++) {
             /* Each append programs flash, and FULL commits before retrying. */
             mcu_clear_watchdog();
-            if (nd_idis_energy_pulse(&g_idis_app.objects.energy, store, direction,
+            if (nd_idis_energy_pulse(g_idis_app.objects.energy, store, direction,
                                      tariff) != 0) {
                 g_idis_app.composition.energy_commit_pending = 1;
             }
@@ -569,7 +577,7 @@ static void save_critical_state(void)
      * none since the last commit, the base is already current. */
     if (g_idis_app.composition.energy_appends_pending
         && nd_idis_energy_commit(
-               &g_idis_app.objects.energy,
+               g_idis_app.objects.energy,
                nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage), eeprom,
                EEPROM_ENERGY) == 0) {
         g_idis_app.composition.energy_appends_pending = 0;
@@ -577,7 +585,7 @@ static void save_critical_state(void)
     (void)nd_ic_demand_save(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(g_idis_app.objects.max_demand, eeprom, EEPROM_MAX_DEMAND);
     (void)nd_idis_event_save(&g_idis_app.objects.event, eeprom, EEPROM_EVENT);
-    (void)nd_idis_power_save(&g_idis_app.objects.power_failure, eeprom, EEPROM_POWER);
+    (void)nd_idis_power_save(nd_power_failure_state_of(&g_idis_app.objects.power_failure), eeprom, EEPROM_POWER);
     (void)nd_idis_clock_save(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
 }
 
@@ -594,12 +602,12 @@ static void on_second(uint32_t seconds)
     mcu_clear_watchdog();
     uint8_t maintenance_byte;
     while (board_ir_read(&maintenance_byte)) {
-        (void)nd_maintenance_feed(&g_idis_app.composition.maintenance, maintenance_byte,
+        (void)nd_maintenance_feed(g_idis_app.composition.maintenance, maintenance_byte,
                                   maintenance_release, &g_idis_app.objects);
     }
     /* One drain is the inter-byte timeout: a prefix left over from an
      * earlier cycle cannot be completed by later, unrelated bytes. */
-    nd_maintenance_abort(&g_idis_app.composition.maintenance);
+    nd_maintenance_abort(g_idis_app.composition.maintenance);
     nd_dlms_datetime_t dlms;
     clock_read(NULL, &dlms);
     nd_datetime_t now = datetime_from_dlms(&dlms);
@@ -607,11 +615,11 @@ static void on_second(uint32_t seconds)
 
     int failed = ac_power_off_monitor() != 0u;
     if (failed && !g_idis_app.power_failed) {
-        (void)nd_power_failure_off(&g_idis_app.objects.power_failure, &now);
+        (void)nd_power_failure_off(nd_power_failure_state_of(&g_idis_app.objects.power_failure), &now);
         (void)nd_idis_event_raise(&g_idis_app.objects.event, 1);
         (void)freertos_request_critical_save(SAVE_CRITICAL_TIMEOUT_MS);
     } else if (!failed && g_idis_app.power_failed) {
-        (void)nd_power_failure_on(&g_idis_app.objects.power_failure, &now);
+        (void)nd_power_failure_on(nd_power_failure_state_of(&g_idis_app.objects.power_failure), &now);
         (void)nd_idis_event_raise(&g_idis_app.objects.event, 2);
         (void)freertos_request_critical_save(SAVE_CRITICAL_TIMEOUT_MS);
     }
@@ -621,7 +629,7 @@ static void on_second(uint32_t seconds)
     accumulate_demand();
 
     (void)nd_idis_average_on_second(&g_idis_app.objects.average);
-    (void)nd_idis_pq_on_second(&g_idis_app.objects.pq, &g_idis_app.composition.measurement,
+    (void)nd_idis_pq_on_second(nd_pq_state_of(&g_idis_app.objects.pq), &g_idis_app.composition.measurement,
                                &g_idis_app.objects.event, &now);
     (void)nd_idis_calendar_tick(&g_idis_app.objects.calendar, &now);
     for (uint8_t index = 0; index < 3; index++) {
@@ -634,7 +642,7 @@ static void on_second(uint32_t seconds)
     (void)nd_idis_scheduler_on_second_multi(
         &g_idis_app.objects.scheduler, calendars, 4, &g_idis_app.objects.scripts, &g_idis_app.composition.port,
         1, &now);
-    (void)nd_push_on_second(&g_idis_app.objects.push.state, &now);
+    (void)nd_push_on_second(g_idis_app.objects.push.state, &now);
     (void)nd_idis_single_action_on_second(&g_idis_app.objects.single_action,
                                           &g_idis_app.composition.port, &g_idis_app.objects.scripts,
                                           1, &now);
@@ -648,8 +656,12 @@ static void on_second(uint32_t seconds)
     (void)nd_idis_profiles_on_second(&g_idis_app.objects.profiles, &g_idis_app.composition.port,
                                      16, &clock);
 
+    nd_disconnect_snapshot_view_t disconnect_view;
+    nd_disconnect_snapshot_get(
+        nd_disconnect_snapshot_of(&g_idis_app.objects.disconnect),
+        &disconnect_view);
     int connected =
-        g_idis_app.objects.disconnect.control_state == ND_DISCONNECT_CONNECTED;
+        disconnect_view.control_state == ND_DISCONNECT_CONNECTED;
     if (connected != g_idis_app.relay_connected) {
         board_relay_apply(connected);
         g_idis_app.relay_connected = connected;
@@ -677,7 +689,7 @@ static void on_second(uint32_t seconds)
     }
     if (g_idis_app.composition.energy_commit_pending
         && nd_idis_energy_commit(
-               &g_idis_app.objects.energy,
+               g_idis_app.objects.energy,
                nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
                board_store_port(&g_idis_app.board), EEPROM_ENERGY) == 0) {
         g_idis_app.composition.energy_commit_pending = 0;
@@ -701,7 +713,7 @@ int main(void)
     mcu_init(NULL);
     /* FreeRTOS owns SysTick and enables interrupts when the scheduler
      * starts; reset the legacy timer list without arming the bare-metal tick. */
-    ndv_timer_reset();
+    ndv_timer_reset(&ndv_time_link_instance);
     mcu_clear_watchdog();
     board_bind(&g_idis_app.board);
 

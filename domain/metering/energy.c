@@ -4,6 +4,14 @@
 
 #include "domain/metering/pulse_lane.h"
 
+#include "domain/metering/energy_defs.inc"
+
+_Static_assert(sizeof(struct nd_energy_book) <= ND_ENERGY_BOOK_STORAGE_BYTES,
+               "nd_energy_book_storage_t is too small");
+_Static_assert(_Alignof(struct nd_energy_book)
+                   <= _Alignof(nd_energy_book_storage_t),
+               "nd_energy_book_storage_t is under-aligned");
+
 static nd_energy_channel_t *channel_of(nd_energy_book_t *book,
                                        nd_energy_direction_t direction)
 {
@@ -55,10 +63,48 @@ static int save_crossed(uint32_t start, uint32_t carry, uint32_t save_step)
     return 0;
 }
 
-void nd_energy_book_init(nd_energy_book_t *book, uint32_t meter_const,
-                         uint8_t cal_word, uint32_t save_step)
+nd_energy_book_t *nd_energy_book_init(nd_energy_book_storage_t *storage,
+                                      uint32_t meter_const, uint8_t cal_word,
+                                      uint32_t save_step)
 {
-    memset(book, 0, sizeof(*book));
+    if (storage == NULL) {
+        return NULL;
+    }
+    memset(storage, 0, sizeof(*storage));
+    nd_energy_book_t *book = nd_energy_book_of(storage);
+    book->meter_const = meter_const;
+    book->cal_word = cal_word;
+    book->save_step = save_step;
+    return book;
+}
+
+nd_energy_channel_t nd_energy_book_channel(const nd_energy_book_t *book,
+                                           nd_energy_direction_t direction)
+{
+    return *channel_of_const(book, direction);
+}
+
+nd_energy_amount_t nd_energy_book_month(const nd_energy_book_t *book)
+{
+    return book->month;
+}
+
+void nd_energy_book_set_channel(nd_energy_book_t *book,
+                                nd_energy_direction_t direction,
+                                const nd_energy_channel_t *channel)
+{
+    *channel_of(book, direction) = *channel;
+}
+
+void nd_energy_book_set_month(nd_energy_book_t *book,
+                              const nd_energy_amount_t *month)
+{
+    book->month = *month;
+}
+
+void nd_energy_book_configure(nd_energy_book_t *book, uint32_t meter_const,
+                              uint8_t cal_word, uint32_t save_step)
+{
     book->meter_const = meter_const;
     book->cal_word = cal_word;
     book->save_step = save_step;

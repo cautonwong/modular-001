@@ -35,7 +35,7 @@ void setUp(void)
 {
     objects = (nd_idis_objects_t){0};
     nd_idis_push_init(&objects.push);
-    nd_push_bind_port(&objects.push.state, &push_port);
+    nd_push_bind_port(objects.push.state, &push_port);
     clock_port = (nd_clock_port_t){.ctx = NULL, .read = fake_clock};
     objects.clock.port = &clock_port;
     send_result = 0;
@@ -132,9 +132,9 @@ static void test_object_list_and_destination_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(2,
                             objects.push.objects[1][0].attribute_index);
     TEST_ASSERT_EQUAL_UINT8(4,
-                            objects.push.state.setups[1].destination.destination_length);
+                            nd_push_setup_at(objects.push.state, 1)->destination.destination_length);
     TEST_ASSERT_EQUAL_MEMORY("host",
-                             objects.push.state.setups[1].destination.destination, 4);
+                             nd_push_setup_at(objects.push.state, 1)->destination.destination, 4);
 
     uint8_t buffer[96];
     nd_axdr_writer_t out;
@@ -151,7 +151,7 @@ static void test_object_list_and_destination_round_trip(void)
 static void test_push_disabled_without_objects(void)
 {
     TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE, trigger_push());
-    TEST_ASSERT_EQUAL_UINT32(0, objects.push.state.setups[1].attempts);
+    TEST_ASSERT_EQUAL_UINT32(0, nd_push_setup_at(objects.push.state, 1)->attempts);
 }
 
 static void test_push_success(void)
@@ -170,32 +170,32 @@ static void test_push_success(void)
                                             &ND_OBIS_PUSH_1, 6, &in));
 
     TEST_ASSERT_EQUAL_INT(ND_OK, trigger_push());
-    TEST_ASSERT_EQUAL_UINT32(1, objects.push.state.setups[1].attempts);
-    TEST_ASSERT_EQUAL_UINT32(1, objects.push.state.setups[1].pushes);
-    TEST_ASSERT_EQUAL_UINT8(0, objects.push.state.setups[1].pending);
+    TEST_ASSERT_EQUAL_UINT32(1, nd_push_setup_at(objects.push.state, 1)->attempts);
+    TEST_ASSERT_EQUAL_UINT32(1, nd_push_setup_at(objects.push.state, 1)->pushes);
+    TEST_ASSERT_EQUAL_UINT8(0, nd_push_setup_at(objects.push.state, 1)->pending);
     TEST_ASSERT_EQUAL_UINT16(2026,
-                             objects.push.state.setups[1].last_confirmation.year);
+                             nd_push_setup_at(objects.push.state, 1)->last_confirmation.year);
 }
 
 static void test_push_retries_then_gives_up(void)
 {
     set_object_list();
     send_result = -1;
-    objects.push.state.setups[1].number_of_retries = 2;
-    objects.push.state.setups[1].repetition_delay = 1;
+    nd_push_setup_at(objects.push.state, 1)->number_of_retries = 2;
+    nd_push_setup_at(objects.push.state, 1)->repetition_delay = 1;
 
     TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE, trigger_push());
-    TEST_ASSERT_EQUAL_UINT32(1, objects.push.state.setups[1].attempts);
-    TEST_ASSERT_EQUAL_UINT8(1, objects.push.state.setups[1].pending);
+    TEST_ASSERT_EQUAL_UINT32(1, nd_push_setup_at(objects.push.state, 1)->attempts);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_push_setup_at(objects.push.state, 1)->pending);
 
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(1, nd_push_on_second(&objects.push.state, &now));
-    TEST_ASSERT_EQUAL_UINT32(2, objects.push.state.setups[1].attempts);
-    TEST_ASSERT_EQUAL_INT(1, nd_push_on_second(&objects.push.state, &now));
-    TEST_ASSERT_EQUAL_UINT32(3, objects.push.state.setups[1].attempts);
-    TEST_ASSERT_EQUAL_UINT8(0, objects.push.state.setups[1].pending);
-    TEST_ASSERT_EQUAL_INT(0, nd_push_on_second(&objects.push.state, &now));
-    TEST_ASSERT_EQUAL_UINT32(3, objects.push.state.setups[1].failures);
+    TEST_ASSERT_EQUAL_INT(1, nd_push_on_second(objects.push.state, &now));
+    TEST_ASSERT_EQUAL_UINT32(2, nd_push_setup_at(objects.push.state, 1)->attempts);
+    TEST_ASSERT_EQUAL_INT(1, nd_push_on_second(objects.push.state, &now));
+    TEST_ASSERT_EQUAL_UINT32(3, nd_push_setup_at(objects.push.state, 1)->attempts);
+    TEST_ASSERT_EQUAL_UINT8(0, nd_push_setup_at(objects.push.state, 1)->pending);
+    TEST_ASSERT_EQUAL_INT(0, nd_push_on_second(objects.push.state, &now));
+    TEST_ASSERT_EQUAL_UINT32(3, nd_push_setup_at(objects.push.state, 1)->failures);
 }
 
 static void test_push_reset_clears_counters(void)
@@ -211,8 +211,8 @@ static void test_push_reset_clears_counters(void)
                                                ND_IC_PUSH_SETUP,
                                                &ND_OBIS_PUSH_1, 2, &in,
                                                NULL));
-    TEST_ASSERT_EQUAL_UINT32(0, objects.push.state.setups[1].pushes);
-    TEST_ASSERT_EQUAL_UINT32(0, objects.push.state.setups[1].attempts);
+    TEST_ASSERT_EQUAL_UINT32(0, nd_push_setup_at(objects.push.state, 1)->pushes);
+    TEST_ASSERT_EQUAL_UINT32(0, nd_push_setup_at(objects.push.state, 1)->attempts);
 }
 
 static void test_push_persists(void)
@@ -230,7 +230,7 @@ static void test_push_persists(void)
                                                nd_byte_store_port(&store), 0));
     TEST_ASSERT_EQUAL_UINT8(1, restored.push.object_count[1]);
     TEST_ASSERT_EQUAL_UINT8(4,
-                            restored.push.state.setups[1].destination
+                            nd_push_setup_at(restored.push.state, 1)->destination
                                 .destination_length);
     TEST_ASSERT_EQUAL_UINT16(ND_IC_REGISTER,
                              restored.push.objects[1][0].class_id);

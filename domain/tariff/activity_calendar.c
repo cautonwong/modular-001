@@ -2,6 +2,89 @@
 
 #include <string.h>
 
+struct nd_activity_calendar {
+    nd_calendar_bank_t active;
+    nd_calendar_bank_t passive;
+    nd_calendar_datetime_t activate_time;
+    uint8_t has_passive;
+};
+
+_Static_assert(sizeof(struct nd_activity_calendar)
+                   <= ND_ACTIVITY_CALENDAR_STORAGE_BYTES,
+               "nd_activity_calendar_storage_t is too small");
+_Static_assert(_Alignof(struct nd_activity_calendar)
+                   <= _Alignof(nd_activity_calendar_storage_t),
+               "nd_activity_calendar_storage_t is under-aligned");
+
+void nd_calendar_init(nd_activity_calendar_t *calendar,
+                      const nd_calendar_bank_t *active)
+{
+    if (calendar == NULL) {
+        return;
+    }
+    memset(calendar, 0, sizeof(*calendar));
+    if (active != NULL) {
+        calendar->active = *active;
+    }
+}
+
+const nd_calendar_bank_t *nd_calendar_active_bank(
+    const nd_activity_calendar_t *calendar)
+{
+    return calendar == NULL ? NULL : &calendar->active;
+}
+
+nd_calendar_bank_t nd_calendar_passive_bank(
+    const nd_activity_calendar_t *calendar)
+{
+    nd_calendar_bank_t empty = {0};
+    return calendar == NULL ? empty : calendar->passive;
+}
+
+void nd_calendar_set_active_bank(nd_activity_calendar_t *calendar,
+                                 nd_calendar_bank_t bank)
+{
+    if (calendar != NULL) {
+        calendar->active = bank;
+    }
+}
+
+void nd_calendar_set_passive_bank(nd_activity_calendar_t *calendar,
+                                  nd_calendar_bank_t bank)
+{
+    if (calendar != NULL) {
+        calendar->passive = bank;
+    }
+}
+
+void nd_calendar_set_activate_time(nd_activity_calendar_t *calendar,
+                                   const nd_calendar_datetime_t *activate_time)
+{
+    if (calendar != NULL && activate_time != NULL) {
+        calendar->activate_time = *activate_time;
+    }
+}
+
+nd_calendar_datetime_t nd_calendar_activate_time(
+    const nd_activity_calendar_t *calendar)
+{
+    nd_calendar_datetime_t empty = {0};
+    return calendar == NULL ? empty : calendar->activate_time;
+}
+
+void nd_calendar_set_has_passive(nd_activity_calendar_t *calendar,
+                                 uint8_t has_passive)
+{
+    if (calendar != NULL) {
+        calendar->has_passive = has_passive;
+    }
+}
+
+uint8_t nd_calendar_has_passive(const nd_activity_calendar_t *calendar)
+{
+    return calendar == NULL ? 0 : calendar->has_passive;
+}
+
 static int name_equal(const nd_calendar_name_t *left,
                       const nd_calendar_name_t *right)
 {

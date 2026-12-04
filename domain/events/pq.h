@@ -20,6 +20,26 @@ typedef struct {
     uint16_t cut_debounce_seconds;
 } nd_pq_config_t;
 
+typedef struct nd_pq_state nd_pq_state_t;
+
+#define ND_PQ_STATE_STORAGE_BYTES 136u
+typedef union {
+    uint8_t bytes[ND_PQ_STATE_STORAGE_BYTES];
+    uint32_t align;
+} nd_pq_state_storage_t;
+
+static inline nd_pq_state_t *nd_pq_state_of(nd_pq_state_storage_t *storage)
+{
+    return (nd_pq_state_t *)(void *)storage;
+}
+
+static inline const nd_pq_state_t *
+nd_pq_state_of_const(const nd_pq_state_storage_t *storage)
+{
+    return (const nd_pq_state_t *)(const void *)storage;
+}
+
+/* Scalar snapshot for the target persistence and IC3 register adapters. */
 typedef struct {
     nd_pq_config_t config;
     uint16_t sag_count;
@@ -34,7 +54,6 @@ typedef struct {
     uint8_t frequency_high_active;
     uint8_t unbalance_active;
     uint8_t cut_active;
-    /* Per-phase statistics exposed as IC3 registers (1-0:32/52/72.x). */
     uint16_t sag_phase_count[3];
     uint32_t sag_phase_duration[3];
     int32_t sag_phase_magnitude[3];
@@ -45,7 +64,13 @@ typedef struct {
     int32_t swell_phase_magnitude[3];
     uint16_t swell_phase_timer[3];
     uint8_t swell_phase_active[3];
-} nd_pq_state_t;
+} nd_pq_state_view_t;
+
+void nd_pq_state_get(const nd_pq_state_t *state, nd_pq_state_view_t *view);
+void nd_pq_state_set(nd_pq_state_t *state, const nd_pq_state_view_t *view);
+/* Configuration alone, for parameter objects that read or write it. */
+nd_pq_config_t nd_pq_config_get(const nd_pq_state_t *state);
+void nd_pq_config_set(nd_pq_state_t *state, const nd_pq_config_t *config);
 
 void nd_pq_init(nd_pq_state_t *state, const nd_pq_config_t *config);
 /* Returns the number of events emitted (0..5). */

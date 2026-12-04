@@ -19,7 +19,7 @@ static int scheduler_one(nd_idis_scheduler_state_t *state,
         || now == NULL) {
         return -1;
     }
-    const nd_calendar_bank_t *bank = &calendar->calendar.active;
+    const nd_calendar_bank_t *bank = nd_calendar_active_bank(nd_activity_calendar_of_const(&calendar->calendar));
     uint8_t day_id = nd_calendar_day_id(bank, now);
     if (day_id == 0) {
         return 0;

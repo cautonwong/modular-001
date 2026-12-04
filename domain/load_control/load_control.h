@@ -3,8 +3,6 @@
 
 #include <stdint.h>
 
-#include "domain/common/allocator.h"
-
 #define ND_LOAD_REMOTE_NULL 0x00u
 #define ND_LOAD_REMOTE_ON 0x01u
 #define ND_LOAD_REMOTE_OFF 0x02u
@@ -15,6 +13,24 @@
 #define ND_LOAD_REMOTE_ON_DIRECT 0x40u
 
 typedef struct load_control_state load_control_state_t;
+
+#define LOAD_CONTROL_STORAGE_BYTES 28u
+typedef union {
+    uint8_t bytes[LOAD_CONTROL_STORAGE_BYTES];
+    uint32_t align;
+} load_control_storage_t;
+
+static inline load_control_state_t *
+load_control_of(load_control_storage_t *storage)
+{
+    return (load_control_state_t *)(void *)storage;
+}
+
+static inline const load_control_state_t *
+load_control_of_const(const load_control_storage_t *storage)
+{
+    return (const load_control_state_t *)(const void *)storage;
+}
 
 typedef struct {
     int32_t current;
@@ -50,9 +66,7 @@ typedef struct {
     uint8_t event_switch_off;
 } nd_load_feedback_t;
 
-load_control_state_t *load_control_create(nd_allocator_t *allocator);
-
-void load_control_destroy(load_control_state_t *state, nd_allocator_t *allocator);
+load_control_state_t *load_control_init(load_control_storage_t *storage);
 
 void load_control_set_command(load_control_state_t *state, uint8_t command);
 

@@ -16,7 +16,8 @@
 static uint8_t flash[FLASH_SIZE];
 static uint8_t sector_buffer[SECTOR_SIZE];
 static nd_sector_store_t sector_store;
-static nd_profile_store_t profile;
+static nd_profile_store_storage_t profile_storage;
+nd_profile_store_t *profile;
 
 /* The append pre-erase must never touch the live window. The test owns the
  * expected window so the fake erase can prove it. */
@@ -61,7 +62,10 @@ static int flash_write(void *ctx, uint32_t offset, const uint8_t *buffer,
     return 0;
 }
 
-void setUp(void) {}
+void setUp(void)
+{
+    profile = nd_profile_store_of(&profile_storage);
+}
 
 void tearDown(void) {}
 
@@ -72,12 +76,12 @@ static uint16_t expected_entries(uint16_t capacity, uint32_t appends)
 
 static void check_contents(uint16_t capacity, uint32_t appends)
 {
-    uint16_t entries = nd_profile_store_entries(&profile);
+    uint16_t entries = nd_profile_store_entries(profile);
     TEST_ASSERT_EQUAL_UINT16(expected_entries(capacity, appends), entries);
     for (uint16_t index = 0; index < entries; index++) {
         uint8_t out = 0;
         size_t length = 0;
-        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(&profile, index, &out,
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_read(profile, index, &out,
                                                        sizeof(out), &length));
         TEST_ASSERT_EQUAL_UINT8((uint8_t)(appends - entries + 1u + index), out);
     }
@@ -85,13 +89,13 @@ static void check_contents(uint16_t capacity, uint32_t appends)
 
 static void check_large_contents(uint16_t capacity, uint32_t appends)
 {
-    uint16_t entries = nd_profile_store_entries(&profile);
+    uint16_t entries = nd_profile_store_entries(profile);
     TEST_ASSERT_EQUAL_UINT16(expected_entries(capacity, appends), entries);
     for (uint16_t index = 0; index < entries; index++) {
         /* Two bytes so a 256-slot misalignment cannot alias to a pass. */
         uint8_t out[2] = {0};
         size_t length = 0;
-        int status = nd_profile_store_read(&profile, index, out, sizeof(out),
+        int status = nd_profile_store_read(profile, index, out, sizeof(out),
                                            &length);
         uint16_t expected = (uint16_t)(appends - entries + index);
         uint16_t actual = (uint16_t)(out[0] | ((uint16_t)out[1] << 8));
@@ -121,7 +125,7 @@ static void test_erase_target_never_holds_a_live_record(void)
                              flash_write, sizeof(flash), SECTOR_SIZE,
                              sector_buffer, 0);
         TEST_ASSERT_EQUAL_INT(
-            0, nd_profile_store_init(&profile,
+            0, nd_profile_store_init(&profile_storage,
                                      nd_sector_store_port(&sector_store), 0,
                                      capacity, SLOT_SIZE, SECTOR_SIZE, NULL));
         phys = (uint16_t)(((capacity + SECTOR_SLOTS - 1u) / SECTOR_SLOTS)
@@ -130,11 +134,11 @@ static void test_erase_target_never_holds_a_live_record(void)
 
         uint32_t appends = 3u * capacity + 40u;
         for (uint32_t count = 1; count <= appends; count++) {
-            live_head = profile.head;
-            live_entries = profile.entries;
+            live_head = nd_profile_store_head(profile);
+            live_entries = nd_profile_store_entries(profile);
             uint8_t value = (uint8_t)count;
             TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(
-                                         &profile, &time, 0, &value, 1));
+                                         profile, &time, 0, &value, 1));
             TEST_ASSERT_EQUAL_INT(0, erase_violations);
             check_contents(capacity, count);
         }
@@ -156,18 +160,18 @@ static void test_large_profile_thousand_appends(void)
                          flash_write, sizeof(flash), SECTOR_SIZE,
                          sector_buffer, 0);
     TEST_ASSERT_EQUAL_INT(
-        0, nd_profile_store_init(&profile, nd_sector_store_port(&sector_store),
+        0, nd_profile_store_init(&profile_storage, nd_sector_store_port(&sector_store),
                                  0, CAPACITY, SLOT_SIZE, SECTOR_SIZE, NULL));
     phys = (uint16_t)(((CAPACITY + SECTOR_SLOTS - 1u) / SECTOR_SLOTS)
                           * SECTOR_SLOTS
                       + SECTOR_SLOTS);
 
     for (uint32_t count = 1; count <= APPENDS; count++) {
-        live_head = profile.head;
-        live_entries = profile.entries;
+        live_head = nd_profile_store_head(profile);
+        live_entries = nd_profile_store_entries(profile);
         uint16_t number = (uint16_t)(count - 1u);
         uint8_t value[2] = {(uint8_t)number, (uint8_t)(number >> 8)};
-        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(&profile, &time, 0,
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
                                                          value,
                                                          sizeof(value)));
         TEST_ASSERT_EQUAL_INT(0, erase_violations);

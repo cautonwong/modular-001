@@ -1,5 +1,7 @@
 #include "components/services/metering/application.h"
 
+#include <string.h>
+
 struct meter_application {
     metering_state_t *metering;
     nd_demand_t *demand;
@@ -8,16 +10,23 @@ struct meter_application {
     meter_status_t status;
 };
 
-meter_application_t *meter_application_create(
-    nd_allocator_t *allocator, metering_state_t *metering,
+_Static_assert(sizeof(struct meter_application)
+                   <= METER_APPLICATION_STORAGE_BYTES,
+               "meter_application_storage_t is too small");
+_Static_assert(_Alignof(struct meter_application)
+                   <= _Alignof(meter_application_storage_t),
+               "meter_application_storage_t is under-aligned");
+
+meter_application_t *meter_application_init(
+    meter_application_storage_t *storage, metering_state_t *metering,
     nd_demand_t *demand, load_control_state_t *load,
     const nd_tariff_table_t *tariff)
 {
-    meter_application_t *application =
-        nd_alloc(allocator, sizeof(*application));
-    if (application == NULL) {
+    if (storage == NULL) {
         return NULL;
     }
+    memset(storage, 0, sizeof(*storage));
+    meter_application_t *application = meter_application_of(storage);
     application->metering = metering;
     application->demand = demand;
     application->load = load;
@@ -26,14 +35,6 @@ meter_application_t *meter_application_create(
     application->status.day_table = 0;
     application->status.relay_connected = 1;
     return application;
-}
-
-void meter_application_destroy(meter_application_t *application,
-                               nd_allocator_t *allocator)
-{
-    if (application != NULL) {
-        nd_dealloc(allocator, application, sizeof(*application));
-    }
 }
 
 void meter_application_on_second(meter_application_t *application,

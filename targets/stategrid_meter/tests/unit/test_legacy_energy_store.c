@@ -3,15 +3,14 @@
 #include <string.h>
 
 #include "domain/metering/metering.h"
-#include "infra/memory/arena.h"
 #include "infra/memory/byte_store.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_record.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_store.h"
 
 static unsigned char flash[512];
-static unsigned char memory[512];
 static nd_byte_store_t store;
-static nd_arena_t arena;
+static metering_storage_t storage;
+static metering_storage_t restored_storage;
 static metering_config_t config;
 static metering_state_t *state;
 
@@ -19,16 +18,14 @@ void setUp(void)
 {
     memset(flash, 0, sizeof(flash));
     nd_byte_store_init(&store, flash, sizeof(flash));
-    nd_arena_init(&arena, memory, sizeof(memory));
     config.meter_const = 2000;
     config.cal_word = ND_CAL_ADD_POS | ND_CAL_ADD_NEG;
     config.save_step = 200;
-    state = metering_create(nd_arena_allocator(&arena), &config);
+    state = metering_init(&storage, &config);
 }
 
 void tearDown(void)
 {
-    metering_destroy(state, nd_arena_allocator(&arena));
 }
 
 static void test_save_writes_at_legacy_block_offset(void)
@@ -65,7 +62,7 @@ static void test_load_restores_energy(void)
     metering_add_pulses(state, ND_ENERGY_REVERSE, 3, 37);
     TEST_ASSERT_EQUAL_INT(0, legacy_energy_save(nd_byte_store_port(&store), 64, state));
 
-    metering_state_t *restored = metering_create(nd_arena_allocator(&arena), &config);
+    metering_state_t *restored = metering_init(&restored_storage, &config);
     TEST_ASSERT_EQUAL_INT(0, legacy_energy_load(nd_byte_store_port(&store), 64, restored));
 
     TEST_ASSERT_EQUAL_INT64(metering_read(state, ND_ENERGY_FORWARD, 2,
@@ -77,7 +74,6 @@ static void test_load_restores_energy(void)
                             metering_read(restored, ND_ENERGY_REVERSE, 3,
                                           ND_ENERGY_RES_0_0001_KWH));
 
-    metering_destroy(restored, nd_arena_allocator(&arena));
 }
 
 static void test_load_near_end_of_store_fails(void)

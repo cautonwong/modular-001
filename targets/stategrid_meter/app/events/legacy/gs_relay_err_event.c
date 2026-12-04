@@ -20,21 +20,22 @@ int SwitchErr_event_judge(void *instance, void *task, void *mesg)
     uint8_t err_flag = ctrl_block->SwitchErrS_status;
     nd_event_transition_t result = ND_EVENT_NONE;
 
-    nd_switch_err_state_t state = {
-        .event = {
-            .debounce = {
-                .duration = ctrl_block->SwitchErrS_duration,
-                .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
-            },
-            .accumulated_seconds = ctrl_block->SwitchErrS_acc_time,
-        },
+    nd_switch_err_state_storage_t storage;
+    nd_switch_err_state_t *state = nd_switch_err_state_of(&storage);
+    nd_switch_err_state_view_t state_view = {
+        .duration = ctrl_block->SwitchErrS_duration,
+        .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
+        .accumulated_seconds = ctrl_block->SwitchErrS_acc_time,
     };
+    nd_switch_err_state_set(state, &state_view);
 
-    result = nd_switch_err_step(&state, 3, err_flag,
+    result = nd_switch_err_step(state, 3, err_flag,
                                 ctrl_block->relayerr_record != 0x5A);
+    nd_switch_err_state_get(state, &state_view);
 
-    ctrl_block->SwitchErrS_duration = state.event.debounce.duration;
-    ctrl_block->SwitchErrS_acc_time = state.event.accumulated_seconds;
+    nd_switch_err_state_get(state, &state_view);
+    ctrl_block->SwitchErrS_duration = state_view.duration;
+    ctrl_block->SwitchErrS_acc_time = state_view.accumulated_seconds;
     if (result == ND_EVENT_STARTED) {
         set_activeflag(instance, RecordId);
     } else if (result == ND_EVENT_ENDED) {

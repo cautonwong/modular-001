@@ -81,7 +81,7 @@ foreach(mode_target board idis)
         ND_BOARD_IIC_MODE=${ND_BOARD_IIC_MODE})
 endforeach()
 target_compile_options(idis PRIVATE
-    -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
+    -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g -flto
     -ffunction-sections -fdata-sections
     -Werror=incompatible-pointer-types)
 # The SoC and its vendor driver library are imported as-is. GCC 14 still
@@ -91,7 +91,8 @@ set_source_files_properties(${SOC_SOURCES} PROPERTIES
     COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration")
 target_link_libraries(idis PRIVATE board)
 target_link_options(idis PRIVATE
-    -mcpu=cortex-m0 -mthumb -nostartfiles
+    -mcpu=cortex-m0 -mthumb -nostartfiles -flto
+    -fstack-usage -fcallgraph-info=su
     -T ${CMAKE_CURRENT_SOURCE_DIR}/idis.ld
     -Wl,--gc-sections
     -Wl,--sort-section=alignment

@@ -1,5 +1,37 @@
 #include <stddef.h>
+#include <string.h>
+
 #include "domain/load_control/disconnect.h"
+
+struct nd_disconnect_snapshot {
+    nd_disconnect_state_t control_state;
+    uint8_t output_state;
+    uint8_t control_mode; /* 0..6, Blue Book Table 25 */
+    nd_disconnect_trigger_t last_trigger;
+    nd_datetime_t last_change;
+};
+
+_Static_assert(sizeof(struct nd_disconnect_snapshot)
+                   <= ND_DISCONNECT_SNAPSHOT_STORAGE_BYTES,
+               "nd_disconnect_snapshot_storage_t is too small");
+_Static_assert(_Alignof(struct nd_disconnect_snapshot)
+                   <= _Alignof(nd_disconnect_snapshot_storage_t),
+               "nd_disconnect_snapshot_storage_t is under-aligned");
+_Static_assert(sizeof(struct nd_disconnect_snapshot)
+                   == sizeof(nd_disconnect_snapshot_view_t),
+               "disconnect view layout differs from the state");
+
+void nd_disconnect_snapshot_get(const nd_disconnect_snapshot_t *snapshot,
+                                nd_disconnect_snapshot_view_t *view)
+{
+    memcpy(view, snapshot, sizeof(*view));
+}
+
+void nd_disconnect_snapshot_set(nd_disconnect_snapshot_t *snapshot,
+                                const nd_disconnect_snapshot_view_t *view)
+{
+    memcpy(snapshot, view, sizeof(*view));
+}
 
 static int local_disconnect_allowed(uint8_t mode)
 {

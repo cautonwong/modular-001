@@ -140,7 +140,7 @@ static void init_profile(nd_idis_objects_t *objects,
 
 static void append_slots(void)
 {
-    nd_profile_store_t *store = &objects_off.profiles.items[0].store;
+    nd_profile_store_t *store = objects_off.profiles.items[0].store;
     nd_datetime_t time = {
         .year = 2026, .month = 11, .day = 19, .hour = 10,
     };

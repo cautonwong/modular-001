@@ -26,10 +26,19 @@ static int fake_measurement(void *ctx, nd_measure_quantity_t quantity,
     return 0;
 }
 
+
+static nd_pq_state_view_t view_of(const nd_pq_state_t *pq)
+{
+    nd_pq_state_view_t view = {0};
+    nd_pq_state_get(pq, &view);
+    return view;
+}
+
 static void test_sag_raises_domain_event(void)
 {
     nd_measurement_port_t measurement = {.read = fake_measurement};
-    nd_pq_state_t pq;
+    nd_pq_state_storage_t pq_storage;
+    nd_pq_state_t *pq = nd_pq_state_of(&pq_storage);
     nd_pq_config_t config = {
         .voltage_sag = 2000,
         .voltage_swell = 2500,
@@ -39,11 +48,11 @@ static void test_sag_raises_domain_event(void)
         .debounce_seconds = 1,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&pq, &config);
+    nd_idis_pq_init(pq, &config);
     nd_idis_event_state_t events = {0};
     nd_idis_event_init(&events, nd_idis_event_rules, nd_idis_event_rule_count);
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(1, nd_idis_pq_on_second(&pq, &measurement, &events,
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_pq_on_second(pq, &measurement, &events,
                                                    &now));
     const nd_event_record_t *record =
         nd_event_log_latest(nd_event_log_of(&events.log));
@@ -56,17 +65,18 @@ static void test_sag_raises_domain_event(void)
 static void test_missing_voltage_raises_cut_event(void)
 {
     nd_measurement_port_t measurement = {.read = fake_measurement};
-    nd_pq_state_t pq;
+    nd_pq_state_storage_t pq_storage;
+    nd_pq_state_t *pq = nd_pq_state_of(&pq_storage);
     nd_pq_config_t config = {
         .voltage_cut = 2000,
         .debounce_seconds = 1,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&pq, &config);
+    nd_idis_pq_init(pq, &config);
     nd_idis_event_state_t events = {0};
     nd_idis_event_init(&events, nd_idis_event_rules, nd_idis_event_rule_count);
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
-    TEST_ASSERT_EQUAL_INT(1, nd_idis_pq_on_second(&pq, &measurement, &events,
+    TEST_ASSERT_EQUAL_INT(1, nd_idis_pq_on_second(pq, &measurement, &events,
                                                    &now));
     const nd_event_record_t *record =
         nd_event_log_latest(nd_event_log_of(&events.log));
@@ -79,23 +89,24 @@ static void test_missing_voltage_raises_cut_event(void)
 static void test_per_phase_statistics(void)
 {
     nd_measurement_port_t measurement = {.read = fake_measurement};
-    nd_pq_state_t pq;
+    nd_pq_state_storage_t pq_storage;
+    nd_pq_state_t *pq = nd_pq_state_of(&pq_storage);
     nd_pq_config_t config = {
         .voltage_sag = 2000,
         .voltage_swell = 2500,
         .debounce_seconds = 1,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&pq, &config);
+    nd_idis_pq_init(pq, &config);
     nd_idis_event_state_t events = {0};
     nd_idis_event_init(&events, nd_idis_event_rules, nd_idis_event_rule_count);
     nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
-    (void)nd_idis_pq_on_second(&pq, &measurement, &events, &now);
-    TEST_ASSERT_EQUAL_UINT16(1, pq.sag_phase_count[0]);
-    TEST_ASSERT_EQUAL_INT32(1900, pq.sag_phase_magnitude[0]);
-    TEST_ASSERT_EQUAL_UINT32(1, pq.sag_phase_duration[0]);
-    TEST_ASSERT_EQUAL_UINT16(0, pq.sag_phase_count[1]);
-    TEST_ASSERT_EQUAL_UINT16(0, pq.swell_phase_count[0]);
+    (void)nd_idis_pq_on_second(pq, &measurement, &events, &now);
+    TEST_ASSERT_EQUAL_UINT16(1, view_of(pq).sag_phase_count[0]);
+    TEST_ASSERT_EQUAL_INT32(1900, view_of(pq).sag_phase_magnitude[0]);
+    TEST_ASSERT_EQUAL_UINT32(1, view_of(pq).sag_phase_duration[0]);
+    TEST_ASSERT_EQUAL_UINT16(0, view_of(pq).sag_phase_count[1]);
+    TEST_ASSERT_EQUAL_UINT16(0, view_of(pq).swell_phase_count[0]);
 }
 
 static void test_pq_config_persists(void)
@@ -103,7 +114,8 @@ static void test_pq_config_persists(void)
     static uint8_t memory[128];
     nd_byte_store_t store;
     nd_byte_store_init(&store, memory, sizeof(memory));
-    nd_pq_state_t pq;
+    nd_pq_state_storage_t pq_storage;
+    nd_pq_state_t *pq = nd_pq_state_of(&pq_storage);
     nd_pq_config_t config = {
         .voltage_sag = 2000,
         .voltage_swell = 2500,
@@ -113,13 +125,14 @@ static void test_pq_config_persists(void)
         .debounce_seconds = 3,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&pq, &config);
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_pq_save(&pq, nd_byte_store_port(&store), 0));
-    nd_pq_state_t restored;
-    TEST_ASSERT_EQUAL_INT(0, nd_idis_pq_load(&restored,
+    nd_idis_pq_init(pq, &config);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_pq_save(pq, nd_byte_store_port(&store), 0));
+    nd_pq_state_storage_t restored_storage;
+    nd_pq_state_t *restored = nd_pq_state_of(&restored_storage);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_pq_load(restored,
                                               nd_byte_store_port(&store), 0));
-    TEST_ASSERT_EQUAL_INT32(2000, restored.config.voltage_sag);
-    TEST_ASSERT_EQUAL_UINT16(3, restored.config.debounce_seconds);
+    TEST_ASSERT_EQUAL_INT32(2000, nd_pq_config_get(restored).voltage_sag);
+    TEST_ASSERT_EQUAL_UINT16(3, nd_pq_config_get(restored).debounce_seconds);
 }
 
 int main(void)

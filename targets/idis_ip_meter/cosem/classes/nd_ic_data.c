@@ -240,7 +240,10 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             put_logical_name(out, ln);
         } else if (attribute_id == 2) {
             nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-            nd_axdr_put_u16(out, objects->power_failure.count);
+            nd_power_failure_state_view_t pf;
+            nd_power_failure_state_get(
+                nd_power_failure_state_of(&objects->power_failure), &pf);
+            nd_axdr_put_u16(out, pf.count);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
@@ -249,7 +252,10 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
             put_logical_name(out, ln);
         } else if (attribute_id == 2) {
             nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-            nd_axdr_put_u16(out, objects->power_failure.long_count);
+            nd_power_failure_state_view_t pf;
+            nd_power_failure_state_get(
+                nd_power_failure_state_of(&objects->power_failure), &pf);
+            nd_axdr_put_u16(out, pf.long_count);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
@@ -432,7 +438,7 @@ int nd_ic_data_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 
 typedef struct {
     uint32_t magic;
-    nd_power_failure_state_t state;
+    nd_power_failure_state_view_t state;
 } nd_idis_power_record_t;
 
 int nd_idis_power_save(const nd_power_failure_state_t *state,
@@ -441,8 +447,8 @@ int nd_idis_power_save(const nd_power_failure_state_t *state,
     if (state == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_power_record_t record = {.magic = ND_IDIS_POWER_MAGIC,
-                                     .state = *state};
+    nd_idis_power_record_t record = {.magic = ND_IDIS_POWER_MAGIC};
+    nd_power_failure_state_get(state, &record.state);
     return nd_store_write(store, offset, (const uint8_t *)&record,
                           sizeof(record));
 }
@@ -458,6 +464,6 @@ int nd_idis_power_load(nd_power_failure_state_t *state, nd_store_t *store,
         || record.magic != ND_IDIS_POWER_MAGIC) {
         return -1;
     }
-    *state = record.state;
+    nd_power_failure_state_set(state, &record.state);
     return 0;
 }

@@ -9,7 +9,6 @@
 #include "domain/common/store.h"
 #include "domain/metering/metering.h"
 #include "domain/metering/pulse_lane.h"
-#include "infra/memory/arena.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
 #include "targets/stategrid_meter/app/storage_device.h"
@@ -23,8 +22,7 @@ _Static_assert(sizeof(legacy_energy_record_t) == STG_ENERGY_SNAPSHOT_BLOB_BYTES,
 
 /* shortcut: one energy book per firmware. The target owns instance state now,
  * so this can move into stategrid_context_t when RAM is re-budgeted. */
-static uint8_t state_buffer[512];
-static nd_arena_t state_arena;
+static metering_storage_t state_buffer;
 static metering_state_t *energy;
 
 struct nd_energy_ledger
@@ -233,8 +231,7 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
         config.meter_const = nd_mbase_meter_const(mbase_cb);
         config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
         config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
-        nd_arena_init(&state_arena, state_buffer, sizeof(state_buffer));
-        energy = metering_create(nd_arena_allocator(&state_arena), &config);
+        energy = metering_init(&state_buffer, &config);
         if (energy == NULL) {
             return NULL;
         }

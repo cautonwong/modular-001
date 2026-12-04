@@ -22,20 +22,22 @@ int CoverOpen_event_judge(void *instance, void *task, void *mesg)
     uint16_t RecordId = CoverOpenS;
 
     nd_cover_open_rule_t rule = {.debounce_seconds = COVEROPEN_DELAY_PARA};
-    nd_cover_open_state_t state = {
-        .debounce = {
-            .duration = ctrl_block->CoverOpenS_duration,
-            .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
-        },
+    nd_cover_open_state_storage_t state_storage;
+        nd_cover_open_state_t *state = nd_cover_open_state_of(&state_storage);
+        nd_cover_open_state_view_t state_view = {
+        .duration = ctrl_block->CoverOpenS_duration,
+        .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
         .accumulated_seconds = ctrl_block->CoverOpenS_acc_time,
         .accumulated_low_power_seconds = 0,
     };
+    nd_cover_open_state_set(state, &state_view);
 
     uint8_t cover_open = (ctrl_block->CoverOpenS_status == ND_WIRE_STATUS_SET);
-    nd_event_transition_t result = nd_cover_open_step(&state, &rule, cover_open, 0);
+    nd_event_transition_t result = nd_cover_open_step(state, &rule, cover_open, 0);
+        nd_cover_open_state_get(state, &state_view);
 
-    ctrl_block->CoverOpenS_duration = state.debounce.duration;
-    ctrl_block->CoverOpenS_acc_time = state.accumulated_seconds;
+    ctrl_block->CoverOpenS_duration = state_view.duration;
+    ctrl_block->CoverOpenS_acc_time = state_view.accumulated_seconds;
     if (result == ND_EVENT_STARTED) {
         set_activeflag(instance, RecordId);
     } else if (result == ND_EVENT_ENDED) {
@@ -59,20 +61,22 @@ int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg)
     if (ctrl_block->pd_cover_EndRecord_flag != 0x5A) //检测周期未完成
     {
         nd_cover_open_rule_t rule = {.debounce_seconds = COVEROPEN_DELAY_PARA};
-        nd_cover_open_state_t state = {
-            .debounce = {
-                .duration = ctrl_block->CoverOpenS_duration,
-                .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
-            },
+        nd_cover_open_state_storage_t state_storage;
+        nd_cover_open_state_t *state = nd_cover_open_state_of(&state_storage);
+        nd_cover_open_state_view_t state_view = {
+            .duration = ctrl_block->CoverOpenS_duration,
+            .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
             .accumulated_seconds = 0,
             .accumulated_low_power_seconds = ctrl_block->CoverOpenS_time_low_power_cnt,
         };
+        nd_cover_open_state_set(state, &state_view);
 
         uint8_t cover_open = (ctrl_block->CoverOpenS_status == ND_WIRE_STATUS_SET);
-        nd_event_transition_t transition = nd_cover_open_step(&state, &rule, cover_open, 1);
+        nd_event_transition_t transition = nd_cover_open_step(state, &rule, cover_open, 1);
+        nd_cover_open_state_get(state, &state_view);
 
-        ctrl_block->CoverOpenS_duration = state.debounce.duration;
-        ctrl_block->CoverOpenS_time_low_power_cnt = state.accumulated_low_power_seconds;
+        ctrl_block->CoverOpenS_duration = state_view.duration;
+        ctrl_block->CoverOpenS_time_low_power_cnt = state_view.accumulated_low_power_seconds;
         if (transition == ND_EVENT_STARTED) {
             set_activeflag(instance, RecordId);
         } else if (transition == ND_EVENT_ENDED) {

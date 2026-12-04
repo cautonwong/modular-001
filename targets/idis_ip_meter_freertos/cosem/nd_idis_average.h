@@ -7,7 +7,7 @@
 #define ND_IDIS_AVERAGE_CHANNELS 6
 
 typedef struct {
-    nd_measurement_average_t channels[ND_IDIS_AVERAGE_CHANNELS];
+    nd_measurement_average_storage_t channels[ND_IDIS_AVERAGE_CHANNELS];
     const nd_measurement_port_t *measurement;
 } nd_idis_average_state_t;
 

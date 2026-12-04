@@ -29,7 +29,7 @@ void setUp(void)
     objects = (nd_idis_objects_t){0};
     measurement_port = (nd_measurement_port_t){.ctx = NULL, .read = fake_measurement};
     objects.reg.measurement = &measurement_port;
-    nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
     nd_idis_script_init(&objects.scripts);
     nd_idis_limiter_init(&objects.limiter);
     port = (nd_cosem_port_t){
@@ -43,6 +43,15 @@ void setUp(void)
 }
 
 void tearDown(void) {}
+
+
+static nd_disconnect_snapshot_view_t disconnect_view_of(
+    const nd_disconnect_snapshot_storage_t *storage)
+{
+    nd_disconnect_snapshot_view_t view;
+    nd_disconnect_snapshot_get(nd_disconnect_snapshot_of_const(storage), &view);
+    return view;
+}
 
 static void set_unsigned(uint8_t attribute, uint32_t value)
 {
@@ -110,7 +119,7 @@ static void test_over_and_under_actions(void)
                                  &objects.limiter, &port, &objects.scripts,
                                  16));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_limiter_on_second(
                                  &objects.limiter, &port, &objects.scripts,
                                  16));
@@ -119,7 +128,7 @@ static void test_over_and_under_actions(void)
                                  &objects.limiter, &port, &objects.scripts,
                                  16));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_CONNECTED,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
 }
 
 static void test_limiter_attributes(void)

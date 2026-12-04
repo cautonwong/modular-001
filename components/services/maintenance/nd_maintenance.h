@@ -16,13 +16,27 @@
 
 typedef int (*nd_maintenance_release_t)(void *ctx, uint32_t confirmation);
 
-typedef struct {
-    uint8_t state;
-    uint8_t checksum;
-    uint32_t confirmation;
-} nd_maintenance_t;
+typedef struct nd_maintenance nd_maintenance_t;
 
-void nd_maintenance_init(nd_maintenance_t *maintenance);
+#define ND_MAINTENANCE_STORAGE_BYTES 8u
+typedef union {
+    uint8_t bytes[ND_MAINTENANCE_STORAGE_BYTES];
+    uint32_t align;
+} nd_maintenance_storage_t;
+
+static inline nd_maintenance_t *
+nd_maintenance_of(nd_maintenance_storage_t *storage)
+{
+    return (nd_maintenance_t *)(void *)storage;
+}
+
+static inline const nd_maintenance_t *
+nd_maintenance_of_const(const nd_maintenance_storage_t *storage)
+{
+    return (const nd_maintenance_t *)(const void *)storage;
+}
+
+nd_maintenance_t *nd_maintenance_init(nd_maintenance_storage_t *storage);
 
 /* Feeds one byte. Returns 1 when a complete release frame was accepted, 0
  * while a frame is incomplete, and -1 when a frame or the release failed. */

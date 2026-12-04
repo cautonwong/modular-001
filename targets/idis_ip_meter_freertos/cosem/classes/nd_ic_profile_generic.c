@@ -373,7 +373,7 @@ static int row_matches_range(const nd_idis_profile_state_t *profile,
                              const profile_selection_t *selection,
                              uint8_t *record, size_t *length)
 {
-    if (nd_profile_store_read_at(&profile->store, snapshot, index, record,
+    if (nd_profile_store_read_at(profile->store, snapshot, index, record,
                                  ND_IDIS_PROFILE_RECORD_MAX, length) != 0) {
         return -1;
     }
@@ -574,7 +574,7 @@ static int write_rows(nd_axdr_writer_t *out,
             if (!match) {
                 continue;
             }
-        } else if (nd_profile_store_read_at(&profile->store, snapshot, index,
+        } else if (nd_profile_store_read_at(profile->store, snapshot, index,
                                             record, sizeof(record),
                                             &length) != 0) {
             return -1;
@@ -606,7 +606,7 @@ int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
         break;
     case 2: {
         nd_profile_store_snapshot_t snapshot;
-        nd_profile_store_snapshot(&profile->store, &snapshot);
+        nd_profile_store_snapshot(profile->store, &snapshot);
         profile_selection_t selection;
         if (parse_selection(selector, snapshot.entries, profile,
                             &selection) != 0) {
@@ -638,11 +638,11 @@ int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
         break;
     case 7:
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-        nd_axdr_put_u32(out, nd_profile_store_entries(&profile->store));
+        nd_axdr_put_u32(out, nd_profile_store_entries(profile->store));
         break;
     case 8:
         nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-        nd_axdr_put_u32(out, nd_profile_store_capacity(&profile->store));
+        nd_axdr_put_u32(out, nd_profile_store_capacity(profile->store));
         break;
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
@@ -675,7 +675,7 @@ static int write_row_at(nd_axdr_writer_t *out,
 {
     uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
     size_t length = 0;
-    if (nd_profile_store_read_at(&profile->store, snapshot, index, record,
+    if (nd_profile_store_read_at(profile->store, snapshot, index, record,
                                  sizeof(record), &length) != 0) {
         return -1;
     }
@@ -712,7 +712,7 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
             return ND_ERR_TYPE_MISMATCH;
         }
         nd_profile_store_snapshot_t snapshot;
-        nd_profile_store_snapshot(&profile->store, &snapshot);
+        nd_profile_store_snapshot(profile->store, &snapshot);
         if (to > snapshot.entries) {
             to = snapshot.entries;
         }
@@ -736,7 +736,7 @@ int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
             return ND_ERR_TYPE_MISMATCH;
         }
         nd_profile_store_snapshot_t snapshot;
-        nd_profile_store_snapshot(&profile->store, &snapshot);
+        nd_profile_store_snapshot(profile->store, &snapshot);
         if (index > snapshot.entries) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }

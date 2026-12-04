@@ -1,5 +1,19 @@
 #include "domain/freeze/schedule.h"
 
+#include <string.h>
+
+struct nd_freeze_instant {
+    uint16_t remaining;
+    uint8_t armed;
+};
+
+_Static_assert(sizeof(struct nd_freeze_instant)
+                   <= ND_FREEZE_INSTANT_STORAGE_BYTES,
+               "nd_freeze_instant_storage_t is too small");
+_Static_assert(_Alignof(struct nd_freeze_instant)
+                   <= _Alignof(nd_freeze_instant_storage_t),
+               "nd_freeze_instant_storage_t is under-aligned");
+
 #define EPOCH_MINUTES (24u * 60u)
 
 static uint8_t minutes_since_epoch(const nd_datetime_t *now, uint32_t *out)
@@ -71,6 +85,22 @@ uint8_t nd_freeze_bill_due(const nd_datetime_t *now,
 
     return (uint8_t)(hour_index(now) == scheduled_hour
                      && hour_index(last_bill) != scheduled_hour);
+}
+
+_Static_assert(sizeof(struct nd_freeze_instant)
+                   == sizeof(nd_freeze_instant_view_t),
+               "freeze-instant view layout differs from the state");
+
+void nd_freeze_instant_get(const nd_freeze_instant_t *state,
+                           nd_freeze_instant_view_t *view)
+{
+    memcpy(view, state, sizeof(*view));
+}
+
+void nd_freeze_instant_set(nd_freeze_instant_t *state,
+                           const nd_freeze_instant_view_t *view)
+{
+    memcpy(state, view, sizeof(*view));
 }
 
 void nd_freeze_instant_arm(nd_freeze_instant_t *state, uint16_t delay_seconds)

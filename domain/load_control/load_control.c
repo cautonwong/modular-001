@@ -18,27 +18,26 @@ struct load_control_state {
     uint8_t misoperation;
 };
 
-_Static_assert(_Alignof(struct load_control_state) <= ND_ALLOC_ALIGNMENT,
-               "load control needs more alignment than the allocator promises");
+_Static_assert(sizeof(struct load_control_state) <= LOAD_CONTROL_STORAGE_BYTES,
+               "load_control_storage_t is too small");
+_Static_assert(_Alignof(struct load_control_state)
+                   <= _Alignof(load_control_storage_t),
+               "load_control_storage_t is under-aligned");
 
 static uint32_t magnitude(int32_t value)
 {
     return value < 0 ? (uint32_t)(-(value + 1)) + 1u : (uint32_t)value;
 }
 
-load_control_state_t *load_control_create(nd_allocator_t *allocator)
+load_control_state_t *load_control_init(load_control_storage_t *storage)
 {
-    load_control_state_t *state = nd_alloc(allocator, sizeof(*state));
-    if (state == NULL) {
+    if (storage == NULL) {
         return NULL;
     }
+    memset(storage, 0, sizeof(*storage));
+    load_control_state_t *state = load_control_of(storage);
     state->switch_on = 1;
     return state;
-}
-
-void load_control_destroy(load_control_state_t *state, nd_allocator_t *allocator)
-{
-    nd_dealloc(allocator, state, sizeof(*state));
 }
 
 void load_control_set_command(load_control_state_t *state, uint8_t command)

@@ -599,7 +599,10 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
     
 
     //停电下的累计时间 保存。
-    nd_event_power_resume_state_t resume = {
+    nd_event_power_resume_state_storage_t resume_storage;
+    nd_event_power_resume_state_t *resume =
+        nd_event_power_resume_state_of(&resume_storage);
+    nd_event_power_resume_view_t resume_view = {
         .power_off_acc = nd_mb_power_off_s_acc_time(instance),
         .power_off_low = nd_mb_power_off_s_time_low_power_cnt(instance),
         .cover_open_acc = nd_mb_cover_open_s_acc_time(instance),
@@ -607,14 +610,16 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
         .power_abnormal_acc = nd_mb_power_abnormal_s_acc_time(instance),
         .power_abnormal_low = nd_mb_power_abnormal_s_time_low_power_cnt(instance),
     };
+    nd_event_power_resume_set(resume, &resume_view);
 
-    nd_event_power_resume(&resume);
-    nd_mb_power_off_s_acc_time(instance) = resume.power_off_acc;
-    nd_mb_cover_open_s_acc_time(instance) = resume.cover_open_acc;
-    nd_mb_power_abnormal_s_acc_time(instance) = resume.power_abnormal_acc;
-    nd_mb_power_off_s_time_low_power_cnt(instance) = resume.power_off_low;
-    nd_mb_cover_open_s_time_low_power_cnt(instance) = resume.cover_open_low;
-    nd_mb_power_abnormal_s_time_low_power_cnt(instance) = resume.power_abnormal_low;
+    nd_event_power_resume(resume);
+    nd_event_power_resume_get(resume, &resume_view);
+    nd_mb_power_off_s_acc_time(instance) = resume_view.power_off_acc;
+    nd_mb_cover_open_s_acc_time(instance) = resume_view.cover_open_acc;
+    nd_mb_power_abnormal_s_acc_time(instance) = resume_view.power_abnormal_acc;
+    nd_mb_power_off_s_time_low_power_cnt(instance) = resume_view.power_off_low;
+    nd_mb_cover_open_s_time_low_power_cnt(instance) = resume_view.cover_open_low;
+    nd_mb_power_abnormal_s_time_low_power_cnt(instance) = resume_view.power_abnormal_low;
 
     
     return true;

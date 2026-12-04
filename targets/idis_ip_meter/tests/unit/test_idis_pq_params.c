@@ -30,9 +30,9 @@ void setUp(void)
         .debounce_seconds = 3,
         .phase_count = 3,
     };
-    nd_idis_pq_init(&objects.pq, &config);
+    nd_idis_pq_init(nd_pq_state_of(&objects.pq), &config);
     objects.reg.clock = &objects.clock;
-    objects.reg.pq = &objects.pq;
+    objects.reg.pq = nd_pq_state_of(&objects.pq);
 }
 
 void tearDown(void) {}
@@ -86,19 +86,19 @@ static void test_pq_thresholds_are_writable(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           set_register_unsigned(&ND_OBIS_PQ_SAG_THRESHOLD,
                                                 2100));
-    TEST_ASSERT_EQUAL_INT32(2100, objects.pq.config.voltage_sag);
+    TEST_ASSERT_EQUAL_INT32(2100, nd_pq_config_get(nd_pq_state_of(&objects.pq)).voltage_sag);
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           set_register_unsigned(&ND_OBIS_PQ_SWELL_THRESHOLD,
                                                 2600));
-    TEST_ASSERT_EQUAL_INT32(2600, objects.pq.config.voltage_swell);
+    TEST_ASSERT_EQUAL_INT32(2600, nd_pq_config_get(nd_pq_state_of(&objects.pq)).voltage_swell);
 }
 
 static void test_time_thresholds_are_separate(void)
 {
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           set_register_unsigned(&ND_OBIS_PQ_SWELL_TIME, 7));
-    TEST_ASSERT_EQUAL_UINT16(7, objects.pq.config.swell_debounce_seconds);
-    TEST_ASSERT_EQUAL_UINT16(0, objects.pq.config.sag_debounce_seconds);
+    TEST_ASSERT_EQUAL_UINT16(7, nd_pq_config_get(nd_pq_state_of(&objects.pq)).swell_debounce_seconds);
+    TEST_ASSERT_EQUAL_UINT16(0, nd_pq_config_get(nd_pq_state_of(&objects.pq)).sag_debounce_seconds);
     uint8_t buffer[8];
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           get_register(&ND_OBIS_PQ_SAG_TIME, 2, buffer,
@@ -126,17 +126,20 @@ static void test_cut_threshold_object(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           set_register_unsigned(&ND_OBIS_PQ_CUT_THRESHOLD,
                                                 1500));
-    TEST_ASSERT_EQUAL_INT32(1500, objects.pq.config.voltage_cut);
+    TEST_ASSERT_EQUAL_INT32(1500, nd_pq_config_get(nd_pq_state_of(&objects.pq)).voltage_cut);
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           set_register_unsigned(&ND_OBIS_PQ_CUT_TIME, 4));
-    TEST_ASSERT_EQUAL_UINT16(4, objects.pq.config.cut_debounce_seconds);
+    TEST_ASSERT_EQUAL_UINT16(4, nd_pq_config_get(nd_pq_state_of(&objects.pq)).cut_debounce_seconds);
 }
 
 static void test_pq_statistics_objects(void)
 {
-    objects.pq.sag_phase_count[0] = 3;
-    objects.pq.sag_phase_magnitude[0] = 1950;
-    objects.pq.sag_phase_duration[0] = 12;
+    nd_pq_state_view_t view;
+    nd_pq_state_get(nd_pq_state_of(&objects.pq), &view);
+    view.sag_phase_count[0] = 3;
+    view.sag_phase_magnitude[0] = 1950;
+    view.sag_phase_duration[0] = 12;
+    nd_pq_state_set(nd_pq_state_of(&objects.pq), &view);
     uint8_t buffer[8];
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           get_register(&ND_OBIS_PQ_SAG_COUNT[0], 2, buffer,

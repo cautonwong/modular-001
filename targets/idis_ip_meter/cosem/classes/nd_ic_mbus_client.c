@@ -15,7 +15,7 @@ static nd_mbus_client_t *client_for(nd_idis_mbus_t *mbus, const nd_obis_t *ln,
     if (channel != NULL) {
         *channel = ln->b;
     }
-    return &mbus->state.clients[ln->b - 1];
+    return nd_mbus_client_at(mbus->state, (uint8_t)(ln->b - 1));
 }
 
 static int read_unsigned(nd_axdr_reader_t *in, uint32_t *value)
@@ -242,7 +242,7 @@ int nd_idis_mbus_on_second(nd_idis_mbus_t *mbus, uint8_t channel)
         return -1;
     }
     uint8_t index = (uint8_t)(channel - 1);
-    uint32_t period = mbus->state.clients[index].capture_period;
+    uint32_t period = nd_mbus_client_at(mbus->state, index)->capture_period;
     if (period == 0) {
         mbus->capture_timer[index] = 0;
         return 0;
@@ -252,7 +252,7 @@ int nd_idis_mbus_on_second(nd_idis_mbus_t *mbus, uint8_t channel)
     }
     mbus->capture_timer[index] = 0;
     nd_mbus_readout_t readout;
-    if (nd_mbus_capture(&mbus->state, channel, &readout) != 0) {
+    if (nd_mbus_capture(mbus->state, channel, &readout) != 0) {
         return -1;
     }
     store_readout(mbus, channel, &readout);
@@ -276,7 +276,7 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
         if (read_unsigned(in, &address) != 0 || address > 250) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        return nd_mbus_install(&mbus->state, channel, (uint8_t)address) == 0
+        return nd_mbus_install(mbus->state, channel, (uint8_t)address) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -284,7 +284,7 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
         if (read_zero(in) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        return nd_mbus_deinstall(&mbus->state, channel) == 0
+        return nd_mbus_deinstall(mbus->state, channel) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -293,7 +293,7 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
             return ND_ERR_TYPE_MISMATCH;
         }
         nd_mbus_readout_t readout;
-        if (nd_mbus_capture(&mbus->state, channel, &readout) != 0) {
+        if (nd_mbus_capture(mbus->state, channel, &readout) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         store_readout(mbus, channel, &readout);
@@ -303,7 +303,7 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
         if (read_zero(in) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        return nd_mbus_reset_alarm(&mbus->state, channel) == 0
+        return nd_mbus_reset_alarm(mbus->state, channel) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -311,7 +311,7 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
         if (read_zero(in) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        return nd_mbus_sync_clock(&mbus->state, channel) == 0
+        return nd_mbus_sync_clock(mbus->state, channel) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
@@ -326,7 +326,7 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
         /* The array is passed to the link driver as A-XDR bytes; encoding it
          * into EN 13757 frames belongs to the M-Bus protocol stack. */
         size_t length = (in->pos - start) + nd_axdr_remaining(in);
-        return nd_mbus_data_send(&mbus->state, channel, in->buf + start,
+        return nd_mbus_data_send(mbus->state, channel, in->buf + start,
                                  length) == 0
                    ? ND_OK
                    : ND_ERR_OPERATION_NOT_POSSIBLE;
@@ -345,8 +345,8 @@ int nd_ic_mbus_client_action(void *ctx, uint8_t client_sap,
             return ND_ERR_TYPE_MISMATCH;
         }
         int result = method_id == 7
-            ? nd_mbus_set_key(&mbus->state, channel, key, length)
-            : nd_mbus_transfer_key(&mbus->state, channel, key, length);
+            ? nd_mbus_set_key(mbus->state, channel, key, length)
+            : nd_mbus_transfer_key(mbus->state, channel, key, length);
         return result == 0 ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     return ND_ERR_OPERATION_NOT_POSSIBLE;

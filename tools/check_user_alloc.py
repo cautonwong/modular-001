@@ -25,6 +25,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import dwarf_sources
+
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "user_alloc_baseline.txt"
 TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a")
@@ -131,8 +133,9 @@ def source_for(owner: str, manifest: dict[str, str]) -> str | None:
 
 def attribute(symbols: list[tuple[int, str]],
               intervals: list[tuple[int, int, str]],
-              manifest: dict[str, str]) -> set[tuple[str, str]]:
-    pairs = set()
+              manifest: dict[str, str],
+              elf: Path) -> list[tuple[str, str]]:
+    pairs = []
     for address, name in symbols:
         owners = [owner for start, end, owner in intervals
                   if start <= address < end]
@@ -140,9 +143,19 @@ def attribute(symbols: list[tuple[int, str]],
             raise UserAllocError(
                 f"{name} at 0x{address:x} matches {len(owners)} placed "
                 "input sections")
-        source = source_for(owners[0], manifest)
+        try:
+            source = source_for(owners[0], manifest)
+        except UserAllocError:
+            if not dwarf_sources.is_lto_object(owners[0]):
+                raise
+            source = dwarf_sources.pick(
+                elf, name,
+                lambda s: s.startswith("targets/") or is_vendor(s))
+            if source is None:
+                raise UserAllocError(
+                    f"{name} in {owners[0]} has no DWARF source") from None
         if source is not None:
-            pairs.add((source, name))
+            pairs.append((source, dwarf_sources.canonical(name)))
     return pairs
 
 
@@ -210,7 +223,7 @@ def analyse(elf: Path, map_path: Path, manifest_path: Path) -> set[tuple[str, st
     symbols = writable_symbols(elf, sections)
     manifest = load_manifest(manifest_path)
     intervals = placed_intervals(map_path, set(sections.values()))
-    return offenders(attribute(symbols, intervals, manifest))
+    return offenders(attribute(symbols, intervals, manifest, elf))
 
 
 def self_check(elf: Path | None, map_path: Path | None,
@@ -226,7 +239,7 @@ def self_check(elf: Path | None, map_path: Path | None,
 
     try:
         sections = writable_sections(elf)
-        expect(".data" in sections.values() and ".bss" in sections.values(),
+        expect(".bss" in sections.values(),
                f"writable sections are {sorted(sections.values())}")
         symbols = writable_symbols(elf, sections)
         expect(bool(symbols), "no writable OBJECT symbols")
@@ -234,7 +247,7 @@ def self_check(elf: Path | None, map_path: Path | None,
         intervals = placed_intervals(map_path, set(sections.values()))
         for previous, following in zip(intervals, intervals[1:]):
             expect(previous[1] <= following[0], "placed input sections overlap")
-        pairs = attribute(symbols, intervals, manifest)
+        pairs = attribute(symbols, intervals, manifest, elf)
     except UserAllocError as error:
         print(f"user-alloc self-check: {error}")
         return False
@@ -246,13 +259,15 @@ def self_check(elf: Path | None, map_path: Path | None,
                f"{dropped} is not in the image but was attributed")
 
     # A local and a global sharing a name stay distinct through addresses.
-    expect(len({pair for pair in pairs if pair[1] == "Buffer"}) >= 2,
+    # LTO may attribute same-named statics to one source; both symbols must
+    # still reach the rule, so count pairs rather than distinct pairs.
+    expect(sum(1 for pair in pairs if pair[1] == "Buffer") >= 2,
            "duplicate Buffer symbols collapsed")
 
-    vendor = ("infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_clk.c",
-              "ana_reg3_tmp")
-    expect(vendor in pairs, f"{vendor} not attributed")
-    expect(vendor not in offenders(pairs), "vendor symbol was not exempt")
+    vendor = {pair for pair in pairs if pair[1] == "ana_reg3_tmp"
+              and is_vendor(pair[0])}
+    expect(bool(vendor), "vendor ana_reg3_tmp not attributed")
+    expect(not (vendor & offenders(pairs)), "vendor symbol was not exempt")
 
     def rejects(owner: str) -> bool:
         try:

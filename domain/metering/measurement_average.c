@@ -2,11 +2,30 @@
 
 #include <string.h>
 
-void nd_measurement_average_init(nd_measurement_average_t *average)
+struct nd_measurement_average {
+    int64_t sum;
+    uint32_t count;
+    int8_t scaler;
+    nd_measurement_unit_t unit;
+    uint8_t phase;
+    uint8_t status;
+};
+
+_Static_assert(sizeof(struct nd_measurement_average)
+                   <= ND_MEASUREMENT_AVERAGE_STORAGE_BYTES,
+               "nd_measurement_average_storage_t is too small");
+_Static_assert(_Alignof(struct nd_measurement_average)
+                   <= _Alignof(nd_measurement_average_storage_t),
+               "nd_measurement_average_storage_t is under-aligned");
+
+nd_measurement_average_t *nd_measurement_average_init(
+    nd_measurement_average_storage_t *storage)
 {
-    if (average != NULL) {
-        memset(average, 0, sizeof(*average));
+    if (storage == NULL) {
+        return NULL;
     }
+    memset(storage, 0, sizeof(*storage));
+    return nd_measurement_average_of(storage);
 }
 
 int nd_measurement_average_add(nd_measurement_average_t *average,

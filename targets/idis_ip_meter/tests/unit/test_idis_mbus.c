@@ -71,7 +71,7 @@ void setUp(void)
 {
     objects = (nd_idis_objects_t){0};
     nd_idis_mbus_init(&objects.mbus);
-    nd_mbus_bind_port(&objects.mbus.state, &fake_port);
+    nd_mbus_bind_port(objects.mbus.state, &fake_port);
     fake_identification = 12345678u;
     install_commands = 0;
 }
@@ -105,8 +105,7 @@ static void install_and_capture(const nd_obis_t *ln, uint8_t address,
     uint8_t capture[2] = {ND_AXDR_INTEGER, 0};
     TEST_ASSERT_EQUAL_INT(ND_OK, call_method(ln, 3, capture, 2));
     TEST_ASSERT_EQUAL_UINT8(address,
-                            objects.mbus.state.clients[channel - 1]
-                                .primary_address);
+                            nd_mbus_client_at(objects.mbus.state, channel - 1)->primary_address);
 }
 
 static void test_install_and_capture(void)
@@ -116,7 +115,7 @@ static void test_install_and_capture(void)
                           call_method(&ND_OBIS_MBUS_CLIENT_2, 1, parameter, 2));
     TEST_ASSERT_EQUAL_UINT8(1, install_commands);
     TEST_ASSERT_EQUAL_UINT8(7,
-                            objects.mbus.state.clients[1].primary_address);
+                            nd_mbus_client_at(objects.mbus.state, 1)->primary_address);
 
     uint8_t buffer[16];
     TEST_ASSERT_EQUAL_INT(ND_OK,
@@ -129,11 +128,10 @@ static void test_install_and_capture(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           call_method(&ND_OBIS_MBUS_CLIENT_2, 3, capture, 2));
     TEST_ASSERT_EQUAL_UINT32(12345678u,
-                             objects.mbus.state.clients[1]
-                                 .identification_number);
-    TEST_ASSERT_EQUAL_UINT8(12, objects.mbus.state.clients[1].access_number);
-    TEST_ASSERT_EQUAL_UINT8(0x40, objects.mbus.state.clients[1].status);
-    TEST_ASSERT_EQUAL_UINT16(5, objects.mbus.state.clients[1].configuration);
+                             nd_mbus_client_at(objects.mbus.state, 1)->identification_number);
+    TEST_ASSERT_EQUAL_UINT8(12, nd_mbus_client_at(objects.mbus.state, 1)->access_number);
+    TEST_ASSERT_EQUAL_UINT8(0x40, nd_mbus_client_at(objects.mbus.state, 1)->status);
+    TEST_ASSERT_EQUAL_UINT16(5, nd_mbus_client_at(objects.mbus.state, 1)->configuration);
     TEST_ASSERT_EQUAL_UINT32(1200, objects.mbus.values[1][0].value);
     TEST_ASSERT_EQUAL_INT8(-1, objects.mbus.values[1][0].scaler);
     TEST_ASSERT_EQUAL_UINT8(35, objects.mbus.values[1][0].unit);
@@ -161,8 +159,7 @@ static void test_capture_rejects_changed_identity(void)
     TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
                           call_method(&ND_OBIS_MBUS_CLIENT_1, 3, capture, 2));
     TEST_ASSERT_EQUAL_UINT32(12345678u,
-                             objects.mbus.state.clients[0]
-                                 .identification_number);
+                             nd_mbus_client_at(objects.mbus.state, 0)->identification_number);
 }
 
 static void test_key_status_machine(void)
@@ -174,14 +171,14 @@ static void test_key_status_machine(void)
     }
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           call_method(&ND_OBIS_MBUS_CLIENT_1, 7, set_key, 18));
-    TEST_ASSERT_EQUAL_UINT8(1, objects.mbus.state.clients[0].key_status);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_mbus_client_at(objects.mbus.state, 0)->key_status);
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           call_method(&ND_OBIS_MBUS_CLIENT_1, 8, set_key, 18));
-    TEST_ASSERT_EQUAL_UINT8(3, objects.mbus.state.clients[0].key_status);
+    TEST_ASSERT_EQUAL_UINT8(3, nd_mbus_client_at(objects.mbus.state, 0)->key_status);
     uint8_t capture[2] = {ND_AXDR_INTEGER, 0};
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           call_method(&ND_OBIS_MBUS_CLIENT_1, 3, capture, 2));
-    TEST_ASSERT_EQUAL_UINT8(4, objects.mbus.state.clients[0].key_status);
+    TEST_ASSERT_EQUAL_UINT8(4, nd_mbus_client_at(objects.mbus.state, 0)->key_status);
 
     uint8_t buffer[8];
     TEST_ASSERT_EQUAL_INT(ND_OK,
@@ -194,8 +191,8 @@ static void test_key_status_machine(void)
     TEST_ASSERT_EQUAL_INT(ND_OK,
                           call_method(&ND_OBIS_MBUS_CLIENT_1, 2, zero, 2));
     TEST_ASSERT_EQUAL_UINT8(0,
-                            objects.mbus.state.clients[0].primary_address);
-    TEST_ASSERT_EQUAL_UINT8(0, objects.mbus.state.clients[0].key_status);
+                            nd_mbus_client_at(objects.mbus.state, 0)->primary_address);
+    TEST_ASSERT_EQUAL_UINT8(0, nd_mbus_client_at(objects.mbus.state, 0)->key_status);
 }
 
 static void test_value_scaler_unit_set(void)
@@ -255,10 +252,9 @@ static void test_mbus_state_persists(void)
     TEST_ASSERT_EQUAL_INT(0, nd_idis_mbus_load(&restored.mbus,
                                                nd_byte_store_port(&store), 0));
     TEST_ASSERT_EQUAL_UINT8(3,
-                            restored.mbus.state.clients[0].primary_address);
+                            nd_mbus_client_at(restored.mbus.state, 0)->primary_address);
     TEST_ASSERT_EQUAL_UINT32(12345678u,
-                             restored.mbus.state.clients[0]
-                                 .identification_number);
+                             nd_mbus_client_at(restored.mbus.state, 0)->identification_number);
     TEST_ASSERT_EQUAL_UINT32(1100, restored.mbus.values[0][0].value);
     TEST_ASSERT_EQUAL_UINT8(3, restored.mbus.port_speed[0]);
 }

@@ -77,7 +77,7 @@ static void test_event_log_uses_profile_store(void)
         2, nd_event_log_count(nd_event_log_of(&objects.event.log)));
     TEST_ASSERT_EQUAL_UINT16(
         2, nd_profile_store_entries(
-               &objects.profiles.items[0].store));
+               objects.profiles.items[0].store));
 }
 
 static void test_event_raise_updates_object_alarm_and_counter(void)

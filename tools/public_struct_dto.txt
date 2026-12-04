@@ -1,0 +1,83 @@
+# Reviewed immutable data-transfer records for tools/check_public_structs.py.
+# Format: <path> <name> <reason>. A registration must have a definition and a
+# reason; making the type opaque later leaves a stale entry and fails CI.
+# Allowed: value/config/snapshot records passed by value or const T *, and
+# caller-initialized function-pointer port tables. State machines, engines,
+# books, registries, histories and stores with mutable buffers or pointers are
+# not DTOs and must use nd_*_storage_t.
+components/services/ip/include/nd_ip_port.h nd_ip_endpoint_t plain endpoint value record (address, port, family) passed as const T *
+components/services/ip/include/nd_ip_port.h nd_ip_port_t function-pointer IP transport port table the caller initializes
+components/services/mbus/mbus_client.h nd_mbus_client_t fixed per-channel M-Bus slave record copied wholesale to the persisted image; plain data, no pointers
+components/services/mbus/mbus_client.h nd_mbus_identity_t plain slave identity value record passed as const T *
+components/services/mbus/mbus_client.h nd_mbus_port_t function-pointer M-Bus link port table the caller initializes
+components/services/mbus/mbus_client.h nd_mbus_readout_t read-only slave readout record filled by the consumer
+components/services/mbus/mbus_client.h nd_mbus_value_t plain measured value record passed by value
+components/services/metering/application.h meter_status_t read-only meter status value record passed as const T *
+components/services/metering/application.h meter_tick_t per-second input record passed as const T *
+components/services/metering/demand_registry.h nd_demand_entry_config_t caller-filled registry entry config (power pointer + demand config) passed as const T *
+components/services/ota_verify/ota_verify.h nd_ota_verify_port_t function-pointer Ed25519 verifier port table the bootloader initializes
+components/services/ota_verify/ota_verify.h nd_signed_hdr_t fixed A/B image header contract, offsets pinned by _Static_assert
+components/services/push/push.h nd_push_destination_t plain push destination config record passed by value
+components/services/push/push.h nd_push_port_t function-pointer push transport port table the caller initializes
+components/services/push/push.h nd_push_setup_t per-setup config and counter record passed to the transport port as const T *; no pointers
+domain/common/calendar.h nd_datetime_t plain calendar value record passed by value or const T *
+domain/common/clock.h nd_clock_config_t caller-filled clock configuration record passed as const T *
+domain/common/clock.h nd_clock_datetime_t plain wildcard clock value record passed as const T *
+domain/common/clock_value.h nd_clock_value_t plain clock snapshot value record passed by value
+domain/common/parameter_store.h nd_parameter_store_t function-pointer record store port table the caller initializes
+domain/common/store.h nd_store_t function-pointer byte store port table the caller initializes
+domain/common/timer.h nd_timer_port_t function-pointer timer port table the caller initializes
+domain/events/cover_open.h nd_cover_open_rule_t caller-filled event rule config record passed as const T *
+domain/events/event_record.h nd_event_record_t plain event value record passed by value or const T *
+domain/events/neutral_current.h nd_neutral_current_rule_t caller-filled event rule config record passed as const T *
+domain/events/over_current.h nd_over_current_rule_t caller-filled event rule config record passed as const T *
+domain/events/power_off.h nd_power_off_rule_t caller-filled event rule config record passed as const T *
+domain/events/pq.h nd_pq_config_t caller-filled PQ configuration record passed as const T *
+domain/freeze/backfill.h nd_freeze_bill_event_t read-only backfill output value record
+domain/freeze/capture.h nd_capture_snapshot_t read-only capture snapshot filled by the consumer
+domain/freeze/capture.h struct:nd_capture_value tagged capture value record passed as const T *
+domain/freeze/schedule.h nd_freeze_bill_date_t plain settlement date config record passed as const T *
+domain/freeze/schedule.h nd_freeze_period_t plain freeze period config record passed as const T *
+domain/load_control/load_control.h nd_load_actions_t per-second output action value record
+domain/load_control/load_control.h nd_load_feedback_inputs_t per-second feedback input record passed as const T *
+domain/load_control/load_control.h nd_load_feedback_t feedback output value record
+domain/load_control/load_control.h nd_load_inputs_t per-second load input record passed as const T *
+domain/load_control/relay_status.h nd_relay_status_port_t function-pointer relay status port table the caller initializes
+domain/metering/demand.h nd_demand_config_t caller-filled demand configuration record passed as const T *
+domain/metering/demand.h nd_demand_snapshot_t read-only demand snapshot filled by the consumer
+domain/metering/energy.h nd_energy_amount_t plain hundredths-of-kWh value record passed by value
+domain/metering/energy.h nd_energy_channel_t flat 13-slot tariff value record embedded by value in snapshots and books
+domain/metering/energy.h nd_energy_update_t plain change flags value record returned by value
+domain/metering/measurement.h nd_measurement_value_t plain measurement value record passed by value or const T *
+domain/metering/metering.h metering_config_t caller-filled metering configuration record passed as const T *
+domain/metering/metering.h nd_metering_snapshot_t read-only metering snapshot filled by the consumer
+domain/metering/metering_input.h nd_metering_input_port_t function-pointer metering input port table the caller initializes
+domain/metering/run_status.h nd_run_status_inputs_t run-state input record passed as const T *
+domain/security/security_request.h nd_security_request_t access request input record passed as const T *
+domain/tariff/activity_calendar.h nd_calendar_action_t plain schedule action value record embedded by value
+domain/tariff/activity_calendar.h nd_calendar_bank_t caller-initialized view record holding const pointers into target-owned configuration
+domain/tariff/activity_calendar.h nd_calendar_datetime_t plain wildcard datetime value record passed as const T *
+domain/tariff/activity_calendar.h nd_calendar_day_t caller-initialized view record holding a const pointer to target-owned actions
+domain/tariff/activity_calendar.h nd_calendar_name_t plain fixed-length name value record passed by value
+domain/tariff/activity_calendar.h nd_calendar_season_t plain season value record passed as const T *
+domain/tariff/activity_calendar.h nd_calendar_special_day_t plain special-day value record passed as const T *
+domain/tariff/activity_calendar.h nd_calendar_week_t plain week value record passed as const T *
+domain/tariff/activity_calendar.h nd_time_of_day_t plain time-of-day value record passed by value
+domain/tariff/tariff.h nd_tariff_holiday_t plain holiday value record passed as const T *
+domain/tariff/tariff.h nd_tariff_interval_t plain tariff interval value record passed as const T *
+domain/tariff/tariff.h nd_tariff_table_t caller-filled tariff configuration table consumed as const T *; no pointers or dynamic buffers
+components/services/metering/demand_registry.h nd_demand_registry_config_t caller-filled registry config holding pointers to caller-owned entry and demand-storage arrays
+domain/events/cover_open.h nd_cover_open_state_view_t scalar view record exchanged with the opaque cover-open state; plain data, no pointers
+domain/events/duration.h nd_event_duration_view_t scalar view record exchanged with the opaque debounce state; plain data
+domain/events/generic.h nd_generic_event_view_t scalar view record exchanged with the opaque generic-event state; plain data
+domain/events/mac_suspend.h nd_mac_suspend_state_view_t scalar view record exchanged with the opaque MAC-suspend state; plain data
+domain/events/neutral_current.h nd_neutral_current_state_view_t scalar view record exchanged with the opaque neutral-current state; plain data
+domain/events/over_current.h nd_over_current_state_view_t scalar view record exchanged with the opaque over-current state; plain data
+domain/events/power_event.h nd_event_power_resume_view_t scalar view record exchanged with the opaque power-resume state; plain data
+domain/events/power_failure.h nd_power_failure_state_view_t scalar view record exchanged with the opaque power-failure state; plain data
+domain/events/power_off.h nd_power_off_state_view_t scalar view record exchanged with the opaque power-off state; plain data
+domain/events/pq.h nd_pq_state_view_t scalar view record exchanged with the opaque PQ state; plain data, no pointers
+domain/events/switch_err.h nd_switch_err_state_view_t scalar view record exchanged with the opaque switch-error state; plain data
+domain/freeze/schedule.h nd_freeze_instant_view_t scalar view record exchanged with the opaque freeze-instant state; plain data
+domain/load_control/disconnect.h nd_disconnect_snapshot_view_t scalar view record exchanged with the opaque disconnect state; plain data
+domain/metering/demand_history.h nd_demand_history_view_t scalar view record exchanged with the opaque demand-history state; plain data

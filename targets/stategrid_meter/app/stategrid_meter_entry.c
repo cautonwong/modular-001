@@ -1,3 +1,4 @@
+#include "targets/stategrid_meter/board/time_link_instance.h"
 #include "targets/stategrid_meter/board/uart_driver.h"
 #include "targets/stategrid_meter/app/meter_flags.h"
 #include "targets/stategrid_meter/app/resource_ids.h"
@@ -53,7 +54,6 @@
 #include "components/protocol/dl645/nd645_engine.h"
 #include "targets/stategrid_meter/app/adapters/fr_645_report.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "infra/memory/arena.h"
 #include "domain/load_control/load_control.h"
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
@@ -133,6 +133,8 @@ typedef struct
 } stategrid_645_link_t;
 
 static stategrid_645_link_t ctx_645_server;
+static nd_bus_storage_t s_bus_storage;
+static nd_bus_t *s_bus;
 
 
 void csstack_base_init(void)
@@ -631,7 +633,7 @@ static void publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
 
     event.topic = topic;
     event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
-    nd_bus_publish(&event);
+    nd_bus_publish(s_bus, &event);
 }
 
 static void publish_power_event(stategrid_context_t *instance, uint8_t on)
@@ -641,7 +643,7 @@ static void publish_power_event(stategrid_context_t *instance, uint8_t on)
     event.topic = ND_EVENT_POWER_CHANGE;
     event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
     event.data.power.on = on;
-    nd_bus_publish(&event);
+    nd_bus_publish(s_bus, &event);
 }
 
 static void power_tick(stategrid_context_t *instance)
@@ -1024,21 +1026,21 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         return -1;
     }
 
-    /* Demand owns a fixed arena in the instance instead of a resource block so
-     * the metadata budget counts stay unchanged. */
-    nd_arena_init(&ctx->demand_arena, ctx->demand_arena_buffer,
-                  sizeof(ctx->demand_arena_buffer));
-    ctx->demand = nd_demand_adapter_create(nd_arena_allocator(&ctx->demand_arena),
-                                           nd_mb_active_power_ptr(instance));
+    s_bus = nd_bus_init(&s_bus_storage);
+    if (s_bus == NULL)
+    {
+        return -1;
+    }
+
+    /* Demand and relay load control use instance storage; no heap. */
+    ctx->demand = nd_demand_adapter_init(
+        &ctx->demand_storage, nd_mb_active_power_ptr(instance));
     if (ctx->demand == NULL)
     {
         return -1;
     }
 
-    /* Relay load control owns a fixed arena in the instance like demand. */
-    nd_arena_init(&ctx->relay_state_arena, ctx->relay_state_buffer,
-                  sizeof(ctx->relay_state_buffer));
-    ctx->relay_control = load_control_create(nd_arena_allocator(&ctx->relay_state_arena));
+    ctx->relay_control = load_control_init(&ctx->relay_control_storage);
     if (ctx->relay_control == NULL)
     {
         return -1;
@@ -1222,7 +1224,7 @@ int main(int argc, char** argv)
 #ifndef WIN32
     mcu_init(NULL);
     
-    ndv_timer_init();
+    ndv_timer_init(&ndv_time_link_instance);
     
     stategrid_board_init(&stategrid_board);
     instance = stategrid_context_create(RES_DEV_RAM, (uint32_t)&nd_memory, STG_RAM_ARENA_SIZE, STG_RAM_METADATA_SIZE, resource_block_name);

@@ -2,6 +2,63 @@
 
 #include <string.h>
 
+struct nd_pq_state {
+    nd_pq_config_t config;
+    uint16_t sag_count;
+    uint16_t swell_count;
+    uint16_t frequency_low_count;
+    uint16_t frequency_high_count;
+    uint16_t unbalance_count;
+    uint16_t cut_count;
+    uint8_t sag_active;
+    uint8_t swell_active;
+    uint8_t frequency_low_active;
+    uint8_t frequency_high_active;
+    uint8_t unbalance_active;
+    uint8_t cut_active;
+    /* Per-phase statistics exposed as IC3 registers (1-0:32/52/72.x). */
+    uint16_t sag_phase_count[3];
+    uint32_t sag_phase_duration[3];
+    int32_t sag_phase_magnitude[3];
+    uint16_t sag_phase_timer[3];
+    uint8_t sag_phase_active[3];
+    uint16_t swell_phase_count[3];
+    uint32_t swell_phase_duration[3];
+    int32_t swell_phase_magnitude[3];
+    uint16_t swell_phase_timer[3];
+    uint8_t swell_phase_active[3];
+};
+
+_Static_assert(sizeof(struct nd_pq_state) <= ND_PQ_STATE_STORAGE_BYTES,
+               "nd_pq_state_storage_t is too small");
+_Static_assert(_Alignof(struct nd_pq_state) <= _Alignof(nd_pq_state_storage_t),
+               "nd_pq_state_storage_t is under-aligned");
+_Static_assert(sizeof(struct nd_pq_state) == sizeof(nd_pq_state_view_t),
+               "PQ view layout differs from the state");
+
+void nd_pq_state_get(const nd_pq_state_t *state, nd_pq_state_view_t *view)
+{
+    memcpy(view, state, sizeof(*view));
+}
+
+void nd_pq_state_set(nd_pq_state_t *state, const nd_pq_state_view_t *view)
+{
+    memcpy(state, view, sizeof(*view));
+}
+
+nd_pq_config_t nd_pq_config_get(const nd_pq_state_t *state)
+{
+    nd_pq_config_t empty = {0};
+    return state == NULL ? empty : state->config;
+}
+
+void nd_pq_config_set(nd_pq_state_t *state, const nd_pq_config_t *config)
+{
+    if (state != NULL && config != NULL) {
+        state->config = *config;
+    }
+}
+
 void nd_pq_init(nd_pq_state_t *state, const nd_pq_config_t *config)
 {
     if (state == NULL) {

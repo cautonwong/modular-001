@@ -23,7 +23,7 @@ void setUp(void)
     objects = (nd_idis_objects_t){0};
     clock_port = (nd_clock_port_t){.ctx = NULL, .read = fake_clock};
     objects.clock.port = &clock_port;
-    nd_disconnect_init(&objects.disconnect, 2, NULL);
+    nd_disconnect_init(nd_disconnect_snapshot_of(&objects.disconnect), 2, NULL);
     nd_idis_calendar_init(&objects.calendar);
     nd_idis_script_init(&objects.scripts);
     nd_idis_scheduler_init(&objects.scheduler);
@@ -37,6 +37,15 @@ void setUp(void)
 }
 
 void tearDown(void) {}
+
+
+static nd_disconnect_snapshot_view_t disconnect_view_of(
+    const nd_disconnect_snapshot_storage_t *storage)
+{
+    nd_disconnect_snapshot_view_t view;
+    nd_disconnect_snapshot_get(nd_disconnect_snapshot_of_const(storage), &view);
+    return view;
+}
 
 static void put_string(nd_axdr_writer_t *out, const void *data, uint8_t length)
 {
@@ -134,7 +143,7 @@ static void test_action_runs_once_at_start_time(void)
                               &objects.scheduler, &objects.calendar,
                               &objects.scripts, &port, 16, &now));
     TEST_ASSERT_EQUAL_UINT8(ND_DISCONNECT_READY_FOR_RECONNECTION,
-                            objects.disconnect.control_state);
+                            disconnect_view_of(&objects.disconnect).control_state);
     TEST_ASSERT_EQUAL_UINT32(1, objects.scheduler.executed);
 
     TEST_ASSERT_EQUAL_INT(0,
@@ -161,7 +170,7 @@ static void test_action_runs_again_next_day(void)
                               &objects.scripts, &port, 16, &now));
     nd_datetime_t reconnect = now;
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_disconnect_request(&objects.disconnect,
+                          nd_disconnect_request(nd_disconnect_snapshot_of(&objects.disconnect),
                                                 ND_DISCONNECT_LOCAL_RECONNECT,
                                                 &reconnect));
     now.day = 2;

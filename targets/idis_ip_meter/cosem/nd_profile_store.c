@@ -2,6 +2,26 @@
 
 #include <string.h>
 
+struct nd_profile_store {
+    nd_store_t *store;
+    uint32_t base_offset;   /* sector-aligned; slot 0 starts here */
+    uint16_t capacity;      /* live records kept */
+    uint16_t slot_size;     /* bytes per slot, at most 256 */
+    uint16_t sector_slots;  /* slots per erase sector; 0 = no sector erase */
+    uint16_t head;          /* next write slot, 0 .. phys_slots-1 */
+    uint16_t entries;       /* live records, 0 .. capacity */
+    uint16_t next_sequence; /* sequence of the next record */
+    nd_profile_watchdog_t watchdog;
+    uint8_t legacy; /* pre-v4 image retained; append is refused until reset */
+};
+
+_Static_assert(sizeof(struct nd_profile_store)
+                   <= ND_PROFILE_STORE_STORAGE_BYTES,
+               "nd_profile_store_storage_t is too small");
+_Static_assert(_Alignof(struct nd_profile_store)
+                   <= _Alignof(nd_profile_store_storage_t),
+               "nd_profile_store_storage_t is under-aligned");
+
 #define PROFILE_RECORD_MAGIC 0x52454331u
 #define PROFILE_MARK_MAGIC 0x544D4231u
 #define PROFILE_VERSION 4u
@@ -275,16 +295,18 @@ static int recover_records(nd_profile_store_t *profile)
     return 1;
 }
 
-int nd_profile_store_init(nd_profile_store_t *profile, nd_store_t *store,
-                          uint32_t base_offset, uint16_t capacity,
-                          uint16_t slot_size, uint32_t sector_size,
+int nd_profile_store_init(nd_profile_store_storage_t *storage,
+                          nd_store_t *store, uint32_t base_offset,
+                          uint16_t capacity, uint16_t slot_size,
+                          uint32_t sector_size,
                           const nd_profile_store_opts_t *opts)
 {
-    if (profile == NULL || store == NULL || capacity == 0
+    if (storage == NULL || store == NULL || capacity == 0
         || slot_size <= PROFILE_RECORD_HEADER_SIZE
         || slot_size > PROFILE_SLOT_SIZE_MAX) {
         return -1;
     }
+    nd_profile_store_t *profile = nd_profile_store_of(storage);
     uint32_t sector_slots = 0;
     if (sector_size > 0u) {
         if (sector_size % slot_size != 0
@@ -479,6 +501,23 @@ void nd_profile_store_hold(nd_profile_store_t *profile)
 uint16_t nd_profile_store_entries(const nd_profile_store_t *profile)
 {
     return profile == NULL ? 0 : profile->entries;
+}
+
+uint16_t nd_profile_store_head(const nd_profile_store_t *profile)
+{
+    return profile == NULL ? 0 : profile->head;
+}
+
+uint8_t nd_profile_store_legacy(const nd_profile_store_t *profile)
+{
+    return profile == NULL ? 0 : profile->legacy;
+}
+
+void nd_profile_store_bind_store(nd_profile_store_t *profile, nd_store_t *store)
+{
+    if (profile != NULL) {
+        profile->store = store;
+    }
 }
 
 uint16_t nd_profile_store_capacity(const nd_profile_store_t *profile)

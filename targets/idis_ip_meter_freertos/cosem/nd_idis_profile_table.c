@@ -493,7 +493,7 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
             if (reset_legacy == 0 || release_pending) {
                 legacy = 1;
             } else if (nd_profile_store_reset(
-                           &profiles->items[index].store) != 0) {
+                           profiles->items[index].store) != 0) {
                 return -1;
             }
             continue;
@@ -505,7 +505,7 @@ int nd_idis_profile_table_init(nd_idis_profiles_t *profiles, nd_store_t *flash,
     profiles->count = ND_IDIS_PROFILE_TABLE_COUNT;
     if (legacy != 0 || release_pending) {
         for (uint8_t index = 0; index < ND_IDIS_PROFILE_TABLE_COUNT; index++) {
-            nd_profile_store_hold(&profiles->items[index].store);
+            nd_profile_store_hold(profiles->items[index].store);
         }
     }
     return ND_IDIS_PROFILE_TABLE_COUNT;

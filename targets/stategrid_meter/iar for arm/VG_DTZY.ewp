@@ -2765,7 +2765,6 @@
         <name>$PROJ_DIR$\..\..\..\infra\storage\pulse_store.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\..\..\infra\memory\arena.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\metering_energy_adapter.c</name>
@@ -2904,6 +2903,5 @@
         <name>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500\time_link.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\..\..\infra\memory\sector_store.c</name>
     </file>
 </project>

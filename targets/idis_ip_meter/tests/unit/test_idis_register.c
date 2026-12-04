@@ -156,17 +156,18 @@ static void test_unknown_register_is_rejected(void)
 static void test_energy_register_mapping(void)
 {
     nd_measurement_port_t measurement = {.ctx = NULL, .read = fake_measurement};
-    nd_energy_set_t energy;
-    nd_energy_set_init(&energy, 2000);
+    nd_energy_set_storage_t energy_storage;
+    nd_energy_set_t *energy = nd_energy_set_of(&energy_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(energy), 2000);
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
-                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1, 4000));
+                                 energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1, 4000));
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
-                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_EXPORT, 1, 2000));
+                                 energy, ND_ENERGY_CHANNEL_ACTIVE_EXPORT, 1, 2000));
     nd_idis_objects_t objects = {
-        .reg = {.measurement = &measurement, .energy = &energy},
+        .reg = {.measurement = &measurement, .energy = energy},
         .energy = energy,
     };
-    objects.reg.energy = &objects.energy;
+    objects.reg.energy = objects.energy;
     uint8_t buffer[16];
     nd_axdr_writer_t out;
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -295,13 +296,14 @@ static void test_measurement_period_register(void)
 
 static void test_register_logical_name_and_reset(void)
 {
-    nd_energy_set_t energy;
-    nd_energy_set_init(&energy, 2000);
+    nd_energy_set_storage_t energy_storage;
+    nd_energy_set_t *energy = nd_energy_set_of(&energy_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(energy), 2000);
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
-                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
+                                 energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
                                  4000));
     nd_idis_objects_t objects = {.energy = energy};
-    objects.reg.energy = &objects.energy;
+    objects.reg.energy = objects.energy;
     uint8_t buffer[16];
     nd_axdr_writer_t out;
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -347,8 +349,10 @@ static void test_active_mask_selects_tariff(void)
 static void test_parameter_reset_sets_zero(void)
 {
     nd_idis_objects_t objects = {0};
-    objects.reg.pq = &objects.pq;
-    objects.pq.config.voltage_sag = 207;
+    objects.reg.pq = nd_pq_state_of(&objects.pq);
+    nd_pq_config_t pq_config = nd_pq_config_get(nd_pq_state_of(&objects.pq));
+    pq_config.voltage_sag = 207;
+    nd_pq_config_set(nd_pq_state_of(&objects.pq), &pq_config);
     uint8_t parameter[2] = {ND_AXDR_INTEGER, 0};
     nd_axdr_reader_t in;
     nd_axdr_reader_init(&in, parameter, sizeof(parameter));
@@ -356,7 +360,8 @@ static void test_parameter_reset_sets_zero(void)
                           nd_cosem_port_action(&objects, 16, ND_IC_REGISTER,
                                                &ND_OBIS_PQ_SAG_THRESHOLD, 1,
                                                &in, NULL));
-    TEST_ASSERT_EQUAL_INT32(0, objects.pq.config.voltage_sag);
+    TEST_ASSERT_EQUAL_INT32(
+        0, nd_pq_config_get(nd_pq_state_of(&objects.pq)).voltage_sag);
     uint8_t buffer[8];
     nd_axdr_writer_t out;
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
@@ -410,8 +415,8 @@ static void test_single_phase_rejects_l2_and_l3(void)
         .debounce_seconds = 1,
         .phase_count = 1,
     };
-    nd_idis_pq_init(&objects.pq, &pq_config);
-    objects.reg.pq = &objects.pq;
+    nd_idis_pq_init(nd_pq_state_of(&objects.pq), &pq_config);
+    objects.reg.pq = nd_pq_state_of(&objects.pq);
     nd_axdr_writer_init(&out, buffer, sizeof(buffer));
     TEST_ASSERT_EQUAL_INT(ND_ERR_OBJECT_UNDEFINED,
                           nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
@@ -441,13 +446,14 @@ static int fake_save_energy_fails(void *ctx)
 
 static void test_energy_reset_commits_before_success(void)
 {
-    nd_energy_set_t energy;
-    nd_energy_set_init(&energy, 2000);
+    nd_energy_set_storage_t energy_storage;
+    nd_energy_set_t *energy = nd_energy_set_of(&energy_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(energy), 2000);
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
-                                 &energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
+                                 energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
                                  4000));
     nd_idis_objects_t objects = {.energy = energy};
-    objects.reg.energy = &objects.energy;
+    objects.reg.energy = objects.energy;
     int calls = 0;
     objects.reg.save_energy = fake_save_energy_ok;
     objects.reg.save_ctx = &calls;
@@ -460,7 +466,7 @@ static void test_energy_reset_commits_before_success(void)
                                                &in, NULL));
     TEST_ASSERT_EQUAL_INT(1, calls);
     TEST_ASSERT_EQUAL_INT64(0, nd_energy_set_read_raw(
-                                  &objects.energy,
+                                  objects.energy,
                                   ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1));
 
     objects.reg.save_energy = fake_save_energy_fails;

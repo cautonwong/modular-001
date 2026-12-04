@@ -20,17 +20,16 @@
 #include "domain/common/timer.h"
 #include "targets/stategrid_meter/app/display/backlight.h"
 #include "domain/load_control/relay_status.h"
+#include "domain/load_control/load_control.h"
 #include "targets/stategrid_meter/app/relay_control_ui.h"
 #include "domain/metering/metering_input.h"
 #include "infra/drivers/storage/block/block_ops.h"
-#include "infra/memory/arena.h"
 #include "infra/storage/pulse_snapshot.h"
+#include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "targets/stategrid_meter/board/board_state.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
 
 struct mbase_control_block_t;
-struct nd_demand_adapter;
-struct load_control_state;
 
 /* CONNECT configuration the product keeps for object 0x4400 reads. It mirrors
  * the 38-byte wire DTO until the protocol public header forwards to
@@ -78,8 +77,7 @@ typedef struct stategrid_context_t
     uint32_t ac_power_off_sec_cnt;
     uint32_t ms;
     struct mbase_control_block_t *mbase;
-    uint8_t demand_arena_buffer[256];
-    nd_arena_t demand_arena;
+    nd_demand_adapter_storage_t demand_storage;
     struct nd_demand_adapter *demand;
     /* Energy snapshot: the block adapter and the store storage live in the
      * instance, not in file-scope globals. legacy_energy_offset is the
@@ -113,9 +111,8 @@ typedef struct stategrid_context_t
     const nd_meter_base_port_t *meter_base;
     struct nd_fr698_report_state fr698_report;
     relay_control_ui_state_t relay_ui;
-    /* Relay load control owns a fixed arena in the instance like demand. */
-    uint8_t relay_state_buffer[128];
-    nd_arena_t relay_state_arena;
+    /* Relay load control owns instance storage like demand. */
+    load_control_storage_t relay_control_storage;
     struct load_control_state *relay_control;
     stg698_connect_t cfg_connect;
     stategrid_board_state_t *board;

@@ -80,12 +80,52 @@ typedef struct {
     const nd_calendar_special_day_t *special_days;
 } nd_calendar_bank_t;
 
-typedef struct {
-    nd_calendar_bank_t active;
-    nd_calendar_bank_t passive;
-    nd_calendar_datetime_t activate_time;
-    uint8_t has_passive;
-} nd_activity_calendar_t;
+typedef struct nd_activity_calendar nd_activity_calendar_t;
+
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define ND_ACTIVITY_CALENDAR_STORAGE_BYTES 128u
+typedef union {
+    uint8_t bytes[ND_ACTIVITY_CALENDAR_STORAGE_BYTES];
+    uint64_t align;
+} nd_activity_calendar_storage_t;
+#else
+#define ND_ACTIVITY_CALENDAR_STORAGE_BYTES 76u
+typedef union {
+    uint8_t bytes[ND_ACTIVITY_CALENDAR_STORAGE_BYTES];
+    uint32_t align;
+} nd_activity_calendar_storage_t;
+#endif
+
+static inline nd_activity_calendar_t *
+nd_activity_calendar_of(nd_activity_calendar_storage_t *storage)
+{
+    return (nd_activity_calendar_t *)(void *)storage;
+}
+
+static inline const nd_activity_calendar_t *
+nd_activity_calendar_of_const(const nd_activity_calendar_storage_t *storage)
+{
+    return (const nd_activity_calendar_t *)(const void *)storage;
+}
+
+/* Starts an empty calendar with the supplied active bank view. */
+void nd_calendar_init(nd_activity_calendar_t *calendar,
+                      const nd_calendar_bank_t *active);
+const nd_calendar_bank_t *nd_calendar_active_bank(
+    const nd_activity_calendar_t *calendar);
+nd_calendar_bank_t nd_calendar_passive_bank(
+    const nd_activity_calendar_t *calendar);
+void nd_calendar_set_active_bank(nd_activity_calendar_t *calendar,
+                                 nd_calendar_bank_t bank);
+void nd_calendar_set_passive_bank(nd_activity_calendar_t *calendar,
+                                  nd_calendar_bank_t bank);
+void nd_calendar_set_activate_time(nd_activity_calendar_t *calendar,
+                                   const nd_calendar_datetime_t *activate_time);
+nd_calendar_datetime_t nd_calendar_activate_time(
+    const nd_activity_calendar_t *calendar);
+void nd_calendar_set_has_passive(nd_activity_calendar_t *calendar,
+                                 uint8_t has_passive);
+uint8_t nd_calendar_has_passive(const nd_activity_calendar_t *calendar);
 
 int nd_calendar_match_datetime(const nd_calendar_datetime_t *pattern,
                                const nd_datetime_t *now);
