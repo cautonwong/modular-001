@@ -95,3 +95,48 @@ rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 33494
 ram_target_deferred = "ADR-0008"
+
+# W3-02 dual-core AMP reference target. Two independent images from one PCB
+# directory, each with its own linker script and private RAM map. Both include
+# the shared IPC SRAM as NOLOAD, so it is not charged to the image RAM.
+[[target]]
+name = "bms_pcs_dualcore_core0"
+elf = "core0.elf"
+bin = "core0.bin"
+map = "core0.map"
+analysis = [
+    "CMakeFiles/core0.elf.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_freertos.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_comp_services_mbus.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+]
+rom_limit = 5264
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 2484
+
+[[target]]
+name = "bms_pcs_dualcore_core1"
+elf = "core1.elf"
+bin = "core1.bin"
+map = "core1.map"
+analysis = [
+    "CMakeFiles/core1.elf.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+]
+rom_limit = 2088
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 352

@@ -166,6 +166,40 @@ if need cbmc; then
         || FAILED=1
 fi
 
+# The AMP slot is one cache line, so CBMC bit-blasts large struct copies.
+# Each entry point is a separate proof to keep the SAT instance small; together
+# they cover full/empty rejection, index wrap and the gate handshake.
+echo "== cbmc: AMP dual-core SPSC ring =="
+if need cbmc; then
+    cbmc_check "AMP SPSC full/empty" 186 \
+        "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
+        "$ROOT/components/ipc/amp/dualcore.c" \
+        -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_full_empty \
+        --unwind 9 \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+    cbmc_check "AMP SPSC wrap" 186 \
+        "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
+        "$ROOT/components/ipc/amp/dualcore.c" \
+        -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_wrap \
+        --unwind 9 \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+echo "== cbmc: AMP mailbox boot and power gate =="
+if need cbmc; then
+    cbmc_check "AMP mailbox gate" 189 \
+        "$ROOT/formal/cbmc/amp_ipc_mailbox.c" \
+        "$ROOT/components/ipc/amp/dualcore.c" \
+        -I "$ROOT" -DND_AMP_NO_ATOMICS --unwind 9 \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: brownout delta =="
 if need cbmc; then
     # 128-byte record plus the 8-bit CRC loop; --unwind 130 covers init,
@@ -215,6 +249,10 @@ if need java && [ -n "$TLA_JAR" ]; then
     java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
         -config "$ROOT/formal/tla/PowerSleep.cfg" \
         "$ROOT/formal/tla/PowerSleep.tla" || FAILED=1
+    echo "== tla+: dual-core AMP mailbox and power gate =="
+    java -XX:+UseParallelGC -cp "$TLA_JAR" tlc2.TLC -cleanup \
+        -config "$ROOT/formal/tla/DualCoreIpc.cfg" \
+        "$ROOT/formal/tla/DualCoreIpc.tla" || FAILED=1
 
     echo "== tla+: trace conformance replay against production C =="
     "$ROOT/tools/check_tla_replay.sh" "--tla-jar=$TLA_JAR" || FAILED=1

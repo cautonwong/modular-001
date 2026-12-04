@@ -187,10 +187,10 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
-| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、掉电 delta、OTA 头 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（10 条） |
-| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照 |
-| Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | power sleep、双 slot 快照、能量脉冲 journal；每模型注入一个 C bug 必失败 |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头 |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（12 条） |
+| TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
+| Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱；每模型注入一个 C bug 必失败 |
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
   0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝；0x83 的 24-bit 值在
@@ -232,6 +232,14 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   FIFO 顺序、清空后为空、环回绕后仍保持这些性质。host 单测覆盖原子实现；
   CBMC 用 `-DND_SPSC_NO_ATOMICS` 的单核模型证明边界。删除满检查的变异会
   被 `check_formal.sh` 的 negative 断言报出。
+- `formal/cbmc/amp_ipc_spsc.c`：直接编译 `components/ipc/amp/dualcore.c`，
+  每个入口一次证明以避免 64 字节 slot 拷贝撑大 SAT。`check_full_empty` 证明
+  空环拒绝 pop、满环拒绝额外 push、count 精确、FIFO 顺序和消息体保持；
+  `check_wrap` 证明索引越过 mask 回绕后仍保持这些性质。`--bounds-check` 和
+  `--pointer-check` 覆盖 slot 索引不越界。删除满检查的变异会被 negative 报出。
+- `formal/cbmc/amp_ipc_mailbox.c`：证明 release 前 Core 1 不能 ready、Core 0
+  不能 gate；ready+idle+双环空才允许 gate；非空邮箱或 busy 的 Core 1 阻止
+  gate。把 ready 的 release 前置条件删掉的变异会被 negative 报出。
 - `formal/cbmc/brownout_delta.c`：直接编译 `brownout_delta.c`。CBMC 证明
   seal 后的 128 字节记录有效、decode 只接受精确长度且保留字段、覆盖前缀
   124 个字节的任意单 bit 改动都被 CRC 拒绝、null 输入被拒绝、newest 在
@@ -256,6 +264,13 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   DEEP_SLEEP 时 mask 全零且事件环空且无待提交 delta、以及 brownout 一旦置
   deltaPending 就必在 BROWNOUT_SAVING；事件投递、job 启停、休眠请求、掉电、
   delta 提交和 AC 恢复交错穷举，0 错误。
+- `formal/tla/DualCoreIpc.tla`：双核 AMP 邮箱与电源门禁。状态覆盖
+  INITED/RELEASED/READY 引导、两核 SPSC 环、Core 1 idle/busy、
+  RUN/DEEP_SLEEP/BROWNOUT 电源态。`Messages={1,2,3}`、`Capacity=2`、
+  `MaxMessages=3` 的界内穷举检查 `received \o ring = sent`（不丢、不重、不乱序）、
+  gated 时 Core 1 必须 ready+idle+环空、brownout 必清 gated、release 前不可
+  gate。断电/上电过程中的旧消息、非原子 64 字节拷贝和 D-Cache 一致性不在模型内，
+  由 CBMC 的 slot 边界和 HIL 覆盖。
 - `formal/tla/ProfileGet.tla`：profile GET 的 `SnapshotSpec`。在 4 slot（2 槽
   ring 加一个备用扇区、每扇区 2 槽）的界内实例上，append、reset 和两趟扫描
   交错；GET 先取 head/entries/next_sequence 快照，两趟都从快照推导物理槽并
@@ -281,6 +296,11 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   base 写、journal 擦除和两个 header，所以 wrapper 用一个 `ApiCommit` 表达
   公开 API 边界；append/crash/attach 保持基模型的细粒度。比较 base blob 的
   generation/counts 和 journal replay 计数；把 flush 写坏的 C mutant 必须失败。
+- `formal/tla/replay/DualCoreIpcTrace.tla`：双核邮箱的确定性边界 trace
+  （init、release、ready、两次 send、两次 recv、idle、gate）。TLC 导出 8 步
+  trace，`formal/tla/replay/replay.py` 逐步驱动 `components/ipc/amp/dualcore.c`，
+  比较 sent/received/ring 计数、idle、release、ready 和 gate 结果；把 head
+  前进量从 1 改成 2 的 C mutant 必须失败。
 
 边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
 实现，且 `EnergyPulse` 的 base cfg 用 Capacity=2（每方向 2 bit）的抽象 lane，

@@ -686,6 +686,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--build-root", type=Path)
+    parser.add_argument("--only", action="append", default=[],
+                        metavar="NAME",
+                        help="check only the named [[target]]; repeatable")
     parser.add_argument("--self-check", action="store_true",
                         help="run the positive and negative fixtures")
     args = parser.parse_args()
@@ -695,6 +698,13 @@ def main() -> int:
 
     try:
         targets = load_targets(args.config, args.build_root)
+        if args.only:
+            wanted = set(args.only)
+            present = {target.name for target in targets}
+            missing = sorted(wanted - present)
+            if missing:
+                raise BudgetError(f"unknown --only target(s): {', '.join(missing)}")
+            targets = [target for target in targets if target.name in wanted]
         failures = []
         for target in targets:
             image = load_image(target)

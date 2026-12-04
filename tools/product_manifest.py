@@ -40,7 +40,7 @@ TRANSPORTS = {"poll", "irq"}
 # Platform components are compiled by the target build from the declared SoC
 # path and the vendor tree; they do not contribute to the component source
 # lists.
-IGNORED_PREFIXES = ("soc.", "third_party.", "infra.soc")
+IGNORED_PREFIXES = ("soc.", "third_party.", "infra.soc", "infra.rtos.")
 
 
 class ProductError(Exception):
@@ -254,6 +254,8 @@ def category(name: str) -> str:
         return "storage"
     if name.startswith("security."):
         return "security"
+    if name.startswith("ipc."):
+        return "ipc"
     if name.startswith("core."):
         return "core"
     if name.startswith("driver."):

@@ -86,12 +86,16 @@ def ninja_sources(build_dir):
         match = re.match(r"build (.+?): (C_EXECUTABLE_LINKER\S*) (.+)", line)
         if match:
             links.append(match.group(3).split("|")[0].split())
-    if len(links) != 1:
-        raise RuntimeError(f"{path}: expected one executable link, found {len(links)}")
-    unmapped = [obj for obj in links[0] if obj not in compile]
-    if unmapped:
-        raise RuntimeError(f"{path}: link object without a compile rule: {unmapped[0]}")
-    return {compile[obj] for obj in links[0]}
+    if not links:
+        raise RuntimeError(f"{path}: expected at least one executable link, found none")
+    sources = set()
+    for objects in links:
+        unmapped = [obj for obj in objects if obj not in compile]
+        if unmapped:
+            raise RuntimeError(
+                f"{path}: link object without a compile rule: {unmapped[0]}")
+        sources.update(compile[obj] for obj in objects)
+    return sources
 
 
 def ewp_link_sources(product):

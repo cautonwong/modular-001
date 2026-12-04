@@ -37,7 +37,7 @@ import legacy_baseline
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_ROOTS = ("components", "domains", "infra", "targets")
 LAYERS = ("core", "domain", "protocol", "services", "profiles", "storage",
-          "security", "infra", "platform", "product")
+          "security", "ipc", "infra", "platform", "product")
 LEGACY_LAYER = "legacy"
 FORBIDDEN = {
     "core": {"domain", "protocol", "services", "profiles", "infra", "platform",
@@ -53,6 +53,8 @@ FORBIDDEN = {
     "profiles": {"infra", "platform", LEGACY_LAYER, "product"},
     "storage": {"platform", LEGACY_LAYER, "product"},
     "security": {"platform", LEGACY_LAYER, "product"},
+    "ipc": {"domain", "protocol", "services", "profiles", "storage",
+            "security", "infra", "platform", LEGACY_LAYER, "product"},
     "infra": {"core", "domain", "protocol", "services", "profiles", "storage",
               "security", LEGACY_LAYER, "product"},
     "platform": {"core", "domain", "protocol", "services", "profiles",
@@ -220,7 +222,7 @@ def target_layer(include):
         if len(parts) > 2:
             category = parts[1]
             if category in ("core", "protocol", "services", "profiles",
-                            "storage", "security", "platform"):
+                            "storage", "security", "ipc", "platform"):
                 return category
         return "infra"
     if include.startswith("domains/"):

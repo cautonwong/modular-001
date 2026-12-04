@@ -52,6 +52,11 @@ add_library(blade_components STATIC
 target_include_directories(blade_components PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_components PUBLIC blade_domain)
 
+add_library(blade_ipc STATIC
+    ${BLADE_ROOT}/components/ipc/amp/dualcore.c
+)
+target_include_directories(blade_ipc PUBLIC ${BLADE_ROOT})
+
 add_library(blade_board_transport STATIC
     ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_transport.c
 )
@@ -179,6 +184,14 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_board_transport")
         target_link_libraries(${name} PRIVATE blade_board_transport)
+    endif()
+    if(name STREQUAL "test_ipc_amp")
+        target_link_libraries(${name} PRIVATE blade_ipc)
+    endif()
+    if(name STREQUAL "test_modbus_rtu")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0/modbus_rtu.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE

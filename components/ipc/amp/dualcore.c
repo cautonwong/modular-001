@@ -1,0 +1,387 @@
+#include "components/ipc/amp/dualcore.h"
+
+#include <stddef.h>
+
+/* Cache-line layout:
+ *   ring: [head|capacity|mask] line, [tail] line, slots[]
+ *   ipc:  [control] line, ring0, ring1
+ * The producer owns head, the consumer owns tail; the two never share a
+ * cache line, so a clean/invalidate of one does not evict the other. */
+struct nd_amp_ring {
+    _Alignas(ND_AMP_IPC_CACHE_LINE) volatile uint32_t head;
+    volatile uint32_t capacity;
+    volatile uint32_t mask;
+    _Alignas(ND_AMP_IPC_CACHE_LINE) volatile uint32_t tail;
+    _Alignas(ND_AMP_IPC_CACHE_LINE) nd_amp_slot_t slots[ND_AMP_IPC_RING_CAPACITY];
+};
+
+struct nd_amp_ipc {
+    _Alignas(ND_AMP_IPC_CACHE_LINE) volatile uint32_t magic;
+    volatile uint32_t version;
+    volatile uint32_t core1_release;
+    volatile uint32_t core1_ready;
+    volatile uint32_t core1_idle;
+    volatile uint32_t core0_gate;
+    volatile uint32_t reserved0;
+    volatile uint32_t reserved1;
+    _Alignas(ND_AMP_IPC_CACHE_LINE) struct nd_amp_ring core0_to_core1;
+    _Alignas(ND_AMP_IPC_CACHE_LINE) struct nd_amp_ring core1_to_core0;
+};
+
+_Static_assert(sizeof(struct nd_amp_ring) == ND_AMP_RING_BYTES,
+               "ring layout must match the published storage size");
+_Static_assert(sizeof(struct nd_amp_ipc) <= ND_AMP_IPC_BYTES,
+               "IPC control block exceeds the caller storage");
+_Static_assert(_Alignof(struct nd_amp_ipc) == ND_AMP_IPC_CACHE_LINE,
+               "the IPC control block must stay cache-line aligned");
+
+#if defined(ND_AMP_NO_ATOMICS)
+/* CBMC is single-threaded and only checks bounds and index arithmetic. */
+static void barrier_dmb(void)
+{
+}
+
+static void barrier_dsb(void)
+{
+}
+#elif defined(__arm__)
+static void barrier_dmb(void)
+{
+    __asm volatile("dmb" ::: "memory");
+}
+
+static void barrier_dsb(void)
+{
+    __asm volatile("dsb" ::: "memory");
+}
+#else
+static void barrier_dmb(void)
+{
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+}
+
+static void barrier_dsb(void)
+{
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+}
+#endif
+
+static uint32_t load_acquire(const volatile uint32_t *value)
+{
+    uint32_t loaded = *value;
+    barrier_dmb();
+    return loaded;
+}
+
+static void store_release(volatile uint32_t *target, uint32_t value)
+{
+    barrier_dmb();
+    *target = value;
+    barrier_dsb();
+}
+
+static void ring_reset(struct nd_amp_ring *ring)
+{
+    ring->head = 0u;
+    ring->tail = 0u;
+    ring->capacity = ND_AMP_IPC_RING_CAPACITY;
+    ring->mask = ND_AMP_IPC_RING_MASK;
+}
+
+static uint32_t ring_used(const struct nd_amp_ring *ring)
+{
+    uint32_t head = load_acquire(&ring->head);
+    uint32_t tail = load_acquire(&ring->tail);
+    return head - tail;
+}
+
+int nd_amp_ring_push(nd_amp_ring_t *ring, const nd_ipc_msg_t *message)
+{
+    uint32_t head;
+    uint32_t tail;
+    nd_amp_slot_t *slot;
+
+    if (ring == NULL || message == NULL) {
+        return -1;
+    }
+    head = ring->head;
+    tail = load_acquire(&ring->tail);
+    if (head - tail >= ring->capacity) {
+        return -1;
+    }
+    slot = &ring->slots[head & ring->mask];
+    slot->value = *message;
+    nd_port_ipc_dcache_clean(&slot->value, sizeof(slot->value));
+    store_release(&ring->head, head + 1u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_ring_pop(nd_amp_ring_t *ring, nd_ipc_msg_t *message)
+{
+    uint32_t head;
+    uint32_t tail;
+    nd_amp_slot_t *slot;
+
+    if (ring == NULL || message == NULL) {
+        return 0;
+    }
+    tail = ring->tail;
+    head = load_acquire(&ring->head);
+    if (head == tail) {
+        return 0;
+    }
+    slot = &ring->slots[tail & ring->mask];
+    barrier_dmb();
+    nd_port_ipc_dcache_inv(&slot->value, sizeof(slot->value));
+    *message = slot->value;
+    barrier_dmb();
+    store_release(&ring->tail, tail + 1u);
+    return 1;
+}
+
+int nd_amp_ring_empty(const nd_amp_ring_t *ring)
+{
+    if (ring == NULL) {
+        return 1;
+    }
+    return ring_used(ring) == 0u;
+}
+
+uint32_t nd_amp_ring_count(const nd_amp_ring_t *ring)
+{
+    if (ring == NULL) {
+        return 0u;
+    }
+    return ring_used(ring);
+}
+
+uint32_t nd_amp_ring_capacity(const nd_amp_ring_t *ring)
+{
+    return ring == NULL ? 0u : ring->capacity;
+}
+
+nd_amp_ring_t *nd_amp_ring_init(nd_amp_ring_storage_t *storage)
+{
+    if (storage == NULL
+        || ((uintptr_t)storage % (uintptr_t)ND_AMP_IPC_CACHE_LINE) != 0u) {
+        return NULL;
+    }
+    struct nd_amp_ring *ring = (struct nd_amp_ring *)(void *)storage->bytes;
+    ring_reset(ring);
+    barrier_dsb();
+    return ring;
+}
+
+nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
+{
+    struct nd_amp_ipc *ipc;
+
+    if (storage == NULL
+        || ((uintptr_t)storage % (uintptr_t)ND_AMP_IPC_CACHE_LINE) != 0u) {
+        return NULL;
+    }
+    ipc = (struct nd_amp_ipc *)(void *)storage->bytes;
+    ring_reset(&ipc->core0_to_core1);
+    ring_reset(&ipc->core1_to_core0);
+    ipc->version = ND_AMP_VERSION;
+    ipc->core1_release = 0u;
+    ipc->core1_ready = 0u;
+    ipc->core1_idle = 0u;
+    ipc->core0_gate = 0u;
+    ipc->reserved0 = 0u;
+    ipc->reserved1 = 0u;
+    /* Publish the magic last: an attaching core never sees a half-built blob. */
+    store_release(&ipc->magic, ND_AMP_MAGIC);
+    return ipc;
+}
+
+nd_amp_ipc_t *nd_amp_ipc_attach(nd_amp_ipc_storage_t *storage)
+{
+    struct nd_amp_ipc *ipc;
+
+    if (storage == NULL
+        || ((uintptr_t)storage % (uintptr_t)ND_AMP_IPC_CACHE_LINE) != 0u) {
+        return NULL;
+    }
+    ipc = (struct nd_amp_ipc *)(void *)storage->bytes;
+    if (load_acquire(&ipc->magic) != ND_AMP_MAGIC) {
+        return NULL;
+    }
+    if (load_acquire(&ipc->version) != ND_AMP_VERSION) {
+        return NULL;
+    }
+    return ipc;
+}
+
+uint32_t nd_amp_ipc_version(const nd_amp_ipc_t *ipc)
+{
+    return ipc == NULL ? 0u : ipc->version;
+}
+
+int nd_amp_release_core1(nd_amp_ipc_t *ipc)
+{
+    if (ipc == NULL) {
+        return -1;
+    }
+    store_release(&ipc->core1_release, 1u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core1_wait_release(nd_amp_ipc_t *ipc, uint32_t spins)
+{
+    uint32_t count;
+
+    if (ipc == NULL) {
+        return 0;
+    }
+    for (count = 0u; count < spins; count++) {
+        if (load_acquire(&ipc->core1_release) == 1u) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int nd_amp_core1_ready(nd_amp_ipc_t *ipc)
+{
+    if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {
+        return -1;
+    }
+    store_release(&ipc->core1_ready, 1u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core1_is_ready(const nd_amp_ipc_t *ipc)
+{
+    return ipc != NULL && load_acquire(&ipc->core1_ready) == 1u;
+}
+
+int nd_amp_core1_set_idle(nd_amp_ipc_t *ipc, int idle)
+{
+    if (ipc == NULL) {
+        return -1;
+    }
+    store_release(&ipc->core1_idle, idle != 0 ? 1u : 0u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core1_is_idle(const nd_amp_ipc_t *ipc)
+{
+    return ipc != NULL && load_acquire(&ipc->core1_idle) == 1u;
+}
+
+int nd_amp_core0_request_gate(nd_amp_ipc_t *ipc)
+{
+    if (ipc == NULL) {
+        return -1;
+    }
+    store_release(&ipc->core0_gate, 1u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core0_release_gate(nd_amp_ipc_t *ipc)
+{
+    if (ipc == NULL) {
+        return -1;
+    }
+    store_release(&ipc->core0_gate, 0u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc)
+{
+    return ipc != NULL && load_acquire(&ipc->core0_gate) == 1u;
+}
+
+int nd_amp_core0_can_gate(const nd_amp_ipc_t *ipc)
+{
+    if (ipc == NULL) {
+        return 0;
+    }
+    if (load_acquire(&ipc->core1_release) != 1u) {
+        return 0;
+    }
+    if (load_acquire(&ipc->core1_ready) != 1u) {
+        return 0;
+    }
+    if (load_acquire(&ipc->core1_idle) != 1u) {
+        return 0;
+    }
+    if (ring_used(&ipc->core0_to_core1) != 0u) {
+        return 0;
+    }
+    if (ring_used(&ipc->core1_to_core0) != 0u) {
+        return 0;
+    }
+    return 1;
+}
+
+int nd_amp_core0_send(nd_amp_ipc_t *ipc, const nd_ipc_msg_t *message)
+{
+    if (ipc == NULL) {
+        return -1;
+    }
+    return nd_amp_ring_push(&ipc->core0_to_core1, message);
+}
+
+int nd_amp_core0_recv(nd_amp_ipc_t *ipc, nd_ipc_msg_t *message)
+{
+    if (ipc == NULL) {
+        return 0;
+    }
+    return nd_amp_ring_pop(&ipc->core1_to_core0, message);
+}
+
+int nd_amp_core1_send(nd_amp_ipc_t *ipc, const nd_ipc_msg_t *message)
+{
+    if (ipc == NULL) {
+        return -1;
+    }
+    return nd_amp_ring_push(&ipc->core1_to_core0, message);
+}
+
+int nd_amp_core1_recv(nd_amp_ipc_t *ipc, nd_ipc_msg_t *message)
+{
+    if (ipc == NULL) {
+        return 0;
+    }
+    return nd_amp_ring_pop(&ipc->core0_to_core1, message);
+}
+
+uint32_t nd_amp_core0_to_core1_count(const nd_amp_ipc_t *ipc)
+{
+    return ipc == NULL ? 0u : ring_used(&ipc->core0_to_core1);
+}
+
+uint32_t nd_amp_core1_to_core0_count(const nd_amp_ipc_t *ipc)
+{
+    return ipc == NULL ? 0u : ring_used(&ipc->core1_to_core0);
+}
+
+#if defined(__GNUC__) && !defined(__CPROVER__)
+#define ND_AMP_WEAK __attribute__((weak))
+#else
+#define ND_AMP_WEAK
+#endif
+
+ND_AMP_WEAK void nd_port_ipc_dcache_clean(void *address, uint32_t bytes)
+{
+    (void)address;
+    (void)bytes;
+}
+
+ND_AMP_WEAK void nd_port_ipc_dcache_inv(void *address, uint32_t bytes)
+{
+    (void)address;
+    (void)bytes;
+}
+
+ND_AMP_WEAK void nd_port_ipc_doorbell_ring(void)
+{
+}

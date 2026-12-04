@@ -16,3 +16,8 @@ targets/metering/idis_single/app/entry_freertos.c	save_done_buffer	W2-01a: stati
 targets/metering/idis_single/app/entry_freertos.c	save_queue	W2-01a: handle to the static save queue	2027-06-30	HFP-3.0 W2-01a spec
 targets/metering/idis_single/app/entry_freertos.c	save_done	W2-01a: handle to the static save semaphore	2027-06-30	HFP-3.0 W2-01a spec
 targets/metering/idis_single/app/entry_freertos.c	critical_pending	W2-01a: worker/app single-writer critical-save flag	2027-06-30	HFP-3.0 W2-01a spec
+targets/energy_control/bms_pcs_dualcore/board/board.c	board_shared_ipc	W3-02: the caller-owned shared-SRAM mailbox blob in .shared_ipc_sram	2027-06-30	HFP-3.0 W3-02 spec
+targets/energy_control/bms_pcs_dualcore/core0/app_core.c	core	W3-02: core0 composition-root app instance; not a shared domain object	2027-06-30	HFP-3.0 W3-02 spec
+targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_stack	W3-02: static FreeRTOS idle task stack replaces the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
+targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_tcb	W3-02: static FreeRTOS idle task TCB replaces the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
+targets/energy_control/bms_pcs_dualcore/core0/main.c	freertos_storage	W3-02: static FreeRTOS app task stack and TCB replace the kernel heap	2027-06-30	HFP-3.0 W3-02 spec

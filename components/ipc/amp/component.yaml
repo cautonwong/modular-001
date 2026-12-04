@@ -1,0 +1,6 @@
+name: ipc.amp
+version: 0.1.0
+layer: ipc
+paths: [components/ipc/amp]
+dependencies: []
+legacy: false
