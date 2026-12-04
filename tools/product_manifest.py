@@ -256,6 +256,8 @@ def category(name: str) -> str:
         return "security"
     if name.startswith("ipc."):
         return "ipc"
+    if name.startswith("ai."):
+        return "ai"
     if name.startswith("core."):
         return "core"
     if name.startswith("driver."):

@@ -21,3 +21,9 @@ targets/energy_control/bms_pcs_dualcore/core0/app_core.c	core	W3-02: core0 compo
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_stack	W3-02: static FreeRTOS idle task stack replaces the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_tcb	W3-02: static FreeRTOS idle task TCB replaces the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
 targets/energy_control/bms_pcs_dualcore/core0/main.c	freertos_storage	W3-02: static FreeRTOS app task stack and TCB replace the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
+targets/edge_ai/arc_diag_node/board/board.c	board_shared_ipc	W3-03: caller-owned shared-SRAM mailbox blob mapped at one address in both images	2027-06-30	HFP-3.0 W3-03 spec
+targets/edge_ai/arc_diag_node/core0/app_core.c	core	W3-03: core0 composition-root app instance; not a shared domain object	2027-06-30	HFP-3.0 W3-03 spec
+targets/edge_ai/arc_diag_node/core0/freertos_idle.c	idle_stack	W3-03: static FreeRTOS idle stack replaces the kernel heap	2027-06-30	HFP-3.0 W3-03 spec
+targets/edge_ai/arc_diag_node/core0/freertos_idle.c	idle_tcb	W3-03: static FreeRTOS idle TCB replaces the kernel heap	2027-06-30	HFP-3.0 W3-03 spec
+targets/edge_ai/arc_diag_node/core0/main.c	freertos_storage	W3-03: static FreeRTOS app task stack and TCB replace the kernel heap	2027-06-30	HFP-3.0 W3-03 spec
+targets/edge_ai/arc_diag_node/core0/wiring_ai.c	s_npu_tensor_arena	W3-03: caller-provided 16-byte aligned static Tensor Scratch Arena in .bss; zero heap	2027-06-30	HFP-3.0 W3-03 spec

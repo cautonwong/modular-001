@@ -105,7 +105,7 @@ elf = "core0.elf"
 bin = "core0.bin"
 map = "core0.map"
 analysis = [
-    "CMakeFiles/core0.elf.dir",
+    "CMakeFiles/core0.dir",
     "CMakeFiles/hfp_board.dir",
     "CMakeFiles/hfp_soc.dir",
     "CMakeFiles/hfp_freertos.dir",
@@ -127,9 +127,59 @@ elf = "core1.elf"
 bin = "core1.bin"
 map = "core1.map"
 analysis = [
-    "CMakeFiles/core1.elf.dir",
+    "CMakeFiles/core1.dir",
     "CMakeFiles/hfp_board.dir",
     "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+]
+rom_limit = 2088
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 352
+
+# W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
+# FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
+# protection image and links no AI code.
+[[target]]
+name = "arc_diag_node_core0"
+elf = "core0.elf"
+bin = "core0.bin"
+map = "core0.map"
+analysis = [
+    "CMakeFiles/core0.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_freertos.dir",
+    "CMakeFiles/hfp_target_core0.dir",
+    "CMakeFiles/hfp_comp_ai_runner.dir",
+    "CMakeFiles/hfp_infra_driver_npu_virtual_npu.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_comp_services_ota_verify.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_ai.dir",
+]
+rom_limit = 8612
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 4172
+
+[[target]]
+name = "arc_diag_node_core1"
+elf = "core1.elf"
+bin = "core1.bin"
+map = "core1.map"
+analysis = [
+    "CMakeFiles/core1.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_target_core1.dir",
     "CMakeFiles/hfp_comp_ipc_amp.dir",
     "CMakeFiles/hfp_domains_domain_common.dir",
     "CMakeFiles/hfp_domains_domain_metering.dir",

@@ -111,4 +111,7 @@ build_target recovery \
     "$ROOT/components/storage/engine/pulse_store.c" \
     "$ROOT/components/storage/engine/pulse_snapshot.c"
 
-echo "fuzz: built 6 targets in $BUILD_DIR"
+build_target model_header \
+    "$ROOT/components/ai/runner/model.c"
+
+echo "fuzz: built 7 targets in $BUILD_DIR"

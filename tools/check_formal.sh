@@ -214,6 +214,20 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: AI model header and arena slicing =="
+if need cbmc; then
+    # A 128-byte signed model payload and the caller arena size are symbolic;
+    # --unwind 5 covers the four-dimension tensor loops plus the paging step.
+    cbmc_check "AI model header and arena slicing" 178 \
+        "$ROOT/formal/cbmc/ai_model_header.c" \
+        "$ROOT/components/ai/runner/model.c" \
+        -I "$ROOT" \
+        --nondet-static --unwind 5 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 # Mutation negatives live in tools/check_formal_negatives.sh; the CI gate runs
 # it next to this script so the proofs keep rejecting injected faults.
 
