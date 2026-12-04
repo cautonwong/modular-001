@@ -25,7 +25,7 @@
 #include "targets/stategrid_meter/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/driver_entry.h"
-#include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/protocol698/resource_map.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/metering/demand_adapter.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"

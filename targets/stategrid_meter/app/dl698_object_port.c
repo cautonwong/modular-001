@@ -5,18 +5,20 @@
 #include "targets/stategrid_meter/app/events/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/mapper_698/mapper_698.h"
-#include "targets/stategrid_meter/mapper_698/resource_map.h"
+#include "targets/stategrid_meter/object/nd_obj_meter_type.h"
+#include "targets/stategrid_meter/object/nd_obj_model.h"
+#include "targets/stategrid_meter/protocol698/resource_map.h"
 
-/* The checks resource_map_698 ran before its per-class switch. Every port
- * method repeats them so a class keeps the old order: meter type first, then
- * the ACTION time tag, then the parameter check for SET and ACTION. */
+/* The retired resource-map entry ran these checks before its per-class switch.
+ * Every port method repeats them so a class keeps the old order: meter type
+ * first, then the ACTION time tag, then the parameter check for SET/ACTION. */
 static int object_begin(void *ctx, const nd_dl698_object_req_t *req,
                         nd_dl698_object_rsp_t *rsp)
 {
     stategrid_context_t *instance = ctx;
 
-    if (!req->no_context && check_metertype_OI_valid(instance, req->oid) < 0) {
+    if (!req->no_context
+        && nd_obj_oi_meter_type_valid(instance, req->oid) < 0) {
         rsp->dar = DAR_OBJECT_UNDEF;
         return -1;
     }
@@ -88,8 +90,6 @@ static void programming_record_side_effect(void *ctx,
     }
 }
 
-/* SET and ACTION handlers report success with a non-negative value and write
- * no encoded bytes unless they set rsp->length themselves. */
 static int object_finish_set(void *ctx, const nd_dl698_object_req_t *req,
                              nd_dl698_object_rsp_t *rsp, int r)
 {
@@ -102,288 +102,33 @@ static int object_finish_set(void *ctx, const nd_dl698_object_req_t *req,
     return 0;
 }
 
-static int energy(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp)
+/* One entry point for all eight class groups. GET is the generated SoA table
+ * plus the typed family handler; SET/ACTION are class-level multi-step state
+ * machines behind the generated custom-handler table. */
+static int schema_method(void *ctx, const nd_dl698_object_req_t *req,
+                         nd_dl698_object_rsp_t *rsp)
 {
-    stategrid_context_t *instance = ctx;
     int r;
 
     if (object_begin(ctx, req, rsp) != 0) {
         return -1;
     }
-    if (req->access != ND_DL698_ACCESS_GET) {
-        rsp->dar = DAR_RW_REJECT;
-        return -1;
-    }
-
-    switch (req->oid) {
-    case 0x0000:
-    case 0x0010:
-    case 0x0020:
-        r = GET_0_Energy(instance, req->oad, rsp->data, 0, NULL);
-        break;
-    default:
-        rsp->dar = DAR_OBJECT_NOT_EXIST;
-        return -1;
-    }
-    return object_finish(rsp, r);
-}
-
-static int demand(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-    if (req->access != ND_DL698_ACCESS_GET) {
-        rsp->dar = DAR_RW_REJECT;
-        return -1;
-    }
-
-    switch (req->oid) {
-    case 0x1100:
-        r = GET_1_Demand(instance, req->oad, rsp->data, (void *)req);
-        break;
-    default:
-        rsp->dar = DAR_OBJECT_NOT_EXIST;
-        return -1;
-    }
-    return object_finish(rsp, r);
-}
-
-static int parameter(void *ctx, const nd_dl698_object_req_t *req,
-                     nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-
-    switch (req->access) {
-    case ND_DL698_ACCESS_GET:
-        switch (req->oid >> 12) {
-        case 0x2:
-            r = GET_2_Variable(instance, req->oad, rsp->data, 0, rsp);
-            break;
-        case 0x4:
-            r = GET_4_Parameter(instance, req->oad, rsp->data, rsp);
-            break;
-        default:
-            rsp->dar = DAR_OBJECT_NOT_EXIST;
-            return -1;
-        }
+    r = nd_sg698_dispatch(ctx, req, rsp);
+    if (req->access == ND_DL698_ACCESS_GET) {
         return object_finish(rsp, r);
-
-    case ND_DL698_ACCESS_SET:
-        switch (req->oid >> 12) {
-        case 0x2:
-            r = SET_2_Variable(instance, req->oad, (uint8_t *)req->data, rsp);
-            break;
-        case 0x4:
-            r = SET_4_Parameter(instance, req->oad, (uint8_t *)req->data,
-                                req->data_len, rsp);
-            break;
-        default:
-            rsp->dar = DAR_RW_REJECT;
-            return -1;
-        }
-        return object_finish_set(ctx, req, rsp, r);
-
-    default:
-        switch (req->oid >> 12) {
-        case 0x2:
-            r = ACTION_2_Variable(instance, req->oad, (uint8_t *)req->data,
-                                  rsp);
-            break;
-        case 0x4:
-            r = ACTION_4_Parameter(instance, req->oad, (uint8_t *)req->data,
-                                   rsp);
-            break;
-        default:
-            rsp->dar = DAR_RW_REJECT;
-            return -1;
-        }
-        return object_finish_set(ctx, req, rsp, r);
     }
-}
-
-static int event(void *ctx, const nd_dl698_object_req_t *req,
-                 nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-
-    switch (req->access) {
-    case ND_DL698_ACCESS_GET:
-        r = GET_3_Event(instance, req->oad, rsp->data, rsp);
-        return object_finish(rsp, r);
-
-    case ND_DL698_ACCESS_SET:
-        r = SET_3_Event(instance, req->oad, (uint8_t *)req->data, rsp);
-        return object_finish_set(ctx, req, rsp, r);
-
-    default:
-        r = ACTION_3_Event(instance, req->oad, (uint8_t *)req->data, rsp);
-        return object_finish_set(ctx, req, rsp, r);
-    }
-}
-
-static int freeze(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-
-    switch (req->access) {
-    case ND_DL698_ACCESS_GET:
-        r = GET_5_Frozen(instance, req->oad, rsp->data, rsp);
-        return object_finish(rsp, r);
-
-    case ND_DL698_ACCESS_SET:
-        r = SET_5_Frozen(instance, req->oad, (uint8_t *)req->data, rsp);
-        return object_finish_set(ctx, req, rsp, r);
-
-    default:
-        r = ACTION_5_Frozen(instance, req->oad, (uint8_t *)req->data, rsp);
-        return object_finish_set(ctx, req, rsp, r);
-    }
-}
-
-static int control(void *ctx, const nd_dl698_object_req_t *req,
-                   nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-
-    switch (req->access) {
-    case ND_DL698_ACCESS_GET:
-        r = GET_8_Control(instance, req->oad, rsp->data, rsp);
-        return object_finish(rsp, r);
-
-    case ND_DL698_ACCESS_SET:
-        r = SET_8_Control(instance, req->oad, (uint8_t *)req->data, rsp);
-        return object_finish_set(ctx, req, rsp, r);
-
-    default:
-        r = ACTION_8_Parameter(instance, req->oad, (uint8_t *)req->data, rsp);
-        return object_finish_set(ctx, req, rsp, r);
-    }
-}
-
-static int other(void *ctx, const nd_dl698_object_req_t *req,
-                 nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-
-    switch (req->access) {
-    case ND_DL698_ACCESS_GET:
-        switch (req->oid >> 12) {
-        case 0x7:
-            r = GET_7_Aggregate(instance, req->oad, rsp->data, rsp);
-            break;
-        case 0xF:
-            r = GET_f_Other(instance, req->oad, rsp->data, rsp);
-            break;
-        default:
-            rsp->dar = DAR_OBJECT_NOT_EXIST;
-            return -1;
-        }
-        return object_finish(rsp, r);
-
-    case ND_DL698_ACCESS_SET:
-        switch (req->oid >> 12) {
-        case 0xF:
-            r = SET_f_Other(instance, req->oad, (uint8_t *)req->data, rsp);
-            break;
-        default:
-            rsp->dar = DAR_RW_REJECT;
-            return -1;
-        }
-        return object_finish_set(ctx, req, rsp, r);
-
-    default:
-        switch (req->oid >> 12) {
-        case 0xF:
-            r = ACTION_F_Other(instance, req->oad, rsp);
-            break;
-        default:
-            rsp->dar = DAR_RW_REJECT;
-            return -1;
-        }
-        return object_finish_set(ctx, req, rsp, r);
-    }
-}
-
-static int monitor(void *ctx, const nd_dl698_object_req_t *req,
-                   nd_dl698_object_rsp_t *rsp)
-{
-    stategrid_context_t *instance = ctx;
-    int r;
-
-    if (object_begin(ctx, req, rsp) != 0) {
-        return -1;
-    }
-    if (req->access != ND_DL698_ACCESS_GET) {
-        rsp->dar = DAR_RW_REJECT;
-        return -1;
-    }
-
-    switch (req->oid >> 12) {
-    case 0x6:
-        r = GET_6_Collection(instance, req->oad, rsp->data, rsp);
-        break;
-    case 0xE:
-        r = GET_e_Monitor(instance, req->oad, rsp->data, rsp);
-        break;
-    default:
-        rsp->dar = DAR_OBJECT_NOT_EXIST;
-        return -1;
-    }
-    return object_finish(rsp, r);
-}
-
-/* The remaining classes keep refusing until their call sites land. */
-static int reject(void *ctx, const nd_dl698_object_req_t *req,
-                  nd_dl698_object_rsp_t *rsp)
-{
-    (void)ctx;
-    (void)req;
-    rsp->length = 0;
-    rsp->dar = DAR_RW_REJECT;
-    return -1;
+    return object_finish_set(ctx, req, rsp, r);
 }
 
 static const nd_dl698_object_port_t dl698_object_table = {
-    .energy = energy,
-    .demand = demand,
-    .event = event,
-    .freeze = freeze,
-    .parameter = parameter,
-    .control = control,
-    .monitor = monitor,
-    .other = other,
+    .energy = schema_method,
+    .demand = schema_method,
+    .event = schema_method,
+    .freeze = schema_method,
+    .parameter = schema_method,
+    .control = schema_method,
+    .monitor = schema_method,
+    .other = schema_method,
 };
 
 const nd_dl698_object_port_t *dl698_object_port(void)
@@ -391,50 +136,21 @@ const nd_dl698_object_port_t *dl698_object_port(void)
     return &dl698_object_table;
 }
 
-static nd_dl698_object_fn port_method(uint8_t access, uint8_t oia1)
-{
-    const nd_dl698_object_port_t *port = &dl698_object_table;
-
-    switch (oia1) {
-    case 0x0:
-        return (access == ND_DL698_ACCESS_GET) ? port->energy : NULL;
-    case 0x1:
-        return (access == ND_DL698_ACCESS_GET) ? port->demand : NULL;
-    case 0x2:
-    case 0x4:
-        return port->parameter;
-    case 0x3:
-        return port->event;
-    case 0x5:
-        return port->freeze;
-    case 0x6:
-    case 0xE:
-        return port->monitor;
-    case 0x7:
-    case 0xF:
-        return port->other;
-    case 0x8:
-        return port->control;
-    default:
-        return NULL;
-    }
-}
-
 /* The product's resource-map entry: reads and writes decoded 698 values for
- * the display, event and 645 mappers. `ctx` is NULL on every current call. */
-int resource_map_698(void *instance, uint32_t id, uint8_t *buf,
-                     uint16_t buf_size, void *ctx, uint16_t mode)
+ * the display, event and 645 adapters. `ctx` is NULL on every current call.
+ * This replaces the retired generic map lookup. */
+int nd_sg698_resource(void *instance, uint32_t id, uint8_t *buf,
+                      uint16_t buf_size, void *ctx, uint16_t mode)
 {
     nd_dl698_object_req_t req;
     nd_dl698_object_rsp_t rsp;
-    nd_dl698_object_fn method;
     uint8_t access = ND_DL698_ACCESS_GET;
     int r;
 
     (void)ctx;
-    if (mode == RESOURCE_MAP_SET) {
+    if (mode == ND_SG698_RESOURCE_SET) {
         access = ND_DL698_ACCESS_SET;
-    } else if (mode == RESOURCE_MAP_ACTION) {
+    } else if (mode == ND_SG698_RESOURCE_ACTION) {
         access = ND_DL698_ACCESS_ACTION;
     }
     memset(&req, 0, sizeof(req));
@@ -448,16 +164,10 @@ int resource_map_698(void *instance, uint32_t id, uint8_t *buf,
     memset(&rsp, 0, sizeof(rsp));
     rsp.req = &req;
     rsp.data = buf;
-    rsp.capacity = buf_size;
+    /* nd_size() asks for the encoded length with buf_size 0; the retired
+     * the retired resource map ignored the size argument, so a probe keeps working. */
+    rsp.capacity = (uint16_t)(buf_size != 0 ? buf_size : 0xFFFFu);
     rsp.dar = DAR_SUCCESS;
-    method = port_method(access, ND698_OAD_OIA1(id));
-    if (method == NULL) {
-        return (access == ND_DL698_ACCESS_GET) ? -DAR_OBJECT_NOT_EXIST
-                                               : -DAR_RW_REJECT;
-    }
-    r = method(instance, &req, &rsp);
-    if (r < 0) {
-        return -(rsp.dar > 0 ? rsp.dar : DAR_OTHERS_ERROR);
-    }
-    return rsp.length;
+    r = nd_sg698_dispatch(instance, &req, &rsp);
+    return r;
 }

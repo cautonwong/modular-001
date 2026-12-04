@@ -503,19 +503,19 @@ int16_t look_up_map(stategrid_context_t *instance,uint32_t id, uint8_t *buf, uin
 }
 
 
-int16_t nd_get(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_resource_get(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
     return look_up_map((stategrid_context_t *)instance, id, buf, buf_size, ctx,
                        RESOURCE_MAP_GET);
 }
 
-int16_t nd_set(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_resource_set(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
     return look_up_map((stategrid_context_t *)instance, id, buf, buf_size, ctx,
                        RESOURCE_MAP_SET);
 }
 
-int16_t nd_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
+int16_t nd_resource_action(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx)
 {
     return look_up_map((stategrid_context_t *)instance, id, buf, buf_size, ctx,
                        RESOURCE_MAP_ACTION);

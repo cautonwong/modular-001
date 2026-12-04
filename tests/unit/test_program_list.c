@@ -1,7 +1,7 @@
 #include "unity.h"
 
 #include "domain/events/program_list.h"
-#include "targets/stategrid_meter/mapper_698/event_oad_view.h"
+#include "targets/stategrid_meter/protocol698/event_oad_view.h"
 
 void setUp(void) {}
 void tearDown(void) {}

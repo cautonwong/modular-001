@@ -1,0 +1,1235 @@
+version: 1
+protocol: dlms_obis
+objects:
+- name: ND_OBIS_ACTIVE_ENERGY_COMBINED
+  obis:
+  - 1
+  - 0
+  - 15
+  - 8
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_ENERGY_EXPORT
+  obis:
+  - 1
+  - 0
+  - 2
+  - 8
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_ENERGY_IMPORT
+  obis:
+  - 1
+  - 0
+  - 1
+  - 8
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_ENERGY_NET
+  obis:
+  - 1
+  - 0
+  - 16
+  - 8
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_POWER_COMBINED
+  obis:
+  - 1
+  - 0
+  - 15
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_POWER_EXPORT
+  obis:
+  - 1
+  - 0
+  - 2
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_POWER_IMPORT
+  obis:
+  - 1
+  - 0
+  - 1
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_POWER_NET
+  obis:
+  - 1
+  - 0
+  - 16
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVE_TARIFF
+  obis:
+  - 0
+  - 0
+  - 96
+  - 14
+  - 0
+  - 255
+- name: ND_OBIS_ACTIVITY_CALENDAR
+  obis:
+  - 0
+  - 0
+  - 13
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_ALARM_DESCRIPTOR_1
+  obis:
+  - 0
+  - 0
+  - 97
+  - 98
+  - 20
+  - 255
+- name: ND_OBIS_ALARM_DESCRIPTOR_2
+  obis:
+  - 0
+  - 0
+  - 97
+  - 98
+  - 21
+  - 255
+- name: ND_OBIS_ALARM_FILTER_1
+  obis:
+  - 0
+  - 0
+  - 97
+  - 98
+  - 10
+  - 255
+- name: ND_OBIS_ALARM_FILTER_2
+  obis:
+  - 0
+  - 0
+  - 97
+  - 98
+  - 11
+  - 255
+- name: ND_OBIS_ALARM_REGISTER_1
+  obis:
+  - 0
+  - 0
+  - 97
+  - 98
+  - 0
+  - 255
+- name: ND_OBIS_ALARM_REGISTER_2
+  obis:
+  - 0
+  - 0
+  - 97
+  - 98
+  - 1
+  - 255
+- name: ND_OBIS_APPARENT_POWER_EXPORT
+  obis:
+  - 1
+  - 0
+  - 10
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_APPARENT_POWER_IMPORT
+  obis:
+  - 1
+  - 0
+  - 9
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_ASSOCIATION
+  obis:
+  - 0
+  - 0
+  - 40
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_AVERAGE_CURRENT_L1
+  obis:
+  - 1
+  - 0
+  - 31
+  - 24
+  - 0
+  - 255
+- name: ND_OBIS_AVERAGE_CURRENT_L2
+  obis:
+  - 1
+  - 0
+  - 51
+  - 24
+  - 0
+  - 255
+- name: ND_OBIS_AVERAGE_CURRENT_L3
+  obis:
+  - 1
+  - 0
+  - 71
+  - 24
+  - 0
+  - 255
+- name: ND_OBIS_AVERAGE_VOLTAGE_L1
+  obis:
+  - 1
+  - 0
+  - 32
+  - 24
+  - 0
+  - 255
+- name: ND_OBIS_AVERAGE_VOLTAGE_L2
+  obis:
+  - 1
+  - 0
+  - 52
+  - 24
+  - 0
+  - 255
+- name: ND_OBIS_AVERAGE_VOLTAGE_L3
+  obis:
+  - 1
+  - 0
+  - 72
+  - 24
+  - 0
+  - 255
+- name: ND_OBIS_BILLING_PROFILE
+  obis:
+  - 0
+  - 0
+  - 98
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_CLOCK
+  obis:
+  - 0
+  - 0
+  - 1
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_CLOCK_SHIFT_LIMIT
+  obis:
+  - 1
+  - 0
+  - 0
+  - 9
+  - 11
+  - 255
+- name: ND_OBIS_COMM_DETAILS_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 6
+  - 255
+- name: ND_OBIS_COMM_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 5
+  - 255
+- name: ND_OBIS_CONSUMER_CODE
+  obis:
+  - 0
+  - 0
+  - 96
+  - 13
+  - 1
+  - 255
+- name: ND_OBIS_CONSUMER_TEXT
+  obis:
+  - 0
+  - 0
+  - 96
+  - 13
+  - 0
+  - 255
+- name: ND_OBIS_CURRENT_L1
+  obis:
+  - 1
+  - 0
+  - 31
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_CURRENT_L2
+  obis:
+  - 1
+  - 0
+  - 51
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_CURRENT_L3
+  obis:
+  - 1
+  - 0
+  - 71
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_CURRENT_SUM
+  obis:
+  - 1
+  - 0
+  - 90
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_DEMAND_ACTIVE_EXPORT
+  obis:
+  - 1
+  - 0
+  - 2
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_DEMAND_ACTIVE_IMPORT
+  obis:
+  - 1
+  - 0
+  - 1
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_DEMAND_REACTIVE_EXPORT
+  obis:
+  - 1
+  - 0
+  - 4
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_DEMAND_REACTIVE_IMPORT
+  obis:
+  - 1
+  - 0
+  - 3
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_DISCONNECTOR_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 2
+  - 255
+- name: ND_OBIS_DISCONNECT_CONTROL
+  obis:
+  - 0
+  - 0
+  - 96
+  - 3
+  - 10
+  - 255
+- name: ND_OBIS_DISPLAY_ALTERNATE
+  obis:
+  - 0
+  - 0
+  - 21
+  - 0
+  - 2
+  - 255
+- name: ND_OBIS_DISPLAY_GENERAL
+  obis:
+  - 0
+  - 0
+  - 21
+  - 0
+  - 1
+  - 255
+- name: ND_OBIS_ERROR_REGISTER
+  obis:
+  - 0
+  - 0
+  - 97
+  - 97
+  - 0
+  - 255
+- name: ND_OBIS_EVENT_COUNTER_1
+  obis:
+  - 0
+  - 0
+  - 96
+  - 15
+  - 0
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_COMM
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 5
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_COMM_DETAILS
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 6
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_DISCONNECTOR
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 2
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_FRAUD
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 1
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_MBUS
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 3
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_PQ
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 4
+  - 255
+- name: ND_OBIS_EVENT_OBJECT_STANDARD
+  obis:
+  - 0
+  - 0
+  - 96
+  - 11
+  - 0
+  - 255
+- name: ND_OBIS_FRAUD_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 1
+  - 255
+- name: ND_OBIS_FREQUENCY
+  obis:
+  - 1
+  - 0
+  - 14
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_FUNCTION_CONTROL
+  obis:
+  - 0
+  - 0
+  - 44
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_IMAGE_TRANSFER
+  obis:
+  - 0
+  - 0
+  - 44
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_LDN
+  obis:
+  - 0
+  - 0
+  - 42
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_LIMITER
+  obis:
+  - 0
+  - 0
+  - 17
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_LOAD_CONTROL_1
+  obis:
+  - 0
+  - 1
+  - 96
+  - 3
+  - 10
+  - 255
+- name: ND_OBIS_LOAD_CONTROL_2
+  obis:
+  - 0
+  - 2
+  - 96
+  - 3
+  - 10
+  - 255
+- name: ND_OBIS_LOAD_PROFILE_1
+  obis:
+  - 1
+  - 0
+  - 99
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_LOAD_PROFILE_2
+  obis:
+  - 1
+  - 0
+  - 99
+  - 2
+  - 0
+  - 255
+- name: ND_OBIS_LOCAL_DATE
+  obis:
+  - 1
+  - 0
+  - 0
+  - 9
+  - 2
+  - 255
+- name: ND_OBIS_LOCAL_TIME
+  obis:
+  - 1
+  - 0
+  - 0
+  - 9
+  - 1
+  - 255
+- name: ND_OBIS_MBUS_CLIENT_1
+  obis:
+  - 0
+  - 1
+  - 24
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CLIENT_2
+  obis:
+  - 0
+  - 2
+  - 24
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CLIENT_3
+  obis:
+  - 0
+  - 3
+  - 24
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CLIENT_4
+  obis:
+  - 0
+  - 4
+  - 24
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CONTROL_LOG_1
+  obis:
+  - 0
+  - 1
+  - 24
+  - 5
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CONTROL_LOG_2
+  obis:
+  - 0
+  - 2
+  - 24
+  - 5
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CONTROL_LOG_3
+  obis:
+  - 0
+  - 3
+  - 24
+  - 5
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_CONTROL_LOG_4
+  obis:
+  - 0
+  - 4
+  - 24
+  - 5
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_DISCONNECT_1
+  obis:
+  - 0
+  - 1
+  - 24
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_DISCONNECT_2
+  obis:
+  - 0
+  - 2
+  - 24
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_DISCONNECT_3
+  obis:
+  - 0
+  - 3
+  - 24
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_DISCONNECT_4
+  obis:
+  - 0
+  - 4
+  - 24
+  - 4
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_EVENT_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 3
+  - 255
+- name: ND_OBIS_MBUS_FUNCTION_CONTROL
+  obis:
+  - 0
+  - 1
+  - 44
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_LOAD_PROFILE_1
+  obis:
+  - 0
+  - 1
+  - 24
+  - 3
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_LOAD_PROFILE_2
+  obis:
+  - 0
+  - 2
+  - 24
+  - 3
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_LOAD_PROFILE_3
+  obis:
+  - 0
+  - 3
+  - 24
+  - 3
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_LOAD_PROFILE_4
+  obis:
+  - 0
+  - 4
+  - 24
+  - 3
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_PORT_SETUP_1
+  obis:
+  - 0
+  - 0
+  - 24
+  - 6
+  - 0
+  - 255
+- name: ND_OBIS_MBUS_PORT_SETUP_2
+  obis:
+  - 0
+  - 1
+  - 24
+  - 6
+  - 0
+  - 255
+- name: ND_OBIS_MEASUREMENT_PERIOD_3
+  obis:
+  - 1
+  - 0
+  - 0
+  - 8
+  - 2
+  - 255
+- name: ND_OBIS_POWER_FACTOR
+  obis:
+  - 1
+  - 0
+  - 13
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_POWER_FACTOR_AVG
+  obis:
+  - 1
+  - 0
+  - 13
+  - 5
+  - 0
+  - 255
+- name: ND_OBIS_POWER_FACTOR_MIN
+  obis:
+  - 1
+  - 0
+  - 13
+  - 3
+  - 0
+  - 255
+- name: ND_OBIS_POWER_FAILURE_COUNT
+  obis:
+  - 0
+  - 0
+  - 96
+  - 7
+  - 21
+  - 255
+- name: ND_OBIS_POWER_FAILURE_DURATION
+  obis:
+  - 0
+  - 0
+  - 96
+  - 7
+  - 19
+  - 255
+- name: ND_OBIS_POWER_FAILURE_LOG
+  obis:
+  - 1
+  - 0
+  - 99
+  - 97
+  - 0
+  - 255
+- name: ND_OBIS_POWER_FAILURE_LONG_COUNT
+  obis:
+  - 0
+  - 0
+  - 96
+  - 7
+  - 9
+  - 255
+- name: ND_OBIS_POWER_FAILURE_THRESHOLD
+  obis:
+  - 0
+  - 0
+  - 96
+  - 7
+  - 20
+  - 255
+- name: ND_OBIS_PQ_CUT_THRESHOLD
+  obis:
+  - 1
+  - 0
+  - 12
+  - 39
+  - 0
+  - 255
+- name: ND_OBIS_PQ_CUT_TIME
+  obis:
+  - 1
+  - 0
+  - 12
+  - 45
+  - 0
+  - 255
+- name: ND_OBIS_PQ_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 4
+  - 255
+- name: ND_OBIS_PQ_PROFILE
+  obis:
+  - 1
+  - 0
+  - 99
+  - 14
+  - 0
+  - 255
+- name: ND_OBIS_PQ_SAG_THRESHOLD
+  obis:
+  - 1
+  - 0
+  - 12
+  - 31
+  - 0
+  - 255
+- name: ND_OBIS_PQ_SAG_TIME
+  obis:
+  - 1
+  - 0
+  - 12
+  - 43
+  - 0
+  - 255
+- name: ND_OBIS_PQ_SWELL_THRESHOLD
+  obis:
+  - 1
+  - 0
+  - 12
+  - 35
+  - 0
+  - 255
+- name: ND_OBIS_PQ_SWELL_TIME
+  obis:
+  - 1
+  - 0
+  - 12
+  - 44
+  - 0
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_1
+  obis:
+  - 0
+  - 0
+  - 96
+  - 10
+  - 1
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_2
+  obis:
+  - 0
+  - 0
+  - 96
+  - 10
+  - 2
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_MBUS_1
+  obis:
+  - 0
+  - 1
+  - 96
+  - 10
+  - 3
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_MBUS_2
+  obis:
+  - 0
+  - 2
+  - 96
+  - 10
+  - 3
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_MBUS_3
+  obis:
+  - 0
+  - 3
+  - 96
+  - 10
+  - 3
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_MBUS_4
+  obis:
+  - 0
+  - 4
+  - 96
+  - 10
+  - 3
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_PQ
+  obis:
+  - 0
+  - 0
+  - 96
+  - 10
+  - 4
+  - 255
+- name: ND_OBIS_PROFILE_STATUS_PQ_ALT
+  obis:
+  - 1
+  - 0
+  - 96
+  - 10
+  - 1
+  - 255
+- name: ND_OBIS_PUSH_0
+  obis:
+  - 0
+  - 0
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_1
+  obis:
+  - 0
+  - 1
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_2
+  obis:
+  - 0
+  - 2
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_3
+  obis:
+  - 0
+  - 3
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_4
+  obis:
+  - 0
+  - 4
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_5
+  obis:
+  - 0
+  - 5
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_6
+  obis:
+  - 0
+  - 6
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_PUSH_7
+  obis:
+  - 0
+  - 7
+  - 25
+  - 9
+  - 0
+  - 255
+- name: ND_OBIS_REACTIVE_ENERGY_EXPORT
+  obis:
+  - 1
+  - 0
+  - 4
+  - 8
+  - 0
+  - 255
+- name: ND_OBIS_REACTIVE_ENERGY_IMPORT
+  obis:
+  - 1
+  - 0
+  - 3
+  - 8
+  - 0
+  - 255
+- name: ND_OBIS_REACTIVE_POWER_EXPORT
+  obis:
+  - 1
+  - 0
+  - 4
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_REACTIVE_POWER_IMPORT
+  obis:
+  - 1
+  - 0
+  - 3
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_SAP_ASSIGNMENT
+  obis:
+  - 0
+  - 0
+  - 41
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_SCRIPT_DISCONNECT
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 106
+  - 255
+- name: ND_OBIS_SCRIPT_FUNCTION_CONTROL
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 111
+  - 255
+- name: ND_OBIS_SCRIPT_IMAGE
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 107
+  - 255
+- name: ND_OBIS_SCRIPT_LOAD_MGMT
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 103
+  - 255
+- name: ND_OBIS_SCRIPT_MBUS_DISCONNECT
+  obis:
+  - 0
+  - 1
+  - 10
+  - 0
+  - 106
+  - 255
+- name: ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL
+  obis:
+  - 0
+  - 1
+  - 10
+  - 0
+  - 111
+  - 255
+- name: ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL
+  obis:
+  - 0
+  - 11
+  - 10
+  - 0
+  - 110
+  - 255
+- name: ND_OBIS_SCRIPT_MDI
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 1
+  - 255
+- name: ND_OBIS_SCRIPT_PUSH
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 108
+  - 255
+- name: ND_OBIS_SCRIPT_TARIFF
+  obis:
+  - 0
+  - 0
+  - 10
+  - 0
+  - 100
+  - 255
+- name: ND_OBIS_SECURITY_FC_BROADCAST
+  obis:
+  - 0
+  - 0
+  - 43
+  - 1
+  - 1
+  - 255
+- name: ND_OBIS_SECURITY_FC_UNICAST
+  obis:
+  - 0
+  - 0
+  - 43
+  - 1
+  - 0
+  - 255
+- name: ND_OBIS_SECURITY_SETUP
+  obis:
+  - 0
+  - 0
+  - 43
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_SECURITY_SETUP_CONSUMER
+  obis:
+  - 0
+  - 0
+  - 43
+  - 0
+  - 1
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_BILLING
+  obis:
+  - 0
+  - 0
+  - 15
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_DISCONNECT
+  obis:
+  - 0
+  - 0
+  - 15
+  - 0
+  - 1
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_FUNCTION
+  obis:
+  - 0
+  - 0
+  - 15
+  - 0
+  - 7
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_IMAGE
+  obis:
+  - 0
+  - 0
+  - 15
+  - 0
+  - 2
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_MBUS_DISCONNECT
+  obis:
+  - 0
+  - 1
+  - 15
+  - 0
+  - 1
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_MBUS_FUNCTION
+  obis:
+  - 0
+  - 1
+  - 15
+  - 0
+  - 7
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_PUSH_1
+  obis:
+  - 0
+  - 1
+  - 15
+  - 0
+  - 4
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_PUSH_2
+  obis:
+  - 0
+  - 2
+  - 15
+  - 0
+  - 4
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_PUSH_3
+  obis:
+  - 0
+  - 3
+  - 15
+  - 0
+  - 4
+  - 255
+- name: ND_OBIS_SINGLE_ACTION_PUSH_4
+  obis:
+  - 0
+  - 4
+  - 15
+  - 0
+  - 4
+  - 255
+- name: ND_OBIS_SPECIAL_DAYS
+  obis:
+  - 0
+  - 0
+  - 11
+  - 0
+  - 0
+  - 255
+- name: ND_OBIS_STANDARD_EVENT_LOG
+  obis:
+  - 0
+  - 0
+  - 99
+  - 98
+  - 0
+  - 255
+- name: ND_OBIS_TARIFF_ACTIVE_MASK_1
+  obis:
+  - 0
+  - 0
+  - 14
+  - 0
+  - 1
+  - 255
+- name: ND_OBIS_TARIFF_ACTIVE_MASK_2
+  obis:
+  - 0
+  - 0
+  - 14
+  - 0
+  - 2
+  - 255
+- name: ND_OBIS_VOLTAGE_L1
+  obis:
+  - 1
+  - 0
+  - 32
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_VOLTAGE_L2
+  obis:
+  - 1
+  - 0
+  - 52
+  - 7
+  - 0
+  - 255
+- name: ND_OBIS_VOLTAGE_L3
+  obis:
+  - 1
+  - 0
+  - 72
+  - 7
+  - 0
+  - 255

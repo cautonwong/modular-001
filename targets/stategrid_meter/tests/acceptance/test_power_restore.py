@@ -29,7 +29,7 @@ PULSES_PER_STEP = METER_CONST // 100
 RELAY_STA_OFFSET = storage.EEPROM_PERSISTENT_BLOCK_OFFSET + 241
 
 # A blank Pass02Err_Cnt is 0xFF, which nd645_cmp_password() treats as a permanent
-# lockout (mapper_645/dl645_policy.c).  The trip runs in factory mode and skips the compare,
+# lockout (protocol645/dl645_policy.c).  The trip runs in factory mode and skips the compare,
 # but seed it as ACC-645-003 does so the precondition is explicit.
 PASS02_ERR_CNT_OFFSET = 18138
 STATUS_OAD = 0x80000500

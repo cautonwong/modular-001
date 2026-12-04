@@ -8,7 +8,7 @@
 #include "components/core/ports/platform.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/mapper_645/645id_table.h"
+#include "targets/stategrid_meter/protocol645/645id_table.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"

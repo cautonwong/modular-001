@@ -344,7 +344,7 @@ def main() -> int:
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
         ("check:tariff-limits", [sys.executable, str(root / "tools/check_tariff_limits.py")]),
         ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
-                                "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
+                                "--source", str(root / "targets/stategrid_meter/protocol698/nd698_core.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/check_ram_budget_counts.py")]),
         ("check:budgets", [sys.executable, str(root / "tools/check_budgets.py"),

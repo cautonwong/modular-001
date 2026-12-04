@@ -59,7 +59,7 @@ prof('TARIFF_SCRIPT', [r'^0-0:10\.0\.(100|1)\.255$'],
      'nd_cosem_port.get -> nd_ic_script_get -> script table state',
      'SET scripts -> validate action specs -> EEPROM/parameter store',
      'ACTION {member} -> nd_script_execute -> port.set/action -> tariff/register objects',
-     'No generic script engine; legacy 698 action tables in targets/stategrid_meter/mapper_698/map_698_action',
+     'No generic script engine; legacy 698 action tables in targets/stategrid_meter/protocol698/map_698_action',
      'new target script engine and script table store; reuse COSEM port for actions',
      'EEPROM/parameter store',
      'Script table storage and validation absent; MDI reset action list unresolved')

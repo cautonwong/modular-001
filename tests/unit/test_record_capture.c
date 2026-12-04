@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "targets/stategrid_meter/mapper_698/record_capture_view.h"
+#include "targets/stategrid_meter/protocol698/record_capture_view.h"
 
 void setUp(void) {}
 void tearDown(void) {}

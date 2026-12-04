@@ -5,8 +5,8 @@
 #include "targets/stategrid_meter/app/dl698_report_port.h"
 #include "targets/stategrid_meter/app/dl698_report_adapter.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "targets/stategrid_meter/mapper_698/event_oad_view.h"
-#include "targets/stategrid_meter/mapper_698/record_capture_view.h"
+#include "targets/stategrid_meter/protocol698/event_oad_view.h"
+#include "targets/stategrid_meter/protocol698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"
@@ -16,6 +16,7 @@
 #include "targets/stategrid_meter/app/meter_wire_status.h"
 #include "targets/stategrid_meter/app/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/stategrid_meter/object/nd_obj_model.h"
 #include "targets/stategrid_meter/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 
@@ -148,7 +149,7 @@ int nd_event_capture_value(void *ctx, uint16_t record_id,
             }
         }
         if (single_len == 0) {
-            single_len = nd_get(ctx, obj, tmpbuf, capacity, NULL);
+            single_len = nd_sg698_read_oad(ctx, obj, tmpbuf, capacity);
         }
         if ((single_len > 0) && (single_len < (int16_t)sizeof(tmpbuf))) {
             ret = record_change_format(ctx, out, tmpbuf, obj, 0, RFC_WRITE);

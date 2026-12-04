@@ -5,47 +5,26 @@
 #include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
 
-static uint32_t energy_id;
-static uint8_t energy_mode;
-static void *energy_ctx;
-static int energy_result;
+static uint32_t display_oad;
+static uint16_t display_capacity;
+static uint8_t display_fill;
+static int display_result;
 
 static uint32_t record_oad;
 static uint32_t capture_oad;
 static uint8_t record_last_no;
 static uint16_t record_bufsize;
 
-static uint32_t parameter_id;
-static nd_dl698_object_req_t parameter_req;
-static nd_dl698_object_rsp_t *parameter_rsp;
-static int parameter_result;
-
-int GET_0_Energy(void *instance, uint32_t id, uint8_t *buf, uint8_t mode,
-                 void *ctx)
+int nd_sg698_read_oad(void *ctx, uint32_t oad, uint8_t *buf,
+                      uint16_t capacity)
 {
-    (void)instance;
-    energy_id = id;
-    energy_mode = mode;
-    energy_ctx = ctx;
-    if (energy_result > 0) {
-        memset(buf, 0xAA, (size_t)energy_result);
+    (void)ctx;
+    display_oad = oad;
+    display_capacity = capacity;
+    if (display_result > 0) {
+        memset(buf, display_fill, (size_t)display_result);
     }
-    return energy_result;
-}
-
-int GET_4_Parameter(void *instance, uint32_t id, uint8_t *buf,
-                    nd_dl698_object_rsp_t *rsp)
-{
-    (void)instance;
-    parameter_id = id;
-    parameter_rsp = rsp;
-    if (rsp != NULL && rsp->req != NULL) {
-        parameter_req = *rsp->req;
-    }
-    if (parameter_result > 0) {
-        memset(buf, 0xBB, (size_t)parameter_result);
-    }
-    return parameter_result;
+    return display_result;
 }
 
 int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
@@ -64,18 +43,14 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
 
 void setUp(void)
 {
-    energy_id = 0;
-    energy_mode = 0xFF;
-    energy_ctx = (void *)1;
-    energy_result = 9;
+    display_oad = 0;
+    display_capacity = 0;
+    display_fill = 0;
+    display_result = 9;
     record_oad = 0;
     capture_oad = 0;
     record_last_no = 0;
     record_bufsize = 0;
-    parameter_id = 0;
-    memset(&parameter_req, 0, sizeof(parameter_req));
-    parameter_rsp = NULL;
-    parameter_result = 10;
 }
 
 void tearDown(void)
@@ -87,20 +62,20 @@ static void test_current_energy_maps_direction_and_tariff(void)
     uint8_t out[9];
     const nd_display_data_port_t *port = nd_display_data_port();
 
+    display_fill = 0xAA;
     TEST_ASSERT_EQUAL_INT(9, port->energy((void *)0x1234,
                                           ND_DISPLAY_ENERGY_COMBINED, 3, out));
-    TEST_ASSERT_EQUAL_HEX32(0x00000403, energy_id);
-    TEST_ASSERT_EQUAL_UINT8(0, energy_mode);
-    TEST_ASSERT_NULL(energy_ctx);
+    TEST_ASSERT_EQUAL_HEX32(0x00000403, display_oad);
+    TEST_ASSERT_EQUAL_UINT16(32, display_capacity);
     TEST_ASSERT_EQUAL_HEX8(0xAA, out[0]);
 
     TEST_ASSERT_EQUAL_INT(9, port->energy(NULL,
                                           ND_DISPLAY_ENERGY_FORWARD, 5, out));
-    TEST_ASSERT_EQUAL_HEX32(0x00100405, energy_id);
+    TEST_ASSERT_EQUAL_HEX32(0x00100405, display_oad);
 
     TEST_ASSERT_EQUAL_INT(9, port->energy(NULL,
                                           ND_DISPLAY_ENERGY_REVERSE, 0, out));
-    TEST_ASSERT_EQUAL_HEX32(0x00200400, energy_id);
+    TEST_ASSERT_EQUAL_HEX32(0x00200400, display_oad);
 }
 
 static void test_settlement_maps_direction_tariff_and_month(void)
@@ -132,16 +107,11 @@ static void test_identity_maps_each_item(void)
     const nd_display_data_port_t *port = nd_display_data_port();
     size_t i;
 
+    display_result = 10;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         TEST_ASSERT_EQUAL_INT(10, port->identity(NULL, cases[i].item, out));
-        TEST_ASSERT_EQUAL_HEX32(cases[i].oad, parameter_id);
-        TEST_ASSERT_EQUAL_HEX32(cases[i].oad, parameter_req.oad);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)(cases[i].oad >> 16),
-                                parameter_req.oid);
-        TEST_ASSERT_EQUAL_INT(ND_DL698_ACCESS_GET, parameter_req.access);
-        TEST_ASSERT_EQUAL_HEX8(0xFF, parameter_req.ca);
-        TEST_ASSERT_EQUAL_UINT8(1, parameter_req.no_context);
-        TEST_ASSERT_NOT_NULL(parameter_rsp);
+        TEST_ASSERT_EQUAL_HEX32(cases[i].oad, display_oad);
+        TEST_ASSERT_EQUAL_UINT16(64, display_capacity);
     }
 }
 
@@ -150,9 +120,9 @@ static void test_unknown_identity_item_is_rejected(void)
     uint8_t out[10];
     const nd_display_data_port_t *port = nd_display_data_port();
 
-    parameter_id = 0;
+    display_oad = 0;
     TEST_ASSERT_EQUAL_INT(-1, port->identity(NULL, ND_DISPLAY_ID_NONE, out));
-    TEST_ASSERT_EQUAL_HEX32(0, parameter_id);
+    TEST_ASSERT_EQUAL_HEX32(0, display_oad);
 }
 
 int main(void)
