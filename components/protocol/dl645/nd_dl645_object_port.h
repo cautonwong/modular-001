@@ -54,6 +54,9 @@ typedef int8_t (*nd_dl645_action_fn)(void *ctx, struct context_645_t *link,
 /* The table holds no state so the product publishes one static const copy;
  * the opaque context is bound by the composition root in the consumer's
  * context and passed with every call. */
+/* Cardinality >= 2 protocol seam: targets/stategrid_meter/app/dl645_object_port.c
+ * and the host fakes in tests/unit/test_nd645_engine.c and test_nd645_report.c.
+ * -fstack-usage: callees are those implementations only. */
 typedef struct nd_dl645_object_port {
     nd_dl645_action_fn read_di;
     nd_dl645_action_fn write_di;
