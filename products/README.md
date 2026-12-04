@@ -1,9 +1,9 @@
 # Products
 
 Each product descriptor selects components and a platform. It contains no
-business rules. Product code lives in the matching target directory when the
-product has a build.
+business rules. Product code lives in the matching target directory.
 
-The descriptors are currently planning and validation inputs. `tools/check_components.py`
-checks that every listed component exists and that component manifests are
-consistent.
+Only products with a buildable target and an acceptance entry are listed. A
+descriptor without a build is removed instead of kept as a plan.
+`tools/check_components.py` checks that every listed component exists and that
+component manifests are consistent.
