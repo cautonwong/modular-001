@@ -16,28 +16,6 @@
 /**********************************************************************************************************
 *                   数据类型1
 **********************************************************************************************************/
-#if 0
-typedef signed char         int8;       /**< 8位有符号数 */
-typedef unsigned char       uint8_t;      /**< 8位无符号数 */
-typedef short               int16_t;      /**< 16位有符号数 */
-typedef unsigned short      uint16_t;     /**< 16位无符号数 */
-typedef long                int32;      /**< 32位有符号数 */
-typedef unsigned long       uint32_t;     /**< 32位无符号数 */
-typedef long long           int64;      /**< 64位有符号数 */
-typedef unsigned long long  uint64;     /**< 64位无符号数 */
-typedef void *              Object;     /**< 定义任意类型为Object */
-typedef const char *        String;     /**< 定义字符串类型 (在RAM区) */
-typedef int8                TResult;    /**< 返回的结果类型 */
-typedef void (*TCallback)(void);
-
-
-#ifndef bool
-typedef uint8_t            bool;
-#endif
-
-typedef String           string;
-
-#endif
 #define  CODE
 
 

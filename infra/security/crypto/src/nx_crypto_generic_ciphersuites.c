@@ -300,27 +300,6 @@ const UINT nx_crypto_ecc_supported_groups_size = sizeof(nx_crypto_ecc_supported_
 
 
 
-#if 0  /* This ciphersuite is provided for reference only. It can be used to construct legacy ciphersuites
-          for use with TLS 1.0 or TLS 1.1 (SHA-1 based ciphersuites are not currently supported in TLS 1.2). */
-const NX_CRYPTO_CIPHERSUITE nx_crypto_tls_rsa_with_aes_128_cbc_sha =
-/* TLS ciphersuite entry. */
-{   TLS_RSA_WITH_AES_128_CBC_SHA,       /* Ciphersuite ID. */
-    NX_SECURE_APPLICATION_TLS,          /* Internal application label. */
-    16,                                 /* Symmetric key size. */
-    {   /* Cipher role array. */
-        {NX_CRYPTO_KEY_EXCHANGE_RSA,             NX_CRYPTO_ROLE_KEY_EXCHANGE},
-        {NX_CRYPTO_DIGITAL_SIGNATURE_RSA,        NX_CRYPTO_ROLE_SIGNATURE_CRYPTO},
-        {NX_CRYPTO_ENCRYPTION_AES_CBC,           NX_CRYPTO_ROLE_SYMMETRIC},
-        {NX_CRYPTO_AUTHENTICATION_HMAC_SHA1_160, NX_CRYPTO_ROLE_MAC_HASH},
-        {NX_CRYPTO_HASH_SHA1,                    NX_CRYPTO_ROLE_RAW_HASH},
-        {NX_CRYPTO_HASH_HMAC,                    NX_CRYPTO_ROLE_HMAC},
-        {NX_CRYPTO_PRF_HMAC_SHA2_256,            NX_CRYPTO_ROLE_PRF},
-        {NX_CRYPTO_NONE,                         NX_CRYPTO_ROLE_NONE}
-    },
-    /* TLS/DTLS Versions supported. */
-    (NX_SECURE_TLS_BITFIELD_VERSIONS_PRE_1_3 | NX_SECURE_DTLS_BITFIELD_VERSIONS_PRE_1_3)
-};
-#endif
 
 const NX_CRYPTO_CIPHERSUITE nx_crypto_tls_rsa_with_aes_128_cbc_sha256 =
 /* TLS ciphersuite entry. */

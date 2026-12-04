@@ -80,12 +80,6 @@ int main(void)
           
     memset( (unsigned char*)&image_transfer_state, 0x00, sizeof(image_transfer_state));
     HD_Storage_Access(EEADDR_UpDataFlg, (unsigned char*)&image_transfer_state, 61, STORAGE_READ);
-#if 0
-    image_transfer_state.transfer_enable    = 0x03;
-    image_transfer_state.file_type          = 0xFD;
-    image_transfer_state.block_size         = 0xC0;
-    image_transfer_state.transfer_mode      = 0x02;
-#endif
     if((image_transfer_state.transfer_enable == 0x09) && (image_transfer_state.file_type == 0xFD) && ((image_transfer_state.block_size == 128) || (image_transfer_state.block_size == 196))
        && (((image_transfer_state.transfer_mode & 0x7F) == 0x03) || ((image_transfer_state.transfer_mode & 0x7F) == 0x02) || ((image_transfer_state.transfer_mode & 0x7F) == 0x01)))
     {

@@ -350,6 +350,7 @@ def main() -> int:
         ("check:budgets", [sys.executable, str(root / "tools/check_budgets.py"),
                            "--sim", str(host_build / "firmware_sim")]),
         ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py")]),
+        ("check:legacy-symbols", [sys.executable, str(root / "tools/check_legacy_symbols.py")]),
         ("check:unused-result", [sys.executable, str(root / "tools/check_unused_result.py")]),
         ("check:mutable-globals", [sys.executable, str(root / "tools/check_mutable_globals.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
