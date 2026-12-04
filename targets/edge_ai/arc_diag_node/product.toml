@@ -1,0 +1,55 @@
+# Dual-core edge-AI reference target: Core 0 runs FreeRTOS with the async NPU
+# shell over a static Tensor Arena and a signed model asset; Core 1 runs the
+# bare-metal hard-RT protection loop. The live kernel available in this
+# environment is FreeRTOS 11.3.3; the RT-Thread/Zephyr static entries remain
+# contract-only per W3-01.
+name = "edge_ai_arc_diag_node"
+version = "0.1.0"
+line = "edge_ai"
+target = "arc_diag_node"
+
+[platform]
+soc = "nxp/mcxn947"
+runtimes = ["freertos", "baremetal"]
+
+[selection]
+domains = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.telemetry.events",
+    "domain.telemetry.ai",
+]
+components = [
+    "ai.runner",
+    "driver.npu_virtual_npu",
+    "ipc.amp",
+    "services.ota_verify",
+    "soc.nxp_mcxn947",
+]
+
+order = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.telemetry.events",
+    "domain.telemetry.ai",
+    "services.ota_verify",
+    "ai.runner",
+    "ipc.amp",
+    "driver.npu_virtual_npu",
+    "soc.nxp_mcxn947",
+]
+
+# Ceilings are the measured W3-03 values; tools/elf_budgets.toml is the gate.
+[budgets.arc_diag_node_core0]
+rom_bytes = 8612
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.arc_diag_node_core1]
+rom_bytes = 2088
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 1000

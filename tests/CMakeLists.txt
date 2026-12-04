@@ -34,6 +34,7 @@ file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
     "${BLADE_ROOT}/domains/power_control/tariff/*.c"
     "${BLADE_ROOT}/domains/power_control/load_control/*.c"
     "${BLADE_ROOT}/domains/telemetry/events/*.c"
+    "${BLADE_ROOT}/domains/telemetry/ai/*.c"
     "${BLADE_ROOT}/domains/telemetry/freeze/*.c"
     "${BLADE_ROOT}/domains/common/security/*.c"
 )
@@ -56,6 +57,23 @@ add_library(blade_ipc STATIC
     ${BLADE_ROOT}/components/ipc/amp/dualcore.c
 )
 target_include_directories(blade_ipc PUBLIC ${BLADE_ROOT})
+
+add_library(blade_ota STATIC
+    ${BLADE_ROOT}/components/services/ota_verify/ota_verify.c
+)
+target_include_directories(blade_ota PUBLIC ${BLADE_ROOT})
+
+add_library(blade_ai STATIC
+    ${BLADE_ROOT}/components/ai/runner/ai.c
+    ${BLADE_ROOT}/components/ai/runner/model.c
+)
+target_include_directories(blade_ai PUBLIC ${BLADE_ROOT})
+target_link_libraries(blade_ai PUBLIC blade_domain blade_ota)
+
+add_library(blade_npu STATIC
+    ${BLADE_ROOT}/infra/drivers/npu/virtual_npu/virtual.c
+)
+target_include_directories(blade_npu PUBLIC ${BLADE_ROOT})
 
 add_library(blade_board_transport STATIC
     ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_transport.c
@@ -187,6 +205,16 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_ipc_amp")
         target_link_libraries(${name} PRIVATE blade_ipc)
+    endif()
+    if(name STREQUAL "test_ai_runner")
+        target_sources(${name} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/support/ai_model_fixture.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/model_asset.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+        target_link_libraries(${name} PRIVATE blade_ai blade_npu)
+    endif()
+    if(name STREQUAL "test_npu_virtual")
+        target_link_libraries(${name} PRIVATE blade_npu)
     endif()
     if(name STREQUAL "test_modbus_rtu")
         target_sources(${name} PRIVATE

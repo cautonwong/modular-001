@@ -61,7 +61,7 @@ cmake -S tests -B build/ci-analyzer -G Ninja -DBLADE_BUILD_SIM=OFF \
   "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror -fanalyzer"
 cmake --build build/ci-analyzer --target \
   blade_domain blade_components blade_idis_skeleton blade_infra \
-  blade_target_stategrid blade_services blade_target_host
+  blade_target_stategrid blade_services blade_target_host blade_ai blade_npu
 ```
 
 测试夹具不参与这一层：fake 端口的空指针/未初始化告警是噪声。生产库当前零告警，
@@ -187,8 +187,8 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
-| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（12 条） |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片 |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（13 条） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
 | Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱；每模型注入一个 C bug 必失败 |
 
@@ -245,6 +245,11 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   124 个字节的任意单 bit 改动都被 CRC 拒绝、null 输入被拒绝、newest 在
   两槽有效时选较高代、单槽 torn 时选有效槽、双无效返回 NULL，且代际比较
   在 0xFFFFFFFF→1 回绕时仍选新槽；删除 CRC 检查的变异会被 negative 断言报出。
+- `formal/cbmc/ai_model_header.c`：直接编译 `components/ai/runner/model.c`，
+  128 字节模型 payload 和调用方 arena 大小符号化（`--nondet-static`）。CBMC 证明
+  解析成功时输入/输出张量不超过 4096 字节、权重跨度落在 payload 内，arena 规划
+  成功时切片不重叠、总长不超过调用方 arena 且无整数溢出；删除权重边界检查的
+  变异会读到 payload 之外并被 negative 断言报出。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
   `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖

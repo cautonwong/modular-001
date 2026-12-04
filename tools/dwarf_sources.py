@@ -25,6 +25,9 @@ NAME = re.compile(r"DW_AT_name\s*:\s*(?:\(.*?\):\s*)?(.*)$")
 DECL = re.compile(r"DW_AT_decl_file\s*:\s*(\d+)")
 PROGRAM = re.compile(r"^  Offset:\s+0x([0-9a-f]+)")
 INDIRECT = re.compile(r"^\(indirect line string, offset: 0x[0-9a-f]+\):\s*")
+# The build's include-view symlink is not a source identity: two DWARF paths
+# for one file (view path and repo path) must collapse to the repo path.
+VIEW = re.compile(r"^.*/include-views/[^/]+/")
 
 _CACHE: dict[str, dict[str, set[str]]] = {}
 _INLINE_CACHE: dict[str, tuple[set[str], set[tuple[str, str]]]] = {}
@@ -103,6 +106,7 @@ def _variables(elf: Path) -> dict[str, set[str]]:
                 path = filename if filename.startswith("/") else \
                     posixpath.join(base, filename)
                 path = posixpath.normpath(path)
+                path = VIEW.sub("", path)
                 prefix = str(ROOT) + "/"
                 if path.startswith(prefix):
                     path = path[len(prefix):]

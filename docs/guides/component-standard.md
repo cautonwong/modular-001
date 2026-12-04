@@ -12,6 +12,7 @@
 | `components/protocol/<x>` | `protocol.<x>` | `protocol` |
 | `components/profiles/<x>` | `profiles.<x>` | `profiles` |
 | `components/ipc/<x>` | `ipc.<x>` | `ipc` |
+| `components/ai/<x>` | `ai.<x>` | `ai` |
 | `components/<类别>/<x>` | `<类别>.<x>` | 该类别 |
 | `infra/<x>` | `infra.<x>` | `infra` |
 | `infra/soc/<vendor>/<soc>` | `soc.<vendor>_<soc>` | `platform` |

@@ -1,0 +1,75 @@
+# arc_diag_node — dual-core NPU edge-AI reference target (W3-03)
+
+One PCB directory, two independent images:
+
+| Image | Core | Runtime | Role | Linker script |
+| --- | --- | --- | --- | --- |
+| `core0.elf` | Cortex-M33 Core 0 | FreeRTOS (W3-01 entry) | comms, async NPU inference shell, power policy | `board/mcxn947_core0.ld` |
+| `core1.elf` | Cortex-M33 Core 1 | bare metal | deterministic protection/sampling, isolated from AI jitter | `board/mcxn947_core1.ld` |
+
+## Hardware assumption
+
+The `infra/soc/nxp/mcxn947` package is register-level and has no attached
+board. This target assumes a dual Cortex-M33 MCXN947 and maps:
+
+- Core 0 flash `0x00000000`, private RAM `0x20000000..0x2001FFFF`;
+- Core 1 flash `0x00080000`, private RAM `0x20020000..0x2003FFFF`;
+- shared IPC SRAM `0x20040000..0x20040FFF`, non-cacheable, `.shared_ipc_sram`.
+
+The NPU is the `infra/drivers/npu/virtual_npu` software model with an
+Ethos-U-shaped submit/completion/power-gate surface. It runs on the host and
+in Renode; no silicon NPU driver exists in this tree. **No HIL, no real NPU
+silicon latency and no ARM instruction-level execution is claimed.**
+
+## AI path and fail-safe
+
+- `components/ai/runner` is a non-blocking state machine
+  `AI_IDLE -> AI_PREPROCESS -> AI_DMA_SUBMIT -> AI_WAIT_NPU_IRQ ->
+  AI_POSTPROCESS -> AI_DONE / AI_FAULT`. It holds `ND_ACTIVE_NPU` only during
+  inference; completion or fault gates the NPU off before releasing the vote.
+- `core0/wiring_ai.c` owns `s_npu_tensor_arena[128]` in `.bss`, 16-byte
+  aligned, and the signed model is `models/arc_diag_v1.aim` (224 bytes,
+  embedded by `core0/model_asset.c`). No heap allocation exists on the path.
+- The model is an `OTA1` signed header plus an `AIM1` model header (input
+  `[1,64]` INT8, output `[4]` INT8, arena 68 B). Load verifies Ed25519 over the
+  48-byte prefix, the payload SHA-256, the anti-rollback counter and the
+  tensor Schema hash.
+- The Ed25519 port bound in this image is a **fail-closed stub**: an
+  unprovisioned node rejects the model and reports `valid = 0`. The production
+  bootloader provisions the real verifier and key pair. The committed
+  signature is a recorded test vector (see `models/` and
+  `tests/support/ai_model_fixture.c`), not a production key.
+- NPU timeout, signature/schema mismatch, arena overflow and low confidence
+  all report `valid = 0` through `nd_ai_diag_result_t`; the domain log is
+  advisory and never bypasses deterministic protection.
+- On `EVT_BROWNOUT` the NPU gate runs before the `brownout_delta_t` seal;
+  `tests/unit/test_ai_runner.c` pins that order.
+
+## Build and budgets
+
+```sh
+cmake -S targets/edge_ai/arc_diag_node/build \
+      -B /tmp/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/arm-none-eabi.cmake \
+      -DFREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3
+cmake --build /tmp/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node
+python3 tools/check_elf_budgets.py \
+    --build-root /tmp/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node \
+    --only arc_diag_node_core0 --only arc_diag_node_core1
+```
+
+Measured W3-03 ceilings in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
+Core 0 8,612 B ROM / 4,172 B RAM+stack (3.3% of 128 KiB); Core 1 2,088 B ROM /
+352 B RAM+stack (0.3%). `core0.map` shows `.bss.s_npu_tensor_arena` and the
+`s_npu_tensor_arena` symbol.
+
+## Gaps
+
+- No HIL, no physical NPU, no MCXN947 dual-core Renode model. The Renode NPU
+  smoke (`tools/check_renode_npu.py`) reports an explicit SKIP without the
+  model; `--strict` makes that a failure.
+- The live RTOS available here is FreeRTOS 11.3.3. The RT-Thread/Zephyr static
+  entries remain contract-only per W3-01; wrapping the same app core in either
+  entry is a build-system change, not an AI-runtime change.
+- The NPU power rail and the Core 1 core-domain power write are board/HIL
+  items; the software gate is the observed hook.

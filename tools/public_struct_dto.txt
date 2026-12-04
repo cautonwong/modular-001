@@ -82,3 +82,4 @@ domains/telemetry/events/switch_err.h nd_switch_err_state_view_t scalar view rec
 domains/telemetry/freeze/schedule.h nd_freeze_instant_view_t scalar view record exchanged with the opaque freeze-instant state; plain data
 domains/power_control/load_control/disconnect.h nd_disconnect_snapshot_view_t scalar view record exchanged with the opaque disconnect state; plain data
 domains/metering/demand_history.h nd_demand_history_view_t scalar view record exchanged with the opaque demand-history state; plain data
+domains/telemetry/ai/diagnostic.h nd_ai_diag_result_t advisory AI result value record passed as const T *; no pointers and no control effect

@@ -59,7 +59,7 @@ elif [ "$BUILD_STATUS" -ne 0 ]; then
     exit 1
 fi
 
-TARGETS="dl698 dl645 dlms esam ota_header recovery"
+TARGETS="dl698 dl645 dlms esam ota_header recovery model_header"
 ARTIFACTS="$FUZZ_BUILD_DIR/artifacts"
 mkdir -p "$ARTIFACTS"
 FAILED=0
@@ -148,4 +148,4 @@ done
 if [ "$FAILED" -ne 0 ]; then
     exit 1
 fi
-echo "check_fuzz: all 6 targets passed ($RUNS runs each)"
+echo "check_fuzz: all 7 targets passed ($RUNS runs each)"

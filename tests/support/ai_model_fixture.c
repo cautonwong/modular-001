@@ -1,0 +1,81 @@
+#include "support/ai_model_fixture.h"
+
+#include <string.h>
+
+static const uint8_t test_public_key[ND_OTA_PUBLIC_KEY_LEN] = {
+    0x0f, 0x1b, 0xcb, 0x99, 0xf5, 0xad, 0x21, 0xc1,
+    0xb4, 0x75, 0xdd, 0x0e, 0x7a, 0x4e, 0x5a, 0x1f,
+    0xfb, 0x95, 0xb5, 0x35, 0x6a, 0x3b, 0xa6, 0x91,
+    0xc5, 0xa1, 0xdc, 0x8f, 0x00, 0xa7, 0x34, 0x66
+};
+
+static const uint8_t test_signature[ND_OTA_SIGNATURE_LEN] = {
+    0x05, 0xd8, 0x77, 0x62, 0x7f, 0x78, 0x6f, 0x95,
+    0xc5, 0x99, 0x1c, 0x8f, 0x4b, 0xed, 0x57, 0xff,
+    0x30, 0x38, 0xde, 0x1b, 0x7d, 0xb7, 0x36, 0x60,
+    0xe4, 0xff, 0x4b, 0xea, 0xd7, 0x49, 0xc5, 0x11,
+    0x47, 0x5d, 0x7d, 0x9c, 0x33, 0xf2, 0xa4, 0xf8,
+    0x9d, 0x3c, 0x73, 0xdd, 0x69, 0xac, 0xd8, 0x23,
+    0xe3, 0xdf, 0x0f, 0x6f, 0xe3, 0x2b, 0xd6, 0x6d,
+    0x1b, 0x24, 0x27, 0xa1, 0x73, 0xc0, 0x5b, 0x0c
+};
+
+static const uint8_t test_schema[32] = {
+    0x96, 0x09, 0x25, 0x08, 0xac, 0x30, 0xab, 0x1a,
+    0xff, 0x20, 0x65, 0xda, 0xfd, 0x9b, 0xa9, 0x0d,
+    0xf5, 0xe1, 0x04, 0x85, 0x0b, 0x05, 0xd2, 0x3a,
+    0x11, 0xa5, 0xfd, 0x2d, 0xc5, 0x0b, 0xfb, 0xea
+};
+
+size_t ai_test_model_size(void)
+{
+    return (size_t)arc_diag_model_bytes;
+}
+
+const uint8_t *ai_test_expected_schema(void)
+{
+    return test_schema;
+}
+
+const uint8_t *ai_test_public_key(void)
+{
+    return test_public_key;
+}
+
+int ai_test_verify_reject(void *ctx,
+                          const uint8_t public_key[ND_OTA_PUBLIC_KEY_LEN],
+                          const uint8_t signature[ND_OTA_SIGNATURE_LEN],
+                          const uint8_t *message, size_t message_len)
+{
+    (void)ctx;
+    (void)public_key;
+    (void)signature;
+    (void)message;
+    (void)message_len;
+    return 0;
+}
+
+static int vector_verify(void *ctx,
+                         const uint8_t public_key[ND_OTA_PUBLIC_KEY_LEN],
+                         const uint8_t signature[ND_OTA_SIGNATURE_LEN],
+                         const uint8_t *message, size_t message_len)
+{
+    (void)ctx;
+    if (message_len != ND_OTA_SIGNED_PREFIX_LEN) {
+        return 0;
+    }
+    return (memcmp(public_key, test_public_key, ND_OTA_PUBLIC_KEY_LEN) == 0)
+           && (memcmp(signature, test_signature, ND_OTA_SIGNATURE_LEN) == 0)
+           && (memcmp(message, arc_diag_model_asset,
+                      ND_OTA_SIGNED_PREFIX_LEN) == 0);
+}
+
+nd_ota_verify_port_t ai_test_verify_port(void)
+{
+    nd_ota_verify_port_t port;
+
+    port.verify = vector_verify;
+    port.ctx = NULL;
+    port.public_key = test_public_key;
+    return port;
+}

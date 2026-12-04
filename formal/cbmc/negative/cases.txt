@@ -21,3 +21,4 @@ spsc_ring_full_check_released@spsc_ring.c@domains/common/spsc_ring.c@input@@-DND
 amp_spsc_full_check_released@amp_ipc_spsc.c@components/ipc/amp/dualcore.c@input@@-DND_AMP_NO_ATOMICS --unwind 9 --function check_full_empty@s/if (head - tail >= ring->capacity) {/if (head - tail > ring->capacity) {/
 amp_mailbox_ready_before_release@amp_ipc_mailbox.c@components/ipc/amp/dualcore.c@input@@-DND_AMP_NO_ATOMICS --unwind 9@s/if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {/if (ipc == NULL) {/
 brownout_delta_crc_bypassed@brownout_delta.c@domains/common/brownout_delta.c@input@@--unwind 130 --unwinding-assertions@s/&& delta->crc32 == delta_crc(delta)/\&\& 1u/
+ai_model_weights_bound_released@ai_model_header.c@components/ai/runner/model.c@input@@--nondet-static --unwind 5 --unwinding-assertions@s/> payload_len - (size_t)header.weights_offset) {/> SIZE_MAX) {/

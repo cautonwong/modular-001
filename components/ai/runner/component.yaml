@@ -1,0 +1,6 @@
+name: ai.runner
+version: 0.1.0
+layer: ai
+paths: [components/ai/runner]
+dependencies: [domain.telemetry.ai, services.ota_verify]
+legacy: false

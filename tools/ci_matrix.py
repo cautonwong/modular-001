@@ -61,6 +61,7 @@ ANALYZER_FLAGS = "-Wall -Wextra -Werror -fanalyzer"
 ANALYZER_TARGETS = [
     "blade_domain", "blade_components", "blade_idis_skeleton", "blade_infra",
     "blade_target_stategrid", "blade_services", "blade_target_host",
+    "blade_ai", "blade_npu",
 ]
 
 # Conversion warnings are a ratchet: the build does not fail on them, but the

@@ -37,7 +37,7 @@ import legacy_baseline
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_ROOTS = ("components", "domains", "infra", "targets")
 LAYERS = ("core", "domain", "protocol", "services", "profiles", "storage",
-          "security", "ipc", "infra", "platform", "product")
+          "security", "ipc", "ai", "infra", "platform", "product")
 LEGACY_LAYER = "legacy"
 FORBIDDEN = {
     "core": {"domain", "protocol", "services", "profiles", "infra", "platform",
@@ -55,6 +55,11 @@ FORBIDDEN = {
     "security": {"platform", LEGACY_LAYER, "product"},
     "ipc": {"domain", "protocol", "services", "profiles", "storage",
             "security", "infra", "platform", LEGACY_LAYER, "product"},
+    # The AI runtime consumes domains (its strongly-typed result), services
+    # (signature verification) and core. It never sees a vendor NPU SDK, a
+    # protocol table, persistent storage or hardware.
+    "ai": {"protocol", "profiles", "storage", "security", "ipc", "infra",
+           "platform", LEGACY_LAYER, "product"},
     "infra": {"core", "domain", "protocol", "services", "profiles", "storage",
               "security", LEGACY_LAYER, "product"},
     "platform": {"core", "domain", "protocol", "services", "profiles",
@@ -222,7 +227,7 @@ def target_layer(include):
         if len(parts) > 2:
             category = parts[1]
             if category in ("core", "protocol", "services", "profiles",
-                            "storage", "security", "ipc", "platform"):
+                            "storage", "security", "ipc", "ai", "platform"):
                 return category
         return "infra"
     if include.startswith("domains/"):
