@@ -14,7 +14,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LAYERS = ("application", "domain", "components", "infra")
+LAYERS = ("application", "domains", "components", "infra")
 PLATFORM_PREFIXES = (
     "infra/soc/",
     "infra/drivers/",

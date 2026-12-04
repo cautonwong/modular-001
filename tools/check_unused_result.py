@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "tools" / "unused_result_baseline.txt"
 ANNOTATION = "ND_MUST_USE"
-SOURCES = ("domain", "application", "components", "infra", "targets", "tests")
+SOURCES = ("domains", "application", "components", "infra", "targets", "tests")
 SKIP_PARTS = {"build", "third_party", ".claude", ".git"}
 TYPE_TOKEN = re.compile(r"^[A-Za-z_]\w*$")
 STATEMENT_WORDS = {"return", "if", "while", "for", "switch", "sizeof", "case"}
