@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -22,11 +23,18 @@ from check_idis_firmware import elf_sections, section_totals
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Linked images select their board transport at compile time. The IRQ/DMA
-# lane proves both transports link; the POLL lane must stay free of them.
+# Linked images select their board transport at compile time. LTO may
+# privatize or inline a surviving function, so match the base name with an
+# optional LTO suffix. The IRQ lane must carry the UART IRQ transport and the
+# POLL lane must stay free of it. SPI DMA is deferred with board_esam
+# (check_board_esam_deferral), so it must stay out of both lanes for now.
 IRQ_MODE_DEFINES = ("-DND_BOARD_UART_MODE=1", "-DND_BOARD_SPI_MODE=2",
                     "-DND_BOARD_IIC_MODE=0")
-TRANSPORT_SYMBOLS = ("nd_board_uart_rx_isr", "nd_board_spi_dma_hw_start")
+TRANSPORT_SYMBOLS = (
+    ("uart_irq_init", re.compile(r"^nd_board_uart_irq_init(?:\.|$)"), True),
+    ("uart_rx_isr", re.compile(r"^(?:nd_board_)?uart_rx_isr(?:\.|$)"), True),
+    ("spi_dma", re.compile(r"^nd_board_spi_dma_"), False),
+)
 TRANSPORT_TARGETS = ("idis_single",)
 # One target directory builds one ELF per runtime x transport combination.
 IMAGE_VARIANTS = (
@@ -137,7 +145,11 @@ def check_transport_symbols(matrix: Matrix, label: str, elf: Path,
     nm = os.environ.get("NM", "arm-none-eabi-nm")
     output = subprocess.check_output([nm, "--defined-only", str(elf)], text=True)
     names = {line.split()[-1] for line in output.splitlines() if line.strip()}
-    wrong = [name for name in TRANSPORT_SYMBOLS if (name in names) != irq]
+    wrong = []
+    for name, pattern, wanted in TRANSPORT_SYMBOLS:
+        present = any(pattern.match(symbol) for symbol in names)
+        if present != (wanted and irq):
+            wrong.append(name)
     if wrong:
         print(f"[{label}] transport symbol mismatch: " + ", ".join(wrong),
               flush=True)

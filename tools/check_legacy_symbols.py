@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = Path("tools/legacy_symbols_temp.txt")
-SCAN_ROOTS = ("domain", "components", "targets")
+SCAN_ROOTS = ("domains", "components", "targets")
 SUFFIXES = (".c", ".h")
 SYMBOLS = ("nd_get", "nd_set", "nd_action", "resource_map_698", "CommTab",
            "fr_698_comm", "GET_record_sel_", "device_ops", "nd_os_port_t")
@@ -100,7 +100,7 @@ def self_check() -> bool:
         root = Path(temporary)
         for base in SCAN_ROOTS:
             (root / base).mkdir()
-        (root / "domain" / "clean.h").write_text("int clean(void);\n")
+        (root / "domains" / "clean.h").write_text("int clean(void);\n")
         (root / "components" / "clean.c").write_text("int clean(void);\n")
         (root / "targets" / "clean.c").write_text("int clean(void);\n")
         allowlist = root / ALLOWLIST
@@ -119,7 +119,7 @@ def self_check() -> bool:
             return False
         bad.unlink()
 
-        bad = root / "domain" / "bad.h"
+        bad = root / "domains" / "bad.h"
         bad.write_text("enum { CommTab };\n")
         if not any("domains/bad.h" in error for error in check(root)):
             print("legacy symbols self-check failed: CommTab in domain passed")

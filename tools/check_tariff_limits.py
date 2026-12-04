@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASES = ("domain", "application", "components", "targets", "infra")
+BASES = ("domains", "application", "components", "targets", "infra")
 SKIP_PARTS = {"build", "backupfiles"}
 LEGACY = ("MaxSeasonNum", "MaxTouNum", "MaxFeeNum", "MaxHolidayNum",
           "MaxTouTabNum")
@@ -51,8 +51,8 @@ def scan(root: Path = ROOT) -> list[str]:
 def tree_check() -> bool:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        (root / "domain" / "tariff").mkdir(parents=True)
-        (root / "domain" / "tariff" / "tariff.h").write_text(
+        (root / "domains" / "tariff").mkdir(parents=True)
+        (root / "domains" / "tariff" / "tariff.h").write_text(
             "#define ND_TARIFF_MAX_FEES 12\n", encoding="utf-8")
         (root / "targets" / "app").mkdir(parents=True)
         (root / "targets" / "app" / "clean.c").write_text(

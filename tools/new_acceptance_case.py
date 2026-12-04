@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DIR = ROOT / "targets" / "idis_single" / "tests" / "acceptance"
+DEFAULT_DIR = ROOT / "targets" / "metering" / "idis_single" / "tests" / "acceptance"
 CASE_ID = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_-]*$")
 
 

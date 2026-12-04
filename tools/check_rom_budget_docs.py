@@ -3,7 +3,8 @@
 
 ROM_BYTES in check_idis_firmware.py is the single source of truth. Every
 linker assert, review rule and doc sentence quotes it as "<K> KiB"; this
-check fails when one of them still says 102 KiB or disagrees.
+check fails when one of them disagrees or still quotes the superseded
+102 or 103 KiB budgets.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from pathlib import Path
 BUDGET_SOURCE = Path("tools/check_idis_firmware.py")
 BUDGET = re.compile(r"^ROM_BYTES = (\d+) \* (\d+)$", re.MULTILINE)
 
-STALE = ("102 KiB", "102K")
+STALE = ("102 KiB", "102K", "103 KiB", "103K")
 
 
 def markers(k: int) -> dict[Path, tuple[str, ...]]:
@@ -68,21 +69,23 @@ def self_check(root: Path) -> int:
         return 1
 
     k = budget_kib(root)
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_root = Path(tmp)
-        for rel in set(markers(k)) | {BUDGET_SOURCE}:
-            if (root / rel).exists():
-                (tmp_root / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(root / rel, tmp_root / rel)
+    for stale in ("102", "103"):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            for rel in set(markers(k)) | {BUDGET_SOURCE}:
+                if (root / rel).exists():
+                    (tmp_root / rel).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(root / rel, tmp_root / rel)
 
-        target = Path("targets/metering/idis_single/build/idis.ld")
-        text = (tmp_root / target).read_text(encoding="utf-8")
-        text = text.replace(f"{k}K", "102K").replace(f"{k} KiB", "102 KiB")
-        (tmp_root / target).write_text(text, encoding="utf-8")
-        if run(tmp_root, quiet=True) == 0:
-            print("self-check: a 102 KiB regression was accepted",
-                  file=sys.stderr)
-            return 1
+            target = Path("targets/metering/idis_single/build/idis.ld")
+            text = (tmp_root / target).read_text(encoding="utf-8")
+            text = text.replace(f"{k}K", f"{stale}K").replace(
+                f"{k} KiB", f"{stale} KiB")
+            (tmp_root / target).write_text(text, encoding="utf-8")
+            if run(tmp_root, quiet=True) == 0:
+                print(f"self-check: a {stale} KiB regression was accepted",
+                      file=sys.stderr)
+                return 1
 
     print("self-check ok")
     return 0
