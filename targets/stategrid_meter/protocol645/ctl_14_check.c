@@ -1,11 +1,11 @@
 #include "components/core/types/utils.h"
 #include <stddef.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/services/time_format/time_format.h"
 #include "domain/tariff/tariff.h"
 #include "645id_table.h"
-#include "targets/stategrid_meter/app/tariff/tariff_applications.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/tariff_applications.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "port.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 

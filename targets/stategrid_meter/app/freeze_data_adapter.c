@@ -1,4 +1,4 @@
-#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
+#include "components/profiles/stategrid_single/include/freeze_data_port.h"
 
 #include <string.h>
 
@@ -6,9 +6,9 @@
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/port.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/port.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 #include "targets/stategrid_meter/protocol698/resource_map.h"

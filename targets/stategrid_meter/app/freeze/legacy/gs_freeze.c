@@ -3,21 +3,21 @@
 #include <stdint.h>
 #include <string.h>
 #include "components/core/types/utils.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/core/ports/platform.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "lib_ana.h"
 #include "domain/freeze/schedule.h"
 #include "domain/freeze/backfill.h"
 #include "domain/freeze/sequence.h"
-#include "targets/stategrid_meter/app/app_config.h"
-#include "targets/stategrid_meter/app/freeze/freeze_applications.h"
+#include "components/profiles/stategrid_single/include/app_config.h"
+#include "components/profiles/stategrid_single/include/freeze_applications.h"
 #include "infra/storage/freeze_layout.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/app/port.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/port.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
+#include "components/profiles/stategrid_single/include/freeze_data_port.h"
 
 static const nd_freeze_data_port_t *freeze_data(void *instance)
 {

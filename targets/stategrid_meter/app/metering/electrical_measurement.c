@@ -1,11 +1,11 @@
 
 #include <stdbool.h>
-#include "targets/stategrid_meter/app/meter_flags.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
 #include <stddef.h>
 #include <stdint.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "cpu_surport.h"
 #include <math.h>
 #include "targets/stategrid_meter/board/board_rn8209.h"
@@ -14,9 +14,9 @@
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "components/core/types/utils.h"
 #include "domain/metering/metering_input.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 

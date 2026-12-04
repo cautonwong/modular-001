@@ -10,6 +10,7 @@
 |---|---|---|
 | `domain/<x>` | `domain.<x>` | `domain` |
 | `components/protocol/<x>` | `protocol.<x>` | `protocol` |
+| `components/profiles/<x>` | `profiles.<x>` | `profiles` |
 | `components/<类别>/<x>` | `<类别>.<x>` | 该类别 |
 | `infra/<x>` | `infra.<x>` | `infra` |
 | `infra/soc/<vendor>/<soc>` | `soc.<vendor>_<soc>` | `platform` |
@@ -19,6 +20,12 @@
 | `targets/<t>/<子目录>` | `target.<t>.<子目录>`（跳过 `app/`） | `product` |
 
 旧的 `nd_*` 组件名已在 2026-11-15 统一迁移到上表规则，现在没有例外。
+
+`profiles` 层承载跨芯片、跨 RTOS 复用的行业对象模型（国网单相、IDIS Pack3 等）。
+它可以依赖 `core`、`domain`、`protocol`、`services`，不能依赖 `infra`、`platform`、
+`product` 或 `legacy`；同一目录下的对象处理器、Schema 生成表和消费者定义的
+端口头都留在 profile 里，产品 target 只做装配和实现端口。`check:components`
+对 `profiles -> infra` 有自检负例。
 
 ## 2. 清单模板
 

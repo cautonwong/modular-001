@@ -1,8 +1,8 @@
-#include "targets/stategrid_meter/app/message.h"
+#include "components/profiles/stategrid_single/include/message.h"
 
 #include "components/core/ports/record_storage.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 int nd_record_storage_save_index(void *ctx, uint32_t oad,

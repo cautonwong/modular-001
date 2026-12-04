@@ -1,15 +1,15 @@
-#include "targets/stategrid_meter/app/meter_wire_status.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 
 #include <stddef.h>
 
 #include "targets/stategrid_meter/app/stategrid_context.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/metering_energy_adapter.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "components/core/types/utils.h"
 

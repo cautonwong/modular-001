@@ -1,12 +1,12 @@
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "port.h"
-#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/fr_645_report.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/protocol698/resource_map.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+#include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 #include "components/core/types/utils.h"
 
 int SET_2_Variable(void *instance, uint32_t id, uint8_t* buf, void *ctx)

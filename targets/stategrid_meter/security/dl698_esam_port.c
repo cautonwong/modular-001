@@ -10,7 +10,7 @@
 #include "domain/security/esam_result.h"
 #include "domain/security/security_mode.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 
 /* Defined by the product ESAM file and not declared in the legacy header. */
 uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu,

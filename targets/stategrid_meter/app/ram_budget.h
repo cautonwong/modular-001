@@ -7,7 +7,7 @@
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/core/fifo/fifo.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 
 /*

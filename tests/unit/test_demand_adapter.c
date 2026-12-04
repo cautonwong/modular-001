@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "components/profiles/stategrid_single/include/demand_adapter.h"
 
 /* The first tick lands on a minute boundary so each window is exactly five
  * whole minutes. */

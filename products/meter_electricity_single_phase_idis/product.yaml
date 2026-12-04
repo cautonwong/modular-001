@@ -20,10 +20,9 @@ components:
   - driver.security_esam
   - core.fifo
   - services.maintenance
-  # The firmware links src/nd_axdr.c only; src/nd_dlms_*.c are test-only.
   - protocol.dlms
+  - profiles.idis_pack3
   - third_party.arm_cmsis
 sources:
   core.types: components/core/types/utils.c
-  protocol.dlms: components/protocol/dlms/src/nd_axdr.c
-notes: IDIS Pack3 single-phase meter bring-up image; CMake links domain, infra/drivers and the IDIS target sources, not the application adapters
+notes: IDIS Pack3 single-phase meter; one target directory builds the bare-metal and FreeRTOS images with the full DLMS/COSEM profile

@@ -1,11 +1,11 @@
 #include "targets/stategrid_meter/app/dl698_record_port.h"
 
-#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+#include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 
 #include <stdbool.h>
 #include <string.h>
 
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 
 /* The 698 adapter decodes the RSD/RCSD selection and owns the response
  * framing; this file only performs the selection it decoded: mapping the

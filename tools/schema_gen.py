@@ -8,13 +8,13 @@ catalog, the 645 DI catalog, the IDIS OBIS inventory and the versioned
 persistence blocks and writes deterministic C into the target trees.
 
 Generated artifacts:
-  targets/stategrid_meter/object/generated/nd_obj_catalog_ids.h
-  targets/stategrid_meter/object/generated/nd_obj_dispatch.c
-  targets/stategrid_meter/object/generated/nd_sg645_table.c
-  targets/stategrid_meter/object/generated/nd_persist_layout.h
-  targets/stategrid_meter/object/generated/nd_persist_migrate.c
-  targets/stategrid_meter/object/generated/nd_schema_compliance.h
-  targets/idis_ip_meter/mapper_idis/generated/nd_idis_obis_table.h
+  components/profiles/stategrid_single/object/generated/nd_obj_catalog_ids.h
+  components/profiles/stategrid_single/object/generated/nd_obj_dispatch.c
+  components/profiles/stategrid_single/object/generated/nd_sg645_table.c
+  components/profiles/stategrid_single/object/generated/nd_persist_layout.h
+  components/profiles/stategrid_single/object/generated/nd_persist_migrate.c
+  components/profiles/stategrid_single/object/generated/nd_schema_compliance.h
+  components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h
 
 The 698 dispatcher is one binary search over the parallel SoA arrays
 (k_keys: u32 sorted, k_meta: exactly 6 bytes, 2-byte aligned).  A group table
@@ -46,8 +46,8 @@ except ImportError:  # pragma: no cover
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS = ROOT / "components/protocol/schemas"
 
-REL_OBJECT_GEN = Path("targets/stategrid_meter/object/generated")
-REL_IDIS_GEN = Path("targets/idis_ip_meter/mapper_idis/generated")
+REL_OBJECT_GEN = Path("components/profiles/stategrid_single/object/generated")
+REL_IDIS_GEN = Path("components/profiles/idis_pack3/mapper_idis/generated")
 OBJECT_GEN = ROOT / REL_OBJECT_GEN
 IDIS_GEN = ROOT / REL_IDIS_GEN
 
@@ -407,9 +407,9 @@ def _meta_index(model: dict, access: str, oi: int, attr: int, index: int) -> int
 def render_698_dispatch(model: dict) -> str:
     lines = [HEADER.format(schema="components/protocol/schemas/stategrid_698.yaml"),
              '#include <stddef.h>',
-             '#include "targets/stategrid_meter/object/nd_obj_model.h"',
-             '#include "targets/stategrid_meter/object/generated/nd_obj_catalog_ids.h"',
-             '#include "targets/stategrid_meter/protocol698/nd698_legacy.h"',
+             '#include "components/profiles/stategrid_single/object/nd_obj_model.h"',
+             '#include "components/profiles/stategrid_single/object/generated/nd_obj_catalog_ids.h"',
+             '#include "components/profiles/stategrid_single/protocol698/nd698_legacy.h"',
              ""]
     for access in ("GET",):
         keys, metas = _keys_meta(model, access, model["rate_max"])
@@ -731,7 +731,6 @@ def render_698_dispatch(model: dict) -> str:
         "{",
         "    nd_dl698_object_req_t req;",
         "    nd_dl698_object_rsp_t rsp;",
-        "    int r;",
         "",
         "    req.oad = oad;",
         "    req.oid = (uint16_t)(oad >> 16);",
@@ -802,9 +801,10 @@ def render_645_table(model: dict) -> str:
              '#include <stdint.h>',
              "",
              '#include "components/protocol/dl645/nd645_types.h"',
-             '#include "targets/stategrid_meter/protocol698/factory_cfg.h"',
-             '#include "targets/stategrid_meter/app/resource_blocks.h"',
-             '#include "targets/stategrid_meter/persistence/meter_record.h"',
+             '#include "components/profiles/stategrid_single/protocol698/factory_cfg.h"',
+             '#include "components/profiles/stategrid_single/include/resource_blocks.h"',
+             '#include "components/profiles/stategrid_single/include/nd_sg_generated.h"',
+             '#include "components/profiles/stategrid_single/persistence/meter_record.h"',
              "",
              "typedef struct {",
              "    uint32_t di;",
@@ -970,7 +970,8 @@ def render_persistence_layout(model: dict) -> str:
 
 def render_persistence_migrate(model: dict) -> str:
     lines = [HEADER.format(schema="components/protocol/schemas/persistence.yaml"),
-             '#include "targets/stategrid_meter/object/generated/nd_persist_layout.h"',
+             '#include "components/profiles/stategrid_single/object/generated/nd_persist_layout.h"',
+             '#include "components/profiles/stategrid_single/include/nd_sg_generated.h"',
              ""]
     for block in model["blocks"]:
         if len(block["versions"]) < 2:
@@ -1252,13 +1253,13 @@ def write_all() -> int:
 
 def _fixture_tree(base: Path) -> None:
     (base / "components/protocol/schemas").mkdir(parents=True)
-    (base / "targets/stategrid_meter/object/generated").mkdir(parents=True)
-    (base / "targets/idis_ip_meter/mapper_idis/generated").mkdir(parents=True)
-    (base / "targets/stategrid_meter/object/generated/nd_obj_capture_oads.inc") \
+    (base / "components/profiles/stategrid_single/object/generated").mkdir(parents=True)
+    (base / "components/profiles/idis_pack3/mapper_idis/generated").mkdir(parents=True)
+    (base / "components/profiles/stategrid_single/object/generated/nd_obj_capture_oads.inc") \
         .write_text("nd_obj_capture_oads[] = {\n    0x00000001u,\n};\n")
-    (base / "targets/stategrid_meter/object/generated/nd_obj_freeze_keys.inc") \
+    (base / "components/profiles/stategrid_single/object/generated/nd_obj_freeze_keys.inc") \
         .write_text("case 0x50020000u:\n")
-    (base / "targets/stategrid_meter/object/generated/nd_obj_record_table.inc") \
+    (base / "components/profiles/stategrid_single/object/generated/nd_obj_record_table.inc") \
         .write_text("/* 0x0001 */ { .oi = 0x0001, },\n")
 
 

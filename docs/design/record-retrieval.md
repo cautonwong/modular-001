@@ -141,7 +141,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 
 - v4 布局（commit `ab9bcd9c`）移动了 22 个 region base 中的 19 个。pre-v4
   镜像仍留在旧 base；`nd_profile_store_init` 在 v4 ring 为空时探测冻结的旧
-  base，表在 `targets/idis_ip_meter/cosem/nd_idis_profile_table.c` 的
+  base，表在 `components/profiles/idis_pack3/cosem/nd_idis_profile_table.c` 的
   `legacy_base_offsets`（以及 FreeRTOS twin），是只读参考数据，不改持久化
   字节。探测只在 v4 ring 为空时运行；已经写有 v4 数据的 region 按 v4 处理，
   不再回扫旧 base，避免把 v4 记录误判成旧镜像。代价是 buggy build 跑过、
@@ -315,7 +315,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   让清除后的证明扫描读失败，断言 release 返回 -1、22 个 ring 已清空、
   marker 已空白，重试幂等成功。最后一条固定了“release 可能已经完成却仍
   报告失败并重新 hold”的语义：操作员重试即可，不会重复破坏其它数据。
-- 验收 `idis.legacy-profile-hold`（`targets/idis_ip_meter/tests/acceptance`）：
+- 验收 `idis.legacy-profile-hold`（`targets/idis_single/tests/acceptance`）：
   在 `flash.bin` 的 4096 写入 pre-v4 LOAD_PROFILE_1 元数据，host runner 连续
   启动两次，断言 `profiles=22`、`event=12`（hold 可观测）、`legacy_held=1`、
   `billing=0` 和 `event_log=0`（append 被拒），并逐字节核对旧元数据未被

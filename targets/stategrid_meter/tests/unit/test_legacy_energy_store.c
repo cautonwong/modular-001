@@ -4,8 +4,8 @@
 
 #include "domain/metering/metering.h"
 #include "infra/memory/byte_store.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_record.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 
 static unsigned char flash[512];
 static nd_byte_store_t store;

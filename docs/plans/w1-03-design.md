@@ -36,13 +36,13 @@ the runtime model only; protocol and persistence bytes are unchanged.
    `active_mask == 0`, every event ring is empty, and no brownout commit is
    pending. `BROWNOUT` preempts every state, gates non-essential domains and
    requests the delta commit. The IDIS baremetal flags at
-   `targets/idis_ip_meter/app/main.c:104` (`power_failed`) and `:109`
+   `targets/idis_single/app/main.c:104` (`power_failed`) and `:109`
    (`relay_feedback_pending`) move behind the FSM / an explicit enum.
    Existing power transitions: `main.c:629-639`; relay feedback:
    `main.c:678-693`; WFI loop: `main.c:740-748`. State Grid transitions:
    `targets/stategrid_meter/app/stategrid_meter_entry.c:640` (`power_tick`),
    `:796` (`lowpower_tick`), `:838` (`sleep_tick`), main loop `:1183-1201`.
-   The FreeRTOS worker hack is `targets/idis_ip_meter_freertos/app/freertos.c:
+   The FreeRTOS worker hack is `targets/idis_single/app/freertos.c:
    12-16` (worker priority = app + 1) with the rationale in
    `docs/adr/0004-rtos-thread-model.md:17-21,52-54`. ADR-0005 supersedes that
    model.
@@ -101,10 +101,10 @@ the runtime model only; protocol and persistence bytes are unchanged.
 | `infra/drivers/storage/mx25l3206e/mx25l3206e.c:79,141,167,216` | status/verify/write/erase loops | `nd_mx25l3206e_async_t` step machine with deadline; sync wrapper drives it |
 | `infra/drivers/storage/block/block_ops.c:41` | chunked erase loop of sync writes | block erase remains the compatibility path; async users call the EEPROM/NOR machines directly |
 | `infra/drivers/security/esam/esam.c:119` | reply busy-wait with `delay_us` | `nd_esam_async_t` byte-step machine; sync wrapper drives it |
-| `targets/idis_ip_meter/app/main.c:104,109,629-693,740-748` | `power_failed` / `relay_feedback_pending`, WFI loop | `nd_power_fsm_t` + relay enum; `app_poll_once()` in the loop |
-| `targets/idis_ip_meter/app/baremetal.c:14-18` | SysTick increments seconds | SysTick posts `EVT_LPTIM_TICK` |
-| `targets/idis_ip_meter/board/board_transport.c:47-77` | `__WFI` wait loop | unchanged transport, callers now step FSMs (transports still used by sync wrappers) |
-| `targets/idis_ip_meter_freertos/app/freertos.c:12-16,40-52` | worker above app for atomicity | worker moved to equal `APP_TASK_PRIORITY`; with time slicing off it runs only while app blocks, so the higher-priority hack is gone (ADR-0005) |
+| `targets/idis_single/app/main.c:104,109,629-693,740-748` | `power_failed` / `relay_feedback_pending`, WFI loop | `nd_power_fsm_t` + relay enum; `app_poll_once()` in the loop |
+| `targets/idis_single/app/baremetal.c:14-18` | SysTick increments seconds | SysTick posts `EVT_LPTIM_TICK` |
+| `targets/idis_single/board/board_transport.c:47-77` | `__WFI` wait loop | unchanged transport, callers now step FSMs (transports still used by sync wrappers) |
+| `targets/idis_single/app/freertos.c:12-16,40-52` | worker above app for atomicity | worker moved to equal `APP_TASK_PRIORITY`; with time slicing off it runs only while app blocks, so the higher-priority hack is gone (ADR-0005) |
 | `targets/stategrid_meter/app/stategrid_meter_entry.c:640,796,838,1183` | AC flag + `cpu_sleep_manage` | power FSM events/effects; sleep gate checks mask/rings |
 | `targets/stategrid_meter/board/board_{eeprom,flash,esam}.c` | synchronous drivers | unchanged board glue; async machines are driven from the app core |
 | `domain/common/clock.c` | calendar only | no change; new `clock_timebase.c` is the elapsed-time contract |
@@ -139,7 +139,7 @@ same and is checked by the CBMC harness.
    headroom, but `tools/check_elf_budgets.py`'s W0-02 ceiling (85,104 B) is
    exceeded. No ceiling or baseline was raised. IRQ lane: 88,072 B.
 3. **FreeRTOS twin build.** The FreeRTOS 11.3.3 checkout is absent from this
-   worktree, so `targets/idis_ip_meter_freertos` could not be compiled. The
+   worktree, so `targets/idis_single` could not be compiled. The
    priority change and the checker/doc pins were updated and
    `check:rtos-model` passes.
 4. **IDIS host runner under ASan.** `idis_host_runner` crashes in

@@ -1,4 +1,4 @@
-#include "targets/stategrid_meter/protocol698/factory_cfg.h"
+#include "components/profiles/stategrid_single/protocol698/factory_cfg.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "port.h"
 

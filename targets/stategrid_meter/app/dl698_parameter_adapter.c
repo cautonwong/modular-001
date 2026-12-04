@@ -1,8 +1,8 @@
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 
 #include "port.h"
 #include "components/core/ports/resource_access.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 
 #include "components/protocol/dl698/parameter_port.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

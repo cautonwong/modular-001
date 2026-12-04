@@ -1,23 +1,23 @@
-#include "targets/stategrid_meter/app/events/event_data_port.h"
+#include "components/profiles/stategrid_single/include/event_data_port.h"
 
 #include <string.h>
 
-#include "targets/stategrid_meter/app/dl698_report_port.h"
-#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+#include "components/profiles/stategrid_single/include/dl698_report_port.h"
+#include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "targets/stategrid_meter/protocol698/event_oad_view.h"
 #include "targets/stategrid_meter/protocol698/record_capture_view.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/types/utils.h"
 #include "domain/events/event_id.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/port.h"
-#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/port.h"
+#include "components/profiles/stategrid_single/include/fr_645_report.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/object/nd_obj_model.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/object/nd_obj_model.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/tools/app_resource_tool/resource_tool.h"
 
 int nd_event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)

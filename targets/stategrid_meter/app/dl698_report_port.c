@@ -1,18 +1,18 @@
-#include "targets/stategrid_meter/app/dl698_report_port.h"
+#include "components/profiles/stategrid_single/include/dl698_report_port.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 
 #include "components/core/ports/meter_base_queries.h"
-#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
+#include "components/profiles/stategrid_single/include/fr_645_report.h"
 #include "domain/common/status.h"
 #include "targets/stategrid_meter/app/dl698_report_list_state.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
-#include "targets/stategrid_meter/app/port.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/port.h"
 #include "targets/stategrid_meter/app/dl698_report_policy.h"
 #include "targets/stategrid_meter/app/dl698_report_retry.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 
 /* The product report scheduler: retry state, 3320 list edits, 2015 status and
  * the source values the protocol lays out. Persistent state lives in the meter

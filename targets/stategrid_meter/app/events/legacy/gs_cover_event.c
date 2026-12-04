@@ -3,14 +3,14 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
-#include "targets/stategrid_meter/app/meter_flags.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "port.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "domain/events/cover_open.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 
 #define COVEROPEN_DELAY_PARA 2 //开盖延时sec-1
 

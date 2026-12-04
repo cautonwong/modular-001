@@ -25,6 +25,7 @@ target_include_directories(test_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${BLADE_ROOT}
     ${BLADE_ROOT}/targets/stategrid_meter/app
+    ${BLADE_ROOT}/components/profiles/stategrid_single/include
 )
 
 file(GLOB DOMAIN_SOURCES CONFIGURE_DEPENDS
@@ -64,46 +65,47 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_apdu.c
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_assoc.c
     ${BLADE_ROOT}/components/protocol/dlms/src/nd_dlms_security.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_cosem_port.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_clock.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_register.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_profile_generic.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_data.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_demand.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_disconnect.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_calendar.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_extended_register.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_script_table.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_register_activation.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_function_control.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_push.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_mbus_client.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_mbus_value.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_mbus_port_setup.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_single_action.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_register_monitor.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_limiter.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_image_transfer.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_setup.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/classes/nd_ic_association.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_registry.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_calibration.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_mbus.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_average.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_pq.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profile.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_capture.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_energy_store.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/mapper_idis/nd_idis_energy.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/mapper_idis/nd_idis_ids.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profiles.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_profile_table.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_scheduler.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_profile_store.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_alarm_state.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event_map.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/cosem/nd_idis_event_desc.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_cosem_port.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_dlms.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_clock.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_register.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_profile_generic.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_data.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_demand.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_disconnect.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_calendar.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_extended_register.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_register_activation.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_function_control.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_push.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_mbus_client.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_mbus_value.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_mbus_port_setup.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_single_action.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_register_monitor.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_limiter.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_image_transfer.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_setup.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_association.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_registry.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_calibration.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_mbus.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_average.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_pq.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_profile.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_capture.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_energy_store.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/mapper_idis/nd_idis_energy.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_profiles.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_profile_table.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_scheduler.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_event.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_profile_store.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_alarm_state.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_event_map.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_event_desc.c
 )
 target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 
@@ -129,9 +131,9 @@ target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_infra PUBLIC blade_domain)
 
 add_library(blade_target_stategrid STATIC
-    ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_codec.c
-    ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_energy_store.c
-    ${BLADE_ROOT}/targets/stategrid_meter/persistence/legacy_tariff_parser.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/persistence/legacy_energy_codec.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/persistence/legacy_energy_store.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/persistence/legacy_tariff_parser.c
     ${BLADE_ROOT}/targets/stategrid_meter/app/tariff_lookup.c
     ${BLADE_ROOT}/targets/stategrid_meter/app/display/backlight_control.c
 )
@@ -158,7 +160,7 @@ target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_compone
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/unit/*.c"
-    "${BLADE_ROOT}/targets/idis_ip_meter/tests/unit/*.c"
+    "${BLADE_ROOT}/targets/idis_single/tests/unit/*.c"
     "${BLADE_ROOT}/targets/stategrid_meter/tests/unit/*.c")
 foreach(src ${TEST_SOURCES})
     get_filename_component(name ${src} NAME_WE)
@@ -169,7 +171,7 @@ foreach(src ${TEST_SOURCES})
     target_compile_options(${name} PRIVATE -Wno-missing-prototypes
                                             -Wno-missing-braces
                                             -Wno-missing-field-initializers)
-    if(src MATCHES "/targets/idis_ip_meter/tests/unit/"
+    if(src MATCHES "/targets/idis_single/tests/unit/"
        OR name STREQUAL "test_dlms_assoc"
        OR name STREQUAL "test_dlms_apdu"
        OR name STREQUAL "test_axdr")
@@ -192,7 +194,7 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_schema_generated")
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/stategrid_meter/object/generated/nd_persist_migrate.c)
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/generated/nd_persist_migrate.c)
     endif()
     if(name STREQUAL "test_mbase_search_counts")
         # The 698 resource manager is packed to 4 bytes and hosts 8-byte
@@ -413,24 +415,24 @@ target_sources(test_nd698_record PRIVATE
     ${BLADE_ROOT}/components/core/types/rtc.c
 )
 target_sources(test_idis_board_transport_context PRIVATE
-    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_transport.c
+    ${BLADE_ROOT}/targets/idis_single/board/board_transport.c
 )
 target_sources(test_idis_uart_descriptor PRIVATE
-    ${BLADE_ROOT}/targets/idis_ip_meter/board/uart_driver.c
+    ${BLADE_ROOT}/targets/idis_single/board/uart_driver.c
 )
 target_include_directories(test_idis_uart_descriptor PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_idis_board_eeprom_state PRIVATE
-    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_eeprom.c
+    ${BLADE_ROOT}/targets/idis_single/board/board_eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
 )
 target_include_directories(test_idis_board_eeprom_state PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_idis_board_flash_state PRIVATE
-    ${BLADE_ROOT}/targets/idis_ip_meter/app/board_ports.c
-    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_flash.c
+    ${BLADE_ROOT}/targets/idis_single/app/board_ports.c
+    ${BLADE_ROOT}/targets/idis_single/board/board_flash.c
 )
 target_include_directories(test_idis_board_flash_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -485,7 +487,7 @@ target_compile_options(test_stategrid_rn8209_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_idis_board_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/idis_ip_meter/board/board_esam.c
+    ${BLADE_ROOT}/targets/idis_single/board/board_esam.c
 )
 target_include_directories(test_idis_board_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include

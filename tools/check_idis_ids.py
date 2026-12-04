@@ -12,11 +12,11 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEADER = os.path.join(
-    ROOT, "targets/idis_ip_meter/mapper_idis/nd_idis_ids.h")
+    ROOT, "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h")
 TABLES = os.path.join(
-    ROOT, "targets/idis_ip_meter/mapper_idis/nd_idis_ids.c")
+    ROOT, "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c")
 INVENTORY = os.path.join(ROOT, "tests/gen/all_obis.csv")
-TARGET = os.path.join(ROOT, "targets/idis_ip_meter")
+TARGET = os.path.join(ROOT, "targets/idis_single")
 
 # Computed values and document wildcards that are not concrete inventory rows.
 ALLOWED = {

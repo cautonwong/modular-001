@@ -13,7 +13,7 @@
 
 #include "components/core/ports/resource_access.h"
 #include "metering_energy_harness.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
 
 #define EC2_ENERGY_BYTES 160u
 #define EC2_MONTH_BYTES 12u

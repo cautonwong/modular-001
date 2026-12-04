@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 
 /* Resource-tool storage by RES_DEV_* name. The board owns the chips; this is
  * the only place a name maps to one. */

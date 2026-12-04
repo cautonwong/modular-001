@@ -12,9 +12,9 @@
 #include <time.h>
 
 #include "resource_tool.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "targets/stategrid_meter/app/ram_budget.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 
 #ifndef MAP_32BIT
 #define MAP_32BIT 0

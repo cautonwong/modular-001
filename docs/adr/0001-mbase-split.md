@@ -15,7 +15,7 @@ Accepted。决定已落地，由 `stategrid_meter:mbase`、`check:meter-record`�
 `active_n` 为 904（`docs/mbase-accessors.md` §2）。迁移开始时，79 个文件引用
 这个结构体，约 1460 处箭头访问，其中约 68 个文件参与构建；112 处 `offsetof`
 分布在 24 个文件（`docs/mbase-accessors.md` §3）。结构体在 2026-11-10 从旧
-kernel 的 `applications.h` 移到 `targets/stategrid_meter/persistence/legacy_control_block.h`，
+kernel 的 `applications.h` 移到 `components/profiles/stategrid_single/persistence/legacy_control_block.h`，
 但聚合边界仍未拆开（`docs/architecture.md` §2 第 1 条）。
 
 两条硬约束决定了方案的形状：
@@ -51,7 +51,7 @@ C6.3 和 W5 行）。
 
 ## Decision
 
-- 不拆分 `mbase_control_block_t`。它归 `targets/stategrid_meter/persistence`
+- 不拆分 `mbase_control_block_t`。它归 `components/profiles/stategrid_single/persistence`
   私有，是持久化记录，不是领域聚合。
 - 只有生成的 `persistence/meter_record.h` 和持久化适配器可以出现 `offsetof`、
   `sizeof`、整块 `memcpy` 和校验和计算（`docs/mbase-accessors.md` §4.3）。

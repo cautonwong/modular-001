@@ -4,7 +4,7 @@
 
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_object_port.h"
-#include "targets/stategrid_meter/object/nd_obj_model.h"
+#include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 /* Every OAD the display needs is built here, at the protocol boundary. */

@@ -152,8 +152,8 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 | 有阻塞式驱动、协议栈、持久化后台任务或明确的优先级 | RTOS |
 | RAM 余量小于 8 KiB，或 ROM 余量小于 2 KiB | 裸机，先做预算 |
 
-裸机 target 的参考是 `targets/idis_ip_meter`，RTOS target 的参考是
-`targets/idis_ip_meter_freertos`。两者共用业务对象，不共用任务模型。
+裸机 target 的参考是 `targets/idis_single`，RTOS target 的参考是
+`targets/idis_single`。两者共用业务对象，不共用任务模型。
 
 规则。共享层不出现 OS API。domain 和 components 不 include
 `FreeRTOS.h`，也不定义 `nd_os_port_t`。target 直接调用内核 API。不做通用
@@ -164,7 +164,7 @@ RTOS 抽象层。
 推荐模型。一个业务 task 加一个工作 task，按职责分，不按外设分。
 
 1. 业务 task 周期延迟 10 ms，秒变化时执行一次业务 tick。参考
-   `targets/idis_ip_meter_freertos/app/freertos.c` 的 `app_task`。
+   `targets/idis_single/app/freertos.c` 的 `app_task`。
 2. 慢操作放工作 task。持久化、慢总线、文件写入走队列，请求合并。
 3. 跨 task 只传消息或完成信号。队列传请求，二值信号量传完成，不用全局忙等。
 4. 对象模型只允许一个 task 修改。写者 task 的优先级要低于修改者，或者写者在
@@ -281,9 +281,9 @@ target 检查。
 
 - `stategrid_meter`。legacy 编译、ARM 严格编译、持久化偏移、实例边界、
   mbase 访问、固件链接。
-- `idis_ip_meter` 和 `idis_ip_meter_freertos`。CMake ARM 构建、
+- `idis_single`。一个 CMake 目录构建四个镜像（裸机/FreeRTOS × poll/irq）、
   `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、103 KiB
-  预算断言）、11 个 Python 验收用例。
+  预算断言）、16 个 Python 验收用例。
 - `host`。共享单元测试，另跑 strict 和 analyzer 两层。
 - `msta`。没有 build descriptor，矩阵跳过。
 

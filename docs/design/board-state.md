@@ -8,7 +8,7 @@ ISR=是 表示该符号在同文件的 ISR 入口（`Isr_handle_regsit` 注册�
 `*_IRQHandler`）里被直接访问；间接调用和跨文件回调标“待核”。
 只读，无代码改动。
 
-## 批 1：idis_ip_meter bare 的 app 状态（6）
+## 批 1：idis_single bare 的 app 状态（6）
 
 | 文件 | 符号 | ISR | 访问 | 备注 |
 |---|---|---|---|---|
@@ -19,7 +19,7 @@ ISR=是 表示该符号在同文件的 ISR 入口（`Isr_handle_regsit` 注册�
 | app/board_ports.c | flash_store | 否 | 任务 | |
 | app/board_ports.c | key_event | 是（board_pmu_isr） | ISR 写 / 任务读 | volatile |
 
-## 批 2：idis_ip_meter bare 的 board 驱动（23）
+## 批 2：idis_single bare 的 board 驱动（23）
 
 | 文件 | 符号 | ISR | 访问 | 备注 |
 |---|---|---|---|---|
@@ -47,7 +47,7 @@ ISR=是 表示该符号在同文件的 ISR 入口（`Isr_handle_regsit` 注册�
 | board/uart_driver.c | uart_tx_fifo | 否 | 无直接访问 | 数组，可能宏访问/死代码，待核 |
 | board/uart_driver.c | uart_rx_fifo | 否 | 无直接访问 | 同上 |
 
-## 批 3：idis_ip_meter_freertos 的 app 状态（5）
+## 批 3：idis_single 的 app 状态（5）
 
 | 文件 | 符号 | ISR | 访问 | 备注 |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ ISR=是 表示该符号在同文件的 ISR 入口（`Isr_handle_regsit` 注册�
 | app/board_ports.c | flash_store | 否 | 任务 | |
 | app/board_ports.c | key_event | 是（board_pmu_isr） | ISR 写 / 任务读 | volatile |
 
-## 批 4：idis_ip_meter_freertos 的 board 驱动（23）
+## 批 4：idis_single 的 board 驱动（23）
 
 与批 2 同构（文件是 bare 的副本，符号、访问和 ISR 结论一致）：
 `board_eeprom.c` 4、`board_esam.c` 2、`board_flash.c` 2、`board_rn8209.c` 3、

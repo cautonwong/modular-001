@@ -27,7 +27,14 @@ ROOT = Path(__file__).resolve().parent.parent
 IRQ_MODE_DEFINES = ("-DND_BOARD_UART_MODE=1", "-DND_BOARD_SPI_MODE=2",
                     "-DND_BOARD_IIC_MODE=0")
 TRANSPORT_SYMBOLS = ("nd_board_uart_rx_isr", "nd_board_spi_dma_hw_start")
-TRANSPORT_TARGETS = ("idis_ip_meter", "idis_ip_meter_freertos")
+TRANSPORT_TARGETS = ("idis_single",)
+# One target directory builds one ELF per runtime x transport combination.
+IMAGE_VARIANTS = (
+    ("baremetal", "poll", ()),
+    ("baremetal", "irq", IRQ_MODE_DEFINES),
+    ("freertos", "poll", ()),
+    ("freertos", "irq", IRQ_MODE_DEFINES),
+)
 
 # Second host build: warnings are errors and the sanitizers verify runtime
 # bounds and undefined behavior. firmware_sim is excluded because it maps a
@@ -115,9 +122,14 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
     return build
 
 
-def firmware_elf(build: Path, target: str) -> Path:
-    name = "idis_freertos.elf" if target.endswith("_freertos") else "idis.elf"
-    return build / name
+def firmware_elf(build: Path) -> Path:
+    """The single image a configured variant build produces."""
+    elves = sorted(path for path in build.glob("*.elf")
+                   if path.name != "board.elf")
+    if len(elves) != 1:
+        raise SystemExit(f"{build}: expected one ELF, found "
+                         f"{', '.join(path.name for path in elves) or 'none'}")
+    return elves[0]
 
 
 def check_transport_symbols(matrix: Matrix, label: str, elf: Path,
@@ -299,10 +311,9 @@ def main() -> int:
     matrix.run("host:sim-san-test", ["ctest", "--test-dir", str(sim_build),
                                      "-R", "firmware_sim|firmware_acceptance",
                                      "--output-on-failure"])
-    for name in ("idis_ip_meter", "idis_ip_meter_freertos"):
-        run_target_acceptance(matrix, root / "targets" / name, sim_build, root,
-                              build_root, suffix="-san",
-                              runner=sim_build / "idis_host_runner")
+    run_target_acceptance(matrix, root / "targets" / "idis_single", sim_build,
+                          root, build_root, suffix="-san",
+                          runner=sim_build / "idis_host_runner")
     matrix.run("host:sim-san-fuzz", [sys.executable,
                                      str(root / "tools/fuzz_idis_eeprom.py"),
                                      "--runner", str(sim_build / "idis_host_runner"),
@@ -338,7 +349,6 @@ def main() -> int:
         ("check:layers", [str(root / "tools/check-layers.sh")]),
         ("check:ci-registry", [sys.executable, str(root / "tools/check_ci_registry.py")]),
         ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
-        ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
         ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
         ("check:drivers", [sys.executable, str(root / "tools/check_drivers.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
@@ -415,31 +425,41 @@ def main() -> int:
                 and target.name not in TRANSPORT_TARGETS):
             print(f"[{target.name}:transport-lane] add the target to TRANSPORT_TARGETS")
             matrix.failures.append(f"{target.name}:transport-lane")
-        build = configure_build(matrix, target, root, build_root)
-        if build is None:
+        runtime_defines = ()
+        if target.name in TRANSPORT_TARGETS:
+            runtime_defines = IMAGE_VARIANTS
+        else:
+            runtime_defines = (("", "", ()),)
+        built_any = False
+        for runtime, transport, defines in runtime_defines:
+            suffix = ""
+            if runtime:
+                suffix = f"-{runtime or 'baremetal'}-{transport}"
+            variant_defines = list(defines)
+            if runtime:
+                variant_defines += [f"-DAPP_RUNTIME={runtime}",
+                                    f"-DND_BOARD_TRANSPORT={transport}"]
+            label = f"{target.name}:{suffix or 'default'}"
+            build = configure_build(matrix, target, root, build_root,
+                                    suffix=suffix,
+                                    defines=tuple(variant_defines))
+            if build is None:
+                continue
+            built_any = True
+            elf = firmware_elf(build)
+            matrix.check(f"{label}:firmware", [
+                sys.executable, str(root / "tools/check_idis_firmware.py"),
+                str(elf)])
+            matrix.check(f"{label}:board-esam-deferral", [
+                sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                "--elf", f"{target.name}={elf}"])
+            if target.name in TRANSPORT_TARGETS:
+                check_transport_symbols(matrix, f"{label}:symbols", elf,
+                                        irq=transport == "irq")
+            print_rom(f"{label}:rom", elf)
+        if not built_any:
             continue
-        elf = firmware_elf(build, target.name)
-        matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                                                str(elf)])
-        matrix.check(f"{target.name}:board-esam-deferral", [
-            sys.executable, str(root / "tools/check_board_esam_deferral.py"),
-            "--elf", f"{target.name}={elf}"])
-        if target.name in TRANSPORT_TARGETS:
-            check_transport_symbols(matrix, f"{target.name}:poll-symbols", elf,
-                                    irq=False)
         run_target_acceptance(matrix, target, host_build, root, build_root)
-
-        if target.name in TRANSPORT_TARGETS:
-            irq_build = configure_build(matrix, target, root, build_root,
-                                        suffix="-irq", defines=IRQ_MODE_DEFINES)
-            if irq_build is not None:
-                irq_elf = firmware_elf(irq_build, target.name)
-                matrix.check(f"{target.name}:firmware-irq",
-                             [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                              str(irq_elf)])
-                check_transport_symbols(matrix, f"{target.name}:irq-symbols",
-                                        irq_elf, irq=True)
-                print_rom(f"{target.name}:irq-rom", irq_elf)
         print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
 
     # The link evidence is the build tree, so this runs after the target matrix.

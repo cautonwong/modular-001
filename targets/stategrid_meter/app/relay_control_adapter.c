@@ -1,21 +1,21 @@
 #include "targets/stategrid_meter/app/relay_control_adapter.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/app/dl698_report_adapter.h"
+#include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 
-#include "targets/stategrid_meter/app/adapters/fr_645_report.h"
+#include "components/profiles/stategrid_single/include/fr_645_report.h"
 #include "components/protocol/dl698/nd698_types.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "targets/stategrid_meter/board/board_io.h"
 
 #include "domain/load_control/load_control.h"
 #include "targets/stategrid_meter/app/relay_control_ui.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/events/events_applications.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/board/relay_config.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/core/types/utils.h"
 
 /* The SysTick vector handler owns these feedback counters. IRQ_SYSTICK is

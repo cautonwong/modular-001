@@ -294,7 +294,7 @@ R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
 ### 8.3 根 context（IDIS）
 
 IDIS 的可变状态收在一个根 context `g_idis_app` 里
-（`targets/idis_ip_meter*/app/main.c`）：port 表、对象聚合、引擎存储、脉冲
+（`targets/idis_single*/app/main.c`）：port 表、对象聚合、引擎存储、脉冲
 累加和循环标志都在这个聚合内，`board_ports.c` 的硬件缓冲和存储属于另一个
 翻译单元。两个 IDIS target 都已落地。
 `tools/mutable_globals_baseline.txt` 里每个 IDIS 的 main.c 路径应恰好只有

@@ -50,11 +50,11 @@
 | 显示 | LCD 时长、`AutoPtr`、`BackLightTmr`、`Page_ID`、`commdisp_*` | target display | `application/ports/display_state.h`（新增） | `display_state_adapter.c`（新增） |
 | 负荷控制与继电器 | `relay_ctl_mode`、`cmd/mode/sta`、`alarmmin`、`relay_do`、`switch_*_succees` | domain.load_control、relay 适配器 | `domain/load_control/relay_state_port.h`（新增） | `relay_state_adapter.c`（新增） |
 | 运行与测量 | 电压电流功率、温度、电池、`meter_start_cnt`、`metertype`、`run_state` | 计量输入、显示 | `application/ports/metering_input.h`（已有，补全） | `metering_input_adapter.c` |
-| 持久化布局 | `static_*`、`dyn_*`、chksum、空白区、`id`、`os_fields` | 无外部消费者 | 仅 `targets/stategrid_meter/persistence/` | `legacy_energy_store.c` 等 |
+| 持久化布局 | `static_*`、`dyn_*`、chksum、空白区、`id`、`os_fields` | 无外部消费者 | 仅 `components/profiles/stategrid_single/persistence/` | `legacy_energy_store.c` 等 |
 
 ### 4.3 两层接口
 
-第一层是 target 内部的底座。生成器从结构体定义读取字段名和类型，产出 `targets/stategrid_meter/persistence/meter_record.h`：每个字段一个 offset、size、rows 常量和 lvalue 访问宏。
+第一层是 target 内部的底座。生成器从结构体定义读取字段名和类型，产出 `components/profiles/stategrid_single/persistence/meter_record.h`：每个字段一个 offset、size、rows 常量和 lvalue 访问宏。
 
 ```c
 #define nd_mbase_offset_active_p() ((uint32_t)offsetof(...))

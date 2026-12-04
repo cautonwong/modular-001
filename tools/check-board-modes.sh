@@ -74,7 +74,7 @@ run_board() {
     local target_dir
     target_dir="$(dirname "$board")"
 
-    if [ "$(basename "$target_dir")" = "idis_ip_meter_freertos" ]; then
+    if [ -f "$target_dir/app/entry_freertos.c" ]; then
         if [ ! -f "$freertos/tasks.c" ]; then
             echo "skip: $(basename "$target_dir") needs a FreeRTOS kernel checkout"
             return
@@ -101,8 +101,7 @@ run_board() {
 }
 
 run_board "$root/targets/stategrid_meter/board"
-run_board "$root/targets/idis_ip_meter/board"
-run_board "$root/targets/idis_ip_meter_freertos/board"
+run_board "$root/targets/idis_single/board"
 
 echo "skip: UART-DMA (RN8209 byte protocol has no buffer API)"
 echo "skip: SPI-IRQ (no byte-interrupt transport; ESAM uses DMA, flash stays bit-bang)"

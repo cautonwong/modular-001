@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "infra/memory/parameter_store.h"
-#include "targets/stategrid_meter/persistence/legacy_tariff_parser.h"
+#include "components/profiles/stategrid_single/persistence/legacy_tariff_parser.h"
 
 static uint8_t parameters[5];
 static uint8_t weekend[1];

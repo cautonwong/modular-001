@@ -150,7 +150,9 @@ def attribute(symbols: list[tuple[int, str]],
                 raise
             source = dwarf_sources.pick(
                 elf, name,
-                lambda s: s.startswith("targets/") or is_vendor(s))
+                lambda s: s.startswith("targets/") or is_vendor(s)
+                or (s, dwarf_sources.canonical(name))
+                in load_baseline(BASELINE)[0])
             if source is None:
                 raise UserAllocError(
                     f"{name} in {owners[0]} has no DWARF source") from None

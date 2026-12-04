@@ -3,7 +3,7 @@ blocks:
 - name: legacy_energy
   struct: legacy_energy_record_t
   size: 172
-  header: targets/stategrid_meter/persistence/legacy_energy_record.h
+  header: components/profiles/stategrid_single/persistence/legacy_energy_record.h
   versions:
   - 0
   - 1

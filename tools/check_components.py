@@ -36,13 +36,21 @@ import legacy_baseline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENT_ROOTS = ("components", "domain", "application", "infra", "targets")
-LAYERS = ("core", "domain", "protocol", "services", "infra", "platform", "product")
+LAYERS = ("core", "domain", "protocol", "services", "profiles", "infra",
+          "platform", "product")
 LEGACY_LAYER = "legacy"
 FORBIDDEN = {
-    "core": {"domain", "protocol", "services", "infra", "platform", LEGACY_LAYER, "product"},
-    "domain": {"protocol", "services", "infra", "platform", LEGACY_LAYER, "product"},
-    "protocol": {"infra", "platform", LEGACY_LAYER, "product"},
-    "services": {"protocol", "infra", "platform", LEGACY_LAYER, "product"},
+    "core": {"domain", "protocol", "services", "profiles", "infra", "platform",
+             LEGACY_LAYER, "product"},
+    "domain": {"protocol", "services", "profiles", "infra", "platform",
+               LEGACY_LAYER, "product"},
+    "protocol": {"profiles", "infra", "platform", LEGACY_LAYER, "product"},
+    "services": {"profiles", "protocol", "infra", "platform", LEGACY_LAYER,
+                 "product"},
+    # Profiles are reusable industry object models. They sit above the
+    # protocol/domain/service layers and below the product composition root;
+    # they never see hardware (infra/platform) or a product target.
+    "profiles": {"infra", "platform", LEGACY_LAYER, "product"},
     "infra": {"product"},
     "platform": {"product"},
     "product": set(),
@@ -206,7 +214,8 @@ def target_layer(include):
         parts = include.split("/")
         if len(parts) > 2:
             category = parts[1]
-            if category in ("core", "domain", "application", "protocol", "services", "platform"):
+            if category in ("core", "domain", "application", "protocol",
+                            "services", "profiles", "platform"):
                 return category
         return "infra"
     for layer in ("domain", "application", "infra", "targets", "products"):
@@ -575,6 +584,8 @@ def self_check():
                 ("demo.trans_domain", "domain", "[demo.trans_services]"),
                 ("demo.trans_services", "services", "[demo.trans_infra]"),
                 ("demo.trans_infra", "infra", "[]"),
+                ("demo.profiles_clean", "profiles", "[demo.protocol]"),
+                ("demo.profiles_bad", "profiles", "[]"),
                 ("demo.fifo", "protocol", "[]")):
             short = name.split(".")[1]
             path = f"components/demo/{short}"
@@ -589,6 +600,8 @@ def self_check():
                '#include "application/ports/uart_timeout.h"\n')
         _write(tmp, "components/demo/protocol_relative/protocol_relative.c",
                '#include "../../../application/ports/uart_timeout.h"\n')
+        _write(tmp, "components/demo/profiles_bad/profiles_bad.c",
+               '#include "infra/demo/infra.h"\n')
         _write(tmp, "components/demo/fifo/fifo.h",
                "struct second_fifo {\n    uint8_t *buf_ptr;\n"
                "    volatile uint16_t rd;\n    volatile uint16_t wr;\n"
@@ -601,6 +614,7 @@ def self_check():
             "application/ is banned: ../../../application/ports/uart_timeout.h",
             "protocol component may not depend on demo.trans_infra (infra)",
             "services component may not depend on demo.protocol (protocol)",
+            "profiles component may not include infra/demo/infra.h (infra)",
             "components/demo/fifo/fifo.h: a second FIFO type",
             "component cycle: demo.cycle_a -> demo.cycle_b -> demo.cycle_a",
             "domain component demo.trans_domain may not transitively depend on "
@@ -614,6 +628,10 @@ def self_check():
                 return False
         if "demo.clean" in joined:
             print("components self-check failed: clean component was rejected")
+            return False
+        if "demo.profiles_clean" in joined:
+            print("components self-check failed: clean profiles component was "
+                  "rejected")
             return False
         if "services component may not depend on demo.trans_infra" in joined:
             print("components self-check failed: used exception did not suppress "

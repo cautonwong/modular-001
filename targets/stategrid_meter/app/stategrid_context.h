@@ -5,12 +5,12 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "targets/stategrid_meter/app/dl698_report_port.h"
+#include "components/profiles/stategrid_single/include/dl698_report_port.h"
 #include "targets/stategrid_meter/app/dl698_record_port.h"
 #include "components/protocol/dl698/parameter_port.h"
 #include "targets/stategrid_meter/app/display/display_data_port.h"
-#include "targets/stategrid_meter/app/freeze/freeze_data_port.h"
-#include "targets/stategrid_meter/app/events/event_data_port.h"
+#include "components/profiles/stategrid_single/include/freeze_data_port.h"
+#include "components/profiles/stategrid_single/include/event_data_port.h"
 #include "components/core/ports/meter_base_queries.h"
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
@@ -25,27 +25,13 @@
 #include "domain/metering/metering_input.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "infra/storage/pulse_snapshot.h"
-#include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "components/profiles/stategrid_single/include/demand_adapter.h"
 #include "targets/stategrid_meter/board/board_state.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
+#include "components/profiles/stategrid_single/include/context_view.h"
 #include "app_core.h"
 
 struct mbase_control_block_t;
-
-/* CONNECT configuration the product keeps for object 0x4400 reads. It mirrors
- * the 38-byte wire DTO until the protocol public header forwards to
- * nd698_types.h (S4), when this target copy is replaced. */
-typedef struct {
-    uint16_t pro_ver;
-    uint8_t protocal_conformance[8];
-    uint8_t function_conformance[16];
-    uint16_t send_frm_size;
-    uint16_t recv_frm_size;
-    uint8_t client_win_size;
-    uint16_t client_apdu_size;
-    uint32_t connect_time;
-    uint8_t connect_mode;
-} stg698_connect_t;
 
 stg698_connect_t stategrid_698_default_connect(uint8_t channel);
 
@@ -114,57 +100,6 @@ static inline void *stategrid_record_storage_port(
     const stategrid_context_t *ctx)
 {
     return (void *)ctx;
-}
-
-static inline void *stategrid_resource_port(const stategrid_context_t *ctx)
-{
-    return (void *)ctx;
-}
-
-/* 698 helpers the target used to borrow from the protocol: the OAD header
- * bytes and the meter-base session lookups. */
-static inline uint8_t stategrid_698_logic_name(uint8_t *buf, uint16_t oi)
-{
-    uint8_t *p = buf;
-
-    *p++ = 0x09; /* A-XDR octet-string tag, same as TYPE_octet_string */
-    *p++ = 2;
-    *p++ = (uint8_t)(oi >> 8);
-    *p++ = (uint8_t)oi;
-    return (uint8_t)(p - buf);
-}
-
-static inline uint8_t stategrid_698_connect_status(void *instance,
-                                                   uint8_t client_index)
-{
-    uint8_t channel;
-    int32_t current;
-
-    if (!nd_mb_get_valid(instance)) {
-        return 0;
-    }
-    current = nd_mb_get_current_connect_channel(instance, client_index);
-    if ((current < 0) || (current >= 4)) {
-        return 0;
-    }
-    channel = (uint8_t)current;
-    return (uint8_t)nd_mb_get_connect_status(instance, channel, client_index);
-}
-
-static inline uint32_t stategrid_698_esam_timeout(void *instance,
-                                                  uint8_t client_index)
-{
-    int32_t current;
-
-    if (!nd_mb_get_valid(instance)) {
-        return 0;
-    }
-    current = nd_mb_get_current_connect_channel(instance, client_index);
-    if ((current < 0) || (current >= 4)) {
-        return 0;
-    }
-    return (uint32_t)nd_mb_get_esam_connect_timeout(
-        instance, (uint16_t)current, client_index);
 }
 
 /* 698 link operations the mappers call; the composition root owns the link

@@ -1,9 +1,20 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: W1-03 new runtime modules (spsc/rtc/power/timebase/async storage); organised in W2-01b
+# --allow-raise: W2-01a adds the DLMS endpoint and the single target's entry/wiring files
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
+components/profiles/idis_pack3/cosem/classes/nd_* 43
+components/profiles/idis_pack3/cosem/nd_* 40
+components/profiles/idis_pack3/mapper_idis/nd_* 4
+components/profiles/stategrid_single/include/dl698_* 2
+components/profiles/stategrid_single/include/freeze_* 2
+components/profiles/stategrid_single/include/meter_* 2
+components/profiles/stategrid_single/include/resource_* 2
+components/profiles/stategrid_single/object/generated/nd_* 6
+components/profiles/stategrid_single/object/nd_* 18
+components/profiles/stategrid_single/persistence/legacy_* 10
+components/profiles/stategrid_single/persistence/meter_* 2
 components/protocol/dl645/nd645_* 11
 components/protocol/dl698/nd698_* 27
 components/protocol/dl698/nd_* 6
@@ -57,23 +68,19 @@ infra/soc/v85xxp/v8500/vendor/lib_* 4
 infra/storage/block_* 2
 infra/storage/freeze_* 2
 infra/storage/pulse_* 5
-targets/idis_ip_meter/app/app_* 2
-targets/idis_ip_meter/app/board_* 2
-targets/idis_ip_meter_freertos/app/board_* 2
-targets/stategrid_meter/app/adapters/fr_* 2
-targets/stategrid_meter/app/app_* 4
+targets/idis_single/app/app_* 2
+targets/idis_single/app/board_* 2
+targets/idis_single/app/entry_* 2
+targets/idis_single/app/wiring_* 2
+targets/stategrid_meter/app/app_* 3
 targets/stategrid_meter/app/display/backlight_* 2
 targets/stategrid_meter/app/dl645_* 2
-targets/stategrid_meter/app/dl698_* 21
+targets/stategrid_meter/app/dl698_* 19
 targets/stategrid_meter/app/driver_* 2
-targets/stategrid_meter/app/events/gs_* 2
 targets/stategrid_meter/app/events/legacy/gs_* 11
-targets/stategrid_meter/app/freeze/freeze_* 2
-targets/stategrid_meter/app/meter_* 4
-targets/stategrid_meter/app/metering/demand_* 2
+targets/stategrid_meter/app/meter_* 2
 targets/stategrid_meter/app/record_* 2
 targets/stategrid_meter/app/relay_* 5
-targets/stategrid_meter/app/resource_* 2
 targets/stategrid_meter/app/security_* 2
 targets/stategrid_meter/app/stategrid_* 3
 targets/stategrid_meter/app/storage_* 2

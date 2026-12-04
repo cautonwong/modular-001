@@ -1,10 +1,10 @@
-#include "targets/stategrid_meter/object/nd_obj_model.h"
+#include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "645id_table.h"
 #include <stddef.h>
 #include <stdbool.h>
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "port.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)

@@ -143,7 +143,7 @@ EEPROM 偏移 55296（`EEPROM_REGISTRY`，宿主机和两个固件 target 一致
 
 注册表最大 blob（360 条）覆盖 `0xD800` 到 `0xE34A`。其后到能量快照 `0xE800`
 之间的空闲区存放 16 B 出厂校准记录，偏移 `0xE400`
-（`targets/idis_ip_meter/cosem/nd_idis_calibration.h`）。`0xE400` 是唯一权威
+（`components/profiles/idis_pack3/cosem/nd_idis_calibration.h`）。`0xE400` 是唯一权威
 槽位。校准记录只在 magic 匹配且三个 int32 因子都大于零时可用，没有校验和。
 `0xE000` 与第 255 条注册表条目及 255 条 blob 的尾部校验和重叠，所以只在
 `0xE400` 没有可用记录时读取；读到有效旧记录后写入 `0xE400`（写入失败下次

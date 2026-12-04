@@ -356,6 +356,10 @@
                     <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\include</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\persistence</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\protocol698</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\mapper_645</state>
                     <state>$PROJ_DIR$\..\..\..\components\protocol\dl698</state>
                     <state>$PROJ_DIR$\..\..\..\components\protocol\dl645</state>
@@ -1426,6 +1430,10 @@
                     <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\</state>
                     <state>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\include</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\persistence</state>
+                    <state>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\protocol698</state>
                     <state>$PROJ_DIR$\..\..\..\components\protocol\dl698</state>
                     <state>$PROJ_DIR$\..\board</state>
                     <state>$PROJ_DIR$\..\..\..\infra\soc\v85xxp\v8500</state>
@@ -2454,55 +2462,55 @@
                 <name>$PROJ_DIR$\..\protocol698\record_capture_view.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\generated\nd_obj_dispatch.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\generated\nd_obj_dispatch.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\generated\nd_persist_migrate.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\generated\nd_persist_migrate.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\generated\nd_sg645_table.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\generated\nd_sg645_table.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_capture.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_capture.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_control.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_control.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_demand.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_demand.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_energy.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_energy.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_event.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_event.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_freeze.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_freeze.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_freeze_key.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_freeze_key.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_meter_type.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_meter_type.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_monitor.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_monitor.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_other.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_other.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_parameter.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_parameter.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_record.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_record.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_variable.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_variable.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\object\nd_obj_variable_set.c</name>
+                <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\object\nd_obj_variable_set.c</name>
             </file>
         </group>
         <group>
@@ -2754,16 +2762,16 @@
         <name>$PROJ_DIR$\..\app\storage_device.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\port.h</name>
+        <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\include\port.h</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\persistence\legacy_tariff_parser.c</name>
+        <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\persistence\legacy_tariff_parser.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\persistence\legacy_energy_codec.c</name>
+        <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\persistence\legacy_energy_codec.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\persistence\legacy_energy_store.c</name>
+        <name>$PROJ_DIR$\..\..\..\components\profiles\stategrid_single\persistence\legacy_energy_store.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\infra\drivers\storage\block\block_ops.c</name>

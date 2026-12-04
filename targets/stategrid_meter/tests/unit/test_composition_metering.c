@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "domain/metering/metering.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
 
 /*
  * Host composition root: the caller's static storage plays the role the target

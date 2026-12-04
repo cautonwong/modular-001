@@ -1,10 +1,10 @@
 #include "resource_tool.h"
 #include "components/core/types/utils.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "targets/stategrid_meter/app/storage_device.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
 
 #define res_conditions_true(a,b) if(a) { return b; } //a的调整满足返回b

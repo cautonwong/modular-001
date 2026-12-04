@@ -1,6 +1,6 @@
 #include "targets/stategrid_meter/app/tariff_lookup.h"
 
-#include "targets/stategrid_meter/persistence/legacy_tariff_parser.h"
+#include "components/profiles/stategrid_single/persistence/legacy_tariff_parser.h"
 
 /* shortcut: one tariff table per firmware. Move it into the target
  * composition root when the target owns instance state. */

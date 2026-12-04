@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import product_manifest
 
 ROOT = Path(__file__).resolve().parent.parent
-LAYERS = {"core", "domain", "application", "protocol", "services", "infra",
-          "platform", "product"}
+LAYERS = {"core", "domain", "application", "protocol", "services", "profiles",
+          "infra", "platform", "product"}
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 # Dissolved 2026-11-18: FIFO to core.fifo, maths to core.types, timer to

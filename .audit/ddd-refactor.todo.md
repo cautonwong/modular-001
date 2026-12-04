@@ -580,7 +580,7 @@ Cross-cutting:
 
 ## Unit 2 record
 - `domain/metering/energy.{h,c}`: pure energy book. No allocation, no globals.
-- `targets/stategrid_meter/persistence/legacy_energy_record.h`: frozen 172-byte
+- `components/profiles/stategrid_single/persistence/legacy_energy_record.h`: frozen 172-byte
   slice with `_Static_assert` offsets measured from the original headers.
 - `legacy_energy_codec.c`: maps book fields to the legacy record. Checksums and
   the reserved padding word are left to the persistence layer.

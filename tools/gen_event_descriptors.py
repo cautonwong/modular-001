@@ -16,8 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs/idis/event_codes.csv"
-OUT_C = ROOT / "targets/idis_ip_meter/cosem/nd_idis_event_desc.c"
-OUT_H = ROOT / "targets/idis_ip_meter/cosem/nd_idis_event_desc.h"
+OUT_C = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_event_desc.c"
+OUT_H = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_event_desc.h"
 OUT_CSV = ROOT / "docs/idis/event_descriptor_map.csv"
 
 SOURCE = {
@@ -196,7 +196,7 @@ with OUT_H.open("w", encoding="utf-8") as f:
     f.write("#endif\n")
 
 with OUT_C.open("w", encoding="utf-8") as f:
-    f.write('#include "targets/idis_ip_meter/cosem/nd_idis_event_desc.h"\n\n')
+    f.write('#include "components/profiles/idis_pack3/cosem/nd_idis_event_desc.h"\n\n')
     f.write("static const nd_idis_event_descriptor_t descriptors[] = {\n")
     for code, name, kind, source_id, severity_id, source, severity in items:
         f.write(f'    {{{code}, {kind}, {source_id}, {severity_id}}}, /* {name} */\n')

@@ -2,11 +2,11 @@
 
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_object_port.h"
-#include "targets/stategrid_meter/app/events/gs_record.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "targets/stategrid_meter/app/metering/metering_applications.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/object/nd_obj_meter_type.h"
-#include "targets/stategrid_meter/object/nd_obj_model.h"
+#include "components/profiles/stategrid_single/object/nd_obj_meter_type.h"
+#include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "targets/stategrid_meter/protocol698/resource_map.h"
 
 /* The retired resource-map entry ran these checks before its per-class switch.

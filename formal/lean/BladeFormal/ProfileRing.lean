@@ -1,7 +1,7 @@
 /-
   Arithmetic of the profile record ring and the two-pass GET.
 
-  The C code is `targets/idis_ip_meter/cosem/nd_profile_store.c` (ring mapping
+  The C code is `components/profiles/idis_pack3/cosem/nd_profile_store.c` (ring mapping
   and slot validation) and `cosem/classes/nd_ic_profile_generic.c` (count_rows
   then write_rows).
 

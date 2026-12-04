@@ -1,5 +1,5 @@
-#include "targets/stategrid_meter/persistence/meter_record.h"
-#include "targets/stategrid_meter/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "targets/stategrid_meter/upgrade/upgrade_info.h"
 #include "components/core/types/utils.h"
 #include "targets/stategrid_meter/app/stategrid_context.h"

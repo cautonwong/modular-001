@@ -8,8 +8,8 @@ Accepted。决定已落地，由链接断言、ELF checker 和文档一致性 ch
 
 ## Context
 
-IDIS 有两个固件 target，裸机 `targets/idis_ip_meter` 和 FreeRTOS
-`targets/idis_ip_meter_freertos`。每个 target 有 POLL 和 IRQ 两条 lane，共四个
+IDIS 有两个固件 target，裸机 `targets/idis_single` 和 FreeRTOS
+`targets/idis_single`。每个 target 有 POLL 和 IRQ 两条 lane，共四个
 镜像。ROM 上限是 103 KiB，即 105,472 字节（AGENTS.md 项目约束；
 `docs/idis-object-registry.md` 的预算表）。`tools/check_idis_firmware.py` 的
 `ROM_BYTES = 103 * 1024` 是这个数字的唯一来源。链接断言和 checker 允许镜像
@@ -79,8 +79,8 @@ ROM 的计量口径也必须固定，否则预算不可比较。`tools/check_idi
 
 - `tools/check_idis_firmware.py`：`ROM_BYTES = 103 * 1024`，`RAM_BYTES = 64 * 1024`，
   ROM load span 计算和 section 输出。
-- `targets/idis_ip_meter/build/idis.ld` 和
-  `targets/idis_ip_meter_freertos/build/idis.ld`：`ORIGIN(ROM) + 103K` 断言和
+- `targets/idis_single/build/idis.ld` 和
+  `targets/idis_single/build/idis.ld`：`ORIGIN(ROM) + 103K` 断言和
   `product limit is 103 KiB` 消息。
 - `tools/check_rom_budget_docs.py`：唯一来源、文件清单、102 KiB 残留检测和
   `--self-check`。
