@@ -3,6 +3,8 @@
 # with a recorded reduction in the owning wave.
 
 [settings]
+# W1-03 approved: the non-blocking runtime core adds ~2.6 KiB per IDIS
+# image; all four remain 15..17 KiB under the 103 KiB hard cap.
 build_root = "/tmp/hfp-build/w0-02-elf-stack-budget-gate"
 ram_usage_percent = 80
 # ARMv6-M NVIC implements four priority levels, so up to four handlers nest.
@@ -14,7 +16,7 @@ elf = "idis-poll/idis.elf"
 bin = "idis-poll/idis.bin"
 map = "idis-poll/idis.map"
 analysis = ["idis-poll"]
-rom_limit = 85104
+rom_limit = 87732
 ram_bytes = 65536
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
@@ -27,7 +29,7 @@ elf = "idis-irq/idis.elf"
 bin = "idis-irq/idis.bin"
 map = "idis-irq/idis.map"
 analysis = ["idis-irq"]
-rom_limit = 85452
+rom_limit = 88072
 ram_bytes = 65536
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -38,7 +40,7 @@ elf = "idis-freertos-poll/idis_freertos.elf"
 bin = "idis-freertos-poll/idis_freertos.bin"
 map = "idis-freertos-poll/idis_freertos.map"
 analysis = ["idis-freertos-poll"]
-rom_limit = 89360
+rom_limit = 89712
 ram_bytes = 65536
 ram_limit = 51252
 ram_target_deferred = "W2-01a"
@@ -51,7 +53,7 @@ elf = "idis-freertos-irq/idis_freertos.elf"
 bin = "idis-freertos-irq/idis_freertos.bin"
 map = "idis-freertos-irq/idis_freertos.map"
 analysis = ["idis-freertos-irq"]
-rom_limit = 89900
+rom_limit = 90244
 ram_bytes = 65536
 ram_limit = 52796
 ram_target_deferred = "W2-01a"
