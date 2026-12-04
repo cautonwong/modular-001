@@ -13,46 +13,37 @@ struct nd_demand {
     uint8_t slide_index;
     uint8_t slide_count;
     uint8_t fee_count;
-    uint32_t slide[];
 };
 
-_Static_assert(_Alignof(struct nd_demand) <= ND_ALLOC_ALIGNMENT,
-               "demand needs more alignment than the allocator port promises");
+_Static_assert(sizeof(struct nd_demand) <= ND_DEMAND_STORAGE_BYTES,
+               "nd_demand_storage_t is too small");
+_Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t),
+               "nd_demand_storage_t is under-aligned");
 
 static uint32_t magnitude(int32_t value)
 {
     return value < 0 ? (uint32_t)(-(value + 1)) + 1u : (uint32_t)value;
 }
 
-static size_t demand_size(uint32_t max_slide)
+nd_demand_t *nd_demand_init(nd_demand_storage_t *storage,
+                            const nd_demand_config_t *config)
 {
-    return sizeof(struct nd_demand) + (size_t)max_slide * sizeof(uint32_t);
-}
-
-nd_demand_t *nd_demand_create(nd_allocator_t *allocator,
-                              const nd_demand_config_t *config)
-{
-    if (config == NULL || config->max_slide == 0 || config->sliding == 0) {
+    if (storage == NULL || config == NULL || config->slide == NULL) {
+        return NULL;
+    }
+    if (config->max_slide == 0 || config->sliding == 0) {
         return NULL;
     }
     if (config->slide_num == 0 || config->slide_num > config->max_slide) {
         return NULL;
     }
 
-    nd_demand_t *demand = nd_alloc(allocator, demand_size(config->max_slide));
-    if (demand == NULL) {
-        return NULL;
-    }
+    memset(storage, 0, sizeof(*storage));
+    memset(config->slide, 0,
+           (size_t)config->max_slide * sizeof(config->slide[0]));
+    nd_demand_t *demand = nd_demand_of(storage);
     demand->config = *config;
     return demand;
-}
-
-void nd_demand_destroy(nd_demand_t *demand, nd_allocator_t *allocator)
-{
-    if (demand == NULL) {
-        return;
-    }
-    nd_dealloc(allocator, demand, demand_size(demand->config.max_slide));
 }
 
 void nd_demand_on_second(nd_demand_t *demand, int32_t power)
@@ -68,7 +59,7 @@ static uint32_t recent_average(const nd_demand_t *demand, uint8_t count)
 
     for (uint8_t taken = 0; taken < count; taken++) {
         index = (uint8_t)((index + demand->config.max_slide - 1) % demand->config.max_slide);
-        sum += demand->slide[index];
+        sum += demand->config.slide[index];
     }
     return sum / demand->config.slide_num;
 }
@@ -86,7 +77,8 @@ nd_demand_update_t nd_demand_on_minute(nd_demand_t *demand)
         return ND_DEMAND_NONE;
     }
 
-    demand->slide[demand->slide_index] = demand->cumulative_minute / demand->config.sliding;
+    demand->config.slide[demand->slide_index] =
+        demand->cumulative_minute / demand->config.sliding;
     demand->minute_count = 0;
     demand->cumulative_minute = 0;
     demand->slide_index = (uint8_t)((demand->slide_index + 1) % demand->config.max_slide);
@@ -156,8 +148,8 @@ int nd_demand_reset(nd_demand_t *demand)
     demand->slide_index = 0;
     demand->slide_count = 0;
     demand->fee_count = 0;
-    memset(demand->slide, 0,
-           (size_t)demand->config.max_slide * sizeof(demand->slide[0]));
+    memset(demand->config.slide, 0,
+           (size_t)demand->config.max_slide * sizeof(demand->config.slide[0]));
     return 0;
 }
 

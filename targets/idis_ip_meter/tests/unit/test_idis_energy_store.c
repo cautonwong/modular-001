@@ -56,7 +56,7 @@ static nd_pulse_store_t *start_journal(uint32_t bytes)
 
 static void seed_set(nd_energy_set_t *set)
 {
-    nd_energy_set_init(set, 2000u);
+    nd_energy_set_init(nd_energy_set_storage_of(set), 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_energy_set_add_pulses(
                                  set, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1,
                                  4000u));
@@ -69,53 +69,60 @@ static void test_base_round_trip(void)
 {
     nd_pulse_store_t *store = start_journal(JOURNAL_BYTES);
     TEST_ASSERT_NOT_NULL(store);
-    nd_energy_set_t set;
-    seed_set(&set);
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    seed_set(set);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_commit(
-                                 &set, store, nd_byte_store_port(&legacy), 0));
+                                 set, store, nd_byte_store_port(&legacy), 0));
 
-    nd_energy_set_t restored;
+    nd_energy_set_storage_t restored_storage;
+
+    nd_energy_set_t *restored = nd_energy_set_of(&restored_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &restored, store, nd_byte_store_port(&legacy),
+                                 restored, store, nd_byte_store_port(&legacy),
                                  0));
     TEST_ASSERT_EQUAL_INT64(20000, nd_energy_set_read_raw(
-                                       &restored,
+                                       restored,
                                        ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1));
     TEST_ASSERT_EQUAL_INT64(10000, nd_energy_set_read_raw(
-                                       &restored,
+                                       restored,
                                        ND_ENERGY_CHANNEL_REACTIVE_Q2, 2));
-    TEST_ASSERT_EQUAL_UINT32(2000, restored.meter_const);
+    TEST_ASSERT_EQUAL_UINT32(2000, nd_energy_set_meter_const(restored));
 }
 
 static void test_legacy_record_becomes_generation_one(void)
 {
-    nd_energy_set_t legacy_set;
-    seed_set(&legacy_set);
+    nd_energy_set_storage_t legacy_set_storage;
+    nd_energy_set_t *legacy_set = nd_energy_set_of(&legacy_set_storage);
+    seed_set(legacy_set);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_save_legacy(
-                                 &legacy_set, nd_byte_store_port(&legacy), 0));
+                                 legacy_set, nd_byte_store_port(&legacy), 0));
 
     nd_pulse_store_t *store = start_journal(JOURNAL_BYTES);
     TEST_ASSERT_NOT_NULL(store);
-    nd_energy_set_t loaded = {0};
+    nd_energy_set_storage_t loaded_storage= {0};
+    nd_energy_set_t *loaded = nd_energy_set_of(&loaded_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &loaded, store, nd_byte_store_port(&legacy),
+                                 loaded, store, nd_byte_store_port(&legacy),
                                  0));
     TEST_ASSERT_EQUAL_INT64(20000, nd_energy_set_read_raw(
-                                       &loaded,
+                                       loaded,
                                        ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1));
 
-    uint8_t blob[sizeof(nd_energy_set_t)];
+    uint8_t blob[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_base(store, blob, sizeof(blob),
                                               &length));
-    TEST_ASSERT_EQUAL_size_t(sizeof(nd_energy_set_t), length);
+    TEST_ASSERT_EQUAL_size_t(sizeof(nd_energy_set_storage_t), length);
 
-    nd_energy_set_t kept;
+    nd_energy_set_storage_t kept_storage;
+
+    nd_energy_set_t *kept = nd_energy_set_of(&kept_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load_legacy(
-                                 &kept, nd_byte_store_port(&legacy), 0));
+                                 kept, nd_byte_store_port(&legacy), 0));
     TEST_ASSERT_EQUAL_INT64(20000, nd_energy_set_read_raw(
-                                       &kept, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                       kept, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                        1));
 }
 
@@ -123,27 +130,30 @@ static void test_pulses_replay_after_restart(void)
 {
     nd_pulse_store_t *store = start_journal(JOURNAL_BYTES);
     TEST_ASSERT_NOT_NULL(store);
-    nd_energy_set_t set;
-    nd_energy_set_init(&set, 2000u);
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(set), 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &set, store, nd_byte_store_port(&legacy), 0));
+                                 set, store, nd_byte_store_port(&legacy), 0));
     for (int pulse = 0; pulse < 5; pulse++) {
         TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_pulse(
-                                     &set, store, ND_ENERGY_FORWARD, 2u));
+                                     set, store, ND_ENERGY_FORWARD, 2u));
     }
     TEST_ASSERT_EQUAL_INT64(25, nd_energy_set_read_raw(
-                                    &set, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 2));
+                                    set, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 2));
 
-    nd_energy_set_t restored;
-    nd_energy_set_init(&restored, 2000u);
+    nd_energy_set_storage_t restored_storage;
+
+    nd_energy_set_t *restored = nd_energy_set_of(&restored_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(restored), 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &restored, store,
+                                 restored, store,
                                  nd_byte_store_port(&legacy), 0));
     TEST_ASSERT_EQUAL_INT64(25, nd_energy_set_read_raw(
-                                    &restored, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                    restored, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                     2));
     TEST_ASSERT_EQUAL_INT64(25, nd_energy_set_read_raw(
-                                    &restored, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                    restored, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                     ND_TARIFF_TOTAL));
 }
 
@@ -151,71 +161,76 @@ static void test_full_commits_then_retries_the_pulse(void)
 {
     nd_pulse_store_t *store = start_journal(FULL_JOURNAL_BYTES);
     TEST_ASSERT_NOT_NULL(store);
-    nd_energy_set_t set;
-    nd_energy_set_init(&set, 2000u);
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(set), 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &set, store, nd_byte_store_port(&legacy), 0));
+                                 set, store, nd_byte_store_port(&legacy), 0));
     for (int pulse = 0; pulse < 9; pulse++) {
         TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_pulse(
-                                     &set, store, ND_ENERGY_FORWARD, 1u));
+                                     set, store, ND_ENERGY_FORWARD, 1u));
     }
 
-    nd_energy_set_t restored;
-    nd_energy_set_init(&restored, 2000u);
+    nd_energy_set_storage_t restored_storage;
+
+    nd_energy_set_t *restored = nd_energy_set_of(&restored_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(restored), 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &restored, store,
+                                 restored, store,
                                  nd_byte_store_port(&legacy), 0));
     /* Eight pulses reached the generation 1 base; the ninth was retried
      * into the reset journal. No pulse is lost or counted twice. */
     TEST_ASSERT_EQUAL_INT64(45, nd_energy_set_read_raw(
-                                    &restored, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
+                                    restored, ND_ENERGY_CHANNEL_ACTIVE_IMPORT,
                                     1));
 }
 
 static void test_legacy_without_crc_is_not_silently_accepted(void)
 {
-    nd_energy_set_t legacy_set;
-    seed_set(&legacy_set);
+    nd_energy_set_storage_t legacy_set_storage;
+    nd_energy_set_t *legacy_set = nd_energy_set_of(&legacy_set_storage);
+    seed_set(legacy_set);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_save_legacy(
-                                 &legacy_set, nd_byte_store_port(&legacy), 0));
+                                 legacy_set, nd_byte_store_port(&legacy), 0));
 
     static uint8_t snapshot_memory[LEGACY_BYTES];
     static nd_block_ram_t snapshot_block;
     static nd_pulse_snapshot_storage_t snapshot;
     memset(snapshot_memory, 0x00, sizeof(snapshot_memory));
     memcpy(snapshot_memory, legacy_memory,
-           sizeof(uint32_t) + sizeof(nd_energy_set_t));
+           sizeof(uint32_t) + sizeof(nd_energy_set_storage_t));
     nd_block_ram_init(&snapshot_block, snapshot_memory, sizeof(snapshot_memory));
     nd_pulse_snapshot_config_t config = {
         .block = nd_block_ram_port(&snapshot_block),
         .offset = 0,
-        .blob_bytes = sizeof(nd_energy_set_t),
+        .blob_bytes = sizeof(nd_energy_set_storage_t),
     };
     TEST_ASSERT_EQUAL_INT(0, nd_pulse_snapshot_init(&snapshot, &config));
     nd_pulse_store_t *store = nd_pulse_snapshot_port(&snapshot);
 
-    uint8_t blob[sizeof(nd_energy_set_t)];
+    uint8_t blob[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
     TEST_ASSERT_EQUAL_INT(ND_PULSE_ERROR,
                           nd_pulse_store_base(store, blob, sizeof(blob),
                                               &length));
-    nd_energy_set_t rejected;
-    nd_energy_set_init(&rejected, 2000u);
+    nd_energy_set_storage_t rejected_storage;
+    nd_energy_set_t *rejected = nd_energy_set_of(&rejected_storage);
+    nd_energy_set_init(nd_energy_set_storage_of(rejected), 2000u);
     TEST_ASSERT_EQUAL_INT(-1,
-                          nd_idis_energy_load(&rejected, store,
+                          nd_idis_energy_load(rejected, store,
                                               nd_byte_store_port(&legacy), 0));
 
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_adopt(
-                                 &rejected, store, nd_byte_store_port(&legacy),
+                                 rejected, store, nd_byte_store_port(&legacy),
                                  0));
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_base(store, blob, sizeof(blob),
                                               &length));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 &rejected, store,
+                                 rejected, store,
                                  nd_byte_store_port(&legacy), 0));
     TEST_ASSERT_EQUAL_INT64(20000, nd_energy_set_read_raw(
-                                       &rejected,
+                                       rejected,
                                        ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1));
 }
 

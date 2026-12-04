@@ -1024,21 +1024,15 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         return -1;
     }
 
-    /* Demand owns a fixed arena in the instance instead of a resource block so
-     * the metadata budget counts stay unchanged. */
-    nd_arena_init(&ctx->demand_arena, ctx->demand_arena_buffer,
-                  sizeof(ctx->demand_arena_buffer));
-    ctx->demand = nd_demand_adapter_create(nd_arena_allocator(&ctx->demand_arena),
-                                           nd_mb_active_power_ptr(instance));
+    /* Demand and relay load control use instance storage; no heap. */
+    ctx->demand = nd_demand_adapter_init(
+        &ctx->demand_storage, nd_mb_active_power_ptr(instance));
     if (ctx->demand == NULL)
     {
         return -1;
     }
 
-    /* Relay load control owns a fixed arena in the instance like demand. */
-    nd_arena_init(&ctx->relay_state_arena, ctx->relay_state_buffer,
-                  sizeof(ctx->relay_state_buffer));
-    ctx->relay_control = load_control_create(nd_arena_allocator(&ctx->relay_state_arena));
+    ctx->relay_control = load_control_init(&ctx->relay_control_storage);
     if (ctx->relay_control == NULL)
     {
         return -1;

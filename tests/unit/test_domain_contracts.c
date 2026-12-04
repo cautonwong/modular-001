@@ -66,9 +66,16 @@ static void test_clock_and_disconnect_contracts(void)
 
 static void test_energy_demand_and_calendar_contracts(void)
 {
-    nd_energy_set_t energy = {0};
-    energy.active_import.slots[1].integer = 100;
-    energy.reactive_q4.slots[2].fraction = 7;
+    nd_energy_set_storage_t energy_storage= {0};
+    nd_energy_set_t *energy = nd_energy_set_of(&energy_storage);
+    nd_energy_channel_t import =
+        nd_energy_set_channel(energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT);
+    nd_energy_channel_t reactive =
+        nd_energy_set_channel(energy, ND_ENERGY_CHANNEL_REACTIVE_Q4);
+    import.slots[1].integer = 100;
+    reactive.slots[2].fraction = 7;
+    nd_energy_set_set_channel(energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT, &import);
+    nd_energy_set_set_channel(energy, ND_ENERGY_CHANNEL_REACTIVE_Q4, &reactive);
 
     nd_demand_history_t demand = {
         .last_value = 500,
@@ -90,8 +97,12 @@ static void test_energy_demand_and_calendar_contracts(void)
     };
     nd_activity_calendar_t calendar = {.active = bank, .has_passive = 0};
 
-    TEST_ASSERT_EQUAL_UINT32(100, energy.active_import.slots[1].integer);
-    TEST_ASSERT_EQUAL_UINT16(7, energy.reactive_q4.slots[2].fraction);
+    TEST_ASSERT_EQUAL_UINT32(
+        100, nd_energy_set_channel(energy, ND_ENERGY_CHANNEL_ACTIVE_IMPORT)
+                 .slots[1].integer);
+    TEST_ASSERT_EQUAL_UINT16(
+        7, nd_energy_set_channel(energy, ND_ENERGY_CHANNEL_REACTIVE_Q4)
+               .slots[2].fraction);
     TEST_ASSERT_EQUAL_UINT32(500, demand.last_value);
     TEST_ASSERT_EQUAL_UINT8(1, calendar.active.day_count);
     TEST_ASSERT_EQUAL_UINT16(1, calendar.active.days[0].actions[0].script_selector);

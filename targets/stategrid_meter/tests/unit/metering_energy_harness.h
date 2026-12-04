@@ -11,7 +11,6 @@
 #include <string.h>
 
 #include "domain/metering/metering.h"
-#include "infra/memory/arena.h"
 #include "infra/storage/block.h"
 #include "infra/storage/block_memory.h"
 #include "infra/storage/pulse_snapshot.h"
@@ -48,8 +47,7 @@ typedef struct {
 typedef struct {
     uint8_t eeprom[HARNESS_EEPROM_BYTES];
     uint8_t snapshot_memory[HARNESS_SNAPSHOT_BYTES];
-    uint8_t seed_memory[HARNESS_SEED_BYTES];
-    nd_arena_t seed_arena;
+    metering_storage_t seed_storage;
     nd_block_ram_t ram;
     harness_fault_block_t fault;
     nd_pulse_snapshot_storage_t storage;
@@ -147,17 +145,13 @@ static inline void harness_seed_snapshot(uint32_t steps)
         .save_step = HARNESS_SAVE_STEP,
     };
 
-    nd_arena_init(&harness.seed_arena, harness.seed_memory,
-                  sizeof(harness.seed_memory));
-    metering_state_t *state =
-        metering_create(nd_arena_allocator(&harness.seed_arena), &config);
+    metering_state_t *state = metering_init(&harness.seed_storage, &config);
     if (state == NULL) {
         return;
     }
     metering_add_pulses(state, ND_ENERGY_FORWARD, 1,
                         steps * HARNESS_PULSES_PER_STEP);
     legacy_energy_persist(nd_pulse_snapshot_port(&harness.storage), state);
-    metering_destroy(state, nd_arena_allocator(&harness.seed_arena));
 }
 
 static inline int harness_read_base(legacy_energy_record_t *record)

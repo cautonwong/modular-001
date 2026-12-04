@@ -268,9 +268,10 @@ static void test_every_profile_captures(void)
     objects = (nd_idis_objects_t){0};
     objects.clock.port = &clock;
     objects.reg.measurement = &measurement;
-    objects.reg.energy = &objects.energy;
-    nd_energy_set_init(&objects.energy, 2000);
-    (void)nd_energy_set_add_pulses(&objects.energy,
+    objects.reg.energy = objects.energy;
+    objects.energy = nd_energy_set_init(&objects.energy_storage, 2000);
+    objects.reg.energy = objects.energy;
+    (void)nd_energy_set_add_pulses(objects.energy,
                                    ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 0, 4000);
     nd_idis_average_init(&objects.average, &measurement);
     port = (nd_cosem_port_t){

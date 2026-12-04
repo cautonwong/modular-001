@@ -21,14 +21,25 @@ _Static_assert(sizeof(nd_demand_persist_t) <= 36u,
                "demand maxima must fit the persistent blank space");
 
 struct nd_demand_adapter {
-    nd_allocator_t *allocator;
+    nd_demand_registry_storage_t registry_storage;
     nd_demand_registry_t *registry;
+    nd_demand_storage_t demand_storage[ND_DEMAND_COUNT];
+    uint32_t slide_interval[1];
+    uint32_t slide_sliding[5];
+    nd_demand_entry_config_t entries[ND_DEMAND_COUNT];
     nd_demand_view_t views[ND_DEMAND_COUNT];
     uint32_t now;
     uint32_t last_second;
     uint32_t last_minute;
     uint8_t time_valid;
 };
+
+_Static_assert(sizeof(struct nd_demand_adapter)
+                   <= ND_DEMAND_ADAPTER_STORAGE_BYTES,
+               "nd_demand_adapter_storage_t is too small");
+_Static_assert(_Alignof(struct nd_demand_adapter)
+                   <= _Alignof(nd_demand_adapter_storage_t),
+               "nd_demand_adapter_storage_t is under-aligned");
 
 /* CRC-16/X-25, the same convention as the 698 frame check. */
 static uint16_t demand_crc16(const uint8_t *data, size_t size)
@@ -93,52 +104,44 @@ static void on_update(void *ctx, uint32_t oad, nd_demand_update_t update,
     view->start_time = adapter->now;
 }
 
-nd_demand_adapter_t *nd_demand_adapter_create(nd_allocator_t *allocator,
-                                              const int32_t *power)
+nd_demand_adapter_t *nd_demand_adapter_init(
+    nd_demand_adapter_storage_t *storage, const int32_t *power)
 {
-    nd_demand_entry_config_t entries[ND_DEMAND_COUNT];
     nd_demand_adapter_t *adapter;
 
-    if (allocator == NULL || power == NULL) {
+    if (storage == NULL || power == NULL) {
         return NULL;
     }
-    adapter = nd_alloc(allocator, sizeof(*adapter));
-    if (adapter == NULL) {
-        return NULL;
-    }
-    adapter->allocator = allocator;
+    memset(storage, 0, sizeof(*storage));
+    adapter = nd_demand_adapter_of(storage);
 
-    entries[0].power = power;
-    entries[0].output_oad = ND_DEMAND_OAD_INTERVAL;
-    entries[0].config.max_slide = 1;
-    entries[0].config.sliding = 5;
-    entries[0].config.slide_num = 1;
-    entries[0].config.mode = 0;
+    adapter->entries[0].power = power;
+    adapter->entries[0].output_oad = ND_DEMAND_OAD_INTERVAL;
+    adapter->entries[0].config.max_slide = 1;
+    adapter->entries[0].config.sliding = 5;
+    adapter->entries[0].config.slide_num = 1;
+    adapter->entries[0].config.mode = 0;
+    adapter->entries[0].config.slide = adapter->slide_interval;
 
-    entries[1].power = power;
-    entries[1].output_oad = ND_DEMAND_OAD_SLIDING;
-    entries[1].config.max_slide = 5;
-    entries[1].config.sliding = 1;
-    entries[1].config.slide_num = 5;
-    entries[1].config.mode = 1;
+    adapter->entries[1].power = power;
+    adapter->entries[1].output_oad = ND_DEMAND_OAD_SLIDING;
+    adapter->entries[1].config.max_slide = 5;
+    adapter->entries[1].config.sliding = 1;
+    adapter->entries[1].config.slide_num = 5;
+    adapter->entries[1].config.mode = 1;
+    adapter->entries[1].config.slide = adapter->slide_sliding;
 
+    nd_demand_registry_config_t registry_config = {
+        .entries = adapter->entries,
+        .demand_storage = adapter->demand_storage,
+        .count = ND_DEMAND_COUNT,
+    };
     adapter->registry =
-        nd_demand_registry_create(allocator, entries, ND_DEMAND_COUNT);
+        nd_demand_registry_init(&adapter->registry_storage, &registry_config);
     if (adapter->registry == NULL) {
-        nd_dealloc(allocator, adapter, sizeof(*adapter));
         return NULL;
     }
     return adapter;
-}
-
-void nd_demand_adapter_destroy(nd_demand_adapter_t *adapter,
-                               nd_allocator_t *allocator)
-{
-    if (adapter == NULL) {
-        return;
-    }
-    nd_demand_registry_destroy(adapter->registry, allocator);
-    nd_dealloc(allocator, adapter, sizeof(*adapter));
 }
 
 void nd_demand_adapter_on_second(nd_demand_adapter_t *adapter, uint32_t now)

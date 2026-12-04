@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "domain/metering/metering.h"
-#include "support/fake_allocator.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
 #include "targets/stategrid_meter/persistence/legacy_energy_record.h"
 
@@ -25,23 +24,18 @@ static const uint8_t GOLDEN_LEGACY_ENERGY[172] = {
     0x46, 0x45, 0x00, 0x00, 0x44, 0x43, 0x42, 0x41, 0x3A, 0xA7, 0x00, 0x00,
 };
 
-static unsigned char arena[512];
-static fake_allocator_t fake;
+static metering_storage_t storage;
 static metering_state_t *state;
 static legacy_energy_record_t record;
 
 void setUp(void)
 {
-    fake_allocator_init(&fake, arena, sizeof(arena));
     metering_config_t config = {2000, ND_CAL_ADD_POS | ND_CAL_ADD_NEG, 200};
-    state = metering_create(&fake.port, &config);
+    state = metering_init(&storage, &config);
     memset(&record, 0, sizeof(record));
 }
 
-void tearDown(void)
-{
-    metering_destroy(state, &fake.port);
-}
+void tearDown(void) {}
 
 static void test_legacy_offsets_are_frozen(void)
 {

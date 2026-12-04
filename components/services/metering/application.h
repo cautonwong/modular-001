@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-#include "domain/common/allocator.h"
 #include "domain/common/calendar.h"
 #include "domain/load_control/load_control.h"
 #include "domain/metering/demand.h"
@@ -27,13 +26,33 @@ typedef struct {
 
 typedef struct meter_application meter_application_t;
 
-meter_application_t *meter_application_create(
-    nd_allocator_t *allocator, metering_state_t *metering,
+/* The application holds four handles and the status record. */
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define METER_APPLICATION_STORAGE_BYTES 40u
+#else
+#define METER_APPLICATION_STORAGE_BYTES 20u
+#endif
+typedef union {
+    uint8_t bytes[METER_APPLICATION_STORAGE_BYTES];
+    uintptr_t align;
+} meter_application_storage_t;
+
+static inline meter_application_t *
+meter_application_of(meter_application_storage_t *storage)
+{
+    return (meter_application_t *)(void *)storage;
+}
+
+static inline const meter_application_t *
+meter_application_of_const(const meter_application_storage_t *storage)
+{
+    return (const meter_application_t *)(const void *)storage;
+}
+
+meter_application_t *meter_application_init(
+    meter_application_storage_t *storage, metering_state_t *metering,
     nd_demand_t *demand, load_control_state_t *load,
     const nd_tariff_table_t *tariff);
-
-void meter_application_destroy(meter_application_t *application,
-                               nd_allocator_t *allocator);
 
 void meter_application_on_second(meter_application_t *application,
                                  const meter_tick_t *tick);

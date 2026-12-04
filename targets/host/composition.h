@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "components/services/metering/application.h"
-#include "domain/common/allocator.h"
 #include "domain/common/parameter_store.h"
 #include "domain/common/store.h"
 #include "domain/load_control/load_control.h"
@@ -32,11 +31,26 @@ typedef struct {
 
 typedef struct host_composition host_composition_t;
 
-host_composition_t *host_composition_create(nd_allocator_t *allocator,
-                                            const host_config_t *config);
+#define HOST_COMPOSITION_STORAGE_BYTES 1040u
+typedef union {
+    uint8_t bytes[HOST_COMPOSITION_STORAGE_BYTES];
+    uint64_t align;
+} host_composition_storage_t;
 
-void host_composition_destroy(host_composition_t *composition,
-                              nd_allocator_t *allocator);
+static inline host_composition_t *
+host_composition_of(host_composition_storage_t *storage)
+{
+    return (host_composition_t *)(void *)storage;
+}
+
+static inline const host_composition_t *
+host_composition_of_const(const host_composition_storage_t *storage)
+{
+    return (const host_composition_t *)(const void *)storage;
+}
+
+host_composition_t *host_composition_init(host_composition_storage_t *storage,
+                                          const host_config_t *config);
 
 int host_composition_boot(host_composition_t *composition);
 

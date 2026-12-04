@@ -52,13 +52,11 @@ static void seal_steps(uint32_t steps, legacy_energy_record_t *record)
         .cal_word = ND_CAL_ADD_POS,
         .save_step = HARNESS_SAVE_STEP,
     };
-    static uint8_t memory[1024];
-    nd_arena_t arena;
+    static metering_storage_t storage;
     nd_metering_snapshot_t book;
     metering_state_t *state;
 
-    nd_arena_init(&arena, memory, sizeof(memory));
-    state = metering_create(nd_arena_allocator(&arena), &config);
+    state = metering_init(&storage, &config);
     TEST_ASSERT_NOT_NULL(state);
     metering_add_pulses(state, ND_ENERGY_FORWARD, 1,
                         steps * HARNESS_PULSES_PER_STEP);
@@ -66,7 +64,6 @@ static void seal_steps(uint32_t steps, legacy_energy_record_t *record)
     memset(record, 0, sizeof(*record));
     legacy_energy_encode(&book, record);
     legacy_energy_seal(record);
-    metering_destroy(state, nd_arena_allocator(&arena));
 }
 
 static void seed_ec1(uint32_t steps)

@@ -4,8 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/allocator.h"
-
 /*
  * The two ACC-MET-005 demand objects on the active-power source:
  *   0x11000201 interval: 5-minute block, publishes every 5 minutes.
@@ -30,11 +28,27 @@ typedef struct {
 
 typedef struct nd_demand_adapter nd_demand_adapter_t;
 
-nd_demand_adapter_t *nd_demand_adapter_create(nd_allocator_t *allocator,
-                                              const int32_t *power);
+/* Owns the registry, both demand objects, their slide buffers and entries. */
+#define ND_DEMAND_ADAPTER_STORAGE_BYTES 288u
+typedef union {
+    uint8_t bytes[ND_DEMAND_ADAPTER_STORAGE_BYTES];
+    uint64_t align;
+} nd_demand_adapter_storage_t;
 
-void nd_demand_adapter_destroy(nd_demand_adapter_t *adapter,
-                               nd_allocator_t *allocator);
+static inline nd_demand_adapter_t *
+nd_demand_adapter_of(nd_demand_adapter_storage_t *storage)
+{
+    return (nd_demand_adapter_t *)(void *)storage;
+}
+
+static inline const nd_demand_adapter_t *
+nd_demand_adapter_of_const(const nd_demand_adapter_storage_t *storage)
+{
+    return (const nd_demand_adapter_t *)(const void *)storage;
+}
+
+nd_demand_adapter_t *nd_demand_adapter_init(
+    nd_demand_adapter_storage_t *storage, const int32_t *power);
 
 /*
  * One wall-clock second. A repeated second is ignored, a gap restarts the

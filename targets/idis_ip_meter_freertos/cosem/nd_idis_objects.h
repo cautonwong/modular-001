@@ -36,7 +36,8 @@ typedef struct {
     nd_idis_register_state_t reg;
     nd_idis_profiles_t profiles;
     nd_idis_event_state_t event;
-    nd_energy_set_t energy;
+    nd_energy_set_storage_t energy_storage;
+    nd_energy_set_t *energy;
     nd_idis_demand_state_t demand[ND_IDIS_DEMAND_MAX];
     nd_idis_average_power_t average_power[2];
     nd_idis_demand_acc_t demand_acc[ND_IDIS_DEMAND_MAX];

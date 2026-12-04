@@ -229,7 +229,7 @@ static int load_persisted(void)
     /* A present journal that cannot load the book would keep running on the
      * zero book and silently drop the billing register; fail the boot. */
     if (nd_idis_energy_load(
-            &g_idis_app.objects.energy,
+            g_idis_app.objects.energy,
             nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage), eeprom,
             EEPROM_ENERGY) != 0) {
         return -1;
@@ -279,7 +279,7 @@ static void save_persisted(void)
     mcu_clear_watchdog();
     nd_store_t *eeprom = board_store_port(&g_idis_app.board);
     (void)nd_idis_clock_save(&g_idis_app.objects.clock, eeprom, EEPROM_CLOCK);
-    (void)nd_idis_energy_save(&g_idis_app.objects.energy,
+    (void)nd_idis_energy_save(g_idis_app.objects.energy,
                               nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
                               eeprom, EEPROM_ENERGY);
     (void)nd_ic_demand_save(g_idis_app.objects.demand, eeprom, EEPROM_DEMAND);
@@ -320,7 +320,7 @@ static int save_energy_book(void *ctx)
     /* A reset is not a pulse: fold it into a new base and reset the journal
      * before reporting success, or replay would resurrect the cleared bills. */
     int result = nd_idis_energy_commit(
-        &g_idis_app.objects.energy,
+        g_idis_app.objects.energy,
         nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
         board_store_port(&g_idis_app.board), EEPROM_ENERGY);
     if (result == 0) {
@@ -366,7 +366,8 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     };
 
     nd_idis_clock_init(&g_idis_app.objects.clock, &g_idis_app.composition.clock_port);
-    nd_energy_set_init(&g_idis_app.objects.energy, 2000);
+    g_idis_app.objects.energy = nd_energy_set_init(
+        &g_idis_app.objects.energy_storage, 2000);
     nd_idis_average_init(&g_idis_app.objects.average, &g_idis_app.composition.measurement);
     nd_pq_config_t pq_config = {
         .voltage_sag = 2000,
@@ -449,7 +450,7 @@ static int init_objects(nd_idis_calibration_status_t calibration)
     nd_idis_image_bind_store(&g_idis_app.objects.image, board_flash_port(&g_idis_app.board), FLASH_IMAGE);
 
     g_idis_app.objects.reg.clock = &g_idis_app.objects.clock;
-    g_idis_app.objects.reg.energy = &g_idis_app.objects.energy;
+    g_idis_app.objects.reg.energy = g_idis_app.objects.energy;
     g_idis_app.objects.reg.save_energy = save_energy_book;
     g_idis_app.objects.reg.measurement = &g_idis_app.composition.measurement;
 #ifndef IDIS_PHASES
@@ -548,7 +549,7 @@ static void accumulate_energy(void)
     }
     uint32_t pulses = nd_idis_energy_pulses(
         &g_idis_app.composition.energy_pulse_fraction, power.value,
-        g_idis_app.objects.energy.meter_const);
+        nd_energy_set_meter_const(g_idis_app.objects.energy));
     if (pulses > 0) {
         nd_energy_direction_t direction =
             power.value < 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
@@ -560,7 +561,7 @@ static void accumulate_energy(void)
         for (uint32_t pulse = 0; pulse < pulses; pulse++) {
             /* Each append programs flash, and FULL commits before retrying. */
             mcu_clear_watchdog();
-            if (nd_idis_energy_pulse(&g_idis_app.objects.energy, store, direction,
+            if (nd_idis_energy_pulse(g_idis_app.objects.energy, store, direction,
                                      tariff) != 0) {
                 g_idis_app.composition.energy_commit_pending = 1;
             }
@@ -593,7 +594,7 @@ static void save_critical_state(void)
      * none since the last commit, the base is already current. */
     if (g_idis_app.composition.energy_appends_pending
         && nd_idis_energy_commit(
-               &g_idis_app.objects.energy,
+               g_idis_app.objects.energy,
                nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage), eeprom,
                EEPROM_ENERGY) == 0) {
         g_idis_app.composition.energy_appends_pending = 0;
@@ -693,7 +694,7 @@ static void on_second(uint32_t seconds)
     }
     if (g_idis_app.composition.energy_commit_pending
         && nd_idis_energy_commit(
-               &g_idis_app.objects.energy,
+               g_idis_app.objects.energy,
                nd_pulse_store_port(&g_idis_app.composition.energy_pulse_storage),
                board_store_port(&g_idis_app.board), EEPROM_ENERGY) == 0) {
         g_idis_app.composition.energy_commit_pending = 0;

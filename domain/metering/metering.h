@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-#include "domain/common/allocator.h"
 #include "domain/metering/energy.h"
 
 /*
@@ -11,6 +10,23 @@
  * metering.c. Callers hold an opaque handle and never touch its layout.
  */
 typedef struct metering_state metering_state_t;
+
+#define METERING_STORAGE_BYTES 228u
+typedef union {
+    uint8_t bytes[METERING_STORAGE_BYTES];
+    uint32_t align;
+} metering_storage_t;
+
+static inline metering_state_t *metering_of(metering_storage_t *storage)
+{
+    return (metering_state_t *)(void *)storage;
+}
+
+static inline const metering_state_t *
+metering_of_const(const metering_storage_t *storage)
+{
+    return (const metering_state_t *)(const void *)storage;
+}
 
 typedef struct {
     uint32_t meter_const;
@@ -24,10 +40,8 @@ typedef struct {
     nd_energy_amount_t month;
 } nd_metering_snapshot_t;
 
-metering_state_t *metering_create(nd_allocator_t *allocator,
-                                  const metering_config_t *config);
-
-void metering_destroy(metering_state_t *state, nd_allocator_t *allocator);
+metering_state_t *metering_init(metering_storage_t *storage,
+                                const metering_config_t *config);
 
 void metering_configure(metering_state_t *state, const metering_config_t *config);
 
