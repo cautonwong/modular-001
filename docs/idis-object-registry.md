@@ -23,7 +23,8 @@ ROM 和 RAM 来自 2026-11-19 的构建：pinned ARM GNU 14.3.rel1（GitHub CI �
 | 全量条目含访问权限（约 8 B/条） | 2832 B |
 | object_list 响应大小（约 28 B/条） | 9912 B |
 
-ROM 预算 103 KiB（105472 B），数值为 checker 口径：
+当前 ROM 预算 100 KiB（102400 B）。下表是 2026-11-19 的历史实测，
+余量按当时的 105,472 B 上限计算：
 
 | lane | pinned ARM 14.3.rel1 | local Zephyr 14.3.0 |
 |---|---:|---:|

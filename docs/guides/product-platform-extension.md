@@ -282,8 +282,8 @@ target 检查。
 - `stategrid_meter`。legacy 编译、ARM 严格编译、持久化偏移、实例边界、
   mbase 访问、固件链接。
 - `idis_single`。一个 CMake 目录构建四个镜像（裸机/FreeRTOS × poll/irq）、
-  `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、103 KiB
-  预算断言）、16 个 Python 验收用例。
+  `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、100 KiB
+  预算断言）、17 个 Python 验收用例。
 - `host`。共享单元测试，另跑 strict 和 analyzer 两层。
 - `msta`。没有 build descriptor，矩阵跳过。
 
