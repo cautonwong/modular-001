@@ -204,7 +204,9 @@ static void test_verify_maps_silent_and_error(void)
     uint16_t response_len = 0;
     uint16_t rn_len = 0;
     uint16_t apdu_len_add = 0;
+    unsigned i;
 
+    memset(rn_store, 0xA5, sizeof(rn_store));
     verify_rsp.result = 0;
     result = nd698_esam_verify(&fake_port, NULL, &fields,
                                (nd_mut_span_t){ data, sizeof(data), 0 }, mac,
@@ -213,7 +215,11 @@ static void test_verify_maps_silent_and_error(void)
     TEST_ASSERT_EQUAL_INT(ND698_STATUS_SILENT, result.status);
     TEST_ASSERT_EQUAL_UINT16(0, rn_len);
     TEST_ASSERT_EQUAL_UINT16(0, apdu_len_add);
+    for (i = 0; i < sizeof(rn_store); i++) {
+        TEST_ASSERT_EQUAL_UINT8(0x00, rn_store[i]);
+    }
 
+    memset(rn_store, 0xA5, sizeof(rn_store));
     verify_rsp.result = -1;
     result = nd698_esam_verify(&fake_port, NULL, &fields,
                                (nd_mut_span_t){ data, sizeof(data), 0 }, mac,
@@ -221,6 +227,9 @@ static void test_verify_maps_silent_and_error(void)
                                &response_len, &rn_len, &apdu_len_add);
     TEST_ASSERT_EQUAL_INT(ND698_STATUS_ERROR, result.status);
     TEST_ASSERT_EQUAL_INT(DAR_UNAUTHORIZED, result.dar);
+    for (i = 0; i < sizeof(rn_store); i++) {
+        TEST_ASSERT_EQUAL_UINT8(0x00, rn_store[i]);
+    }
 }
 
 static void test_encode_appends_mac_tail(void)

@@ -5,6 +5,7 @@
 
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/fr_698_esam.h"
+#include "domain/common/secure_wipe.h"
 #include "domain/common/status.h"
 #include "domain/security/esam_result.h"
 #include "domain/security/security_mode.h"
@@ -74,6 +75,7 @@ static int verify_sid(nd_dl698_esam_ctx_t *esam,
     output.data_len = req->capacity;
     (void)fr_698_handle_esam(esam->instance, &input, &output);
     if (output.esam_err_no != ESAM_STATUS_OK) {
+        nd_secure_wipe(req->out, req->capacity);
         rsp->result = -1;
         return 0;
     }
@@ -115,11 +117,14 @@ static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
     output.MAC_data = req->mac_out;
     (void)fr_698_handle_esam(esam->instance, &input, &output);
     if (output.esam_err_no != ESAM_STATUS_OK) {
+        nd_secure_wipe(req->out, req->capacity);
         rsp->result = -1;
         return 0;
     }
     if (!nd_esam_mac_optional_matches(output.MAC_data, output.MAC_len,
                                       req->mac, req->mac_len)) {
+        /* The chip may already have decrypted into out; do not leave it. */
+        nd_secure_wipe(req->out, req->capacity);
         rsp->result = -1;
         return 0;
     }
@@ -165,9 +170,11 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     }
     if (result < 0) {
         rsp->result = 0;
+        nd_secure_wipe(rn_buf, sizeof(rn_buf));
         return 0;
     }
     rsp->result = 1;
+    nd_secure_wipe(rn_buf, sizeof(rn_buf));
     return 0;
 }
 
@@ -304,6 +311,8 @@ static int esam_encode(void *ctx,
         rsp->mac_len = output.MAC_len;
         return 0;
     }
+    /* A failed encode must not leave a partial MAC in the caller buffer. */
+    nd_secure_wipe(req->mac_out, req->mac_capacity);
     rsp->result = -1;
     return -1;
 }
@@ -326,6 +335,7 @@ static int esam_report_sign(void *ctx,
     (void)get_upreport_esam_rn_mac(esam->instance, (uint8_t *)req->data,
                                    req->data_len, mac);
     memcpy(req->mac_out, mac, 4);
+    nd_secure_wipe(mac, sizeof(mac));
     rsp->result = 1;
     rsp->mac_len = 4;
     return 0;

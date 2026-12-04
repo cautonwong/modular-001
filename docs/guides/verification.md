@@ -182,6 +182,11 @@ Assertions/Preconditions 总数，所以计数口径必须稳定：CI 用 CBMC 5
   定长标量的返回值不超过剩余字节，帧长不足时返回 0 且不越界读取；递归的
   array/structure 由 `tests/unit/test_nd698_axdr_codec.c` 覆盖，CBMC 5.12 无法
   在可用规模内编码该递归。
+- `formal/cbmc/ota_header.c`：OTA 签名头（112 字节）和 16 字节上限的 payload
+  缓冲区符号化，payload 长度在界内符号化。CBMC 证明 `nd_ota_verify_image` 在
+  magic、版本、回滚计数、长度、SHA-256 和注入 Ed25519 端口各分支上的读取都
+  不越界，返回值属于契约错误码；去掉长度相等检查并用符号长度做哈希的变异会
+  被证明报出 payload 越界读取。
 - `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
   CBMC 证明 base 记录和 journal header 的解析不越界，magic、version、长度或
   代际不匹配时不接受，接受时字段与 CRC 一致。

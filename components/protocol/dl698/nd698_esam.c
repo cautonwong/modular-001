@@ -5,6 +5,7 @@
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_security.h"
+#include "domain/common/secure_wipe.h"
 #include "domain/security/security_mode.h"
 
 static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
@@ -120,6 +121,22 @@ static void fill_request(nd_dl698_esam_verify_req_t *req,
     req->mac_encoded_len = fields->mac_encoded_len;
 }
 
+/* A rejected verification leaves no RN behind: the port stores the nonce
+ * before it runs the chip check, so clear both the local request copies and
+ * the caller's store on every non-OK outcome. */
+static nd698_result_t esam_reject(nd698_result_t result,
+                                  nd_dl698_esam_verify_req_t *req,
+                                  nd_dl698_esam_verify_rsp_t *rsp,
+                                  uint8_t *rn_store, uint16_t rn_capacity)
+{
+    nd_secure_wipe(req, sizeof(*req));
+    nd_secure_wipe(rsp, sizeof(*rsp));
+    if (rn_store != NULL) {
+        nd_secure_wipe(rn_store, rn_capacity);
+    }
+    return result;
+}
+
 nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
                                  const nd698_esam_fields_t *fields,
                                  nd_mut_span_t data, uint8_t *mac_out,
@@ -148,15 +165,15 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
     req.rn_store_capacity = rn_capacity;
     memset(&rsp, 0, sizeof(rsp));
     if (port->verify(ctx, &req, &rsp) != 0) {
-        return result;
+        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
     }
     if (rsp.result < 0) {
-        return result;
+        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
     }
     if (rsp.result == 0) {
         result.status = ND698_STATUS_SILENT;
         result.dar = 0;
-        return result;
+        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
     }
     *response_len = rsp.out_len;
     *rn_len = rsp.rn_len;

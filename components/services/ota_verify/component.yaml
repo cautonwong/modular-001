@@ -1,0 +1,6 @@
+name: services.ota_verify
+version: 0.1.0
+layer: services
+paths: [components/services/ota_verify]
+dependencies: []
+legacy: false

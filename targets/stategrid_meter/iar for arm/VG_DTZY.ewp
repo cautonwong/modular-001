@@ -2584,6 +2584,9 @@
                 <name>$PROJ_DIR$\..\..\..\domain\common\timer.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\domain\common\secure_wipe.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\targets\stategrid_meter\app\display\backlight.c</name>
             </file>
             <file>

@@ -4,6 +4,7 @@
 
 #include "components/core/types/utils.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
+#include "domain/common/secure_wipe.h"
 
 /* CONNECT mechanism modes on the wire. */
 enum {
@@ -60,6 +61,14 @@ static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
     } else if (sink->dropped != NULL) {
         (*sink->dropped)++;
     }
+}
+
+/* The session's RN is authentication state; release, timeout and forced
+ * disconnect must not leave it for a later session. */
+static void clear_session_rn(nd698_session_t *session)
+{
+    nd_secure_wipe(session->rn, sizeof(session->rn));
+    session->rn_len = 0;
 }
 
 static void parse_body(nd698_connect_t *connect, const uint8_t *p)
@@ -412,6 +421,7 @@ int nd698_session_release(nd698_session_t *session,
     session->phase = ND698_SESSION_NONE;
     session->connect_deadline = 0;
     session->esam_deadline = 0;
+    clear_session_rn(session);
     return 1;
 }
 
@@ -432,6 +442,7 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
         session->phase = ND698_SESSION_NONE;
         session->connect_deadline = 0;
         session->esam_deadline = 0;
+        clear_session_rn(session);
     }
 }
 
@@ -460,6 +471,7 @@ int nd698_session_disconnect(nd698_session_t *session,
         session->phase = ND698_SESSION_NONE;
         session->connect_deadline = 0;
         session->esam_deadline = 0;
+        clear_session_rn(session);
     }
     return 0;
 }
