@@ -377,6 +377,7 @@ def main() -> int:
         ("check:protocol-size", [sys.executable, str(root / "tools/check_protocol_size.py")]),
         ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),
         ("check:evidence-stale", [sys.executable, str(root / "tools/check_evidence_stale.py")]),
+        ("check:legacy-compat", [sys.executable, str(root / "tools/check_legacy_compat.py")]),
         ("check:product-callers", [sys.executable, str(root / "tools/check_product_callers.py")]),
         ("check:component-standard", [sys.executable, str(root / "tools/check_component_standard.py")]),
         ("check:board-modes", [str(root / "tools/check-board-modes.sh")]),
