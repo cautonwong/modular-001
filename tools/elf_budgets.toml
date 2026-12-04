@@ -65,7 +65,11 @@ bin = "stategrid/stategrid.bin"
 map = "stategrid/stategrid.map"
 analysis = ["stategrid/analysis"]
 symbols = "stategrid/stategrid-objects.tsv"
+# LTO partition hashing measures the same sources +/-~52 B when the checkout
+# path changes; the tolerance covers that, while the W0-02 ceiling is 16,780 B
+# higher, so a real regression still fails.
 rom_limit = 195720
+rom_tolerance = 64
 ram_bytes = 32768
 ram_limit = 34536
 ram_target_deferred = "W1-04/W2-02"

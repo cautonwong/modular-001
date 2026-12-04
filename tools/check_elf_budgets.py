@@ -78,6 +78,7 @@ class Target:
     analysis: list
     rom_limit: int
     ram_bytes: int
+    rom_tolerance: int = 0
     ram_usage_percent: float = 80.0
     ram_limit: int | None = None
     ram_target_deferred: str | None = None
@@ -402,10 +403,11 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
                 f"{target.name}: ROM span {rom} != check_idis_firmware "
                 f"{image.legacy_rom} (delta {rom - image.legacy_rom})")
         report["legacy_rom"] = image.legacy_rom
-    if rom > target.rom_limit:
+    rom_ceiling = target.rom_limit + target.rom_tolerance
+    if rom > rom_ceiling:
         failures.append(
             f"{target.name}: ROM {rom} > limit {target.rom_limit} "
-            f"by {rom - target.rom_limit} B")
+            f"+ tolerance {target.rom_tolerance} by {rom - rom_ceiling} B")
 
     data, bss = ram_totals(image.sections)
     static = data + bss
@@ -506,8 +508,10 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
 def print_report(image: Image, target: Target, report: dict) -> None:
     rom = report["rom"]
     print(f"TARGET {target.name}")
+    rom_ceiling = target.rom_limit + target.rom_tolerance
     print(f"  ROM load span {rom} B / limit {target.rom_limit} B "
-          f"(headroom {target.rom_limit - rom} B)")
+          f"+ tolerance {target.rom_tolerance} B "
+          f"(headroom {rom_ceiling - rom} B)")
     if report.get("legacy_rom") is not None:
         print(f"  check_idis_firmware ROM {report['legacy_rom']} B "
               f"(delta {rom - report['legacy_rom']} B)")
@@ -556,6 +560,8 @@ def load_targets(config_path: Path, build_root: Path | None) -> list[Target]:
             analysis=analysis,
             symbols=resolve("symbols"),
             rom_limit=entry["rom_limit"],
+            rom_tolerance=int(entry.get(
+                "rom_tolerance", settings.get("rom_tolerance", 0))),
             ram_bytes=entry["ram_bytes"],
             ram_usage_percent=float(entry.get(
                 "ram_usage_percent", settings.get("ram_usage_percent", 80))),
