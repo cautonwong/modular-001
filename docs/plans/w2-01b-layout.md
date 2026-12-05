@@ -23,7 +23,7 @@ SoC files that used `core.types` now use C11 headers and file-local helpers.
 Enforcement is compiler visibility, not a regex: each CMake library compiles
 against a generated include view that contains symlinks only to its allowed
 plane roots. A forbidden include therefore fails with "No such file or
-directory". `tools/check_build_visibility.py` compiles negative fixtures
+directory". `tools/checks/check_build_visibility.py` compiles negative fixtures
 through the same views, with positive controls, and is wired into CI.
 
 ## 2. Path mapping
@@ -138,14 +138,14 @@ global was removed with the unused function.
 ## 6. Guards
 
 - CMake PRIVATE include views: forbidden plane/product include fails compile.
-- `tools/check_build_visibility.py`: negative fixtures for domains -> infra,
+- `tools/checks/check_build_visibility.py`: negative fixtures for domains -> infra,
   domains -> components, infra -> components, infra -> domains,
   components -> infra and stategrid -> idis, plus positive controls for
   domains, components -> core, components -> domains, infra and own target.
-- `tools/check_component_standard.py`: bans the old roots `domain/`,
+- `tools/checks/check_component_standard.py`: bans the old roots `domain/`,
   `products/`, `infra/foundation`, `targets/stategrid_meter` and
   `targets/idis_single`; `components/core` is a valid component root.
-- `tools/check_layers.py` and `tools/check_components.py`: four plane roots,
+- `tools/checks/check_layers.py` and `tools/checks/check_components.py`: four plane roots,
   core inside components, no infra -> components edge.
 - `git grep` over code and build files has zero references to the old roots
   and zero `infra/foundation` or `domains/*/ports` references.

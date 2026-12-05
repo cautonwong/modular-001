@@ -45,7 +45,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   总线测量约束。
 - **ROM**：P-a/P-c/P-b 的差值（−112 B、+48 B、+176..192 B）只是那次测量的
   记录。当前镜像的绝对占用和 103 KiB 余量不在本文复制：CI 的
-  `<target>:firmware` 步骤运行 `tools/check_idis_firmware.py` 并打印 ELF
+  `<target>:firmware` 步骤运行 `tools/checks/check_idis_firmware.py` 并打印 ELF
   section 实测值，以那份输出为准。
 - **并发两趟的计数一致性（已修）**：原实现 count 趟和 write 趟是两次独立扫描，
   两趟之间 append 会让数组头计数与行数/行集不一致，reset 则会让 header 计数
@@ -192,7 +192,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   只会丢字节；长度、命令或 XOR 校验失败后解析器丢弃该帧并在下一个 `0x68`
   重同步。所以溢出最多让一次 release 丢失，不会让半帧或乱序字节被接受；
   当前没有溢出计数或事件，这是有意保留的 fail-closed 行为。
-- 可达性是确定性门禁：`tools/check_idis_firmware.py` 除符号表外，还要求
+- 可达性是确定性门禁：`tools/checks/check_idis_firmware.py` 除符号表外，还要求
   `board_ir_read` 和 `nd_maintenance_feed` 在 `main`、`idis_app_tick` 或
   `on_second` 里有直接 BL。`on_second` 当前被内联进前两者；允许它作为
   调用者，编译器选择不内联时门禁不会误报。门禁还要求
@@ -201,7 +201,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - ROM（Arm GNU 14.3.Rel1，HEAD 04003461 对比本次）：baremetal poll/irq
   各 +336 B，FreeRTOS poll/irq 各 +320 B，RAM 各 +8 B（parser 状态）。
   R3-B 的 release marker 另加 +120/+112 B ROM、+16 B RAM；最终数字以 CI
-  `<target>:firmware` 的 `tools/check_idis_firmware.py` 输出为准。
+  `<target>:firmware` 的 `tools/checks/check_idis_firmware.py` 输出为准。
 - 释放动作是 operator-confirmed 的破坏性操作，把 22 个 profile ring 全部
   reset：每个 ring 的 entries 清零、写一条 reset mark、清掉 hold，ring 内
   已写入的 v4 记录随 reset 丢弃。reset 只擦当前 head 扇区，pre-v4 旧字节

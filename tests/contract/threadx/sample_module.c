@@ -1,5 +1,5 @@
 /* Contract-compile sample for the ThreadX Modules PIC/PID build flags.
- * Compiled (not run) by tools/check_module_contracts.sh with
+ * Compiled (not run) by tools/checks/check_module_contracts.sh with
  * -fPIC -msingle-pic-base -mpic-register=r9. The extern table forces a PIC
  * relocation, so a dropped -fPIC produces a non-relocatable absolute access. */
 extern const int nd_sample_table[4];

@@ -19,7 +19,7 @@ board. This target assumes a dual Cortex-M33 MCXN947 and maps:
 The same physical shared blob is included by both images as `NOLOAD`; Core 0
 initializes it, Core 1 only attaches. **No HIL or silicon measurement exists**
 and Renode has no MCXN947 dual-core model in this environment, so the
-`tools/check_renode_dualcore.py` smoke reports an explicit SKIP (exit 2, or 1
+`tools/checks/check_renode_dualcore.py` smoke reports an explicit SKIP (exit 2, or 1
 under `--strict`). Do not claim real dual-core execution.
 
 ## Cross-core contract

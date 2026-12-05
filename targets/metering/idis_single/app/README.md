@@ -8,11 +8,11 @@ cmake -S targets/metering/idis_single/build -B build/idis-baremetal -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/arm-none-eabi.cmake" \
     -DAPP_RUNTIME=baremetal -DND_BOARD_TRANSPORT=poll
 cmake --build build/idis-baremetal
-python3 tools/check_idis_firmware.py \
+python3 tools/checks/check_idis_firmware.py \
     build/idis-baremetal/idis_baremetal_poll.elf
 
 # Host tests and all four images in one run.
-./tools/check-idis-prep.sh /tmp/idis-host /tmp/idis-fw
+./tools/checks/check-idis-prep.sh /tmp/idis-host /tmp/idis-fw
 ```
 
 The default build is the 104 single-phase product (`IDIS_PHASES=1`). A future 105 target can reserve the same code with `-DIDIS_PHASES=3`; no 105 board or product is built yet.

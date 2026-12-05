@@ -1,5 +1,5 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
-# The last line is `total <lines>`. Refresh with tools/check_protocol_size.py --update; ceilings only go down.
+# The last line is `total <lines>`. Refresh with tools/checks/check_protocol_size.py --update; ceilings only go down.
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 291
 components/protocol/dl645/nd645_frame.c 121

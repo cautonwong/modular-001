@@ -35,6 +35,6 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/board.elf
     VERBATIM)
 add_custom_target(board_elf ALL DEPENDS ${CMAKE_BINARY_DIR}/board.elf)
 add_custom_command(TARGET board_elf POST_BUILD
-    COMMAND python3 ${ROOT}/tools/size_report.py ${CMAKE_NM}
+    COMMAND python3 ${ROOT}/tools/generators/size_report.py ${CMAKE_NM}
             ${CMAKE_BINARY_DIR}/board.elf
     VERBATIM)

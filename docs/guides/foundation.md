@@ -41,8 +41,8 @@
 - `infra/` 不能 include core、domains、components 或 targets。SoC 文件
   （`nd_v8500_irq.c`、`v8500_for_single.c`）只用 C11 头和 SoC 文件内的
   local helper；`check:layers`、`check:build-visibility` 和
-  `tools/check_build_visibility.py` 的 `infra -> components` 负例覆盖。
-- `tools/check-arm.sh` 严格编译 `domains/` 和 `components/`；公开头通过
+  `tools/checks/check_build_visibility.py` 的 `infra -> components` 负例覆盖。
+- `tools/checks/check-arm.sh` 严格编译 `domains/` 和 `components/`；公开头通过
   临时 TU include 检查独立可编译，不引入 host libc。
 - 一个组件一个公开头。FIFO 只有 `components/core/fifo/fifo.h` 一个存储类型。
   在 domain 或 components 里定义第二套 FIFO 结构会被 `check:layers`/

@@ -49,7 +49,7 @@ State Grid 的 100 KiB 保持为 ENDSTATE 的长期目标，需 W4–W8 杠杆�
 ## Evidence
 
 - `evidence/W2-02.md`（符号级地板、预算对比、验收计数）。
-- `tools/check_legacy_compat.py`（172 B corpus + 4 个负例）。
+- `tools/checks/check_legacy_compat.py`（172 B corpus + 4 个负例）。
 - State Grid 验收 116/116、IDIS 17/17、host:strict 172/172。
 - `tools/elf_budgets.toml` 与 `targets/metering/stategrid_single/firmware/gnu/link.ld`。
 

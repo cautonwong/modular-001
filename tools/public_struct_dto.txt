@@ -1,4 +1,4 @@
-# Reviewed immutable data-transfer records for tools/check_public_structs.py.
+# Reviewed immutable data-transfer records for tools/checks/check_public_structs.py.
 # Format: <path> <name> <reason>. A registration must have a definition and a
 # reason; making the type opaque later leaves a stale entry and fails CI.
 # Allowed: value/config/snapshot records passed by value or const T *, and

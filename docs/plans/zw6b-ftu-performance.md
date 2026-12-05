@@ -593,5 +593,5 @@ MTBF ≥50,000 h（P-40 B）。早期用可靠性预计和加速寿命试验，�
 - IDIS ROM load span 和余量：`docs/ROADMAP.md`，2026-11-23。
 - `ACC-PERF-001` 的 pass 计数边界：`docs/firmware-acceptance-matrix.md`。
 - 验收用例格式：`docs/guides/acceptance-case.md`。
-- 门禁实现：`tools/ci_matrix.py`、`tools/check_idis_firmware.py`、`tools/check_rom_budget_docs.py`、`tools/check_acceptance_matrix.py`、`tools/check_doc_evidence.py`、`tools/check_rtos_model.py`。
+- 门禁实现：`tools/ci_matrix.py`、`tools/checks/check_idis_firmware.py`、`tools/checks/check_rom_budget_docs.py`、`tools/checks/check_acceptance_matrix.py`、`tools/check_doc_evidence.py`、`tools/checks/check_rtos_model.py`。
 - 消费方：`docs/plans/zw6b-ftu-prd.md`、`docs/plans/zw6b-ftu-implementation-plan.md`。

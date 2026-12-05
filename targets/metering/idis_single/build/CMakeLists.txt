@@ -229,6 +229,6 @@ set_target_properties(${IMAGE_NAME} PROPERTIES SUFFIX ".elf")
 add_custom_command(TARGET ${IMAGE_NAME} POST_BUILD
     COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${IMAGE_NAME}>
             ${CMAKE_BINARY_DIR}/${IMAGE_NAME}.bin
-    COMMAND python3 ${ROOT}/tools/size_report.py ${CMAKE_NM}
+    COMMAND python3 ${ROOT}/tools/generators/size_report.py ${CMAKE_NM}
             $<TARGET_FILE:${IMAGE_NAME}> ${CMAKE_BINARY_DIR}/${IMAGE_NAME}.bin
     VERBATIM)

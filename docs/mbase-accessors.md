@@ -100,7 +100,7 @@ uint8_t nd_tariff_switch_period(struct nd_tariff_state *, uint8_t slot);
 
 每个阶段独立提交，并以 `./ci.sh` 全绿加专项检查结束。
 
-- P0 脚手架。已完成。`nd_store_t` 的文件实现、`backupfiles/` 持久化回归、`tools/check_mbase_access.py` 加 allowlist。初始基线 1536 次访问、162 次布局操作、56 个文件。
+- P0 脚手架。已完成。`nd_store_t` 的文件实现、`backupfiles/` 持久化回归、`tools/checks/check_mbase_access.py` 加 allowlist。初始基线 1536 次访问、162 次布局操作、56 个文件。
 - P1 持久化收口。已完成。生成 `meter_record.h` 的 offset/size 宏，24 个文件的 `offsetof` 机械替换；布局操作先降到 21，收尾后只剩生成头。
 - P2 适配器收口。已完成。6 个 adapter 文件 117 处访问改为生成宏，adapter 目录直接访问为 0。
 - P3 上下文迁移。已完成。事件、冻结、费率、安全、上报、显示、继电器、运行状态、计量和入口文件全部改为生成宏。没有新增领域端口，现有端口加宏访问器已满足跨层边界。
@@ -123,8 +123,8 @@ uint8_t nd_tariff_switch_period(struct nd_tariff_state *, uint8_t slot);
 
 ## 7. 验证
 
-- `tools/check_mbase_access.py`：统计每个文件直接字段访问，allowlist 只减不增；新增访问直接失败。2026-11-12 归零。
-- `tools/gen_meter_record.py --check`：生成头与结构体定义不一致时失败，CI 已接入。
+- `tools/checks/check_mbase_access.py`：统计每个文件直接字段访问，allowlist 只减不增；新增访问直接失败。2026-11-12 归零。
+- `tools/generators/gen_meter_record.py --check`：生成头与结构体定义不一致时失败，CI 已接入。
 - `tests/unit/test_file_persistence.c`：1368 字节 mbase 镜像的保存、重开、回读，以及 flash 擦写回归。
 - `./ci.sh` 全绿：74 个主机测试、205/205 固件源、207 个对象、链接未定义 0、偏移探针不变。
 

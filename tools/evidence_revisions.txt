@@ -1,5 +1,5 @@
 # <id> <revision> <digest> [same-revision reason]
-# Written by tools/check_evidence_stale.py --write. A revision bump
+# Written by tools/checks/check_evidence_stale.py --write. A revision bump
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
 acceptance-matrix 20 05e42babb64b2dc1d02e2d57a4843c7bebdf23dc5290c9fe760877294aee099d

@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
 from check_idis_firmware import elf_sections, section_totals
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -354,7 +355,7 @@ def main() -> int:
         + " --clean-first --target " + " ".join(ANALYZER_TARGETS)
         + " > " + shlex.quote(str(conversion_log)) + " 2>&1"])
     matrix.run("check:conversion", [sys.executable,
-                                    str(root / "tools/check_conversion.py"),
+                                    str(root / "tools/checks/check_conversion.py"),
                                     "--log", str(conversion_log)])
 
     sim_build = build_root / "ci-sim-san"
@@ -373,7 +374,7 @@ def main() -> int:
                           root, build_root, suffix="-san",
                           runner=sim_build / "idis_host_runner")
     matrix.run("host:sim-san-fuzz", [sys.executable,
-                                     str(root / "tools/fuzz_idis_eeprom.py"),
+                                     str(root / "tools/generators/fuzz_idis_eeprom.py"),
                                      "--runner", str(sim_build / "idis_host_runner"),
                                      "--workdir", str(build_root / "acceptance/fuzz-idis"),
                                      "--stride", "512"])
@@ -402,57 +403,57 @@ def main() -> int:
                                   str(root / "components/protocol/schemas/mod_abi.yaml"),
                                   "-o", str(root / "components/mod_abi/generated"),
                                   "--strict-stale"]),
-        ("check:module-contracts", [str(root / "tools/check_module_contracts.sh")]),
-        ("check:profile-s", [str(root / "tools/check_profile_s.sh")]),
-        ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
-        ("check:protocol-size", [sys.executable, str(root / "tools/check_protocol_size.py")]),
-        ("check:folder-shape", [sys.executable, str(root / "tools/check_folder_shape.py")]),
-        ("check:evidence-stale", [sys.executable, str(root / "tools/check_evidence_stale.py")]),
-        ("check:legacy-compat", [sys.executable, str(root / "tools/check_legacy_compat.py")]),
-        ("check:product-callers", [sys.executable, str(root / "tools/check_product_callers.py")]),
-        ("check:component-standard", [sys.executable, str(root / "tools/check_component_standard.py")]),
-        ("check:board-modes", [str(root / "tools/check-board-modes.sh")]),
-        ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py")]),
-        ("check:domain-definitions", [sys.executable, str(root / "tools/check_domain_definitions.py")]),
-        ("check:public-structs", [sys.executable, str(root / "tools/check_public_structs.py")]),
-        ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
-        ("check:rtos-model", [sys.executable, str(root / "tools/check_rtos_model.py")]),
-        ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),
-        ("check:id-docs", [sys.executable, str(root / "tools/check_idis_docs.py")]),
-        ("check:rom-budget-docs", [sys.executable, str(root / "tools/check_rom_budget_docs.py")]),
+        ("check:module-contracts", [str(root / "tools/checks/check_module_contracts.sh")]),
+        ("check:profile-s", [str(root / "tools/checks/check_profile_s.sh")]),
+        ("check:components", [sys.executable, str(root / "tools/checks/check_components.py")]),
+        ("check:protocol-size", [sys.executable, str(root / "tools/checks/check_protocol_size.py")]),
+        ("check:folder-shape", [sys.executable, str(root / "tools/checks/check_folder_shape.py")]),
+        ("check:evidence-stale", [sys.executable, str(root / "tools/checks/check_evidence_stale.py")]),
+        ("check:legacy-compat", [sys.executable, str(root / "tools/checks/check_legacy_compat.py")]),
+        ("check:product-callers", [sys.executable, str(root / "tools/checks/check_product_callers.py")]),
+        ("check:component-standard", [sys.executable, str(root / "tools/checks/check_component_standard.py")]),
+        ("check:board-modes", [str(root / "tools/checks/check-board-modes.sh")]),
+        ("check:domain", [sys.executable, str(root / "tools/checks/check_domain_contracts.py")]),
+        ("check:domain-definitions", [sys.executable, str(root / "tools/checks/check_domain_definitions.py")]),
+        ("check:public-structs", [sys.executable, str(root / "tools/checks/check_public_structs.py")]),
+        ("check:rtos", [sys.executable, str(root / "tools/checks/check_rtos_targets.py")]),
+        ("check:rtos-model", [sys.executable, str(root / "tools/checks/check_rtos_model.py")]),
+        ("check:ids", [sys.executable, str(root / "tools/checks/check_idis_ids.py")]),
+        ("check:id-docs", [sys.executable, str(root / "tools/checks/check_idis_docs.py")]),
+        ("check:rom-budget-docs", [sys.executable, str(root / "tools/checks/check_rom_budget_docs.py")]),
         ("check:doc-evidence", [sys.executable, str(root / "tools/check_doc_evidence.py")]),
-        ("check:shell-pipes", [sys.executable, str(root / "tools/check_shell_pipes.py")]),
-        ("check:isr-para", [sys.executable, str(root / "tools/check_isr_para.py")]),
-        ("check:audit", [sys.executable, str(root / "tools/check_idis_audit.py"),
+        ("check:shell-pipes", [sys.executable, str(root / "tools/checks/check_shell_pipes.py")]),
+        ("check:isr-para", [sys.executable, str(root / "tools/checks/check_isr_para.py")]),
+        ("check:audit", [sys.executable, str(root / "tools/checks/check_idis_audit.py"),
                          str(host_build / "idis_host_runner")]),
-        ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py")]),
-        ("check:risk-register", [sys.executable, str(root / "tools/check_risk_register.py")]),
-        ("check:board-esam-deferral", [sys.executable, str(root / "tools/check_board_esam_deferral.py")]),
-        ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py")]),
-        ("check:layers", [str(root / "tools/check-layers.sh")]),
+        ("check:acceptance-matrix", [sys.executable, str(root / "tools/checks/check_acceptance_matrix.py")]),
+        ("check:risk-register", [sys.executable, str(root / "tools/checks/check_risk_register.py")]),
+        ("check:board-esam-deferral", [sys.executable, str(root / "tools/checks/check_board_esam_deferral.py")]),
+        ("check:formal-docs", [sys.executable, str(root / "tools/checks/check_formal_docs.py")]),
+        ("check:layers", [str(root / "tools/checks/check-layers.sh")]),
         ("check:build-visibility", [sys.executable,
-                                    str(root / "tools/check_build_visibility.py")]),
-        ("check:ci-registry", [sys.executable, str(root / "tools/check_ci_registry.py")]),
-        ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
-        ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
-        ("check:multi-soc", [sys.executable, str(root / "tools/check_multi_soc_matrix.py")]),
-        ("check:soc-matrix", [sys.executable, str(root / "tools/build_soc_matrix.py"),
+                                    str(root / "tools/checks/check_build_visibility.py")]),
+        ("check:ci-registry", [sys.executable, str(root / "tools/checks/check_ci_registry.py")]),
+        ("check:target-kernel", [sys.executable, str(root / "tools/checks/check_target_kernel.py")]),
+        ("check:platform", [sys.executable, str(root / "tools/checks/check_platform_boundary.py")]),
+        ("check:multi-soc", [sys.executable, str(root / "tools/checks/check_multi_soc_matrix.py")]),
+        ("check:soc-matrix", [sys.executable, str(root / "tools/generators/build_soc_matrix.py"),
                               "--build-dir", str(build_root / "soc-matrix")]),
-        ("check:drivers", [sys.executable, str(root / "tools/check_drivers.py")]),
-        ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
-        ("check:tariff-limits", [sys.executable, str(root / "tools/check_tariff_limits.py")]),
-        ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
+        ("check:drivers", [sys.executable, str(root / "tools/checks/check_drivers.py")]),
+        ("check:meter-record", [sys.executable, str(root / "tools/generators/gen_meter_record.py"), "--check"]),
+        ("check:tariff-limits", [sys.executable, str(root / "tools/checks/check_tariff_limits.py")]),
+        ("check:param-tables", [sys.executable, str(root / "tools/checks/check_param_tables.py"),
                                 "--source", str(root / "targets/metering/stategrid_single/protocol698/nd698_core.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
-        ("check:ram-budget-counts", [sys.executable, str(root / "tools/check_ram_budget_counts.py")]),
-        ("check:budgets", [sys.executable, str(root / "tools/check_budgets.py"),
+        ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
+        ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
                            "--sim", str(host_build / "firmware_sim")]),
-        ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py")]),
+        ("check:dead-code", [sys.executable, str(root / "tools/checks/check_dead_code.py")]),
         ("check:legacy-symbols", [sys.executable, str(root / "tools/check_legacy_symbols.py")]),
-        ("check:unused-result", [sys.executable, str(root / "tools/check_unused_result.py")]),
-        ("check:mutable-globals", [sys.executable, str(root / "tools/check_mutable_globals.py")]),
+        ("check:unused-result", [sys.executable, str(root / "tools/checks/check_unused_result.py")]),
+        ("check:mutable-globals", [sys.executable, str(root / "tools/checks/check_mutable_globals.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
-        ("check:port-bindings-sim", [sys.executable, str(root / "tools/check_port_bindings.py"),
+        ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),
     ]:
@@ -480,31 +481,31 @@ def main() -> int:
             print(f"TARGET {target.name}: skipped (no build descriptor)")
             continue
         if kind == "legacy":
-            matrix.check(f"{target.name}:legacy", [str(root / "tools/check-legacy.sh")])
-            matrix.check(f"{target.name}:arm", [str(root / "tools/check-arm.sh")])
-            matrix.check(f"{target.name}:persistence", [str(root / "tools/check-persistence.sh")])
-            matrix.check(f"{target.name}:instance", [sys.executable, str(root / "tools/check_instance_boundary.py")])
-            matrix.check(f"{target.name}:mbase", [sys.executable, str(root / "tools/check_mbase_access.py")])
+            matrix.check(f"{target.name}:legacy", [str(root / "tools/checks/check-legacy.sh")])
+            matrix.check(f"{target.name}:arm", [str(root / "tools/checks/check-arm.sh")])
+            matrix.check(f"{target.name}:persistence", [str(root / "tools/checks/check-persistence.sh")])
+            matrix.check(f"{target.name}:instance", [sys.executable, str(root / "tools/checks/check_instance_boundary.py")])
+            matrix.check(f"{target.name}:mbase", [sys.executable, str(root / "tools/checks/check_mbase_access.py")])
             bindings_elf = build_root / f"{target.name}-port-bindings.elf"
             objects_map = build_root / f"{target.name}-objects.tsv"
             link_map = build_root / f"{target.name}-link.map"
-            matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/check-firmware-link.py"),
+            matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/checks/check-firmware-link.py"),
                                                 "--product", "meter_electricity_single_phase_cn",
                                                 "--elf", str(bindings_elf),
                                                 "--symbols", str(objects_map),
                                                 "--map", str(link_map)])
             matrix.check(f"{target.name}:user-alloc", [
-                sys.executable, str(root / "tools/check_user_alloc.py"),
+                sys.executable, str(root / "tools/checks/check_user_alloc.py"),
                 "--elf", str(bindings_elf),
                 "--map", str(link_map),
                 "--manifest", str(objects_map)])
             matrix.check(f"{target.name}:port-bindings", [
-                sys.executable, str(root / "tools/check_port_bindings.py"),
+                sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                 "--product", "meter_electricity_single_phase_cn",
                 "--elf", str(bindings_elf),
                 "--objdump", os.environ.get("OBJDUMP", "arm-none-eabi-objdump")])
             matrix.check(f"{target.name}:board-esam-deferral", [
-                sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                sys.executable, str(root / "tools/checks/check_board_esam_deferral.py"),
                 "--elf", f"{target.name}={bindings_elf}"])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
@@ -537,11 +538,11 @@ def main() -> int:
             for elf in firmware_elves(build):
                 if target.name == "idis_single":
                     matrix.check(f"{label}:firmware", [
-                        sys.executable, str(root / "tools/check_idis_firmware.py"),
+                        sys.executable, str(root / "tools/checks/check_idis_firmware.py"),
                         str(elf)])
                 if (target / "board/board_transport.h").is_file():
                     matrix.check(f"{label}:board-esam-deferral", [
-                        sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                        sys.executable, str(root / "tools/checks/check_board_esam_deferral.py"),
                         "--elf", f"{target.name}={elf}"])
                 if target.name in TRANSPORT_TARGETS:
                     check_transport_symbols(matrix, f"{label}:symbols", elf,
@@ -555,7 +556,7 @@ def main() -> int:
     # The link evidence is the build tree, so this runs after the target matrix.
     matrix.check("check:product-link",
                  [sys.executable,
-                  str(root / "tools/check_product_component_usage.py")])
+                  str(root / "tools/checks/check_product_component_usage.py")])
 
     if matrix.failures:
         print("== FAILED ==")

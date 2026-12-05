@@ -48,7 +48,7 @@ gprof ./firmware_sim gmon.out > profile.txt
 | `tests/sim/sim_stubs.c` | MCU、看门狗、IRQ、继电器、LCD、ESAM 等板级入口 |
 | `tests/sim/include/sim_compat.h` | 保 `pid_t` 为 `uint8_t` 的 glibc 兼容层、CMSIS intrinsic 空实现、IAR 关键字 |
 | `tests/sim/include/core_cm0.h` | 屏蔽真实 CMSIS 的 Cortex-M0 汇编 |
-| `tools/firmware_sim_manifest.py` | 从 IAR `.ewp` 派生可移植源文件，排除 board/SOC/driver_entry/storage_device |
+| `tools/generators/firmware_sim_manifest.py` | 从 IAR `.ewp` 派生可移植源文件，排除 board/SOC/driver_entry/storage_device |
 | `tests/CMakeLists.txt` | `firmware_sim` 目标和 ctest 冒烟 |
 
 低 4 GiB 不是随便选的。资源管理器把地址存进 `uint32_t`：

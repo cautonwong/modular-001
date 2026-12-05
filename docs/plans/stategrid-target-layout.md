@@ -84,7 +84,7 @@ codec；`board` = 引脚/寄存器；`infra` = 驱动/HAL；`domain`/`components
 | `security/fr_698_esam.c`、`esam_pro.c` | `infra/drivers/security/esam/` | W5 | 芯片命令层；把 `stategrid_context_t` 换成不透明 ESAM 命令 ctx + data 缓冲指针（唯一非机械移动） |
 | `persistence/` | `app/persistence/` | W5 | 机械移动 |
 | `upgrade/` | `app/upgrade/` | W5 | 产品决定桩去留 |
-| `firmware/gnu/` | `build/gnu/` | W0 | 同步 `tools/check-firmware-link.py` 的 `GNU_DIR` |
+| `firmware/gnu/` | `build/gnu/` | W0 | 同步 `tools/checks/check-firmware-link.py` 的 `GNU_DIR` |
 | `build/instance_stategrid_meter.vcxproj` | 审计后删除或移 `build/` | W0 | 不被任何 `.sln` 引用，疑似陈旧 |
 | `iar for arm/`、`iar for arm-boot/` | 保留 | W0-W5 | IAR 工具自有；每次移动同步 `.ewp` 源路径 |
 
@@ -104,8 +104,8 @@ codec；`board` = 引脚/寄存器；`infra` = 驱动/HAL；`domain`/`components
 ## 5. 门禁与机械同步
 
 每次移动同时更新：`product.toml`、各 `component.yaml`、IAR `.ewp`（56 处
-mapper/security 路径）、`tests/CMakeLists.txt`、`tools/check-firmware-link.py`、
-`tools/firmware_sim_manifest.py` 的源清单、`tools/ci_matrix.py` 的路径。
+mapper/security 路径）、`tests/CMakeLists.txt`、`tools/checks/check-firmware-link.py`、
+`tools/generators/firmware_sim_manifest.py` 的源清单、`tools/ci_matrix.py` 的路径。
 门禁不削弱：`check:layers`、`check:components`、`check:dead-code`、
 `check:product-callers`、`check:platform-boundary`、`check:target-kernel`
 保持原阈值；baseline 变更按现有 `--allow-raise` 流程登记理由。

@@ -168,7 +168,7 @@ class 8 为属性 2 读写，class 3/4 为属性 2 只读，其余为属性 1 �
 ### 生成与写入
 
 ```sh
-python3 tools/build_idis_registry.py \
+python3 tools/generators/build_idis_registry.py \
   --runner build/ci-host/idis_host_runner \
   --out registry.bin --eeprom eeprom.bin
 ```

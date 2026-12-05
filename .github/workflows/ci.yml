@@ -70,4 +70,4 @@ jobs:
           ./tools/check_formal.sh --strict
           ./tools/check_formal_negatives.sh --strict
       - name: Run libFuzzer corpus and mutation quota
-        run: ./tools/check_fuzz.sh --strict --runs 10000
+        run: ./tools/checks/check_fuzz.sh --strict --runs 10000

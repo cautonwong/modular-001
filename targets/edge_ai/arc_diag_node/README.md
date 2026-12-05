@@ -66,7 +66,7 @@ Core 0 8,612 B ROM / 4,172 B RAM+stack (3.3% of 128 KiB); Core 1 2,088 B ROM /
 ## Gaps
 
 - No HIL, no physical NPU, no MCXN947 dual-core Renode model. The Renode NPU
-  smoke (`tools/check_renode_npu.py`) reports an explicit SKIP without the
+  smoke (`tools/checks/check_renode_npu.py`) reports an explicit SKIP without the
   model; `--strict` makes that a failure.
 - The live RTOS available here is FreeRTOS 11.3.3. The RT-Thread/Zephyr static
   entries remain contract-only per W3-01; wrapping the same app core in either

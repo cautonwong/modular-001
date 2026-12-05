@@ -71,7 +71,7 @@ components/<category>/<name>/
 
 - FIFO 在 `components/core/fifo`，list、bitarithm、RTC 和通用工具在 `components/core/types`，timer 在 `infra/soc/v85xxp/v8500`；`infra/kernel` 已删除。
 - `components/protocol/dl698`、`dl645` 只保留协议适配，消息类型改为私有的 `nd_dl69x_msg_t`。
-- `tools/check_components.py` 继续禁止 core、domain、application、protocol、services 组件 include product 或 SoC 平台头。
+- `tools/checks/check_components.py` 继续禁止 core、domain、application、protocol、services 组件 include product 或 SoC 平台头。
 - 新组件只能依赖公开组件和端口。
 
 ## 4. 目录布局
@@ -271,7 +271,7 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 | platform | core、application 的端口、platform |
 | products | 全部，负责装配 |
 
-`tools/check_layers.py` 升级为组件依赖检查，读取 `component.yaml`，按组件而不是按目录前缀判断。
+`tools/checks/check_layers.py` 升级为组件依赖检查，读取 `component.yaml`，按组件而不是按目录前缀判断。
 
 ## 10. 迁移路线
 
@@ -291,7 +291,7 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 - 落地 `components/core/bus` 和 `components/services/channel`，带 host 测试。
 - 旧 kernel 机制保持运行。
 
-当前进度：`components/core/bus`（`core.bus`）已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。`components/services/channel` 和 `infra/channel` 只有 host 测试调用，已随测试和产品选择删除。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/check_components.py` 会检查组件 include 方向和产品引用，并禁止 `protocol`/`services` 依赖 `application`。698 状态机在 `components/protocol/dl698`，三个 698 通道的收发由 stategrid 组合根直接驱动，frame 主题已删除，出现真实订阅者时再评审 adapter 注册；`protocol.dl698` wrapper 已删除，旧 rx/tx pipeline 已从 recipe 移除。dl698 使用私有的 `nd_dl698_msg_t`，不再引用 `message_t`；主动上报通过链路上下文的 `send` 回调发出。`protocol.dlms` 由两个 IDIS 产品在 `product.toml` 中选择，但 IDIS 固件链接只编 `src/nd_axdr.c`；其余 `src/nd_dlms_*.c` 只在 host 测试里编译。选择是元数据，链接覆盖还没有门禁。`pkg_dlms.c` 和 `user_information.c` 已删除。`components/core/buf` 提供链式 `nd_frame`/`nd_block`/`nd_cursor`，698 的分段重组已经改用块链，当前帧节点指向现有 APDU 存储。缓冲策略见 `docs/buffer-strategy.md`，当前不引入 lwIP pbuf。
+当前进度：`components/core/bus`（`core.bus`）已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。`components/services/channel` 和 `infra/channel` 只有 host 测试调用，已随测试和产品选择删除。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/checks/check_components.py` 会检查组件 include 方向和产品引用，并禁止 `protocol`/`services` 依赖 `application`。698 状态机在 `components/protocol/dl698`，三个 698 通道的收发由 stategrid 组合根直接驱动，frame 主题已删除，出现真实订阅者时再评审 adapter 注册；`protocol.dl698` wrapper 已删除，旧 rx/tx pipeline 已从 recipe 移除。dl698 使用私有的 `nd_dl698_msg_t`，不再引用 `message_t`；主动上报通过链路上下文的 `send` 回调发出。`protocol.dlms` 由两个 IDIS 产品在 `product.toml` 中选择，但 IDIS 固件链接只编 `src/nd_axdr.c`；其余 `src/nd_dlms_*.c` 只在 host 测试里编译。选择是元数据，链接覆盖还没有门禁。`pkg_dlms.c` 和 `user_information.c` 已删除。`components/core/buf` 提供链式 `nd_frame`/`nd_block`/`nd_cursor`，698 的分段重组已经改用块链，当前帧节点指向现有 APDU 存储。缓冲策略见 `docs/buffer-strategy.md`，当前不引入 lwIP pbuf。
 
 阶段 3：协议收敛
 

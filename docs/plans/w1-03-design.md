@@ -83,7 +83,7 @@ the runtime model only; protocol and persistence bytes are unchanged.
   property counts in `tools/check_formal.sh`, plus mutation negatives.
 - TLA+ `formal/tla/PowerSleep.tla` + `.cfg`, registered in
   `tools/check_formal.sh`; TLC runs when the jar and Java are present.
-- `tools/check-arm.sh`, `host:sim-san` firmware_sim and
+- `tools/checks/check-arm.sh`, `host:sim-san` firmware_sim and
   firmware_acceptance, and the fast gates listed in the unit brief.
 
 ## 4. Non-goals

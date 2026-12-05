@@ -5,7 +5,7 @@
 ## Status
 
 Accepted。取代 [ADR-0002](0002-rom-budget-103-kib.md)。100 KiB 预算由链接断言、
-`tools/check_idis_firmware.py`、`tools/check_elf_budgets.py` 和
+`tools/checks/check_idis_firmware.py`、`tools/check_elf_budgets.py` 和
 `check:rom-budget-docs` 守护。
 
 ## Context
@@ -37,10 +37,10 @@ ADR-0002 把 IDIS 四个镜像的 ROM 上限设为 103 KiB（105,472 B），并�
   （102,400 B），四个镜像都不得超过。上限在
   `targets/metering/idis_single/build/idis.ld` 的
   `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)` 链接期强制。
-- `tools/check_idis_firmware.py` 的 `ROM_BYTES = 100 * 1024` 是预算数字的
+- `tools/checks/check_idis_firmware.py` 的 `ROM_BYTES = 100 * 1024` 是预算数字的
   唯一来源；`tools/elf_budgets.toml` 和
   `targets/metering/idis_single/product.toml` 的上限按实测值登记，只降不升。
-- `tools/check_rom_budget_docs.py` 要求链接脚本、AGENTS.md、review 规则和
+- `tools/checks/check_rom_budget_docs.py` 要求链接脚本、AGENTS.md、review 规则和
   相关文档引用同一个 100 KiB，并拒绝残留的 102 KiB 或 103 KiB。
 - 不裁剪 IRQ 传输，不裁剪任何 IDIS Pack3 功能；RAM 预算保持 64 KiB 和
   ENDSTATE 的 80% RAM+stack 上限。
@@ -59,14 +59,14 @@ ADR-0002 把 IDIS 四个镜像的 ROM 上限设为 103 KiB（105,472 B），并�
 
 ## Evidence
 
-- `tools/check_idis_firmware.py`：`ROM_BYTES = 100 * 1024`；四个 ELF 的
+- `tools/checks/check_idis_firmware.py`：`ROM_BYTES = 100 * 1024`；四个 ELF 的
   `rom=` load span 与 section 输出。
 - `tools/check_elf_budgets.py`：`elf budgets ok`，四个 IDIS 镜像的 ROM 和
   RAM+stack 数字，State Grid 也在同一门禁内。
 - `targets/metering/idis_single/build/idis.ld`：`ORIGIN(ROM) + 100K` 断言。
 - `targets/metering/idis_single/product.toml` 和 `tools/elf_budgets.toml`：
   按实测值登记的四个镜像上限。
-- `tools/check_rom_budget_docs.py`：100 KiB 单一来源和 102/103 KiB 残留检测。
+- `tools/checks/check_rom_budget_docs.py`：100 KiB 单一来源和 102/103 KiB 残留检测。
 - `AGENTS.md`、`docs/adr/README.md`、`docs/architecture.md` 和
   `docs/ROADMAP.md` 的 100 KiB 条目。
 - W2-03 分支的 `host:sim-san` IDIS 验收、`check_idis_firmware.py` 和

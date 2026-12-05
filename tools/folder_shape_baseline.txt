@@ -1,5 +1,5 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
-# Refresh with tools/check_folder_shape.py --update. Ceilings only
+# Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
 # --allow-raise: W2-01b: IDIS composition roots use the mandated wiring_* names
 # --allow-raise: W2-01b: State Grid composition roots use the mandated wiring_* names

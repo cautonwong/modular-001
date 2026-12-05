@@ -27,7 +27,8 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import check_idis_firmware as idis_firmware
 import dwarf_sources
 

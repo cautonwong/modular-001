@@ -5,7 +5,7 @@ FreeRTOS 共用同一个 `app/`，stategrid 是裸机，不在本文范围。依
 编程中的线程使用模型》工程实践指南 v2.2 的 §1、§5、§6.5、§7、§9、§13；
 本文只记录本项目怎么选、为什么、哪些没做。
 
-`tools/check_rtos_model.py` 把下面表格里的配置和任务常量冻结成门禁；任何
+`tools/checks/check_rtos_model.py` 把下面表格里的配置和任务常量冻结成门禁；任何
 漂移都会让 `check:rtos-model` 失败，必须先改本文和 checker。
 
 ## 1. 执行上下文
@@ -148,5 +148,5 @@ worker 与 app 同优先级是有意的：保存必须相对对象修改原子�
   4. store 级锁：第二个存储 actor 或扇区窗口开启前必须落地。
   5. worker 调度重审：若 HIL 证明同优先级下 app 的临界保存等待超出预算，
      改用快照加低优先级 worker，或把保存搬回 app 任务并分段。
-- 门禁：`tools/check_rtos_model.py` 冻结配置与任务常量；`check:rtos` 继续管
+- 门禁：`tools/checks/check_rtos_model.py` 冻结配置与任务常量；`check:rtos` 继续管
   目标入口和 include 边界，并拒绝 `app_core.c` 的 OS 头文件和符号。

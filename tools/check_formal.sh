@@ -282,7 +282,7 @@ if need java && [ -n "$TLA_JAR" ]; then
         "$ROOT/formal/tla/DualCoreIpc.tla" || FAILED=1
 
     echo "== tla+: trace conformance replay against production C =="
-    "$ROOT/tools/check_tla_replay.sh" "--tla-jar=$TLA_JAR" || FAILED=1
+    "$ROOT/tools/checks/check_tla_replay.sh" "--tla-jar=$TLA_JAR" || FAILED=1
 else
     [ -n "$TLA_JAR" ] || echo "formal: missing TLA+ tools (TLA2TOOLS, formal/tla/tla2tools.jar or /tmp/tla2tools.jar)"
     MISSING=1

@@ -20,7 +20,7 @@ verifier 至少独立推导一个期望值，并把推导写在 VERDICT 里。ba
 
 ## 1. 编译期约束
 
-- `tools/check-arm.sh` 对 `domains/`、`components/` 用
+- `tools/checks/check-arm.sh` 对 `domains/`、`components/` 用
   `-Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef
   -Wstrict-prototypes` 按 Cortex-M0 交叉编译。
 - `host:strict` 对共享主机代码再加 `-Wshadow -Wundef -Wstrict-prototypes
@@ -28,7 +28,7 @@ verifier 至少独立推导一个期望值，并把推导写在 VERDICT 里。ba
   -Wjump-misses-init`，测试夹具额外关闭只会误报的
   `-Wmissing-prototypes`、`-Wmissing-braces`、
   `-Wmissing-field-initializers`。
-- `tools/check-legacy.sh` 保留 `-w` 压厂商噪声，但用
+- `tools/checks/check-legacy.sh` 保留 `-w` 压厂商噪声，但用
   `-Werror=implicit-function-declaration` 把隐式声明变成错误，并编译
   `stategrid_meter_entry.c` 等旧源文件。
 - 数据形状用 `_Static_assert` 钉死，放在类型定义旁边：
@@ -40,7 +40,7 @@ verifier 至少独立推导一个期望值，并把推导写在 VERDICT 里。ba
   - `components/profiles/stategrid_single/persistence/legacy_energy_layout.h`：掉电保存区
     偏移不变。
 - 固件 ROM 预算由 `build/idis.ld` 的链接断言和
-  `tools/check_idis_firmware.py` 的 ROM load span 共同守住。`rom=` 是
+  `tools/checks/check_idis_firmware.py` 的 ROM load span 共同守住。`rom=` 是
   `.isr_vector`、`.text`、`.ARM.exidx` 和 `.data` 的 LMA 跨度，含 section
   间的对齐填充，等于链接产物的 `.bin` 大小，不是 section 大小之和。CI 矩阵的
   `[target:irq-rom] rom=` 仍按 section 大小之和打印，比 load span 小 1–2 B；
@@ -67,18 +67,18 @@ cmake --build build/ci-analyzer --target \
 测试夹具不参与这一层：fake 端口的空指针/未初始化告警是噪声。生产库当前零告警，
 所以它是硬门禁。
 
-`tools/check_param_tables.py` 用编译后的 `firmware_sim` 符号大小校验
+`tools/checks/check_param_tables.py` 用编译后的 `firmware_sim` 符号大小校验
 `mapper_698.c` 的 `parameter_item[]`。直写行要求 `len` 不超过数组大小；长度前缀行
 要求首字节不超过数组大小减一。CI 的 `check:param-tables` 在 host build 之后运行，
 自检用 `--self-test`。
 
 `host:conversion` 用 `-Wconversion -Wsign-conversion -Wcast-qual
 -Wdouble-promotion -Wfloat-conversion` 构建生产库，不启用 `-Werror`。
-`tools/check_conversion.py` 按文件和告警类别计数，对比
+`tools/checks/check_conversion.py` 按文件和告警类别计数，对比
 `tools/conversion_baseline.txt`。新增类别或计数上升会失败；修掉告警后用
 `--update` 下调基线。
 
-`tools/check_dead_code.py` 按文件统计 `#if 0` 块，对比
+`tools/checks/check_dead_code.py` 按文件统计 `#if 0` 块，对比
 `tools/dead_code_baseline.txt`。新增块或计数上升会失败；删掉死代码后用
 `--update` 下调基线。
 
@@ -144,22 +144,22 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 64 slot 的 mbase 环按序号（mode 1）和时间（mode 2）各查一次。计数趟只付
     mark 搜索，实测 15 / 19 次 4 字节 mark 读，上界 30（2 次 smoke 加每趟最多
     7 个窗口、每窗口一次 mid 加一次边界读）；每条记录再付一次整槽读。
-- `tools/fuzz_idis_eeprom.py`
+- `tools/generators/fuzz_idis_eeprom.py`
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
-- `tests/fuzz/` 和 `tools/check_fuzz.sh`
+- `tests/fuzz/` 和 `tools/checks/check_fuzz.sh`
   - 八个 libFuzzer target（dl698、dl645、dlms、ESAM、OTA header、模块 header、
     EEPROM/Flash recovery、AI 模型 header）在 ASan+UBSan 下各跑 seed corpus 加
     10000 次变异；任何 crash、leak 或 UB 失败。seed 以文本 hex 提交，raw corpus
     和二进制只落在 `/tmp`。缺 clang 时打印
     `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。首个 W2-04 运行
     发现并修复了 698 截断长度 form 的越界读（见 `tests/fuzz/README.md`）。
-- `tests/platform/renode/` 和 `tools/check_renode_modules.py`
+- `tests/platform/renode/` 和 `tools/checks/check_renode_modules.py`
   - Profile S 固定地址双分区跳转/验签与 Profile M 恶意模块越界写触发 MPU 故障
     隔离的 Renode 脚本。本机缺 Renode/dotnet 和 MPU MCU 模型，脚本打印
     `SKIP` 并以 2 退出（`--strict` 为 1），从不伪装通过；真实执行前这两条断言
     按未验证处理。
-- `tests/renode/` 和 `tools/check_renode.sh`
+- `tests/renode/` 和 `tools/checks/check_renode.sh`
   - 真实 `arm-none-eabi` ELF 在 V85XXP/V8500 Cortex-M0 平台上跑四类断言：
     RTC 步 <= 2 ms（26.2144 MHz、1 CPI 下 52429 条指令）、LPTIM 跨 WFI 深睡
     单调、WDT kick 间隔 < 2 s、SPI Flash/EEPROM 写中虚拟断电后重启。

@@ -116,7 +116,7 @@ modular-001/
         acceptance/                # 产品级验收用例
   tests/                           # 单元测试、Schema 契约测试、libFuzzer 语料与 Renode 脚本
   formal/                          # CBMC 源码证明、TLA+ 模型与 C Trace 回放夹具
-  tools/                           # 收敛在 10 个以内的核心工具（hx schema、ELF/栈预算、Renode）
+  tools/                           # 顶层 <=10 个入口；检查器在 tools/checks/，生成器在 tools/generators/，共享库在 tools/lib/
   docs/                            # ADR、设计记录与操作指南
 ```
 
@@ -183,7 +183,7 @@ modular-001/
 6. Renode 运行真实 `.elf` 通过单步 WCET <= 2 ms、WDT、休眠唤醒时基连续性、Profile S 固定地址跳转、Profile M MPU 越界拦截与任意字节虚拟断电恢复验收。
 7. 至少 3 个 SoC 家族与多 RTOS（裸机及六大 RTOS 演进矩阵）具备可构建与冒烟证据；ESAM 认证与 DLMS 端到端接线闭合。
 8. 发布前 HIL 真机台架出具完整物理证据包，涵盖掉电保持余量、微安休眠电流、局部唤醒、时钟容错、真 ESAM 与看门狗实测。
-9. `tools/` 核心治理与生成脚本不超过 10 个，三份根文档与三张终态蓝图口径 100% 一致。
+9. `tools/` 顶层可执行入口（`find tools -maxdepth 1 -type f \( -name '*.py' -o -name '*.sh' \)`）不超过 10 个：`ci_matrix.py`、`product_manifest.py`、`check_elf_budgets.py`、`check_legacy_symbols.py`、`check_formal.sh`、`check_formal_negatives.sh`、`run_renode.py`、`check_doc_evidence.py`、`generate_status_report.py`、`clean_clone_check.py`。其余检查器在 `tools/checks/`、生成器在 `tools/generators/`、共享库在 `tools/lib/`；Schema 生成与校验由 `.local/linux-x86_64/bin/hx` 承担。三份根文档与三张终态蓝图口径 100% 一致。
 
 ## 10. 明确不做
 

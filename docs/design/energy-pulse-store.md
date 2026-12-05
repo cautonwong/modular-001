@@ -28,7 +28,7 @@ ADR-0007 退役；当前形式化门禁见 `docs/guides/verification.md` 第 4.1
 
 与 synthesis 的路径差异：synthesis 写的是 `application/ports/energy_pulse.h`，
 本仓库的消费者是 `domains/metering`，而 `domain` 不能反向 include `application`
-（`tools/check_layers.py` 拦截）。端口按"消费者定义"放在
+（`tools/checks/check_layers.py` 拦截）。端口按"消费者定义"放在
 `domains/metering/pulse_store.h`，与 AGENTS.md 的端口规则一致。
 
 不在本层：domain metering 的 `bind_pulses` / `commit` / 持久化状态 API，
@@ -662,7 +662,7 @@ replay 计数、写入次数、重启后的恢复值。
 | `targets/metering/stategrid_single/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..016：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂后显式恢复、EC2 迁移来源、结算日月度清零跨秒/重启、EC2 半记录撕裂、645/698 清零与 645 底度设置 commit 失败返回错误应答且重启值不变、恢复 pending 时清零不覆盖旧电能记录 | 产品可观察的丢失窗口、回退、迁移来源、清零与底度设置路径、故障上报 |
 | `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
 | `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
-| `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
+| `tools/checks/check_components.py`、`tools/checks/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
 
 `PowerOff_Save_data` 的 pending 分支在 `nd_get_offset` 读失败时跳过整块镜像写；
 继续写块会把零 RAM book 覆盖到 durable 镜像。firmware_sim 只注入 EEPROM 写故障，

@@ -2,7 +2,7 @@
 日期：2026-12-04
 ## Status
 Accepted。由 `tools/check_formal.sh`、`tools/check_formal_negatives.sh`、
-`tools/check_tla_replay.sh`、`check:formal-docs` 和 GitHub `ci.yml` 守护。
+`tools/checks/check_tla_replay.sh`、`check:formal-docs` 和 GitHub `ci.yml` 守护。
 ## Context
 W2-04 要求每条 C 源码级证明都有可执行的负例，且形式化门禁不能靠 pin 住证明
 规模来防漂移。现有三套 C 侧形式化互相重叠：
@@ -60,10 +60,10 @@ W2-04 要求每条 C 源码级证明都有可执行的负例，且形式化门�
 - CBMC 正例：`tools/check_formal.sh` 中十个 harness 的 `0 of N failed`。
 - 变异负例：`tools/check_formal_negatives.sh` 的 `cbmc negatives ok (10 mutations rejected)`。
 - TLA+ 模型：`formal/tla/*.tla`，cfg 见同目录。
-- Trace replay：`tools/check_tla_replay.sh` 输出
+- Trace replay：`tools/checks/check_tla_replay.sh` 输出
   `replay ok: power_sleep/snapshot/energy_pulse` 及各自的
   `injected C bug rejected`。
-- 文档清单：`python3 tools/check_formal_docs.py`。
+- 文档清单：`python3 tools/checks/check_formal_docs.py`。
 ## Reversal conditions
 - 若 CBMC 5.12 无法在 ROM 预算允许的时间内覆盖新的存储引擎路径，或某个
   生产契约需要路径敏感/分离逻辑而 CBMC 不可判定，再评估引入一个经过变异

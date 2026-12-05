@@ -68,7 +68,7 @@ components 58；product-link 源例外 0（产品级 `selection options:` 选择
    的三个 `bound` 标志开始，改为组合根一次性绑定；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
 2. **ROM 账。** 按 100 KiB 预算，IRQ 余量 10,344 B，新固件功能先看 IRQ 列；数字以
-   `tools/check_idis_firmware.py` 的 ELF 输出为准。
+   `tools/checks/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。
 

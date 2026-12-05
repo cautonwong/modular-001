@@ -17,7 +17,7 @@ Run it through `tools/check_formal.sh` (the gate calls it when Java and
 `tla2tools.jar` are available) or directly:
 
 ```sh
-tools/check_tla_replay.sh --tla-jar=/path/to/tla2tools.jar
+tools/checks/check_tla_replay.sh --tla-jar=/path/to/tla2tools.jar
 ```
 
 No trace, binary or build directory is committed; all artifacts live under

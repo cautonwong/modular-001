@@ -44,13 +44,13 @@
 | P0/P1 X 验收行必须有风险记录 | `check:risk-register`：从 `docs/firmware-acceptance-matrix.md` 动态取 P0/P1 X 集合，与 `docs/risk-register.md` 的 id 集合严格相等；`accept` 需批准人，`fix`/`defer` 过期即失败 |
 | 存储端口返回值不得静默丢弃 | `check:unused-result`：`ND_MUST_USE` 调用点的丢弃计数冻结在 `tools/unused_result_baseline.txt`，增加失败；`(void)` 也计入 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
-| ROM 100 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
+| ROM 100 KiB | 链接断言、`tools/checks/check_idis_firmware.py`、`check:rom-budget-docs` |
 | 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/CBMC/replay trace 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
 | 同一根目录同时只跑一个 CI/formal | `ci_matrix.py` 和 `check_formal.sh` 共用 worktree 根 `.ci.lock`；第二实例立即失败并报占用 pid；锁不在 `build/` 下，清 build 不会释放 |
 | 验证脚本不得在 pipefail 下用会提前退出的管道读者 | `check:shell-pipes` 拒绝以 `grep -q/-m`、`head`、`sed q`、`awk exit` 结尾的管道；例外需同行理由、到期日、批准人 |
 | ISR 向量处理不得给回调传裸 NULL | `check:isr-para` 扫描 target 的 `*_IRQHandler`，发现 `foo(NULL)` 即失败；必须走注册表 para |
-| CI 注册表不漂移 | `check:ci-registry`：CI 命令不得带 `--self-check`、label 不重复、工具路径存在 |
-| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` + `check_formal_negatives.sh`、`check_fuzz.sh --strict`、Renode 严格门禁（工具可用时） |
+| CI 注册表与工具目录不漂移 | `check:ci-registry`：CI 命令不得带 `--self-check`、label 不重复、工具路径存在；`tools/` 顶层 `.py`/`.sh` 入口不超过 10 个，其余在 `tools/checks/`、`tools/generators/`、`tools/lib/` |
+| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` + `check_formal_negatives.sh`、`tools/checks/check_fuzz.sh --strict`、Renode 严格门禁（工具可用时） |
 | dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
 
 ## 完成定义
@@ -65,7 +65,7 @@
 
 没有证据不算完成。验证覆盖用户视角。本项目用验收矩阵当 feature map：
 
-- stategrid 的验收矩阵和 `tools/check_acceptance_matrix.py`。
+- stategrid 的验收矩阵和 `tools/checks/check_acceptance_matrix.py`。
 - IDIS 两个 target 的 Python 验收用例和 `tests/acceptance/runner.py`。
 
 形式化工具已进 CI。`formal/cbmc` 是唯一的 C 源码级有界验证器，覆盖 A-XDR、
@@ -158,7 +158,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 components 必须能按
   Cortex-M0 严格编译，不能引入 host libc。
 - IDIS 两个 target 的 ROM 必须小于 100 KiB，链接脚本有断言。余量以
-  `tools/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复
+  `tools/checks/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复
   数字；任何固件功能先做 ROM 账。
 - 代码执行性能、功耗与唤醒、掉电安全是三大优先指标。掉电安全路径的改动需要
   真机或 HIL 证据；没有硬件时不要盲改。
@@ -169,14 +169,14 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 代码落地、自动化就位后删除对应条目。
 
-- [x] include 边界与分层方向。`tools/check_layers.py`、`tools/check_components.py`。
-- [x] 组件命名、版本、层和路径。`tools/check_component_standard.py`。
-- [x] 函数原型、Cortex-M0 严格编译。`tools/check-arm.sh`。
-- [x] 禁用可变全局和跨层内核类型。`tools/check_target_kernel.py`、
-  `tools/check_platform_boundary.py`。
-- [x] 参数表长度与数组大小。`tools/check_param_tables.py`。
-- [x] 转换告警棘轮。`tools/check_conversion.py` 和 `host:conversion`。
-- [x] 死代码棘轮。`tools/check_dead_code.py`。
+- [x] include 边界与分层方向。`tools/checks/check_layers.py`、`tools/checks/check_components.py`。
+- [x] 组件命名、版本、层和路径。`tools/checks/check_component_standard.py`。
+- [x] 函数原型、Cortex-M0 严格编译。`tools/checks/check-arm.sh`。
+- [x] 禁用可变全局和跨层内核类型。`tools/checks/check_target_kernel.py`、
+  `tools/checks/check_platform_boundary.py`。
+- [x] 参数表长度与数组大小。`tools/checks/check_param_tables.py`。
+- [x] 转换告警棘轮。`tools/checks/check_conversion.py` 和 `host:conversion`。
+- [x] 死代码棘轮。`tools/checks/check_dead_code.py`。
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
   host runner）、两个 target 的验收套件（条数见验收矩阵和 runner 输出）、
   EEPROM 损坏采样。

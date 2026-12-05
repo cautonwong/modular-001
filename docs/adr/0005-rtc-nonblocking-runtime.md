@@ -70,9 +70,9 @@ worker 只有在 app 调用 `vTaskDelayUntil` 或等待临界保存信号量而�
   `tests/unit/test_async_storage.c`、`tests/unit/test_brownout_delta.c`。
 - `formal/cbmc/spsc_ring.c`、`formal/cbmc/brownout_delta.c`；
   `formal/tla/PowerSleep.tla` 与 `tools/check_formal.sh` 的登记。
-- `tools/check_rtos_model.py` 的 `WORKER_TASK_PRIORITY APP_TASK_PRIORITY`
+- `tools/checks/check_rtos_model.py` 的 `WORKER_TASK_PRIORITY APP_TASK_PRIORITY`
   冻结；`docs/design/freertos-thread-model.md` 同步。
-- `tools/check-arm.sh` 的 Cortex-M0 严格编译。
+- `tools/checks/check-arm.sh` 的 Cortex-M0 严格编译。
 
 ## Reversal conditions
 
