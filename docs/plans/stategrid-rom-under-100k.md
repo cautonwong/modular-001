@@ -7,7 +7,7 @@
 所有产品 ROM load span 必须小于 100 KiB（102,400 B），不砍功能，优先优化设计。
 gate 不变，本方案只讨论设计。下文预算统一用 KiB（1 KiB = 1024 B）。
 
-测量方法：`tools/check-firmware-link.py --product
+测量方法：`tools/checks/check-firmware-link.py --product
 meter_electricity_single_phase_cn --elf <out.elf> --map <out.map>`，再按
 `arm-none-eabi-objdump -h` 的 `.vectors + .text + .data + .ARM.exidx` 取
 load span；分文件数字来自链接 map 的 `.text*`/`.rodata*` 输入段。

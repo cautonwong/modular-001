@@ -31,6 +31,17 @@ def export_head(root: Path, dest: Path) -> None:
         raise SystemExit("failed to export HEAD")
 
 
+def index_export(dest: Path) -> None:
+    """Give the export the git index a real clone has.
+
+    git archive carries no .git directory, but several ratchets list tracked
+    files with git ls-files. Without an index they cannot run, and a fresh
+    clone always has one.
+    """
+    subprocess.run(["git", "-C", str(dest), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(dest), "add", "-A"], check=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -42,6 +53,7 @@ def main() -> int:
     keep = args.keep
     try:
         export_head(root, dest)
+        index_export(dest)
         print(f"[clean-clone] {dest}", flush=True)
         env = os.environ.copy()
         kernel = root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"

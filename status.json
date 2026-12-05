@@ -1,0 +1,147 @@
+{
+  "endstate": "v0.6",
+  "gates": [
+    {
+      "evidence": [
+        "tools/ci_matrix.py fixed gates: check:components, check:layers, check:build-visibility, check:component-standard",
+        ".local/linux-x86_64/bin/hx schema self-check and hfp-bundle verify (7 protocol bundles + 3 generated artifacts)",
+        ".local/linux-x86_64/bin/hx schema verify components/protocol/schemas/ipc_amp.yaml and mod_abi.yaml"
+      ],
+      "id": "G1",
+      "status": "pass",
+      "sub_items": [],
+      "title": "G1 build graph, compiler and schema gates"
+    },
+    {
+      "evidence": [
+        "tools/ci_matrix.py host:strict (ASan/UBSan) and host:analyzer (-fanalyzer)",
+        "tools/ci_matrix.py host:sim-san (firmware_sim and idis_host_runner)",
+        "stategrid_single acceptance 116/116",
+        "idis_single acceptance 17/17",
+        "tools/checks/check_legacy_compat.py"
+      ],
+      "id": "G2",
+      "status": "pass",
+      "sub_items": [],
+      "title": "G2 host builds, sanitizers, acceptance and legacy compatibility"
+    },
+    {
+      "evidence": [
+        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM",
+        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node ROM 8,612 B",
+        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0/core1 ELFs within budget",
+        "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
+      ],
+      "id": "G3",
+      "status": "pass",
+      "sub_items": [
+        {
+          "item": "external RTOS kernels",
+          "reason": "ThreadX, Zephyr, RTEMS, RT-Thread and uC/OS-III kernels are README-only checkouts; only FreeRTOS builds",
+          "status": "pending_tool"
+        }
+      ],
+      "title": "G3 ARM ELF budgets and Profile S link proof"
+    },
+    {
+      "evidence": [
+        "tools/check_formal.sh --strict: CBMC 14 harnesses",
+        "tools/check_formal_negatives.sh --strict: 14/14 mutation negatives fail as expected",
+        "formal/tla: 6 models and 4 trace replays",
+        "tools/checks/check_fuzz.sh --strict --runs 10000: 8 libFuzzer targets"
+      ],
+      "id": "G4",
+      "status": "pass",
+      "sub_items": [
+        {
+          "item": "Renode suites: smoke, dualcore, npu, modules",
+          "reason": "renode, dotnet and the v85xxp/MCXN947 Renode models are absent; tools/run_renode.py reports SKIP",
+          "status": "pending_tool"
+        },
+        {
+          "item": "ADR-0007 BlockTransfer/ProfileGet trace replay gaps",
+          "reason": "ADR-0007 accepts model-level coverage for these transitions; the live C replay covers the other TLA models",
+          "status": "deferred"
+        },
+        {
+          "item": "ADR-0008 State Grid dual-protocol floor",
+          "reason": "State Grid ROM 191,736 B and RAM+stack 33,494 B exceed the 100 KiB / 80% budget; ADR-0008 records the accepted floor",
+          "status": "deferred"
+        }
+      ],
+      "title": "G4 formal proofs, trace replay, fuzz and Renode"
+    },
+    {
+      "evidence": [],
+      "id": "G5",
+      "reason": "physical bench is not attached; no HIL measurement is claimed",
+      "status": "pending_hil",
+      "sub_items": [
+        {
+          "item": "brownout hold-up ms",
+          "reason": "bench measurement of brownout_delta_t against BOARD_HOLDUP_MS",
+          "status": "pending_hil"
+        },
+        {
+          "item": "sleep µA",
+          "reason": "bench measurement of deep-sleep microamp current",
+          "status": "pending_hil"
+        },
+        {
+          "item": "LSE/CSS clock failover",
+          "reason": "bench measurement of oscillator failure and clock failover",
+          "status": "pending_hil"
+        },
+        {
+          "item": "ESAM silicon timing",
+          "reason": "bench measurement against a real ESAM part",
+          "status": "pending_hil"
+        },
+        {
+          "item": "STM32U5/MCXN947 silicon peripherals",
+          "reason": "bench measurement on the STM32U5 and MCXN947 boards",
+          "status": "pending_hil"
+        },
+        {
+          "item": "metrology bench calibration",
+          "reason": "metrology bench calibration and accuracy run",
+          "status": "pending_hil"
+        }
+      ],
+      "title": "G5 HIL physical bench"
+    }
+  ],
+  "hil": [
+    {
+      "item": "brownout hold-up ms",
+      "reason": "bench measurement of brownout_delta_t against BOARD_HOLDUP_MS",
+      "status": "pending_hil"
+    },
+    {
+      "item": "sleep µA",
+      "reason": "bench measurement of deep-sleep microamp current",
+      "status": "pending_hil"
+    },
+    {
+      "item": "LSE/CSS clock failover",
+      "reason": "bench measurement of oscillator failure and clock failover",
+      "status": "pending_hil"
+    },
+    {
+      "item": "ESAM silicon timing",
+      "reason": "bench measurement against a real ESAM part",
+      "status": "pending_hil"
+    },
+    {
+      "item": "STM32U5/MCXN947 silicon peripherals",
+      "reason": "bench measurement on the STM32U5 and MCXN947 boards",
+      "status": "pending_hil"
+    },
+    {
+      "item": "metrology bench calibration",
+      "reason": "metrology bench calibration and accuracy run",
+      "status": "pending_hil"
+    }
+  ],
+  "schema": "hfp-status-v0.6"
+}

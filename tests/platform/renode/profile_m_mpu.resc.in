@@ -1,5 +1,5 @@
 # Profile M malicious-module MPU fault injection. Renode/dotnet and an MPU
-# MCU model are absent in this container, so tools/check_renode_modules.py
+# MCU model are absent in this container, so tools/checks/check_renode_modules.py
 # reports SKIP (exit 2), never green. The resident image marks itself alive,
 # the module attempts an out-of-slot RAM write, and the expected markers are
 # module-fault=1 with resident-alive still 1.

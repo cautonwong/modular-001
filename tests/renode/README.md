@@ -32,13 +32,13 @@ unvalidated until a run reports `renode: ok`.
 
 ```sh
 # Honest local result without Renode: SKIP (tool missing: ...), exit 0.
-tools/check_renode.sh
+tools/checks/check_renode.sh
 
 # Same check as a gate: missing tool or any skipped suite exits nonzero.
-tools/check_renode.sh --strict
+tools/checks/check_renode.sh --strict
 
 # Explicit ELF directory. Default is $HFP_ELF_DIR, then <repo>/build.
-tools/check_renode.sh --strict --elf-dir build
+tools/checks/check_renode.sh --strict --elf-dir build
 ```
 
 `check_renode.sh` accepts `RENODE`, `HFP_ELF_DIR`, `HFP_IDIS_ELF` and

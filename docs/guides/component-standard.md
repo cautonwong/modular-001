@@ -42,7 +42,7 @@ dependencies: [domain.common]
 
 - `version` 必须是 `x.y.z`。
 - `dependencies` 只写你 include 的组件。方向见 `docs/platform-layout.md` 第 4 节。
-- 属于待迁移的旧代码才加 `legacy: true`，加了就要在 `tools/legacy_report.py` 里能解释。
+- 属于待迁移的旧代码才加 `legacy: true`，加了就要在 `tools/generators/legacy_report.py` 里能解释。
 
 ## 3. 接口文件
 
@@ -64,7 +64,7 @@ dependencies: [domain.common]
 ## 5. 新建组件
 
 ```sh
-python3 tools/new_component.py --path domains/example --dep domain.common
+python3 tools/generators/new_component.py --path domains/example --dep domain.common
 ```
 
 工具会生成 `component.yaml`、`example.h`、`example.c`，并跳过不符合标准的路径或名字。生成后把组件名加进 `targets/<line>/<product>/product.toml` 的 `components` 列表，再跑：
@@ -73,7 +73,7 @@ python3 tools/new_component.py --path domains/example --dep domain.common
 FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 ./ci.sh
 ```
 
-`check:component-standard` 会校验名字、版本、层、路径和依赖。`check:components` 会校验归属和 include 方向。端口和验收用例分别用 `tools/new_port.py`、`tools/new_acceptance_case.py` 生成。
+`check:component-standard` 会校验名字、版本、层、路径和依赖。`check:components` 会校验归属和 include 方向。端口和验收用例分别用 `tools/generators/new_port.py`、`tools/generators/new_acceptance_case.py` 生成。
 
 ## 6. 检查清单
 

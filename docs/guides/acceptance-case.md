@@ -12,7 +12,7 @@
 ## 2. 生成器
 
 ```sh
-python3 tools/new_acceptance_case.py --id idis.example-behavior \
+python3 tools/generators/new_acceptance_case.py --id idis.example-behavior \
   --description "one sentence on the observable behavior" \
   --tags "idis,persistence" --seconds 10 \
   --start-time 2026-01-01T00:00:00 \

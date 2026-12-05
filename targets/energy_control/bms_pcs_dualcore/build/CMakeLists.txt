@@ -155,7 +155,7 @@ foreach(image core0 core1)
     add_custom_command(TARGET ${image} POST_BUILD
         COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${image}>
                 ${CMAKE_BINARY_DIR}/${image}.bin
-        COMMAND python3 ${ROOT}/tools/size_report.py ${CMAKE_NM}
+        COMMAND python3 ${ROOT}/tools/generators/size_report.py ${CMAKE_NM}
                 $<TARGET_FILE:${image}> ${CMAKE_BINARY_DIR}/${image}.bin
         VERBATIM)
 endforeach()

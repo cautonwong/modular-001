@@ -438,7 +438,7 @@ host 仿真能验证算法周期、状态机、协议编解码和内存使用，
 - 新端口放 `application/ports/`，消费者定义，`void *ctx`，构造注入，无绑定全局。
 - `components/protocol/iec60870`，只依赖 domain、core、services。
 - `tools/check_ftu_firmware.py`，读 ELF section，检查 Flash/RAM 和链接断言。
-- 泛化 `tools/check_acceptance_matrix.py`，它目前写死 stategrid 的矩阵和验收目录。
+- 泛化 `tools/checks/check_acceptance_matrix.py`，它目前写死 stategrid 的矩阵和验收目录。
 - `tools/port_bindings.txt` 增加 FTU ELF 的端口绑定行。
 - `tools/mutable_globals_frozen.txt` 和 public struct 基线按新 target 增量。
 

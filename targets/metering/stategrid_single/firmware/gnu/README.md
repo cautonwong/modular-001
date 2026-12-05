@@ -1,7 +1,7 @@
 # GNU link-check scaffold
 
 `startup.c`, `link_stubs.c` and `link.ld` are used by
-`tools/check-firmware-link.py` to turn the IAR source list into a final ELF.
+`tools/checks/check-firmware-link.py` to turn the IAR source list into a final ELF.
 
 This is a link check, not a validated firmware runtime:
 

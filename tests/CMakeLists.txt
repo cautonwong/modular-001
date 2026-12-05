@@ -580,7 +580,7 @@ option(BLADE_FIRMWARE_SIM_PROFILE "Build firmware_sim with gprof instrumentation
 if(BLADE_BUILD_SIM)
 set(FIRMWARE_SIM_MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/firmware_sim_manifest.cmake")
 execute_process(
-    COMMAND ${Python3_EXECUTABLE} ${BLADE_ROOT}/tools/firmware_sim_manifest.py --cmake
+    COMMAND ${Python3_EXECUTABLE} ${BLADE_ROOT}/tools/generators/firmware_sim_manifest.py --cmake
     OUTPUT_FILE ${FIRMWARE_SIM_MANIFEST}
     RESULT_VARIABLE FIRMWARE_SIM_MANIFEST_RESULT
 )

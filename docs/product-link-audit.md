@@ -18,12 +18,12 @@ justified。评审决定采用产品级源选择（Option A）清零。
 
 ## 变更
 
-- `tools/check_components.py` / `tools/product_manifest.py`：共享的
+- `tools/checks/check_components.py` / `tools/product_manifest.py`：共享的
   `parse_manifest()` 解析 `selection options:` 嵌套映射，`product_sources()` 消费它。
   子单元 1 落地时三个产品都还没使用 `selection options:`，`--cmake`
   输出与基线逐字节一致（`cmp` 已核对）；两个 IDIS 产品随后各自收窄 7 个
   test-only 源。`--self-check` 每次调用都跑。
-- `tools/check_product_component_usage.py`：链接覆盖改读 resolver，加反查
+- `tools/checks/check_product_component_usage.py`：链接覆盖改读 resolver，加反查
   规则和全局 accounting 规则。旧 premise 机制（`load_baseline` source 分支、
   `check_precondition`、`include_reaches`、`owns_path`、`dependency_closure`）
   删除，保留测试清单扫描 `compiled_in()`。
@@ -57,7 +57,7 @@ product link ok (3 firmware products, 0 source exceptions, 4 non-firmware produc
 
 ```sh
 # arm-none-eabi-gcc 和 python3 在 PATH 上
-python3 tools/check_product_component_usage.py
+python3 tools/checks/check_product_component_usage.py
 python3 tools/product_manifest.py --self-check
 python3 tools/product_manifest.py --cmake meter_electricity_single_phase_idis
 ```

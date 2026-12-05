@@ -80,7 +80,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 6. target 直接 include `FreeRTOS.h` 并调用 `xTaskCreate` 等 API；共享层仍不得出现这些头或调用。
 7. 复制 target 不保留对原 target 的 include；CMake 源列表和链接脚本一起复制并改名。
 
-检查。`tools/check_platform_boundary.py` 只检查 domain、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet` 或 `xTaskCreate`。
+检查。`tools/checks/check_platform_boundary.py` 只检查 domain、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet` 或 `xTaskCreate`。
 
 ## 4. 新增驱动
 
@@ -112,7 +112,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 2. 建 `targets/<product>/`，只放 `app/`、`config/`、`build/` 和必要的 `board/` 覆盖。
 3. 在 `app/main.c` 里创建对象、绑定端口、启动节拍。
 4. 加产品测试。至少覆盖启动、端口绑定、一次完整业务链。
-5. 跑 `tools/check-idis-prep.sh` 或对应产品的检查脚本。
+5. 跑 `tools/checks/check-idis-prep.sh` 或对应产品的检查脚本。
 6. 确认 `product.toml` 里每个名字都能在 `component.yaml` 中找到。
 
 ## 7. 定制已有产品
@@ -132,10 +132,10 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 ## 8. 提交前检查
 
-- `tools/check_layers.py` 通过。
-- `tools/check_platform_boundary.py` 通过，baseline 没有新增。
-- `tools/check_components.py` 通过，`product.toml` 的选择都能解析。
-- `tools/check_rtos_targets.py` 通过，`*_freertos` target 的配置/胶水齐全且未复制内核。
+- `tools/checks/check_layers.py` 通过。
+- `tools/checks/check_platform_boundary.py` 通过，baseline 没有新增。
+- `tools/checks/check_components.py` 通过，`product.toml` 的选择都能解析。
+- `tools/checks/check_rtos_targets.py` 通过，`*_freertos` target 的配置/胶水齐全且未复制内核。
 - 新目录有 `component.yaml`，`layer` 正确。
 - domain 和 components 没有平台头。
 - `targets` 之外没有 include `targets/`。
@@ -219,7 +219,7 @@ targets/<product>/
 1. 组件改名。同时更新所有 `targets/metering/*/product.toml`，跑 `./ci.sh` 的
    `check:products`。不能只改一边。
 2. 公共头。只加新函数、新字段。不改已有签名，不重排已有结构体字段。
-3. 持久化布局。字段顺序和偏移是冻结的。`tools/check-persistence.sh` 和
+3. 持久化布局。字段顺序和偏移是冻结的。`tools/checks/check-persistence.sh` 和
    `tools/legacy_probe.c` 会检查。加字段要版本化记录并写迁移。
 4. 端口。端口由消费者定义。给端口加方法会打到所有 target 实现。优先新增
    可选函数指针并判 NULL，或者新增端口。

@@ -2,7 +2,7 @@
 
 日期：2026-11-27
 矩阵：`docs/firmware-acceptance-matrix.md`
-门禁：`tools/check_risk_register.py`，CI 标签 `check:risk-register`
+门禁：`tools/checks/check_risk_register.py`，CI 标签 `check:risk-register`
 
 ## 1. 用途
 

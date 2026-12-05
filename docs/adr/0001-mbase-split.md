@@ -55,7 +55,7 @@ C6.3 和 W5 行）。
   私有，是持久化记录，不是领域聚合。
 - 只有生成的 `persistence/meter_record.h` 和持久化适配器可以出现 `offsetof`、
   `sizeof`、整块 `memcpy` 和校验和计算（`docs/mbase-accessors.md` §4.3）。
-  `tools/check_mbase_access.py` 统计直接字段访问和布局操作，allowlist 只减不增；
+  `tools/checks/check_mbase_access.py` 统计直接字段访问和布局操作，allowlist 只减不增；
   P5 归零后 allowlist 为空（`docs/mbase-accessors.md` §5、§7）。
 - domain 和 application 通过消费者定义的端口访问数据。P1 到 P5 的迁移没有新增
   领域端口，现有端口加生成宏已经满足跨层边界（`docs/mbase-accessors.md` §4.3、
@@ -70,7 +70,7 @@ C6.3 和 W5 行）。
 ## Consequences
 
 - target 内部签名仍然出现 `struct mbase_control_block_t *`。硬边界是
-  domains/application，由 `tools/check_instance_boundary.py` 强制
+  domains/application，由 `tools/checks/check_instance_boundary.py` 强制
   （`docs/mbase-accessors.md` §4.3 末段）。
 - 字段访问必须走生成宏。新增直接字段访问会让 `stategrid_meter:mbase` 失败；
   布局操作只剩生成的 persistence 头（`docs/mbase-accessors.md` §5 P5、§7）。
@@ -92,9 +92,9 @@ C6.3 和 W5 行）。
 - `docs/design/placement-seam.md` C6.3 和 W5 行：34 项 typed vtable、文件移动、
   组合根绑定、+1,104 B 实测、IDIS 不变、残余。
 - `docs/architecture.md` §2、§2.1、§4：数据形状、字节兼容硬约束、消费者定接口。
-- 门禁：`stategrid_meter:mbase`（`tools/check_mbase_access.py`）、
-  `check:meter-record`（`tools/gen_meter_record.py --check`）、
-  `stategrid_meter:instance`（`tools/check_instance_boundary.py`）、
+- 门禁：`stategrid_meter:mbase`（`tools/checks/check_mbase_access.py`）、
+  `check:meter-record`（`tools/generators/gen_meter_record.py --check`）、
+  `stategrid_meter:instance`（`tools/checks/check_instance_boundary.py`）、
   `check:layers`、`check:components`。
 - 测试：`test_meter_base_view` 覆盖 34 个 vtable 项的读写、索引、字节和 save
   映射；W5 的 firmware acceptance 覆盖 ACC-MET、ACC-EVT、ACC-LC

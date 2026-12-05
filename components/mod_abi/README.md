@@ -86,7 +86,7 @@ available.
 `.resident_abi_table` at `0x0800B000`; `profile_s/partition_b.ld` links the
 upgradeable app at absolute `0x0800C000` with `-fno-pic -fno-pie`. Partition B
 calls the table through the fixed absolute symbol, so neither side needs PIC
-or a GOT. `tools/check_profile_s.sh` builds real Cortex-M0 ELFs, checks the
+or a GOT. `tools/checks/check_profile_s.sh` builds real Cortex-M0 ELFs, checks the
 addresses and the absence of dynamic/GOT sections, then relinks B at a new
 version and proves Partition A's SHA-256 is byte-identical.
 
@@ -109,7 +109,7 @@ Concrete loader glue lives under `infra/rtos/`:
   read-only static slot.
 
 All three are contract-compiled against native API stubs
-(`tests/contract/<rtos>/`) by `tools/check_module_contracts.sh`. The kernels,
+(`tests/contract/<rtos>/`) by `tools/checks/check_module_contracts.sh`. The kernels,
 toolchains and MPU silicon are not present in this container: **no live module
 run, no HIL and no instruction-level MPU fault is claimed.** Renode scripts
 exist under `tests/platform/renode/` and the checker reports SKIP until a

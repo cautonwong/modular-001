@@ -94,7 +94,7 @@ RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在
 - `FreeRTOSConfig.h`、`freertos.c`、任务/队列/工作队列和端口接线放 `targets/<product>_freertos/app/`。
 - `infra/rtos/freertos/` 只允许放具体实现或可复用的 glue；它不是共享抽象层，不暴露 `nd_os_port_t`，也不强制 domains/components 使用统一 OS API。
 - 需要换 RTOS 时，复制 product target 和构建配置，改具体依赖；共享 layer 仍不得出现 `FreeRTOS.h`、`xTaskCreate`、RTOS 句柄。
-- target 可以直接 include 具体 RTOS 头并调用其 API；`tools/check_platform_boundary.py` 只禁止 domain 和 components 这样做。
+- target 可以直接 include 具体 RTOS 头并调用其 API；`tools/checks/check_platform_boundary.py` 只禁止 domain 和 components 这样做。
 
 ## 4. 可见性矩阵
 
@@ -141,7 +141,7 @@ components:
 
 - 每个 SoC、driver 目录都带 `component.yaml`，`layer: platform`，`name` 使用 `<类别>.<名字>`。RTOS 不做通用组件选择，由 target 直接绑定。
 - 产品 board 在 `targets/<product>/board`，不进入 `component.yaml` 选择。多个产品共享时复制到各自 target，不设 `board.<名字>` 组件。
-- `product.toml` 的 `components` 列表选择业务组件和平台组件；RTOS 由 target 直接选择和绑定。`tools/check_components.py` 校验名字存在。
+- `product.toml` 的 `components` 列表选择业务组件和平台组件；RTOS 由 target 直接选择和绑定。`tools/checks/check_components.py` 校验名字存在。
 - `product.toml` 可用 `selection options:` 把某个选中组件收窄到具体 `.c`（仓库相对路径，必须属于该组件）；没有条目的组件贡献全部源。两个 IDIS 产品以此只选固件实际链接的 `core.types/utils.c` 和 `protocol.dlms/src/nd_axdr.c`。
 - `targets/<product>/app` 只写组合根。创建对象、绑定端口、启动节拍，不写业务规则。
 - `product.toml` 是选择描述；IDIS 的 CMake 从 `product_manifest.py --cmake` 生成 `PRODUCT_SOURCES`，按层过滤后再显式补 target、协议和维护源，`check:product-link` 逐源核对链接输入与解析清单。IAR 工程和 CMake 目标都不应出现两套互相矛盾的平台清单。
@@ -153,10 +153,10 @@ components:
 
 | 检查器 | 需要的改动 |
 |---|---|
-| `tools/check_layers.py` | `ALLOWED` 允许 `infra` 和 `targets` include `infra/third_party`，其余层禁止 |
-| `tools/check_platform_boundary.py` | `PLATFORM_PREFIXES` 增加 `infra/drivers/`、`infra/third_party/`；`PLATFORM_IMPLEMENTATION` 增加 `infra/drivers`、`infra/third_party` |
-| `tools/check_components.py` | 第三方库默认不进入产品选择；需要选择时把 `infra/third_party` 纳入组件扫描并增加 `thirdparty` 层 |
-| `tools/check_rtos_targets.py` | `targets/*_freertos` 必须有 `app/freertos.c` 和 `app/FreeRTOSConfig.h`，内核不得复制到 target，不能 include 其他 target |
+| `tools/checks/check_layers.py` | `ALLOWED` 允许 `infra` 和 `targets` include `infra/third_party`，其余层禁止 |
+| `tools/checks/check_platform_boundary.py` | `PLATFORM_PREFIXES` 增加 `infra/drivers/`、`infra/third_party/`；`PLATFORM_IMPLEMENTATION` 增加 `infra/drivers`、`infra/third_party` |
+| `tools/checks/check_components.py` | 第三方库默认不进入产品选择；需要选择时把 `infra/third_party` 纳入组件扫描并增加 `thirdparty` 层 |
+| `tools/checks/check_rtos_targets.py` | `targets/*_freertos` 必须有 `app/freertos.c` 和 `app/FreeRTOSConfig.h`，内核不得复制到 target，不能 include 其他 target |
 
 当前已经生效的规则保持不变。
 

@@ -12,7 +12,7 @@ The binary files here are the frozen bytes of each persistent block:
   `components/profiles/stategrid_single/object/generated/nd_persist_layout.h`
   (source: `components/protocol/schemas/persistence.yaml`).
 
-`tools/check_legacy_compat.py` compares the corpus with both the schema
+`tools/checks/check_legacy_compat.py` compares the corpus with both the schema
 golden and the generated header on every CI run, with negative fixtures for a
 changed byte, a short file, a missing file and a drifted generated table.
 

@@ -15,7 +15,7 @@ domain 或 components 需要一项平台能力，但不能 include 具体实现�
 ## 2. 生成器
 
 ```sh
-python3 tools/new_port.py --capability backlight \
+python3 tools/generators/new_port.py --capability backlight \
   --action "set(bool enable)" --action "read(uint8_t *buffer, uint16_t length)"
 ```
 
@@ -151,7 +151,7 @@ R5b 之后没有任何产品保留旧绑定，`tools/port_bindings.txt` 无行�
 
 已落地：`check:port-bindings-sim` 检查 host `firmware_sim`，
 `meter_electricity_single_phase_cn:port-bindings` 在 `./ci.sh` 里检查 stategrid
-的 ARM ELF（由 `tools/check-firmware-link.py --elf` 保留）。R5b 后两个 stage
+的 ARM ELF（由 `tools/checks/check-firmware-link.py --elf` 保留）。R5b 后两个 stage
 都走 0 行路径，打印 `0-bind: no guarded *_bind symbol`。旧 ELF 会被新扫描判失败：
 R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
 `nd_metering_input_bind`，更早的 ELF 报 `nd_resource_bind`。

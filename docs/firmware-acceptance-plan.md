@@ -25,7 +25,7 @@
 - `tests/sim/sim_trace.c`：每周期时间/trace、报文、filter、应用阶段日志。
 - `tests/sim/sim_devices.c`：EEPROM 65535 字节、flash 4194304 字节，擦除值 0xFF。
 - `tests/sim/sim_stubs.c`：MCU/板级入口的空实现，计量芯片返回零值。
-- `tools/firmware_sim_manifest.py`：从 IAR `.ewp` 派生 172 个可移植源文件。
+- `tools/generators/firmware_sim_manifest.py`：从 IAR `.ewp` 派生 172 个可移植源文件。
 - `tests/CMakeLists.txt`：`firmware_sim` 目标和 3 周期 ctest 冒烟。
 
 ## 已知边界

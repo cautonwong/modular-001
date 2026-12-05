@@ -246,7 +246,7 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 的构建可以编译，但 `nd_board_iic_*` 返回失败，不假装工作。
 
 `tests/unit/test_board_transport.c` 直接调用 ISR 入口，覆盖接收环顺序、溢出丢新字节、
-完成位、超时、SPI 两通道完成状态和 256 字节分块边界。`tools/check-board-modes.sh`
+完成位、超时、SPI 两通道完成状态和 256 字节分块边界。`tools/checks/check-board-modes.sh`
 用 `arm-none-eabi-gcc` 按模式编译每个产品 board，不存在的组合在输出里跳过并说明原因。
 中断延迟、DMA 通道仲裁、I2C 总线恢复和 SPI 时序在 HIL 之前仍是推断值。
 
@@ -256,7 +256,7 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 - 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
 - `infra/board` 已合并到 `targets/metering/stategrid_single/board`，依赖 board 的 time_link、SoC ISR 和 ESAM 源文件也已归位。非 staging 的平台 include 和 RTOS 调用为 0。
-- application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
+- application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/checks/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
 - 调度器已经是 target 主循环，`nidavellir` 已删除；不计划先抽通用 RTOS adapter。
 - `application/apps` 已清空；事件和 tick 入口在 target 里直接调用。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。

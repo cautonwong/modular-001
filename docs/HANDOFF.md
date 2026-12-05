@@ -91,16 +91,16 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 
 # 全量旧工程 ARM GCC 编译基线，解析 IAR .ewp
-python3 tools/legacy_baseline.py
+python3 tools/lib/legacy_baseline.py
 
 # 快速旧代码子集
-./tools/check-legacy.sh
+./tools/checks/check-legacy.sh
 
 # 层依赖规则
-./tools/check-layers.sh
+./tools/checks/check-layers.sh
 
 # 新代码 Cortex-M0 编译
-./tools/check-arm.sh
+./tools/checks/check-arm.sh
 ```
 
 预期输出：
@@ -114,15 +114,15 @@ python3 tools/legacy_baseline.py
 
 ### 4.2 工具说明
 
-- `tools/legacy_baseline.py` 解析 `targets/metering/stategrid_single/iar for arm/VG_DTZY.ewp`，收集源文件、include 路径和宏定义，用 ARM GCC 逐个编译，再把全部目标文件重定位链接，用 `nm -u` 检查内部未定义符号，按错误归类。每次移动目录后都要跑。
+- `tools/lib/legacy_baseline.py` 解析 `targets/metering/stategrid_single/iar for arm/VG_DTZY.ewp`，收集源文件、include 路径和宏定义，用 ARM GCC 逐个编译，再把全部目标文件重定位链接，用 `nm -u` 检查内部未定义符号，按错误归类。每次移动目录后都要跑。
 - `tools/legacy_probe.c` 从旧头文件实测持久化偏移。修改旧结构体时重跑，并更新 `components/profiles/stategrid_single/persistence/legacy_energy_record.h` 的静态断言。
-- `tools/check-legacy.sh` 是快速子集，适合频繁迭代。
-- `tools/check-layers.sh` 检查 include 方向和 domain 内的直接分配。
-- `tools/check-arm.sh` 检查新代码在 Cortex-M0 下可编译且不依赖宿主 libc。
-- `tools/check-firmware-link.py` 按产品源清单编译并链接，同时要求与 EWP 源表双向一致，链接出 V85XXP 最终 ELF。
-- `tools/check-persistence.sh` 断言旧持久化结构大小和偏移不变。
-- `tools/check_instance_boundary.py` 禁止 domains/application 看到 instance 和 mbase 布局。
-- `tools/check_components.py` 校验组件归属、include 依赖和层方向；include 按仓库内 IAR 工程的搜索路径解析。
+- `tools/checks/check-legacy.sh` 是快速子集，适合频繁迭代。
+- `tools/checks/check-layers.sh` 检查 include 方向和 domain 内的直接分配。
+- `tools/checks/check-arm.sh` 检查新代码在 Cortex-M0 下可编译且不依赖宿主 libc。
+- `tools/checks/check-firmware-link.py` 按产品源清单编译并链接，同时要求与 EWP 源表双向一致，链接出 V85XXP 最终 ELF。
+- `tools/checks/check-persistence.sh` 断言旧持久化结构大小和偏移不变。
+- `tools/checks/check_instance_boundary.py` 禁止 domains/application 看到 instance 和 mbase 布局。
+- `tools/checks/check_components.py` 校验组件归属、include 依赖和层方向；include 按仓库内 IAR 工程的搜索路径解析。
 
 ## 5. 关键设计决策
 
@@ -158,7 +158,7 @@ infra 实现这些端口。target 在组合根里注入。
 
 ### 5.5 迁移暂存区
 
-`tools/check_layers.py` 的 STAGING 现在为空。`application/adapters/dl645` 和 `dl698` 已去掉 kernel/target include，层检查按 application 规则扫描。ARM 检查仍跳过 adapters，因为部分旧头文件不能单独做语法检查。
+`tools/checks/check_layers.py` 的 STAGING 现在为空。`application/adapters/dl645` 和 `dl698` 已去掉 kernel/target include，层检查按 application 规则扫描。ARM 检查仍跳过 adapters，因为部分旧头文件不能单独做语法检查。
 
 `domains/*/legacy` 现在只保留接口头文件，实现在 `targets/metering/stategrid_single/*/legacy`。
 
@@ -197,7 +197,7 @@ infra 实现这些端口。target 在组合根里注入。
 31. `kernel_core.h` 拆分：从 450 行降到 62 行的兼容包头，内容拆到 `kernel/tasklet.h`、`kernel/rtc.h`、`kernel/log_object.h`、`kernel/device.h`、`kernel/environment.h`、`kernel/ipc_globals.h`、`kernel/serial.h`、`kernel/work_type.h`、`kernel/resource_map.h`、`kernel/flags.h`。`recipe_t` 保留原来的 pack(1) 布局。`instance_t`、`message_t`、`tasklet_t`、`rtc_context_t`、`dev_info_t`、`recipe_t`、`irp_t` 的大小和关键偏移与拆分前一致，144/144 编译链接通过，34/34 主机测试通过。
 32. 顶层设计升级为组件化 monorepo，写入 `docs/monorepo.md`。协议应用收敛到 `components/protocol`，不再保留独立可执行形态。pipeline/filter/message 计划替换为类型化事件总线、通道端口和直接用例接口，分阶段迁移后删除旧机制。产品矩阵扩展到单相/三相电表、水表、燃气表、载波模块和 RF 模块。现有 domain 模块被定义为组件候选，还需要补公开契约、去除 legacy 类型和单相假设。
 33. 组件化第一批落地：`components/core/bus/nd_bus` 提供固定主题枚举、固定订阅表、同步发布、无 malloc；`components/services/channel/nd_channel` 提供非阻塞字节通道端口，包含 read、write、flush。两个组件都有 `component.yaml` 和 host 测试，`blade_components` 已接入 CMake，IAR 工程新增 `components` 组。当前 7 个 bus 测试和 4 个 channel 测试通过，146/146 编译链接通过，36/36 主机测试通过。组件尚未接到固件，下一步做旧 `send_mesg`/`recv_mesg` 的适配层。
-34. 组件化第二批：domain、application、infra 的关键模块补了 `component.yaml`，`products/` 下建立单相电表、水表、燃气表、PLC 模块和 RF 模块的产品描述。新增 `tools/check_components.py`，检查组件元数据、组件 include 方向和产品引用的组件是否存在，并接入 `tools/check-legacy.sh`。`infra/kernel/nidavellir.c` 在秒变化和电源变化时向 `nd_bus` 发布事件，旧 pipeline 路径保持不变。新增 `infra/channel/fifo_channel.c`，把旧 FIFO 包装成 `nd_channel` 端口，带 host 测试。当前 147/147 编译链接通过，37/37 主机测试通过。
+34. 组件化第二批：domain、application、infra 的关键模块补了 `component.yaml`，`products/` 下建立单相电表、水表、燃气表、PLC 模块和 RF 模块的产品描述。新增 `tools/checks/check_components.py`，检查组件元数据、组件 include 方向和产品引用的组件是否存在，并接入 `tools/checks/check-legacy.sh`。`infra/kernel/nidavellir.c` 在秒变化和电源变化时向 `nd_bus` 发布事件，旧 pipeline 路径保持不变。新增 `infra/channel/fifo_channel.c`，把旧 FIFO 包装成 `nd_channel` 端口，带 host 测试。当前 147/147 编译链接通过，37/37 主机测试通过。
 35. dl698 协议组件迁移：新增 `components/protocol/dl698/nd_dl698.{h,c}`，用 `nd_channel` 接管三个 698 通道的收发。组件通过 `nd_fifo_channel_fifo` 零拷贝访问现有 UART FIFO，不新增 RAM。三个 rx pipeline 从 recipe 移除，三个 tx pipeline 改成只保留 `in_queue` 的路由管道，由组件轮询 `send_mesg` 写入的消息并调用 `fr_tx_698_entry`。收到完整帧时向 `nd_bus` 发布 `ND_EVENT_DL698_FRAME`。148/148 编译链接通过，37/37 主机测试通过。
 36. 移除 698 对 `message_t` 的依赖：新增 `fr_698_message.h`，定义 698 私有的 `nd_dl698_msg_t`，dl698 所有收发、处理和回调签名改用它，源码里不再出现 `message_t`、`send_mesg`、`recv_mesg`。主动上报改为通过 `context_698_t.send` 直接调用 `nd_dl698_send`，tx pipeline 从 recipe 删除，`pl_tx->in_queue` 不再分配。rx pipeline 只保留 context 和 FIFO 供上下文查找，内核循环通过无 filter 判断跳过。148/148 编译链接通过，37/37 主机测试通过。
 37. 迁移 dl645：新增 `fr_645_message.h`，定义 `nd_dl645_msg_t`，布局与旧 `message_t` 头部一致，保证 master 路径写入 `instance->cache` 的偏移不变。dl645 源码不再出现 `message_t`、`send_mesg`、`recv_mesg`；master 转发改为 `context_645_t.forward` 回调，tx 入口不再从 FIFO 读消息。新增 `components/protocol/dl645/nd_dl645.{h,c}`，用 `nd_channel` 零拷贝访问现有 FIFO，轮询 `fr_rx_645_entry` 和 `fr_gatekeeper_645_server`，收到完整帧时发布 `ND_EVENT_DL645_FRAME`。645 组件暂未接入选定的单相产品，因为该产品的 recipe 没有 645 context；645 产品实例化组件即可。149/149 编译链接通过，37/37 主机测试通过。
@@ -214,15 +214,15 @@ infra 实现这些端口。target 在组合根里注入。
 48. 应用端口第一批：新增 `domains/common/display/backlight.h` 和 `domains/power_control/load_control/relay_status.h`，分别表达背光开关和继电器反馈。`application/apps/display.c`、`domains/common/display/legacy/gs_backlight_ctrl.c` 和 `domains/metering/legacy/runstatus.c` 不再 include `board_io.h`。target 的 `backlight_adapter.c` 和 `relay_status_adapter.c` 在组合根里绑定到 `board_io`，绑定发生在 `dev_init` 之前，保证初始化期间显示和继电器状态可用。各加一个 host 测试。157/157 编译链接通过，40/40 主机测试通过。
 49. 计量输入端口：新增 `domains/metering/metering_input.h`，表达温度和电池两路输入，返回值仍是旧 ADC 原始值。`domains/metering/legacy/electrical_measurement.c` 不再 include `board_io.h`，也不再直接调用 `mcu_adc_start_once` 和 `read_mcu_adc_measure_value`。target 的 `metering_input_adapter.c` 负责把端口映射到 `ND_ADC_CHANNEL_TEMPERATURE` 和 `ND_ADC_CHANNEL_BATTERY`，并在组合根绑定。159/159 编译链接通过，41/41 主机测试通过。
 50. 线级引脚模块拆分：`board_io.h` 只保留背光、PLC 事件、继电器 LED 和反馈、表盖、按键这些语义操作。新增私有头 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`relay_pins`、`esam_pins`，对应驱动只 include 自己需要的私有头。公共头不再暴露 IIC、SPI、UART、RN8209、ESAM 和继电器线圈的线级函数。`ND_ADC_CHANNEL_*` 移到 `meter_config.h`，`ND_UART_*` 移到 `uart_driver.h`。165/165 编译链接通过，41/41 主机测试通过。
-51. 平台边界收敛：`infra/board` 合并到 `targets/metering/stategrid_single/board`。依赖 board 的 `nidavellir.c`、`time_link.c`、`cpu_v85xxp_isr.c`、`esam_pro.c`、`fr_698_esam.c` 一并移到 target 的 `rtos`、`soc`、`security` 子目录。新增 `tools/check_platform_boundary.py`，只允许 target 和平台实现目录 include SoC、board、RTOS、Zephyr 头，并把 application/domain 里的 legacy 依赖计为 staging 债。当前 116 条 staging include/调用，非 staging 违规为 0。165/165 编译链接通过，41/41 主机测试通过。
+51. 平台边界收敛：`infra/board` 合并到 `targets/metering/stategrid_single/board`。依赖 board 的 `nidavellir.c`、`time_link.c`、`cpu_v85xxp_isr.c`、`esam_pro.c`、`fr_698_esam.c` 一并移到 target 的 `rtos`、`soc`、`security` 子目录。新增 `tools/checks/check_platform_boundary.py`，只允许 target 和平台实现目录 include SoC、board、RTOS、Zephyr 头，并把 application/domain 里的 legacy 依赖计为 staging 债。当前 116 条 staging include/调用，非 staging 违规为 0。165/165 编译链接通过，41/41 主机测试通过。
 52. application/apps 平台依赖清理：产品专用的 `app_meter_base_entry.c` 和 `display.c` 移到 `targets/metering/stategrid_single`，`app_msta` 移到 `targets/msta/apps`。`app_698_server` 测试用例、`test_app_meter_base_entry.c` 和 `test_resource.c` 移到 `tests/legacy`。application/apps 里不再有平台 include 或 RTOS 调用。staging 依赖从 116 条降到 18 条，剩余集中在 `application/adapters/dl645/fr_645.c` 和 domain legacy。165/165 编译链接通过，41/41 主机测试通过。
 53. staging 清零：新增 `domains/common/runtime` 和 `domains/common/timer` 端口，target 分别绑定到 `mcu_delay_us`/`mcu_clear_watchdog` 和 `ndv_timer_start_one`。`gs_record` 的记录消息改为 target 实现的 `nd_record_message_send`。`electrical_measurement.c` 移到 target。domain 里的 event、freeze、tariff、metering 代码改用 `ND_EVENT_*`、`ND_AC_POWER_ON` 和领域端口。平台边界检查 staging 从 18 条降到 0，非 staging 仍为 0。170/170 编译链接通过，43/43 主机测试通过。
-54. 内核头边界 ratchet：`tools/check_platform_boundary.py` 扩展到 `nidavellir.h`、`kernel/*` 和 `nidavellir/*`。当前 80 条 legacy kernel 头依赖记录在 `tools/platform_boundary_baseline.txt`，新增违规直接失败。主要债务在 `domains/telemetry/events/legacy`、dl698/dl645 适配器和 `application/apps`。170/170 编译链接通过，43/43 主机测试通过。
+54. 内核头边界 ratchet：`tools/checks/check_platform_boundary.py` 扩展到 `nidavellir.h`、`kernel/*` 和 `nidavellir/*`。当前 80 条 legacy kernel 头依赖记录在 `tools/platform_boundary_baseline.txt`，新增违规直接失败。主要债务在 `domains/telemetry/events/legacy`、dl698/dl645 适配器和 `application/apps`。170/170 编译链接通过，43/43 主机测试通过。
 55. dl645/dl698 第一批：`fr_645_report.c` 移到 target，dl645 的 channel/flag/object 常量本地化，dl698 去掉未使用的 object 和 `kernel/channel.h`。kernel baseline 从 62 条降到 55 条，剩余 dl645 4 条（instance、legacy control block、pids、fifo），dl698 9 条。170/170 编译链接通过，43/43 主机测试通过。
 56. dl645 归零：新增 `fr_645_env` 访问器，target 用 `fr_645_env_adapter.c` 提供旧控制块字段、APDU cache、密码索引和 pipeline 视图。`fr_645.c` 不再 include instance、legacy control block 或 pids。`fr_645_context.h` 的 APDU FIFO 改成私有 `fr_645_fifo_t`，操作语义按原 kernel FIFO 复制。dl645 的平台边界条目为 0，整体 baseline 从 55 条降到 51 条。171/171 编译链接通过，43/43 主机测试通过。
 57. dl698 归零：新增 `fr_698_env` 访问器，target 用 `fr_698_env_adapter.c` 提供时间、APDU cache、电源状态、复位标志、断电计时和 pipeline 视图。dl698 适配器不再 include `kernel/instance.h`，`fr_698_context.h` 不再 include pids，pid 常量本地化。`protocol.dl698` 组件增加 `now_ms` 回调，不再直接读 instance。整体 baseline 从 51 条降到 41 条。172/172 编译链接通过，43/43 主机测试通过。
 58. domains/telemetry/events/legacy 归零：11 个事件/记录实现文件移到 `targets/metering/stategrid_single/app/events/legacy`，IAR 工程路径同步更新。原因是这些实现直接操作单体控制块、EEPROM 记录地址和 kernel 消息，属于产品目标代码，不属于可复用领域层。`domains/telemetry/events/legacy` 只保留 `events_applications.h` 和 `gs_record.h` 两个接口头。该目录从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 41 条降到 19 条。172/172 编译链接通过，43/43 主机测试通过。
-59. 剩余 19 条归零：display、freeze、load_control、metering、tariff 的 9 个 legacy 实现文件移到 `targets/metering/stategrid_single/<context>/legacy`，IAR 工程和 `tools/check-legacy.sh` 路径同步。dlms 增加本地 `struct pipeline_t` 视图，不再 include kernel/instance；`nd_dl645` 也改为本地 pipeline 视图，并用 `now_ms` 回调读取时间。domain 下的 legacy 目录只剩接口头，全部从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 19 条降到 0。172/172 编译链接通过，43/43 主机测试通过。
+59. 剩余 19 条归零：display、freeze、load_control、metering、tariff 的 9 个 legacy 实现文件移到 `targets/metering/stategrid_single/<context>/legacy`，IAR 工程和 `tools/checks/check-legacy.sh` 路径同步。dlms 增加本地 `struct pipeline_t` 视图，不再 include kernel/instance；`nd_dl645` 也改为本地 pipeline 视图，并用 `now_ms` 回调读取时间。domain 下的 legacy 目录只剩接口头，全部从 STAGING 和 ARM 跳过名单移除。平台边界 baseline 从 19 条降到 0。172/172 编译链接通过，43/43 主机测试通过。
 60. fr_report 和 fr_698_security 局部重写：新增 `domains/report/report_policy`，把上报标识匹配、通道使能、2015 掩码、3011 主动上报条件和 3320 属性变体收成纯函数；新增 `domains/common/security/security_mode`，把安全模式表和权限判断从适配器移出，并集中明文读 OAD 白名单。适配器改为调用这两个领域模块，删掉重复表、死代码和 `#if 0` 样本。新增 10 个主机测试。174/174 编译链接通过，45/45 主机测试通过。
 61. 3011/3320 组帧与重发状态机拆分：`domains/report/report_retry` 管理主动上报命令位、重试延迟/次数、PIID 和上电/掉电窗口判断；`fr_report_frames.c` 只负责 3011 和 3320/2015 的 APDU 组帧；`fr_report.c` 保留列表维护、应答处理和调用编排。重试状态机有 8 个主机测试。176/176 编译链接通过，46/46 主机测试通过。
 62. ESAM RN/MAC 流程拆分：`fr_698_esam_flow.c` 负责 SID_MAC、RN、RN_MAC、SID 四种验证处理、SID 解析和 ESAM 结果判定，`fr_698_security.c` 只保留安全传输参数解析、请求权限检查和编码入口。177/177 编译链接通过，46/46 主机测试通过。
@@ -245,7 +245,7 @@ infra 实现这些端口。target 在组合根里注入。
 79. 645 组帧主机测试：`fr_645_pack.c` 承接 645 帧头、APDU、数据域和帧尾打包，包含本地 FIFO 弹出和校验和回调。主机测试校验地址域、控制字、长度、校验和、`0x16` 帧尾，以及 APDU 的扰码。193/193 编译链接通过，54/54 主机测试通过。
 80. 698 APDU 解析测试：`axdr_decode`、`axdr_len_encode` 和 `axdr_get_len` 移到 `nd698_axdr_codec.c`，与协议上下文解耦。主机测试覆盖短/长长度形式、长度编码边界、标量、字符串、位串和数组 TLV 长度。194/194 编译链接通过，55/55 主机测试通过。
 81. 645 数据域解析测试：`fr_645_parse_91_data` 负责从 91 数据域解析 LSB ID、长度和 payload 偏移，`fr_645_decode_91_from_meter` 改为调用它。主机测试覆盖 ID 字节序、payload 长度和偏移。195/195 编译链接通过，56/56 主机测试通过。
-82. adapters 进入 ARM 检查：`tools/check-arm.sh` 不再跳过 `application/adapters`，domain 仍用 `-Wall -Wextra -Werror`，adapters 用 `-fpermissive -w` 加显式 stdint/string 预包含做语法和 Cortex-M0 编译检查。195/195 编译链接通过，56/56 主机测试通过。
+82. adapters 进入 ARM 检查：`tools/checks/check-arm.sh` 不再跳过 `application/adapters`，domain 仍用 `-Wall -Wextra -Werror`，adapters 用 `-fpermissive -w` 加显式 stdint/string 预包含做语法和 Cortex-M0 编译检查。195/195 编译链接通过，56/56 主机测试通过。
 83. adapter 警告收紧：去掉 `-w`、`-fpermissive` 和强制预包含，改为在 `-Wall -Wextra -Werror` 下只抑制未使用参数/变量、符号比较、缺花括号、隐式声明、未使用函数、type-limits 和恒真比较这些 legacy 类别。`fr_axdr.h` 补 `stdint.h` 后头文件可独立检查。195/195 编译链接通过，56/56 主机测试通过。
 84. adapter 零警告抑制：逐项删除上述抑制。删除未使用静态函数和局部变量；修正 698 服务端 `DIR` 判断（`(ctrl & 0x80) == 1` 恒假，响应帧此前不会被丢弃）；645 的 `unsigned >= 0` 恒真分支展开；698 一致性块补内层花括号；隐式声明改为 `fr_698_env.h` 中消费者侧原型，并把两个读取 `mesg->id` 的目标钩子改为协议本地消息类型；未使用参数在定义中去名。现在 domain 和 application 共用同一套严格 `-Wall -Wextra -Werror` Cortex-M0 检查。195/195 编译链接通过，56/56 主机测试通过。
 85. 698 帧解析测试：`fr_698_frame.c` 纳入主机测试，覆盖服务端拒绝 DIR=1 响应帧并消费该帧、接受单地址请求并映射 485-1 通道、通配地址匹配后规范化为台账地址、广播地址只接受 ACTION、通配地址在 APDU 检查后屏蔽为单地址。57/57 主机测试通过。
@@ -257,7 +257,7 @@ infra 实现这些端口。target 在组合根里注入。
 91. 698 客户端转发测试：`fr_698_client.c` 纳入主机测试，覆盖 DIR=0 请求帧丢弃、分帧帧忽略、响应帧经 `forward` 回调和无回调时排空 payload。63/63 主机测试通过。
 92. 645 密码校验测试：抽出 `fr_645_password.c`，`Password_Check` 改为调用 `fr_645_password_matches`。主机测试覆盖忽略首字节、后三字节匹配和失配。64/64 主机测试通过，197/197 编译链接通过。
 93. 落位清理：删除未进入任何工程的 `targets/metering/stategrid_single/app/apps/legacy/app_698_server/stub.c`，以及 `domains/telemetry/events/legacy/gs_record.h` 中已无定义的 `event_duration_pro` 原型。事件和冻结的 legacy 实现全部留在 `targets/metering/stategrid_single/{events,freeze}/legacy`，domain 侧只保留接口头。64/64 主机测试通过，197/197 编译链接通过。
-94. 组件归属闭环：给 `targets/metering/stategrid_single` 根文件、`targets/msta`、`targets/host`、`nidavellir/include`、`infra/boot`、`infra/os/baremetal` 补组件清单，`tools/check_components.py` 新增“每个 .c/.h 必须属于某个组件路径”和“include 其他组件必须声明 dependencies”两项检查。组件清单从 27 增至 33，654 个源文件全部有归属，检查通过。
+94. 组件归属闭环：给 `targets/metering/stategrid_single` 根文件、`targets/msta`、`targets/host`、`nidavellir/include`、`infra/boot`、`infra/os/baremetal` 补组件清单，`tools/checks/check_components.py` 新增“每个 .c/.h 必须属于某个组件路径”和“include 其他组件必须声明 dependencies”两项检查。组件清单从 27 增至 33，654 个源文件全部有归属，检查通过。
 95. 组件依赖图补真：`resource_access.h` 从 `application/apps` 移到 `application/ports`，8 个 include 全部更新；dl645、dl698、application.metering、domain.power_control.load_control 的 `dependencies` 按真实 include 补齐。`check_components.py` 修掉相对路径解析漏洞后，跨组件未声明依赖从 44 条降为 0。64/64 主机测试、197/197 编译链接、ARM 与平台边界检查通过。
 96. 开关误动作事件迁移：新增 `domains/telemetry/events/switch_err.c`，把 hold 期间只累计、不推进去抖的规则从 `gs_relay_err_event.c` 移到 domain，legacy 只保留 mbase 和事件上报。4 个主机测试覆盖去抖启动、hold 累计、hold 未激活和 hold 期间结束。65/65 主机测试、198/198 编译链接通过。
 97. MAC 挂起规则迁移：新增 `domains/telemetry/events/mac_suspend.c`，把每日 200 次上限、挂起日期、跨日/零点/挂起日期变化清零和密码计数跨日重置判断移到 domain；legacy 只同步 mbase。5 个主机测试覆盖计数上限、零点清零、日期变化、挂起日期变化和同日保持。66/66 主机测试、199/199 编译链接通过。
@@ -269,17 +269,17 @@ infra 实现这些端口。target 在组合根里注入。
 103. 记录捕获 OAD 映射迁移：新增 `domains/telemetry/events/record_capture.c`，承接校时/编程/默认三类捕获对象映射和普通电能量 OAD 转高精度。`record_capture_change` 只把 record id 映射为类别。4 个主机测试覆盖起止时间、编程首条、默认映射和高精度转换。71/71 主机测试、204/204 编译链接通过。
 104. 记录方案可见性迁移：`domains/telemetry/events/record_capture` 新增 `nd_record_capture_visible`，承接只结束对象、事件起止时间、方案 0-7 分档和 MeterWr/SetTime 覆盖规则。`check_scheme` 只映射 record id。新增 4 个可见性测试，共 8 个。71/71 主机测试、204/204 编译链接通过。
 105. 事件目录迁移：记录 id 和冻结 id 移到 `domains/telemetry/events/event_id.h`，`components/profiles/stategrid_single/include/port.h` 改为 include 该头；新增 `domains/telemetry/events/event_catalog.c`，承接事件 id 到 OAD、模式（冻结方案 0-7、发生 10、结束 11）的完整目录。`recv_record_process` 只调用 `nd_event_catalog_lookup`，删除 140 行 switch 和未使用的 `pairs_event`。5 个主机测试覆盖事件对、单事件、表组、冻结组和未映射 id。72/72 主机测试、205/205 编译链接通过。
-106. 计量端口不透明化：`metering_energy_port.h` 只暴露 `nd_energy_ledger_t`，不再出现 `instance_t` 或 `mbase_control_block_t`；target 适配器提供 `metering_energy_ledger_from_instance/from_mbase`，legacy 调用点只负责换句柄。新增 `tools/check_instance_boundary.py`，禁止 domains/application include `kernel/instance.h`、`legacy_control_block.h` 或定义这两个布局。72/72 主机测试、205/205 编译链接、ARM/layers/components 通过。
+106. 计量端口不透明化：`metering_energy_port.h` 只暴露 `nd_energy_ledger_t`，不再出现 `instance_t` 或 `mbase_control_block_t`；target 适配器提供 `metering_energy_ledger_from_instance/from_mbase`，legacy 调用点只负责换句柄。新增 `tools/checks/check_instance_boundary.py`，禁止 domains/application include `kernel/instance.h`、`legacy_control_block.h` 或定义这两个布局。72/72 主机测试、205/205 编译链接、ARM/layers/components 通过。
 107. 产品清单闭环：`check_components.py` 增加产品依赖闭包检查，五个 `product.toml` 补齐缺失组件；新增 `tools/product_manifest.py`，按 product.toml 解析组件闭包并生成确定性的 CMake 源清单。宿主构建新增 `products_check` 目标，每次构建校验产品清单。51 个组件清单，产品闭包检查通过。
 108. target 兜底组件拆分：`targets/metering/stategrid_single` 根清单只列根目录 33 个文件，不再用宽路径加排除项；18 个子目录各自建立 `target.metering.stategrid_single.<dir>` legacy 清单。组件清单从 33 增至 51，所有源文件仍有归属。
 109. 持续集成：新增 `ci.sh`，一次跑宿主构建和测试、旧工程编译链接基线、ARM/layer/component/instance/platform 边界以及产品闭包检查；新增 `.github/workflows/ci.yml` 在 Ubuntu 上安装 `cmake`、`ninja`、`gcc-arm-none-eabi` 后执行同一脚本。本地脚本全绿。
-110. 固件最终链接：新增 `targets/metering/stategrid_single/firmware/gnu/{startup.c,link_stubs.c,link.ld}` 和 `tools/check-firmware-link.py`，按 EWP 源表加 `-Os`、函数/数据分段和 `--gc-sections`，用 V85XXP 的 256K flash / 32K RAM 映射链接出最终 ELF。207 个对象，`nm -u` 为 0。`link_stubs.c` 的 `__CALL` 和 CSTACK 符号只是链接桩；启动文件只有复位向量和默认异常处理，不是已验证的 IAR 运行时替代。
+110. 固件最终链接：新增 `targets/metering/stategrid_single/firmware/gnu/{startup.c,link_stubs.c,link.ld}` 和 `tools/checks/check-firmware-link.py`，按 EWP 源表加 `-Os`、函数/数据分段和 `--gc-sections`，用 V85XXP 的 256K flash / 32K RAM 映射链接出最终 ELF。207 个对象，`nm -u` 为 0。`link_stubs.c` 的 `__CALL` 和 CSTACK 符号只是链接桩；启动文件只有复位向量和默认异常处理，不是已验证的 IAR 运行时替代。
 111. 协议样本库骨架：新增 `tests/corpus/README.md` 和 `tests/unit/test_protocol_corpus.c`，用原始字节回放 645/698 matcher，覆盖有效帧和坏校验帧。当前四条是回归种子，不是现场抓包；现场报文到位后按 README 格式追加。73/73 主机测试通过。
 112. legacy 组件 include 检查：`check_components.py` 不再跳过 legacy 组件的依赖检查，只对 legacy 组件豁免层方向判定。补齐 protocol.dlms/dl645/dl698、infra.kernel、storage.memory、legacy.kernel_headers 的真实依赖声明。组件清单 52 个，未声明依赖 0。
 113. 阶段收口：P1.1/P1.2 和 P3.3 完成；P2.1 完成产品闭包校验和源清单生成，但固件构建仍用 IAR 源表；P2.2 完成根清单拆分和全部组件 include/层方向检查；P2.3 适配器依赖已归位，698 客户端 `forward` 因无消费者仍未绑定；P3.1 需真机；P3.2 只有回归种子；P3.4 已能链接最终 ELF，但启动文件和运行时未验证。
 114. 协议端口收口：新增 `application/ports/fifo_channel.h`，把 `nd_fifo_channel_t` 和 FIFO 通道接口从 infra 头移到消费者端口；`infra/channel/fifo_channel.h` 只转引端口。dl645/dl698/dlms 改 include `application/ports/fifo.h` 和 `fifo_channel.h`。`check_components.py` 删除 legacy 的层方向豁免，52 个组件全部检查 include 依赖和层方向，0 违规。
-115. 产品清单驱动固件链接：`meter_electricity_single_phase_cn` 选择 39 个组件，覆盖 EWP 的全部 205 个源文件；`tools/check-firmware-link.py --product` 先按组件归属过滤 EWP 源表，任何未选中的源文件都会失败。CI 用该产品名链接，207 个对象（含启动和桩）通过。
-116. 持久化探针进 CI：新增 `tools/check-persistence.sh`，编译并运行 `tools/legacy_probe.c`，断言结构体大小 1368、`persistent_section_start` 849、`active_p` 852、`active_n` 904。`ci.sh` 已调用。
+115. 产品清单驱动固件链接：`meter_electricity_single_phase_cn` 选择 39 个组件，覆盖 EWP 的全部 205 个源文件；`tools/checks/check-firmware-link.py --product` 先按组件归属过滤 EWP 源表，任何未选中的源文件都会失败。CI 用该产品名链接，207 个对象（含启动和桩）通过。
+116. 持久化探针进 CI：新增 `tools/checks/check-persistence.sh`，编译并运行 `tools/legacy_probe.c`，断言结构体大小 1368、`persistent_section_start` 849、`active_p` 852、`active_n` 904。`ci.sh` 已调用。
 117. 产品源清单锁定 IAR 源表：`product_manifest.component_sources` 只输出 `.c`，并修复 `exclude` 对显式文件路径不生效的问题；13 个组件清单补记 55 个未参与 VG_DTZY 构建的 owned 源文件（Windows 驱动、RTOS 内核、legacy 应用/需量/月结、测试用例等）。`check-firmware-link.py --product` 改为按 product.toml 闭包编译源文件，并要求闭包与 `.ewp` 源表双向一致，只在一侧出现的源文件直接失败。CI 全绿：205 个源文件加启动和桩共 207 个对象，`nm -u=0`。
 118. legacy 容器拆分：`infra.boot` 拆为 `infra.boot.app`、`infra.boot.drivers`、`infra.boot.hd`、`infra.boot.updata`；`legacy.kernel_headers` 拆为 `legacy.kernel_headers`（kernel 头）、`legacy.base_headers`、`legacy.dlms_headers`、`legacy.test_support`；`target.msta` 拆出 `target.msta.apps`。`infra.os.baremetal` 只有一个源文件，保持原组件。依赖按真实 include 声明，组件清单从 52 增至 59，其余检查项不变。
 119. include 搜索路径检查：`check_components.py` 解析仓库内全部 `.ewp` 的 `CCIncludePath2`，按所属 IAR 工程的文件目录、include 路径、仓库根顺序解析 include；文件级 `exclude` 现在也从检查中跳过。补记真实依赖：dl645→domain.telemetry.events/legacy.base_headers，dl698→dl645，infra.kernel/soc/security→legacy 头，security.esam→dl698；产品清单同步选择（electricity 42、comm_plc 12）。`legacy.kernel_headers` 通过 `port.h` 反向依赖 `target.metering.stategrid_single`，已显式声明并注释；尝试把 mbase 段标记宏移出 port.h 会让 40 个文件丢失传递 include，暂不拆分。

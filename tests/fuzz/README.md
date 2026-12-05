@@ -18,7 +18,7 @@ under a directory outside the worktree.
 ## Seeds
 
 `seeds/<target>.txt` is hex, one input per line, `#` starts a comment. No
-binary corpus is committed; `tools/check_fuzz.sh` converts the lines into a
+binary corpus is committed; `tools/checks/check_fuzz.sh` converts the lines into a
 raw corpus directory under the build dir before each run.
 
 - `dl645.txt`: short and long valid frames from
@@ -42,11 +42,11 @@ raw corpus directory under the build dir before each run.
 
 ```sh
 # Builds into /tmp/hfp-fuzz-build and runs seeds + 10000 mutations per target.
-bash tools/check_fuzz.sh --strict --runs 10000
+bash tools/checks/check_fuzz.sh --strict --runs 10000
 
 # Same, with an explicit compiler and a custom build dir.
 CLANG=/opt/clang-14/usr/bin/clang-14 FUZZ_BUILD_DIR=/tmp/fuzz-build \
-    bash tools/check_fuzz.sh --strict --runs 10000
+    bash tools/checks/check_fuzz.sh --strict --runs 10000
 ```
 
 `--runs 0` executes the seeds once and exits, which is the seed-only check.

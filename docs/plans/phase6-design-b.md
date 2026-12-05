@@ -274,7 +274,7 @@ Every phase is independently landable and behavior-identical; evidence is
 corpus diff (226 runs / 2,413 artifacts, byte-identical except `trace.txt`).
 
 - P0, risk and policy, no wire change (estimate 2-3 dev-days). (a) The
-  standalone `FORBIDDEN` review: `tools/check_components.py:36`, a positive
+  standalone `FORBIDDEN` review: `tools/checks/check_components.py:36`, a positive
   self-check case for application→protocol, and docs `architecture.md:40,45`
   and `placement-seam.md:65`. (b) Fix the `remain_size` UB in
   `targets/metering/stategrid_single/app/events/legacy/gs_record.c:705`: the local is

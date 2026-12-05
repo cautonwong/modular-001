@@ -25,6 +25,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
 from check_components import ROOT as ROOT_TEXT, discover
 
 ROOT = Path(ROOT_TEXT)

@@ -25,7 +25,7 @@ wave 按所有权执行；守卫只检查所有权不变式，不再为单个 fi
 
 ## 2. 所有权表
 
-层级规则以 `tools/check_components.py` 的 `FORBIDDEN` 为准（见第 3 节）。
+层级规则以 `tools/checks/check_components.py` 的 `FORBIDDEN` 为准（见第 3 节）。
 “端口”一律消费者定义、`void *ctx` 不透明、组合根绑定一次。
 
 | 项 | 当前文件 | 目标层/组件 | 接口或端口 | wave |
@@ -131,7 +131,7 @@ IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保
 
 - 结构规则：`check:layers`、`check:components`（FORBIDDEN + manifest
   dependencies）保持唯一结构门禁；不加 per-finding 例外。
-- 新守卫 `check:product-callers`（`tools/check_product_callers.py`）：只对固件产品
+- 新守卫 `check:product-callers`（`tools/checks/check_product_callers.py`）：只对固件产品
   （由 target 的 CMake `PRODUCT` 或 IAR 项目派生）建立产品闭包（`product.toml`
   解析出的组件 `.c` + 该产品 target 目录下的 `.c`，扣除 tests 和构建目录）。非
   product 层组件的公共函数必须有同一 product 闭包内的 caller（include 可见的

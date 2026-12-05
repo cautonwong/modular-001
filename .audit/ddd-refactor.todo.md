@@ -61,7 +61,7 @@ Cross-cutting:
 - No global mutable state in domain or application.
 
 ## Build baseline
-- `tools/legacy_baseline.py` parses the IAR `.ewp`, compiles all 117 sources with
+- `tools/lib/legacy_baseline.py` parses the IAR `.ewp`, compiles all 117 sources with
   arm-none-eabi-gcc, and reports failures grouped by first error.
 - Result: sources=117 ok=117 failed=0 missing_files=0.
 - Fixes that unblocked it: newlib `pid_t` guard, GCC `__no_init` attribute,
@@ -69,7 +69,7 @@ Cross-cutting:
   updated for the moved `infra/kernel` files.
 - `packages/kernel/resource.c` is not in the IAR project, so it stays out of the
   baseline; its enums are declared after use upstream.
-- `tools/check-legacy.sh` remains a smaller, faster subset check.
+- `tools/checks/check-legacy.sh` remains a smaller, faster subset check.
 
 ## Progress
 - [x] Ground: infra / kernel / drivers
@@ -241,7 +241,7 @@ Cross-cutting:
 - [x] Unit 12c: component manifests, products and wiring. Domain, application
       and infra modules have component manifests; `products/` describes the
       single-phase meter, water, gas, PLC and RF assemblies;
-      `tools/check_components.py` enforces metadata and include direction and
+      `tools/checks/check_components.py` enforces metadata and include direction and
       runs from `check-legacy.sh`. The kernel tick path publishes second and
       power events, and `infra/channel/fifo_channel` bridges legacy FIFOs to
       `nd_channel`. 147/147 compile and link, 37/37 host tests.
@@ -355,7 +355,7 @@ Cross-cutting:
 - [x] Unit 12t: platform boundary. Moved `infra/board` to
       `targets/metering/stategrid_single/board`. Moved the board-dependent nidavellir,
       time_link, SoC ISR and ESAM sources into target `rtos`, `soc` and
-      `security` directories. Added `tools/check_platform_boundary.py`, wired
+      `security` directories. Added `tools/checks/check_platform_boundary.py`, wired
       into `check-legacy.sh`; non-staging platform includes and RTOS calls now
       fail. Platform boundary staging is now zero.
       165/165 compile and link, 41/41 host tests.
@@ -528,7 +528,7 @@ Cross-cutting:
   devicetree headers.
 - Vendor SoC HAL and RTOS code may stay unchanged under `infra/soc` and
   `infra/rtos`; the product target includes and calls them directly to
-  implement consumer ports. `tools/check_platform_boundary.py` allows platform
+  implement consumer ports. `tools/checks/check_platform_boundary.py` allows platform
   implementation directories and fails shared code that reaches into them.
 
 ## Remaining
