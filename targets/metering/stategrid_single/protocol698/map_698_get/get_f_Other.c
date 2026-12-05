@@ -18,14 +18,14 @@ const uint8_t name_relay[5] = {'R', 'E', 'L', 'A', 'Y'};
 uint8_t get_current_plc_baud(void *instance)
 {
     uint8_t baud = DEF_BAUT_PLC;
-    if(nd_mb_baut_plc_neg(instance) <= 10)
+    if(nd_mbase_Baut_plc_neg(nd_mb_mbase(instance)) <= 10)
     {
-        baud = nd_mb_baut_plc_neg(instance);    //载波协商波特率
+        baud = nd_mbase_Baut_plc_neg(nd_mb_mbase(instance));    //载波协商波特率
     }
     else
     {
-        if(nd_mb_baut_plc(instance) <= 10)
-            baud = nd_mb_baut_plc(instance);    //载波设置波特率
+        if(nd_mbase_Baut_plc(nd_mb_mbase(instance)) <= 10)
+            baud = nd_mbase_Baut_plc(nd_mb_mbase(instance));    //载波设置波特率
     }
 
     return baud;

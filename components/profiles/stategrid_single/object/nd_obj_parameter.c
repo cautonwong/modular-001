@@ -149,23 +149,23 @@ static int param_limit(void *ctx, const nd_obj_row_t *row,
         *p++ = TYPE_structure;
         *p++ = 2;
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_limit_t_min(ctx));
+        p = put_be16(p, nd_mbase_Limit_T_Min(nd_mb_mbase(ctx)));
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_limit_t_max(ctx));
+        p = put_be16(p, nd_mbase_Limit_T_Max(nd_mb_mbase(ctx)));
         return (int)(p - rsp->data);
     case 1:
         if (rsp->capacity < 3) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_limit_t_min(ctx));
+        p = put_be16(p, nd_mbase_Limit_T_Min(nd_mb_mbase(ctx)));
         return (int)(p - rsp->data);
     case 2:
         if (rsp->capacity < 3) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_limit_t_max(ctx));
+        p = put_be16(p, nd_mbase_Limit_T_Max(nd_mb_mbase(ctx)));
         return (int)(p - rsp->data);
     default:
         return -row->dar;
@@ -226,19 +226,19 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
         *p++ = TYPE_structure;
         *p++ = 7;
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_lcd_poweron_all_dis_time(ctx);
+        *p++ = nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(ctx));
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_backlight_key_time(ctx));
+        p = put_be16(p, nd_mbase_backlight_key_time(nd_mb_mbase(ctx)));
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_lcd_checkdis_keep_sec(ctx));
+        p = put_be16(p, nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(ctx)));
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_lcd_nopower_key_keep_sec(ctx));
+        p = put_be16(p, nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(ctx)));
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_energy_point(ctx);
+        *p++ = nd_mbase_energy_point(nd_mb_mbase(ctx));
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_power_point(ctx);
+        *p++ = nd_mbase_power_point(nd_mb_mbase(ctx));
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_lcd_12_mean(ctx);
+        *p++ = nd_mbase_lcd_12_mean(nd_mb_mbase(ctx));
         return (int)(p - rsp->data);
     }
     switch (row->index) {
@@ -247,49 +247,49 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_lcd_poweron_all_dis_time(ctx);
+        *p++ = nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(ctx));
         return (int)(p - rsp->data);
     case 2:
         if (rsp->capacity < 3) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_backlight_key_time(ctx));
+        p = put_be16(p, nd_mbase_backlight_key_time(nd_mb_mbase(ctx)));
         return (int)(p - rsp->data);
     case 3:
         if (rsp->capacity < 3) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_lcd_checkdis_keep_sec(ctx));
+        p = put_be16(p, nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(ctx)));
         return (int)(p - rsp->data);
     case 4:
         if (rsp->capacity < 3) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mb_lcd_nopower_key_keep_sec(ctx));
+        p = put_be16(p, nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(ctx)));
         return (int)(p - rsp->data);
     case 5:
         if (rsp->capacity < 2) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_energy_point(ctx);
+        *p++ = nd_mbase_energy_point(nd_mb_mbase(ctx));
         return (int)(p - rsp->data);
     case 6:
         if (rsp->capacity < 2) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_power_point(ctx);
+        *p++ = nd_mbase_power_point(nd_mb_mbase(ctx));
         return (int)(p - rsp->data);
     case 7:
         if (rsp->capacity < 2) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_lcd_12_mean(ctx);
+        *p++ = nd_mbase_lcd_12_mean(nd_mb_mbase(ctx));
         return (int)(p - rsp->data);
     default:
         return -row->dar;
@@ -600,7 +600,7 @@ static void param_connect_current(void *ctx, const nd_dl698_object_req_t *req,
     uint8_t client;
 
     param_connect_channel(req, &channel, &client);
-    if (nd_mb_connect_timeout(context)[channel][client] != 0) {
+    if ((nd_mbase_connect_timeout(nd_mb_mbase(context)))[channel][client] != 0) {
         *connect = nd_sg_profile_connect(context);
     } else {
         *connect = stategrid_698_default_connect(channel);
@@ -696,8 +696,8 @@ static int param_client_addr(void *ctx, const nd_dl698_object_req_t *req,
     }
     param_connect_channel(req, &channel, &client);
     rsp->data[0] = TYPE_unsigned;
-    rsp->data[1] = (nd_mb_connect_timeout(context)[channel][client] != 0)
-                       ? nd_mb_clientaddr(context)[channel]
+    rsp->data[1] = ((nd_mbase_connect_timeout(nd_mb_mbase(context)))[channel][client] != 0)
+                       ? (nd_mbase_clientaddr(nd_mb_mbase(context)))[channel]
                        : 0;
     return 2;
 }
@@ -920,7 +920,7 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
         }
         rsp->data[0] = TYPE_octet_string;
         rsp->data[1] = 6;
-        mem_swap_cpy(&rsp->data[2], nd_mb_tsa(ctx), 6);
+        mem_swap_cpy(&rsp->data[2], (nd_mbase_tsa(nd_mb_mbase(ctx))), 6);
         return 8;
     case ND_OBJ_SRC_MBASE_METER_NO:
         if (rsp->capacity < 8) {
@@ -928,7 +928,7 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
         }
         rsp->data[0] = TYPE_octet_string;
         rsp->data[1] = 6;
-        memcpy(&rsp->data[2], nd_mb_meter_no(ctx), 6);
+        memcpy(&rsp->data[2], (nd_mbase_meterNo(nd_mb_mbase(ctx))), 6);
         return 8;
     case ND_OBJ_SRC_PARAM_LOCATION1:
     case ND_OBJ_SRC_PARAM_LOCATION2:
@@ -973,7 +973,7 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
         }
         rsp->data[0] = 0x04;
         rsp->data[1] = 0x08;
-        rsp->data[2] = nd_mb_active_energy_cal_word(ctx);
+        rsp->data[2] = nd_mbase_active_energy_cal_word(nd_mb_mbase(ctx));
         return 3;
     case ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE:
     case ND_OBJ_SRC_BALANCE_TIME:

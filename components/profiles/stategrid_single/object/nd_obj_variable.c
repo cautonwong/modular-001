@@ -60,55 +60,55 @@ static void variable_measurement(void *ctx, uint8_t src, uint8_t *raw)
 
     switch (src) {
     case ND_OBJ_SRC_VOLTAGE_AC:
-        u32 = nd_mb_voltage_ac(ctx);
+        u32 = nd_mbase_voltage_ac(nd_mb_mbase(ctx));
         memcpy(raw, &u32, 4);
         break;
     case ND_OBJ_SRC_CURRENT_L:
-        s32 = nd_mb_current_l(ctx);
+        s32 = nd_mbase_current_l(nd_mb_mbase(ctx));
         memcpy(raw, &s32, 4);
         break;
     case ND_OBJ_SRC_CURRENT_N:
-        s32 = nd_mb_current_n(ctx);
+        s32 = nd_mbase_current_n(nd_mb_mbase(ctx));
         memcpy(raw, &s32, 4);
         break;
     case ND_OBJ_SRC_ACTIVE_POWER:
-        s32 = nd_mb_active_power(ctx);
+        s32 = nd_mbase_active_power(nd_mb_mbase(ctx));
         memcpy(raw, &s32, 4);
         break;
     case ND_OBJ_SRC_APPARENT_POWER:
-        u32 = nd_mb_apparent_power(ctx);
+        u32 = nd_mbase_apparent_power(nd_mb_mbase(ctx));
         memcpy(raw, &u32, 4);
         break;
     case ND_OBJ_SRC_ACTIVE_AVG_POWER:
-        s32 = nd_mb_active_avg_power(ctx);
+        s32 = nd_mbase_active_avg_power(nd_mb_mbase(ctx));
         memcpy(raw, &s32, 4);
         break;
     case ND_OBJ_SRC_POWER_FACTOR:
-        s32 = nd_mb_power_factor(ctx);
+        s32 = nd_mbase_power_factor(nd_mb_mbase(ctx));
         memcpy(raw, &s32, 4);
         break;
     case ND_OBJ_SRC_FREQUENCY:
-        u32 = nd_mb_frequency(ctx);
+        u32 = nd_mbase_frequency(nd_mb_mbase(ctx));
         memcpy(raw, &u32, 4);
         break;
     case ND_OBJ_SRC_TEMPERATURE:
-        s32 = nd_mb_temperature(ctx);
+        s32 = nd_mbase_temperature(nd_mb_mbase(ctx));
         memcpy(raw, &s32, 4);
         break;
     case ND_OBJ_SRC_VOLTAGE_BATTERY:
-        u32 = nd_mb_voltage_battery(ctx);
+        u32 = nd_mbase_voltage_battery(nd_mb_mbase(ctx));
         memcpy(raw, &u32, 4);
         break;
     case ND_OBJ_SRC_MONTH_ENERGY:
-        u32 = nd_mb_month_energy(ctx);
+        u32 = nd_mbase_MonthEnegery(nd_mb_mbase(ctx));
         memcpy(raw, &u32, 4);
         break;
     case ND_OBJ_SRC_CMD_DOSTATE:
-        u16 = nd_mb_cmd_dostate(ctx);
+        u16 = nd_mbase_cmd_dostate(nd_mb_mbase(ctx));
         memcpy(raw, &u16, 2);
         break;
     case ND_OBJ_SRC_CMD_ERRSTATE:
-        u16 = nd_mb_cmd_errstate(ctx);
+        u16 = nd_mbase_cmd_errstate(nd_mb_mbase(ctx));
         memcpy(raw, &u16, 2);
         break;
     default:
@@ -147,7 +147,7 @@ static int variable_report_state(void *ctx, const nd_dl698_object_req_t *req,
     }
     *p++ = TYPE_bit_string;
     *p++ = 32;
-    p += uint32_to_buf_msb(nd_mb_report_2015_state(ctx)[channel], p);
+    p += uint32_to_buf_msb((nd_mbase_report_2015state(nd_mb_mbase(ctx)))[channel], p);
     return (int)(p - rsp->data);
 }
 
@@ -160,7 +160,7 @@ static int variable_report_2015_mode(void *ctx, nd_dl698_object_rsp_t *rsp)
     }
     *p++ = TYPE_bit_string;
     *p++ = 32;
-    p += uint32_to_buf_msb(nd_mb_report_2015_mode(ctx), p);
+    p += uint32_to_buf_msb(nd_mbase_report_2015mode(nd_mb_mbase(ctx)), p);
     return (int)(p - rsp->data);
 }
 
@@ -269,7 +269,7 @@ static int variable_value(void *ctx, const nd_obj_row_t *row,
         for (i = 1; i < 8; i++) {
             *p++ = TYPE_bit_string;
             *p++ = 16;
-            memcpy(p, &nd_mb_run_state(ctx)[i], 2);
+            memcpy(p, &(nd_mbase_run_state(nd_mb_mbase(ctx)))[i], 2);
             p += 2;
         }
         return (int)(p - rsp->data);
@@ -311,7 +311,7 @@ static int variable_value(void *ctx, const nd_obj_row_t *row,
         *p++ = TYPE_bit_string;
         *p++ = 16;
         if (row->src_a == ND_OBJ_SRC_RUN_STATE) {
-            memcpy(p, &nd_mb_run_state(ctx)[row->src_b], 2);
+            memcpy(p, &(nd_mbase_run_state(nd_mb_mbase(ctx)))[row->src_b], 2);
         } else {
             variable_measurement(ctx, row->src_a, raw);
             mem_swap_cpy(p, raw, 2);

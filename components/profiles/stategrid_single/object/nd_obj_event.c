@@ -254,9 +254,9 @@ static int event_para_pack(void *ctx, uint32_t oad,
     case 0x3005: {
         struct para_698_tag_t para[2] = {
             { TYPE_double_long,
-              (uint8_t *)nd_mb_over_current_threshold_ptr(ctx), 4 },
+              (uint8_t *)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(ctx)), 4 },
             { TYPE_unsigned,
-              (uint8_t *)nd_mb_over_current_duration_para_ptr(ctx), 1 },
+              (uint8_t *)&nd_mbase_OverCurrent_duration_para(nd_mb_mbase(ctx)), 1 },
         };
         memcpy(pack->event_para, para, sizeof(para));
         pack->para_num = 2;
@@ -265,7 +265,7 @@ static int event_para_pack(void *ctx, uint32_t oad,
     case 0x3011: {
         struct para_698_tag_t para[1] = {
             { TYPE_unsigned,
-              (uint8_t *)nd_mb_power_off_s_duration_para_ptr(ctx), 1 },
+              (uint8_t *)&nd_mbase_PowerOffS_duration_para(nd_mb_mbase(ctx)), 1 },
         };
         memcpy(pack->event_para, para, sizeof(para));
         pack->para_num = 1;
@@ -274,7 +274,7 @@ static int event_para_pack(void *ctx, uint32_t oad,
     case 0x302F: {
         struct para_698_tag_t para[1] = {
             { TYPE_unsigned,
-              (uint8_t *)nd_mb_emu_err_s_duration_para_ptr(ctx), 1 },
+              (uint8_t *)&nd_mbase_EmuErrS_duration_para(nd_mb_mbase(ctx)), 1 },
         };
         memcpy(pack->event_para, para, sizeof(para));
         pack->para_num = 1;
@@ -283,11 +283,11 @@ static int event_para_pack(void *ctx, uint32_t oad,
     case 0x3040: {
         struct para_698_tag_t para[3] = {
             { TYPE_double_long,
-              (uint8_t *)nd_mb_zero_line_err_s_current_threshold_ptr(ctx), 4 },
+              (uint8_t *)&nd_mbase_ZeroLineErrS_Current_threshold(nd_mb_mbase(ctx)), 4 },
             { TYPE_long_unsigned,
-              (uint8_t *)nd_mb_zero_line_err_s_rate_threshold_ptr(ctx), 2 },
+              (uint8_t *)&nd_mbase_ZeroLineErrS_rate_threshold(nd_mb_mbase(ctx)), 2 },
             { TYPE_unsigned,
-              (uint8_t *)nd_mb_zero_line_errs_duration_para_ptr(ctx), 1 },
+              (uint8_t *)&nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(ctx)), 1 },
         };
         memcpy(pack->event_para, para, sizeof(para));
         pack->para_num = 3;

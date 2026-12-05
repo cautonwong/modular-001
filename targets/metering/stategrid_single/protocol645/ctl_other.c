@@ -55,11 +55,11 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
 
     if((*(p_rx+9) == 6) )
     {
-        if((nd_mb_metertype(instance) & F_Password_En) == 0)   //明文模式不做判断
+        if((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0)   //明文模式不做判断
         {
             if(chl == chl_ir_698)    
             {
-                if(((nd_mb_metertype(instance) & F_Password_En) == 0) && (nd_mb_infrared_auth_timeout(instance) == 0) && (nd_mb_factor_mode(instance) == false))//红外通道必须在红外认证有效期间进行操作。
+                if(((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0) && (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))//红外通道必须在红外认证有效期间进行操作。
                 {
                     if(maddr_type == SA_TYPE_BROADECAST645)
                         return -1;
@@ -141,7 +141,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
                 Lng2 = Lng2 - Lng1;
                 if( Lng2 & 0x80000000 )
                     Lng2 = ~Lng2 + 1;
-                if( (Lng2 <= (5*60)) && (nd_mb_boardadjtime(instance) != 0xAA) )//一天只允许广播校时一次，校时幅度小于5分钟
+                if( (Lng2 <= (5*60)) && (nd_mbase_boardadjtime(nd_mb_mbase(instance)) != 0xAA) )//一天只允许广播校时一次，校时幅度小于5分钟
                 {
                     //保存校时前时间 
                     rtc_get_from_tm(instance,temp);
@@ -149,7 +149,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t* p_rx)
                     s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSetT_Time);
                     nd_set_index_port(port, s_index, buffer, 7);
                     
-                    nd_mb_boardadjtime(instance) = 0xAA;
+                    nd_mbase_boardadjtime(nd_mb_mbase(instance)) = 0xAA;
                     Buf[0] = (*(p_rx+10));
                     Buf[1] = (*(p_rx+11));
                     Buf[2] = (*(p_rx+12));
@@ -191,14 +191,14 @@ signed char meteraddr_write(void *instance, uint8_t* p_rx)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index = 0;    
     
-    if( (nd_mb_factor_mode(instance) == true) || (nd_mb_cover_open_s_status(instance) == EVENT_SET) )
+    if( (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true) || (nd_mbase_CoverOpenS_status(nd_mb_mbase(instance)) == EVENT_SET) )
     {
         if( (nd645_addr_all( p_rx+1, 0xAA ) == 0) && (*(p_rx+9) == 6) && (BCD_Check( p_rx+10, 6 ) == 0) )
         {
-            memcpy(nd_mb_tsa(instance), p_rx+10, 6);
+            memcpy((nd_mbase_tsa(nd_mb_mbase(instance))), p_rx+10, 6);
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_tsa());
-            nd_set_offset_port(port, s_index, nd_mb_tsa(instance), 6); 
+            nd_set_offset_port(port, s_index, (nd_mbase_tsa(nd_mb_mbase(instance))), 6); 
             return 0;
         }
         else
@@ -220,14 +220,14 @@ signed char MulPort_set(void *instance, uint8_t chl, uint8_t* p_rx)
             {
                 if(chl == chl_ir_698)   //红外
                 {
-                    if(((nd_mb_metertype(instance) & F_Password_En) == 0) && (nd_mb_infrared_auth_timeout(instance) == 0) && (nd_mb_factor_mode(instance) == false))   //明文模式未开启
+                    if(((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0) && (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))   //明文模式未开启
                     {
                         return RS_ERR_PASS;
                     }
                 }
 
-                nd_mb_mul_port_mode(instance) = (*(p_rx+10));
-                if(F_PortSec != nd_mb_mul_port_mode(instance))    
+                nd_mbase_MulPortMode(nd_mb_mbase(instance)) = (*(p_rx+10));
+                if(F_PortSec != nd_mbase_MulPortMode(nd_mb_mbase(instance)))    
                 {
                     opreate_second_pluse(3);   //切换至多功能口
                 }
@@ -279,7 +279,7 @@ signed char dl645_meter_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
         
         if(( ctx->password[0] != DL645_PA_SC_CIPHER) && ( ctx->password[0] != DL645_PA_PLAIN_02))  //鏀寔鍘傚02绾?
         {
-            if( nd_mb_factor_mode(instance) != true )
+            if( nd_mbase_factor_mode(nd_mb_mbase(instance)) != true )
             {
                 return RS_ERR_PASS;
             }
@@ -288,7 +288,7 @@ signed char dl645_meter_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
         if(ctx->password[0] == DL645_PA_SC_CIPHER)
         {
 #if(DEF_645_PRIVATE_KEY_METERCLR_EN == 0)//私钥不允许清零
-            if (( nd_mb_key_state(instance) == false ) && (nd_mb_factor_mode(instance) == false))//0私钥，1公钥，
+            if (( nd_mbase_key_state(nd_mb_mbase(instance)) == false ) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))//0私钥，1公钥，
             {
                 return RS_ERR_PASS;
             }
@@ -307,7 +307,7 @@ signed char dl645_meter_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
                     return RS_ERR_PASS;
                 }         
                 
-                if(nd_mb_factor_mode(instance) == false)
+                if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
                 {
                     record_event_no_mesg_pro(instance, NULL, MeterClrS, NULL, 1);
                 }
@@ -325,7 +325,7 @@ signed char dl645_meter_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
         {
             if( ctx->apdu_rx_len == 8 )
             {
-                if(nd_mb_factor_mode(instance) == false)
+                if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
                 {
                     record_event_no_mesg_pro(instance, NULL, MeterClrS, NULL, 1);
                 }
@@ -374,7 +374,7 @@ signed char dl645_event_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
         
         if(( ctx->password[0] != DL645_PA_SC_CIPHER) && ( ctx->password[0] != DL645_PA_PLAIN_02) && ( ctx->password[0] != DL645_PA_PLAIN_04))  //鏀寔 鍘傚02銆?4绾?
         {
-            if( nd_mb_factor_mode(instance) != true )
+            if( nd_mbase_factor_mode(nd_mb_mbase(instance)) != true )
             {
                 return RS_ERR_PASS;
             }
@@ -390,12 +390,12 @@ signed char dl645_event_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
                 id_645 = buf_to_uint32_lsb(p_rx+20);
                 if (id_645 !=  0xFFFFFFFF) //不支持分项清零
                 {
-                    nd_mb_flag_event_clear(instance) = 0; 
+                    nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0; 
                     return RS_ERR_OTHERS;
                 }
                 else
                 {
-                    nd_mb_flag_event_clear(instance) = 0x5a; //总清
+                    nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0x5a; //总清
                 }
                 
                 ndv_memcopy( TmpBuffer, p_rx+20+4, 6 ); //解密后数据  已经为正序
@@ -422,12 +422,12 @@ signed char dl645_event_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
                 id_645 = buf_to_uint32_lsb(p_rx+18);
                 if (id_645 !=  0xFFFFFFFF) //不支持分项清零
                 {
-                    nd_mb_flag_event_clear(instance) = 0; 
+                    nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0; 
                     return RS_ERR_OTHERS;
                 }
                 else
                 {
-                    nd_mb_flag_event_clear(instance) = 0x5a; //总清
+                    nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0x5a; //总清
                 }
                 event_clear_omd_add(instance, id_645, 0 );
                 event_clr(instance);
@@ -500,7 +500,7 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
     ret = security_judge_645(instance, (p_rx+10), p_tx, tx_len, ctx);
     if(ret < 0)
     {
-        if(nd_mb_auth_timeout_645(instance) == 0)
+        if(nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)
         {
            RemotCtrResult = ERR_AUTHENTM_OVER;
            return RS_ERR_PASS;
@@ -530,13 +530,13 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
 	}
 	else
 	{
-	    if(nd_mb_factor_mode(instance) == false)
+	    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
 	    {
-            if((nd_mb_metertype(instance) & F_Password_En) == 0)   //明文模式不做判断
+            if((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0)   //明文模式不做判断
             {
                 if(chl == chl_ir_698)    
                 {
-                    if((nd_mb_infrared_auth_timeout(instance) == 0))//红外通道必须在红外认证有效期间进行操作。
+                    if((nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0))//红外通道必须在红外认证有效期间进行操作。
                     {
                         RemotCtrResult = ERR_AUTHENTM_OVER;
                         return RS_ERR_PASS;
@@ -544,7 +544,7 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
                 }
             }
 
-    		if( nd_mb_mac_suspend_state(instance) == true)
+    		if( nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true)
     		{
     				RemotCtrResult = ERR_HALT;
     				return RS_ERR_PASS;
@@ -553,7 +553,7 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
 
         if( *(p_rx+10) == 0x02 )
         {
-            if(((nd_mb_metertype(instance) & F_Password_En) == 0) && (nd_mb_factor_mode(instance) == false))   //明文模式
+            if(((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))   //明文模式
             {
                 RemotCtrResult = ERR_OTHERR;
                 return RS_ERR_PASS;
@@ -615,37 +615,37 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
 	switch( Cmd )
 	{
 		case 0x1A://跳闸
-				if( (nd_mb_sta(instance) & F_RemoteRelayOn) == 0 )
+				if( (nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOn) == 0 )
 				{
-                        nd_mb_sta(instance) |= F_RemoteRelayOff;
-						nd_mb_sta(instance) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
-						nd_mb_sta(instance) &= ~F_RemoteRelayOnAllow; //拉闸 取消合闸允许  GS 20221214
+                        nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOff;
+						nd_mbase_sta(nd_mb_mbase(instance)) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
+						nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOnAllow; //拉闸 取消合闸允许  GS 20221214
                         
-						nd_mb_alarmmin(instance) = 0;
+						nd_mbase_alarmmin(nd_mb_mbase(instance)) = 0;
                         s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Remote_RelayOffTime);//跳闸告警
                         nd_get_index_port(port, s_index, TmpBuffer, 2);
-                        mem_swap_cpy((uint8_t*)&nd_mb_alarmmin(instance), TmpBuffer, 2);
+                        mem_swap_cpy((uint8_t*)&nd_mbase_alarmmin(nd_mb_mbase(instance)), TmpBuffer, 2);
                         
-						nd_mb_alarmmin(instance) = nd_mb_alarmmin(instance)*60;
+						nd_mbase_alarmmin(nd_mb_mbase(instance)) = nd_mbase_alarmmin(nd_mb_mbase(instance))*60;
 
-						if(nd_mb_alarmmin(instance) > 0)
+						if(nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0)
 						{
 							RemotCtrResult = CTRL_STATUE_RELAYOFF_DT;
-							if((abs(nd_mb_current_l(instance)) > (nd_mb_i_prot(instance) / 10)) && (nd_mb_i_prot(instance) != 0))
+							if((abs(nd_mbase_current_l(nd_mb_mbase(instance))) > (nd_mbase_I_Prot(nd_mb_mbase(instance)) / 10)) && (nd_mbase_I_Prot(nd_mb_mbase(instance)) != 0))
 							{
-								nd_mb_imaxmin(instance) = nd_mb_prot_time(instance);   
-                                nd_mb_imaxmin(instance) = nd_mb_imaxmin(instance)*60;
+								nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_Prot_time(nd_mb_mbase(instance));   
+                                nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_imaxmin(nd_mb_mbase(instance))*60;
 							}
 						}
-						else if((abs(nd_mb_current_l(instance)) > (nd_mb_i_prot(instance) / 10)) && (nd_mb_i_prot(instance) != 0))
+						else if((abs(nd_mbase_current_l(nd_mb_mbase(instance))) > (nd_mbase_I_Prot(nd_mb_mbase(instance)) / 10)) && (nd_mbase_I_Prot(nd_mb_mbase(instance)) != 0))
 						{
-							nd_mb_imaxmin(instance) = nd_mb_prot_time(instance);   
-                            nd_mb_imaxmin(instance) = nd_mb_imaxmin(instance)*60;
+							nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_Prot_time(nd_mb_mbase(instance));   
+                            nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_imaxmin(nd_mb_mbase(instance))*60;
 							RemotCtrResult = CTRL_STATUE_RELAYOFF_IMAX;
 						}
 						else
                         {
-                            nd_mb_imaxmin(instance) = 0;
+                            nd_mbase_imaxmin(nd_mb_mbase(instance)) = 0;
 							RemotCtrResult = CTRL_STATUE_RELAYOFF;
                         }
 				}
@@ -657,49 +657,49 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
 				break;
 
 		case 0x1B://合闸允许
-				nd_mb_sta(instance) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
-				nd_mb_sta(instance) &= ~F_RemoteRelayOff;
+				nd_mbase_sta(nd_mb_mbase(instance)) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
+				nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOff;
                 
-				nd_mb_imaxmin(instance) = 0;   //大电流延时，清除大电流延时时间
-                nd_mb_alarmmin(instance) = 0;     //跳闸延时，清零
+				nd_mbase_imaxmin(nd_mb_mbase(instance)) = 0;   //大电流延时，清除大电流延时时间
+                nd_mbase_alarmmin(nd_mb_mbase(instance)) = 0;     //跳闸延时，清零
                     
 				RemotCtrResult = CTRL_STATUE_RELAYON_EN;
                 
-				if(nd_mb_metertype(instance) & F_RelayonAuto_En)  //合闸允许自动合闸
+				if(nd_mbase_metertype(nd_mb_mbase(instance)) & F_RelayonAuto_En)  //合闸允许自动合闸
                 {
-					nd_mb_sta(instance) |= F_RemoteRelayOnDirect; //直接合闸
-                    nd_mb_sta(instance) &= ~F_RemoteRelayOnAllow;
+					nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOnDirect; //直接合闸
+                    nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOnAllow;
                 }
 				else
                 {
-				    nd_mb_sta(instance) |= F_RemoteRelayOnAllow;  //合闸允许
+				    nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOnAllow;  //合闸允许
                 }
-				if(nd_mb_metertype(instance) & F_ExternRelay_En)  //外置继电器
+				if(nd_mbase_metertype(nd_mb_mbase(instance)) & F_ExternRelay_En)  //外置继电器
 				{
-					nd_mb_sta(instance) |= F_RemoteRelayOnDirect; //直接合闸
-                    nd_mb_sta(instance) &= ~F_RemoteRelayOnAllow;
+					nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOnDirect; //直接合闸
+                    nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOnAllow;
 				}
 				break;
 		case 0x1C://直接合闸
-				nd_mb_sta(instance) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
-				nd_mb_sta(instance) &= ~F_RemoteRelayOff;
+				nd_mbase_sta(nd_mb_mbase(instance)) &= ~(F_RemoteGaoJing0+F_RemoteGaoJing1);
+				nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOff;
 				
 				
-				if(nd_mb_imaxmin(instance) > 0)   nd_mb_imaxmin(instance) = 0;   //大电流延时，清除大电流延时时间
-                if(nd_mb_alarmmin(instance) > 0)  nd_mb_alarmmin(instance) = 0;     //跳闸延时，清零
+				if(nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0)   nd_mbase_imaxmin(nd_mb_mbase(instance)) = 0;   //大电流延时，清除大电流延时时间
+                if(nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0)  nd_mbase_alarmmin(nd_mb_mbase(instance)) = 0;     //跳闸延时，清零
                 
-                nd_mb_sta(instance) |= F_RemoteRelayOnDirect; //直接合闸
-                nd_mb_sta(instance) &= ~F_RemoteRelayOnAllow;
+                nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOnDirect; //直接合闸
+                nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOnAllow;
 				RemotCtrResult = CTRL_STATUE_RELAYON;
 				break;
 		case 0x1D://预跳闸
 		case 0x1E:
-				if (nd_mb_sta(instance) & F_RemoteRelayOn)    //保电
+				if (nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOn)    //保电
 				{
 					RemotCtrResult = ERR_RELAYOFF_ALARM_BAODIAN;
 					return RS_ERR_PASS;
 				}
-				else if((nd_mb_sta(instance) & F_RemoteRelayOff) || ((nd_mb_sta(instance) & F_RemoteRelayOnAllow) && (nd_mb_sta(instance) != (F_RemoteGaoJing0+F_RemoteGaoJing1))))   //拉闸状态下
+				else if((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOff) || ((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOnAllow) && (nd_mbase_sta(nd_mb_mbase(instance)) != (F_RemoteGaoJing0+F_RemoteGaoJing1))))   //拉闸状态下
 				{
 					RemotCtrResult = ERR_RELAYOFF_ALARM_RELAYOFF;
 					return RS_ERR_PASS;
@@ -715,21 +715,21 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
 					{
 						if(Cmd == 0x1D)
 						{
-							nd_mb_sta(instance) |= F_RemoteGaoJing0;
-							nd_mb_sta(instance) &= ~F_RemoteGaoJing1;
+							nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteGaoJing0;
+							nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteGaoJing1;
 						}
 						else if(Cmd == 0x1E)
 						{
-							nd_mb_sta(instance) |= F_RemoteGaoJing1;
-							nd_mb_sta(instance) &= ~F_RemoteGaoJing0;	
+							nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteGaoJing1;
+							nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteGaoJing0;	
 						}
-						nd_mb_limitmin(instance) = *(p_rx+19)*60*5;
+						nd_mbase_limitmin(nd_mb_mbase(instance)) = *(p_rx+19)*60*5;
 
-						nd_mb_alarmmin(instance) = 0;
-						if((abs(nd_mb_current_l(instance)) > (nd_mb_i_prot(instance) / 10)) && (nd_mb_i_prot(instance) != 0))
+						nd_mbase_alarmmin(nd_mb_mbase(instance)) = 0;
+						if((abs(nd_mbase_current_l(nd_mb_mbase(instance))) > (nd_mbase_I_Prot(nd_mb_mbase(instance)) / 10)) && (nd_mbase_I_Prot(nd_mb_mbase(instance)) != 0))
                         {
-                            nd_mb_imaxmin(instance) = nd_mb_prot_time(instance);   
-                            nd_mb_imaxmin(instance) = nd_mb_imaxmin(instance)*60;
+                            nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_Prot_time(nd_mb_mbase(instance));   
+                            nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_imaxmin(nd_mb_mbase(instance))*60;
                             RemotCtrResult = CTRL_STATUE_RELAYOFF_IMAX;
                         }
 						else
@@ -738,36 +738,36 @@ signed char CommRemoteCtl_Process(void *instance,  uint8_t *p_rx, uint8_t *p_tx,
 				}
 				break;
 		case 0x2A://报警
-				nd_mb_sta(instance) |= F_RemoteAlarm;
+				nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteAlarm;
 				RemotCtrResult = CTRL_STATUE_ALARM_ON;
 				break;
 		case 0x2B://报警解除
-				nd_mb_sta(instance) &= ~F_RemoteAlarm;
+				nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteAlarm;
 				RemotCtrResult = CTRL_STATUE_ALARM_OFF;
 				break;
 		case 0x3A://保电
           
-                nd_mb_sta(instance) |= F_RemoteRelayOn;
+                nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOn;
                 
-                nd_mb_alarmmin(instance) = 0;     //跳闸延时，清零    
-                nd_mb_imaxmin(instance) = 0;   //大电流延时，清除大电流延时时间
-                nd_mb_limitmin(instance) = 0;
-				if(nd_mb_metertype(instance) & (F_RelayonAuto_En + F_ExternRelay_En))  //合闸允许自动合闸   、外置表自动合闸
+                nd_mbase_alarmmin(nd_mb_mbase(instance)) = 0;     //跳闸延时，清零    
+                nd_mbase_imaxmin(nd_mb_mbase(instance)) = 0;   //大电流延时，清除大电流延时时间
+                nd_mbase_limitmin(nd_mb_mbase(instance)) = 0;
+				if(nd_mbase_metertype(nd_mb_mbase(instance)) & (F_RelayonAuto_En + F_ExternRelay_En))  //合闸允许自动合闸   、外置表自动合闸
                 {
-					nd_mb_sta(instance) |= F_RemoteRelayOnDirect; //直接合闸
-                    nd_mb_sta(instance) &= ~F_RemoteRelayOnAllow;
+					nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOnDirect; //直接合闸
+                    nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOnAllow;
                 }
 				else
                 {
-                    if((nd_mb_sta(instance) & (F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0))) //只有在拉闸状态下才需要合闸允许
-				        nd_mb_sta(instance) |= F_RemoteRelayOnAllow;  //合闸允许
+                    if((nd_mbase_sta(nd_mb_mbase(instance)) & (F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0))) //只有在拉闸状态下才需要合闸允许
+				        nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteRelayOnAllow;  //合闸允许
                 }
 
-                nd_mb_sta(instance) &= ~(F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0);//最后取消拉闸命令
+                nd_mbase_sta(nd_mb_mbase(instance)) &= ~(F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0);//最后取消拉闸命令
 				RemotCtrResult = CTRL_STATUE_BAODIAN_ON;
 				break;
 		case 0x3B://保电解除
-				nd_mb_sta(instance) &= ~F_RemoteRelayOn;
+				nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOn;
 				RemotCtrResult = CTRL_STATUE_BAODIAN_OFF;
 				break;
 
@@ -783,11 +783,11 @@ unsigned char FrozeCmd_Check(void *instance, uint8_t chl, uint8_t* p_rx)
 {
     uint8_t len = *(p_rx+9);
     
-    if((nd_mb_metertype(instance) & F_Password_En) == 0)   //明文模式不做判断
+    if((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0)   //明文模式不做判断
     {
         if(chl == chl_ir_698)    
         {
-            if((nd_mb_infrared_auth_timeout(instance) == 0) && (nd_mb_factor_mode(instance) == false))//红外通道必须在红外认证有效期间进行操作。
+            if((nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))//红外通道必须在红外认证有效期间进行操作。
             {
                 return RS_ERR_PASS;
             }
@@ -805,7 +805,7 @@ unsigned char FrozeCmd_Check(void *instance, uint8_t chl, uint8_t* p_rx)
 				if( *(p_rx+13) == 0x99 )//ss
 				{
 					//HisRecord_Write( InstantFroze, START );//瞬时冻结
-                    nd_mb_trigger_insfreeze_delay_sec(instance) = 1;
+                    nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance)) = 1;
 					return 0;
 				}
 				else if( *(p_rx+10) >0x59 )
@@ -869,28 +869,28 @@ signed char chg_baut(void *instance, uint8_t* p_rx, struct context_645_t* ctx)
             switch( *(p_rx+10) )
             {
                 case 0x02:  //600
-                    nd_mb_baut_rs485(instance) = 1;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 1;
                     break;
                 case 0x04:  //1200
-                    nd_mb_baut_rs485(instance) = 2;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 2;
                     break;
                 case 0x08:  //2400
-                    nd_mb_baut_rs485(instance) = 3;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 3;
                     break;
                 case 0x10:  //4800
-                    nd_mb_baut_rs485(instance) = 4;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 4;
                     break;
                 case 0x20:  //9600
-                    nd_mb_baut_rs485(instance) = 6;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 6;
                     break;
                 case 0x40:  //19200
-                    nd_mb_baut_rs485(instance) = 7;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 7;
                     break;
             }
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_baut_rs485());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_baut_rs485(instance), 1);
-            nd_mb_baud_chg(instance) = 0x01;  //更新串口波特率
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Baut_rs485(nd_mb_mbase(instance)), 1);
+            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x01;  //更新串口波特率
         }
         return Err;
     }

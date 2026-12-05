@@ -1717,77 +1717,77 @@ int para_init(void *instance )
     
     //RAM部分更新
 
-    //if (nd_mb_metertype(instance) & F_Password_En)
+    //if (nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En)
     //{
-        //memset(nd_mb_meter_no(instance), 0x00, 6);//表号 //由esam恢复
+        //memset((nd_mbase_meterNo(nd_mb_mbase(instance))), 0x00, 6);//表号 //由esam恢复
     //}
 
     
-    nd_mb_meter_const(instance) = 2000;
-    nd_mb_active_energy_cal_word(instance) = 0xA0;
+    nd_mbase_meter_const(nd_mb_mbase(instance)) = 2000;
+    nd_mbase_active_energy_cal_word(nd_mb_mbase(instance)) = 0xA0;
     
-    nd_mb_lcd_poweron_all_dis_time(instance) = 5;            //上电全显时间
-    nd_mb_backlight_key_time(instance) = 60;                  //背光点亮时间
-    nd_mb_lcd_checkdis_keep_sec(instance) = 10;               //显示查看背光点亮时间
-    nd_mb_lcd_nopower_key_keep_sec(instance) = 30;            //无电按键驻留时间
-    nd_mb_energy_point(instance) = 2;                        //电能小数显示位
-    nd_mb_power_point(instance) = 4;                         //功率小数显示位
-    nd_mb_lcd_12_mean(instance) = 0;                         //液晶12字样意义
-    nd_mb_lcd_autodis_list_num(instance) = 5;                           //轮显屏数
-    nd_mb_lcd_autodis_list_maxnum(instance) = 99;                       //最大轮显屏数
-    nd_mb_lcd_keydis_list_num(instance) = 23;                           //键显屏数
-    nd_mb_lcd_keydis_list_maxnum(instance) = 99;      //键显最大屏数
-    nd_mb_lcd_autodis_keep_sec(instance) = 5;                           /*轮显持续时间 */
-    nd_mb_lcd_keydis_keep_sec(instance) = 60;                           /*按键轮显持续时间 */
-    nd_mb_baut_rs485(instance) = 10;//6;
-    nd_mb_baut_plc(instance) = DEF_BAUT_PLC;//6;
-    nd_mb_safe_en(instance) = 1;       //安全模式启用
-    nd_mb_relay_ctl_mode(instance) = 0; //脉冲式控制方式
-    nd_mb_limit_t_max(instance) = 300;  //广播校时最大允许时间
-    nd_mb_limit_t_min(instance) = 60;   //广播校时最小允许时间
+    nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) = 5;            //上电全显时间
+    nd_mbase_backlight_key_time(nd_mb_mbase(instance)) = 60;                  //背光点亮时间
+    nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(instance)) = 10;               //显示查看背光点亮时间
+    nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(instance)) = 30;            //无电按键驻留时间
+    nd_mbase_energy_point(nd_mb_mbase(instance)) = 2;                        //电能小数显示位
+    nd_mbase_power_point(nd_mb_mbase(instance)) = 4;                         //功率小数显示位
+    nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) = 0;                         //液晶12字样意义
+    nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) = 5;                           //轮显屏数
+    nd_mbase_lcd_autodis_list_maxnum(nd_mb_mbase(instance)) = 99;                       //最大轮显屏数
+    nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) = 23;                           //键显屏数
+    nd_mbase_lcd_keydis_list_maxnum(nd_mb_mbase(instance)) = 99;      //键显最大屏数
+    nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)) = 5;                           /*轮显持续时间 */
+    nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)) = 60;                           /*按键轮显持续时间 */
+    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 10;//6;
+    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = DEF_BAUT_PLC;//6;
+    nd_mbase_SafeEn(nd_mb_mbase(instance)) = 1;       //安全模式启用
+    nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)) = 0; //脉冲式控制方式
+    nd_mbase_Limit_T_Max(nd_mb_mbase(instance)) = 300;  //广播校时最大允许时间
+    nd_mbase_Limit_T_Min(nd_mb_mbase(instance)) = 60;   //广播校时最小允许时间
     
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_meter_no());
     s_len = nd_mb_offset_over_current_threshold() - nd_mb_offset_meter_no();
-    nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_meter_no(instance), s_len);
+    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_meterNo(nd_mb_mbase(instance))), s_len);
     
-    memset(nd_mb_tsa(instance), 0x11, 6);//表地址
+    memset((nd_mbase_tsa(nd_mb_mbase(instance))), 0x11, 6);//表地址
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_tsa());
-    nd_set_offset_port(port, s_index, nd_mb_tsa(instance), 6);
+    nd_set_offset_port(port, s_index, (nd_mbase_tsa(nd_mb_mbase(instance))), 6);
     
 
-    nd_mb_over_current_threshold(instance) = 720000;         //参数 电能表过流事件-电流触发下限 
-    nd_mb_zero_line_err_s_rate_threshold(instance) = 5000;   // 电能表零线电流异常事件 限值
-    nd_mb_zero_line_err_s_current_threshold(instance) = 10000;// 电能表零线电流异常事件-电流触发下限
-    nd_mb_over_current_duration_para(instance) = 60;  //参数 判定延时时间  
-    nd_mb_power_off_s_duration_para(instance) = 0;    //参数 判定延时时间  
-    nd_mb_cover_open_s_duration_para(instance) = 3;   //参数 判定延时时间  
-    nd_mb_switch_err_s_duration_para(instance) = 5;   //参数 判定延时时间  
-    nd_mb_emu_err_s_duration_para(instance) = 60;      //参数 判定延时时间  
-    nd_mb_rtcerr_s_duration_para(instance) = 1;      //参数 判定延时时间  
-    nd_mb_zero_line_errs_duration_para(instance) = 60; //参数 判定延时时间      
+    nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)) = 720000;         //参数 电能表过流事件-电流触发下限 
+    nd_mbase_ZeroLineErrS_rate_threshold(nd_mb_mbase(instance)) = 5000;   // 电能表零线电流异常事件 限值
+    nd_mbase_ZeroLineErrS_Current_threshold(nd_mb_mbase(instance)) = 10000;// 电能表零线电流异常事件-电流触发下限
+    nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)) = 60;  //参数 判定延时时间  
+    nd_mbase_PowerOffS_duration_para(nd_mb_mbase(instance)) = 0;    //参数 判定延时时间  
+    nd_mbase_CoverOpenS_duration_para(nd_mb_mbase(instance)) = 3;   //参数 判定延时时间  
+    nd_mbase_SwitchErrS_duration_para(nd_mb_mbase(instance)) = 5;   //参数 判定延时时间  
+    nd_mbase_EmuErrS_duration_para(nd_mb_mbase(instance)) = 60;      //参数 判定延时时间  
+    nd_mbase_RTCErrS_duration_para(nd_mb_mbase(instance)) = 1;      //参数 判定延时时间  
+    nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(instance)) = 60; //参数 判定延时时间      
 
-    nd_mb_report_2015_mode(instance) = 0;
+    nd_mbase_report_2015mode(nd_mb_mbase(instance)) = 0;
 
-    nd_mb_active_report_sec_limit(instance) = 3600; //掉电 主动上报 上电时间阈值 默认3600 
-    memset(nd_mb_report_mode_645(instance), 0x00, 8);//645主动上报模式 待调整
+    nd_mbase_active_report_sec_limit(nd_mb_mbase(instance)) = 3600; //掉电 主动上报 上电时间阈值 默认3600 
+    memset((nd_mbase_report_mode_645(nd_mb_mbase(instance))), 0x00, 8);//645主动上报模式 待调整
 
-    nd_mb_factor_mode(instance) = true; //用于 自动初始化时  进入厂内
+    nd_mbase_factor_mode(nd_mb_mbase(instance)) = true; //用于 自动初始化时  进入厂内
 
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_over_current_threshold());
-    s_len = nd_mb_offset_factor_mode() - nd_mb_offset_over_current_threshold() + sizeof(nd_mb_factor_mode(instance));
-    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_over_current_threshold(instance), s_len);  
+    s_len = nd_mb_offset_factor_mode() - nd_mb_offset_over_current_threshold() + sizeof(nd_mbase_factor_mode(nd_mb_mbase(instance)));
+    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)), s_len);  
 
     // 波特率更新标志
-    nd_mb_baud_chg(instance) = 0xFF;
+    nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0xFF;
 
     //掉电保存区
-    nd_mb_sta(instance) = 0; //继电器命令状态
+    nd_mbase_sta(nd_mb_mbase(instance)) = 0; //继电器命令状态
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mb_offset_sta()) -  nd_mb_offset_persistent_section_start();
-    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_sta(instance), sizeof(nd_mb_sta(instance)));
+    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_sta(nd_mb_mbase(instance)), sizeof(nd_mbase_sta(nd_mb_mbase(instance))));
 
     //双备份区初始化
     num = sizeof(parameter_item_1)/sizeof(parameter_item_t);
@@ -1908,10 +1908,10 @@ void fr_dl645_sec_task(void *instance,  void *pipeline)
 {
     uint8_t i,cilent_index, channel;
 
-    if (nd_mb_auth_timeout_645(instance) > 0)    
+    if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) > 0)    
     {
-        nd_mb_auth_timeout_645(instance)--;
-        if (nd_mb_auth_timeout_645(instance) == 0)    
+        nd_mbase_auth_timeout_645(nd_mb_mbase(instance))--;
+        if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)    
         {
             MeterWr645_obj_list_clear(instance, NULL, NULL);
         }
@@ -1928,16 +1928,16 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
     uint8_t i,cilent_index, channel;
 
 
-    if (nd_mb_infrared_auth_timeout(instance) > 0)    nd_mb_infrared_auth_timeout(instance)--;
-    if (nd_mb_term_auth_timeout(instance) > 0)        nd_mb_term_auth_timeout(instance)--;
-    if (nd_mb_poweron_active_report_dly(instance) < 10)     nd_mb_poweron_active_report_dly(instance)++;
+    if (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) > 0)    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance))--;
+    if (nd_mbase_term_auth_timeout(nd_mb_mbase(instance)) > 0)        nd_mbase_term_auth_timeout(nd_mb_mbase(instance))--;
+    if (nd_mbase_poweron_active_report_dly(nd_mb_mbase(instance)) < 10)     nd_mbase_poweron_active_report_dly(nd_mb_mbase(instance))++;
 
 
     for(i = 0; i < 4; i++)
     {
-        if(nd_mb_active_report_retry_dly(instance)[i] > 0)
+        if((nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[i] > 0)
         {
-            nd_mb_active_report_retry_dly(instance)[i]--;  //R_3011_END
+            (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[i]--;  //R_3011_END
         }
     }
 
@@ -1947,16 +1947,16 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
         //待调整  块抄读 超时复位
         for(channel=0; channel<4; channel++)
         {
-            if (nd_mb_connect_status(instance)[channel][cilent_index])
+            if ((nd_mbase_connect_status(nd_mb_mbase(instance)))[channel][cilent_index])
             {
-                if (nd_mb_esam_connect_timeout(instance)[channel][cilent_index] > 0)
+                if ((nd_mbase_esam_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index] > 0)
                 {
-                    nd_mb_esam_connect_timeout(instance)[channel][cilent_index]--;
+                    (nd_mbase_esam_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index]--;
                 }
 
-                nd_mb_connect_timeout_cnt(instance)[channel][cilent_index]++;
+                (nd_mbase_connect_timeout_cnt(nd_mb_mbase(instance)))[channel][cilent_index]++;
 
-                if ((nd_mb_connect_timeout_cnt(instance)[channel][cilent_index] >  nd_mb_connect_timeout(instance)[channel][cilent_index]) || (nd_mb_esam_connect_timeout(instance)[channel][cilent_index] == 0))
+                if (((nd_mbase_connect_timeout_cnt(nd_mb_mbase(instance)))[channel][cilent_index] >  (nd_mbase_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index]) || ((nd_mbase_esam_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index] == 0))
                 {
                     //待调整    释放链接通知
                     //return release_notification(channel, s,cilent_index);
@@ -1975,8 +1975,8 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
 void fr_dl645_power_on(void *instance,  void *pipeline)
 {
 
-    nd_mb_auth_timeout_645(instance) = 0;
-    memset(&nd_mb_rand8_645(instance)[0], 0, 8);
+    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
+    memset(&(nd_mbase_rand8_645(nd_mb_mbase(instance)))[0], 0, 8);
     report_645stat_recover(instance);
 
 }
@@ -1988,21 +1988,21 @@ void fr_dl698_power_on(void *instance,  void *pipeline)
 {
 
 
-    nd_mb_infrared_auth_timeout(instance) = 0;
-    nd_mb_term_auth_timeout(instance) = 0;
-    nd_mb_poweron_active_report_dly(instance) = 0;   
-    nd_mb_active_report_retry_dly(instance)[R_3320] = 0;  //R_3011_END
-    nd_mb_active_report_retry_dly(instance)[R_2015] = 0;
-    nd_mb_active_report_retry_dly(instance)[R_3011_END] = 0;
-    nd_mb_active_report_retry_dly(instance)[R_3011_START] = 0;
+    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
+    nd_mbase_term_auth_timeout(nd_mb_mbase(instance)) = 0;
+    nd_mbase_poweron_active_report_dly(nd_mb_mbase(instance)) = 0;   
+    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_3320] = 0;  //R_3011_END
+    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_2015] = 0;
+    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_3011_END] = 0;
+    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_3011_START] = 0;
 
-    nd_mb_active_report_retry_cnt(instance)[R_3011_END] = 0;
-    nd_mb_active_report_retry_cnt(instance)[R_3011_START] = 0;
+    (nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_3011_END] = 0;
+    (nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_3011_START] = 0;
 
-    //nd_mb_active_report_retry_cnt(instance)[R_3320] = 0; //从 e2p中获取
-    //nd_mb_active_report_retry_cnt(instance)[R_2015] = 0;
+    //(nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_3320] = 0; //从 e2p中获取
+    //(nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_2015] = 0;
 
-    nd_mb_report_piid(instance) = 0;
+    nd_mbase_report_piid(nd_mb_mbase(instance)) = 0;
     
 
     stategrid_dl698_disconnect_all_channel(instance, 0);
@@ -2215,8 +2215,8 @@ int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *
         {
             struct para_698_tag_t OverCurrentAS_para[2] =
             {
-                {TYPE_double_long,      (uint8_t*)&nd_mb_over_current_threshold(instance),      4},
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_over_current_duration_para(instance),  1},
+                {TYPE_double_long,      (uint8_t*)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)),      4},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)),  1},
             };
             
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)OverCurrentAS_para , sizeof(OverCurrentAS_para));
@@ -2228,7 +2228,7 @@ int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *
         {
             struct para_698_tag_t PowerOffS_para[1] =
             {
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_power_off_s_duration_para(instance),        1},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_PowerOffS_duration_para(nd_mb_mbase(instance)),        1},
             };
           
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)PowerOffS_para, sizeof(PowerOffS_para));
@@ -2240,7 +2240,7 @@ int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *
         {
             struct para_698_tag_t EmuErrS__para[1] =
             {
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_emu_err_s_duration_para(instance),        1},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_EmuErrS_duration_para(nd_mb_mbase(instance)),        1},
             };
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)EmuErrS__para, sizeof(EmuErrS__para));
             para_pack->para_num = sizeof(EmuErrS__para) / sizeof(EmuErrS__para[0]);
@@ -2251,9 +2251,9 @@ int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *
         {
             struct para_698_tag_t ZeroLineErrS_para[3] =
             {
-                {TYPE_double_long,      (uint8_t*)&nd_mb_zero_line_err_s_current_threshold(instance),    4},
-                {TYPE_long_unsigned,    (uint8_t*)&nd_mb_zero_line_err_s_rate_threshold(instance),       2},
-                {TYPE_unsigned,         (uint8_t*)&nd_mb_zero_line_errs_duration_para(instance),        1},
+                {TYPE_double_long,      (uint8_t*)&nd_mbase_ZeroLineErrS_Current_threshold(nd_mb_mbase(instance)),    4},
+                {TYPE_long_unsigned,    (uint8_t*)&nd_mbase_ZeroLineErrS_rate_threshold(nd_mb_mbase(instance)),       2},
+                {TYPE_unsigned,         (uint8_t*)&nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(instance)),        1},
             };
 
             memcpy((uint8_t*)para_pack->event_para, (uint8_t*)ZeroLineErrS_para, sizeof(ZeroLineErrS_para));

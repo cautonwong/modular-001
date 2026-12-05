@@ -35,7 +35,7 @@ __no_init uint32_t resetinfo_line;  //复位信息   扩展 OAD 0xFFFF02
 uint8_t get_activeflag(void *instance, uint16_t RecordId)
 {
 
-    if (nd_mb_active_flag(instance)[RecordId / 8] & (1 << (RecordId % 8)))
+    if ((nd_mbase_active_flag(nd_mb_mbase(instance)))[RecordId / 8] & (1 << (RecordId % 8)))
     {
         return true;
     }
@@ -45,13 +45,13 @@ uint8_t get_activeflag(void *instance, uint16_t RecordId)
 void set_activeflag(void *instance, uint16_t RecordId)
 {
 
-    nd_mb_active_flag(instance)[RecordId / 8] |= (1 << (RecordId % 8));
+    (nd_mbase_active_flag(nd_mb_mbase(instance)))[RecordId / 8] |= (1 << (RecordId % 8));
 }
 
 void clr_activeflag(void *instance, uint16_t RecordId)
 {
 
-    nd_mb_active_flag(instance)[RecordId / 8] &= ~(1 << (RecordId % 8));
+    (nd_mbase_active_flag(nd_mb_mbase(instance)))[RecordId / 8] &= ~(1 << (RecordId % 8));
 }
 
 //手动结束事件时 需要调用 清 事件延时
@@ -61,28 +61,28 @@ void clr_event_duration(void *instance, uint16_t RecordId)
     switch(RecordId)
     {
         case OverCurrentAS:
-            nd_mb_over_current_as_duration(instance) = 0;
+            nd_mbase_OverCurrentAS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case PowerOffS:
-            nd_mb_power_off_s_duration(instance) = 0;
+            nd_mbase_PowerOffS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case CoverOpenS:
-            nd_mb_cover_open_s_duration(instance) = 0;
+            nd_mbase_CoverOpenS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case SwitchErrS:
-            nd_mb_switch_err_s_duration(instance) = 0;
+            nd_mbase_SwitchErrS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case PowerAbnormalS:
-            nd_mb_power_abnormal_s_duration(instance) = 0;
+            nd_mbase_PowerAbnormalS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case EmuErrS:
-            nd_mb_emu_err_s_duration(instance) = 0;
+            nd_mbase_EmuErrS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case RTCErrS:
-            nd_mb_rtcerr_s_duration(instance) = 0;
+            nd_mbase_RTCErrS_duration(nd_mb_mbase(instance)) = 0;
             break;
         case ZeroLineErrS:
-            nd_mb_zero_line_err_s_duration(instance) = 0;
+            nd_mbase_ZeroLineErrS_duration(nd_mb_mbase(instance)) = 0;
             break;
         default:
             break;
@@ -97,14 +97,14 @@ void set_recordflag(void *instance, uint16_t RecordId)
 {
     //struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)task->ctx;
 
-    nd_mb_record_flag(instance)[RecordId / 8] |= (1 << (RecordId % 8));
+    (nd_mbase_record_flag(nd_mb_mbase(instance)))[RecordId / 8] |= (1 << (RecordId % 8));
 }
 
 void clr_recordflag(void *instance, uint16_t RecordId)
 {
     //struct mbase_control_block_t* ctrl_block = (struct mbase_control_block_t*)task->ctx;
 
-    nd_mb_record_flag(instance)[RecordId / 8] &= ~(1 << (RecordId % 8));
+    (nd_mbase_record_flag(nd_mb_mbase(instance)))[RecordId / 8] &= ~(1 << (RecordId % 8));
 }
 
 
@@ -175,11 +175,11 @@ void clr_sequence(void *instance, uint32_t sequence_index)
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq] = 0;
+        (nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[SeqId - MinuteFreeze1_seq] = 0;
 
         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mb_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mb_offset_persistent_section_start();
-        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq], 4);
+        nd_set_offset_port(port, s_index, (uint8_t*)&(nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[SeqId - MinuteFreeze1_seq], 4);
     }
     else
     {
@@ -240,7 +240,7 @@ static int clr_record_id(void *instance, uint16_t record_id)
             memset(tmpbuf, 0, sizeof(tmpbuf));
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
             nd_set_index_port(port, s_index, &tmpbuf[0], 3);
-            nd_mb_rtc_errs_status(instance) = 0; //清时钟故障标志
+            nd_mbase_RTCErrS_status(nd_mb_mbase(instance)) = 0; //清时钟故障标志
         }
             break;
         case MeterWr645S://电能表编程事件645
@@ -394,7 +394,7 @@ int meter_clr(void *instance)
     clr_record_id(instance, EventClrS); //事件清零事件 清零
     clr_last_bill_time(instance, LastBillingTime);
     clr_last_bill_time(instance, LastDayFreezTime);
-    if ((nd_mb_factor_mode(instance) == true)) //电表清零事件 清零
+    if ((nd_mbase_factor_mode(nd_mb_mbase(instance)) == true)) //电表清零事件 清零
     {
         clr_record_id(instance, MeterClrS);
 
@@ -403,13 +403,13 @@ int meter_clr(void *instance)
     }
 
     //其他清零    待添加
-    nd_mb_disp_borrow(instance) = 0;   //显示借位清零
-    nd_mb_sta(instance) &= F_RemoteRelayOn;  //清除控制命令状态,保留保电状态
-    nd_mb_cmd_errstate(instance) = 0;        //错误信息字
+    nd_mbase_disp_borrow(nd_mb_mbase(instance)) = 0;   //显示借位清零
+    nd_mbase_sta(nd_mb_mbase(instance)) &= F_RemoteRelayOn;  //清除控制命令状态,保留保电状态
+    nd_mbase_cmd_errstate(nd_mb_mbase(instance)) = 0;        //错误信息字
     mac_suspend_reset(instance);
-    nd_mb_password_err_cnt(instance) = 0;     //密码锁清零
-    nd_mb_cmd_dostate(instance) = 0;          //控制命令执行状态字清零
-    nd_mb_meterclear(instance) = 0x5a;
+    nd_mbase_password_err_cnt(nd_mb_mbase(instance)) = 0;     //密码锁清零
+    nd_mbase_cmd_dostate(nd_mb_mbase(instance)) = 0;          //控制命令执行状态字清零
+    nd_mbase_meterclear(nd_mb_mbase(instance)) = 0x5a;
 
 #if RESET_INFO    
     resetinfo_file = 0;
@@ -496,19 +496,19 @@ int event_poweroff_save(void *instance, void *pipeline, void *mesg)
 {
     uint32_t s_index, s_len; 
     
-    nd_mb_pd_cover_end_record_flag(instance) = 0;
+    nd_mbase_pd_cover_EndRecord_flag(nd_mb_mbase(instance)) = 0;
     
     
     
     //void *port = stategrid_resource_port((stategrid_context_t *)instance);
     //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
-    //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 100);
+    //nd_set_offset_port(port, s_index, (uint8_t*)&(nd_mbase_active_flag(nd_mb_mbase(instance)))[0], 100);
 
     //s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
     //nd_mb_offset_active_flag());
     //s_len = nd_mb_offset_v_powerdown_tm() - nd_mb_offset_active_flag();
-    //nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], s_len);
+    //nd_set_offset_port(port, s_index, (uint8_t*)&(nd_mbase_active_flag(nd_mb_mbase(instance)))[0], s_len);
     return 1;
 }
 
@@ -525,17 +525,17 @@ int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
         return true;
     }
     */
-    nd_mb_pd_active_flag_update(instance) = 0;
+    nd_mbase_pd_active_flag_update(nd_mb_mbase(instance)) = 0;
 
     PowerOff_LowPower_pro(instance, pipeline, mesg);
     PowerAbnormal_LowPower_pro(instance, pipeline, mesg);
     CoverOpen_event_LowPower_pro(instance, pipeline, mesg);
 
-    if (nd_mb_pd_active_flag_update(instance) == 0x5A)
+    if (nd_mbase_pd_active_flag_update(nd_mb_mbase(instance)) == 0x5A)
     {
         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + 
                     (nd_mb_offset_active_flag() -  nd_mb_offset_persistent_section_start()) );
-        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_flag(instance)[0], 50);
+        nd_set_offset_port(port, s_index, (uint8_t*)&(nd_mbase_active_flag(nd_mb_mbase(instance)))[0], 50);
     }
 
     
@@ -571,7 +571,7 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
         }
         else
         {
-            when = &nd_mb_powerdown_tm(instance);
+            when = &nd_mbase_powerdown_tm(nd_mb_mbase(instance));
         }
 
         RecordId = power_grid_close_ids[i].id;
@@ -596,23 +596,23 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
     nd_event_power_resume_state_t *resume =
         nd_event_power_resume_state_of(&resume_storage);
     nd_event_power_resume_view_t resume_view = {
-        .power_off_acc = nd_mb_power_off_s_acc_time(instance),
-        .power_off_low = nd_mb_power_off_s_time_low_power_cnt(instance),
-        .cover_open_acc = nd_mb_cover_open_s_acc_time(instance),
-        .cover_open_low = nd_mb_cover_open_s_time_low_power_cnt(instance),
-        .power_abnormal_acc = nd_mb_power_abnormal_s_acc_time(instance),
-        .power_abnormal_low = nd_mb_power_abnormal_s_time_low_power_cnt(instance),
+        .power_off_acc = nd_mbase_PowerOffS_acc_time(nd_mb_mbase(instance)),
+        .power_off_low = nd_mbase_PowerOffS_time_low_power_cnt(nd_mb_mbase(instance)),
+        .cover_open_acc = nd_mbase_CoverOpenS_acc_time(nd_mb_mbase(instance)),
+        .cover_open_low = nd_mbase_CoverOpenS_time_low_power_cnt(nd_mb_mbase(instance)),
+        .power_abnormal_acc = nd_mbase_PowerAbnormalS_acc_time(nd_mb_mbase(instance)),
+        .power_abnormal_low = nd_mbase_PowerAbnormalS_time_low_power_cnt(nd_mb_mbase(instance)),
     };
     nd_event_power_resume_set(resume, &resume_view);
 
     nd_event_power_resume(resume);
     nd_event_power_resume_get(resume, &resume_view);
-    nd_mb_power_off_s_acc_time(instance) = resume_view.power_off_acc;
-    nd_mb_cover_open_s_acc_time(instance) = resume_view.cover_open_acc;
-    nd_mb_power_abnormal_s_acc_time(instance) = resume_view.power_abnormal_acc;
-    nd_mb_power_off_s_time_low_power_cnt(instance) = resume_view.power_off_low;
-    nd_mb_cover_open_s_time_low_power_cnt(instance) = resume_view.cover_open_low;
-    nd_mb_power_abnormal_s_time_low_power_cnt(instance) = resume_view.power_abnormal_low;
+    nd_mbase_PowerOffS_acc_time(nd_mb_mbase(instance)) = resume_view.power_off_acc;
+    nd_mbase_CoverOpenS_acc_time(nd_mb_mbase(instance)) = resume_view.cover_open_acc;
+    nd_mbase_PowerAbnormalS_acc_time(nd_mb_mbase(instance)) = resume_view.power_abnormal_acc;
+    nd_mbase_PowerOffS_time_low_power_cnt(nd_mb_mbase(instance)) = resume_view.power_off_low;
+    nd_mbase_CoverOpenS_time_low_power_cnt(nd_mb_mbase(instance)) = resume_view.cover_open_low;
+    nd_mbase_PowerAbnormalS_time_low_power_cnt(nd_mb_mbase(instance)) = resume_view.power_abnormal_low;
 
     
     return true;
@@ -755,10 +755,10 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload)
     //结算日
     if(BillFreeze == record_id)
     {
-        if(nd_mb_first_mbill_day_flag(instance) == 0x5A)
+        if(nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) == 0x5A)
         {
             clr_MonthEC(instance);
-            nd_mb_first_mbill_day_flag(instance) = 0;
+            nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0;
         }
     }
 

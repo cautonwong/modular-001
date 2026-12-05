@@ -116,7 +116,7 @@ void FeeTable_Change(void *instance, void *pipeline)
         mem_swap_cpy((uint8_t*)&Buf[7], (uint8_t*)&Buf[1], 5);
 		ChangeTime = GetTotalMin( (uint8_t*)&Buf[7] );//min,hour,day,mon,year
 
-        nd_mb_disp12(instance) = 0;
+        nd_mbase_Disp12(nd_mb_mbase(instance)) = 0;
 		if(( Time_Format_Check( (uint8_t*)&Buf[4] ) ) || (Date_Format_Check((uint8_t*)&Buf[9])))//切换时间合法性判断
 			continue;
 		if( CurrentTime >= ChangeTime )
@@ -134,7 +134,7 @@ void FeeTable_Change(void *instance, void *pipeline)
                     recv_record_process(instance, SeasonTabCutFreeze, payload);
                     //send_event_mesg_pro(instance, NULL, SeasonTabCutFreeze, NULL, 1);
 					
-					nd_mb_fee(instance) |= (F_TOUChange+F_DAYTABChange);
+					nd_mbase_Fee(nd_mb_mbase(instance)) |= (F_TOUChange+F_DAYTABChange);
                     for(j=0; j<14; j++)
                     {
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table1+j);  //读取备用套时区表
@@ -143,7 +143,7 @@ void FeeTable_Change(void *instance, void *pipeline)
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Season_Table0+j);  //覆盖当前时区表
                         nd_set_index_port(port, s_index, (uint8_t*)&Buf[j*3], 3);
                     }
-                    nd_mb_port_tou_cut(instance) = 1;
+                    nd_mbase_PortTouCut(nd_mb_mbase(instance)) = 1;
 					break;
 				case 1:
 				    //记录 日时段表切换冻结
@@ -156,7 +156,7 @@ void FeeTable_Change(void *instance, void *pipeline)
                     recv_record_process(instance, DayTabCutFreeze, payload);
 					//send_event_mesg_pro(instance, NULL, , NULL, 1);
 					
-					nd_mb_fee(instance) |= F_TOUChange;
+					nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange;
                     for(j=0; j<8; j++)
                     {
                         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Day_Table10 + j);
@@ -179,7 +179,7 @@ void FeeTable_Change(void *instance, void *pipeline)
         {
             if(i == 1)  
             {   
-                nd_mb_disp12(instance) = 1;    //时段表切换时间是未来时
+                nd_mbase_Disp12(nd_mb_mbase(instance)) = 1;    //时段表切换时间是未来时
             }
         }
 	}
@@ -198,12 +198,12 @@ void GetFeeTab(void *instance, void *pipeline)
     }
 
     day_table = tariff_lookup_day_table(&now);
-    if (nd_mb_day_table_no(instance) != day_table)
+    if (nd_mbase_DayTableNo(nd_mb_mbase(instance)) != day_table)
     {
-        nd_mb_port_tou_cut(instance) = 1;
+        nd_mbase_PortTouCut(nd_mb_mbase(instance)) = 1;
     }
-    nd_mb_day_table_no(instance) = day_table;
-    nd_mb_fee(instance) |= F_TOUChange;
+    nd_mbase_DayTableNo(nd_mb_mbase(instance)) = day_table;
+    nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange;
 }
 
 void GetTOUFee(void *instance, void *pipeline)
@@ -211,8 +211,8 @@ void GetTOUFee(void *instance, void *pipeline)
     nd_datetime_t now;
     uint8_t fee, period_changed;
 
-    if (nd_mb_day_table_no(instance) == 0) nd_mb_day_table_no(instance) = 1;
-    if (nd_mb_day_table_no(instance) > ND_TARIFF_MAX_DAY_TABLES) nd_mb_day_table_no(instance) = ND_TARIFF_MAX_DAY_TABLES;
+    if (nd_mbase_DayTableNo(nd_mb_mbase(instance)) == 0) nd_mbase_DayTableNo(nd_mb_mbase(instance)) = 1;
+    if (nd_mbase_DayTableNo(nd_mb_mbase(instance)) > ND_TARIFF_MAX_DAY_TABLES) nd_mbase_DayTableNo(nd_mb_mbase(instance)) = ND_TARIFF_MAX_DAY_TABLES;
 
     tariff_now_datetime((&((stategrid_context_t *)instance)->time), &now);
     if (tariff_lookup_reload(instance) != 0)
@@ -220,46 +220,46 @@ void GetTOUFee(void *instance, void *pipeline)
         return;
     }
 
-    fee = tariff_lookup_fee(nd_mb_day_table_no(instance), &now, &period_changed);
-    nd_mb_tou_bef_no(instance) = fee;
+    fee = tariff_lookup_fee(nd_mbase_DayTableNo(nd_mb_mbase(instance)), &now, &period_changed);
+    nd_mbase_TouBefNo(nd_mb_mbase(instance)) = fee;
 
-    if (nd_mb_tou_no(instance) != fee)
+    if (nd_mbase_TOUNo(nd_mb_mbase(instance)) != fee)
     {
-        nd_mb_port_tou_cut(instance) = 1;
+        nd_mbase_PortTouCut(nd_mb_mbase(instance)) = 1;
     }
-    nd_mb_tou_no(instance) = fee;
+    nd_mbase_TOUNo(nd_mb_mbase(instance)) = fee;
 
-    if (period_changed && (nd_mb_mul_port_mode(instance) == ND_MB_FLAG_PORT_TOU_CUT))
+    if (period_changed && (nd_mbase_MulPortMode(nd_mb_mbase(instance)) == F_PortTouCut))
     {
-        nd_mb_port_tou_cut(instance) = 1;
+        nd_mbase_PortTouCut(nd_mb_mbase(instance)) = 1;
     }
 }
 
 void TouFeePro(void *instance, void *pipeline)
 {
     
-    nd_mb_port_tou_cut(instance) = 0;
+    nd_mbase_PortTouCut(nd_mb_mbase(instance)) = 0;
     
-    if( nd_mb_fee(instance) & F_ChangeTmOn )
+    if( nd_mbase_Fee(nd_mb_mbase(instance)) & F_ChangeTmOn )
 	{
-		nd_mb_fee(instance) &= ~F_ChangeTmOn;
+		nd_mbase_Fee(nd_mb_mbase(instance)) &= ~F_ChangeTmOn;
 		FeeTable_Change(instance, pipeline);
 	}
 
-	if( nd_mb_fee(instance) & F_DAYTABChange )
+	if( nd_mbase_Fee(nd_mb_mbase(instance)) & F_DAYTABChange )
 	{
-		nd_mb_fee(instance) &= ~F_DAYTABChange;
+		nd_mbase_Fee(nd_mb_mbase(instance)) &= ~F_DAYTABChange;
 		GetFeeTab(instance, pipeline);
 	}
 
-    if(nd_mb_fee(instance) & F_TOUChange)
+    if(nd_mbase_Fee(nd_mb_mbase(instance)) & F_TOUChange)
     {
-        nd_mb_fee(instance) &= ~F_TOUChange;
+        nd_mbase_Fee(nd_mb_mbase(instance)) &= ~F_TOUChange;
         GetTOUFee(instance, pipeline);
     }
 
    
-    if( (nd_mb_port_tou_cut(instance)) && (nd_mb_mul_port_mode(instance) == ND_MB_FLAG_PORT_TOU_CUT) )
+    if( (nd_mbase_PortTouCut(nd_mb_mbase(instance))) && (nd_mbase_MulPortMode(nd_mb_mbase(instance)) == F_PortTouCut) )
     {
         opreate_second_pluse(2);
         nd_timer_start_one(stategrid_timer_port(instance),
@@ -287,7 +287,7 @@ void Rtc_Prossecc(void *instance, void *pipeline)
         
         if((&((stategrid_context_t *)instance)->time)->tm_sec == 0)
         {
-            nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
         }
     }
     else
@@ -298,7 +298,7 @@ void Rtc_Prossecc(void *instance, void *pipeline)
     
     if(((&((stategrid_context_t *)instance)->time)->tm_hour == 0) && ((&((stategrid_context_t *)instance)->time)->tm_min == 0) && ((&((stategrid_context_t *)instance)->time)->tm_sec == 0))
     {
-        nd_mb_boardadjtime(instance) = 0;
+        nd_mbase_boardadjtime(nd_mb_mbase(instance)) = 0;
         if((&((stategrid_context_t *)instance)->time)->tm_year == 200) //2100年时立即归为2000年
         {
             (&((stategrid_context_t *)instance)->time)->tm_year = 100;
@@ -306,7 +306,7 @@ void Rtc_Prossecc(void *instance, void *pipeline)
     }
 /*    if((&((stategrid_context_t *)instance)->time)->tm_min == 0)
     {
-        nd_mb_fee(instance) |= F_ChangeTmOn + F_DAYTABChange;
+        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_ChangeTmOn + F_DAYTABChange;
     }*/
 }
 

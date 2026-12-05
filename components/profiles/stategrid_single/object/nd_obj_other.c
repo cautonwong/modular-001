@@ -61,10 +61,10 @@ static uint8_t other_plc_baud(void *ctx)
 {
     uint8_t baud = DEF_BAUT_PLC;
 
-    if (nd_mb_baut_plc_neg(ctx) <= 10) {
-        baud = nd_mb_baut_plc_neg(ctx);
-    } else if (nd_mb_baut_plc(ctx) <= 10) {
-        baud = nd_mb_baut_plc(ctx);
+    if (nd_mbase_Baut_plc_neg(nd_mb_mbase(ctx)) <= 10) {
+        baud = nd_mbase_Baut_plc_neg(nd_mb_mbase(ctx));
+    } else if (nd_mbase_Baut_plc(nd_mb_mbase(ctx)) <= 10) {
+        baud = nd_mbase_Baut_plc(nd_mb_mbase(ctx));
     }
     return baud;
 }
@@ -117,7 +117,7 @@ static int other_module(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
     }
     *p++ = TYPE_COMDCB;
     if (src == ND_OBJ_SRC_RS485_MODULE) {
-        *p++ = nd_mb_baut_rs485(ctx);
+        *p++ = nd_mbase_Baut_rs485(nd_mb_mbase(ctx));
     } else if (src == ND_OBJ_SRC_IR_MODULE) {
         *p++ = 2;
     } else {
@@ -169,9 +169,9 @@ static int other_relay(void *ctx, nd_dl698_object_rsp_t *rsp, uint8_t attr,
     memcpy(p, other_name_relay, 5);
     p += 5;
     *p++ = TYPE_enum;
-    *p++ = nd_mb_relay_true_sta(ctx);
+    *p++ = nd_mbase_relay_true_sta(nd_mb_mbase(ctx));
     *p++ = TYPE_enum;
-    *p++ = nd_mb_relay_ctl_mode(ctx);
+    *p++ = nd_mbase_relay_ctl_mode(nd_mb_mbase(ctx));
     *p++ = TYPE_enum;
     *p++ = 0;
     return (int)(p - rsp->data);
@@ -195,7 +195,7 @@ static int other_multiport(void *ctx, nd_dl698_object_rsp_t *rsp, uint8_t attr,
     rsp->data[0] = TYPE_array;
     rsp->data[1] = 1;
     rsp->data[2] = TYPE_enum;
-    rsp->data[3] = nd_mb_mul_port_mode(ctx);
+    rsp->data[3] = nd_mbase_MulPortMode(nd_mb_mbase(ctx));
     return 4;
 }
 
@@ -257,8 +257,8 @@ static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
     uint8_t *p = rsp->data;
     uint16_t base = (oi == 0xF300u) ? (uint16_t)AutoDisplayList
                                     : (uint16_t)KeyDisplayList;
-    uint8_t num = (oi == 0xF300u) ? nd_mb_lcd_autodis_list_num(ctx)
-                                  : nd_mb_lcd_keydis_list_num(ctx);
+    uint8_t num = (oi == 0xF300u) ? nd_mbase_lcd_autodis_list_num(nd_mb_mbase(ctx))
+                                  : nd_mbase_lcd_keydis_list_num(nd_mb_mbase(ctx));
     uint16_t i;
     int n;
 
@@ -312,8 +312,8 @@ static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
         if (!other_fits(rsp, 3)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        keep = (oi == 0xF300u) ? nd_mb_lcd_autodis_keep_sec(ctx)
-                               : nd_mb_lcd_keydis_keep_sec(ctx);
+        keep = (oi == 0xF300u) ? nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(ctx))
+                               : nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(ctx));
         *p++ = TYPE_long_unsigned;
         mem_swap_cpy(p, &keep, 2);
         p += 2;
@@ -474,8 +474,8 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         if (!other_fits(rsp, 5)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        value = CA_TYPE_TER(req->ca) ? nd_mb_term_auth_timeout(ctx)
-                                     : nd_mb_infrared_auth_timeout(ctx);
+        value = CA_TYPE_TER(req->ca) ? nd_mbase_term_auth_timeout(nd_mb_mbase(ctx))
+                                     : nd_mbase_infrared_auth_timeout(nd_mb_mbase(ctx));
         value = other_minutes(value);
         *p++ = TYPE_double_long_unsigned;
         mem_swap_cpy(p, &value, 4);
@@ -488,9 +488,9 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
             return -DAR_BUFFER_OVERFLOW;
         }
         read_esam_info(ctx, esam, 8);
-        memcpy(nd_mb_auth_on_ptr(ctx), esam, 1);
+        memcpy(&nd_mbase_AuthOn(nd_mb_mbase(ctx)), esam, 1);
         *p++ = TYPE_unsigned;
-        *p++ = nd_mb_auth_on(ctx);
+        *p++ = nd_mbase_AuthOn(nd_mb_mbase(ctx));
         return 2;
     case ND_OBJ_SRC_TERMINAL_ADDR:
         if (attr != 0x12) {
@@ -659,7 +659,7 @@ static int other_special(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         if (!other_fits(rsp, 4)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        memcpy(p, nd_mb_handler_code(ctx), 4);
+        memcpy(p, (nd_mbase_handler_code(nd_mb_mbase(ctx))), 4);
         return 4;
     }
 #if RESET_INFO

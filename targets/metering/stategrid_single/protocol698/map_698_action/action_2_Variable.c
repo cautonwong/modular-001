@@ -46,7 +46,7 @@ int ACTION_2_Variable(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object
 
                 Temp32A = buf_to_uint32_msb(p);
                 p += 4;
-                nd_mb_report_2015_state(instance)[channel] &= ~Temp32A;
+                (nd_mbase_report_2015state(nd_mb_mbase(instance)))[channel] &= ~Temp32A;
                 report_stat_reset_from_698(instance,  Temp32A);
                 stategrid_event_out_check(instance);
                 return (p-buf);

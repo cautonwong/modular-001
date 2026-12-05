@@ -16,24 +16,24 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 	switch( ID )
 	{   
         case 0x02010100:    //��ѹ
-            WORD_BCD2(p_tx, (uint16_t)nd_mb_voltage_ac(instance));
+            WORD_BCD2(p_tx, (uint16_t)nd_mbase_voltage_ac(nd_mb_mbase(instance)));
             return 2;
         case 0x0201FF00:    //��ѹ���ݿ�
-            WORD_BCD2(p_tx, (uint16_t)nd_mb_voltage_ac(instance));
+            WORD_BCD2(p_tx, (uint16_t)nd_mbase_voltage_ac(nd_mb_mbase(instance)));
             memset(p_tx+2, 0xFF, 4);
             return 6;
 
         case 0x02020100:    //����
         case 0x0202FF00:    //�������ݿ�
-            if(nd_mb_current_l(instance) < 0)
+            if(nd_mbase_current_l(nd_mb_mbase(instance)) < 0)
             {
-                temp = ~nd_mb_current_l(instance) + 1;
+                temp = ~nd_mbase_current_l(nd_mb_mbase(instance)) + 1;
                 HEX_BCD(p_tx, temp);
                 *(p_tx+2) |= 0x80;
             }
             else
             {
-                HEX_BCD(p_tx, nd_mb_current_l(instance));
+                HEX_BCD(p_tx, nd_mbase_current_l(nd_mb_mbase(instance)));
             }
             if(ID == 0x0202FF00)
             {
@@ -47,15 +47,15 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
         case 0x02030000:    //���й����� 
         case 0x02030100:   
         case 0x0203FF00:    //�й��������ݿ�
-            if(nd_mb_active_power(instance) < 0)
+            if(nd_mbase_active_power(nd_mb_mbase(instance)) < 0)
             {
-                temp = ~nd_mb_active_power(instance) + 1;
+                temp = ~nd_mbase_active_power(nd_mb_mbase(instance)) + 1;
                 HEX_BCD(p_tx, temp);
                 *(p_tx+2) |= 0x80;
             }
             else
             {
-                HEX_BCD(p_tx, nd_mb_active_power(instance));
+                HEX_BCD(p_tx, nd_mbase_active_power(nd_mb_mbase(instance)));
             }
             if(ID == 0x0203FF00)
             {
@@ -70,7 +70,7 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
         case 0x02050000:    //�����ڹ��� 
         case 0x02050100:   
         case 0x0205FF00:    //���ڹ������ݿ�
-            HEX_BCD(p_tx, nd_mb_apparent_power(instance));
+            HEX_BCD(p_tx, nd_mbase_apparent_power(nd_mb_mbase(instance)));
             if(ID == 0x0205FF00)
             {
                 memcpy(p_tx+3, p_tx, 3);
@@ -84,15 +84,15 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
         case 0x02060000:    //��������
         case 0x02060100:   
         case 0x0206FF00:    //�����������ݿ�
-            if(nd_mb_power_factor(instance) < 0)
+            if(nd_mbase_power_factor(nd_mb_mbase(instance)) < 0)
             {
-                temp = ~nd_mb_power_factor(instance) + 1;
+                temp = ~nd_mbase_power_factor(nd_mb_mbase(instance)) + 1;
                 WORD_BCD2(p_tx, temp);
                 *(p_tx+1) |= 0x80;
             }
             else
             {
-                WORD_BCD2(p_tx, nd_mb_power_factor(instance));
+                WORD_BCD2(p_tx, nd_mbase_power_factor(nd_mb_mbase(instance)));
             }
             if(ID == 0x0206FF00)
             {
@@ -104,36 +104,36 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
                 return 2;
             break;
         case 0x02800001:    //���ߵ���
-            if(nd_mb_current_n(instance) < 0)
+            if(nd_mbase_current_n(nd_mb_mbase(instance)) < 0)
             {
-                temp = ~nd_mb_current_n(instance) + 1;
+                temp = ~nd_mbase_current_n(nd_mb_mbase(instance)) + 1;
                 HEX_BCD(p_tx, temp);
                 *(p_tx+2) |= 0x80;
             }
             else
             {
-                HEX_BCD(p_tx, nd_mb_current_n(instance));
+                HEX_BCD(p_tx, nd_mbase_current_n(nd_mb_mbase(instance)));
             }
             return 3;
         case 0x02800002:  //Ƶ��
-            HEX_BCD(p_tx, nd_mb_frequency(instance));
+            HEX_BCD(p_tx, nd_mbase_frequency(nd_mb_mbase(instance)));
             return 2;
             
         case 0x02800007:  //�����¶�
-            if(nd_mb_temperature(instance) < 0)
+            if(nd_mbase_temperature(nd_mb_mbase(instance)) < 0)
             {
-                temp = ~nd_mb_temperature(instance)+1;
+                temp = ~nd_mbase_temperature(nd_mb_mbase(instance))+1;
                 HEX_BCD(p_tx, temp);
                 *(p_tx+1) |= 0x80;
             }
             else
             {
-                HEX_BCD(p_tx, nd_mb_temperature(instance));
+                HEX_BCD(p_tx, nd_mbase_temperature(nd_mb_mbase(instance)));
             }
             return 2;
             
         case 0x02800008:  //��ص�ѹ
-            HEX_BCD(p_tx, nd_mb_voltage_battery(instance));
+            HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
             return 2;  
             
         case 0x0280000A:  //���ʹ��ʱ��
@@ -145,18 +145,18 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
             return 4;    
             
         case 0x0280000B:  //��ǰ���ݵ��
-            //HEX_BCD(p_tx, nd_mb_voltage_battery(instance));
+            //HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
             return 4;   
             
         case 0x02800020:  //��ǰ���
-            //HEX_BCD(p_tx, nd_mb_voltage_battery(instance));
+            //HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
             return 4; 
             
         case 0x02800021:  //��ǰ���ʵ��
-            //HEX_BCD(p_tx, nd_mb_voltage_battery(instance));
+            //HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
             return 4; 
         case 0x02800022:  //
-            temp = ((nd_mb_auth_timeout_645(instance) +59)/60);
+            temp = ((nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) +59)/60);
             if (temp > 9999)
             {
                 temp = 9999;
@@ -167,7 +167,7 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 
             return 2;  
         case 0x02800023:  // 698����
-            temp = ((nd_mb_infrared_auth_timeout(instance) +59)/60);
+            temp = ((nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) +59)/60);
             if (temp > 99)
             {
                 temp = 99;

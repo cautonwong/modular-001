@@ -100,7 +100,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_s
                 {
                     case 0x4012://周休日
                         if(*p != 4) return -DAR_TYPE_NOT_MATCH;
-                        nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+                        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
                         break;
                     case 0x4013://周休日日时段表号
                         if(*p != 17) return -DAR_TYPE_NOT_MATCH;
@@ -110,7 +110,7 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_s
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
                         nd_set_index_port(port, addr, timer, 2);
                         record_event_no_mesg_pro(instance, NULL, WeekTabWrS, NULL, 1);// 周休日编程事件
-                        nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+                        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
                         break;
                     case 0x400F://秘钥总条数
                     case 0x401C://电流变比
@@ -125,12 +125,12 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_s
                     case 0x4107:    //有功准确度等级
                     case 0x4109:    //有功脉冲常数
                     case 0x4102:    //脉冲宽度
-                        if(nd_mb_factor_mode(instance) == false)  
+                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  
                             return -DAR_RW_REJECT; //工厂模式外，禁止写入
                         break;
                     case 0x410B:    //电表型号
                     case 0x4111:    //软件备案号
-                        if(nd_mb_factor_mode(instance) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
+                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
                         if(*p != 0X0A) return -DAR_RW_REJECT;
                         break;
                     case 0x4103:    //资产管理编码  厂外可设置
@@ -155,10 +155,10 @@ int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_s
                             if((Time_Format_Check(&timer[3])) || (Date_Format_Check(timer)))    return -DAR_OTHERS_ERROR;
                         }
                         *(p+7) = 0xFF;
-                        nd_mb_fee(instance) |= F_ChangeTmOn;
+                        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_ChangeTmOn;
                         break;
                     case 0x4401:    //密码
-                        nd_mb_password_err_cnt(instance) = 0;     //修改密码，密码锁清零
+                        nd_mbase_password_err_cnt(nd_mb_mbase(instance)) = 0;     //修改密码，密码锁清零
                         break;
                 }
                 tag_datalen = axdr_get_len(p, buf_size);
@@ -293,11 +293,11 @@ int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
             switch(idl)
             {
                 case 0x0200:   //设备描述符
-                    if(nd_mb_factor_mode(instance) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
+                    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
                     if(p[1] > 32)  return -DAR_TYPE_NOT_MATCH;
                     break;
                 case 0x0400://生产日期
-            		if(nd_mb_factor_mode(instance) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
+            		if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
             
                     mem_swap_cpy((uint8_t*)&year2, p+1, 2);
                     if(year2 < 2000) return -DAR_RW_REJECT;
@@ -348,7 +348,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
     {
         case 0x0300: //版本信息
         {
-            if(nd_mb_factor_mode(instance) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
+            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
                         tmpid1 = idl;
 
             num = p[1];
@@ -384,7 +384,7 @@ int set4300(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
         case 0x0602: //协议列表
         case 0x0603: //协议列表
         {
-            if(nd_mb_factor_mode(instance) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
+            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
             
             return set_support_protocol_list(instance,id, buf);
         }
@@ -473,8 +473,8 @@ int after_Time_set_hook(void *instance)
 {
     
     record_rollback_after_set_time(instance, 0);
-    nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-    nd_mb_rtc_errs_status(instance) = 0;
+    nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+    nd_mbase_RTCErrS_status(nd_mb_mbase(instance)) = 0;
     
     clr_last_bill_time(instance, LastBillingTime);
     clr_last_bill_time(instance, LastDayFreezTime);
@@ -570,7 +570,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                 year1 = (&((stategrid_context_t *)instance)->time)->tm_year + 1900;
                 if((buffer[3] != (&((stategrid_context_t *)instance)->time)->tm_mday) || (buffer[2] != ((&((stategrid_context_t *)instance)->time)->tm_mon+1)) || (year2 != year1))  //跨日，清除广播校时标志位
                 {
-                    nd_mb_boardadjtime(instance) = 0;
+                    nd_mbase_boardadjtime(nd_mb_mbase(instance)) = 0;
                 }
                 
                 //保存校时后时间 
@@ -594,19 +594,19 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                     if((index == 0)||(index == 1))
                     {
                         p++;
-                        mem_swap_cpy((uint8_t*)&nd_mb_limit_t_min(instance), p, 2);
+                        mem_swap_cpy((uint8_t*)&nd_mbase_Limit_T_Min(nd_mb_mbase(instance)), p, 2);
                         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_limit_t_min());
-                        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_limit_t_min(instance), 2);
+                        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Limit_T_Min(nd_mb_mbase(instance)), 2);
                         p = p + 2;
                     }
                     if((index == 0)||(index == 2))
                     {
                         p++;
-                        mem_swap_cpy((uint8_t*)&nd_mb_limit_t_max(instance), p, 2);
+                        mem_swap_cpy((uint8_t*)&nd_mbase_Limit_T_Max(nd_mb_mbase(instance)), p, 2);
                         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_limit_t_max());
-                        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_limit_t_max(instance), 2);
+                        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Limit_T_Max(nd_mb_mbase(instance)), 2);
                         p = p + 2;
                     }
 
@@ -640,10 +640,10 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                 if(BCD_Check(buffer, 6) == 1)    return -DAR_TYPE_NOT_MATCH;
                 if(oad == 0x4001)
                 {
-                    mem_swap_cpy(nd_mb_tsa(instance), buffer, 6);
+                    mem_swap_cpy((nd_mbase_tsa(nd_mb_mbase(instance))), buffer, 6);
                     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_tsa());
-                    nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_tsa(instance), 6);
+                    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_tsa(nd_mb_mbase(instance))), 6);
                 }
                 else
                 {
@@ -699,13 +699,13 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
             if(attribute == 0x02)
             {
                 uint32_t idbuf[] = {
-                (uint32_t)&nd_mb_lcd_poweron_all_dis_time(instance),            //上电全显时间
-                (uint32_t)&nd_mb_backlight_key_time(instance),                  //背光点亮时间
-                (uint32_t)&nd_mb_lcd_checkdis_keep_sec(instance),               //显示查看背光点亮时间
-                (uint32_t)&nd_mb_lcd_nopower_key_keep_sec(instance),            //无电按键驻留时间
-                (uint32_t)&nd_mb_energy_point(instance),                        //电能小数显示位
-                (uint32_t)&nd_mb_power_point(instance),                         //功率小数显示位
-                (uint32_t)&nd_mb_lcd_12_mean(instance),                         //液晶12字样意义
+                (uint32_t)&nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)),            //上电全显时间
+                (uint32_t)&nd_mbase_backlight_key_time(nd_mb_mbase(instance)),                  //背光点亮时间
+                (uint32_t)&nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(instance)),               //显示查看背光点亮时间
+                (uint32_t)&nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(instance)),            //无电按键驻留时间
+                (uint32_t)&nd_mbase_energy_point(nd_mb_mbase(instance)),                        //电能小数显示位
+                (uint32_t)&nd_mbase_power_point(nd_mb_mbase(instance)),                         //功率小数显示位
+                (uint32_t)&nd_mbase_lcd_12_mean(nd_mb_mbase(instance)),                         //液晶12字样意义
                 };
                 uint8_t lens[] = {1, 2, 2, 2, 1, 1, 1};
                 uint8_t offset[] = {0, 1, 3, 5, 7, 8, 9};
@@ -724,7 +724,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_lcd_poweron_all_dis_time());
                     uint16_t s_len = nd_mb_offset_lcd_autodis_list_num() - nd_mb_offset_lcd_poweron_all_dis_time();
-                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_poweron_all_dis_time(instance), s_len);
+                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)), s_len);
                     
                     return (p-buf);
                 }
@@ -778,7 +778,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                     nd_set_index_port(port, s_index, p, 1); 
                     p++;
                 }
-                nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+                nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
                 return (p-buf);
             }
             else
@@ -789,7 +789,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + (index - 1));
                 nd_set_index_port(port, s_index, p, 1); 
                 p++;
-                nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+                nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
                 return (p-buf);
             }
             break;
@@ -833,7 +833,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
             nd_set_index_port(port, s_index, buffer, 6); 
 
             record_event_no_mesg_pro(instance, NULL, HolidayWrS, NULL, 1);// 公共假日编程事件
-            nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
             return (p-buf);
             break;
         case 0x4014://当前套时区表
@@ -842,7 +842,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
             last_v = 0xFFFF;
             period = 1;
             if(index > ND_TARIFF_MAX_SEASONS)    return -DAR_TIME_ZONE_EXCEED;
-            if((oad == 0x4014) && (nd_mb_factor_mode(instance) == false))    return    -DAR_RW_REJECT;
+            if((oad == 0x4014) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))    return    -DAR_RW_REJECT;
             if(index == 0)
             {
                 num = *(p+1);
@@ -984,13 +984,13 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                 nd_set_index_port(port, s_index, buffer, 3);
             }
             record_event_no_mesg_pro(instance, NULL, SeasonTabWrS, NULL, 1);// 
-            nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
             return (p - buf);
             break;
         case 0x4016://当前套日时段表
         case 0x4017://备用套日时段表
             if((index > ND_TARIFF_MAX_DAY_TABLES) || (index == 0))    return -DAR_RW_REJECT;
-            if((oad == 0x4016) && (nd_mb_factor_mode(instance) == false))    return    -DAR_RW_REJECT;
+            if((oad == 0x4016) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))    return    -DAR_RW_REJECT;
             
             if(oad == 0x4016)
                 addr = Day_Table00;
@@ -1150,7 +1150,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
 
             record_event_no_mesg_pro(instance, NULL, DayTabWrS, NULL, 1);// 时段表编程事件
                 
-            nd_mb_fee(instance) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
             return (p - buf);
             break;
             
@@ -1161,11 +1161,11 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_ActCom);
             nd_set_index_port(port, addr, timer, 3);
           
-            nd_mb_active_energy_cal_word(instance) = *(p+2);
+            nd_mbase_active_energy_cal_word(nd_mb_mbase(instance)) = *(p+2);
             
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_active_energy_cal_word());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_energy_cal_word(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_active_energy_cal_word(nd_mb_mbase(instance)), 1);
             
             record_event_no_mesg_pro(instance, NULL, ActCombWrS, NULL, 1);// 
             break;
@@ -1210,7 +1210,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                     {
                         if ( (buffer[2*i] != temp[0]) || (buffer[1 + (2*i)] != temp[1]) ) //第一结算日改变
                         {
-                            nd_mb_first_mbill_day_flag(instance) = 0x5A;
+                            nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
                             record_event_no_mesg_pro(instance, NULL, BillFreeze, NULL, 1);//
                         }
                     }
@@ -1239,7 +1239,7 @@ int SET_4_Parameter(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size
                 {
                     if ( (buffer[0] != temp[0]) || (buffer[1] != temp[1]) ) //第一结算日改变
                     {
-                        nd_mb_first_mbill_day_flag(instance) = 0x5A;
+                        nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
                         record_event_no_mesg_pro(instance, NULL, BillFreeze, NULL, 1);//
                     }
                 }

@@ -58,7 +58,7 @@ int stategrid_wiring_metering_apps(stategrid_context_t *ctx)
     (void)instance;
     /* Demand and relay load control use instance storage; no heap. */
     ctx->demand = nd_demand_adapter_init(
-        &ctx->demand_storage, nd_mb_active_power_ptr(instance));
+        &ctx->demand_storage, &nd_mbase_active_power(nd_mb_mbase(instance)));
     if (ctx->demand == NULL)
     {
         return -1;

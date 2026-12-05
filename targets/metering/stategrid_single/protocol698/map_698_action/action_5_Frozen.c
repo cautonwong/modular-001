@@ -553,7 +553,7 @@ int ACTION_5_Frozen(void *instance, uint32_t id, uint8_t* buf, void *ctx)
             return -DAR_TYPE_NOT_MATCH;
         }
         p++;
-        nd_mb_trigger_insfreeze_delay_sec(instance) = buf_to_uint16_msb(p);
+        nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance)) = buf_to_uint16_msb(p);
         return (int)(p - buf);
 
     case 4: // 添加一个冻结关联对象属性 

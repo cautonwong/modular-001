@@ -611,7 +611,7 @@ int nd_obj_action_frozen(void *ctx, const nd_obj_row_t *row,
         if (req->data_len < 1 || req->data[0] != TYPE_long_unsigned) {
             return -DAR_TYPE_NOT_MATCH;
         }
-        nd_mb_trigger_insfreeze_delay_sec(ctx) =
+        nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(ctx)) =
             buf_to_uint16_msb((uint8_t *)req->data + 1);
         return 1;
     case 4:

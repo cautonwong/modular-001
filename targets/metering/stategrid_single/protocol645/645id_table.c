@@ -87,7 +87,7 @@ static uint8_t dl645rd_chgtime(void *instance, uint32_t addr, uint8_t *databuf, 
 static uint8_t dl645rd_meteraddr(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
     
-    memcpy(databuf, nd_mb_tsa(instance), 6);
+    memcpy(databuf, (nd_mbase_tsa(nd_mb_mbase(instance))), 6);
     
     return 0;
 }
@@ -131,7 +131,7 @@ static uint8_t dl645rd_hex_bcd(void *instance, uint32_t addr, uint8_t *databuf, 
 
 static uint8_t dl645rd_meterno(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
 {
-    mem_swap_cpy(databuf, nd_mb_meter_no(instance), 6);
+    mem_swap_cpy(databuf, (nd_mbase_meterNo(nd_mb_mbase(instance))), 6);
     return 0;
 }
 
@@ -148,22 +148,22 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
     switch(id)
     {
         case 0x04000301:    //轮显屏数
-            *databuf = BYTE_BCD(nd_mb_lcd_autodis_list_num(instance));
+            *databuf = BYTE_BCD(nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)));
             break;
         case 0x04000302:    //轮显每屏时间
-            WORD_BCD2(databuf, nd_mb_lcd_autodis_keep_sec(instance));
+            WORD_BCD2(databuf, nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)));
             break;
         case 0x04000303:    //电能小数位数
-            *databuf = BYTE_BCD(nd_mb_energy_point(instance));
+            *databuf = BYTE_BCD(nd_mbase_energy_point(nd_mb_mbase(instance)));
             break;
         case 0x04000304:    //功率小数尾数
-            *databuf = BYTE_BCD(nd_mb_power_point(instance));
+            *databuf = BYTE_BCD(nd_mbase_power_point(nd_mb_mbase(instance)));
             break;
         case 0x04000305:    //按显屏数
-            *databuf = BYTE_BCD(nd_mb_lcd_keydis_list_num(instance));
+            *databuf = BYTE_BCD(nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)));
             break;
         case 0x04000308:    //全显时间
-            *databuf = BYTE_BCD(nd_mb_lcd_poweron_all_dis_time(instance));
+            *databuf = BYTE_BCD(nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)));
             break;
         case 0x04000501:
         case 0x04000502:
@@ -176,7 +176,7 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             index = id & 0x000000FF;
             if(index != 0xFF)
             {
-                mem_swap_cpy((uint8_t*)&sate, (uint8_t*)&nd_mb_run_state(instance)[index], 2);
+                mem_swap_cpy((uint8_t*)&sate, (uint8_t*)&(nd_mbase_run_state(nd_mb_mbase(instance)))[index], 2);
                 for(i=0; i<16; i++)
                 {
                     sate1 = sate1 >> 1;
@@ -193,7 +193,7 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             {
                 for(j=1;j<8;j++)
                 {
-                    mem_swap_cpy((uint8_t*)&sate, (uint8_t*)&nd_mb_run_state(instance)[j], 2);
+                    mem_swap_cpy((uint8_t*)&sate, (uint8_t*)&(nd_mbase_run_state(nd_mb_mbase(instance)))[j], 2);
                     sate1 = 0;
                     for(i=0; i<16; i++)
                     {
@@ -211,10 +211,10 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             break;
 
         case 0x04001104:  //主动上报模式字
-            ndv_memcopy(databuf, nd_mb_report_mode_645(instance), 8);
+            ndv_memcopy(databuf, (nd_mbase_report_mode_645(nd_mb_mbase(instance))), 8);
             break;
         case 0x04100901:    //按键显示每屏时间
-            WORD_BCD2(databuf, nd_mb_lcd_keydis_keep_sec(instance));
+            WORD_BCD2(databuf, nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)));
             break;
         case 0x04000705:    //载波波特率 
             Baut = get_current_plc_baud(instance);
@@ -231,7 +231,7 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
         case 0x04000703:    //485波特率
             for(i=0;i<8;i++)
             {
-                if(nd_mb_baut_rs485(instance) == baud698[i])
+                if(nd_mbase_Baut_rs485(nd_mb_mbase(instance)) == baud698[i])
                 {
                     *databuf = baud645[i];
                     return 0;
@@ -243,15 +243,15 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             *databuf = 0x04;
             break;
         case 0x04090801:    //过流事件阈值
-            sate = nd_mb_over_current_threshold(instance)/1000;
+            sate = nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance))/1000;
             WORD_BCD2(databuf, sate);
             break;
         case 0x04090802:    //过流事件阈值
-            *databuf = BYTE_BCD(nd_mb_over_current_duration_para(instance));
+            *databuf = BYTE_BCD(nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)));
             break;
         case 0xA8000100:    //工厂模式
-            *databuf = nd_mb_factor_mode(instance);
-            if(nd_mb_factor_mode(instance) == true)
+            *databuf = nd_mbase_factor_mode(nd_mb_mbase(instance));
+            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true)
             {
                 *databuf = 0xAA;
             }
@@ -264,22 +264,22 @@ static uint8_t dl645rd_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             memset(databuf, 0, 2);
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Meter_Type);
             nd_get_index_port(port, addr, (uint8_t*)databuf, 2); //区分判断 是否已经设置过表型
-            //memcpy(databuf, (uint8_t *)&nd_mb_metertype(instance), 2);
+            //memcpy(databuf, (uint8_t *)&nd_mbase_metertype(nd_mb_mbase(instance)), 2);
             break;
         case 0xA8F00002:    //背光配置字
             memset(databuf, 0, 4);
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Blt_Alarm_Byte);
             nd_get_index_port(port, addr, (uint8_t*)databuf, 4); 
-            //memcpy(databuf, (uint8_t *)&nd_mb_blt_alarm(instance), 2);
+            //memcpy(databuf, (uint8_t *)&nd_mbase_blt_alarm(nd_mb_mbase(instance)), 2);
             break;
         case 0xA8F00051://掉电主动上报的阈值时间(秒)hex  0x0E10
-            memcpy(databuf, (uint8_t*)&nd_mb_active_report_sec_limit(instance), 2 );        
+            memcpy(databuf, (uint8_t*)&nd_mbase_active_report_sec_limit(nd_mb_mbase(instance)), 2 );        
             break; 
         case 0xA8F00052://工频防潜开关
-            *databuf = nd_mb_no_filt(instance);
+            *databuf = nd_mbase_no_filt(nd_mb_mbase(instance));
             break;
         case 0xA8F00055:    //电能定量保存阈值格式hex--0.01kwh
-            memcpy(databuf, (uint8_t *)&nd_mb_ec_save_diff(instance), 2);
+            memcpy(databuf, (uint8_t *)&nd_mbase_EC_SaveDiff(nd_mb_mbase(instance)), 2);
             break;  
         case 0xA601100F:
 			StAddr = SoftwareCHK();
@@ -339,18 +339,18 @@ static uint8_t dl645rd_runbyte(void *instance, uint32_t addr, uint8_t *databuf, 
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
     nd_get_index_port(port, s_index, databuf, 1);
     
-    if(nd_mb_relay_ctl_mode(instance) == 0)   //（0：脉冲式，1：保持式）
+    if(nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)) == 0)   //（0：脉冲式，1：保持式）
         *databuf |= 0x01;
-    else if(nd_mb_relay_ctl_mode(instance) == 1)
+    else if(nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)) == 1)
         *databuf &= ~0x01;
 
-    if((nd_mb_metertype(instance) & F_ExternRelay_En) == 0) //内置 固定为0
+    if((nd_mbase_metertype(nd_mb_mbase(instance)) & F_ExternRelay_En) == 0) //内置 固定为0
     {
         *databuf &= ~0x01;
     }
 
     
-    if(nd_mb_lcd_12_mean(instance) == 1)  // 0显示当前套、备用套时段; 1显示当前套、备用套费率
+    if(nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) == 1)  // 0显示当前套、备用套时段; 1显示当前套、备用套费率
         *databuf |= 0x02;
     else
         *databuf &= ~0x02;
@@ -367,7 +367,7 @@ static uint8_t dl645rd_hex_string(void *instance, uint32_t addr, uint8_t *databu
     switch(addr)
     {
         case Measure_Mode:  //组合特征字
-            word = nd_mb_active_energy_cal_word(instance);
+            word = nd_mbase_active_energy_cal_word(nd_mb_mbase(instance));
             break;
         case Weekend:  //周休日特征字
             addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
@@ -435,7 +435,7 @@ static uint8_t dl645wt_date(void *instance, uint32_t addr, uint8_t *prx, uint8_t
     
     if(day != (&((stategrid_context_t *)instance)->time)->tm_mday)  //跨日，清除广播校时标志位
     {
-        nd_mb_boardadjtime(instance) = 0;
+        nd_mbase_boardadjtime(nd_mb_mbase(instance)) = 0;
     }
 
     record_event_no_mesg_pro(instance, NULL, SetTimeS, NULL, 1);// 校时记录
@@ -502,7 +502,7 @@ static uint8_t dl645wt_datetime(void *instance, uint32_t addr, uint8_t *prx, uin
     read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
     if(day != (&((stategrid_context_t *)instance)->time)->tm_mday)  //跨日，清除广播校时标志位
     {
-        nd_mb_boardadjtime(instance) = 0;
+        nd_mbase_boardadjtime(nd_mb_mbase(instance)) = 0;
     }
 
     //保存校时后时间 
@@ -545,11 +545,11 @@ static uint8_t dl645wt_meteraddr(void *instance, uint32_t addr, uint8_t *prx, ui
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t s_index=0;
     
-    memcpy(nd_mb_tsa(instance), prx, 6);
+    memcpy((nd_mbase_tsa(nd_mb_mbase(instance))), prx, 6);
     
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
             nd_mb_offset_tsa());
-    nd_set_offset_port(port, s_index, nd_mb_tsa(instance), 6); 
+    nd_set_offset_port(port, s_index, (nd_mbase_tsa(nd_mb_mbase(instance))), 6); 
     
     return 0;
 }
@@ -612,21 +612,21 @@ static uint8_t dl645wt_hex_bcd(void *instance, uint32_t addr, uint8_t *prx, uint
     switch(addr)
     {
         case ImaxProtectTime://大电流延时时间赋值
-            mem_swap_cpy((uint8_t *)&nd_mb_prot_time(instance), (uint8_t*)&temp, 2);
-            if(nd_mb_imaxmin(instance) > 0)   //过流中修改时间，刷新
-                nd_mb_imaxmin(instance) = nd_mb_prot_time(instance)*60;
+            mem_swap_cpy((uint8_t *)&nd_mbase_Prot_time(nd_mb_mbase(instance)), (uint8_t*)&temp, 2);
+            if(nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0)   //过流中修改时间，刷新
+                nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_Prot_time(nd_mb_mbase(instance))*60;
 
             break;
             
         case ImaxProtectValue: 
-            mem_swap_cpy((uint8_t*)&nd_mb_i_prot(instance), (uint8_t*)&temp, 4);
+            mem_swap_cpy((uint8_t*)&nd_mbase_I_Prot(nd_mb_mbase(instance)), (uint8_t*)&temp, 4);
             break;
         
         case Remote_RelayOffTime: 
             mem_swap_cpy((uint8_t *)&temp_u16, (uint8_t*)&temp, 2);
-            if(nd_mb_alarmmin(instance) > 0)   //延时中刷新
+            if(nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0)   //延时中刷新
             {
-                nd_mb_alarmmin(instance) = temp_u16*60;   
+                nd_mbase_alarmmin(nd_mb_mbase(instance)) = temp_u16*60;   
             }
             break;
             
@@ -650,41 +650,41 @@ static uint8_t dl645wt_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
     switch(id)
     {
         case 0x04000301:    //轮显屏数
-            nd_mb_lcd_autodis_list_num(instance) = BCD_BYTE(*databuf);
+            nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_lcd_autodis_list_num());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_autodis_list_num(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)), 1);
             break;
         case 0x04000302:    //轮显每屏时间
             memcpy((uint8_t*)&temp, databuf, 2);
-            nd_mb_lcd_autodis_keep_sec(instance) = word_bcd_to_hex(temp);
+            nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)) = word_bcd_to_hex(temp);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_lcd_autodis_keep_sec());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_autodis_keep_sec(instance), 2);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)), 2);
             break;
         case 0x04000303:    //电能小数位数
-            nd_mb_energy_point(instance) = BCD_BYTE(*databuf);
+            nd_mbase_energy_point(nd_mb_mbase(instance)) = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_energy_point());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_energy_point(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_energy_point(nd_mb_mbase(instance)), 1);
             break;
         case 0x04000304:    //功率小数尾数
-            nd_mb_power_point(instance) = BCD_BYTE(*databuf);
+            nd_mbase_power_point(nd_mb_mbase(instance)) = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_power_point());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_power_point(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_power_point(nd_mb_mbase(instance)), 1);
             break;
         case 0x04000305:    //按显屏数
-            nd_mb_lcd_keydis_list_num(instance) = BCD_BYTE(*databuf);
+            nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_lcd_keydis_list_num());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_keydis_list_num(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)), 1);
             break;
         case 0x04000308:    //全显时间
-            nd_mb_lcd_poweron_all_dis_time(instance) = BCD_BYTE(*databuf);
+            nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_lcd_poweron_all_dis_time());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_poweron_all_dis_time(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)), 1);
             break;
         case 0x04000701:    //紅外波特率設置無效
             break;
@@ -692,114 +692,114 @@ static uint8_t dl645wt_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             switch( *databuf )
             {
                 case 0x02:  //600
-                    nd_mb_baut_plc(instance) = 1;
+                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 1;
                     break;
                 case 0x04:  //1200
-                    nd_mb_baut_plc(instance) = 2;
+                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 2;
                     break;
                 case 0x08:  //2400
-                    nd_mb_baut_plc(instance) = 3;
+                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 3;
                     break;
                 case 0x10:  //4800
-                    nd_mb_baut_plc(instance) = 4;
+                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 4;
                     break;
                 case 0x20:  //9600
-                    nd_mb_baut_plc(instance) = 6;
+                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 6;
                     break;
                 case 0x40:  //19200
-                    nd_mb_baut_plc(instance) = 7;
+                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 7;
                     break;
             }
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_baut_plc());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_baut_plc(instance), 1);
-            nd_mb_baud_chg(instance) = 0x02;  //更新串口波特率  
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Baut_plc(nd_mb_mbase(instance)), 1);
+            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x02;  //更新串口波特率  
             break;
         case 0x04000703:    //485波特率
             switch( *databuf )
             {
                 case 0x02:  //600
-                    nd_mb_baut_rs485(instance) = 1;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 1;
                     break;
                 case 0x04:  //1200
-                    nd_mb_baut_rs485(instance) = 2;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 2;
                     break;
                 case 0x08:  //2400
-                    nd_mb_baut_rs485(instance) = 3;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 3;
                     break;
                 case 0x10:  //4800
-                    nd_mb_baut_rs485(instance) = 4;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 4;
                     break;
                 case 0x20:  //9600
-                    nd_mb_baut_rs485(instance) = 6;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 6;
                     break;
                 case 0x40:  //19200
-                    nd_mb_baut_rs485(instance) = 7;
+                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 7;
                     break;
             }
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_baut_rs485());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_baut_rs485(instance), 1);
-            nd_mb_baud_chg(instance) = 0x01;  //更新串口波特率
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Baut_rs485(nd_mb_mbase(instance)), 1);
+            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x01;  //更新串口波特率
             break;
         case 0x04001104:  //主动上报模式字
-            ndv_memcopy(nd_mb_report_mode_645(instance), databuf, 8);
+            ndv_memcopy((nd_mbase_report_mode_645(nd_mb_mbase(instance))), databuf, 8);
             //保存 645上报模式字
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
             nd_mb_offset_report_mode_645());
-            nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
+            nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_report_mode_645(nd_mb_mbase(instance))), 8);
 
             report_mode_set_from_645(instance, databuf);
             break;
         case 0x04090801:    //过流事件阈值
             memcpy((uint8_t*)&dt, databuf, 2);
             temp = word_bcd_to_hex(dt);
-            nd_mb_over_current_threshold(instance) = temp*1000;
+            nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)) = temp*1000;
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_over_current_threshold());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_over_current_threshold(instance), 4);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)), 4);
             break;
         case 0x04090802:    //过流事件阈值
-            nd_mb_over_current_duration_para(instance) = BCD_BYTE(*databuf);
+            nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)) = BCD_BYTE(*databuf);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_over_current_duration_para());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_over_current_duration_para(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)), 1);
             break;
             
         case 0x04100901:    //按键显示每屏时间
             memcpy((uint8_t*)&temp, databuf, 2);
-            nd_mb_lcd_keydis_keep_sec(instance) = word_bcd_to_hex(temp);
+            nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)) = word_bcd_to_hex(temp);
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_lcd_keydis_keep_sec());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_keydis_keep_sec(instance), 2);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)), 2);
             break;
         case 0xA8F00002:    //背光报警配置字
-            memcpy((uint8_t*)&nd_mb_blt_alarm(instance), databuf, 4);
+            memcpy((uint8_t*)&nd_mbase_blt_alarm(nd_mb_mbase(instance)), databuf, 4);
 
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Blt_Alarm_Byte);
-            nd_set_index_port(port, s_index, (uint8_t*)&nd_mb_blt_alarm(instance), 4);
+            nd_set_index_port(port, s_index, (uint8_t*)&nd_mbase_blt_alarm(nd_mb_mbase(instance)), 4);
             break;
         case 0xA8F00003:    //多功能配置字
-            memcpy((uint8_t*)&nd_mb_metertype(instance), databuf, 2);
+            memcpy((uint8_t*)&nd_mbase_metertype(nd_mb_mbase(instance)), databuf, 2);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Meter_Type);
-            nd_set_index_port(port, s_index, (uint8_t*)&nd_mb_metertype(instance), 2);
+            nd_set_index_port(port, s_index, (uint8_t*)&nd_mbase_metertype(nd_mb_mbase(instance)), 2);
             break;
         case 0xA8F00051://掉电主动上报的阈值时间(秒)hex  0x0E10
-            memcpy(&nd_mb_active_report_sec_limit(instance), databuf, 2);                
+            memcpy(&nd_mbase_active_report_sec_limit(nd_mb_mbase(instance)), databuf, 2);                
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_active_report_sec_limit());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_report_sec_limit(instance), 2);//存储至EE  
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_active_report_sec_limit(nd_mb_mbase(instance)), 2);//存储至EE  
             break;  
         case 0xA8F00052://工频防潜开关
-            nd_mb_no_filt(instance) = *databuf;
+            nd_mbase_no_filt(nd_mb_mbase(instance)) = *databuf;
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_no_filt());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_no_filt(instance), 1);//存储至EE  
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_no_filt(nd_mb_mbase(instance)), 1);//存储至EE  
             break;
         case 0xA8F00055: //电能定量保存阈值hex       --0.01kwh  
-            memcpy((uint8_t*)&nd_mb_ec_save_diff(instance), databuf, 2);
+            memcpy((uint8_t*)&nd_mbase_EC_SaveDiff(nd_mb_mbase(instance)), databuf, 2);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + EC_SaveDiff_E);
-            nd_set_index_port(port, s_index, (uint8_t*)&nd_mb_ec_save_diff(instance), 2);
+            nd_set_index_port(port, s_index, (uint8_t*)&nd_mbase_EC_SaveDiff(nd_mb_mbase(instance)), 2);
             break;  
     }
     return 0;
@@ -848,7 +848,7 @@ static uint8_t dl645wt_blanceday(void *instance, uint32_t addr, uint8_t *databuf
     {
         if ( (buf[0] != buftmp[0]) || (buf[1] != buftmp[1]) ) //第一结算日改变
         {
-            nd_mb_first_mbill_day_flag(instance) = 0x5A;
+            nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
             record_event_no_mesg_pro(instance, NULL, BillFreeze, NULL, 1);//
         }
     }
@@ -864,23 +864,23 @@ static uint8_t dl645wt_runbyte(void *instance, uint32_t addr, uint8_t *databuf, 
     uint32_t s_index =0;
     
     if(*databuf & 0x01)
-        nd_mb_relay_ctl_mode(instance) = 0;   //（0：脉冲式，1：保持式）
+        nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)) = 0;   //（0：脉冲式，1：保持式）
     else
-        nd_mb_relay_ctl_mode(instance) = 1;
+        nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)) = 1;
 
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_relay_ctl_mode());
-    nd_set_offset_port(port, s_index, &nd_mb_relay_ctl_mode(instance), sizeof(nd_mb_relay_ctl_mode(instance)));  
+    nd_set_offset_port(port, s_index, &nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)), sizeof(nd_mbase_relay_ctl_mode(nd_mb_mbase(instance))));  
 
     
     if(*databuf & 0x02) 
-        nd_mb_lcd_12_mean(instance) = 1;  // 0显示当前套、备用套时段; 1显示当前套、备用套费率
+        nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) = 1;  // 0显示当前套、备用套时段; 1显示当前套、备用套费率
     else
-        nd_mb_lcd_12_mean(instance) = 0;
+        nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) = 0;
 
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_lcd_12_mean());
-    nd_set_offset_port(port, s_index, &nd_mb_lcd_12_mean(instance), sizeof(nd_mb_lcd_12_mean(instance)));  
+    nd_set_offset_port(port, s_index, &nd_mbase_lcd_12_mean(nd_mb_mbase(instance)), sizeof(nd_mbase_lcd_12_mean(nd_mb_mbase(instance))));  
 
    
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + addr);
@@ -913,10 +913,10 @@ static uint8_t dl645wt_hex_string(void *instance, uint32_t addr, uint8_t *databu
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_ActCom);
             nd_set_index_port(port, addr, tmpbuf, 3);
 
-            nd_mb_active_energy_cal_word(instance) = word;
+            nd_mbase_active_energy_cal_word(nd_mb_mbase(instance)) = word;
             s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                         nd_mb_offset_active_energy_cal_word());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_active_energy_cal_word(instance), 1);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_active_energy_cal_word(nd_mb_mbase(instance)), 1);
 
             record_event_no_mesg_pro(instance, NULL, ActCombWrS, NULL, 1);// 
             break;
@@ -972,7 +972,7 @@ static uint8_t dl645wt_reset_report_state(void *instance, uint32_t addr, uint8_t
 {
     uint8_t cnt, index;
         
-    if (0 == nd_mb_report_stat_already_read645(instance))
+    if (0 == nd_mbase_report_stat_already_read645(nd_mb_mbase(instance)))
     {
         return RS_ERR_OTHERS;
     }
@@ -981,26 +981,26 @@ static uint8_t dl645wt_reset_report_state(void *instance, uint32_t addr, uint8_t
     {      
         for (index = 0; index < 8; index++) /*若复位状态字中包含已发生未读事件，返回异常应答，状态位保留*/
         {   
-            if ((0 == (databuf[cnt] & (0x01 << index))) && (0 == (nd_mb_report_stat_read_cache645(instance)[cnt] & (0x01 << index)))
-                && (nd_mb_report_stat_645(instance)[cnt] & (0x01 << index)))
+            if ((0 == (databuf[cnt] & (0x01 << index))) && (0 == ((nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance)))[cnt] & (0x01 << index)))
+                && ((nd_mbase_report_stat_645(nd_mb_mbase(instance)))[cnt] & (0x01 << index)))
             {
                 return RS_ERR_OTHERS;
             }  
 
-            if ((0 == (databuf[cnt] & (0x01 << index))) && (nd_mb_report_stat_read_cache645(instance)[cnt] & (0x01 << index)))
+            if ((0 == (databuf[cnt] & (0x01 << index))) && ((nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance)))[cnt] & (0x01 << index)))
             {
-                nd_mb_report_stat_645(instance)[12 + 8*cnt + index] = 0; 
+                (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + 8*cnt + index] = 0; 
                 report_645stat_reset_from_645(instance, 8*cnt + index);
             }
         }
 
-        nd_mb_report_stat_645(instance)[cnt] &= databuf[cnt];
-        nd_mb_report_stat_read_cache645(instance)[cnt] &= databuf[cnt];
+        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[cnt] &= databuf[cnt];
+        (nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance)))[cnt] &= databuf[cnt];
     }
 
     report_645stat_save(instance);        
 
-    nd_mb_report_stat_already_read645(instance) = 0; 
+    nd_mbase_report_stat_already_read645(nd_mb_mbase(instance)) = 0; 
 
     event_out_check(instance);
 

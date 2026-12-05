@@ -36,19 +36,19 @@ signed char Comm_Other(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *le
     switch(rx_len)
 	{
 		case 0x03:
-            if((nd_mb_cover_open_s_status(instance) != EVENT_SET) && (*(p_rx+1) == 0x55) && (nd_mb_key_state(instance) == false))  return RS_ERR_PASS;    //开盖或公钥下允许进入
+            if((nd_mbase_CoverOpenS_status(nd_mb_mbase(instance)) != EVENT_SET) && (*(p_rx+1) == 0x55) && (nd_mbase_key_state(nd_mb_mbase(instance)) == false))  return RS_ERR_PASS;    //开盖或公钥下允许进入
             
 			if(*(p_rx+1) == 0x55)
-                nd_mb_factor_mode(instance) = true;
+                nd_mbase_factor_mode(nd_mb_mbase(instance)) = true;
             else if(*(p_rx+1) == 0xAA)
-                nd_mb_factor_mode(instance) = false;
+                nd_mbase_factor_mode(nd_mb_mbase(instance)) = false;
             else
                 Err_Byte = RS_ERR_OTHERS;
             if(Err_Byte == 0)
             {
                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                             nd_mb_offset_factor_mode());
-                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_factor_mode(instance), 1);//存储至EE
+                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_factor_mode(nd_mb_mbase(instance)), 1);//存储至EE
             }
             break;
             

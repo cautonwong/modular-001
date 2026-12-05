@@ -127,7 +127,7 @@ int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
         case 0xF101://
             if(attribute == 0x02)   //安全模式参数
             {
-                if(nd_mb_factor_mode(instance) == false)
+                if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
                 {
                     return -DAR_RW_REJECT;
                 }
@@ -212,19 +212,19 @@ int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                                 /*
                                 p = p + 3;
                                 if(oad == 0xF300)
-                                    nd_mb_lcd_autodis_list_num(instance) = *p;
+                                    nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) = *p;
                                 else
-                                    nd_mb_lcd_keydis_list_num(instance) = *p;
+                                    nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) = *p;
                                 p = p + 2;
                                 if(oad == 0xF300)
-                                    nd_mb_lcd_autodis_list_maxnum(instance) = 99;
+                                    nd_mbase_lcd_autodis_list_maxnum(nd_mb_mbase(instance)) = 99;
                                 else
-                                    nd_mb_lcd_keydis_list_maxnum(instance) = 99;
+                                    nd_mbase_lcd_keydis_list_maxnum(nd_mb_mbase(instance)) = 99;
                                 
                                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                                 nd_mb_offset_lcd_autodis_list_num());
                                 len = nd_mb_offset_baut_rs485() - nd_mb_offset_lcd_keydis_keep_sec();
-                                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_autodis_list_num(instance), len);
+                                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)), len);
                                 return (p-buf);
                                 break;*/
                             case 0x01://当前总对象数
@@ -235,17 +235,17 @@ int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                                 }
                                 if(oad == 0xF300)
                                 {
-                                    nd_mb_lcd_autodis_list_num(instance) = *p++;
+                                    nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) = *p++;
                                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                                                 nd_mb_offset_lcd_autodis_list_num());
-                                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_autodis_list_num(instance), 1);
+                                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)), 1);
                                 }
                                 else
                                 {
-                                    nd_mb_lcd_keydis_list_num(instance) = *p++;
+                                    nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) = *p++;
                                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                                                 nd_mb_offset_lcd_keydis_list_num());
-                                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_keydis_list_num(instance), 1);
+                                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)), 1);
                                 }
                                 return (p-buf);
                                 break;
@@ -263,17 +263,17 @@ int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                             {
                                 mem_swap_cpy((unsigned char*)&displayid, p, 2);
                                 if((displayid < 5) || (displayid > 20))   return -DAR_BUFFER_OVERFLOW;
-                                mem_swap_cpy((unsigned char*)&nd_mb_lcd_autodis_keep_sec(instance), p, 2);
+                                mem_swap_cpy((unsigned char*)&nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)), p, 2);
                                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                                             nd_mb_offset_lcd_autodis_keep_sec());
-                                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_autodis_keep_sec(instance), 2);
+                                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)), 2);
                             }
                             else
                             {
-                                mem_swap_cpy((unsigned char*)&nd_mb_lcd_keydis_keep_sec(instance), p, 2);
+                                mem_swap_cpy((unsigned char*)&nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)), p, 2);
                                 s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                                             nd_mb_offset_lcd_keydis_keep_sec());
-                                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_lcd_keydis_keep_sec(instance), 2);
+                                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)), 2);
                             }
                             p = p + 2;
                             return (p-buf);
@@ -296,13 +296,13 @@ int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                 {
                     tempbuf[0] = *p++;
                     
-                    if( ((tempbuf[0] == 0xAA) && (nd_mb_cover_open_s_status(instance) == EVENT_SET)) || (tempbuf[0] == 0xFB) )
+                    if( ((tempbuf[0] == 0xAA) && (nd_mbase_CoverOpenS_status(nd_mb_mbase(instance)) == EVENT_SET)) || (tempbuf[0] == 0xFB) )
                     {
-                        nd_mb_factor_mode(instance) = true;
+                        nd_mbase_factor_mode(nd_mb_mbase(instance)) = true;
                     }
                     else if(tempbuf[0] == 0x00) // 退厂内
                     {
-                        nd_mb_factor_mode(instance) = false;
+                        nd_mbase_factor_mode(nd_mb_mbase(instance)) = false;
                     }
                     else 
                     {
@@ -311,7 +311,7 @@ int SET_f_Other(void *instance, uint32_t id, uint8_t* buf, void *ctx)
 
                     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                     nd_mb_offset_factor_mode());
-                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_factor_mode(instance), sizeof(nd_mb_factor_mode(instance)));
+                    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_factor_mode(nd_mb_mbase(instance)), sizeof(nd_mbase_factor_mode(nd_mb_mbase(instance))));
                 }
                 return (p-buf);
                 break;

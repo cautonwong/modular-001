@@ -117,7 +117,7 @@ int set_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
         return -DAR_RW_REJECT;
     }
 
-    if ((get_OAD_OI(oad) == 0x3013) && ( nd_mb_key_state(instance) == false ))
+    if ((get_OAD_OI(oad) == 0x3013) && ( nd_mbase_key_state(nd_mb_mbase(instance)) == false ))
     {
         *dar = DAR_RW_REJECT;
         return -DAR_RW_REJECT;
@@ -266,8 +266,8 @@ int set_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf, uint8_t*
     // 事件参数 全部更新
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_over_current_threshold());
-    s_len = nd_mb_offset_zero_line_errs_duration_para() - nd_mb_offset_over_current_threshold() + sizeof(nd_mb_zero_line_errs_duration_para(instance));
-    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_over_current_threshold(instance), s_len);  
+    s_len = nd_mb_offset_zero_line_errs_duration_para() - nd_mb_offset_over_current_threshold() + sizeof(nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(instance)));
+    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)), s_len);  
     
     
     *dar = DAR_SUCCESS;

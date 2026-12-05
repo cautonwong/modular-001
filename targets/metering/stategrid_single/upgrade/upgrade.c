@@ -46,7 +46,7 @@ int upgrade_file_handle(void *instance, uint8_t *data, uint16_t len, uint8_t *da
 {
     uint8_t factor_mode = 0;
     
-    if(nd_mb_factor_mode(instance) == true){
+    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true){
         factor_mode = true;
     }
     
@@ -124,7 +124,7 @@ int upgrade_check_handle(void *instance)
 {
     uint8_t factor_mode = 0;
     
-    if(nd_mb_factor_mode(instance) == true){
+    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true){
         factor_mode = true;
     }
     

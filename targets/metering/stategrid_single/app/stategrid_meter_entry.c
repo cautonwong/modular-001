@@ -447,7 +447,7 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     bind.connect_port = dl698_connect_security_port();
     bind.connect_ctx = &link->connect_ctx;
     bind.meter = link->meter;
-    bind.tsa = nd_mb_tsa(ctx);
+    bind.tsa = (nd_mbase_tsa(nd_mb_mbase(ctx)));
     bind.channel = channel;
     nd698_engine_init(link->engine, nd698_engine_size(), &bind);
     nd698_frame_rx_reset(&link->shadow);
@@ -882,7 +882,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         bind.object_port = dl645_object_port();
         bind.object_ctx = product;
         bind.meter = ctx_645_server.meter;
-        bind.tsa = nd_mb_tsa(product);
+        bind.tsa = (nd_mbase_tsa(nd_mb_mbase(product)));
         bind.channel = ND645_CHL_RS485_1;
         bind.follow_report = stategrid_645_follow_report;
         bind.follow_ctx = instance;

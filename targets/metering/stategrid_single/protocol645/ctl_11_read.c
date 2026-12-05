@@ -59,12 +59,12 @@ int Direct_Read( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx
             return 4;
             break;                 
         case 0xA8F00053://模拟停电时间（补冻结用）
-            (*(p_tx+5)) = BYTE_BCD(nd_mb_v_powerdown_tm(instance).tm_year + 1900 - 2000);
-            (*(p_tx+4)) = BYTE_BCD(nd_mb_v_powerdown_tm(instance).tm_mon + 1);
-            (*(p_tx+3)) = BYTE_BCD(nd_mb_v_powerdown_tm(instance).tm_mday);
-            (*(p_tx+2)) = BYTE_BCD(nd_mb_v_powerdown_tm(instance).tm_hour);
-            (*(p_tx+1)) = BYTE_BCD(nd_mb_v_powerdown_tm(instance).tm_min);
-            (*(p_tx+0)) = BYTE_BCD(nd_mb_v_powerdown_tm(instance).tm_sec);
+            (*(p_tx+5)) = BYTE_BCD(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_year + 1900 - 2000);
+            (*(p_tx+4)) = BYTE_BCD(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_mon + 1);
+            (*(p_tx+3)) = BYTE_BCD(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_mday);
+            (*(p_tx+2)) = BYTE_BCD(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_hour);
+            (*(p_tx+1)) = BYTE_BCD(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_min);
+            (*(p_tx+0)) = BYTE_BCD(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_sec);
             return 6;
             break;  
 

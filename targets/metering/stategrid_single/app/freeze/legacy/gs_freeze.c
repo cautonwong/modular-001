@@ -162,23 +162,23 @@ int instant_freeze_judge(void *instance, void *task, void *mesg)
     nd_freeze_key_t key = { ND_FREEZE_INSTANT, 0 };
 
 
-    if (nd_mb_trigger_insfreeze_delay_sec(instance) == 0xFFFF)
+    if (nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance)) == 0xFFFF)
     {
         return -1;
     }
 
-    instant_view.remaining = nd_mb_trigger_insfreeze_delay_sec(instance);
+    instant_view.remaining = nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance));
     instant_view.armed = 1;
     nd_freeze_instant_set(instant, &instant_view);
 
     if (!nd_freeze_instant_step(instant))
     {
         nd_freeze_instant_get(instant, &instant_view);
-        nd_mb_trigger_insfreeze_delay_sec(instance) = instant_view.remaining;
+        nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance)) = instant_view.remaining;
         return -1;
     }
 
-    nd_mb_trigger_insfreeze_delay_sec(instance) = 0xFFFF;
+    nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance)) = 0xFFFF;
 
     freeze_data(instance)->record_create(
         instance, key, &((stategrid_context_t *)instance)->time);
@@ -211,7 +211,7 @@ int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollback_num
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        sequence = nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq];
+        sequence = (nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[SeqId - MinuteFreeze1_seq];
     }
     else
     {
@@ -228,11 +228,11 @@ int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollback_num
 
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq))
     {
-        nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq] = sequence;
+        (nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[SeqId - MinuteFreeze1_seq] = sequence;
 
         s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mb_offset_minute_freeze_seq()) + ((SeqId - MinuteFreeze1_seq) * 4) -  nd_mb_offset_persistent_section_start();
-        nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_minute_freeze_seq(instance)[SeqId - MinuteFreeze1_seq], 4);
+        nd_set_offset_port(port, s_index, (uint8_t*)&(nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[SeqId - MinuteFreeze1_seq], 4);
     }
     else
     {
@@ -269,7 +269,7 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
 
     if (finish_check == 0x5A)
     {
-        if (nd_mb_record_rollback_flag(instance) != 0x5A)
+        if (nd_mbase_record_rollback_flag(nd_mb_mbase(instance)) != 0x5A)
         {
             return 1;
         }
@@ -287,11 +287,11 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
         // 非检查 情况下 保存回退标志 
         if (finish_check != 0x5A)
         {
-            nd_mb_record_rollback_flag(instance) = 0x5A;
+            nd_mbase_record_rollback_flag(nd_mb_mbase(instance)) = 0x5A;
             
             addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
             nd_mb_offset_record_rollback_flag()) -  nd_mb_offset_persistent_section_start();
-            nd_set_offset_port(port, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
+            nd_set_offset_port(port, addr, (uint8_t*)&nd_mbase_record_rollback_flag(nd_mb_mbase(instance)), sizeof(nd_mbase_record_rollback_flag(nd_mb_mbase(instance))));
         }
         
         num = 0;
@@ -328,11 +328,11 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check)
         if (i >= 11)
         {
             //清除回退标志
-            nd_mb_record_rollback_flag(instance) = 0;
+            nd_mbase_record_rollback_flag(nd_mb_mbase(instance)) = 0;
             
             addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
             nd_mb_offset_record_rollback_flag()) -  nd_mb_offset_persistent_section_start();
-            nd_set_offset_port(port, addr, (uint8_t*)&nd_mb_record_rollback_flag(instance), sizeof(nd_mb_record_rollback_flag(instance)));
+            nd_set_offset_port(port, addr, (uint8_t*)&nd_mbase_record_rollback_flag(nd_mb_mbase(instance)), sizeof(nd_mbase_record_rollback_flag(nd_mb_mbase(instance))));
         }
     }
 
@@ -512,9 +512,9 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
         period = 1;
     }
 
-    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_v_powerdown_tm(instance)), sizeof(nd_mb_v_powerdown_tm(instance)));
+    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))), sizeof(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))));
 
-    if (false == rtc_tm_valid(&nd_mb_v_powerdown_tm(instance)))    // 模拟停电时间无效          取上次停电时间
+    if (false == rtc_tm_valid(&nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))))    // 模拟停电时间无效          取上次停电时间
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
         ret = nd_get_index_port(port, s_index, (uint8_t *)&tmp_u32, 4);
@@ -522,11 +522,11 @@ int day_freeze_power_on_pro(void *instance, void *task, void *mesg)
 
         if ((ret < 0) || (tmp_u32 == 0) || (false == rtc_tm_valid(&pd_tm)))   // 冻结停电时间无效  则使用电表停电时间
         {
-            if (false == rtc_tm_valid(&nd_mb_powerdown_tm(instance)))   // 电表停电时间无效       退出
+            if (false == rtc_tm_valid(&nd_mbase_powerdown_tm(nd_mb_mbase(instance))))   // 电表停电时间无效       退出
             {
                 return 0;
             }
-            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_powerdown_tm(instance)), sizeof(nd_mb_powerdown_tm(instance)));
+            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mbase_powerdown_tm(nd_mb_mbase(instance))), sizeof(nd_mbase_powerdown_tm(nd_mb_mbase(instance))));
         }
     }
 
@@ -584,20 +584,20 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
     int ret = 0;
     void *platform = instance;
 
-    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_v_powerdown_tm(instance)), sizeof(nd_mb_v_powerdown_tm(instance)));
+    ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))), sizeof(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))));
 
-    if (false == rtc_tm_valid(&nd_mb_v_powerdown_tm(instance)))    // 模拟停电时间无效          取上次停电时间
+    if (false == rtc_tm_valid(&nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))))    // 模拟停电时间无效          取上次停电时间
     {
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
         ret = nd_get_index_port(port, s_index, (uint8_t *)&tmp_u32, 4);
         rtc_localtime(tmp_u32, &pd_tm);
         if ((ret < 0) || (tmp_u32 == 0)  || (false == rtc_tm_valid(&pd_tm)))   // 冻结停电时间无效  则使用电表停电时间
         {
-            if (false == rtc_tm_valid(&nd_mb_powerdown_tm(instance)))   // 电表停电时间无效       退出
+            if (false == rtc_tm_valid(&nd_mbase_powerdown_tm(nd_mb_mbase(instance))))   // 电表停电时间无效       退出
             {
                 return 0;
             }
-            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mb_powerdown_tm(instance)), sizeof(nd_mb_powerdown_tm(instance)));
+            ndv_memcopy((uint8_t *)&pd_tm,(uint8_t *)(&nd_mbase_powerdown_tm(nd_mb_mbase(instance))), sizeof(nd_mbase_powerdown_tm(nd_mb_mbase(instance))));
         }
     }
 
@@ -627,7 +627,7 @@ int bill_freeze_power_on_pro(void *instance, void *task, void *mesg)
 
         if (events[i].slot == 0)
         {
-            nd_mb_first_mbill_day_flag(instance) = 0x5A;
+            nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
         }
 
         // 刷新最近一次结算时间
@@ -691,7 +691,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
 
         freeze_now_datetime((&((stategrid_context_t *)instance)->time), &now);
 
-        nd_mb_first_mbill_day_flag(instance) = 0;
+        nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0;
         for (i = 0; i < 3; i++)
         {
             nd_freeze_bill_date_t bill;
@@ -707,7 +707,7 @@ int bill_freeze_judge(void *instance, void *task, void *mesg)
             //第二、第三结算日时需量需要清成FF
             if (i == 0x00)
             {
-                nd_mb_first_mbill_day_flag(instance) = 0x5A;
+                nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
             }
 
             //保存 结算时间
@@ -771,7 +771,7 @@ int freeze_pro(void *instance, void *task, void *mesg)
 
 
 #if(UPGRADE_MODE == UPGRADE_MODE_LOCAL)
-        if (nd_mb_frz_min_start_dlysec(instance) == 0)
+        if (nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) == 0)
 #endif
         {
             minute_freeze_judge(instance, task, mesg); //分钟冻结
@@ -798,8 +798,8 @@ int recover_minFreeze_sequence(void *instance)
         sequence = 0;
         if (freeze_data(instance)->last_sequence(instance, i, &sequence) == 0)
         {
-            nd_mb_minute_freeze_seq(instance)[i] =
-                nd_freeze_sequence_recover(nd_mb_minute_freeze_seq(instance)[i], sequence);
+            (nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[i] =
+                nd_freeze_sequence_recover((nd_mbase_minute_freeze_seq(nd_mb_mbase(instance)))[i], sequence);
         }
     }
     return 0;
@@ -811,7 +811,7 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
 
     uint32_t tmp_u32 = 0, s_index;
     
-    nd_mb_trigger_insfreeze_delay_sec(instance) = 0xFFFF; 
+    nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(instance)) = 0xFFFF; 
     
     record_rollback_after_set_time(instance, 0x5A);
 
@@ -822,13 +822,13 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
 
     day_freeze_power_on_pro(instance, task, mesg);
     bill_freeze_power_on_pro(instance, task, mesg);
-    nd_mb_frz_replenish_end(instance) = 0x5A; //完成补冻结
+    nd_mbase_frz_replenish_end(nd_mb_mbase(instance)) = 0x5A; //完成补冻结
     
     tmp_u32 = 0;
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 清冻结停电时间
     nd_set_index_port(port, s_index, (uint8_t *)&tmp_u32, 4);
     
-    memset((uint8_t *)(&nd_mb_v_powerdown_tm(instance)), 0 , sizeof(nd_mb_v_powerdown_tm(instance)));
+    memset((uint8_t *)(&nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))), 0 , sizeof(nd_mbase_v_powerdown_tm(nd_mb_mbase(instance))));
     return 1;
 }
 

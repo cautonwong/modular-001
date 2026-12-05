@@ -41,30 +41,30 @@ int SET_8_Control(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                         p = p + 3;
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectValue);
                         nd_set_index_port(port, addr, p, 4); 
-                        mem_swap_cpy((uint8_t *)&nd_mb_i_prot(instance), p, 4);
+                        mem_swap_cpy((uint8_t *)&nd_mbase_I_Prot(nd_mb_mbase(instance)), p, 4);
                         p = p + 4;
                         p++;
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectTime);
                         nd_set_index_port(port, addr, p, 2); 
-                        mem_swap_cpy((uint8_t *)&nd_mb_prot_time(instance), p, 2);
-                        if(nd_mb_imaxmin(instance) > 0)   //过流中修改时间，刷新
-                            nd_mb_imaxmin(instance) = nd_mb_prot_time(instance)*60;
+                        mem_swap_cpy((uint8_t *)&nd_mbase_Prot_time(nd_mb_mbase(instance)), p, 2);
+                        if(nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0)   //过流中修改时间，刷新
+                            nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_Prot_time(nd_mb_mbase(instance))*60;
                         p = p + 2;
                         return (p-buf);
                     case 0x01:
                         p++;
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectValue);
                         nd_set_index_port(port, addr, p, 4); 
-                        mem_swap_cpy((uint8_t *)&nd_mb_i_prot(instance), p, 4);
+                        mem_swap_cpy((uint8_t *)&nd_mbase_I_Prot(nd_mb_mbase(instance)), p, 4);
                         p = p + 4;
                         return (p-buf);
                     case 0x02:  
                         p++;
                         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectTime);
                         nd_set_index_port(port, addr, p, 2); 
-                        mem_swap_cpy((uint8_t *)&nd_mb_prot_time(instance), p, 2);
-                        if(nd_mb_imaxmin(instance) > 0)   //过流中修改时间，刷新
-                            nd_mb_imaxmin(instance) = nd_mb_prot_time(instance)*60;
+                        mem_swap_cpy((uint8_t *)&nd_mbase_Prot_time(nd_mb_mbase(instance)), p, 2);
+                        if(nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0)   //过流中修改时间，刷新
+                            nd_mbase_imaxmin(nd_mb_mbase(instance)) = nd_mbase_Prot_time(nd_mb_mbase(instance))*60;
                         p = p + 2;
                         return (p-buf);
                     default:

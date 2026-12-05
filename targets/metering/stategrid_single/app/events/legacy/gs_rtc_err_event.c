@@ -70,9 +70,9 @@ int save_RtcBat_work_time(void *instance)
     //保存电池工作时间
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Bat_UseTime);
     ret = nd_get_index_port(port, addr, (uint8_t *)&batTime, 4);
-    batTime += nd_mb_battery_used_time_cnt(instance);
+    batTime += nd_mbase_battery_used_time_cnt(nd_mb_mbase(instance));
     ret = nd_set_index_port(port, addr, (uint8_t *)&batTime, 4);
-    nd_mb_battery_used_time_cnt(instance) = 0;
+    nd_mbase_battery_used_time_cnt(nd_mb_mbase(instance)) = 0;
 
 }
 
@@ -90,7 +90,7 @@ int rtc_check_poweron(void *instance)
     //------------------
 
     //检查上一次停电时间
-    temp_tm = nd_mb_powerdown_tm(instance);
+    temp_tm = nd_mbase_powerdown_tm(nd_mb_mbase(instance));
     if (false == rtc_tm_valid(&temp_tm))
     {
         set_default_rtc(&temp_tm);//优化 可取上一次分钟冻结的时间 待调整
@@ -129,7 +129,7 @@ int rtc_check_poweron(void *instance)
         tm_to_mcu_rtc_bcd(temp_tm, settimebuf);
         write_mcu_rtc(0, settimebuf, 7);
         read_mcu_rtc(0x00, (&((stategrid_context_t *)instance)->time));
-        nd_mb_rtc_errs_status(instance) = 1;
+        nd_mbase_RTCErrS_status(nd_mb_mbase(instance)) = 1;
 
 
         clr_last_bill_time(instance, LastBillingTime);
@@ -148,11 +148,11 @@ void write_powerdown_time(void *instance)
 
     uint32_t addr;
 
-    *nd_mb_powerdown_tm_ptr(instance) = *(&((stategrid_context_t *)instance)->time);
+    *&nd_mbase_powerdown_tm(nd_mb_mbase(instance)) = *(&((stategrid_context_t *)instance)->time);
 
     addr = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mbase_offset_powerdown_tm()) -  nd_mbase_offset_persistent_section_start();
-    nd_set_offset_port(port, addr, (uint8_t *)nd_mb_powerdown_tm_ptr(instance),
+    nd_set_offset_port(port, addr, (uint8_t *)&nd_mbase_powerdown_tm(nd_mb_mbase(instance)),
                   sizeof(struct tm));
 }
 
@@ -179,16 +179,16 @@ int RTCErr_event_judge(void *instance, void *task, void *mesg)
     nd_event_duration_storage_t storage;
     nd_event_duration_t *state = nd_event_duration_of(&storage);
     nd_event_duration_view_t state_view = {
-        .duration = nd_mb_rtcerr_s_duration(instance),
+        .duration = nd_mbase_RTCErrS_duration(nd_mb_mbase(instance)),
         .active = (uint8_t)(get_activeflag(instance, RecordId) ? 1 : 0),
     };
     nd_event_duration_set(state, &state_view);
 
     nd_event_transition_t result =
-        nd_event_duration_step(state, 0, nd_mb_rtc_errs_status(instance));
+        nd_event_duration_step(state, 0, nd_mbase_RTCErrS_status(nd_mb_mbase(instance)));
 
     nd_event_duration_get(state, &state_view);
-    nd_mb_rtcerr_s_duration(instance) = state_view.duration;
+    nd_mbase_RTCErrS_duration(nd_mb_mbase(instance)) = state_view.duration;
     if (result == ND_EVENT_STARTED) {
         set_activeflag(instance, RecordId);
     } else if (result == ND_EVENT_ENDED) {

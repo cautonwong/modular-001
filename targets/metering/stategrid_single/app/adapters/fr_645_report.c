@@ -35,7 +35,7 @@ int report_645stat_save(void *instance)
 
     int ret = 0;
     
-    ret = nd_set_index_e2p_port(port, (uint8_t *) nd_mb_report_stat_645(instance), mbase_block_parameter, report_stat_645_E, 108);
+    ret = nd_set_index_e2p_port(port, (uint8_t *) (nd_mbase_report_stat_645(nd_mb_mbase(instance))), mbase_block_parameter, report_stat_645_E, 108);
 
     return ret;
 }
@@ -46,11 +46,11 @@ int report_645stat_recover(void *instance)
 
     int ret = 0;
 
-    memset((uint8_t *) nd_mb_report_stat_645(instance), 0, 108);
-    ret = nd_get_index_e2p_port(port, (uint8_t *) nd_mb_report_stat_645(instance), mbase_block_parameter, report_stat_645_E, 108);
+    memset((uint8_t *) (nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0, 108);
+    ret = nd_get_index_e2p_port(port, (uint8_t *) (nd_mbase_report_stat_645(nd_mb_mbase(instance))), mbase_block_parameter, report_stat_645_E, 108);
     if(ret < 0)
     {
-        memset((uint8_t *) nd_mb_report_stat_645(instance), 0, 108);
+        memset((uint8_t *) (nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0, 108);
     }
 
     return ret;
@@ -59,7 +59,7 @@ int report_645stat_clear(void *instance)
 {
     int ret = 0;
 
-    memset((uint8_t *) nd_mb_report_stat_645(instance), 0, 108);
+    memset((uint8_t *) (nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0, 108);
     report_645stat_save(instance);
 
     return ret;
@@ -174,16 +174,16 @@ void report_mode_set_from_645(void *instance, uint8_t* report_mode)
         {
             if (1 == value)
             {
-                nd_mb_report_2015_mode(instance) |= mod_cnt_2015;
+                nd_mbase_report_2015mode(nd_mb_mbase(instance)) |= mod_cnt_2015;
             }
             else
             {
-                nd_mb_report_2015_mode(instance) &= ~mod_cnt_2015;
+                nd_mbase_report_2015mode(nd_mb_mbase(instance)) &= ~mod_cnt_2015;
             } 
             
             s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
             nd_mb_offset_report_2015mode());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_report_2015_mode(instance), 4);
+            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_report_2015mode(nd_mb_mbase(instance)), 4);
         }
 
         if (0xFFFFFFFF != event_oad) //事件
@@ -236,7 +236,7 @@ void report_2015mode_set_from_698(void *instance)
         if (0xFFFFFFFF != mod_cnt_2015 )
         {
 
-            if (nd_mb_report_2015_mode(instance) & mod_cnt_2015)
+            if (nd_mbase_report_2015mode(nd_mb_mbase(instance)) & mod_cnt_2015)
             {
                 value = 1;
             }
@@ -249,11 +249,11 @@ void report_2015mode_set_from_698(void *instance)
             {
                 if (1 == value)
                 {
-                    nd_mb_report_mode_645(instance)[mod_cnt645/8] |= (0x01 << (mod_cnt645 % 8));
+                    (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] |= (0x01 << (mod_cnt645 % 8));
                 }
                 else
                 {
-                    nd_mb_report_mode_645(instance)[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
+                    (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
                 } 
             }
         }
@@ -262,7 +262,7 @@ void report_2015mode_set_from_698(void *instance)
     //保存 645上报模式字
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_report_mode_645());
-    nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
+    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_report_mode_645(nd_mb_mbase(instance))), 8);
 
     stategrid_event_out_check(instance);  
 }
@@ -313,16 +313,16 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
         //            {
                          if(value == 0)
                          {
-                            nd_mb_report_mode_645(instance)[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
+                            (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
                          }
                          else
                          {
-                            nd_mb_report_mode_645(instance)[mod_cnt645/8] |= (0x01 << (mod_cnt645 % 8));
+                            (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] |= (0x01 << (mod_cnt645 % 8));
                          }
         //           }
         //           else//如果被配置为主动上报，则645也不在跟随上报
         //           {
-        //               nd_mb_report_mode_645(instance)[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
+        //               (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
         //           }
 
             }
@@ -333,7 +333,7 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
     //保存 645上报模式字
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_report_mode_645());
-    nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
+    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_report_mode_645(nd_mb_mbase(instance))), 8);
 
     stategrid_event_out_check(instance);  
 
@@ -373,7 +373,7 @@ void report_3320mode_set_from_698(void *instance, uint32_t oad, uint8_t value)
             {                
                 if(value == 0)//如果被设置为主动上报，就直接将645的上报模式字中的位清零，因为645所说的主动上报，其实就是2020中的跟随上报
                 {
-                    nd_mb_report_mode_645(instance)[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
+                    (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
                 }
             }
         }
@@ -382,7 +382,7 @@ void report_3320mode_set_from_698(void *instance, uint32_t oad, uint8_t value)
     //保存 645上报模式字
     s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_report_mode_645());
-    nd_set_offset_port(port, s_index, (uint8_t*)nd_mb_report_mode_645(instance), 8);
+    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_report_mode_645(nd_mb_mbase(instance))), 8);
 
     stategrid_event_out_check(instance);  
 
@@ -405,7 +405,7 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
         rptflag = read_event_report_flag_mode(instance, OAD_State698, 0);
         rptmode = read_event_report_flag_mode(instance, OAD_State698, 1);
         if((rptmode == 0x00) && (rptflag != 0x00) 
-        && (nd_mb_power_on_sec_accum(instance) < nd_mb_active_report_sec_limit(instance)))
+        && (nd_mbase_power_on_sec_accum(nd_mb_mbase(instance)) < nd_mbase_active_report_sec_limit(nd_mb_mbase(instance))))
         {
             return;
         }
@@ -419,7 +419,7 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
             mod_cnt645 &=~ REPORT_TYPE_2015;
             stat_cnt645 = double_protocol_report_map_table[cnt].state_index645;
 
-            if (nd_mb_report_mode_645(instance)[mod_cnt645 / 8] & (0x01 << (mod_cnt645 % 8)))
+            if ((nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645 / 8] & (0x01 << (mod_cnt645 % 8)))
             {
                 switch(OAD_State698)
                 {
@@ -429,52 +429,52 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
                     case RPT_2015_READ_BATTERY_LOW:
                     case RPT_2015_MEMORIZER_ERR:
                     case RPT_2015_OVERDRAFT:
-                        nd_mb_report_stat_645(instance)[12 + stat_cnt645] = 0xFF;
-                        nd_mb_report_stat_645(instance)[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] = 0xFF;
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
                         break;
                     case 0x30130200: //电表清零
-                        memset(nd_mb_report_stat_645(instance), 0x00, 108);    
+                        memset((nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0x00, 108);    
                         
-                        if ((false == nd_mb_key_state(instance)))// 私钥状态上报清零事件  
+                        if ((false == nd_mbase_key_state(nd_mb_mbase(instance))))// 私钥状态上报清零事件  
                         {  
-                            nd_mb_report_stat_645(instance)[12 + stat_cnt645] = 0x01;
-                            nd_mb_report_stat_645(instance)[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
+                            (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] = 0x01;
+                            (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
                         }                        
                         break;
                     case 0x30150200://事件清零
-                        if (0x00 == nd_mb_flag_event_clear(instance)) // 分项清零不报
+                        if (0x00 == nd_mbase_flag_event_clear(nd_mb_mbase(instance))) // 分项清零不报
                         {
                             break;
                         }
                         
-                        nd_mb_flag_event_clear(instance) = 0x00;//645清零后应将该变量清零。
+                        nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0x00;//645清零后应将该变量清零。
                         
-                        tmp = nd_mb_report_stat_645(instance)[12 + stat_cnt645];
+                        tmp = (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645];
                         
-                        if (nd_mb_report_stat_645(instance)[10] & 0x02)// 清零事件 
+                        if ((nd_mbase_report_stat_645(nd_mb_mbase(instance)))[10] & 0x02)// 清零事件 
                         {
-                            memset(nd_mb_report_stat_645(instance), 0x00, 108);
-                            nd_mb_report_stat_645(instance)[10] |= 0x02;
-                            nd_mb_report_stat_645(instance)[12 + 81] = 0x01;
+                            memset((nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0x00, 108);
+                            (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[10] |= 0x02;
+                            (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + 81] = 0x01;
                         }
                         else
                         {
-                            memset(nd_mb_report_stat_645(instance), 0x00, 108);
+                            memset((nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0x00, 108);
                         }
                         
-                        nd_mb_report_stat_645(instance)[12 + stat_cnt645] = tmp;
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] = tmp;
                         if (tmp != 0xff)
                         {
-                            nd_mb_report_stat_645(instance)[12 + stat_cnt645] ++; 
+                            (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] ++; 
                         }
-                        nd_mb_report_stat_645(instance)[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
                         break;
                     default:
-                        if (nd_mb_report_stat_645(instance)[12 + stat_cnt645] != 0xFF)
+                        if ((nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] != 0xFF)
                         {
-                            nd_mb_report_stat_645(instance)[12 + stat_cnt645] ++;
+                            (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] ++;
                         }
-                        nd_mb_report_stat_645(instance)[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[stat_cnt645/8] |= (0x01 << (stat_cnt645 % 8));
                         break;                   
                 }  
                 
@@ -486,26 +486,26 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
 
             if (0x30130200 == OAD_State698)
             {
-                memset(nd_mb_report_stat_645(instance), 0x00, 108);
+                memset((nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0x00, 108);
                 report_645stat_save(instance);
             }
             else if (0x30150200 == OAD_State698)
             {  
-                if (0x00 == nd_mb_flag_event_clear(instance))
+                if (0x00 == nd_mbase_flag_event_clear(nd_mb_mbase(instance)))
                 {
                     return;
                 }
 
-                nd_mb_flag_event_clear(instance) = 0x00;//645清零后应将该变量清零。    
-                if (nd_mb_report_stat_645(instance)[10] & 0x02)// 清零事件 
+                nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0x00;//645清零后应将该变量清零。    
+                if ((nd_mbase_report_stat_645(nd_mb_mbase(instance)))[10] & 0x02)// 清零事件 
                 {
-                    memset(nd_mb_report_stat_645(instance), 0x00, 108);
-                    nd_mb_report_stat_645(instance)[10] |= 0x02;
-                    nd_mb_report_stat_645(instance)[12 + 81] = 0x01;
+                    memset((nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0x00, 108);
+                    (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[10] |= 0x02;
+                    (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + 81] = 0x01;
                 }
                 else
                 {
-                    memset(nd_mb_report_stat_645(instance), 0x00, 108);
+                    memset((nd_mbase_report_stat_645(nd_mb_mbase(instance))), 0x00, 108);
                 }
                 report_645stat_save(instance);
             }
@@ -548,12 +548,12 @@ uint8_t report_stat_reset_from_3320_698(void *instance, uint32_t OAD_State698)
     if (state_cnt645 != 0xFF)
     {
         index = state_cnt645%8;
-        nd_mb_report_stat_645(instance)[12 + state_cnt645] = 0; 
-        nd_mb_report_stat_645(instance)[state_cnt645/8] &= ~(0x01<<index);
-        nd_mb_report_stat_read_cache645(instance)[state_cnt645/8] &= ~(0x01<<index);
+        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + state_cnt645] = 0; 
+        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[state_cnt645/8] &= ~(0x01<<index);
+        (nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance)))[state_cnt645/8] &= ~(0x01<<index);
         report_645stat_save(instance);   
 
-        nd_mb_report_stat_already_read645(instance) = 0; 
+        nd_mbase_report_stat_already_read645(nd_mb_mbase(instance)) = 0; 
 
         event_out_check(instance);
         value = true;
@@ -619,18 +619,18 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
                  value = stategrid_report_3320_list_confirmed(instance, comm_chn[i], event_oad, 0); 
                  if (state_cnt645 == 14)// 拉闸 可能同时存在事件和状态 
                  {
-                    nd_mb_report_2015_state(instance)[i] &=~ RPT_2015_SWITCH_OFF_SUCCEES;
+                    (nd_mbase_report_2015state(nd_mb_mbase(instance)))[i] &=~ RPT_2015_SWITCH_OFF_SUCCEES;
                     value = true;
                  }
                  else if (state_cnt645 == 15)// 合闸 可能同时存在事件和状态 
                  {
-                    nd_mb_report_2015_state(instance)[i] &=~ RPT_2015_SWITCH_ON_SUCCEES;
+                    (nd_mbase_report_2015state(nd_mb_mbase(instance)))[i] &=~ RPT_2015_SWITCH_ON_SUCCEES;
                     value = true;
                  }
             }
             if (mod_cnt_2015 != 0xFFFFFFFF)              // 2015 
             {
-                 nd_mb_report_2015_state(instance)[i] &=~ mod_cnt_2015;
+                 (nd_mbase_report_2015state(nd_mb_mbase(instance)))[i] &=~ mod_cnt_2015;
                  value = true;
             }
         }
@@ -656,9 +656,9 @@ uint8_t report_stat_reset_from_698(void *instance, uint32_t State2015_698)
                 mod_cnt645 &=~ REPORT_TYPE_2015;
                 stat_cnt645 = double_protocol_report_map_table[cnt].state_index645;
 
-                nd_mb_report_stat_645(instance)[12 + stat_cnt645] = 0; 
-                nd_mb_report_stat_645(instance)[stat_cnt645/8] &= ~(0x01 << (stat_cnt645 % 8));
-                nd_mb_report_stat_read_cache645(instance)[stat_cnt645/8] &= ~(0x01 << (stat_cnt645 % 8));
+                (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + stat_cnt645] = 0; 
+                (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[stat_cnt645/8] &= ~(0x01 << (stat_cnt645 % 8));
+                (nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance)))[stat_cnt645/8] &= ~(0x01 << (stat_cnt645 % 8));
 
             }
         }
@@ -667,7 +667,7 @@ uint8_t report_stat_reset_from_698(void *instance, uint32_t State2015_698)
 
     report_645stat_save(instance);        
 
-    nd_mb_report_stat_already_read645(instance) = 0; 
+    nd_mbase_report_stat_already_read645(nd_mb_mbase(instance)) = 0; 
 
     event_out_check(instance);
     
@@ -684,27 +684,27 @@ void report_645state_reset_sec_judge(void *instance)
 
     uint8_t cnt, index;
         
-    if (0 != nd_mb_report_reset_sec_cnt_645(instance))
+    if (0 != nd_mbase_report_reset_sec_cnt_645(nd_mb_mbase(instance)))
     {
-        nd_mb_report_reset_sec_cnt_645(instance)--;
+        nd_mbase_report_reset_sec_cnt_645(nd_mb_mbase(instance))--;
 
-        if (0 == nd_mb_report_reset_sec_cnt_645(instance))
+        if (0 == nd_mbase_report_reset_sec_cnt_645(nd_mb_mbase(instance)))
         {                        
             for (cnt = 0; cnt < 12; cnt++)
             {
                 for (index = 0; index < 8; index++)
                 {
-                    if (nd_mb_report_stat_read_cache645(instance)[cnt] & (0x01 << index))
+                    if ((nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance)))[cnt] & (0x01 << index))
                     {   
-                        nd_mb_report_stat_645(instance)[cnt] &= ~(0x01 << index);
-                        nd_mb_report_stat_645(instance)[12 + 8*cnt + index] = 0;
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[cnt] &= ~(0x01 << index);
+                        (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + 8*cnt + index] = 0;
                         report_645stat_reset_from_645(instance,   8*cnt + index);
                     }
                 }
             }
 
-            nd_mb_report_stat_already_read645(instance) = 0;
-            memset(nd_mb_report_stat_read_cache645(instance), 0x00, 12);
+            nd_mbase_report_stat_already_read645(nd_mb_mbase(instance)) = 0;
+            memset((nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance))), 0x00, 12);
             
             report_645stat_save(instance);   
             
@@ -721,18 +721,18 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
     uint8_t cnt, index, num = 0;
     int ret = 0;
     
-    nd_mb_report_stat_already_read645(instance) = 1;
-    ndv_memcopy(nd_mb_report_stat_read_cache645(instance), nd_mb_report_stat_645(instance), 12);
-    ndv_memcopy(buff, nd_mb_report_stat_645(instance), 12);
+    nd_mbase_report_stat_already_read645(nd_mb_mbase(instance)) = 1;
+    ndv_memcopy((nd_mbase_report_stat_read_cache645(nd_mb_mbase(instance))), (nd_mbase_report_stat_645(nd_mb_mbase(instance))), 12);
+    ndv_memcopy(buff, (nd_mbase_report_stat_645(nd_mb_mbase(instance))), 12);
     buff[12] = 0xAA;
 
     for (cnt = 0; cnt < 12; cnt++)
     {
         for (index = 0; index < 8; index++)
         {
-            if (nd_mb_report_stat_645(instance)[cnt] & (0x01 << index))
+            if ((nd_mbase_report_stat_645(nd_mb_mbase(instance)))[cnt] & (0x01 << index))
             {
-                buff[13 + num] = nd_mb_report_stat_645(instance)[12 + 8*cnt + index];
+                buff[13 + num] = (nd_mbase_report_stat_645(nd_mb_mbase(instance)))[12 + 8*cnt + index];
                 num ++;
             }
         }
@@ -748,11 +748,11 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
     }
     delay = bcd_to_hex(delay);
 
-    nd_mb_report_reset_sec_cnt_645(instance) = 60*delay;
+    nd_mbase_report_reset_sec_cnt_645(nd_mb_mbase(instance)) = 60*delay;
         
-    if (0 == nd_mb_report_reset_sec_cnt_645(instance))
+    if (0 == nd_mbase_report_reset_sec_cnt_645(nd_mb_mbase(instance)))
     {
-        nd_mb_report_reset_sec_cnt_645(instance) = 1;
+        nd_mbase_report_reset_sec_cnt_645(nd_mb_mbase(instance)) = 1;
     }
 }
 
@@ -775,7 +775,7 @@ int report_push_data_judge(void *instance, uint8_t *databuf)
         return -1;
     }
 
-    if (0 == mem_compare(tmp, nd_mb_report_stat_645(instance), 12))
+    if (0 == mem_compare(tmp, (nd_mbase_report_stat_645(nd_mb_mbase(instance))), 12))
     {
         return -1;
     }

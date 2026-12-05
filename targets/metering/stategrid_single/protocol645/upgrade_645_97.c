@@ -94,7 +94,7 @@ static uint8_t process_id_0xcb50(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 	}
 	memset((uint8_t*)&image_transfer_state, 0x00, sizeof(struct image_transfer_state_t));
 	image_transfer_state.transfer_enable = transfer_initiated;
-    nd_mb_upgrade_check_flag(instance) = 0;
+    nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = 0;
     if (0 > nd_set_index_e2p_port(port, (uint8_t*)&image_transfer_state, IMAGE_PARA_BLOCK, IMAGE_PARA_ID, sizeof(struct image_transfer_state_t)))	
 	{
 		return false;
@@ -170,7 +170,7 @@ static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
     uint32_t second = 1;
 	struct image_transfer_state_t image_transfer_state;
 
-    nd_mb_upgrade_max_block_count(instance) = 0; 
+    nd_mbase_UpGrade_max_block_count(nd_mb_mbase(instance)) = 0; 
     if (0 > nd_get_index_e2p_port(port, (uint8_t*)&image_transfer_state, IMAGE_PARA_BLOCK, IMAGE_PARA_ID, sizeof(struct image_transfer_state_t)))	
 	{
 		return false;
@@ -193,7 +193,7 @@ static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
     	{
     		return false;
     	}
-    	nd_mb_upgrade_check_flag(instance) = IMAGE_ENABLE_FLAG;
+    	nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = IMAGE_ENABLE_FLAG;
     }
 #endif
 #if(UPGRADE_MODE == UPGRADE_MODE_LOCAL)//本地升级
@@ -216,7 +216,7 @@ void reboot(void *instance)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint32_t value = IMAGE_ENABLE_FLAG;
 
-    nd_mb_frz_min_start_dlysec(instance) = 0; //单相
+    nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) = 0; //单相
     
     PowerOff_Save_data(instance); //数据保存
 
@@ -234,20 +234,20 @@ uint8_t meter_update_check(void *instance)
 	struct image_transfer_state_t image_transfer_state = {0};
 
     
-	if(IMAGE_ENABLE_FLAG != nd_mb_upgrade_check_flag(instance)) 
+	if(IMAGE_ENABLE_FLAG != nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance))) 
 	{
 		return false;
 	}
 
     if (0 > nd_get_index_e2p_port(port, (uint8_t*)&image_transfer_state, IMAGE_PARA_BLOCK, IMAGE_PARA_ID, sizeof(struct image_transfer_state_t)))	
 	{
-	    nd_mb_upgrade_check_flag(instance) = 0;
+	    nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = 0;
 		return false;
 	}
 	
 	if(activation_initiated != image_transfer_state.transfer_enable)
 	{
-	    nd_mb_upgrade_check_flag(instance) = 0;
+	    nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = 0;
 		return false;
 	}
 
@@ -261,7 +261,7 @@ uint8_t meter_update_check(void *instance)
 		{
 			return false;
 		}
-		nd_mb_upgrade_check_flag(instance) = 0;
+		nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = 0;
         //#endif
 		reboot(instance);
 	}
@@ -403,7 +403,7 @@ static uint8_t process_id_0xcb58(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 	{
 		return false;
 	}
-	nd_mb_upgrade_check_flag(instance) = IMAGE_ENABLE_FLAG;
+	nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = IMAGE_ENABLE_FLAG;
 	
 	*tx_len = 0x00;
 	return true;
@@ -496,14 +496,14 @@ static uint8_t process_id_0xcafd(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 		return false;
 	}
 
-    if (nd_mb_upgrade_max_block_count(instance) > current_block_count) //补发 不擦除
+    if (nd_mbase_UpGrade_max_block_count(nd_mb_mbase(instance)) > current_block_count) //补发 不擦除
     {
         erase_flag = 0;
     }
     else
     {
         erase_flag = 1;
-        nd_mb_upgrade_max_block_count(instance) = current_block_count;
+        nd_mbase_UpGrade_max_block_count(nd_mb_mbase(instance)) = current_block_count;
     }
 
 
@@ -536,7 +536,7 @@ static uint8_t process_id_0xcafd(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 	ndv_memcopy(p_tx, pdata, 0x08);
 	*tx_len = 0x08;
 
-	nd_mb_frz_min_start_dlysec(instance) = UPGRADE_FRZMIN_DLY_SEC;
+	nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) = UPGRADE_FRZMIN_DLY_SEC;
 
     if(current_block_count == 0)//第一条 清分钟冻结  -单相 
     {
@@ -554,7 +554,7 @@ static uint8_t process_id_0xcafd(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
             {
                 return false;
             }
-            nd_mb_upgrade_check_flag(instance) = IMAGE_ENABLE_FLAG;
+            nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = IMAGE_ENABLE_FLAG;
         }
         else
         {
@@ -826,7 +826,7 @@ uint8_t disable_upgrade(void *instance)
     struct image_transfer_state_t image_transfer_state;
     memset((uint8_t*)&image_transfer_state, 0x00, sizeof(struct image_transfer_state_t));
     image_transfer_state.transfer_enable = transfer_not_initiated;
-    nd_mb_upgrade_check_flag(instance) = 0;
+    nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = 0;
     if (0 > nd_set_index_e2p_port(port, (uint8_t*)&image_transfer_state, IMAGE_PARA_BLOCK, IMAGE_PARA_ID, sizeof(struct image_transfer_state_t)))	
 	{
 		return false;
@@ -837,14 +837,14 @@ uint8_t disable_upgrade(void *instance)
 //秒处理
 void upgrade_second_pro(void *instance)
 {
-    if (nd_mb_frz_min_start_dlysec(instance) > 0)
+    if (nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) > 0)
     {
-        if(nd_mb_frz_min_start_dlysec(instance) > UPGRADE_FRZMIN_DLY_SEC)
+        if(nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) > UPGRADE_FRZMIN_DLY_SEC)
         {
-            nd_mb_frz_min_start_dlysec(instance) = 1;
+            nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) = 1;
         }
-        nd_mb_frz_min_start_dlysec(instance)--;
-        if (nd_mb_frz_min_start_dlysec(instance) == 0)
+        nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance))--;
+        if (nd_mbase_frz_min_start_dlysec(nd_mb_mbase(instance)) == 0)
         {
             disable_upgrade(instance);//失效升级
         }

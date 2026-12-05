@@ -607,7 +607,7 @@ void Send_DisplayData(void *instance, void *pipeline)
     unsigned long bf[4];
     uint8_t i;
     
-    if(nd_mb_page_id(instance) == 0xFFFF)
+    if(nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xFFFF)
     {
         for( i=0;i<MaxLcd;i++ )
         {
@@ -702,17 +702,17 @@ void AllDisplayLCD(void *instance, void *pipeline)
 {
 	
     nd_backlight_set(stategrid_backlight_port(instance), 1);
-	if((nd_mb_lcd_poweron_all_dis_time(instance) > 30) || (nd_mb_lcd_poweron_all_dis_time(instance) == 0))
-		nd_mb_auto_inv(instance) = 5;
+	if((nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) > 30) || (nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) == 0))
+		nd_mbase_AutoInv(nd_mb_mbase(instance)) = 5;
     else
-        nd_mb_auto_inv(instance) = nd_mb_lcd_poweron_all_dis_time(instance);
+        nd_mbase_AutoInv(nd_mb_mbase(instance)) = nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance));
    
-	nd_mb_auto_ptr(instance) = 0xFF;
-	nd_mb_page_id(instance) = 0xFFFF;
+	nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0xFF;
+	nd_mbase_Page_ID(nd_mb_mbase(instance)) = 0xFFFF;
     
-    nd_mb_key(instance) = 0;
-    nd_mb_key_inv(instance) = 0;
-    nd_mb_key_byte(instance) = 0;
+    nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0;
+    nd_mbase_KeyInv(nd_mb_mbase(instance)) = 0;
+    nd_mbase_Key(nd_mb_mbase(instance)) = 0;
     
     Send_DisplayData(instance, pipeline);
     
@@ -734,72 +734,72 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
         Flag.Run |= F_Disp;
         if( *display_power_state(instance) == AC_POWER_ON )
         {
-            nd_mb_backlight_tmr(instance) = nd_mb_backlight_key_time(instance);//按键时,背光点亮
+            nd_mbase_BackLightTmr(nd_mb_mbase(instance)) = nd_mbase_backlight_key_time(nd_mb_mbase(instance));//按键时,背光点亮
             nd_backlight_set(stategrid_backlight_port(instance), 1);
         }
         else
         {
             if(ANA_GetStatus(ANA_STATUS_COMP1) == 0)
             {
-                nd_mb_key_byte(instance) &= ~F_KeyAwake;
+                nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
                 Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
                 return;
             }
             Flag.Disp &= ~F_DispStop;
-            if( ((nd_mb_key_byte(instance) & F_KeyAwake) == 0))// && (Flag.Disp & F_DispOff) )
+            if( ((nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyAwake) == 0))// && (Flag.Disp & F_DispOff) )
             {
                 Flag.Disp &= ~F_DispPause;
-                nd_mb_key_byte(instance) |= F_KeyAwake;
+                nd_mbase_Key(nd_mb_mbase(instance)) |= F_KeyAwake;
                 Flag.Disp &= ~F_DispOff;
-                nd_mb_auto_ptr(instance) = 0xFF;
-                nd_mb_auto_inv(instance) = 0;
+                nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0xFF;
+                nd_mbase_AutoInv(nd_mb_mbase(instance)) = 0;
                 lcd_init(AC_POWER_ON);
                 return;
             }
         }
 
-        if( (nd_mb_key_byte(instance) & F_KeyDispay) == 0 )
+        if( (nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyDispay) == 0 )
         {
-            nd_mb_key_byte(instance) |= F_KeyDispay;
-            nd_mb_key(instance) = 0xFF;
+            nd_mbase_Key(nd_mb_mbase(instance)) |= F_KeyDispay;
+            nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0xFF;
         }
 
-        if(nd_mb_lcd_keydis_list_num(instance) > 0)
+        if(nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) > 0)
         {
-            if( nd_mb_key(instance) >= (nd_mb_lcd_keydis_list_num(instance)-1) )
-                nd_mb_key(instance) = 0;
+            if( nd_mbase_KeyPtr(nd_mb_mbase(instance)) >= (nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance))-1) )
+                nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0;
             else
-                nd_mb_key(instance)++;
+                nd_mbase_KeyPtr(nd_mb_mbase(instance))++;
         }
         else
         {
-            nd_mb_key(instance) = 0;
+            nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0;
         }
         
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mb_key(instance));
+        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mbase_KeyPtr(nd_mb_mbase(instance)));
         nd_get_index_port(port, s_index, (uint8_t*)&pageid, 2);
         if(pageid ==  0xFFFF)    pageid = 0xA001;
-        nd_mb_page_id(instance) = pageid;
+        nd_mbase_Page_ID(nd_mb_mbase(instance)) = pageid;
         
         if( *display_power_state(instance) == AC_POWER_ON )
         {
-            if( nd_mb_lcd_keydis_keep_sec(instance) == 0 )
-                nd_mb_key_inv(instance) = 5;
+            if( nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)) == 0 )
+                nd_mbase_KeyInv(nd_mb_mbase(instance)) = 5;
             else
-                nd_mb_key_inv(instance) = nd_mb_lcd_keydis_keep_sec(instance);
+                nd_mbase_KeyInv(nd_mb_mbase(instance)) = nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance));
         }
         else
-            nd_mb_key_inv(instance) = nd_mb_lcd_nopower_key_keep_sec(instance) + 1;
+            nd_mbase_KeyInv(nd_mb_mbase(instance)) = nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(instance)) + 1;
     }
     
-    if( (nd_mb_key_byte(instance) & F_KeyDispay) && (nd_mb_key_inv(instance) == 0) )//退出键显
+    if( (nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyDispay) && (nd_mbase_KeyInv(nd_mb_mbase(instance)) == 0) )//退出键显
 	{
-		nd_mb_key_byte(instance) &= ~F_KeyDispay;
-		nd_mb_auto_ptr(instance) = 0xFF;
+		nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyDispay;
+		nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0xFF;
 		if( *display_power_state(instance) != AC_POWER_ON )//按键显示结束后,进入掉电暂显
 		{
 			Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
-            nd_mb_key_byte(instance) &= ~F_KeyAwake;
+            nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
 		}
 	}
 }
@@ -815,39 +815,39 @@ void Get_DisplayPage(void *instance, void *pipeline)
     uint16_t pageid;
     uint32_t s_index = 0;
       
-	if( (nd_mb_key_byte(instance) & F_KeyDispay) == 0 )//轮显
+	if( (nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyDispay) == 0 )//轮显
 	{
-		if( nd_mb_auto_inv(instance) == 0 )
+		if( nd_mbase_AutoInv(nd_mb_mbase(instance)) == 0 )
 		{
-            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mb_auto_ptr(instance) == (nd_mb_lcd_autodis_list_num(instance)-1))) )//自动循环显示一遍后，进入掉电暂显
+            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mbase_AutoPtr(nd_mb_mbase(instance)) == (nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance))-1))) )//自动循环显示一遍后，进入掉电暂显
 			{
-                memset((uint8_t *)&nd_mb_auto_ptr(instance), 0x00, 10);
-                nd_mb_key_byte(instance) &= ~F_KeyAwake;
+                memset((uint8_t *)&nd_mbase_AutoPtr(nd_mb_mbase(instance)), 0x00, 10);
+                nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
 				Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
 				return;
 			}
 			//获取轮显显示时间
-            nd_mb_auto_inv(instance) = nd_mb_lcd_autodis_keep_sec(instance);
-			if( (nd_mb_auto_inv(instance) < 0x05) || (nd_mb_auto_inv(instance) > 0x20) )
-				nd_mb_auto_inv(instance) = 5;
+            nd_mbase_AutoInv(nd_mb_mbase(instance)) = nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance));
+			if( (nd_mbase_AutoInv(nd_mb_mbase(instance)) < 0x05) || (nd_mbase_AutoInv(nd_mb_mbase(instance)) > 0x20) )
+				nd_mbase_AutoInv(nd_mb_mbase(instance)) = 5;
             
 			//获取轮显显示屏数
-			if( nd_mb_lcd_autodis_list_num(instance) > 0 )
+			if( nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) > 0 )
             {            
-                if( nd_mb_auto_ptr(instance) >= (nd_mb_lcd_autodis_list_num(instance)-1) )
-                    nd_mb_auto_ptr(instance) = 0;
+                if( nd_mbase_AutoPtr(nd_mb_mbase(instance)) >= (nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance))-1) )
+                    nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0;
                 else
-                    nd_mb_auto_ptr(instance)++;
+                    nd_mbase_AutoPtr(nd_mb_mbase(instance))++;
             }
             else
             {
-                nd_mb_auto_ptr(instance) = 0;
+                nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0;
             }
             
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AutoDisplayList + nd_mb_auto_ptr(instance));
+            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AutoDisplayList + nd_mbase_AutoPtr(nd_mb_mbase(instance)));
             nd_get_index_port(port, s_index, (uint8_t*)&pageid, 2);
             if(pageid ==  0xFFFF)    pageid = 0xA001;
-            nd_mb_page_id(instance) = pageid;
+            nd_mbase_Page_ID(nd_mb_mbase(instance)) = pageid;
 		}
 	}
 }
@@ -879,9 +879,9 @@ void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t i
     uint8_t EnergyDot,i,borrownum=0;
     long long energy_p=0,p_max=0;//正向，反向
     
-    nd_mb_disp_borrow(instance) = 0;
+    nd_mbase_disp_borrow(nd_mb_mbase(instance)) = 0;
     
-    EnergyDot = nd_mb_energy_point(instance);
+    EnergyDot = nd_mbase_energy_point(nd_mb_mbase(instance));
     
     mem_swap_cpy((uint8_t*)&energy_p, data, 8);
 
@@ -906,9 +906,9 @@ void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t i
             break;
     }
     /*
-    if(nd_mb_disp_borrow(instance) != 0)
+    if(nd_mbase_disp_borrow(nd_mb_mbase(instance)) != 0)
     {
-        for(i=0; i<nd_mb_disp_borrow(instance); i++)
+        for(i=0; i<nd_mbase_disp_borrow(nd_mb_mbase(instance)); i++)
         {
             energy_p = energy_p / 10;
         }
@@ -945,9 +945,9 @@ void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t i
         }
     }
     
-    if(borrownum > nd_mb_disp_borrow(instance))
+    if(borrownum > nd_mbase_disp_borrow(nd_mb_mbase(instance)))
     {
-        nd_mb_disp_borrow(instance) = borrownum;
+        nd_mbase_disp_borrow(nd_mb_mbase(instance)) = borrownum;
     }
     
     mem_swap_cpy(data, (uint8_t*)&energy_p, 4);
@@ -1041,56 +1041,56 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
 void Display_Meter(void *instance, void *pipeline)
 {
 
-	if( nd_mb_page_id(instance) == 0xFFFF ) return;//当前全屏显，则返回
+	if( nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xFFFF ) return;//当前全屏显，则返回
 	
-    if( nd_mb_key_state(instance) == true )   //秘钥状态，小房子显示	
+    if( nd_mbase_key_state(nd_mb_mbase(instance)) == true )   //秘钥状态，小房子显示	
         Lcdcon[18] |= DS_Chr_Lab;  
-    if(( nd_mb_mac_suspend_state(instance) == true ) || (nd_mb_password_err_cnt(instance) >= 3))   //MAC锁
+    if(( nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true ) || (nd_mbase_password_err_cnt(nd_mb_mbase(instance)) >= 3))   //MAC锁
         Lcdcon[17] |= DS_Chr_Lock;      
 	
 	if( *display_power_state(instance) == AC_POWER_ON )
 	{
-		if( nd_mb_infrared_auth_timeout(instance) > 0 )//红外认证有效
+		if( nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) > 0 )//红外认证有效
             Lcdcon[17] |= DS_Chr_KeyProgram;
 		//通讯指示
-		if( nd_mb_commdisp_ir485(instance) > 0 ) 
+		if( nd_mbase_commdisp_ir485(nd_mb_mbase(instance)) > 0 ) 
 		{
 			Lcdcon[18] |= DS_Chr_Comm;
 		}
 		
-		if( nd_mb_commdisp_plc(instance) > 0 ) 
+		if( nd_mbase_commdisp_plc(nd_mb_mbase(instance)) > 0 ) 
 		{
 			Lcdcon[19] |= DS_Chr_CommPLC;
 		}
 
-        if( nd_mb_power_dir(instance) == true )  //电流反向
+        if( nd_mbase_power_dir(nd_mb_mbase(instance)) == true )  //电流反向
         {
             Lcdcon[18] |= DS_Chr_Reverse;
-            if((nd_mb_page_id(instance) == 0xA006) || (nd_mb_page_id(instance) == 0xA00A) || (nd_mb_page_id(instance) == 0xA00B) 
-              || (nd_mb_page_id(instance) == 0xA012) || (nd_mb_page_id(instance) == 0xA013)) 
+            if((nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA006) || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA00A) || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA00B) 
+              || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA012) || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA013)) 
             {
                 Lcdcon[12] |= DS_Chr_Xiang;
 				Lcdcon[16] |= DS_Chr_Fan;
             }
         }
-        if(nd_mb_current_n(instance) < 0)
+        if(nd_mbase_current_n(nd_mb_mbase(instance)) < 0)
         {
-            if(nd_mb_page_id(instance) == 0xA009)
+            if(nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA009)
             {
                 Lcdcon[12] |= DS_Chr_Xiang;
 				Lcdcon[16] |= DS_Chr_Fan;
             }
         }
                 
-		if(nd_mb_rtcbat_under_v_state(instance) == true)//电池欠压指示
+		if(nd_mbase_RtcBat_UnderV_state(nd_mb_mbase(instance)) == true)//电池欠压指示
             Lcdcon[18] |= DS_Chr_Bat;
 		//密码验证闭锁指示
 		//Lcdcon[17] |= DS_Chr_Lock;
 		
-		if( nd_mb_lcd_12_mean(instance) == true )
+		if( nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) == true )
 		{
 			//费率电价主、副表指示
-			if( nd_mb_tou_price_table(instance) == true ) 
+			if( nd_mbase_TouPriceTable(nd_mb_mbase(instance)) == true ) 
 			{
 				Lcdcon[15] |= DS_Chr_TouTable1;
 				Lcdcon[14] |= DS_Chr_TouTable2;
@@ -1105,7 +1105,7 @@ void Display_Meter(void *instance, void *pipeline)
               Lcdcon[15] |= DS_Chr_TouTable1;
 			//else 
               //Lcdcon[14] |= DS_Chr_TouTable2;
-            if( nd_mb_disp12(instance) == 1)
+            if( nd_mbase_Disp12(nd_mb_mbase(instance)) == 1)
             {
                 Lcdcon[15] |= DS_Chr_TouTable1;
                 Lcdcon[14] |= DS_Chr_TouTable2;
@@ -1114,41 +1114,41 @@ void Display_Meter(void *instance, void *pipeline)
 
 		//分时费率指示
         Lcdcon[14] |= DS_Chr_T;
-        if(nd_mb_tou_no(instance) < 10)    Lcdcon[11] |= NumSeg[nd_mb_tou_no(instance)];
+        if(nd_mbase_TOUNo(nd_mb_mbase(instance)) < 10)    Lcdcon[11] |= NumSeg[nd_mbase_TOUNo(nd_mb_mbase(instance))];
         else
         {
             Lcdcon[13] |= DS_Chr_L18;
-            Lcdcon[11] |= NumSeg[nd_mb_tou_no(instance)-10];
+            Lcdcon[11] |= NumSeg[nd_mbase_TOUNo(nd_mb_mbase(instance))-10];
         }
                     
 		//闪烁
 		if( (Flag.Disp & F_DispFlash) == 0 )
 		{
-			if( nd_mb_sta(instance) & F_RemoteAlarm )
+			if( nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteAlarm )
 				Lcdcon[12] |=  (DS_Chr_GouDian);
-			if((nd_mb_alarmmin(instance) > 0) || (nd_mb_imaxmin(instance) > 0))//跳闸延时过程中指示(闪烁"拉闸)
+			if((nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0) || (nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0))//跳闸延时过程中指示(闪烁"拉闸)
 				Lcdcon[13] |= DS_Chr_LaZha;
-            if(nd_mb_factor_mode(instance) == true)//工厂模式
+            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true)//工厂模式
                 Lcdcon[17] |= DS_Chr_KeyProgram;
             Flag.Disp |= F_DispFlash;
 		}
 		else
 		{
-			if( nd_mb_sta(instance) & F_RemoteAlarm )
+			if( nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteAlarm )
 				Lcdcon[12] &= ~(DS_Chr_GouDian);
-			if((nd_mb_alarmmin(instance) > 0) || (nd_mb_imaxmin(instance) > 0))
+			if((nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0) || (nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0))
 				Lcdcon[13] &= ~DS_Chr_LaZha;
-            if(nd_mb_factor_mode(instance) == true)
+            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true)
                 Lcdcon[17] &= ~DS_Chr_KeyProgram;
             Flag.Disp &= ~F_DispFlash;
 		}
 		//继电器状态指示
 //		if( (Flag.Relay & F_StateOff) && (Flag.Relay & F_RelayOff) 
 //		&& (((Credit_Block.Credit.Amount+MeterPara_Block.MeterPara.OverdraftCredit) <= 0) || ( (Credit_Block.Credit.Amount <= MeterPara_Block.MeterPara.RelayOnCredit)&&(Flag.MeterState & F_RelayOffed) ) || (Flag.RemoteCmd & F_RemoteRelayOff))) 
-		if(((nd_mb_sta(instance) & F_RemoteRelayOff) || (nd_mb_sta(instance) & F_RemoteGaoJing0) || (nd_mb_sta(instance) & F_RemoteGaoJing1))
-           && ((nd_mb_sta(instance) & F_RemoteRelayOn) != F_RemoteRelayOn))    //拉闸
+		if(((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOff) || (nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteGaoJing0) || (nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteGaoJing1))
+           && ((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOn) != F_RemoteRelayOn))    //拉闸
         {
-            if((nd_mb_alarmmin(instance) == 0) && (nd_mb_imaxmin(instance) == 0))   Lcdcon[13] |= DS_Chr_LaZha;
+            if((nd_mbase_alarmmin(nd_mb_mbase(instance)) == 0) && (nd_mbase_imaxmin(nd_mb_mbase(instance)) == 0))   Lcdcon[13] |= DS_Chr_LaZha;
         }
         else
         {
@@ -1229,8 +1229,8 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 	}
 	else
 	{
-/*		if(( Info & DispData_Sign ) && ( ((nd_mb_page_id(instance) & 0xFFFF0000) == 0x00000000)
-		||((nd_mb_page_id(instance) & 0xFFFF0000) == 0x000B0000)||((nd_mb_page_id(instance) & 0xFFFF0000) == 0x000C0000)) )
+/*		if(( Info & DispData_Sign ) && ( ((nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0xFFFF0000) == 0x00000000)
+		||((nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0xFFFF0000) == 0x000B0000)||((nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0xFFFF0000) == 0x000C0000)) )
 		{
 		  	if( Buffer[Len-1] & 0x80 )
 			{
@@ -1281,16 +1281,16 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
 	unsigned char j,EnergyDot = 2, PowerDot = 4,i=0;
 	unsigned char ID1L;
     
-    EnergyDot = nd_mb_energy_point(instance);
-    PowerDot = nd_mb_power_point(instance);
+    EnergyDot = nd_mbase_energy_point(nd_mb_mbase(instance));
+    PowerDot = nd_mbase_power_point(nd_mb_mbase(instance));
     
-    if(nd_mb_disp_borrow(instance) != 0)   //借位
+    if(nd_mbase_disp_borrow(nd_mb_mbase(instance)) != 0)   //借位
     {
-        if(EnergyDot >= nd_mb_disp_borrow(instance))
-            EnergyDot = EnergyDot - nd_mb_disp_borrow(instance);
+        if(EnergyDot >= nd_mbase_disp_borrow(nd_mb_mbase(instance)))
+            EnergyDot = EnergyDot - nd_mbase_disp_borrow(nd_mb_mbase(instance));
     }
     
-	ID1L = (unsigned char)(nd_mb_page_id(instance) & 0x000F);
+	ID1L = (unsigned char)(nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0x000F);
     if(ID1L >= 1)    ID1L = ID1L - 1;
     
 	for( j=0;j<9;j++ )
@@ -1527,24 +1527,24 @@ void Display_Page(void *instance, void *pipeline)
     {
         0xA001, (unsigned char*)display_time(instance)->tm_mday, //日期
         0xA002, (unsigned char*)display_time(instance)->tm_sec,  //时间
-        0xA003, (unsigned char*)&nd_mb_voltage_ac(instance), //电压
-        0xA006, (unsigned char*)&nd_mb_current_l(instance), //火线电流
-        0xA009, (unsigned char*)&nd_mb_current_n(instance), //零线电流
-        0xA00A, (unsigned char*)&nd_mb_active_power(instance), //A相功率
-        0xA00B, (unsigned char*)&nd_mb_active_power(instance), //A相功率
-        0xA012, (unsigned char*)&nd_mb_power_factor(instance), //A相功率因数
-        0xA013, (unsigned char*)&nd_mb_power_factor(instance), //A相功率因数
+        0xA003, (unsigned char*)&nd_mbase_voltage_ac(nd_mb_mbase(instance)), //电压
+        0xA006, (unsigned char*)&nd_mbase_current_l(nd_mb_mbase(instance)), //火线电流
+        0xA009, (unsigned char*)&nd_mbase_current_n(nd_mb_mbase(instance)), //零线电流
+        0xA00A, (unsigned char*)&nd_mbase_active_power(nd_mb_mbase(instance)), //A相功率
+        0xA00B, (unsigned char*)&nd_mbase_active_power(nd_mb_mbase(instance)), //A相功率
+        0xA012, (unsigned char*)&nd_mbase_power_factor(nd_mb_mbase(instance)), //A相功率因数
+        0xA013, (unsigned char*)&nd_mbase_power_factor(nd_mb_mbase(instance)), //A相功率因数
     };
     
-    //nd_mb_page_id(instance) = 0xA002;
+    //nd_mbase_Page_ID(nd_mb_mbase(instance)) = 0xA002;
     
-	if( nd_mb_page_id(instance) == 0xFFFF ) return;//当前全屏显,则返回
-    Info1 = GetDispAddrInfo( instance, pipeline, nd_mb_page_id(instance), buf, Info, SignBuf);
+	if( nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xFFFF ) return;//当前全屏显,则返回
+    Info1 = GetDispAddrInfo( instance, pipeline, nd_mbase_Page_ID(nd_mb_mbase(instance)), buf, Info, SignBuf);
     if(Info1 == 1)
     {
         for( i=0;i<DisplayTabNum;i++ )
         {
-            if(nd_mb_page_id(instance) == DisplayTab[i].Id) 
+            if(nd_mbase_Page_ID(nd_mb_mbase(instance)) == DisplayTab[i].Id) 
                 break;
         }
         if( i >= DisplayTabNum )//如果显示项在表格里不存在,则显示第一项内容
@@ -1597,7 +1597,7 @@ void Display_Page(void *instance, void *pipeline)
 	//清屏
 	ClearLCD();
 	//显示数据
-	Disp_Value( nd_mb_page_id(instance), buf, Info1 );
+	Disp_Value( nd_mbase_Page_ID(nd_mb_mbase(instance)), buf, Info1 );
 	//显示字符和单位
 	Disp_Char( instance, pipeline, SignBuf );
 }
@@ -1613,8 +1613,8 @@ void Display(void *instance, void *pipeline)
     {
         if(ANA_GetStatus(ANA_STATUS_COMP1)==0)
         {
-            memset((uint8_t *)&nd_mb_auto_ptr(instance), 0x00, 10);
-            nd_mb_key_byte(instance) &= ~F_KeyAwake;
+            memset((uint8_t *)&nd_mbase_AutoPtr(nd_mb_mbase(instance)), 0x00, 10);
+            nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
             Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
             return;
         }
