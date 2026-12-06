@@ -21,11 +21,11 @@
 #include "domains/telemetry/freeze/sequence.h"
 #include "lib_ana.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
-static const nd_freeze_data_port_t *freeze_data(void *instance) { return ((stategrid_context_t *)instance)->freeze_data; }
-static void *res_port(void *instance) { return stategrid_resource_port((stategrid_context_t *)instance); }
-static uint32_t param_addr(uint32_t id) { return ((uint32_t)(DEV_EEPROM << 24)) + ((uint32_t)mbase_block_parameter << 16) + id; }
-static void to_datetime(const struct tm *t, nd_datetime_t *out)
-{
+static const nd_freeze_data_port_t *freeze_data(void *instance) {
+    return ((stategrid_context_t *)instance)->freeze_data;
+}
+#include "targets/metering/stategrid_single/app/param_access.h"
+static void to_datetime(const struct tm *t, nd_datetime_t *out) {
     out->second = (uint8_t)t->tm_sec;
     out->minute = (uint8_t)t->tm_min;
     out->hour = (uint8_t)t->tm_hour;
@@ -33,8 +33,7 @@ static void to_datetime(const struct tm *t, nd_datetime_t *out)
     out->month = (uint8_t)(t->tm_mon + 1);
     out->year = (uint16_t)(t->tm_year + 1900);
 }
-static void to_tm(const nd_datetime_t *in, struct tm *out)
-{
+static void to_tm(const nd_datetime_t *in, struct tm *out) {
     out->tm_sec = in->second;
     out->tm_min = in->minute;
     out->tm_hour = in->hour;
@@ -42,8 +41,7 @@ static void to_tm(const nd_datetime_t *in, struct tm *out)
     out->tm_mon = in->month - 1;
     out->tm_year = in->year - 1900;
 }
-static void stored_datetime(const uint8_t *p, nd_datetime_t *out)
-{
+static void stored_datetime(const uint8_t *p, nd_datetime_t *out) {
     out->second = p[0];
     out->minute = p[1];
     out->hour = p[2];
@@ -51,60 +49,68 @@ static void stored_datetime(const uint8_t *p, nd_datetime_t *out)
     out->month = (p[4] < 1) ? 1 : p[4];
     out->year = (uint16_t)(p[5] + 2000);
 }
-static void read_stored_time(void *port, uint32_t id, uint8_t *out) { (void)nd_get_index_port(port, param_addr(id), out, 6); }
-static void write_stored_time(void *port, uint32_t id, const struct tm *t)
-{
+static void read_stored_time(void *port, uint32_t id, uint8_t *out) {
+    (void)nd_get_index_port(port, param_addr(id), out, 6);
+}
+static void write_stored_time(void *port, uint32_t id, const struct tm *t) {
     uint8_t out[6] = {
-        (uint8_t)t->tm_sec, (uint8_t)t->tm_min, (uint8_t)t->tm_hour, (uint8_t)t->tm_mday, (uint8_t)(t->tm_mon + 1),
-        (uint8_t)((t->tm_year + 1900) - 2000), };
+        (uint8_t)t->tm_sec,  (uint8_t)t->tm_min,       (uint8_t)t->tm_hour,
+        (uint8_t)t->tm_mday, (uint8_t)(t->tm_mon + 1), (uint8_t)((t->tm_year + 1900) - 2000),
+    };
     (void)nd_set_index_port(port, param_addr(id), out, 6);
 }
-int nd_freeze_record_size_sectors(void *instance, nd_freeze_key_t key, uint8_t *capture_ptr, uint8_t *depth_ptr)
-{
+int nd_freeze_record_size_sectors(void *instance, nd_freeze_key_t key, uint8_t *capture_ptr,
+                                  uint8_t *depth_ptr) {
     void *port = res_port(instance);
     const nd_freeze_data_port_t *data = freeze_data(instance);
     nd_freeze_record_info_t info;
     uint16_t sector_size[9] = {0};
     uint32_t sector = 0, sector_max;
     uint8_t scheme_num;
-    if (data == NULL || capture_ptr == NULL || data->record_info(instance, key, &info) < 0) return -1;
+    if (data == NULL || capture_ptr == NULL || data->record_info(instance, key, &info) < 0)
+        return -1;
     scheme_num = (key.kind == ND_FREEZE_MINUTE) ? 8 : 1;
     sector_max = info.on_flash ? (info.area_bytes / ND_FREEZE_SECTOR_BYTES) : info.area_bytes;
     for (uint16_t i = 0; i < scheme_num; i++) {
         uint32_t offset = 0, depth = info.default_depth;
-        if (data->capture_bytes(instance, (uint8_t)i, capture_ptr, &offset) < 0) return -1;
-        if (depth_ptr != NULL) depth = buf_to_uint16_msb(&depth_ptr[2 * i]);
-        if (info.on_flash) sector_size[i] = (uint16_t)sector;
-        if (depth != 0) sector += nd_freeze_scheme_units(info.on_flash, offset, depth);
+        if (data->capture_bytes(instance, (uint8_t)i, capture_ptr, &offset) < 0)
+            return -1;
+        if (depth_ptr != NULL)
+            depth = buf_to_uint16_msb(&depth_ptr[2 * i]);
+        if (info.on_flash)
+            sector_size[i] = (uint16_t)sector;
+        if (depth != 0)
+            sector += nd_freeze_scheme_units(info.on_flash, offset, depth);
     }
     sector_size[scheme_num] = (uint16_t)sector;
-    if (sector > sector_max) return -1;
+    if (sector > sector_max)
+        return -1;
     if (key.kind == ND_FREEZE_MINUTE) {
-        uint32_t addr = ((uint32_t)(DEV_EEPROM << 24))
-                        + ((uint32_t)mbase_block_parameter << 16) + MinFrez_Sectors;
+        uint32_t addr = ((uint32_t)(DEV_EEPROM << 24)) + ((uint32_t)mbase_block_parameter << 16) +
+                        MinFrez_Sectors;
         (void)nd_set_index_port(port, addr, (uint8_t *)&sector_size[0], 18);
     }
     return 1;
 }
-int freez_size_sectors_init(void *instance, nd_freeze_key_t key)
-{
+int freez_size_sectors_init(void *instance, nd_freeze_key_t key) {
     void *port = res_port(instance);
     const nd_freeze_data_port_t *data = freeze_data(instance);
     nd_freeze_record_info_t info;
     uint8_t tempbuf[200], depth[1 + 2 * 15];
-    if (data == NULL || data->record_info(instance, key, &info) < 0 || nd_get_index_port(port, info.capture_index, tempbuf, sizeof(tempbuf)) < 0
-        || nd_get_index_port(port, info.depth_index, depth, sizeof(depth)) < 0) {
+    if (data == NULL || data->record_info(instance, key, &info) < 0 ||
+        nd_get_index_port(port, info.capture_index, tempbuf, sizeof(tempbuf)) < 0 ||
+        nd_get_index_port(port, info.depth_index, depth, sizeof(depth)) < 0) {
         return -1;
     }
     return nd_freeze_record_size_sectors(instance, key, tempbuf, depth) < 0 ? -1 : 1;
 }
-static int instant_freeze_judge(void *instance)
-{
+static int instant_freeze_judge(void *instance) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_freeze_instant_storage_t storage;
     nd_freeze_instant_t *instant = nd_freeze_instant_of(&storage);
     nd_freeze_instant_view_t view = {0};
-    if (nd_mbase_trigger_insfreeze_delay_sec(m) == 0xFFFF) return -1;
+    if (nd_mbase_trigger_insfreeze_delay_sec(m) == 0xFFFF)
+        return -1;
     view.remaining = nd_mbase_trigger_insfreeze_delay_sec(m);
     view.armed = 1;
     nd_freeze_instant_set(instant, &view);
@@ -114,11 +120,11 @@ static int instant_freeze_judge(void *instance)
         return -1;
     }
     nd_mbase_trigger_insfreeze_delay_sec(m) = 0xFFFF;
-    freeze_data(instance)->record_create( instance, (nd_freeze_key_t){ND_FREEZE_INSTANT, 0}, &((stategrid_context_t *)instance)->time);
+    freeze_data(instance)->record_create(instance, (nd_freeze_key_t){ND_FREEZE_INSTANT, 0},
+                                         &((stategrid_context_t *)instance)->time);
     return 1;
 }
-static int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollback_num)
-{
+static int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollback_num) {
     void *port = res_port(instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_freeze_record_info_t info;
@@ -126,7 +132,8 @@ static int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollb
     uint32_t sequence = 0;
     uint8_t tmpbuf[300];
     uint16_t SeqId;
-    if (freeze_data(instance)->record_info(instance, key, &info) < 0) return -255;
+    if (freeze_data(instance)->record_info(instance, key, &info) < 0)
+        return -255;
     SeqId = (uint16_t)info.sequence_index;
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq)) {
         sequence = (nd_mbase_minute_freeze_seq(m))[SeqId - MinuteFreeze1_seq];
@@ -135,14 +142,14 @@ static int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollb
     }
     circular_info.end_mark = 0xffffffffU;
     (void)nd_log_output_port(port, info.save_index, tmpbuf, 1, &circular_info);
-    sequence = nd_freeze_sequence_rollback(sequence, rollback_num, (uint8_t)(circular_info.valid_num != 0));
+    sequence = nd_freeze_sequence_rollback(sequence, rollback_num,
+                                           (uint8_t)(circular_info.valid_num != 0));
     if ((SeqId >= MinuteFreeze1_seq) && (SeqId <= MinuteFreeze8_seq)) {
         uint32_t slot = (uint32_t)(SeqId - MinuteFreeze1_seq);
         uint32_t *seq = &(nd_mbase_minute_freeze_seq(m))[slot];
-        uint32_t s_index = ((uint32_t)(DEV_EEPROM << 24))
-                           + ((uint32_t)mbase_block_persistent_eprom << 16)
-                           + nd_mb_offset_minute_freeze_seq() + slot * 4u
-                           - nd_mb_offset_persistent_section_start();
+        uint32_t s_index =
+            ((uint32_t)(DEV_EEPROM << 24)) + ((uint32_t)mbase_block_persistent_eprom << 16) +
+            nd_mb_offset_minute_freeze_seq() + slot * 4u - nd_mb_offset_persistent_section_start();
         *seq = sequence;
         nd_set_offset_port(port, s_index, (uint8_t *)seq, 4);
     } else {
@@ -150,34 +157,41 @@ static int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollb
     }
     return 1;
 }
-static void write_rollback_flag(void *instance, uint32_t value)
-{
+static void write_rollback_flag(void *instance, uint32_t value) {
     void *port = res_port(instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    uint32_t addr = ((uint32_t)(DEV_EEPROM << 24))
-                    + ((uint32_t)mbase_block_persistent_eprom << 16)
-                    + nd_mb_offset_record_rollback_flag()
-                    - nd_mb_offset_persistent_section_start();
+    uint32_t addr = ((uint32_t)(DEV_EEPROM << 24)) +
+                    ((uint32_t)mbase_block_persistent_eprom << 16) +
+                    nd_mb_offset_record_rollback_flag() - nd_mb_offset_persistent_section_start();
     nd_mbase_record_rollback_flag(m) = value;
     nd_set_offset_port(port, addr, (uint8_t *)&nd_mbase_record_rollback_flag(m), sizeof(value));
 }
 static const nd_freeze_key_t freeze_rollback_keys[11] = {
-    {ND_FREEZE_MINUTE, 0}, {ND_FREEZE_MINUTE, 1}, {ND_FREEZE_MINUTE, 2}, {ND_FREEZE_MINUTE, 3}, {ND_FREEZE_MINUTE, 4}, {ND_FREEZE_MINUTE, 5},
-    {ND_FREEZE_MINUTE, 6}, {ND_FREEZE_MINUTE, 7}, {ND_FREEZE_HOUR, 0}, {ND_FREEZE_DAY, 0}, {ND_FREEZE_MONTH, 0}, };
-int record_rollback_after_set_time(void *instance, uint8_t finish_check)
-{
+    {ND_FREEZE_MINUTE, 0}, {ND_FREEZE_MINUTE, 1}, {ND_FREEZE_MINUTE, 2}, {ND_FREEZE_MINUTE, 3},
+    {ND_FREEZE_MINUTE, 4}, {ND_FREEZE_MINUTE, 5}, {ND_FREEZE_MINUTE, 6}, {ND_FREEZE_MINUTE, 7},
+    {ND_FREEZE_HOUR, 0},   {ND_FREEZE_DAY, 0},    {ND_FREEZE_MONTH, 0},
+};
+int record_rollback_after_set_time(void *instance, uint8_t finish_check) {
     uint32_t last_timesec, curr_timesec;
-    if (finish_check == 0x5A && nd_mbase_record_rollback_flag(nd_mb_mbase(instance)) != 0x5A) return 1;
-    if (freeze_data(instance)->time_change_markers(instance, &last_timesec, &curr_timesec) < 0) return -1;
-    if (!nd_freeze_rollback_required(last_timesec, curr_timesec)) return 1;
-    if (finish_check != 0x5A) write_rollback_flag(instance, 0x5A);
+    if (finish_check == 0x5A && nd_mbase_record_rollback_flag(nd_mb_mbase(instance)) != 0x5A)
+        return 1;
+    if (freeze_data(instance)->time_change_markers(instance, &last_timesec, &curr_timesec) < 0)
+        return -1;
+    if (!nd_freeze_rollback_required(last_timesec, curr_timesec))
+        return 1;
+    if (finish_check != 0x5A)
+        write_rollback_flag(instance, 0x5A);
     for (uint8_t i = 0; i < 11; i++) {
         nd_freeze_record_info_t info;
-        if (ANA_GetStatus(ANA_STATUS_VDCINDROP)) return 1;
+        if (ANA_GetStatus(ANA_STATUS_VDCINDROP))
+            return 1;
         nd_platform_watchdog_kick(instance);
-        if (freeze_data(instance)->record_info(instance, freeze_rollback_keys[i], &info) < 0) continue;
-        uint16_t rollback = nd_log_append_rollback(instance, info.save_index, public_block_flash, last_timesec, curr_timesec);
-        if (rollback > 0) rollback_sequence(instance, freeze_rollback_keys[i], rollback);
+        if (freeze_data(instance)->record_info(instance, freeze_rollback_keys[i], &info) < 0)
+            continue;
+        uint16_t rollback = nd_log_append_rollback(instance, info.save_index, public_block_flash,
+                                                   last_timesec, curr_timesec);
+        if (rollback > 0)
+            rollback_sequence(instance, freeze_rollback_keys[i], rollback);
     }
     write_rollback_flag(instance, 0);
     return 1;
@@ -192,47 +206,52 @@ typedef struct {
     uint32_t last_time_id;
 } freeze_slot_t;
 static const freeze_slot_t periodic_slots[] = {
-    {ND_FREEZE_MINUTE, 8, 1, MinuteFreeze_period, 1, 0}, {ND_FREEZE_HOUR, 1, 2, HourFreeze_period, 60, 0},
-    {ND_FREEZE_DAY, 1, 3, DayFreeze_period, 60 * 24, LastDayFreezTime}, };
-static int periodic_freeze_judge(void *instance, uint8_t minute_allowed)
-{
+    {ND_FREEZE_MINUTE, 8, 1, MinuteFreeze_period, 1, 0},
+    {ND_FREEZE_HOUR, 1, 2, HourFreeze_period, 60, 0},
+    {ND_FREEZE_DAY, 1, 3, DayFreeze_period, 60 * 24, LastDayFreezTime},
+};
+static int periodic_freeze_judge(void *instance, uint8_t minute_allowed) {
     void *port = res_port(instance);
     struct tm *time = &((stategrid_context_t *)instance)->time;
     nd_datetime_t now;
     for (uint8_t s = 0; s < (uint8_t)(sizeof(periodic_slots) / sizeof(periodic_slots[0])); s++) {
         const freeze_slot_t *slot = &periodic_slots[s];
         uint8_t period[3 * 8];
-        if ((slot->kind == ND_FREEZE_MINUTE && !minute_allowed) || time->tm_sec != 0 || (slot->boundary >= 2 && time->tm_min != 0)
-            || (slot->boundary >= 3 && time->tm_hour != 0)) {
+        if ((slot->kind == ND_FREEZE_MINUTE && !minute_allowed) || time->tm_sec != 0 ||
+            (slot->boundary >= 2 && time->tm_min != 0) ||
+            (slot->boundary >= 3 && time->tm_hour != 0)) {
             continue;
         }
-        (void)nd_get_index_port(port, param_addr(slot->period_id), period, (uint16_t)(3 * slot->schemes));
+        (void)nd_get_index_port(port, param_addr(slot->period_id), period,
+                                (uint16_t)(3 * slot->schemes));
         to_datetime(time, &now);
         for (uint8_t i = 0; i < slot->schemes; i++) {
             nd_freeze_period_t entry = {period[3 * i], buf_to_uint16_msb(&period[3 * i + 1])};
-            if (!nd_freeze_period_due(&now, &entry, slot->unit_minutes)) continue;
-            if (slot->last_time_id != 0) write_stored_time(port, slot->last_time_id, time);
+            if (!nd_freeze_period_due(&now, &entry, slot->unit_minutes))
+                continue;
+            if (slot->last_time_id != 0)
+                write_stored_time(port, slot->last_time_id, time);
             freeze_data(instance)->record_create(instance, (nd_freeze_key_t){slot->kind, i}, NULL);
         }
     }
     return 1;
 }
-static int month_freeze_judge(void *instance)
-{
+static int month_freeze_judge(void *instance) {
     nd_datetime_t now;
     to_datetime(&((stategrid_context_t *)instance)->time, &now);
-    if (!nd_freeze_month_due(&now)) return -1;
-    freeze_data(instance)->record_create( instance, (nd_freeze_key_t){ND_FREEZE_MONTH, 0}, NULL);
+    if (!nd_freeze_month_due(&now))
+        return -1;
+    freeze_data(instance)->record_create(instance, (nd_freeze_key_t){ND_FREEZE_MONTH, 0}, NULL);
     return 1;
 }
-static int bill_freeze_judge(void *instance)
-{
+static int bill_freeze_judge(void *instance) {
     void *port = res_port(instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     struct tm *time = &((stategrid_context_t *)instance)->time;
     nd_datetime_t now, last_bill;
     uint8_t tmp[20], billdate[3][2];
-    if (time->tm_sec != 0 || time->tm_min != 0) return -1;
+    if (time->tm_sec != 0 || time->tm_min != 0)
+        return -1;
     read_stored_time(port, LastBillingTime, tmp);
     stored_datetime(tmp, &last_bill);
     for (uint8_t i = 0; i < 3; i++) {
@@ -244,16 +263,17 @@ static int bill_freeze_judge(void *instance)
     nd_mbase_first_MbillDay_flag(m) = 0;
     for (uint8_t i = 0; i < 3; i++) {
         nd_freeze_bill_date_t bill = {billdate[i][0], billdate[i][1]};
-        if (!nd_freeze_bill_due(&now, &last_bill, &bill)) continue;
-        if (i == 0) nd_mbase_first_MbillDay_flag(m) = 0x5A;
+        if (!nd_freeze_bill_due(&now, &last_bill, &bill))
+            continue;
+        if (i == 0)
+            nd_mbase_first_MbillDay_flag(m) = 0x5A;
         write_stored_time(port, LastBillingTime, time);
-        freeze_data(instance)->record_create( instance, (nd_freeze_key_t){ND_FREEZE_BILL, 0}, NULL);
+        freeze_data(instance)->record_create(instance, (nd_freeze_key_t){ND_FREEZE_BILL, 0}, NULL);
         last_bill = now;
     }
     return 0;
 }
-int freeze_pro(void *instance, void *task, void *mesg)
-{
+int freeze_pro(void *instance, void *task, void *mesg) {
     (void)task;
     (void)mesg;
     uint8_t minute_allowed = 1;
@@ -269,8 +289,7 @@ int freeze_pro(void *instance, void *task, void *mesg)
 }
 /* Simulated power-down time wins, then the stored freeze time, then the
  * meter power-down time. */
-static int powerdown_datetime(void *instance, nd_datetime_t *out, struct tm *tm_out)
-{
+static int powerdown_datetime(void *instance, nd_datetime_t *out, struct tm *tm_out) {
     void *port = res_port(instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint32_t stored = 0;
@@ -285,13 +304,13 @@ static int powerdown_datetime(void *instance, nd_datetime_t *out, struct tm *tm_
         to_datetime(tm_out, out);
         return 1;
     }
-    if (!rtc_tm_valid(&nd_mbase_powerdown_tm(m))) return 0;
+    if (!rtc_tm_valid(&nd_mbase_powerdown_tm(m)))
+        return 0;
     *tm_out = nd_mbase_powerdown_tm(m);
     to_datetime(tm_out, out);
     return 1;
 }
-static int day_freeze_power_on_pro(void *instance)
-{
+static int day_freeze_power_on_pro(void *instance) {
     void *port = res_port(instance);
     nd_datetime_t now_dt, pd_dt, last_dt;
     nd_datetime_t dates[ND_FREEZE_DAY_CATCH_UP_MAX];
@@ -299,29 +318,33 @@ static int day_freeze_power_on_pro(void *instance)
     uint8_t tmp[10];
     (void)nd_get_index_port(port, param_addr(DayFreeze_period), tmp, 3);
     uint16_t period = buf_to_uint16_msb(&tmp[1]);
-    if (period == 0) period = 1;
-    if (!powerdown_datetime(instance, &pd_dt, &pd_tm)) return 0;
+    if (period == 0)
+        period = 1;
+    if (!powerdown_datetime(instance, &pd_dt, &pd_tm))
+        return 0;
     to_datetime(&((stategrid_context_t *)instance)->time, &now_dt);
     read_stored_time(port, LastDayFreezTime, tmp);
     stored_datetime(tmp, &last_dt);
-    uint8_t count = nd_freeze_day_backfill(&now_dt, &pd_dt, &last_dt, period, dates, ND_FREEZE_DAY_CATCH_UP_MAX);
+    uint8_t count = nd_freeze_day_backfill(&now_dt, &pd_dt, &last_dt, period, dates,
+                                           ND_FREEZE_DAY_CATCH_UP_MAX);
     for (uint8_t i = 0; i < count; i++) {
         to_tm(&dates[i], &record_tm);
         write_stored_time(port, LastDayFreezTime, &record_tm);
-        freeze_data(instance)->record_create( instance, (nd_freeze_key_t){ND_FREEZE_DAY, 0}, &record_tm);
+        freeze_data(instance)->record_create(instance, (nd_freeze_key_t){ND_FREEZE_DAY, 0},
+                                             &record_tm);
         nd_platform_watchdog_kick(instance);
     }
     return 1;
 }
-static int bill_freeze_power_on_pro(void *instance)
-{
+static int bill_freeze_power_on_pro(void *instance) {
     void *port = res_port(instance);
     nd_datetime_t now_dt, pd_dt, last_dt;
     nd_freeze_bill_date_t bill_dates[ND_FREEZE_BILL_DATES];
     nd_freeze_bill_event_t events[ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS];
     struct tm pd_tm, record_tm;
     uint8_t tmp[6];
-    if (!powerdown_datetime(instance, &pd_dt, &pd_tm)) return 0;
+    if (!powerdown_datetime(instance, &pd_dt, &pd_tm))
+        return 0;
     to_datetime(&((stategrid_context_t *)instance)->time, &now_dt);
     read_stored_time(port, LastBillingTime, tmp);
     stored_datetime(tmp, &last_dt);
@@ -330,27 +353,29 @@ static int bill_freeze_power_on_pro(void *instance)
         bill_dates[i].day = tmp[0];
         bill_dates[i].hour = tmp[1];
     }
-    uint8_t count = nd_freeze_bill_backfill( &now_dt, &pd_dt, &last_dt, bill_dates, events, ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS);
+    uint8_t count = nd_freeze_bill_backfill(&now_dt, &pd_dt, &last_dt, bill_dates, events,
+                                            ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS);
     for (uint8_t i = 0; i < count; i++) {
         to_tm(&events[i].when, &record_tm);
-        if (events[i].slot == 0) nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
+        if (events[i].slot == 0)
+            nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
         write_stored_time(port, LastBillingTime, &record_tm);
-        freeze_data(instance)->record_create( instance, (nd_freeze_key_t){ND_FREEZE_BILL, 0}, &record_tm);
+        freeze_data(instance)->record_create(instance, (nd_freeze_key_t){ND_FREEZE_BILL, 0},
+                                             &record_tm);
         nd_platform_watchdog_kick(instance);
     }
     return 0;
 }
-static int recover_minFreeze_sequence(void *instance)
-{
+static int recover_minFreeze_sequence(void *instance) {
     uint32_t *seq = nd_mbase_minute_freeze_seq(nd_mb_mbase(instance));
     for (uint8_t i = 0; i < 8; i++) {
         uint32_t stored = 0;
-        if (freeze_data(instance)->last_sequence(instance, i, &stored) == 0) seq[i] = nd_freeze_sequence_recover(seq[i], stored);
+        if (freeze_data(instance)->last_sequence(instance, i, &stored) == 0)
+            seq[i] = nd_freeze_sequence_recover(seq[i], stored);
     }
     return 0;
 }
-int freeze_power_on_pro(void *instance, void *task, void *mesg)
-{
+int freeze_power_on_pro(void *instance, void *task, void *mesg) {
     (void)task;
     (void)mesg;
     void *port = res_port(instance);
@@ -358,7 +383,8 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
     uint32_t tmp_u32 = 0;
     nd_mbase_trigger_insfreeze_delay_sec(m) = 0xFFFF;
     record_rollback_after_set_time(instance, 0x5A);
-    if (((stategrid_context_t *)instance)->reset_flag == 0x5A) recover_minFreeze_sequence(instance);
+    if (((stategrid_context_t *)instance)->reset_flag == 0x5A)
+        recover_minFreeze_sequence(instance);
     day_freeze_power_on_pro(instance);
     bill_freeze_power_on_pro(instance);
     nd_mbase_frz_replenish_end(m) = 0x5A;
