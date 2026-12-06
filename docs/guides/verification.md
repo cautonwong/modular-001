@@ -192,10 +192,10 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
-| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片、模块 ABI 指针区间与元数据门禁 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（14 条） |
+| CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片、模块 ABI 指针区间与元数据门禁、GET block transfer 状态机 |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（15 条） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
-| Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱；每模型注入一个 C bug 必失败 |
+| Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | 六个模型全部回放（power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱、block transfer、profile GET）；每模型注入一个 C bug 必失败 |
 
 - `formal/cbmc/axdr_length.c`：四个符号字节输入，CBMC 证明长度解码不越界，
   0x81/0x82/0x83 的消耗字节数正确，保留形式被拒绝；0x83 的 24-bit 值在
@@ -261,8 +261,15 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   解析成功时输入/输出张量不超过 4096 字节、权重跨度落在 payload 内，arena 规划
   成功时切片不重叠、总长不超过调用方 arena 且无整数溢出；删除权重边界检查的
   变异会读到 payload 之外并被 negative 断言报出。
+- `formal/cbmc/block_transfer.c`：直接编译
+  `components/services/block_transfer/block_transfer.c`，块总数符号化为 1..4，
+  随后六次符号化块号请求。CBMC 证明 init 为空闲、start 拒绝 0 并保存总数、
+  只有活动传输的期望块被接受、接受后游标只前进一次、最后一块关闭传输且
+  `is_last` 一致，拒绝时视图三个字段完全不变，游标始终在
+  `1..total_blocks+1`；最后一块不关闭传输的变异会被 negative 报出。
 - `formal/tla/BlockTransfer.tla`：block transfer 状态机，TLC 检查已服务块是
-  `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。
+  `1..next-1`、不重复、完成后关闭、新 NORMAL GET 从块 1 重新开始。生产 C
+  状态机由 `formal/tla/replay/BlockTransferTrace.tla` 回放。
 - `formal/tla/EnergyPulse.tla`：能量脉冲 journal 的崩溃协议。覆盖
   NO_BASE/INVALID/ACTIVE/FAULT、每方向 unary lane、marker 时间线、base 双 slot
   与 generation、journal header 代际。TLC 在 2 方向、Capacity=2（每方向 2 bit）、
@@ -296,6 +303,10 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   快照窗口内被擦空的槽让读失败，GET 返回 operation-not-possible。旧的两趟
   协议（`LegacySpec`）和 pass 之间并发 append 的反例（`LegacyConcurrentSpec`：
   count 后 append 一条匹配记录，emit 发行两行）保留为文档，不被 cfg 检查。
+  生产 GET 通过 `nd_ic_profile_generic.h` 的 `nd_profile_get_start/
+  count_step/emit_start/emit_step` cursor 接缝执行；`ProfileGetTrace.tla`
+  把 LegacyConcurrentSpec 的反例逐步回放，旧实现的 live-entries 行为作为
+  注入 mutant 必须失败。
   sequence 抽象为无界 Natural，16 位回绕别名不在证明范围。
 - `formal/tla/replay/PowerSleepTrace.tla`：power FSM 的确定性边界 trace
   （事件投递、job 启停、两次被拒/一次允许的休眠请求、深睡唤醒、brownout 与
@@ -317,6 +328,16 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   trace，`formal/tla/replay/replay.py` 逐步驱动 `components/ipc/amp/dualcore.c`，
   比较 sent/received/ring 计数、idle、release、ready 和 gate 结果；把 head
   前进量从 1 改成 2 的 C mutant 必须失败。
+- `formal/tla/replay/BlockTransferTrace.tla`：block transfer 的确定性边界
+  trace（完整传输、重复块、越序块、完成后的块、新 NORMAL GET 重新开始）。
+  TLC 导出 14 步 trace，`replay.py` 逐步驱动
+  `components/services/block_transfer/block_transfer.c`，比较 active、总块数、
+  下一块、接受/拒绝和 last 标志；最后一块不关闭传输的 C mutant 必须失败。
+- `formal/tla/replay/ProfileGetTrace.tla`：profile GET 两趟接缝的确定性边界
+  trace（append 一条记录、count 一趟、count 完成后并发 append 一条记录、
+  emit 一趟）。TLC 导出 8 步 trace，`replay.py` 逐步驱动真实
+  `nd_profile_store.c` 和 `nd_ic_profile_generic.c` 的 cursor，比较 mode、
+  cursor、count 和 emitted；emit 边界改用 live entries 的 C mutant 必须失败。
 
 边界：CBMC 只证明 harness 声明的输入长度和展开深度；TLA+ 是协议模型，不是 C
 实现，且 `EnergyPulse` 的 base cfg 用 Capacity=2（每方向 2 bit）的抽象 lane，
@@ -337,18 +358,20 @@ host 用例覆盖接受和四种拒绝。变异负例的覆盖边界：每条负
 要求 control 通过、mutant 以 `VERIFICATION FAILED` 失败；注入点必须仍能编译，
 语法错误不算负例。Trace replay 的覆盖边界：PowerSleep 和 Snapshot 逐步比较
 公开 API 之后的消费者可见状态；EnergyPulse 的 commit 是公开 API 的原子边界，
-模型内部的 base/erase/header 子步骤不单独回放；BlockTransfer 没有生产 C 实现，
-ProfileGet 的两趟在一次 C 调用内完成，二者只保留 TLC 模型检查。
+模型内部的 base/erase/header 子步骤不单独回放；BlockTransfer 逐步比较状态机
+投影；ProfileGet 每步调用一次 cursor 接缝，count/emit 两趟之间的并发 append
+由 trace 的 `counted` 状态插入，模型中的 append/reset 原子性不在回放范围。
 
 ### 已知盲区
 
 - `formal/cbmc/profile_slot.c` 的 `mock_read` 只在越界时返回 -1，store 读错误
   路径未证明。
 - `formal/tla/ProfileGet.tla` 只建模 GET，profile ring 的 SET/ACTION 方法 3/4
-  未建模；该模型没有 trace replay，因为两趟在一次 C 调用内完成，race 由
-  `targets/metering/idis_single/tests/unit/test_idis_profile_path.c` 覆盖。
-- `formal/tla/BlockTransfer.tla` 没有生产 C 实现（`docs/idis-block-transfer.md`
-  标注未实现），只做 TLC 模型检查，没有 trace replay。
+  未建模；ProfileGetTrace 只回放 LegacyConcurrentSpec 的一个边界场景，
+  `targets/metering/idis_single/tests/unit/test_idis_profile_path.c` 继续覆盖
+  其它 race 和读次数。
+- `formal/tla/BlockTransfer.tla` 的 trace 只覆盖一个 association、一个对象；
+  多 association 隔离和 DLMS 分块响应编码不在模型内。
 - `test_mbase_search_counts` 在 `nd_storage_read` 边界计数，不穿过
   `GET_5_Frozen`/`GET_3_Event` 的 legacy 编码路径，那条路径没有干净接缝。
 

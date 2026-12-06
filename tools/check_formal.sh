@@ -241,6 +241,20 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: GET block transfer state machine =="
+if need cbmc; then
+    # A symbolic total (1..4) and six symbolic next requests; --unwind 7 is
+    # the first bound whose loop unwinding assertion holds.
+    cbmc_check "GET block transfer state machine" 250 \
+        "$ROOT/formal/cbmc/block_transfer.c" \
+        "$ROOT/components/services/block_transfer/block_transfer.c" \
+        -I "$ROOT" \
+        --unwind 7 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 # Mutation negatives live in tools/check_formal_negatives.sh; the CI gate runs
 # it next to this script so the proofs keep rejecting injected faults.
 
