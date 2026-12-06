@@ -294,6 +294,8 @@ def category(name: str) -> str:
         return "ai"
     if name.startswith("core."):
         return "core"
+    if name == "mod_abi":
+        return "mod_abi"
     if name.startswith("driver."):
         return "driver"
     if name.startswith("target.") or name.startswith("platform."):

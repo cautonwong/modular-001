@@ -1,5 +1,9 @@
 /* W3-03 Core 0 image: comms/edge-AI on FreeRTOS.
- * Memory-map assumption recorded in board.h; not HIL-verified. */
+ * Memory-map assumption recorded in board.h; not HIL-verified.
+ * W4-05 reserves the upper flash and RAM spans for the Profile M module
+ * slots. ND_MOD_SLOT_FLASH_BASE and ND_MOD_SLOT_RAM_BASE are defined from
+ * product.toml [modules] via --defsym; the resident image and its stack must
+ * stay below the slot spans so a module can never overlap resident state. */
 ENTRY(Reset_Handler)
 
 MEMORY
@@ -28,6 +32,8 @@ SECTIONS
     *(.ARM.exidx*)
   } > FLASH
 
+  _text_end = .;
+
   _sidata = LOADADDR(.data);
 
   .data : {
@@ -36,6 +42,8 @@ SECTIONS
     . = ALIGN(4);
     _edata = .;
   } > RAM AT > FLASH
+
+  _data_load_end = LOADADDR(.data) + SIZEOF(.data);
 
   .bss : {
     _sbss = .;
@@ -49,9 +57,14 @@ SECTIONS
     KEEP(*(.shared_ipc_sram))
   } > SHARED
 
-  _estack = ORIGIN(RAM) + LENGTH(RAM);
+  _estack = ND_MOD_SLOT_RAM_BASE;
 
-  ASSERT(_ebss + _Min_Stack_Size <= _estack, "Core 0 RAM overflow including stack")
+  ASSERT(_text_end <= ND_MOD_SLOT_FLASH_BASE,
+         "Core 0 resident code overruns the module flash slots")
+  ASSERT(_data_load_end <= ND_MOD_SLOT_FLASH_BASE,
+         "Core 0 .data load image overruns the module flash slots")
+  ASSERT(_ebss + _Min_Stack_Size <= _estack,
+         "Core 0 resident RAM or stack overruns the module RAM slots")
   ASSERT(ADDR(.shared_ipc_sram) >= ORIGIN(SHARED)
          && ADDR(.shared_ipc_sram) + SIZEOF(.shared_ipc_sram)
             <= ORIGIN(SHARED) + LENGTH(SHARED),

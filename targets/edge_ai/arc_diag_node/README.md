@@ -59,11 +59,29 @@ python3 tools/check_elf_budgets.py \
     --only arc_diag_node_core0 --only arc_diag_node_core1
 ```
 
-Measured W4-04 ceilings in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
-Core 0 13,372 B ROM / 4,172 B RAM+stack (9.9% of 128 KiB); Core 1 2,088 B ROM /
-352 B RAM+stack (0.3%). The real Ed25519 verifier added 4,760 B of ROM over the
-W3-03 stub image. `core0.map` shows `.bss.s_npu_tensor_arena` and the
-`s_npu_tensor_arena` symbol.
+Measured W4-05 ceilings in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
+Core 0 13,644 B ROM / 4,212 B RAM+stack (3.2% of 128 KiB); Core 1 2,040 B
+measured under the 2,088 B cap / 352 B RAM+stack (0.3%). The real Ed25519
+verifier added 4,760 B of ROM over the W3-03 stub image; the live Profile M
+slot table, RBAR/RLAR pairs and ARMv8-M MPU setup added 272 B of ROM and
+24 B of `.bss`. `core0.map` shows `.bss.s_npu_tensor_arena`, `k_module_slots`
+and `k_module_mpu_regions`; `arm-none-eabi-nm` shows `nd_mpu_configure_slot`
+and `nd_edge_ai_module_slots` in the ELF. The resident stack now tops out at
+the module RAM slot base, so resident and module memory cannot overlap.
+
+## Profile M module slots and MPU
+
+`product.toml [modules]` reserves four 64 KiB flash and 8 KiB RAM slots.
+`core0/module_slots.c` derives the static descriptor table and one ARMv8-M
+RBAR/RLAR pair per slot (code AP=0b11 RX, data AP=0b01 RW+XN, usable by
+unprivileged module code) from those values, with `_Static_assert` alignment
+and containment checks. `core0/main.c` programs
+the MPU through `infra/soc/nxp/mcxn947/mpu.c`. `tools/checks/check_renode_parity.py`
+checks the Renode profiles against the built ELFs and this reservation. The
+module lifecycle (ACTIVE, FAULTED, RESTARTING, INACTIVE) and the syscall
+gates live in `components/mod_abi/nd_mod_slot.c`; module execution itself is
+still contract-only until a module-capable RTOS toolchain and silicon are
+available.
 
 ## Gaps
 

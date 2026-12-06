@@ -85,7 +85,7 @@ def document() -> dict:
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
                     "ROM",
                     "tools/check_elf_budgets.py: "
-                    "targets/edge_ai/arc_diag_node ROM 13,372 B",
+                    "targets/edge_ai/arc_diag_node ROM 13,644 B",
                     "tools/check_elf_budgets.py: "
                     "targets/energy_control/bms_pcs_dualcore core0/core1 "
                     "ELFs within budget",
@@ -107,12 +107,16 @@ def document() -> dict:
                 "title": "G4 formal proofs, trace replay, fuzz and Renode",
                 "status": "pass",
                 "evidence": [
-                    "tools/check_formal.sh --strict: CBMC 14 harnesses",
-                    "tools/check_formal_negatives.sh --strict: 14/14 "
+                    "tools/check_formal.sh --strict: CBMC 16 harnesses",
+                    "tools/check_formal_negatives.sh --strict: 16/16 "
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 4 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
                     "9 libFuzzer targets",
+                    "tools/checks/check_renode_parity.py: 4 Renode "
+                    "profiles match the built ARM ELFs (self-check + "
+                    "exit 0); tools/run_renode.py keeps SKIP/--strict "
+                    "honest",
                 ],
                 "sub_items": [
                     {

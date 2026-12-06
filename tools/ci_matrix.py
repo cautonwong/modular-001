@@ -565,6 +565,14 @@ def main() -> int:
                  [sys.executable,
                   str(root / "tools/checks/check_product_component_usage.py")])
 
+    # The Renode profiles are checked against the ELF artifacts built above,
+    # so this also runs after the target matrix. The checker proves its own
+    # negative fixtures on every invocation; a missing artifact fails.
+    matrix.check("check:renode-parity",
+                 [sys.executable,
+                  str(root / "tools/checks/check_renode_parity.py"),
+                  "--root", str(root)])
+
     if matrix.failures:
         print("== FAILED ==")
         for failure in matrix.failures:

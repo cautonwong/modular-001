@@ -4,6 +4,7 @@
 
 #include "components/ai/runner/ai.h"
 #include "components/ipc/amp/dualcore.h"
+#include "components/mod_abi/nd_mod_slot.h"
 #include "domains/common/brownout_delta.h"
 #include "domains/common/power_fsm.h"
 #include "domains/common/rtc_event.h"
@@ -11,6 +12,7 @@
 #include "infra/drivers/npu/virtual_npu/virtual.h"
 #include "targets/edge_ai/arc_diag_node/board/board.h"
 #include "targets/edge_ai/arc_diag_node/core0/wiring_ai.h"
+#include "module_slots.h"
 
 #define AI_PERIOD_TICKS 1000u
 #define MAX_EVENTS_PER_POLL 8u
@@ -29,6 +31,7 @@ struct nd_app_core {
     nd_ai_diag_log_t *diag;
     nd_brownout_delta_t delta;
     nd_amp_ipc_t *ipc;
+    nd_mod_slot_table_t modules;
     uint32_t tick;
     uint32_t last_inference;
     uint32_t trips;
@@ -223,6 +226,8 @@ void app_init(void)
     memset(&core, 0, sizeof(core));
     board_init();
     core.power = nd_power_fsm_init(&core.power_storage);
+    (void)nd_mod_slot_table_init(&core.modules, nd_edge_ai_module_slots(),
+                                 nd_edge_ai_module_slot_count());
     core.events = nd_rtc_events_init(&core.events_storage, ND_RTC_P0_CAPACITY,
                                      ND_RTC_P1_CAPACITY,
                                      ND_RTC_P2_CAPACITY);
