@@ -221,8 +221,9 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 - `formal/cbmc/mpu_slot_isolation.c`：直接包含
   `targets/edge_ai/arc_diag_node/core0/module_slots.c`（product.toml
   `[modules]` 值）并编译 `nd_mod_slot.c`。CBMC 证明四个槽的 RBAR/RLAR 对
-  32 字节对齐、启用、恰好覆盖预留区，代码槽只读可执行、数据槽可写不可执行，
-  槽外地址不被任何区域覆盖；`FAULT` 只清故障槽的 active 位、只置它的 fault
+  32 字节对齐、启用、恰好覆盖预留区，代码槽 AP=0b11 只读可执行、数据槽
+  AP=0b01 可写不可执行（非特权模块可 fetch 和写自己的槽），槽外地址不被任何
+  区域覆盖；`FAULT` 只清故障槽的 active 位、只置它的 fault
   位并保持其他槽与 resident mask 不变，`FAULTED` 只能经 `RESTARTING` 回到
   `ACTIVE`；槽外指针、未激活槽和缺失 capability 全部 fail closed。把故障
   路径的 active 位清除改成置位的变异会被 negative 报出。

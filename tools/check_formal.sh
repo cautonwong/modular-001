@@ -123,7 +123,7 @@ if need cbmc; then
     # The real arc_diag_node reservation is included by the harness; the
     # four-slot loops need --unwind 5 for the unwinding assertions. The
     # mutation negative breaks the active-bit clear on a module fault.
-    cbmc_check "Profile M MPU slot isolation" 400 \
+    cbmc_check "Profile M MPU slot isolation" 404 \
         "$ROOT/formal/cbmc/mpu_slot_isolation.c" \
         "$ROOT/components/mod_abi/nd_mod_slot.c" \
         -I "$ROOT" \

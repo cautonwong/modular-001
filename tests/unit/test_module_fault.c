@@ -32,11 +32,18 @@ static int region_covers(const nd_mpu_region_t *region, uintptr_t address)
     return value >= region_base(region) && value <= region_last(region);
 }
 
-/* AP[2:1] == 0b00 is read-write at both privilege levels; XN bit 0 denies
- * execution; RLAR EN bit 0 enables the region. */
+/* ARMv8-M AP[2:1]: 00 RW privileged-only, 01 RW any privilege, 10 RO
+ * privileged-only, 11 RO any privilege. Module code runs unprivileged, so a
+ * slot is writable by it only at AP=0b01. XN bit 0 denies execution; RLAR EN
+ * bit 0 enables the region. */
+static uint32_t region_ap(const nd_mpu_region_t *region)
+{
+    return (region->rbar >> 1) & (uint32_t)3u;
+}
+
 static int region_writable(const nd_mpu_region_t *region)
 {
-    return (region->rbar & ((uint32_t)3u << 1)) == 0u;
+    return region_ap(region) == 1u;
 }
 
 static int region_executable(const nd_mpu_region_t *region)
@@ -105,6 +112,8 @@ static void test_mpu_regions_are_aligned_and_typed(void)
             data->rlar);
         TEST_ASSERT_TRUE(region_enabled(code));
         TEST_ASSERT_TRUE(region_enabled(data));
+        TEST_ASSERT_EQUAL_UINT32(3u, region_ap(code));
+        TEST_ASSERT_EQUAL_UINT32(1u, region_ap(data));
         TEST_ASSERT_TRUE(region_executable(code));
         TEST_ASSERT_FALSE(region_writable(code));
         TEST_ASSERT_FALSE(region_executable(data));

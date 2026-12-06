@@ -77,7 +77,8 @@ mpu_align_bytes = 32
 
 The target build links `core0/module_slots.c` into the live core0 image with
 those values. It exports the 32-byte-aligned static descriptor table and the
-ARMv8-M RBAR/RLAR pair per slot (code RX, data RW+XN); `core0/main.c` programs
+ARMv8-M RBAR/RLAR pair per slot (code AP=0b11 RX, data AP=0b01 RW+XN, usable
+by unprivileged module code); `core0/main.c` programs
 the MPU through `nd_mpu_configure_slot`, and the linker keeps the resident
 image and stack below the slot spans. The lifecycle (ACTIVE, FAULTED,
 RESTARTING, INACTIVE), the mask effects and the syscall pointer/capability

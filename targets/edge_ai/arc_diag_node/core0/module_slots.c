@@ -73,28 +73,43 @@ _Static_assert(ND_SLOT_RAM_END <= ND_CORE0_SHARED_BASE,
 
 /* ARMv8-M RBAR: BASE[31:5], SH[4:3], AP[2:1], XN[0].
  * ARMv8-M RLAR: LIMIT[31:5], PXN[4], AttrIndx[3:1], EN[0].
+ * AP[2:1] is 00 RW privileged-only, 01 RW any privilege, 10 RO
+ * privileged-only, 11 RO any privilege. The slot regions must be usable by
+ * unprivileged module code, so code is AP=0b11 (RO any) and data AP=0b01
+ * (RW any); XN=0 on code and XN=1 on data complete the model.
  * MAIR0 index 0 is normal write-back/write-allocate (set by the SoC setup). */
 #define ND_MPU_BASE_MASK 0xFFFFFFE0u
 #define ND_MPU_LIMIT_MASK 0xFFFFFFE0u
-#define ND_MPU_AP_RO ((uint32_t)2u << 1)
-#define ND_MPU_AP_RW ((uint32_t)0u << 1)
+#define ND_MPU_AP_RO_ANY ((uint32_t)3u << 1)
+#define ND_MPU_AP_RW_ANY ((uint32_t)1u << 1)
 #define ND_MPU_XN ((uint32_t)1u << 0)
 #define ND_MPU_RLAR_EN ((uint32_t)1u << 0)
 
+#define ND_MPU_CODE_RBAR(base) \
+    (((uint32_t)(base) & ND_MPU_BASE_MASK) | ND_MPU_AP_RO_ANY)
+#define ND_MPU_CODE_RLAR(base) \
+    ((((uint32_t)(base) + ND_MOD_SLOT_FLASH_BYTES - 1u) \
+          & ND_MPU_LIMIT_MASK) | ND_MPU_RLAR_EN)
+#define ND_MPU_DATA_RBAR(base) \
+    (((uint32_t)(base) & ND_MPU_BASE_MASK) | ND_MPU_AP_RW_ANY | ND_MPU_XN)
+#define ND_MPU_DATA_RLAR(base) \
+    ((((uint32_t)(base) + ND_MOD_SLOT_RAM_BYTES - 1u) \
+          & ND_MPU_LIMIT_MASK) | ND_MPU_RLAR_EN)
+
+_Static_assert((ND_MPU_AP_RO_ANY >> 1) == 0x3u,
+               "code slots must use ARMv8-M AP=0b11 (RO any privilege)");
+_Static_assert((ND_MPU_AP_RW_ANY >> 1) == 0x1u,
+               "data slots must use ARMv8-M AP=0b01 (RW any privilege)");
+_Static_assert((ND_MPU_CODE_RBAR(ND_MOD_SLOT_FLASH_BASE) & 0x7u) == 0x6u,
+               "code RBAR must encode AP=0b11 with XN=0");
+_Static_assert((ND_MPU_DATA_RBAR(ND_MOD_SLOT_RAM_BASE) & 0x7u) == 0x3u,
+               "data RBAR must encode AP=0b01 with XN=1");
+
 #define ND_MPU_CODE_REGION(base)                                          \
-    {                                                                     \
-        ((uint32_t)(base) & ND_MPU_BASE_MASK) | ND_MPU_AP_RO,             \
-        (((uint32_t)(base) + ND_MOD_SLOT_FLASH_BYTES - 1u)                \
-             & ND_MPU_LIMIT_MASK) | ND_MPU_RLAR_EN                        \
-    }
+    { ND_MPU_CODE_RBAR(base), ND_MPU_CODE_RLAR(base) }
 
 #define ND_MPU_DATA_REGION(base)                                          \
-    {                                                                     \
-        ((uint32_t)(base) & ND_MPU_BASE_MASK) | ND_MPU_AP_RW              \
-            | ND_MPU_XN,                                                  \
-        (((uint32_t)(base) + ND_MOD_SLOT_RAM_BYTES - 1u)                  \
-             & ND_MPU_LIMIT_MASK) | ND_MPU_RLAR_EN                        \
-    }
+    { ND_MPU_DATA_RBAR(base), ND_MPU_DATA_RLAR(base) }
 
 #define ND_SLOT(i)                                                       \
     {                                                                    \

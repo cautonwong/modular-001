@@ -5,7 +5,8 @@
  * the product.toml values) and links nd_mod_slot.c, so the proven objects are
  * the shipping ones. It proves:
  *   - every RBAR/RLAR pair is 32-byte aligned, enabled, covers exactly its
- *     reserved span and encodes code RX / data RW+XN;
+ *     reserved span and encodes code AP=0b11/XN=0 and data AP=0b01/XN=1, so
+ *     unprivileged modules can fetch and write their own slots;
  *   - a write to the code slot or an execution from the data slot is denied
  *     by the decoded MPU permissions (out-of-slot addresses are not covered);
  *   - a fault event clears only the faulting slot's active bit, sets only its
@@ -44,9 +45,17 @@ static int region_contains(const nd_mpu_region_t *region, uint32_t address)
     return address >= region_base(region) && address <= region_last(region);
 }
 
+/* ARMv8-M AP[2:1]: 00 RW privileged-only, 01 RW any privilege, 10 RO
+ * privileged-only, 11 RO any privilege. Modules run unprivileged, so their
+ * slots must use 0b11 (code) and 0b01 (data). */
+static uint32_t region_ap(const nd_mpu_region_t *region)
+{
+    return (region->rbar >> 1) & (uint32_t)3u;
+}
+
 static int region_writable(const nd_mpu_region_t *region)
 {
-    return (region->rbar & ((uint32_t)3u << 1)) == 0u;
+    return region_ap(region) == 1u;
 }
 
 static int region_executable(const nd_mpu_region_t *region)
@@ -103,12 +112,23 @@ static void prove_region_table(void)
         __CPROVER_assert(!region_contains(data,
                                          ram_base + ND_MOD_SLOT_RAM_BYTES),
                          "a byte past the data slot is not covered");
+        __CPROVER_assert(region_ap(code) == 3u,
+                         "code AP is 0b11 (RO at any privilege level)");
+        __CPROVER_assert(region_ap(data) == 1u,
+                         "data AP is 0b01 (RW at any privilege level)");
         __CPROVER_assert(region_executable(code) && !region_writable(code),
                          "code slot is read-only and executable");
         __CPROVER_assert(region_writable(data) && !region_executable(data),
                          "data slot is read-write and execute-never");
-        /* Decoded MPU access check: a module write to its code slot and an
-         * execution from its data slot both fail. */
+        /* Decoded MPU access check: an unprivileged module can fetch its code
+         * slot and write its data slot, but a write to the code slot and an
+         * execution from the data slot both fail. */
+        __CPROVER_assert(region_contains(code, flash_base)
+                             && region_executable(code),
+                         "module fetch inside its code slot is allowed");
+        __CPROVER_assert(region_contains(data, ram_base)
+                             && region_writable(data),
+                         "module write inside its data slot is allowed");
         __CPROVER_assert(!(region_contains(code, flash_base)
                            && region_writable(code)),
                          "out-of-permission write to the code slot is denied");

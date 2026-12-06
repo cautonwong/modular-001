@@ -73,8 +73,9 @@ the module RAM slot base, so resident and module memory cannot overlap.
 
 `product.toml [modules]` reserves four 64 KiB flash and 8 KiB RAM slots.
 `core0/module_slots.c` derives the static descriptor table and one ARMv8-M
-RBAR/RLAR pair per slot (code RX, data RW+XN) from those values, with
-`_Static_assert` alignment and containment checks. `core0/main.c` programs
+RBAR/RLAR pair per slot (code AP=0b11 RX, data AP=0b01 RW+XN, usable by
+unprivileged module code) from those values, with `_Static_assert` alignment
+and containment checks. `core0/main.c` programs
 the MPU through `infra/soc/nxp/mcxn947/mpu.c`. `tools/checks/check_renode_parity.py`
 checks the Renode profiles against the built ELFs and this reservation. The
 module lifecycle (ACTIVE, FAULTED, RESTARTING, INACTIVE) and the syscall

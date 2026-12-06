@@ -196,7 +196,8 @@ def profile_m_mpu_slots(ctx):
     # alignment, containment and permission assertions.
     assert "_Static_assert" in slots
     assert "aligned(ND_MOD_MPU_ALIGN_BYTES)" in slots
-    assert "ND_MPU_AP_RO" in slots
+    assert "ND_MPU_AP_RO_ANY" in slots
+    assert "ND_MPU_AP_RW_ANY" in slots
     assert "ND_MPU_XN" in slots
     assert "ND_MPU_RLAR_EN" in slots
 
