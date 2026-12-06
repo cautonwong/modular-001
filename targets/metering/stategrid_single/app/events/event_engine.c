@@ -436,11 +436,6 @@ static nd_event_transition_t step_rtc_err(struct mbase_control_block_t *m, event
     nd_mbase_RTCErrS_duration(m) = view.duration;
     return r;
 }
-static nd_event_transition_t step_power_abnormal(struct mbase_control_block_t *m, event_state_t *s, uint8_t active)
-{
-    STEP_ACC(nd_mbase_PowerAbnormalS_duration(m), nd_mbase_PowerAbnormalS_acc_time(m),
-             nd_generic_event_step(nd_generic_event_state_of(&s->generic), 1, 0));
-}
 static const event_desc_t event_table[] = {
     {OverCurrentAS, step_over_current}, {PowerOffS, step_power_off}, {SwitchErrS, step_switch_err}, {ZeroLineErrS, step_neutral_current},
     {CoverOpenS, step_cover_open}, {RTCErrS, step_rtc_err}, {EmuErrS, step_emu_err}, };
@@ -449,7 +444,7 @@ int event_pro(void *instance, void *pipeline, void *mesg)
     (void)mesg;
     struct mbase_control_block_t *m = mbase_of(instance);
     for (uint8_t i = 0; i < (uint8_t)(sizeof(event_table) / sizeof(event_table[0])); i++) {
-        event_state_t storage;
+        event_state_t storage = {0};
         uint16_t id = event_table[i].record_id;
         nd_event_transition_t r = event_table[i].step(m, &storage, get_activeflag(instance, id));
         if (r == ND_EVENT_STARTED) {

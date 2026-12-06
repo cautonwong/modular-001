@@ -140,7 +140,7 @@ IOStateCheck
    （`components/protocol/dl645/645id_table.h:111`、
    `targets/metering/stategrid_single/app/display.c:266`）；32 位 ARM 布局不变。
 5. `Rtc_Prossecc` 在每秒第 20 秒调用 `read_mcu_rtc` 对时
-   （`targets/metering/stategrid_single/app/tariff/legacy/touFee.c:321`）。主机桩必须让时间
+   （`targets/metering/stategrid_single/app/tariff/tariff_engine.c:163`）。主机桩必须让时间
    前进，否则秒数会卡在 20。
 6. target 主循环无条件调用看门狗、IRQ 泵、电源监控和
    `cpu_sleep_manage`；WIN32 之外没有宿主保护。孪生用桩承接。

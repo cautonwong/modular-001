@@ -1,4 +1,4 @@
-# path name line
+# path name line (--allow-raise: W3-03 edge_ai/arc_diag_node: caller-owned static Tensor Arena, FreeRTOS static task/idle storage, shared-SRAM mailbox blob and the composition-root app instance; all under targets/, no shared-layer mutable global)
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12
