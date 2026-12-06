@@ -7,6 +7,11 @@
 Accepted（planner Option A，2026-12-05）。ADR 编号 0007 已保留给 W2-04 的
 `0007-formal-verification-consolidation.md`，本决定顺延为 0008。
 
+W4-02 amendment（2026-12-06）：本 ADR 的 RAM 延期条款被取代。三链路共享
+APDU 工作区由显式租约状态机管理后 RAM+stack 实测 25,904 B（79.1%），
+`ram_target_deferred` 删除，`ram_limit` 收紧为 26,214 B。ROM 地板同步下移到
+实测 191,100 B。
+
 ## Context
 
 State Grid 单相表在 V8500（256 KiB Flash / 32 KiB RAM）上同时承载
@@ -57,3 +62,48 @@ State Grid 的 100 KiB 保持为 ENDSTATE 的长期目标，需 W4–W8 杠杆�
 
 出现以下任一情况时重新评估：新增 W4–W8 级 ROM 杠杆并实测低于 191,736 B；
 协议重写改变 698/645 代码形态；硬件 Flash 或 RAM 容量变化。
+
+## W4-02 amendment: shared 698 APDU work area and the new floor
+
+Date: 2026-12-06.
+
+### Decision
+
+- 三条 698 链路不再各持一份 2,048 B APDU + 2,048 B response 引擎。每条链路只
+  保留紧凑的 `nd698_engine_t` 槽（`ND698_ENGINE_STORAGE_MAX` 上界 704 B）、
+  544 B 请求环和链路元数据；整个产品共享一个 `nd698_apdu_work_t`（2,048 B
+  请求 + 2,048 B 响应），由持有者在一次事务内独占。分段传输跨 poll 周期时
+  持有者保持独占，另一链路的完整帧被丢弃而不是覆写持有者字节。
+- `tools/elf_budgets.toml` 删除 `ram_target_deferred`，`ram_limit = 26214`；
+  `link.ld` 的 RAM 断言同步收紧到 26,214 B。
+- 三条 698 链路的共享工作区由显式 `nd698_lease_t` 六态租约管理
+  （`IDLE/RX_SEG/RX_SEG_CONFIRM/RSP_SINGLE/TX_SEG_READY/TX_SEG_WAIT`），
+  唯一不变量 `(lease != IDLE) <==> (work->owner == engine)` 由
+  `lease_enter()`/`lease_abort()` 维护。无应答/广播帧立即释放，分段接收在
+  2 字节确认期间保持所有权，30 秒租约超时和 `nd698_engine_disconnect()` 都会
+  中止停滞的分段发送/接收。
+- 协议、A-XDR、report 与 645 的重写把 GNU link-check 实测 ROM 从 191,644 B
+  降到 191,100 B；`rom_limit = 191096` 配 128 B 容差，上限 191,224 B，严格低于
+  W4-01 的 191,728 B。
+
+### Evidence
+
+- GNU link-check：ROM load span 191,100 B；静态 RAM 24,276 B；最坏调用图栈
+  1,628 B；RAM+stack 25,904 B = 79.1% of 32,768 B。租约状态没有增加引擎槽
+  （仍是 24,276 B 静态 RAM）。
+- `tests/unit/test_multi_link_interleaved.c`：三链路逐字节交错、分段传输期间
+  跨链路请求、698+645 交错，以及三个所有权回归用例（无应答立即释放、分段
+  接收跨确认保持所有权并拒绝竞争链路、tick 超时与 disconnect 释放停滞的
+  TX/RX），ASan/UBSan 下零交叉破坏。三个回归用例在 254e02a1 引擎上分别失败。
+- State Grid 验收 116/116、IDIS 17/17、host:strict、host:sim-san、fuzz 8×10k、
+  CBMC 698（259 属性，含更新后的变异负例）、TLA+ 五模型与 trace replay 全部
+  通过，见 W4-02 报告。
+- 协议 LOC：W4-02 的过渡 bar 要求 `code_loc <= 4,100`（自 5,200）和目录
+  `total <= 4,700`（自 5,936）。实测交付 `code_loc 4,861`、`total 5,494`
+  （blank 424、注释 209），真实净减 339 行代码，未达 bar；空格/注释、行长、
+  单行函数、堆叠 case、多分号检查均通过（未用删空行或注释的方式）。四个数据
+  结构的总节省低于设计估算，且租约状态机本身在 `nd698_engine.c` 增加了显式
+  状态；该文件按既有 `--allow-raise` 机制记录了一次带理由的逐文件上调，目录
+  total 仍下降。ENDSTATE 的 `< 3,000` 终态需要后续的 SoA 统一派发引擎
+  （用生成的数据面表替换按对象类手写的 dispatch/编码路径），不在 W4-02 内
+  延期，等待 planner 决策。

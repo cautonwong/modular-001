@@ -85,7 +85,7 @@ if need cbmc; then
     # The remaining count is symbolic; recursive structured values are covered
     # by tests/unit/test_nd698_axdr_codec.c because CBMC 5.12 cannot encode that
     # recursion at a useful size.
-    cbmc_check "698 A-XDR bounded length decoder" 349 \
+    cbmc_check "698 A-XDR bounded length decoder" 259 \
         "$ROOT/formal/cbmc/axdr_698_len.c" \
         "$ROOT/components/protocol/dl698/nd698_axdr_codec.c" \
         -I "$ROOT" \

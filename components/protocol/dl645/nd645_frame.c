@@ -72,6 +72,12 @@ nd645_frame_result_t nd645_frame_parse(const uint8_t *buf, uint16_t len,
     return ND645_FRAME_OK;
 }
 
+static void tx_byte(uint8_t *buf, uint16_t *pos, uint8_t *cs, uint8_t value)
+{
+    buf[(*pos)++] = value;
+    *cs = (uint8_t)(*cs + value);
+}
+
 int nd645_frame_tx(nd_mut_span_t out, const uint8_t tsa[ND645_ADDR_LEN],
                    uint8_t ctrl, const uint8_t *data, uint16_t data_len,
                    uint8_t segment_no)
@@ -81,8 +87,6 @@ int nd645_frame_tx(nd_mut_span_t out, const uint8_t tsa[ND645_ADDR_LEN],
     uint16_t i;
     uint8_t cs = 0;
     uint8_t append = segment_no != 0u ? 1u : 0u;
-    uint8_t len_byte = (uint8_t)(data_len + append);
-    uint8_t value;
 
     total = (uint16_t)(ND645_PREAMBLE_LEN + 1u + ND645_ADDR_LEN + 1u + 1u
                        + 1u + data_len + append + 2u);
@@ -92,27 +96,18 @@ int nd645_frame_tx(nd_mut_span_t out, const uint8_t tsa[ND645_ADDR_LEN],
     for (i = 0; i < ND645_PREAMBLE_LEN; i++) {
         out.ptr[pos++] = ND645_PREAMBLE;
     }
-    out.ptr[pos++] = ND645_START;
-    cs = (uint8_t)(cs + ND645_START);
+    tx_byte(out.ptr, &pos, &cs, ND645_START);
     for (i = 0; i < ND645_ADDR_LEN; i++) {
-        out.ptr[pos++] = tsa[i];
-        cs = (uint8_t)(cs + tsa[i]);
+        tx_byte(out.ptr, &pos, &cs, tsa[i]);
     }
-    out.ptr[pos++] = ND645_START;
-    cs = (uint8_t)(cs + ND645_START);
-    out.ptr[pos++] = ctrl;
-    cs = (uint8_t)(cs + ctrl);
-    out.ptr[pos++] = len_byte;
-    cs = (uint8_t)(cs + len_byte);
+    tx_byte(out.ptr, &pos, &cs, ND645_START);
+    tx_byte(out.ptr, &pos, &cs, ctrl);
+    tx_byte(out.ptr, &pos, &cs, (uint8_t)(data_len + append));
     for (i = 0; i < data_len; i++) {
-        value = (uint8_t)(data[i] + ND645_OFFSET);
-        out.ptr[pos++] = value;
-        cs = (uint8_t)(cs + value);
+        tx_byte(out.ptr, &pos, &cs, (uint8_t)(data[i] + ND645_OFFSET));
     }
     if (append != 0u) {
-        value = (uint8_t)(segment_no + ND645_OFFSET);
-        out.ptr[pos++] = value;
-        cs = (uint8_t)(cs + value);
+        tx_byte(out.ptr, &pos, &cs, (uint8_t)(segment_no + ND645_OFFSET));
     }
     out.ptr[pos++] = cs;
     out.ptr[pos++] = ND645_END;

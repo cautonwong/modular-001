@@ -35,7 +35,7 @@
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_`、`stategrid_`、`dl698_` 或 `resource_tool_` 前缀的 `*_bind` 符号即失败 |
 | 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 和 `docs/plans` 里的临时或仓库外路径（`/tmp`、`/home`、`/root`、`/var/tmp`） |
 | 依赖方向、端口与组合根 | `check:layers`、`check:components`；后者对 manifest 依赖和解析后的 include 图做 DFS 环检测与传递 BFS 越层检测，失败时打印完整路径；例外只能登记 FORBIDDEN 边，未被用到即失败 |
-| 协议行数只降 | `check:protocol-size` 对比 `tools/protocol_size_baseline.txt` 的逐文件与 `total` 上限（范围 `components/protocol/dl698` + `dl645`，不含 DLMS）；新文件超过 200 行必须登记；终态上限 <3,000 |
+| 协议行数只降 | `check:protocol-size` 对比 `tools/protocol_size_baseline.txt` 的逐文件与 `total` 上限（范围 `components/protocol/dl698` + `dl645`，不含 DLMS）；新文件超过 200 行必须登记；终态上限 <3,000。W4-02 实测 total 5,494 / code_loc 4,861（基线 5,936 / 5,200），未达该单元的 4,700 / 4,100 过渡 bar；<3,000 需要后续 SoA 统一派发引擎（生成的数据面表替代按对象类手写的 dispatch/编码路径），不得靠删空行、删注释或移出目录达成 |
 | 目录形状棘轮 | `check:folder-shape`：同一目录里 `x_` 前缀有 2 个以上兄弟且无 `x/` 子目录即违规；超过 50 个源文件的目录只告警；baseline 只降 |
 | 证据与输入同步 | `check:evidence-stale`：输入 digest 变而 revision 不变、revision 变而 digest 不变都失败；`--write` 同 revision 需 `--reason` |
 | baseline 更新不得静默抬高 | `check:public-structs`、`check:unused-result`、`check:mutable-globals`、`check:protocol-size`、`check:folder-shape`、`check:user-alloc` 的 `--update` 只允许删条目和降低；新增或抬高需 `--allow-raise "<理由>"`，理由写入 baseline 头注释 |

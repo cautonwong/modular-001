@@ -7,6 +7,7 @@
 
 #include "components/profiles/stategrid_single/include/dl698_report_port.h"
 #include "targets/metering/stategrid_single/app/dl698_record_port.h"
+#include "components/protocol/dl698/nd698_engine.h"
 #include "components/protocol/dl698/parameter_port.h"
 #include "targets/metering/stategrid_single/app/display/display_data_port.h"
 #include "components/profiles/stategrid_single/include/freeze_data_port.h"
@@ -54,6 +55,8 @@ typedef struct stategrid_context_t
      * from the 698 resource block once in the composition root. */
     uint8_t *dl698_scratch;
     uint8_t *dl698_tx;
+    /* One APDU work area serves every 698 link; its owner serializes use. */
+    nd698_apdu_work_t *dl698_work;
     struct tm time;
     struct upgrade_info_t upgrade_info;
     struct fifo_t pipe_rtc;

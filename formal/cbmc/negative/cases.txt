@@ -11,7 +11,7 @@
 # enforces that coverage.
 axdr_length_overflow_released@axdr_length.c@components/protocol/dlms/src/nd_axdr.c@input@@--unwind 1@s/if (value > 0xFFFFu) {/if (0) {/
 axdr_skip_position_bound_released@axdr_skip.c@components/protocol/dlms/src/nd_axdr.c@input@@--unwind 1@s/length > reader->len - reader->pos/length > reader->len/
-axdr_698_form_bounds_released@axdr_698_len.c@components/protocol/dl698/nd698_axdr_codec.c@input@@--unwind 3 --unwinding-assertions@s/if (len > (uint16_t)(remaining - off)) { return 0; }/if (0) { return 0; }/;s/len = avail >= 3 ? 3 : 0;/len = 3;/
+axdr_698_form_bounds_released@axdr_698_len.c@components/protocol/dl698/nd698_axdr_codec.c@input@@--unwind 3 --unwinding-assertions@s/if (payload > (uint16_t)(avail - total)) {/if (0) {/;s/if (len > (uint16_t)(remaining - off)) {/if (0) {/
 ota_magic_check_bypassed@ota_header.c@components/services/ota_verify/ota_verify.c@input@@--unwind 65 --unwinding-assertions@s/if (hdr.magic != ND_OTA_HDR_MAGIC) {/if (0) {/
 pulse_header_stale_generation_accepted@pulse_headers.c@components/storage/engine/pulse_store.c@input@@--nondet-static --unwind 16@s/|| header.generation != journal->generation) {/|| 0) {/
 profile_slot_length_bound_released@profile_slot.c@components/profiles/idis_pack3/cosem/nd_profile_store.c@include@domains/common/store.c@--nondet-static --unwind 129 --unwinding-assertions@s/length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE/length <= profile->slot_size/

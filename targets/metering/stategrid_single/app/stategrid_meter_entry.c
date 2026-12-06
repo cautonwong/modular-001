@@ -90,6 +90,7 @@ typedef struct
     nd_dl698_esam_ctx_t esam_ctx;
     nd_dl698_connect_ctx_t connect_ctx;
     nd698_rx_frame_t shadow;
+    nd_mut_span_t rx;
 } stategrid_698_link_t;
 
 static stategrid_698_link_t link_4851;
@@ -364,8 +365,10 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     struct fifo_t *fifo;
     uint8_t *buffer;
     uint8_t *out_buf;
+    uint8_t *rx_buf;
 
-    if ((ctx->dl698_scratch == NULL) || (ctx->dl698_tx == NULL)) {
+    if ((ctx->dl698_scratch == NULL) || (ctx->dl698_tx == NULL)
+        || (ctx->dl698_work == NULL)) {
         return false;
     }
 
@@ -406,8 +409,10 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     fifo = link->out;
     out_buf = nd_malloc(p_instance, control_block_698_name,
                         STG_698_TX_SIZE);
+    rx_buf = nd_malloc(p_instance, control_block_698_name,
+                       STG_698_RX_RING_SIZE);
     if ((link->in == NULL) || (buffer == NULL) || (link->out == NULL)
-        || (out_buf == NULL)) {
+        || (out_buf == NULL) || (rx_buf == NULL)) {
         return false;
     }
     fifoBuf_init(link->in, buffer, STG_698_WIRE_FRAME_MAX);
@@ -422,7 +427,10 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     }
 
     link->meter = ctx;
+    link->rx = (nd_mut_span_t){ rx_buf, STG_698_RX_RING_SIZE, 0 };
     bind.scratch = (nd_mut_span_t){ ctx->dl698_scratch, STG_698_SCRATCH_SIZE, 0 };
+    bind.work = ctx->dl698_work;
+    bind.rx = link->rx;
     bind.object_port = dl698_object_port();
     bind.object_ctx = ctx;
     bind.record_port = dl698_record_port();

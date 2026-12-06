@@ -6,6 +6,25 @@
 #include "components/protocol/dl698/nd698_engine.h"
 #include "components/protocol/dl698/nd698_frame.h"
 
+#define TEST_WORK_BYTES 2048u
+#define TEST_RX_BYTES 544u
+
+static nd698_apdu_work_t g_work;
+static uint8_t g_work_apdu[TEST_WORK_BYTES];
+static uint8_t g_work_response[TEST_WORK_BYTES];
+static uint8_t g_rx_ring[TEST_RX_BYTES];
+
+static void bind_work(nd698_engine_bind_t *bind)
+{
+    memset(&g_work, 0, sizeof(g_work));
+    g_work.apdu = g_work_apdu;
+    g_work.apdu_cap = TEST_WORK_BYTES;
+    g_work.response = g_work_response;
+    g_work.response_cap = TEST_WORK_BYTES;
+    bind->work = &g_work;
+    bind->rx = (nd_mut_span_t){ g_rx_ring, TEST_RX_BYTES, 0 };
+}
+
 /* The canonical corpus frame is a GET normal request; with no object port the
  * engine still runs frame -> request -> handler and answers an error frame. */
 
@@ -41,6 +60,7 @@ static void test_canonical_get_round_trip(void)
     TEST_ASSERT_TRUE(nd698_engine_size() <= sizeof(storage));
     memset(&bind, 0, sizeof(bind));
     bind.channel = ND698_CHL_RS485_1;
+    bind_work(&bind);
     nd698_engine_init(storage, sizeof(storage), &bind);
 
     for (size_t i = 0; i < sizeof(canonical); i++) {
@@ -65,6 +85,7 @@ static void test_effects_and_dropped_start_empty(void)
 
     memset(&bind, 0, sizeof(bind));
     bind.channel = ND698_CHL_RS485_1;
+    bind_work(&bind);
     nd698_engine_init(storage, sizeof(storage), &bind);
     TEST_ASSERT_EQUAL_UINT8(0, nd698_engine_take_effects(storage, effects, 8));
     TEST_ASSERT_EQUAL_UINT32(0, nd698_engine_effects_dropped(storage));
@@ -81,6 +102,7 @@ static void test_tick_advances_time_without_session(void)
 
     memset(&bind, 0, sizeof(bind));
     bind.channel = ND698_CHL_RS485_1;
+    bind_work(&bind);
     nd698_engine_init(storage, sizeof(storage), &bind);
     nd698_engine_tick(storage, 500);
     TEST_ASSERT_EQUAL_INT(0, nd698_engine_take_response(

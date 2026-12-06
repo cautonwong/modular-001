@@ -4,6 +4,5 @@ components/core/fifo/fifo.c -Wconversion 9
 components/core/fifo/fifo.c -Wsign-conversion 1
 components/core/utils/bitarithm.h -Wconversion 1
 components/core/utils/bitarithm.h -Wsign-conversion 1
-components/protocol/dl698/nd698_axdr_codec.c -Wconversion 2
-domains/telemetry/events/pq.c -Wconversion 7
 components/profiles/idis_pack3/cosem/classes/nd_ic_setup.c -Wconversion 1
+domains/telemetry/events/pq.c -Wconversion 7

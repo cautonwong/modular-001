@@ -90,110 +90,98 @@ void nd645_request_decode(nd645_request_t *request, const uint8_t *buf,
     request->sa = SA_TYPE_NONE645;
 }
 
-static nd645_route_t route_object(nd_dl645_action_t action, uint16_t offset,
-                                  uint8_t readback)
-{
-    nd645_route_t route;
+/* Address gate a control byte applies before its route is taken. */
+enum {
+    ND645_MATCH_ANY = 0,
+    ND645_MATCH_EXACT,
+    ND645_MATCH_WILD,
+    ND645_MATCH_BROADCAST,   /* all-0xAA and no data */
+    ND645_MATCH_WRITE_DI     /* exact, or wildcard carrying the DI id */
+};
 
-    route.dispatch = ND645_DISPATCH_OBJECT;
-    route.action = action;
-    route.rx_offset = offset;
-    route.readback = readback;
-    return route;
+typedef struct {
+    uint8_t ctrl;
+    uint8_t match;
+    uint8_t dispatch;
+    uint8_t action;
+    uint16_t rx_offset;
+    uint8_t readback;
+} nd645_route_desc_t;
+
+/* The legacy control-byte dispatch table, one row per accepted control. */
+static const nd645_route_desc_t k_routes[] = {
+    { 0x01, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_UPGRADE_IMAGE_READ, 10, 1 },
+    { 0x04, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_UPGRADE_IMAGE_WRITE, 10, 1 },
+    { 0x03, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_SECURITY_AUTHENTICATE, 10, 1 },
+    { 0x08, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_TIME_ADJUST, 0, 0 },
+    { 0x11, ND645_MATCH_WILD, ND645_DISPATCH_OBJECT, ND_DL645_READ_DI, 10, 1 },
+    { 0x12, ND645_MATCH_EXACT, ND645_DISPATCH_FOLLOW, 0, 0, 0 },
+    { 0x13, ND645_MATCH_BROADCAST, ND645_DISPATCH_ADDRESS, 0, 0, 0 },
+    { 0x14, ND645_MATCH_WRITE_DI, ND645_DISPATCH_OBJECT, ND_DL645_WRITE_DI, 10, 1 },
+    { 0x15, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_WRITE_ADDRESS, 0, 0 },
+    { 0x16, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_FREEZE_RECORD, 0, 0 },
+    { 0x17, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_SET_BAUD, 0, 0 },
+    { 0x1A, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CLEAR_METER, 0, 1 },
+    { 0x1B, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CLEAR_EVENTS, 0, 1 },
+    { 0x1C, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CONTROL_REMOTE, 0, 1 },
+    { 0x1D, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CONTROL_MULTIPORT, 0, 0 },
+    { 0x1F, ND645_MATCH_EXACT, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_VENDOR, 10, 1 },
+    { ND645_LONG_CTRL, ND645_MATCH_EXACT, ND645_DISPATCH_OBJECT, ND_DL645_UPGRADE_FILE, 11, 1 },
+    { 0x60, ND645_MATCH_WILD, ND645_DISPATCH_OBJECT, ND_DL645_READ_CALIBRATION, 10, 1 },
+    { 0x61, ND645_MATCH_WILD, ND645_DISPATCH_OBJECT, ND_DL645_WRITE_CALIBRATION, 10, 1 },
+};
+
+static nd645_route_t route_make(nd645_dispatch_t dispatch,
+                                nd_dl645_action_t action, uint16_t offset,
+                                uint8_t readback)
+{
+    return (nd645_route_t){ dispatch, action, offset, readback };
 }
 
-static nd645_route_t route_silent(void)
+static int route_match(uint8_t match, uint8_t addr[ND645_ADDR_LEN],
+                       const uint8_t tsa[ND645_ADDR_LEN],
+                       const nd645_request_t *request)
 {
-    nd645_route_t route;
-
-    route.dispatch = ND645_DISPATCH_SILENT;
-    route.action = (nd_dl645_action_t)0;
-    route.rx_offset = 0;
-    route.readback = 0;
-    return route;
-}
-
-static nd645_route_t route_dispatch(nd645_dispatch_t dispatch)
-{
-    nd645_route_t route = route_silent();
-
-    route.dispatch = dispatch;
-    return route;
+    switch (match) {
+    case ND645_MATCH_ANY:
+        return 1;
+    case ND645_MATCH_EXACT:
+        return nd645_addr_match(addr, tsa, 0) == 0u;
+    case ND645_MATCH_WILD:
+        return nd645_addr_match(addr, tsa, 1) == 0u;
+    case ND645_MATCH_BROADCAST:
+        return (nd645_addr_all(addr, 0xAAu) == 0u)
+               && (request->data_len == 0u);
+    default: /* ND645_MATCH_WRITE_DI */
+        return (nd645_addr_match(addr, tsa, 0) == 0u)
+               || ((nd645_addr_match(addr, tsa, 1) == 0u)
+                   && (request->id == 0xA8000100u));
+    }
 }
 
 nd645_route_t nd645_request_route(const nd645_request_t *request,
                                   uint8_t frame_addr[ND645_ADDR_LEN],
                                   const uint8_t tsa[ND645_ADDR_LEN])
 {
-    switch (request->ctrl) {
-    case 0x01:
-        return route_object(ND_DL645_UPGRADE_IMAGE_READ, 10u, 1u);
-    case 0x04:
-        return route_object(ND_DL645_UPGRADE_IMAGE_WRITE, 10u, 1u);
-    case 0x03:
-        return route_object(ND_DL645_SECURITY_AUTHENTICATE, 10u, 1u);
-    case 0x08:
-        return route_object(ND_DL645_OTHER_TIME_ADJUST, 0u, 0u);
-    case 0x11:
-        if (nd645_addr_match(frame_addr, tsa, 1) == 0u) {
-            return route_object(ND_DL645_READ_DI, 10u, 1u);
+    const nd645_route_desc_t *row = NULL;
+    uint8_t i;
+
+    for (i = 0; i < (uint8_t)(sizeof(k_routes) / sizeof(k_routes[0])); i++) {
+        if (k_routes[i].ctrl == request->ctrl) {
+            row = &k_routes[i];
+            break;
         }
-        return route_silent();
-    case 0x12:
-        if (nd645_addr_match(frame_addr, tsa, 0) == 0u) {
-            return route_dispatch(ND645_DISPATCH_FOLLOW);
-        }
-        return route_silent();
-    case 0x13:
-        if ((nd645_addr_all(frame_addr, 0xAAu) == 0u)
-            && (request->data_len == 0u)) {
-            return route_dispatch(ND645_DISPATCH_ADDRESS);
-        }
-        return route_silent();
-    case 0x14:
-        if (nd645_addr_match(frame_addr, tsa, 0) == 0u) {
-            return route_object(ND_DL645_WRITE_DI, 10u, 1u);
-        }
-        if ((nd645_addr_match(frame_addr, tsa, 1) == 0u)
-            && (request->id == 0xA8000100u)) {
-            return route_object(ND_DL645_WRITE_DI, 10u, 1u);
-        }
-        return route_silent();
-    case 0x15:
-        return route_object(ND_DL645_OTHER_WRITE_ADDRESS, 0u, 0u);
-    case 0x16:
-        return route_object(ND_DL645_FREEZE_RECORD, 0u, 0u);
-    case 0x17:
-        return route_object(ND_DL645_OTHER_SET_BAUD, 0u, 0u);
-    case 0x1A:
-        return route_object(ND_DL645_CLEAR_METER, 0u, 1u);
-    case 0x1B:
-        return route_object(ND_DL645_CLEAR_EVENTS, 0u, 1u);
-    case 0x1C:
-        return route_object(ND_DL645_CONTROL_REMOTE, 0u, 1u);
-    case 0x1D:
-        return route_object(ND_DL645_CONTROL_MULTIPORT, 0u, 0u);
-    case 0x1F:
-        if (nd645_addr_match(frame_addr, tsa, 0) == 0u) {
-            return route_object(ND_DL645_OTHER_VENDOR, 10u, 1u);
-        }
-        return route_silent();
-    case ND645_LONG_CTRL:
-        if (nd645_addr_match(frame_addr, tsa, 0) == 0u) {
-            return route_object(ND_DL645_UPGRADE_FILE, 11u, 1u);
-        }
-        return route_silent();
-    case 0x60:
-        if (nd645_addr_match(frame_addr, tsa, 1) == 0u) {
-            return route_object(ND_DL645_READ_CALIBRATION, 10u, 1u);
-        }
-        return route_silent();
-    case 0x61:
-        if (nd645_addr_match(frame_addr, tsa, 1) == 0u) {
-            return route_object(ND_DL645_WRITE_CALIBRATION, 10u, 1u);
-        }
-        return route_silent();
-    default:
-        return route_object((nd_dl645_action_t)0, 0u, 0u);
     }
+    if (row == NULL) {
+        /* The legacy default still reaches the object port with action 0. */
+        return route_make(ND645_DISPATCH_OBJECT, (nd_dl645_action_t)0, 0u,
+                          0u);
+    }
+    if (route_match(row->match, frame_addr, tsa, request) == 0) {
+        return route_make(ND645_DISPATCH_SILENT, (nd_dl645_action_t)0, 0u,
+                          0u);
+    }
+    return route_make((nd645_dispatch_t)row->dispatch,
+                      (nd_dl645_action_t)row->action, row->rx_offset,
+                      row->readback);
 }

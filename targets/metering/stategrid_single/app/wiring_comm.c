@@ -1,5 +1,7 @@
 #include "wiring_stategrid.h"
 
+#include <string.h>
+
 void stategrid_comm_publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
 {
     nd_event_t event = { 0 };
@@ -55,13 +57,30 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
     {
         return -1;
     }
-    /* One scratch and one frame buffer serve all 698 links; the poll call is
-     * serial, so no two engines use them at once. */
+    /* One scratch, one frame buffer and one APDU work area serve all 698
+     * links; the poll call is serial and the work-area owner serializes any
+     * transaction that outlives one poll pass. */
     ctx->dl698_scratch = nd_malloc(instance, control_block_698_name,
                                    STG_698_SCRATCH_SIZE);
     ctx->dl698_tx = nd_malloc(instance, control_block_698_name,
                               STG_698_TX_SIZE);
-    if ((ctx->dl698_scratch == NULL) || (ctx->dl698_tx == NULL))
+    ctx->dl698_work = nd_malloc(instance, control_block_698_name,
+                                sizeof(nd698_apdu_work_t));
+    if ((ctx->dl698_scratch == NULL) || (ctx->dl698_tx == NULL)
+        || (ctx->dl698_work == NULL))
+    {
+        return -1;
+    }
+    memset(ctx->dl698_work, 0, sizeof(*ctx->dl698_work));
+    ctx->dl698_work->apdu =
+        nd_malloc(instance, control_block_698_name, STG_698_WORK_BUFFER_SIZE);
+    ctx->dl698_work->apdu_cap =
+        (ctx->dl698_work->apdu == NULL) ? 0 : STG_698_WORK_BUFFER_SIZE;
+    ctx->dl698_work->response =
+        nd_malloc(instance, control_block_698_name, STG_698_WORK_BUFFER_SIZE);
+    ctx->dl698_work->response_cap =
+        (ctx->dl698_work->response == NULL) ? 0 : STG_698_WORK_BUFFER_SIZE;
+    if ((ctx->dl698_work->apdu == NULL) || (ctx->dl698_work->response == NULL))
     {
         return -1;
     }

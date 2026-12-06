@@ -101,6 +101,22 @@ static void test_axdr_get_len_rejects_truncated_values(void)
         axdr_get_len(truncated_scalar, sizeof(truncated_scalar)));
 }
 
+/* Reserved tags between the scalar block and the 80..95 block must not index
+ * the high-tag table; OI and OAD keep their fixed wire sizes. */
+static void test_axdr_get_len_tag_table(void)
+{
+    const uint8_t oi_value[] = { ND698_TYPE_OI, 0x20, 0x01 };
+    const uint8_t oad_value[] = { ND698_TYPE_OAD, 0x20, 0x01, 0x02, 0x00 };
+    const uint8_t reserved[] = { 64, 1, 2, 3 };
+    const uint8_t reserved_high[] = { 96, 1 };
+
+    TEST_ASSERT_EQUAL_UINT16(3, axdr_get_len(oi_value, sizeof(oi_value)));
+    TEST_ASSERT_EQUAL_UINT16(5, axdr_get_len(oad_value, sizeof(oad_value)));
+    TEST_ASSERT_EQUAL_UINT16(0, axdr_get_len(reserved, sizeof(reserved)));
+    TEST_ASSERT_EQUAL_UINT16(0,
+        axdr_get_len(reserved_high, sizeof(reserved_high)));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -109,5 +125,6 @@ int main(void)
     RUN_TEST(test_axdr_len_encode_boundaries);
     RUN_TEST(test_axdr_get_len_scalars_strings_and_array);
     RUN_TEST(test_axdr_get_len_rejects_truncated_values);
+    RUN_TEST(test_axdr_get_len_tag_table);
     return UNITY_END();
 }
