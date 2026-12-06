@@ -11,7 +11,9 @@ void setUp(void)
     nd_bt_init(bt);
 }
 
-void tearDown(void) {}
+void tearDown(void)
+{
+}
 
 static nd_bt_view_t view(void)
 {
