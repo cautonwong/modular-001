@@ -92,7 +92,3 @@ int app_core_rings_empty(const nd_app_core_t *core)
     return core != NULL ? nd_rtc_events_empty(core->events) : 1;
 }
 
-uint32_t app_core_now_ms(const nd_app_core_t *core)
-{
-    return core != NULL ? nd_timebase_ms(core->timebase) : 0u;
-}

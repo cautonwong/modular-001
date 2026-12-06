@@ -3,6 +3,14 @@
 #include <string.h>
 
 #include "components/core/ports/meter_base_queries.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
+
+/* Persistence view the target app resolves once; unit harnesses that compile
+ * a target translation unit carry a context with the same mbase pointer. */
+struct mbase_control_block_t *nd_mb_mbase(void *instance)
+{
+    return ((stategrid_context_t *)instance)->mbase;
+}
 
 #define FAKE_CONNECT_ROWS 4
 #define FAKE_BYTES 16

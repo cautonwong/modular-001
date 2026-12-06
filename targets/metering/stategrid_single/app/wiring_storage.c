@@ -2,7 +2,6 @@
 
 /* Converted from the infra driver port; the engine port type stays
  * component-owned and the infra driver never includes it. */
-static nd_block_ops_t stategrid_eeprom_ops;
 
 static int energy_region_free(stategrid_context_t *instance, uint32_t *out_used)
 {
@@ -113,12 +112,12 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         {
             return -1;
         }
-        stategrid_eeprom_ops = (nd_block_ops_t){
+        stategrid_board_root()->app.eeprom_ops = (nd_block_ops_t){
             .ctx = eeprom->ctx, .read = eeprom->read,
             .program = eeprom->program, .erase = eeprom->erase,
             .size = eeprom->size, .erase_unit = eeprom->erase_unit,
         };
-        energy_config.block = &stategrid_eeprom_ops;
+        energy_config.block = &stategrid_board_root()->app.eeprom_ops;
         energy_config.offset = STG_ENERGY_SNAPSHOT_OFFSET;
         energy_config.blob_bytes = STG_ENERGY_SNAPSHOT_BLOB_BYTES;
         if (nd_pulse_snapshot_init(&ctx->energy_store_storage,

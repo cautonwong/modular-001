@@ -67,9 +67,9 @@ uint8_t nd645_ir_chl_check(void *instance, uint32_t id, uint8_t chl)
     if (chl != (uint8_t)chl_ir_698) {
         return 1;
     }
-    if (((nd_mb_metertype(instance) & F_Password_En) == 0u)
-        && (nd_mb_infrared_auth_timeout(instance) == 0u)
-        && (nd_mb_factor_mode(instance) == false)) {
+    if (((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0u)
+        && (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0u)
+        && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)) {
         if (0x00000000u == (id & 0xFF0000FFu)) {
             return 1;
         }
@@ -92,7 +92,7 @@ uint8_t nd645_cmp_password(void *instance, const uint8_t entered[4])
 {
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
 
-    if (nd_mb_factor_mode(instance) == true) {
+    if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true) {
         return 0;
     }
     if ((entered[0] == 0x02u) && (nd_mbase_Pass02Err_Cnt(ctx->mbase) < 3u)) {

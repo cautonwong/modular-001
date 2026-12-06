@@ -107,7 +107,7 @@ switch (oad)
                     timer_set[5] = *(p+6);  //sec
                     if(Time_Format_Check(&timer_set[3]) || Date_Format_Check(timer_set))  return -DAR_OTHERS_ERROR;  //时间非法
                     
-                    if((req->security_choice != 0x01) && (nd_mb_boardadjtime(instance) == 0xAA))//当日已校时且是明文校时
+                    if((req->security_choice != 0x01) && (nd_mbase_boardadjtime(nd_mb_mbase(instance)) == 0xAA))//当日已校时且是明文校时
                     {
                         return -DAR_OTHERS_ERROR;
                     }
@@ -141,9 +141,9 @@ switch (oad)
                         
                         //最小校时偏差：小于此范围所有校时均不响应，包括明文广播校时、密文广播校时，默认60秒；
                         //最大校时偏差：超过此范围的明文广播校时不响应，密文广播校时响应，默认300秒。
-                        if(Temp32C < nd_mb_limit_t_min(instance))  return -DAR_OTHERS_ERROR;
+                        if(Temp32C < nd_mbase_Limit_T_Min(nd_mb_mbase(instance)))  return -DAR_OTHERS_ERROR;
                         
-                        if(Temp32C > nd_mb_limit_t_max(instance))  
+                        if(Temp32C > nd_mbase_Limit_T_Max(nd_mb_mbase(instance)))  
                         {
                             //记录时钟故障(时钟非法)
                             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
@@ -157,7 +157,7 @@ switch (oad)
                                 
                                 s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + LastBroadcastTimeERR);
                                 nd_set_index_port(port, s_index, (uint8_t*)&tmpbuf[0], 3);
-                                nd_mb_rtc_errs_status(instance) = 1;
+                                nd_mbase_RTCErrS_status(nd_mb_mbase(instance)) = 1;
                             }
                             return -DAR_OTHERS_ERROR;
                         }
@@ -186,12 +186,12 @@ switch (oad)
                         if(timeout == 1)    return -DAR_OTHERS_ERROR;
 
                         
-                        nd_mb_boardadjtime(instance) = 0xAA; //明文广播校时标志
+                        nd_mbase_boardadjtime(nd_mb_mbase(instance)) = 0xAA; //明文广播校时标志
                     }
                     else    //密文广播校时
                     {
                         //最小校时偏差：小于此范围所有校时均不响应，包括明文广播校时、密文广播校时，默认60秒；
-                        if(Temp32C < nd_mb_limit_t_min(instance))  return -DAR_OTHERS_ERROR;
+                        if(Temp32C < nd_mbase_Limit_T_Min(nd_mb_mbase(instance)))  return -DAR_OTHERS_ERROR;
                     }
 
 
@@ -251,7 +251,7 @@ switch (oad)
             switch(method)
             {
                 case 0x04://出厂参数初始化
-                    if(nd_mb_factor_mode(instance) == false)  return -DAR_UNAUTHORIZED;
+                    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_UNAUTHORIZED;
                     ret = para_init( instance );
                     if((ret < 0) || (meter_clr(instance) == 0))
                     {
@@ -261,7 +261,7 @@ switch (oad)
                     return (p-buf);
                     break;
                 case 0x03://数据初始化（电表清零）
-                    if(nd_mb_factor_mode(instance) == false)
+                    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
                     {
                         if((1 != req->time_tag_valid) || (req->time_tag[0] == 0))
                         {
@@ -269,12 +269,12 @@ switch (oad)
                         }
                     }
 
-                    if (( nd_mb_key_state(instance) == false ) && (nd_mb_factor_mode(instance) == false))//0私钥，1公钥，私钥不允许清零
+                    if (( nd_mbase_key_state(nd_mb_mbase(instance)) == false ) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false))//0私钥，1公钥，私钥不允许清零
                     {
                         return (-DAR_UNAUTHORIZED);
                     }
 
-                    if(nd_mb_factor_mode(instance) == false)
+                    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
                     {
                         record_event_no_mesg_pro(instance, NULL, MeterClrS, NULL, 1);
                     }
@@ -292,7 +292,7 @@ switch (oad)
                         return -DAR_TIME_TAG_INVALID;
                     }
                     event_clear_omd_add(instance, id, 0 );
-                    nd_mb_flag_event_clear(instance) = 0x5a;
+                    nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0x5a;
                     event_clr(instance);// 事件清零
                     p++;                     
                     record_event_no_mesg_pro(instance, NULL, EventClrS, NULL, 1);

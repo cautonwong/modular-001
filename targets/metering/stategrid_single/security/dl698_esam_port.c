@@ -157,7 +157,7 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     if (fill_verify_input(esam, req, &input, &output) != 0) {
         return -1;
     }
-    memcpy(rn_buf, nd_mb_report_random_data(esam->instance),
+    memcpy(rn_buf, (nd_mbase_report_random_data(nd_mb_mbase(esam->instance))),
            ESAM_REPORT_RANDOM_LEN);
     input.cmd_type = 2;
     input.RN_Data = rn_buf;
@@ -165,7 +165,7 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     input.MAC_data = (uint8_t *)req->rn + 1;
     input.MAC_len = ESAM_MAC_LEN;
     result = check_upreport_esam_rn_mac(esam->instance, &input, &output);
-    if (nd_mb_esam_chip_abnormal(esam->instance) == ND_STATUS_SET) {
+    if (nd_mbase_esam_chip_abnormal(nd_mb_mbase(esam->instance)) == ND_STATUS_SET) {
         result = 1;
     }
     if (result < 0) {

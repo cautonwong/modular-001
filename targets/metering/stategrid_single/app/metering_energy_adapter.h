@@ -28,8 +28,6 @@ struct mbase_control_block_t;
  */
 nd_energy_ledger_t *metering_energy_ledger_from_instance(
     stategrid_context_t *instance);
-nd_energy_ledger_t *metering_energy_ledger_from_mbase(
-    struct mbase_control_block_t *mbase_cb);
 
 /* Commit the book before a power-off save. Returns 0 when durable or when no
  * store is bound; -1 on a storage fault. */

@@ -74,14 +74,14 @@ static int control_bit_string(uint8_t value, nd_dl698_object_rsp_t *rsp)
 
 static uint8_t control_alarm_value(void *ctx)
 {
-    uint8_t status = nd_mb_sta(ctx);
+    uint8_t status = nd_mbase_sta(nd_mb_mbase(ctx));
 
     return (status & F_RemoteAlarm) == F_RemoteAlarm ? 0x80 : 0x00;
 }
 
 static uint8_t control_command_value(void *ctx)
 {
-    uint8_t status = nd_mb_sta(ctx);
+    uint8_t status = nd_mbase_sta(nd_mb_mbase(ctx));
 
     return (status & REMOTE_CMD_REALAY_OFF_STA) != 0 ? 0x80 : 0x00;
 }
@@ -124,7 +124,7 @@ int nd_obj_get_control(void *ctx, const nd_obj_row_t *row,
             if (rsp->capacity < 2) {
                 return -DAR_BUFFER_OVERFLOW;
             }
-            status = nd_mb_sta(ctx);
+            status = nd_mbase_sta(nd_mb_mbase(ctx));
             rsp->data[0] = TYPE_enum;
             rsp->data[1] = (status & F_RemoteRelayOn) != 0 ? 1 : 0;
             return 2;

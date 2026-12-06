@@ -4,6 +4,7 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 #include <stdint.h>
+#include "target.h"
 typedef struct {
     unsigned cycles;
     unsigned arena_size;
@@ -57,6 +58,8 @@ void sim_log_relay(const char *action);
 void sim_log_backlight(int on);
 void sim_log_lcd(const uint8_t *segments, unsigned len);
 
+/* Simulator-owned LCD framebuffer; display.c aliases its LCD pointer here. */
+LCD_TypeDef *nd_sim_lcd(void);
 void nd_sim_lcd_snapshot(void);
 
 int nd_sim_should_stop(stategrid_context_t *instance);

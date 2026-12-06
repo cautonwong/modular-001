@@ -137,7 +137,7 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t
 	uint8_t tx_apdu_len = 0;   
     uint8_t k1_offset = 0, k1_len = 0, decode_len = 0;
 
-    if(nd_mb_auth_timeout_645(instance) == 0)
+    if(nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)
     {
        return RS_ERR_PASS;
     }
@@ -181,7 +181,7 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t
         apdu += 4; 
         k1_offset += 4;
         
-        memcpy((unsigned char*)nd_mb_handler_code(instance), apdu, 4);
+        memcpy((unsigned char*)(nd_mbase_handler_code(nd_mb_mbase(instance))), apdu, 4);
         apdu += 4; 
         k1_offset += 4;
         
@@ -210,7 +210,7 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t
         apdu += 4; 
         k1_offset += 4;
         
-        memcpy((unsigned char*)nd_mb_handler_code(instance), apdu, 4);
+        memcpy((unsigned char*)(nd_mbase_handler_code(nd_mb_mbase(instance))), apdu, 4);
         apdu += 4; 
         k1_offset += 4;
         
@@ -281,7 +281,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t 
             {
                 memcpy((unsigned char*)&DI.di, p_rx, 4);
             }
-            if((nd_mb_metertype(instance) & F_Password_En) || ((ctx->ctrl == 0x1B) || (ctx->ctrl == 0x1C)) //明文合闸 或开启明文设参
+            if((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) || ((ctx->ctrl == 0x1B) || (ctx->ctrl == 0x1C)) //明文合闸 或开启明文设参
                || (0x04001503 == DI.di))  //复位主动上报状态字  支持明文
             {
                 err = 1;
@@ -294,7 +294,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t 
        
 		break;
 	case DL645_PA_SC_CIPHER:    //密文 二类参数
-        if (nd_mb_mac_suspend_state(instance) == true) //挂起
+        if (nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true) //挂起
         {
             err =  (-RS_ERR_OTHERS);
         }
@@ -310,7 +310,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t 
 		break;
 	}
 
-    if (nd_mb_factor_mode(instance) == true) 
+    if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true) 
     {
         err = 1;
     }
@@ -348,20 +348,20 @@ int dl645_remote_authenticate(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
     MeterWr645_obj_list_clear(instance, NULL, NULL);
     if(ctx->channel == FR_698_CHL_IR)
     {
-        if (nd_mb_infrared_auth_timeout(instance) == 0)
+        if (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0)
         {
             return SC_ERR_AUTHEN;
         }
     }
 
 
-    nd_mb_auth_timeout_645(instance) = 0;
-    mem_swap_cpy(&nd_mb_rand8_645(instance)[0], &apdu[16], 8); //backup rand8
+    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
+    mem_swap_cpy(&(nd_mbase_rand8_645(nd_mb_mbase(instance)))[0], &apdu[16], 8); //backup rand8
 
 
     ret = read_esam_no(instance, buffer_1);
     ndv_memcopy(&buffer_2[0], (uint8_t*)&buffer_1[5], 8);//表号, 8bytes
-    ndv_memcopy(&buffer_2[8], (uint8_t*)&nd_mb_rand8_645(instance)[0], 8);//rn
+    ndv_memcopy(&buffer_2[8], (uint8_t*)&(nd_mbase_rand8_645(nd_mb_mbase(instance)))[0], 8);//rn
 
     
     ndv_memcopy(buffer_1, buffer_2, 16); // 表号，随机数
@@ -408,7 +408,7 @@ int dl645_remote_authenticate(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
 #endif    
     Authen_Tmr = 60 * Authen_Tmr;
 
-    nd_mb_auth_timeout_645(instance) = Authen_Tmr;
+    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = Authen_Tmr;
 
     *tx_len = (uint8_t)(p_tx - p_tx_cache);  
     
@@ -422,12 +422,12 @@ int dl645_esamcleartime(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *t
     uint8_t *apdu = p_rx; 
     uint8_t *p_tx_cache = p_tx;
 
-    if(nd_mb_auth_timeout_645(instance) == 0)
+    if(nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)
     {
        return SC_ERR_OTHER;
     }
 
-    nd_mb_auth_timeout_645(instance) = 0;
+    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
 
     *tx_len = (uint8_t)(p_tx - p_tx_cache);  
     
@@ -447,13 +447,13 @@ int dl645_Identity_auth_time_set(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
 
     if(ctx->channel == FR_698_CHL_IR)
     {
-        if (nd_mb_infrared_auth_timeout(instance) == 0)
+        if (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0)
         {
             return SC_ERR_OTHER;
         }
     }
 
-    if(nd_mb_auth_timeout_645(instance) == 0)
+    if(nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)
     {
        return SC_ERR_OTHER;
     }
@@ -472,7 +472,7 @@ int dl645_Identity_auth_time_set(void *instance, uint8_t *p_rx, uint8_t *p_tx, u
     }
               
     nd_set_index_e2p_port(port, (uint8_t *) &time, mbase_block_parameter, AuthTime_DL645, 2); 
-    nd_mb_auth_timeout_645(instance) = time * 60;
+    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = time * 60;
 
     trigger_MeterWr645_record(instance, 0x070001FF, 0);
 
@@ -497,7 +497,7 @@ int dl645_ir_atuh_request_step1(void *instance, uint8_t *p_rx, uint8_t *p_tx, ui
         return SC_ERR_OTHER; 
     }   
     
-    nd_mb_infrared_auth_timeout(instance) = 0;
+    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
 
     ret = read_esam_no(instance, buffer_1);
     ndv_memcopy(&buffer_2[0], (uint8_t*)&buffer_1[5], 8);//表号, 8bytes
@@ -542,7 +542,7 @@ int dl645_ir_atuh_request_step1(void *instance, uint8_t *p_rx, uint8_t *p_tx, ui
     mem_swap_cpy(p_tx, buffer_2, 8);// rand4
     p_tx += 8;
 
-    nd_mb_esam_power_close_dly(instance) = 60;
+    nd_mbase_esam_power_close_dly(nd_mb_mbase(instance)) = 60;
 
     *tx_len = (uint8_t)(p_tx - p_tx_cache); 
     return 0;
@@ -565,7 +565,7 @@ int dl645_ir_atuh_request_step2(void *instance, uint8_t *p_rx, uint8_t *p_tx, ui
         return SC_ERR_OTHER;  
     }  
     
-    nd_mb_infrared_auth_timeout(instance) = 0;
+    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
 
     mem_swap_cpy(&buffer_2[0], (uint8_t*)&apdu[8], 8);//k1
 
@@ -585,8 +585,8 @@ int dl645_ir_atuh_request_step2(void *instance, uint8_t *p_rx, uint8_t *p_tx, ui
     
     mem_swap_cpy((uint8_t*)&tempU32, buffer_1, 4);
 
-    nd_mb_auth_timeout_645(instance) = 0;
-    nd_mb_infrared_auth_timeout(instance) = tempU32 * 60;   // 红外认证剩余时间  698和645共用
+    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
+    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = tempU32 * 60;   // 红外认证剩余时间  698和645共用
      
     *tx_len = (uint8_t)(p_tx - p_tx_cache); 
 
@@ -619,7 +619,7 @@ int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *
         return response_x_byte_err_645(p_err, SC_ERR_OTHER, 2,  tx_len);
     }
 
-    if (nd_mb_mac_suspend_state(instance) == true) //挂起
+    if (nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true) //挂起
     {
         return response_x_byte_err_645(p_err, SC_ERR_HALT, 2,  tx_len);
     }
@@ -631,7 +631,7 @@ int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *
 
 	memcpy((unsigned char*)&DI.di, p_rx, 4);
 
-    memcpy((unsigned char*)nd_mb_handler_code(instance), p_rx + 4, 4);
+    memcpy((unsigned char*)(nd_mbase_handler_code(nd_mb_mbase(instance))), p_rx + 4, 4);
 
 
     switch(DI.di)
@@ -669,7 +669,7 @@ int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *
         case 0x078001FF:  //数据回抄
         case 0x078102FF:  //状态查询 
         default:
-            if(nd_mb_auth_timeout_645(instance) == 0) // 后续每个增加case 需判断
+            if(nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0) // 后续每个增加case 需判断
             {
                Err_Byte = SC_ERR_OTHER;
             }

@@ -6,6 +6,7 @@
 #include "cpu_surport.h"
 #include "targets/metering/stategrid_single/board/board_io.h"
 #include "targets/metering/stategrid_single/board/relay_config.h"
+#include "targets/metering/stategrid_single/board/board_state.h"
 #include "targets/metering/stategrid_single/app/driver_entry.h"
 
 
@@ -108,7 +109,8 @@ void NMI_Handler(void)
 * Output         : None
 * Return         : None
 *******************************************************************************/
-extern uint16_t relay_off_chk,relay_on_chk; //继电器状态监测
+#define relay_off_chk (stategrid_board_root()->relay_off_chk)
+#define relay_on_chk (stategrid_board_root()->relay_on_chk)
 void SysTick_Handler(void) //10ms
 {    
     if((Isr_Function[IRQ_SYSTICK].IsrFunctionRegister)&&(Isr_Function[IRQ_SYSTICK].irq_index==IRQ_SYSTICK))

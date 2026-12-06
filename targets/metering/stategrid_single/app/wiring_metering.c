@@ -1,7 +1,5 @@
 #include "wiring_stategrid.h"
 
-struct mbase_control_block_t *mbase_cb_do_not_operation;
-
 int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
@@ -16,8 +14,7 @@ int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
     {
         return -1;
     }
-    mbase_cb_do_not_operation = (struct mbase_control_block_t*)mbase_addr;
-    stategrid_context_set_mbase(ctx, mbase_cb_do_not_operation);
+    stategrid_context_set_mbase(ctx, (struct mbase_control_block_t *)mbase_addr);
     return 0;
 }
 
@@ -58,7 +55,7 @@ int stategrid_wiring_metering_apps(stategrid_context_t *ctx)
     (void)instance;
     /* Demand and relay load control use instance storage; no heap. */
     ctx->demand = nd_demand_adapter_init(
-        &ctx->demand_storage, nd_mb_active_power_ptr(instance));
+        &ctx->demand_storage, &nd_mbase_active_power(nd_mb_mbase(instance)));
     if (ctx->demand == NULL)
     {
         return -1;

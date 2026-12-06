@@ -128,17 +128,6 @@ typedef struct
 static stategrid_645_link_t ctx_645_server;
 
 
-int update_instance_rtc(stategrid_context_t * instance)
-{
-    uint32_t ts;
-    struct tm *time = &((stategrid_context_t *)instance)->time;
-
-    ts = rtc_mktime(time);
-    ts += 1;
-    rtc_localtime(ts, time);
-    return 0;
-}
-
 /* The engine writes the response APDU at the headroom of the shared frame
  * buffer; the frame builder then prepends the header behind it. Both copies
  * move forward with the destination below the source, so the overlap is safe. */
@@ -447,7 +436,7 @@ static int communication_channel_init(stategrid_context_t * p_instance,
     bind.connect_port = dl698_connect_security_port();
     bind.connect_ctx = &link->connect_ctx;
     bind.meter = link->meter;
-    bind.tsa = nd_mb_tsa(ctx);
+    bind.tsa = (nd_mbase_tsa(nd_mb_mbase(ctx)));
     bind.channel = channel;
     nd698_engine_init(link->engine, nd698_engine_size(), &bind);
     nd698_frame_rx_reset(&link->shadow);
@@ -556,7 +545,12 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
 
 __no_init uint8_t nd_memory[STG_RAM_ARENA_SIZE]; //26
 
-static stategrid_board_state_t stategrid_board;
+stategrid_board_state_t stategrid_board;
+
+struct ndv_time_link *ndv_time_link_root(void)
+{
+    return &stategrid_board.time_link;
+}
 
 void stategrid_board_init(stategrid_board_state_t *state)
 {
@@ -564,11 +558,6 @@ void stategrid_board_init(stategrid_board_state_t *state)
         return;
     }
     memset(state, 0, sizeof(*state));
-}
-
-stategrid_board_state_t *stategrid_board_root(void)
-{
-    return &stategrid_board;
 }
 
 static void trace_event(uint8_t to, uint8_t ctrl)
@@ -882,7 +871,7 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         bind.object_port = dl645_object_port();
         bind.object_ctx = product;
         bind.meter = ctx_645_server.meter;
-        bind.tsa = nd_mb_tsa(product);
+        bind.tsa = (nd_mbase_tsa(nd_mb_mbase(product)));
         bind.channel = ND645_CHL_RS485_1;
         bind.follow_report = stategrid_645_follow_report;
         bind.follow_ctx = instance;

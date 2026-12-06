@@ -81,16 +81,19 @@ map = "stategrid/stategrid.map"
 analysis = ["stategrid/analysis"]
 symbols = "stategrid/stategrid-objects.tsv"
 # W2-02 burn-down: the metrology float path is single-precision and
-# axdr_get_len is iterative (no recursion), measured 191736 B on the
-# Cortex-M0 link check. The ceiling is lowered, never raised. The remaining
-# 89,336 B gap to the 102,400 B ENDSTATE target is an escalation: the named
-# SET/ACTION, 645 and object handlers are feature logic, not pure dispatch,
-# and the non-protocol feature floor alone is ~84.5 KiB (see the W2-02
-# evidence). The 128 B tolerance covers LTO partition hashing across
-# checkout paths. RAM+stack measured 33,494 B; the 80% target (26,214 B)
-# stays deferred with the same escalation because the 698 per-link engine
-# arena is 19,236 B.
-rom_limit = 191736
+# axdr_get_len is iterative (no recursion). W4-01 retired the four app legacy
+# directories and the adapter/view double wrappers; the review-mandated
+# opaque event-state get/set calls cost 168 B over the interim measurement, so
+# the measured Cortex-M0 link check is 191,644 B and the ceiling is
+# 191,600 B + 128 B = 191,728 B, strictly below the pre-W4-01 191,736 B limit.
+# The remaining gap to the 102,400 B ENDSTATE target
+# is an escalation: the named SET/ACTION, 645 and object handlers are feature
+# logic, not pure dispatch, and the non-protocol feature floor alone is
+# ~84.5 KiB (see the W2-02 evidence). The 128 B tolerance covers LTO partition
+# hashing across checkout paths. RAM+stack measured 33,494 B; the 80% target
+# (26,214 B) stays deferred with the same escalation because the 698 per-link
+# engine arena is 19,236 B.
+rom_limit = 191600
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 33494

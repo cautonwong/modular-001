@@ -26,6 +26,5 @@ int app_poll_once(nd_app_core_t *core);
 
 nd_power_fsm_t *app_core_power(nd_app_core_t *core);
 int app_core_rings_empty(const nd_app_core_t *core);
-uint32_t app_core_now_ms(const nd_app_core_t *core);
 
 #endif

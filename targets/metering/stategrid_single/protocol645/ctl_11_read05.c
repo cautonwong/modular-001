@@ -841,7 +841,7 @@ int get_record_645_id_info(void *instance, uint32_t ID, struct record_storage_64
                 case 0x05050000: //两套费率电价切换
                 case 0x05070000: //两套阶梯电价切换
                 {
-                    if(!(nd_mb_metertype(instance) & BIT3))
+                    if(!(nd_mbase_metertype(nd_mb_mbase(instance)) & BIT3))
                     {
                         return -1;
                     }

@@ -65,14 +65,3 @@ int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
            ? -1 : 0;
 }
 
-int dl698_parameter_write(void *ctx, dl698_parameter_t parameter,
-                          const uint8_t *buffer, size_t length)
-{
-    uint16_t id;
-
-    if ((ctx == NULL) || (parameter_index(parameter, &id) != 0)) {
-        return -1;
-    }
-    return nd_set_index_port(ctx, parameter_address(id), (uint8_t *)buffer,
-                             (uint16_t)length) < 0 ? -1 : 0;
-}

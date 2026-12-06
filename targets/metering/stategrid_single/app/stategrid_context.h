@@ -23,6 +23,7 @@
 #include "domains/power_control/load_control/load_control.h"
 #include "targets/metering/stategrid_single/app/relay_control_ui.h"
 #include "domains/metering/metering_input.h"
+#include "domains/telemetry/events/mac_suspend.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "components/storage/engine/pulse_snapshot.h"
 #include "components/profiles/stategrid_single/include/demand_adapter.h"
@@ -78,6 +79,8 @@ typedef struct stategrid_context_t
     uint32_t legacy_energy_ec2_energy_index;
     uint32_t legacy_energy_ec2_month_index;
     uint8_t storage_fault;
+    /* MAC-error suspension state; the event engine owns it per instance. */
+    nd_mac_suspend_state_storage_t mac_suspend;
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;
     struct fifo_t *records;

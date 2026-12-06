@@ -1,15 +1,12 @@
 #include "wiring_stategrid.h"
 
-static nd_bus_storage_t s_bus_storage;
-static nd_bus_t *s_bus;
-
 void stategrid_comm_publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
 {
     nd_event_t event = { 0 };
 
     event.topic = topic;
     event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
-    nd_bus_publish(s_bus, &event);
+    nd_bus_publish(stategrid_board_root()->app.bus, &event);
 }
 
 void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t on)
@@ -19,7 +16,7 @@ void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t o
     event.topic = ND_EVENT_POWER_CHANGE;
     event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
     event.data.power.on = on;
-    nd_bus_publish(s_bus, &event);
+    nd_bus_publish(stategrid_board_root()->app.bus, &event);
 }
 
 int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
@@ -87,9 +84,9 @@ int stategrid_wiring_comm_bus(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
     (void)instance;
-    (void)ctx;
-    s_bus = nd_bus_init(&s_bus_storage);
-    if (s_bus == NULL)
+    stategrid_board_state_t *board = stategrid_board_root();
+    board->app.bus = nd_bus_init(&board->app.bus_storage);
+    if (board->app.bus == NULL)
     {
         return -1;
     }

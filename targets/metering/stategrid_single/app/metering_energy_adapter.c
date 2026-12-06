@@ -91,13 +91,6 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
     return &ledger;
 }
 
-nd_energy_ledger_t *metering_energy_ledger_from_mbase(
-    struct mbase_control_block_t *mbase_cb)
-{
-    ledger.mbase_cb = mbase_cb;
-    return &ledger;
-}
-
 static void note_fault(nd_energy_ledger_t *handle)
 {
     if (handle->instance != NULL) {

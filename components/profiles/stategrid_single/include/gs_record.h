@@ -112,18 +112,6 @@ void send_event_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t*
 int get_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf,  uint8_t* dar);
 void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
 
-int ia_over_event_judge(void *instance, void *task, void *mesg);
-int CoverOpen_event_judge(void *instance, void *task, void *mesg);
-int PowerOff_event_judge(void *instance, void *task, void *mesg);
-void PowerOff_LowPower_pro(void *instance, void *task, void *mesg);
-int EmuErr_event_judge(void *instance, void *task, void *mesg);
-int RTCErr_event_judge(void *instance, void *task, void *mesg);
-int PowerAbnormal_event_judge(void *instance, void *task, void *mesg);
-void PowerAbnormal_LowPower_pro(void *instance, void *task, void *mesg);
-
-int ZeroLineErr_event_judge(void *instance, void *task, void *mesg);
-int SwitchErr_event_judge(void *instance, void *task, void *mesg);
-
 int event_clr(void *instance);
 int freeze_clr(void *instance);
 int meter_clr(void *instance);
@@ -158,10 +146,8 @@ extern int check_record_item_support(void *instance, uint32_t oad);
 extern int check_record_table_oad__support(void *instance, uint32_t oad);
 /* 698/645 capture comparison shared by the target record packages. */
 extern uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src);
-extern int updata_EC_checksum(void *instance, uint8_t type);
 extern int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg);
 extern int16_t Save_EC2(void *instance, uint8_t type);
-extern int CoverOpen_event_LowPower_pro(void *instance, void *task, void *mesg);
 extern int after_Time_set_hook(void *instance);
 extern int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode);
 extern int save_RtcBat_work_time(void *instance);

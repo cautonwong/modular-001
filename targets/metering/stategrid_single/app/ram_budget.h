@@ -44,7 +44,6 @@
 /* Product wire limits the old 698 frame layer used; the new engine keeps its
  * own 2048-byte buffers, but this product's UART framing stays at 544. */
 #define STG_698_WIRE_FRAME_MAX 544u
-#define STG_698_APDU_MAX 2000u
 #define STG_698_APDU_CACHE_SIZE 2048u
 
 /* The engine is opaque, so the budget uses the size bound its own

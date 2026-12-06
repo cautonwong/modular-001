@@ -30,8 +30,10 @@ files=(
     components/core/utils/utils.c
     targets/metering/stategrid_single/app/uart_timeout_adapter.c
     components/core/utils/rtc.c
-    targets/metering/stategrid_single/app/metering/legacy/energy.c
-    targets/metering/stategrid_single/app/tariff/legacy/touFee.c
+    targets/metering/stategrid_single/app/events/event_engine.c
+    targets/metering/stategrid_single/app/freeze/freeze_engine.c
+    targets/metering/stategrid_single/app/metering/energy_engine.c
+    targets/metering/stategrid_single/app/tariff/tariff_engine.c
     targets/metering/stategrid_single/app/metering/runstatus.c
     targets/metering/stategrid_single/app/metering/static_checksum.c
     targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c

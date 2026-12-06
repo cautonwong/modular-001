@@ -71,19 +71,19 @@ uint32_t *nd_obj_record_acc_time(void *ctx, const nd_obj_record_t *record)
 {
     switch (record->acc_time) {
     case ND_OBJ_ACC_OVER_CURRENT_AS:
-        return nd_mb_over_current_as_acc_time_ptr(ctx);
+        return &nd_mbase_OverCurrentAS_acc_time(nd_mb_mbase(ctx));
     case ND_OBJ_ACC_POWER_OFF_S:
-        return nd_mb_power_off_s_acc_time_ptr(ctx);
+        return &nd_mbase_PowerOffS_acc_time(nd_mb_mbase(ctx));
     case ND_OBJ_ACC_COVER_OPEN_S:
-        return nd_mb_cover_open_s_acc_time_ptr(ctx);
+        return &nd_mbase_CoverOpenS_acc_time(nd_mb_mbase(ctx));
     case ND_OBJ_ACC_SWITCH_ERR_S:
-        return nd_mb_switch_err_s_acc_time_ptr(ctx);
+        return &nd_mbase_SwitchErrS_acc_time(nd_mb_mbase(ctx));
     case ND_OBJ_ACC_POWER_ABNORMAL_S:
-        return nd_mb_power_abnormal_s_acc_time_ptr(ctx);
+        return &nd_mbase_PowerAbnormalS_acc_time(nd_mb_mbase(ctx));
     case ND_OBJ_ACC_EMU_ERR_S:
-        return nd_mb_emu_err_s_acc_time_ptr(ctx);
+        return &nd_mbase_EmuErrS_acc_time(nd_mb_mbase(ctx));
     case ND_OBJ_ACC_ZERO_LINE_ERR_S:
-        return nd_mb_zero_line_err_s_acc_time_ptr(ctx);
+        return &nd_mbase_ZeroLineErrS_acc_time(nd_mb_mbase(ctx));
     default:
         return NULL;
     }

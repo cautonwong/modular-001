@@ -90,7 +90,7 @@ static uint32_t event_capture_change(void *ctx, uint32_t obj,
         break;
     }
     return nd_record_capture_oad(kind, obj,
-                                 nd_mb_meter_wr_set_time_flag(ctx) == 0x5A);
+                                 nd_mbase_MeterWr_SetTime_flag(nd_mb_mbase(ctx)) == 0x5A);
 }
 
 /* Moved from gs_record.c: scheme and attribute visibility. */
@@ -204,10 +204,10 @@ int nd_event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
     seq_id = (uint16_t)info.sequence_index;
     if ((seq_id >= MinuteFreeze1_seq) && (seq_id <= MinuteFreeze8_seq)) {
         mem_swap_cpy(out,
-                     (uint8_t *)&nd_mb_minute_freeze_seq(ctx)[seq_id
+                     (uint8_t *)&(nd_mbase_minute_freeze_seq(nd_mb_mbase(ctx)))[seq_id
                                                               - MinuteFreeze1_seq],
                      4);
-        nd_mb_minute_freeze_seq(ctx)[seq_id - MinuteFreeze1_seq]++;
+        (nd_mbase_minute_freeze_seq(nd_mb_mbase(ctx)))[seq_id - MinuteFreeze1_seq]++;
     } else {
         nd_get_index_port(port, info.sequence_index, (uint8_t *)&sequence,
                           sizeof(sequence));
@@ -242,10 +242,10 @@ int nd_event_report_committed(void *ctx, uint16_t record_id)
     stategrid_report_3320_list_add(ctx, oad | (event_scheme << 13));
     if (PowerOffS == record_id) {
         if ((((stategrid_context_t *)ctx)->ac_power_status == ND_WIRE_POWER_ON)
-            && (nd_mb_power_on_sec_accum(ctx)
-                >= nd_mb_active_report_sec_limit(ctx))) {
-            nd_mb_active_report_cmdtype(ctx) |= ACTIVE_REPORT_3011_START;
-            nd_mb_active_report_cmdtype(ctx) &= ~ACTIVE_REPORT_3011_END;
+            && (nd_mbase_power_on_sec_accum(nd_mb_mbase(ctx))
+                >= nd_mbase_active_report_sec_limit(nd_mb_mbase(ctx)))) {
+            nd_mbase_active_report_CMDtype(nd_mb_mbase(ctx)) |= ACTIVE_REPORT_3011_START;
+            nd_mbase_active_report_CMDtype(nd_mb_mbase(ctx)) &= ~ACTIVE_REPORT_3011_END;
             dl698_report_retry_clear(ctx, R_3011_START);
 
             s_index = ((uint32_t)(DEV_EEPROM << 24)
@@ -253,7 +253,7 @@ int nd_event_report_committed(void *ctx, uint16_t record_id)
                        + nd_mb_offset_power_on_sec_accum())
                       - nd_mb_offset_persistent_section_start();
             nd_set_offset_port(port, s_index,
-                               (uint8_t *)&nd_mb_power_on_sec_accum(ctx), 4);
+                               (uint8_t *)&nd_mbase_power_on_sec_accum(nd_mb_mbase(ctx)), 4);
         }
     } else if (PowerOffE == record_id) {
         s_index = ((uint32_t)(DEV_EEPROM << 24)
@@ -262,10 +262,10 @@ int nd_event_report_committed(void *ctx, uint16_t record_id)
                   - nd_mb_offset_persistent_section_start();
         nd_get_offset_port(port, s_index, (uint8_t *)&last_poweron_time, 4);
 
-        nd_mb_active_report_cmdtype(ctx) &= ~ACTIVE_REPORT_3011_START;
+        nd_mbase_active_report_CMDtype(nd_mb_mbase(ctx)) &= ~ACTIVE_REPORT_3011_START;
 
-        if (last_poweron_time >= nd_mb_active_report_sec_limit(ctx)) {
-            nd_mb_active_report_cmdtype(ctx) |= ACTIVE_REPORT_3011_END;
+        if (last_poweron_time >= nd_mbase_active_report_sec_limit(nd_mb_mbase(ctx))) {
+            nd_mbase_active_report_CMDtype(nd_mb_mbase(ctx)) |= ACTIVE_REPORT_3011_END;
             dl698_report_retry_clear(ctx, R_3011_END);
         }
 
@@ -331,7 +331,7 @@ int nd_event_report_switch_cleared(void *ctx, uint16_t record_id)
     uint8_t i;
 
     for (i = 0; i < 4; i++) {
-        nd_mb_report_2015_state(ctx)[i] &= ~bit;
+        (nd_mbase_report_2015state(nd_mb_mbase(ctx)))[i] &= ~bit;
         report_stat_reset_from_698(ctx, bit);
     }
     return 0;
@@ -369,7 +369,7 @@ int nd_event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
 
 int nd_event_active_report_clear(void *ctx)
 {
-    nd_mb_active_report_cmdtype(ctx) &=
+    nd_mbase_active_report_CMDtype(nd_mb_mbase(ctx)) &=
         ~(ACTIVE_REPORT_3011_END | ACTIVE_REPORT_3011_START);
     return 0;
 }

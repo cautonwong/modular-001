@@ -30,7 +30,6 @@ struct Rn8209AdjK_t {
     float p;
 };
 
-extern struct Rn8209AdjK_t Rn8209Adj_K;
 
 struct factor_adj_meter_t {
     unsigned char adjen;
@@ -59,7 +58,6 @@ struct ADJ_POFFSET_T {
     uint32_t flag;
 };
 
-extern struct ADJ_POFFSET_T adj_poffset;
 
 #define F_ALadj 0x01
 #define F_ANadj 0x10

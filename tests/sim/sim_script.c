@@ -84,7 +84,7 @@ static FILE *relay_log_file;
 static FILE *backlight_log_file;
 static FILE *lcd_log_file;
 
-extern void Energy_Pluse_Add(void);
+extern void Energy_Pluse_Add(void *board);
 extern int Energy_clr(stategrid_context_t *instance);
 extern int meter_clr(void *instance);
 
@@ -614,7 +614,7 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
             break;
         case SIM_SCENARIO_PULSE:
             for (uint8_t pulse = 0; pulse < event->count; pulse++) {
-                Energy_Pluse_Add();
+                Energy_Pluse_Add(stategrid_context_board(instance));
             }
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] pulse count=%u", event->count);

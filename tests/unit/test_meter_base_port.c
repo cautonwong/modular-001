@@ -37,10 +37,10 @@ void tearDown(void)
 
 static void test_status_reads_map_wire_to_semantic(void)
 {
-    *nd_mb_esam_chip_abnormal_ptr(&context) = ND_WIRE_STATUS_SET;
+    nd_mbase_esam_chip_abnormal(&block) = ND_WIRE_STATUS_SET;
     TEST_ASSERT_EQUAL_INT(1, nd_mb_get_esam_chip_abnormal(&context));
 
-    *nd_mb_esam_chip_abnormal_ptr(&context) = ND_WIRE_STATUS_RESET;
+    nd_mbase_esam_chip_abnormal(&block) = ND_WIRE_STATUS_RESET;
     TEST_ASSERT_EQUAL_INT(0, nd_mb_get_esam_chip_abnormal(&context));
 }
 
@@ -85,8 +85,8 @@ static void test_byte_buffer_round_trip(void)
     static const uint8_t tsa[6] = { 1, 2, 3, 4, 5, 6 };
     uint8_t readback[6] = { 0 };
 
-    memcpy(nd_mb_tsa_ptr(&context), tsa, sizeof(tsa));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(tsa, nd_mb_tsa_ptr(&context), sizeof(tsa));
+    memcpy(nd_mbase_tsa(&block), tsa, sizeof(tsa));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(tsa, nd_mbase_tsa(&block), sizeof(tsa));
 
     nd_mb_get_tsa(&context, readback, sizeof(readback));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(tsa, readback, sizeof(tsa));
@@ -96,7 +96,7 @@ static void test_scalar_round_trip(void)
 {
     nd_mb_set_report_piid(&context, 9);
     TEST_ASSERT_EQUAL_INT(9, nd_mb_get_report_piid(&context));
-    TEST_ASSERT_EQUAL_UINT8(9, *nd_mb_report_piid_ptr(&context));
+    TEST_ASSERT_EQUAL_UINT8(9, nd_mbase_report_piid(&block));
 }
 
 int main(void)

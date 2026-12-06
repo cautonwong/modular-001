@@ -33,8 +33,11 @@ static int eeprom_write(void *ctx, uint16_t id, const uint8_t *buffer, size_t le
 
 int tariff_lookup_reload(void *instance)
 {
+    stategrid_board_state_t *board = stategrid_board_root();
+    (void)instance;
     nd_parameter_store_t store = {
         instance, eeprom_read, eeprom_write};
 
-    return tariff_lookup_load(&store);
+    return tariff_lookup_load(&board->app.tariff_table,
+                              &board->app.tariff_last_period, &store);
 }

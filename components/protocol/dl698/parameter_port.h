@@ -27,7 +27,4 @@ typedef enum {
 int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
                          uint8_t *buffer, size_t length);
 
-int dl698_parameter_write(void *ctx, dl698_parameter_t parameter,
-                          const uint8_t *buffer, size_t length);
-
 #endif

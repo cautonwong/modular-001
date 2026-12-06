@@ -98,7 +98,7 @@ int event_add_one_capture(void *instance, uint32_t oad , uint8_t *buf, uint8_t *
     capture_oad = buf_to_uint32_msb(p);
     Schem = get_OAD_Schem(capture_oad);
     
-    if ((oi == 0x3013) && ( nd_mb_key_state(instance) == false ))
+    if ((oi == 0x3013) && ( nd_mbase_key_state(nd_mb_mbase(instance)) == false ))
     {
         *dar = DAR_RW_REJECT;
         return -DAR_RW_REJECT;
@@ -231,7 +231,7 @@ int event_delete_one_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_t
     p += 4;
     Schem = get_OAD_Schem(capture_oad);
 
-    if ((oi == 0x3013) && ( nd_mb_key_state(instance) == false ))
+    if ((oi == 0x3013) && ( nd_mbase_key_state(nd_mb_mbase(instance)) == false ))
     {
         *dar = DAR_OTHERS_ERROR;
         return -DAR_RW_REJECT;
@@ -333,7 +333,7 @@ int ACTION_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rs
             return -DAR_OTHERS_ERROR;
         }
         p += 2;
-        if(nd_mb_factor_mode(instance) == false)
+        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
         {
             if((1 != req->time_tag_valid) || (req->time_tag[0] == 0))
             {
@@ -365,7 +365,7 @@ int ACTION_3_Event(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rs
 
         stategrid_report_3320_list_confirmed_all_channel(instance, id); //   77个 action  共 20秒  占用 17秒    测试 
 
-        nd_mb_flag_event_clear(instance) = 0;
+        nd_mbase_flag_event_clear(nd_mb_mbase(instance)) = 0;
         record_event_no_mesg_pro(instance, NULL, EventClrS, NULL, 1);
 
         return (p - buf);

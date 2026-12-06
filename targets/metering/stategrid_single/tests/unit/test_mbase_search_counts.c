@@ -38,12 +38,7 @@
 static uint8_t flash_memory[FLASH_BYTES];
 static uint8_t eeprom_memory[EEPROM_BYTES];
 
-static stategrid_board_state_t test_board;
-
-stategrid_board_state_t *stategrid_board_root(void)
-{
-    return &test_board;
-}
+stategrid_board_state_t stategrid_board;
 
 static unsigned int mark_reads;
 static unsigned int slot_reads;

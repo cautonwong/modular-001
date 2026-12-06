@@ -262,10 +262,24 @@ def self_check(elf: Path | None, map_path: Path | None,
                f"{dropped} is not in the image but was attributed")
 
     # A local and a global sharing a name stay distinct through addresses.
-    # LTO may attribute same-named statics to one source; both symbols must
-    # still reach the rule, so count pairs rather than distinct pairs.
-    expect(sum(1 for pair in pairs if pair[1] == "Buffer") >= 2,
-           "duplicate Buffer symbols collapsed")
+    # The real image may have no duplicate writable names, so exercise the
+    # attribution with a synthetic fixture: two same-named symbols at
+    # different addresses with different sources must both reach the rule.
+    fixture_manifest = {"fixture-a.o": "components/fixture_a.c",
+                        "fixture-b.o": "components/fixture_b.c"}
+    fixture_symbols = [(0x100, "duplicate_state"),
+                       (0x200, "duplicate_state")]
+    fixture_intervals = [(0x100, 0x104, "fixture-a.o"),
+                         (0x200, 0x204, "fixture-b.o")]
+    fixture_pairs = attribute(fixture_symbols, fixture_intervals,
+                              fixture_manifest, elf)
+    canonical = dwarf_sources.canonical("duplicate_state")
+    expect(sorted(fixture_pairs) ==
+           [("components/fixture_a.c", canonical),
+            ("components/fixture_b.c", canonical)],
+           "same-named writable symbols collapsed in attribution")
+    expect(offenders(set(fixture_pairs)) == set(fixture_pairs),
+           "same-named offender symbols collapsed")
 
     vendor = {pair for pair in pairs if pair[1] == "ana_reg3_tmp"
               and is_vendor(pair[0])}

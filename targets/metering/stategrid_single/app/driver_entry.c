@@ -19,6 +19,8 @@
 #include "targets/metering/stategrid_single/app/driver_entry.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
+#define over_Imax (stategrid_board_root()->app.over_Imax)
+
 const UART_InitType  Uart_InitType_485 =
 {
     UART_MODE_Msk,
@@ -167,7 +169,7 @@ void timing_ftr(void *para)
                IO_DAT( GPIOF_DAT, 1) = 0;
                state->wplse_light_width = 0;
                state->wpulse_light_flag = 0;
-               Energy_Pluse_Add();
+               Energy_Pluse_Add(state);
                TMR_INTConfig(TMR3, DISABLE);  //Enable Timer0 interrupt
                TMR_Cmd(TMR3, DISABLE);  //Enable Timer0
           }
@@ -377,6 +379,7 @@ void irq_transform_to_instance(stategrid_context_t * instance)
 
 void IOStateCheckInit(stategrid_board_state_t *state);
 
+
 void mcu_main_frequency_mode(uint8_t clk_mode)
 {
     CLK_InitTypeDef CLK_Struct;
@@ -384,11 +387,8 @@ void mcu_main_frequency_mode(uint8_t clk_mode)
 
     if (clk_mode)
     {
-        CLK_Struct.ClockType = CLK_TYPE_AHBSRC \
-            | CLK_TYPE_PLLL   \
-            | CLK_TYPE_HCLK   \
-            | CLK_TYPE_PCLK \
-            |CLK_TYPE_RTCCLK;
+        CLK_Struct.ClockType = CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK
+            | CLK_TYPE_PCLK | CLK_TYPE_RTCCLK;
         CLK_Struct.AHBSource = CLK_AHBSEL_LSPLL;
         CLK_Struct.PLLL.Frequency = CLK_PLLL_26_2144MHz;
         CLK_Struct.PLLL.Source = CLK_PLLLSRC_XTALL;
@@ -399,19 +399,14 @@ void mcu_main_frequency_mode(uint8_t clk_mode)
         CLK_Struct.RTCCLK.Divider = 0;
         CLK_ClockConfig(&CLK_Struct);
 
-        Periphral = CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA \
-            | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3 \
-            | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5 \
+        Periphral = CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA
+            | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3
+            | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5
             | CLK_APBPERIPHRAL_UART0;
         CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE);
         CLK_APBPeriphralCmd(Periphral, ENABLE);
     }
-    else
-    {
-
-    }
 }
-
 
 void dev_init(stategrid_context_t * instance, uint8_t power_mode)
 {
@@ -534,77 +529,6 @@ void report_port_open(stategrid_context_t * instance)
 }
 
 //上报完之后调用，关闭除液晶以外的 用电大户外设的电源，比如背光，LED，串口，高速定时器，tick
- void device_power_close_after_report(stategrid_context_t * instance)
- {
-    uint32_t lcd_tmp[20] = {0,};
-    
-    GPIO_InitType GPIO_InitStruct;
-    PMU_LowPWRTypeDef LowPower_InitStruct;
-    
-    cm0_systick_init(0);
-
-    MISC_IRCmd(MISC_IREN_TX5, DISABLE);
-    TMR_INTConfig(TMR0, DISABLE);
-    TMR_INTConfig(TMR3, DISABLE);
-    TMR_Cmd(TMR0, DISABLE);
-    TMR_Cmd(TMR3, DISABLE);
-    UART_INTConfig(UART0, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    UART_INTConfig(UART3, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    UART_INTConfig(UART4, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    UART_INTConfig(UART5, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    
-    //LCD->CTRL |= LCD_CTRL_EN;
-    //MISC2->HCLKEN |= (uint32_t)BIT6;
-    //memcpy((uint8_t*)(&LCD->FB[0]), (uint8_t *)&lcd_tmp[0], sizeof(lcd_tmp));
-    //lcd_init(AC_POWER_OFF);
-
-    /*------------------ Forbidden all GPIOs ------------------*/
-    GPIO_InitStruct.GPIO_Mode = GPIO_Mode_FORBIDDEN;
-    GPIO_InitStruct.GPIO_Pin  = GPIO_Pin_All;
-    //GPIOA_Init(GPIOA, &GPIO_InitStruct);
-    GPIOBToF_Init(GPIOB, &GPIO_InitStruct);
-/*    if (system_state.power_off_sencond > 5)
-    {
-        GPIOBToF_Init(GPIOC, &GPIO_InitStruct);
-    }*/
-    GPIOBToF_Init(GPIOD, &GPIO_InitStruct);
-    GPIOBToF_Init(GPIOE, &GPIO_InitStruct);
-    GPIOBToF_Init(GPIOF, &GPIO_InitStruct);
-    
-/*       GPIOA->DAT &= ~(BIT0|BIT1|BIT3|BIT4|BIT5|BIT6|BIT7|
-                BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);*/
-    GPIOA->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOA->IE &= ~(BIT0|BIT1|BIT3|BIT4|BIT5|BIT6|BIT7|
-                BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-  
-  
-    GPIOA->OEN |=BIT14; 
-    GPIOA->IE |=BIT14;
-    GPIOA->DAT |= BIT2;
-    PMU_WakeUpPinConfig(GPIO_Pin_2, IOA_EDGEBOTH);   //使能外部IO口唤醒
-    PMU_ClearIOAINTStatus(GPIO_Pin_2);
-    PMU_INTConfig(PMU_INT_IOAEN, ENABLE);
-    PMU_WakeUpPinConfig(GPIO_Pin_8, IOA_DISABLE);
-    CORTEX_SetPriority_ClearPending_EnableIRQ(PMU_IRQn, 0); //优先级高
-
-    /*------------------ Low power configuration ------------------*/
-    LowPower_InitStruct.AHBPeriphralDisable = PMU_AHB_ALL;
-    LowPower_InitStruct.LCDPower            = PMU_LCDPWER_OFF;
-    
-    LowPower_InitStruct.APBPeriphralDisable = PMU_APB_ALL;
-    LowPower_InitStruct.BGPPower            = PMU_BGPPWR_OFF;
-    LowPower_InitStruct.COMP1Power          = PMU_COMP1PWR_ON;//PMU_COMP1PWR_OFF;
-    LowPower_InitStruct.COMP2Power          = PMU_COMP2PWR_OFF;
-    LowPower_InitStruct.AVCCPower           = PMU_AVCCPWR_ON;
-    LowPower_InitStruct.TADCPower           = PMU_TADCPWR_OFF;
-    LowPower_InitStruct.VDCINDetector       = PMU_VDCINDET_ENABLE;
-    LowPower_InitStruct.VDDDetector         = PMU_VDDDET_DISABLE;
-    RTC_PLLDIVOutputCmd(DISABLE);
-    MComp1Init();//电池状态监测初始化
-    WDT_Disable();
-    PMU_EnterSleep_LowPower(&LowPower_InitStruct);
- }
 uint8_t shut_multifunction_pluse(void *ptr)
 {
     opreate_second_pluse(3);
@@ -684,23 +608,7 @@ void reset_all_channel_baud(stategrid_context_t * instance)
     multifunction_port_Init();
  }
 
-void init_rs485_baud()
-{
-    mcu_uart_set_baud(115200, 0);
-}
-
 //初始化IO低功耗配置，初始化系统低功耗配置，准备进入sleep模式。
-void cpu_io_lowpower_cfg_chk(void *instance)
-{
-
-
-
-
-
-
-
-}
-
 //此处放sleep函数，以及唤醒后的系统基本处理
 void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
 {
@@ -824,63 +732,6 @@ void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
     GPIOC->IE &= ~(BIT4|BIT5|BIT6);
     GPIOC->DAT |= (BIT6);
     
-}
-
-void gpio_configuration_batter(void)
-{   
-    GPIOA->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT15);
-    GPIOA->IE &= ~(BIT0|BIT1|BIT3|BIT4|BIT5|BIT6|/*BIT7||BIT2*/
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT15);
-
-    GPIOB->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOB->IE &= ~(BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-
-    GPIOC->OEN |= (BIT0|BIT1|BIT2|BIT3| /*BIT4|BIT5|BIT6|*/ BIT7| // bit6 e2p电源 不关闭
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOC->IE &= ~(BIT0|BIT1|BIT2|BIT3| /*BIT4|BIT5|BIT6|*/ BIT7|
-                    BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);  
-
-    GPIOD->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOD->IE &= ~(BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-
-    GPIOE->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOE->IE &= ~(BIT0|BIT1|BIT2|BIT3|BIT4|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-
-    GPIOF->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOF->IE &= ~(BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                    BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-
-    GPIOE->OEN |= (0x00000001 << 5);// powercheck
-    GPIOE->IE  |= (0x00000001 << 5);
-    
-    GPIOE->OEN |= BIT5 | BIT9;  //电源检测和电池检测口禁止输出
-    GPIOE->IE &= ~(BIT5 | BIT9);//电源检测和电池检测口禁止输入
-    
-    //卡表功能引脚不启用，做输出低状态
-    GPIOA->OEN &= ~BIT13; 
-    GPIOA->IE &= ~BIT13;
-    GPIOA->DAT &= ~BIT13;
-    
-    GPIOB->OEN &= ~BIT3; 
-    GPIOB->IE &= ~BIT3;
-    GPIOB->DAT &= ~BIT3;
-    
-    GPIOF->OEN &= ~BIT0; 
-    GPIOF->IE &= ~BIT0;
-    GPIOF->DAT &= ~BIT0;
-    
-    GPIOE->OEN &= ~(BIT4 | BIT8); 
-    GPIOE->IE &= ~(BIT4 | BIT8);
-    GPIOE->DAT &= ~(BIT4 | BIT8);
-
 }
 
 void gpio_configuration_AC(void)

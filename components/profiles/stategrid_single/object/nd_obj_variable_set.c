@@ -28,12 +28,12 @@ static int variable_set_mode(void *ctx, const nd_dl698_object_req_t *req)
         || (req->data[1] != 32)) {
         return -DAR_TYPE_NOT_MATCH;
     }
-    mem_swap_cpy(nd_mb_report_2015_mode_ptr(ctx), (uint8_t *)req->data + 2, 4);
+    mem_swap_cpy(&nd_mbase_report_2015mode(nd_mb_mbase(ctx)), (uint8_t *)req->data + 2, 4);
     port = stategrid_resource_port(ctx);
     offset = get_res(DEV_EEPROM, mbase_block_static_eprom)
              + nd_mb_offset_report_2015mode();
     (void)nd_set_offset_port(port, offset,
-                             (uint8_t *)nd_mb_report_2015_mode_ptr(ctx), 4);
+                             (uint8_t *)&nd_mbase_report_2015mode(nd_mb_mbase(ctx)), 4);
     report_2015mode_set_from_698(ctx);
     stategrid_event_out_check(ctx);
     return 6;
@@ -75,7 +75,7 @@ static int variable_action_confirm(void *ctx,
         return -DAR_TYPE_NOT_MATCH;
     }
     mask = buf_to_uint32_msb((uint8_t *)req->data + 2);
-    nd_mb_report_2015_state(ctx)[channel] &= ~mask;
+    (nd_mbase_report_2015state(nd_mb_mbase(ctx)))[channel] &= ~mask;
     (void)report_stat_reset_from_698(ctx, mask);
     stategrid_event_out_check(ctx);
     return 6;

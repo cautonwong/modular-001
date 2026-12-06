@@ -19,7 +19,7 @@ int nd_obj_oi_meter_type_valid(void *ctx, uint16_t oi)
 {
     unsigned int index;
 
-    if ((nd_mb_metertype(ctx) & F_Crad_En) != 0) {
+    if ((nd_mbase_metertype(nd_mb_mbase(ctx)) & F_Crad_En) != 0) {
         return 1;
     }
     for (index = 0; index < sizeof(prepaid_oi) / sizeof(prepaid_oi[0]);

@@ -55,12 +55,12 @@ extern uint8_t ac_power_on_monitor(void);
 
 extern void mcu_timer_ctrl(uint32_t period_ms, uint8_t index , uint8_t stop_or_start);
 
-extern void mcu_main_frequency_mode(uint8_t clk_mode);
 extern void mcu_enter_lowpower_then_sleep(void);
 extern void mcu_exit_sleep_then_enter_normal(void);
 
 extern void mcu_main_power_on_config(uint8_t power_mode);
 extern void mcu_main_power_off_config(void);
+extern void mcu_main_frequency_mode(uint8_t clk_mode);
 extern void cm0_systick_init(uint8_t cmd);
 //extern void ndv_isr_handle_regsit(isr_handle isr_handle_f , uint8_t irq);
 extern uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isrRegctx , uint8_t irq);
@@ -71,7 +71,6 @@ extern uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len);
 extern uint8_t mcu_adc_start_once(uint8_t chl_type);
 extern uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure);
 extern void opreate_second_pluse(uint8_t mode);
-extern void cpu_io_lowpower_cfg_chk(void *instance);
 
 #define  DISABLE_ALL_INT()     __disable_irq();
 #define  ENABLE_ALL_INT()      __enable_irq();

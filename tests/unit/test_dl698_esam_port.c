@@ -21,6 +21,7 @@ static int report_check_calls;
 static uint8_t report_random[12];
 static uint8_t chip_abnormal;
 static stategrid_context_t context;
+static struct mbase_control_block_t block;
 static uint8_t cache[cache_max];
 
 int fr_698_handle_esam(void *instance, struct esam_698_input_t *input,
@@ -89,6 +90,8 @@ uint8_t *nd_mb_esam_chip_abnormal_ptr(void *instance)
 void setUp(void)
 {
     memset(&context, 0, sizeof(context));
+    memset(&block, 0, sizeof(block));
+    context.mbase = &block;
     memset(&seen_input, 0, sizeof(seen_input));
     memset(chip_data, 0, sizeof(chip_data));
     memset(chip_mac, 0, sizeof(chip_mac));
@@ -276,7 +279,7 @@ static void test_report_ack_verifies_and_fails_silently(void)
     verify(&req, &rsp);
     TEST_ASSERT_EQUAL_INT(0, rsp.result); /* silent, not an error */
 
-    chip_abnormal = ND_STATUS_SET;
+    nd_mbase_esam_chip_abnormal(&block) = ND_STATUS_SET;
     verify(&req, &rsp);
     TEST_ASSERT_EQUAL_INT(1, rsp.result); /* an abnormal chip still acks */
 }

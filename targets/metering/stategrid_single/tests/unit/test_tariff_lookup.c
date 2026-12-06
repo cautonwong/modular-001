@@ -15,6 +15,8 @@ static uint8_t day0[6];
 static uint8_t day1[6];
 static nd_param_record_t records[8];
 static nd_param_table_t store;
+static nd_tariff_table_t table;
+static uint8_t last_period;
 
 void setUp(void)
 {
@@ -63,10 +65,10 @@ static void test_day_table_follows_holiday_and_season(void)
     nd_datetime_t before_july = at(2024, 3, 1, 12, 0);
     nd_datetime_t after_july = at(2024, 8, 1, 12, 0);
 
-    TEST_ASSERT_EQUAL_INT(0, tariff_lookup_load(nd_param_table_port(&store)));
-    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_day_table(&holiday));
-    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_day_table(&before_july));
-    TEST_ASSERT_EQUAL_UINT8(2, tariff_lookup_day_table(&after_july));
+    TEST_ASSERT_EQUAL_INT(0, tariff_lookup_load(&table, &last_period, nd_param_table_port(&store)));
+    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_day_table(&table, &holiday));
+    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_day_table(&table, &before_july));
+    TEST_ASSERT_EQUAL_UINT8(2, tariff_lookup_day_table(&table, &after_july));
 }
 
 static void test_fee_tracks_the_active_period(void)
@@ -77,15 +79,15 @@ static void test_fee_tracks_the_active_period(void)
     nd_datetime_t midnight = at(2024, 3, 2, 0, 0);
     uint8_t changed = 0;
 
-    TEST_ASSERT_EQUAL_INT(0, tariff_lookup_load(nd_param_table_port(&store)));
+    TEST_ASSERT_EQUAL_INT(0, tariff_lookup_load(&table, &last_period, nd_param_table_port(&store)));
 
-    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_fee(1, &before, &changed));
+    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_fee(&table, &last_period, 1, &before, &changed));
     TEST_ASSERT_EQUAL_UINT8(0, changed);
-    TEST_ASSERT_EQUAL_UINT8(2, tariff_lookup_fee(1, &boundary, &changed));
+    TEST_ASSERT_EQUAL_UINT8(2, tariff_lookup_fee(&table, &last_period, 1, &boundary, &changed));
     TEST_ASSERT_EQUAL_UINT8(1, changed);
-    TEST_ASSERT_EQUAL_UINT8(2, tariff_lookup_fee(1, &inside, &changed));
+    TEST_ASSERT_EQUAL_UINT8(2, tariff_lookup_fee(&table, &last_period, 1, &inside, &changed));
     TEST_ASSERT_EQUAL_UINT8(0, changed);
-    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_fee(1, &midnight, &changed));
+    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_fee(&table, &last_period, 1, &midnight, &changed));
     TEST_ASSERT_EQUAL_UINT8(1, changed);
 }
 
@@ -94,8 +96,8 @@ static void test_fee_signals_a_period_starting_now(void)
     nd_datetime_t midnight = at(2024, 3, 1, 0, 0);
     uint8_t changed = 0;
 
-    TEST_ASSERT_EQUAL_INT(0, tariff_lookup_load(nd_param_table_port(&store)));
-    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_fee(1, &midnight, &changed));
+    TEST_ASSERT_EQUAL_INT(0, tariff_lookup_load(&table, &last_period, nd_param_table_port(&store)));
+    TEST_ASSERT_EQUAL_UINT8(1, tariff_lookup_fee(&table, &last_period, 1, &midnight, &changed));
     TEST_ASSERT_EQUAL_UINT8(1, changed);
 }
 
@@ -105,7 +107,7 @@ static void test_load_rejects_a_missing_parameter_block(void)
     nd_param_table_t empty_store;
 
     nd_param_table_init(&empty_store, empty, 0);
-    TEST_ASSERT_EQUAL_INT(-1, tariff_lookup_load(nd_param_table_port(&empty_store)));
+    TEST_ASSERT_EQUAL_INT(-1, tariff_lookup_load(&table, &last_period, nd_param_table_port(&empty_store)));
 }
 
 int main(void)

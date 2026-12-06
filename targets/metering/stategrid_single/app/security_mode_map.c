@@ -9,7 +9,6 @@
 #define TEST_RIGHT 0x0000u
 #define GET_PLAIN 0x8000u
 #define GET_PLAIN_MAC 0x4000u
-#define GET_CIPHER 0x2000u
 #define GET_CIPHER_MAC 0x1000u
 #define SET_PLAIN 0x0800u
 #define SET_PLAIN_MAC 0x0400u

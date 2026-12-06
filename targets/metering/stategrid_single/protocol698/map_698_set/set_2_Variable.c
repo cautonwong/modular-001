@@ -37,12 +37,12 @@ int SET_2_Variable(void *instance, uint32_t id, uint8_t* buf, void *ctx)
                     return -DAR_TYPE_NOT_MATCH;
                 }   
                 p += 2;
-                mem_swap_cpy((uint8_t*)&nd_mb_report_2015_mode(instance), p,  4); 
+                mem_swap_cpy((uint8_t*)&nd_mbase_report_2015mode(nd_mb_mbase(instance)), p,  4); 
                 p += 4;
 
                 s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
                 nd_mb_offset_report_2015mode());
-                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mb_report_2015_mode(instance), 4);
+                nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_report_2015mode(nd_mb_mbase(instance)), 4);
 
                 report_2015mode_set_from_698(instance);
 
