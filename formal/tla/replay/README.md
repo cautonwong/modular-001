@@ -30,11 +30,18 @@ No trace, binary or build directory is committed; all artifacts live under
 | `PowerSleepTrace.tla` | `domains/common/power_fsm.c` | state, active mask, ring flag, effects, wakeup reasons |
 | `SnapshotTrace.tla` | `components/storage/engine/pulse_snapshot.c` | reboot scan status/generation/value after every write stage |
 | `EnergyPulseTrace.tla` | `components/storage/engine/pulse_store.c` | base blob generation/counts, journal replay counts, attach status |
+| `DualCoreIpcTrace.tla` | `components/ipc/amp/dualcore.c` | sent/received/ring counts, core-1 idle, release, ready, gate |
+| `BlockTransferTrace.tla` | `components/services/block_transfer/block_transfer.c` | active, total blocks, next block, accepted/rejected, last flag |
+| `ProfileGetTrace.tla` | `nd_profile_store.c` + `nd_ic_profile_generic.c` | cursor mode, cursor, count, emitted rows |
 
 `EnergyPulseTrace` commits at the public API boundary: `nd_pulse_store_commit`
 performs the base write, journal erase and both headers inside one call, so the
 wrapper's `ApiCommit` composes those model steps. Appends, crashes and attaches
 stay at the base module's granularity.
+
+`ProfileGetTrace` uses the `nd_profile_get_*` cursor seam exported by
+`nd_ic_profile_generic.h`. One command drives one cursor step, so the append
+between the count and emit passes exercises the snapshot guarantee directly.
 
 ## Injected mutants
 
@@ -43,13 +50,15 @@ Each model rebuilds with one production bug and the replay must fail:
 - `power_fsm.c`: DEEP_SLEEP becomes RUN_LOW_POWER.
 - `pulse_snapshot.c`: the record CRC is not verified.
 - `pulse_store.c`: lane flush programs `0xFF` instead of the shadow byte.
+- `dualcore.c`: the ring head advances by two instead of one.
+- `block_transfer.c`: the last block leaves the transfer active.
+- `nd_ic_profile_generic.c`: the emit pass ends at the live entry count
+  instead of `snap.entries` (the `LegacyConcurrentSpec` behavior).
 
 ## Not replayed
 
-- `BlockTransfer.tla` has no production C implementation;
-  `docs/idis-block-transfer.md` records it as unimplemented. Adding protocol
-  code is not part of this verification unit.
-- `ProfileGet.tla` models the two passes of one `nd_ic_profile_generic_get`
-  call. The production class has no per-pass seam; the race is covered by
-  `targets/metering/idis_single/tests/unit/test_idis_profile_path.c`, not by
-  trace replay. See ADR-0007.
+- The trace scenarios are single deterministic boundary paths, not a proof
+  over every interleaving; TLC covers the full base-module Next. The
+  ProfileGet trace reuses the `LegacyConcurrentSpec` verdict for the two-pass
+  race; other races stay in
+  `targets/metering/idis_single/tests/unit/test_idis_profile_path.c`.

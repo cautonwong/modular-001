@@ -65,6 +65,20 @@ MODELS = {
         "base": ["DualCoreIpc.tla"],
         "sources": ["components/ipc/amp/dualcore.c"],
     },
+    "block_transfer": {
+        "module": "BlockTransferTrace",
+        "base": ["BlockTransfer.tla"],
+        "sources": ["components/services/block_transfer/block_transfer.c"],
+    },
+    "profile_get": {
+        "module": "ProfileGetTrace",
+        "base": ["ProfileGet.tla"],
+        "sources": [
+            "domains/common/store.c",
+            "components/profiles/idis_pack3/cosem/nd_profile_store.c",
+            "components/profiles/idis_pack3/cosem/classes/nd_ic_profile_generic.c",
+        ],
+    },
 }
 
 # One injected production bug per model. The replay must reject each one.
@@ -85,6 +99,16 @@ MUTANTS = {
         "components/ipc/amp/dualcore.c",
         "store_release(&ring->head, head + 1u);",
         "store_release(&ring->head, head + 2u);"),
+    "block_transfer": (
+        "components/services/block_transfer/block_transfer.c",
+        "effects->machine.state = event->value < machine->total_blocks",
+        "effects->machine.state = 1u < machine->total_blocks"),
+    "profile_get": (
+        "components/profiles/idis_pack3/cosem/classes/nd_ic_profile_generic.c",
+        "    if (cursor->cursor == cursor->snap.entries) {\n"
+        "        cursor->mode = ND_PG_IDLE;",
+        "    if (cursor->cursor == nd_profile_store_entries(store)) {\n"
+        "        cursor->mode = ND_PG_IDLE;"),
 }
 
 
@@ -150,10 +174,13 @@ def compile_adapter(model: str, build: Path, cc: str,
         sources = [mutated if (ROOT / name) == ROOT / relative else ROOT / name
                    for name in info["sources"]]
     output = build / f"replay-{model}{'-mutant' if mutant else ''}"
-    command = [cc, "-std=c11", "-O1", "-I", str(ROOT),
+    # Function sections let a source keep unrelated entry points (the profile
+    # class also carries the A-XDR object model) without linking them here.
+    command = [cc, "-std=c11", "-O1", "-ffunction-sections",
+               "-fdata-sections", "-I", str(ROOT),
                str(REPLAY_DIR / f"{model}_replay.c")]
     command += [str(source) for source in sources]
-    command += ["-o", str(output)]
+    command += ["-Wl,--gc-sections", "-o", str(output)]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         print(f"replay: {model}: adapter build failed")
@@ -409,11 +436,74 @@ def dual_core_ipc_steps(states: list) -> list[tuple[str, dict]]:
     return steps
 
 
+PROFILE_GET_MODE = {
+    "idle": 0,
+    "count": 1,
+    "counted": 2,
+    "emit": 3,
+    "aborted": 4,
+}
+
+
+def block_transfer_steps(states: list) -> list[tuple[str, dict]]:
+    steps = [("INIT", {"ACTIVE": 0, "NEXT": 1})]
+    for state in states[1:]:
+        action = state["action"]
+        active = 1 if state["active"] else 0
+        expected = {"ACTIVE": active, "TOTAL": state["total"],
+                    "NEXT": state["next"]}
+        if action == "Start":
+            command = f"START {state['total']}"
+            expected["RESULT"] = "OK"
+            expected["NEXT"] = 1
+        elif action == "NextBlock":
+            command = f"NEXT {state['arg']}"
+            expected["RESULT"] = "OK"
+            expected["LAST"] = 0 if active else 1
+        elif action == "Invalid":
+            command = f"NEXT {state['arg']}"
+            expected["RESULT"] = "REJECT"
+        else:
+            raise SystemExit(f"replay: unknown block transfer action {action}")
+        steps.append((command, expected))
+    return steps
+
+
+def profile_get_steps(states: list) -> list[tuple[str, dict]]:
+    def projection(state: dict) -> dict:
+        return {
+            "MODE": PROFILE_GET_MODE[state["mode"]],
+            "CURSOR": state["cursor"],
+            "COUNT": state["count"],
+            "EMITTED": state["emitted"],
+        }
+
+    steps = [("INIT", projection(states[0]))]
+    for state in states[1:]:
+        action = state["action"]
+        if action == "AppendRecord":
+            command = f"APPEND {state['arg']}"
+        elif action == "Start":
+            command = "START"
+        elif action in ("CountStep", "CountAbort", "CountDone"):
+            command = "COUNT_STEP"
+        elif action == "EmitStart":
+            command = "EMIT_START"
+        elif action in ("EmitStep", "EmitAbort", "EmitDone"):
+            command = "EMIT_STEP"
+        else:
+            raise SystemExit(f"replay: unknown profile GET action {action}")
+        steps.append((command, projection(state)))
+    return steps
+
+
 STEP_BUILDERS = {
     "power_sleep": power_steps,
     "snapshot": snapshot_steps,
     "energy_pulse": energy_steps,
     "dual_core_ipc": dual_core_ipc_steps,
+    "block_transfer": block_transfer_steps,
+    "profile_get": profile_get_steps,
 }
 
 

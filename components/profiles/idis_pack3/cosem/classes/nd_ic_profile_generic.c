@@ -365,21 +365,15 @@ static int compare_value(const uint8_t *left, uint8_t left_length,
     return 0;
 }
 
-/* The record the predicate read is handed back so the write pass encodes the
- * same bytes without a second store read. */
-static int row_matches_range(const nd_idis_profile_state_t *profile,
-                             const nd_profile_store_snapshot_t *snapshot,
-                             uint32_t index,
-                             const profile_selection_t *selection,
-                             uint8_t *record, size_t *length)
+/* The cursor step reads the record; the predicate decides a match from those
+ * bytes, so the emit pass encodes them without a second store read. */
+static int record_matches_range(const nd_idis_profile_state_t *profile,
+                                const profile_selection_t *selection,
+                                const uint8_t *record, size_t length)
 {
-    if (nd_profile_store_read_at(profile->store, snapshot, index, record,
-                                 ND_IDIS_PROFILE_RECORD_MAX, length) != 0) {
-        return -1;
-    }
     uint16_t offsets[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint16_t lengths[ND_IDIS_PROFILE_MAX_CAPTURES];
-    if (record_offsets(record, *length, profile->capture_count, offsets,
+    if (record_offsets(record, length, profile->capture_count, offsets,
                        lengths) != 0) {
         return -1;
     }
@@ -399,32 +393,40 @@ static int row_matches_range(const nd_idis_profile_state_t *profile,
     return lower >= 0 && upper <= 0;
 }
 
-static int count_rows(const nd_idis_profile_state_t *profile,
-                      const nd_profile_store_snapshot_t *snapshot,
-                      const profile_selection_t *selection)
+typedef struct {
+    const nd_idis_profile_state_t *profile;
+    const profile_selection_t *selection;
+} profile_match_ctx_t;
+
+/* Content-independent selections count without reading the slot; the emit
+ * pass always reads because it encodes the record. */
+static int selection_slot(void *ctx, uint8_t mode, uint16_t index,
+                          const uint8_t *record, size_t length)
 {
-    uint32_t entries = snapshot->entries;
+    const profile_match_ctx_t *match = ctx;
+    const profile_selection_t *selection = match->selection;
+
+    (void)length;
     if (selection->kind == 0) {
-        return (int)entries;
+        if (record == NULL) {
+            return mode == ND_PG_COUNT ? ND_PG_SLOT_COUNT : ND_PG_SLOT_READ;
+        }
+        return 1;
     }
     if (selection->kind == 2) {
-        if (selection->from_entry > entries) {
-            return 0;
+        if (index + 1u < selection->from_entry
+            || index + 1u > selection->to_entry) {
+            return ND_PG_SLOT_SKIP;
         }
-        return (int)(selection->to_entry - selection->from_entry + 1);
-    }
-    int count = 0;
-    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
-    size_t length = 0;
-    for (uint32_t index = 0; index < entries; index++) {
-        int match = row_matches_range(profile, snapshot, index, selection,
-                                      record, &length);
-        if (match < 0) {
-            return -1;
+        if (record == NULL) {
+            return mode == ND_PG_COUNT ? ND_PG_SLOT_COUNT : ND_PG_SLOT_READ;
         }
-        count += match;
+        return 1;
     }
-    return count;
+    if (record == NULL) {
+        return ND_PG_SLOT_READ;
+    }
+    return record_matches_range(match->profile, selection, record, length);
 }
 
 static int value_is_clock(const nd_idis_profile_state_t *profile, uint8_t col)
@@ -508,83 +510,177 @@ static int write_delta(nd_axdr_writer_t *out, const uint8_t *current,
     return 0;
 }
 
-static int write_row(nd_axdr_writer_t *out,
-                     const nd_idis_profile_state_t *profile,
-                     const profile_selection_t *selection,
-                     const uint8_t *record, size_t length,
-                     uint8_t previous[][PROFILE_VALUE_MAX],
-                     uint8_t previous_length[],
-                     int have_previous)
+/* One emitted row. The producer owns the compression state; write_row is the
+ * cursor's emit callback, so the GET passes the previous value here and the
+ * row-at-a-time action callers pass NULL. */
+typedef struct {
+    nd_axdr_writer_t *out;
+    const nd_idis_profile_state_t *profile;
+    const profile_selection_t *selection;
+    uint8_t (*previous)[PROFILE_VALUE_MAX]; /* NULL = no compression */
+    uint8_t *previous_length;
+    int have_previous;
+} profile_emit_ctx_t;
+
+static int write_row(void *ctx, const uint8_t *record, size_t length)
 {
+    profile_emit_ctx_t *emit = ctx;
+    int have_previous = emit->have_previous;
     uint16_t offsets[ND_IDIS_PROFILE_MAX_CAPTURES];
     uint16_t lengths[ND_IDIS_PROFILE_MAX_CAPTURES];
-    if (record_offsets(record, length, profile->capture_count, offsets,
+    if (record_offsets(record, length, emit->profile->capture_count, offsets,
                        lengths) != 0) {
         return -1;
     }
-    nd_axdr_put_structure_header(out, selection->col_count);
-    for (uint8_t index = 0; index < selection->col_count; index++) {
-        uint8_t col = selection->cols[index];
+    nd_axdr_put_structure_header(emit->out, emit->selection->col_count);
+    for (uint8_t index = 0; index < emit->selection->col_count; index++) {
+        uint8_t col = emit->selection->cols[index];
         const uint8_t *value = record + offsets[col];
         if (lengths[col] > PROFILE_VALUE_MAX) {
             return -1;
         }
         uint8_t value_length = (uint8_t)lengths[col];
-        if (have_previous && profile->compressed
-            && should_compress(profile, col, value, value_length,
-                               previous[col], previous_length[col])) {
-            nd_axdr_put_tag(out, ND_AXDR_NULL);
-        } else if (have_previous && profile->delta
-                   && write_delta(out, value, value_length, previous[col],
-                                  previous_length[col])) {
+        if (have_previous && emit->profile->compressed
+            && should_compress(emit->profile, col, value, value_length,
+                               emit->previous[col],
+                               emit->previous_length[col])) {
+            nd_axdr_put_tag(emit->out, ND_AXDR_NULL);
+        } else if (have_previous && emit->profile->delta
+                   && write_delta(emit->out, value, value_length,
+                                  emit->previous[col],
+                                  emit->previous_length[col])) {
             /* delta already written */
         } else {
-            nd_axdr_put_octets(out, value, value_length);
+            nd_axdr_put_octets(emit->out, value, value_length);
         }
-        memcpy(previous[col], value, value_length);
-        previous_length[col] = value_length;
+        if (emit->previous != NULL) {
+            memcpy(emit->previous[col], value, value_length);
+            emit->previous_length[col] = value_length;
+        }
+    }
+    if (emit->previous != NULL) {
+        emit->have_previous = 1;
     }
     return 0;
 }
 
-static int write_rows(nd_axdr_writer_t *out,
-                      const nd_idis_profile_state_t *profile,
-                      const nd_profile_store_snapshot_t *snapshot,
-                      const profile_selection_t *selection, int rows)
+int nd_profile_get_start(nd_profile_store_t *store,
+                         nd_profile_get_cursor_t *cursor)
 {
-    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
-    uint8_t previous[ND_IDIS_PROFILE_MAX_CAPTURES][PROFILE_VALUE_MAX];
-    uint8_t previous_length[ND_IDIS_PROFILE_MAX_CAPTURES] = {0};
-    int have_previous = 0;
-    nd_axdr_put_array_header(out, (uint16_t)rows);
-    uint32_t entries = snapshot->entries;
-    for (uint32_t index = 0; index < entries; index++) {
-        if (selection->kind == 2
-            && (index + 1 < selection->from_entry
-                || index + 1 > selection->to_entry)) {
-            continue;
-        }
-        size_t length = 0;
-        if (selection->kind == 1) {
-            int match = row_matches_range(profile, snapshot, index, selection,
-                                          record, &length);
-            if (match < 0) {
-                return -1;
-            }
-            if (!match) {
-                continue;
-            }
-        } else if (nd_profile_store_read_at(profile->store, snapshot, index,
-                                            record, sizeof(record),
-                                            &length) != 0) {
-            return -1;
-        }
-        if (write_row(out, profile, selection, record, length, previous,
-                      previous_length, have_previous) != 0) {
-            return -1;
-        }
-        have_previous = 1;
+    if (store == NULL || cursor == NULL) {
+        return -1;
     }
+    nd_profile_store_snapshot(store, &cursor->snap);
+    cursor->cursor = 0;
+    cursor->count = 0;
+    cursor->emitted = 0;
+    cursor->mode = ND_PG_COUNT;
+    return 0;
+}
+
+int nd_profile_get_count_step(nd_profile_store_t *store,
+                              nd_profile_get_cursor_t *cursor,
+                              nd_profile_get_match_fn match, void *match_ctx)
+{
+    if (store == NULL || cursor == NULL || match == NULL
+        || cursor->mode != ND_PG_COUNT) {
+        return -1;
+    }
+    if (cursor->cursor == cursor->snap.entries) {
+        cursor->mode = ND_PG_COUNTED;
+        return 0;
+    }
+    int slot = match(match_ctx, (uint8_t)ND_PG_COUNT, cursor->cursor, NULL, 0);
+    if (slot < 0) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    if (slot == ND_PG_SLOT_COUNT) {
+        cursor->count++;
+        cursor->cursor++;
+        return 0;
+    }
+    if (slot == ND_PG_SLOT_SKIP) {
+        cursor->cursor++;
+        return 0;
+    }
+    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
+    size_t length = 0;
+    if (nd_profile_store_read_at(store, &cursor->snap, cursor->cursor, record,
+                                 sizeof(record), &length) != 0) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    int matched = match(match_ctx, (uint8_t)ND_PG_COUNT, cursor->cursor,
+                        record, length);
+    if (matched < 0) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    if (matched != 0) {
+        cursor->count++;
+    }
+    cursor->cursor++;
+    return 0;
+}
+
+int nd_profile_get_emit_start(nd_profile_get_cursor_t *cursor)
+{
+    if (cursor == NULL || cursor->mode != ND_PG_COUNTED) {
+        return -1;
+    }
+    cursor->mode = ND_PG_EMIT;
+    cursor->cursor = 0;
+    return 0;
+}
+
+int nd_profile_get_emit_step(nd_profile_store_t *store,
+                             nd_profile_get_cursor_t *cursor,
+                             nd_profile_get_match_fn match, void *match_ctx,
+                             nd_profile_get_emit_fn emit, void *emit_ctx)
+{
+    if (store == NULL || cursor == NULL || match == NULL || emit == NULL
+        || cursor->mode != ND_PG_EMIT) {
+        return -1;
+    }
+    if (cursor->cursor == cursor->snap.entries) {
+        cursor->mode = ND_PG_IDLE;
+        return 0;
+    }
+    int slot = match(match_ctx, (uint8_t)ND_PG_EMIT, cursor->cursor, NULL, 0);
+    if (slot < 0) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    if (slot == ND_PG_SLOT_SKIP) {
+        cursor->cursor++;
+        return 0;
+    }
+    if (slot == ND_PG_SLOT_COUNT) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    uint8_t record[ND_IDIS_PROFILE_RECORD_MAX];
+    size_t length = 0;
+    if (nd_profile_store_read_at(store, &cursor->snap, cursor->cursor, record,
+                                 sizeof(record), &length) != 0) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    int matched = match(match_ctx, (uint8_t)ND_PG_EMIT, cursor->cursor,
+                        record, length);
+    if (matched < 0) {
+        cursor->mode = ND_PG_ABORTED;
+        return 0;
+    }
+    if (matched != 0) {
+        if (emit(emit_ctx, record, length) != 0) {
+            cursor->mode = ND_PG_ABORTED;
+            return 0;
+        }
+        cursor->emitted++;
+    }
+    cursor->cursor++;
     return 0;
 }
 
@@ -605,16 +701,48 @@ int nd_ic_profile_generic_get(void *ctx, uint8_t client_sap,
         nd_axdr_put_octets(out, (const uint8_t *)&profile->ln, 6);
         break;
     case 2: {
-        nd_profile_store_snapshot_t snapshot;
-        nd_profile_store_snapshot(profile->store, &snapshot);
+        nd_profile_get_cursor_t cursor;
+        if (nd_profile_get_start(profile->store, &cursor) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
         profile_selection_t selection;
-        if (parse_selection(selector, snapshot.entries, profile,
+        if (parse_selection(selector, cursor.snap.entries, profile,
                             &selection) != 0) {
             return ND_ERR_TYPE_MISMATCH;
         }
-        int rows = count_rows(profile, &snapshot, &selection);
-        if (rows < 0
-            || write_rows(out, profile, &snapshot, &selection, rows) != 0) {
+        profile_match_ctx_t match = {
+            .profile = profile,
+            .selection = &selection,
+        };
+        while (cursor.mode == ND_PG_COUNT) {
+            if (nd_profile_get_count_step(profile->store, &cursor,
+                                          selection_slot, &match) != 0) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+        }
+        if (cursor.mode != ND_PG_COUNTED
+            || nd_profile_get_emit_start(&cursor) != 0) {
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
+        }
+        nd_axdr_put_array_header(out, cursor.count);
+        uint8_t previous[ND_IDIS_PROFILE_MAX_CAPTURES][PROFILE_VALUE_MAX];
+        uint8_t previous_length[ND_IDIS_PROFILE_MAX_CAPTURES] = {0};
+        profile_emit_ctx_t emit = {
+            .out = out,
+            .profile = profile,
+            .selection = &selection,
+            .previous = previous,
+            .previous_length = previous_length,
+            .have_previous = 0,
+        };
+        while (cursor.mode == ND_PG_EMIT) {
+            if (nd_profile_get_emit_step(profile->store, &cursor,
+                                         selection_slot, &match, write_row,
+                                         &emit) != 0) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+        }
+        if (cursor.mode != ND_PG_IDLE) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
         break;
@@ -684,10 +812,15 @@ static int write_row_at(nd_axdr_writer_t *out,
     for (uint8_t col = 0; col < profile->capture_count; col++) {
         selection.cols[col] = col;
     }
-    uint8_t previous[ND_IDIS_PROFILE_MAX_CAPTURES][PROFILE_VALUE_MAX];
-    uint8_t previous_length[ND_IDIS_PROFILE_MAX_CAPTURES] = {0};
-    return write_row(out, profile, &selection, record, length, previous,
-                     previous_length, 0);
+    profile_emit_ctx_t emit = {
+        .out = out,
+        .profile = profile,
+        .selection = &selection,
+        .previous = NULL,
+        .previous_length = NULL,
+        .have_previous = 0,
+    };
+    return write_row(&emit, record, length);
 }
 
 int nd_ic_profile_generic_action(void *ctx, uint8_t client_sap,
