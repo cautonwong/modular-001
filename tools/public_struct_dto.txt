@@ -5,6 +5,7 @@
 # caller-initialized function-pointer port tables. State machines, engines,
 # books, registries, histories and stores with mutable buffers or pointers are
 # not DTOs and must use nd_*_storage_t.
+components/services/block_transfer/include/block_transfer.h nd_bt_view_t scalar view record exchanged with the opaque block-transfer state; plain data, no pointers
 components/services/ip/include/nd_ip_port.h nd_ip_endpoint_t plain endpoint value record (address, port, family) passed as const T *
 components/services/ip/include/nd_ip_port.h nd_ip_port_t function-pointer IP transport port table the caller initializes
 components/services/mbus/mbus_client.h nd_mbus_client_t fixed per-channel M-Bus slave record copied wholesale to the persisted image; plain data, no pointers

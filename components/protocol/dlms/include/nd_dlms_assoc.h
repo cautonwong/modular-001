@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "components/protocol/dlms/include/nd_dlms_security.h"
+#include "components/services/block_transfer/include/block_transfer.h"
 
 typedef enum {
     ND_DLMS_ASSOC_IDLE = 0,
@@ -43,6 +44,9 @@ typedef struct {
     uint16_t max_tx_pdu;
     uint32_t invoke_id;
     nd_dlms_security_ctx_t *security;
+    /* GET block transfer for this association; cleared on release, a new
+     * AARQ and errors (docs/idis-block-transfer.md). */
+    nd_bt_storage_t block;
 } nd_dlms_assoc_t;
 
 int nd_dlms_assoc_init(nd_dlms_assoc_t *assoc,

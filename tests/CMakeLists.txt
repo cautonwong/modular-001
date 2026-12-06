@@ -136,6 +136,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_alarm_state.c
     ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_event_map.c
     ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_event_desc.c
+    ${BLADE_ROOT}/components/services/block_transfer/block_transfer.c
 )
 target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
 
@@ -226,6 +227,11 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_npu_virtual")
         target_link_libraries(${name} PRIVATE blade_npu)
+    endif()
+    if(name STREQUAL "test_block_transfer")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/services/block_transfer/block_transfer.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
     if(name STREQUAL "test_modbus_rtu")
         target_sources(${name} PRIVATE
