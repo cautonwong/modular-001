@@ -38,13 +38,11 @@ int Energy_Set(void *instance, uint32_t basedata, uint8_t dir);
 uint32_t do_checksum(uint8_t *buf, uint16_t len);
 uint32_t do_block_static_checksum(void *instance);
 void Poffset_adj_oneself(void *instance);
-void Energy_Pluse_Add(void);
-extern uint32_t over_Imax;
+void Energy_Pluse_Add(void *board);
 
 #define MAX_VOLTAGE 4000
 #define MIN_VOLTAGE 500
 #define UN_VOLTAGE 2200
-#define MAX_CURRENT 120000
 #define MIN_CURRENT 17
 #define AS_Un 2200
 #define AS_Ib 5000

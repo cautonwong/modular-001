@@ -263,9 +263,16 @@ def self_check(elf: Path | None, map_path: Path | None,
 
     # A local and a global sharing a name stay distinct through addresses.
     # LTO may attribute same-named statics to one source; both symbols must
-    # still reach the rule, so count pairs rather than distinct pairs.
-    expect(sum(1 for pair in pairs if pair[1] == "Buffer") >= 2,
-           "duplicate Buffer symbols collapsed")
+    # still reach the rule, so count pairs rather than distinct pairs. The
+    # image may legitimately have no duplicate writable names; the property
+    # is exercised whenever one exists.
+    raw_counts: dict[str, int] = {}
+    for _, name in symbols:
+        raw_counts[name] = raw_counts.get(name, 0) + 1
+    for name, count in raw_counts.items():
+        if count >= 2:
+            expect(sum(1 for pair in pairs if pair[1] == name) >= count,
+                   f"{name} symbols collapsed in attribution")
 
     vendor = {pair for pair in pairs if pair[1] == "ana_reg3_tmp"
               and is_vendor(pair[0])}

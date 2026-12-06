@@ -8,17 +8,6 @@
 /* Typed replacements for the legacy pipeline inboxes. Producers append in the
  * first half of a loop pass; the ticks consume one entry per pass, which is
  * the depth the kernel's one-message-per-pass dispatch allowed. */
-static struct fifo_t meter_events;
-static uint8_t meter_events_buf[16];
-static struct fifo_t lowpower_events;
-static uint8_t lowpower_events_buf[16];
-static struct fifo_t records;
-static uint8_t records_buf[64];
-
-void *nd_sg_profile_resource(const stategrid_context_t *ctx)
-{
-    return (void *)ctx;
-}
 
 const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx)
 {
@@ -96,13 +85,18 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
 
 void stategrid_context_init(stategrid_context_t *ctx)
 {
-    fifoBuf_init(&meter_events, meter_events_buf, sizeof(meter_events_buf));
-    fifoBuf_init(&lowpower_events, lowpower_events_buf,
-                 sizeof(lowpower_events_buf));
-    fifoBuf_init(&records, records_buf, sizeof(records_buf));
-    ctx->meter_events = &meter_events;
-    ctx->lowpower_events = &lowpower_events;
-    ctx->records = &records;
+    stategrid_board_state_t *board = stategrid_board_root();
+    fifoBuf_init(&board->app.queues.meter_events,
+                 board->app.queues.meter_events_buf,
+                 sizeof(board->app.queues.meter_events_buf));
+    fifoBuf_init(&board->app.queues.lowpower_events,
+                 board->app.queues.lowpower_events_buf,
+                 sizeof(board->app.queues.lowpower_events_buf));
+    fifoBuf_init(&board->app.queues.records, board->app.queues.records_buf,
+                 sizeof(board->app.queues.records_buf));
+    ctx->meter_events = &board->app.queues.meter_events;
+    ctx->lowpower_events = &board->app.queues.lowpower_events;
+    ctx->records = &board->app.queues.records;
     ctx->cfg_connect = stategrid_698_default_connect(0);
     /* The link starts unauthenticated until CONNECT negotiates a mode. */
     ctx->cfg_connect.connect_mode = 0;

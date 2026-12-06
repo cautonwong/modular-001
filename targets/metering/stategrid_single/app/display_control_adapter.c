@@ -9,16 +9,19 @@
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
-static nd_rtc_battery_state_t battery_state;
-
 void check_RtcBat_volt(stategrid_context_t *instance)
 {
     struct mbase_control_block_t *mbase_cb =
         ((stategrid_context_t *)instance)->mbase;
-    battery_state.undervoltage = nd_mbase_RtcBat_UnderV_state(mbase_cb);
+    stategrid_board_state_t *board = stategrid_board_root();
+    nd_rtc_battery_state_t battery_state = {
+        .undervoltage = nd_mbase_RtcBat_UnderV_state(mbase_cb),
+        .counter = board->app.rtc_battery_counter,
+    };
     nd_rtc_battery_tick(nd_mbase_voltage_battery(mbase_cb),
                         RtcBat_Low_Level_Dwn, RtcBat_Low_Level_Up,
                         &battery_state);
+    board->app.rtc_battery_counter = battery_state.counter;
     nd_mbase_RtcBat_UnderV_state(mbase_cb) = battery_state.undervoltage;
 }
 

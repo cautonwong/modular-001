@@ -1,9 +1,6 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: W2-01b: IDIS composition roots use the mandated wiring_* names
-# --allow-raise: W2-01b: State Grid composition roots use the mandated wiring_* names
-# --allow-raise: W3-03b: components/mod_abi and per-RTOS module_loader glue are mandated flat files; no matching prefix/ subdirectory
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/mod_abi/nd_* 5
@@ -82,7 +79,6 @@ targets/metering/stategrid_single/app/display/backlight_* 2
 targets/metering/stategrid_single/app/dl645_* 2
 targets/metering/stategrid_single/app/dl698_* 19
 targets/metering/stategrid_single/app/driver_* 2
-targets/metering/stategrid_single/app/events/legacy/gs_* 11
 targets/metering/stategrid_single/app/meter_* 2
 targets/metering/stategrid_single/app/record_* 2
 targets/metering/stategrid_single/app/relay_* 5

@@ -2573,16 +2573,22 @@
                 <name>$PROJ_DIR$\..\app\metering\electrical_measurement.c</name>
             </file>
             <file>
+                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\freeze\freeze_engine.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\energy_engine.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\tariff\tariff_engine.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\event_engine.c</name>
+            </file>
+            <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\demand_adapter.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\legacy\energy.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\display_control_adapter.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_cover_event.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\domains\common\calendar.c</name>
@@ -2682,12 +2688,6 @@
                 <name>$PROJ_DIR$\..\..\..\..\domains\telemetry\events\neutral_current.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_emu_err_event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\freeze\legacy\gs_freeze.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\domains\telemetry\freeze\schedule.c</name>
             </file>
             <file>
@@ -2700,33 +2700,6 @@
                 <name>$PROJ_DIR$\..\..\..\..\components\storage\engine\freeze_layout.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_i_over_event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_mac_suspend.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_meter_program_event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_neutral_current _err_event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_power_abnormal_event .c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_power_off_event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_record.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_relay_err_event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\legacy\gs_rtc_err_event.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\domains\power_control\load_control\load_control.c</name>
             </file>
             <file>
@@ -2734,9 +2707,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\static_checksum.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\tariff\legacy\touFee.c</name>
             </file>
         </group>
         <group>

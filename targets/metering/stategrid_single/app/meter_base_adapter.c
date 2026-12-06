@@ -152,11 +152,6 @@ uint32_t nd_mb_offset_relay_ctl_mode(void)
     return nd_mbase_offset_relay_ctl_mode();
 }
 
-uint32_t nd_mb_offset_term_auth_timeout(void)
-{
-    return nd_mbase_offset_term_auth_timeout();
-}
-
 uint32_t nd_mb_offset_over_current_threshold(void)
 {
     return nd_mbase_offset_OverCurrent_threshold();
@@ -248,16 +243,6 @@ uint32_t nd_mb_offset_power_on_sec_accum(void)
     return nd_mbase_offset_power_on_sec_accum();
 }
 
-uint32_t nd_mb_offset_v_powerdown_tm(void)
-{
-    return nd_mbase_offset_v_powerdown_tm();
-}
-
-nd_energy_ledger_t *nd_mb_energy_ledger(void *instance)
-{
-    return metering_energy_ledger_from_mbase(mb(instance));
-}
-
 uint32_t nd_mb_offset_record_rollback_flag(void)
 {
     return nd_mbase_offset_record_rollback_flag();
@@ -312,11 +297,6 @@ int32_t nd_mb_get_infrared_auth_timeout(void *instance)
 int32_t nd_mb_get_factor_mode(void *instance)
 {
     return mbase_ok(instance) ? *&nd_mbase_factor_mode(mb(instance)) : 0;
-}
-
-int32_t nd_mb_get_mac_suspend_state(void *instance)
-{
-    return mbase_ok(instance) ? *&nd_mbase_mac_suspend_state(mb(instance)) : 0;
 }
 
 int32_t nd_mb_get_key_state(void *instance)
@@ -502,11 +482,6 @@ void nd_mb_set_current_connect_channel(void *instance, uint16_t client,
     if (mbase_ok(instance)) {
         nd_mbase_current_connect_channel(mb(instance))[client] = (uint8_t)value;
     }
-}
-
-int32_t nd_mb_get_clientaddr(void *instance, uint16_t channel)
-{
-    return mbase_ok(instance) ? nd_mbase_clientaddr(mb(instance))[channel] : 0;
 }
 
 void nd_mb_set_clientaddr(void *instance, uint16_t channel, int32_t value)

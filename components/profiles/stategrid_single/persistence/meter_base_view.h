@@ -44,9 +44,7 @@ uint32_t nd_mb_offset_relay_ctl_mode(void);
 uint32_t nd_mb_offset_report_2015mode(void);
 uint32_t nd_mb_offset_report_mode_645(void);
 uint32_t nd_mb_offset_sta(void);
-uint32_t nd_mb_offset_term_auth_timeout(void);
 uint32_t nd_mb_offset_tsa(void);
-uint32_t nd_mb_offset_v_powerdown_tm(void);
 uint32_t nd_mb_offset_zero_line_errs_duration_para(void);
 
 void nd_mb_save_report_2015_state(void *instance);
@@ -54,6 +52,5 @@ void nd_mb_save_active_report_state(void *instance);
 int64_t nd_mb_cal_active_energy(void *instance, uint8_t fee, uint8_t type);
 int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase,
                                uint8_t fee, uint8_t type, uint8_t pn);
-struct nd_energy_ledger *nd_mb_energy_ledger(void *instance);
 
 #endif

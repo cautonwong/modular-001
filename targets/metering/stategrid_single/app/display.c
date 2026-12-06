@@ -16,6 +16,7 @@
 #include "string.h"
 #include "targets/metering/stategrid_single/app/display/backlight.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/board/board_state.h"
 #include "lib_conf.h"
 #include "cpu_surport.h"
 #include "components/profiles/stategrid_single/include/display_applications.h"
@@ -25,14 +26,8 @@
 
 #ifdef ND_FIRMWARE_SIM
 #include "sim/sim.h"
-static LCD_TypeDef sim_lcd;
 #undef LCD
-#define LCD (&sim_lcd)
-
-void nd_sim_lcd_snapshot(void)
-{
-    sim_log_lcd((const uint8_t *)sim_lcd.FB, (unsigned)sizeof(sim_lcd.FB));
-}
+#define LCD (nd_sim_lcd())
 #endif
 
 static struct tm *display_time(void *instance)
@@ -88,32 +83,17 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define 	DS_Chr_D     			0x6E
 #define 	DS_Chr_E     			0x79
 #define 	DS_Chr_F     			0x71
-#define 	DS_Chr_t     			0x78
-#define 	DS_Chr_S     			0x3D
 
 #define		DS_Chr__				0x20
-#define		DS_Chr_g				0x3F
-#define		DS_Chr_o				0x6C
-#define		DS_Chr_d				0x6E
-#define		DS_Chr_I				0x06
 //#define		DS_Chr_C				0x59
-#define		DS_Chr_r				0x60
-#define		DS_Chr_U				0x5E
-#define		DS_Chr_P				0x73
-#define		DS_Chr_H				0x76
-#define		DS_Chr_L				0x58
-#define		DS_Chr_n				0x64
-#define		DS_Chr_J				0x0E
 //#define		DS_Chr_S				0x3D
 	
 /*************** CON12 ***************/
 #define     DS_Chr_Xiang       		0x80 	//向
 #define     DS_Chr_Liang       		0x40 	//量
-#define     DS_Chr_Shibai			0x20  	//失败
 #define     DS_Chr_GouDian			0x10  	//请购电
 #define     DS_Chr_Dot4				0x08  	//P1
 #define     DS_Chr_Dot42			0x04  	//P5
-#define     DS_Chr_Jia				0x02  	//价
 #define     DS_Chr_Zong				0x01	//总
 
 /*************** CON13 ***************/
@@ -123,7 +103,6 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define     DS_Chr_Shi				0x10	//时
 #define     DS_Chr_P2				0x08	//费率-10
 #define     DS_Chr_h              	0x04  	//kwh-h
-#define     DS_Chr_Yuan				0x02  	//元
 #define     DS_Chr_L18              0x01  	//P2-费率10
 
 /*************** CON14 ***************/
@@ -140,19 +119,13 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define     DS_Chr_TouTable1		0x80    //L15
 #define     DS_Chr_Biao       		0x40	//表
 #define     DS_Chr_Dot1				0x20	//
-#define     DS_Chr_Jine				0x10	//金额
-#define     DS_Chr_StepTable2		0x08    //L12
-#define     DS_Chr_L13				0x04    //L13
-#define     DS_Chr_StepTable1		0x02    //L11
 #define     DS_Chr_Dot2				0x01    //P3
 
 /*************** CON16 ***************/
 #define     DS_Chr_Dot22            0x80    //P6
 #define     DS_Chr_Duan          	0x40  	//段
-#define     DS_Chr_ShengYu			0x20  	//剩余
 #define     DS_Chr_Dot3             0x10
 #define     DS_Chr_Jian            	0x08  	//间
-#define     DS_Chr_ChengGong       	0x04  	//成功
 #define     DS_Chr_Dian				0x02	//电
 #define     DS_Chr_Fan				0x01	//反
 
@@ -160,8 +133,6 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define     DS_Chr_Yong				0x80	//用
 #define     DS_Chr_Zheng			0x40	//正
 #define     DS_Chr_Lock				0x20	//锁
-#define     DS_Chr_TouZhi			0x10	//透支
-#define     DS_Chr_ZuHe             0x08	//组合
 #define     DS_Chr_JieTi            0x04	//阶梯
 #define     DS_Chr_Yue              0x02	//月
 #define     DS_Chr_KeyProgram		0x01	//
@@ -211,7 +182,6 @@ static const nd_display_data_port_t *display_data(void *instance)
 
 #define		Sign_kWh				19//kwh
 #define		Sign_kW					20//kw
-#define		Sign_yuan				21//元
 #define		Sign_dot1				22//1位小数点
 #define		Sign_dot2				23//2位小数点
 #define		Sign_dot3				24//3位小数点
@@ -224,24 +194,13 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define		Sign_huhao				31//户号
 
 #define		Sign_FeiLvNum			32//费率号
-#define		Sign_YouGong			33//有功
-#define		Sign_WuGong				34//无功
-#define		Sign_shengyu			37//剩余
 #define		Sign_changshu		    38//常数
 #define		Sign_jieti				39//阶梯
-#define		Sign_TouZhiEc			40//赊欠
 #define		Sign_yong				41//用
-#define		Sign_dian				42//电
-#define		Sign_liang				43//量
-#define		Sign_jia				44//价
 #define		Sign_shi				45//时
 #define		Sign_jian2				46//间
 #define		Sign_duan				47//段
-#define		Sign_jine				48//金额
 #define		Sign_biaohao			49//表号
-#define		Sign_touzhi				50//透支
-#define		Sign_goudian			51//购电
-#define		Sign_Err				52//Err-
 #define		Sign_Dianya				53//U-
 #define		Sign_Dianliu			54//I-
 #define		Sign_Gonglv				55//P-
@@ -250,9 +209,7 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define		Sign_Zuhe				58//组合
 #define		Sign_Zhengxiang			59//正向
 #define		Sign_Fanxiang			60//反向
-#define		Sign_shang				61//上
 #define		Sign_doubledot			62//:
-#define		Sign_Page_Sequ			63//显示序号
 #define		Sign_Jiesuanri			64//结算日
 #define		Sign_dianliang			65//电量
 #define		Sign_dangqianyue        66//当前月
@@ -262,8 +219,6 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define		MaxLcd				30
 
 //需要重新定义
-#define		Init_LCD()			{;;}	//初始化LCD
-#define		P_RELAY_ON			1;		
 
 //按键
 
@@ -273,18 +228,15 @@ static const nd_display_data_port_t *display_data(void *instance)
 #define	    DispDataLen				0x003F
 // 3 bits   数据存储类型
 #define 	DispData_RAM			0x0040*Mem_RAM
-#define 	DispData_FRAM			0x0040*Mem_FRAM
 #define 	DispData_E2PROM			0x0040*Mem_E2PROM
 // 2 bits	数据存储格式
 #define 	DispData_BCD			0x0200
 #define 	DispData_HEX			0x0400
 // 1 bits   数据存储位置(按历史记录)
-#define		DispData_His			0x1000
 // 1 bits   数据正负标志
 #define		DispData_Sign			0x2000
 
 #define	    Mem_RAM                  1
-#define	    Mem_FRAM                 2
 #define	    Mem_FLASH                 2
 #define	    Mem_E2PROM               3
 #define     MEMVALUE                 0x03
@@ -307,11 +259,11 @@ typedef struct
 		unsigned char   Key;
         unsigned char Run;
 } FLAG;
-FLAG				Flag;
 
 
-unsigned char 		Lcdcon[MaxLcd];
-unsigned char         Buffer[40];
+#define Flag (stategrid_board_root()->display.flag)
+#define Lcdcon (stategrid_board_root()->display.lcdcon)
+#define Buffer (stategrid_board_root()->display.buffer)
 
 //按键
 
@@ -323,11 +275,7 @@ const unsigned char  SIGN_DIANLIU[9] = { Sign_dot3,Sign_Dianliu, Sign_Null, Sign
 const unsigned char  SIGN_LINGXIANDIANLIU[9] = { Sign_dot3,Sign_Linxiandianliu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 const unsigned char  SIGN_GONGLV[9] = { Sign_kW, Sign_dot4, Sign_Gonglv, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 const unsigned char  SIGN_GONGLVYINSU[9] = { Sign_dot3,Sign_Gonglvyinsu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_HuoXianGONGLVYINSU[9] = { Sign_dot3,Sign_Gonglvyinsu, Sign_HuoXian, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 //费率表
-const unsigned char  SIGN_DANGQIANFEILVDANJIA[9] = { Sign_dangqian, Sign_dian, Sign_jia, Sign_dot4, Sign_yuan, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_DANGQIANJIETIDANJIA[9] = { Sign_dangqian, Sign_jieti, Sign_dian, Sign_jia, Sign_dot4, Sign_yuan, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_DANGQIANDANJIA[9] = { Sign_dangqian, Sign_dian, Sign_jia, Sign_dot4, Sign_yuan, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 //表号
 const unsigned char  SIGN_BIAOHAO[9] = { Sign_biaohao, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 //户号
@@ -336,10 +284,6 @@ const unsigned char  SIGN_HUHAO[9] = { Sign_huhao, Sign_Null, Sign_Null, Sign_Nu
 const unsigned char  SIGN_RIQI[9] = { Sign_shi, Sign_jian2, Sign_date, Sign_dangqian, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 const unsigned char  SIGN_SHIJIAN[9] = { Sign_shi, Sign_jian2, Sign_time, Sign_dangqian, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
 const unsigned char  SIGN_CHANGSHU[9] = { Sign_changshu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_JIESUANRI[9] = { Sign_Jiesuanri, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-
-void *instance;
-void *pipeline;
 
 //显示表格定义
 const  DISPLAYTAB DisplayTab[] =

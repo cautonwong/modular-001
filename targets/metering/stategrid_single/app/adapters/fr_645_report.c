@@ -342,52 +342,6 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
 
 //  698设置事件上报方式，如果上报标识已经打开,则同时修改645上报模式字数据 
 // 入参:mode 698设置事件oad和上报标识，
-void report_3320mode_set_from_698(void *instance, uint32_t oad, uint8_t value)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
-    uint8_t cnt, mod_cnt645 = 0, rptmode = 0;
-    uint32_t s_index;
-    uint32_t mod_cnt_2015 = 0xFFFFFFFF, event_oad = 0xFFFFFFFF;
-
-    for(cnt = 0; cnt < double_protocol_report_map_num; cnt++)
-    {
-        mod_cnt645 = double_protocol_report_map_table[cnt].mode_index645;
-        mod_cnt645 &=~ REPORT_TYPE_2015;
-
-        if(double_protocol_report_map_table[cnt].mode_index645 & REPORT_TYPE_2015)
-        {
-            mod_cnt_2015 = double_protocol_report_map_table[cnt].OAD_State698;
-            event_oad = 0xFFFFFFFF;
-        }
-        else
-        {            
-            mod_cnt_2015 = 0xFFFFFFFF;
-            event_oad = double_protocol_report_map_table[cnt].OAD_State698;            
-        }
-
-
-        if ((event_oad != 0xFFFFFFFF) && (get_OAD_OI(event_oad) == get_OAD_OI(oad)))
-        {
-            if (mod_cnt645 < 64)
-            {                
-                if(value == 0)//如果被设置为主动上报，就直接将645的上报模式字中的位清零，因为645所说的主动上报，其实就是2020中的跟随上报
-                {
-                    (nd_mbase_report_mode_645(nd_mb_mbase(instance)))[mod_cnt645/8] &= ~(0x01 << (mod_cnt645 % 8));
-                }
-            }
-        }
-    }
-    
-    //保存 645上报模式字
-    s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    nd_mb_offset_report_mode_645());
-    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_report_mode_645(nd_mb_mbase(instance))), 8);
-
-    stategrid_event_out_check(instance);  
-
-}
-
 
 
 //OAD_State698  698事件oad或者698状态 2015的BITMAP

@@ -29,7 +29,6 @@ typedef struct {
     uint8_t connect_mode;
 } stg698_connect_t;
 
-void *nd_sg_profile_resource(const stategrid_context_t *ctx);
 const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx);
 void *nd_sg_profile_demand(const stategrid_context_t *ctx);
 void *nd_sg_profile_report_ctx(const stategrid_context_t *ctx);

@@ -11,6 +11,7 @@
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 static uint32_t catalog_map_oad[RECORD_ID_END];
 static uint8_t catalog_map_mode[RECORD_ID_END];
@@ -29,6 +30,8 @@ static int16_t nd_size_ret;
 static enum format_conversion_mode format_mode;
 static int format_ret;
 
+static stategrid_context_t context;
+static struct mbase_control_block_t block;
 static uint8_t visible_ret;
 static uint8_t meter_wr_set_time;
 
@@ -299,10 +302,13 @@ void setUp(void)
     nd_size_ret = 6;
     format_mode = RFC_WRITE;
     format_ret = 5;
+    memset(&context, 0, sizeof(context));
+    memset(&block, 0, sizeof(block));
+    context.mbase = &block;
     visible_ret = 1;
     meter_wr_set_time = 0;
-    memset(sequence_ram, 0, sizeof(sequence_ram));
-    sequence_ram[0] = 0x11223344;
+    memset(nd_mbase_minute_freeze_seq(&block), 0, 8 * sizeof(uint32_t));
+    nd_mbase_minute_freeze_seq(&block)[0] = 0x11223344;
     sequence_index_value = 0x55667788;
     sequence_written = 0;
     offset_written = 0;
@@ -326,18 +332,18 @@ static void test_record_mode_and_slot(void)
     uint8_t mode = 0;
     uint32_t save = 0;
 
-    TEST_ASSERT_EQUAL_INT(0, nd_event_record_mode(NULL, 0, &mode));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_record_mode(&context, 0, &mode));
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_MODE_START, mode);
-    TEST_ASSERT_EQUAL_INT(0, nd_event_record_slot(NULL, 0, &save));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_record_slot(&context, 0, &save));
     TEST_ASSERT_EQUAL_HEX32(0x01020304, save);
 
     catalog_map_present[0] = 0;
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_mode(NULL, 0, &mode));
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_slot(NULL, 0, &save));
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_mode(&context, 0, &mode));
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_slot(&context, 0, &save));
 
     catalog_map_present[0] = 1;
     info_ret = 0;
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_slot(NULL, 0, &save));
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_slot(&context, 0, &save));
 }
 
 static void test_capture_list_copies_count_and_keys(void)
@@ -346,13 +352,13 @@ static void test_capture_list_copies_count_and_keys(void)
 
     memset(list, 0, sizeof(list));
     capture_list_out[0] = 3;
-    TEST_ASSERT_EQUAL_INT(0, nd_event_capture_list(NULL, 0, list, 4));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_capture_list(&context, 0, list, 4));
     TEST_ASSERT_EQUAL_UINT32(3, list[0]);
     TEST_ASSERT_EQUAL_HEX32(0x20220200, list[1]);
     TEST_ASSERT_EQUAL_HEX32(0x20210200, list[2]);
 
     memset(list, 0, sizeof(list));
-    TEST_ASSERT_EQUAL_INT(0, nd_event_capture_list(NULL, 0, list, 2));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_capture_list(&context, 0, list, 2));
     TEST_ASSERT_EQUAL_UINT32(1, list[0]);
 }
 
@@ -364,7 +370,7 @@ static void test_capture_value_uses_payload_match(void)
     uint8_t out[8] = {0};
 
     format_ret = -1;
-    TEST_ASSERT_EQUAL_INT(2, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(2, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_START, payload,
                                                  out, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(0, nd_get_capacity);
@@ -376,7 +382,7 @@ static void test_capture_value_encodes_and_converts(void)
 {
     uint8_t out[8] = {0};
 
-    TEST_ASSERT_EQUAL_INT(5, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(5, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_START, NULL,
                                                  out, 123));
     TEST_ASSERT_EQUAL_HEX32(0x20220200, nd_get_obj);
@@ -385,7 +391,7 @@ static void test_capture_value_encodes_and_converts(void)
 
     nd_get_ret = 0;
     out[0] = 0xEE;
-    TEST_ASSERT_EQUAL_INT(1, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(1, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_START, NULL,
                                                  out, 123));
     TEST_ASSERT_EQUAL_HEX8(0, out[0]);
@@ -398,13 +404,13 @@ static void test_capture_value_invisible_end_mode_keeps_bytes(void)
     memset(out, 0xEE, sizeof(out));
     visible_ret = 0;
     format_ret = 5;
-    TEST_ASSERT_EQUAL_INT(5, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(5, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_END, NULL, out,
                                                  sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0xEE, out[0]);
 
     nd_size_ret = 0;
-    TEST_ASSERT_EQUAL_INT(1, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(1, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_END, NULL, out,
                                                  sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0xEE, out[0]);
@@ -416,7 +422,7 @@ static void test_capture_value_invisible_start_mode_fills_ff(void)
 
     visible_ret = 0;
     format_ret = 5;
-    TEST_ASSERT_EQUAL_INT(5, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(5, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_START, NULL,
                                                  out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0xFF, out[0]);
@@ -424,7 +430,7 @@ static void test_capture_value_invisible_start_mode_fills_ff(void)
 
     nd_size_ret = 0;
     out[0] = 0xEE;
-    TEST_ASSERT_EQUAL_INT(1, nd_event_capture_value(NULL, 0, 0x20220200,
+    TEST_ASSERT_EQUAL_INT(1, nd_event_capture_value(&context, 0, 0x20220200,
                                                  ND_EVENT_MODE_START, NULL,
                                                  out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0, out[0]);
@@ -438,9 +444,9 @@ static void test_sequence_next_minute_uses_ram(void)
 
     info_out.sequence_index = MinuteFreeze1_seq;
     mem_swap_cpy(expected_bytes, &expected, 4);
-    TEST_ASSERT_EQUAL_INT(0, nd_event_sequence_next(NULL, 0, out));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_sequence_next(&context, 0, out));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_bytes, out, 4);
-    TEST_ASSERT_EQUAL_HEX32(0x11223345, sequence_ram[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x11223345, nd_mbase_minute_freeze_seq(&block)[0]);
 }
 
 static void test_sequence_next_parameter_round_trip(void)
@@ -450,7 +456,7 @@ static void test_sequence_next_parameter_round_trip(void)
     uint8_t expected_bytes[4];
 
     mem_swap_cpy(expected_bytes, &expected, 4);
-    TEST_ASSERT_EQUAL_INT(0, nd_event_sequence_next(NULL, 0, out));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_sequence_next(&context, 0, out));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_bytes, out, 4);
     TEST_ASSERT_EQUAL_HEX32(0x55667789, sequence_written);
 }
@@ -458,14 +464,14 @@ static void test_sequence_next_parameter_round_trip(void)
 static void test_report_committed_start_and_end(void)
 {
 
-    TEST_ASSERT_EQUAL_INT(0, nd_event_report_committed(NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_committed(&context, 0));
     TEST_ASSERT_EQUAL_INT(1, report_645_calls);
     TEST_ASSERT_EQUAL_HEX32(0x30220200, report_645_oad);
     TEST_ASSERT_EQUAL_INT(1, report_3320_calls);
     TEST_ASSERT_EQUAL_HEX32(0x30220200 | (1u << 13), report_3320_oad);
 
     catalog_map_mode[0] = ND_EVENT_MODE_END;
-    TEST_ASSERT_EQUAL_INT(0, nd_event_report_committed(NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_committed(&context, 0));
     TEST_ASSERT_EQUAL_INT(1, report_645_calls);
     TEST_ASSERT_EQUAL_HEX32(0x30220200 | (4u << 13), report_3320_oad);
 }
@@ -476,23 +482,23 @@ static void test_record_id_from_oad_and_clear_info(void)
     uint16_t record_id = 0xFFFF;
     nd_event_clear_info_t info;
 
-    TEST_ASSERT_EQUAL_INT(0, nd_event_record_id_from_oad(NULL, 0x30220201,
+    TEST_ASSERT_EQUAL_INT(0, nd_event_record_id_from_oad(&context, 0x30220201,
                                                       &record_id));
     TEST_ASSERT_EQUAL_UINT16(0, record_id);
-    TEST_ASSERT_EQUAL_INT(0, nd_event_record_id_from_oad(NULL, 0x50022200,
+    TEST_ASSERT_EQUAL_INT(0, nd_event_record_id_from_oad(&context, 0x50022200,
                                                       &record_id));
     TEST_ASSERT_EQUAL_UINT16(MinuteFreeze2, record_id);
-    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_id_from_oad(NULL, 0x99999999,
+    TEST_ASSERT_EQUAL_INT(-1, nd_event_record_id_from_oad(&context, 0x99999999,
                                                        &record_id));
 
     info_out.acc_time = &sequence_written;
-    TEST_ASSERT_EQUAL_INT(0, nd_event_clear_info(NULL, 0, &info));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_clear_info(&context, 0, &info));
     TEST_ASSERT_EQUAL_HEX32(0x01020304, info.save_index);
     TEST_ASSERT_EQUAL_UINT32(42, info.sequence_index);
     TEST_ASSERT_EQUAL_PTR(&sequence_written, info.acc_time);
     TEST_ASSERT_EQUAL_UINT8(1, info.event_class);
 
-    TEST_ASSERT_EQUAL_INT(0, nd_event_clear_info(NULL, MinuteFreeze1, &info));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_clear_info(&context, MinuteFreeze1, &info));
     TEST_ASSERT_EQUAL_UINT8(0, info.event_class);
 }
 
@@ -500,9 +506,9 @@ static void test_report_switch_cleared_sets_bit(void)
 {
     uint32_t *state;
 
-    state = nd_mb_report_2015_state_ptr(NULL);
+    state = nd_mbase_report_2015state(&block);
     state[0] = 0xFFFFFFFFu;
-    TEST_ASSERT_EQUAL_INT(0, nd_event_report_switch_cleared(NULL, SwitchOffS));
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_switch_cleared(&context, SwitchOffS));
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu & ~RPT_2015_SWITCH_OFF_SUCCEES,
                             state[0]);
 }
@@ -513,7 +519,7 @@ static void test_close_payload_layout(void)
     uint8_t out[20] = {0};
 
     memset(&when, 0, sizeof(when));
-    TEST_ASSERT_EQUAL_INT(13, nd_event_close_payload(NULL, &when, out,
+    TEST_ASSERT_EQUAL_INT(13, nd_event_close_payload(&context, &when, out,
                                                   sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0x20, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x20, out[1]);

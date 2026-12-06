@@ -18,8 +18,6 @@
 #include "components/services/time_format/time_format.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 
-struct factor_adj_meter_t factory3;
-struct ADJ_POFFSET_T adj_poffset;
 
 /**第一类参数（明文＋MAC）**/
 const  uint32_t DL645_Prepay_ParaSetTab[] = 
@@ -307,6 +305,7 @@ int8_t GetCommAddrInfo(void *instance, uint8_t *p_rx, uint32_t ID, uint8_t* Addr
 unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned long ID )
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    stategrid_board_state_t *board = stategrid_board_root();
     unsigned char buf[10] = {0,},settimebuf[7]={0,},day=0;
     unsigned long s_index = 0,temp=0;
     signed char ret = 0,err=0;
@@ -348,26 +347,26 @@ unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned 
 				break;
         case 0xA8000208://单点校表
                 //0000C350 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 0000D742 0000C350 000055F0
-                memcpy((unsigned char*)&factory3.Ua, prx, 4); //电压220.00V，2位小数
-                memcpy((unsigned char*)&factory3.Ia, prx+4, 4); //电流5.0000A，4位小数
-                memcpy((unsigned char*)&factory3.Pa, prx+8, 4); //有功功率550.00W，2位小数
-                memcpy((unsigned char*)&factory3.Ian, prx+48, 4);//零线电流5.0000A，4位小数
-                if(factory3.Pa != 0)    //火线修正
-                  factory3.adjflag |= F_ALadj;
+                memcpy((unsigned char*)&board->app.factory3.Ua, prx, 4); //电压220.00V，2位小数
+                memcpy((unsigned char*)&board->app.factory3.Ia, prx+4, 4); //电流5.0000A，4位小数
+                memcpy((unsigned char*)&board->app.factory3.Pa, prx+8, 4); //有功功率550.00W，2位小数
+                memcpy((unsigned char*)&board->app.factory3.Ian, prx+48, 4);//零线电流5.0000A，4位小数
+                if(board->app.factory3.Pa != 0)    //火线修正
+                  board->app.factory3.adjflag |= F_ALadj;
                 else
-                  factory3.adjflag &= ~F_ALadj;
+                  board->app.factory3.adjflag &= ~F_ALadj;
                 
-                if(factory3.Ian != 0)   //零线修正
-                    factory3.adjflag |= F_ANadj;
+                if(board->app.factory3.Ian != 0)   //零线修正
+                    board->app.factory3.adjflag |= F_ANadj;
                 else
-                    factory3.adjflag &= ~F_ANadj;
-                meterchip_adj_self(instance, &factory3);
+                    board->app.factory3.adjflag &= ~F_ANadj;
+                meterchip_adj_self(instance, &board->app.factory3);
                 break;
         case 0xA800020B:    //小信号修正
-                adj_poffset.tick = 0;
-                adj_poffset.flag = 0xA55AA55A;
-                adj_poffset.power_avg = 0;
-                memcpy((uint8_t*)&adj_poffset.ps, prx, 4);
+                board->app.adj_poffset.tick = 0;
+                board->app.adj_poffset.flag = 0xA55AA55A;
+                board->app.adj_poffset.power_avg = 0;
+                memcpy((uint8_t*)&board->app.adj_poffset.ps, prx, 4);
                 break;
         case 0xA8F00053://模拟停电时间（补冻结用）
                 nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_year = BCD_BYTE((*(prx+5))) + 2000 - 1900;

@@ -229,6 +229,8 @@ int start_emu_signal_pro(void)
 static stategrid_board_state_t test_board_state;
 static stategrid_context_t test_ctx;
 
+stategrid_board_state_t stategrid_board;
+
 stategrid_board_state_t *stategrid_context_board(void *instance)
 {
     (void)instance;
@@ -330,7 +332,6 @@ uint8_t mem_compare(void *data1, void *data2, uint16_t length)
     return (uint8_t)memcmp(data1, data2, length);
 }
 
-struct ADJ_POFFSET_T adj_poffset;
 
 static void test_05l_blocks_use_their_own_registers(void)
 {

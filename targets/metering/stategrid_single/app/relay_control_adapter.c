@@ -8,6 +8,7 @@
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "targets/metering/stategrid_single/board/board_io.h"
+#include "targets/metering/stategrid_single/board/board_state.h"
 
 #include "domains/power_control/load_control/load_control.h"
 #include "targets/metering/stategrid_single/app/relay_control_ui.h"
@@ -18,10 +19,10 @@
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/core/utils/utils.h"
 
-/* The SysTick vector handler owns these feedback counters. IRQ_SYSTICK is
- * registered by ndv_timer_init with a NULL para, so the handler cannot reach
- * the instance; moving them needs a timer para contract change. */
-uint16_t relay_off_chk, relay_on_chk;
+/* The SysTick vector handler owns these feedback counters; they live in the
+ * board aggregate so the handler and the second task share one owner. */
+#define relay_off_chk (stategrid_board_root()->relay_off_chk)
+#define relay_on_chk (stategrid_board_root()->relay_on_chk)
 
 void save_relay_state(stategrid_context_t *instance)
 {

@@ -19,40 +19,20 @@
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
+/* Calibration state is owned by the board aggregate; these aliases keep the
+ * metrology code's spelling. */
+#define over_Imax (stategrid_board_root()->app.over_Imax)
+#define Rn8209Adj_K (stategrid_board_root()->app.rn8209_adj_k)
+#define Buffer (stategrid_board_root()->app.measurement_buffer)
+#define avg_activepower_cnt (stategrid_board_root()->app.avg_activepower_cnt)
+#define avg_activepower_sum (stategrid_board_root()->app.avg_activepower_sum)
+#define adj_std_source (stategrid_board_root()->app.adj_std)
+#define emu_voltage_adj (stategrid_board_root()->app.emu_voltage_adj)
+#define adj_poffset (stategrid_board_root()->app.adj_poffset)
 
-uint32_t over_Imax;
-struct Rn8209AdjK_t Rn8209Adj_K;
-static uint8_t Buffer[50];
-//static struct factor_adj_meter_t Factory3;
-static uint16_t avg_activepower_cnt;
-static int32_t avg_activepower_sum;
-
-#define	lock_heat_compensate	0x5a
 #define	lock_voltage_compensate	0xa5
 #define	compensate_end			0x00
 #define	compensate_start		0x01
-
-struct adj_std_source_t
-{
-    int32_t volatge;      /**< 0.01V */
-    int32_t current;      /**< 0.1ma */
-    int32_t actPower;     /**< 0.01W */
-    int32_t reactPower;   /**< 0.01W */
-    int32_t countstart;
-    int32_t countend;
-    int8_t lock;
-};
-
-struct emu_voltage_adj_t
-{
-    uint16_t un80_offset;    
-    uint16_t un90_offset;   
-    uint16_t un110_offset;   
-    uint16_t un115_offset;   
-};
-
-static struct adj_std_source_t	adj_std_source;
-static struct emu_voltage_adj_t	emu_voltage_adj;
 
 static int rn8209_read(void *instance, uint8_t reg, void *buf,
                        uint8_t len)
@@ -208,78 +188,17 @@ int rn8209_target_check(void *instance)
 
 unsigned int cal_pstart(float k)
 {
-    unsigned int p_start=0;
-
-    //p_start = (unsigned int)(0.8 * 220 * 5 * 0.4 / k / 256);
-
-    p_start = (unsigned int)(0.1375f / k);
-    
+    unsigned int p_start = (unsigned int)(0.1375f / k);
     return p_start;
 }
 
 float cal_kp(unsigned int hfcst)
 {
-    float K=0;
-    
-    //kp = (float)(3221550000000/(4294967296*IMP*hfcst))*100;
-
-    K = 7500.7556f/((float)hfcst*(float)IMP);
-    
+    float K = 7500.7556f / ((float)hfcst * (float)IMP);
     return K;
 }
 
 /*自热补偿函数*/
-void heat_compensate(void *instance, void *pipeline)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
-	uint8_t i;
-	uint16_t tmp[15],value=0,nowtime=0;
-    uint32_t s_index=0;
-    	
-    if(abs(nd_mbase_current_l(nd_mb_mbase(instance))) > 570000)
-	{
-		for(i=0;i<15;i++)
-		{
-			nowtime = (3600-(i*4)*60);
-			if(adj_std_source.countstart >= nowtime)    //3600sec,60min，15个点，4分钟1个点
-			{
-                rn8209_read(instance, ND_RN8209_GPQA, &value, 2);   //读取计量芯片寄存器增益值
-                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
-                nd_get_index_port(port, s_index, (uint8_t*)&tmp, 30);
-
-                if(tmp[14-i] != value)
-                {
-                    rn8209_write(instance, ND_RN8209_GPQA, &tmp[14-i], 2);
-                }
-                adj_std_source.countend = 0;
-                adj_std_source.lock |= lock_heat_compensate;
-                
-                i=16;
-			}
-		}
-		if(adj_std_source.countstart<3600)
-            adj_std_source.countstart++;
-	}
-	else
-	{
-		if((adj_std_source.lock & lock_heat_compensate) == lock_heat_compensate)
-		{
-			adj_std_source.countend++;
-			if(adj_std_source.countend>30)
-			{
-				s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-                nd_get_index_port(port, s_index, (uint8_t*)&value, 2);
-                
-                rn8209_write(instance, ND_RN8209_GPQA, &value, 2);
-                adj_std_source.lock &= ~lock_heat_compensate;
-                adj_std_source.countend = 0;
-                adj_std_source.countstart = 0;
-			}
-		}
-	}
-}
-
 /* 电压影响量补偿 */
 void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 {
@@ -1400,12 +1319,5 @@ void Electrical_measurement_poweron(void *instance, void *pipeline)
     nd_mbase_power_33(nd_mb_mbase(instance)) = (uint32_t)(AS_P*0.0033);  //启动功率0.33%*P
 }
 
-
-void Electrical_measurement_poweroff(void *instance, void *pipeline)
-{
-
-    
-    
-}
 
 

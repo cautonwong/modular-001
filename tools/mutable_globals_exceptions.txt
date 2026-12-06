@@ -2,28 +2,3 @@
 # beyond tools/mutable_globals_frozen.txt. Fields are tab separated:
 #   path <TAB> name <TAB> reason <TAB> YYYY-MM-DD <TAB> approved-by
 # An expired exception fails CI. Remove the line and the global when it ends.
-targets/metering/stategrid_single/app/timer_adapter.c	ndv_time_link_instance	W1-01: caller-owned timer table replacing the infra time_link writable global	2026-12-31	HFP-3.0 W1-01 spec
-targets/metering/idis_single/app/entry_baremetal.c	systick_ticks	W2-01a: moved from baremetal.c; the bare-metal 10 ms tick counter	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	app_stack	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	app_tcb	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	worker_stack	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	worker_tcb	W2-01a: static FreeRTOS task storage replaces the 12 KiB kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	idle_stack	W2-01a: static FreeRTOS idle task storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	idle_tcb	W2-01a: static FreeRTOS idle task storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	save_queue_storage	W2-01a: static save queue storage replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	save_queue_buffer	W2-01a: static save queue control block replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	save_done_buffer	W2-01a: static save completion semaphore replaces the kernel heap	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	save_queue	W2-01a: handle to the static save queue	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	save_done	W2-01a: handle to the static save semaphore	2027-06-30	HFP-3.0 W2-01a spec
-targets/metering/idis_single/app/entry_freertos.c	critical_pending	W2-01a: worker/app single-writer critical-save flag	2027-06-30	HFP-3.0 W2-01a spec
-targets/energy_control/bms_pcs_dualcore/board/board.c	board_shared_ipc	W3-02: the caller-owned shared-SRAM mailbox blob in .shared_ipc_sram	2027-06-30	HFP-3.0 W3-02 spec
-targets/energy_control/bms_pcs_dualcore/core0/app_core.c	core	W3-02: core0 composition-root app instance; not a shared domain object	2027-06-30	HFP-3.0 W3-02 spec
-targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_stack	W3-02: static FreeRTOS idle task stack replaces the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
-targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_tcb	W3-02: static FreeRTOS idle task TCB replaces the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
-targets/energy_control/bms_pcs_dualcore/core0/main.c	freertos_storage	W3-02: static FreeRTOS app task stack and TCB replace the kernel heap	2027-06-30	HFP-3.0 W3-02 spec
-targets/edge_ai/arc_diag_node/board/board.c	board_shared_ipc	W3-03: caller-owned shared-SRAM mailbox blob mapped at one address in both images	2027-06-30	HFP-3.0 W3-03 spec
-targets/edge_ai/arc_diag_node/core0/app_core.c	core	W3-03: core0 composition-root app instance; not a shared domain object	2027-06-30	HFP-3.0 W3-03 spec
-targets/edge_ai/arc_diag_node/core0/freertos_idle.c	idle_stack	W3-03: static FreeRTOS idle stack replaces the kernel heap	2027-06-30	HFP-3.0 W3-03 spec
-targets/edge_ai/arc_diag_node/core0/freertos_idle.c	idle_tcb	W3-03: static FreeRTOS idle TCB replaces the kernel heap	2027-06-30	HFP-3.0 W3-03 spec
-targets/edge_ai/arc_diag_node/core0/main.c	freertos_storage	W3-03: static FreeRTOS app task stack and TCB replace the kernel heap	2027-06-30	HFP-3.0 W3-03 spec
-targets/edge_ai/arc_diag_node/core0/wiring_ai.c	s_npu_tensor_arena	W3-03: caller-provided 16-byte aligned static Tensor Scratch Arena in .bss; zero heap	2027-06-30	HFP-3.0 W3-03 spec
