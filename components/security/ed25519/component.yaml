@@ -1,0 +1,6 @@
+name: security.ed25519
+version: 0.1.0
+layer: security
+paths: [components/security/ed25519]
+dependencies: [services.ota_verify]
+legacy: false

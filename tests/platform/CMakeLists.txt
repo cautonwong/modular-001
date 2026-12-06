@@ -15,6 +15,7 @@ set(NXP ${ROOT}/infra/soc/nxp/mcxn947)
 
 set(FREERTOS_KERNEL_DIR "" CACHE PATH "FreeRTOS 11.3.3 checkout")
 set(THREADX_KERNEL_DIR "" CACHE PATH "ThreadX 6.4.3 checkout")
+set(UCOS3_KERNEL_DIR "" CACHE PATH "uC/OS-III 3.08.02 checkout")
 
 set(HFP_WARN
     -std=c11 -Wall -Wextra -Werror -Wshadow -Wundef
@@ -113,4 +114,31 @@ if(EXISTS "${THREADX_KERNEL_DIR}/common/src/tx_initialize_kernel_enter.c")
         PROPERTIES COMPILE_OPTIONS "-w;-std=gnu11")
 else()
     message(STATUS "ThreadX kernel absent: stm32u5_threadx SKIP")
+endif()
+
+if(EXISTS "${UCOS3_KERNEL_DIR}/Source/os_core.c")
+    file(GLOB UCOS3_SOURCES ${UCOS3_KERNEL_DIR}/Source/*.c)
+    # The __dbg unit duplicates the OS_GLOBALS storage that os_var.c owns.
+    list(FILTER UCOS3_SOURCES EXCLUDE REGEX "__dbg")
+    hfp_image(stm32u5_ucos3 ${ST}/stm32u5.ld
+        ${ST}/clock.c ${ST}/dma.c ${ST}/lptim.c ${ST}/lvd.c ${ST}/mpu.c
+        ${ST}/power.c ${ST}/startup.c ${ST}/system.c ${ST}/watchdog.c
+        ${ADAPTERS}/stm32u5_port.c ${APP}/main_ucos3.c
+        ${ROOT}/infra/rtos/ucos3/entry_ucos3.c
+        ${ROOT}/infra/rtos/ucos3/port_shim.c
+        ${UCOS3_SOURCES}
+        ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/os_cpu_c.c
+        ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/GNU/os_cpu_a.S)
+    target_include_directories(stm32u5_ucos3 PRIVATE ${ST}
+        ${ROOT}/infra/rtos/ucos3
+        ${ROOT}/infra/rtos/ucos3/app_cfg
+        ${UCOS3_KERNEL_DIR}/Source
+        ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M
+        ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/GNU)
+    set_source_files_properties(${UCOS3_SOURCES}
+        ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/os_cpu_c.c
+        ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/GNU/os_cpu_a.S
+        PROPERTIES COMPILE_OPTIONS "-w;-std=gnu11")
+else()
+    message(STATUS "uC/OS-III kernel absent: stm32u5_ucos3 SKIP")
 endif()

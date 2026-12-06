@@ -47,9 +47,9 @@ targets/edge_ai/arc_diag_node/core0/app_core.c core 40
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_tcb 6
 targets/edge_ai/arc_diag_node/core0/main.c freertos_storage 5
-targets/edge_ai/arc_diag_node/core0/wiring_ai.c s_npu_tensor_arena 14
+targets/edge_ai/arc_diag_node/core0/wiring_ai.c s_npu_tensor_arena 15
 targets/energy_control/bms_pcs_dualcore/board/board.c board_shared_ipc 8
-targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 34
+targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 38
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_stack 5
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_tcb 6
 targets/energy_control/bms_pcs_dualcore/core0/main.c freertos_storage 5

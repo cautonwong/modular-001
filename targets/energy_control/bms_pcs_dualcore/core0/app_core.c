@@ -3,28 +3,32 @@
 #include <string.h>
 
 #include "components/ipc/amp/dualcore.h"
+#include "components/protocol/modbus/include/nd_modbus.h"
 #include "components/services/mbus/mbus_client.h"
 #include "domains/common/power_fsm.h"
 #include "targets/energy_control/bms_pcs_dualcore/board/board.h"
-#include "targets/energy_control/bms_pcs_dualcore/core0/modbus_rtu.h"
 
 #define POLICY_DEFAULT_TRIP_MA 2000u
 #define GATE_WAKE_TICKS 100u
 #define MAX_RX_PER_POLL 8u
+#define BMS_REGISTER_WORDS 20u
+#define MODBUS_MAX_FRAME 256u
+#define MODBUS_RESPONSE_BYTES 256u
 
 struct nd_app_core {
     nd_power_fsm_storage_t power_storage;
     nd_power_fsm_t *power;
     nd_mbus_state_storage_t mbus_storage;
     nd_mbus_state_t *mbus;
-    modbus_rtu_t modbus;
+    nd_modbus_t modbus;
+    uint16_t registers[BMS_REGISTER_WORDS];
     nd_amp_ipc_t *ipc;
     uint32_t tick;
     uint32_t gated_tick;
     uint32_t received;
     uint32_t trips;
     uint32_t threshold_ma;
-    uint8_t uart_frame[MODBUS_RTU_REQUEST_BYTES];
+    uint8_t uart_frame[MODBUS_MAX_FRAME];
     uint32_t uart_fill;
     uint8_t gated;
 };
@@ -32,6 +36,60 @@ struct nd_app_core {
 /* The composition root owns the one instance; no shared mutable domain object
  * and no pointer is placed in the shared SRAM blob. */
 static struct nd_app_core core;
+
+static void send_kind(uint16_t kind, int32_t value);
+
+/* Schema handles to the register file: measurements 1001..1007,
+ * input status 2001..2003, single-write setpoints 3001..3003 and block
+ * setpoints 4001..4003 (4001 spans two words). */
+static uint32_t field_index(uint32_t field_id, uint16_t offset)
+{
+    uint32_t base;
+
+    if (field_id >= 1001u && field_id <= 1007u) {
+        base = field_id - 1001u;
+    } else if (field_id >= 2001u && field_id <= 2003u) {
+        base = 7u + (field_id - 2001u);
+    } else if (field_id >= 3001u && field_id <= 3003u) {
+        base = 10u + (field_id - 3001u);
+    } else if (field_id >= 4001u && field_id <= 4003u) {
+        base = 13u + (field_id - 4001u);
+    } else {
+        return BMS_REGISTER_WORDS;
+    }
+    base += (uint32_t)offset;
+    return base < BMS_REGISTER_WORDS ? base : BMS_REGISTER_WORDS;
+}
+
+static int modbus_field_read(void *ctx, uint32_t field_id, uint16_t offset,
+                             uint16_t *value)
+{
+    struct nd_app_core *app = ctx;
+    uint32_t index = field_index(field_id, offset);
+
+    if (app == NULL || value == NULL || index >= BMS_REGISTER_WORDS) {
+        return -1;
+    }
+    *value = app->registers[index];
+    return 0;
+}
+
+static int modbus_field_write(void *ctx, uint32_t field_id, uint16_t offset,
+                              uint16_t value)
+{
+    struct nd_app_core *app = ctx;
+    uint32_t index = field_index(field_id, offset);
+
+    if (app == NULL || index >= BMS_REGISTER_WORDS) {
+        return -1;
+    }
+    app->registers[index] = value;
+    if (field_id == 3001u && offset == 0u) {
+        app->threshold_ma = value;
+        send_kind(BOARD_IPC_POLICY, (int32_t)app->threshold_ma);
+    }
+    return 0;
+}
 
 static int mbus_read(void *context, uint8_t channel,
                      nd_mbus_readout_t *readout)
@@ -113,6 +171,19 @@ static void poll_mailbox(void)
     }
 }
 
+/* Modbus RTU frame length: fixed for 0x03/0x04/0x06 and byte-count driven
+ * for 0x10. Returns 0 until the function byte and byte count are present. */
+static size_t modbus_frame_length(const uint8_t *frame, uint32_t fill)
+{
+    if (fill < 7u) {
+        return 0u;
+    }
+    if (frame[1] == 0x10u) {
+        return 9u + (size_t)frame[6];
+    }
+    return 8u;
+}
+
 static void poll_modbus(void)
 {
     uint8_t bytes[16];
@@ -120,24 +191,29 @@ static void poll_modbus(void)
     int index;
 
     for (index = 0; index < count; index++) {
-        uint8_t response[MODBUS_RTU_REQUEST_BYTES];
-        uint32_t response_length;
-        uint32_t writes = core.modbus.writes;
+        size_t expected;
 
-        core.uart_frame[core.uart_fill++] = bytes[index];
-        if (core.uart_fill < MODBUS_RTU_REQUEST_BYTES) {
+        if (core.uart_fill >= MODBUS_MAX_FRAME) {
+            core.uart_fill = 0u;
+        }
+        core.uart_frame[core.uart_fill] = bytes[index];
+        core.uart_fill++;
+        expected = modbus_frame_length(core.uart_frame, core.uart_fill);
+        if (expected == 0u || core.uart_fill < expected) {
             continue;
         }
-        core.uart_fill = 0u;
-        response_length = modbus_rtu_handle(&core.modbus, core.uart_frame,
-                                            response, sizeof(response));
-        if (response_length != 0u) {
-            (void)board_comm_send(response, response_length);
-        }
-        if (core.modbus.writes != writes && core.modbus.last_write_register == 0u
-            && core.modbus.last_write_value != 0u) {
-            core.threshold_ma = core.modbus.last_write_value;
-            send_kind(BOARD_IPC_POLICY, (int32_t)core.threshold_ma);
+        {
+            uint8_t response[MODBUS_RESPONSE_BYTES];
+            size_t response_length;
+
+            response_length = nd_modbus_handle(&core.modbus,
+                                               core.uart_frame, expected,
+                                               response, sizeof(response));
+            core.uart_fill = 0u;
+            if (response_length != 0u) {
+                (void)board_comm_send(response,
+                                      (uint32_t)response_length);
+            }
         }
     }
 }
@@ -211,13 +287,19 @@ static void wake_step(void)
 
 void app_init(void)
 {
+    nd_modbus_field_port_t port;
+
     memset(&core, 0, sizeof(core));
     board_init();
     core.power = nd_power_fsm_init(&core.power_storage);
     core.mbus = nd_mbus_init(&core.mbus_storage);
     nd_mbus_bind_port(core.mbus, &mbus_port);
-    modbus_rtu_init(&core.modbus);
+    port.read = modbus_field_read;
+    port.write = modbus_field_write;
+    port.ctx = &core;
+    nd_modbus_init(&core.modbus, 1u, port);
     core.threshold_ma = POLICY_DEFAULT_TRIP_MA;
+    core.registers[10] = (uint16_t)POLICY_DEFAULT_TRIP_MA;
     core.ipc = nd_amp_ipc_init(&board_shared_ipc);
     if (core.ipc != NULL) {
         (void)nd_amp_release_core1(core.ipc);

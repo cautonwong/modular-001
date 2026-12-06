@@ -28,6 +28,7 @@ typedef struct {
 #define OS_OPT_TASK_STK_CHK    0x0001u
 #define OS_OPT_TASK_STK_CLR    0x0002u
 
+void OSInit(OS_ERR *err);
 void OSSemCreate(OS_SEM *sem, const char *name, uint16_t count, OS_ERR *err);
 void OSTaskCreate(OS_TCB *tcb, const char *name, OS_TASK_PTR task,
                   void *arg, OS_PRIO prio, CPU_STK *stack_base,

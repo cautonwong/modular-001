@@ -1,5 +1,8 @@
 # infra/third_party/ucos3
 
-Micrium uC/OS-III upstream kernel, not committed and not installed in this
-container. W3-01 verifies `infra/rtos/ucos3/entry_ucos3.c` against the
-minimal native-API stub contract. A live build is CI-only / pending fetch.
+Micrium uC/OS-III 3.08.02 upstream kernel, not committed. Extract the local
+archive (for example `/tmp/ucos3`) and point `UCOS3_KERNEL_DIR` at the
+`uC-OS3-3.08.02` directory containing `Source/`, `Ports/` and `Cfg/`.
+`tests/platform` then builds the live `stm32u5_ucos3.elf`; without the
+checkout the image is skipped and the contract compile of the entry still
+runs.

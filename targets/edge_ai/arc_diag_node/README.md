@@ -34,11 +34,12 @@ silicon latency and no ARM instruction-level execution is claimed.**
   `[1,64]` INT8, output `[4]` INT8, arena 68 B). Load verifies Ed25519 over the
   48-byte prefix, the payload SHA-256, the anti-rollback counter and the
   tensor Schema hash.
-- The Ed25519 port bound in this image is a **fail-closed stub**: an
-  unprovisioned node rejects the model and reports `valid = 0`. The production
-  bootloader provisions the real verifier and key pair. The committed
-  signature is a recorded test vector (see `models/` and
-  `tests/support/ai_model_fixture.c`), not a production key.
+- The Ed25519 port bound in this image is the real RFC 8032 verifier in
+  `components/security/ed25519` (fail closed on any mismatch). The committed
+  model signature is a real Ed25519 signature over the 48-byte prefix under a
+  committed test key derived from SHA-256("hfp-w4-04 arc_diag test key"); the
+  production bootloader provisions its own key pair. `test_ed25519` pins the
+  official RFC 8032 section 7.1 vectors and the one-bit tamper negatives.
 - NPU timeout, signature/schema mismatch, arena overflow and low confidence
   all report `valid = 0` through `nd_ai_diag_result_t`; the domain log is
   advisory and never bypasses deterministic protection.
@@ -58,9 +59,10 @@ python3 tools/check_elf_budgets.py \
     --only arc_diag_node_core0 --only arc_diag_node_core1
 ```
 
-Measured W3-03 ceilings in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
-Core 0 8,612 B ROM / 4,172 B RAM+stack (3.3% of 128 KiB); Core 1 2,088 B ROM /
-352 B RAM+stack (0.3%). `core0.map` shows `.bss.s_npu_tensor_arena` and the
+Measured W4-04 ceilings in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
+Core 0 13,372 B ROM / 4,172 B RAM+stack (9.9% of 128 KiB); Core 1 2,088 B ROM /
+352 B RAM+stack (0.3%). The real Ed25519 verifier added 4,760 B of ROM over the
+W3-03 stub image. `core0.map` shows `.bss.s_npu_tensor_arena` and the
 `s_npu_tensor_arena` symbol.
 
 ## Gaps

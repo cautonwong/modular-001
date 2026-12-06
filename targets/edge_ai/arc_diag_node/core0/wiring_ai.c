@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 
+#include "components/security/ed25519/include/nd_ed25519.h"
 #include "components/services/ota_verify/ota_verify.h"
 
 /* 224-byte signed model test asset; the C array is generated from
@@ -23,27 +24,23 @@ static const uint8_t s_expected_schema[ND_MODEL_SCHEMA_HASH_BYTES] = {
     0x11, 0xa5, 0xfd, 0x2d, 0xc5, 0x0b, 0xfb, 0xea
 };
 
-/* Recorded test-vector public key. The production bootloader provisions the
- * real Ed25519 verifier and key pair; this image does not trust the asset. */
+/* Committed Ed25519 test public key. The 32-byte seed is derived from
+ * SHA-256("hfp-w4-04 arc_diag test key") and is not a production key; the
+ * production bootloader provisions its own key pair. */
 static const uint8_t s_model_public_key[ND_OTA_PUBLIC_KEY_LEN] = {
-    0x0f, 0x1b, 0xcb, 0x99, 0xf5, 0xad, 0x21, 0xc1,
-    0xb4, 0x75, 0xdd, 0x0e, 0x7a, 0x4e, 0x5a, 0x1f,
-    0xfb, 0x95, 0xb5, 0x35, 0x6a, 0x3b, 0xa6, 0x91,
-    0xc5, 0xa1, 0xdc, 0x8f, 0x00, 0xa7, 0x34, 0x66
+    0xb1, 0x26, 0x49, 0x8b, 0xed, 0x61, 0x7e, 0x39,
+    0xb7, 0x01, 0x50, 0x25, 0xa3, 0x9f, 0x79, 0xf8,
+    0x6b, 0x50, 0xff, 0x22, 0x9a, 0x1d, 0x38, 0x9a,
+    0xfc, 0x8a, 0x61, 0x3a, 0x1c, 0x4f, 0x87, 0xf2
 };
 
-static int model_verify_stub(void *ctx,
-                             const uint8_t public_key[ND_OTA_PUBLIC_KEY_LEN],
-                             const uint8_t signature[ND_OTA_SIGNATURE_LEN],
-                             const uint8_t *message, size_t message_len)
+static int model_verify(void *ctx,
+                        const uint8_t public_key[ND_OTA_PUBLIC_KEY_LEN],
+                        const uint8_t signature[ND_OTA_SIGNATURE_LEN],
+                        const uint8_t *message, size_t message_len)
 {
-    (void)ctx;
-    (void)public_key;
-    (void)signature;
-    (void)message;
-    (void)message_len;
-    /* Fail closed: an unprovisioned node never runs an unverified model. */
-    return 0;
+    return nd_ed25519_ota_verify(ctx, public_key, signature, message,
+                                 message_len);
 }
 
 void wiring_ai_model(nd_model_blob_t *blob)
@@ -63,7 +60,7 @@ nd_ota_verify_port_t wiring_ai_verify_port(void)
 {
     nd_ota_verify_port_t port;
 
-    port.verify = model_verify_stub;
+    port.verify = model_verify;
     port.ctx = NULL;
     port.public_key = s_model_public_key;
     return port;

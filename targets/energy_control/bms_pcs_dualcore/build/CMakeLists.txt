@@ -108,7 +108,6 @@ set(CORE0_SOURCES
     ${CORE0}/main.c
     ${CORE0}/app_core.c
     ${CORE0}/freertos_idle.c
-    ${CORE0}/modbus_rtu.c
     ${ROOT}/infra/rtos/freertos/entry_freertos.c)
 set(CORE1_SOURCES
     ${CORE1}/entry_baremetal.c

@@ -28,7 +28,7 @@
     {
       "evidence": [
         "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM",
-        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node ROM 8,612 B",
+        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node ROM 13,372 B",
         "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0/core1 ELFs within budget",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
       ],
@@ -37,7 +37,7 @@
       "sub_items": [
         {
           "item": "external RTOS kernels",
-          "reason": "ThreadX, Zephyr, RTEMS, RT-Thread and uC/OS-III kernels are README-only checkouts; only FreeRTOS builds",
+          "reason": "Zephyr, RTEMS and RT-Thread kernels are README-only checkouts; FreeRTOS, ThreadX and uC/OS-III build live",
           "status": "pending_tool"
         }
       ],
@@ -48,7 +48,7 @@
         "tools/check_formal.sh --strict: CBMC 14 harnesses",
         "tools/check_formal_negatives.sh --strict: 14/14 mutation negatives fail as expected",
         "formal/tla: 6 models and 4 trace replays",
-        "tools/checks/check_fuzz.sh --strict --runs 10000: 8 libFuzzer targets"
+        "tools/checks/check_fuzz.sh --strict --runs 10000: 9 libFuzzer targets"
       ],
       "id": "G4",
       "status": "pass",

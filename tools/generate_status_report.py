@@ -85,7 +85,7 @@ def document() -> dict:
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
                     "ROM",
                     "tools/check_elf_budgets.py: "
-                    "targets/edge_ai/arc_diag_node ROM 8,612 B",
+                    "targets/edge_ai/arc_diag_node ROM 13,372 B",
                     "tools/check_elf_budgets.py: "
                     "targets/energy_control/bms_pcs_dualcore core0/core1 "
                     "ELFs within budget",
@@ -96,9 +96,9 @@ def document() -> dict:
                     {
                         "item": "external RTOS kernels",
                         "status": "pending_tool",
-                        "reason": "ThreadX, Zephyr, RTEMS, RT-Thread and "
-                                  "uC/OS-III kernels are README-only "
-                                  "checkouts; only FreeRTOS builds",
+                        "reason": "Zephyr, RTEMS and RT-Thread kernels are "
+                                  "README-only checkouts; FreeRTOS, ThreadX "
+                                  "and uC/OS-III build live",
                     },
                 ],
             },
@@ -112,7 +112,7 @@ def document() -> dict:
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 4 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
-                    "8 libFuzzer targets",
+                    "9 libFuzzer targets",
                 ],
                 "sub_items": [
                     {

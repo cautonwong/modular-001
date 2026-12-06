@@ -9,8 +9,9 @@
  * little-endian, the native byte order of the Cortex-M0 targets; the
  * Ed25519 signature covers the first 48 bytes of the header (magic through
  * payload_sha256), so the payload is anchored by its SHA-256 digest. The
- * verifier is injected as a static-link port: the bootloader supplies the
- * real Ed25519 implementation, host tests supply a recorded vector. */
+ * verifier is injected as a static-link port: the product and the model
+ * fixture bind components/security/ed25519, while framing tests may bind a
+ * recorded vector. */
 
 #define ND_OTA_HDR_MAGIC 0x3141544Fu /* "OTA1" little-endian */
 #define ND_OTA_FORMAT_VERSION 1u

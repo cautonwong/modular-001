@@ -1,0 +1,9 @@
+# Modbus RTU frames accepted by the BMS schema (hex, one frame per line).
+# Hold-register and input-register reads, single write and block write.
+010300000001840a
+010300000006c5c8
+01040000000131ca
+0106000a1234a4bf
+01100014000204000100022351
+0110000a00020400640032b3da
+010300060002240a

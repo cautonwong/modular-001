@@ -72,3 +72,43 @@ def dual_core_contract(ctx):
     hold = re.search(r"#define BOARD_HOLDUP_MS (\d+)u", board)
     assert hold is not None and int(hold.group(1)) >= 1, (
         "BOARD_HOLDUP_MS must be a positive power-fail budget")
+
+
+@case(
+    "bms_pcs.modbus-schema",
+    "table-driven Modbus component replaces the target-local RTU codec",
+    ("energy_control", "protocol", "modbus"),
+)
+def modbus_schema(ctx):
+    root = Path(ctx.harness.root)
+    target = target_root(ctx)
+    recipe = read(target / "product.toml")
+    assert '"protocol.modbus"' in recipe, "product.toml does not select modbus"
+
+    app = read(target / "core0/app_core.c")
+    assert "components/protocol/modbus/include/nd_modbus.h" in app, (
+        "app_core.c does not include the shared Modbus component")
+    assert "nd_modbus_init(" in app and "nd_modbus_handle(" in app, (
+        "app_core.c does not drive nd_modbus")
+    assert "modbus_rtu" not in app, "app_core.c still references modbus_rtu"
+    assert not (target / "core0/modbus_rtu.c").exists(), (
+        "target-local modbus_rtu.c survived the migration")
+    assert not (target / "core0/modbus_rtu.h").exists(), (
+        "target-local modbus_rtu.h survived the migration")
+
+    manifest = read(root / "components/protocol/modbus/component.yaml")
+    assert "name: protocol.modbus" in manifest
+    assert "layer: protocol" in manifest
+
+    schema = read(root / "components/protocol/schemas/modbus_bms.yaml")
+    assert "kind: edge_point_mapping" in schema
+    assert "protocol: modbus" in schema
+
+    generated = read(
+        root / "components/protocol/modbus/generated/bms_mb_mapping_gen.h")
+    assert "k_bms_mb_proto_keys" in generated
+    assert "k_bms_mb_entries" in generated
+    assert "BMS_MB_POINT_COUNT" in generated
+
+    fuzz = read(root / "tests/fuzz/fuzz_modbus.c")
+    assert "nd_modbus_handle" in fuzz

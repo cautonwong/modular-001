@@ -63,6 +63,16 @@ add_library(blade_ota STATIC
 )
 target_include_directories(blade_ota PUBLIC ${BLADE_ROOT})
 
+add_library(blade_ed25519 STATIC
+    ${BLADE_ROOT}/components/security/ed25519/src/ed25519_impl.c
+)
+target_include_directories(blade_ed25519 PUBLIC ${BLADE_ROOT})
+
+add_library(blade_modbus STATIC
+    ${BLADE_ROOT}/components/protocol/modbus/src/modbus.c
+)
+target_include_directories(blade_modbus PUBLIC ${BLADE_ROOT})
+
 add_library(blade_mod_abi STATIC
     ${BLADE_ROOT}/components/mod_abi/nd_mod_header.c
     ${BLADE_ROOT}/components/mod_abi/nd_mod_slot.c
@@ -218,12 +228,15 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_mod_abi")
         target_link_libraries(${name} PRIVATE blade_mod_abi)
     endif()
+    if(name STREQUAL "test_ed25519")
+        target_link_libraries(${name} PRIVATE blade_ed25519)
+    endif()
     if(name STREQUAL "test_ai_runner")
         target_sources(${name} PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/support/ai_model_fixture.c
             ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/model_asset.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
-        target_link_libraries(${name} PRIVATE blade_ai blade_npu)
+        target_link_libraries(${name} PRIVATE blade_ai blade_npu blade_ed25519)
     endif()
     if(name STREQUAL "test_npu_virtual")
         target_link_libraries(${name} PRIVATE blade_npu)
@@ -233,10 +246,8 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/services/block_transfer/block_transfer.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
-    if(name STREQUAL "test_modbus_rtu")
-        target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0/modbus_rtu.c)
-        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    if(name STREQUAL "test_modbus")
+        target_link_libraries(${name} PRIVATE blade_modbus)
     endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE

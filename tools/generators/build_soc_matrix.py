@@ -2,8 +2,9 @@
 """Build and verify the multi-SoC / multi-RTOS platform matrix.
 
 Three SoC families: v85xxp V8500 (the existing IDIS images), STM32U5 and
-NXP MCXN947. Two live RTOS images (FreeRTOS on MCXN947, ThreadX on STM32U5)
-plus contract compiles for Zephyr, RTEMS, uC/OS-III and RT-Thread.
+NXP MCXN947. Three live RTOS images (FreeRTOS on MCXN947, ThreadX on STM32U5
+and uC/OS-III on STM32U5) plus contract compiles for Zephyr, RTEMS and
+RT-Thread.
 
 The same `domains/common` and `components/core/fifo` sources are compiled
 into every image. The script reads compile_commands.json and fails when the
@@ -25,8 +26,9 @@ IMAGES = (
     ("mcxn947_baremetal", "mcxn947", "baremetal", "live"),
     ("mcxn947_freertos", "mcxn947", "freertos", "live"),
     ("stm32u5_threadx", "stm32u5", "threadx", "live"),
+    ("stm32u5_ucos3", "stm32u5", "ucos3", "live"),
 )
-CONTRACTS = ("zephyr", "rtems", "ucos3", "rtthread")
+CONTRACTS = ("zephyr", "rtems", "rtthread")
 
 
 def run(command: list[str], cwd: Path | None = None) -> int:
@@ -76,13 +78,17 @@ def main() -> int:
     threadx = Path(os.environ.get(
         "THREADX_KERNEL_DIR",
         str(ROOT / "infra/third_party/threadx/ThreadX")))
+    ucos3 = Path(os.environ.get(
+        "UCOS3_KERNEL_DIR",
+        str(ROOT / "infra/third_party/ucos3/uC-OS3-3.08.02")))
     commanded = ["cmake", "-S", str(ROOT / "tests/platform"), "-B", str(build),
                  "-G", "Ninja",
                  "-DCMAKE_TOOLCHAIN_FILE="
                  + str(ROOT / "cmake/toolchains/arm-none-eabi.cmake"),
                  "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
                  f"-DFREERTOS_KERNEL_DIR={freertos}",
-                 f"-DTHREADX_KERNEL_DIR={threadx}"]
+                 f"-DTHREADX_KERNEL_DIR={threadx}",
+                 f"-DUCOS3_KERNEL_DIR={ucos3}"]
     if run(commanded) != 0 or run(["cmake", "--build", str(build)]) != 0:
         print("FAIL matrix build")
         return 1
@@ -98,6 +104,9 @@ def main() -> int:
                     threadx / "common/src/tx_initialize_kernel_enter.c").is_file():
                 print(f"SKIP {name}: ThreadX kernel absent")
                 continue
+            if rtos == "ucos3" and not (ucos3 / "Source/os_core.c").is_file():
+                print(f"SKIP {name}: uC/OS-III kernel absent")
+                continue
             print(f"FAIL {name}: ELF missing")
             return 1
         expected.append((name, soc, rtos, elf))
@@ -110,7 +119,7 @@ def main() -> int:
         else:
             print(f"ok {name}: SoC primitives and {rtos} glue linked")
 
-    if args.strict and len(expected) < 4:
+    if args.strict and len(expected) < 5:
         print("FAIL strict: not every live RTOS image was built")
         failures += 1
 

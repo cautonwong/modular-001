@@ -118,4 +118,7 @@ build_target recovery \
 build_target model_header \
     "$ROOT/components/ai/runner/model.c"
 
-echo "fuzz: built 8 targets in $BUILD_DIR"
+build_target modbus \
+    "$ROOT/components/protocol/modbus/src/modbus.c"
+
+echo "fuzz: built 9 targets in $BUILD_DIR"

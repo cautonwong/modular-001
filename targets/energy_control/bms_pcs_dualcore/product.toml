@@ -20,6 +20,7 @@ domains = [
 ]
 components = [
     "ipc.amp",
+    "protocol.modbus",
     "services.mbus",
     "infra.rtos.freertos",
     "soc.nxp_mcxn947",
@@ -30,15 +31,17 @@ order = [
     "domain.metering",
     "domain.power_control.load_control",
     "domain.telemetry.events",
+    "protocol.modbus",
     "services.mbus",
     "ipc.amp",
     "infra.rtos.freertos",
     "soc.nxp_mcxn947",
 ]
 
-# Ceilings are the measured W3-02 values; tools/elf_budgets.toml is the gate.
+# Ceilings are the measured W3-02 values plus the W4-04 Modbus delta
+# (ROM 5,264 -> 6,432 B); tools/elf_budgets.toml is the gate.
 [budgets.bms_pcs_dualcore_core0]
-rom_bytes = 5264
+rom_bytes = 6432
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
