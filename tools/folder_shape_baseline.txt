@@ -1,6 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
+# --allow-raise: W4-02 DS-2 adds the shared sticky-error cursor module nd698_wire.{h,c}; it removes the duplicated put/read/access helpers from object, record and report, and the protocol-size total falls. The two files belong to the nd698_* family by component naming.
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/mod_abi/nd_* 5
@@ -16,7 +17,7 @@ components/profiles/stategrid_single/object/nd_* 18
 components/profiles/stategrid_single/persistence/legacy_* 10
 components/profiles/stategrid_single/persistence/meter_* 2
 components/protocol/dl645/nd645_* 11
-components/protocol/dl698/nd698_* 27
+components/protocol/dl698/nd698_* 29
 components/protocol/dl698/nd_* 6
 components/protocol/dlms/include/nd_* 6
 components/protocol/dlms/src/nd_* 5

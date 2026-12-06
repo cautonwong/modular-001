@@ -20,6 +20,7 @@
 #define BIG_DATA 1200u
 #define SMALL_DATA 8u
 #define BIG_OAD 0x20150800u
+#define NO_REPLY_OAD 0x20150A00u
 
 enum {
     LINK_485 = 0,
@@ -58,7 +59,8 @@ static uint8_t g_wire[ND698_MAX_APDU_RX + 64u];
 static uint8_t g_tx[ND698_MAX_APDU_RX + 64u];
 
 /* Deterministic payload per link: every byte carries the channel nibble. The
- * big OAD forces a segmented answer; every other OAD stays in one frame. */
+ * big OAD forces a segmented answer; every other OAD stays in one frame. The
+ * no-reply OAD exercises a port that suppresses the answer. */
 static int fake_698_object(void *ctx, const nd_dl698_object_req_t *req,
                            nd_dl698_object_rsp_t *rsp)
 {
@@ -68,6 +70,11 @@ static int fake_698_object(void *ctx, const nd_dl698_object_req_t *req,
     (void)ctx;
     if (rsp->data == NULL) {
         return -1;
+    }
+    if ((req->oad == NO_REPLY_OAD) && (req->access != ND_DL698_ACCESS_GET)) {
+        rsp->no_reply = 1;
+        rsp->length = 0;
+        return 0;
     }
     for (i = 0; i < length; i++) {
         if (i >= rsp->capacity) {
@@ -367,6 +374,194 @@ static uint16_t frame_645(uint8_t ctrl, const uint8_t *data,
     return (uint16_t)length;
 }
 
+/* SET-Request-Normal: OAD plus one NULL A-XDR value, then no time tag. */
+static uint16_t set_request(uint8_t *buffer, uint16_t capacity, uint8_t piid,
+                            uint32_t oad)
+{
+    uint8_t apdu[9];
+    nd698_tx_frame_t tx;
+    nd_mut_span_t out = { buffer, capacity, 0 };
+
+    apdu[0] = ND698_SVC_SET_REQUEST;
+    apdu[1] = 1;
+    apdu[2] = piid;
+    apdu[3] = (uint8_t)(oad >> 24);
+    apdu[4] = (uint8_t)(oad >> 16);
+    apdu[5] = (uint8_t)(oad >> 8);
+    apdu[6] = (uint8_t)oad;
+    apdu[7] = ND698_TYPE_NULL;
+    apdu[8] = 0x00; /* time tag: none */
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_begin(
+                                 &tx, out, tsa_645, 6, 0x05, 0x10, 0x43,
+                                 (uint16_t)sizeof(apdu)));
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_apdu(
+                                 &tx, (nd_span_t){ apdu,
+                                                   (uint16_t)sizeof(apdu) }));
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_finish(&tx));
+    return tx.length;
+}
+
+/* One inbound segmented 698 frame: two-byte segment field plus data bytes. */
+static uint16_t segment_data_frame(uint16_t field, const uint8_t *data,
+                                   uint16_t data_len, uint8_t *out,
+                                   uint16_t cap)
+{
+    uint8_t payload[2u + 64u];
+    nd698_tx_frame_t tx;
+    nd_mut_span_t span = { out, cap, 0 };
+
+    TEST_ASSERT_TRUE(data_len <= 64u);
+    payload[0] = (uint8_t)(field & 0xffu);
+    payload[1] = (uint8_t)(field >> 8);
+    memcpy(payload + 2, data, data_len);
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_begin(
+                                 &tx, span, tsa_645, 6, 0x05, 0x10, 0x63,
+                                 (uint16_t)(2u + data_len)));
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_apdu(
+                                 &tx, (nd_span_t){ payload,
+                                                   (uint16_t)(2u + data_len) }));
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_finish(&tx));
+    return tx.length;
+}
+
+/* REPORT-Response produces no answer; the link must release the work area. */
+static uint16_t report_ack_frame(uint8_t *out, uint16_t cap)
+{
+    uint8_t apdu = ND698_SVC_REPORT_RESPONSE;
+    nd698_tx_frame_t tx;
+    nd_mut_span_t span = { out, cap, 0 };
+
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_begin(&tx, span, tsa_645, 6,
+                                                  0x05, 0x10, 0x43, 1));
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_apdu(&tx,
+                                                 (nd_span_t){ &apdu, 1 }));
+    TEST_ASSERT_EQUAL_INT(0, nd698_frame_tx_finish(&tx));
+    return tx.length;
+}
+
+/* (a) A no-reply frame releases ownership immediately, so another link can
+ * use the shared work area right away instead of deadlocking behind it. Both
+ * a REPORT-Response (the handler answers nothing) and a port-requested
+ * no-reply SET are covered. */
+static void test_no_reply_releases_work(void)
+{
+    uint16_t frame;
+    int length;
+    uint8_t response[ND698_MAX_APDU_RX];
+
+    init_all();
+    frame = report_ack_frame(g_wire, sizeof(g_wire));
+    TEST_ASSERT_EQUAL_INT(ND698_RX_NEED_MORE,
+                          feed_all(LINK_485, g_wire, frame));
+    TEST_ASSERT_EQUAL_INT(0, take_698(LINK_485, response,
+                                      sizeof(response)));
+    TEST_ASSERT_NULL(g_work.owner);
+
+    frame = set_request(g_wire, sizeof(g_wire), 20, NO_REPLY_OAD);
+    TEST_ASSERT_EQUAL_INT(ND698_RX_NEED_MORE,
+                          feed_all(LINK_IR, g_wire, frame));
+    TEST_ASSERT_EQUAL_INT(0, take_698(LINK_IR, response, sizeof(response)));
+    TEST_ASSERT_NULL(g_work.owner);
+
+    frame = get_request(g_wire, sizeof(g_wire), 21, 0x20150500u);
+    TEST_ASSERT_EQUAL_INT(ND698_RX_FRAME_READY,
+                          feed_all(LINK_PLC, g_wire, frame));
+    length = take_698(LINK_PLC, response, sizeof(response));
+    check_get_response(response, length, 21, 0x20150500u, ND698_CHL_PLC,
+                       SMALL_DATA);
+    TEST_ASSERT_NULL(g_work.owner);
+}
+
+/* (b) A segmented RX keeps ownership across the two-byte confirmation; a
+ * competing link is rejected without touching the staged APDU, and the
+ * transfer still completes with the correct answer. */
+static void test_segmented_rx_retains_ownership(void)
+{
+    static const uint8_t apdu[] = {
+        ND698_SVC_GET_REQUEST, 1u, 22u, 0x20u, 0x15u, 0x05u, 0x00u, 0x00u
+    };
+    uint16_t frame;
+    int length;
+    uint8_t response[ND698_MAX_APDU_RX];
+    uint8_t staged[4];
+
+    init_all();
+    frame = segment_data_frame(0x0000u, apdu, 4, g_wire, sizeof(g_wire));
+    TEST_ASSERT_EQUAL_INT(ND698_RX_FRAME_READY,
+                          feed_all(LINK_485, g_wire, frame));
+    length = take_698(LINK_485, response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(2, length);
+    TEST_ASSERT_EQUAL_UINT8(0x00, response[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x80, response[1]);
+    TEST_ASSERT_EQUAL_PTR(g_engine_storage[LINK_485], g_work.owner);
+    memcpy(staged, g_work.apdu, sizeof(staged));
+
+    frame = get_request(g_wire, sizeof(g_wire), 23, 0x20150600u);
+    TEST_ASSERT_EQUAL_INT(ND698_RX_NEED_MORE,
+                          feed_all(LINK_PLC, g_wire, frame));
+    TEST_ASSERT_EQUAL_INT(0, take_698(LINK_PLC, response, sizeof(response)));
+    TEST_ASSERT_EQUAL_PTR(g_engine_storage[LINK_485], g_work.owner);
+    TEST_ASSERT_EQUAL_MEMORY(staged, g_work.apdu, sizeof(staged));
+
+    frame = segment_data_frame(0x4001u, apdu + 4, 4, g_wire, sizeof(g_wire));
+    TEST_ASSERT_EQUAL_INT(ND698_RX_FRAME_READY,
+                          feed_all(LINK_485, g_wire, frame));
+    length = take_698(LINK_485, response, sizeof(response));
+    check_get_response(response, length, 22, 0x20150500u,
+                       ND698_CHL_RS485_1, SMALL_DATA);
+    TEST_ASSERT_NULL(g_work.owner);
+}
+
+/* (c) A stalled segmented transfer leaves the work area on the lease timeout
+ * and on a target-driven disconnect, for both the RX and TX directions. */
+static void test_stalled_segments_release_on_tick_and_disconnect(void)
+{
+    static const uint8_t apdu[] = {
+        ND698_SVC_GET_REQUEST, 1u, 24u, 0x20u, 0x15u, 0x08u, 0x00u, 0x00u
+    };
+    uint16_t frame;
+    int length;
+    uint8_t response[ND698_MAX_APDU_RX];
+
+    /* Stalled segmented TX: one chunk sent, waiting for the peer confirm. */
+    init_all();
+    frame = get_request(g_wire, sizeof(g_wire), 24, BIG_OAD);
+    TEST_ASSERT_EQUAL_INT(ND698_RX_FRAME_READY,
+                          feed_all(LINK_485, g_wire, frame));
+    TEST_ASSERT_TRUE(take_698(LINK_485, response, sizeof(response)) > 0);
+    TEST_ASSERT_EQUAL_PTR(g_engine_storage[LINK_485], g_work.owner);
+    nd698_engine_tick(g_engine_storage[LINK_485], 29);
+    TEST_ASSERT_EQUAL_PTR(g_engine_storage[LINK_485], g_work.owner);
+    nd698_engine_tick(g_engine_storage[LINK_485], 30);
+    TEST_ASSERT_NULL(g_work.owner);
+    TEST_ASSERT_EQUAL_INT(0, take_698(LINK_485, response, sizeof(response)));
+    TEST_ASSERT_EQUAL_INT(0, nd698_engine_disconnect(g_engine_storage[LINK_485],
+                                                     0, channels[LINK_485]));
+
+    /* Stalled segmented RX: first segment in, confirmation sent. */
+    init_all();
+    frame = segment_data_frame(0x0000u, apdu, 4, g_wire, sizeof(g_wire));
+    TEST_ASSERT_EQUAL_INT(ND698_RX_FRAME_READY,
+                          feed_all(LINK_485, g_wire, frame));
+    length = take_698(LINK_485, response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(2, length);
+    TEST_ASSERT_EQUAL_PTR(g_engine_storage[LINK_485], g_work.owner);
+    nd698_engine_tick(g_engine_storage[LINK_485], 30);
+    TEST_ASSERT_NULL(g_work.owner);
+
+    /* Stalled segmented RX again, released by the disconnect path. */
+    init_all();
+    frame = segment_data_frame(0x0000u, apdu, 4, g_wire, sizeof(g_wire));
+    TEST_ASSERT_EQUAL_INT(ND698_RX_FRAME_READY,
+                          feed_all(LINK_485, g_wire, frame));
+    length = take_698(LINK_485, response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(2, length);
+    TEST_ASSERT_EQUAL_PTR(g_engine_storage[LINK_485], g_work.owner);
+    TEST_ASSERT_EQUAL_INT(0, nd698_engine_disconnect(g_engine_storage[LINK_485],
+                                                     0, channels[LINK_485]));
+    TEST_ASSERT_NULL(g_work.owner);
+}
+
 static void test_645_and_698_interleaved(void)
 {
     uint16_t f698;
@@ -432,5 +627,8 @@ int main(void)
     RUN_TEST(test_three_links_interleaved_byte_by_byte);
     RUN_TEST(test_segmented_transfer_does_not_cross_link);
     RUN_TEST(test_645_and_698_interleaved);
+    RUN_TEST(test_no_reply_releases_work);
+    RUN_TEST(test_segmented_rx_retains_ownership);
+    RUN_TEST(test_stalled_segments_release_on_tick_and_disconnect);
     return UNITY_END();
 }

@@ -14,6 +14,23 @@
 #include "components/protocol/dl698/nd698_segment.h"
 #include "components/protocol/dl698/nd698_session.h"
 
+/* Single-owner lease on the shared work area. A non-IDLE lease means this
+ * link owns work->apdu and work->response; every path that takes work either
+ * finishes the transaction, aborts it, or times out. */
+typedef enum {
+    ND698_LEASE_IDLE = 0,
+    ND698_LEASE_RX_SEG,
+    ND698_LEASE_RX_SEG_CONFIRM,
+    ND698_LEASE_RSP_SINGLE,
+    ND698_LEASE_TX_SEG_READY,
+    ND698_LEASE_TX_SEG_WAIT
+} nd698_lease_t;
+
+/* A stalled segmented transfer holds the work area no longer than this. */
+enum {
+    ND698_WORK_LEASE_SECONDS = 30u
+};
+
 /* Per-link session and framing state. The request and response bytes live in
  * the caller-owned shared nd698_apdu_work_t, so three links cost one work
  * area instead of three full engine buffers. */
@@ -27,14 +44,14 @@ typedef struct {
     uint8_t *apdu;
     uint16_t payload_len;
     uint16_t apdu_len;
-    uint8_t pending;
+    nd698_lease_t lease;
+    uint32_t work_since;
     uint8_t response_ctrl;
     uint16_t response_len;
     uint16_t tx_len;
     uint16_t tx_offset;
     uint8_t tx_phase;
     uint16_t tx_segment_no;
-    uint8_t tx_active;
     nd698_effect_t effects[8];
     uint8_t effect_count;
     uint32_t dropped;
@@ -50,26 +67,42 @@ _Static_assert(sizeof(((nd698_engine_t *)0)->rx.addr)
 /* One link owns the work area for a whole transaction, including a segmented
  * transfer that outlives one poll pass. Another link's completed frame is
  * dropped instead of overwriting the owner's bytes. */
-static int work_acquire(nd698_engine_t *engine)
+static int lease_enter(nd698_engine_t *engine, nd698_lease_t next)
 {
     nd698_apdu_work_t *work = engine->bind.work;
 
+    if (next == ND698_LEASE_IDLE) {
+        if ((work != NULL) && (work->owner == engine)) {
+            work->owner = NULL;
+        }
+        engine->lease = ND698_LEASE_IDLE;
+        return 1;
+    }
     if ((work == NULL) || (work->apdu == NULL) || (work->response == NULL)
         || ((work->owner != NULL) && (work->owner != engine))) {
         return 0;
     }
     work->owner = engine;
     engine->apdu = work->apdu;
+    engine->work_since = engine->now;
+    engine->lease = next;
     return 1;
 }
 
-static void work_release(nd698_engine_t *engine)
+/* A response is ready to take exactly in these three states. */
+static int lease_has_response(const nd698_engine_t *engine)
 {
-    nd698_apdu_work_t *work = engine->bind.work;
+    return (engine->lease == ND698_LEASE_RX_SEG_CONFIRM)
+        || (engine->lease == ND698_LEASE_RSP_SINGLE)
+        || (engine->lease == ND698_LEASE_TX_SEG_READY);
+}
 
-    if ((work != NULL) && (work->owner == engine)) {
-        work->owner = NULL;
-    }
+static void sink_begin(nd698_engine_t *engine, nd698_effect_sink_t *sink)
+{
+    sink->items = engine->effects;
+    sink->capacity = 8;
+    sink->count = engine->effect_count;
+    sink->dropped = &engine->dropped;
 }
 
 size_t nd698_engine_size(void)
@@ -106,28 +139,36 @@ static uint16_t tx_max_len(const nd698_engine_t *engine)
 
 static void tx_reset(nd698_engine_t *engine)
 {
-    engine->tx_active = 0;
     engine->tx_len = 0;
     engine->tx_offset = 0;
     engine->tx_phase = (uint8_t)ND698_TX_SINGLE;
     engine->tx_segment_no = 0;
 }
 
+/* Drop the whole transaction: segment reassembly, staged TX and ownership. */
+static void lease_abort(nd698_engine_t *engine)
+{
+    tx_reset(engine);
+    nd698_segment_rx_init(&engine->segment);
+    engine->response_len = 0;
+    engine->apdu_len = 0;
+    (void)lease_enter(engine, ND698_LEASE_IDLE);
+}
+
 /* Responses carry DIR|PRM|FC=3. A response above the negotiated send size
  * stages the whole APDU and hands out one segment per confirmation. */
 static void queue_response(nd698_engine_t *engine)
 {
-    nd698_apdu_work_t *work = engine->bind.work;
-
     engine->response_ctrl =
         (uint8_t)((engine->rx.ctrl & (uint8_t)~0x20u) | 0x80u);
-    engine->pending = 1;
-    if ((work != NULL) && (engine->response_len > tx_max_len(engine))) {
+    if (engine->response_len > tx_max_len(engine)) {
         engine->tx_len = engine->response_len;
         engine->tx_offset = 0;
         engine->tx_phase = (uint8_t)ND698_TX_SINGLE;
         engine->tx_segment_no = 0;
-        engine->tx_active = 1;
+        (void)lease_enter(engine, ND698_LEASE_TX_SEG_READY);
+    } else {
+        (void)lease_enter(engine, ND698_LEASE_RSP_SINGLE);
     }
 }
 
@@ -304,7 +345,6 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
     work->response[2] = request->piid;
     if ((service != ND698_SVC_GET_REQUEST) && no_reply) {
         engine->response_len = 0;
-        engine->pending = 0;
         return;
     }
     if (zero_service) {
@@ -328,14 +368,14 @@ static void handle_session(nd698_engine_t *engine)
     nd698_request_t *request = &engine->request;
     nd_mut_span_t out = { work->response + 2,
                           (uint16_t)(work->response_cap - 2), 0 };
-    nd698_effect_sink_t sink = { engine->effects, 8, engine->effect_count,
-                                 &engine->dropped };
+    nd698_effect_sink_t sink;
     uint16_t body_len = 0;
     uint8_t service = request->service;
     int rc;
     request->piid = work->apdu[1];
     request->header.time_tag_valid = 0;
     request->time_tag = (nd_span_t){ work->apdu + 2, 0 };
+    sink_begin(engine, &sink);
     if (service == ND698_SVC_CONNECT_REQUEST) {
         rc = nd698_session_connect(
             &engine->session, &engine->bind, request->client_index,
@@ -450,6 +490,7 @@ static void handle_request(nd698_engine_t *engine)
     uint8_t security_wrapped = 0;
     uint16_t offset = 1;
 
+    engine->response_len = 0;
     memset(request, 0, sizeof(*request));
     request->header.ctrl = engine->rx.ctrl;
     request->header.sa = engine->rx.sa;
@@ -482,6 +523,18 @@ static void handle_request(nd698_engine_t *engine)
     handle_inner(engine, offset, security_wrapped, &engine->esam_fields);
 }
 
+/* Run the request and release the lease when it produced no answer. */
+static nd698_engine_rx_t finish_request(nd698_engine_t *engine)
+{
+    handle_request(engine);
+    if (engine->response_len == 0u) {
+        lease_abort(engine);
+        return ND698_RX_NEED_MORE;
+    }
+    return lease_has_response(engine) ? ND698_RX_FRAME_READY
+                                      : ND698_RX_NEED_MORE;
+}
+
 /* A completed frame is processed from the shared work area. The per-link RX
  * ring is only a staging area, so a partial frame on another link never
  * shares bytes with it. */
@@ -493,36 +546,40 @@ static nd698_engine_rx_t process_frame(nd698_engine_t *engine)
     uint16_t confirm_len = 0, field;
 
     if (!ND698_IS_SEGMENT(engine->rx.ctrl)) {
-        if (!work_acquire(engine) || (engine->payload_len > work->apdu_cap)) {
+        if (engine->lease != ND698_LEASE_IDLE) {
+            lease_abort(engine);
+        }
+        if (!lease_enter(engine, ND698_LEASE_RSP_SINGLE)
+            || (engine->payload_len > work->apdu_cap)) {
             reset_frame(engine);
-            work_release(engine);
+            lease_abort(engine);
             return ND698_RX_NEED_MORE;
         }
         memcpy(work->apdu, engine->bind.rx.ptr, engine->payload_len);
         engine->apdu_len = engine->payload_len;
         reset_frame(engine);
-        handle_request(engine);
-        return engine->pending ? ND698_RX_FRAME_READY : ND698_RX_NEED_MORE;
+        return finish_request(engine);
     }
     if (engine->payload_len >= 2u) {
         field = (uint16_t)(engine->bind.rx.ptr[0]
                            | ((uint16_t)engine->bind.rx.ptr[1] << 8));
         if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_CONFIRM) {
-            if (engine->tx_active
+            if ((engine->lease == ND698_LEASE_TX_SEG_WAIT)
                 && (ND698_SEGMENT_NO(field)
                     == (uint16_t)(engine->tx_segment_no & 0x0fffu))) {
                 engine->tx_segment_no++;
-                engine->pending = 1;
+                (void)lease_enter(engine, ND698_LEASE_TX_SEG_READY);
             }
             reset_frame(engine);
-            return engine->pending ? ND698_RX_FRAME_READY
-                                   : ND698_RX_NEED_MORE;
+            return lease_has_response(engine) ? ND698_RX_FRAME_READY
+                                              : ND698_RX_NEED_MORE;
         }
     }
-    if (engine->tx_active) {
-        tx_reset(engine);
+    if ((engine->lease != ND698_LEASE_IDLE)
+        && (engine->lease != ND698_LEASE_RX_SEG)) {
+        lease_abort(engine);
     }
-    if (!work_acquire(engine)) {
+    if (!lease_enter(engine, ND698_LEASE_RX_SEG)) {
         reset_frame(engine);
         return ND698_RX_NEED_MORE;
     }
@@ -534,15 +591,14 @@ static nd698_engine_rx_t process_frame(nd698_engine_t *engine)
         engine->response_ctrl = (uint8_t)(engine->rx.ctrl | 0x80u);
         memcpy(work->response, confirm, confirm_len);
         engine->response_len = confirm_len;
-        engine->pending = 1;
+        (void)lease_enter(engine, ND698_LEASE_RX_SEG_CONFIRM);
         return ND698_RX_FRAME_READY;
     }
     if (seg == ND698_SEG_COMPLETE) {
         engine->apdu_len = engine->segment.apdu_len;
-        handle_request(engine);
-        return engine->pending ? ND698_RX_FRAME_READY : ND698_RX_NEED_MORE;
+        return finish_request(engine);
     }
-    work_release(engine);
+    lease_abort(engine);
     return ND698_RX_NEED_MORE;
 }
 
@@ -551,7 +607,7 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
     nd698_engine_t *engine = storage;
     nd698_rx_event_t event;
 
-    if ((engine == NULL) || engine->pending) {
+    if ((engine == NULL) || (lease_has_response(engine) != 0)) {
         return ND698_RX_NEED_MORE;
     }
     if (engine->rx.phase == ND698_RX_PAYLOAD) {
@@ -578,10 +634,12 @@ void nd698_engine_tick(void *storage, uint32_t now_seconds)
         return;
     }
     engine->now = now_seconds;
-    sink.items = engine->effects;
-    sink.capacity = 8;
-    sink.count = engine->effect_count;
-    sink.dropped = &engine->dropped;
+    if ((engine->lease != ND698_LEASE_IDLE)
+        && ((uint32_t)(now_seconds - engine->work_since)
+            >= ND698_WORK_LEASE_SECONDS)) {
+        lease_abort(engine);
+    }
+    sink_begin(engine, &sink);
     nd698_session_tick(&engine->session, now_seconds, &sink);
     engine->effect_count = sink.count;
 }
@@ -593,14 +651,18 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
     uint16_t chunk, need;
     uint8_t ctrl, final;
 
-    if ((engine == NULL) || !engine->pending) {
+    if ((engine == NULL) || (engine->lease == ND698_LEASE_IDLE)) {
+        return 0;
+    }
+    if ((engine->lease == ND698_LEASE_RX_SEG)
+        || (engine->lease == ND698_LEASE_TX_SEG_WAIT)) {
         return 0;
     }
     work = engine->bind.work;
     if (work == NULL) {
         return -1;
     }
-    if (engine->tx_active) {
+    if (engine->lease == ND698_LEASE_TX_SEG_READY) {
         nd698_tx_segment_t phase = (nd698_tx_segment_t)engine->tx_phase;
         uint16_t segment_no = engine->tx_segment_no;
 
@@ -625,10 +687,10 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
         engine->tx_phase = (uint8_t)phase;
         engine->tx_segment_no = segment_no;
         engine->tx_offset = (uint16_t)(engine->tx_offset + chunk);
-        engine->pending = 0;
         if (final != 0u) {
-            tx_reset(engine);
-            work_release(engine);
+            lease_abort(engine);
+        } else {
+            (void)lease_enter(engine, ND698_LEASE_TX_SEG_WAIT);
         }
         return need;
     }
@@ -637,8 +699,11 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
     }
     memcpy(out.ptr, work->response, engine->response_len);
     need = engine->response_len;
-    engine->pending = 0;
-    work_release(engine);
+    if (engine->lease == ND698_LEASE_RX_SEG_CONFIRM) {
+        (void)lease_enter(engine, ND698_LEASE_RX_SEG);
+    } else {
+        (void)lease_enter(engine, ND698_LEASE_IDLE);
+    }
     return need;
 }
 
@@ -669,10 +734,8 @@ int nd698_engine_disconnect(void *storage, uint8_t client, uint8_t channel)
     if ((engine == NULL) || (client > 1u) || (channel >= ND698_CHL_NUM)) {
         return -1;
     }
-    sink.items = engine->effects;
-    sink.capacity = 8;
-    sink.count = engine->effect_count;
-    sink.dropped = &engine->dropped;
+    lease_abort(engine);
+    sink_begin(engine, &sink);
     nd698_session_disconnect(&engine->session, &engine->bind, client, channel,
                              &sink);
     engine->effect_count = sink.count;

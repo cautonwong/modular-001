@@ -5,14 +5,15 @@ ENTRY(Reset_Handler)
  * these ceilings against the original W0-02 numbers, and no change may raise
  * them above the original 191,736 B.
  * W4-02 replaced the three duplicated 698 engine arenas with three compact
- * per-link slots plus one owner-serialized shared APDU work area. The link
- * check measures ROM 191,516 B and static RAM 24,276 B; with the 1,628 B
- * worst-case call-graph stack the image is at 25,904 B = 79.1% of RAM, so the
- * ENDSTATE RAM+stack bound (26,214 B) is the ceiling. The ROM ceiling is
- * 191,444 B + 128 B = 191,572 B, strictly below the W4-01 191,728 B ceiling.
+ * per-link slots plus one owner-serialized shared APDU work area, now held by
+ * the explicit nd698_lease_t FSM. The link check measures ROM 191,096 B and
+ * static RAM 24,276 B; with the 1,628 B worst-case call-graph stack the image
+ * is at 25,904 B = 79.1% of RAM, so the ENDSTATE RAM+stack bound (26,214 B) is
+ * the ceiling. The ROM ceiling is 191,096 B + 128 B = 191,224 B, strictly
+ * below the W4-01 191,728 B ceiling.
  * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
  * RAM closure and approves the 128 B LTO toolchain tolerance. */
-__w0_02_rom_budget = 191444;
+__w0_02_rom_budget = 191096;
 __w0_02_rom_tolerance = 128;
 __w0_02_ram_budget = 26214;
 

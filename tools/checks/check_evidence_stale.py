@@ -35,7 +35,7 @@ RECORD = ROOT / "tools" / "evidence_revisions.txt"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 IDS = {
     "adapters-rewrite": {
-        "revision": 35,
+        "revision": 37,
         "patterns": ("components/protocol/dl698",
                      "components/protocol/dl645",
                      "targets/metering/stategrid_single/app/*_adapter.c",

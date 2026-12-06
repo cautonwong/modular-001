@@ -4,30 +4,40 @@
 #include "components/protocol/dl698/nd698_types.h"
 
 /* Fixed wire size per scalar tag, tag byte included; 0 means not fixed. */
+static const uint8_t k_axdr_fixed[32] = {
+    1, 0, 0, 2, 0, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 2,
+    3, 2, 3, 0, 9, 9, 2, 0, 0, 11, 6, 4, 8, 0, 0, 0
+};
+
+/* Tags 80..95: OI, OAD, ROAD, OMD, TI, TSA, MAC, RN, REGION, SCALER_UNIT,
+ * RSD, CSD, MS, SID, SID_MAC, COMDCB. */
+static const uint8_t k_axdr_fixed_high[16] = {
+    3, 5, 0, 5, 4, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 6
+};
+
 static uint8_t fixed_size(uint8_t tag)
 {
-    switch (tag) {
-    case ND698_TYPE_NULL: return 1;
-    case ND698_TYPE_BOOL: case ND698_TYPE_INTEGER:
-    case ND698_TYPE_UNSIGNED: case ND698_TYPE_ENUM:
-        return 2;
-    case ND698_TYPE_LONG: case ND698_TYPE_LONG_UNSIGNED:
-    case ND698_TYPE_SCALER_UNIT: case ND698_TYPE_OI:
-        return 3;
-    case ND698_TYPE_DOUBLE_LONG: case ND698_TYPE_DOUBLE_LONG_UNSIGNED:
-    case ND698_TYPE_OAD: case ND698_TYPE_OMD:
-        return 5;
-    case ND698_TYPE_LONG64: case ND698_TYPE_LONG64_UNSIGNED:
-        return 9;
-    case ND698_TYPE_DATE_TIME: return 11;
-    case ND698_TYPE_DATE: case ND698_TYPE_COMDCB:
-        return 6;
-    case ND698_TYPE_TIME: case ND698_TYPE_TI:
-        return 4;
-    case ND698_TYPE_DATE_TIME_S: return 8;
-    default:
-        return 0;
+    if (tag < 32u) {
+        return k_axdr_fixed[tag];
     }
+    return ((tag < ND698_TYPE_OI) || (tag > ND698_TYPE_COMDCB))
+               ? 0u
+               : k_axdr_fixed_high[tag - ND698_TYPE_OI];
+}
+
+/* Bit string, octet/visible/utf8 string and the TSA/MAC/RN family carry a
+ * length form after the tag. */
+static uint8_t varlen_tag(uint8_t tag)
+{
+    static const uint16_t low = (1u << ND698_TYPE_BIT_STRING)
+                                | (1u << ND698_TYPE_OCTET_STRING)
+                                | (1u << ND698_TYPE_VISIBLE_STRING)
+                                | (1u << ND698_TYPE_UTF8_STRING);
+
+    if (tag < 16u) {
+        return (uint8_t)((low >> tag) & 1u);
+    }
+    return (uint8_t)((tag >= ND698_TYPE_TSA) && (tag <= ND698_TYPE_RN));
 }
 
 /* Decode the A-XDR length form at buf, bounded by remaining. Returns the
@@ -41,22 +51,17 @@ static uint8_t len_form(const uint8_t *buf, uint16_t remaining, uint16_t *len)
         *len = buf[0];
         return 1;
     }
-    if (buf[0] == 0x81u) {
-        if (remaining < 2u) {
-            return 0;
-        }
-        *len = buf[1];
-        return 2;
+    if ((buf[0] != 0x81u) && (buf[0] != 0x82u)) {
+        *len = 0;
+        return 0;
     }
-    if (buf[0] == 0x82u) {
-        if (remaining < 3u) {
-            return 0;
-        }
-        *len = (uint16_t)(((uint16_t)buf[1] << 8) | buf[2]);
-        return 3;
+    if (remaining < (uint16_t)(buf[0] - 0x7fu)) {
+        return 0;
     }
-    *len = 0;
-    return 0;
+    *len = (buf[0] == 0x81u)
+               ? buf[1]
+               : (uint16_t)(((uint16_t)buf[1] << 8) | buf[2]);
+    return (uint8_t)(buf[0] - 0x7fu);
 }
 
 uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t remaining,
@@ -258,13 +263,10 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                     }
                 }
                 break;
-            case ND698_TYPE_BIT_STRING:
-            case ND698_TYPE_OCTET_STRING:
-            case ND698_TYPE_VISIBLE_STRING:
-            case ND698_TYPE_UTF8_STRING:
-            case ND698_TYPE_TSA:
-            case ND698_TYPE_MAC:
-            case ND698_TYPE_RN:
+            default:
+                if (varlen_tag(type) == 0u) {
+                    return 0;
+                }
                 form = len_form(data + off + 1, (uint16_t)(avail - 1u),
                                 &payload);
                 if (form == 0u) {
@@ -279,8 +281,6 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 }
                 len = (uint16_t)(total + payload);
                 break;
-            default:
-                return 0;
             }
         }
 

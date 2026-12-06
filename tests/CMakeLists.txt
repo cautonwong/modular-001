@@ -172,6 +172,7 @@ target_link_libraries(blade_target_stategrid PUBLIC blade_domain blade_infra)
 add_library(blade_services STATIC
     ${BLADE_ROOT}/components/services/metering/application.c
     ${BLADE_ROOT}/components/services/metering/demand_registry.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_wire.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
 )
 target_include_directories(blade_services PUBLIC ${BLADE_ROOT})

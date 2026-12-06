@@ -81,14 +81,16 @@ map = "stategrid/stategrid.map"
 analysis = ["stategrid/analysis"]
 symbols = "stategrid/stategrid-objects.tsv"
 # W4-02: the three duplicated 698 link arenas became three compact per-link
-# slots plus one shared, owner-serialized APDU work area. Measured static RAM
-# is 24,276 B and the worst-case call-graph stack 1,628 B, so RAM+stack is
-# 25,904 B = 79.1% of the 32 KiB part; the ADR-0008 deferral is retired and
-# the ENDSTATE 80% bound (26,214 B) is the ceiling. The protocol and engine
-# rewrite measures ROM 191,516 B, so the ceiling is 191,444 B + 128 B =
-# 191,572 B, strictly below the W4-01 191,728 B ceiling. The 128 B tolerance
-# covers LTO partition hashing across checkout paths.
-rom_limit = 191444
+# slots plus one shared, owner-serialized APDU work area, now governed by the
+# explicit nd698_lease_t FSM. Measured static RAM is 24,276 B and the
+# worst-case call-graph stack 1,628 B, so RAM+stack is 25,904 B = 79.1% of the
+# 32 KiB part; the ADR-0008 deferral is retired and the ENDSTATE 80% bound
+# (26,214 B) is the ceiling. The lease/table rewrite measures ROM 191,096 B
+# (191,100 B after the ceiling edit; the 128 B tolerance absorbs LTO partition
+# hashing), so the ceiling is 191,096 B + 128 B = 191,224 B, strictly below the
+# W4-01 191,728 B ceiling. The 128 B tolerance covers LTO partition hashing
+# across checkout paths.
+rom_limit = 191096
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

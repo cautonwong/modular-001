@@ -252,21 +252,18 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
         cur->offset++;
         return 1;
     }
+    unit = p[1];
+    value = (uint16_t)(((uint16_t)p[2] << 8) | p[3]);
+    cur->offset = (uint16_t)(cur->offset + 4u);
     if (freeze == 0u) {
-        unit = p[1];
-        value = (uint16_t)(((uint16_t)p[2] << 8) | p[3]);
         rsd->interval = nd_dl698_ti_to_second(unit, value);
-        cur->offset = (uint16_t)(cur->offset + 4u);
         return 1;
     }
     if (freeze_periodic(oi) == 0u) {
         rsd->interval = 0;
         rsd->interval_special = 0;
-        cur->offset = (uint16_t)(cur->offset + 4u);
         return 1;
     }
-    unit = p[1];
-    value = (uint16_t)(((uint16_t)p[2] << 8) | p[3]);
     if ((p[0] != ND698_TYPE_TI) || (unit > 5u) || (period_oi[unit] != oi)) {
         return 0;
     }
@@ -274,7 +271,6 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     if ((oi == 0x5006u) && (value != 0u)) {
         rsd->interval_special = value;
     }
-    cur->offset = (uint16_t)(cur->offset + 4u);
     return 1;
 }
 
