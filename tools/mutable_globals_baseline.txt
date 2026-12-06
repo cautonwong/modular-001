@@ -43,10 +43,10 @@ infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 906
 infra/soc/v85xxp/v8500/v8500_for_single.c test 920
 infra/soc/v85xxp/v8500/v8500_for_single.c test 954
 targets/edge_ai/arc_diag_node/board/board.c board_shared_ipc 8
-targets/edge_ai/arc_diag_node/core0/app_core.c core 40
+targets/edge_ai/arc_diag_node/core0/app_core.c core 43
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_tcb 6
-targets/edge_ai/arc_diag_node/core0/main.c freertos_storage 5
+targets/edge_ai/arc_diag_node/core0/main.c freertos_storage 8
 targets/edge_ai/arc_diag_node/core0/wiring_ai.c s_npu_tensor_arena 15
 targets/energy_control/bms_pcs_dualcore/board/board.c board_shared_ipc 8
 targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 38

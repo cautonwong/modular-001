@@ -161,6 +161,7 @@ analysis = [
     "CMakeFiles/hfp_comp_ai_runner.dir",
     "CMakeFiles/hfp_infra_driver_npu_virtual_npu.dir",
     "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_comp_mod_abi.dir",
     "CMakeFiles/hfp_comp_security_ed25519.dir",
     "CMakeFiles/hfp_comp_services_ota_verify.dir",
     "CMakeFiles/hfp_domains_domain_common.dir",
@@ -171,10 +172,16 @@ analysis = [
 ]
 # W4-04: the real RFC 8032 Ed25519 verifier replaces the fail-closed stub and
 # adds 4,760 B of ROM (8,612 -> 13,372 B), still 2.6% of the 512 KiB part.
-rom_limit = 13372
+# W4-05: the Profile M slot table, its RBAR/RLAR pairs, the runtime binding
+# and the ARMv8-M MPU setup are now linked into the live image; measured ROM
+# rises 272 B (13,372 -> 13,644 B), still 2.6% of the part. The resident slot
+# table adds 24 B of .bss and the measured stack is 1,184 B, so RAM+stack is
+# 4,212 B (3.2% of 128 KiB); the ceiling is the measured value. The stack now
+# tops out at the slot base so resident RAM and module RAM cannot overlap.
+rom_limit = 13644
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 4172
+ram_limit = 4212
 
 [[target]]
 name = "arc_diag_node_core1"

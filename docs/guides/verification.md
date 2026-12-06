@@ -218,6 +218,14 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   越界区间，接受区间的偏移加法不溢出；`nd_mod_verify_image` 的空端口和短镜像在
   进入 SHA-256 之前被拒绝（整镜像哈希由 `ota_header.c` 覆盖）。删除 metadata
   magic 检查的变异会被 negative 断言报出。
+- `formal/cbmc/mpu_slot_isolation.c`：直接包含
+  `targets/edge_ai/arc_diag_node/core0/module_slots.c`（product.toml
+  `[modules]` 值）并编译 `nd_mod_slot.c`。CBMC 证明四个槽的 RBAR/RLAR 对
+  32 字节对齐、启用、恰好覆盖预留区，代码槽只读可执行、数据槽可写不可执行，
+  槽外地址不被任何区域覆盖；`FAULT` 只清故障槽的 active 位、只置它的 fault
+  位并保持其他槽与 resident mask 不变，`FAULTED` 只能经 `RESTARTING` 回到
+  `ACTIVE`；槽外指针、未激活槽和缺失 capability 全部 fail closed。把故障
+  路径的 active 位清除改成置位的变异会被 negative 报出。
 - `formal/cbmc/pulse_headers.c`：符号化的存储后端和代际号（`--nondet-static`），
   CBMC 证明 base 记录和 journal header 的解析不越界，magic、version、长度或
   代际不匹配时不接受，接受时字段与 CRC 一致。

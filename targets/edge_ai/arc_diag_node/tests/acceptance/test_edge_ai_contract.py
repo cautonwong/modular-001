@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from cases import case
@@ -101,13 +103,13 @@ def dual_core_npu_contract(ctx):
 
     # Both images are registered with non-rising measured ceilings.
     budgets = read(repo / "tools/elf_budgets.toml")
-    for name, rom in (("arc_diag_node_core0", 13372),
+    for name, rom in (("arc_diag_node_core0", 13644),
                       ("arc_diag_node_core1", 2088)):
         assert f'name = "{name}"' in budgets, f"{name} missing from elf_budgets"
         block = budgets.split(f'name = "{name}"', 1)[1].split("[[target]]", 1)[0]
         assert f"rom_limit = {rom}" in block
         assert "rom_tolerance = 0" in block
-    assert "rom_bytes = 13372" in read(root / "product.toml")
+    assert "rom_bytes = 13644" in read(root / "product.toml")
     assert "rom_bytes = 2088" in read(root / "product.toml")
 
     # The linker map is the proof that the arena is a real .bss object.
@@ -153,3 +155,65 @@ def real_ed25519(ctx):
     tests = read(repo / "tests/unit/test_ed25519.c")
     assert "8032" in tests
     assert "nd_ed25519_verify" in tests
+
+
+@case(
+    "arc_diag.profile-m-mpu-slots",
+    "the slot table, RBAR/RLAR pairs and ARMv8-M MPU are linked into core0",
+    ("edge_ai", "profile_m", "mpu", "modules"),
+)
+def profile_m_mpu_slots(ctx):
+    root = target_root(ctx)
+    repo = Path(ctx.harness.root)
+    recipe = read(root / "product.toml")
+    build = read(root / "build/CMakeLists.txt")
+    linker = read(root / "board/mcxn947_core0.ld")
+    slots = read(root / "core0/module_slots.c")
+    mpu = read(repo / "infra/soc/nxp/mcxn947/mpu.c")
+    main = read(root / "core0/main.c")
+
+    # product.toml is the single source for the slot spans and the component
+    # selection that links the module ABI into core0.
+    assert '"mod_abi"' in recipe
+    assert "slot_flash_base = 0x00040000" in recipe
+    assert "slot_ram_base = 0x20018000" in recipe
+    assert "mpu_align_bytes = 32" in recipe
+
+    # The target build links module_slots.c and passes the manifest values as
+    # compile definitions; the linker script receives the same addresses.
+    assert "${CORE0}/module_slots.c" in build
+    assert "ND_MOD_MAX_MODULES=${PRODUCT_MODULES_MAX_MODULES}" in build
+    assert "--defsym=ND_MOD_SLOT_FLASH_BASE" in build
+    assert "--defsym=ND_MOD_SLOT_RAM_BASE" in build
+    assert "deliberately not linked" not in build
+
+    # The resident image and stack stay below the slot spans.
+    assert "_estack = ND_MOD_SLOT_RAM_BASE;" in linker
+    assert "ASSERT(_text_end <= ND_MOD_SLOT_FLASH_BASE" in linker
+    assert "ASSERT(_ebss + _Min_Stack_Size <= _estack" in linker
+
+    # The slot descriptors and MPU pairs are compile-time constants with the
+    # alignment, containment and permission assertions.
+    assert "_Static_assert" in slots
+    assert "aligned(ND_MOD_MPU_ALIGN_BYTES)" in slots
+    assert "ND_MPU_AP_RO" in slots
+    assert "ND_MPU_XN" in slots
+    assert "ND_MPU_RLAR_EN" in slots
+
+    # The hardware boundary writes RNR/RBAR/RLAR/CTRL and synchronises.
+    for register in ("ND_MPU_WORD_RNR", "ND_MPU_WORD_RBAR",
+                     "ND_MPU_WORD_RLAR", "ND_MPU_WORD_CTRL"):
+        assert register in mpu
+    assert 'dsb 0xf' in mpu
+    assert 'isb 0xf' in mpu
+    assert "nd_mpu_configure_slot(" in main
+
+    # The linked ELF, when the build tree is beside the repository, carries
+    # both symbols the W4-05 linkage proof names.
+    elf = repo / "build/ci-arc_diag_node/core0.elf"
+    nm = shutil.which("arm-none-eabi-nm")
+    if elf.is_file() and nm is not None:
+        symbols = subprocess.check_output(
+            [nm, "--defined-only", str(elf)], text=True)
+        assert "nd_mpu_configure_slot" in symbols
+        assert "nd_edge_ai_module_slots" in symbols

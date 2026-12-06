@@ -38,11 +38,22 @@ def missing_tools() -> list[str]:
 
 
 def main() -> int:
+    # Static address parity is the one Renode-adjacent check that does not
+    # need the emulator: dispatch it before the tool probe so a container
+    # without renode can still prove the profiles match the real ELFs.
+    if "--check-elf-map" in sys.argv:
+        forwarded = [arg for arg in sys.argv[1:] if arg != "--check-elf-map"]
+        script = CHECKS / "check_renode_parity.py"
+        return subprocess.run([sys.executable, str(script), *forwarded],
+                              cwd=ROOT).returncode
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true",
                         help="list the suites and exit")
     parser.add_argument("--strict", action="store_true",
                         help="turn a SKIP or a skipped suite into exit 1")
+    parser.add_argument("--check-elf-map", action="store_true",
+                        help="run the static ELF-vs-.repl parity gate")
     parser.add_argument("suite", nargs="?", choices=sorted(SUITES))
     parser.add_argument("rest", nargs=argparse.REMAINDER,
                         help="arguments forwarded to the suite script")

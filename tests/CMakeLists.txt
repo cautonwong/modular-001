@@ -228,6 +228,23 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_mod_abi")
         target_link_libraries(${name} PRIVATE blade_mod_abi)
     endif()
+    if(name STREQUAL "test_module_fault")
+        # The real arc_diag_node reservation and RBAR/RLAR table, compiled
+        # with the same product.toml [modules] values as the target build.
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/module_slots.c)
+        target_compile_definitions(${name} PRIVATE
+            ND_MOD_MAX_MODULES=4
+            ND_MOD_SLOT_FLASH_BASE=0x00040000
+            ND_MOD_SLOT_FLASH_BYTES=65536
+            ND_MOD_SLOT_RAM_BASE=0x20018000
+            ND_MOD_SLOT_RAM_BYTES=8192
+            ND_MOD_MPU_ALIGN_BYTES=32)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0
+            ${BLADE_ROOT}/infra/soc/nxp/mcxn947)
+        target_link_libraries(${name} PRIVATE blade_mod_abi)
+    endif()
     if(name STREQUAL "test_ed25519")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()

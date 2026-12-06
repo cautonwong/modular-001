@@ -44,22 +44,10 @@ include(${CMAKE_CURRENT_BINARY_DIR}/product_sources.cmake)
 set(HFP_ROOT ${ROOT})
 include(${ROOT}/cmake/hfp_visibility.cmake)
 
-# Profile M static module slots. Compiled from product.toml [modules] as a
-# separate object library: it proves the reservation reaches C with the MPU
-# alignment and zero heap, but is deliberately not linked into core0 (the
-# Profile M loader is contract-only until ThreadX/Zephyr/RT-Thread toolchains
-# and silicon are available).
-if(DEFINED PRODUCT_MODULES_MAX_MODULES)
-    hfp_object_library(hfp_module_slots VIEW domains components
-        SOURCES ${CORE0}/module_slots.c)
-    target_compile_definitions(hfp_module_slots PRIVATE
-        ND_MOD_MAX_MODULES=${PRODUCT_MODULES_MAX_MODULES}
-        ND_MOD_SLOT_FLASH_BASE=${PRODUCT_MODULES_SLOT_FLASH_BASE}
-        ND_MOD_SLOT_FLASH_BYTES=${PRODUCT_MODULES_SLOT_FLASH_BYTES}
-        ND_MOD_SLOT_RAM_BASE=${PRODUCT_MODULES_SLOT_RAM_BASE}
-        ND_MOD_SLOT_RAM_BYTES=${PRODUCT_MODULES_SLOT_RAM_BYTES}
-        ND_MOD_MPU_ALIGN_BYTES=${PRODUCT_MODULES_MPU_ALIGN_BYTES})
-endif()
+# Profile M static module slots. module_slots.c is a target source linked
+# into core0; the [modules] values from product.toml are its compile
+# definitions, so the reservation and the ARMv8-M RBAR/RLAR table cannot
+# drift from the manifest.
 
 # One object library per selected component, in the recipe's declared order.
 set(HFP_COMPONENT_LIBS "")
@@ -104,6 +92,9 @@ foreach(component ${PRODUCT_COMPONENT_ORDER})
     elseif(component MATCHES "^profiles\\.")
         set(library "hfp_comp_${flat}")
         set(view domains components)
+    elseif(component STREQUAL "mod_abi")
+        set(library "hfp_comp_${flat}")
+        set(view domains components)
     else()
         message(FATAL_ERROR "no plane library rule for ${component}")
     endif()
@@ -132,10 +123,21 @@ target_include_directories(hfp_board PRIVATE ${SOC})
 set(CORE0_SOURCES
     ${CORE0}/main.c
     ${CORE0}/app_core.c
+    ${CORE0}/module_slots.c
     ${CORE0}/wiring_ai.c
     ${CORE0}/model_asset.c
     ${CORE0}/freertos_idle.c
     ${ROOT}/infra/rtos/freertos/entry_freertos.c)
+if(DEFINED PRODUCT_MODULES_MAX_MODULES)
+    set_source_files_properties(${CORE0}/module_slots.c PROPERTIES
+        COMPILE_DEFINITIONS
+        "ND_MOD_MAX_MODULES=${PRODUCT_MODULES_MAX_MODULES}\
+;ND_MOD_SLOT_FLASH_BASE=${PRODUCT_MODULES_SLOT_FLASH_BASE}\
+;ND_MOD_SLOT_FLASH_BYTES=${PRODUCT_MODULES_SLOT_FLASH_BYTES}\
+;ND_MOD_SLOT_RAM_BASE=${PRODUCT_MODULES_SLOT_RAM_BASE}\
+;ND_MOD_SLOT_RAM_BYTES=${PRODUCT_MODULES_SLOT_RAM_BYTES}\
+;ND_MOD_MPU_ALIGN_BYTES=${PRODUCT_MODULES_MPU_ALIGN_BYTES}")
+endif()
 hfp_object_library(hfp_target_core0
     VIEW domains components infra ${HFP_TARGET_PLANE}
     SOURCES ${CORE0_SOURCES})
@@ -181,6 +183,13 @@ target_link_options(core0 PRIVATE
     -Wl,--gc-sections
     -Wl,--sort-section=alignment
     -Wl,-Map=${CMAKE_BINARY_DIR}/core0.map)
+if(DEFINED PRODUCT_MODULES_MAX_MODULES)
+    # The linker script reserves the slot spans and keeps the resident image
+    # below them; product.toml stays the single source for their addresses.
+    target_link_options(core0 PRIVATE
+        -Wl,--defsym=ND_MOD_SLOT_FLASH_BASE=${PRODUCT_MODULES_SLOT_FLASH_BASE}
+        -Wl,--defsym=ND_MOD_SLOT_RAM_BASE=${PRODUCT_MODULES_SLOT_RAM_BASE})
+endif()
 set_target_properties(core0 PROPERTIES SUFFIX ".elf")
 
 add_executable(core1 ${CORE0}/image_stub.c)

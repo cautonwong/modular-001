@@ -75,10 +75,15 @@ slot_ram_bytes = 8192
 mpu_align_bytes = 32
 ```
 
-The target build compiles `core0/module_slots.c` with those values and a
-32-byte-aligned static descriptor table. It is a separate object library, not
-linked into the resident image, until a Profile M RTOS module toolchain is
-available.
+The target build links `core0/module_slots.c` into the live core0 image with
+those values. It exports the 32-byte-aligned static descriptor table and the
+ARMv8-M RBAR/RLAR pair per slot (code RX, data RW+XN); `core0/main.c` programs
+the MPU through `nd_mpu_configure_slot`, and the linker keeps the resident
+image and stack below the slot spans. The lifecycle (ACTIVE, FAULTED,
+RESTARTING, INACTIVE), the mask effects and the syscall pointer/capability
+gates live in `nd_mod_slot.c`; `formal/cbmc/mpu_slot_isolation.c` proves the
+fault path and the decoded access permissions. Module execution itself still
+needs a module-capable RTOS toolchain and silicon.
 
 ## 5. Profile S — fixed-address dual partition
 
