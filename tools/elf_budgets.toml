@@ -110,15 +110,19 @@ analysis = [
     "CMakeFiles/hfp_freertos.dir",
     "CMakeFiles/hfp_comp_ipc_amp.dir",
     "CMakeFiles/hfp_comp_services_mbus.dir",
+    "CMakeFiles/hfp_comp_protocol_modbus.dir",
     "CMakeFiles/hfp_domains_domain_common.dir",
     "CMakeFiles/hfp_domains_domain_metering.dir",
     "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
     "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
 ]
-rom_limit = 5264
+# W4-04: the table-driven Modbus server replaces the 8-byte toy codec and
+# adds 1,168 B of ROM (5,264 -> 6,432 B) and 92 B of RAM+stack
+# (2,484 -> 2,576 B); both are measured, not estimated.
+rom_limit = 6432
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 2484
+ram_limit = 2576
 
 [[target]]
 name = "bms_pcs_dualcore_core1"
@@ -157,6 +161,7 @@ analysis = [
     "CMakeFiles/hfp_comp_ai_runner.dir",
     "CMakeFiles/hfp_infra_driver_npu_virtual_npu.dir",
     "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_comp_security_ed25519.dir",
     "CMakeFiles/hfp_comp_services_ota_verify.dir",
     "CMakeFiles/hfp_domains_domain_common.dir",
     "CMakeFiles/hfp_domains_domain_metering.dir",
@@ -164,7 +169,9 @@ analysis = [
     "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
     "CMakeFiles/hfp_domains_domain_telemetry_ai.dir",
 ]
-rom_limit = 8612
+# W4-04: the real RFC 8032 Ed25519 verifier replaces the fail-closed stub and
+# adds 4,760 B of ROM (8,612 -> 13,372 B), still 2.6% of the 512 KiB part.
+rom_limit = 13372
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4172

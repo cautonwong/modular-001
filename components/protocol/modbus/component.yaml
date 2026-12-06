@@ -1,0 +1,6 @@
+name: protocol.modbus
+version: 0.1.0
+layer: protocol
+paths: [components/protocol/modbus]
+dependencies: []
+legacy: false

@@ -36,6 +36,8 @@ RTOS_SYMBOLS = {
                  "nd_freertos_entry_start"),
     "threadx": ("_tx_thread_create", "_tx_initialize_kernel_enter",
                 "tx_application_define", "nd_threadx_entry_start"),
+    "ucos3": ("OSInit", "OSStart", "OSTaskCreate", "OSSemCreate",
+              "OSSemPend", "nd_ucos3_entry_start"),
     "baremetal": (),
 }
 

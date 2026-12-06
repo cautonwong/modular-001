@@ -62,7 +62,8 @@ ANALYZER_FLAGS = "-Wall -Wextra -Werror -fanalyzer"
 ANALYZER_TARGETS = [
     "blade_domain", "blade_components", "blade_idis_skeleton", "blade_infra",
     "blade_target_stategrid", "blade_services", "blade_target_host",
-    "blade_ai", "blade_npu", "blade_mod_abi",
+    "blade_ai", "blade_npu", "blade_mod_abi", "blade_ed25519",
+    "blade_modbus",
 ]
 
 # Conversion warnings are a ratchet: the build does not fail on them, but the
@@ -403,6 +404,12 @@ def main() -> int:
                                   str(root / "components/protocol/schemas/mod_abi.yaml"),
                                   "-o", str(root / "components/mod_abi/generated"),
                                   "--strict-stale"]),
+        # The Modbus register map is a standalone hx artifact.
+        ("check:modbus-schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                                 "schema", "verify",
+                                 str(root / "components/protocol/schemas/modbus_bms.yaml"),
+                                 "-o", str(root / "components/protocol/modbus/generated"),
+                                 "--strict-stale"]),
         ("check:module-contracts", [str(root / "tools/checks/check_module_contracts.sh")]),
         ("check:profile-s", [str(root / "tools/checks/check_profile_s.sh")]),
         ("check:components", [sys.executable, str(root / "tools/checks/check_components.py")]),

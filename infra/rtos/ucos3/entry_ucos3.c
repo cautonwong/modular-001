@@ -30,6 +30,10 @@ int nd_ucos3_entry_start(nd_ucos3_storage_t *storage)
     if (storage == NULL) {
         return -1;
     }
+    OSInit(&err);
+    if (err != OS_ERR_NONE) {
+        return -1;
+    }
     app_init();
     OSSemCreate(&storage->wake, "wake", 0u, &err);
     OSTaskCreate(&storage->tcb, "app", app_task, storage, 3u,

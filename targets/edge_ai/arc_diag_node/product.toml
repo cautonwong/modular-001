@@ -24,6 +24,7 @@ components = [
     "ai.runner",
     "driver.npu_virtual_npu",
     "ipc.amp",
+    "security.ed25519",
     "services.ota_verify",
     "soc.nxp_mcxn947",
 ]
@@ -34,6 +35,7 @@ order = [
     "domain.power_control.load_control",
     "domain.telemetry.events",
     "domain.telemetry.ai",
+    "security.ed25519",
     "services.ota_verify",
     "ai.runner",
     "ipc.amp",
@@ -53,9 +55,10 @@ slot_ram_base = 0x20018000
 slot_ram_bytes = 8192
 mpu_align_bytes = 32
 
-# Ceilings are the measured W3-03 values; tools/elf_budgets.toml is the gate.
+# Ceilings are the measured W3-03 values plus the W4-04 real Ed25519 delta
+# (8,612 -> 13,372 B); tools/elf_budgets.toml is the gate.
 [budgets.arc_diag_node_core0]
-rom_bytes = 8612
+rom_bytes = 13372
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000

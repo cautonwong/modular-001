@@ -4,7 +4,7 @@ One PCB directory, two independent images:
 
 | Image | Core | Runtime | Role | Linker script |
 | --- | --- | --- | --- | --- |
-| `core0.elf` | Cortex-M33 Core 0 | FreeRTOS (W3-01 entry) | comms, Modbus RTU codec, policy, power gate | `board/mcxn947_core0.ld` |
+| `core0.elf` | Cortex-M33 Core 0 | FreeRTOS (W3-01 entry) | comms, Modbus RTU server, policy, power gate | `board/mcxn947_core0.ld` |
 | `core1.elf` | Cortex-M33 Core 1 | bare metal | deterministic protection/sampling, M-Bus demand, trip | `board/mcxn947_core1.ld` |
 
 ## Hardware assumption
@@ -53,14 +53,17 @@ python3 tools/check_elf_budgets.py --build-root /tmp/hfp-build/w3-02-dual-core-a
 ```
 
 Measured ceilings live in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
-Core 0 5,264 B ROM / 2,484 B RAM+stack; Core 1 2,088 B ROM / 352 B RAM+stack.
+Core 0 6,432 B ROM / 2,576 B RAM+stack; Core 1 2,088 B ROM / 352 B RAM+stack.
+The W4-04 table-driven Modbus server (`components/protocol/modbus`, schema
+`components/protocol/schemas/modbus_bms.yaml`) replaces the target-local
+8-byte codec and accounts for the +1,168 B ROM / +92 B RAM+stack delta.
 
 ## Gaps
 
 - No UART/CAN driver in the minimal MCXN947 package: `board_comm_recv` is a
-  seam, so the Modbus RTU codec is proven by the host unit test and not by a
-  wire capture. CANopen is not implemented; the fieldbus service used is the
-  existing M-Bus `services.mbus`.
+  seam, so the Modbus RTU server is proven by the host unit test, the 10k-run
+  libFuzzer target and not by a wire capture. CANopen is not implemented; the
+  fieldbus service used is the existing M-Bus `services.mbus`.
 - The hardware mailbox/IPCC register model and Core 1 core-domain power gate
   are HIL items; `SEV` is the doorbell stand-in.
 - Renode dual-core smoke is SKIP until a platform model exists.

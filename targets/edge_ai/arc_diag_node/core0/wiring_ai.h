@@ -15,9 +15,9 @@ extern uint8_t s_npu_tensor_arena[ND_ARC_DIAG_ARENA_BYTES];
 void wiring_ai_model(nd_model_blob_t *blob);
 const uint8_t *wiring_ai_expected_schema(void);
 
-/* Ed25519 verifier seam. The production bootloader links the real verifier;
- * this build binds a fail-closed stub so an unprovisioned node rejects the
- * model instead of trusting it. */
+/* Ed25519 verifier seam. The image binds the real RFC 8032 verifier in
+ * components/security/ed25519; the model asset rejects without the matching
+ * test key. */
 nd_ota_verify_port_t wiring_ai_verify_port(void);
 
 #endif
