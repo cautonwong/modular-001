@@ -7,6 +7,10 @@
 Accepted（planner Option A，2026-12-05）。ADR 编号 0007 已保留给 W2-04 的
 `0007-formal-verification-consolidation.md`，本决定顺延为 0008。
 
+W4-02 amendment（2026-12-06）：本 ADR 的 RAM 延期条款被取代。三链路共享
+APDU 工作区落地后 RAM+stack 实测 25,904 B（79.1%），`ram_target_deferred`
+删除，`ram_limit` 收紧为 26,214 B。ROM 地板同步下移到实测 191,516 B。
+
 ## Context
 
 State Grid 单相表在 V8500（256 KiB Flash / 32 KiB RAM）上同时承载
@@ -57,3 +61,31 @@ State Grid 的 100 KiB 保持为 ENDSTATE 的长期目标，需 W4–W8 杠杆�
 
 出现以下任一情况时重新评估：新增 W4–W8 级 ROM 杠杆并实测低于 191,736 B；
 协议重写改变 698/645 代码形态；硬件 Flash 或 RAM 容量变化。
+
+## W4-02 amendment: shared 698 APDU work area and the new floor
+
+Date: 2026-12-06.
+
+### Decision
+
+- 三条 698 链路不再各持一份 2,048 B APDU + 2,048 B response 引擎。每条链路只
+  保留紧凑的 `nd698_engine_t` 槽（实测 596 B，上界 704 B）、544 B 请求环和链路
+  元数据；整个产品共享一个 `nd698_apdu_work_t`（2,048 B 请求 + 2,048 B 响应），
+  由持有者在一次事务内独占。分段传输跨 poll 周期时持有者保持独占，另一
+  链路的完整帧被丢弃而不是覆写持有者字节。
+- `tools/elf_budgets.toml` 删除 `ram_target_deferred`，`ram_limit = 26214`；
+  `link.ld` 的 RAM 断言同步收紧到 26,214 B。
+- 协议、A-XDR、report 与 645 的压缩把 GNU link-check 实测 ROM 从 191,644 B
+  降到 191,516 B；`rom_limit = 191444` 配 128 B 容差，上限 191,572 B，严格低于
+  W4-01 的 191,728 B。
+
+### Evidence
+
+- GNU link-check：ROM load span 191,516 B；静态 RAM 24,276 B；最坏调用图栈
+  1,628 B；RAM+stack 25,904 B = 79.1% of 32,768 B。
+- `tests/unit/test_multi_link_interleaved.c`：三链路逐字节交错、分段传输期间
+  跨链路请求、698+645 交错，ASan/UBSan 下零交叉破坏。
+- State Grid 验收 116/116、IDIS 17/17、host:strict、host:sim-san、fuzz 10k、
+  CBMC/TLA+ 见 W4-02 报告。
+- 协议 LOC 子目标（`< 3,000`）未达成；实测与差距记录在 W4-02 报告中，等待
+  planner 决策，不在本 ADR 内延期。

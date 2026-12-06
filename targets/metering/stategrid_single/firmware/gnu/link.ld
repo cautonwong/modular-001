@@ -1,22 +1,20 @@
 /* V85XXP link-check memory map, derived from V85XX_flash.icf. */
 ENTRY(Reset_Handler)
 
-/* W0-02 measured GNU link-check baseline. W1-04/W2-02/W4-01 lower these
- * ceilings against the original W0-02 numbers, and no change may raise them
- * above the original 191,736 B.
- * W4-01 retired the app legacy directories and the adapter/view wrappers and
- * measured ROM 191,644 B, static RAM 31,892 B on the link check after the
- * review-mandated opaque event-state get/set calls cost 168 B. The ceiling is
- * 191,600 B + 128 B = 191,728 B, strictly below the 191,736 B original; the
- * 102,400 B ENDSTATE target remains escalated: the
- * non-protocol feature floor alone is above it. The ENDSTATE RAM+stack target
- * (26,214 B) stays with the same escalation because the 698 per-link engine
- * arena is 19,236 B.
- * ADR-0008 approves the 128 B LTO toolchain tolerance that
- * tools/elf_budgets.toml already applies. */
-__w0_02_rom_budget = 191600;
+/* W0-02 measured GNU link-check baseline. W1-04/W2-02/W4-01/W4-02 lower
+ * these ceilings against the original W0-02 numbers, and no change may raise
+ * them above the original 191,736 B.
+ * W4-02 replaced the three duplicated 698 engine arenas with three compact
+ * per-link slots plus one owner-serialized shared APDU work area. The link
+ * check measures ROM 191,516 B and static RAM 24,276 B; with the 1,628 B
+ * worst-case call-graph stack the image is at 25,904 B = 79.1% of RAM, so the
+ * ENDSTATE RAM+stack bound (26,214 B) is the ceiling. The ROM ceiling is
+ * 191,444 B + 128 B = 191,572 B, strictly below the W4-01 191,728 B ceiling.
+ * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
+ * RAM closure and approves the 128 B LTO toolchain tolerance. */
+__w0_02_rom_budget = 191444;
 __w0_02_rom_tolerance = 128;
-__w0_02_ram_budget = 31906;
+__w0_02_ram_budget = 26214;
 
 MEMORY
 {
@@ -56,6 +54,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 191600 B ceiling plus 128 B LTO tolerance")
+       "ROM budget exceeded: 191444 B ceiling plus 128 B LTO tolerance")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_ram_budget,
-       "RAM budget exceeded: W2-02 measured static ceiling is 31906 B")
+       "RAM budget exceeded: W4-02 measured static ceiling is 26214 B")

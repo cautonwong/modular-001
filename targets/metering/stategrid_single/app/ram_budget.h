@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "components/protocol/dl698/nd698_engine.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/core/fifo/fifo.h"
@@ -28,7 +29,7 @@
  * 64-bit host context layout inside the same block. */
 #define STG_RAM_METADATA_SIZE (2u * 1024u + 256u)
 #define STG_RAM_CACHE_BLOCK_SIZE 2108u
-#define STG_RAM_MBASE_BLOCK_SIZE (3u * 1024u)
+#define STG_RAM_MBASE_BLOCK_SIZE 1600u
 
 /*
  * RS485-1, the PLC module and IR carry the three 698 channels this product
@@ -41,15 +42,15 @@
 
 #define STG_ALIGN4(n) (((n) + 3u) & ~3u)
 
-/* Product wire limits the old 698 frame layer used; the new engine keeps its
- * own 2048-byte buffers, but this product's UART framing stays at 544. */
+/* Product wire limit for the 698 frame layer; one request ring and one frame
+ * buffer per link stay at that width. */
 #define STG_698_WIRE_FRAME_MAX 544u
 #define STG_698_APDU_CACHE_SIZE 2048u
 
 /* The engine is opaque, so the budget uses the size bound its own
- * _Static_assert guarantees; the real size is below this. The response APDU
- * is staged at STG_698_TX_OFFSET inside the shared frame buffer. */
+ * _Static_assert guarantees; the slot holds per-link state only. */
 #define STG_698_ENGINE_STORAGE ND698_ENGINE_STORAGE_MAX
+#define STG_698_RX_RING_SIZE STG_698_WIRE_FRAME_MAX
 /* One protocol scratch serves the three 698 engines and the 645 object
  * port. The simulation and the product loop run the two protocols
  * serially, and the 645 engine keeps its follow window in its own
@@ -58,16 +59,23 @@
 #define STG_698_SCRATCH_SIZE 1200u
 #define STG_698_TX_OFFSET 24u
 #define STG_698_TX_SIZE (STG_698_WIRE_FRAME_MAX + 32u)
+/* One APDU work area (request + response) is shared by the three links; a
+ * link owns it for a transaction, including a segmented one. */
+#define STG_698_WORK_BUFFER_SIZE ND698_MAX_APDU_RX
 
 #define STG_698_CHANNEL_SIZE                  \
     (STG_ALIGN4(STG_698_ENGINE_STORAGE)       \
      + 2u * STG_ALIGN4(sizeof(struct fifo_t)) \
      + STG_ALIGN4(STG_698_WIRE_FRAME_MAX)     \
-     + STG_ALIGN4(STG_698_TX_SIZE))
+     + STG_ALIGN4(STG_698_TX_SIZE)            \
+     + STG_ALIGN4(STG_698_RX_RING_SIZE))
 
-/* One scratch span and one frame buffer are shared by the three links. */
+/* One scratch span, one frame buffer and one APDU work area are shared by
+ * the three links. */
 #define STG_698_SHARED_SIZE                                      \
-    (STG_ALIGN4(STG_698_SCRATCH_SIZE) + STG_ALIGN4(STG_698_TX_SIZE))
+    (STG_ALIGN4(STG_698_SCRATCH_SIZE) + STG_ALIGN4(STG_698_TX_SIZE) \
+     + STG_ALIGN4(sizeof(nd698_apdu_work_t))                     \
+     + 2u * STG_ALIGN4(STG_698_WORK_BUFFER_SIZE))
 
 #define STG_698_BLOCK_SIZE \
     ((uint32_t)(STG_698_SHARED_SIZE + STG_698_LINK_COUNT * STG_698_CHANNEL_SIZE))

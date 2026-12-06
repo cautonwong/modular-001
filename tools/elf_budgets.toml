@@ -80,24 +80,18 @@ bin = "stategrid/stategrid.bin"
 map = "stategrid/stategrid.map"
 analysis = ["stategrid/analysis"]
 symbols = "stategrid/stategrid-objects.tsv"
-# W2-02 burn-down: the metrology float path is single-precision and
-# axdr_get_len is iterative (no recursion). W4-01 retired the four app legacy
-# directories and the adapter/view double wrappers; the review-mandated
-# opaque event-state get/set calls cost 168 B over the interim measurement, so
-# the measured Cortex-M0 link check is 191,644 B and the ceiling is
-# 191,600 B + 128 B = 191,728 B, strictly below the pre-W4-01 191,736 B limit.
-# The remaining gap to the 102,400 B ENDSTATE target
-# is an escalation: the named SET/ACTION, 645 and object handlers are feature
-# logic, not pure dispatch, and the non-protocol feature floor alone is
-# ~84.5 KiB (see the W2-02 evidence). The 128 B tolerance covers LTO partition
-# hashing across checkout paths. RAM+stack measured 33,494 B; the 80% target
-# (26,214 B) stays deferred with the same escalation because the 698 per-link
-# engine arena is 19,236 B.
-rom_limit = 191600
+# W4-02: the three duplicated 698 link arenas became three compact per-link
+# slots plus one shared, owner-serialized APDU work area. Measured static RAM
+# is 24,276 B and the worst-case call-graph stack 1,628 B, so RAM+stack is
+# 25,904 B = 79.1% of the 32 KiB part; the ADR-0008 deferral is retired and
+# the ENDSTATE 80% bound (26,214 B) is the ceiling. The protocol and engine
+# rewrite measures ROM 191,516 B, so the ceiling is 191,444 B + 128 B =
+# 191,572 B, strictly below the W4-01 191,728 B ceiling. The 128 B tolerance
+# covers LTO partition hashing across checkout paths.
+rom_limit = 191444
 rom_tolerance = 128
 ram_bytes = 32768
-ram_limit = 33494
-ram_target_deferred = "ADR-0008"
+ram_limit = 26214
 
 # W3-02 dual-core AMP reference target. Two independent images from one PCB
 # directory, each with its own linker script and private RAM map. Both include

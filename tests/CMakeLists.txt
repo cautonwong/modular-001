@@ -465,6 +465,26 @@ target_sources(test_nd698_record PRIVATE
     ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/core/utils/rtc.c
 )
+target_sources(test_multi_link_interleaved PRIVATE
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_engine.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_frame.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_segment.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_request.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_object.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_record.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_report.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr.c
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_time.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_engine.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_command.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_frame.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_report.c
+    ${BLADE_ROOT}/components/protocol/dl645/nd645_request.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
+)
 target_sources(test_idis_board_transport_context PRIVATE
     ${BLADE_ROOT}/targets/metering/idis_single/board/board_transport.c
 )

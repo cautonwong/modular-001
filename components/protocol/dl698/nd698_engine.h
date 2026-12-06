@@ -45,8 +45,22 @@ typedef struct {
     uint32_t *dropped;
 } nd698_effect_sink_t;
 
+/* Request/response work area shared by every 698 link on one product. The
+ * caller owns the two buffers and initializes owner to NULL; a link holds the
+ * whole work area for one transaction, so another link's frame is dropped
+ * instead of overwriting a half-built answer. */
+typedef struct {
+    uint8_t *apdu;
+    uint16_t apdu_cap;
+    uint8_t *response;
+    uint16_t response_cap;
+    void *owner;
+} nd698_apdu_work_t;
+
 typedef struct {
     nd_mut_span_t scratch;      /* caller-owned protocol scratch */
+    nd698_apdu_work_t *work;    /* caller-owned shared APDU work area */
+    nd_mut_span_t rx;           /* caller-owned per-link request ring */
     const nd_dl698_object_port_t *object_port;
     void *object_ctx;
     const nd_dl698_record_port_t *record_port;

@@ -63,11 +63,13 @@ enum {
 #define ND698_MAX_APDU_RX  2048u
 #define ND698_REQ_RCSD_MAX 30u
 
-/* Opaque engine storage bound; nd698_engine.c asserts against it. */
+/* Opaque engine storage bound; nd698_engine.c asserts against it. The slot
+ * keeps only per-link state; request and response bytes live in the shared
+ * nd698_apdu_work_t the caller provides. */
 #if UINTPTR_MAX > 0xFFFFFFFFu
-#define ND698_ENGINE_STORAGE_MAX (2u * ND698_MAX_APDU_RX + 896u)
+#define ND698_ENGINE_STORAGE_MAX 1024u
 #else
-#define ND698_ENGINE_STORAGE_MAX (2u * ND698_MAX_APDU_RX + 580u)
+#define ND698_ENGINE_STORAGE_MAX 704u
 #endif
 #define ND698_SECURITY_EXDATA_LEN 101u
 

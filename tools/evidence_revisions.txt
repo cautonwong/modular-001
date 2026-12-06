@@ -3,4 +3,4 @@
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
 acceptance-matrix 21 360ed598d0d1fc66e322a3ae91688a3a9d465c5cdcc77580e6e6199cedc37823
-adapters-rewrite 34 cbec2ea67bf58ce70e5d3c0dfdcc19d8fb6ea262b74d7d7e4d76b5dade6afa89
+adapters-rewrite 35 d9db26c50bac02b052322f834e40e42d32968036ee6fd357ddb1ed97098c9cee table-driven A-XDR fixed-size switch
