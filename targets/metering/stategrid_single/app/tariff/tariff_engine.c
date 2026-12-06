@@ -91,8 +91,9 @@ void FeeTable_Change(void *instance, void *pipeline) {
         mem_swap_cpy(&Buf[7], &Buf[1], 5);
         unsigned long ChangeTime = GetTotalMin(&Buf[7]);
         nd_mbase_Disp12(m) = 0;
-        if (Time_Format_Check(&Buf[4]) || Date_Format_Check(&Buf[9]))
+        if (Time_Format_Check(&Buf[4]) || Date_Format_Check(&Buf[9])) {
             continue;
+        }
         if (CurrentTime < ChangeTime) {
             nd_mbase_Disp12(m) = (uint8_t)(i == 1);
             continue;
@@ -104,8 +105,9 @@ void FeeTable_Change(void *instance, void *pipeline) {
             (void)nd_get_index_port(port, param_addr(sw->src + j), row, sw->len);
             (void)nd_set_index_port(port, param_addr(sw->dst + j), row, sw->len);
         }
-        if (i == 0)
+        if (i == 0) {
             nd_mbase_PortTouCut(m) = 1;
+        }
         uint8_t clear[7] = {0, 0, 0, 0, 0, 0, 0xFF};
         (void)nd_set_index_port(port, addr, clear, 7);
     }
@@ -117,11 +119,13 @@ static int reload_tariff(void *instance, nd_datetime_t *now) {
 static void GetFeeTab(void *instance) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_datetime_t now;
-    if (reload_tariff(instance, &now) != 0)
+    if (reload_tariff(instance, &now) != 0) {
         return;
+    }
     uint8_t day_table = tariff_lookup_day_table(&stategrid_board_root()->app.tariff_table, &now);
-    if (nd_mbase_DayTableNo(m) != day_table)
+    if (nd_mbase_DayTableNo(m) != day_table) {
         nd_mbase_PortTouCut(m) = 1;
+    }
     nd_mbase_DayTableNo(m) = day_table;
     nd_mbase_Fee(m) |= F_TOUChange;
 }
@@ -129,21 +133,26 @@ static void GetTOUFee(void *instance) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_datetime_t now;
     uint8_t period_changed;
-    if (nd_mbase_DayTableNo(m) == 0)
+    if (nd_mbase_DayTableNo(m) == 0) {
         nd_mbase_DayTableNo(m) = 1;
-    if (nd_mbase_DayTableNo(m) > ND_TARIFF_MAX_DAY_TABLES)
+    }
+    if (nd_mbase_DayTableNo(m) > ND_TARIFF_MAX_DAY_TABLES) {
         nd_mbase_DayTableNo(m) = ND_TARIFF_MAX_DAY_TABLES;
-    if (reload_tariff(instance, &now) != 0)
+    }
+    if (reload_tariff(instance, &now) != 0) {
         return;
+    }
     stategrid_board_state_t *board = stategrid_board_root();
     uint8_t fee = tariff_lookup_fee(&board->app.tariff_table, &board->app.tariff_last_period,
                                     nd_mbase_DayTableNo(m), &now, &period_changed);
     nd_mbase_TouBefNo(m) = fee;
-    if (nd_mbase_TOUNo(m) != fee)
+    if (nd_mbase_TOUNo(m) != fee) {
         nd_mbase_PortTouCut(m) = 1;
+    }
     nd_mbase_TOUNo(m) = fee;
-    if (period_changed && (nd_mbase_MulPortMode(m) == F_PortTouCut))
+    if (period_changed && (nd_mbase_MulPortMode(m) == F_PortTouCut)) {
         nd_mbase_PortTouCut(m) = 1;
+    }
 }
 void TouFeePro(void *instance, void *pipeline) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
@@ -177,15 +186,17 @@ void Rtc_Prossecc(void *instance, void *pipeline) {
         } else {
             read_mcu_rtc(0x00, time);
         }
-        if (time->tm_sec == 0)
+        if (time->tm_sec == 0) {
             nd_mbase_Fee(m) |= (F_TOUChange + F_ChangeTmOn + F_DAYTABChange);
+        }
     } else {
         time->tm_sec++;
         rtc_tm_normalize(time);
     }
     if ((time->tm_hour == 0) && (time->tm_min == 0) && (time->tm_sec == 0)) {
         nd_mbase_boardadjtime(m) = 0;
-        if (time->tm_year == 200)
+        if (time->tm_year == 200) {
             time->tm_year = 100;
+        }
     }
 }

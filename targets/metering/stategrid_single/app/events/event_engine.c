@@ -137,12 +137,14 @@ static int clr_record_id(void *instance, uint16_t record_id) {
     void *port = res_port(instance);
     uint8_t tmpbuf[10] = {0};
     nd_event_clear_info_t info;
-    if (instance == NULL || nd_event_clear_info(instance, record_id, &info) < 0)
+    if (instance == NULL || nd_event_clear_info(instance, record_id, &info) < 0) {
         return -1;
+    }
     nd_log_clean_port(port, info.save_index);
     clr_sequence(instance, info.sequence_index);
-    if (info.acc_time)
+    if (info.acc_time) {
         *info.acc_time = 0;
+    }
     clr_recordflag(instance, (uint16_t)info.save_index);
     if (info.event_class) {
         clr_activeflag(instance, (uint16_t)info.save_index);
@@ -179,16 +181,19 @@ static int clr_record_id(void *instance, uint16_t record_id) {
 }
 int clr_record(void *instance, uint32_t oad) {
     uint16_t record_id;
-    if (instance == NULL || nd_event_record_id_from_oad(instance, oad, &record_id) < 0)
+    if (instance == NULL || nd_event_record_id_from_oad(instance, oad, &record_id) < 0) {
         return -1;
+    }
     return clr_record_id(instance, record_id);
 }
 static int clear_ids(void *instance, const uint16_t *ids, uint16_t num, uint8_t skip_clear_events) {
     for (uint16_t i = 0; i < num; i++) {
-        if (skip_clear_events && ((ids[i] == MeterClrS) || (ids[i] == EventClrS)))
+        if (skip_clear_events && ((ids[i] == MeterClrS) || (ids[i] == EventClrS))) {
             continue;
-        if (clr_record_id(instance, ids[i]) < 0)
+        }
+        if (clr_record_id(instance, ids[i]) < 0) {
             return -1;
+        }
     }
     return 1;
 }
@@ -220,10 +225,12 @@ int meter_clr(void *instance) {
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
     int saved = 1;
     nd_demand_adapter_clear(ctx->demand, rtc_mktime(&ctx->time));
-    if (Demand_Save_data(ctx) == 0)
+    if (Demand_Save_data(ctx) == 0) {
         saved = 0;
-    if (Energy_clr(instance) == 0)
+    }
+    if (Energy_clr(instance) == 0) {
         saved = 0;
+    }
     freeze_clr(instance);
     event_clr(instance);
     clr_record_id(instance, EventClrS);
@@ -245,8 +252,9 @@ int meter_clr(void *instance) {
     return saved;
 }
 static int clr_MonthEC(void *instance) {
-    if (metering_energy_clear_month(metering_energy_ledger_from_instance(instance)) != 0)
+    if (metering_energy_clear_month(metering_energy_ledger_from_instance(instance)) != 0) {
         return 0;
+    }
     Save_EC2(instance, 1);
     return 1;
 }
@@ -257,12 +265,14 @@ int clr_last_bill_time(void *instance, uint32_t ID) {
 int modify_capture_clr_pro(void *instance, uint32_t oad) {
     uint16_t record_id;
     int ret;
-    if (instance == NULL || nd_event_record_id_from_oad(instance, oad, &record_id) < 0)
+    if (instance == NULL || nd_event_record_id_from_oad(instance, oad, &record_id) < 0) {
         return -1;
+    }
     if ((record_id >= MinuteFreeze1) && (record_id <= MinuteFreeze8)) {
         uint8_t scheme = (uint8_t)(record_id - MinuteFreeze1);
-        for (uint8_t i = 0; i < 8; i++)
+        for (uint8_t i = 0; i < 8; i++) {
             ret = clr_record_id(instance, (uint16_t)(MinuteFreeze1 + (scheme | i)));
+        }
     } else {
         ret = clr_record_id(instance, record_id);
     }
@@ -287,8 +297,9 @@ static void power_off_low_power(void *instance, void *task) {
             record_low_power(instance, id);
         }
     }
-    if (get_activeflag(instance, id))
+    if (get_activeflag(instance, id)) {
         nd_mbase_PowerOffS_time_low_power_cnt(m)++;
+    }
 }
 static void power_abnormal_low_power(void *instance, void *task) {
     (void)task;
@@ -313,8 +324,9 @@ static void cover_open_low_power(void *instance, void *task) {
     (void)task;
     struct mbase_control_block_t *m = mbase_of(instance);
     uint16_t id = CoverOpenS;
-    if (nd_mbase_pd_cover_EndRecord_flag(m) == 0x5A)
+    if (nd_mbase_pd_cover_EndRecord_flag(m) == 0x5A) {
         return;
+    }
     nd_cover_open_rule_t rule = {.debounce_seconds = 2};
     nd_cover_open_state_storage_t storage;
     nd_cover_open_state_t *state = nd_cover_open_state_of(&storage);
@@ -349,8 +361,9 @@ int event_LowPower_pro(void *instance, void *pipeline, void *mesg) {
     struct mbase_control_block_t *m = mbase_of(instance);
     void *port = res_port(instance);
     nd_mbase_pd_active_flag_update(m) = 0;
-    for (uint8_t i = 0; i < (uint8_t)(sizeof(low_power_steps) / sizeof(low_power_steps[0])); i++)
+    for (uint8_t i = 0; i < (uint8_t)(sizeof(low_power_steps) / sizeof(low_power_steps[0])); i++) {
         low_power_steps[i](instance, NULL);
+    }
     if (nd_mbase_pd_active_flag_update(m) == 0x5A) {
         uint32_t s_index = ((uint32_t)(DEV_EEPROM << 24)) +
                            ((uint32_t)mbase_block_persistent_eprom << 16) +
@@ -523,8 +536,9 @@ int event_pro(void *instance, void *pipeline, void *mesg) {
         } else if (r == ND_EVENT_ENDED) {
             clr_activeflag(instance, id);
         }
-        if (r != ND_EVENT_NONE)
+        if (r != ND_EVENT_NONE) {
             send_event_mesg_pro(instance, pipeline, id, NULL, (int)r);
+        }
     }
     (void)nd_event_report_poll(instance);
     return 1;
@@ -545,15 +559,18 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg) {
     for (uint8_t i = 0;
          i < (uint8_t)(sizeof(power_grid_close_ids) / sizeof(power_grid_close_ids[0])); i++) {
         uint16_t id = power_grid_close_ids[i].id;
-        if (nd_event_record_slot(instance, id, &info.save_index) < 0)
+        if (nd_event_record_slot(instance, id, &info.save_index) < 0) {
             continue;
+        }
         struct tm *when = power_grid_close_ids[i].uses_poweron
                               ? &((stategrid_context_t *)instance)->time
                               : &nd_mbase_powerdown_tm(m);
-        if (!get_activeflag(instance, id))
+        if (!get_activeflag(instance, id)) {
             continue;
-        if (nd_event_close_payload(instance, when, payload, sizeof(payload)) < 0)
+        }
+        if (nd_event_close_payload(instance, when, payload, sizeof(payload)) < 0) {
             continue;
+        }
         clr_activeflag(instance, id);
         clr_event_duration(instance, id);
         recv_record_process(instance, (uint16_t)(id + 1), payload);
@@ -585,21 +602,25 @@ static int read_record_capture(void *instance, uint8_t *databuf, uint32_t *Captu
     void *port = res_port(instance);
     uint8_t *p = databuf;
     struct circular_info_t circular_info = {0};
-    if (CaptureList == NULL)
+    if (CaptureList == NULL) {
         return 0;
+    }
     if (mode == ND_RECORD_CAPTURE_END_MODE) {
         if (nd_log_output_port(port, save_index, p, 1, &circular_info) < 0 ||
-            circular_info.valid_num == 0)
+            circular_info.valid_num == 0) {
             return -1;
+        }
         circular_info.curr_num = circular_info.valid_num - 1;
-        if (nd_log_output_port(port, save_index, p, circular_info.unit_size, &circular_info) < 0)
+        if (nd_log_output_port(port, save_index, p, circular_info.unit_size, &circular_info) < 0) {
             return -1;
+        }
     }
     for (uint8_t i = 0; i < CaptureList[0]; i++) {
         int ret = nd_event_capture_value(instance, record_id, CaptureList[1 + i], mode, payload, p,
                                          *remain_size);
-        if (ret < 0)
+        if (ret < 0) {
             return -1;
+        }
         p += ret;
         *remain_size -= (uint16_t)ret;
     }
@@ -613,19 +634,24 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload) {
     uint32_t save_index = 0;
     uint8_t mode = ND_RECORD_CAPTURE_START_MODE;
     uint8_t report_update = 0;
-    if (instance == NULL)
+    if (instance == NULL) {
         return 0;
-    if (nd_event_record_mode(instance, record_id, &mode) < 0)
+    }
+    if (nd_event_record_mode(instance, record_id, &mode) < 0) {
         return 0;
-    if (nd_event_record_slot(instance, record_id, &save_index) < 0)
+    }
+    if (nd_event_record_slot(instance, record_id, &save_index) < 0) {
         return -1;
+    }
     (void)nd_event_capture_list(instance, record_id, CaptureList, 50 + 1);
     int captured = read_record_capture(instance, data_buff, CaptureList, mode, &remain_size,
                                        record_id, save_index, payload);
-    if (captured < 0)
+    if (captured < 0) {
         return -1;
-    if (mode != ND_RECORD_CAPTURE_END_MODE)
+    }
+    if (mode != ND_RECORD_CAPTURE_END_MODE) {
         (void)nd_event_sequence_next(instance, record_id, (data_buff + 1));
+    }
     if (mode == ND_RECORD_CAPTURE_END_MODE) {
         nd_log_append_revise_port(port, save_index, data_buff, 0, (uint16_t)captured);
     } else {
@@ -635,8 +661,9 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload) {
         (record_id != MeterWrR) && (record_id != MeterWr645S) && (record_id != MeterWr645R)) {
         report_update = 1;
     }
-    if (report_update)
+    if (report_update) {
         (void)nd_event_report_committed(instance, record_id);
+    }
     if (BillFreeze == record_id) {
         struct mbase_control_block_t *m = mbase_of(instance);
         if (nd_mbase_first_MbillDay_flag(m) == 0x5A) {
@@ -714,11 +741,13 @@ int MeterWr645_obj_list_add(void *instance, void *task, void *mesg, uint32_t oad
 }
 int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag) {
     struct mbase_control_block_t *m = mbase_of(instance);
-    if (nd_mbase_factor_mode(m) || (DI645 == 0xA8000100))
+    if (nd_mbase_factor_mode(m) || (DI645 == 0xA8000100)) {
         return 1;
+    }
     MeterWr645_obj_list_add(instance, NULL, NULL, DI645, 0);
-    if (nd_mbase_metertype(m) & F_Password_En)
+    if (nd_mbase_metertype(m) & F_Password_En) {
         MeterWr645_obj_list_clear(instance, NULL, NULL);
+    }
     return 0;
 }
 static void mac_view_from_mbase(struct mbase_control_block_t *m,
@@ -786,8 +815,9 @@ void mac_suspend_sec_pro(void *instance, void *task) {
     now_datetime(instance, &now);
     mac_view_from_mbase(m, &view);
     nd_mac_suspend_state_set(state, &view);
-    if (nd_mac_suspend_step(state, 200, &now))
+    if (nd_mac_suspend_step(state, 200, &now)) {
         nd_mbase_password_err_cnt(m) = 0;
+    }
     nd_mac_suspend_state_get(state, &view);
     mac_view_to_mbase(m, &view);
 }
@@ -832,11 +862,13 @@ int rtc_check_poweron(void *instance) {
     struct tm *now = &((stategrid_context_t *)instance)->time;
     uint8_t buffer[8] = {0}, temp[8] = {0}, settimebuf[8] = {0};
     struct tm temp_tm = nd_mbase_powerdown_tm(m);
-    if (false == rtc_tm_valid(&temp_tm))
+    if (false == rtc_tm_valid(&temp_tm)) {
         set_default_rtc(&temp_tm);
+    }
     if (!nd_rtc_poweron_fault((uint8_t)(rtc_tm_valid(now) ? 1 : 0), rtc_mktime(now),
-                              rtc_mktime(&temp_tm)))
+                              rtc_mktime(&temp_tm))) {
         return 1;
+    }
     record_rollback_after_set_time(instance, 0x5A);
     rtc_format_change_from_tm(now, temp);
     mem_swap_cpy(&buffer[0], &temp[0], 7);
@@ -865,6 +897,7 @@ void write_powerdown_time(void *instance) {
 void updata_powerdown_time(void *instance) {
     nd_datetime_t now;
     tm_to_datetime(&((stategrid_context_t *)instance)->time, &now);
-    if (nd_rtc_snapshot_due(&now))
+    if (nd_rtc_snapshot_due(&now)) {
         write_powerdown_time(instance);
+    }
 }
