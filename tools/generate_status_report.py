@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write and verify the honest HFP-3.0 ENDSTATE v0.6 status manifest.
+"""Write and verify the honest HFP-3.0 ENDSTATE v0.7 status manifest.
 
 `--write` regenerates status.json deterministically. `--verify` rejects a
 manifest that mislabels an unrun gate, drops a required gate, gives a pass no
@@ -15,11 +15,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STATUS = ROOT / "status.json"
-SCHEMA = "hfp-status-v0.6"
-ENDSTATE = "v0.6"
+SCHEMA = "hfp-status-v0.7"
+ENDSTATE = "v0.7"
 ALLOWED = ("pass", "deferred", "pending_tool", "pending_hil")
 GATE_IDS = ("G1", "G2", "G3", "G4", "G5")
-DEFERRED_IDS = ("ADR-0007", "ADR-0008")
+DEFERRED_IDS = ("ADR-0008",)
 
 HIL_ITEMS = (
     ("brownout hold-up ms",
@@ -51,13 +51,14 @@ def document() -> dict:
                 "evidence": [
                     "tools/ci_matrix.py fixed gates: check:components, "
                     "check:layers, check:build-visibility, "
-                    "check:component-standard",
-                    ".local/linux-x86_64/bin/hx schema self-check and "
-                    "hfp-bundle verify (7 protocol bundles + 3 generated "
-                    "artifacts)",
+                    "check:component-standard, check:ci-registry, "
+                    "check:status-report",
+                    ".local/linux-x86_64/bin/hx schema self-check (24 "
+                    "fixtures) and hfp-bundle verify (7 generated files + "
+                    "3 aux .inc tables)",
                     ".local/linux-x86_64/bin/hx schema verify "
-                    "components/protocol/schemas/ipc_amp.yaml and "
-                    "mod_abi.yaml",
+                    "components/protocol/schemas/ipc_amp.yaml, "
+                    "mod_abi.yaml and modbus_bms.yaml",
                 ],
                 "sub_items": [],
             },
@@ -83,12 +84,13 @@ def document() -> dict:
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
-                    "ROM",
+                    "ROM (87,376 / 87,568 / 91,564 / 92,184 B load span)",
                     "tools/check_elf_budgets.py: "
-                    "targets/edge_ai/arc_diag_node ROM 13,644 B",
+                    "targets/edge_ai/arc_diag_node ROM 13,644 B with the "
+                    "Profile M slot table and ARMv8-M MPU linked",
                     "tools/check_elf_budgets.py: "
-                    "targets/energy_control/bms_pcs_dualcore core0/core1 "
-                    "ELFs within budget",
+                    "targets/energy_control/bms_pcs_dualcore core0 6,384 B "
+                    "and core1 1,596 B within budget",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],
@@ -110,7 +112,7 @@ def document() -> dict:
                     "tools/check_formal.sh --strict: CBMC 16 harnesses",
                     "tools/check_formal_negatives.sh --strict: 16/16 "
                     "mutation negatives fail as expected",
-                    "formal/tla: 6 models and 4 trace replays",
+                    "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
                     "9 libFuzzer targets",
                     "tools/checks/check_renode_parity.py: 4 Renode "
@@ -127,19 +129,14 @@ def document() -> dict:
                                   "tools/run_renode.py reports SKIP",
                     },
                     {
-                        "item": "ADR-0007 BlockTransfer/ProfileGet trace "
-                                "replay gaps",
-                        "status": "deferred",
-                        "reason": "ADR-0007 accepts model-level coverage "
-                                  "for these transitions; the live C replay "
-                                  "covers the other TLA models",
-                    },
-                    {
                         "item": "ADR-0008 State Grid dual-protocol floor",
                         "status": "deferred",
-                        "reason": "State Grid ROM 191,736 B and RAM+stack "
-                                  "33,494 B exceed the 100 KiB / 80% budget; "
-                                  "ADR-0008 records the accepted floor",
+                        "reason": "State Grid ROM 191,100 B exceeds the "
+                                  "100 KiB budget and protocol LOC "
+                                  "5,494 total / 4,861 code sit above the "
+                                  "<3,000 SoA floor; RAM+stack 25,904 B "
+                                  "(79.1%) is closed. ADR-0008 records the "
+                                  "accepted floor",
                     },
                 ],
             },

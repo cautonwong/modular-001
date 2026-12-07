@@ -441,6 +441,8 @@ def main() -> int:
         ("check:build-visibility", [sys.executable,
                                     str(root / "tools/checks/check_build_visibility.py")]),
         ("check:ci-registry", [sys.executable, str(root / "tools/checks/check_ci_registry.py")]),
+        ("check:status-report", [sys.executable, str(root / "tools/generate_status_report.py"),
+                                 "--verify"]),
         ("check:target-kernel", [sys.executable, str(root / "tools/checks/check_target_kernel.py")]),
         ("check:platform", [sys.executable, str(root / "tools/checks/check_platform_boundary.py")]),
         ("check:multi-soc", [sys.executable, str(root / "tools/checks/check_multi_soc_matrix.py")]),

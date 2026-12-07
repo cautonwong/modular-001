@@ -37,10 +37,12 @@ link-check 镜像 ROM load span 191,736 B、静态 RAM 31,906 B、完整调用�
 
 ## Decision
 
-采用 A。State Grid 的非上涨预算是 ROM 191,736 B（+128 B LTO 容差）和
-RAM+stack 33,494 B，由 `tools/elf_budgets.toml` 与 `link.ld` 断言守护；
-`ram_target_deferred = "ADR-0008"`。ADR-0006 的 100 KiB 只约束 IDIS 四镜像；
-State Grid 的 100 KiB 保持为 ENDSTATE 的长期目标，需 W4–W8 杠杆加协议重写。
+采用 A。State Grid 的非上涨预算由 `tools/elf_budgets.toml` 与 `link.ld`
+断言守护；W2-02 时为 ROM 191,736 B（+128 B LTO 容差）和 RAM+stack
+33,494 B（`ram_target_deferred = "ADR-0008"`），W4-02 amendment 后收紧为
+ROM 191,100 B 和 RAM+stack 25,904 B（79.1%，`ram_target_deferred` 已删除）。
+ADR-0006 的 100 KiB 只约束 IDIS 四镜像；State Grid 的 100 KiB 保持为
+ENDSTATE 的长期目标，需 W4–W8 杠杆加协议重写。
 
 ## Consequences
 
@@ -96,7 +98,7 @@ Date: 2026-12-06.
   接收跨确认保持所有权并拒绝竞争链路、tick 超时与 disconnect 释放停滞的
   TX/RX），ASan/UBSan 下零交叉破坏。三个回归用例在 254e02a1 引擎上分别失败。
 - State Grid 验收 116/116、IDIS 17/17、host:strict、host:sim-san、fuzz 8×10k、
-  CBMC 698（259 属性，含更新后的变异负例）、TLA+ 五模型与 trace replay 全部
+  CBMC 698（259 属性，含更新后的变异负例）、TLA+ 六模型与 trace replay 全部
   通过，见 W4-02 报告。
 - 协议 LOC：W4-02 的过渡 bar 要求 `code_loc <= 4,100`（自 5,200）和目录
   `total <= 4,700`（自 5,936）。实测交付 `code_loc 4,861`、`total 5,494`
