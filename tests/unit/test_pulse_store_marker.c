@@ -9,9 +9,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define JOURNAL_BYTES 16384u
@@ -57,13 +57,14 @@ static void reopen(void)
 
 static void seal(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(nd_pulse_store_port(&storage),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
 }
 
 static void append_lane(nd_energy_direction_t direction, uint8_t tariff)
@@ -86,15 +87,16 @@ static int marker_blank(uint8_t slot)
 
 static void expect_slots(uint8_t tariffs)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     reopen();
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
     for (uint8_t tariff = 1; tariff <= tariffs; tariff++) {
-        TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD,
+        TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(set, ND_ENERGY_FORWARD,
                                                      tariff));
     }
-    TEST_ASSERT_EQUAL_UINT32(tariffs, pulse_total(&set));
+    TEST_ASSERT_EQUAL_UINT32(tariffs, pulse_total(set));
 }
 
 void setUp(void)
@@ -107,7 +109,8 @@ void tearDown(void) {}
 static void test_first_post_reboot_change_does_not_overwrite_slot_zero(void)
 {
     uint8_t markers[MARKER_BYTES * 2u];
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     seal();
     append_lane(ND_ENERGY_FORWARD, 1);
@@ -119,11 +122,11 @@ static void test_first_post_reboot_change_does_not_overwrite_slot_zero(void)
     TEST_ASSERT_EQUAL_MEMORY(markers, memory + MARKER_ZERO, sizeof(markers));
     TEST_ASSERT_TRUE(marker_blank(3));
     reopen();
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
-    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD, 2));
-    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD, 3));
-    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(set, ND_ENERGY_FORWARD, 1));
+    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(set, ND_ENERGY_FORWARD, 2));
+    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(set, ND_ENERGY_FORWARD, 3));
+    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(set));
 }
 
 static void test_unchanged_tariff_after_reboot_writes_no_marker(void)
@@ -137,15 +140,16 @@ static void test_unchanged_tariff_after_reboot_writes_no_marker(void)
     append_lane(ND_ENERGY_FORWARD, 3); /* now slot 2 */
     TEST_ASSERT_FALSE(marker_blank(2));
     {
-        nd_energy_set_t set;
+        nd_energy_set_storage_t set_storage;
+        nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
         reopen();
         TEST_ASSERT_EQUAL_INT(0,
-                              pulse_recover(nd_pulse_store_port(&storage), &set));
-        TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
-        TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(&set, ND_ENERGY_FORWARD, 2));
-        TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD, 3));
-        TEST_ASSERT_EQUAL_UINT32(4, pulse_total(&set));
+                              pulse_recover(nd_pulse_store_port(&storage), set));
+        TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(set, ND_ENERGY_FORWARD, 1));
+        TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(set, ND_ENERGY_FORWARD, 2));
+        TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(set, ND_ENERGY_FORWARD, 3));
+        TEST_ASSERT_EQUAL_UINT32(4, pulse_total(set));
     }
 }
 

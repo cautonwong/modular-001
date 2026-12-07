@@ -12,17 +12,9 @@
 #include <time.h>
 
 #include "resource_tool.h"
-#include "targets/stategrid_meter/app/resource_ids.h"
-#include "targets/stategrid_meter/app/ram_budget.h"
-#include "targets/stategrid_meter/app/resource_blocks.h"
-#include "targets/stategrid_meter/app/dl698_parameter_adapter.h"
-#include "targets/stategrid_meter/app/platform_adapter.h"
-#include "targets/stategrid_meter/app/meter_base_port.h"
-#include "targets/stategrid_meter/app/backlight_adapter.h"
-#include "targets/stategrid_meter/app/record_storage_adapter.h"
-#include "targets/stategrid_meter/app/relay_status_adapter.h"
-#include "targets/stategrid_meter/app/metering_input_adapter.h"
-#include "targets/stategrid_meter/app/timer_adapter.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "targets/metering/stategrid_single/app/ram_budget.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 
 #ifndef MAP_32BIT
 #define MAP_32BIT 0
@@ -333,14 +325,6 @@ int main(int argc, char **argv)
         instance->time.tm_sec = 50;
     }
 
-    dl698_parameter_attach(instance);
-    stategrid_platform_attach(instance);
-    stategrid_record_storage_attach(instance);
-    stategrid_meter_base_attach(instance);
-    stategrid_backlight_attach(instance);
-    stategrid_relay_status_attach(instance);
-    stategrid_metering_input_attach(instance);
-    stategrid_timer_attach(instance);
 
     sim_trace_printf("[sim] boot arena=%p instance=%p cycles=%u eeprom=%s "
                      "flash=%s",

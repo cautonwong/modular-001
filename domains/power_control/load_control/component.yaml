@@ -1,0 +1,6 @@
+name: domain.power_control.load_control
+version: 0.1.0
+layer: domain
+paths: [domains/power_control/load_control]
+dependencies: [domain.common]
+legacy: false

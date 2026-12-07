@@ -3,7 +3,7 @@
   "exclude": [],
   "rules": [
     {
-      "path": "domain/**",
+      "path": "domains/**",
       "rule": "domain is the model layer and the cleanest code in the repo. It must not depend on platform, infra, targets, RTOS or host libc. C11 with a strict Cortex-M0 compile. No mutable globals; inject ports and aggregates through constructors. Public headers compile standalone. A change here keeps the host tests and the 91-case stategrid acceptance green.",
       "merge_system_rule": true
     },
@@ -19,7 +19,7 @@
     },
     {
       "path": "infra/**",
-      "rule": "infra holds SoCs, boards, drivers and RTOS adapters. No kernel types cross into application, domain or components; ports stay void *. One board per product, no device abstraction. ROM stays under the target link assert (IDIS 103 KiB). A power-safety path change needs hardware evidence or an explicit note that it is untested.",
+      "rule": "infra holds SoCs, boards, drivers and RTOS adapters. No kernel types cross into application, domain or components; ports stay void *. One board per product, no device abstraction. ROM stays under the target link assert (IDIS 100 KiB). A power-safety path change needs hardware evidence or an explicit note that it is untested.",
       "merge_system_rule": true
     },
     {

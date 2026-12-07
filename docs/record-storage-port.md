@@ -2,11 +2,11 @@
 
 ## 1. 背景
 
-`domain/events/legacy/gs_record.h` 声明了一批 target 侧记录存储函数。两个
+`domains/telemetry/events/legacy/gs_record.h` 声明了一批 target 侧记录存储函数。两个
 application 适配器直接 include 它：
 
-- `application/adapters/dl698/fr_698_connect.c`
-- `application/adapters/dl698/fr_axdr.c`
+- `components/protocol/dl698/fr_698_connect.c`
+- `components/protocol/dl698/fr_axdr.c`
 
 这违反依赖方向。application 应该依赖消费者定义的端口，target 实现端口。
 `gs_record.h` 目前还被 18 个 target 文件使用，不能直接删除。
@@ -47,7 +47,7 @@ struct record_storage_id_info_t {
 
 ## 3. 端口草案
 
-application 定义值对象和端口，target 实现，domain/legacy 删除。
+application 定义值对象和端口，target 实现，domains/legacy 删除。
 
 ```c
 /* application/ports/record_storage.h */
@@ -86,7 +86,7 @@ target 内部地址。
 3. 在 target 的 `gs_record` 适配器实现端口，把 mbase 地址和环形区细节留在
    target。
 4. 迁移两个 application 适配器到端口，保留现有响应格式。
-5. 把仍属于 target 的声明移到 target 头，删除 `domain/events/legacy/gs_record.h`。
+5. 把仍属于 target 的声明移到 target 头，删除 `domains/telemetry/events/legacy/gs_record.h`。
 6. 加 host 测试，用 fake 端口验证打包和校验逻辑。
 
 ## 5. 门禁

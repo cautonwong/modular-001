@@ -1,0 +1,66 @@
+name: renode
+
+# Manual until a runnable stategrid_single ELF exists. The strict gate treats
+# every Robot skip as a failure, and today the stategrid GNU image is a
+# link-check image without IRQ handlers, while IDIS does not enable the RTC
+# interrupt or PMU Deep Sleep. The job is the intended proof, not a green
+# status: run it from Actions when the firmware or platform changes.
+on:
+  workflow_dispatch:
+
+jobs:
+  renode:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc python3 python3-pip
+          python3 -m pip install robotframework==6.1 psutil==5.9.4 pyyaml tomli
+      # The suites run the real arm-none-eabi images, so the workflow links
+      # the same IDIS CMake image and stategrid product image as ci.yml.
+      - name: Cache ARM GNU toolchain
+        id: arm-toolchain
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi
+          key: arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi
+      - name: Install ARM GNU toolchain
+        if: steps.arm-toolchain.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/arm-toolchain.tar.xz" \
+            https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi.tar.xz
+          tar -xJf "$RUNNER_TEMP/arm-toolchain.tar.xz" -C "$RUNNER_TEMP"
+      - name: Put ARM GNU toolchain on PATH
+        run: echo "$RUNNER_TEMP/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi/bin" >> "$GITHUB_PATH"
+      # Official Renode portable package, x86_64 Linux. The wrapper starts
+      # Renode.dll through dotnet, installed above.
+      - name: Install Renode
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/renode.tar.gz" \
+            https://github.com/renode/renode/releases/download/v1.15.3/renode-1.15.3.linux-portable.tar.gz
+          mkdir -p "$RUNNER_TEMP/renode"
+          tar -xzf "$RUNNER_TEMP/renode.tar.gz" -C "$RUNNER_TEMP/renode" --strip-components=1
+          echo "$RUNNER_TEMP/renode" >> "$GITHUB_PATH"
+      - name: Check Renode
+        run: renode --version
+      - name: Build IDIS bare-metal poll image
+        run: |
+          cmake -S targets/metering/idis_single/build \
+            -B build/ci-idis_single-baremetal-poll -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-none-eabi.cmake \
+            -DAPP_RUNTIME=baremetal -DND_BOARD_TRANSPORT=poll
+          cmake --build build/ci-idis_single-baremetal-poll
+      - name: Link stategrid product image
+        run: |
+          python3 tools/checks/check-firmware-link.py \
+            --product meter_electricity_single_phase_cn \
+            --elf build/stategrid_single-port-bindings.elf
+      - name: Run Renode suites
+        run: bash tools/checks/check_renode.sh --strict --elf-dir build

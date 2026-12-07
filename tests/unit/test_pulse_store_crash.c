@@ -10,8 +10,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define JOURNAL_BYTES 560u
@@ -126,7 +126,8 @@ static void run(fault_block_t *block, uint32_t fail_at, uint32_t mode,
 {
     nd_pulse_store_storage_t storage;
     nd_pulse_store_config_t config = config_of(block);
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
     nd_pulse_store_t *store;
 
     *accepted = 0;
@@ -142,8 +143,8 @@ static void run(fault_block_t *block, uint32_t fail_at, uint32_t mode,
         return;
     }
     store = nd_pulse_store_port(&storage);
-    pulse_set_init(&set);
-    if (nd_pulse_store_commit(store, (const uint8_t *)&set, sizeof(set))
+    pulse_set_init(set);
+    if (nd_pulse_store_commit(store, (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES)
         != ND_PULSE_OK || block->failed != 0) {
         return;
     }
@@ -157,8 +158,8 @@ static void run(fault_block_t *block, uint32_t fail_at, uint32_t mode,
         status = nd_pulse_store_append(store,
                                        nd_energy_pulse_lane(direction, tariff));
         if (status == ND_PULSE_FULL) {
-            if (nd_pulse_store_commit(store, (const uint8_t *)&set,
-                                      sizeof(set))
+            if (nd_pulse_store_commit(store, (const uint8_t *)set,
+                                      ND_ENERGY_SET_STORAGE_BYTES)
                     != ND_PULSE_OK
                 || block->failed != 0) {
                 return;
@@ -170,13 +171,13 @@ static void run(fault_block_t *block, uint32_t fail_at, uint32_t mode,
             return;
         }
         (*accepted)++;
-        pulse_add(&set, direction, tariff);
+        pulse_add(set, direction, tariff);
         if (block->failed != 0) {
             return;
         }
         if (index + 1u == MID_COMMIT
-            && (nd_pulse_store_commit(store, (const uint8_t *)&set,
-                                      sizeof(set))
+            && (nd_pulse_store_commit(store, (const uint8_t *)set,
+                                      ND_ENERGY_SET_STORAGE_BYTES)
                     != ND_PULSE_OK
                 || block->failed != 0)) {
             return;
@@ -188,17 +189,18 @@ static uint32_t recover(fault_block_t *block)
 {
     nd_pulse_store_storage_t storage;
     nd_pulse_store_config_t config = config_of(block);
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     block->fail_at = 0;
     block->failed = 0;
     if (nd_pulse_store_init(&storage, &config) != 0) {
         return UINT32_MAX;
     }
-    if (pulse_recover(nd_pulse_store_port(&storage), &set) != 0) {
+    if (pulse_recover(nd_pulse_store_port(&storage), set) != 0) {
         return UINT32_MAX;
     }
-    return pulse_total(&set);
+    return pulse_total(set);
 }
 
 static uint32_t block_total_ops(void)

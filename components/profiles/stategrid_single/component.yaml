@@ -1,0 +1,6 @@
+name: profiles.stategrid_single
+version: 0.1.0
+layer: profiles
+paths: [components/profiles/stategrid_single/object, components/profiles/stategrid_single/persistence, components/profiles/stategrid_single/include, components/profiles/stategrid_single/protocol698]
+dependencies: [core.ports, core.types, protocol.dl645, protocol.dl698, domain.common, domain.telemetry.events, domain.metering, domain.power_control.tariff, core.utils]
+legacy: false

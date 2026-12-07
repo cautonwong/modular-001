@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/freeze/schedule.h"
+#include "domains/telemetry/freeze/schedule.h"
 
 void setUp(void) {}
 
@@ -151,29 +151,32 @@ static void test_bill_uses_the_current_month(void)
 
 static void test_instant_counts_down_on_each_step(void)
 {
-    nd_freeze_instant_t instant = {0, 0};
+    nd_freeze_instant_storage_t instant_storage = {0};
+    nd_freeze_instant_t *instant = nd_freeze_instant_of(&instant_storage);
 
-    nd_freeze_instant_arm(&instant, 3);
-    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(&instant));
-    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(&instant));
-    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_instant_step(&instant));
-    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(&instant));
+    nd_freeze_instant_arm(instant, 3);
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(instant));
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(instant));
+    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_instant_step(instant));
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(instant));
 }
 
 static void test_instant_zero_delay_fires_on_the_next_step(void)
 {
-    nd_freeze_instant_t instant = {0, 0};
+    nd_freeze_instant_storage_t instant_storage = {0};
+    nd_freeze_instant_t *instant = nd_freeze_instant_of(&instant_storage);
 
-    nd_freeze_instant_arm(&instant, 0);
-    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_instant_step(&instant));
-    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(&instant));
+    nd_freeze_instant_arm(instant, 0);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_instant_step(instant));
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(instant));
 }
 
 static void test_instant_idle_never_fires(void)
 {
-    nd_freeze_instant_t instant = {0, 0};
+    nd_freeze_instant_storage_t instant_storage = {0};
+    nd_freeze_instant_t *instant = nd_freeze_instant_of(&instant_storage);
 
-    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(&instant));
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(instant));
 }
 
 int main(void)

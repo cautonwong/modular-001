@@ -1,0 +1,111 @@
+# State Grid single-phase meter recipe. One target directory owns one PCB;
+# this file is the only product selection point. tools/product_manifest.py
+# resolves the component closure and emits the CMake source lists.
+name = "meter_electricity_single_phase_cn"
+version = "0.1.0"
+line = "metering"
+target = "stategrid_single"
+
+[platform]
+soc = "v85xxp/v8500"
+runtimes = ["baremetal"]
+transports = ["poll"]
+
+[selection]
+domains = [
+    "domain.common",
+    "domain.common.security",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.power_control.tariff",
+    "domain.telemetry.events",
+    "domain.telemetry.freeze",
+]
+profiles = ["profiles.stategrid_single"]
+components = [
+    "core.types",
+    "core.utils",
+    "core.ports",
+    "core.fifo",
+    "core.bus",
+    "core.buf",
+    "infra.soc",
+    "soc.v85xxp_v8500",
+    "third_party.arm_cmsis",
+    "services.time_format",
+    "services.metering",
+    "protocol.dl645",
+    "protocol.dl698",
+    "storage.engine",
+    "driver.storage_eeprom",
+    "driver.storage_mx25l3206e",
+    "driver.storage_block",
+    "driver.metering_rn8209",
+    "driver.security_esam",
+    "platform.stategrid_board",
+    "platform.stategrid_upgrade",
+    "target.metering.stategrid_single",
+    "target.metering.stategrid_single.adapters",
+    "target.metering.stategrid_single.apps",
+    "target.metering.stategrid_single.events",
+    "target.metering.stategrid_single.freeze",
+    "target.metering.stategrid_single.metering",
+    "target.metering.stategrid_single.protocol645",
+    "target.metering.stategrid_single.protocol698",
+    "target.metering.stategrid_single.security",
+    "target.metering.stategrid_single.tariff",
+    "target.metering.stategrid_single.tools",
+]
+
+# Hard ceilings. ROM matches tools/elf_budgets.toml (ceiling + tolerance);
+# stack_bytes is the ENDSTATE 20% stack reserve of physical RAM; WCET is the
+# ENDSTATE single-step budget. tools/product_manifest.py --check keeps the
+# ROM/RAM numbers equal to the ELF budget table.
+order = [
+    "profiles.stategrid_single",
+    "core.types",
+    "core.utils",
+    "core.ports",
+    "services.time_format",
+    "protocol.dl645",
+    "protocol.dl698",
+    "services.metering",
+    "domain.common",
+    "domain.telemetry.events",
+    "domain.telemetry.freeze",
+    "domain.power_control.load_control",
+    "domain.metering",
+    "domain.common.security",
+    "domain.power_control.tariff",
+    "core.fifo",
+    "infra.soc",
+    "soc.v85xxp_v8500",
+    "third_party.arm_cmsis",
+    "core.buf",
+    "core.bus",
+    "platform.stategrid_board",
+    "driver.storage_eeprom",
+    "driver.storage_mx25l3206e",
+    "driver.storage_block",
+    "storage.engine",
+    "driver.metering_rn8209",
+    "driver.security_esam",
+    "platform.stategrid_upgrade",
+    "target.metering.stategrid_single",
+    "target.metering.stategrid_single.adapters",
+    "target.metering.stategrid_single.apps",
+    "target.metering.stategrid_single.events",
+    "target.metering.stategrid_single.freeze",
+    "target.metering.stategrid_single.protocol645",
+    "target.metering.stategrid_single.protocol698",
+    "target.metering.stategrid_single.metering",
+    "target.metering.stategrid_single.security",
+    "target.metering.stategrid_single.tariff",
+    "target.metering.stategrid_single.tools",
+]
+
+[budgets.stategrid_gnu_linkcheck]
+rom_bytes = 191224
+ram_bytes = 32768
+stack_bytes = 6553
+wcet_us = 2000

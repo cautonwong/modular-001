@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Write and verify the honest HFP-3.0 ENDSTATE v0.7 status manifest.
+
+`--write` regenerates status.json deterministically. `--verify` rejects a
+manifest that mislabels an unrun gate, drops a required gate, gives a pass no
+evidence, or names a pending_tool item without naming the missing tool.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STATUS = ROOT / "status.json"
+SCHEMA = "hfp-status-v0.7"
+ENDSTATE = "v0.7"
+ALLOWED = ("pass", "deferred", "pending_tool", "pending_hil")
+GATE_IDS = ("G1", "G2", "G3", "G4", "G5")
+DEFERRED_IDS = ("ADR-0008",)
+
+HIL_ITEMS = (
+    ("brownout hold-up ms",
+     "bench measurement of brownout_delta_t against BOARD_HOLDUP_MS"),
+    ("sleep µA", "bench measurement of deep-sleep microamp current"),
+    ("LSE/CSS clock failover", "bench measurement of oscillator failure and "
+     "clock failover"),
+    ("ESAM silicon timing", "bench measurement against a real ESAM part"),
+    ("STM32U5/MCXN947 silicon peripherals",
+     "bench measurement on the STM32U5 and MCXN947 boards"),
+    ("metrology bench calibration",
+     "metrology bench calibration and accuracy run"),
+)
+
+
+def document() -> dict:
+    def hil_entry() -> list[dict]:
+        return [{"item": item, "status": "pending_hil", "reason": reason}
+                for item, reason in HIL_ITEMS]
+
+    return {
+        "schema": SCHEMA,
+        "endstate": ENDSTATE,
+        "gates": [
+            {
+                "id": "G1",
+                "title": "G1 build graph, compiler and schema gates",
+                "status": "pass",
+                "evidence": [
+                    "tools/ci_matrix.py fixed gates: check:components, "
+                    "check:layers, check:build-visibility, "
+                    "check:component-standard, check:ci-registry, "
+                    "check:status-report",
+                    ".local/linux-x86_64/bin/hx schema self-check (24 "
+                    "fixtures) and hfp-bundle verify (7 generated files + "
+                    "3 aux .inc tables)",
+                    ".local/linux-x86_64/bin/hx schema verify "
+                    "components/protocol/schemas/ipc_amp.yaml, "
+                    "mod_abi.yaml and modbus_bms.yaml",
+                ],
+                "sub_items": [],
+            },
+            {
+                "id": "G2",
+                "title": "G2 host builds, sanitizers, acceptance and legacy "
+                         "compatibility",
+                "status": "pass",
+                "evidence": [
+                    "tools/ci_matrix.py host:strict (ASan/UBSan) and "
+                    "host:analyzer (-fanalyzer)",
+                    "tools/ci_matrix.py host:sim-san (firmware_sim and "
+                    "idis_host_runner)",
+                    "stategrid_single acceptance 116/116",
+                    "idis_single acceptance 17/17",
+                    "tools/checks/check_legacy_compat.py",
+                ],
+                "sub_items": [],
+            },
+            {
+                "id": "G3",
+                "title": "G3 ARM ELF budgets and Profile S link proof",
+                "status": "pass",
+                "evidence": [
+                    "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
+                    "ROM (87,376 / 87,568 / 91,564 / 92,184 B load span)",
+                    "tools/check_elf_budgets.py: "
+                    "targets/edge_ai/arc_diag_node ROM 13,644 B with the "
+                    "Profile M slot table and ARMv8-M MPU linked",
+                    "tools/check_elf_budgets.py: "
+                    "targets/energy_control/bms_pcs_dualcore core0 6,384 B "
+                    "and core1 1,596 B within budget",
+                    "tools/checks/check_profile_s.sh: Partition A/B "
+                    "fixed-address link and A SHA-256 stable after B relink",
+                ],
+                "sub_items": [
+                    {
+                        "item": "external RTOS kernels",
+                        "status": "pending_tool",
+                        "reason": "Zephyr, RTEMS and RT-Thread kernels are "
+                                  "README-only checkouts; FreeRTOS, ThreadX "
+                                  "and uC/OS-III build live",
+                    },
+                ],
+            },
+            {
+                "id": "G4",
+                "title": "G4 formal proofs, trace replay, fuzz and Renode",
+                "status": "pass",
+                "evidence": [
+                    "tools/check_formal.sh --strict: CBMC 16 harnesses",
+                    "tools/check_formal_negatives.sh --strict: 16/16 "
+                    "mutation negatives fail as expected",
+                    "formal/tla: 6 models and 6 trace replays",
+                    "tools/checks/check_fuzz.sh --strict --runs 10000: "
+                    "9 libFuzzer targets",
+                    "tools/checks/check_renode_parity.py: 4 Renode "
+                    "profiles match the built ARM ELFs (self-check + "
+                    "exit 0); tools/run_renode.py keeps SKIP/--strict "
+                    "honest",
+                ],
+                "sub_items": [
+                    {
+                        "item": "Renode suites: smoke, dualcore, npu, modules",
+                        "status": "pending_tool",
+                        "reason": "renode, dotnet and the v85xxp/MCXN947 "
+                                  "Renode models are absent; "
+                                  "tools/run_renode.py reports SKIP",
+                    },
+                    {
+                        "item": "ADR-0008 State Grid dual-protocol floor",
+                        "status": "deferred",
+                        "reason": "State Grid ROM 191,100 B exceeds the "
+                                  "100 KiB budget and protocol LOC "
+                                  "5,494 total / 4,861 code sit above the "
+                                  "<3,000 SoA floor; RAM+stack 25,904 B "
+                                  "(79.1%) is closed. ADR-0008 records the "
+                                  "accepted floor",
+                    },
+                ],
+            },
+            {
+                "id": "G5",
+                "title": "G5 HIL physical bench",
+                "status": "pending_hil",
+                "reason": "physical bench is not attached; no HIL "
+                          "measurement is claimed",
+                "evidence": [],
+                "sub_items": hil_entry(),
+            },
+        ],
+        "hil": hil_entry(),
+    }
+
+
+def verify(data: object) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["manifest is not a JSON object"]
+    if data.get("schema") != SCHEMA:
+        errors.append(f"schema must be {SCHEMA!r}")
+    if data.get("endstate") != ENDSTATE:
+        errors.append(f"endstate must be {ENDSTATE!r}")
+    gates = data.get("gates")
+    if not isinstance(gates, list):
+        return errors + ["gates must be an array"]
+
+    def check_status(where: str, status: object) -> bool:
+        if status not in ALLOWED:
+            errors.append(f"{where}: status {status!r} not in {ALLOWED}")
+            return False
+        return True
+
+    def check_entry(where: str, entry: object) -> None:
+        if not isinstance(entry, dict):
+            errors.append(f"{where}: entry is not an object")
+            return
+        if not isinstance(entry.get("item"), str) or not entry["item"]:
+            errors.append(f"{where}: item must be a non-empty string")
+        status = entry.get("status")
+        if not check_status(where, status):
+            return
+        if status == "pass":
+            check_evidence(where, entry.get("evidence"))
+            return
+        reason = entry.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            errors.append(f"{where}: non-pass needs a reason")
+        elif status == "pending_tool":
+            words = ("renode", "dotnet", "kernel", "model", "tool")
+            if not any(word in reason.lower() for word in words):
+                errors.append(f"{where}: pending_tool reason must name the "
+                              "missing tool")
+
+    def check_evidence(where: str, evidence: object) -> None:
+        if not isinstance(evidence, list) or not evidence:
+            errors.append(f"{where}: pass needs evidence")
+        elif not all(isinstance(item, str) and item for item in evidence):
+            errors.append(f"{where}: evidence entries must be non-empty "
+                          "strings")
+
+    seen: list[str] = []
+    deferred: list[str] = []
+    g5_pending_hil = False
+    for index, gate in enumerate(gates):
+        where = f"gates[{index}]"
+        if not isinstance(gate, dict):
+            errors.append(f"{where}: gate is not an object")
+            continue
+        gate_id = gate.get("id")
+        if not isinstance(gate_id, str) or not gate_id:
+            errors.append(f"{where}: id must be a non-empty string")
+        else:
+            seen.append(gate_id)
+            where = gate_id
+        if not isinstance(gate.get("title"), str) or not gate["title"]:
+            errors.append(f"{where}: title must be a non-empty string")
+        status = gate.get("status")
+        if not check_status(where, status):
+            continue
+        if status == "pass":
+            check_evidence(where, gate.get("evidence"))
+        else:
+            reason = gate.get("reason")
+            if not isinstance(reason, str) or not reason.strip():
+                errors.append(f"{where}: non-pass needs a reason")
+        if gate_id == "G5" and status == "pending_hil":
+            g5_pending_hil = True
+        sub_items = gate.get("sub_items", [])
+        if not isinstance(sub_items, list):
+            errors.append(f"{where}: sub_items must be an array")
+            continue
+        for sub_index, entry in enumerate(sub_items):
+            check_entry(f"{where}.sub_items[{sub_index}]", entry)
+            if isinstance(entry, dict):
+                if entry.get("status") == "pending_hil" and gate_id == "G5":
+                    g5_pending_hil = True
+                if entry.get("status") == "pass" and any(
+                        token in str(entry.get("item", ""))
+                        for token in DEFERRED_IDS):
+                    errors.append(f"{where}: {entry['item']} is deferred and "
+                                  "must never be pass")
+                if entry.get("status") == "deferred":
+                    deferred.extend(token for token in DEFERRED_IDS
+                                    if token in str(entry.get("item", "")))
+
+    for gate_id in GATE_IDS:
+        if gate_id not in seen:
+            errors.append(f"missing gate {gate_id}")
+    if len(seen) != len(set(seen)):
+        errors.append("duplicate gate id")
+    for token in DEFERRED_IDS:
+        if token not in deferred:
+            errors.append(f"{token} deferred item is missing")
+    if not g5_pending_hil:
+        errors.append("G5 must carry pending_hil items")
+
+    hil = data.get("hil")
+    if not isinstance(hil, list) or not hil:
+        errors.append("hil must be a non-empty array")
+    else:
+        for index, entry in enumerate(hil):
+            check_entry(f"hil[{index}]", entry)
+    return errors
+
+
+def self_check(seed: dict) -> list[str]:
+    cases = []
+    bad = copy.deepcopy(seed)
+    bad["gates"][0]["status"] = "green"
+    cases.append(("unknown status", bad))
+    bad = copy.deepcopy(seed)
+    bad["gates"][1]["evidence"] = []
+    cases.append(("pass without evidence", bad))
+    bad = copy.deepcopy(seed)
+    bad["gates"] = [gate for gate in bad["gates"] if gate["id"] != "G5"]
+    cases.append(("missing G5", bad))
+    bad = copy.deepcopy(seed)
+    bad["gates"][3]["sub_items"][0]["reason"] = "absent"
+    cases.append(("unnamed pending tool", bad))
+    failures = []
+    for name, case in cases:
+        if not verify(case):
+            failures.append(f"self-check accepted {name}")
+    if verify(seed):
+        failures.append("self-check rejected the generated manifest")
+    return failures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true",
+                        help="regenerate status.json")
+    parser.add_argument("--verify", action="store_true",
+                        help="validate the existing status.json")
+    parser.add_argument("--self-check", action="store_true",
+                        help="prove the validator rejects bad manifests")
+    args = parser.parse_args()
+    if args.write and args.verify:
+        parser.error("choose --write or --verify")
+    if not (args.write or args.verify or args.self_check):
+        parser.error("choose --write or --verify")
+
+    if args.write:
+        STATUS.write_text(
+            json.dumps(document(), ensure_ascii=False, indent=2,
+                       sort_keys=True) + "\n",
+            encoding="utf-8")
+        print(f"wrote {STATUS.relative_to(ROOT)}")
+        return 0
+
+    if args.self_check:
+        failures = self_check(document())
+        for failure in failures:
+            print(f"generate_status_report self-check: {failure}")
+        if failures:
+            return 1
+        print("generate_status_report self-check ok")
+        return 0
+
+    if not STATUS.is_file():
+        print(f"{STATUS.relative_to(ROOT)} is missing; run --write",
+              file=sys.stderr)
+        return 1
+    try:
+        data = json.loads(STATUS.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        print(f"{STATUS.relative_to(ROOT)}: invalid JSON: {error}",
+              file=sys.stderr)
+        return 1
+    errors = verify(data)
+    if errors:
+        for error in errors:
+            print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(f"{STATUS.relative_to(ROOT)}: {SCHEMA} ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,6 @@
+name: profiles.idis_pack3
+version: 0.1.0
+layer: profiles
+paths: [components/profiles/idis_pack3/cosem, components/profiles/idis_pack3/mapper_idis]
+dependencies: [protocol.dlms, services.mbus, services.push, domain.common, domain.telemetry.events, domain.telemetry.freeze, domain.power_control.load_control, domain.metering, domain.power_control.tariff]
+legacy: false

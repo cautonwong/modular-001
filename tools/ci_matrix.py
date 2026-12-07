@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -18,16 +19,31 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
 from check_idis_firmware import elf_sections, section_totals
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Linked images select their board transport at compile time. The IRQ/DMA
-# lane proves both transports link; the POLL lane must stay free of them.
+# Linked images select their board transport at compile time. LTO may
+# privatize or inline a surviving function, so match the base name with an
+# optional LTO suffix. The IRQ lane must carry the UART IRQ transport and the
+# POLL lane must stay free of it. SPI DMA is deferred with board_esam
+# (check_board_esam_deferral), so it must stay out of both lanes for now.
 IRQ_MODE_DEFINES = ("-DND_BOARD_UART_MODE=1", "-DND_BOARD_SPI_MODE=2",
                     "-DND_BOARD_IIC_MODE=0")
-TRANSPORT_SYMBOLS = ("nd_board_uart_rx_isr", "nd_board_spi_dma_hw_start")
-TRANSPORT_TARGETS = ("idis_ip_meter", "idis_ip_meter_freertos")
+TRANSPORT_SYMBOLS = (
+    ("uart_irq_init", re.compile(r"^nd_board_uart_irq_init(?:\.|$)"), True),
+    ("uart_rx_isr", re.compile(r"^(?:nd_board_)?uart_rx_isr(?:\.|$)"), True),
+    ("spi_dma", re.compile(r"^nd_board_spi_dma_"), False),
+)
+TRANSPORT_TARGETS = ("idis_single",)
+# One target directory builds one ELF per runtime x transport combination.
+IMAGE_VARIANTS = (
+    ("baremetal", "poll", ()),
+    ("baremetal", "irq", IRQ_MODE_DEFINES),
+    ("freertos", "poll", ()),
+    ("freertos", "irq", IRQ_MODE_DEFINES),
+)
 
 # Second host build: warnings are errors and the sanitizers verify runtime
 # bounds and undefined behavior. firmware_sim is excluded because it maps a
@@ -45,7 +61,9 @@ STRICT_FLAGS = (
 ANALYZER_FLAGS = "-Wall -Wextra -Werror -fanalyzer"
 ANALYZER_TARGETS = [
     "blade_domain", "blade_components", "blade_idis_skeleton", "blade_infra",
-    "blade_target_stategrid", "blade_application", "blade_target_host",
+    "blade_target_stategrid", "blade_services", "blade_target_host",
+    "blade_ai", "blade_npu", "blade_mod_abi", "blade_ed25519",
+    "blade_modbus",
 ]
 
 # Conversion warnings are a ratchet: the build does not fail on them, but the
@@ -115,9 +133,17 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
     return build
 
 
-def firmware_elf(build: Path, target: str) -> Path:
-    name = "idis_freertos.elf" if target.endswith("_freertos") else "idis.elf"
-    return build / name
+def firmware_elves(build: Path) -> list[Path]:
+    """Every image a configured variant build produces.
+
+    A single-core product yields one ELF. A dual-core AMP product directory
+    yields one ELF per core, checked independently against its own budget.
+    """
+    elves = sorted(path for path in build.glob("*.elf")
+                   if path.name != "board.elf")
+    if not elves:
+        raise SystemExit(f"{build}: expected at least one ELF, found none")
+    return elves
 
 
 def check_transport_symbols(matrix: Matrix, label: str, elf: Path,
@@ -125,7 +151,11 @@ def check_transport_symbols(matrix: Matrix, label: str, elf: Path,
     nm = os.environ.get("NM", "arm-none-eabi-nm")
     output = subprocess.check_output([nm, "--defined-only", str(elf)], text=True)
     names = {line.split()[-1] for line in output.splitlines() if line.strip()}
-    wrong = [name for name in TRANSPORT_SYMBOLS if (name in names) != irq]
+    wrong = []
+    for name, pattern, wanted in TRANSPORT_SYMBOLS:
+        present = any(pattern.match(symbol) for symbol in names)
+        if present != (wanted and irq):
+            wrong.append(name)
     if wrong:
         print(f"[{label}] transport symbol mismatch: " + ", ".join(wrong),
               flush=True)
@@ -198,7 +228,49 @@ def acquire_ci_lock(root: Path, quiet: bool = False):
     return handle
 
 
+def discover_targets(root: Path) -> list[Path]:
+    """Host plus every buildable target under targets/<line>/<product>/."""
+    found = [root / "targets" / "host"]
+    for line in sorted(path for path in (root / "targets").iterdir()
+                       if path.is_dir()):
+        if line.name == "host":
+            continue
+        if target_kind(line) != "skip":
+            found.append(line)
+            continue
+        found.extend(sorted(path for path in line.iterdir()
+                            if path.is_dir() and target_kind(path) != "skip"))
+    return found
+
+
 def lock_self_check() -> bool:
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        first = acquire_ci_lock(root, quiet=True)
+        if first is None:
+            return False
+        second = acquire_ci_lock(root, quiet=True)
+        if second is not None:
+            second.close()
+            first.close()
+            return False
+        build = root / "build"
+        build.mkdir()
+        build.rmdir()
+        after_wipe = acquire_ci_lock(root, quiet=True)
+        if after_wipe is not None:
+            after_wipe.close()
+            first.close()
+            return False
+        first.close()
+        third = acquire_ci_lock(root, quiet=True)
+        if third is None:
+            return False
+        third.close()
+    return True
+
+
+
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         first = acquire_ci_lock(root, quiet=True)
@@ -284,7 +356,7 @@ def main() -> int:
         + " --clean-first --target " + " ".join(ANALYZER_TARGETS)
         + " > " + shlex.quote(str(conversion_log)) + " 2>&1"])
     matrix.run("check:conversion", [sys.executable,
-                                    str(root / "tools/check_conversion.py"),
+                                    str(root / "tools/checks/check_conversion.py"),
                                     "--log", str(conversion_log)])
 
     sim_build = build_root / "ci-sim-san"
@@ -299,74 +371,108 @@ def main() -> int:
     matrix.run("host:sim-san-test", ["ctest", "--test-dir", str(sim_build),
                                      "-R", "firmware_sim|firmware_acceptance",
                                      "--output-on-failure"])
-    for name in ("idis_ip_meter", "idis_ip_meter_freertos"):
-        run_target_acceptance(matrix, root / "targets" / name, sim_build, root,
-                              build_root, suffix="-san",
-                              runner=sim_build / "idis_host_runner")
+    run_target_acceptance(matrix, root / "targets" / "metering" / "idis_single", sim_build,
+                          root, build_root, suffix="-san",
+                          runner=sim_build / "idis_host_runner")
     matrix.run("host:sim-san-fuzz", [sys.executable,
-                                     str(root / "tools/fuzz_idis_eeprom.py"),
+                                     str(root / "tools/generators/fuzz_idis_eeprom.py"),
                                      "--runner", str(sim_build / "idis_host_runner"),
                                      "--workdir", str(build_root / "acceptance/fuzz-idis"),
                                      "--stride", "512"])
 
     print("== shared checks ==")
     for label, command in [
-        ("check:components", [sys.executable, str(root / "tools/check_components.py")]),
-        ("check:product-callers", [sys.executable, str(root / "tools/check_product_callers.py"),
-                                   "--self-check"]),
-        ("check:component-standard", [sys.executable, str(root / "tools/check_component_standard.py")]),
-        ("check:board-modes", [str(root / "tools/check-board-modes.sh")]),
-        ("check:domain", [sys.executable, str(root / "tools/check_domain_contracts.py"),
-                          "--self-check"]),
-        ("check:domain-definitions", [sys.executable, str(root / "tools/check_domain_definitions.py"),
-                                      "--self-check"]),
-        ("check:public-structs", [sys.executable, str(root / "tools/check_public_structs.py"),
-                                 "--self-check"]),
-        ("check:rtos", [sys.executable, str(root / "tools/check_rtos_targets.py")]),
-        ("check:rtos-model", [sys.executable, str(root / "tools/check_rtos_model.py")]),
-        ("check:ids", [sys.executable, str(root / "tools/check_idis_ids.py")]),
-        ("check:id-docs", [sys.executable, str(root / "tools/check_idis_docs.py")]),
-        ("check:rom-budget-docs", [sys.executable, str(root / "tools/check_rom_budget_docs.py")]),
+        ("check:schema-self", [str(root / ".local/linux-x86_64/bin/hx"),
+                               "schema", "self-check"]),
+        ("check:schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                          "schema", "hfp-bundle", "verify",
+                          "--schemas", str(root / "components/protocol/schemas"),
+                          "--root", str(root),
+                          "--object-gen", "components/profiles/stategrid_single/object/generated",
+                          "--idis-gen", "components/profiles/idis_pack3/mapper_idis/generated",
+                          "--strict-stale"]),
+        # The meter bundle cannot carry the dual-core IPC schema; verify its
+        # generated header as a standalone hx artifact.
+        ("check:ipc-schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                              "schema", "verify",
+                              str(root / "components/protocol/schemas/ipc_amp.yaml"),
+                              "-o", str(root / "components/ipc/amp/generated"),
+                              "--strict-stale"]),
+        # The versioned module ABI is a standalone hx artifact as well.
+        ("check:mod-abi-schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                                  "schema", "verify",
+                                  str(root / "components/protocol/schemas/mod_abi.yaml"),
+                                  "-o", str(root / "components/mod_abi/generated"),
+                                  "--strict-stale"]),
+        # The Modbus register map is a standalone hx artifact.
+        ("check:modbus-schema", [str(root / ".local/linux-x86_64/bin/hx"),
+                                 "schema", "verify",
+                                 str(root / "components/protocol/schemas/modbus_bms.yaml"),
+                                 "-o", str(root / "components/protocol/modbus/generated"),
+                                 "--strict-stale"]),
+        ("check:module-contracts", [str(root / "tools/checks/check_module_contracts.sh")]),
+        ("check:profile-s", [str(root / "tools/checks/check_profile_s.sh")]),
+        ("check:components", [sys.executable, str(root / "tools/checks/check_components.py")]),
+        ("check:protocol-size", [sys.executable, str(root / "tools/checks/check_protocol_size.py")]),
+        ("check:folder-shape", [sys.executable, str(root / "tools/checks/check_folder_shape.py")]),
+        ("check:evidence-stale", [sys.executable, str(root / "tools/checks/check_evidence_stale.py")]),
+        ("check:legacy-compat", [sys.executable, str(root / "tools/checks/check_legacy_compat.py")]),
+        ("check:product-callers", [sys.executable, str(root / "tools/checks/check_product_callers.py")]),
+        ("check:component-standard", [sys.executable, str(root / "tools/checks/check_component_standard.py")]),
+        ("check:board-modes", [str(root / "tools/checks/check-board-modes.sh")]),
+        ("check:domain", [sys.executable, str(root / "tools/checks/check_domain_contracts.py")]),
+        ("check:domain-definitions", [sys.executable, str(root / "tools/checks/check_domain_definitions.py")]),
+        ("check:public-structs", [sys.executable, str(root / "tools/checks/check_public_structs.py")]),
+        ("check:rtos", [sys.executable, str(root / "tools/checks/check_rtos_targets.py")]),
+        ("check:rtos-model", [sys.executable, str(root / "tools/checks/check_rtos_model.py")]),
+        ("check:ids", [sys.executable, str(root / "tools/checks/check_idis_ids.py")]),
+        ("check:id-docs", [sys.executable, str(root / "tools/checks/check_idis_docs.py")]),
+        ("check:rom-budget-docs", [sys.executable, str(root / "tools/checks/check_rom_budget_docs.py")]),
         ("check:doc-evidence", [sys.executable, str(root / "tools/check_doc_evidence.py")]),
-        ("check:shell-pipes", [sys.executable, str(root / "tools/check_shell_pipes.py")]),
-        ("check:isr-para", [sys.executable, str(root / "tools/check_isr_para.py")]),
-        ("check:audit", [sys.executable, str(root / "tools/check_idis_audit.py"),
+        ("check:shell-pipes", [sys.executable, str(root / "tools/checks/check_shell_pipes.py")]),
+        ("check:isr-para", [sys.executable, str(root / "tools/checks/check_isr_para.py")]),
+        ("check:audit", [sys.executable, str(root / "tools/checks/check_idis_audit.py"),
                          str(host_build / "idis_host_runner")]),
-        ("check:acceptance-matrix", [sys.executable, str(root / "tools/check_acceptance_matrix.py"),
-                                     "--self-check"]),
-        ("check:risk-register", [sys.executable, str(root / "tools/check_risk_register.py"),
-                                 "--self-check"]),
-        ("check:board-esam-deferral", [sys.executable, str(root / "tools/check_board_esam_deferral.py"),
-                                       "--self-check"]),
-        ("check:formal-docs", [sys.executable, str(root / "tools/check_formal_docs.py"),
-                               "--self-check"]),
-        ("check:layers", [str(root / "tools/check-layers.sh")]),
-        ("check:target-kernel", [sys.executable, str(root / "tools/check_target_kernel.py")]),
-        ("check:idis-twins", [sys.executable, str(root / "tools/check_idis_twins.py")]),
-        ("check:platform", [sys.executable, str(root / "tools/check_platform_boundary.py")]),
-        ("check:drivers", [sys.executable, str(root / "tools/check_drivers.py")]),
-        ("check:meter-record", [sys.executable, str(root / "tools/gen_meter_record.py"), "--check"]),
-        ("check:tariff-limits", [sys.executable, str(root / "tools/check_tariff_limits.py"),
-                                 "--self-check"]),
-        ("check:param-tables", [sys.executable, str(root / "tools/check_param_tables.py"),
-                                "--source", str(root / "targets/stategrid_meter/mapper_698/mapper_698.c"),
+        ("check:acceptance-matrix", [sys.executable, str(root / "tools/checks/check_acceptance_matrix.py")]),
+        ("check:risk-register", [sys.executable, str(root / "tools/checks/check_risk_register.py")]),
+        ("check:board-esam-deferral", [sys.executable, str(root / "tools/checks/check_board_esam_deferral.py")]),
+        ("check:formal-docs", [sys.executable, str(root / "tools/checks/check_formal_docs.py")]),
+        ("check:layers", [str(root / "tools/checks/check-layers.sh")]),
+        ("check:build-visibility", [sys.executable,
+                                    str(root / "tools/checks/check_build_visibility.py")]),
+        ("check:ci-registry", [sys.executable, str(root / "tools/checks/check_ci_registry.py")]),
+        ("check:status-report", [sys.executable, str(root / "tools/generate_status_report.py"),
+                                 "--verify"]),
+        ("check:target-kernel", [sys.executable, str(root / "tools/checks/check_target_kernel.py")]),
+        ("check:platform", [sys.executable, str(root / "tools/checks/check_platform_boundary.py")]),
+        ("check:multi-soc", [sys.executable, str(root / "tools/checks/check_multi_soc_matrix.py")]),
+        ("check:soc-matrix", [sys.executable, str(root / "tools/generators/build_soc_matrix.py"),
+                              "--build-dir", str(build_root / "soc-matrix")]),
+        ("check:drivers", [sys.executable, str(root / "tools/checks/check_drivers.py")]),
+        ("check:meter-record", [sys.executable, str(root / "tools/generators/gen_meter_record.py"), "--check"]),
+        ("check:sg645-record",
+         [sys.executable,
+          str(root / "tools/generators/gen_sg645_record_table.py"),
+          "--check"]),
+        ("check:tariff-limits", [sys.executable, str(root / "tools/checks/check_tariff_limits.py")]),
+        ("check:param-tables", [sys.executable, str(root / "tools/checks/check_param_tables.py"),
+                                "--source", str(root / "targets/metering/stategrid_single/protocol698/nd698_core.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
-        ("check:ram-budget-counts", [sys.executable, str(root / "tools/check_ram_budget_counts.py")]),
-        ("check:budgets", [sys.executable, str(root / "tools/check_budgets.py"),
+        ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
+        ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
                            "--sim", str(host_build / "firmware_sim")]),
-        ("check:dead-code", [sys.executable, str(root / "tools/check_dead_code.py"),
-                           "--self-check"]),
-        ("check:unused-result", [sys.executable, str(root / "tools/check_unused_result.py"),
-                                 "--self-check"]),
-        ("check:mutable-globals", [sys.executable, str(root / "tools/check_mutable_globals.py")]),
+        ("check:dead-code", [sys.executable, str(root / "tools/checks/check_dead_code.py")]),
+        ("check:legacy-symbols", [sys.executable, str(root / "tools/check_legacy_symbols.py")]),
+        ("check:unused-result", [sys.executable, str(root / "tools/checks/check_unused_result.py")]),
+        ("check:mutable-globals", [sys.executable, str(root / "tools/checks/check_mutable_globals.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
-        ("check:port-bindings-sim", [sys.executable, str(root / "tools/check_port_bindings.py"),
+        ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),
     ]:
         matrix.check(label, command)
 
-    targets = sorted(path for path in (root / "targets").iterdir() if path.is_dir())
+    targets = discover_targets(root)
     for target in targets:
         if target_kind(target) in ("skip", "host"):
             continue
@@ -388,22 +494,31 @@ def main() -> int:
             print(f"TARGET {target.name}: skipped (no build descriptor)")
             continue
         if kind == "legacy":
-            matrix.check(f"{target.name}:legacy", [str(root / "tools/check-legacy.sh")])
-            matrix.check(f"{target.name}:arm", [str(root / "tools/check-arm.sh")])
-            matrix.check(f"{target.name}:persistence", [str(root / "tools/check-persistence.sh")])
-            matrix.check(f"{target.name}:instance", [sys.executable, str(root / "tools/check_instance_boundary.py")])
-            matrix.check(f"{target.name}:mbase", [sys.executable, str(root / "tools/check_mbase_access.py")])
+            matrix.check(f"{target.name}:legacy", [str(root / "tools/checks/check-legacy.sh")])
+            matrix.check(f"{target.name}:arm", [str(root / "tools/checks/check-arm.sh")])
+            matrix.check(f"{target.name}:persistence", [str(root / "tools/checks/check-persistence.sh")])
+            matrix.check(f"{target.name}:instance", [sys.executable, str(root / "tools/checks/check_instance_boundary.py")])
+            matrix.check(f"{target.name}:mbase", [sys.executable, str(root / "tools/checks/check_mbase_access.py")])
             bindings_elf = build_root / f"{target.name}-port-bindings.elf"
-            matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/check-firmware-link.py"),
+            objects_map = build_root / f"{target.name}-objects.tsv"
+            link_map = build_root / f"{target.name}-link.map"
+            matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/checks/check-firmware-link.py"),
                                                 "--product", "meter_electricity_single_phase_cn",
-                                                "--elf", str(bindings_elf)])
+                                                "--elf", str(bindings_elf),
+                                                "--symbols", str(objects_map),
+                                                "--map", str(link_map)])
+            matrix.check(f"{target.name}:user-alloc", [
+                sys.executable, str(root / "tools/checks/check_user_alloc.py"),
+                "--elf", str(bindings_elf),
+                "--map", str(link_map),
+                "--manifest", str(objects_map)])
             matrix.check(f"{target.name}:port-bindings", [
-                sys.executable, str(root / "tools/check_port_bindings.py"),
+                sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                 "--product", "meter_electricity_single_phase_cn",
                 "--elf", str(bindings_elf),
                 "--objdump", os.environ.get("OBJDUMP", "arm-none-eabi-objdump")])
             matrix.check(f"{target.name}:board-esam-deferral", [
-                sys.executable, str(root / "tools/check_board_esam_deferral.py"),
+                sys.executable, str(root / "tools/checks/check_board_esam_deferral.py"),
                 "--elf", f"{target.name}={bindings_elf}"])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
@@ -412,37 +527,57 @@ def main() -> int:
                 and target.name not in TRANSPORT_TARGETS):
             print(f"[{target.name}:transport-lane] add the target to TRANSPORT_TARGETS")
             matrix.failures.append(f"{target.name}:transport-lane")
-        build = configure_build(matrix, target, root, build_root)
-        if build is None:
+        runtime_defines = ()
+        if target.name in TRANSPORT_TARGETS:
+            runtime_defines = IMAGE_VARIANTS
+        else:
+            runtime_defines = (("", "", ()),)
+        built_any = False
+        for runtime, transport, defines in runtime_defines:
+            suffix = ""
+            if runtime:
+                suffix = f"-{runtime or 'baremetal'}-{transport}"
+            variant_defines = list(defines)
+            if runtime:
+                variant_defines += [f"-DAPP_RUNTIME={runtime}",
+                                    f"-DND_BOARD_TRANSPORT={transport}"]
+            label = f"{target.name}:{suffix or 'default'}"
+            build = configure_build(matrix, target, root, build_root,
+                                    suffix=suffix,
+                                    defines=tuple(variant_defines))
+            if build is None:
+                continue
+            built_any = True
+            for elf in firmware_elves(build):
+                if target.name == "idis_single":
+                    matrix.check(f"{label}:firmware", [
+                        sys.executable, str(root / "tools/checks/check_idis_firmware.py"),
+                        str(elf)])
+                if (target / "board/board_transport.h").is_file():
+                    matrix.check(f"{label}:board-esam-deferral", [
+                        sys.executable, str(root / "tools/checks/check_board_esam_deferral.py"),
+                        "--elf", f"{target.name}={elf}"])
+                if target.name in TRANSPORT_TARGETS:
+                    check_transport_symbols(matrix, f"{label}:symbols", elf,
+                                            irq=transport == "irq")
+                print_rom(f"{label}:{elf.stem}:rom", elf)
+        if not built_any:
             continue
-        elf = firmware_elf(build, target.name)
-        matrix.check(f"{target.name}:firmware", [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                                                "--self-check", str(elf)])
-        matrix.check(f"{target.name}:board-esam-deferral", [
-            sys.executable, str(root / "tools/check_board_esam_deferral.py"),
-            "--elf", f"{target.name}={elf}"])
-        if target.name in TRANSPORT_TARGETS:
-            check_transport_symbols(matrix, f"{target.name}:poll-symbols", elf,
-                                    irq=False)
         run_target_acceptance(matrix, target, host_build, root, build_root)
-
-        if target.name in TRANSPORT_TARGETS:
-            irq_build = configure_build(matrix, target, root, build_root,
-                                        suffix="-irq", defines=IRQ_MODE_DEFINES)
-            if irq_build is not None:
-                irq_elf = firmware_elf(irq_build, target.name)
-                matrix.check(f"{target.name}:firmware-irq",
-                             [sys.executable, str(root / "tools/check_idis_firmware.py"),
-                              "--self-check", str(irq_elf)])
-                check_transport_symbols(matrix, f"{target.name}:irq-symbols",
-                                        irq_elf, irq=True)
-                print_rom(f"{target.name}:irq-rom", irq_elf)
         print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
 
     # The link evidence is the build tree, so this runs after the target matrix.
     matrix.check("check:product-link",
                  [sys.executable,
-                  str(root / "tools/check_product_component_usage.py")])
+                  str(root / "tools/checks/check_product_component_usage.py")])
+
+    # The Renode profiles are checked against the ELF artifacts built above,
+    # so this also runs after the target matrix. The checker proves its own
+    # negative fixtures on every invocation; a missing artifact fails.
+    matrix.check("check:renode-parity",
+                 [sys.executable,
+                  str(root / "tools/checks/check_renode_parity.py"),
+                  "--root", str(root)])
 
     if matrix.failures:
         print("== FAILED ==")

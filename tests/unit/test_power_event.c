@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "domain/events/power_event.h"
-#include "application/adapters/dl698/event_oad_view.h"
+#include "domains/telemetry/events/power_event.h"
+#include "targets/metering/stategrid_single/protocol698/event_oad_view.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -14,7 +14,10 @@ static void test_power_event_close_time_selector(void)
 
 static void test_power_resume_folds_and_clears_low_power_counters(void)
 {
-    nd_event_power_resume_state_t state = {
+    nd_event_power_resume_state_storage_t storage;
+    nd_event_power_resume_state_t *state =
+        nd_event_power_resume_state_of(&storage);
+    nd_event_power_resume_view_t view = {
         .power_off_acc = 10,
         .power_off_low = 1,
         .cover_open_acc = 20,
@@ -22,17 +25,20 @@ static void test_power_resume_folds_and_clears_low_power_counters(void)
         .power_abnormal_acc = 30,
         .power_abnormal_low = 3,
     };
+    nd_event_power_resume_set(state, &view);
 
-    nd_event_power_resume(&state);
-    TEST_ASSERT_EQUAL_UINT32(11, state.power_off_acc);
-    TEST_ASSERT_EQUAL_UINT32(22, state.cover_open_acc);
-    TEST_ASSERT_EQUAL_UINT32(33, state.power_abnormal_acc);
-    TEST_ASSERT_EQUAL_UINT32(0, state.power_off_low);
-    TEST_ASSERT_EQUAL_UINT32(0, state.cover_open_low);
-    TEST_ASSERT_EQUAL_UINT32(0, state.power_abnormal_low);
+    nd_event_power_resume(state);
+    nd_event_power_resume_get(state, &view);
+    TEST_ASSERT_EQUAL_UINT32(11, view.power_off_acc);
+    TEST_ASSERT_EQUAL_UINT32(22, view.cover_open_acc);
+    TEST_ASSERT_EQUAL_UINT32(33, view.power_abnormal_acc);
+    TEST_ASSERT_EQUAL_UINT32(0, view.power_off_low);
+    TEST_ASSERT_EQUAL_UINT32(0, view.cover_open_low);
+    TEST_ASSERT_EQUAL_UINT32(0, view.power_abnormal_low);
 
-    nd_event_power_resume(&state);
-    TEST_ASSERT_EQUAL_UINT32(11, state.power_off_acc);
+    nd_event_power_resume(state);
+    nd_event_power_resume_get(state, &view);
+    TEST_ASSERT_EQUAL_UINT32(11, view.power_off_acc);
 }
 
 int main(void)

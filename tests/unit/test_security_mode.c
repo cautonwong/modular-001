@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/security_mode_map.h"
-#include "domain/security/security_mode.h"
+#include "targets/metering/stategrid_single/app/security_mode_map.h"
+#include "domains/common/security/security_mode.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -1,0 +1,6 @@
+name: target.metering.stategrid_single.protocol698
+version: 0.1.0
+layer: product
+paths: [targets/metering/stategrid_single/protocol698]
+dependencies: [target.metering.stategrid_single.metering]
+legacy: true

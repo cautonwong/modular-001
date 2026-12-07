@@ -1,6 +1,6 @@
 # DDD / Clean Architecture refactor — todo
 
-Goal: restructure Blade into `domain/`, `application/`, `infra/`, `targets/`
+Goal: restructure Blade into `domains/`, `application/`, `infra/`, `targets/`
 (composition root), obeying: user alloc of all resources, aggregate + aggregate
 root + bounded context, consumer-defined interfaces, composition root, opaque
 pointers.
@@ -16,7 +16,7 @@ Persistence must stay byte-compatible with existing meters.
 
 ## Layer decision
 DDD is four layers:
-1. `domain/`      aggregates, aggregate roots, domain services, bounded contexts
+1. `domains/`      aggregates, aggregate roots, domain services, bounded contexts
 2. `application/` use cases and protocol adapters
 3. `infra/`       SOCes / boards / interrupt / RTOSes / HALes
 4. `targets/`     composition root, the only place that sees all three
@@ -61,7 +61,7 @@ Cross-cutting:
 - No global mutable state in domain or application.
 
 ## Build baseline
-- `tools/legacy_baseline.py` parses the IAR `.ewp`, compiles all 117 sources with
+- `tools/lib/legacy_baseline.py` parses the IAR `.ewp`, compiles all 117 sources with
   arm-none-eabi-gcc, and reports failures grouped by first error.
 - Result: sources=117 ok=117 failed=0 missing_files=0.
 - Fixes that unblocked it: newlib `pid_t` guard, GCC `__no_init` attribute,
@@ -69,7 +69,7 @@ Cross-cutting:
   updated for the moved `infra/kernel` files.
 - `packages/kernel/resource.c` is not in the IAR project, so it stays out of the
   baseline; its enums are declared after use upstream.
-- `tools/check-legacy.sh` remains a smaller, faster subset check.
+- `tools/checks/check-legacy.sh` remains a smaller, faster subset check.
 
 ## Progress
 - [x] Ground: infra / kernel / drivers
@@ -77,17 +77,17 @@ Cross-cutting:
 - [x] Ground: allocation, aggregates, globals
 - [x] Ground: domain packages (energy, demand, measurement, tariff, events)
 - [x] Scaffold: allocator port, Unity 2.6.0, CMake + ctest, layer check, ARM check
-- [x] Unit 2: `domain/metering` opaque aggregate + energy book + legacy codec + tests
-- [x] Unit 2b: `domain/metering/demand` sliding-window aggregate, no malloc, tests
-- [x] Unit 3a: `domain/common/calendar` date, time, BCD, weekday, legacy day math + tests
-- [x] Unit 3b: `domain/tariff` interval lookup, holiday, rest day, day table, fee + tests
-- [x] Unit 3c: `domain/common/parameter_store` port, infra RAM table, legacy tariff parser + tests
-- [ ] Unit 4: `domain/events` + `domain/freeze`
-- [x] Unit 5: `domain/load_control` relay command state machine + tests
-- [x] Unit 5b: `domain/load_control` feedback, LED blink, misoperation + tests
+- [x] Unit 2: `domains/metering` opaque aggregate + energy book + legacy codec + tests
+- [x] Unit 2b: `domains/metering/demand` sliding-window aggregate, no malloc, tests
+- [x] Unit 3a: `domains/common/calendar` date, time, BCD, weekday, legacy day math + tests
+- [x] Unit 3b: `domains/power_control/tariff` interval lookup, holiday, rest day, day table, fee + tests
+- [x] Unit 3c: `domains/common/parameter_store` port, infra RAM table, legacy tariff parser + tests
+- [ ] Unit 4: `domains/telemetry/events` + `domains/telemetry/freeze`
+- [x] Unit 5: `domains/power_control/load_control` relay command state machine + tests
+- [x] Unit 5b: `domains/power_control/load_control` feedback, LED blink, misoperation + tests
 - [x] Unit 6a: `application/metering` one-second use case; composition root now only wires
-- [x] Unit 7a: `infra/memory/arena` implements the allocator port + host composition test
-- [x] Unit 7b: `domain/common/store` port, `infra/memory/byte_store`, legacy energy store adapter
+- [x] Unit 7a: `components/storage/memory/arena` implements the allocator port + host composition test
+- [x] Unit 7b: `domains/common/store` port, `components/storage/memory/byte_store`, legacy energy store adapter
 - [x] Unit 7c: move `fifo` to `infra/kernel`, drop debug globals, host tests;
       legacy header forwards to the new one until callers migrate
 - [x] Unit 7d: move `list` and `bitarithm` to `infra/kernel`; fix the broken
@@ -100,47 +100,47 @@ Cross-cutting:
       update solution and IAR paths; baseline stays 117/117
 - [x] Unit 7h: move `dl698`, `dl645`, `dlms` into `application/adapters`
 - [x] Unit 7i: move `instances` to `targets`, merging stategrid under the existing
-      `targets/stategrid_meter`; tools and IAR paths updated; baseline 117/117
-- [x] Unit 7j: move `packages/meterbase` to `domain/meterbase` as a staging area;
+      `targets/metering/stategrid_single`; tools and IAR paths updated; baseline 117/117
+- [x] Unit 7j: move `packages/meterbase` to `domains/meterbase` as a staging area;
       new-code tests and strict checks are narrowed to migrated contexts
 - [x] Unit 7k: move `applications` to `application/apps`; update solution, IAR
       and tool paths; baseline stays 117/117
 - [x] Unit 7l: move `packages/test` to `tests/legacy` and kernel build files to
       `infra/kernel/build`; the `packages` directory is gone
-- [x] Unit 7m: split `domain/meterbase` into `domain/{metering,tariff,events,freeze,
+- [x] Unit 7m: split `domains/meterbase` into `domains/{metering,tariff,events,freeze,
       load_control,display}/legacy`; dead app files to `application/meterbase/unbuilt`
-- [ ] Unit 4: `domain/events` + `domain/freeze` clean rewrites (legacy moved, not rewritten)
-- [x] Unit 4a: `domain/events/duration` debounce state machine + 6 tests
-- [x] Unit 4b: `domain/events/{over_current,cover_open,power_off}` + 12 tests
+- [ ] Unit 4: `domains/telemetry/events` + `domains/telemetry/freeze` clean rewrites (legacy moved, not rewritten)
+- [x] Unit 4a: `domains/telemetry/events/duration` debounce state machine + 6 tests
+- [x] Unit 4b: `domains/telemetry/events/{over_current,cover_open,power_off}` + 12 tests
 - [x] Unit 4c: legacy over-current, cover-open and power-off call sites now use the
       new modules; IAR project compiles 121 sources
 - [x] Unit 4d: emu error, relay error, RTC error, power abnormal and neutral current
       migrated too; `event_duration_pro` removed; IAR project compiles 123 sources
-- [x] Unit 4e: `domain/freeze/schedule` periodic, month, bill and instant triggers
+- [x] Unit 4e: `domains/telemetry/freeze/schedule` periodic, month, bill and instant triggers
       + 13 tests; legacy judges now call them; IAR project compiles 124 sources
-- [x] Unit 4f: `domain/freeze/backfill` day and settlement catch-up + 12 tests and
+- [x] Unit 4f: `domains/telemetry/freeze/backfill` day and settlement catch-up + 12 tests and
       `nd_calendar_from_total_day`; legacy power-on handlers now call them;
       IAR project compiles 125 sources
 - [x] Unit 4g: `nd_event_duration_start` for the power-down path; power-off and
       power-abnormal low-power handlers no longer set active flags themselves
 - [x] Unit 6a: `legacy_baseline.py` now relocatable-links the whole IAR object set
-      and rejects internal undefined symbols; it found `domain/common/calendar.c`
+      and rejects internal undefined symbols; it found `domains/common/calendar.c`
       missing from the .ewp, which is now added. 127 sources, 0 undefined.
-- [x] Unit 4h: `domain/freeze/sequence` rollback and recovery rules + 6 tests;
+- [x] Unit 4h: `domains/telemetry/freeze/sequence` rollback and recovery rules + 6 tests;
       `gs_freeze.c` sequence paths now call them
 - [x] Unit 3d: tariff lookup migrated to `nd_tariff_table_t`;
-      `targets/stategrid_meter/tariff_lookup.c` selects through the domain,
+      `targets/metering/stategrid_single/tariff_lookup.c` selects through the domain,
       `tariff_lookup_eeprom.c` supplies the EEPROM parameter store;
       `GetFeeTab`/`GetTOUFee` now call it and `FeeTable_CmpFind` is deleted;
       4 adapter tests; IAR project compiles 131 sources
 - [x] Unit 5c: load control migrated to `load_control_state_t`;
-      `targets/stategrid_meter/relay_control_adapter.c` bridges the legacy
+      `targets/metering/stategrid_single/relay_control_adapter.c` bridges the legacy
       control block, the relay outputs, LEDs, events and 645 reports;
       `do_relay`/`relay_led_ctl` now call it and `Relay_Sec_Task` is deleted;
       domain gained the transition flag, limit getter and relay-state getter;
       IAR project compiles 134 sources
 - [x] Unit 2c: metering energy migrated to `metering_state_t`;
-      `targets/stategrid_meter/metering_energy_adapter.c` imports and exports
+      `targets/metering/stategrid_single/metering_energy_adapter.c` imports and exports
       the legacy arrays, and `Energy_Meter`, power-off, clear, set and the two
       int64 getters now use the aggregate. The book now carries pending
       fractions and pending month fractions on zero-pulse calls, and the
@@ -168,7 +168,7 @@ Cross-cutting:
       application/target callers now include `applications.h` explicitly.
       137/137 compile and link.
 - [x] Unit 9d: Record group moved out of `applications.h` into
-      `domain/events/legacy/gs_record.h`: the three record structs, two enums
+      `domains/telemetry/events/legacy/gs_record.h`: the three record structs, two enums
       and 13 record prototypes. `gs_record.h` is now self-contained with
       stdint and forward declarations. Umbrella 282 -> 213 lines.
 - [x] Unit 9e: `applications.h` deleted. 77 includers rewritten to specific
@@ -181,7 +181,7 @@ Cross-cutting:
       `nd_get`/`nd_set`/`nd_action` map accessors instead of the target
       `resource_map_698`, so the target include is gone. The hardware ESAM
       implementation moved from `application/adapters/dl698/fr_698_esam.c` to
-      `infra/security/esam/fr_698_esam.c`; the application header stays as the
+      `components/security/esam/fr_698_esam.c`; the application header stays as the
       consumer-declared interface. IAR project updated, 137/137 link clean.
 - [x] Unit 10b: dl698 time and security parameters. `dl698_time` reimplements
       the date checks, interval conversion and epoch conversion on the calendar
@@ -207,8 +207,8 @@ Cross-cutting:
       offsets unchanged.
 - [x] Unit 11a: portability seams. `application/ports/platform` owns the
       watchdog and event-output port, implemented by
-      `targets/stategrid_meter/platform_adapter.c` and bound at startup.
-      `domain/common/status.h` holds the platform-neutral power and event
+      `targets/metering/stategrid_single/platform_adapter.c` and bound at startup.
+      `domains/common/status.h` holds the platform-neutral power and event
       values. dl698 has no direct target or SoC includes left. The top-level
       design for multiple SoC, board, RTOS and domain variants is in
       `docs/portability.md`. 144/144 compile and link, 34/34 host tests.
@@ -241,7 +241,7 @@ Cross-cutting:
 - [x] Unit 12c: component manifests, products and wiring. Domain, application
       and infra modules have component manifests; `products/` describes the
       single-phase meter, water, gas, PLC and RF assemblies;
-      `tools/check_components.py` enforces metadata and include direction and
+      `tools/checks/check_components.py` enforces metadata and include direction and
       runs from `check-legacy.sh`. The kernel tick path publishes second and
       power events, and `infra/channel/fifo_channel` bridges legacy FIFOs to
       `nd_channel`. 147/147 compile and link, 37/37 host tests.
@@ -290,14 +290,14 @@ Cross-cutting:
       150/150 compile and link, 38/38 host tests.
 - [x] Unit 12j: infra meter status port. `infra/board/meter_status.h`
       declares the meter type, metering-chip error state and ESAM power state
-      that board and security code consume. `targets/stategrid_meter/meter_status_adapter.c`
+      that board and security code consume. `targets/metering/stategrid_single/meter_status_adapter.c`
       implements it over the legacy control block. `ndv_RN8209.c`, `esam_pro.c`
       and `nidavellir.c` no longer include `kernel/legacy_control_block.h` or
       touch `mbase_cb` for these fields. 151/151 compile and link, 38/38 host
       tests.
-- [x] Unit 12k: ESAM status port. `infra/security/esam/esam_status.h`
+- [x] Unit 12k: ESAM status port. `components/security/esam/esam_status.h`
       declares chip abnormal, key state, auth-on, meter number update and the
-      three auth timeouts. `targets/stategrid_meter/esam_status_adapter.c`
+      three auth timeouts. `targets/metering/stategrid_single/esam_status_adapter.c`
       implements them over the legacy block and keeps the meter number save at
       the old static EEPROM slice. `fr_698_esam.c` no longer includes
       `kernel/legacy_control_block.h` or touches `mbase_cb`; ESAM power and
@@ -310,7 +310,7 @@ Cross-cutting:
       including the target `port.h`; `fr_698_esam.c` stopped including
       `cpu_surport.h` and uses `ND_AC_POWER_ON`. No infra file includes
       `port.h` now. 152/152 compile and link, 38/38 host tests.
-- [x] Unit 12m: pin header move. `targets/stategrid_meter/pin_function_def.h`
+- [x] Unit 12m: pin header move. `targets/metering/stategrid_single/pin_function_def.h`
       now lives at `infra/board/stategrid_meter/pin_function_def.h`. The 23
       consumers and both IAR project files use the new path. Content is
       unchanged; the next step is splitting the GPIO macros into semantic board
@@ -335,13 +335,13 @@ Cross-cutting:
       explicit pin numbers per peripheral. The IAR header entries are gone.
       `board_io.c` is now the only source that touches GPIO registers.
       153/153 compile and link, 38/38 host tests.
-- [x] Unit 12q: first consumer ports. `domain/display/backlight` exposes
-      `nd_backlight_set`; `domain/load_control/relay_status` exposes
+- [x] Unit 12q: first consumer ports. `domains/common/display/backlight` exposes
+      `nd_backlight_set`; `domains/power_control/load_control/relay_status` exposes
       `nd_relay_status_is_off`. Display and runstatus code no longer include
       `board_io.h`. The stategrid target binds both ports to `board_io` before
       `dev_init`, and host tests cover bound and unbound dispatch.
       157/157 compile and link, 40/40 host tests.
-- [x] Unit 12r: metering input port. `domain/metering/metering_input` exposes
+- [x] Unit 12r: metering input port. `domains/metering/metering_input` exposes
       temperature and battery reads with the old raw ADC values. The stategrid
       adapter maps them to the board ADC channels and is bound in the
       composition root. `electrical_measurement.c` no longer includes board_io
@@ -353,14 +353,14 @@ Cross-cutting:
       ADC channel ids moved to `meter_config.h`; UART index ids moved to
       `uart_driver.h`. 165/165 compile and link, 41/41 host tests.
 - [x] Unit 12t: platform boundary. Moved `infra/board` to
-      `targets/stategrid_meter/board`. Moved the board-dependent nidavellir,
+      `targets/metering/stategrid_single/board`. Moved the board-dependent nidavellir,
       time_link, SoC ISR and ESAM sources into target `rtos`, `soc` and
-      `security` directories. Added `tools/check_platform_boundary.py`, wired
+      `security` directories. Added `tools/checks/check_platform_boundary.py`, wired
       into `check-legacy.sh`; non-staging platform includes and RTOS calls now
       fail. Platform boundary staging is now zero.
       165/165 compile and link, 41/41 host tests.
 - [x] Unit 12u: application/apps platform cleanup. Moved the product entry and
-      display files to `targets/stategrid_meter`, moved app_msta to
+      display files to `targets/metering/stategrid_single`, moved app_msta to
       `targets/msta/apps`, and moved the app test cases to `tests/legacy`.
       application/apps no longer includes platform headers or calls RTOS APIs.
       Staging debt dropped from 116 to 18 entries, all in the dl645 adapter and
@@ -376,7 +376,7 @@ Cross-cutting:
       boundary checker to `nidavellir.h`, `kernel/*` and `nidavellir/*`.
       Recorded the current 41 legacy kernel-header dependencies in
       `tools/platform_boundary_baseline.txt`; new violations fail. Debt is
-      concentrated in domain/events legacy, dl698/dl645 adapters and the
+      concentrated in domains/telemetry/events legacy, dl698/dl645 adapters and the
       remaining application apps. 170/170 compile and link, 43/43 host tests.
 - [x] Unit 12y: dl645 adapter decoupled. Added `fr_645_env` accessors for the
       legacy control block, APDU cache, password index and pipeline view, with
@@ -390,27 +390,27 @@ Cross-cutting:
       instance field access via a `now_ms` config callback. The dl698 adapter
       and component have no kernel/instance/pids include left. Kernel baseline
       drops from 51 to 41 entries. 172/172 compile and link, 43/43 host tests.
-- [x] Unit 12aa: domain/events/legacy cleared. The 11 event and record
-      implementation files moved to `targets/stategrid_meter/events/legacy`
+- [x] Unit 12aa: domains/telemetry/events/legacy cleared. The 11 event and record
+      implementation files moved to `targets/metering/stategrid_single/events/legacy`
       because they directly use the monolith block, EEPROM record addresses and
-      kernel messages. `domain/events/legacy` keeps only the two interface
+      kernel messages. `domains/telemetry/events/legacy` keeps only the two interface
       headers and is no longer in STAGING or the ARM skip list. Kernel baseline
       drops from 41 to 19 entries. 172/172 compile and link, 43/43 host tests.
 - [x] Unit 12ab: remaining kernel baseline cleared. Moved the display, freeze,
       load-control, metering and tariff legacy implementations to
-      `targets/stategrid_meter/*/legacy`. Gave the dlms files a local pipeline
+      `targets/metering/stategrid_single/*/legacy`. Gave the dlms files a local pipeline
       view header and the dl645 component a local pipeline view plus a `now_ms`
       callback. Domain legacy directories now hold only interface headers and
       leave STAGING and the ARM skip list. Kernel baseline drops from 19 to 0.
       172/172 compile and link, 43/43 host tests.
-- [x] Unit 12ac: report and security policies extracted. `domain/report`
+- [x] Unit 12ac: report and security policies extracted. `domains/report`
       owns report flag matching, channel enable parsing, 2015 masking, 3011
-      active-report eligibility and 3320 attribute variants. `domain/security`
+      active-report eligibility and 3320 attribute variants. `domains/common/security`
       owns the exact/wildcard security-mode tables, the permission decision and
       the plain-read OAD allowlists. The adapters keep protocol framing and
       instance access. Ten host tests cover the extracted rules. 174/174 compile
       and link, 45/45 host tests.
-- [x] Unit 12ad: report retry and framing split. `domain/report/report_retry`
+- [x] Unit 12ad: report retry and framing split. `domains/report/report_retry`
       owns command bits, retry delays and counts, PIID, and power-on/off
       eligibility. `fr_report_frames.c` owns the 3011 and 3320/2015 APDU frame
       construction. `fr_report.c` keeps list maintenance, response handling and
@@ -422,7 +422,7 @@ Cross-cutting:
       checks and the encode entry. 177/177 compile and link, 46/46 host tests.
 - [x] Unit 12af: ESAM input and result split. `fr_698_esam_input.c` owns the
       common input setup, SID/octet parsing, temporary buffer binding and RN
-      copy. `domain/security/esam_result` owns ESAM status and verification
+      copy. `domains/common/security/esam_result` owns ESAM status and verification
       result mapping, with an explicit MAC enforcement flag. The adapter keeps
       enforcement off to preserve legacy behavior. 179/179 compile and link,
       47/47 host tests.
@@ -444,7 +444,7 @@ Cross-cutting:
       emits the 0x02/0x0c marker, random bytes, 0x04 and the four ESAM MAC
       bytes, or FF fill on ESAM failure. Both 3011 and normal reports use it.
       Three tail tests added. 180/180 compile and link, 48/48 host tests.
-- [x] Unit 12ak: 698 request permission split. `domain/security/security_request`
+- [x] Unit 12ak: 698 request permission split. `domains/common/security/security_request`
       owns application-link, auth, infrared, terminal-timeout, broadcast/group and
       broadcast-time rules. The adapter only gathers request state and maps
       results. Seven permission tests. 181/181 compile and link, 49/49 host tests.
@@ -512,9 +512,9 @@ Cross-cutting:
 - [x] Handoff document written at `docs/HANDOFF.md` for the next session
 
 ## Unbuilt legacy files (present in the tree, not in the IAR project)
-- domain/metering/legacy: demand.c (kept by user decision; demand is not wired
+- domains/metering/legacy: demand.c (kept by user decision; demand is not wired
   in the current firmware, get_1_Demand returns OBJECT_NOT_EXIST)
-- domain/tariff/legacy: gs_month_bill.c, gs_step_bill.c (kept by user
+- domains/power_control/tariff/legacy: gs_month_bill.c, gs_step_bill.c (kept by user
   decision; no billing handler in the current firmware)
 
 ## Portability design record
@@ -524,11 +524,11 @@ Cross-cutting:
   shared communication boards and board revisions keep the board implementation
   reusable but still selected per target. The composition root calls board
   functions directly. Zephyr mapping uses `gpio_dt_spec` and Zephyr devices
-  inside the board implementation; domain/application never see Zephyr or
+  inside the board implementation; domains/application never see Zephyr or
   devicetree headers.
 - Vendor SoC HAL and RTOS code may stay unchanged under `infra/soc` and
   `infra/rtos`; the product target includes and calls them directly to
-  implement consumer ports. `tools/check_platform_boundary.py` allows platform
+  implement consumer ports. `tools/checks/check_platform_boundary.py` allows platform
   implementation directories and fails shared code that reaches into them.
 
 ## Remaining
@@ -544,7 +544,7 @@ Cross-cutting:
   call `board_io` directly.
 - Do not add a generic RTOS adapter. A product that changes RTOS copies its
   target and build configuration and changes the concrete dependency. The
-  copying stays cheap only while domain/application keep Zephyr and other
+  copying stays cheap only while domains/application keep Zephyr and other
   RTOS headers out.
 - Add a fake board implementation for host tests. A fake RTOS is not needed
   while domain and application stay scheduler-free.
@@ -552,15 +552,15 @@ Cross-cutting:
   `fr_698_security.c` against domain models, keeping the persisted byte layout
   unchanged and adding host tests for each extracted rule.
 - When demand or billing is scheduled, port the legacy behavior into
-  `domain/metering/demand` and `domain/tariff` before enabling it.
+  `domains/metering/demand` and `domains/power_control/tariff` before enabling it.
 - [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,
       tariff, arena, byte store and parameter store + host integration tests
 - [ ] Unit 9: delete legacy surfaces (`applications.h`, `port.h` field macros, monolith)
 
 ## Unit 13 record catalog
-- [x] Moved record/freeze ids to `domain/events/event_id.h`; `targets/stategrid_meter/port.h`
+- [x] Moved record/freeze ids to `domains/telemetry/events/event_id.h`; `targets/metering/stategrid_single/port.h`
       includes it instead of defining the enum and freeze macros.
-- [x] `domain/events/event_catalog.c` maps every handled event id to its record OAD and
+- [x] `domains/telemetry/events/event_catalog.c` maps every handled event id to its record OAD and
       mode (freeze 0-7, start 10, end 11). `recv_record_process` now calls the lookup and
       keeps only storage and reporting glue.
 - [x] 5 host tests cover event pairs, single events, table groups, freeze groups and
@@ -579,8 +579,8 @@ Cross-cutting:
 - crypto has 57 .c files and zero .h, plus a missing `inc/` directory. Not compilable.
 
 ## Unit 2 record
-- `domain/metering/energy.{h,c}`: pure energy book. No allocation, no globals.
-- `targets/stategrid_meter/persistence/legacy_energy_record.h`: frozen 172-byte
+- `domains/metering/energy.{h,c}`: pure energy book. No allocation, no globals.
+- `components/profiles/stategrid_single/persistence/legacy_energy_record.h`: frozen 172-byte
   slice with `_Static_assert` offsets measured from the original headers.
 - `legacy_energy_codec.c`: maps book fields to the legacy record. Checksums and
   the reserved padding word are left to the persistence layer.

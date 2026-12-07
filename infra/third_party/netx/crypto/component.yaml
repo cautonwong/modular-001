@@ -1,0 +1,6 @@
+name: third_party.netx_crypto
+version: 0.1.0
+layer: platform
+paths: [infra/third_party/netx/crypto]
+dependencies: []
+legacy: false

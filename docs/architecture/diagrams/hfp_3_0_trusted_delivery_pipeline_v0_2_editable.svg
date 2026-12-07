@@ -1,0 +1,225 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1440" viewBox="0 0 1920 1440">
+<defs>
+  <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#EA580C" /></marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+  <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5" /></marker>
+  <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488" /></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" /></marker>
+  <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626" /></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" /></marker>
+</defs>
+<rect x="0.0" y="0.0" width="1920.0" height="1440.0" rx="0" fill="#F4F7FB" stroke="none" stroke-width="1.5" />
+<g id="header">
+<text x="32.0" y="52.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="28.0" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 全自动可信交付闭环与验证全景 (双核/NPU/模块隔离 · v0.6)</text>
+<text x="32.0" y="78.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.1" font-weight="400" fill="#475569" text-anchor="start">从单一 Schema 与编译器原生门禁出发，经 CBMC + libFuzzer、TLA+ Trace 回放、逐核 ELF 栈/Arena 预算与 Renode 多核仿真到 HIL 真机闭环</text>
+<rect x="1572.0" y="34.0" width="316.0" height="28.0" rx="6" fill="#EDE9FE" stroke="#C4B5FD" stroke-width="1" />
+<text x="1730.0" y="53.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="700" fill="#5B21B6" text-anchor="middle">图 3 · 五级闭合验证 · 核心工具 &lt;= 10 个</text>
+<line x1="32.0" y1="94.0" x2="1888.0" y2="94.0" stroke="#CBD5E1" stroke-width="2" />
+</g>
+<g id="panel-pipeline">
+<rect x="32.0" y="112.0" width="1856.0" height="336.0" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50.0" y="128.0" width="26.0" height="26.0" rx="6" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="63.0" y="146.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="86.0" y="147.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">五级闭合可信交付流水线 (覆盖多产品线、Profile S/M 与六大 RTOS)</text>
+<text x="1870.0" y="146.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">规则交给构建图、C11 编译器与真实二进制，淘汰 80+ 脆弱正则脚本与模型-代码断链</text>
+<line x1="50.0" y1="164.0" x2="1870.0" y2="164.0" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="50.0" y="176.0" width="340.0" height="214.0" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50.0" y="176.0" width="340.0" height="4.0" rx="2" fill="#0F172A" stroke="none" stroke-width="1.5" />
+<text x="62.0" y="200.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.0" font-weight="800" fill="#0F172A" text-anchor="start">构建图、编译与 Schema</text>
+<rect x="336.0" y="184.0" width="42.0" height="20.0" rx="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1" />
+<text x="357.0" y="197.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#334155" text-anchor="middle">G1</text>
+<text x="62.0" y="220.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="62.0" dy="0.0">• PRIVATE 可见性锁死四平面、产品线与双核边界。</tspan></text>
+<text x="62.0" y="237.9" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="62.0" dy="0.0">• 多架构/多 RTOS 矩阵 -Werror 拦静态缺陷。</tspan></text>
+<text x="62.0" y="255.8" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="62.0" dy="0.0">• nd_*_storage_t 由标准 C11 原生锁死封装。</tspan></text>
+<text x="62.0" y="273.7" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="62.0" dy="0.0">• hx schema hfp-bundle verify 锁 SoA 表、IPC 与模块 ABI。</tspan></text>
+<line x1="62.0" y1="358.0" x2="378.0" y2="358.0" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3,3" />
+<text x="62.0" y="377.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#0F172A" text-anchor="start">拦截: 越层耦合 / 偏移漂移 / 静态缺陷</text>
+<text x="405.0" y="288.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="15" font-weight="900" fill="#64748B" text-anchor="middle">-&gt;</text>
+<rect x="420.0" y="176.0" width="340.0" height="214.0" rx="10" fill="#F5F9FF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="420.0" y="176.0" width="340.0" height="4.0" rx="2" fill="#2563EB" stroke="none" stroke-width="1.5" />
+<text x="432.0" y="200.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.0" font-weight="800" fill="#0F172A" text-anchor="start">CBMC + libFuzzer</text>
+<rect x="706.0" y="184.0" width="42.0" height="20.0" rx="4" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="727.0" y="197.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#FFFFFF" text-anchor="middle">G2</text>
+<text x="432.0" y="220.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="432.0" dy="0.0">• CBMC 作为唯一 C 源码证明，覆盖 A-XDR、698/645、异步存</tspan><tspan x="432.0" dy="14.4">储、掉电头与 AMP IPC 环。</tspan></text>
+<text x="432.0" y="252.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="432.0" dy="0.0">• 变异负例防假绿 (废脆弱语句数钉死)。</tspan></text>
+<text x="432.0" y="270.2" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="432.0" dy="0.0">• libFuzzer + ASan/UBSan 模糊测试全协议、ESAM、NPU 模型</tspan><tspan x="432.0" dy="14.4">头与恢复器。</tspan></text>
+<line x1="432.0" y1="358.0" x2="748.0" y2="358.0" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3,3" />
+<text x="432.0" y="377.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#1E3A8A" text-anchor="start">拦截: 畸形报文越界 / UB / 解析崩溃</text>
+<text x="775.0" y="288.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="15" font-weight="900" fill="#64748B" text-anchor="middle">-&gt;</text>
+<rect x="790.0" y="176.0" width="340.0" height="214.0" rx="10" fill="#FAF5FF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="790.0" y="176.0" width="340.0" height="4.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="802.0" y="200.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.0" font-weight="800" fill="#0F172A" text-anchor="start">TLA+ 与 Trace 回放</text>
+<rect x="1076.0" y="184.0" width="42.0" height="20.0" rx="4" fill="#7C3AED" stroke="#7C3AED" stroke-width="1" />
+<text x="1097.0" y="197.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#FFFFFF" text-anchor="middle">G3</text>
+<text x="802.0" y="220.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="802.0" dy="0.0">• TLC 穷举掉电撕裂、双槽快照、双核 IPC 握手与 power_fsm</tspan><tspan x="802.0" dy="14.4">休眠/掉电抢占。</tspan></text>
+<text x="802.0" y="252.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="802.0" dy="0.0">• 自动导出 Trace 驱动真实 C 代码逐拍比对，彻底闭合模型与实</tspan><tspan x="802.0" dy="14.4">现断链。</tspan></text>
+<text x="802.0" y="284.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="802.0" dy="0.0">• 淘汰无 C 精化的独立 Lean 4 算术模型。</tspan></text>
+<line x1="802.0" y1="358.0" x2="1118.0" y2="358.0" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3,3" />
+<text x="802.0" y="377.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#5B21B6" text-anchor="start">拦截: 掉电撕裂 / 双核竞态 / 模型漂移</text>
+<text x="1145.0" y="288.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="15" font-weight="900" fill="#64748B" text-anchor="middle">-&gt;</text>
+<rect x="1160.0" y="176.0" width="340.0" height="214.0" rx="10" fill="#F2FCFA" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="1160.0" y="176.0" width="340.0" height="4.0" rx="2" fill="#0D9488" stroke="none" stroke-width="1.5" />
+<text x="1172.0" y="200.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.0" font-weight="800" fill="#0F172A" text-anchor="start">逐核 ELF 预算 + Renode</text>
+<rect x="1446.0" y="184.0" width="42.0" height="20.0" rx="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1" />
+<text x="1467.0" y="197.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#334155" text-anchor="middle">G4</text>
+<text x="1172.0" y="220.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1172.0" dy="0.0">• check_elf_budgets.py 逐核/逐槽强制 ROM、RAM、Arena</tspan><tspan x="1172.0" dy="14.4">与完整调用图最坏栈。</tspan></text>
+<text x="1172.0" y="252.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1172.0" dy="0.0">• Renode 直跑真实 .elf 验 WCET &lt;= 2 ms、LPTIM 跨睡、固定</tspan><tspan x="1172.0" dy="14.4">分区跳转与 MPU 越界隔离。</tspan></text>
+<text x="1172.0" y="284.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1172.0" dy="0.0">• 虚拟擦写任意字节断电与双核协同回归。</tspan></text>
+<line x1="1172.0" y1="358.0" x2="1488.0" y2="358.0" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3,3" />
+<text x="1172.0" y="377.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#115E59" text-anchor="start">拦截: 空间/栈超限 / 时基跳变与断电缺陷</text>
+<text x="1515.0" y="288.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="15" font-weight="900" fill="#64748B" text-anchor="middle">-&gt;</text>
+<rect x="1530.0" y="176.0" width="340.0" height="214.0" rx="10" fill="#F2FCF7" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="1530.0" y="176.0" width="340.0" height="4.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1542.0" y="200.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.0" font-weight="800" fill="#0F172A" text-anchor="start">HIL 自动化真机台架</text>
+<rect x="1816.0" y="184.0" width="42.0" height="20.0" rx="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1" />
+<text x="1837.0" y="197.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#334155" text-anchor="middle">G5</text>
+<text x="1542.0" y="220.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1542.0" dy="0.0">• 实测真实断电保持电容余量与 NPU/副核关断。</tspan></text>
+<text x="1542.0" y="237.9" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1542.0" dy="0.0">• 实测微安休眠电流、&lt;=1 ms 局部唤醒与时钟切换。</tspan></text>
+<text x="1542.0" y="255.8" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1542.0" dy="0.0">• 实测真 ESAM 认证、真 NPU 推理耗时与硬件 WDT。</tspan></text>
+<text x="1542.0" y="273.7" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1542.0" dy="0.0">• 未跑 HIL 的物理项永标 pending，绝不造假。</tspan></text>
+<line x1="1542.0" y1="358.0" x2="1858.0" y2="358.0" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3,3" />
+<text x="1542.0" y="377.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#065F46" text-anchor="start">产出: 可追溯证据包 + Ed25519 签名固件/模型</text>
+<rect x="50.0" y="402.0" width="1820.0" height="34.0" rx="8" fill="#0F172A" stroke="#0F172A" stroke-width="1.5" />
+<rect x="62.0" y="408.0" width="68.0" height="22.0" rx="4" fill="#EF4444" stroke="#EF4444" stroke-width="1" />
+<text x="96.0" y="423.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="700" fill="#FFFFFF" text-anchor="middle">熔断回流</text>
+<text x="142.0" y="424.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="700" fill="#F8FAFC" text-anchor="start">任一门禁红灯立即阻断合并与发布 -&gt; 定位根因 (Schema / 代码 / 物理预算) -&gt; 固化 Fuzz 种子或负例 -&gt; 重跑 ./ci.sh</text>
+<text x="1854.0" y="424.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#94A3B8" text-anchor="end">单工作树 .ci.lock 排他锁保障可复现</text>
+</g>
+<g id="panel-engines-deepdive">
+<rect x="32.0" y="464.0" width="1856.0" height="594.0" rx="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2" />
+<rect x="50.0" y="480.0" width="26.0" height="26.0" rx="6" fill="#7C3AED" stroke="#7C3AED" stroke-width="1" />
+<text x="63.0" y="498.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="86.0" y="499.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">四大高收益验证引擎深度拆解 (聚焦真实生产代码与异构硬件语义)</text>
+<text x="1870.0" y="498.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">淘汰重复 Frama-C Eva 玩具后端与无精化 Lean 4，将算力投向源码证明、模糊测试、Trace 回放与多核仿真</text>
+<line x1="50.0" y1="516.0" x2="1870.0" y2="516.0" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="50.0" y="528.0" width="444.0" height="424.0" rx="11" fill="#FCFAFF" stroke="#DDD6FE" stroke-width="1.5" />
+<rect x="50.0" y="528.0" width="444.0" height="5.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="64.0" y="558.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14.6" font-weight="800" fill="#0F172A" text-anchor="start">1. CBMC (唯一 C 源码证明)</text>
+<rect x="344.0" y="540.0" width="136.0" height="22.0" rx="4" fill="#EDE9FE" stroke="#DDD6FE" stroke-width="1" />
+<text x="412.0" y="555.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#5B21B6" text-anchor="middle">符号执行 · 有界证明</text>
+<line x1="64.0" y1="572.0" x2="480.0" y2="572.0" stroke="#E2E8F0" stroke-width="1" />
+<rect x="64.0" y="582.0" width="92.0" height="20.0" rx="4" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="110.0" y="595.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">怎么做 (HOW)</text>
+<text x="64.0" y="616.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">• 直接编译生产 C 源码 + --nondet-static 符号化报文、存储后端与双核 IPC 环</tspan><tspan x="64.0" dy="14.8">索引。</tspan></text>
+<text x="64.0" y="650.1" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">• 开启越界、空指针、除零、有符号溢出、转换与 --unwinding-assertions。</tspan></text>
+<text x="64.0" y="669.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">• NOR 物理清位建模 (mem &amp;= buf) + 失败注入回调；覆盖掉电头与模型签名头解</tspan><tspan x="64.0" dy="14.8">析。</tspan></text>
+<text x="64.0" y="703.5" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">• 以自动化变异负例防假绿，废除脆弱的源码语句数硬钉死。</tspan></text>
+<rect x="64.0" y="782.0" width="108.0" height="20.0" rx="4" fill="#059669" stroke="#059669" stroke-width="1" />
+<text x="118.0" y="795.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">作用是什么 (WHY)</text>
+<text x="64.0" y="816.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">• 数学级证明 A-XDR、698/645 与核间 SPSC 边界在任意输入下零越界、坏 CRC 必</tspan><tspan x="64.0" dy="14.8">拒收。</tspan></text>
+<text x="64.0" y="851.1" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="64.0" dy="0.0">• 证明异步存储引擎跨扇区读改写正确，零越界污染后端数据。</tspan></text>
+<rect x="508.0" y="528.0" width="444.0" height="424.0" rx="11" fill="#F8FCFF" stroke="#BAE6FD" stroke-width="1.5" />
+<rect x="508.0" y="528.0" width="444.0" height="5.0" rx="2" fill="#2563EB" stroke="none" stroke-width="1.5" />
+<text x="522.0" y="558.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14.6" font-weight="800" fill="#0F172A" text-anchor="start">2. libFuzzer (连续模糊测试)</text>
+<rect x="802.0" y="540.0" width="136.0" height="22.0" rx="4" fill="#E0F2FE" stroke="#BAE6FD" stroke-width="1" />
+<text x="870.0" y="555.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#0369A1" text-anchor="middle">覆盖引导 · ASan+UBSan</text>
+<line x1="522.0" y1="572.0" x2="938.0" y2="572.0" stroke="#E2E8F0" stroke-width="1" />
+<rect x="522.0" y="582.0" width="92.0" height="20.0" rx="4" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="568.0" y="595.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">怎么做 (HOW)</text>
+<text x="522.0" y="616.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="522.0" dy="0.0">• 为 dl698、dl645、dlms、modbus、canopen、ESAM、NPU 模型头与恢复器建独</tspan><tspan x="522.0" dy="14.8">立 fuzz 目标。</tspan></text>
+<text x="522.0" y="650.1" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="522.0" dy="0.0">• 接入结构化语料字典，结合 ASan + UBSan 零容错持续变异运行。</tspan></text>
+<text x="522.0" y="669.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="522.0" dy="0.0">• PR 阶段跑全量固化语料库加定额变异；每夜扩展覆盖率并自动归档新种子。</tspan></text>
+<rect x="522.0" y="782.0" width="108.0" height="20.0" rx="4" fill="#059669" stroke="#059669" stroke-width="1" />
+<text x="576.0" y="795.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">作用是什么 (WHY)</text>
+<text x="522.0" y="816.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="522.0" dy="0.0">• 补齐多产品线复杂二进制协议与模型解析器的最大安全验证盲区。</tspan></text>
+<text x="522.0" y="836.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="522.0" dy="0.0">• 稳定捕获多帧状态错误、深层嵌套栈溢出、整数截断与异常载荷崩溃。</tspan></text>
+<rect x="966.0" y="528.0" width="444.0" height="424.0" rx="11" fill="#FFFDF7" stroke="#FDE68A" stroke-width="1.5" />
+<rect x="966.0" y="528.0" width="444.0" height="5.0" rx="2" fill="#D97706" stroke="none" stroke-width="1.5" />
+<text x="980.0" y="558.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14.6" font-weight="800" fill="#0F172A" text-anchor="start">3. TLA+ + Trace 回放</text>
+<rect x="1260.0" y="540.0" width="136.0" height="22.0" rx="4" fill="#FEF3C7" stroke="#FDE68A" stroke-width="1" />
+<text x="1328.0" y="555.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#B45309" text-anchor="middle">掉电/双核/睡眠闭合</text>
+<line x1="980.0" y1="572.0" x2="1396.0" y2="572.0" stroke="#E2E8F0" stroke-width="1" />
+<rect x="980.0" y="582.0" width="92.0" height="20.0" rx="4" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="1026.0" y="595.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">怎么做 (HOW)</text>
+<text x="980.0" y="616.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="980.0" dy="0.0">• 对脉冲日志、双槽快照、并发 Profile、双核 IPC 握手与 power_fsm 睡眠/掉电</tspan><tspan x="980.0" dy="14.8">抢占建规约。</tspan></text>
+<text x="980.0" y="650.1" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="980.0" dy="0.0">• TLC 穷举状态空间并验不变量 (不重算、不混代、活跃绝不误睡、不丢核间消息)。</tspan></text>
+<text x="980.0" y="669.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="980.0" dy="0.0">• 自动导出关键 Trace，在 Host 驱动真实生产 C 实现逐拍断言输出一致。</tspan></text>
+<rect x="980.0" y="782.0" width="108.0" height="20.0" rx="4" fill="#059669" stroke="#059669" stroke-width="1" />
+<text x="1034.0" y="795.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">作用是什么 (WHY)</text>
+<text x="980.0" y="816.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="980.0" dy="0.0">• 捕获单测极难触达的多步掉电撕裂、双核交错与休眠唤醒竞态缺陷。</tspan></text>
+<text x="980.0" y="836.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="980.0" dy="0.0">• 彻底打通模型与 C 代码断链，实现侧任何偏离规约的改动立即红灯。</tspan></text>
+<rect x="1424.0" y="528.0" width="444.0" height="424.0" rx="11" fill="#F7FDFB" stroke="#A7F3D0" stroke-width="1.5" />
+<rect x="1424.0" y="528.0" width="444.0" height="5.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1438.0" y="558.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14.6" font-weight="800" fill="#0F172A" text-anchor="start">4. Renode 多核指令仿真</text>
+<rect x="1718.0" y="540.0" width="136.0" height="22.0" rx="4" fill="#D1FAE5" stroke="#A7F3D0" stroke-width="1" />
+<text x="1786.0" y="555.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.0" font-weight="700" fill="#047857" text-anchor="middle">单/双核 .elf · 周期级</text>
+<line x1="1438.0" y1="572.0" x2="1854.0" y2="572.0" stroke="#E2E8F0" stroke-width="1" />
+<rect x="1438.0" y="582.0" width="92.0" height="20.0" rx="4" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="1484.0" y="595.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">怎么做 (HOW)</text>
+<text x="1438.0" y="616.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1438.0" dy="0.0">• CI 直接加载真实 ARM / RISC-V 单核与双核 .elf，而非仅跑 x86 Host 代理。</tspan></text>
+<text x="1438.0" y="635.3" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1438.0" dy="0.0">• 搭建虚拟多 SoC、IPCC 门铃、LPTIM、WDT、UART/CAN 与 SPI Flash/EEPROM</tspan><tspan x="1438.0" dy="14.8">模型。</tspan></text>
+<text x="1438.0" y="669.4" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1438.0" dy="0.0">• 统计周期数、验 LPTIM 跨睡、Profile S 固定分区跳转、Profile M MPU 越界</tspan><tspan x="1438.0" dy="14.8">拦截与断电。</tspan></text>
+<rect x="1438.0" y="782.0" width="108.0" height="20.0" rx="4" fill="#059669" stroke="#059669" stroke-width="1" />
+<text x="1492.0" y="795.6" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">作用是什么 (WHY)</text>
+<text x="1438.0" y="816.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1438.0" dy="0.0">• 真实暴露目标对齐异常、六大 RTOS 节拍、双核启动与模块 MPU 故障隔离等 x86</tspan><tspan x="1438.0" dy="14.8">盲区。</tspan></text>
+<text x="1438.0" y="851.1" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1438.0" dy="0.0">• 将 90% 的硬件集成、时钟与掉电恢复缺陷前移到每次 PR 阶段自动拦截。</tspan></text>
+<rect x="50.0" y="966.0" width="597.0" height="78.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="50.0" y="966.0" width="5.0" height="78.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
+<text x="66.0" y="987.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">治理极简原则 (工具总数 &lt;= 10)</text>
+<text x="66.0" y="1006.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.7" font-weight="400" fill="#334155" text-anchor="start"><tspan x="66.0" dy="0.0">层级与产品线隔离归构建图，告警与返回值归 -Werror，封装归标准 C11 不透明占位，逐核空间与栈归统一 ELF</tspan><tspan x="66.0" dy="15.0">分析器，告别 84 个正则脚本。</tspan></text>
+<rect x="661.0" y="966.0" width="597.0" height="78.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="661.0" y="966.0" width="5.0" height="78.0" rx="2" fill="#DC2626" stroke="none" stroke-width="1.5" />
+<text x="677.0" y="987.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">防“假通过”: 自动化变异负例检验</text>
+<text x="677.0" y="1006.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.7" font-weight="400" fill="#334155" text-anchor="start"><tspan x="677.0" dy="0.0">持续注入越界放松、CRC 旁路、擦除未清窗、active_mask 漏置位等故障变异体，强制证明 CBMC 与 Trace 回放</tspan><tspan x="677.0" dy="15.0">必须抓错失败。</tspan></text>
+<rect x="1272.0" y="966.0" width="597.0" height="78.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1272.0" y="966.0" width="5.0" height="78.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1288.0" y="987.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">诚实边界声明与证据不可伪造</text>
+<text x="1288.0" y="1006.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.7" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1288.0" dy="0.0">仅在 HIL 实测后的微安休眠电流、局部唤醒波形、真实电容保持余量、真 ESAM 与真 NPU 延迟才标已验证，未实测</tspan><tspan x="1288.0" dy="15.0">项永标 pending。</tspan></text>
+</g>
+<g id="panel-defense-matrix">
+<rect x="32.0" y="1074.0" width="980.0" height="336.0" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50.0" y="1090.0" width="26.0" height="26.0" rx="6" fill="#059669" stroke="#059669" stroke-width="1" />
+<text x="63.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="86.0" y="1109.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">五层纵深防御盲区互补矩阵</text>
+<text x="994.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">精准接力零死角，覆盖单核、双核与 NPU 全链路</text>
+<line x1="50.0" y1="1126.0" x2="994.0" y2="1126.0" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="50.0" y="1138.0" width="944.0" height="34.0" rx="4" fill="#0F172A" stroke="none" stroke-width="1.5" />
+<text x="64.0" y="1160.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.0" font-weight="700" fill="#FFFFFF" text-anchor="start">防线层级</text>
+<text x="250.0" y="1160.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.0" font-weight="700" fill="#FFFFFF" text-anchor="start">擅长捕获的缺陷类型</text>
+<text x="622.0" y="1160.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.0" font-weight="700" fill="#FFFFFF" text-anchor="start">无法覆盖的盲区 (由下游接力)</text>
+<line x1="50.0" y1="1226.0" x2="994.0" y2="1226.0" stroke="#E2E8F0" stroke-width="1" />
+<text x="64.0" y="1203.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.3" font-weight="700" fill="#0F172A" text-anchor="start">G1 构建图 / 编译器 / Schema</text>
+<text x="250.0" y="1194.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="250.0" dy="0.0">跨平面/产品线/双核越界依赖、封装破坏、IPC 与持久化偏移错位</tspan></text>
+<text x="622.0" y="1194.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#334155" text-anchor="start"><tspan x="622.0" dy="0.0">复杂动态报文流、多步掉电/休眠竞态、实时周期</tspan></text>
+<rect x="50.0" y="1226.0" width="944.0" height="54.0" rx="0" fill="#F8FAFC" stroke="none" stroke-width="1.5" />
+<line x1="50.0" y1="1280.0" x2="994.0" y2="1280.0" stroke="#E2E8F0" stroke-width="1" />
+<text x="64.0" y="1257.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.3" font-weight="700" fill="#0F172A" text-anchor="start">G2 CBMC + libFuzzer</text>
+<text x="250.0" y="1248.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="250.0" dy="0.0">畸形协议/模型头越界、NOR 清位违规、核间环越界、解析崩溃与 UB</tspan></text>
+<text x="622.0" y="1248.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#334155" text-anchor="start"><tspan x="622.0" dy="0.0">跨步骤并发掉电/双核时序、指令级硬件外设交互</tspan></text>
+<line x1="50.0" y1="1334.0" x2="994.0" y2="1334.0" stroke="#E2E8F0" stroke-width="1" />
+<text x="64.0" y="1311.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.3" font-weight="700" fill="#0F172A" text-anchor="start">G3 TLA+ + Trace 回放</text>
+<text x="250.0" y="1302.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="250.0" dy="0.0">掉电撕裂、双槽混代、双核 IPC 死锁、活跃态误睡与模型漂移</tspan></text>
+<text x="622.0" y="1302.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#334155" text-anchor="start"><tspan x="622.0" dy="0.0">真实芯片指令周期、逐核静态空间与栈深</tspan></text>
+<rect x="50.0" y="1334.0" width="944.0" height="54.0" rx="0" fill="#F8FAFC" stroke="none" stroke-width="1.5" />
+<line x1="50.0" y1="1388.0" x2="994.0" y2="1388.0" stroke="#E2E8F0" stroke-width="1" />
+<text x="64.0" y="1365.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.3" font-weight="700" fill="#0F172A" text-anchor="start">G4 Renode + G5 HIL</text>
+<text x="250.0" y="1356.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="250.0" dy="0.0">ROM/RAM/Arena/栈超限、WCET、LPTIM 跨睡、微安电流、ESAM 与</tspan><tspan x="250.0" dy="14.6">NPU</tspan></text>
+<text x="622.0" y="1356.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#334155" text-anchor="start"><tspan x="622.0" dy="0.0">依赖上游门禁已确保协议边界与核心状态机内存安全</tspan></text>
+</g>
+<g id="panel-hil-budgets">
+<rect x="1030.0" y="1074.0" width="858.0" height="336.0" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="1048.0" y="1090.0" width="26.0" height="26.0" rx="6" fill="#059669" stroke="#059669" stroke-width="1" />
+<text x="1061.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="1084.0" y="1109.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">硬预算门禁与物理世界闭环</text>
+<text x="1870.0" y="1108.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="600" fill="#64748B" text-anchor="end">从 Host 可信走向双核/NPU/低功耗物理可信</text>
+<line x1="1048.0" y1="1126.0" x2="1870.0" y2="1126.0" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="1048.0" y="1140.0" width="404.0" height="114.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1048.0" y="1140.0" width="5.0" height="114.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1064.0" y="1166.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#065F46" text-anchor="start">1. 逐核空间、Tensor Arena 与完整栈预算</text>
+<text x="1064.0" y="1188.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1064.0" dy="0.0">100 KiB 级表计 ROM &lt; 100 KiB；每核静态 .bss/.data、NPU Arena 与</tspan><tspan x="1064.0" dy="15.4">-fstack-usage 完整调用图最坏栈 &lt;= RAM 80%，栈余 &gt;= 20%。</tspan></text>
+<rect x="1464.0" y="1140.0" width="404.0" height="114.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1464.0" y="1140.0" width="5.0" height="114.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1480.0" y="1166.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#065F46" text-anchor="start">2. 单步 WCET 与跨深睡时基门禁</text>
+<text x="1480.0" y="1188.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1480.0" dy="0.0">Renode 对真实 .elf 验单步 WCET &lt;= 2 ms、LPTIM 跨 Deep Sleep 与</tspan><tspan x="1480.0" dy="15.4">DFS 严格单调；禁止阻塞擦写或同步忙等 NPU。</tspan></text>
+<rect x="1048.0" y="1266.0" width="404.0" height="114.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1048.0" y="1266.0" width="5.0" height="114.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1064.0" y="1292.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#065F46" text-anchor="start">3. 两层掉电与多核/模型契约</text>
+<text x="1064.0" y="1314.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1064.0" dy="0.0">掉电先关 NPU/副核，brownout_delta_t 耗时 &lt;= 50%</tspan><tspan x="1064.0" dy="15.4">BOARD_HOLDUP_MS；存量块、IPC POD 与模型头均配 Golden 与偏移锁。</tspan></text>
+<rect x="1464.0" y="1266.0" width="404.0" height="114.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+<rect x="1464.0" y="1266.0" width="5.0" height="114.0" rx="2" fill="#059669" stroke="none" stroke-width="1.5" />
+<text x="1480.0" y="1292.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#065F46" text-anchor="start">4. HIL 自动化真机台架</text>
+<text x="1480.0" y="1314.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.5" font-weight="400" fill="#334155" text-anchor="start"><tspan x="1480.0" dy="0.0">每夜与发布前实测微安休眠电流、&lt;=1 ms 局部唤醒波形、CSS 失振回退、真</tspan><tspan x="1480.0" dy="15.4">实电容保持、真 ESAM 与真 NPU 延迟。</tspan></text>
+</g>
+</svg>

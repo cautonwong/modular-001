@@ -1,0 +1,6 @@
+name: target.edge_ai.arc_diag_node
+version: 0.1.0
+layer: product
+paths: [targets/edge_ai/arc_diag_node]
+dependencies: []
+legacy: false

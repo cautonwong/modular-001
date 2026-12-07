@@ -1,0 +1,60 @@
+/* V85XXP link-check memory map, derived from V85XX_flash.icf. */
+ENTRY(Reset_Handler)
+
+/* W0-02 measured GNU link-check baseline. W1-04/W2-02/W4-01/W4-02 lower
+ * these ceilings against the original W0-02 numbers, and no change may raise
+ * them above the original 191,736 B.
+ * W4-02 replaced the three duplicated 698 engine arenas with three compact
+ * per-link slots plus one owner-serialized shared APDU work area, now held by
+ * the explicit nd698_lease_t FSM. The link check measures ROM 191,096 B and
+ * static RAM 24,276 B; with the 1,628 B worst-case call-graph stack the image
+ * is at 25,904 B = 79.1% of RAM, so the ENDSTATE RAM+stack bound (26,214 B) is
+ * the ceiling. The ROM ceiling is 191,096 B + 128 B = 191,224 B, strictly
+ * below the W4-01 191,728 B ceiling.
+ * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
+ * RAM closure and approves the 128 B LTO toolchain tolerance. */
+__w0_02_rom_budget = 191096;
+__w0_02_rom_tolerance = 128;
+__w0_02_ram_budget = 26214;
+
+MEMORY
+{
+    FLASH (rx)  : ORIGIN = 0x00000000, LENGTH = 256K
+    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 32K
+}
+
+_estack = ORIGIN(RAM) + LENGTH(RAM);
+CSTACK$$Base = ORIGIN(RAM);
+CSTACK$$Limit = _estack;
+
+SECTIONS
+{
+    .vectors : {
+        KEEP(*(.vectors))
+    } > FLASH
+
+    .text : {
+        *(.text*)
+        *(.rodata*)
+    } > FLASH
+
+    .data : {
+        _sdata = .;
+        *(.data*)
+        _edata = .;
+    } > RAM AT> FLASH
+    _sidata = LOADADDR(.data);
+
+    .bss : {
+        _sbss = .;
+        *(.bss*)
+        *(COMMON)
+        _ebss = .;
+    } > RAM
+}
+
+ASSERT(_sidata + SIZEOF(.data) <=
+           __w0_02_rom_budget + __w0_02_rom_tolerance,
+       "ROM budget exceeded: 191444 B ceiling plus 128 B LTO tolerance")
+ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_ram_budget,
+       "RAM budget exceeded: W4-02 measured static ceiling is 26214 B")

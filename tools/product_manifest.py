@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Resolve a product descriptor into the component dependency closure.
+"""Resolve a target's product.toml into the component dependency closure.
 
-The output is a deterministic source list for a product build. This keeps
-product.yaml as the selection input; the IDIS CMake firmware targets consume
-`--cmake`, and the legacy IAR project remains the other build path.
+One TOML recipe per firmware target lives at
+`targets/<line>/<target>/product.toml`. It selects domains, components and
+profiles, names the SoC/runtimes, and declares the hard budgets. The output is
+a deterministic CMake source list grouped by plane; there is no per-product
+source narrowing escape hatch, so a component contributes every source it
+owns or it is split.
 
-A product can narrow a selected component with `sources:`: a mapping from
-component name to repository-relative .c files. A selected component without
-an entry contributes every source it owns.
+The ROM/RAM budget numbers are cross-checked against tools/elf_budgets.toml so
+the recipe and the measured ELF gate cannot drift.
 """
 
 from __future__ import annotations
@@ -18,49 +20,207 @@ from pathlib import Path
 import sys
 import tempfile
 
-from check_components import ROOT as ROOT_TEXT, discover, parse_manifest
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
+from check_components import ROOT as ROOT_TEXT, discover
 
 ROOT = Path(ROOT_TEXT)
 CYCLE_ALLOWLIST = ROOT / "tools/component_cycles.txt"
+ELF_BUDGETS = ROOT / "tools/elf_budgets.toml"
+TOP_KEYS = {"name", "version", "line", "target", "platform", "selection",
+            "modules", "budgets", "notes"}
+SELECTION_KEYS = {"domains", "components", "profiles", "order"}
+PLATFORM_KEYS = {"soc", "runtimes", "transports", "phases"}
+BUDGET_KEYS = {"rom_bytes", "ram_bytes", "stack_bytes", "wcet_us"}
+# Profile M static module slots: product.toml is the only place a product
+# reserves module space; the build turns these into compile definitions.
+MODULE_KEYS = {"max_modules", "slot_flash_base", "slot_flash_bytes",
+               "slot_ram_base", "slot_ram_bytes", "mpu_align_bytes"}
+RUNTIMES = {"baremetal", "freertos"}
+TRANSPORTS = {"poll", "irq"}
+# Platform components are compiled by the target build from the declared SoC
+# path and the vendor tree; they do not contribute to the component source
+# lists.
+IGNORED_PREFIXES = ("soc.", "third_party.", "infra.soc", "infra.rtos.")
 
 
-def cycle_allowlist():
+class ProductError(Exception):
+    pass
+
+
+def load_toml(path: Path) -> dict:
+    try:
+        with open(path, "rb") as handle:
+            return tomllib.load(handle)
+    except tomllib.TOMLDecodeError as error:
+        raise ProductError(f"{path}: {error}") from error
+
+
+def load_product(path: Path) -> dict:
+    data = load_toml(path)
+    unknown = set(data) - TOP_KEYS
+    if unknown:
+        raise ProductError(f"{path}: unknown key(s) {sorted(unknown)}; "
+                           "a product cannot narrow or extend the schema")
+    for key in ("name", "version", "line", "target"):
+        if not isinstance(data.get(key), str) or not data[key]:
+            raise ProductError(f"{path}: {key} must be a non-empty string")
+    platform = data.get("platform")
+    if not isinstance(platform, dict):
+        raise ProductError(f"{path}: [platform] is required")
+    unknown = set(platform) - PLATFORM_KEYS
+    if unknown:
+        raise ProductError(f"{path}: unknown platform key(s) {sorted(unknown)}")
+    if not isinstance(platform.get("soc"), str) or not platform["soc"]:
+        raise ProductError(f"{path}: platform.soc is required")
+    runtimes = platform.get("runtimes")
+    if (not isinstance(runtimes, list) or not runtimes
+            or any(item not in RUNTIMES for item in runtimes)):
+        raise ProductError(f"{path}: platform.runtimes must list "
+                           f"{sorted(RUNTIMES)}")
+    transports = platform.get("transports", [])
+    if (not isinstance(transports, list)
+            or any(item not in TRANSPORTS for item in transports)):
+        raise ProductError(f"{path}: platform.transports must list "
+                           f"{sorted(TRANSPORTS)}")
+    if "phases" in platform and (not isinstance(platform["phases"], int)
+                                 or platform["phases"] < 1):
+        raise ProductError(f"{path}: platform.phases must be a positive int")
+
+    selection = data.get("selection")
+    if not isinstance(selection, dict):
+        raise ProductError(f"{path}: [selection] is required")
+    unknown = set(selection) - SELECTION_KEYS
+    if unknown:
+        raise ProductError(f"{path}: unknown selection key(s) {sorted(unknown)}")
+    selected = []
+    for key in ("domains", "profiles", "components"):
+        value = selection.get(key, [])
+        if not isinstance(value, list) or any(
+                not isinstance(item, str) or not item for item in value):
+            raise ProductError(f"{path}: selection.{key} must be a string list")
+        selected.extend(value)
+    if not selected:
+        raise ProductError(f"{path}: selection is empty")
+    if len(selected) != len(set(selected)):
+        raise ProductError(f"{path}: duplicate selected component")
+    order = selection.get("order", [])
+    if order:
+        if (not isinstance(order, list)
+                or any(not isinstance(item, str) for item in order)):
+            raise ProductError(f"{path}: selection.order must be a string list")
+        if len(order) != len(set(order)) or set(order) != set(selected):
+            raise ProductError(f"{path}: selection.order must list every "
+                               "selected component exactly once")
+
+    budgets = data.get("budgets")
+    if not isinstance(budgets, dict) or not budgets:
+        raise ProductError(f"{path}: [budgets] needs at least one image")
+    for image, budget in budgets.items():
+        if not isinstance(budget, dict) or set(budget) != BUDGET_KEYS:
+            raise ProductError(
+                f"{path}: budget {image!r} must declare exactly "
+                f"{sorted(BUDGET_KEYS)}")
+        for field, value in budget.items():
+            if not isinstance(value, int) or value <= 0:
+                raise ProductError(
+                    f"{path}: budget {image}.{field} must be a positive int")
+
+    modules = data.get("modules")
+    if modules is not None:
+        if not isinstance(modules, dict) or set(modules) != MODULE_KEYS:
+            raise ProductError(
+                f"{path}: [modules] must declare exactly {sorted(MODULE_KEYS)}")
+        for field, value in modules.items():
+            if not isinstance(value, int) or value <= 0:
+                raise ProductError(
+                    f"{path}: modules.{field} must be a positive int")
+        if modules["max_modules"] > 32:
+            raise ProductError(
+                f"{path}: modules.max_modules must fit the 32-bit active_mask")
+        align = modules["mpu_align_bytes"]
+        if align & (align - 1):
+            raise ProductError(
+                f"{path}: modules.mpu_align_bytes must be a power of two")
+        for field in ("slot_flash_base", "slot_ram_base"):
+            if modules[field] % align:
+                raise ProductError(
+                    f"{path}: modules.{field} must be MPU-aligned")
+        if (modules["slot_flash_base"]
+                + modules["max_modules"] * modules["slot_flash_bytes"]
+                > 0x100000000):
+            raise ProductError(f"{path}: modules flash span overflows 32 bits")
+        if (modules["slot_ram_base"]
+                + modules["max_modules"] * modules["slot_ram_bytes"]
+                > 0x100000000):
+            raise ProductError(f"{path}: modules RAM span overflows 32 bits")
+    return data
+
+
+def product_paths(root: Path = ROOT) -> list[Path]:
+    return sorted(root.glob("targets/*/*/product.toml"))
+
+
+def component_index() -> dict:
+    return {component["name"]: component for component in discover(str(ROOT))}
+
+
+def cycle_allowlist() -> set:
     allowed = set()
-    if not CYCLE_ALLOWLIST.exists():
+    path = ROOT / "tools/component_cycles.txt"
+    if not path.exists():
         return allowed
-    for line in CYCLE_ALLOWLIST.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
         parts = line.split()
         if len(parts) != 2:
-            raise SystemExit(f"{CYCLE_ALLOWLIST}: bad cycle line {line!r}")
+            raise SystemExit(f"{path}: bad cycle line {line!r}")
         allowed.add(tuple(sorted(parts)))
     return allowed
 
 
-def component_index():
-    return {component["name"]: component for component in discover()}
+def find_product(name_or_path: str, root: Path = ROOT) -> Path:
+    given = Path(name_or_path)
+    if given.suffix == ".toml" and given.is_file():
+        return given
+    candidate = root / name_or_path
+    if candidate.suffix != ".toml" and candidate.is_dir():
+        candidate = candidate / "product.toml"
+    if candidate.is_file():
+        return candidate
+    for path in product_paths(root):
+        data = load_toml(path)
+        if name_or_path in (data.get("name"), data.get("target")):
+            return path
+    raise ProductError(f"unknown product or target: {name_or_path}")
 
 
-def product_paths():
-    return sorted((ROOT / "products").glob("*/product.yaml"))
-
-
-def closure(product_file: Path, index: dict) -> list[str]:
-    data = parse_manifest(product_file)
-    selected = data.get("components", [])
-    errors = []
-    ordered = []
-    seen = set()
-    visiting = set()
+def closure(product_file: Path, index: dict) -> tuple[list[str], list[str]]:
+    data = load_product(product_file)
+    selection = data["selection"]
+    selected = selection.get("order")
+    if not selected:
+        selected = []
+        for key in ("domains", "profiles", "components"):
+            selected.extend(selection.get(key, []))
+    errors: list[str] = []
+    ordered: list[str] = []
+    seen: set = set()
+    visiting: set = set()
     allowed = cycle_allowlist()
 
     def visit(name, parent=None):
         if name in seen:
             return
         if name not in index:
-            errors.append(f"{product_file.relative_to(ROOT)}: unknown component {name}")
+            errors.append(f"{product_file.relative_to(ROOT)}: unknown "
+                          f"component {name}")
             return
         if name in visiting:
             if parent is not None and tuple(sorted((parent, name))) in allowed:
@@ -80,9 +240,17 @@ def closure(product_file: Path, index: dict) -> list[str]:
     return ordered, errors
 
 
-def component_sources(component) -> list[Path]:
+def component_sources(component, index=None) -> list[Path]:
+    """Sources a component owns; a nested component owns its own subtree."""
     paths = []
     excludes = [ROOT / path for path in component.get("exclude", [])]
+    owned_roots = []
+    if index is not None:
+        owned_roots = sorted(
+            ((ROOT / owned, entry.get("name"))
+             for entry in index.values()
+             for owned in entry.get("paths", [])),
+            key=lambda item: len(str(item[0])), reverse=True)
     for owned in component.get("paths", []):
         root = ROOT / owned
         if root.is_file():
@@ -96,211 +264,239 @@ def component_sources(component) -> list[Path]:
                 continue
             if "tests" in source.parts:
                 continue
+            owner_name = None
+            for owner, name in owned_roots:
+                if source == owner or owner in source.parents:
+                    owner_name = name
+                    break
+            if owner_name is not None and owner_name != component.get("name"):
+                continue
             paths.append(source)
     return paths
 
 
-def product_sources(product_file: Path, index: dict):
-    """Resolve a product into ([(component, [source])], errors).
+def category(name: str) -> str:
+    if name.startswith("domain."):
+        return "domain"
+    if name.startswith("profiles."):
+        return "profiles"
+    if name.startswith("protocol."):
+        return "protocol"
+    if name.startswith("services."):
+        return "services"
+    if name.startswith("storage."):
+        return "storage"
+    if name.startswith("security."):
+        return "security"
+    if name.startswith("ipc."):
+        return "ipc"
+    if name.startswith("ai."):
+        return "ai"
+    if name.startswith("core."):
+        return "core"
+    if name == "mod_abi":
+        return "mod_abi"
+    if name.startswith("driver."):
+        return "driver"
+    if name.startswith("target.") or name.startswith("platform."):
+        return "target"
+    if name.startswith(IGNORED_PREFIXES):
+        return "platform"
+    raise ProductError(f"{name}: component has no source category")
 
-    Groups follow dependency order. A component under sources: contributes
-    exactly the declared files; every other selected component contributes all
-    sources it owns.
-    """
-    data = parse_manifest(product_file)
-    selected = data.get("components", [])
-    selection = data.get("sources", {})
-    if "sources" in data and not isinstance(selection, dict):
-        raise SystemExit(
-            f"{product_file}: sources must be a component: path mapping")
-    for name, value in selection.items():
-        if not isinstance(value, (str, list)):
-            raise SystemExit(
-                f"{product_file}: sources {name} must be a path or list")
-    selection = {name: [value] if isinstance(value, str) else value
-                 for name, value in selection.items()}
+
+def product_sources(product_file: Path, index: dict):
+    """Resolve a product into ([(component, [source])], errors)."""
     components, errors = closure(product_file, index)
     groups = []
     for name in components:
         component = index.get(name)
         if component is None:
             continue
-        sources = component_sources(component)
-        if name not in selection:
-            groups.append((name, sources))
-            continue
-        owned = {os.path.normpath(str(source)): source for source in sources}
-        chosen = []
-        for text in selection[name]:
-            key = os.path.normpath(str(ROOT / text))
-            if key not in owned:
-                errors.append(
-                    f"{product_file.relative_to(ROOT)}: sources {text} is not "
-                    f"a source of {name}")
-            elif key in {os.path.normpath(str(source)) for source in chosen}:
-                errors.append(
-                    f"{product_file.relative_to(ROOT)}: sources {text} is "
-                    f"declared twice for {name}")
-            else:
-                chosen.append(owned[key])
-        groups.append((name, chosen))
-    for name in selection:
-        if name not in selected:
-            errors.append(
-                f"{product_file.relative_to(ROOT)}: sources names component "
-                f"{name}, which the product does not select")
+        groups.append((name, component_sources(component, index)))
     return groups, errors
 
 
+def elf_budget_table() -> dict:
+    path = ROOT / "tools/elf_budgets.toml"
+    if not path.is_file():
+        return {}
+    data = load_toml(path)
+    return {entry["name"]: entry for entry in data.get("target", [])}
+
+
+def check_product(path: Path, index: dict) -> list[str]:
+    errors: list[str] = []
+    try:
+        data = load_product(path)
+    except ProductError as error:
+        return [str(error)]
+    relative = path.relative_to(ROOT).as_posix()
+    expected_parent = ROOT / "targets" / data["line"]
+    if path.parent.parent != expected_parent:
+        errors.append(f"{relative}: line {data['line']!r} does not match the "
+                      f"directory {path.parent.parent.relative_to(ROOT)}")
+    if path.parent.name != data["target"]:
+        errors.append(f"{relative}: target {data['target']!r} does not match "
+                      f"directory {path.parent.name!r}")
+    soc_path = ROOT / "infra" / "soc" / data["platform"]["soc"]
+    if not soc_path.is_dir():
+        errors.append(f"{relative}: SoC directory {soc_path.relative_to(ROOT)} "
+                      "does not exist")
+    soc_component = "soc." + data["platform"]["soc"].replace("/", "_")
+    if soc_component not in data["selection"].get("components", []):
+        errors.append(f"{relative}: selection must include {soc_component}")
+
+    groups, closure_errors = product_sources(path, index)
+    errors.extend(closure_errors)
+    selected = {name for name, _ in groups}
+    for name in data["selection"].get("domains", []):
+        if not name.startswith("domain."):
+            errors.append(f"{relative}: {name} is not a domain component")
+    for name in data["selection"].get("profiles", []):
+        if not name.startswith("profiles."):
+            errors.append(f"{relative}: {name} is not a profile component")
+    for name, _ in groups:
+        if name.startswith("domain.") and name not in data["selection"]["domains"]:
+            errors.append(f"{relative}: domain dependency {name} must be "
+                          "listed under selection.domains")
+    del selected
+
+    budgets = elf_budget_table()
+    for image, budget in data["budgets"].items():
+        entry = budgets.get(image)
+        if entry is None:
+            errors.append(f"{relative}: budget image {image!r} is not in "
+                          "tools/elf_budgets.toml")
+            continue
+        rom = entry["rom_limit"] + entry.get("rom_tolerance", 0)
+        if budget["rom_bytes"] != rom:
+            errors.append(f"{relative}: {image} rom_bytes {budget['rom_bytes']} "
+                          f"!= elf budget {rom}")
+        if budget["ram_bytes"] != entry["ram_bytes"]:
+            errors.append(f"{relative}: {image} ram_bytes {budget['ram_bytes']} "
+                          f"!= elf budget {entry['ram_bytes']}")
+    return errors
+
+
 def render_cmake(product_file: Path, index: dict) -> str:
-    data = parse_manifest(product_file)
+    data = load_product(product_file)
     groups, errors = product_sources(product_file, index)
     if errors:
         raise SystemExit("\n".join(errors))
     lines = [
-        f'set(PRODUCT_NAME "{data.get("name", product_file.parent.name)}")',
-        "set(PRODUCT_COMPONENTS",
+        f'set(PRODUCT_NAME "{data["name"]}")',
+        f'set(PRODUCT_LINE "{data["line"]}")',
+        f'set(PRODUCT_TARGET "{data["target"]}")',
+        f'set(PRODUCT_SOC "infra/soc/{data["platform"]["soc"]}")',
+        "set(PRODUCT_RUNTIMES " + " ".join(
+            data["platform"]["runtimes"]) + ")",
+        "set(PRODUCT_TRANSPORTS " + " ".join(
+            data["platform"].get("transports", [])) + ")",
+        f'set(PRODUCT_PHASES {data["platform"].get("phases", 1)})',
     ]
+    for field, value in sorted(data.get("modules", {}).items()):
+        lines.append(f"set(PRODUCT_MODULES_{field.upper()} {value})")
+    lines.append("set(PRODUCT_COMPONENTS")
     lines.extend(f'    "{name}"' for name, _ in groups)
     lines.append(")")
-    lines.append("set(PRODUCT_SOURCES")
-    lines.extend(f'    "{source.relative_to(ROOT).as_posix()}"'
-                 for _, sources in groups for source in sources)
+    # Per-component lists in closure order. The target build creates one
+    # hfp_domains_* / hfp_comp_* / hfp_infra_* library per entry and links
+    # them in this order, so the translation-unit order stays deterministic.
+    lines.append("set(PRODUCT_COMPONENT_ORDER")
+    lines.extend(f'    "{name}"' for name, _ in groups if category(name) != "platform")
     lines.append(")")
+    for name, sources in groups:
+        if category(name) == "platform":
+            continue
+        variable = "PRODUCT_COMPONENT_" + name.replace(".", "_").replace("-", "_")
+        lines.append(f"set({variable}_SOURCES")
+        lines.extend(f'    "{source.relative_to(ROOT).as_posix()}"'
+                     for source in sources)
+        lines.append(")")
     return "\n".join(lines) + "\n"
 
 
 def self_check() -> int:
-    """Prove source selection in a throwaway tree and that it is a no-op."""
+    """Prove closure, key rejection and budget drift in a throwaway tree."""
     global ROOT
     with tempfile.TemporaryDirectory(prefix="product-manifest-self-") as tmp:
         root = Path(tmp)
-        for relative in ("demo/one.c", "demo/two.c", "other/three.c"):
+        for relative in ("domains/core/a.c", "components/one/b.c",
+                         "components/core/types/c.c", "targets/line/t/app/t.c"):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("", encoding="utf-8")
-        product_file = root / "products/demo/product.yaml"
-        product_file.parent.mkdir(parents=True)
+        (root / "tools").mkdir()
+        (root / "tools/elf_budgets.toml").write_text(
+            "[settings]\n[[target]]\nname = \"img\"\nrom_limit = 100\n"
+            "ram_bytes = 200\n", encoding="utf-8")
+        manifests = {
+            "domains/core/component.yaml": (
+                "name: domain.core\nlayer: domain\npaths: [domains/core]\n"
+                "dependencies: []\n"),
+            "components/one/component.yaml": (
+                "name: protocol.one\nlayer: protocol\npaths: [components/one]\n"
+                "dependencies: [domain.core, core.types]\n"),
+            "components/core/types/component.yaml": (
+                "name: core.types\nlayer: infra\n"
+                "paths: [components/core/types]\ndependencies: []\n"),
+        }
+        for relative, text in manifests.items():
+            (root / relative).write_text(text, encoding="utf-8")
+        product = root / "targets/line/t/product.toml"
+        product.parent.mkdir(parents=True, exist_ok=True)
+        product.write_text(
+            'name = "demo"\nversion = "0.1.0"\nline = "line"\n'
+            'target = "t"\n[platform]\nsoc = "v/s"\nruntimes = ["baremetal"]\n'
+            '[selection]\ndomains = ["domain.core"]\n'
+            'components = ["protocol.one", "core.types"]\n'
+            'profiles = []\n[budgets.img]\nrom_bytes = 100\n'
+            'ram_bytes = 200\nstack_bytes = 10\nwcet_us = 2000\n',
+            encoding="utf-8")
         saved = ROOT
         ROOT = root
         try:
-            index = {
-                "demo.other": {"name": "demo.other", "paths": ["other"],
-                               "dependencies": []},
-                "demo.demo": {"name": "demo.demo", "paths": ["demo"],
-                              "dependencies": ["demo.other"]},
-            }
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n", encoding="utf-8")
-            if parse_manifest(product_file).get("sources"):
-                print("product manifest self-check failed: a product without "
-                      "sources selected files")
-                return 1
-            groups, errors = product_sources(product_file, index)
-            flat = [source for _, sources in groups for source in sources]
-            legacy = [source for name in closure(product_file, index)[0]
-                      for source in component_sources(index[name])]
-            if errors or flat != legacy or len(flat) != 3:
-                print("product manifest self-check failed: a product without "
-                      f"sources did not resolve exactly as before: {flat} {errors}")
-                return 1
-
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.demo: demo/one.c\n", encoding="utf-8")
-            groups, errors = product_sources(product_file, index)
+            index = component_index()
+            groups, errors = product_sources(product, index)
             flat = [source.name for _, sources in groups for source in sources]
-            if errors or flat != ["three.c", "one.c"]:
-                print("product manifest self-check failed: a single declared "
-                      f"source did not narrow its component: {flat} {errors}")
+            if errors or flat != ["a.c", "c.c", "b.c"]:
+                print("product manifest self-check failed: closure order "
+                      f"{flat} {errors}")
                 return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.demo: [demo/one.c, demo/two.c]\n",
-                encoding="utf-8")
-            groups, errors = product_sources(product_file, index)
-            flat = [source.name for _, sources in groups for source in sources]
-            if errors or flat != ["three.c", "one.c", "two.c"]:
-                print("product manifest self-check failed: a bracketed source "
-                      f"list did not resolve: {flat} {errors}")
-                return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.demo:\n    - demo/one.c\n    - demo/two.c\n",
-                encoding="utf-8")
-            groups, errors = product_sources(product_file, index)
-            flat = [source.name for _, sources in groups for source in sources]
-            if errors or flat != ["three.c", "one.c", "two.c"]:
-                print("product manifest self-check failed: a nested source "
-                      f"list did not resolve: {flat} {errors}")
-                return 1
-
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.demo: other/three.c\n", encoding="utf-8")
-            _, errors = product_sources(product_file, index)
-            if not any("not a source of" in error for error in errors):
-                print("product manifest self-check failed: a source outside "
-                      f"its component was accepted: {errors}")
-                return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.other: other/three.c\n", encoding="utf-8")
-            _, errors = product_sources(product_file, index)
-            if not any("does not select" in error for error in errors):
-                print("product manifest self-check failed: sources for an "
-                      f"unselected component were accepted: {errors}")
-                return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.demo: [demo/one.c, demo/one.c]\n",
-                encoding="utf-8")
-            _, errors = product_sources(product_file, index)
-            if not any("declared twice" in error for error in errors):
-                print("product manifest self-check failed: a duplicate source "
-                      f"was accepted: {errors}")
-                return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  - demo/one.c\n", encoding="utf-8")
+            product.write_text(
+                product.read_text() + 'sources = {}\n', encoding="utf-8")
             try:
-                product_sources(product_file, index)
-            except SystemExit:
+                product_sources(product, index)
+            except ProductError:
                 pass
             else:
-                print("product manifest self-check failed: a bare sources "
-                      "list was accepted")
+                print("product manifest self-check failed: a sources escape "
+                      "hatch was accepted")
                 return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  demo.demo: demo/one.c\n  - demo/two.c\n",
-                encoding="utf-8")
-            try:
-                product_sources(product_file, index)
-            except SystemExit:
-                pass
-            else:
-                print("product manifest self-check failed: a list item "
-                      "outside a mapping entry was accepted")
+            product.write_text(
+                product.read_text().replace('sources = {}\n', '')
+                .replace('rom_bytes = 100', 'rom_bytes = 101'))
+            errors = check_product(product, index)
+            if not any("rom_bytes" in error for error in errors):
+                print("product manifest self-check failed: budget drift was "
+                      f"accepted: {errors}")
                 return 1
-            product_file.write_text(
-                "name: demo\ncomponents: [demo.demo]\n"
-                "sources:\n  - demo/one.c\n  demo.demo: demo/two.c\n",
-                encoding="utf-8")
-            try:
-                product_sources(product_file, index)
-            except SystemExit:
-                pass
-            else:
-                print("product manifest self-check failed: a mixed list and "
-                      "mapping block was accepted")
-                return 1
+            product.write_text(
+                product.read_text().replace('rom_bytes = 101',
+                                            'rom_bytes = 100'))
+            rendered = render_cmake(product, index)
         finally:
             ROOT = saved
-    print("product manifest self-check ok: a product without sources resolves "
-          "the legacy source list; scalar and bracketed sources narrow their "
-          "component; a source outside its component, a source for an "
-          "unselected component and a duplicate source are rejected",
+    if ("set(PRODUCT_COMPONENT_ORDER" not in rendered
+            or '"domain.core"' not in rendered
+            or "set(PRODUCT_COMPONENT_domain_core_SOURCES" not in rendered
+            or '"domains/core/a.c"' not in rendered):
+        print("product manifest self-check failed: per-component order or "
+              "source list wrong")
+        return 1
+    print("product manifest self-check ok: TOML closure, per-component "
+          "ordered lists, no sources escape hatch and budget drift all behave",
           file=sys.stderr)
     return 0
 
@@ -308,6 +504,8 @@ def self_check() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-all", action="store_true")
+    parser.add_argument("--check", metavar="PRODUCT", nargs="?",
+                        const="", help="check one product or all products")
     parser.add_argument("--cmake", metavar="PRODUCT")
     parser.add_argument("--output", metavar="FILE")
     parser.add_argument("--self-check", action="store_true")
@@ -319,22 +517,28 @@ def main() -> int:
         return 1
 
     index = component_index()
-    if args.check_all:
+    if args.check_all or args.check is not None:
+        paths = product_paths()
+        if args.check:
+            paths = [find_product(args.check)]
         failed = False
-        for product_file in product_paths():
-            groups, errors = product_sources(product_file, index)
+        for product_file in paths:
+            errors = check_product(product_file, index)
             if errors:
                 failed = True
                 for error in errors:
                     print(error)
             else:
-                print(f"{product_file.parent.name}: {len(groups)} components")
+                print(f"{product_file.relative_to(ROOT)}: "
+                      f"{len(product_sources(product_file, index)[0])} "
+                      "components")
         return 1 if failed else 0
 
     if args.cmake:
-        product_file = ROOT / "products" / args.cmake / "product.yaml"
-        if not product_file.exists():
-            print(f"unknown product: {args.cmake}", file=sys.stderr)
+        try:
+            product_file = find_product(args.cmake)
+        except ProductError as error:
+            print(error, file=sys.stderr)
             return 1
         rendered = render_cmake(product_file, index)
         if args.output:
@@ -345,7 +549,7 @@ def main() -> int:
             sys.stdout.write(rendered)
         return 0
 
-    parser.error("select --check-all or --cmake PRODUCT")
+    parser.error("select --check-all, --check [PRODUCT] or --cmake PRODUCT")
     return 2
 
 

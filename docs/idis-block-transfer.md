@@ -79,7 +79,7 @@ typedef struct {
 - `components/protocol/dlms`：新增 GET 请求解析、GET 响应编码和块状态机；
   `nd_dlms_server_get` 保持不变，NORMAL 路径先完整编码到临时 writer，写不下时
   改用块来源。
-- `targets/idis_ip_meter`：为 association object_list 提供一个块来源，按 354 条
+- `targets/metering/idis_single`：为 association object_list 提供一个块来源，按 354 条
   注册表按需编码第 N 块；不需要一次性构造 9.9 KiB。
 - 两个 IDIS target 的 `/cosem/` 副本必须同步（`check:idis-twins`）。
 

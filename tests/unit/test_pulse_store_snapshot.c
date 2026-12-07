@@ -8,11 +8,11 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/crc32.h"
-#include "infra/storage/pulse_snapshot.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/crc32.h"
+#include "components/storage/engine/pulse_snapshot.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define SNAPSHOT_MEMORY 2048u
@@ -21,7 +21,7 @@
 #define JOURNAL_MEMORY (JOURNAL_BYTES + 2u * BASE_BYTES)
 #define SAVE_PULSES 200u
 #define TRUE_PULSES 399u
-#define BLOB_BYTES ((uint32_t)sizeof(nd_energy_set_t))
+#define BLOB_BYTES ((uint32_t)sizeof(nd_energy_set_storage_t))
 #define RECORD_BYTES ND_PULSE_SNAPSHOT_RECORD_BYTES(BLOB_BYTES)
 
 /* Goldens are the layout documented in docs/design/energy-pulse-store.md
@@ -168,7 +168,7 @@ static void commit_snapshot(const nd_energy_set_t *set)
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_commit(nd_pulse_snapshot_port(&snapshot),
-                              (const uint8_t *)set, sizeof(*set)));
+                              (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES));
 }
 
 static void commit_journal(const nd_energy_set_t *set)
@@ -176,7 +176,7 @@ static void commit_journal(const nd_energy_set_t *set)
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_commit(nd_pulse_store_port(&journal),
-                              (const uint8_t *)set, sizeof(*set)));
+                              (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES));
 }
 
 static void pulse_both(nd_energy_set_t *set)
@@ -240,28 +240,29 @@ void tearDown(void) {}
 
 static void test_snapshot_blank_and_capacity(void)
 {
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_EMPTY,
         nd_pulse_store_base(nd_pulse_snapshot_port(&snapshot), buffer,
                             sizeof(buffer), &length));
-    pulse_set_init(&set);
-    commit_snapshot(&set);
+    pulse_set_init(set);
+    commit_snapshot(set);
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_FULL,
         nd_pulse_store_base(nd_pulse_snapshot_port(&snapshot), buffer,
                             sizeof(buffer) - 1u, &length));
-    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_t), length);
+    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_storage_t), length);
 }
 
 static void test_generation_selects_the_highest_valid_slot(void)
 {
-    uint8_t high[sizeof(nd_energy_set_t)];
-    uint8_t low[sizeof(nd_energy_set_t)];
-    uint8_t recovered[sizeof(nd_energy_set_t)];
+    uint8_t high[sizeof(nd_energy_set_storage_t)];
+    uint8_t low[sizeof(nd_energy_set_storage_t)];
+    uint8_t recovered[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
     memset(low, 0x11, sizeof(low));
@@ -272,38 +273,42 @@ static void test_generation_selects_the_highest_valid_slot(void)
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_base(nd_pulse_snapshot_port(&snapshot), recovered,
-                            sizeof(recovered), &length));
+                            ND_ENERGY_SET_STORAGE_BYTES, &length));
     TEST_ASSERT_EQUAL_UINT(BLOB_BYTES, length);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(high, recovered, BLOB_BYTES);
 }
 
 static void test_torn_newest_slot_falls_back_to_the_previous_commit(void)
 {
-    nd_energy_set_t first;
-    nd_energy_set_t second;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t first_storage;
+    nd_energy_set_t *first = nd_energy_set_of(&first_storage);
+    nd_energy_set_storage_t second_storage;
+    nd_energy_set_t *second = nd_energy_set_of(&second_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    pulse_set_init(&first);
-    pulse_set_init(&second);
-    pulse_add(&second, ND_ENERGY_FORWARD, 1);
-    commit_snapshot(&first);
-    commit_snapshot(&second);
+    pulse_set_init(first);
+    pulse_set_init(second);
+    pulse_add(second, ND_ENERGY_FORWARD, 1);
+    commit_snapshot(first);
+    commit_snapshot(second);
     /* Generation 2 lives in slot 0; tear its blob byte. */
     snapshot_memory[0u * RECORD_BYTES + ND_PULSE_SNAPSHOT_HEADER_BYTES] ^= 0x01u;
     reboot_snapshot();
     TEST_ASSERT_EQUAL_INT(
-        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), &recovered));
-    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(&recovered));
+        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), recovered));
+    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(recovered));
 }
 
 static void test_torn_only_slot_is_a_fault_not_empty(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
-    pulse_set_init(&set);
-    commit_snapshot(&set);
+    pulse_set_init(set);
+    commit_snapshot(set);
     /* Generation 1 lives in slot 1. */
     snapshot_memory[1u * RECORD_BYTES + ND_PULSE_SNAPSHOT_HEADER_BYTES + 3u]
         ^= 0x80u;
@@ -316,7 +321,7 @@ static void test_torn_only_slot_is_a_fault_not_empty(void)
 
 static void test_foreign_record_is_a_fault_not_empty(void)
 {
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
     memset(snapshot_memory, 0x00, 64u);
@@ -335,92 +340,100 @@ static void test_commit_writes_one_record_to_the_alternate_slot(void)
         .blob_bytes = BLOB_BYTES,
     };
     nd_pulse_snapshot_storage_t storage;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     TEST_ASSERT_EQUAL_INT(0, nd_pulse_snapshot_init(&storage, &config));
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_commit(nd_pulse_snapshot_port(&storage),
-                              (const uint8_t *)&set, sizeof(set)));
+                              (const uint8_t *)set, ND_ENERGY_SET_STORAGE_BYTES));
     TEST_ASSERT_EQUAL_UINT32(3u, counted.programs);
     TEST_ASSERT_EQUAL_UINT32(RECORD_BYTES, counted.program_bytes);
 }
 
 static void test_snapshot_loses_the_199_pulse_window(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    pulse_set_init(&set);
-    commit_snapshot(&set);
-    commit_journal(&set);
+    pulse_set_init(set);
+    commit_snapshot(set);
+    commit_journal(set);
     for (uint32_t index = 1; index <= TRUE_PULSES; index++) {
-        pulse_both(&set);
+        pulse_both(set);
         if (index % SAVE_PULSES == 0u) {
-            commit_snapshot(&set);
-            commit_journal(&set);
+            commit_snapshot(set);
+            commit_journal(set);
         }
     }
     reboot_snapshot();
     TEST_ASSERT_EQUAL_INT(
-        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), &recovered));
-    TEST_ASSERT_EQUAL_UINT32(SAVE_PULSES, pulse_total(&recovered));
+        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), recovered));
+    TEST_ASSERT_EQUAL_UINT32(SAVE_PULSES, pulse_total(recovered));
     TEST_ASSERT_EQUAL_UINT32(199,
-                             TRUE_PULSES - pulse_total(&recovered));
-    commit_snapshot(&set);
+                             TRUE_PULSES - pulse_total(recovered));
+    commit_snapshot(set);
     reboot_snapshot();
     TEST_ASSERT_EQUAL_INT(
-        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), &recovered));
-    TEST_ASSERT_EQUAL_UINT32(TRUE_PULSES, pulse_total(&recovered));
+        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), recovered));
+    TEST_ASSERT_EQUAL_UINT32(TRUE_PULSES, pulse_total(recovered));
 }
 
 static void test_journal_recovers_the_same_run(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    pulse_set_init(&set);
-    commit_snapshot(&set);
-    commit_journal(&set);
+    pulse_set_init(set);
+    commit_snapshot(set);
+    commit_journal(set);
     for (uint32_t index = 1; index <= TRUE_PULSES; index++) {
-        pulse_both(&set);
+        pulse_both(set);
         if (index % SAVE_PULSES == 0u) {
-            commit_snapshot(&set);
-            commit_journal(&set);
+            commit_snapshot(set);
+            commit_journal(set);
         }
     }
     reboot_journal();
     TEST_ASSERT_EQUAL_INT(
-        0, pulse_recover(nd_pulse_store_port(&journal), &recovered));
-    TEST_ASSERT_EQUAL_UINT32(TRUE_PULSES, pulse_total(&recovered));
+        0, pulse_recover(nd_pulse_store_port(&journal), recovered));
+    TEST_ASSERT_EQUAL_UINT32(TRUE_PULSES, pulse_total(recovered));
 }
 
 static void test_the_two_bindings_differ_by_the_window(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t snapshot_set;
-    nd_energy_set_t journal_set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t snapshot_set_storage;
+    nd_energy_set_t *snapshot_set = nd_energy_set_of(&snapshot_set_storage);
+    nd_energy_set_storage_t journal_set_storage;
+    nd_energy_set_t *journal_set = nd_energy_set_of(&journal_set_storage);
 
-    pulse_set_init(&set);
-    commit_snapshot(&set);
-    commit_journal(&set);
+    pulse_set_init(set);
+    commit_snapshot(set);
+    commit_journal(set);
     for (uint32_t index = 1; index <= TRUE_PULSES; index++) {
-        pulse_both(&set);
+        pulse_both(set);
         if (index % SAVE_PULSES == 0u) {
-            commit_snapshot(&set);
-            commit_journal(&set);
+            commit_snapshot(set);
+            commit_journal(set);
         }
     }
     reboot_snapshot();
     reboot_journal();
     TEST_ASSERT_EQUAL_INT(
-        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), &snapshot_set));
+        0, pulse_recover(nd_pulse_snapshot_port(&snapshot), snapshot_set));
     TEST_ASSERT_EQUAL_INT(
-        0, pulse_recover(nd_pulse_store_port(&journal), &journal_set));
+        0, pulse_recover(nd_pulse_store_port(&journal), journal_set));
     TEST_ASSERT_EQUAL_UINT32(TRUE_PULSES - SAVE_PULSES,
-                             pulse_total(&journal_set)
-                                 - pulse_total(&snapshot_set));
+                             pulse_total(journal_set)
+                                 - pulse_total(snapshot_set));
 }
 
 static void test_snapshot_record_matches_the_documented_golden(void)

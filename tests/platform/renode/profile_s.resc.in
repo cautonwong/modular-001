@@ -1,0 +1,23 @@
+# Profile S fixed-address jump/verify. Renode is not installed in this
+# container, so tools/checks/check_renode_modules.py reports SKIP (exit 2) and never
+# green. Partition A loads at the flash base, Partition B at 0x0800C000; the
+# script jumps to B's Thumb entry and reads B's result word from RAM.
+mach create "hfp-profile-s"
+machine LoadPlatformDescriptionFromString "
+sysbus:
+    initiator: cpu
+    cpu: CPU.CortexM @ sysbus
+        cpuType: \"cortex-m0\"
+    flash: Memory.MappedMemory @ sysbus 0x08000000
+        size: 0x00080000
+    ram: Memory.MappedMemory @ sysbus 0x20000000
+        size: 0x00020000
+"
+sysbus LoadELF @{{A_ELF}}
+sysbus LoadELF @{{B_ELF}}
+cpu PC 0x0800C001
+start
+sleep 0.5
+$result = sysbus ReadDoubleWord {{B_RESULT_ADDR}}
+echo "HFP_PROFILE_S_RESULT=$result"
+quit

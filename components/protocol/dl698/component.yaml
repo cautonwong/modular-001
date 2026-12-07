@@ -1,0 +1,6 @@
+name: protocol.dl698
+version: 0.1.0
+layer: protocol
+paths: [components/protocol/dl698]
+dependencies: [core.ports, protocol.dl645, domain.metering, core.types, core.fifo, core.buf, domain.common, domain.telemetry.events, domain.common.security, domain.power_control.tariff, services.time_format, core.utils]
+legacy: false

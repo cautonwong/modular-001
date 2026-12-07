@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 
 #define ND_MBUS_CHANNELS 4
 #define ND_MBUS_VALUES 8
@@ -47,6 +47,8 @@ typedef enum {
  * Link port. The target binds this to a wired or wireless M-Bus driver; the
  * domain only sees readouts and commands, never EN 13757 frames.
  */
+/* Cardinality >= 2 bus seam: the IDIS mbus product implementation and host
+ * fixtures. -fstack-usage: callees are those implementations only. */
 typedef struct {
     void *ctx;
     int (*read)(void *ctx, uint8_t channel, nd_mbus_readout_t *out);
@@ -74,13 +76,38 @@ typedef struct {
     uint8_t key[ND_MBUS_KEY_MAX];
 } nd_mbus_client_t;
 
-typedef struct {
-    nd_mbus_client_t clients[ND_MBUS_CHANNELS];
-    const nd_mbus_port_t *port;
-} nd_mbus_state_t;
+typedef struct nd_mbus_state nd_mbus_state_t;
 
-void nd_mbus_init(nd_mbus_state_t *state);
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define ND_MBUS_STATE_STORAGE_BYTES 184u
+#else
+#define ND_MBUS_STATE_STORAGE_BYTES 180u
+#endif
+typedef union {
+    uint8_t bytes[ND_MBUS_STATE_STORAGE_BYTES];
+    uintptr_t align;
+} nd_mbus_state_storage_t;
+
+static inline nd_mbus_state_t *
+nd_mbus_state_of(nd_mbus_state_storage_t *storage)
+{
+    return (nd_mbus_state_t *)(void *)storage;
+}
+
+static inline const nd_mbus_state_t *
+nd_mbus_state_of_const(const nd_mbus_state_storage_t *storage)
+{
+    return (const nd_mbus_state_t *)(const void *)storage;
+}
+
+nd_mbus_state_t *nd_mbus_init(nd_mbus_state_storage_t *storage);
 void nd_mbus_bind_port(nd_mbus_state_t *state, const nd_mbus_port_t *port);
+
+/* The per-channel slave record stays a plain value record for the COSEM
+ * encoders and the persisted image; the registry that owns it is opaque. */
+nd_mbus_client_t *nd_mbus_client_at(nd_mbus_state_t *state, uint8_t channel);
+const nd_mbus_client_t *nd_mbus_client_at_const(const nd_mbus_state_t *state,
+                                                uint8_t channel);
 
 /*
  * Installs a slave on a channel. address 0 picks the first free primary

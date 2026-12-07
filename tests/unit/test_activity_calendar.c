@@ -1,7 +1,7 @@
 #include "unity.h"
 #include <string.h>
 
-#include "domain/tariff/activity_calendar.h"
+#include "domains/power_control/tariff/activity_calendar.h"
 
 static const nd_calendar_action_t actions[] = {
     {.start = {8, 0, 0, 0}, .script_ln = {1, 2, 3, 4, 5, 6},
@@ -41,7 +41,9 @@ void tearDown(void) {}
 
 static void test_selects_latest_season_and_week_day(void)
 {
-    nd_activity_calendar_t calendar = {.active = bank};
+    nd_activity_calendar_storage_t calendar_storage;
+    nd_activity_calendar_t *calendar = nd_activity_calendar_of(&calendar_storage);
+    nd_calendar_init(calendar, &bank);
     nd_datetime_t now = {0, 0, 0, 10, 11, 2026}; /* Tuesday */
     TEST_ASSERT_EQUAL_UINT8(1, nd_calendar_day_id(&bank, &now));
     const nd_calendar_day_t *day = nd_calendar_find_day(&bank, 1);
@@ -54,7 +56,7 @@ static void test_selects_latest_season_and_week_day(void)
     action = nd_calendar_select_action(day, &now);
     TEST_ASSERT_NOT_NULL(action);
     TEST_ASSERT_EQUAL_UINT8(2, action->script_selector);
-    TEST_ASSERT_NOT_NULL(nd_calendar_active_season(&calendar, &now));
+    TEST_ASSERT_NOT_NULL(nd_calendar_active_season(calendar, &now));
 }
 
 static void test_special_day_overrides_week(void)
@@ -79,20 +81,22 @@ static void test_wildcard_matching(void)
 
 static void test_passive_activation(void)
 {
-    nd_activity_calendar_t calendar = {.active = bank};
+    nd_activity_calendar_storage_t calendar_storage;
+    nd_activity_calendar_t *calendar = nd_activity_calendar_of(&calendar_storage);
+    nd_calendar_init(calendar, &bank);
     nd_calendar_bank_t passive = bank;
     passive.name = (nd_calendar_name_t){2, {'P', 'A'}};
     nd_calendar_datetime_t activate = {.year = 2026, .month = 11, .day = 12};
-    TEST_ASSERT_EQUAL_INT(0, nd_calendar_set_passive(&calendar, &passive,
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_set_passive(calendar, &passive,
                                                      &activate));
     nd_datetime_t now = {0, 0, 0, 11, 11, 2026};
-    TEST_ASSERT_FALSE(nd_calendar_activation_due(&calendar, &now));
+    TEST_ASSERT_FALSE(nd_calendar_activation_due(calendar, &now));
     now.day = 12;
-    TEST_ASSERT_TRUE(nd_calendar_activation_due(&calendar, &now));
-    TEST_ASSERT_EQUAL_INT(0, nd_calendar_activate(&calendar));
-    TEST_ASSERT_EQUAL_UINT8('P', calendar.active.name.data[0]);
-    TEST_ASSERT_FALSE(calendar.has_passive);
-    TEST_ASSERT_EQUAL_INT(-1, nd_calendar_activate(&calendar));
+    TEST_ASSERT_TRUE(nd_calendar_activation_due(calendar, &now));
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_activate(calendar));
+    TEST_ASSERT_EQUAL_UINT8('P', nd_calendar_active_bank(calendar)->name.data[0]);
+    TEST_ASSERT_FALSE(nd_calendar_has_passive(calendar));
+    TEST_ASSERT_EQUAL_INT(-1, nd_calendar_activate(calendar));
 }
 
 static void test_invalid_inputs(void)

@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#include "infra/memory/file_store.h"
+#include "components/storage/memory/file_store.h"
 
 static char path[64];
 static nd_file_store_t store;

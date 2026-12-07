@@ -1,6 +1,0 @@
-name: domain.load_control
-version: 0.1.0
-layer: domain
-paths: [domain/load_control]
-dependencies: [domain.common]
-legacy: false

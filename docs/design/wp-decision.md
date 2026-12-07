@@ -1,6 +1,8 @@
 # Frama-C WP Phase 0 决策：drop
 
 日期：2026-11-23
+状态：历史记录。WP 玩具契约、`formal/frama-c/` 和 `tools/check_wp.py` 已随
+ADR-0007 退役；本文只保留当时的判据和结论，不再有可复跑脚本。
 基线：`a8b8b364`
 
 ## 1. 问题与判据

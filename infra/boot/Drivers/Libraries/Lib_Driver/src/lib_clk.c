@@ -212,23 +212,6 @@ void CLK_ClockConfig(CLK_InitTypeDef *CLK_ClkInitStruct)
       ANA->REG3 = ana_reg3_tmp;
     }
   }
-#if 0
-  /*---------- RTCCLK configuration ----------*/
-  if ((CLK_ClkInitStruct->ClockType) & CLK_TYPE_RTCCLK)
-  {
-    assert_parameters(IS_CLK_RTCSRC(CLK_ClkInitStruct->RTCCLK.Source));
-    assert_parameters(IS_CLK_RTCDIV(CLK_ClkInitStruct->RTCCLK.Divider));
-    
-    /* RTCCLK source(optional) */
-    tmp = PMU->CONTROL;
-    tmp &= ~PMU_CONTROL_RTCLK_SEL;
-    tmp |= CLK_ClkInitStruct->RTCCLK.Source;
-    PMU->CONTROL = tmp;
-
-    /*----- RTCCLK Divider -----*/
-    RTC_PrescalerConfig(CLK_ClkInitStruct->RTCCLK.Divider);
-  }
-#endif
   /*---------- AHB clock source configuration ----------*/
   if ((CLK_ClkInitStruct->ClockType) & CLK_TYPE_AHBSRC)
   {

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "domain/freeze/sequence.h"
+#include "domains/telemetry/freeze/sequence.h"
 
 void setUp(void) {}
 

@@ -1,7 +1,8 @@
 # AGENTS.md
 
 本文件只写需要判断力、且暂时无法自动化的约束。能写成检查的，一律进工具和 CI。
-规则集中在这里，其他文档只链接，不复制。
+规则集中在这里，其他文档只链接，不复制。结构总览先读 `ARCHITECTURE.md`，
+本文只写判断规则。
 
 ## 投入顺序
 
@@ -30,20 +31,26 @@
 | 规则 | 执行 |
 | --- | --- |
 | 不新增可变全局 | `check:mutable-globals` 对比 `tools/mutable_globals_frozen.txt`；增长需在 `tools/mutable_globals_exceptions.txt` 写理由、到期日、批准人，过期即失败 |
+| user alloc：全局和静态可写变量只允许在 targets/ 下定义 | `check:user-alloc`：按链接镜像的 SHF_ALLOC+SHF_WRITE 输出段取 OBJECT 符号，用链接 map 的地址区间归属到定义源；gc 丢掉的符号不计，vendor 豁免，baseline 只降 |
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_`、`stategrid_`、`dl698_` 或 `resource_tool_` 前缀的 `*_bind` 符号即失败 |
 | 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 和 `docs/plans` 里的临时或仓库外路径（`/tmp`、`/home`、`/root`、`/var/tmp`） |
-| 依赖方向、端口与组合根 | `check:layers`、`check:components` |
+| 依赖方向、端口与组合根 | `check:layers`、`check:components`；后者对 manifest 依赖和解析后的 include 图做 DFS 环检测与传递 BFS 越层检测，失败时打印完整路径；例外只能登记 FORBIDDEN 边，未被用到即失败 |
+| 协议行数只降 | `check:protocol-size` 对比 `tools/protocol_size_baseline.txt` 的逐文件与 `total` 上限（范围 `components/protocol/dl698` + `dl645`，不含 DLMS）；新文件超过 200 行必须登记；终态上限 <3,000。W4-02 实测 total 5,494 / code_loc 4,861（基线 5,936 / 5,200），未达该单元的 4,700 / 4,100 过渡 bar；<3,000 需要后续 SoA 统一派发引擎（生成的数据面表替代按对象类手写的 dispatch/编码路径），不得靠删空行、删注释或移出目录达成 |
+| 目录形状棘轮 | `check:folder-shape`：同一目录里 `x_` 前缀有 2 个以上兄弟且无 `x/` 子目录即违规；超过 50 个源文件的目录只告警；baseline 只降 |
+| 证据与输入同步 | `check:evidence-stale`：输入 digest 变而 revision 不变、revision 变而 digest 不变都失败；`--write` 同 revision 需 `--reason` |
+| baseline 更新不得静默抬高 | `check:public-structs`、`check:unused-result`、`check:mutable-globals`、`check:protocol-size`、`check:folder-shape`、`check:user-alloc` 的 `--update` 只允许删条目和降低；新增或抬高需 `--allow-raise "<理由>"`，理由写入 baseline 头注释 |
 | 产品选中的组件必须有同一产品闭包 caller | `check:product-callers`：只查固件产品；组件公共函数必须在同一 product 闭包内被 include 可见地调用，跨产品、测试/host 和组件自调用不 credit，基线为空 |
 | 公开头不新增可变 struct | `check:public-structs` 棘轮 |
 | P0/P1 X 验收行必须有风险记录 | `check:risk-register`：从 `docs/firmware-acceptance-matrix.md` 动态取 P0/P1 X 集合，与 `docs/risk-register.md` 的 id 集合严格相等；`accept` 需批准人，`fix`/`defer` 过期即失败 |
 | 存储端口返回值不得静默丢弃 | `check:unused-result`：`ND_MUST_USE` 调用点的丢弃计数冻结在 `tools/unused_result_baseline.txt`，增加失败；`(void)` 也计入 |
 | FreeRTOS 线程模型不漂移 | `check:rtos-model` 对比 `docs/design/freertos-thread-model.md` 的配置与任务常量；改值必须同时改文档和 checker |
-| ROM 103 KiB | 链接断言、`check_idis_firmware.py`、`check:rom-budget-docs` |
-| 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/Lean/CBMC 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
+| ROM 100 KiB | 链接断言、`tools/checks/check_idis_firmware.py`、`check:rom-budget-docs` |
+| 形式化文档清单和 TLA 常数与 formal 产物一致 | `check:formal-docs --self-check`：列出所有 TLA/CBMC/replay trace 文件，并对照 EnergyPulse/Snapshot cfg 的常数 |
 | 同一根目录同时只跑一个 CI/formal | `ci_matrix.py` 和 `check_formal.sh` 共用 worktree 根 `.ci.lock`；第二实例立即失败并报占用 pid；锁不在 `build/` 下，清 build 不会释放 |
 | 验证脚本不得在 pipefail 下用会提前退出的管道读者 | `check:shell-pipes` 拒绝以 `grep -q/-m`、`head`、`sed q`、`awk exit` 结尾的管道；例外需同行理由、到期日、批准人 |
 | ISR 向量处理不得给回调传裸 NULL | `check:isr-para` 扫描 target 的 `*_IRQHandler`，发现 `foo(NULL)` 即失败；必须走注册表 para |
-| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` |
+| CI 注册表与工具目录不漂移 | `check:ci-registry`：CI 命令不得带 `--self-check`、label 不重复、工具路径存在；`tools/` 顶层 `.py`/`.sh` 入口不超过 10 个，其余在 `tools/checks/`、`tools/generators/`、`tools/lib/` |
+| 完成 = 证据 | `./ci.sh`、验收 `verdict=clean`、`check_formal.sh` + `check_formal_negatives.sh`、`tools/checks/check_fuzz.sh --strict`、Renode 严格门禁（工具可用时） |
 | dev 在独立 worktree，主工作树留在 main | 无自动检查；合并前由 verifier 核对 |
 
 ## 完成定义
@@ -53,20 +60,22 @@
 - `./ci.sh` 全绿输出。
 - `host:strict`、`host:analyzer`、`host:sim-san` 的 ctest 或告警输出。
 - target 验收 `verdict=clean` 和 evidence 目录。
-- ELF section 实测数字，以及 IDIS 的 103 KiB 链接断言。
+- ELF section 实测数字，以及 IDIS 的 100 KiB 链接断言。
 - `[clean-clone] ok`。
 
 没有证据不算完成。验证覆盖用户视角。本项目用验收矩阵当 feature map：
 
-- stategrid 的验收矩阵和 `tools/check_acceptance_matrix.py`。
+- stategrid 的验收矩阵和 `tools/checks/check_acceptance_matrix.py`。
 - IDIS 两个 target 的 Python 验收用例和 `tests/acceptance/runner.py`。
 
-形式化工具已进 CI。`formal/cbmc` 证明 A-XDR 长度解码、定长跳过和能量脉冲
-header 解析的边界，`formal/frama-c` 用 Eva 抽象解释证明两个 store 的请求范围和
-窗口状态（WP 仍不作门禁），`formal/tla` 检查 block transfer 状态
-机和脉冲 journal 的崩溃协议，`formal/lean` 证明 FIFO 容量和脉冲 lane 的整数算术。
-本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC、Frama-C、
-Java/TLA+ 和 Lean 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
+形式化工具已进 CI。`formal/cbmc` 是唯一的 C 源码级有界验证器，覆盖 A-XDR、
+698 边界、两个 store、脉冲 header、profile slot、SPSC 环、掉电 delta 和 OTA
+头；`tools/check_formal_negatives.sh` 对每个 harness 注入一个具体故障，要求
+CBMC 报失败。`formal/tla` 检查六个协议模型，`formal/tla/replay` 用 TLC 导出的
+边界 trace 逐步驱动生产 C 并比较状态，每模型有一个必须失败的 C bug mutant。
+Frama-C/Eva 与 Lean 算术模型已按 `docs/adr/0007-formal-verification-consolidation.md`
+退役。本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC 和
+Java/TLA+ 后按 `--strict` 运行。关键算法仍优先加属性测试或小输入空间穷举。
 
 每个产品 target 必须有一个 `tests/acceptance` 验收入口。入口里的 case 数按矩阵，
 不限制为一条。共享用例用 `CASES` 指向同一份目录，不复制。缺入口或 `CASES`
@@ -98,27 +107,58 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 不计。评审发现的缺陷与普通缺陷同规则，在同一次改动里补可执行守卫或正反夹具，
 用现有 checker 的 `--self-check` 和 `ci_matrix.py` 执行，不另建登记脚本。
 
+## 研发环境与验证节奏
+
+- dev worktree 放 `/home/power/worktrees`。源码和证据都在这里，不再往
+  `/home/edge` 新建任何东西。
+- 9p 上的 worktree 内不构建。构建产物的实际目录放 `/tmp`，worktree 里用
+  `build -> /tmp/<name>/build` 符号链接；语料的 run 目录也放 `/tmp`。
+  原因：9p 的写入和编译读取比 overlayfs 慢一个数量级以上（实测 226 个
+  run 的语料：overlayfs 23s，9p 1246s）。
+- 语料原始工件不落 9p。9p 上只回写摘要证据（jsonl、diff 摘要、exit 码、
+  耗时表）到 `/home/power/worktrees/modular-001-dev/`；原始工件留在
+  `/tmp`，报告里写路径和清理时间。
+- 全量 `./ci.sh` 和全量语料每 6 小时最多一次；每个切片只跑 focused 单测和
+  触及类的语料。发起验收请求前必须有一次全量。
+- 跟踪文本（代码、脚本、文档、提交信息）不得包含个人绝对路径（`/home/<人名>`、
+  `/Users/<人名>`）、tailnet 主机名、凭证或真实会话 ID。执行：文档由
+  `check:doc-evidence` 覆盖；代码、脚本和提交信息目前是评审项，后续再加
+  `check:tracked-paths`（待办，不现在实现）。
+
 ## 架构约束
 
-- 依赖方向按层。`domain` 不依赖平台；`application` 依赖 `domain`；`components`
-  提供协议和服务；`infra` 放 SoC、驱动、板级和 RTOS；`targets` 是产品组合根。
-  门禁是 `check:layers` 和 `check:components`。
+- 依赖方向按层：core → domain → components（protocol/services）→
+  infra/platform → targets。`domain` 不依赖平台；`components/services` 可依赖
+  core/domains/services，`components/protocol` 可依赖 core/domains/services/
+  protocol；`infra` 放 SoC、驱动、板级和 RTOS；`targets` 是产品组合根。
+  `application/` 层已删除（用例编排在 `components/services`，协议适配在
+  `components/protocol`）；`check:components` 与 `check:layers` 对
+  `application/`、`application/ports`、`application/adapters` 的路径和 include
+  直接失败。门禁是 `check:layers` 和 `check:components`。
 - 限界上下文之间通过消费者定义的端口交互。端口用 `void *ctx` 不透明上下文，
   在组合根绑定一次。没有设备驱动模型、`device_ops` 表或驱动注册表。
 - 目录结构表达边界。能用依赖图、include 方向、命名和清单检查强制的，不在本文
   重复。见 `docs/platform-layout.md`、`docs/guides/component-standard.md`、
   `docs/guides/port-binding.md`。
-- 产品构建的 domain 源列表从 `product.yaml` 经
+- 产品构建的 domain 源列表从 `product.toml` 经
   `tools/product_manifest.py --cmake` 解析，CMake 不再 GLOB 目录。清单里没有的
-  组件不会进固件；加组件先改 `product.yaml`。
+  组件不会进固件；加组件先改 `product.toml`。
 - 不新增可变全局。端口和聚合通过构造注入。public 头必须独立可编译。
+- 协议行为以 698 规范和现有语料为准，645 以语料和验收矩阵为准。实现与规范或
+  语料不一致时，在代码注释给条款号或语料用例位置；有意偏离写理由。执行：评审项
+  （无法自动判定“是否偏离规范”）。
+- 有模式或相位的逻辑用显式状态机：一个状态枚举，一个
+  `step(State, Event) -> Effects` 形式的转移函数，效果由调用方执行。禁止用 bool
+  组合、计数器、时间戳或高水位标记编码状态；定时器和异步完成作为事件进入。
+  新代码必须这样写；改动重写了该逻辑时顺手转换，不为转换而扩大改动。执行：
+  评审项；block transfer 的 TLA+ 模型可作参照。
 
 ## 项目约束
 
-- C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 application 必须能按
+- C11，Cortex-M0，裸机和 FreeRTOS 两种构建。domain 和 components 必须能按
   Cortex-M0 严格编译，不能引入 host libc。
-- IDIS 两个 target 的 ROM 必须小于 103 KiB，链接脚本有断言。余量以
-  `tools/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复
+- IDIS 两个 target 的 ROM 必须小于 100 KiB，链接脚本有断言。余量以
+  `tools/checks/check_idis_firmware.py` 的 ELF section 输出和 CI 日志为准，本文不重复
   数字；任何固件功能先做 ROM 账。
 - 代码执行性能、功耗与唤醒、掉电安全是三大优先指标。掉电安全路径的改动需要
   真机或 HIL 证据；没有硬件时不要盲改。
@@ -129,25 +169,27 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 代码落地、自动化就位后删除对应条目。
 
-- [x] include 边界与分层方向。`tools/check_layers.py`、`tools/check_components.py`。
-- [x] 组件命名、版本、层和路径。`tools/check_component_standard.py`。
-- [x] 函数原型、Cortex-M0 严格编译。`tools/check-arm.sh`。
-- [x] 禁用可变全局和跨层内核类型。`tools/check_target_kernel.py`、
-  `tools/check_platform_boundary.py`。
-- [x] 参数表长度与数组大小。`tools/check_param_tables.py`。
-- [x] 转换告警棘轮。`tools/check_conversion.py` 和 `host:conversion`。
-- [x] 死代码棘轮。`tools/check_dead_code.py`。
+- [x] include 边界与分层方向。`tools/checks/check_layers.py`、`tools/checks/check_components.py`。
+- [x] 组件命名、版本、层和路径。`tools/checks/check_component_standard.py`。
+- [x] 函数原型、Cortex-M0 严格编译。`tools/checks/check-arm.sh`。
+- [x] 禁用可变全局和跨层内核类型。`tools/checks/check_target_kernel.py`、
+  `tools/checks/check_platform_boundary.py`。
+- [x] 参数表长度与数组大小。`tools/checks/check_param_tables.py`。
+- [x] 转换告警棘轮。`tools/checks/check_conversion.py` 和 `host:conversion`。
+- [x] 死代码棘轮。`tools/checks/check_dead_code.py`。
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
   host runner）、两个 target 的验收套件（条数见验收矩阵和 runner 输出）、
   EEPROM 损坏采样。
-- [x] 形式化检查。`tools/check_formal.sh`：CBMC（A-XDR）、Frama-C/Eva（两个
-  store）、TLA+（block transfer）、Lean（FIFO 容量）。GitHub workflow 安装工具后
-  按 `--strict` 跑。
+- [x] 形式化检查。`tools/check_formal.sh`（CBMC 十六个 harness、TLA+ 六个模型、
+  trace replay）、`tools/check_formal_negatives.sh`（每个 CBMC harness 一条变异
+  负例）。GitHub workflow 安装 CBMC 和 Java/TLA+ 后按 `--strict` 跑。
 - [ ] 并发与性能预算的自动阈值。当前只有 ROM/RAM 断言和验收，没有调度时序预算。
 - [ ] IAR 实编译和 HIL。环境不具备。
 
 ## 链接
 
+- 终态与完成判据。`ENDSTATE.md`。
+- 分层、端口与归属。`ARCHITECTURE.md`。
 - 验证分层与盲区。`docs/guides/verification.md`。
 - 平台布局与门禁。`docs/platform-layout.md`。
 - 组件标准。`docs/guides/component-standard.md`。

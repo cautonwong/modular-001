@@ -2,14 +2,24 @@
 
 #include <string.h>
 
-#include "domain/events/power_off.h"
+#include "domains/telemetry/events/power_off.h"
 
-static nd_power_off_state_t state;
+static nd_power_off_state_storage_t storage;
+static nd_power_off_state_t *state;
+
+static nd_power_off_state_view_t state_view(void)
+{
+    nd_power_off_state_view_t view;
+    nd_power_off_state_get(state, &view);
+    return view;
+}
 static nd_power_off_rule_t rule;
 
 void setUp(void)
 {
-    memset(&state, 0, sizeof(state));
+    state = nd_power_off_state_of(&storage);
+    nd_power_off_state_view_t view = {0};
+    nd_power_off_state_set(state, &view);
     rule.debounce_seconds = 4;
 }
 
@@ -21,11 +31,11 @@ static void test_single_phase_below_threshold_starts(void)
 
     for (int step = 0; step < 4; step++) {
         TEST_ASSERT_EQUAL_INT(ND_EVENT_NONE,
-                              nd_power_off_step(&state, &rule, voltages, 1, 60, 0));
+                              nd_power_off_step(state, &rule, voltages, 1, 60, 0));
     }
     TEST_ASSERT_EQUAL_INT(ND_EVENT_STARTED,
-                          nd_power_off_step(&state, &rule, voltages, 1, 60, 0));
-    TEST_ASSERT_EQUAL_UINT8(1, state.debounce.active);
+                          nd_power_off_step(state, &rule, voltages, 1, 60, 0));
+    TEST_ASSERT_EQUAL_UINT8(1, state_view().active);
 }
 
 static void test_one_phase_above_threshold_blocks_the_event(void)
@@ -34,9 +44,9 @@ static void test_one_phase_above_threshold_blocks_the_event(void)
 
     for (int step = 0; step < 8; step++) {
         TEST_ASSERT_EQUAL_INT(ND_EVENT_NONE,
-                              nd_power_off_step(&state, &rule, voltages, 2, 60, 0));
+                              nd_power_off_step(state, &rule, voltages, 2, 60, 0));
     }
-    TEST_ASSERT_EQUAL_UINT8(0, state.debounce.active);
+    TEST_ASSERT_EQUAL_UINT8(0, state_view().active);
 }
 
 static void test_all_phases_below_threshold_start(void)
@@ -44,20 +54,20 @@ static void test_all_phases_below_threshold_start(void)
     uint32_t voltages[2] = {50, 59};
 
     for (int step = 0; step < 4; step++) {
-        nd_power_off_step(&state, &rule, voltages, 2, 60, 0);
+        nd_power_off_step(state, &rule, voltages, 2, 60, 0);
     }
 
     TEST_ASSERT_EQUAL_INT(ND_EVENT_STARTED,
-                          nd_power_off_step(&state, &rule, voltages, 2, 60, 0));
+                          nd_power_off_step(state, &rule, voltages, 2, 60, 0));
 }
 
 static void test_empty_phase_list_never_starts(void)
 {
     for (int step = 0; step < 8; step++) {
         TEST_ASSERT_EQUAL_INT(ND_EVENT_NONE,
-                              nd_power_off_step(&state, &rule, NULL, 0, 60, 0));
+                              nd_power_off_step(state, &rule, NULL, 0, 60, 0));
     }
-    TEST_ASSERT_EQUAL_UINT8(0, state.debounce.active);
+    TEST_ASSERT_EQUAL_UINT8(0, state_view().active);
 }
 
 static void test_low_power_uses_its_own_accumulator(void)
@@ -65,11 +75,11 @@ static void test_low_power_uses_its_own_accumulator(void)
     uint32_t voltages[1] = {50};
 
     for (int step = 0; step < 5; step++) {
-        nd_power_off_step(&state, &rule, voltages, 1, 60, 1);
+        nd_power_off_step(state, &rule, voltages, 1, 60, 1);
     }
 
-    TEST_ASSERT_EQUAL_UINT32(0, state.accumulated_seconds);
-    TEST_ASSERT_EQUAL_UINT32(1, state.accumulated_low_power_seconds);
+    TEST_ASSERT_EQUAL_UINT32(0, state_view().accumulated_seconds);
+    TEST_ASSERT_EQUAL_UINT32(1, state_view().accumulated_low_power_seconds);
 }
 
 int main(void)

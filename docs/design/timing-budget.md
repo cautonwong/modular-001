@@ -4,14 +4,14 @@
 状态：三项预算有目标、测量方法和当前值；毫秒时延、休眠电流、真实保存窗口和喂狗间隔没有 HIL 证据，保持 pending。
 
 本文定义三项预算。每项写目标、测量方法、基线、当前值和 HIL 到期日。
-`tools/check_budgets.py` 校验表格，在 CI 里重跑测量，并把当前值写进日志。
+`tools/checks/check_budgets.py` 校验表格，在 CI 里重跑测量，并把当前值写进日志。
 预算先记录，不进硬门禁。阈值等 HIL 数据齐了再定。
 
 ## 1. 预算表
 
 | ID | 目标 | 测量方法 | 基线 | 当前值 | HIL 到期日 |
 | --- | --- | --- | --- | --- | --- |
-| PERF | 输入到效果最多 1 个 pass；每 pass 14 个业务阶段各一次且顺序固定（ACC-PERF-001） | `python3 tools/check_budgets.py --sim build/firmware_sim` 跑 100 个模拟 pass 的停电上电场景，读 `[sim] stats`；pass 契约由 ACC-PERF-001 验收 | `e43b56f9`，ACC-PERF-001 通过；本单元只加测量，不改固件行为 | 100 pass；14 阶段/pass；输入到效果最多 1 pass；宿主墙钟见 CI 日志 | 2026-12-31（暂定，需产品确认） |
+| PERF | 输入到效果最多 1 个 pass；每 pass 14 个业务阶段各一次且顺序固定（ACC-PERF-001） | `python3 tools/checks/check_budgets.py --sim build/firmware_sim` 跑 100 个模拟 pass 的停电上电场景，读 `[sim] stats`；pass 契约由 ACC-PERF-001 验收 | `e43b56f9`，ACC-PERF-001 通过；本单元只加测量，不改固件行为 | 100 pass；14 阶段/pass；输入到效果最多 1 pass；宿主墙钟见 CI 日志 | 2026-12-31（暂定，需产品确认） |
 | POWER | 唤醒延迟最多 1 pass（上电到首个完整 pass）；休眠电流 TBD（needs product input） | sim 读 `[sim] stats wake-latency-passes`；休眠电流只能用电流表在 HIL 上测，sim 的 `cpu_sleep_manage` 是空桩 | `e43b56f9`，ACC-PERF-001 的上电与合闸复位 ≤ 1 pass | 唤醒 1 pass；休眠电流 sim 不可测，HIL pending | 2026-12-31（暂定，需产品确认） |
 | FAILSAFE | 看门狗喂狗间隔小于 2 s（WDT 周期），余量待 HIL；保存窗口时间 TBD（needs product input） | sim 读 `[sim] stats power-off-entry-passes` 和 `watchdog-max-gap-passes`，另读启动行的 EEPROM margin；真实 EEPROM 写时间和喂狗间隔用 HIL | `e43b56f9`；看门狗每 pass 喂一次；掉电保存在 `PowerOff_Save_data` 里同步完成 | 掉电后 0 pass 进入低功耗；看门狗最大间隔 1 pass（1 个模拟秒）；EEPROM margin 4342 B；保存窗口和真实间隔 HIL pending | 2026-12-31（暂定，需产品确认） |
 
@@ -22,7 +22,7 @@
 ```sh
 cmake -S tests -B build -G Ninja
 cmake --build build --target firmware_sim
-python3 tools/check_budgets.py --sim build/firmware_sim
+python3 tools/checks/check_budgets.py --sim build/firmware_sim
 ```
 
 checker 生成固定场景，跑 100 个模拟 pass：
@@ -56,7 +56,7 @@ CI 的 `check:budgets` 复用这份输出并把 `budget:` 行写进日志。
 ### 3.1 PERF 代码执行性能
 
 目标依据是 `docs/firmware-acceptance-matrix.md` 的 ACC-PERF-001 行，用例在
-`targets/stategrid_meter/tests/acceptance/test_timing_budget.py`。这条 P0 用例
+`targets/metering/stategrid_single/tests/acceptance/test_timing_budget.py`。这条 P0 用例
 已经约束输入到带周期戳的效果最多 1 个 pass，每 pass 14 个阶段各一次、顺序固定。
 本预算记录同一组数字，不新增期望。
 
@@ -84,7 +84,7 @@ sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于
 
 看门狗周期是 2 s。`infra/soc/v85xxp/v8500/v8500_for_single.c` 调
 `WDT_SetPeriod(WDT_2_SECS)`，`infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_wdt.h`
-定义 `WDT_2_SECS`。`targets/stategrid_meter/app/stategrid_meter_entry.c` 的
+定义 `WDT_2_SECS`。`targets/metering/stategrid_single/app/stategrid_meter_entry.c` 的
 `event_tick` 每个 pass 调一次 `mcu_clear_watchdog`。sim 把这个调用计成喂狗，
 测得最大间隔 1 个 pass，即 1 个模拟秒。真实最坏间隔包含 EEPROM 擦写和长上报
 循环，sim 的 EEPROM 延时是空操作（`tests/sim/sim_devices.c`），所以真实余量
@@ -114,7 +114,7 @@ sim 记录这个基线，让更深的调用链表现为数字变化；CI 记录�
 
 | 不变量 | 执行 |
 | --- | --- |
-| 三项预算都在表里，五个字段非空 | `tools/check_budgets.py` 解析表格，缺行或缺字段失败 |
+| 三项预算都在表里，五个字段非空 | `tools/checks/check_budgets.py` 解析表格，缺行或缺字段失败 |
 | 测量命令存在并输出数字 | `check:budgets` 跑 `firmware_sim`，缺字段、0 栈或未测到唤醒/掉电失败 |
 | CI 日志有当前值 | `check_budgets.py` 打印 `budget:` 行，`./ci.sh` 日志保留 |
 | 没有 HIL 不声称已验证 | `check_budgets.py` 拒绝当前值列里的 `verified` 和 `已验证` |

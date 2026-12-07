@@ -70,8 +70,8 @@ components/<category>/<name>/
 旧 kernel 的 pipeline、filter、message 和全局 fifo 已在 Wave 6 删除。
 
 - FIFO 在 `components/core/fifo`，list、bitarithm、RTC 和通用工具在 `components/core/types`，timer 在 `infra/soc/v85xxp/v8500`；`infra/kernel` 已删除。
-- `application/adapters/dl698`、`dl645` 只保留协议适配，消息类型改为私有的 `nd_dl69x_msg_t`。
-- `tools/check_components.py` 继续禁止 core、domain、application、protocol、services 组件 include product 或 SoC 平台头。
+- `components/protocol/dl698`、`dl645` 只保留协议适配，消息类型改为私有的 `nd_dl69x_msg_t`。
+- `tools/checks/check_components.py` 继续禁止 core、domain、application、protocol、services 组件 include product 或 SoC 平台头。
 - 新组件只能依赖公开组件和端口。
 
 ## 4. 目录布局
@@ -82,7 +82,7 @@ components/
     result/
     collections/
     bytes/
-  domain/
+  domains/
     quantity/          累计量、瞬时量、需量
     pricing/           费率、阶梯、分时
     calendar/
@@ -119,7 +119,7 @@ tests/
 docs/
 ```
 
-`products/<product>/` 是组合根，包含 `product.yaml`、`main.c`、持久化适配、产品测试和构建文件。产品只装配组件，不实现业务规则。
+`targets/<line>/<product>/` 是组合根，包含 `product.toml`、`main.c`、持久化适配、产品测试和构建文件。产品只装配组件，不实现业务规则。
 
 ## 5. 产品矩阵
 
@@ -136,25 +136,25 @@ docs/
 
 ## 6. 现有 domain 的组件化评估
 
-现有 `domain/` 是组件的种子，但还不是完整组件。
+现有 `domains/` 是组件的种子，但还不是完整组件。
 
 | 现有模块 | 可复用性 | 需要补的边界 |
 |---|---|---|
-| `domain/common/calendar` | 高，电/水/气通用 | 已经比较独立，补组件元数据和测试目标 |
-| `domain/tariff` | 中，电价语义强 | 抽象成 pricing，支持单一价、阶梯、分时、季节 |
-| `domain/metering` 能量账本 | 中，电能语义强 | 抽象成 quantity/accumulator，支持 kWh、m3、脉冲 |
-| `domain/freeze` | 高，周期快照通用 | 与具体记录布局解耦，记录 codec 留给产品 |
-| `domain/events` | 高，事件去抖和持续时间通用 | 事件集合由产品 profile 选择 |
-| `domain/report` | 高，上报策略与协议无关 | 通道和对象列表由产品适配器提供 |
-| `domain/security` | 中，698 安全模式语义强 | 权限表和安全模式由产品参数配置 |
-| `domain/load_control` | 中，继电器语义强 | 抽象成 actuator，支持继电器、阀门、告警输出 |
-| `domain/common/parameter_store` | 高，通用键值存储契约 | 保持为端口，不绑定 EEPROM 布局 |
+| `domains/common/calendar` | 高，电/水/气通用 | 已经比较独立，补组件元数据和测试目标 |
+| `domains/power_control/tariff` | 中，电价语义强 | 抽象成 pricing，支持单一价、阶梯、分时、季节 |
+| `domains/metering` 能量账本 | 中，电能语义强 | 抽象成 quantity/accumulator，支持 kWh、m3、脉冲 |
+| `domains/telemetry/freeze` | 高，周期快照通用 | 与具体记录布局解耦，记录 codec 留给产品 |
+| `domains/telemetry/events` | 高，事件去抖和持续时间通用 | 事件集合由产品 profile 选择 |
+| `domains/report` | 高，上报策略与协议无关 | 通道和对象列表由产品适配器提供 |
+| `domains/common/security` | 中，698 安全模式语义强 | 权限表和安全模式由产品参数配置 |
+| `domains/power_control/load_control` | 中，继电器语义强 | 抽象成 actuator，支持继电器、阀门、告警输出 |
+| `domains/common/parameter_store` | 高，通用键值存储契约 | 保持为端口，不绑定 EEPROM 布局 |
 
 结论：现有 domain 层是“可复用组件的候选”，不是已经可复用的组件。主要缺口是 legacy 类型、`mbase` 单体和单相电表假设。
 
 ## 7. 协议应用收敛
 
-`application/apps/app_698_server`、`app_645_server`、`app_msta`、`app_dlms_client` 不再作为独立可执行或独立入口存在。与产品上下文耦合的协议状态机留在 `application/adapters/`，由产品组合根驱动；可复用的协议能力收敛成 `components/protocol/<protocol>`（当前是 DLMS）。
+`application/apps/app_698_server`、`app_645_server`、`app_msta`、`app_dlms_client` 不再作为独立可执行或独立入口存在。协议状态机与线层编码都在 `components/protocol/<protocol>`（`dl698`、`dl645`、`dlms`），由产品组合根驱动；`application` 不再 include protocol，业务能力通过协议定义的端口由 target 实现。
 
 统一协议组件接口：
 
@@ -271,7 +271,7 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 | platform | core、application 的端口、platform |
 | products | 全部，负责装配 |
 
-`tools/check_layers.py` 升级为组件依赖检查，读取 `component.yaml`，按组件而不是按目录前缀判断。
+`tools/checks/check_layers.py` 升级为组件依赖检查，读取 `component.yaml`，按组件而不是按目录前缀判断。
 
 ## 10. 迁移路线
 
@@ -291,7 +291,7 @@ UART、PLC、RF、红外都实现这个端口。协议组件只看见通道，�
 - 落地 `components/core/bus` 和 `components/services/channel`，带 host 测试。
 - 旧 kernel 机制保持运行。
 
-当前进度：`components/core/bus`（`core.bus`）已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。`components/services/channel` 和 `infra/channel` 只有 host 测试调用，已随测试和产品选择删除。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/check_components.py` 会检查组件 include 方向和产品引用，并禁止 `protocol`/`services` 依赖 `application`。698 状态机在 `application/adapters/dl698`，三个 698 通道的收发由 stategrid 组合根直接驱动，frame 主题已删除，出现真实订阅者时再评审 adapter 注册；`protocol.dl698` wrapper 已删除，旧 rx/tx pipeline 已从 recipe 移除。dl698 使用私有的 `nd_dl698_msg_t`，不再引用 `message_t`；主动上报通过链路上下文的 `send` 回调发出。`protocol.dlms` 由两个 IDIS 产品在 `product.yaml` 中选择，但 IDIS 固件链接只编 `src/nd_axdr.c`；其余 `src/nd_dlms_*.c` 只在 host 测试里编译。选择是元数据，链接覆盖还没有门禁。`pkg_dlms.c` 和 `user_information.c` 已删除。`components/core/buf` 提供链式 `nd_frame`/`nd_block`/`nd_cursor`，698 的分段重组已经改用块链，当前帧节点指向现有 APDU 存储。缓冲策略见 `docs/buffer-strategy.md`，当前不引入 lwIP pbuf。
+当前进度：`components/core/bus`（`core.bus`）已落地，包含 `component.yaml`、host 测试和独立构建目标。总线是固定主题、固定订阅表、同步分发、无 malloc。`components/services/channel` 和 `infra/channel` 只有 host 测试调用，已随测试和产品选择删除。秒变化和电源变化已经向总线发布，旧 pipeline 路径保持不变。domain、application、infra 的关键模块和 `products/` 下的产品描述已经补上组件元数据，`tools/checks/check_components.py` 会检查组件 include 方向和产品引用，并禁止 `protocol`/`services` 依赖 `application`。698 状态机在 `components/protocol/dl698`，三个 698 通道的收发由 stategrid 组合根直接驱动，frame 主题已删除，出现真实订阅者时再评审 adapter 注册；`protocol.dl698` wrapper 已删除，旧 rx/tx pipeline 已从 recipe 移除。dl698 使用私有的 `nd_dl698_msg_t`，不再引用 `message_t`；主动上报通过链路上下文的 `send` 回调发出。`protocol.dlms` 由两个 IDIS 产品在 `product.toml` 中选择，但 IDIS 固件链接只编 `src/nd_axdr.c`；其余 `src/nd_dlms_*.c` 只在 host 测试里编译。选择是元数据，链接覆盖还没有门禁。`pkg_dlms.c` 和 `user_information.c` 已删除。`components/core/buf` 提供链式 `nd_frame`/`nd_block`/`nd_cursor`，698 的分段重组已经改用块链，当前帧节点指向现有 APDU 存储。缓冲策略见 `docs/buffer-strategy.md`，当前不引入 lwIP pbuf。
 
 阶段 3：协议收敛
 

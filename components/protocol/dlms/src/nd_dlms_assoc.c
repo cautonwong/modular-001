@@ -20,6 +20,7 @@ int nd_dlms_assoc_init(nd_dlms_assoc_t *assoc,
     memset(assoc, 0, sizeof(*assoc));
     assoc->state = ND_DLMS_ASSOC_IDLE;
     assoc->security = security;
+    nd_bt_init(nd_bt_of(&assoc->block));
     return 0;
 }
 
@@ -31,6 +32,7 @@ int nd_dlms_assoc_begin(nd_dlms_assoc_t *assoc, const nd_dlms_aarq_t *aarq)
         return -1;
     }
 
+    nd_bt_init(nd_bt_of(&assoc->block));
     assoc->state = ND_DLMS_ASSOC_AARQ;
     assoc->client_sap = aarq->client_sap;
     assoc->auth = aarq->auth;
@@ -56,6 +58,7 @@ int nd_dlms_assoc_hls_verify(nd_dlms_assoc_t *assoc, int verified)
     }
     if (!verified) {
         assoc->state = ND_DLMS_ASSOC_IDLE;
+        nd_bt_init(nd_bt_of(&assoc->block));
         return -1;
     }
     assoc->state = ND_DLMS_ASSOC_ASSOCIATED;
@@ -68,6 +71,7 @@ int nd_dlms_assoc_release(nd_dlms_assoc_t *assoc)
         return -1;
     }
     assoc->state = ND_DLMS_ASSOC_RELEASED;
+    nd_bt_init(nd_bt_of(&assoc->block));
     return 0;
 }
 

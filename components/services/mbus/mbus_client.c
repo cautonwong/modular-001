@@ -2,11 +2,41 @@
 
 #include <string.h>
 
-void nd_mbus_init(nd_mbus_state_t *state)
+struct nd_mbus_state {
+    nd_mbus_client_t clients[ND_MBUS_CHANNELS];
+    const nd_mbus_port_t *port;
+};
+
+_Static_assert(sizeof(struct nd_mbus_state) <= ND_MBUS_STATE_STORAGE_BYTES,
+               "nd_mbus_state_storage_t is too small");
+_Static_assert(_Alignof(struct nd_mbus_state)
+                   <= _Alignof(nd_mbus_state_storage_t),
+               "nd_mbus_state_storage_t is under-aligned");
+
+nd_mbus_state_t *nd_mbus_init(nd_mbus_state_storage_t *storage)
 {
-    if (state != NULL) {
-        memset(state, 0, sizeof(*state));
+    if (storage == NULL) {
+        return NULL;
     }
+    memset(storage, 0, sizeof(*storage));
+    return nd_mbus_state_of(storage);
+}
+
+nd_mbus_client_t *nd_mbus_client_at(nd_mbus_state_t *state, uint8_t channel)
+{
+    if (state == NULL || channel >= ND_MBUS_CHANNELS) {
+        return NULL;
+    }
+    return &state->clients[channel];
+}
+
+const nd_mbus_client_t *nd_mbus_client_at_const(const nd_mbus_state_t *state,
+                                                uint8_t channel)
+{
+    if (state == NULL || channel >= ND_MBUS_CHANNELS) {
+        return NULL;
+    }
+    return &state->clients[channel];
 }
 
 void nd_mbus_bind_port(nd_mbus_state_t *state, const nd_mbus_port_t *port)

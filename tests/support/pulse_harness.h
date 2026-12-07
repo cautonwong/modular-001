@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-#include "domain/metering/energy_set.h"
-#include "domain/metering/pulse_store.h"
+#include "domains/metering/energy_set.h"
+#include "domains/metering/pulse_store.h"
 
 /* The consumer half of the pulse tests: a 1:1 pulse count (meter_const
  * 10000 makes one pulse one raw unit) and boot recovery from base + replay. */

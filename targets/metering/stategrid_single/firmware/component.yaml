@@ -1,0 +1,6 @@
+name: target.metering.stategrid_single.firmware
+version: 0.1.0
+layer: product
+paths: [targets/metering/stategrid_single/firmware]
+dependencies: []
+legacy: true

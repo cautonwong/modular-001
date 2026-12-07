@@ -1,0 +1,43 @@
+// Contract model for the STM32U5 platform-matrix smoke ELF. It is a Renode
+// test harness, not a silicon model: LPTIM1 CNT increments on every read and
+// the IWDG/PWR/RCC/GPDMA windows accept writes so the firmware control flow
+// can be exercised. Hardware accuracy is pending a real board (HIL).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x40000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x20000
+
+rcc: Memory.MappedMemory @ sysbus 0x46020C00
+    size: 0x400
+
+pwr: Memory.MappedMemory @ sysbus 0x46020800
+    size: 0x400
+
+iwdg: Memory.MappedMemory @ sysbus 0x40003000
+    size: 0x100
+
+gpdma: Memory.MappedMemory @ sysbus 0x40020000
+    size: 0x1000
+
+lptim: Python.PythonPeripheral @ sysbus 0x46004400
+    size: 0x100
+    script: |
+        if request.IsInit:
+            counter = 0
+        elif request.IsRead:
+            if request.Offset == 0x1C:
+                counter = (counter + 1) % 65536
+                request.Value = counter
+            else:
+                request.Value = 0
+        elif request.IsWrite:
+            pass

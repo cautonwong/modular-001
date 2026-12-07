@@ -2,8 +2,7 @@
 
 #include <string.h>
 
-#include "infra/memory/arena.h"
-#include "targets/stategrid_meter/app/metering/demand_adapter.h"
+#include "components/profiles/stategrid_single/include/demand_adapter.h"
 
 /* The first tick lands on a minute boundary so each window is exactly five
  * whole minutes. */
@@ -11,7 +10,7 @@
 #define AT(seconds) (BASE + (seconds))
 
 /* Goldens are the 28 B maxima block whose layout is nd_demand_persist_t in
- * targets/stategrid_meter/app/metering/demand_adapter.c: one version byte, one
+ * targets/metering/stategrid_single/app/metering/demand_adapter.c: one version byte, one
  * reserved byte, a little-endian CRC-16/X-25 over the block with the CRC field
  * zero, then the max value, max fee and max time arrays for both demand
  * objects. record-retrieval.md only records that the block occupies 28 B of
@@ -28,23 +27,18 @@ static const uint8_t GOLDEN_DEMAND_V0[28] = {
     0x44, 0x43, 0x0F, 0x00,
 };
 
-static unsigned char arena_buffer[512];
-static nd_arena_t arena;
+static nd_demand_adapter_storage_t adapter_storage;
 static int32_t power;
 static nd_demand_adapter_t *adapter;
 
 void setUp(void)
 {
-    nd_arena_init(&arena, arena_buffer, sizeof(arena_buffer));
     power = 1000;
-    adapter = nd_demand_adapter_create(nd_arena_allocator(&arena), &power);
+    adapter = nd_demand_adapter_init(&adapter_storage, &power);
     TEST_ASSERT_NOT_NULL(adapter);
 }
 
-void tearDown(void)
-{
-    nd_demand_adapter_destroy(adapter, nd_arena_allocator(&arena));
-}
+void tearDown(void) {}
 
 static void run_seconds(uint32_t start, uint32_t count)
 {
@@ -143,10 +137,7 @@ static void test_restore_keeps_the_maxima_and_resets_the_current_value(void)
     run_seconds(AT(0), 301);
     TEST_ASSERT_EQUAL_INT(0, nd_demand_adapter_save(adapter, blank, sizeof(blank)));
 
-    nd_demand_adapter_destroy(adapter, nd_arena_allocator(&arena));
-    nd_arena_reset(&arena);
-    power = 1000;
-    adapter = nd_demand_adapter_create(nd_arena_allocator(&arena), &power);
+    adapter = nd_demand_adapter_init(&adapter_storage, &power);
     TEST_ASSERT_NOT_NULL(adapter);
 
     TEST_ASSERT_EQUAL_INT(1, nd_demand_adapter_restore(adapter, blank,
@@ -195,8 +186,8 @@ static void test_unknown_oad_and_invalid_arguments_are_rejected(void)
 {
     TEST_ASSERT_NULL(nd_demand_adapter_view(adapter, 0x20040200u));
     TEST_ASSERT_NULL(nd_demand_adapter_view(NULL, ND_DEMAND_OAD_INTERVAL));
-    TEST_ASSERT_NULL(nd_demand_adapter_create(NULL, &power));
-    TEST_ASSERT_NULL(nd_demand_adapter_create(nd_arena_allocator(&arena), NULL));
+    TEST_ASSERT_NULL(nd_demand_adapter_init(NULL, &power));
+    TEST_ASSERT_NULL(nd_demand_adapter_init(&adapter_storage, NULL));
 }
 
 static void test_saved_block_matches_the_documented_golden(void)

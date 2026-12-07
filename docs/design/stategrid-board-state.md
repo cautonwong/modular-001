@@ -10,7 +10,7 @@ target），结论按 stategrid 自己的结构：context 从 `nd_memory` 资源
 
 `tools/mutable_globals_baseline.txt` 里本单元涉及的可变全局：
 
-`targets/stategrid_meter/board/*` 共 24 条：
+`targets/metering/stategrid_single/board/*` 共 24 条：
 
 | 文件 | 符号 |
 | --- | --- |
@@ -88,10 +88,10 @@ SOC 所有权，不在本单元。LCD/display 的 app 全局（`display.c`、
 
 ## 3. 存活分析
 
-构建方式：`python3 tools/check-firmware-link.py --product
+构建方式：`python3 tools/checks/check-firmware-link.py --product
 meter_electricity_single_phase_cn --elf <repo 外临时路径>`。该工具用 IAR 工程
 的源列表和 include/define，以 GCC `-Os -ffunction-sections -fdata-sections`
-加 `-Wl,--gc-sections` 链接 `targets/stategrid_meter/firmware/gnu/link.ld`
+加 `-Wl,--gc-sections` 链接 `targets/metering/stategrid_single/firmware/gnu/link.ld`
 （FLASH 256K、RAM 32K）。这是 link-check 镜像，不是 IAR 产品构建；IAR 本机
 没有，host 侧另有 `firmware_sim`。证据边界以此为准。
 
@@ -113,9 +113,9 @@ meter_electricity_single_phase_cn --elf <repo 外临时路径>`。该工具用 I
   `--gc-sections` 删除，各 7×`struct fifo_t`=7×12=84 B）。
 - 编译期不存在：`uart_rx`/`uart_tx`（UART-IRQ 模式）、`spi_dma`/
   `spi_dma_ready`（SPI-DMA 模式）、`esam_dma*`（SPI-DMA 模式）。产品配置是
-  POLL；`tools/check-board-modes.sh` 只做其余模式的编译检查，不链接。
+  POLL；`tools/checks/check-board-modes.sh` 只做其余模式的编译检查，不链接。
 
-RAM 预算的工具化约束在 `targets/stategrid_meter/app/ram_budget.h`：
+RAM 预算的工具化约束在 `targets/metering/stategrid_single/app/ram_budget.h`：
 
 - context 在 `nd_memory` arena（`STG_RAM_ARENA_SIZE` 24 KiB）的第一段
   metadata block（2 KiB）里；`_Static_assert(STG_RAM_METADATA_USED <=

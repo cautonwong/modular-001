@@ -1,6 +1,6 @@
 # CONNECT 拒绝规则（698）
 
-2026-11-24。适用于 `application/adapters/dl698/fr_698_connect.c` 的
+2026-11-24。适用于 `components/protocol/dl698/fr_698_connect.c` 的
 `fr_handle_connect`。B5 修复了失败认证的回滚顺序。
 
 ## 规则
@@ -101,7 +101,7 @@ cfg 的 mode 与一致性 canary 不变、clientaddr 与连接状态未写。
 `_defers_unknown_security` 和 `_rejects_short_fixed_body` 钉住帧层契约。
 B5 的 `test_fr_698_connect_failure_restores_connect_mode` 作为回滚回归保留。
 
-`targets/stategrid_meter/tests/acceptance/test_dl698.py`：
+`targets/metering/stategrid_single/tests/acceptance/test_dl698.py`：
 ACC-698-014/015/016 走 firmware_sim 的 UART 0，覆盖 mode 4、mode 5 和
 通配 SA。断言 CONNECT-Response 结果 255、协商参数等于当前 cfg（0x0200）、
 不等于请求里的 0x0100，证明没有协商。

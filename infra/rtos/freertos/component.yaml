@@ -1,0 +1,5 @@
+name: infra.rtos.freertos
+version: 0.1.0
+layer: infra
+paths: [infra/rtos/freertos]
+dependencies: []

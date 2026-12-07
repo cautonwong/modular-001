@@ -2,9 +2,11 @@
 
 端口表达业务需要的一个动作。它不是设备驱动模型。仓库里没有 device ops、驱动注册表或运行期设备工厂，也不为"一个版本服务多个产品"设计抽象。一个 board 服务一个产品，产品在构建期选定，组合根直接调用具体实现。
 
+通用规则见 `docs/design/consumer-port.md`。本文以 services 端口为例。端口放在消费者组件里：协议端口在 `components/protocol/<protocol>/`，服务端口在 `components/services/<name>/`，共享能力端口在 `components/core/ports/`。
+
 ## 1. 什么时候需要端口
 
-domain、application 或 components 需要一项平台能力，但不能 include 具体实现时。
+domain 或 components 需要一项平台能力，但不能 include 具体实现时。
 
 例子。背光开关、继电器反馈、参数读写、存储读写、上报发送。
 
@@ -13,15 +15,15 @@ domain、application 或 components 需要一项平台能力，但不能 include
 ## 2. 生成器
 
 ```sh
-python3 tools/new_port.py --capability backlight \
+python3 tools/generators/new_port.py --capability backlight \
   --action "set(bool enable)" --action "read(uint8_t *buffer, uint16_t length)"
 ```
 
-生成 `application/ports/backlight.h`，只包含能力结构体和动作函数指针。动作按 `name(type arg, ...)` 传入，返回值固定为 `int`。生成后写 target 适配表、在组合根把表传给消费者的构造函数、补假端口测试。生成器不产生 `.c`、绑定函数或全局 `bound`。
+生成 `components/services/backlight/backlight.h`（可用 `--dir` 指定具体消费者目录），只包含能力结构体和动作函数指针。动作按 `name(type arg, ...)` 传入，返回值固定为 `int`。生成后写 target 适配表、在组合根把表传给消费者的构造函数、补假端口测试。生成器不产生 `.c`、绑定函数或全局 `bound`。
 
 ## 3. 端口头文件
 
-位置 `application/ports/<能力>.h`。
+位置 `components/services/<name>/<能力>.h`（或协议/共享能力端口各自的组件目录）。
 
 ```c
 #ifndef ND_APPLICATION_PORTS_EXAMPLE_H
@@ -55,7 +57,7 @@ typedef struct nd_example_port {
 位置 `targets/<t>/app/<能力>_adapter.c`。
 
 ```c
-#include "application/ports/example.h"
+#include "components/services/example/example.h"
 #include "targets/<t>/board/board_io.h"
 
 static int example_read(void *ctx, uint8_t *buffer, uint16_t length)
@@ -110,7 +112,7 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 ## 8. 绑定现状与 no-legacy-bind 检查设计（2026-11-23）
 
 第 2 节起的新端口用构造注入，没有绑定函数。platform、record_storage 和
-resource_access 已迁移为构造注入；application/ports 里已没有绑定函数和
+resource_access 已迁移为构造注入；`components/core/ports` 里已没有绑定函数和
 绑定全局。R4 删除了 resource_access 的 12 个旧包装、`nd_resource_bind` 与
 文件级 `bound`，`resource_tool_attach` 只填 `ctx->resource`。R5a 删除了 timer
 和 backlight 的 `nd_*_bind` 与文件级 `bound`，R5b 删除了 relay_status 和
@@ -119,10 +121,10 @@ metering_input 的同一套旧绑定；四个 domain 端口全部改为组合根
 | 端口 | 全局 | 绑定函数 | 调用者 | 状态 |
 | --- | --- | --- | --- | --- |
 | `application/ports/resource_access.c` | 无（R4 删除） | 无（R4 删除） | `resource_tool_attach` 只填 `ctx->resource` | 已迁移 |
-| `domain/common/timer.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_timer_attach` 只填 `ctx->timer` | 已迁移 |
-| `domain/display/backlight.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_backlight_attach` 只填 `ctx->backlight` | 已迁移 |
-| `domain/load_control/relay_status.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_relay_status_attach` 只填 `ctx->relay_status` | 已迁移 |
-| `domain/metering/metering_input.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_metering_input_attach` 只填 `ctx->metering_input` | 已迁移 |
+| `domains/common/timer.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_timer_attach` 只填 `ctx->timer` | 已迁移 |
+| `domains/common/display/backlight.c` | 无（R5a 删除） | 无（R5a 删除） | `stategrid_backlight_attach` 只填 `ctx->backlight` | 已迁移 |
+| `domains/power_control/load_control/relay_status.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_relay_status_attach` 只填 `ctx->relay_status` | 已迁移 |
+| `domains/metering/metering_input.c` | 无（R5b 删除） | 无（R5b 删除） | `stategrid_metering_input_attach` 只填 `ctx->metering_input` | 已迁移 |
 
 R5b 之后没有任何产品保留旧绑定，`tools/port_bindings.txt` 无行，
 `tools/port_binding_exceptions.txt` 已删除：两个 stage 都走 0 行路径，
@@ -149,7 +151,7 @@ R5b 之后没有任何产品保留旧绑定，`tools/port_bindings.txt` 无行�
 
 已落地：`check:port-bindings-sim` 检查 host `firmware_sim`，
 `meter_electricity_single_phase_cn:port-bindings` 在 `./ci.sh` 里检查 stategrid
-的 ARM ELF（由 `tools/check-firmware-link.py --elf` 保留）。R5b 后两个 stage
+的 ARM ELF（由 `tools/checks/check-firmware-link.py --elf` 保留）。R5b 后两个 stage
 都走 0 行路径，打印 `0-bind: no guarded *_bind symbol`。旧 ELF 会被新扫描判失败：
 R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
 `nd_metering_input_bind`，更早的 ELF 报 `nd_resource_bind`。
@@ -209,7 +211,7 @@ R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
   `adapters/fr_645_report.c`（8）、`metering/legacy/energy.c`（5）、
   `apps/app_meter_base_entry.c`（3）、`events/legacy/gs_meter_program_event.c`
   （4）、`events/legacy/gs_rtc_err_event.c`（3）、`stategrid_meter_entry.c`（2）、
-  `tariff/legacy/touFee.c`（1）、`application/adapters/dl698/fr_axdr.c`（1）。
+  `tariff/legacy/touFee.c`（1）、`components/protocol/dl698/fr_axdr.c`（1）。
   批次 1 的实际调用点需要 R1 曾以“无调用者”删掉的 4 个入口
   （`log_clean`、`log_append`、`log_append_revise`、`get_offset`），本次按真实
   调用者补回，入口仍是先查空端口和空回调再 `port->fn(port->ctx, ...)`；没有
@@ -292,8 +294,23 @@ R5b 前的 stategrid ELF 实测报 `nd_relay_status_bind` 和
 ### 8.3 根 context（IDIS）
 
 IDIS 的可变状态收在一个根 context `g_idis_app` 里
-（`targets/idis_ip_meter*/app/main.c`）：port 表、对象聚合、引擎存储、脉冲
+（`targets/metering/idis_single*/app/main.c`）：port 表、对象聚合、引擎存储、脉冲
 累加和循环标志都在这个聚合内，`board_ports.c` 的硬件缓冲和存储属于另一个
 翻译单元。两个 IDIS target 都已落地。
 `tools/mutable_globals_baseline.txt` 里每个 IDIS 的 main.c 路径应恰好只有
 一条 `g_idis_app`。该项没有 checker，由 verifier 验收时核对。
+
+## 9. 基数分流（W1-02 落地）
+
+W1-02 之后，消费者端口按基数选择形态，不再一律用运行时函数指针表。
+
+- 基数 = 1 的平台/系统能力改为链接期静态直接原型：平台（WDT、事件输出、设备故障）、
+  record storage、resource access、timer、backlight、relay status、metering input、
+  698 参数读写、IDIS COSEM、事件记录视图（`nd_event_*`），以及 `nd_mb_*` 计量基座语义查询。消费者头文件只声明
+  C11 原型（`void *ctx` 为不透明产品上下文），目标侧 `.c` 直接实现，Host 单测链接
+  `tests/support/fake_*.c`；没有 `*_bind`、没有计量基座门面 getter、没有运行时表。
+- 基数 >= 2 的异构接缝保留 `static const` Flash 表加 `void *ctx`：EEPROM/NOR 存储、
+  多链路传输、多总线、协议适配端口。每个保留表在定义处用注释写明基数、可能实现和
+  `-fstack-usage` 最坏栈的候选被调者。
+- `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 是这条规则的度量；
+  W1-02 后 State Grid 与四个 IDIS 镜像都必须继续下降。

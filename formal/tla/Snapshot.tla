@@ -1,7 +1,7 @@
 --------------------------- MODULE Snapshot ----------------------------
 (***************************************************************************)
 (* An abstract model of the stategrid dual-slot energy snapshot in         *)
-(* infra/storage/pulse_snapshot.c and docs/design/energy-pulse-store.md.   *)
+(* components/storage/engine/pulse_snapshot.c and docs/design/energy-pulse-store.md.   *)
 (*                                                                         *)
 (* Two alternating slots hold a generation and a value. A commit writes    *)
 (* the header, then the blob, then the CRC; every write can tear, and a    *)

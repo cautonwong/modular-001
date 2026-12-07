@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/record_capture_view.h"
+#include "targets/metering/stategrid_single/protocol698/record_capture_view.h"
 
 void setUp(void) {}
 void tearDown(void) {}

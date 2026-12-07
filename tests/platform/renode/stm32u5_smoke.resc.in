@@ -1,0 +1,10 @@
+mach create "hfp-stm32u5"
+machine LoadPlatformDescription @{{REPL}}
+sysbus LoadELF @{{ELF}}
+cpu VectorTableOffset 0x08000000
+cpu SP 0x20020000
+cpu PC 0x08000041
+start
+sleep 1
+python "status = self.Machine.SystemBus.ReadDoubleWord(0x2000FF00); print('HFP_SMOKE_STATUS=%d' % status)"
+quit

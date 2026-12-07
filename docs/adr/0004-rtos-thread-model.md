@@ -4,8 +4,9 @@
 
 ## Status
 
-Accepted，仅适用于 `targets/idis_ip_meter_freertos`。stategrid 是裸机，不在
-本决定范围。决定已落地，由 `check:rtos-model` 和 `check:rtos` 守护。
+Superseded by [ADR-0005](0005-rtc-nonblocking-runtime.md)。本文保留为
+2026-11-27 的历史决定；worker 高一级的原子性做法已由 ADR-0005 的同优先级
+协作模型取代。stategrid 是裸机，不在本决定范围。
 
 ## Context
 
@@ -20,7 +21,7 @@ EEPROM 和 flash 的保存是长阻塞操作，不能放在中断或主循环里
 `idis_save_persisted`，执行 EEPROM/flash 持久化。idle 不喂狗，不做业务
 （`docs/design/freertos-thread-model.md` §1、§2）。
 
-FreeRTOS 配置和任务常量被 `tools/check_rtos_model.py` 冻结。配置包括
+FreeRTOS 配置和任务常量被 `tools/checks/check_rtos_model.py` 冻结。配置包括
 `configTICK_RATE_HZ = 100u`、`configUSE_PREEMPTION = 1`、
 `configUSE_TIME_SLICING = 0`、`configMAX_PRIORITIES = 5`、
 `configUSE_TASK_NOTIFICATIONS = 0`、`configUSE_MUTEXES = 0`、
@@ -73,7 +74,7 @@ ISR/MSP；运行统计和 trace 关闭；看门狗最坏喂食间隔要 HIL 实�
 - 看门狗按任务喂。app 在 on_second 入口喂一次；worker 在持久化块组之间喂；
   `save_energy_book` 在 commit 前后各喂一次；启动扫描每个 store read 后喂。
   这不是集中监控（`docs/design/freertos-thread-model.md` §5）。
-- 配置和任务常量由 `tools/check_rtos_model.py` 冻结。改值必须同时改
+- 配置和任务常量由 `tools/checks/check_rtos_model.py` 冻结。改值必须同时改
   `docs/design/freertos-thread-model.md` 和 checker
   （`docs/design/freertos-thread-model.md` 开头；AGENTS.md 规则表）。
 
@@ -108,8 +109,8 @@ ISR/MSP；运行统计和 trace 关闭；看门狗最坏喂食间隔要 HIL 实�
   2 s 看门狗和 HIL 缺口。
 - `docs/design/record-retrieval.md` §3：FreeRTOS 开启扇区窗口前必须有 store
   级串行化，锁端口由 target 组合根提供。
-- 门禁：`check:rtos-model`（`tools/check_rtos_model.py` 冻结配置和任务常量）、
-  `check:rtos`（`tools/check_rtos_targets.py` 管 target 副本和 include 边界）。
+- 门禁：`check:rtos-model`（`tools/checks/check_rtos_model.py` 冻结配置和任务常量）、
+  `check:rtos`（`tools/checks/check_rtos_targets.py` 管 target 副本和 include 边界）。
 - 测试：IDIS 两个 target 的固件构建和验收 lane；本次分支 `./ci.sh` 输出。
 - 运行时证据：没有 HIL。栈高水位、看门狗最坏间隔、CPU 占用和 trace 仍是
   缺口，本文不声称已验证（`docs/design/freertos-thread-model.md` §6）。

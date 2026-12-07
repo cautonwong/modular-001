@@ -6,7 +6,7 @@
 #include "components/protocol/dlms/include/nd_cosem_port.h"
 
 typedef struct {
-    const nd_cosem_port_t *port;
+    void *port;
 } nd_dlms_server_t;
 
 int nd_dlms_server_get(const nd_dlms_server_t *server, uint8_t client_sap,

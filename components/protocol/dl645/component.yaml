@@ -1,0 +1,6 @@
+name: protocol.dl645
+version: 0.1.0
+layer: protocol
+paths: [components/protocol/dl645]
+dependencies: [core.ports, domain.metering, core.types, core.fifo, domain.telemetry.events]
+legacy: false

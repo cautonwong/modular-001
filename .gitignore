@@ -79,3 +79,11 @@ __pycache__/
 # Per-worktree CI lock and agent worktrees
 /.ci.lock
 /.claude/worktrees/
+
+# Build directories
+/build/
+/build
+
+# Product build descriptors are source (CMakeLists), not build output.
+!targets/*/*/build/
+!targets/*/*/build/CMakeLists.txt

@@ -1,0 +1,953 @@
+version: 1
+protocol: dl645
+entries:
+- di: 67109121
+  format: FORMAT_01
+  info: CommData_WR + CommData_RAM + CommData_SECONDLY + 4
+  address: '0xFFFF'
+- di: 67109122
+  format: FORMAT_02
+  info: CommData_WR + CommData_RAM + CommData_SECONDLY + 3
+  address: '0xFFFF'
+- di: 67109126
+  format: FORMAT_04
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5
+  address: SeasonTable_Changetime
+- di: 67109127
+  format: FORMAT_04
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5
+  address: DayTable_Changetime
+- di: 67109132
+  format: FORMAT_03
+  info: CommData_WR + CommData_RAM + CommData_SECONDLY + 7
+  address: '0xFFFF'
+- di: 67109377
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: SeasonDay_Para
+- di: 67109378
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: SeasonDay_Para+1
+- di: 67109379
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: SeasonDay_Para+2
+- di: 67109380
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: SeasonDay_Para+3
+- di: 67109381
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: SeasonDay_Para+4
+- di: 67109383
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: Step_Num
+- di: 67109633
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67109634
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67109635
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67109636
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67109637
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67109638
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3
+  address: Meter_CT
+- di: 67109639
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3
+  address: Meter_PT
+- di: 67109640
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67109889
+  format: FORMAT_05
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 6
+  address: '0xFFFF'
+- di: 67109890
+  format: FORMAT_07
+  info: CommData_WR + CommData_E2PROM + CommData_PROGRAM + 6
+  address: '0xFFFF'
+- di: 67109891
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 32
+  address: ASCII_AssetsMan
+- di: 67109892
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 6
+  address: ASCII_Un
+- di: 67109893
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 6
+  address: ASCII_Ib
+- di: 67109894
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 6
+  address: ASCII_Imax
+- di: 67109895
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 4
+  address: ASCII_AccuracyClass1
+- di: 67109897
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 3
+  address: Meter_Const1
+- di: 67109899
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 10
+  address: ASCII_MeterType
+- di: 67109900
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 10
+  address: Produced_Date645
+- di: 67109901
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 16
+  address: ASCII_ptl645_Version
+- di: 67109902
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 6
+  address: User_Number
+- di: 67109903
+  format: FORMAT_09
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 11
+  address: '0xFFFF'
+- di: 67110145
+  format: FORMAT_08
+  info: CommData_R + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 67110146
+  format: FORMAT_08
+  info: CommData_R + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 67110147
+  format: FORMAT_08
+  info: CommData_R + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 67110148
+  format: FORMAT_08
+  info: CommData_R + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 67110151
+  format: FORMAT_08
+  info: CommData_R + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 67110399
+  format: FORMAT_08
+  info: CommData_R + CommData_RAM + 14
+  address: '0xFFFF'
+- di: 67110401
+  format: FORMAT_0C
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: Measure_Mode
+- di: 67110657
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67110659
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67110661
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 67110913
+  format: FORMAT_0C
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: Weekend
+- di: 67110914
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: WeekendFee
+- di: 67111169
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: LoadRec_Mode
+- di: 67111170
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: TimeFroze_Mode
+- di: 67111171
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: InsFroze_Mode
+- di: 67111172
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: AppointFroze_Mode
+- di: 67111173
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: HourFroze_Mode
+- di: 67111174
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: DayFroze_Mode
+- di: 67111425
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 4
+  address: LoadRec_Time
+- di: 67111426
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: LoadRec_Inv1
+- di: 67111427
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: LoadRec_Inv2
+- di: 67111428
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: LoadRec_Inv3
+- di: 67111429
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: LoadRec_Inv4
+- di: 67111681
+  format: FORMAT_0A
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: Balance_Time
+- di: 67111682
+  format: FORMAT_0A
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: Balance_Time+1
+- di: 67111683
+  format: FORMAT_0A
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: Balance_Time+2
+- di: 67111939
+  format: FORMAT_00
+  info: CommData_W + CommData_E2PROM + CommData_SECONDLY + 4
+  address: Meter_02Password
+- di: 67111941
+  format: FORMAT_00
+  info: CommData_W + CommData_E2PROM + CommData_SECONDLY + 4
+  address: Meter_04Password
+- di: 67113217
+  format: FORMAT_0B
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: MeterRunWord
+- di: 67113220
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 8
+  address: '0xFFFF'
+- di: 67113473
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5
+  address: HourFroze_StartTime
+- di: 67113474
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: HourFroze_Inv
+- di: 67113475
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: DayFroze_Time
+- di: 67113985
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: Remote_RelayOffTime
+- di: 67113986
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3
+  address: ImaxProtectValue
+- di: 67113987
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: ImaxProtectTime
+- di: 67113988
+  format: FORMAT_06
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: IrAuthenTime
+- di: 67113989
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: ReportRstTime
+- di: 67114241
+  format: FORMAT_10
+  info: CommData_R + 12
+  address: '0xFFFF'
+- di: 67114243
+  format: FORMAT_0F
+  info: CommData_W + 12
+  address: '0xFFFF'
+- di: 67700737
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2
+  address: '0xFFFF'
+- di: 67700738
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 68159745
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1
+  address: '0xFFFF'
+- di: 75497473
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 32
+  address: ASCII_SoftWareNo
+- di: 75497474
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 32
+  address: ASCII_HardWareNo
+- di: 75497475
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 32
+  address: ASCII_Factor
+- di: 75497476
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 8
+  address: SoftWareNo_645
+- di: 2785018624
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8
+  address: ADJ_Pgain0
+- di: 2785018625
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8
+  address: ADJ_Pgain1
+- di: 2785018627
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 24
+  address: ADJ_K
+- di: 2785018629
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 4
+  address: ADJ_Other
+- di: 2785018630
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 4
+  address: '0xFFFF'
+- di: 2785018631
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 18
+  address: '0xFFFF'
+- di: 2785018633
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8
+  address: Un_Cmp_Value
+- di: 2785087503
+  format: FORMAT_08
+  info: CommData_WR + CommData_RAM + 4
+  address: '0xFFFF'
+- di: 2785087572
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 4
+  address: ResetCount
+- di: 2818572544
+  format: FORMAT_08
+  info: CommData_WR + CommData_RAM + 1
+  address: '0xFFFF'
+- di: 2818572545
+  format: FORMAT_00
+  info: CommData_WR + CommData_RAM + CommData_FACTORY + 1
+  address: '0xFFFF'
+- di: 2818572546
+  format: FORMAT_00
+  info: CommData_W + CommData_RAM + CommData_FACTORY + 1
+  address: '0xFFFF'
+- di: 2818572547
+  format: FORMAT_00
+  info: CommData_R + CommData_RAM + 6
+  address: '0xFFFF'
+- di: 2818572549
+  format: FORMAT_00
+  info: CommData_W + CommData_FACTORY + 0
+  address: '0xFFFF'
+- di: 2818572800
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + CommData_FACTORY + 8
+  address: '0xFFFF'
+- di: 2818572802
+  format: FORMAT_00
+  info: CommData_W + CommData_FACTORY+ 0
+  address: '0xFFFF'
+- di: 2818572803
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8
+  address: ADJ_Pgain0
+- di: 2818572804
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8
+  address: ADJ_Pgain1
+- di: 2818572808
+  format: FORMAT_00
+  info: CommData_W + CommData_FACTORY + 52
+  address: '0xFFFF'
+- di: 2818572810
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 20
+  address: ADJ_K
+- di: 2818572811
+  format: FORMAT_00
+  info: CommData_W + CommData_FACTORY + 8
+  address: '0xFFFF'
+- di: 2818572812
+  format: FORMAT_0E
+  info: CommData_WR + CommData_FACTORY + 5
+  address: '0xFFFF'
+- di: 2818576385
+  format: FORMAT_00
+  info: CommData_R + CommData_RAM + 20
+  address: FirmWareVersion
+  symbol: true
+- di: 2834300930
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + 4
+  address: '0xFFFF'
+- di: 2834300931
+  format: FORMAT_08
+  info: CommData_WR + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 2834301009
+  format: FORMAT_08
+  info: CommData_WR + 2
+  address: '0xFFFF'
+- di: 2834301010
+  format: FORMAT_08
+  info: CommData_WR + CommData_E2PROM + 1
+  address: '0xFFFF'
+- di: 2834301011
+  format: FORMAT_00
+  info: CommData_WR + 6
+  address: '0xFFFF'
+- di: 2834301013
+  format: FORMAT_08
+  info: CommData_WR + CommData_RAM + 2
+  address: '0xFFFF'
+- di: 2834301183
+  format: FORMAT_00
+  info: CommData_WR + CommData_E2PROM + 0xFF
+  address: '0xFFFF'
+- di: 2835349488
+  format: FORMAT_00
+  info: CommData_WR + CommData_FACTORY + 4
+  address: '0xFFFF'
+- di: 2835349489
+  format: FORMAT_00
+  info: CommData_WR + CommData_FACTORY + 4
+  address: '0xFFFF'
+write_specials:
+- di: 2818572802
+  destination: named:meteric_para_clr
+  calls: emu_calibration_clear,meteric_para_clr
+  first: meteric_para_clr(instance, 0);
+- di: 2818572545
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 2818572801
+  destination: generic:dl645_write
+  calls: ''
+  first: ''
+- di: 2818572549
+  destination: named:para_init
+  calls: para_init
+  first: ret = para_init( instance );
+- di: 2818572803
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 2818572804
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 2818572810
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 2818572812
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 2785018629
+  destination: generic:dl645_write
+  calls: nd_set_index_port
+  first: memcpy(buf, prx, 4);
+- di: 2818572808
+  destination: generic:dl645_write
+  calls: ''
+  first: memcpy((unsigned char*)&factory3.Ua, prx, 4);
+- di: 2818572811
+  destination: generic:dl645_write
+  calls: ''
+  first: adj_poffset.tick = 0;
+- di: 2834301011
+  destination: generic:dl645_write
+  calls: nd_mb_v_powerdown_tm
+  first: nd_mb_v_powerdown_tm(instance).tm_year = BCD_BYTE((*(prx+5))) + 2000 - 1900;
+- di: 2835349488
+  destination: named:Energy_Set
+  calls: Energy_Set
+  first: memcpy((uint8_t*)&temp, prx, 4);
+- di: 2835349489
+  destination: named:Energy_Set
+  calls: Energy_Set
+  first: memcpy((uint8_t*)&temp, prx, 4);
+- di: 67109121
+  destination: generic:dl645_write
+  calls: Date_645Format_Check,nd_mb_fee
+  first: Err_Byte = Date_645Format_Check( p_rx );
+- di: 67109122
+  destination: generic:dl645_write
+  calls: Time_645Format_Check,nd_mb_fee
+  first: Err_Byte = Time_645Format_Check( p_rx );
+- di: 67109132
+  destination: generic:dl645_write
+  calls: Date_645Format_Check,Time_645Format_Check,nd_mb_fee
+  first: if( Time_645Format_Check( p_rx ) == 0 )
+- di: 67110401
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67109377
+  destination: generic:dl645_write
+  calls: nd_mb_fee
+  first: u16_tmp = BCD_BYTE(*p_rx);
+- di: 67109378
+  destination: generic:dl645_write
+  calls: nd_mb_fee
+  first: u16_tmp = BCD_BYTE(*p_rx);
+- di: 67109379
+  destination: generic:dl645_write
+  calls: nd_mb_fee
+  first: u16_tmp = BCD_BYTE(*p_rx);
+- di: 67109380
+  destination: generic:dl645_write
+  calls: nd_mb_fee
+  first: if( BCD_BYTE(*p_rx) > 12 )
+- di: 67111426
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67111427
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67111428
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67111429
+  destination: generic:dl645_write
+  calls: Isbcddataarray,buf_to_uint16_lsb
+  first: u16_tmp = buf_to_uint16_lsb(p_rx);
+- di: 67109383
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( BCD_BYTE(*p_rx) > MaxStepNum )
+- di: 67109381
+  destination: generic:dl645_write
+  calls: buf_to_uint16_lsb,nd_mb_fee,word_bcd_to_hex
+  first: u16_tmp = buf_to_uint16_lsb(p_rx);
+- di: 67110914
+  destination: generic:dl645_write
+  calls: nd_get,nd_mb_fee,nd_set_index_port,record_event_no_mesg_pro
+  first: Num = ND_TARIFF_MAX_DAY_TABLES;
+- di: 67109126
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67109127
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: '#if FEIKONG_MODE == 0'
+- di: 67109128
+  destination: generic:dl645_write
+  calls: ''
+  first: ''
+- di: 67109129
+  destination: generic:dl645_write
+  calls: nd_mb_fee
+  first: '#endif'
+- di: 67113475
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( (*p_rx > 0x59) || (*(p_rx+1) > 0x23) )
+- di: 67111681
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67111682
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67111683
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if(( ((*p_rx > 0x23) || (*(p_rx+1) < 0x01) || (*(p_rx+1) > 0x28)) && (*p_rx != 0x99) && (*(p_rx+1)!=
+- di: 67109634
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( (*p_rx < 0x05) || (*p_rx > 0x20) )
+- di: 67109640
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( (*p_rx < 0x05) || (*p_rx > 0x30) )
+- di: 67110659
+  destination: named:Comm485Baut_Check
+  calls: Comm485Baut_Check
+  first: Err_Byte = Comm485Baut_Check( *p_rx );
+- di: 67113988
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if(*p_rx == 0x00)
+- di: 67109384
+  destination: generic:dl645_write
+  calls: ''
+  first: if( *p_rx > 0x20)
+- di: 67113473
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( (*p_rx != 0x00) && (*p_rx != 0x30) )
+- di: 67113474
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( (*p_rx != 0x15) && (*p_rx != 0x30) && (*p_rx != 0x60) )
+- di: 67109635
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: ''
+- di: 67109636
+  destination: table:tools/objcat/dl645_table_draft.csv
+  calls: ''
+  first: if( *p_rx > 4 )
+
+# Record/load read rows for the legacy ctl_11_read05.c path. hx does not
+# emit these; tools/generators/gen_sg645_record_table.py compiles them into
+# a const table. match means (di & mask) == value; rows are matched in
+# order, so the specific programming-event rows precede 0x03300000.
+record_column_sets:
+  # day/instant/appointed freeze capture list and the AA package lengths
+  day_freeze:
+    oads: [0x0000000D, 0x20210200, 0x00100200, 0x00200200, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0x20040200, 0x20050200]
+    lens: [269, 5, 32820, 32820, 32820, 32820, 32820, 32820, 32820, 32820, 32872, 32872, 12, 12]
+    package_lens: [5, 0x8034, 0x8034, 0xC034, 0xC034, 0xC034, 0xC034, 0xC034, 0xC034, 0xC068, 0xC068, 24]
+  # hourly freeze capture list and the AA package lengths
+  hour_freeze:
+    oads: [0x00000003, 0x20210200, 0x00100201, 0x00200201]
+    lens: [13, 5, 4, 4]
+    package_lens: [5, 4, 4]
+  # A-phase over-current event capture list
+  over_current:
+    oads: [0x00000031, 0x201E0200, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0x20002201, 0x20012201, 0x20042202, 0x20052202, 0x200A2202, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x20002202, 0x20012202, 0x20042203, 0x20052203, 0x200A2203, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x20002203, 0x20012203, 0x20042204, 0x20052204, 0x200A2204, 0x20200200, 0x00108201, 0x00208201, 0xEEEE0004, 0xEEEE0004, 0x00108201, 0x00208201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [179, 6, 4, 4, 4, 4, 4, 4, 4, 4, 2, 3, 3, 3, 2, 4, 4, 4, 4, 2, 3, 3, 3, 2, 4, 4, 4, 4, 2, 3, 3, 3, 2, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  # cover-open event capture list
+  cover_open:
+    oads: [0x0000000E, 0x201E0200, 0x20200200, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x00108201, 0x00208201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [60, 6, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  # power-off event capture list
+  power_off:
+    oads: [0x00000002, 0x201E0200, 0x20200200]
+    lens: [12, 6, 6]
+  # trip event capture list
+  switch_off:
+    oads: [0x00000008, 0x201E0200, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [34, 6, 4, 4, 4, 4, 4, 4, 4]
+  # close event capture list
+  switch_on:
+    oads: [0x00000008, 0x201E0200, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [34, 6, 4, 4, 4, 4, 4, 4, 4]
+  # bill-day programming event capture list
+  bill_day_write:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x41162200]
+    lens: [16, 6, 4, 6]
+  # active-combination programming event capture list
+  act_comb_write:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x41122200]
+    lens: [11, 6, 4, 1]
+  # week-table programming event capture list
+  week_tab_write:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x40132200]
+    lens: [11, 6, 4, 1]
+  # time-set event capture list
+  set_time:
+    oads: [0x00000003, 0xEEEE0004, 0x201E0200, 0x20200200]
+    lens: [16, 4, 6, 6]
+  # event-clear event capture list
+  event_clear:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x330C0206]
+    lens: [14, 6, 4, 4]
+  # meter-clear event capture list
+  meter_clear:
+    oads: [0x0000001A, 0x201E0200, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [106, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  # load-switch misoperation event capture list
+  switch_err:
+    oads: [0x00000007, 0x201E0200, 0x20200200, 0xF2052201, 0x00102201, 0x00202201, 0x00108201, 0x00208201]
+    lens: [29, 6, 6, 1, 4, 4, 4, 4]
+  # power-abnormal event capture list
+  power_abnormal:
+    oads: [0x00000004, 0x201E0200, 0x20200200, 0x00102201, 0x00202201]
+    lens: [20, 6, 6, 4, 4]
+  # 645 programming event capture list
+  meter_wr_645:
+    oads: [0x00000003, 0x201E0200, 0xFFFE0001, 0xFFFE0000]
+    lens: [50, 6, 4, 40]
+  # load-profile voltage columns
+  load_voltage:
+    oads: [0x00000003, 0x20000201, 0x20000202, 0x20000203]
+    lens: [6, 2, 2, 2]
+  # load-profile current columns
+  load_current:
+    oads: [0x00000003, 0x20010201, 0x20010202, 0x20010203]
+    lens: [9, 3, 3, 3]
+  # load-profile active-power columns
+  load_power:
+    oads: [0x00000004, 0x20040201, 0x20040202, 0x20040203, 0x20040204]
+    lens: [12, 4, 4, 4, 4]
+  # load-profile power-factor columns
+  load_pf:
+    oads: [0x00000004, 0x200A0201, 0x200A0202, 0x200A0203, 0x200A0204]
+    lens: [8, 2, 2, 2, 2]
+  # load-profile energy columns
+  load_energy:
+    oads: [0x00000004, 0x00100201, 0x00200201, 0xEEEE0004, 0xEEEE0004]
+    lens: [12, 4, 4, 4, 4]
+record_reads:
+- mask: 0xFF000000
+  value: 0x00000000
+  record: 0x50050200
+  package: NORMAL
+  package_num: 0
+  mark_bit: 255
+  guard: settlement
+  columns: null
+  note: "history energy; di0=month, di1=rate, di2=energy kind"
+- mask: 0xFF000000
+  value: 0x19000000
+  record: 0x30050700
+  package: NORMAL
+  package_num: 1
+  guard: over_current
+  columns: over_current
+  note: "di2 must be 1 (A phase); sub-index in di1"
+- mask: 0xFF000000
+  value: 0x1E000000
+  record: 0x30200200
+  package: NORMAL
+  package_num: 1
+  guard: switch
+  columns: switch_on
+  note: "close event; di2 must be 0"
+- mask: 0xFF000000
+  value: 0x1D000000
+  record: 0x301F0200
+  package: NORMAL
+  package_num: 1
+  guard: switch
+  columns: switch_off
+  note: "trip event; di2 must be 0"
+- mask: 0xFFFFFF00
+  value: 0x03300D00
+  record: 0x301B0200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: cover_open
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300C00
+  record: 0x301A0200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: bill_day_write
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300900
+  record: 0x30220200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: act_comb_write
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300700
+  record: 0x30190200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: week_tab_write
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300400
+  record: 0x30160200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: set_time
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300300
+  record: 0x30150200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: event_clear
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300100
+  record: 0x30130200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: meter_clear
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300000
+  record: 0xFF310000
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: meter_wr_645
+  note: "645 programming event; di0 must be 0"
+- mask: 0xFFFF0000
+  value: 0x03110000
+  record: 0x30110200
+  package: NORMAL
+  package_num: 0
+  guard: power_off
+  columns: power_off
+  note: "power-off event; di1 must be 0"
+- mask: 0xFFFF0000
+  value: 0x03360000
+  record: 0x302B0200
+  package: NORMAL
+  package_num: 0
+  guard: switch_err
+  columns: switch_err
+  note: "switch misoperation; di1 must be 0"
+- mask: 0xFFFF0000
+  value: 0x03370000
+  record: 0x302C0200
+  package: NORMAL
+  package_num: 0
+  guard: power_abnormal
+  columns: power_abnormal
+  note: "power abnormal; di1 must be 0"
+- mask: 0xFFFF0000
+  value: 0x05040000
+  record: 0x50030200
+  package: FREEZE
+  package_num: 3
+  guard: hour_freeze
+  columns: hour_freeze
+  note: "hourly freeze; di2 selects the record row"
+- mask: 0xFFFF0000
+  value: 0x05010000
+  record: 0x50000200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "instant freeze"
+- mask: 0xFFFF0000
+  value: 0x05020000
+  record: 0x50080200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "appointed freeze; di0<=2"
+- mask: 0xFFFF0000
+  value: 0x05030000
+  record: 0x50090200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "appointed freeze; di0<=2"
+- mask: 0xFFFF0000
+  value: 0x05060000
+  record: 0x50040200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "daily freeze"
+- mask: 0xFFFF0000
+  value: 0x05050000
+  record: 0x500A0200
+  package: FREEZE
+  package_num: 12
+  guard: tariff_bit3
+  columns: day_freeze
+  note: "two-price freeze; meter type bit3"
+- mask: 0xFFFF0000
+  value: 0x05070000
+  record: 0x500B0200
+  package: FREEZE
+  package_num: 12
+  guard: tariff_bit3
+  columns: day_freeze
+  note: "two-price step freeze; meter type bit3"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x01
+  record: 0x50020200
+  package: LOAD
+  package_num: 1
+  mark_bit: 0
+  guard: load_column
+  columns: load_voltage
+  note: "load curve voltage column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x02
+  record: 0x50020200
+  package: LOAD
+  package_num: 1
+  mark_bit: 0
+  guard: load_column
+  columns: load_current
+  note: "load curve current column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x03
+  record: 0x50020200
+  package: LOAD
+  package_num: 255
+  mark_bit: 1
+  guard: load_column
+  columns: load_power
+  note: "load curve active-power column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x05
+  record: 0x50020200
+  package: LOAD
+  package_num: 255
+  mark_bit: 2
+  guard: load_column
+  columns: load_pf
+  note: "load curve power-factor column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x06
+  record: 0x50020200
+  package: LOAD
+  package_num: 1
+  mark_bit: 3
+  guard: load_column
+  columns: load_energy
+  note: "load curve energy column"

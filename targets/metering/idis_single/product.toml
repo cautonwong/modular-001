@@ -1,0 +1,96 @@
+# IDIS Pack3 single-phase meter recipe. One target directory builds the bare
+# metal and FreeRTOS images with the full DLMS/COSEM profile; the transport is
+# a build switch, not a copied source tree. tools/product_manifest.py resolves
+# the component closure and emits the CMake source lists.
+name = "meter_electricity_single_phase_idis"
+version = "0.1.0"
+line = "metering"
+target = "idis_single"
+
+[platform]
+soc = "v85xxp/v8500"
+runtimes = ["baremetal", "freertos"]
+transports = ["poll", "irq"]
+phases = 1
+
+[selection]
+domains = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.power_control.tariff",
+    "domain.telemetry.events",
+    "domain.telemetry.freeze",
+]
+profiles = ["profiles.idis_pack3"]
+components = [
+    "core.types",
+    "core.fifo",
+    "soc.v85xxp_v8500",
+    "third_party.arm_cmsis",
+    "services.mbus",
+    "services.push",
+    "services.maintenance",
+    "services.block_transfer",
+    "protocol.dlms",
+    "storage.engine",
+    "storage.memory",
+    "driver.storage_block",
+    "driver.storage_eeprom",
+    "driver.storage_mx25l3206e",
+    "driver.metering_rn8209",
+    "driver.security_esam",
+]
+
+# Four images share this recipe. Ceilings match tools/elf_budgets.toml;
+# stack_bytes is the ENDSTATE 20% stack reserve of physical RAM; WCET is the
+# ENDSTATE single-step budget.
+order = [
+    "core.types",
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.tariff",
+    "domain.telemetry.freeze",
+    "domain.telemetry.events",
+    "domain.power_control.load_control",
+    "services.mbus",
+    "services.push",
+    "soc.v85xxp_v8500",
+    "storage.engine",
+    "driver.storage_eeprom",
+    "driver.storage_mx25l3206e",
+    "driver.storage_block",
+    "driver.metering_rn8209",
+    "driver.security_esam",
+    "core.fifo",
+    "services.maintenance",
+    "services.block_transfer",
+    "protocol.dlms",
+    "profiles.idis_pack3",
+    "storage.memory",
+    "third_party.arm_cmsis",
+]
+
+[budgets.idis_single_baremetal_poll]
+rom_bytes = 87244
+ram_bytes = 65536
+stack_bytes = 13107
+wcet_us = 2000
+
+[budgets.idis_single_baremetal_irq]
+rom_bytes = 87440
+ram_bytes = 65536
+stack_bytes = 13107
+wcet_us = 2000
+
+[budgets.idis_single_freertos_poll]
+rom_bytes = 91436
+ram_bytes = 65536
+stack_bytes = 13107
+wcet_us = 2000
+
+[budgets.idis_single_freertos_irq]
+rom_bytes = 92056
+ram_bytes = 65536
+stack_bytes = 13107
+wcet_us = 2000

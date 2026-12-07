@@ -3,10 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "infra/memory/arena.h"
-#include "infra/memory/byte_store.h"
-#include "infra/memory/file_store.h"
-#include "infra/memory/parameter_store.h"
+#include "components/storage/memory/byte_store.h"
+#include "components/storage/memory/file_store.h"
+#include "components/storage/memory/parameter_store.h"
 #include "targets/host/composition.h"
 
 #define EEPROM_SIZE (64u * 1024u)
@@ -80,10 +79,9 @@ int main(int argc, char **argv)
         }
     }
 
-    static uint8_t arena_memory[8192];
     static uint8_t energy_memory[4096];
-    nd_arena_t arena;
-    nd_arena_init(&arena, arena_memory, sizeof(arena_memory));
+    host_composition_storage_t composition_storage;
+    uint32_t demand_slide[8] = {0};
 
     nd_byte_store_t memory_store;
     nd_file_store_t eeprom;
@@ -126,9 +124,10 @@ int main(int argc, char **argv)
     config.demand.sliding = 1;
     config.demand.slide_num = 3;
     config.demand.mode = 0;
+    config.demand.slide = demand_slide;
 
     host_composition_t *composition =
-        host_composition_create(nd_arena_allocator(&arena), &config);
+        host_composition_init(&composition_storage, &config);
     if (composition == NULL || host_composition_boot(composition) != 0) {
         fprintf(stderr, "host composition boot failed\n");
         return 1;
@@ -146,7 +145,6 @@ int main(int argc, char **argv)
            status.fee, status.day_table, status.relay_connected, status.demand,
            status.energy_0_01_kwh);
 
-    host_composition_destroy(composition, nd_arena_allocator(&arena));
     if (backup_dir != NULL) {
         nd_file_store_close(&eeprom);
         nd_file_store_close(&flash);

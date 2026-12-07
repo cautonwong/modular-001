@@ -5,10 +5,13 @@ metering_energy_clear_month the target metering_energy_adapter implements the en
 metering_energy_read the target metering_energy_adapter implements the energy ledger port
 metering_energy_read_combined the target metering_energy_adapter implements the energy ledger port
 metering_energy_set_total the target metering_energy_adapter implements the energy ledger port
-nd_pulse_store_append infra/storage/pulse_store implements the pulse journal port
-nd_pulse_store_base infra/storage/pulse_store implements the pulse journal port
-nd_pulse_store_commit infra/storage/pulse_store implements the pulse journal port
-nd_pulse_store_replay infra/storage/pulse_store implements the pulse journal port
+nd_pulse_store_append components/storage/engine/pulse_store implements the pulse journal port
+nd_pulse_store_base components/storage/engine/pulse_store implements the pulse journal port
+nd_pulse_store_commit components/storage/engine/pulse_store implements the pulse journal port
+nd_pulse_store_replay components/storage/engine/pulse_store implements the pulse journal port
 nd_record_message_send the target record_message_adapter implements the record message port
 relay_control_led the target relay_control_adapter implements the relay command port
 relay_control_second the target relay_control_adapter implements the relay command port
+nd_metering_input_read the stategrid metering_input_adapter implements the cardinality-1 ADC input port
+nd_relay_status_is_off the stategrid relay_status_adapter implements the cardinality-1 relay feedback port
+nd_timer_start_one the stategrid timer_adapter implements the cardinality-1 board timer port

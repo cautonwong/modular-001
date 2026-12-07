@@ -2,11 +2,41 @@
 
 #include <string.h>
 
-void nd_push_init(nd_push_state_t *state)
+struct nd_push_state {
+    nd_push_setup_t setups[ND_PUSH_SETUPS];
+    const nd_push_port_t *port;
+};
+
+_Static_assert(sizeof(struct nd_push_state) <= ND_PUSH_STATE_STORAGE_BYTES,
+               "nd_push_state_storage_t is too small");
+_Static_assert(_Alignof(struct nd_push_state)
+                   <= _Alignof(nd_push_state_storage_t),
+               "nd_push_state_storage_t is under-aligned");
+
+nd_push_state_t *nd_push_init(nd_push_state_storage_t *storage)
 {
-    if (state != NULL) {
-        memset(state, 0, sizeof(*state));
+    if (storage == NULL) {
+        return NULL;
     }
+    memset(storage, 0, sizeof(*storage));
+    return nd_push_state_of(storage);
+}
+
+nd_push_setup_t *nd_push_setup_at(nd_push_state_t *state, uint8_t index)
+{
+    if (state == NULL || index >= ND_PUSH_SETUPS) {
+        return NULL;
+    }
+    return &state->setups[index];
+}
+
+const nd_push_setup_t *nd_push_setup_at_const(const nd_push_state_t *state,
+                                              uint8_t index)
+{
+    if (state == NULL || index >= ND_PUSH_SETUPS) {
+        return NULL;
+    }
+    return &state->setups[index];
 }
 
 void nd_push_bind_port(nd_push_state_t *state, const nd_push_port_t *port)

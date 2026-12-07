@@ -2,17 +2,32 @@
 
 #include <stddef.h>
 
-void nd_maintenance_init(nd_maintenance_t *maintenance)
+struct nd_maintenance {
+    uint8_t state;
+    uint8_t checksum;
+    uint32_t confirmation;
+};
+
+_Static_assert(sizeof(struct nd_maintenance) <= ND_MAINTENANCE_STORAGE_BYTES,
+               "nd_maintenance_storage_t is too small");
+_Static_assert(_Alignof(struct nd_maintenance)
+                   <= _Alignof(nd_maintenance_storage_t),
+               "nd_maintenance_storage_t is under-aligned");
+
+nd_maintenance_t *nd_maintenance_init(nd_maintenance_storage_t *storage)
 {
-    if (maintenance == NULL) {
-        return;
+    if (storage == NULL) {
+        return NULL;
     }
-    *maintenance = (nd_maintenance_t){0};
+    *storage = (nd_maintenance_storage_t){0};
+    return nd_maintenance_of(storage);
 }
 
 void nd_maintenance_abort(nd_maintenance_t *maintenance)
 {
-    nd_maintenance_init(maintenance);
+    if (maintenance != NULL) {
+        *maintenance = (nd_maintenance_t){0};
+    }
 }
 
 static int reject(nd_maintenance_t *maintenance, uint8_t byte)

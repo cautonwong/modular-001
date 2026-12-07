@@ -334,7 +334,7 @@ CT 取能绕组与二次电路隔离，耐压按 12 kV 侧要求。PT 或 AC 220
 
 ### 5.3 与仓库 Cortex-M0 目标的差距
 
-仓库当前产品是单相电表和 IDIS 表。平台 SoC 为 V85xxP V8500，Cortex-M0，IDIS 目标 ROM 103 KiB、RAM 64 KiB（仓库，见 `tools/check_idis_firmware.py`）。FreeRTOS 线程模型使用 app 任务 3 KiB 栈和 worker 任务 2 KiB 栈（仓库，见 `docs/design/freertos-thread-model.md`）。
+仓库当前产品是单相电表和 IDIS 表。平台 SoC 为 V85xxP V8500，Cortex-M0，IDIS 目标 ROM 103 KiB、RAM 64 KiB（仓库，见 `tools/checks/check_idis_firmware.py`）。FreeRTOS 线程模型使用 app 任务 3 KiB 栈和 worker 任务 2 KiB 栈（仓库，见 `docs/design/freertos-thread-model.md`）。
 
 | 维度 | 仓库 Cortex-M0 目标 | FTU 需求 | 差距 |
 | --- | --- | --- | --- |
@@ -600,7 +600,7 @@ CT 与 PT 二次使用屏蔽双绞线，屏蔽层在 FTU 侧单端接地。RS-48
 
 | 对象 | 仓库证据 | 对 FTU 的约束 |
 | --- | --- | --- |
-| IDIS Cortex-M0 | ROM 103 KiB，RAM 64 KiB，见 `tools/check_idis_firmware.py` | 只作计量或通信参考 |
+| IDIS Cortex-M0 | ROM 103 KiB，RAM 64 KiB，见 `tools/checks/check_idis_firmware.py` | 只作计量或通信参考 |
 | FreeRTOS | app 3 KiB 加 worker 2 KiB 栈，见 `docs/design/freertos-thread-model.md` | FTU 任务更多，需重算 |
 | stategrid arena | 24 KiB arena，见 `docs/architecture.md` | 不能直接搬到 FTU |
 | 主控 | TBD | 保护、通信、安全余量见性能文档 |

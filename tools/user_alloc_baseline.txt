@@ -1,0 +1,7 @@
+# <source> <symbol>: writable globals outside targets/.
+# Refresh with tools/checks/check_user_alloc.py --update. Entries only go
+# down; a vanished entry is stale and must be removed.
+# W2-01a: 'energy' is a function-local in this moved profile file; the
+# writable global is targets/metering/stategrid_single/app/metering_energy_adapter.c.
+# The entry resolves the DWARF ambiguity without allowing a new global.
+components/profiles/stategrid_single/persistence/legacy_energy_store.c energy

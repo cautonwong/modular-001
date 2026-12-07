@@ -10,6 +10,9 @@ typedef struct {
     uint8_t family; /* 4 or 6 */
 } nd_ip_endpoint_t;
 
+/* Cardinality >= 2 transport seam: the IDIS product link implementation and the
+ * host fixtures; one of several link transports. -fstack-usage: callees are
+ * those implementations only. */
 typedef struct {
     void *ctx;
     int (*open)(void *ctx, const nd_ip_endpoint_t *local);

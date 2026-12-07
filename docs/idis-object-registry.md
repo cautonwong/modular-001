@@ -23,7 +23,8 @@ ROM 和 RAM 来自 2026-11-19 的构建：pinned ARM GNU 14.3.rel1（GitHub CI �
 | 全量条目含访问权限（约 8 B/条） | 2832 B |
 | object_list 响应大小（约 28 B/条） | 9912 B |
 
-ROM 预算 103 KiB（105472 B），数值为 checker 口径：
+当前 ROM 预算 100 KiB（102400 B）。下表是 2026-11-19 的历史实测，
+余量按当时的 105,472 B 上限计算：
 
 | lane | pinned ARM 14.3.rel1 | local Zephyr 14.3.0 |
 |---|---:|---:|
@@ -143,7 +144,7 @@ EEPROM 偏移 55296（`EEPROM_REGISTRY`，宿主机和两个固件 target 一致
 
 注册表最大 blob（360 条）覆盖 `0xD800` 到 `0xE34A`。其后到能量快照 `0xE800`
 之间的空闲区存放 16 B 出厂校准记录，偏移 `0xE400`
-（`targets/idis_ip_meter/cosem/nd_idis_calibration.h`）。`0xE400` 是唯一权威
+（`components/profiles/idis_pack3/cosem/nd_idis_calibration.h`）。`0xE400` 是唯一权威
 槽位。校准记录只在 magic 匹配且三个 int32 因子都大于零时可用，没有校验和。
 `0xE000` 与第 255 条注册表条目及 255 条 blob 的尾部校验和重叠，所以只在
 `0xE400` 没有可用记录时读取；读到有效旧记录后写入 `0xE400`（写入失败下次
@@ -167,7 +168,7 @@ class 8 为属性 2 读写，class 3/4 为属性 2 只读，其余为属性 1 �
 ### 生成与写入
 
 ```sh
-python3 tools/build_idis_registry.py \
+python3 tools/generators/build_idis_registry.py \
   --runner build/ci-host/idis_host_runner \
   --out registry.bin --eeprom eeprom.bin
 ```

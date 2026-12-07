@@ -1,0 +1,28 @@
+# Profile M malicious-module MPU fault injection. Renode/dotnet and an MPU
+# MCU model are absent in this container, so tools/checks/check_renode_modules.py
+# reports SKIP (exit 2), never green. The resident image marks itself alive,
+# the module attempts an out-of-slot RAM write, and the expected markers are
+# module-fault=1 with resident-alive still 1.
+mach create "hfp-profile-m"
+machine LoadPlatformDescriptionFromString "
+sysbus:
+    initiator: cpu
+    cpu: CPU.CortexM @ sysbus
+        cpuType: \"cortex-m33\"
+    flash: Memory.MappedMemory @ sysbus 0x00000000
+        size: 0x00080000
+    ram: Memory.MappedMemory @ sysbus 0x20000000
+        size: 0x00020000
+    shared: Memory.MappedMemory @ sysbus 0x20040000
+        size: 0x00001000
+"
+sysbus LoadELF @{{RESIDENT_ELF}}
+sysbus LoadELF @{{MODULE_ELF}}
+cpu PC {{MODULE_ENTRY}}
+start
+sleep 0.5
+$fault = sysbus ReadDoubleWord {{MODULE_FAULT_ADDR}}
+$alive = sysbus ReadDoubleWord {{RESIDENT_ALIVE_ADDR}}
+echo "HFP_PROFILE_M_FAULT=$fault"
+echo "HFP_PROFILE_M_ALIVE=$alive"
+quit

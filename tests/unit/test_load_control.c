@@ -1,17 +1,14 @@
 #include "unity.h"
 
-#include "domain/load_control/load_control.h"
-#include "support/fake_allocator.h"
+#include "domains/power_control/load_control/load_control.h"
 
-static unsigned char arena[256];
-static fake_allocator_t fake;
+static load_control_storage_t storage;
 static load_control_state_t *state;
 static nd_load_inputs_t inputs;
 
 void setUp(void)
 {
-    fake_allocator_init(&fake, arena, sizeof(arena));
-    state = load_control_create(&fake.port);
+    state = load_control_init(&storage);
     inputs.current = 0;
     inputs.voltage = 220;
     inputs.volt_low = 100;
@@ -21,10 +18,7 @@ void setUp(void)
     inputs.factory_mode = 1;
 }
 
-void tearDown(void)
-{
-    load_control_destroy(state, &fake.port);
-}
+void tearDown(void) {}
 
 static nd_load_actions_t tick(void)
 {

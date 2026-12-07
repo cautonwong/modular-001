@@ -1,6 +1,7 @@
 #include "target.h"
 #include "target_isr.h"
-#include "components/core/types/type_def.h"
+#include <stddef.h>
+#include <stdint.h>
 #include "cpu_surport.h"
 #include "lib_tmr.h"
 
