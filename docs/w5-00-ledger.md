@@ -18,6 +18,7 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 | `2c456b15` | M1a | 645 read FORMAT_01-04: one BCD timestamp encoder, direct FORMAT_04 call | 300 | 208 | **191,008 B** | 117/117, diffs=0 |
 | `b942d6ad` | M1a | 645 read FORMAT_05-0C/0E/10: explicit branches, read format table deleted | 1,642 | 1,552 | **190,920 B** | 119/119, diffs=0 |
 | `cda278a6` | M1b | 645 write FORMAT_01-0F: explicit branches, write table and `find_check_wt_fun` deleted | 3,594 | 3,476 | **190,788 B** | 122/122, diffs=0 |
+| `9065f478` | M1c | 645 parameter read: `dl645_read_di` entry, `nd_sg645_lookup` rows, one FORMAT_00-10 switch | 5,016 | 5,008 | **190,768 B** | 122/122, diffs=0 |
 
 `2c456b15` attribution (LTO symbols): deleted `dl645rd_date` 54 +
 `dl645rd_time` 40 + `dl645rd_datetime` 84 + `dl645rd_chgtime` 122 =
@@ -61,6 +62,32 @@ table once every format is an explicit branch, so M1a lands as two
 code commits, both net negative. FORMAT_0D/0F have no read table rows
 (write-only), and FORMAT_00 is handled by the read_04 memory fallback
 before the format call, so neither needs a case.
+
+M1c `9065f478` attribution against `cda278a6`: deleted `read_04`
+2,552 + `read_di.lto_priv.0` 2,464 = 5,016 B (the symbol also carried
+`Comm_Read`, `Direct_Read`, `read_00` and `read_02` through inlining);
+added `read_di.lto_priv.0` 5,008 B. net -8 B code, -20 B span.
+`ctl_11_read.c`, `ctl_11_read04.c` and the read encoders in
+`645id_table.c` are gone; the format switch, the display/season/holiday
+DI sub-tables and the code checksum live in `dl645_read.c`. The port's
+`ND_DL645_READ_DI` calls `dl645_read_di`. ACC-645-001/002/008/009/
+011-016 and every parameter read case are diffs=0 against the M0
+baseline and the M1b workdir.
+
+M1c read-class reach (measured 2026-12-07, not landed):
+- Folding `read_00` (energy) into `dl645_read.c` measured 190,768 B on
+  the then-current 190,760 B base, +8 B; reverted, so the class keeps
+  its own file.
+- Stubbing `read_05`/`read_06` and deleting `ctl_11_read05.c` measured
+  `_sidata` 0x2C72C = 182,060 B, a ceiling of **8,700 B** for the
+  record/load read mass. The file is a 645 byte-format record packager
+  over `nd_log_output_port`; its DI→record mapping
+  (`get_record_645_id_info`, 1,500 B) has no rows in
+  `stategrid_645.yaml` (only 0x04/0xA6/0xA8 rows exist). Deleting it
+  byte-identically needs the M3 record-catalog merge (planner design
+  §3.3), not a schema row extension hx can emit today.
+- Those two class flips are therefore blocked; no net-positive commit
+  landed.
 
 M1b staging note: converting FORMAT_01 alone while the write table still
 pins the other encoders measured 190,936 B (+16 B). As on the read side,
