@@ -27,38 +27,28 @@ int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
 }
 
 
-static uint8_t dl645rd_date(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
+/* FORMAT_01/02/03 encode slices of one canonical field order:
+ * sec, min, hour, wday, mday, mon, year. Month and year carry the
+ * 645 one-based month and 2000-based year. */
+static uint8_t dl645rd_tm_fields(void *instance, uint8_t *databuf,
+                                 uint8_t start, uint8_t count)
 {
-    uint8_t temp=0;
-    
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_wday);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mday);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mon + 1);
-    temp = (&((stategrid_context_t *)instance)->time)->tm_year + 1900 - 2000;
-    *databuf++ = BYTE_BCD((uint8_t)temp);
-    
-    return 0;
-}
+    const struct tm *tm = &((stategrid_context_t *)instance)->time;
+    uint8_t fields[7];
+    uint8_t i;
 
-static uint8_t dl645rd_time(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
-{
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_sec);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_min);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_hour);
-    return 0;
-}
+    fields[0] = (uint8_t)tm->tm_sec;
+    fields[1] = (uint8_t)tm->tm_min;
+    fields[2] = (uint8_t)tm->tm_hour;
+    fields[3] = (uint8_t)tm->tm_wday;
+    fields[4] = (uint8_t)tm->tm_mday;
+    fields[5] = (uint8_t)(tm->tm_mon + 1);
+    fields[6] = (uint8_t)(tm->tm_year + 1900 - 2000);
 
-static uint8_t dl645rd_datetime(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
-{
-    uint8_t temp=0;
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_sec);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_min);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_hour);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_wday);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mday);
-    *databuf++ = BYTE_BCD((uint8_t)(&((stategrid_context_t *)instance)->time)->tm_mon + 1);
-    temp = (&((stategrid_context_t *)instance)->time)->tm_year + 1900 - 2000;
-    *databuf++ = BYTE_BCD((uint8_t)temp);
+    for (i = 0; i < count; i++)
+    {
+        *databuf++ = BYTE_BCD(fields[start + i]);
+    }
     return 0;
 }
 
@@ -1011,10 +1001,10 @@ static uint8_t dl645wt_reset_report_state(void *instance, uint32_t addr, uint8_t
 static const CODE data_check_fun data_645read_table[] =
 {
     0x00,                   //FORMAT_00
-    dl645rd_date,           //FORMAT_01
-    dl645rd_time,           //FORMAT_02
-    dl645rd_datetime,       //FORMAT_03
-    dl645rd_chgtime,        //FORMAT_04
+    0x00,                   //FORMAT_01
+    0x00,                   //FORMAT_02
+    0x00,                   //FORMAT_03
+    0x00,                   //FORMAT_04
     dl645rd_meteraddr,      //FORMAT_05
     dl645rd_hex_bcd,        //FORMAT_06
     dl645rd_meterno,        //FORMAT_07
@@ -1069,6 +1059,20 @@ uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t 
 {
     uint8_t      result;
     uint8_t CODE (*format_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
+
+    switch (format)
+    {
+        case FORMAT_01:
+            return dl645rd_tm_fields(instance, pbuf, 3, 4);
+        case FORMAT_02:
+            return dl645rd_tm_fields(instance, pbuf, 0, 3);
+        case FORMAT_03:
+            return dl645rd_tm_fields(instance, pbuf, 0, 7);
+        case FORMAT_04:
+            return dl645rd_chgtime(instance, addr, pbuf, len);
+        default:
+            break;
+    }
 
     format_fun = find_check_rd_fun(format);
     if (0 != format_fun)

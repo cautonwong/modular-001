@@ -117,6 +117,55 @@ def read_object_family(ctx):
 
 
 @case(
+    "ACC-645-011",
+    "645 date, time, datetime and tariff change-time reads decode with the "
+    "645id_table.c FORMAT_01/02/03/04 encodings: BCD fields in wire order, "
+    "the table-declared length, and the seeded change-time parameter",
+    ("645", "object-model"),
+)
+def read_time_formats(ctx):
+    # Change-time storage is a big-endian year followed by hex month, day,
+    # hour and minute and a trailing 0xFF; the read encodes them to BCD in
+    # wire order min, hour, day, month, year. Seed 2024-12-25 18:59.
+    change = bytes([0x07, 0xE8, 0x0C, 0x19, 0x12, 0x3B, 0xFF])
+    image = parameters.set_parameters(
+        b"\xff" * EEPROM_SIZE, {"season_table_change": change}
+    )
+    expected = {
+        "04000101": 4,  # date, FORMAT_01
+        "04000102": 3,  # time, FORMAT_02
+        "0400010C": 7,  # datetime, FORMAT_03
+        "04000106": 5,  # season table change time, FORMAT_04
+    }
+    run = _run(
+        ctx,
+        [_read(BLANK_ADDRESS, data_id) for data_id in expected],
+        seed_eeprom=image,
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == len(expected), f"expected four responses: {run.uart_tx.hex()}"
+
+    values = {}
+    for frame, (data_id, length) in zip(frames, expected.items()):
+        address, control, data = _decode(frame)
+        assert address == "ffffffffffff", address
+        assert control == 0x91, f"{data_id}: control {control:#04x}"
+        assert data[:4] == protocol.data_id_bytes(data_id), data.hex()
+        assert len(data) == 4 + length, f"{data_id}: {data.hex()}"
+        values[data_id] = data[4:]
+
+    date = values["04000101"]
+    clock = values["04000102"]
+    datetime = values["0400010C"]
+    assert date == datetime[3:], (date.hex(), datetime.hex())
+    assert clock[1:] == datetime[1:3], (clock.hex(), datetime.hex())
+    assert date[1:] == bytes([0x30, 0x04, 0x21]), date.hex()
+    assert datetime[1:3] == bytes([0x59, 0x23]), datetime.hex()
+    assert values["04000106"] == bytes.fromhex("5918251224"), values["04000106"].hex()
+
+
+@case(
     "ACC-645-006",
     "a frame with a bad checksum produces no response and the parser "
     "resynchronises to a following valid read in the same UART event "
