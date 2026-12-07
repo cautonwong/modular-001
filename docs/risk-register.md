@@ -2,7 +2,7 @@
 
 日期：2026-11-27
 矩阵：`docs/firmware-acceptance-matrix.md`
-门禁：`tools/check_risk_register.py`，CI 标签 `check:risk-register`
+门禁：`tools/checks/check_risk_register.py`，CI 标签 `check:risk-register`
 
 ## 1. 用途
 
@@ -41,7 +41,7 @@
 | ACC-MET-006 | P0 | firmware_sim | 电压/电流/功率已由 ACC-MET-006 覆盖，但功率因数与频率恒为 0，孪生没有对应模型；整行判据未满足 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-008 | P1 | firmware | 保存阈值半边已覆盖；月结只写 10 字节头，结算电能/需量载荷没有持久化或解码路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-010 | P1 | firmware | 在 0xFFFFFFF0 预置后注入 32 脉冲，EEPROM 能量仍为 0xFFFFFFF0，脉冲被 32 位上限保护丢弃；总加/分费率同时进位不成立 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-TAR-004 | P1 | product | 产品路径未进固件：`targets/stategrid_meter/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-TAR-004 | P1 | product | 产品路径未进固件：`targets/metering/stategrid_single/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TAR-008 | P1 | product | 阶梯结算/切换冻结依赖被排除的 `gs_step_bill.c`，固件没有产品路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TAR-005 | P0 | product | 结算电能未实现：同一 component.yaml:6 排除 `gs_month_bill.c`；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-FRZ-009 | P0 | firmware | `set_5_Frozen.c` 只处理属性 0x300 的组合写入（capture/period/depth），没有 period-only 写入路径或可验证的周期效果 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
@@ -52,11 +52,8 @@
 | ACC-LC-003 | P0 | product | 产品配置未启用预付费：没有预付费跳闸/允许的业务路径，只有 698 映射字段（与 ACC-LC-009 同一产品缺口） | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-LC-009 | P1 | product | 产品未启用预付费，仅保留映射字段，无业务路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-698-004 | P0 | firmware | 主动上报走 PLC 通道，孪生只捕获 RS485-1；3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化，空白镜像 GET 0x33200200 返回 DAR 255 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-698-005 | P0 | firmware_sim | ESAM 安全会话不可用：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，安全模式/密钥路径无法完成；孪生没有 ESAM 响应模型 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-698-007 | P0 | firmware | 连接状态未实现：`application/adapters/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-SEC-002 | P1 | firmware_sim | ESAM 不建模：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，MAC/密文合法路径在 `fr_698_gatekeeper.c:196-279` 以 `90 02 ff 00` 结束，只能验证拒绝分支 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-698-007 | P0 | firmware | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-SEC-005 | P1 | firmware_sim | 红外通道不在孪生观测范围：RS485-1 之外的 TX 未捕获，IR RX 注入触发 SIGSEGV | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-SEC-006 | P0 | firmware_sim | 安全模式转换的密文+MAC 支路依赖 ESAM；`openM_ioctl` 桩返回 -1，只有明文/拒绝支路可观测 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-001 | P1 | firmware_sim | 上报策略 SET 可写，但“选中的通道/对象”需要实际上报帧；PLC TX 未捕获 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-002 | P1 | firmware | 3320 列表在 `mapper_698.c:560-568` 为 NULL 初始化，校验失败，GET 0x33200200 返回 DAR 255；没有 3320 SET 处理器 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-003 | P1 | firmware_sim | 重试需要定时器推进（孪生无 `ndv_timer_tick`）和 PLC/IR TX 捕获，两者都没有 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |

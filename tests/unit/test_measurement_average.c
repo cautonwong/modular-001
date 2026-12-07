@@ -1,12 +1,13 @@
 #include "unity.h"
 
-#include "domain/metering/measurement_average.h"
+#include "domains/metering/measurement_average.h"
 
-static nd_measurement_average_t average;
+static nd_measurement_average_storage_t storage;
+static nd_measurement_average_t *average;
 
 void setUp(void)
 {
-    nd_measurement_average_init(&average);
+    average = nd_measurement_average_init(&storage);
 }
 
 void tearDown(void) {}
@@ -26,10 +27,10 @@ static void test_average_keeps_scaler_unit_and_ors_status(void)
 {
     nd_measurement_value_t first = sample(2300, 0);
     nd_measurement_value_t second = sample(2310, 1);
-    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_add(&average, &first));
-    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_add(&average, &second));
+    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_add(average, &first));
+    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_add(average, &second));
     nd_measurement_value_t out;
-    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_value(&average, &out));
+    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_value(average, &out));
     TEST_ASSERT_EQUAL_INT64(2305, out.value);
     TEST_ASSERT_EQUAL_INT8(-1, out.scaler);
     TEST_ASSERT_EQUAL_UINT8(ND_MEASUREMENT_UNIT_VOLT, out.unit);
@@ -41,11 +42,11 @@ static void test_average_rejects_mismatched_samples(void)
     nd_measurement_value_t first = sample(2300, 0);
     nd_measurement_value_t second = sample(2300, 0);
     second.phase = ND_MEASURE_PHASE_L2;
-    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_add(&average, &first));
-    TEST_ASSERT_EQUAL_INT(-1, nd_measurement_average_add(&average, &second));
+    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_add(average, &first));
+    TEST_ASSERT_EQUAL_INT(-1, nd_measurement_average_add(average, &second));
     TEST_ASSERT_EQUAL_INT(-1, nd_measurement_average_value(NULL, &second));
-    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_reset(&average));
-    TEST_ASSERT_EQUAL_INT(-1, nd_measurement_average_value(&average, &second));
+    TEST_ASSERT_EQUAL_INT(0, nd_measurement_average_reset(average));
+    TEST_ASSERT_EQUAL_INT(-1, nd_measurement_average_value(average, &second));
 }
 
 int main(void)

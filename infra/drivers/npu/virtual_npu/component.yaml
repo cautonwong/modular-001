@@ -1,0 +1,6 @@
+name: driver.npu_virtual_npu
+version: 0.1.0
+layer: platform
+paths: [infra/drivers/npu/virtual_npu]
+dependencies: []
+legacy: false

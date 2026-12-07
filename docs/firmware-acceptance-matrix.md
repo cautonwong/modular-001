@@ -1,7 +1,7 @@
 # 整机业务验收矩阵
 
 日期：2026-11-20
-状态：v2.0，144 行业务能力；102 行已覆盖，42 行排除，0 行待补。
+状态：v2.0，150 行业务能力；111 行已覆盖，39 行排除，0 行待补。
 
 ## 1. 目的
 
@@ -45,10 +45,10 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | X 范围 | 排除理由 |
 |---|---|
 | `components/core/fifo` 和 `components/core/types` 的 FIFO、list、bitarithm | 基础设施，已有单元测试 |
-| `infra/memory` 的 arena、byte_store | 基础设施，已有单元测试 |
+| `components/storage/memory` 的 arena、byte_store | 基础设施，已有单元测试 |
 | A-XDR、645/698 帧编解码 | 由协议用例间接覆盖，不单独签收 |
 | `infra/boot`、bootloader、启动汇编 | 不属于应用固件验收 |
-| `targets/stategrid_meter/board`、`soc`、`driver_entry.c` | 板级/SoC 胶水，孪生用桩替代 |
+| `targets/metering/stategrid_single/board`、`soc`、`driver_entry.c` | 板级/SoC 胶水，孪生用桩替代 |
 | component.yaml `exclude` 的未构建源 | 不在产品二进制内 |
 | 生产校准、厂测模式、`Rn8209Adj_K` | 工厂流程，不是现场业务 |
 | 主机 `struct tm` 字节布局 | 主机工具链差异，不是 ARM 契约 |
@@ -89,13 +89,13 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | 负荷控制 | 9 | 7 | 0 | 0 | 0 | 0 | 2 | P0 |
 | 显示与交互 | 5 | 4 | 0 | 0 | 0 | 0 | 1 | P1 |
 | DL/T 645 | 9 | 8 | 0 | 0 | 0 | 0 | 1 | P0 |
-| DL/T 698.45 | 17 | 14 | 0 | 0 | 0 | 0 | 3 | P0 |
-| 安全与 ESAM | 6 | 1 | 0 | 0 | 0 | 0 | 5 | P1 |
+| DL/T 698.45 | 23 | 21 | 0 | 0 | 0 | 0 | 2 | P0 |
+| 安全与 ESAM | 6 | 3 | 0 | 0 | 0 | 0 | 3 | P1 |
 | 上报 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | P1 |
 | 持久化与存储 | 17 | 13 | 0 | 0 | 0 | 0 | 4 | P0 |
 | 升级 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | P2 |
 | 性能与时序 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | P0 |
-| 合计 | 144 | 102 | 0 | 0 | 0 | 0 | 42 | |
+| 合计 | 150 | 111 | 0 | 0 | 0 | 0 | 39 | |
 
 ## 6. 明细矩阵
 
@@ -149,7 +149,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-MET-011 | 费率索引越界 | 配置非法费率号/未定义寄存器 | 配置期非法费率号返回 DAR 19，已定义费率槽写入并回读 | A | P1 | 无（非法费率数 13 返回 DAR 19，2 个费率写入成功并回读；运行期越界无注入路径，`meter tariff` 限制 0..12） |
 | ACC-MET-012 | 温度/电池输入 | 注入温度、电池电压 | 温度、电池电压读数可读且标度正确；电池欠压置位、恢复后清除 LCD 电池段 | A | P2 | 无（读数、标度与 LCD 电池段已覆盖；温度越限没有产品事件路径；欠压驱动告警背光需要告警配置字 bit 0x00400000，未纳入本行判据） |
 | ACC-INPUT-PULSE | 脉冲输入换算 | 脚本注入脉冲 | 按表常数与 cal 字换算正向有功电能 | A | P0 | 无 |
-| ACC-MET-005-MANIFEST | 需量聚合源清单 | 解析 product.yaml 闭包 | 选择 domain 需量聚合、排除 legacy 暂存、源码无 malloc | A | P1 | 无 |
+| ACC-MET-005-MANIFEST | 需量聚合源清单 | 解析 product.toml 闭包 | 选择 domain 需量聚合、排除 legacy 暂存、源码无 malloc | A | P1 | 无 |
 
 ### 6.4 费率与结算
 
@@ -158,7 +158,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-TAR-001 | 季节表切换 | 设定季节边界，跨边界 | 选中正确日表 | A | P0 | 无 |
 | ACC-TAR-002 | 日时段/费率切换 | 跨时段边界 | 当前费率正确，电能入对应槽 | A | P0 | 无 |
 | ACC-TAR-003 | 节假日/休息日 | 设定节假日和工作日掩码 | 选中休息日表 | A | P1 | 无（698 SET 0x4011 写入 2021-05-01 假日表后 GET 回读一致；工作日掩码把该周六选中休息日表 3，假日表优先选出表 2） |
-| ACC-TAR-004 | 阶梯电价 | 跨阶梯阈值 | 阶梯号和电价正确 | X | P1 | 产品路径未进固件：`targets/stategrid_meter/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 |
+| ACC-TAR-004 | 阶梯电价 | 跨阶梯阈值 | 阶梯号和电价正确 | X | P1 | 产品路径未进固件：`targets/metering/stategrid_single/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 |
 | ACC-TAR-008 | 阶梯结算/切换冻结 | 跨阶梯结算点 | 阶梯结算冻结与事件正确 | X | P1 | 阶梯结算/切换冻结依赖被排除的 `gs_step_bill.c`，固件没有产品路径 |
 | ACC-TAR-009 | TOU 边界与节假日优先 | 时段起点/终点、节假日与休息日重叠 | 起点含、终点不含；节假日与休息日重叠按写入顺序优先级 | A | P0 | 无（00:15 起点含、终点不含；2021-05-01 假日表覆盖休息日表 3。残余：实现是固定节假日优先，`docs/firmware-acceptance-spec-notes.md` 记录与标准写入顺序优先的冲突，未在本行裁决） |
 | ACC-TAR-005 | 结算日/月结 | 跨结算日 | 结算电能、需量、冻结正确 | X | P0 | 结算电能未实现：同一 component.yaml:6 排除 `gs_month_bill.c`；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 |
@@ -250,9 +250,9 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-698-002 | SET | 698 SET 请求 | 参数生效，重启保持 | A | P0 | 无 |
 | ACC-698-003 | ACTION | 698 ACTION 请求 | 方法执行，ACTION 响应 DAR 成功且字段正确 | A | P0 | 无（本 ACTION 只清上报确认标志，不写事件记录；事件路径由 ACC-698-012 覆盖） |
 | ACC-698-004 | REPORT | 主动上报 | 上报对象、通道、帧正确 | X | P0 | 主动上报走 PLC 通道，孪生只捕获 RS485-1；3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化，空白镜像 GET 0x33200200 返回 DAR 255 |
-| ACC-698-005 | 安全/ESAM | 安全请求 | MAC/加密/拒绝正确 | X | P0 | ESAM 安全会话不可用：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，安全模式/密钥路径无法完成；孪生没有 ESAM 响应模型 |
+| ACC-698-005 | 安全/ESAM | 安全请求 | MAC/加密/拒绝正确 | A | P0 | 无（host 孪生用可逆变换覆盖 SID_MAC 密文与 MAC 尾、明文 RN/RN_MAC、错误 MAC 与芯片拒绝；SID-only 仅端口单测，密文 RN/RN_MAC 请求解密未建模；真机 ESAM 与 HIL 未验证） |
 | ACC-698-006 | 分帧/分段 | 长响应/长请求 | 分帧重组正确 | A | P0 | 无 |
-| ACC-698-007 | 地址/连接 | 建链、心跳、断开 | 连接状态与超时正确 | X | P0 | 连接状态未实现：`application/adapters/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 |
+| ACC-698-007 | 地址/连接 | 建链、心跳、断开 | 连接状态与超时正确 | X | P0 | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 |
 | ACC-698-008 | 事件/冻结读取 | 698 读记录 | last-N 读取返回事件/月冻结记录内容 | A | P0 | 无（选择器、事件号、时间与时间范围选择由 ACC-698-013 覆盖） |
 | ACC-698-009 | 参数/变量/控制对象 | 各对象读写 | 对象模型映射正确 | A | P0 | 无 |
 | ACC-698-010 | GET 对象族 | 读电能/需量/变量/事件/参数/冻结/采集/聚合/控制/监控/其他 | 各对象类返回正确 | A | P0 | 无 |
@@ -262,6 +262,12 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ACC-698-014 | 地址/连接 | 非法认证机制/通配 SA 的 CONNECT 拒绝 | CONNECT-Response 结果 255，使用当前 cfg，不协商不建连 | A | P0 | 无 |
 | ACC-698-015 | 地址/连接 | CONNECT 机制 5 | 拒绝，结果 255，使用当前配置 | A | P0 | 无 |
 | ACC-698-016 | 地址/连接 | 通配 SA 的 CONNECT | 拒绝，结果 255，不协商尺寸 | A | P0 | 无 |
+| ACC-698-017 | GET | 698 GET 需量对象 | 需量单位属性返回类型与单位，无数据时结构属性返回 DAR 6 | A | P1 | 无 |
+| ACC-698-018 | ACTION | 698 ACTION 事件复位 | OI 0x301B 方法 1 接受整数 0，返回 DAR 成功 | A | P1 | 无 |
+| ACC-698-019 | ACTION | 698 ACTION 其他类 | 未知 OI 返回 DAR 3；空表的安全列表动作返回 DAR 255 | A | P1 | 无（安全列表写入仍由 ACC-698-007 标 X） |
+| ACC-645-010 | 远控 | 645 新标准远控应答 | 数据以 01 98 开头时返回两字节结果字，不是一字节错误码 | A | P1 | 无 |
+| ACC-698-020 | 地址/连接 | 698 PasswordSecurity CONNECT | visible-string 机制被正确解析并返回 CONNECT 应答；孪生读不到存储口令时按密码错误拒绝 | A | P1 | 口令内容匹配依赖口令参数，ACC-698-007 仍标 X |
+| ACC-698-021 | 地址/帧 | 非法 SA 长度帧 | L 不足以容纳 SA 声明的地址字节时丢弃整帧、不回响应，随后有效帧仍被处理 | A | P1 | 无 |
 | ACC-SCRIPT-001 | 场景注入协议请求 | 脚本注入 698 帧 | 请求到达协议栈并经 RS485 应答 | A | P1 | 无 |
 
 ### 6.11 安全与 ESAM
@@ -269,11 +275,11 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | ID | 能力 | 触发 | 验收判据 | 现状 | 优先级 | 阻塞 |
 |---|---|---|---|---|---|---|
 | ACC-SEC-001 | 安全模式查找 | 不同 OI/命令 | 允许/拒绝符合表 | A | P0 | 无 |
-| ACC-SEC-002 | 安全请求校验 | 构造请求 | 字段、MAC、权限正确 | X | P1 | ESAM 不建模：`tests/sim/sim_stubs.c:169` 的 `openM_ioctl` 返回 -1，MAC/密文合法路径在 `fr_698_gatekeeper.c:196-279` 以 `90 02 ff 00` 结束，只能验证拒绝分支 |
+| ACC-SEC-002 | 安全请求校验 | 构造请求 | 字段、MAC、权限正确 | A | P1 | 无（host 孪生用可逆变换覆盖 SID_MAC 密文、RN 明文和错误 MAC 拒绝；真机 ESAM 与 HIL 未验证） |
 | ACC-SEC-003 | ESAM 结果 | 错误码/校验结果 | 返回码和事件正确 | X | P2 | ESAM 结果不可观测：`openM_ioctl` 桩返回 -1，孪生没有 ESAM 响应模型 |
 | ACC-SEC-004 | 密钥更新 | 645/698 密钥帧 | 版本更新，旧密钥失效 | X | P2 | 密钥更新缺少产品规范且依赖 ESAM；孪生无 ESAM 会话，无法验证密钥写入/生效 |
 | ACC-SEC-005 | 红外/明文限制 | 红外访问明文对象 | 按策略拒绝/允许 | X | P1 | 红外通道不在孪生观测范围：RS485-1 之外的 TX 未捕获，IR RX 注入触发 SIGSEGV |
-| ACC-SEC-006 | 安全模式转换 | 明文 GET、密文 MAC、SET/ACTION | 各模式允许/拒绝/返回 DAR 正确 | X | P0 | 安全模式转换的密文+MAC 支路依赖 ESAM；`openM_ioctl` 桩返回 -1，只有明文/拒绝支路可观测 |
+| ACC-SEC-006 | 安全模式转换 | 明文 GET、密文 MAC、SET/ACTION | 各模式允许/拒绝/返回 DAR 正确 | A | P0 | 无（host 孪生用可逆变换覆盖密文+MAC 的 ACTION 允许路径，与明文 RN 的 DAR 20 对照；真机 ESAM 与 HIL 未验证） |
 
 ### 6.12 上报
 
@@ -333,7 +339,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | 计量输入 | 已补 | `at N meter voltage/current/power/const/cal/direction/tariff`、`at N pulse`、`at N energy clear` | 功率因数、频率、温度、电池电压、芯片故障 |
 | 电源状态 | 已补 | `at N power on|off` 走 `ac_power_off_monitor`/`ac_power_on_monitor` | 低功耗与唤醒源 |
 | 继电器/LCD/背光 | 已补 | `--relay-log`、`--lcd-log`（160 字节帧缓冲）、`--backlight-log`、`at N key` | 继电器反馈的可编程故障 |
-| ESAM | 未补 | `openM_ioctl` 仍返回 -1 | 可脚本化 ESAM 响应和 MAC |
+| ESAM | 已补 | `at N esam ok/deny/fault` 选择 `tests/sim/sim_esam.c` 的芯片模型；模型覆盖 SID 校验、RN/RN_MAC、密钥协商、上报签名与上报确认，MAC 为 head+数据的 FNV-1a 四字节 | 真机 ESAM 时序、密钥和掉电行为（HIL） |
 | 参数/时间 | 已补 | `at N time`、`--start-time`、`parameters.py` 写参数区及校验和 | 非法时间（用于时钟故障注入） |
 | 存储 pipeline | 未补 | 仍没有记录消息注入 | 记录落盘、掉电一致性 |
 | 定时器 | 未补 | 没有 `ndv_timer_tick` | 定时业务、重试、延时动作 |
@@ -350,7 +356,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 ## 8. 签收规则
 
 - 一个业务域签收，要求该域所有 P0 行到 `A` 或 `X`，P1 行到 `A` 或 `X`，
-  P2 行有明确排期。全量“所有业务”签收要求 144 行全部到 `A` 或 `X`。
+  P2 行有明确排期。全量“所有业务”签收要求 150 行全部到 `A` 或 `X`。
 - 单元测试不能把一行从 `C/D/E` 提升到 `A`。必须有 acceptance 用例，且判据
   来自外部产物。
 - `A` 行必须稳定通过，不能依赖上一次运行的镜像或真实等待。
@@ -388,3 +394,14 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
   置合闸状态；报警清除后合闸恢复。删除 `ACC-LC-008-BLOCKED` 探针，场景并入
   `ACC-LC-008`；补 domain 单测覆盖报警位、报警延时、限流、电压门的组合。
   A 行 99→100，X 行 45→44。
+- 2026-11-27：ACC-LC-008 的报警半边补齐。`load_control` 增加单一合闸不变量：
+  远程报警位或报警/跳闸延时有效时，ON、PRETRIP、ON_ALLOW 三条合闸路径都不
+  置合闸状态；报警清除后合闸恢复。删除 `ACC-LC-008-BLOCKED` 探针，场景并入
+  `ACC-LC-008`；补 domain 单测覆盖报警位、报警延时、限流、电压门的组合。
+  A 行 99→100，X 行 45→44。
+- 2026-12-03：ESAM verify 端口落地，孪生补可脚本化 ESAM 芯片模型
+  （`tests/sim/sim_esam.c`，场景 `at N esam ok/deny/fault`）。安全请求的
+  SID_MAC 密文、RN 明文、错误 MAC、模型拒绝/故障都有 acceptance 用例；
+  ACC-698-005、ACC-SEC-002、ACC-SEC-006 由 X 转 A，删除对应 `-BLOCKED`
+  探针和风险登记。真机 ESAM 与 HIL 仍未验证，不写成已验证。
+  A 行 108→111，X 行 42→39。

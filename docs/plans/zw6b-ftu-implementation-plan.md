@@ -395,7 +395,7 @@ host 仿真能验证算法周期、状态机、协议编解码和内存使用，
 
 ## 12. 仓库建议
 
-建议在 modular-001 内新建 `products/ftu_zw6b/product.yaml` 和 `targets/ftu_zw6b`，作为第 8 个产品、第 4 个固件 target。条件是 D4 选定 ARM Cortex-M，且 arm-none-eabi GCC 能构建。
+建议在 modular-001 内新建 `products/ftu_zw6b/product.toml` 和 `targets/ftu_zw6b`，作为第 8 个产品、第 4 个固件 target。条件是 D4 选定 ARM Cortex-M，且 arm-none-eabi GCC 能构建。
 
 理由有四条。
 
@@ -415,7 +415,7 @@ host 仿真能验证算法周期、状态机、协议编解码和内存使用，
 
 什么时候改用独立仓库。选定非 ARM DSP 或供应商专用 IDE，例如 C2000/CCS 或 Blackfin/CCES。业务单元需要独立访问控制、独立发布节奏或独立客户交付。客户要求把 FTU 固件作为独立可交付物。出现这三种情况时，独立仓库更干净，只共享流程文档和检查脚本。
 
-不建议把 FTU 放进 `targets/stategrid_meter`，也不建议为了复用在计量 domain 里加 `#ifdef`。
+不建议把 FTU 放进 `targets/metering/stategrid_single`，也不建议为了复用在计量 domain 里加 `#ifdef`。
 
 ## 13. 验证证据
 
@@ -432,13 +432,13 @@ host 仿真能验证算法周期、状态机、协议编解码和内存使用，
 
 需要新增的仓库资产。
 
-- `products/ftu_zw6b/product.yaml` 和 `targets/ftu_zw6b/{app,board,config,build,tests}`。
+- `products/ftu_zw6b/product.toml` 和 `targets/ftu_zw6b/{app,board,config,build,tests}`。
 - `infra/soc/<vendor>/<soc>` 新 SoC，带 `component.yaml`。
 - `infra/drivers/adc/<chip>`、`infra/drivers/comm/<module>`、`infra/drivers/security/<chip>`、`infra/drivers/io/<do>`。
 - 新端口放 `application/ports/`，消费者定义，`void *ctx`，构造注入，无绑定全局。
 - `components/protocol/iec60870`，只依赖 domain、core、services。
 - `tools/check_ftu_firmware.py`，读 ELF section，检查 Flash/RAM 和链接断言。
-- 泛化 `tools/check_acceptance_matrix.py`，它目前写死 stategrid 的矩阵和验收目录。
+- 泛化 `tools/checks/check_acceptance_matrix.py`，它目前写死 stategrid 的矩阵和验收目录。
 - `tools/port_bindings.txt` 增加 FTU ELF 的端口绑定行。
 - `tools/mutable_globals_frozen.txt` 和 public struct 基线按新 target 增量。
 

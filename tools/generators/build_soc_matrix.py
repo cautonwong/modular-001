@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Build and verify the multi-SoC / multi-RTOS platform matrix.
+
+Three SoC families: v85xxp V8500 (the existing IDIS images), STM32U5 and
+NXP MCXN947. Three live RTOS images (FreeRTOS on MCXN947, ThreadX on STM32U5
+and uC/OS-III on STM32U5) plus contract compiles for Zephyr, RTEMS and
+RT-Thread.
+
+The same `domains/common` and `components/core/fifo` sources are compiled
+into every image. The script reads compile_commands.json and fails when the
+shared source set or any shared file digest differs between images.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+IMAGES = (
+    ("stm32u5_baremetal", "stm32u5", "baremetal", "live"),
+    ("mcxn947_baremetal", "mcxn947", "baremetal", "live"),
+    ("mcxn947_freertos", "mcxn947", "freertos", "live"),
+    ("stm32u5_threadx", "stm32u5", "threadx", "live"),
+    ("stm32u5_ucos3", "stm32u5", "ucos3", "live"),
+)
+CONTRACTS = ("zephyr", "rtems", "rtthread")
+
+
+def run(command: list[str], cwd: Path | None = None) -> int:
+    print("+", " ".join(command), flush=True)
+    return subprocess.run(command, cwd=cwd).returncode
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def shared_sources(build: Path) -> dict[str, dict[str, str]]:
+    compile_commands = json.loads(
+        (build / "compile_commands.json").read_text(encoding="utf-8"))
+    per_target: dict[str, set[str]] = {}
+    for entry in compile_commands:
+        output = entry.get("output", "")
+        marker = "CMakeFiles/"
+        if marker not in output:
+            continue
+        target = output.split(marker, 1)[1].split(".dir/", 1)[0]
+        source = Path(entry["file"]).resolve()
+        try:
+            relative = source.relative_to(ROOT).as_posix()
+        except ValueError:
+            continue
+        if relative.startswith(("domains/", "components/")):
+            per_target.setdefault(target, set()).add(relative)
+    result = {}
+    for target, files in per_target.items():
+        result[target] = {name: digest(ROOT / name) for name in sorted(files)}
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--build-dir", type=Path,
+                        default=ROOT / "build/soc-matrix")
+    parser.add_argument("--strict", action="store_true",
+                        help="fail when a live kernel or Renode is absent")
+    args = parser.parse_args()
+    build = args.build_dir.resolve()
+
+    freertos = Path(os.environ.get(
+        "FREERTOS_KERNEL_DIR",
+        str(ROOT / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3")))
+    threadx = Path(os.environ.get(
+        "THREADX_KERNEL_DIR",
+        str(ROOT / "infra/third_party/threadx/ThreadX")))
+    ucos3 = Path(os.environ.get(
+        "UCOS3_KERNEL_DIR",
+        str(ROOT / "infra/third_party/ucos3/uC-OS3-3.08.02")))
+    commanded = ["cmake", "-S", str(ROOT / "tests/platform"), "-B", str(build),
+                 "-G", "Ninja",
+                 "-DCMAKE_TOOLCHAIN_FILE="
+                 + str(ROOT / "cmake/toolchains/arm-none-eabi.cmake"),
+                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                 f"-DFREERTOS_KERNEL_DIR={freertos}",
+                 f"-DTHREADX_KERNEL_DIR={threadx}",
+                 f"-DUCOS3_KERNEL_DIR={ucos3}"]
+    if run(commanded) != 0 or run(["cmake", "--build", str(build)]) != 0:
+        print("FAIL matrix build")
+        return 1
+
+    expected = []
+    for name, soc, rtos, _kind in IMAGES:
+        elf = build / f"{name}.elf"
+        if not elf.is_file():
+            if rtos == "freertos" and not (freertos / "tasks.c").is_file():
+                print(f"SKIP {name}: FreeRTOS kernel absent")
+                continue
+            if rtos == "threadx" and not (
+                    threadx / "common/src/tx_initialize_kernel_enter.c").is_file():
+                print(f"SKIP {name}: ThreadX kernel absent")
+                continue
+            if rtos == "ucos3" and not (ucos3 / "Source/os_core.c").is_file():
+                print(f"SKIP {name}: uC/OS-III kernel absent")
+                continue
+            print(f"FAIL {name}: ELF missing")
+            return 1
+        expected.append((name, soc, rtos, elf))
+
+    failures = 0
+    for name, soc, rtos, elf in expected:
+        if run([sys.executable, str(ROOT / "tools/checks/check_soc_elf.py"),
+                "--elf", str(elf), "--soc", soc, "--rtos", rtos]) != 0:
+            failures += 1
+        else:
+            print(f"ok {name}: SoC primitives and {rtos} glue linked")
+
+    if args.strict and len(expected) < 5:
+        print("FAIL strict: not every live RTOS image was built")
+        failures += 1
+
+    shared = shared_sources(build)
+    image_targets = {name: shared.get(name) for name, _s, _r, _e in expected}
+    baseline = None
+    for name, files in image_targets.items():
+        if not files:
+            print(f"FAIL {name}: no shared domain/component compile units")
+            failures += 1
+            continue
+        if baseline is None:
+            baseline = files
+        elif files != baseline:
+            print(f"FAIL {name}: shared source set/digest differs")
+            failures += 1
+
+    renode_command = [sys.executable, str(ROOT / "tools/checks/check_renode_smoke.py"),
+                      "--elf", str(build / "stm32u5_baremetal.elf")]
+    if args.strict:
+        renode_command.append("--strict")
+    renode_rc = run(renode_command)
+    renode_status = {0: "pass", 2: "skip"}.get(renode_rc, "fail")
+    if renode_status == "fail":
+        failures += 1
+    if args.strict and renode_status != "pass":
+        failures += 1
+
+    matrix = {
+        "socs": {name: {"elf": str(elf), "soc": soc, "rtos": rtos}
+                 for name, soc, rtos, elf in expected},
+        "live_rtos": sorted({rtos for _n, _s, rtos, _e in expected
+                             if rtos != "baremetal"}),
+        "contract_rtos": sorted(CONTRACTS),
+        "shared_sources": {name: files for name, files in image_targets.items() if files},
+        "renode": renode_status,
+    }
+    (build / "matrix.json").write_text(
+        json.dumps(matrix, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for name in CONTRACTS:
+        library = build / f"libcontract_{name}.a"
+        if not library.exists():
+            # Object libraries have no archive; CMake still built the object.
+            objects = [path for path in
+                       build.glob(f"CMakeFiles/contract_{name}.dir/**/*")
+                       if path.suffix in (".o", ".obj")]
+            if not objects:
+                print(f"FAIL contract_{name}: no compiled object")
+                failures += 1
+            else:
+                print(f"ok contract_{name}: entry compiled against native stubs")
+    if failures:
+        print(f"FAIL matrix: {failures} failure(s)")
+        return 1
+    print(f"ok matrix: {len(expected)} images, shared sources identical, "
+          f"renode={renode_status}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

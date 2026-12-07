@@ -11,8 +11,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define JOURNAL_BYTES 560u
@@ -163,7 +163,7 @@ static void seal(nd_energy_set_t *set)
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(port(),
                                                 (const uint8_t *)set,
-                                                sizeof(*set)));
+                                                ND_ENERGY_SET_STORAGE_BYTES));
 }
 
 static void append_lane(nd_energy_direction_t direction, uint8_t tariff)
@@ -197,105 +197,112 @@ void tearDown(void) {}
 
 static void test_torn_base_with_one_blank_slot_is_a_fault(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
-    seal(&set); /* generation 1 lives in slot 1; slot 0 is blank */
+    seal(set); /* generation 1 lives in slot 1; slot 0 is blank */
     memory[BASE_ONE + BASE_HEADER_BYTES] ^= 0xFFu; /* tear the only record */
     reboot();
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_ERROR,
         nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), &set));
+    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), set));
 }
 
 static void test_two_torn_base_slots_are_a_fault(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
-    seal(&set);
+    seal(set);
     append_lane(ND_ENERGY_FORWARD, 1);
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(port(),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     memory[BASE_ZERO + BASE_HEADER_BYTES] ^= 0xFFu;
     memory[BASE_ONE + BASE_HEADER_BYTES] ^= 0xFFu;
     reboot();
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_ERROR,
         nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), &set));
+    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), set));
 }
 
 static void test_torn_first_base_write_is_a_fault(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
-    pulse_set_init(&set);
+    pulse_set_init(set);
     /* Generation 1 writes slot 1: its header lands, then the blob program
      * applies and reports an error, so the CRC tail is never written. */
     block.program_fail_offset = BASE_ONE + BASE_HEADER_BYTES;
-    block.program_fail_bytes = sizeof(set);
+    block.program_fail_bytes = ND_ENERGY_SET_STORAGE_BYTES;
     block.program_failures = 1u;
     block.program_apply = 1u;
     TEST_ASSERT_EQUAL_INT(ND_PULSE_ERROR,
                           nd_pulse_store_commit(port(),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     block.program_failures = 0u;
     reboot();
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_ERROR,
         nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), &set));
+    TEST_ASSERT_EQUAL_INT(-1, pulse_recover(port(), set));
 }
 
 static void test_blank_base_region_is_still_empty(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_EMPTY,
         nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(port(), &set));
-    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(port(), set));
+    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(set));
 }
 
 static void test_torn_slot_next_to_a_valid_one_is_skipped(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
-    seal(&set);
+    seal(set);
     memory[BASE_ZERO] = 0x00u; /* the blank slot becomes non-blank invalid */
     reboot();
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_t), length);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(port(), &set));
-    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(&set));
+    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_storage_t), length);
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(port(), set));
+    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(set));
 }
 
 static void test_commit_verify_read_failure_keeps_the_epoch(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    seal(&set); /* generation 1 in slot 1 */
+    seal(set); /* generation 1 in slot 1 */
     for (uint32_t index = 0; index < 3u; index++) {
         append_lane(ND_ENERGY_FORWARD, 1);
-        pulse_add(&set, ND_ENERGY_FORWARD, 1);
+        pulse_add(set, ND_ENERGY_FORWARD, 1);
     }
     /* Generation 2 writes slot 0. Its programs succeed; the header read that
      * verifies the record fails. */
@@ -304,62 +311,66 @@ static void test_commit_verify_read_failure_keeps_the_epoch(void)
     block.read_failures = 1u;
     TEST_ASSERT_EQUAL_INT(ND_PULSE_ERROR,
                           nd_pulse_store_commit(port(),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     block.read_failures = 0u;
     append_lane(ND_ENERGY_FORWARD, 1); /* accepted in the committed epoch */
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
 
-    TEST_ASSERT_EQUAL_INT(0, recover(&recovered));
-    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(&recovered));
+    TEST_ASSERT_EQUAL_INT(0, recover(recovered));
+    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(recovered));
     TEST_ASSERT_EQUAL_UINT32(4,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
                                               1));
 }
 
 static void test_commit_verify_crc_failure_keeps_the_epoch(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    seal(&set); /* generation 1 in slot 1 */
+    seal(set); /* generation 1 in slot 1 */
     for (uint32_t index = 0; index < 3u; index++) {
         append_lane(ND_ENERGY_FORWARD, 1);
-        pulse_add(&set, ND_ENERGY_FORWARD, 1);
+        pulse_add(set, ND_ENERGY_FORWARD, 1);
     }
     /* Generation 2 writes slot 0. Its programs succeed, but the read-back
      * hands the engine a corrupted blob, so the CRC check rejects the record. */
     block.corrupt_read_offset = BASE_ZERO + BASE_HEADER_BYTES;
-    block.corrupt_read_bytes = sizeof(set);
+    block.corrupt_read_bytes = ND_ENERGY_SET_STORAGE_BYTES;
     block.corrupt_reads = 1u;
     TEST_ASSERT_EQUAL_INT(ND_PULSE_ERROR,
                           nd_pulse_store_commit(port(),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     block.corrupt_reads = 0u;
     /* The write landed, so the disk slot holds generation 2 even though the
      * engine could not verify it. */
     TEST_ASSERT_EQUAL_UINT32(2, base_generation());
     append_lane(ND_ENERGY_FORWARD, 1); /* accepted in the committed epoch */
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
 
-    TEST_ASSERT_EQUAL_INT(0, recover(&recovered));
-    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(&recovered));
+    TEST_ASSERT_EQUAL_INT(0, recover(recovered));
+    TEST_ASSERT_EQUAL_UINT32(4, pulse_total(recovered));
     TEST_ASSERT_EQUAL_UINT32(4,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
                                               1));
 }
 
 static void test_marker_not_programmed_is_not_consumed(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    seal(&set);
+    seal(set);
     append_lane(ND_ENERGY_FORWARD, 1); /* marker slot 0, tariff 1 */
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
     append_lane(ND_ENERGY_FORWARD, 1);
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
     block.program_fail_offset = MARKER_ZERO + MARKER_BYTES;
     block.program_fail_bytes = MARKER_BYTES;
     block.program_failures = 1u;
@@ -367,28 +378,30 @@ static void test_marker_not_programmed_is_not_consumed(void)
     fail_append(ND_ENERGY_FORWARD, 2);
     block.program_failures = 0u;
     append_lane(ND_ENERGY_FORWARD, 2); /* retry lands in the same slot */
-    pulse_add(&set, ND_ENERGY_FORWARD, 2);
+    pulse_add(set, ND_ENERGY_FORWARD, 2);
 
-    TEST_ASSERT_EQUAL_INT(0, recover(&recovered));
+    TEST_ASSERT_EQUAL_INT(0, recover(recovered));
     TEST_ASSERT_EQUAL_UINT32(2,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
                                               1));
     TEST_ASSERT_EQUAL_UINT32(1,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
                                               2));
-    TEST_ASSERT_EQUAL_UINT32(3, pulse_total(&recovered));
+    TEST_ASSERT_EQUAL_UINT32(3, pulse_total(recovered));
 }
 
 static void test_unverified_marker_does_not_misattribute_later_pulses(void)
 {
-    nd_energy_set_t set;
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
-    seal(&set);
+    seal(set);
     append_lane(ND_ENERGY_FORWARD, 1); /* marker slot 0, tariff 1 */
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
     append_lane(ND_ENERGY_FORWARD, 1);
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
     /* The marker for the tariff change lands, then the driver reports an
      * error before the verify read. The engine does not know it landed. */
     block.program_fail_offset = MARKER_ZERO + MARKER_BYTES;
@@ -399,25 +412,26 @@ static void test_unverified_marker_does_not_misattribute_later_pulses(void)
     block.program_failures = 0u;
     /* Metering continues on the tariff the engine still believes in. */
     append_lane(ND_ENERGY_FORWARD, 1);
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
 
-    TEST_ASSERT_EQUAL_INT(0, recover(&recovered));
+    TEST_ASSERT_EQUAL_INT(0, recover(recovered));
     TEST_ASSERT_EQUAL_UINT32(3,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
                                               1));
     TEST_ASSERT_EQUAL_UINT32(0,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
                                               2));
-    TEST_ASSERT_EQUAL_UINT32(3, pulse_total(&recovered));
+    TEST_ASSERT_EQUAL_UINT32(3, pulse_total(recovered));
 }
 
 static void test_base_read_error_is_io_not_torn(void)
 {
-    nd_energy_set_t set;
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
-    seal(&set); /* generation 1 lives in slot 1 */
+    seal(set); /* generation 1 lives in slot 1 */
     reboot();
     block.read_fail_offset = BASE_ONE;
     block.read_fail_bytes = BASE_HEADER_BYTES;
@@ -431,7 +445,7 @@ static void test_base_read_error_is_io_not_torn(void)
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_base(port(), buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_t), length);
+    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_storage_t), length);
 }
 
 int main(void)

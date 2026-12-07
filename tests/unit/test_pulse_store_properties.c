@@ -12,9 +12,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define JOURNAL_BYTES 560u
@@ -69,13 +69,14 @@ static void reopen(uint32_t journal_bytes)
 
 static void seal(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(nd_pulse_store_port(&storage),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
 }
 
 /* Same rule as scan_bits: 0x00 clears a whole byte and scanning continues,
@@ -104,7 +105,8 @@ static uint32_t recover_total(uint32_t journal_bytes, nd_energy_set_t *set)
 
 static void test_every_lane_byte_recovers_its_cleared_prefix(void)
 {
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
 
     start(JOURNAL_BYTES);
     seal();
@@ -112,17 +114,17 @@ static void test_every_lane_byte_recovers_its_cleared_prefix(void)
         memory[544] = (uint8_t)value;
         memory[545] = 0xFFu;
         TEST_ASSERT_EQUAL_UINT32(cleared_prefix((uint8_t)value),
-                                 recover_total(JOURNAL_BYTES, &recovered));
+                                 recover_total(JOURNAL_BYTES, recovered));
     }
     memory[544] = 0x00u;
     for (uint32_t value = 0; value <= 0xFFu; value++) {
         memory[545] = (uint8_t)value;
         TEST_ASSERT_EQUAL_UINT32(8u + cleared_prefix((uint8_t)value),
-                                 recover_total(JOURNAL_BYTES, &recovered));
+                                 recover_total(JOURNAL_BYTES, recovered));
     }
     memory[544] = 0xFFu;
     memory[545] = 0xFFu;
-    TEST_ASSERT_EQUAL_UINT32(0u, recover_total(JOURNAL_BYTES, &recovered));
+    TEST_ASSERT_EQUAL_UINT32(0u, recover_total(JOURNAL_BYTES, recovered));
 }
 
 static void append_and_seal_tariff_slots(void)
@@ -144,19 +146,20 @@ static void append_and_seal_tariff_slots(void)
 
 static void test_every_marker_bit_flip_keeps_replay_whole(void)
 {
-    nd_energy_set_t recovered;
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
     uint8_t saved[MARKER_SLOTS * MARKER_BYTES];
 
     append_and_seal_tariff_slots();
     memcpy(saved, memory + MARKER_ZERO, sizeof(saved));
     TEST_ASSERT_EQUAL_UINT32(6u, recover_total(MARKERS_JOURNAL_BYTES,
-                                               &recovered));
+                                               recovered));
     TEST_ASSERT_EQUAL_UINT32(2u,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD, 1));
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD, 1));
     TEST_ASSERT_EQUAL_UINT32(2u,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD, 2));
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD, 2));
     TEST_ASSERT_EQUAL_UINT32(2u,
-                             pulse_slot_count(&recovered, ND_ENERGY_FORWARD, 3));
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD, 3));
 
     for (uint32_t slot = 0; slot < MARKER_SLOTS; slot++) {
         for (uint32_t byte = 0; byte < MARKER_BYTES; byte++) {
@@ -168,20 +171,20 @@ static void test_every_marker_bit_flip_keeps_replay_whole(void)
                 memory[MARKER_ZERO + index] =
                     (uint8_t)(memory[MARKER_ZERO + index] ^ (1u << bit));
                 TEST_ASSERT_EQUAL_UINT32(
-                    6u, recover_total(MARKERS_JOURNAL_BYTES, &recovered));
-                sum = pulse_slot_count(&recovered, ND_ENERGY_FORWARD, 1)
-                    + pulse_slot_count(&recovered, ND_ENERGY_FORWARD, 2)
-                    + pulse_slot_count(&recovered, ND_ENERGY_FORWARD, 3);
+                    6u, recover_total(MARKERS_JOURNAL_BYTES, recovered));
+                sum = pulse_slot_count(recovered, ND_ENERGY_FORWARD, 1)
+                    + pulse_slot_count(recovered, ND_ENERGY_FORWARD, 2)
+                    + pulse_slot_count(recovered, ND_ENERGY_FORWARD, 3);
                 TEST_ASSERT_EQUAL_UINT32(6u, sum);
                 TEST_ASSERT_EQUAL_UINT32(0u,
-                                         pulse_slot_count(&recovered,
+                                         pulse_slot_count(recovered,
                                                           ND_ENERGY_REVERSE, 1));
             }
         }
     }
     memcpy(memory + MARKER_ZERO, saved, sizeof(saved));
     TEST_ASSERT_EQUAL_UINT32(6u, recover_total(MARKERS_JOURNAL_BYTES,
-                                               &recovered));
+                                               recovered));
 }
 
 void setUp(void) {}

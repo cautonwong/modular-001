@@ -14,7 +14,7 @@ IDIS cases drive the host runner instead:
 cmake --build build/ci-host --target idis_host_runner
 python3 tests/acceptance/run.py \
   --runner build/ci-host/idis_host_runner \
-  --cases targets/idis_ip_meter/tests/acceptance \
+  --cases targets/metering/idis_single/tests/acceptance \
   --select tag:idis
 ```
 

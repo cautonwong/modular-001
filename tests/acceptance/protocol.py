@@ -170,7 +170,7 @@ def build_write_request(
     """Build a write-data request (C=14H).
 
     Data layout is DI(4) | password(4) | operator(4) | value, matching
-    Comm_Write() in targets/stategrid_meter/mapper_645/ctl_14_write.c.
+    Comm_Write() in targets/metering/stategrid_single/protocol645/ctl_14_write.c.
     """
     if len(password) != 4 or len(operator) != 4:
         raise ValueError("password and operator code must each be 4 bytes")

@@ -8,4 +8,4 @@ needs the root sources, `include/`, `portable/GCC/ARM_CM0/` and
 `portable/MemMang/heap_1.c`; keep `LICENSE.md` beside them.
 
 Do not edit these files. Product configuration and task wiring live in the
-copied target, for example `targets/idis_ip_meter_freertos/app/`.
+copied target, for example `targets/metering/idis_single/app/`.

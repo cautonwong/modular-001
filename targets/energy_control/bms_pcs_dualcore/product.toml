@@ -1,0 +1,53 @@
+# Dual-core AMP reference target: one PCB, two independent images. Core 0 is
+# the comms/policy core on FreeRTOS; Core 1 is the bare-metal protection and
+# sampling core. The shared SRAM blob and mailbox contract live under
+# components/ipc/amp.
+name = "energy_control_bms_pcs_dualcore"
+version = "0.1.0"
+line = "energy_control"
+target = "bms_pcs_dualcore"
+
+[platform]
+soc = "nxp/mcxn947"
+runtimes = ["freertos", "baremetal"]
+
+[selection]
+domains = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.telemetry.events",
+]
+components = [
+    "ipc.amp",
+    "protocol.modbus",
+    "services.mbus",
+    "infra.rtos.freertos",
+    "soc.nxp_mcxn947",
+]
+
+order = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.telemetry.events",
+    "protocol.modbus",
+    "services.mbus",
+    "ipc.amp",
+    "infra.rtos.freertos",
+    "soc.nxp_mcxn947",
+]
+
+# Ceilings are the measured W3-02 values plus the W4-04 Modbus delta
+# (ROM 5,264 -> 6,432 B); tools/elf_budgets.toml is the gate.
+[budgets.bms_pcs_dualcore_core0]
+rom_bytes = 6432
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.bms_pcs_dualcore_core1]
+rom_bytes = 2088
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 1000

@@ -1,6 +1,0 @@
-name: target.stategrid_meter.tools
-version: 0.1.0
-layer: product
-paths: [targets/stategrid_meter/tools]
-dependencies: [target.stategrid_meter.metering]
-legacy: true

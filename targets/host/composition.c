@@ -1,49 +1,57 @@
 #include "targets/host/composition.h"
 
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
-#include "targets/stategrid_meter/persistence/legacy_tariff_parser.h"
+#include <string.h>
+
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_tariff_parser.h"
 
 struct host_composition {
     nd_store_t *energy_store;
     nd_parameter_store_t *parameters;
     uint32_t energy_block_offset;
+    metering_storage_t metering_storage;
     metering_state_t *metering;
+    nd_demand_storage_t demand_storage;
     nd_demand_t *demand;
+    load_control_storage_t load_storage;
     load_control_state_t *load;
     nd_tariff_table_t tariff;
+    meter_application_storage_t application_storage;
     meter_application_t *application;
 };
 
-host_composition_t *host_composition_create(nd_allocator_t *allocator,
-                                            const host_config_t *config)
+_Static_assert(sizeof(struct host_composition)
+                   <= HOST_COMPOSITION_STORAGE_BYTES,
+               "host_composition_storage_t is too small");
+_Static_assert(_Alignof(struct host_composition)
+                   <= _Alignof(host_composition_storage_t),
+               "host_composition_storage_t is under-aligned");
+
+host_composition_t *host_composition_init(host_composition_storage_t *storage,
+                                          const host_config_t *config)
 {
-    if (config == NULL || config->energy_store == NULL || config->parameters == NULL) {
+    if (storage == NULL || config == NULL || config->energy_store == NULL
+        || config->parameters == NULL) {
         return NULL;
     }
 
-    host_composition_t *composition = nd_alloc(allocator, sizeof(*composition));
-    if (composition == NULL) {
-        return NULL;
-    }
+    memset(storage, 0, sizeof(*storage));
+    host_composition_t *composition = host_composition_of(storage);
 
-    composition->metering = metering_create(allocator, &config->metering);
+    composition->metering =
+        metering_init(&composition->metering_storage, &config->metering);
     if (composition->metering == NULL) {
-        nd_dealloc(allocator, composition, sizeof(*composition));
         return NULL;
     }
 
-    composition->demand = nd_demand_create(allocator, &config->demand);
+    composition->demand =
+        nd_demand_init(&composition->demand_storage, &config->demand);
     if (composition->demand == NULL) {
-        metering_destroy(composition->metering, allocator);
-        nd_dealloc(allocator, composition, sizeof(*composition));
         return NULL;
     }
 
-    composition->load = load_control_create(allocator);
+    composition->load = load_control_init(&composition->load_storage);
     if (composition->load == NULL) {
-        nd_demand_destroy(composition->demand, allocator);
-        metering_destroy(composition->metering, allocator);
-        nd_dealloc(allocator, composition, sizeof(*composition));
         return NULL;
     }
 
@@ -52,30 +60,13 @@ host_composition_t *host_composition_create(nd_allocator_t *allocator,
     composition->energy_block_offset = config->energy_block_offset;
     nd_tariff_table_init(&composition->tariff);
     composition->application =
-        meter_application_create(allocator, composition->metering,
-                                 composition->demand, composition->load,
-                                 &composition->tariff);
+        meter_application_init(&composition->application_storage,
+                               composition->metering, composition->demand,
+                               composition->load, &composition->tariff);
     if (composition->application == NULL) {
-        load_control_destroy(composition->load, allocator);
-        nd_demand_destroy(composition->demand, allocator);
-        metering_destroy(composition->metering, allocator);
-        nd_dealloc(allocator, composition, sizeof(*composition));
         return NULL;
     }
     return composition;
-}
-
-void host_composition_destroy(host_composition_t *composition,
-                              nd_allocator_t *allocator)
-{
-    if (composition == NULL) {
-        return;
-    }
-    meter_application_destroy(composition->application, allocator);
-    load_control_destroy(composition->load, allocator);
-    nd_demand_destroy(composition->demand, allocator);
-    metering_destroy(composition->metering, allocator);
-    nd_dealloc(allocator, composition, sizeof(*composition));
 }
 
 int host_composition_boot(host_composition_t *composition)

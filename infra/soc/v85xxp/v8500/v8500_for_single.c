@@ -6,7 +6,35 @@
 #include "lib_cortex.h"
 #include "lib_uart.h"
 #include "cpu_surport.h"
-#include "components/core/types/utils.h"
+#include <string.h>
+
+/* Local helpers for this SoC file. infra/ must not include components/core;
+ * these are the only two utility entry points the register layer used. */
+static unsigned char soc_bcd_byte(unsigned char bcd)
+{
+    return (unsigned char)((((bcd >> 4) & 0x0Fu) * 10u) + (bcd & 0x0Fu));
+}
+
+static uint8_t soc_mem_compare(const void *first, const void *second,
+                               uint16_t length)
+{
+    const unsigned char *a = first;
+    const unsigned char *b = second;
+
+    while (length > 0u) {
+        if (*a != *b) {
+            return 1u;
+        }
+        a++;
+        b++;
+        length--;
+    }
+    return 0u;
+}
+
+#define BCD_BYTE(value) soc_bcd_byte(value)
+#define mem_compare(first, second, length) \
+    soc_mem_compare((first), (second), (length))
 #include "lib_conf.h"
 
 
@@ -477,7 +505,7 @@ void mcu_init(void *init_type)
 
 
 
-UART_TypeDef* UART_list[] =
+static UART_TypeDef *const UART_list[] =
 {
     UART0,
     UART1,

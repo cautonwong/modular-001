@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "components/core/types/bitarithm.h"
+#include "components/core/utils/bitarithm.h"
 
 void setUp(void) {}
 void tearDown(void) {}

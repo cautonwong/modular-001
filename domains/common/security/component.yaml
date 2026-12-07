@@ -1,0 +1,6 @@
+name: domain.common.security
+version: 0.1.0
+layer: domain
+paths: [domains/common/security]
+dependencies: []
+legacy: false

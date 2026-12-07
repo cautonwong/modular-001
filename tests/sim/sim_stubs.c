@@ -1,12 +1,24 @@
 #include "sim.h"
-#include "targets/stategrid_meter/board/relay_config.h"
+#include "targets/metering/stategrid_single/board/relay_config.h"
 
 #include <stdint.h>
 
 #include "cpu_surport.h"
 #include "driver_entry.h"
-#include "targets/stategrid_meter/board/board_esam.h"
-#include "targets/stategrid_meter/board/board_io.h"
+#include "targets/metering/stategrid_single/board/board_io.h"
+#include "targets/metering/stategrid_single/board/board_state.h"
+
+static LCD_TypeDef sim_lcd;
+
+LCD_TypeDef *nd_sim_lcd(void)
+{
+    return &sim_lcd;
+}
+
+void nd_sim_lcd_snapshot(void)
+{
+    sim_log_lcd((const uint8_t *)sim_lcd.FB, (unsigned)sizeof(sim_lcd.FB));
+}
 
 /*
  * Hardware entry points that are not linked into the simulation. They are
@@ -73,7 +85,6 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type, int32_t *adc_measure)
     return 1;
 }
 void opreate_second_pluse(uint8_t mode) { (void)mode; }
-void cpu_io_lowpower_cfg_chk(void *instance) { (void)instance; }
 void mcu_uart_send_enable(uint8_t enable, size_t index) { (void)enable; (void)index; }
 void mcu_uart_recive_enable(uint8_t enable, size_t index) { (void)enable; (void)index; }
 int mcu_uart_send_byte(uint8_t byte, size_t index)
@@ -90,7 +101,6 @@ void mcu_timer_ctrl(uint32_t period_ms, uint8_t index, uint8_t stop_or_start)
     (void)index;
     (void)stop_or_start;
 }
-void mcu_main_frequency_mode(uint8_t clk_mode) { (void)clk_mode; }
 void mcu_enter_lowpower_then_sleep(void) {}
 void mcu_exit_sleep_then_enter_normal(void) {}
 void mcu_main_power_on_config(uint8_t power_mode) { (void)power_mode; }
@@ -149,7 +159,8 @@ void communication_chlx_init(struct fifo_t *txfifo, struct fifo_t *rxfifo,
     (void)instance;
     sim_uart_bind(chl_type, txfifo, rxfifo);
 }
-extern uint16_t relay_off_chk, relay_on_chk;
+#define relay_off_chk (stategrid_board_root()->relay_off_chk)
+#define relay_on_chk (stategrid_board_root()->relay_on_chk)
 
 void IOStateCheck(stategrid_context_t *instance, void *pipeline)
 {
@@ -194,11 +205,6 @@ void CLK_AHBPeriphralCmd(uint32_t peripheral, uint32_t state)
 int nd_board_cover_closed(void) { return sim_scenario_cover_closed(); }
 void nd_board_cover_input_enable(void) {}
 int nd_board_key_released(void) { return sim_scenario_key_released(); }
-nd_esam_t *board_esam(stategrid_board_state_t *state)
-{
-    (void)state;
-    return NULL;
-}
 void report_port_open(stategrid_context_t *instance) { (void)instance; }
 void reset_all_channel_baud(stategrid_context_t *instance) { (void)instance; }
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)

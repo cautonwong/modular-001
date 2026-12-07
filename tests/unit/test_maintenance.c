@@ -22,11 +22,12 @@ static int fake_release(void *ctx, uint32_t confirmation)
 
 static int feed(const uint8_t *bytes, size_t length)
 {
-    nd_maintenance_t maintenance;
-    nd_maintenance_init(&maintenance);
+    nd_maintenance_storage_t maintenance_storage;
+    nd_maintenance_t *maintenance =
+        nd_maintenance_init(&maintenance_storage);
     int result = 0;
     for (size_t index = 0; index < length; index++) {
-        result = nd_maintenance_feed(&maintenance, bytes[index],
+        result = nd_maintenance_feed(maintenance, bytes[index],
                                      fake_release, NULL);
     }
     return result;
@@ -67,16 +68,17 @@ static void test_partial_frame_waits(void)
  * cannot be completed by unrelated bytes that arrive in the next one. */
 static void test_partial_frame_does_not_survive_a_scan_cycle(void)
 {
-    nd_maintenance_t maintenance;
-    nd_maintenance_init(&maintenance);
+    nd_maintenance_storage_t maintenance_storage;
+    nd_maintenance_t *maintenance =
+        nd_maintenance_init(&maintenance_storage);
     for (size_t index = 0; index < 5; index++) {
         TEST_ASSERT_EQUAL_INT(
-            0, nd_maintenance_feed(&maintenance, release_frame[index],
+            0, nd_maintenance_feed(maintenance, release_frame[index],
                                    fake_release, NULL));
     }
-    nd_maintenance_abort(&maintenance);
+    nd_maintenance_abort(maintenance);
     for (size_t index = 5; index < sizeof(release_frame); index++) {
-        (void)nd_maintenance_feed(&maintenance, release_frame[index],
+        (void)nd_maintenance_feed(maintenance, release_frame[index],
                                   fake_release, NULL);
     }
     TEST_ASSERT_EQUAL_INT(0, release_calls);
@@ -84,15 +86,16 @@ static void test_partial_frame_does_not_survive_a_scan_cycle(void)
 
 static void test_abort_lets_a_new_frame_start(void)
 {
-    nd_maintenance_t maintenance;
-    nd_maintenance_init(&maintenance);
+    nd_maintenance_storage_t maintenance_storage;
+    nd_maintenance_t *maintenance =
+        nd_maintenance_init(&maintenance_storage);
     for (size_t index = 0; index < 5; index++) {
-        (void)nd_maintenance_feed(&maintenance, release_frame[index],
+        (void)nd_maintenance_feed(maintenance, release_frame[index],
                                   fake_release, NULL);
     }
-    nd_maintenance_abort(&maintenance);
+    nd_maintenance_abort(maintenance);
     for (size_t index = 0; index < sizeof(release_frame); index++) {
-        (void)nd_maintenance_feed(&maintenance, release_frame[index],
+        (void)nd_maintenance_feed(maintenance, release_frame[index],
                                   fake_release, NULL);
     }
     TEST_ASSERT_EQUAL_INT(1, release_calls);

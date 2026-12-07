@@ -1,7 +1,7 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/event_oad_view.h"
-#include "domain/events/event_id.h"
+#include "targets/metering/stategrid_single/protocol698/event_oad_view.h"
+#include "domains/telemetry/events/event_id.h"
 
 void setUp(void) {}
 void tearDown(void) {}

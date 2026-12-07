@@ -1,8 +1,8 @@
 # IDIS 需量记录持久化契约
 
-日期：2026-11-23。实现：`targets/idis_ip_meter/cosem/classes/nd_ic_demand.c` 的
+日期：2026-11-23。实现：`components/profiles/idis_pack3/cosem/classes/nd_ic_demand.c` 的
 `nd_ic_demand_save` / `nd_ic_demand_load`；两个 target 各一份相同源码，由
-`tools/check_idis_twins.py` 校验。测试：`targets/idis_ip_meter/tests/unit/test_idis_demand.c`。
+W2-01a 合并成单目标后由 `check:components`、`check:product-callers` 与验收守护。测试：`targets/metering/idis_single/tests/unit/test_idis_demand.c`。
 
 ## 1. 记录布局
 
@@ -35,7 +35,7 @@ version 加被弄脏的 CRC 字节仍按 legacy 接受；这是旧固件的兼�
 
 - **脏尾。** 尾部非空白但不构成有效记录时返回 -1。来源包括：新固件保存中断
   只写了部分尾部、旧固件在新记录上覆写了 268 B 前缀、外部写入或介质损坏。
-  调用方 `targets/idis_ip_meter/app/main.c` 忽略返回值，需量保持初始化值，
+  调用方 `targets/metering/idis_single/app/main.c` 忽略返回值，需量保持初始化值，
   因此**需量会清零一次**；下一次 300 s 周期保存或断电保存写出完整记录，之后
   不再重置。
 - **降级再升级。** 旧固件只覆写 268 B 前缀，不更新 version 和 CRC。升级后
@@ -61,7 +61,7 @@ version 加被弄脏的 CRC 字节仍按 legacy 接受；这是旧固件的兼�
 
 ## 5. 测试钉住的边界
 
-`targets/idis_ip_meter/tests/unit/test_idis_demand.c` 固定以下边界：legacy
+`targets/metering/idis_single/tests/unit/test_idis_demand.c` 固定以下边界：legacy
 空白尾接受并迁移、新记录偏移与 CRC、CRC 损坏拒绝、未知 version 拒绝、脏尾
 拒绝（version 门禁与 CRC 门禁各一例）、降级再升级拒绝。
 

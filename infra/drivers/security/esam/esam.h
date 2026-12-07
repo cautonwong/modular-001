@@ -24,23 +24,49 @@ typedef struct {
 } nd_esam_config_t;
 
 #define ND_ESAM_STORAGE_SIZE 64
+#define ND_ESAM_ASYNC_STORAGE_SIZE 128
+#define ND_ESAM_ATTEMPTS 3
+#define ND_ESAM_TIMEOUT_POLLS 2000u
+#define ND_ESAM_CS_SETTLE_US 120u
+#define ND_ESAM_TX_HOLD_US 15u
+#define ND_ESAM_CS_HOLD_US 55u
+#define ND_ESAM_RETRY_GAP_US 50u
 
 typedef union {
     uint64_t align;
     uint8_t bytes[ND_ESAM_STORAGE_SIZE];
 } nd_esam_storage_t;
 
+typedef union {
+    uint64_t align;
+    uint8_t bytes[ND_ESAM_ASYNC_STORAGE_SIZE];
+} nd_esam_async_storage_t;
+
 typedef struct nd_esam nd_esam_t;
+typedef struct nd_esam_async nd_esam_async_t;
 
 nd_esam_t *nd_esam_init(nd_esam_storage_t *storage,
                         const nd_esam_config_t *config);
 int nd_esam_power_on(nd_esam_t *dev);
 int nd_esam_power_off(nd_esam_t *dev);
-/* head is the 4-byte command header. rx may alias tx; the frame is sent
- * before the reply is read. Returns the status word, 0 when none arrived. */
+/* Compatibility wrapper: drives the byte-step machine to completion. */
 int nd_esam_transceive(nd_esam_t *dev, const uint8_t head[4],
                        const uint8_t *tx, uint16_t tx_len,
                        uint8_t *rx, uint16_t *rx_len);
+
+/* One step does at most one SPI byte. step() returns 1 done, 0 pending,
+ * -1 failed. The caller advances `now_us` with the LPTIM timebase and may
+ * sleep for nd_esam_async_wait_us() between steps. */
+nd_esam_async_t *nd_esam_transceive_start(
+    nd_esam_t *dev, nd_esam_async_storage_t *storage, const uint8_t head[4],
+    const uint8_t *tx, uint16_t tx_len, uint8_t *rx, uint16_t *rx_len,
+    uint32_t now_us);
+int nd_esam_transceive_step(nd_esam_t *dev, nd_esam_async_t *op,
+                            uint32_t now_us);
+uint32_t nd_esam_async_wait_us(const nd_esam_async_t *op);
+int nd_esam_async_result(const nd_esam_async_t *op);
+void nd_esam_async_abort(nd_esam_async_t *op);
+
 /* 1 when the last receive sequence got a frame within two attempts. */
 int nd_esam_link_ok(const nd_esam_t *dev);
 

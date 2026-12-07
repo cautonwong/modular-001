@@ -1,9 +1,10 @@
 #ifndef ND_TESTS_SIM_SIM_H
 #define ND_TESTS_SIM_SIM_H
 
-#include "targets/stategrid_meter/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 #include <stdint.h>
+#include "target.h"
 typedef struct {
     unsigned cycles;
     unsigned arena_size;
@@ -29,6 +30,13 @@ void sim_meter_set_adc(uint8_t channel, int32_t value);
 /* Fail every write through the board EEPROM driver; used to drive the
  * storage-fault ACK paths from the acceptance scenario grammar. */
 void sim_eeprom_set_write_fault(int fail);
+/* ESAM chip model outcome; `esam ok|deny|fault` in the scenario selects it. */
+enum {
+    SIM_ESAM_OK = 0,
+    SIM_ESAM_DENY = 1,
+    SIM_ESAM_FAULT = 2
+};
+void sim_esam_set_mode(uint8_t mode);
 void sim_devices_close(void);
 
 int sim_scenario_load(const char *path);
@@ -50,6 +58,8 @@ void sim_log_relay(const char *action);
 void sim_log_backlight(int on);
 void sim_log_lcd(const uint8_t *segments, unsigned len);
 
+/* Simulator-owned LCD framebuffer; display.c aliases its LCD pointer here. */
+LCD_TypeDef *nd_sim_lcd(void);
 void nd_sim_lcd_snapshot(void);
 
 int nd_sim_should_stop(stategrid_context_t *instance);

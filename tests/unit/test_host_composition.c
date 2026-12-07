@@ -2,13 +2,12 @@
 
 #include <string.h>
 
-#include "infra/memory/arena.h"
-#include "infra/memory/byte_store.h"
-#include "infra/memory/parameter_store.h"
+#include "components/storage/memory/byte_store.h"
+#include "components/storage/memory/parameter_store.h"
 #include "targets/host/composition.h"
 
-static unsigned char arena[4096];
-static nd_arena_t memory;
+static host_composition_storage_t composition_storage;
+static uint32_t demand_slides[3];
 static unsigned char flash[512];
 static nd_byte_store_t energy_store;
 
@@ -45,7 +44,6 @@ void setUp(void)
     records[4] = (nd_param_record_t){952, day0, sizeof(day0)};
     nd_param_table_init(&parameter_table, records, 5);
 
-    nd_arena_init(&memory, arena, sizeof(arena));
     config.energy_store = nd_byte_store_port(&energy_store);
     config.energy_block_offset = 0;
     config.parameters = nd_param_table_port(&parameter_table);
@@ -56,16 +54,12 @@ void setUp(void)
     config.demand.sliding = 1;
     config.demand.slide_num = 3;
     config.demand.mode = 0;
+    config.demand.slide = demand_slides;
 
-    composition = host_composition_create(nd_arena_allocator(&memory), &config);
+    composition = host_composition_init(&composition_storage, &config);
 }
 
-void tearDown(void)
-{
-    if (composition != NULL) {
-        host_composition_destroy(composition, nd_arena_allocator(&memory));
-    }
-}
+void tearDown(void) {}
 
 static host_tick_t base_tick(void)
 {
@@ -100,11 +94,11 @@ static void run_one_minute(host_composition_t *target)
 static void test_create_rejects_incomplete_configuration(void)
 {
     TEST_ASSERT_NOT_NULL(composition);
-    TEST_ASSERT_NULL(host_composition_create(nd_arena_allocator(&memory), NULL));
+    TEST_ASSERT_NULL(host_composition_init(NULL, &config));
 
     host_config_t incomplete = config;
     incomplete.energy_store = NULL;
-    TEST_ASSERT_NULL(host_composition_create(nd_arena_allocator(&memory), &incomplete));
+    TEST_ASSERT_NULL(host_composition_init(&composition_storage, &incomplete));
 }
 
 static void test_boot_starts_empty_and_connected(void)
@@ -140,8 +134,7 @@ static void test_save_and_reboot_restore_energy(void)
     run_one_minute(composition);
     TEST_ASSERT_EQUAL_INT(0, host_composition_save(composition));
 
-    host_composition_destroy(composition, nd_arena_allocator(&memory));
-    composition = host_composition_create(nd_arena_allocator(&memory), &config);
+    composition = host_composition_init(&composition_storage, &config);
     TEST_ASSERT_NOT_NULL(composition);
     TEST_ASSERT_EQUAL_INT(0, host_composition_boot(composition));
 

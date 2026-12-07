@@ -6,13 +6,13 @@
 
 #include "cpu_surport.h"
 #include "lib_pmu.h"
-#include "targets/idis_ip_meter/app/board_ports.h"
-#include "targets/idis_ip_meter/board/board_eeprom.h"
-#include "targets/idis_ip_meter/board/board_flash.h"
-#include "targets/idis_ip_meter/board/board_rn8209.h"
-#include "targets/idis_ip_meter/board/relay_pins.h"
-#include "targets/idis_ip_meter/board/spi_driver.h"
-#include "targets/idis_ip_meter/board/uart_driver.h"
+#include "targets/metering/idis_single/app/board_ports.h"
+#include "targets/metering/idis_single/board/board_eeprom.h"
+#include "targets/metering/idis_single/board/board_flash.h"
+#include "targets/metering/idis_single/board/board_rn8209.h"
+#include "targets/metering/idis_single/board/relay_pins.h"
+#include "targets/metering/idis_single/board/spi_driver.h"
+#include "targets/metering/idis_single/board/uart_driver.h"
 
 #define FLASH_BYTES 4096u
 #define REGISTER_WINDOW_BASE ((void *)0x40000000u)

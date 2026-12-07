@@ -324,6 +324,6 @@ UPG-001/002 的升级流程期望来自 `11固件升级`（DLMS 本地/在线升
 
 | 行 | 期望来源 | 可判定期望 | 结论 |
 |---|---|---|---|
-| ACC-MET-005-CLEAR | `targets/stategrid_meter/tests/acceptance/test_demand.py` 的清零持久化场景；28 B 记录布局见 `targets/stategrid_meter/app/metering/demand_adapter.c` 的 `nd_demand_persist_t`，占位区见 `docs/design/record-retrieval.md` | 总清零后需量最大值写回持久区，重启读回 0 | 无规范；测试台契约 |
+| ACC-MET-005-CLEAR | `targets/metering/stategrid_single/tests/acceptance/test_demand.py` 的清零持久化场景；28 B 记录布局见 `targets/metering/stategrid_single/app/metering/demand_adapter.c` 的 `nd_demand_persist_t`，占位区见 `docs/design/record-retrieval.md` | 总清零后需量最大值写回持久区，重启读回 0 | 无规范；测试台契约 |
 | ACC-STO-007..016 | `docs/design/energy-pulse-store.md` §8.1 与验收表；`test_energy_snapshot.py` | 双 slot 快照的丢失窗口、回退、迁移来源、结算清零、EC2 半记录、645/698 失败上报均按设计数字断言 | 无规范；设计契约 |
-| ACC-PERF-001 | `targets/stategrid_meter/tests/acceptance/test_timing_budget.py`；调度契约 | 输入到带周期戳的效果最多 1 个 pass；每 pass 14 个阶段各一次、1 个 `app_meter_base` filter、1 条 RTC 消息 | 无规范；测试台契约 |
+| ACC-PERF-001 | `targets/metering/stategrid_single/tests/acceptance/test_timing_budget.py`；调度契约 | 输入到带周期戳的效果最多 1 个 pass；每 pass 14 个阶段各一次、1 个 `app_meter_base` filter、1 条 RTC 消息 | 无规范；测试台契约 |

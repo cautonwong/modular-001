@@ -6,12 +6,12 @@
 #include <time.h>
 
 #include "cpu_surport.h"
-#include "targets/stategrid_meter/app/meter_wire_status.h"
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
-#include "targets/stategrid_meter/app/stategrid_context.h"
-#include "targets/stategrid_meter/board/meter_config.h"
-#include "targets/stategrid_meter/board/uart_driver.h"
-#include "targets/stategrid_meter/persistence/meter_record.h"
+#include "components/profiles/stategrid_single/include/meter_wire_status.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/board/meter_config.h"
+#include "targets/metering/stategrid_single/board/uart_driver.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 
 #define SIM_SCENARIO_MAX_EVENTS 96
 #define SIM_SCENARIO_MAX_UART 544
@@ -34,6 +34,7 @@ enum sim_scenario_kind {
     SIM_SCENARIO_CHIP,
     SIM_SCENARIO_ADC,
     SIM_SCENARIO_EEPROM,
+    SIM_SCENARIO_ESAM,
 };
 
 enum sim_meter_field {
@@ -83,7 +84,7 @@ static FILE *relay_log_file;
 static FILE *backlight_log_file;
 static FILE *lcd_log_file;
 
-extern void Energy_Pluse_Add(void);
+extern void Energy_Pluse_Add(void *board);
 extern int Energy_clr(stategrid_context_t *instance);
 extern int meter_clr(void *instance);
 
@@ -345,6 +346,25 @@ int sim_scenario_load(const char *path)
                 return scenario_error(path, line_number, "adc expects an integer");
             }
             event->meter[0] = (int32_t)adc_value;
+        } else if (strcmp(token, "esam") == 0) {
+            event->kind = SIM_SCENARIO_ESAM;
+            token = next_token(&cursor);
+            if (token == NULL) {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "esam expects ok|deny|fault");
+            }
+            if (strcmp(token, "ok") == 0) {
+                event->value = SIM_ESAM_OK;
+            } else if (strcmp(token, "deny") == 0) {
+                event->value = SIM_ESAM_DENY;
+            } else if (strcmp(token, "fault") == 0) {
+                event->value = SIM_ESAM_FAULT;
+            } else {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "esam expects ok|deny|fault");
+            }
         } else if (strcmp(token, "eeprom") == 0) {
             event->kind = SIM_SCENARIO_EEPROM;
             token = next_token(&cursor);
@@ -594,7 +614,7 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
             break;
         case SIM_SCENARIO_PULSE:
             for (uint8_t pulse = 0; pulse < event->count; pulse++) {
-                Energy_Pluse_Add();
+                Energy_Pluse_Add(stategrid_context_board(instance));
             }
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] pulse count=%u", event->count);
@@ -633,6 +653,15 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] adc channel=%u value=%ld",
                                  event->channel, (long)event->meter[0]);
+            }
+            break;
+        case SIM_SCENARIO_ESAM:
+            sim_esam_set_mode(event->value);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] esam %s",
+                                 event->value == SIM_ESAM_DENY ? "deny"
+                                 : (event->value == SIM_ESAM_FAULT ? "fault"
+                                                                   : "ok"));
             }
             break;
         case SIM_SCENARIO_EEPROM:

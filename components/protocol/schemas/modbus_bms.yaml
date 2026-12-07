@@ -1,0 +1,108 @@
+# BMS/PCS Modbus register map, the single source for the register
+# descriptors linked into components/protocol/modbus. `hx schema gen` emits
+# the sorted proto-key tables; the key packs unit_id<<24 | fc<<16 | addr, so
+# the same address can exist in the holding (fc 3/6/16) and input (fc 4)
+# spaces. Generate and verify with:
+#   ./.local/linux-x86_64/bin/hx schema gen \
+#       components/protocol/schemas/modbus_bms.yaml \
+#       -o components/protocol/modbus/generated
+#   ./.local/linux-x86_64/bin/hx schema verify \
+#       components/protocol/schemas/modbus_bms.yaml \
+#       -o components/protocol/modbus/generated --strict-stale
+version: 1
+kind: edge_point_mapping
+name: modbus_bms
+prefix: bms_mb
+protocol: modbus
+points:
+  # Holding-register measurements, read with function 0x03.
+  - handle: 1001
+    name: pack_voltage
+    value_type: F64
+    access: RO
+    scale: 0.1
+    address: { unit_id: 1, fc: 3, addr: 0, reg_type: I16, count: 1 }
+  - handle: 1002
+    name: pack_current
+    value_type: F64
+    access: RO
+    scale: 0.1
+    address: { unit_id: 1, fc: 3, addr: 1, reg_type: I16, count: 1 }
+  - handle: 1003
+    name: state_of_charge
+    value_type: F64
+    access: RO
+    scale: 0.1
+    address: { unit_id: 1, fc: 3, addr: 2, reg_type: I16, count: 1 }
+  - handle: 1004
+    name: state_of_health
+    value_type: F64
+    access: RO
+    scale: 0.1
+    address: { unit_id: 1, fc: 3, addr: 3, reg_type: I16, count: 1 }
+  - handle: 1005
+    name: cell_temp_max
+    value_type: F64
+    access: RO
+    scale: 0.1
+    address: { unit_id: 1, fc: 3, addr: 4, reg_type: I16, count: 1 }
+  - handle: 1006
+    name: cell_temp_min
+    value_type: F64
+    access: RO
+    scale: 0.1
+    address: { unit_id: 1, fc: 3, addr: 5, reg_type: I16, count: 1 }
+  - handle: 1007
+    name: lifetime_energy_wh
+    value_type: I64
+    access: RO
+    address: { unit_id: 1, fc: 3, addr: 6, reg_type: U32, count: 2 }
+  # Input-register status, read with function 0x04.
+  - handle: 2001
+    name: heartbeat
+    value_type: U64
+    access: RO
+    address: { unit_id: 1, fc: 4, addr: 0, reg_type: I16, count: 1 }
+  - handle: 2002
+    name: fault_code
+    value_type: U64
+    access: RO
+    address: { unit_id: 1, fc: 4, addr: 1, reg_type: I16, count: 1 }
+  - handle: 2003
+    name: charge_state
+    value_type: U64
+    access: RO
+    address: { unit_id: 1, fc: 4, addr: 2, reg_type: I16, count: 1 }
+  # Setpoints, written with function 0x06 (single register).
+  - handle: 3001
+    name: trip_threshold_ma
+    value_type: U64
+    access: RW
+    address: { unit_id: 1, fc: 6, addr: 10, reg_type: I16, count: 1 }
+  - handle: 3002
+    name: charge_current_limit
+    value_type: I64
+    access: RW
+    address: { unit_id: 1, fc: 6, addr: 11, reg_type: I16, count: 1 }
+  - handle: 3003
+    name: discharge_current_limit
+    value_type: I64
+    access: RW
+    address: { unit_id: 1, fc: 6, addr: 12, reg_type: I16, count: 1 }
+  # Setpoints written as a block with function 0x10 (write multiple).
+  - handle: 4001
+    name: power_limit
+    value_type: I64
+    access: RW
+    address: { unit_id: 1, fc: 16, addr: 20, reg_type: U32, count: 2 }
+  - handle: 4002
+    name: reactive_power
+    value_type: I64
+    access: RW
+    address: { unit_id: 1, fc: 16, addr: 30, reg_type: I16, count: 1 }
+  - handle: 4003
+    name: charge_enable
+    value_type: BOOL
+    access: CONTROL
+    control_route: CMD_ACTION_CONTROL
+    address: { unit_id: 1, fc: 16, addr: 40, reg_type: I16, count: 1 }

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/report_retry.h"
+#include "targets/metering/stategrid_single/app/dl698_report_retry.h"
 
 void setUp(void) {}
 void tearDown(void) {}

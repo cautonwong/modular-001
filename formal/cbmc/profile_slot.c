@@ -16,7 +16,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "targets/idis_ip_meter/cosem/nd_profile_store.c"
+#include "components/profiles/idis_pack3/cosem/nd_profile_store.c"
 
 #define STORE_BYTES 1024u
 #define SLOT_BYTES 128u

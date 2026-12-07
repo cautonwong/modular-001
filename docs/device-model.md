@@ -46,7 +46,7 @@ product/target 直接 include 这些厂商头，直接调用厂商 API，用来�
 
 ```c
 /* targets/<product>/main.c */
-#include "targets/stategrid_meter/board/board_io.h"
+#include "targets/metering/stategrid_single/board/board_io.h"
 #include "application/ports/display.h"
 
 static const nd_display_port_t display = {
@@ -132,7 +132,7 @@ Zephyr board 实现只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成�
 
 具体 RTOS 的选择和绑定只在 product/target。一个 product 选定一个 RTOS 后就不换。product 的 target 文件可以直接 include 具体 RTOS 头，直接调用具体 API。这是有意的显式依赖。
 
-当前只有一套实际运行的调度器：`targets/stategrid_meter/app/stategrid_meter_entry.c` 的裸机主循环。Zephyr 有自己的内核对象和设备模型。现在抽一层通用接口，等于先把未来 API 猜一遍，成本高，收益为零。
+当前只有一套实际运行的调度器：`targets/metering/stategrid_single/app/stategrid_meter_entry.c` 的裸机主循环。Zephyr 有自己的内核对象和设备模型。现在抽一层通用接口，等于先把未来 API 猜一遍，成本高，收益为零。
 
 规则。
 
@@ -149,7 +149,7 @@ Zephyr board 实现只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成�
 
 ## 6. 构建与产品选择
 
-`products/<product>/product.yaml` 增加平台选择，只做描述，不写实现。
+`targets/<line>/<product>/product.toml` 增加平台选择，只做描述，不写实现。
 
 ```yaml
 name: meter_electricity_single_phase_cn
@@ -177,7 +177,7 @@ targets/<product>/zephyr/
 
 规则。
 
-- `product.yaml` 和 target 是唯一命名 `soc + board + rtos` 组合的地方。具体实现直接编译进该 product，不做运行期选择，也不做通用平台适配层。
+- `product.toml` 和 target 是唯一命名 `soc + board + rtos` 组合的地方。具体实现直接编译进该 product，不做运行期选择，也不做通用平台适配层。
 - Zephyr 工程用 `find_package(Zephyr)` 和 `zephyr_library()` 组织组件。
 - 一份产品可以同时保留 IAR 和 Zephyr 构建，业务源码共用。
 - host 测试只编译 domain、application 和纯 infra，链接假 board 实现。不需要假 RTOS。
@@ -190,7 +190,7 @@ targets/<product>/zephyr/
 3. 不做通用 RTOS adapter。Zephyr 版本复制 product target，改构建和依赖，先把现有主循环放进一个 Zephyr 线程，只替换节拍、休眠和中断投递入口。
 4. 为一块 Zephyr 支持的板做最小 board 实现和产品骨架，只跑背光和秒节拍，证明构建期替换可行。
 5. 把 UART、I2C、SPI、ADC 驱动逐个换成 Zephyr 设备实现。
-6. 增加主机假 board 实现，给应用端口补测试。RTOS 侧只测纯 domain/application，不需要假 RTOS。
+6. 增加主机假 board 实现，给应用端口补测试。RTOS 侧只测纯 domains/application，不需要假 RTOS。
 7. 最后迁移协议组件和存储，保持持久化字节布局不变。
 
 ## 8. 验收标准
@@ -199,7 +199,7 @@ targets/<product>/zephyr/
 - 当前每个 target 链接一份 board 实现。新增 board 只新增 `targets/<product>/board`、board 实现和 target 绑定，不改 domain 和 application。board 源文件可以在多个产品间复用，但每个产品显式选择自己的实现。
 - 新增 SoC 只新增 `infra/soc/<soc>` 和该 SoC 的 board 实现，不改上层。
 - 新增 RTOS 复制 product target 和构建配置，改具体依赖。共享 domain、application 和协议适配器不改。不做通用 RTOS adapter。
-- domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`targets/stategrid_meter/board`、`infra/rtos` 或 `targets`，也没有 `CONFIG_*` 平台宏。
+- domain 和 application 的 include 图里没有 Zephyr、devicetree、`infra/soc`、`targets/metering/stategrid_single/board`、`infra/rtos` 或 `targets`，也没有 `CONFIG_*` 平台宏。
 - Zephyr 产品能和 IAR 产品共用 domain、application 和协议源码，只替换 board 实现、调度入口和构建文件。
 - host 测试可以在没有板子和 RTOS 的情况下运行全部业务规则。
 - 旧持久化切片、事件记录和冻结记录的字节回归测试持续通过。
@@ -246,7 +246,7 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 的构建可以编译，但 `nd_board_iic_*` 返回失败，不假装工作。
 
 `tests/unit/test_board_transport.c` 直接调用 ISR 入口，覆盖接收环顺序、溢出丢新字节、
-完成位、超时、SPI 两通道完成状态和 256 字节分块边界。`tools/check-board-modes.sh`
+完成位、超时、SPI 两通道完成状态和 256 字节分块边界。`tools/checks/check-board-modes.sh`
 用 `arm-none-eabi-gcc` 按模式编译每个产品 board，不存在的组合在输出里跳过并说明原因。
 中断延迟、DMA 通道仲裁、I2C 总线恢复和 SPI 时序在 HIL 之前仍是推断值。
 
@@ -255,8 +255,8 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 - `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
 - 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
-- `infra/board` 已合并到 `targets/stategrid_meter/board`，依赖 board 的 time_link、SoC ISR 和 ESAM 源文件也已归位。非 staging 的平台 include 和 RTOS 调用为 0。
-- application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
+- `infra/board` 已合并到 `targets/metering/stategrid_single/board`，依赖 board 的 time_link、SoC ISR 和 ESAM 源文件也已归位。非 staging 的平台 include 和 RTOS 调用为 0。
+- application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/checks/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。
 - 调度器已经是 target 主循环，`nidavellir` 已删除；不计划先抽通用 RTOS adapter。
 - `application/apps` 已清空；事件和 tick 入口在 target 里直接调用。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。

@@ -1,0 +1,65 @@
+# Append-only pure-POD resident service ABI (Profile S fixed table / Profile M
+# syscall dispatch). hx schema gen emits nd_mod_abi_t, the ABI constants, the
+# per-slot Capability ACL mask table and nd_mod_ptr_in_slot. Methods are scalar
+# only: raw data pointers never cross the module boundary (MOD_ABI_NO_RAW_PTR);
+# buffer arguments are module-relative offsets validated by nd_mod_ptr_in_slot.
+version: 1
+kind: mod_abi
+name: mod
+magic: 0x31444F4D
+abi_major: 1
+abi_minor: 0
+fixed_addr: 0x0800B000
+capabilities:
+  - name: meter_read
+    bit: 0
+  - name: ledger_write
+    bit: 1
+  - name: diagnostics
+    bit: 2
+  - name: module_control
+    bit: 3
+methods:
+  - name: read_energy
+    slot: 0
+    ret: u32
+    required_caps: [meter_read]
+    params:
+      - name: obis
+        type: u32
+  - name: read_records
+    slot: 1
+    ret: i32
+    required_caps: [meter_read]
+    params:
+      - name: record_off
+        type: u32
+      - name: count
+        type: u16
+      - name: out_off
+        type: u32
+      - name: out_len
+        type: u32
+  - name: write_ledger
+    slot: 2
+    ret: i32
+    required_caps: [ledger_write]
+    params:
+      - name: src_off
+        type: u32
+      - name: len
+        type: u32
+  - name: module_state
+    slot: 3
+    ret: u32
+    required_caps: [diagnostics]
+    params:
+      - name: module_id
+        type: u16
+  - name: module_restart
+    slot: 4
+    ret: i32
+    required_caps: [module_control]
+    params:
+      - name: module_id
+        type: u16

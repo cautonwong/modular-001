@@ -2,18 +2,18 @@
  * Prints the persisted offsets of the legacy aggregate root. Run from the repo
  * root:
  *
- *   gcc -std=gnu11 -DWIN32 -I . -I targets/stategrid_meter/app \
+ *   gcc -std=gnu11 -DWIN32 -I . -I targets/metering/stategrid_single/app \
  *       tools/legacy_probe.c -o /tmp/legacy_probe && /tmp/legacy_probe
  *
  * The values are frozen in
- * targets/stategrid_meter/persistence/legacy_energy_record.h. Rerun this when
+ * components/profiles/stategrid_single/persistence/legacy_energy_record.h. Rerun this when
  * the legacy headers change, and update the static assertions.
  */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
-#include "targets/stategrid_meter/persistence/legacy_control_block.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 
 
 #define PRINT_OFFSET(field) \

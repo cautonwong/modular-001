@@ -353,13 +353,6 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
 
         //判断表地址是否正确
         //EERead(commom_buf, Comm_Number, 6);
-#if 0
-        HD_Storage_Access(0x010C, commom_buf, 7, STORAGE_READ);
-        if (memcmp((unsigned char *)&commom_buf[1], (unsigned char *)&rev_buf[1], 6) != 0)
-        {
-            continue;//return XM_COMMS_ERROR;
-        }
-#endif
         for (i = 0; i < rev_buf[9]; i++)
         {
             rev_buf[10+i] -= 0x33;

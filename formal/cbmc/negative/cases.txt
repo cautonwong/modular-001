@@ -1,0 +1,27 @@
+# One executable CBMC mutation negative per line:
+#   name@harness@source@mode@extras@cbmc-options@sed-mutation
+# mode "input" compiles the mutated source as a second CBMC input; mode
+# "include" relies on the harness including the source by its repo path.
+# extras is a comma-separated list of further production sources passed to
+# CBMC (empty when none). The mutation runs on a temporary copy only; the
+# unmutated control must verify and the mutant must make CBMC report a failed
+# property. A mutation must not contain '@'.
+#
+# Every formal/cbmc/*.c harness needs at least one line here; the script
+# enforces that coverage.
+axdr_length_overflow_released@axdr_length.c@components/protocol/dlms/src/nd_axdr.c@input@@--unwind 1@s/if (value > 0xFFFFu) {/if (0) {/
+axdr_skip_position_bound_released@axdr_skip.c@components/protocol/dlms/src/nd_axdr.c@input@@--unwind 1@s/length > reader->len - reader->pos/length > reader->len/
+axdr_698_form_bounds_released@axdr_698_len.c@components/protocol/dl698/nd698_axdr_codec.c@input@@--unwind 3 --unwinding-assertions@s/if (payload > (uint16_t)(avail - total)) {/if (0) {/;s/if (len > (uint16_t)(remaining - off)) {/if (0) {/
+ota_magic_check_bypassed@ota_header.c@components/services/ota_verify/ota_verify.c@input@@--unwind 65 --unwinding-assertions@s/if (hdr.magic != ND_OTA_HDR_MAGIC) {/if (0) {/
+pulse_header_stale_generation_accepted@pulse_headers.c@components/storage/engine/pulse_store.c@input@@--nondet-static --unwind 16@s/|| header.generation != journal->generation) {/|| 0) {/
+profile_slot_length_bound_released@profile_slot.c@components/profiles/idis_pack3/cosem/nd_profile_store.c@include@domains/common/store.c@--nondet-static --unwind 129 --unwinding-assertions@s/length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE/length <= profile->slot_size/
+byte_store_offset_guard_dropped@byte_store.c@components/storage/memory/byte_store.c@include@domains/common/store.c@--nondet-static --unwind 9 --unwinding-assertions@s/if (offset > store->size || length > store->size - offset) {/if (length > store->size - offset) {/
+sector_store_erase_window_stale@sector_store.c@components/storage/memory/sector_store.c@include@domains/common/store.c@--nondet-static --unwind 9 --unwinding-assertions@/^static int store_write/,/^}/ s/    store->window_valid = 0u;//
+spsc_ring_full_check_released@spsc_ring.c@domains/common/spsc_ring.c@input@@-DND_SPSC_NO_ATOMICS --unwind 32 --unwinding-assertions@s/if (head - tail >= ring->capacity) {/if (head - tail > ring->capacity) {/
+amp_spsc_full_check_released@amp_ipc_spsc.c@components/ipc/amp/dualcore.c@input@@-DND_AMP_NO_ATOMICS --unwind 9 --function check_full_empty@s/if (head - tail >= ring->capacity) {/if (head - tail > ring->capacity) {/
+amp_mailbox_ready_before_release@amp_ipc_mailbox.c@components/ipc/amp/dualcore.c@input@@-DND_AMP_NO_ATOMICS --unwind 9@s/if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {/if (ipc == NULL) {/
+brownout_delta_crc_bypassed@brownout_delta.c@domains/common/brownout_delta.c@input@@--unwind 130 --unwinding-assertions@s/&& delta->crc32 == delta_crc(delta)/\&\& 1u/
+ai_model_weights_bound_released@ai_model_header.c@components/ai/runner/model.c@input@@--nondet-static --unwind 5 --unwinding-assertions@s/> payload_len - (size_t)header.weights_offset) {/> SIZE_MAX) {/
+mod_abi_meta_magic_bypassed@mod_abi_bounds.c@components/mod_abi/nd_mod_header.c@input@@--unwind 1@s/if (meta->magic != ND_MOD_META_MAGIC) {/if (0) {/
+mpu_slot_fault_active_bit_kept@mpu_slot_isolation.c@components/mod_abi/nd_mod_slot.c@input@@--unwind 5 --unwinding-assertions@s/table->active_mask &= ~bit;/table->active_mask |= bit;/
+block_transfer_last_block_stays_active@block_transfer.c@components/services/block_transfer/block_transfer.c@input@@--unwind 7 --unwinding-assertions@s/event->value < machine->total_blocks/1u < machine->total_blocks/

@@ -8,58 +8,70 @@ typedef struct {
     void *ctx;
 } nd_bus_subscription_t;
 
-static nd_bus_subscription_t subscriptions[ND_BUS_MAX_SUBSCRIBERS];
-static size_t subscription_count;
+struct nd_bus {
+    nd_bus_subscription_t subscriptions[ND_BUS_MAX_SUBSCRIBERS];
+    size_t subscription_count;
+};
 
-void nd_bus_init(void)
+_Static_assert(sizeof(struct nd_bus) <= ND_BUS_STORAGE_BYTES,
+               "nd_bus_storage_t is too small");
+_Static_assert(_Alignof(struct nd_bus) <= _Alignof(nd_bus_storage_t),
+               "nd_bus_storage_t is under-aligned");
+
+nd_bus_t *nd_bus_init(nd_bus_storage_t *storage)
 {
-    nd_bus_reset();
-}
-
-void nd_bus_reset(void)
-{
-    size_t i;
-
-    for (i = 0; i < ND_BUS_MAX_SUBSCRIBERS; i++) {
-        subscriptions[i].topic = ND_EVENT_TOPIC_COUNT;
-        subscriptions[i].handler = NULL;
-        subscriptions[i].ctx = NULL;
+    if (storage == NULL) {
+        return NULL;
     }
-    subscription_count = 0;
+    nd_bus_t *bus = nd_bus_of(storage);
+    nd_bus_reset(bus);
+    return bus;
 }
 
-int nd_bus_subscribe(nd_event_topic_t topic, nd_event_handler_t handler,
-                     void *ctx)
+void nd_bus_reset(nd_bus_t *bus)
 {
-    if ((handler == NULL) || (topic >= ND_EVENT_TOPIC_COUNT)
-        || (subscription_count >= ND_BUS_MAX_SUBSCRIBERS)) {
+    if (bus == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < ND_BUS_MAX_SUBSCRIBERS; i++) {
+        bus->subscriptions[i].topic = ND_EVENT_TOPIC_COUNT;
+        bus->subscriptions[i].handler = NULL;
+        bus->subscriptions[i].ctx = NULL;
+    }
+    bus->subscription_count = 0;
+}
+
+int nd_bus_subscribe(nd_bus_t *bus, nd_event_topic_t topic,
+                     nd_event_handler_t handler, void *ctx)
+{
+    if (bus == NULL || handler == NULL || topic >= ND_EVENT_TOPIC_COUNT
+        || bus->subscription_count >= ND_BUS_MAX_SUBSCRIBERS) {
         return -1;
     }
 
-    subscriptions[subscription_count].topic = topic;
-    subscriptions[subscription_count].handler = handler;
-    subscriptions[subscription_count].ctx = ctx;
-    subscription_count++;
+    bus->subscriptions[bus->subscription_count].topic = topic;
+    bus->subscriptions[bus->subscription_count].handler = handler;
+    bus->subscriptions[bus->subscription_count].ctx = ctx;
+    bus->subscription_count++;
     return 0;
 }
 
-int nd_bus_publish(const nd_event_t *event)
+int nd_bus_publish(nd_bus_t *bus, const nd_event_t *event)
 {
-    size_t i;
     size_t snapshot;
     int handled = 0;
 
-    if ((event == NULL) || (event->topic >= ND_EVENT_TOPIC_COUNT)) {
+    if (bus == NULL || event == NULL || event->topic >= ND_EVENT_TOPIC_COUNT) {
         return -1;
     }
 
-    snapshot = subscription_count;
-    for (i = 0; i < snapshot; i++) {
-        if ((subscriptions[i].topic != event->topic)
-            || (subscriptions[i].handler == NULL)) {
+    snapshot = bus->subscription_count;
+    for (size_t i = 0; i < snapshot; i++) {
+        if ((bus->subscriptions[i].topic != event->topic)
+            || (bus->subscriptions[i].handler == NULL)) {
             continue;
         }
-        subscriptions[i].handler(subscriptions[i].ctx, event);
+        bus->subscriptions[i].handler(bus->subscriptions[i].ctx, event);
         handled++;
     }
     return handled;

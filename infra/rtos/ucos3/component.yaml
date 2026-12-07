@@ -1,0 +1,5 @@
+name: infra.rtos.ucos3
+version: 0.1.0
+layer: infra
+paths: [infra/rtos/ucos3]
+dependencies: []

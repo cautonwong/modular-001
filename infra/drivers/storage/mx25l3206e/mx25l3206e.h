@@ -24,21 +24,48 @@ typedef struct {
 } nd_mx25l3206e_config_t;
 
 #define ND_MX25L3206E_STORAGE_SIZE 64
+#define ND_MX25L3206E_ASYNC_STORAGE_SIZE 160
+#define ND_MX25L3206E_WREN_SETTLE_MS 1u
+#define ND_MX25L3206E_PAGE_TIMEOUT_MS 100u
+#define ND_MX25L3206E_ERASE_TIMEOUT_MS 2000u
+#define ND_MX25L3206E_VERIFY_CHUNK 32u
 
 typedef union {
     uint64_t align;
     uint8_t bytes[ND_MX25L3206E_STORAGE_SIZE];
 } nd_mx25l3206e_storage_t;
 
+typedef union {
+    uint64_t align;
+    uint8_t bytes[ND_MX25L3206E_ASYNC_STORAGE_SIZE];
+} nd_mx25l3206e_async_storage_t;
+
 typedef struct nd_mx25l3206e nd_mx25l3206e_t;
+typedef struct nd_mx25l3206e_async nd_mx25l3206e_async_t;
 
 nd_mx25l3206e_t *nd_mx25l3206e_init(nd_mx25l3206e_storage_t *storage,
                                     const nd_mx25l3206e_config_t *config);
 int nd_mx25l3206e_read_id(nd_mx25l3206e_t *dev, uint8_t id[3]);
 int nd_mx25l3206e_read(nd_mx25l3206e_t *dev, uint32_t addr, uint8_t *buf,
                        uint16_t len);
+/* Compatibility wrappers: drive the async machine to completion. */
 int nd_mx25l3206e_write(nd_mx25l3206e_t *dev, uint32_t addr,
                         const uint8_t *buf, uint16_t len);
 int nd_mx25l3206e_erase(nd_mx25l3206e_t *dev, uint32_t addr, uint32_t len);
+
+/* The step machine never polls inside a call: one call performs one logical
+ * status check, one 32-byte verify, or one command. step() returns
+ * 1 done, 0 pending, -1 failed. The deadline is wrap-safe on the millisecond
+ * LPTIM timebase. */
+nd_mx25l3206e_async_t *nd_mx25l3206e_write_start(
+    nd_mx25l3206e_t *dev, nd_mx25l3206e_async_storage_t *storage,
+    uint32_t addr, const uint8_t *buf, uint16_t len, uint32_t now_ms);
+nd_mx25l3206e_async_t *nd_mx25l3206e_erase_start(
+    nd_mx25l3206e_t *dev, nd_mx25l3206e_async_storage_t *storage,
+    uint32_t addr, uint32_t len, uint32_t now_ms);
+int nd_mx25l3206e_async_step(nd_mx25l3206e_t *dev, nd_mx25l3206e_async_t *op,
+                             uint32_t now_ms);
+int nd_mx25l3206e_async_waiting(const nd_mx25l3206e_async_t *op);
+void nd_mx25l3206e_async_abort(nd_mx25l3206e_async_t *op);
 
 #endif

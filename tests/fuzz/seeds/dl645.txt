@@ -1,0 +1,6 @@
+# Valid 645 frames extracted from tests/unit/test_nd645_frame.c.
+# build(0x11, {0xAA,0xBB}) wire from test_tx_lays_out_the_legacy_frame; the
+# four leading 0xFE preamble bytes are included so the scanner sees them.
+fe fe fe fe 68 01 02 03 04 05 06 68 11 02 dd ee c3 16
+# Long frame assembled in test_parse_accepts_a_long_frame (ctrl 0xFA).
+68 01 02 03 04 05 06 68 fa 03 00 11 22 33 48 16

@@ -1,0 +1,12 @@
+# Green Book APDUs from tests/unit/test_dlms_apdu.c.
+# test_aarq_no_security_matches_green_book
+60 1d a1 09 06 07 60 85 74 05 08 01 01 be 10 04 0e 01 00 00 00 06 5f 1f 04 00 00 7e 1f 04 b0
+# test_aarq_lls_matches_green_book
+60 36 a1 09 06 07 60 85 74 05 08 01 01 8a 02 07 80 8b 07 60 85 74 05 08 02 01 ac 0a 80 08 31 32 33 34 35 36 37 38 be 10 04 0e 01 00 00 00 06 5f 1f 04 00 00 7e 1f 04 b0
+# test_aare_success_matches_green_book
+61 29 a1 09 06 07 60 85 74 05 08 01 01 a2 03 02 01 00 a3 05 a1 03 02 01 00 be 10 04 0e 08 00 06 5f 1f 04 00 00 50 1f 01 f4 00 07
+# test_aare_hls_matches_green_book
+61 42 a1 09 06 07 60 85 74 05 08 01 01 a2 03 02 01 00 a3 05 a1 03 02 01 0e 88 02 07 80 89 07 60 85 74 05 08 02 05 aa 0a 80 08 50 36 77 52 4a 32 31 46 be 10 04 0e 08 00 06 5f 1f 04 00 00 50 1f 01 f4 00 07
+# A-XDR structure of two values: unsigned 5, octet string "abc", for the
+# reader get/skip/octets paths.
+01 02 11 05 09 03 61 62 63

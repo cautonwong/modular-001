@@ -14,9 +14,13 @@
 | ID | 决定 | 状态 | 摘要 |
 | --- | --- | --- | --- |
 | [ADR-0001](0001-mbase-split.md) | mbase 拆分 | Accepted | 不拆 1368 字节持久化结构体，降级为 target 私有记录，跨层走消费者端口；W5 把 `meter_base_view` 移到 target，application 定义 34 项 typed vtable |
-| [ADR-0002](0002-rom-budget-103-kib.md) | IDIS ROM 预算 103 KiB | Accepted | 两个 IDIS target 的四个镜像以 103 KiB 为上限，链接断言加 ELF checker 强制，`ROM_BYTES` 是唯一来源，自限预算不是硬件限制 |
+| [ADR-0002](0002-rom-budget-103-kib.md) | IDIS ROM 预算 103 KiB | Superseded | 由 ADR-0006 取代；历史决定是四个镜像以 103 KiB 为上限，链接断言加 ELF checker 强制，`ROM_BYTES` 是唯一来源，自限预算不是硬件限制 |
 | [ADR-0003](0003-port-binding.md) | 端口绑定 | Accepted | 消费者定义端口，`void *ctx` 不透明，组合根构造注入或 attach 一次；没有 `device_ops`、驱动注册表和绑定全局 |
-| [ADR-0004](0004-rtos-thread-model.md) | IDIS FreeRTOS 线程模型 | Accepted | app 任务拥有对象，worker 任务做长阻塞持久化，保存队列深度 1，无 mutex，配置和任务常量由 checker 冻结 |
+| [ADR-0004](0004-rtos-thread-model.md) | IDIS FreeRTOS 线程模型 | Superseded | app 任务拥有对象，worker 任务做长阻塞持久化，保存队列深度 1，无 mutex；worker 高一级的原子性做法由 ADR-0005 取代 |
+| [ADR-0005](0005-rtc-nonblocking-runtime.md) | 非阻塞 RTC 运行时与休眠投票 | Accepted | worker 与 app 同优先级靠阻塞点串行；`app_poll_once()`、三环事件、`active_mask` 休眠门禁、异步存储/ESAM 步进机、LSE/LPTIM 单调时基与 128 B 掉电 delta |
+| [ADR-0006](0006-rom-budget-100-kib.md) | IDIS ROM 预算 100 KiB | Accepted | 四个镜像以 100 KiB（102,400 B）为上限，不裁 IRQ 传输和 Pack3 功能；链接断言、`ROM_BYTES`、ELF 预算和文档一致性 checker 共同强制 |
+| [ADR-0007](0007-formal-verification-consolidation.md) | 形式化验证收敛 | Accepted | CBMC 是唯一 C 源码有界验证器，十六个变异负例守门；退役 Frama-C/Eva 与 Lean；TLA+ 增加对生产 C 的 trace replay（6/6 模型有回放） |
+| [ADR-0008](0008-stategrid-single-budget-floor.md) | State Grid 单相表 ROM/RAM 物理下限 | Accepted | 非上涨预算实测 ROM 191,100 B（W4-02 收紧）/ RAM+stack 25,904 B（79.1%，已闭合；W2-02 时为 191,736 B / 33,494 B）；符号级地板 158,882 B（清零全部点名消费者）与 106,115 B（严格非协议）证明 100 KiB 需 W4–W8 重写；ADR-0006 的 100 KiB 只约束 IDIS |
 
 ## 维护规则
 
@@ -27,4 +31,4 @@
 - `Evidence` 只引用仓库内路径、门禁名或 CI 工件。数字必须有来源，不写推测值。
 - 决定变化时新增一份 ADR，并把旧文件状态改为 `Superseded`。不要改写已接受的
   决定，回退条件写在原文件里。
-- 架构入口 `docs/architecture.md` 第 10 节链接到本索引和四份 ADR。
+- 架构入口 `docs/architecture.md` 第 10 节链接到本索引和全部 ADR。

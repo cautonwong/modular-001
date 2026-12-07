@@ -48,7 +48,7 @@ Accepted。决定已落地，由 `check:layers`、`check:components` 和两个
   （`docs/guides/port-binding.md` §1；`docs/architecture.md` §4）。
 - 端口是一个结构体，含不透明 `void *ctx` 和每个业务动作一个函数指针。
   普通能力端口用生成器模板，动作返回 `int`，0 表示成功，负数表示失败；
-  数据面端口保留真实 typed 签名，例如 `application/ports/meter_base.h` 的
+  数据面端口保留真实 typed 签名，例如 `components/core/ports 的 meter-base consumer 头（W1-02 已删除）` 的
   34 项 vtable（`docs/guides/port-binding.md` §3；`docs/design/placement-seam.md`
   C6.3）。
 - `ctx` 不透明。端口头不解释它指向什么，也不 include `targets/` 或

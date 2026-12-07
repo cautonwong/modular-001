@@ -1,0 +1,23 @@
+# <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
+# The last line is `total <lines>`. Refresh with tools/checks/check_protocol_size.py --update; ceilings only go down.
+# --allow-raise: W4-02 DS-1: explicit nd698_lease_t FSM replaces pending/tx_active/work_idle; engine.c carries the 6-state ownership table, lease timeout and abort paths required by the three mandatory multi-link regression tests. All other protocol files fall; directory total falls.
+components/protocol/dl645/nd645_command.c 131
+components/protocol/dl645/nd645_engine.c 291
+components/protocol/dl645/nd645_frame.c 116
+components/protocol/dl645/nd645_report.c 89
+components/protocol/dl645/nd645_request.c 187
+components/protocol/dl698/nd698_axdr.c 424
+components/protocol/dl698/nd698_axdr_codec.c 336
+components/protocol/dl698/nd698_engine.c 770
+components/protocol/dl698/nd698_esam.c 246
+components/protocol/dl698/nd698_frame.c 280
+components/protocol/dl698/nd698_object.c 500
+components/protocol/dl698/nd698_record.c 249
+components/protocol/dl698/nd698_report.c 547
+components/protocol/dl698/nd698_request.c 221
+components/protocol/dl698/nd698_security.c 182
+components/protocol/dl698/nd698_segment.c 172
+components/protocol/dl698/nd698_session.c 475
+components/protocol/dl698/nd698_time.c 89
+components/protocol/dl698/nd698_wire.c 189
+total 5494

@@ -1,0 +1,5 @@
+name: soc.nxp_mcxn947
+version: 0.1.0
+layer: platform
+paths: [infra/soc/nxp/mcxn947]
+dependencies: []

@@ -3,8 +3,8 @@
 #include <string.h>
 
 #include "cpu_surport.h"
-#include "targets/idis_ip_meter/board/board_eeprom.h"
-#include "targets/idis_ip_meter/board/board_state.h"
+#include "targets/metering/idis_single/board/board_eeprom.h"
+#include "targets/metering/idis_single/board/board_state.h"
 
 static int iic_read_result;
 static int iic_write_result;

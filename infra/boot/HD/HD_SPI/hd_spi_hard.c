@@ -229,23 +229,4 @@ uint8_t DF_Storage_Access(uint32_t ulAddr, uint8_t *pucDataBuf, uint32_t ulLen, 
         return spi_hw_api.write(addr_phy, pucDataBuf, ulLen, HD_FLASH_ERASE);
     }
 }
-#if 0
-uint8_t pucDataBuf[4] = {0x55, 0xaa, 0x55, 0xaa};
-void FlashMemory_test()
-{
-    uint8_t ret = 0;
-    for(int i=0;i<8;i++){
-        ret = HD_DF_Storage_Access(0, pucDataBuf, 4, STORAGE_WRITE);
-        pucDataBuf[0]=0;
-        pucDataBuf[1]=0;
-        pucDataBuf[2]=0;
-        pucDataBuf[3]=0;
-        ret = HD_DF_Storage_Access(0, pucDataBuf, 4, STORAGE_READ);
-        pucDataBuf[0]=i;
-        pucDataBuf[1]=i+1;
-        pucDataBuf[2]=i+2;
-        pucDataBuf[3]=i+3;
-    }
-}
-#endif
 #endif

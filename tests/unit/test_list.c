@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-#include "components/core/types/list.h"
+#include "components/core/utils/list.h"
 
 struct node {
     int value;

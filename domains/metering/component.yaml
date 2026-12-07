@@ -1,0 +1,6 @@
+name: domain.metering
+version: 0.1.0
+layer: domain
+paths: [domains/metering]
+dependencies: [domain.common]
+legacy: false

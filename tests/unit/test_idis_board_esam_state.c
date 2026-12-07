@@ -4,9 +4,9 @@
 
 #include "cpu_surport.h"
 #include "lib_ana.h"
-#include "targets/idis_ip_meter/board/board_esam.h"
-#include "targets/idis_ip_meter/board/board_state.h"
-#include "targets/idis_ip_meter/board/spi_driver.h"
+#include "targets/metering/idis_single/board/board_esam.h"
+#include "targets/metering/idis_single/board/board_state.h"
+#include "targets/metering/idis_single/board/spi_driver.h"
 
 static nd_idis_board_state_t *select_state;
 static int select_calls;

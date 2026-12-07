@@ -14,14 +14,13 @@
 
 #include <string.h>
 
-#include "domain/metering/metering.h"
-#include "infra/memory/arena.h"
-#include "infra/memory/byte_store.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/pulse_snapshot.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_codec.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_record.h"
-#include "targets/stategrid_meter/persistence/legacy_energy_store.h"
+#include "domains/metering/metering.h"
+#include "components/storage/memory/byte_store.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/pulse_snapshot.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 
 #define SNAPSHOT_MEMORY 512u
 #define LEGACY_MEMORY 512u
@@ -43,12 +42,13 @@ static uint8_t snapshot_memory[SNAPSHOT_MEMORY];
 static uint8_t legacy_memory[LEGACY_MEMORY];
 static uint8_t ec2_energy[EC2_ENERGY_BYTES];
 static uint8_t ec2_month[EC2_MONTH_BYTES];
-static uint8_t arena_memory[1024];
 static nd_block_ram_t snapshot_block;
 static nd_byte_store_t legacy_store;
 static nd_store_t ec2_store;
 static nd_pulse_snapshot_storage_t snapshot;
-static nd_arena_t arena;
+#define STATE_POOL 8u
+static metering_storage_t state_pool[STATE_POOL];
+static uint8_t state_next;
 static metering_config_t config;
 static legacy_energy_sources_t sources;
 static unsigned ec2_energy_reads;
@@ -99,7 +99,10 @@ static int fault_erase(void *ctx, uint32_t offset, uint32_t length)
 
 static metering_state_t *new_state(void)
 {
-    return metering_create(nd_arena_allocator(&arena), &config);
+    if (state_next >= STATE_POOL) {
+        return NULL;
+    }
+    return metering_init(&state_pool[state_next++], &config);
 }
 
 static void add_steps(metering_state_t *state, uint32_t steps)
@@ -136,7 +139,6 @@ static void seal_steps(uint32_t steps, legacy_energy_record_t *record)
     memset(record, 0, sizeof(*record));
     legacy_energy_encode(&book, record);
     legacy_energy_seal(record);
-    metering_destroy(source, nd_arena_allocator(&arena));
 }
 
 static void seed_legacy(uint32_t steps)
@@ -231,7 +233,6 @@ static void seed_base(uint32_t steps)
     TEST_ASSERT_NOT_NULL(state);
     add_steps(state, steps);
     TEST_ASSERT_EQUAL_INT(0, commit(state));
-    metering_destroy(state, nd_arena_allocator(&arena));
 }
 
 /* Fail the first read of the valid slot's header once. */
@@ -271,7 +272,7 @@ void setUp(void)
     sources.backup_energy = EC2_ENERGY_INDEX;
     sources.backup_month = EC2_MONTH_INDEX;
     reboot();
-    nd_arena_init(&arena, arena_memory, sizeof(arena_memory));
+    state_next = 0;
     config.meter_const = METER_CONST;
     config.cal_word = ND_CAL_ADD_POS;
     config.save_step = 30;

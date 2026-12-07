@@ -1,6 +1,7 @@
 #include "unity.h"
 
-#include "application/adapters/dl698/security_mode_map.h"
+#include "targets/metering/stategrid_single/app/security_mode_map.h"
+#include "domains/common/security/security_mode.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -38,32 +39,6 @@ static void test_plain_read_and_infrared_allowlists(void)
     TEST_ASSERT_FALSE(nd_security_plain_read_allowed(0x99990200u));
     TEST_ASSERT_TRUE(nd_security_infrared_oad_allowed(0x202C0200u));
     TEST_ASSERT_FALSE(nd_security_infrared_oad_allowed(0xF1000B00u));
-}
-
-static void test_wire_choices_map_to_semantic_values(void)
-{
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_CHOICE_PLAIN,
-                            nd_security_choice_from_wire(0u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_CHOICE_CIPHER,
-                            nd_security_choice_from_wire(1u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_CHOICE_NONE,
-                            nd_security_choice_from_wire(0xFFu));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_SID_MAC,
-                            nd_security_verification_from_wire(0u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_RN,
-                            nd_security_verification_from_wire(1u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_RN_MAC,
-                            nd_security_verification_from_wire(2u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_AUTH_SID,
-                            nd_security_verification_from_wire(3u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_WILDCARD,
-                            nd_security_sa_from_wire(1u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_GROUP,
-                            nd_security_sa_from_wire(2u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_BROADCAST,
-                            nd_security_sa_from_wire(3u));
-    TEST_ASSERT_EQUAL_UINT8(ND_SECURITY_SA_UNICAST,
-                            nd_security_sa_from_wire(0u));
 }
 
 static void test_broadcast_rule_accepts_a_connected_cipher_sidmac_unicast(void)
@@ -124,7 +99,6 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_lookup_uses_exact_and_wildcard_tables);
     RUN_TEST(test_plain_read_and_infrared_allowlists);
-    RUN_TEST(test_wire_choices_map_to_semantic_values);
     RUN_TEST(test_broadcast_rule_accepts_a_connected_cipher_sidmac_unicast);
     RUN_TEST(test_broadcast_rule_rejects_a_disconnected_unicast);
     RUN_TEST(test_broadcast_rule_is_silent_or_rejected_by_address);

@@ -24,7 +24,7 @@
   6 个 Lean 模块，`formal: ok`。
 - 可变全局 117 条（40 文件，28 在头文件）；product-link 源例外 0 条；
   reachability 例外 0 条；`shortcut:` 7 条。
-- IDIS ROM（pinned Arm GNU 14.3.rel1，103 KiB = 105,472 B）：
+- IDIS ROM（pinned Arm GNU 14.3.rel1，2026-11-25 基线，当时预算 105,472 B）：
   裸机 POLL 95,344、裸机 IRQ 97,948、FreeRTOS POLL 99,624、
   FreeRTOS IRQ 102,432；最紧余量 3,040 B。数字是 ROM load span（含 section
   间对齐填充），等于链接产物的 `.bin` 大小。
@@ -33,9 +33,14 @@
 2026-11-27 更新（基线 `8cdf7c30`）：169 个单测文件；host 166→171（164→169
 单测加 2 个仿真），strict 164→169；stategrid 验收 143→144 行 / 109 例；
 CBMC harness 6→7；可变全局 117→114（stategrid 50→47，40 文件，28 在头文件）；
-components 58；product-link 源例外 0（产品级 `sources:` 选择加全局 accounting
+components 58；product-link 源例外 0（产品级 `selection options:` 选择加全局 accounting
 规则，见 `docs/product-link-audit.md`）；reachability 0；ROM load span
-95,356 / 97,956 / 99,632 / 102,444，最紧余量 3,028 B。
+95,356 / 97,956 / 99,632 / 102,444，按当时预算最紧余量 3,028 B。
+
+2026-12-04 更新（W2-03，基线 `b6775c9f`）：ADR-0006 把 IDIS ROM 预算收紧为
+100 KiB（102,400 B），未裁 IRQ 传输或 Pack3 功能。四个镜像的 ROM load span
+是 87,244 / 87,440 / 91,436 / 92,056 B，最紧余量 10,344 B；RAM 加完整调用图
+最坏栈是 39,380 / 40,924 / 45,300 / 47,852 B，最高 73.0% of 64 KiB。
 
 ## 3. 已完成（从待办中删除）
 
@@ -43,12 +48,12 @@ components 58；product-link 源例外 0（产品级 `sources:` 选择加全局 
   adapter 警告抑制删除。
 - P0.3 reachability 例外清零：`services.channel` 及 `infra.channel` 只有
   host 测试调用，组件、适配器、测试、IAR 源表和产品选择一并删除。
-- P0.1 产品级源选择：两个 IDIS 产品用 `product.yaml` 的 `sources:` 只选
+- P0.1 产品级源选择：两个 IDIS 产品用 `product.toml` 的 `selection options:` 只选
   固件链接的源，product-link 源例外 14 → 0；test-only 源由全局 accounting
   规则保有，反查规则拒绝未声明的链接输入，旧 premise 机制删除。
 - P1 核心模型解耦：`instance_t` 删除；计量端口改 `nd_energy_ledger_t`；
   `mbase` 边界隔离（结构体拆分仍待决策）。
-- P2.1 产品清单驱动构建：`product.yaml` 经 `tools/product_manifest.py` 生成
+- P2.1 产品清单驱动构建：`product.toml` 经 `tools/product_manifest.py` 生成
   确定性源清单；固件链接与 `.ewp` 源表双向一致。
 - P2.2 兜底组件拆除：legacy 容器按目录拆开；`legacy.*`、`nidavellir/`、
   `infra.os.baremetal` 已删除。
@@ -62,8 +67,8 @@ components 58；product-link 源例外 0（产品级 `sources:` 选择加全局 
    IDIS 5、IDIS FreeRTOS 4、components 3。先从 `application/ports/*.c`
    的三个 `bound` 标志开始，改为组合根一次性绑定；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
-2. **ROM 账。** IRQ 余量 3,028 B，新固件功能先看 IRQ 列；数字以
-   `tools/check_idis_firmware.py` 的 ELF 输出为准。
+2. **ROM 账。** 按 100 KiB 预算，IRQ 余量 10,344 B，新固件功能先看 IRQ 列；数字以
+   `tools/checks/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。
 
@@ -101,7 +106,8 @@ components 58；product-link 源例外 0（产品级 `sources:` 选择加全局 
   卡点是 WP 的量化算术 prelude。bundle 带 why3 运行时和 prover 检测数据但不
   带 prover。不进 CI，当前 CI 只跑 Eva；证据与计数见
   `docs/design/wp-decision.md`。store 历史证据 26/46（12 Timeout、8 Unknown）。
-- 103 KiB 是自限预算，不是硬件限制；若确有 100 KiB 约束再回头砍 IRQ 传输。
+- ROM 预算已由 ADR-0006 收紧为 100 KiB（102,400 B），未裁 IRQ 传输或
+  Pack3 功能；回退条件见 ADR-0006。
 - 威胁模型：用户决定暂时跳过；光口是唯一物理门禁，前端必须置
   `remote_client=1` 且不得把 release 暴露为 COSEM 方法。
 

@@ -4,14 +4,15 @@
 
 ## Status
 
-Accepted。决定已落地，由链接断言、ELF checker 和文档一致性 checker 守护。
+Superseded。由 [ADR-0006](0006-rom-budget-100-kib.md) 取代（2026-12-04），
+100 KiB 预算取代本文的 103 KiB。以下决定和数字保留为历史记录。
 
 ## Context
 
-IDIS 有两个固件 target，裸机 `targets/idis_ip_meter` 和 FreeRTOS
-`targets/idis_ip_meter_freertos`。每个 target 有 POLL 和 IRQ 两条 lane，共四个
+IDIS 有两个固件 target，裸机 `targets/metering/idis_single` 和 FreeRTOS
+`targets/metering/idis_single`。每个 target 有 POLL 和 IRQ 两条 lane，共四个
 镜像。ROM 上限是 103 KiB，即 105,472 字节（AGENTS.md 项目约束；
-`docs/idis-object-registry.md` 的预算表）。`tools/check_idis_firmware.py` 的
+`docs/idis-object-registry.md` 的预算表）。`tools/checks/check_idis_firmware.py` 的
 `ROM_BYTES = 103 * 1024` 是这个数字的唯一来源。链接断言和 checker 允许镜像
 正好等于上限，超过才失败。
 
@@ -19,7 +20,7 @@ IDIS 有两个固件 target，裸机 `targets/idis_ip_meter` 和 FreeRTOS
 并给出 100 KiB 约束出现时的处置方向，先砍 IRQ 传输。这个预算的作用是给每个
 固件功能一个可核算的上限。
 
-ROM 的计量口径也必须固定，否则预算不可比较。`tools/check_idis_firmware.py`
+ROM 的计量口径也必须固定，否则预算不可比较。`tools/checks/check_idis_firmware.py`
 取 `.isr_vector`、`.text`、`.ARM.exidx` 和 `.data` 的 LMA 跨度，含 section 间
 对齐填充，等于链接产物 `.bin` 的大小，不是 section 大小之和
 （`docs/guides/verification.md`）。当前四个镜像的 load span 是裸机 POLL
@@ -38,7 +39,7 @@ ROM 的计量口径也必须固定，否则预算不可比较。`tools/check_idi
    做 ROM 账，单次测量无法阻止单个功能悄悄吃掉余量；W5 就是按 1,120 B 上限
    核算，实测 1,104 B（`docs/design/placement-seam.md` W5 行）。
 4. 预算数字分散写入各文档，靠评审保持一致。否决，因为数字会漂移。选中方案
-   让 `tools/check_idis_firmware.py` 做唯一来源，`tools/check_rom_budget_docs.py`
+   让 `tools/checks/check_idis_firmware.py` 做唯一来源，`tools/checks/check_rom_budget_docs.py`
    检查链接脚本、AGENTS.md、review 规则和文档都引用同一个数，并拒绝残留的
    102 KiB。
 
@@ -49,10 +50,10 @@ ROM 的计量口径也必须固定，否则预算不可比较。`tools/check_idi
 - 上限在链接期强制。两个 `build/idis.ld` 都有
   `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 103K, "ROM budget exceeded:
   product limit is 103 KiB")`。超出时链接失败，不生成镜像。
-- 上限在构建后复核。`tools/check_idis_firmware.py` 计算 ROM load span，与
+- 上限在构建后复核。`tools/checks/check_idis_firmware.py` 计算 ROM load span，与
   `ROM_BYTES` 比较，并在 CI 打印每个 target 的 ELF section 实测值。
-- 上限只有一个来源。`ROM_BYTES` 在 `tools/check_idis_firmware.py`；
-  `tools/check_rom_budget_docs.py` 要求两个链接脚本、AGENTS.md、
+- 上限只有一个来源。`ROM_BYTES` 在 `tools/checks/check_idis_firmware.py`；
+  `tools/checks/check_rom_budget_docs.py` 要求两个链接脚本、AGENTS.md、
   `.opencodereview/rule.json`、`docs/guides/product-platform-extension.md` 和
   `docs/idis-object-registry.md` 引用同一个 `<K> KiB`，并在 K 不是 102 时
   拒绝 `102 KiB` 或 `102K` 字样。
@@ -70,19 +71,19 @@ ROM 的计量口径也必须固定，否则预算不可比较。`tools/check_idi
 - ROM 数字有固定口径。CI 的 `rom=` 是 load span，不是 section 之和；跨工具链
   比较时也必须用同一口径（`docs/guides/verification.md`）。
 - 预算不覆盖 RAM。RAM 另有 64 KiB 上限，由同一个 checker 的 `RAM_BYTES` 和
-  `idis.ld` 的 RAM 断言约束（`tools/check_idis_firmware.py`；
+  `idis.ld` 的 RAM 断言约束（`tools/checks/check_idis_firmware.py`；
   `docs/idis-object-registry.md`）。
 - 预算会限制功能选择。需要大块表或新协议栈时，先证明放得进最紧 lane，否则
   先做裁剪或换 lane 策略（`docs/ROADMAP.md` §4 第 2 条）。
 
 ## Evidence
 
-- `tools/check_idis_firmware.py`：`ROM_BYTES = 103 * 1024`，`RAM_BYTES = 64 * 1024`，
+- `tools/checks/check_idis_firmware.py`：`ROM_BYTES = 103 * 1024`，`RAM_BYTES = 64 * 1024`，
   ROM load span 计算和 section 输出。
-- `targets/idis_ip_meter/build/idis.ld` 和
-  `targets/idis_ip_meter_freertos/build/idis.ld`：`ORIGIN(ROM) + 103K` 断言和
+- `targets/metering/idis_single/build/idis.ld` 和
+  `targets/metering/idis_single/build/idis.ld`：`ORIGIN(ROM) + 103K` 断言和
   `product limit is 103 KiB` 消息。
-- `tools/check_rom_budget_docs.py`：唯一来源、文件清单、102 KiB 残留检测和
+- `tools/checks/check_rom_budget_docs.py`：唯一来源、文件清单、102 KiB 残留检测和
   `--self-check`。
 - `AGENTS.md` 规则表、完成定义和项目约束中的 103 KiB 条目。
 - `docs/ROADMAP.md` §2、§4、§7：当前镜像数字、最紧余量、自限预算说明和
@@ -95,7 +96,7 @@ ROM 的计量口径也必须固定，否则预算不可比较。`tools/check_idi
 ## Reversal conditions
 
 - 真实的硬件或客户约束是 100 KiB。先砍 IRQ 传输，再同时修改
-  `tools/check_idis_firmware.py` 的 `ROM_BYTES`、两个链接断言、AGENTS.md、
+  `tools/checks/check_idis_firmware.py` 的 `ROM_BYTES`、两个链接断言、AGENTS.md、
   review 规则和相关文档；`check:rom-budget-docs` 会在任一处不同步时失败。
 - 某个必需功能在 103 KiB 内无法落地，且 IRQ 传输已经砍到极限。那时显式重开
   预算决定，给出新的上限、实测余量和取舍，不静默放宽断言。

@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "infra/memory/parameter_store.h"
+#include "components/storage/memory/parameter_store.h"
 
 static unsigned char data_a[8];
 static unsigned char data_b[2];

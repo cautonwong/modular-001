@@ -1,0 +1,205 @@
+# Non-rising ROM/RAM ceilings and the ENDSTATE 80% target for each firmware
+# image. Baselines are measured by this tool; raise a ceiling only with a
+# recorded reduction in the owning wave.
+
+[settings]
+# W2-01a: one target directory builds the four IDIS images. Measured against
+# the 296885ec twin baseline: bare metal ROM falls 284/64 B because the app
+# core and profile sources are shared; FreeRTOS RAM falls 5.6/4.6 KiB because
+# static tasks/queue/semaphores replace the 12 KiB kernel heap. The FreeRTOS
+# ROM ceilings rise by the W1-03 zero-OS runtime (~2.4 KiB) that the twin
+# never carried; the full dlms sources also become link inputs. This raise is
+# recorded for the planner; it is not a silent baseline update.
+# W2-02: the State Grid closure build collects the four IDIS variant images
+# under img-* and the GNU link-check under stategrid/.
+# W2-03: the four IDIS ceilings are pinned to the measured W2-01b values
+# (87,244 / 87,440 / 91,436 / 92,056 B ROM; 39,380 / 40,924 / 45,300 /
+# 47,852 B RAM+stack) and lowered under the ADR-0006 100 KiB budget.
+build_root = "/tmp/hfp-build/w2-02-final"
+ram_usage_percent = 80
+# W2-03 planner ruling 2026-12-04: Arm GNU 14.3.rel1 measures +1,296 B on
+# the baremetal IRQ image versus Zephyr SDK 14.3.0; a 1,536 B ROM tolerance
+# covers the four IDIS images while the 100 KiB linker assert stays the gate.
+rom_tolerance = 1536
+# ARMv6-M NVIC implements four priority levels, so up to four handlers nest.
+isr_nesting = 4
+
+[[target]]
+name = "idis_single_baremetal_poll"
+elf = "img-baremetal-poll/idis_baremetal_poll.elf"
+bin = "img-baremetal-poll/idis_baremetal_poll.bin"
+map = "img-baremetal-poll/idis_baremetal_poll.map"
+analysis = ["img-baremetal-poll"]
+rom_limit = 87244
+ram_bytes = 65536
+ram_limit = 39380
+legacy_idis = true
+# Pre-existing SoC-global table, owned by the interrupt-dispatch port.
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "idis_single_baremetal_irq"
+elf = "img-baremetal-irq/idis_baremetal_irq.elf"
+bin = "img-baremetal-irq/idis_baremetal_irq.bin"
+map = "img-baremetal-irq/idis_baremetal_irq.map"
+analysis = ["img-baremetal-irq"]
+rom_limit = 87440
+ram_bytes = 65536
+ram_limit = 40924
+legacy_idis = true
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "idis_single_freertos_poll"
+elf = "img-freertos-poll/idis_freertos_poll.elf"
+bin = "img-freertos-poll/idis_freertos_poll.bin"
+map = "img-freertos-poll/idis_freertos_poll.map"
+analysis = ["img-freertos-poll"]
+rom_limit = 91436
+ram_bytes = 65536
+ram_limit = 45300
+legacy_idis = true
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "idis_single_freertos_irq"
+elf = "img-freertos-irq/idis_freertos_irq.elf"
+bin = "img-freertos-irq/idis_freertos_irq.bin"
+map = "img-freertos-irq/idis_freertos_irq.map"
+analysis = ["img-freertos-irq"]
+rom_limit = 92056
+ram_bytes = 65536
+ram_limit = 47852
+legacy_idis = true
+allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
+
+[[target]]
+name = "stategrid_gnu_linkcheck"
+elf = "stategrid/stategrid.elf"
+bin = "stategrid/stategrid.bin"
+map = "stategrid/stategrid.map"
+analysis = ["stategrid/analysis"]
+symbols = "stategrid/stategrid-objects.tsv"
+# W4-02: the three duplicated 698 link arenas became three compact per-link
+# slots plus one shared, owner-serialized APDU work area, now governed by the
+# explicit nd698_lease_t FSM. Measured static RAM is 24,276 B and the
+# worst-case call-graph stack 1,628 B, so RAM+stack is 25,904 B = 79.1% of the
+# 32 KiB part; the ADR-0008 deferral is retired and the ENDSTATE 80% bound
+# (26,214 B) is the ceiling. The lease/table rewrite measures ROM 191,096 B
+# (191,100 B after the ceiling edit; the 128 B tolerance absorbs LTO partition
+# hashing), so the ceiling is 191,096 B + 128 B = 191,224 B, strictly below the
+# W4-01 191,728 B ceiling. The 128 B tolerance covers LTO partition hashing
+# across checkout paths.
+rom_limit = 191096
+rom_tolerance = 128
+ram_bytes = 32768
+ram_limit = 26214
+
+# W3-02 dual-core AMP reference target. Two independent images from one PCB
+# directory, each with its own linker script and private RAM map. Both include
+# the shared IPC SRAM as NOLOAD, so it is not charged to the image RAM.
+[[target]]
+name = "bms_pcs_dualcore_core0"
+elf = "core0.elf"
+bin = "core0.bin"
+map = "core0.map"
+analysis = [
+    "CMakeFiles/core0.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_freertos.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_comp_services_mbus.dir",
+    "CMakeFiles/hfp_comp_protocol_modbus.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+]
+# W4-04: the table-driven Modbus server replaces the 8-byte toy codec and
+# adds 1,168 B of ROM (5,264 -> 6,432 B) and 92 B of RAM+stack
+# (2,484 -> 2,576 B); both are measured, not estimated.
+rom_limit = 6432
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 2576
+
+[[target]]
+name = "bms_pcs_dualcore_core1"
+elf = "core1.elf"
+bin = "core1.bin"
+map = "core1.map"
+analysis = [
+    "CMakeFiles/core1.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+]
+rom_limit = 2088
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 352
+
+# W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
+# FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
+# protection image and links no AI code.
+[[target]]
+name = "arc_diag_node_core0"
+elf = "core0.elf"
+bin = "core0.bin"
+map = "core0.map"
+analysis = [
+    "CMakeFiles/core0.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_freertos.dir",
+    "CMakeFiles/hfp_target_core0.dir",
+    "CMakeFiles/hfp_comp_ai_runner.dir",
+    "CMakeFiles/hfp_infra_driver_npu_virtual_npu.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_comp_mod_abi.dir",
+    "CMakeFiles/hfp_comp_security_ed25519.dir",
+    "CMakeFiles/hfp_comp_services_ota_verify.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_ai.dir",
+]
+# W4-04: the real RFC 8032 Ed25519 verifier replaces the fail-closed stub and
+# adds 4,760 B of ROM (8,612 -> 13,372 B), still 2.6% of the 512 KiB part.
+# W4-05: the Profile M slot table, its RBAR/RLAR pairs, the runtime binding
+# and the ARMv8-M MPU setup are now linked into the live image; measured ROM
+# rises 272 B (13,372 -> 13,644 B), still 2.6% of the part. The resident slot
+# table adds 24 B of .bss and the measured stack is 1,184 B, so RAM+stack is
+# 4,212 B (3.2% of 128 KiB); the ceiling is the measured value. The stack now
+# tops out at the slot base so resident RAM and module RAM cannot overlap.
+rom_limit = 13644
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 4212
+
+[[target]]
+name = "arc_diag_node_core1"
+elf = "core1.elf"
+bin = "core1.bin"
+map = "core1.map"
+analysis = [
+    "CMakeFiles/core1.dir",
+    "CMakeFiles/hfp_board.dir",
+    "CMakeFiles/hfp_soc.dir",
+    "CMakeFiles/hfp_target_core1.dir",
+    "CMakeFiles/hfp_comp_ipc_amp.dir",
+    "CMakeFiles/hfp_domains_domain_common.dir",
+    "CMakeFiles/hfp_domains_domain_metering.dir",
+    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+]
+rom_limit = 2088
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 352

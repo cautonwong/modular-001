@@ -1,0 +1,1112 @@
+version: 1
+protocol: dl698
+rate_index_max: 13
+kinds: [CONTROL, DEMAND, ENERGY, EVENT, FREEZE, MONITOR, OTHER, PARAM, VARIABLE, CUSTOM]
+srcs: [ACTIVE_AVG_POWER, ACTIVE_ENERGY_SIGNED, ACTIVE_ENERGY_UNSIGNED, ACTIVE_POWER, ACTIVE_REPORT_EN,
+  AGGREGATE, ALARM_OFF, ALARM_ON, ALARM_STATE, APPARENT_POWER, AUTH_ON, AUTO_DISPLAY_KEEP_SEC, AUTO_DISPLAY_LIST,
+  BALANCE_TIME, BCAST_COUNTER, CLIENT_ADDR, CMD_DOSTATE, CMD_ERRSTATE, CMD_STATE, COLLECTION_VOLTAGE,
+  CONNECT, CONNECT_CLIENT_APDU, CONNECT_CONFORMANCE, CONNECT_ELEMENT7, CONNECT_FUNCTION, CONNECT_MODE,
+  CONNECT_PRO_VER, CONNECT_RESET, CONNECT_TIMEOUT, CURRENT_L, CURRENT_N, CURRENT_VALUE, DAY_TABLE00, DAY_TABLE10,
+  DEMAND_VIEW, DEVICE_DESCRIPTOR, DISPLAY_COUNTS, DISPLAY_FULLSCREEN, DISPLAY_SCROLL, DISPLAY_VIEW, ENERGY_POINT,
+  ESAM_AUTH, ESAM_DATA, ESAM_KEY_WRITE, ESAM_SERIAL, ESAM_SESSION, ESAM_VERSION, EVENT_CAPTURE, EVENT_CLEAR,
+  EVENT_INIT, EVENT_OAD_LIST, EVENT_OBJ, EVENT_PARA, EVENT_REPORT_FLAG, FACTORY_INFO, FACTORY_INIT, FACTORY_MODE,
+  FOLLOW_REPORT_EN, FREQUENCY, FROZEN_CAPTURE, FROZEN_TRIGGER, GENERAL_SET4_ASCII_ACCURACY, GENERAL_SET4_ASCII_IB,
+  GENERAL_SET4_ASCII_IMAX, GENERAL_SET4_ASCII_UN, GENERAL_SET4_ASSETS_MAN, GENERAL_SET4_DAY_CHANGE_TIME,
+  GENERAL_SET4_METER_CONST, GENERAL_SET4_METER_TYPE, GENERAL_SET4_PASSWORD, GENERAL_SET4_PULSE_WIDTH,
+  GENERAL_SET4_SEASON_CHANGE_TIME, GENERAL_SET4_SOFTWARE_NO, GENERAL_SET4_WEEKEND, GENERAL_SET4_WEEKEND_FEE,
+  GET4300_PARA, HOLIDAY_TABLE, IMAX_PROTECT_TIME, IMAX_PROTECT_VALUE, IR_AUTH_REMAINING, IR_BAUD, IR_MODULE,
+  KEY_DISPLAY_KEEP_SEC, KEY_DISPLAY_LIST, KEY_UPDATE, LCD_12_MEAN, LCD_BACKLIGHT_KEY_TIME, LCD_CHECKDIS_KEEP_SEC,
+  LCD_NOPOWER_KEY_KEEP_SEC, LCD_POWERON_ALL_DIS_TIME, LCD_STRUCT, LIMIT_T_MAX, LIMIT_T_MIN, LOCATION,
+  MBASE_ACTIVE_ENERGY_CAL_WORD, MBASE_HANDLER_CODE, MBASE_METER_NO, MBASE_TSA, METER_CLEAR, MONITOR_VOLTAGE,
+  MONTH_ENERGY, MULTIPORT_MODE, MUL_PORT, NAME, NAMED, 'NULL', PARAM_4013_22, PARAM_4112_22, PARAM_ACTIVE_ENERGY_CAL_WORD,
+  PARAM_AFTER_SET_TIME, PARAM_BAT_USE_TIME, PARAM_BEFOR_SET_BALANCE, PARAM_BEFOR_SET_DAYTAB, PARAM_BEFOR_SET_HOLIDAY,
+  PARAM_BEFOR_SET_KEY_VER, PARAM_BEFOR_SET_SEASON, PARAM_BEFOR_SET_TIME, PARAM_EVENTCLR_LIST, PARAM_IR_AUTHEN_TIME,
+  PARAM_LOCATION1, PARAM_LOCATION2, PARAM_LOCATION3, PARAM_METERWR645_LIST, PARAM_METERWR_LIST, PARAM_SECURITY_EXDATA,
+  PARAM_SECURITY_MODE, PARAM_SET_DAYTAB_OAD, PARAM_SET_HOLIDAY_OAD, PERIOD_0_1, PERIOD_12, PERIOD_24,
+  PERIOD_28, PERIOD_60, PLC_BAUD, PLC_MODULE, POWER_FACTOR, POWER_POINT, PRODUCED_DATE, PROTECT_OFF, PROTECT_ON,
+  PROTOCOL_LIST, RATE_INDEX, REACTIVE_ENERGY_UNSIGNED, RECORD_CATALOG, RECORD_SEQ_EVENT, RECORD_SEQ_FREEZE,
+  REJECT, RELAY_CLOSE, RELAY_MODE, RELAY_OUT, RELAY_PROTECT, RELAY_TRIP, REPORT_2015_MODE, REPORT_2015_STATE,
+  REPORT_CHANNEL, REPORT_FLAG, REPORT_MODE, REPORT_STORAGE, RESET_INFO, RS485_BAUD, RS485_MODULE, RTC,
+  RUN_STATE, SEASONDAY_PARA, SEASON_TABLE0, SEASON_TABLE1, SECURITY_MODE_LIST, SECURITY_MODE_RESET, SESSION_COUNTERS,
+  SESSION_REMAINING, SESSION_TIMEOUT, SOFTWARE_COMPARE, TEMPERATURE, TERMINAL_ADDR, TERM_SESSION_COUNTER,
+  TERM_SESSION_TIME, TIME_ADJUST, TIME_SET, TIME_STATUS, VOLTAGE_AC, VOLTAGE_BATTERY, PARAM_GENERAL]
+formats:
+- {symbol: U8, type_tag: 17, shape: scalar, length: 1, array_len: 0}
+- {symbol: U16, type_tag: 18, shape: scalar, length: 2, array_len: 0}
+- {symbol: I16, type_tag: 16, shape: scalar, length: 2, array_len: 0}
+- {symbol: I32, type_tag: 5, shape: scalar, length: 4, array_len: 0}
+- {symbol: U32, type_tag: 6, shape: scalar, length: 4, array_len: 0}
+- {symbol: I64, type_tag: 20, shape: scalar, length: 8, array_len: 0}
+- {symbol: U64, type_tag: 21, shape: scalar, length: 8, array_len: 0}
+- {symbol: ENUM, type_tag: 22, shape: scalar, length: 1, array_len: 0}
+- {symbol: DATETIME_S, type_tag: 28, shape: scalar, length: 7, array_len: 0}
+- {symbol: 'NULL', type_tag: 0, shape: scalar, length: 0, array_len: 0}
+- {symbol: OCT_2, type_tag: 9, shape: octet, length: 2, array_len: 0}
+- {symbol: OCT_3, type_tag: 9, shape: octet, length: 3, array_len: 0}
+- {symbol: OCT_5, type_tag: 9, shape: octet, length: 5, array_len: 0}
+- {symbol: OCT_6, type_tag: 9, shape: octet, length: 6, array_len: 0}
+- {symbol: OCT_7, type_tag: 9, shape: octet, length: 7, array_len: 0}
+- {symbol: OCT_8, type_tag: 9, shape: octet, length: 8, array_len: 0}
+- {symbol: OCT_18, type_tag: 9, shape: octet, length: 18, array_len: 0}
+- {symbol: OCT_N, type_tag: 9, shape: octet, length: 0, array_len: 0}
+- {symbol: OCT_52, type_tag: 9, shape: octet, length: 52, array_len: 0}
+- {symbol: ARRAY_OAD, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: OAD, type_tag: 81, shape: scalar, length: 4, array_len: 0}
+- {symbol: ARRAY_OI, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: OI, type_tag: 80, shape: scalar, length: 2, array_len: 0}
+- {symbol: BOOL, type_tag: 3, shape: scalar, length: 1, array_len: 0}
+- {symbol: EVENT_PARA, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: CURRENT_VALUE, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: TIME_STATUS, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: STRUCT4_COUNT, type_tag: 2, shape: structure, length: 0, array_len: 4}
+- {symbol: STRUCT4_VALUE, type_tag: 2, shape: structure, length: 0, array_len: 4}
+- {symbol: STRUCT4_TIME, type_tag: 2, shape: structure, length: 0, array_len: 4}
+- {symbol: ARRAY_EVENT_OBJ, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: OCT_10, type_tag: 9, shape: octet, length: 10, array_len: 0}
+- {symbol: OCT_20, type_tag: 9, shape: octet, length: 20, array_len: 0}
+- {symbol: OCT_114, type_tag: 9, shape: octet, length: 114, array_len: 0}
+- {symbol: BIT16, type_tag: 4, shape: bit_string, length: 16, array_len: 0}
+- {symbol: BIT8, type_tag: 4, shape: bit_string, length: 8, array_len: 0}
+- {symbol: STRUCT2_IMAX, type_tag: 2, shape: structure, length: 0, array_len: 2}
+- {symbol: STRUCT6_DEMAND, type_tag: 2, shape: structure, length: 0, array_len: 6}
+- {symbol: COMM_MODULE, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: ARR1_COMM_MODULE, type_tag: 1, shape: array, length: 0, array_len: 1}
+- {symbol: RELAY_OUT, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: ARR_RELAY_OUT, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: ARR_MULPORT, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: DISPLAY_LIST, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: CSD_ENTRY, type_tag: 2, shape: structure, length: 0, array_len: 2}
+- {symbol: STRUCT_COUNTER, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: STRUCT_SESSION_TIME, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: ARRAY_EXDATA, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: BIT32, type_tag: 4, shape: bit_string, length: 32, array_len: 0}
+- {symbol: BIT_64, type_tag: 4, shape: bit_string, length: 64, array_len: 0}
+- {symbol: BIT_129, type_tag: 4, shape: bit_string, length: 129, array_len: 0}
+- {symbol: U32_ONES, type_tag: 6, shape: scalar, length: 4, array_len: 0}
+- {symbol: SCALER_UNIT, type_tag: 89, shape: scaler_unit, length: 3, array_len: 0}
+- {symbol: NAME, type_tag: 0, shape: helper, length: 0, array_len: 0}
+- {symbol: EVENT_REPORT_FLAG, type_tag: 0, shape: helper, length: 0, array_len: 0}
+- {symbol: NAMED, type_tag: 0, shape: helper, length: 0, array_len: 0}
+- {symbol: ARR1_U16, type_tag: 1, shape: array, length: 0, array_len: 1}
+- {symbol: ARR1_I32, type_tag: 1, shape: array, length: 0, array_len: 1}
+- {symbol: ARR2_I32, type_tag: 1, shape: array, length: 0, array_len: 2}
+- {symbol: ARR2_I16, type_tag: 1, shape: array, length: 0, array_len: 2}
+- {symbol: ARR7_BIT16, type_tag: 1, shape: array, length: 0, array_len: 7}
+- {symbol: ARR1_U16_STALE2, type_tag: 1, shape: array, length: 5, array_len: 1}
+- {symbol: ARR_RATE_I32, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: ARR_RATE_U32, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: ARR_RATE_I64, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: ARR_RATE_U64, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: RATE_I32, type_tag: 5, shape: scalar, length: 4, array_len: 0}
+- {symbol: RATE_U32, type_tag: 6, shape: scalar, length: 4, array_len: 0}
+- {symbol: RATE_I64, type_tag: 20, shape: scalar, length: 8, array_len: 0}
+- {symbol: RATE_U64, type_tag: 21, shape: scalar, length: 8, array_len: 0}
+- {symbol: STRUCT2_LIMIT, type_tag: 2, shape: structure, length: 0, array_len: 2}
+- {symbol: STRUCT3_LOCATION, type_tag: 2, shape: structure, length: 0, array_len: 3}
+- {symbol: STRUCT7_LCD, type_tag: 2, shape: structure, length: 0, array_len: 7}
+- {symbol: STRUCT6_U8, type_tag: 2, shape: structure, length: 0, array_len: 6}
+- {symbol: STRUCT_DATE_ENUM, type_tag: 2, shape: structure, length: 0, array_len: 2}
+- {symbol: STRUCT3_U8, type_tag: 2, shape: structure, length: 0, array_len: 3}
+- {symbol: STRUCT2_U8, type_tag: 2, shape: structure, length: 0, array_len: 2}
+- {symbol: STRUCT7_CONNECT, type_tag: 2, shape: structure, length: 0, array_len: 7}
+- {symbol: ARRAY_HOLIDAY, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: ARRAY_DAY, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: ARRAY_DAY_TABLE, type_tag: 2, shape: structure, length: 0, array_len: 0}
+- {symbol: ARRAY_FROZEN_OBJ, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: FORMAT_00, type_tag: 0, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_01, type_tag: 1, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_02, type_tag: 2, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_03, type_tag: 3, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_04, type_tag: 4, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_05, type_tag: 5, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_06, type_tag: 6, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_07, type_tag: 7, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_08, type_tag: 8, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_09, type_tag: 9, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_0A, type_tag: 10, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_0B, type_tag: 11, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_0C, type_tag: 12, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_0E, type_tag: 14, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_0F, type_tag: 15, shape: dl645, length: 0, array_len: 0}
+- {symbol: FORMAT_10, type_tag: 16, shape: dl645, length: 0, array_len: 0}
+- {symbol: INTEGER, type_tag: 15, shape: scalar, length: 1, array_len: 0}
+- {symbol: OCT_4, type_tag: 9, shape: octet, length: 4, array_len: 0}
+- {symbol: OCT_42, type_tag: 9, shape: octet, length: 42, array_len: 0}
+- {symbol: VISIBLE_16, type_tag: 10, shape: visible_string, length: 16, array_len: 0}
+- {symbol: VISIBLE_32, type_tag: 10, shape: visible_string, length: 32, array_len: 0}
+- {symbol: STRUCT6_FACTORY, type_tag: 2, shape: structure, length: 0, array_len: 6}
+- {symbol: ARRAY_PROTOCOL, type_tag: 1, shape: array, length: 0, array_len: 0}
+- {symbol: OCT_32, type_tag: 9, shape: octet, length: 32, array_len: 0}
+- {symbol: STRUCT3_FROZEN, type_tag: 2, shape: structure, length: 0, array_len: 3}
+- {symbol: STRUCT_OI_U16, type_tag: 2, shape: structure, length: 0, array_len: 2}
+- {symbol: ARRAY_OI_U16, type_tag: 1, shape: array, length: 0, array_len: 0}
+classes:
+- {access: ACTION, class: 2, default_dar: 3, attr_mask: 255}
+- {access: ACTION, class: 3, default_dar: 3, attr_mask: 255}
+- {access: ACTION, class: 4, default_dar: 4, attr_mask: 255}
+- {access: ACTION, class: 5, default_dar: 4, attr_mask: 255}
+- {access: ACTION, class: 8, default_dar: 3, attr_mask: 255}
+- {access: ACTION, class: 15, default_dar: 3, attr_mask: 255}
+- {access: GET, class: 0, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 1, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 2, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 3, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 4, default_dar: 6, attr_mask: 255}
+- {access: GET, class: 5, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 6, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 7, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 8, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 14, default_dar: 6, attr_mask: 31}
+- {access: GET, class: 15, default_dar: 6, attr_mask: 31}
+- {access: SET, class: 2, default_dar: 3, attr_mask: 31}
+- {access: SET, class: 3, default_dar: 3, attr_mask: 31}
+- {access: SET, class: 4, default_dar: 3, attr_mask: 255}
+- {access: SET, class: 5, default_dar: 3, attr_mask: 31}
+- {access: SET, class: 8, default_dar: 3, attr_mask: 31}
+- {access: SET, class: 15, default_dar: 3, attr_mask: 31}
+open_index:
+- {access: GET, class: 3, oi: 13088, attr: 2}
+- {access: GET, class: 4, oi: 16401, attr: 2}
+- {access: GET, class: 4, oi: 16404, attr: 2}
+- {access: GET, class: 4, oi: 16405, attr: 2}
+- {access: GET, class: 4, oi: 16406, attr: 2}
+- {access: GET, class: 4, oi: 16407, attr: 2}
+- {access: GET, class: 8, oi: 32768, attr: 2}
+- {access: GET, class: 15, oi: 62208, attr: 2}
+- {access: GET, class: 15, oi: 62209, attr: 2}
+- {access: SET, class: 4, oi: 16401, attr: 2}
+- {access: SET, class: 4, oi: 16404, attr: 2}
+- {access: SET, class: 4, oi: 16405, attr: 2}
+- {access: SET, class: 4, oi: 16406, attr: 2}
+- {access: SET, class: 4, oi: 16407, attr: 2}
+- {access: SET, class: 8, oi: 32768, attr: 2}
+- {access: SET, class: 15, oi: 62208, attr: 2}
+- {access: SET, class: 15, oi: 62209, attr: 2}
+fallbacks:
+- {class: 3, oi: 0, attr: 1, index: 0, kind: OTHER, src_a: EVENT_CLEAR, src_b: 0, format: INTEGER, access: ACTION,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 4, index: 0, kind: OTHER, src_a: EVENT_CAPTURE, src_b: 0, format: NAMED, access: ACTION,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 5, index: 0, kind: OTHER, src_a: EVENT_CAPTURE, src_b: 0, format: NAMED, access: ACTION,
+  dar: 3, src_c: 0}
+- {class: 5, oi: 0, attr: 3, index: 0, kind: OTHER, src_a: FROZEN_TRIGGER, src_b: 0, format: U16, access: ACTION,
+  dar: 4, src_c: 0}
+- {class: 5, oi: 0, attr: 4, index: 0, kind: OTHER, src_a: FROZEN_CAPTURE, src_b: 0, format: STRUCT3_FROZEN,
+  access: ACTION, dar: 4, src_c: 0}
+- {class: 5, oi: 0, attr: 5, index: 0, kind: OTHER, src_a: FROZEN_CAPTURE, src_b: 0, format: OAD, access: ACTION,
+  dar: 4, src_c: 0}
+- {class: 5, oi: 0, attr: 7, index: 0, kind: OTHER, src_a: FROZEN_CAPTURE, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: ACTION, dar: 4, src_c: 0}
+- {class: 5, oi: 0, attr: 8, index: 0, kind: OTHER, src_a: FROZEN_CAPTURE, src_b: 0, format: 'NULL', access: ACTION,
+  dar: 4, src_c: 0}
+- {class: 1, oi: 0, attr: 0, index: 0, kind: DEMAND, src_a: DEMAND_VIEW, src_b: 0, format: NAMED, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 1, index: 0, kind: EVENT, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 2, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: NAMED, access: GET,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 3, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: ARRAY_EVENT_OBJ,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 4, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: U16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 5, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: U16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 6, index: 0, kind: EVENT, src_a: EVENT_PARA, src_b: 0, format: EVENT_PARA, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 7, index: 0, kind: EVENT, src_a: CURRENT_VALUE, src_b: 0, format: CURRENT_VALUE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 8, index: 0, kind: EVENT, src_a: REPORT_FLAG, src_b: 0, format: ENUM, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 9, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: BOOL, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 10, index: 0, kind: EVENT, src_a: TIME_STATUS, src_b: 0, format: TIME_STATUS,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 11, index: 0, kind: EVENT, src_a: REPORT_MODE, src_b: 0, format: ENUM, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 0, attr: 29, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: NAMED, access: GET,
+  dar: 6, src_c: 0}
+- {class: 5, oi: 0, attr: 0, index: 0, kind: FREEZE, src_a: RECORD_CATALOG, src_b: 0, format: NAMED, access: GET,
+  dar: 6, src_c: 0}
+- {class: 5, oi: 0, attr: 1, index: 0, kind: FREEZE, src_a: RECORD_CATALOG, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 5, oi: 0, attr: 2, index: 0, kind: FREEZE, src_a: RECORD_CATALOG, src_b: 0, format: NAMED, access: GET,
+  dar: 3, src_c: 0}
+- {class: 5, oi: 0, attr: 3, index: 0, kind: FREEZE, src_a: RECORD_CATALOG, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: GET, dar: 6, src_c: 0}
+- {class: 7, oi: 0, attr: 0, index: 0, kind: MONITOR, src_a: AGGREGATE, src_b: 0, format: NAMED, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 0, attr: 0, index: 0, kind: OTHER, src_a: REPORT_2015_MODE, src_b: 0, format: NAMED,
+  access: SET, dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 3, index: 0, kind: OTHER, src_a: EVENT_OBJ, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 6, index: 0, kind: OTHER, src_a: EVENT_PARA, src_b: 0, format: EVENT_PARA, access: SET,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 8, index: 0, kind: OTHER, src_a: REPORT_FLAG, src_b: 0, format: ENUM, access: SET,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 0, attr: 11, index: 0, kind: OTHER, src_a: REPORT_MODE, src_b: 0, format: ENUM, access: SET,
+  dar: 3, src_c: 0}
+rows:
+- {class: 2, oi: 8213, attr: 127, index: 0, kind: OTHER, src_a: REPORT_2015_STATE, src_b: 0, format: BIT32,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 4, oi: 16384, attr: 0, index: 0, kind: OTHER, src_a: TIME_ADJUST, src_b: 0, format: NAMED, access: ACTION,
+  dar: 4, src_c: 0}
+- {class: 4, oi: 17152, attr: 3, index: 0, kind: OTHER, src_a: METER_CLEAR, src_b: 0, format: NAMED, access: ACTION,
+  dar: 4, src_c: 0}
+- {class: 4, oi: 17152, attr: 4, index: 0, kind: OTHER, src_a: FACTORY_INIT, src_b: 0, format: NAMED,
+  access: ACTION, dar: 4, src_c: 0}
+- {class: 4, oi: 17152, attr: 5, index: 0, kind: OTHER, src_a: EVENT_INIT, src_b: 0, format: NAMED, access: ACTION,
+  dar: 4, src_c: 0}
+- {class: 8, oi: 32768, attr: 127, index: 0, kind: OTHER, src_a: ALARM_ON, src_b: 0, format: NAMED, access: ACTION,
+  dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 128, index: 0, kind: OTHER, src_a: ALARM_OFF, src_b: 0, format: NAMED, access: ACTION,
+  dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 129, index: 0, kind: OTHER, src_a: RELAY_TRIP, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 130, index: 0, kind: OTHER, src_a: RELAY_CLOSE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 131, index: 0, kind: OTHER, src_a: RELAY_CLOSE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 8, oi: 32769, attr: 127, index: 0, kind: OTHER, src_a: PROTECT_ON, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 8, oi: 32769, attr: 128, index: 0, kind: OTHER, src_a: PROTECT_OFF, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 15, oi: 61441, attr: 10, index: 0, kind: OTHER, src_a: SOFTWARE_COMPARE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 3, index: 0, kind: OTHER, src_a: ESAM_DATA, src_b: 0, format: NAMED, access: ACTION,
+  dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 4, index: 0, kind: OTHER, src_a: ESAM_KEY_WRITE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 5, index: 0, kind: OTHER, src_a: CONNECT_RESET, src_b: 0, format: DATETIME_S,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 7, index: 0, kind: OTHER, src_a: KEY_UPDATE, src_b: 0, format: NAMED, access: ACTION,
+  dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 9, index: 0, kind: OTHER, src_a: ESAM_KEY_WRITE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 11, index: 0, kind: OTHER, src_a: ESAM_SESSION, src_b: 0, format: NAMED,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61696, attr: 12, index: 0, kind: OTHER, src_a: ESAM_AUTH, src_b: 0, format: NAMED, access: ACTION,
+  dar: 255, src_c: 0}
+- {class: 15, oi: 61697, attr: 1, index: 0, kind: OTHER, src_a: SECURITY_MODE_RESET, src_b: 0, format: INTEGER,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61697, attr: 127, index: 0, kind: OTHER, src_a: SECURITY_MODE_LIST, src_b: 0, format: STRUCT_OI_U16,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61697, attr: 128, index: 0, kind: OTHER, src_a: SECURITY_MODE_LIST, src_b: 0, format: OI,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61697, attr: 129, index: 0, kind: OTHER, src_a: SECURITY_MODE_LIST, src_b: 0, format: ARRAY_OI_U16,
+  access: ACTION, dar: 255, src_c: 0}
+- {class: 15, oi: 61953, attr: 127, index: 0, kind: OTHER, src_a: RS485_BAUD, src_b: 0, format: NAMED,
+  access: ACTION, dar: 6, src_c: 0}
+- {class: 15, oi: 61954, attr: 127, index: 0, kind: OTHER, src_a: IR_BAUD, src_b: 0, format: NAMED, access: ACTION,
+  dar: 16, src_c: 0}
+- {class: 15, oi: 61957, attr: 127, index: 0, kind: OTHER, src_a: RELAY_MODE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 6, src_c: 0}
+- {class: 15, oi: 61959, attr: 127, index: 0, kind: OTHER, src_a: MULTIPORT_MODE, src_b: 0, format: NAMED,
+  access: ACTION, dar: 6, src_c: 0}
+- {class: 15, oi: 61961, attr: 128, index: 0, kind: OTHER, src_a: PLC_BAUD, src_b: 0, format: NAMED, access: ACTION,
+  dar: 16, src_c: 0}
+- {class: 15, oi: 62208, attr: 3, index: 0, kind: OTHER, src_a: DISPLAY_SCROLL, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 15, oi: 62208, attr: 4, index: 0, kind: OTHER, src_a: DISPLAY_SCROLL, src_b: 0, format: NAMED,
+  access: ACTION, dar: 3, src_c: 0}
+- {class: 15, oi: 62208, attr: 5, index: 0, kind: OTHER, src_a: DISPLAY_VIEW, src_b: 0, format: NAMED,
+  access: ACTION, dar: 8, src_c: 0}
+- {class: 15, oi: 62208, attr: 6, index: 0, kind: OTHER, src_a: DISPLAY_FULLSCREEN, src_b: 0, format: NAMED,
+  access: ACTION, dar: 8, src_c: 0}
+- {class: 15, oi: 62209, attr: 3, index: 0, kind: OTHER, src_a: DISPLAY_SCROLL, src_b: 0, format: NAMED,
+  access: ACTION, dar: 7, src_c: 0}
+- {class: 15, oi: 62209, attr: 4, index: 0, kind: OTHER, src_a: DISPLAY_SCROLL, src_b: 0, format: NAMED,
+  access: ACTION, dar: 7, src_c: 0}
+- {class: 15, oi: 62209, attr: 5, index: 0, kind: OTHER, src_a: DISPLAY_VIEW, src_b: 0, format: NAMED,
+  access: ACTION, dar: 8, src_c: 0}
+- {class: 15, oi: 62209, attr: 6, index: 0, kind: OTHER, src_a: DISPLAY_FULLSCREEN, src_b: 0, format: NAMED,
+  access: ACTION, dar: 8, src_c: 0}
+- {class: 0, oi: 0, attr: 1, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: 0, format: NAME,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 0, attr: 2, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: RATE_INDEX, format: ARR_RATE_I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 0, attr: 2, index: 1, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: RATE_INDEX, format: RATE_I32,
+  access: GET, dar: 4, src_c: 0}
+- {class: 0, oi: 0, attr: 3, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 0, attr: 4, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: RATE_INDEX, format: ARR_RATE_I64,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 0, attr: 4, index: 1, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: RATE_INDEX, format: RATE_I64,
+  access: GET, dar: 4, src_c: 0}
+- {class: 0, oi: 0, attr: 5, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_SIGNED, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 16, attr: 1, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: 0, format: NAME,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 16, attr: 2, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: ARR_RATE_U32, access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 16, attr: 2, index: 1, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: RATE_U32, access: GET, dar: 4, src_c: 0}
+- {class: 0, oi: 16, attr: 3, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 16, attr: 4, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: ARR_RATE_U64, access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 16, attr: 4, index: 1, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: RATE_U64, access: GET, dar: 4, src_c: 0}
+- {class: 0, oi: 16, attr: 5, index: 0, kind: ENERGY, src_a: ACTIVE_ENERGY_UNSIGNED, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 32, attr: 1, index: 0, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: 0, format: NAME,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 32, attr: 2, index: 0, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: ARR_RATE_U32, access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 32, attr: 2, index: 1, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: RATE_U32, access: GET, dar: 4, src_c: 0}
+- {class: 0, oi: 32, attr: 3, index: 0, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 32, attr: 4, index: 0, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: ARR_RATE_U64, access: GET, dar: 6, src_c: 0}
+- {class: 0, oi: 32, attr: 4, index: 1, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: RATE_INDEX,
+  format: RATE_U64, access: GET, dar: 4, src_c: 0}
+- {class: 0, oi: 32, attr: 5, index: 0, kind: ENERGY, src_a: REACTIVE_ENERGY_UNSIGNED, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 1, oi: 4352, attr: 1, index: 0, kind: DEMAND, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 1, oi: 4352, attr: 2, index: 0, kind: DEMAND, src_a: DEMAND_VIEW, src_b: 0, format: STRUCT6_DEMAND,
+  access: GET, dar: 6, src_c: 0}
+- {class: 1, oi: 4352, attr: 3, index: 0, kind: DEMAND, src_a: DEMAND_VIEW, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8192, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8192, attr: 2, index: 0, kind: VARIABLE, src_a: VOLTAGE_AC, src_b: 0, format: ARR1_U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8192, attr: 2, index: 1, kind: VARIABLE, src_a: VOLTAGE_AC, src_b: 0, format: U16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8192, attr: 3, index: 0, kind: VARIABLE, src_a: VOLTAGE_AC, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8193, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8193, attr: 2, index: 0, kind: VARIABLE, src_a: CURRENT_L, src_b: 0, format: ARR1_I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8193, attr: 2, index: 1, kind: VARIABLE, src_a: CURRENT_L, src_b: 0, format: I32, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8193, attr: 3, index: 0, kind: VARIABLE, src_a: CURRENT_L, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8193, attr: 4, index: 0, kind: VARIABLE, src_a: CURRENT_N, src_b: 0, format: I32, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8196, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8196, attr: 2, index: 0, kind: VARIABLE, src_a: ACTIVE_POWER, src_b: 0, format: ARR2_I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8196, attr: 2, index: 1, kind: VARIABLE, src_a: ACTIVE_POWER, src_b: 0, format: I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8196, attr: 2, index: 2, kind: VARIABLE, src_a: ACTIVE_POWER, src_b: 0, format: I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8196, attr: 3, index: 0, kind: VARIABLE, src_a: ACTIVE_POWER, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8198, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8198, attr: 2, index: 0, kind: VARIABLE, src_a: APPARENT_POWER, src_b: 0, format: ARR2_I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8198, attr: 2, index: 1, kind: VARIABLE, src_a: APPARENT_POWER, src_b: 0, format: I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8198, attr: 2, index: 2, kind: VARIABLE, src_a: APPARENT_POWER, src_b: 0, format: I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8198, attr: 3, index: 0, kind: VARIABLE, src_a: APPARENT_POWER, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8199, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8199, attr: 2, index: 0, kind: VARIABLE, src_a: ACTIVE_AVG_POWER, src_b: 0, format: ARR2_I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8199, attr: 2, index: 1, kind: VARIABLE, src_a: ACTIVE_AVG_POWER, src_b: 0, format: I32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8199, attr: 3, index: 0, kind: VARIABLE, src_a: ACTIVE_AVG_POWER, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8202, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8202, attr: 2, index: 0, kind: VARIABLE, src_a: POWER_FACTOR, src_b: 0, format: ARR2_I16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8202, attr: 2, index: 1, kind: VARIABLE, src_a: POWER_FACTOR, src_b: 0, format: I16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8202, attr: 2, index: 2, kind: VARIABLE, src_a: POWER_FACTOR, src_b: 0, format: I16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8202, attr: 3, index: 0, kind: VARIABLE, src_a: POWER_FACTOR, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8207, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8207, attr: 2, index: 0, kind: VARIABLE, src_a: FREQUENCY, src_b: 0, format: U16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8207, attr: 3, index: 0, kind: VARIABLE, src_a: FREQUENCY, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8208, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8208, attr: 2, index: 0, kind: VARIABLE, src_a: TEMPERATURE, src_b: 0, format: I16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8208, attr: 3, index: 0, kind: VARIABLE, src_a: TEMPERATURE, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8209, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8209, attr: 2, index: 0, kind: VARIABLE, src_a: VOLTAGE_BATTERY, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8209, attr: 3, index: 0, kind: VARIABLE, src_a: VOLTAGE_BATTERY, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8211, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8211, attr: 2, index: 0, kind: VARIABLE, src_a: PARAM_BAT_USE_TIME, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8211, attr: 3, index: 0, kind: VARIABLE, src_a: PARAM_BAT_USE_TIME, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 0, kind: VARIABLE, src_a: RUN_STATE, src_b: 0, format: ARR7_BIT16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 1, kind: VARIABLE, src_a: RUN_STATE, src_b: 1, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 2, kind: VARIABLE, src_a: RUN_STATE, src_b: 2, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 3, kind: VARIABLE, src_a: RUN_STATE, src_b: 3, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 4, kind: VARIABLE, src_a: RUN_STATE, src_b: 4, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 5, kind: VARIABLE, src_a: RUN_STATE, src_b: 5, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 6, kind: VARIABLE, src_a: RUN_STATE, src_b: 6, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 2, index: 7, kind: VARIABLE, src_a: RUN_STATE, src_b: 7, format: BIT16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8212, attr: 3, index: 0, kind: VARIABLE, src_a: RUN_STATE, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8213, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8213, attr: 2, index: 0, kind: VARIABLE, src_a: REPORT_2015_STATE, src_b: 0, format: BIT32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8213, attr: 3, index: 0, kind: VARIABLE, src_a: REPORT_2015_STATE, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8213, attr: 4, index: 0, kind: VARIABLE, src_a: REPORT_2015_MODE, src_b: 0, format: BIT32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8213, attr: 5, index: 0, kind: VARIABLE, src_a: EVENT_REPORT_FLAG, src_b: 0, format: EVENT_REPORT_FLAG,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8222, attr: 2, index: 0, kind: VARIABLE, src_a: RTC, src_b: 0, format: DATETIME_S, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8224, attr: 2, index: 0, kind: VARIABLE, src_a: RTC, src_b: 0, format: DATETIME_S, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8225, attr: 2, index: 0, kind: VARIABLE, src_a: RTC, src_b: 0, format: DATETIME_S, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8226, attr: 2, index: 0, kind: VARIABLE, src_a: RECORD_SEQ_EVENT, src_b: 0, format: U32_ONES,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8227, attr: 2, index: 0, kind: VARIABLE, src_a: RECORD_SEQ_FREEZE, src_b: 0, format: U32_ONES,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8228, attr: 2, index: 0, kind: VARIABLE, src_a: 'NULL', src_b: 0, format: 'NULL', access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8241, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8241, attr: 2, index: 0, kind: VARIABLE, src_a: MONTH_ENERGY, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8241, attr: 3, index: 0, kind: VARIABLE, src_a: MONTH_ENERGY, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8256, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8256, attr: 2, index: 0, kind: VARIABLE, src_a: CMD_DOSTATE, src_b: 0, format: BIT16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8256, attr: 3, index: 0, kind: VARIABLE, src_a: CMD_DOSTATE, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8257, attr: 1, index: 0, kind: VARIABLE, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8257, attr: 2, index: 0, kind: VARIABLE, src_a: CMD_ERRSTATE, src_b: 0, format: BIT16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 2, oi: 8257, attr: 3, index: 0, kind: VARIABLE, src_a: CMD_ERRSTATE, src_b: 0, format: SCALER_UNIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 1, index: 0, kind: EVENT, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 2, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: ARRAY_EVENT_OBJ,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 3, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: STRUCT4_COUNT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 4, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 5, index: 0, kind: EVENT, src_a: EVENT_PARA, src_b: 0, format: EVENT_PARA,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 7, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: NAMED,
+  access: GET, dar: 3, src_c: 0}
+- {class: 3, oi: 12293, attr: 10, index: 0, kind: EVENT, src_a: CURRENT_VALUE, src_b: 0, format: STRUCT4_VALUE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 11, index: 0, kind: EVENT, src_a: REPORT_FLAG, src_b: 0, format: ENUM, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 12, index: 0, kind: EVENT, src_a: RECORD_CATALOG, src_b: 0, format: BOOL,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 14, index: 0, kind: EVENT, src_a: TIME_STATUS, src_b: 0, format: STRUCT4_TIME,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 12293, attr: 15, index: 0, kind: EVENT, src_a: REPORT_MODE, src_b: 0, format: ENUM, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 13056, attr: 2, index: 0, kind: EVENT, src_a: 'NULL', src_b: 0, format: 'NULL', access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 13058, attr: 2, index: 6, kind: EVENT, src_a: PARAM_METERWR_LIST, src_b: 0, format: OCT_52,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13068, attr: 2, index: 6, kind: EVENT, src_a: PARAM_EVENTCLR_LIST, src_b: 0, format: OCT_7,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13076, attr: 2, index: 6, kind: EVENT, src_a: PARAM_SET_DAYTAB_OAD, src_b: 0, format: OCT_5,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13076, attr: 2, index: 7, kind: EVENT, src_a: PARAM_BEFOR_SET_DAYTAB, src_b: 0, format: OCT_114,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13077, attr: 2, index: 6, kind: EVENT, src_a: PARAM_SET_HOLIDAY_OAD, src_b: 0, format: OCT_5,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13077, attr: 2, index: 7, kind: EVENT, src_a: PARAM_BEFOR_SET_HOLIDAY, src_b: 0, format: OCT_10,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13088, attr: 1, index: 0, kind: EVENT, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 3, oi: 13088, attr: 2, index: 0, kind: EVENT, src_a: REPORT_STORAGE, src_b: 0, format: ARRAY_OAD,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13088, attr: 2, index: 1, kind: EVENT, src_a: REPORT_STORAGE, src_b: 1, format: OAD,
+  access: GET, dar: 6, src_c: 0}
+- {class: 3, oi: 13088, attr: 3, index: 0, kind: EVENT, src_a: EVENT_OAD_LIST, src_b: 0, format: ARRAY_OI,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 2, index: 0, kind: PARAM, src_a: RTC, src_b: 0, format: DATETIME_S, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 5, index: 0, kind: PARAM, src_a: LIMIT_T_MIN, src_b: 0, format: STRUCT2_LIMIT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 5, index: 1, kind: PARAM, src_a: LIMIT_T_MIN, src_b: 0, format: U16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 5, index: 2, kind: PARAM, src_a: LIMIT_T_MAX, src_b: 0, format: U16, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 34, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_TIME, src_b: 0, format: OCT_7,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 66, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_TIME, src_b: 0, format: OCT_7,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 98, index: 0, kind: PARAM, src_a: PARAM_AFTER_SET_TIME, src_b: 0, format: OCT_7,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 130, index: 0, kind: PARAM, src_a: PARAM_AFTER_SET_TIME, src_b: 0, format: OCT_7,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16385, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16385, attr: 2, index: 0, kind: PARAM, src_a: MBASE_TSA, src_b: 0, format: OCT_6, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16386, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16386, attr: 2, index: 0, kind: PARAM, src_a: MBASE_METER_NO, src_b: 0, format: OCT_6,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16387, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16388, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 0, kind: PARAM, src_a: PARAM_LOCATION1, src_b: 0, format: STRUCT3_LOCATION,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 1, kind: PARAM, src_a: PARAM_LOCATION1, src_b: 0, format: OCT_10,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 2, kind: PARAM, src_a: PARAM_LOCATION2, src_b: 0, format: OCT_10,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 3, kind: PARAM, src_a: PARAM_LOCATION3, src_b: 0, format: OCT_5,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 0, kind: PARAM, src_a: LCD_STRUCT, src_b: 0, format: STRUCT7_LCD,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 1, kind: PARAM, src_a: LCD_POWERON_ALL_DIS_TIME, src_b: 0, format: U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 2, kind: PARAM, src_a: LCD_BACKLIGHT_KEY_TIME, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 3, kind: PARAM, src_a: LCD_CHECKDIS_KEEP_SEC, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 4, kind: PARAM, src_a: LCD_NOPOWER_KEY_KEEP_SEC, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 5, kind: PARAM, src_a: ENERGY_POINT, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 6, kind: PARAM, src_a: POWER_POINT, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 7, kind: PARAM, src_a: LCD_12_MEAN, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16392, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16393, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16396, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 0, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: STRUCT6_U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 1, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 1, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 2, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 2, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 3, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 3, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 4, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 4, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 5, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 5, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16400, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16401, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16401, attr: 2, index: 0, kind: PARAM, src_a: HOLIDAY_TABLE, src_b: 0, format: ARRAY_HOLIDAY,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16401, attr: 2, index: 1, kind: PARAM, src_a: HOLIDAY_TABLE, src_b: 1, format: STRUCT_DATE_ENUM,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16402, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16403, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16403, attr: 34, index: 0, kind: PARAM, src_a: PARAM_4013_22, src_b: 0, format: OCT_2,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16404, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16404, attr: 2, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_SEASON, src_b: 0, format: OCT_114,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16404, attr: 2, index: 1, kind: PARAM, src_a: SEASON_TABLE0, src_b: 1, format: STRUCT3_U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16405, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16405, attr: 2, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_SEASON, src_b: 0, format: OCT_114,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16405, attr: 2, index: 1, kind: PARAM, src_a: SEASON_TABLE1, src_b: 1, format: STRUCT3_U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16405, attr: 34, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_SEASON, src_b: 0, format: OCT_114,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16406, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16406, attr: 2, index: 0, kind: PARAM, src_a: DAY_TABLE00, src_b: 0, format: ARRAY_DAY,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16406, attr: 2, index: 1, kind: PARAM, src_a: DAY_TABLE00, src_b: 1, format: ARRAY_DAY_TABLE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16407, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16407, attr: 2, index: 0, kind: PARAM, src_a: DAY_TABLE10, src_b: 0, format: ARRAY_DAY,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16407, attr: 2, index: 1, kind: PARAM, src_a: DAY_TABLE10, src_b: 1, format: ARRAY_DAY_TABLE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16412, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16413, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16642, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16643, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16644, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16645, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16646, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16646, attr: 3, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16646, attr: 4, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16647, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16649, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16651, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16657, attr: 2, index: 0, kind: CUSTOM, src_a: PARAM_GENERAL, src_b: 0, format: NAMED,
+  access: GET, dar: 6}
+- {class: 4, oi: 16658, attr: 2, index: 0, kind: PARAM, src_a: MBASE_ACTIVE_ENERGY_CAL_WORD, src_b: 0,
+  format: U8, access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16658, attr: 34, index: 0, kind: PARAM, src_a: PARAM_4112_22, src_b: 0, format: OCT_3,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16662, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16662, attr: 2, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_BALANCE, src_b: 0, format: OCT_20,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16662, attr: 2, index: 1, kind: PARAM, src_a: BALANCE_TIME, src_b: 1, format: STRUCT2_U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 16662, attr: 34, index: 0, kind: PARAM, src_a: PARAM_BEFOR_SET_BALANCE, src_b: 0, format: OCT_20,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 0, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 2, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 3, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 4, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 5, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 6, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 7, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 8, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 9, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17152, attr: 10, index: 0, kind: PARAM, src_a: GET4300_PARA, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 1, index: 0, kind: PARAM, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 0, kind: PARAM, src_a: CONNECT, src_b: 0, format: STRUCT7_CONNECT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 1, kind: PARAM, src_a: CONNECT_PRO_VER, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 2, kind: PARAM, src_a: CONNECT_CLIENT_APDU, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 3, kind: PARAM, src_a: CONNECT_CLIENT_APDU, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 4, kind: PARAM, src_a: CONNECT_CONFORMANCE, src_b: 0, format: BIT_64,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 5, kind: PARAM, src_a: CONNECT_FUNCTION, src_b: 0, format: BIT_129,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 6, kind: PARAM, src_a: CONNECT_TIMEOUT, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 3, index: 7, kind: PARAM, src_a: CONNECT_ELEMENT7, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 4, index: 0, kind: PARAM, src_a: CLIENT_ADDR, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 17408, attr: 5, index: 0, kind: PARAM, src_a: CONNECT_MODE, src_b: 0, format: ENUM, access: GET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 17409, attr: 2, index: 0, kind: PARAM, src_a: NAMED, src_b: 0, format: NAMED, access: GET,
+  dar: 3, src_c: 0}
+- {class: 6, oi: 24576, attr: 0, index: 0, kind: MONITOR, src_a: COLLECTION_VOLTAGE, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 6, oi: 24576, attr: 2, index: 0, kind: MONITOR, src_a: COLLECTION_VOLTAGE, src_b: 0, format: ARR1_U16_STALE2,
+  access: GET, dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 1, index: 0, kind: CONTROL, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 0, kind: CONTROL, src_a: IMAX_PROTECT_VALUE, src_b: 0, format: STRUCT2_IMAX,
+  access: GET, dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 1, kind: CONTROL, src_a: IMAX_PROTECT_VALUE, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 2, kind: CONTROL, src_a: IMAX_PROTECT_TIME, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 3, kind: CONTROL, src_a: ALARM_STATE, src_b: 0, format: BIT8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 4, index: 0, kind: CONTROL, src_a: ALARM_STATE, src_b: 0, format: BIT8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 8, oi: 32768, attr: 5, index: 0, kind: CONTROL, src_a: CMD_STATE, src_b: 0, format: BIT8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 8, oi: 32769, attr: 1, index: 0, kind: CONTROL, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 8, oi: 32769, attr: 2, index: 0, kind: CONTROL, src_a: RELAY_PROTECT, src_b: 0, format: ENUM,
+  access: GET, dar: 6, src_c: 0}
+- {class: 14, oi: 57344, attr: 0, index: 0, kind: MONITOR, src_a: MONITOR_VOLTAGE, src_b: 0, format: NAMED,
+  access: GET, dar: 6, src_c: 0}
+- {class: 14, oi: 57344, attr: 2, index: 0, kind: MONITOR, src_a: MONITOR_VOLTAGE, src_b: 0, format: ARR1_U16_STALE2,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 2, index: 0, kind: OTHER, src_a: ESAM_SERIAL, src_b: 0, format: OCT_8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 3, index: 0, kind: OTHER, src_a: ESAM_VERSION, src_b: 0, format: OCT_8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 4, index: 0, kind: OTHER, src_a: PARAM_BEFOR_SET_KEY_VER, src_b: 0, format: OCT_18,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 5, index: 0, kind: OTHER, src_a: SESSION_TIMEOUT, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 6, index: 0, kind: OTHER, src_a: SESSION_REMAINING, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 7, index: 0, kind: OTHER, src_a: SESSION_COUNTERS, src_b: 0, format: STRUCT_COUNTER,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 14, index: 0, kind: OTHER, src_a: PARAM_IR_AUTHEN_TIME, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 15, index: 0, kind: OTHER, src_a: IR_AUTH_REMAINING, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 17, index: 0, kind: OTHER, src_a: AUTH_ON, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 18, index: 0, kind: OTHER, src_a: TERMINAL_ADDR, src_b: 0, format: OCT_6,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 19, index: 0, kind: OTHER, src_a: BCAST_COUNTER, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 20, index: 0, kind: OTHER, src_a: TERM_SESSION_COUNTER, src_b: 0, format: U32,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61696, attr: 21, index: 0, kind: OTHER, src_a: TERM_SESSION_TIME, src_b: 0, format: STRUCT_SESSION_TIME,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61697, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61697, attr: 2, index: 0, kind: OTHER, src_a: PARAM_SECURITY_MODE, src_b: 0, format: ENUM,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61697, attr: 3, index: 0, kind: OTHER, src_a: PARAM_SECURITY_EXDATA, src_b: 0, format: ARRAY_EXDATA,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61953, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61953, attr: 2, index: 0, kind: OTHER, src_a: RS485_MODULE, src_b: 0, format: ARR1_COMM_MODULE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61953, attr: 2, index: 1, kind: OTHER, src_a: RS485_MODULE, src_b: 0, format: COMM_MODULE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61953, attr: 3, index: 0, kind: OTHER, src_a: RS485_MODULE, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61954, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61954, attr: 2, index: 0, kind: OTHER, src_a: IR_MODULE, src_b: 0, format: ARR1_COMM_MODULE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61954, attr: 2, index: 1, kind: OTHER, src_a: IR_MODULE, src_b: 0, format: COMM_MODULE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61954, attr: 3, index: 0, kind: OTHER, src_a: IR_MODULE, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61957, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61957, attr: 2, index: 0, kind: OTHER, src_a: RELAY_OUT, src_b: 0, format: ARR_RELAY_OUT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61957, attr: 2, index: 1, kind: OTHER, src_a: RELAY_OUT, src_b: 0, format: RELAY_OUT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61957, attr: 3, index: 0, kind: OTHER, src_a: RELAY_OUT, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61959, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61959, attr: 2, index: 0, kind: OTHER, src_a: MUL_PORT, src_b: 0, format: ARR_MULPORT,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61959, attr: 3, index: 0, kind: OTHER, src_a: MUL_PORT, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61961, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 61961, attr: 2, index: 0, kind: OTHER, src_a: PLC_MODULE, src_b: 0, format: ARR1_COMM_MODULE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61961, attr: 2, index: 1, kind: OTHER, src_a: PLC_MODULE, src_b: 0, format: COMM_MODULE,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 61961, attr: 3, index: 0, kind: OTHER, src_a: PLC_MODULE, src_b: 0, format: U8, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 2, index: 0, kind: OTHER, src_a: AUTO_DISPLAY_LIST, src_b: 0, format: DISPLAY_LIST,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 2, index: 1, kind: OTHER, src_a: AUTO_DISPLAY_LIST, src_b: 0, format: CSD_ENTRY,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 3, index: 0, kind: OTHER, src_a: AUTO_DISPLAY_KEEP_SEC, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 4, index: 0, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: STRUCT2_U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 4, index: 1, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 4, index: 2, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 1, index: 0, kind: OTHER, src_a: NAME, src_b: 0, format: NAME, access: GET,
+  dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 2, index: 0, kind: OTHER, src_a: KEY_DISPLAY_LIST, src_b: 0, format: DISPLAY_LIST,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 2, index: 1, kind: OTHER, src_a: KEY_DISPLAY_LIST, src_b: 0, format: CSD_ENTRY,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 3, index: 0, kind: OTHER, src_a: KEY_DISPLAY_KEEP_SEC, src_b: 0, format: U16,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 4, index: 0, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: STRUCT2_U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 4, index: 1, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 4, index: 2, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: U8,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 65534, attr: 0, index: 0, kind: OTHER, src_a: PARAM_METERWR645_LIST, src_b: 0, format: OCT_N,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 65534, attr: 0, index: 1, kind: OTHER, src_a: MBASE_HANDLER_CODE, src_b: 0, format: OCT_N,
+  access: GET, dar: 6, src_c: 0}
+- {class: 15, oi: 65535, attr: 2, index: 0, kind: OTHER, src_a: RESET_INFO, src_b: 0, format: U32, access: GET,
+  dar: 6, src_c: 0}
+- {class: 2, oi: 8213, attr: 4, index: 0, kind: OTHER, src_a: REPORT_2015_MODE, src_b: 0, format: BIT32,
+  access: SET, dar: 3, src_c: 0}
+- {class: 2, oi: 8213, attr: 5, index: 0, kind: OTHER, src_a: EVENT_REPORT_FLAG, src_b: 0, format: NAMED,
+  access: SET, dar: 3, src_c: 0}
+- {class: 3, oi: 12293, attr: 2, index: 0, kind: OTHER, src_a: EVENT_OBJ, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 12293, attr: 5, index: 0, kind: OTHER, src_a: EVENT_PARA, src_b: 0, format: EVENT_PARA,
+  access: SET, dar: 3, src_c: 0}
+- {class: 3, oi: 12293, attr: 11, index: 0, kind: OTHER, src_a: REPORT_FLAG, src_b: 0, format: ENUM, access: SET,
+  dar: 3, src_c: 0}
+- {class: 3, oi: 12293, attr: 15, index: 0, kind: OTHER, src_a: REPORT_MODE, src_b: 0, format: ENUM, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16384, attr: 2, index: 0, kind: PARAM, src_a: TIME_SET, src_b: 0, format: DATETIME_S,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16384, attr: 5, index: 0, kind: PARAM, src_a: LIMIT_T_MIN, src_b: 0, format: STRUCT2_LIMIT,
+  access: SET, dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 5, index: 1, kind: PARAM, src_a: LIMIT_T_MIN, src_b: 0, format: U16, access: SET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16384, attr: 5, index: 2, kind: PARAM, src_a: LIMIT_T_MAX, src_b: 0, format: U16, access: SET,
+  dar: 6, src_c: 0}
+- {class: 4, oi: 16385, attr: 2, index: 0, kind: PARAM, src_a: MBASE_TSA, src_b: 0, format: OCT_6, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16386, attr: 0, index: 0, kind: PARAM, src_a: REJECT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16387, attr: 0, index: 0, kind: PARAM, src_a: REJECT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 0, kind: PARAM, src_a: LOCATION, src_b: 0, format: STRUCT3_LOCATION,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 1, kind: PARAM, src_a: PARAM_LOCATION1, src_b: 0, format: OCT_10,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 2, kind: PARAM, src_a: PARAM_LOCATION2, src_b: 0, format: OCT_10,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16388, attr: 2, index: 3, kind: PARAM, src_a: PARAM_LOCATION3, src_b: 0, format: OCT_5,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 0, kind: PARAM, src_a: LCD_STRUCT, src_b: 0, format: STRUCT7_LCD,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 1, kind: PARAM, src_a: LCD_POWERON_ALL_DIS_TIME, src_b: 0, format: U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 2, kind: PARAM, src_a: LCD_BACKLIGHT_KEY_TIME, src_b: 0, format: U16,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 3, kind: PARAM, src_a: LCD_CHECKDIS_KEEP_SEC, src_b: 0, format: U16,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 4, kind: PARAM, src_a: LCD_NOPOWER_KEY_KEEP_SEC, src_b: 0, format: U16,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 5, kind: PARAM, src_a: ENERGY_POINT, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 6, kind: PARAM, src_a: POWER_POINT, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16391, attr: 2, index: 7, kind: PARAM, src_a: LCD_12_MEAN, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16392, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_SEASON_CHANGE_TIME, src_b: 0,
+  format: OCT_7, access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16393, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_DAY_CHANGE_TIME, src_b: 0,
+  format: OCT_7, access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 0, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: STRUCT6_U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 1, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 2, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 3, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 4, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16396, attr: 2, index: 5, kind: PARAM, src_a: SEASONDAY_PARA, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16399, attr: 0, index: 0, kind: PARAM, src_a: REJECT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16401, attr: 2, index: 1, kind: PARAM, src_a: HOLIDAY_TABLE, src_b: 0, format: STRUCT_DATE_ENUM,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16402, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_WEEKEND, src_b: 0, format: BIT16,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16403, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_WEEKEND_FEE, src_b: 0, format: U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16404, attr: 2, index: 0, kind: PARAM, src_a: SEASON_TABLE0, src_b: 0, format: OCT_42,
+  access: SET, dar: 17, src_c: 0}
+- {class: 4, oi: 16404, attr: 2, index: 1, kind: PARAM, src_a: SEASON_TABLE0, src_b: 0, format: STRUCT3_U8,
+  access: SET, dar: 17, src_c: 0}
+- {class: 4, oi: 16405, attr: 2, index: 0, kind: PARAM, src_a: SEASON_TABLE1, src_b: 0, format: OCT_42,
+  access: SET, dar: 17, src_c: 0}
+- {class: 4, oi: 16405, attr: 2, index: 1, kind: PARAM, src_a: SEASON_TABLE1, src_b: 0, format: STRUCT3_U8,
+  access: SET, dar: 17, src_c: 0}
+- {class: 4, oi: 16406, attr: 2, index: 1, kind: PARAM, src_a: DAY_TABLE00, src_b: 0, format: ARRAY_DAY_TABLE,
+  access: SET, dar: 18, src_c: 0}
+- {class: 4, oi: 16407, attr: 2, index: 1, kind: PARAM, src_a: DAY_TABLE10, src_b: 0, format: ARRAY_DAY_TABLE,
+  access: SET, dar: 18, src_c: 0}
+- {class: 4, oi: 16412, attr: 0, index: 0, kind: PARAM, src_a: REJECT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16413, attr: 0, index: 0, kind: PARAM, src_a: REJECT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 4, oi: 16642, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_PULSE_WIDTH, src_b: 0, format: U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16643, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_ASSETS_MAN, src_b: 0, format: VISIBLE_32,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16644, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_ASCII_UN, src_b: 0, format: OCT_6,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16645, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_ASCII_IB, src_b: 0, format: OCT_6,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16646, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_ASCII_IMAX, src_b: 0, format: OCT_6,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16647, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_ASCII_ACCURACY, src_b: 0,
+  format: OCT_4, access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16649, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_METER_CONST, src_b: 0, format: OCT_4,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16651, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_METER_TYPE, src_b: 0, format: VISIBLE_32,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16657, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_SOFTWARE_NO, src_b: 0, format: VISIBLE_16,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16658, attr: 2, index: 0, kind: PARAM, src_a: PARAM_ACTIVE_ENERGY_CAL_WORD, src_b: 0,
+  format: BIT32, access: SET, dar: 7, src_c: 0}
+- {class: 4, oi: 16662, attr: 2, index: 0, kind: PARAM, src_a: BALANCE_TIME, src_b: 0, format: STRUCT2_U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 16662, attr: 2, index: 1, kind: PARAM, src_a: BALANCE_TIME, src_b: 0, format: STRUCT2_U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 2, index: 0, kind: PARAM, src_a: DEVICE_DESCRIPTOR, src_b: 0, format: OCT_32,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 3, index: 0, kind: PARAM, src_a: FACTORY_INFO, src_b: 0, format: STRUCT6_FACTORY,
+  access: SET, dar: 7, src_c: 0}
+- {class: 4, oi: 17152, attr: 4, index: 0, kind: PARAM, src_a: PRODUCED_DATE, src_b: 0, format: DATETIME_S,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 6, index: 0, kind: PARAM, src_a: PROTOCOL_LIST, src_b: 0, format: ARRAY_PROTOCOL,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 6, index: 1, kind: PARAM, src_a: PROTOCOL_LIST, src_b: 0, format: ARRAY_PROTOCOL,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 6, index: 2, kind: PARAM, src_a: PROTOCOL_LIST, src_b: 0, format: ARRAY_PROTOCOL,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 6, index: 3, kind: PARAM, src_a: PROTOCOL_LIST, src_b: 0, format: ARRAY_PROTOCOL,
+  access: SET, dar: 3, src_c: 0}
+- {class: 4, oi: 17152, attr: 7, index: 0, kind: PARAM, src_a: FOLLOW_REPORT_EN, src_b: 0, format: BOOL,
+  access: SET, dar: 7, src_c: 0}
+- {class: 4, oi: 17152, attr: 8, index: 0, kind: PARAM, src_a: ACTIVE_REPORT_EN, src_b: 0, format: BOOL,
+  access: SET, dar: 7, src_c: 0}
+- {class: 4, oi: 17152, attr: 10, index: 0, kind: PARAM, src_a: REPORT_CHANNEL, src_b: 0, format: ARRAY_OAD,
+  access: SET, dar: 255, src_c: 0}
+- {class: 4, oi: 17409, attr: 2, index: 0, kind: PARAM, src_a: GENERAL_SET4_PASSWORD, src_b: 0, format: OCT_8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20480, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20481, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_60, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20482, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_60, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20483, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_24, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20484, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_28, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20485, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20486, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_12, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20488, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20489, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20490, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20491, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 5, oi: 20497, attr: 3, index: 0, kind: OTHER, src_a: PERIOD_0_1, src_b: 0, format: ARRAY_FROZEN_OBJ,
+  access: SET, dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 0, kind: CONTROL, src_a: IMAX_PROTECT_VALUE, src_b: 0, format: STRUCT2_IMAX,
+  access: SET, dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 1, kind: CONTROL, src_a: IMAX_PROTECT_VALUE, src_b: 0, format: U32,
+  access: SET, dar: 3, src_c: 0}
+- {class: 8, oi: 32768, attr: 2, index: 2, kind: CONTROL, src_a: IMAX_PROTECT_TIME, src_b: 0, format: U16,
+  access: SET, dar: 3, src_c: 0}
+- {class: 8, oi: 32769, attr: 2, index: 0, kind: CONTROL, src_a: RELAY_PROTECT, src_b: 0, format: NAMED,
+  access: SET, dar: 3, src_c: 0}
+- {class: 15, oi: 61696, attr: 14, index: 0, kind: OTHER, src_a: PARAM_IR_AUTHEN_TIME, src_b: 0, format: U32,
+  access: SET, dar: 6, src_c: 0}
+- {class: 15, oi: 61697, attr: 2, index: 0, kind: OTHER, src_a: PARAM_SECURITY_MODE, src_b: 0, format: U8,
+  access: SET, dar: 3, src_c: 0}
+- {class: 15, oi: 61697, attr: 3, index: 0, kind: OTHER, src_a: PARAM_SECURITY_EXDATA, src_b: 0, format: ARRAY_EXDATA,
+  access: SET, dar: 3, src_c: 0}
+- {class: 15, oi: 61953, attr: 0, index: 0, kind: OTHER, src_a: RS485_MODULE, src_b: 0, format: NAMED,
+  access: SET, dar: 3, src_c: 0}
+- {class: 15, oi: 61954, attr: 0, index: 0, kind: OTHER, src_a: IR_MODULE, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 15, oi: 61957, attr: 0, index: 0, kind: OTHER, src_a: RELAY_OUT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 15, oi: 61959, attr: 0, index: 0, kind: OTHER, src_a: MUL_PORT, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 15, oi: 61961, attr: 0, index: 0, kind: OTHER, src_a: PLC_MODULE, src_b: 0, format: NAMED, access: SET,
+  dar: 3, src_c: 0}
+- {class: 15, oi: 62208, attr: 2, index: 1, kind: OTHER, src_a: AUTO_DISPLAY_LIST, src_b: 0, format: CSD_ENTRY,
+  access: SET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 3, index: 0, kind: OTHER, src_a: AUTO_DISPLAY_KEEP_SEC, src_b: 0, format: U16,
+  access: SET, dar: 6, src_c: 0}
+- {class: 15, oi: 62208, attr: 4, index: 0, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: NAMED,
+  access: SET, dar: 3, src_c: 0}
+- {class: 15, oi: 62209, attr: 2, index: 1, kind: OTHER, src_a: KEY_DISPLAY_LIST, src_b: 0, format: CSD_ENTRY,
+  access: SET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 3, index: 0, kind: OTHER, src_a: KEY_DISPLAY_KEEP_SEC, src_b: 0, format: U16,
+  access: SET, dar: 6, src_c: 0}
+- {class: 15, oi: 62209, attr: 4, index: 0, kind: OTHER, src_a: DISPLAY_COUNTS, src_b: 0, format: NAMED,
+  access: SET, dar: 3, src_c: 0}
+- {class: 15, oi: 65535, attr: 2, index: 0, kind: OTHER, src_a: FACTORY_MODE, src_b: 0, format: U8, access: SET,
+  dar: 3, src_c: 0}
+capture_oads: [538837504, 538968576, 539034112, 539099648, 539165184, 539230720, 805635840, 806420992,
+  806486528, 806552064, 806683136, 806748672, 806814208, 806879744, 806945280, 807010816, 807076352, 807338496,
+  807404032, 807469568, 807535104, 807666176, 807731712, 807797248, 807862784, 807928320, 807993856, 808124928,
+  808190464, 808321536, 808387072, 809239040, 809501184, 855638528, 855769606, 856424966, 856687110, 856687111,
+  856687112, 856687113, 856752646, 856949254, 856949255, 857014790, 857014791, 1342177792, 1342308864,
+  1342374400, 1342439936, 1342505472, 1342571008, 1342702080, 1342767616, 1342833152, 1342898688, 1343291904,
+  4281401344, 4294836224, 4294836225]
+freeze_keys:
+- {oi: 20482, kind: MINUTE, scheme: bits13-15}
+- {oi: 20483, kind: HOUR, scheme: '0'}
+- {oi: 20484, kind: DAY, scheme: '0'}
+- {oi: 20486, kind: MONTH, scheme: '0'}
+- {oi: 20485, kind: BILL, scheme: '0'}
+- {oi: 20480, kind: INSTANT, scheme: '0'}
+record_ois: [8213, 12293, 12305, 12306, 12307, 12309, 12310, 12311, 12312, 12313, 12314, 12315, 12319,
+  12320, 12321, 12322, 12324, 12325, 12326, 12327, 12328, 12329, 12331, 12332, 12334, 12335, 12348, 12352,
+  20480, 20482, 20483, 20484, 20485, 20486, 20488, 20489, 20490, 20491, 20497, 65329]
+custom_handlers:
+- {access: SET, class: 2, handler: SET_2_Variable}
+- {access: SET, class: 3, handler: SET_3_Event}
+- {access: SET, class: 4, handler: SET_4_Parameter}
+- {access: SET, class: 5, handler: SET_5_Frozen}
+- {access: SET, class: 8, handler: SET_8_Control}
+- {access: SET, class: 15, handler: SET_f_Other}
+- {access: ACTION, class: 2, handler: ACTION_2_Variable}
+- {access: ACTION, class: 3, handler: ACTION_3_Event}
+- {access: ACTION, class: 4, handler: ACTION_4_Parameter}
+- {access: ACTION, class: 5, handler: ACTION_5_Frozen}
+- {access: ACTION, class: 8, handler: ACTION_8_Parameter}
+- {access: ACTION, class: 15, handler: ACTION_F_Other}

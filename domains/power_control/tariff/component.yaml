@@ -1,0 +1,6 @@
+name: domain.power_control.tariff
+version: 0.1.0
+layer: domain
+paths: [domains/power_control/tariff]
+dependencies: [domain.common]
+legacy: false

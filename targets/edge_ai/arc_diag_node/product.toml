@@ -1,0 +1,75 @@
+# Dual-core edge-AI reference target: Core 0 runs FreeRTOS with the async NPU
+# shell over a static Tensor Arena and a signed model asset; Core 1 runs the
+# bare-metal hard-RT protection loop. The live kernel available in this
+# environment is FreeRTOS 11.3.3; the RT-Thread/Zephyr static entries remain
+# contract-only per W3-01.
+name = "edge_ai_arc_diag_node"
+version = "0.1.0"
+line = "edge_ai"
+target = "arc_diag_node"
+
+[platform]
+soc = "nxp/mcxn947"
+runtimes = ["freertos", "baremetal"]
+
+[selection]
+domains = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.telemetry.events",
+    "domain.telemetry.ai",
+]
+components = [
+    "ai.runner",
+    "driver.npu_virtual_npu",
+    "ipc.amp",
+    "mod_abi",
+    "security.ed25519",
+    "services.ota_verify",
+    "soc.nxp_mcxn947",
+]
+
+order = [
+    "domain.common",
+    "domain.metering",
+    "domain.power_control.load_control",
+    "domain.telemetry.events",
+    "domain.telemetry.ai",
+    "security.ed25519",
+    "services.ota_verify",
+    "mod_abi",
+    "ai.runner",
+    "ipc.amp",
+    "driver.npu_virtual_npu",
+    "soc.nxp_mcxn947",
+]
+
+# Profile M static module reservation: four MPU-aligned slots, 64 KiB flash and
+# 8 KiB RAM each, no heap. The target links the slot table and its RBAR/RLAR
+# pairs into core0 and programs the MPU from these values; the module loader
+# glue never allocates. Module images are signed and ABI-checked before
+# relocation.
+[modules]
+max_modules = 4
+slot_flash_base = 0x00040000
+slot_flash_bytes = 65536
+slot_ram_base = 0x20018000
+slot_ram_bytes = 8192
+mpu_align_bytes = 32
+
+# Ceilings are the measured W3-03 values plus the W4-04 real Ed25519 delta
+# (8,612 -> 13,372 B) plus the W4-05 live Profile M slot/MPU linkage delta
+# (13,372 -> 13,644 B; +272 B of descriptor, accessor and MPU setup code);
+# tools/elf_budgets.toml is the gate. Core 1 stays at its non-rising ceiling.
+[budgets.arc_diag_node_core0]
+rom_bytes = 13644
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.arc_diag_node_core1]
+rom_bytes = 2088
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 1000

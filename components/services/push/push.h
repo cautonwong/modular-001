@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "domain/common/calendar.h"
+#include "domains/common/calendar.h"
 
 #define ND_PUSH_SETUPS 8
 #define ND_PUSH_DESTINATION_MAX 32
@@ -39,18 +39,44 @@ typedef struct {
  * Transport adapter. The adapter builds the Data-Notification APDU from the
  * setup and returns 0 when the lower layer confirmed the transmission.
  */
+/* Cardinality >= 2 transport seam: the IDIS push implementation and host
+ * fixtures. -fstack-usage: callees are those implementations only. */
 typedef struct {
     void *ctx;
     int (*send)(void *ctx, uint8_t setup_index, const nd_push_setup_t *setup);
 } nd_push_port_t;
 
-typedef struct {
-    nd_push_setup_t setups[ND_PUSH_SETUPS];
-    const nd_push_port_t *port;
-} nd_push_state_t;
+typedef struct nd_push_state nd_push_state_t;
 
-void nd_push_init(nd_push_state_t *state);
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define ND_PUSH_STATE_STORAGE_BYTES 648u
+#else
+#define ND_PUSH_STATE_STORAGE_BYTES 644u
+#endif
+typedef union {
+    uint8_t bytes[ND_PUSH_STATE_STORAGE_BYTES];
+    uintptr_t align;
+} nd_push_state_storage_t;
+
+static inline nd_push_state_t *
+nd_push_state_of(nd_push_state_storage_t *storage)
+{
+    return (nd_push_state_t *)(void *)storage;
+}
+
+static inline const nd_push_state_t *
+nd_push_state_of_const(const nd_push_state_storage_t *storage)
+{
+    return (const nd_push_state_t *)(const void *)storage;
+}
+
+nd_push_state_t *nd_push_init(nd_push_state_storage_t *storage);
 void nd_push_bind_port(nd_push_state_t *state, const nd_push_port_t *port);
+
+/* Per-setup record accessor for the COSEM push-object class. */
+nd_push_setup_t *nd_push_setup_at(nd_push_state_t *state, uint8_t index);
+const nd_push_setup_t *nd_push_setup_at_const(const nd_push_state_t *state,
+                                              uint8_t index);
 
 /* push (data) method: an object list of 0 entries disables the setup. */
 int nd_push_trigger(nd_push_state_t *state, uint8_t setup_index,

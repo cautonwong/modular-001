@@ -7,22 +7,22 @@
 - 主语言为 C，并包含少量 Python、Assembly、CMake、C++ 和 Go。
 - 已落地领域、应用、协议、服务、基础设施和产品 target 分层。
 - 支持裸机及 FreeRTOS 构建。
-- 当前固件产品是 stategrid 单相表和两个 IDIS IP 电表；PLC、RF、气表、水表是非固件装配。host 是仿真 target。
-- 业务组件和平台组件通过 `product.yaml` 选择。
+- 当前固件产品是 stategrid 单相表和两个 IDIS IP 电表。host 是仿真 target。
+- 业务组件和平台组件通过 `product.toml` 选择。
 - 持久化兼容、依赖方向、组件归属、Cortex-M0 编译和固件链接受自动检查约束。
 
 ## 仓库布局
 
 | 路径 | 职责 |
 |---|---|
-| `domain/` | 纯领域能力：计量、费率、冻结、事件、负荷控制、安全策略和语义状态 |
+| `domains/` | 纯领域能力：计量、费率、冻结、事件、负荷控制、安全策略和语义状态 |
 | `application/` | 用例编排和协议适配器 |
 | `components/` | 可复用 core、protocol 和 services 组件 |
 | `infra/` | SoC、驱动、RTOS、第三方代码及基础设施适配 |
 | `targets/` | 产品组合根、board 包、应用入口、配置和构建脚本 |
-| `products/` | 产品描述：组件选择与平台选择 |
+| `targets/<line>/<product>/product.toml` | 产品描述：组件选择、平台选择与预算 |
 | `tests/` | 主机单元测试、验收用例、协议语料和仿真测试 |
-| `formal/` | CBMC、Frama-C/Eva、TLA+ 和 Lean 形式化验证 |
+| `formal/` | CBMC、TLA+ 模型与 C Trace 回放 |
 | `tools/` | 架构门禁、构建清单、固件检查和验收工具 |
 | `docs/` | 架构、平台、协议、验证和迁移文档 |
 
@@ -42,14 +42,14 @@
 
 | 变化强度（由低到高） | 本仓库的落点 |
 |---|---|
-| 核心业务不变量 | `domain/` 的计算、状态机、持久化兼容布局；布局由静态断言和回归测试锁定 |
-| 契约 / 接口 | `application/ports/`、`domain/common` 的消费者端口和组件公开契约头；消费者定义，保持稳定 |
-| 领域模型 | `domain/` 的实体、值对象和领域服务 |
+| 核心业务不变量 | `domains/` 的计算、状态机、持久化兼容布局；布局由静态断言和回归测试锁定 |
+| 契约 / 接口 | `application/ports/`、`domains/common` 的消费者端口和组件公开契约头；消费者定义，保持稳定 |
+| 领域模型 | `domains/` 的实体、值对象和领域服务 |
 | 应用用例 | `application/metering` 的用例；产品编排在 `targets/<product>/app` |
-| 业务策略 / 规则 | 语义策略在 `domain/`；客户策略数据在 `products/` 和 `targets/`；不下沉到适配器 |
+| 业务策略 / 规则 | 语义策略在 `domains/`；客户策略数据在 `targets/<line>/<product>/product.toml` 和 target 目录；不下沉到适配器 |
 | 工作流 / Agent / Skill | `tools/` 与开发侧脚本，不进产品固件 |
-| 客户定制逻辑 | `products/`、`targets/<product>/` 和 board 包 |
-| 外部系统适配器 | `application/adapters/`、`components/protocol`、`components/services`、`infra/` |
+| 客户定制逻辑 | `targets/<line>/<product>/` 和 board 包 |
+| 外部系统适配器 | `components/protocol/`、`components/protocol`、`components/services`、`infra/` |
 | UI / 页面 / 交互 | `targets/` 的人机交互与显示代码 |
 
 判据：新增或修改逻辑时，先问它变化的频率有多高，再问它该待在哪一层。`check:layers` 和 `check:components` 固定依赖方向，`check:product-callers` 固定产品闭包；变化频率是它们管不到的语义判据。
@@ -129,13 +129,13 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph Core["components/core"]
+    subgraph Foundation["components/core"]
         Types["types / bytes"]
         Buf["buf / fifo"]
         Bus["bus"]
     end
 
-    subgraph Application["application/adapters"]
+    subgraph Application["components/protocol"]
         DL698["DL/T 698 适配"]
         DL645["DL/T 645 适配"]
     end
@@ -177,7 +177,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Manifest["products/<product>/product.yaml"] --> Resolver["component manifest resolver"]
+    Manifest["targets/<line>/<product>/product.toml"] --> Resolver["component manifest resolver"]
     Resolver --> DomainProfile["domain profile"]
     Resolver --> ProtocolSet["protocol components"]
     Resolver --> PlatformSet["SOC / board / RTOS"]
@@ -226,7 +226,7 @@ flowchart LR
     Source --> ARM["Cortex-M0 编译检查"]
     Source --> Link["固件链接与 section 预算"]
     Source --> Accept["产品验收矩阵"]
-    Source --> Formal["CBMC / Frama-C / TLA+ / Lean"]
+    Source --> Formal["CBMC / TLA+ / Trace replay"]
 
     Static --> Verdict["Verdict"]
     Host --> Verdict
@@ -255,10 +255,11 @@ flowchart LR
 - 层、组件、平台边界、产品闭包 caller 和可变全局检查。
 - 产品清单、固件链接和 ROM/RAM 预算检查。
 - stategrid 与 IDIS 验收矩阵。
-- CBMC、Frama-C Eva、TLA+ 和 Lean 形式化检查。
+- CBMC 正例与变异负例、TLA+ 模型与 C Trace 回放、libFuzzer。
 
 补充架构文档：
 
+- [终态与完成判据](ENDSTATE.md)
 - [架构层与依赖规则](docs/architecture.md)
 - [组件化 monorepo 设计](docs/monorepo.md)
 - [平台目录与可见性规范](docs/platform-layout.md)

@@ -118,23 +118,6 @@ void ISO7816_DeInit(ISO7816_TypeDef *ISO7816x)
                 DISABLE
   * @retval None.
   */
-#if 0
-void ISO7816_Cmd(ISO7816_TypeDef *ISO7816x, uint32_t NewState)
-{
-  /* Check parameters */
-  assert_parameters(IS_ISO7816_ALL_INSTANCE(ISO7816x));
-  assert_parameters(IS_FUNCTIONAL_STATE(NewState)); 
-  
-  if (NewState == ENABLE)
-  {
-    ISO7816x->CFG |= ISO7816_CFG_EN;
-  }
-  else
-  {
-    ISO7816x->CFG &= ~ISO7816_CFG_EN;
-  }
-}
-#endif
 /**
   * @brief  ISO7816 Baudrate control.
   * @param  ISO7816x: ISO78160~ISO78161

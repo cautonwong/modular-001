@@ -1,0 +1,146 @@
+#ifndef ND_TARGET_STATEGRID_CONTEXT_H
+#define ND_TARGET_STATEGRID_CONTEXT_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+
+#include "components/profiles/stategrid_single/include/dl698_report_port.h"
+#include "targets/metering/stategrid_single/app/dl698_record_port.h"
+#include "components/protocol/dl698/nd698_engine.h"
+#include "components/protocol/dl698/parameter_port.h"
+#include "targets/metering/stategrid_single/app/display/display_data_port.h"
+#include "components/profiles/stategrid_single/include/freeze_data_port.h"
+#include "components/profiles/stategrid_single/include/event_data_port.h"
+#include "components/core/ports/meter_base_queries.h"
+#include "components/core/ports/platform.h"
+#include "components/core/ports/record_storage.h"
+#include "components/core/ports/resource_access.h"
+#include "components/core/fifo/fifo.h"
+#include "components/core/utils/list.h"
+#include "domains/common/timer.h"
+#include "targets/metering/stategrid_single/app/display/backlight.h"
+#include "domains/power_control/load_control/relay_status.h"
+#include "domains/power_control/load_control/load_control.h"
+#include "targets/metering/stategrid_single/app/relay_control_ui.h"
+#include "domains/metering/metering_input.h"
+#include "domains/telemetry/events/mac_suspend.h"
+#include "infra/drivers/storage/block/block_ops.h"
+#include "components/storage/engine/pulse_snapshot.h"
+#include "components/profiles/stategrid_single/include/demand_adapter.h"
+#include "targets/metering/stategrid_single/board/board_state.h"
+#include "targets/metering/stategrid_single/upgrade/upgrade_info.h"
+#include "components/profiles/stategrid_single/include/context_view.h"
+#include "app_core.h"
+
+struct mbase_control_block_t;
+
+stg698_connect_t stategrid_698_default_connect(uint8_t channel);
+
+struct nd_fr698_report_state {
+    uint8_t rtc_cnt;
+    uint16_t report_flag;
+};
+
+/* The stategrid_meter composition context: the resource lists, the protocol
+ * channel state and the persistent cache pointers used by the product. */
+typedef struct stategrid_context_t
+{
+    struct list_head dev_list;
+    struct list_head map_list;
+    uint8_t ram_device;
+    uint8_t resource_block;
+    uint8_t *apdu_cache;
+    /* 698 engine scratch and one shared frame/TX buffer; both are allocated
+     * from the 698 resource block once in the composition root. */
+    uint8_t *dl698_scratch;
+    uint8_t *dl698_tx;
+    /* One APDU work area serves every 698 link; its owner serializes use. */
+    nd698_apdu_work_t *dl698_work;
+    struct tm time;
+    struct upgrade_info_t upgrade_info;
+    struct fifo_t pipe_rtc;
+    struct fifo_t pipe_key;
+    struct fifo_t pipe_uart[4];
+    uint8_t ac_power_status;
+    uint8_t reset_flag;
+    uint8_t need_data_recovery;
+    uint32_t ac_power_off_sec_cnt;
+    uint32_t ms;
+    struct mbase_control_block_t *mbase;
+    nd_demand_adapter_storage_t demand_storage;
+    struct nd_demand_adapter *demand;
+    /* Energy snapshot: the block adapter and the store storage live in the
+     * instance, not in file-scope globals. legacy_energy_offset is the
+     * measured 172-byte power-off record; the flag and EC2 indices are the
+     * other sources the first-boot adoption mirrors from Check_EC_recover. */
+    nd_eeprom_block_t energy_block;
+    nd_pulse_snapshot_storage_t energy_store_storage;
+    nd_pulse_store_t *energy_store;
+    uint32_t legacy_energy_offset;
+    uint32_t legacy_energy_flag_offset;
+    uint32_t legacy_energy_ec2_energy_index;
+    uint32_t legacy_energy_ec2_month_index;
+    uint8_t storage_fault;
+    /* MAC-error suspension state; the event engine owns it per instance. */
+    nd_mac_suspend_state_storage_t mac_suspend;
+    struct fifo_t *meter_events;
+    struct fifo_t *lowpower_events;
+    struct fifo_t *records;
+    nd_dl698_report_ctx_t *dl698_report_ctx;
+    const nd_dl698_record_port_t *dl698_record_port;
+    void *dl698_record_ctx;
+    const nd_display_data_port_t *display_data;
+    const nd_freeze_data_port_t *freeze_data;
+    struct nd_fr698_report_state fr698_report;
+    relay_control_ui_state_t relay_ui;
+    /* Relay load control owns instance storage like demand. */
+    load_control_storage_t relay_control_storage;
+    struct load_control_state *relay_control;
+    stg698_connect_t cfg_connect;
+    stategrid_board_state_t *board;
+    nd_app_core_t core;
+} stategrid_context_t;
+
+static inline void *stategrid_record_storage_port(
+    const stategrid_context_t *ctx)
+{
+    return (void *)ctx;
+}
+
+/* 698 link operations the mappers call; the composition root owns the link
+ * table in stategrid_meter_entry.c. */
+int stategrid_dl698_disconnect(void *instance, uint8_t client,
+                               uint8_t channel);
+int stategrid_dl698_disconnect_all_channel(void *instance, uint8_t client);
+int stategrid_dl698_active_report(void *instance);
+int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
+                                     uint32_t record_oad,
+                                     uint32_t capture_oad, uint8_t last_no,
+                                     uint16_t bufsize);
+
+static inline void *stategrid_timer_port(const stategrid_context_t *ctx)
+{
+    return (void *)ctx;
+}
+
+static inline void *stategrid_backlight_port(const stategrid_context_t *ctx)
+{
+    return (void *)ctx;
+}
+
+static inline void *stategrid_relay_status_port(const stategrid_context_t *ctx)
+{
+    return (void *)ctx;
+}
+
+static inline void *stategrid_metering_input_port(const stategrid_context_t *ctx)
+{
+    return (void *)ctx;
+}
+
+void stategrid_context_init(stategrid_context_t *ctx);
+void stategrid_context_set_mbase(stategrid_context_t *ctx,
+                                 struct mbase_control_block_t *mbase);
+
+#endif

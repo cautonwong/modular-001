@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "targets/idis_ip_meter/board/board_transport.h"
+#include "targets/metering/idis_single/board/board_transport.h"
 
 static int hw_start_calls;
 static void *hw_ctxs[8];

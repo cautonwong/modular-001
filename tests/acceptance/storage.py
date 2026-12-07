@@ -4,8 +4,8 @@ The offsets below come from firmware code, not from guessing:
 
 * EEPROM block layout: stategrid_meter_entry.c registration order.
 * Energy record: legacy_energy_record.h, checked against meter_record.h.
-* Parameter offsets: mapper_698.c parameter_item[].
-* Event and freeze regions: mapper_698.c record_item[], record_item_2[].
+* Parameter offsets: protocol698/nd698_core.c parameter_item[].
+* Event and freeze regions: protocol698/nd698_core.c record_item[], record_item_2[].
 * Checksums: resource_tool.c verify_data/update_verify and do_checksum.
 
 test_storage.py re-derives these offsets from the C sources and fails when the
@@ -53,8 +53,8 @@ ENERGY_RECORD_OFFSET = EEPROM_PERSISTENT_BLOCK_OFFSET + 3
 ENERGY_RECORD_SIZE = 172
 
 # Energy snapshot slots: composition-root defaults in
-# targets/stategrid_meter/app/metering_energy_adapter.h and the record format
-# in infra/storage/pulse_snapshot.h. Two 4-byte aligned slots; the region end
+# targets/metering/stategrid_single/app/metering_energy_adapter.h and the record format
+# in components/storage/engine/pulse_snapshot.h. Two 4-byte aligned slots; the region end
 # must stay above the allocator high-water mark and below BOARD_EEPROM_SIZE.
 ENERGY_SNAPSHOT_OFFSET = 0xC000
 ENERGY_SNAPSHOT_MAGIC = 0x4E445053  # "NDPS"
@@ -78,7 +78,7 @@ ENERGY_MONTH_DEC_OFFSET = 160
 ENERGY_MONTH_OFFSET = 164
 ENERGY_USE_CHECKSUM_OFFSET = 168
 
-# EC2 backup items inside parameter_1 (mapper_698.c parameter_item_1[], each
+# EC2 backup items inside parameter_1 (protocol698/nd698_core.c parameter_item_1[], each
 # item is its data followed by a 2-byte checksum). The main copy starts at
 # offset 0 and nd_set_index mirrors it into the block at 1024.
 ENERGY_EC2_ENERGY_OFFSET = 198
@@ -90,7 +90,7 @@ ENERGY_EC2_MONTH_SIZE = 12
 ENERGY_POWEROFF_FLAG = 0x5AA5
 ENERGY_POWEROFF_FLAG_OFFSET = EEPROM_PERSISTENT_BLOCK_OFFSET + 177
 
-# Record IDs from domain/events/event_id.h.
+# Record IDs from domains/telemetry/events/event_id.h.
 HOUR_FREEZE_RECORD_ID = 178
 DAY_FREEZE_RECORD_ID = 179
 MONTH_FREEZE_RECORD_ID = 181
@@ -269,7 +269,7 @@ def energy_snapshots(image: bytes) -> tuple[SnapshotSlot, ...]:
     """Decode both energy snapshot slots; the caller picks the latest valid.
 
     A slot is blank when its 12-byte header is all 0xFF. The CRC is standard
-    reflected CRC-32 over header + blob, which is what infra/storage/crc32.h
+    reflected CRC-32 over header + blob, which is what components/storage/engine/crc32.h
     implements.
     """
     slots = []

@@ -1,0 +1,6 @@
+name: services.metering
+version: 0.1.0
+layer: services
+paths: [components/services/metering]
+dependencies: [domain.metering, domain.common, domain.power_control.load_control, domain.power_control.tariff]
+legacy: false

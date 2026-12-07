@@ -6,8 +6,8 @@
 #include "cpu_surport.h"
 #include "components/core/fifo/fifo.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
-#include "targets/idis_ip_meter/board/board_state.h"
-#include "targets/idis_ip_meter/board/uart_driver.h"
+#include "targets/metering/idis_single/board/board_state.h"
+#include "targets/metering/idis_single/board/uart_driver.h"
 
 static int timer_created;
 static void *timer_para;
@@ -27,11 +27,13 @@ static uint8_t tx_sent_byte;
 static size_t tx_sent_index;
 static int rs485_disable_calls;
 static int mcu_init_calls;
+struct ndv_time_link ndv_time_link_instance;
 static size_t mcu_init_index;
 static int send_enable_calls;
 
-uint8_t ndv_timer_create(struct tm_list_init_t *tm)
+uint8_t ndv_timer_create(struct ndv_time_link *link, struct tm_list_init_t *tm)
 {
+    (void)link;
     timer_created++;
     timer_para = tm->tickpara;
     timer_func = tm->tickfunc;

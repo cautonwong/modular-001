@@ -7,9 +7,9 @@
 
 #include <string.h>
 
-#include "domain/metering/pulse_lane.h"
-#include "infra/storage/block_memory.h"
-#include "infra/storage/pulse_store.h"
+#include "domains/metering/pulse_lane.h"
+#include "components/storage/engine/block_memory.h"
+#include "components/storage/engine/pulse_store.h"
 #include "support/pulse_harness.h"
 
 #define JOURNAL_BYTES 16384u
@@ -86,13 +86,14 @@ static void reopen(uint32_t journal_bytes, uint8_t granularity)
 
 static void seal(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(nd_pulse_store_port(&storage),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
 }
 
 static void append_lane(nd_energy_direction_t direction, uint8_t tariff)
@@ -113,9 +114,10 @@ void tearDown(void) {}
 
 static void test_first_boot_is_empty_and_needs_a_commit(void)
 {
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     TEST_ASSERT_EQUAL_INT(ND_PULSE_EMPTY,
                           nd_pulse_store_base(nd_pulse_store_port(&storage),
@@ -128,14 +130,15 @@ static void test_first_boot_is_empty_and_needs_a_commit(void)
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_base(nd_pulse_store_port(&storage),
                                               buffer, sizeof(buffer), &length));
-    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_t), length);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(&set));
+    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_storage_t), length);
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(set));
 }
 
 static void test_lane_split_by_direction_and_tariff(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     seal();
     append_lane(ND_ENERGY_FORWARD, 1);
@@ -146,17 +149,18 @@ static void test_lane_split_by_direction_and_tariff(void)
     append_lane(ND_ENERGY_FORWARD, 2);
     append_lane(ND_ENERGY_FORWARD, 2);
     reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
-    TEST_ASSERT_EQUAL_UINT32(3, pulse_slot_count(&set, ND_ENERGY_REVERSE, 1));
-    TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(&set, ND_ENERGY_FORWARD, 2));
-    TEST_ASSERT_EQUAL_UINT32(0, pulse_slot_count(&set, ND_ENERGY_REVERSE, 2));
-    TEST_ASSERT_EQUAL_UINT32(7, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(set, ND_ENERGY_FORWARD, 1));
+    TEST_ASSERT_EQUAL_UINT32(3, pulse_slot_count(set, ND_ENERGY_REVERSE, 1));
+    TEST_ASSERT_EQUAL_UINT32(2, pulse_slot_count(set, ND_ENERGY_FORWARD, 2));
+    TEST_ASSERT_EQUAL_UINT32(0, pulse_slot_count(set, ND_ENERGY_REVERSE, 2));
+    TEST_ASSERT_EQUAL_UINT32(7, pulse_total(set));
 }
 
 static void test_tariff_changes_replay_in_order(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     seal();
     append_lane(ND_ENERGY_FORWARD, 1);
@@ -166,15 +170,16 @@ static void test_tariff_changes_replay_in_order(void)
     append_lane(ND_ENERGY_FORWARD, 2);
     append_lane(ND_ENERGY_FORWARD, 1);
     reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(3, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
-    TEST_ASSERT_EQUAL_UINT32(3, pulse_slot_count(&set, ND_ENERGY_FORWARD, 2));
-    TEST_ASSERT_EQUAL_UINT32(6, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(3, pulse_slot_count(set, ND_ENERGY_FORWARD, 1));
+    TEST_ASSERT_EQUAL_UINT32(3, pulse_slot_count(set, ND_ENERGY_FORWARD, 2));
+    TEST_ASSERT_EQUAL_UINT32(6, pulse_total(set));
 }
 
 static void test_partial_byte_resumes_across_reboots(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     seal();
     for (uint32_t index = 0; index < 5u; index++) {
@@ -192,9 +197,9 @@ static void test_partial_byte_resumes_across_reboots(void)
         append_lane(ND_ENERGY_FORWARD, 1);
     }
     reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(12, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
-    TEST_ASSERT_EQUAL_UINT32(12, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(12, pulse_slot_count(set, ND_ENERGY_FORWARD, 1));
+    TEST_ASSERT_EQUAL_UINT32(12, pulse_total(set));
 }
 
 static void test_full_returns_full_until_a_commit(void)
@@ -202,33 +207,34 @@ static void test_full_returns_full_until_a_commit(void)
     static uint8_t small_memory[SMALL_MEMORY_BYTES];
     static nd_block_ram_t small_block;
     static nd_pulse_store_storage_t small_storage;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
     nd_pulse_store_t *store;
 
     start(small_memory, SMALL_MEMORY_BYTES, SMALL_JOURNAL_BYTES, &small_block,
           &small_storage, ND_PULSE_PROGRAM_GRANULARITY);
     store = nd_pulse_store_port(&small_storage);
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
-                          nd_pulse_store_commit(store, (const uint8_t *)&set,
-                                                sizeof(set)));
+                          nd_pulse_store_commit(store, (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     for (uint32_t index = 0; index < 32u; index++) {
         TEST_ASSERT_EQUAL_INT(
             ND_PULSE_OK,
             nd_pulse_store_append(store,
                                   nd_energy_pulse_lane(ND_ENERGY_FORWARD, 1)));
-        pulse_add(&set, ND_ENERGY_FORWARD, 1);
+        pulse_add(set, ND_ENERGY_FORWARD, 1);
     }
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_FULL,
         nd_pulse_store_append(store, nd_energy_pulse_lane(ND_ENERGY_FORWARD, 1)));
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
-                          nd_pulse_store_commit(store, (const uint8_t *)&set,
-                                                sizeof(set)));
+                          nd_pulse_store_commit(store, (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     TEST_ASSERT_EQUAL_INT(
         ND_PULSE_OK,
         nd_pulse_store_append(store, nd_energy_pulse_lane(ND_ENERGY_FORWARD, 1)));
-    pulse_add(&set, ND_ENERGY_FORWARD, 1);
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
     {
         nd_pulse_store_config_t config =
             config_over(&small_block, SMALL_JOURNAL_BYTES,
@@ -237,21 +243,22 @@ static void test_full_returns_full_until_a_commit(void)
     }
     TEST_ASSERT_EQUAL_INT(0,
                           pulse_recover(nd_pulse_store_port(&small_storage),
-                                        &set));
-    TEST_ASSERT_EQUAL_UINT32(33, pulse_total(&set));
+                                        set));
+    TEST_ASSERT_EQUAL_UINT32(33, pulse_total(set));
 }
 
 static void test_granularity_trades_durability(void)
 {
     static nd_pulse_store_storage_t eight;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     start(memory, MEMORY_BYTES, JOURNAL_BYTES, &block, &eight, 8u);
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(nd_pulse_store_port(&eight),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     for (uint32_t index = 0; index < 7u; index++) {
         TEST_ASSERT_EQUAL_INT(
             ND_PULSE_OK,
@@ -259,47 +266,48 @@ static void test_granularity_trades_durability(void)
                                   nd_energy_pulse_lane(ND_ENERGY_FORWARD, 1)));
     }
     reopen(JOURNAL_BYTES, 8u);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(&set)); /* at most 7 buffered bits lost */
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(0, pulse_total(set)); /* at most 7 buffered bits lost */
     for (uint32_t index = 0; index < 8u; index++) {
         append_lane(ND_ENERGY_FORWARD, 1);
     }
     reopen(JOURNAL_BYTES, 8u);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(8, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(8, pulse_total(set));
 }
 
 static void test_granularity_commit_absorbs_pending_bits(void)
 {
     static nd_pulse_store_storage_t eight;
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     start(memory, MEMORY_BYTES, JOURNAL_BYTES, &block, &eight, 8u);
-    pulse_set_init(&set);
+    pulse_set_init(set);
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(nd_pulse_store_port(&eight),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     for (uint32_t index = 0; index < 3u; index++) {
         TEST_ASSERT_EQUAL_INT(
             ND_PULSE_OK,
             nd_pulse_store_append(nd_pulse_store_port(&eight),
                                   nd_energy_pulse_lane(ND_ENERGY_FORWARD, 1)));
-        pulse_add(&set, ND_ENERGY_FORWARD, 1);
+        pulse_add(set, ND_ENERGY_FORWARD, 1);
     }
     /* The blob includes the buffered pulses, so the commit may drop them. */
     TEST_ASSERT_EQUAL_INT(ND_PULSE_OK,
                           nd_pulse_store_commit(nd_pulse_store_port(&eight),
-                                                (const uint8_t *)&set,
-                                                sizeof(set)));
+                                                (const uint8_t *)set,
+                                                ND_ENERGY_SET_STORAGE_BYTES));
     reopen(JOURNAL_BYTES, 8u);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(3, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(3, pulse_total(set));
 }
 
 static void test_base_reports_required_capacity(void)
 {
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
     seal();
@@ -307,7 +315,7 @@ static void test_base_reports_required_capacity(void)
         ND_PULSE_FULL,
         nd_pulse_store_base(nd_pulse_store_port(&storage), buffer,
                             sizeof(buffer) - 1u, &length));
-    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_t), length);
+    TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_storage_t), length);
 }
 
 static void test_lane_encoding_folds_like_the_book(void)
@@ -358,7 +366,7 @@ static void test_base_record_matches_the_documented_golden(void)
 
 static void test_base_record_with_an_old_version_is_a_fault(void)
 {
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
     memcpy(memory + BASE_SLOT_ONE, GOLDEN_BASE_V0, sizeof(GOLDEN_BASE_V0));
@@ -389,7 +397,8 @@ static void test_journal_metadata_matches_the_documented_golden(void)
 
 static void test_literal_journal_metadata_replays_one_pulse(void)
 {
-    nd_energy_set_t set;
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
 
     seal();
     memcpy(memory, GOLDEN_JOURNAL_HEADER, sizeof(GOLDEN_JOURNAL_HEADER));
@@ -397,14 +406,14 @@ static void test_literal_journal_metadata_replays_one_pulse(void)
     memcpy(memory + 32, GOLDEN_MARKER, sizeof(GOLDEN_MARKER));
     memory[GOLDEN_JOURNAL_METADATA_BYTES] = 0xFE;
     reopen(JOURNAL_BYTES, ND_PULSE_PROGRAM_GRANULARITY);
-    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), &set));
-    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(&set, ND_ENERGY_FORWARD, 1));
-    TEST_ASSERT_EQUAL_UINT32(1, pulse_total(&set));
+    TEST_ASSERT_EQUAL_INT(0, pulse_recover(nd_pulse_store_port(&storage), set));
+    TEST_ASSERT_EQUAL_UINT32(1, pulse_slot_count(set, ND_ENERGY_FORWARD, 1));
+    TEST_ASSERT_EQUAL_UINT32(1, pulse_total(set));
 }
 
 static void test_argument_validation(void)
 {
-    uint8_t buffer[sizeof(nd_energy_set_t)];
+    uint8_t buffer[sizeof(nd_energy_set_storage_t)];
     size_t length = 0;
 
     TEST_ASSERT_EQUAL_INT(

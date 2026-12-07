@@ -1,7 +1,8 @@
 # 能量脉冲持久化（port 与引擎层）
 
 状态：E1 实现完成。E2a 已把 journal 接到 IDIS 裸机、FreeRTOS 与 host；
-stategrid 已绑定双 slot snapshot（见 8.1）。
+stategrid 已绑定双 slot snapshot（见 8.1）。本文引用的 Lean/Frama-C 证据已随
+ADR-0007 退役；当前形式化门禁见 `docs/guides/verification.md` 第 4.1 节。
 
 参考输入：2026-11-19 的能量脉冲 arena 合成。基线取 candidate 2（引擎与崩溃
 协议），嫁接 candidate 3 的两级端口和 candidate 1 的 program granularity。
@@ -26,9 +27,9 @@ stategrid 已绑定双 slot snapshot（见 8.1）。
    最多缓冲 7 个已接受脉冲，换成每 8 个脉冲一次 program。
 
 与 synthesis 的路径差异：synthesis 写的是 `application/ports/energy_pulse.h`，
-本仓库的消费者是 `domain/metering`，而 `domain` 不能反向 include `application`
-（`tools/check_layers.py` 拦截）。端口按"消费者定义"放在
-`domain/metering/pulse_store.h`，与 AGENTS.md 的端口规则一致。
+本仓库的消费者是 `domains/metering`，而 `domain` 不能反向 include `application`
+（`tools/checks/check_layers.py` 拦截）。端口按"消费者定义"放在
+`domains/metering/pulse_store.h`，与 AGENTS.md 的端口规则一致。
 
 不在本层：domain metering 的 `bind_pulses` / `commit` / 持久化状态 API，
 target 组合根，base 的 legacy adoption 接线，验收用例。domain metering 现有
@@ -37,9 +38,9 @@ target 组合根，base 的 legacy adoption 接线，验收用例。domain meter
 ## 2. 分层与端口
 
 ```
-domain/metering             nd_energy_set_t, pulse_lane.h, pulse_store.h (port A)
+domains/metering             nd_energy_set_t, pulse_lane.h, pulse_store.h (port A)
         ^
-infra/storage               pulse_store.c (engine + dispatch), pulse_snapshot.c
+components/storage/engine               pulse_store.c (engine + dispatch), pulse_snapshot.c
                             block.h (port B), block_memory.c (RAM/file)
         ^
 infra/drivers/storage/block eeprom_block, flash_block (port B bindings)
@@ -51,7 +52,7 @@ include domain（`check_layers.py` 允许），实现方向是 infra → domain�
 
 ### 2.1 消费端口（port A）
 
-`domain/metering/pulse_store.h`：
+`domains/metering/pulse_store.h`：
 
 ```c
 typedef struct nd_pulse_store nd_pulse_store_t;
@@ -104,7 +105,7 @@ nd_pulse_status_t nd_pulse_store_commit(nd_pulse_store_t *store,
 
 ### 2.2 block 端口（port B）
 
-`infra/storage/block.h`：
+`components/storage/engine/block.h`：
 
 ```c
 typedef struct {
@@ -126,7 +127,7 @@ typedef struct {
 
 ### 2.3 lane 编码（消费侧）
 
-`domain/metering/pulse_lane.h`：
+`domains/metering/pulse_lane.h`：
 
 ```c
 #define ND_PULSE_DIRECTIONS 2u
@@ -145,7 +146,7 @@ marker 时间线重建，不占独立 lane。
 
 ## 3. 引擎状态机
 
-`infra/storage/pulse_store.c` 是唯一持有 journal 几何、marker 时间线、
+`components/storage/engine/pulse_store.c` 是唯一持有 journal 几何、marker 时间线、
 generation 和提交顺序的模块。句柄以 `nd_pulse_store_t port` 为首成员，公开
 函数只做 ops 派发。
 
@@ -432,7 +433,7 @@ commit）。因此掉电时可能多一次 commit：journal 已被内部 commit 
 
 | 输入 | 值 | 来源 |
 | --- | --- | --- |
-| meter constant | 2000 pulses/kWh | `targets/idis_ip_meter/app/main.c` |
+| meter constant | 2000 pulses/kWh | `targets/metering/idis_single/app/main.c` |
 | 10 kW | 5.56 pulses/s，480,000/day | 推导 |
 | 41 kW | 22.8 pulses/s，1,968,000/day | 推导 |
 | journal region | 16 KiB，4 x 4 KiB sector | 设计 |
@@ -468,7 +469,7 @@ commit）。因此掉电时可能多一次 commit：journal 已被内部 commit 
 - 若 MX25 的 endurance 按 byte program 计，granularity 8 把最坏 program 次数
   除以 8；崩溃边界升到 7 个脉冲。
 
-实测磨损（`targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c`，16 KiB
+实测磨损（`targets/metering/idis_single/tests/unit/test_idis_energy_commit.c`，16 KiB
 journal、4 x 4 KiB sector、granularity 1、计数 block）：288 个 300 s 窗口各追加
 1 个脉冲并保存 = 0 次 erase，重启后 288 个脉冲全部从 journal 恢复。追加到
 63,360（每方向容量）后的第 63,361 个脉冲触发 FULL，恰好 1 次 commit = 1 次
@@ -615,7 +616,7 @@ E2b 的只读设计推翻了两条早期假设，先记录再实现：
 ## 10. 待拍板的产品决定
 
 1. IDIS FreeRTOS 的 ROM。E2a 曾因为 pinned 余量只保留旧整记录；当前 FreeRTOS
-   target 已与裸机同绑 journal（见 §8 与 `targets/idis_ip_meter_freertos/app/main.c`），
+   target 已与裸机同绑 journal（见 §8 与 `targets/metering/idis_single/app/main.c`），
    ROM 门槛以 CI 的 `check_idis_firmware.py` ELF 输出为准。
 2. MX25L3206E 的 endurance 口径。未确认按 byte program 计，所以 IDIS 裸机
    已用 granularity 8，把掉电边界从 1 改成 7；确认按 erase 计后可以回到 1。
@@ -653,15 +654,15 @@ replay 计数、写入次数、重启后的恢复值。
 | `tests/unit/test_pulse_store_properties.c` | lane 前两字节 0..255 共 512 次重启；3 个 marker 的 16 字节各翻一个 bit，共 384 个样本 | 恢复计数等于连续清零前缀；CRC 失败 slot 被跳过，replay 总数不变且不重复（TLA+ 不变量的实现侧） |
 | `tests/unit/test_pulse_store_snapshot.c` | 双 slot 选最高 generation、最新 slot 撕裂回退、唯一 slot 撕裂为故障、外区记录为故障、单次 commit 写 3 段共 188 B、snapshot 与 journal 的 199 脉冲窗口差 | 双 slot 协议、CRC 门禁、每次 commit 的 EEPROM 写计数 |
 | `tests/unit/test_energy_snapshot_adoption.c` | EMPTY 按 0x5AA5 标志选 EC1/EC2、标志已清优先 EC2、EC1 撕裂回退 EC2、空白来源从零、双 slot 撕裂后显式恢复 generation 1、EC2 energy 半记录有效而 month 项撕裂时仍采纳 energy、EC1 读失败且 EC2 不能补全两半时返回故障、commit 往返并递增 generation、最新撕裂回退、base 扫读瞬断不采纳 legacy 且不写下一代、错误消失后重试读到真实 base、EC2 energy 半记录瞬断重试一次、首次启动持续失败时不回退 EC1 并保持故障、撕裂时持续失败仍恢复 mirror 但返回 degraded | 消费者侧 adoption、半记录独立采纳与有界重试、torn 恢复、读错误不可采纳、generation 排序 |
-| `targets/stategrid_meter/tests/unit/test_metering_energy_{retry,power_cut,clear_fault,month_clear,fault_latch,storage_fault}.c` | 首次恢复读失败后重试且不提交零 book；窗口内 40 步脉冲在恢复后只加一次（5→45）且窗口内不 export 到 mbase；窗口内掉电只恢复 durable book（5）；窗口内清零被拒；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值；存储故障锁存到上报后才清；单 slot 持续读故障保持 fail-closed 并上报 storage_fault；首次启动 EC2 energy 持续读故障保持 restore_pending 直到介质恢复；撕裂恢复回退 mirror 时上报 storage_fault | 适配器的恢复/持久化契约、pending 重放基线、故障上报、无静默回退 |
-| `targets/idis_ip_meter/tests/unit/test_idis_energy_commit.c` | 288 个 300 s 窗口各 1 个脉冲并保存 = 0 次 erase，重启恢复全部；journal wrap 时恰好 1 次 commit（4 sector erase）；掉电有 append 才 commit；清零即使 book 等于 base 也 commit | journal 是持久化机制；periodic save 不写，commit 只由容量和非脉冲变更驱动 |
-| `targets/idis_ip_meter/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
-| `targets/idis_ip_meter/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
-| `targets/idis_ip_meter/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
-| `targets/stategrid_meter/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..016：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂后显式恢复、EC2 迁移来源、结算日月度清零跨秒/重启、EC2 半记录撕裂、645/698 清零与 645 底度设置 commit 失败返回错误应答且重启值不变、恢复 pending 时清零不覆盖旧电能记录 | 产品可观察的丢失窗口、回退、迁移来源、清零与底度设置路径、故障上报 |
+| `targets/metering/stategrid_single/tests/unit/test_metering_energy_{retry,power_cut,clear_fault,month_clear,fault_latch,storage_fault}.c` | 首次恢复读失败后重试且不提交零 book；窗口内 40 步脉冲在恢复后只加一次（5→45）且窗口内不 export 到 mbase；窗口内掉电只恢复 durable book（5）；窗口内清零被拒；commit 失败时 clear/set_total 返回 -1 且旧快照不变；月度清零后下一 pulse 从零累计、重启读回清零值；存储故障锁存到上报后才清；单 slot 持续读故障保持 fail-closed 并上报 storage_fault；首次启动 EC2 energy 持续读故障保持 restore_pending 直到介质恢复；撕裂恢复回退 mirror 时上报 storage_fault | 适配器的恢复/持久化契约、pending 重放基线、故障上报、无静默回退 |
+| `targets/metering/idis_single/tests/unit/test_idis_energy_commit.c` | 288 个 300 s 窗口各 1 个脉冲并保存 = 0 次 erase，重启恢复全部；journal wrap 时恰好 1 次 commit（4 sector erase）；掉电有 append 才 commit；清零即使 book 等于 base 也 commit | journal 是持久化机制；periodic save 不写，commit 只由容量和非脉冲变更驱动 |
+| `targets/metering/idis_single/tests/unit/test_idis_energy_pulse_rate.c` | `INT32_MAX`/`INT32_MIN` 功率被拒绝且 fraction 不变；41 kW 在 2000/3200 常数下为 22/36 脉冲；分数进位与 NULL 参数 | 磨损修复不能让饱和标定变成每脉冲一次 flash program |
+| `targets/metering/idis_single/tests/unit/test_idis_register.c` | 能量寄存器清零调用 `save_energy` 一次，清零成功才报成功；回调失败返回错误 | 非脉冲变更先 commit 再报成功 |
+| `targets/metering/idis_single/tests/acceptance/test_idis_acceptance.py` | `idis.boot-rejects-bad-energy-base`：book 长度不匹配的 base 让 host 启动失败，而不是运行零 book | 启动错误不被吞掉；坏 store 不静默清零 |
+| `targets/metering/stategrid_single/tests/acceptance/test_energy_snapshot.py` | ACC-STO-007..016：29 步丢失窗口、30 步提交不重复计数、撕裂回退、双撕裂后显式恢复、EC2 迁移来源、结算日月度清零跨秒/重启、EC2 半记录撕裂、645/698 清零与 645 底度设置 commit 失败返回错误应答且重启值不变、恢复 pending 时清零不覆盖旧电能记录 | 产品可观察的丢失窗口、回退、迁移来源、清零与底度设置路径、故障上报 |
 | `formal/tla/Snapshot.tla` | 每次 header/blob/CRC 写都可撕裂；Crash/Resume；Inv：恢复代次相邻、值不混、已有 commit 后必回退到上一代 | 双 slot 提交/恢复协议 |
 | `formal/lean/BladeFormal/Snapshot.lean` | encode/decode 双射、172 B 字段跨度、checksum 封印/拒绝/篡改检测 | 172 B base codec 与 CRC 门禁 |
-| `tools/check_components.py`、`tools/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
+| `tools/checks/check_components.py`、`tools/checks/check_layers.py` | CI 门禁 | 端口在 domain、引擎在 infra、绑定在 infra/drivers，include 方向正确 |
 
 `PowerOff_Save_data` 的 pending 分支在 `nd_get_offset` 读失败时跳过整块镜像写；
 继续写块会把零 RAM book 覆盖到 durable 镜像。firmware_sim 只注入 EEPROM 写故障，
@@ -689,7 +690,7 @@ replay 计数、写入次数、重启后的恢复值。
 - ARM ROM（pinned GNU 14.3.rel1）：裸机 98088 -> 101628 B，余 3844 B；
   FreeRTOS IRQ 104916 -> 104964 B（+48 B），余 508 B；FreeRTOS poll
   102276 B，余 3196 B。
-- `check_idis_twins.py`、`check-arm.sh`、`check_idis_firmware.py`、
+- `check-arm.sh`、`check_idis_firmware.py`、
   `check_layers.py`、`check_components.py`、`check_component_standard.py`、
   `check_mutable_globals.py`、`check_domain_contracts.py` 全绿。
 

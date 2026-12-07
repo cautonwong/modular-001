@@ -1,0 +1,4 @@
+# Valid signed module image: OTA1 envelope (counter 7, payload 20 B, digest
+# of the MODM metadata), 0x5A signature accepted by the fuzz port, metadata
+# ABI 1.0 requesting meter_read|ledger_write.
+4f 54 41 31 01 00 00 00 07 00 00 00 14 00 00 00 a5 2e 55 f5 fc 88 90 55 8a 81 6b 22 a1 4a 19 24 49 f3 61 bd 7e c4 c1 90 26 68 3c 0d 43 9a d6 5f 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 5a 4d 4f 44 4d 01 00 00 00 00 10 00 00 00 04 00 00 03 00 00 00

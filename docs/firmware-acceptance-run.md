@@ -65,13 +65,13 @@
 | `--backlight-log PATH` | `cycle <n> time <...> value 0\|1`，每次 `nd_board_backlight_set` 一行 |
 | `--lcd-log PATH` | `cycle <n> time <...> fb <320 位十六进制>`，每个 `Display` 阶段后快照 160 字节 `FB` |
 
-`tests/acceptance/sim.py` 的 `SimRun` 暴露 `relay_log`、`backlight_log`、`lcd_log` 三个列表。`relay_feedback` 仍是板级输入：仿真中由 `nd_board_relay_is_off()` 返回，`metering/runstatus.c` 经 `nd_relay_status_is_off(stategrid_relay_status_port(instance))` 读取；真实硬件的 `SysTick_Handler`（`targets/stategrid_meter/board/cpu_v85xxp_isr.c`）用它累计 `relay_off_chk`/`relay_on_chk`，仿真不运行该 ISR。
+`tests/acceptance/sim.py` 的 `SimRun` 暴露 `relay_log`、`backlight_log`、`lcd_log` 三个列表。`relay_feedback` 仍是板级输入：仿真中由 `nd_board_relay_is_off()` 返回，`metering/runstatus.c` 经 `nd_relay_status_is_off(stategrid_relay_status_port(instance))` 读取；真实硬件的 `SysTick_Handler`（`targets/metering/stategrid_single/board/cpu_v85xxp_isr.c`）用它累计 `relay_off_chk`/`relay_on_chk`，仿真不运行该 ISR。
 
 ## 已知限制与修复
 
 - 空 EEPROM 的三个陷阱：`meter_const` 为 `0xFFFFFFFF`（脉冲步进无意义）、`cal_word` 为 `0xFF`（`nd_energy_read_combined` 四个方向位互相抵消，GET 恒为 0）、电能数组为 `0xFF`（首次累加回绕）。计量用例必须先 `at 0 energy clear`，再显式 `meter const` 与 `meter cal`。
 - 空 EEPROM 的事件记录 `valid_num` 由 `0xFF` 记录搜索得出，不可作为基线；开盖用例先跑一次生成种子 EEPROM，再断言读数差值（开盖后 1 条、关盖后仍 1 条，END 原位修订）。
-- 上电崩溃根因：`application/adapters/dl698/fr_698.h` 泄漏 `#pragma pack(1)`，`fr_698_esam.c` 看到 packed 布局而 `esam_pro.c` 看到自然布局，主机 64 位下结构体偏移不一致（`data_buf` 0x34 对 0x38）。修复是在 `fr_698_esam.h` 的 ESAM 结构体外层加 `#pragma pack(push, 1)`/`#pragma pack(pop)`（ARM32 两种布局恰好一致）。修复后 `at 1 power off`、`at 3 power on` 的 6 周期运行正常退出。
+- 上电崩溃根因：`components/protocol/dl698/fr_698.h` 泄漏 `#pragma pack(1)`，`fr_698_esam.c` 看到 packed 布局而 `esam_pro.c` 看到自然布局，主机 64 位下结构体偏移不一致（`data_buf` 0x34 对 0x38）。修复是在 `fr_698_esam.h` 的 ESAM 结构体外层加 `#pragma pack(push, 1)`/`#pragma pack(pop)`（ARM32 两种布局恰好一致）。修复后 `at 1 power off`、`at 3 power on` 的 6 周期运行正常退出。
 
 ## 决策记录
 
