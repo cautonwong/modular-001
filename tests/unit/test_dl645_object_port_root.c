@@ -4,6 +4,7 @@
 
 #include "targets/metering/stategrid_single/protocol645/645id_table.h"
 #include "targets/metering/stategrid_single/protocol645/ctl_other.h"
+#include "targets/metering/stategrid_single/protocol645/dl645_read.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/protocol/dl645/nd_dl645_object_port.h"
 #include "targets/metering/stategrid_single/app/dl645_object_port.h"
@@ -60,11 +61,11 @@ static void record(int id, void *instance, struct context_645_t *ctx,
     last_tx_len = tx_len;
 }
 
-signed char Comm_Read(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                      uint8_t *len, struct context_645_t *ctx)
+int8_t dl645_read_di(void *instance, uint8_t *p_rx, uint8_t *p_tx,
+                     uint8_t *len, struct context_645_t *ctx)
 {
     record(C_READ, instance, ctx, p_rx, p_tx, len);
-    return (signed char)value_of(C_READ);
+    return (int8_t)value_of(C_READ);
 }
 
 signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx,

@@ -631,3 +631,323 @@ write_specials:
   destination: table:tools/objcat/dl645_table_draft.csv
   calls: ''
   first: if( *p_rx > 4 )
+
+# Record/load read rows for the legacy ctl_11_read05.c path. hx does not
+# emit these; tools/generators/gen_sg645_record_table.py compiles them into
+# a const table. match means (di & mask) == value; rows are matched in
+# order, so the specific programming-event rows precede 0x03300000.
+record_column_sets:
+  # day/instant/appointed freeze capture list and the AA package lengths
+  day_freeze:
+    oads: [0x0000000D, 0x20210200, 0x00100200, 0x00200200, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0xEEEEAA01, 0x20040200, 0x20050200]
+    lens: [269, 5, 32820, 32820, 32820, 32820, 32820, 32820, 32820, 32820, 32872, 32872, 12, 12]
+    package_lens: [5, 0x8034, 0x8034, 0xC034, 0xC034, 0xC034, 0xC034, 0xC034, 0xC034, 0xC068, 0xC068, 24]
+  # hourly freeze capture list and the AA package lengths
+  hour_freeze:
+    oads: [0x00000003, 0x20210200, 0x00100201, 0x00200201]
+    lens: [13, 5, 4, 4]
+    package_lens: [5, 4, 4]
+  # A-phase over-current event capture list
+  over_current:
+    oads: [0x00000031, 0x201E0200, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0x20002201, 0x20012201, 0x20042202, 0x20052202, 0x200A2202, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x20002202, 0x20012202, 0x20042203, 0x20052203, 0x200A2203, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x20002203, 0x20012203, 0x20042204, 0x20052204, 0x200A2204, 0x20200200, 0x00108201, 0x00208201, 0xEEEE0004, 0xEEEE0004, 0x00108201, 0x00208201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [179, 6, 4, 4, 4, 4, 4, 4, 4, 4, 2, 3, 3, 3, 2, 4, 4, 4, 4, 2, 3, 3, 3, 2, 4, 4, 4, 4, 2, 3, 3, 3, 2, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  # cover-open event capture list
+  cover_open:
+    oads: [0x0000000E, 0x201E0200, 0x20200200, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x00108201, 0x00208201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [60, 6, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  # power-off event capture list
+  power_off:
+    oads: [0x00000002, 0x201E0200, 0x20200200]
+    lens: [12, 6, 6]
+  # trip event capture list
+  switch_off:
+    oads: [0x00000008, 0x201E0200, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [34, 6, 4, 4, 4, 4, 4, 4, 4]
+  # close event capture list
+  switch_on:
+    oads: [0x00000008, 0x201E0200, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [34, 6, 4, 4, 4, 4, 4, 4, 4]
+  # bill-day programming event capture list
+  bill_day_write:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x41162200]
+    lens: [16, 6, 4, 6]
+  # active-combination programming event capture list
+  act_comb_write:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x41122200]
+    lens: [11, 6, 4, 1]
+  # week-table programming event capture list
+  week_tab_write:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x40132200]
+    lens: [11, 6, 4, 1]
+  # time-set event capture list
+  set_time:
+    oads: [0x00000003, 0xEEEE0004, 0x201E0200, 0x20200200]
+    lens: [16, 4, 6, 6]
+  # event-clear event capture list
+  event_clear:
+    oads: [0x00000003, 0x201E0200, 0xEEEE0004, 0x330C0206]
+    lens: [14, 6, 4, 4]
+  # meter-clear event capture list
+  meter_clear:
+    oads: [0x0000001A, 0x201E0200, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0x00102201, 0x00202201, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004, 0xEEEE0004]
+    lens: [106, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  # load-switch misoperation event capture list
+  switch_err:
+    oads: [0x00000007, 0x201E0200, 0x20200200, 0xF2052201, 0x00102201, 0x00202201, 0x00108201, 0x00208201]
+    lens: [29, 6, 6, 1, 4, 4, 4, 4]
+  # power-abnormal event capture list
+  power_abnormal:
+    oads: [0x00000004, 0x201E0200, 0x20200200, 0x00102201, 0x00202201]
+    lens: [20, 6, 6, 4, 4]
+  # 645 programming event capture list
+  meter_wr_645:
+    oads: [0x00000003, 0x201E0200, 0xFFFE0001, 0xFFFE0000]
+    lens: [50, 6, 4, 40]
+  # load-profile voltage columns
+  load_voltage:
+    oads: [0x00000003, 0x20000201, 0x20000202, 0x20000203]
+    lens: [6, 2, 2, 2]
+  # load-profile current columns
+  load_current:
+    oads: [0x00000003, 0x20010201, 0x20010202, 0x20010203]
+    lens: [9, 3, 3, 3]
+  # load-profile active-power columns
+  load_power:
+    oads: [0x00000004, 0x20040201, 0x20040202, 0x20040203, 0x20040204]
+    lens: [12, 4, 4, 4, 4]
+  # load-profile power-factor columns
+  load_pf:
+    oads: [0x00000004, 0x200A0201, 0x200A0202, 0x200A0203, 0x200A0204]
+    lens: [8, 2, 2, 2, 2]
+  # load-profile energy columns
+  load_energy:
+    oads: [0x00000004, 0x00100201, 0x00200201, 0xEEEE0004, 0xEEEE0004]
+    lens: [12, 4, 4, 4, 4]
+record_reads:
+- mask: 0xFF000000
+  value: 0x00000000
+  record: 0x50050200
+  package: NORMAL
+  package_num: 0
+  mark_bit: 255
+  guard: settlement
+  columns: null
+  note: "history energy; di0=month, di1=rate, di2=energy kind"
+- mask: 0xFF000000
+  value: 0x19000000
+  record: 0x30050700
+  package: NORMAL
+  package_num: 1
+  guard: over_current
+  columns: over_current
+  note: "di2 must be 1 (A phase); sub-index in di1"
+- mask: 0xFF000000
+  value: 0x1E000000
+  record: 0x30200200
+  package: NORMAL
+  package_num: 1
+  guard: switch
+  columns: switch_on
+  note: "close event; di2 must be 0"
+- mask: 0xFF000000
+  value: 0x1D000000
+  record: 0x301F0200
+  package: NORMAL
+  package_num: 1
+  guard: switch
+  columns: switch_off
+  note: "trip event; di2 must be 0"
+- mask: 0xFFFFFF00
+  value: 0x03300D00
+  record: 0x301B0200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: cover_open
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300C00
+  record: 0x301A0200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: bill_day_write
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300900
+  record: 0x30220200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: act_comb_write
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300700
+  record: 0x30190200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: week_tab_write
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300400
+  record: 0x30160200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: set_time
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300300
+  record: 0x30150200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: event_clear
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300100
+  record: 0x30130200
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: meter_clear
+  note: "block-only event; di0 index"
+- mask: 0xFFFFFF00
+  value: 0x03300000
+  record: 0xFF310000
+  package: NORMAL
+  package_num: 0
+  guard: program_block
+  columns: meter_wr_645
+  note: "645 programming event; di0 must be 0"
+- mask: 0xFFFF0000
+  value: 0x03110000
+  record: 0x30110200
+  package: NORMAL
+  package_num: 0
+  guard: power_off
+  columns: power_off
+  note: "power-off event; di1 must be 0"
+- mask: 0xFFFF0000
+  value: 0x03360000
+  record: 0x302B0200
+  package: NORMAL
+  package_num: 0
+  guard: switch_err
+  columns: switch_err
+  note: "switch misoperation; di1 must be 0"
+- mask: 0xFFFF0000
+  value: 0x03370000
+  record: 0x302C0200
+  package: NORMAL
+  package_num: 0
+  guard: power_abnormal
+  columns: power_abnormal
+  note: "power abnormal; di1 must be 0"
+- mask: 0xFFFF0000
+  value: 0x05040000
+  record: 0x50030200
+  package: FREEZE
+  package_num: 3
+  guard: hour_freeze
+  columns: hour_freeze
+  note: "hourly freeze; di2 selects the record row"
+- mask: 0xFFFF0000
+  value: 0x05010000
+  record: 0x50000200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "instant freeze"
+- mask: 0xFFFF0000
+  value: 0x05020000
+  record: 0x50080200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "appointed freeze; di0<=2"
+- mask: 0xFFFF0000
+  value: 0x05030000
+  record: 0x50090200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "appointed freeze; di0<=2"
+- mask: 0xFFFF0000
+  value: 0x05060000
+  record: 0x50040200
+  package: FREEZE
+  package_num: 12
+  guard: day_freeze
+  columns: day_freeze
+  note: "daily freeze"
+- mask: 0xFFFF0000
+  value: 0x05050000
+  record: 0x500A0200
+  package: FREEZE
+  package_num: 12
+  guard: tariff_bit3
+  columns: day_freeze
+  note: "two-price freeze; meter type bit3"
+- mask: 0xFFFF0000
+  value: 0x05070000
+  record: 0x500B0200
+  package: FREEZE
+  package_num: 12
+  guard: tariff_bit3
+  columns: day_freeze
+  note: "two-price step freeze; meter type bit3"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x01
+  record: 0x50020200
+  package: LOAD
+  package_num: 1
+  mark_bit: 0
+  guard: load_column
+  columns: load_voltage
+  note: "load curve voltage column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x02
+  record: 0x50020200
+  package: LOAD
+  package_num: 1
+  mark_bit: 0
+  guard: load_column
+  columns: load_current
+  note: "load curve current column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x03
+  record: 0x50020200
+  package: LOAD
+  package_num: 255
+  mark_bit: 1
+  guard: load_column
+  columns: load_power
+  note: "load curve active-power column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x05
+  record: 0x50020200
+  package: LOAD
+  package_num: 255
+  mark_bit: 2
+  guard: load_column
+  columns: load_pf
+  note: "load curve power-factor column"
+- mask: 0xFFFF0000
+  value: 0x06100000
+  di1: 0x06
+  record: 0x50020200
+  package: LOAD
+  package_num: 1
+  mark_bit: 3
+  guard: load_column
+  columns: load_energy
+  note: "load curve energy column"

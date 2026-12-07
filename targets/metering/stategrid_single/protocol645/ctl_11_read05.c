@@ -86,361 +86,6 @@ static uint32_t ctl_11_interval_basic_value(uint8_t *src,
     return value;
 }
 
-//645 部分
-
-//645特殊数据标记
-//EEEEXXNN:  数据用 XX填充 NN个字节
-const uint32_t  DayFreeze_645oad[]         = { 
-    13, 
-    (0x20210200), (0x00100200), (0x00200200), (0xEEEEAA01), (0xEEEEAA01),
-    (0xEEEEAA01), (0xEEEEAA01), (0xEEEEAA01), (0xEEEEAA01),  (0xEEEEAA01),
-    (0xEEEEAA01), 
-    (0x20040200), (0x20050200),   //复合 共用一个id
-};
-
-const uint16_t DayFreeze_645oad_len[] = 
-{
-    269, //总长度
-    5, 
-    
-    0x8000|52,     /*冻结模式字bit0*/
-    0x8000|52, 
-    0x8000|52,          
-    0x8000|52, 
-    0x8000|52, 0x8000|52, 0x8000|52, 0x8000|52,
-    0x8000|104, 
-    0x8000|104,          
-    12, 12, /*bit7*//*最后两个为同一个子ID*/
-};
-
-//BIT15: 长度变长      BIT14:单相不支持
-const uint16_t DayFreeze_645oad_package_len[] = 
-{
-    5, 
-    0x8000|52,     /*冻结模式字bit0*/
-    0x8000|52, 
-    
-    0xC000|52,          
-    0xC000|52, 
-    0xC000|52, 0xC000|52, 0xC000|52, 0xC000|52,
-    0xC000|104, 
-    0xC000|104,          
-    24,   /*最后两个为同一个子ID*/
-};
-
-
-const uint32_t  HourFreeze_645oad[]         = { 
-    3, 
-    (0x20210200), (0x00100201), (0x00200201), 
-};
-
-
-const uint16_t HourFreeze_645oad_len[] = 
-{
-    13, //总长度
-    5,4,4, 
-    
-};
-
-//BIT15: 长度变长      BIT14:单相不支持
-const uint16_t HourFreeze_645oad_package_len[] = 
-{
-    5,4,4, 
-};
-
-
-
-//过流   19
-const uint32_t  OverCurrent_645oad[]         = { 
-    49, 
-    (0x201E0200),  //发生时刻
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004),//
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004),//A相
-    (0x20002201), (0x20012201), (0x20042202), (0x20052202), (0x200A2202),//A相    
-
-    (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//B相
-    (0x20002202), (0x20012202), (0x20042203), (0x20052203), (0x200A2203),//B相    
-
-    (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//C相
-    (0x20002203), (0x20012203), (0x20042204), (0x20052204), (0x200A2204),//C相    
-
-    (0x20200200), //结束时刻
-    (0x00108201), (0x00208201), (0xEEEE0004), (0xEEEE0004),//
-    (0x00108201), (0x00208201), (0xEEEE0004), (0xEEEE0004),//A相
-    (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//B相
-    (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//C相  
-};
-
-
-const uint16_t OverCurrent_645oad_len[1+49] = 
-{
-    179,            //数据块总长度
-    6, 4, 4, 4, 4,  //发生时刻
-    4, 4, 4, 4, 2, 3, 3, 3, 2, 
-    4, 4, 4, 4, 2, 3, 3, 3, 2, 
-    4, 4, 4, 4, 2, 3, 3, 3, 2, 
-    
-    6, 4, 4, 4, 4, 4, 4, 4, 4,  4, 4, 4, 4, 4, 4, 4, 4,   //结束时刻
-};
-
-//开盖   03300D01   不支持块内单个数据项抄读
-const uint32_t  CoverOpen_645oad[]         = { 
-    14, 
-    (0x201E0200),   //发生时刻
-    (0x20200200),   //结束时刻
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), //
-    (0x00108201), (0x00208201), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), 
-};
-
-
-const uint16_t CoverOpen_645oad_len[1+14] = 
-{
-    60,
-    6,6,4,4,4,4,4,4,4,4,4,4,4,4,
-};
-//掉电   03110001   不支持块内单个数据项抄读
-const uint32_t  PowerOff_645oad[]         = { 
-    2, 
-    (0x201E0200),   //发生时刻
-    (0x20200200),   //结束时刻
-};
-
-
-const uint16_t PowerOff_645oad_len[1+2] = 
-{
-    12,
-    6,6
-};
-
-//跳闸   
-const uint32_t  SwitchOff_645oad[]         = { 
-    8, 
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), //
-};
-
-
-const uint16_t SwitchOff_645oad_len[1+8] = 
-{
-    34,
-    6,4,4,4,4,4,4,4,
-};
-
-//合闸   
-const uint32_t  SwitchOn_645oad[]         = { 
-    8, 
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), //
-};
-
-
-const uint16_t SwitchOn_645oad_len[1+8] = 
-{
-    34,
-    6,4,4,4,4,4,4,4,
-};
-
-//结算日编程
-const uint32_t  BillDayWr_645oad[]  = { 
-    3, 
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),
-    (0x41162200), //复合3个
-};
-
-const uint16_t BillDayWr_645oad_len[1+3] = 
-{
-    16,
-    6,4,6,
-};
-//有功组合方式编程
-const uint32_t  ActCombWr_645oad[]  = { 
-    3, 
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),
-    (0x41122200), 
-};
-
-const uint16_t ActCombWr_645oad_len[1+3] = 
-{
-    11,
-    6,4,1,
-};
-
-//周休日编程
-const uint32_t  WeekTabWr_645oad[]  = { 
-    3, 
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),
-    (0x40132200), 
-};
-
-const uint16_t WeekTabWr_645oad_len[1+3] = 
-{
-    11,
-    6,4,1,
-};
-
-//校时
-const uint32_t  SetTime_645oad[]  = { 
-    3, 
-    (0xEEEE0004),
-    (0x201E0200),   //发生时刻
-    (0x20200200),   //结束时刻
-};
-
-const uint16_t SetTime_645oad_len[1+3] = 
-{
-    16,
-    4,6,6,
-};
-
-//事件清零
-const uint32_t  EventClr_645oad[]  = { 
-    3, 
-
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),
-    (0x330C0206),   //事件清零数据标识
-};
-
-const uint16_t EventClr_645oad_len[1+3] = 
-{
-    14,
-    6,4,4,
-};
-//电表清零
-const uint32_t  MeterClr_645oad[]  = { 
-    26, 
-    (0x201E0200),   //发生时刻
-    (0xEEEE0004),   
-
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//
-    (0x00102201), (0x00202201), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//A相        
-
-    (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//B相
-    (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004), (0xEEEE0004),//B相  
-};
-
-const uint16_t MeterClr_645oad_len[1+26] = 
-{
-    106,
-    6,4,
-    4,4,4,4,4,4,
-    4,4,4,4,4,4,
-    4,4,4,4,4,4,
-    4,4,4,4,4,4,
-};
-//负荷开关误动作
-const uint32_t  SwitchErr_645oad[]  = { 
-    7, 
-    (0x201E0200),   //发生时刻
-    (0x20200200),   //结束时刻 
-    (0xF2052201),   //负荷开关误动作后状态
-    (0x00102201), (0x00202201), 
-    (0x00108201), (0x00208201),         
-};
-
-const uint16_t SwitchErr_645oad_len[1+7] = 
-{
-    29,
-    6, 6, 1, 
-    4, 4, 4, 4,
-};
-//电源异常
-const uint32_t  PowerAbnormal_645oad[]  = { 
-    4, 
-    (0x201E0200),   //发生时刻
-    (0x20200200),   //结束时刻 
-    (0x00102201), (0x00202201), 
-        
-};
-
-const uint16_t PowerAbnormal_645oad_len[1+4] = 
-{
-    20,
-    6,6,4,4,
-};
-
-//645编程记录
-const uint32_t MeterWr645_645oad[]  = { 
-    3, 
-    (0x201E0200),   //发生时刻
-    (0xFFFE0001),   //645操作者代码
-    (0xFFFE0000),   //645编程列表      
-};
-
-const uint16_t MeterWr645_645oad_len[1+4] = 
-{
-    50,
-    6,4,40
-};
-
-
-
-const uint32_t  Load_di2_01_645oad[]         = { 
-    3, 
-    (0x20000201), (0x20000202), (0x20000203), 
-};
-
-
-const uint16_t Load_di2_01_645oad_len[] = 
-{
-    6, //总长度
-    2,2,2, 
-};
-
-const uint32_t  Load_di2_02_645oad[]         = { 
-    3, 
-    (0x20010201), (0x20010202), (0x20010203), 
-};
-
-
-const uint16_t Load_di2_02_645oad_len[] = 
-{
-    9, //总长度
-    3,3,3, 
-};
-
-const uint32_t  Load_di2_03_645oad[]         = { 
-    4, 
-    (0x20040201), (0x20040202), (0x20040203), (0x20040204), 
-};
-
-
-const uint16_t Load_di2_03_645oad_len[] = 
-{
-    12, //总长度
-    4,4,4,4 
-};
-
-const uint32_t  Load_di2_05_645oad[]         = { 
-    4, 
-    (0x200A0201), (0x200A0202), (0x200A0203), (0x200A0204), 
-};
-
-
-const uint16_t Load_di2_05_645oad_len[] = 
-{
-    8, //总长度
-    2,2,2,2 
-};
-
-
-const uint32_t  Load_di2_06_645oad[]         = { 
-    4, 
-    (0x00100201), (0x00200201), ((0xEEEE0004)), ((0xEEEE0004)), 
-};
-
-
-const uint16_t Load_di2_06_645oad_len[] = 
-{
-    12, //总长度
-    4,4,4,4 
-};
-
 
 // 获取冻结中实际费率的需量或电量长度
 
@@ -518,496 +163,219 @@ int SwitchOn_sub_index_check(uint32_t ID)
 
 
 
-// 通过oad 获取 事件相关的存储地址信息
-int get_record_645_id_info(void *instance, uint32_t ID, struct record_storage_645_id_info_t* info)
+#include "generated/nd_sg645_record_table.inc"
+
+static int record645_row_matches(uint32_t di, const nd_sg645_record_row_t *row)
+{
+    if ((di & row->mask) != row->value)
+    {
+        return 0;
+    }
+    if ((row->di1 != 0xFF) && ((uint8_t)(di >> 8) != row->di1))
+    {
+        return 0;
+    }
+    return 1;
+}
+
+static int record645_guard_check(void *instance, uint32_t ID,
+                                 const nd_sg645_record_row_t *row)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     union dl645_DI_t DI;
-    uint32_t oad = 0;
-    uint16_t SaveId = 0, SeqId = 0, CaptureId = 0, PeriodId = 0, DepthId = 0, ReportFlagId = 0, ReportModeId = 0;
-    uint8_t SaveDevice, SaveBlock;
-    uint8_t temp = 0;
+    uint8_t temp = 12;
     uint32_t addr;
-    int ret = 0;
+    DI.di = ID;
+    switch (row->guard)
+    {
+    case ND_SG645_GUARD_SETTLEMENT:
+        addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) +
+                SeasonDay_Para + 3);
+        nd_get_index_port(port, addr, &temp, 1);
+        if (temp > 12)
+        {
+            temp = 4;
+        }
+        if ((DI.elem.di0 == 0) || ((DI.elem.di0 > 12) && (DI.elem.di0 != 0xFF)))
+        {
+            return -1;
+        }
+        if ((DI.elem.di1 != 0xFF) && (DI.elem.di1 > temp))
+        {
+            return -1;
+        }
+        if (((DI.elem.di2 == 0x0B) || (DI.elem.di2 == 0x0C)) &&
+            (DI.elem.di1 != 0))
+        {
+            return -1;
+        }
+        if ((DI.elem.di2 >= 3) && (DI.elem.di2 != 0x0B) &&
+            (DI.elem.di2 != 0x0C))
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_OVER_CURRENT:
+        if ((DI.elem.di2 == 0) || (DI.elem.di2 > 1))
+        {
+            return -1;
+        }
+        if ((DI.elem.di1 == 0) && ((DI.elem.di0 > 2) || (DI.elem.di0 == 0)))
+        {
+            return -1;
+        }
+        if (OverCurrent_sub_index_check(ID) < 0)
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_SWITCH:
+        if (DI.elem.di2 != 0)
+        {
+            return -1;
+        }
+        if ((DI.elem.di1 == 0) && (DI.elem.di0 != 1))
+        {
+            return -1;
+        }
+        if (SwitchOn_sub_index_check(ID) < 0)
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_PROGRAM_BLOCK:
+        if (DI.elem.di0 > 10)
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_POWER_OFF:
+    case ND_SG645_GUARD_SWITCH_ERR:
+    case ND_SG645_GUARD_POWER_ABNORMAL:
+        if (DI.elem.di1 != 0)
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_HOUR_FREEZE:
+        if ((DI.elem.di1 > 0x02) && (DI.elem.di1 != 0xFF))
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_DAY_FREEZE:
+        if ((DI.elem.di1 >= 0x03) && (DI.elem.di1 != 0x10) &&
+            (DI.elem.di1 != 0xFF))
+        {
+            return -1;
+        }
+        switch (ID & 0xFFFF0000)
+        {
+        case 0x05010000:
+            if (DI.elem.di0 > 3)
+            {
+                return -1;
+            }
+            break;
+        case 0x05020000:
+        case 0x05030000:
+            if (DI.elem.di0 > 2)
+            {
+                return -1;
+            }
+            break;
+        default:
+            break;
+        }
+        return 0;
+    case ND_SG645_GUARD_TARIFF_BIT3:
+        if (!(nd_mbase_metertype(nd_mb_mbase(instance)) & BIT3))
+        {
+            return -1;
+        }
+        if ((DI.elem.di1 >= 0x03) && (DI.elem.di1 <= 0x0A))
+        {
+            return -1;
+        }
+        return 0;
+    case ND_SG645_GUARD_LOAD_COLUMN:
+        if (DI.elem.di0 == 0xFF)
+        {
+            return -1;
+        }
+        if ((row->di1 == 0x01) || (row->di1 == 0x02) || (row->di1 == 0x06))
+        {
+            if (DI.elem.di0 == 0)
+            {
+                return -1;
+            }
+        }
+        if (DI.elem.di0 > 1)
+        {
+            return -1;
+        }
+        return 0;
+    default:
+        return 0;
+    }
+}
 
-
+// 通过oad 获取 事件相关的存储地址信息
+int get_record_645_id_info(void *instance, uint32_t ID, struct record_storage_645_id_info_t* info)
+{
+    const nd_sg645_record_row_t *row = NULL;
+    union dl645_DI_t DI;
+    uint16_t i;
+    uint16_t rows = (uint16_t)(sizeof(nd_sg645_record_rows) /
+                               sizeof(nd_sg645_record_rows[0]));
     if (!nd_mb_valid(instance))
     {
         return -1;
     }
-
     DI.di = ID;
-    
     memset((uint8_t*)info, 0, sizeof(struct record_storage_645_id_info_t));
-    info->package_num  = 1;
+    info->package_num = 1;
     info->mark_para = 0xFF;
-
-    switch (ID&0xFF000000)//XX000000
+    for (i = 0; i < rows; i++)
     {
-        case 0x19000000: //过流
+        if (record645_row_matches(ID, &nd_sg645_record_rows[i]))
         {
-            
-            if ((DI.elem.di2 == 0)|| (DI.elem.di2 > 1))  // 单相A 1    B 2   C 3
-            {
-                return -1;
-            }
-       
-            if ((DI.elem.di1 == 0) && ((DI.elem.di0 > 2) || (DI.elem.di0 == 0)))  //  总次数 和累计时间
-            {
-                return -1;
-            }
-
-            //单相 支持的 子项判断
-            ret = OverCurrent_sub_index_check(ID);
-            if (ret < 0)
-            {
-                return -1;
-            }
-
-            info->oad698 = 0x30050700 + ((DI.elem.di2 - 1)<<8);
-            info->rd_645obj = OverCurrent_645oad;
-            info->rd_645obj_len = OverCurrent_645oad_len;
-        }
-        break;
-        case 0x1E000000: //合闸
-        case 0x1D000000: //跳闸
-        {
-            if ((DI.elem.di2 != 0))  
-            {
-                return -1;
-            }
-            if ((DI.elem.di1 == 0) && (DI.elem.di0 != 1))  //  总次
-            {
-                return -1;
-            }
-
-            //单相 支持的 子项判断
-            ret = SwitchOn_sub_index_check(ID);
-            if (ret < 0)
-            {
-                return -1;
-            }
-
-            if(DI.elem.di3 == 0x1E)
-            {
-                info->oad698 = 0x30200200;
-                info->rd_645obj = SwitchOn_645oad;
-                info->rd_645obj_len = SwitchOn_645oad_len;
-            }
-            else
-            {
-                info->oad698 = 0x301F0200;
-                info->rd_645obj = SwitchOff_645oad;
-                info->rd_645obj_len = SwitchOff_645oad_len;
-            }
-        }
-        break;
-
-        case 0x03000000:  // 事件
-        {
-            switch((ID&0xFFFF0000)) 
-            {
-                case 0x03300000:// 不支持块内单个数据项
-                {
-                    
-                    info->package_num  = 0;// 不支持块内单个数据项----------------
-                    
-                    if(DI.elem.di0 > 10)  return -1;
-
-                    switch((ID&0xFFFFFF00))
-                    {
-                        case 0x03300D00: //开盖
-                        {
-                            info->oad698 = 0x301B0200;
-                            info->rd_645obj = CoverOpen_645oad;
-                            info->rd_645obj_len = CoverOpen_645oad_len;
-                        }
-                        break;
-
-                        //case 0x03301200://秘钥更新
-                        //{
-                        //    info->oad698 = 0x30260200;
-                        //    info->rd_645obj = SecretKeyWr_645oad;
-                        //    info->rd_645obj_len = SecretKeyWr_645oad_len;
-                        //}
-                        //break;
-
-                        case 0x03300C00://结算日编程
-                        {
-                            info->oad698 = 0x301A0200;
-                            info->rd_645obj = BillDayWr_645oad;
-                            info->rd_645obj_len = BillDayWr_645oad_len;
-                        }
-                        break;
-                        case 0x03300900://有功组合方式编程
-                        {
-                            info->oad698 = 0x30220200;
-                            info->rd_645obj = ActCombWr_645oad;
-                            info->rd_645obj_len = ActCombWr_645oad_len;
-                        }
-                        break;
-                        //case 0x03300800://节假日编程
-                        //{
-                        //    info->oad698 = 0x30210200;
-                        //    info->rd_645obj = HolidayWr_645oad;
-                        //    info->rd_645obj_len = HolidayWr_645oad_len;
-                        //}
-                        //break;
-                        case 0x03300700://周休日编程
-                        {
-                            info->oad698 = 0x30190200;
-                            info->rd_645obj = WeekTabWr_645oad;
-                            info->rd_645obj_len = WeekTabWr_645oad_len;
-                        }
-                        break;
-                        //case 0x03300600://时区表编程
-                        //{
-                        //    info->oad698 = 0x30180200;
-                        //    info->rd_645obj = SeasonTabWr_645oad;
-                        //    info->rd_645obj_len = SeasonTabWr_645oad_len;
-                        //}
-                        //break;
-                        //case 0x03300500://时段表编程
-                        //{
-                        //    info->oad698 = 0x30170200;
-                        //    info->rd_645obj = DayTabWr_645oad;
-                        //    info->rd_645obj_len = DayTabWr_645oad_len;
-                        //}
-                        //break;
-                        case 0x03300400://校时
-                        {
-                            info->oad698 = 0x30160200;
-                            info->rd_645obj = SetTime_645oad;
-                            info->rd_645obj_len = SetTime_645oad_len;
-                        }
-                        break;
-                        case 0x03300300://事件清零
-                        {
-                            info->oad698 = 0x30150200;
-                            info->rd_645obj = EventClr_645oad;
-                            info->rd_645obj_len = EventClr_645oad_len;
-                        }
-                        break;
-                        case 0x03300100://电表清零
-                        {
-                            info->oad698 = 0x30130200;
-                            info->rd_645obj = MeterClr_645oad;
-                            info->rd_645obj_len = MeterClr_645oad_len;
-                        }
-                        break;
-                        case 0x03300000://645编程记录 
-                        {
-
-                            info->oad698 = 0xFF310000;
-                            info->rd_645obj = MeterWr645_645oad;
-                            info->rd_645obj_len = MeterWr645_645oad_len;
-                        }
-                        break;
-                        //case 0x03300A00://无功组合1编程
-                        //case 0x03300B00://无功组合2编程
-                        //case 0x03301300://异常插卡
-                        //case 0x03301400://非法插卡
-                        //case 0x03301000://阶梯表编程
-                        //case 0x03300F00://费率表编程
-                        //case 0x03300E00://开端盖
-
-                        default:
-                            return -1;
-                        break;
-                    }
-                }
-                break;
-                case 0x03110000://掉电
-                {
-                    info->package_num  = 0;// 不支持块内单个数据项
-                    if(DI.elem.di1 != 0)  return -1;
-                    info->oad698 = 0x30110200;
-                    info->rd_645obj = PowerOff_645oad;
-                    info->rd_645obj_len = PowerOff_645oad_len;
-                }
-                break;
-                case 0x03360000://负荷开关误动作
-                {
-                    info->package_num  = 0;// 不支持块内单个数据项
-                    if(DI.elem.di1 != 0)  return -1;
-                    info->oad698 = 0x302B0200;
-                    info->rd_645obj = SwitchErr_645oad;
-                    info->rd_645obj_len = SwitchErr_645oad_len;
-                }
-                break;
-                case 0x03370000://电源异常
-                {
-                    info->package_num  = 0;// 不支持块内单个数据项
-                    if(DI.elem.di1 != 0)  return -1;
-                    info->oad698 = 0x302C0200;
-                    info->rd_645obj = PowerAbnormal_645oad;
-                    info->rd_645obj_len = PowerAbnormal_645oad_len;
-                }
-                break;
-                
-                //case 0x03350000://恒定磁场
-                default:
-                    return -1;
-                break;
-            }
-   
-        }
-        break;
-
-        
-        case 0x00000000: //结算类  特殊处理  645关联对象外部构造
-        {
-            info->package_type = PACKAGE645_NORMAL;
-            info->package_num  = 0;
-            info->oad698 = 0x50050200;
-            
-            temp = 12;
-            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 3); //读取费率数
-            nd_get_index_port(port, addr, &temp, 1); 
-            if(temp > 12)
-            {
-                temp = 4;
-            }
-            
-            if(((DI.elem.di0 == 0) || ((DI.elem.di0 > 12)&& (DI.elem.di0 != 0xFF)))
-            ||((DI.elem.di1 != 0xFF) && (DI.elem.di1 > temp))  //代表索引
-            ||(((DI.elem.di2 == 0x0B) || (DI.elem.di2 == 0x0C)) && (DI.elem.di1 != 0x00)) //月度用电量
-            ||((DI.elem.di2 >= 3) && (DI.elem.di2 != 0x0B) && (DI.elem.di2 != 0x0C))) //单相    
-            {
-                return -1;
-            }
-
-        }
-        break;
-        case 0x05000000: //冻结类
-        {
-            if(DI.elem.di1 == 0xFF)
-            {
-                info->package_type = PACKAGE645_FREEZE;
-            }
-
-            switch (ID&0xFFFF0000)// OI
-            {
-                case 0x05040000: //整点冻结  
-                {
-                    if((DI.elem.di1 > 0x02)&&(DI.elem.di1 != 0xFF)) //单相 
-                    {
-                        return -1;
-                    }
-                    info->oad698 = 0x50030200;
-                    info->rd_645obj = HourFreeze_645oad;
-                    info->rd_645obj_len = HourFreeze_645oad_len;
-                    info->rd_645obj_package_len = HourFreeze_645oad_package_len;
-                    info->package_num  = 3;   
-                    
-                }
-                break;
-                //case 0x05000000: //定时冻结
-                case 0x05010000: //瞬时
-                case 0x05020000: //两套时区切换
-                case 0x05030000: //两套时段切换                  
-                case 0x05060000: //日冻结
-                {
-                    if((DI.elem.di1 >= 0x03)&&(DI.elem.di1 != 0x10)&&(DI.elem.di1 != 0xFF)) //单相 
-                    {
-                        return -1;
-                    }
-
-                    info->oad698 = 0x50040200;
-
-                    if(DI.elem.di2 == 0x06) info->oad698 = 0x50040200;
-                    else if(DI.elem.di2 == 0x01) 
-                    {
-                        if(DI.elem.di0 > 3) return -1;
-                        info->oad698 = 0x50000200;
-                    }
-                    else if(DI.elem.di2 == 0x02) 
-                    {
-                        if(DI.elem.di0 > 2) return -1;
-                        info->oad698 = 0x50080200;
-                    }
-                    else if(DI.elem.di2 == 0x03) 
-                    {
-                        if(DI.elem.di0 > 2) return -1;
-                        info->oad698 = 0x50090200;
-                    }
-
-                    info->rd_645obj = DayFreeze_645oad;
-                    info->rd_645obj_len = DayFreeze_645oad_len;
-                    info->rd_645obj_package_len = DayFreeze_645oad_package_len;
-                    info->package_num  = 12;   
-                }
-                break;
-                case 0x05050000: //两套费率电价切换
-                case 0x05070000: //两套阶梯电价切换
-                {
-                    if(!(nd_mbase_metertype(nd_mb_mbase(instance)) & BIT3))
-                    {
-                        return -1;
-                    }
-                    if((DI.elem.di1 >= 0x03)&&(DI.elem.di1 <= 0x0A))
-                    {
-                        return -1;
-                    }
-                    
-                    info->oad698 = 0x50040200;
-                    if(DI.elem.di2 == 0x05) info->oad698 = 0x500A0200;
-                    if(DI.elem.di2 == 0x07) info->oad698 = 0x500B0200;
-                    
-                    info->rd_645obj = DayFreeze_645oad;
-                    info->rd_645obj_len = DayFreeze_645oad_len;
-                    info->rd_645obj_package_len = DayFreeze_645oad_package_len;
-                    info->package_num  = 12;   //初始化
-
-                }
-                break;
-                
-                //case 0x05080000: //剩余金额   
- 
-             
-                default:
-                    return -1;
-                    break;
-            }
-            
-        }
-        break;
-
-        case 0x06000000: //负荷曲线 06xxxxxx
-        {
-
-            info->package_type = PACKAGE645_LOAD;
-            info->package_num  = 0xFF;
-            info->oad698 = 0x50020200;
-
-            switch (ID&0xFFFF0000)// OI
-            {
-                case 0x06100000: //新负荷
-                {
-                    if(DI.elem.di0 == 0xFF) //单相 
-                    {
-                        return -1;
-                    }
-                    
-                    switch (DI.elem.di1)// 0610XX00
-                    {
-                        case 0x01: //电压
-                        {
-                            if((DI.elem.di0 == 0) || ((DI.elem.di0 > 1) && (DI.elem.di0 != 0xFF))) //三相 DI.elem.di0 > 3
-                            {
-                                return -1;
-                            }
-                            info->mark_bit = 0;
-                            info->rd_645obj = Load_di2_01_645oad;
-                            info->rd_645obj_len = Load_di2_01_645oad_len;
-                            info->package_num  = 1; //id0 从1开始
-                        }
-                        break;
-                        case 0x02: //电流
-                        {
-                            if((DI.elem.di0 == 0) || ((DI.elem.di0 > 1) && (DI.elem.di0 != 0xFF))) //三相DI.elem.di0  > 3
-                            {
-                                return -1;
-                            }
-                            info->mark_bit = 0;
-                            info->rd_645obj = Load_di2_02_645oad;
-                            info->rd_645obj_len = Load_di2_02_645oad_len;
-                            info->package_num  = 1; //id0 从1开始
-                        }
-                        break;
-                        case 0x03: //有功功率
-                        {
-                            if(((DI.elem.di0 > 1) && (DI.elem.di0 != 0xFF))) //三相 DI.elem.di0 > 3
-                            {
-                                return -1;
-                            }
-                            info->mark_bit = 1;
-                            info->rd_645obj = Load_di2_03_645oad;
-                            info->rd_645obj_len = Load_di2_03_645oad_len;
-                        }
-                        break;
-                        case 0x04: //无功功率
-                        {
-                            info->mark_bit = 1;
-                            return -1;
-                        }
-                        break;
-                        case 0x05: //功率因数
-                        {
-                            if(((DI.elem.di0 > 1) && (DI.elem.di0 != 0xFF))) //三相 DI.elem.di0 > 3
-                            {
-                                return -1;
-                            }    
-                            info->mark_bit = 2;
-                            info->rd_645obj = Load_di2_05_645oad;
-                            info->rd_645obj_len = Load_di2_05_645oad_len;
-                        }
-                        break;
-                        case 0x06: //有功无功总电能
-                        {
-                            if((DI.elem.di0 == 0) || ((DI.elem.di0 > 2) && (DI.elem.di0 != 0xFF))) //三相 DI.elem.di0 > 4
-                            {
-                                return -1;
-                            }
-                            info->mark_bit = 3;
-                            info->rd_645obj = Load_di2_06_645oad;
-                            info->rd_645obj_len = Load_di2_06_645oad_len;
-                            info->package_num  = 1; //id0 从1开始
-                        }
-                        break;
-                        case 0x07: //四象限无功 
-                        {
-                            info->mark_bit = 4;
-                            return -1;
-                        }
-                        break;
-                        case 0x08: //有功无功需量
-                        {
-                            info->mark_bit = 5;
-                            return -1;
-                        }
-                        break;                        
-                        default:
-                            return -1;
-                        break;
-                    }
-                }
-                break;
-                default:
-                    return -1;
-                    break;
-            }            
-
-        }
-        break;
-
-
-
-
-        default:
-            return -1;
+            row = &nd_sg645_record_rows[i];
             break;
+        }
     }
-
-
-    if((info->package_type == PACKAGE645_NORMAL)  && (info->package_num == 1))  //事件
-    {
-        if (((DI.elem.di1 > info->rd_645obj[0]) && (DI.elem.di1 != 0xFF))            //  子项
-        ||((DI.elem.di0 > 10) && (DI.elem.di0 != 0xFF)))  //最多支持10条
-        {
-            return -1;
-        }   
-    }
-
-    ret = get_record_id_info(instance, info->oad698, &info->id_info);
-    if(ret < 0)
+    if ((row == NULL) || (record645_guard_check(instance, ID, row) < 0))
     {
         return -1;
     }
-
+    info->oad698 = row->record;
+    info->rd_645obj = row->columns;
+    info->rd_645obj_len = row->column_len;
+    info->rd_645obj_package_len = row->package_len;
+    if ((row->package == PACKAGE645_FREEZE) && (DI.elem.di1 != 0xFF))
+    {
+        info->package_type = PACKAGE645_NORMAL;
+    }
+    else
+    {
+        info->package_type = row->package;
+    }
+    info->package_num = (uint8_t)row->package_num;
+    info->mark_bit = row->mark_bit;
+    if ((info->package_type == PACKAGE645_NORMAL) && (info->package_num == 1))
+    {
+        if (((DI.elem.di1 > info->rd_645obj[0]) && (DI.elem.di1 != 0xFF)) ||
+            ((DI.elem.di0 > 10) && (DI.elem.di0 != 0xFF)))
+        {
+            return -1;
+        }
+    }
+    if (get_record_id_info(instance, info->oad698, &info->id_info) < 0)
+    {
+        return -1;
+    }
     return 1;
 }
-
 int response_x_byte_err_645(uint8_t *p_tx, uint16_t err, uint8_t errLen, uint8_t *tx_len)
 {
     if (errLen > 2) 

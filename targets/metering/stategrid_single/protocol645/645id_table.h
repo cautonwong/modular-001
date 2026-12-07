@@ -10,7 +10,6 @@
 
 extern int read_00(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx);
 extern int read_02(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx);
-extern int read_04(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx);
 extern int read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t *ctx);
 int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
                     uint32_t *info);
@@ -30,9 +29,7 @@ extern uint8_t Search_DL645_Prepay_IDTab(void *instance, uint32_t id, uint8_t cm
 extern unsigned char Date_645Format_Check(unsigned char *Addr);
 extern unsigned char Time_645Format_Check(unsigned char *Addr);
 extern uint8_t dl645wt_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len);
-extern uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len);
 extern unsigned char GetWeek645(unsigned char *Addr);
-extern unsigned long SoftwareCHK(void);
 extern int read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len);
 extern int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t *ctx);
 
