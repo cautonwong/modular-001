@@ -38,7 +38,7 @@ def _decode(frame: bytes) -> tuple[str, int, bytes]:
     return address, control, bytes((byte - DATA_OFFSET) & 0xFF for byte in raw)
 
 
-def _run(ctx, requests, *, cycles=None, seed_eeprom=None, tail=""):
+def _run(ctx, requests, *, cycles=None, seed_eeprom=None, tail="", start_time=None):
     lines = [
         f"at {index} uart 0 {request.hex()}"
         for index, request in enumerate(requests, 1)
@@ -47,6 +47,7 @@ def _run(ctx, requests, *, cycles=None, seed_eeprom=None, tail=""):
         cycles=cycles if cycles is not None else len(requests) + 3,
         scenario="\n".join(lines) + "\n" + tail,
         seed_eeprom=seed_eeprom,
+        start_time=start_time,
     )
 
 
@@ -512,3 +513,231 @@ def remote_control_new_standard(ctx):
     assert address == "ffffffffffff", address
     assert control == 0xDC, hex(control)
     assert payload == b"\x00\x00", payload.hex()
+
+
+def _factory(address: bytes = BLANK_ADDRESS) -> bytes:
+    return _frame(
+        address,
+        0x14,
+        protocol.data_id_bytes("A8000100")
+        + b"\x02\x00\x00\x00"
+        + b"\x00\x00\x00\x00"
+        + b"\xfb",
+    )
+
+
+def _write(address: bytes, data_id: str, payload: bytes) -> bytes:
+    return _frame(
+        address,
+        0x14,
+        protocol.data_id_bytes(data_id)
+        + b"\x02\x00\x00\x00"
+        + b"\x00\x00\x00\x00"
+        + payload,
+    )
+
+
+# Absolute EEPROM offsets of the parameter block entries these writes reach.
+# Each entry is data bytes followed by a two-byte checksum; the offsets come
+# from walking nd698_core.c parameter_item[] in supply_parameter_info order
+# (see tests/acceptance/parameters.py) plus the 2048-byte block base.
+BEFOR_SET_T_TIME = 5604
+AFTER_SET_T_TIME = 5613
+SEASON_TABLE_CHANGETIME = 7700
+WEEKEND = 7850
+SEASON_TABLE1 = 7900
+METER_RUN_WORD = 8755
+BALANCE_TIME = 8776
+STEP_NUM = 9105
+METER_NUMBER = 17415
+
+
+def _assert_success(frames, index):
+    address, control, data = _decode(frames[index])
+    assert address == "ffffffffffff", address
+    assert control == 0x94, f"frame {index}: control {control:#04x}"
+    assert data == b"", f"frame {index}: {data.hex()}"
+
+
+def _assert_error(frames, index, error, control=0xD4):
+    address, got_control, data = _decode(frames[index])
+    assert address == "ffffffffffff", address
+    assert got_control == control, f"frame {index}: control {got_control:#04x}"
+    assert data == bytes([error]), f"frame {index}: {data.hex()}"
+
+
+@case(
+    "ACC-645-014",
+    "645 writes of date (04000101, FORMAT_01), time (04000102, FORMAT_02) "
+    "and datetime (0400010C, FORMAT_03) answer success and the datetime moves "
+    "the clock, whose readback and the persisted pre/post set-time entries in "
+    "parameter_item[] match the wire fields",
+    ("645", "object-model", "rtc"),
+)
+def write_clock_formats(ctx):
+    # 2024-05-01 12:01:00 is a Wednesday; GetWeek645 encodes it as 3.
+    requests = [
+        _factory(),
+        _write(BLANK_ADDRESS, "04000101", bytes.fromhex("05300421")),
+        _write(BLANK_ADDRESS, "04000102", bytes.fromhex("00000c")),
+        _write(BLANK_ADDRESS, "0400010C", bytes.fromhex("00010c05010524")),
+        _read(BLANK_ADDRESS, "04000101"),
+        _read(BLANK_ADDRESS, "04000102"),
+        _read(BLANK_ADDRESS, "0400010C"),
+    ]
+    run = _run(
+        ctx,
+        requests,
+        cycles=12,
+        start_time="2021-04-30 11:58:00",
+    )
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == len(requests), f"expected seven responses: {run.uart_tx.hex()}"
+
+    for index in range(4):
+        _assert_success(frames, index)
+
+    _, control, data = _decode(frames[4])
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("04000101"), data.hex()
+    date = data[4:]
+    _, control, data = _decode(frames[5])
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("04000102"), data.hex()
+    clock = data[4:]
+    _, control, data = _decode(frames[6])
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("0400010C"), data.hex()
+    datetime = data[4:]
+
+    assert date == bytes.fromhex("03010524"), date.hex()
+    assert datetime[3:] == date, (datetime.hex(), date.hex())
+    assert datetime[1:3] == clock[1:], (datetime.hex(), clock.hex())
+    assert clock[1:] == bytes.fromhex("0112"), clock.hex()
+
+    before = run.eeprom[BEFOR_SET_T_TIME:BEFOR_SET_T_TIME + 7]
+    after = run.eeprom[AFTER_SET_T_TIME:AFTER_SET_T_TIME + 7]
+    # rtc_get_from_tm stores sec, min, hour, day, month, year-1-year; the
+    # handlers save the entry byte-reversed (port.h BeforSetT_Time).
+    assert before[:6] == bytes.fromhex("07e5041e0b3a"), before.hex()
+    assert after == bytes.fromhex("07e805010c0100"), after.hex()
+
+
+@case(
+    "ACC-645-015",
+    "645 writes of the tariff change time (04000106, FORMAT_04), weekend "
+    "(04000801, FORMAT_0C), run word (04001101, FORMAT_0B) and settlement "
+    "day (04000B01, FORMAT_0A) answer success, persist the hex form in "
+    "parameter_item[] and read back as BCD wire values",
+    ("645", "object-model", "tariff"),
+)
+def write_parameter_formats(ctx):
+    requests = [
+        _factory(),
+        _write(BLANK_ADDRESS, "04000106", bytes.fromhex("5918251224")),
+        _write(BLANK_ADDRESS, "04000801", bytes.fromhex("48")),
+        _write(BLANK_ADDRESS, "04001101", bytes.fromhex("03")),
+        _write(BLANK_ADDRESS, "04000B01", bytes.fromhex("1225")),
+        _read(BLANK_ADDRESS, "04000106"),
+        _read(BLANK_ADDRESS, "04000801"),
+        _read(BLANK_ADDRESS, "04001101"),
+        _read(BLANK_ADDRESS, "04000B01"),
+    ]
+    run = _run(ctx, requests, cycles=14, start_time="2021-04-30 11:58:00")
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == len(requests), f"expected nine responses: {run.uart_tx.hex()}"
+
+    for index in range(1, 5):
+        _assert_success(frames, index)
+
+    expected = {
+        5: ("04000106", bytes.fromhex("5918251224")),
+        6: ("04000801", bytes.fromhex("48")),
+        7: ("04001101", bytes.fromhex("02")),
+        8: ("04000B01", bytes.fromhex("1225")),
+    }
+    for index, (data_id, value) in expected.items():
+        _, control, data = _decode(frames[index])
+        assert control == 0x91, f"{data_id}: control {control:#04x}"
+        assert data[:4] == protocol.data_id_bytes(data_id), data.hex()
+        assert data[4:] == value, f"{data_id}: {data.hex()}"
+
+    # Change time: year 2024 big-endian hex, then month, day, hour, minute
+    # and the 0xFF pad byte; the read path encodes it back to BCD.
+    change = run.eeprom[SEASON_TABLE_CHANGETIME:SEASON_TABLE_CHANGETIME + 7]
+    assert change == bytes.fromhex("07e80c19123bff"), change.hex()
+    assert run.eeprom[WEEKEND] == 0x12, hex(run.eeprom[WEEKEND])
+    assert run.eeprom[METER_RUN_WORD] == 0x03, hex(run.eeprom[METER_RUN_WORD])
+    # Settlement day wire is hour then day; the entry stores day then hour.
+    assert run.eeprom[BALANCE_TIME:BALANCE_TIME + 2] == bytes.fromhex("190c"), (
+        run.eeprom[BALANCE_TIME:BALANCE_TIME + 2].hex()
+    )
+
+
+@case(
+    "ACC-645-016",
+    "645 writes of the step count (04000207, FORMAT_06), anti-creep switch "
+    "(A8F00052, FORMAT_08), location (0400040F, FORMAT_09) and the standby "
+    "season table (04020000, FORMAT_0D via GetCommAddrInfo) persist and read "
+    "back; the meter number (04000402, FORMAT_07) takes the generic write "
+    "path with the null format entry and keeps its static image, the report "
+    "reset (04001503, FORMAT_0F) answers the other-error byte, and the chip "
+    "write (A800020C, FORMAT_0E) answers success",
+    ("645", "object-model", "parameter"),
+)
+def write_remaining_formats(ctx):
+    location = bytes.fromhex("0102030405060708090a0b")
+    requests = [
+        _factory(),
+        _write(BLANK_ADDRESS, "04000207", bytes.fromhex("03")),
+        _write(BLANK_ADDRESS, "A8F00052", bytes.fromhex("01")),
+        _write(BLANK_ADDRESS, "0400040F", location),
+        _write(BLANK_ADDRESS, "04000402", bytes.fromhex("010203040506")),
+        _write(BLANK_ADDRESS, "A800020C", bytes.fromhex("123400000a")),
+        _write(BLANK_ADDRESS, "04001503", b"\x00" * 12),
+        # A full season table is 14 three-byte rows (wire order: slot value,
+        # start low, start high); every row repeats 10-05 so the ordering
+        # check sees equal starts with equal values.
+        _write(BLANK_ADDRESS, "04020000", bytes.fromhex("01050a") * 14),
+        _read(BLANK_ADDRESS, "04000207"),
+        _read(BLANK_ADDRESS, "A8F00052"),
+        _read(BLANK_ADDRESS, "0400040F"),
+    ]
+    run = _run(ctx, requests, cycles=16, start_time="2021-04-30 11:58:00")
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == len(requests), f"expected eleven responses: {run.uart_tx.hex()}"
+
+    _assert_success(frames, 1)
+    _assert_success(frames, 2)
+    _assert_success(frames, 3)
+    # FORMAT_07 has no encoder: the dispatch falls through to the generic
+    # parameter write, and the placeholder address changes nothing.
+    _assert_success(frames, 4)
+    _assert_success(frames, 5)
+    # FORMAT_0F refuses to clear states while no status word has been read;
+    # the generic path then rejects the DI with the other-error byte.
+    _assert_error(frames, 6, 0x01)
+    _assert_success(frames, 7)
+
+    expected = {
+        8: ("04000207", bytes.fromhex("03")),
+        9: ("A8F00052", bytes.fromhex("01")),
+        10: ("0400040F", bytes.fromhex("0a0806040a080604050403")),
+    }
+    for index, (data_id, value) in expected.items():
+        _, control, data = _decode(frames[index])
+        assert control == 0x91, f"{data_id}: control {control:#04x}"
+        assert data[:4] == protocol.data_id_bytes(data_id), data.hex()
+        assert data[4:] == value, f"{data_id}: {data.hex()}"
+
+    assert run.eeprom[STEP_NUM] == 0x03, hex(run.eeprom[STEP_NUM])
+    assert run.eeprom[METER_NUMBER:METER_NUMBER + 6] == b"\xff" * 6, (
+        run.eeprom[METER_NUMBER:METER_NUMBER + 6].hex()
+    )
+    # The season table write stores each wire row byte-reversed: slot value,
+    # start low, start high becomes high, low, value in the parameter entry.
+    rows = run.eeprom[SEASON_TABLE1:SEASON_TABLE1 + 3 * 14]
+    assert rows == bytes.fromhex("0a0501") * 14, rows.hex()

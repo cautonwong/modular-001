@@ -17,8 +17,6 @@
 #include "targets/metering/stategrid_single/protocol698/nd698_core.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
-typedef uint8_t (*data_check_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
-
 
 int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
                      uint32_t *info)
@@ -999,34 +997,6 @@ static uint8_t dl645wt_reset_report_state(void *instance, uint32_t addr, uint8_t
 }
 
 
-static const CODE data_check_fun data_645write_table[] =
-{
-    0x00,                   //FORMAT_00
-    dl645wt_date,           //FORMAT_01
-    dl645wt_time,           //FORMAT_02
-    dl645wt_datetime,       //FORMAT_03
-    dl645wt_chgtime,        //FORMAT_04
-    dl645wt_meteraddr,      //FORMAT_05
-    dl645wt_hex_bcd,        //FORMAT_06
-    0x00,                   //FORMAT_07
-    dl645wt_ram,            //FORMAT_08
-    dl645wt_loction,        //FORMAT_09
-    dl645wt_blanceday,      //FORMAT_0A
-    dl645wt_runbyte,        //FORMAT_0B
-    dl645wt_hex_string,     //FORMAT_0C
-    dl645wt_daytable,       //FORMAT_0D 
-    dl645wt_meterchip,      //FORMAT_0E
-    dl645wt_reset_report_state,      //FORMAT_0F
-    0x00,                   //FORMAT_10
-
-};
-
-
-uint8_t CODE(*find_check_wt_fun(uint8_t index))(void *instance, uint32_t addr, uint8_t *, uint8_t *)
-{
-    return data_645write_table[index];
-}
-
 uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len)
 {
     switch (format)
@@ -1074,14 +1044,38 @@ uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t 
 
 uint8_t dl645wt_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len)
 {
-    uint8_t      result;
-    uint8_t CODE (*format_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
-
-    format_fun = find_check_wt_fun(format);
-    if (0 != format_fun)
+    switch (format)
     {
-        result = format_fun(instance, addr, pbuf, len);
-        return result;
+        case FORMAT_01:
+            return dl645wt_date(instance, addr, pbuf, len);
+        case FORMAT_02:
+            return dl645wt_time(instance, addr, pbuf, len);
+        case FORMAT_03:
+            return dl645wt_datetime(instance, addr, pbuf, len);
+        case FORMAT_04:
+            return dl645wt_chgtime(instance, addr, pbuf, len);
+        case FORMAT_05:
+            return dl645wt_meteraddr(instance, addr, pbuf, len);
+        case FORMAT_06:
+            return dl645wt_hex_bcd(instance, addr, pbuf, len);
+        case FORMAT_08:
+            return dl645wt_ram(instance, addr, pbuf, len);
+        case FORMAT_09:
+            return dl645wt_loction(instance, addr, pbuf, len);
+        case FORMAT_0A:
+            return dl645wt_blanceday(instance, addr, pbuf, len);
+        case FORMAT_0B:
+            return dl645wt_runbyte(instance, addr, pbuf, len);
+        case FORMAT_0C:
+            return dl645wt_hex_string(instance, addr, pbuf, len);
+        case FORMAT_0D:
+            return dl645wt_daytable(instance, addr, pbuf, len);
+        case FORMAT_0E:
+            return dl645wt_meterchip(instance, addr, pbuf, len);
+        case FORMAT_0F:
+            return dl645wt_reset_report_state(instance, addr, pbuf, len);
+        default:
+            break;
     }
 
     return 1;
