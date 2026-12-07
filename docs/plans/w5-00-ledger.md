@@ -17,6 +17,7 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 | `9d11eff8` | M0 | oracle tool port | 0 | host-only tool | **191,100 B** | 116/116 clean (baseline) |
 | `2c456b15` | M1a | 645 read FORMAT_01-04: one BCD timestamp encoder, direct FORMAT_04 call | 300 | 208 | **191,008 B** | 117/117, diffs=0 |
 | `b942d6ad` | M1a | 645 read FORMAT_05-0C/0E/10: explicit branches, read format table deleted | 1,642 | 1,552 | **190,920 B** | 119/119, diffs=0 |
+| `cda278a6` | M1b | 645 write FORMAT_01-0F: explicit branches, write table and `find_check_wt_fun` deleted | 3,594 | 3,476 | **190,788 B** | 122/122, diffs=0 |
 
 `2c456b15` attribution (LTO symbols): deleted `dl645rd_date` 54 +
 `dl645rd_time` 40 + `dl645rd_datetime` 84 + `dl645rd_chgtime` 122 =
@@ -37,6 +38,21 @@ ACC-645-012/013 cover FORMAT_05/07 and 06/08/09/0A/0B/0C/0E/10; their
 pre-change artifacts are in `/tmp/w5-00-baseline/newcase-c2/work`
 (diffs=0).
 
+`cda278a6` attribution against `b942d6ad`: deleted `data_645write_table`
+68 + `dl645wt_ram` 1,368 + `dl645wt_hex_bcd` 342 + `dl645wt_date` 264 +
+`dl645wt_datetime` 216 + `dl645wt_time` 212 +
+`dl645wt_reset_report_state` 200 + `dl645wt_hex_string` 192 +
+`dl645wt_daytable` 184 + `dl645wt_blanceday` 176 + `dl645wt_runbyte` 144
++ `dl645wt_chgtime` 106 + `dl645wt_loction` 54 + `dl645wt_meteraddr` 52
++ `dl645wt_meterchip` 16 = 3,594 B; added `write_di` +3,476 B
+(3,924 -> 7,400, all encoders inline once the table fallback is gone),
+net -118 B code and -132 B span. `dl645wt_chg_data` keeps the table's
+null semantics: FORMAT_00/07/10 and unknown formats return 1 and the
+caller falls through to `CommWrite_SpecProc`. ACC-645-014/015/016 cover
+FORMAT_01-03, 04/0A/0B/0C and 06/07/08/09/0D/0E/0F (FORMAT_05 stays
+covered by ACC-645-002); they were captured before `cda278a6` and the
+before/after comparison is diffs=0.
+
 Staging note: finer per-format commits were measured and rejected
 because every intermediate is net positive while the read table
 fallback exists: 05/07 +20 B, 05-08 +40 B, everything except 08 +128 B.
@@ -45,6 +61,11 @@ table once every format is an explicit branch, so M1a lands as two
 code commits, both net negative. FORMAT_0D/0F have no read table rows
 (write-only), and FORMAT_00 is handled by the read_04 memory fallback
 before the format call, so neither needs a case.
+
+M1b staging note: converting FORMAT_01 alone while the write table still
+pins the other encoders measured 190,936 B (+16 B). As on the read side,
+every intermediate keeps a table-held copy next to the branched encoder,
+so M1b lands as one net-negative commit.
 
 M0 baseline artifacts (kept):
 `/tmp/w5-00-baseline/firmware.elf`, `.map`, `.tsv`,
