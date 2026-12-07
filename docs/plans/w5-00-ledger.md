@@ -16,6 +16,7 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 |---|---|---|---:|---:|---:|---|
 | `9d11eff8` | M0 | oracle tool port | 0 | host-only tool | **191,100 B** | 116/116 clean (baseline) |
 | `2c456b15` | M1a | 645 read FORMAT_01-04: one BCD timestamp encoder, direct FORMAT_04 call | 300 | 208 | **191,008 B** | 117/117, diffs=0 |
+| `b942d6ad` | M1a | 645 read FORMAT_05-0C/0E/10: explicit branches, read format table deleted | 1,642 | 1,552 | **190,920 B** | 119/119, diffs=0 |
 
 `2c456b15` attribution (LTO symbols): deleted `dl645rd_date` 54 +
 `dl645rd_time` 40 + `dl645rd_datetime` 84 + `dl645rd_chgtime` 122 =
@@ -23,6 +24,27 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 function-pointer table still carries the unmigrated formats.
 ACC-645-011 covers FORMAT_01/02/03/04; its pre-change artifacts are kept
 in `/tmp/w5-00-baseline/newcase-c1/work` (both comparisons diffs=0).
+
+`b942d6ad` attribution against `2c456b15`: deleted `dl645rd_ram` 1,004 +
+`dl645rd_hex_bcd` 124 + `dl645rd_loction` 116 + `dl645rd_runbyte` 102 +
+`dl645rd_hex_string` 102 + `data_645read_table` 68 +
+`dl645rd_blanceday` 44 + `dl645rd_meteraddr`/`dl645rd_meterno` 26 each +
+`dl645rd_meterchip` 16 + `dl645rd_report_stat` 14 = 1,642 B; added
+`read_04` 1,552 B (the encoders inline once no table fallback holds
+them). `find_check_rd_fun`, its size constant and the read table are
+gone; the write table and `find_check_wt_fun` stay for M1b.
+ACC-645-012/013 cover FORMAT_05/07 and 06/08/09/0A/0B/0C/0E/10; their
+pre-change artifacts are in `/tmp/w5-00-baseline/newcase-c2/work`
+(diffs=0).
+
+Staging note: finer per-format commits were measured and rejected
+because every intermediate is net positive while the read table
+fallback exists: 05/07 +20 B, 05-08 +40 B, everything except 08 +128 B.
+The compiler only inlines the encoders into `read_04` and drops the
+table once every format is an explicit branch, so M1a lands as two
+code commits, both net negative. FORMAT_0D/0F have no read table rows
+(write-only), and FORMAT_00 is handled by the read_04 memory fallback
+before the format call, so neither needs a case.
 
 M0 baseline artifacts (kept):
 `/tmp/w5-00-baseline/firmware.elf`, `.map`, `.tsv`,
