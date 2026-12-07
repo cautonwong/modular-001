@@ -906,7 +906,7 @@ record_reads:
   di1: 0x01
   record: 0x50020200
   package: LOAD
-  package_num: 255
+  package_num: 1
   mark_bit: 0
   guard: load_column
   columns: load_voltage
@@ -916,7 +916,7 @@ record_reads:
   di1: 0x02
   record: 0x50020200
   package: LOAD
-  package_num: 255
+  package_num: 1
   mark_bit: 0
   guard: load_column
   columns: load_current

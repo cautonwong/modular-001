@@ -175,7 +175,7 @@ def render(sets, rows) -> str:
             spec = sets[columns]
             if spec.get("package_lens") is not None:
                 package_lens = f"nd_sg645_{columns}_package_lens"
-        mark = row.get("mark_bit", 0xFF)
+        mark = row.get("mark_bit", 0)
         di1 = row.get("di1", 0xFF)
         lines.append(
             "    { .mask = %s, .value = %s, .record = %s," % (
