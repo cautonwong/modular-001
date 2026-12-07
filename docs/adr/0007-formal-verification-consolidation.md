@@ -26,7 +26,7 @@ W2-04 要求每条 C 源码级证明都有可执行的负例，且形式化门�
 3. 再用 TLA+ trace replay 补协议与 C 的偏差。选中：TLC 导出边界 trace，
    逐步驱动真实生产 C 并比较投影状态，补上“模型对了但实现漂移”的缺口。
 ## Decision
-- CBMC 保留为唯一的 C 源码级有界验证器，继续覆盖 `formal/cbmc/` 下的十五个
+- CBMC 保留为唯一的 C 源码级有界验证器，继续覆盖 `formal/cbmc/` 下的十六个
   harness；每个 harness 的 property 数仍 pin 住，防止 proof 静默缩小。
 - `tools/check_formal_negatives.sh` 取代 Frama-C 负例：每个 harness 至少一条
   变异，未变异的 control 必须通过，变异体必须让 CBMC 报 `VERIFICATION FAILED`；
