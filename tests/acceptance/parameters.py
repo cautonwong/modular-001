@@ -106,6 +106,13 @@ PARAMETERS: dict[str, Parameter] = {
             _static(1, 6, STATIC_BACKUP_BASE),
         ),
     ),
+    "meter_number": Parameter(
+        "bytes",
+        (
+            _static(7, 6, STATIC_BASE),  # meterNo
+            _static(7, 6, STATIC_BACKUP_BASE),
+        ),
+    ),
 }
 
 

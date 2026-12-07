@@ -166,6 +166,95 @@ def read_time_formats(ctx):
 
 
 @case(
+    "ACC-645-012",
+    "a 645 read of the meter number (DI 04000402) answers the six control-"
+    "block bytes in reverse order, the 645id_table.c FORMAT_07 encoding",
+    ("645", "object-model"),
+)
+def read_meter_number(ctx):
+    image = parameters.set_parameters(
+        b"\xff" * EEPROM_SIZE, {"meter_number": b"\x01\x02\x03\x04\x05\x06"}
+    )
+    run = _run(ctx, [_read(BLANK_ADDRESS, "04000402")], seed_eeprom=image)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == 1, f"expected one response: {run.uart_tx.hex()}"
+    address, control, data = _decode(frames[0])
+    assert address == "ffffffffffff", address
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("04000402"), data.hex()
+    assert data[4:] == bytes.fromhex("060504030201"), data.hex()
+
+
+@case(
+    "ACC-645-013",
+    "645 reads of the parameter, status, location, chip and report formats "
+    "answer one checksummed frame each and echo the DI with the "
+    "645id_table.c table length (FORMAT_06/08/09/0A/0B/0C/0E/10)",
+    ("645", "object-model"),
+)
+def read_remaining_formats(ctx):
+    # The settlement day and weekend reads are BCD-encoded hex storage:
+    # 0x12/0x34 encode to 52/18, and the weekend word is bit-reversed.
+    image = parameters.set_parameters(
+        b"\xff" * EEPROM_SIZE,
+        {
+            "balance_time": bytes([0x12, 0x34, 0, 0, 0, 0]),
+            "weekend": 0x12,
+        },
+    )
+    reads = [
+        ("04000409", 3),   # FORMAT_06 Meter_Const1
+        ("04001104", 8),   # FORMAT_08 645 report mode word
+        ("040005FF", 14),  # FORMAT_08 run state words
+        ("0400040F", 11),  # FORMAT_09 meter location
+        ("04000B01", 2),   # FORMAT_0A settlement day
+        ("04001101", 1),   # FORMAT_0B run word
+        ("04000801", 1),   # FORMAT_0C weekend
+    ]
+    requests = [_read(BLANK_ADDRESS, data_id) for data_id, _ in reads]
+    requests.append(_read(BLANK_ADDRESS, "04001501"))  # FORMAT_10
+    requests.append(
+        _frame(BLANK_ADDRESS, 0x11, protocol.data_id_bytes("A800020C") + b"\x50")
+    )
+    run = _run(ctx, requests, seed_eeprom=image)
+    assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
+    frames = protocol.iter_645_frames(run.uart_tx)
+    assert len(frames) == len(requests), f"expected nine responses: {run.uart_tx.hex()}"
+
+    values = {}
+    for frame, (data_id, length) in zip(frames, reads):
+        address, control, data = _decode(frame)
+        assert address == "ffffffffffff", address
+        assert control == 0x91, f"{data_id}: control {control:#04x}"
+        assert data[:4] == protocol.data_id_bytes(data_id), data.hex()
+        assert len(data) == 4 + length, f"{data_id}: {data.hex()}"
+        values[data_id] = data[4:]
+
+    assert values["04000B01"] == bytes.fromhex("5218"), values["04000B01"].hex()
+    assert values["04000801"] == b"\x48", values["04000801"].hex()
+
+    # Report status is 12 status bytes, 0xAA, one byte per set status bit,
+    # then a trailing 0xAA.
+    address, control, data = _decode(frames[-2])
+    assert address == "ffffffffffff", address
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("04001501"), data.hex()
+    status = data[4:16]
+    set_bits = sum(bin(byte).count("1") for byte in status)
+    assert data[16] == 0xAA, data.hex()
+    assert data[-1] == 0xAA, data.hex()
+    assert len(data) == 4 + 14 + set_bits, data.hex()
+
+    address, control, data = _decode(frames[-1])
+    assert address == "ffffffffffff", address
+    assert control == 0x91, hex(control)
+    assert data[:4] == protocol.data_id_bytes("A800020C"), data.hex()
+    assert len(data) == 9, data.hex()
+    assert data[4] == 0x50, data.hex()
+
+
+@case(
     "ACC-645-006",
     "a frame with a bad checksum produces no response and the parser "
     "resynchronises to a following valid read in the same UART event "

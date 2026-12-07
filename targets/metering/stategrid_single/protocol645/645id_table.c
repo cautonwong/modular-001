@@ -74,11 +74,18 @@ static uint8_t dl645rd_chgtime(void *instance, uint32_t addr, uint8_t *databuf, 
     return 0;
 }
 
-static uint8_t dl645rd_meteraddr(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
+/* FORMAT_05/07 carry the six control-block bytes as stored; the meter
+ * number goes out in the reverse order. */
+static uint8_t dl645rd_meter_id(uint8_t *databuf, void *src, uint8_t swap)
 {
-    
-    memcpy(databuf, (nd_mbase_tsa(nd_mb_mbase(instance))), 6);
-    
+    if (swap)
+    {
+        mem_swap_cpy(databuf, src, 6);
+    }
+    else
+    {
+        memcpy(databuf, src, 6);
+    }
     return 0;
 }
 
@@ -116,12 +123,6 @@ static uint8_t dl645rd_hex_bcd(void *instance, uint32_t addr, uint8_t *databuf, 
     }
     HEX_BCD(databuf,temp);
     
-    return 0;
-}
-
-static uint8_t dl645rd_meterno(void *instance, uint32_t addr, uint8_t *databuf, uint8_t *length)
-{
-    mem_swap_cpy(databuf, (nd_mbase_meterNo(nd_mb_mbase(instance))), 6);
     return 0;
 }
 
@@ -998,28 +999,6 @@ static uint8_t dl645wt_reset_report_state(void *instance, uint32_t addr, uint8_t
 }
 
 
-static const CODE data_check_fun data_645read_table[] =
-{
-    0x00,                   //FORMAT_00
-    0x00,                   //FORMAT_01
-    0x00,                   //FORMAT_02
-    0x00,                   //FORMAT_03
-    0x00,                   //FORMAT_04
-    dl645rd_meteraddr,      //FORMAT_05
-    dl645rd_hex_bcd,        //FORMAT_06
-    dl645rd_meterno,        //FORMAT_07
-    dl645rd_ram,            //FORMAT_08
-    dl645rd_loction,        //FORMAT_09
-    dl645rd_blanceday,      //FORMAT_0A
-    dl645rd_runbyte,        //FORMAT_0B
-    dl645rd_hex_string,     //FORMAT_0C
-    0x00,                   //FORMAT_0D 
-    dl645rd_meterchip,      //FORMAT_0E
-    0x00,                   //FORMAT_0F
-    dl645rd_report_stat,    //FORMAT_10
-
-};
-
 static const CODE data_check_fun data_645write_table[] =
 {
     0x00,                   //FORMAT_00
@@ -1043,13 +1022,6 @@ static const CODE data_check_fun data_645write_table[] =
 };
 
 
-static const uint8_t CODE data_check_fun_num = sizeof(data_645read_table) / sizeof(data_645read_table[0]);
-
-uint8_t CODE(*find_check_rd_fun(uint8_t index))(void *instance, uint32_t addr, uint8_t *, uint8_t *)
-{
-    return data_645read_table[index];
-}
-
 uint8_t CODE(*find_check_wt_fun(uint8_t index))(void *instance, uint32_t addr, uint8_t *, uint8_t *)
 {
     return data_645write_table[index];
@@ -1057,9 +1029,6 @@ uint8_t CODE(*find_check_wt_fun(uint8_t index))(void *instance, uint32_t addr, u
 
 uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len)
 {
-    uint8_t      result;
-    uint8_t CODE (*format_fun)(void *instance, uint32_t addr, uint8_t *, uint8_t *);
-
     switch (format)
     {
         case FORMAT_01:
@@ -1070,15 +1039,34 @@ uint8_t dl645rd_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t 
             return dl645rd_tm_fields(instance, pbuf, 0, 7);
         case FORMAT_04:
             return dl645rd_chgtime(instance, addr, pbuf, len);
+        case FORMAT_05:
+        case FORMAT_07:
+        {
+            struct mbase_control_block_t *mbase = nd_mb_mbase(instance);
+            if (format == FORMAT_05)
+            {
+                return dl645rd_meter_id(pbuf, nd_mbase_tsa(mbase), 0);
+            }
+            return dl645rd_meter_id(pbuf, nd_mbase_meterNo(mbase), 1);
+        }
+        case FORMAT_06:
+            return dl645rd_hex_bcd(instance, addr, pbuf, len);
+        case FORMAT_08:
+            return dl645rd_ram(instance, addr, pbuf, len);
+        case FORMAT_09:
+            return dl645rd_loction(instance, addr, pbuf, len);
+        case FORMAT_0A:
+            return dl645rd_blanceday(instance, addr, pbuf, len);
+        case FORMAT_0B:
+            return dl645rd_runbyte(instance, addr, pbuf, len);
+        case FORMAT_0C:
+            return dl645rd_hex_string(instance, addr, pbuf, len);
+        case FORMAT_0E:
+            return dl645rd_meterchip(instance, addr, pbuf, len);
+        case FORMAT_10:
+            return dl645rd_report_stat(instance, addr, pbuf, len);
         default:
             break;
-    }
-
-    format_fun = find_check_rd_fun(format);
-    if (0 != format_fun)
-    {
-        result = format_fun(instance, addr, pbuf, len);
-        return result;
     }
 
     return 1;
