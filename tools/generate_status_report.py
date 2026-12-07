@@ -53,9 +53,9 @@ def document() -> dict:
                     "check:layers, check:build-visibility, "
                     "check:component-standard, check:ci-registry, "
                     "check:status-report",
-                    ".local/linux-x86_64/bin/hx schema self-check and "
-                    "hfp-bundle verify (7 protocol bundles + 3 generated "
-                    "artifacts)",
+                    ".local/linux-x86_64/bin/hx schema self-check (24 "
+                    "fixtures) and hfp-bundle verify (7 generated files + "
+                    "3 aux .inc tables)",
                     ".local/linux-x86_64/bin/hx schema verify "
                     "components/protocol/schemas/ipc_amp.yaml, "
                     "mod_abi.yaml and modbus_bms.yaml",
@@ -84,13 +84,13 @@ def document() -> dict:
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
-                    "ROM (87,376 / 87,568 / 91,564 / 92,184 B)",
+                    "ROM (87,375 / 87,567 / 91,562 / 92,182 B)",
                     "tools/check_elf_budgets.py: "
                     "targets/edge_ai/arc_diag_node ROM 13,644 B with the "
                     "Profile M slot table and ARMv8-M MPU linked",
                     "tools/check_elf_budgets.py: "
-                    "targets/energy_control/bms_pcs_dualcore core0 6,432 B "
-                    "and core1 within budget",
+                    "targets/energy_control/bms_pcs_dualcore core0 6,384 B "
+                    "and core1 1,596 B within budget",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],
