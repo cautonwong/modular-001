@@ -71,7 +71,7 @@
 形式化工具已进 CI。`formal/cbmc` 是唯一的 C 源码级有界验证器，覆盖 A-XDR、
 698 边界、两个 store、脉冲 header、profile slot、SPSC 环、掉电 delta 和 OTA
 头；`tools/check_formal_negatives.sh` 对每个 harness 注入一个具体故障，要求
-CBMC 报失败。`formal/tla` 检查五个协议模型，`formal/tla/replay` 用 TLC 导出的
+CBMC 报失败。`formal/tla` 检查六个协议模型，`formal/tla/replay` 用 TLC 导出的
 边界 trace 逐步驱动生产 C 并比较状态，每模型有一个必须失败的 C bug mutant。
 Frama-C/Eva 与 Lean 算术模型已按 `docs/adr/0007-formal-verification-consolidation.md`
 退役。本地缺工具时 `tools/check_formal.sh` 跳过，GitHub workflow 安装 CBMC 和
@@ -180,7 +180,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - [x] 运行时验证。`host:strict`（ASan/UBSan）、`host:sim-san`（整机仿真和 IDIS
   host runner）、两个 target 的验收套件（条数见验收矩阵和 runner 输出）、
   EEPROM 损坏采样。
-- [x] 形式化检查。`tools/check_formal.sh`（CBMC 十个 harness、TLA+ 五个模型、
+- [x] 形式化检查。`tools/check_formal.sh`（CBMC 十六个 harness、TLA+ 六个模型、
   trace replay）、`tools/check_formal_negatives.sh`（每个 CBMC harness 一条变异
   负例）。GitHub workflow 安装 CBMC 和 Java/TLA+ 后按 `--strict` 跑。
 - [ ] 并发与性能预算的自动阈值。当前只有 ROM/RAM 断言和验收，没有调度时序预算。

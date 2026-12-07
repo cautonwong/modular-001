@@ -60,8 +60,8 @@ W2-04 要求每条 C 源码级证明都有可执行的负例，且形式化门�
   只有 `targets/metering/idis_single/tests/unit/test_idis_profile_path.c`
   覆盖该 race。
 ## Evidence
-- CBMC 正例：`tools/check_formal.sh` 中十五个 harness 的 `0 of N failed`。
-- 变异负例：`tools/check_formal_negatives.sh` 的 `cbmc negatives ok (15 mutations rejected)`。
+- CBMC 正例：`tools/check_formal.sh` 中十六个 harness 的 `0 of N failed`。
+- 变异负例：`tools/check_formal_negatives.sh` 的 `cbmc negatives ok (16 mutations rejected)`。
 - TLA+ 模型：`formal/tla/*.tla`，cfg 见同目录。
 - Trace replay：`tools/checks/check_tla_replay.sh` 输出
   `replay ok: power_sleep/snapshot/energy_pulse/dual_core_ipc/block_transfer/profile_get`
