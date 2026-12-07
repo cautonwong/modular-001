@@ -15,6 +15,14 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 | commit | wave | change | deleted | added | load span | oracle |
 |---|---|---|---:|---:|---:|---|
 | `9d11eff8` | M0 | oracle tool port | 0 | host-only tool | **191,100 B** | 116/116 clean (baseline) |
+| `2c456b15` | M1a | 645 read FORMAT_01-04: one BCD timestamp encoder, direct FORMAT_04 call | 300 | 208 | **191,008 B** | 117/117, diffs=0 |
+
+`2c456b15` attribution (LTO symbols): deleted `dl645rd_date` 54 +
+`dl645rd_time` 40 + `dl645rd_datetime` 84 + `dl645rd_chgtime` 122 =
+300 B; added `dl645rd_tm_fields` 60 B and `read_04` 148 B. The read
+function-pointer table still carries the unmigrated formats.
+ACC-645-011 covers FORMAT_01/02/03/04; its pre-change artifacts are kept
+in `/tmp/w5-00-baseline/newcase-c1/work` (both comparisons diffs=0).
 
 M0 baseline artifacts (kept):
 `/tmp/w5-00-baseline/firmware.elf`, `.map`, `.tsv`,
