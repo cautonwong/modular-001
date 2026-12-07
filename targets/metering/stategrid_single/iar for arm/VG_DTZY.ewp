@@ -2531,16 +2531,13 @@
                 <name>$PROJ_DIR$\..\protocol645\ctl_04_.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\protocol645\ctl_11_read.c</name>
+                <name>$PROJ_DIR$\..\protocol645\dl645_read.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read00.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read02.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol645\ctl_11_read04.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read05.c</name>

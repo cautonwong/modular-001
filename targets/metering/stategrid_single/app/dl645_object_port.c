@@ -3,6 +3,7 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/protocol645/645id_table.h"
 #include "targets/metering/stategrid_single/protocol645/ctl_other.h"
+#include "targets/metering/stategrid_single/protocol645/dl645_read.h"
 
 /* Every method dispatches on the semantic action the adapter put in the
  * request. A known method with an action it does not own is rejected with the
@@ -13,7 +14,7 @@ static int8_t read_di(void *ctx, struct context_645_t *link,
 {
     switch (req->action) {
     case ND_DL645_READ_DI:
-        return Comm_Read(ctx, req->rx, req->tx, req->tx_len, link);
+        return dl645_read_di(ctx, req->rx, req->tx, req->tx_len, link);
     case ND_DL645_READ_CALIBRATION:
         return ft_adj_get_meter(ctx, req->rx, req->tx, req->tx_len);
     default:
