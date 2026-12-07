@@ -84,7 +84,7 @@ def document() -> dict:
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
-                    "ROM (87,375 / 87,567 / 91,562 / 92,182 B)",
+                    "ROM (87,376 / 87,568 / 91,564 / 92,184 B load span)",
                     "tools/check_elf_budgets.py: "
                     "targets/edge_ai/arc_diag_node ROM 13,644 B with the "
                     "Profile M slot table and ARMv8-M MPU linked",
