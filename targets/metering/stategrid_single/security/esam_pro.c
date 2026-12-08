@@ -10,6 +10,8 @@
 #include "fr_698_esam.h"
 #include "components/security/esam/io_type.h"
 #include "targets/metering/stategrid_single/app/events/events_applications.h"
+#include "targets/metering/stategrid_single/app/ram_budget.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/board_state.h"
 #include "targets/metering/stategrid_single/security/esam_pro.h"
 
@@ -19,12 +21,6 @@ enum verification_choice_e
    verification_choice_RN,
    verification_choice_RN_MAC,
    verification_choice_SID,
-};
-
-enum sec
-{
-    SECURITY_CHOICE_0_Plaintext  = 0,    //明文数据单元
-    SECURITY_CHOICE_1_Ciphertext = 1,    //密文数据单元
 };
 
 
@@ -541,6 +537,16 @@ int esam_pro_handle(void *instance, int fd, int request, void *param)
         ret = Func_esam[request - esam_type_base].pFunc(
             (struct esam_698_data_t *)param, stategrid_context_board(instance));
 
+        if (request == esam_type_poweroff_cmd) {
+            /* The rail is down: the shared staging cache may still hold RN,
+             * key material or a MAC. Wipe it regardless of how the handler
+             * was called (the legacy power-supply path passes no buffer). */
+            stategrid_context_t *context = (stategrid_context_t *)instance;
+            if ((ret == 0) && (context != NULL)
+                && (context->apdu_cache != NULL)) {
+                nd_secure_wipe(context->apdu_cache, STG_698_APDU_CACHE_SIZE);
+            }
+        }
         if (( request != esam_type_poweroff_cmd ) && ( request != esam_type_poweron_cmd ))
         {
             if ((ret < 0) && (para->output->esam_err_no))

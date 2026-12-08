@@ -21,6 +21,8 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/board_esam.h"
 #include "targets/metering/stategrid_single/security/dl698_esam_port.h"
+#include "components/security/esam/io_type.h"
+#include "targets/metering/stategrid_single/security/esam_pro.h"
 
 /* Exactly the product cache size from STG_698_APDU_CACHE_SIZE so ASan
  * polices the boundary of the buffer the port shares with the chip layer. */
@@ -462,6 +464,21 @@ static void test_software_check_stages_dispersion_then_rn(void)
     }
 }
 
+/* F7: a power-off wipes the shared APDU cache even when the legacy caller
+ * passes no staging buffer. */
+static void test_power_off_wipes_the_shared_cache(void)
+{
+    struct esam_698_data_t param = {0};
+
+    memset(apdu_cache, 0x99, sizeof(apdu_cache));
+    TEST_ASSERT_EQUAL_INT(0, esam_pro_handle(&context, 0,
+                                             esam_type_poweroff_cmd,
+                                             (void *)&param));
+    for (size_t i = 0; i < 32u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(0x00, apdu_cache[i]);
+    }
+}
+
 int main(void)
 
 {
@@ -478,5 +495,6 @@ int main(void)
     RUN_TEST(test_key_update_truncated_frames_fail_closed);
     RUN_TEST(test_key_update_well_formed_frame_reaches_the_chip);
     RUN_TEST(test_software_check_stages_dispersion_then_rn);
+    RUN_TEST(test_power_off_wipes_the_shared_cache);
     return UNITY_END();
 }
