@@ -64,7 +64,7 @@ cbmc_check() {
 
 echo "== cbmc: A-XDR length decoder =="
 if need cbmc; then
-    cbmc_check "A-XDR length decoder" 502 \
+    cbmc_check "A-XDR length decoder" 505 \
         "$ROOT/formal/cbmc/axdr_length.c" "$ROOT/components/protocol/dlms/src/nd_axdr.c" \
         -I "$ROOT" -I "$ROOT/components/protocol/dlms/include" \
         --unwind 1 --bounds-check --pointer-check --div-by-zero-check \
