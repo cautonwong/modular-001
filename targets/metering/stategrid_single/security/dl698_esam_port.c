@@ -115,14 +115,11 @@ static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
     output.data = req->out;
     output.data_len = req->capacity;
     output.MAC_data = req->mac_out;
-    (void)fr_698_handle_esam(esam->instance, &input, &output);
-    if (output.esam_err_no != ESAM_STATUS_OK) {
-        nd_secure_wipe(req->out, req->capacity);
-        rsp->result = -1;
-        return 0;
-    }
-    if (!nd_esam_mac_optional_matches(output.MAC_data, output.MAC_len,
-                                      req->mac, req->mac_len)) {
+    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
+        || (output.esam_err_no != ESAM_STATUS_OK)
+        || (output.MAC_len != ESAM_MAC_LEN)
+        || (req->mac_len != ESAM_MAC_LEN)
+        || (memcmp(output.MAC_data, req->mac, ESAM_MAC_LEN) != 0)) {
         /* The chip may already have decrypted into out; do not leave it. */
         nd_secure_wipe(req->out, req->capacity);
         rsp->result = -1;
@@ -303,18 +300,20 @@ static int esam_encode(void *ctx,
     output.MAC_data = req->mac_out;
     output.MAC_len = 0;
 
-    fr_698_handle_esam(esam->instance, &input, &output);
-    if ((output.esam_err_no == 0x9000)
-        && ((output.MAC_len == 4u) || (output.MAC_len == 0u))) {
-        rsp->result = 1;
-        rsp->out_len = output.data_len;
-        rsp->mac_len = output.MAC_len;
-        return 0;
+    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
+        || (output.esam_err_no != 0x9000)
+        || ((output.MAC_len != 0u) && (output.MAC_len != ESAM_MAC_LEN))
+        || (output.data_len > req->capacity)) {
+        /* A failed encode must not leave a partial MAC or plaintext. */
+        nd_secure_wipe(req->mac_out, req->mac_capacity);
+        nd_secure_wipe(req->out, req->capacity);
+        rsp->result = -1;
+        return -1;
     }
-    /* A failed encode must not leave a partial MAC in the caller buffer. */
-    nd_secure_wipe(req->mac_out, req->mac_capacity);
-    rsp->result = -1;
-    return -1;
+    rsp->result = 1;
+    rsp->out_len = output.data_len;
+    rsp->mac_len = output.MAC_len;
+    return 0;
 }
 
 static int esam_report_sign(void *ctx,

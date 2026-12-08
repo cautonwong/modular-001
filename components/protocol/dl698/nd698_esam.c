@@ -175,6 +175,10 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
         result.dar = 0;
         return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
     }
+    if ((rsp.result != 1) || (rsp.out_len > data.cap)
+        || (rsp.mac_len > mac_capacity)) {
+        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
+    }
     *response_len = rsp.out_len;
     *rn_len = rsp.rn_len;
     *apdu_len_add = rsp.apdu_len_add;

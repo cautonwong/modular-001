@@ -274,6 +274,9 @@ static  int f_esam_type_ver_rn_mac(struct esam_698_data_t *para, void *esam_hal)
       
     if(0 == __comm_esam_handle(head, para, 0, esam_hal)){
         if(esam_in->cmd_type == 1){
+            if (esam_out->data_len < 4u) {
+                return -1;
+            }
             memcpy(esam_out->MAC_data, esam_in->data_buf , 4); //电表计算明文+MAC
             esam_out->MAC_len = 4;
         }

@@ -455,7 +455,14 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
     }
     param.input = p_input;
     param.output = p_output;
-    return esam_pro_handle(instance, fd, request, (void *)&param);
+    {
+        int ret = esam_pro_handle(instance, fd, request, (void *)&param);
+
+        if (ret != 0) {
+            p_output->esam_err_no = 0;
+        }
+        return ret;
+    }
 }
 
 //主动上报
