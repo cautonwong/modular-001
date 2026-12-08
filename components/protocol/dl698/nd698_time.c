@@ -85,5 +85,10 @@ uint8_t nd698_time_tag_check(const uint8_t *tag, uint32_t now_seconds)
     }
     interval = nd698_time_tag_interval(&tag[8], 0);
     tag_seconds = nd698_datetime_to_second(&tag[1], 0);
-    return (uint8_t)((tag_seconds + interval > now_seconds) ? 1 : 2);
+    /* Compare by subtraction: tag_seconds + interval can wrap, and a
+     * future-dated tag is not a valid "now" tag. */
+    if (tag_seconds > now_seconds) {
+        return 2;
+    }
+    return (uint8_t)((now_seconds - tag_seconds < interval) ? 1 : 2);
 }

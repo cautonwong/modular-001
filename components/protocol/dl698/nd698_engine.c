@@ -373,6 +373,11 @@ static void handle_session(nd698_engine_t *engine)
     uint16_t body_len = 0;
     uint8_t service = request->service;
     int rc;
+
+    if (engine->apdu_len < 2u) {
+        error_out(engine, DAR_OTHERS_ERROR, 0);
+        return;
+    }
     request->piid = work->apdu[1];
     request->header.time_tag_valid = 0;
     request->time_tag = (nd_span_t){ work->apdu + 2, 0 };
@@ -624,6 +629,11 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
     event = nd698_frame_rx_step(&engine->rx, byte);
     if (event == ND698_RX_EV_FRAME_OK) {
         return process_frame(engine);
+    }
+    if (event == ND698_RX_EV_REJECT) {
+        /* A rejected frame must not leave its payload staged: the next valid
+         * frame would otherwise append to unauthenticated bytes. */
+        reset_frame(engine);
     }
     return ND698_RX_NEED_MORE;
 }

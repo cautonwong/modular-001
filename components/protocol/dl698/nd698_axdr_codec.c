@@ -246,20 +246,23 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 }
                 num = data[off + 1];
                 while (num-- > 0u) {
-                    if (avail < (uint16_t)(len + 2u)) {
+                    if (avail < (uint32_t)len + 2u) {
                         return 0;
                     }
                     type = data[off + 1u + len];
+                    if ((uint32_t)len + 5u > avail) {
+                        return 0;
+                    }
                     len = (uint16_t)(len + 5u);
                     if (type == 1u) {
-                        if (avail < (uint16_t)(len + 2u)) {
+                        if (avail < (uint32_t)len + 2u) {
                             return 0;
                         }
                         type = data[off + 1u + len];
+                        if ((uint32_t)len + (uint32_t)type * 4u > avail) {
+                            return 0;
+                        }
                         len = (uint16_t)(len + (uint16_t)type * 4u);
-                    }
-                    if (len > avail) {
-                        return 0;
                     }
                 }
                 break;

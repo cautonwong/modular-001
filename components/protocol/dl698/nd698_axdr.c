@@ -142,6 +142,9 @@ static uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
 
 static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 {
+    if (cursor_remaining(cur) < 8u) {
+        return 0;
+    }
     if ((read_u8(cur) != ND698_TYPE_DATE_TIME_S)
         || (nd698_check_datetime_valid(cur->data + cur->offset) == 0u)) {
         return 0;
@@ -220,6 +223,9 @@ static int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
 static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                           uint8_t range)
 {
+    if (cursor_remaining(cur) < 5u) {
+        return 0;
+    }
     if (read_u8(cur) != ND698_TYPE_DOUBLE_LONG_UNSIGNED) {
         return 0;
     }
@@ -227,6 +233,9 @@ static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     if (range == 0u) {
         rsd->end_mark = rsd->start_mark;
     } else {
+        if (cursor_remaining(cur) < 5u) {
+            return 0;
+        }
         if (read_u8(cur) != ND698_TYPE_DOUBLE_LONG_UNSIGNED) {
             return 0;
         }
@@ -248,9 +257,15 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     uint16_t value;
     uint8_t unit;
 
+    if (cursor_remaining(cur) < 1u) {
+        return 0;
+    }
     if (p[0] == ND698_TYPE_NULL) {
         cur->offset++;
         return 1;
+    }
+    if (cursor_remaining(cur) < 4u) {
+        return 0;
     }
     unit = p[1];
     value = (uint16_t)(((uint16_t)p[2] << 8) | p[3]);
