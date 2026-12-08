@@ -55,7 +55,7 @@ static nd_dl698_connect_status_t connect_esam_session_info(
         || (req->info == NULL) || (timeout_seconds == NULL)) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;
     }
-    length = read_esam_info(connect->instance, req->info,
+    length = read_esam_info(connect->instance, req->info, req->info_capacity,
                             (uint8_t)(req->client_index ? 20 : 5));
     if (length < 0) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;

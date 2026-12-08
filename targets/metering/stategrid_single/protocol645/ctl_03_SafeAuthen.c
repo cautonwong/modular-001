@@ -403,7 +403,7 @@ int dl645_remote_authenticate(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
     Authen_Tmr = buf_to_uint16_lsb(&buffer_1[0]);
     if(ret < 0)  Authen_Tmr = 30;
 #else   // 获取esam 会话时效 
-    read_esam_info(instance, buffer_1, 5);
+    read_esam_info(instance, buffer_1, sizeof(buffer_1), 5);
     Authen_Tmr = buf_to_uint32_msb(&buffer_1[0]);
 #endif    
     Authen_Tmr = 60 * Authen_Tmr;
