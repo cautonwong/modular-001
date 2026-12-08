@@ -198,7 +198,9 @@ analysis = [
 # table adds 24 B of .bss and the measured stack is 1,184 B, so RAM+stack is
 # 4,212 B (3.2% of 128 KiB); the ceiling is the measured value. The stack now
 # tops out at the slot base so resident RAM and module RAM cannot overlap.
-rom_limit = 13644
+# W0-FIX-1 merge: the RFC 8032 small-order/cofactor public-key rejection adds
+# 160 B of Ed25519 code (13,644 -> 13,804 B), measured on the merged tree.
+rom_limit = 13804
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4212
