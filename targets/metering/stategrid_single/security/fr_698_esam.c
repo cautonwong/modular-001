@@ -127,7 +127,7 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     return -1;
 }
 
-int read_esam_no(void *instance, uint8_t *esam_info)
+int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity)
 {
     int fd = 0;
     int request = esam_type_read_esam_no_cmd;
@@ -143,6 +143,7 @@ int read_esam_no(void *instance, uint8_t *esam_info)
     //input.data_buf_len  = cache_max;            //临时缓冲长度
 
     output.data  = esam_info;
+    output.data_len = capacity;
     
     param.input  = (struct esam_698_input_t *)&input;
     param.output = (struct esam_698_output_t *)&output;
@@ -176,8 +177,9 @@ int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
     input.data_buf_len  = 164;            //临时缓冲长度
     //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     //input.data_buf_len  = cache_max;            //临时缓冲长度
-    
+
     output.data = buf;
+    output.data_len = len;
     
     param.input  = (struct esam_698_input_t *)&input;
     param.output = (struct esam_698_output_t *)&output;
@@ -255,7 +257,8 @@ int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
 }
 
 
-int read_esam_info(void *instance, uint8_t *esam_info, uint8_t index)
+int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
+                   uint8_t index)
 {
     int fd = 0;
     int request = esam_type_get_esam_p2_info_cmd;
@@ -267,6 +270,7 @@ int read_esam_info(void *instance, uint8_t *esam_info, uint8_t index)
     
     input.cmd_type = index;
     output.data    = esam_info;
+    output.data_len = capacity;
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 64;            //临时缓冲长度
@@ -293,7 +297,7 @@ uint8_t get_key_status(void *instance)
     uint8_t Buf[16] = {0};
     uint32_t keystate=0;
 	
-	read_esam_info(instance, Buf,0X04);//读密钥状态
+	read_esam_info(instance, Buf, sizeof(Buf), 0X04);//读密钥状态
     memcpy((uint8_t*)&keystate, (uint8_t*)&Buf[0], 4);
 
 	if( (keystate >= 0x7FFFFFFF) && (Buf[4] >= 0xF0) ) 
@@ -325,7 +329,7 @@ void esam_698_power_on(void *instance)
 
     nd_esam_status_key_state_set(instance, get_key_status(instance));//获取秘钥状态
 
-    ret = read_esam_info(instance, esam_inf,8);
+    ret = read_esam_info(instance, esam_inf, sizeof(esam_inf), 8);
     if (ret < 0)
     {
         esam_inf[0] = 0;
@@ -334,7 +338,7 @@ void esam_698_power_on(void *instance)
 
 
     memset(esam_inf, 0, sizeof(esam_inf));
-    ret = read_esam_no(instance, esam_inf);   // 获取表号   //ndv_memcopy(p, esam_inf+7, 6);
+    ret = read_esam_no(instance, esam_inf, sizeof(esam_inf));   // 获取表号   //ndv_memcopy(p, esam_inf+7, 6);
     if (ret > 0)
     {
         nd_esam_status_meter_no_update(instance, &esam_inf[7]); //优先使用 esam内部表号
@@ -378,7 +382,7 @@ int esam_self_check(void *instance, void *pipeline)
 
     (void)pipeline;
 
-    result = read_esam_no(instance, temp);
+    result = read_esam_no(instance, temp, sizeof(temp));
     
     if (result > 0)
     {

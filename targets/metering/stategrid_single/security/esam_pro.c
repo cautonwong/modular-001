@@ -123,7 +123,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
 
     rx_len = len;
     sw = (uint16_t)nd_esam_transceive(board_esam(board_from_hal(esam_hal)), head, esam_in->data_buf,
-                                      len, esam_in->data_buf, &rx_len);
+                                      len, esam_in->data_buf, capacity, &rx_len);
     len = rx_len;
 
     if(sw == 0x9000)

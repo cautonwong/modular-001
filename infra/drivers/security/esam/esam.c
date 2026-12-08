@@ -41,6 +41,7 @@ struct nd_esam_async {
     uint16_t polls;
     uint16_t send_index;
     uint16_t tx_len;
+    uint16_t rx_capacity;
     uint32_t wait_until_us;
     const uint8_t *head;
     const uint8_t *tx;
@@ -126,8 +127,8 @@ int nd_esam_power_off(nd_esam_t *dev)
 
 nd_esam_async_t *nd_esam_transceive_start(
     nd_esam_t *dev, nd_esam_async_storage_t *storage, const uint8_t head[4],
-    const uint8_t *tx, uint16_t tx_len, uint8_t *rx, uint16_t *rx_len,
-    uint32_t now_us)
+    const uint8_t *tx, uint16_t tx_len, uint8_t *rx, uint16_t rx_capacity,
+    uint16_t *rx_len, uint32_t now_us)
 {
     struct nd_esam_async *op = (struct nd_esam_async *)storage;
     uint16_t index;
@@ -155,6 +156,7 @@ nd_esam_async_t *nd_esam_transceive_start(
     op->head = head;
     op->tx = tx;
     op->rx = rx;
+    op->rx_capacity = rx_capacity;
     op->rx_len = rx_len;
     op->wait_until_us = now_us + ND_ESAM_CS_SETTLE_US;
     lrc = (uint8_t)(head[0] ^ head[1] ^ head[2] ^ head[3]);
@@ -293,8 +295,11 @@ int nd_esam_transceive_step(nd_esam_t *dev, nd_esam_async_t *op,
                             ^ op->header[3]);
         op->count = (uint16_t)(((uint16_t)op->header[2] << 8)
                                | op->header[3]);
-        if (op->count > ND_ESAM_MAX_APDU) {
-            op->count = ND_ESAM_MAX_APDU;
+        if ((op->count > ND_ESAM_MAX_APDU)
+            || (op->count > op->rx_capacity)) {
+            op->err = 1u;
+            op->state = ESAM_ASYNC_ATTEMPT_END;
+            return 0;
         }
         *op->rx_len = op->count;
         op->body_index = 0u;
@@ -384,7 +389,7 @@ void nd_esam_async_abort(nd_esam_async_t *op)
 
 int nd_esam_transceive(nd_esam_t *dev, const uint8_t head[4],
                        const uint8_t *tx, uint16_t tx_len,
-                       uint8_t *rx, uint16_t *rx_len)
+                       uint8_t *rx, uint16_t rx_capacity, uint16_t *rx_len)
 {
     nd_esam_async_storage_t storage;
     nd_esam_async_t *op;
@@ -393,8 +398,8 @@ int nd_esam_transceive(nd_esam_t *dev, const uint8_t head[4],
     uint32_t wait;
     int result;
 
-    op = nd_esam_transceive_start(dev, &storage, head, tx, tx_len, rx, rx_len,
-                                  now);
+    op = nd_esam_transceive_start(dev, &storage, head, tx, tx_len, rx,
+                                  rx_capacity, rx_len, now);
     if (op == NULL) {
         return 0;
     }
