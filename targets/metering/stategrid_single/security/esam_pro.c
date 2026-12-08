@@ -79,10 +79,13 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     }
 
     if(esam_in->RN_Data_len){
-        if (esam_in->RN_Data_len > capacity) {
+        if ((uint32_t)len + esam_in->RN_Data_len > capacity) {
             return comm_length_error(para);
         }
-        memcpy(esam_in->data_buf , esam_in->RN_Data , esam_in->RN_Data_len);
+        /* Stage after the dispersion factor; writing at offset 0 clobbered
+         * the factor and left stale cache bytes in the payload. */
+        memcpy(&esam_in->data_buf[len], esam_in->RN_Data ,
+               esam_in->RN_Data_len);
         len += esam_in->RN_Data_len;
     }
 

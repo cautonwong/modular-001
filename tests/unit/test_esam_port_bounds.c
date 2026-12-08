@@ -432,6 +432,36 @@ static void test_key_update_well_formed_frame_reaches_the_chip(void)
     TEST_ASSERT_TRUE(chip_payload_len > 0);
 }
 
+/* F8: the dispersion factor and RN are staged back to back; the RN must not
+ * clobber the factor and no stale cache byte may reach the chip. */
+static void test_software_check_stages_dispersion_then_rn(void)
+{
+    uint8_t key[8];
+    uint8_t random[16];
+    uint8_t data[4] = { 0x11, 0x22, 0x33, 0x44 };
+    uint8_t out[16];
+    uint16_t i;
+    uint16_t length;
+
+    memset(key, 0xAA, sizeof(key));
+    memset(random, 0xBB, sizeof(random));
+    memset(out, 0, sizeof(out));
+    memset(apdu_cache, 0xDD, sizeof(apdu_cache));
+    length = software_esam_check(&context, key, random, data, 0x0A,
+                                 sizeof(data), out);
+    TEST_ASSERT_TRUE(length > 0);
+    TEST_ASSERT_EQUAL_UINT16(28, chip_payload_len); /* 8 + 16 + 4 */
+    for (i = 0; i < 8u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(0xAA, tx_buf[7 + i]);
+    }
+    for (i = 0; i < 16u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(0xBB, tx_buf[7 + 8 + i]);
+    }
+    for (i = 0; i < 4u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(data[i], tx_buf[7 + 24 + i]);
+    }
+}
+
 int main(void)
 
 {
@@ -447,5 +477,6 @@ int main(void)
     RUN_TEST(test_small_encode_still_reaches_the_chip);
     RUN_TEST(test_key_update_truncated_frames_fail_closed);
     RUN_TEST(test_key_update_well_formed_frame_reaches_the_chip);
+    RUN_TEST(test_software_check_stages_dispersion_then_rn);
     return UNITY_END();
 }
