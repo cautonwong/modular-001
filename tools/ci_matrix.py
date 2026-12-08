@@ -502,11 +502,13 @@ def main() -> int:
             bindings_elf = build_root / f"{target.name}-port-bindings.elf"
             objects_map = build_root / f"{target.name}-objects.tsv"
             link_map = build_root / f"{target.name}-link.map"
+            analysis_dir = build_root / f"{target.name}-analysis"
             matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/checks/check-firmware-link.py"),
                                                 "--product", "meter_electricity_single_phase_cn",
                                                 "--elf", str(bindings_elf),
                                                 "--symbols", str(objects_map),
-                                                "--map", str(link_map)])
+                                                "--map", str(link_map),
+                                                "--analysis", str(analysis_dir)])
             matrix.check(f"{target.name}:user-alloc", [
                 sys.executable, str(root / "tools/checks/check_user_alloc.py"),
                 "--elf", str(bindings_elf),
@@ -565,6 +567,12 @@ def main() -> int:
             continue
         run_target_acceptance(matrix, target, host_build, root, build_root)
         print(f"TARGET {target.name}: build=cmake unit=shared acceptance=target")
+
+    # Every firmware image and its .su/.ci analysis now exist: the unified
+    # ROM / static RAM / call-graph stack gate runs once over all of them.
+    matrix.check("check:elf-budgets", [
+        sys.executable, str(root / "tools/check_elf_budgets.py"),
+        "--build-root", str(build_root)])
 
     # The link evidence is the build tree, so this runs after the target matrix.
     matrix.check("check:product-link",

@@ -51,6 +51,10 @@ typedef struct {
     /* When bound, a successful attribute 2 SET is written here immediately. */
     nd_store_t *store;
     uint32_t store_offset;
+    /* Non-zero while nd_ic_script_action runs. A script action that would
+     * re-enter the executor is rejected: the static call cycle otherwise
+     * recurses without a depth bound. */
+    uint8_t executing;
 } nd_script_state_t;
 
 /* Uses the predefined Pack3 script tables until attribute 2 is written. */

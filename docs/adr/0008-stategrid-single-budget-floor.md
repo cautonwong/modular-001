@@ -7,10 +7,15 @@
 Accepted（planner Option A，2026-12-05）。ADR 编号 0007 已保留给 W2-04 的
 `0007-formal-verification-consolidation.md`，本决定顺延为 0008。
 
-W4-02 amendment（2026-12-06）：本 ADR 的 RAM 延期条款被取代。三链路共享
-APDU 工作区由显式租约状态机管理后 RAM+stack 实测 25,904 B（79.1%），
-`ram_target_deferred` 删除，`ram_limit` 收紧为 26,214 B。ROM 地板同步下移到
-实测 191,100 B。
+W4-02 amendment（2026-12-06）：三链路共享 APDU 工作区由显式租约状态机管理，
+ROM 地板下移到实测 191,100 B。
+
+W0-FIX-2 amendment（2026-12-08）：W4-02 的 25,904 B 测量被 LTO `.ci`/`.su`
+名字不匹配低估（43–57% 的可达函数没有帧大小）。按真实 `.ci` 节点重算后最坏
+调用图栈是 4,244 B（审计独立模型为 3,760 B，预算门还计入有界派发环），
+RAM+stack 为 28,520 B = 87.0%，高于 80%。`ram_target_deferred` 恢复，
+`ram_limit` 设为实测 28,520 B；把 RAM+stack 压回 26,214 B 由后续 W5 栈收敛
+单元负责（`recv_record_process`、`report capture`、`profile` 路径的帧）。
 
 ## Context
 
@@ -40,7 +45,8 @@ link-check 镜像 ROM load span 191,736 B、静态 RAM 31,906 B、完整调用�
 采用 A。State Grid 的非上涨预算由 `tools/elf_budgets.toml` 与 `link.ld`
 断言守护；W2-02 时为 ROM 191,736 B（+128 B LTO 容差）和 RAM+stack
 33,494 B（`ram_target_deferred = "ADR-0008"`），W4-02 amendment 后收紧为
-ROM 191,100 B 和 RAM+stack 25,904 B（79.1%，`ram_target_deferred` 已删除）。
+ROM 191,100 B；RAM+stack 28,520 B（87.0%，W0-FIX-2 恢复
+`ram_target_deferred`，待 W5 栈收敛单元）。
 ADR-0006 的 100 KiB 只约束 IDIS 四镜像；State Grid 的 100 KiB 保持为
 ENDSTATE 的长期目标，需 W4–W8 杠杆加协议重写。
 
@@ -91,7 +97,8 @@ Date: 2026-12-06.
 ### Evidence
 
 - GNU link-check：ROM load span 191,100 B；静态 RAM 24,276 B；最坏调用图栈
-  1,628 B；RAM+stack 25,904 B = 79.1% of 32,768 B。租约状态没有增加引擎槽
+  1,628 B；RAM+stack 25,904 B = 79.1%（W0-FIX-2 复测真实 .ci 栈后为 28,520 B
+  = 87.0%，延期条款恢复；租约状态没有增加引擎槽
   （仍是 24,276 B 静态 RAM）。
 - `tests/unit/test_multi_link_interleaved.c`：三链路逐字节交错、分段传输期间
   跨链路请求、698+645 交错，以及三个所有权回归用例（无应答立即释放、分段

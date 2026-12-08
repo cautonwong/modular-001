@@ -200,103 +200,104 @@ static int skip_bytes(nd_axdr_reader_t *reader, size_t length)
 
 #define ND_AXDR_MAX_DEPTH 16
 
-static int skip_value_at(nd_axdr_reader_t *reader, unsigned depth)
+static int skip_scalar(nd_axdr_reader_t *reader, uint8_t tag)
 {
-    uint8_t tag;
-
-    if (depth > ND_AXDR_MAX_DEPTH) {
-        reader->err = 1;
-        return -1;
-    }
-    tag = nd_axdr_get_tag(reader);
     switch (tag) {
     case ND_AXDR_NULL:
-        break;
-    case ND_AXDR_ARRAY:
-    case ND_AXDR_STRUCTURE: {
-        uint16_t count = nd_axdr_get_length(reader);
-        for (uint16_t index = 0; index < count; index++) {
-            if (skip_value_at(reader, depth + 1) != 0) {
-                return -1;
-            }
-        }
-        break;
-    }
+        return 0;
     case ND_AXDR_BOOLEAN:
     case ND_AXDR_ENUM:
     case ND_AXDR_UNSIGNED:
     case ND_AXDR_INTEGER:
     case ND_AXDR_DELTA_INTEGER:
     case ND_AXDR_DELTA_UNSIGNED:
-        if (!skip_bytes(reader, 1)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, 1) ? 0 : -1;
     case ND_AXDR_LONG:
     case ND_AXDR_LONG_UNSIGNED:
     case ND_AXDR_DELTA_LONG:
     case ND_AXDR_DELTA_LONG_UNSIGNED:
-        if (!skip_bytes(reader, 2)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, 2) ? 0 : -1;
     case ND_AXDR_DOUBLE_LONG:
     case ND_AXDR_DOUBLE_LONG_UNSIGNED:
     case ND_AXDR_DELTA_DOUBLE_LONG:
     case ND_AXDR_DELTA_DOUBLE_LONG_UNSIGNED:
     case ND_AXDR_FLOAT32:
     case ND_AXDR_TIME:
-        if (!skip_bytes(reader, 4)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, 4) ? 0 : -1;
     case ND_AXDR_LONG64:
     case ND_AXDR_LONG64_UNSIGNED:
     case ND_AXDR_FLOAT64:
-        if (!skip_bytes(reader, 8)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, 8) ? 0 : -1;
     case ND_AXDR_DATE:
-        if (!skip_bytes(reader, 5)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, 5) ? 0 : -1;
     case ND_AXDR_DATE_TIME:
-        if (!skip_bytes(reader, 12)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, 12) ? 0 : -1;
     case ND_AXDR_BIT_STRING: {
         uint16_t bits = nd_axdr_get_length(reader);
-        if (!skip_bytes(reader, (size_t)(bits + 7u) / 8u)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, (size_t)(bits + 7u) / 8u) ? 0 : -1;
     }
     case ND_AXDR_OCTET_STRING:
     case ND_AXDR_VISIBLE_STRING:
     case ND_AXDR_UTF8_STRING:
     case ND_AXDR_BCD: {
         uint16_t length = nd_axdr_get_length(reader);
-        if (!skip_bytes(reader, length)) {
-            return -1;
-        }
-        break;
+        return skip_bytes(reader, length) ? 0 : -1;
     }
     default:
         reader->err = 1;
         return -1;
     }
-    return nd_axdr_reader_ok(reader) ? 0 : -1;
 }
 
 int nd_axdr_skip_value(nd_axdr_reader_t *reader)
 {
+    /* Explicit descent stack: recursive skipping cost 24 B per nesting level
+     * and charged the FreeRTOS app task 384 B of worst-case stack. */
+    uint16_t remaining[ND_AXDR_MAX_DEPTH + 1];
+    unsigned level = 0;
+
     if (reader == NULL) {
         return -1;
     }
-    return skip_value_at(reader, 0);
+    remaining[0] = 1;
+    for (;;) {
+        uint8_t tag;
+        if (remaining[level] == 0) {
+            if (level == 0) {
+                break;
+            }
+            level--;
+            continue;
+        }
+        remaining[level]--;
+        tag = nd_axdr_get_tag(reader);
+        if (!nd_axdr_reader_ok(reader)) {
+            return -1;
+        }
+        if ((tag == ND_AXDR_ARRAY) || (tag == ND_AXDR_STRUCTURE)) {
+            uint16_t count = nd_axdr_get_length(reader);
+            if (!nd_axdr_reader_ok(reader)) {
+                return -1;
+            }
+            if (count == 0u) {
+                continue;
+            }
+            if (level >= ND_AXDR_MAX_DEPTH) {
+                reader->err = 1;
+                return -1;
+            }
+            level++;
+            remaining[level] = count;
+            continue;
+        }
+        if (skip_scalar(reader, tag) != 0) {
+            return -1;
+        }
+        if (!nd_axdr_reader_ok(reader)) {
+            return -1;
+        }
+    }
+    return nd_axdr_reader_ok(reader) ? 0 : -1;
 }
 
 size_t nd_axdr_remaining(const nd_axdr_reader_t *reader)
