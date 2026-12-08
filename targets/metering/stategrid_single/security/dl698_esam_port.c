@@ -120,8 +120,10 @@ static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
         || (output.MAC_len != ESAM_MAC_LEN)
         || (req->mac_len != ESAM_MAC_LEN)
         || (memcmp(output.MAC_data, req->mac, ESAM_MAC_LEN) != 0)) {
-        /* The chip may already have decrypted into out; do not leave it. */
+        /* The chip may already have decrypted into out; do not leave it,
+         * and do not leave a valid-looking chip MAC behind either. */
         nd_secure_wipe(req->out, req->capacity);
+        nd_secure_wipe(req->mac_out, req->mac_capacity);
         rsp->result = -1;
         return 0;
     }

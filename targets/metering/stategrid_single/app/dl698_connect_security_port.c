@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "components/protocol/dl698/fr_698_esam.h"
+#include "domains/common/secure_wipe.h"
 
 /* CONNECT mechanism work behind the session layer: parameter-password compare,
  * ESAM key consult and the ESAM session limit read. The wire decode, DAR
@@ -13,6 +14,7 @@ static nd_dl698_connect_status_t connect_password_check(
 {
     nd_dl698_connect_ctx_t *connect = ctx;
     uint8_t stored[8] = {0};
+    nd_dl698_connect_status_t status;
 
     if ((connect == NULL) || (connect->parameter == NULL) || (req == NULL)
         || (req->password.ptr == NULL) || (req->password.len != sizeof(stored))) {
@@ -20,11 +22,14 @@ static nd_dl698_connect_status_t connect_password_check(
     }
     if (dl698_parameter_read(connect->parameter, DL698_PARAM_CONNECT_PASSWORD,
                              stored, sizeof(stored)) != 0) {
+        nd_secure_wipe(stored, sizeof(stored));
         return ND_DL698_CONNECT_BAD_PASSWORD;
     }
-    return (memcmp(req->password.ptr, stored, sizeof(stored)) == 0)
-               ? ND_DL698_CONNECT_OK
-               : ND_DL698_CONNECT_BAD_PASSWORD;
+    status = (memcmp(req->password.ptr, stored, sizeof(stored)) == 0)
+                 ? ND_DL698_CONNECT_OK
+                 : ND_DL698_CONNECT_BAD_PASSWORD;
+    nd_secure_wipe(stored, sizeof(stored));
+    return status;
 }
 
 static nd_dl698_connect_status_t connect_symmetry_consult(

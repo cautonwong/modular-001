@@ -13,6 +13,7 @@
 #include "components/protocol/dl698/nd698_security.h"
 #include "components/protocol/dl698/nd698_segment.h"
 #include "components/protocol/dl698/nd698_session.h"
+#include "domains/common/secure_wipe.h"
 
 /* Single-owner lease on the shared work area. A non-IDLE lease means this
  * link owns work->apdu and work->response; every path that takes work either
@@ -462,6 +463,8 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     /* Only the mechanism bytes the port consumed follow the data unit. */
     if ((uint32_t)1u + (uint32_t)wire.encoded_len + (uint32_t)mechanism_len
         != apdu.len) {
+        nd_secure_wipe(engine->session.rn, sizeof(engine->session.rn));
+        engine->session.rn_len = 0;
         error_out(engine, DAR_HARDWARE_INVALID, 1);
         return 0;
     }

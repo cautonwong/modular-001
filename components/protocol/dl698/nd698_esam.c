@@ -152,6 +152,9 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
     *rn_len = 0;
     *apdu_len_add = 0;
     if ((port == NULL) || (port->verify == NULL)) {
+        if (rn_store != NULL) {
+            nd_secure_wipe(rn_store, rn_capacity);
+        }
         return result;
     }
     fill_request(&req, fields);

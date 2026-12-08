@@ -318,6 +318,8 @@ static void test_rn_mac_compares_the_chip_mac(void)
     mac[3] = 0x00;
     verify(&req, &rsp);
     TEST_ASSERT_EQUAL_INT(-1, rsp.result);
+    /* The failed compare must not leave the chip MAC in the caller buffer. */
+    TEST_ASSERT_EACH_EQUAL_UINT8(0x00, chip_mac, sizeof(chip_mac));
 }
 
 static void test_rn_mac_ciphertext_returns_the_plaintext(void)

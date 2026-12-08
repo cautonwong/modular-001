@@ -329,7 +329,7 @@ void esam_698_init(void *instance, uint8_t power_mode)
 {
     int fd = 0;
     int request = 0;
-    struct esam_698_data_t param;
+    struct esam_698_data_t param = {0};
     
     if(power_mode == ND_WIRE_POWER_ON)
     {
@@ -369,7 +369,8 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 {
     int fd = 0;
     int request = 0;
-    struct esam_698_data_t param;
+    struct esam_698_data_t param = {0};
+    struct esam_698_input_t input = {0};
 
     (void)pipeline;
 
@@ -388,6 +389,9 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 
 
     //关闭电源
+    input.data_buf = ((stategrid_context_t *)instance)->apdu_cache;
+    input.data_buf_len = cache_max;
+    param.input = &input;
     request = esam_type_poweroff_cmd;
     esam_pro_handle(instance, fd, request, (void *)&param);
     nd_meter_status_esam_power_set(instance, 0,
