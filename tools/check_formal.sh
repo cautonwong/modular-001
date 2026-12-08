@@ -73,11 +73,11 @@ fi
 
 echo "== cbmc: A-XDR fixed-size skipper =="
 if need cbmc; then
-    cbmc_check "A-XDR fixed-size skipper" 493 \
+    cbmc_check "A-XDR fixed-size skipper" 497 \
         "$ROOT/formal/cbmc/axdr_skip.c" "$ROOT/components/protocol/dlms/src/nd_axdr.c" \
         -I "$ROOT" -I "$ROOT/components/protocol/dlms/include" \
-        --unwind 1 --bounds-check --pointer-check --div-by-zero-check \
-        --signed-overflow-check --conversion-check || FAILED=1
+        --unwind 3 --unwinding-assertions --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check || FAILED=1
 fi
 
 echo "== cbmc: 698 A-XDR bounded length decoder =="
