@@ -645,7 +645,9 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                 nd_set_index_port(port, addr, &keybuf[0], 18);
 
                 uint8_t *pdata = apdu_rx + 3;
-                rxlen = esam_key_updata(instance, pdata, txlen);
+                uint16_t remain = (buf_size > 3u)
+                                      ? (uint16_t)(buf_size - 3u) : 0u;
+                rxlen = esam_key_updata(instance, pdata, remain);
                 if(rxlen > 0){
                     p = p + rxlen + 3;
 

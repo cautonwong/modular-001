@@ -94,24 +94,42 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     uint16_t data_len = 0;
     uint32_t addr = 0;
 
+    if (buf == NULL) {
+        return -1;
+    }
     offset = axdr_decode(TYPE_octet_string, buf, len, &data_len);
-    input.data      = buf+offset;
+    if ((0u == offset) || ((uint32_t)offset + data_len > len)) {
+        return -1;
+    }
+    input.data      = buf + offset;
     input.data_len  = data_len;
-    offset = offset + data_len;
+    offset = (uint16_t)(offset + data_len);
+    if ((uint32_t)offset + 5u > len) {          /* tag + 4-byte SID */
+        return -1;
+    }
     mem_swap_cpy((uint8_t*)&addr, buf + offset + 1, 4);//sid
     //if(812E0000 != addr){
     //    return 0xff;
     //}
     input.sid_id    = addr;
-    offset += 5;
-    
+    offset = (uint16_t)(offset + 5u);
+
+    if ((uint32_t)offset + 1u > len) {          /* AttachData length byte */
+        return -1;
+    }
     input.AttachData_len = buf[offset];
+    if ((uint32_t)offset + 1u + input.AttachData_len > len) {
+        return -1;
+    }
     input.AttachData = buf + offset + 1;
-    offset += buf[offset] + 1;
-    
+    offset = (uint16_t)(offset + 1u + input.AttachData_len);
+
+    if ((uint32_t)offset + 5u > len) {          /* tag + 4-byte MAC */
+        return -1;
+    }
     input.MAC_data = buf + offset + 1;
     input.MAC_len = 4;
-    offset += 4 + 1;
+    offset = (uint16_t)(offset + 5u);
     input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
     input.data_buf_len  = cache_max;            //临时缓冲长度
     
