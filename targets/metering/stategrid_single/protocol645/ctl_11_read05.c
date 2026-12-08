@@ -1998,7 +1998,7 @@ int read_05( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, ui
             total_len = 3;
             total_len +=  4; //ID
             //*tx_len = total_len;
-            ndv_memcopy(tx_len, (uint8_t*)&total_len, 2);
+            *tx_len = (uint8_t)total_len;
             //return (total_len);
             return 0;
 
@@ -2195,7 +2195,7 @@ int read_05( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, ui
 
     total_len +=  4; //ID
     //*tx_len = total_len;
-    ndv_memcopy(tx_len, (uint8_t*)&total_len, 2);
+    *tx_len = (uint8_t)total_len;
 
 
     //return (total_len);
@@ -2768,7 +2768,7 @@ int read_06( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx, ui
 
     total_len +=  4; //ID
     //*tx_len = total_len;
-    ndv_memcopy(tx_len, (uint8_t*)&total_len, 2);
+    *tx_len = (uint8_t)total_len;
 
     //return (total_len);
     return 0;
