@@ -78,14 +78,12 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" \
             https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
       - name: Checkout FreeRTOS kernel
-        uses: actions/checkout@v4
-        with:
-          repository: FreeRTOS/FreeRTOS-Kernel
-          ref: V11.3.3
-          path: .freertos-kernel
+        run: |
+          rm -rf "$RUNNER_TEMP/freertos-kernel"
+          git clone --depth 1 --branch V11.3.3             https://github.com/FreeRTOS/FreeRTOS-Kernel.git             "$RUNNER_TEMP/freertos-kernel"
       - name: Run verification
         env:
-          FREERTOS_KERNEL_DIR: ${{ github.workspace }}/.freertos-kernel
+          FREERTOS_KERNEL_DIR: ${{ runner.temp }}/freertos-kernel
         run: ./ci.sh
       - name: Run formal verification
         env:
