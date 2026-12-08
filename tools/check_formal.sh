@@ -95,7 +95,7 @@ fi
 
 echo "== cbmc: OTA signed header =="
 if need cbmc; then
-    cbmc_check "OTA signed header" 299 \
+    cbmc_check "OTA signed header" 301 \
         "$ROOT/formal/cbmc/ota_header.c" \
         "$ROOT/components/services/ota_verify/ota_verify.c" \
         -I "$ROOT" \
