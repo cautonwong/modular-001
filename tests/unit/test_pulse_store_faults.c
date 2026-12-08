@@ -448,6 +448,41 @@ static void test_base_read_error_is_io_not_torn(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(nd_energy_set_storage_t), length);
 }
 
+static void test_transient_lane_program_error_is_atomic(void)
+{
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
+
+    seal(set);
+    append_lane(ND_ENERGY_FORWARD, 1); /* marker slot 0, tariff 1 */
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
+    for (uint32_t index = 0; index < 6u; index++) {
+        append_lane(ND_ENERGY_FORWARD, 1);
+        pulse_add(set, ND_ENERGY_FORWARD, 1);
+    }
+    /* Bits 0..6 are durable; bit 7 is the last bit of lane byte 0. The
+     * program reports failure after landing, so the retry must neither count
+     * the bit twice nor clear the neighbouring bits (phantom pulses). */
+    block.program_fail_offset = 544u; /* journal metadata, lane 0 byte 0 */
+    block.program_fail_bytes = 1u;
+    block.program_failures = 1u;
+    block.program_apply = 1u;
+    fail_append(ND_ENERGY_FORWARD, 1);
+    block.program_failures = 0u;
+    append_lane(ND_ENERGY_FORWARD, 1); /* retry bit 7 */
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
+    append_lane(ND_ENERGY_FORWARD, 1); /* first bit of lane byte 1 */
+    pulse_add(set, ND_ENERGY_FORWARD, 1);
+
+    TEST_ASSERT_EQUAL_INT(0, recover(recovered));
+    TEST_ASSERT_EQUAL_UINT32(9,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
+                                              1));
+    TEST_ASSERT_EQUAL_UINT32(9, pulse_total(recovered));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -461,5 +496,6 @@ int main(void)
     RUN_TEST(test_commit_verify_crc_failure_keeps_the_epoch);
     RUN_TEST(test_marker_not_programmed_is_not_consumed);
     RUN_TEST(test_unverified_marker_does_not_misattribute_later_pulses);
+    RUN_TEST(test_transient_lane_program_error_is_atomic);
     return UNITY_END();
 }

@@ -57,9 +57,12 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   没有触达快照窗口，响应与快照完全一致；若满了环并覆盖旧槽，sequence 不
   匹配，GET 返回 operation-not-possible，客户端重试即可。append 在 head
   扇区对齐时先擦整个 head 扇区再写记录，擦除会让该扇区落在快照读窗口内的
-  槽变成空槽，不要求满环；reset 在 head 写一条 reset mark 并推进 sequence，
-  head 扇区对齐时同样先擦整个 head 扇区，`read_at` 按非记录 kind 拒绝
-  空槽。
+  槽变成空槽，不要求满环；带 sector erase 的 store 在写前先确认 head 槽为
+  0xFF：上一次 append 被掉电撕裂时该槽非空，重写它会迫使 sector store
+  对仍含已提交记录的扇区做读-改-写擦除，因此 append 直接失败关闭，保留
+  已提交记录（退出只能走显式 reset）。reset 在 head 写一条 reset mark 并推进
+  sequence，head 扇区对齐时同样先擦整个 head 扇区，`read_at` 按非记录 kind
+  拒绝空槽。
   reset mark 或擦除产生的空槽在快照读窗口之外时，快照内的旧记录仍物理
   存在，读到的仍是快照时刻的一致视图；在窗口内时，当前趟尚未读到的槽令
   GET 返回 operation-not-possible，当前趟已发行的槽不会被重读，响应保持

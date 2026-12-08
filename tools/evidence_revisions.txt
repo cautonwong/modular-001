@@ -2,5 +2,5 @@
 # Written by tools/checks/check_evidence_stale.py --write. A revision bump
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
-acceptance-matrix 28 e8b2cb3c4ad0bf3516c6d558f2612d56773f1906d2c0652b7749396f7bd831b5
+acceptance-matrix 30 137b87b323f04dc7c8381881fd7e7d56e7336ba7d6bbc7b289bc794a44aed865
 adapters-rewrite 38 f81426c03b49baab4cb8b83a55d4a3f82d51ca83e54829e32771f18fabfaf505

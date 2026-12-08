@@ -8,11 +8,16 @@
 (* Boundary invariant so TLC exports the exact state sequence with           *)
 (* -dumpTrace json. formal/tla/replay/replay.py replays the trace against    *)
 (* domains/common/power_fsm.c.                                               *)
+(*                                                                          *)
+(* The brownout segment covers both latched edges: an AC restore while the   *)
+(* delta is pending must not leave BROWNOUT_SAVING, and an LVD clear before *)
+(* the commit must still drain once the commit lands.                       *)
 (***************************************************************************)
 EXTENDS PowerSleep
 
 VARIABLES step, action
-vars2 == <<step, action, state, active, ringEmpty, deltaPending>>
+vars2 == <<step, action, state, active, ringEmpty, deltaPending,
+          lvdActive, acRestored>>
 
 Init2 == Init /\ step = 0 /\ action = "Init"
 
@@ -42,16 +47,20 @@ Scenario ==
       [] step = 11 ->
              (SleepRequest /\ step' = 12 /\ action' = "SleepRequest")
       [] step = 12 ->
-             (DeltaCommitted /\ step' = 13 /\ action' = "DeltaCommitted")
+             (AcRestore /\ step' = 13 /\ action' = "AcRestore")
       [] step = 13 ->
-             (AcRestore /\ step' = 14 /\ action' = "AcRestore")
+             (LvdCleared /\ step' = 14 /\ action' = "LvdCleared")
       [] step = 14 ->
-             (SleepRequest /\ step' = 15 /\ action' = "SleepRequest")
+             (DeltaCommitted /\ step' = 15 /\ action' = "DeltaCommitted")
+      [] step = 15 ->
+             (AcRestore /\ step' = 16 /\ action' = "AcRestore")
+      [] step = 16 ->
+             (SleepRequest /\ step' = 17 /\ action' = "SleepRequest")
       [] OTHER -> UNCHANGED vars2
 
 Next2 == Scenario
 Spec2 == Init2 /\ [][Next2]_vars2
 
 \* The trace ends one step after the last scenario transition.
-Boundary == step < 15
+Boundary == step < 17
 =============================================================================

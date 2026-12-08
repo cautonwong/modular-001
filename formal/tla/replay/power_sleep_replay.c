@@ -62,6 +62,9 @@ int main(void)
         } else if (strcmp(command, "DELTA_COMMITTED") == 0) {
             event.kind = ND_POWER_EVENT_DELTA_COMMITTED;
             effects = nd_power_fsm_dispatch(fsm, &event, ring_empty);
+        } else if (strcmp(command, "LVD_CLEARED") == 0) {
+            event.kind = ND_POWER_EVENT_LVD_CLEARED;
+            effects = nd_power_fsm_dispatch(fsm, &event, ring_empty);
         } else if (strcmp(command, "AC_RESTORE") == 0) {
             event.kind = ND_POWER_EVENT_AC_RESTORED;
             effects = nd_power_fsm_dispatch(fsm, &event, ring_empty);

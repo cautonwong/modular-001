@@ -29,6 +29,7 @@ void nd_byte_store_init(nd_byte_store_t *store, void *data, size_t size)
     store->port.ctx = store;
     store->port.read = store_read;
     store->port.write = store_write;
+    store->port.erase = NULL;
     store->data = data;
     store->size = size;
 }

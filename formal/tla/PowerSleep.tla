@@ -2,22 +2,27 @@
 (***************************************************************************)
 (* An abstract model of the W1-03 power rules: only an empty event ring and *)
 (* a zero active mask may enter DEEP_SLEEP; any job start, event post or    *)
-(* brownout wakes or blocks sleep; a brownout always preempts into         *)
-(* BROWNOUT_SAVING with a pending delta.                                   *)
+(* brownout wakes or blocks sleep; a brownout always preempts into          *)
+(* BROWNOUT_SAVING with a pending delta, and the FSM leaves it only once    *)
+(* the delta is committed (BrownoutPreempts). An AC restore or an LVD clear *)
+(* that arrives while the delta is still pending is latched and applied     *)
+(* when the commit completes, so neither ordering can wedge the state.     *)
 (*                                                                         *)
 (* Invariants checked by TLC:                                              *)
 (*   SleepGate      active /= {} => state /= "DEEP_SLEEP"                  *)
-(*   DeepSleepGate  state = "DEEP_SLEEP" => active = {} /\ ringEmpty        *)
+(*   DeepSleepGate  state = "DEEP_SLEEP" => active = {} /\ ringEmpty       *)
 (*                                       /\ ~deltaPending                  *)
 (*   BrownoutPreempts deltaPending => state = "BROWNOUT_SAVING"            *)
+(*   BrownoutDrain  state = "BROWNOUT_SAVING" /\ ~deltaPending             *)
+(*                    => lvdActive \/ acRestored                           *)
 (***************************************************************************)
 EXTENDS Naturals, TLC
 
 CONSTANTS Jobs
 
-VARIABLES state, active, ringEmpty, deltaPending
+VARIABLES state, active, ringEmpty, deltaPending, lvdActive, acRestored
 
-vars == <<state, active, ringEmpty, deltaPending>>
+vars == <<state, active, ringEmpty, deltaPending, lvdActive, acRestored>>
 
 Running == {"RUN_FULL", "RUN_LOW_POWER"}
 
@@ -26,13 +31,15 @@ Init ==
     /\ active = {}
     /\ ringEmpty = TRUE
     /\ deltaPending = FALSE
+    /\ lvdActive = FALSE
+    /\ acRestored = FALSE
 
 PostEvent ==
     /\ IF state = "DEEP_SLEEP"
        THEN state' = "RUN_LOW_POWER"
        ELSE state' = state
     /\ ringEmpty' = FALSE
-    /\ UNCHANGED <<active, deltaPending>>
+    /\ UNCHANGED <<active, deltaPending, lvdActive, acRestored>>
 
 PollEvent ==
     /\ ringEmpty = FALSE
@@ -40,7 +47,7 @@ PollEvent ==
        THEN state' = "RUN_LOW_POWER"
        ELSE state' = state
     /\ ringEmpty' = TRUE
-    /\ UNCHANGED <<active, deltaPending>>
+    /\ UNCHANGED <<active, deltaPending, lvdActive, acRestored>>
 
 JobStart(j) ==
     /\ j \in Jobs
@@ -48,39 +55,56 @@ JobStart(j) ==
     /\ IF state = "DEEP_SLEEP"
        THEN state' = "RUN_LOW_POWER"
        ELSE state' = state
-    /\ UNCHANGED <<ringEmpty, deltaPending>>
+    /\ UNCHANGED <<ringEmpty, deltaPending, lvdActive, acRestored>>
 
 JobEnd(j) ==
     /\ j \in Jobs
     /\ active' = active \ {j}
-    /\ UNCHANGED <<state, ringEmpty, deltaPending>>
+    /\ UNCHANGED <<state, ringEmpty, deltaPending, lvdActive, acRestored>>
 
 SleepRequest ==
     /\ IF active = {} /\ ringEmpty /\ ~deltaPending /\ state \in Running
        THEN state' = "DEEP_SLEEP"
        ELSE state' = state
-    /\ UNCHANGED <<active, ringEmpty, deltaPending>>
+    /\ UNCHANGED <<active, ringEmpty, deltaPending, lvdActive, acRestored>>
 
 Brownout ==
     /\ state' = "BROWNOUT_SAVING"
     /\ deltaPending' = TRUE
-    /\ UNCHANGED <<active, ringEmpty>>
+    /\ lvdActive' = TRUE
+    /\ UNCHANGED <<active, ringEmpty, acRestored>>
+
+LvdCleared ==
+    /\ lvdActive = TRUE
+    /\ lvdActive' = FALSE
+    /\ IF state = "BROWNOUT_SAVING" /\ ~deltaPending
+       THEN state' = "RUN_LOW_POWER"
+       ELSE state' = state
+    /\ UNCHANGED <<active, ringEmpty, deltaPending, acRestored>>
 
 DeltaCommitted ==
     /\ deltaPending = TRUE
     /\ deltaPending' = FALSE
-    /\ UNCHANGED <<state, active, ringEmpty>>
+    /\ IF state = "BROWNOUT_SAVING" /\ acRestored
+       THEN state' = "RUN_FULL"
+       ELSE IF state = "BROWNOUT_SAVING" /\ ~lvdActive
+            THEN state' = "RUN_LOW_POWER"
+            ELSE state' = state
+    /\ UNCHANGED <<active, ringEmpty, lvdActive, acRestored>>
 
 AcRestore ==
-    /\ ~deltaPending
-    /\ state' = "RUN_FULL"
-    /\ UNCHANGED <<active, ringEmpty, deltaPending>>
+    /\ acRestored' = TRUE
+    /\ IF ~deltaPending
+       THEN state' = "RUN_FULL"
+       ELSE state' = state
+    /\ UNCHANGED <<active, ringEmpty, deltaPending, lvdActive>>
 
 Next ==
     \/ PostEvent
     \/ PollEvent
     \/ SleepRequest
     \/ Brownout
+    \/ LvdCleared
     \/ DeltaCommitted
     \/ AcRestore
     \/ \E j \in Jobs : JobStart(j) \/ JobEnd(j)
@@ -89,6 +113,8 @@ SleepGate == active /= {} => state /= "DEEP_SLEEP"
 DeepSleepGate ==
     state = "DEEP_SLEEP" => active = {} /\ ringEmpty /\ ~deltaPending
 BrownoutPreempts == deltaPending => state = "BROWNOUT_SAVING"
+BrownoutDrain ==
+    state = "BROWNOUT_SAVING" /\ ~deltaPending => lvdActive \/ acRestored
 
-Inv == SleepGate /\ DeepSleepGate /\ BrownoutPreempts
+Inv == SleepGate /\ DeepSleepGate /\ BrownoutPreempts /\ BrownoutDrain
 =============================================================================

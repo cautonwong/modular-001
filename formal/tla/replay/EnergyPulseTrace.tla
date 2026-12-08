@@ -10,7 +10,11 @@
 (* granularity keep the base actions.                                        *)
 (*                                                                          *)
 (* Capacity=8 matches the C lane geometry (lane_bytes * 8); the base cfg     *)
-(* uses Capacity=2 only to keep the full crash graph small.                  *)
+(* uses Capacity=2 only to keep the full crash graph small.                 *)
+(*                                                                          *)
+(* The scenario also drives one live lane program error (the driver reports  *)
+(* failure while the engine keeps running): the append must roll back and    *)
+(* the retry must program the same bit without phantom pulses.               *)
 (***************************************************************************)
 EXTENDS EnergyPulse
 
@@ -59,6 +63,23 @@ ApiAppendSameProgrammed(d) ==
     /\ phase' = "ACTIVE"
     /\ pending'[d] = 0
 
+\* A same-tariff append that only buffers the bit.
+ApiAppendSameBuffered(d) ==
+    /\ AppendSame(d, tariff)
+    /\ phase' = "ACTIVE"
+    /\ pending'[d] = pending[d] + 1
+
+\* A same-tariff append whose program reports an error: RAM rolls back to the
+\* pre-append state, so only `attempted` moves.
+ApiAppendSameError(d) ==
+    /\ AppendSame(d, tariff)
+    /\ phase' = "ACTIVE"
+    /\ cursor' = cursor
+    /\ pending' = pending
+    /\ bits' = bits
+    /\ accepted' = accepted
+    /\ run_accepted' = run_accepted
+
 Scenario ==
     CASE step = 0 ->
              (Attach /\ step' = 1 /\ action' = "Attach")
@@ -70,21 +91,29 @@ Scenario ==
              (ApiAppendSameProgrammed(0) /\ step' = 4
               /\ action' = "AppendSame")
       [] step = 4 ->
-             (Crash /\ step' = 5 /\ action' = "Crash")
+             (ApiAppendSameBuffered(0) /\ step' = 5
+              /\ action' = "AppendSame")
       [] step = 5 ->
-             (Attach /\ step' = 6 /\ action' = "Attach")
+             (ApiAppendSameError(0) /\ step' = 6 /\ action' = "AppendError")
       [] step = 6 ->
-             (ApiCommit(2) /\ step' = 7 /\ action' = "Commit")
+             (ApiAppendSameProgrammed(0) /\ step' = 7
+              /\ action' = "AppendSame")
       [] step = 7 ->
-             (ApiAppendAcross(1, 1) /\ step' = 8 /\ action' = "AppendAcross")
+             (Crash /\ step' = 8 /\ action' = "Crash")
       [] step = 8 ->
-             (Crash /\ step' = 9 /\ action' = "Crash")
+             (Attach /\ step' = 9 /\ action' = "Attach")
       [] step = 9 ->
-             (Attach /\ step' = 10 /\ action' = "Attach")
+             (ApiCommit(2) /\ step' = 10 /\ action' = "Commit")
+      [] step = 10 ->
+             (ApiAppendAcross(1, 1) /\ step' = 11 /\ action' = "AppendAcross")
+      [] step = 11 ->
+             (Crash /\ step' = 12 /\ action' = "Crash")
+      [] step = 12 ->
+             (Attach /\ step' = 13 /\ action' = "Attach")
       [] OTHER -> UNCHANGED vars2
 
 Next2 == Scenario
 Spec2 == Init2 /\ [][Next2]_vars2
 
-Boundary == step < 10
+Boundary == step < 13
 =============================================================================

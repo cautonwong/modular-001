@@ -93,8 +93,10 @@ MUTANTS = {
         "if (0) {"),
     "energy_pulse": (
         "components/storage/engine/pulse_store.c",
-        "value = journal->shadow[direction];",
-        "value = 0xFFu;"),
+        "            journal->shadow[direction] = value;\n"
+        "            journal->pending[direction] = count;",
+        "            journal->shadow[direction] = 0xFFu;\n"
+        "            journal->pending[direction] = count;"),
     "dual_core_ipc": (
         "components/ipc/amp/dualcore.c",
         "store_release(&ring->head, head + 1u);",
@@ -264,6 +266,8 @@ def power_steps(states: list) -> list[tuple[str, dict]]:
             wake |= WAKE_BROWNOUT
         elif action == "DeltaCommitted":
             command = "DELTA_COMMITTED"
+        elif action == "LvdCleared":
+            command = "LVD_CLEARED"
         elif action == "AcRestore":
             command = "AC_RESTORE"
             wake |= WAKE_AC_RESTORE
@@ -391,10 +395,23 @@ def energy_steps(states: list) -> list[tuple[str, dict]]:
             command = f"APPEND {(state['tariff'] - 1) * 2 + direction}"
             append = "OK"
         elif action == "AppendSame":
-            direction = 0 if (state["cursor"]["0"]
-                              > states[index - 1]["cursor"]["0"]) else 1
-            command = f"APPEND {(states[index - 1]['tariff'] - 1) * 2 + direction}"
+            previous = states[index - 1]
+            if state["cursor"]["0"] > previous["cursor"]["0"]:
+                direction = 0
+            elif state["cursor"]["1"] > previous["cursor"]["1"]:
+                direction = 1
+            elif state["pending"]["0"] > previous["pending"]["0"]:
+                direction = 0
+            else:
+                direction = 1
+            command = f"APPEND {(previous['tariff'] - 1) * 2 + direction}"
             append = "OK"
+        elif action == "AppendError":
+            # The failed append leaves every counter unchanged; the buffered
+            # bit identifies the lane it would have programmed.
+            direction = 0 if state["pending"]["0"] else 1
+            command = f"APPEND_FAIL {(state['tariff'] - 1) * 2 + direction}"
+            append = "ERROR"
         else:
             raise SystemExit(f"replay: unknown energy action {action}")
         expected = energy_projection(state)

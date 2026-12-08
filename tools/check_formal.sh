@@ -135,7 +135,9 @@ fi
 
 echo "== cbmc: pulse base record and journal header parsers =="
 if need cbmc; then
-    cbmc_check "pulse header parsers" 1770 \
+    # POLISH-1: the atomic lane commit and the CursorBound check add 16
+    # properties (1770 -> 1786); the proof still reports 0 failed.
+    cbmc_check "pulse header parsers" 1786 \
         "$ROOT/formal/cbmc/pulse_headers.c" -I "$ROOT" \
         --nondet-static --unwind 16 --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
@@ -147,8 +149,9 @@ if need cbmc; then
     # The seed loop fills 128 bytes per slot; --unwind 129 is the first bound
     # whose unwinding assertion holds. --unwinding-assertions makes that
     # bound a checked fact; at 128 the seed_memory loop fails it.
-    # 894 after the W1-02 store growth; the proof still reports 0 failed.
-    cbmc_check "profile record slot reader" 894 \
+    # 894 after the W1-02 store growth; POLISH-1 adds the torn-slot guard and
+    # its blank check branches (894 -> 936); the proof still reports 0 failed.
+    cbmc_check "profile record slot reader" 936 \
         "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 129 --unwinding-assertions \
@@ -160,8 +163,9 @@ fi
 echo "== cbmc: memory-backed byte store =="
 if need cbmc; then
     # An 8-byte store; --unwind 9 is the first bound whose memcpy and
-    # memcmp unwinding assertions hold.
-    cbmc_check "memory-backed byte store" 242 \
+    # memcmp unwinding assertions hold. POLISH-1: the erase-port
+    # initialisation adds 7 pointer/write checks (242 -> 249).
+    cbmc_check "memory-backed byte store" 249 \
         "$ROOT/formal/cbmc/byte_store.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 9 --unwinding-assertions \

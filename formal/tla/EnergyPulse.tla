@@ -381,6 +381,13 @@ AppendSame(d, t) ==
             /\ RamLost
             /\ UNCHANGED <<hdr, markers, base, accepted, run_accepted,
                            highest>>
+         \/ \* live program error: the engine keeps running, RAM rolls back
+            \* to the pre-append state, and the pulse is not accepted
+            /\ pending[d] + 1 >= Granularity
+               \/ (cursor[d] + pending[d]) % 8 = 7
+            /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count,
+                           marker_pending, erased, hdr, bits, markers, base,
+                           accepted, run_accepted, highest, phase>>
        )
 
 \* Tariff change: flush both lanes, write a marker, then the pulse. A marker
@@ -395,6 +402,11 @@ AppendAcross(d, t) ==
     /\ marker_count < Markers
     /\ attempted' = [attempted EXCEPT ![d] = @ + 1]
     /\ (
+         \/ \* live lane flush program error: nothing durable, RAM rolls back,
+            \* no marker is written and the pulse is not accepted
+            /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count,
+                           marker_pending, erased, hdr, bits, markers, base,
+                           accepted, run_accepted, highest, phase>>
          \/ \* lane 0 tears mid-flush
             /\ \E survived \in SUBSET RunPos(0) :
                    bits' = AddBits(bits, 0, survived)

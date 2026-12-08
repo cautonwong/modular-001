@@ -32,7 +32,10 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # LTO partition-hash tolerance, not toolchain drift. RAM+stack uses the true
 # .ci stack (45,120 B) and the ceiling is the measured 41,548 B; the 80%
 # bound (52,428 B) stays as a second check.
-rom_limit = 87272
+# POLISH-1: the B-04 power FSM exits, the B-01 pulse rollback, the B-02
+# torn-slot guard and the B-03 erase-port fix add 148 B of measured ROM
+# (87,272 -> 87,420 B).
+rom_limit = 87420
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 41548
@@ -48,7 +51,8 @@ bin = "ci-idis_single-baremetal-irq/idis_baremetal_irq.bin"
 map = "ci-idis_single-baremetal-irq/idis_baremetal_irq.map"
 analysis = ["ci-idis_single-baremetal-irq"]
 # W0-FIX-2: true .ci stack 45,120 B; ceiling is the measured 43,092 B.
-rom_limit = 87680
+# POLISH-1: +144 B of measured ROM (87,680 -> 87,824 B).
+rom_limit = 87824
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 43092
@@ -72,7 +76,8 @@ analysis = ["ci-idis_single-freertos-poll"]
 # W0-FIX-2: true .ci stack 4,248 B after the streamed script load; task roots
 # are checked against the linked arrays plus the 64 B context frame
 # (app 3,128/3,328, worker 1,896/2,048).
-rom_limit = 91660
+# POLISH-1: +148 B of measured ROM (91,660 -> 91,808 B).
+rom_limit = 91808
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47724
@@ -94,7 +99,9 @@ bin = "ci-idis_single-freertos-irq/idis_freertos_irq.bin"
 map = "ci-idis_single-freertos-irq/idis_freertos_irq.map"
 analysis = ["ci-idis_single-freertos-irq"]
 # W0-FIX-2: true .ci stack 4,248 B; measured ceiling 50,276 B = 76.7%.
-rom_limit = 92300
+# POLISH-1: +348 B of measured ROM (92,300 -> 92,648 B); the LTO partition
+# placed the new storage/FSM code less favourably in this variant.
+rom_limit = 92648
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50276
@@ -143,6 +150,8 @@ analysis = ["ci-bms_pcs_dualcore"]
 # W4-04: the table-driven Modbus server replaces the 8-byte toy codec and
 # adds 1,168 B of ROM (5,264 -> 6,432 B) and 92 B of RAM+stack
 # (2,484 -> 2,576 B); both are measured, not estimated.
+# POLISH-1: the B-04 power FSM exits fit inside the existing ceiling; the
+# measured image stays 6,432 B.
 rom_limit = 6432
 rom_tolerance = 0
 ram_bytes = 131072
@@ -200,7 +209,9 @@ analysis = [
 # tops out at the slot base so resident RAM and module RAM cannot overlap.
 # W0-FIX-1 merge: the RFC 8032 small-order/cofactor public-key rejection adds
 # 160 B of Ed25519 code (13,644 -> 13,804 B), measured on the merged tree.
-rom_limit = 13804
+# POLISH-1: the B-04 power FSM exits add 32 B of measured ROM
+# (13,804 -> 13,836 B).
+rom_limit = 13836
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4212
