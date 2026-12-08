@@ -40,7 +40,7 @@ worker 与 app 同优先级：worker 只在 app 调用 `vTaskDelayUntil` 或等�
 | `configMAX_SYSCALL_INTERRUPT_PRIORITY` | 0xC0u | Cortex-M0 内核临界区上限 |
 
 任务常量同样冻结：`APP_TASK_PRIORITY 3u`、`WORKER_TASK_PRIORITY
-APP_TASK_PRIORITY`、`APP_TASK_STACK_WORDS 768u`、`WORKER_TASK_STACK_WORDS
+APP_TASK_PRIORITY`、`APP_TASK_STACK_WORDS 832u`、`WORKER_TASK_STACK_WORDS
 512u`（worker 栈 512 words = 2 KiB）、`SAVE_QUEUE_DEPTH 1u`。任务、队列和
 信号量的存储全部是 `entry_freertos.c` 的文件私有 `static`：零 FreeRTOS
 动态堆，零 `nd_os_port_t`。
@@ -49,7 +49,7 @@ APP_TASK_PRIORITY`、`APP_TASK_STACK_WORDS 768u`、`WORKER_TASK_STACK_WORDS
 
 | 任务 | 优先级 | 栈 | 触发/周期 | 阻塞点 | WCET |
 | --- | --- | --- | --- | --- | --- |
-| app | 3 | 768 words = 3 KiB | `vTaskDelayUntil` 10 ms | 队列发送（非阻塞）、临界保存信号量（≤2000 ms） | 未实测 |
+| app | 3 | 832 words = 3.25 KiB | `vTaskDelayUntil` 10 ms | 队列发送（非阻塞）、临界保存信号量（≤2000 ms） | 未实测 |
 | worker | 3（`APP_TASK_PRIORITY`） | 512 words = 2 KiB | 保存队列 | 队列接收（无限期） | 未实测；单次保存含多个持久化块 |
 | idle | 0 | `configMINIMAL_STACK_SIZE` 128 words | 调度器 | 无 | 无 |
 
