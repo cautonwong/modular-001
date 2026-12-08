@@ -452,7 +452,7 @@ write_specials:
   calls: emu_calibration_clear,meteric_para_clr
   first: meteric_para_clr(instance, 0);
 - di: 2818572545
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 2818572801
@@ -464,19 +464,19 @@ write_specials:
   calls: para_init
   first: ret = para_init( instance );
 - di: 2818572803
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 2818572804
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 2818572810
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 2818572812
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 2785018629
@@ -516,7 +516,7 @@ write_specials:
   calls: Date_645Format_Check,Time_645Format_Check,nd_mb_fee
   first: if( Time_645Format_Check( p_rx ) == 0 )
 - di: 67110401
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67109377
@@ -536,15 +536,15 @@ write_specials:
   calls: nd_mb_fee
   first: if( BCD_BYTE(*p_rx) > 12 )
 - di: 67111426
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67111427
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67111428
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67111429
@@ -552,7 +552,7 @@ write_specials:
   calls: Isbcddataarray,buf_to_uint16_lsb
   first: u16_tmp = buf_to_uint16_lsb(p_rx);
 - di: 67109383
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( BCD_BYTE(*p_rx) > MaxStepNum )
 - di: 67109381
@@ -561,14 +561,14 @@ write_specials:
   first: u16_tmp = buf_to_uint16_lsb(p_rx);
 - di: 67110914
   destination: generic:dl645_write
-  calls: nd_get,nd_mb_fee,nd_set_index_port,record_event_no_mesg_pro
+  calls: nd_get_index_port,nd_mb_fee,nd_set_index_port,record_event_no_mesg_pro
   first: Num = ND_TARIFF_MAX_DAY_TABLES;
 - di: 67109126
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67109127
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: '#if FEIKONG_MODE == 0'
 - di: 67109128
@@ -580,27 +580,27 @@ write_specials:
   calls: nd_mb_fee
   first: '#endif'
 - di: 67113475
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( (*p_rx > 0x59) || (*(p_rx+1) > 0x23) )
 - di: 67111681
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67111682
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67111683
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if(( ((*p_rx > 0x23) || (*(p_rx+1) < 0x01) || (*(p_rx+1) > 0x28)) && (*p_rx != 0x99) && (*(p_rx+1)!=
 - di: 67109634
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( (*p_rx < 0x05) || (*p_rx > 0x20) )
 - di: 67109640
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( (*p_rx < 0x05) || (*p_rx > 0x30) )
 - di: 67110659
@@ -608,7 +608,7 @@ write_specials:
   calls: Comm485Baut_Check
   first: Err_Byte = Comm485Baut_Check( *p_rx );
 - di: 67113988
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if(*p_rx == 0x00)
 - di: 67109384
@@ -616,19 +616,19 @@ write_specials:
   calls: ''
   first: if( *p_rx > 0x20)
 - di: 67113473
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( (*p_rx != 0x00) && (*p_rx != 0x30) )
 - di: 67113474
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( (*p_rx != 0x15) && (*p_rx != 0x30) && (*p_rx != 0x60) )
 - di: 67109635
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: ''
 - di: 67109636
-  destination: table:tools/objcat/dl645_table_draft.csv
+  destination: table:dl645_table_draft
   calls: ''
   first: if( *p_rx > 4 )
 

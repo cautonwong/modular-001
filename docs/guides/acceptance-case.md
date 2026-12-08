@@ -71,7 +71,7 @@ stategrid 的验收走 `tests/acceptance/run.py --sim <firmware_sim>`，用例�
 python3 tests/acceptance/run.py \
   --runner build/ci-host/idis_host_runner \
   --cases targets/metering/idis_single/tests/acceptance \
-  --workdir /tmp/acc --evidence-dir /tmp/acc-ev
+  --workdir <scratch>/acc --evidence-dir <scratch>/acc-ev
 
 # 只跑一条
 --select case:idis.example-behavior

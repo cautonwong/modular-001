@@ -287,7 +287,7 @@ def component_coverage(product, groups, linked):
         for source in missing:
             errors.append(
                 f"{product}: {name} source {show(source)} is not linked; "
-                f"link it, delete it, or narrow the selection in product.yaml")
+                f"link it, delete it, or narrow the selection in product.toml")
     return errors, linked_components, header_only
 
 

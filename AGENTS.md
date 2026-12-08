@@ -33,7 +33,7 @@
 | 不新增可变全局 | `check:mutable-globals` 对比 `tools/mutable_globals_frozen.txt`；增长需在 `tools/mutable_globals_exceptions.txt` 写理由、到期日、批准人，过期即失败 |
 | user alloc：全局和静态可写变量只允许在 targets/ 下定义 | `check:user-alloc`：按链接镜像的 SHF_ALLOC+SHF_WRITE 输出段取 OBJECT 符号，用链接 map 的地址区间归属到定义源；gc 丢掉的符号不计，vendor 豁免，baseline 只降 |
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_`、`stategrid_`、`dl698_` 或 `resource_tool_` 前缀的 `*_bind` 符号即失败 |
-| 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 `docs/design` 和 `docs/plans` 里的临时或仓库外路径（`/tmp`、`/home`、`/root`、`/var/tmp`） |
+| 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 charter、`docs/` 和 target README 里的临时或仓库外路径（临时目录、主目录、Windows 路径） |
 | 依赖方向、端口与组合根 | `check:layers`、`check:components`；后者对 manifest 依赖和解析后的 include 图做 DFS 环检测与传递 BFS 越层检测，失败时打印完整路径；例外只能登记 FORBIDDEN 边，未被用到即失败 |
 | 协议行数只降 | `check:protocol-size` 对比 `tools/protocol_size_baseline.txt` 的逐文件与 `total` 上限（范围 `components/protocol/dl698` + `dl645`，不含 DLMS）；新文件超过 200 行必须登记；终态上限 <3,000。W4-02 实测 total 5,494 / code_loc 4,861（基线 5,936 / 5,200），未达该单元的 4,700 / 4,100 过渡 bar；<3,000 需要后续 SoA 统一派发引擎（生成的数据面表替代按对象类手写的 dispatch/编码路径），不得靠删空行、删注释或移出目录达成 |
 | 目录形状棘轮 | `check:folder-shape`：同一目录里 `x_` 前缀有 2 个以上兄弟且无 `x/` 子目录即违规；超过 50 个源文件的目录只告警；baseline 只降 |
@@ -109,19 +109,22 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 ## 研发环境与验证节奏
 
-- dev worktree 放 `/home/power/worktrees`。源码和证据都在这里，不再往
-  `/home/edge` 新建任何东西。
-- 9p 上的 worktree 内不构建。构建产物的实际目录放 `/tmp`，worktree 里用
-  `build -> /tmp/<name>/build` 符号链接；语料的 run 目录也放 `/tmp`。
+- 占位符：`<worktree-root>` 是开发 worktree 根目录，`<main-worktree>` 是主工作树，
+  `<scratch>` 是本地临时目录（重启即失），`<freertos-checkout>` 是 FreeRTOS
+  11.3.3 检出，`<test-platform>` 是外部验收平台。跟踪文本不写具体主机路径。
+- dev worktree 放 `<worktree-root>`。源码和证据都在这里，不再往
+  `<main-worktree>` 新建任何东西。
+- 9p 上的 worktree 内不构建。构建产物的实际目录放 `<scratch>`，worktree 里用
+  `build -> <scratch>/<name>/build` 符号链接；语料的 run 目录也放 `<scratch>`。
   原因：9p 的写入和编译读取比 overlayfs 慢一个数量级以上（实测 226 个
   run 的语料：overlayfs 23s，9p 1246s）。
 - 语料原始工件不落 9p。9p 上只回写摘要证据（jsonl、diff 摘要、exit 码、
-  耗时表）到 `/home/power/worktrees/modular-001-dev/`；原始工件留在
-  `/tmp`，报告里写路径和清理时间。
+  耗时表）到 ``<worktree-root>/modular-001-dev/``；原始工件留在
+  `<scratch>`，报告里写路径和清理时间。
 - 全量 `./ci.sh` 和全量语料每 6 小时最多一次；每个切片只跑 focused 单测和
   触及类的语料。发起验收请求前必须有一次全量。
-- 跟踪文本（代码、脚本、文档、提交信息）不得包含个人绝对路径（`/home/<人名>`、
-  `/Users/<人名>`）、tailnet 主机名、凭证或真实会话 ID。执行：文档由
+- 跟踪文本（代码、脚本、文档、提交信息）不得包含个人绝对路径（形如 用户主目录下的用户名路径）、
+  tailnet 主机名、凭证或真实会话 ID。执行：文档由
   `check:doc-evidence` 覆盖；代码、脚本和提交信息目前是评审项，后续再加
   `check:tracked-paths`（待办，不现在实现）。
 
@@ -189,6 +192,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 ## 链接
 
 - 终态与完成判据。`ENDSTATE.md`。
+- 架构蓝图（图 1-3）。`docs/architecture/diagrams/`（`hfp_3_0_*_editable.svg`）。
 - 分层、端口与归属。`ARCHITECTURE.md`。
 - 验证分层与盲区。`docs/guides/verification.md`。
 - 平台布局与门禁。`docs/platform-layout.md`。
@@ -203,7 +207,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 假如你是`reviewer`或`verifier`,负责派活 调度 验证(以/verify和/interrogate验证) 验收 合并 和清理。同时维护信任金字塔：每条规则要有执行者，能自动化的进工具和 CI，判断项留在本文。
 
-假如你是`dev`,commit 前不强制跑 ocr;收工时对当日全部改动跑一次 `ocr review --audience agent`,其使用方法见`/home/edge/ocr-open-code-review-usage-2026-11-18.md`
+假如你是`dev`,commit 前不强制跑 ocr;收工时对当日全部改动跑一次 `ocr review --audience agent`,其使用方法见 `<ocr-usage-note>`（仓库外）
 
 ## 收工流程
 

@@ -50,12 +50,12 @@ silicon latency and no ARM instruction-level execution is claimed.**
 
 ```sh
 cmake -S targets/edge_ai/arc_diag_node/build \
-      -B /tmp/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node -G Ninja \
+      -B <scratch>/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node -G Ninja \
       -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/arm-none-eabi.cmake \
-      -DFREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3
-cmake --build /tmp/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node
+      -DFREERTOS_KERNEL_DIR=<freertos-checkout>
+cmake --build <scratch>/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node
 python3 tools/check_elf_budgets.py \
-    --build-root /tmp/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node \
+    --build-root <scratch>/hfp-build/w3-03-onchip-npu-async/build/ci-arc_diag_node \
     --only arc_diag_node_core0 --only arc_diag_node_core1
 ```
 

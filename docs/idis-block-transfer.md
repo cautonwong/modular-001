@@ -1,6 +1,6 @@
 # IDIS object_list block transfer 设计
 
-状态：设计草案（2026-11-16），未实现。对应 `/home/edge/IDIS_PLAN_2026-11-15.md` 的 T4。
+状态：设计草案（2026-11-16），未实现。对应 `<main-worktree>/IDIS_PLAN_2026-11-15.md` 的 T4。
 
 ## 1. 问题
 

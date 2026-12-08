@@ -27,7 +27,7 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 300 B; added `dl645rd_tm_fields` 60 B and `read_04` 148 B. The read
 function-pointer table still carries the unmigrated formats.
 ACC-645-011 covers FORMAT_01/02/03/04; its pre-change artifacts are kept
-in `/tmp/w5-00-baseline/newcase-c1/work` (both comparisons diffs=0).
+in `<scratch>/w5-00-baseline/newcase-c1/work` (both comparisons diffs=0).
 
 `b942d6ad` attribution against `2c456b15`: deleted `dl645rd_ram` 1,004 +
 `dl645rd_hex_bcd` 124 + `dl645rd_loction` 116 + `dl645rd_runbyte` 102 +
@@ -38,7 +38,7 @@ in `/tmp/w5-00-baseline/newcase-c1/work` (both comparisons diffs=0).
 them). `find_check_rd_fun`, its size constant and the read table are
 gone; the write table and `find_check_wt_fun` stay for M1b.
 ACC-645-012/013 cover FORMAT_05/07 and 06/08/09/0A/0B/0C/0E/10; their
-pre-change artifacts are in `/tmp/w5-00-baseline/newcase-c2/work`
+pre-change artifacts are in `<scratch>/w5-00-baseline/newcase-c2/work`
 (diffs=0).
 
 `cda278a6` attribution against `b942d6ad`: deleted `data_645write_table`
@@ -97,9 +97,9 @@ every intermediate keeps a table-held copy next to the branched encoder,
 so M1b lands as one net-negative commit.
 
 M0 baseline artifacts (kept):
-`/tmp/w5-00-baseline/firmware.elf`, `.map`, `.tsv`,
-`/tmp/w5-00-baseline/work` (116 cases), evidence under
-`/tmp/w5-00-baseline/evidence`.
+`<scratch>/w5-00-baseline/firmware.elf`, `.map`, `.tsv`,
+`<scratch>/w5-00-baseline/work` (116 cases), evidence under
+`<scratch>/w5-00-baseline/evidence`.
 
 Load span derivation: `_sidata = 0x2EA7C` = 191,100 B.
 
@@ -124,6 +124,6 @@ bit3 for the two-price freeze, and the load column index ranges. The first
 acceptance run on the new rows failed ACC-645-020 because voltage/current had
 block 0xFF instead of single-item package_num 1; the rows were fixed and the
 case passes, which is the pre-change oracle doing its job.
-Pre-change M3a artifacts: `/tmp/w5-00-baseline/m3a/work` (129 cases, including
-ACC-645-017..023) and the ROM pair in `/tmp/w5-00-after/pre-m3a` and
-`/tmp/w5-00-after/m3a-mapping/rom`.
+Pre-change M3a artifacts: `<scratch>/w5-00-baseline/m3a/work` (129 cases, including
+ACC-645-017..023) and the ROM pair in `<scratch>/w5-00-after/pre-m3a` and
+`<scratch>/w5-00-after/m3a-mapping/rom`.

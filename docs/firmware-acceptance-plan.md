@@ -38,7 +38,7 @@
 
 ## test-platform 调研结论
 
-`/home/edge/test-platform` 是 pytest 原生平台。一个测试项就是一个 pytest 函数，
+`<test-platform>` 是 pytest 原生平台。一个测试项就是一个 pytest 函数，
 没有 testcase DSL；用例身份来自 `@case(id, clause, tags)`，选择器是
 `model:`/`capability:`/`tag:`/`case:`，收集阶段就会校验未知选择器；判定分为
 clean/failed/invalid/incomplete，对应退出码 0/1/2/3。证据是每次运行一个目录，

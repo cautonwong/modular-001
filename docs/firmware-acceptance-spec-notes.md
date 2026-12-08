@@ -1,7 +1,7 @@
 # 整机业务验收规范证据
 
 日期：2026-11-20
-依据：`docs/firmware-acceptance-matrix.md` 的 134 行（原 122 行 + 2026-11-19/20 新增 12 行）；`/home/edge/test-platform/docs/表计功能测试用例V3.2.1（20241108F）.xlsx`。
+依据：`docs/firmware-acceptance-matrix.md` 的 134 行（原 122 行 + 2026-11-19/20 新增 12 行）；`<test-platform>/docs/表计功能测试用例V3.2.1（20241108F）.xlsx`。
 用途：给每一行矩阵找最近的产品规范用例，以及一个测试可以断言的期望值。期望值来自 workbook、设计文档或已确认的旧版行为，不来自当前固件输出。
 
 ## 0. 结论口径与计数
