@@ -12,74 +12,105 @@
 # recorded for the planner; it is not a silent baseline update.
 # W2-02: the State Grid closure build collects the four IDIS variant images
 # under img-* and the GNU link-check under stategrid/.
-# W2-03: the four IDIS ceilings are pinned to the measured W2-01b values
-# (87,244 / 87,440 / 91,436 / 92,056 B ROM; 39,380 / 40,924 / 45,300 /
-# 47,852 B RAM+stack) and lowered under the ADR-0006 100 KiB budget.
-build_root = "/tmp/hfp-build/w2-02-final"
+# W0-FIX-2: the four IDIS ceilings are re-pinned to the Zephyr SDK 14.3.0
+# measurements after the true .ci stack replaced the .su-only count:
+# 87,272 / 87,680 / 91,660 / 92,300 B ROM and 41,548 / 43,092 / 47,724 /
+# 50,276 B RAM+stack (per-target rom_tolerance 128 B covers LTO partition
+# hashing). The ADR-0006 100 KiB linker assert stays the hard ROM gate.
 ram_usage_percent = 80
-# W2-03 planner ruling 2026-12-04: Arm GNU 14.3.rel1 measures +1,296 B on
-# the baremetal IRQ image versus Zephyr SDK 14.3.0; a 1,536 B ROM tolerance
-# covers the four IDIS images while the 100 KiB linker assert stays the gate.
-rom_tolerance = 1536
 # ARMv6-M NVIC implements four priority levels, so up to four handlers nest.
 isr_nesting = 4
 
 [[target]]
 name = "idis_single_baremetal_poll"
-elf = "img-baremetal-poll/idis_baremetal_poll.elf"
-bin = "img-baremetal-poll/idis_baremetal_poll.bin"
-map = "img-baremetal-poll/idis_baremetal_poll.map"
-analysis = ["img-baremetal-poll"]
-rom_limit = 87244
+recursion_bounds = [ { edge = "nd_idis_script_execute.constprop.0 -> nd_idis_script_execute.constprop.0", depth = 1, reason = "re-entrant script execution is rejected by the nd_script_state_t.executing guard" }, ]
+elf = "ci-idis_single-baremetal-poll/idis_baremetal_poll.elf"
+bin = "ci-idis_single-baremetal-poll/idis_baremetal_poll.bin"
+map = "ci-idis_single-baremetal-poll/idis_baremetal_poll.map"
+analysis = ["ci-idis_single-baremetal-poll"]
+# W0-FIX-2: ROM re-pinned to the Zephyr SDK 14.3.0 measurement; 128 B is the
+# LTO partition-hash tolerance, not toolchain drift. RAM+stack uses the true
+# .ci stack (45,120 B) and the ceiling is the measured 41,548 B; the 80%
+# bound (52,428 B) stays as a second check.
+rom_limit = 87272
+rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 39380
+ram_limit = 41548
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
 [[target]]
 name = "idis_single_baremetal_irq"
-elf = "img-baremetal-irq/idis_baremetal_irq.elf"
-bin = "img-baremetal-irq/idis_baremetal_irq.bin"
-map = "img-baremetal-irq/idis_baremetal_irq.map"
-analysis = ["img-baremetal-irq"]
-rom_limit = 87440
+recursion_bounds = [ { edge = "nd_idis_script_execute.constprop.0 -> nd_idis_script_execute.constprop.0", depth = 1, reason = "re-entrant script execution is rejected by the nd_script_state_t.executing guard" }, ]
+elf = "ci-idis_single-baremetal-irq/idis_baremetal_irq.elf"
+bin = "ci-idis_single-baremetal-irq/idis_baremetal_irq.bin"
+map = "ci-idis_single-baremetal-irq/idis_baremetal_irq.map"
+analysis = ["ci-idis_single-baremetal-irq"]
+# W0-FIX-2: true .ci stack 45,120 B; ceiling is the measured 43,092 B.
+rom_limit = 87680
+rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 40924
+ram_limit = 43092
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
 [[target]]
 name = "idis_single_freertos_poll"
-elf = "img-freertos-poll/idis_freertos_poll.elf"
-bin = "img-freertos-poll/idis_freertos_poll.bin"
-map = "img-freertos-poll/idis_freertos_poll.map"
-analysis = ["img-freertos-poll"]
-rom_limit = 91436
+recursion_bounds = [ { edge = "nd_idis_script_execute.constprop.0 -> nd_idis_script_execute.constprop.0", depth = 1, reason = "re-entrant script execution is rejected by the nd_script_state_t.executing guard" }, ]
+task_stack = [
+    { root = "app_task", stack_symbol = "app_stack" },
+    { root = "worker_task", stack_symbol = "worker_stack" },
+]
+# Cortex-M0 exception entry (32 B) + PendSV r4-r11 save (32 B) live
+# on the task stack at every preemption point.
+task_context_frame = 64
+elf = "ci-idis_single-freertos-poll/idis_freertos_poll.elf"
+bin = "ci-idis_single-freertos-poll/idis_freertos_poll.bin"
+map = "ci-idis_single-freertos-poll/idis_freertos_poll.map"
+analysis = ["ci-idis_single-freertos-poll"]
+# W0-FIX-2: true .ci stack 4,248 B after the streamed script load; task roots
+# are checked against the linked arrays plus the 64 B context frame
+# (app 3,128/3,328, worker 1,896/2,048).
+rom_limit = 91660
+rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 45300
+ram_limit = 47724
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
 [[target]]
 name = "idis_single_freertos_irq"
-elf = "img-freertos-irq/idis_freertos_irq.elf"
-bin = "img-freertos-irq/idis_freertos_irq.bin"
-map = "img-freertos-irq/idis_freertos_irq.map"
-analysis = ["img-freertos-irq"]
-rom_limit = 92056
+recursion_bounds = [ { edge = "nd_idis_script_execute.constprop.0 -> nd_idis_script_execute.constprop.0", depth = 1, reason = "re-entrant script execution is rejected by the nd_script_state_t.executing guard" }, ]
+task_stack = [
+    { root = "app_task", stack_symbol = "app_stack" },
+    { root = "worker_task", stack_symbol = "worker_stack" },
+]
+# Cortex-M0 exception entry (32 B) + PendSV r4-r11 save (32 B) live
+# on the task stack at every preemption point.
+task_context_frame = 64
+elf = "ci-idis_single-freertos-irq/idis_freertos_irq.elf"
+bin = "ci-idis_single-freertos-irq/idis_freertos_irq.bin"
+map = "ci-idis_single-freertos-irq/idis_freertos_irq.map"
+analysis = ["ci-idis_single-freertos-irq"]
+# W0-FIX-2: true .ci stack 4,248 B; measured ceiling 50,276 B = 76.7%.
+rom_limit = 92300
+rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 47852
+ram_limit = 50276
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
 [[target]]
 name = "stategrid_gnu_linkcheck"
-elf = "stategrid/stategrid.elf"
-bin = "stategrid/stategrid.bin"
-map = "stategrid/stategrid.map"
-analysis = ["stategrid/analysis"]
-symbols = "stategrid/stategrid-objects.tsv"
+# The State Grid vector table routes every IRQ to Default_Handler (a polling
+# product), so the ISR term is the four-level exception frame only; a product
+# that adds real handlers must re-model its interrupt stack here.
+recursion_bounds = [ { edge = "event_out.lto_priv.0 -> report_state.lto_priv.0", depth = 1, reason = "report_state dispatches mutually exclusive actions; EVENT_OUT runs report_event_out, which never reaches the reset path" }, { edge = "report_stat_reset_from_698.isra.0 -> event_out.lto_priv.0", depth = 1, reason = "CONFIRM_2015 clears the 2015 state before the nested EVENT_OUT; the edge is the shared dispatch switch, not a re-entry" }, ]
+elf = "stategrid_single-port-bindings.elf"
+map = "stategrid_single-link.map"
+analysis = ["stategrid_single-analysis"]
+symbols = "stategrid_single-objects.tsv"
 # W4-02: the three duplicated 698 link arenas became three compact per-link
 # slots plus one shared, owner-serialized APDU work area, now governed by the
 # explicit nd698_lease_t FSM. Measured static RAM is 24,276 B and the
@@ -94,82 +125,70 @@ symbols = "stategrid/stategrid-objects.tsv"
 rom_limit = 191096
 rom_tolerance = 128
 ram_bytes = 32768
-ram_limit = 26214
+ram_limit = 28520
+ram_target_deferred = "ADR-0008: the true .ci stack is 4,244 B (the gate charges the bounded dispatch cycle and the merged action paths), so RAM+stack is 28,520 B = 87.0%; the W5 stack-reduction unit owns the 80% bound"
 
 # W3-02 dual-core AMP reference target. Two independent images from one PCB
 # directory, each with its own linker script and private RAM map. Both include
 # the shared IPC SRAM as NOLOAD, so it is not charged to the image RAM.
 [[target]]
 name = "bms_pcs_dualcore_core0"
-elf = "core0.elf"
-bin = "core0.bin"
-map = "core0.map"
-analysis = [
-    "CMakeFiles/core0.dir",
-    "CMakeFiles/hfp_board.dir",
-    "CMakeFiles/hfp_soc.dir",
-    "CMakeFiles/hfp_freertos.dir",
-    "CMakeFiles/hfp_comp_ipc_amp.dir",
-    "CMakeFiles/hfp_comp_services_mbus.dir",
-    "CMakeFiles/hfp_comp_protocol_modbus.dir",
-    "CMakeFiles/hfp_domains_domain_common.dir",
-    "CMakeFiles/hfp_domains_domain_metering.dir",
-    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
-    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
-]
+# Both AMP images place the shared IPC SRAM as a NOLOAD section at
+# 0x20040000, outside the 128 KiB image RAM; it is not image static RAM.
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-bms_pcs_dualcore/core0.elf"
+bin = "ci-bms_pcs_dualcore/core0.bin"
+map = "ci-bms_pcs_dualcore/core0.map"
+analysis = ["ci-bms_pcs_dualcore"]
 # W4-04: the table-driven Modbus server replaces the 8-byte toy codec and
 # adds 1,168 B of ROM (5,264 -> 6,432 B) and 92 B of RAM+stack
 # (2,484 -> 2,576 B); both are measured, not estimated.
 rom_limit = 6432
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 2576
+# W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
+# RAM+stack is 2,976 B; the ceiling is the corrected measurement.
+ram_limit = 2976
 
 [[target]]
 name = "bms_pcs_dualcore_core1"
-elf = "core1.elf"
-bin = "core1.bin"
-map = "core1.map"
-analysis = [
-    "CMakeFiles/core1.dir",
-    "CMakeFiles/hfp_board.dir",
-    "CMakeFiles/hfp_soc.dir",
-    "CMakeFiles/hfp_comp_ipc_amp.dir",
-    "CMakeFiles/hfp_domains_domain_common.dir",
-    "CMakeFiles/hfp_domains_domain_metering.dir",
-    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
-    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
-]
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-bms_pcs_dualcore/core1.elf"
+bin = "ci-bms_pcs_dualcore/core1.bin"
+map = "ci-bms_pcs_dualcore/core1.map"
+analysis = ["ci-bms_pcs_dualcore"]
 rom_limit = 2088
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 352
+# W0-FIX-2: true .ci stack 432 B (was 92 B as measured).
+ram_limit = 432
 
 # W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
 # FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
 # protection image and links no AI code.
 [[target]]
 name = "arc_diag_node_core0"
-elf = "core0.elf"
-bin = "core0.bin"
-map = "core0.map"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-arc_diag_node/core0.elf"
+bin = "ci-arc_diag_node/core0.bin"
+map = "ci-arc_diag_node/core0.map"
 analysis = [
-    "CMakeFiles/core0.dir",
-    "CMakeFiles/hfp_board.dir",
-    "CMakeFiles/hfp_soc.dir",
-    "CMakeFiles/hfp_freertos.dir",
-    "CMakeFiles/hfp_target_core0.dir",
-    "CMakeFiles/hfp_comp_ai_runner.dir",
-    "CMakeFiles/hfp_infra_driver_npu_virtual_npu.dir",
-    "CMakeFiles/hfp_comp_ipc_amp.dir",
-    "CMakeFiles/hfp_comp_mod_abi.dir",
-    "CMakeFiles/hfp_comp_security_ed25519.dir",
-    "CMakeFiles/hfp_comp_services_ota_verify.dir",
-    "CMakeFiles/hfp_domains_domain_common.dir",
-    "CMakeFiles/hfp_domains_domain_metering.dir",
-    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
-    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
-    "CMakeFiles/hfp_domains_domain_telemetry_ai.dir",
+    "ci-arc_diag_node/CMakeFiles/core0.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_board.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_soc.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_freertos.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_target_core0.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_comp_ai_runner.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_infra_driver_npu_virtual_npu.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_comp_ipc_amp.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_comp_mod_abi.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_comp_security_ed25519.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_comp_services_ota_verify.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_common.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_metering.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_ai.dir",
 ]
 # W4-04: the real RFC 8032 Ed25519 verifier replaces the fail-closed stub and
 # adds 4,760 B of ROM (8,612 -> 13,372 B), still 2.6% of the 512 KiB part.
@@ -179,28 +198,32 @@ analysis = [
 # table adds 24 B of .bss and the measured stack is 1,184 B, so RAM+stack is
 # 4,212 B (3.2% of 128 KiB); the ceiling is the measured value. The stack now
 # tops out at the slot base so resident RAM and module RAM cannot overlap.
-rom_limit = 13644
+# W0-FIX-1 merge: the RFC 8032 small-order/cofactor public-key rejection adds
+# 160 B of Ed25519 code (13,644 -> 13,804 B), measured on the merged tree.
+rom_limit = 13804
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4212
 
 [[target]]
 name = "arc_diag_node_core1"
-elf = "core1.elf"
-bin = "core1.bin"
-map = "core1.map"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-arc_diag_node/core1.elf"
+bin = "ci-arc_diag_node/core1.bin"
+map = "ci-arc_diag_node/core1.map"
 analysis = [
-    "CMakeFiles/core1.dir",
-    "CMakeFiles/hfp_board.dir",
-    "CMakeFiles/hfp_soc.dir",
-    "CMakeFiles/hfp_target_core1.dir",
-    "CMakeFiles/hfp_comp_ipc_amp.dir",
-    "CMakeFiles/hfp_domains_domain_common.dir",
-    "CMakeFiles/hfp_domains_domain_metering.dir",
-    "CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
-    "CMakeFiles/hfp_domains_domain_telemetry_events.dir",
+    "ci-arc_diag_node/CMakeFiles/core1.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_board.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_soc.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_target_core1.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_comp_ipc_amp.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_common.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_metering.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
+    "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_events.dir",
 ]
 rom_limit = 2088
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 352
+# W0-FIX-2: true .ci stack 368 B (was measured as 16 B).
+ram_limit = 368

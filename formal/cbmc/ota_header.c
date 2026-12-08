@@ -27,7 +27,8 @@ static int accept_signature(void *ctx,
     (void)ctx;
     (void)public_key;
     (void)signature;
-    __CPROVER_assume(message_len == ND_OTA_SIGNED_PREFIX_LEN);
+    __CPROVER_assert(message_len == ND_OTA_SIGNED_PREFIX_LEN,
+                     "the port sees the signed prefix length");
     for (i = 0; i < message_len; i++) {
         seen ^= message[i];
     }
@@ -63,6 +64,12 @@ int main(void)
     if (seen.format_ver != ND_OTA_FORMAT_VERSION) {
         __CPROVER_assert(result == ND_OTA_VERIFY_HEADER,
                          "a wrong format version is rejected");
+    }
+    if (seen.anti_rollback_counter < current_counter
+        && seen.magic == ND_OTA_HDR_MAGIC
+        && seen.format_ver == ND_OTA_FORMAT_VERSION) {
+        __CPROVER_assert(result == ND_OTA_VERIFY_ROLLBACK,
+                         "a rollback counter is rejected");
     }
     if (seen.payload_len != (uint32_t)payload_len
         && seen.magic == ND_OTA_HDR_MAGIC

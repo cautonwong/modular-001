@@ -12,7 +12,7 @@ python3 tools/checks/check_idis_firmware.py \
     build/idis-baremetal/idis_baremetal_poll.elf
 
 # Host tests and all four images in one run.
-./tools/checks/check-idis-prep.sh /tmp/idis-host /tmp/idis-fw
+./tools/checks/check-idis-prep.sh <scratch>/idis-host <scratch>/idis-fw
 ```
 
 The default build is the 104 single-phase product (`IDIS_PHASES=1`). A future 105 target can reserve the same code with `-DIDIS_PHASES=3`; no 105 board or product is built yet.

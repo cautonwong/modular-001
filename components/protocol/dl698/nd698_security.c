@@ -77,6 +77,9 @@ int nd698_security_parse(nd_span_t apdu, uint16_t offset,
         return -1;
     }
     wire->raw_choice = apdu.ptr[offset++];
+    if (wire->raw_choice > ND_SECURITY_CHOICE_CIPHER) {
+        return -1;
+    }
     remaining = (uint16_t)(apdu.len - offset);
     if (parse_form_len(apdu.ptr + offset, remaining, &form, &payload) != 0) {
         return -1;

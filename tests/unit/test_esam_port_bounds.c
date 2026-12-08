@@ -14,12 +14,15 @@
 #include "components/protocol/dl698/nd698_esam.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_esam_port.h"
+#include "components/protocol/dl698/fr_698_esam.h"
 #include "components/core/ports/meter_base_queries.h"
 #include "domains/common/security/security_mode.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/board_esam.h"
 #include "targets/metering/stategrid_single/security/dl698_esam_port.h"
+#include "components/security/esam/io_type.h"
+#include "targets/metering/stategrid_single/security/esam_pro.h"
 
 /* Exactly the product cache size from STG_698_APDU_CACHE_SIZE so ASan
  * polices the boundary of the buffer the port shares with the chip layer. */
@@ -388,7 +391,96 @@ static void test_small_encode_still_reaches_the_chip(void)
     TEST_ASSERT_EQUAL_UINT16(16, chip_payload_len);
 }
 
+
+/* F5: a truncated 698 key-update ACTION body must fail closed instead of
+ * walking offsets past the APDU. */
+static void test_key_update_truncated_frames_fail_closed(void)
+{
+    uint8_t len_only[1] = { 0x02 };
+    uint8_t short_data[2] = { 0x02, 0xAA };
+    uint8_t short_sid[6] = { 0x02, 0xAA, 0xBB, 0x80, 0x01, 0x02 };
+    uint8_t attach_over[10] = {
+        0x02, 0xAA, 0xBB, 0x80, 0x01, 0x02, 0x03, 0x04, 0xFE, 0x00
+    };
+    uint8_t mac_cut[10] = {
+        0x02, 0xAA, 0xBB, 0x80, 0x01, 0x02, 0x03, 0x04, 0x00, 0x80
+    };
+
+    TEST_ASSERT_EQUAL_INT(-1, esam_key_updata(&context, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(-1, esam_key_updata(&context, len_only,
+                                              sizeof(len_only)));
+    TEST_ASSERT_EQUAL_INT(-1, esam_key_updata(&context, short_data,
+                                              sizeof(short_data)));
+    TEST_ASSERT_EQUAL_INT(-1, esam_key_updata(&context, short_sid,
+                                              sizeof(short_sid)));
+    TEST_ASSERT_EQUAL_INT(-1, esam_key_updata(&context, attach_over,
+                                              sizeof(attach_over)));
+    TEST_ASSERT_EQUAL_INT(-1, esam_key_updata(&context, mac_cut,
+                                              sizeof(mac_cut)));
+    TEST_ASSERT_EQUAL_UINT16(0, tx_len);
+    TEST_ASSERT_EQUAL_UINT16(0, chip_payload_len);
+}
+
+static void test_key_update_well_formed_frame_reaches_the_chip(void)
+{
+    uint8_t frame[32] = {
+        0x02, 0xAA, 0xBB,                   /* 2-byte key blob */
+        0x80, 0x01, 0x02, 0x03, 0x04,       /* SID tag + 4 bytes */
+        0x00,                               /* empty AttachData */
+        0x80, 0x00, 0x00, 0x00, 0x00        /* MAC tag + 4 bytes */
+    };
+
+    TEST_ASSERT_EQUAL_INT(14, esam_key_updata(&context, frame, sizeof(frame)));
+    TEST_ASSERT_TRUE(chip_payload_len > 0);
+}
+
+/* F8: the dispersion factor and RN are staged back to back; the RN must not
+ * clobber the factor and no stale cache byte may reach the chip. */
+static void test_software_check_stages_dispersion_then_rn(void)
+{
+    uint8_t key[8];
+    uint8_t random[16];
+    uint8_t data[4] = { 0x11, 0x22, 0x33, 0x44 };
+    uint8_t out[16];
+    uint16_t i;
+    uint16_t length;
+
+    memset(key, 0xAA, sizeof(key));
+    memset(random, 0xBB, sizeof(random));
+    memset(out, 0, sizeof(out));
+    memset(apdu_cache, 0xDD, sizeof(apdu_cache));
+    length = software_esam_check(&context, key, random, data, 0x0A,
+                                 sizeof(data), out);
+    TEST_ASSERT_TRUE(length > 0);
+    TEST_ASSERT_EQUAL_UINT16(28, chip_payload_len); /* 8 + 16 + 4 */
+    for (i = 0; i < 8u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(0xAA, tx_buf[7 + i]);
+    }
+    for (i = 0; i < 16u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(0xBB, tx_buf[7 + 8 + i]);
+    }
+    for (i = 0; i < 4u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(data[i], tx_buf[7 + 24 + i]);
+    }
+}
+
+/* F7: a power-off wipes the shared APDU cache even when the legacy caller
+ * passes no staging buffer. */
+static void test_power_off_wipes_the_shared_cache(void)
+{
+    struct esam_698_data_t param = {0};
+
+    memset(apdu_cache, 0x99, sizeof(apdu_cache));
+    TEST_ASSERT_EQUAL_INT(0, esam_pro_handle(&context, 0,
+                                             esam_type_poweroff_cmd,
+                                             (void *)&param));
+    for (size_t i = 0; i < 32u; i++) {
+        TEST_ASSERT_EQUAL_HEX8(0x00, apdu_cache[i]);
+    }
+}
+
 int main(void)
+
 {
     UNITY_BEGIN();
     RUN_TEST(test_attach_declared_length_cannot_exceed_staged_bytes);
@@ -400,5 +492,9 @@ int main(void)
     RUN_TEST(test_component_encode_rejects_oversize_rn);
     RUN_TEST(test_report_sign_uses_the_full_body_length);
     RUN_TEST(test_small_encode_still_reaches_the_chip);
+    RUN_TEST(test_key_update_truncated_frames_fail_closed);
+    RUN_TEST(test_key_update_well_formed_frame_reaches_the_chip);
+    RUN_TEST(test_software_check_stages_dispersion_then_rn);
+    RUN_TEST(test_power_off_wipes_the_shared_cache);
     return UNITY_END();
 }

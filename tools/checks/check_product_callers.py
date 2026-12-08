@@ -3,13 +3,13 @@
 
 A firmware product is one that maps to a target with a CMake PRODUCT or an
 IAR project (see check_product_component_usage.py). Its closure is the
-component sources resolved from product.yaml plus every .c under the target
+component sources resolved from product.toml plus every .c under the target
 directories that product claims, except tests and build output. A
 non-product component's public function must be called from a .c in that
 same closure, outside the component's own paths, in a translation unit that
 includes an owned header declaring the function. A caller from another
 product, a test or the host runner does not credit. There is no baseline: a
-selected component without such a caller fails, so the product.yaml list has
+selected component without such a caller fails, so the product.toml list has
 to shrink instead of growing an exception.
 
 Only firmware products are kept. A product without a firmware link is

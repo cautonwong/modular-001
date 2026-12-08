@@ -639,13 +639,15 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                                   //
                 keybuf[0] = TYPE_octet_string;
                 keybuf[1] = 16;
-                read_esam_info(instance, esam_inf,0X04);
+                read_esam_info(instance, esam_inf, sizeof(esam_inf),0X04);
                 memcpy(&keybuf[2], (uint8_t*)&esam_inf[0], 16);
                 addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_KeyVer);
                 nd_set_index_port(port, addr, &keybuf[0], 18);
 
                 uint8_t *pdata = apdu_rx + 3;
-                rxlen = esam_key_updata(instance, pdata, txlen);
+                uint16_t remain = (buf_size > 3u)
+                                      ? (uint16_t)(buf_size - 3u) : 0u;
+                rxlen = esam_key_updata(instance, pdata, remain);
                 if(rxlen > 0){
                     p = p + rxlen + 3;
 
@@ -688,7 +690,7 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                 
                 if(((addr & 0x00000700) == 0x00000700)) // sid
                 {
-                    if(0 < (read_esam_info(instance, keybuf, 0x08)))
+                    if(0 < (read_esam_info(instance, keybuf, sizeof(keybuf), 0x08)))
                     {
                         nd_mbase_AuthOn(nd_mb_mbase(instance)) = keybuf[0];
                     }
@@ -708,7 +710,7 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
                     return -DAR_OTHERS_ERROR;
                 }
                 
-                ret = read_esam_no(instance, buffer);
+                ret = read_esam_no(instance, buffer, sizeof(buffer));
                 memcpy(keybuf, (uint8_t*)&buffer[5], 8);//表号, 8bytes
 
                 //addr = 0x02003680;

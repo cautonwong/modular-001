@@ -70,7 +70,7 @@ python3 tools/generators/new_component.py --path domains/example --dep domain.co
 工具会生成 `component.yaml`、`example.h`、`example.c`，并跳过不符合标准的路径或名字。生成后把组件名加进 `targets/<line>/<product>/product.toml` 的 `components` 列表，再跑：
 
 ```sh
-FREERTOS_KERNEL_DIR=/home/edge/FreeRTOS-KernelV11.3.3 ./ci.sh
+FREERTOS_KERNEL_DIR=<freertos-checkout> ./ci.sh
 ```
 
 `check:component-standard` 会校验名字、版本、层、路径和依赖。`check:components` 会校验归属和 include 方向。端口和验收用例分别用 `tools/generators/new_port.py`、`tools/generators/new_acceptance_case.py` 生成。

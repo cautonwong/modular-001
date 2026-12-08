@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Design and plan records must cite repo paths or gates, not ephemeral or
-out-of-repo evidence.
+"""Charter, design, plan, guide and target-README records must cite repo
+paths or gates, not ephemeral or out-of-repo evidence.
 
 A /tmp path is gone after a reboot or a cleanup, and a /home, /root,
 /var/tmp, /mnt, home-relative, parent-relative or Windows path exists only on
@@ -17,7 +17,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN_ROOTS = ("docs/design", "docs/plans")
+# Root charter docs, every docs/ markdown record (design, plans, ADR, guides)
+# and each target README. AGENTS.md keeps its operational worktree note; the
+# checker only rejects personal home, temporary and Windows paths.
+SCAN_ROOTS = ("README.md", "AGENTS.md", "ENDSTATE.md", "ARCHITECTURE.md",
+              "docs", "targets")
 
 
 def tracked_markdown(root: Path) -> list[Path]:
@@ -26,17 +30,42 @@ def tracked_markdown(root: Path) -> list[Path]:
          "--", *SCAN_ROOTS],
         cwd=root, check=True, capture_output=True, text=True,
     )
-    names = [name for name in result.stdout.split("\0")
-             if name.endswith(".md")]
+    names = []
+    for name in result.stdout.split("\0"):
+        if not name.endswith(".md"):
+            continue
+        parts = name.split("/")
+        if parts[0] == "targets" and parts[-1] != "README.md":
+            continue
+        names.append(name)
     return [root / name for name in names]
 
 
 EPHEMERAL = re.compile(
-    r"(?:(?<![\w.-])/(?:tmp|home|root|var/tmp|mnt|dev/shm)(?:/|\b)"
+    r"(?:(?<![\w.-])/(?:tmp|home|root|var/tmp|mnt|dev/shm|Users)(?:/|\b)"
     r"|(?<![\w.-])~/"
     r"|\$(?:HOME|\{HOME\})/"
     r"|(?<![\w.])\.\./(?!\.)"
     r"|[A-Za-z]:\\)")
+
+
+LINK_TARGET = re.compile(r"\]\(([^)]+)\)")
+
+
+def strip_internal_links(line: str, path: Path, root: Path) -> str:
+    """Markdown links that resolve inside the repo are not out-of-repo paths."""
+    root_resolved = root.resolve()
+
+    def keep_internal(match: re.Match[str]) -> str:
+        target = match.group(1)
+        if target.startswith(("http://", "https://", "#", "mailto:")):
+            return match.group(0)
+        resolved = (path.parent / target.split("#", 1)[0]).resolve()
+        if resolved == root_resolved or root_resolved in resolved.parents:
+            return "](repo-link)"
+        return match.group(0)
+
+    return LINK_TARGET.sub(keep_internal, line)
 
 
 def ephemeral_reference(line: str) -> bool:
@@ -49,7 +78,7 @@ def failures(root: Path) -> list[str]:
         for number, line in enumerate(
                 path.read_text(encoding="utf-8", errors="replace").splitlines(),
                 start=1):
-            if ephemeral_reference(line):
+            if ephemeral_reference(strip_internal_links(line, path, root)):
                 errors.append(
                     f"{path.relative_to(root)}:{number}: design and plan "
                     "records must cite a repo path or a gate, not temporary "
@@ -64,6 +93,7 @@ def self_check() -> list[str]:
                            ("see /root/evidence/design.md", True),
                            ("see /var/tmp/evidence/design.md", True),
                            ("see /mnt/c/Users/edge/run.log", True),
+                           ("see /Users/alice/work/log.txt", True),
                            ("see /dev/shm/run.log", True),
                            ("see ~/run.log", True),
                            ("see $HOME/run.log", True),
@@ -79,14 +109,23 @@ def self_check() -> list[str]:
         root = Path(tmp)
         (root / "docs/design").mkdir(parents=True)
         (root / "docs/plans").mkdir(parents=True)
+        (root / "targets/board").mkdir(parents=True)
+        (root / "targets/board/README.md").write_text(
+            "see docs/design/record-retrieval.md\n", encoding="utf-8")
+        (root / "README.md").write_text("see AGENTS.md\n", encoding="utf-8")
+        (root / "docs/adr").mkdir()
+        (root / "docs/adr/0001.md").write_text("adr\n", encoding="utf-8")
         (root / "docs/design/clean.md").write_text(
             "see docs/design/record-retrieval.md\n", encoding="utf-8")
         (root / "docs/plans/clean.md").write_text(
             "see tools/ci_matrix.py\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+        (root / "docs/design/link.md").write_text(
+            "see [ADR](../adr/0001.md)\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=root, check=True)
         if failures(root):
-            errors.append("self-check: a clean tree reported failures")
+            errors.append("self-check: an in-repo parent link was rejected")
         (root / "docs/design/dirty.md").write_text(
             "see /tmp/design-log\n", encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=root, check=True)

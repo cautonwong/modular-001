@@ -2,7 +2,7 @@
 """Scaffold a component that already follows the standard.
 
 Creates the manifest, a public header and one source file. It never edits
-product.yaml; the final line prints the name to add there.
+product.toml; the final line prints the name to add there.
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def main() -> int:
         encoding="utf-8")
 
     print(f"created {path} ({name}, layer {layer})")
-    print(f"next: add {name} to the product.yaml components list, then run ./ci.sh")
+    print(f"next: add {name} to the product.toml components list, then run ./ci.sh")
     return 0
 
 

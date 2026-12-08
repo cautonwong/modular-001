@@ -359,7 +359,7 @@ int dl645_remote_authenticate(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
     mem_swap_cpy(&(nd_mbase_rand8_645(nd_mb_mbase(instance)))[0], &apdu[16], 8); //backup rand8
 
 
-    ret = read_esam_no(instance, buffer_1);
+    ret = read_esam_no(instance, buffer_1, sizeof(buffer_1));
     ndv_memcopy(&buffer_2[0], (uint8_t*)&buffer_1[5], 8);//表号, 8bytes
     ndv_memcopy(&buffer_2[8], (uint8_t*)&(nd_mbase_rand8_645(nd_mb_mbase(instance)))[0], 8);//rn
 
@@ -403,7 +403,7 @@ int dl645_remote_authenticate(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint
     Authen_Tmr = buf_to_uint16_lsb(&buffer_1[0]);
     if(ret < 0)  Authen_Tmr = 30;
 #else   // 获取esam 会话时效 
-    read_esam_info(instance, buffer_1, 5);
+    read_esam_info(instance, buffer_1, sizeof(buffer_1), 5);
     Authen_Tmr = buf_to_uint32_msb(&buffer_1[0]);
 #endif    
     Authen_Tmr = 60 * Authen_Tmr;
@@ -499,7 +499,7 @@ int dl645_ir_atuh_request_step1(void *instance, uint8_t *p_rx, uint8_t *p_tx, ui
     
     nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
 
-    ret = read_esam_no(instance, buffer_1);
+    ret = read_esam_no(instance, buffer_1, sizeof(buffer_1));
     ndv_memcopy(&buffer_2[0], (uint8_t*)&buffer_1[5], 8);//表号, 8bytes
     ndv_memcopy(meter_number, (uint8_t*)&buffer_2[2], 6);//拷贝表号  6bytes
     

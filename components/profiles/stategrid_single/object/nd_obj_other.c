@@ -385,7 +385,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         *p++ = TYPE_octet_string;
         *p++ = 8;
-        read_esam_info(ctx, esam, 0x02);
+        read_esam_info(ctx, esam, sizeof(esam), 0x02);
         memcpy(p, esam, 8);
         return 10;
     case ND_OBJ_SRC_ESAM_VERSION:
@@ -397,7 +397,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         *p++ = TYPE_octet_string;
         *p++ = 5;
-        read_esam_info(ctx, esam, 0x01);
+        read_esam_info(ctx, esam, sizeof(esam), 0x01);
         memcpy(p, esam, 5);
         return 7;
     case ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER:
@@ -414,7 +414,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         *p++ = TYPE_octet_string;
         *p++ = 16;
-        read_esam_info(ctx, esam, 0x04);
+        read_esam_info(ctx, esam, sizeof(esam), 0x04);
         memcpy(p, esam, 16);
         return 18;
     case ND_OBJ_SRC_SESSION_TIMEOUT:
@@ -425,7 +425,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_double_long_unsigned;
-        read_esam_info(ctx, esam, 0x05);
+        read_esam_info(ctx, esam, sizeof(esam), 0x05);
         memcpy(p, esam, 4);
         return 5;
     case ND_OBJ_SRC_SESSION_REMAINING:
@@ -448,7 +448,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         if (!other_fits(rsp, 17)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        read_esam_info(ctx, esam, 0x06);
+        read_esam_info(ctx, esam, sizeof(esam), 0x06);
         *p++ = TYPE_structure;
         *p++ = 3;
         for (i = 0; i < 3; i++) {
@@ -487,7 +487,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         if (!other_fits(rsp, 2)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        read_esam_info(ctx, esam, 8);
+        read_esam_info(ctx, esam, sizeof(esam), 8);
         memcpy(&nd_mbase_AuthOn(nd_mb_mbase(ctx)), esam, 1);
         *p++ = TYPE_unsigned;
         *p++ = nd_mbase_AuthOn(nd_mb_mbase(ctx));
@@ -501,7 +501,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         *p++ = TYPE_octet_string;
         *p++ = 8;
-        read_esam_info(ctx, esam, 0x11);
+        read_esam_info(ctx, esam, sizeof(esam), 0x11);
         memcpy(p, esam, 8);
         return 10;
     case ND_OBJ_SRC_BCAST_COUNTER:
@@ -512,7 +512,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_double_long_unsigned;
-        read_esam_info(ctx, esam, 0x12);
+        read_esam_info(ctx, esam, sizeof(esam), 0x12);
         memcpy(p, esam, 4);
         return 5;
     case ND_OBJ_SRC_TERM_SESSION_COUNTER:
@@ -523,14 +523,14 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_double_long_unsigned;
-        read_esam_info(ctx, esam, 0x13);
+        read_esam_info(ctx, esam, sizeof(esam), 0x13);
         memcpy(p, esam, 4);
         return 5;
     case ND_OBJ_SRC_TERM_SESSION_TIME:
         if (attr != 0x15) {
             return -DAR_OBJECT_NOT_EXIST;
         }
-        read_esam_info(ctx, esam, 0x14);
+        read_esam_info(ctx, esam, sizeof(esam), 0x14);
         if (index == 0) {
             if (!other_fits(rsp, 10)) {
                 return -DAR_BUFFER_OVERFLOW;

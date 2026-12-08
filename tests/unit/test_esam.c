@@ -135,7 +135,8 @@ static void test_transmit_encodes_start_header_length_and_lrc(void)
     reply_len = 9;
 
     TEST_ASSERT_EQUAL_INT(0x9000,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_UINT16(10, tx_count);
     for (i = 0; i < 10; i++) {
         TEST_ASSERT_EQUAL_HEX8(frame[i], tx_bytes[i]);
@@ -161,7 +162,8 @@ static void test_reply_payload_and_status_word(void)
     reply_len = 9;
 
     TEST_ASSERT_EQUAL_INT(0x9000,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_UINT16(3, len);
     TEST_ASSERT_EQUAL_HEX8(0xAA, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xBB, out[1]);
@@ -170,7 +172,7 @@ static void test_reply_payload_and_status_word(void)
     TEST_ASSERT_EQUAL_UINT16(9, rx_calls);
 }
 
-static void test_bad_lrc_still_reports_the_status_word(void)
+static void test_bad_lrc_fails_closed(void)
 {
     static const uint8_t head[4] = {0x80, 0x36, 0x00, 0xFF};
     static const uint8_t data[2] = {0x01, 0x02};
@@ -187,8 +189,9 @@ static void test_bad_lrc_still_reports_the_status_word(void)
     reply[7] = 0x00;
     reply_len = 8;
 
-    TEST_ASSERT_EQUAL_INT(0x9000,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_UINT16(2, len);
     TEST_ASSERT_EQUAL_INT(0, nd_esam_link_ok(dev));
 }
@@ -207,10 +210,12 @@ static void test_unknown_header_is_not_accepted(void)
     reply[4] = 0x01;
     reply_len = 5;
 
-    TEST_ASSERT_EQUAL_INT(0x1234,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0, nd_esam_link_ok(dev));
-    TEST_ASSERT_EQUAL_UINT16(5, rx_calls);
+    TEST_ASSERT_EQUAL_UINT16(5u + (ND_ESAM_ATTEMPTS - 1) * ND_ESAM_TIMEOUT_POLLS,
+                             rx_calls);
 }
 
 static void test_silence_times_out_three_attempts(void)
@@ -221,7 +226,8 @@ static void test_silence_times_out_three_attempts(void)
     uint16_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0, nd_esam_link_ok(dev));
     TEST_ASSERT_EQUAL_UINT16(3 * 2000, rx_calls);
 }
@@ -235,7 +241,8 @@ static void test_power_down_aborts_without_raising_cs(void)
 
     power_down_at = 0;
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0, cs_level);
     TEST_ASSERT_EQUAL_INT(1, nd_esam_link_ok(dev));
 }
@@ -256,12 +263,13 @@ static void test_power_down_during_payload_keeps_link_state(void)
     power_down_at = 5;
 
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0, cs_level);
     TEST_ASSERT_EQUAL_INT(1, nd_esam_link_ok(dev));
 }
 
-static void test_reply_length_is_clamped(void)
+static void test_reply_length_over_max_fails_closed(void)
 {
     static const uint8_t head[4] = {0x80, 0x36, 0x00, 0xFF};
     static const uint8_t data[2] = {0x01, 0x02};
@@ -275,9 +283,10 @@ static void test_reply_length_is_clamped(void)
     reply[4] = 0xFF;
     reply_len = 5;
 
-    TEST_ASSERT_EQUAL_INT(0x9000,
-                          nd_esam_transceive(dev, head, data, 2, out, &len));
-    TEST_ASSERT_EQUAL_UINT16(ND_ESAM_MAX_APDU, len);
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
+    TEST_ASSERT_EQUAL_UINT16(0, len);
 }
 
 static void test_init_rejects_missing_callbacks(void)
@@ -307,18 +316,45 @@ static void test_transceive_rejects_bad_arguments(void)
     uint16_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(NULL, head, NULL, 0, out, &len));
+                          nd_esam_transceive(NULL, head, NULL, 0, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, NULL, NULL, 0, out, &len));
+                          nd_esam_transceive(dev, NULL, NULL, 0, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, head, NULL, 2, out, &len));
+                          nd_esam_transceive(dev, head, NULL, 2, out,
+                                             sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, head, NULL, 0, NULL, &len));
+                          nd_esam_transceive(dev, head, NULL, 0, NULL, 0,
+                                             &len));
     TEST_ASSERT_EQUAL_INT(0,
-                          nd_esam_transceive(dev, head, NULL, 0, out, NULL));
+                          nd_esam_transceive(dev, head, NULL, 0, out,
+                                             sizeof(out), NULL));
     TEST_ASSERT_EQUAL_UINT16(0, tx_count);
     TEST_ASSERT_EQUAL_INT(-1, nd_esam_power_on(NULL));
     TEST_ASSERT_EQUAL_INT(-1, nd_esam_power_off(NULL));
+}
+
+static void test_small_rx_capacity_fails_closed(void)
+{
+    static const uint8_t head[4] = {0x80, 0x36, 0x00, 0xFF};
+    static const uint8_t data[2] = {0x01, 0x02};
+    uint8_t out[2] = {0};
+    uint16_t len = 0;
+
+    reply[0] = 0x55;
+    reply[1] = 0x90;
+    reply[2] = 0x00;
+    reply[3] = 0x03;
+    reply[4] = 0x01;
+    reply[5] = 0x02;
+    reply[6] = 0x03;
+    reply[7] = 0x00;
+    reply_len = 8;
+
+    TEST_ASSERT_EQUAL_INT(0,
+                          nd_esam_transceive(dev, head, data, 2, out,
+                                             sizeof(out), &len));
 }
 
 int main(void)
@@ -327,13 +363,14 @@ int main(void)
     RUN_TEST(test_power_on_raises_cs_then_powers_the_rail);
     RUN_TEST(test_transmit_encodes_start_header_length_and_lrc);
     RUN_TEST(test_reply_payload_and_status_word);
-    RUN_TEST(test_bad_lrc_still_reports_the_status_word);
+    RUN_TEST(test_bad_lrc_fails_closed);
     RUN_TEST(test_unknown_header_is_not_accepted);
     RUN_TEST(test_silence_times_out_three_attempts);
     RUN_TEST(test_power_down_aborts_without_raising_cs);
     RUN_TEST(test_power_down_during_payload_keeps_link_state);
-    RUN_TEST(test_reply_length_is_clamped);
+    RUN_TEST(test_reply_length_over_max_fails_closed);
     RUN_TEST(test_init_rejects_missing_callbacks);
     RUN_TEST(test_transceive_rejects_bad_arguments);
+    RUN_TEST(test_small_rx_capacity_fails_closed);
     return UNITY_END();
 }

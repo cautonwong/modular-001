@@ -35,14 +35,14 @@ RECORD = ROOT / "tools" / "evidence_revisions.txt"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 IDS = {
     "adapters-rewrite": {
-        "revision": 37,
+        "revision": 38,
         "patterns": ("components/protocol/dl698",
                      "components/protocol/dl645",
                      "targets/metering/stategrid_single/app/*_adapter.c",
                      "tests/unit/*adapter*"),
     },
     "acceptance-matrix": {
-        "revision": 25,
+        "revision": 28,
         "patterns": ("docs/firmware-acceptance-matrix.md",
                      "tests/acceptance",
                      "targets/**/tests/**"),

@@ -64,7 +64,7 @@ cbmc_check() {
 
 echo "== cbmc: A-XDR length decoder =="
 if need cbmc; then
-    cbmc_check "A-XDR length decoder" 502 \
+    cbmc_check "A-XDR length decoder" 505 \
         "$ROOT/formal/cbmc/axdr_length.c" "$ROOT/components/protocol/dlms/src/nd_axdr.c" \
         -I "$ROOT" -I "$ROOT/components/protocol/dlms/include" \
         --unwind 1 --bounds-check --pointer-check --div-by-zero-check \
@@ -73,11 +73,11 @@ fi
 
 echo "== cbmc: A-XDR fixed-size skipper =="
 if need cbmc; then
-    cbmc_check "A-XDR fixed-size skipper" 493 \
+    cbmc_check "A-XDR fixed-size skipper" 497 \
         "$ROOT/formal/cbmc/axdr_skip.c" "$ROOT/components/protocol/dlms/src/nd_axdr.c" \
         -I "$ROOT" -I "$ROOT/components/protocol/dlms/include" \
-        --unwind 1 --bounds-check --pointer-check --div-by-zero-check \
-        --signed-overflow-check --conversion-check || FAILED=1
+        --unwind 3 --unwinding-assertions --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check || FAILED=1
 fi
 
 echo "== cbmc: 698 A-XDR bounded length decoder =="
@@ -95,7 +95,7 @@ fi
 
 echo "== cbmc: OTA signed header =="
 if need cbmc; then
-    cbmc_check "OTA signed header" 299 \
+    cbmc_check "OTA signed header" 301 \
         "$ROOT/formal/cbmc/ota_header.c" \
         "$ROOT/components/services/ota_verify/ota_verify.c" \
         -I "$ROOT" \

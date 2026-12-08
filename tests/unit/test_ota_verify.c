@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "components/security/ed25519/include/nd_ed25519.h"
 #include "components/services/ota_verify/ota_verify.h"
 
 /* RFC 8032-shaped Ed25519 vector generated with OpenSSL 3.0 over the exact
@@ -225,6 +226,22 @@ static void test_rejects_a_missing_verify_port(void)
                             payload_abc, sizeof(payload_abc), 7));
 }
 
+static void test_rejects_a_small_order_key_through_the_real_verifier(void)
+{
+    nd_signed_hdr_t hdr = good_header();
+    static const uint8_t identity_key[ND_OTA_PUBLIC_KEY_LEN] = { 1 };
+    nd_ota_verify_port_t port = good_port();
+
+    port.public_key = identity_key;
+    port.verify = nd_ed25519_ota_verify;
+    memset(hdr.ed25519_sig, 0, sizeof(hdr.ed25519_sig));
+    hdr.ed25519_sig[0] = 1; /* R = identity, S = 0 */
+    TEST_ASSERT_EQUAL_INT(
+        ND_OTA_VERIFY_SIGNATURE,
+        nd_ota_verify_image(&port, (const uint8_t *)&hdr, sizeof(hdr),
+                            payload_abc, sizeof(payload_abc), 7));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -238,5 +255,6 @@ int main(void)
     RUN_TEST(test_rejects_an_unsupported_format_version);
     RUN_TEST(test_rejects_a_payload_length_mismatch);
     RUN_TEST(test_rejects_a_missing_verify_port);
+    RUN_TEST(test_rejects_a_small_order_key_through_the_real_verifier);
     return UNITY_END();
 }

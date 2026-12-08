@@ -10,6 +10,8 @@
 #include "fr_698_esam.h"
 #include "components/security/esam/io_type.h"
 #include "targets/metering/stategrid_single/app/events/events_applications.h"
+#include "targets/metering/stategrid_single/app/ram_budget.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/board_state.h"
 #include "targets/metering/stategrid_single/security/esam_pro.h"
 
@@ -21,12 +23,6 @@ enum verification_choice_e
    verification_choice_SID,
 };
 
-enum sec
-{
-    SECURITY_CHOICE_0_Plaintext  = 0,    //明文数据单元
-    SECURITY_CHOICE_1_Ciphertext = 1,    //密文数据单元
-};
-
 
 
 static stategrid_board_state_t *board_from_hal(void *esam_hal)
@@ -34,9 +30,15 @@ static stategrid_board_state_t *board_from_hal(void *esam_hal)
     return (stategrid_board_state_t *)esam_hal;
 }
 
-static int comm_length_error(struct esam_698_output_t *esam_out)
+static int comm_length_error(struct esam_698_data_t *para)
 {
-    esam_out->esam_err_no = 0x6700;
+    struct esam_698_input_t *esam_in = para->input;
+
+    if ((esam_in != NULL) && (esam_in->data_buf != NULL)
+        && (esam_in->data_buf_len != 0u)) {
+        nd_secure_wipe(esam_in->data_buf, esam_in->data_buf_len);
+    }
+    para->output->esam_err_no = 0x6700;
     return -1;
 }
 
@@ -53,7 +55,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     uint16_t capacity = esam_in->data_buf_len;
 
     if ((esam_in->data_buf == NULL) || (capacity == 0u)) {
-        return comm_length_error(esam_out);
+        return comm_length_error(para);
     }
     if (((esam_in->Dispersion_factor_len != 0u)
          && (esam_in->Dispersion_factor == NULL))
@@ -61,22 +63,25 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
         || ((esam_in->data_len != 0u) && (esam_in->data == NULL))
         || ((esam_in->MAC_len != 0u) && (esam_in->MAC_data == NULL))
         || ((esam_in->AttachData_len > 2u) && (esam_in->AttachData == NULL))) {
-        return comm_length_error(esam_out);
+        return comm_length_error(para);
     }
 
     if(esam_in->Dispersion_factor_len){
         if (esam_in->Dispersion_factor_len > capacity) {
-            return comm_length_error(esam_out);
+            return comm_length_error(para);
         }
         memcpy(esam_in->data_buf , esam_in->Dispersion_factor , esam_in->Dispersion_factor_len);
         len += esam_in->Dispersion_factor_len;
     }
 
     if(esam_in->RN_Data_len){
-        if (esam_in->RN_Data_len > capacity) {
-            return comm_length_error(esam_out);
+        if ((uint32_t)len + esam_in->RN_Data_len > capacity) {
+            return comm_length_error(para);
         }
-        memcpy(esam_in->data_buf , esam_in->RN_Data , esam_in->RN_Data_len);
+        /* Stage after the dispersion factor; writing at offset 0 clobbered
+         * the factor and left stale cache bytes in the payload. */
+        memcpy(&esam_in->data_buf[len], esam_in->RN_Data ,
+               esam_in->RN_Data_len);
         len += esam_in->RN_Data_len;
     }
 
@@ -84,7 +89,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
         uint16_t attach = (uint16_t)(esam_in->AttachData_len - 2u);
 
         if (attach > capacity) {
-            return comm_length_error(esam_out);
+            return comm_length_error(para);
         }
         memcpy(esam_in->data_buf , esam_in->AttachData + 2 , attach);
         len = attach;
@@ -92,7 +97,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
 
     if(esam_in->data_len){
         if ((uint32_t)len + esam_in->data_len > capacity) {
-            return comm_length_error(esam_out);
+            return comm_length_error(para);
         }
         memmove(&esam_in->data_buf[len] , esam_in->data , esam_in->data_len);
         len += esam_in->data_len;
@@ -100,7 +105,7 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
 
     if(esam_in->MAC_len){
         if ((uint32_t)len + esam_in->MAC_len > capacity) {
-            return comm_length_error(esam_out);
+            return comm_length_error(para);
         }
         memmove(&esam_in->data_buf[len] , esam_in->MAC_data , esam_in->MAC_len);
         len += esam_in->MAC_len;
@@ -116,14 +121,14 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
          * shorten what was actually staged, never read past it. */
         if (declared > len) {
             nd_secure_wipe(esam_in->data_buf, len);
-            return comm_length_error(esam_out);
+            return comm_length_error(para);
         }
         len = declared;
     }
 
     rx_len = len;
     sw = (uint16_t)nd_esam_transceive(board_esam(board_from_hal(esam_hal)), head, esam_in->data_buf,
-                                      len, esam_in->data_buf, &rx_len);
+                                      len, esam_in->data_buf, capacity, &rx_len);
     len = rx_len;
 
     if(sw == 0x9000)
@@ -274,6 +279,9 @@ static  int f_esam_type_ver_rn_mac(struct esam_698_data_t *para, void *esam_hal)
       
     if(0 == __comm_esam_handle(head, para, 0, esam_hal)){
         if(esam_in->cmd_type == 1){
+            if (esam_out->data_len < 4u) {
+                return -1;
+            }
             memcpy(esam_out->MAC_data, esam_in->data_buf , 4); //电表计算明文+MAC
             esam_out->MAC_len = 4;
         }
@@ -524,6 +532,16 @@ int esam_pro_handle(void *instance, int fd, int request, void *param)
         ret = Func_esam[request - esam_type_base].pFunc(
             (struct esam_698_data_t *)param, stategrid_context_board(instance));
 
+        if (request == esam_type_poweroff_cmd) {
+            /* The rail is down: the shared staging cache may still hold RN,
+             * key material or a MAC. Wipe it regardless of how the handler
+             * was called (the legacy power-supply path passes no buffer). */
+            stategrid_context_t *context = (stategrid_context_t *)instance;
+            if ((ret == 0) && (context != NULL)
+                && (context->apdu_cache != NULL)) {
+                nd_secure_wipe(context->apdu_cache, STG_698_APDU_CACHE_SIZE);
+            }
+        }
         if (( request != esam_type_poweroff_cmd ) && ( request != esam_type_poweron_cmd ))
         {
             if ((ret < 0) && (para->output->esam_err_no))

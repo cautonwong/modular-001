@@ -71,8 +71,9 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
 
 int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
 int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
-int read_esam_no(void *instance, uint8_t *esam_info);
-int read_esam_info(void *instance, uint8_t *esam_info, uint8_t index);
+int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity);
+int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
+                   uint8_t index);
 int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p);
 uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t *data, uint8_t p2, uint16_t datalen, uint8_t *outbuf);
 int esam_key_updata(void *instance, uint8_t *buf, uint16_t len);

@@ -63,7 +63,7 @@ mpu_align_bytes = 32
 # (13,372 -> 13,644 B; +272 B of descriptor, accessor and MPU setup code);
 # tools/elf_budgets.toml is the gate. Core 1 stays at its non-rising ceiling.
 [budgets.arc_diag_node_core0]
-rom_bytes = 13644
+rom_bytes = 13804
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
