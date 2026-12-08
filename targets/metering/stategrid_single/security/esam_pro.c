@@ -172,12 +172,7 @@ static int f_esam_698_power_ctrl_on(struct esam_698_data_t *para, void *esam_hal
 
 static int f_esam_698_power_ctrl_off(struct esam_698_data_t *para, void *esam_hal)
 {
-    struct esam_698_input_t *esam_in = para->input;
-
-    if ((esam_in != NULL) && (esam_in->data_buf != NULL)
-        && (esam_in->data_buf_len != 0u)) {
-        nd_secure_wipe(esam_in->data_buf, esam_in->data_buf_len);
-    }
+    (void)para;
     return nd_esam_power_off(board_esam(board_from_hal(esam_hal)));
 }
 

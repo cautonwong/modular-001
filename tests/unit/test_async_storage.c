@@ -325,7 +325,7 @@ static void test_esam_step_moves_at_most_one_byte(void)
     esam_calls = 0u;
     dev = nd_esam_init(&storage, &esam_config);
     op = nd_esam_transceive_start(dev, &async_storage, head, tx, sizeof(tx),
-                                  rx, &rx_len, 0u);
+                                  rx, sizeof(rx), &rx_len, 0u);
     TEST_ASSERT_NOT_NULL(op);
     TEST_ASSERT_EQUAL_INT(0, nd_esam_transceive_step(dev, op, 0u));
     TEST_ASSERT_EQUAL_UINT16(0u, esam_calls);
