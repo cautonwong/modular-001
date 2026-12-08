@@ -45,8 +45,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/zephyr-bin"
           for tool in gcc g++ cpp ar ranlib ld objcopy objdump nm size readelf strings strip; do
-            ln -sf "$RUNNER_TEMP/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-$tool" \
-              "$RUNNER_TEMP/zephyr-bin/arm-none-eabi-$tool"
+            src="$RUNNER_TEMP/zephyr-sdk-1.0.1/arm-zephyr-eabi/bin/arm-zephyr-eabi-$tool"
+            test -x "$src"
+            ln -sf "$src" "$RUNNER_TEMP/zephyr-bin/arm-none-eabi-$tool"
           done
           echo "$RUNNER_TEMP/zephyr-bin" >> "$GITHUB_PATH"
       - name: Check ARM toolchain
