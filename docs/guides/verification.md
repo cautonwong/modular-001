@@ -151,7 +151,7 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 八个 libFuzzer target（dl698、dl645、dlms、ESAM、OTA header、模块 header、
     EEPROM/Flash recovery、AI 模型 header）在 ASan+UBSan 下各跑 seed corpus 加
     10000 次变异；任何 crash、leak 或 UB 失败。seed 以文本 hex 提交，raw corpus
-    和二进制只落在 `/tmp`。缺 clang 时打印
+    和二进制只落在 `<scratch>`。缺 clang 时打印
     `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。首个 W2-04 运行
     发现并修复了 698 截断长度 form 的越界读（见 `tests/fuzz/README.md`）。
 - `tests/platform/renode/` 和 `tools/checks/check_renode_modules.py`
@@ -181,7 +181,7 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
 检验加 trace conformance replay）。`tools/check_formal_negatives.sh` 对每个
 CBMC harness 注入一个具体故障，要求 CBMC 报出失败属性。两个脚本都支持
 `--strict`，本地缺工具时跳过，GitHub workflow 安装后按 `--strict` 运行。
-TLA+ 的 jar 从 `TLA2TOOLS`、`formal/tla/tla2tools.jar`、`/tmp/tla2tools.jar`
+TLA+ 的 jar 从 `TLA2TOOLS`、`formal/tla/tla2tools.jar`、`<scratch>/tla2tools.jar`
 或 `/opt/formal/tla2tools.jar` 依次查找，不提交 jar。每个 CBMC stage 钉住
 property 数，CI 用 CBMC 5.12（jammy 包，下载时校验 sha256），版本不符即失败。
 

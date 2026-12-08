@@ -44,11 +44,11 @@ control words are shared.
 
 ```sh
 cmake -S targets/energy_control/bms_pcs_dualcore/build \
-      -B /tmp/hfp-build/w3-02-dual-core-amp -G Ninja \
+      -B <scratch>/hfp-build/w3-02-dual-core-amp -G Ninja \
       -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/arm-none-eabi.cmake \
       -DFREERTOS_KERNEL_DIR=/path/to/FreeRTOS-KernelV11.3.3
-cmake --build /tmp/hfp-build/w3-02-dual-core-amp
-python3 tools/check_elf_budgets.py --build-root /tmp/hfp-build/w3-02-dual-core-amp \
+cmake --build <scratch>/hfp-build/w3-02-dual-core-amp
+python3 tools/check_elf_budgets.py --build-root <scratch>/hfp-build/w3-02-dual-core-amp \
     --only bms_pcs_dualcore_core0 --only bms_pcs_dualcore_core1
 ```
 

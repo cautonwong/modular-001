@@ -15,7 +15,7 @@
 ```sh
 cmake -S tests -B build -G Ninja
 cmake --build build --target firmware_sim
-./build/firmware_sim --cycles 60 --verbose --trace /tmp/firmware.trace
+./build/firmware_sim --cycles 60 --verbose --trace <scratch>/firmware.trace
 ```
 
 默认镜像写在 `backupfiles/firmware_eeprom.bin`（65535 字节）和
@@ -34,7 +34,7 @@ gprof 版本：
 cmake -S tests -B build-prof -G Ninja -DBLADE_FIRMWARE_SIM_PROFILE=ON
 cmake --build build-prof --target firmware_sim
 cd build-prof
-./firmware_sim --cycles 60 --eeprom /tmp/e.bin --flash /tmp/f.bin
+./firmware_sim --cycles 60 --eeprom <scratch>/e.bin --flash <scratch>/f.bin
 gprof ./firmware_sim gmon.out > profile.txt
 ```
 

@@ -12,7 +12,7 @@
 </defs>
 <rect x="0.0" y="0.0" width="1920.0" height="1440.0" rx="0" fill="#F4F7FB" stroke="none" stroke-width="1.5" />
 <g id="header">
-<text x="32.0" y="52.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="25.5" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 嵌入式运行时全景: 双核/NPU、模块隔离、低功耗时钟与安全 (v0.6)</text>
+<text x="32.0" y="52.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="25.5" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 嵌入式运行时全景: 双核/NPU、模块隔离、低功耗时钟与安全 (v0.7)</text>
 <text x="32.0" y="78.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.6" font-weight="400" fill="#475569" text-anchor="start">微秒级 ISR + 无锁 SPSC 环 + 零 OS RTC 核 + 六大 RTOS 入口 + Profile S 固定分区 / Profile M MPU 模块 + active_mask 休眠投票与 LPTIM 时基</text>
 <rect x="1572.0" y="34.0" width="316.0" height="28.0" rx="6" fill="#DBEAFE" stroke="#60A5FA" stroke-width="1" />
 <text x="1730.0" y="53.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="700" fill="#1E3A8A" text-anchor="middle">图 2 · 双核/NPU、模块隔离与低功耗安全</text>

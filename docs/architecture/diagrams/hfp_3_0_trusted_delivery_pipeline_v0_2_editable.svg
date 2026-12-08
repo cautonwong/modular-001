@@ -12,7 +12,7 @@
 </defs>
 <rect x="0.0" y="0.0" width="1920.0" height="1440.0" rx="0" fill="#F4F7FB" stroke="none" stroke-width="1.5" />
 <g id="header">
-<text x="32.0" y="52.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="28.0" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 全自动可信交付闭环与验证全景 (双核/NPU/模块隔离 · v0.6)</text>
+<text x="32.0" y="52.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="28.0" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 全自动可信交付闭环与验证全景 (双核/NPU/模块隔离 · v0.7)</text>
 <text x="32.0" y="78.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="13.1" font-weight="400" fill="#475569" text-anchor="start">从单一 Schema 与编译器原生门禁出发，经 CBMC + libFuzzer、TLA+ Trace 回放、逐核 ELF 栈/Arena 预算与 Renode 多核仿真到 HIL 真机闭环</text>
 <rect x="1572.0" y="34.0" width="316.0" height="28.0" rx="6" fill="#EDE9FE" stroke="#C4B5FD" stroke-width="1" />
 <text x="1730.0" y="53.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.0" font-weight="700" fill="#5B21B6" text-anchor="middle">图 3 · 五级闭合验证 · 核心工具 &lt;= 10 个</text>
@@ -157,8 +157,8 @@
 <text x="1438.0" y="851.1" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1438.0" dy="0.0">• 将 90% 的硬件集成、时钟与掉电恢复缺陷前移到每次 PR 阶段自动拦截。</tspan></text>
 <rect x="50.0" y="966.0" width="597.0" height="78.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
 <rect x="50.0" y="966.0" width="5.0" height="78.0" rx="2" fill="#7C3AED" stroke="none" stroke-width="1.5" />
-<text x="66.0" y="987.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">治理极简原则 (工具总数 &lt;= 10)</text>
-<text x="66.0" y="1006.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.7" font-weight="400" fill="#334155" text-anchor="start"><tspan x="66.0" dy="0.0">层级与产品线隔离归构建图，告警与返回值归 -Werror，封装归标准 C11 不透明占位，逐核空间与栈归统一 ELF</tspan><tspan x="66.0" dy="15.0">分析器，告别 84 个正则脚本。</tspan></text>
+<text x="66.0" y="987.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">治理极简原则 (tools/ 顶层入口 &lt;= 10)</text>
+<text x="66.0" y="1006.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.7" font-weight="400" fill="#334155" text-anchor="start"><tspan x="66.0" dy="0.0">层级与产品线隔离归构建图，告警与返回值归 -Werror，封装归标准 C11 不透明占位，逐核空间与栈归统一 ELF</tspan><tspan x="66.0" dy="15.0">分析器，告别散落的正则脚本。</tspan></text>
 <rect x="661.0" y="966.0" width="597.0" height="78.0" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
 <rect x="661.0" y="966.0" width="5.0" height="78.0" rx="2" fill="#DC2626" stroke="none" stroke-width="1.5" />
 <text x="677.0" y="987.0" font-family="'JetBrains Mono', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="800" fill="#0F172A" text-anchor="start">防“假通过”: 自动化变异负例检验</text>

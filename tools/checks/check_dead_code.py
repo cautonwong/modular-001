@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Ratchet `#if 0` dead blocks in owned sources.
 
-The scan covers .c and .h files and counts every `#if 0` directive line at
-any nesting depth: a dead block nested inside a normal #if still ships in
-the source, so it is debt. A nested `#if 0` inside another `#if 0` counts
-as its own line; there is no deduplication because deleting the outer
-block removes both lines and --update lowers the count accordingly.
+The scan covers every source suffix compiled into firmware (.c, .h, .inc,
+.S, .s, .cpp, .cc, .hpp) and counts every statically dead directive at any
+nesting depth: #if 0, #if 0U, #if 0x0, #if !1, the same conditions after
+#elif, and #ifdef NEVER. A dead block nested inside a normal #if still
+ships in the source, so it is debt. A nested dead block inside another
+counts as its own line; there is no deduplication because deleting the
+outer block removes both lines and --update lowers the count accordingly.
 
 The baseline records the current debt per file. A new block or a higher
 count fails; delete the block and run --update to lower the baseline.
@@ -20,12 +22,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "tools" / "dead_code_baseline.txt"
-START = re.compile(r"^\s*#\s*if\s+0\b")
+# Every spelling that the preprocessor folds to false. Assertions end at a
+# word boundary so #if 0x10 and #if 01 stay live.
+FALSE_CONDITION = r"(?:0[xX]0+[uUlL]*|0[uUlL]*|!1)"
+DEAD = (
+    re.compile(r"^\s*#\s*(?:if|elif)\s+" + FALSE_CONDITION + r"\b"),
+    re.compile(r"^\s*#\s*ifdef\s+NEVER\b"),
+)
+SUFFIXES = (".c", ".h", ".inc", ".S", ".s", ".cpp", ".cc", ".hpp")
 
 
 def blocks(path: Path) -> int:
     return sum(1 for line in path.read_text(errors="replace").splitlines()
-               if START.match(line))
+               if any(pattern.match(line) for pattern in DEAD))
 
 
 def counts(root: Path = ROOT) -> dict[str, int]:
@@ -34,7 +43,7 @@ def counts(root: Path = ROOT) -> dict[str, int]:
         if not (root / base).is_dir():
             continue
         for path in sorted((root / base).rglob("*")):
-            if path.suffix not in (".c", ".h"):
+            if path.suffix not in SUFFIXES:
                 continue
             rel = path.relative_to(root)
             if "third_party" in rel.parts:
@@ -85,11 +94,24 @@ def tree_check() -> bool:
         source = root / "domains" / "dead.c"
         source.write_text("#if defined(X)\n#if 0\nint nested_in_source;\n#endif\n"
                           "#endif\n", encoding="utf-8")
+        spellings = root / "domains" / "dead.inc"
+        spellings.write_text(
+            "#if 0U\nint a;\n#endif\n"
+            "#if 0x0\nint b;\n#endif\n"
+            "#if !1\nint c;\n#endif\n"
+            "#elif 0\nint d;\n#endif\n"
+            "#ifdef NEVER\nint e;\n#endif\n"
+            "#if 0x10\nint live_hex;\n#endif\n"
+            "#if defined(X)\n#if 0\nint f;\n#elif 0x00U\nint g;\n#endif\n"
+            "#endif\n", encoding="utf-8")
+        assembly = root / "domains" / "dead.S"
+        assembly.write_text("#if 0\n nop\n#endif\n", encoding="utf-8")
         (root / "infra" / "third_party").mkdir(parents=True)
         (root / "infra" / "third_party" / "vendor.h").write_text(
             "#if 0\nint vendor;\n#endif\n", encoding="utf-8")
         got = counts(root)
-        expected = {"domains/dead.h": 2, "domains/dead.c": 1}
+        expected = {"domains/dead.h": 2, "domains/dead.c": 1,
+                    "domains/dead.inc": 7, "domains/dead.S": 1}
         if got != expected:
             print(f"dead code self-check failed: scan counted {got}, "
                   f"expected {expected}")

@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Zero-residue guard for legacy APIs and tables (W0-01).
 
-Scans .c/.h files under domains/, components/ and targets/ for forbidden
-identifiers. A hit in domains/ or components/ is always a hard failure. A
-hit under targets/ must be isolated in tools/legacy_symbols_temp.txt, one
-exact repo-relative path per line. The allowlist expires at W1-04 and must
-shrink: an entry whose file no longer contains a forbidden symbol is stale
-and fails.
+Scans source suffixes under domains/, components/, infra/ (vendor third-party
+code excluded) and targets/ for forbidden identifiers. Any hit is a hard
+failure. The expired W1-04 targets allowlist is gone:
+tools/legacy_symbols_temp.txt must not exist, and its presence is an error.
 """
 from __future__ import annotations
 
@@ -17,12 +15,13 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWLIST = Path("tools/legacy_symbols_temp.txt")
-SCAN_ROOTS = ("domains", "components", "targets")
-SUFFIXES = (".c", ".h")
+FORBIDDEN_ALLOWLIST = Path("tools/legacy_symbols_temp.txt")
+SCAN_ROOTS = ("domains", "components", "infra", "targets")
+SKIP_PREFIXES = ("infra/third_party/",)
+SUFFIXES = (".c", ".h", ".inc", ".S", ".s", ".cpp", ".cc", ".hpp")
 SYMBOLS = ("nd_get", "nd_set", "nd_action", "resource_map_698", "CommTab",
-           "fr_698_comm", "GET_record_sel_", "device_ops", "nd_os_port_t")
-EXPIRY = "W1-04"
+           "fr_698_comm", "GET_record_sel_", "device_ops", "nd_os_port_t",
+           "nd_allocator_t")
 
 
 def compiled(symbol: str) -> re.Pattern[str]:
@@ -44,54 +43,27 @@ def scan(root: Path = ROOT) -> dict[str, set[str]]:
         for path in sorted(directory.rglob("*")):
             if not path.is_file() or path.suffix not in SUFFIXES:
                 continue
+            relative = path.relative_to(root).as_posix()
+            if relative.startswith(SKIP_PREFIXES):
+                continue
             text = path.read_text(errors="replace")
             found = {symbol for symbol, pattern in PATTERNS
                      if pattern.search(text)}
             if found:
-                hits[path.relative_to(root).as_posix()] = found
+                hits[relative] = found
     return hits
 
 
-def allowlist_entries(root: Path) -> list[str]:
-    path = root / ALLOWLIST
-    if not path.is_file():
-        return []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    header = next((line for line in lines if line.strip()), "")
-    if not header.startswith("#") or EXPIRY not in header:
-        raise ValueError(f"{ALLOWLIST}: first line must state expiry {EXPIRY}")
-    entries = [line.strip() for line in lines
-               if line.strip() and not line.strip().startswith("#")]
-    for entry in entries:
-        parts = Path(entry).parts
-        if Path(entry).is_absolute() or ".." in parts:
-            raise ValueError(f"{ALLOWLIST}: not a repo-relative path: {entry}")
-    return entries
-
-
 def check(root: Path = ROOT) -> list[str]:
-    hits = scan(root)
-    try:
-        allowed = allowlist_entries(root)
-    except ValueError as error:
-        return [str(error)]
-
     errors = []
+    if (root / FORBIDDEN_ALLOWLIST).is_file():
+        errors.append(
+            f"{FORBIDDEN_ALLOWLIST} exists: the W1-04 targets allowlist "
+            "escape hatch has expired")
+    hits = scan(root)
     for path in sorted(hits):
         symbols = ", ".join(sorted(hits[path]))
-        if path.startswith(("domains/", "components/")):
-            errors.append(f"{path}: forbidden legacy symbol {symbols}")
-        elif path not in allowed:
-            errors.append(f"{path}: forbidden legacy symbol {symbols} "
-                          f"not in {ALLOWLIST}")
-
-    for entry in allowed:
-        if not entry.startswith("targets/"):
-            errors.append(f"{ALLOWLIST}: {entry} is not under targets/; "
-                          "domains/components hits are hard failures")
-        if entry not in hits:
-            errors.append(f"{ALLOWLIST}: stale entry {entry} no longer "
-                          "contains a forbidden symbol")
+        errors.append(f"{path}: forbidden legacy symbol {symbols}")
     return errors
 
 
@@ -100,16 +72,19 @@ def self_check() -> bool:
         root = Path(temporary)
         for base in SCAN_ROOTS:
             (root / base).mkdir()
+        (root / "tools").mkdir()
         (root / "domains" / "clean.h").write_text("int clean(void);\n")
         (root / "components" / "clean.c").write_text("int clean(void);\n")
+        (root / "infra" / "rtos").mkdir()
+        (root / "infra" / "rtos" / "clean.c").write_text("int clean(void);\n")
+        (root / "infra" / "third_party").mkdir()
+        (root / "infra" / "third_party" / "vendor.c").write_text(
+            "int nd_get(void);\n")
         (root / "targets" / "clean.c").write_text("int clean(void);\n")
-        allowlist = root / ALLOWLIST
-        allowlist.parent.mkdir(parents=True)
-        allowlist.write_text(f"# Temporary residue; expires {EXPIRY}.\n")
 
         if check(root):
-            print(f"legacy symbols self-check failed: clean tree rejected: "
-                  f"{check(root)}")
+            print("legacy symbols self-check failed: clean tree rejected: "
+                  + repr(check(root)))
             return False
 
         bad = root / "components" / "bad.c"
@@ -119,33 +94,49 @@ def self_check() -> bool:
             return False
         bad.unlink()
 
-        bad = root / "domains" / "bad.h"
-        bad.write_text("enum { CommTab };\n")
-        if not any("domains/bad.h" in error for error in check(root)):
-            print("legacy symbols self-check failed: CommTab in domain passed")
-            return False
-
-        allowlist.write_text(f"# Temporary residue; expires {EXPIRY}.\n"
-                             "domains/bad.h\n")
-        if not any("not under targets/" in error for error in check(root)):
-            print("legacy symbols self-check failed: allowlisted domain hit passed")
+        # F2: infra/ drivers are scanned; vendor third-party code is not.
+        bad = root / "infra" / "drivers.c"
+        bad.write_text("struct device_ops ops;\n")
+        if not any("infra/drivers.c" in error for error in check(root)):
+            print("legacy symbols self-check failed: device_ops in infra passed")
             return False
         bad.unlink()
-        allowlist.write_text(f"# Temporary residue; expires {EXPIRY}.\n")
-
-        legacy = root / "targets" / "legacy.c"
-        legacy.write_text("int nd_set(void);\n")
-        allowlist.write_text(f"# Temporary residue; expires {EXPIRY}.\n"
-                             "targets/legacy.c\n")
-        if check(root):
-            print(f"legacy symbols self-check failed: allowlisted targets hit "
-                  f"rejected: {check(root)}")
+        bad = root / "infra" / "rtos" / "bad.h"
+        bad.write_text("typedef int nd_allocator_t;\n")
+        if not any("infra/rtos/bad.h" in error for error in check(root)):
+            print("legacy symbols self-check failed: nd_allocator_t in infra "
+                  "passed")
             return False
+        bad.unlink()
 
-        legacy.write_text("int clean(void);\n")
-        if not any("stale entry targets/legacy.c" in error for error in check(root)):
-            print("legacy symbols self-check failed: stale allowlist entry passed")
+        # F3: preprocessed and assembly suffixes are scanned.
+        for suffix, text in ((".inc", "int fr_698_comm(void);\n"),
+                             (".S", "CommTab:\n"),
+                             (".s", "CommTab:\n"),
+                             (".cpp", "int nd_set(void);\n")):
+            bad = root / "targets" / ("bad" + suffix)
+            bad.write_text(text)
+            if not any(f"targets/bad{suffix}" in error for error in check(root)):
+                print(f"legacy symbols self-check failed: {suffix} hit passed")
+                return False
+            bad.unlink()
+
+        # Any targets hit is a hard failure now (no allowlist).
+        bad = root / "targets" / "legacy.c"
+        bad.write_text("int nd_set(void);\n")
+        if not any("targets/legacy.c" in error for error in check(root)):
+            print("legacy symbols self-check failed: targets hit passed")
             return False
+        bad.unlink()
+
+        # F1: the expired allowlist file must not exist.
+        (root / FORBIDDEN_ALLOWLIST).write_text(
+            "# Temporary residue; expires W1-04.\ntargets/legacy.c\n")
+        if not any("has expired" in error for error in check(root)):
+            print("legacy symbols self-check failed: the expired allowlist "
+                  "was accepted")
+            return False
+        (root / FORBIDDEN_ALLOWLIST).unlink()
     print("check_legacy_symbols self-check ok")
     return True
 
@@ -155,16 +146,17 @@ def main() -> int:
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args()
 
+    if not self_check():
+        return 1
     if args.self_check:
-        return 0 if self_check() else 1
+        return 0
 
     errors = check()
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
     if errors:
         return 1
-    print(f"legacy symbols ok (0 in domains/components, {len(scan())} "
-          "allowlisted targets files)")
+    print("legacy symbols ok (0 hits under domains/components/infra/targets)")
     return 0
 
 

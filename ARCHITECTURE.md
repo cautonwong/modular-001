@@ -125,7 +125,7 @@ _Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t), "ali
 ## 8. 验证入口与文档索引
 
 - 唯一验证入口为 `./ci.sh`（G1 至 G4 全自动执行，每夜与发布接入 G5 HIL 台架），详细门禁与完成判据见 `ENDSTATE.md` 第 6、7、9 节，协作规则见 `AGENTS.md`。
-- 架构蓝图（图 1）：`hfp_3_0_endstate_blueprint_v0_2_editable.svg`
-- 运行时、掉电数据面、低功耗与安全全景（图 2）：`hfp_3_0_runtime_data_security_v0_2_editable.svg`
-- 可信交付闭环与验证全景（图 3）：`hfp_3_0_trusted_delivery_pipeline_v0_2_editable.svg`
+- 架构蓝图（图 1）：`docs/architecture/diagrams/hfp_3_0_endstate_blueprint_v0_2_editable.svg`
+- 运行时、掉电数据面、低功耗与安全全景（图 2）：`docs/architecture/diagrams/hfp_3_0_runtime_data_security_v0_2_editable.svg`
+- 可信交付闭环与验证全景（图 3）：`docs/architecture/diagrams/hfp_3_0_trusted_delivery_pipeline_v0_2_editable.svg`
 - 架构决策记录：`docs/adr/`

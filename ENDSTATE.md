@@ -198,6 +198,6 @@ modular-001/
 
 - 四平面架构、双核/NPU、Profile S/M 模块加载、六大 RTOS 与低功耗时钟设计：`ARCHITECTURE.md`
 - 工程协作规则与角色分工：`AGENTS.md`
-- 架构蓝图（图 1）：`hfp_3_0_endstate_blueprint_v0_2_editable.svg`
-- 运行时、掉电数据面、低功耗与安全全景（图 2）：`hfp_3_0_runtime_data_security_v0_2_editable.svg`
-- 可信交付闭环与验证全景（图 3）：`hfp_3_0_trusted_delivery_pipeline_v0_2_editable.svg`
+- 架构蓝图（图 1）：`docs/architecture/diagrams/hfp_3_0_endstate_blueprint_v0_2_editable.svg`
+- 运行时、掉电数据面、低功耗与安全全景（图 2）：`docs/architecture/diagrams/hfp_3_0_runtime_data_security_v0_2_editable.svg`
+- 可信交付闭环与验证全景（图 3）：`docs/architecture/diagrams/hfp_3_0_trusted_delivery_pipeline_v0_2_editable.svg`

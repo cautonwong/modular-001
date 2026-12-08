@@ -16,20 +16,19 @@
 | 路径 | 职责 |
 |---|---|
 | `domains/` | 纯领域能力：计量、费率、冻结、事件、负荷控制、安全策略和语义状态 |
-| `application/` | 用例编排和协议适配器 |
-| `components/` | 可复用 core、protocol 和 services 组件 |
+| `components/` | 可复用 core、protocol 和 services 组件；用例编排在 `components/services`，协议适配在 `components/protocol` |
 | `infra/` | SoC、驱动、RTOS、第三方代码及基础设施适配 |
 | `targets/` | 产品组合根、board 包、应用入口、配置和构建脚本 |
 | `targets/<line>/<product>/product.toml` | 产品描述：组件选择、平台选择与预算 |
 | `tests/` | 主机单元测试、验收用例、协议语料和仿真测试 |
 | `formal/` | CBMC、TLA+ 模型与 C Trace 回放 |
 | `tools/` | 架构门禁、构建清单、固件检查和验收工具 |
-| `docs/` | 架构、平台、协议、验证和迁移文档 |
+| `docs/` | 架构、平台、协议、验证和迁移文档；架构蓝图在 `docs/architecture/diagrams/`，终态见 `ENDSTATE.md` |
 
 ## 架构约束
 
 - `domain` 不依赖平台、协议或具体 target。
-- `application` 依赖领域契约，并通过消费者定义的端口工作。
+- 依赖方向按 `domains` -> `components` -> `infra` -> `targets`；用例编排在 `components/services`，协议适配在 `components/protocol`，二者依赖领域契约并通过消费者定义的端口工作。
 - `components` 不得直接依赖 SoC、board、RTOS、target 或产品目录。
 - `targets/<product>` 是唯一装配点：创建对象、绑定端口、启动调度。
 - 平台差异只出现在 `infra/soc`、`infra/drivers`、`infra/rtos` 和产品 board。
@@ -43,9 +42,9 @@
 | 变化强度（由低到高） | 本仓库的落点 |
 |---|---|
 | 核心业务不变量 | `domains/` 的计算、状态机、持久化兼容布局；布局由静态断言和回归测试锁定 |
-| 契约 / 接口 | `application/ports/`、`domains/common` 的消费者端口和组件公开契约头；消费者定义，保持稳定 |
+| 契约 / 接口 | `domains/common` 的消费者端口和组件公开契约头；消费者定义，保持稳定 |
 | 领域模型 | `domains/` 的实体、值对象和领域服务 |
-| 应用用例 | `application/metering` 的用例；产品编排在 `targets/<product>/app` |
+| 应用用例 | 用例编排在 `components/services`；产品编排在 `targets/<product>/app` |
 | 业务策略 / 规则 | 语义策略在 `domains/`；客户策略数据在 `targets/<line>/<product>/product.toml` 和 target 目录；不下沉到适配器 |
 | 工作流 / Agent / Skill | `tools/` 与开发侧脚本，不进产品固件 |
 | 客户定制逻辑 | `targets/<line>/<product>/` 和 board 包 |

@@ -21,7 +21,7 @@
 
 ## 2. 仓库与分支
 
-- 工作副本：`/home/edge/modular-001`
+- 工作副本：`<main-worktree>`
 - 工作分支：`main`（本项目直接在 `main` 上累积提交）
 - 发布仓库：`https://github.com/cautonwong/modular-001`，`main` 分支
 - 源仓库：`https://github.com/nanshan0708/Blade`，`main` 从未改动
@@ -34,7 +34,7 @@ git clone https://github.com/cautonwong/modular-001.git
 cd modular-001
 ```
 
-`/tmp/blade-refactor` 是临时目录，重启可能丢失，但所有提交都已推到 `modular-001`。
+`<scratch>/blade-refactor` 是临时目录，重启可能丢失，但所有提交都已推到 `modular-001`。
 
 ## 3. 当前目录结构
 
