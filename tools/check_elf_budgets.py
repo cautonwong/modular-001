@@ -39,7 +39,7 @@ DEFAULT_RAM_BASE = 0x20000000
 # Cortex-M0 stacks xPSR/PC/LR/R12/R3-R0 on exception entry.
 EXCEPTION_FRAME = 32
 VENDOR_HINTS = ("infra/third_party/", "FreeRTOS-Kernel", "/vendor/", "vendor/")
-TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a", "libm.a", "libnosys.a")
+TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a")
 
 
 class BudgetError(Exception):
@@ -61,8 +61,11 @@ class Image:
     sections: list
     intervals: list          # (start, size, owner, output_section)
     symbols: list            # (address, size, name) writable OBJECT symbols
-    frames: dict             # function -> .su frame bytes
+    frames: dict             # function -> .su/.ci frame bytes
     edges: dict              # caller -> set(callee)
+    labels: dict             # function -> .ci node label
+    func_names: set          # function names present in the linked ELF
+    estimated: dict          # function -> frame measured from the ELF prologue
     indirect: dict           # caller -> count of blx register calls
     dynamic_frames: set
     normal_roots: list
@@ -90,18 +93,27 @@ class Target:
     symbols: Path | None = None
     build_root: Path | None = None
     allow_writable: list = field(default_factory=list)
+    task_roots: list = field(default_factory=list)
+    ignore_ram_sections: list = field(default_factory=list)
+    recursion_bounds: list = field(default_factory=list)
+    task_context_frame: int = 0
 
 
 OBJDUMP_ROW = re.compile(
     r"^\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+"
     r"([0-9a-fA-F]+)\s+([0-9a-fA-F]+)")
 SYMBOL_ROW = re.compile(
-    r"^\s*\d+:\s+([0-9a-fA-F]+)\s+(\d+)\s+(\S+)\s+\S+\s+\S+\s+(\S+)\s+(\S+)")
+    r"^\s*\d+:\s+([0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+|\d+)\s+(\S+)\s+"
+    r"\S+\s+\S+\s+(\S+)\s+(\S+)")
+READELF_SECTION = re.compile(r"^\s*\[\s*(\d+)\]\s+(.*)$")
 SECTION_HEADER = re.compile(r"^(\S+)\s+0x([0-9a-fA-F]+)\s+0x([0-9a-fA-F]+)")
 PLACED = re.compile(
     r"^\s+(?:(\S+)\s+)?0x([0-9a-fA-F]+)\s+0x([0-9a-fA-F]+)\s+(\S.*?)\s*$")
 CI_EDGE = re.compile(r'^edge: \{ sourcename: "([^"]+)" targetname: "([^"]+)"')
+CI_NODE = re.compile(r'^node: \{ title: "([^"]+)" label: "([^"]*)"')
+CI_FRAME = re.compile(r"(\d+) bytes \((static|dynamic|bounded|unbounded)\)")
 DISASM_FUNC = re.compile(r"^[0-9a-f]+ <([^>]+)>:$")
+DISASM_HEADER = re.compile(r"^([0-9a-f]+) <([^>]+)>:$")
 INDIRECT = re.compile(r"\bblx\s+(r\d+|lr|ip|sl|fp)\b")
 SECTION_W = re.compile(
     r"^\s*\[\s*\d+\]\s+(\S+)\s+\S+\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+"
@@ -148,13 +160,114 @@ def parse_objdump_d(text: str) -> dict:
     return indirect
 
 
-def parse_readelf_symbols(text: str) -> list[tuple[int, int, str]]:
+PUSH_ROW = re.compile(r"^\s*[0-9a-f]+:\s*push\s*\{([^}]*)\}")
+SUBSP_ROW = re.compile(r"^\s*[0-9a-f]+:\s*sub\s+sp,\s*#(\d+)")
+PROLOGUE_KEEP = re.compile(r"^\s*[0-9a-f]+:\s*(?:movs?|movw|movt|nop)\b")
+
+
+def parse_disasm_frames(text: str) -> tuple[dict, dict]:
+    """Frame bytes from the function prologue when .ci omitted the node.
+
+    Only the prologue up to the first instruction that is not a push, an sp
+    subtraction or a register move is counted, so a mid-body push is never
+    charged as an entry frame. A function with no recognised prologue gets 0.
+    Also returns the same frame keyed by function address, so aliases such as
+    SVC_Handler -> Default_Handler resolve to the code they point at.
+    """
+    frames = {}
+    by_addr = {}
+    addr = None
+    name = None
+    frame = 0
+    for line in text.splitlines():
+        header = DISASM_HEADER.match(line.strip())
+        if header:
+            if name is not None:
+                frames[name] = frame
+                if addr is not None:
+                    by_addr[addr] = frame
+            addr = int(header.group(1), 16)
+            name = header.group(2)
+            frame = 0
+            continue
+        if name is None:
+            continue
+        push = PUSH_ROW.match(line)
+        if push is not None:
+            regs = [reg for reg in push.group(1).split(",") if reg.strip()]
+            frame += 4 * len(regs)
+            continue
+        subs = SUBSP_ROW.match(line)
+        if subs is not None:
+            frame += int(subs.group(1))
+            continue
+        if PROLOGUE_KEEP.match(line):
+            continue
+        frames[name] = frame
+        if addr is not None:
+            by_addr[addr] = frame
+        name = None
+    if name is not None:
+        frames[name] = frame
+        if addr is not None:
+            by_addr[addr] = frame
+    return frames, by_addr
+
+
+def parse_number(text: str) -> int:
+    return int(text, 16) if text.lower().startswith("0x") else int(text, 10)
+
+
+def parse_readelf_sections(text: str) -> dict[str, int]:
+    """Section index -> flags string (readelf -SW, wide rows)."""
+    flags = {}
+    for line in text.splitlines():
+        match = READELF_SECTION.match(line)
+        if match is None:
+            continue
+        fields = match.group(2).split()
+        # Name Type Address Off Size ES Flg Lk Inf Al
+        if len(fields) < 7:
+            continue
+        # The flags column sits after the entry-size column; a missing ES
+        # shifts it, so scan from the right for a run of flag letters.
+        flag = next((item for item in fields[5:]
+                     if item and all(ch in "WAXMSEGILOCDRT" for ch in item)),
+                    "")
+        flags[int(match.group(1))] = flag
+    return flags
+
+
+def writable_section_names(text: str) -> set[str]:
+    names = set()
+    for line in text.splitlines():
+        match = READELF_SECTION.match(line)
+        if match is None:
+            continue
+        fields = match.group(2).split()
+        if len(fields) < 7:
+            continue
+        flag = next((item for item in fields[5:]
+                     if item and all(ch in "WAXMSEGILOCDRT" for ch in item)),
+                    "")
+        if "W" in flag and "A" in flag:
+            names.add(fields[0])
+    return names
+
+
+def parse_readelf_symbols(text: str,
+                          writable: dict[int, str] | None = None
+                          ) -> list[tuple[int, int, str]]:
     symbols = []
     for line in text.splitlines():
         match = SYMBOL_ROW.match(line)
         if match is None or match.group(3) != "OBJECT":
             continue
-        symbols.append((int(match.group(1), 16), int(match.group(2)),
+        ndx = match.group(4)
+        if writable is not None:
+            if not ndx.isdigit() or "W" not in writable.get(int(ndx), ""):
+                continue
+        symbols.append((int(match.group(1), 16), parse_number(match.group(2)),
                         match.group(5)))
     return symbols
 
@@ -169,18 +282,20 @@ def parse_readelf_funcs(text: str) -> dict[int, str]:
     return names
 
 
-def parse_map(text: str) -> list[tuple[int, int, str, str]]:
+def parse_map(text: str,
+              writable: set[str] | None = None
+              ) -> list[tuple[int, int, str, str]]:
     intervals = []
     current = None
     started = False
+    allowed = writable if writable is not None else {".data", ".bss"}
     for line in text.splitlines():
         if not started:
             started = line.startswith("Linker script and memory map")
             continue
         header = SECTION_HEADER.match(line)
         if header is not None and not line[0].isspace():
-            current = header.group(1) if header.group(1) in (".data", ".bss") \
-                else None
+            current = header.group(1) if header.group(1) in allowed else None
             continue
         if current is None:
             continue
@@ -188,7 +303,7 @@ def parse_map(text: str) -> list[tuple[int, int, str, str]]:
         if placed is None or placed.group(1) == "*fill*":
             continue
         intervals.append((int(placed.group(2), 16), int(placed.group(3), 16),
-                          placed.group(4), current))
+                          placed.group(4), current, placed.group(1)))
     return intervals
 
 
@@ -210,15 +325,30 @@ def parse_su(text: str) -> tuple[dict, set]:
     return frames, dynamic
 
 
-def parse_ci(text: str) -> dict:
+def parse_ci(text: str) -> tuple[dict, dict, set, dict]:
     edges = defaultdict(set)
+    frames = {}
+    dynamic = set()
+    labels = {}
     for line in text.splitlines():
+        node = CI_NODE.match(line)
+        if node:
+            name = node.group(1).rsplit(":", 1)[-1]
+            label = node.group(2)
+            labels.setdefault(name, label)
+            frame = CI_FRAME.search(label)
+            if frame:
+                size = int(frame.group(1))
+                frames[name] = max(frames.get(name, 0), size)
+                if frame.group(2) == "dynamic":
+                    dynamic.add(name)
+            continue
         match = CI_EDGE.match(line)
         if match:
             caller = match.group(1).rsplit(":", 1)[-1]
             callee = match.group(2).rsplit(":", 1)[-1]
             edges[caller].add(callee)
-    return edges
+    return edges, frames, dynamic, labels
 
 
 def load_baseline() -> set[tuple[str, str]]:
@@ -243,20 +373,64 @@ def load_symbol_map(path: Path | None) -> dict[str, str]:
     return mapping
 
 
+TOP_LEVEL = ("targets", "components", "domains", "infra", "tests", "products")
+
+
+def normalize_source(path: str) -> str:
+    """Repo-relative form of a map or DWARF path from any checkout root."""
+    parts = path.replace("\\", "/").split("/")
+    for index, part in enumerate(parts):
+        if part in TOP_LEVEL:
+            return "/".join(parts[index:])
+    return path
+
+
 def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
     if owner in symbol_map:
-        return symbol_map[owner]
+        return normalize_source(symbol_map[owner])
     if "FreeRTOS-Kernel" in owner:
         return "infra/third_party/freertos/" + os.path.basename(owner)
-    match = re.search(r"(?:^|/)(targets|components|domain|infra|tests|products)/",
-                      owner)
-    if match:
-        return re.sub(r"\.(?:obj|o)$", "", owner[match.start(1):])
+    path = normalize_source(owner)
+    if path.startswith(TOP_LEVEL):
+        return re.sub(r"\.(?:obj|o)$", "", path)
     return None
 
 
 def is_vendor(source: str) -> bool:
     return any(hint in source for hint in VENDOR_HINTS)
+
+
+def load_analysis(target: Target) -> tuple[dict, set, dict, dict]:
+    frames = {}
+    dynamic = set()
+    edges = defaultdict(set)
+    labels = {}
+    analysis_files = 0
+    for directory in target.analysis:
+        if not directory.is_dir():
+            raise BudgetError(f"{directory}: missing analysis directory")
+        for path in directory.rglob("*.su"):
+            analysis_files += 1
+            found, bad = parse_su(path.read_text(errors="replace"))
+            dynamic |= bad
+            for name, size in found.items():
+                frames[name] = max(frames.get(name, 0), size)
+        for path in directory.rglob("*.ci"):
+            analysis_files += 1
+            found_edges, found_frames, bad, found_labels = parse_ci(
+                path.read_text(errors="replace"))
+            dynamic |= bad
+            labels.update({k: v for k, v in found_labels.items()
+                           if k not in labels})
+            for name, size in found_frames.items():
+                frames[name] = max(frames.get(name, 0), size)
+            for caller, callees in found_edges.items():
+                edges[caller] |= callees
+    if analysis_files == 0:
+        raise BudgetError(
+            f"{target.name}: no .su/.ci analysis files under "
+            + ", ".join(str(d) for d in target.analysis))
+    return frames, dynamic, edges, labels
 
 
 def load_image(target: Target) -> Image:
@@ -270,44 +444,32 @@ def load_image(target: Target) -> Image:
     sections = parse_objdump_h(dump.stdout)
     if not sections:
         raise BudgetError(f"{elf}: objdump found no sections")
+    header_text = subprocess.run(
+        [readelf(), "-SW", str(elf)], capture_output=True, text=True,
+        errors="replace", check=True).stdout
+    section_flags = parse_readelf_sections(header_text)
+    writable_names = writable_section_names(header_text)
     symbols_text = subprocess.run(
         [readelf(), "-sW", str(elf)], capture_output=True, text=True,
         errors="replace", check=True).stdout
-    symbols = [row for row in parse_readelf_symbols(symbols_text)
-               if row[0] >= target.ram_base]
+    symbols = parse_readelf_symbols(symbols_text, section_flags)
     funcs = parse_readelf_funcs(symbols_text)
     disasm = subprocess.run(
         [objdump(), "-d", "--no-show-raw-insn", str(elf)],
         capture_output=True, text=True, errors="replace", check=True).stdout
     indirect = parse_objdump_d(disasm)
+    estimated, estimated_by_addr = parse_disasm_frames(disasm)
+    frames, dynamic, edges, labels = load_analysis(target)
 
-    frames = {}
-    dynamic = set()
-    edges = defaultdict(set)
-    for directory in target.analysis:
-        if not directory.is_dir():
-            raise BudgetError(f"{directory}: missing analysis directory")
-        for path in directory.rglob("*.su"):
-            found, bad = parse_su(path.read_text(errors="replace"))
-            dynamic |= bad
-            for name, size in found.items():
-                frames[name] = max(frames.get(name, 0), size)
-        for path in directory.rglob("*.ci"):
-            found = parse_ci(path.read_text(errors="replace"))
-            for caller, callees in found.items():
-                edges[caller] |= callees
-
-    intervals = parse_map(target.map.read_text(errors="replace"))
+    intervals = parse_map(target.map.read_text(errors="replace"),
+                          writable_names)
     data = elf.read_bytes()
     vector = next((s for s in sections
                    if s.name in (".isr_vector", ".vectors")), None)
     normal_roots, isr_roots = ["main"], []
     if vector is not None:
-        header = subprocess.run(
-            [readelf(), "-SW", str(elf)], capture_output=True, text=True,
-            errors="replace", check=True).stdout
         offset = None
-        for line in header.splitlines():
+        for line in header_text.splitlines():
             match = SECTION_W.match(line)
             if match and match.group(1) == vector.name:
                 offset = int(match.group(3), 16)
@@ -331,6 +493,16 @@ def load_image(target: Target) -> Image:
             isr_roots = sorted(set(handlers))
     if not any(root in frames or root in edges for root in normal_roots):
         normal_roots = ["main"]
+    name_addr = {name: address for address, name in funcs.items()}
+    for root in list(normal_roots) + list(isr_roots):
+        if root in frames or root in edges or root in estimated:
+            continue
+        address = name_addr.get(root)
+        if address is not None:
+            for candidate in (address, address & ~1):
+                if candidate in estimated_by_addr:
+                    estimated[root] = estimated_by_addr[candidate]
+                    break
 
     legacy = None
     if target.legacy_idis:
@@ -339,7 +511,8 @@ def load_image(target: Target) -> Image:
         legacy = idis_firmware.rom_load_span(legacy_sections, data_lma)
 
     return Image(target.name, sections, intervals, symbols, frames, edges,
-                 indirect, dynamic, normal_roots, isr_roots,
+                 labels, set(funcs.values()), estimated, indirect, dynamic,
+                 normal_roots, isr_roots,
                  target.bin.stat().st_size if target.bin else None, legacy)
 
 
@@ -353,23 +526,90 @@ def load_span(sections: list[Section]) -> int:
     return end - start
 
 
-def ram_totals(sections: list[Section]) -> tuple[int, int]:
-    data = sum(s.size for s in sections if s.name == ".data")
-    bss = sum(s.size for s in sections if s.name == ".bss")
+def ram_totals(sections: list[Section],
+               ignore: list | tuple = ()) -> tuple[int, int]:
+    """(initialized, zero-filled) bytes of every allocatable writable section.
+
+    Sections named in a target's ignore_ram_sections are excluded only when
+    the configuration documents why they are outside the image RAM (for the
+    dual-core AMP targets, the shared IPC SRAM bank). A rogue writable
+    section the configuration does not name is always charged.
+    """
+    writable = [s for s in sections
+                if "ALLOC" in s.flags and "READONLY" not in s.flags
+                and s.name not in ignore]
+    data = sum(s.size for s in writable if "CONTENTS" in s.flags)
+    bss = sum(s.size for s in writable if "CONTENTS" not in s.flags)
     return data, bss
 
 
-def worst_stack(image: Image, root: str,
-                recursion: set) -> tuple[int, list[str]]:
-    frames, edges = image.frames, image.edges
+def canonical_frames(frames: dict) -> dict:
+    index = defaultdict(list)
+    for name, size in frames.items():
+        index[dwarf_sources.canonical(name)].append(size)
+    return index
+
+
+def frame_size(image: Image, name: str, index: dict) -> int | None:
+    if name in image.frames:
+        return image.frames[name]
+    sizes = index.get(dwarf_sources.canonical(name))
+    if sizes:
+        return max(sizes)
+    return image.estimated.get(name)
+
+
+def label_is_external(label: str | None) -> bool:
+    if label is None:
+        return False
+    if "<built-in>" in label or "Indirect Call" in label:
+        return True
+    for line in label.split("\\n"):
+        text = line.strip()
+        if text.startswith("/") and ("/sys-include/" in text
+                                     or text.startswith("/opt/")):
+            return True
+    return False
+
+
+def worst_stack(image: Image, root: str, recursion: set, index: dict,
+                missing: set, estimated_used: set,
+                bounds: dict | None = None,
+                unbounded: set | None = None) -> tuple[int, list[str]]:
+    edges = image.edges
+    bounds = bounds or {}
+    unbounded = unbounded if unbounded is not None else set()
 
     def walk(name: str, stack: tuple) -> tuple[int, list[str]]:
-        frame = frames.get(name, 0)
+        frame = frame_size(image, name, index)
+        if frame is None:
+            missing.add(name)
+            frame = 0
+        elif name not in image.frames \
+                and dwarf_sources.canonical(name) not in index:
+            estimated_used.add(name)
         best, path = frame, [name]
         for callee in sorted(edges.get(name, ())):
             if callee in stack or callee == name:
-                recursion.add((name, callee))
-                sub, subpath = frames.get(callee, 0), [callee]
+                if os.environ.get("CHECK_ELF_DEBUG"):
+                    print(f"RECURSION {name} -> {callee} via {' > '.join(stack)}")
+                key = f"{name} -> {callee}"
+                depth = bounds.get(key)
+                frame = frame_size(image, callee, index)
+                if frame is None:
+                    missing.add(callee)
+                    frame = 0
+                elif callee not in image.frames \
+                        and dwarf_sources.canonical(callee) not in index \
+                        and callee in image.estimated:
+                    estimated_used.add(callee)
+                if depth is None:
+                    unbounded.add(key)
+                    sub = frame
+                else:
+                    recursion.add(key)
+                    sub = max(depth - 1, 0) * frame
+                subpath = [callee]
             else:
                 sub, subpath = walk(callee, stack + (name,))
             if frame + sub > best:
@@ -410,16 +650,48 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
             f"{target.name}: ROM {rom} > limit {target.rom_limit} "
             f"+ tolerance {target.rom_tolerance} by {rom - rom_ceiling} B")
 
-    data, bss = ram_totals(image.sections)
+    data, bss = ram_totals(image.sections, target.ignore_ram_sections)
     static = data + bss
     report["data"], report["bss"], report["static"] = data, bss, static
 
+    baseline = load_baseline()
     symbol_map = load_symbol_map(target.symbols)
     breakdown = defaultdict(int)
     attributed = 0
-    for start, size, owner, _section in image.intervals:
-        source = source_for(owner, symbol_map) or owner
-        breakdown["/".join(source.split("/")[:2])] += size
+    def bucket(source: str) -> str:
+        return "/".join(source.split("/")[:2])
+
+    for start, size, owner, _section, input_name in image.intervals:
+        source = source_for(owner, symbol_map)
+        if source is None and dwarf_sources.is_lto_object(owner):
+            name = input_name.rsplit(".", 1)[-1] if input_name else ""
+            if name in ("bss", "data", ""):
+                # LTO merged the partition's writable data into one section;
+                # attribute its symbols through DWARF instead of charging /tmp.
+                leftover = size
+                for address, sym_size, symbol in image.symbols:
+                    if not (start <= address < start + size):
+                        continue
+                    identity = dwarf_sources.canonical(symbol)
+                    found = dwarf_sources.pick(
+                        target.elf, symbol,
+                        lambda s: s.startswith("targets/") or is_vendor(s)
+                        or (s, identity) in baseline)
+                    if found is not None:
+                        breakdown[bucket(normalize_source(found))] += sym_size
+                        leftover -= sym_size
+                breakdown[bucket(owner)] += leftover
+                attributed += size
+                continue
+            identity = dwarf_sources.canonical(name)
+            source = dwarf_sources.pick(
+                target.elf, name,
+                lambda s: s.startswith("targets/") or is_vendor(s)
+                or (s, identity) in baseline)
+            if source is not None:
+                source = normalize_source(source)
+        source = source or owner
+        breakdown[bucket(source)] += size
         attributed += size
     report["breakdown"] = sorted(breakdown.items(), key=lambda item: -item[1])
     report["padding"] = static - attributed
@@ -428,21 +700,87 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
         failures.append(f"{target.name}: unbounded dynamic stack in "
                         + ", ".join(sorted(image.dynamic_frames)))
 
+    index = canonical_frames(image.frames)
+    missing = set()
+    estimated_used = set()
     recursion = set()
+    unbounded = set()
+    bounds = {entry["edge"]: int(entry.get("depth", 1))
+              for entry in target.recursion_bounds}
     normal = 0
     for root in image.normal_roots:
-        value, _path = worst_stack(image, root, recursion)
+        if (root not in image.frames and root not in image.edges
+                and root not in image.estimated):
+            raise BudgetError(
+                f"{target.name}: normal root {root} has no call-graph data")
+        value, _path = worst_stack(image, root, recursion, index, missing,
+                                   estimated_used, bounds, unbounded)
+        if os.environ.get("CHECK_ELF_DEBUG"):
+            print(f"PATH {root} = {value}: {' > '.join(_path)}")
         normal = max(normal, value)
     isr_values = []
     for root in image.isr_roots:
-        value, _path = worst_stack(image, root, recursion)
+        if (root not in image.frames and root not in image.edges
+                and root not in image.estimated):
+            raise BudgetError(
+                f"{target.name}: ISR root {root} has no call-graph data")
+        value, _path = worst_stack(image, root, recursion, index, missing,
+                                   estimated_used, bounds, unbounded)
         isr_values.append(EXCEPTION_FRAME + value)
+    unresolved = []
+    for name in sorted(missing):
+        if label_is_external(image.labels.get(name)):
+            continue
+        if name not in image.func_names:
+            continue  # inlined or eliminated: no out-of-line frame exists
+        unresolved.append(name)
+    if unresolved:
+        failures.append(
+            f"{target.name}: reachable functions without a stack frame: "
+            + ", ".join(unresolved[:8]))
     isr_values.sort(reverse=True)
     isr = sum(isr_values[:target.isr_nesting])
     stack = normal + isr
     report["normal"], report["isr"], report["stack"] = normal, isr, stack
     report["isr_roots"] = len(image.isr_roots)
+    report["estimated"] = sorted(
+        (name, image.estimated[name]) for name in estimated_used)
     report["recursion"] = sorted(recursion)
+    report["recursion_bounds"] = {
+        entry["edge"]: (int(entry.get("depth", 1)),
+                        entry.get("reason", ""))
+        for entry in target.recursion_bounds}
+    report["unbounded"] = sorted(unbounded)
+    if unbounded:
+        failures.append(
+            f"{target.name}: unbounded recursion edges: "
+            + ", ".join(sorted(unbounded)))
+
+    tasks = []
+    for entry in target.task_roots:
+        root = entry.get("root")
+        symbol = entry.get("stack_symbol", root + "_stack")
+        size = next((size for _address, size, name in image.symbols
+                     if name == symbol), None)
+        if size is None:
+            raise BudgetError(
+                f"{target.name}: task stack symbol {symbol} not found")
+        if (root not in image.frames and root not in image.edges
+                and root not in image.estimated):
+            raise BudgetError(
+                f"{target.name}: task root {root} has no call-graph data")
+        value, _path = worst_stack(image, root, recursion, index, missing,
+                                   estimated_used, bounds, unbounded)
+        if os.environ.get("CHECK_ELF_DEBUG"):
+            print(f"PATH {root} = {value}: {' > '.join(_path)}")
+        required = value + target.task_context_frame
+        tasks.append((root, value, symbol, size, target.task_context_frame))
+        if required > size:
+            failures.append(
+                f"{target.name}: task {root} needs {required} B "
+                f"(path {value} + context {target.task_context_frame}) "
+                f"> {symbol} {size} B")
+    report["tasks"] = tasks
 
     total = static + stack
     report["total"] = total
@@ -461,13 +799,13 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
                 f"{target.name}: RAM+stack {total} is {percent:.1f}% > "
                 f"{target.ram_usage_percent:.0f}% of {target.ram_bytes}")
 
-    baseline = load_baseline()
     allow = {tuple(entry.rsplit(" ", 1)) for entry in target.allow_writable}
     used_allow = set()
     offenders = []
     for address, _size, symbol in image.symbols:
-        owners = [(start, size, owner) for start, size, owner, _ in
-                  image.intervals if start <= address < start + size]
+        owners = [(start, size, owner)
+                  for start, size, owner, _section, _input in image.intervals
+                  if start <= address < start + size]
         if len(owners) != 1:
             failures.append(f"{target.name}: {symbol} at 0x{address:08x} "
                             f"matches {len(owners)} placed input sections")
@@ -483,11 +821,15 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
                 target.elf, symbol,
                 lambda s: s.startswith("targets/") or is_vendor(s)
                 or (s, identity) in baseline)
+            if source is not None:
+                source = normalize_source(source)
         if source is not None and (source, identity) in allow:
             used_allow.add((source, identity))
             continue
         if not attributable(source, identity, baseline):
             offenders.append((source or owner, symbol))
+        elif source is not None and (source, identity) in baseline:
+            report.setdefault("baseline_used", set()).add((source, identity))
     report["offenders"] = offenders
     report["writable"] = len(image.symbols)
     if offenders:
@@ -531,13 +873,19 @@ def print_report(image: Image, target: Target, report: dict) -> None:
         print(f"  RAM target deferred to {report['deferred']} "
               f"(baseline {report['percent']:.1f}% > "
               f"{target.ram_usage_percent:.0f}%)")
+    for root, value, symbol, size, context in report.get("tasks", []):
+        print(f"  task {root}: stack {value} + {context} B context / {size} B "
+              f"({symbol}, headroom {size - value - context} B)")
     print(f"  unresolved_indirect_calls {report['indirect_total']}")
     for count, caller in report["indirect"]:
         print(f"    {count:3d}  {caller}")
-    print(f"  unresolved_recursion_edges {len(report['recursion'])} "
-          "(stack is a lower bound past these edges)")
-    for caller, callee in report["recursion"]:
-        print(f"    {caller} -> {callee}")
+    for name, size in sorted(report.get("estimated", [])):
+        print(f"  frame from ELF prologue: {name} = {size} B")
+    print(f"  recursion edges {len(report['recursion'])} bounded, "
+          f"{len(report.get('unbounded', []))} unbounded")
+    for edge in report["recursion"]:
+        depth, reason = report["recursion_bounds"].get(edge, (1, ""))
+        print(f"    {edge} x{depth}: {reason}")
     print(f"  writable symbols {report['writable']}, outside targets/baseline "
           f"{len(report['offenders'])}")
 
@@ -575,6 +923,10 @@ def load_targets(config_path: Path, build_root: Path | None) -> list[Target]:
                                    settings.get("ram_base", DEFAULT_RAM_BASE))),
             build_root=root,
             allow_writable=list(entry.get("allow_writable", [])),
+            task_roots=list(entry.get("task_stack", [])),
+            ignore_ram_sections=list(entry.get("ignore_ram_sections", [])),
+            recursion_bounds=list(entry.get("recursion_bounds", [])),
+            task_context_frame=int(entry.get("task_context_frame", 0)),
         ))
     if not targets:
         raise BudgetError(f"{config_path}: no [[target]] entries")
@@ -612,10 +964,24 @@ Linker script and memory map
 FAKE_SU = "demo.c:1:1:main\t64\tstatic\ndemo.c:2:1:helper\t36\tstatic\n"
 
 FAKE_CI = (
-    'node: { title: "main" }\n'
-    'node: { title: "helper" }\n'
+    'node: { title: "main" label: "main\\nroot/targets/demo/main.c:1:1'
+    '\\n64 bytes (static)" }\n'
+    'node: { title: "helper" label: "helper\\nroot/targets/demo/main.c:2:1'
+    '\\n36 bytes (static)" }\n'
     'edge: { sourcename: "main" targetname: "helper" }\n'
 )
+
+FAKE_SYMBOLS_HEX = """
+Symbol table '.symtab' contains 2 entries:
+   Num:    Value  Size Type    Bind   Vis      Ndx Name
+     1: 20000010  0x100 OBJECT  LOCAL  DEFAULT    5 clean
+"""
+
+FAKE_SECTIONS = """
+  [ 3] .data            PROGBITS        20000000 001000 000010 00  WA  0   0  4
+  [ 5] .bss             NOBITS          20000010 001010 000200 00  WA  0   0  8
+  [ 6] .ccmram          NOBITS          20040000 002010 000100 00  WA  0   0  4
+"""
 
 FAKE_SYMBOLS = """
 Symbol table '.symtab' contains 3 entries:
@@ -629,15 +995,18 @@ def self_check() -> int:
     sections = parse_objdump_h(FAKE_OBJDUMP)
     intervals = parse_map(FAKE_MAP)
     frames, dynamic = parse_su(FAKE_SU)
-    edges = parse_ci(FAKE_CI)
+    edges, ci_frames, ci_dynamic, ci_labels = parse_ci(FAKE_CI)
+    for name, size in ci_frames.items():
+        frames[name] = max(frames.get(name, 0), size)
+    dynamic |= ci_dynamic
     symbols = [row for row in parse_readelf_symbols(FAKE_SYMBOLS)
                if row[0] >= DEFAULT_RAM_BASE]
     rom = load_span(sections)
 
     def image(normal_roots=("main",)):
         return Image("fixture", sections, intervals, symbols, frames, edges,
-                     {}, dynamic, list(normal_roots), [],
-                     bin_size=1304)
+                     ci_labels, set(frames), {}, {}, dynamic,
+                     list(normal_roots), [], bin_size=1304)
 
     def target(**overrides):
         values = dict(name="fixture", elf=Path("fixture.elf"),
@@ -676,10 +1045,71 @@ def self_check() -> int:
     if rom != 1304:
         failures.append(f"fixture ROM span is {rom}, expected 1304")
 
+    hex_symbols = parse_readelf_symbols(FAKE_SYMBOLS_HEX)
+    if hex_symbols != [(0x20000010, 0x100, "clean")]:
+        failures.append("hex symbol size was not parsed: " + repr(hex_symbols))
+
+    section_flags = parse_readelf_sections(FAKE_SECTIONS)
+    in_ccmram = [row for row in parse_readelf_symbols(
+        "  1: 20040000 0x100 OBJECT LOCAL DEFAULT 6 x", section_flags)]
+    if in_ccmram != [(0x20040000, 0x100, "x")]:
+        failures.append("a writable non-.bss section symbol was not classified")
+    if writable_section_names(FAKE_SECTIONS) != {".data", ".bss", ".ccmram"}:
+        failures.append("writable section names are incomplete")
+
+    # LTO .ci node frames are parsed from the label.
+    if ci_frames.get("main") != 64 or ci_frames.get("helper") != 36:
+        failures.append("LTO .ci node frame sizes were not parsed")
+
+    # A reachable root without call-graph data fails closed.
+    empty_image = image()
+    empty_image.frames = {}
+    empty_image.edges = {}
+    empty_image.estimated = {}
+    try:
+        evaluate(empty_image, target())
+        failures.append("an empty call graph was accepted")
+    except BudgetError:
+        pass
+
+    # An empty analysis directory is a load-time error.
+    import tempfile
+    with tempfile.TemporaryDirectory() as empty_dir:
+        empty_target = target(analysis=[Path(empty_dir)],
+                              elf=Path("fixture.elf"), map=Path("fixture.map"))
+        try:
+            load_analysis(empty_target)
+            failures.append("an empty analysis directory was accepted")
+        except BudgetError:
+            pass
+
+    # Recursion fails closed unless the edge is bounded.
+    loop_image = image()
+    loop_image.edges = {"main": {"main"}}
+    problems, _ = evaluate(loop_image, target())
+    if not any("unbounded recursion" in message for message in problems):
+        failures.append("an unbounded recursion cycle was accepted")
+    problems, _ = evaluate(loop_image, target(recursion_bounds=[
+        {"edge": "main -> main", "depth": 1}]))
+    if any("unbounded recursion" in message for message in problems):
+        failures.append("a bounded recursion edge was still rejected")
+
+    # A task path that overflows its linked stack array fails.
+    task_image = image(normal_roots=("main",))
+    task_image.frames = {"main": 16, "app_task": 100}
+    task_image.edges = {}
+    task_image.symbols = [(0x20000000, 64, "app_stack")]
+    problems, _ = evaluate(task_image, target(task_roots=[
+        {"root": "app_task", "stack_symbol": "app_stack"}],
+        task_context_frame=64))
+    if not any("task app_task needs 164 B" in message for message in problems):
+        failures.append("a task stack overflow was accepted")
+
     if failures:
         print("self-check failed: " + "; ".join(failures))
         return 1
-    print("self-check ok (clean fixture + ROM+1B, RAM>80%, non-target .bss)")
+    print("self-check ok (clean, ROM+1B, RAM>80%, non-target .bss, hex size, "
+          "writable section, LTO .ci, empty analysis, recursion, task stack)")
     return 0
 
 
@@ -696,6 +1126,8 @@ def main() -> int:
 
     if args.self_check:
         return self_check()
+    if self_check() != 0:
+        return 1
 
     try:
         targets = load_targets(args.config, args.build_root)
@@ -707,11 +1139,20 @@ def main() -> int:
                 raise BudgetError(f"unknown --only target(s): {', '.join(missing)}")
             targets = [target for target in targets if target.name in wanted]
         failures = []
+        baseline_used = set()
         for target in targets:
             image = load_image(target)
             problems, report = evaluate(image, target)
             print_report(image, target, report)
             failures.extend(problems)
+            baseline_used |= report.get("baseline_used", set())
+        if not args.only:
+            stale = load_baseline() - baseline_used
+            if stale:
+                failures.append(
+                    "stale user_alloc_baseline entries: "
+                    + ", ".join(f"{source}/{symbol}"
+                                for source, symbol in sorted(stale)))
     except (BudgetError, OSError, subprocess.CalledProcessError) as error:
         print(f"check_elf_budgets: {error}")
         return 1

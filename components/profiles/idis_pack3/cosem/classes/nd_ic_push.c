@@ -1,5 +1,6 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_push.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
@@ -474,27 +475,43 @@ int nd_idis_push_save(const nd_idis_push_t *push, nd_store_t *store,
     if (push == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_push_record_t record = {.magic = ND_IDIS_PUSH_MAGIC};
-    for (uint8_t index = 0; index < ND_PUSH_SETUPS; index++) {
-        record.setups[index] = *nd_push_setup_at_const(push->state, (uint8_t)index);
-        record.object_count[index] = push->object_count[index];
-        for (uint8_t object = 0; object < ND_IDIS_PUSH_OBJECTS_MAX; object++) {
-            record.objects[index][object] = push->objects[index][object];
-        }
-        record.window_count[index] = push->window_count[index];
-        memcpy(record.windows[index], push->windows[index],
-               sizeof(record.windows[index]));
-        record.protection_count[index] = push->protection_count[index];
-        memcpy(record.protection_len[index], push->protection_len[index],
-               sizeof(record.protection_len[index]));
-        memcpy(record.protection[index], push->protection[index],
-               sizeof(record.protection[index]));
-        record.gateway_len[index] = push->gateway_len[index];
-        memcpy(record.gateway[index], push->gateway[index],
-               sizeof(record.gateway[index]));
+    uint32_t magic = ND_IDIS_PUSH_MAGIC;
+    /* The record layout is the persistent image format, but building the
+     * whole struct on the stack costs 3,256 B and overflowed the 2 KiB worker
+     * task. Every field maps 1:1 to the push state, so write each field at
+     * its record offset straight from the source. */
+    if (nd_store_write(store, offset,
+                       (const uint8_t *)&magic, sizeof(magic)) != 0) {
+        return -1;
     }
-    return nd_store_write(store, offset, (const uint8_t *)&record,
-                          sizeof(record));
+    for (uint8_t index = 0; index < ND_PUSH_SETUPS; index++) {
+        const nd_push_setup_t *setup =
+            nd_push_setup_at_const(push->state, index);
+        size_t at = offsetof(nd_idis_push_record_t, setups)
+                    + (size_t)index * sizeof(*setup);
+        if (nd_store_write(store, offset + (uint32_t)at,
+                           (const uint8_t *)setup, sizeof(*setup)) != 0) {
+            return -1;
+        }
+    }
+#define PUSH_SAVE_FIELD(name)                                                  \
+    if (nd_store_write(store, offset + (uint32_t)offsetof(                    \
+                            nd_idis_push_record_t, name),                     \
+                       (const uint8_t *)push->name,                           \
+                       sizeof(push->name)) != 0) {                            \
+        return -1;                                                            \
+    }
+    PUSH_SAVE_FIELD(object_count)
+    PUSH_SAVE_FIELD(objects)
+    PUSH_SAVE_FIELD(window_count)
+    PUSH_SAVE_FIELD(windows)
+    PUSH_SAVE_FIELD(protection_count)
+    PUSH_SAVE_FIELD(protection_len)
+    PUSH_SAVE_FIELD(protection)
+    PUSH_SAVE_FIELD(gateway_len)
+    PUSH_SAVE_FIELD(gateway)
+#undef PUSH_SAVE_FIELD
+    return 0;
 }
 
 int nd_idis_push_load(nd_idis_push_t *push, nd_store_t *store, uint32_t offset)

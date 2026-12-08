@@ -13,7 +13,7 @@
 #include "cpu_surport.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 
-#define APP_TASK_STACK_WORDS 768u
+#define APP_TASK_STACK_WORDS 832u
 #define APP_TASK_PRIORITY 3u
 /* Equal priority: with configUSE_TIME_SLICING = 0 the worker can only run
  * while the app blocks, so a save is never preempted by an object mutation and

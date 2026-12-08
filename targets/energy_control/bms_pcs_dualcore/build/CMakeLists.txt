@@ -128,6 +128,7 @@ target_link_libraries(core0 PRIVATE
     hfp_board hfp_soc hfp_freertos ${HFP_COMPONENT_LIBS})
 target_link_options(core0 PRIVATE
     -mcpu=cortex-m33 -mthumb -nostartfiles -flto
+    -fstack-usage -fcallgraph-info=su
     -T ${BOARD}/mcxn947_core0.ld
     -Wl,--gc-sections
     -Wl,--sort-section=alignment
@@ -144,6 +145,7 @@ target_link_libraries(core1 PRIVATE
     hfp_board hfp_soc ${CORE1_COMPONENT_LIBS})
 target_link_options(core1 PRIVATE
     -mcpu=cortex-m33 -mthumb -nostartfiles -flto
+    -fstack-usage -fcallgraph-info=su
     -T ${BOARD}/mcxn947_core1.ld
     -Wl,--gc-sections
     -Wl,--sort-section=alignment

@@ -343,6 +343,52 @@ static void test_script_table_load_rejects_corrupt_record(void)
     TEST_ASSERT_EQUAL_UINT8(0, loaded.ram_valid[2]);
 }
 
+static int build_reentrant_script_set(uint8_t *buffer, size_t capacity)
+{
+    static const uint8_t param[] = { ND_AXDR_LONG_UNSIGNED, 0x00, 0x05 };
+    nd_axdr_writer_t out;
+
+    nd_axdr_writer_init(&out, buffer, capacity);
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 2);
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, 5); /* new script id */
+    nd_axdr_put_array_header(&out, 1);
+    nd_axdr_put_structure_header(&out, 5);
+    nd_axdr_put_tag(&out, ND_AXDR_ENUM);
+    nd_axdr_put_u8(&out, 2); /* ACTION */
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, ND_IC_SCRIPT_TABLE); /* target the table itself */
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, 6);
+    nd_axdr_put_octets(&out, (const uint8_t *)&ND_OBIS_SCRIPT_DISCONNECT, 6);
+    nd_axdr_put_tag(&out, ND_AXDR_LONG_UNSIGNED);
+    nd_axdr_put_u16(&out, 1); /* script action method */
+    nd_axdr_put_tag(&out, ND_AXDR_OCTET_STRING);
+    nd_axdr_put_length(&out, sizeof(param));
+    nd_axdr_put_octets(&out, param, sizeof(param));
+    return nd_axdr_writer_ok(&out) ? (int)out.len : -1;
+}
+
+/* A script action that re-enters the script executor is rejected instead of
+ * recursing without a depth bound; the guard clears afterwards. */
+static void test_script_action_rejects_reentry(void)
+{
+    uint8_t payload[64];
+    int length = build_reentrant_script_set(payload, sizeof(payload));
+    nd_axdr_reader_t in;
+
+    TEST_ASSERT_TRUE(length > 0);
+    nd_axdr_reader_init(&in, payload, (size_t)length);
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_cosem_port_set(
+                                     &objects, 16, ND_IC_SCRIPT_TABLE,
+                                     &ND_OBIS_SCRIPT_DISCONNECT, 2, &in));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 5));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_OPERATION_NOT_POSSIBLE,
+                          execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 5));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -357,5 +403,6 @@ int main(void)
     RUN_TEST(test_script_table_set_rejects_bad_payload);
     RUN_TEST(test_script_table_set_persists);
     RUN_TEST(test_script_table_load_rejects_corrupt_record);
+    RUN_TEST(test_script_action_rejects_reentry);
     return UNITY_END();
 }

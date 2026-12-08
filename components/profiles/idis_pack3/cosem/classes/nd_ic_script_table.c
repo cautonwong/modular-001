@@ -363,49 +363,87 @@ int nd_idis_script_save(const nd_script_state_t *state, nd_store_t *store,
     return 0;
 }
 
-static int record_is_valid(const nd_idis_script_record_t *record)
+static int load_table(nd_script_state_t *state, nd_store_t *store,
+                      uint32_t offset, uint8_t table, int apply)
 {
-    for (uint8_t table = 0; table < ND_SCRIPT_TABLE_MAX; table++) {
-        if (record->ram_valid[table] > 1
-            || record->ram_script_count[table] > ND_SCRIPT_RAM_SCRIPTS) {
-            return 0;
-        }
-        for (uint8_t script = 0;
-             script < record->ram_script_count[table]; script++) {
-            const nd_script_slot_t *slot = &record->ram_scripts[table][script];
-            if (slot->action_count > ND_SCRIPT_RAM_ACTIONS
-                || slot->first_action > ND_SCRIPT_RAM_ACTIONS
-                || slot->action_count
-                       > ND_SCRIPT_RAM_ACTIONS - slot->first_action) {
-                return 0;
-            }
+    uint8_t valid = 0;
+    uint8_t count = 0;
+    nd_script_slot_t slots[ND_SCRIPT_RAM_SCRIPTS];
+
+    if (nd_store_read(store,
+                      offset
+                          + (uint32_t)offsetof(nd_idis_script_record_t,
+                                               ram_valid)
+                          + table, &valid, 1u) != 0
+        || nd_store_read(store,
+                         offset
+                             + (uint32_t)offsetof(nd_idis_script_record_t,
+                                                  ram_script_count)
+                             + table, &count, 1u) != 0) {
+        return -1;
+    }
+    if (valid > 1u || count > ND_SCRIPT_RAM_SCRIPTS) {
+        return -1;
+    }
+    if (nd_store_read(store,
+                      offset
+                          + (uint32_t)offsetof(nd_idis_script_record_t,
+                                               ram_scripts)
+                          + (uint32_t)((size_t)table * sizeof(slots)),
+                      (uint8_t *)slots, sizeof(slots)) != 0) {
+        return -1;
+    }
+    for (uint8_t script = 0; script < count; script++) {
+        const nd_script_slot_t *slot = &slots[script];
+        if (slot->action_count > ND_SCRIPT_RAM_ACTIONS
+            || slot->first_action > ND_SCRIPT_RAM_ACTIONS
+            || slot->action_count
+                   > ND_SCRIPT_RAM_ACTIONS - slot->first_action) {
+            return -1;
         }
     }
-    return 1;
+    if (!apply) {
+        return 0;
+    }
+    state->ram_valid[table] = valid;
+    state->ram_script_count[table] = count;
+    if (!valid) {
+        return 0;
+    }
+    memcpy(state->ram_scripts[table], slots, sizeof(slots));
+    return nd_store_read(store,
+                         offset
+                             + (uint32_t)offsetof(nd_idis_script_record_t,
+                                                  ram_actions)
+                             + (uint32_t)((size_t)table
+                                          * sizeof(state->ram_actions[table])),
+                         (uint8_t *)state->ram_actions[table],
+                         sizeof(state->ram_actions[table]));
 }
 
 int nd_idis_script_load(nd_script_state_t *state, nd_store_t *store,
                         uint32_t offset)
 {
+    uint32_t magic = 0;
+
     if (state == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_script_record_t record;
-    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
-        || record.magic != ND_IDIS_SCRIPT_MAGIC
-        || !record_is_valid(&record)) {
+    /* The 5,656 B record does not belong on the boot stack: validate every
+     * table first, then read the fields straight into the state. */
+    if (nd_store_read(store, offset, (uint8_t *)&magic, sizeof(magic)) != 0
+        || magic != ND_IDIS_SCRIPT_MAGIC) {
         return -1;
     }
     for (uint8_t table = 0; table < ND_SCRIPT_TABLE_MAX; table++) {
-        state->ram_valid[table] = record.ram_valid[table];
-        state->ram_script_count[table] = record.ram_script_count[table];
-        if (!state->ram_valid[table]) {
-            continue;
+        if (load_table(state, store, offset, table, 0) != 0) {
+            return -1;
         }
-        memcpy(state->ram_scripts[table], record.ram_scripts[table],
-               sizeof(state->ram_scripts[table]));
-        memcpy(state->ram_actions[table], record.ram_actions[table],
-               sizeof(state->ram_actions[table]));
+    }
+    for (uint8_t table = 0; table < ND_SCRIPT_TABLE_MAX; table++) {
+        if (load_table(state, store, offset, table, 1) != 0) {
+            return -1;
+        }
     }
     return 0;
 }
@@ -782,14 +820,23 @@ int nd_ic_script_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                         nd_axdr_writer_t *out)
 {
     nd_script_state_t *state = ctx;
+    int result;
+
     (void)out;
     if (state == NULL || ln == NULL || method_id != 1) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
+    if (state->executing != 0u) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    state->executing = 1u;
     uint16_t script_id;
     if (read_script_id(in, &script_id) != 0) {
+        state->executing = 0u;
         return ND_ERR_TYPE_MISMATCH;
     }
-    return nd_idis_script_execute(state, state->port, client_sap, ln,
-                                  script_id);
+    result = nd_idis_script_execute(state, state->port, client_sap, ln,
+                                    script_id);
+    state->executing = 0u;
+    return result;
 }

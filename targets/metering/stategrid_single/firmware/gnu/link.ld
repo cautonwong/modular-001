@@ -16,7 +16,10 @@ ENTRY(Reset_Handler)
  * RAM closure and approves the 128 B LTO toolchain tolerance. */
 __w0_02_rom_budget = 191096;
 __w0_02_rom_tolerance = 128;
-__w0_02_ram_budget = 26214;
+/* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
+ * worst-case call-graph stack, which the linker cannot know. The measured
+ * static ceiling is 24,276 B; tools/check_elf_budgets.py owns RAM+stack. */
+__w0_02_static_ram_budget = 24276;
 
 MEMORY
 {
@@ -56,6 +59,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 191224 B ceiling plus 128 B LTO tolerance")
-ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_ram_budget,
-       "RAM budget exceeded: W4-02 measured static ceiling is 26214 B")
+       "ROM budget exceeded: 191096 B ceiling + 128 B LTO tolerance (191224 B)")
+ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
+       "static RAM budget exceeded: measured ceiling is 24276 B")

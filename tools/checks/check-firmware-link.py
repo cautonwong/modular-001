@@ -226,7 +226,7 @@ def main() -> int:
         target.mkdir(parents=True, exist_ok=True)
         copied = 0
         for pattern in ("*.su", "*.ci"):
-            for path in build_dir.glob(pattern):
+            for path in build_dir.rglob(pattern):
                 shutil.copyfile(path, target / path.name)
                 copied += 1
         print(f"analysis files: {target} ({copied} .su/.ci)")
