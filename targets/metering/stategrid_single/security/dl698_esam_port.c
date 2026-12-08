@@ -115,16 +115,15 @@ static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
     output.data = req->out;
     output.data_len = req->capacity;
     output.MAC_data = req->mac_out;
-    (void)fr_698_handle_esam(esam->instance, &input, &output);
-    if (output.esam_err_no != ESAM_STATUS_OK) {
+    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
+        || (output.esam_err_no != ESAM_STATUS_OK)
+        || (output.MAC_len != ESAM_MAC_LEN)
+        || (req->mac_len != ESAM_MAC_LEN)
+        || (memcmp(output.MAC_data, req->mac, ESAM_MAC_LEN) != 0)) {
+        /* The chip may already have decrypted into out; do not leave it,
+         * and do not leave a valid-looking chip MAC behind either. */
         nd_secure_wipe(req->out, req->capacity);
-        rsp->result = -1;
-        return 0;
-    }
-    if (!nd_esam_mac_optional_matches(output.MAC_data, output.MAC_len,
-                                      req->mac, req->mac_len)) {
-        /* The chip may already have decrypted into out; do not leave it. */
-        nd_secure_wipe(req->out, req->capacity);
+        nd_secure_wipe(req->mac_out, req->mac_capacity);
         rsp->result = -1;
         return 0;
     }
@@ -140,8 +139,8 @@ static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
 }
 
 /* A report ack is verified against the report random data held by the meter
- * base; the legacy flow read the four MAC bytes at RN+1 and accepted a chip
- * failure once the chip had been flagged abnormal. */
+ * base; the four MAC bytes are read at RN+1. A chip flagged abnormal is not
+ * an ack: the check must fail closed. */
 static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
                              const nd_dl698_esam_verify_req_t *req,
                              nd_dl698_esam_verify_rsp_t *rsp)
@@ -165,9 +164,6 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     input.MAC_data = (uint8_t *)req->rn + 1;
     input.MAC_len = ESAM_MAC_LEN;
     result = check_upreport_esam_rn_mac(esam->instance, &input, &output);
-    if (nd_mbase_esam_chip_abnormal(nd_mb_mbase(esam->instance)) == ND_STATUS_SET) {
-        result = 1;
-    }
     if (result < 0) {
         rsp->result = 0;
         nd_secure_wipe(rn_buf, sizeof(rn_buf));
@@ -303,18 +299,20 @@ static int esam_encode(void *ctx,
     output.MAC_data = req->mac_out;
     output.MAC_len = 0;
 
-    fr_698_handle_esam(esam->instance, &input, &output);
-    if ((output.esam_err_no == 0x9000)
-        && ((output.MAC_len == 4u) || (output.MAC_len == 0u))) {
-        rsp->result = 1;
-        rsp->out_len = output.data_len;
-        rsp->mac_len = output.MAC_len;
-        return 0;
+    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
+        || (output.esam_err_no != 0x9000)
+        || ((output.MAC_len != 0u) && (output.MAC_len != ESAM_MAC_LEN))
+        || (output.data_len > req->capacity)) {
+        /* A failed encode must not leave a partial MAC or plaintext. */
+        nd_secure_wipe(req->mac_out, req->mac_capacity);
+        nd_secure_wipe(req->out, req->capacity);
+        rsp->result = -1;
+        return -1;
     }
-    /* A failed encode must not leave a partial MAC in the caller buffer. */
-    nd_secure_wipe(req->mac_out, req->mac_capacity);
-    rsp->result = -1;
-    return -1;
+    rsp->result = 1;
+    rsp->out_len = output.data_len;
+    rsp->mac_len = output.MAC_len;
+    return 0;
 }
 
 static int esam_report_sign(void *ctx,

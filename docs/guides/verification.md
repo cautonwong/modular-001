@@ -210,8 +210,9 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 - `formal/cbmc/ota_header.c`：OTA 签名头（112 字节）和 16 字节上限的 payload
   缓冲区符号化，payload 长度在界内符号化。CBMC 证明 `nd_ota_verify_image` 在
   magic、版本、回滚计数、长度、SHA-256 和注入 Ed25519 端口各分支上的读取都
-  不越界，返回值属于契约错误码；去掉长度相等检查并用符号长度做哈希的变异会
-  被证明报出 payload 越界读取。
+  不越界，返回值属于契约错误码；注入端口收到的消息恒为 48 字节签名前缀，回滚
+  计数小于当前计数时返回 `ND_OTA_VERIFY_ROLLBACK`。删除 magic 检查、删除回滚
+  检查、把端口消息长度改成 0 三个变异各有一行 CBMC 负例。
 - `formal/cbmc/mod_abi_bounds.c`：直接编译 `nd_mod_abi` 的元数据门禁。CBMC
   证明 magic、ABI major/minor、flash/RAM 槽容量和 Capability ACL 各拒绝分支返回
   对应错误码，兼容元数据返回 OK；生成的 `nd_mod_ptr_in_slot` 拒绝下溢、超长和

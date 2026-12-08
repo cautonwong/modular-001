@@ -248,6 +248,9 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_ed25519")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()
+    if(name STREQUAL "test_ota_verify")
+        target_link_libraries(${name} PRIVATE blade_ed25519)
+    endif()
     if(name STREQUAL "test_ai_runner")
         target_sources(${name} PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/support/ai_model_fixture.c
@@ -429,6 +432,8 @@ target_sources(test_nd698_session PRIVATE
 )
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
+    ${BLADE_ROOT}/domains/common/security/security_request.c
+    ${BLADE_ROOT}/domains/common/security/security_mode.c
 )
 target_sources(test_nd698_esam PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c

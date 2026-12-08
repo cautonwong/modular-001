@@ -52,15 +52,16 @@ int nd_esam_power_off(nd_esam_t *dev);
 /* Compatibility wrapper: drives the byte-step machine to completion. */
 int nd_esam_transceive(nd_esam_t *dev, const uint8_t head[4],
                        const uint8_t *tx, uint16_t tx_len,
-                       uint8_t *rx, uint16_t *rx_len);
+                       uint8_t *rx, uint16_t rx_capacity,
+                       uint16_t *rx_len);
 
 /* One step does at most one SPI byte. step() returns 1 done, 0 pending,
  * -1 failed. The caller advances `now_us` with the LPTIM timebase and may
  * sleep for nd_esam_async_wait_us() between steps. */
 nd_esam_async_t *nd_esam_transceive_start(
     nd_esam_t *dev, nd_esam_async_storage_t *storage, const uint8_t head[4],
-    const uint8_t *tx, uint16_t tx_len, uint8_t *rx, uint16_t *rx_len,
-    uint32_t now_us);
+    const uint8_t *tx, uint16_t tx_len, uint8_t *rx, uint16_t rx_capacity,
+    uint16_t *rx_len, uint32_t now_us);
 int nd_esam_transceive_step(nd_esam_t *dev, nd_esam_async_t *op,
                             uint32_t now_us);
 uint32_t nd_esam_async_wait_us(const nd_esam_async_t *op);

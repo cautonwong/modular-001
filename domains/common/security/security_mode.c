@@ -5,6 +5,14 @@ int nd_security_mode_check(uint16_t mode, uint8_t cmd, uint8_t security_choice,
 {
     uint16_t word = mode;
 
+    /* NONE is the engines sentinel for an unwrapped plaintext request; the
+     * wire parser never lets an unknown wire choice reach this sentinel. */
+    if ((security_choice != ND_SECURITY_CHOICE_PLAIN)
+        && (security_choice != ND_SECURITY_CHOICE_CIPHER)
+        && (security_choice != ND_SECURITY_CHOICE_NONE)) {
+        return ND_SECURITY_DENY_AUTH;
+    }
+
     if (cmd == ND_SECURITY_CMD_SET) {
         word = (uint16_t)(word << 4);
     } else if (cmd == ND_SECURITY_CMD_ACTION) {

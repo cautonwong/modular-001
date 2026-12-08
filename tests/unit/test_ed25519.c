@@ -193,6 +193,29 @@ static void test_ota_adapter_matches(void)
                                                    sizeof(k_vector2_msg)));
 }
 
+static void test_non_canonical_public_key_sign_bit_is_rejected(void)
+{
+    uint8_t pk[32] = { 0 };
+    uint8_t sig[64] = { 0 };
+    uint8_t msg[1] = { 0x07 };
+
+    pk[0] = 1;      /* y = 1, x = 0 */
+    pk[31] = 0x80;  /* x_0 = 1 is not a canonical encoding (RFC 8032 5.1.3) */
+    sig[0] = 1;     /* R = identity, S = 0: the forgery shape */
+    TEST_ASSERT_EQUAL_INT(-1, nd_ed25519_verify(pk, sig, msg, sizeof(msg)));
+}
+
+static void test_identity_public_key_is_rejected(void)
+{
+    uint8_t pk[32] = { 0 };
+    uint8_t sig[64] = { 0 };
+    uint8_t msg[1] = { 0x07 };
+
+    pk[0] = 1;      /* the identity point has order 1 */
+    sig[0] = 1;     /* R = identity, S = 0 */
+    TEST_ASSERT_EQUAL_INT(-1, nd_ed25519_verify(pk, sig, msg, sizeof(msg)));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -206,5 +229,7 @@ int main(void)
     RUN_TEST(test_s_equal_l_is_rejected);
     RUN_TEST(test_public_key_not_on_curve_fails);
     RUN_TEST(test_ota_adapter_matches);
+    RUN_TEST(test_non_canonical_public_key_sign_bit_is_rejected);
+    RUN_TEST(test_identity_public_key_is_rejected);
     return UNITY_END();
 }

@@ -234,6 +234,49 @@ static void test_missing_port_denies(void)
     TEST_ASSERT_EQUAL_INT(DAR_SECURITY_AUTH_NOT_MATCH, mode.dar);
 }
 
+static void test_parse_rejects_invalid_choice(void)
+{
+    const uint8_t apdu[] = { 0x02, 0x05, 1, 2, 3, 4, 5, 0x02 };
+    nd698_security_wire_t wire;
+
+    TEST_ASSERT_EQUAL_INT(
+        -1, nd698_security_parse((nd_span_t){ apdu, sizeof(apdu) }, 0, &wire));
+}
+
+static void test_request_check_rejects_none_choice(void)
+{
+    nd_security_request_t request;
+
+    memset(&request, 0, sizeof(request));
+    request.security_choice = ND_SECURITY_CHOICE_NONE;
+    TEST_ASSERT_EQUAL_INT(ND_SECURITY_REQUEST_DENIED,
+                          nd_security_request_check(&request));
+}
+
+static void test_mode_check_rejects_unknown_choice(void)
+{
+    TEST_ASSERT_EQUAL_INT(
+        ND_SECURITY_DENY_AUTH,
+        nd_security_mode_check(0xFFFFu, ND_SECURITY_CMD_ACTION, 0x02u,
+                               ND_SECURITY_AUTH_RN));
+}
+
+static void test_mode_check_keeps_the_plain_none_branch(void)
+{
+    /* Unwrapped plaintext requests carry NONE as the engine sentinel and
+     * still follow the GET_PLAIN word. */
+    TEST_ASSERT_EQUAL_INT(
+        ND_SECURITY_NEED_PLAIN_CHECK,
+        nd_security_mode_check(0x8000u, ND_SECURITY_CMD_GET,
+                               ND_SECURITY_CHOICE_NONE,
+                               ND_SECURITY_AUTH_RN));
+    TEST_ASSERT_EQUAL_INT(
+        ND_SECURITY_DENY_AUTH,
+        nd_security_mode_check(0x0000u, ND_SECURITY_CMD_GET,
+                               ND_SECURITY_CHOICE_NONE,
+                               ND_SECURITY_AUTH_RN));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -242,6 +285,10 @@ int main(void)
     RUN_TEST(test_parse_rejects_truncated_payload);
     RUN_TEST(test_parse_rejects_bad_verification);
     RUN_TEST(test_parse_rejects_invalid_length_form);
+    RUN_TEST(test_parse_rejects_invalid_choice);
+    RUN_TEST(test_request_check_rejects_none_choice);
+    RUN_TEST(test_mode_check_rejects_unknown_choice);
+    RUN_TEST(test_mode_check_keeps_the_plain_none_branch);
     RUN_TEST(test_request_check_maps_deny_results);
     RUN_TEST(test_request_check_builds_dto_and_allow);
     RUN_TEST(test_request_check_flags_report_response);
