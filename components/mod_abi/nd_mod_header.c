@@ -1,5 +1,7 @@
 #include "components/mod_abi/nd_mod_header.h"
 
+#include <string.h>
+
 static nd_mod_result_t map_ota(nd_ota_verify_result_t result)
 {
     switch (result) {
@@ -60,7 +62,7 @@ nd_mod_result_t nd_mod_verify_image(const nd_ota_verify_port_t *port,
                                     uint16_t host_abi_minor,
                                     uint32_t granted_caps)
 {
-    const nd_mod_hdr_t *header = image;
+    nd_mod_hdr_t header;
     const uint8_t *payload;
     size_t payload_len;
     nd_mod_result_t result;
@@ -68,17 +70,22 @@ nd_mod_result_t nd_mod_verify_image(const nd_ota_verify_port_t *port,
     if (port == NULL || image == NULL || limits == NULL) {
         return ND_MOD_ERR_HEADER;
     }
-    if (image_len < sizeof(nd_mod_hdr_t)) {
+    if (image_len < sizeof(nd_mod_hdr_t) || image_len > limits->flash_bytes) {
         return ND_MOD_ERR_LENGTH;
     }
-    payload = (const uint8_t *)image + sizeof(nd_signed_hdr_t);
+    /* The API takes a byte pointer, so the header is copied into an aligned
+     * local instead of casting the caller's buffer. */
+    memcpy(&header, image, sizeof(header));    payload = (const uint8_t *)image + sizeof(nd_signed_hdr_t);
     payload_len = image_len - sizeof(nd_signed_hdr_t);
-    result = map_ota(nd_ota_verify_image(port, (const uint8_t *)&header->envelope,
-                                         sizeof(header->envelope), payload,
+    result = map_ota(nd_ota_verify_image(port, (const uint8_t *)&header.envelope,
+                                         sizeof(header.envelope), payload,
                                          payload_len, current_counter));
     if (result != ND_MOD_OK) {
         return result;
     }
-    return nd_mod_check_meta(&header->meta, limits, host_abi_major,
+    if (header.envelope.payload_len > limits->flash_bytes) {
+        return ND_MOD_ERR_FLASH;
+    }
+    return nd_mod_check_meta(&header.meta, limits, host_abi_major,
                              host_abi_minor, granted_caps);
 }

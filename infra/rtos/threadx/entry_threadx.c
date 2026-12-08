@@ -2,6 +2,11 @@
 
 #include "hfp_rtos_app.h"
 
+/* ThreadX's public wait constant; the kernel header defines it. */
+#ifndef TX_WAIT_FOREVER
+#define TX_WAIT_FOREVER ((ULONG)0xFFFFFFFFu)
+#endif
+
 /* The composition root owns the one storage instance. */
 extern nd_threadx_storage_t *nd_threadx_storage(void);
 
@@ -13,7 +18,8 @@ static void app_task(ULONG argument)
         (void)app_poll_once(app_core_instance());
         if (app_core_active_mask(app_core_instance()) == 0u
             && app_core_rings_empty(app_core_instance())) {
-            (void)tx_semaphore_get(&nd_threadx_storage()->wake, TX_NO_WAIT);
+            (void)tx_semaphore_get(&nd_threadx_storage()->wake,
+                                   TX_WAIT_FOREVER);
         }
         tx_thread_sleep(10u);
     }

@@ -149,28 +149,37 @@ static void test_boot_and_power_handshake(void)
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_can_gate(primary));
 
     msg = message(1u);
-    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_send(primary, &msg));
+    /* The ring is only usable after Core 0 releases Core 1. */
+    TEST_ASSERT_EQUAL_INT(-1, nd_amp_core0_send(primary, &msg));
+    TEST_ASSERT_EQUAL_INT(-1, nd_amp_core1_set_idle(secondary, 1));
     TEST_ASSERT_EQUAL_INT(-1, nd_amp_core1_ready(secondary));
     TEST_ASSERT_FALSE(nd_amp_core0_can_gate(primary));
 
     TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(primary));
     TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_wait_release(secondary, 4u));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_send(primary, &msg));
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(secondary));
     TEST_ASSERT_TRUE(nd_amp_core1_is_ready(primary));
-    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(secondary, 1));
-    TEST_ASSERT_TRUE(nd_amp_core1_is_idle(primary));
-    /* A queued mailbox message forbids power gating even when idle. */
-    TEST_ASSERT_FALSE(nd_amp_core0_can_gate(primary));
-    TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_recv(secondary, &msg));
-    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_can_gate(primary));
-
-    /* The gate request is the parking handshake Core 1 observes. */
+    /* An ack is meaningless without a request. */
+    TEST_ASSERT_EQUAL_INT(-1, nd_amp_core1_ack_gate(secondary));
     TEST_ASSERT_FALSE(nd_amp_core0_gate_requested(primary));
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(primary));
     TEST_ASSERT_TRUE(nd_amp_core0_gate_requested(secondary));
     TEST_ASSERT_TRUE(nd_amp_core0_gate_requested(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(secondary, 1));
+    TEST_ASSERT_TRUE(nd_amp_core1_is_idle(primary));
+    /* An idle published after the request is the park ack. */
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ack_gate(secondary));
+    /* A queued mailbox message forbids power gating even when parked. */
+    TEST_ASSERT_FALSE(nd_amp_core0_can_gate(primary));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_recv(secondary, &msg));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_can_gate(primary));
+
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_release_gate(primary));
     TEST_ASSERT_FALSE(nd_amp_core0_gate_requested(secondary));
+    TEST_ASSERT_FALSE(nd_amp_core0_gate_acked(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_can_gate(primary));
 }
 
 static void test_mailbox_round_trip(void)
@@ -295,6 +304,39 @@ static void test_simulated_dual_core_interleaving(void)
     }
 }
 
+static void test_warm_reset_reinit_keeps_the_live_handshake(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *primary;
+    nd_amp_ipc_t *again;
+
+    memset(&storage, 0, sizeof(storage));
+    primary = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(primary);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(primary));
+    again = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_EQUAL_PTR(primary, again);
+    TEST_ASSERT_TRUE(nd_amp_core1_is_ready(again));
+}
+
+static void test_ring_count_stays_within_capacity(void)
+{
+    nd_amp_ring_storage_t storage;
+    nd_amp_ring_t *ring = nd_amp_ring_init(&storage);
+    nd_ipc_msg_t message;
+
+    memset(&message, 0, sizeof(message));
+    for (uint32_t round = 0u; round < 3u; round++) {
+        while (nd_amp_ring_push(ring, &message) == 0) {
+        }
+        TEST_ASSERT_TRUE(nd_amp_ring_count(ring)
+                         <= nd_amp_ring_capacity(ring));
+        while (nd_amp_ring_pop(ring, &message) == 1) {
+        }
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -303,5 +345,7 @@ int main(void)
     RUN_TEST(test_boot_and_power_handshake);
     RUN_TEST(test_mailbox_round_trip);
     RUN_TEST(test_simulated_dual_core_interleaving);
+    RUN_TEST(test_warm_reset_reinit_keeps_the_live_handshake);
+    RUN_TEST(test_ring_count_stays_within_capacity);
     return UNITY_END();
 }

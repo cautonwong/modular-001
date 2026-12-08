@@ -9,6 +9,13 @@ static int in_span(const VOID *base, ULONG bytes, const VOID *image,
     uintptr_t start = (uintptr_t)base;
     uintptr_t ptr = (uintptr_t)image;
 
+    if (base == NULL || image == NULL || image_bytes == 0u) {
+        return 0;
+    }
+    if (start > UINTPTR_MAX - (uintptr_t)bytes
+        || ptr > UINTPTR_MAX - (uintptr_t)image_bytes) {
+        return 0; /* the range wraps the address space */
+    }
     if ((uintptr_t)bytes < (uintptr_t)image_bytes || ptr < start) {
         return 0;
     }
@@ -26,6 +33,11 @@ int nd_txm_module_load(nd_txm_module_t *handle, CHAR *name, VOID *image,
         return -1;
     }
     if (!in_span(flash_base, flash_bytes, image, image_bytes)) {
+        return -1;
+    }
+    /* A module needs its own RAM span; a NULL or zero-sized span would let
+     * the module run with an unvalidated pointer. */
+    if (ram_base == NULL || ram_bytes == 0u || stack_bytes > ram_bytes) {
         return -1;
     }
     handle->name = name;
@@ -54,8 +66,8 @@ int nd_txm_module_stop(nd_txm_module_t *handle)
 
 int nd_txm_module_fault(nd_txm_module_t *handle)
 {
-    if (handle == NULL) {
-        return -1;
+    if (handle == NULL || handle->image == NULL) {
+        return -1; /* nothing loaded: never reload a NULL image */
     }
     /* Only this module is torn down; the resident metrology/protection core
      * and the other slots are untouched. */

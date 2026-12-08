@@ -61,6 +61,10 @@ int main(void)
             }
         } else if (strcmp(command, "IDLE") == 0) {
             (void)nd_amp_core1_set_idle(ipc, 1);
+        } else if (strcmp(command, "REQUEST_GATE") == 0) {
+            (void)nd_amp_core0_request_gate(ipc);
+        } else if (strcmp(command, "ACK_GATE") == 0) {
+            (void)nd_amp_core1_ack_gate(ipc);
         } else if (strcmp(command, "GATE") == 0) {
             gated = nd_amp_core0_can_gate(ipc);
         } else {

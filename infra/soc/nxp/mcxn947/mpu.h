@@ -16,4 +16,14 @@ typedef struct {
 void nd_mpu_configure_slot(uint32_t slot, const nd_mpu_region_t *code,
                            const nd_mpu_region_t *data);
 
+/* Per-slot isolation: disable every module region, so no slot is reachable
+ * until it is explicitly selected. `regions` is the module region count. */
+void nd_mpu_disable_slots(uint32_t regions);
+
+/* Enable only one slot: regions 0 and 1 hold the selected code/data pair and
+ * regions 2..regions-1 are disabled. The loader selects on slot entry and
+ * calls nd_mpu_disable_slots on exit. */
+void nd_mpu_select_slot(const nd_mpu_region_t *code,
+                        const nd_mpu_region_t *data, uint32_t regions);
+
 #endif /* ND_INFRA_SOC_NXP_MCXN947_MPU_H */

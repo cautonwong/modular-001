@@ -43,6 +43,7 @@
 
 #define ND_MCXN947_MPU_CTRL_ENABLE     (1u << 0)
 #define ND_MCXN947_MPU_CTRL_PRIVDEFENA (1u << 2)
+#define ND_MCXN947_MPU_MAX_REGIONS     8u
 
 typedef enum {
     ND_MCXN947_CLOCK_RUN_HF = 0,   /* core /1, slow clock /4 */

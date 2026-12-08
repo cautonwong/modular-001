@@ -80,6 +80,10 @@ int nd_amp_core1_is_ready(const nd_amp_ipc_t *ipc);
  * and both rings are empty. */
 int nd_amp_core1_set_idle(nd_amp_ipc_t *ipc, int idle);
 int nd_amp_core1_is_idle(const nd_amp_ipc_t *ipc);
+/* Core 1 acknowledges the gate request after it has drained both rings and
+ * parked; Core 0 may gate only after this ack. */
+int nd_amp_core1_ack_gate(nd_amp_ipc_t *ipc);
+int nd_amp_core0_gate_acked(const nd_amp_ipc_t *ipc);
 int nd_amp_core0_request_gate(nd_amp_ipc_t *ipc);
 int nd_amp_core0_release_gate(nd_amp_ipc_t *ipc);
 int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc);

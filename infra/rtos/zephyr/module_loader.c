@@ -22,11 +22,12 @@ int nd_zephyr_module_start(nd_zephyr_module_t *handle, k_thread_entry_t entry,
     if (handle == NULL || entry == NULL) {
         return -1;
     }
+    /* Grant the extension before the K_USER thread can be scheduled: with
+     * K_NO_WAIT the thread may run immediately, and a syscall from an
+     * ungranted thread would fault instead of reaching the gate. */
+    k_thread_access_grant(&handle->thread, &handle->extension);
     k_thread_create(&handle->thread, handle->stack, handle->stack_bytes, entry,
                     handle, NULL, NULL, priority, K_USER, K_NO_WAIT);
-    /* The extension handle (and nothing wider) is the only object the
-     * userspace thread may touch directly. */
-    k_thread_access_grant(&handle->thread, &handle->extension);
     return 0;
 }
 

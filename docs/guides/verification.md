@@ -302,12 +302,12 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   delta 的 BROWNOUT_SAVING 总有出口。事件投递、job 启停、休眠请求、掉电、
   LVD 清除、delta 提交和 AC 恢复交错穷举，0 错误。
 - `formal/tla/DualCoreIpc.tla`：双核 AMP 邮箱与电源门禁。状态覆盖
-  INITED/RELEASED/READY 引导、两核 SPSC 环、Core 1 idle/busy、
+  INITED/RELEASED/READY 引导、两核 SPSC 环、Core 1 idle/busy 与 gate ack、
   RUN/DEEP_SLEEP/BROWNOUT 电源态。`Messages={1,2,3}`、`Capacity=2`、
   `MaxMessages=3` 的界内穷举检查 `received \o ring = sent`（不丢、不重、不乱序）、
-  gated 时 Core 1 必须 ready+idle+环空、brownout 必清 gated、release 前不可
-  gate。断电/上电过程中的旧消息、非原子 64 字节拷贝和 D-Cache 一致性不在模型内，
-  由 CBMC 的 slot 边界和 HIL 覆盖。
+  gated 时 Core 1 必须 ready+idle+环空且已 ack 请求、brownout 必清 gated、
+  release 前不可 gate。断电/上电过程中的旧消息、非原子 64 字节拷贝和 D-Cache
+  一致性不在模型内，由 CBMC 的 slot 边界和 HIL 覆盖。
 - `formal/tla/ProfileGet.tla`：profile GET 的 `SnapshotSpec`。在 4 slot（2 槽
   ring 加一个备用扇区、每扇区 2 槽）的界内实例上，append、reset 和两趟扫描
   交错；GET 先取 head/entries/next_sequence 快照，两趟都从快照推导物理槽并
@@ -341,10 +341,10 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   generation/counts 和 journal replay 计数；把 buffered shadow 丢掉的 C mutant
   必须失败。
 - `formal/tla/replay/DualCoreIpcTrace.tla`：双核邮箱的确定性边界 trace
-  （init、release、ready、两次 send、两次 recv、idle、gate）。TLC 导出 8 步
-  trace，`formal/tla/replay/replay.py` 逐步驱动 `components/ipc/amp/dualcore.c`，
-  比较 sent/received/ring 计数、idle、release、ready 和 gate 结果；把 head
-  前进量从 1 改成 2 的 C mutant 必须失败。
+  （init、release、ready、两次 send、两次 recv、gate 请求、idle、ack、gate）。
+  TLC 导出 10 步 trace，`formal/tla/replay/replay.py` 逐步驱动
+  `components/ipc/amp/dualcore.c`，比较 sent/received/ring 计数、idle、release、
+  ready 和 gate 结果；把 head 前进量从 1 改成 2 的 C mutant 必须失败。
 - `formal/tla/replay/BlockTransferTrace.tla`：block transfer 的确定性边界
   trace（完整传输、重复块、越序块、完成后的块、新 NORMAL GET 重新开始）。
   TLC 导出 14 步 trace，`replay.py` 逐步驱动

@@ -103,14 +103,23 @@ def dual_core_npu_contract(ctx):
 
     # Both images are registered with non-rising measured ceilings.
     budgets = read(repo / "tools/elf_budgets.toml")
-    for name, rom in (("arc_diag_node_core0", 13836),
-                      ("arc_diag_node_core1", 2088)):
+    for name, rom in (("arc_diag_node_core0", 14412),
+                      ("arc_diag_node_core1", 2112)):
         assert f'name = "{name}"' in budgets, f"{name} missing from elf_budgets"
         block = budgets.split(f'name = "{name}"', 1)[1].split("[[target]]", 1)[0]
         assert f"rom_limit = {rom}" in block
         assert "rom_tolerance = 0" in block
-    assert "rom_bytes = 13836" in read(root / "product.toml")
-    assert "rom_bytes = 2088" in read(root / "product.toml")
+    assert "rom_bytes = 14412" in read(root / "product.toml")
+    assert "rom_bytes = 2112" in read(root / "product.toml")
+
+    # Per-slot MPU isolation: the composition root starts with every module
+    # region disabled and the vector table installs a MemManage handler.
+    main_c = read(root / "core0/main.c")
+    assert "nd_mpu_disable_slots" in main_c
+    startup = read(repo / "infra/soc/nxp/mcxn947/startup.c")
+    assert "MemManage_Handler" in startup
+    assert "ND_SHCSR_MEMFAULTENA" in read(
+        repo / "infra/soc/nxp/mcxn947/mpu.c")
 
     # The linker map is the proof that the arena is a real .bss object.
     link_map = repo / "build/ci-arc_diag_node/core0.map"
@@ -118,6 +127,8 @@ def dual_core_npu_contract(ctx):
         text = link_map.read_text(encoding="utf-8", errors="replace")
         assert ".bss.s_npu_tensor_arena" in text
         assert "s_npu_tensor_arena" in text
+        assert "MemManage_Handler" in text
+        assert "nd_mpu_disable_slots" in text
 
     # No vendor NPU SDK may leak into the domain layer.
     for path in (repo / "domains").rglob("*.[ch]"):
@@ -207,7 +218,11 @@ def profile_m_mpu_slots(ctx):
         assert register in mpu
     assert 'dsb 0xf' in mpu
     assert 'isb 0xf' in mpu
-    assert "nd_mpu_configure_slot(" in main
+    # Per-slot isolation: boot starts with no module region enabled, the
+    # loader selects one slot at a time, and MemManage is unmasked.
+    assert "ND_SHCSR_MEMFAULTENA" in mpu
+    assert "nd_mpu_select_slot(" in mpu
+    assert "nd_mpu_disable_slots(" in main
 
     # The linked ELF, when the build tree is beside the repository, carries
     # both symbols the W4-05 linkage proof names.
@@ -216,5 +231,6 @@ def profile_m_mpu_slots(ctx):
     if elf.is_file() and nm is not None:
         symbols = subprocess.check_output(
             [nm, "--defined-only", str(elf)], text=True)
-        assert "nd_mpu_configure_slot" in symbols
+        assert "nd_mpu_disable_slots" in symbols
+        assert "MemManage_Handler" in symbols
         assert "nd_edge_ai_module_slots" in symbols

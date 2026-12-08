@@ -22,7 +22,7 @@ struct nd_amp_ipc {
     volatile uint32_t core1_ready;
     volatile uint32_t core1_idle;
     volatile uint32_t core0_gate;
-    volatile uint32_t reserved0;
+    volatile uint32_t core1_gate_ack;
     volatile uint32_t reserved1;
     _Alignas(ND_AMP_IPC_CACHE_LINE) struct nd_amp_ring core0_to_core1;
     _Alignas(ND_AMP_IPC_CACHE_LINE) struct nd_amp_ring core1_to_core0;
@@ -90,9 +90,21 @@ static void ring_reset(struct nd_amp_ring *ring)
 
 static uint32_t ring_used(const struct nd_amp_ring *ring)
 {
-    uint32_t head = load_acquire(&ring->head);
-    uint32_t tail = load_acquire(&ring->tail);
-    return head - tail;
+    /* Read head, tail, then head again: the producer only moves head, so a
+     * stable head makes head-tail a consistent count. A moving snapshot is
+     * retried, and the result is clamped to the capacity so a preempted read
+     * can never underflow to UINT32_MAX. */
+    for (uint32_t attempt = 0u; attempt < 4u; attempt++) {
+        uint32_t head = load_acquire(&ring->head);
+        uint32_t tail = load_acquire(&ring->tail);
+        uint32_t again = load_acquire(&ring->head);
+
+        if (head == again) {
+            uint32_t used = head - tail;
+            return used <= ring->capacity ? used : ring->capacity;
+        }
+    }
+    return ring->capacity;
 }
 
 int nd_amp_ring_push(nd_amp_ring_t *ring, const nd_ipc_msg_t *message)
@@ -182,6 +194,13 @@ nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
         return NULL;
     }
     ipc = (struct nd_amp_ipc *)(void *)storage->bytes;
+    /* Warm reset with retained SRAM: re-attach to the published blob instead
+     * of wiping a live peer's handshake. A cold init starts from an absent or
+     * stale magic/version. */
+    if (load_acquire(&ipc->magic) == ND_AMP_MAGIC
+        && load_acquire(&ipc->version) == ND_AMP_VERSION) {
+        return ipc;
+    }
     ring_reset(&ipc->core0_to_core1);
     ring_reset(&ipc->core1_to_core0);
     ipc->version = ND_AMP_VERSION;
@@ -189,7 +208,7 @@ nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
     ipc->core1_ready = 0u;
     ipc->core1_idle = 0u;
     ipc->core0_gate = 0u;
-    ipc->reserved0 = 0u;
+    ipc->core1_gate_ack = 0u;
     ipc->reserved1 = 0u;
     /* Publish the magic last: an attaching core never sees a half-built blob. */
     store_release(&ipc->magic, ND_AMP_MAGIC);
@@ -261,10 +280,19 @@ int nd_amp_core1_is_ready(const nd_amp_ipc_t *ipc)
 
 int nd_amp_core1_set_idle(nd_amp_ipc_t *ipc, int idle)
 {
-    if (ipc == NULL) {
+    if (ipc == NULL || load_acquire(&ipc->core1_ready) != 1u) {
         return -1;
     }
     store_release(&ipc->core1_idle, idle != 0 ? 1u : 0u);
+    if (idle != 0) {
+        /* An idle published after the gate request is the park ack; one
+         * published before it does not count. */
+        if (load_acquire(&ipc->core0_gate) == 1u) {
+            store_release(&ipc->core1_gate_ack, 1u);
+        }
+    } else {
+        store_release(&ipc->core1_gate_ack, 0u);
+    }
     nd_port_ipc_doorbell_ring();
     return 0;
 }
@@ -279,6 +307,8 @@ int nd_amp_core0_request_gate(nd_amp_ipc_t *ipc)
     if (ipc == NULL) {
         return -1;
     }
+    /* A fresh request invalidates any ack left by the previous gate. */
+    store_release(&ipc->core1_gate_ack, 0u);
     store_release(&ipc->core0_gate, 1u);
     nd_port_ipc_doorbell_ring();
     return 0;
@@ -290,8 +320,24 @@ int nd_amp_core0_release_gate(nd_amp_ipc_t *ipc)
         return -1;
     }
     store_release(&ipc->core0_gate, 0u);
+    store_release(&ipc->core1_gate_ack, 0u);
     nd_port_ipc_doorbell_ring();
     return 0;
+}
+
+int nd_amp_core1_ack_gate(nd_amp_ipc_t *ipc)
+{
+    if (ipc == NULL || load_acquire(&ipc->core0_gate) != 1u) {
+        return -1;
+    }
+    store_release(&ipc->core1_gate_ack, 1u);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core0_gate_acked(const nd_amp_ipc_t *ipc)
+{
+    return ipc != NULL && load_acquire(&ipc->core1_gate_ack) == 1u;
 }
 
 int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc)
@@ -302,6 +348,12 @@ int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc)
 int nd_amp_core0_can_gate(const nd_amp_ipc_t *ipc)
 {
     if (ipc == NULL) {
+        return 0;
+    }
+    if (load_acquire(&ipc->core0_gate) != 1u) {
+        return 0;
+    }
+    if (load_acquire(&ipc->core1_gate_ack) != 1u) {
         return 0;
     }
     if (load_acquire(&ipc->core1_release) != 1u) {
@@ -324,7 +376,7 @@ int nd_amp_core0_can_gate(const nd_amp_ipc_t *ipc)
 
 int nd_amp_core0_send(nd_amp_ipc_t *ipc, const nd_ipc_msg_t *message)
 {
-    if (ipc == NULL) {
+    if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {
         return -1;
     }
     return nd_amp_ring_push(&ipc->core0_to_core1, message);
