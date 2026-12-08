@@ -254,26 +254,38 @@ def security_mode_lookup(ctx):
     "a security request with verification choice 4, with ciphertext plus "
     "SID_MAC on an unconnected link, and a unicast plaintext ACTION on the "
     "broadcast-time object 0x40007F00 each return the expected "
-    "SECURITY_Response DAR; connected, a SID_MAC ciphertext request and a "
-    "plaintext RN request are served through the ESAM model, and a wrong MAC "
+    "SECURITY_Response DAR; a security choice of 0x02 is rejected with DAR 1 "
+    "before the wrapped ACTION runs; connected, a SID_MAC ciphertext request and "
+    "a plaintext RN request are served through the ESAM model, and a wrong MAC "
     "is rejected with DAR 15",
     ("dl698", "security"),
 )
 def security_request_checks(ctx):
     attack_attach = b"\xff\xff"
+    # Inner ACTION-Request-Normal on OI 0x5000 (the repro red-team frame) with
+    # an RN verification tail: choice 0x02 used to map to NONE, run the inner
+    # ACTION, and only fail while wrapping the response (DAR 255).
+    attack_inner = bytes.fromhex("070101500003000000")
+    attack = (
+        bytes([0x10, 0x02, len(attack_inner)])
+        + attack_inner
+        + bytes([0x01, 0x10])
+        + bytes(range(16))
+    )
     denied = ctx.run(
-        cycles=8,
+        cycles=6,
         scenario=(
             f"at 1 uart 0 {_security_request(0x00, protocol.get_request(1, 0xF1010200), 0x04)}\n"
             f"at 2 uart 0 {_security_request(0x01, CIPHER_BLOCK, 0x00)}\n"
             f"at 3 uart 0 {_security_request(0x00, protocol.action_request(3, 0x4000, 0x7F, mode=0), 0x01)}\n"
             f"at 4 uart 0 {_security_sid_mac_attach(protocol.get_request(4, 0x80000400), attack_attach, 1)}\n"
+            f"at 5 uart 0 {_frame(attack).hex()}\n"
         ),
     )
     assert denied.exit_code == 0, f"firmware_sim exited {denied.exit_code}"
     apdus = _apdus(denied)
     assert [apdu.hex() for apdu in apdus] == [
-        "90020100", "90020f00", "90020300", "90020f00"
+        "90020100", "90020f00", "90020300", "90020f00", "90020100"
     ], [apdu.hex() for apdu in apdus]
 
     inner = protocol.get_request(2, 0x80000400)
