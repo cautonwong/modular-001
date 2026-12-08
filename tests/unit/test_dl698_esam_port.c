@@ -279,9 +279,10 @@ static void test_report_ack_verifies_and_fails_silently(void)
     verify(&req, &rsp);
     TEST_ASSERT_EQUAL_INT(0, rsp.result); /* silent, not an error */
 
+    /* An abnormal chip is not an ack: the failed check stays failed. */
     nd_mbase_esam_chip_abnormal(&block) = ND_STATUS_SET;
     verify(&req, &rsp);
-    TEST_ASSERT_EQUAL_INT(1, rsp.result); /* an abnormal chip still acks */
+    TEST_ASSERT_EQUAL_INT(0, rsp.result);
 }
 
 static void test_rn_mac_compares_the_chip_mac(void)

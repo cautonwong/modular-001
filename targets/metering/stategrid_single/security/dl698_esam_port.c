@@ -137,8 +137,8 @@ static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
 }
 
 /* A report ack is verified against the report random data held by the meter
- * base; the legacy flow read the four MAC bytes at RN+1 and accepted a chip
- * failure once the chip had been flagged abnormal. */
+ * base; the four MAC bytes are read at RN+1. A chip flagged abnormal is not
+ * an ack: the check must fail closed. */
 static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
                              const nd_dl698_esam_verify_req_t *req,
                              nd_dl698_esam_verify_rsp_t *rsp)
@@ -162,9 +162,6 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     input.MAC_data = (uint8_t *)req->rn + 1;
     input.MAC_len = ESAM_MAC_LEN;
     result = check_upreport_esam_rn_mac(esam->instance, &input, &output);
-    if (nd_mbase_esam_chip_abnormal(nd_mb_mbase(esam->instance)) == ND_STATUS_SET) {
-        result = 1;
-    }
     if (result < 0) {
         rsp->result = 0;
         nd_secure_wipe(rn_buf, sizeof(rn_buf));
