@@ -230,6 +230,7 @@ int nd_esam_transceive_step(nd_esam_t *dev, nd_esam_async_t *op,
         return 0;
 
     case ESAM_ASYNC_ATTEMPT_CS:
+        op->busy = 0u;
         chip_select(dev, 0);
         op->polls = ND_ESAM_TIMEOUT_POLLS;
         op->wait_until_us = now_us + ND_ESAM_CS_SETTLE_US;
@@ -368,7 +369,7 @@ uint32_t nd_esam_async_wait_us(const nd_esam_async_t *op)
 
 int nd_esam_async_result(const nd_esam_async_t *op)
 {
-    if (op == NULL || op->power_down != 0u) {
+    if (op == NULL || op->power_down != 0u || op->err != 0u) {
         return 0;
     }
     return (int)(((uint16_t)op->header[0] << 8) | op->header[1]);

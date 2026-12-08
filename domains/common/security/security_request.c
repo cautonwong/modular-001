@@ -19,6 +19,11 @@ int nd_security_request_check(const nd_security_request_t *request)
         return ND_SECURITY_REQUEST_DENIED;
     }
 
+    if ((request->security_choice != ND_SECURITY_CHOICE_PLAIN)
+        && (request->security_choice != ND_SECURITY_CHOICE_CIPHER)) {
+        return ND_SECURITY_REQUEST_DENIED;
+    }
+
     judge = !(request->report_response
               || (request->sa_type == ND_SECURITY_SA_BROADCAST)
               || (request->sa_type == ND_SECURITY_SA_GROUP));

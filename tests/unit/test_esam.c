@@ -170,7 +170,7 @@ static void test_reply_payload_and_status_word(void)
     TEST_ASSERT_EQUAL_UINT16(9, rx_calls);
 }
 
-static void test_bad_lrc_still_reports_the_status_word(void)
+static void test_bad_lrc_fails_closed(void)
 {
     static const uint8_t head[4] = {0x80, 0x36, 0x00, 0xFF};
     static const uint8_t data[2] = {0x01, 0x02};
@@ -187,7 +187,7 @@ static void test_bad_lrc_still_reports_the_status_word(void)
     reply[7] = 0x00;
     reply_len = 8;
 
-    TEST_ASSERT_EQUAL_INT(0x9000,
+    TEST_ASSERT_EQUAL_INT(0,
                           nd_esam_transceive(dev, head, data, 2, out, &len));
     TEST_ASSERT_EQUAL_UINT16(2, len);
     TEST_ASSERT_EQUAL_INT(0, nd_esam_link_ok(dev));
@@ -207,10 +207,11 @@ static void test_unknown_header_is_not_accepted(void)
     reply[4] = 0x01;
     reply_len = 5;
 
-    TEST_ASSERT_EQUAL_INT(0x1234,
+    TEST_ASSERT_EQUAL_INT(0,
                           nd_esam_transceive(dev, head, data, 2, out, &len));
     TEST_ASSERT_EQUAL_INT(0, nd_esam_link_ok(dev));
-    TEST_ASSERT_EQUAL_UINT16(5, rx_calls);
+    TEST_ASSERT_EQUAL_UINT16(5u + (ND_ESAM_ATTEMPTS - 1) * ND_ESAM_TIMEOUT_POLLS,
+                             rx_calls);
 }
 
 static void test_silence_times_out_three_attempts(void)
@@ -275,7 +276,7 @@ static void test_reply_length_is_clamped(void)
     reply[4] = 0xFF;
     reply_len = 5;
 
-    TEST_ASSERT_EQUAL_INT(0x9000,
+    TEST_ASSERT_EQUAL_INT(0,
                           nd_esam_transceive(dev, head, data, 2, out, &len));
     TEST_ASSERT_EQUAL_UINT16(ND_ESAM_MAX_APDU, len);
 }
@@ -327,7 +328,7 @@ int main(void)
     RUN_TEST(test_power_on_raises_cs_then_powers_the_rail);
     RUN_TEST(test_transmit_encodes_start_header_length_and_lrc);
     RUN_TEST(test_reply_payload_and_status_word);
-    RUN_TEST(test_bad_lrc_still_reports_the_status_word);
+    RUN_TEST(test_bad_lrc_fails_closed);
     RUN_TEST(test_unknown_header_is_not_accepted);
     RUN_TEST(test_silence_times_out_three_attempts);
     RUN_TEST(test_power_down_aborts_without_raising_cs);
