@@ -109,3 +109,12 @@ Date: 2026-12-06.
   total 仍下降。ENDSTATE 的 `< 3,000` 终态需要后续的 SoA 统一派发引擎
   （用生成的数据面表替换按对象类手写的 dispatch/编码路径），不在 W4-02 内
   延期，等待 planner 决策。
+
+## W5-00 amendment (2026-12-08)
+
+W5-00 对象模型第一波（M0/M1a/M1b/M1c/M3a）合入后实测 State Grid load
+span **190,724 B**、验收 **129/129**。post-merge 修复 `d4668942` 把 645
+record read 的长度按 8 位端口契约写，消除 ASan stack-buffer-overflow；
+`1b7e4299` 补 ACC-645-011..023 的矩阵行并把 acceptance-matrix evidence
+revision 升到 25。ROM 预算仍是 191,096 B（+128 B 容差），收紧到 190,724 B
+属于 W5-01 的收口项；100 KiB 红线未变，仍需操作者 A/B/C 决策。

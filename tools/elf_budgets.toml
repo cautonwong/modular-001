@@ -88,8 +88,9 @@ symbols = "stategrid/stategrid-objects.tsv"
 # (26,214 B) is the ceiling. The lease/table rewrite measures ROM 191,096 B
 # (191,100 B after the ceiling edit; the 128 B tolerance absorbs LTO partition
 # hashing), so the ceiling is 191,096 B + 128 B = 191,224 B, strictly below the
-# W4-01 191,728 B ceiling. The 128 B tolerance covers LTO partition hashing
-# across checkout paths.
+# W4-01 191,728 B ceiling. W5-00 measures 190,724 B; the ceiling stays
+# 191,096 B until the W5-01 tightening. The 128 B tolerance covers LTO
+# partition hashing across checkout paths.
 rom_limit = 191096
 rom_tolerance = 128
 ram_bytes = 32768

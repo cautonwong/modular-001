@@ -72,7 +72,7 @@ def document() -> dict:
                     "host:analyzer (-fanalyzer)",
                     "tools/ci_matrix.py host:sim-san (firmware_sim and "
                     "idis_host_runner)",
-                    "stategrid_single acceptance 116/116",
+                    "stategrid_single acceptance 129/129",
                     "idis_single acceptance 17/17",
                     "tools/checks/check_legacy_compat.py",
                 ],
@@ -131,7 +131,7 @@ def document() -> dict:
                     {
                         "item": "ADR-0008 State Grid dual-protocol floor",
                         "status": "deferred",
-                        "reason": "State Grid ROM 191,100 B exceeds the "
+                        "reason": "State Grid ROM 190,724 B exceeds the "
                                   "100 KiB budget and protocol LOC "
                                   "5,494 total / 4,861 code sit above the "
                                   "<3,000 SoA floor; RAM+stack 25,904 B "

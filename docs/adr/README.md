@@ -20,7 +20,7 @@
 | [ADR-0005](0005-rtc-nonblocking-runtime.md) | 非阻塞 RTC 运行时与休眠投票 | Accepted | worker 与 app 同优先级靠阻塞点串行；`app_poll_once()`、三环事件、`active_mask` 休眠门禁、异步存储/ESAM 步进机、LSE/LPTIM 单调时基与 128 B 掉电 delta |
 | [ADR-0006](0006-rom-budget-100-kib.md) | IDIS ROM 预算 100 KiB | Accepted | 四个镜像以 100 KiB（102,400 B）为上限，不裁 IRQ 传输和 Pack3 功能；链接断言、`ROM_BYTES`、ELF 预算和文档一致性 checker 共同强制 |
 | [ADR-0007](0007-formal-verification-consolidation.md) | 形式化验证收敛 | Accepted | CBMC 是唯一 C 源码有界验证器，十六个变异负例守门；退役 Frama-C/Eva 与 Lean；TLA+ 增加对生产 C 的 trace replay（6/6 模型有回放） |
-| [ADR-0008](0008-stategrid-single-budget-floor.md) | State Grid 单相表 ROM/RAM 物理下限 | Accepted | 非上涨预算实测 ROM 191,100 B（W4-02 收紧）/ RAM+stack 25,904 B（79.1%，已闭合；W2-02 时为 191,736 B / 33,494 B）；符号级地板 158,882 B（清零全部点名消费者）与 106,115 B（严格非协议）证明 100 KiB 需 W4–W8 重写；ADR-0006 的 100 KiB 只约束 IDIS |
+| [ADR-0008](0008-stategrid-single-budget-floor.md) | State Grid 单相表 ROM/RAM 物理下限 | Accepted | 非上涨预算实测 ROM 191,100 B（W4-02 收紧；W5-00 实测 190,724 B）/ RAM+stack 25,904 B（79.1%，已闭合；W2-02 时为 191,736 B / 33,494 B）；符号级地板 158,882 B（清零全部点名消费者）与 106,115 B（严格非协议）证明 100 KiB 需 W4–W8 重写；ADR-0006 的 100 KiB 只约束 IDIS |
 
 ## 维护规则
 

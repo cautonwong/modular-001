@@ -20,6 +20,7 @@ Red line: State Grid ROM load span `< 102,400 B`, measured as `_sidata`
 | `cda278a6` | M1b | 645 write FORMAT_01-0F: explicit branches, write table and `find_check_wt_fun` deleted | 3,594 | 3,476 | **190,788 B** | 122/122, diffs=0 |
 | `9065f478` | M1c | 645 parameter read: `dl645_read_di` entry, `nd_sg645_lookup` rows, one FORMAT_00-10 switch | 5,016 | 5,008 | **190,768 B** | 122/122, diffs=0 |
 | `b58a0d7d` | M3a | 645 record/load DI mapping from `stategrid_645.yaml` rows; legacy capture arrays moved to the generated table | 2,092 | 2,062 | **190,736 B** | 129/129, diffs=0 |
+| `d4668942`/`1b7e4299` | post-merge | 645 record read length 2 B -> 1 B; ACC-645-011..023 matrix rows and evidence revision 25 | 0 | 0 | **190,724 B** | 129/129, clean-clone ok |
 
 `2c456b15` attribution (LTO symbols): deleted `dl645rd_date` 54 +
 `dl645rd_time` 40 + `dl645rd_datetime` 84 + `dl645rd_chgtime` 122 =
