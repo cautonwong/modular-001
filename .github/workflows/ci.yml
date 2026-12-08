@@ -6,31 +6,54 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # The ROM, stack and warning baselines are pinned to the reference
+    # environment: Ubuntu 22.04 (gcc 11.4, clang 14), CMake 4.2.1 and the
+    # Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0. ubuntu-latest (24.04)
+    # ships gcc 13 and apt CMake 3.28, which drift those numbers.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build gcc clang minisat default-jre-headless
-      # Pin the toolchain so ROM budget numbers cannot drift with the apt package.
-      - name: Cache ARM GNU toolchain
-        id: arm-toolchain
+          sudo apt-get install -y ninja-build gcc clang minisat default-jre-headless
+          python3 -m pip install --user cmake==4.2.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check host toolchain
+        run: |
+          cmake --version | grep -F 'cmake version 4.2.1'
+          test "$(gcc -dumpfullversion)" = "11.4.0"
+          clang --version | grep -F 'clang version 14.'
+      # Pin the ARM compiler to the reference Zephyr SDK. The arm-zephyr-eabi
+      # tarball is the official 1.0.1 release asset; its SHA-256 is pinned so
+      # the ROM ledger cannot drift with another 14.3 build.
+      - name: Cache Zephyr arm-zephyr-eabi toolchain
+        id: zephyr-toolchain
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi
-          key: arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi
-      - name: Install ARM GNU toolchain
-        if: steps.arm-toolchain.outputs.cache-hit != 'true'
+          path: ${{ runner.temp }}/zephyr-sdk-1.0.1
+          key: zephyr-sdk-1.0.1-arm-zephyr-eabi-21b85981
+      - name: Install Zephyr arm-zephyr-eabi toolchain
+        if: steps.zephyr-toolchain.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/arm-toolchain.tar.xz" \
-            https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi.tar.xz
-          tar -xJf "$RUNNER_TEMP/arm-toolchain.tar.xz" -C "$RUNNER_TEMP"
-      - name: Put ARM GNU toolchain on PATH
-        run: echo "$RUNNER_TEMP/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o "$RUNNER_TEMP/arm-zephyr-eabi.tar.xz" \
+            https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz
+          echo "21b85981cb5a1818d9bc53d82af80f208946ec038b982ff1907287572ed3a634  $RUNNER_TEMP/arm-zephyr-eabi.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zephyr-sdk-1.0.1"
+          tar -xJf "$RUNNER_TEMP/arm-zephyr-eabi.tar.xz" -C "$RUNNER_TEMP/zephyr-sdk-1.0.1"
+      - name: Put Zephyr toolchain on PATH
+        run: |
+          mkdir -p "$RUNNER_TEMP/zephyr-bin"
+          for tool in gcc g++ cpp ar ranlib ld objcopy objdump nm size readelf strings strip; do
+            ln -sf "$RUNNER_TEMP/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-$tool" \
+              "$RUNNER_TEMP/zephyr-bin/arm-none-eabi-$tool"
+          done
+          echo "$RUNNER_TEMP/zephyr-bin" >> "$GITHUB_PATH"
+      - name: Check ARM toolchain
+        run: arm-none-eabi-gcc --version | grep -F '14.3.0'
       # Pin CBMC 5.12: tools/check_formal.sh pins the property count of every
-      # stage, so the solver version cannot drift. Ubuntu 24.04 apt ships
-      # 5.95.1, so install the jammy package and verify its checksum.
+      # stage, so the solver version cannot drift. The runner's apt solver is
+      # not pinned, so install the jammy package and verify its checksum.
       - name: Cache CBMC
         id: cbmc
         uses: actions/cache@v4
