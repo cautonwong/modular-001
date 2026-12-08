@@ -248,6 +248,9 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_ed25519")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()
+    if(name STREQUAL "test_ota_verify")
+        target_link_libraries(${name} PRIVATE blade_ed25519)
+    endif()
     if(name STREQUAL "test_ai_runner")
         target_sources(${name} PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/support/ai_model_fixture.c

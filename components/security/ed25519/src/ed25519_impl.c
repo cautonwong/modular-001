@@ -13,6 +13,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "components/services/ota_verify/ota_verify.h"
 
@@ -579,6 +580,14 @@ static int ge_unpack(ge_t *out, const uint8_t encoded[32], int negate,
     if (!fe_equal(&check, &num)) {
         return -1;
     }
+    {
+        fe_t zero;
+
+        fe_zero(&zero);
+        if ((sign != 0u) && fe_equal(&out->x, &zero)) {
+            return -1; /* RFC 8032 5.1.3: x == 0 and x_0 == 1 */
+        }
+    }
     if (fe_parity(&out->x) != (uint8_t)(sign ^ (uint8_t)(negate != 0))) {
         fe_t zero;
 
@@ -707,6 +716,20 @@ int nd_ed25519_verify(const uint8_t pk[32], const uint8_t sig[64],
     curve_init(&curve);
     if (ge_unpack(&negated_public, pk, 1, &curve) != 0) {
         return -1;
+    }
+    /* A public key in the torsion subgroup (order 1, 2, 4 or 8) makes the
+     * verification equation satisfiable for arbitrary messages. [8]P is the
+     * identity exactly for those keys. */
+    {
+        static const uint8_t cofactor[32] = { 8u };
+        static const uint8_t identity[32] = { 1u };
+        ge_t cofactored;
+
+        ge_scalarmult(&cofactored, cofactor, &negated_public, &curve.d2);
+        ge_pack(encoded, &cofactored);
+        if (memcmp(encoded, identity, sizeof(identity)) == 0) {
+            return -1;
+        }
     }
     if (ge_unpack(&base, s_base_point, 0, &curve) != 0) {
         return -1;
