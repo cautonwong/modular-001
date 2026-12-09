@@ -28,5 +28,6 @@
 # Segment LAST (field 0x4002) with no active transfer: dropped, not applied.
 02 40 de ad
 02 40 01 02 03 04 05 06 07 08
-# Time tag a full day in the future: rejected by nd698_time_tag_check.
-07 d0 01 02 00 01 00 00 00 ff
+# Time tag with wildcard date fields: no position on the clock, so it must
+# not pass the tag check through the underflowed 0xFFFE... conversion.
+01 ff ff ff ff 00 00 00 00 00 00
