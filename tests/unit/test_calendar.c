@@ -69,6 +69,10 @@ static void test_total_day_matches_legacy_formula(void)
     /* The four-digit year keeps 2100 distinct: 100 years, 25 leaps. */
     TEST_ASSERT_EQUAL_UINT32(36526, nd_calendar_total_day(1, 1, 2100));
     TEST_ASSERT_EQUAL_UINT32(36526 + 59, nd_calendar_total_day(1, 3, 2100));
+    /* Out-of-domain inputs fail closed. */
+    TEST_ASSERT_EQUAL_UINT32(0, nd_calendar_total_day(1, 0, 2026));
+    TEST_ASSERT_EQUAL_UINT32(0, nd_calendar_total_day(1, 13, 2026));
+    TEST_ASSERT_EQUAL_UINT32(0, nd_calendar_total_day(1, 1, 1999));
 }
 
 static void test_total_minutes_combines_day_hour_and_minute(void)

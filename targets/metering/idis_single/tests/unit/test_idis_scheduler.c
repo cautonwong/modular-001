@@ -247,6 +247,16 @@ static void test_more_calendars_than_slots_is_refused(void)
                                   &objects.scripts, port, 16, &now));
 }
 
+/* No calendars at all is a configuration error, not a silent no-op. */
+static void test_no_calendars_is_refused(void)
+{
+    nd_datetime_t now = {.year = 2026, .month = 1, .day = 1};
+
+    TEST_ASSERT_EQUAL_INT(-1, nd_idis_scheduler_on_second_multi(
+                                  &objects.scheduler, NULL, 0,
+                                  &objects.scripts, port, 16, &now));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -255,6 +265,7 @@ int main(void)
     RUN_TEST(test_multi_runs_each_calendar_once);
     RUN_TEST(test_two_active_calendars_dedup_per_calendar);
     RUN_TEST(test_more_calendars_than_slots_is_refused);
+    RUN_TEST(test_no_calendars_is_refused);
     RUN_TEST(test_no_schedule_does_nothing);
     return UNITY_END();
 }

@@ -311,6 +311,21 @@ static void test_timebase_rejects_invalid_width(void)
                                       ND_TIMEBASE_SOURCE_LSE, 33u));
 }
 
+/* A 32-bit counter uses the full mask and still credits one tick across the
+ * 32-bit rollover. */
+static void test_timebase_32bit_counter_uses_the_full_mask(void)
+{
+    nd_timebase_t *timebase =
+        nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE, 32u);
+
+    TEST_ASSERT_NOT_NULL(timebase);
+    (void)nd_timebase_update(timebase, 0xFFFFFFFEu, ND_TIMEBASE_SOURCE_LSE);
+    (void)nd_timebase_update(timebase, 0xFFFFFFFFu, ND_TIMEBASE_SOURCE_LSE);
+    uint64_t before = nd_timebase_ticks(timebase);
+    (void)nd_timebase_update(timebase, 0x00000000u, ND_TIMEBASE_SOURCE_LSE);
+    TEST_ASSERT_EQUAL_UINT64(1u, nd_timebase_ticks(timebase) - before);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -332,6 +347,7 @@ int main(void)
     RUN_TEST(test_timebase_source_fault_credits_no_time);
     RUN_TEST(test_timebase_deadlines);
     RUN_TEST(test_timebase_16bit_counter_wraps_at_16_bits);
+    RUN_TEST(test_timebase_32bit_counter_uses_the_full_mask);
     RUN_TEST(test_timebase_rejects_invalid_width);
     return UNITY_END();
 }
