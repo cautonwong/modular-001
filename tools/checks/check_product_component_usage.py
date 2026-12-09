@@ -231,11 +231,13 @@ def source_claims(index):
             if root.is_file():
                 candidates = [root]
             elif root.is_dir():
-                candidates = sorted(root.rglob("*.c"))
+                candidates = sorted(
+                    list(root.rglob("*.c")) + list(root.rglob("*.S"))
+                    + list(root.rglob("*.s")) + list(root.rglob("*.asm")))
             else:
                 candidates = []
             for source in candidates:
-                if source.suffix == ".c":
+                if source.suffix in (".c", ".S", ".s", ".asm"):
                     raw.setdefault(os.path.normpath(str(source)), set()).add(name)
         for source in product_manifest.unit_sources(component, index):
             delivered.setdefault(os.path.normpath(str(source)), set()).add(name)
