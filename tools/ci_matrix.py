@@ -115,6 +115,15 @@ def target_kind(path: Path) -> str:
     return "skip"
 
 
+def parallel_jobs() -> str:
+    return str(os.cpu_count() or 1)
+
+
+def ccache_args() -> list[str]:
+    """Use the compiler cache when the environment provides one."""
+    return ["-DCMAKE_C_COMPILER_LAUNCHER=ccache"] if shutil.which("ccache") else []
+
+
 def configure_build(matrix: Matrix, target: Path, root: Path,
                     build_root: Path, suffix: str = "",
                     defines: tuple[str, ...] = ()) -> Path | None:
@@ -125,6 +134,7 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
                  "-DFREERTOS_KERNEL_DIR=" + os.environ.get(
                      "FREERTOS_KERNEL_DIR",
                      str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]
+    configure += ccache_args()
     configure += list(defines)
     if not matrix.run(f"{target.name}:configure{suffix}", configure):
         return None
@@ -319,9 +329,11 @@ def main() -> int:
     build_root = root / "build"
     host_build = build_root / "ci-host"
     matrix.run("host:configure", ["cmake", "-S", str(root / "tests"),
-                                 "-B", str(host_build), "-G", "Ninja"])
+                                 "-B", str(host_build), "-G", "Ninja",
+                                 *ccache_args()])
     matrix.run("host:build", ["cmake", "--build", str(host_build)])
     matrix.run("host:test", ["ctest", "--test-dir", str(host_build),
+                             "-j", parallel_jobs(),
                              "--output-on-failure"])
 
     strict_build = build_root / "ci-strict"
@@ -329,10 +341,12 @@ def main() -> int:
                                          "-B", str(strict_build), "-G", "Ninja",
                                          "-DCMAKE_BUILD_TYPE=Debug",
                                          "-DBLADE_BUILD_SIM=OFF",
+                                         *ccache_args(),
                                          f"-DCMAKE_C_FLAGS={STRICT_FLAGS}",
                                          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"])
     matrix.run("host:strict-build", ["cmake", "--build", str(strict_build)])
     matrix.run("host:strict-test", ["ctest", "--test-dir", str(strict_build),
+                                    "-j", parallel_jobs(),
                                     "--output-on-failure"])
 
     analyzer_build = build_root / "ci-analyzer"
@@ -363,12 +377,14 @@ def main() -> int:
     matrix.run("host:sim-san-configure", ["cmake", "-S", str(root / "tests"),
                                           "-B", str(sim_build), "-G", "Ninja",
                                           "-DCMAKE_BUILD_TYPE=Debug",
+                                          *ccache_args(),
                                           f"-DCMAKE_C_FLAGS={SIM_SANITIZER_FLAGS}",
                                           "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"])
     matrix.run("host:sim-san-build", ["cmake", "--build", str(sim_build),
                                       "--target", "firmware_sim",
                                       "idis_host_runner"])
     matrix.run("host:sim-san-test", ["ctest", "--test-dir", str(sim_build),
+                                     "-j", parallel_jobs(),
                                      "-R", "firmware_sim|firmware_acceptance",
                                      "--output-on-failure"])
     run_target_acceptance(matrix, root / "targets" / "metering" / "idis_single", sim_build,
