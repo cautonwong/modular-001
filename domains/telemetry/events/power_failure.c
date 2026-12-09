@@ -53,17 +53,26 @@ int nd_power_failure_off(nd_power_failure_state_t *state,
     return 0;
 }
 
+/* Wall-clock seconds in 64 bits: the uint32 minute count overflows across a
+ * century/day boundary and the int32 subtraction then wraps. */
+static uint64_t wall_seconds(const nd_datetime_t *datetime)
+{
+    return (uint64_t)nd_calendar_total_day(datetime->day, datetime->month,
+                                           datetime->year) * 86400u
+           + (uint64_t)datetime->hour * 3600u
+           + (uint64_t)datetime->minute * 60u + datetime->second;
+}
+
 uint32_t nd_power_failure_on(nd_power_failure_state_t *state,
                              const nd_datetime_t *now)
 {
     if (state == NULL || now == NULL || !state->active) {
         return 0;
     }
-    int32_t minutes = (int32_t)(nd_calendar_total_minutes(now)
-                                - nd_calendar_total_minutes(&state->off_time));
-    int32_t seconds = minutes * 60 + (int32_t)now->second
-        - (int32_t)state->off_time.second;
-    uint32_t duration = seconds > 0 ? (uint32_t)seconds : 0;
+    uint64_t on_seconds = wall_seconds(now);
+    uint64_t off_seconds = wall_seconds(&state->off_time);
+    uint64_t delta = on_seconds > off_seconds ? on_seconds - off_seconds : 0u;
+    uint32_t duration = delta > UINT32_MAX ? UINT32_MAX : (uint32_t)delta;
     state->last_duration = duration;
     if (state->count < 0xFFFF) {
         state->count++;
