@@ -52,6 +52,9 @@ int main(void)
         if (nd_rn8615_mailbox_core1_pending() != 0) {
             nd_rn8615_mailbox_core1_ack();
         }
+        if ((board_monotonic_ticks() & 0x3FFu) == 0u) {
+            board_watchdog_kick();
+        }
         while (nd_amp_core1_recv(ipc, &message) == 1) {
             if (message.kind == BOARD_IPC_POLICY) {
                 protection_set_threshold(&protection, (uint32_t)message.value);

@@ -51,6 +51,7 @@ void nd_rn8615_system_init(void)
     }
 #endif
     nd_rn8615_irq_init();
+    nd_rn8615_mpu_setup();
 }
 
 uint32_t nd_rn8615_reset_flags(void)

@@ -10,6 +10,7 @@ int main(void)
     for (;;) {
         uint32_t start;
 
+        board_watchdog_kick();
         app_tick();
         (void)app_poll_once(app_core_instance());
         start = board_monotonic_ticks();

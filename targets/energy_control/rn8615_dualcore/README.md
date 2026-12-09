@@ -9,9 +9,9 @@ Core 1's non-cacheable SRAM and ring the MAILBOX full bit as the doorbell.
 
 | Image | Runtime | Flash | RAM | Measured ROM |
 | --- | --- | --- | --- | --- |
-| `core0_baremetal` | bare metal | `0x00000000` | `0x10000000` | 6,500 B |
-| `core0_freertos` | FreeRTOS 11.3.3 | `0x00000000` | `0x10000000` | 10,072 B |
-| `core1` | bare metal | `0x80000000` | `0x90000000` | 6,556 B |
+| `core0_baremetal` | bare metal | `0x00000000` | `0x10000000` | 6,780 B |
+| `core0_freertos` | FreeRTOS 11.3.3 | `0x00000000` | `0x10000000` | 10,344 B |
+| `core1` | bare metal | `0x80000000` | `0x90000000` | 6,844 B |
 
 Shared AMP blob: `0x9000F000` (2 KiB reserved, 1,344 B used), `NOLOAD` in both
 linker scripts. Every image asserts a load span below 100 KiB and the measured

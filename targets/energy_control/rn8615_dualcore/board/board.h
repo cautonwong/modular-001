@@ -102,6 +102,7 @@ uint32_t board_hold_up_ms(void);
 uint32_t board_monotonic_ticks(void);
 uint32_t board_sample_current_milliamp(uint32_t tick);
 void board_console_write(const char *text);
+void board_watchdog_kick(void);
 int board_console_read_byte(uint8_t *byte);
 int board_core1_release(void);
 int board_core1_hold(void);

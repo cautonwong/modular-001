@@ -28,6 +28,8 @@ void board_init(void)
      * FreeRTOS re-programs the compare register in its own setup hook. */
     (void)nd_rn8615_lptim_start(0u);
     nd_rn8615_irq_global_enable(1);
+    /* Independent fail-safe: the polling entries kick it from task context. */
+    nd_rn8615_wdt_start(2000u);
 }
 
 uint32_t board_hold_up_ms(void)
@@ -62,6 +64,11 @@ void board_console_write(const char *text)
 int board_console_read_byte(uint8_t *byte)
 {
     return nd_rn8615_uart_try_read(BOARD_CONSOLE_UART, byte);
+}
+
+void board_watchdog_kick(void)
+{
+    nd_rn8615_wdt_kick();
 }
 
 int board_core1_release(void)

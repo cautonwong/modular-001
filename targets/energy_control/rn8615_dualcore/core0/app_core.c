@@ -165,6 +165,7 @@ static void poll_lvd(void)
 int app_poll_once(nd_app_core_t *app)
 {
     (void)app;
+    board_watchdog_kick();
     poll_ipc();
     poll_console();
     poll_lvd();
