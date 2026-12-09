@@ -216,6 +216,7 @@ foreach(src ${TEST_SOURCES})
     if(src MATCHES "/targets/metering/idis_single/tests/unit/"
        OR name STREQUAL "test_dlms_assoc"
        OR name STREQUAL "test_dlms_apdu"
+       OR name STREQUAL "test_profile_generic"
        OR name STREQUAL "test_axdr")
         target_link_libraries(${name} PRIVATE blade_idis_skeleton)
     endif()
