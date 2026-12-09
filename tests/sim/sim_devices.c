@@ -36,6 +36,7 @@ static int sim_eeprom_bus_read(void *ctx, uint8_t device, uint16_t addr,
 {
     (void)ctx;
     (void)device;
+    perf_probe_eeprom_read();
     return nd_store_read(file_store_port(&eeprom_store), addr, buf, len);
 }
 

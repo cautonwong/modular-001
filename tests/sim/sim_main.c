@@ -169,7 +169,8 @@ static void usage(const char *program)
            "[--trace PATH] [--scenario PATH] [--start-time "
            "'YYYY-MM-DD HH:MM:SS'] [--uart-tx PATH] [--uart-tx-hex PATH] "
            "[--relay-log PATH] [--backlight-log PATH] [--lcd-log PATH] "
-           "[--arena-size BYTES] [--fail-malloc N] [--verbose]\n",
+           "[--arena-size BYTES] [--fail-malloc N] [--perf-json PATH] "
+           "[--verbose]\n",
            program);
 }
 
@@ -237,6 +238,8 @@ static int parse_args(int argc, char **argv)
                 fprintf(stderr, "firmware_sim: --fail-malloc must be positive\n");
                 return -1;
             }
+        } else if (strcmp(argv[i], "--perf-json") == 0 && i + 1 < argc) {
+            g_sim.perf_json_path = argv[++i];
         } else if (strcmp(argv[i], "--verbose") == 0) {
             g_sim.verbose = 1;
         } else if (strcmp(argv[i], "--help") == 0) {
@@ -340,6 +343,9 @@ int main(int argc, char **argv)
 
     sim_stats_stack_high_water(stack_painted == 0 ? sim_stack_high_water() : 0);
     sim_stats_report();
+    if (g_sim.perf_json_path != NULL) {
+        perf_probe_write(g_sim.perf_json_path, instance);
+    }
 
     sim_trace_printf("[sim] mallocs=%u", nd_sim_malloc_count());
     if (ret != 0) {

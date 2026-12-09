@@ -1,0 +1,17 @@
+# firmware_sim deterministic performance baseline.
+# Deterministic counters are exact: any growth fails. The CRC median is
+# a wall-clock guardrail with a conservative noise ceiling.
+# Refresh with tools/checks/check_perf_baseline.py --update.
+[deterministic]
+eeprom_reads = 21
+passes = 600
+param_probes_total = 115215
+param_ids = 586
+firmware_sim_pass_count = 600
+sg_report_eeprom_reads_per_pass = 0.035
+sg_param_lookup_probes_avg = 196.612628
+[crc]
+noise_percent = 35
+dl698_crc16_ns_per_128b = 1441.295
+[visibility]
+sim_wall_ms = 748.591

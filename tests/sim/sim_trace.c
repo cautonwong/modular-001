@@ -146,6 +146,7 @@ int nd_sim_should_stop(stategrid_context_t *instance)
 void nd_sim_after_run(stategrid_context_t *instance)
 {
     (void)instance;
+    perf_probe_pass();
     sim_uart_drain();
 }
 
