@@ -15,7 +15,9 @@ the recipe and the measured ELF gate cannot drift.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -325,6 +327,110 @@ def elf_budget_table() -> dict:
     return {entry["name"]: entry for entry in data.get("target", [])}
 
 
+HARNESS_ROOTS = ("tests", "formal")
+SOURCE_ROOTS = ("domains", "components", "infra")
+
+
+def harness_text(root: Path) -> str:
+    """Every text file a test or formal harness may use to name a source."""
+    chunks = []
+    for base in HARNESS_ROOTS:
+        paths = sorted((root / base).rglob("*")) if (root / base).is_dir() else []
+        for path in paths:
+            if path.is_file() and path.stat().st_size <= 2 * 1024 * 1024:
+                chunks.append(path.read_text(encoding="utf-8",
+                                             errors="replace"))
+    for tests_dir in sorted(root.glob("targets/*/*/tests")):
+        for path in sorted(tests_dir.rglob("*")):
+            if path.is_file() and path.stat().st_size <= 2 * 1024 * 1024:
+                chunks.append(path.read_text(encoding="utf-8",
+                                             errors="replace"))
+    return "\n".join(chunks)
+
+
+def reachability_report(as_json: bool = False) -> int:
+    """Report components no product selects and sources nothing compiles.
+
+    Read-only: the audit proves what a deletion leaves behind. A source is
+    harness-compiled when a file under tests/, formal/ or a target's tests/
+    names its repo-relative path (direct source list or an #include of the
+    .c). Vendor trees are not owned sources.
+    """
+    index = component_index()
+    selected_components: set = set()
+    selected_sources: set = set()
+    errors: list[str] = []
+    for product_file in product_paths():
+        components, product_errors = closure(product_file, index)
+        errors.extend(product_errors)
+        selected_components.update(components)
+        for name in components:
+            component = index.get(name)
+            if component is not None:
+                for source in component_sources(component, index):
+                    selected_sources.add(source.relative_to(ROOT).as_posix())
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+
+    manifests = sorted(((entry.get("_file"), name)
+                        for name, entry in index.items()), key=lambda row: row[1])
+    unselected = [(name, Path(path).relative_to(ROOT).as_posix())
+                  for path, name in manifests if name not in selected_components]
+
+    owned = []
+    for base in SOURCE_ROOTS:
+        for source in sorted((ROOT / base).rglob("*.c")):
+            parts = source.relative_to(ROOT).parts
+            if "tests" in parts or "third_party" in parts or "vendor" in parts:
+                continue
+            owned.append(source.relative_to(ROOT).as_posix())
+    harness = harness_text(ROOT)
+    glob_dirs = set(re.findall(r"\$\{BLADE_ROOT\}/([^\"\s]+?)/\*", harness))
+
+    def harness_compiled(rel: str) -> bool:
+        return rel in harness or any(rel.startswith(dir_ + "/")
+                                     for dir_ in glob_dirs)
+
+    selected_owned = [rel for rel in owned if rel in selected_sources]
+    harness_only = [rel for rel in owned
+                    if rel not in selected_sources and harness_compiled(rel)]
+    unreachable = [rel for rel in owned
+                   if rel not in selected_sources and not harness_compiled(rel)]
+
+    report = {
+        "components": {
+            "total": len(manifests),
+            "selected": len(selected_components),
+            "unselected": [{"name": name, "manifest": path}
+                           for name, path in unselected],
+        },
+        "sources": {
+            "owned": len(owned),
+            "selected": len(selected_owned),
+            "harness_only": harness_only,
+            "unreachable": unreachable,
+        },
+    }
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
+    print(f"component manifests: {report['components']['total']} "
+          f"({report['components']['selected']} selected by >= 1 product.toml, "
+          f"{len(unselected)} unselected)")
+    for name, manifest in unselected:
+        print(f"  unselected component {name}: {manifest}")
+    print(f"owned sources: {len(owned)} .c under domains/, components/, infra/")
+    print(f"  selected by a product: {len(selected_owned)}")
+    print(f"  harness-only: {len(harness_only)}")
+    print(f"  unreachable: {len(unreachable)}")
+    for rel in harness_only:
+        print(f"  harness-only source {rel}")
+    for rel in unreachable:
+        print(f"  unreachable source {rel}")
+    return 0
+
+
 def check_product(path: Path, index: dict) -> list[str]:
     errors: list[str] = []
     try:
@@ -509,7 +615,17 @@ def main() -> int:
     parser.add_argument("--cmake", metavar="PRODUCT")
     parser.add_argument("--output", metavar="FILE")
     parser.add_argument("--self-check", action="store_true")
+    parser.add_argument("--reachability-report", action="store_true",
+                        help="report unselected components and unreachable "
+                             "owned sources; no files are written")
+    parser.add_argument("--json", action="store_true",
+                        help="emit the reachability report as JSON")
     args = parser.parse_args()
+
+    if args.reachability_report:
+        return reachability_report(as_json=args.json)
+    if args.json:
+        parser.error("--json applies to --reachability-report")
 
     if args.self_check:
         return self_check()
