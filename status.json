@@ -1,4 +1,5 @@
 {
+  "elf_budgets_sha256": "cd82e9bc1af44f61f4eae0bdfadd156e855a9ece13b189d3ea4db47903f1f121",
   "endstate": "v0.7",
   "gates": [
     {
@@ -27,9 +28,9 @@
     },
     {
       "evidence": [
-        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (87,376 / 87,568 / 91,564 / 92,184 B load span)",
-        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node ROM 13,644 B with the Profile M slot table and ARMv8-M MPU linked",
-        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,384 B and core1 1,596 B within budget",
+        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (88,652 / 89,052 / 93,052 / 93,672 B load span)",
+        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node ROM 14,700 B with the Profile M slot table and ARMv8-M MPU linked",
+        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B and core1 1,832 B within budget",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
       ],
       "id": "G3",
