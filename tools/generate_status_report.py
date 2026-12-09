@@ -341,8 +341,8 @@ def main() -> int:
                         help="prove the validator rejects bad manifests")
     parser.add_argument("--elf-budgets-json", type=Path, metavar="FILE",
                         help="measured budgets from check_elf_budgets.py "
-                             "--json; --write stores its numbers and digest, "
-                             "--verify fails on any drift")
+                             "--json; --write stores its numbers and the "
+                             "measurement digest, --verify fails on any drift")
     args = parser.parse_args()
     if args.write and args.verify:
         parser.error("choose --write or --verify")
@@ -355,7 +355,12 @@ def main() -> int:
         try:
             raw = args.elf_budgets_json.read_bytes()
             elf_budgets = json.loads(raw)["targets"]
-            elf_sha256 = hashlib.sha256(raw).hexdigest()
+            # Bind the measurement payload, not the provenance line: a fresh
+            # build at a later commit keeps the same digest when nothing moved,
+            # while any measured number or ELF hash still changes it.
+            elf_sha256 = hashlib.sha256(
+                json.dumps(elf_budgets, sort_keys=True,
+                           separators=(",", ":")).encode()).hexdigest()
         except (OSError, KeyError, json.JSONDecodeError) as error:
             print(f"{args.elf_budgets_json}: {error}", file=sys.stderr)
             return 1
