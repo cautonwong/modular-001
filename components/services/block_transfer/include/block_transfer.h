@@ -15,7 +15,7 @@ typedef enum {
 typedef struct {
     uint8_t active;        /* 0 = FALSE, 1 = TRUE */
     uint16_t total_blocks; /* TotalBlocks (> 0 when active) */
-    uint16_t next_block;   /* 1 .. total_blocks + 1 */
+    uint32_t next_block;   /* 1 .. total_blocks + 1 (65536 is representable) */
 } nd_bt_view_t;
 
 typedef enum {
@@ -23,7 +23,7 @@ typedef enum {
     ND_BT_REJECT = -1, /* Invalid(n): state UNCHANGED */
 } nd_bt_result_t;
 
-#define ND_BT_STORAGE_BYTES 8u
+#define ND_BT_STORAGE_BYTES 12u
 typedef union {
     uint8_t bytes[ND_BT_STORAGE_BYTES];
     uintptr_t align;

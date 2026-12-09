@@ -124,9 +124,9 @@ static void test_release_rejects_length_mismatch(void)
                                   &req));
 }
 
-/* A tag dated after `now` is not a valid recent tag; the subtraction must
- * not wrap it into "just arrived". */
-static void test_valid_time_tag_is_future_checked(void)
+/* The legacy contract, pinned by ACC-LC-004, keeps a concrete future tag
+ * valid: the tag is the intended execution time, not a lower bound. */
+static void test_concrete_future_time_tag_stays_valid(void)
 {
     const uint8_t apdu[] = { ND698_SVC_GET_REQUEST, 1, 0x42, 0x00, 0x00,
                              0x01, 0x00, 0x01, 0x07, 0xd0, 0x01, 0x02,
@@ -139,6 +139,23 @@ static void test_valid_time_tag_is_future_checked(void)
                                  (nd_span_t){ apdu, sizeof(apdu) }, 1, 1000,
                                  &req));
     TEST_ASSERT_EQUAL_UINT16(11, req.time_tag.len);
+    TEST_ASSERT_EQUAL_UINT8(1, req.header.time_tag_valid);
+}
+
+/* A wildcard date has no position on the clock; its underflowed conversion
+ * must not pass as a far-future tag. */
+static void test_wildcard_time_tag_is_invalid(void)
+{
+    const uint8_t apdu[] = { ND698_SVC_GET_REQUEST, 1, 0x42, 0x00, 0x00,
+                             0x01, 0x00, 0x01, 0xff, 0xff, 0xff, 0xff,
+                             0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(0, nd698_request_parse(
+                                 (nd_span_t){ apdu, sizeof(apdu) }, 1,
+                                 0xfffeae80u, &req));
     TEST_ASSERT_EQUAL_UINT8(2, req.header.time_tag_valid);
 }
 
@@ -219,7 +236,8 @@ int main(void)
     RUN_TEST(test_set_normal_parses_value_length);
     RUN_TEST(test_release_parses_tag);
     RUN_TEST(test_release_rejects_length_mismatch);
-    RUN_TEST(test_valid_time_tag_is_future_checked);
+    RUN_TEST(test_concrete_future_time_tag_stays_valid);
+    RUN_TEST(test_wildcard_time_tag_is_invalid);
     RUN_TEST(test_past_time_tag_is_invalid);
     RUN_TEST(test_get_record_rejects_short_body);
     RUN_TEST(test_get_list_rejects_truncated_count_form);

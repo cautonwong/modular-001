@@ -1,7 +1,12 @@
 #include "unity.h"
 
+#include <string.h>
+
+#include "components/protocol/dlms/include/nd_cosem_port.h"
+#include "components/protocol/dlms/include/nd_dlms_apdu.h"
 #include "components/protocol/dlms/include/nd_dlms_assoc.h"
 #include "components/protocol/dlms/include/nd_dlms_security.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_dlms.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -91,10 +96,77 @@ static void test_frame_counter_rejects_replay(void)
 static void test_tx_counter_increments(void)
 {
     nd_dlms_security_ctx_t security = {0};
+    uint32_t fc = 0xFFFFu;
 
-    TEST_ASSERT_EQUAL_UINT32(0, nd_dlms_security_next_tx(&security));
-    TEST_ASSERT_EQUAL_UINT32(1, nd_dlms_security_next_tx(&security));
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_security_next_tx(&security, &fc));
+    TEST_ASSERT_EQUAL_UINT32(0, fc);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_security_next_tx(&security, &fc));
+    TEST_ASSERT_EQUAL_UINT32(1, fc);
     TEST_ASSERT_EQUAL_UINT32(2, security.fc_tx);
+
+    /* The counter stops before 0xFFFFFFFF instead of repeating a nonce. */
+    security.fc_tx = UINT32_MAX - 1u;
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_security_next_tx(&security, &fc));
+    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX - 1u, fc);
+    TEST_ASSERT_EQUAL_INT(-1, nd_dlms_security_next_tx(&security, &fc));
+    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, security.fc_tx);
+    TEST_ASSERT_EQUAL_INT(-1, nd_dlms_security_next_tx(&security, &fc));
+}
+
+static void test_idis_lls_checks_password(void)
+{
+    nd_idis_dlms_t dlms;
+    nd_dlms_aarq_t request = aarq(ND_DLMS_AUTH_LLS);
+    uint8_t pdu[128];
+    size_t length = 0;
+
+    nd_idis_dlms_init(&dlms, NULL);
+    memcpy(dlms.security.hls_secret, "SECRET_PW", 8);
+    request.max_rx_pdu = 512;
+    request.max_tx_pdu = 512;
+    request.auth_value_len = 8;
+
+    memcpy(request.auth_value, "WRONG_PW", 8);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aarq(&request, pdu, sizeof(pdu),
+                                                      &length));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ACCESS_DENIED,
+                          nd_idis_dlms_aarq(&dlms, pdu, length, 16));
+    TEST_ASSERT_EQUAL_INT(ND_DLMS_ASSOC_IDLE, dlms.assoc.state);
+    TEST_ASSERT_EQUAL_UINT8(0, dlms.associated);
+    TEST_ASSERT_FALSE(nd_dlms_assoc_can_access(&dlms.assoc, 16));
+
+    memcpy(request.auth_value, "SECRET_PW", 8);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aarq(&request, pdu, sizeof(pdu),
+                                                      &length));
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_idis_dlms_aarq(&dlms, pdu, length, 16));
+    TEST_ASSERT_EQUAL_INT(ND_DLMS_ASSOC_ASSOCIATED, dlms.assoc.state);
+    TEST_ASSERT_EQUAL_UINT8(1, dlms.associated);
+    TEST_ASSERT_TRUE(nd_dlms_assoc_can_access(&dlms.assoc, 16));
+}
+
+static void test_idis_hls_failure_stays_unassociated(void)
+{
+    nd_idis_dlms_t dlms;
+    nd_dlms_aarq_t request = aarq(ND_DLMS_AUTH_HLS_GMAC);
+    uint8_t pdu[128];
+    size_t length = 0;
+
+    nd_idis_dlms_init(&dlms, NULL);
+    request.max_rx_pdu = 512;
+    request.max_tx_pdu = 512;
+    request.auth_value_len = 8;
+    memset(request.auth_value, 0xAA, 8);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aarq(&request, pdu, sizeof(pdu),
+                                                      &length));
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_idis_dlms_aarq(&dlms, pdu, length, 16));
+    TEST_ASSERT_EQUAL_INT(ND_DLMS_ASSOC_HLS_CHALLENGE, dlms.assoc.state);
+    TEST_ASSERT_EQUAL_UINT8(0, dlms.associated);
+
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ACCESS_DENIED,
+                          nd_idis_dlms_hls_verify(&dlms, 0));
+    TEST_ASSERT_EQUAL_INT(ND_DLMS_ASSOC_IDLE, dlms.assoc.state);
+    TEST_ASSERT_EQUAL_UINT8(0, dlms.associated);
+    TEST_ASSERT_FALSE(nd_dlms_assoc_can_access(&dlms.assoc, 16));
 }
 
 int main(void)
@@ -106,5 +178,7 @@ int main(void)
     RUN_TEST(test_release_and_invalid_request);
     RUN_TEST(test_frame_counter_rejects_replay);
     RUN_TEST(test_tx_counter_increments);
+    RUN_TEST(test_idis_lls_checks_password);
+    RUN_TEST(test_idis_hls_failure_stays_unassociated);
     return UNITY_END();
 }

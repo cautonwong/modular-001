@@ -834,5 +834,6 @@ int main(void)
     RUN_TEST(test_set_broadcast_rejected);
     RUN_TEST(test_action_then_get_deny_quirk);
     RUN_TEST(test_action_then_get_success);
+    RUN_TEST(test_get_list_denied_item_keeps_next_oad);
     return UNITY_END();
 }

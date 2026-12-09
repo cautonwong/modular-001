@@ -52,7 +52,10 @@ typedef struct {
 int nd_dlms_security_accept_fc(nd_dlms_security_ctx_t *ctx, uint32_t frame_counter,
                                int broadcast);
 
-/* Returns the current TX counter, then increments it. */
-uint32_t nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx);
+/* Returns 0 and stores the next TX counter, or -1 once the counter is
+ * exhausted. 0xFFFFFFFF is never handed out: a nonce that wraps or repeats
+ * destroys the AES-GCM guarantee. */
+int nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx,
+                             uint32_t *frame_counter);
 
 #endif

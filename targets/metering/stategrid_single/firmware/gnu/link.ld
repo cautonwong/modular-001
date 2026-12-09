@@ -9,12 +9,14 @@ ENTRY(Reset_Handler)
  * the explicit nd698_lease_t FSM. The link check measures ROM 191,096 B and
  * static RAM 24,276 B; with the 1,628 B worst-case call-graph stack the image
  * is at 25,904 B = 79.1% of RAM, so the ENDSTATE RAM+stack bound (26,214 B) is
- * the ceiling. The ROM ceiling is 191,096 B + 128 B = 191,224 B, strictly
- * below the W4-01 191,728 B ceiling. W5-00 measures 190,724 B; the ceiling
- * stays 191,096 B until the W5-01 tightening.
+ * the ceiling. The ROM ceiling is 191,498 B + 128 B = 191,626 B, strictly
+ * below the W4-01 191,728 B ceiling. W5-00 measured 190,724 B; POLISH-3's
+ * 698/645 protocol-safety fixes measure 191,498 B (main measured 191,202 B),
+ * so the ceiling holds that measurement until the W5-01 tightening owns the
+ * reduction.
  * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
  * RAM closure and approves the 128 B LTO toolchain tolerance. */
-__w0_02_rom_budget = 191096;
+__w0_02_rom_budget = 191498;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -59,6 +61,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 191096 B ceiling + 128 B LTO tolerance (191224 B)")
+       "ROM budget exceeded: 191498 B ceiling + 128 B LTO tolerance (191626 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24276 B")

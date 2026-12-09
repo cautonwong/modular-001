@@ -378,7 +378,7 @@ static void handle_session(nd698_engine_t *engine, uint16_t offset,
     uint8_t service = request->service;
     int rc;
 
-    if ((offset >= engine->apdu_len) || (engine->apdu_len - offset < 2u)) {
+    if ((offset >= engine->apdu_len) || (engine->apdu_len - offset < 2)) {
         inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, fields);
         return;
     }

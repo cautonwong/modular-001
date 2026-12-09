@@ -7,3 +7,10 @@
 01100014000204000100022351
 0110000a00020400640032b3da
 010300060002240a
+# Read FC 03 spanning cell_temp_min and both registers of lifetime_energy_wh
+# (start 0x0005, qty 3); a strict first-block lookup returns EXC_ADDRESS.
+# The last two bytes are CRC placeholders (the fuzzer repairs them).
+0103000500030000
+# Write FC 10 block ending on the unmapped 0x000D: the whole request must be
+# rejected before the first register is written.
+0110000a00040811112222333344440000

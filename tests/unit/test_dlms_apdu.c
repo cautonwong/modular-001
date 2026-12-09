@@ -182,6 +182,24 @@ static void test_aare_decode_roundtrip(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(encoded.auth_value, decoded.auth_value, 8);
 }
 
+static void test_aare_lls_decode_roundtrip(void)
+{
+    nd_dlms_aare_t encoded = {.result = 0, .diagnostic = 0,
+                              .auth = ND_DLMS_AUTH_LLS,
+                              .auth_value_len = 8};
+    nd_dlms_aare_t decoded;
+    uint8_t buffer[96];
+    size_t length = 0;
+
+    memcpy(encoded.auth_value, "SECRET_PW", 8);
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aare(&encoded, buffer,
+                                                      sizeof(buffer), &length));
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_decode_aare(buffer, length, &decoded));
+    TEST_ASSERT_EQUAL_UINT8(ND_DLMS_AUTH_LLS, decoded.auth);
+    TEST_ASSERT_EQUAL_UINT8(8, decoded.auth_value_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(encoded.auth_value, decoded.auth_value, 8);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -193,5 +211,6 @@ int main(void)
     RUN_TEST(test_aare_success_matches_green_book);
     RUN_TEST(test_aare_hls_matches_green_book);
     RUN_TEST(test_aare_decode_roundtrip);
+    RUN_TEST(test_aare_lls_decode_roundtrip);
     return UNITY_END();
 }

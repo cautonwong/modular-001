@@ -28,19 +28,35 @@ int nd_idis_dlms_aarq(nd_idis_dlms_t *dlms, const uint8_t *pdu, size_t length,
     aarq.client_sap = client_sap;
     aarq.security_policy = dlms->security.policy;
     aarq.security_suite = dlms->security.suite;
+    /* Low-level security is a password check, not a challenge: the wrong
+     * secret must never reach an associated state. */
+    if (aarq.auth == ND_DLMS_AUTH_LLS) {
+        if ((aarq.auth_value_len == 0u)
+            || (aarq.auth_value_len > sizeof(dlms->security.hls_secret))
+            || (memcmp(aarq.auth_value, dlms->security.hls_secret,
+                       aarq.auth_value_len) != 0)) {
+            return ND_ERR_ACCESS_DENIED;
+        }
+    }
     if (nd_dlms_assoc_begin(&dlms->assoc, &aarq) != 0) {
         return ND_ERR_ACCESS_DENIED;
     }
-    dlms->associated = 1;
+    dlms->associated =
+        (dlms->assoc.state == ND_DLMS_ASSOC_ASSOCIATED) ? 1u : 0u;
     return ND_OK;
 }
 
 int nd_idis_dlms_hls_verify(nd_idis_dlms_t *dlms, int verified)
 {
-    if (dlms == NULL || nd_dlms_assoc_hls_verify(&dlms->assoc, verified) != 0) {
+    int rc;
+
+    if (dlms == NULL) {
         return ND_ERR_ACCESS_DENIED;
     }
-    return ND_OK;
+    rc = nd_dlms_assoc_hls_verify(&dlms->assoc, verified);
+    dlms->associated =
+        (dlms->assoc.state == ND_DLMS_ASSOC_ASSOCIATED) ? 1u : 0u;
+    return rc == 0 ? ND_OK : ND_ERR_ACCESS_DENIED;
 }
 
 int nd_idis_dlms_release(nd_idis_dlms_t *dlms)
