@@ -35,7 +35,10 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # POLISH-1: the B-04 power FSM exits, the B-01 pulse rollback, the B-02
 # torn-slot guard and the B-03 erase-port fix add 148 B of measured ROM
 # (87,272 -> 87,420 B).
-rom_limit = 87420
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 88652 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 88652
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 41548
@@ -52,7 +55,10 @@ map = "ci-idis_single-baremetal-irq/idis_baremetal_irq.map"
 analysis = ["ci-idis_single-baremetal-irq"]
 # W0-FIX-2: true .ci stack 45,120 B; ceiling is the measured 43,092 B.
 # POLISH-1: +144 B of measured ROM (87,680 -> 87,824 B).
-rom_limit = 87824
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 89052 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 89052
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 43092
@@ -77,7 +83,10 @@ analysis = ["ci-idis_single-freertos-poll"]
 # are checked against the linked arrays plus the 64 B context frame
 # (app 3,128/3,328, worker 1,896/2,048).
 # POLISH-1: +148 B of measured ROM (91,660 -> 91,808 B).
-rom_limit = 91808
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 93052 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 93052
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47724
@@ -101,7 +110,10 @@ analysis = ["ci-idis_single-freertos-irq"]
 # W0-FIX-2: true .ci stack 4,248 B; measured ceiling 50,276 B = 76.7%.
 # POLISH-1: +348 B of measured ROM (92,300 -> 92,648 B); the LTO partition
 # placed the new storage/FSM code less favourably in this variant.
-rom_limit = 92648
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 93672 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 93672
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50276
@@ -127,12 +139,16 @@ symbols = "stategrid_single-objects.tsv"
 # POLISH-3 records the protocol-safety measurement: the 698/645 bounds and
 # time-tag fixes plus the interrogate follow-ups (RSD/RCSD span bounds, ESAM
 # sign offset, segment guards) raise ROM from 191,202 B (main) to 191,630 B
-# measured. The ceiling moves to 191,599 B + 128 B = 191,727 B, still
-# strictly below the W4-01 191,728 B ceiling with 97 B of LTO-hash headroom.
-# POLISH-5's W5-01 tightening owns the reduction toward the 102,400 B
-# ENDSTATE target. The 128 B tolerance covers LTO partition hashing across
+# measured, with the ceiling at 191,599 B + 128 B = 191,727 B.
+# POLISH-4 (2026-12-09) records the B-05..B-12 correctness fixes (Gregorian
+# calendar, PQ/timebase, seasons/DST, freeze grid, profile range, scheduler
+# dedup, EEPROM span, demand sum) at 191,782 B measured. Under the temporary
+# ADR-0008 waiver approved by the planner, the ceiling moves to 191,782 B +
+# 128 B = 191,910 B. The waiver expires at POLISH-5, whose W5-01 unit must
+# retire it and return ROM strictly below 191,096 B while closing RAM+stack
+# at 26,214 B. The 128 B tolerance covers LTO partition hashing across
 # checkout paths.
-rom_limit = 191599
+rom_limit = 191782
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 28520

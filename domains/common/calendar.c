@@ -5,18 +5,13 @@ static const uint8_t month_days[13] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31
 static const uint16_t month_start[13] = {0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
 
 /* Gregorian rule: a century year is a leap year only when divisible by 400,
- * so 2100 is not a leap year. */
+ * so 2100 is not a leap year. For year % 400 in [0, 399] the only multiples
+ * of four that are centuries are 100, 200 and 300, so one division suffices. */
 static int is_leap(uint16_t year)
 {
-    return (year % 4u == 0u)
-        && ((year % 100u != 0u) || (year % 400u == 0u));
-}
+    uint32_t r = year % 400u;
 
-/* Leap years in [1, year - 1]. */
-static uint32_t leap_days_before(uint32_t year)
-{
-    uint32_t last = year - 1u;
-    return last / 4u - last / 100u + last / 400u;
+    return (r & 3u) == 0u && r != 100u && r != 200u && r != 300u;
 }
 
 uint8_t nd_calendar_bcd(uint8_t value)
@@ -61,16 +56,22 @@ int nd_calendar_time_valid(const nd_datetime_t *datetime)
 
 uint32_t nd_calendar_total_day(uint8_t day, uint8_t month, uint16_t year)
 {
-    if (month < 1 || month > 12 || year < 2000u || year > 9999u) {
+    uint32_t y;
+    uint32_t result;
+
+    if (month < 1 || month > 12 || year < 2000u) {
         return 0;
     }
-    /* Full four-digit year: the two-digit shortcut repeated 2100 over 2000.
-     * month_start[] is the non-leap column, so a leap year adds its 29th
-     * February only after month two. */
-    uint32_t result = (uint32_t)day + month_start[month]
-                      + (uint32_t)(year - 2000u) * 365u
-                      + (leap_days_before(year) - leap_days_before(2000u));
-
+    /* Full four-digit year. month_start[] is the non-leap column, so the
+     * current year's 29 February is added after month two. The prior-year
+     * count is closed-form: (y + 3) / 4 counts every fourth year since 2000
+     * and the rare correction removes the century years (2100, 2200, ...)
+     * that are multiples of four but not of 400. */
+    y = (uint32_t)(year - 2000u);
+    result = (uint32_t)day + month_start[month] + y * 365u + (y + 3u) / 4u;
+    if (year > 2100u) {
+        result -= ((year - 1u) / 100u - 19u) - ((year - 1u) / 400u - 4u);
+    }
     if (is_leap(year) && month > 2) {
         result++;
     }

@@ -58,18 +58,12 @@ uint8_t nd_freeze_bill_date_valid(const nd_freeze_bill_date_t *bill)
     return (uint8_t)(bill->day >= 1 && bill->day <= 31 && bill->hour <= 23);
 }
 
-static uint32_t hour_index(const nd_datetime_t *datetime)
-{
-    return nd_calendar_total_day(datetime->day, datetime->month, datetime->year)
-           * 24u + datetime->hour;
-}
-
 uint8_t nd_freeze_bill_due(const nd_datetime_t *now,
                            const nd_datetime_t *last_bill,
                            const nd_freeze_bill_date_t *bill)
 {
-    nd_datetime_t scheduled;
-    uint32_t scheduled_hour;
+    uint8_t day;
+    uint8_t month_end;
 
     if (!nd_freeze_bill_date_valid(bill)) {
         return 0;
@@ -77,21 +71,19 @@ uint8_t nd_freeze_bill_due(const nd_datetime_t *now,
     if (now->second != 0 || now->minute != 0) {
         return 0;
     }
-
-    scheduled = *now;
     /* Match the backfill: a billing day past the month's end settles on its
      * last day. Comparing the raw day made the live check never fire in
      * February while the backfill replayed an invalid date. */
-    scheduled.day = bill->day;
-    uint8_t month_end = nd_calendar_days_in_month(now->month, now->year);
-    if (scheduled.day > month_end) {
-        scheduled.day = month_end;
+    month_end = nd_calendar_days_in_month(now->month, now->year);
+    day = bill->day;
+    if (day > month_end) {
+        day = month_end;
     }
-    scheduled.hour = bill->hour;
-    scheduled_hour = hour_index(&scheduled);
-
-    return (uint8_t)(hour_index(now) == scheduled_hour
-                     && hour_index(last_bill) != scheduled_hour);
+    return (uint8_t)(now->day == day && now->hour == bill->hour
+                     && !(last_bill->year == now->year
+                          && last_bill->month == now->month
+                          && last_bill->day == day
+                          && last_bill->hour == bill->hour));
 }
 
 _Static_assert(sizeof(struct nd_freeze_instant)

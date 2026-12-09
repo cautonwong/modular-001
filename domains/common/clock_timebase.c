@@ -5,21 +5,14 @@
 struct nd_timebase {
     uint64_t ticks;
     uint32_t last_raw;
+    uint32_t mask;
     nd_timebase_source_t source;
-    uint8_t raw_bits;
     uint8_t initialized;
     uint8_t fault;
 };
 
 _Static_assert(sizeof(struct nd_timebase) <= sizeof(nd_timebase_storage_t),
                "timebase storage too small");
-
-static uint32_t raw_mask(const struct nd_timebase *timebase)
-{
-    return timebase->raw_bits >= 32u
-               ? 0xFFFFFFFFu
-               : (uint32_t)((1u << timebase->raw_bits) - 1u);
-}
 
 nd_timebase_t *nd_timebase_init(nd_timebase_storage_t *storage,
                                 nd_timebase_source_t source, uint8_t raw_bits)
@@ -32,8 +25,10 @@ nd_timebase_t *nd_timebase_init(nd_timebase_storage_t *storage,
     }
     timebase->ticks = 0u;
     timebase->last_raw = 0u;
+    timebase->mask = raw_bits >= 32u
+                         ? 0xFFFFFFFFu
+                         : (uint32_t)((1u << raw_bits) - 1u);
     timebase->source = source;
-    timebase->raw_bits = raw_bits;
     timebase->initialized = 0u;
     timebase->fault = 0u;
     return timebase;
@@ -48,7 +43,7 @@ int nd_timebase_update(nd_timebase_t *timebase, uint32_t raw,
     if (timebase == NULL) {
         return 0;
     }
-    mask = raw_mask(timebase);
+    mask = timebase->mask;
     masked = raw & mask;
     if (timebase->initialized == 0u) {
         timebase->last_raw = masked;

@@ -125,3 +125,24 @@ record read 的长度按 8 位端口契约写，消除 ASan stack-buffer-overflo
 `1b7e4299` 补 ACC-645-011..023 的矩阵行并把 acceptance-matrix evidence
 revision 升到 25。ROM 预算仍是 191,096 B（+128 B 容差），收紧到 190,724 B
 属于 W5-01 的收口项；100 KiB 红线未变，仍需操作者 A/B/C 决策。
+
+## POLISH-3 / POLISH-4 amendments (2026-12-09)
+
+POLISH-3 的 698/645 协议安全修复与 interrogate 跟进项把 GNU link-check ROM
+实测推到 191,630 B；经 planner 批准，`rom_limit` 临时定为 191,599 B
+（+128 B 容差 = 191,727 B，仍严格低于 W4-01 的 191,728 B）。
+
+POLISH-4 的 B-05..B-12 正确性修复（Gregorian 日历、PQ 与时基、季节/DST、
+冻结网格、profile range、调度器去重、EEPROM 16 位 span、demand 求和）复测
+ROM **191,782 B**。经 planner 于 2026-12-09 批准临时豁免：`rom_limit` 定为
+191,782 B（+128 B 容差 = 191,910 B），高于 W4-01 红线，仅限 POLISH-4。
+该豁免在 POLISH-5 到期，W5-01 单元必须撤销它：把 State Grid ROM 收回严格
+低于 191,096 B，同时把 RAM+stack 压到 26,214 B（80%）以内。100 KiB 红线
+未变，仍待操作者 A/B/C 决策。
+
+IDIS 同源说明：POLISH-4 的 B-05..B-08（Gregorian 日历、季节/DST、PQ）被 IDIS
+profile 共用，四个 IDIS 变体实测 ROM 为 88,652 / 89,052 / 93,052 / 93,672 B，
+均仍严格小于 100 KiB（102,400 B）链接断言，但超出 W0-FIX-2 的实测钉子约
+1.1 KB。经同一临时豁免框架，`rom_limit` 重钉到上述实测值（各 +128 B 容差），
+W5-01 一并收回。
+
