@@ -1,28 +1,26 @@
 /* V85XXP link-check memory map, derived from V85XX_flash.icf. */
 ENTRY(Reset_Handler)
 
-/* W0-02 measured GNU link-check baseline. W1-04/W2-02/W4-01/W4-02 lower
+/* W0-02 measured GNU link-check baseline. W1-04/W2-02/W4-01/W4-02/W5-01 lower
  * these ceilings against the original W0-02 numbers, and no change may raise
  * them above the original 191,736 B.
  * W4-02 replaced the three duplicated 698 engine arenas with three compact
  * per-link slots plus one owner-serialized shared APDU work area, now held by
- * the explicit nd698_lease_t FSM. The link check measures ROM 191,096 B and
- * static RAM 24,276 B; with the 1,628 B worst-case call-graph stack the image
- * is at 25,904 B = 79.1% of RAM, so the ENDSTATE RAM+stack bound (26,214 B) is
- * the ceiling. The ROM ceiling is 191,782 B + 128 B = 191,910 B under the
- * POLISH-4 temporary waiver recorded in ADR-0008 (dated 2026-12-09): the
- * B-05..B-12 correctness fixes measure 191,782 B. The waiver expires at
- * POLISH-5, whose W5-01 unit must retire it and return ROM strictly below
- * 191,096 B while closing RAM+stack <= 26,214 B. POLISH-3 measured 191,632 B
- * and main 191,202 B.
+ * the explicit nd698_lease_t FSM.
+ * POLISH-5 (2026-12-09) retires the POLISH-4 ADR-0008 waiver: the init_*
+ * dedup and the instance work-area stack rework measure ROM 190,060 B,
+ * static RAM 24,788 B and worst-case .ci stack 1,396 B, so RAM+stack is
+ * 26,184 B = 79.9% and the ENDSTATE bound (26,214 B) is the ceiling.
+ * POLISH-3 measured 191,632 B, main 191,202 B and POLISH-4 191,782 B.
  * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
  * RAM closure and approves the 128 B LTO toolchain tolerance. */
-__w0_02_rom_budget = 191782;
+__w0_02_rom_budget = 190060;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
- * static ceiling is 24,276 B; tools/check_elf_budgets.py owns RAM+stack. */
-__w0_02_static_ram_budget = 24276;
+ * static ceiling is 24,788 B (stack 1,396 B, RAM+stack 26,184 B = 79.9%);
+ * tools/check_elf_budgets.py owns RAM+stack. */
+__w0_02_static_ram_budget = 24788;
 
 MEMORY
 {
@@ -62,6 +60,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 191782 B ceiling + 128 B LTO tolerance (191910 B)")
+       "ROM budget exceeded: 190060 B ceiling + 128 B LTO tolerance (190188 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
-       "static RAM budget exceeded: measured ceiling is 24276 B")
+       "static RAM budget exceeded: measured ceiling is 24788 B")

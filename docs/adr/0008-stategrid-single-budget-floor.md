@@ -146,3 +146,69 @@ profile 共用，四个 IDIS 变体实测 ROM 为 88,652 / 89,052 / 93,052 / 93,
 1.1 KB。经同一临时豁免框架，`rom_limit` 重钉到上述实测值（各 +128 B 容差），
 W5-01 一并收回。
 
+
+## POLISH-5 amendment (2026-12-09): stack closure and the retired ROM waiver
+
+### Decision
+
+POLISH-5 完成 W5-01 的收口项：
+
+- State Grid 的 POLISH-4 ROM 豁免撤销。撤销后 GNU link-check 实测 ROM
+  **190,060 B**，严格低于 191,096 B，也低于 W5-00 的 190,724 B。`rom_limit`
+  重钉到 190,060 B（+128 B LTO 容差），`link.ld`、`product.toml`、
+  `tools/elf_budgets.toml` 与本 ADR 同口径。
+- RAM+stack：静态 RAM **24,788 B**，最坏 `.ci` 栈 **1,396 B**（含 32 B
+  异常嵌套），合计 **26,184 B = 79.9%**，低于 26,214 B（80%）。
+  `tools/elf_budgets.toml` 删除 `ram_target_deferred`，`ram_limit = 26214`。
+- State Grid 的 ROM tier 采用 DEEP-AUDIT §2.1 的 **Path 1**：双协议 CN 表按
+  ≤192 KiB 记录为当前基线。**Path 2**（clean-sheet Object Catalog +
+  Descriptor VM、定点计量）仍是达到 ENDSTATE 102,400 B 的唯一路线，须操作者
+  W5-02 A/B/C 决策，POLISH-5 不启动。100 KiB 红线未变。
+- IDIS 四变体保持 POLISH-4 的实测钉（88,652 / 89,052 / 93,052 / 93,672 B），
+  全部严格小于 100 KiB 链接断言。W0-FIX-2 的 87,420 / 87,824 / 91,808 /
+  92,648 B 旧钉被共享日历/DST 代码取代；恢复旧钉需单独的 IDIS 压缩单元，
+  POLISH-5 不做。
+
+### What changed
+
+- 事件记录 pass 只把 record id 放入 16 项固定环，顶层循环每次排空一个
+  commit；`recv_record_process -> list_update -> event_out -> ...` 的同步
+  嵌套消失。
+- 记录、报告、能量恢复共享一个实例工作区（`stg_work_area_t` union）：
+  `recv_record_process` 928->320 B，`list_update` 784->64 B，`event_out`
+  504->16 B；`update_verify`/`verify_data` 的 128 B 窗口与恢复记录的
+  172 B 记录缓冲移入；`legacy_energy_restore` 的 216 B 快照改为调用方
+  工作区，由开机一次、之后 1 Hz 的 `metering_energy_service` 执行
+  （失败继续重试，不会把零书钉死）。
+- `_Data_handling` 的 256 B 扇区拷贝窗口移入工作区（唯一调用者是日志
+  回滚，绝不在事件记录 pass 内嵌套）；`rollback_sequence` 的 `tmpbuf[300]`
+  实际只向 `nd_log_output_port` 传 1 字节，缩为 1 B；`nd_event_capture_list`
+  在满容量（51 槽）路径直接写入调用方工作区列表，小容量路径保留 noinline
+  冷辅助函数，LTO 把冷分支和它的 204 B scratch 从记录 pass 里删掉；
+  `bill_freeze_power_on_pro` 的 36 项补冻事件数组移入工作区 `bill` 成员
+  （记录成员 804 B 内，静态 RAM 不变）；`freeze_power_on_pro` 与 flash
+  写分支 noinline，`nd_mx25l3206e_async_storage_t` 从 160 B 收到 72 B
+  （结构在 M0 上 64 B、64 位 host 上 72 B，驱动内 static assert 守护）；
+  `report_build_job` 的 241 B 列表线缓冲改用引擎 bind scratch（调用方
+  1,200 B 已接线），解析后的列表仍在栈上。
+- 冷路径 noinline：`stategrid_wiring_all`、`metering_energy_service`、
+  `app_poll_once`、六个顶层 tick step 和 `nd_event_report_commit_step`。
+  LTO 曾把一次性函数的局部量合并进主循环帧，使每条路径都背上约 340 B。
+- 20 组字节相同的 `init_*` 默认参数数组折叠为 canonical 数组（1,518 B
+  冗余；链接器不合并同内容对象），`check_param_tables` 行数不变。
+- `check_elf_budgets.py` 修两处模型缺陷：递归边覆盖当前帧导致的最坏栈
+  虚高（State Grid 4,212 -> 3,740 B 真实值），以及无地址头输出段
+  （`.shared_ipc_sram`）被记到前一段导致的负 padding。
+
+### Evidence
+
+- `./ci.sh` 全绿；host 185/185、strict 183/183（ASan/UBSan）、analyzer
+  12 个生产库无诊断、conversion 23 warnings / 7 groups（不涨）、
+  firmware_acceptance 129/129（host 与 sim-san）、IDIS host-runner 17/17。
+- `tools/check_formal.sh --strict`、`tools/check_formal_negatives.sh --strict`、
+  `tools/checks/check_fuzz.sh --strict --runs 10000` 全绿。
+- `tools/check_elf_budgets.py` 9/9 目标：State Grid ROM 190,060 B、静态
+  RAM 24,788 B、最坏栈 1,396 B、RAM+stack 26,184 B = 79.9%；
+  IDIS 四镜像与 AMP 目标的实测钉不变。
+- 证据目录与逐门禁原始输出见 POLISH-5 交接日志（`gates.txt`、`stack.txt`、
+  `formal-strict.log`、`fuzz-strict.log`、`acceptance.txt`）。

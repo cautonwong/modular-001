@@ -105,7 +105,7 @@ order = [
 ]
 
 [budgets.stategrid_gnu_linkcheck]
-rom_bytes = 191910
+rom_bytes = 190188
 ram_bytes = 32768
 stack_bytes = 6553
 wcet_us = 2000
