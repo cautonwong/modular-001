@@ -465,16 +465,15 @@ static int attach(nd_pulse_journal_t *journal)
     return 0;
 }
 
-static int flush_lane(nd_pulse_journal_t *journal, uint32_t direction)
+static int flush_lane(nd_pulse_journal_t *journal, uint32_t direction,
+                      uint8_t value, uint32_t count)
 {
-    uint8_t value;
     uint8_t check;
     uint32_t offset;
 
-    if (journal->pending[direction] == 0u) {
+    if (count == 0u) {
         return 0;
     }
-    value = journal->shadow[direction];
     offset = journal->journal_offset + ND_PULSE_METADATA_BYTES
            + direction * journal->lane_bytes
            + journal->cursor[direction] / 8u;
@@ -485,9 +484,25 @@ static int flush_lane(nd_pulse_journal_t *journal, uint32_t direction)
         return -1;
     }
     if (check != value) {
-        return -1;
+        /* NOR flash only clears bits, so a program whose verify read failed
+         * may have landed ahead of RAM (the retry writes fewer bits than the
+         * media already holds). Adopt the media's cleared-bit count once, so
+         * a transient verify error cannot wedge every later tariff; a media
+         * that lost pulses stays an error and is retried. */
+        uint32_t in_byte = journal->cursor[direction] & 7u;
+        uint32_t media = (check == 0x00u) ? 8u : cleared_prefix(check);
+
+        if (media <= in_byte + count) {
+            return -1;
+        }
+        journal->cursor[direction] =
+            (journal->cursor[direction] & ~7u) + media;
+        journal->pending[direction] = 0;
+        journal->shadow[direction] =
+            (journal->cursor[direction] & 7u) != 0u ? check : 0xFFu;
+        return 0;
     }
-    journal->cursor[direction] += journal->pending[direction];
+    journal->cursor[direction] += count;
     journal->pending[direction] = 0;
     journal->shadow[direction] =
         (journal->cursor[direction] & 7u) != 0u ? value : 0xFFu;
@@ -523,7 +538,9 @@ static nd_pulse_status_t journal_append(void *ctx, uint8_t lane)
         if (journal->marker_count >= ND_PULSE_MARKER_SLOTS) {
             return ND_PULSE_FULL;
         }
-        if (flush_lane(journal, 0) != 0 || flush_lane(journal, 1) != 0) {
+        if (flush_lane(journal, 0, journal->shadow[0], journal->pending[0]) != 0
+            || flush_lane(journal, 1, journal->shadow[1],
+                          journal->pending[1]) != 0) {
             return ND_PULSE_ERROR;
         }
         if (write_marker(journal, tariff) != 0) {
@@ -534,21 +551,27 @@ static nd_pulse_status_t journal_append(void *ctx, uint8_t lane)
         journal->marker_count++;
         journal->tariff = tariff;
     }
-    if (journal->cursor[direction] >= journal->capacity) {
+    if (journal->cursor[direction] + journal->pending[direction]
+        >= journal->capacity) {
         return ND_PULSE_FULL;
     }
     {
         uint32_t bit = journal->cursor[direction] + journal->pending[direction];
         uint8_t mask = (uint8_t)(1u << (bit & 7u));
-
-        journal->shadow[direction] =
+        uint8_t value =
             (uint8_t)(journal->shadow[direction] & (uint8_t)~mask);
-        journal->pending[direction]++;
-        if (journal->pending[direction] >= journal->granularity
-            || (bit & 7u) == 7u) {
-            if (flush_lane(journal, direction) != 0) {
+        uint32_t count = journal->pending[direction] + 1u;
+
+        if (count >= journal->granularity || (bit & 7u) == 7u) {
+            /* The RAM commit happens in flush_lane only after the program
+             * verifies, so a live I/O error leaves the pre-append state and
+             * the retry rewrites the same bit (EnergyPulse NoDoubleCount). */
+            if (flush_lane(journal, direction, value, count) != 0) {
                 return ND_PULSE_ERROR;
             }
+        } else {
+            journal->shadow[direction] = value;
+            journal->pending[direction] = count;
         }
     }
     return ND_PULSE_OK;

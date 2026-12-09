@@ -16,6 +16,7 @@ static nd_sector_store_t sector_store;
 
 static int ops;
 static int fail_at = -1;
+static int erase_total;
 
 static int op_fails(void)
 {
@@ -35,6 +36,7 @@ static int flash_read(void *ctx, uint32_t offset, uint8_t *buffer,
 static int flash_erase(void *ctx, uint32_t offset)
 {
     (void)ctx;
+    erase_total++;
     if (op_fails()) {
         memset(flash + offset, 0xFF, SECTOR_SIZE / 2u);
         return -1;
@@ -144,9 +146,13 @@ static void test_torn_reset_keeps_previous_records(void)
     open_store(reopened, 60);
     check_records(reopened, 3, 3);
 
-    TEST_ASSERT_EQUAL_INT(0, nd_profile_store_reset(reopened));
+    /* The torn slot at the head blocks another reset: rewriting it needs an
+     * erase of the live sector, so fail closed and keep the records. */
+    int erases_before = erase_total;
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_reset(reopened));
+    TEST_ASSERT_EQUAL_INT(erases_before, erase_total);
     open_store(profile, 60);
-    TEST_ASSERT_EQUAL_UINT16(0, nd_profile_store_entries(profile));
+    check_records(profile, 3, 3);
 }
 
 static uint16_t crc16_update(uint16_t crc, const uint8_t *data, size_t length)
@@ -231,11 +237,99 @@ static void test_sequence_wrap_recovers_adjacent_records(void)
     check_payload(profile, 2, 0xDD);
 }
 
+static void test_torn_append_never_erases_a_live_sector(void)
+{
+    nd_datetime_t time = {
+        .year = 2026, .month = 11, .day = 13, .hour = 12,
+    };
+
+    memset(flash, 0xFF, sizeof(flash));
+    ops = 0;
+    fail_at = -1;
+    erase_total = 0;
+    nd_profile_store_storage_t profile_storage;
+    nd_profile_store_t *profile = nd_profile_store_of(&profile_storage);
+    open_store(profile, 60);
+    for (uint8_t count = 1; count <= 10; count++) {
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
+                                                         &count, 1));
+    }
+    TEST_ASSERT_EQUAL_INT(1, erase_total);
+
+    /* Tear append #11 at slot 10: the blank check passes, the slot write
+     * lands half its bytes and reports failure. */
+    uint8_t torn = 11;
+    fail_at = ops;
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(profile, &time, 0,
+                                                      &torn, 1));
+    fail_at = -1;
+
+    nd_profile_store_storage_t reopened_storage;
+    nd_profile_store_t *reopened = nd_profile_store_of(&reopened_storage);
+    open_store(reopened, 60);
+    TEST_ASSERT_EQUAL_UINT16(10, nd_profile_store_entries(reopened));
+
+    /* The retry would rewrite the torn slot; sector_store would then erase
+     * the live sector. Fail closed instead: no erase, records intact. */
+    int erases_before = erase_total;
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(reopened, &time, 0,
+                                                      &torn, 1));
+    TEST_ASSERT_EQUAL_INT(erases_before, erase_total);
+
+    nd_profile_store_storage_t final_storage;
+    nd_profile_store_t *final = nd_profile_store_of(&final_storage);
+    open_store(final, 60);
+    TEST_ASSERT_EQUAL_UINT16(10, nd_profile_store_entries(final));
+    check_records(final, 10, 10);
+}
+
+/* Reset must also refuse a torn head slot; a torn append leaves the head
+ * non-blank, and an RMW write-back there can wipe the whole live sector. */
+static void test_reset_refuses_a_torn_head_slot(void)
+{
+    nd_datetime_t time = {
+        .year = 2026, .month = 11, .day = 13, .hour = 12,
+    };
+
+    memset(flash, 0xFF, sizeof(flash));
+    ops = 0;
+    fail_at = -1;
+    erase_total = 0;
+    nd_profile_store_storage_t profile_storage;
+    nd_profile_store_t *profile = nd_profile_store_of(&profile_storage);
+    open_store(profile, 60);
+    for (uint8_t count = 1; count <= 10; count++) {
+        TEST_ASSERT_EQUAL_INT(0, nd_profile_store_append(profile, &time, 0,
+                                                         &count, 1));
+    }
+    uint8_t torn = 11;
+    fail_at = ops;
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_append(profile, &time, 0,
+                                                      &torn, 1));
+    fail_at = -1;
+
+    nd_profile_store_storage_t reopened_storage;
+    nd_profile_store_t *reopened = nd_profile_store_of(&reopened_storage);
+    open_store(reopened, 60);
+    TEST_ASSERT_EQUAL_UINT16(10, nd_profile_store_entries(reopened));
+    int erases_before = erase_total;
+    TEST_ASSERT_EQUAL_INT(-1, nd_profile_store_reset(reopened));
+    TEST_ASSERT_EQUAL_INT(erases_before, erase_total);
+
+    nd_profile_store_storage_t final_storage;
+    nd_profile_store_t *final = nd_profile_store_of(&final_storage);
+    open_store(final, 60);
+    TEST_ASSERT_EQUAL_UINT16(10, nd_profile_store_entries(final));
+    check_records(final, 10, 10);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_fail_after_n_operations_loses_no_acknowledged_record);
     RUN_TEST(test_torn_reset_keeps_previous_records);
     RUN_TEST(test_sequence_wrap_recovers_adjacent_records);
+    RUN_TEST(test_torn_append_never_erases_a_live_sector);
+    RUN_TEST(test_reset_refuses_a_torn_head_slot);
     return UNITY_END();
 }

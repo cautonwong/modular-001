@@ -286,7 +286,9 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   Markers=2、Granularity=2、MaxGen=2（2 代 base）、MaxPulses=3（每方向 3 个
   脉冲）的界内穷举，检查恢复不重复计数、
   每次 commit 窗口内已接受丢失不超过 granularity、journal 只在代际匹配时计入、
-  base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。
+  base generation 单调、marker 时间线有序、恢复的 bit 是连续前缀。lane
+  program 的在线错误（设备报错但引擎继续运行）也在模型内：RAM 回滚到
+  append 前，脉冲不计入 accepted。
 - `formal/tla/Snapshot.tla`：stategrid 双 slot 能量快照，MaxGen=3，每个写步可
   撕裂；恢复选最高代且 header/blob/CRC 完整的 slot，检查恢复代/值不混合、
   无有效 slot 才恢复 0；设备读错误不在模型内，由
@@ -295,8 +297,10 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   RUN_FULL/RUN_LOW_POWER/BROWNOUT_SAVING/DEEP_SLEEP，`Jobs` 为 storage/esam
   两个投票位。TLC 检查 `active_mask != 0 => state != DEEP_SLEEP`、
   DEEP_SLEEP 时 mask 全零且事件环空且无待提交 delta、以及 brownout 一旦置
-  deltaPending 就必在 BROWNOUT_SAVING；事件投递、job 启停、休眠请求、掉电、
-  delta 提交和 AC 恢复交错穷举，0 错误。
+  deltaPending 就必在 BROWNOUT_SAVING；delta 提交在 AC 恢复已到达时回
+  RUN_FULL、在 LVD 已清除时回 RUN_LOW_POWER，`BrownoutDrain` 保证无待提交
+  delta 的 BROWNOUT_SAVING 总有出口。事件投递、job 启停、休眠请求、掉电、
+  LVD 清除、delta 提交和 AC 恢复交错穷举，0 错误。
 - `formal/tla/DualCoreIpc.tla`：双核 AMP 邮箱与电源门禁。状态覆盖
   INITED/RELEASED/READY 引导、两核 SPSC 环、Core 1 idle/busy、
   RUN/DEEP_SLEEP/BROWNOUT 电源态。`Messages={1,2,3}`、`Capacity=2`、
@@ -319,20 +323,23 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   注入 mutant 必须失败。
   sequence 抽象为无界 Natural，16 位回绕别名不在证明范围。
 - `formal/tla/replay/PowerSleepTrace.tla`：power FSM 的确定性边界 trace
-  （事件投递、job 启停、两次被拒/一次允许的休眠请求、深睡唤醒、brownout 与
-  delta 提交、AC 恢复）。TLC 导出 15 步 trace，`formal/tla/replay/replay.py`
-  逐步驱动 `domains/common/power_fsm.c`，比较状态、active mask、ring 标志、
-  effects 和 wakeup reasons；把深睡转换改坏的 C mutant 必须失败。
+  （事件投递、job 启停、两次被拒/一次允许的休眠请求、深睡唤醒、brownout、
+  delta 待提交时的 AC 恢复与 LVD 清除、delta 提交、AC 恢复）。TLC 导出 17 步
+  trace，`formal/tla/replay/replay.py` 逐步驱动 `domains/common/power_fsm.c`，
+  比较状态、active mask、ring 标志、effects 和 wakeup reasons；把深睡转换
+  改坏的 C mutant 必须失败。
 - `formal/tla/replay/SnapshotTrace.tla`：双 slot 快照的边界 trace（gen1 完整
   提交、gen2 blob 撕裂、重启、重试 gen2）。每一步的 TLA 写阶段映射为
   `nd_pulse_snapshot` 的 program-limited commit，比较重启后消费者扫描到的
   status/generation/value；关闭 CRC 校验的 C mutant 必须失败。
 - `formal/tla/replay/EnergyPulseTrace.tla`：能量脉冲 journal 的边界 trace
-  （首次 commit、跨 tariff 的 buffered append、programmed append、掉电、
-  恢复、第二次 commit、再次掉电）。`nd_pulse_store_commit` 在一次调用内完成
+  （首次 commit、跨 tariff 的 buffered append、programmed append、一次
+  program 报错的 append 与重试、掉电、恢复、第二次 commit、再次掉电）。
+  `nd_pulse_store_commit` 在一次调用内完成
   base 写、journal 擦除和两个 header，所以 wrapper 用一个 `ApiCommit` 表达
   公开 API 边界；append/crash/attach 保持基模型的细粒度。比较 base blob 的
-  generation/counts 和 journal replay 计数；把 flush 写坏的 C mutant 必须失败。
+  generation/counts 和 journal replay 计数；把 buffered shadow 丢掉的 C mutant
+  必须失败。
 - `formal/tla/replay/DualCoreIpcTrace.tla`：双核邮箱的确定性边界 trace
   （init、release、ready、两次 send、两次 recv、idle、gate）。TLC 导出 8 步
   trace，`formal/tla/replay/replay.py` 逐步驱动 `components/ipc/amp/dualcore.c`，

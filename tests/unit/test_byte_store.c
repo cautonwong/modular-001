@@ -48,6 +48,16 @@ static void test_missing_port_fails(void)
     TEST_ASSERT_EQUAL_INT(-1, nd_store_write(NULL, 0, buffer, 1));
 }
 
+static void test_erase_port_is_cleared(void)
+{
+    nd_byte_store_t poisoned;
+
+    memset(&poisoned, 0xA5, sizeof(poisoned));
+    nd_byte_store_init(&poisoned, data, sizeof(data));
+    TEST_ASSERT_NULL(poisoned.port.erase);
+    TEST_ASSERT_EQUAL_INT(-1, nd_store_erase(&poisoned.port, 0, 1));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -55,5 +65,6 @@ int main(void)
     RUN_TEST(test_read_past_end_fails);
     RUN_TEST(test_write_past_end_fails);
     RUN_TEST(test_missing_port_fails);
+    RUN_TEST(test_erase_port_is_cleared);
     return UNITY_END();
 }

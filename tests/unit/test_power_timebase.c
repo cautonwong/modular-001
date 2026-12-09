@@ -96,9 +96,63 @@ static void test_brownout_preempts_and_commits_once(void)
     TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
     TEST_ASSERT_EQUAL_UINT32(0u,
                              dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1));
+    /* The latched LVD clear drains on the commit, without a second edge. */
+    TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER, nd_power_fsm_state(fsm));
+}
+
+static void test_ac_restore_during_brownout_waits_for_commit(void)
+{
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             dispatch(ND_POWER_EVENT_AC_RESTORED, 0u, 1));
+    TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
+    TEST_ASSERT_EQUAL_INT(0, nd_power_fsm_sleep_allowed(fsm, 1));
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1));
+    TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_FULL, nd_power_fsm_state(fsm));
+}
+
+static void test_lvd_cleared_before_commit_exits_on_commit(void)
+{
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_AC_LOST, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             dispatch(ND_POWER_EVENT_LVD_CLEARED, 0u, 1));
+    TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1));
+    TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER, nd_power_fsm_state(fsm));
+    TEST_ASSERT_EQUAL_INT(1, nd_power_fsm_sleep_allowed(fsm, 1));
+}
+
+static void test_brownout_stays_saving_until_lvd_clears(void)
+{
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1);
+    /* LVD is still active: the brownout save holds the FSM in place. */
+    TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
     TEST_ASSERT_EQUAL_UINT32(0u,
                              dispatch(ND_POWER_EVENT_LVD_CLEARED, 0u, 1));
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER, nd_power_fsm_state(fsm));
+}
+
+static void test_ac_restore_from_deep_sleep_wakes_fast(void)
+{
+    nd_power_effects_t effects;
+
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_SLEEP_REQUEST, 0u, 1);
+    TEST_ASSERT_EQUAL_INT(ND_POWER_DEEP_SLEEP, nd_power_fsm_state(fsm));
+    effects = dispatch(ND_POWER_EVENT_AC_RESTORED, 0u, 1);
+    TEST_ASSERT_TRUE((effects & ND_POWER_EFFECT_WAKE_FAST) != 0u);
+    TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_FULL, nd_power_fsm_state(fsm));
 }
 
 static void test_brownout_while_sleeping_wakes(void)
@@ -113,6 +167,49 @@ static void test_brownout_while_sleeping_wakes(void)
     TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
     TEST_ASSERT_TRUE((effects & ND_POWER_EFFECT_WAKE_FAST) != 0u);
     TEST_ASSERT_TRUE((effects & ND_POWER_EFFECT_COMMIT_DELTA) != 0u);
+}
+
+/* An AC restore that happened before the brownout must not exit the save
+ * after DELTA_COMMITTED; the LVD clear then drains to RUN_LOW_POWER. */
+static void test_ac_before_brownout_does_not_exit_saving(void)
+{
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_AC_LOST, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_AC_RESTORED, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1));
+    TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
+    TEST_ASSERT_EQUAL_UINT32(ND_POWER_EFFECT_REJECT_SLEEP,
+                             dispatch(ND_POWER_EVENT_SLEEP_REQUEST, 0u, 1));
+    (void)dispatch(ND_POWER_EVENT_LVD_CLEARED, 0u, 1);
+    TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER, nd_power_fsm_state(fsm));
+}
+
+/* A second brownout re-arms the LVD latch and forgets the restore. */
+static void test_second_brownout_clears_the_ac_latch(void)
+{
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_AC_RESTORED, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1));
+    TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING, nd_power_fsm_state(fsm));
+}
+
+/* A WAKEUP carrying the AC-restore reason after the brownout lets the
+ * commit exit to RUN_FULL even though LVD has not been cleared yet. */
+static void test_wakeup_ac_restore_after_brownout_exits_full(void)
+{
+    fsm = nd_power_fsm_init(&fsm_storage);
+    TEST_ASSERT_NOT_NULL(fsm);
+    (void)dispatch(ND_POWER_EVENT_BROWNOUT, 0u, 1);
+    (void)dispatch(ND_POWER_EVENT_WAKEUP, ND_WAKE_AC_RESTORE, 1);
+    (void)dispatch(ND_POWER_EVENT_DELTA_COMMITTED, 0u, 1);
+    TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_FULL, nd_power_fsm_state(fsm));
 }
 
 static void test_clock_fault_is_latched_and_reported(void)
@@ -190,7 +287,14 @@ int main(void)
     RUN_TEST(test_sleep_rejected_while_active_or_ring_nonempty);
     RUN_TEST(test_job_started_wakes_sleep_and_keeps_invariant);
     RUN_TEST(test_brownout_preempts_and_commits_once);
+    RUN_TEST(test_ac_restore_during_brownout_waits_for_commit);
+    RUN_TEST(test_lvd_cleared_before_commit_exits_on_commit);
+    RUN_TEST(test_brownout_stays_saving_until_lvd_clears);
+    RUN_TEST(test_ac_restore_from_deep_sleep_wakes_fast);
     RUN_TEST(test_brownout_while_sleeping_wakes);
+    RUN_TEST(test_ac_before_brownout_does_not_exit_saving);
+    RUN_TEST(test_second_brownout_clears_the_ac_latch);
+    RUN_TEST(test_wakeup_ac_restore_after_brownout_exits_full);
     RUN_TEST(test_clock_fault_is_latched_and_reported);
     RUN_TEST(test_timebase_is_monotonic_across_sleep_and_wrap);
     RUN_TEST(test_timebase_source_fault_credits_no_time);

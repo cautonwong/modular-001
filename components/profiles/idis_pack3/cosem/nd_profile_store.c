@@ -174,6 +174,31 @@ static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
     return SLOT_INVALID;
 }
 
+/* 0 non-blank, 1 erased, -1 device error. `bytes` is caller storage for one
+ * whole slot, so the append path keeps a single 256 B frame. An interrupted
+ * append or reset leaves a non-blank torn slot at the head; rewriting it
+ * would make sector_store erase a sector that still holds committed
+ * records. */
+static int slot_blank(const nd_profile_store_t *profile, uint16_t slot,
+                      uint8_t *bytes)
+{
+    if (profile->slot_size > PROFILE_SLOT_SIZE_MAX) {
+        return -1;
+    }
+    if (nd_store_read(profile->store, slot_offset(profile, slot), bytes,
+                      profile->slot_size) != 0) {
+        feed(profile);
+        return -1;
+    }
+    feed(profile);
+    for (uint16_t index = 0; index < profile->slot_size; index++) {
+        if (bytes[index] != 0xFFu) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* 0 invalid, 1 valid, -1 device error. */
 static int legacy_record_valid(const nd_profile_store_t *profile,
                                uint32_t offset)
@@ -373,6 +398,28 @@ int nd_profile_store_append(nd_profile_store_t *profile,
         return -1;
     }
 
+    uint16_t phys = phys_slots(profile);
+    if (profile->sector_slots > 0
+        && profile->head % profile->sector_slots == 0) {
+        if (nd_store_erase(profile->store, slot_offset(profile, profile->head),
+                           (size_t)profile->sector_slots
+                               * profile->slot_size) != 0) {
+            return -1;
+        }
+    }
+    if (profile->sector_slots > 0) {
+        int blank = slot_blank(profile, profile->head, packed);
+        if (blank < 0) {
+            return -1;
+        }
+        if (blank == 0) {
+            /* Fail closed: the head slot is a torn write. Rewriting it needs
+             * an erase of a live sector, which can wipe every committed
+             * record in it. Keep the records; the caller resets explicitly. */
+            return -1;
+        }
+    }
+
     uint8_t *header = packed;
     memset(header, 0, PROFILE_RECORD_HEADER_SIZE);
     put_u32(&header[0], PROFILE_RECORD_MAGIC);
@@ -389,15 +436,6 @@ int nd_profile_store_append(nd_profile_store_t *profile,
     memcpy(&packed[PROFILE_RECORD_HEADER_SIZE], record, length);
     put_u16(&header[18], crc16_update(crc16(header, 18), record, length));
 
-    uint16_t phys = phys_slots(profile);
-    if (profile->sector_slots > 0
-        && profile->head % profile->sector_slots == 0) {
-        if (nd_store_erase(profile->store, slot_offset(profile, profile->head),
-                           (size_t)profile->sector_slots
-                               * profile->slot_size) != 0) {
-            return -1;
-        }
-    }
     if (nd_store_write(profile->store, slot_offset(profile, profile->head),
                        packed, PROFILE_RECORD_HEADER_SIZE + length) != 0) {
         return -1;
@@ -464,6 +502,7 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
 int nd_profile_store_reset(nd_profile_store_t *profile)
 {
     uint8_t mark[PROFILE_RECORD_HEADER_SIZE] = {0};
+    uint8_t slot[PROFILE_SLOT_SIZE_MAX];
     if (profile == NULL) {
         return -1;
     }
@@ -473,6 +512,18 @@ int nd_profile_store_reset(nd_profile_store_t *profile)
         if (nd_store_erase(profile->store, slot_offset(profile, profile->head),
                            (size_t)profile->sector_slots
                                * profile->slot_size) != 0) {
+            return -1;
+        }
+    }
+    if (profile->sector_slots > 0) {
+        int blank = slot_blank(profile, profile->head, slot);
+        if (blank < 0) {
+            return -1;
+        }
+        if (blank == 0) {
+            /* The head slot is a torn append/reset. Rewriting it needs an
+             * erase of the live sector; fail closed and keep the committed
+             * records instead of risking a wipe on the write-back. */
             return -1;
         }
     }

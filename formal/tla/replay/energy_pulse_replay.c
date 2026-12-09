@@ -15,6 +15,7 @@ static uint8_t media[MEDIA_BYTES];
 static nd_pulse_store_storage_t storage;
 static nd_pulse_store_t *port;
 static int attached;
+static int fail_next_program;
 
 static int fake_read(void *ctx, uint32_t offset, uint8_t *buffer, size_t length)
 {
@@ -30,6 +31,10 @@ static int fake_program(void *ctx, uint32_t offset, const uint8_t *buffer,
                         size_t length)
 {
     (void)ctx;
+    if (fail_next_program) {
+        fail_next_program = 0;
+        return -1; /* the driver reports failure; the bit does not land */
+    }
     if (offset > MEDIA_BYTES || length > MEDIA_BYTES - offset) {
         return -1;
     }
@@ -168,6 +173,14 @@ int main(void)
             if (scanf("%u", &lane) != 1) {
                 return 2;
             }
+            status = (int)nd_pulse_store_append(port, (uint8_t)lane);
+            observe(status == 0 ? "OK" : "ERROR");
+        } else if (strcmp(command, "APPEND_FAIL") == 0) {
+            int status;
+            if (scanf("%u", &lane) != 1) {
+                return 2;
+            }
+            fail_next_program = 1;
             status = (int)nd_pulse_store_append(port, (uint8_t)lane);
             observe(status == 0 ? "OK" : "ERROR");
         } else if (strcmp(command, "CRASH") == 0) {

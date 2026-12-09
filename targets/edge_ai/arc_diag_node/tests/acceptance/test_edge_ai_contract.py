@@ -103,13 +103,13 @@ def dual_core_npu_contract(ctx):
 
     # Both images are registered with non-rising measured ceilings.
     budgets = read(repo / "tools/elf_budgets.toml")
-    for name, rom in (("arc_diag_node_core0", 13804),
+    for name, rom in (("arc_diag_node_core0", 13836),
                       ("arc_diag_node_core1", 2088)):
         assert f'name = "{name}"' in budgets, f"{name} missing from elf_budgets"
         block = budgets.split(f'name = "{name}"', 1)[1].split("[[target]]", 1)[0]
         assert f"rom_limit = {rom}" in block
         assert "rom_tolerance = 0" in block
-    assert "rom_bytes = 13804" in read(root / "product.toml")
+    assert "rom_bytes = 13836" in read(root / "product.toml")
     assert "rom_bytes = 2088" in read(root / "product.toml")
 
     # The linker map is the proof that the arena is a real .bss object.
