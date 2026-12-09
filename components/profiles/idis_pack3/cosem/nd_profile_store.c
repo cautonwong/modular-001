@@ -176,8 +176,9 @@ static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
 
 /* 0 non-blank, 1 erased, -1 device error. `bytes` is caller storage for one
  * whole slot, so the append path keeps a single 256 B frame. An interrupted
- * append leaves a non-blank torn slot at the head; rewriting it would make
- * sector_store erase a sector that still holds committed records. */
+ * append or reset leaves a non-blank torn slot at the head; rewriting it
+ * would make sector_store erase a sector that still holds committed
+ * records. */
 static int slot_blank(const nd_profile_store_t *profile, uint16_t slot,
                       uint8_t *bytes)
 {
@@ -501,6 +502,7 @@ int nd_profile_store_read(const nd_profile_store_t *profile, uint32_t index,
 int nd_profile_store_reset(nd_profile_store_t *profile)
 {
     uint8_t mark[PROFILE_RECORD_HEADER_SIZE] = {0};
+    uint8_t slot[PROFILE_SLOT_SIZE_MAX];
     if (profile == NULL) {
         return -1;
     }
@@ -510,6 +512,18 @@ int nd_profile_store_reset(nd_profile_store_t *profile)
         if (nd_store_erase(profile->store, slot_offset(profile, profile->head),
                            (size_t)profile->sector_slots
                                * profile->slot_size) != 0) {
+            return -1;
+        }
+    }
+    if (profile->sector_slots > 0) {
+        int blank = slot_blank(profile, profile->head, slot);
+        if (blank < 0) {
+            return -1;
+        }
+        if (blank == 0) {
+            /* The head slot is a torn append/reset. Rewriting it needs an
+             * erase of the live sector; fail closed and keep the committed
+             * records instead of risking a wipe on the write-back. */
             return -1;
         }
     }

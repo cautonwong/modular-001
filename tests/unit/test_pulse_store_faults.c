@@ -37,6 +37,7 @@ typedef struct {
     uint32_t program_fail_bytes;
     uint32_t program_failures;
     uint8_t program_apply;
+    uint8_t nor; /* 1 = NOR AND-media: program only clears bits */
 } fault_block_t;
 
 static uint8_t memory[MEMORY_BYTES];
@@ -85,11 +86,23 @@ static int fault_program(void *ctx, uint32_t offset, const uint8_t *buffer,
                <= fault->program_fail_offset + fault->program_fail_bytes) {
         fault->program_failures--;
         if (fault->program_apply != 0u) {
-            memcpy(fault->data + offset, buffer, length);
+            for (size_t i = 0; i < length; i++) {
+                if (fault->nor != 0u) {
+                    fault->data[offset + i] &= buffer[i];
+                } else {
+                    fault->data[offset + i] = buffer[i];
+                }
+            }
         }
         return -1;
     }
-    memcpy(fault->data + offset, buffer, length);
+    for (size_t i = 0; i < length; i++) {
+        if (fault->nor != 0u) {
+            fault->data[offset + i] &= buffer[i];
+        } else {
+            fault->data[offset + i] = buffer[i];
+        }
+    }
     return 0;
 }
 
@@ -483,6 +496,55 @@ static void test_transient_lane_program_error_is_atomic(void)
     TEST_ASSERT_EQUAL_UINT32(9, pulse_total(recovered));
 }
 
+/* A verify read that fails after the program landed on NOR media leaves the
+ * byte ahead of RAM. The next tariff change must adopt the media's cleared
+ * bits once (no phantom double count, no permanent wedge). */
+static void test_nor_verify_mismatch_reconciles_the_lane(void)
+{
+    nd_energy_set_storage_t set_storage;
+    nd_energy_set_t *set = nd_energy_set_of(&set_storage);
+    nd_energy_set_storage_t recovered_storage;
+    nd_energy_set_t *recovered = nd_energy_set_of(&recovered_storage);
+    nd_pulse_store_config_t config = config_over();
+
+    config.granularity = 8u;
+    memset(memory, 0xFF, sizeof(memory));
+    block = (fault_block_t){
+        .ops = {
+            .ctx = &block,
+            .read = fault_read,
+            .program = fault_program,
+            .erase = fault_erase,
+            .size = MEMORY_BYTES,
+            .erase_unit = 1u,
+        },
+        .data = memory,
+        .nor = 1u,
+    };
+    TEST_ASSERT_EQUAL_INT(0, nd_pulse_store_init(&storage, &config));
+    seal(set);
+    for (uint32_t index = 0; index < 7u; index++) {
+        append_lane(ND_ENERGY_FORWARD, 1);
+    }
+    block.read_fail_offset = 544u; /* lane 0 byte 0 */
+    block.read_fail_bytes = 1u;
+    block.read_failures = 1u;
+    fail_append(ND_ENERGY_FORWARD, 1); /* 8th pulse lands, verify read fails */
+    TEST_ASSERT_EQUAL_UINT8(0x00, memory[544]);
+    append_lane(ND_ENERGY_FORWARD, 2); /* tariff change must not wedge */
+    append_lane(ND_ENERGY_REVERSE, 2);
+    append_lane(ND_ENERGY_FORWARD, 3);
+
+    TEST_ASSERT_EQUAL_INT(0, recover(recovered));
+    TEST_ASSERT_EQUAL_UINT32(8,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
+                                              1));
+    /* The first tariff-2 pulse was flushed by the next marker change. */
+    TEST_ASSERT_EQUAL_UINT32(1,
+                             pulse_slot_count(recovered, ND_ENERGY_FORWARD,
+                                              2));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -497,5 +559,6 @@ int main(void)
     RUN_TEST(test_marker_not_programmed_is_not_consumed);
     RUN_TEST(test_unverified_marker_does_not_misattribute_later_pulses);
     RUN_TEST(test_transient_lane_program_error_is_atomic);
+    RUN_TEST(test_nor_verify_mismatch_reconciles_the_lane);
     return UNITY_END();
 }

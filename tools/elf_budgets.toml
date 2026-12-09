@@ -152,7 +152,11 @@ analysis = ["ci-bms_pcs_dualcore"]
 # (2,484 -> 2,576 B); both are measured, not estimated.
 # POLISH-1: the B-04 power FSM exits fit inside the existing ceiling; the
 # measured image stays 6,432 B.
-rom_limit = 6432
+# INTERROGATE 2026-12-09 P1-F1: the explicit brownout flags (lvd_active and
+# the AC latch cleared on every BROWNOUT) add 16 B of measured ROM
+# (6,432 -> 6,448 B); the target has zero tolerance, so the ceiling is
+# re-pinned to the measurement.
+rom_limit = 6448
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
@@ -211,7 +215,10 @@ analysis = [
 # 160 B of Ed25519 code (13,644 -> 13,804 B), measured on the merged tree.
 # POLISH-1: the B-04 power FSM exits add 32 B of measured ROM
 # (13,804 -> 13,836 B).
-rom_limit = 13836
+# INTERROGATE 2026-12-09 P1-F1: the explicit brownout flags add another 32 B
+# of measured ROM (13,836 -> 13,868 B); the target has zero tolerance, so the
+# ceiling is re-pinned to the measurement.
+rom_limit = 13868
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4212

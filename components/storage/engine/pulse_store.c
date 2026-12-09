@@ -484,7 +484,23 @@ static int flush_lane(nd_pulse_journal_t *journal, uint32_t direction,
         return -1;
     }
     if (check != value) {
-        return -1;
+        /* NOR flash only clears bits, so a program whose verify read failed
+         * may have landed ahead of RAM (the retry writes fewer bits than the
+         * media already holds). Adopt the media's cleared-bit count once, so
+         * a transient verify error cannot wedge every later tariff; a media
+         * that lost pulses stays an error and is retried. */
+        uint32_t in_byte = journal->cursor[direction] & 7u;
+        uint32_t media = (check == 0x00u) ? 8u : cleared_prefix(check);
+
+        if (media <= in_byte + count) {
+            return -1;
+        }
+        journal->cursor[direction] =
+            (journal->cursor[direction] & ~7u) + media;
+        journal->pending[direction] = 0;
+        journal->shadow[direction] =
+            (journal->cursor[direction] & 7u) != 0u ? check : 0xFFu;
+        return 0;
     }
     journal->cursor[direction] += count;
     journal->pending[direction] = 0;

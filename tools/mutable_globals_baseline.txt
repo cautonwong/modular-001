@@ -61,7 +61,7 @@ targets/host/host_main.c day0 18
 targets/host/host_main.c records 19
 targets/host/host_main.c energy_memory 82
 targets/host/idis_host_main.c buffer 1134
-targets/metering/idis_single/app/board_ports.c board_buffers 80
+targets/metering/idis_single/app/board_ports.c board_buffers 81
 targets/metering/idis_single/app/entry_baremetal.c systick_ticks 11
 targets/metering/idis_single/app/entry_freertos.c app_stack 27
 targets/metering/idis_single/app/entry_freertos.c app_tcb 28

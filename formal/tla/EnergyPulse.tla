@@ -407,6 +407,15 @@ AppendAcross(d, t) ==
             /\ UNCHANGED <<gen, cursor, pending, tariff, marker_count,
                            marker_pending, erased, hdr, bits, markers, base,
                            accepted, run_accepted, highest, phase>>
+         \/ \* lane 0 flush verified, lane 1 flush fails live: lane 0's run is
+            \* durable, no marker is written, the tariff is unchanged, and
+            \* the pulse is not accepted
+            /\ bits' = AddBits(bits, 0, RunPos(0))
+            /\ cursor' = [cursor EXCEPT ![0] = PostCursor[0]]
+            /\ pending' = [pending EXCEPT ![0] = 0]
+            /\ UNCHANGED <<gen, tariff, marker_count, marker_pending, erased,
+                           hdr, markers, base, accepted, run_accepted,
+                           highest, phase>>
          \/ \* lane 0 tears mid-flush
             /\ \E survived \in SUBSET RunPos(0) :
                    bits' = AddBits(bits, 0, survived)
@@ -493,6 +502,23 @@ AppendAcross(d, t) ==
             /\ accepted' = [accepted EXCEPT ![d] = @ + 1]
             /\ run_accepted' = [run_accepted EXCEPT ![d] = @ + 1]
             /\ UNCHANGED <<gen, erased, hdr, base, highest, phase>>
+         \/ \* marker written and consumed, the new bit's flush fails live:
+            \* the tariff switched and both lane runs are durable, but the
+            \* pulse is not accepted
+            /\ PostCursor[d] < Capacity
+            /\ (PostCursor[d] % 8 = 7 \/ 1 >= Granularity)
+            /\ bits' = AddBits(AddBits(bits, 0, RunPos(0)), 1, RunPos(1))
+            /\ markers' = [markers EXCEPT
+                             ![marker_count + 1] =
+                                 [kind |-> "valid", cursors |-> PostCursor,
+                                  tariff |-> t]]
+            /\ marker_count' = marker_count + 1
+            /\ tariff' = t
+            /\ marker_pending' = FALSE
+            /\ cursor' = PostCursor
+            /\ pending' = [x \in Dirs |-> 0]
+            /\ UNCHANGED <<gen, erased, hdr, base, accepted, run_accepted,
+                           highest, phase>>
          \/ \* marker written, the new bit's program tears
             /\ PostCursor[d] < Capacity
             /\ (PostCursor[d] % 8 = 7 \/ 1 >= Granularity)

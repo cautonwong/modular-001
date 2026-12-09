@@ -40,8 +40,10 @@ order = [
 
 # Ceilings are the measured W3-02 values plus the W4-04 Modbus delta
 # (ROM 5,264 -> 6,432 B); tools/elf_budgets.toml is the gate.
+# INTERROGATE 2026-12-09 P1-F1: the explicit brownout flags add 16 B
+# (6,432 -> 6,448 B); the ceiling is the measured value.
 [budgets.bms_pcs_dualcore_core0]
-rom_bytes = 6432
+rom_bytes = 6448
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000

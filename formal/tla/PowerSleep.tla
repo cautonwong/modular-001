@@ -15,6 +15,11 @@
 (*   BrownoutPreempts deltaPending => state = "BROWNOUT_SAVING"            *)
 (*   BrownoutDrain  state = "BROWNOUT_SAVING" /\ ~deltaPending             *)
 (*                    => lvdActive \/ acRestored                           *)
+(*   NoPrematureExitWithoutAc  state = "RUN_FULL" /\ lvdActive             *)
+(*                               => acRestored                             *)
+(*                                                                         *)
+(* Brownout clears acRestored so an AC restore that happened before the    *)
+(* brownout cannot leave the saving state; only a restore after it counts. *)
 (***************************************************************************)
 EXTENDS Naturals, TLC
 
@@ -72,7 +77,8 @@ Brownout ==
     /\ state' = "BROWNOUT_SAVING"
     /\ deltaPending' = TRUE
     /\ lvdActive' = TRUE
-    /\ UNCHANGED <<active, ringEmpty, acRestored>>
+    /\ acRestored' = FALSE
+    /\ UNCHANGED <<active, ringEmpty>>
 
 LvdCleared ==
     /\ lvdActive = TRUE
@@ -115,6 +121,9 @@ DeepSleepGate ==
 BrownoutPreempts == deltaPending => state = "BROWNOUT_SAVING"
 BrownoutDrain ==
     state = "BROWNOUT_SAVING" /\ ~deltaPending => lvdActive \/ acRestored
+NoPrematureExitWithoutAc ==
+    (state = "RUN_FULL" /\ lvdActive) => acRestored
 
 Inv == SleepGate /\ DeepSleepGate /\ BrownoutPreempts /\ BrownoutDrain
+       /\ NoPrematureExitWithoutAc
 =============================================================================

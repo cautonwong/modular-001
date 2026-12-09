@@ -6,7 +6,9 @@ struct nd_power_fsm {
     nd_power_state_t state;
     nd_wakeup_reasons_t wakeup_reasons;
     nd_power_active_t active_mask;
-    uint8_t delta_pending; /* 1 = pending, 2 = pending and LVD cleared */
+    uint8_t delta_pending;   /* a brownout committed the delta, not yet acked */
+    uint8_t lvd_active;      /* brownout latch: set on BROWNOUT, cleared on LVD */
+    uint8_t ac_in_brownout;  /* AC came back after this brownout began */
 };
 
 _Static_assert(sizeof(struct nd_power_fsm) <= sizeof(nd_power_fsm_storage_t),
@@ -19,10 +21,7 @@ nd_power_fsm_t *nd_power_fsm_init(nd_power_fsm_storage_t *storage)
     if (storage == NULL) {
         return NULL;
     }
-    fsm->state = ND_POWER_RUN_FULL;
-    fsm->wakeup_reasons = 0u;
-    fsm->active_mask = 0u;
-    fsm->delta_pending = 0u;
+    *fsm = (struct nd_power_fsm){ .state = ND_POWER_RUN_FULL };
     return fsm;
 }
 
@@ -81,7 +80,6 @@ nd_power_effects_t nd_power_fsm_dispatch(nd_power_fsm_t *fsm,
                                          int rings_empty)
 {
     nd_power_effects_t effects = 0u;
-    uint32_t reason;
 
     if (fsm == NULL || event == NULL) {
         return 0u;
@@ -89,6 +87,7 @@ nd_power_effects_t nd_power_fsm_dispatch(nd_power_fsm_t *fsm,
     switch (event->kind) {
     case ND_POWER_EVENT_AC_LOST:
         fsm->wakeup_reasons &= ~ND_WAKE_AC_RESTORE;
+        fsm->ac_in_brownout = 0u;
         if (fsm->state == ND_POWER_RUN_FULL) {
             fsm->state = ND_POWER_RUN_LOW_POWER;
         } else if (fsm->state == ND_POWER_DEEP_SLEEP) {
@@ -98,9 +97,11 @@ nd_power_effects_t nd_power_fsm_dispatch(nd_power_fsm_t *fsm,
         break;
     case ND_POWER_EVENT_AC_RESTORED:
         fsm->wakeup_reasons |= ND_WAKE_AC_RESTORE;
+        /* Latch the restore for the pending commit; a brownout clears the
+         * latch on entry, so a restore from before it cannot count. */
+        fsm->ac_in_brownout = 1u;
         if (fsm->delta_pending != 0u) {
-            /* BrownoutPreempts: a pending delta implies BROWNOUT_SAVING and
-             * the commit finishes before waking. */
+            /* BrownoutPreempts: the commit finishes before waking. */
             break;
         }
         if (fsm->state == ND_POWER_DEEP_SLEEP) {
@@ -111,24 +112,30 @@ nd_power_effects_t nd_power_fsm_dispatch(nd_power_fsm_t *fsm,
     case ND_POWER_EVENT_BROWNOUT:
         fsm->wakeup_reasons |= ND_WAKE_BROWNOUT;
         fsm->state = ND_POWER_BROWNOUT_SAVING;
+        /* Every brownout re-arms the LVD latch and forgets an AC restore
+         * that happened before it. */
+        fsm->lvd_active = 1u;
+        fsm->ac_in_brownout = 0u;
         effects |= ND_POWER_EFFECT_GATE_NONESSENTIAL;
         effects |= ND_POWER_EFFECT_WAKE_FAST;
         if (fsm->delta_pending == 0u) {
             effects |= ND_POWER_EFFECT_COMMIT_DELTA;
         }
-        fsm->delta_pending = 1u; /* a new brownout re-arms the LVD latch */
+        fsm->delta_pending = 1u;
         break;
     case ND_POWER_EVENT_LVD_CLEARED:
         if (fsm->state == ND_POWER_BROWNOUT_SAVING) {
+            fsm->lvd_active = 0u;
             if (fsm->delta_pending == 0u) {
                 fsm->state = ND_POWER_RUN_LOW_POWER;
-            } else {
-                fsm->delta_pending = 2u;
             }
         }
         break;
     case ND_POWER_EVENT_WAKEUP:
         fsm->wakeup_reasons |= event->value;
+        if ((event->value & ND_WAKE_AC_RESTORE) != 0u) {
+            fsm->ac_in_brownout = 1u;
+        }
         if (fsm->state == ND_POWER_DEEP_SLEEP) {
             fsm->state = ND_POWER_RUN_LOW_POWER;
             effects |= ND_POWER_EFFECT_WAKE_FAST;
@@ -143,8 +150,8 @@ nd_power_effects_t nd_power_fsm_dispatch(nd_power_fsm_t *fsm,
         }
         break;
     case ND_POWER_EVENT_CLOCK_FAULT:
-        reason = event->value != 0u ? event->value : ND_WAKE_CLOCK_FAULT;
-        fsm->wakeup_reasons |= reason;
+        fsm->wakeup_reasons |= (event->value != 0u) ? event->value
+                                                    : ND_WAKE_CLOCK_FAULT;
         effects |= ND_POWER_EFFECT_EMIT_CLOCK_FAULT;
         break;
     case ND_POWER_EVENT_JOB_STARTED:
@@ -160,12 +167,11 @@ nd_power_effects_t nd_power_fsm_dispatch(nd_power_fsm_t *fsm,
         (void)nd_power_fsm_release(fsm, event->value);
         break;
     case ND_POWER_EVENT_DELTA_COMMITTED:
-        reason = fsm->delta_pending;
         fsm->delta_pending = 0u;
         if (fsm->state == ND_POWER_BROWNOUT_SAVING) {
-            if ((fsm->wakeup_reasons & ND_WAKE_AC_RESTORE) != 0u) {
+            if (fsm->ac_in_brownout != 0u) {
                 fsm->state = ND_POWER_RUN_FULL;
-            } else if (reason == 2u) {
+            } else if (fsm->lvd_active == 0u) {
                 fsm->state = ND_POWER_RUN_LOW_POWER;
             }
         }

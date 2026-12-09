@@ -81,36 +81,45 @@ MODELS = {
     },
 }
 
-# One injected production bug per model. The replay must reject each one.
+# Injected production bugs per model. Every listed mutant must be rejected.
 MUTANTS = {
-    "power_sleep": (
-        "domains/common/power_fsm.c",
-        "fsm->state = ND_POWER_DEEP_SLEEP;",
-        "fsm->state = ND_POWER_RUN_LOW_POWER;"),
-    "snapshot": (
+    "power_sleep": [
+        ("domains/common/power_fsm.c",
+         "fsm->state = ND_POWER_DEEP_SLEEP;",
+         "fsm->state = ND_POWER_RUN_LOW_POWER;"),
+        # Deleting the LVD-cleared drain branch must fail the trace tail.
+        ("domains/common/power_fsm.c",
+         "            } else if (fsm->lvd_active == 0u) {\n"
+         "                fsm->state = ND_POWER_RUN_LOW_POWER;\n"
+         "            }",
+         "            } else if (fsm->lvd_active == 0u) {\n"
+         "                fsm->state = ND_POWER_BROWNOUT_SAVING;\n"
+         "            }"),
+    ],
+    "snapshot": [(
         "components/storage/engine/pulse_snapshot.c",
         "if (nd_crc32_finish(crc) != load_u32(tail)) {",
-        "if (0) {"),
-    "energy_pulse": (
+        "if (0) {")],
+    "energy_pulse": [(
         "components/storage/engine/pulse_store.c",
         "            journal->shadow[direction] = value;\n"
         "            journal->pending[direction] = count;",
         "            journal->shadow[direction] = 0xFFu;\n"
-        "            journal->pending[direction] = count;"),
-    "dual_core_ipc": (
+        "            journal->pending[direction] = count;")],
+    "dual_core_ipc": [(
         "components/ipc/amp/dualcore.c",
         "store_release(&ring->head, head + 1u);",
-        "store_release(&ring->head, head + 2u);"),
-    "block_transfer": (
+        "store_release(&ring->head, head + 2u);")],
+    "block_transfer": [(
         "components/services/block_transfer/block_transfer.c",
         "effects->machine.state = event->value < machine->total_blocks",
-        "effects->machine.state = 1u < machine->total_blocks"),
-    "profile_get": (
+        "effects->machine.state = 1u < machine->total_blocks")],
+    "profile_get": [(
         "components/profiles/idis_pack3/cosem/classes/nd_ic_profile_generic.c",
         "    if (cursor->cursor == cursor->snap.entries) {\n"
         "        cursor->mode = ND_PG_IDLE;",
         "    if (cursor->cursor == nd_profile_store_entries(store)) {\n"
-        "        cursor->mode = ND_PG_IDLE;"),
+        "        cursor->mode = ND_PG_IDLE;")],
 }
 
 
@@ -160,22 +169,24 @@ def export_trace(module: str, base: list[str], jar: Path, work: Path) -> list:
 
 
 def compile_adapter(model: str, build: Path, cc: str,
-                    mutant: bool) -> Path | None:
+                    mutant: int | None) -> Path | None:
     info = MODELS[model]
     sources = [ROOT / name for name in info["sources"]]
-    if mutant:
-        relative, old, new = MUTANTS[model]
+    suffix = ""
+    if mutant is not None:
+        relative, old, new = MUTANTS[model][mutant]
         text = (ROOT / relative).read_text(encoding="utf-8")
         if text.count(old) != 1:
-            print(f"replay: mutant {model}: pattern occurs "
+            print(f"replay: mutant {model}[{mutant}]: pattern occurs "
                   f"{text.count(old)} times in {relative}")
             return None
-        mutated = build / "mutant" / model / relative
+        mutated = build / f"mutant{mutant}" / model / relative
         mutated.parent.mkdir(parents=True, exist_ok=True)
         mutated.write_text(text.replace(old, new), encoding="utf-8")
         sources = [mutated if (ROOT / name) == ROOT / relative else ROOT / name
                    for name in info["sources"]]
-    output = build / f"replay-{model}{'-mutant' if mutant else ''}"
+        suffix = f"-mutant{mutant}"
+    output = build / f"replay-{model}{suffix}"
     # Function sections let a source keep unrelated entry points (the profile
     # class also carries the A-XDR object model) without linking them here.
     command = [cc, "-std=c11", "-O1", "-ffunction-sections",
@@ -563,7 +574,7 @@ def main() -> int:
             if not states:
                 failed = 1
                 continue
-            binary = compile_adapter(model, work, args.cc, mutant=False)
+            binary = compile_adapter(model, work, args.cc, mutant=None)
             if binary is None:
                 failed = 1
                 continue
@@ -576,16 +587,19 @@ def main() -> int:
                 continue
             print(f"replay ok: {model} ({len(states) - 1} steps)")
 
-            mutant = compile_adapter(model, work, args.cc, mutant=True)
-            if mutant is None:
-                failed = 1
-                continue
-            injected = replay(model, mutant, states)
-            if not injected:
-                print(f"replay: {model}: injected C bug still conforms")
-                failed = 1
-            else:
-                print(f"replay ok: {model}: injected C bug rejected")
+            for index in range(len(MUTANTS[model])):
+                mutant = compile_adapter(model, work, args.cc, mutant=index)
+                if mutant is None:
+                    failed = 1
+                    continue
+                injected = replay(model, mutant, states)
+                if not injected:
+                    print(f"replay: {model}: injected C bug {index} "
+                          f"still conforms")
+                    failed = 1
+                else:
+                    print(f"replay ok: {model}: injected C bug {index} "
+                          f"rejected")
     finally:
         if args.keep:
             print(f"replay: build kept at {work}")

@@ -42,6 +42,7 @@ void board_bind(nd_idis_board_state_t *state)
     state->store.ctx = state;
     state->store.read = board_store_read;
     state->store.write = board_store_write;
+    state->store.erase = NULL;
     board_rn8209_init(state);
     nd_board_spi_bind(state);
 }

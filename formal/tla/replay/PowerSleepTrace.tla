@@ -11,7 +11,9 @@
 (*                                                                          *)
 (* The brownout segment covers both latched edges: an AC restore while the   *)
 (* delta is pending must not leave BROWNOUT_SAVING, and an LVD clear before *)
-(* the commit must still drain once the commit lands.                       *)
+(* the commit must still drain once the commit lands. The tail repeats the  *)
+(* brownout without any AC restore, so the LVD-cleared commit must land in  *)
+(* RUN_LOW_POWER (the drain branch), not RUN_FULL.                          *)
 (***************************************************************************)
 EXTENDS PowerSleep
 
@@ -56,11 +58,17 @@ Scenario ==
              (AcRestore /\ step' = 16 /\ action' = "AcRestore")
       [] step = 16 ->
              (SleepRequest /\ step' = 17 /\ action' = "SleepRequest")
+      [] step = 17 ->
+             (Brownout /\ step' = 18 /\ action' = "Brownout")
+      [] step = 18 ->
+             (LvdCleared /\ step' = 19 /\ action' = "LvdCleared")
+      [] step = 19 ->
+             (DeltaCommitted /\ step' = 20 /\ action' = "DeltaCommitted")
       [] OTHER -> UNCHANGED vars2
 
 Next2 == Scenario
 Spec2 == Init2 /\ [][Next2]_vars2
 
 \* The trace ends one step after the last scenario transition.
-Boundary == step < 17
+Boundary == step < 20
 =============================================================================

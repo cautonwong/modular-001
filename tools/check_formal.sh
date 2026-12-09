@@ -137,7 +137,9 @@ echo "== cbmc: pulse base record and journal header parsers =="
 if need cbmc; then
     # POLISH-1: the atomic lane commit and the CursorBound check add 16
     # properties (1770 -> 1786); the proof still reports 0 failed.
-    cbmc_check "pulse header parsers" 1786 \
+    # INTERROGATE 2026-12-09 P1-F3: the NOR ahead-media reconciliation adds
+    # 42 properties (1786 -> 1828); the proof still reports 0 failed.
+    cbmc_check "pulse header parsers" 1828 \
         "$ROOT/formal/cbmc/pulse_headers.c" -I "$ROOT" \
         --nondet-static --unwind 16 --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
@@ -151,7 +153,9 @@ if need cbmc; then
     # bound a checked fact; at 128 the seed_memory loop fails it.
     # 894 after the W1-02 store growth; POLISH-1 adds the torn-slot guard and
     # its blank check branches (894 -> 936); the proof still reports 0 failed.
-    cbmc_check "profile record slot reader" 936 \
+    # INTERROGATE 2026-12-09 P1-F4: the reset guard reuses the blank check on
+    # a second buffer (936 -> 946); the proof still reports 0 failed.
+    cbmc_check "profile record slot reader" 946 \
         "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 129 --unwinding-assertions \
