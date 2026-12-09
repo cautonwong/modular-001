@@ -125,12 +125,14 @@ symbols = "stategrid_single-objects.tsv"
 # 32 KiB part; the ADR-0008 deferral is retired and the ENDSTATE 80% bound
 # (26,214 B) is the ceiling. The lease/table rewrite measured ROM 191,096 B.
 # POLISH-3 records the protocol-safety measurement: the 698/645 bounds and
-# time-tag fixes raise ROM from 191,202 B (main) to 191,498 B, so the ceiling
-# moves to 191,498 B + 128 B = 191,626 B, still strictly below the W4-01
-# 191,728 B ceiling. POLISH-5's W5-01 tightening owns the reduction toward the
-# 102,400 B ENDSTATE target. The 128 B tolerance covers LTO partition hashing
-# across checkout paths.
-rom_limit = 191498
+# time-tag fixes plus the interrogate follow-ups (RSD/RCSD span bounds, ESAM
+# sign offset, segment guards) raise ROM from 191,202 B (main) to 191,630 B
+# measured. The ceiling moves to 191,599 B + 128 B = 191,727 B, still
+# strictly below the W4-01 191,728 B ceiling with 97 B of LTO-hash headroom.
+# POLISH-5's W5-01 tightening owns the reduction toward the 102,400 B
+# ENDSTATE target. The 128 B tolerance covers LTO partition hashing across
+# checkout paths.
+rom_limit = 191599
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 28520

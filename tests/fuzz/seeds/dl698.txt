@@ -25,6 +25,12 @@
 01 20 1e 02 00
 # RCSD record whose column count runs past the span (A-04 walker).
 01 20 1e 02 00 1c 07 e8 05 04 03 02 01 02 00 20 21 02 ff ff 20 23 02 00
+# Selector 2 record whose third value is a BOOL, not a TI interval.
+02 20 20 02 00 1c 07 e8 01 01 00 00 00 1c 07 e8 01 02 00 00 00 03 01 00
+# RCSD entry truncated mid-OAD.
+01 00 20 21
+# RCSD ROAD entry with one sub-OAD after the column OAD.
+01 01 50 02 02 00 01 00 10 02 00
 # Segment LAST (field 0x4002) with no active transfer: dropped, not applied.
 02 40 de ad
 02 40 01 02 03 04 05 06 07 08
