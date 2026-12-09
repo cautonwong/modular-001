@@ -30,9 +30,6 @@ int nd_rn8615_gpio_config(nd_rn8615_gpio_port_t port, uint8_t pin,
     if (!valid_pin(port, pin) || (uint32_t)mode > 3u || alternate > 15u) {
         return -1;
     }
-    mode_reg = gpio_reg(port, ND_RN8615_GPIO_MODE);
-    *mode_reg = (*mode_reg & ~(3u << (pin * 2u)))
-                | ((uint32_t)mode << (pin * 2u));
     if (mode == ND_RN8615_GPIO_ALT) {
         af_reg = gpio_reg(port, pin < 8u ? ND_RN8615_GPIO_AFSEL0
                                          : ND_RN8615_GPIO_AFSEL1);
@@ -40,6 +37,9 @@ int nd_rn8615_gpio_config(nd_rn8615_gpio_port_t port, uint8_t pin,
         *af_reg = (*af_reg & ~(0xFu << shift))
                   | ((uint32_t)alternate << shift);
     }
+    mode_reg = gpio_reg(port, ND_RN8615_GPIO_MODE);
+    *mode_reg = (*mode_reg & ~(3u << (pin * 2u)))
+                | ((uint32_t)mode << (pin * 2u));
     return 0;
 }
 

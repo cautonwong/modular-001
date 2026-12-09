@@ -80,7 +80,9 @@ void nd_rn8615_mailbox_core0_post(void)
 
 void nd_rn8615_mailbox_core1_post(void)
 {
-    *mailbox_csr() = ND_RN8615_MBX_CSR_IN_FULL;
+    /* Re-assert LINK: a plain register write would also write the link bit
+     * back as zero. */
+    *mailbox_csr() = ND_RN8615_MBX_CSR_LINK | ND_RN8615_MBX_CSR_IN_FULL;
 }
 
 int nd_rn8615_mailbox_core0_pending(void)
@@ -100,5 +102,5 @@ void nd_rn8615_mailbox_core0_ack(void)
 
 void nd_rn8615_mailbox_core1_ack(void)
 {
-    *mailbox_csr() = ND_RN8615_MBX_CSR_OUT_FULL;
+    *mailbox_csr() = ND_RN8615_MBX_CSR_LINK | ND_RN8615_MBX_CSR_OUT_FULL;
 }

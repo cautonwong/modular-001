@@ -30,6 +30,9 @@ int nd_rn8615_clock_set_profile(nd_rn8615_clock_profile_t profile)
 
     /* Only core 0 owns the documented CORE0 divide encodings. Core 1 keeps
      * the boot clock until the board defines its own profile table. */
+    volatile uint32_t *psw = nd_rn8615_reg32(ND_RN8615_SYSTEM_BASE,
+                                             ND_RN8615_SYS_PSW1);
+
     if (profile > ND_RN8615_CLOCK_DIV8) {
         return -1;
     }
@@ -40,7 +43,9 @@ int nd_rn8615_clock_set_profile(nd_rn8615_clock_profile_t profile)
     *div = 0u;
     return 0;
 #else
+    *psw = ND_RN8615_SYS_PSW_UNLOCK;
     *div = (uint32_t)profile;
+    *psw = 0u;
     return 0;
 #endif
 }
