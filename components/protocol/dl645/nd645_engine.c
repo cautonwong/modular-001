@@ -181,7 +181,7 @@ static void process_frame(nd645_engine_t *engine)
     engine->link.apdu_rx_len = request->data_len;
     engine->link.first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
     engine->link.follow_segment_MaxLen = engine->follow.follow_max;
-    if (request->ctrl == 0x14u) {
+    if ((request->ctrl == 0x14u) && (request->data_len >= 12u)) {
         nd645_effect_t effect;
 
         memcpy(engine->link.password, request->data + 4, 4);

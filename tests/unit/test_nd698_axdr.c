@@ -428,6 +428,65 @@ static void test_datetime_valid(void)
     TEST_ASSERT_EQUAL_UINT8(0, nd698_check_datetime_valid(bad_hour));
 }
 
+/* A non-TI third value is not an interval, even when the total payload is
+ * long enough to read four bytes; the decoder must not advance misaligned
+ * into the RCSD field. */
+static void test_selector_2_non_ti_interval_rejects(void)
+{
+    uint8_t apdu[32] = { 0 };
+    uint16_t n = 0;
+    nd698_axdr_cursor_t cur;
+    nd698_rsd_info_t rsd;
+
+    apdu[n++] = 0x02;
+    apdu[n++] = 0x20;
+    apdu[n++] = 0x20;
+    apdu[n++] = 0x02;
+    apdu[n++] = 0x00;
+    n = (uint16_t)(n + put_datetime(apdu + n, 2024, 1, 1, 0, 0, 0));
+    n = (uint16_t)(n + put_datetime(apdu + n, 2024, 1, 2, 0, 0, 0));
+    apdu[n++] = 0x03; /* BOOL, not TI */
+    apdu[n++] = 0x01;
+    apdu[n++] = 0x00; /* RCSD count, so the payload is four bytes longer */
+
+    cur.data = apdu;
+    cur.len = n;
+    cur.offset = 0;
+    TEST_ASSERT_EQUAL_INT(0, nd698_rsd_decode(&cur, 0x301e0200u, &rsd));
+    /* The cursor lands on the RSD payload end; the RCSD count follows. */
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(n - 1u), cur.offset);
+}
+
+/* A truncated RCSD entry fails closed instead of reading past the span. */
+static void test_rcsd_truncated_entry_rejects(void)
+{
+    uint8_t apdu[] = { 0x01, 0x00, 0x20, 0x21 };
+    nd698_axdr_cursor_t cur = { apdu, (uint16_t)sizeof(apdu), 0 };
+    uint32_t rcsd[ND698_REQ_RCSD_MAX + 1];
+
+    TEST_ASSERT_EQUAL_INT(-DAR_RW_REJECT,
+                          nd698_rcsd_decode(&cur, 0x301e0200u, rcsd));
+}
+
+/* ROAD entries carry a sub-OAD list after the column OAD; the walker skips
+ * it whole so the next entry stays aligned. */
+static void test_rcsd_road_skips_sub_oads(void)
+{
+    uint8_t apdu[] = {
+        0x01,
+        0x01, 0x50, 0x02, 0x02, 0x00, /* CSD 1 (ROAD), OAD 0x50020200 */
+        0x01,                         /* one sub-OAD */
+        0x00, 0x10, 0x02, 0x00
+    };
+    nd698_axdr_cursor_t cur = { apdu, (uint16_t)sizeof(apdu), 0 };
+    uint32_t rcsd[ND698_REQ_RCSD_MAX + 1];
+
+    TEST_ASSERT_EQUAL_INT(1, nd698_rcsd_decode(&cur, 0x301e0200u, rcsd));
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)sizeof(apdu), cur.offset);
+    TEST_ASSERT_EQUAL_UINT32(1, rcsd[0]);
+    TEST_ASSERT_EQUAL_UINT32(0x50020200u, rcsd[1]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -435,6 +494,7 @@ int main(void)
     RUN_TEST(test_selector_1_event_record_number);
     RUN_TEST(test_selector_2_freeze_time_ti_units);
     RUN_TEST(test_selector_2_event_end_time_null_interval);
+    RUN_TEST(test_selector_2_non_ti_interval_rejects);
     RUN_TEST(test_selector_9_last_n);
     RUN_TEST(test_selector_zero_and_unknown_reject);
     RUN_TEST(test_selector_1_freeze_period_judgement);
@@ -443,6 +503,8 @@ int main(void)
     RUN_TEST(test_rcsd_empty_on_all_select_oad_rejects);
     RUN_TEST(test_rcsd_zero_count_is_deferred_to_target);
     RUN_TEST(test_rcsd_rejects_mixed_scheme);
+    RUN_TEST(test_rcsd_truncated_entry_rejects);
+    RUN_TEST(test_rcsd_road_skips_sub_oads);
     RUN_TEST(test_record_len_get_rsd_rcsd_pair);
     RUN_TEST(test_get_octet_string);
     RUN_TEST(test_datetime_valid);

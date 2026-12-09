@@ -9,7 +9,7 @@
 typedef struct {
     nd_bt_state_t state;
     uint16_t total_blocks;
-    uint16_t next_block;
+    uint32_t next_block;
 } nd_bt_machine_t;
 
 struct nd_bt {
@@ -57,7 +57,7 @@ static void nd_bt_step(const nd_bt_machine_t *machine,
         || event->value > machine->total_blocks) {
         return;
     }
-    effects->machine.next_block = (uint16_t)(event->value + 1u);
+    effects->machine.next_block = (uint32_t)event->value + 1u;
     effects->machine.state = event->value < machine->total_blocks
                                  ? ND_BT_ACTIVE
                                  : ND_BT_IDLE;

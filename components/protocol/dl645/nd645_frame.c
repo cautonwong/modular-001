@@ -88,6 +88,11 @@ int nd645_frame_tx(nd_mut_span_t out, const uint8_t tsa[ND645_ADDR_LEN],
     uint8_t cs = 0;
     uint8_t append = segment_no != 0u ? 1u : 0u;
 
+    /* The wire length is one byte; a longer payload silently truncated it
+     * and the wrapped total slipped past the capacity check. */
+    if ((uint32_t)data_len + (uint32_t)append > 0xFFu) {
+        return -1;
+    }
     total = (uint16_t)(ND645_PREAMBLE_LEN + 1u + ND645_ADDR_LEN + 1u + 1u
                        + 1u + data_len + append + 2u);
     if ((out.ptr == NULL) || (total > out.cap)) {

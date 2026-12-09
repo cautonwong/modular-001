@@ -66,6 +66,7 @@ void nd645_request_decode(nd645_request_t *request, const uint8_t *buf,
     if ((request == NULL) || (buf == NULL) || (len < ND645_OVERHEAD)) {
         return;
     }
+    memset(request, 0, sizeof(*request));
     request->ctrl = buf[8];
     memcpy(request->addr, buf + 1, ND645_ADDR_LEN);
     if (request->ctrl == ND645_LONG_CTRL) {
@@ -74,6 +75,13 @@ void nd645_request_decode(nd645_request_t *request, const uint8_t *buf,
     } else {
         data = (uint8_t *)(buf + 10);
         data_len = buf[9];
+    }
+    /* The wire length must fit the bytes actually received: the scramble
+     * loop walks data_len bytes from offset 10 and the long form starts its
+     * data at offset 11. Use the actual data offset so a 12-byte long frame
+     * with data_len 2 cannot read buf[11]. */
+    if ((uint32_t)data_len + (uint32_t)(data - buf) > len) {
+        return;
     }
     /* The legacy decode unscrambles from offset 10 for every control byte,
      * so a long frame leaves its last data byte scrambled and folds the
@@ -84,9 +92,12 @@ void nd645_request_decode(nd645_request_t *request, const uint8_t *buf,
     }
     request->data = data;
     request->data_len = data_len;
-    request->id = (uint32_t)scrambled[0] | ((uint32_t)scrambled[1] << 8)
-                  | ((uint32_t)scrambled[2] << 16)
-                  | ((uint32_t)scrambled[3] << 24);
+    request->id = 0u;
+    if (data_len >= 4u) {
+        request->id = (uint32_t)scrambled[0] | ((uint32_t)scrambled[1] << 8)
+                      | ((uint32_t)scrambled[2] << 16)
+                      | ((uint32_t)scrambled[3] << 24);
+    }
     request->sa = SA_TYPE_NONE645;
 }
 

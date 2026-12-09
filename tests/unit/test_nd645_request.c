@@ -237,6 +237,56 @@ static void test_route_follow_and_unknown_control(void)
     TEST_ASSERT_EQUAL_INT(0, route.action);
 }
 
+/* A short frame carries no four-byte id; the decoder must not read past the
+ * received length, and an impossible wire length is refused outright. */
+static void test_decode_bounds_the_id_and_the_wire_length(void)
+{
+    uint8_t frame[12] = { 0 };
+    nd645_request_t req;
+
+    memset(&req, 0xA5, sizeof(req));
+    frame[0] = 0x68;
+    frame[7] = 0x68;
+    frame[8] = 0x13;
+    frame[9] = 0;
+    nd645_request_decode(&req, frame, sizeof(frame));
+    TEST_ASSERT_EQUAL_UINT16(0, req.data_len);
+    TEST_ASSERT_EQUAL_HEX32(0, req.id);
+
+    memset(&req, 0xA5, sizeof(req));
+    frame[8] = 0x11;
+    frame[9] = 200;
+    nd645_request_decode(&req, frame, sizeof(frame));
+    TEST_ASSERT_EQUAL_UINT16(0, req.data_len);
+    TEST_ASSERT_EQUAL_HEX32(0, req.id);
+}
+
+/* The long form starts its data at offset 11: a 12-byte frame with a
+ * data_len of 2 used to pass the offset-10 check and read buf[11]. */
+static void test_decode_long_ctrl_length_must_fit_the_data_offset(void)
+{
+    uint8_t frame[12] = { 0 };
+    nd645_request_t req;
+
+    memset(&req, 0xA5, sizeof(req));
+    frame[0] = 0x68;
+    frame[7] = 0x68;
+    frame[8] = 0xFA;
+    frame[9] = 2;
+    frame[10] = 0;
+    nd645_request_decode(&req, frame, sizeof(frame));
+    TEST_ASSERT_EQUAL_UINT16(0, req.data_len);
+    TEST_ASSERT_EQUAL_HEX32(0, req.id);
+    TEST_ASSERT_NULL(req.data);
+
+    /* data_len 1 fits: 1 + 11 == 12. */
+    memset(&req, 0xA5, sizeof(req));
+    frame[9] = 1;
+    nd645_request_decode(&req, frame, sizeof(frame));
+    TEST_ASSERT_EQUAL_UINT16(1, req.data_len);
+    TEST_ASSERT_EQUAL_PTR(frame + 11, req.data);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -244,6 +294,8 @@ int main(void)
     RUN_TEST(test_wildcard_match_fills_trailing_bytes);
     RUN_TEST(test_decode_unscrambles_the_data);
     RUN_TEST(test_decode_long_frame_unscrambles_from_offset_ten);
+    RUN_TEST(test_decode_bounds_the_id_and_the_wire_length);
+    RUN_TEST(test_decode_long_ctrl_length_must_fit_the_data_offset);
     RUN_TEST(test_route_maps_every_object_control);
     RUN_TEST(test_route_gates_follow_the_legacy_address_rules);
     RUN_TEST(test_route_follow_and_unknown_control);

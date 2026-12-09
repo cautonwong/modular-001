@@ -323,7 +323,9 @@ int nd_dlms_apdu_decode_aare(const uint8_t *buffer, size_t length,
                 || value[4] != 0x08 || value[5] != 0x02) {
                 return -1;
             }
-            if (value[6] == 5) {
+            if (value[6] == 1) {
+                aare->auth = ND_DLMS_AUTH_LLS;
+            } else if (value[6] == 5) {
                 aare->auth = ND_DLMS_AUTH_HLS_GMAC;
             } else if (value[6] == 6) {
                 aare->auth = ND_DLMS_AUTH_HLS_SHA256;

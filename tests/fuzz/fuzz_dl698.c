@@ -12,8 +12,28 @@
 #include "components/protocol/dl698/nd698_axdr.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_request.h"
+#include "components/protocol/dl698/nd698_segment.h"
 #include "components/protocol/dl698/nd698_time.h"
 #include "components/protocol/dl698/nd698_types.h"
+
+/* The RX segment state machine consumes one payload per step; a FIRST opens a
+ * transfer, MIDDLE/LAST continue it. Replaying the payload three times covers
+ * the rogue LAST and retransmission branches the engine can reach. */
+static void drive_segment(const uint8_t *data, uint16_t len)
+{
+    nd698_segment_rx_t seg;
+    uint8_t base[256];
+    uint8_t confirm[2];
+    uint16_t confirm_len;
+    unsigned step;
+
+    nd698_segment_rx_init(&seg);
+    for (step = 0u; step < 3u; step++) {
+        confirm_len = 0;
+        (void)nd698_segment_rx_step(&seg, base, (uint16_t)sizeof(base), data,
+                                    len, confirm, &confirm_len);
+    }
+}
 
 static void parse_request(const uint8_t *data, uint16_t len, uint8_t service,
                           uint32_t now)
@@ -121,5 +141,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
 
     decode_record(data, len);
+    drive_segment(data, len);
     return 0;
 }

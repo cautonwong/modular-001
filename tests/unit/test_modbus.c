@@ -302,6 +302,57 @@ static void test_write_read_only_field_is_exception(void)
     TEST_ASSERT_EQUAL_UINT32(0u, fake.writes);
 }
 
+static void test_read_block_spans_single_and_multi_register_fields(void)
+{
+    uint8_t request[8];
+    uint8_t response[16];
+    size_t length;
+
+    length = request16(request, 0x03u, 5u, 3u);
+    TEST_ASSERT_EQUAL_UINT32(11u, nd_modbus_handle(&server, request, length,
+                                                   response,
+                                                   sizeof(response)));
+    TEST_ASSERT_EQUAL_HEX8(0x03u, response[1]);
+    TEST_ASSERT_EQUAL_HEX8(6u, response[2]);
+    TEST_ASSERT_EQUAL_HEX16(1006u,
+                            (uint16_t)((response[3] << 8) | response[4]));
+    TEST_ASSERT_EQUAL_HEX16(1007u,
+                            (uint16_t)((response[5] << 8) | response[6]));
+    TEST_ASSERT_EQUAL_HEX16(1008u,
+                            (uint16_t)((response[7] << 8) | response[8]));
+}
+
+static void test_write_multiple_is_atomic_on_address_exception(void)
+{
+    uint8_t request[19];
+    uint8_t response[8];
+    size_t length;
+
+    request[0] = 0x01u;
+    request[1] = 0x10u;
+    request[2] = 0x00u;
+    request[3] = 0x0Au; /* 3001..3003 are writable; 0x000D is unmapped. */
+    request[4] = 0x00u;
+    request[5] = 0x04u;
+    request[6] = 0x08u;
+    request[7] = 0x11u;
+    request[8] = 0x11u;
+    request[9] = 0x22u;
+    request[10] = 0x22u;
+    request[11] = 0x33u;
+    request[12] = 0x33u;
+    request[13] = 0x44u;
+    request[14] = 0x44u;
+    finish_crc(request, 15u);
+    length = 17u;
+    TEST_ASSERT_EQUAL_UINT32(5u, nd_modbus_handle(&server, request, length,
+                                                  response,
+                                                  sizeof(response)));
+    TEST_ASSERT_EQUAL_HEX8(0x90u, response[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, response[2]);
+    TEST_ASSERT_EQUAL_UINT32(0u, fake.writes);
+}
+
 static void test_unsupported_function_is_exception(void)
 {
     uint8_t request[8];
@@ -336,10 +387,12 @@ int main(void)
     RUN_TEST(test_read_holding_block_of_six);
     RUN_TEST(test_read_input_register);
     RUN_TEST(test_read_multi_register_field);
+    RUN_TEST(test_read_block_spans_single_and_multi_register_fields);
     RUN_TEST(test_write_single_register);
     RUN_TEST(test_write_multiple_two_registers);
     RUN_TEST(test_write_multiple_setpoint_block);
     RUN_TEST(test_write_multiple_byte_count_mismatch);
+    RUN_TEST(test_write_multiple_is_atomic_on_address_exception);
     RUN_TEST(test_bad_crc_is_silent);
     RUN_TEST(test_foreign_unit_is_silent);
     RUN_TEST(test_unmapped_read_is_exception);

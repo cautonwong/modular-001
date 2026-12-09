@@ -17,3 +17,23 @@
 # RSD/RCSD record from test_get_record_parses_rsd_rcsd; drives the
 # nd698_rsd_decode / nd698_rcsd_decode path after the prescan.
 01 20 1e 02 00 1c 07 e8 05 04 03 02 01 02 00 20 21 02 00 00 20 23 02 00
+# GET-List with a zero object count is rejected before any OAD is read.
+05 02 43 00
+# GET-List with a maximum count byte and no OADs behind it.
+05 02 43 ff 00 00 01 00
+# Truncated RSD record: the prescan must bound it and fail closed.
+01 20 1e 02 00
+# RCSD record whose column count runs past the span (A-04 walker).
+01 20 1e 02 00 1c 07 e8 05 04 03 02 01 02 00 20 21 02 ff ff 20 23 02 00
+# Selector 2 record whose third value is a BOOL, not a TI interval.
+02 20 20 02 00 1c 07 e8 01 01 00 00 00 1c 07 e8 01 02 00 00 00 03 01 00
+# RCSD entry truncated mid-OAD.
+01 00 20 21
+# RCSD ROAD entry with one sub-OAD after the column OAD.
+01 01 50 02 02 00 01 00 10 02 00
+# Segment LAST (field 0x4002) with no active transfer: dropped, not applied.
+02 40 de ad
+02 40 01 02 03 04 05 06 07 08
+# Time tag with wildcard date fields: no position on the clock, so it must
+# not pass the tag check through the underflowed 0xFFFE... conversion.
+01 ff ff ff ff 00 00 00 00 00 00

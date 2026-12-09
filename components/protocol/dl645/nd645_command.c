@@ -109,8 +109,8 @@ void nd645_command_run(const nd645_command_ctx_t *ctx,
         result->data = (nd_span_t){ ctx->scratch.ptr, len };
         return;
     }
-    if ((request->ctrl == 0x1Cu) && (request->data[0] == 0x01u)
-        && (request->data[1] == 0x98u)) {
+    if ((request->ctrl == 0x1Cu) && (request->data_len >= 2u)
+        && (request->data[0] == 0x01u) && (request->data[1] == 0x98u)) {
         if (ctx->scratch.cap < 2u) {
             return;
         }

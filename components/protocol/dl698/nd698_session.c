@@ -439,10 +439,13 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
     if (session->phase == ND698_SESSION_NONE) {
         return;
     }
+    /* Deadline ticks wrap with the 32-bit second counter; compare by signed
+     * difference so a deadline just past UINT32_MAX does not look expired
+     * one second later. */
     if (((session->connect_deadline != 0)
-         && (now_seconds >= session->connect_deadline))
+         && ((int32_t)(now_seconds - session->connect_deadline) >= 0))
         || ((session->esam_deadline != 0)
-            && (now_seconds >= session->esam_deadline))) {
+            && ((int32_t)(now_seconds - session->esam_deadline) >= 0))) {
         push_effect(effects, ND698_EFFECT_SESSION_TIMEOUT,
                     session->client_index, session->channel, 0);
         push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,

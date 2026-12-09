@@ -84,8 +84,10 @@ echo "== cbmc: 698 A-XDR bounded length decoder =="
 if need cbmc; then
     # The remaining count is symbolic; recursive structured values are covered
     # by tests/unit/test_nd698_axdr_codec.c because CBMC 5.12 cannot encode that
-    # recursion at a useful size.
-    cbmc_check "698 A-XDR bounded length decoder" 259 \
+    # recursion at a useful size. POLISH-3 (A-04) rewrote the RCSD length walk,
+    # so one generated assertion site disappears (259 -> 258); the three
+    # harness assertions are unchanged.
+    cbmc_check "698 A-XDR bounded length decoder" 258 \
         "$ROOT/formal/cbmc/axdr_698_len.c" \
         "$ROOT/components/protocol/dl698/nd698_axdr_codec.c" \
         -I "$ROOT" \
@@ -278,8 +280,10 @@ fi
 echo "== cbmc: GET block transfer state machine =="
 if need cbmc; then
     # A symbolic total (1..4) and six symbolic next requests; --unwind 7 is
-    # the first bound whose loop unwinding assertion holds.
-    cbmc_check "GET block transfer state machine" 250 \
+    # the first bound whose loop unwinding assertion holds. B-12 widened
+    # next_block to 32 bits, which adds one pointer-dereference property in
+    # same_view (250 -> 251).
+    cbmc_check "GET block transfer state machine" 251 \
         "$ROOT/formal/cbmc/block_transfer.c" \
         "$ROOT/components/services/block_transfer/block_transfer.c" \
         -I "$ROOT" \

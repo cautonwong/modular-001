@@ -168,29 +168,60 @@ static size_t exception_response(nd_modbus_t *server, uint8_t function,
     return writer.length + (size_t)ND_MODBUS_CRC_BYTES;
 }
 
-/* Resolve register `index` of a read or write-multiple block. A point with
- * count > 1 covers consecutive addresses under one field handle. */
-static const edge_point_map_entry_t *resolve_block(
-    const edge_point_map_entry_t *first, uint8_t unit_id, uint8_t function,
-    uint16_t start, uint16_t index, uint16_t *offset, int writable)
+/* Resolve one register address. An exact point wins; otherwise the entry
+ * whose [address, address + aux_param) span covers the address serves it
+ * through the field offset. Requests may start inside a multi-register
+ * field and may span several fields. */
+static const edge_point_map_entry_t *find_covering(uint8_t unit_id,
+                                                   uint8_t function,
+                                                   uint16_t address,
+                                                   uint16_t *offset)
 {
-    uint16_t address = (uint16_t)(start + index);
-    const edge_point_map_entry_t *entry;
+    const edge_point_map_entry_t *entry = find_point(unit_id, function,
+                                                     address);
+    size_t index;
 
-    if (writable != 0) {
-        entry = find_writable(unit_id, function, address);
-    } else {
-        entry = find_point(unit_id, function, address);
-    }
     if (entry != NULL) {
         *offset = 0u;
         return entry;
     }
-    if (index < first->aux_param) {
-        *offset = index;
-        return first;
+    for (index = 0u; index < BMS_MB_POINT_COUNT; index++) {
+        const edge_point_map_entry_t *candidate = &k_bms_mb_entries[index];
+        uint16_t start = (uint16_t)(candidate->proto_key & 0xFFFFu);
+
+        if ((uint8_t)((candidate->proto_key >> 16) & 0xFFu) != function
+            || (uint8_t)((candidate->proto_key >> 24) & 0xFFu) != unit_id
+            || start > address
+            || (uint32_t)start + candidate->aux_param <= address) {
+            continue;
+        }
+        *offset = (uint16_t)(address - start);
+        return candidate;
     }
     return NULL;
+}
+
+static const edge_point_map_entry_t *resolve_block(uint8_t unit_id,
+                                                   uint8_t function,
+                                                   uint32_t address,
+                                                   uint16_t *offset,
+                                                   int writable)
+{
+    const edge_point_map_entry_t *entry;
+
+    if (address > 0xFFFFu) {
+        return NULL;
+    }
+    entry = find_covering(unit_id, function, (uint16_t)address, offset);
+    if (entry == NULL && writable != 0) {
+        entry = find_covering(unit_id, ND_MODBUS_FC_WRITE_SINGLE,
+                              (uint16_t)address, offset);
+    }
+    if (entry == NULL && writable != 0) {
+        entry = find_covering(unit_id, ND_MODBUS_FC_WRITE_MULTI,
+                              (uint16_t)address, offset);
+    }
+    return entry;
 }
 
 static size_t handle_read(nd_modbus_t *server, uint8_t function,
@@ -199,7 +230,6 @@ static size_t handle_read(nd_modbus_t *server, uint8_t function,
 {
     nd_modbus_reader_t reader;
     nd_modbus_writer_t writer;
-    const edge_point_map_entry_t *first;
     uint16_t start;
     uint16_t quantity;
     uint16_t index;
@@ -215,11 +245,6 @@ static size_t handle_read(nd_modbus_t *server, uint8_t function,
         return exception_response(server, function, ND_MODBUS_EXC_VALUE,
                                   response, response_capacity);
     }
-    first = find_point(server->unit_id, function, start);
-    if (first == NULL) {
-        return exception_response(server, function, ND_MODBUS_EXC_ADDRESS,
-                                  response, response_capacity);
-    }
     if (response_capacity < 5u + 2u * (size_t)quantity) {
         return 0u;
     }
@@ -232,8 +257,8 @@ static size_t handle_read(nd_modbus_t *server, uint8_t function,
         uint16_t offset = 0u;
         uint16_t value = 0u;
 
-        entry = resolve_block(first, server->unit_id, function, start, index,
-                              &offset, 0);
+        entry = resolve_block(server->unit_id, function,
+                              (uint32_t)start + index, &offset, 0);
         if (entry == NULL || entry->access == EDGE_ACCESS_WO) {
             return exception_response(server, function, ND_MODBUS_EXC_ADDRESS,
                                       response, response_capacity);
@@ -299,7 +324,6 @@ static size_t handle_write_multi(nd_modbus_t *server, uint8_t function,
 {
     nd_modbus_reader_t reader;
     nd_modbus_writer_t writer;
-    const edge_point_map_entry_t *first;
     uint16_t start;
     uint16_t quantity;
     uint8_t byte_count;
@@ -319,18 +343,27 @@ static size_t handle_write_multi(nd_modbus_t *server, uint8_t function,
         return exception_response(server, function, ND_MODBUS_EXC_VALUE,
                                   response, response_capacity);
     }
-    first = find_writable(server->unit_id, function, start);
-    if (first == NULL) {
-        return exception_response(server, function, ND_MODBUS_EXC_ADDRESS,
-                                  response, response_capacity);
+    /* Validate the whole block before the first write: an address or access
+     * exception must not leave a partially written block behind. */
+    for (index = 0u; index < quantity; index++) {
+        const edge_point_map_entry_t *entry;
+        uint16_t offset = 0u;
+
+        entry = resolve_block(server->unit_id, function,
+                              (uint32_t)start + index, &offset, 1);
+        if (entry == NULL || entry->access == EDGE_ACCESS_RO) {
+            return exception_response(server, function,
+                                      ND_MODBUS_EXC_ADDRESS, response,
+                                      response_capacity);
+        }
     }
     for (index = 0u; index < quantity; index++) {
         const edge_point_map_entry_t *entry;
         uint16_t offset = 0u;
         uint16_t value;
 
-        entry = resolve_block(first, server->unit_id, function, start, index,
-                              &offset, 1);
+        entry = resolve_block(server->unit_id, function,
+                              (uint32_t)start + index, &offset, 1);
         if (entry == NULL || entry->access == EDGE_ACCESS_RO) {
             return exception_response(server, function,
                                       ND_MODBUS_EXC_ADDRESS, response,

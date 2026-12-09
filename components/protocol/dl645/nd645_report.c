@@ -55,6 +55,12 @@ int nd645_report_pull(nd645_follow_t *follow, uint8_t *window,
         nd645_report_reset(follow);
         return 0;
     }
+    /* The reply carries a 4-byte id plus the segment byte; a shorter payload
+     * can not be matched against the window and must not read past it. */
+    if (data_len < 5u) {
+        nd645_report_reset(follow);
+        return 0;
+    }
     seq = data[4];
     if (seq != (uint8_t)(follow->segment_no + 1u)) {
         if (follow->rd >= cap) {
@@ -85,5 +91,10 @@ int nd645_report_pull(nd645_follow_t *follow, uint8_t *window,
     reply->append_segment = 1;
     reply->segment_no = follow->segment_no;
     follow->rd = (uint16_t)(follow->rd + chunk);
+    if (capped == 0u) {
+        /* The final window segment ends the follow; otherwise the next pull
+         * would answer the drained window forever. */
+        follow->active = 0;
+    }
     return 1;
 }

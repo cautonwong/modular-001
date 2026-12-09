@@ -550,6 +550,26 @@ static void test_disconnect_keeps_other_client_session(void)
     TEST_ASSERT_EQUAL_INT(ND698_SESSION_CONNECTED, session.phase);
 }
 
+/* Deadline arithmetic wraps with the 32-bit second counter; one second past
+ * UINT32_MAX must not look like an expired deadline. */
+static void test_tick_keeps_a_deadline_across_uint32_wrap(void)
+{
+    nd698_session_t session;
+    nd698_effect_t effects[8];
+    nd698_effect_sink_t sink = { effects, 8, 0, &dropped };
+
+    nd698_session_init(&session);
+    session.phase = ND698_SESSION_CONNECTED;
+    session.connect_deadline = (uint32_t)(0xFFFFFF00u + 3600u);
+    session.esam_deadline = session.connect_deadline;
+    nd698_session_tick(&session, 0xFFFFFF01u, &sink);
+    TEST_ASSERT_EQUAL_INT(ND698_SESSION_CONNECTED, session.phase);
+    TEST_ASSERT_EQUAL_UINT8(0, sink.count);
+    nd698_session_tick(&session, (uint32_t)(0xFFFFFF00u + 3600u), &sink);
+    TEST_ASSERT_EQUAL_INT(ND698_SESSION_NONE, session.phase);
+    TEST_ASSERT_TRUE(has_effect(&sink, ND698_EFFECT_SESSION_TIMEOUT));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -562,6 +582,7 @@ int main(void)
     RUN_TEST(test_effect_sink_counts_overflow);
     RUN_TEST(test_release_clears_and_requests_program_list_clear);
     RUN_TEST(test_tick_emits_session_timeout);
+    RUN_TEST(test_tick_keeps_a_deadline_across_uint32_wrap);
     RUN_TEST(test_release_timeout_and_disconnect_wipe_the_rn);
     RUN_TEST(test_disconnect_clears_and_lists_when_other_idle);
     RUN_TEST(test_disconnect_keeps_program_list_when_other_connected);

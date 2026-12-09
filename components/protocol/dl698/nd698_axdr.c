@@ -71,9 +71,12 @@ uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
     data += total;
     remaining = (uint16_t)(remaining - total);
     len = record_component_len(data, remaining, ND698_TYPE_RCSD);
-    if ((len == 0u) || (len > remaining)) {
+    /* The helper prepends a synthetic tag; the tagless wire field carries
+     * one byte less than the tagged A-XDR value. */
+    if ((len == 0u) || ((uint16_t)(len - 1u) > remaining)) {
         return 0;
     }
+    len = (uint16_t)(len - 1u);
     if (rcsd_len != NULL) {
         *rcsd_len = len;
     }
@@ -142,6 +145,9 @@ static uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
 
 static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 {
+    if (cursor_remaining(cur) < 8u) {
+        return 0;
+    }
     if ((read_u8(cur) != ND698_TYPE_DATE_TIME_S)
         || (nd698_check_datetime_valid(cur->data + cur->offset) == 0u)) {
         return 0;
@@ -220,6 +226,9 @@ static int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
 static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                           uint8_t range)
 {
+    if (cursor_remaining(cur) < 5u) {
+        return 0;
+    }
     if (read_u8(cur) != ND698_TYPE_DOUBLE_LONG_UNSIGNED) {
         return 0;
     }
@@ -227,6 +236,9 @@ static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     if (range == 0u) {
         rsd->end_mark = rsd->start_mark;
     } else {
+        if (cursor_remaining(cur) < 5u) {
+            return 0;
+        }
         if (read_u8(cur) != ND698_TYPE_DOUBLE_LONG_UNSIGNED) {
             return 0;
         }
@@ -248,9 +260,20 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     uint16_t value;
     uint8_t unit;
 
+    if (cursor_remaining(cur) < 1u) {
+        return 0;
+    }
     if (p[0] == ND698_TYPE_NULL) {
         cur->offset++;
         return 1;
+    }
+    /* The third RSD value is a TI interval or NULL; a short non-TI value
+     * would otherwise leave the cursor misaligned inside the RCSD field. */
+    if (p[0] != ND698_TYPE_TI) {
+        return 0;
+    }
+    if (cursor_remaining(cur) < 4u) {
+        return 0;
     }
     unit = p[1];
     value = (uint16_t)(((uint16_t)p[2] << 8) | p[3]);
@@ -383,6 +406,10 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     uint8_t schem_no = 0xFF;
     uint8_t i;
 
+    if (cursor_remaining(cur) < 1u) {
+        rcsd_list[0] = 0u;
+        return -DAR_RW_REJECT;
+    }
     rcsd_list[0] = read_u8(cur);
     if (rcsd_list[0] > ND698_REQ_RCSD_MAX) {
         return -DAR_RW_REJECT;
@@ -392,10 +419,28 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     }
     for (i = 0; i < rcsd_list[0]; i++) {
         uint32_t rcsd_oad;
+        uint8_t csd;
 
-        (void)read_u8(cur); /* CSD is not interpreted here. */
+        if (cursor_remaining(cur) < 5u) {
+            return -DAR_RW_REJECT;
+        }
+        csd = read_u8(cur);
         rcsd_oad = read_u32_msb(cur);
         rcsd_list[1 + i] = rcsd_oad;
+        if (csd == 1u) {
+            /* ROAD: a sub-OAD list follows the column OAD; skip it whole so
+             * the next entry starts on its own CSD. */
+            uint8_t subs;
+
+            if (cursor_remaining(cur) < 1u) {
+                return -DAR_RW_REJECT;
+            }
+            subs = read_u8(cur);
+            if (cursor_remaining(cur) < (uint16_t)subs * 4u) {
+                return -DAR_RW_REJECT;
+            }
+            cur->offset = (uint16_t)(cur->offset + (uint16_t)subs * 4u);
+        }
         if ((oad & 0xFFFF0000u) != 0x50020000u) {
             continue;
         }

@@ -93,8 +93,12 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         rx->addr_len = ND698_SA_LEN(byte);
         rx->index = 0;
         /* L counts from the length field through the tail, so an empty
-         * payload needs 11 + addr_len; a shorter L underflows PAYLOAD. */
-        if (rx->frame_len < (uint16_t)(11u + rx->addr_len)) {
+         * payload needs 11 + addr_len, plus the extended logic address
+         * byte when the SA logic-type bit is set; a shorter L underflows
+         * PAYLOAD. */
+        if (rx->frame_len
+            < (uint16_t)(11u + rx->addr_len
+                         + (ND698_SA_LOGIC_TYPE(byte) ? 1u : 0u))) {
             return rx_reject(rx, ND698_RX_ERR_LENGTH);
         }
         rx->phase = ND698_SA_LOGIC_TYPE(byte) ? ND698_RX_LA : ND698_RX_ADDR;
@@ -130,8 +134,11 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         if (rx->frame_len > 2048) {
             return rx_reject(rx, ND698_RX_ERR_SIZE);
         }
+        /* The extended logic address byte also counts in L, so the last
+         * payload byte sits one byte earlier on those frames. */
         if (rx->index
-            == (uint16_t)(rx->frame_len - 11 - rx->addr_len)) {
+            == (uint16_t)(rx->frame_len - 11u - rx->addr_len
+                          - (ND698_SA_LOGIC_TYPE(rx->sa) ? 1u : 0u))) {
             rx->phase = ND698_RX_FCS_LO;
             return ND698_RX_EV_NEED_MORE;
         }

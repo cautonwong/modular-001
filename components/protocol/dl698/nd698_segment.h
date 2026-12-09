@@ -25,6 +25,7 @@ typedef struct {
     uint16_t apdu_l_len;
     uint16_t apdu_len;       /* assembled bytes */
     uint8_t frame_count;
+    uint8_t opened;          /* a FIRST opened this transfer */
     nd_block_t block;
     nd_frame_t frames[ND698_SEG_RX_FRAMES];
 } nd698_segment_rx_t;

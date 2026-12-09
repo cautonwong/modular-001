@@ -25,14 +25,12 @@ int nd_dlms_security_accept_fc(nd_dlms_security_ctx_t *ctx, uint32_t frame_count
     return 0;
 }
 
-uint32_t nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx)
+int nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx, uint32_t *fc)
 {
-    if (ctx == NULL) {
-        return 0;
+    if (ctx == NULL || fc == NULL || ctx->fc_tx >= UINT32_MAX) {
+        return -1;
     }
-    uint32_t current = ctx->fc_tx;
-    if (ctx->fc_tx != UINT32_MAX) {
-        ctx->fc_tx++;
-    }
-    return current;
+    *fc = ctx->fc_tx;
+    ctx->fc_tx++;
+    return 0;
 }

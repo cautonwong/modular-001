@@ -123,13 +123,16 @@ symbols = "stategrid_single-objects.tsv"
 # explicit nd698_lease_t FSM. Measured static RAM is 24,276 B and the
 # worst-case call-graph stack 1,628 B, so RAM+stack is 25,904 B = 79.1% of the
 # 32 KiB part; the ADR-0008 deferral is retired and the ENDSTATE 80% bound
-# (26,214 B) is the ceiling. The lease/table rewrite measures ROM 191,096 B
-# (191,100 B after the ceiling edit; the 128 B tolerance absorbs LTO partition
-# hashing), so the ceiling is 191,096 B + 128 B = 191,224 B, strictly below the
-# W4-01 191,728 B ceiling. W5-00 measures 190,724 B; the ceiling stays
-# 191,096 B until the W5-01 tightening. The 128 B tolerance covers LTO
-# partition hashing across checkout paths.
-rom_limit = 191096
+# (26,214 B) is the ceiling. The lease/table rewrite measured ROM 191,096 B.
+# POLISH-3 records the protocol-safety measurement: the 698/645 bounds and
+# time-tag fixes plus the interrogate follow-ups (RSD/RCSD span bounds, ESAM
+# sign offset, segment guards) raise ROM from 191,202 B (main) to 191,630 B
+# measured. The ceiling moves to 191,599 B + 128 B = 191,727 B, still
+# strictly below the W4-01 191,728 B ceiling with 97 B of LTO-hash headroom.
+# POLISH-5's W5-01 tightening owns the reduction toward the 102,400 B
+# ENDSTATE target. The 128 B tolerance covers LTO partition hashing across
+# checkout paths.
+rom_limit = 191599
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 28520

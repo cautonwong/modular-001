@@ -124,7 +124,9 @@ static void test_release_rejects_length_mismatch(void)
                                   &req));
 }
 
-static void test_valid_time_tag_is_future_checked(void)
+/* The legacy contract, pinned by ACC-LC-004, keeps a concrete future tag
+ * valid: the tag is the intended execution time, not a lower bound. */
+static void test_concrete_future_time_tag_stays_valid(void)
 {
     const uint8_t apdu[] = { ND698_SVC_GET_REQUEST, 1, 0x42, 0x00, 0x00,
                              0x01, 0x00, 0x01, 0x07, 0xd0, 0x01, 0x02,
@@ -138,6 +140,23 @@ static void test_valid_time_tag_is_future_checked(void)
                                  &req));
     TEST_ASSERT_EQUAL_UINT16(11, req.time_tag.len);
     TEST_ASSERT_EQUAL_UINT8(1, req.header.time_tag_valid);
+}
+
+/* A wildcard date has no position on the clock; its underflowed conversion
+ * must not pass as a far-future tag. */
+static void test_wildcard_time_tag_is_invalid(void)
+{
+    const uint8_t apdu[] = { ND698_SVC_GET_REQUEST, 1, 0x42, 0x00, 0x00,
+                             0x01, 0x00, 0x01, 0xff, 0xff, 0xff, 0xff,
+                             0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(0, nd698_request_parse(
+                                 (nd_span_t){ apdu, sizeof(apdu) }, 1,
+                                 0xfffeae80u, &req));
+    TEST_ASSERT_EQUAL_UINT8(2, req.header.time_tag_valid);
 }
 
 static void test_past_time_tag_is_invalid(void)
@@ -186,6 +205,43 @@ static void test_get_record_rejects_short_body(void)
                                   &req));
 }
 
+static void test_get_list_rejects_out_of_range_count(void)
+{
+    /* Count 256 encodes as 0x82 0x01 0x00; the legacy cast to uint8_t made
+     * it zero and accepted a list with no items. */
+    const uint8_t count_256[] = { ND698_SVC_GET_REQUEST, 0x02, 0x01,
+                                  0x82, 0x01, 0x00, 0x00 };
+    const uint8_t count_0[] = { ND698_SVC_GET_REQUEST, 0x02, 0x01,
+                                0x00, 0x00 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ count_256, sizeof(count_256) },
+                                  1, 1000, &req));
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ count_0, sizeof(count_0) },
+                                  1, 1000, &req));
+}
+
+/* 128 list items would need an A-XDR long-form response count; the request
+ * is refused instead of emitting a 0x80 count byte. */
+static void test_get_list_rejects_128_items(void)
+{
+    const uint8_t count_128[] = { ND698_SVC_GET_REQUEST, 0x02, 0x01,
+                                  0x81, 0x80 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ count_128, sizeof(count_128) },
+                                  1, 1000, &req));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -195,9 +251,12 @@ int main(void)
     RUN_TEST(test_set_normal_parses_value_length);
     RUN_TEST(test_release_parses_tag);
     RUN_TEST(test_release_rejects_length_mismatch);
-    RUN_TEST(test_valid_time_tag_is_future_checked);
+    RUN_TEST(test_concrete_future_time_tag_stays_valid);
+    RUN_TEST(test_wildcard_time_tag_is_invalid);
     RUN_TEST(test_past_time_tag_is_invalid);
     RUN_TEST(test_get_record_rejects_short_body);
     RUN_TEST(test_get_list_rejects_truncated_count_form);
+    RUN_TEST(test_get_list_rejects_out_of_range_count);
+    RUN_TEST(test_get_list_rejects_128_items);
     return UNITY_END();
 }

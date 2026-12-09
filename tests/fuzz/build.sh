@@ -82,7 +82,9 @@ build_target dl698 \
     "$ROOT/components/protocol/dl698/nd698_request.c" \
     "$ROOT/components/protocol/dl698/nd698_axdr.c" \
     "$ROOT/components/protocol/dl698/nd698_axdr_codec.c" \
+    "$ROOT/components/protocol/dl698/nd698_segment.c" \
     "$ROOT/components/protocol/dl698/nd698_time.c" \
+    "$ROOT/components/core/buf/nd_buf.c" \
     "$ROOT/components/core/utils/rtc.c" \
     "$ROOT/components/core/utils/utils.c" \
     "$ROOT/components/services/time_format/time_format.c" \
@@ -90,6 +92,7 @@ build_target dl698 \
 
 build_target dl645 \
     "$ROOT/components/protocol/dl645/nd645_frame.c" \
+    "$ROOT/components/protocol/dl645/nd645_report.c" \
     "$ROOT/components/protocol/dl645/nd645_request.c"
 
 build_target dlms \

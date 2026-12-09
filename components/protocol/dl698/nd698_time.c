@@ -48,12 +48,16 @@ uint32_t nd698_time_tag_interval(const uint8_t *date, uint8_t type)
     };
     uint8_t unit = date[0];
     uint32_t interval = ((uint16_t)date[1] << 8) | date[2];
+    uint64_t product;
 
     (void)type;
     if (unit >= sizeof(unit_seconds) / sizeof(unit_seconds[0])) {
         return 0;
     }
-    return interval * unit_seconds[unit];
+    /* A year-unit interval can exceed 32 bits; saturate instead of wrapping
+     * the expiry back into the past. */
+    product = (uint64_t)interval * unit_seconds[unit];
+    return product > UINT32_MAX ? UINT32_MAX : (uint32_t)product;
 }
 
 uint32_t nd698_datetime_to_second(const uint8_t *date, uint8_t type)
@@ -76,14 +80,22 @@ uint8_t nd698_time_tag_check(const uint8_t *tag, uint32_t now_seconds)
 {
     uint32_t interval;
     uint32_t tag_seconds;
+    uint64_t expires;
 
     if (tag[0] != 1u) {
         return 0;
     }
-    if (!nd698_data_time_check(&tag[1], ND698_TIME_WILDCARD)) {
+    /* A concrete tag only: wildcard date/time fields are record-selector
+     * syntax with no position on the clock, and their underflowed conversion
+     * used to surface as a far-future 0xFFFE... value. The acceptance matrix
+     * (ACC-LC-004) keeps the legacy rule that a concrete future tag is valid,
+     * so only the non-concrete form is rejected. */
+    if (!nd698_data_time_check(&tag[1], 0)) {
         return 2;
     }
     interval = nd698_time_tag_interval(&tag[8], 0);
     tag_seconds = nd698_datetime_to_second(&tag[1], 0);
-    return (uint8_t)((tag_seconds + interval > now_seconds) ? 1 : 2);
+    /* Valid while now < tag + interval; 64-bit so the sum cannot wrap. */
+    expires = (uint64_t)tag_seconds + interval;
+    return (uint8_t)(((uint64_t)now_seconds < expires) ? 1 : 2);
 }

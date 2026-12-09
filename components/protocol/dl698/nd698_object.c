@@ -217,8 +217,12 @@ static int get_item(const nd698_engine_bind_t *bind,
     call.time_tag = (uint8_t)(next == 0u);
     status = object_prepare(bind, req, &call, &method, &dar);
     if (status == ND698_CALL_DENY) {
-        *cursor = nd698_skip_component(body, body_len, *cursor);
         if (next != 0u) {
+            /* A then-GET item still carries the SET value before the get OAD;
+             * skip it so the next item starts on its OAD. A normal GET list
+             * is a flat OAD array and the cursor already points at the next
+             * OAD, so skipping there ate its first byte. */
+            *cursor = nd698_skip_component(body, body_len, *cursor);
             /* Legacy zeroed p[offset] with offset still 0 before the first
              * successful then-GET, i.e. the response service byte. */
             if (*deny_offset == 0u) {

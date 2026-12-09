@@ -64,6 +64,13 @@ static int request_body_len(const uint8_t *p, uint16_t remaining,
         if (form == 0u) {
             return -1;
         }
+        /* An empty list has no item; 128 or more items would make the
+         * response count byte 0x80..0xFF, which is a long-form A-XDR length
+         * marker, not a count. The legacy cast also let a 256 count
+         * truncate to zero and accept a body with no OADs. */
+        if ((count == 0u) || (count > 127u)) {
+            return -1;
+        }
         pos = form;
         list = (uint8_t)count;
     }
