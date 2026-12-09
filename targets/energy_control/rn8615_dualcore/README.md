@@ -94,5 +94,7 @@ ThreadX ELF. Closing the gap needs a GNU RISC-V ThreadX port, not a stub.
 - No Renode model exists for the Nuclei N200/N300 cores in this tree.
 - The FreeRTOS ISR stack is the main stack top
   (`__freertos_irq_stack_top = _sp`); the 8 KiB stack assert covers it.
+- The FreeRTOS port writes MTIMECMP as two 32-bit stores; a tick that
+  observes a half-written compare value is an HIL item.
 - The stack gate roots at `main` because the vector section is `.vtable`, not
   `.isr_vector`; each ELF budget adds a 256 B trap/IRQ allowance.
