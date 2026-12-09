@@ -57,6 +57,19 @@ int main(void)
             (void)nd_amp_core1_set_idle(ipc, 1);
             (void)nd_amp_core1_ack_gate(ipc);
             while (nd_amp_core0_gate_requested(ipc)) {
+                if (!nd_amp_core0_gate_acked(ipc)) {
+                    /* A release -> request transition advances the epoch
+                     * while this core sleeps; drain and re-ack that epoch
+                     * before parking again. */
+                    while (nd_amp_core1_recv(ipc, &message) == 1) {
+                        if (message.kind == BOARD_IPC_POLICY) {
+                            protection_set_threshold(&protection,
+                                                     (uint32_t)message.value);
+                        }
+                    }
+                    (void)nd_amp_core1_set_idle(ipc, 1);
+                    (void)nd_amp_core1_ack_gate(ipc);
+                }
                 __asm volatile("wfe");
             }
             (void)nd_amp_core1_set_idle(ipc, 0);

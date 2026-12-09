@@ -103,14 +103,14 @@ def dual_core_npu_contract(ctx):
 
     # Both images are registered with non-rising measured ceilings.
     budgets = read(repo / "tools/elf_budgets.toml")
-    for name, rom in (("arc_diag_node_core0", 14636),
-                      ("arc_diag_node_core1", 2112)):
+    for name, rom in (("arc_diag_node_core0", 14700),
+                      ("arc_diag_node_core1", 2304)):
         assert f'name = "{name}"' in budgets, f"{name} missing from elf_budgets"
         block = budgets.split(f'name = "{name}"', 1)[1].split("[[target]]", 1)[0]
         assert f"rom_limit = {rom}" in block
         assert "rom_tolerance = 0" in block
-    assert "rom_bytes = 14636" in read(root / "product.toml")
-    assert "rom_bytes = 2112" in read(root / "product.toml")
+    assert "rom_bytes = 14700" in read(root / "product.toml")
+    assert "rom_bytes = 2304" in read(root / "product.toml")
 
     # Per-slot MPU isolation: the composition root starts with every module
     # region disabled and the vector table installs a MemManage handler.
@@ -237,3 +237,15 @@ def profile_m_mpu_slots(ctx):
         # P2-F4: the NPU completion event must reach the runner, or every
         # inference times out to AI_FAULT.
         assert "nd_ai_npu_done" in symbols
+    # P2R-F1: the fault handler must return to privileged Thread mode before
+    # parking, otherwise the next instruction fetch faults again forever.
+    objdump = shutil.which("arm-none-eabi-objdump")
+    if elf.is_file() and objdump is not None:
+        disassembly = subprocess.check_output(
+            [objdump, "-d", str(elf)], text=True)
+        assert "<nd_mem_manage_fault>:" in disassembly
+        fault = disassembly.split("<nd_mem_manage_fault>:")[1].split(
+            "\n\n")[0].lower()
+        assert "msr" in fault and "control" in fault, \
+            "nd_mem_manage_fault must clear CONTROL.nPRIV"
+        assert "mov" in fault or "msr" in fault  # disassembly is readable

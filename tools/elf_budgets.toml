@@ -158,12 +158,16 @@ analysis = ["ci-bms_pcs_dualcore"]
 # release-pending guard and the warm-reset ring validation add 136 B of
 # measured ROM (6,568 -> 6,704 B); zero tolerance, so the ceiling follows
 # the measurement.
-rom_limit = 6704
+# INTERROGATE R2 P2R-F1..F3: dropping the release guard, the gate epoch, the
+# in-loop re-ack and the attach validation measure 6,712 B; ceiling follows.
+rom_limit = 6712
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
 # RAM+stack is 2,976 B; the ceiling is the corrected measurement.
-ram_limit = 2976
+# INTERROGATE R2: the epoch ack path adds 8 B of RAM+stack (2,976 -> 2,984);
+# the ceiling follows the measurement.
+ram_limit = 2984
 
 [[target]]
 name = "bms_pcs_dualcore_core1"
@@ -176,7 +180,8 @@ rom_limit = 2088
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 432 B (was 92 B as measured).
-ram_limit = 432
+# INTERROGATE R2: the in-loop re-ack adds 8 B of RAM+stack (432 -> 440).
+ram_limit = 440
 
 # W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
 # FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
@@ -224,7 +229,9 @@ analysis = [
 # exception-frame rewrite, the NPU done call and the warm-reset validation add
 # 224 B of measured ROM (14,412 -> 14,636 B); zero tolerance, so the ceiling
 # follows the measurement.
-rom_limit = 14636
+# INTERROGATE R2 P2R-F1..F3: the privileged return/park and the gate epoch
+# measure 14,700 B core0 and 2,304 B core1; ceilings follow.
+rom_limit = 14700
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4260
@@ -246,7 +253,7 @@ analysis = [
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_events.dir",
 ]
-rom_limit = 2112
+rom_limit = 2304
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 368 B (was measured as 16 B).

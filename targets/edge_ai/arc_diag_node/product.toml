@@ -66,13 +66,13 @@ mpu_align_bytes = 32
 # the gate release-pending guard, the exception-frame rewrite, the NPU done
 # call and the warm-reset ring validation measure 14,636 B.
 [budgets.arc_diag_node_core0]
-rom_bytes = 14636
+rom_bytes = 14700
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.arc_diag_node_core1]
-rom_bytes = 2112
+rom_bytes = 2304
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 1000

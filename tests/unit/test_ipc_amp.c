@@ -396,6 +396,64 @@ static void test_warm_init_clears_a_stale_gate_and_bad_geometry(void)
     assert_message(&msg, &got);
 }
 
+/* A cold-booted Core 1 must not inherit the previous run's idle latch. */
+static void test_core1_ready_clears_the_previous_park(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *ipc;
+
+    memset(&storage, 0, sizeof(storage));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core1_is_idle(ipc));
+
+    /* Core 1 reboots and re-publishes ready. */
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_is_idle(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_acked(ipc));
+}
+
+/* A release -> request transition advances the epoch, so only an ack for the
+ * new request counts. */
+static void test_release_request_advances_the_gate_epoch(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *ipc;
+
+    memset(&storage, 0, sizeof(storage));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(ipc));
+
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_release_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_requested(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_gate_requested(ipc));
+    /* The old ack is gone; the new epoch needs a fresh one. */
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_acked(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(ipc));
+}
+
+/* Core 1 must refuse a retained blob whose ring geometry no longer fits. */
+static void test_attach_rejects_corrupt_ring_geometry(void)
+{
+    nd_amp_ipc_storage_t storage;
+    uint32_t bad_head = 100u;
+
+    memset(&storage, 0, sizeof(storage));
+    TEST_ASSERT_NOT_NULL(nd_amp_ipc_init(&storage));
+    memcpy(storage.bytes + ND_AMP_IPC_CACHE_LINE, &bad_head, sizeof(bad_head));
+    TEST_ASSERT_NULL(nd_amp_ipc_attach(&storage));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -407,6 +465,9 @@ int main(void)
     RUN_TEST(test_warm_reset_reinit_keeps_the_live_handshake);
     RUN_TEST(test_repeated_gate_request_keeps_the_ack);
     RUN_TEST(test_warm_init_clears_a_stale_gate_and_bad_geometry);
+    RUN_TEST(test_core1_ready_clears_the_previous_park);
+    RUN_TEST(test_release_request_advances_the_gate_epoch);
+    RUN_TEST(test_attach_rejects_corrupt_ring_geometry);
     RUN_TEST(test_ring_count_stays_within_capacity);
     return UNITY_END();
 }

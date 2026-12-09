@@ -250,17 +250,19 @@ static void test_fault_without_active_slot_is_a_noop(void)
                           nd_mod_slot_lifecycle(&table, 0u));
 }
 
-/* The exception return must land on the recovery PC, not the faulting
- * instruction, and a corrupt frame must be refused. */
+/* The exception return must land on the recovery PC in Thumb state, not the
+ * faulting instruction, and a corrupt frame must be refused. */
 static void test_fault_frame_rewrite_targets_the_recovery_pc(void)
 {
     uint32_t frame[8] = { 0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u,
-                          0xDEADBEEFu, 0x01000000u };
+                          0xDEADBEEFu, 0x00000001u };
     uint32_t misaligned[8] = { 0 };
 
     TEST_ASSERT_EQUAL_INT(0, nd_mod_fault_rewrite_pc(frame, 0x00001235u));
-    TEST_ASSERT_EQUAL_HEX32(0x00001235u, frame[6]);
-    TEST_ASSERT_EQUAL_HEX32(0x01000000u, frame[7]); /* xPSR untouched */
+    /* Stacked PC carries no Thumb bit; xPSR.T is forced on and the other
+     * xPSR flags are preserved. */
+    TEST_ASSERT_EQUAL_HEX32(0x00001234u, frame[6]);
+    TEST_ASSERT_EQUAL_HEX32(0x01000001u, frame[7]);
     TEST_ASSERT_EQUAL_INT(-1, nd_mod_fault_rewrite_pc(NULL, 0u));
     TEST_ASSERT_EQUAL_INT(-1, nd_mod_fault_rewrite_pc(
                                  (uint32_t *)((uint8_t *)misaligned + 1u),
