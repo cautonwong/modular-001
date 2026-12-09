@@ -1,0 +1,105 @@
+# rnc406_ref — dual-core RNC406 reference product
+
+Design-level port of the RNC406 ("电力专用 AI MCU", manual Rev1.1) onto the
+hfp-3.0 monorepo planes. One PCB directory, four images:
+
+| Image | Core | Runtime | Role | Linker |
+| --- | --- | --- | --- | --- |
+| `core0_baremetal.elf` | Core0 (RV32I) | bare metal | IPC shell + watchdog kick | `board/rnc406_core0.ld` |
+| `core0_freertos.elf` | Core0 | FreeRTOS 11.3.3 RISC-V | same app core, static task model | `board/rnc406_core0.ld` |
+| `core0_threadx.elf` | Core0 | ThreadX 6.4.3 | same app core, ThreadX tick model | `board/rnc406_core0.ld` |
+| `core1_baremetal.elf` | Core1 (RV32I) | bare metal | deterministic protection loop, no RTOS/AI/NPU | `board/rnc406_core1.ld` |
+
+## Board draft (`rnc406-ref-v0-lqfp64`)
+
+No physical board, no vendor EVB and no RNC406 Renode model exist in this
+environment. The board is a design draft derived from the manual; the profile
+is keyed by `BOARD_KEY` so a vendor EVB can replace `targets/edge_ai/rnc406_ref/board`
+without touching the SoC package or the app core.
+
+- Package LQFP64, 10×10 mm; A104/D104 pinout identical. VCC 2.2–3.6 V.
+- UART0 console on pins 55/56 = **PF10 (TX) / PF11 (RX)**. The AF number is
+  not in the extracted pin-mux matrix (G-RNC-049), so `board.c` leaves the
+  pins in their analog reset state and the console is marked **deferred**; it
+  does not guess an AF value.
+- Debug: 4-wire JTAG on PB12 (JTDO), PB13 (JTDI), PB14 (JTMS), PB15 (JTCK);
+  `GPIO_DBG` reset state enables it. ISP strap PB11 (input, pull-up).
+- Reset: RSTN pin 21 with the manual's external cap; no GPIO action.
+- Clock: 16 MHz HOSC crystal on the draft BOM. The SoC package deliberately
+  runs RCH for `RUN_HF` and RCL for `RUN_LP`/`BATTERY`; HOSC/PLL programming
+  is a board clock-tree decision and remains a documented gap.
+- IPC: one 4 KiB shared-SRAM bank at physical offset `0x000FF000`
+  (Core0 alias `0x180FF000`, Core1 alias `0x980FF000`). Core0 owns SRAM
+  `0x0..0x7FFFF`, Core1 `0x80000..0xFBFFF`.
+- NPU boundary: clock gate `SYSCTL0.MOD4_CKE.NPU_CKE`, reset
+  `MOD4_RST.NPU_RST_REQ`, raw NACC window. NACC control/status bit encodings
+  are delegated to the vendor library and are not invented (G-RNC-016).
+- Memory partition and the dual-core FLASH split are board assumptions; the
+  FLASH allocation and SCU SRAM MPC registers have no manual definition
+  (G-RNC-003, G-RNC-052). `BOARD_HOLDUP_MS` is a 10 ms draft.
+
+## Build
+
+```sh
+export RISCV_TOOLCHAIN_DIR=<riscv64-unknown-elf-gnu-root>   # bin/ holds the prefixed tools
+export THREADX_KERNEL_DIR=<threadx-6.4.3-checkout>
+cmake -S targets/edge_ai/rnc406_ref/build -B <scratch>/rnc406 -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE=<worktree-root>/cmake/toolchains/riscv64-unknown-elf.cmake \
+      -DFREERTOS_KERNEL_DIR=<worktree-root>/infra/third_party/freertos/FreeRTOS-KernelV11.3.3 \
+      -DTHREADX_KERNEL_DIR=<threadx-6.4.3-checkout>
+cmake --build <scratch>/rnc406
+PATH=<riscv64-unknown-elf-gnu-root>/bin:$PATH \
+  python3 tools/check_elf_budgets.py --build-root <scratch> \
+  --only rnc406_ref_core0_baremetal --only rnc406_ref_core0_freertos \
+  --only rnc406_ref_core0_threadx --only rnc406_ref_core1_baremetal
+```
+
+The target CMakeLists requires both kernels and fails closed when either path
+is missing; it does not stub or skip a runtime. Flash/debug wiring (OpenOCD +
+RISC-V JTAG) is not available in this environment, so no flash command is
+claimed.
+
+## Measured budgets (tools/elf_budgets.toml)
+
+| Image | ROM load span | RAM region | RAM+stack measured |
+| --- | ---: | ---: | ---: |
+| core0_baremetal | 1,920 B | 512 KiB | 240 B |
+| core0_freertos | 5,304 B | 512 KiB | 4,216 B |
+| core0_threadx | 5,348 B | 512 KiB | 2,768 B |
+| core1_baremetal | 1,560 B | 496 KiB | 232 B |
+
+Every linker script asserts the 100 KiB load span; all four are far below it.
+`rom_tolerance = 0`: a ceiling rise needs a new measurement and review.
+
+## Acceptance matrix
+
+`tests/acceptance/test_rnc406_contract.py` is the target's acceptance entry
+(`ci_matrix` runs it after the target build):
+
+| Case | Observable | Status |
+| --- | --- | --- |
+| `rnc406.dual-core-contract` | board key, shared-IPC aliases vs both linkers, disjoint flash/RAM windows, pointer-free 64 B message, no cross-core private include | pass |
+| `rnc406.soc-register-facts` | derived windows, PMU release sequence, RCH/RCL-only clock profiles, direct-mode trap/ECLIC dispatch, NPU boundary without guessed bits | pass |
+| `rnc406.runtime-matrix` | three runtimes in `product.toml`, three core0 entries, external kernels, measured ELF entries under 100 KiB | pass |
+| `rnc406.linked-images` | four ELFs expose `xTaskCreateStatic`/`vTaskStartScheduler`, `_tx_thread_schedule`/`tx_application_define`, `nd_rnc406_trap_entry`; map shows the `.shared_ipc_sram` blob | pass |
+
+## Gaps and evidence boundary
+
+- **No RNC406 silicon, EVB, HIL or Renode model.** Every physical behaviour
+  (PLL/HOSC lock, PMU sequencing, UART baud, NPU inference, WDT timing,
+  LVD threshold, shared-SRAM cross-core access) is **pending HIL**. Renode
+  gates report SKIP with this reason; nothing here is marked Verified.
+- G-RNC-003: FLASH controller/`FLASH_ALLOCATE1` has no register definition;
+  the linker split is a board assumption.
+- G-RNC-007: PMP minimum granularity is inconsistent; only a machine-mode
+  NAPOT region is programmed.
+- G-RNC-016: NPU NACC bit encodings are vendor-library territory; only the
+  clock/reset/raw window is implemented.
+- G-RNC-047/G-RNC-049: GPIO count and the pin-mux matrix are unresolved; the
+  UART0 AF is explicitly `unverified` and left unprogrammed.
+- G-RNC-052: SCU SRAM/MPC allocation is not defined in the extraction; the
+  Core0/Core1 SRAM partition and cross-core visibility are board assumptions.
+- The ThreadX RISC-V port used here is the upstream 6.4.3 `ports/risc-v64/gnu`
+  context code (the port header selects the 32-bit register store/load path);
+  the chip-specific low-level glue lives in `core0/threadx_trap.S` and
+  `core0/threadx_port.c`. It is compile/link verified only, not executed.

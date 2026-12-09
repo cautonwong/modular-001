@@ -1,0 +1,5 @@
+name: soc.renergy_rnc406
+version: 0.1.0
+layer: platform
+paths: [infra/soc/renergy/rnc406]
+dependencies: []

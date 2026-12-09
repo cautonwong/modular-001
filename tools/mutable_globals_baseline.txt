@@ -1,4 +1,4 @@
-# path name line (--allow-raise: move the RN8615 FreeRTOS entry from main_freertos.c to target-local entry_freertos.c)
+# path name line (--allow-raise: RN8615 and RNC406 reference targets: caller-owned static app state, RTOS static task/idle storage and Core1 protection state; all under targets/)
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -48,6 +48,10 @@ targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_tcb 6
 targets/edge_ai/arc_diag_node/core0/main.c freertos_storage 8
 targets/edge_ai/arc_diag_node/core0/wiring_ai.c s_npu_tensor_arena 15
+targets/edge_ai/rnc406_ref/core0/app_core.c s_app 10
+targets/edge_ai/rnc406_ref/core0/entry_freertos.c s_app_task 11
+targets/edge_ai/rnc406_ref/core0/freertos_port.c s_idle_task 22
+targets/edge_ai/rnc406_ref/core1/protection.c s_core1 11
 targets/energy_control/bms_pcs_dualcore/board/board.c board_shared_ipc 8
 targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 38
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_stack 5
