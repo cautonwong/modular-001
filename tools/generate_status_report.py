@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -20,6 +21,29 @@ ENDSTATE = "v0.7"
 ALLOWED = ("pass", "deferred", "pending_tool", "pending_hil")
 GATE_IDS = ("G1", "G2", "G3", "G4", "G5")
 DEFERRED_IDS = ("ADR-0008",)
+# The measured numbers used when no --elf-budgets-json is given, so a
+# standalone --write stays consistent with the recorded ELFs. The producer is
+# tools/check_elf_budgets.py --json.
+DEFAULT_ELF_BUDGETS = {
+    "idis_single_baremetal_poll": {"rom_span": 88652},
+    "idis_single_baremetal_irq": {"rom_span": 89052},
+    "idis_single_freertos_poll": {"rom_span": 93052},
+    "idis_single_freertos_irq": {"rom_span": 93672},
+    "arc_diag_node_core0": {"rom_span": 14700},
+    "bms_pcs_dualcore_core0": {"rom_span": 6848},
+    "bms_pcs_dualcore_core1": {"rom_span": 1832},
+    "stategrid_gnu_linkcheck": {
+        "rom_span": 190060,
+        "static_ram": 24788,
+        "worst_stack": 1396,
+        "total_ram": 26184,
+        "ram_percent": 79.9,
+    },
+}
+
+
+def fmt(number: int) -> str:
+    return f"{number:,}"
 
 HIL_ITEMS = (
     ("brownout hold-up ms",
@@ -35,12 +59,19 @@ HIL_ITEMS = (
 )
 
 
-def document() -> dict:
+def document(elf_budgets: dict | None = None,
+             elf_budgets_sha256: str | None = None) -> dict:
+    measures = elf_budgets or DEFAULT_ELF_BUDGETS
+
+    def rom(name: str) -> int:
+        return measures[name]["rom_span"]
+
     def hil_entry() -> list[dict]:
         return [{"item": item, "status": "pending_hil", "reason": reason}
                 for item, reason in HIL_ITEMS]
 
-    return {
+    sg = measures["stategrid_gnu_linkcheck"]
+    doc = {
         "schema": SCHEMA,
         "endstate": ENDSTATE,
         "gates": [
@@ -84,13 +115,16 @@ def document() -> dict:
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
-                    "ROM (87,376 / 87,568 / 91,564 / 92,184 B load span)",
+                    f"ROM ({fmt(rom('idis_single_baremetal_poll'))} / "
+                    f"{fmt(rom('idis_single_baremetal_irq'))} / "
+                    f"{fmt(rom('idis_single_freertos_poll'))} / "
+                    f"{fmt(rom('idis_single_freertos_irq'))} B load span)",
                     "tools/check_elf_budgets.py: "
-                    "targets/edge_ai/arc_diag_node ROM 13,644 B with the "
+                    f"targets/edge_ai/arc_diag_node ROM {fmt(rom('arc_diag_node_core0'))} B with the "
                     "Profile M slot table and ARMv8-M MPU linked",
                     "tools/check_elf_budgets.py: "
-                    "targets/energy_control/bms_pcs_dualcore core0 6,384 B "
-                    "and core1 1,596 B within budget",
+                    f"targets/energy_control/bms_pcs_dualcore core0 {fmt(rom('bms_pcs_dualcore_core0'))} B "
+                    f"and core1 {fmt(rom('bms_pcs_dualcore_core1'))} B within budget",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],
@@ -131,15 +165,18 @@ def document() -> dict:
                     {
                         "item": "ADR-0008 State Grid dual-protocol floor",
                         "status": "deferred",
-                        "reason": "State Grid ROM 190,088 B exceeds the "
-                                  "100 KiB budget and protocol LOC 5,692 "
-                                  "total sits above the <3,000 SoA floor; "
-                                  "the RAM closure is complete (static "
-                                  "24,788 B + stack 1,396 B = 26,184 B = "
-                                  "79.9%, ram_target_deferred retired) and "
-                                  "the ROM tier follows Path 1 pending the "
-                                  "W5-02 operator decision. ADR-0008 records "
-                                  "the accepted floor",
+                        "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
+                                  "exceeds the 100 KiB budget and protocol "
+                                  "LOC 5,692 total sits above the <3,000 SoA "
+                                  "floor; the RAM closure is complete "
+                                  f"(static {fmt(sg['static_ram'])} B + "
+                                  f"stack {fmt(sg['worst_stack'])} B = "
+                                  f"{fmt(sg['total_ram'])} B = "
+                                  f"{sg['ram_percent']:.1f}%, "
+                                  "ram_target_deferred retired) and the ROM "
+                                  "tier follows Path 1 pending the W5-02 "
+                                  "operator decision. ADR-0008 records the "
+                                  "accepted floor",
                     },
                 ],
             },
@@ -155,6 +192,9 @@ def document() -> dict:
         ],
         "hil": hil_entry(),
     }
+    if elf_budgets_sha256 is not None:
+        doc["elf_budgets_sha256"] = elf_budgets_sha256
+    return doc
 
 
 def verify(data: object) -> list[str]:
@@ -299,16 +339,31 @@ def main() -> int:
                         help="validate the existing status.json")
     parser.add_argument("--self-check", action="store_true",
                         help="prove the validator rejects bad manifests")
+    parser.add_argument("--elf-budgets-json", type=Path, metavar="FILE",
+                        help="measured budgets from check_elf_budgets.py "
+                             "--json; --write stores its numbers and digest, "
+                             "--verify fails on any drift")
     args = parser.parse_args()
     if args.write and args.verify:
         parser.error("choose --write or --verify")
     if not (args.write or args.verify or args.self_check):
         parser.error("choose --write or --verify")
 
+    elf_budgets = None
+    elf_sha256 = None
+    if args.elf_budgets_json:
+        try:
+            raw = args.elf_budgets_json.read_bytes()
+            elf_budgets = json.loads(raw)["targets"]
+            elf_sha256 = hashlib.sha256(raw).hexdigest()
+        except (OSError, KeyError, json.JSONDecodeError) as error:
+            print(f"{args.elf_budgets_json}: {error}", file=sys.stderr)
+            return 1
+
     if args.write:
         STATUS.write_text(
-            json.dumps(document(), ensure_ascii=False, indent=2,
-                       sort_keys=True) + "\n",
+            json.dumps(document(elf_budgets, elf_sha256), ensure_ascii=False,
+                       indent=2, sort_keys=True) + "\n",
             encoding="utf-8")
         print(f"wrote {STATUS.relative_to(ROOT)}")
         return 0
@@ -333,6 +388,14 @@ def main() -> int:
               file=sys.stderr)
         return 1
     errors = verify(data)
+    if elf_budgets is not None:
+        if data.get("elf_budgets_sha256") != elf_sha256:
+            errors.append(
+                "status.json was not written from this ELF budget file "
+                "(digest drift or an edited status.json)")
+        elif data != document(elf_budgets, elf_sha256):
+            errors.append(
+                "status.json does not match the measured ELF budgets")
     if errors:
         for error in errors:
             print(f"error: {error}", file=sys.stderr)
