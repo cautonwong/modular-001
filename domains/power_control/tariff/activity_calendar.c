@@ -167,6 +167,54 @@ int nd_calendar_match_date(const nd_calendar_datetime_t *pattern,
         || pattern->day == now->day;
 }
 
+/* Seconds of a calendar date/time since 2000-01-01; the caller owns the
+ * year domain nd_calendar_total_day accepts. */
+static int64_t wall_seconds(uint16_t year, uint8_t month, uint8_t day,
+                            uint8_t hour, uint8_t minute, uint8_t second)
+{
+    return (int64_t)nd_calendar_total_day(day, month, year) * 86400
+        + (int64_t)hour * 3600 + (int64_t)minute * 60 + second;
+}
+
+/* Age in seconds of a season start relative to now, or -1 when the season
+ * has not started yet. A year-wildcard season recurs, so a start later in
+ * the year than now belongs to the previous year's cycle. */
+static int64_t season_age(const nd_calendar_season_t *season,
+                          const nd_datetime_t *now)
+{
+    const nd_calendar_datetime_t *start = &season->start;
+    uint16_t year = (start->wildcard_mask & ND_CALENDAR_WILD_YEAR)
+                        ? now->year
+                        : start->year;
+    uint8_t month = (start->wildcard_mask & ND_CALENDAR_WILD_MONTH)
+                        ? now->month
+                        : start->month;
+    uint8_t day = (start->wildcard_mask & ND_CALENDAR_WILD_DAY)
+                      ? now->day
+                      : start->day;
+    uint8_t hour = (start->wildcard_mask & ND_CALENDAR_WILD_HOUR)
+                       ? now->hour
+                       : start->hour;
+    uint8_t minute = (start->wildcard_mask & ND_CALENDAR_WILD_MINUTE)
+                         ? now->minute
+                         : start->minute;
+    uint8_t second = (start->wildcard_mask & ND_CALENDAR_WILD_SECOND)
+                         ? now->second
+                         : start->second;
+    int64_t now_seconds = wall_seconds(now->year, now->month, now->day,
+                                       now->hour, now->minute, now->second);
+    int64_t start_seconds = wall_seconds(year, month, day, hour, minute,
+                                         second);
+    int64_t age = now_seconds - start_seconds;
+
+    if ((start->wildcard_mask & ND_CALENDAR_WILD_YEAR) && age < 0) {
+        uint16_t days = nd_calendar_days_in_month(2, now->year) == 29u ? 366u
+                                                                       : 365u;
+        age += (int64_t)days * 86400;
+    }
+    return age;
+}
+
 const nd_calendar_season_t *nd_calendar_active_season(
     const nd_activity_calendar_t *calendar, const nd_datetime_t *now)
 {
@@ -175,10 +223,13 @@ const nd_calendar_season_t *nd_calendar_active_season(
     }
     const nd_calendar_bank_t *bank = &calendar->active;
     const nd_calendar_season_t *selected = NULL;
+    int64_t selected_age = 0;
     for (uint8_t index = 0; index < bank->season_count; index++) {
         const nd_calendar_season_t *season = &bank->seasons[index];
-        if (datetime_key(&season->start, now) <= 0) {
+        int64_t age = season_age(season, now);
+        if (age >= 0 && (selected == NULL || age < selected_age)) {
             selected = season;
+            selected_age = age;
         }
     }
     return selected;
@@ -286,6 +337,11 @@ int nd_calendar_activation_due(const nd_activity_calendar_t *calendar,
     if (calendar == NULL || now == NULL || !calendar->has_passive) {
         return 0;
     }
-    return nd_calendar_match_datetime(&calendar->activate_time, now)
-        && datetime_key(&calendar->activate_time, now) <= 0;
+    /* A concrete activate time is due from its second onwards: requiring an
+     * exact match missed the single tick and blocked the passive calendar
+     * forever. A wildcard pattern stays a recurring match. */
+    if (calendar->activate_time.wildcard_mask != 0u) {
+        return nd_calendar_match_datetime(&calendar->activate_time, now);
+    }
+    return datetime_key(&calendar->activate_time, now) <= 0;
 }

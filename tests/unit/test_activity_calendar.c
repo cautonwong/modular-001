@@ -99,6 +99,57 @@ static void test_passive_activation(void)
     TEST_ASSERT_EQUAL_INT(-1, nd_calendar_activate(calendar));
 }
 
+/* A year-wildcard season recurs yearly: June selects the April season even
+ * when the DLMS decoder stored the wildcard year as 0. */
+static void test_wildcard_year_season_selection(void)
+{
+    static const nd_calendar_season_t wild[] = {
+        {.name = {2, {'S', 'U'}},
+         .start = {.year = 0, .month = 4, .day = 1,
+                   .wildcard_mask = ND_CALENDAR_WILD_YEAR},
+         .week = {2, {'W', '1'}}},
+        {.name = {2, {'W', 'I'}},
+         .start = {.year = 0, .month = 10, .day = 1,
+                   .wildcard_mask = ND_CALENDAR_WILD_YEAR},
+         .week = {2, {'W', '1'}}},
+    };
+    static const nd_calendar_bank_t wild_bank = {
+        .season_count = 2,
+        .seasons = wild,
+    };
+    nd_activity_calendar_storage_t calendar_storage;
+    nd_activity_calendar_t *calendar =
+        nd_activity_calendar_of(&calendar_storage);
+    nd_datetime_t june = {0, 0, 12, 15, 6, 2026};
+
+    nd_calendar_init(calendar, &wild_bank);
+    const nd_calendar_season_t *selected =
+        nd_calendar_active_season(calendar, &june);
+    TEST_ASSERT_NOT_NULL(selected);
+    TEST_ASSERT_EQUAL_UINT8('S', selected->name.data[0]);
+
+    nd_datetime_t january = {0, 0, 12, 15, 1, 2026};
+    selected = nd_calendar_active_season(calendar, &january);
+    TEST_ASSERT_NOT_NULL(selected);
+    TEST_ASSERT_EQUAL_UINT8('W', selected->name.data[0]);
+}
+
+/* The activate tick may arrive one second late; the passive calendar is
+ * still due. */
+static void test_passive_activation_is_due_after_the_tick(void)
+{
+    nd_activity_calendar_storage_t calendar_storage;
+    nd_activity_calendar_t *calendar =
+        nd_activity_calendar_of(&calendar_storage);
+    nd_calendar_init(calendar, &bank);
+    nd_calendar_datetime_t activate = {.year = 2026, .month = 6, .day = 1};
+    nd_datetime_t now = {.year = 2026, .month = 6, .day = 1, .second = 1};
+
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_set_passive(calendar, &bank,
+                                                     &activate));
+    TEST_ASSERT_TRUE(nd_calendar_activation_due(calendar, &now));
+}
+
 static void test_invalid_inputs(void)
 {
     TEST_ASSERT_FALSE(nd_calendar_match_datetime(NULL, NULL));
@@ -115,7 +166,9 @@ int main(void)
     RUN_TEST(test_selects_latest_season_and_week_day);
     RUN_TEST(test_special_day_overrides_week);
     RUN_TEST(test_wildcard_matching);
+    RUN_TEST(test_wildcard_year_season_selection);
     RUN_TEST(test_passive_activation);
+    RUN_TEST(test_passive_activation_is_due_after_the_tick);
     RUN_TEST(test_invalid_inputs);
     return UNITY_END();
 }
