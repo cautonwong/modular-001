@@ -1,0 +1,5 @@
+name: soc.renergy_rn8615
+version: 0.1.0
+layer: platform
+paths: [infra/soc/renergy/rn8615]
+dependencies: []

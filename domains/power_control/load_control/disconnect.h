@@ -22,7 +22,9 @@ typedef enum {
 
 typedef struct nd_disconnect_snapshot nd_disconnect_snapshot_t;
 
-#if UINTPTR_MAX > 0xFFFFFFFFu
+/* RISC-V ILP32 aligns 64-bit types to 8 bytes and enums to 4, so its
+ * opaque storage follows the wide-ABI sizing branch. */
+#if UINTPTR_MAX > 0xFFFFFFFFu || (defined(__riscv) && __riscv_xlen == 32)
 #define ND_DISCONNECT_SNAPSHOT_STORAGE_BYTES 20u
 typedef union {
     uint8_t bytes[ND_DISCONNECT_SNAPSHOT_STORAGE_BYTES];

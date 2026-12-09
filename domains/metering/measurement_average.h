@@ -12,7 +12,9 @@
  */
 typedef struct nd_measurement_average nd_measurement_average_t;
 
-#if UINTPTR_MAX > 0xFFFFFFFFu
+/* RISC-V ILP32 aligns 64-bit types to 8 bytes and enums to 4, so its
+ * opaque storage follows the wide-ABI sizing branch. */
+#if UINTPTR_MAX > 0xFFFFFFFFu || (defined(__riscv) && __riscv_xlen == 32)
 #define ND_MEASUREMENT_AVERAGE_STORAGE_BYTES 24u
 #else
 #define ND_MEASUREMENT_AVERAGE_STORAGE_BYTES 16u

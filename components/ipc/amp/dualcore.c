@@ -55,6 +55,12 @@ static void barrier_dsb(void)
     __asm volatile("dsb" ::: "memory");
 }
 #else
+/* The generic atomics build to an inline fence; keep the call sites explicit
+ * so RISC-V stack-usage call-graph records carry the zero-byte barrier
+ * frames instead of an inlined edge with no frame. */
+static void barrier_dmb(void) __attribute__((noinline));
+static void barrier_dsb(void) __attribute__((noinline));
+
 static void barrier_dmb(void)
 {
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
@@ -63,6 +69,8 @@ static void barrier_dmb(void)
 static void barrier_dsb(void)
 {
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    /* Keep the two barriers distinct under identical-code folding. */
+    __asm volatile("" ::: "memory");
 }
 #endif
 
