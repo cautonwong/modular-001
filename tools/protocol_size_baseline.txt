@@ -1,5 +1,25 @@
-# <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
-# The last line is `total <lines>`. Refresh with tools/checks/check_protocol_size.py --update; ceilings only go down.
+# <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c
+# and the hand-written components/profiles/stategrid_single/object/*.c; generated sources are excluded
+# and verified with hx. `protocol_total` is the historical
+# components/protocol subtotal, `object_total` the profile object scope
+# and `total` the sum of both.
+# Refresh with tools/checks/check_protocol_size.py --update; ceilings
+# only go down.
+# --allow-raise: PERF-01: extend the ratchet to hand-written components/profiles/stategrid_single/object/*.c (4,316 lines; nd_obj_parameter.c 1,012 and nd_obj_variable.c 423 are existing files registered for the first time); generated sources are excluded and verified with hx. The historical components/protocol subtotal 5,692 is preserved as protocol_total.
+components/profiles/stategrid_single/object/nd_obj_capture.c 2
+components/profiles/stategrid_single/object/nd_obj_control.c 141
+components/profiles/stategrid_single/object/nd_obj_demand.c 91
+components/profiles/stategrid_single/object/nd_obj_energy.c 139
+components/profiles/stategrid_single/object/nd_obj_event.c 836
+components/profiles/stategrid_single/object/nd_obj_freeze.c 628
+components/profiles/stategrid_single/object/nd_obj_freeze_key.c 2
+components/profiles/stategrid_single/object/nd_obj_meter_type.c 32
+components/profiles/stategrid_single/object/nd_obj_monitor.c 64
+components/profiles/stategrid_single/object/nd_obj_other.c 740
+components/profiles/stategrid_single/object/nd_obj_parameter.c 1012
+components/profiles/stategrid_single/object/nd_obj_record.c 90
+components/profiles/stategrid_single/object/nd_obj_variable.c 423
+components/profiles/stategrid_single/object/nd_obj_variable_set.c 116
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 291
 components/protocol/dl645/nd645_frame.c 121
@@ -19,4 +39,6 @@ components/protocol/dl698/nd698_segment.c 187
 components/protocol/dl698/nd698_session.c 478
 components/protocol/dl698/nd698_time.c 101
 components/protocol/dl698/nd698_wire.c 189
-total 5692
+protocol_total 5692
+object_total 4316
+total 10008
