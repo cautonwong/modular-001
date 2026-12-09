@@ -13,8 +13,6 @@ struct tm;
 #define _value(a) a = ((int32_t)a < 0)? (int32_t)(-a) : (int32_t)a
 
 
-#define SINGLE_CAPTURE_MAXLEN 200
-
 /* These records cross module boundaries. Pin their layout so an include-order
  * pack pragma cannot change what one translation unit writes and another
  * reads. */

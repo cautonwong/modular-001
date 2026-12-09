@@ -137,6 +137,13 @@ static inline nd_energy_ledger_t *harness_bind(void)
     return metering_energy_ledger_from_instance(&harness.instance);
 }
 
+/* The product runs the boot restore from the 1 Hz service, not from the next
+ * energy read; tests call this where the product's second tick would. */
+static inline int harness_service(void)
+{
+    return metering_energy_service(&harness.instance);
+}
+
 static inline void harness_seed_snapshot(uint32_t steps)
 {
     metering_config_t config = {

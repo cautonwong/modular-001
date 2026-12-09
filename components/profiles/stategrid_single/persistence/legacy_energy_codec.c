@@ -17,17 +17,30 @@ void legacy_energy_encode(const nd_metering_snapshot_t *snapshot,
     record->month_energy_dec = snapshot->month.fraction;
 }
 
+void legacy_energy_decode_energy(const legacy_energy_record_t *record,
+                                 nd_energy_channel_t *forward,
+                                 nd_energy_channel_t *reverse)
+{
+    for (uint8_t index = 0; index < ND_TARIFF_SLOTS; index++) {
+        forward->slots[index].integer = record->active_p[index];
+        reverse->slots[index].integer = record->active_n[index];
+        forward->slots[index].fraction = record->active_p_dec[index];
+        reverse->slots[index].fraction = record->active_n_dec[index];
+    }
+}
+
+void legacy_energy_decode_month(const legacy_energy_record_t *record,
+                                nd_energy_amount_t *month)
+{
+    month->integer = record->month_energy;
+    month->fraction = record->month_energy_dec;
+}
+
 void legacy_energy_decode(const legacy_energy_record_t *record,
                           nd_metering_snapshot_t *snapshot)
 {
-    for (uint8_t index = 0; index < ND_TARIFF_SLOTS; index++) {
-        snapshot->forward.slots[index].integer = record->active_p[index];
-        snapshot->reverse.slots[index].integer = record->active_n[index];
-        snapshot->forward.slots[index].fraction = record->active_p_dec[index];
-        snapshot->reverse.slots[index].fraction = record->active_n_dec[index];
-    }
-    snapshot->month.integer = record->month_energy;
-    snapshot->month.fraction = record->month_energy_dec;
+    legacy_energy_decode_energy(record, &snapshot->forward, &snapshot->reverse);
+    legacy_energy_decode_month(record, &snapshot->month);
 }
 
 /* Mirrors do_checksum(): 0xA5A5 plus every byte, truncated to 16 bits. */

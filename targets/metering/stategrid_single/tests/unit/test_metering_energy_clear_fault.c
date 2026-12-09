@@ -15,6 +15,7 @@ static void test_clear_and_set_total_fail_when_the_commit_fails(void)
     harness_seed_snapshot(5u);
     harness_reboot();
     ledger = harness_bind();
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(5, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
 

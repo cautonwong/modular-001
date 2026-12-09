@@ -75,7 +75,9 @@ void app_core_tick(nd_app_core_t *core)
     (void)nd_rtc_post(core->events, EVT_LPTIM_TICK, 0u);
 }
 
-int app_poll_once(nd_app_core_t *core)
+/* Out of line: the RTC poll's event buffer (~220 B) was folded into the main
+ * loop's frame through this one-call wrapper and charged to every path. */
+int __attribute__((noinline)) app_poll_once(nd_app_core_t *core)
 {
     if (core == NULL) {
         return 0;

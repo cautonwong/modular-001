@@ -137,7 +137,7 @@ static int rollback_sequence(void *instance, nd_freeze_key_t key, uint16_t rollb
     nd_freeze_record_info_t info;
     struct circular_info_t circular_info = {0};
     uint32_t sequence = 0;
-    uint8_t tmpbuf[300];
+    uint8_t tmpbuf[1]; /* nd_log_output_port below requests one byte */
     uint16_t SeqId;
     if (freeze_data(instance)->record_info(instance, key, &info) < 0) {
         return -255;
@@ -364,7 +364,10 @@ static int bill_freeze_power_on_pro(void *instance) {
     void *port = res_port(instance);
     nd_datetime_t now_dt, pd_dt, last_dt;
     nd_freeze_bill_date_t bill_dates[ND_FREEZE_BILL_DATES];
-    nd_freeze_bill_event_t events[ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS];
+    /* The 36-event backfill scratch lives in the instance work area; this
+     * power-on pass never nests inside the record or report passes. */
+    nd_freeze_bill_event_t *events =
+        ((stategrid_context_t *)instance)->work.work.bill.events;
     struct tm pd_tm, record_tm;
     uint8_t tmp[6];
     if (!powerdown_datetime(instance, &pd_dt, &pd_tm)) {
@@ -402,7 +405,9 @@ static int recover_minFreeze_sequence(void *instance) {
     }
     return 0;
 }
-int freeze_power_on_pro(void *instance, void *task, void *mesg) {
+/* Power-on handler runs once per reset; keeping it out of line stops its
+ * freeze-backfill locals from riding the per-second tick frame. */
+__attribute__((noinline)) int freeze_power_on_pro(void *instance, void *task, void *mesg) {
     (void)task;
     (void)mesg;
     void *port = res_port(instance);

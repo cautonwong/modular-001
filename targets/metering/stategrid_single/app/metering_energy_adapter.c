@@ -86,6 +86,11 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
         ledger.ec2_month_index = instance->legacy_energy_ec2_month_index;
         ledger.parameter_store.ctx = instance;
         ledger.parameter_store.read = parameter_read;
+        if (energy == NULL) {
+            /* The first bind arms the boot service; a re-bind after the book
+             * exists must not reload the base. */
+            ledger.restore_pending = 1;
+        }
     }
     ledger.legacy_store = &legacy_store;
     return &ledger;
@@ -165,6 +170,9 @@ static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)
         import_arrays(state, handle->mbase_cb);
         return 0;
     }
+    if (handle->instance == NULL) {
+        return -1;
+    }
     sources.eeprom = handle->legacy_store;
     sources.poweroff_offset = handle->legacy_offset;
     sources.flag_offset = handle->legacy_flag_offset;
@@ -172,7 +180,8 @@ static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)
         handle->instance != NULL ? &handle->parameter_store : NULL;
     sources.backup_energy = handle->ec2_energy_index;
     sources.backup_month = handle->ec2_month_index;
-    return legacy_energy_restore(handle->store, &sources, state);
+    return legacy_energy_restore(handle->store, &sources, state,
+                                 &handle->instance->work.work.energy.ws);
 }
 
 static void record_pending(nd_energy_ledger_t *handle,
@@ -213,7 +222,6 @@ static int apply_pending(nd_energy_ledger_t *handle, metering_state_t *state)
 static metering_state_t *energy_state(nd_energy_ledger_t *handle)
 {
     struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
-    int restored;
 
     if (mbase_cb == NULL) {
         return NULL;
@@ -225,38 +233,61 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
         config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
         config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
         energy = metering_init(&state_buffer, &config);
-        if (energy == NULL) {
-            return NULL;
-        }
-    } else if (!handle->restore_pending) {
-        return energy;
     }
+    return energy;
+}
 
-    /* A failed base read leaves the book at zero; retry on every later call
+/* The boot restore is a once-per-second service, not a side effect of the
+ * next energy read: the adoption needs a caller-owned workspace, and a deep
+ * read (event processing clears the month) must not spend that stack. The
+ * retry keeps a transient EEPROM fault from pinning the meter at zero. Kept
+ * out of line so the adoption locals stay off the tick frame. */
+int __attribute__((noinline))
+metering_energy_service(stategrid_context_t *instance)
+{
+    nd_energy_ledger_t *handle;
+    metering_state_t *state;
+    int restored;
+
+    if (instance == NULL) {
+        return -1;
+    }
+    handle = metering_energy_ledger_from_instance(instance);
+    if ((handle == NULL) || (handle->mbase_cb == NULL)) {
+        return -1;
+    }
+    state = energy_state(handle);
+    if (state == NULL) {
+        return -1;
+    }
+    if (!handle->restore_pending) {
+        return 0;
+    }
+    /* A failed base read leaves the book at zero; retry on every later pass
      * so a transient EEPROM error cannot pin the meter at zero. A degraded
      * restore recovered the legacy mirror but may have regressed the total,
      * so it completes and only raises the storage fault. */
-    restored = restore_book(handle, energy);
+    restored = restore_book(handle, state);
     if (restored < 0) {
         handle->restore_pending = 1;
         note_fault(handle);
-        return energy;
+        return -1;
     }
     if (restored > 0) {
         note_fault(handle);
     }
     handle->restore_pending = 0;
-    if (apply_pending(handle, energy)) {
+    if (apply_pending(handle, state)) {
         /* The window crossed at least one save threshold; commit the merged
          * book so those pulses are durable before the next window. */
-        sync_legacy_view(energy, mbase_cb);
-        if (persist(handle, energy) != 0) {
+        sync_legacy_view(state, handle->mbase_cb);
+        if (persist(handle, state) != 0) {
             note_fault(handle);
         }
     } else {
-        sync_legacy_view(energy, mbase_cb);
+        sync_legacy_view(state, handle->mbase_cb);
     }
-    return energy;
+    return 0;
 }
 
 static int persist(nd_energy_ledger_t *handle, metering_state_t *state)

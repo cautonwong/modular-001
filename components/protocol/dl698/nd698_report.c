@@ -359,7 +359,7 @@ static int report_build_job(const nd698_engine_bind_t *bind,
     const nd_dl698_report_port_t *port = bind->report_port;
     nd_dl698_report_source_t src;
     nd_dl698_report_list_t list;
-    uint8_t list_buffer[REPORT_LIST_BYTES];
+    uint8_t *list_buffer = bind->scratch.ptr;
     uint32_t *source_values = (uint32_t *)bind->scratch.ptr;
     const nd_dl698_report_list_t *list_ptr = NULL;
     uint8_t random[12];
@@ -368,15 +368,13 @@ static int report_build_job(const nd698_engine_bind_t *bind,
     uint8_t piid;
     int len;
 
+    if ((list_buffer == NULL) || (bind->scratch.cap < REPORT_LIST_BYTES)) {
+        (void)port->commit(bind->report_ctx, job, query, 0);
+        return 0;
+    }
     if (read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, &list)
         == 0) {
         list_ptr = &list;
-    }
-    if ((source_values == NULL)
-        || (bind->scratch.cap
-            < ND_DL698_REPORT_LIST_MAX * sizeof(uint32_t))) {
-        (void)port->commit(bind->report_ctx, job, query, 0);
-        return 0;
     }
     memset(&src, 0, sizeof(src));
     src.items = source_values;

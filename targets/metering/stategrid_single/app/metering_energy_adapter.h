@@ -33,6 +33,11 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
  * store is bound; -1 on a storage fault. */
 int metering_energy_commit(stategrid_context_t *instance);
 
+/* Boot restore service, called once per second from the composition root:
+ * loads the durable base (or adopts the legacy mirror) with the instance work
+ * area, retries while pending, and merges pulses counted in the window. */
+int metering_energy_service(stategrid_context_t *instance);
+
 /* 1 while the durable base has not been restored. The legacy mirror must not
  * be overwritten in that state. */
 int metering_energy_restore_pending(stategrid_context_t *instance);

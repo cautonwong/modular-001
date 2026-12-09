@@ -19,6 +19,7 @@
 #include "components/profiles/stategrid_single/include/freeze_applications.h"
 #include "targets/metering/stategrid_single/app/relay_control_adapter.h"
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
+#include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
 #include "components/profiles/stategrid_single/include/tariff_applications.h"
 #include "targets/metering/stategrid_single/board/relay_config.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
@@ -281,6 +282,7 @@ void SecTick_Task(stategrid_context_t * instance,  void * pipeline)
     }
     
     (void)stategrid_dl698_active_report(instance); // 上电每秒调用  下电前X秒调用
+    (void)metering_energy_service(instance);       // 开机基座恢复/重试（1 Hz）
 }
 
 // !!!在此app中不做IO操作!!!

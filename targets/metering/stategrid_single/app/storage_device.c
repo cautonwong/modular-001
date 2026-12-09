@@ -20,6 +20,14 @@ int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
     return -1;
 }
 
+/* The flash write's async state is 72 B; keeping it out of line stops the
+ * dispatcher from reserving that space on every EEPROM write path. */
+static __attribute__((noinline)) int nd_storage_write_flash(
+    stategrid_context_t *instance, uint32_t addr, const uint8_t *buf, uint16_t len)
+{
+    return nd_mx25l3206e_write(board_flash(instance->board), addr, buf, len);
+}
+
 int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
                      uint32_t addr, const uint8_t *buf, uint16_t len)
 {
@@ -30,7 +38,7 @@ int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
         return nd_eeprom_write(board_eeprom(instance->board), addr, buf, len);
     }
     if (device_name == RES_DEV_FLASH) {
-        return nd_mx25l3206e_write(board_flash(instance->board), addr, buf, len);
+        return nd_storage_write_flash(instance, addr, buf, len);
     }
     return -1;
 }

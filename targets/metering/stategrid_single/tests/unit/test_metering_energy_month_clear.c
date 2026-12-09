@@ -15,6 +15,7 @@ static void test_month_clear_survives_the_next_pulse_and_reboot(void)
     harness_seed_snapshot(5u);
     harness_reboot();
     ledger = harness_bind();
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(5, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_UINT32(5u, nd_mbase_MonthEnegery(&harness.mbase));

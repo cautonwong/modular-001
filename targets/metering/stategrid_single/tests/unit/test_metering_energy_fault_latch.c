@@ -15,6 +15,7 @@ static void test_storage_fault_stays_latched_after_a_later_success(void)
     harness_seed_snapshot(5u);
     harness_reboot();
     ledger = harness_bind();
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
 
     harness.fault.fail_writes = 1;
     TEST_ASSERT_EQUAL_INT(-1, metering_energy_clear(ledger));
