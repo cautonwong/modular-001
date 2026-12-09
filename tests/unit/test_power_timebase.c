@@ -226,13 +226,14 @@ static void test_timebase_is_monotonic_across_sleep_and_wrap(void)
 {
     nd_timebase_t *timebase;
 
-    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE);
+    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE,
+                                24u);
     TEST_ASSERT_NOT_NULL(timebase);
     TEST_ASSERT_EQUAL_INT(0, nd_timebase_update(
-                                 timebase, ND_TIMEBASE_RAW_MASK - 9u,
+                                 timebase, 0xFFFFFFu - 9u,
                                  ND_TIMEBASE_SOURCE_LSE));
     TEST_ASSERT_EQUAL_INT(0, nd_timebase_update(
-                                 timebase, ND_TIMEBASE_RAW_MASK,
+                                 timebase, 0xFFFFFFu,
                                  ND_TIMEBASE_SOURCE_LSE));
     TEST_ASSERT_EQUAL_UINT64(9u, nd_timebase_ticks(timebase));
     TEST_ASSERT_EQUAL_INT(0, nd_timebase_update(timebase, 20u,
@@ -246,7 +247,8 @@ static void test_timebase_source_fault_credits_no_time(void)
 {
     nd_timebase_t *timebase;
 
-    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE);
+    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE,
+                                24u);
     TEST_ASSERT_NOT_NULL(timebase);
     TEST_ASSERT_EQUAL_INT(0, nd_timebase_update(timebase, 1000u,
                                                 ND_TIMEBASE_SOURCE_LSE));
@@ -264,7 +266,8 @@ static void test_timebase_deadlines(void)
     nd_timebase_t *timebase;
     uint64_t deadline = 0u;
 
-    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE);
+    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE,
+                                24u);
     TEST_ASSERT_NOT_NULL(timebase);
     (void)nd_timebase_update(timebase, 0u, ND_TIMEBASE_SOURCE_LSE);
     (void)nd_timebase_update(timebase, 10u, ND_TIMEBASE_SOURCE_LSE);
@@ -277,6 +280,35 @@ static void test_timebase_deadlines(void)
     TEST_ASSERT_EQUAL_INT(0, nd_timebase_expired(deadline - 1u, deadline));
     TEST_ASSERT_EQUAL_INT(1, nd_timebase_expired(deadline, deadline));
     TEST_ASSERT_EQUAL_INT(1, nd_timebase_expired(deadline + 1u, deadline));
+}
+
+/* A 16-bit SoC counter (STM32U5 LPTIM, MCXN947 LPTMR) must wrap at
+ * 0xFFFF, not at the 24-bit mask the V85XXP uses. */
+static void test_timebase_16bit_counter_wraps_at_16_bits(void)
+{
+    nd_timebase_t *timebase;
+    uint64_t deadline = 0u;
+
+    timebase = nd_timebase_init(&timebase_storage, ND_TIMEBASE_SOURCE_LSE,
+                                16u);
+    TEST_ASSERT_NOT_NULL(timebase);
+    (void)nd_timebase_update(timebase, 0xFFFEu, ND_TIMEBASE_SOURCE_LSE);
+    TEST_ASSERT_EQUAL_INT(0, nd_timebase_deadline(timebase, 60000u, &deadline));
+    (void)nd_timebase_update(timebase, 0xFFFFu, ND_TIMEBASE_SOURCE_LSE);
+    uint64_t before = nd_timebase_ticks(timebase);
+    TEST_ASSERT_EQUAL_INT(0, nd_timebase_expired(before, deadline));
+    (void)nd_timebase_update(timebase, 0x0000u, ND_TIMEBASE_SOURCE_LSE);
+    TEST_ASSERT_EQUAL_UINT64(1u, nd_timebase_ticks(timebase) - before);
+    TEST_ASSERT_EQUAL_INT(0, nd_timebase_expired(nd_timebase_ticks(timebase),
+                                                 deadline));
+}
+
+static void test_timebase_rejects_invalid_width(void)
+{
+    TEST_ASSERT_NULL(nd_timebase_init(&timebase_storage,
+                                      ND_TIMEBASE_SOURCE_LSE, 0u));
+    TEST_ASSERT_NULL(nd_timebase_init(&timebase_storage,
+                                      ND_TIMEBASE_SOURCE_LSE, 33u));
 }
 
 int main(void)
@@ -299,5 +331,7 @@ int main(void)
     RUN_TEST(test_timebase_is_monotonic_across_sleep_and_wrap);
     RUN_TEST(test_timebase_source_fault_credits_no_time);
     RUN_TEST(test_timebase_deadlines);
+    RUN_TEST(test_timebase_16bit_counter_wraps_at_16_bits);
+    RUN_TEST(test_timebase_rejects_invalid_width);
     return UNITY_END();
 }

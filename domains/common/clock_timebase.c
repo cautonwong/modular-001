@@ -6,6 +6,7 @@ struct nd_timebase {
     uint64_t ticks;
     uint32_t last_raw;
     nd_timebase_source_t source;
+    uint8_t raw_bits;
     uint8_t initialized;
     uint8_t fault;
 };
@@ -13,17 +14,26 @@ struct nd_timebase {
 _Static_assert(sizeof(struct nd_timebase) <= sizeof(nd_timebase_storage_t),
                "timebase storage too small");
 
+static uint32_t raw_mask(const struct nd_timebase *timebase)
+{
+    return timebase->raw_bits >= 32u
+               ? 0xFFFFFFFFu
+               : (uint32_t)((1u << timebase->raw_bits) - 1u);
+}
+
 nd_timebase_t *nd_timebase_init(nd_timebase_storage_t *storage,
-                                nd_timebase_source_t source)
+                                nd_timebase_source_t source, uint8_t raw_bits)
 {
     struct nd_timebase *timebase = (struct nd_timebase *)storage;
 
-    if (storage == NULL) {
+    if (storage == NULL || raw_bits < ND_TIMEBASE_RAW_BITS_MIN
+        || raw_bits > ND_TIMEBASE_RAW_BITS_MAX) {
         return NULL;
     }
     timebase->ticks = 0u;
     timebase->last_raw = 0u;
     timebase->source = source;
+    timebase->raw_bits = raw_bits;
     timebase->initialized = 0u;
     timebase->fault = 0u;
     return timebase;
@@ -32,12 +42,14 @@ nd_timebase_t *nd_timebase_init(nd_timebase_storage_t *storage,
 int nd_timebase_update(nd_timebase_t *timebase, uint32_t raw,
                        nd_timebase_source_t source)
 {
+    uint32_t mask;
     uint32_t masked;
 
     if (timebase == NULL) {
         return 0;
     }
-    masked = raw & ND_TIMEBASE_RAW_MASK;
+    mask = raw_mask(timebase);
+    masked = raw & mask;
     if (timebase->initialized == 0u) {
         timebase->last_raw = masked;
         timebase->source = source;
@@ -50,8 +62,7 @@ int nd_timebase_update(nd_timebase_t *timebase, uint32_t raw,
         timebase->fault = (uint8_t)(source == ND_TIMEBASE_SOURCE_RC);
         return 1;
     }
-    timebase->ticks += (uint64_t)((masked - timebase->last_raw)
-                                  & ND_TIMEBASE_RAW_MASK);
+    timebase->ticks += (uint64_t)((masked - timebase->last_raw) & mask);
     timebase->last_raw = masked;
     return 0;
 }

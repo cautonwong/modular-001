@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 /* One adapter per SoC package. The composition app sees only these facts. */
+#define SOC_LPTIM_BITS 16u
 uint32_t soc_lptim_raw(void);
 int soc_lptim_is_lse(void);
 void soc_clock_smoke(void);

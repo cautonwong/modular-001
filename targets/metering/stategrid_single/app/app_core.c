@@ -49,7 +49,8 @@ void app_core_init(nd_app_core_t *core)
                                       ND_RTC_P2_CAPACITY);
     core->power = nd_power_fsm_init(&core->power_storage);
     core->timebase = nd_timebase_init(&core->timebase_storage,
-                                      timebase_source());
+                                      timebase_source(),
+                                      ND_V85XXP_LPTIM_BITS);
     core->last_counter = nd_v85xxp_lptim_raw();
     (void)nd_timebase_update(core->timebase, core->last_counter,
                              timebase_source());
