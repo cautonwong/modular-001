@@ -294,6 +294,27 @@ static void test_misaligned_arena_is_rejected(void)
     TEST_ASSERT_NULL(runner);
 }
 
+/* The deadline comparison is signed; a timeout above INT32_MAX would be
+ * negative and fault the first run immediately. */
+static void test_timeout_above_int32_is_rejected(void)
+{
+    nd_ai_config_t config;
+
+    memset(&config, 0, sizeof(config));
+    config.model.bytes = arc_diag_model_asset;
+    config.model.length = ai_test_model_size();
+    config.expected_schema_sha256 = ai_test_expected_schema();
+    config.rollback_counter = 3u;
+    config.verify = ai_test_verify_port();
+    config.arena = test_arena;
+    config.arena_bytes = sizeof(test_arena);
+    config.npu = &npu_port;
+    config.power = &power_port;
+    config.timeout_ms = (uint32_t)INT32_MAX + 1u;
+    runner = nd_ai_init(&runner_storage, &config);
+    TEST_ASSERT_NULL(runner);
+}
+
 static void test_npu_submit_failure_fails_safe(void)
 {
     runner = make_runner(sizeof(test_arena));
@@ -397,6 +418,7 @@ int main(void)
     RUN_TEST(test_low_confidence_is_invalid_not_a_trip);
     RUN_TEST(test_arena_too_small_is_rejected);
     RUN_TEST(test_misaligned_arena_is_rejected);
+    RUN_TEST(test_timeout_above_int32_is_rejected);
     RUN_TEST(test_npu_submit_failure_fails_safe);
     RUN_TEST(test_brownout_gates_npu_before_delta_commit);
     RUN_TEST(test_diag_log_keeps_only_valid_advisory_results);

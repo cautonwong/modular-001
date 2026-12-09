@@ -86,6 +86,11 @@ nd_ai_runner_t *nd_ai_init(nd_ai_runner_storage_t *storage,
     if (((uintptr_t)config->arena % ND_AI_ARENA_ALIGN) != 0u) {
         return NULL;
     }
+    /* The deadline comparison is signed; a timeout above INT32_MAX would be
+     * negative and fault the first run immediately. */
+    if (config->timeout_ms > (uint32_t)INT32_MAX) {
+        return NULL;
+    }
     memset(runner, 0, sizeof(*runner));
     runner->config = *config;
     if (runner->config.timeout_ms == 0u) {

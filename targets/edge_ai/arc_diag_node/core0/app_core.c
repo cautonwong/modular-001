@@ -39,6 +39,7 @@ struct nd_app_core {
     uint32_t last_inference;
     uint32_t trips;
     uint8_t input[64];
+    uint8_t release_pending; /* gate released; wait for Core 1 to leave park */
 };
 
 /* The composition root owns the one instance; no shared mutable domain object
@@ -160,6 +161,7 @@ static void brownout_step(void)
         (void)nd_power_fsm_dispatch(core.power, &event, 0);
         if (core.ipc != NULL) {
             (void)nd_amp_core0_release_gate(core.ipc);
+            core.release_pending = 1u;
         }
         (void)board_core1_power(1);
     }
@@ -174,6 +176,14 @@ static void power_step(void)
         || nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
         return; /* the brownout path owns the gate while saving */
     }
+    if (core.release_pending != 0u) {
+        /* Do not re-request a gate before Core 1 has left the previous park:
+         * a fresh request would clear the ack it can no longer publish. */
+        if (nd_amp_core1_is_idle(core.ipc)) {
+            return;
+        }
+        core.release_pending = 0u;
+    }
     (void)nd_amp_core0_request_gate(core.ipc);
     if (nd_amp_core0_can_gate(core.ipc) == 0) {
         return;
@@ -184,6 +194,7 @@ static void power_step(void)
         (void)board_core1_power(0);
     } else {
         (void)nd_amp_core0_release_gate(core.ipc);
+        core.release_pending = 1u;
     }
 }
 
@@ -196,6 +207,9 @@ static void drain_events(void)
            && (nd_rtc_fetch(core.events, &event) == 1)) {
         switch (event.type) {
         case EVT_NPU_DONE:
+            /* The NPU irq posts the event; the runner still needs the done
+             * latch before the step can leave AI_WAIT_NPU_IRQ. */
+            nd_ai_npu_done(core.ai);
             (void)nd_ai_step(core.ai, board_monotonic_ticks());
             break;
         case EVT_BROWNOUT:
@@ -304,11 +318,22 @@ int app_poll_once(nd_app_core_t *app)
 }
 
 /* ARMv8-M MemManage: isolate every module that was active, drop all module
- * regions and keep the resident core running. The weak vector alias in
- * infra/soc/nxp/mcxn947/startup.c resolves to this definition. */
+ * regions, rewrite the stacked PC to the safe park loop and keep the
+ * resident core from re-entering the faulting instruction. The weak vector
+ * alias in infra/soc/nxp/mcxn947/startup.c resolves to this definition. */
 void MemManage_Handler(void);
+void nd_mem_manage_fault(uint32_t *frame);
 
-void MemManage_Handler(void)
+static void mem_manage_park(void)
+{
+    for (;;) {
+#if defined(__arm__)
+        __asm volatile("wfi");
+#endif
+    }
+}
+
+void nd_mem_manage_fault(uint32_t *frame)
 {
     volatile uint32_t *cfsr = (volatile uint32_t *)(uintptr_t)0xE000ED28u;
     uint32_t slot;
@@ -320,7 +345,29 @@ void MemManage_Handler(void)
     }
     nd_mpu_disable_slots(nd_edge_ai_module_mpu_region_count());
     *cfsr = 0x000000FFu; /* write one to clear the MMFSR bits */
+    /* Returning to the faulting PC with its region disabled would fault
+     * again forever; resume in the privileged park loop instead. */
+    (void)nd_mod_fault_rewrite_pc(frame, (uint32_t)(uintptr_t)mem_manage_park);
 }
+
+/* The hardware enters with EXC_RETURN in LR and the stacked frame on MSP or
+ * PSP; pass its address to the C handler, which returns through LR. */
+#if defined(__arm__)
+__attribute__((naked)) void MemManage_Handler(void)
+{
+    __asm volatile("tst lr, #4\n\t"
+                   "ite eq\n\t"
+                   "mrseq r0, msp\n\t"
+                   "mrsne r0, psp\n\t"
+                   "b nd_mem_manage_fault\n\t");
+}
+#else
+/* Host builds (unit tests, audit repros) have no exception frame. */
+void MemManage_Handler(void)
+{
+    nd_mem_manage_fault(NULL);
+}
+#endif
 
 uint32_t app_core_active_mask(const nd_app_core_t *app)
 {

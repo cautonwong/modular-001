@@ -31,6 +31,7 @@ struct nd_app_core {
     uint8_t uart_frame[MODBUS_MAX_FRAME];
     uint32_t uart_fill;
     uint8_t gated;
+    uint8_t release_pending; /* gate released; wait for Core 1 to leave park */
 };
 
 /* The composition root owns the one instance; no shared mutable domain object
@@ -227,6 +228,14 @@ static void power_step(void)
         || nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
         return; /* the brownout path owns the gate while saving */
     }
+    if (core.release_pending != 0u) {
+        /* Do not re-request a gate before Core 1 has left the previous park:
+         * a fresh request would clear the ack it can no longer publish. */
+        if (nd_amp_core1_is_idle(core.ipc)) {
+            return;
+        }
+        core.release_pending = 0u;
+    }
     /* Ask Core 1 to park, then wait for idle + empty rings before gating. */
     (void)nd_amp_core0_request_gate(core.ipc);
     if (nd_amp_core0_can_gate(core.ipc) == 0) {
@@ -240,6 +249,7 @@ static void power_step(void)
     } else {
         /* The power FSM refused sleep; let Core 1 resume sampling. */
         (void)nd_amp_core0_release_gate(core.ipc);
+        core.release_pending = 1u;
     }
 }
 
@@ -274,6 +284,7 @@ static void brownout_step(void)
     } else if (nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
         event = (nd_power_event_t){ ND_POWER_EVENT_LVD_CLEARED, 0u };
         (void)nd_amp_core0_release_gate(core.ipc);
+        core.release_pending = 1u;
         (void)nd_power_fsm_dispatch(core.power, &event, 0);
         (void)board_core1_power(1);
         core.gated = 0u;
@@ -285,6 +296,7 @@ static void wake_step(void)
     nd_power_event_t event = { ND_POWER_EVENT_WAKEUP, ND_WAKE_IPC };
 
     (void)nd_amp_core0_release_gate(core.ipc);
+    core.release_pending = 1u;
     (void)board_core1_power(1);
     (void)nd_power_fsm_dispatch(core.power, &event, 0);
     core.gated = 0u;

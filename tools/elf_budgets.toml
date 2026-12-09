@@ -154,7 +154,11 @@ analysis = ["ci-bms_pcs_dualcore"]
 # measured image stays 6,432 B.
 # POLISH-2: the brownout gate retry, delta ack and the GateAck handshake add
 # 136 B of measured ROM (6,432 -> 6,568 B).
-rom_limit = 6568
+# INTERROGATE 2026-12-09 P2-F1/F5: the idempotent gate request, the
+# release-pending guard and the warm-reset ring validation add 136 B of
+# measured ROM (6,568 -> 6,704 B); zero tolerance, so the ceiling follows
+# the measurement.
+rom_limit = 6704
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
@@ -216,7 +220,11 @@ analysis = [
 # POLISH-2: the per-slot MPU selection, MEMFAULTENA/MemManage handler and the
 # AI/NPU safety fixes add 576 B of measured ROM (13,836 -> 14,412 B). The
 # MemManage handler joins the ISR roots: measured RAM+stack is 4,260 B.
-rom_limit = 14412
+# INTERROGATE 2026-12-09 P2-F1/F2/F4/F5: the gate release-pending guard, the
+# exception-frame rewrite, the NPU done call and the warm-reset validation add
+# 224 B of measured ROM (14,412 -> 14,636 B); zero tolerance, so the ceiling
+# follows the measurement.
+rom_limit = 14636
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4260

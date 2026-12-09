@@ -35,9 +35,11 @@ int nd_txm_module_load(nd_txm_module_t *handle, CHAR *name, VOID *image,
     if (!in_span(flash_base, flash_bytes, image, image_bytes)) {
         return -1;
     }
-    /* A module needs its own RAM span; a NULL or zero-sized span would let
-     * the module run with an unvalidated pointer. */
-    if (ram_base == NULL || ram_bytes == 0u || stack_bytes > ram_bytes) {
+    /* A module needs its own RAM span; a NULL, zero-sized or wrapping span
+     * would let the module run with an unvalidated pointer. */
+    if (ram_base == NULL || ram_bytes == 0u || stack_bytes == 0u
+        || stack_bytes > ram_bytes
+        || (uintptr_t)ram_base > UINTPTR_MAX - (uintptr_t)ram_bytes) {
         return -1;
     }
     handle->name = name;
@@ -53,7 +55,12 @@ int nd_txm_module_load(nd_txm_module_t *handle, CHAR *name, VOID *image,
     status = txm_module_load(&handle->module, name, image, image_bytes,
                              (ULONG)ND_TXM_MODULE_FLAGS, param, stack_bytes,
                              priority);
-    return status == TX_SUCCESS ? 0 : -1;
+    if (status != TX_SUCCESS) {
+        /* A failed load leaves nothing to fault or stop. */
+        handle->image = NULL;
+        return -1;
+    }
+    return 0;
 }
 
 int nd_txm_module_stop(nd_txm_module_t *handle)
@@ -61,7 +68,11 @@ int nd_txm_module_stop(nd_txm_module_t *handle)
     if (handle == NULL) {
         return -1;
     }
-    return txm_module_unload(&handle->module) == TX_SUCCESS ? 0 : -1;
+    if (txm_module_unload(&handle->module) != TX_SUCCESS) {
+        return -1;
+    }
+    handle->image = NULL;
+    return 0;
 }
 
 int nd_txm_module_fault(nd_txm_module_t *handle)

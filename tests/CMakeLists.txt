@@ -248,6 +248,19 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_ed25519")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()
+    if(name STREQUAL "test_rtos_glue")
+        # The four RTOS glue sources compiled against the contract fakes.
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/infra/rtos/threadx/entry_threadx.c
+            ${BLADE_ROOT}/infra/rtos/threadx/module_loader.c
+            ${BLADE_ROOT}/infra/rtos/zephyr/module_loader.c
+            ${BLADE_ROOT}/infra/rtos/rtthread/module_loader.c)
+        target_include_directories(${name} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/contract/threadx
+            ${CMAKE_CURRENT_SOURCE_DIR}/contract/zephyr
+            ${CMAKE_CURRENT_SOURCE_DIR}/contract/rtthread
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0)
+    endif()
     if(name STREQUAL "test_ota_verify")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()

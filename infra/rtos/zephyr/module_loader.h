@@ -1,6 +1,8 @@
 #ifndef ND_INFRA_RTOS_ZEPHYR_MODULE_LOADER_H
 #define ND_INFRA_RTOS_ZEPHYR_MODULE_LOADER_H
 
+#include <stdint.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/llext/llext.h>
 
@@ -18,6 +20,7 @@ typedef struct {
     size_t stack_bytes;
     struct llext extension;
     const char *name;
+    uint8_t loaded; /* an extension is loaded and may be started */
 } nd_zephyr_module_t;
 
 int nd_zephyr_module_load(nd_zephyr_module_t *handle, const char *name,

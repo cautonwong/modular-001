@@ -88,6 +88,18 @@ static void ring_reset(struct nd_amp_ring *ring)
     ring->mask = ND_AMP_IPC_RING_MASK;
 }
 
+/* A retained blob is only trustworthy when both rings still carry the
+ * published geometry and a used count that fits it; a torn warm reset
+ * otherwise indexes past the ring on the first push. */
+static int ring_geometry_ok(const struct nd_amp_ring *ring)
+{
+    if (ring->capacity != ND_AMP_IPC_RING_CAPACITY
+        || ring->mask != ND_AMP_IPC_RING_MASK) {
+        return 0;
+    }
+    return (uint32_t)(ring->head - ring->tail) <= ring->capacity;
+}
+
 static uint32_t ring_used(const struct nd_amp_ring *ring)
 {
     /* Read head, tail, then head again: the producer only moves head, so a
@@ -196,9 +208,16 @@ nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
     ipc = (struct nd_amp_ipc *)(void *)storage->bytes;
     /* Warm reset with retained SRAM: re-attach to the published blob instead
      * of wiping a live peer's handshake. A cold init starts from an absent or
-     * stale magic/version. */
+     * stale magic/version. A warm blob is only reused when its ring geometry
+     * still matches the published layout. */
     if (load_acquire(&ipc->magic) == ND_AMP_MAGIC
-        && load_acquire(&ipc->version) == ND_AMP_VERSION) {
+        && load_acquire(&ipc->version) == ND_AMP_VERSION
+        && ring_geometry_ok(&ipc->core0_to_core1)
+        && ring_geometry_ok(&ipc->core1_to_core0)) {
+        /* Core 0 restarted: a gate request left over from the previous run
+         * would trap a parked Core 1 with no Core 0 left to release it. */
+        store_release(&ipc->core0_gate, 0u);
+        store_release(&ipc->core1_gate_ack, 0u);
         return ipc;
     }
     ring_reset(&ipc->core0_to_core1);
@@ -307,10 +326,14 @@ int nd_amp_core0_request_gate(nd_amp_ipc_t *ipc)
     if (ipc == NULL) {
         return -1;
     }
-    /* A fresh request invalidates any ack left by the previous gate. */
-    store_release(&ipc->core1_gate_ack, 0u);
-    store_release(&ipc->core0_gate, 1u);
-    nd_port_ipc_doorbell_ring();
+    /* Idempotent while a gate is outstanding: clearing the ack on every poll
+     * would strand a Core 1 that is already parked and cannot re-ack. */
+    if (load_acquire(&ipc->core0_gate) != 1u) {
+        /* A fresh request invalidates any ack left by the previous gate. */
+        store_release(&ipc->core1_gate_ack, 0u);
+        store_release(&ipc->core0_gate, 1u);
+        nd_port_ipc_doorbell_ring();
+    }
     return 0;
 }
 
