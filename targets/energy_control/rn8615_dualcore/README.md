@@ -11,6 +11,7 @@ Core 1's non-cacheable SRAM and ring the MAILBOX full bit as the doorbell.
 | --- | --- | --- | --- | --- |
 | `core0_baremetal` | bare metal | `0x00000000` | `0x10000000` | 6,780 B |
 | `core0_freertos` | FreeRTOS 11.3.3 | `0x00000000` | `0x10000000` | 10,344 B |
+| `core0_threadx` | ThreadX 6.4.3 | `0x00000000` | `0x10000000` | 10,568 B |
 | `core1` | bare metal | `0x80000000` | `0x90000000` | 6,844 B |
 
 Shared AMP blob: `0x9000F000` (2 KiB reserved, 1,344 B used), `NOLOAD` in both
@@ -46,6 +47,7 @@ freestanding C shim (`freestanding/`) because that toolchain ships no libc.
 
 ```sh
 FREERTOS_KERNEL_DIR=<freertos-checkout> \
+THREADX_KERNEL_DIR=<threadx-6.4.3-checkout> \
   cmake -S <worktree-root>/targets/energy_control/rn8615_dualcore/build \
         -B <scratch>/rn8615 -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE=<worktree-root>/cmake/toolchains/riscv64-unknown-elf.cmake
@@ -80,12 +82,23 @@ Core 0 releases Core 1 through `SYS_PSW1=0x82`, `CORE1_CKE=0` and
 
 ## ThreadX
 
-The shared ThreadX entry is `infra/rtos/threadx/entry_threadx.c` (real
-`tx_api.h` calls, static creation, under 60 lines). ThreadX 6.4.3 ships only
-an IAR RISC-V port (`ports/risc-v32/iar`), whose `tx_port.h` includes
-`<intrinsics.h>`; there is no GNU RISC-V port in the pinned source. This
-product therefore links bare-metal and FreeRTOS images and does not claim a
-ThreadX ELF. Closing the gap needs a GNU RISC-V ThreadX port, not a stub.
+`core0_threadx` links the real ThreadX 6.4.3 kernel through the upstream
+`ports/risc-v64/gnu` port, which is xlen-aware and builds for RV32. The port
+leaves the machine trap entry, system stack anchor and timer source to the
+platform, so `core0/threadx_trap.S` supplies `_tx_initialize_low_level`, the
+trap frame and mtvec, and `core0/threadx_port.c` programs the SysTimer compare
+and ECLIC ID7 in direct (non-vector) mode. `core0/entry_threadx.c` creates the
+app thread from caller-owned static storage; it is target-local because the
+shared `infra/rtos/threadx` component also carries the ThreadX Modules glue
+(`module_loader.c`), and 6.4.3 has no Modules port for RV32 GNU.
+`core0/tx_user.h` keeps timer processing in the ISR and compiles out optional
+tables.
+
+The kernel source stays outside the repository: point `THREADX_KERNEL_DIR` at
+a 6.4.3 checkout. Measured image: 10,568 B ROM, 1,964 B RAM+stack, with the
+app task stack charged 256 B + 128 B trap frame against the 1,200 B
+`s_app_task` storage. No HIL or Renode run exists for this image yet, so task
+execution and tick timing remain pending evidence.
 
 ## Known gaps
 
@@ -97,7 +110,11 @@ ThreadX ELF. Closing the gap needs a GNU RISC-V ThreadX port, not a stub.
 - The FreeRTOS port writes MTIMECMP as two 32-bit stores; a tick that
   observes a half-written compare value is an HIL item.
 - The stack gate roots at `main` because the vector section is `.vtable`, not
-  `.isr_vector`; each ELF budget adds a 256 B trap/IRQ allowance.
+  `.isr_vector`; each ELF budget adds a 256 B trap/IRQ allowance. The ThreadX
+  budget separately charges `app_task` 256 B + 128 B trap frame against
+  `s_app_task`.
+- The ThreadX tick advances the SysTimer compare by 327 ticks at 32,768 Hz
+  (about 9.98 ms, not exactly 10 ms); the drift is an HIL measurement item.
 - `tools/check_elf_budgets.py` detects indirect calls with ARM `blx` patterns;
   RISC-V `jalr` call sites are not counted in `unresolved_indirect_calls`. The
   stack frames themselves come from `.su`/`.ci`, not from that heuristic.

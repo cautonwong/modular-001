@@ -67,4 +67,4 @@
 | ACC-STO-006 | P1 | firmware_sim | 没有向存储 pipeline 投递记录消息的缝隙，消费者存在但无法触发 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RN8615-HIL | P0 | firmware | 无 HIL 台架，RN8615 V2 板级电源、串口、LVD 与继电器极性未实测 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
 | ACC-RN8615-RENODE | P1 | firmware_sim | 无 RN8615/Nuclei Renode 平台模型，无法做指令级仿真 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
-| ACC-RN8615-THREADX | P1 | firmware | ThreadX 6.4.3 只带 IAR RISC-V 端口，GNU RISC-V 端口缺失 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
+| ACC-RN8615-THREADX | P1 | firmware | core0 ThreadX ELF 已用 GNU RISC-V 端口链接，但任务运行、tick 漂移与 trap 时序无 HIL/Renode 证据 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |

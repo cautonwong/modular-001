@@ -2,7 +2,8 @@
 # images. Core 0 is the comms/policy core on FreeRTOS (bare metal variant
 # also builds); Core 1 is the bare-metal protection/sampling core. The shared
 # AMP blob lives in Core 1's non-cacheable SRAM and the MAILBOX full bits are
-# the doorbell; the ThreadX entry compiles against the real 6.4.3 headers.
+# the doorbell; Core 0 also links a ThreadX 6.4.3 image through the upstream
+# RISC-V GNU port plus the target's trap/timer glue.
 name = "energy_control_rn8615_dualcore"
 version = "0.1.0"
 line = "energy_control"
@@ -10,7 +11,7 @@ target = "rn8615_dualcore"
 
 [platform]
 soc = "renergy/rn8615"
-runtimes = ["baremetal", "freertos"]
+runtimes = ["baremetal", "freertos", "threadx"]
 
 [selection]
 domains = [
@@ -43,6 +44,12 @@ wcet_us = 2000
 
 [budgets.rn8615_dualcore_core0_freertos]
 rom_bytes = 10344
+ram_bytes = 81920
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.rn8615_dualcore_core0_threadx]
+rom_bytes = 10568
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000

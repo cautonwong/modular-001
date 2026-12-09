@@ -188,3 +188,25 @@ AMP 收包都在 app task 的 10 ms tick 里轮询。ISR 栈复用主栈顶
 （`__freertos_irq_stack_top = _sp`），链接脚本断言 8 KiB 栈余量。SysTimer
 中断通过产品 `vPortSetupTimerInterrupt` 编程非向量 ECLIC ID7；FreeRTOS trap
 入口由 `nd_rn8615_freertos_init` 装入 mtvec。
+
+## 10. RN8615 core 0 ThreadX image
+
+状态：2026-12-09。`core0_threadx` 链接真实 ThreadX 6.4.3：内核
+`ports/risc-v64/gnu` 端口按 `__riscv_xlen` 选择 RV32 的 `sw/lw`，端口的
+`tx_initialize_low_level.S` 是 RV64 且不参与编译，由
+`core0/threadx_trap.S` 提供 RV32 版本（系统栈锚点、`__tx_free_memory_start`、
+mtvec 与 trap 帧）。`core0/threadx_port.c` 在 `_tx_initialize_low_level` 中把
+SysTimer compare 设为当前值加 327 tick，并把 ECLIC ID7 写成非向量
+（`INTATTR.SHV=0`）、高电平触发。tick 处理在 ISR 内完成
+（`TX_TIMER_PROCESS_IN_ISR`），`_tx_timer_interrupt` 由端口提供。
+
+任务模型：`core0/entry_threadx.c` 是 target 自带入口，在
+`tx_application_define` 里用静态 `s_app_task`（栈 256 words，priority 3）
+创建 app task 后由 `tx_kernel_enter` 启动；没有 wake semaphore，循环用
+`tx_thread_sleep(10)` 对齐 10 ms tick。入口不放共享
+`infra/rtos/threadx` 组件，因为该组件还带 `module_loader.c`，而 6.4.3 没有
+RV32 GNU 的 ThreadX Modules 端口（`txm_module_port.h` 缺位）。
+`tx_user.h` 关闭可选表与动态分配路径。预算门禁把 `app_task` 的最坏栈
+256 B 加 128 B trap 帧记到 1,200 B 的 `s_app_task` 上。无 HIL/Renode 运行
+证据，任务执行与 tick 时序仍为 pending；327 tick 在 32,768 Hz 下约
+9.98 ms，漂移按 HIL 项记录。

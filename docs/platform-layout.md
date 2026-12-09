@@ -76,8 +76,12 @@ targets/
 `targets/energy_control/rn8615_dualcore` 是 RN8615 V2 100pin 参考组合根：
 `build/toolchain` 固定 RISC-V 工具链，`board/` 存引脚、时钟、链接脚本与共享
 SRAM，`core0/` 与 `core1/` 各自链接独立 ELF。该工具链不带 libc，两镜像共用
-target 内的 freestanding shim；ThreadX 6.4.3 只有 IAR RISC-V 端口，因此
-ThreadX 入口只保留共享 `infra/rtos/threadx/entry_threadx.c`，不伪造内核。
+target 内的 freestanding shim；ThreadX 6.4.3 用上游 `ports/risc-v64/gnu`
+端口在 RV32 下编译，target 只补 trap/timer 胶水。RN8615 使用 target 自带
+`core0/entry_threadx.c`（静态 `TX_THREAD`，与共享入口相同的静态创建契约）；
+共享 `infra/rtos/threadx` 组件还带 ThreadX Modules 胶水，而 6.4.3 没有
+RV32 GNU 的 Modules 端口，所以不整包选择。内核源码由 `THREADX_KERNEL_DIR`
+指向仓库外 checkout，不伪造内核。
 
 ## 3. 归属规则
 

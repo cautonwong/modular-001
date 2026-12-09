@@ -323,6 +323,25 @@ ram_bytes = 81920
 ram_limit = 2660
 
 [[target]]
+name = "rn8615_dualcore_core0_threadx"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+task_stack = [
+    { root = "app_task", stack_symbol = "s_app_task" },
+]
+# The trap entry pushes a 32-register frame (32 x 4 B) on the interrupted
+# thread's stack before the port switches to the system stack.
+task_context_frame = 128
+elf = "ci-rn8615_dualcore/core0_threadx.elf"
+bin = "ci-rn8615_dualcore/core0_threadx.bin"
+map = "ci-rn8615_dualcore/core0_threadx.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 10568
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 1964
+
+[[target]]
 name = "rn8615_dualcore_core1"
 objdump = "riscv64-unknown-elf-objdump"
 ignore_ram_sections = [".shared_ipc_sram"]

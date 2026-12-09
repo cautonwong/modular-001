@@ -40,7 +40,8 @@ BASELINE = ROOT / "tools" / "user_alloc_baseline.txt"
 DEFAULT_RAM_BASE = 0x20000000
 # Cortex-M0 stacks xPSR/PC/LR/R12/R3-R0 on exception entry.
 EXCEPTION_FRAME = 32
-VENDOR_HINTS = ("infra/third_party/", "FreeRTOS-Kernel", "/vendor/", "vendor/")
+VENDOR_HINTS = ("infra/third_party/", "FreeRTOS-Kernel", "threadx",
+                "/vendor/", "vendor/")
 TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a")
 
 
@@ -406,6 +407,8 @@ def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
         return normalize_source(symbol_map[owner])
     if "FreeRTOS-Kernel" in owner:
         return "infra/third_party/freertos/" + os.path.basename(owner)
+    if "threadx" in owner.lower():
+        return "infra/third_party/threadx/" + os.path.basename(owner)
     path = normalize_source(owner)
     if path.startswith(TOP_LEVEL):
         return re.sub(r"\.(?:obj|o)$", "", path)

@@ -1,4 +1,4 @@
-# path name line (--allow-raise: RN8615 dual-core composition root owns one AMP app instance, one shared-SRAM blob, static FreeRTOS task/idle storage and one protection instance; all under targets/.)
+# path name line (--allow-raise: RN8615 dual-core composition root: caller-owned static AMP blob, app instance, FreeRTOS/ThreadX static task and idle storage, and Core1 protection state under targets/)
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -55,6 +55,7 @@ targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_tcb 6
 targets/energy_control/bms_pcs_dualcore/core0/main.c freertos_storage 5
 targets/energy_control/rn8615_dualcore/board/board.c board_shared_ipc 9
 targets/energy_control/rn8615_dualcore/core0/app_core.c core 28
+targets/energy_control/rn8615_dualcore/core0/entry_threadx.c s_app_task 13
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_stack 5
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_tcb 6
 targets/energy_control/rn8615_dualcore/core0/main_freertos.c freertos_storage 9

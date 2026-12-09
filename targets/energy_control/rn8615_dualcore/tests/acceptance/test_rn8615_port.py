@@ -160,11 +160,14 @@ def rtos_and_budgets(ctx):
     assert "vPortSetupTimerInterrupt" in glue
     assert "freertos_risc_v_trap_handler" in glue
     assert "core0_freertos" in cmake and "core0_baremetal" in cmake
+    assert "core0_threadx" in cmake
+    assert "threadx" in recipe["platform"]["runtimes"]
 
     images = recipe["budgets"]
     assert set(images) == {
         "rn8615_dualcore_core0_baremetal",
         "rn8615_dualcore_core0_freertos",
+        "rn8615_dualcore_core0_threadx",
         "rn8615_dualcore_core1",
     }
     for name, image in images.items():
@@ -177,5 +180,12 @@ def rtos_and_budgets(ctx):
     threadx = read(root / "infra/rtos/threadx/entry_threadx.c")
     assert "tx_thread_create" in threadx and "tx_kernel_enter" in threadx
     assert len(threadx.splitlines()) <= 60
+    entry = read(target / "core0/entry_threadx.c")
+    assert "tx_thread_create" in entry and "app_init" in entry
+    assert "tx_kernel_enter" in entry
+    trap = read(target / "core0/threadx_trap.S")
+    port = read(target / "core0/threadx_port.c")
+    assert "_tx_initialize_low_level" in trap and "mtvec" in trap
+    assert "_tx_timer_interrupt" in port and "ND_RN8615_CLIC_INTATTR" in port
     readme = read(target / "README.md")
-    assert "IAR" in readme and "ThreadX" in readme
+    assert "THREADX_KERNEL_DIR" in readme and "ThreadX" in readme
