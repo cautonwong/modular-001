@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 from cases import case
 
@@ -122,7 +126,7 @@ def amp_contract(ctx):
     assert "nd_port_ipc_doorbell_ring" in board_c
     assert "nd_rn8615_mailbox_core0_post" in board_c
     assert "nd_rn8615_mailbox_core1_post" in board_c
-    assert "MAILBOX" in board or "mailbox" in board
+    assert "mailbox" in board_c.lower()
 
     for core, other in (("core0", "core1"), ("core1", "core0")):
         for path in (target / core).glob("*.[ch]"):
