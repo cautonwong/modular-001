@@ -179,6 +179,19 @@ static void test_instant_idle_never_fires(void)
     TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_instant_step(instant));
 }
 
+/* A billing day past the month's end settles on its last day, so the live
+ * check fires in February instead of waiting for a Feb 30 that never comes. */
+static void test_bill_clamps_to_the_month_end(void)
+{
+    nd_datetime_t previous = datetime(2026, 1, 30, 0, 0, 0);
+    nd_freeze_bill_date_t bill = {30, 0};
+    nd_datetime_t feb27 = datetime(2026, 2, 27, 0, 0, 0);
+    nd_datetime_t feb28 = datetime(2026, 2, 28, 0, 0, 0);
+
+    TEST_ASSERT_EQUAL_UINT8(0, nd_freeze_bill_due(&feb27, &previous, &bill));
+    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_bill_due(&feb28, &previous, &bill));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -192,6 +205,7 @@ int main(void)
     RUN_TEST(test_bill_must_match_day_hour_and_minute_boundary);
     RUN_TEST(test_bill_rejects_disabled_and_out_of_range_dates);
     RUN_TEST(test_bill_uses_the_current_month);
+    RUN_TEST(test_bill_clamps_to_the_month_end);
     RUN_TEST(test_instant_counts_down_on_each_step);
     RUN_TEST(test_instant_zero_delay_fires_on_the_next_step);
     RUN_TEST(test_instant_idle_never_fires);

@@ -79,7 +79,14 @@ uint8_t nd_freeze_bill_due(const nd_datetime_t *now,
     }
 
     scheduled = *now;
+    /* Match the backfill: a billing day past the month's end settles on its
+     * last day. Comparing the raw day made the live check never fire in
+     * February while the backfill replayed an invalid date. */
     scheduled.day = bill->day;
+    uint8_t month_end = nd_calendar_days_in_month(now->month, now->year);
+    if (scheduled.day > month_end) {
+        scheduled.day = month_end;
+    }
     scheduled.hour = bill->hour;
     scheduled_hour = hour_index(&scheduled);
 

@@ -19,8 +19,9 @@ uint8_t nd_freeze_day_backfill(const nd_datetime_t *now,
     uint32_t now_day = total_day(now);
     uint32_t measured_from = total_day(power_down);
     uint32_t last = total_day(last_day);
-    uint32_t window;
-    uint32_t recent;
+    uint32_t periods;
+    uint32_t first;
+    uint32_t step;
     uint8_t count = 0;
 
     if (period_days == 0) {
@@ -30,20 +31,23 @@ uint8_t nd_freeze_day_backfill(const nd_datetime_t *now,
         return 0;
     }
 
-    window = (uint32_t)ND_FREEZE_DAY_CATCH_UP_MAX * period_days;
-    if ((now_day - measured_from) / period_days > ND_FREEZE_DAY_CATCH_UP_MAX) {
-        recent = now_day > window ? now_day - window + 1 : 1;
-    } else {
-        recent = measured_from + period_days;
-    }
+    /* The settlement grid starts at the power-down day: only whole periods
+     * count, and the oldest replayed period is the first one of the last
+     * ND_FREEZE_DAY_CATCH_UP_MAX periods. Anchoring the window on now_day
+     * instead shifted every date off the grid. */
+    periods = (now_day - measured_from) / period_days;
+    first = periods > ND_FREEZE_DAY_CATCH_UP_MAX
+                ? periods - ND_FREEZE_DAY_CATCH_UP_MAX + 1u
+                : 1u;
 
-    while (recent <= now_day && count < max) {
-        if (recent > last) {
-            last = recent;
-            nd_calendar_from_total_day(recent, &out[count]);
+    for (step = first; step <= periods && count < max; step++) {
+        uint32_t point = measured_from + step * period_days;
+
+        if (point > last) {
+            last = point;
+            nd_calendar_from_total_day(point, &out[count]);
             count++;
         }
-        recent += period_days;
     }
     return count;
 }
@@ -81,7 +85,14 @@ uint8_t nd_freeze_bill_backfill(const nd_datetime_t *now,
             }
 
             candidate = cursor;
+            /* A billing day past the month's end settles on its last day
+             * (Feb 30 does not exist and used to be emitted invalid). */
             candidate.day = bill_dates[i].day;
+            uint8_t month_end = nd_calendar_days_in_month(cursor.month,
+                                                          cursor.year);
+            if (candidate.day > month_end) {
+                candidate.day = month_end;
+            }
             candidate.hour = bill_dates[i].hour;
             candidate.minute = 0;
             candidate.second = 0;
