@@ -20,14 +20,17 @@ enum {
 };
 
 /* The legacy decoder echoed the RCSD it had just read: the count byte then
- * the raw CSD/OAD pairs. A count the decoder refused (over the request limit
- * or the 0x50020200 zero-count rule) was echoed as a single zero byte. */
-static void echo_rcsd(nd_wire_w_t *w, const uint8_t *body,
-                      uint16_t rcsd_start, uint8_t count)
+ * the raw CSD entries. A count the decoder refused (over the request limit
+ * or the 0x50020200 zero-count rule) was echoed as a single zero byte. The
+ * span comes from the decoder's cursor so ROAD entries echo whole. */
+static void echo_rcsd(nd_wire_w_t *w, const uint8_t *body, uint16_t body_len,
+                      uint16_t rcsd_start, uint16_t rcsd_len)
 {
-    uint16_t n = (uint16_t)(1u + (5u * (uint16_t)count));
-
-    nd_w_bytes(w, body + rcsd_start, n);
+    if ((uint32_t)rcsd_start + rcsd_len > body_len) {
+        nd_w_u8(w, 0);
+        return;
+    }
+    nd_w_bytes(w, body + rcsd_start, rcsd_len);
 }
 
 /* Expanded default captures: count byte, then CSD 0 and the OAD big-endian
@@ -136,7 +139,8 @@ static int record_item(const nd698_engine_bind_t *bind,
     } else if (expanded != 0u) {
         echo_expanded(w, &rcsd[1], count);
     } else {
-        echo_rcsd(w, body, rcsd_start, count);
+        echo_rcsd(w, body, body_len, rcsd_start,
+                  (uint16_t)(cur.offset - rcsd_start));
     }
 
     if (rsd_ret == 0) {

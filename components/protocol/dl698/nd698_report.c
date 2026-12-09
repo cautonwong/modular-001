@@ -410,14 +410,23 @@ static int report_build_job(const nd698_engine_bind_t *bind,
                 && (bind->esam_port->report_sign != NULL)) {
                 nd_dl698_esam_sign_req_t req;
                 nd_dl698_esam_sign_rsp_t rsp;
+                /* 0x10 0x00 then the A-XDR length form; the inner APDU
+                 * starts after both and must be what the ESAM signs. */
+                uint8_t first_len = apdu.ptr[2];
+                uint16_t form = (uint8_t)((first_len & 0x80u) != 0u)
+                                    ? (uint16_t)(1u + (first_len & 0x7Fu))
+                                    : 1u;
+                uint16_t inner = (uint16_t)(2u + form);
 
-                req.data = apdu.ptr + 3u;
-                req.data_len = (uint16_t)(total - 3u);
-                req.mac_out = mac;
-                req.mac_capacity = (uint16_t)sizeof(mac);
-                memset(&rsp, 0, sizeof(rsp));
-                (void)bind->esam_port->report_sign(bind->esam_ctx, &req,
-                                                   &rsp);
+                if ((uint32_t)inner < total) {
+                    req.data = apdu.ptr + inner;
+                    req.data_len = (uint16_t)(total - inner);
+                    req.mac_out = mac;
+                    req.mac_capacity = (uint16_t)sizeof(mac);
+                    memset(&rsp, 0, sizeof(rsp));
+                    (void)bind->esam_port->report_sign(bind->esam_ctx, &req,
+                                                       &rsp);
+                }
             }
             if (nd698_report_append_tail(apdu, &total, abnormal, random, mac)
                 != 0) {

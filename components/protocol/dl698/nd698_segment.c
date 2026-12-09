@@ -14,6 +14,7 @@ static void seg_reset(nd698_segment_rx_t *seg)
     nd_block_init(&seg->block);
     seg->frame_count = 0;
     seg->apdu_len = 0;
+    seg->opened = 0;
     /* The retransmission anchors belong to the transfer being reset; keeping
      * them let a new transfer's LAST segment truncate against stale lengths. */
     seg->last_segment = 0;
@@ -99,12 +100,17 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
             return ND698_SEG_DROP;
         }
         seg_reset(seg);
+        seg->opened = 1u;
         seg->segment_no = 1;
         memcpy(base, data, data_len);
         if (seg_append(seg, base, 0, data_len) != 0) {
             seg_reset(seg);
             return ND698_SEG_DROP;
         }
+    } else if ((seg->opened == 0u) || (ND698_SEGMENT_NO(field) == 0u)) {
+        /* A MIDDLE/LAST outside an opened transfer, or the reserved segment
+         * number zero: drop it without touching the open block. */
+        return ND698_SEG_DROP;
     } else if ((ND698_SEGMENT_NO(field) == seg->segment_no)
                || (ND698_SEGMENT_NO(field) == seg->last_segment)) {
         if ((ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_MIDDLE)
@@ -120,6 +126,7 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
             seg->segment_no++;
             if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_LAST) {
                 seg->segment_no = 0;
+                seg->opened = 0u;
             }
             offset = seg->block.total_len;
             if ((uint32_t)offset + data_len > cap) {

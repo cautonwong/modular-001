@@ -77,8 +77,10 @@ void nd645_request_decode(nd645_request_t *request, const uint8_t *buf,
         data_len = buf[9];
     }
     /* The wire length must fit the bytes actually received: the scramble
-     * loop and the id read below walk data_len bytes from offset 10. */
-    if ((uint32_t)data_len + 10u > len) {
+     * loop walks data_len bytes from offset 10 and the long form starts its
+     * data at offset 11. Use the actual data offset so a 12-byte long frame
+     * with data_len 2 cannot read buf[11]. */
+    if ((uint32_t)data_len + (uint32_t)(data - buf) > len) {
         return;
     }
     /* The legacy decode unscrambles from offset 10 for every control byte,

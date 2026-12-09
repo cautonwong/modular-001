@@ -34,7 +34,9 @@ static void test_698_first_segment_accumulates_and_confirms(void)
     TEST_ASSERT_EQUAL_UINT8(0x80, confirm[1]);
 }
 
-static void test_698_out_of_order_segment_resets_block(void)
+/* A MIDDLE/LAST without an opened FIRST is dropped; it must not seed a
+ * transfer with data from the middle of the stream. */
+static void test_698_middle_without_first_is_dropped(void)
 {
     nd698_segment_rx_t seg;
     uint8_t base[64] = { 0 };
@@ -43,16 +45,73 @@ static void test_698_out_of_order_segment_resets_block(void)
     uint16_t confirm_len = 0;
 
     nd698_segment_rx_init(&seg);
-    seg.segment_no = 5;
-    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_DROP,
                           nd698_segment_rx_step(&seg, base, sizeof(base),
                                                 payload, sizeof(payload),
                                                 confirm, &confirm_len));
     TEST_ASSERT_EQUAL_UINT16(0, seg.block.total_len);
     TEST_ASSERT_EQUAL_UINT8(0, seg.segment_no);
-    TEST_ASSERT_EQUAL_UINT8(0xAA, base[0]);
-    TEST_ASSERT_EQUAL_UINT8(0x02, confirm[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, base[0]);
+}
+
+/* An in-order MIDDLE after FIRST accumulates and confirms. */
+static void test_698_middle_after_first_accumulates(void)
+{
+    nd698_segment_rx_t seg;
+    uint8_t base[64] = { 0 };
+    uint8_t first[] = { 0x00, 0x00, 'A', 'A' };
+    uint8_t middle[] = { 0x01, 0xc0, 'B', 'B', 'B' };
+    uint8_t confirm[2] = { 0 };
+    uint16_t confirm_len = 0;
+
+    nd698_segment_rx_init(&seg);
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                first, sizeof(first), confirm,
+                                                &confirm_len));
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                middle, sizeof(middle),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_UINT16(5, seg.block.total_len);
+    TEST_ASSERT_EQUAL_MEMORY("AABBB", base, 5);
+    TEST_ASSERT_EQUAL_UINT8(0x01, confirm[0]);
     TEST_ASSERT_EQUAL_UINT8(0x80, confirm[1]);
+}
+
+/* Segment zero is reserved: a rogue LAST(0) or MIDDLE(0) is dropped and the
+ * opened FIRST stays intact. */
+static void test_698_segment_zero_is_rejected(void)
+{
+    nd698_segment_rx_t seg;
+    uint8_t base[64] = { 0 };
+    uint8_t first[] = { 0x00, 0x00, 'X', 'Y', 'Z', 'W' };
+    uint8_t last0[] = { 0x00, 0x40, 'P', 'W', 'N' };
+    uint8_t middle0[] = { 0x00, 0xc0, 'P', 'W', 'N' };
+    uint8_t confirm[2] = { 0 };
+    uint16_t confirm_len = 0;
+
+    nd698_segment_rx_init(&seg);
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_DROP,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                last0, sizeof(last0), confirm,
+                                                &confirm_len));
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                first, sizeof(first), confirm,
+                                                &confirm_len));
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_DROP,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                last0, sizeof(last0), confirm,
+                                                &confirm_len));
+    TEST_ASSERT_EQUAL_UINT16(4, seg.block.total_len);
+    TEST_ASSERT_EQUAL_MEMORY("XYZW", base, 4);
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_DROP,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                middle0, sizeof(middle0),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_UINT16(4, seg.block.total_len);
+    TEST_ASSERT_EQUAL_MEMORY("XYZW", base, 4);
 }
 
 static void test_698_segment_tx_selects_first_middle_last(void)
@@ -141,7 +200,9 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_698_first_segment_accumulates_and_confirms);
-    RUN_TEST(test_698_out_of_order_segment_resets_block);
+    RUN_TEST(test_698_middle_without_first_is_dropped);
+    RUN_TEST(test_698_middle_after_first_accumulates);
+    RUN_TEST(test_698_segment_zero_is_rejected);
     RUN_TEST(test_698_last_without_first_is_dropped);
     RUN_TEST(test_698_new_first_clears_stale_retransmission_anchor);
     RUN_TEST(test_698_segment_tx_selects_first_middle_last);

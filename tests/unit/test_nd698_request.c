@@ -227,6 +227,21 @@ static void test_get_list_rejects_out_of_range_count(void)
                                   1, 1000, &req));
 }
 
+/* 128 list items would need an A-XDR long-form response count; the request
+ * is refused instead of emitting a 0x80 count byte. */
+static void test_get_list_rejects_128_items(void)
+{
+    const uint8_t count_128[] = { ND698_SVC_GET_REQUEST, 0x02, 0x01,
+                                  0x81, 0x80 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ count_128, sizeof(count_128) },
+                                  1, 1000, &req));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -242,5 +257,6 @@ int main(void)
     RUN_TEST(test_get_record_rejects_short_body);
     RUN_TEST(test_get_list_rejects_truncated_count_form);
     RUN_TEST(test_get_list_rejects_out_of_range_count);
+    RUN_TEST(test_get_list_rejects_128_items);
     return UNITY_END();
 }

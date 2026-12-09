@@ -15,7 +15,7 @@ static nd_dl698_record_req_t seen_record_req;
 static const uint8_t record_package[] = { 0xaa, 0xbb, 0xcc };
 static int record_calls;
 static int sign_calls;
-static uint8_t seen_sign_apdu[64];
+static uint8_t seen_sign_apdu[512];
 static uint16_t seen_sign_len;
 
 static int next_result;
@@ -863,6 +863,41 @@ static void test_response_rejects_bad_or_foreign_ack(void)
     TEST_ASSERT_EQUAL_INT(0, state_calls);
 }
 
+/* A report body of 128 bytes or more uses the 0x81/0x82 length form; the
+ * ESAM must sign from the inner 0x88 APDU, not from the length byte. */
+static void test_poll_large_report_signs_the_inner_apdu(void)
+{
+    nd698_engine_bind_t bind = make_bind();
+    int len;
+    uint16_t form;
+    uint16_t inner;
+
+    next_result = 1;
+    next_job.kind = ND_DL698_REPORT_NORMAL;
+    source_include_3320 = 1;
+    source_item_count = 30;
+    for (uint8_t i = 0; i < source_item_count; i++) {
+        source_items[i] = (uint32_t)i;
+    }
+    len = nd698_report_poll(&bind, 0,
+                            (nd_mut_span_t){ report_buffer,
+                                             sizeof(report_buffer), 0 });
+    TEST_ASSERT_GREATER_THAN_INT(128, len);
+    TEST_ASSERT_EQUAL_INT(1, sign_calls);
+    form = (uint8_t)((report_buffer[2] & 0x80u) != 0u)
+               ? (uint16_t)(1u + (report_buffer[2] & 0x7Fu))
+               : 1u;
+    inner = (uint16_t)(2u + form);
+    uint16_t body = form == 1u ? report_buffer[2]
+                   : form == 2u ? report_buffer[3]
+                                : (uint16_t)((report_buffer[3] << 8)
+                                             | report_buffer[4]);
+    TEST_ASSERT_GREATER_THAN_UINT16(127, body);
+    TEST_ASSERT_EQUAL_UINT16(body, seen_sign_len);
+    TEST_ASSERT_EQUAL_UINT8(0x88, seen_sign_apdu[0]);
+    TEST_ASSERT_EQUAL_UINT8(report_buffer[inner], seen_sign_apdu[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -882,6 +917,7 @@ int main(void)
     RUN_TEST(test_poll_none_and_error);
     RUN_TEST(test_poll_source_declined_commits_not_delivered);
     RUN_TEST(test_poll_normal_report_with_tail);
+    RUN_TEST(test_poll_large_report_signs_the_inner_apdu);
     RUN_TEST(test_poll_3011_start_has_no_tail);
     RUN_TEST(test_poll_3011_end_carries_rn_mac_tail);
     RUN_TEST(test_poll_abnormal_chip_skips_sign_and_fills_ff);

@@ -267,6 +267,11 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
         cur->offset++;
         return 1;
     }
+    /* The third RSD value is a TI interval or NULL; a short non-TI value
+     * would otherwise leave the cursor misaligned inside the RCSD field. */
+    if (p[0] != ND698_TYPE_TI) {
+        return 0;
+    }
     if (cursor_remaining(cur) < 4u) {
         return 0;
     }
@@ -401,6 +406,10 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     uint8_t schem_no = 0xFF;
     uint8_t i;
 
+    if (cursor_remaining(cur) < 1u) {
+        rcsd_list[0] = 0u;
+        return -DAR_RW_REJECT;
+    }
     rcsd_list[0] = read_u8(cur);
     if (rcsd_list[0] > ND698_REQ_RCSD_MAX) {
         return -DAR_RW_REJECT;
@@ -410,10 +419,28 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     }
     for (i = 0; i < rcsd_list[0]; i++) {
         uint32_t rcsd_oad;
+        uint8_t csd;
 
-        (void)read_u8(cur); /* CSD is not interpreted here. */
+        if (cursor_remaining(cur) < 5u) {
+            return -DAR_RW_REJECT;
+        }
+        csd = read_u8(cur);
         rcsd_oad = read_u32_msb(cur);
         rcsd_list[1 + i] = rcsd_oad;
+        if (csd == 1u) {
+            /* ROAD: a sub-OAD list follows the column OAD; skip it whole so
+             * the next entry starts on its own CSD. */
+            uint8_t subs;
+
+            if (cursor_remaining(cur) < 1u) {
+                return -DAR_RW_REJECT;
+            }
+            subs = read_u8(cur);
+            if (cursor_remaining(cur) < (uint16_t)subs * 4u) {
+                return -DAR_RW_REJECT;
+            }
+            cur->offset = (uint16_t)(cur->offset + (uint16_t)subs * 4u);
+        }
         if ((oad & 0xFFFF0000u) != 0x50020000u) {
             continue;
         }

@@ -1,23 +1,23 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/checks/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: W0-FIX-1 fail-closed security checks: F1 reject unknown wire choice, F4 explicit receive capacities, F7 zeroization; audit-mandated lines
+# --allow-raise: POLISH-3 interrogate: bound RSD/RCSD spans and echo, sign from the real inner APDU offset, drop rogue MIDDLE/LAST and segment-zero, skip ROAD sub-OADs, cap GET-list count at 127, and bound the 645 long-frame decode
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 291
-components/protocol/dl645/nd645_frame.c 116
-components/protocol/dl645/nd645_report.c 89
-components/protocol/dl645/nd645_request.c 187
-components/protocol/dl698/nd698_axdr.c 424
-components/protocol/dl698/nd698_axdr_codec.c 336
-components/protocol/dl698/nd698_engine.c 773
+components/protocol/dl645/nd645_frame.c 121
+components/protocol/dl645/nd645_report.c 100
+components/protocol/dl645/nd645_request.c 198
+components/protocol/dl698/nd698_axdr.c 469
+components/protocol/dl698/nd698_axdr_codec.c 341
+components/protocol/dl698/nd698_engine.c 795
 components/protocol/dl698/nd698_esam.c 253
-components/protocol/dl698/nd698_frame.c 280
-components/protocol/dl698/nd698_object.c 500
-components/protocol/dl698/nd698_record.c 249
-components/protocol/dl698/nd698_report.c 547
-components/protocol/dl698/nd698_request.c 221
+components/protocol/dl698/nd698_frame.c 287
+components/protocol/dl698/nd698_object.c 504
+components/protocol/dl698/nd698_record.c 253
+components/protocol/dl698/nd698_report.c 583
+components/protocol/dl698/nd698_request.c 228
 components/protocol/dl698/nd698_security.c 185
-components/protocol/dl698/nd698_segment.c 172
-components/protocol/dl698/nd698_session.c 475
-components/protocol/dl698/nd698_time.c 89
+components/protocol/dl698/nd698_segment.c 187
+components/protocol/dl698/nd698_session.c 478
+components/protocol/dl698/nd698_time.c 101
 components/protocol/dl698/nd698_wire.c 189
-total 5507
+total 5694

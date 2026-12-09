@@ -613,6 +613,9 @@ static nd698_engine_rx_t process_frame(nd698_engine_t *engine)
     }
     if (seg == ND698_SEG_COMPLETE) {
         engine->apdu_len = engine->segment.apdu_len;
+        /* The reassembly belonged to this request; never let a later rogue
+         * segment splice onto its block. */
+        nd698_segment_rx_init(&engine->segment);
         return finish_request(engine);
     }
     lease_abort(engine);
