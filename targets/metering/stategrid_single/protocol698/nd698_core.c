@@ -193,29 +193,29 @@ const  parameter_item_t  parameter_item[] =
     { OverCurrentAS_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_OverCurrentAS_oad   }, //oad列表 1+ 4*15     默认8个   电能表A相过流事件
     { PowerOffS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad       }, //oad列表 1+ 4*15     默认8个   电能表掉电事件
     { MeterWrS_oad                  , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad        }, //oad列表 1+ 4*15     默认8个   电能表编程事件
-    { MeterClrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterClrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表清零事件
-    { EventClrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_EventClrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表事件清零事件
-    { SetTimeS_oad                  , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SetTimeS_oad        }, //oad列表 1+ 4*15     默认8个   电能表校时事件
-    { DayTabWrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayTabWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表时段表编程事件
+    { MeterClrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad       }, //oad列表 1+ 4*15     默认8个   电能表清零事件
+    { EventClrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表事件清零事件
+    { SetTimeS_oad                  , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad        }, //oad列表 1+ 4*15     默认8个   电能表校时事件
+    { DayTabWrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表时段表编程事件
     { SeasonTabWrS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SeasonTabWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表时区表编程事件
     { WeekTabWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_WeekTabWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表周休日编程事件
     { BillDayWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_BillDayWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表结算日编程事件
     { CoverOpenS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_CoverOpenS_oad      }, //oad列表 1+ 4*15     默认8个   电能表开盖事件
-    { SwitchOffS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SwitchOffS_oad      }, //oad列表 1+ 4*15     默认8个   电能表跳闸事件
-    { SwitchOnS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SwitchOnS_oad       }, //oad列表 1+ 4*15     默认8个   电能表合闸事件
-    { HolidayWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_HolidayWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表节假日编程事件
+    { SwitchOffS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad      }, //oad列表 1+ 4*15     默认8个   电能表跳闸事件
+    { SwitchOnS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad       }, //oad列表 1+ 4*15     默认8个   电能表合闸事件
+    { HolidayWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表节假日编程事件
     { ActCombWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_ActCombWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表有功组合方式编程事件
-    { FeeTabWrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_FeeTabWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表费率参数表编程事件
-    { StepTabWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_StepTabWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表阶梯表编程事件
+    { FeeTabWrS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表费率参数表编程事件
+    { StepTabWrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表阶梯表编程事件
     { SecretKeyWrS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SecretKeyWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表密钥更新事件
-    { ErrPlugCardS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_ErrPlugCardS_oad    }, //oad列表 1+ 4*15     默认8个   电能表异常插卡事件
-    { RechargeS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_RechargeS_oad       }, //oad列表 1+ 4*15     默认8个   电能表购电记录
-    { RefundS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_RefundS_oad         }, //oad列表 1+ 4*15     默认8个   电能表退费记录
+    { ErrPlugCardS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad    }, //oad列表 1+ 4*15     默认8个   电能表异常插卡事件
+    { RechargeS_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad       }, //oad列表 1+ 4*15     默认8个   电能表购电记录
+    { RefundS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MeterWrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表退费记录
     { SwitchErrS_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SwitchErrS_oad      }, //oad列表 1+ 4*15     默认8个   电能表负荷开关误动作事件
-    { PowerAbnormalS_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerAbnormalS_oad  }, //oad列表 1+ 4*15     默认8个   电能表电源异常事件
-    { RTCErrS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_RTCErrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表时钟故障事件
-    { EmuErrS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_EmuErrS_oad         }, //oad列表 1+ 4*15     默认8个   电能表计量芯片故障事件
-    { BroadcastTimeS_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_BroadcastTimeS_oad  }, //oad列表 1+ 4*15     默认8个   广播校时事件
+    { PowerAbnormalS_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad  }, //oad列表 1+ 4*15     默认8个   电能表电源异常事件
+    { RTCErrS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_CoverOpenS_oad         }, //oad列表 1+ 4*15     默认8个   电能表时钟故障事件
+    { EmuErrS_oad                   , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad         }, //oad列表 1+ 4*15     默认8个   电能表计量芯片故障事件
+    { BroadcastTimeS_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_PowerOffS_oad  }, //oad列表 1+ 4*15     默认8个   广播校时事件
     { ZeroLineErrS_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_ZeroLineErrS_oad    }, //oad列表 1+ 4*15     默认8个   零线电流异常事件
     //冻结关联对象
     { MinuteFreeze_oad              , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MinuteFreeze_oad       }, //oad列表 1+ 4*15     默认7个
@@ -223,40 +223,40 @@ const  parameter_item_t  parameter_item[] =
     { DayFreeze_oad                 , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayFreeze_oad          }, //oad列表 1+ 4*15
     { BillFreeze_oad                , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_BillFreeze_oad         }, //oad列表 1+ 4*15
     { MonthFreeze_oad               , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_MonthFreeze_oad        }, //oad列表 1+ 4*15
-    { SeasonTabCutFreeze_oad        , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_SeasonTabCutFreeze_oad }, //oad列表 1+ 4*15
-    { DayTabCutFreeze_oad           , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayTabCutFreeze_oad    }, //oad列表 1+ 4*15
-    { FeePriceCutFreeze_oad         , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_FeePriceCutFreeze_oad  }, //oad列表 1+ 4*15
+    { SeasonTabCutFreeze_oad        , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayFreeze_oad }, //oad列表 1+ 4*15
+    { DayTabCutFreeze_oad           , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayFreeze_oad    }, //oad列表 1+ 4*15
+    { FeePriceCutFreeze_oad         , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayFreeze_oad  }, //oad列表 1+ 4*15
     { StepCutFreeze_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_StepCutFreeze_oad      }, //oad列表 1+ 4*15
     { StepBillFreeze_oad            , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_StepBillFreeze_oad     }, //oad列表 1+ 4*15
-    { InstantFreeze_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_InstantFreeze_oad      }, //oad列表 1+ 4*15
+    { InstantFreeze_oad             , 0x01,  ND_EVENT_OAD_LIST_BYTES, init_DayFreeze_oad      }, //oad列表 1+ 4*15
     //上报标识
-    { OverCurrentAS_RptFlag         , 0x01,   0x01,  init_Event_ReportFlag_1 },// 上报标识   电能表A相过流事件
+    { OverCurrentAS_RptFlag         , 0x01,   0x01,  init_Event_ReportMode_1 },// 上报标识   电能表A相过流事件
     { PowerOffS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_3 },// 上报标识   电能表掉电事件            
-    { MeterWrS_RptFlag              , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表编程事件            
-    { MeterClrS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表清零事件            
-    { EventClrS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表事件清零事件        
-    { SetTimeS_RptFlag              , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表校时事件            
-    { DayTabWrS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表时段表编程事件      
-    { SeasonTabWrS_RptFlag          , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表时区表编程事件      
-    { WeekTabWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表周休日编程事件      
-    { BillDayWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表结算日编程事件  
-    { CoverOpenS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_1 },// 上报标识   电能表开盖事件            
-    { SwitchOffS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表跳闸事件            
-    { SwitchOnS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表合闸事件            
-    { HolidayWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表节假日编程事件      
-    { ActCombWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表有功组合方式编程事件
-    { FeeTabWrS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表费率参数表编程事件  
-    { StepTabWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表阶梯表编程事件      
-    { SecretKeyWrS_RptFlag          , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表密钥更新事件 
-    { ErrPlugCardS_RptFlag          , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表异常插卡事件        
-    { RechargeS_RptFlag             , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表购电记录            
-    { RefundS_RptFlag               , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表退费记录  
-    { SwitchErrS_RptFlag            , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表负荷开关误动作事件  
-    { PowerAbnormalS_RptFlag        , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表电源异常事件 
-    { RTCErrS_RptFlag               , 0x01,   0x01,  init_Event_ReportFlag_1 },// 上报标识   电能表时钟故障事件 
-    { EmuErrS_RptFlag               , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   电能表计量芯片故障事件
-    { BroadcastTimeS_RptFlag        , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   广播校时事件 
-    { ZeroLineErrS_RptFlag          , 0x01,   0x01,  init_Event_ReportFlag_0 },// 上报标识   零线电流异常事件 
+    { MeterWrS_RptFlag              , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表编程事件            
+    { MeterClrS_RptFlag             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表清零事件            
+    { EventClrS_RptFlag             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表事件清零事件        
+    { SetTimeS_RptFlag              , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表校时事件            
+    { DayTabWrS_RptFlag             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表时段表编程事件      
+    { SeasonTabWrS_RptFlag          , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表时区表编程事件      
+    { WeekTabWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表周休日编程事件      
+    { BillDayWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表结算日编程事件  
+    { CoverOpenS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_1 },// 上报标识   电能表开盖事件            
+    { SwitchOffS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表跳闸事件            
+    { SwitchOnS_RptFlag             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表合闸事件            
+    { HolidayWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表节假日编程事件      
+    { ActCombWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表有功组合方式编程事件
+    { FeeTabWrS_RptFlag             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表费率参数表编程事件  
+    { StepTabWrS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表阶梯表编程事件      
+    { SecretKeyWrS_RptFlag          , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表密钥更新事件 
+    { ErrPlugCardS_RptFlag          , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表异常插卡事件        
+    { RechargeS_RptFlag             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表购电记录            
+    { RefundS_RptFlag               , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表退费记录  
+    { SwitchErrS_RptFlag            , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表负荷开关误动作事件  
+    { PowerAbnormalS_RptFlag        , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表电源异常事件 
+    { RTCErrS_RptFlag               , 0x01,   0x01,  init_Event_ReportMode_1 },// 上报标识   电能表时钟故障事件 
+    { EmuErrS_RptFlag               , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   电能表计量芯片故障事件
+    { BroadcastTimeS_RptFlag        , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   广播校时事件 
+    { ZeroLineErrS_RptFlag          , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报标识   零线电流异常事件 
      //上报方式
     { OverCurrentAS_RptMode         , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报方式   电能表A相过流事件
     { PowerOffS_RptMode             , 0x01,   0x01,  init_Event_ReportMode_0 },// 上报方式   电能表掉电事件            
@@ -341,12 +341,12 @@ const  parameter_item_t  parameter_item[] =
     { HourFreeze_period             , 0x01,  3, init_HourFreeze_period         }, //小时冻结冻结 周期   3 
     { DayFreeze_period              , 0x01,  3, init_DayFreeze_period          }, //日冻结冻结 周期   3 
     { BillFreeze_period             , 0x01,  3, init_BillFreeze_period         }, //结算日冻结冻结 周期   3 
-    { MonthFreeze_period            , 0x01,  3, init_MonthFreeze_period        }, //月冻结冻结 周期   3 
-    { SeasonTabCutFreeze_period     , 0x01,  3, init_SeasonTabCutFreeze_period }, //时区表切换冻结冻结 周期   3 
-    { DayTabCutFreeze_period        , 0x01,  3, init_DayTabCutFreeze_period    }, //日时段表切换冻结冻结 周期   3 
-    { FeePriceCutFreeze_period      , 0x01,  3, init_FeePriceCutFreeze_period  }, //费率电价切换冻结冻结 周期   3 
-    { StepCutFreeze_period          , 0x01,  3, init_StepCutFreeze_period      }, //阶梯切换冻结冻结 周期   3 
-    { StepBillFreeze_period         , 0x01,  3, init_StepBillFreeze_period     }, //阶梯结算冻结冻结 周期   3 
+    { MonthFreeze_period            , 0x01,  3, init_DayFreeze_period        }, //月冻结冻结 周期   3 
+    { SeasonTabCutFreeze_period     , 0x01,  3, init_DayFreeze_period }, //时区表切换冻结冻结 周期   3 
+    { DayTabCutFreeze_period        , 0x01,  3, init_DayFreeze_period    }, //日时段表切换冻结冻结 周期   3 
+    { FeePriceCutFreeze_period      , 0x01,  3, init_DayFreeze_period  }, //费率电价切换冻结冻结 周期   3 
+    { StepCutFreeze_period          , 0x01,  3, init_DayFreeze_period      }, //阶梯切换冻结冻结 周期   3 
+    { StepBillFreeze_period         , 0x01,  3, init_DayFreeze_period     }, //阶梯结算冻结冻结 周期   3 
     { InstantFreeze_period          , 0x01,  3, init_InstantFreeze_period      }, //瞬时冻结冻结 周期   3                                      
     //冻结深度                    
     { MinuteFreeze_depth            , 0x01, ND_MINUTE_FREEZE_DEPTH_BYTES, init_MinuteFreeze_depth       }, //分钟冻结 深度     2*15
@@ -355,10 +355,10 @@ const  parameter_item_t  parameter_item[] =
     { BillFreeze_depth              , 0x01,  2, init_BillFreeze_depth         }, //分钟冻结 深度     2   
     { MonthFreeze_depth             , 0x01,  2, init_MonthFreeze_depth        }, //分钟冻结 深度     2   
     { SeasonTabCutFreeze_depth      , 0x01,  2, init_SeasonTabCutFreeze_depth }, //分钟冻结 深度     2   
-    { DayTabCutFreeze_depth         , 0x01,  2, init_DayTabCutFreeze_depth    }, //分钟冻结 深度     2   
-    { FeePriceCutFreeze_depth       , 0x01,  2, init_FeePriceCutFreeze_depth  }, //分钟冻结 深度     2   
+    { DayTabCutFreeze_depth         , 0x01,  2, init_SeasonTabCutFreeze_depth    }, //分钟冻结 深度     2   
+    { FeePriceCutFreeze_depth       , 0x01,  2, init_SeasonTabCutFreeze_depth  }, //分钟冻结 深度     2   
     { StepCutFreeze_depth           , 0x01,  2, init_StepCutFreeze_depth      }, //分钟冻结 深度     2   
-    { StepBillFreeze_depth          , 0x01,  2, init_StepBillFreeze_depth     }, //分钟冻结 深度     2   
+    { StepBillFreeze_depth          , 0x01,  2, init_SeasonTabCutFreeze_depth     }, //分钟冻结 深度     2   
     { InstantFreeze_depth           , 0x01,  2, init_InstantFreeze_depth      }, //分钟冻结 深度     2   
     //记录数据中间缓存
     { EventClr_List                 , 0x01,  7, 0 }, //事件清零列表  array OMD   事件清零事件记录用 
@@ -388,7 +388,7 @@ const  parameter_item_t  parameter_item[] =
     { Report3320_OADList4           , 0x01 ,     241  , 0                           }, // 3320 oad上报列表   1 + 4*60     //rs485-2
     { ActReport_Info                , 0x01 ,     4    , 0                           }, // ----未使用 主动上报 停电下缓存信息  2 + 1 + 1   主动上报标志（2） + 3320上报次数（1）+2015上报次数（1）                                                                                      
     { MinFrez_Sectors               , 0x01 ,     18   , 0                           }, //分钟冻结各方案的扇区偏移 9*2     ram也存一份                                              
-    { SecurityMode_En               , 0x01 ,     1    , init_SecurityMode_En        }, //安全模式参数使能0-dis   1-en
+    { SecurityMode_En               , 0x01 ,     1    , init_Event_ReportMode_1        }, //安全模式参数使能0-dis   1-en
     { SecurityMode_EXData           , 0x01 ,     ND_SECURITY_MODE_EXDATA_BYTES  , init_SecurityMode_EXData    }, //显式安全模式参数缓存
     { AutoDisplayList               , 0x64 ,     2    , init_AutoDisplayList        }, //100屏*2字节
     { KeyDisplayList                , 0x64 ,     2    , init_KeyDisplayList         }, //100屏*2字节
@@ -404,15 +404,15 @@ const  parameter_item_t  parameter_item[] =
     { SecretKey_Num                 , 0x01 ,     1    , init_SecretKey_Num          }, //秘钥总条数
     { HoliDay_Table                 , 0x14 ,     6    , init_HoliDay_Table          }, //公共假日表，20张，每张6字节
     { Weekend                       , 0x01 ,     1    , init_Weekend                }, //周休日特征字
-    { WeekendFee                    , 0x01 ,     1    , init_WeekendFee             }, //周休日采用费率号
+    { WeekendFee                    , 0x01 ,     1    , init_Meter_Num             }, //周休日采用费率号
     { Season_Table0                 , 0x0E ,     3    , init_Season_Table0          }, //当前套时区表，≤14
     { Season_Table1                 , 0x0E ,     3    , init_Season_Table0          }, //备用套时区表，≤14
     { Day_Table00                   , 0x08 ,     42   , init_Day_Table00            }, //当前套日时段表数据
     { Day_Table10                   , 0x08 ,     42   , init_Day_Table00            }, //备用套日时段表数据
     { Meter_CT                      , 0x01 ,     4    , init_Meter_CT               }, //CT
-    { Meter_PT                      , 0x01 ,     4    , init_Meter_PT               }, //PT
+    { Meter_PT                      , 0x01 ,     4    , init_Meter_CT               }, //PT
     { Pulse_Width                   , 0x01 ,     1    , init_Pulse_Width            }, //脉冲宽度
-    { ASCII_AssetsMan               , 0x01 ,     32   , init_ASCII_AssetsMan        }, //资产管理编码
+    { ASCII_AssetsMan               , 0x01 ,     32   , init_ASCII_Factor        }, //资产管理编码
     { ASCII_Un                      , 0x01 ,     6    , init_ASCII_Un               }, //额定电压
     { ASCII_Imin                    , 0x01 ,     6    , init_ASCII_Imin             }, //最小电流
     { ASCII_Itr                     , 0x01 ,     6    , init_ASCII_Itr              }, //转折电流
@@ -427,24 +427,24 @@ const  parameter_item_t  parameter_item[] =
     { Balance_Time                  , 0x03 ,     2    , init_Balance_Time           }, //结算日
     { Meter_Password                , 0x01 ,     8    , init_Meter_Password         }, //应用连接密码
     { Meter_Location1               , 0x01 ,     10   , init_Meter_Location1        }, //设备地理位置经度
-    { Meter_Location2               , 0x01 ,     10   , init_Meter_Location2        }, //设备地理位置纬度
+    { Meter_Location2               , 0x01 ,     10   , init_Meter_Location1        }, //设备地理位置纬度
     { Meter_Location3               , 0x01 ,     5    , init_Meter_Location3        }, //设备地理位置高度
 	
-    { Device_descriptor             , 0x01 ,     32   , init_Device_descriptor      }, //设备描述符
+    { Device_descriptor             , 0x01 ,     32   , init_ASCII_MeterType      }, //设备描述符
                                                 
     { Factory_No                    , 0x01 ,     4    , init_Factory_No             }, //厂家代码
-    { Version_SoftWare              , 0x01 ,     4    , init_Version_SoftWare       }, //软件版本
+    { Version_SoftWare              , 0x01 ,     4    , init_Factory_No       }, //软件版本
     { Date_SoftWare                 , 0x01 ,     6    , init_Date_SoftWare          }, //软件版本日期
-    { Version_HardWare              , 0x01 ,     4    , init_Version_HardWare       }, //硬件版本
-    { Date_HardWare                 , 0x01 ,     6    , init_Date_HardWare          }, //硬件版本日期
+    { Version_HardWare              , 0x01 ,     4    , init_Factory_No       }, //硬件版本
+    { Date_HardWare                 , 0x01 ,     6    , init_Date_SoftWare          }, //硬件版本日期
     { Extend_Info                   , 0x01 ,     8    , init_Extend_Info            }, //扩展信息
                                                 
     { Produced_Date                 , 0x01 ,     10   , init_Produced_Date          }, //生产日期
-    { Subset_List                   , 0x01 ,     1    , init_Subset_List            }, //子设备列表(num+2*oi)
+    { Subset_List                   , 0x01 ,     1    , init_MeterRunWord            }, //子设备列表(num+2*oi)
     { Protocol_List                 , 0x01 ,   	 ND_PROTOCOL_LIST_BYTES   , init_Protocol_List          }, //协议列表
-    { FollowReport_en               , 0x01 ,     1    , init_FollowReport_en        }, //允许跟随上报
-    { ActiveReport_en               , 0x01 ,     1    , init_ActiveReport_en        }, //允许主动上报
-    { Comm_Master_en                , 0x01 ,     1    , init_Comm_Master_en         }, //允许与主站通讯
+    { FollowReport_en               , 0x01 ,     1    , init_MeterRunWord        }, //允许跟随上报
+    { ActiveReport_en               , 0x01 ,     1    , init_Meter_Num        }, //允许主动上报
+    { Comm_Master_en                , 0x01 ,     1    , init_Meter_Num         }, //允许与主站通讯
     { Report_channel                , 0x01 ,     ND_REPORT_CHANNEL_BYTES   , init_Report_channel         }, //上报通道
                                                 
     { ImaxProtectValue              , 0x01 ,     4    , init_ImaxProtectValue       }, //继电器拉闸电流门限值
@@ -452,7 +452,7 @@ const  parameter_item_t  parameter_item[] =
     { IrAuthenTime                  , 0x01 ,     4    , init_IrAuthenTime           }, //红外认证时效
     { AuthMeth                      , 0x01 ,     1    , 0                           }, //连接认证机制
     { Bat_UseTime                   , 0x01 ,     4    , 0                           }, //电池使用时间
-    { Pstart_En                     , 0x01 ,     1    , init_Pstart_En              }, //防潜功能开关，AA关闭防潜功能，其他值打开防潜功能
+    { Pstart_En                     , 0x01 ,     1    , init_MeterRunWord              }, //防潜功能开关，AA关闭防潜功能，其他值打开防潜功能
     { Blt_Alarm_Byte                , 0x01 ,     4    , init_Blt_Alarm_Byte         }, //背光报警配置字
 
     { ToupriceTable_Changetime      , 0x01 ,     7    , init_SeasonTable_Changetime }, //两套分时费率切换时间
@@ -462,25 +462,25 @@ const  parameter_item_t  parameter_item[] =
     { HourFroze_StartTime           , 0x01 ,     5    , init_HourFroze_StartTime    }, //整点冻结起始时间
     { HourFroze_Inv                 , 0x01 ,     1    , init_HourFroze_Inv          }, //整点冻结间隔时间
     { DayFroze_Time                 , 0x01 ,     2    , init_DayFroze_Time          }, //日冻结时间
-    { Remote_RelayOffTime           , 0x01 ,     2    , init_Remote_RelayOffTime    }, //跳闸延时时间
+    { Remote_RelayOffTime           , 0x01 ,     2    , init_DayFroze_Time    }, //跳闸延时时间
     { ReportRstTime                 , 0x01 ,     1    , init_ReportRstTime          }, //主动上报状态字自动复位延时时间
-    { Step_Num                      , 0x01 ,     1    , init_Step_Num               }, //阶梯数
+    { Step_Num                      , 0x01 ,     1    , init_MeterRunWord               }, //阶梯数
     { ASCII_ptl645_Version          , 0x01 ,     16   , init_ASCII_ptl645_Version   }, //645协议版本号
-    { ASCII_SoftWareNo              , 0x01 ,     32   , init_ASCII_SoftWareNo       }, //软件版本号
-    { ASCII_HardWareNo              , 0x01 ,     32   , init_ASCII_HardWareNo       }, //硬件版本号
+    { ASCII_SoftWareNo              , 0x01 ,     32   , init_ASCII_Factor       }, //软件版本号
+    { ASCII_HardWareNo              , 0x01 ,     32   , init_ASCII_Factor       }, //硬件版本号
     { ASCII_Factor                  , 0x01 ,     32   , init_ASCII_Factor           }, //
     { SoftWareNo_645                , 0x01 ,     8    , init_SoftWareNo_645         }, //软件备案号
     { LoadRec_Mode                  , 0x01 ,     1    , init_LoadRec_Mode           }, //负荷记录模式字
     { TimeFroze_Mode                , 0x01 ,     1    , init_TimeFroze_Mode         }, //定时冻结模式字
-    { InsFroze_Mode                 , 0x01 ,     1    , init_InsFroze_Mode          }, //瞬时冻结模式字
-    { AppointFroze_Mode             , 0x01 ,     1    , init_AppointFroze_Mode      }, //约定冻结模式字
+    { InsFroze_Mode                 , 0x01 ,     1    , init_TimeFroze_Mode          }, //瞬时冻结模式字
+    { AppointFroze_Mode             , 0x01 ,     1    , init_TimeFroze_Mode      }, //约定冻结模式字
     { HourFroze_Mode                , 0x01 ,     1    , init_HourFroze_Mode         }, //整点冻结模式字
-    { DayFroze_Mode                 , 0x01 ,     1    , init_DayFroze_Mode          }, //日冻结模式字
+    { DayFroze_Mode                 , 0x01 ,     1    , init_TimeFroze_Mode          }, //日冻结模式字
     { LoadRec_Time                  , 0x01 ,     4    , init_LoadRec_Time           }, //负荷记录起始时间
     { LoadRec_Inv1                  , 0x01 ,     2    , init_LoadRec_Inv1           }, //第1类负荷记录间隔时间
-    { LoadRec_Inv2                  , 0x01 ,     2    , init_LoadRec_Inv2           }, //第2类负荷记录间隔时间
-    { LoadRec_Inv3                  , 0x01 ,     2    , init_LoadRec_Inv3           }, //第3类负荷记录间隔时间
-    { LoadRec_Inv4                  , 0x01 ,     2    , init_LoadRec_Inv4           }, //第4类负荷记录间隔时间
+    { LoadRec_Inv2                  , 0x01 ,     2    , init_LoadRec_Inv1           }, //第2类负荷记录间隔时间
+    { LoadRec_Inv3                  , 0x01 ,     2    , init_LoadRec_Inv1           }, //第3类负荷记录间隔时间
+    { LoadRec_Inv4                  , 0x01 ,     2    , init_LoadRec_Inv1           }, //第4类负荷记录间隔时间
 	
     { Meter_02Password              , 0x01 ,     4    , init_Meter_02Password       }, //02级密码
     { Meter_04Password              , 0x01 ,     4    , init_Meter_04Password       }, //04级密码
@@ -489,7 +489,7 @@ const  parameter_item_t  parameter_item[] =
 
     { AuthTime_DL645                , 0x01 ,     2    , init_AuthTime_DL645         }, // 身份认证时效
     { report_stat_645_E             , 0x01 ,   108    , 0                           }, // 645上报状态字E2p地址
-    { Produced_Date645              , 0x01 ,     10   , init_Produced_Date645       }, // 645生产日期
+    { Produced_Date645              , 0x01 ,     10   , init_Produced_Date       }, // 645生产日期
 
     { ParaInitFinish_Flag           , 0x01 ,     4    , init_ParaInitFinish_Flag    }, // 参数初始化完成标志 5555AAAA
     
@@ -2107,20 +2107,14 @@ const uint8_t  init_HourFreeze_oad[ND_EVENT_OAD_LIST_BYTES]        = { 0x02, U32
 const uint8_t  init_DayFreeze_oad[ND_EVENT_OAD_LIST_BYTES]         = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
 const uint8_t  init_BillFreeze_oad[ND_EVENT_OAD_LIST_BYTES]        = { 0x04, U32toBufMSB(0x00000400), U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20310200) };
 const uint8_t  init_MonthFreeze_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x03, U32toBufMSB(0x00000400), U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), };
-const uint8_t  init_SeasonTabCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]= { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-const uint8_t  init_DayTabCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]   = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
-const uint8_t  init_FeePriceCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES] = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
 #if RESET_INFO  
 const uint8_t  init_StepCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0xFFFF0201), U32toBufMSB(0xFFFF0202), }; //复位次数      测试代码
 #else
 const uint8_t  init_StepCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
 #endif
 const uint8_t  init_StepBillFreeze_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x20320200)};
-const uint8_t  init_InstantFreeze_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
 
 const uint8_t  init_Event_ReportFlag_3[]    = { 0x03 };
-const uint8_t  init_Event_ReportFlag_1[]    = { 0x01 };
-const uint8_t  init_Event_ReportFlag_0[]    = { 0x00 };
 
 const uint8_t  init_Event_ReportMode_1[] = { 0x01 }; // 跟随
 const uint8_t  init_Event_ReportMode_0[] = { 0x00 }; // 主动
@@ -2129,12 +2123,6 @@ const uint8_t  init_MinuteFreeze_period[]   = { 0x07, 0x00, 0x0F,     0x00, 0x00
 const uint8_t  init_HourFreeze_period[]     = { 0x02, 0x00, 0x01 };
 const uint8_t  init_DayFreeze_period[]      = { 0x03, 0x00, 0x01 };
 const uint8_t  init_BillFreeze_period[]     = { 0x04, 0x00, 0x01 };
-const uint8_t  init_MonthFreeze_period[]    = { 0x03, 0x00, 0x01 };
-const uint8_t  init_SeasonTabCutFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_DayTabCutFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_FeePriceCutFreeze_period[] = { 0x03, 0x00, 0x01 };
-const uint8_t  init_StepCutFreeze_period[]  = { 0x03, 0x00, 0x01 };
-const uint8_t  init_StepBillFreeze_period[] = { 0x03, 0x00, 0x01 };
 const uint8_t  init_InstantFreeze_period[]  = { 0x03, 0x00, 0x00 };                                           
                                                                                          
 const uint8_t  init_MinuteFreeze_depth[ND_MINUTE_FREEZE_DEPTH_BYTES] = { 0x88, 0xE0,    0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00,     0x00, 0x00, };
@@ -2143,8 +2131,6 @@ const uint8_t  init_DayFreeze_depth[] = { 0x01,0x6D };
 const uint8_t  init_BillFreeze_depth[] = { 0x00,0x0C };
 const uint8_t  init_MonthFreeze_depth[] = { 0x00,0x18};
 const uint8_t  init_SeasonTabCutFreeze_depth[] = { 0x00,0x02 };
-const uint8_t  init_DayTabCutFreeze_depth[] = { 0x00,0x02 };
-const uint8_t  init_FeePriceCutFreeze_depth[] = { 0x00,0x02 };                                                     
 
 #if RESET_INFO  
 const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x05 };//复位记录  测试 
@@ -2152,14 +2138,12 @@ const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x05 };//复位记录  测试
 const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x02 };
 #endif
 
-const uint8_t  init_StepBillFreeze_depth[] = { 0x00,0x02 };                                                        
 const uint8_t  init_InstantFreeze_depth[] = { 0x00,0x03 };
 
 const uint8_t  init_BeforSet_SeasonT [ND_BEFOR_SET_SEASON_T_BYTES] = { 0x01,0x01,0x02,0x03,0x11,0x01,0x11,0x01,0x11,0x11};
 
 
 
-const uint8_t  init_SecurityMode_En[] = { 0x01 };
 const uint8_t  init_SecurityMode_EXData[ND_SECURITY_MODE_EXDATA_BYTES] = { 0x00 };
 const uint8_t  init_AuthTime_DL645[] = {  0x1E, 0x00 };
 
@@ -2169,29 +2153,13 @@ const uint8_t  init_AuthTime_DL645[] = {  0x1E, 0x00 };
 const uint8_t  init_OverCurrentAS_oad[ND_EVENT_OAD_LIST_BYTES] = { 0x08, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x20002200), U32toBufMSB(0x20012200), U32toBufMSB(0x20042200), U32toBufMSB(0x200A2200), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
 const uint8_t  init_PowerOffS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201)};
 const uint8_t  init_MeterWrS_oad[ND_EVENT_OAD_LIST_BYTES]      = { 0x00 };
-const uint8_t  init_MeterClrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201)};
-const uint8_t  init_EventClrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_SetTimeS_oad[ND_EVENT_OAD_LIST_BYTES]      = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_DayTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
 const uint8_t  init_SeasonTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x01, U32toBufMSB(0x40152200)};
 const uint8_t  init_WeekTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x40132200) };
 const uint8_t  init_BillDayWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x41162200) };
 const uint8_t  init_CoverOpenS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x04, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201)};
-const uint8_t  init_SwitchOffS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_SwitchOnS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_HolidayWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x00 };
 const uint8_t  init_ActCombWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x01, U32toBufMSB(0x41122200) };
-const uint8_t  init_FeeTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_StepTabWrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x00 };
 const uint8_t  init_SecretKeyWrS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x01, U32toBufMSB(0xF1002400) };
-const uint8_t  init_ErrPlugCardS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x00 };
-const uint8_t  init_RechargeS_oad[ND_EVENT_OAD_LIST_BYTES]     = { 0x00 };
-const uint8_t  init_RefundS_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x00 };
 const uint8_t  init_SwitchErrS_oad[ND_EVENT_OAD_LIST_BYTES]    = { 0x05, U32toBufMSB(0xF2052201), U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-const uint8_t  init_PowerAbnormalS_oad[ND_EVENT_OAD_LIST_BYTES]= { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_RTCErrS_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x04, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
-const uint8_t  init_EmuErrS_oad[ND_EVENT_OAD_LIST_BYTES]       = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
-const uint8_t  init_BroadcastTimeS_oad[ND_EVENT_OAD_LIST_BYTES]= { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201) };
 const uint8_t  init_ZeroLineErrS_oad[ND_EVENT_OAD_LIST_BYTES]  = { 0x02, U32toBufMSB(0x20012201), U32toBufMSB(0x20012400) };
 
 
