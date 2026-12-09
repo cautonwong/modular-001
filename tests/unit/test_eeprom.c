@@ -165,6 +165,40 @@ static void test_write_rejects_out_of_range(void)
     TEST_ASSERT_EQUAL_INT(0, write_calls);
 }
 
+/* The bus port carries a 16-bit address: a 128 KiB device must reject the
+ * upper half instead of aliasing 0x10000 onto 0x0000. */
+static void test_access_above_the_16_bit_span_is_rejected(void)
+{
+    static nd_eeprom_storage_t big_storage;
+    static const nd_eeprom_config_t big = {
+        .bus = {
+            .ctx = NULL,
+            .read = fake_read,
+            .write = fake_write,
+            .delay_us = fake_delay,
+        },
+        .device_address = 0xA0,
+        .page_size = 64,
+        .page_write_ms = 1,
+        .size = 0x20000u,
+    };
+    nd_eeprom_t *big_dev = nd_eeprom_init(&big_storage, &big);
+    const uint8_t data[4] = {1, 2, 3, 4};
+    uint8_t buffer[4] = {0};
+    int writes = write_calls;
+    int reads = read_calls;
+
+    TEST_ASSERT_NOT_NULL(big_dev);
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_write(big_dev, 0x10000u, data,
+                                              sizeof(data)));
+    TEST_ASSERT_EQUAL_INT(writes, write_calls);
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_read(big_dev, 0x10000u, buffer,
+                                             sizeof(buffer)));
+    /* A span that crosses 64 KiB would truncate its tail. */
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_read(big_dev, 0xFFFFu, buffer, 2));
+    TEST_ASSERT_EQUAL_INT(reads, read_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -175,5 +209,6 @@ int main(void)
     RUN_TEST(test_write_splits_pages);
     RUN_TEST(test_write_skips_when_content_matches);
     RUN_TEST(test_write_rejects_out_of_range);
+    RUN_TEST(test_access_above_the_16_bit_span_is_rejected);
     return UNITY_END();
 }

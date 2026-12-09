@@ -202,12 +202,59 @@ static void test_multi_runs_each_calendar_once(void)
     TEST_ASSERT_EQUAL_UINT32(1, objects.scheduler.executed);
 }
 
+/* Two active calendars in the same second: one dedup slot per calendar, so
+ * each script runs once and a repeated tick runs neither again. The two
+ * calendars run the disconnect and reconnect scripts of the same table. */
+static void test_two_active_calendars_dedup_per_calendar(void)
+{
+    nd_idis_calendar_state_t cal0;
+    nd_idis_calendar_state_t cal1;
+    const nd_idis_calendar_state_t *calendars[2] = {&cal0, &cal1};
+    nd_datetime_t now = {.year = 2026, .month = 1, .day = 1,
+                         .hour = 0, .minute = 0, .second = 0};
+
+    nd_idis_calendar_init(&cal0);
+    nd_idis_calendar_init(&cal1);
+    nd_idis_calendar_apply_defaults(&cal0, &ND_OBIS_SCRIPT_DISCONNECT, 1);
+    nd_idis_calendar_apply_defaults(&cal1, &ND_OBIS_SCRIPT_DISCONNECT, 2);
+
+    TEST_ASSERT_EQUAL_INT(
+        1, nd_idis_scheduler_on_second_multi(&objects.scheduler, calendars, 2,
+                                             &objects.scripts, port, 16,
+                                             &now));
+    TEST_ASSERT_EQUAL_UINT32(2, objects.scheduler.executed);
+    TEST_ASSERT_EQUAL_INT(
+        0, nd_idis_scheduler_on_second_multi(&objects.scheduler, calendars, 2,
+                                             &objects.scripts, port, 16,
+                                             &now));
+    TEST_ASSERT_EQUAL_UINT32(2, objects.scheduler.executed);
+}
+
+/* More calendars than dedup slots is refused up front. */
+static void test_more_calendars_than_slots_is_refused(void)
+{
+    const nd_idis_calendar_state_t *calendars[ND_IDIS_SCHEDULER_MAX_CALENDARS
+                                             + 1u];
+    nd_datetime_t now = {.year = 2026, .month = 1, .day = 1};
+
+    for (uint8_t index = 0; index <= ND_IDIS_SCHEDULER_MAX_CALENDARS;
+         index++) {
+        calendars[index] = &objects.calendar;
+    }
+    TEST_ASSERT_EQUAL_INT(-1, nd_idis_scheduler_on_second_multi(
+                                  &objects.scheduler, calendars,
+                                  (uint8_t)(ND_IDIS_SCHEDULER_MAX_CALENDARS + 1u),
+                                  &objects.scripts, port, 16, &now));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_action_runs_once_at_start_time);
     RUN_TEST(test_action_runs_again_next_day);
     RUN_TEST(test_multi_runs_each_calendar_once);
+    RUN_TEST(test_two_active_calendars_dedup_per_calendar);
+    RUN_TEST(test_more_calendars_than_slots_is_refused);
     RUN_TEST(test_no_schedule_does_nothing);
     return UNITY_END();
 }

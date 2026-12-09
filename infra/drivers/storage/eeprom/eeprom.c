@@ -68,8 +68,11 @@ int nd_eeprom_read(nd_eeprom_t *dev, uint32_t addr, uint8_t *buf, uint16_t len)
 {
     uint8_t attempt;
 
+    /* The bus port carries a 16-bit address: a larger address or a span
+     * crossing 64 KiB would truncate and alias onto the low region. */
     if (dev == NULL || buf == NULL || addr > dev->config.size
-        || len > dev->config.size - addr) {
+        || len > dev->config.size - addr
+        || (uint32_t)addr + len > 0x10000u) {
         return -1;
     }
     for (attempt = 0; attempt < ND_EEPROM_WRITE_ATTEMPTS; attempt++) {
@@ -113,7 +116,8 @@ nd_eeprom_async_t *nd_eeprom_write_start(nd_eeprom_t *dev,
 
     (void)now_ms;
     if (dev == NULL || storage == NULL || buf == NULL
-        || addr > dev->config.size || len > dev->config.size - addr) {
+        || addr > dev->config.size || len > dev->config.size - addr
+        || (uint32_t)addr + len > 0x10000u) {
         return NULL;
     }
     op->state = EEPROM_ASYNC_MATCH;

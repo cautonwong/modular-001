@@ -8,15 +8,21 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_calendar.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
 
+/* The IDIS product configures one association calendar plus three extra
+ * calendars; the dedup state keeps one slot per calendar. */
+#define ND_IDIS_SCHEDULER_MAX_CALENDARS 4u
+#define ND_IDIS_SCHEDULER_VALID 0x80u
+
 typedef struct {
     uint16_t year;
     uint8_t month;
     uint8_t day;
     uint8_t hour;
     uint8_t minute;
-    uint8_t action_index;
-    uint8_t calendar_index;
-    uint8_t valid;
+    /* Action index each calendar fired at this minute; bit i of fired_mask
+     * says the slot is occupied for this minute. */
+    uint8_t action_index[ND_IDIS_SCHEDULER_MAX_CALENDARS];
+    uint8_t fired_mask; /* ND_IDIS_SCHEDULER_VALID | per-calendar bits */
     uint32_t executed;
 } nd_idis_scheduler_state_t;
 
