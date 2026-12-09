@@ -98,3 +98,6 @@ ThreadX ELF. Closing the gap needs a GNU RISC-V ThreadX port, not a stub.
   observes a half-written compare value is an HIL item.
 - The stack gate roots at `main` because the vector section is `.vtable`, not
   `.isr_vector`; each ELF budget adds a 256 B trap/IRQ allowance.
+- `tools/check_elf_budgets.py` detects indirect calls with ARM `blx` patterns;
+  RISC-V `jalr` call sites are not counted in `unresolved_indirect_calls`. The
+  stack frames themselves come from `.su`/`.ci`, not from that heuristic.
