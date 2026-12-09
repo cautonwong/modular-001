@@ -11,10 +11,38 @@
 
 #include "components/protocol/dl698/nd698_axdr.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
+#include "components/protocol/dl698/nd698_frame.h"
 #include "components/protocol/dl698/nd698_request.h"
 #include "components/protocol/dl698/nd698_segment.h"
 #include "components/protocol/dl698/nd698_time.h"
 #include "components/protocol/dl698/nd698_types.h"
+
+/* The nibble-table CRC must stay bit-identical to the bitwise reference. */
+static uint16_t crc16_reference(uint16_t crc, uint8_t byte)
+{
+    crc = (uint16_t)(crc ^ byte);
+    for (uint8_t bit = 0; bit < 8; bit++) {
+        crc = (crc & 1u) ? (uint16_t)((crc >> 1) ^ 0x8408u)
+                         : (uint16_t)(crc >> 1);
+    }
+    return crc;
+}
+
+static void check_crc16(const uint8_t *data, size_t size)
+{
+    static const uint16_t initial[] = {0xFFFFu, 0x0000u, 0x1234u};
+
+    for (size_t index = 0; index < size; index++) {
+        for (size_t state = 0; state < sizeof(initial) / sizeof(initial[0]);
+             state++) {
+            uint16_t expected = crc16_reference(initial[state], data[index]);
+            uint16_t actual = nd698_crc16(initial[state], data[index]);
+            if (actual != expected) {
+                __builtin_trap();
+            }
+        }
+    }
+}
 
 /* The RX segment state machine consumes one payload per step; a FIRST opens a
  * transfer, MIDDLE/LAST continue it. Replaying the payload three times covers
@@ -99,6 +127,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
     len = (uint16_t)size;
     now = (uint32_t)data[len - 1u] * 4096u;
+    check_crc16(data, size);
 
     /* The wire's own service first, then every service branch. */
     parse_request(data, len, data[0], now);
