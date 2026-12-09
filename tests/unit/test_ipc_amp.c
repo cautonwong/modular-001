@@ -149,28 +149,37 @@ static void test_boot_and_power_handshake(void)
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_can_gate(primary));
 
     msg = message(1u);
-    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_send(primary, &msg));
+    /* The ring is only usable after Core 0 releases Core 1. */
+    TEST_ASSERT_EQUAL_INT(-1, nd_amp_core0_send(primary, &msg));
+    TEST_ASSERT_EQUAL_INT(-1, nd_amp_core1_set_idle(secondary, 1));
     TEST_ASSERT_EQUAL_INT(-1, nd_amp_core1_ready(secondary));
     TEST_ASSERT_FALSE(nd_amp_core0_can_gate(primary));
 
     TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(primary));
     TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_wait_release(secondary, 4u));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_send(primary, &msg));
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(secondary));
     TEST_ASSERT_TRUE(nd_amp_core1_is_ready(primary));
-    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(secondary, 1));
-    TEST_ASSERT_TRUE(nd_amp_core1_is_idle(primary));
-    /* A queued mailbox message forbids power gating even when idle. */
-    TEST_ASSERT_FALSE(nd_amp_core0_can_gate(primary));
-    TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_recv(secondary, &msg));
-    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_can_gate(primary));
-
-    /* The gate request is the parking handshake Core 1 observes. */
+    /* An ack is meaningless without a request. */
+    TEST_ASSERT_EQUAL_INT(-1, nd_amp_core1_ack_gate(secondary));
     TEST_ASSERT_FALSE(nd_amp_core0_gate_requested(primary));
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(primary));
     TEST_ASSERT_TRUE(nd_amp_core0_gate_requested(secondary));
     TEST_ASSERT_TRUE(nd_amp_core0_gate_requested(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(secondary, 1));
+    TEST_ASSERT_TRUE(nd_amp_core1_is_idle(primary));
+    /* An idle published after the request is the park ack. */
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ack_gate(secondary));
+    /* A queued mailbox message forbids power gating even when parked. */
+    TEST_ASSERT_FALSE(nd_amp_core0_can_gate(primary));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_recv(secondary, &msg));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_can_gate(primary));
+
     TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_release_gate(primary));
     TEST_ASSERT_FALSE(nd_amp_core0_gate_requested(secondary));
+    TEST_ASSERT_FALSE(nd_amp_core0_gate_acked(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_can_gate(primary));
 }
 
 static void test_mailbox_round_trip(void)
@@ -295,6 +304,156 @@ static void test_simulated_dual_core_interleaving(void)
     }
 }
 
+static void test_warm_reset_reinit_keeps_the_live_handshake(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *primary;
+    nd_amp_ipc_t *again;
+
+    memset(&storage, 0, sizeof(storage));
+    primary = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(primary);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(primary));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(primary));
+    again = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_EQUAL_PTR(primary, again);
+    TEST_ASSERT_TRUE(nd_amp_core1_is_ready(again));
+}
+
+static void test_ring_count_stays_within_capacity(void)
+{
+    nd_amp_ring_storage_t storage;
+    nd_amp_ring_t *ring = nd_amp_ring_init(&storage);
+    nd_ipc_msg_t message;
+
+    memset(&message, 0, sizeof(message));
+    for (uint32_t round = 0u; round < 3u; round++) {
+        while (nd_amp_ring_push(ring, &message) == 0) {
+        }
+        TEST_ASSERT_TRUE(nd_amp_ring_count(ring)
+                         <= nd_amp_ring_capacity(ring));
+        while (nd_amp_ring_pop(ring, &message) == 1) {
+        }
+    }
+}
+
+/* A second request while the gate is outstanding must not clear the ack the
+ * parked Core 1 already published. */
+static void test_repeated_gate_request_keeps_the_ack(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *ipc;
+
+    memset(&storage, 0, sizeof(storage));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(ipc));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_can_gate(ipc));
+}
+
+/* Warm init drops a gate left over from before the reboot and rebuilds a
+ * blob whose ring indices do not fit the published geometry. */
+static void test_warm_init_clears_a_stale_gate_and_bad_geometry(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *ipc;
+    uint32_t bad_head = 100u;
+    uint32_t bad_tail = 0u;
+    nd_ipc_msg_t msg = message(1u);
+    nd_ipc_msg_t got;
+
+    memset(&storage, 0, sizeof(storage));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_requested(ipc));
+
+    /* Core 0 warm boot while the gate is still published. */
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_requested(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_acked(ipc));
+
+    /* The control block starts the first ring at cache-line 1; head is the
+     * ring's first word and tail its second cache line. */
+    memcpy(storage.bytes + ND_AMP_IPC_CACHE_LINE, &bad_head, sizeof(bad_head));
+    memcpy(storage.bytes + 2u * ND_AMP_IPC_CACHE_LINE, &bad_tail,
+           sizeof(bad_tail));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_send(ipc, &msg));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core1_recv(ipc, &got));
+    assert_message(&msg, &got);
+}
+
+/* A cold-booted Core 1 must not inherit the previous run's idle latch. */
+static void test_core1_ready_clears_the_previous_park(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *ipc;
+
+    memset(&storage, 0, sizeof(storage));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core1_is_idle(ipc));
+
+    /* Core 1 reboots and re-publishes ready. */
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_is_idle(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_acked(ipc));
+}
+
+/* A release -> request transition advances the epoch, so only an ack for the
+ * new request counts. */
+static void test_release_request_advances_the_gate_epoch(void)
+{
+    nd_amp_ipc_storage_t storage;
+    nd_amp_ipc_t *ipc;
+
+    memset(&storage, 0, sizeof(storage));
+    ipc = nd_amp_ipc_init(&storage);
+    TEST_ASSERT_NOT_NULL(ipc);
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_release_core1(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_ready(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(ipc));
+
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_release_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_requested(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_request_gate(ipc));
+    TEST_ASSERT_EQUAL_INT(1, nd_amp_core0_gate_requested(ipc));
+    /* The old ack is gone; the new epoch needs a fresh one. */
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core0_gate_acked(ipc));
+    TEST_ASSERT_EQUAL_INT(0, nd_amp_core1_set_idle(ipc, 1));
+    TEST_ASSERT_TRUE(nd_amp_core0_gate_acked(ipc));
+}
+
+/* Core 1 must refuse a retained blob whose ring geometry no longer fits. */
+static void test_attach_rejects_corrupt_ring_geometry(void)
+{
+    nd_amp_ipc_storage_t storage;
+    uint32_t bad_head = 100u;
+
+    memset(&storage, 0, sizeof(storage));
+    TEST_ASSERT_NOT_NULL(nd_amp_ipc_init(&storage));
+    memcpy(storage.bytes + ND_AMP_IPC_CACHE_LINE, &bad_head, sizeof(bad_head));
+    TEST_ASSERT_NULL(nd_amp_ipc_attach(&storage));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -303,5 +462,12 @@ int main(void)
     RUN_TEST(test_boot_and_power_handshake);
     RUN_TEST(test_mailbox_round_trip);
     RUN_TEST(test_simulated_dual_core_interleaving);
+    RUN_TEST(test_warm_reset_reinit_keeps_the_live_handshake);
+    RUN_TEST(test_repeated_gate_request_keeps_the_ack);
+    RUN_TEST(test_warm_init_clears_a_stale_gate_and_bad_geometry);
+    RUN_TEST(test_core1_ready_clears_the_previous_park);
+    RUN_TEST(test_release_request_advances_the_gate_epoch);
+    RUN_TEST(test_attach_rejects_corrupt_ring_geometry);
+    RUN_TEST(test_ring_count_stays_within_capacity);
     return UNITY_END();
 }

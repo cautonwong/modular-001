@@ -223,8 +223,9 @@ static void power_step(void)
     nd_power_event_t event = { ND_POWER_EVENT_SLEEP_REQUEST, 0u };
     nd_power_effects_t effects;
 
-    if (core.ipc == NULL || core.gated != 0u) {
-        return;
+    if (core.ipc == NULL || core.gated != 0u
+        || nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
+        return; /* the brownout path owns the gate while saving */
     }
     /* Ask Core 1 to park, then wait for idle + empty rings before gating. */
     (void)nd_amp_core0_request_gate(core.ipc);
@@ -251,20 +252,24 @@ static void brownout_step(void)
         return;
     }
     if (board_lvd_active()) {
-        if (nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
-            return;
+        if (nd_power_fsm_state(core.power) != ND_POWER_BROWNOUT_SAVING) {
+            (void)nd_amp_core0_request_gate(core.ipc);
+            event = (nd_power_event_t){ ND_POWER_EVENT_BROWNOUT, 0u };
+            effects = nd_power_fsm_dispatch(core.power, &event, 0);
+            if ((effects & ND_POWER_EFFECT_COMMIT_DELTA) != 0u) {
+                /* This node keeps no persistent energy delta; acknowledge the
+                 * commit so the FSM drains when LVD clears. */
+                event = (nd_power_event_t){
+                    ND_POWER_EVENT_DELTA_COMMITTED, 0u };
+                (void)nd_power_fsm_dispatch(core.power, &event, 0);
+            }
         }
-        (void)nd_amp_core0_request_gate(core.ipc);
-        event = (nd_power_event_t){ ND_POWER_EVENT_BROWNOUT, 0u };
-        effects = nd_power_fsm_dispatch(core.power, &event, 0);
-        /* Same idle handshake as DEEP_SLEEP: never gate Core 1 mid-sample. */
-        if ((effects & ND_POWER_EFFECT_GATE_NONESSENTIAL) != 0u
-            && nd_amp_core0_can_gate(core.ipc) != 0) {
+        /* Same idle handshake as DEEP_SLEEP: Core 1 may park after the first
+         * pass, so retry the gate on every brownout poll. */
+        if (core.gated == 0u && nd_amp_core0_can_gate(core.ipc) != 0) {
             (void)board_core1_power(0);
             core.gated = 1u;
             core.gated_tick = core.tick;
-        } else {
-            (void)nd_amp_core0_release_gate(core.ipc);
         }
     } else if (nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
         event = (nd_power_event_t){ ND_POWER_EVENT_LVD_CLEARED, 0u };

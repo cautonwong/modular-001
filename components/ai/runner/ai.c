@@ -86,6 +86,11 @@ nd_ai_runner_t *nd_ai_init(nd_ai_runner_storage_t *storage,
     if (((uintptr_t)config->arena % ND_AI_ARENA_ALIGN) != 0u) {
         return NULL;
     }
+    /* The deadline comparison is signed; a timeout above INT32_MAX would be
+     * negative and fault the first run immediately. */
+    if (config->timeout_ms > (uint32_t)INT32_MAX) {
+        return NULL;
+    }
     memset(runner, 0, sizeof(*runner));
     runner->config = *config;
     if (runner->config.timeout_ms == 0u) {
@@ -161,7 +166,6 @@ nd_ai_status_t nd_ai_run(nd_ai_runner_t *runner, const uint8_t *input,
     }
     runner->mask_held = 1u;
     runner->input = input;
-    runner->done_flag = 0u;
     memset(&runner->result, 0, sizeof(runner->result));
     runner->state = AI_PREPROCESS;
     return ND_AI_OK;
@@ -219,12 +223,21 @@ nd_ai_state_t nd_ai_step(nd_ai_runner_t *runner, uint32_t now_ms)
         if (runner->config.npu->power_gate(runner->config.npu->ctx, 1) != 0) {
             return fault(runner);
         }
+        if (runner->state == AI_FAULT) {
+            return AI_FAULT; /* preempted while powering the rail */
+        }
+        /* Clear any done left by a previous or stale IRQ right before the
+         * job is submitted; a brownout may already have faulted the run. */
+        runner->done_flag = 0u;
         if (runner->config.npu->submit(
                 runner->config.npu->ctx, runner->view.weights,
                 runner->view.weights_bytes, runner->plan.input_offset,
                 runner->plan.input_bytes, runner->plan.output_offset,
                 runner->plan.output_bytes) != 0) {
             return fault(runner);
+        }
+        if (runner->state == AI_FAULT) {
+            return AI_FAULT; /* preempted during submit: keep the fault */
         }
         runner->deadline_ms = now_ms + runner->config.timeout_ms;
         runner->state = AI_WAIT_NPU_IRQ;

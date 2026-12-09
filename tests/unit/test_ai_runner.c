@@ -22,6 +22,7 @@ static uint32_t sequence;
 static uint32_t gate_sequence;
 static uint32_t delta_sequence;
 static int submit_should_fail;
+static int submit_triggers_brownout;
 static int8_t fake_logits[4];
 
 static int fake_submit(void *ctx, const uint8_t *weights, uint32_t weights_bytes,
@@ -36,6 +37,9 @@ static int fake_submit(void *ctx, const uint8_t *weights, uint32_t weights_bytes
     TEST_ASSERT_EQUAL_UINT32(64u, output_offset);
     TEST_ASSERT_EQUAL_UINT32(4u, output_bytes);
     submit_count++;
+    if (submit_triggers_brownout != 0) {
+        nd_ai_brownout(runner);
+    }
     if (submit_should_fail != 0) {
         return -1;
     }
@@ -124,6 +128,7 @@ void setUp(void)
     gate_sequence = 0u;
     delta_sequence = 0u;
     submit_should_fail = 0;
+    submit_triggers_brownout = 0;
     fake_logits[0] = 10;
     fake_logits[1] = 120;
     fake_logits[2] = -5;
@@ -289,6 +294,27 @@ static void test_misaligned_arena_is_rejected(void)
     TEST_ASSERT_NULL(runner);
 }
 
+/* The deadline comparison is signed; a timeout above INT32_MAX would be
+ * negative and fault the first run immediately. */
+static void test_timeout_above_int32_is_rejected(void)
+{
+    nd_ai_config_t config;
+
+    memset(&config, 0, sizeof(config));
+    config.model.bytes = arc_diag_model_asset;
+    config.model.length = ai_test_model_size();
+    config.expected_schema_sha256 = ai_test_expected_schema();
+    config.rollback_counter = 3u;
+    config.verify = ai_test_verify_port();
+    config.arena = test_arena;
+    config.arena_bytes = sizeof(test_arena);
+    config.npu = &npu_port;
+    config.power = &power_port;
+    config.timeout_ms = (uint32_t)INT32_MAX + 1u;
+    runner = nd_ai_init(&runner_storage, &config);
+    TEST_ASSERT_NULL(runner);
+}
+
 static void test_npu_submit_failure_fails_safe(void)
 {
     runner = make_runner(sizeof(test_arena));
@@ -352,6 +378,35 @@ static void test_diag_log_keeps_only_valid_advisory_results(void)
     TEST_ASSERT_EQUAL_UINT8(0u, last.valid);
 }
 
+static void test_stale_done_before_submit_is_ignored(void)
+{
+    runner = make_runner(sizeof(test_arena));
+    TEST_ASSERT_NOT_NULL(runner);
+    start_inference(runner);
+    /* A late IRQ from a previous run arrives before this job is submitted. */
+    nd_ai_npu_done(runner);
+    TEST_ASSERT_EQUAL_INT(AI_DMA_SUBMIT, nd_ai_step(runner, 0u));
+    TEST_ASSERT_EQUAL_INT(AI_WAIT_NPU_IRQ, nd_ai_step(runner, 0u));
+    TEST_ASSERT_EQUAL_INT(AI_WAIT_NPU_IRQ, nd_ai_step(runner, 1u));
+    TEST_ASSERT_EQUAL_UINT32(0u, emit_count);
+    TEST_ASSERT_EQUAL_UINT32(0u, emitted.valid);
+}
+
+static void test_brownout_during_submit_keeps_the_fault(void)
+{
+    runner = make_runner(sizeof(test_arena));
+    TEST_ASSERT_NOT_NULL(runner);
+    start_inference(runner);
+    submit_triggers_brownout = 1;
+    TEST_ASSERT_EQUAL_INT(AI_DMA_SUBMIT, nd_ai_step(runner, 0u));
+    TEST_ASSERT_EQUAL_INT(AI_FAULT, nd_ai_step(runner, 0u));
+    TEST_ASSERT_EQUAL_UINT32(1u, emit_count);
+    TEST_ASSERT_EQUAL_UINT32(0u, emitted.valid);
+    /* The fault state must not emit a second time. */
+    TEST_ASSERT_EQUAL_INT(AI_IDLE, nd_ai_step(runner, 20u));
+    TEST_ASSERT_EQUAL_UINT32(1u, emit_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -363,8 +418,11 @@ int main(void)
     RUN_TEST(test_low_confidence_is_invalid_not_a_trip);
     RUN_TEST(test_arena_too_small_is_rejected);
     RUN_TEST(test_misaligned_arena_is_rejected);
+    RUN_TEST(test_timeout_above_int32_is_rejected);
     RUN_TEST(test_npu_submit_failure_fails_safe);
     RUN_TEST(test_brownout_gates_npu_before_delta_commit);
     RUN_TEST(test_diag_log_keeps_only_valid_advisory_results);
+    RUN_TEST(test_stale_done_before_submit_is_ignored);
+    RUN_TEST(test_brownout_during_submit_keeps_the_fault);
     return UNITY_END();
 }

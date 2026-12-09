@@ -22,8 +22,8 @@ struct nd_amp_ipc {
     volatile uint32_t core1_ready;
     volatile uint32_t core1_idle;
     volatile uint32_t core0_gate;
-    volatile uint32_t reserved0;
-    volatile uint32_t reserved1;
+    volatile uint32_t core1_gate_ack;
+    volatile uint32_t core0_gate_epoch; /* advances on every 0 -> 1 gate */
     _Alignas(ND_AMP_IPC_CACHE_LINE) struct nd_amp_ring core0_to_core1;
     _Alignas(ND_AMP_IPC_CACHE_LINE) struct nd_amp_ring core1_to_core0;
 };
@@ -88,11 +88,35 @@ static void ring_reset(struct nd_amp_ring *ring)
     ring->mask = ND_AMP_IPC_RING_MASK;
 }
 
+/* A retained blob is only trustworthy when both rings still carry the
+ * published geometry and a used count that fits it; a torn warm reset
+ * otherwise indexes past the ring on the first push. */
+static int ring_geometry_ok(const struct nd_amp_ring *ring)
+{
+    if (ring->capacity != ND_AMP_IPC_RING_CAPACITY
+        || ring->mask != ND_AMP_IPC_RING_MASK) {
+        return 0;
+    }
+    return (uint32_t)(ring->head - ring->tail) <= ring->capacity;
+}
+
 static uint32_t ring_used(const struct nd_amp_ring *ring)
 {
-    uint32_t head = load_acquire(&ring->head);
-    uint32_t tail = load_acquire(&ring->tail);
-    return head - tail;
+    /* Read head, tail, then head again: the producer only moves head, so a
+     * stable head makes head-tail a consistent count. A moving snapshot is
+     * retried, and the result is clamped to the capacity so a preempted read
+     * can never underflow to UINT32_MAX. */
+    for (uint32_t attempt = 0u; attempt < 4u; attempt++) {
+        uint32_t head = load_acquire(&ring->head);
+        uint32_t tail = load_acquire(&ring->tail);
+        uint32_t again = load_acquire(&ring->head);
+
+        if (head == again) {
+            uint32_t used = head - tail;
+            return used <= ring->capacity ? used : ring->capacity;
+        }
+    }
+    return ring->capacity;
 }
 
 int nd_amp_ring_push(nd_amp_ring_t *ring, const nd_ipc_msg_t *message)
@@ -182,6 +206,21 @@ nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
         return NULL;
     }
     ipc = (struct nd_amp_ipc *)(void *)storage->bytes;
+    /* Warm reset with retained SRAM: re-attach to the published blob instead
+     * of wiping a live peer's handshake. A cold init starts from an absent or
+     * stale magic/version. A warm blob is only reused when its ring geometry
+     * still matches the published layout. */
+    if (load_acquire(&ipc->magic) == ND_AMP_MAGIC
+        && load_acquire(&ipc->version) == ND_AMP_VERSION
+        && ring_geometry_ok(&ipc->core0_to_core1)
+        && ring_geometry_ok(&ipc->core1_to_core0)) {
+        /* Core 0 restarted: a gate request left over from the previous run
+         * would trap a parked Core 1 with no Core 0 left to release it. */
+        store_release(&ipc->core0_gate, 0u);
+        store_release(&ipc->core1_gate_ack, 0u);
+        store_release(&ipc->core0_gate_epoch, 0u);
+        return ipc;
+    }
     ring_reset(&ipc->core0_to_core1);
     ring_reset(&ipc->core1_to_core0);
     ipc->version = ND_AMP_VERSION;
@@ -189,8 +228,8 @@ nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
     ipc->core1_ready = 0u;
     ipc->core1_idle = 0u;
     ipc->core0_gate = 0u;
-    ipc->reserved0 = 0u;
-    ipc->reserved1 = 0u;
+    ipc->core1_gate_ack = 0u;
+    ipc->core0_gate_epoch = 0u;
     /* Publish the magic last: an attaching core never sees a half-built blob. */
     store_release(&ipc->magic, ND_AMP_MAGIC);
     return ipc;
@@ -209,6 +248,12 @@ nd_amp_ipc_t *nd_amp_ipc_attach(nd_amp_ipc_storage_t *storage)
         return NULL;
     }
     if (load_acquire(&ipc->version) != ND_AMP_VERSION) {
+        return NULL;
+    }
+    /* A retained blob whose ring geometry no longer fits would index past
+     * the ring on the first push; Core 1 must refuse to attach. */
+    if (!ring_geometry_ok(&ipc->core0_to_core1)
+        || !ring_geometry_ok(&ipc->core1_to_core0)) {
         return NULL;
     }
     return ipc;
@@ -249,6 +294,10 @@ int nd_amp_core1_ready(nd_amp_ipc_t *ipc)
     if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {
         return -1;
     }
+    /* A cold-booted Core 1 must not inherit the previous run's park state:
+     * a stale idle/ack would make Core 0 believe the peer is still gated. */
+    store_release(&ipc->core1_idle, 0u);
+    store_release(&ipc->core1_gate_ack, 0u);
     store_release(&ipc->core1_ready, 1u);
     nd_port_ipc_doorbell_ring();
     return 0;
@@ -261,10 +310,21 @@ int nd_amp_core1_is_ready(const nd_amp_ipc_t *ipc)
 
 int nd_amp_core1_set_idle(nd_amp_ipc_t *ipc, int idle)
 {
-    if (ipc == NULL) {
+    if (ipc == NULL || load_acquire(&ipc->core1_ready) != 1u) {
         return -1;
     }
     store_release(&ipc->core1_idle, idle != 0 ? 1u : 0u);
+    if (idle != 0) {
+        /* An idle published after this gate request acks its epoch; one
+         * published before it does not match. */
+        uint32_t epoch = load_acquire(&ipc->core0_gate_epoch);
+
+        if ((load_acquire(&ipc->core0_gate) == 1u) && (epoch != 0u)) {
+            store_release(&ipc->core1_gate_ack, epoch);
+        }
+    } else {
+        store_release(&ipc->core1_gate_ack, 0u);
+    }
     nd_port_ipc_doorbell_ring();
     return 0;
 }
@@ -279,8 +339,20 @@ int nd_amp_core0_request_gate(nd_amp_ipc_t *ipc)
     if (ipc == NULL) {
         return -1;
     }
-    store_release(&ipc->core0_gate, 1u);
-    nd_port_ipc_doorbell_ring();
+    /* Idempotent while a gate is outstanding: a new epoch on every 0 -> 1
+     * makes a rapid release -> request transition race-free without clearing
+     * an ack the parked peer can no longer republish. */
+    if (load_acquire(&ipc->core0_gate) != 1u) {
+        uint32_t epoch = load_acquire(&ipc->core0_gate_epoch) + 1u;
+
+        if (epoch == 0u) {
+            epoch = 1u; /* zero means "no gate was ever requested" */
+        }
+        store_release(&ipc->core1_gate_ack, 0u);
+        store_release(&ipc->core0_gate_epoch, epoch);
+        store_release(&ipc->core0_gate, 1u);
+        nd_port_ipc_doorbell_ring();
+    }
     return 0;
 }
 
@@ -290,8 +362,36 @@ int nd_amp_core0_release_gate(nd_amp_ipc_t *ipc)
         return -1;
     }
     store_release(&ipc->core0_gate, 0u);
+    store_release(&ipc->core1_gate_ack, 0u);
     nd_port_ipc_doorbell_ring();
     return 0;
+}
+
+int nd_amp_core1_ack_gate(nd_amp_ipc_t *ipc)
+{
+    uint32_t epoch;
+
+    if (ipc == NULL || load_acquire(&ipc->core0_gate) != 1u) {
+        return -1;
+    }
+    epoch = load_acquire(&ipc->core0_gate_epoch);
+    if (epoch == 0u) {
+        return -1;
+    }
+    store_release(&ipc->core1_gate_ack, epoch);
+    nd_port_ipc_doorbell_ring();
+    return 0;
+}
+
+int nd_amp_core0_gate_acked(const nd_amp_ipc_t *ipc)
+{
+    uint32_t epoch;
+
+    if (ipc == NULL || load_acquire(&ipc->core0_gate) != 1u) {
+        return 0;
+    }
+    epoch = load_acquire(&ipc->core0_gate_epoch);
+    return epoch != 0u && load_acquire(&ipc->core1_gate_ack) == epoch;
 }
 
 int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc)
@@ -302,6 +402,12 @@ int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc)
 int nd_amp_core0_can_gate(const nd_amp_ipc_t *ipc)
 {
     if (ipc == NULL) {
+        return 0;
+    }
+    if (load_acquire(&ipc->core0_gate) != 1u) {
+        return 0;
+    }
+    if (nd_amp_core0_gate_acked(ipc) == 0) {
         return 0;
     }
     if (load_acquire(&ipc->core1_release) != 1u) {
@@ -324,7 +430,7 @@ int nd_amp_core0_can_gate(const nd_amp_ipc_t *ipc)
 
 int nd_amp_core0_send(nd_amp_ipc_t *ipc, const nd_ipc_msg_t *message)
 {
-    if (ipc == NULL) {
+    if (ipc == NULL || load_acquire(&ipc->core1_release) != 1u) {
         return -1;
     }
     return nd_amp_ring_push(&ipc->core0_to_core1, message);

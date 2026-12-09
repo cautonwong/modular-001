@@ -110,4 +110,18 @@ int nd_mod_slot_ptr_valid(const nd_mod_slot_table_t *table, uint32_t index,
 int nd_mod_call_allowed(const nd_mod_slot_table_t *table, uint32_t index,
                         uint32_t call_id, uint32_t granted_caps);
 
+/* Rewrite the stacked PC of an ARMv8-M exception frame (r0,r1,r2,r3,r12,lr,
+ * pc,xpsr) to `resume`, so a MemManage return does not retry the faulting
+ * instruction. The stacked PC carries no Thumb bit and xPSR.T must be 1.
+ * Returns 0 on success, -1 for a NULL or misaligned frame. */
+static inline int nd_mod_fault_rewrite_pc(uint32_t *frame, uint32_t resume)
+{
+    if (frame == NULL || (((uintptr_t)frame) & 3u) != 0u) {
+        return -1;
+    }
+    frame[6] = resume & ~1u;
+    frame[7] |= (1u << 24);
+    return 0;
+}
+
 #endif /* ND_MOD_ABI_ND_MOD_SLOT_H */

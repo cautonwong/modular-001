@@ -5,6 +5,13 @@ static uint32_t slot_bit(uint32_t index)
     return (uint32_t)1u << index;
 }
 
+/* Half-open range overlap; callers reject wrapping ranges first. */
+static int ranges_overlap(uintptr_t first, uint32_t first_bytes,
+                          uintptr_t second, uint32_t second_bytes)
+{
+    return first < second + second_bytes && second < first + first_bytes;
+}
+
 int nd_mod_slot_table_init(nd_mod_slot_table_t *table,
                            const nd_mod_slot_t *slots, uint32_t count)
 {
@@ -15,6 +22,27 @@ int nd_mod_slot_table_init(nd_mod_slot_table_t *table,
      * ambiguous; both are rejected before any relocation. */
     if (count == 0u || count > ND_MOD_SLOT_MAX) {
         return -1;
+    }
+    /* Every range must be non-empty, must not wrap, and must not overlap
+     * another slot's code or data range. */
+    for (uint32_t index = 0u; index < count; index++) {
+        const nd_mod_slot_t *slot = &slots[index];
+
+        if (slot->flash_bytes == 0u || slot->ram_bytes == 0u
+            || slot->flash_base > UINTPTR_MAX - slot->flash_bytes
+            || slot->ram_base > UINTPTR_MAX - slot->ram_bytes) {
+            return -1;
+        }
+        for (uint32_t other = index + 1u; other < count; other++) {
+            const nd_mod_slot_t *peer = &slots[other];
+
+            if (ranges_overlap(slot->flash_base, slot->flash_bytes,
+                               peer->flash_base, peer->flash_bytes)
+                || ranges_overlap(slot->ram_base, slot->ram_bytes,
+                                  peer->ram_base, peer->ram_bytes)) {
+                return -1;
+            }
+        }
     }
     table->slots = slots;
     table->count = count;
@@ -168,6 +196,9 @@ int nd_mod_slot_ptr_valid(const nd_mod_slot_table_t *table, uint32_t index,
         return 0;
     }
     slot = &table->slots[index];
+    if (slot->ram_base > UINTPTR_MAX - slot->ram_bytes) {
+        return 0;
+    }
     return nd_mod_ptr_in_slot(slot->ram_base, (size_t)slot->ram_bytes, ptr,
                               len) ? 1 : 0;
 }

@@ -320,6 +320,36 @@ static void test_slot_table_without_heap(void)
     TEST_ASSERT_FALSE(nd_mod_slot_ptr_valid(&table, 9u, 0x20000100u, 1u));
 }
 
+static void test_image_larger_than_the_slot_is_rejected(void)
+{
+    nd_mod_hdr_t image;
+    nd_mod_slot_limits_t slot = limits();
+    nd_ota_verify_port_t port = port_with(accept_signature);
+
+    build_image(&image);
+    /* The declared metadata is small but the whole signed image must fit. */
+    slot.flash_bytes = 64u;
+    TEST_ASSERT_EQUAL_INT(ND_MOD_ERR_LENGTH,
+                          nd_mod_verify_image(&port, &image, sizeof(image),
+                                              7u, &slot, ND_MOD_ABI_MAJOR,
+                                              ND_MOD_ABI_MINOR, UINT32_MAX));
+}
+
+static void test_slot_table_rejects_overlap_and_wrap(void)
+{
+    nd_mod_slot_table_t table;
+    nd_mod_slot_t overlap[2] = {
+        { 0x00040000u, 0x10000u, 0x20018000u, 0x2000u },
+        { 0x00050000u, 0x10000u, 0x20019000u, 0x2000u },
+    };
+    nd_mod_slot_t wrap[1] = {
+        { 0x00040000u, 0x10000u, (uintptr_t)(UINTPTR_MAX - 0xFFu), 0x200u },
+    };
+
+    TEST_ASSERT_EQUAL_INT(-1, nd_mod_slot_table_init(&table, overlap, 2u));
+    TEST_ASSERT_EQUAL_INT(-1, nd_mod_slot_table_init(&table, wrap, 1u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -333,5 +363,7 @@ int main(void)
     RUN_TEST(test_slot_capacity_and_acl_denial);
     RUN_TEST(test_pointer_bounds);
     RUN_TEST(test_slot_table_without_heap);
+    RUN_TEST(test_image_larger_than_the_slot_is_rejected);
+    RUN_TEST(test_slot_table_rejects_overlap_and_wrap);
     return UNITY_END();
 }

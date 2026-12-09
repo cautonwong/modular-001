@@ -13,6 +13,7 @@ typedef void (*vector_t)(void);
 
 void Default_Handler(void);
 void Reset_Handler(void);
+void MemManage_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void SVC_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void PendSV_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void SysTick_Handler(void) __attribute__((weak, alias("Default_Handler")));
@@ -23,7 +24,7 @@ const vector_t vector_table[16] = {
     Reset_Handler,
     Default_Handler,
     Default_Handler,
-    Default_Handler,
+    MemManage_Handler,
     Default_Handler,
     Default_Handler,
     Default_Handler,

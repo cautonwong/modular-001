@@ -46,8 +46,8 @@ int main(void)
 
         if (nd_amp_core0_gate_requested(ipc)) {
             /* Drain the policy ring so the primary sees an empty mailbox,
-             * then park before Core 0 removes the domain power. SEV from the
-             * doorbell wakes WFI after the gate is released. */
+             * then park before Core 0 removes the domain power. Core 0 rings
+             * the doorbell with SEV, which wakes WFE (not WFI). */
             while (nd_amp_core1_recv(ipc, &message) == 1) {
                 if (message.kind == BOARD_IPC_POLICY) {
                     protection_set_threshold(&protection,
@@ -55,10 +55,24 @@ int main(void)
                 }
             }
             (void)nd_amp_core1_set_idle(ipc, 1);
+            (void)nd_amp_core1_ack_gate(ipc);
             while (nd_amp_core0_gate_requested(ipc)) {
-                __asm volatile("wfi");
+                if (!nd_amp_core0_gate_acked(ipc)) {
+                    /* A release -> request transition advances the epoch
+                     * while this core sleeps; drain and re-ack that epoch
+                     * before parking again. */
+                    while (nd_amp_core1_recv(ipc, &message) == 1) {
+                        if (message.kind == BOARD_IPC_POLICY) {
+                            protection_set_threshold(&protection,
+                                                     (uint32_t)message.value);
+                        }
+                    }
+                    (void)nd_amp_core1_set_idle(ipc, 1);
+                    (void)nd_amp_core1_ack_gate(ipc);
+                }
+                __asm volatile("wfe");
             }
-            (void)nd_amp_core1_set_idle(ipc, protection.tripped == 0u);
+            (void)nd_amp_core1_set_idle(ipc, 0);
             continue;
         }
         tick = board_monotonic_ticks();
@@ -69,7 +83,6 @@ int main(void)
             }
         }
         events = protection_step(&protection, tick, current);
-        (void)nd_amp_core1_set_idle(ipc, protection.tripped == 0u);
 
         if ((events & PROTECTION_TRIPPED) != 0) {
             message = (nd_ipc_msg_t){0};

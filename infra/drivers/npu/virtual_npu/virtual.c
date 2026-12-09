@@ -96,11 +96,21 @@ static int8_t classify_point(const struct nd_npu_virtual *npu, uint32_t index)
         int32_t sample =
             (int32_t)((const int8_t *)(const void *)
                       (npu->arena + npu->input_offset))[element];
-        magnitude += sample < 0 ? -sample : sample;
+        int32_t step = sample < 0 ? -sample : sample;
+
+        if (magnitude > INT32_MAX - step) {
+            magnitude = INT32_MAX;
+            break;
+        }
+        magnitude += step;
     }
     if (npu->weights_bytes != 0u) {
         scale = (int32_t)((const int8_t *)(const void *)npu->weights)
                 [index % npu->weights_bytes];
+    }
+    /* Cap the sum so magnitude * scale cannot overflow: |scale| <= 128. */
+    if (magnitude > INT32_MAX / 128) {
+        magnitude = INT32_MAX / 128;
     }
     value = (magnitude * scale) / 256;
     if (value > 127) {

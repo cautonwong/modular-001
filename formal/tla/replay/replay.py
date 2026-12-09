@@ -447,6 +447,10 @@ def dual_core_ipc_steps(states: list) -> list[tuple[str, dict]]:
             command = "RECV"
         elif action == "Idle":
             command = "IDLE"
+        elif action == "RequestGate":
+            command = "REQUEST_GATE"
+        elif action == "AckGate":
+            command = "ACK_GATE"
         elif action == "Gate":
             command = "GATE"
         else:

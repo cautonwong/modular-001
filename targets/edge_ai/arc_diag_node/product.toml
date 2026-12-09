@@ -62,16 +62,17 @@ mpu_align_bytes = 32
 # (8,612 -> 13,372 B) plus the W4-05 live Profile M slot/MPU linkage delta
 # (13,372 -> 13,644 B; +272 B of descriptor, accessor and MPU setup code);
 # tools/elf_budgets.toml is the gate. Core 1 stays at its non-rising ceiling.
-# INTERROGATE 2026-12-09 P1-F1: the explicit brownout flags add 32 B
-# (13,836 -> 13,868 B); the ceiling is the measured value.
+# POLISH-2 + INTERROGATE 2026-12-09 P2-F1/F2/F4/F5: the MPU/MemManage work,
+# the gate release-pending guard, the exception-frame rewrite, the NPU done
+# call and the warm-reset ring validation measure 14,636 B.
 [budgets.arc_diag_node_core0]
-rom_bytes = 13868
+rom_bytes = 14700
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.arc_diag_node_core1]
-rom_bytes = 2088
+rom_bytes = 2304
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 1000

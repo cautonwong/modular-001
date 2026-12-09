@@ -109,7 +109,9 @@ echo "== cbmc: module ABI pointer bounds and metadata =="
 if need cbmc; then
     # Pure metadata gate plus the generated pointer validator; the verify
     # guards return before the OTA hash, which formal/cbmc/ota_header.c owns.
-    cbmc_check "module ABI bounds and metadata" 78 \
+    # POLISH-2: the image-vs-slot length gate and aligned header copy add 21
+    # properties (78 -> 99).
+    cbmc_check "module ABI bounds and metadata" 99 \
         "$ROOT/formal/cbmc/mod_abi_bounds.c" \
         "$ROOT/components/mod_abi/nd_mod_header.c" \
         -I "$ROOT" \
@@ -123,7 +125,9 @@ if need cbmc; then
     # The real arc_diag_node reservation is included by the harness; the
     # four-slot loops need --unwind 5 for the unwinding assertions. The
     # mutation negative breaks the active-bit clear on a module fault.
-    cbmc_check "Profile M MPU slot isolation" 404 \
+    # POLISH-2: the overlap/wrap table validation adds 91 properties
+    # (404 -> 495).
+    cbmc_check "Profile M MPU slot isolation" 495 \
         "$ROOT/formal/cbmc/mpu_slot_isolation.c" \
         "$ROOT/components/mod_abi/nd_mod_slot.c" \
         -I "$ROOT" \
@@ -205,9 +209,12 @@ fi
 # The AMP slot is one cache line, so CBMC bit-blasts large struct copies.
 # Each entry point is a separate proof to keep the SAT instance small; together
 # they cover full/empty rejection, index wrap and the gate handshake.
+# POLISH-2: the stable-head ring snapshot adds 21 properties (186 -> 207).
+# INTERROGATE 2026-12-09 P2-F5: the warm-reset ring geometry validation adds
+# 27 properties (207 -> 234).
 echo "== cbmc: AMP dual-core SPSC ring =="
 if need cbmc; then
-    cbmc_check "AMP SPSC full/empty" 186 \
+    cbmc_check "AMP SPSC full/empty" 234 \
         "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_full_empty \
@@ -215,7 +222,7 @@ if need cbmc; then
         --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
         || FAILED=1
-    cbmc_check "AMP SPSC wrap" 186 \
+    cbmc_check "AMP SPSC wrap" 234 \
         "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_wrap \
@@ -227,7 +234,11 @@ fi
 
 echo "== cbmc: AMP mailbox boot and power gate =="
 if need cbmc; then
-    cbmc_check "AMP mailbox gate" 189 \
+    # POLISH-2: the gate request/ack handshake and the stable ring snapshot
+    # add 31 properties (189 -> 220).
+    # INTERROGATE 2026-12-09 P2-F1/F5: the idempotent request-gate branch and
+    # the warm-reset validation add 27 properties (220 -> 247).
+    cbmc_check "AMP mailbox gate" 247 \
         "$ROOT/formal/cbmc/amp_ipc_mailbox.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --unwind 9 \
