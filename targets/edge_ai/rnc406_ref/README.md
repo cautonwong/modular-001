@@ -1,6 +1,6 @@
 # rnc406_ref — dual-core RNC406 reference product
 
-Design-level port of the RNC406 ("电力专用 AI MCU", manual Rev1.1) onto the
+Design-level port of the RNC406 power-system AI MCU (manual Rev1.1) onto the
 hfp-3.0 monorepo planes. One PCB directory, four images:
 
 | Image | Core | Runtime | Role | Linker |

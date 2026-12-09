@@ -1,7 +1,7 @@
 # RNC406 SoC package
 
-Register-level primitives for the Renesas-free dual RV32I N320 RNC406
-("电力专用 AI MCU", manual Rev1.1). The package is compile/link verified by
+Register-level primitives for the dual RV32I N320 RNC406 power-system AI MCU
+(manual Rev1.1). The package is compile/link verified by
 the `targets/edge_ai/rnc406_ref` images; no RNC406 silicon, Renode model or
 HIL rig exists in this environment, so every physical behaviour stays
 **pending HIL**.
