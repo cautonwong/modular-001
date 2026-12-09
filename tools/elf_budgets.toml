@@ -41,7 +41,10 @@ analysis = ["ci-idis_single-baremetal-poll"]
 rom_limit = 88652
 rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 41548
+# POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
+# 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
+# still 63.6% of the part and far under the 80% bound.
+ram_limit = 41676
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -61,7 +64,8 @@ analysis = ["ci-idis_single-baremetal-irq"]
 rom_limit = 89052
 rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 43092
+# POLISH-4: the same +128 B .ci stack path as the poll variant.
+ram_limit = 43220
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -179,7 +183,11 @@ analysis = ["ci-bms_pcs_dualcore"]
 # the measurement.
 # INTERROGATE R2 P2R-F1..F3: dropping the release guard, the gate epoch, the
 # in-loop re-ack and the attach validation measure 6,712 B; ceiling follows.
-rom_limit = 6712
+# POLISH-4: the POLISH-3 Modbus A-16 fixes (covering-span resolution and the
+# atomic FC 0x10 validation) plus the vendor FreeRTOS port files held out of
+# whole-program LTO (their PC-relative literals overflowed at -O0 once the
+# closure grew) measure 6,848 B; ceiling follows the measurement.
+rom_limit = 6848
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
