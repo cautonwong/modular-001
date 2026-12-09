@@ -64,6 +64,12 @@ static int request_body_len(const uint8_t *p, uint16_t remaining,
         if (form == 0u) {
             return -1;
         }
+        /* An empty list has no item and a count above 255 cannot be held in
+         * the item loop or the response count byte; the legacy cast let a
+         * 256 count truncate to zero and accept a body with no OADs. */
+        if ((count == 0u) || (count > 255u)) {
+            return -1;
+        }
         pos = form;
         list = (uint8_t)count;
     }

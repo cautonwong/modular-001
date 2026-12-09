@@ -361,9 +361,13 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
     queue_response(engine);
 }
 
-/* CONNECT and RELEASE share the framing: PIID at APDU[1], the session call
- * owns the body, and the response echoes the service with its answer. */
-static void handle_session(nd698_engine_t *engine)
+/* CONNECT and RELEASE share the framing: the PIID sits right after the (inner)
+ * service byte, the session call owns the body, and the response echoes the
+ * service with its answer. A CONNECT/RELEASE delivered inside a SECURITY
+ * request is answered inside the matching SECURITY response. */
+static void handle_session(nd698_engine_t *engine, uint16_t offset,
+                           uint8_t security_wrapped,
+                           const nd698_esam_fields_t *fields)
 {
     nd698_apdu_work_t *work = engine->bind.work;
     nd698_request_t *request = &engine->request;
@@ -374,21 +378,21 @@ static void handle_session(nd698_engine_t *engine)
     uint8_t service = request->service;
     int rc;
 
-    if (engine->apdu_len < 2u) {
-        error_out(engine, DAR_OTHERS_ERROR, 0);
+    if ((offset >= engine->apdu_len) || (engine->apdu_len - offset < 2u)) {
+        inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, fields);
         return;
     }
-    request->piid = work->apdu[1];
+    request->piid = work->apdu[offset];
     request->header.time_tag_valid = 0;
-    request->time_tag = (nd_span_t){ work->apdu + 2, 0 };
+    request->time_tag = (nd_span_t){ work->apdu + offset + 1u, 0 };
     sink_begin(engine, &sink);
     if (service == ND698_SVC_CONNECT_REQUEST) {
         rc = nd698_session_connect(
             &engine->session, &engine->bind, request->client_index,
             request->channel, request->header.ca,
             (uint8_t)((request->header.sa >> 6) & 3u), engine->now,
-            (nd_span_t){ work->apdu + 2,
-                         (uint16_t)(engine->apdu_len - 2u) },
+            (nd_span_t){ work->apdu + offset + 1u,
+                         (uint16_t)(engine->apdu_len - offset - 1u) },
             out, &body_len, &sink);
     } else {
         rc = nd698_session_release(&engine->session, &engine->bind,
@@ -396,7 +400,7 @@ static void handle_session(nd698_engine_t *engine)
                                    out, &body_len, &sink);
     }
     if (rc < 0) {
-        error_out(engine, DAR_OTHERS_ERROR, 0);
+        inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, fields);
         return;
     }
     engine->effect_count = sink.count;
@@ -404,6 +408,11 @@ static void handle_session(nd698_engine_t *engine)
     work->response[1] = request->piid;
     engine->response_len = (uint16_t)(2 + body_len);
     append_tail(engine, &engine->response_len, service, request);
+    if ((security_wrapped != 0u)
+        && (security_wrap(engine, &engine->response_len, fields) == 0)) {
+        error_out(engine, DAR_OTHERS_ERROR, 1);
+        return;
+    }
     queue_response(engine);
 }
 
@@ -521,7 +530,7 @@ static void handle_request(nd698_engine_t *engine)
     }
     if ((request->service == ND698_SVC_CONNECT_REQUEST)
         || (request->service == ND698_SVC_RELEASE_REQUEST)) {
-        handle_session(engine);
+        handle_session(engine, offset, security_wrapped, &engine->esam_fields);
         return;
     }
     if (request->service == ND698_SVC_REPORT_RESPONSE) {

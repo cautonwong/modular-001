@@ -230,39 +230,41 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 len = total;
                 break;
             case ND698_TYPE_ROAD:
-                if (avail < 5u) {
+                /* ROAD is tag, OAD, count byte, then count OADs; the count
+                 * sits at off+5 and the count byte itself is part of the
+                 * wire length. */
+                if (avail < 6u) {
                     return 0;
                 }
-                num = data[off + 4];
-                if ((uint16_t)(5u + (uint16_t)num * 4u) > avail) {
+                num = data[off + 5];
+                if ((uint32_t)6u + (uint32_t)num * 4u > avail) {
                     return 0;
                 }
-                len = (uint16_t)(4u + (uint16_t)num * 4u);
+                len = (uint16_t)(6u + (uint16_t)num * 4u);
                 break;
             case ND698_TYPE_RCSD:
-                len = 1;
                 if (avail < 2u) {
                     return 0;
                 }
                 num = data[off + 1];
+                len = 2; /* tag and count byte */
                 while (num-- > 0u) {
-                    if (avail < (uint32_t)len + 2u) {
-                        return 0;
-                    }
-                    type = data[off + 1u + len];
                     if ((uint32_t)len + 5u > avail) {
                         return 0;
                     }
+                    type = data[off + len];
                     len = (uint16_t)(len + 5u);
                     if (type == 1u) {
-                        if (avail < (uint32_t)len + 2u) {
+                        if (avail < (uint32_t)len + 1u) {
                             return 0;
                         }
-                        type = data[off + 1u + len];
-                        if ((uint32_t)len + (uint32_t)type * 4u > avail) {
+                        type = data[off + len];
+                        if ((uint32_t)len + 1u
+                            + (uint32_t)type * 4u > avail) {
                             return 0;
                         }
-                        len = (uint16_t)(len + (uint16_t)type * 4u);
+                        len = (uint16_t)(len + 1u
+                                         + (uint16_t)type * 4u);
                     }
                 }
                 break;

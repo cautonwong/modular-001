@@ -177,6 +177,28 @@ static void test_tx_scrambles_apdu_when_flag_set(void)
     TEST_ASSERT_EQUAL_UINT8(0x35, buffer[14]);
 }
 
+static void test_rx_accepts_extended_logic_address_frame(void)
+{
+    /* SA bit 5 set: one LA byte follows SA and L includes it. */
+    static const uint8_t frame[] = {
+        0x68, 0x18, 0x00, 0x43, 0x25, 0x01, 0x11, 0x22, 0x33,
+        0x44, 0x55, 0x66, 0x10, 0x50, 0xcf, 0x05, 0x01, 0x01,
+        0x00, 0x10, 0x02, 0x00, 0x00, 0xfe, 0x19, 0x16
+    };
+    nd698_rx_frame_t rx;
+    nd698_rx_event_t event = ND698_RX_EV_NEED_MORE;
+
+    memset(&rx, 0, sizeof(rx));
+    nd698_frame_rx_reset(&rx);
+    for (size_t i = 0; i < sizeof(frame); i++) {
+        event = nd698_frame_rx_step(&rx, frame[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(ND698_RX_EV_FRAME_OK, event);
+    TEST_ASSERT_EQUAL_UINT8(0x01, rx.la);
+    TEST_ASSERT_EQUAL_UINT8(5, rx.addr_len);
+    TEST_ASSERT_EQUAL_UINT8(0x11, rx.addr[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -185,6 +207,7 @@ int main(void)
     RUN_TEST(test_rx_rejects_bad_hcs);
     RUN_TEST(test_rx_accepts_addresses_up_to_sixteen_bytes);
     RUN_TEST(test_rx_rejects_a_frame_too_short_for_its_address);
+    RUN_TEST(test_rx_accepts_extended_logic_address_frame);
     RUN_TEST(test_tx_builds_head_and_tail);
     RUN_TEST(test_tx_scrambles_apdu_when_flag_set);
     RUN_TEST(test_tx_rejects_an_address_beyond_its_capacity);

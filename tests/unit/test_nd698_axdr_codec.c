@@ -117,6 +117,23 @@ static void test_axdr_get_len_tag_table(void)
         axdr_get_len(reserved_high, sizeof(reserved_high)));
 }
 
+/* ROAD and RCSD wire lengths include their count bytes: a 14-byte ROAD with
+ * count 2 and a 17-byte RCSD with a ROAD CSD plus one OAD CSD. */
+static void test_axdr_get_len_road_and_rcsd_count_bytes(void)
+{
+    const uint8_t road[] = { 82, 0x50, 0x02, 0x02, 0x00, 0x02,
+                             0x00, 0x10, 0x02, 0x00, 0x00, 0x20, 0x02, 0x00 };
+    const uint8_t rcsd[] = { 96, 2,
+                             1, 0x50, 0x02, 0x02, 0x00, 1,
+                             0x00, 0x10, 0x02, 0x00,
+                             0, 0x00, 0x20, 0x02, 0x00 };
+
+    TEST_ASSERT_EQUAL_UINT16(14, axdr_get_len(road, sizeof(road)));
+    TEST_ASSERT_EQUAL_UINT16(17, axdr_get_len(rcsd, sizeof(rcsd)));
+    TEST_ASSERT_EQUAL_UINT16(0, axdr_get_len(road, sizeof(road) - 1u));
+    TEST_ASSERT_EQUAL_UINT16(0, axdr_get_len(rcsd, sizeof(rcsd) - 1u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -126,5 +143,6 @@ int main(void)
     RUN_TEST(test_axdr_get_len_scalars_strings_and_array);
     RUN_TEST(test_axdr_get_len_rejects_truncated_values);
     RUN_TEST(test_axdr_get_len_tag_table);
+    RUN_TEST(test_axdr_get_len_road_and_rcsd_count_bytes);
     return UNITY_END();
 }

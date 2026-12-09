@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_wire.h"
 
 #define REPORT_LIST_BYTES (1u + ND_DL698_REPORT_LIST_MAX * 4u)
@@ -25,6 +26,27 @@ static const uint8_t head_2015[] = {
 static const uint8_t head_follow_oad[] = {
     0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD
 };
+
+/* Replace the one-byte length placeholder at apdu.ptr[at] with the A-XDR
+ * form of the body that starts at at+1, moving the body when the form grows.
+ * Returns the new total length, or 0 when the span cannot hold the form. */
+static uint16_t put_body_length(nd_mut_span_t apdu, uint16_t at,
+                                uint16_t total)
+{
+    uint8_t form_buf[3];
+    uint16_t body_len = (uint16_t)(total - at - 1u);
+    uint8_t form = axdr_len_encode(form_buf, body_len);
+    uint16_t extra = (uint16_t)(form - 1u);
+
+    if ((uint32_t)total + extra > apdu.cap) {
+        return 0;
+    }
+    if (extra != 0u) {
+        memmove(apdu.ptr + at + form, apdu.ptr + at + 1u, body_len);
+    }
+    memcpy(apdu.ptr + at, form_buf, form);
+    return (uint16_t)(total + extra);
+}
 
 int nd698_report_list_parse(nd_dl698_report_list_t *list, nd_span_t wire)
 {
@@ -126,7 +148,6 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type,
     nd_dl698_record_req_t req;
     nd_dl698_record_rsp_t rsp;
     nd_wire_w_t w;
-    uint16_t start;
     uint16_t capacity;
 
     if ((bind == NULL) || (src == NULL) || (src->rcsd == NULL)
@@ -138,7 +159,6 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type,
     if (event_type != 0u) {
         nd_w_bytes(&w, (const uint8_t[]){ 0x00, 0x00, 0x00 }, 3);
     }
-    start = w.len;
     nd_w_bytes(&w, (const uint8_t[]){ 0x88, 0x02, (uint8_t)(piid & 0x3Fu),
                                       0x01 }, 4);
     nd_w_u32_be(&w, REPORT_3011_FRAME_OAD);
@@ -176,9 +196,15 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type,
         return 0;
     }
     if (event_type != 0u) {
+        uint16_t total;
+
         apdu.ptr[0] = 0x10;
         apdu.ptr[1] = 0x00;
-        apdu.ptr[2] = (uint8_t)(w.len - start);
+        total = put_body_length(apdu, 2, w.len);
+        if (total == 0u) {
+            return 0;
+        }
+        w.len = total;
     }
     return (int)w.len;
 }
@@ -188,7 +214,6 @@ int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid,
                              nd_mut_span_t apdu)
 {
     nd_wire_w_t w;
-    uint16_t start;
     uint8_t num;
     uint8_t i;
 
@@ -201,7 +226,6 @@ int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid,
     }
     nd_w_init(&w, apdu);
     nd_w_bytes(&w, (const uint8_t[]){ 0x10, 0x00, 0x00 }, 3);
-    start = w.len;
     nd_w_bytes(&w, (const uint8_t[]){ 0x88, 0x01,
                                       (uint8_t)(piid & 0x3Fu) }, 3);
     nd_w_u8(&w, num);
@@ -224,8 +248,11 @@ int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid,
     if (w.err != 0u) {
         return 0;
     }
-    apdu.ptr[2] = (uint8_t)(w.len - start);
-    return (int)w.len;
+    {
+        uint16_t total = put_body_length(apdu, 2, w.len);
+
+        return (total == 0u) ? 0 : (int)total;
+    }
 }
 
 int nd698_report_append_tail(nd_mut_span_t apdu, uint16_t *length,

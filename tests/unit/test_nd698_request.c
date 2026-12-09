@@ -186,6 +186,28 @@ static void test_get_record_rejects_short_body(void)
                                   &req));
 }
 
+static void test_get_list_rejects_out_of_range_count(void)
+{
+    /* Count 256 encodes as 0x82 0x01 0x00; the legacy cast to uint8_t made
+     * it zero and accepted a list with no items. */
+    const uint8_t count_256[] = { ND698_SVC_GET_REQUEST, 0x02, 0x01,
+                                  0x82, 0x01, 0x00, 0x00 };
+    const uint8_t count_0[] = { ND698_SVC_GET_REQUEST, 0x02, 0x01,
+                                0x00, 0x00 };
+    nd698_request_t req;
+
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ count_256, sizeof(count_256) },
+                                  1, 1000, &req));
+    memset(&req, 0, sizeof(req));
+    req.service = ND698_SVC_GET_REQUEST;
+    TEST_ASSERT_EQUAL_INT(-1, nd698_request_parse(
+                                  (nd_span_t){ count_0, sizeof(count_0) },
+                                  1, 1000, &req));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -199,5 +221,6 @@ int main(void)
     RUN_TEST(test_past_time_tag_is_invalid);
     RUN_TEST(test_get_record_rejects_short_body);
     RUN_TEST(test_get_list_rejects_truncated_count_form);
+    RUN_TEST(test_get_list_rejects_out_of_range_count);
     return UNITY_END();
 }

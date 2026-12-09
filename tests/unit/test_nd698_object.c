@@ -771,6 +771,48 @@ static void test_action_then_get_success(void)
     TEST_ASSERT_EQUAL_UINT8(ND_DL698_ACCESS_GET, objects.last.access);
 }
 
+/* A denied item in a GET list is followed by the next OAD, not by a
+ * component body: the cursor already sits on that OAD. */
+static void test_get_list_denied_item_keeps_next_oad(void)
+{
+    static const uint8_t body[] = {
+        0x02,
+        0x40, 0x00, 0x02, 0x00, /* denied by the security port */
+        0x20, 0x01, 0x02, 0x00
+    };
+    static const uint8_t answer[] = { 0x11, 0x22, 0x33 };
+    static const uint8_t expected[] = {
+        0x40, 0x00, 0x02, 0x00, 0x00, 0x03,
+        0x20, 0x01, 0x02, 0x00, 0x01, 0x11, 0x22, 0x33
+    };
+    uint8_t out_buf[64];
+    uint8_t scratch_buf[64];
+    fake_object_t objects;
+    fake_security_t security;
+    nd698_request_t req = make_request(2, body, sizeof(body));
+    nd_mut_span_t out = { out_buf, sizeof(out_buf), 0 };
+    nd_mut_span_t scratch = { scratch_buf, sizeof(scratch_buf), 0 };
+    nd698_engine_bind_t bind;
+    nd698_result_t result;
+    uint16_t out_len = 0;
+
+    memset(&objects, 0, sizeof(objects));
+    memset(&security, 0, sizeof(security));
+    security.deny = 1;
+    security.deny_oad = 0x40000200u;
+    objects.data[TAG_PARAMETER] = answer;
+    objects.data_len[TAG_PARAMETER] = sizeof(answer);
+    bind = make_bind(&objects, &security, scratch);
+
+    result = nd698_object_get(&bind, &req, out, &out_len);
+
+    TEST_ASSERT_EQUAL_INT(ND698_STATUS_OK, result.status);
+    TEST_ASSERT_EQUAL_UINT16(sizeof(expected), out_len);
+    TEST_ASSERT_EQUAL_MEMORY(expected, out_buf, sizeof(expected));
+    TEST_ASSERT_EQUAL_HEX32(0x20010200u, objects.last.oad);
+    TEST_ASSERT_EQUAL_UINT16(1, objects.calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();

@@ -14,6 +14,10 @@ static void seg_reset(nd698_segment_rx_t *seg)
     nd_block_init(&seg->block);
     seg->frame_count = 0;
     seg->apdu_len = 0;
+    /* The retransmission anchors belong to the transfer being reset; keeping
+     * them let a new transfer's LAST segment truncate against stale lengths. */
+    seg->last_segment = 0;
+    seg->apdu_l_len = 0;
 }
 
 static int seg_append(nd698_segment_rx_t *seg, uint8_t *base,
@@ -138,7 +142,11 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
     }
 
     if (ND698_SEGMENT_TYPE(seg->field) == ND698_SEGMENT_LAST) {
-        return ND698_SEG_COMPLETE;
+        /* A LAST with no accumulated payload never opened a transfer (rogue
+         * or out-of-order segment); completing it would hand an empty APDU
+         * to the request dispatcher. */
+        return (seg->block.total_len != 0u) ? ND698_SEG_COMPLETE
+                                            : ND698_SEG_DROP;
     }
 
     field = (uint16_t)((seg->field & 0x3fffu) | 0x8000u);

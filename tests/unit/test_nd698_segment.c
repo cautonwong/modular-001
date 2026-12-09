@@ -84,11 +84,66 @@ static void test_698_segment_tx_selects_first_middle_last(void)
     TEST_ASSERT_TRUE((ctrl & 0x20u) != 0);
 }
 
+/* A LAST segment with no FIRST before it must not complete an empty APDU. */
+static void test_698_last_without_first_is_dropped(void)
+{
+    nd698_segment_rx_t seg;
+    uint8_t base[64] = { 0 };
+    uint8_t payload[] = { 0x05, 0x40, 0x02, 0x99 };
+    uint8_t confirm[2] = { 0 };
+    uint16_t confirm_len = 0;
+
+    nd698_segment_rx_init(&seg);
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_DROP,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                payload, sizeof(payload),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_UINT16(0, seg.apdu_len);
+    TEST_ASSERT_EQUAL_UINT16(0, seg.block.total_len);
+}
+
+/* A new transfer's FIRST clears the previous transfer's retransmission
+ * anchors, so its LAST cannot truncate against a stale length. */
+static void test_698_new_first_clears_stale_retransmission_anchor(void)
+{
+    nd698_segment_rx_t seg;
+    uint8_t base[64] = { 0 };
+    uint8_t confirm[2] = { 0 };
+    uint16_t confirm_len = 0;
+    uint8_t t1_first[] = { 0x00, 0x00, 'A', 'A', 'A', 'A', 'A',
+                           'A', 'A', 'A', 'A', 'A' };
+    uint8_t t1_middle[] = { 0x01, 0xC0, 'B', 'B' };
+    uint8_t t2_first[] = { 0x00, 0x00, 'X', 'Y', 'Z', 'W' };
+    uint8_t t2_last[] = { 0x01, 0x40, '1', '2' };
+
+    nd698_segment_rx_init(&seg);
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                t1_first, sizeof(t1_first),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                t1_middle, sizeof(t1_middle),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_CONFIRM,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                t2_first, sizeof(t2_first),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_INT(ND698_SEG_COMPLETE,
+                          nd698_segment_rx_step(&seg, base, sizeof(base),
+                                                t2_last, sizeof(t2_last),
+                                                confirm, &confirm_len));
+    TEST_ASSERT_EQUAL_UINT16(6, seg.apdu_len);
+    TEST_ASSERT_EQUAL_MEMORY("XYZW12", base, 6);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_698_first_segment_accumulates_and_confirms);
     RUN_TEST(test_698_out_of_order_segment_resets_block);
+    RUN_TEST(test_698_last_without_first_is_dropped);
+    RUN_TEST(test_698_new_first_clears_stale_retransmission_anchor);
     RUN_TEST(test_698_segment_tx_selects_first_middle_last);
     return UNITY_END();
 }
