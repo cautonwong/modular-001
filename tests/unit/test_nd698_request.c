@@ -124,6 +124,8 @@ static void test_release_rejects_length_mismatch(void)
                                   &req));
 }
 
+/* A tag dated after `now` is not a valid recent tag; the subtraction must
+ * not wrap it into "just arrived". */
 static void test_valid_time_tag_is_future_checked(void)
 {
     const uint8_t apdu[] = { ND698_SVC_GET_REQUEST, 1, 0x42, 0x00, 0x00,
@@ -137,7 +139,7 @@ static void test_valid_time_tag_is_future_checked(void)
                                  (nd_span_t){ apdu, sizeof(apdu) }, 1, 1000,
                                  &req));
     TEST_ASSERT_EQUAL_UINT16(11, req.time_tag.len);
-    TEST_ASSERT_EQUAL_UINT8(1, req.header.time_tag_valid);
+    TEST_ASSERT_EQUAL_UINT8(2, req.header.time_tag_valid);
 }
 
 static void test_past_time_tag_is_invalid(void)

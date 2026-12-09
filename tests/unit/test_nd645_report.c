@@ -130,6 +130,37 @@ static void test_pull_without_pending_data_is_silent(void)
     TEST_ASSERT_EQUAL_UINT8(0, reply.ctrl);
 }
 
+/* A reply shorter than the 4-byte id plus segment byte can not be matched;
+ * the follow must fail closed instead of reading past the payload. */
+static void test_pull_rejects_a_short_reply(void)
+{
+    const uint8_t short_data[1] = { 0xAA };
+    nd645_follow_reply_t reply;
+
+    TEST_ASSERT_EQUAL_INT(0, nd645_report_window(&follow, window,
+                                                 sizeof(window), source, 4, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd645_report_pull(&follow, window, sizeof(window),
+                                               short_data,
+                                               sizeof(short_data), &reply));
+    TEST_ASSERT_EQUAL_UINT8(0, follow.active);
+    TEST_ASSERT_EQUAL_UINT8(0, reply.ctrl);
+}
+
+/* The final window chunk ends the follow; the next pull is silent. */
+static void test_pull_ends_the_follow_after_the_last_chunk(void)
+{
+    const uint8_t data[5] = { 0x10, 0x20, 0x30, 0x40, 0x01 };
+    nd645_follow_reply_t reply;
+
+    TEST_ASSERT_EQUAL_INT(0, nd645_report_window(&follow, window,
+                                                 sizeof(window), source, 4, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd645_report_pull(&follow, window, sizeof(window),
+                                               data, sizeof(data), &reply));
+    TEST_ASSERT_EQUAL_UINT8(0, follow.active);
+    TEST_ASSERT_EQUAL_INT(0, nd645_report_pull(&follow, window, sizeof(window),
+                                               data, sizeof(data), &reply));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -141,5 +172,7 @@ int main(void)
     RUN_TEST(test_pull_uses_the_fixed_report_identifier);
     RUN_TEST(test_pull_rejects_a_wrong_segment_number);
     RUN_TEST(test_pull_without_pending_data_is_silent);
+    RUN_TEST(test_pull_rejects_a_short_reply);
+    RUN_TEST(test_pull_ends_the_follow_after_the_last_chunk);
     return UNITY_END();
 }

@@ -71,9 +71,12 @@ uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
     data += total;
     remaining = (uint16_t)(remaining - total);
     len = record_component_len(data, remaining, ND698_TYPE_RCSD);
-    if ((len == 0u) || (len > remaining)) {
+    /* The helper prepends a synthetic tag; the tagless wire field carries
+     * one byte less than the tagged A-XDR value. */
+    if ((len == 0u) || ((uint16_t)(len - 1u) > remaining)) {
         return 0;
     }
+    len = (uint16_t)(len - 1u);
     if (rcsd_len != NULL) {
         *rcsd_len = len;
     }

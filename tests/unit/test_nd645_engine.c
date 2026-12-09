@@ -335,6 +335,30 @@ static void test_effect_queue_reports_dropped_entries(void)
                                                           effects, 8));
 }
 
+/* A write with no handler payload must not copy the previous frame's bytes
+ * into the link password or the HANDLER_STORE effect. */
+static void test_short_write_keeps_the_password_zero(void)
+{
+    static const uint8_t stale[12] = { 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9,
+                                       0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF };
+    static const uint8_t zero[4] = { 0 };
+    nd645_effect_t effects[4];
+    uint8_t count;
+
+    reset_fakes();
+    init_engine();
+    TEST_ASSERT_EQUAL_INT(ND645_RX_FRAME_READY,
+                          feed(0x11, tsa, stale, sizeof(stale)));
+    TEST_ASSERT_TRUE(take(&(nd645_frame_t){ 0 }) > 0);
+    TEST_ASSERT_EQUAL_INT(ND645_RX_FRAME_READY, feed(0x14, tsa, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(ND_DL645_WRITE_DI, seen_action);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, seen_password, sizeof(zero));
+    count = nd645_engine_take_effects(engine_storage, effects, 4);
+    for (uint8_t i = 0; i < count; i++) {
+        TEST_ASSERT_NOT_EQUAL(ND645_EFFECT_HANDLER_STORE, effects[i].kind);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -342,6 +366,7 @@ int main(void)
     RUN_TEST(test_silent_port_result_sends_nothing);
     RUN_TEST(test_error_result_sends_one_error_byte);
     RUN_TEST(test_write_stores_the_handler_and_discards_the_payload);
+    RUN_TEST(test_short_write_keeps_the_password_zero);
     RUN_TEST(test_read_address_is_answered_by_the_engine);
     RUN_TEST(test_unknown_control_is_rejected_without_a_port_call);
     RUN_TEST(test_a_foreign_address_is_ignored);

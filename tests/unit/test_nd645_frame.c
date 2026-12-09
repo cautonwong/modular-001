@@ -172,6 +172,18 @@ static void test_parse_rejects_an_overlong_length(void)
                           nd645_frame_parse(frame, sizeof(frame), &view));
 }
 
+/* The wire length field is one byte; larger payloads must be refused, not
+ * wrapped into a short frame. */
+static void test_tx_rejects_a_payload_above_the_byte_length(void)
+{
+    uint8_t out[512];
+    uint8_t payload[256] = { 0 };
+
+    TEST_ASSERT_EQUAL_INT(-1, nd645_frame_tx(
+                                 (nd_mut_span_t){ out, sizeof(out), 0 }, tsa,
+                                 0x11, payload, sizeof(payload), 0));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -184,5 +196,6 @@ int main(void)
     RUN_TEST(test_parse_rejects_a_foreign_lead_byte);
     RUN_TEST(test_parse_accepts_a_long_frame);
     RUN_TEST(test_parse_rejects_an_overlong_length);
+    RUN_TEST(test_tx_rejects_a_payload_above_the_byte_length);
     return UNITY_END();
 }
