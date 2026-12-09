@@ -2,8 +2,8 @@
 """Ratchet the ad-hoc extern declarations in owned sources.
 
 The scan covers targets/, components/ and infra/.
-Vendor trees (infra/third_party, infra/boards, infra/soc/**/vendor and
-infra/third_party/netx/crypto) stay out.
+Vendor trees (infra/third_party, infra/boards and infra/soc/**/vendor) stay
+out.
 
 A declaration belongs in the header of the module that defines the
 symbol. The baseline records the current debt. The check fails when a file

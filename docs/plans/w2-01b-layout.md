@@ -46,7 +46,7 @@ Every moved path keeps its history through `git mv`.
 | `infra/storage/` | `components/storage/engine/` |
 | `infra/memory/` | `components/storage/memory/` |
 | `infra/security/esam/` | `components/security/esam/` (header-only capability; the dead adapter sources were removed) |
-| `infra/security/crypto/` | `infra/third_party/netx/crypto/` |
+| `infra/security/crypto/` | 已删除 | 厂商 crypto 上游库无产品引用，整体移除 |
 | `infra/soc/`, `infra/drivers/`, `infra/rtos/`, `infra/third_party/` | unchanged |
 | `infra/boot/` | unchanged (standalone boot image, no upward include) |
 | `products/<product>/product.yaml` | `targets/metering/<target>/product.toml` |
@@ -71,8 +71,8 @@ Rationale for the implicit choices:
   it, so it exposes a layout-compatible `nd_driver_block_ops_t`; the target
   composition root converts the table. That keeps infra -> components at zero
   while the storage engine keeps its consumer-defined port.
-- The vendor crypto tree stays upstream code under
-  `infra/third_party/netx/crypto`.
+- The vendor crypto tree had no product references; DEL-01 removed it and the
+  tree keeps only self-owned crypto primitives.
 - The five core ports stay under `components/core/ports`; consumers in
   protocol, profiles and services include them from the components plane.
 - `core.types` is header-only. The utility implementations live in

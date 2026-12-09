@@ -21,9 +21,9 @@ prototypes, including ones with function-pointer parameters or a pointer
 return, are not variables and are skipped.
 
 Owned sources are domain, application, components, targets and infra.
-infra/third_party, infra/soc/**/vendor and infra/third_party/netx/crypto are vendor trees,
-tests are not shipped, and build/backupfiles directories are generated, so
-the scan skips them. Declarations produced by macros are expanded from the
+infra/third_party and infra/soc/**/vendor are vendor trees, tests are not
+shipped, and build/backupfiles directories are generated, so the scan skips
+them. Declarations produced by macros are expanded from the
 `#define` bodies in the scanned tree before parsing: object-like and
 function-like macros, including token pasting and multi-line bodies, count at
 the invocation line. Overlapping #if branches are still not parsed.

@@ -2,9 +2,8 @@
 
 #include <string.h>
 
-/* SHA-256 (FIPS 180-4). The only other implementation in the tree is the
- * vendor NetX crypto stack under infra/, which a services component may not
- * include and which needs the ThreadX runtime. */
+/* SHA-256 (FIPS 180-4). A services component cannot depend on a vendor
+ * crypto stack or the ThreadX runtime, so the primitive lives here. */
 
 #define ND_OTA_SHA_ROUNDS 64u
 
