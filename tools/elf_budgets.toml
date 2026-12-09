@@ -290,3 +290,47 @@ rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 368 B (was measured as 16 B).
 ram_limit = 368
+
+# RN8615 V2 dual-core port: three linked images from one PCB directory.
+# ROM is the measured load span with zero tolerance. The stack gate's root is
+# main because the RISC-V vector section is `.vtable`, not `.isr_vector`; the
+# ram_limit adds a 256 B allowance for the machine-trap entry and nested IRQ
+# frames that the ARM-shaped vector-root scan does not charge.
+[[target]]
+name = "rn8615_dualcore_core0_baremetal"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rn8615_dualcore/core0_baremetal.elf"
+bin = "ci-rn8615_dualcore/core0_baremetal.bin"
+map = "ci-rn8615_dualcore/core0_baremetal.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 6480
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 712
+
+[[target]]
+name = "rn8615_dualcore_core0_freertos"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rn8615_dualcore/core0_freertos.elf"
+bin = "ci-rn8615_dualcore/core0_freertos.bin"
+map = "ci-rn8615_dualcore/core0_freertos.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 10056
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 2660
+
+[[target]]
+name = "rn8615_dualcore_core1"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rn8615_dualcore/core1.elf"
+bin = "ci-rn8615_dualcore/core1.bin"
+map = "ci-rn8615_dualcore/core1.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 6540
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 672

@@ -1,0 +1,54 @@
+# RN8615 V2 100-pin dual-core reference product: one PCB, two independent
+# images. Core 0 is the comms/policy core on FreeRTOS (bare metal variant
+# also builds); Core 1 is the bare-metal protection/sampling core. The shared
+# AMP blob lives in Core 1's non-cacheable SRAM and the MAILBOX full bits are
+# the doorbell; the ThreadX entry compiles against the real 6.4.3 headers.
+name = "energy_control_rn8615_dualcore"
+version = "0.1.0"
+line = "energy_control"
+target = "rn8615_dualcore"
+
+[platform]
+soc = "renergy/rn8615"
+runtimes = ["baremetal", "freertos"]
+
+[selection]
+domains = [
+    "domain.common",
+    "domain.metering",
+    "domain.telemetry.events",
+]
+components = [
+    "ipc.amp",
+    "infra.rtos.freertos",
+    "soc.renergy_rn8615",
+]
+
+order = [
+    "domain.common",
+    "domain.metering",
+    "domain.telemetry.events",
+    "ipc.amp",
+    "infra.rtos.freertos",
+    "soc.renergy_rn8615",
+]
+
+# Ceilings are the measured values; tools/elf_budgets.toml is the gate and
+# product_manifest.py rejects any drift between the two files.
+[budgets.rn8615_dualcore_core0_baremetal]
+rom_bytes = 6480
+ram_bytes = 81920
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.rn8615_dualcore_core0_freertos]
+rom_bytes = 10056
+ram_bytes = 81920
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.rn8615_dualcore_core1]
+rom_bytes = 6540
+ram_bytes = 81920
+stack_bytes = 8192
+wcet_us = 1000

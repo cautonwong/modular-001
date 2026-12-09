@@ -152,3 +152,39 @@ worker 与 app 同优先级是有意的：保存必须相对对象修改原子�
      改用快照加低优先级 worker，或把保存搬回 app 任务并分段。
 - 门禁：`tools/checks/check_rtos_model.py` 冻结配置与任务常量；`check:rtos` 继续管
   目标入口和 include 边界，并拒绝 `app_core.c` 的 OS 头文件和符号。
+
+## 9. RN8615 core 0 (dual-core AMP product)
+
+状态：2026-12-09。适用于 `targets/energy_control/rn8615_dualcore/core0`。Core 0
+运行 FreeRTOS 11.3.3 的 RISC-V 端口；Core 1 是裸机保护核，不运行 RTOS。FreeRTOS
+入口复用 `infra/rtos/freertos/entry_freertos.c` 的单一静态 app task，不定义产品
+私有任务表。
+
+### 9.1 配置冻结
+
+| 宏 | 值 | 理由 |
+| --- | --- | --- |
+| `configTICK_RATE_HZ` | 100u | SysTimer 32.768 kHz 下 327 tick 一周期 |
+| `configUSE_PREEMPTION` | 1 | 与 IDIS 相同的抢占模型 |
+| `configUSE_TIME_SLICING` | 0 | 单 app task，不依赖轮转 |
+| `configMAX_PRIORITIES` | 5 | 与 IDIS 相同，留余量 |
+| `configUSE_TASK_NOTIFICATIONS` | 0 | 不编译任务通知 |
+| `configUSE_MUTEXES` | 0 | 没有共享可变资源 |
+| `configUSE_TIMERS` | 0 | 不用软件定时器 |
+| `configSUPPORT_DYNAMIC_ALLOCATION` | 0 | 两镜像无 FreeRTOS heap |
+| `configSUPPORT_STATIC_ALLOCATION` | 1 | `xTaskCreateStatic` + 静态 idle |
+| `configUSE_TICKLESS_IDLE` | 0 | 本产品未实现 tickless pre/post sleep 钩子 |
+| `configCHECK_FOR_STACK_OVERFLOW` | 2 | 上下文切换 canary |
+| `configCPU_CLOCK_HZ` | 32768u | SysTimer 的 tick 增量分母，不是核心时钟 |
+| `configMTIME_BASE_ADDRESS` | 0 | 由产品 `vPortSetupTimerInterrupt` 编程 SysTimer |
+| `configMTIMECMP_BASE_ADDRESS` | 0 | 同上；SoC 不暴露标准 CLINT 窗口 |
+
+### 9.2 任务与栈
+
+只有一个静态 app task：`ND_FREERTOS_STACK_WORDS 256u`，priority 3u，入口
+`infra/rtos/freertos/entry_freertos.c`。idle task 使用
+`configMINIMAL_STACK_SIZE 128` words 的静态存储；没有 worker task，控制台和
+AMP 收包都在 app task 的 10 ms tick 里轮询。ISR 栈复用主栈顶
+（`__freertos_irq_stack_top = _sp`），链接脚本断言 8 KiB 栈余量。SysTimer
+中断通过产品 `vPortSetupTimerInterrupt` 编程非向量 ECLIC ID7；FreeRTOS trap
+入口由 `nd_rn8615_freertos_init` 装入 mtvec。
