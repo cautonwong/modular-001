@@ -405,13 +405,13 @@ def normalize_source(path: str) -> str:
 def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
     if owner in symbol_map:
         return normalize_source(symbol_map[owner])
+    path = normalize_source(owner)
+    if path.startswith(TOP_LEVEL):
+        return re.sub(r"\.(?:obj|o)$", "", path)
     if "FreeRTOS-Kernel" in owner:
         return "infra/third_party/freertos/" + os.path.basename(owner)
     if "threadx" in owner.lower():
         return "infra/third_party/threadx/" + os.path.basename(owner)
-    path = normalize_source(owner)
-    if path.startswith(TOP_LEVEL):
-        return re.sub(r"\.(?:obj|o)$", "", path)
     return None
 
 
