@@ -2,8 +2,9 @@
 """Prove the W3-01 multi-SoC and six-RTOS invariants.
 
 Static rules (always): at least three SoC families under infra/soc, each new
-package carries the clock/power/MPU/LPTIM/WDT/LVD/DMA/startup primitives; six
-RTOS entry files exist and stay <= 60 LOC with native static-creation calls;
+package carries the clock/power/MPU/LPTIM/WDT/LVD/DMA/startup primitives; the
+six RTOS entry files exist under tests/platform/rtos and stay <= 60 LOC with
+native static-creation calls;
 domains/ and components/ include no OS or SoC header and no `nd_os_port_t`.
 
 Optional --matrix-json (from tools/generators/build_soc_matrix.py) adds the build proof:
@@ -21,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOC_ROOT = ROOT / "infra" / "soc"
-RTOS_ROOT = ROOT / "infra" / "rtos"
+RTOS_ROOT = ROOT / "tests" / "platform" / "rtos"
 NEW_SOC_PRIMITIVES = (
     "component.yaml", "soc.h", "clock.c", "power.c", "mpu.c", "lptim.c",
     "watchdog.c", "lvd.c", "dma.c", "startup.c", "system.c",
