@@ -106,7 +106,7 @@
 #define ND_RNC406_GIC_ICI_GEN         0x20u
 #define ND_RNC406_GIC_ICI_STATUS      (1u << 0)
 
-/* --- ECLIC (manual ch08; Core0 private window) ------------------------ */
+/* --- ECLIC (manual 5.2; Core0 private window) ------------------------- */
 #define ND_RNC406_CLIC_CFG            0x0000u
 #define ND_RNC406_CLIC_MTH            0x000Bu
 #define ND_RNC406_CLIC_INT_IP         0x1000u
@@ -116,10 +116,13 @@
 #define ND_RNC406_CLIC_STRIDE         4u
 #define ND_RNC406_IRQ_COUNT           128u
 
-/* --- Machine timer / software interrupt (manual ch08) ----------------- */
+/* --- Machine timer / software interrupt (manual 5.1.2) ---------------- */
 #define ND_RNC406_MTIME               0x000u
 #define ND_RNC406_MTIMECMP            0x008u
 #define ND_RNC406_MTIMECTL            0xFF8u
+#define ND_RNC406_MTIMECTL_CLKSRC     (1u << 2)
+#define ND_RNC406_MTIMECTL_CLKSRC_RCL 0u
+#define ND_RNC406_MTIMECTL_CLKSRC_SYS 1u
 #define ND_RNC406_MSIP                0xFFCu
 #define ND_RNC406_MCAUSE_MSI          3u
 #define ND_RNC406_MCAUSE_MTI          7u

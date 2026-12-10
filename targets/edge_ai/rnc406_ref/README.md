@@ -18,16 +18,18 @@ is keyed by `BOARD_KEY` so a vendor EVB can replace `targets/edge_ai/rnc406_ref/
 without touching the SoC package or the app core.
 
 - Package LQFP64, 10×10 mm; A104/D104 pinout identical. VCC 2.2–3.6 V.
-- UART0 console on pins 55/56 = **PF10 (TX) / PF11 (RX)**. The AF number is
-  not in the extracted pin-mux matrix (G-RNC-049), so `board.c` leaves the
-  pins in their analog reset state and the console is marked **deferred**; it
-  does not guess an AF value.
+- UART0 console on pins 55/56 = **PF09 (TX) / PF10 (RX)** (manual 1.5.3),
+  both at **AF05** (manual 27.7 AF table). This board leaves the console
+  unprogrammed because no serial harness exists; the pins and AF are pinned
+  by the acceptance tests.
 - Debug: 4-wire JTAG on PB12 (JTDO), PB13 (JTDI), PB14 (JTMS), PB15 (JTCK);
   `GPIO_DBG` reset state enables it. ISP strap PB11 (input, pull-up).
 - Reset: RSTN pin 21 with the manual's external cap; no GPIO action.
 - Clock: 16 MHz HOSC crystal on the draft BOM. The SoC package deliberately
   runs RCH for `RUN_HF` and RCL for `RUN_LP`/`BATTERY`; HOSC/PLL programming
-  is a board clock-tree decision and remains a documented gap.
+  is a board clock-tree decision and remains a documented gap. The machine
+  timer uses the mtimectl.CLKSRC reset default (0 = RCL 32 kHz, 1 = system
+  clock; manual 5.1.2.4), so `BOARD_MTIMER_HZ` is 32768.
 - IPC: one 4 KiB shared-SRAM bank at physical offset `0x000FF000`
   (Core0 alias `0x180FF000`, Core1 alias `0x980FF000`). Core0 owns SRAM
   `0x0..0x7FFFF`, Core1 `0x80000..0xFBFFF`.
@@ -82,8 +84,9 @@ Every linker script asserts the 100 KiB load span; all four are far below it.
 | `rnc406.soc-register-facts` | derived windows, PMU release sequence, RCH/RCL-only clock profiles, direct-mode trap/ECLIC dispatch, NPU boundary without guessed bits | pass |
 | `rnc406.runtime-matrix` | three runtimes in `product.toml`, three core0 entries, external kernels, measured ELF entries under 100 KiB | pass |
 | `rnc406.linked-images` | four ELFs expose `xTaskCreateStatic`/`vTaskStartScheduler`, `_tx_thread_schedule`/`tx_application_define`, `nd_rnc406_trap_entry`; map shows the `.shared_ipc_sram` blob | pass |
+| `rnc406.board-facts` | UART0 PF09/PF10 at AF05, `BOARD_MTIMER_HZ` 32768 with the mtimectl.CLKSRC RCL default | pass |
 
-## Gaps and evidence boundary
+## Gaps, resolved facts and evidence boundary
 
 - **No RNC406 silicon, EVB, HIL or Renode model.** Every physical behaviour
   (PLL/HOSC lock, PMU sequencing, UART baud, NPU inference, WDT timing,
@@ -95,8 +98,10 @@ Every linker script asserts the 100 KiB load span; all four are far below it.
   NAPOT region is programmed.
 - G-RNC-016: NPU NACC bit encodings are vendor-library territory; only the
   clock/reset/raw window is implemented.
-- G-RNC-047/G-RNC-049: GPIO count and the pin-mux matrix are unresolved; the
-  UART0 AF is explicitly `unverified` and left unprogrammed.
+- G-RNC-047 is resolved: the manual (ch27) defines 100 GPIOs in seven
+  16-bit ports, PA..PG. G-RNC-049 is narrowed: UART0 TX/RX are PF09/PF10 at
+  AF05 (27.7); pin muxes beyond the pins this board uses are not
+  cross-checked. G-RNC-050 is resolved by mtimectl.CLKSRC (5.1.2.4).
 - G-RNC-052: SCU SRAM/MPC allocation is not defined in the extraction; the
   Core0/Core1 SRAM partition and cross-core visibility are board assumptions.
 - The ThreadX RISC-V port used here is the upstream 6.4.3 `ports/risc-v64/gnu`

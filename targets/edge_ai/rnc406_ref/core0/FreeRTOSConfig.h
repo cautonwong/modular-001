@@ -2,7 +2,7 @@
 #define FREERTOS_CONFIG_H
 
 /* RNC406 Core0 FreeRTOS configuration. The kernel is the upstream 11.3.3
- * RISC-V port; the machine timer window is the manual ch08 CLINT-compatible
+ * RISC-V port; the machine timer window is the manual 5.1.2.4 CLINT-compatible
  * block. The mtime rate is a board draft value (BOARD_MTIMER_HZ); no silicon
  * measurement exists. */
 #define configUSE_PREEMPTION                    1

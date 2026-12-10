@@ -23,17 +23,19 @@
 #define BOARD_SHARED_IPC_CORE1   (BOARD_CORE1_SRAM_BASE + BOARD_SHARED_IPC_OFFSET)
 
 /* Clock and power design draft. HOSC = 16 MHz crystal, no external 32 kHz
- * LSE. The CLINT rate is unverified (G-RNC-050): the manual gives the
- * mtime/mtimecmp window but not the mtime clock select encoding. */
+ * LSE. The machine timer follows mtimectl.CLKSRC (manual 5.1.2.4): 0 selects
+ * RCL 32 kHz (reset default), 1 selects the system clock. The board keeps
+ * the reset default, so BOARD_MTIMER_HZ is 32768. */
 #define BOARD_HOSC_HZ            16000000u
 #define BOARD_MTIMER_HZ          32768u
+#define BOARD_MTIMER_CLKSRC      ND_RNC406_MTIMECTL_CLKSRC_RCL
 #define BOARD_HOLDUP_MS          10u      /* draft, pending HOLDUP measurement */
 #define BOARD_WDT_MS             1000u
 
-/* UART0 console: LQFP64 pins 55/56 are PF10/PF11 (manual ch04). The AF
- * number is not in the extracted pin-mux matrix (G-RNC-049), so the board
- * leaves the pins untouched and marks the console deferred instead of
- * guessing a mux value. */
+/* UART0 console: LQFP64 pins 55/56 are PF09 (TX) / PF10 (RX) (manual
+ * 1.5.3), both at AF05 (manual 27.7 AF table). This design-level board
+ * leaves the console unprogrammed because there is no serial harness here;
+ * a vendor EVB override can enable it without changing these facts. */
 #define BOARD_GPIOA_BASE         (ND_RNC406_GPIO_BASE + 0u * ND_RNC406_GPIO_PORT_STRIDE)
 #define BOARD_GPIOB_BASE         (ND_RNC406_GPIO_BASE + 1u * ND_RNC406_GPIO_PORT_STRIDE)
 #define BOARD_GPIOC_BASE         (ND_RNC406_GPIO_BASE + 2u * ND_RNC406_GPIO_PORT_STRIDE)
@@ -43,12 +45,11 @@
 #define BOARD_GPIOG_BASE         (ND_RNC406_GPIO_BASE + 6u * ND_RNC406_GPIO_PORT_STRIDE)
 #define BOARD_UART0_BASE         ND_RNC406_UART0_BASE
 #define BOARD_UART0_TX_PORT      BOARD_GPIOF_BASE
-#define BOARD_UART0_TX_PIN       10u
+#define BOARD_UART0_TX_PIN       9u
 #define BOARD_UART0_RX_PORT      BOARD_GPIOF_BASE
-#define BOARD_UART0_RX_PIN       11u
-#define BOARD_UART0_AF_UNVERIFIED 0xFFu
-#define BOARD_UART0_TX_AF        BOARD_UART0_AF_UNVERIFIED
-#define BOARD_UART0_RX_AF        BOARD_UART0_AF_UNVERIFIED
+#define BOARD_UART0_RX_PIN       10u
+#define BOARD_UART0_TX_AF        5u
+#define BOARD_UART0_RX_AF        5u
 
 /* Debug: 4-wire JTAG on PB12 (JTDO), PB13 (JTDI), PB14 (JTMS), PB15 (JTCK),
  * enabled by the GPIO_DBG reset state. ISP strap is PB11 (input, pull-up). */

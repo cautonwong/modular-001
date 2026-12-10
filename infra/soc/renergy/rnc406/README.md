@@ -33,8 +33,10 @@ Known gaps (do not invent values):
 - `G-RNC-007`: PMP minimum granularity is inconsistent in the manual. The
   package programs one NAPOT region for machine mode and makes no U-mode
   claim.
-- `G-RNC-047`/`G-RNC-049`: GPIO count and the full pin-mux matrix are
-  unresolved. Board pin choices stay in the product board with explicit
-  `unverified` markers.
+- `G-RNC-047` is resolved: the manual (ch27) defines 100 GPIOs in seven
+  16-bit ports, PA..PG. `G-RNC-049` is narrowed: the UART0 mux is PF09/PF10
+  at AF05 (27.7); board pin choices beyond that stay in the product board.
+  `G-RNC-050` is resolved: mtimectl.CLKSRC (5.1.2.4) selects RCL 32 kHz
+  (0, reset default) or the system clock (1).
 - HOSC/PLL programming is a board clock-tree decision and is not started
   here; profiles select RCH or RCL only.

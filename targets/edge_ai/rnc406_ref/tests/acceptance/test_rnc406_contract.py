@@ -208,3 +208,27 @@ def linked_images(ctx):
     maps = (build / "core0_baremetal.map").read_text(errors="replace")
     assert ".shared_ipc_sram" in maps
     assert "s_shared_ipc" in maps
+
+
+@case(
+    "rnc406.board-facts",
+    "UART0 pins/AF and the mtime clock source are the manual values, not guesses",
+    ("rnc406", "board", "uart", "timer"),
+)
+def board_facts(ctx):
+    root = target_root(ctx)
+    board = read(root / "board/board.h")
+    soc = read(Path(ctx.harness.root) / "infra/soc/renergy/rnc406/soc.h")
+
+    assert "#define BOARD_UART0_TX_PORT      BOARD_GPIOF_BASE" in board
+    assert "#define BOARD_UART0_TX_PIN       9u" in board
+    assert "#define BOARD_UART0_RX_PORT      BOARD_GPIOF_BASE" in board
+    assert "#define BOARD_UART0_RX_PIN       10u" in board
+    assert "#define BOARD_UART0_TX_AF        5u" in board
+    assert "#define BOARD_UART0_RX_AF        5u" in board
+    assert "AF_UNVERIFIED" not in board
+    assert "#define BOARD_MTIMER_HZ          32768u" in board
+    assert ("#define BOARD_MTIMER_CLKSRC      "
+            "ND_RNC406_MTIMECTL_CLKSRC_RCL") in board
+    assert "#define ND_RNC406_MTIMECTL_CLKSRC     (1u << 2)" in soc
+    assert "#define ND_RNC406_MTIMECTL_CLKSRC_RCL 0u" in soc
