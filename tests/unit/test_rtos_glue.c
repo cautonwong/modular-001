@@ -9,10 +9,10 @@
 #include <string.h>
 
 #include "hfp_rtos_app.h"
-#include "infra/rtos/rtthread/module_loader.h"
-#include "infra/rtos/threadx/module_loader.h"
-#include "infra/rtos/threadx/threadx_entry.h"
-#include "infra/rtos/zephyr/module_loader.h"
+#include "tests/platform/rtos/threadx/threadx_entry.h"
+#include "tests/unit/rtos/rtthread/module_loader.h"
+#include "tests/unit/rtos/threadx/module_loader.h"
+#include "tests/unit/rtos/zephyr/module_loader.h"
 
 /* --- Shared app stubs --- */
 void tx_application_define(void *first_unused_memory);

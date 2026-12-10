@@ -68,10 +68,10 @@ function(hfp_contract name entry)
     target_compile_options(${name} PRIVATE ${HFP_COMMON} ${HFP_WARN})
 endfunction()
 
-hfp_contract(contract_zephyr ${ROOT}/infra/rtos/zephyr/entry_zephyr.c)
-hfp_contract(contract_rtems ${ROOT}/infra/rtos/rtems/entry_rtems.c)
-hfp_contract(contract_ucos3 ${ROOT}/infra/rtos/ucos3/entry_ucos3.c)
-hfp_contract(contract_rtthread ${ROOT}/infra/rtos/rtthread/entry_rtthread.c)
+hfp_contract(contract_zephyr ${ROOT}/tests/platform/rtos/zephyr/entry_zephyr.c)
+hfp_contract(contract_rtems ${ROOT}/tests/platform/rtos/rtems/entry_rtems.c)
+hfp_contract(contract_ucos3 ${ROOT}/tests/platform/rtos/ucos3/entry_ucos3.c)
+hfp_contract(contract_rtthread ${ROOT}/tests/platform/rtos/rtthread/entry_rtthread.c)
 
 if(EXISTS "${FREERTOS_KERNEL_DIR}/tasks.c")
     set(FR ${FREERTOS_KERNEL_DIR}/portable/GCC/ARM_CM33_NTZ/non_secure)
@@ -79,13 +79,13 @@ if(EXISTS "${FREERTOS_KERNEL_DIR}/tasks.c")
         ${NXP}/clock.c ${NXP}/dma.c ${NXP}/lptim.c ${NXP}/lvd.c ${NXP}/mpu.c
         ${NXP}/power.c ${NXP}/startup.c ${NXP}/system.c ${NXP}/watchdog.c
         ${ADAPTERS}/mcxn947_port.c ${APP}/main_freertos.c ${APP}/freertos_idle.c
-        ${ROOT}/infra/rtos/freertos/entry_freertos.c
+        ${ROOT}/tests/platform/rtos/freertos/entry_freertos.c
         ${FREERTOS_KERNEL_DIR}/tasks.c
         ${FREERTOS_KERNEL_DIR}/queue.c
         ${FREERTOS_KERNEL_DIR}/list.c
         ${FR}/port.c ${FR}/portasm.c)
     target_include_directories(mcxn947_freertos PRIVATE ${NXP}
-        ${ROOT}/infra/rtos/freertos
+        ${ROOT}/tests/platform/rtos/freertos
         ${FREERTOS_KERNEL_DIR}/include ${FR}
         ${CMAKE_CURRENT_SOURCE_DIR}/config/freertos)
     set_source_files_properties(
@@ -104,10 +104,10 @@ if(EXISTS "${THREADX_KERNEL_DIR}/common/src/tx_initialize_kernel_enter.c")
         ${ST}/clock.c ${ST}/dma.c ${ST}/lptim.c ${ST}/lvd.c ${ST}/mpu.c
         ${ST}/power.c ${ST}/startup.c ${ST}/system.c ${ST}/watchdog.c
         ${ADAPTERS}/stm32u5_port.c ${APP}/main_threadx.c
-        ${ROOT}/infra/rtos/threadx/entry_threadx.c
+        ${ROOT}/tests/platform/rtos/threadx/entry_threadx.c
         ${THREADX_COMMON} ${THREADX_PORT})
     target_include_directories(stm32u5_threadx PRIVATE ${ST}
-        ${ROOT}/infra/rtos/threadx
+        ${ROOT}/tests/platform/rtos/threadx
         ${THREADX_KERNEL_DIR}/common/inc
         ${THREADX_KERNEL_DIR}/ports/cortex_m33/gnu/inc)
     set_source_files_properties(${THREADX_COMMON} ${THREADX_PORT}
@@ -124,14 +124,14 @@ if(EXISTS "${UCOS3_KERNEL_DIR}/Source/os_core.c")
         ${ST}/clock.c ${ST}/dma.c ${ST}/lptim.c ${ST}/lvd.c ${ST}/mpu.c
         ${ST}/power.c ${ST}/startup.c ${ST}/system.c ${ST}/watchdog.c
         ${ADAPTERS}/stm32u5_port.c ${APP}/main_ucos3.c
-        ${ROOT}/infra/rtos/ucos3/entry_ucos3.c
-        ${ROOT}/infra/rtos/ucos3/port_shim.c
+        ${ROOT}/tests/platform/rtos/ucos3/entry_ucos3.c
+        ${ROOT}/tests/platform/rtos/ucos3/port_shim.c
         ${UCOS3_SOURCES}
         ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/os_cpu_c.c
         ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/GNU/os_cpu_a.S)
     target_include_directories(stm32u5_ucos3 PRIVATE ${ST}
-        ${ROOT}/infra/rtos/ucos3
-        ${ROOT}/infra/rtos/ucos3/app_cfg
+        ${ROOT}/tests/platform/rtos/ucos3
+        ${ROOT}/tests/platform/rtos/ucos3/app_cfg
         ${UCOS3_KERNEL_DIR}/Source
         ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M
         ${UCOS3_KERNEL_DIR}/Ports/ARM-Cortex-M/ARMv7-M/GNU)
