@@ -21,7 +21,6 @@ domains = [
 ]
 components = [
     "ipc.amp",
-    "infra.rtos.freertos",
     "soc.renergy_rn8615",
 ]
 
@@ -30,7 +29,6 @@ order = [
     "domain.metering",
     "domain.telemetry.events",
     "ipc.amp",
-    "infra.rtos.freertos",
     "soc.renergy_rn8615",
 ]
 
@@ -43,7 +41,7 @@ stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rn8615_dualcore_core0_freertos]
-rom_bytes = 10344
+rom_bytes = 9704
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000

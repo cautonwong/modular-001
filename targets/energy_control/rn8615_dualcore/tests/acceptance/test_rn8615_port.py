@@ -163,6 +163,11 @@ def rtos_and_budgets(ctx):
     assert "freertos_risc_v_trap_handler" in glue
     assert "core0_freertos" in cmake and "core0_baremetal" in cmake
     assert "core0_threadx" in cmake
+    assert "${CORE0}/entry_freertos.c" in cmake
+    assert "infra/rtos/freertos" not in cmake
+    selection = recipe["selection"]
+    assert "infra.rtos.freertos" not in selection["components"]
+    assert "infra.rtos.freertos" not in selection["order"]
     assert "threadx" in recipe["platform"]["runtimes"]
 
     images = recipe["budgets"]

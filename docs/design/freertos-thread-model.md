@@ -157,8 +157,8 @@ worker 与 app 同优先级是有意的：保存必须相对对象修改原子�
 
 状态：2026-12-09。适用于 `targets/energy_control/rn8615_dualcore/core0`。Core 0
 运行 FreeRTOS 11.3.3 的 RISC-V 端口；Core 1 是裸机保护核，不运行 RTOS。FreeRTOS
-入口复用 `infra/rtos/freertos/entry_freertos.c` 的单一静态 app task，不定义产品
-私有任务表。
+入口是 target 自带的 `core0/entry_freertos.c`，只创建一个静态 app task；
+`infra/rtos` 不依赖 target 的 app 契约。
 
 ### 9.1 配置冻结
 
@@ -181,8 +181,8 @@ worker 与 app 同优先级是有意的：保存必须相对对象修改原子�
 
 ### 9.2 任务与栈
 
-只有一个静态 app task：`ND_FREERTOS_STACK_WORDS 256u`，priority 3u，入口
-`infra/rtos/freertos/entry_freertos.c`。idle task 使用
+只有一个静态 app task：`APP_TASK_STACK_WORDS 256u`，priority 3u，入口
+`core0/entry_freertos.c`。idle task 使用
 `configMINIMAL_STACK_SIZE 128` words 的静态存储；没有 worker task，控制台和
 AMP 收包都在 app task 的 10 ms tick 里轮询。ISR 栈复用主栈顶
 （`__freertos_irq_stack_top = _sp`），链接脚本断言 8 KiB 栈余量。SysTimer

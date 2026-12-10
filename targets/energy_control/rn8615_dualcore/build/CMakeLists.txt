@@ -180,13 +180,12 @@ add_custom_command(TARGET core0_baremetal POST_BUILD
     VERBATIM)
 
 add_executable(core0_freertos
-    ${CORE0}/main_freertos.c ${CORE0}/app_core.c
-    ${CORE0}/freertos_riscv.c ${CORE0}/freertos_idle.c
-    ${ROOT}/infra/rtos/freertos/entry_freertos.c)
+    ${CORE0}/entry_freertos.c ${CORE0}/app_core.c
+    ${CORE0}/freertos_riscv.c ${CORE0}/freertos_idle.c)
 target_include_directories(core0_freertos PRIVATE
     ${HFP_VIEW_core0_view} ${CORE0} ${BOARD} ${SOC}
     ${FREERTOS_KERNEL_DIR}/include ${FREERTOS_PORT} ${FREERTOS_EXT}
-    ${FREESTANDING}/include ${ROOT}/infra/rtos/freertos)
+    ${FREESTANDING}/include)
 target_link_libraries(core0_freertos PRIVATE
     hfp_board_core0 hfp_soc_core0 hfp_freertos hfp_freestanding
     ${HFP_COMPONENT_LIBS} gcc)

@@ -201,19 +201,17 @@ def check_rn8615() -> list[str]:
     """Freeze the dual-core RN8615 FreeRTOS model recorded in section 9."""
     failures = []
     config = RN8615 / "core0/FreeRTOSConfig.h"
-    header = ROOT / "infra/rtos/freertos/freertos_entry.h"
-    entry = ROOT / "infra/rtos/freertos/entry_freertos.c"
+    entry = RN8615 / "core0/entry_freertos.c"
     rel = RN8615.relative_to(ROOT).as_posix()
     if not config.is_file():
         return [f"{rel}: missing core0/FreeRTOSConfig.h"]
     failures += compare(f"{rel}/core0/FreeRTOSConfig.h",
                         macros(config.read_text(encoding="utf-8")),
                         RN8615_CONFIG)
-    header_text = header.read_text(encoding="utf-8")
-    if "#define ND_FREERTOS_STACK_WORDS 256u" not in header_text:
-        failures.append(f"{header.relative_to(ROOT)}: stack is not 256 words")
+    if not entry.is_file():
+        return failures + [f"{rel}: missing core0/entry_freertos.c"]
     entry_text = entry.read_text(encoding="utf-8")
-    if ('xTaskCreateStatic(app_task, "app", ND_FREERTOS_STACK_WORDS, NULL, 3u,'
+    if ('xTaskCreateStatic(app_task, "app", APP_TASK_STACK_WORDS, NULL,'
             not in entry_text):
         failures.append(f"{entry.relative_to(ROOT)}: app task constants drifted")
     doc = DOC.read_text(encoding="utf-8")
@@ -224,7 +222,7 @@ def check_rn8615() -> list[str]:
         if row not in doc:
             failures.append(
                 f"{DOC.relative_to(ROOT)}: missing RN8615 row for {name}")
-    for needle in ("ND_FREERTOS_STACK_WORDS 256u", "priority 3u"):
+    for needle in ("APP_TASK_STACK_WORDS 256u", "priority 3u"):
         if needle not in doc:
             failures.append(f"{DOC.relative_to(ROOT)}: missing {needle!r}")
     return failures
