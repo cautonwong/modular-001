@@ -21,6 +21,7 @@
 | [ADR-0006](0006-rom-budget-100-kib.md) | IDIS ROM 预算 100 KiB | Accepted | 四个镜像以 100 KiB（102,400 B）为上限，不裁 IRQ 传输和 Pack3 功能；链接断言、`ROM_BYTES`、ELF 预算和文档一致性 checker 共同强制 |
 | [ADR-0007](0007-formal-verification-consolidation.md) | 形式化验证收敛 | Accepted | CBMC 是唯一 C 源码有界验证器，十六个变异负例守门；退役 Frama-C/Eva 与 Lean；TLA+ 增加对生产 C 的 trace replay（6/6 模型有回放） |
 | [ADR-0008](0008-stategrid-single-budget-floor.md) | State Grid 单相表 ROM/RAM 物理下限 | Accepted | 非上涨预算实测 ROM 191,100 B（W4-02 收紧；W5-00 实测 190,724 B）/ RAM+stack 28,520 B（87.0%，W0-FIX-2 恢复 ram_target_deferred；W2-02 时为 191,736 B / 33,494 B）；符号级地板 158,882 B（清零全部点名消费者）与 106,115 B（严格非协议）证明 100 KiB 需 W4–W8 重写；ADR-0006 的 100 KiB 只约束 IDIS |
+| [ADR-0009](0009-module-only-architecture.md) | Module-only 架构与多仓演进 | Accepted | `module` 是唯一交付、ownership、版本与发布单位，`component` 概念退役；开发期保持单仓，物理拆仓按 DAG/ROM/真实消费者触发；profiles 归产品线，HAL/闭源二进制/第三方按 module 边界拆分；10 年复现、15 年归档 |
 
 ## 维护规则
 
