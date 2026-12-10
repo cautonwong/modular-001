@@ -347,7 +347,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 
 | ACC-RN8615-HIL | RN8615 真机启动与调试 | 两块镜像烧录到 RN8615 V2 板 | Core0/Core1 串口与 GDB PC 达到预期，LVD 与继电器极性实测 | X | P0 | 本 worktree 无 HIL；只有构建、链接与 ELF 预算证据 |
 | ACC-RN8615-RENODE | RN8615 指令级仿真 | 加载两镜像到 Renode | WCET、休眠单调性与 Mailbox 唤醒通过 | X | P1 | 本树没有 Nuclei N200/N300 的 Renode 平台模型 |
-| ACC-RN8615-THREADX | RN8615 ThreadX 镜像 | 构建 core0 ThreadX 变体 | 链接真实 ThreadX 内核并运行任务 | X | P1 | GNU RISC-V 端口已链接 core0_threadx.elf（11,416 B）；任务运行与 tick 时序无 HIL/Renode 证据 |
+| ACC-RN8615-THREADX | RN8615 ThreadX 镜像 | 构建 core0 ThreadX 变体 | 链接真实 ThreadX 内核并运行任务 | X | P1 | GNU RISC-V 端口已链接 core0_threadx.elf（10,568 B）；任务运行与 tick 时序无 HIL/Renode 证据 |
 
 ## 7. 实施顺序
 

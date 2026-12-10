@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 try:
@@ -189,3 +191,31 @@ def rtos_and_budgets(ctx):
     assert "_tx_timer_interrupt" in port and "ND_RN8615_CLIC_INTATTR" in port
     readme = read(target / "README.md")
     assert "THREADX_KERNEL_DIR" in readme and "ThreadX" in readme
+
+
+@case(
+    "rn8615.linked-images",
+    "the four built ELFs carry their own kernel symbols",
+    ("energy_control", "rtos", "elf", "rn8615"),
+)
+def linked_images(ctx):
+    repo = Path(ctx.harness.root)
+    build = repo / "build" / "ci-rn8615_dualcore"
+    nm = shutil.which("riscv64-unknown-elf-nm")
+    assert nm is not None, "riscv64-unknown-elf-nm is not on PATH"
+    expected = {
+        "core0_baremetal": ("main",),
+        "core0_freertos": ("xTaskCreateStatic", "vTaskStartScheduler",
+                           "freertos_risc_v_trap_handler"),
+        "core0_threadx": ("_tx_initialize_low_level", "_tx_thread_schedule",
+                          "tx_application_define"),
+        "core1": ("main", "nd_amp_core1_ready"),
+    }
+    for image, symbols in expected.items():
+        elf = build / f"{image}.elf"
+        assert elf.is_file(), f"missing {elf}"
+        text = subprocess.check_output([nm, "--defined-only", str(elf)],
+                                       text=True)
+        for symbol in symbols:
+            assert re.search(rf"\b{re.escape(symbol)}$", text, re.MULTILINE), (
+                f"{image}.elf has no {symbol}")
