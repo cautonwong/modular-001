@@ -32,9 +32,9 @@ Zephyr 的 `struct device`、devicetree、`gpio_dt_spec` 和 `k_*` 只留在 inf
 
 出现前三种情况时，仍优先用编译期选择和不同 target 配置。只有最后一种才考虑运行期接口。应用端口仍然保留，因为它解决的是业务代码和产品装配的依赖方向，不是板子切换。
 
-### 1.3 厂商 HAL 和 RTOS 原样放 infra
+### 1.3 厂商 HAL 原样放 infra，RTOS 内核来自环境
 
-厂商给的 SoC HAL、SDK 和 RTOS 可以原封不动放在 `infra/soc/<soc>`、`infra/rtos/<rtos>`。这些目录是平台实现，允许 include 自己的头，也允许保留厂商的文件结构和构建方式。
+厂商给的 SoC HAL 和 SDK 可以原封不动放在 `infra/soc/<soc>`；RTOS 内核来自环境 checkout（`FREERTOS_KERNEL_DIR` 等），源码补丁放 `infra/rtos/overrides/<rtos>/`。这些目录是平台实现，允许 include 自己的头，也允许保留厂商的文件结构和构建方式。RTOS 入口、`FreeRTOSConfig.h` 和任务接线属于 product target。
 
 product/target 直接 include 这些厂商头，直接调用厂商 API，用来实现组件需要的端口。例如 target 的 `metering_input_adapter.c` 调用厂商 ADC，`backlight_adapter.c` 调用 board 的 GPIO。这层适配是产品装配，不是通用抽象。
 
@@ -138,7 +138,7 @@ Zephyr board 实现只 include `<zephyr/drivers/gpio.h>` 和 devicetree 生成�
 
 - 外部 RTOS 内核原样放 `infra/third_party/<rtos>/`；`FreeRTOSConfig.h`、`freertos.c` 和具体调用留在 product target。
 - product/target 是唯一选择和绑定具体 RTOS 的地方。target 可以显式 include 具体 RTOS 头。
-- `infra/rtos/<rtos>` 可以作为具体实现的存放目录，但它不是共享抽象层，也不暴露通用句柄。只有被该 product 的 target 选中时才参与构建。
+- `infra/rtos/` 只保留 README 和可选的 `overrides/<rtos>/`（RTOS 源码补丁）；入口、配置和胶水放 product target，它不是共享抽象层，也不暴露通用句柄。
 - domain、application 和共享组件不 include 具体 RTOS 头。共享组件需要定时、互斥、队列时，由 target 传回调或绑定消费者端口。
 - 当前 baremetal target 直接拥有主循环、context 和端口绑定。
 - Zephyr target 如果真的落地，优先把现有主循环放进一个 Zephyr 线程，只替换节拍、休眠、中断投递这些入口。需要内核对象时，在 Zephyr target 或对应 infra 模块里直接调用 `k_*`。
@@ -161,7 +161,7 @@ rtos: baremetal
 
 产品要换 SoC、board 或 RTOS 时，复制 `targets/<product>` 和构建配置，改具体的 include、源文件列表和初始化代码。复制 product 是预期的分叉方式，不需要在共享代码里加适配层。
 
-换平台时只需要改 target 里实现端口的那些适配函数。端口接口本身不变，共享 application、domain 和 components 也不变。厂商 SoC HAL 和 RTOS 可以原样放在 `infra/soc`、`infra/rtos`，target 直接 include 和调用它们来完成这些适配。
+换平台时只需要改 target 里实现端口的那些适配函数。端口接口本身不变，共享 application、domain 和 components 也不变。厂商 SoC HAL 可以原样放在 `infra/soc`，RTOS 内核来自环境 checkout、补丁放 `infra/rtos/overrides`；target 直接 include 和调用它们来完成这些适配。
 
 这个分叉便宜的前提是 domain、application 和共享组件不 include 具体平台头。只要它们保持干净，换平台只需要改 target 和对应 infra 实现。
 

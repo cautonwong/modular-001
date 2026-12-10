@@ -104,7 +104,7 @@ _Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t), "ali
 
 ## 6. 六大 RTOS 极薄入口、低功耗唤醒与时钟管理
 
-1. **六大 RTOS 与裸机无抽象层接入。** `app_core.c` 只暴露无 OS 依赖的 `app_init()`、`app_post_from_isr()` 与 `app_poll_once()`（单步 WCET <= 2 ms）。裸机及 **FreeRTOS、ThreadX、Zephyr、RTEMS、uC/OS-III、RT-Thread** 各自经 30 到 50 行原生静态 `entry_<mode>.c` 驱动，具体胶水放 `infra/rtos/<rtos>/`，零 `nd_os_port_t`。
+1. **六大 RTOS 与裸机无抽象层接入。** `app_core.c` 只暴露无 OS 依赖的 `app_init()`、`app_post_from_isr()` 与 `app_poll_once()`（单步 WCET <= 2 ms）。裸机及 **FreeRTOS、ThreadX、Zephyr、RTEMS、uC/OS-III、RT-Thread** 各自经 30 到 50 行原生静态 `entry_<mode>.c` 驱动；入口与配置放拥有它的 target，契约编译放 `tests/platform/rtos/<rtos>/`，`infra/rtos/` 只留 README 与可选的 `overrides/`，零 `nd_os_port_t`。
 2. **四态 `power_fsm` 与 `active_mask` 休眠投票。** 异步存储、ESAM、通信、NPU、副核与活跃动态模块在 `app_core` 维护 32 位 `active_mask`；全零且环空时准许进入 WFI/Deep Sleep/Tickless Idle（双核与 NPU 先关断对应电源域）。
 3. **局部快速唤醒与 LSE/LPTIM 单调时基。** 唤醒原因锁存为 `wakeup_reason_t`，电池周期唤醒不开 PLL/NPU 且 `<= 1 ms` 回睡；32.768 kHz LSE 驱动的 LPTIM 单调时基免疫深睡、DFS 动态调频与校时跳变，CSS/LSE 失振自动切内部 RC 并上报 `EVT_CLOCK_FAULT`。
 4. **两层掉电安全存储。** LVD 低压中断触发 `power_fsm -> BROWNOUT_SAVING`，瞬间关断 NPU/副核/射频/背光，仅原子追加写入 `<= 128 B` `brownout_delta_t`（`_Static_assert <= 50% BOARD_HOLDUP_MS`）；双槽快照与 Profile Ring 仅在市电期异步落盘。
@@ -118,7 +118,7 @@ _Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t), "ali
 | 双核 IPC、NPU 推理壳、模块 ABI、异步存储、安全 | `components/<ipc\|ai\|mod_abi\|storage\|security\|services>/` | Static Opaque + 0 全局，无阻塞调用 |
 | 单/双核/NPU SoC 原语（含 MPU/PMP、时钟、电源域） | `infra/soc/<vendor>/<soc>/` | 最小寄存器与中断封装，不感知业务 |
 | 外设与 NPU 器件驱动 | `infra/drivers/<class>/<chip>/` | 非阻塞状态机，零 `device_ops` 注册表 |
-| 六大 RTOS 胶水（含 ThreadX Modules / Zephyr Userspace / dlmodule） | `infra/rtos/<rtos>/`、`infra/third_party/<rtos>/` | 具体胶水，绝不定义共享 `nd_os_port_t` |
+| 六大 RTOS 胶水（含 ThreadX Modules / Zephyr Userspace / dlmodule） | `targets/<line>/<product>/{app,core0}/`、`tests/`；内核 `infra/third_party/<rtos>/`；补丁 `infra/rtos/overrides/` | 具体胶水，绝不定义共享 `nd_os_port_t` |
 | 产品专属 PCB 硬件、时钟树、电源域、MPU 分区与保持窗 | `targets/<line>/<product>/board/` | 1 PCB = 1 目录，绝不共享或复制 |
 | 产品装配、多 RTOS 入口、可选动态模块与模型资产 | `targets/<line>/<product>/{app,core0,core1,modules,models}/` | `wiring_*.c`（静态 `.bss`/TCM/槽位）+ `entry_<mode>.c` |
 

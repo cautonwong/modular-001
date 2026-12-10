@@ -102,16 +102,16 @@ a wild pointer in Partition B can still corrupt Partition A RAM.**
 
 ## 6. Profile M — hardware-isolated dynamic modules
 
-Concrete loader glue lives under `infra/rtos/`:
+Concrete loader glue is test-owned under `tests/unit/rtos/`; a product target that enables modules compiles it alongside its own slot wiring:
 
-- `threadx/module_loader.c`: ThreadX Modules load/unload, the required
+- `tests/unit/rtos/threadx/module_loader.c`: ThreadX Modules load/unload, the required
   `txm_module_kernel_call_dispatcher`, `TXM_MODULE_MEMORY_PROTECTION_ENABLE`
   for MPU regions, and a fault path that restarts only one module. Module
   images are built `-fPIC -msingle-pic-base -mpic-register=r9`.
-- `zephyr/module_loader.c`: LLEXT load/unload and `K_USER` threads; the
+- `tests/unit/rtos/zephyr/module_loader.c`: LLEXT load/unload and `K_USER` threads; the
   target's `__syscall` stub validates the RAM pointer and ACL before
   `nd_mod_kernel_dispatch`.
-- `rtthread/module_loader.c`: `dlmodule` load/exec/destroy wrapper over a
+- `tests/unit/rtos/rtthread/module_loader.c`: `dlmodule` load/exec/destroy wrapper over a
   read-only static slot.
 
 All three are contract-compiled against native API stubs

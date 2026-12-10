@@ -31,7 +31,7 @@
 - 依赖方向按 `domains` -> `components` -> `infra` -> `targets`；用例编排在 `components/services`，协议适配在 `components/protocol`，二者依赖领域契约并通过消费者定义的端口工作。
 - `components` 不得直接依赖 SoC、board、RTOS、target 或产品目录。
 - `targets/<product>` 是唯一装配点：创建对象、绑定端口、启动调度。
-- 平台差异只出现在 `infra/soc`、`infra/drivers`、`infra/rtos` 和产品 board。
+- 平台差异只出现在 `infra/soc`、`infra/drivers`、产品 target（RTOS 入口与配置）和产品 board；`infra/rtos` 只保留 README 和可选的 `overrides/`。
 - 聚合和资源由调用方持入或注入，不读可变全局状态，不由 domain 调用宿主 `malloc`。
 - 存量电表持久化布局必须逐字节兼容；布局偏移由静态断言和回归测试锁定。
 

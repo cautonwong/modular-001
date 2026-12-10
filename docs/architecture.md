@@ -118,7 +118,7 @@ codec 不覆盖它们。<br>
 整体组件化 monorepo 设计见 `docs/monorepo.md`，平台可移植性细节见 `docs/portability.md`。核心约定：
 
 - 产品 = domain profile + protocol adapters + platform(soc + board + rtos)。
-- 平台差异放在 `infra/soc/<soc>`、`targets/<product>/board`、`infra/rtos/<rtos>`。
+- 平台差异放在 `infra/soc/<soc>`、`targets/<product>/board`、product target 的 RTOS 入口与配置；RTOS 源码补丁放 `infra/rtos/overrides/`。
 - domain 和 components 不出现具体 SoC、board、RTOS 的 include 或条件编译。
 - 端口由消费者定义，target 组合根负责绑定。
 - 新增 SoC、board、RTOS 或 domain 只新增目录和组合根，不改已有业务规则。

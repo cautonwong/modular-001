@@ -3,7 +3,9 @@
 状态：2026-12-04，W2-01a 单目标基线。适用于 `targets/metering/idis_single`；裸机和
 FreeRTOS 共用同一个 `app/`，stategrid 是裸机，不在本文范围。依据是《RTOS
 编程中的线程使用模型》工程实践指南 v2.2 的 §1、§5、§6.5、§7、§9、§13；
-本文只记录本项目怎么选、为什么、哪些没做。
+本文只记录本项目怎么选、为什么、哪些没做。FreeRTOS 内核来自外部 checkout
+（`FREERTOS_KERNEL_DIR`），入口和 `FreeRTOSConfig.h` 属于 product target 的
+`app/`；`infra/rtos/` 只保留 README 与可选的 `overrides/`，不放入口或配置。
 
 `tools/checks/check_rtos_model.py` 把下面表格里的配置和任务常量冻结成门禁；任何
 漂移都会让 `check:rtos-model` 失败，必须先改本文和 checker。

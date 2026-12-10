@@ -111,7 +111,7 @@ targets/
 
 端口命名以消费者为中心。例如 dl698 用 `parameter_port` 和 `meter_base_view`，计量用 `metering_energy_store`，显示用 `display_port`。同一个硬件能力可以有多个消费者端口，target 负责把它们绑到同一个实现上。
 
-厂商 SoC HAL 和 RTOS 可以原样放在 `infra/soc`、`infra/rtos`，保留厂商头文件结构和构建方式。product/target 直接 include 和调用它们来实现这些端口。共享 application、domain 和 components 不 include 厂商头，也不调用具体 RTOS API。
+厂商 SoC HAL 可以原样放在 `infra/soc`，保留厂商头文件结构和构建方式；RTOS 内核来自环境 checkout，源码补丁放 `infra/rtos/overrides`。product/target 直接 include 和调用它们来实现这些端口。共享 application、domain 和 components 不 include 厂商头，也不调用具体 RTOS API。
 
 ## 5. 组合根与构建
 
@@ -165,7 +165,7 @@ domain 变体不是复制整套代码，而是组合和参数化。
 
 1. product/target 显式选择具体 RTOS 并直接 include 它的头。不新增通用 RTOS adapter。
 2. 需要内核对象时直接使用该 RTOS 的 API，不把 `k_*` 或 RTOS 句柄带进 domain、application 和共享组件。
-3. `infra/rtos/<rtos>` 可以存放具体实现，但不是共享抽象层，只被对应 product 选中。
+3. `infra/rtos/` 只保留 README 和可选的 `overrides/`（RTOS 源码补丁）；入口和配置放对应 product target，不是共享抽象层。
 4. 换 RTOS 时复制 product target 和构建配置，改具体依赖。不做 adapter。前提是共享 application/domain 不 include 具体 RTOS 头。
 
 新增 domain 或协议：
