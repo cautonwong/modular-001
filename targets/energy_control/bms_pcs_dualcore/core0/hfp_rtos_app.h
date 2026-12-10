@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/* Composition-root contract consumed by every infra/rtos entry: the target
+/* Composition-root contract consumed by every target RTOS entry: the target
  * owns the app core; the entry owns only its native RTOS calls. */
 typedef struct nd_app_core nd_app_core_t;
 

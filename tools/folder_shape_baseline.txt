@@ -62,9 +62,6 @@ domains/telemetry/events/program_* 2
 domains/telemetry/events/record_* 2
 domains/telemetry/events/switch_* 2
 infra/drivers/storage/block/block_* 2
-infra/rtos/rtthread/module_* 2
-infra/rtos/threadx/module_* 2
-infra/rtos/zephyr/module_* 2
 infra/soc/v85xxp/v8500/clock_* 2
 infra/soc/v85xxp/v8500/lib_* 3
 infra/soc/v85xxp/v8500/time_* 2

@@ -1,5 +1,0 @@
-name: infra.rtos.rtems
-version: 0.1.0
-layer: infra
-paths: [infra/rtos/rtems]
-dependencies: []
