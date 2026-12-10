@@ -16,7 +16,7 @@ static int scheduler_one(nd_idis_scheduler_state_t *state,
                          const nd_datetime_t *now, uint8_t calendar_index)
 {
     if (state == NULL || calendar == NULL || scripts == NULL || port == NULL
-        || now == NULL) {
+        || now == NULL || calendar_index >= ND_IDIS_SCHEDULER_MAX_CALENDARS) {
         return -1;
     }
     const nd_calendar_bank_t *bank = nd_calendar_active_bank(nd_activity_calendar_of_const(&calendar->calendar));
@@ -35,22 +35,26 @@ static int scheduler_one(nd_idis_scheduler_state_t *state,
         return 0;
     }
     uint8_t action_index = (uint8_t)(action - day->actions);
-    if (state->valid && state->year == now->year && state->month == now->month
-        && state->day == now->day && state->hour == now->hour
-        && state->minute == now->minute
-        && state->action_index == action_index
-        && state->calendar_index == calendar_index) {
+    uint8_t bit = (uint8_t)(1u << calendar_index);
+    /* One dedup slot per calendar: another calendar firing in the same
+     * minute must not make this one fire again. */
+    if ((state->fired_mask & ND_IDIS_SCHEDULER_VALID) == 0u
+        || state->year != now->year || state->month != now->month
+        || state->day != now->day || state->hour != now->hour
+        || state->minute != now->minute) {
+        state->year = now->year;
+        state->month = now->month;
+        state->day = now->day;
+        state->hour = now->hour;
+        state->minute = now->minute;
+        state->fired_mask = ND_IDIS_SCHEDULER_VALID;
+    } else if (((state->fired_mask & bit) != 0u)
+               && (state->action_index[calendar_index] == action_index)) {
         return 0;
     }
     /* Mark first so a failing script is not retried on every tick. */
-    state->year = now->year;
-    state->month = now->month;
-    state->day = now->day;
-    state->hour = now->hour;
-    state->minute = now->minute;
-    state->action_index = action_index;
-    state->calendar_index = calendar_index;
-    state->valid = 1;
+    state->action_index[calendar_index] = action_index;
+    state->fired_mask = (uint8_t)(state->fired_mask | bit);
     nd_obis_t ln = {
         .a = action->script_ln[0],
         .b = action->script_ln[1],
@@ -85,7 +89,8 @@ int nd_idis_scheduler_on_second_multi(
     const nd_script_state_t *scripts, void *port,
     uint8_t client_sap, const nd_datetime_t *now)
 {
-    if (calendars == NULL || count == 0) {
+    if (calendars == NULL || count == 0
+        || count > ND_IDIS_SCHEDULER_MAX_CALENDARS) {
         return -1;
     }
     int fired = 0;

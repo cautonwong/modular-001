@@ -102,6 +102,20 @@ static void test_demand_averages_the_most_recent_slides(void)
     TEST_ASSERT_EQUAL_UINT32(120, nd_demand_value(demand));
 }
 
+/* Fifteen 400 MW slides sum past uint32; the average must stay exact. */
+static void test_demand_large_values_do_not_overflow_the_sum(void)
+{
+    static uint32_t big_slides[15];
+    nd_demand_config_t config = {15, 1, 15, 0, big_slides};
+    nd_demand_t *demand = nd_demand_init(&storage, &config);
+
+    TEST_ASSERT_NOT_NULL(demand);
+    for (int minute = 0; minute < 15; minute++) {
+        run_minute(demand, 400000000);
+    }
+    TEST_ASSERT_EQUAL_UINT32(400000000u, nd_demand_value(demand));
+}
+
 static void test_negative_power_counts_by_magnitude(void)
 {
     nd_demand_t *demand = init_default();
@@ -153,6 +167,7 @@ int main(void)
     RUN_TEST(test_init_uses_caller_storage_for_backing_slides);
     RUN_TEST(test_demand_ramps_up_over_the_window);
     RUN_TEST(test_demand_averages_the_most_recent_slides);
+    RUN_TEST(test_demand_large_values_do_not_overflow_the_sum);
     RUN_TEST(test_negative_power_counts_by_magnitude);
     RUN_TEST(test_mode_one_waits_for_a_full_period);
     RUN_TEST(test_snapshot_reset_and_next_period);

@@ -197,10 +197,12 @@ static int commit(metering_state_t *state)
     return legacy_energy_persist(nd_pulse_snapshot_port(&snapshot), state);
 }
 
+static legacy_energy_workspace_t restore_workspace;
+
 static int restore(metering_state_t *state)
 {
     return legacy_energy_restore(nd_pulse_snapshot_port(&snapshot), &sources,
-                                 state);
+                                 state, &restore_workspace);
 }
 
 static void reboot(void)

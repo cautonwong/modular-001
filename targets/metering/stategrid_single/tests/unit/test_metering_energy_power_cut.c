@@ -18,6 +18,7 @@ static void test_power_cut_during_the_restore_window_keeps_the_durable_book(void
     ledger = harness_bind();
 
     harness.fault.fail_reads = 1;
+    TEST_ASSERT_EQUAL_INT(-1, harness_service());
     (void)metering_energy_add(ledger, ND_ENERGY_FORWARD,
                               40u * HARNESS_PULSES_PER_STEP);
 
@@ -26,6 +27,7 @@ static void test_power_cut_during_the_restore_window_keeps_the_durable_book(void
     harness_reboot();
     ledger = harness_bind();
 
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(5, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                    1, ND_ENERGY_RES_0_01_KWH));
 }

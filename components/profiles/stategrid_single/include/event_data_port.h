@@ -36,6 +36,11 @@ int nd_event_capture_value(void *ctx, uint16_t record_id, uint32_t capture_key,
                            uint16_t capacity);
 int nd_event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out);
 int nd_event_report_committed(void *ctx, uint16_t record_id);
+/* The event record pass posts the record id instead of running the report
+ * commit inline; the top-level loop calls the step once per pass and the
+ * adapter runs nd_event_report_committed for the oldest pending id. */
+int nd_event_report_commit_post(void *ctx, uint16_t record_id);
+int nd_event_report_commit_step(void *ctx);
 int nd_event_record_id_from_oad(void *ctx, uint32_t oad, uint16_t *record_id);
 int nd_event_clear_info(void *ctx, uint16_t record_id,
                         nd_event_clear_info_t *out);

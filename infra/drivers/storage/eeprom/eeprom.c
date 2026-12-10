@@ -58,6 +58,12 @@ nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
         return NULL;
     }
     dev->config = *config;
+    /* The bus port carries a 16-bit address, so the useful capacity stops at
+     * 64 KiB; clamping here makes the existing range checks reject the
+     * unaddressable upper half instead of aliasing it onto address zero. */
+    if (dev->config.size > 0x10000u) {
+        dev->config.size = 0x10000u;
+    }
     if (dev->config.page_write_ms == 0u) {
         dev->config.page_write_ms = ND_EEPROM_DEFAULT_PAGE_WRITE_MS;
     }

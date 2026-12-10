@@ -167,8 +167,12 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
     uint8_t min_phase = 1;
     uint8_t max_phase = 1;
     int64_t sum = 0;
-    uint8_t phases = state->config.phase_count == 0 ? 3
-                                                    : state->config.phase_count;
+    /* The caller always passes the three-phase array; a configured count
+     * above three must not read past it. */
+    uint8_t phases = state->config.phase_count;
+    if (phases == 0u || phases > 3u) {
+        phases = 3u;
+    }
     for (uint8_t phase = 0; phase < phases; phase++) {
         if (voltage[phase].value < min_voltage) {
             min_voltage = voltage[phase].value;
@@ -234,10 +238,11 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
         }
     }
     if (phases == 3 && state->config.unbalance_permille > 0) {
-        int32_t average = (int32_t)(sum / phases);
-        int32_t deviation = 0;
+        /* 64-bit: deviation * 1000 overflows int32 for realistic kV values. */
+        int64_t average = sum / phases;
+        int64_t deviation = 0;
         for (uint8_t phase = 0; phase < phases; phase++) {
-            int32_t diff = voltage[phase].value - average;
+            int64_t diff = voltage[phase].value - average;
             if (diff < 0) {
                 diff = -diff;
             }
@@ -245,7 +250,9 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
                 deviation = diff;
             }
         }
-        int32_t permille = average == 0 ? 0 : deviation * 1000 / average;
+        int32_t permille = average == 0
+                               ? 0
+                               : (int32_t)(deviation * 1000 / average);
         uint8_t unbalance = permille > state->config.unbalance_permille;
         if (debounce(&state->unbalance_count, &state->unbalance_active,
                      other_time, unbalance)) {

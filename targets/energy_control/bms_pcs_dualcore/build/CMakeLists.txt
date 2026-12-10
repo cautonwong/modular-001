@@ -101,6 +101,14 @@ target_include_directories(hfp_freertos PRIVATE
     ${FREERTOS}/include
     ${FREERTOS_PORT}
     ${CORE0})
+# The hand-written port assembly loads its literals PC-relative; compiling it
+# into the whole-program LTO unit at the product's default -O0 let a literal
+# pool land more than 4 KiB away (assembler "offset out of range" once the
+# closure grew). Keep the vendor port files out of LTO; they are asm-level
+# wrappers and lose nothing from it.
+set_source_files_properties(
+    ${FREERTOS_PORT}/port.c ${FREERTOS_PORT}/portasm.c
+    PROPERTIES COMPILE_OPTIONS "-fno-lto")
 
 # Core 0 app sources compile into the executable's own analysis directory;
 # that is the layout the W3-02 measured budgets were taken with.

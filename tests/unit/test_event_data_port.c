@@ -362,6 +362,23 @@ static void test_capture_list_copies_count_and_keys(void)
     TEST_ASSERT_EQUAL_UINT32(1, list[0]);
 }
 
+static void test_capture_list_full_capacity_writes_in_place(void)
+{
+    uint32_t list[51];
+
+    memset(list, 0, sizeof(list));
+    capture_list_out[0] = 3;
+    TEST_ASSERT_EQUAL_INT(0, nd_event_capture_list(&context, 0, list, 51));
+    TEST_ASSERT_EQUAL_UINT32(3, list[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x20220200, list[1]);
+    TEST_ASSERT_EQUAL_HEX32(0x20210200, list[2]);
+
+    /* A source count above capacity - 1 is clamped without a scratch copy. */
+    capture_list_out[0] = 60;
+    TEST_ASSERT_EQUAL_INT(0, nd_event_capture_list(&context, 0, list, 51));
+    TEST_ASSERT_EQUAL_UINT32(50, list[0]);
+}
+
 static void test_capture_value_uses_payload_match(void)
 {
     static const uint8_t payload[] = {
@@ -477,6 +494,43 @@ static void test_report_committed_start_and_end(void)
 }
 
 
+static void test_report_commit_queue_drains_one_per_step(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_commit_step(&context));
+    TEST_ASSERT_EQUAL_INT(1, nd_event_report_commit_post(&context, 0));
+    TEST_ASSERT_EQUAL_INT(1, nd_event_report_commit_post(&context, MinuteFreeze1));
+
+    /* The step runs the legacy commit for the oldest id and returns its
+     * result; the pass that posts two ids drains them over two passes. */
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_commit_step(&context));
+    TEST_ASSERT_EQUAL_INT(1, report_645_calls);
+    TEST_ASSERT_EQUAL_HEX32(0x30220200 | (1u << 13), report_3320_oad);
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_commit_step(&context));
+    TEST_ASSERT_EQUAL_INT(1, report_645_calls);
+    TEST_ASSERT_EQUAL_HEX32(0x50020200 | (4u << 13), report_3320_oad);
+    TEST_ASSERT_EQUAL_INT(0, nd_event_report_commit_step(&context));
+}
+
+static void test_report_commit_queue_drops_oldest_when_full(void)
+{
+    uint8_t i;
+
+    for (i = 0; i < STG_REPORT_COMMIT_QUEUE; i++) {
+        TEST_ASSERT_EQUAL_INT(1,
+                              nd_event_report_commit_post(&context,
+                                                          (uint16_t)(0x100u + i)));
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, context.work.commit_head);
+    TEST_ASSERT_EQUAL_UINT8(1, context.work.commit_tail);
+    TEST_ASSERT_EQUAL_HEX16(0x101, context.work.commit_id[context.work.commit_tail]);
+
+    TEST_ASSERT_EQUAL_INT(1, nd_event_report_commit_post(&context, 0x200));
+    TEST_ASSERT_EQUAL_UINT8(1, context.work.commit_head);
+    TEST_ASSERT_EQUAL_UINT8(2, context.work.commit_tail);
+    TEST_ASSERT_EQUAL_HEX16(0x102, context.work.commit_id[context.work.commit_tail]);
+    TEST_ASSERT_EQUAL_HEX16(0x200, context.work.commit_id[0]);
+}
+
 static void test_record_id_from_oad_and_clear_info(void)
 {
     uint16_t record_id = 0xFFFF;
@@ -536,6 +590,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_record_mode_and_slot);
     RUN_TEST(test_capture_list_copies_count_and_keys);
+    RUN_TEST(test_capture_list_full_capacity_writes_in_place);
     RUN_TEST(test_capture_value_uses_payload_match);
     RUN_TEST(test_capture_value_encodes_and_converts);
     RUN_TEST(test_capture_value_invisible_end_mode_keeps_bytes);
@@ -543,6 +598,8 @@ int main(void)
     RUN_TEST(test_sequence_next_minute_uses_ram);
     RUN_TEST(test_sequence_next_parameter_round_trip);
     RUN_TEST(test_report_committed_start_and_end);
+    RUN_TEST(test_report_commit_queue_drains_one_per_step);
+    RUN_TEST(test_report_commit_queue_drops_oldest_when_full);
     RUN_TEST(test_record_id_from_oad_and_clear_info);
     RUN_TEST(test_report_switch_cleared_sets_bit);
     RUN_TEST(test_close_payload_layout);

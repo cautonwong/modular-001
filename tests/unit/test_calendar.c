@@ -20,6 +20,9 @@ static void test_days_in_month_honours_leap_years(void)
     TEST_ASSERT_EQUAL_UINT8(31, nd_calendar_days_in_month(1, 2024));
     TEST_ASSERT_EQUAL_UINT8(29, nd_calendar_days_in_month(2, 2024));
     TEST_ASSERT_EQUAL_UINT8(28, nd_calendar_days_in_month(2, 2023));
+    TEST_ASSERT_EQUAL_UINT8(29, nd_calendar_days_in_month(2, 2000));
+    TEST_ASSERT_EQUAL_UINT8(28, nd_calendar_days_in_month(2, 2100));
+    TEST_ASSERT_EQUAL_UINT8(29, nd_calendar_days_in_month(2, 2400));
     TEST_ASSERT_EQUAL_UINT8(30, nd_calendar_days_in_month(4, 2024));
     TEST_ASSERT_EQUAL_UINT8(0, nd_calendar_days_in_month(13, 2024));
 }
@@ -63,8 +66,13 @@ static void test_total_day_matches_legacy_formula(void)
     TEST_ASSERT_EQUAL_UINT32(426, nd_calendar_total_day(1, 3, 2001));
     TEST_ASSERT_EQUAL_UINT32(1522, nd_calendar_total_day(1, 3, 2004));
     TEST_ASSERT_EQUAL_UINT32(8893, nd_calendar_total_day(6, 5, 2024));
-    /* Legacy two-digit year formula repeats every 100 years. */
-    TEST_ASSERT_EQUAL_UINT32(1, nd_calendar_total_day(1, 1, 2100));
+    /* The four-digit year keeps 2100 distinct: 100 years, 25 leaps. */
+    TEST_ASSERT_EQUAL_UINT32(36526, nd_calendar_total_day(1, 1, 2100));
+    TEST_ASSERT_EQUAL_UINT32(36526 + 59, nd_calendar_total_day(1, 3, 2100));
+    /* Out-of-domain inputs fail closed. */
+    TEST_ASSERT_EQUAL_UINT32(0, nd_calendar_total_day(1, 0, 2026));
+    TEST_ASSERT_EQUAL_UINT32(0, nd_calendar_total_day(1, 13, 2026));
+    TEST_ASSERT_EQUAL_UINT32(0, nd_calendar_total_day(1, 1, 1999));
 }
 
 static void test_total_minutes_combines_day_hour_and_minute(void)
@@ -150,6 +158,31 @@ static void test_add_seconds_handles_day_boundary(void)
     TEST_ASSERT_EQUAL_UINT8(10, out.hour);
 }
 
+/* 2099 rolls into 2100, not back to 2000, and 2100 has no Feb 29. */
+static void test_add_seconds_crosses_into_2100(void)
+{
+    nd_datetime_t datetime = {59, 59, 23, 31, 12, 2099};
+    nd_datetime_t out;
+
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_add_seconds(&datetime, 1, &out));
+    TEST_ASSERT_EQUAL_UINT16(2100, out.year);
+    TEST_ASSERT_EQUAL_UINT8(1, out.month);
+    TEST_ASSERT_EQUAL_UINT8(1, out.day);
+    TEST_ASSERT_EQUAL_UINT8(0, out.hour);
+    TEST_ASSERT_EQUAL_UINT8(0, out.minute);
+    TEST_ASSERT_EQUAL_UINT8(0, out.second);
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_add_seconds(&out, 1, &datetime));
+    TEST_ASSERT_EQUAL_UINT16(2100, datetime.year);
+    TEST_ASSERT_EQUAL_UINT8(1, datetime.day);
+    TEST_ASSERT_EQUAL_UINT8(1, datetime.second);
+
+    nd_datetime_t feb28 = {0, 0, 0, 28, 2, 2100};
+    TEST_ASSERT_EQUAL_INT(0, nd_calendar_add_seconds(&feb28, 86400, &out));
+    TEST_ASSERT_EQUAL_UINT8(3, out.month);
+    TEST_ASSERT_EQUAL_UINT8(1, out.day);
+    TEST_ASSERT_EQUAL_UINT16(2100, out.year);
+}
+
 static void test_from_elapsed_keeps_time_legal_across_days(void)
 {
     nd_datetime_t out;
@@ -213,6 +246,7 @@ int main(void)
     RUN_TEST(test_rtc_bcd_uses_two_digit_year);
     RUN_TEST(test_weekday_matches_the_legacy_formula);
     RUN_TEST(test_add_seconds_handles_day_boundary);
+    RUN_TEST(test_add_seconds_crosses_into_2100);
     RUN_TEST(test_from_elapsed_keeps_time_legal_across_days);
     RUN_TEST(test_every_day_round_trips_for_a_century);
     return UNITY_END();

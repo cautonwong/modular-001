@@ -40,8 +40,14 @@ int16_t verify_data(stategrid_context_t *instance, uint8_t device_name, uint32_t
     uint16_t coordinate[4][2] = { {0,0}, {0,0}, {0,0}, {0,0} };
     uint16_t checksum = 0xA5A5, rchecksum = 0;
     uint16_t i, u_len, s, m, n, k, cnt;
-    uint8_t s_buf[128];
+    /* Same instance window as update_verify: an indexed read or write never
+     * overlaps another one, and the window must stay off the deep call paths. */
+    uint8_t *s_buf;
 
+    if (instance == NULL) {
+        return -1;
+    }
+    s_buf = instance->work.verify;
     if (len < 2) {
         return -1;
     }
@@ -50,8 +56,8 @@ int16_t verify_data(stategrid_context_t *instance, uint8_t device_name, uint32_t
         uint16_t copy = 0;
 
         res_conditions_true(0x00 > nd_storage_read(instance, device_name, addr, s_buf, len), -1);
-        if (offset < len && offset < sizeof(s_buf)) {
-            copy = (uint16_t)(sizeof(s_buf) - offset);
+        if (offset < len && offset < sizeof(instance->work.verify)) {
+            copy = (uint16_t)(sizeof(instance->work.verify) - offset);
             if (copy > len - offset) {
                 copy = (uint16_t)(len - offset);
             }
@@ -131,8 +137,15 @@ int16_t update_verify(stategrid_context_t *instance, uint8_t device_name, uint32
     uint16_t coordinate[4][2] = { {0,0}, {0,0}, {0,0}, {0,0} };
     uint16_t checksum = 0xA5A5;
     uint16_t i,u_len,s, m, n, k, cnt;
-    uint8_t s_buf[128];
+    /* The 128-byte window lives in the instance work area: every indexed
+     * write runs while no other verify is in flight, and keeping it off the
+     * stack takes it out of the report/commit worst-case path. */
+    uint8_t *s_buf;
 
+    if (instance == NULL) {
+        return -1;
+    }
+    s_buf = instance->work.verify;
     if (len < 2) {
         return -1;
     }
@@ -141,8 +154,8 @@ int16_t update_verify(stategrid_context_t *instance, uint8_t device_name, uint32
         uint16_t copy = 0;
 
         res_conditions_true(0x00 > nd_storage_read(instance, device_name, addr, s_buf, len), -1);
-        if (offset < sizeof(s_buf)) {
-            copy = (uint16_t)(sizeof(s_buf) - offset);
+        if (offset < sizeof(instance->work.verify)) {
+            copy = (uint16_t)(sizeof(instance->work.verify) - offset);
             if (copy > size) {
                 copy = size;
             }
@@ -1090,10 +1103,18 @@ static int16_t log_output_engine(stategrid_context_t *instance, uint32_t index, 
 
 int16_t _Data_handling(stategrid_context_t *instance, uint32_t addr_a, uint32_t addr_b, int32_t len, struct block_device_t* device)
 {
-    uint8_t buf[256];
+    /* The sector-copy window lives in the instance work area. The only caller
+     * is the log rollback, which never runs inside the event record pass, so
+     * the record member is free. */
+    uint8_t *buf;
     uint16_t size = 0;
     int32_t offset = 0, s_len = len;
     uint64_t step;
+
+    if (instance == NULL) {
+        return -1;
+    }
+    buf = instance->work.work.record.data;
 
     res_conditions_true(0x00 > nd_storage_read(instance, device->device_name, addr_b + 4096, (uint8_t *)&step, 8), -1);
     if((step != 0xFCFCFCFCFCFCFCFC) && (step != 0xF8F8F8F8F8F8F8F8) && (step != 0xFFFFFFFFFFFFFFFF) &&

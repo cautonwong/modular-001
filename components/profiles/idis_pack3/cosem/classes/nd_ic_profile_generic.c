@@ -361,7 +361,15 @@ static int compare_value(const uint8_t *left, uint8_t left_length,
         || ls != rs) {
         return -1;
     }
-    *result = l < r ? -1 : (l > r ? 1 : 0);
+    if (ls == 0) {
+        /* Unsigned LONG64 values above INT64_MAX are held as their raw bits;
+         * compare them in the unsigned domain instead of as negatives. */
+        uint64_t lu = (uint64_t)l;
+        uint64_t ru = (uint64_t)r;
+        *result = lu < ru ? -1 : (lu > ru ? 1 : 0);
+    } else {
+        *result = l < r ? -1 : (l > r ? 1 : 0);
+    }
     return 0;
 }
 
@@ -470,7 +478,15 @@ static int write_delta(nd_axdr_writer_t *out, const uint8_t *current,
         return 0;
     }
     if (current_signed) {
-        int64_t delta = current_value - previous_value;
+        /* Signed subtraction overflows for e.g. INT64_MAX - (-1). Do it in
+         * unsigned arithmetic and reject a delta whose true value does not
+         * fit, using the sign relation as the overflow test. */
+        uint64_t unsigned_delta = (uint64_t)current_value
+                                  - (uint64_t)previous_value;
+        int64_t delta = (int64_t)unsigned_delta;
+        if ((current_value >= previous_value) != (delta >= 0)) {
+            return 0;
+        }
         if (delta >= -128 && delta <= 127) {
             nd_axdr_put_tag(out, ND_AXDR_DELTA_INTEGER);
             nd_axdr_put_u8(out, (uint8_t)(int8_t)delta);

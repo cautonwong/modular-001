@@ -2,9 +2,26 @@
 
 #include <string.h>
 
-static int time_key(const nd_clock_datetime_t *rule)
+/* DLMS encodes a recurring "last Sunday of the month" rule as day 0xFE. */
+static uint8_t last_sunday_of_month(uint8_t month, uint16_t year)
 {
-    return ((int)rule->month * 32 + rule->day) * 86400
+    uint8_t last = nd_calendar_days_in_month(month, year);
+    uint8_t weekday = nd_calendar_weekday(last, month, year);
+
+    return (uint8_t)(last - weekday);
+}
+
+static uint8_t rule_day(const nd_clock_datetime_t *rule, uint16_t year)
+{
+    if (rule->day == 0xFEu && rule->month >= 1u && rule->month <= 12u) {
+        return last_sunday_of_month(rule->month, year);
+    }
+    return rule->day;
+}
+
+static int time_key(const nd_clock_datetime_t *rule, uint8_t day)
+{
+    return ((int)rule->month * 32 + day) * 86400
         + (int)rule->hour * 3600 + (int)rule->minute * 60 + rule->second;
 }
 
@@ -15,13 +32,13 @@ static int local_key(const nd_datetime_t *time)
 }
 
 static int rule_matches(const nd_clock_datetime_t *rule,
-                        const nd_datetime_t *time)
+                        const nd_datetime_t *time, uint8_t day)
 {
     if (!(rule->wildcard_mask & ND_CLOCK_WILD_MONTH)
         && rule->month != time->month) {
         return 0;
     }
-    if (!(rule->wildcard_mask & ND_CLOCK_WILD_DAY) && rule->day != time->day) {
+    if (!(rule->wildcard_mask & ND_CLOCK_WILD_DAY) && day != time->day) {
         return 0;
     }
     if (!(rule->wildcard_mask & ND_CLOCK_WILD_HOUR)
@@ -53,14 +70,17 @@ int nd_clock_dst_active(const nd_clock_config_t *config,
     if (config == NULL || local_time == NULL || !config->daylight_enabled) {
         return 0;
     }
-    if (rule_matches(&config->daylight_begin, local_time)) {
+    uint8_t begin_day = rule_day(&config->daylight_begin, local_time->year);
+    uint8_t end_day = rule_day(&config->daylight_end, local_time->year);
+
+    if (rule_matches(&config->daylight_begin, local_time, begin_day)) {
         return 1;
     }
-    if (rule_matches(&config->daylight_end, local_time)) {
+    if (rule_matches(&config->daylight_end, local_time, end_day)) {
         return 0;
     }
-    int begin = time_key(&config->daylight_begin);
-    int end = time_key(&config->daylight_end);
+    int begin = time_key(&config->daylight_begin, begin_day);
+    int end = time_key(&config->daylight_end, end_day);
     int now = local_key(local_time);
     if (begin == end) {
         return 0;

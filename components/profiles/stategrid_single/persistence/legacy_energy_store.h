@@ -6,6 +6,15 @@
 #include "domains/common/store.h"
 #include "domains/metering/metering.h"
 #include "domains/metering/pulse_store.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+
+/* Caller-owned restore workspace. The target keeps one in its instance work
+ * area so the one-time adoption does not spend a kilobyte of stack at a deep
+ * call site; the record buffer is reused by the sequential source reads. */
+typedef struct legacy_energy_workspace {
+    legacy_energy_record_t record;
+    nd_metering_snapshot_t snapshot;
+} legacy_energy_workspace_t;
 
 int legacy_energy_load(const nd_store_t *store, uint32_t block_offset,
                        metering_state_t *state);
@@ -44,7 +53,8 @@ typedef struct {
  * base. */
 int legacy_energy_restore(nd_pulse_store_t *store,
                           const legacy_energy_sources_t *sources,
-                          metering_state_t *state);
+                          metering_state_t *state,
+                          legacy_energy_workspace_t *workspace);
 
 /* Commit the current book as one whole 172-byte record. */
 int legacy_energy_persist(nd_pulse_store_t *store,

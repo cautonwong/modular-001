@@ -106,6 +106,7 @@ static void test_single_slot_read_fault_keeps_the_meter_fail_closed(void)
     harness.fault.read_fail_bytes = ND_PULSE_SNAPSHOT_HEADER_BYTES;
     ledger = harness_bind();
 
+    TEST_ASSERT_EQUAL_INT(-1, harness_service());
     TEST_ASSERT_EQUAL_INT64(0, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_UINT8(1u, harness.instance.storage_fault);
@@ -117,6 +118,7 @@ static void test_single_slot_read_fault_keeps_the_meter_fail_closed(void)
     /* The valid older slot is not adopted; the retry reads the newer one only
      * after the media recovers. */
     harness.fault.fail_read_range = 0;
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(7, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_INT(0, metering_energy_restore_pending(&harness.instance));
@@ -136,6 +138,7 @@ static void test_persistent_ec2_energy_read_fault_stays_pending_until_recovered(
     ec2_fail = 1;
     ledger = harness_bind();
 
+    TEST_ASSERT_EQUAL_INT(-1, harness_service());
     TEST_ASSERT_EQUAL_INT64(0, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_UINT8(1u, harness.instance.storage_fault);
@@ -143,6 +146,7 @@ static void test_persistent_ec2_energy_read_fault_stays_pending_until_recovered(
     TEST_ASSERT_EQUAL_INT(-1, metering_energy_clear(ledger));
 
     ec2_fail = 0;
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(5, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_INT(0, metering_energy_restore_pending(&harness.instance));
@@ -171,6 +175,7 @@ static void test_torn_store_ec2_energy_fault_recovers_the_mirror_with_a_fault(vo
     harness_reboot();
     ledger = harness_bind();
 
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(2, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_UINT8(1u, harness.instance.storage_fault);
@@ -181,6 +186,7 @@ static void test_torn_store_ec2_energy_fault_recovers_the_mirror_with_a_fault(vo
     /* The degraded value is committed; a later successful EC2 read does not
      * rewrite the base. */
     ec2_fail = 0;
+    TEST_ASSERT_EQUAL_INT(0, harness_service());
     TEST_ASSERT_EQUAL_INT64(2, metering_energy_read(ledger, ND_ENERGY_FORWARD,
                                                     1, ND_ENERGY_RES_0_01_KWH));
     TEST_ASSERT_EQUAL_UINT8(1u, harness.instance.storage_fault);

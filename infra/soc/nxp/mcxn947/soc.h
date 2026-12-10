@@ -62,6 +62,7 @@ void nd_mcxn947_power_gate(nd_mcxn947_power_domain_t domain, int on);
 
 void nd_mcxn947_mpu_setup(void);
 
+#define ND_MCXN947_LPTIM_BITS 16u
 void nd_mcxn947_lptim_start(void);
 uint32_t nd_mcxn947_lptim_raw(void);
 int nd_mcxn947_lptim_is_lse(void);

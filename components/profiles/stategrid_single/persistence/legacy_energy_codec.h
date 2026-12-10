@@ -17,6 +17,13 @@ void legacy_energy_encode(const nd_metering_snapshot_t *snapshot,
                           legacy_energy_record_t *record);
 void legacy_energy_decode(const legacy_energy_record_t *record,
                           nd_metering_snapshot_t *snapshot);
+/* Half decoders for adoption: a torn record may supply only one half, and the
+ * caller must keep the previously adopted half intact. */
+void legacy_energy_decode_energy(const legacy_energy_record_t *record,
+                                 nd_energy_channel_t *forward,
+                                 nd_energy_channel_t *reverse);
+void legacy_energy_decode_month(const legacy_energy_record_t *record,
+                                nd_energy_amount_t *month);
 
 uint32_t legacy_energy_checksum(const uint8_t *data, size_t length);
 void legacy_energy_seal(legacy_energy_record_t *record);

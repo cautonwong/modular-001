@@ -100,12 +100,6 @@ static int read_backup_month(const legacy_energy_sources_t *sources,
                          sizeof(*record) - energy_bytes);
 }
 
-typedef struct {
-    const legacy_energy_record_t *record;
-    uint8_t energy_read;
-    uint8_t month_read;
-} legacy_source_t;
-
 /* Mirror Check_EC_recover: the power-off record is authoritative only while
  * the flag is set; once a boot consumed it, EC2 is the newer backup. Valid
  * and torn halves are adopted independently, so a torn half of one source
@@ -114,15 +108,12 @@ typedef struct {
  * and on a torn snapshot the EC1 fallback is recovered but reported through
  * *degraded because the total may regress to the last power-off value. */
 static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
-                               nd_metering_snapshot_t *snapshot, int torn,
+                               nd_metering_snapshot_t *snapshot,
+                               legacy_energy_record_t *record, int torn,
                                int *degraded)
 {
-    legacy_energy_record_t poweroff;
-    legacy_energy_record_t backup;
-    legacy_source_t order[2];
-    nd_metering_snapshot_t part;
     uint16_t flag = 0;
-    int poweroff_read;
+    int poweroff_read = -1;
     int backup_energy_read = -1;
     int backup_month_read = -1;
     int energy = 0;
@@ -136,41 +127,44 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
          * regress the total, so surface the fault and retry later. */
         return -1;
     }
-    poweroff_read = read_poweroff_record(sources, &poweroff);
-    if (sources->backup != NULL) {
-        /* The parameter manager reports a bad item checksum the same way as a
-         * bus error, so an unreadable EC2 item means "no valid backup". */
-        backup_energy_read = read_backup_energy(sources, &backup);
-        backup_month_read = read_backup_month(sources, &backup);
-    }
-
-    order[0] = (legacy_source_t){ &poweroff, (uint8_t)(poweroff_read == 0),
-                                  (uint8_t)(poweroff_read == 0) };
-    order[1] = (legacy_source_t){ &backup, (uint8_t)(backup_energy_read == 0),
-                                  (uint8_t)(backup_month_read == 0) };
-    if (flag != LEGACY_POWEROFF_FLAG) {
-        legacy_source_t tmp = order[0];
-
-        order[0] = order[1];
-        order[1] = tmp;
-    }
 
     memset(snapshot, 0, sizeof(*snapshot));
-    for (uint8_t index = 0; index < 2; index++) {
-        const legacy_source_t *source = &order[index];
+    /* One record buffer serves every source read, so each source's valid
+     * halves are decoded before the next read. The flag picks the priority:
+     * the unconsumed power-off record, otherwise the EC2 backup. Both EC2
+     * halves are read even when already adopted, because a persistent EC2
+     * energy read fault must stay visible to the first-boot check below. */
+    for (uint8_t pass = 0; pass < 2; pass++) {
+        int poweroff_pass = (flag == LEGACY_POWEROFF_FLAG)
+                                ? (pass == 0) : (pass == 1);
 
-        if (!energy && source->energy_read
-            && legacy_energy_valid_energy(source->record)) {
-            legacy_energy_decode(source->record, &part);
-            snapshot->forward = part.forward;
-            snapshot->reverse = part.reverse;
-            energy = 1;
-        }
-        if (!month && source->month_read
-            && legacy_energy_valid_month(source->record)) {
-            legacy_energy_decode(source->record, &part);
-            snapshot->month = part.month;
-            month = 1;
+        if (poweroff_pass) {
+            poweroff_read = read_poweroff_record(sources, record);
+            if ((poweroff_read == 0) && !energy
+                && legacy_energy_valid_energy(record)) {
+                legacy_energy_decode_energy(record, &snapshot->forward,
+                                            &snapshot->reverse);
+                energy = 1;
+            }
+            if ((poweroff_read == 0) && !month
+                && legacy_energy_valid_month(record)) {
+                legacy_energy_decode_month(record, &snapshot->month);
+                month = 1;
+            }
+        } else if (sources->backup != NULL) {
+            backup_energy_read = read_backup_energy(sources, record);
+            if ((backup_energy_read == 0) && !energy
+                && legacy_energy_valid_energy(record)) {
+                legacy_energy_decode_energy(record, &snapshot->forward,
+                                            &snapshot->reverse);
+                energy = 1;
+            }
+            backup_month_read = read_backup_month(sources, record);
+            if ((backup_month_read == 0) && !month
+                && legacy_energy_valid_month(record)) {
+                legacy_energy_decode_month(record, &snapshot->month);
+                month = 1;
+            }
         }
     }
 
@@ -213,24 +207,28 @@ static int persist_snapshot(nd_pulse_store_t *store,
 
 int legacy_energy_restore(nd_pulse_store_t *store,
                           const legacy_energy_sources_t *sources,
-                          metering_state_t *state)
+                          metering_state_t *state,
+                          legacy_energy_workspace_t *workspace)
 {
-    legacy_energy_record_t record;
-    nd_metering_snapshot_t snapshot;
+    legacy_energy_record_t *record;
+    nd_metering_snapshot_t *snapshot;
     nd_pulse_status_t status;
     size_t length = 0;
     int degraded = 0;
 
-    if (store == NULL || sources == NULL || state == NULL) {
+    if (store == NULL || sources == NULL || state == NULL
+        || workspace == NULL) {
         return -1;
     }
-    status = nd_pulse_store_base(store, (uint8_t *)&record, sizeof(record),
+    record = &workspace->record;
+    snapshot = &workspace->snapshot;
+    status = nd_pulse_store_base(store, (uint8_t *)record, sizeof(*record),
                                  &length);
     if (status == ND_PULSE_OK) {
-        if (length != sizeof(record) || !legacy_energy_valid(&record)) {
+        if (length != sizeof(*record) || !legacy_energy_valid(record)) {
             return -1;
         }
-        legacy_energy_decode(&record, &snapshot);
+        legacy_energy_decode(record, snapshot);
     } else if (status == ND_PULSE_EMPTY || status == ND_PULSE_ERROR) {
         /* EMPTY is the first boot after the upgrade. ERROR is a completed scan
          * of a region whose slots are all invalid: a known torn state an
@@ -238,11 +236,11 @@ int legacy_energy_restore(nd_pulse_store_t *store,
          * region is unknown, so refuse the adoption and retry later. Otherwise
          * an error that clears before the commit would write the legacy value
          * as the next generation over a real base. */
-        if (adopt_legacy_energy(sources, &snapshot,
+        if (adopt_legacy_energy(sources, snapshot, record,
                                 status == ND_PULSE_ERROR, &degraded) != 0) {
             return -1;
         }
-        if (persist_snapshot(store, &snapshot) != 0) {
+        if (persist_snapshot(store, snapshot) != 0) {
             return -1;
         }
     } else {
@@ -250,7 +248,7 @@ int legacy_energy_restore(nd_pulse_store_t *store,
          * device read fault, retryable without adopting. */
         return -1;
     }
-    metering_import(state, &snapshot);
+    metering_import(state, snapshot);
     status = nd_pulse_store_replay(store, legacy_energy_replay, state);
     if (status != ND_PULSE_OK && status != ND_PULSE_EMPTY) {
         return -1;

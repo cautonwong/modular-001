@@ -54,14 +54,16 @@ void nd_demand_on_second(nd_demand_t *demand, int32_t power)
 
 static uint32_t recent_average(const nd_demand_t *demand, uint8_t count)
 {
-    uint32_t sum = 0;
+    /* The sum of max_slide 32-bit slides overflows uint32 for MW-scale
+     * values; count never exceeds slide_num, so the quotient fits again. */
+    uint64_t sum = 0;
     uint8_t index = demand->slide_index;
 
     for (uint8_t taken = 0; taken < count; taken++) {
         index = (uint8_t)((index + demand->config.max_slide - 1) % demand->config.max_slide);
         sum += demand->config.slide[index];
     }
-    return sum / demand->config.slide_num;
+    return (uint32_t)(sum / demand->config.slide_num);
 }
 
 nd_demand_update_t nd_demand_on_minute(nd_demand_t *demand)

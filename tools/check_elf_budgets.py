@@ -297,7 +297,17 @@ def parse_map(text: str,
         if header is not None and not line[0].isspace():
             current = header.group(1) if header.group(1) in allowed else None
             continue
-        if current is None:
+        if line and not line[0].isspace():
+            # An output section with no address/size on its header line (the
+            # NOLOAD shared IPC bank) still opens a section; a bare name
+            # selects it, any other structural line closes the previous one.
+            token = line.strip()
+            if token and " " not in token and token in allowed:
+                current = token
+            else:
+                current = None
+            continue
+        if not line or current is None:
             continue
         placed = PLACED.match(line)
         if placed is None or placed.group(1) == "*fill*":
@@ -595,25 +605,28 @@ def worst_stack(image: Image, root: str, recursion: set, index: dict,
                     print(f"RECURSION {name} -> {callee} via {' > '.join(stack)}")
                 key = f"{name} -> {callee}"
                 depth = bounds.get(key)
-                frame = frame_size(image, callee, index)
-                if frame is None:
+                child = frame_size(image, callee, index)
+                if child is None:
                     missing.add(callee)
-                    frame = 0
+                    child = 0
                 elif callee not in image.frames \
                         and dwarf_sources.canonical(callee) not in index \
                         and callee in image.estimated:
                     estimated_used.add(callee)
                 if depth is None:
                     unbounded.add(key)
-                    sub = frame
+                    sub = child
                 else:
                     recursion.add(key)
-                    sub = max(depth - 1, 0) * frame
+                    sub = max(depth - 1, 0) * child
                 subpath = [callee]
+                # The current frame stays; only the re-entry charge is added.
+                total = frame + sub
             else:
                 sub, subpath = walk(callee, stack + (name,))
-            if frame + sub > best:
-                best, path = frame + sub, [name] + subpath
+                total = frame + sub
+            if total > best:
+                best, path = total, [name] + subpath
         return best, path
 
     sys.setrecursionlimit(10000)
@@ -662,6 +675,11 @@ def evaluate(image: Image, target: Target) -> tuple[list[str], dict]:
         return "/".join(source.split("/")[:2])
 
     for start, size, owner, _section, input_name in image.intervals:
+        if _section in target.ignore_ram_sections:
+            # The shared IPC bank is NOLOAD and outside the image RAM; it is
+            # not part of data/bss, so it must not appear in the breakdown or
+            # turn the padding negative.
+            continue
         source = source_for(owner, symbol_map)
         if source is None and dwarf_sources.is_lto_object(owner):
             name = input_name.rsplit(".", 1)[-1] if input_name else ""

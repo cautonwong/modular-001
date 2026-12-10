@@ -24,7 +24,10 @@ typedef struct {
 } nd_mx25l3206e_config_t;
 
 #define ND_MX25L3206E_STORAGE_SIZE 64
-#define ND_MX25L3206E_ASYNC_STORAGE_SIZE 160
+/* Struct nd_mx25l3206e_async is 64 B on 32-bit and 72 B on 64-bit hosts; the
+ * static assert in mx25l3206e.c guards growth. The old 160 reserved headroom
+ * the stack gate charged to every synchronous write. */
+#define ND_MX25L3206E_ASYNC_STORAGE_SIZE 72
 #define ND_MX25L3206E_WREN_SETTLE_MS 1u
 #define ND_MX25L3206E_PAGE_TIMEOUT_MS 100u
 #define ND_MX25L3206E_ERASE_TIMEOUT_MS 2000u

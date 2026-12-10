@@ -1,5 +1,7 @@
 #include "wiring_stategrid.h"
 
+#include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
+
 /* Converted from the infra driver port; the engine port type stays
  * component-owned and the infra driver never includes it. */
 
@@ -191,5 +193,10 @@ int stategrid_wiring_storage_restore(stategrid_context_t *ctx)
     nd_get_index_port(port, addr, (uint8_t*)&count, sizeof(count));
     count++;
     nd_set_index_port(port, addr, (uint8_t*)&count, sizeof(count));
+
+    /* Load the energy base before the loop starts: a clear or a 645 command
+     * that arrives in the first second must see a restored book. A failed
+     * read stays pending and the 1 Hz service retries it. */
+    (void)metering_energy_service(ctx);
     return 0;
 }

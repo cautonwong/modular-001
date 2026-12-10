@@ -17,6 +17,18 @@ static nd_dl698_report_ctx_t *report_ctx_of(void *instance)
     return ctx != NULL ? ctx->dl698_report_ctx : NULL;
 }
 
+/* The 3320 list work runs on the instance work area, never on the stack: the
+ * list decode/encode buffer and the decoded list are the report member. */
+static uint8_t *report_wire(void *instance)
+{
+    return ((stategrid_context_t *)instance)->work.work.report.wire;
+}
+
+static nd_dl698_report_list_t *report_list_scratch(void *instance)
+{
+    return &((stategrid_context_t *)instance)->work.work.report.list;
+}
+
 static int list_read(nd_dl698_report_ctx_t *ctx, uint16_t channel,
                      uint8_t *buffer, nd_dl698_report_list_t *list)
 {
@@ -32,14 +44,14 @@ static int list_read(nd_dl698_report_ctx_t *ctx, uint16_t channel,
         list, (nd_span_t){ buffer, ND_STG_REPORT_LIST_BYTES });
 }
 
-static int list_write(nd_dl698_report_ctx_t *ctx, uint16_t channel,
-                      const nd_dl698_report_list_t *list)
+static int list_write(void *instance, nd_dl698_report_ctx_t *ctx,
+                      uint16_t channel, const nd_dl698_report_list_t *list)
 {
-    uint8_t buffer[ND_STG_REPORT_LIST_BYTES];
+    uint8_t *buffer = report_wire(instance);
     uint16_t length;
 
     length = nd698_report_list_encode(
-        list, (nd_mut_span_t){ buffer, sizeof(buffer), 0 });
+        list, (nd_mut_span_t){ buffer, ND_STG_REPORT_LIST_BYTES, 0 });
     if (length == 0u) {
         return -1;
     }
@@ -49,16 +61,22 @@ static int list_write(nd_dl698_report_ctx_t *ctx, uint16_t channel,
 
 static void event_out(void *instance)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
-    nd_dl698_report_list_t list;
-    uint8_t buffer[ND_STG_REPORT_LIST_BYTES];
+    nd_dl698_report_ctx_t *ctx;
+    nd_dl698_report_list_t *list;
+    uint8_t *buffer;
     const nd_dl698_report_list_t *list_ptr = NULL;
 
+    if (instance == NULL) {
+        return;
+    }
+    ctx = report_ctx_of(instance);
+    list = report_list_scratch(instance);
+    buffer = report_wire(instance);
     if ((ctx == NULL) || (ctx->instance == NULL)) {
         return;
     }
-    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0) {
-        list_ptr = &list;
+    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0) {
+        list_ptr = list;
     }
     (void)dl698_report_port()->state(ctx, ND_DL698_REPORT_STATE_EVENT_OUT, 0,
                                      list_ptr);
@@ -74,26 +92,30 @@ static int list_update(void *instance, uint8_t channel, uint8_t add_or_del,
                        uint32_t oad)
 {
     nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
-    nd_dl698_report_list_t list;
-    uint8_t buffer[ND_STG_REPORT_LIST_BYTES];
+    nd_dl698_report_list_t *list;
+    uint8_t *buffer;
     int changed;
 
-    if ((ctx == NULL) || (ctx->instance == NULL)
-        || (list_read(ctx, channel, buffer, &list) != 0)) {
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return 0;
+    }
+    list = report_list_scratch(instance);
+    buffer = report_wire(instance);
+    if (list_read(ctx, channel, buffer, list) != 0) {
         return 0;
     }
     if (add_or_del == 1u) {
         changed = dl698_report_port()->list(
-            ctx, ND_DL698_REPORT_LIST_ADD, channel, oad, 0, &list);
+            ctx, ND_DL698_REPORT_LIST_ADD, channel, oad, 0, list);
     } else {
         changed = dl698_report_port()->list(
             ctx, ND_DL698_REPORT_LIST_REMOVE, 0, oad,
-            (add_or_del == 0xFFu) ? 4u : 1u, &list);
+            (add_or_del == 0xFFu) ? 4u : 1u, list);
     }
     if (!changed) {
         return 1;
     }
-    return list_write(ctx, channel, &list) == 0;
+    return list_write(instance, ctx, channel, list) == 0;
 }
 
 void stategrid_report_3320_list_add(void *instance, uint32_t oad)

@@ -61,7 +61,7 @@
         },
         {
           "item": "ADR-0008 State Grid dual-protocol floor",
-          "reason": "State Grid ROM 190,724 B exceeds the 100 KiB budget and protocol LOC 5,494 total / 4,861 code sit above the <3,000 SoA floor; RAM+stack 28,520 B (87.0%, ram_target_deferred) with the true .ci stack. ADR-0008 records the accepted floor",
+          "reason": "State Grid ROM 190,060 B exceeds the 100 KiB budget and protocol LOC 5,692 total sits above the <3,000 SoA floor; the RAM closure is complete (static 24,788 B + stack 1,396 B = 26,184 B = 79.9%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
           "status": "deferred"
         }
       ],

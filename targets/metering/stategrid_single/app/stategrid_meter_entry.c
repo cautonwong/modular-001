@@ -721,7 +721,10 @@ static void io_poll(stategrid_context_t *instance)
     stategrid_698_poll(&link_ir, instance);
 }
 
-static void event_tick(stategrid_context_t *instance)
+/* The loop steps are kept out of line: with LTO each one-call step folded its
+ * locals into the main-loop frame, so the worst-case .ci stack charged every
+ * scattered statement buffer to every path. */
+static __attribute__((noinline)) void event_tick(stategrid_context_t *instance)
 {
 #ifndef WIN32
     mcu_clear_watchdog();
@@ -732,7 +735,7 @@ static void event_tick(stategrid_context_t *instance)
     key_tick(instance);
 }
 
-static void meter_base_tick(stategrid_context_t *instance)
+static __attribute__((noinline)) void meter_base_tick(stategrid_context_t *instance)
 {
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
@@ -747,7 +750,7 @@ static void meter_base_tick(stategrid_context_t *instance)
     }
 }
 
-static void resource_tick(stategrid_context_t *instance)
+static __attribute__((noinline)) void resource_tick(stategrid_context_t *instance)
 {
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
     uint16_t record_id;
@@ -762,7 +765,7 @@ static void resource_tick(stategrid_context_t *instance)
     }
 }
 
-static void lowpower_tick(stategrid_context_t *instance)
+static __attribute__((noinline)) void lowpower_tick(stategrid_context_t *instance)
 {
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
@@ -780,7 +783,7 @@ static void lowpower_tick(stategrid_context_t *instance)
 /* Waits for the PLC transmitter to drain before the report is cleared. The
  * bounds are the kernel loop's: 0x4FFFF watchdog-cleared polls, then a short
  * busy delay so the last byte leaves the shift register. */
-static void report_poll(stategrid_context_t *instance)
+static __attribute__((noinline)) void report_poll(stategrid_context_t *instance)
 {
     if (((stategrid_context_t *)instance)->fr698_report.report_flag == 0xa55a)
     {
@@ -804,7 +807,7 @@ static void report_poll(stategrid_context_t *instance)
     }
 }
 
-static void sleep_tick(stategrid_context_t *instance)
+static __attribute__((noinline)) void sleep_tick(stategrid_context_t *instance)
 {
     if (((stategrid_context_t *)instance)->ac_power_status != AC_POWER_ON
         && nd_power_fsm_sleep_allowed(app_core_power(&((stategrid_context_t *)instance)->core),
@@ -818,7 +821,12 @@ static void sleep_tick(stategrid_context_t *instance)
  * equal to the region start means the next block would land on it, so the
  * guard rejects >=, not just >. */
 
-int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
+/* Composition-root wiring runs once before the loop. Keeping it out of line
+ * keeps its locals out of the main-loop frame: with LTO the one-call function
+ * was folded into the loop body and its ~340 bytes were charged to every path
+ * that entered the loop. */
+static int __attribute__((noinline))
+stategrid_wiring_all(stategrid_context_t *instance)
 {
     stategrid_context_t *ctx = instance;
 
@@ -911,6 +919,19 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
     {
         return -1;
     }
+    return 0;
+}
+
+int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
+{
+    stategrid_context_t *ctx = instance;
+
+    (void)argc;
+    (void)argv;
+    if (stategrid_wiring_all(ctx) != 0)
+    {
+        return -1;
+    }
 
     ctx->ac_power_status = AC_POWER_OFF; // 初始化为停电模式
 
@@ -930,6 +951,9 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
         meter_base_tick(instance);
         resource_tick(instance);
         lowpower_tick(instance);
+        /* The event record pass posts its report commit; drain one id per
+         * pass so the commit never nests under the record write. */
+        (void)nd_event_report_commit_step(instance);
         report_poll(instance);
         sleep_tick(instance);
 #ifdef ND_FIRMWARE_SIM

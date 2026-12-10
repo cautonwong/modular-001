@@ -1,6 +1,5 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c.
 # The last line is `total <lines>`. Refresh with tools/checks/check_protocol_size.py --update; ceilings only go down.
-# --allow-raise: POLISH-3 interrogate: bound RSD/RCSD spans and echo, sign from the real inner APDU offset, drop rogue MIDDLE/LAST and segment-zero, skip ROAD sub-OADs, cap GET-list count at 127, and bound the 645 long-frame decode
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 291
 components/protocol/dl645/nd645_frame.c 121
@@ -13,11 +12,11 @@ components/protocol/dl698/nd698_esam.c 253
 components/protocol/dl698/nd698_frame.c 287
 components/protocol/dl698/nd698_object.c 504
 components/protocol/dl698/nd698_record.c 253
-components/protocol/dl698/nd698_report.c 583
+components/protocol/dl698/nd698_report.c 581
 components/protocol/dl698/nd698_request.c 228
 components/protocol/dl698/nd698_security.c 185
 components/protocol/dl698/nd698_segment.c 187
 components/protocol/dl698/nd698_session.c 478
 components/protocol/dl698/nd698_time.c 101
 components/protocol/dl698/nd698_wire.c 189
-total 5694
+total 5692

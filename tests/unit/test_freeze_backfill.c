@@ -189,6 +189,46 @@ static void test_bill_backfill_honours_the_output_limit(void)
                                                        out, 2));
 }
 
+/* Every replayed day sits on the power-down grid: with a 7-day period the
+ * deltas are all multiples of seven and include now. */
+static void test_day_backfill_keeps_the_period_grid(void)
+{
+    nd_datetime_t now = datetime(2026, 4, 9, 0, 0, 0);
+    nd_datetime_t power_down = datetime(2026, 1, 1, 0, 0, 0);
+    nd_datetime_t out[ND_FREEZE_DAY_CATCH_UP_MAX];
+    uint32_t base = nd_calendar_total_day(power_down.day, power_down.month,
+                                          power_down.year);
+
+    TEST_ASSERT_EQUAL_UINT8(7, nd_freeze_day_backfill(&now, &power_down,
+                                                      &power_down, 7, out,
+                                                      ND_FREEZE_DAY_CATCH_UP_MAX));
+    for (uint8_t i = 0; i < 7; i++) {
+        uint32_t day = nd_calendar_total_day(out[i].day, out[i].month,
+                                             out[i].year);
+        TEST_ASSERT_EQUAL_UINT32(0, (day - base) % 7u);
+    }
+    TEST_ASSERT_EQUAL_UINT8(9, out[6].day);
+    TEST_ASSERT_EQUAL_UINT8(4, out[6].month);
+}
+
+/* A billing day past the month's end settles on its last day. */
+static void test_bill_backfill_clamps_to_the_month_end(void)
+{
+    nd_datetime_t now = datetime(2026, 3, 5, 0, 0, 0);
+    nd_datetime_t power_down = datetime(2026, 2, 1, 0, 0, 0);
+    nd_datetime_t last = datetime(2026, 1, 30, 0, 0, 0);
+    nd_freeze_bill_date_t dates[ND_FREEZE_BILL_DATES] = {{30, 0}, {0xFF, 0xFF},
+                                                         {0xFF, 0xFF}};
+    nd_freeze_bill_event_t out[ND_FREEZE_BILL_DATES * 12];
+
+    TEST_ASSERT_EQUAL_UINT8(1, nd_freeze_bill_backfill(&now, &power_down, &last,
+                                                       dates, out,
+                                                       sizeof(out) / sizeof(out[0])));
+    TEST_ASSERT_EQUAL_UINT8(2, out[0].when.month);
+    TEST_ASSERT_EQUAL_UINT8(28, out[0].when.day);
+    TEST_ASSERT_TRUE(nd_calendar_date_valid(&out[0].when));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -198,11 +238,13 @@ int main(void)
     RUN_TEST(test_day_backfill_caps_a_long_outage_at_seven_periods);
     RUN_TEST(test_day_backfill_honours_the_period_and_the_output_limit);
     RUN_TEST(test_day_backfill_crosses_a_month_boundary);
+    RUN_TEST(test_day_backfill_keeps_the_period_grid);
     RUN_TEST(test_bill_backfill_replays_settlements_since_power_down);
     RUN_TEST(test_bill_backfill_does_not_repeat_the_last_record);
     RUN_TEST(test_bill_backfill_skips_unused_slots);
     RUN_TEST(test_bill_backfill_stops_at_the_first_future_date);
     RUN_TEST(test_bill_backfill_stops_after_twelve_months);
     RUN_TEST(test_bill_backfill_honours_the_output_limit);
+    RUN_TEST(test_bill_backfill_clamps_to_the_month_end);
     return UNITY_END();
 }

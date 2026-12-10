@@ -48,7 +48,8 @@ void app_init(void)
                                      ND_RTC_P0_CAPACITY, ND_RTC_P1_CAPACITY,
                                      ND_RTC_P2_CAPACITY);
     core.power = nd_power_fsm_init(&core.power_storage);
-    core.timebase = nd_timebase_init(&core.timebase_storage, source());
+    core.timebase = nd_timebase_init(&core.timebase_storage, source(),
+                                     SOC_LPTIM_BITS);
     fifoBuf_init(&core.fifo, core.fifo_storage, sizeof(core.fifo_storage));
     (void)nd_timebase_update(core.timebase, soc_lptim_raw(), source());
 }

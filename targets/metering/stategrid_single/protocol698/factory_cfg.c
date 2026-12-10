@@ -267,7 +267,6 @@ const uint8_t  init_Comm_Number[]= { 6, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11 }; /*
 const uint8_t  init_User_Number[] = { 6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 客户编号 */
 const uint8_t  init_Meter_Num[] = { 1, 0x01 };////计量元件数
 const uint8_t  init_Meter_Location1[] = { 10, 0x02, 0x04, 0x16, 0, 0x11, 0, 0x11, 0, 0x11, 0 }; /**< 设备地理位置 */
-const uint8_t  init_Meter_Location2[] = { 10, 0x02, 0x04, 0x16, 0, 0x11, 0, 0x11, 0, 0x11, 0 }; /**< 设备地理位置 */
 const uint8_t  init_Meter_Location3[] = { 5, 0x06, 0, 0, 0, 0 }; /**< 设备地理位置 */
 
 const uint8_t  init_24d2[] = { 1 }; /**< 安全模式使能 */
@@ -304,7 +303,6 @@ const uint8_t  init_HoliDay_Table[] =
   0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff}; /**< 公共假日表 */
 
 const uint8_t  init_Weekend[] = { 1,0xFE }; /**< 周休日特征字 */
-const uint8_t  init_WeekendFee[] = { 1,1 }; /**< 周休日釆用的日时段表号 */
 const uint8_t  init_Season_Table0[] = 
 { 42,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -340,7 +338,6 @@ const uint8_t  init_5F10[] =
 };
 
 const uint8_t  init_Meter_CT[] = { 4, 0x00, 0x00, 0x00, 0x01 }; /**< 电流互感器变比 */
-const uint8_t  init_Meter_PT[] = { 4, 0x00, 0x00, 0x00, 0x01 }; /**< 电压互感器变比 */
 
 /**< 当前套阶梯电价 */
 const uint8_t  init_5F40[] =
@@ -389,11 +386,6 @@ const uint8_t  init_21F0[] =
 };
  const uint8_t  init_Pulse_Width[] = { 1, 0x50 }; /**< 校表脉冲宽度 */
 /**< 资产管理编码 */
-const uint8_t  init_ASCII_AssetsMan[] = 
-{ 
-  32,
-	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };  
 const uint8_t  init_ASCII_Un[] = {6, '2', '2', '0','V',0x00, 0x00 }; /**< 额定电压 */
 const uint8_t  init_ASCII_Ib[] = { 6, '5', 'A', 0x00, 0x00, 0x00, 0x00,  };  /**< 额定电流/基本电流 */
 const uint8_t  init_ASCII_Imax[] = { 6, '6', '0', 'A',  0x00, 0x00, 0x00,  }; /**< 最大电流 */
@@ -429,26 +421,11 @@ const uint8_t  init_4590[] = { 0x01 }; /**< 有效标识*/
 const uint8_t  init_2272[] = { 0x80, 0x25 }; /**< RS485 - 1波特率  9600 */
 const uint8_t  init_2273[] = { 0x80, 0x25 }; /**< 载波 - 波特率  9600 */
 const uint8_t  init_2274[] = { 0, 4, 0x0a, 0x02, 'x', 'x', 0x0a, 0x02, 'x', 'x', 26, 0xff, 0xff, 0xff, 0xff, 0xff, 18, 0x00, 0x00 }; /**< 载波/微功率无线接口 */
-const uint8_t  init_Device_descriptor[] = 
-{ 
-  32, 
-  'D', 'D', 'Z', 'Y', 'X', 'X', 'X', '-', 'M', 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-    0x00, 0x00 }; /**< 设备描述符 32 bytes */
 const uint8_t  init_Factory_No[] = { 4, 'X', 'X', 'X', 'X' }; /**< 厂商代码       visible-string(SIZE (4)) */
-const uint8_t  init_Version_SoftWare[] = { 4, 'X', 'X', 'X', 'X' }; /**< 软件版本号     visible-string(SIZE (4)) */
 const uint8_t  init_Date_SoftWare[] = {  6,'X', 'X', 'X', 'X', 'X', 'X' }; /**< 软件版本日期   visible-string(SIZE (6)) */
-const uint8_t  init_Version_HardWare[] = { 4, 'X', 'X', 'X', 'X' }; /**< 硬件版本号     visible-string(SIZE (4)) */
-const uint8_t  init_Date_HardWare[] = { 6, 'X', 'X', 'X', 'X', 'X', 'X' }; /**< 硬件版本日期   visible-string(SIZE (6)) */
 const uint8_t  init_Extend_Info[] = { 8, 'X', 'X', 'X', 'X','X', 'X', 'X', 'X' }; /**< 厂家扩展信息   visible-string(SIZE (8)) */
 const uint8_t  init_Produced_Date[] = { 10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 生产日期 - 设备的出厂日期，数据格式date_time_s */
-const uint8_t  init_Produced_Date645[] = { 10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 生产日期 - 设备的出厂日期，数据格式date_time_s */
-const uint8_t  init_Subset_List[] = { 1,0x00 }; /**< 子设备列表 1+2*3  */
 const uint8_t  init_Protocol_List[ND_PROTOCOL_LIST_BYTES] = { 22, 1, 20, 'D', 'L', '/', 'T', '6', '9', '8', '.', '4', '5' ,'-', '2' , '0', '1', '7', '-', '2', '0', '2', '0' }; /**< 支持规约列表1+16*3 */
-const uint8_t  init_FollowReport_en[] = { 1,0x00 }; /**< 允许跟随上报 */
-const uint8_t  init_ActiveReport_en[] = { 1,0x01 }; /**< 允许主动上报 */
-const uint8_t  init_Comm_Master_en[] = { 1,0x01 }; /**< 允许与主站通话 */
 /* Channels are disabled; a zero count keeps the 13-byte GET path in bounds. */
 const uint8_t  init_Report_channel[ND_REPORT_CHANNEL_BYTES] = { 0 }; /**< 上报通道*/
 
@@ -469,7 +446,6 @@ const uint8_t  init_2522[] = { 32, 0, 0, 0, 0 };    /**< 跟随上报状态字2 
 
 const uint8_t  init_2523[] = { 32, 0x00, 0x00, 0x00, 0x00 }; /**< 跟随上报模式字 */
 const uint8_t  init_IrAuthenTime[] = { 4, 0x00, 0x00, 0x00, 0x1e }; /**< 红外认证时效门限 */
-const uint8_t  init_Pstart_En[] = {1, 0x00};   /**防潜功能开关，AA关闭防潜功能，其他值打开防潜功能*/
 const uint8_t  init_ImaxProtectValue[] = { 4, 0x00, 0x04, 0x93, 0xe0 }; /**< 继电器拉闸控制电流门限值  - 继电器拉闸电流门限值 */
 const uint8_t  init_ImaxProtectTime[] = { 2, 0x05, 0xa0 }; /**< 超拉闸控制电流门限保护延时时间  - 超电流门限保护延时时间 */
 const uint8_t  init_Blt_Alarm_Byte[] = {4, 0x20, 0x00, 0x00, 0x00};  /**背光报警配置字*/
@@ -540,25 +516,11 @@ const uint8_t  init_5FE6[] = {0x00};
 const uint8_t  init_5FE7[] = {0x00};
 
 /************************* 645相关 *************************/
-const uint8_t   init_Remote_RelayOffTime[] = {0x02, 0x00, 0x00};
 const uint8_t   init_HourFroze_StartTime[] = {0x05, 0x00, 0x01, 0x01, 0x00, 0x00};
 const uint8_t   init_HourFroze_Inv[] = {0x01, 0x60};
 const uint8_t   init_DayFroze_Time[] = {0x02, 0x00, 0x00};
 const uint8_t   init_ReportRstTime[] = {0x01, 0x30};
-const uint8_t   init_Step_Num[] = {0x01, 0x00};
 const uint8_t   init_ASCII_ptl645_Version[] = {16, 'D', 'L', '/', 'T', '6', '4', '5', '-', '2', '0', '0', '7', '-', '1', '4', ' '};
-const uint8_t   init_ASCII_SoftWareNo[] = 
-{
-    32,
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-};
-const uint8_t   init_ASCII_HardWareNo[] =
-{
-    32,
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-};
 const uint8_t   init_ASCII_Factor[] =
 {
     32,
@@ -568,15 +530,9 @@ const uint8_t   init_ASCII_Factor[] =
 const uint8_t   init_SoftWareNo_645[] = {8, 0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA};
 const uint8_t   init_LoadRec_Mode[] = {1, 0x0F};
 const uint8_t   init_TimeFroze_Mode[] = {1, 0x83};
-const uint8_t   init_InsFroze_Mode[] = {1, 0x83};
-const uint8_t   init_AppointFroze_Mode[] = {1, 0x83};
 const uint8_t   init_HourFroze_Mode[] = {1, 0x03};
-const uint8_t   init_DayFroze_Mode[] = {1, 0x83};
 const uint8_t   init_LoadRec_Time[] = {4,0x01,0x01,0x00,0x00};
 const uint8_t   init_LoadRec_Inv1[] = {2, 0x00, 0x15};
-const uint8_t   init_LoadRec_Inv2[] = {2, 0x00, 0x15};
-const uint8_t   init_LoadRec_Inv3[] = {2, 0x00, 0x15};
-const uint8_t   init_LoadRec_Inv4[] = {2, 0x00, 0x15};
 
 // 恢复出厂标志
 const uint8_t  init_3090[] = {0x55,0x55,0xaa,0xaa,};

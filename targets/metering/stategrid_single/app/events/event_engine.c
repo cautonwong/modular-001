@@ -627,23 +627,29 @@ static int read_record_capture(void *instance, uint8_t *databuf, uint32_t *Captu
     return (int)(p - databuf);
 }
 int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload) {
+    stategrid_context_t *sg = instance;
     void *port = res_port(instance);
-    uint8_t data_buff[400] = {0};
-    uint16_t remain_size = (uint16_t)sizeof(data_buff);
-    uint32_t CaptureList[50 + 1] = {0};
+    uint8_t *data_buff;
+    uint16_t remain_size = (uint16_t)STG_EVENT_RECORD_MAX;
+    uint32_t *CaptureList;
     uint32_t save_index = 0;
     uint8_t mode = ND_RECORD_CAPTURE_START_MODE;
     uint8_t report_update = 0;
     if (instance == NULL) {
         return 0;
     }
+    data_buff = sg->work.work.record.data;
+    CaptureList = sg->work.work.record.captures;
+    memset(data_buff, 0, STG_EVENT_RECORD_MAX);
+    memset(CaptureList, 0, STG_EVENT_CAPTURE_SLOTS * sizeof(uint32_t));
     if (nd_event_record_mode(instance, record_id, &mode) < 0) {
         return 0;
     }
     if (nd_event_record_slot(instance, record_id, &save_index) < 0) {
         return -1;
     }
-    (void)nd_event_capture_list(instance, record_id, CaptureList, 50 + 1);
+    (void)nd_event_capture_list(instance, record_id, CaptureList,
+                                (uint8_t)STG_EVENT_CAPTURE_SLOTS);
     int captured = read_record_capture(instance, data_buff, CaptureList, mode, &remain_size,
                                        record_id, save_index, payload);
     if (captured < 0) {
@@ -662,7 +668,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload) {
         report_update = 1;
     }
     if (report_update) {
-        (void)nd_event_report_committed(instance, record_id);
+        (void)nd_event_report_commit_post(instance, record_id);
     }
     if (BillFreeze == record_id) {
         struct mbase_control_block_t *m = mbase_of(instance);

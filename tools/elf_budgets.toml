@@ -35,10 +35,16 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # POLISH-1: the B-04 power FSM exits, the B-01 pulse rollback, the B-02
 # torn-slot guard and the B-03 erase-port fix add 148 B of measured ROM
 # (87,272 -> 87,420 B).
-rom_limit = 87420
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 88652 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 88652
 rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 41548
+# POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
+# 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
+# still 63.6% of the part and far under the 80% bound.
+ram_limit = 41676
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -52,10 +58,14 @@ map = "ci-idis_single-baremetal-irq/idis_baremetal_irq.map"
 analysis = ["ci-idis_single-baremetal-irq"]
 # W0-FIX-2: true .ci stack 45,120 B; ceiling is the measured 43,092 B.
 # POLISH-1: +144 B of measured ROM (87,680 -> 87,824 B).
-rom_limit = 87824
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 89052 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 89052
 rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 43092
+# POLISH-4: the same +128 B .ci stack path as the poll variant.
+ram_limit = 43220
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -77,7 +87,10 @@ analysis = ["ci-idis_single-freertos-poll"]
 # are checked against the linked arrays plus the 64 B context frame
 # (app 3,128/3,328, worker 1,896/2,048).
 # POLISH-1: +148 B of measured ROM (91,660 -> 91,808 B).
-rom_limit = 91808
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 93052 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 93052
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47724
@@ -101,7 +114,10 @@ analysis = ["ci-idis_single-freertos-irq"]
 # W0-FIX-2: true .ci stack 4,248 B; measured ceiling 50,276 B = 76.7%.
 # POLISH-1: +348 B of measured ROM (92,300 -> 92,648 B); the LTO partition
 # placed the new storage/FSM code less favourably in this variant.
-rom_limit = 92648
+# POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
+# PQ) is shared by the IDIS profile; measured 93672 B. Re-pinned under the same
+# dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
+rom_limit = 93672
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50276
@@ -120,23 +136,27 @@ analysis = ["stategrid_single-analysis"]
 symbols = "stategrid_single-objects.tsv"
 # W4-02: the three duplicated 698 link arenas became three compact per-link
 # slots plus one shared, owner-serialized APDU work area, now governed by the
-# explicit nd698_lease_t FSM. Measured static RAM is 24,276 B and the
-# worst-case call-graph stack 1,628 B, so RAM+stack is 25,904 B = 79.1% of the
-# 32 KiB part; the ADR-0008 deferral is retired and the ENDSTATE 80% bound
-# (26,214 B) is the ceiling. The lease/table rewrite measured ROM 191,096 B.
+# explicit nd698_lease_t FSM. The lease/table rewrite measured ROM 191,096 B.
 # POLISH-3 records the protocol-safety measurement: the 698/645 bounds and
 # time-tag fixes plus the interrogate follow-ups (RSD/RCSD span bounds, ESAM
 # sign offset, segment guards) raise ROM from 191,202 B (main) to 191,630 B
-# measured. The ceiling moves to 191,599 B + 128 B = 191,727 B, still
-# strictly below the W4-01 191,728 B ceiling with 97 B of LTO-hash headroom.
-# POLISH-5's W5-01 tightening owns the reduction toward the 102,400 B
-# ENDSTATE target. The 128 B tolerance covers LTO partition hashing across
-# checkout paths.
-rom_limit = 191599
+# measured, with the ceiling at 191,599 B + 128 B = 191,727 B.
+# POLISH-4 (2026-12-09) records the B-05..B-12 correctness fixes (Gregorian
+# calendar, PQ/timebase, seasons/DST, freeze grid, profile range, scheduler
+# dedup, EEPROM span, demand sum) at 191,782 B measured. Under the temporary
+# ADR-0008 waiver approved by the planner, the ceiling moved to 191,782 B +
+# 128 B = 191,910 B.
+# POLISH-5 (2026-12-09) retires that waiver. Dedup of 20 byte-identical
+# init_* blobs, the instance work-area stack rework and the LTO effects
+# measure ROM 190,060 B, static RAM 24,788 B and worst-case .ci stack
+# 1,396 B (main 1,364 + 32 ISR), so RAM+stack is 26,184 B = 79.9% of the
+# 32 KiB part. The ADR-0008 deferral is retired: ram_limit is the ENDSTATE
+# 80% bound (26,214 B) and the 128 B tolerance covers LTO partition hashing
+# across checkout paths.
+rom_limit = 190060
 rom_tolerance = 128
 ram_bytes = 32768
-ram_limit = 28520
-ram_target_deferred = "ADR-0008: the true .ci stack is 4,244 B (the gate charges the bounded dispatch cycle and the merged action paths), so RAM+stack is 28,520 B = 87.0%; the W5 stack-reduction unit owns the 80% bound"
+ram_limit = 26214
 
 # W3-02 dual-core AMP reference target. Two independent images from one PCB
 # directory, each with its own linker script and private RAM map. Both include
@@ -163,7 +183,11 @@ analysis = ["ci-bms_pcs_dualcore"]
 # the measurement.
 # INTERROGATE R2 P2R-F1..F3: dropping the release guard, the gate epoch, the
 # in-loop re-ack and the attach validation measure 6,712 B; ceiling follows.
-rom_limit = 6712
+# POLISH-4: the POLISH-3 Modbus A-16 fixes (covering-span resolution and the
+# atomic FC 0x10 validation) plus the vendor FreeRTOS port files held out of
+# whole-program LTO (their PC-relative literals overflowed at -O0 once the
+# closure grew) measure 6,848 B; ceiling follows the measurement.
+rom_limit = 6848
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true

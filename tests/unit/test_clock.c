@@ -74,10 +74,37 @@ static void test_period_and_shift(void)
     TEST_ASSERT_EQUAL_UINT8(1, time.second);
 }
 
+/* DLMS Blue Book: day 0xFE is the last Sunday of the month, the standard
+ * EU summer-time encoding. */
+static void test_dst_last_sunday_rule(void)
+{
+    nd_datetime_t summer = {.year = 2026, .month = 6, .day = 15};
+    nd_datetime_t winter = {.year = 2026, .month = 12, .day = 1};
+    nd_datetime_t last_sunday_march = {.year = 2026, .month = 3, .day = 29,
+                                       .hour = 2, .minute = 0};
+    nd_datetime_t day_before = last_sunday_march;
+
+    config.daylight_begin = (nd_clock_datetime_t){
+        .month = 3, .day = 0xFE, .hour = 2,
+        .wildcard_mask = ND_CLOCK_WILD_SECOND,
+    };
+    config.daylight_end = (nd_clock_datetime_t){
+        .month = 10, .day = 0xFE, .hour = 3,
+        .wildcard_mask = ND_CLOCK_WILD_SECOND,
+    };
+    TEST_ASSERT_TRUE(nd_clock_dst_active(&config, &summer));
+    TEST_ASSERT_FALSE(nd_clock_dst_active(&config, &winter));
+    TEST_ASSERT_TRUE(nd_clock_dst_active(&config, &last_sunday_march));
+    day_before.day = 28;
+    day_before.hour = 23;
+    TEST_ASSERT_FALSE(nd_clock_dst_active(&config, &day_before));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_dst_window_and_deviation);
+    RUN_TEST(test_dst_last_sunday_rule);
     RUN_TEST(test_quarter_and_minute_rounding);
     RUN_TEST(test_period_and_shift);
     return UNITY_END();

@@ -61,6 +61,7 @@ void nd_stm32u5_power_gate(nd_stm32u5_power_domain_t domain, int on);
 
 void nd_stm32u5_mpu_setup(void);
 
+#define ND_STM32U5_LPTIM_BITS 16u
 void nd_stm32u5_lptim_start(void);
 uint32_t nd_stm32u5_lptim_raw(void);
 int nd_stm32u5_lptim_is_lse(void);

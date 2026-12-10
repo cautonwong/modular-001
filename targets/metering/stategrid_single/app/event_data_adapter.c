@@ -48,12 +48,31 @@ int nd_event_record_slot(void *ctx, uint16_t record_id,
     return 0;
 }
 
+/* Small-capacity callers get a scratch list because get_capture_list writes
+ * up to 50 keys regardless of the destination. The record pass passes the
+ * full work-area list, so LTO drops this cold branch and its 204 B frame from
+ * the event-record path. */
+static __attribute__((noinline)) int capture_list_narrow(void *ctx, uint32_t oad,
+                                                         uint32_t *list,
+                                                         uint8_t capacity)
+{
+    uint32_t capture[50 + 1] = {0};
+    uint8_t count;
+
+    (void)get_capture_list(ctx, oad, capture, 3);
+    count = (uint8_t)capture[0];
+    if (count > (uint8_t)(capacity - 1)) {
+        count = (uint8_t)(capacity - 1);
+    }
+    list[0] = count;
+    memcpy(&list[1], &capture[1], (size_t)count * sizeof(uint32_t));
+    return 0;
+}
+
 int nd_event_capture_list(void *ctx, uint16_t record_id, uint32_t *list,
                               uint8_t capacity)
 {
     nd_event_catalog_entry_t entry;
-    uint32_t capture[50 + 1] = { 0 };
-    uint8_t count;
 
     if (capacity == 0) {
         return -1;
@@ -61,13 +80,14 @@ int nd_event_capture_list(void *ctx, uint16_t record_id, uint32_t *list,
     if (!nd_event_catalog_lookup(record_id, &entry)) {
         return -1;
     }
-    (void)get_capture_list(ctx, entry.oad, capture, 3);
-    count = (uint8_t)capture[0];
-    if (count > (uint8_t)(capacity - 1)) {
-        count = (uint8_t)(capacity - 1);
+    if (capacity <= 50u) {
+        return capture_list_narrow(ctx, entry.oad, list, capacity);
     }
-    list[0] = count;
-    memcpy(&list[1], &capture[1], (size_t)count * sizeof(uint32_t));
+    list[0] = 0;
+    (void)get_capture_list(ctx, entry.oad, list, 3);
+    if (list[0] > (uint32_t)(capacity - 1)) {
+        list[0] = (uint32_t)(capacity - 1);
+    }
     return 0;
 }
 
@@ -127,13 +147,23 @@ int nd_event_capture_value(void *ctx, uint16_t record_id,
                                const uint8_t *payload, uint8_t *out,
                                uint16_t capacity)
 {
-    uint8_t tmpbuf[SINGLE_CAPTURE_MAXLEN];
+    stategrid_context_t *sg = ctx;
+    uint8_t *tmpbuf;
+    uint16_t read_capacity;
     int16_t single_len = 0;
     uint32_t obj;
     uint8_t scheme_valid;
     uint8_t scheme_invalid_wr_flag;
     int ret;
 
+    if (sg == NULL) {
+        return -1;
+    }
+    tmpbuf = sg->work.work.record.capture_value;
+    read_capacity = capacity;
+    if (read_capacity > STG_EVENT_CAPTURE_VALUE_MAX) {
+        read_capacity = STG_EVENT_CAPTURE_VALUE_MAX;
+    }
     obj = event_capture_change(ctx, capture_key, record_id);
     scheme_valid = event_check_scheme(mode, obj, record_id);
     scheme_invalid_wr_flag = 1;
@@ -144,14 +174,18 @@ int nd_event_capture_value(void *ctx, uint16_t record_id,
     if (scheme_valid) {
         if (payload != NULL) {
             if (obj == buf_to_uint32_msb((uint8_t *)&payload[0])) {
-                single_len = payload[4];
-                ndv_memcopy(tmpbuf, (uint8_t *)&payload[5], single_len);
+                single_len = (int16_t)payload[4];
+                if (single_len > (int16_t)STG_EVENT_CAPTURE_VALUE_MAX) {
+                    single_len = 0;
+                } else {
+                    ndv_memcopy(tmpbuf, (uint8_t *)&payload[5], single_len);
+                }
             }
         }
         if (single_len == 0) {
-            single_len = nd_sg698_read_oad(ctx, obj, tmpbuf, capacity);
+            single_len = nd_sg698_read_oad(ctx, obj, tmpbuf, read_capacity);
         }
-        if ((single_len > 0) && (single_len < (int16_t)sizeof(tmpbuf))) {
+        if ((single_len > 0) && (single_len < (int16_t)STG_EVENT_CAPTURE_VALUE_MAX)) {
             ret = record_change_format(ctx, out, tmpbuf, obj, 0, RFC_WRITE);
             if (ret >= 0) {
                 single_len = (int16_t)ret;
@@ -277,6 +311,43 @@ int nd_event_report_committed(void *ctx, uint16_t record_id)
         nd_set_offset_port(port, s_index, (uint8_t *)&last_poweron_time, 4);
     }
     return 0;
+}
+
+
+int nd_event_report_commit_post(void *ctx, uint16_t record_id)
+{
+    stategrid_context_t *sg = ctx;
+    uint8_t next;
+
+    if (sg == NULL) {
+        return -1;
+    }
+    next = (uint8_t)((sg->work.commit_head + 1u) % STG_REPORT_COMMIT_QUEUE);
+    if (next == sg->work.commit_tail) {
+        /* Full: the oldest pending id makes room, matching the legacy event
+         * FIFO's overwrite-on-full policy. */
+        sg->work.commit_tail =
+            (uint8_t)((sg->work.commit_tail + 1u) % STG_REPORT_COMMIT_QUEUE);
+    }
+    sg->work.commit_id[sg->work.commit_head] = record_id;
+    sg->work.commit_head = next;
+    return 1;
+}
+
+/* Called once per main-loop pass; out of line so the commit locals stay off
+ * the loop frame. */
+int __attribute__((noinline)) nd_event_report_commit_step(void *ctx)
+{
+    stategrid_context_t *sg = ctx;
+    uint16_t record_id;
+
+    if ((sg == NULL) || (sg->work.commit_tail == sg->work.commit_head)) {
+        return 0;
+    }
+    record_id = sg->work.commit_id[sg->work.commit_tail];
+    sg->work.commit_tail =
+        (uint8_t)((sg->work.commit_tail + 1u) % STG_REPORT_COMMIT_QUEUE);
+    return nd_event_report_committed(ctx, record_id);
 }
 
 

@@ -10,6 +10,7 @@
 #include "components/core/fifo/fifo.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 /*
  * stategrid_meter allocates every object from one arena. The first
@@ -25,9 +26,13 @@
  * fails if a block grows past the part's RAM instead of reserving slack. */
 #define STG_RAM_ARENA_MARGIN 256u
 /* The relay load-control arena lives in the context, so the metadata block
- * carries its 128-byte buffer on top of the 2 KiB. The 256 B margin keeps the
- * 64-bit host context layout inside the same block. */
-#define STG_RAM_METADATA_SIZE (2u * 1024u + 256u)
+ * carries its 128-byte buffer on top of the 2 KiB. The instance work area
+ * (the shared event/report scratch and the commit ring) also lives in the
+ * context. The block is sized from its own measured contents (each term is
+ * ALIGN4 of the compiling layout) plus a 32-byte guard; the arena keeps its
+ * 256-byte end margin. */
+#define STG_WORK_AREA_BYTES ((uint32_t)sizeof(stg_work_area_t))
+#define STG_RAM_METADATA_SIZE (STG_RAM_METADATA_USED + 32u)
 #define STG_RAM_CACHE_BLOCK_SIZE 2108u
 #define STG_RAM_MBASE_BLOCK_SIZE 1600u
 

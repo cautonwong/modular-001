@@ -6,6 +6,8 @@
 #include <time.h>
 
 #include "components/profiles/stategrid_single/include/dl698_report_port.h"
+#include "components/protocol/dl698/nd_dl698_report_port.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 #include "targets/metering/stategrid_single/app/dl698_record_port.h"
 #include "components/protocol/dl698/nd698_engine.h"
 #include "components/protocol/dl698/parameter_port.h"
@@ -19,6 +21,7 @@
 #include "components/core/fifo/fifo.h"
 #include "components/core/utils/list.h"
 #include "domains/common/timer.h"
+#include "domains/telemetry/freeze/backfill.h"
 #include "targets/metering/stategrid_single/app/display/backlight.h"
 #include "domains/power_control/load_control/relay_status.h"
 #include "domains/power_control/load_control/load_control.h"
@@ -41,6 +44,59 @@ struct nd_fr698_report_state {
     uint8_t rtc_cnt;
     uint16_t report_flag;
 };
+
+/* One instance work area replaces the nested event/report stack locals that
+ * dominated the worst-case .ci stack (recv_record_process 928 B, list_update
+ * 784 B, event_out 504 B). The record pass and the report commit never run at
+ * the same time: the record pass posts its record id into the ring and the
+ * top-level loop drains one id per pass, so one union serves both. The
+ * verify window is separate because an indexed write runs while either the
+ * record pass or the report wire is live. */
+#define STG_EVENT_RECORD_MAX 400u
+#define STG_EVENT_CAPTURE_SLOTS (50u + 1u)
+#define STG_EVENT_CAPTURE_VALUE_MAX 200u
+#define STG_REPORT_LIST_WIRE_BYTES 248u
+#define STG_REPORT_COMMIT_QUEUE 16u
+
+typedef struct stg_work_area {
+    union {
+        struct {
+            uint8_t data[STG_EVENT_RECORD_MAX];
+            uint8_t capture_value[STG_EVENT_CAPTURE_VALUE_MAX];
+            uint32_t captures[STG_EVENT_CAPTURE_SLOTS];
+        } record;
+        struct {
+            uint8_t wire[STG_REPORT_LIST_WIRE_BYTES];
+            nd_dl698_report_list_t list;
+        } report;
+        struct {
+            legacy_energy_workspace_t ws;
+        } energy;
+        struct {
+            /* Power-on bill backfill scratch; the pass never nests inside the
+             * event-record or report passes that also use this union. */
+            nd_freeze_bill_event_t events[ND_FREEZE_BILL_DATES *
+                                          ND_FREEZE_BILL_CATCH_UP_MONTHS];
+        } bill;
+    } work;
+    uint8_t verify[128];
+    /* Fixed hand-off from the event record pass to the top-level loop. The
+     * ring is full only if more than STG_REPORT_COMMIT_QUEUE events commit in
+     * one loop pass; the post then drops the oldest id, matching the legacy
+     * event FIFO's overwrite-on-full policy. */
+    uint16_t commit_id[STG_REPORT_COMMIT_QUEUE];
+    uint8_t commit_head;
+    uint8_t commit_tail;
+} stg_work_area_t;
+
+_Static_assert(sizeof(((stg_work_area_t *)0)->work.record)
+                   == STG_EVENT_RECORD_MAX + STG_EVENT_CAPTURE_VALUE_MAX
+                      + STG_EVENT_CAPTURE_SLOTS * 4u,
+               "record work layout changed; re-check the report member size");
+_Static_assert(sizeof(((stg_work_area_t *)0)->work.report)
+                   >= STG_REPORT_LIST_WIRE_BYTES
+                      + ND_DL698_REPORT_LIST_MAX * 4u,
+               "report work layout smaller than one encoded list");
 
 /* The stategrid_meter composition context: the resource lists, the protocol
  * channel state and the persistent cache pointers used by the product. */
@@ -100,6 +156,7 @@ typedef struct stategrid_context_t
     stg698_connect_t cfg_connect;
     stategrid_board_state_t *board;
     nd_app_core_t core;
+    stg_work_area_t work;
 } stategrid_context_t;
 
 static inline void *stategrid_record_storage_port(

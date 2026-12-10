@@ -58,10 +58,47 @@ static void test_frequency_and_unbalance(void)
     TEST_ASSERT_EQUAL_UINT8(ND_EVENT_VOLTAGE_UNBALANCE, events[1].kind);
 }
 
+static void test_phase_count_above_three_is_clamped(void)
+{
+    nd_pq_config_t config = nd_pq_config_get(state);
+    nd_measurement_value_t voltage[3] = {value(2300), value(2300), value(2300)};
+    nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
+
+    config.phase_count = 4;
+    nd_pq_config_set(state, &config);
+    /* The caller owns exactly three phases; a count of four must not read
+     * voltage[3]. */
+    TEST_ASSERT_EQUAL_UINT8(0, nd_pq_on_second(state, voltage, NULL, &now,
+                                                events, 4));
+}
+
+static void test_unbalance_uses_64bit_math(void)
+{
+    nd_pq_config_t config = {
+        .unbalance_permille = 50,
+        .debounce_seconds = 2,
+        .phase_count = 3,
+    };
+    nd_measurement_value_t voltage[3] = {value(5000000), value(1000000),
+                                         value(1000000)};
+    nd_datetime_t now = {.year = 2026, .month = 11, .day = 11};
+
+    nd_pq_config_set(state, &config);
+    TEST_ASSERT_EQUAL_UINT8(0, nd_pq_on_second(state, voltage, NULL, &now,
+                                                events, 4));
+    TEST_ASSERT_EQUAL_UINT8(1, nd_pq_on_second(state, voltage, NULL, &now,
+                                                events, 4));
+    TEST_ASSERT_EQUAL_UINT8(ND_EVENT_VOLTAGE_UNBALANCE, events[0].kind);
+    /* 2,666,667 * 1000 / 2,333,333 = 1142; the int32 product overflows. */
+    TEST_ASSERT_EQUAL_INT32(1142, events[0].value);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_sag_needs_debounce);
     RUN_TEST(test_frequency_and_unbalance);
+    RUN_TEST(test_phase_count_above_three_is_clamped);
+    RUN_TEST(test_unbalance_uses_64bit_math);
     return UNITY_END();
 }
