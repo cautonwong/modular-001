@@ -1,4 +1,3 @@
-version: 1
 blocks:
 - name: legacy_energy
   struct: legacy_energy_record_t

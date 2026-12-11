@@ -99,7 +99,7 @@ def modbus_schema(ctx):
     manifest = read(root / "modules/nd-proto-modbus/module.cmake")
     assert "hfp_module_unit(protocol.modbus protocol)" in manifest
 
-    schema = read(root / "components/protocol/schemas/modbus_bms.yaml")
+    schema = read(root / "targets/energy_control/bms_pcs_dualcore/schemas/modbus_bms.yaml")
     assert "kind: edge_point_mapping" in schema
     assert "protocol: modbus" in schema
 

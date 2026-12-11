@@ -42,7 +42,7 @@
    - **跨分区/跨动态模块边界（Profile S 固定分区与 Profile M 隔离模块）。** 统一收口到 Schema 生成的只追加版本化纯 POD 服务 ABI 表（`nd_mod_abi_v1_t`），常驻核内部指针永不逃逸到扩展模块。
 5. **组合根唯一连线与极薄边界。** 只有 `targets/<product_line>/<product>/` 能看见全部层并完成实例化与连线，单核装配代码不超过 1,500 LOC；严禁把可复用协议对象模型或业务规则囤积进 target。
 6. **共享层零可变全局，组合根模块化静态 `.bss`。** `domains/` 与 `components/` 严格保持 0 可变全局、100% 可重入与多实例安全。顶层组合根内部按子域拆分为独立 `wiring_*.c`，以文件私有 `static` 声明 `.bss` 存储并按指针注入组件。
-7. **有界上下文与 SoA 10 字节自然对齐 Schema 表。** `domains/<domain>/` 严格隔离限界上下文。所有协议对象键（OAD、DI、OBIS、Modbus、CANopen）、核间 IPC POD、模块 ABI 与持久化块统一在 `components/protocol/schemas/` 单源声明。构建期生成并列 SoA 只读表（4 字节对齐 `uint32_t` 升序键数组加 6 字节 2B 对齐 `nd_obj_meta_t` 元数据数组，合计精确 10 字节/项，0 Cortex-M0 非对齐惩罚、0 裸指针地址），经单一 8 到 12 大类调度引擎调用强类型领域聚合接口，复杂状态对象走显式 `ND_KIND_CUSTOM` 小表。
+7. **有界上下文与 SoA 10 字节自然对齐 Schema 表。** `domains/<domain>/` 严格隔离限界上下文。所有协议对象键（OAD、DI、OBIS、Modbus、CANopen）、核间 IPC POD、模块 ABI 与持久化块统一在按 module 拆分的 `modules/*/schemas/` 单源声明。构建期生成并列 SoA 只读表（4 字节对齐 `uint32_t` 升序键数组加 6 字节 2B 对齐 `nd_obj_meta_t` 元数据数组，合计精确 10 字节/项，0 Cortex-M0 非对齐惩罚、0 裸指针地址），经单一 8 到 12 大类调度引擎调用强类型领域聚合接口，复杂状态对象走显式 `ND_KIND_CUSTOM` 小表。
 
 ## 3. 多核、NPU、六大 RTOS、分层模块加载与低功耗/时钟约束
 

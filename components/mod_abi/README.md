@@ -1,12 +1,12 @@
 # mod_abi — versioned pure-POD module service ABI
 
-`components/protocol/schemas/mod_abi.yaml` is the single source for the
+`modules/nd-core/schemas/mod_abi.yaml` is the single source for the
 resident service table. `hx` generates
 `components/mod_abi/generated/mod_abi.h`; never edit the generated file.
 
 ```
-./.local/linux-x86_64/bin/hx schema gen components/protocol/schemas/mod_abi.yaml -o components/mod_abi/generated
-./.local/linux-x86_64/bin/hx schema verify components/protocol/schemas/mod_abi.yaml -o components/mod_abi/generated --strict-stale
+./.local/linux-x86_64/bin/hx schema gen modules/nd-core/schemas/mod_abi.yaml -o components/mod_abi/generated
+./.local/linux-x86_64/bin/hx schema verify modules/nd-core/schemas/mod_abi.yaml -o components/mod_abi/generated --strict-stale
 ```
 
 ## 1. ABI table (`nd_mod_abi_v1_t`)

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "module": "product-energy-bms-pcs",
+  "inputs": [
+    {
+      "module": "product-energy-bms-pcs",
+      "path": "modbus_bms.yaml",
+      "sha256": "625a88917a8729f8d1da14c4e2dedeaa21dfe469a4719637e25954e99b989095"
+    }
+  ],
+  "outputs": [
+    {
+      "module": "product-energy-bms-pcs",
+      "path": "bms_mb_mapping_gen.h",
+      "sha256": "cd6aab0ea55d19953d42f561b8d04d361249c62930f8f14301db61a6af4e6264"
+    }
+  ]
+}

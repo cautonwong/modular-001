@@ -4,10 +4,10 @@
 # the same address can exist in the holding (fc 3/6/16) and input (fc 4)
 # spaces. Generate and verify with:
 #   ./.local/linux-x86_64/bin/hx schema gen \
-#       components/protocol/schemas/modbus_bms.yaml \
+#       targets/energy_control/bms_pcs_dualcore/schemas/modbus_bms.yaml \
 #       -o components/protocol/modbus/generated
 #   ./.local/linux-x86_64/bin/hx schema verify \
-#       components/protocol/schemas/modbus_bms.yaml \
+#       targets/energy_control/bms_pcs_dualcore/schemas/modbus_bms.yaml \
 #       -o components/protocol/modbus/generated --strict-stale
 version: 1
 kind: edge_point_mapping

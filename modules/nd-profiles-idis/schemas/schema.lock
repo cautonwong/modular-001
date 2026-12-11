@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "module": "nd-profiles-idis",
+  "inputs": [
+    {
+      "module": "nd-profiles-idis",
+      "path": "idis_obis.yaml",
+      "sha256": "89cef83cd0a4e7feeb6af03df6840c7b330411253bf828351220349e25e2592f"
+    }
+  ],
+  "outputs": []
+}

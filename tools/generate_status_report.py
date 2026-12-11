@@ -88,7 +88,7 @@ def document(elf_budgets: dict | None = None,
                     "fixtures) and hfp-bundle verify (7 generated files + "
                     "3 aux .inc tables)",
                     ".local/linux-x86_64/bin/hx schema verify "
-                    "components/protocol/schemas/ipc_amp.yaml, "
+                    "modules/nd-core/schemas/ipc_amp.yaml, "
                     "mod_abi.yaml and modbus_bms.yaml",
                 ],
                 "sub_items": [],

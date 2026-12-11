@@ -2,6 +2,6 @@
 # eureka_commit is the upstream commit the binary was built from; rustc is the
 # toolchain version; sha256 is the installed binary.
 version=0.2.0
-eureka_commit=f9595075dc45bab6da8c98fb2c8af93d3450fe55
+eureka_commit=b92c7a257171f7ed5e4567947cec5f69bd2cab5b
 rustc=1.100.1
-sha256=c9ef234c5070963015924291be67c07d010b73a42e2db8c55cf07bd37c6f129b
+sha256=5b06507c60fed33f67bd9705910d6d6e4a9f60a4f60d7934bbd74d2a83b39855

@@ -80,7 +80,7 @@ _Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t), "ali
 
 ## 4. Schema 驱动的 SoA 10 字节自然对齐只读表
 
-`components/protocol/schemas/` 是协议对象、持久化布局、核间 IPC POD 与模块 ABI 的编译期唯一事实源（芯片运行时绝不解析 YAML）。`hx schema hfp-bundle` 生成：
+`modules/*/schemas/` 是协议对象、持久化布局、核间 IPC POD 与模块 ABI 的编译期唯一事实源（按 module 拆根，不再有全局 schema 根）（芯片运行时绝不解析 YAML）。`hx schema hfp-bundle` 生成：
 
 1. **SoA 10 字节自然对齐只读对象表（适配 Cortex-M0 无非对齐访存约束）。**
    - 并列双数组驻留 Flash `.rodata`：4 字节自然对齐升序键表 `static const uint32_t k_keys[N]`（4 B/项）加 2 字节自然对齐元数据表 `static const nd_obj_meta_t k_meta[N]`（6 B/项：`arg_or_fn` 2B、`wire_type` 1B、`perm_sec` 1B、`kind` 1B、`sub_id` 1B），合计严格 10 B/项，零 `packed` 惩罚、零 RAM 地址。

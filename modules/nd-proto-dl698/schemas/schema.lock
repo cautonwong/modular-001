@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "module": "nd-proto-dl698",
+  "inputs": [
+    {
+      "module": "nd-proto-dl698",
+      "path": "stategrid_698.yaml",
+      "sha256": "c1fe6e1a8a6cc84fe257b5cf6a13d5d02e0b01f1f9502e0c237467db2eb17b9b"
+    }
+  ],
+  "outputs": []
+}

@@ -146,7 +146,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 ## 7. 新增 Protocol
 
-1. 在 `components/protocol/schemas/<proto>.yaml` 声明 wire、register 或 object 表，用 `.local/linux-x86_64/bin/hx schema generate` 生成，`hx schema verify --strict-stale` 守漂移。
+1. 在对应 module 的 `modules/<module>/schemas/<proto>.yaml` 声明 wire、register 或 object 表，用 `.local/linux-x86_64/bin/hx schema generate` 生成，`hx schema verify --strict-stale` 守漂移。
 2. 建 `components/protocol/<proto>/`，`component.yaml` 的 `layer: protocol`，只依赖 core、domain、services 和同层协议组件；复用 `nd_wire_r_t`/`nd_wire_w_t` 游标、显式会话状态机和 `const` 功能码表；产品数据只经消费者定义的 `nd_<proto>_port_t`（`void *ctx`）。
 3. 加 `tests/fuzz/fuzz_<proto>.c` 和 ASan/UBSan 单测；`tools/checks/check_fuzz.sh --strict` 跑 10k。
 4. 在 `product.toml` 的 `[selection] components` 选中，在 `app/wiring_comm.c` 绑定端口。

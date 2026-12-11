@@ -3,7 +3,7 @@
 
 /* Public face of the schema-generated module service ABI. The layout,
  * constants, per-slot capability mask and nd_mod_ptr_in_slot come from
- * components/protocol/schemas/mod_abi.yaml; this header only pins the
+ * modules/nd-core/schemas/mod_abi.yaml; this header only pins the
  * versioned type name the architecture specifies. */
 #include "components/mod_abi/generated/mod_abi.h"
 
