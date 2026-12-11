@@ -200,6 +200,7 @@ module 需要先改 ADR-0009 和 `tools/lib/modules.py` 的 `MODULES`/`ALLOWED`�
 | R7 | 源覆盖：每个受跟踪 `.c/.h` 有 unit、exclude 或 test owner | `not owned by any unit, exclude or test owner` |
 | R8 | 登记表：module 已知、路径存在、reason token 已知 | `unknown reason token`、`stale path` |
 | R9 | 迁到 `check:units` 的旧规则：禁目录、第二份 FIFO、产品闭包、include 方向与越层 | `application/ is banned`、`may not include ...`、`needs ..., but the product does not select it` |
+| R10 | 退役清单：树里没有以旧清单名命名的文件，`tools/` 脚本也不再引用它 | `retired module manifest`、`still reads the retired module manifest` |
 
 `check:units` 用 `tools/component_edges_exceptions.txt` 登记
 `rule|src|dst|reason` 例外，只允许登记 FORBIDDEN 边；不再匹配任何违规边的行会

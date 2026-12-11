@@ -22,12 +22,17 @@ delivery boundary. This checker proves the properties the migration relies on:
 - R9 the rules that used to live in `check_components.py` (banned roots, the
   second FIFO struct, product selection closure) stay in `check_units.py`,
   which CI runs beside this checker.
+- R10 retired manifest: no file named after the retired manifest exists
+  anywhere and no `tools/` script names it. W6-03's exit condition was a
+  one-off `rg`; this rule keeps it true, because the next reader would
+  otherwise copy the dead artefact back in.
 
 Unit include direction and the include ban stay in `check_units.py` because they
 need the IAR include trail. This checker validates the declared graph.
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -77,6 +82,34 @@ def floor_errors(root, units) -> list:
     return errors
 
 
+def retired_manifest_errors(root) -> list:
+    retired = "component" + ".yaml"
+    skip = {".git", "build", ".local", "__pycache__", "node_modules",
+            "backupfiles"}
+    errors = []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(name for name in dirs if name not in skip)
+        relative_base = Path(base).relative_to(root)
+        for name in sorted(files):
+            path = Path(base) / name
+            relative = (relative_base / name).as_posix()
+            if name == retired:
+                errors.append(f"{relative}: retired module manifest; a unit is "
+                              "declared in modules/<module>/module.cmake")
+                continue
+            if not relative.startswith("tools/") or path.suffix not in (".py", ".sh"):
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if retired in text:
+                errors.append(f"{relative}: still reads the retired module "
+                              "manifest; a unit is declared in "
+                              "modules/<module>/module.cmake")
+    return errors
+
+
 def check(root=ROOT):
     units, errors = modules.load(root)
     errors = list(errors)
@@ -87,6 +120,7 @@ def check(root=ROOT):
     errors.extend(floor_errors(root, units))
     errors.extend(modules.registry_errors(root))
     errors.extend(modules.coverage_errors(root))
+    errors.extend(retired_manifest_errors(root))
     return errors
 
 
@@ -252,6 +286,13 @@ def self_check():
             root, "modules/nd-zephyr-ext/hfp-module.yml",
             "name: nd-zephyr-ext\nbuild:\n"
             "  cmake: modules/nd-zephyr-ext/module.cmake\n"),
+        # R10: a unit is declared in module.cmake; the retired manifest must
+        # not come back through a new script or a stray file.
+        "still reads the retired module manifest": lambda root: _write(
+            root, "tools/inlet.py",
+            "MANIFEST = 'component" + ".yaml'\n"),
+        "retired module manifest": lambda root: _write(
+            root, "modules/nd-core/component" + ".yaml", "name: x\n"),
     }
     for fragment, mutation in cases.items():
         text = errors_after(mutation)
@@ -265,7 +306,8 @@ def self_check():
           "reason token all behave; strict HFP codes for unknown key, unknown "
           "build key, missing build.cmake and blob drift fire; a full Zephyr "
           "descriptor is accepted, while HFP keys in it, a malformed build block "
-          "and a both-descriptor module root fail",
+          "and a both-descriptor module root fail; a stray or newly referenced "
+          "retired module manifest fails",
           file=sys.stderr)
     return True
 
