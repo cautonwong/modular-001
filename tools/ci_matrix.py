@@ -484,6 +484,12 @@ def main() -> int:
         ("check:param-tables", [sys.executable, str(root / "tools/checks/check_param_tables.py"),
                                 "--source", str(root / "targets/metering/stategrid_single/protocol698/nd698_core.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
+        # The compact parameter schema is the switch candidate for W6-06. It is
+        # not compiled into the firmware yet, so this gate keeps the committed
+        # YAML equal to the hand-written C table instead of letting it drift.
+        ("check:param-table-extract", [sys.executable,
+                                       str(root / "tools/generators/parameter_table.py"),
+                                       "--check"]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
         ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
                            "--sim", str(host_build / "firmware_sim")]),
