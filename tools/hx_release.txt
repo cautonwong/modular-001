@@ -8,6 +8,6 @@
 # replaced. The new pin is the same eureka commit built with rustc 1.100.1; the
 # script now remaps the checkout path and refuses a mismatched install.
 version=0.2.0
-eureka_commit=b92c7a257171f7ed5e4567947cec5f69bd2cab5b
+eureka_commit=48c320de450eb510902f1110ef857e9ec700ad5c
 rustc=1.100.1
-sha256=cde409a92220b1e66470a09006843742dfd70d78456ce18bd6fcdf0e22b4c1d8
+sha256=f74afb3e04159426973ee1fbaf44c542d0bda4bf35f65227c9256e04185bc509
