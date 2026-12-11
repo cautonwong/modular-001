@@ -70,6 +70,19 @@ nd-third-party
        └─ nd-profiles-idis      ──▶ nd-proto-dlms
 ```
 
+**严格/宽容描述符边界（实现记录）**：`modules/<module>/hfp-module.yml` 走严格
+解析：未知顶层键、未知 `build.*` 键、非标准 `blobs` 条目、缺失 `name` 或
+`build.cmake`、未知依赖分别以 `HFP-DESC-KEY`、`HFP-DESC-BUILD`、`HFP-DESC-BLOB`、
+`HFP-DESC-SHAPE`、`HFP-DESC-NAME`、`HFP-DESC-CMAKE`、`HFP-DESC-DEPENDS` 失败。
+外部 Zephyr 仓的 `modules/<repo>/zephyr/module.yml` 走宽容解析：接受 `name`、
+`build.{cmake,kconfig,cmake-ext,kconfig-ext,depends,settings}`、标准 `blobs`、
+`tests`、`twister`，忽略 HFP 不消费的键，只要求 `name`，`build.depends` 供模块图
+读取。Zephyr 文件中的 `hfp`/`abi`/`unit(s)` 等 HFP 保留键直接失败
+（`ZEPHYR-DESC-HFP-KEY`），malformed `build` 失败（`ZEPHYR-DESC-BUILD`），同一
+module 根同时存在两种描述符失败（`HFP-DESC-CONFLICT`），不回退到宽容解析。外部
+描述符不进入 12 个 module 的 `ALLOWED` 边表。执行者：
+`tools/checks/check_modules.py --self-check`。
+
 ### 2.2 全量受跟踪资产归属表（确保无悬空文件）
 
 | 资产路径 | 归属（阶段一逻辑归属 -> 阶段二物理归属） |

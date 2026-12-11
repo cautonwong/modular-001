@@ -99,6 +99,28 @@ YAML_KEYS = {"name", "build", "blobs"}
 BUILD_KEYS = {"cmake", "kconfig", "depends"}
 BLOB_KEYS = {"path", "sha256", "type", "version", "license"}
 
+# An HFP descriptor is strict about its key set. An external Zephyr module
+# descriptor (`zephyr/module.yml`) accepts the full Zephyr schema and ignores
+# keys HFP does not consume. The code prefix is the stable contract; the prose
+# after it may grow.
+HFP_UNKNOWN_KEY = "HFP-DESC-KEY"
+HFP_UNKNOWN_BUILD_KEY = "HFP-DESC-BUILD"
+HFP_UNSUPPORTED_SHAPE = "HFP-DESC-SHAPE"
+HFP_NAME = "HFP-DESC-NAME"
+HFP_CMAKE = "HFP-DESC-CMAKE"
+HFP_DEPENDS = "HFP-DESC-DEPENDS"
+HFP_BLOB = "HFP-DESC-BLOB"
+HFP_CONFLICT = "HFP-DESC-CONFLICT"
+ZEPHYR_MALFORMED_BUILD = "ZEPHYR-DESC-BUILD"
+ZEPHYR_HFP_KEY = "ZEPHYR-DESC-HFP-KEY"
+ZEPHYR_NAME = "ZEPHYR-DESC-NAME"
+ZEPHYR_SHAPE = "ZEPHYR-DESC-SHAPE"
+
+# Keys that claim HFP metadata. A third-party Zephyr repository that carries
+# one is trying to fake an HFP field; ignoring it could silently drop a graph
+# edge, so it fails instead of being skipped.
+HFP_RESERVED_KEYS = {"hfp", "hfp-module", "hfp_module", "abi", "unit", "units"}
+
 
 class DescriptorError(Exception):
     pass
@@ -202,59 +224,287 @@ def index(root: Path = ROOT) -> dict[str, dict]:
     return {unit["name"]: unit for unit in units}
 
 
+def _descriptor_lines(path: Path):
+    """Yield (line number, indent, text) for meaningful lines; comments are gone."""
+    for number, raw in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), 1):
+        text = raw.split("#", 1)[0].rstrip()
+        if text.strip():
+            yield number, len(text) - len(text.lstrip()), text.strip()
+
+
+def _error(code: str, relative: str, number: int, message: str) -> str:
+    return f"{code}: {relative}:{number}: {message}"
+
+
+def _scalar(value: str) -> str:
+    return value.strip().strip("'\"")
+
+
+def _flow_list(value: str) -> list[str] | None:
+    """Parse the inline `[a, b]` form; None means it is not a flow sequence."""
+    if not (value.startswith("[") and value.endswith("]")):
+        return None
+    inner = value[1:-1].strip()
+    return [_scalar(item) for item in inner.split(",") if _scalar(item)]
+
+
+def _hfp_reserved(key: str) -> bool:
+    return key in HFP_RESERVED_KEYS or key.startswith(("hfp-", "hfp_"))
+
+
+def parse_hfp_manifest(path: Path, root: Path = ROOT) -> dict:
+    """Strict HFP descriptor: only the Zephyr subset HFP owns, no fallback."""
+    relative = path.relative_to(root).as_posix()
+    name_on_disk = path.parent.name
+    data = {"name": None, "cmake": None, "depends": [], "blobs": [],
+            "_kind": "hfp", "_file": relative}
+    errors: list[str] = []
+    section = None
+    list_key = None
+    blob = None
+    for number, indent, text in _descriptor_lines(path):
+        if indent == 0:
+            list_key = None
+            blob = None
+            key, separator, value = text.partition(":")
+            key = key.strip()
+            if not separator:
+                errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative, number,
+                                     "expected `key: value`"))
+                section = None
+                continue
+            if key not in YAML_KEYS:
+                errors.append(_error(HFP_UNKNOWN_KEY, relative, number,
+                                     f"unknown key {key}"))
+                section = None
+                continue
+            section = key if key in ("build", "blobs") else None
+            if key == "name":
+                data["name"] = _scalar(value)
+            elif key == "blobs" and _scalar(value):
+                errors.append(_error(HFP_BLOB, relative, number,
+                                     "blobs must be a list of standard entries"))
+                section = None
+            continue
+        if section == "build":
+            if text.startswith("- "):
+                if list_key == "depends":
+                    data["depends"].append(_scalar(text[2:]))
+                else:
+                    errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative, number,
+                                         "list item outside build.depends"))
+                continue
+            key, separator, value = text.partition(":")
+            key = key.strip()
+            if not separator or key not in BUILD_KEYS:
+                errors.append(_error(HFP_UNKNOWN_BUILD_KEY, relative, number,
+                                     f"unknown build key {key}"))
+                continue
+            if key == "depends":
+                list_key = "depends"
+                data["depends"] = []
+                inline = _scalar(value)
+                if inline and inline != "[]":
+                    errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative, number,
+                                         "build.depends must be a block list"))
+            else:
+                list_key = None
+                data[key] = _scalar(value)
+            continue
+        if section == "blobs":
+            if text.startswith("- "):
+                blob = []
+                data["blobs"].append(blob)
+                entry = text[2:].strip()
+            else:
+                entry = text
+                if blob is None:
+                    errors.append(_error(HFP_BLOB, relative, number,
+                                         "blob field outside a list entry"))
+                    continue
+            key, separator, _ = entry.partition(":")
+            key = key.strip()
+            blob.append(key)
+            if not separator or key not in BLOB_KEYS:
+                errors.append(_error(HFP_BLOB, relative, number,
+                                     f"non-standard blob field {key}"))
+            continue
+        errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative, number,
+                             "unsupported YAML shape"))
+    for entry in data["blobs"]:
+        if "path" not in entry:
+            errors.append(_error(HFP_BLOB, relative, 1, "blob entry has no path"))
+    if data["name"] != name_on_disk:
+        errors.append(_error(HFP_NAME, relative, 1,
+                             f"name {data['name']!r} does not match directory "
+                             f"{name_on_disk!r}"))
+    if data["cmake"] != f"modules/{name_on_disk}/module.cmake":
+        errors.append(_error(HFP_CMAKE, relative, 1,
+                             f"build.cmake must be "
+                             f"modules/{name_on_disk}/module.cmake"))
+    for dependency in data["depends"]:
+        if dependency not in MODULES:
+            errors.append(_error(HFP_DEPENDS, relative, 1,
+                                 f"unknown dependency {dependency}"))
+    data["_errors"] = errors
+    return data
+
+
+def parse_zephyr_manifest(path: Path, root: Path = ROOT) -> dict:
+    """Lenient external Zephyr descriptor: full Zephyr schema, HFP keys rejected.
+
+    Only `name` and `build.depends` feed the module graph. `build.settings`,
+    `tests`, `twister` and unknown keys are accepted and ignored, so a stock
+    `zephyr/module.yml` never has to be edited to be readable.
+    """
+    relative = path.relative_to(root).as_posix()
+    data = {"name": None, "depends": [], "blobs": [],
+            "_kind": "zephyr", "_file": relative}
+    errors: list[str] = []
+    section = None
+    list_key = None
+    build_indent = None
+    blob = None
+    for number, indent, text in _descriptor_lines(path):
+        if indent == 0:
+            list_key = None
+            blob = None
+            build_indent = None
+            key, separator, value = text.partition(":")
+            key = key.strip()
+            if not separator:
+                errors.append(_error(ZEPHYR_SHAPE, relative, number,
+                                     "expected `key: value`"))
+                section = None
+                continue
+            if _hfp_reserved(key):
+                errors.append(_error(ZEPHYR_HFP_KEY, relative, number,
+                                     f"HFP-only key {key} in a Zephyr descriptor"))
+                section = None
+                continue
+            if key == "name":
+                name = _scalar(value)
+                if not name:
+                    errors.append(_error(ZEPHYR_NAME, relative, number,
+                                         "name is required"))
+                data["name"] = name or None
+                section = None
+                continue
+            if key == "build":
+                if _scalar(value) not in ("", "{}"):
+                    errors.append(_error(ZEPHYR_MALFORMED_BUILD, relative,
+                                         number, "build must be a mapping"))
+                    section = None
+                    continue
+                section = "build"
+                continue
+            if key == "blobs":
+                if _scalar(value) not in ("", "[]"):
+                    errors.append(_error(ZEPHYR_SHAPE, relative, number,
+                                         "blobs must be a list"))
+                    section = None
+                    continue
+                section = "blobs"
+                continue
+            # tests, twister and unknown top-level blocks are ignored.
+            section = key
+            continue
+        if section == "build":
+            if text.startswith("- "):
+                if list_key == "depends":
+                    item = _scalar(text[2:])
+                    if item:
+                        data["depends"].append(item)
+                    else:
+                        errors.append(_error(ZEPHYR_MALFORMED_BUILD, relative,
+                                             number, "empty build.depends item"))
+                continue
+            if build_indent is None:
+                build_indent = indent
+            if indent != build_indent:
+                continue
+            key, separator, value = text.partition(":")
+            key = key.strip()
+            if not separator:
+                errors.append(_error(ZEPHYR_MALFORMED_BUILD, relative, number,
+                                     f"malformed build entry {text!r}"))
+                continue
+            if key == "depends":
+                inline = _scalar(value)
+                if not inline:
+                    data["depends"] = []
+                    list_key = "depends"
+                else:
+                    items = _flow_list(inline)
+                    if items is None:
+                        errors.append(_error(ZEPHYR_MALFORMED_BUILD, relative,
+                                             number,
+                                             "build.depends must be a list"))
+                    else:
+                        data["depends"] = items
+                    list_key = None
+                continue
+            # cmake, kconfig, cmake-ext, kconfig-ext, settings, unknown keys:
+            # accepted; HFP does not consume these values.
+            list_key = None
+            continue
+        if section == "blobs":
+            if text.startswith("- "):
+                blob = []
+                data["blobs"].append(blob)
+                entry = text[2:].strip()
+            else:
+                entry = text
+                if blob is None:
+                    continue
+            key, separator, _ = entry.partition(":")
+            if separator:
+                blob.append(key.strip())
+            continue
+        # Inside tests/twister/unknown blocks: accepted and ignored.
+    if data["name"] is None and not any(
+            error.startswith(f"{ZEPHYR_NAME}:") for error in errors):
+        errors.append(_error(ZEPHYR_NAME, relative, 1, "name is required"))
+    data["_errors"] = errors
+    return data
+
+
 def module_manifests(root: Path = ROOT) -> list[dict]:
-    """Parse hfp-module.yml files without PyYAML: fields are simple scalars/lists."""
+    """Parse the strict HFP descriptors; Zephyr descriptors are a separate inlet."""
     modules = []
     errors = []
     for path in sorted(root.glob("modules/*/hfp-module.yml")):
-        name = path.parent.name
-        data = {"name": None, "cmake": None, "depends": [], "_file":
-                path.relative_to(root).as_posix()}
-        section = None
-        list_key = None
-        for number, raw in enumerate(
-                path.read_text(encoding="utf-8").splitlines(), 1):
-            line = raw.split("#", 1)[0].rstrip()
-            if not line.strip():
-                continue
-            if not line[0].isspace():
-                key, _, value = line.partition(":")
-                key = key.strip()
-                if key not in YAML_KEYS:
-                    errors.append(f"{data['_file']}:{number}: unknown key {key}")
-                if key == "name":
-                    data["name"] = value.strip().strip("'\"")
-                section = key if key in ("build", "blobs") else None
-                list_key = None
-                continue
-            if line.strip().startswith("- "):
-                item = line.strip()[2:].strip().strip("'\"")
-                if list_key == "depends":
-                    data["depends"].append(item)
-                continue
-            if section == "build":
-                key, _, value = line.partition(":")
-                key = key.strip()
-                if key not in BUILD_KEYS:
-                    errors.append(f"{data['_file']}:{number}: unknown build key {key}")
-                if key == "depends":
-                    list_key = "depends"
-                    data["depends"] = []
-                elif key == "cmake":
-                    data["cmake"] = value.strip().strip("'\"")
-                continue
-            errors.append(f"{data['_file']}:{number}: unsupported YAML shape")
-        if data["name"] != name:
-            errors.append(f"{data['_file']}: name {data['name']!r} does not match "
-                          f"directory {name!r}")
-        if data["cmake"] != f"modules/{name}/module.cmake":
-            errors.append(f"{data['_file']}: build.cmake must be "
-                          f"modules/{name}/module.cmake")
-        for dependency in data["depends"]:
-            if dependency not in MODULES:
-                errors.append(f"{data['_file']}: unknown dependency {dependency}")
+        data = parse_hfp_manifest(path, root)
+        errors.extend(data["_errors"])
         modules.append(data)
     return modules + [{"_errors": errors}]
+
+
+def zephyr_manifests(root: Path = ROOT) -> list[dict]:
+    modules = []
+    errors = []
+    for path in sorted(root.glob("modules/*/zephyr/module.yml")):
+        data = parse_zephyr_manifest(path, root)
+        errors.extend(data["_errors"])
+        modules.append(data)
+    return modules + [{"_errors": errors}]
+
+
+def zephyr_module_errors(root: Path = ROOT) -> list[str]:
+    """Validate external descriptors and refuse a module root that has both."""
+    manifests = zephyr_manifests(root)
+    errors = list(manifests[-1]["_errors"])
+    for directory in sorted(root.glob("modules/*")):
+        strict = directory / "hfp-module.yml"
+        lenient = directory / "zephyr" / "module.yml"
+        if strict.is_file() and lenient.is_file():
+            relative = strict.relative_to(root).as_posix()
+            errors.append(_error(
+                HFP_CONFLICT, relative, 1,
+                "both hfp-module.yml and zephyr/module.yml exist; an HFP "
+                "descriptor is never downgraded to Zephyr parsing"))
+    return errors
 
 
 def module_errors(root: Path = ROOT) -> list[str]:

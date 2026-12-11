@@ -5,7 +5,9 @@ The twelve module manifests and their `module.cmake` unit lists are the only
 delivery boundary. This checker proves the properties the migration relies on:
 
 - R0 descriptor schema: only the three literal statements, known layers, sources
-  that exist, one declaration per unit.
+  that exist, one declaration per unit. Metadata is strict for
+  `hfp-module.yml` and lenient for an external `zephyr/module.yml`; a module
+  root may carry only one.
 - R1 floor: exactly twelve module directories, each with a manifest and a
   descriptor, and a non-empty unit index. A tree with zero manifests must fail,
   not pass quietly.
@@ -79,6 +81,7 @@ def check(root=ROOT):
     units, errors = modules.load(root)
     errors = list(errors)
     errors.extend(modules.module_errors(root))
+    errors.extend(modules.zephyr_module_errors(root))
     errors.extend(modules.implied_module_errors(root))
     errors.extend(unit_layer_errors(units))
     errors.extend(floor_errors(root, units))
@@ -130,6 +133,29 @@ def _tree(root):
     _write(root, "tools/module_test_owners.txt",
            "nd-core|tests/unit/test_one.c\n")
     _write(root, "tests/unit/test_one.c", "")
+    # Positive Zephyr inlet: the full standard schema plus keys HFP ignores.
+    _write(root, "modules/nd-zephyr-ext/zephyr/module.yml",
+           "name: nd-zephyr-ext\n"
+           "build:\n"
+           "  cmake: zephyr/CMakeLists.txt\n"
+           "  kconfig: zephyr/Kconfig\n"
+           "  cmake-ext: true\n"
+           "  kconfig-ext: true\n"
+           "  depends:\n"
+           "    - nd-core\n"
+           "  settings:\n"
+           "    board_root: .\n"
+           "blobs:\n"
+           "  - path: lib/libext.a\n"
+           "    sha256: 00\n"
+           "    type: img\n"
+           "    version: 1.0.0\n"
+           "    license: Proprietary\n"
+           "tests:\n"
+           "  - test: ext\n"
+           "twister:\n"
+           "  - tag: ext\n"
+           "description: ignored, HFP does not consume it\n")
 
 
 def self_check():
@@ -146,6 +172,16 @@ def self_check():
     if baseline:
         print(f"modules self-check failed: clean tree rejected:\n{baseline}")
         return False
+
+    with tempfile.TemporaryDirectory(prefix="modules-self-") as tmp:
+        root = Path(tmp)
+        _tree(root)
+        inlet = modules.zephyr_manifests(root)[0]
+        if inlet["name"] != "nd-zephyr-ext" or inlet["depends"] != ["nd-core"]:
+            print("modules self-check failed: Zephyr descriptor did not feed "
+                  f"the graph: name={inlet['name']!r} "
+                  f"depends={inlet['depends']!r}")
+            return False
 
     cases = {
         "module cycle": lambda root: _write(
@@ -187,6 +223,35 @@ def self_check():
             _write(root, "modules/nd-proto-dl698/module.cmake", ""),
             _write(root, "modules/nd-profiles-stategrid/module.cmake", ""),
             _write(root, "targets/line/t/module.cmake", "")),
+        # Strict HFP side: the stable codes for schema drift stay enforced.
+        "HFP-DESC-KEY": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "abi: x\n"),
+        "HFP-DESC-BUILD": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "  owner: x\n"),
+        "HFP-DESC-CMAKE": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  kconfig: Kconfig\n"),
+        "HFP-DESC-BLOB": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "blobs:\n  - path: lib/x.a\n    url: https://example\n"),
+        # Lenient Zephyr inlet: HFP keys are rejected, malformed build is not
+        # ignored, and a module root with both descriptors is a conflict.
+        "ZEPHYR-DESC-HFP-KEY": lambda root: _write(
+            root, "modules/nd-zephyr-ext/zephyr/module.yml",
+            "name: nd-zephyr-ext\nhfp:\n  depends:\n    - nd-core\n"
+            "build:\n  cmake: zephyr/CMakeLists.txt\n"),
+        "ZEPHYR-DESC-BUILD": lambda root: _write(
+            root, "modules/nd-zephyr-ext/zephyr/module.yml",
+            "name: nd-zephyr-ext\nbuild: zephyr/CMakeLists.txt\n"),
+        "HFP-DESC-CONFLICT": lambda root: _write(
+            root, "modules/nd-zephyr-ext/hfp-module.yml",
+            "name: nd-zephyr-ext\nbuild:\n"
+            "  cmake: modules/nd-zephyr-ext/module.cmake\n"),
     }
     for fragment, mutation in cases.items():
         text = errors_after(mutation)
@@ -197,7 +262,11 @@ def self_check():
     print("modules self-check ok: clean tree, 12-module floor, empty index, "
           "cycle, module and unit layer, nd-core -> profiles, used-but-undeclared, "
           "declared-but-unused, coverage orphan, unknown statement and unknown "
-          "reason token all behave", file=sys.stderr)
+          "reason token all behave; strict HFP codes for unknown key, unknown "
+          "build key, missing build.cmake and blob drift fire; a full Zephyr "
+          "descriptor is accepted, while HFP keys in it, a malformed build block "
+          "and a both-descriptor module root fail",
+          file=sys.stderr)
     return True
 
 
