@@ -1,0 +1,5 @@
+name: nd-hal-nxp
+build:
+  cmake: modules/nd-hal-nxp/module.cmake
+  depends:
+    - nd-third-party

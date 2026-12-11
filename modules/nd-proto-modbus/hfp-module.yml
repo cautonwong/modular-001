@@ -1,0 +1,5 @@
+name: nd-proto-modbus
+build:
+  cmake: modules/nd-proto-modbus/module.cmake
+  depends:
+    - nd-core

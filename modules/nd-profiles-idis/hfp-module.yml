@@ -1,0 +1,6 @@
+name: nd-profiles-idis
+build:
+  cmake: modules/nd-profiles-idis/module.cmake
+  depends:
+    - nd-core
+    - nd-proto-dlms

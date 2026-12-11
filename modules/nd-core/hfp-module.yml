@@ -1,0 +1,5 @@
+name: nd-core
+build:
+  cmake: modules/nd-core/module.cmake
+  depends:
+    - nd-third-party

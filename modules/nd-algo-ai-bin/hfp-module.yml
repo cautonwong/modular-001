@@ -1,0 +1,5 @@
+name: nd-algo-ai-bin
+build:
+  cmake: modules/nd-algo-ai-bin/module.cmake
+  depends:
+    - nd-core

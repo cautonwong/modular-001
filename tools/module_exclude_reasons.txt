@@ -1,0 +1,4 @@
+vendor-superset|Vendor library is a superset; the shipping image uses the subset in its IAR project or CMake list
+host-only|Compiles only for the host runner; no firmware image links it
+not-in-shipping-image|Owned by the module but absent from the shipping image source table
+owned-by-lower-module|Path is inside a module root but belongs to a more specific module
