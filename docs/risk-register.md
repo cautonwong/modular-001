@@ -41,9 +41,9 @@
 | ACC-MET-006 | P0 | firmware_sim | 电压/电流/功率已由 ACC-MET-006 覆盖，但功率因数与频率恒为 0，孪生没有对应模型；整行判据未满足 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-008 | P1 | firmware | 保存阈值半边已覆盖；月结只写 10 字节头，结算电能/需量载荷没有持久化或解码路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-010 | P1 | firmware | 在 0xFFFFFFF0 预置后注入 32 脉冲，EEPROM 能量仍为 0xFFFFFFF0，脉冲被 32 位上限保护丢弃；总加/分费率同时进位不成立 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-TAR-004 | P1 | product | 产品路径未进固件：`targets/metering/stategrid_single/app/tariff/component.yaml:6` 排除 legacy `gs_step_bill.c`，也没有 domain 阶梯模型 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-TAR-008 | P1 | product | 阶梯结算/切换冻结依赖被排除的 `gs_step_bill.c`，固件没有产品路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-TAR-005 | P0 | product | 结算电能未实现：同一 component.yaml:6 排除 `gs_month_bill.c`；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
+| ACC-TAR-004 | P1 | product | 产品路径未进固件：legacy 阶梯账单源（`gs_step_bill.c`）在 module-only 迁移中已从树中删除，`domains/power_control/tariff` 只有时段/日历模型，没有阶梯结算实现 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-TAR-008 | P1 | product | 阶梯结算/切换冻结依赖的 legacy 源（`gs_step_bill.c`）已从树中删除，固件没有产品路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-TAR-005 | P0 | product | 结算电能未实现：legacy 月结算源（`gs_month_bill.c`）已从树中删除，没有产品路径实现月结；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-FRZ-009 | P0 | firmware | `set_5_Frozen.c` 只处理属性 0x300 的组合写入（capture/period/depth），没有 period-only 写入路径或可验证的周期效果 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-FRZ-010 | P1 | firmware_sim | 存储选择由 `gs_freeze.c:51` 的 `cal_record_size_sectors` 按 MinFrez_Sectors 计算；两方案分钟探针只留下一个可读记录，管理器到区域的映射没有外部观测 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-EVT-010 | P1 | firmware_sim | 主动上报从 PLC 通道发出（`fr_report.c:900` / `fr_report_frames.c:181`），孪生只捕获 RS485-1；没有 PLC 连接模型或 TX 捕获 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |

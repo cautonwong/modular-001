@@ -143,7 +143,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - 限界上下文之间通过消费者定义的端口交互。端口用 `void *ctx` 不透明上下文，
   在组合根绑定一次。没有设备驱动模型、`device_ops` 表或驱动注册表。
 - 目录结构表达边界。能用依赖图、include 方向、命名和清单检查强制的，不在本文
-  重复。见 `docs/platform-layout.md`、`docs/guides/component-standard.md`、
+  重复。见 `docs/platform-layout.md`、`docs/guides/module-standard.md`、
   `docs/guides/port-binding.md`。
 - 产品构建的源列表从 `targets/<line>/<product>/module.cmake` 经
   `tools/product_manifest.py --cmake` 解析，CMake 不再 GLOB 目录。清单里没有的
@@ -198,7 +198,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - 分层、端口与归属。`ARCHITECTURE.md`。
 - 验证分层与盲区。`docs/guides/verification.md`。
 - 平台布局与门禁。`docs/platform-layout.md`。
-- 组件标准。`docs/guides/component-standard.md`。
+- module 与 unit 标准。`docs/guides/module-standard.md`。
 - 基础层。`docs/guides/foundation.md`。
 - 端口写法。`docs/guides/port-binding.md`。
 - 验收用例。`docs/guides/acceptance-case.md`。

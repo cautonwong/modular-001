@@ -34,7 +34,7 @@
 
 ## 边界
 
-- `check:components` 的 core 层规则：core 不能 include domain、protocol、
+- `check:units` 的 core 层规则：core 不能 include domain、protocol、
   services、profiles、storage、security、infra、platform、targets；
   `application/` 路径被直接拒绝。`core.utils` 只依赖同平面的 `core.types`。
 - components 可以 include `domains/` 和 `components/`（含 core）。
@@ -46,20 +46,22 @@
   临时 TU include 检查独立可编译，不引入 host libc。
 - 一个组件一个公开头。FIFO 只有 `components/core/fifo/fifo.h` 一个存储类型。
   在 domain 或 components 里定义第二套 FIFO 结构会被 `check:layers`/
-  `check:components` 拒绝。
+  `check:units` 拒绝。
 - `infra/kernel` 和 `infra/foundation` 不得存在：通用工具在 `core.utils`，
-  类型在 `core.types`，tick 定时器进 `soc.v85xxp_v8500`。
-  `check:component-standard` 在旧目录重新出现时失败。
+  类型在 `core.types`，tick 定时器进 `soc.v85xxp_v8500`。旧根目录本身没有
+  专用检查；实际兜底是源覆盖（R7），这些路径下的 `.c/.h` 若不在
+  `module.cmake`、`module_excludes.txt` 或 `module_test_owners.txt` 中登记，
+  `check:modules` 会失败。
 
 ## 新增 core 组件
 
-按 `docs/guides/component-standard.md` 的模板创建 `components/core/<name>/`，
-`layer: core`、`dependencies: []`，然后在
+按 `docs/guides/module-standard.md` 的规则在 `nd-core` 的
+`modules/nd-core/module.cmake` 声明 `components/core/<name>/` 的 unit，
+layer 为 `core`、无 `hfp_module_uses`，然后在
 `targets/<line>/<product>/product.toml` 的 `components` 里显式选中。不要从
 core include 任何上层头；需要上层能力时，能力本身放错了位置。
 
 ## 验证
 
-`check:components` 的自检覆盖 include 方向、core 允许和 infra->components
-拒绝；`host:strict` 和 `host:sim-san` 编译并运行 core 的 host 测试
+`check:units` 的自检覆盖 include 方向、core 允许和 infra 越层拒绝；`host:strict` 和 `host:sim-san` 编译并运行 core 的 host 测试
 （`test_fifo`、`test_list`、`test_bitarithm`）。

@@ -1,6 +1,6 @@
 # 产品线平台扩展指南
 
-本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。组件的标准形状和模板见 `docs/guides/component-standard.md`，端口绑定见 `docs/guides/port-binding.md`，验收用例见 `docs/guides/acceptance-case.md`。这里只给步骤和检查清单。
+本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。module 与 unit 的标准形状和模板见 `docs/guides/module-standard.md`，端口绑定见 `docs/guides/port-binding.md`，验收用例见 `docs/guides/acceptance-case.md`。这里只给步骤和检查清单。
 
 扩展按六条轴组织。SoC、Domain、Target、已有 Domain 演进、Protocol、Board。共同规则是显式选择、新代码只进入 `product.toml` 声明的闭包、不复制 target 目录、不在共享层写产品 `#ifdef`、不建 `infra/boards/`。已有产品的字节和行为是兼容性基线。
 
@@ -51,15 +51,15 @@ targets/<product>/
 
 1. 建目录 `infra/soc/<vendor>/<soc>/`。现有例子是 `infra/soc/v85xxp/v8500`，厂商头放在其 `vendor/` 子目录。
 2. 原样放入厂商 HAL、启动文件、链接脚本和 CMSIS 依赖。不要改厂商文件。
-3. 加 `component.yaml`。
+3. 在 `nd-hal-<vendor>` 的 `modules/nd-hal-<vendor>/module.cmake` 里声明 unit。
 
-```yaml
-name: soc.<vendor>_<soc>
-version: 0.1.0
-layer: platform
-paths: [infra/soc/<vendor>/<soc>]
-dependencies: []
 ```
+hfp_module_unit(soc.<vendor>_<soc> platform)
+hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<启动文件>.c)
+hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<头文件>.h)
+```
+
+   每个源逐文件列出；不编译的厂商源登记到 `tools/module_excludes.txt`。
 
 4. 提供最小启动路径。时钟、看门狗、系统节拍、UART 控制台。
 5. 在 `product.toml` 的 `[platform]` 选择 `soc = "<vendor>/<soc>"`，并在 `[selection] components` 列出 `soc.<vendor>_<soc>`。
@@ -108,7 +108,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 1. 建目录 `infra/drivers/<class>/<chip>/`。`<class>` 用 `metering`、`storage`、`display`、`io`、`comm`。
 2. 驱动只依赖总线和 GPIO 端口，不直接读 board 全局变量。
-3. 加 `component.yaml`，`layer: platform`。
+3. 在 owning module 的 `module.cmake` 里声明 `driver.<class>_<chip>`（`platform` 层），逐文件列 `hfp_module_source`。
 4. board 负责实例化驱动并传入引脚和总线配置。
 5. 驱动加 host 测试。用 fake 总线验证寄存器序列。
 
@@ -122,7 +122,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 2. 不改上游源码。需要配置时用编译宏或适配层包装。
 3. 建 `infra/<domain>/<vendor>_adapter/`，把上游 API 翻译成消费者端口。
 4. 只有 `infra` 适配层和 `targets` 可以 include `infra/third_party`。
-5. 在 `component.yaml` 的依赖里记录适配层，不把上游类型写进公开头。
+5. 在适配层 unit 的 `hfp_module_uses` 里记录依赖，不把上游类型写进公开头。
 
 检查。domain 和 components 不得出现 `infra/third_party/` 或厂商头。适配层公开头只暴露值对象和不透明句柄。
 
@@ -130,7 +130,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 新增 Domain。
 
-1. 用 `python3 tools/generators/new_component.py --layer domain --path domains/<context>/<name>` 生成 `component.yaml`、静态不透明公开头、纯 `.c` 和 host 单测。
+1. 在 `domains/<context>/<name>/` 建静态不透明公开头、纯 `.c` 和 host 单测；在 `nd-core` 的 `modules/nd-core/module.cmake` 加 `hfp_module_unit(domain.<context>.<name> domain)` 和逐文件的 `hfp_module_source`。
 2. 状态用显式状态枚举加 `step(ctx, event) -> effects` 纯函数，或 `const` 描述符表；外部依赖声明成消费者定义的 `void *ctx` 端口。
 3. 在 target 的 `product.toml` 的 `[selection] domains` 里选中，并由产品闭包调用；`check_product_callers.py` 拒绝无人调用的组件。
 
@@ -147,7 +147,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 ## 7. 新增 Protocol
 
 1. 在对应 module 的 `modules/<module>/schemas/<proto>.yaml` 声明 wire、register 或 object 表，用 `.local/linux-x86_64/bin/hx schema generate` 生成，`hx schema verify --strict-stale` 守漂移。
-2. 建 `components/protocol/<proto>/`，`component.yaml` 的 `layer: protocol`，只依赖 core、domain、services 和同层协议组件；复用 `nd_wire_r_t`/`nd_wire_w_t` 游标、显式会话状态机和 `const` 功能码表；产品数据只经消费者定义的 `nd_<proto>_port_t`（`void *ctx`）。
+2. 建 `components/protocol/<proto>/`，在 `nd-proto-<proto>` 的 `module.cmake` 用 `hfp_module_unit(protocol.<proto> protocol)` 声明，只依赖 core、domain、services 和同层协议 unit；复用 `nd_wire_r_t`/`nd_wire_w_t` 游标、显式会话状态机和 `const` 功能码表；产品数据只经消费者定义的 `nd_<proto>_port_t`（`void *ctx`）。
 3. 加 `tests/fuzz/fuzz_<proto>.c` 和 ASan/UBSan 单测；`tools/checks/check_fuzz.sh --strict` 跑 10k。
 4. 在 `product.toml` 的 `[selection] components` 选中，在 `app/wiring_comm.c` 绑定端口。
 
@@ -160,7 +160,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 3. 在 `app/` 里创建对象、绑定端口、启动节拍；`app_core.c` 保持零 OS 头文件。
 4. 加 `tests/acceptance/`，至少覆盖启动、端口绑定、一次完整业务链；缺入口时 `ci_matrix.py` 直接失败。
 5. 跑 `tools/checks/check-idis-prep.sh` 或对应产品的检查脚本。
-6. 确认 `product.toml` 里每个名字都能在 `component.yaml` 中找到。
+6. 确认 `product.toml` 里每个名字都能解析到 `module.cmake` 声明的 unit。
 
 ## 9. 定制已有产品
 
@@ -181,9 +181,9 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 - `tools/checks/check_layers.py` 通过。
 - `tools/checks/check_platform_boundary.py` 通过，baseline 没有新增。
-- `tools/checks/check_components.py` 通过，`product.toml` 的选择都能解析。
+- `tools/checks/check_modules.py` 和 `tools/checks/check_units.py` 通过，`product.toml` 的选择都能解析。
 - `tools/checks/check_rtos_targets.py` 通过，`entry_<rtos>.c` 和配置齐全且未复制内核。
-- 新目录有 `component.yaml`，`layer` 正确。
+- 新目录在 `module.cmake` 里有 unit 声明，`layer` 正确，源逐文件列全。
 - domain 和 components 没有平台头。
 - `targets` 之外没有 include `targets/`。
 - `infra/third_party` 只被 `infra` 适配层和 `targets` include。
@@ -260,11 +260,12 @@ targets/<product>/
 验收。target 自己的外部契约由 `targets/<target>/tests/acceptance/` 覆盖，
 共享测试只测共享逻辑。
 
-## 14. 改已有组件时怎么保持兼容
+## 14. 改已有 unit 时怎么保持兼容
 
-产品清单按名字引用组件，改名就是破坏性改动。
+产品清单按名字引用 unit，改名就是破坏性改动。
 
-1. 组件改名。同时更新所有 `targets/metering/*/product.toml`，跑 `./ci.sh` 的
+1. unit 改名。同时更新所有 `targets/metering/*/product.toml`、owning module 的
+   `module.cmake` 和相关 `hfp_module_uses`，跑 `./ci.sh` 的
    `check:products`。不能只改一边。
 2. 公共头。只加新函数、新字段。不改已有签名，不重排已有结构体字段。
 3. 持久化布局。字段顺序和偏移是冻结的。`tools/checks/check-persistence.sh` 和
@@ -305,8 +306,8 @@ FREERTOS_KERNEL_DIR=<FreeRTOS 11.3.3 checkout> \
 
 共享检查。
 
-- `check:components`。组件清单、依赖方向、include 归属。
-- `check:component-standard`。组件命名、版本、层和路径符合 `docs/guides/component-standard.md`。
+- `check:modules`。module descriptor 语法、module DAG、source 归属和覆盖、登记表。
+- `check:units`。unit 依赖方向、include 归属和产品选择闭包，规范见 `docs/guides/module-standard.md`。
 - `check:domain`。domain 契约。
 - `check:rtos`。`entry_<rtos>.c` 和配置齐全，内核未被复制。
 - `check:ids`。IDIS OBIS 常量表。
@@ -322,7 +323,7 @@ FREERTOS_KERNEL_DIR=<FreeRTOS 11.3.3 checkout> \
 - `check:param-tables`。mapper_698 参数表长度不超过编译后的数组大小。
 - `check:conversion`。生产库的转换告警不新增类别、不增长计数。
 - `check:dead-code`。`#if 0` 死代码块不新增、不增长。
-- `check:products`。产品组件闭包和依赖环。
+- `check:products`。产品 unit 闭包和依赖环。
 
 target 检查。
 

@@ -93,7 +93,7 @@ uint8_t nd_tariff_switch_period(struct nd_tariff_state *, uint8_t slot);
 ### 4.4 组件与复用
 
 - 领域方法模块留在 `domains/<context>/`，继续做纯函数和主机测试。
-- 端口头归消费者组件。`component.yaml` 的 dependencies 由 `check_components.py` 按真实 include 强制。
+- 端口头归消费者 unit。跨 module 的 `hfp_module_uses` 由 `check_units.py` 按真实 include 强制。
 - 文件模拟驱动作为可复用测试支持放 `tests/support/`，实现现有 `nd_store_t`。如果以后 Windows 仿真也要用，再提升到 `components/services/block_store`。
 
 ## 5. 迁移阶段

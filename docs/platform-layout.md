@@ -111,7 +111,7 @@ RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在
 | targets/<product> | Y | Y | Y | Y | Y | Y | Y |
 
 `application/`、`application/ports`、`application/adapters` 是禁用路径，矩阵里没有该层；
-`check:layers` 与 `check:components` 对目录和 include 都直接失败。
+`check:layers`、`check:units` 与 `check:modules` 对目录和 include 都直接失败。
 
 补充规则。
 
@@ -139,9 +139,9 @@ components:
 
 规则如下。
 
-- 每个 SoC、driver 目录都带 `component.yaml`，`layer: platform`，`name` 使用 `<类别>.<名字>`。RTOS 不做通用组件选择，由 target 直接绑定。
-- 产品 board 在 `targets/<product>/board`，不进入 `component.yaml` 选择。多个产品共享时复制到各自 target，不设 `board.<名字>` 组件。
-- `product.toml` 的 `components` 列表选择业务组件和平台组件；RTOS 由 target 直接选择和绑定。`tools/checks/check_components.py` 校验名字存在。
+- 每个 SoC、driver 目录都对应一个 `platform` 层 unit，在拥有该目录的 module 的 `module.cmake` 里用 `hfp_module_unit`/`hfp_module_source` 声明，`name` 使用 `<类别>.<名字>`。RTOS 不做通用组件选择，由 target 直接绑定。
+- 产品 board 在 `targets/<product>/board`，不进入 `product.toml` 的 unit 选择。多个产品共享时复制到各自 target，不设 `board.<名字>` unit。
+- `product.toml` 的 `components` 列表选择业务 unit、协议 unit 和平台 unit；RTOS 由 target 直接选择和绑定。`tools/checks/check_units.py` 校验名字存在且依赖闭包选满。
 - `product.toml` 可用 `selection options:` 把某个选中组件收窄到具体 `.c`（仓库相对路径，必须属于该组件）；没有条目的组件贡献全部源。两个 IDIS 产品以此只选固件实际链接的 `core.types/utils.c` 和 `protocol.dlms/src/nd_axdr.c`。
 - `targets/<product>/app` 只写组合根。创建对象、绑定端口、启动节拍，不写业务规则。
 - `product.toml` 是选择描述；IDIS 的 CMake 从 `product_manifest.py --cmake` 生成 `PRODUCT_SOURCES`，按层过滤后再显式补 target、协议和维护源，`check:product-link` 逐源核对链接输入与解析清单。IAR 工程和 CMake 目标都不应出现两套互相矛盾的平台清单。
@@ -155,7 +155,7 @@ components:
 |---|---|
 | `tools/checks/check_layers.py` | `ALLOWED` 允许 `infra` 和 `targets` include `infra/third_party`，其余层禁止 |
 | `tools/checks/check_platform_boundary.py` | `PLATFORM_PREFIXES` 增加 `infra/drivers/`、`infra/third_party/`；`PLATFORM_IMPLEMENTATION` 增加 `infra/drivers`、`infra/third_party` |
-| `tools/checks/check_components.py` | 第三方库默认不进入产品选择；需要选择时把 `infra/third_party` 纳入组件扫描并增加 `thirdparty` 层 |
+| `tools/checks/check_modules.py` | 第三方库默认不进入产品选择；需要选择时把 `infra/third_party` 的源登记到 `nd-third-party` 的 unit，并在 `module.cmake` 声明 |
 | `tools/checks/check_rtos_targets.py` | `targets/*_freertos` 必须有 `app/freertos.c` 和 `app/FreeRTOSConfig.h`，内核不得复制到 target，不能 include 其他 target |
 
 当前已经生效的规则保持不变。
@@ -168,7 +168,7 @@ components:
 
 | 现在 | 目标 | 说明 |
 |---|---|---|
-| `infra/soc/v85xxp` | `infra/soc/v85xxp/v8500` | 已完成。厂商头文件在 `vendor/`，源码在 SoC 目录，补 `component.yaml` |
+| `infra/soc/v85xxp` | `infra/soc/v85xxp/v8500` | 已完成。厂商头文件在 `vendor/`，源码在 SoC 目录，在 `nd-hal-v85xxp/module.cmake` 声明 unit |
 | `infra/soc/cm0` | `infra/third_party/arm/cmsis` | 已完成。CMSIS 是上游代码 |
 | `infra/soc/cpu_surport.h` | `infra/soc/v85xxp/v8500/cpu_surport.h` | 已完成。SoC 头随 SoC 走 |
 | 厂商 crypto 上游库 | 已删除 | 无产品引用，厂商 crypto 上游库整体移除 |
@@ -179,7 +179,7 @@ components:
 | `infra/boot` | `infra/boot/vg8530` | boot 是独立镜像 |
 | `nidavellir/` | 已删除 | 需要的调度能力由 target 主循环或外部 RTOS 提供 |
 
-迁移按此顺序完成：先建目录和 `component.yaml`，再搬 driver/RTOS 胶水，最后改 `product.toml`、构建并删除旧位置。board 默认留在产品 target，只有第二个产品复用时才提升。
+迁移按此顺序完成：先建目录并在 owning module 的 `module.cmake` 声明 unit，再搬 driver/RTOS 胶水，最后改 `product.toml`、构建并删除旧位置。board 默认留在产品 target，只有第二个产品复用时才提升。
 
 ## 8. 边界
 

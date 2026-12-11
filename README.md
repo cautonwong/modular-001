@@ -51,7 +51,7 @@
 | 外部系统适配器 | `components/protocol/`、`components/protocol`、`components/services`、`infra/` |
 | UI / 页面 / 交互 | `targets/` 的人机交互与显示代码 |
 
-判据：新增或修改逻辑时，先问它变化的频率有多高，再问它该待在哪一层。`check:layers` 和 `check:components` 固定依赖方向，`check:product-callers` 固定产品闭包；变化频率是它们管不到的语义判据。
+判据：新增或修改逻辑时，先问它变化的频率有多高，再问它该待在哪一层。`check:layers`、`check:modules` 和 `check:units` 固定依赖方向，`check:product-callers` 固定产品闭包；变化频率是它们管不到的语义判据。
 
 ## C4 模型
 
@@ -263,6 +263,6 @@ flowchart LR
 - [组件化 monorepo 设计](docs/monorepo.md)
 - [平台目录与可见性规范](docs/platform-layout.md)
 - [ROADMAP](docs/ROADMAP.md)
-- [组件标准](docs/guides/component-standard.md)
+- [module 与 unit 标准](docs/guides/module-standard.md)
 - [端口绑定](docs/guides/port-binding.md)
 - [验证分层](docs/guides/verification.md)
