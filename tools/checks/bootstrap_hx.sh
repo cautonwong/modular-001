@@ -10,6 +10,15 @@
 #   bootstrap_hx.sh --install <binary>      install a built binary, then verify
 #   bootstrap_hx.sh --self-check            prove the tamper and pin negatives
 #
+# `--build` and `--install` accept a trailing `--repin`: without it a binary
+# whose sha256 differs from `tools/hx_release.txt` is refused and the installed
+# binary is left untouched, so a failed build cannot leave the tree in a state
+# that fails `--check`.
+#
+# The build remaps the checkout and target paths to fixed prefixes. Rust embeds
+# source paths in the binary, so without the remap the same commit built from a
+# different directory hashes differently and the pin could never be rebuilt.
+#
 # Exit codes: 0 verified, 1 mismatch or usage, 2 missing input.
 set -euo pipefail
 
@@ -53,8 +62,18 @@ check() {
 }
 
 install() {
-    local built="$1"
+    local built="$1" repin="${2:-0}"
     [ -f "$built" ] || { echo "bootstrap_hx: missing $built" >&2; exit 2; }
+    local expected actual
+    expected="$(manifest_value sha256)"
+    actual="$(sha_of "$built")"
+    if [ "$actual" != "$expected" ]; then
+        if [ "$repin" != "1" ]; then
+            fail "built sha256 $actual != manifest $expected; pass --repin to record a new pin"
+        fi
+        sed -i "s/^sha256=.*/sha256=$actual/" "$manifest"
+        echo "bootstrap_hx: repinned $expected -> $actual" >&2
+    fi
     mkdir -p "$(dirname "$binary")"
     cp "$built" "$binary"
     chmod +x "$binary"
@@ -63,7 +82,7 @@ install() {
 }
 
 build() {
-    local repo="$1"
+    local repo="$1" repin="${2:-0}"
     [ -d "$repo" ] || { echo "bootstrap_hx: missing $repo" >&2; exit 2; }
     local pinned head
     pinned="$(manifest_value eureka_commit)"
@@ -73,8 +92,10 @@ build() {
     fi
     local target
     target="${HX_CARGO_TARGET_DIR:-$(mktemp -d)}"
-    ( cd "$repo/rust/app" && CARGO_TARGET_DIR="$target" cargo build --release --locked -q )
-    install "$target/release/hx"
+    ( cd "$repo/rust/app" && \
+      RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$repo=/hfp/eureka --remap-path-prefix=$target=/hfp/target" \
+      CARGO_TARGET_DIR="$target" cargo build --release --locked -q )
+    install "$target/release/hx" "$repin"
 }
 
 self_check() {
@@ -100,14 +121,28 @@ self_check() {
         echo "bootstrap_hx self-check failed: a wrong pin passed" >&2
         exit 1
     fi
-    echo "bootstrap_hx self-check ok: valid, tampered binary and wrong pin behave" >&2
+    # A binary whose sha does not match the pin is refused, and the installed
+    # binary is left untouched: a failed build must not break --check.
+    cp "$manifest" "$tmp/tools/hx_release.txt"
+    mkdir -p "$tmp/tools/checks"
+    cp "$0" "$tmp/tools/checks/bootstrap_hx.sh"
+    printf 'not the pinned binary\n' > "$tmp/other"
+    if "$tmp/tools/checks/bootstrap_hx.sh" --install "$tmp/other" >/dev/null 2>&1; then
+        echo "bootstrap_hx self-check failed: a mismatched install was accepted" >&2
+        exit 1
+    fi
+    if ! cmp -s "$binary" "$tmp/.local/linux-x86_64/bin/hx"; then
+        echo "bootstrap_hx self-check failed: a refused install overwrote the binary" >&2
+        exit 1
+    fi
+    echo "bootstrap_hx self-check ok: valid, tampered binary, wrong pin, and a refused install that leaves the binary alone behave" >&2
 }
 
 command="${1:---check}"
 case "$command" in
     --check) check ;;
-    --install) install "${2:?--install needs a binary path}" ;;
-    --build) build "${2:?--build needs a eureka checkout}" ;;
+    --install) install "${2:?--install needs a binary path}" "${3:+1}" ;;
+    --build) build "${2:?--build needs a eureka checkout}" "${3:+1}" ;;
     --self-check) check >/dev/null; self_check ;;
     --root)
         shift
