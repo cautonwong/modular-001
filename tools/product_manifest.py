@@ -27,10 +27,10 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
-from check_components import ROOT as ROOT_TEXT, discover
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import modules
 
-ROOT = Path(ROOT_TEXT)
+ROOT = Path(__file__).resolve().parent.parent
 CYCLE_ALLOWLIST = ROOT / "tools/component_cycles.txt"
 ELF_BUDGETS = ROOT / "tools/elf_budgets.toml"
 TOP_KEYS = {"name", "version", "line", "target", "platform", "selection",
@@ -167,8 +167,8 @@ def product_paths(root: Path = ROOT) -> list[Path]:
     return sorted(root.glob("targets/*/*/product.toml"))
 
 
-def component_index() -> dict:
-    return {component["name"]: component for component in discover(str(ROOT))}
+def unit_index() -> dict:
+    return modules.index(ROOT)
 
 
 def cycle_allowlist() -> set:
@@ -242,10 +242,10 @@ def closure(product_file: Path, index: dict) -> tuple[list[str], list[str]]:
     return ordered, errors
 
 
-def component_sources(component, index=None) -> list[Path]:
-    """Sources a component owns; a nested component owns its own subtree."""
+def unit_sources(unit, index=None) -> list[Path]:
+    """Sources a unit owns; a nested unit owns its own subtree."""
     paths = []
-    excludes = [ROOT / path for path in component.get("exclude", [])]
+    excludes = [ROOT / path for path in unit.get("exclude", [])]
     owned_roots = []
     if index is not None:
         owned_roots = sorted(
@@ -253,7 +253,7 @@ def component_sources(component, index=None) -> list[Path]:
              for entry in index.values()
              for owned in entry.get("paths", [])),
             key=lambda item: len(str(item[0])), reverse=True)
-    for owned in component.get("paths", []):
+    for owned in unit.get("paths", []):
         root = ROOT / owned
         if root.is_file():
             if root.suffix == ".c" and root not in excludes:
@@ -271,7 +271,7 @@ def component_sources(component, index=None) -> list[Path]:
                 if source == owner or owner in source.parents:
                     owner_name = name
                     break
-            if owner_name is not None and owner_name != component.get("name"):
+            if owner_name is not None and owner_name != unit.get("name"):
                 continue
             paths.append(source)
     return paths
@@ -315,7 +315,7 @@ def product_sources(product_file: Path, index: dict):
         component = index.get(name)
         if component is None:
             continue
-        groups.append((name, component_sources(component, index)))
+        groups.append((name, unit_sources(component, index)))
     return groups, errors
 
 
@@ -537,19 +537,17 @@ def self_check() -> int:
         (root / "tools/elf_budgets.toml").write_text(
             "[settings]\n[[target]]\nname = \"img\"\nrom_limit = 100\n"
             "ram_bytes = 200\n", encoding="utf-8")
-        manifests = {
-            "domains/core/component.yaml": (
-                "name: domain.core\nlayer: domain\npaths: [domains/core]\n"
-                "dependencies: []\n"),
-            "components/one/component.yaml": (
-                "name: protocol.one\nlayer: protocol\npaths: [components/one]\n"
-                "dependencies: [domain.core, core.types]\n"),
-            "components/core/types/component.yaml": (
-                "name: core.types\nlayer: infra\n"
-                "paths: [components/core/types]\ndependencies: []\n"),
-        }
-        for relative, text in manifests.items():
-            (root / relative).write_text(text, encoding="utf-8")
+        (root / "modules/one").mkdir(parents=True)
+        (root / "modules/one/module.cmake").write_text(
+            "hfp_module_unit(domain.core domain)\n"
+            "hfp_module_source(domain.core domains/core/a.c)\n"
+            "hfp_module_unit(protocol.one protocol)\n"
+            "hfp_module_source(protocol.one components/one/b.c)\n"
+            "hfp_module_uses(protocol.one domain.core)\n"
+            "hfp_module_uses(protocol.one core.types)\n"
+            "hfp_module_unit(core.types infra)\n"
+            "hfp_module_source(core.types components/core/types/c.c)\n",
+            encoding="utf-8")
         product = root / "targets/line/t/product.toml"
         product.parent.mkdir(parents=True, exist_ok=True)
         product.write_text(
@@ -563,7 +561,7 @@ def self_check() -> int:
         saved = ROOT
         ROOT = root
         try:
-            index = component_index()
+            index = unit_index()
             groups, errors = product_sources(product, index)
             flat = [source.name for _, sources in groups for source in sources]
             if errors or flat != ["a.c", "c.c", "b.c"]:
@@ -632,7 +630,7 @@ def main() -> int:
     if self_check() != 0:
         return 1
 
-    index = component_index()
+    index = unit_index()
     if args.check_all or args.check is not None:
         paths = product_paths()
         if args.check:

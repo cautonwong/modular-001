@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Check the module-only tree: descriptors, DAG, ownership and coverage.
+
+The twelve module manifests and their `module.cmake` unit lists are the only
+delivery boundary. This checker proves the properties the migration relies on:
+
+- R0 descriptor schema: only the three literal statements, known layers, sources
+  that exist, one declaration per unit.
+- R1 floor: exactly twelve module directories, each with a manifest and a
+  descriptor, and a non-empty unit index. A tree with zero manifests must fail,
+  not pass quietly.
+- R2/R3 module DAG: no cycle, and every `build.depends` edge is one of the
+  ADR-0009 allowed edges.
+- R4 `nd-core` never depends on `nd-profiles-*`.
+- R5/R6 declared edges equal the unit edges: a cross-module unit use missing
+  from `build.depends` and an edge no unit uses both fail.
+- R7 source coverage: every tracked `.c/.h` is a unit source, an exclusion with
+  a reason token, or a test owner.
+- R8 registries: unknown module, missing path, or unknown reason token fails.
+- R9 the rules that used to live in `check_components.py` (banned roots, the
+  second FIFO struct, product selection closure) stay in `check_units.py`,
+  which CI runs beside this checker.
+
+Unit include direction and the include ban stay in `check_units.py` because they
+need the IAR include trail. This checker validates the declared graph.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import modules
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def unit_layer_errors(units) -> list:
+    errors = []
+    by_name = {unit["name"]: unit for unit in units}
+    for unit in units:
+        for dependency in unit["dependencies"]:
+            target = by_name.get(dependency)
+            if target is None:
+                continue
+            if target["layer"] in modules.FORBIDDEN.get(unit["layer"], set()):
+                errors.append(
+                    f"{unit['_file']}: {unit['layer']} unit {unit['name']} may "
+                    f"not use {dependency} ({target['layer']})")
+            if unit["module"] == "nd-core" and (target["module"] or "").startswith(
+                    "nd-profiles-"):
+                errors.append(
+                    f"{unit['_file']}: nd-core unit {unit['name']} may not use "
+                    f"{dependency} in {target['module']}")
+    return errors
+
+
+def floor_errors(root, units) -> list:
+    errors = []
+    found = sorted(path.parent.name for path in root.glob("modules/*/hfp-module.yml"))
+    if found != sorted(modules.MODULES):
+        errors.append(f"modules: expected {len(modules.MODULES)} manifests "
+                      f"{sorted(modules.MODULES)}, found {sorted(found)}")
+    for name in modules.MODULES:
+        descriptor = root / "modules" / name / "module.cmake"
+        if not descriptor.is_file():
+            errors.append(f"modules/{name}: module.cmake is missing")
+    if not units:
+        errors.append("module unit index is empty")
+    for product in sorted(root.glob("targets/*/*/product.toml")):
+        descriptor = product.parent / "module.cmake"
+        if not descriptor.is_file():
+            errors.append(f"{product.parent.relative_to(root)}: module.cmake "
+                          "is missing")
+    return errors
+
+
+def check(root=ROOT):
+    units, errors = modules.load(root)
+    errors = list(errors)
+    errors.extend(modules.module_errors(root))
+    errors.extend(modules.implied_module_errors(root))
+    errors.extend(unit_layer_errors(units))
+    errors.extend(floor_errors(root, units))
+    errors.extend(modules.registry_errors(root))
+    errors.extend(modules.coverage_errors(root))
+    return errors
+
+
+def _write(root, relative, text):
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _tree(root):
+    for name in modules.MODULES:
+        depends = {"nd-proto-dl698": ["nd-core"],
+                   "nd-profiles-stategrid": ["nd-proto-dl698"]}.get(name, [])
+        lines = [f"name: {name}", "build:", f"  cmake: modules/{name}/module.cmake"]
+        if depends:
+            lines.append("  depends:")
+            lines.extend(f"    - {dependency}" for dependency in depends)
+        _write(root, f"modules/{name}/hfp-module.yml", "\n".join(lines) + "\n")
+        _write(root, f"modules/{name}/module.cmake", "")
+    _write(root, "modules/nd-core/module.cmake",
+           "hfp_module_unit(core.one core)\n"
+           "hfp_module_source(core.one components/one/a.c)\n")
+    _write(root, "modules/nd-proto-dl698/module.cmake",
+           "hfp_module_unit(proto.two protocol)\n"
+           "hfp_module_source(proto.two components/two/b.c)\n"
+           "hfp_module_uses(proto.two core.one)\n")
+    _write(root, "modules/nd-profiles-stategrid/module.cmake",
+           "hfp_module_unit(prof.three profiles)\n"
+           "hfp_module_source(prof.three components/three/c.c)\n"
+           "hfp_module_uses(prof.three proto.two)\n")
+    for source in ("components/one/a.c", "components/two/b.c",
+                   "components/three/c.c"):
+        _write(root, source, "")
+    _write(root, "targets/line/t/product.toml", "")
+    _write(root, "targets/line/t/module.cmake",
+           "hfp_module_unit(target.t product)\n"
+           "hfp_module_source(target.t targets/line/t/app.c)\n")
+    _write(root, "targets/line/t/app.c", "")
+    _write(root, "tools/module_excludes.txt",
+           "nd-core|components/one/skip.c|host-only\n")
+    _write(root, "components/one/skip.c", "")
+    _write(root, "tools/module_exclude_reasons.txt",
+           "host-only|Host runner only\n")
+    _write(root, "tools/module_test_owners.txt",
+           "nd-core|tests/unit/test_one.c\n")
+    _write(root, "tests/unit/test_one.c", "")
+
+
+def self_check():
+    import tempfile
+
+    def errors_after(mutation):
+        with tempfile.TemporaryDirectory(prefix="modules-self-") as tmp:
+            root = Path(tmp)
+            _tree(root)
+            mutation(root)
+            return "\n".join(check(root))
+
+    baseline = errors_after(lambda root: None)
+    if baseline:
+        print(f"modules self-check failed: clean tree rejected:\n{baseline}")
+        return False
+
+    cases = {
+        "module cycle": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "  depends:\n    - nd-profiles-stategrid\n"),
+        "may not use prof.three": lambda root: _write(
+            root, "modules/nd-proto-dl698/module.cmake",
+            "hfp_module_unit(proto.two protocol)\n"
+            "hfp_module_source(proto.two components/two/b.c)\n"
+            "hfp_module_uses(proto.two core.one)\n"
+            "hfp_module_uses(proto.two prof.three)\n"),
+        "nd-core unit core.one may not use prof.three": lambda root: _write(
+            root, "modules/nd-core/module.cmake",
+            "hfp_module_unit(core.one core)\n"
+            "hfp_module_source(core.one components/one/a.c)\n"
+            "hfp_module_uses(core.one prof.three)\n"),
+        "build.depends does not declare it": lambda root: _write(
+            root, "modules/nd-proto-dl698/hfp-module.yml",
+            "name: nd-proto-dl698\nbuild:\n  cmake: modules/nd-proto-dl698/module.cmake\n"),
+        "declared but no unit edge uses it": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "  depends:\n    - nd-third-party\n"),
+        "expected 12 manifests": lambda root: (
+            root / "modules/nd-algo-ai-bin/hfp-module.yml").unlink(),
+        "not owned by any unit": lambda root: _write(
+            root, "components/stray/x.c", ""),
+        "unknown descriptor statement": lambda root: _write(
+            root, "modules/nd-core/module.cmake",
+            "hfp_module_unit(core.one core)\n"
+            "hfp_module_source(core.one components/one/a.c)\n"
+            "set(SOURCES a.c)\n"),
+        "unknown reason token": lambda root: _write(
+            root, "tools/module_excludes.txt",
+            "nd-core|components/one/skip.c|made-up\n"),
+        "unit index is empty": lambda root: (
+            _write(root, "modules/nd-core/module.cmake", ""),
+            _write(root, "modules/nd-proto-dl698/module.cmake", ""),
+            _write(root, "modules/nd-profiles-stategrid/module.cmake", ""),
+            _write(root, "targets/line/t/module.cmake", "")),
+    }
+    for fragment, mutation in cases.items():
+        text = errors_after(mutation)
+        if fragment not in text:
+            print(f"modules self-check failed: {fragment!r} not reported; got "
+                  f"{text!r}")
+            return False
+    print("modules self-check ok: clean tree, 12-module floor, empty index, "
+          "cycle, module and unit layer, nd-core -> profiles, used-but-undeclared, "
+          "declared-but-unused, coverage orphan, unknown statement and unknown "
+          "reason token all behave", file=sys.stderr)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--self-check", action="store_true")
+    args = parser.parse_args()
+    if not self_check():
+        return 1
+    if args.self_check:
+        return 0
+    errors = check()
+    for error in errors:
+        print(error)
+    if not errors:
+        print(f"modules ok ({len(modules.index())} units, "
+              f"{len(modules.MODULES)} modules)")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

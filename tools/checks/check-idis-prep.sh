@@ -16,7 +16,7 @@ for acceptance in targets/metering/idis_single/tests/acceptance/*.sh; do
 done
 python3 tools/checks/check_idis_audit.py "$BUILD/idis_host_runner"
 python3 tools/checks/check_idis_ids.py
-python3 tools/checks/check_components.py
+python3 tools/checks/check_units.py
 python3 tools/checks/check_domain_contracts.py
 python3 tools/checks/check_rtos_targets.py
 ./tools/checks/check-layers.sh

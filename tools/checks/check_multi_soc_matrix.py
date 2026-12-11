@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOC_ROOT = ROOT / "infra" / "soc"
 RTOS_ROOT = ROOT / "tests" / "platform" / "rtos"
 NEW_SOC_PRIMITIVES = (
-    "component.yaml", "soc.h", "clock.c", "power.c", "mpu.c", "lptim.c",
+    "soc.h", "clock.c", "power.c", "mpu.c", "lptim.c",
     "watchdog.c", "lvd.c", "dma.c", "startup.c", "system.c",
 )
 RTOS_ENTRIES = {
@@ -55,10 +55,18 @@ def entry_lines(path: Path) -> int:
 
 
 def soc_families() -> dict[str, list[Path]]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+    import modules
+
     found: dict[str, list[Path]] = {}
-    for manifest in sorted(SOC_ROOT.glob("*/*/component.yaml")):
-        found[manifest.parent.parent.name] = found.get(
-            manifest.parent.parent.name, []) + [manifest.parent]
+    for unit in modules.index(ROOT).values():
+        for source in unit["paths"]:
+            parts = source.split("/")
+            if parts[:2] != ["infra", "soc"] or len(parts) < 4:
+                continue
+            directory = SOC_ROOT / parts[2] / parts[3]
+            if directory not in found.setdefault(parts[2], []):
+                found[parts[2]].append(directory)
     return found
 
 

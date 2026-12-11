@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import check_components
+import check_units
 import check_product_component_usage as usage
 import product_manifest
 
@@ -148,17 +148,17 @@ def public_entries(root, component, typedefs):
 
 
 def include_paths(path, projects, root):
-    """Headers and sources a file includes, resolved like check_components."""
+    """Headers and sources a file includes, resolved like check_units."""
     includes = []
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return includes
     for line in text.splitlines():
-        match = check_components.INCLUDE.match(line)
+        match = check_units.INCLUDE.match(line)
         if not match:
             continue
-        resolved = check_components.resolve_include(
+        resolved = check_units.resolve_include(
             str(path), match.group(1), projects, root)
         if resolved is not None:
             includes.append(Path(resolved))
@@ -311,11 +311,11 @@ def evaluate(component_name, component, closure, declarations, typedefs,
 
 
 def check():
-    index = product_manifest.component_index()
+    index = product_manifest.unit_index()
     components = {component["name"]: component
-                  for component in check_components.discover(ROOT)}
+                  for component in check_units.discover(ROOT)}
     typedefs = header_typedefs(ROOT)
-    projects = check_components.ewp_projects(ROOT)
+    projects = check_units.ewp_projects(ROOT)
     declarations = header_declarations(ROOT, components.values(), typedefs)
     firmware, errors = usage.firmware_products(ROOT)
     errors = list(errors)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check component manifests and component dependency direction.
+"""Check unit boundaries: include direction, ownership, and product selection.
 
-Each component owns one or more paths and declares its layer. The checker
-walks the declared paths, maps every include to a layer, and fails when a
-component includes a layer it may not depend on. Declared
+Each unit is declared in a `module.cmake` descriptor with a layer. The checker
+maps every include to a layer and fails when a unit includes a layer it may not
+depend on. Declared
 `dependencies:` are checked against the same FORBIDDEN table, so a manifest
 cannot bypass the include ban. Legacy components are checked for metadata
 only.
@@ -19,18 +19,15 @@ A relative include is resolved against the including file's directory before
 its layer is classified, so a parent-relative path cannot dodge the ban.
 System includes and paths outside the repo are skipped.
 
---self-check builds a throwaway git tree and proves the include ban for both a
+--self-check builds a throwaway tree and proves the include ban for both a
 repo-relative and a parent-relative include, the dependency-direction ban for
 protocol and services, a cycle, a transitive upward edge with its path, a
-stale exception, and a clean component. It also drops untracked caches, a
-stray untracked source and a backup manifest into the tree and requires the
-verdict to match the tracked-only run. The self-check runs on every
+stale exception, and a clean component. The self-check runs on every
 invocation, so the CI gate always exercises it.
 """
 import argparse
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -38,48 +35,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 import legacy_baseline
+import modules as descriptor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-
-def _git_tracked(root):
-    """Repo-relative tracked paths, or None when root is not a git worktree."""
-    try:
-        output = subprocess.check_output(
-            ["git", "-C", root, "ls-files", "-z"],
-            stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return [path for path in output.decode("utf-8", "replace").split("\0")
-            if path]
-
-
-def iter_files(root, base=""):
-    """Yield repo-relative files under base.
-
-    A git worktree enumerates tracked files only, so an untracked .pyc or a
-    stray untracked file cannot change the verdict and a dirty tree matches a
-    clean `git archive` export. A throwaway self-check tree (not a repo)
-    falls back to os.walk and skips generated caches.
-    """
-    tracked = _git_tracked(root)
-    if tracked is not None:
-        prefix = base.strip("/")
-        if prefix:
-            prefix += "/"
-        for path in tracked:
-            if path.startswith(prefix):
-                yield path
-        return
-    root_dir = os.path.join(root, base) if base else root
-    for dirpath, dirs, files in os.walk(root_dir):
-        dirs[:] = [name for name in dirs
-                   if not name.startswith(".") and name not in
-                   ("__pycache__", "build")]
-        for filename in files:
-            if filename.endswith(".pyc"):
-                continue
-            yield os.path.relpath(os.path.join(dirpath, filename), root)
 COMPONENT_ROOTS = ("components", "domains", "infra", "targets")
 LAYERS = ("core", "domain", "protocol", "services", "profiles", "storage",
           "security", "ipc", "ai", "mod_abi", "infra", "platform", "product")
@@ -196,16 +154,10 @@ def parse_manifest(path):
 
 
 def discover(root=ROOT):
-    components = []
-    for base in COMPONENT_ROOTS:
-        for rel in sorted(iter_files(root, base)):
-            if os.path.basename(rel) != "component.yaml":
-                continue
-            path = os.path.join(root, rel)
-            data = parse_manifest(path)
-            data["_file"] = path
-            components.append(data)
-    return components
+    units, errors = descriptor.load(Path(root))
+    if errors:
+        raise SystemExit("\n".join(errors))
+    return units
 
 
 def load_edge_exceptions(root, names):
@@ -325,26 +277,28 @@ def include_layer(include, source, component, root=ROOT):
 def ewp_projects(root=ROOT):
     """Include directories and source lists of every IAR project in the tree."""
     projects = []
-    for rel in sorted(iter_files(root)):
-        if not rel.endswith(".ewp"):
-            continue
-        path = os.path.join(root, rel)
-        tree = ET.parse(path)
-        configuration = legacy_baseline.first_configuration(tree)
-        project_dir = os.path.dirname(path)
-        includes = []
-        for raw in legacy_baseline.collect_option(configuration, "CCIncludePath2"):
-            resolved = os.path.normpath(
-                raw.replace("$PROJ_DIR$", project_dir).replace("\\", "/"))
-            if os.path.isdir(resolved):
-                includes.append(resolved)
-        sources = set()
-        for element in tree.getroot().iter("name"):
-            text = element.text or ""
-            if text.endswith(".c"):
-                sources.add(os.path.normpath(
-                    text.replace("$PROJ_DIR$", project_dir).replace("\\", "/")))
-        projects.append({"ewp": path, "includes": includes, "sources": sources})
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        for filename in sorted(files):
+            if not filename.endswith(".ewp"):
+                continue
+            path = os.path.join(dirpath, filename)
+            tree = ET.parse(path)
+            configuration = legacy_baseline.first_configuration(tree)
+            project_dir = os.path.dirname(path)
+            includes = []
+            for raw in legacy_baseline.collect_option(configuration, "CCIncludePath2"):
+                resolved = os.path.normpath(
+                    raw.replace("$PROJ_DIR$", project_dir).replace("\\", "/"))
+                if os.path.isdir(resolved):
+                    includes.append(resolved)
+            sources = set()
+            for element in tree.getroot().iter("name"):
+                text = element.text or ""
+                if text.endswith(".c"):
+                    sources.add(os.path.normpath(
+                        text.replace("$PROJ_DIR$", project_dir).replace("\\", "/")))
+            projects.append({"ewp": path, "includes": includes, "sources": sources})
     return sorted(projects, key=lambda project: project["ewp"])
 
 
@@ -387,24 +341,19 @@ def check(root=ROOT):
                 "or the product that owns it")
     components = discover(root)
     projects = ewp_projects(root)
-    owned_components = [
-        (os.path.join(root, path), component)
+    source_owner = {
+        os.path.normpath(os.path.join(root, path)): component
         for component in components
         for path in component.get("paths", [])
-    ]
+    }
 
     def component_for(path):
-        match = None
-        for owned, component in owned_components:
-            if path == owned or path.startswith(owned + os.sep):
-                if match is None or len(owned) > len(match[0]):
-                    match = (owned, component)
-        return match[1] if match else None
+        return source_owner.get(os.path.normpath(path))
 
     names = {}
     include_edges = set()
     for component in components:
-        rel = os.path.relpath(component["_file"], root)
+        rel = component["_file"]
         for key in ("name", "layer", "paths"):
             if key not in component:
                 errors.append(f"{rel}: missing {key}")
@@ -427,67 +376,77 @@ def check(root=ROOT):
 
         excludes = [os.path.join(root, path) for path in component.get("exclude", [])]
         for owned in component.get("paths", []):
-            for rel in sorted(iter_files(root, owned)):
-                source = os.path.join(root, rel)
-                if any(source == ex or source.startswith(ex + os.sep)
-                       for ex in excludes):
-                    continue
-                if not SOURCE.search(os.path.basename(rel)):
-                    continue
-                # A nested component owns its subtree. Without this skip
-                # the parent component would re-walk the child's files
-                # and report the child as an undeclared dependency.
-                if component_for(source) is not component:
-                    continue
-                rel_source = os.path.relpath(source, root)
-                with open(source, encoding="utf-8", errors="replace") as handle:
-                    text = handle.read()
-                if "/components/core/fifo/" not in "/" + rel_source.replace(
-                        os.sep, "/"):
-                    for body in STRUCT_BODY.findall(text):
-                        members = set(STRUCT_MEMBER.findall(body))
-                        if len(members & FIFO_FIELDS) >= 3:
-                            errors.append(
-                                f"{rel_source}: a second FIFO type; use "
-                                "struct fifo_t from "
-                                "components/core/fifo/fifo.h"
-                            )
-                            break
-                for number, line in enumerate(text.splitlines(), 1):
-                    match = INCLUDE.match(line)
-                    if not match:
+            owned_root = os.path.join(root, owned)
+            if os.path.isfile(owned_root):
+                candidates = [owned_root]
+            else:
+                candidates = []
+                for dirpath, _dirs, files in os.walk(owned_root):
+                    if any(dirpath == ex or dirpath.startswith(ex + os.sep)
+                           for ex in excludes):
                         continue
-                    include = match.group(1)
-                    if banned_path(include, source, root):
-                        errors.append(
-                            f"{rel_source}:{number}: application/ is "
-                            f"banned: {include}")
+                    candidates.extend(os.path.join(dirpath, filename)
+                                      for filename in files)
+            if candidates:
+                for source in candidates:
+                    if not SOURCE.search(source):
                         continue
-                    target = include_layer(include, source, component, root)
-                    if target is not None and target != layer:
-                        if target in FORBIDDEN.get(layer, set()):
-                            errors.append(
-                                f"{rel_source}:{number}: {layer} component "
-                                f"may not include {include} ({target})"
-                            )
-                    dependency = None
-                    resolved = resolve_include(source, include, projects, root)
-                    if resolved is not None:
-                        dependency = component_for(resolved)
-                    if (dependency is not None
-                            and dependency is not component
-                            and dependency.get("name") not in component.get(
-                                "dependencies", [])):
-                        errors.append(
-                            f"{rel_source}:{number}: undeclared component "
-                            f"dependency {dependency.get('name')} "
-                            f"for {include}"
-                        )
-                    if (dependency is not None
-                            and dependency is not component
-                            and name is not None
-                            and dependency.get("name") is not None):
-                        include_edges.add((name, dependency["name"]))
+                    if any(source == ex for ex in excludes):
+                        continue
+                    # A nested component owns its subtree. Without this skip
+                    # the parent component would re-walk the child's files
+                    # and report the child as an undeclared dependency.
+                    if component_for(source) is not component:
+                        continue
+                    rel_source = os.path.relpath(source, root)
+                    with open(source, encoding="utf-8", errors="replace") as handle:
+                        text = handle.read()
+                    if "/components/core/fifo/" not in "/" + rel_source.replace(
+                            os.sep, "/"):
+                        for body in STRUCT_BODY.findall(text):
+                            members = set(STRUCT_MEMBER.findall(body))
+                            if len(members & FIFO_FIELDS) >= 3:
+                                errors.append(
+                                    f"{rel_source}: a second FIFO type; use "
+                                    "struct fifo_t from "
+                                    "components/core/fifo/fifo.h"
+                                )
+                                break
+                    for number, line in enumerate(text.splitlines(), 1):
+                            match = INCLUDE.match(line)
+                            if not match:
+                                continue
+                            include = match.group(1)
+                            if banned_path(include, source, root):
+                                errors.append(
+                                    f"{rel_source}:{number}: application/ is "
+                                    f"banned: {include}")
+                                continue
+                            target = include_layer(include, source, component, root)
+                            if target is not None and target != layer:
+                                if target in FORBIDDEN.get(layer, set()):
+                                    errors.append(
+                                        f"{rel_source}:{number}: {layer} component "
+                                        f"may not include {include} ({target})"
+                                    )
+                            dependency = None
+                            resolved = resolve_include(source, include, projects, root)
+                            if resolved is not None:
+                                dependency = component_for(resolved)
+                            if (dependency is not None
+                                    and dependency is not component
+                                    and dependency.get("name") not in component.get(
+                                        "dependencies", [])):
+                                errors.append(
+                                    f"{rel_source}:{number}: undeclared component "
+                                    f"dependency {dependency.get('name')} "
+                                    f"for {include}"
+                                )
+                            if (dependency is not None
+                                    and dependency is not component
+                                    and name is not None
+                                    and dependency.get("name") is not None):
+                                include_edges.add((name, dependency["name"]))
 
     exceptions, exception_errors = load_edge_exceptions(root, names)
     errors.extend(exception_errors)
@@ -495,7 +454,7 @@ def check(root=ROOT):
 
     edges = set(include_edges)
     for component in components:
-        rel = os.path.relpath(component["_file"], root)
+        rel = component["_file"]
         for dependency in component.get("dependencies", []):
             if dependency not in names:
                 errors.append(f"{rel}: unknown dependency {dependency}")
@@ -555,7 +514,7 @@ def check(root=ROOT):
                     if key in exceptions:
                         used_exceptions.add(key)
                     else:
-                        rel = os.path.relpath(names[source]["_file"], root)
+                        rel = names[source]["_file"]
                         errors.append(
                             f"{rel}: {names[source].get('layer')} component "
                             f"{source} may not transitively depend on "
@@ -574,58 +533,65 @@ def check(root=ROOT):
         for component in components
         for path in component.get("paths", [])
     ]
+    excluded = descriptor.registry(Path(root) / "tools/module_excludes.txt")
     for base in COMPONENT_ROOTS:
-        for rel in sorted(iter_files(root, base)):
-            if not SOURCE.search(os.path.basename(rel)):
-                continue
-            source = os.path.join(root, rel)
-            if not any(
-                source == owned or source.startswith(owned + os.sep)
-                for owned in owned_roots
-            ):
-                rel_source = os.path.relpath(source, root)
-                errors.append(f"{rel_source}: source is not owned by any component")
+        for dirpath, _dirs, files in os.walk(os.path.join(root, base)):
+            for filename in files:
+                if not SOURCE.search(filename):
+                    continue
+                source = os.path.join(dirpath, filename)
+                if "tests" in os.path.relpath(source, root).split(os.sep):
+                    continue
+                if os.path.relpath(source, root).replace(os.sep, "/") in excluded:
+                    continue
+                if not any(
+                    source == owned or source.startswith(owned + os.sep)
+                    for owned in owned_roots
+                ):
+                    rel_source = os.path.relpath(source, root)
+                    errors.append(f"{rel_source}: source is not owned by any component")
 
     # Product recipes may only select components that exist.
-    for rel in sorted(iter_files(root, "targets")):
-        if os.path.basename(rel) != "product.toml":
-            continue
-        path = os.path.join(root, rel)
-        try:
-            import tomllib
-        except ModuleNotFoundError:
-            import tomli as tomllib
-        with open(path, "rb") as handle:
-            data = tomllib.load(handle)
-        rel_product = os.path.relpath(path, root)
-        if not data.get("name"):
-            errors.append(f"{rel_product}: missing name")
-        selection = data.get("selection", {})
-        selected = []
-        for key in ("domains", "profiles", "components"):
-            selected.extend(selection.get(key, []))
-        for component in selected:
-            if component not in names:
-                errors.append(f"{rel_product}: unknown component {component}")
-
-        # A product must select the full dependency closure, otherwise a
-        # generated build would miss headers or implementations.
-        seen = set()
-        pending = [name for name in selected if name in names]
-        while pending:
-            name = pending.pop()
-            if name in seen:
+    for base in ("targets",):
+        for dirpath, _dirs, files in os.walk(os.path.join(root, base)):
+            if "product.toml" not in files:
                 continue
-            seen.add(name)
-            for dependency in names[name].get("dependencies", []):
-                if dependency not in names:
+            path = os.path.join(dirpath, "product.toml")
+            try:
+                import tomllib
+            except ModuleNotFoundError:
+                import tomli as tomllib
+            with open(path, "rb") as handle:
+                data = tomllib.load(handle)
+            rel = os.path.relpath(path, root)
+            if not data.get("name"):
+                errors.append(f"{rel}: missing name")
+            selection = data.get("selection", {})
+            selected = []
+            for key in ("domains", "profiles", "components"):
+                selected.extend(selection.get(key, []))
+            for component in selected:
+                if component not in names:
+                    errors.append(f"{rel}: unknown component {component}")
+
+            # A product must select the full dependency closure, otherwise a
+            # generated build would miss headers or implementations.
+            seen = set()
+            pending = [name for name in selected if name in names]
+            while pending:
+                name = pending.pop()
+                if name in seen:
                     continue
-                if dependency not in selected:
-                    errors.append(
-                        f"{rel_product}: component {name} needs {dependency}, "
-                        f"but the product does not select it"
-                    )
-                pending.append(dependency)
+                seen.add(name)
+                for dependency in names[name].get("dependencies", []):
+                    if dependency not in names:
+                        continue
+                    if dependency not in selected:
+                        errors.append(
+                            f"{rel}: component {name} needs {dependency}, "
+                            f"but the product does not select it"
+                        )
+                    pending.append(dependency)
 
     return errors
 
@@ -637,15 +603,18 @@ def _write(root, relative, text):
         handle.write(text)
 
 
-def _manifest(name, layer, path, dependencies="[]"):
-    return (f"name: {name}\nversion: 0.1.0\nlayer: {layer}\n"
-            f"paths: [{path}]\ndependencies: {dependencies}\nlegacy: false\n")
+def _unit(name, layer, sources, dependencies=()):
+    lines = [f"hfp_module_unit({name} {layer})"]
+    lines.extend(f"hfp_module_source({name} {path})" for path in sources)
+    lines.extend(f"hfp_module_uses({name} {dep})" for dep in dependencies)
+    return lines
 
 
 def self_check():
     with tempfile.TemporaryDirectory() as tmp:
         _write(tmp, "application/ports/uart_timeout.h",
                "#ifndef DEMO_FIFO_H\n#define DEMO_FIFO_H\n#endif\n")
+        descriptor = ["# self-check fixture"]
         for name, layer, dependencies in (
                 ("demo.clean", "protocol", "[demo.protocol]"),
                 ("demo.protocol", "protocol", "[]"),
@@ -667,9 +636,15 @@ def self_check():
                 ("demo.fifo", "protocol", "[]")):
             short = name.split(".")[1]
             path = f"components/demo/{short}"
-            _write(tmp, f"{path}/component.yaml",
-                   _manifest(name, layer, path, dependencies))
+            deps = [item.strip() for item in dependencies.strip("[]").split(",")
+                    if item.strip()]
+            sources = [f"{path}/{short}.c"]
+            if name == "demo.fifo":
+                sources.append(f"{path}/fifo.h")
+            descriptor.extend(_unit(name, layer, sources, deps))
             _write(tmp, f"{path}/{short}.c", "")
+        _write(tmp, "modules/demo/module.cmake",
+               "\n".join(descriptor) + "\n")
         _write(tmp, "components/core/types/type_def.h",
                "#ifndef DEMO_TYPE_DEF_H\n#define DEMO_TYPE_DEF_H\n#endif\n")
         _write(tmp, "tools/component_edges_exceptions.txt",
@@ -692,12 +667,6 @@ def self_check():
                "struct second_fifo {\n    uint8_t *buf_ptr;\n"
                "    volatile uint16_t rd;\n    volatile uint16_t wr;\n"
                "    uint16_t buf_size;\n};\n")
-
-        # Exercise the git-backed enumeration: the fixtures are tracked, so an
-        # untracked cache or stray file must not change the verdict while the
-        # tracked fixtures keep their expected rejections.
-        subprocess.run(["git", "init", "-q", tmp], check=True)
-        subprocess.run(["git", "-C", tmp, "add", "-A"], check=True)
 
         joined = "\n".join(check(tmp))
         expected = (
@@ -737,20 +706,7 @@ def self_check():
             print("components self-check failed: used exception did not suppress "
                   "the direct edge")
             return False
-        _write(tmp, "components/demo/clean/__pycache__/clean.cpython-311.pyc",
-               "untracked cache\n")
-        _write(tmp, "components/demo/clean/stray.pyc", "untracked cache\n")
-        _write(tmp, "components/demo/clean/untracked_extra.c",
-               '#include "infra/demo/infra.h"\n')
-        _write(tmp, "components/demo/clean/component.yaml.bak",
-               "name: demo.ghost\nversion: 0.1.0\nlayer: protocol\n"
-               "paths: [components/demo/clean]\ndependencies: []\n")
-        dirty = "\n".join(check(tmp))
-        if dirty != joined:
-            print("components self-check failed: an untracked file changed "
-                  "the verdict")
-            return False
-    print("components self-check ok: banned application paths (absolute and "
+    print("units self-check ok: banned application paths (absolute and "
           "parent-relative), dependency direction, components/core allowed "
           "inside components, infra->components rejected, cycles, transitive edges "
           "with paths, stale exceptions, clean pass")
@@ -769,7 +725,7 @@ def main():
     for error in errors:
         print(error)
     if not errors:
-        print(f"components ok ({len(discover())} manifests)")
+        print(f"units ok ({len(discover())} units)")
     return 1 if errors else 0
 
 

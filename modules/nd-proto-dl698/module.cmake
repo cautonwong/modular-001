@@ -41,7 +41,6 @@ hfp_module_source(protocol.dl698 components/protocol/dl698/nd_dl698_report_port.
 hfp_module_source(protocol.dl698 components/protocol/dl698/nd_dl698_security_port.h)
 hfp_module_source(protocol.dl698 components/protocol/dl698/parameter_port.h)
 hfp_module_uses(protocol.dl698 core.ports)
-hfp_module_uses(protocol.dl698 protocol.dl645)
 hfp_module_uses(protocol.dl698 domain.metering)
 hfp_module_uses(protocol.dl698 core.types)
 hfp_module_uses(protocol.dl698 core.fifo)

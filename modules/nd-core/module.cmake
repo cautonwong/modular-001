@@ -412,3 +412,4 @@ hfp_module_source(target.host targets/host/host_main.c)
 hfp_module_source(target.host targets/host/idis_host_main.c)
 hfp_module_uses(target.host services.metering)
 hfp_module_uses(target.host domain.metering)
+
