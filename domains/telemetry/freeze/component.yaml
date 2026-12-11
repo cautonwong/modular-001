@@ -1,6 +1,0 @@
-name: domain.telemetry.freeze
-version: 0.1.0
-layer: domain
-paths: [domains/telemetry/freeze]
-dependencies: [domain.common]
-legacy: false
