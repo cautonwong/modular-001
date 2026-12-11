@@ -241,11 +241,9 @@ def acquire_ci_lock(root: Path, quiet: bool = False):
 
 def discover_targets(root: Path) -> list[Path]:
     """Host plus every buildable target under targets/<line>/<product>/."""
-    found = [root / "targets" / "host"]
+    found = [root / "tests" / "host"]
     for line in sorted(path for path in (root / "targets").iterdir()
                        if path.is_dir()):
-        if line.name == "host":
-            continue
         if target_kind(line) != "skip":
             found.append(line)
             continue

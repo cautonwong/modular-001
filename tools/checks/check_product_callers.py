@@ -254,9 +254,9 @@ def owned_by(path, owned):
 
 
 def verification(path, root):
-    """Tests, formal harnesses, and the host runner ship no firmware."""
+    """Tests and formal harnesses ship no firmware."""
     parts = path.relative_to(root).parts
-    return bool({"tests", "formal"} & set(parts)) or parts[:2] == ("targets", "host")
+    return bool({"tests", "formal"} & set(parts))
 
 
 def product_targets(product, spec, root):
@@ -367,8 +367,8 @@ def tree_check():
         (root / "targets" / "one" / "tests" / "test_one.c").write_text(
             '#include "domains/d/d.h"\n'
             "void test(void) { nd_d(); }\n", encoding="utf-8")
-        (root / "targets" / "host").mkdir(parents=True)
-        (root / "targets" / "host" / "host_main.c").write_text(
+        (root / "tests" / "host").mkdir(parents=True)
+        (root / "tests" / "host" / "host_main.c").write_text(
             '#include "domains/d/d.h"\n'
             "void host(void) { nd_d(); }\n", encoding="utf-8")
         (root / "targets" / "two" / "app").mkdir(parents=True)
@@ -386,10 +386,10 @@ def tree_check():
             root / "domains" / "c" / "c.c").read_text(encoding="utf-8")
         test_text = (root / "targets" / "one" / "tests" / "test_one.c").read_text(
             encoding="utf-8")
-        host_text = (root / "targets" / "host" / "host_main.c").read_text(
+        host_text = (root / "tests" / "host" / "host_main.c").read_text(
             encoding="utf-8")
         closure[(root / "targets" / "one" / "tests" / "test_one.c").resolve()] = test_text
-        closure[(root / "targets" / "host" / "host_main.c").resolve()] = host_text
+        closure[(root / "tests" / "host" / "host_main.c").resolve()] = host_text
         for path in closure:
             if path.parent.name == "two":
                 print("product callers self-check failed: cross-product source "

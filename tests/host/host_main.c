@@ -6,7 +6,7 @@
 #include "components/storage/memory/byte_store.h"
 #include "components/storage/memory/file_store.h"
 #include "components/storage/memory/parameter_store.h"
-#include "targets/host/composition.h"
+#include "tests/host/composition.h"
 
 #define EEPROM_SIZE (64u * 1024u)
 #define FLASH_SIZE (4u * 1024u * 1024u)

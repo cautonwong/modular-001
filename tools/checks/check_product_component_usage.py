@@ -137,7 +137,7 @@ def firmware_targets(root):
     found = []
     targets_root = root / "targets"
     for line in sorted(targets_root.iterdir()):
-        if not line.is_dir() or line.name == "host":
+        if not line.is_dir():
             continue
         candidates = [line]
         candidates += sorted(path for path in line.iterdir() if path.is_dir())
@@ -517,7 +517,6 @@ def self_check():
             "", encoding="utf-8")
         (root / "targets/metering/iar_target/product.toml").write_text(
             'name = "demo_legacy"\n', encoding="utf-8")
-        (root / "targets/host").mkdir()
         firmware, errors = firmware_products(root)
         expected = {"demo_product": ("ninja", "build/ci-cmake_target",
                                      "metering/cmake_target"),

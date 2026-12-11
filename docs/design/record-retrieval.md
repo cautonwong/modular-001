@@ -36,7 +36,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
 - **窗口在固件里默认关闭。** 开启条件：板上实测 `t(4 KiB) < 8 * t(148 B)`。
   若总线按字节计费，窗口与整槽读字节数相同，收益消失；此时整槽读仍然是默认。
   绑定点在 `board_flash_init`（`nd_sector_store_init` 的 `enable_window`）。
-  IDIS host runner 的组合根（`targets/host/idis_host_main.c`）开启窗口，供端到端
+  IDIS host runner 的组合根（`tests/host/idis_host_main.c`）开启窗口，供端到端
   测试使用，固件组合根不变。
 - **FreeRTOS 开启前必须有 store 级串行化。** save worker（APP+1）与查询路径
   共用 `flash_sector` 缓冲和 SPI 总线；现在没有锁。锁端口由 target 组合根提供，

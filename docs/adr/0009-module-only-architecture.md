@@ -88,7 +88,7 @@ module 根同时存在两种描述符失败（`HFP-DESC-CONFLICT`），不回退
 | 资产路径 | 归属（阶段一逻辑归属 -> 阶段二物理归属） |
 | :--- | :--- |
 | `domains/`、`components/{core, services, storage, ipc, mod_abi, security, ai/runner}`、`infra/{boot, drivers, rtos}`、`cmake/` | `nd-core` |
-| `tests/unit`、`tests/contract`、`tests/sim`、`targets/host`（迁至 `nd-core/tests/host`） | `nd-core/tests` |
+| `tests/unit`、`tests/contract`、`tests/sim`、`tests/host`（迁至 `nd-core/tests/host`） | `nd-core/tests` |
 | 协议 `tests/corpus`、`tests/fuzz` 及单协议 `formal/{cbmc, tla}` harness | 对应 `nd-proto-*` |
 | profile 对象测试、点表 fixture | 对应 `nd-profiles-*` |
 | 产品 `boards/`、`config/`、`app/`、`ext/`、`tests/acceptance`、HIL 测试 | 对应 `product-*` |
@@ -151,7 +151,7 @@ module 根同时存在两种描述符失败（`HFP-DESC-CONFLICT`），不回退
 - **Step M1.1（ADR 与根文档对齐）**：将本定稿落库为 `docs/adr/0009-module-only-architecture.md`，同步修订 `ENDSTATE.md`、`ARCHITECTURE.md`、`docs/monorepo.md` 与 `AGENTS.md`，验证 `check:doc-evidence` 通过。
 - **Step M1.2（源列表迁移 -> 工具改造 -> 原子删除 77 个 `component.yaml`）**：
   - **先迁后删（禁止直接硬删）**：先把 `infra/soc/v85xxp/v8500` 的 10 个 `exclude` 列表与 `targets/` 下 20 个子组件清单（如 `stategrid_single` 下 16 个子目录）迁入对应 module/product 的显式 `CMakeLists.txt` 源列表，并验证迁移前后各产品编译闭包文件 diff 为零；
-  - 在 12 个逻辑 module 根目录落纯标准 `hfp-module.yml`（二进制 module 附 `abi.yml`），删除 `dl698` 过时的 `protocol.dl645` 声明，完成 2.2 节资产归位（含 `targets/host` -> `nd-core/tests/host`）与 2.3 节 schema 文件拆分；
+  - 在 12 个逻辑 module 根目录落纯标准 `hfp-module.yml`（二进制 module 附 `abi.yml`），删除 `dl698` 过时的 `protocol.dl645` 声明，完成 2.2 节资产归位（含 `tests/host` -> `nd-core/tests/host`）与 2.3 节 schema 文件拆分；
   - **同步改造 6 个依赖工具及 self-check fixture**：`tools/product_manifest.py`、`tools/checks/check_components.py`（替换为 `check:modules`）、`tools/checks/check_component_standard.py`、`tools/checks/check_drivers.py`、`tools/checks/check_multi_soc_matrix.py`、`tools/generators/new_component.py`，在一个原子波次内删除全部 77 个 `component.yaml`。
 - **Step M1.3（`check:modules` 负例门禁）**：强制覆盖 5 类负例——**环依赖、越层依赖、`nd-core` 反向依赖 `profiles`（保持当前零依赖不回退）、`used-but-undeclared`、`declared-but-unused`**。
 - **Step M1.4（Profile 编译期扩展表）**：配合 `hx schema` 将 `parameter_item[]` 与对象表重构为编译期 schema 片段合并生成的 `const` 复合表（同步消除 O(n) 线性扫描），通过 `check:public-structs`、`check:mutable-globals` 与 ELF 预算门禁。

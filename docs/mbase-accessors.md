@@ -109,7 +109,7 @@ uint8_t nd_tariff_switch_period(struct nd_tariff_state *, uint8_t slot);
 
 ## 6. Linux 文件模拟
 
-探查结论：主机侧已有 `nd_store_t` 存储缝，`targets/host/composition.c` 已经用它做电能 load/save。直接走固件资源管理器和 `dev_info_t` 不划算，`resource_tool` 把地址存进 `uint32_t`，在 64 位 Linux 上会截断，`pid_t` 也会和 glibc 冲突。
+探查结论：主机侧已有 `nd_store_t` 存储缝，`tests/host/composition.c` 已经用它做电能 load/save。直接走固件资源管理器和 `dev_info_t` 不划算，`resource_tool` 把地址存进 `uint32_t`，在 64 位 Linux 上会截断，`pid_t` 也会和 glibc 冲突。
 
 - 新增 `tests/support/file_store.c`，实现 `nd_store_t`：open/pread/pwrite/ftruncate，固定大小，`0xFF` 初始化，越界检查照 `components/storage/memory/byte_store.c`。不新增产品组件，避免清单改动。
 - `backupfiles/` 放两个文件。`eeprom.bin` 按 EEPROM 设备大小初始化，持久化回归使用 1368 字节的 mbase 镜像。`flash.bin` 按 256K 和 4K 扇区初始化，提供擦除、写、读。

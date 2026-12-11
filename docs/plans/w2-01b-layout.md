@@ -52,7 +52,7 @@ Every moved path keeps its history through `git mv`.
 | `products/<product>/product.yaml` | `targets/metering/<target>/product.toml` |
 | `targets/stategrid_meter/` | `targets/metering/stategrid_single/` |
 | `targets/idis_single/` | `targets/metering/idis_single/` |
-| `targets/host/` | unchanged |
+| `targets/host/` | `tests/host/` |
 
 Rationale for the implicit choices:
 

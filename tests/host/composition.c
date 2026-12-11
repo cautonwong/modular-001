@@ -1,4 +1,4 @@
-#include "targets/host/composition.h"
+#include "tests/host/composition.h"
 
 #include <string.h>
 
