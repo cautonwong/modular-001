@@ -34,6 +34,19 @@ def git_files(root: Path) -> list[str]:
     return sorted(entry for entry in out.decode().split("\0") if entry)
 
 
+def git_modes(root: Path) -> dict[str, int]:
+    """Modes come from the index, not the filesystem: a 9p mount reports 0777."""
+    out = subprocess.check_output(["git", "-C", str(root), "ls-files", "-s", "-z"])
+    modes: dict[str, int] = {}
+    for entry in out.decode().split("\0"):
+        if not entry:
+            continue
+        meta, _, path = entry.partition("\t")
+        mode = meta.split()[0]
+        modes[path] = 0o755 if mode == "100755" else 0o644
+    return modes
+
+
 def normalize(info: tarfile.TarInfo, epoch: int) -> tarfile.TarInfo:
     info.uid = 0
     info.gid = 0
@@ -44,7 +57,8 @@ def normalize(info: tarfile.TarInfo, epoch: int) -> tarfile.TarInfo:
     return info
 
 
-def build(root: Path, files: list[str], epoch: int) -> bytes:
+def build(root: Path, files: list[str], epoch: int,
+          modes: dict[str, int]) -> bytes:
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as tar:
         seen_dirs: set[str] = set()
@@ -64,6 +78,7 @@ def build(root: Path, files: list[str], epoch: int) -> bytes:
                 info.mtime = 0
                 tar.addfile(normalize(info, epoch))
             info = tar.gettarinfo(str(source), arcname=relative)
+            info.mode = modes.get(relative, 0o644)
             info.mtime = epoch
             info.uid = 0
             info.gid = 0
@@ -99,7 +114,7 @@ def main() -> int:
     if args.list:
         print("\n".join(files))
         return 0
-    payload = build(args.root, files, args.epoch)
+    payload = build(args.root, files, args.epoch, git_modes(args.root))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_bytes(payload)
