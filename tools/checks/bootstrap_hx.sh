@@ -19,8 +19,9 @@ binary="$root/.local/linux-x86_64/bin/hx"
 sidecar="$root/.local/linux-x86_64/bin/hx.sha256"
 
 manifest_value() {
-    local key="$1"
-    sed -n "s/^${key}=//p" "$manifest" | head -1
+    local key="$1" value
+    value="$(sed -n "s/^${key}=//p" "$manifest")"
+    printf '%s\n' "${value%%$'\n'*}"
 }
 
 sha_of() {

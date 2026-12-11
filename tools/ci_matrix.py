@@ -325,6 +325,13 @@ def main() -> int:
     if lock is None:
         return 1
     matrix = Matrix(root)
+    pin = subprocess.run(
+        ["bash", str(root / "tools/checks/bootstrap_hx.sh"), "--check"],
+        capture_output=True, text=True)
+    print(f"[hx:pin] {pin.stdout.strip() or pin.stderr.strip()}")
+    if pin.returncode != 0:
+        print("ci: hx release pin failed", file=sys.stderr)
+        return 1
 
     print("== host tests ==")
     build_root = root / "build"

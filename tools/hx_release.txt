@@ -1,0 +1,7 @@
+# hx release pin. Consumed by tools/checks/bootstrap_hx.sh (and ci_matrix.py).
+# eureka_commit is the upstream commit the binary was built from; rustc is the
+# toolchain version; sha256 is the installed binary.
+version=0.2.0
+eureka_commit=faab47e752eca26d2f53697338c13b5554037758
+rustc=1.100.1
+sha256=de252b129e31553b9a7eff9d7087a4fd61c8e56f9c6f703cbbeb76797cf9e43f
