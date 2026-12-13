@@ -1,4 +1,4 @@
-#include "infra/rtos/freertos/freertos_entry.h"
+#include "freertos_entry.h"
 
 /* Caller-provided FreeRTOS task stack and TCB: the composition root owns the
  * writable memory, the W3-01 entry owns the native kernel calls. */

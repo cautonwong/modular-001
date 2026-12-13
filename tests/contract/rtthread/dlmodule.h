@@ -3,7 +3,7 @@
 
 #include "rtthread.h"
 
-/* RT-Thread dlmodule API used by infra/rtos/rtthread/module_loader.c. */
+/* RT-Thread dlmodule API used by tests/unit/rtos/rtthread/module_loader.c. */
 struct rt_dlmodule;
 
 struct rt_dlmodule *dlmodule_load(const char *path);

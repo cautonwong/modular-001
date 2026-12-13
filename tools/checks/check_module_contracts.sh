@@ -37,11 +37,11 @@ FLAGS=(-std=c11 -mcpu=cortex-m33 -mthumb -ffreestanding -fsyntax-only
 
 compile_contract() {
     local rtos="$1"
-    echo "contract: infra/rtos/$rtos/module_loader.c"
+    echo "contract: tests/unit/rtos/$rtos/module_loader.c"
     "$CC" "${FLAGS[@]}" \
         -I "$ROOT/tests/contract/$rtos" \
-        -I "$ROOT/infra/rtos/$rtos" \
-        "$ROOT/infra/rtos/$rtos/module_loader.c"
+        -I "$ROOT/tests/unit/rtos/$rtos" \
+        "$ROOT/tests/unit/rtos/$rtos/module_loader.c"
 }
 
 compile_contract threadx

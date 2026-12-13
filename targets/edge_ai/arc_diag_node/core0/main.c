@@ -1,4 +1,4 @@
-#include "infra/rtos/freertos/freertos_entry.h"
+#include "freertos_entry.h"
 #include "infra/soc/nxp/mcxn947/mpu.h"
 
 #include "module_slots.h"

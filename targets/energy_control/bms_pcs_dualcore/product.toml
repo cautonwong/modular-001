@@ -22,7 +22,6 @@ components = [
     "ipc.amp",
     "protocol.modbus",
     "services.mbus",
-    "infra.rtos.freertos",
     "soc.nxp_mcxn947",
 ]
 
@@ -34,7 +33,6 @@ order = [
     "protocol.modbus",
     "services.mbus",
     "ipc.amp",
-    "infra.rtos.freertos",
     "soc.nxp_mcxn947",
 ]
 

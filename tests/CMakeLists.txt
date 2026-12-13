@@ -252,10 +252,10 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_rtos_glue")
         # The four RTOS glue sources compiled against the contract fakes.
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/infra/rtos/threadx/entry_threadx.c
-            ${BLADE_ROOT}/infra/rtos/threadx/module_loader.c
-            ${BLADE_ROOT}/infra/rtos/zephyr/module_loader.c
-            ${BLADE_ROOT}/infra/rtos/rtthread/module_loader.c)
+            ${BLADE_ROOT}/tests/platform/rtos/threadx/entry_threadx.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/unit/rtos/threadx/module_loader.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/unit/rtos/zephyr/module_loader.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/unit/rtos/rtthread/module_loader.c)
         target_include_directories(${name} PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/contract/threadx
             ${CMAKE_CURRENT_SOURCE_DIR}/contract/zephyr

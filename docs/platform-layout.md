@@ -19,7 +19,7 @@ infra/third_party = 原样引入的上游代码
 product = domain profile + protocol adapters + platform(soc + board + rtos)
 ```
 
-平台差异只允许出现在 `infra/soc`、`infra/drivers`、`infra/rtos` 和 `targets/<product>`。domain 和 components 不出现具体 SoC、board、RTOS 的头文件或条件编译。
+平台差异只允许出现在 `infra/soc`、`infra/drivers`、`infra/rtos/overrides` 和 `targets/<product>`。domain 和 components 不出现具体 SoC、board、RTOS 的头文件或条件编译。
 
 共享基础层是 `components/core`（`core.types`、`core.utils`、`core.buf`、`core.bus`、`core.fifo`、`core.ports`），
 不依赖任何组件，规则和新增步骤见 `docs/guides/foundation.md`。
@@ -62,7 +62,7 @@ targets/
 
 ```
 
-多 SoC 用 `infra/soc/<vendor>/<soc>` 区分。多 RTOS 用 `infra/rtos/<rtos>` 区分。board 放 `targets/<product>/board`，因为一块 board 对应一个产品。多个产品共享时复制，不设 `infra/boards`。第三方库统一放 `infra/third_party/<vendor>/<library>`，不改上游目录结构。
+多 SoC 用 `infra/soc/<vendor>/<soc>` 区分。RTOS 入口与配置放 `targets/<product>/`，需要内核源码补丁时放 `infra/rtos/overrides/<rtos>/`。board 放 `targets/<product>/board`，因为一块 board 对应一个产品。多个产品共享时复制，不设 `infra/boards`。第三方库统一放 `infra/third_party/<vendor>/<library>`，不改上游目录结构。
 
 ## 3. 归属规则
 
@@ -73,7 +73,8 @@ targets/
 | 厂商 SoC HAL、启动、链接 | `infra/soc/<vendor>/<soc>` | 平台组 | 同一 SoC 的所有 board |
 | 器件驱动 | `infra/drivers/<class>/<chip>` | 平台组 | 同一器件的所有 board |
 | 产品 board 包 | `targets/<product>/board` | 产品线 | 一块 board 对应一个产品，共享时复制 |
-| RTOS 具体实现/胶水 | `infra/rtos/<rtos>` | 平台组 | 只被选中的 target 构建；不形成共享抽象 |
+| RTOS 入口、配置与胶水 | `targets/<product>/` | 产品线 | 只被该 target 构建；不形成共享抽象 |
+| RTOS 源码覆盖/补丁 | `infra/rtos/overrides/<rtos>/` | 平台组 | 可选；注明来源和适用内核版本 |
 | 产品组合根 | `targets/<product>` | 产品线 | 不对外复用 |
 | 产品独有板级覆盖 | `targets/<product>/board` | 产品线 | 只服务该产品 |
 | 上游库 | `infra/third_party/<vendor>/<library>` | 平台组 | 只允许 infra 适配层 include |
@@ -83,7 +84,7 @@ targets/
 
 - **一块 board 对应一个产品**。board 放 `targets/<product>/board`。多个产品需要同一块板时复制一份到各自的 target，不建 `infra/boards`。
 - **driver 不放在 board 里**。RN8209、EEPROM、LCD 这类器件驱动放 `infra/drivers`，board 只提供引脚和设备实例。
-- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party`。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/<rtos>` 只放具体实现/胶水，不定义共享 `nd_os_port_t`，也不要求 domains/components 走统一 OS 抽象。
+- **RTOS 内核、配置和产品胶水分开**。外部内核放 `infra/third_party` 或环境 checkout。`FreeRTOSConfig.h`、任务创建和端口接线放选中的 product target；`infra/rtos/` 只保留 README 和可选的 `overrides/`，不定义共享 `nd_os_port_t`，也不要求 domains/components 走统一 OS 抽象。
 
 ## 3.1 RTOS 选择规则（2026-11-13 修订）
 
@@ -91,7 +92,7 @@ RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在
 
 - 外部内核原样放 `infra/third_party/freertos/`（或对应 RTOS 目录），保留 LICENSE 和版本。
 - `FreeRTOSConfig.h`、`freertos.c`、任务/队列/工作队列和端口接线放 `targets/<product>_freertos/app/`。
-- `infra/rtos/freertos/` 只允许放具体实现或可复用的 glue；它不是共享抽象层，不暴露 `nd_os_port_t`，也不强制 domains/components 使用统一 OS API。
+- `infra/rtos/` 不放入口、配置或 glue；需要覆盖 RTOS 源码时放 `overrides/<rtos>/`，注明来源、适用内核版本和理由。它不是共享抽象层，不暴露 `nd_os_port_t`，也不强制 domains/components 使用统一 OS API。
 - 需要换 RTOS 时，复制 product target 和构建配置，改具体依赖；共享 layer 仍不得出现 `FreeRTOS.h`、`xTaskCreate`、RTOS 句柄。
 - target 可以直接 include 具体 RTOS 头并调用其 API；`tools/checks/check_platform_boundary.py` 只禁止 domain 和 components 这样做。
 
@@ -118,7 +119,7 @@ RTOS 不做通用适配层。具体 RTOS 的选择、配置和绑定只发生在
 - `targets` 是唯一同时看见全部层的目录。其他 target 不允许互相 include。
 - `targets/<line>/<product>/product.toml` 只做选择，不写代码，不 include 任何头。
 - `infra/drivers` 只依赖总线回调和自己的头，不 include board 引脚或产品配置。
-- RTOS API 只允许在 `infra/rtos` 和 `targets` 里直接调用。共享业务代码只使用消费者定义的端口。
+- RTOS API 只允许在 target 的 RTOS 入口和 `tests` 的契约编译里直接调用；`infra/rtos/overrides/` 只放 RTOS 源码补丁。共享业务代码只使用消费者定义的端口。
 
 ## 5. 组合与构建
 

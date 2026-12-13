@@ -127,7 +127,7 @@ set(CORE0_SOURCES
     ${CORE0}/wiring_ai.c
     ${CORE0}/model_asset.c
     ${CORE0}/freertos_idle.c
-    ${ROOT}/infra/rtos/freertos/entry_freertos.c)
+    ${CORE0}/entry_freertos.c)
 if(DEFINED PRODUCT_MODULES_MAX_MODULES)
     set_source_files_properties(${CORE0}/module_slots.c PROPERTIES
         COMPILE_DEFINITIONS

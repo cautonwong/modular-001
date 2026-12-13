@@ -116,7 +116,7 @@ set(CORE0_SOURCES
     ${CORE0}/main.c
     ${CORE0}/app_core.c
     ${CORE0}/freertos_idle.c
-    ${ROOT}/infra/rtos/freertos/entry_freertos.c)
+    ${CORE0}/entry_freertos.c)
 set(CORE1_SOURCES
     ${CORE1}/entry_baremetal.c
     ${CORE1}/protection.c)

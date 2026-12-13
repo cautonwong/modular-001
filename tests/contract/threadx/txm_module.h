@@ -3,7 +3,7 @@
 
 #include "tx_api.h"
 
-/* ThreadX Modules API used by infra/rtos/threadx/module_loader.c. */
+/* ThreadX Modules API used by tests/unit/rtos/threadx/module_loader.c. */
 typedef struct {
     ULONG id;
     ULONG state;

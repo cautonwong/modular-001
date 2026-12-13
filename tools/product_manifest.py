@@ -47,7 +47,7 @@ TRANSPORTS = {"poll", "irq"}
 # Platform components are compiled by the target build from the declared SoC
 # path and the vendor tree; they do not contribute to the component source
 # lists.
-IGNORED_PREFIXES = ("soc.", "third_party.", "infra.soc", "infra.rtos.")
+IGNORED_PREFIXES = ("soc.", "third_party.", "infra.soc")
 
 
 class ProductError(Exception):

@@ -95,7 +95,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 1. 外部内核 checkout 放 `infra/third_party/freertos/`（目录不提交），或在构建时设置 `FREERTOS_KERNEL_DIR` 指向 FreeRTOS 11.3.3；保留 LICENSE、`portable/GCC/ARM_CM0`、`portable/MemMang`。
 2. 保持一个 target 目录和一个 `app/`。在 `product.toml` 的 `[platform] runtimes` 里同时列出 `baremetal` 和 `freertos`；不复制 `targets/<product>_freertos/` 孪生目录。
 3. 在 `app/` 放 `FreeRTOSConfig.h` 和 `entry_freertos.c`；入口只做任务、队列、工作队列、ISR 投递和端口接线，`app_core.c` 保持零 OS 头文件。
-4. `infra/rtos/freertos/` 只作为具体实现/胶水目录；它不是共享抽象层，不定义 `nd_os_port_t`，不提供公共 adapter。
+4. `infra/rtos/` 只保留 README 和可选的 `overrides/`；入口、配置和胶水放 target 的 `app/`。它不是共享抽象层，不定义 `nd_os_port_t`，不提供公共 adapter。
 5. target 的 CMake 直接加入内核、CM0 port、heap 和 `FreeRTOSConfig.h`；内核源码不复制到 target。
 6. target 直接 include `FreeRTOS.h` 并调用 `xTaskCreateStatic` 等 API；共享层仍不得出现这些头或调用。
 7. 换其他 RTOS 沿用同一模式。`entry_<rtos>.c` 进同一 `app/`，`runtimes` 选中，不复制 target，不做通用 OS 端口。
