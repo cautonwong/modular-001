@@ -151,10 +151,63 @@ static void test_unsigned_long64_range_matches_above_int64_max(void)
     TEST_ASSERT_EQUAL_UINT8(1, out_buf[1]);
 }
 
+/* Unsigned LONG64 rows compare in unsigned order: a decrease must fall back
+ * to the full value instead of encoding a wrapped delta. */
+static void test_unsigned_delta_rejects_a_decrease(void)
+{
+    static const uint8_t near_max[9] = {
+        ND_AXDR_LONG64_UNSIGNED, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF0,
+    };
+    static const uint8_t ten[9] = {
+        ND_AXDR_LONG64_UNSIGNED, 0, 0, 0, 0, 0, 0, 0, 10,
+    };
+    uint8_t out_buf[256];
+    nd_axdr_writer_t writer;
+
+    g_profile.delta = 1;
+    append_record(near_max, sizeof(near_max));
+    append_record(ten, sizeof(ten));
+    nd_axdr_writer_init(&writer, out_buf, sizeof(out_buf));
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_ic_profile_generic_get(NULL, 16,
+                                                           &g_profile.ln, 2,
+                                                           NULL, &writer));
+    /* Row 0 holds 11 bytes; row 1 must be the 9-byte full value, not a
+     * 2-byte delta. */
+    TEST_ASSERT_EQUAL_size_t(24, writer.len);
+    TEST_ASSERT_EQUAL_HEX8(ND_AXDR_LONG64_UNSIGNED, out_buf[15]);
+}
+
+/* A +1 step across INT64_MAX is a valid unsigned delta of one. */
+static void test_unsigned_delta_crosses_int64_max(void)
+{
+    static const uint8_t int64_max[9] = {
+        ND_AXDR_LONG64_UNSIGNED, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF,
+    };
+    static const uint8_t int64_max_plus_one[9] = {
+        ND_AXDR_LONG64_UNSIGNED, 0x80, 0, 0, 0, 0, 0, 0, 0,
+    };
+    uint8_t out_buf[256];
+    nd_axdr_writer_t writer;
+
+    g_profile.delta = 1;
+    append_record(int64_max, sizeof(int64_max));
+    append_record(int64_max_plus_one, sizeof(int64_max_plus_one));
+    nd_axdr_writer_init(&writer, out_buf, sizeof(out_buf));
+    TEST_ASSERT_EQUAL_INT(ND_OK, nd_ic_profile_generic_get(NULL, 16,
+                                                           &g_profile.ln, 2,
+                                                           NULL, &writer));
+    TEST_ASSERT_EQUAL_size_t(17, writer.len);
+    TEST_ASSERT_EQUAL_HEX8(ND_AXDR_DELTA_UNSIGNED, out_buf[15]);
+    TEST_ASSERT_EQUAL_HEX8(1, out_buf[16]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_signed_delta_does_not_overflow);
     RUN_TEST(test_unsigned_long64_range_matches_above_int64_max);
+    RUN_TEST(test_unsigned_delta_rejects_a_decrease);
+    RUN_TEST(test_unsigned_delta_crosses_int64_max);
     return UNITY_END();
 }

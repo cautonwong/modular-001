@@ -250,14 +250,21 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
                 deviation = diff;
             }
         }
-        int32_t permille = average == 0
-                               ? 0
-                               : (int32_t)(deviation * 1000 / average);
-        uint8_t unbalance = permille > state->config.unbalance_permille;
+        if (average < 0) {
+            average = -average;
+        }
+        uint8_t unbalance =
+            average != 0
+            && deviation * 1000
+                   > (int64_t)state->config.unbalance_permille * average;
         if (debounce(&state->unbalance_count, &state->unbalance_active,
                      other_time, unbalance)) {
+            int64_t permille = average == 0
+                                   ? 0
+                                   : deviation * 1000 / average;
             count = emit(events, max_events, count,
-                         ND_EVENT_VOLTAGE_UNBALANCE, now, 0, permille,
+                         ND_EVENT_VOLTAGE_UNBALANCE, now, 0,
+                         permille > INT32_MAX ? INT32_MAX : (int32_t)permille,
                          other_time);
         }
     }

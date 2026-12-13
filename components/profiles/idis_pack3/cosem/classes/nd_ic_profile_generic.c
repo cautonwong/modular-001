@@ -504,7 +504,7 @@ static int write_delta(nd_axdr_writer_t *out, const uint8_t *current,
         }
         return 0;
     }
-    if (current_value < previous_value) {
+    if ((uint64_t)current_value < (uint64_t)previous_value) {
         return 0;
     }
     uint64_t delta = (uint64_t)current_value - (uint64_t)previous_value;

@@ -153,6 +153,11 @@ symbols = "stategrid_single-objects.tsv"
 # 32 KiB part. The ADR-0008 deferral is retired: ram_limit is the ENDSTATE
 # 80% bound (26,214 B) and the 128 B tolerance covers LTO partition hashing
 # across checkout paths.
+# POLISH-45 (2026-12-13) interrogate hotfix: the union-aliasing bill stream and
+# the profile/demand/pq/calendar corrections measure ROM 190,088 B (+28 B),
+# static RAM 24,788 B and worst-case .ci stack 1,396 B, so RAM+stack stays
+# 26,184 B = 79.9%. The ceiling is not re-pinned; the +28 B stays inside the
+# 128 B tolerance approved for this hotfix.
 rom_limit = 190060
 rom_tolerance = 128
 ram_bytes = 32768

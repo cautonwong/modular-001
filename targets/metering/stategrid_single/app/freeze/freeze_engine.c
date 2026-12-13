@@ -336,14 +336,14 @@ static int day_freeze_power_on_pro(void *instance) {
     void *port = res_port(instance);
     nd_datetime_t now_dt, pd_dt, last_dt;
     nd_datetime_t dates[ND_FREEZE_DAY_CATCH_UP_MAX];
-    struct tm pd_tm, record_tm;
+    struct tm record_tm;
     uint8_t tmp[10];
     (void)nd_get_index_port(port, param_addr(DayFreeze_period), tmp, 3);
     uint16_t period = buf_to_uint16_msb(&tmp[1]);
     if (period == 0) {
         period = 1;
     }
-    if (!powerdown_datetime(instance, &pd_dt, &pd_tm)) {
+    if (!powerdown_datetime(instance, &pd_dt, &record_tm)) {
         return 0;
     }
     to_datetime(&((stategrid_context_t *)instance)->time, &now_dt);
@@ -364,13 +364,9 @@ static int bill_freeze_power_on_pro(void *instance) {
     void *port = res_port(instance);
     nd_datetime_t now_dt, pd_dt, last_dt;
     nd_freeze_bill_date_t bill_dates[ND_FREEZE_BILL_DATES];
-    /* The 36-event backfill scratch lives in the instance work area; this
-     * power-on pass never nests inside the record or report passes. */
-    nd_freeze_bill_event_t *events =
-        ((stategrid_context_t *)instance)->work.work.bill.events;
-    struct tm pd_tm, record_tm;
+    struct tm record_tm;
     uint8_t tmp[6];
-    if (!powerdown_datetime(instance, &pd_dt, &pd_tm)) {
+    if (!powerdown_datetime(instance, &pd_dt, &record_tm)) {
         return 0;
     }
     to_datetime(&((stategrid_context_t *)instance)->time, &now_dt);
@@ -381,17 +377,24 @@ static int bill_freeze_power_on_pro(void *instance) {
         bill_dates[i].day = tmp[0];
         bill_dates[i].hour = tmp[1];
     }
-    uint8_t count = nd_freeze_bill_backfill(&now_dt, &pd_dt, &last_dt, bill_dates, events,
-                                            ND_FREEZE_BILL_DATES * ND_FREEZE_BILL_CATCH_UP_MONTHS);
-    for (uint8_t i = 0; i < count; i++) {
-        to_tm(&events[i].when, &record_tm);
-        if (events[i].slot == 0) {
+    /* One event per record_create: the record pass overwrites the instance
+     * work union, so no bill array may span that call. last_dt doubles as
+     * the cursor to keep the power-on frame unchanged. */
+    for (;;) {
+        nd_freeze_bill_event_t event;
+        if (nd_freeze_bill_backfill(&now_dt, &pd_dt, &last_dt, bill_dates, &event,
+                                    1) == 0) {
+            break;
+        }
+        to_tm(&event.when, &record_tm);
+        if (event.slot == 0) {
             nd_mbase_first_MbillDay_flag(nd_mb_mbase(instance)) = 0x5A;
         }
         write_stored_time(port, LastBillingTime, &record_tm);
         freeze_data(instance)->record_create(instance, (nd_freeze_key_t){ND_FREEZE_BILL, 0},
                                              &record_tm);
         nd_platform_watchdog_kick(instance);
+        last_dt = event.when;
     }
     return 0;
 }

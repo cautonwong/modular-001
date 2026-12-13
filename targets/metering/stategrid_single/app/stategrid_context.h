@@ -72,12 +72,6 @@ typedef struct stg_work_area {
         struct {
             legacy_energy_workspace_t ws;
         } energy;
-        struct {
-            /* Power-on bill backfill scratch; the pass never nests inside the
-             * event-record or report passes that also use this union. */
-            nd_freeze_bill_event_t events[ND_FREEZE_BILL_DATES *
-                                          ND_FREEZE_BILL_CATCH_UP_MONTHS];
-        } bill;
     } work;
     uint8_t verify[128];
     /* Fixed hand-off from the event record pass to the top-level loop. The

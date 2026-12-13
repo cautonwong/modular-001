@@ -134,6 +134,35 @@ static void test_wildcard_year_season_selection(void)
     TEST_ASSERT_EQUAL_UINT8('W', selected->name.data[0]);
 }
 
+/* A year-wildcard start must be evaluated in the previous year's cycle; a
+ * fixed 365-day shift is one day short across a leap year. */
+static void test_wildcard_year_uses_the_previous_year_cycle(void)
+{
+    static const nd_calendar_season_t recurrent[] = {
+        {.name = {8, {'R', 'E', 'C', 'J', 'A', 'N', '1', '9'}},
+         .start = {.year = 0, .month = 1, .day = 19, .hour = 12,
+                   .wildcard_mask = ND_CALENDAR_WILD_YEAR},
+         .week = {2, {'W', '1'}}},
+        {.name = {8, {'C', 'O', 'N', 'J', 'A', 'N', '2', '0'}},
+         .start = {.year = 2024, .month = 1, .day = 20, .hour = 0},
+         .week = {2, {'W', '1'}}},
+    };
+    static const nd_calendar_bank_t leap_bank = {
+        .season_count = 2,
+        .seasons = recurrent,
+    };
+    nd_activity_calendar_storage_t calendar_storage;
+    nd_activity_calendar_t *calendar =
+        nd_activity_calendar_of(&calendar_storage);
+    nd_datetime_t now = {0, 0, 0, 15, 1, 2025};
+
+    nd_calendar_init(calendar, &leap_bank);
+    const nd_calendar_season_t *selected =
+        nd_calendar_active_season(calendar, &now);
+    TEST_ASSERT_NOT_NULL(selected);
+    TEST_ASSERT_EQUAL_UINT8('C', selected->name.data[0]);
+}
+
 /* The activate tick may arrive one second late; the passive calendar is
  * still due. */
 static void test_passive_activation_is_due_after_the_tick(void)
@@ -160,6 +189,57 @@ static void test_invalid_inputs(void)
     TEST_ASSERT_EQUAL_INT(-1, nd_calendar_set_passive(NULL, &bank, NULL));
 }
 
+
+/* A March-start year-wildcard season must count the leap day in the current
+ * year: the Feb 29 between the previous cycle start and now is in now->year
+ * for month >= 3, and in now->year - 1 for January/February starts. */
+static void test_wildcard_march_previous_cycle(void)
+{
+    static const nd_calendar_season_t march_2024[] = {
+        {.name = {8, {'R', 'E', 'C', '_', 'M', 'A', 'R', '1'}},
+         .start = {.year = 0, .month = 3, .day = 1, .hour = 12,
+                   .wildcard_mask = ND_CALENDAR_WILD_YEAR},
+         .week = {2, {'W', '1'}}},
+        {.name = {8, {'C', 'O', 'N', '_', 'M', 'A', 'R', '2'}},
+         .start = {.year = 2023, .month = 3, .day = 2, .hour = 0},
+         .week = {2, {'W', '2'}}},
+    };
+    static const nd_calendar_bank_t bank_2024 = {
+        .season_count = 2,
+        .seasons = march_2024,
+    };
+    static const nd_calendar_season_t march_2025[] = {
+        {.name = {8, {'R', 'E', 'C', '_', 'M', 'A', 'R', '2'}},
+         .start = {.year = 0, .month = 3, .day = 2, .hour = 0,
+                   .wildcard_mask = ND_CALENDAR_WILD_YEAR},
+         .week = {2, {'W', '1'}}},
+        {.name = {8, {'C', 'O', 'N', '_', 'M', 'A', 'R', '1'}},
+         .start = {.year = 2024, .month = 3, .day = 1, .hour = 12},
+         .week = {2, {'W', '2'}}},
+    };
+    static const nd_calendar_bank_t bank_2025 = {
+        .season_count = 2,
+        .seasons = march_2025,
+    };
+    nd_activity_calendar_storage_t storage;
+    nd_activity_calendar_t *calendar = nd_activity_calendar_of(&storage);
+    nd_datetime_t jan_2024 = {.year = 2024, .month = 1, .day = 15};
+    nd_datetime_t jan_2025 = {.year = 2025, .month = 1, .day = 15};
+
+    nd_calendar_init(calendar, &bank_2024);
+    const nd_calendar_season_t *selected =
+        nd_calendar_active_season(calendar, &jan_2024);
+    TEST_ASSERT_NOT_NULL(selected);
+    TEST_ASSERT_EQUAL_UINT8(8, selected->name.len);
+    TEST_ASSERT_EQUAL_MEMORY("CON_MAR2", selected->name.data, 8);
+
+    nd_calendar_init(calendar, &bank_2025);
+    selected = nd_calendar_active_season(calendar, &jan_2025);
+    TEST_ASSERT_NOT_NULL(selected);
+    TEST_ASSERT_EQUAL_UINT8(8, selected->name.len);
+    TEST_ASSERT_EQUAL_MEMORY("REC_MAR2", selected->name.data, 8);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -167,6 +247,8 @@ int main(void)
     RUN_TEST(test_special_day_overrides_week);
     RUN_TEST(test_wildcard_matching);
     RUN_TEST(test_wildcard_year_season_selection);
+    RUN_TEST(test_wildcard_year_uses_the_previous_year_cycle);
+    RUN_TEST(test_wildcard_march_previous_cycle);
     RUN_TEST(test_passive_activation);
     RUN_TEST(test_passive_activation_is_due_after_the_tick);
     RUN_TEST(test_invalid_inputs);
