@@ -38,8 +38,8 @@ int check_oad(uint32_t oad)
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/metering/stategrid_single/app/driver_entry.h"
 #include "targets/metering/stategrid_single/protocol698/resource_map.h"
-#include "components/profiles/stategrid_single/object/param_generated/stategrid_parameter_item_param_table.h"
-#include "components/profiles/stategrid_single/object/param_generated/stategrid_parameter_item_1_param_table.h"
+#include "components/profiles/stategrid_single/object/param_generated/item/stategrid_parameter_item_param_table.h"
+#include "components/profiles/stategrid_single/object/param_generated/item_1/stategrid_parameter_item_1_param_table.h"
 //参数初始化  
 
 

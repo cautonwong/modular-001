@@ -492,11 +492,15 @@ def main() -> int:
                                        "--check"]),
         # The two compact headers are hx output: byte-for-byte verification of
         # the checked-in files against the committed parameter-table schemas.
+        # One directory per table keeps each folder a single-file shape.
         ("check:param-headers", [str(root / ".local/linux-x86_64/bin/hx"),
                                  "schema", "verify",
                                  str(root / "tools/generators/parameter_tables/stategrid_parameter_item.yaml"),
-                                 str(root / "tools/generators/parameter_tables/stategrid_parameter_item_1.yaml"),
-                                 "-o", str(root / "components/profiles/stategrid_single/object/param_generated")]),
+                                 "-o", str(root / "components/profiles/stategrid_single/object/param_generated/item")]),
+        ("check:param-headers-1", [str(root / ".local/linux-x86_64/bin/hx"),
+                                   "schema", "verify",
+                                   str(root / "tools/generators/parameter_tables/stategrid_parameter_item_1.yaml"),
+                                   "-o", str(root / "components/profiles/stategrid_single/object/param_generated/item_1")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
         ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
                            "--sim", str(host_build / "firmware_sim")]),

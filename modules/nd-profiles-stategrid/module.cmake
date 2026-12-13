@@ -28,6 +28,8 @@ hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single
 hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/generated/nd_persist_migrate.c)
 hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/generated/nd_schema_compliance.h)
 hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/generated/nd_sg645_table.c)
+hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/param_generated/item/stategrid_parameter_item_param_table.h)
+hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/param_generated/item_1/stategrid_parameter_item_1_param_table.h)
 hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/nd_obj_capture.c)
 hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/nd_obj_control.c)
 hfp_module_source(profiles.stategrid_single components/profiles/stategrid_single/object/nd_obj_demand.c)
