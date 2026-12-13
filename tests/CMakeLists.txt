@@ -709,10 +709,17 @@ add_executable(firmware_sim
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_esam.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_stubs.c
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/sim_script.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/perf_probe.c
     ${CMAKE_CURRENT_SOURCE_DIR}/support/file_store.c
 )
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/sim/perf_probe.c
+    PROPERTIES COMPILE_OPTIONS "-O2")
+# The CRC guardrail must measure optimized code; this file is host-sim only.
+set_source_files_properties(
+    ${BLADE_ROOT}/components/protocol/dl698/nd698_frame.c
+    PROPERTIES COMPILE_OPTIONS "-O2")
 target_include_directories(firmware_sim PRIVATE ${FIRMWARE_SIM_INCLUDES})
-target_compile_definitions(firmware_sim PRIVATE ND_FIRMWARE_SIM)
+target_compile_definitions(firmware_sim PRIVATE ND_FIRMWARE_SIM ND_PERF_PROBE)
 target_compile_options(firmware_sim PRIVATE
     -fcommon
     -fno-stack-protector

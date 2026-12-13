@@ -532,6 +532,12 @@ const  parameter_item_t  parameter_item_1[] =
 };
 
 
+#ifdef ND_PERF_PROBE
+/* Host-only counters: the probe build measures the parameter-table walk. The
+ * firmware build does not define ND_PERF_PROBE, so it carries neither call. */
+void nd_perf_param_probe(void);
+#endif
+
 int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
 {
     uint16_t i;
@@ -540,13 +546,16 @@ int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint3
     *addr = 0x00;
 
     for (i = 0; i < sizeof(parameter_item) / sizeof(parameter_item[0]); i++)
-    {        
-        if ((parameter_item[i].paramerer_index + (parameter_item[i].same - 0x01) >= id) && 
+    {
+#ifdef ND_PERF_PROBE
+        nd_perf_param_probe();
+#endif
+        if ((parameter_item[i].paramerer_index + (parameter_item[i].same - 0x01) >= id) &&
             (parameter_item[i].paramerer_index <= id))
         {
             POINTER_EMPTY(size);
             *size = parameter_item[i].same * parameter_item[i].len + 0x02;
-            
+
             POINTER_EMPTY(offset);
             *offset = (id - parameter_item[i].paramerer_index) * parameter_item[i].len;
 
@@ -557,6 +566,27 @@ int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint3
     *addr = 0x00;
     return -1;
 }
+
+#ifdef ND_PERF_PROBE
+uint16_t nd_perf_parameter_ids(uint16_t *ids, uint16_t capacity)
+{
+    uint16_t count = 0;
+    uint16_t i, k;
+
+    for (i = 0; i < (uint16_t)(sizeof(parameter_item) / sizeof(parameter_item[0])); i++)
+    {
+        for (k = 0; k < parameter_item[i].same; k++)
+        {
+            if (count >= capacity)
+            {
+                return count;
+            }
+            ids[count++] = (uint16_t)(parameter_item[i].paramerer_index + k);
+        }
+    }
+    return count;
+}
+#endif
 
 int16_t supply_parameter_1_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
 {

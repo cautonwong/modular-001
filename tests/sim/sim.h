@@ -19,6 +19,7 @@ typedef struct {
     const char *backlight_log_path;
     const char *lcd_log_path;
     const char *start_time;
+    const char *perf_json_path;
     int verbose;
 } sim_config_t;
 
@@ -83,5 +84,10 @@ void sim_stats_report(void);
 void sim_trace_open(void);
 void sim_trace_close(void);
 void sim_trace_printf(const char *format, ...);
+
+/* Deterministic performance probes (perf_probe.c). */
+void perf_probe_eeprom_read(void);
+void perf_probe_pass(void);
+void perf_probe_write(const char *path, stategrid_context_t *instance);
 
 #endif /* ND_TESTS_SIM_SIM_H */

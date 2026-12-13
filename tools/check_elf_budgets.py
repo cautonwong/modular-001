@@ -14,6 +14,8 @@ only with a recorded reduction in the owning wave.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -1131,10 +1133,47 @@ def self_check() -> int:
     return 0
 
 
+def git_head() -> str | None:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL).decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def elf_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def budget_json(target: Target, report: dict) -> dict:
+    return {
+        "elf_sha256": elf_digest(target.elf),
+        "rom_span": report["rom"],
+        "rom_limit": target.rom_limit,
+        "rom_tolerance": target.rom_tolerance,
+        "static_ram": report["static"],
+        "worst_stack": report["stack"],
+        "total_ram": report["total"],
+        "ram_percent": round(report["percent"], 1),
+        "task_stacks": [
+            {"root": root, "bytes": value, "stack_symbol": symbol,
+             "stack_bytes": size, "context_frame": context}
+            for root, value, symbol, size, context in report["tasks"]
+        ],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--build-root", type=Path)
+    parser.add_argument("--json", type=Path, metavar="FILE",
+                        help="write the measured budget details as JSON")
     parser.add_argument("--only", action="append", default=[],
                         metavar="NAME",
                         help="check only the named [[target]]; repeatable")
@@ -1158,12 +1197,14 @@ def main() -> int:
             targets = [target for target in targets if target.name in wanted]
         failures = []
         baseline_used = set()
+        measured = {}
         for target in targets:
             image = load_image(target)
             problems, report = evaluate(image, target)
             print_report(image, target, report)
             failures.extend(problems)
             baseline_used |= report.get("baseline_used", set())
+            measured[target.name] = budget_json(target, report)
         if not args.only:
             stale = load_baseline() - baseline_used
             if stale:
@@ -1180,6 +1221,10 @@ def main() -> int:
         for failure in failures:
             print("  " + failure)
         return 1
+    if args.json:
+        payload = {"git_head": git_head(), "targets": measured}
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
     print("\nelf budgets ok")
     return 0
 
