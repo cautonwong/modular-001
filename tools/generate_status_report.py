@@ -131,7 +131,7 @@ def document() -> dict:
                     {
                         "item": "ADR-0008 State Grid dual-protocol floor",
                         "status": "deferred",
-                        "reason": "State Grid ROM 190,060 B exceeds the "
+                        "reason": "State Grid ROM 190,088 B exceeds the "
                                   "100 KiB budget and protocol LOC 5,692 "
                                   "total sits above the <3,000 SoA floor; "
                                   "the RAM closure is complete (static "

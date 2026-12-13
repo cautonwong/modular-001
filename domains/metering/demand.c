@@ -9,6 +9,10 @@ struct nd_demand {
     uint32_t seconds;
     uint32_t value;
     uint32_t fee_value;
+    /* Exact floor(minute sum / sliding) as quotient plus remainder: the sum
+     * of 255 minute averages overflows uint32 while the quotient does not,
+     * and this keeps the storage at 48 bytes without a 64-bit divide. */
+    uint8_t cumulative_remainder;
     uint8_t minute_count;
     uint8_t slide_index;
     uint8_t slide_count;
@@ -69,7 +73,16 @@ static uint32_t recent_average(const nd_demand_t *demand, uint8_t count)
 nd_demand_update_t nd_demand_on_minute(nd_demand_t *demand)
 {
     if (demand->seconds != 0) {
-        demand->cumulative_minute += (uint32_t)(demand->cumulative_seconds / demand->seconds);
+        uint32_t minute =
+            (uint32_t)(demand->cumulative_seconds / demand->seconds);
+        uint32_t remainder = demand->cumulative_remainder
+                             + minute % demand->config.sliding;
+        demand->cumulative_minute += minute / demand->config.sliding;
+        if (remainder >= demand->config.sliding) {
+            remainder -= demand->config.sliding;
+            demand->cumulative_minute++;
+        }
+        demand->cumulative_remainder = (uint8_t)remainder;
         demand->cumulative_seconds = 0;
         demand->seconds = 0;
     }
@@ -79,10 +92,10 @@ nd_demand_update_t nd_demand_on_minute(nd_demand_t *demand)
         return ND_DEMAND_NONE;
     }
 
-    demand->config.slide[demand->slide_index] =
-        demand->cumulative_minute / demand->config.sliding;
+    demand->config.slide[demand->slide_index] = demand->cumulative_minute;
     demand->minute_count = 0;
     demand->cumulative_minute = 0;
+    demand->cumulative_remainder = 0;
     demand->slide_index = (uint8_t)((demand->slide_index + 1) % demand->config.max_slide);
 
     if (demand->slide_count < demand->config.slide_num) {
@@ -143,6 +156,7 @@ int nd_demand_reset(nd_demand_t *demand)
     }
     demand->cumulative_seconds = 0;
     demand->cumulative_minute = 0;
+    demand->cumulative_remainder = 0;
     demand->seconds = 0;
     demand->value = 0;
     demand->fee_value = 0;

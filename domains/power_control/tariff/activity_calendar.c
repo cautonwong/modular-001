@@ -207,9 +207,14 @@ static int64_t season_age(const nd_calendar_season_t *season,
                                          second);
     int64_t age = now_seconds - start_seconds;
 
-    if ((start->wildcard_mask & ND_CALENDAR_WILD_YEAR) && age < 0) {
-        uint16_t days = nd_calendar_days_in_month(2, now->year) == 29u ? 366u
-                                                                       : 365u;
+    if ((start->wildcard_mask & ND_CALENDAR_WILD_YEAR) && age < 0
+        && now->year > 2000u) {
+        /* The previous cycle starts in year - 1, so add that year's length;
+         * using the current year is one day short after a leap year. */
+        uint16_t days =
+            nd_calendar_days_in_month(2, (uint16_t)(now->year - 1u)) == 29u
+                ? 366u
+                : 365u;
         age += (int64_t)days * 86400;
     }
     return age;

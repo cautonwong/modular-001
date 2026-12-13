@@ -116,6 +116,22 @@ static void test_demand_large_values_do_not_overflow_the_sum(void)
     TEST_ASSERT_EQUAL_UINT32(400000000u, nd_demand_value(demand));
 }
 
+/* A 15-minute sliding window sums fifteen 400 MW minute averages past
+ * uint32; the accumulated minute must stay 64-bit. */
+static void test_sliding_window_sums_past_uint32(void)
+{
+    uint32_t slide;
+    nd_demand_config_t config = {1, 15, 1, 0, &slide};
+    nd_demand_t *demand = nd_demand_init(&storage, &config);
+
+    TEST_ASSERT_NOT_NULL(demand);
+    for (int minute = 0; minute < 15; minute++) {
+        nd_demand_on_second(demand, 400000000);
+        nd_demand_on_minute(demand);
+    }
+    TEST_ASSERT_EQUAL_UINT32(400000000u, nd_demand_value(demand));
+}
+
 static void test_negative_power_counts_by_magnitude(void)
 {
     nd_demand_t *demand = init_default();
@@ -168,6 +184,7 @@ int main(void)
     RUN_TEST(test_demand_ramps_up_over_the_window);
     RUN_TEST(test_demand_averages_the_most_recent_slides);
     RUN_TEST(test_demand_large_values_do_not_overflow_the_sum);
+    RUN_TEST(test_sliding_window_sums_past_uint32);
     RUN_TEST(test_negative_power_counts_by_magnitude);
     RUN_TEST(test_mode_one_waits_for_a_full_period);
     RUN_TEST(test_snapshot_reset_and_next_period);

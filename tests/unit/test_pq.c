@@ -93,6 +93,43 @@ static void test_unbalance_uses_64bit_math(void)
     TEST_ASSERT_EQUAL_INT32(1142, events[0].value);
 }
 
+/* A ratio above INT32_MAX must not wrap negative and drop the event. */
+static void test_unbalance_above_int32_range_is_emitted(void)
+{
+    nd_pq_config_t config = {
+        .unbalance_permille = 50,
+        .debounce_seconds = 1,
+        .phase_count = 3,
+    };
+    nd_measurement_value_t voltage[3] = {value(2300000), value(-1150000),
+                                         value(-1149997)};
+    nd_datetime_t now = {.year = 2026, .month = 12, .day = 8};
+
+    nd_pq_config_set(state, &config);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_pq_on_second(state, voltage, NULL, &now,
+                                                events, 4));
+    TEST_ASSERT_EQUAL_UINT8(ND_EVENT_VOLTAGE_UNBALANCE, events[0].kind);
+}
+
+/* A negative average compares by magnitude and keeps a positive permille. */
+static void test_unbalance_negative_average_is_emitted(void)
+{
+    nd_pq_config_t config = {
+        .unbalance_permille = 50,
+        .debounce_seconds = 1,
+        .phase_count = 3,
+    };
+    nd_measurement_value_t voltage[3] = {value(-230000), value(-230000),
+                                         value(-100000)};
+    nd_datetime_t now = {.year = 2026, .month = 12, .day = 8};
+
+    nd_pq_config_set(state, &config);
+    TEST_ASSERT_EQUAL_UINT8(1, nd_pq_on_second(state, voltage, NULL, &now,
+                                                events, 4));
+    TEST_ASSERT_EQUAL_UINT8(ND_EVENT_VOLTAGE_UNBALANCE, events[0].kind);
+    TEST_ASSERT_EQUAL_INT32(464, events[0].value);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -100,5 +137,7 @@ int main(void)
     RUN_TEST(test_frequency_and_unbalance);
     RUN_TEST(test_phase_count_above_three_is_clamped);
     RUN_TEST(test_unbalance_uses_64bit_math);
+    RUN_TEST(test_unbalance_above_int32_range_is_emitted);
+    RUN_TEST(test_unbalance_negative_average_is_emitted);
     return UNITY_END();
 }
