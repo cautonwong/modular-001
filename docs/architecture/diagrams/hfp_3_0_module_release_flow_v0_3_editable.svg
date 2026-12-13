@@ -1,0 +1,337 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1440" viewBox="0 0 1920 1440">
+<defs>
+  <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#EA580C" /></marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" /></marker>
+  <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626" /></marker>
+</defs>
+<rect x="0" y="0" width="1920" height="1440" rx="0" fill="#F4F7FB" stroke="none" stroke-width="0" />
+<g id="header">
+<text x="32" y="52" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="28" font-weight="800" fill="#0F172A" text-anchor="start">hfp-3.0 模块化协作：总体拓扑、角色泳道与场景流程 (module-only · 双层发布)</text>
+<text x="32" y="78" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="12.4" font-weight="400" fill="#475569" text-anchor="start">先看全局：12 个 module 仓 → platform-release 基线 → 4 个产品仓 → 客户片段；每个 module 一个仓、一个 tag，版本只向上 pin</text>
+<rect x="1560" y="34" width="328" height="28" rx="6" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1" />
+<text x="1724" y="53" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="700" fill="#1E293B" text-anchor="middle">图 4 · 拓扑 × 角色 × 场景</text>
+<line x1="32" y1="94" x2="1888" y2="94" stroke="#CBD5E1" stroke-width="2" />
+</g>
+<g id="topology">
+<rect x="32" y="110" width="1856" height="336" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50" y="126" width="26" height="26" rx="6" fill="#2563EB" stroke="#2563EB" stroke-width="1" />
+<text x="63" y="144" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="86" y="145" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">总体拓扑：每个 module 一个仓，platform-release 只钉版本</text>
+<text x="1870" y="144" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="600" fill="#64748B" text-anchor="end">实线 = 版本 pin / 交付 · 虚线 = 客户片段回流 · 产品是组合根，不是 module</text>
+<line x1="50" y1="162" x2="1870" y2="162" stroke="#E2E8F0" stroke-width="1.5" />
+<text x="50" y="186" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">12 个 module 仓（各自 tag / 发布）</text>
+<text x="50" y="202" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.6" font-weight="500" fill="#64748B" text-anchor="start">profile 由产品线发版，其余由平台组发版</text>
+<rect x="50" y="216" width="230" height="25" rx="5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.1" />
+<rect x="50" y="216" width="4" height="25" rx="2" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="62" y="232.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="start">nd-core</text>
+<rect x="50" y="246" width="230" height="25" rx="5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.1" />
+<rect x="50" y="246" width="4" height="25" rx="2" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="62" y="262.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="start">nd-proto-dl645</text>
+<rect x="50" y="276" width="230" height="25" rx="5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.1" />
+<rect x="50" y="276" width="4" height="25" rx="2" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="62" y="292.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="start">nd-proto-dl698</text>
+<rect x="50" y="306" width="230" height="25" rx="5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.1" />
+<rect x="50" y="306" width="4" height="25" rx="2" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="62" y="322.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="start">nd-proto-dlms</text>
+<rect x="50" y="336" width="230" height="25" rx="5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.1" />
+<rect x="50" y="336" width="4" height="25" rx="2" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="62" y="352.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="start">nd-proto-modbus</text>
+<rect x="50" y="366" width="230" height="25" rx="5" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.1" />
+<rect x="50" y="366" width="4" height="25" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="62" y="382.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#047857" text-anchor="start">nd-profiles-stategrid</text>
+<rect x="290" y="216" width="230" height="25" rx="5" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.1" />
+<rect x="290" y="216" width="4" height="25" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="302" y="232.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#047857" text-anchor="start">nd-profiles-idis</text>
+<rect x="290" y="246" width="230" height="25" rx="5" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.1" />
+<rect x="290" y="246" width="4" height="25" rx="2" fill="#0F766E" stroke="#0F766E" stroke-width="0" />
+<text x="302" y="262.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#0F766E" text-anchor="start">nd-hal-v85xxp</text>
+<rect x="290" y="276" width="230" height="25" rx="5" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.1" />
+<rect x="290" y="276" width="4" height="25" rx="2" fill="#0F766E" stroke="#0F766E" stroke-width="0" />
+<text x="302" y="292.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#0F766E" text-anchor="start">nd-hal-st</text>
+<rect x="290" y="306" width="230" height="25" rx="5" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.1" />
+<rect x="290" y="306" width="4" height="25" rx="2" fill="#0F766E" stroke="#0F766E" stroke-width="0" />
+<text x="302" y="322.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#0F766E" text-anchor="start">nd-hal-nxp</text>
+<rect x="290" y="336" width="230" height="25" rx="5" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.1" />
+<rect x="290" y="336" width="4" height="25" rx="2" fill="#475569" stroke="#475569" stroke-width="0" />
+<text x="302" y="352.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#475569" text-anchor="start">nd-third-party</text>
+<rect x="290" y="366" width="230" height="25" rx="5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1.1" />
+<rect x="290" y="366" width="4" height="25" rx="2" fill="#6D28D9" stroke="#6D28D9" stroke-width="0" />
+<text x="302" y="382.5" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#6D28D9" text-anchor="start">nd-algo-ai-bin</text>
+<text x="50" y="414" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.6" font-weight="500" fill="#64748B" text-anchor="start">tag 例：v1.4.0 · abi.yml 随二进制 module · schema.lock 随 schema module</text>
+<text x="610" y="186" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">platform-release（只记录版本，不写代码）</text>
+<rect x="610" y="200" width="540" height="92" rx="10" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.5" />
+<rect x="610" y="200" width="5" height="92" rx="2" fill="#4338CA" stroke="#4338CA" stroke-width="0" />
+<text x="628" y="222" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#4338CA" text-anchor="start">平台基线 tag：2026.12.0</text>
+<text x="628" y="242.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#3730A3" text-anchor="start">compatibility.yml：core/protocol ↔ profile 兼容区间</text>
+<text x="628" y="255.4" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#3730A3" text-anchor="start">artifacts.yml：12 × version + sha256 + hx sha</text>
+<text x="628" y="268.8" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#3730A3" text-anchor="start">产品只 import 基线，不直接追 module HEAD</text>
+<line x1="560" y1="250" x2="606" y2="250" stroke="#2563EB" stroke-width="2.2" marker-end="url(#arr-blue)" />
+<text x="561" y="240" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.6" font-weight="700" fill="#1D4ED8" text-anchor="start">pin</text>
+<text x="610" y="320" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">4 个产品仓（组合根：pin 平台 + 自己的 profile）</text>
+<rect x="610" y="332" width="265" height="32" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.1" />
+<rect x="610" y="332" width="4" height="32" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="622" y="346" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.4" font-weight="800" fill="#047857" text-anchor="start">product-metering-stategrid</text>
+<text x="622" y="358" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="7.6" font-weight="400" fill="#475569" text-anchor="start">targets/metering/stategrid_single</text>
+<rect x="885" y="332" width="265" height="32" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.1" />
+<rect x="885" y="332" width="4" height="32" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="897" y="346" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.4" font-weight="800" fill="#047857" text-anchor="start">product-metering-idis</text>
+<text x="897" y="358" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="7.6" font-weight="400" fill="#475569" text-anchor="start">targets/metering/idis_single</text>
+<rect x="610" y="370" width="265" height="32" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.1" />
+<rect x="610" y="370" width="4" height="32" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="622" y="384" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.4" font-weight="800" fill="#047857" text-anchor="start">product-energy-bms-pcs</text>
+<text x="622" y="396" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="7.6" font-weight="400" fill="#475569" text-anchor="start">targets/energy_control/bms_pcs_dualcore</text>
+<rect x="885" y="370" width="265" height="32" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.1" />
+<rect x="885" y="370" width="4" height="32" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="897" y="384" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.4" font-weight="800" fill="#047857" text-anchor="start">product-edge-arc-diag</text>
+<text x="897" y="396" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="7.6" font-weight="400" fill="#475569" text-anchor="start">targets/edge_ai/arc_diag_node</text>
+<line x1="880" y1="292" x2="880" y2="328" stroke="#4338CA" stroke-width="2.2" marker-end="url(#arr-blue)" />
+<text x="1220" y="186" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.4" font-weight="800" fill="#0F172A" text-anchor="start">客户 / 现场（只提交片段，不 fork）</text>
+<rect x="1220" y="200" width="650" height="96" rx="10" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1.5" />
+<rect x="1220" y="200" width="5" height="96" rx="2" fill="#6D28D9" stroke="#6D28D9" stroke-width="0" />
+<text x="1238" y="222" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#6D28D9" text-anchor="start">客户 module：schema 片段 + hook</text>
+<text x="1238" y="244.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#5B21B6" text-anchor="start">不改共享 module 源码；片段进 profile/fragment</text>
+<text x="1238" y="257.4" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#5B21B6" text-anchor="start">变更以 PR 回流到 module 仓，owner 合并并打新 tag</text>
+<text x="1238" y="270.8" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.1" font-weight="400" fill="#5B21B6" text-anchor="start">现场镜像只来自产品仓，不来自客户本地构建</text>
+<path d="M 1158 370 L 1192 370 L 1192 252 L 1214 252" fill="none" stroke="#EA580C" stroke-width="2.2" marker-end="url(#arr-orange)" />
+<text x="1156" y="360" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.6" font-weight="700" fill="#9A3412" text-anchor="start">镜像</text>
+<rect x="1220" y="312" width="650" height="70" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3" stroke-dasharray="5,4" />
+<text x="1238" y="332" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="800" fill="#475569" text-anchor="start">line-release-*（触发式，不是默认层）</text>
+<text x="1238" y="350" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#64748B" text-anchor="start">仅当 ≥3 个并行出货硬件变体共享同一 profile 列车时建立；否则产品直接 import platform-release</text>
+<text x="1238" y="368" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#64748B" text-anchor="start">触发条件写进 ADR，季度复核；提前建层视为范围外</text>
+<path d="M 1870 248 L 1880 248 L 1880 430 L 530 430 L 530 398" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#arr-purple)" />
+<text x="850" y="424" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#6D28D9" text-anchor="middle">片段 PR 回流到 module 仓（不 fork、不复制内核）</text>
+</g>
+<g id="swimlanes">
+<rect x="32" y="458" width="1856" height="432" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50" y="474" width="26" height="26" rx="6" fill="#0D9488" stroke="#0D9488" stroke-width="1" />
+<text x="63" y="492" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="86" y="493" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">角色 × 阶段：五个角色在六个阶段各自做什么</text>
+<text x="1870" y="492" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="600" fill="#64748B" text-anchor="end">泳道是责任边界；每格只有一个 owner，交接只走工件</text>
+<line x1="50" y1="510" x2="1870" y2="510" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="262" y="524" width="270" height="26" rx="5" fill="#0F172A" stroke="#0F172A" stroke-width="1" />
+<text x="397" y="542" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#E2E8F0" text-anchor="middle">① 变更提案</text>
+<rect x="532" y="524" width="270" height="26" rx="5" fill="#0F172A" stroke="#0F172A" stroke-width="1" />
+<text x="667" y="542" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#E2E8F0" text-anchor="middle">② 实现与自测</text>
+<rect x="802" y="524" width="270" height="26" rx="5" fill="#0F172A" stroke="#0F172A" stroke-width="1" />
+<text x="937" y="542" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#E2E8F0" text-anchor="middle">③ 门禁验证</text>
+<rect x="1072" y="524" width="270" height="26" rx="5" fill="#0F172A" stroke="#0F172A" stroke-width="1" />
+<text x="1207" y="542" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#E2E8F0" text-anchor="middle">④ 版本发布</text>
+<rect x="1342" y="524" width="270" height="26" rx="5" fill="#0F172A" stroke="#0F172A" stroke-width="1" />
+<text x="1477" y="542" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#E2E8F0" text-anchor="middle">⑤ 产品集成</text>
+<rect x="1612" y="524" width="270" height="26" rx="5" fill="#0F172A" stroke="#0F172A" stroke-width="1" />
+<text x="1747" y="542" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.6" font-weight="700" fill="#E2E8F0" text-anchor="middle">⑥ 现场与回流</text>
+<rect x="50" y="558" width="200" height="58" rx="7" fill="#EFF6FF" stroke="#E2E8F0" stroke-width="1.1" />
+<rect x="50" y="558" width="5" height="58" rx="2" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="66" y="581" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="800" fill="#1D4ED8" text-anchor="start">Module owner</text>
+<text x="66" y="597" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="500" fill="#64748B" text-anchor="start">DAG / ABI 负责</text>
+<rect x="262" y="558" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="271" y="577.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">评 RFC；判 breaking</text>
+<text x="271" y="589.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">写五栏规格与回退</text>
+<rect x="532" y="558" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="541" y="577.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">改 module + 单测</text>
+<text x="541" y="589.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">schema 先 gen 再改</text>
+<rect x="802" y="558" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="811" y="577.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">check:modules / host:strict</text>
+<text x="811" y="589.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">ABI 负例与覆盖</text>
+<rect x="1072" y="558" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1081" y="577.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">打 tag；abi.yml / schema.lock</text>
+<text x="1081" y="589.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">记录 hx sha</text>
+<rect x="1342" y="558" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1351" y="577.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">支持产品升级</text>
+<text x="1351" y="589.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">回答兼容与迁移</text>
+<rect x="1612" y="558" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1621" y="577.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">评审片段 PR</text>
+<text x="1621" y="589.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">合并后打新 tag</text>
+<rect x="50" y="622" width="200" height="58" rx="7" fill="#ECFDF5" stroke="#E2E8F0" stroke-width="1.1" />
+<rect x="50" y="622" width="5" height="58" rx="2" fill="#047857" stroke="#047857" stroke-width="0" />
+<text x="66" y="645" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="800" fill="#047857" text-anchor="start">产品线 integrator</text>
+<text x="66" y="661" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="500" fill="#64748B" text-anchor="start">组合 / 预算负责</text>
+<rect x="262" y="622" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="271" y="641.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">提产品需求</text>
+<text x="271" y="653.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">标影响产品与变体</text>
+<rect x="532" y="622" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="541" y="641.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">改 product.toml / module.cmake</text>
+<text x="541" y="653.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">不碰共享源码</text>
+<rect x="802" y="622" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="811" y="641.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">closure=0；ROM/RAM</text>
+<text x="811" y="653.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">129/129 · 17/17</text>
+<rect x="1072" y="622" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1081" y="641.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">固定平台与 profile</text>
+<text x="1081" y="653.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">写发布说明</text>
+<rect x="1342" y="622" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1351" y="641.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">出镜像 + release_bundle</text>
+<text x="1351" y="653.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">双路径 sha256</text>
+<rect x="1612" y="622" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1621" y="641.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">收现场日志</text>
+<text x="1621" y="653.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">定位片段或 module</text>
+<rect x="50" y="686" width="200" height="58" rx="7" fill="#EEF2FF" stroke="#E2E8F0" stroke-width="1.1" />
+<rect x="50" y="686" width="5" height="58" rx="2" fill="#4338CA" stroke="#4338CA" stroke-width="0" />
+<text x="66" y="709" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="800" fill="#4338CA" text-anchor="start">Release manager</text>
+<text x="66" y="725" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="500" fill="#64748B" text-anchor="start">平台基线负责</text>
+<rect x="262" y="686" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="271" y="705.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">排平台批次与窗口</text>
+<text x="271" y="717.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">评估兼容风险</text>
+<rect x="532" y="686" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="541" y="705.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">准备兼容矩阵</text>
+<text x="541" y="717.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">不写代码</text>
+<rect x="802" y="686" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="811" y="705.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">跑矩阵 + ABI 校验</text>
+<text x="811" y="717.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">拒绝越层提升</text>
+<rect x="1072" y="686" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1081" y="705.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">打平台基线 tag</text>
+<text x="1081" y="717.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">更新 artifacts.yml</text>
+<rect x="1342" y="686" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1351" y="705.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">核对产品 pin</text>
+<text x="1351" y="717.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">签收平台批次</text>
+<rect x="1612" y="686" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1621" y="705.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">决定 patch 是否进批</text>
+<text x="1621" y="717.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">维护回滚预案</text>
+<rect x="50" y="750" width="200" height="58" rx="7" fill="#F0FDFA" stroke="#E2E8F0" stroke-width="1.1" />
+<rect x="50" y="750" width="5" height="58" rx="2" fill="#0F766E" stroke="#0F766E" stroke-width="0" />
+<text x="66" y="773" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="800" fill="#0F766E" text-anchor="start">Verifier</text>
+<text x="66" y="789" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="500" fill="#64748B" text-anchor="start">证据 / 签收负责</text>
+<rect x="262" y="750" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="271" y="769.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">规格可证伪</text>
+<text x="271" y="781.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">定义验收判据</text>
+<rect x="532" y="750" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="541" y="769.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">准备独立期望值</text>
+<text x="541" y="781.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">不从实现反推</text>
+<rect x="802" y="750" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="811" y="769.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">复跑 + 负例</text>
+<text x="811" y="781.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">签 VERDICT</text>
+<rect x="1072" y="750" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1081" y="769.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">核对 tag 与 sha</text>
+<text x="1081" y="781.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">抽查发布物</text>
+<rect x="1342" y="750" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1351" y="769.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">抽查镜像与闭包</text>
+<text x="1351" y="781.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">clean-clone</text>
+<rect x="1612" y="750" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1621" y="769.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">复现现场问题</text>
+<text x="1621" y="781.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">只收可复现发现</text>
+<rect x="50" y="814" width="200" height="58" rx="7" fill="#F5F3FF" stroke="#E2E8F0" stroke-width="1.1" />
+<rect x="50" y="814" width="5" height="58" rx="2" fill="#6D28D9" stroke="#6D28D9" stroke-width="0" />
+<text x="66" y="837" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.8" font-weight="800" fill="#6D28D9" text-anchor="start">客户 / 现场</text>
+<text x="66" y="853" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="500" fill="#64748B" text-anchor="start">片段 / 现场</text>
+<rect x="262" y="814" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="271" y="833.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">提片段需求</text>
+<text x="271" y="845.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">附现场数据</text>
+<rect x="532" y="814" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="541" y="833.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">只写 fragment + hook</text>
+<text x="541" y="845.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">不改共享源码</text>
+<rect x="802" y="814" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="811" y="833.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">提供复现环境</text>
+<text x="811" y="845.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">配合最小用例</text>
+<rect x="1072" y="814" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1081" y="833.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">确认版本（不参与 tag）</text>
+<text x="1081" y="845.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">核对升级窗口</text>
+<rect x="1342" y="814" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1351" y="833.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">在生产验证镜像</text>
+<text x="1351" y="845.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">回传现场日志</text>
+<rect x="1612" y="814" width="270" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+<text x="1621" y="833.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">提交片段 PR / 问题单</text>
+<text x="1621" y="845.0" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.8" font-weight="400" fill="#334155" text-anchor="start">零 fork</text>
+<text x="50" y="878" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="600" fill="#475569" text-anchor="start">交接物：tag · abi.yml · schema.lock · compatibility.yml · artifacts.yml · bundle sha256 · VERDICT</text>
+</g>
+<g id="scenarios">
+<rect x="32" y="902" width="1856" height="278" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+<rect x="50" y="918" width="26" height="26" rx="6" fill="#EA580C" stroke="#EA580C" stroke-width="1" />
+<text x="63" y="936" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="14" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="86" y="937" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="18" font-weight="800" fill="#0F172A" text-anchor="start">四类场景：各自的入口、角色分工与退出证据</text>
+<text x="1870" y="936" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="600" fill="#64748B" text-anchor="end">场景决定走哪条泳道组合，而不是把所有变更塞进同一条发布链</text>
+<line x1="50" y1="954" x2="1870" y2="954" stroke="#E2E8F0" stroke-width="1.5" />
+<rect x="50" y="962" width="440" height="206" rx="9" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.4" />
+<rect x="50" y="962" width="440" height="30" rx="9" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="1" />
+<rect x="50" y="977" width="440" height="15" rx="0" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="0" />
+<text x="62" y="982" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#FFFFFF" text-anchor="start">S1 新功能 / minor</text>
+<text x="62" y="1012" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="600" fill="#475569" text-anchor="start">入口：产品需求或平台能力缺口</text>
+<text x="62" y="1036" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">① owner：规格 + 单测</text>
+<text x="62" y="1055" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">② verifier：G1/G2</text>
+<text x="62" y="1074" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">③ release：并入平台批次</text>
+<text x="62" y="1093" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">④ 产品线：升 pin + 验收</text>
+<rect x="62" y="1118" width="416" height="38" rx="5" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1" stroke-dasharray="4,3" />
+<text x="72" y="1134" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="start">退出：module tag + 平台 tag + verdict</text>
+<text x="72" y="1148" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="400" fill="#64748B" text-anchor="start">所有场景共用 G1–G4 门禁与同一套红线</text>
+<rect x="510" y="962" width="440" height="206" rx="9" fill="#FEF2F2" stroke="#FECACA" stroke-width="1.4" />
+<rect x="510" y="962" width="440" height="30" rx="9" fill="#B91C1C" stroke="#B91C1C" stroke-width="1" />
+<rect x="510" y="977" width="440" height="15" rx="0" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" />
+<text x="522" y="982" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#FFFFFF" text-anchor="start">S2 缺陷修复 / patch</text>
+<text x="522" y="1012" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="600" fill="#475569" text-anchor="start">入口：现场日志或回归失败</text>
+<text x="522" y="1036" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">① 现场：最小复现</text>
+<text x="522" y="1055" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">② owner：patch + 回归</text>
+<text x="522" y="1074" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">③ verifier：复跑负例</text>
+<text x="522" y="1093" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">④ release：平台 patch 批次</text>
+<rect x="522" y="1118" width="416" height="38" rx="5" fill="#FFFFFF" stroke="#FECACA" stroke-width="1" stroke-dasharray="4,3" />
+<text x="532" y="1134" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#B91C1C" text-anchor="start">退出：patch tag + 受影响产品清单</text>
+<text x="532" y="1148" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="400" fill="#64748B" text-anchor="start">所有场景共用 G1–G4 门禁与同一套红线</text>
+<rect x="970" y="962" width="440" height="206" rx="9" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.4" />
+<rect x="970" y="962" width="440" height="30" rx="9" fill="#B45309" stroke="#B45309" stroke-width="1" />
+<rect x="970" y="977" width="440" height="15" rx="0" fill="#B45309" stroke="#B45309" stroke-width="0" />
+<text x="982" y="982" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#FFFFFF" text-anchor="start">S3 破坏性变更 / major</text>
+<text x="982" y="1012" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="600" fill="#475569" text-anchor="start">入口：ABI 或 schema 不兼容</text>
+<text x="982" y="1036" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">① owner：迁移单元 + 双写</text>
+<text x="982" y="1055" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">② 产品线：逐产品升级</text>
+<text x="982" y="1074" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">③ verifier：新旧 ABI 对照</text>
+<text x="982" y="1093" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">④ release：新平台基线</text>
+<rect x="982" y="1118" width="416" height="38" rx="5" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1" stroke-dasharray="4,3" />
+<text x="992" y="1134" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#B45309" text-anchor="start">退出：迁移记录 + compatibility 区间</text>
+<text x="992" y="1148" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="400" fill="#64748B" text-anchor="start">所有场景共用 G1–G4 门禁与同一套红线</text>
+<rect x="1430" y="962" width="440" height="206" rx="9" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1.4" />
+<rect x="1430" y="962" width="440" height="30" rx="9" fill="#6D28D9" stroke="#6D28D9" stroke-width="1" />
+<rect x="1430" y="977" width="440" height="15" rx="0" fill="#6D28D9" stroke="#6D28D9" stroke-width="0" />
+<text x="1442" y="982" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="800" fill="#FFFFFF" text-anchor="start">S4 客户片段 / fragment</text>
+<text x="1442" y="1012" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="600" fill="#475569" text-anchor="start">入口：客户对象表或参数差异</text>
+<text x="1442" y="1036" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">① 客户：fragment + hook</text>
+<text x="1442" y="1055" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">② 产品线：并入 profile</text>
+<text x="1442" y="1074" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">③ verifier：正例 + 冲突负例</text>
+<text x="1442" y="1093" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.2" font-weight="400" fill="#1E293B" text-anchor="start">④ owner：回流 PR 合并</text>
+<rect x="1442" y="1118" width="416" height="38" rx="5" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1" stroke-dasharray="4,3" />
+<text x="1452" y="1134" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="700" fill="#6D28D9" text-anchor="start">退出：片段 PR + 零 fork 证明</text>
+<text x="1452" y="1148" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="8.4" font-weight="400" fill="#64748B" text-anchor="start">所有场景共用 G1–G4 门禁与同一套红线</text>
+</g>
+<g id="redlines">
+<rect x="32" y="1192" width="1856" height="140" rx="12" fill="#0F172A" stroke="#0F172A" stroke-width="1.5" />
+<rect x="50" y="1204" width="154" height="20" rx="4" fill="#EF4444" stroke="#EF4444" stroke-width="1" />
+<text x="127" y="1218" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="700" fill="#FFFFFF" text-anchor="middle">发布红线 · 六条</text>
+<text x="220" y="1219" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="11.8" font-weight="700" fill="#E2E8F0" text-anchor="start">每条都有执行者：CI 门禁、patch 校验或发布签收</text>
+<rect x="50" y="1234" width="590" height="42" rx="7" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="50" y="1234" width="5" height="42" rx="2" fill="#F87171" stroke="#F87171" stroke-width="0" />
+<text x="66" y="1252" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="800" fill="#FFFFFF" text-anchor="start">未过 check:modules 不打 tag</text>
+<text x="66" y="1268" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="400" fill="#CBD5E1" text-anchor="start">DAG/层级/覆盖/负例</text>
+<rect x="660" y="1234" width="590" height="42" rx="7" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="660" y="1234" width="5" height="42" rx="2" fill="#F87171" stroke="#F87171" stroke-width="0" />
+<text x="676" y="1252" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="800" fill="#FFFFFF" text-anchor="start">闭包 diff 非零不升平台 pin</text>
+<text x="676" y="1268" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="400" fill="#CBD5E1" text-anchor="start">四产品逐字节比对</text>
+<rect x="1270" y="1234" width="590" height="42" rx="7" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="1270" y="1234" width="5" height="42" rx="2" fill="#F87171" stroke="#F87171" stroke-width="0" />
+<text x="1286" y="1252" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="800" fill="#FFFFFF" text-anchor="start">schema 非 byte-equal 不发布</text>
+<text x="1286" y="1268" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="400" fill="#CBD5E1" text-anchor="start">strict-stale 是裁判</text>
+<rect x="50" y="1282" width="590" height="42" rx="7" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="50" y="1282" width="5" height="42" rx="2" fill="#F87171" stroke="#F87171" stroke-width="0" />
+<text x="66" y="1300" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="800" fill="#FFFFFF" text-anchor="start">ROM/RAM 超预算回退绿点</text>
+<text x="66" y="1316" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="400" fill="#CBD5E1" text-anchor="start">链接断言 + ELF 预算</text>
+<rect x="660" y="1282" width="590" height="42" rx="7" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="660" y="1282" width="5" height="42" rx="2" fill="#F87171" stroke="#F87171" stroke-width="0" />
+<text x="676" y="1300" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="800" fill="#FFFFFF" text-anchor="start">客户不得 fork 共享 module</text>
+<text x="676" y="1316" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="400" fill="#CBD5E1" text-anchor="start">只收片段与 hook PR</text>
+<rect x="1270" y="1282" width="590" height="42" rx="7" fill="#1E293B" stroke="#334155" stroke-width="1" />
+<rect x="1270" y="1282" width="5" height="42" rx="2" fill="#F87171" stroke="#F87171" stroke-width="0" />
+<text x="1286" y="1300" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.6" font-weight="800" fill="#FFFFFF" text-anchor="start">发布包带 hx commit / rustc / sha</text>
+<text x="1286" y="1316" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.0" font-weight="400" fill="#CBD5E1" text-anchor="start">双路径 bundle sha 一致</text>
+</g>
+<g id="legend">
+<line x1="50" y1="1352" x2="76" y2="1352" stroke="#2563EB" stroke-width="3" />
+<text x="84" y="1356" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#475569" text-anchor="start">平台 module / 基线</text>
+<line x1="250" y1="1352" x2="276" y2="1352" stroke="#047857" stroke-width="3" />
+<text x="284" y="1356" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#475569" text-anchor="start">产品线与 profile</text>
+<line x1="450" y1="1352" x2="476" y2="1352" stroke="#EA580C" stroke-width="3" />
+<text x="484" y="1356" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#475569" text-anchor="start">交付与场景</text>
+<line x1="630" y1="1352" x2="656" y2="1352" stroke="#7C3AED" stroke-width="3" />
+<text x="664" y="1356" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#475569" text-anchor="start">客户回流</text>
+<line x1="770" y1="1352" x2="796" y2="1352" stroke="#DC2626" stroke-width="3" />
+<text x="804" y="1356" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="9.8" font-weight="700" fill="#475569" text-anchor="start">红线</text>
+<text x="1888" y="1418" font-family="'JetBrains Mono', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', monospace" font-size="10.2" font-weight="600" fill="#64748B" text-anchor="end">hfp-3.0 · 图 4 · v0.3 · 2026-12-11</text>
+</g>
+</svg>
