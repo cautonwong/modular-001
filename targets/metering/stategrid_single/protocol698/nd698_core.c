@@ -582,13 +582,13 @@ int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint3
     {
         return -1;
     }
+    *addr = row->addr;
     POINTER_EMPTY(size);
     *size = (uint32_t)row->count * (uint32_t)row->len + 0x02u;
 
     POINTER_EMPTY(offset);
     *offset = ((uint32_t)id - row->first_id) * (uint32_t)row->len;
 
-    *addr = row->addr;
     return 1;
 }
 
@@ -648,6 +648,7 @@ int16_t supply_parameter_1_info(void *instance, uint16_t id, uint32_t* addr, uin
     {
         return -1;
     }
+    *addr = row->addr;
     POINTER_EMPTY(size);
     *size = (uint32_t)row->count * (uint32_t)row->len + 0x02u;
 
