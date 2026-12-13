@@ -145,7 +145,7 @@ def raised(measured: dict, baseline: dict) -> bool:
             return True
     crc = baseline.get("crc", {}).get("dl698_crc16_ns_per_128b")
     return crc is not None \
-        and measured["dl698_crc16_ns_per_128b"] > crc * 1.10
+        and measured["dl698_crc16_ns_per_128b"] > crc
 
 
 def self_check() -> list[str]:
@@ -174,6 +174,12 @@ def self_check() -> list[str]:
     fast["dl698_crc16_ns_per_128b"] = 1300.0
     if compare(fast, baseline):
         failures.append("self-check rejected a CRC inside the noise ceiling")
+    small = dict(clean)
+    small["dl698_crc16_ns_per_128b"] = 1050.0
+    if not raised(small, baseline):
+        failures.append("self-check did not require --allow-raise on a +5% update")
+    if compare(small, baseline):
+        failures.append("self-check rejected a +5% CRC inside the check-mode noise")
     return failures
 
 
