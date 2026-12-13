@@ -38,6 +38,8 @@ int check_oad(uint32_t oad)
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "targets/metering/stategrid_single/app/driver_entry.h"
 #include "targets/metering/stategrid_single/protocol698/resource_map.h"
+#include "components/profiles/stategrid_single/object/param_generated/stategrid_parameter_item_param_table.h"
+#include "components/profiles/stategrid_single/object/param_generated/stategrid_parameter_item_1_param_table.h"
 //参数初始化  
 
 
@@ -134,6 +136,10 @@ const struct record_item_t  record_item_2[] =
     { MonthFreeze,          0,                          MonthFreeze_SECTION_SIZE * 4096,         24 },//月冻结
 };
 
+#if defined(ND_PARAM_TABLE_ORACLE)
+/* Extraction oracle: tools/generators/parameter_table.py and
+ * tools/checks/check_param_tables.py parse this text. The firmware
+ * compiles the generated compact table above instead. */
 const  parameter_item_t  parameter_item[] =
 {
     // 管理区
@@ -499,8 +505,10 @@ const  parameter_item_t  parameter_item[] =
     {0}
 #endif
 };
+#endif /* ND_PARAM_TABLE_ORACLE */
 
 //带备份区   mbase_block_parameter_1
+#if defined(ND_PARAM_TABLE_ORACLE)
 const  parameter_item_t  parameter_item_1[] =
 {
     //升级  //绝对地址 0 //待调整
@@ -530,6 +538,7 @@ const  parameter_item_t  parameter_item_1[] =
 
 
 };
+#endif /* ND_PARAM_TABLE_ORACLE */
 
 
 #ifdef ND_PERF_PROBE
@@ -540,48 +549,67 @@ void nd_perf_param_probe(void);
 
 int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
 {
-    uint16_t i;
+    size_t lo = 0u, hi = ND_SG_PARAMETER_PARAM_RANGE_COUNT;
+    const nd_param_compact_t *row = NULL;
 
+    (void)instance;
     POINTER_EMPTY(addr);
     *addr = 0x00;
 
-    for (i = 0; i < sizeof(parameter_item) / sizeof(parameter_item[0]); i++)
+    while (lo < hi)
     {
 #ifdef ND_PERF_PROBE
         nd_perf_param_probe();
 #endif
-        if ((parameter_item[i].paramerer_index + (parameter_item[i].same - 0x01) >= id) &&
-            (parameter_item[i].paramerer_index <= id))
+        size_t mid = lo + (hi - lo) / 2u;
+        uint32_t first = (uint32_t)k_sg_parameter_param_rows[mid].first_id;
+
+        if ((uint32_t)id < first)
         {
-            POINTER_EMPTY(size);
-            *size = parameter_item[i].same * parameter_item[i].len + 0x02;
-
-            POINTER_EMPTY(offset);
-            *offset = (id - parameter_item[i].paramerer_index) * parameter_item[i].len;
-
-            return 1;
+            hi = mid;
         }
-        *addr += parameter_item[i].len * parameter_item[i].same + 0x02;  //加两个字节的校验码；
+        else if ((uint32_t)id >= first + (uint32_t)k_sg_parameter_param_rows[mid].count)
+        {
+            lo = mid + 1u;
+        }
+        else
+        {
+            row = &k_sg_parameter_param_rows[mid];
+            break;
+        }
     }
-    *addr = 0x00;
-    return -1;
+    if (NULL == row)
+    {
+        return -1;
+    }
+    POINTER_EMPTY(size);
+    *size = (uint32_t)row->count * (uint32_t)row->len + 0x02u;
+
+    POINTER_EMPTY(offset);
+    *offset = ((uint32_t)id - row->first_id) * (uint32_t)row->len;
+
+    *addr = row->addr;
+    return 1;
 }
 
 #ifdef ND_PERF_PROBE
 uint16_t nd_perf_parameter_ids(uint16_t *ids, uint16_t capacity)
 {
     uint16_t count = 0;
-    uint16_t i, k;
+    size_t i;
+    uint16_t k;
 
-    for (i = 0; i < (uint16_t)(sizeof(parameter_item) / sizeof(parameter_item[0])); i++)
+    for (i = 0; i < ND_SG_PARAMETER_PARAM_RANGE_COUNT; i++)
     {
-        for (k = 0; k < parameter_item[i].same; k++)
+        const nd_param_compact_t *row = &k_sg_parameter_param_rows[i];
+
+        for (k = 0; k < row->count; k++)
         {
             if (count >= capacity)
             {
                 return count;
             }
-            ids[count++] = (uint16_t)(parameter_item[i].paramerer_index + k);
+            ids[count++] = (uint16_t)(row->first_id + k);
         }
     }
     return count;
@@ -590,28 +618,44 @@ uint16_t nd_perf_parameter_ids(uint16_t *ids, uint16_t capacity)
 
 int16_t supply_parameter_1_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
 {
-    uint16_t i;
+    size_t lo = 0u, hi = ND_SG_PARAMETER_1_PARAM_RANGE_COUNT;
+    const nd_param_compact_t *row = NULL;
 
+    (void)instance;
     POINTER_EMPTY(addr);
     *addr = 0x00;
 
-    for (i = 0; i < sizeof(parameter_item_1) / sizeof(parameter_item_1[0]); i++)
-    {        
-        if ((parameter_item_1[i].paramerer_index + (parameter_item_1[i].same - 0x01) >= id) && 
-            (parameter_item_1[i].paramerer_index <= id))
-        {
-            POINTER_EMPTY(size);
-            *size = parameter_item_1[i].same * parameter_item_1[i].len + 0x02;
-            
-            POINTER_EMPTY(offset);
-            *offset = (id - parameter_item_1[i].paramerer_index) * parameter_item_1[i].len;
+    while (lo < hi)
+    {
+        size_t mid = lo + (hi - lo) / 2u;
+        uint32_t first = (uint32_t)k_sg_parameter_1_param_rows[mid].first_id;
 
-            return 1;
+        if ((uint32_t)id < first)
+        {
+            hi = mid;
         }
-        *addr += parameter_item_1[i].len * parameter_item_1[i].same + 0x02;  //加两个字节的校验码；
+        else if ((uint32_t)id >= first + (uint32_t)k_sg_parameter_1_param_rows[mid].count)
+        {
+            lo = mid + 1u;
+        }
+        else
+        {
+            row = &k_sg_parameter_1_param_rows[mid];
+            break;
+        }
     }
-    *addr = 0x00;
-    return -1;
+    if (NULL == row)
+    {
+        return -1;
+    }
+    POINTER_EMPTY(size);
+    *size = (uint32_t)row->count * (uint32_t)row->len + 0x02u;
+
+    POINTER_EMPTY(offset);
+    *offset = ((uint32_t)id - row->first_id) * (uint32_t)row->len;
+
+    *addr = row->addr;
+    return 1;
 }
 
 int16_t supply_event_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
@@ -1729,17 +1773,36 @@ int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t o
  * the 645 mapper does; ca 0xFF keeps CA_TYPE_TER() false, which is what the
  * old NULL guard produced. */
 
+/* The generated init_direct ranges are the two ranges the hand-written
+ * table wrote byte-for-byte; every other default follows the prefix/repeat
+ * rule. */
+static int param_init_direct(uint16_t id)
+{
+#if ND_SG_PARAMETER_PARAM_INIT_COUNT > 0
+    size_t i;
+
+    for (i = 0u; i < ND_SG_PARAMETER_PARAM_INIT_COUNT; i++)
+    {
+        if ((id >= k_sg_parameter_param_init_ranges[i].first_id) &&
+            (id <= k_sg_parameter_param_init_ranges[i].last_id))
+        {
+            return 1;
+        }
+    }
+#endif
+    (void)id;
+    return 0;
+}
+
 int para_init(void *instance )
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint16_t i,num=0,s_len,j,sm=0;
+    uint16_t i,s_len;
     uint32_t s_index=0;
     int ret;
     int16_t err=0;
     const uint8_t *p_data;
     
-    
-    num = sizeof(parameter_item)/sizeof(parameter_item_t);
     
     v85xxp_clear_watchdog();
     
@@ -1820,51 +1883,36 @@ int para_init(void *instance )
     nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_sta(nd_mb_mbase(instance)), sizeof(nd_mbase_sta(nd_mb_mbase(instance))));
 
     //双备份区初始化
-    num = sizeof(parameter_item_1)/sizeof(parameter_item_t);
-    for(i=0; i<num; i++)
+    for(i=0; i<ND_SG_PARAMETER_1_PARAM_DEFAULT_COUNT; i++)
     {
-        if( parameter_item_1[i].data != 0 )
-        {
-            v85xxp_clear_watchdog();
-            p_data = parameter_item_1[i].data;
-                    
-            s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + parameter_item_1[i].paramerer_index);
-            nd_set_index_port(port, s_index, (uint8_t*)(p_data), parameter_item_1[i].len); 
-        }
+        const nd_param_compact_t *row = &k_sg_parameter_1_param_rows[k_sg_parameter_1_param_defaults[i].row];
+
+        v85xxp_clear_watchdog();
+        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + row->first_id);
+        nd_set_index_port(port, s_index, (uint8_t *)k_sg_parameter_1_param_defaults[i].data, row->len);
     }
 
     v85xxp_clear_watchdog();
     //EE部分更新
-    num = sizeof(parameter_item)/sizeof(parameter_item_t);
-    for(i=0; i<num; i++)
+    for(i=0; i<ND_SG_PARAMETER_PARAM_DEFAULT_COUNT; i++)
     {
-        v85xxp_clear_watchdog();
-        if( parameter_item[i].data != 0 )
-        {
-            p_data = parameter_item[i].data;
-            
-            if (((parameter_item[i].paramerer_index >= MinuteFreeze_oad) && (parameter_item[i].paramerer_index <= ZeroLineErrS_seq))
-                || ((parameter_item[i].paramerer_index >= __INITFLAG2_Start) && (parameter_item[i].paramerer_index <= __INITFLAG2_End)))
-            {
+        const nd_param_compact_t *row = &k_sg_parameter_param_rows[k_sg_parameter_param_defaults[i].row];
+        const uint8_t *p_init = k_sg_parameter_param_defaults[i].data;
+        uint16_t j, sm;
 
-                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + parameter_item[i].paramerer_index);
-                nd_set_index_port(port, s_index, (uint8_t*)(p_data), parameter_item[i].len); 
-            }
-            else
+        v85xxp_clear_watchdog();
+        if (param_init_direct(row->first_id))
+        {
+            s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row->first_id);
+            nd_set_index_port(port, s_index, (uint8_t *)p_init, row->len);
+        }
+        else
+        {
+            sm = ((Day_Table00 == row->first_id) || (Day_Table10 == row->first_id)) ? row->count : 1u;
+            for(j=0; j<sm; j++)
             {
-                if((parameter_item[i].paramerer_index == Day_Table00) || (parameter_item[i].paramerer_index == Day_Table10))
-                {
-                    sm = parameter_item[i].same;
-                }
-                else
-                {
-                    sm = 1;
-                }
-                for(j=0; j<sm; j++)
-                {
-                    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + parameter_item[i].paramerer_index + j);
-                    nd_set_index_port(port, s_index, (uint8_t*)(p_data+1), (*p_data)); 
-                }
+                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row->first_id + j);
+                nd_set_index_port(port, s_index, (uint8_t *)(p_init + 1), p_init[0]);
             }
         }
     }
