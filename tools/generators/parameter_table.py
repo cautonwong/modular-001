@@ -281,16 +281,16 @@ def active_lines(body: str, symbols: Symbols, table: str) -> list[tuple[int, str
         elif keyword == "elif":
             if not stack:
                 raise ParameterTableError(f"{table}: #elif without #if at body line {number}")
-            parent, _previous = stack.pop()
+            parent, taken = stack.pop()
             condition = _condition(rest, symbols, table, number)
-            stack.append((parent, condition))
-            active = parent and condition
+            stack.append((parent, taken or condition))
+            active = parent and not taken and condition
         elif keyword == "else":
             if not stack:
                 raise ParameterTableError(f"{table}: #else without #if at body line {number}")
-            parent, previous = stack.pop()
-            stack.append((parent, not previous))
-            active = parent and not previous
+            parent, taken = stack.pop()
+            stack.append((parent, True))
+            active = parent and not taken
         elif keyword == "endif":
             if not stack:
                 raise ParameterTableError(f"{table}: #endif without #if at body line {number}")
@@ -550,6 +550,24 @@ def self_check() -> bool:
         if "  - {first: 0, last: 65535}" not in outputs["stategrid_parameter_item_1.yaml"]:
             print("parameter table self-check failed: direct range")
             return False
+        take_one = root / "src/take_one.c"
+        take_one.write_text(
+            "const parameter_item_t parameter_item[] = {\n"
+            "#if 1\n"
+            "{ A, 1, 2, init_A },\n"
+            "#elif 1\n"
+            "{ B, 1, 2, 0 },\n"
+            "#endif\n"
+            "};\n"
+            "const parameter_item_t parameter_item_1[] = {\n"
+            "{ C, 1, 2, 0 },\n};\n",
+            encoding="utf-8")
+        elif_outputs = {path.name: text for path, text in extract(take_one, symbols)}
+        elif_main = elif_outputs["stategrid_parameter_item.yaml"]
+        if "first: 100" not in elif_main or "first: 101" in elif_main:
+            print("parameter table self-check failed: a taken #if branch was "
+                  "reactivated by #elif")
+            return False
 
         cases = {
             "three fields": (
@@ -598,7 +616,7 @@ def self_check() -> bool:
                 print(f"parameter table self-check failed: {label} accepted")
                 return False
     print("parameter table self-check ok: extraction, compact rows, sizeof, "
-          "defaults, #if filtering and six negative fixtures")
+          "defaults, #if/#elif filtering and six negative fixtures")
     return True
 
 

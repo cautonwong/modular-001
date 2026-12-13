@@ -17,3 +17,5 @@ hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/cor
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core1/entry_baremetal.c)
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core1/protection.c)
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core1/protection.h)
+hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core0/entry_freertos.c)
+hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core0/freertos_entry.h)

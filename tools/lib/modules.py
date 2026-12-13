@@ -142,7 +142,7 @@ def module_name(path: Path, root: Path = ROOT) -> str | None:
     return None
 
 
-def parse_descriptor(path: Path, root: Path = ROOT) -> list[dict]:
+def parse_descriptor(path: Path, root: Path = ROOT) -> tuple[list[dict], list[str]]:
     units: dict[str, dict] = {}
     order: list[str] = []
     errors: list[str] = []
@@ -196,7 +196,7 @@ def parse_descriptor(path: Path, root: Path = ROOT) -> list[dict]:
             if not (root / source).is_file():
                 errors.append(f"{relative}: unit {name} source does not exist: "
                               f"{source}")
-    return [units[name] | {"_errors": errors} for name in order]
+    return [units[name] for name in order], errors
 
 
 def load(root: Path = ROOT) -> tuple[list[dict], list[str]]:
@@ -205,8 +205,8 @@ def load(root: Path = ROOT) -> tuple[list[dict], list[str]]:
     errors: list[str] = []
     names: dict[str, str] = {}
     for path in descriptor_paths(root):
-        parsed = parse_descriptor(path, root)
-        errors.extend(parsed[0]["_errors"] if parsed else [])
+        parsed, descriptor_errors = parse_descriptor(path, root)
+        errors.extend(descriptor_errors)
         for unit in parsed:
             if unit["name"] in names:
                 errors.append(f"{unit['_file']}: unit {unit['name']} also "
@@ -279,13 +279,24 @@ def parse_hfp_manifest(path: Path, root: Path = ROOT) -> dict:
                                      f"unknown key {key}"))
                 section = None
                 continue
-            section = key if key in ("build", "blobs") else None
+            section = None
             if key == "name":
                 data["name"] = _scalar(value)
-            elif key == "blobs" and _scalar(value):
-                errors.append(_error(HFP_BLOB, relative, number,
-                                     "blobs must be a list of standard entries"))
-                section = None
+            elif key == "build":
+                if _scalar(value):
+                    errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative,
+                                         number, "build must be a mapping"))
+                else:
+                    section = "build"
+            elif key == "blobs":
+                inline = _scalar(value)
+                if inline == "[]":
+                    pass
+                elif inline:
+                    errors.append(_error(HFP_BLOB, relative, number,
+                                         "blobs must be a list of standard entries"))
+                else:
+                    section = "blobs"
             continue
         if section == "build":
             if text.startswith("- "):
@@ -570,6 +581,11 @@ def coverage_errors(root: Path = ROOT) -> list[str]:
                 if path.suffix in (".c", ".h") and "build" not in path.parts:
                     tracked.append(path.relative_to(root).as_posix())
     for path in (entry for entry in tracked if entry):
+        if path in owned and path in tests:
+            errors.append(f"{path}: owned by unit {owned[path]} and exempted "
+                          "in tools/module_test_owners.txt; a unit source "
+                          "cannot dodge the ratchet as a test fixture")
+            continue
         if (path in owned or path in excludes or path in tests
                 or path.startswith("tests/") and path in tests):
             continue

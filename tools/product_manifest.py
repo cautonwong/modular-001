@@ -356,7 +356,7 @@ def reachability_report(as_json: bool = False) -> int:
     names its repo-relative path (direct source list or an #include of the
     .c). Vendor trees are not owned sources.
     """
-    index = component_index()
+    index = unit_index()
     selected_components: set = set()
     selected_sources: set = set()
     errors: list[str] = []
@@ -367,7 +367,7 @@ def reachability_report(as_json: bool = False) -> int:
         for name in components:
             component = index.get(name)
             if component is not None:
-                for source in component_sources(component, index):
+                for source in unit_sources(component, index):
                     selected_sources.add(source.relative_to(ROOT).as_posix())
     if errors:
         print("\n".join(errors), file=sys.stderr)
@@ -375,7 +375,7 @@ def reachability_report(as_json: bool = False) -> int:
 
     manifests = sorted(((entry.get("_file"), name)
                         for name, entry in index.items()), key=lambda row: row[1])
-    unselected = [(name, Path(path).relative_to(ROOT).as_posix())
+    unselected = [(name, str(path))
                   for path, name in manifests if name not in selected_components]
 
     owned = []

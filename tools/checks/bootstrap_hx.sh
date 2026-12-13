@@ -62,13 +62,13 @@ check() {
 }
 
 install() {
-    local built="$1" repin="${2:-0}"
+    local built="$1" repin="${2:-}"
     [ -f "$built" ] || { echo "bootstrap_hx: missing $built" >&2; exit 2; }
     local expected actual
     expected="$(manifest_value sha256)"
     actual="$(sha_of "$built")"
     if [ "$actual" != "$expected" ]; then
-        if [ "$repin" != "1" ]; then
+        if [ "$repin" != "--repin" ]; then
             fail "built sha256 $actual != manifest $expected; pass --repin to record a new pin"
         fi
         sed -i "s/^sha256=.*/sha256=$actual/" "$manifest"
@@ -82,7 +82,7 @@ install() {
 }
 
 build() {
-    local repo="$1" repin="${2:-0}"
+    local repo="$1" repin="${2:-}"
     [ -d "$repo" ] || { echo "bootstrap_hx: missing $repo" >&2; exit 2; }
     local pinned head
     pinned="$(manifest_value eureka_commit)"
@@ -90,12 +90,22 @@ build() {
     if [ "$head" != "$pinned" ]; then
         fail "eureka HEAD $head is not the pinned commit $pinned"
     fi
-    local target
-    target="${HX_CARGO_TARGET_DIR:-$(mktemp -d)}"
+    local target created=0
+    if [ -n "${HX_CARGO_TARGET_DIR:-}" ]; then
+        target="$HX_CARGO_TARGET_DIR"
+    else
+        target="$(mktemp -d)"
+        created=1
+    fi
+    local cargo_home="${CARGO_HOME:-$HOME/.cargo}"
     ( cd "$repo/rust/app" && \
-      RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$repo=/hfp/eureka --remap-path-prefix=$target=/hfp/target" \
+      CARGO_HOME="$cargo_home" \
+      RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$repo=/hfp/eureka --remap-path-prefix=$target=/hfp/target --remap-path-prefix=$cargo_home=/hfp/cargo" \
       CARGO_TARGET_DIR="$target" cargo build --release --locked -q )
     install "$target/release/hx" "$repin"
+    if [ "$created" = 1 ]; then
+        rm -rf "$target"
+    fi
 }
 
 self_check() {
@@ -135,14 +145,24 @@ self_check() {
         echo "bootstrap_hx self-check failed: a refused install overwrote the binary" >&2
         exit 1
     fi
+    # W6-D3: only the exact token --repin may overwrite the pin; any other
+    # third argument (e.g. --dry-run) must be refused before the sed.
+    if "$tmp/tools/checks/bootstrap_hx.sh" --install "$tmp/other" --dry-run >/dev/null 2>&1; then
+        echo "bootstrap_hx self-check failed: a non---repin third argument repinned" >&2
+        exit 1
+    fi
+    if ! cmp -s "$manifest" "$tmp/tools/hx_release.txt"; then
+        echo "bootstrap_hx self-check failed: a refused dry-run changed the pin" >&2
+        exit 1
+    fi
     echo "bootstrap_hx self-check ok: valid, tampered binary, wrong pin, and a refused install that leaves the binary alone behave" >&2
 }
 
 command="${1:---check}"
 case "$command" in
     --check) check ;;
-    --install) install "${2:?--install needs a binary path}" "${3:+1}" ;;
-    --build) build "${2:?--build needs a eureka checkout}" "${3:+1}" ;;
+    --install) install "${2:?--install needs a binary path}" "${3:-}" ;;
+    --build) build "${2:?--build needs a eureka checkout}" "${3:-}" ;;
     --self-check) check >/dev/null; self_check ;;
     --root)
         shift

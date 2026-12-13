@@ -19,15 +19,18 @@ A relative include is resolved against the including file's directory before
 its layer is classified, so a parent-relative path cannot dodge the ban.
 System includes and paths outside the repo are skipped.
 
---self-check builds a throwaway tree and proves the include ban for both a
+--self-check builds a throwaway git tree and proves the include ban for both a
 repo-relative and a parent-relative include, the dependency-direction ban for
 protocol and services, a cycle, a transitive upward edge with its path, a
-stale exception, and a clean component. The self-check runs on every
-invocation, so the CI gate always exercises it.
+stale exception, and a clean component. It also drops untracked
+caches, a stray untracked source and a backup manifest into the tree and
+requires the verdict to match the tracked-only run. The self-check runs on
+every invocation, so the CI gate always exercises it.
 """
 import argparse
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -38,6 +41,46 @@ import legacy_baseline
 import modules as descriptor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _git_tracked(root):
+    """Repo-relative tracked paths, or None when root is not a git worktree."""
+    try:
+        output = subprocess.check_output(
+            ["git", "-C", root, "ls-files", "-z"],
+            stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [path for path in output.decode("utf-8", "replace").split("\0")
+            if path]
+
+
+def iter_files(root, base=""):
+    """Yield repo-relative files under base.
+
+    A git worktree enumerates tracked files only, so an untracked .pyc or a
+    stray untracked file cannot change the verdict and a dirty tree matches a
+    clean `git archive` export. A throwaway self-check tree (not a repo)
+    falls back to os.walk and skips generated caches.
+    """
+    tracked = _git_tracked(root)
+    if tracked is not None:
+        prefix = base.strip("/")
+        if prefix:
+            prefix += "/"
+        for path in tracked:
+            if path.startswith(prefix):
+                yield path
+        return
+    root_dir = os.path.join(root, base) if base else root
+    for dirpath, dirs, files in os.walk(root_dir):
+        dirs[:] = [name for name in dirs
+                   if not name.startswith(".") and name not in
+                   ("__pycache__", "build")]
+        for filename in files:
+            if filename.endswith(".pyc"):
+                continue
+            yield os.path.relpath(os.path.join(dirpath, filename), root)
 COMPONENT_ROOTS = ("components", "domains", "infra", "targets")
 LAYERS = ("core", "domain", "protocol", "services", "profiles", "storage",
           "security", "ipc", "ai", "mod_abi", "infra", "platform", "product")
@@ -277,28 +320,26 @@ def include_layer(include, source, component, root=ROOT):
 def ewp_projects(root=ROOT):
     """Include directories and source lists of every IAR project in the tree."""
     projects = []
-    for dirpath, dirs, files in os.walk(root):
-        dirs[:] = [name for name in dirs if not name.startswith(".")]
-        for filename in sorted(files):
-            if not filename.endswith(".ewp"):
-                continue
-            path = os.path.join(dirpath, filename)
-            tree = ET.parse(path)
-            configuration = legacy_baseline.first_configuration(tree)
-            project_dir = os.path.dirname(path)
-            includes = []
-            for raw in legacy_baseline.collect_option(configuration, "CCIncludePath2"):
-                resolved = os.path.normpath(
-                    raw.replace("$PROJ_DIR$", project_dir).replace("\\", "/"))
-                if os.path.isdir(resolved):
-                    includes.append(resolved)
-            sources = set()
-            for element in tree.getroot().iter("name"):
-                text = element.text or ""
-                if text.endswith(".c"):
-                    sources.add(os.path.normpath(
-                        text.replace("$PROJ_DIR$", project_dir).replace("\\", "/")))
-            projects.append({"ewp": path, "includes": includes, "sources": sources})
+    for rel in sorted(iter_files(root)):
+        if not rel.endswith(".ewp"):
+            continue
+        path = os.path.join(root, rel)
+        tree = ET.parse(path)
+        configuration = legacy_baseline.first_configuration(tree)
+        project_dir = os.path.dirname(path)
+        includes = []
+        for raw in legacy_baseline.collect_option(configuration, "CCIncludePath2"):
+            resolved = os.path.normpath(
+                raw.replace("$PROJ_DIR$", project_dir).replace("\\", "/"))
+            if os.path.isdir(resolved):
+                includes.append(resolved)
+        sources = set()
+        for element in tree.getroot().iter("name"):
+            text = element.text or ""
+            if text.endswith(".c"):
+                sources.add(os.path.normpath(
+                    text.replace("$PROJ_DIR$", project_dir).replace("\\", "/")))
+        projects.append({"ewp": path, "includes": includes, "sources": sources})
     return sorted(projects, key=lambda project: project["ewp"])
 
 
@@ -380,13 +421,12 @@ def check(root=ROOT):
             if os.path.isfile(owned_root):
                 candidates = [owned_root]
             else:
-                candidates = []
-                for dirpath, _dirs, files in os.walk(owned_root):
-                    if any(dirpath == ex or dirpath.startswith(ex + os.sep)
-                           for ex in excludes):
-                        continue
-                    candidates.extend(os.path.join(dirpath, filename)
-                                      for filename in files)
+                candidates = [os.path.join(root, rel)
+                              for rel in sorted(iter_files(root, owned))
+                              if not any(os.path.join(root, rel) == ex
+                                         or os.path.join(root, rel).startswith(
+                                             ex + os.sep)
+                                         for ex in excludes)]
             if candidates:
                 for source in candidates:
                     if not SOURCE.search(source):
@@ -535,28 +575,27 @@ def check(root=ROOT):
     ]
     excluded = descriptor.registry(Path(root) / "tools/module_excludes.txt")
     for base in COMPONENT_ROOTS:
-        for dirpath, _dirs, files in os.walk(os.path.join(root, base)):
-            for filename in files:
-                if not SOURCE.search(filename):
-                    continue
-                source = os.path.join(dirpath, filename)
-                if "tests" in os.path.relpath(source, root).split(os.sep):
-                    continue
-                if os.path.relpath(source, root).replace(os.sep, "/") in excluded:
-                    continue
-                if not any(
-                    source == owned or source.startswith(owned + os.sep)
-                    for owned in owned_roots
-                ):
-                    rel_source = os.path.relpath(source, root)
-                    errors.append(f"{rel_source}: source is not owned by any component")
+        for rel in sorted(iter_files(root, base)):
+            if not SOURCE.search(os.path.basename(rel)):
+                continue
+            source = os.path.join(root, rel)
+            if "tests" in os.path.relpath(source, root).split(os.sep):
+                continue
+            if os.path.relpath(source, root).replace(os.sep, "/") in excluded:
+                continue
+            if not any(
+                source == owned or source.startswith(owned + os.sep)
+                for owned in owned_roots
+            ):
+                rel_source = os.path.relpath(source, root)
+                errors.append(f"{rel_source}: source is not owned by any component")
 
     # Product recipes may only select components that exist.
     for base in ("targets",):
-        for dirpath, _dirs, files in os.walk(os.path.join(root, base)):
-            if "product.toml" not in files:
+        for rel in sorted(iter_files(root, base)):
+            if os.path.basename(rel) != "product.toml":
                 continue
-            path = os.path.join(dirpath, "product.toml")
+            path = os.path.join(root, rel)
             try:
                 import tomllib
             except ModuleNotFoundError:
@@ -668,6 +707,10 @@ def self_check():
                "    volatile uint16_t rd;\n    volatile uint16_t wr;\n"
                "    uint16_t buf_size;\n};\n")
 
+        # Exercise the git-backed enumeration: the fixtures are tracked, so
+        # an untracked cache or stray file must not change the verdict.
+        subprocess.run(["git", "init", "-q", tmp], check=True)
+        subprocess.run(["git", "-C", tmp, "add", "-A"], check=True)
         joined = "\n".join(check(tmp))
         expected = (
             "application/ is banned",
@@ -705,6 +748,18 @@ def self_check():
         if "services component may not depend on demo.trans_infra" in joined:
             print("components self-check failed: used exception did not suppress "
                   "the direct edge")
+            return False
+        _write(tmp, "components/demo/clean/__pycache__/clean.cpython-311.pyc",
+               "untracked cache\n")
+        _write(tmp, "components/demo/clean/stray.pyc", "untracked cache\n")
+        _write(tmp, "components/demo/clean/untracked_extra.c",
+               '#include "infra/demo/infra.h"\n')
+        _write(tmp, "components/demo/clean/module.cmake.bak",
+               "hfp_module_unit(demo.ghost protocol)\n")
+        dirty = "\n".join(check(tmp))
+        if dirty != joined:
+            print("units self-check failed: an untracked file changed the "
+                  "verdict")
             return False
     print("units self-check ok: banned application paths (absolute and "
           "parent-relative), dependency direction, components/core allowed "

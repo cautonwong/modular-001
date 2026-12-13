@@ -284,40 +284,6 @@ hfp_module_source(infra.boot.updata infra/boot/Updata/file_handler.h)
 hfp_module_source(infra.boot.updata infra/boot/Updata/rom_api.h)
 hfp_module_source(infra.boot.updata infra/boot/Updata/updata.h)
 
-hfp_module_unit(infra.rtos.freertos infra)
-hfp_module_source(infra.rtos.freertos infra/rtos/freertos/entry_freertos.c)
-hfp_module_source(infra.rtos.freertos infra/rtos/freertos/freertos_entry.h)
-
-hfp_module_unit(infra.rtos.rtems infra)
-hfp_module_source(infra.rtos.rtems infra/rtos/rtems/entry_rtems.c)
-hfp_module_source(infra.rtos.rtems infra/rtos/rtems/rtems_entry.h)
-
-hfp_module_unit(infra.rtos.rtthread infra)
-hfp_module_source(infra.rtos.rtthread infra/rtos/rtthread/entry_rtthread.c)
-hfp_module_source(infra.rtos.rtthread infra/rtos/rtthread/module_loader.c)
-hfp_module_source(infra.rtos.rtthread infra/rtos/rtthread/module_loader.h)
-hfp_module_source(infra.rtos.rtthread infra/rtos/rtthread/rtthread_entry.h)
-
-hfp_module_unit(infra.rtos.threadx infra)
-hfp_module_source(infra.rtos.threadx infra/rtos/threadx/entry_threadx.c)
-hfp_module_source(infra.rtos.threadx infra/rtos/threadx/module_loader.c)
-hfp_module_source(infra.rtos.threadx infra/rtos/threadx/module_loader.h)
-hfp_module_source(infra.rtos.threadx infra/rtos/threadx/threadx_entry.h)
-
-hfp_module_unit(infra.rtos.ucos3 infra)
-hfp_module_source(infra.rtos.ucos3 infra/rtos/ucos3/app_cfg/os_cfg_app.h)
-hfp_module_source(infra.rtos.ucos3 infra/rtos/ucos3/cpu_core.h)
-hfp_module_source(infra.rtos.ucos3 infra/rtos/ucos3/entry_ucos3.c)
-hfp_module_source(infra.rtos.ucos3 infra/rtos/ucos3/os_cfg.h)
-hfp_module_source(infra.rtos.ucos3 infra/rtos/ucos3/port_shim.c)
-hfp_module_source(infra.rtos.ucos3 infra/rtos/ucos3/ucos3_entry.h)
-
-hfp_module_unit(infra.rtos.zephyr infra)
-hfp_module_source(infra.rtos.zephyr infra/rtos/zephyr/entry_zephyr.c)
-hfp_module_source(infra.rtos.zephyr infra/rtos/zephyr/module_loader.c)
-hfp_module_source(infra.rtos.zephyr infra/rtos/zephyr/module_loader.h)
-hfp_module_source(infra.rtos.zephyr infra/rtos/zephyr/zephyr_entry.h)
-
 hfp_module_unit(infra.soc infra)
 
 hfp_module_unit(ipc.amp ipc)

@@ -490,6 +490,13 @@ def main() -> int:
         ("check:param-table-extract", [sys.executable,
                                        str(root / "tools/generators/parameter_table.py"),
                                        "--check"]),
+        # The two compact headers are hx output: byte-for-byte verification of
+        # the checked-in files against the committed parameter-table schemas.
+        ("check:param-headers", [str(root / ".local/linux-x86_64/bin/hx"),
+                                 "schema", "verify",
+                                 str(root / "tools/generators/parameter_tables/stategrid_parameter_item.yaml"),
+                                 str(root / "tools/generators/parameter_tables/stategrid_parameter_item_1.yaml"),
+                                 "-o", str(root / "components/profiles/stategrid_single/object/param_generated")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
         ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
                            "--sim", str(host_build / "firmware_sim")]),

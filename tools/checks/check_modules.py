@@ -135,6 +135,8 @@ def _tree(root):
         depends = {"nd-proto-dl698": ["nd-core"],
                    "nd-profiles-stategrid": ["nd-proto-dl698"]}.get(name, [])
         lines = [f"name: {name}", "build:", f"  cmake: modules/{name}/module.cmake"]
+        if name == "nd-core":
+            lines.append("blobs: []")
         if depends:
             lines.append("  depends:")
             lines.extend(f"    - {dependency}" for dependency in depends)
@@ -293,6 +295,20 @@ def self_check():
             "MANIFEST = 'component" + ".yaml'\n"),
         "retired module manifest": lambda root: _write(
             root, "modules/nd-core/component" + ".yaml", "name: x\n"),
+        # W6-D1: a 0-unit descriptor must still report its parse errors.
+        "modules/nd-algo-ai-bin/module.cmake:1: unknown descriptor statement":
+            lambda root: _write(
+                root, "modules/nd-algo-ai-bin/module.cmake",
+                "set(EVIL_CMAKE_CODE foo)\n"),
+        # W6-D2: a path cannot be both a unit source and a test-owner exemption.
+        "owned by unit core.one and exempted": lambda root: _write(
+            root, "tools/module_test_owners.txt",
+            "nd-core|tests/unit/test_one.c\n"
+            "nd-core|components/one/a.c\n"),
+        # W6-D5: a scalar build is a shape error, not a silently empty map.
+        "build must be a mapping": lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild: junk\n"),
     }
     for fragment, mutation in cases.items():
         text = errors_after(mutation)

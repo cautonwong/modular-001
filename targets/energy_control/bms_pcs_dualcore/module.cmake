@@ -12,3 +12,5 @@ hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core1/entry_baremetal.c)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core1/protection.c)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core1/protection.h)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/entry_freertos.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/freertos_entry.h)
