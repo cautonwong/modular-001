@@ -116,7 +116,7 @@ FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 
 
 ## 5. 引入第三方库
 
-适用场景。NetX crypto、lwIP、mbedTLS、FreeRTOS、CMSIS。
+适用场景。lwIP、mbedTLS、FreeRTOS、CMSIS。
 
 1. 放 `infra/third_party/<vendor>/<library>/`，保留上游目录结构和 LICENSE。
 2. 不改上游源码。需要配置时用编译宏或适配层包装。

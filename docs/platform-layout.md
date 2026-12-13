@@ -39,7 +39,6 @@ infra/
   third_party/
     <vendor>/<library>/        # 上游原样代码，附 LICENSE 和版本
     arm/cmsis/                 # CMSIS core
-    netx/crypto/               # 现有 infra/third_party/netx/crypto 的归属
     freertos/                  # 外部 RTOS checkout，原样引入；内核目录不提交
     zephyr/                    # 外部 RTOS 内核，原样引入
   boot/
@@ -171,7 +170,7 @@ components:
 | `infra/soc/v85xxp` | `infra/soc/v85xxp/v8500` | 已完成。厂商头文件在 `vendor/`，源码在 SoC 目录，补 `component.yaml` |
 | `infra/soc/cm0` | `infra/third_party/arm/cmsis` | 已完成。CMSIS 是上游代码 |
 | `infra/soc/cpu_surport.h` | `infra/soc/v85xxp/v8500/cpu_surport.h` | 已完成。SoC 头随 SoC 走 |
-| `infra/third_party/netx/crypto` | `infra/third_party/netx/crypto` + `components/security/netx_adapter` | 上游库与适配层分开 |
+| 厂商 crypto 上游库 | 已删除 | 无产品引用，厂商 crypto 上游库整体移除 |
 | `infra/os/baremetal` | 已删除 | 第二个 main 不在任何 product；裸机循环在 target |
 | `infra/boards/stategrid_single_phase` | `targets/<product>/board` | 已按复制拆分到 stategrid 和两个 IDIS target，`infra/boards` 删除 |
 | `targets/metering/stategrid_single/app/rtos` | 已删除 | 内容迁到 `stategrid_context` 和 target 主循环 |
