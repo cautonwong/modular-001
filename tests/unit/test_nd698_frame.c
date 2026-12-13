@@ -199,9 +199,42 @@ static void test_rx_accepts_extended_logic_address_frame(void)
     TEST_ASSERT_EQUAL_UINT8(0x11, rx.addr[0]);
 }
 
+/* Independent bit-by-bit reference for the reflected 0x8408 polynomial. */
+static uint16_t crc16_reference(uint16_t crc, uint8_t byte)
+{
+    crc = (uint16_t)(crc ^ byte);
+    for (uint8_t bit = 0; bit < 8; bit++) {
+        crc = (crc & 1u) ? (uint16_t)((crc >> 1) ^ 0x8408u)
+                         : (uint16_t)(crc >> 1);
+    }
+    return crc;
+}
+
+static void test_crc16_matches_the_bitwise_reference(void)
+{
+    static const uint16_t initial[] = {0xFFFFu, 0x0000u, 0x1234u, 0xABCDu};
+
+    for (size_t state = 0; state < sizeof(initial) / sizeof(initial[0]);
+         state++) {
+        for (unsigned value = 0; value <= 0xFFu; value++) {
+            TEST_ASSERT_EQUAL_UINT16(
+                crc16_reference(initial[state], (uint8_t)value),
+                nd698_crc16(initial[state], (uint8_t)value));
+        }
+        uint16_t table = initial[state];
+        uint16_t reference = initial[state];
+        for (unsigned value = 0; value < 128u; value++) {
+            table = nd698_crc16(table, (uint8_t)value);
+            reference = crc16_reference(reference, (uint8_t)value);
+        }
+        TEST_ASSERT_EQUAL_UINT16(reference, table);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_crc16_matches_the_bitwise_reference);
     RUN_TEST(test_rx_accepts_canonical_frame);
     RUN_TEST(test_rx_reports_header_ok_before_payload);
     RUN_TEST(test_rx_rejects_bad_hcs);

@@ -13,13 +13,13 @@ _Static_assert((ND698_SA_LEN(0xFFu) + 1u)
                    <= sizeof(((nd698_tx_frame_t *)0)->addr),
                "tx address buffer holds the longest SA");
 
+static const uint16_t k_crc16_nibble[16] = {0x0000u, 0x1081u, 0x2102u, 0x3183u, 0x4204u, 0x5285u, 0x6306u, 0x7387u,
+                                             0x8408u, 0x9489u, 0xA50Au, 0xB58Bu, 0xC60Cu, 0xD68Du, 0xE70Eu, 0xF78Fu};
 uint16_t nd698_crc16(uint16_t crc, uint8_t byte)
 {
     crc = (uint16_t)(crc ^ byte);
-    for (uint8_t i = 0; i < 8; i++) {
-        crc = (crc & 1u) ? (uint16_t)((crc >> 1) ^ 0x8408u)
-                         : (uint16_t)(crc >> 1);
-    }
+    crc = (uint16_t)((crc >> 4) ^ k_crc16_nibble[crc & 0x0Fu]);
+    crc = (uint16_t)((crc >> 4) ^ k_crc16_nibble[crc & 0x0Fu]);
     return crc;
 }
 

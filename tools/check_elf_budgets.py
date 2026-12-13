@@ -421,7 +421,15 @@ def load_analysis(target: Target) -> tuple[dict, set, dict, dict]:
     for directory in target.analysis:
         if not directory.is_dir():
             raise BudgetError(f"{directory}: missing analysis directory")
-        for path in directory.rglob("*.su"):
+        su_paths = sorted(directory.rglob("*.su"))
+        missing = [path for path in su_paths
+                   if not path.with_suffix(".ci").is_file()]
+        if missing:
+            raise BudgetError(
+                f"{target.name}: {len(missing)} of {len(su_paths)} .su files "
+                f"have no sibling .ci (first: {missing[0]}); the call graph "
+                "would silently under-report the worst-case stack")
+        for path in su_paths:
             analysis_files += 1
             found, bad = parse_su(path.read_text(errors="replace"))
             dynamic |= bad
@@ -1103,6 +1111,16 @@ def self_check() -> int:
         except BudgetError:
             pass
 
+    # A .su without its sibling .ci fails closed: ccache can drop .ci files.
+    with tempfile.TemporaryDirectory() as half_dir:
+        (Path(half_dir) / "foo.su").write_text(FAKE_SU)
+        try:
+            load_analysis(target(analysis=[Path(half_dir)]))
+            failures.append("a .su without its .ci sibling was accepted")
+        except BudgetError as error:
+            if ".ci" not in str(error):
+                failures.append("the missing-.ci error did not name .ci")
+
     # Recursion fails closed unless the edge is bounded.
     loop_image = image()
     loop_image.edges = {"main": {"main"}}
@@ -1129,7 +1147,8 @@ def self_check() -> int:
         print("self-check failed: " + "; ".join(failures))
         return 1
     print("self-check ok (clean, ROM+1B, RAM>80%, non-target .bss, hex size, "
-          "writable section, LTO .ci, empty analysis, recursion, task stack)")
+          "writable section, LTO .ci, empty analysis, missing .ci sibling, "
+          "recursion, task stack)")
     return 0
 
 
