@@ -128,13 +128,14 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
                     build_root: Path, suffix: str = "",
                     defines: tuple[str, ...] = ()) -> Path | None:
     build = build_root / f"ci-{target.name}{suffix}"
+    # ccache 4.x drops the -fcallgraph-info=su .ci side-cars on a cache hit,
+    # silently shrinking the firmware worst-case stack; host lanes only.
     configure = ["cmake", "-S", str(cmake_dir(target)), "-B", str(build),
                  "-G", "Ninja",
                  "-DCMAKE_TOOLCHAIN_FILE=" + str(root / "cmake/toolchains/arm-none-eabi.cmake"),
                  "-DFREERTOS_KERNEL_DIR=" + os.environ.get(
                      "FREERTOS_KERNEL_DIR",
                      str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]
-    configure += ccache_args()
     configure += list(defines)
     if not matrix.run(f"{target.name}:configure{suffix}", configure):
         return None
