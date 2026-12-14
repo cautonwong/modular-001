@@ -12,14 +12,12 @@ ACC-RPT-003 proves the retry count/interval and stop after the limit on an
 unanswered channel. ACC-RPT-004 decodes the whole APDU and relies on
 protocol.parse_frame for the HDLC HCS/FCS checks.
 
-ACC-698-004 / ACC-EVT-010 / ACC-RPT-001 stay blocked: ids 1521..1525 sit in
-the generator's direct-init range (1400..1999), so para_init copies row->len
-(161/241) bytes from the 2-byte init_Report3320_empty = { 1, 0x00 } and the
-factory 3320 lists start with count=1 and a phantom rodata OAD instead of the
-empty array { 0x01, 0x00 }. REPORT frames are emitted but carry that phantom
-entry, and REPORT-Response (0x08) is consumed by nd698_engine.c handle_request
-without calling nd698_report_response, so an ACK neither stops retries nor
-clears the list. The -BLOCKED cases pin the current behaviour.
+The factory 3320 lists are empty (para_init writes the 1-byte count=0
+default and stamps the EEPROM checksum), so ACC-698-004 and ACC-RPT-001
+close on real PLC REPORT-Notification frames with only the queued cover OAD.
+ACC-EVT-010 stays blocked on its ACK half: REPORT-Response (0x08) is consumed
+by nd698_engine.c handle_request without calling nd698_report_response, so an
+ACK neither stops retries nor clears the list; the -BLOCKED case pins that.
 """
 from __future__ import annotations
 
@@ -224,18 +222,15 @@ def report_encoding(ctx):
 
 
 @case(
-    "ACC-698-004-BLOCKED",
-    "a fresh para_init meter now stamps valid 3320 checksums and the active "
-    "report path emits real PLC frames after a cover-open event, but the "
-    "factory 3320 lists are not empty: 1521..1525 are in the direct-init "
-    "range (1400..1999) so para_init copies row->len bytes from the 2-byte "
-    "init_Report3320_empty = { 1, 0x00 }, leaving count=1 and a phantom "
-    "rodata OAD. GET 0x33200200 is non-empty before the event and every "
-    "REPORT_Notification payload carries the phantom entry; ActiveReport_en=0 "
-    "still queues the event but suppresses all PLC frames",
-    ("dl698", "report", "blocked"),
+    "ACC-698-004",
+    "a fresh para_init meter serves GET 0x33200200 as the empty array 01 00 "
+    "with valid checksums; real 698 policy SETs plus a cover-open event queue "
+    "0x301B0200 and emit real REPORT-Notification (0x88) frames on the PLC "
+    "sink carrying only that OAD; ActiveReport_en=0 still queues the event "
+    "but sends zero PLC frames",
+    ("dl698", "report", "active"),
 )
-def active_report_blocked(ctx):
+def active_report_fresh_meter(ctx):
     bare = ctx.run(
         cycles=10,
         scenario=INIT_SCENARIO + f"at 6 uart 0 {_get(1, REPORT_LIST).hex()}\n",
@@ -245,10 +240,8 @@ def active_report_blocked(ctx):
     assert len(apdus) == 1, [apdu.hex() for apdu in apdus]
     oad, data = _get_raw(apdus[0])
     assert oad == REPORT_LIST, oad
-    initial = _list_oads(data)
-    assert len(initial) == 1, data.hex()
-    assert COVER_EVENT not in initial, initial
-    assert data != b"\x01\x00", "factory list is empty; unblock the row"
+    assert data == b"\x01\x00", data.hex()
+    assert _list_oads(data) == [], data.hex()
 
     scenario = (
         _configure()
@@ -268,16 +261,15 @@ def active_report_blocked(ctx):
     for index in range(5):
         piid, dar = protocol.parse_set_response(apdus[index])
         assert (piid, dar) == (index + 1, 0), (index, piid, dar)
-    before = _list_data(apdus[5])
-    assert before == initial, before
+    assert _list_data(apdus[5]) == []
     after = _list_data(apdus[6])
-    assert after == [COVER_EVENT] + initial, after
+    assert after == [COVER_EVENT], after
 
     frames = _plc_frames(run)
     assert len(frames) == 2, [frame.raw.hex() for frame in frames]
     for frame in frames:
         report = _decode_report(frame)
-        assert report["oads"] == after, report
+        assert report["oads"] == [COVER_EVENT], report
 
     disabled_scenario = (
         _configure(active=DISABLED)
@@ -296,19 +288,17 @@ def active_report_blocked(ctx):
     for index in range(5):
         piid, dar = protocol.parse_set_response(disabled_apdus[index])
         assert (piid, dar) == (index + 1, 0), (index, piid, dar)
-    disabled_list = _list_data(disabled_apdus[5])
-    assert disabled_list == after, disabled_list
+    assert _list_data(disabled_apdus[5]) == after
     assert _plc_frames(disabled) == []
 
 
 @case(
     "ACC-EVT-010-BLOCKED",
     "the cover-open event drives PLC REPORT-Notification frames with three "
-    "retries 10 s apart, but the row stays blocked: every payload carries the "
-    "phantom factory-default 3320 OAD (ACC-698-004-BLOCKED), and a raw "
-    "REPORT-Response (0x08) on the PLC channel is consumed silently without "
-    "calling nd698_report_response, so retries continue to the limit and the "
-    "3320 list is not cleared",
+    "retries 10 s apart and only the queued 0x301B0200 OAD, but the row stays "
+    "blocked: a raw REPORT-Response (0x08) on the PLC channel is consumed "
+    "silently without calling nd698_report_response, so retries continue to "
+    "the limit and the 3320 list is not cleared",
     ("dl698", "report", "events", "blocked"),
 )
 def event_report_ack_blocked(ctx):
@@ -338,21 +328,20 @@ def event_report_ack_blocked(ctx):
     decoded = [_decode_report(frame) for frame in frames]
     assert [report["piid"] for report in decoded] == [0, 0, 1], decoded
     for report in decoded:
-        assert COVER_EVENT in report["oads"] and len(report["oads"]) == 2, report
+        assert report["oads"] == [COVER_EVENT], report
 
     listed = _list_data(apdus[5])
-    assert COVER_EVENT in listed and len(listed) == 2, listed
+    assert listed == [COVER_EVENT], listed
 
 
 @case(
-    "ACC-RPT-001-BLOCKED",
+    "ACC-RPT-001",
     "real 698 policy SETs read back: ActiveReport_en=1, Report_channel=[PLC], "
     "cover report mode=active, flag=all and the capture list; a cover-open "
-    "event then reports only on PLC (no report frame on RS485-1). Flag=0 "
-    "suppresses the queue entry and frames, and channel=[RS485-1] leaves the "
-    "event queued but sends no PLC frame. The selected object set still "
-    "includes the phantom factory-default OAD, so the row stays blocked",
-    ("dl698", "report", "policy", "blocked"),
+    "event then reports only [0x301B0200] on PLC (no report frame on "
+    "RS485-1). Flag=0 suppresses the queue entry and frames, and "
+    "channel=[RS485-1] leaves the event queued but sends no PLC frame",
+    ("dl698", "report", "policy"),
 )
 def report_policy_blocked(ctx):
     init = _init(ctx)
@@ -390,14 +379,13 @@ def report_policy_blocked(ctx):
         assert (got_oad, got_data) == (oad, data), (
             hex(oad), hex(got_oad), got_data.hex())
     listed = _list_data(apdus[10])
-    assert COVER_EVENT in listed and len(listed) == 2, listed
+    assert listed == [COVER_EVENT], listed
     assert not any(apdu[0] in (0x88, 0x10) for apdu in apdus), [a.hex() for a in apdus]
 
     frames = _plc_frames(run)
     assert len(frames) == 1, [frame.raw.hex() for frame in frames]
     report = _decode_report(frames[0])
-    assert report["oads"] == listed, report
-    assert len(report["oads"]) == 2, report
+    assert report["oads"] == [COVER_EVENT], report
 
     off_scenario = (
         _configure(flag=FLAG_OFF)
