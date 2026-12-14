@@ -334,6 +334,21 @@ def verify(data: object) -> list[str]:
     return errors
 
 
+def measurement_digest(elf_budgets: dict) -> str:
+    """Digest the deterministic budget numbers, not the ELF bytes.
+
+    The linker build-id and temporary object paths make every fresh link a
+    different file, but the measured spans/stack numbers are stable; binding
+    the numbers keeps the CI drift gate honest without failing on a relink.
+    """
+    stable = {name: {key: value for key, value in target.items()
+                     if key != "elf_sha256"}
+              for name, target in elf_budgets.items()}
+    return hashlib.sha256(
+        json.dumps(stable, sort_keys=True,
+                   separators=(",", ":")).encode()).hexdigest()
+
+
 def self_check(seed: dict) -> list[str]:
     cases = []
     bad = copy.deepcopy(seed)
@@ -354,6 +369,18 @@ def self_check(seed: dict) -> list[str]:
             failures.append(f"self-check accepted {name}")
     if verify(seed):
         failures.append("self-check rejected the generated manifest")
+    probe = copy.deepcopy(DEFAULT_ELF_BUDGETS)
+    for target in probe.values():
+        target.setdefault("elf_sha256", "0" * 64)
+    same = copy.deepcopy(probe)
+    for target in same.values():
+        target["elf_sha256"] = "f" * 64
+    if measurement_digest(probe) != measurement_digest(same):
+        failures.append("self-check: ELF digests changed the measurement digest")
+    grown = copy.deepcopy(probe)
+    grown["stategrid_gnu_linkcheck"]["rom_span"] += 1
+    if measurement_digest(probe) == measurement_digest(grown):
+        failures.append("self-check: a rom_span change kept the measurement digest")
     return failures
 
 
@@ -381,12 +408,11 @@ def main() -> int:
         try:
             raw = args.elf_budgets_json.read_bytes()
             elf_budgets = json.loads(raw)["targets"]
-            # Bind the measurement payload, not the provenance line: a fresh
-            # build at a later commit keeps the same digest when nothing moved,
-            # while any measured number or ELF hash still changes it.
-            elf_sha256 = hashlib.sha256(
-                json.dumps(elf_budgets, sort_keys=True,
-                           separators=(",", ":")).encode()).hexdigest()
+            # Bind the deterministic measurement payload: a fresh link keeps
+            # the same digest when no number moved (the ELF build-id is
+            # deliberately excluded), while any measured number still
+            # changes it.
+            elf_sha256 = measurement_digest(elf_budgets)
         except (OSError, KeyError, json.JSONDecodeError) as error:
             print(f"{args.elf_budgets_json}: {error}", file=sys.stderr)
             return 1
