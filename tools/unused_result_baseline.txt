@@ -1,3 +1,1 @@
-# file discarded_calls (--allow-raise: W2-01b: record-storage discard call sites moved with the target path; counts unchanged)
-targets/metering/stategrid_single/app/dl645_object_port.c 1
-targets/metering/stategrid_single/app/stategrid_meter_entry.c 1
+# file discarded_calls

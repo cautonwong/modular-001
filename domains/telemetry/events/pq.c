@@ -73,6 +73,19 @@ void nd_pq_init(nd_pq_state_t *state, const nd_pq_config_t *config)
     }
 }
 
+/* Single out-of-line copy: six inlined 64-bit clamps cost ~40 B each on the
+ * Cortex-M0 -Os IDIS images. */
+static __attribute__((noinline)) int32_t voltage_mv(int64_t value)
+{
+    if (value > INT32_MAX) {
+        return INT32_MAX;
+    }
+    if (value < INT32_MIN) {
+        return INT32_MIN;
+    }
+    return (int32_t)value;
+}
+
 static uint8_t emit(nd_event_record_t *events, uint8_t max_events,
                     uint8_t count, nd_event_kind_t kind,
                     const nd_datetime_t *now, uint8_t source, int32_t value,
@@ -162,8 +175,9 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
         effective_time(state->config.cut_debounce_seconds, fallback);
     uint16_t other_time = effective_time(0, fallback);
     uint8_t count = 0;
-    int32_t min_voltage = voltage[0].value;
-    int32_t max_voltage = voltage[0].value;
+    int32_t first_voltage = voltage_mv(voltage[0].value);
+    int32_t min_voltage = first_voltage;
+    int32_t max_voltage = first_voltage;
     uint8_t min_phase = 1;
     uint8_t max_phase = 1;
     int64_t sum = 0;
@@ -174,12 +188,13 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
         phases = 3u;
     }
     for (uint8_t phase = 0; phase < phases; phase++) {
-        if (voltage[phase].value < min_voltage) {
-            min_voltage = voltage[phase].value;
+        int32_t value = voltage_mv(voltage[phase].value);
+        if (value < min_voltage) {
+            min_voltage = value;
             min_phase = (uint8_t)(phase + 1);
         }
-        if (voltage[phase].value > max_voltage) {
-            max_voltage = voltage[phase].value;
+        if (value > max_voltage) {
+            max_voltage = value;
             max_phase = (uint8_t)(phase + 1);
         }
         sum += voltage[phase].value;
@@ -191,7 +206,7 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
                        &state->sag_phase_magnitude[phase], sag_time,
                        state->config.voltage_sag > 0
                            && voltage[phase].value < state->config.voltage_sag,
-                       voltage[phase].value, 1);
+                       value, 1);
             phase_stat(&state->swell_phase_timer[phase],
                        &state->swell_phase_active[phase],
                        &state->swell_phase_count[phase],
@@ -199,7 +214,7 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
                        &state->swell_phase_magnitude[phase], swell_time,
                        state->config.voltage_swell > 0
                            && voltage[phase].value > state->config.voltage_swell,
-                       voltage[phase].value, 0);
+                       value, 0);
         }
     }
     uint8_t sag = state->config.voltage_sag > 0

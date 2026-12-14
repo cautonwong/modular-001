@@ -79,4 +79,15 @@ void nd_stm32u5_dma_copy(volatile void *dst, const volatile void *src,
  * used by the smoke image. */
 void nd_stm32u5_system_init(void);
 
+
+/* Linker-provided symbols and the C entry point used by startup.c. */
+extern uint32_t _sidata;
+extern uint32_t _sdata;
+extern uint32_t _edata;
+extern uint32_t _sbss;
+extern uint32_t _ebss;
+extern uint32_t _estack;
+
+int main(void);
+
 #endif

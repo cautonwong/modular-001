@@ -126,6 +126,11 @@ enum irq_en
 
 
 
+
+#ifdef __DEBUG_LOG__
+void log_set_time(struct tm *time);
+#endif
+
 #endif
 
 

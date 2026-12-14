@@ -30,7 +30,7 @@ uint16_t fifoBuf_getData(struct fifo_t *buf, void *data, uint16_t len);
 uint16_t fifoBuf_putByte(struct fifo_t *buf, const uint8_t b);
 uint16_t fifoBuf_putData(struct fifo_t *buf, const void *data, uint16_t len);
 uint16_t fifoBuf_update_rd(struct fifo_t *buf, uint16_t len, uint8_t type);
-void fifoBuf_init(struct fifo_t *buf, const void *buffer,
+void fifoBuf_init(struct fifo_t *buf, void *buffer,
                   const uint16_t buffer_size);
 int ringbuffer_filter(struct fifo_t *buf,
                       int (*callback)(void *ctx, uint8_t *b), void *ctx);
@@ -57,7 +57,7 @@ struct cache_t
 
 int append_data_to_cache(struct cache_t* cache, uint8_t* data, size_t len, int (*callback)(void* ctx, uint8_t *b), void* ctx);
 int append_byte_to_cache(struct cache_t* cache, uint8_t b, int (*callback)(void* ctx, uint8_t *b), void* ctx);
-void init_cache(struct cache_t* cache, const void* buffer, uint16_t capacity);
+void init_cache(struct cache_t* cache, void* buffer, uint16_t capacity);
 
 int16_t fifo_pop(struct fifo_t* buf, int (*callback)(void* ctx, uint8_t *b), void* ctx);
 

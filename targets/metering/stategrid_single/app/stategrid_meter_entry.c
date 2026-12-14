@@ -189,8 +189,8 @@ static void stategrid_698_rx_side_effects(stategrid_context_t *instance,
     }
 }
 
-static void stategrid_698_apply_effect(stategrid_context_t *instance,
-                                       const nd698_effect_t *effect)
+static int stategrid_698_apply_effect(stategrid_context_t *instance,
+                                      const nd698_effect_t *effect)
 {
     uint16_t channel = effect->channel;
     uint16_t client = effect->client;
@@ -224,9 +224,7 @@ static void stategrid_698_apply_effect(stategrid_context_t *instance,
         nd_mb_set_esam_connect_timeout(instance, channel, client, 0);
         break;
     case ND698_EFFECT_PROGRAM_LIST_CLEAR:
-        ND_RECORD_STORAGE_DISCARD(nd_record_storage_clear_program_list(
-            instance, NULL, NULL));
-        break;
+        return nd_record_storage_clear_program_list(instance, NULL, NULL);
     case ND698_EFFECT_TERM_AUTH_CLEAR:
         nd_mb_set_term_auth_timeout(instance, 0);
         break;
@@ -236,20 +234,25 @@ static void stategrid_698_apply_effect(stategrid_context_t *instance,
     default:
         break;
     }
+    return 0;
 }
 
-static void stategrid_698_apply_effects(stategrid_context_t *instance,
-                                        stategrid_698_link_t *link)
+static int stategrid_698_apply_effects(stategrid_context_t *instance,
+                                       stategrid_698_link_t *link)
 {
     nd698_effect_t effects[8];
     uint8_t count;
     uint8_t i;
+    int status = 0;
 
     while ((count = nd698_engine_take_effects(link->engine, effects, 8)) > 0) {
         for (i = 0; i < count; i++) {
-            stategrid_698_apply_effect(instance, &effects[i]);
+            if (stategrid_698_apply_effect(instance, &effects[i]) != 0) {
+                status = -1;
+            }
         }
     }
+    return status;
 }
 
 static void stategrid_698_poll(stategrid_698_link_t *link,
@@ -283,7 +286,11 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
     }
 
     nd698_engine_tick(link->engine, rtc_mktime(&instance->time));
-    stategrid_698_apply_effects(instance, link);
+    if (stategrid_698_apply_effects(instance, link) != 0) {
+        /* Fail closed: a storage-side failure drops the frame state so the
+         * next request starts clean instead of reusing half-applied effects. */
+        nd698_frame_rx_reset(&link->shadow);
+    }
 }
 
 static stategrid_698_link_t *stategrid_698_link_for(uint8_t channel)
@@ -309,18 +316,23 @@ int stategrid_dl698_disconnect(void *instance, uint8_t client,
     if (nd698_engine_disconnect(link->engine, client, channel) != 0) {
         return -1;
     }
-    stategrid_698_apply_effects(instance, link);
+    if (stategrid_698_apply_effects(instance, link) != 0) {
+        return -1;
+    }
     return 1;
 }
 
 int stategrid_dl698_disconnect_all_channel(void *instance, uint8_t client)
 {
     uint8_t channel;
+    int result = 1;
 
     for (channel = 0; channel < ND698_CHL_NUM; channel++) {
-        (void)stategrid_dl698_disconnect(instance, client, channel);
+        if (stategrid_dl698_disconnect(instance, client, channel) != 1) {
+            result = -1;
+        }
     }
-    return 1;
+    return result;
 }
 
 /* One active-report pass. The engine owns scheduling/retry; the target only

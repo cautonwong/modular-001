@@ -381,7 +381,6 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
     time->tm_mon = BCD_BYTE(time_data[4]) - 1;
     time->tm_year = BCD_BYTE(time_data[5]) + 2000 - 1900;
 #ifdef __DEBUG_LOG__
-    extern void log_set_time(struct tm *time);
     log_set_time(time);
 #endif
     return true;
