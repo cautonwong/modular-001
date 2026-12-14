@@ -70,7 +70,10 @@ def verify_generated(root: Path) -> list[str]:
         return [f"generated sources are excluded but {HX} is missing; "
                 "cannot verify the generator bundle"]
     command = [str(HX), "schema", "hfp-bundle", "verify",
-               "--schemas", str(root / "components/protocol/schemas"),
+               "--module", "nd-core=" + str(root / "modules/nd-core/schemas"),
+               "--module", "nd-proto-dl698=" + str(root / "modules/nd-proto-dl698/schemas"),
+               "--module", "nd-profiles-stategrid=" + str(root / "modules/nd-profiles-stategrid/schemas"),
+               "--module", "nd-profiles-idis=" + str(root / "modules/nd-profiles-idis/schemas"),
                "--root", str(root),
                "--object-gen", f"{OBJECT_SCOPE}/generated",
                "--idis-gen", "components/profiles/idis_pack3/mapper_idis/generated",

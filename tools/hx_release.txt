@@ -1,0 +1,13 @@
+# hx release pin. Consumed by tools/checks/bootstrap_hx.sh (and ci_matrix.py).
+# eureka_commit is the upstream commit the binary was built from; rustc is the
+# toolchain version; sha256 is the installed binary.
+#
+# sha256 re-pinned 2026-12-11: a `--build` from a second checkout of the same
+# commit produced a different binary because Rust embeds the source path, and
+# the old script installed before verifying, so the previous artifact was
+# replaced. The new pin is the same eureka commit built with rustc 1.100.1; the
+# script now remaps the checkout path and refuses a mismatched install.
+version=0.2.0
+eureka_commit=f601584a8f7b8a45cd014631a4b39aa71a5f9fa5
+rustc=1.100.1
+sha256=650338824003bc220adc89031874d5a84e34f340f5d1c7c6834e54bb50f288ae

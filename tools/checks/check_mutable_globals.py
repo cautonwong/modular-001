@@ -20,10 +20,14 @@ and __attribute__/__declspec clauses are stripped before parsing. Function
 prototypes, including ones with function-pointer parameters or a pointer
 return, are not variables and are skipped.
 
-Owned sources are domain, application, components, targets and infra.
-infra/third_party and infra/soc/**/vendor are vendor trees, tests are not
-shipped, and build/backupfiles directories are generated, so the scan skips
-them. Declarations produced by macros are expanded from the
+Owned sources are domain, application, components, targets, infra and the
+unit sources that live under tests/. Test-only fixtures recorded in
+tools/module_test_owners.txt are not shipped and stay out of the ratchet, so a
+source cannot escape it by moving under tests/ while the module registry still
+owns it as a unit source. infra/third_party, infra/soc/**/vendor and
+tests/third_party are vendor trees, and build/backupfiles directories are
+generated, so the scan skips them. Declarations produced by macros are expanded
+from the
 `#define` bodies in the scanned tree before parsing: object-like and
 function-like macros, including token pasting and multi-line bodies, count at
 the invocation line. Overlapping #if branches are still not parsed.
@@ -41,9 +45,9 @@ ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "tools" / "mutable_globals_baseline.txt"
 FROZEN = ROOT / "tools" / "mutable_globals_frozen.txt"
 EXCEPTIONS = ROOT / "tools" / "mutable_globals_exceptions.txt"
-BASES = ("domains", "components", "targets", "infra")
-SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__", "tests"}
-VENDOR = {("infra", "third_party")}
+BASES = ("domains", "components", "targets", "infra", "tests")
+SKIP_DIRS = {"build", "backupfiles", ".git", "__pycache__"}
+VENDOR = {("infra", "third_party"), ("tests", "third_party")}
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 STATIC = re.compile(r"^[ \t]*static\b", re.MULTILINE)
 DEFINE = re.compile(
@@ -471,8 +475,29 @@ def mutable(text: str,
     return found
 
 
+def test_owned(root: Path) -> set[str]:
+    """Paths the module registry declares as test-only fixtures.
+
+    A test file that is also a unit source stays in the ratchet; only the
+    registry's test-only entries are exempt.
+    """
+    path = root / "tools" / "module_test_owners.txt"
+    if not path.is_file():
+        return set()
+    owned: set[str] = set()
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        fields = line.split("|")
+        if len(fields) >= 2 and fields[1].strip():
+            owned.add(fields[1].strip())
+    return owned
+
+
 def scanned(root: Path) -> list[tuple[str, Path]]:
     files: list[tuple[str, Path]] = []
+    test_only = test_owned(root)
     for base in BASES:
         if not (root / base).is_dir():
             continue
@@ -485,6 +510,8 @@ def scanned(root: Path) -> list[tuple[str, Path]]:
             if any(part in SKIP_DIRS for part in rel.parts):
                 continue
             if rel.parts[:2] == ("infra", "soc") and "vendor" in rel.parts:
+                continue
+            if "tests" in rel.parts and rel.as_posix() in test_only:
                 continue
             files.append((rel.as_posix(), path))
     return files
@@ -681,12 +708,18 @@ def tree_check() -> bool:
         (root / "tests").mkdir()
         (root / "tests" / "test_state.c").write_text(
             "static int test_state;\n", encoding="utf-8")
+        (root / "tests" / "test_owned.c").write_text(
+            "static int test_owner_state;\n", encoding="utf-8")
+        (root / "tools").mkdir()
+        (root / "tools" / "module_test_owners.txt").write_text(
+            "nd-core|tests/test_owned.c\n", encoding="utf-8")
         (root / "infra" / "third_party").mkdir(parents=True)
         (root / "infra" / "third_party" / "vendor.h").write_text(
             "static int vendor_state;\n", encoding="utf-8")
         expected = {
             "domains/state.h": {("counter", 1), ("buffer", 2), ("cursor", 3)},
             "domains/state.c": {("local_state", 2), ("shared_state", 3)},
+            "tests/test_state.c": {("test_state", 1)},
         }
         got = names(root)
         if got != expected:

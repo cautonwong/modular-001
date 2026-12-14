@@ -1,6 +1,8 @@
 # 架构
 
 状态：2026-12-07（v0.7 全领域组件化大型 Monorepo 理想架构）。
+
+> 2026-12-10 ADR-0009 已接受：目标架构为 module-only，`component` 是迁移前术语；开发期保持单仓，物理拆仓按 ADR-0009 的触发条件推进。本文中的 `components/` 路径指迁移前现状，目标 module 映射见 ADR-0009。
 本文定义 `modular-001`（hfp-3.0）的四平面静态装配结构、依赖方向、静态不透明存储、基数分流消费者端口、SoA 10 字节自然对齐 Schema 表、Profile S 固定地址双分区与 Profile M 动态隔离模块、双核异构（AMP）与片上 NPU 边界、六大 RTOS 组织方式以及低功耗/唤醒与时钟管理机制。终态目标与完成判据见 `ENDSTATE.md`，流程规则与角色分工见 `AGENTS.md`。
 
 ## 1. 四平面静态装配与多产品线结构
@@ -78,7 +80,7 @@ _Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t), "ali
 
 ## 4. Schema 驱动的 SoA 10 字节自然对齐只读表
 
-`components/protocol/schemas/` 是协议对象、持久化布局、核间 IPC POD 与模块 ABI 的编译期唯一事实源（芯片运行时绝不解析 YAML）。`hx schema hfp-bundle` 生成：
+`modules/*/schemas/` 是协议对象、持久化布局、核间 IPC POD 与模块 ABI 的编译期唯一事实源（按 module 拆根，不再有全局 schema 根）（芯片运行时绝不解析 YAML）。`hx schema hfp-bundle` 生成：
 
 1. **SoA 10 字节自然对齐只读对象表（适配 Cortex-M0 无非对齐访存约束）。**
    - 并列双数组驻留 Flash `.rodata`：4 字节自然对齐升序键表 `static const uint32_t k_keys[N]`（4 B/项）加 2 字节自然对齐元数据表 `static const nd_obj_meta_t k_meta[N]`（6 B/项：`arg_or_fn` 2B、`wire_type` 1B、`perm_sec` 1B、`kind` 1B、`sub_id` 1B），合计严格 10 B/项，零 `packed` 惩罚、零 RAM 地址。

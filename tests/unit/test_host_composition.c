@@ -4,7 +4,7 @@
 
 #include "components/storage/memory/byte_store.h"
 #include "components/storage/memory/parameter_store.h"
-#include "targets/host/composition.h"
+#include "tests/host/composition.h"
 
 static host_composition_storage_t composition_storage;
 static uint32_t demand_slides[3];

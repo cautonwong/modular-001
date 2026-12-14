@@ -26,7 +26,7 @@ typedef enum {
 
 /* IDIS measurement view. Possible implementations:
  * targets/metering/idis_single/app/main.c and the host fixture in
- * targets/host/idis_host_main.c. -fstack-usage: callees are those two. */
+ * tests/host/idis_host_main.c. -fstack-usage: callees are those two. */
 typedef struct {
     void *ctx;
     int (*read)(void *ctx, nd_measure_quantity_t quantity, uint8_t phase,

@@ -1,0 +1,5 @@
+name: nd-proto-dl645
+build:
+  cmake: modules/nd-proto-dl645/module.cmake
+  depends:
+    - nd-core

@@ -1,7 +1,7 @@
 /*
  * End-to-end sector window test through a profile GET.
  *
- * `targets/host/idis_host_main.c` binds the IDIS flash to a sector store with
+ * `tests/host/idis_host_main.c` binds the IDIS flash to a sector store with
  * the read-through window enabled. This test composes the same stores over a
  * byte backing, fills 128 records (four 4 KiB sectors), and reads the whole
  * profile with the window off and on. The two responses must be byte

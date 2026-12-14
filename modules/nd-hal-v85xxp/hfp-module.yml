@@ -1,0 +1,5 @@
+name: nd-hal-v85xxp
+build:
+  cmake: modules/nd-hal-v85xxp/module.cmake
+  depends:
+    - nd-third-party

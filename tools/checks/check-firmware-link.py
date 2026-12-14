@@ -58,7 +58,7 @@ def main() -> int:
         except product_manifest.ProductError as error:
             print(error)
             return 1
-        index = product_manifest.component_index()
+        index = product_manifest.unit_index()
         ordered, errors = product_manifest.closure(product_file, index)
         if errors:
             print("\n".join(errors))
@@ -66,7 +66,7 @@ def main() -> int:
         product_sources = []
         seen = set()
         for name in ordered:
-            for source in product_manifest.component_sources(index[name], index):
+            for source in product_manifest.unit_sources(index[name], index):
                 key = os.path.normpath(str(source))
                 if key not in seen:
                     seen.add(key)

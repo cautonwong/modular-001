@@ -137,7 +137,7 @@ def firmware_targets(root):
     found = []
     targets_root = root / "targets"
     for line in sorted(targets_root.iterdir()):
-        if not line.is_dir() or line.name == "host":
+        if not line.is_dir():
             continue
         candidates = [line]
         candidates += sorted(path for path in line.iterdir() if path.is_dir())
@@ -236,8 +236,15 @@ def source_claims(index):
             for source in candidates:
                 if source.suffix == ".c":
                     raw.setdefault(os.path.normpath(str(source)), set()).add(name)
-        for source in product_manifest.component_sources(component, index):
+        for source in product_manifest.unit_sources(component, index):
             delivered.setdefault(os.path.normpath(str(source)), set()).add(name)
+    # A module exclusion is still an owned, declared path: the product build
+    # compiles some of them explicitly (the IDIS SoC list), so they must count
+    # as declared even though no unit delivers them.
+    for excluded in product_manifest.modules.registry(
+            ROOT / "tools/module_excludes.txt"):
+        raw.setdefault(os.path.normpath(str(ROOT / excluded)), set()).add(
+            "module-exclude")
     return raw, delivered
 
 
@@ -312,7 +319,7 @@ def accounting_errors(scope, declared, index):
     """
     errors = []
     for name in sorted(scope):
-        for source in product_manifest.component_sources(index[name], index):
+        for source in product_manifest.unit_sources(index[name], index):
             key = os.path.normpath(str(source))
             if key in declared or compiled_in(key):
                 continue
@@ -330,7 +337,7 @@ def non_firmware_errors(product_file, index):
         return errors
     manifest_sources = set()
     for name in components:
-        for source in product_manifest.component_sources(index[name], index):
+        for source in product_manifest.unit_sources(index[name], index):
             manifest_sources.add(os.path.normpath(str(source)))
     selection = data["selection"]
     selected = (list(selection.get("domains", []))
@@ -341,7 +348,7 @@ def non_firmware_errors(product_file, index):
         if component is None:
             errors.append(f"{product}: unknown component {name}")
             continue
-        for source in product_manifest.component_sources(component, index):
+        for source in product_manifest.unit_sources(component, index):
             if os.path.normpath(str(source)) not in manifest_sources:
                 errors.append(
                     f"{product}: {name} source {show(source)} is not in the "
@@ -353,7 +360,7 @@ def non_firmware_errors(product_file, index):
 
 def check():
     errors = []
-    index = product_manifest.component_index()
+    index = product_manifest.unit_index()
     raw_claims, delivered_claims = source_claims(index)
     non_firmware = load_baseline(BASELINE)
     firmware, mapping_errors = firmware_products(ROOT)
@@ -510,7 +517,6 @@ def self_check():
             "", encoding="utf-8")
         (root / "targets/metering/iar_target/product.toml").write_text(
             'name = "demo_legacy"\n', encoding="utf-8")
-        (root / "targets/host").mkdir()
         firmware, errors = firmware_products(root)
         expected = {"demo_product": ("ninja", "build/ci-cmake_target",
                                      "metering/cmake_target"),

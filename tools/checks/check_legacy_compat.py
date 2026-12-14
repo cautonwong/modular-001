@@ -2,7 +2,7 @@
 """Lock the frozen legacy EEPROM corpus to the persistence schema.
 
 The State Grid meter must keep reading EEPROM blocks written by the legacy
-firmware. `components/protocol/schemas/persistence.yaml` owns the layout and
+firmware. `modules/nd-profiles-stategrid/schemas/persistence.yaml` owns the layout and
 its golden bytes; `hx schema` generates the offset `_Static_assert`s and the
 same golden array into `nd_persist_layout.h`. This checker compares all three
 copies byte for byte so a schema, generator or corpus edit cannot drift.
@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA = ROOT / "components/protocol/schemas/persistence.yaml"
+SCHEMA = ROOT / "modules/nd-profiles-stategrid/schemas/persistence.yaml"
 HEADER = ROOT / "components/profiles/stategrid_single/object/generated/nd_persist_layout.h"
 CORPUS = ROOT / "targets/metering/stategrid_single/legacy_compat"
 

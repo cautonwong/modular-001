@@ -2,7 +2,7 @@
 
 日期：2026-11-23。实现：`components/profiles/idis_pack3/cosem/classes/nd_ic_demand.c` 的
 `nd_ic_demand_save` / `nd_ic_demand_load`；两个 target 各一份相同源码，由
-W2-01a 合并成单目标后由 `check:components`、`check:product-callers` 与验收守护。测试：`targets/metering/idis_single/tests/unit/test_idis_demand.c`。
+W2-01a 合并成单目标后由 `check:units`、`check:product-callers` 与验收守护。测试：`targets/metering/idis_single/tests/unit/test_idis_demand.c`。
 
 ## 1. 记录布局
 

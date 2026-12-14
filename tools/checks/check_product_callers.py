@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import check_components
+import check_units
 import check_product_component_usage as usage
 import product_manifest
 
@@ -148,17 +148,17 @@ def public_entries(root, component, typedefs):
 
 
 def include_paths(path, projects, root):
-    """Headers and sources a file includes, resolved like check_components."""
+    """Headers and sources a file includes, resolved like check_units."""
     includes = []
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return includes
     for line in text.splitlines():
-        match = check_components.INCLUDE.match(line)
+        match = check_units.INCLUDE.match(line)
         if not match:
             continue
-        resolved = check_components.resolve_include(
+        resolved = check_units.resolve_include(
             str(path), match.group(1), projects, root)
         if resolved is not None:
             includes.append(Path(resolved))
@@ -254,9 +254,9 @@ def owned_by(path, owned):
 
 
 def verification(path, root):
-    """Tests, formal harnesses, and the host runner ship no firmware."""
+    """Tests and formal harnesses ship no firmware."""
     parts = path.relative_to(root).parts
-    return bool({"tests", "formal"} & set(parts)) or parts[:2] == ("targets", "host")
+    return bool({"tests", "formal"} & set(parts))
 
 
 def product_targets(product, spec, root):
@@ -311,11 +311,11 @@ def evaluate(component_name, component, closure, declarations, typedefs,
 
 
 def check():
-    index = product_manifest.component_index()
+    index = product_manifest.unit_index()
     components = {component["name"]: component
-                  for component in check_components.discover(ROOT)}
+                  for component in check_units.discover(ROOT)}
     typedefs = header_typedefs(ROOT)
-    projects = check_components.ewp_projects(ROOT)
+    projects = check_units.ewp_projects(ROOT)
     declarations = header_declarations(ROOT, components.values(), typedefs)
     firmware, errors = usage.firmware_products(ROOT)
     errors = list(errors)
@@ -367,8 +367,8 @@ def tree_check():
         (root / "targets" / "one" / "tests" / "test_one.c").write_text(
             '#include "domains/d/d.h"\n'
             "void test(void) { nd_d(); }\n", encoding="utf-8")
-        (root / "targets" / "host").mkdir(parents=True)
-        (root / "targets" / "host" / "host_main.c").write_text(
+        (root / "tests" / "host").mkdir(parents=True)
+        (root / "tests" / "host" / "host_main.c").write_text(
             '#include "domains/d/d.h"\n'
             "void host(void) { nd_d(); }\n", encoding="utf-8")
         (root / "targets" / "two" / "app").mkdir(parents=True)
@@ -386,10 +386,10 @@ def tree_check():
             root / "domains" / "c" / "c.c").read_text(encoding="utf-8")
         test_text = (root / "targets" / "one" / "tests" / "test_one.c").read_text(
             encoding="utf-8")
-        host_text = (root / "targets" / "host" / "host_main.c").read_text(
+        host_text = (root / "tests" / "host" / "host_main.c").read_text(
             encoding="utf-8")
         closure[(root / "targets" / "one" / "tests" / "test_one.c").resolve()] = test_text
-        closure[(root / "targets" / "host" / "host_main.c").resolve()] = host_text
+        closure[(root / "tests" / "host" / "host_main.c").resolve()] = host_text
         for path in closure:
             if path.parent.name == "two":
                 print("product callers self-check failed: cross-product source "

@@ -91,8 +91,8 @@ target 内部地址。
 
 ## 5. 门禁
 
-- `check_platform_boundary.py` 无新增 baseline。
-- `check_components.py` 通过，application 不再 include target 头。
+- `check:platform` 无新增 baseline。
+- `check:units` 通过，application 不再 include target 头。
 - stategrid `firmware_sim` 和 `firmware_acceptance` 通过。
 - 记录读取和冻结的现有验收用例保持绿色。
 

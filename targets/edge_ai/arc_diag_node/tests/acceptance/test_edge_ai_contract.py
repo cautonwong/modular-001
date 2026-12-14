@@ -159,9 +159,8 @@ def real_ed25519(ctx):
     assert "memcmp(public_key" not in fixture, (
         "fixture still compares a recorded vector instead of verifying")
 
-    component = read(repo / "components/security/ed25519/component.yaml")
-    assert "name: security.ed25519" in component
-    assert "layer: security" in component
+    component = read(repo / "modules/nd-core/module.cmake")
+    assert "hfp_module_unit(security.ed25519 security)" in component
 
     tests = read(repo / "tests/unit/test_ed25519.c")
     assert "8032" in tests

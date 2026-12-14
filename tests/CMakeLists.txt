@@ -190,14 +190,14 @@ target_include_directories(blade_services PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_services PUBLIC blade_domain)
 
 add_library(blade_target_host STATIC
-    ${BLADE_ROOT}/targets/host/composition.c
+    ${BLADE_ROOT}/tests/host/composition.c
 )
 target_link_libraries(blade_target_host PUBLIC blade_services blade_infra blade_target_stategrid blade_components)
 
-add_executable(host_runner ${BLADE_ROOT}/targets/host/host_main.c)
+add_executable(host_runner ${BLADE_ROOT}/tests/host/host_main.c)
 target_link_libraries(host_runner PRIVATE blade_target_host)
 
-add_executable(idis_host_runner ${BLADE_ROOT}/targets/host/idis_host_main.c)
+add_executable(idis_host_runner ${BLADE_ROOT}/tests/host/idis_host_main.c)
 target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_components blade_infra)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS

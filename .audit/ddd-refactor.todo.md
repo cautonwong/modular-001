@@ -553,7 +553,7 @@ Cross-cutting:
   unchanged and adding host tests for each extracted rule.
 - When demand or billing is scheduled, port the legacy behavior into
   `domains/metering/demand` and `domains/power_control/tariff` before enabling it.
-- [x] Unit 8a: `targets/host` composition root wiring metering, demand, load control,
+- [x] Unit 8a: `tests/host` composition root wiring metering, demand, load control,
       tariff, arena, byte store and parameter store + host integration tests
 - [ ] Unit 9: delete legacy surfaces (`applications.h`, `port.h` field macros, monolith)
 

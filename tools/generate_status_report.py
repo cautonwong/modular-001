@@ -80,15 +80,15 @@ def document(elf_budgets: dict | None = None,
                 "title": "G1 build graph, compiler and schema gates",
                 "status": "pass",
                 "evidence": [
-                    "tools/ci_matrix.py fixed gates: check:components, "
+                    "tools/ci_matrix.py fixed gates: check:modules, check:units, "
                     "check:layers, check:build-visibility, "
-                    "check:component-standard, check:ci-registry, "
+                    "check:ci-registry, "
                     "check:status-report",
                     ".local/linux-x86_64/bin/hx schema self-check (24 "
                     "fixtures) and hfp-bundle verify (7 generated files + "
                     "3 aux .inc tables)",
                     ".local/linux-x86_64/bin/hx schema verify "
-                    "components/protocol/schemas/ipc_amp.yaml, "
+                    "modules/nd-core/schemas/ipc_amp.yaml, "
                     "mod_abi.yaml and modbus_bms.yaml",
                 ],
                 "sub_items": [],

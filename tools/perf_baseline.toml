@@ -5,13 +5,13 @@
 [deterministic]
 eeprom_reads = 21
 passes = 600
-param_probes_total = 115215
+param_probes_total = 4357
 param_ids = 586
 firmware_sim_pass_count = 600
 sg_report_eeprom_reads_per_pass = 0.035
-sg_param_lookup_probes_avg = 196.612628
+sg_param_lookup_probes_avg = 7.435154
 [crc]
 noise_percent = 35
 dl698_crc16_ns_per_128b = 763.437
 [visibility]
-sim_wall_ms = 421.281
+sim_wall_ms = 250.649

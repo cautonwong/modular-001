@@ -1,0 +1,5 @@
+name: nd-proto-dlms
+build:
+  cmake: modules/nd-proto-dlms/module.cmake
+  depends:
+    - nd-core

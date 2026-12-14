@@ -62,7 +62,7 @@ for rel in "${files[@]}"; do
     fi
 done
 rm -f "$errors"
-if ! python3 "$root/tools/checks/check_components.py"; then
+if ! python3 "$root/tools/checks/check_units.py"; then
     status=1
 fi
 if ! python3 "$root/tools/checks/check_platform_boundary.py"; then

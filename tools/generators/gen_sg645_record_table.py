@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the 645 record/load DI row table from the protocol schema.
 
-components/protocol/schemas/stategrid_645.yaml is the only source. hx does
+modules/nd-profiles-stategrid/schemas/stategrid_645.yaml is the only source. hx does
 not emit these rows (it compiles the DI parameter entries only), so this
 small schema-fed generator turns the ``record_column_sets`` and
 ``record_reads`` sections into a const table and const capture arrays.
@@ -18,7 +18,7 @@ import sys
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA = ROOT / "components/protocol/schemas/stategrid_645.yaml"
+SCHEMA = ROOT / "modules/nd-profiles-stategrid/schemas/stategrid_645.yaml"
 OUTPUT = (ROOT / "targets/metering/stategrid_single/protocol645/generated"
           / "nd_sg645_record_table.inc")
 PACKAGES = {"NORMAL": 0, "FREEZE": 1, "LOAD": 2}

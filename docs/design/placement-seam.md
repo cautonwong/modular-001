@@ -25,7 +25,7 @@ wave 按所有权执行；守卫只检查所有权不变式，不再为单个 fi
 
 ## 2. 所有权表
 
-层级规则以 `tools/checks/check_components.py` 的 `FORBIDDEN` 为准（见第 3 节）。
+层级规则以 `tools/checks/check_units.py` 的 `FORBIDDEN` 为准（见第 3 节）。
 “端口”一律消费者定义、`void *ctx` 不透明、组合根绑定一次。
 
 | 项 | 当前文件 | 目标层/组件 | 接口或端口 | wave |
@@ -48,7 +48,7 @@ infra。按“规则以 FORBIDDEN 为准”，W2 把它放 `components/services/
 （application 允许 include services）。若要回到 `components/security`，须先单独评审
 修改 FORBIDDEN，不能在搬迁里顺手放宽。
 
-## 3. 层级规则（check:components 的 FORBIDDEN）
+## 3. 层级规则（check:units 的 FORBIDDEN）
 
 | 层 | 禁止 include |
 | --- | --- |
@@ -129,8 +129,8 @@ IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保
 
 ## 6. 守卫模型
 
-- 结构规则：`check:layers`、`check:components`（FORBIDDEN + manifest
-  dependencies）保持唯一结构门禁；不加 per-finding 例外。
+- 结构规则：`check:layers`、`check:units`（FORBIDDEN + unit
+  依赖）保持唯一结构门禁；不加 per-finding 例外。
 - 新守卫 `check:product-callers`（`tools/checks/check_product_callers.py`）：只对固件产品
   （由 target 的 CMake `PRODUCT` 或 IAR 项目派生）建立产品闭包（`product.toml`
   解析出的组件 `.c` + 该产品 target 目录下的 `.c`，扣除 tests 和构建目录）。非
@@ -177,10 +177,10 @@ IDIS 因此不再携带 698-only 代码（C6.2 的 IDIS 半边）。comm_plc 保
    structs/dead-code/mutable 按实际 `--update`；无新增例外。
 4. 新增守卫（如 `check:product-callers`）先有 self-check 负例和正例，再进
    `ci_matrix.py`。
-5. 清单：product.toml、IAR .ewp、tests/CMakeLists、component.yaml 与源码同
-   commit 更新；`firmware_sim_manifest.py` 输出无死路径。
-6. 组件收尾：wave 结束时删除原组件的 component.yaml 与空目录，不留空组件；
-   tools 里的分析元数据同步改到新路径，grep 全仓（排除历史设计记录）无旧路径。
+5. 清单：product.toml、IAR .ewp、tests/CMakeLists、owning module 的
+   `module.cmake` 与源码同 commit 更新；`firmware_sim_manifest.py` 输出无死路径。
+6. unit 收尾：wave 结束时删除原 unit 的 `hfp_module_source` 行与空目录，不留空
+   unit；tools 里的分析元数据同步改到新路径，grep 全仓（排除历史设计记录）无旧路径。
 
 最终状态：`tools/domain_purity_baseline.txt` 为空（或只剩带 reason/到期日/
 批准人的语义例外），`check:product-callers` 基线为空，所有固件 product 闭包自洽，

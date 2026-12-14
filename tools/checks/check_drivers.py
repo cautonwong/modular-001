@@ -2,14 +2,18 @@
 """Enforce the device-driver boundary under infra/drivers.
 
 Drivers talk to a bus injected by the board. They must not reach into the
-legacy kernel, the target tree or a SoC header, and every driver directory
-carries its own component manifest. See docs/guides/device-driver.md.
+legacy kernel, the target tree or a SoC header, and every driver directory is a
+declared platform-layer unit in a module descriptor. See
+docs/guides/device-driver.md.
 """
 from __future__ import annotations
 
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import modules
 
 ROOT = Path(__file__).resolve().parents[2]
 DRIVERS = ROOT / "infra" / "drivers"
@@ -49,17 +53,24 @@ def driver_dirs() -> list[Path]:
 def main() -> int:
     errors: list[str] = []
     files = 0
+    units = modules.index(ROOT).values()
+    owner = {source: unit for unit in units for source in unit["paths"]}
     for directory in driver_dirs():
         sources = sorted(directory.glob("*.[ch]"))
         if not sources:
             continue
-        manifest = directory / "component.yaml"
-        if not manifest.is_file():
-            errors.append(f"{directory.relative_to(ROOT)}: missing component.yaml")
+        rel = directory.relative_to(ROOT).as_posix()
+        declared = {owner[f"{rel}/{path.name}"]["name"]
+                    for path in sources if f"{rel}/{path.name}" in owner}
+        if not declared:
+            errors.append(f"{rel}: no module unit declares this driver")
+        elif len(declared) > 1:
+            errors.append(f"{rel}: split across units {sorted(declared)}")
         else:
-            text = manifest.read_text(encoding="utf-8", errors="replace")
-            if "layer: platform" not in text:
-                errors.append(f"{manifest.relative_to(ROOT)}: layer must be platform")
+            name = declared.pop()
+            unit = next(entry for entry in units if entry["name"] == name)
+            if unit["layer"] != "platform":
+                errors.append(f"{rel}: {name} layer must be platform")
         for path in sources:
             files += 1
             rel = path.relative_to(ROOT)

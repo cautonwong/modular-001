@@ -25,7 +25,7 @@ under `--strict`). Do not claim real dual-core execution.
 ## Cross-core contract
 
 `components/ipc/amp` provides the static opaque mailbox: one cache-line POD
-message (`nd_ipc_msg_t`, schema `components/protocol/schemas/ipc_amp.yaml`),
+message (`nd_ipc_msg_t`, schema `modules/nd-core/schemas/ipc_amp.yaml`),
 two SPSC rings with free-running indices, explicit DMB/DSB barriers and weak
 cache/doorbell hooks (`nd_port_ipc_dcache_clean`, `nd_port_ipc_dcache_inv`,
 `nd_port_ipc_doorbell_ring`) that `board/board.c` overrides for `SEV`.
@@ -55,7 +55,7 @@ python3 tools/check_elf_budgets.py --build-root <scratch>/hfp-build/w3-02-dual-c
 Measured ceilings live in `tools/elf_budgets.toml` (`rom_tolerance = 0`):
 Core 0 6,432 B ROM / 2,576 B RAM+stack; Core 1 2,088 B ROM / 352 B RAM+stack.
 The W4-04 table-driven Modbus server (`components/protocol/modbus`, schema
-`components/protocol/schemas/modbus_bms.yaml`) replaces the target-local
+`targets/energy_control/bms_pcs_dualcore/schemas/modbus_bms.yaml`) replaces the target-local
 8-byte codec and accounts for the +1,168 B ROM / +92 B RAM+stack delta.
 
 ## Gaps

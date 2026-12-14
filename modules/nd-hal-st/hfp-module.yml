@@ -1,0 +1,3 @@
+name: nd-hal-st
+build:
+  cmake: modules/nd-hal-st/module.cmake

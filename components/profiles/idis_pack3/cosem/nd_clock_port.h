@@ -4,7 +4,7 @@
 #include "components/protocol/dlms/include/nd_axdr.h"
 
 /* IDIS clock view. Possible implementations: targets/metering/idis_single/app/main.c and the host fixture in
- * targets/host/idis_host_main.c. -fstack-usage: callees are those two. */
+ * tests/host/idis_host_main.c. -fstack-usage: callees are those two. */
 typedef struct {
     void *ctx;
     int (*read)(void *ctx, nd_dlms_datetime_t *now);

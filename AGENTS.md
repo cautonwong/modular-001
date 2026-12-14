@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> 2026-12-10 ADR-0009 已接受：目标架构为 module-only，`component` 概念退役；开发期仍单仓，物理拆仓按 ADR-0009 的触发条件推进。与下文 component 术语冲突时以 ADR-0009 为准。
+
 本文件只写需要判断力、且暂时无法自动化的约束。能写成检查的，一律进工具和 CI。
 规则集中在这里，其他文档只链接，不复制。结构总览先读 `ARCHITECTURE.md`，
 本文只写判断规则。
@@ -34,7 +36,7 @@
 | user alloc：全局和静态可写变量只允许在 targets/ 下定义 | `check:user-alloc`：按链接镜像的 SHF_ALLOC+SHF_WRITE 输出段取 OBJECT 符号，用链接 map 的地址区间归属到定义源；gc 丢掉的符号不计，vendor 豁免，baseline 只降 |
 | 旧端口绑定 guard | `check:port-bindings-sim` 和 `meter_electricity_single_phase_cn:port-bindings`：表内有行时对比链接 ELF 的直接 `bl`/`call` 边，0 次、多次、调用者不符或仅间接调用即失败；产品无行时扫描 ELF 函数符号，任何 `nd_`、`stategrid_`、`dl698_` 或 `resource_tool_` 前缀的 `*_bind` 符号即失败 |
 | 设计记录和计划不引用临时证据 | `check:doc-evidence` 拒绝 charter、`docs/` 和 target README 里的临时或仓库外路径（临时目录、主目录、Windows 路径） |
-| 依赖方向、端口与组合根 | `check:layers`、`check:components`；后者对 manifest 依赖和解析后的 include 图做 DFS 环检测与传递 BFS 越层检测，失败时打印完整路径；例外只能登记 FORBIDDEN 边，未被用到即失败 |
+| 依赖方向、端口与组合根 | `check:layers`、`check:modules`、`check:units`；`check:modules` 校验 module DAG、descriptor、source coverage 和声明边，`check:units` 对解析后的 include 图做 DFS 环检测与传递 BFS 越层检测；例外只能登记 FORBIDDEN 边，未被用到即失败 |
 | 协议行数只降 | `check:protocol-size` 对比 `tools/protocol_size_baseline.txt` 的逐文件与 `total` 上限（范围 `components/protocol/dl698` + `dl645`，不含 DLMS）；新文件超过 200 行必须登记；终态上限 <3,000。W4-02 实测 total 5,494 / code_loc 4,861（基线 5,936 / 5,200），未达该单元的 4,700 / 4,100 过渡 bar；<3,000 需要后续 SoA 统一派发引擎（生成的数据面表替代按对象类手写的 dispatch/编码路径），不得靠删空行、删注释或移出目录达成 |
 | 目录形状棘轮 | `check:folder-shape`：同一目录里 `x_` 前缀有 2 个以上兄弟且无 `x/` 子目录即违规；超过 50 个源文件的目录只告警；baseline 只降 |
 | 证据与输入同步 | `check:evidence-stale`：输入 digest 变而 revision 不变、revision 变而 digest 不变都失败；`--write` 同 revision 需 `--reason` |
@@ -135,17 +137,17 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
   core/domains/services，`components/protocol` 可依赖 core/domains/services/
   protocol；`infra` 放 SoC、驱动、板级和 RTOS；`targets` 是产品组合根。
   `application/` 层已删除（用例编排在 `components/services`，协议适配在
-  `components/protocol`）；`check:components` 与 `check:layers` 对
+  `components/protocol`）；`check:units` 与 `check:layers` 对
   `application/`、`application/ports`、`application/adapters` 的路径和 include
-  直接失败。门禁是 `check:layers` 和 `check:components`。
+  直接失败。门禁是 `check:layers`、`check:modules` 和 `check:units`。
 - 限界上下文之间通过消费者定义的端口交互。端口用 `void *ctx` 不透明上下文，
   在组合根绑定一次。没有设备驱动模型、`device_ops` 表或驱动注册表。
 - 目录结构表达边界。能用依赖图、include 方向、命名和清单检查强制的，不在本文
-  重复。见 `docs/platform-layout.md`、`docs/guides/component-standard.md`、
+  重复。见 `docs/platform-layout.md`、`docs/guides/module-standard.md`、
   `docs/guides/port-binding.md`。
-- 产品构建的 domain 源列表从 `product.toml` 经
+- 产品构建的源列表从 `targets/<line>/<product>/module.cmake` 经
   `tools/product_manifest.py --cmake` 解析，CMake 不再 GLOB 目录。清单里没有的
-  组件不会进固件；加组件先改 `product.toml`。
+  unit 不会进固件；加 unit 先改对应 module/product descriptor。
 - 不新增可变全局。端口和聚合通过构造注入。public 头必须独立可编译。
 - 协议行为以 698 规范和现有语料为准，645 以语料和验收矩阵为准。实现与规范或
   语料不一致时，在代码注释给条款号或语料用例位置；有意偏离写理由。执行：评审项
@@ -172,8 +174,8 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 
 代码落地、自动化就位后删除对应条目。
 
-- [x] include 边界与分层方向。`tools/checks/check_layers.py`、`tools/checks/check_components.py`。
-- [x] 组件命名、版本、层和路径。`tools/checks/check_component_standard.py`。
+- [x] include 边界与分层方向。`tools/checks/check_layers.py`、`tools/checks/check_units.py`。
+- [x] 模块命名、层和路径。`tools/checks/check_modules.py`（12 个 module descriptor、unit 层与 source coverage）。
 - [x] 函数原型、Cortex-M0 严格编译。`tools/checks/check-arm.sh`。
 - [x] 禁用可变全局和跨层内核类型。`tools/checks/check_target_kernel.py`、
   `tools/checks/check_platform_boundary.py`。
@@ -196,7 +198,7 @@ treatment（修复后）同一命令，比较原始产物，只给 `VERIFIED`、
 - 分层、端口与归属。`ARCHITECTURE.md`。
 - 验证分层与盲区。`docs/guides/verification.md`。
 - 平台布局与门禁。`docs/platform-layout.md`。
-- 组件标准。`docs/guides/component-standard.md`。
+- module 与 unit 标准。`docs/guides/module-standard.md`。
 - 基础层。`docs/guides/foundation.md`。
 - 端口写法。`docs/guides/port-binding.md`。
 - 验收用例。`docs/guides/acceptance-case.md`。

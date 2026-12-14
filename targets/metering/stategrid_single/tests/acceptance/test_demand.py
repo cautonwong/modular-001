@@ -128,7 +128,7 @@ def demand_sources(ctx):
     sys.path.insert(0, str(ROOT / "tools"))
     import product_manifest  # noqa: E402
 
-    index = product_manifest.component_index()
+    index = product_manifest.unit_index()
     product = ROOT / "targets/metering/stategrid_single/product.toml"
     groups, errors = product_manifest.product_sources(product, index)
     assert not errors, errors

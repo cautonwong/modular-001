@@ -1,0 +1,7 @@
+name: nd-profiles-stategrid
+build:
+  cmake: modules/nd-profiles-stategrid/module.cmake
+  depends:
+    - nd-core
+    - nd-proto-dl645
+    - nd-proto-dl698

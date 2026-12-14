@@ -1,0 +1,17 @@
+# module|path|reason-token  (reason tokens: tools/module_exclude_reasons.txt)
+# Every tracked source a module does not compile is listed here.
+nd-core|components/storage/engine/block_memory.c|host-only
+nd-core|components/storage/memory/byte_store.c|not-in-shipping-image
+nd-core|components/storage/memory/file_store.c|not-in-shipping-image
+nd-core|components/storage/memory/parameter_store.c|not-in-shipping-image
+nd-core|infra/soc/v85xxp/v8500/nd_v8500_irq.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_adc_tiny.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_comp.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_crypt.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_i2c.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_iso7816.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_pwm.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_spi.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_u32k.c|vendor-superset
+nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_version.c|vendor-superset
+nd-core|targets/metering/stategrid_single/protocol645/ctl_11_read03.c|not-in-shipping-image

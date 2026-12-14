@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "module": "nd-profiles-stategrid",
+  "inputs": [
+    {
+      "module": "nd-profiles-stategrid",
+      "path": "persistence.yaml",
+      "sha256": "4c19d7cb88b8ebbaf576cf3f48bbfedef13f009d06a1c45bcc0efd7e642b1933"
+    },
+    {
+      "module": "nd-profiles-stategrid",
+      "path": "stategrid_645.yaml",
+      "sha256": "a1f88945d2988ae73a60adda5e87ac554e07c7ec7989fc6dac59aae3902f437d"
+    },
+    {
+      "module": "nd-profiles-stategrid",
+      "path": "stategrid_698.yaml",
+      "sha256": "3e32186b2751c0e0806bdc91e824e986f65ee64017ab8773e499c08ff830e12d"
+    }
+  ],
+  "outputs": []
+}

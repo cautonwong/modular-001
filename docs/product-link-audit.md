@@ -1,5 +1,8 @@
 # product-link 源例外清零（2026-11-23）
 
+> 历史记录（2026-11-23）。文中 `check_components.py` 是当时的门禁；W6-00 后由
+> `check:modules`/`check:units` 取代，见 `docs/guides/module-standard.md`。
+
 原审计（同日早些时候）报 14 条 source 例外：两个 IDIS 产品各 7 条，全部
 justified。评审决定采用产品级源选择（Option A）清零。
 

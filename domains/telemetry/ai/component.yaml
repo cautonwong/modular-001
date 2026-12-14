@@ -1,6 +1,0 @@
-name: domain.telemetry.ai
-version: 0.1.0
-layer: domain
-paths: [domains/telemetry/ai]
-dependencies: []
-legacy: false

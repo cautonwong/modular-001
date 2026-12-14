@@ -14,18 +14,17 @@
 
 ```
 infra/drivers/storage/eeprom/
-  component.yaml
   eeprom.h
   eeprom.c
 tests/unit/test_eeprom.c
 ```
 
-```yaml
-name: driver.storage_eeprom
-version: 0.1.0
-layer: platform
-paths: [infra/drivers/storage/eeprom]
-dependencies: []
+驱动 unit 在 `modules/nd-core/module.cmake` 声明（`platform` 层），逐文件列源：
+
+```
+hfp_module_unit(driver.storage_eeprom platform)
+hfp_module_source(driver.storage_eeprom infra/drivers/storage/eeprom/eeprom.c)
+hfp_module_source(driver.storage_eeprom infra/drivers/storage/eeprom/eeprom.h)
 ```
 
 驱动不依赖 SoC 组件。总线是函数指针，由 board 注入。

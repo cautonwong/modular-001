@@ -95,7 +95,7 @@ C6.3 和 W5 行）。
 - 门禁：`stategrid_meter:mbase`（`tools/checks/check_mbase_access.py`）、
   `check:meter-record`（`tools/generators/gen_meter_record.py --check`）、
   `stategrid_meter:instance`（`tools/checks/check_instance_boundary.py`）、
-  `check:layers`、`check:components`。
+  `check:layers`、`check:units`。
 - 测试：`test_meter_base_view` 覆盖 34 个 vtable 项的读写、索引、字节和 save
   映射；W5 的 firmware acceptance 覆盖 ACC-MET、ACC-EVT、ACC-LC
   （`docs/design/placement-seam.md` W5 行）。

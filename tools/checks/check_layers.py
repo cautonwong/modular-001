@@ -26,7 +26,6 @@ ALLOWED = {
 SYSTEM_HEADERS = {"stdint.h", "stddef.h", "stdbool.h", "string.h"}
 FORBIDDEN_ALLOC = re.compile(r"\b(malloc|calloc|realloc|free|strdup)\s*\(")
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
-HARNESS_TARGET = "host"
 
 
 def layer_of(rel_path):
@@ -52,11 +51,9 @@ def banned(rel_posix):
 
 
 def owner_of(rel_posix):
-    """targets/<line>/<product>/... -> (line, product); host harness -> None."""
+    """targets/<line>/<product>/... -> (line, product)."""
     parts = rel_posix.split("/")
     if len(parts) >= 3 and parts[0] == "targets":
-        if parts[1] == HARNESS_TARGET:
-            return None
         return parts[1], parts[2]
     return None
 
@@ -148,7 +145,6 @@ def self_check():
         target_cases = (
             ("targets/metering/a/app/x.h", True, "targets/metering/a/app/case.c"),
             ("targets/metering/b/app/x.h", False, "targets/metering/a/app/case.c"),
-            ("targets/host/x.h", True, "targets/host/case.c"),
         )
         for target, accepted, rel in target_cases:
             with open(path, "w", encoding="utf-8") as handle:

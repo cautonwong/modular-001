@@ -1,12 +1,12 @@
 {
-  "elf_budgets_sha256": "0c61e8d56513f977888ff38dc073c07b76ccf8af92a7983722fb3a4c1a0ac26c",
+  "elf_budgets_sha256": "a6eed8fbf372b6398631965559f09fa863b22f170fa4c3f0f3bc2e5b9ec99f8c",
   "endstate": "v0.7",
   "gates": [
     {
       "evidence": [
-        "tools/ci_matrix.py fixed gates: check:components, check:layers, check:build-visibility, check:component-standard, check:ci-registry, check:status-report",
+        "tools/ci_matrix.py fixed gates: check:modules, check:units, check:layers, check:build-visibility, check:ci-registry, check:status-report",
         ".local/linux-x86_64/bin/hx schema self-check (24 fixtures) and hfp-bundle verify (7 generated files + 3 aux .inc tables)",
-        ".local/linux-x86_64/bin/hx schema verify components/protocol/schemas/ipc_amp.yaml, mod_abi.yaml and modbus_bms.yaml"
+        ".local/linux-x86_64/bin/hx schema verify modules/nd-core/schemas/ipc_amp.yaml, mod_abi.yaml and modbus_bms.yaml"
       ],
       "id": "G1",
       "status": "pass",
@@ -62,7 +62,7 @@
         },
         {
           "item": "ADR-0008 State Grid dual-protocol floor",
-          "reason": "State Grid ROM 190,124 B exceeds the 100 KiB budget and protocol LOC 5,692 total sits above the <3,000 SoA floor; the RAM closure is complete (static 24,788 B + stack 1,396 B = 26,184 B = 79.9%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
+          "reason": "State Grid ROM 189,728 B exceeds the 100 KiB budget and protocol LOC 5,692 total sits above the <3,000 SoA floor; the RAM closure is complete (static 24,788 B + stack 1,396 B = 26,184 B = 79.9%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
           "status": "deferred"
         }
       ],

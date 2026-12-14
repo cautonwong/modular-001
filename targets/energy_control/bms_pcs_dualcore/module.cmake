@@ -1,0 +1,16 @@
+# targets/energy_control/bms_pcs_dualcore: product-owned units (W6-02).
+
+hfp_module_unit(target.energy_control.bms_pcs_dualcore product)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board.h)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/FreeRTOSConfig.h)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/app_core.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/hfp_rtos_app.h)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/image_stub.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/main.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core1/entry_baremetal.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core1/protection.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core1/protection.h)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/entry_freertos.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/freertos_entry.h)

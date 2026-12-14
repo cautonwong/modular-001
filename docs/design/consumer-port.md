@@ -101,7 +101,7 @@ display、freeze、event 这类内部模块不 include 协议端口，也不复�
 - 端口结构。它是固定接口，不是按 key 查找。
 - 组合根里的显式 `switch` 或 `if`。
 - 构建期生成器生成的显式 `switch`。生成物签入、可 review，运行时没有表。
-- 不是分派的 const 数据。引脚表、校准表、布局表、`product.toml`、`component.yaml`。
+- 不是分派的 const 数据。引脚表、校准表、布局表、`product.toml`、`hfp-module.yml`。
 
 端口和表的区别。
 
@@ -123,7 +123,7 @@ display、freeze、event 这类内部模块不 include 协议端口，也不复�
 
 - 消费者只 include 自己的端口头和 foundation。协议 include domain 必须失败。
 - 组合根 include 端口头和实现。它是唯一同时认识两边的地方。
-- `check:components` 和 `check:layers` 的方向检查覆盖消费者到实现的反向 include，按组件的 layer 判定。
+- `check:units` 和 `check:layers` 的方向检查覆盖消费者到实现的反向 include，按 unit 的 layer 判定。
 - 消费者组件的公开函数由 `check:product-callers` 覆盖。端口方法在组合根的实现由组合根单测和验收覆盖。建议新增端口覆盖测试。
 - 建议新增 `check:dispatch-tables`。扫描协议和 target，拒绝按 OID 或 DI 索引的函数指针数组。当前是评审项，尚未实现。
 - 建议新增端口覆盖测试。枚举消费者支持的 OID 或 DI，和组合根 switch 的 case 集合比对，缺 case 失败。当前是评审项，尚未实现。
@@ -167,7 +167,7 @@ domain 聚合需要存储、分配器和时钟。聚合在自己的头文件里�
 ## 11. 与现有文档的关系
 
 - 端口头的生成模板和 target 适配文件见 `docs/guides/port-binding.md`。
-- 组件目录、清单和接口形状见 `docs/guides/component-standard.md`。
+- 组件目录、unit 和接口形状见 `docs/guides/module-standard.md`。
 - 语义端口和放置设计见 `docs/design/placement-seam.md`。
 - 门禁清单见 `AGENTS.md`。本文不复制门禁表。
 

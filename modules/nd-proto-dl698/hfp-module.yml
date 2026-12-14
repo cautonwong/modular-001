@@ -1,0 +1,5 @@
+name: nd-proto-dl698
+build:
+  cmake: modules/nd-proto-dl698/module.cmake
+  depends:
+    - nd-core

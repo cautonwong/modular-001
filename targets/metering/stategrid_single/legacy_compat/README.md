@@ -10,7 +10,7 @@ The binary files here are the frozen bytes of each persistent block:
   `legacy_energy_restore`. Its field offsets are fixed by the generated
   `_Static_assert`s in
   `components/profiles/stategrid_single/object/generated/nd_persist_layout.h`
-  (source: `components/protocol/schemas/persistence.yaml`).
+  (source: `modules/nd-profiles-stategrid/schemas/persistence.yaml`).
 
 `tools/checks/check_legacy_compat.py` compares the corpus with both the schema
 golden and the generated header on every CI run, with negative fixtures for a

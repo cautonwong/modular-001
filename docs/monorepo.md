@@ -2,6 +2,8 @@
 
 状态：2026-11-10 草案。平台目录和可见性以 `docs/platform-layout.md` 为准，产品线扩展步骤见 `docs/guides/product-platform-extension.md`。
 
+> 2026-12-10：目标拓扑由 ADR-0009 取代。本文件保留为历史设计记录；开发期仍单仓，`component` 术语退役，`module` 是唯一交付边界。
+
 本文回答三个问题：
 
 1. `applications/` 下的协议应用是否保留独立可执行形态。结论是收敛，不保留独立可执行。

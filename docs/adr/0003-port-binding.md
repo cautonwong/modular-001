@@ -4,7 +4,7 @@
 
 ## Status
 
-Accepted。决定已落地，由 `check:layers`、`check:components` 和两个
+Accepted。决定已落地，由 `check:layers`、`check:units` 和两个
 `port-bindings` stage 守护。
 
 ## Context
@@ -95,7 +95,7 @@ Accepted。决定已落地，由 `check:layers`、`check:components` 和两个
 - `docs/architecture.md` §4、§6：消费者定接口、组合根职责。
 - `AGENTS.md` 架构约束：没有设备驱动模型、`device_ops` 表或驱动注册表；端口用
   `void *ctx` 不透明上下文，在组合根绑定一次。
-- 门禁：`check:layers`、`check:components`、`check:port-bindings-sim`、
+- 门禁：`check:layers`、`check:units`、`check:port-bindings-sim`、
   `meter_electricity_single_phase_cn:port-bindings`。
 - `tools/port_bindings.txt` 无行；`tools/port_binding_exceptions.txt` 已删除；
   两个 stage 打印 `0-bind: no guarded *_bind symbol`
