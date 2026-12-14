@@ -15,13 +15,21 @@ set(FREERTOS_KERNEL_DIR
 set(THREADX_KERNEL_DIR
     "$ENV{THREADX_KERNEL_DIR}"
     CACHE PATH "ThreadX 6.4.3 checkout")
+set(HFP_REQUIRE_THREADX "$ENV{HFP_REQUIRE_THREADX}" CACHE BOOL
+    "Fail configuration when the ThreadX 6.4.3 checkout is missing")
 if(NOT EXISTS "${FREERTOS_KERNEL_DIR}/tasks.c")
     message(FATAL_ERROR
         "FreeRTOS kernel not found at ${FREERTOS_KERNEL_DIR}.")
 endif()
-if(NOT EXISTS "${THREADX_KERNEL_DIR}/common/src/tx_initialize_kernel_enter.c")
+if(EXISTS "${THREADX_KERNEL_DIR}/common/src/tx_initialize_kernel_enter.c")
+    set(HFP_HAVE_THREADX ON)
+elseif(HFP_REQUIRE_THREADX)
     message(FATAL_ERROR
         "ThreadX 6.4.3 kernel not found. Set THREADX_KERNEL_DIR to a v6.4.3 checkout.")
+else()
+    set(HFP_HAVE_THREADX OFF)
+    message(STATUS
+        "ThreadX 6.4.3 kernel not found at '${THREADX_KERNEL_DIR}'; skipping core0_threadx. Set THREADX_KERNEL_DIR or -DHFP_REQUIRE_THREADX=ON to require it.")
 endif()
 set(FREERTOS_PORT ${FREERTOS_KERNEL_DIR}/portable/GCC/RISC-V)
 set(THREADX_PORT ${THREADX_KERNEL_DIR}/ports/risc-v64/gnu)
@@ -101,23 +109,25 @@ target_include_directories(hfp_freertos PRIVATE
     ${COMMON}/freestanding
     ${CORE0})
 
-file(GLOB THREADX_COMMON_SOURCES CONFIGURE_DEPENDS
-    ${THREADX_KERNEL_DIR}/common/src/*.c)
-add_library(hfp_threadx OBJECT
-    ${THREADX_COMMON_SOURCES}
-    ${THREADX_PORT}/src/tx_thread_context_save.S
-    ${CORE0}/tx_thread_context_restore.S
-    ${THREADX_PORT}/src/tx_thread_interrupt_control.S
-    ${THREADX_PORT}/src/tx_thread_schedule.S
-    ${THREADX_PORT}/src/tx_thread_stack_build.S
-    ${THREADX_PORT}/src/tx_thread_system_return.S
-    ${THREADX_PORT}/src/tx_timer_interrupt.c)
-target_include_directories(hfp_threadx PRIVATE
-    ${THREADX_KERNEL_DIR}/common/inc
-    ${THREADX_PORT}/inc
-    ${COMMON}/freestanding
-    ${CORE0})
-target_compile_definitions(hfp_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+if(HFP_HAVE_THREADX)
+    file(GLOB THREADX_COMMON_SOURCES CONFIGURE_DEPENDS
+        ${THREADX_KERNEL_DIR}/common/src/*.c)
+    add_library(hfp_threadx OBJECT
+        ${THREADX_COMMON_SOURCES}
+        ${THREADX_PORT}/src/tx_thread_context_save.S
+        ${CORE0}/tx_thread_context_restore.S
+        ${THREADX_PORT}/src/tx_thread_interrupt_control.S
+        ${THREADX_PORT}/src/tx_thread_schedule.S
+        ${THREADX_PORT}/src/tx_thread_stack_build.S
+        ${THREADX_PORT}/src/tx_thread_system_return.S
+        ${THREADX_PORT}/src/tx_timer_interrupt.c)
+    target_include_directories(hfp_threadx PRIVATE
+        ${THREADX_KERNEL_DIR}/common/inc
+        ${THREADX_PORT}/inc
+        ${COMMON}/freestanding
+        ${CORE0})
+    target_compile_definitions(hfp_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+endif()
 
 function(rnc406_executable name linker view)
     add_executable(${name} ${ARGN})
@@ -163,18 +173,20 @@ target_include_directories(core0_freertos PRIVATE
     ${FREERTOS_PORT}
     ${FREERTOS_PORT}/chip_specific_extensions/RV32I_CLINT_no_extensions)
 
-set(RNC406_EXTRA_LIBS hfp_threadx)
-rnc406_executable(core0_threadx ${BOARD}/rnc406_core0.ld
-    ${HFP_VIEW_core0_view}
-    ${CORE0}/entry_threadx.c
-    ${CORE0}/threadx_port.c
-    ${CORE0}/threadx_trap.S
-    ${CORE0}/app_core.c
-    ${COMMON}/support.c)
-target_include_directories(core0_threadx PRIVATE
-    ${THREADX_KERNEL_DIR}/common/inc
-    ${THREADX_PORT}/inc)
-target_compile_definitions(core0_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+if(HFP_HAVE_THREADX)
+    set(RNC406_EXTRA_LIBS hfp_threadx)
+    rnc406_executable(core0_threadx ${BOARD}/rnc406_core0.ld
+        ${HFP_VIEW_core0_view}
+        ${CORE0}/entry_threadx.c
+        ${CORE0}/threadx_port.c
+        ${CORE0}/threadx_trap.S
+        ${CORE0}/app_core.c
+        ${COMMON}/support.c)
+    target_include_directories(core0_threadx PRIVATE
+        ${THREADX_KERNEL_DIR}/common/inc
+        ${THREADX_PORT}/inc)
+    target_compile_definitions(core0_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+endif()
 
 set(RNC406_EXTRA_LIBS "")
 rnc406_executable(core1_baremetal ${BOARD}/rnc406_core1.ld

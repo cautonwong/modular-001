@@ -66,7 +66,8 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<头文件>.h)
 6. 在 `targets/<product>/app` 和 `board/` 里绑定 `nd_clock_port_t`、`nd_store_t`、`nd_measurement_port_t` 等端口。
 7. 加 host 编译冒烟测试。没有硬件的部分用 fake 端口。
 8. RISC-V SoC（例如 RNC406）：`build/toolchain` 写
-   `cmake/toolchains/riscv64-unknown-elf.cmake`，构建环境设置
+   `riscv64-unknown-elf.cmake`（marker 文件的内容是 `cmake/toolchains/` 下的文件名，
+   不是路径），构建环境设置
    `RISCV_TOOLCHAIN_DIR` 指向 `riscv64-unknown-elf` GNU 10.2 工具链。SoC 包用
    `startup.S` 提供 `_start` 和 direct-mode trap entry；芯片相关 ThreadX
    low-level 胶水（mtvec、mtime、trap 包装）放 product target 的 `core0/`，

@@ -1,7 +1,7 @@
 # 整机业务验收矩阵
 
 日期：2026-11-20
-状态：v2.0，166 行业务能力；124 行已覆盖，42 行排除，0 行待补。
+状态：v2.0，169 行业务能力；124 行已覆盖，45 行排除，0 行待补。
 
 ## 1. 目的
 
@@ -96,7 +96,8 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 | 升级 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | P2 |
 | 性能与时序 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | P0 |
 | RN8615 双核平台 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | P0 |
-| 合计 | 166 | 124 | 0 | 0 | 0 | 0 | 42 | |
+| RNC406 参考平台 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | P0 |
+| 合计 | 169 | 124 | 0 | 0 | 0 | 0 | 45 | |
 
 ## 6. 明细矩阵
 
@@ -347,7 +348,13 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 
 | ACC-RN8615-HIL | RN8615 真机启动与调试 | 两块镜像烧录到 RN8615 V2 板 | Core0/Core1 串口与 GDB PC 达到预期，LVD 与继电器极性实测 | X | P0 | 本 worktree 无 HIL；只有构建、链接与 ELF 预算证据 |
 | ACC-RN8615-RENODE | RN8615 指令级仿真 | 加载两镜像到 Renode | WCET、休眠单调性与 Mailbox 唤醒通过 | X | P1 | 本树没有 Nuclei N200/N300 的 Renode 平台模型 |
-| ACC-RN8615-THREADX | RN8615 ThreadX 镜像 | 构建 core0 ThreadX 变体 | 链接真实 ThreadX 内核并运行任务 | X | P1 | GNU RISC-V 端口已链接 core0_threadx.elf（10,568 B）；任务运行与 tick 时序无 HIL/Renode 证据 |
+| ACC-RN8615-THREADX | RN8615 ThreadX 镜像 | 构建 core0 ThreadX 变体 | 链接真实 ThreadX 内核并运行任务 | X | P1 | GNU RISC-V 端口已链接 core0_threadx.elf（10,872 B）；任务运行与 tick 时序无 HIL/Renode 证据 |
+
+### 6.17 RNC406 参考平台
+
+| ACC-RNC406-HIL | RNC406 真机启动与调试 | 四块镜像烧录到 RNC406 参考板 | Core0/Core1 串口与 GDB PC 达到预期，供电、时钟与调试接口实测 | X | P0 | 本 worktree 无 HIL；只有构建、链接与 ELF 预算证据 |
+| ACC-RNC406-RENODE | RNC406 指令级仿真 | 加载四镜像到 Renode | WCET、休眠单调性与 Mailbox 唤醒通过 | X | P1 | 本树没有 Nuclei RNC406 的 Renode 平台模型 |
+| ACC-RNC406-THREADX | RNC406 ThreadX 镜像 | 构建 core0 ThreadX 变体 | 链接真实 ThreadX 内核并运行任务 | X | P1 | GNU RISC-V 端口已链接 core0_threadx.elf（6,600 B）；任务运行与 tick 时序无 HIL/Renode 证据 |
 
 ## 7. 实施顺序
 
@@ -376,7 +383,7 @@ acceptance 用例证明，观察什么外部结果，还缺什么。单元测试
 ## 8. 签收规则
 
 - 一个业务域签收，要求该域所有 P0 行到 `A` 或 `X`，P1 行到 `A` 或 `X`，
-  P2 行有明确排期。全量“所有业务”签收要求 166 行全部到 `A` 或 `X`。
+  P2 行有明确排期。全量“所有业务”签收要求 169 行全部到 `A` 或 `X`。
 - 单元测试不能把一行从 `C/D/E` 提升到 `A`。必须有 acceptance 用例，且判据
   来自外部产物。
 - `A` 行必须稳定通过，不能依赖上一次运行的镜像或真实等待。

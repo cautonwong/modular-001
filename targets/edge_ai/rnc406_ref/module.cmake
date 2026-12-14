@@ -15,6 +15,7 @@ hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/ent
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/entry_threadx.c)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/freertos_port.c)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/threadx_port.c)
+hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/threadx_trap.S)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/tx_thread_context_restore.S)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core0/tx_user.h)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/core1/entry_baremetal.c)

@@ -25,20 +25,32 @@ DEFERRED_IDS = ("ADR-0008",)
 # standalone --write stays consistent with the recorded ELFs. The producer is
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
-    "idis_single_baremetal_poll": {"rom_span": 88652},
-    "idis_single_baremetal_irq": {"rom_span": 89052},
-    "idis_single_freertos_poll": {"rom_span": 93052},
-    "idis_single_freertos_irq": {"rom_span": 93672},
+    # ARM Cortex-M images.
+    "idis_single_baremetal_poll": {"rom_span": 88756},
+    "idis_single_baremetal_irq": {"rom_span": 89156},
+    "idis_single_freertos_poll": {"rom_span": 93156},
+    "idis_single_freertos_irq": {"rom_span": 93784},
     "arc_diag_node_core0": {"rom_span": 14700},
+    "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 190060,
+        "rom_span": 189728,
         "static_ram": 24788,
         "worst_stack": 1396,
         "total_ram": 26184,
         "ram_percent": 79.9,
     },
+    # RN8615 RV32 images.
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6968},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 10496},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 10872},
+    "rn8615_dualcore_core1": {"rom_span": 7056},
+    # RNC406 RV32 images.
+    "rnc406_ref_core0_baremetal": {"rom_span": 2452},
+    "rnc406_ref_core0_freertos": {"rom_span": 6040},
+    "rnc406_ref_core0_threadx": {"rom_span": 6600},
+    "rnc406_ref_core1_baremetal": {"rom_span": 2132},
 }
 
 
@@ -111,7 +123,7 @@ def document(elf_budgets: dict | None = None,
             },
             {
                 "id": "G3",
-                "title": "G3 ARM ELF budgets and Profile S link proof",
+                "title": "G3 ARM + RISC-V ELF budgets and Profile S link proof",
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
@@ -120,11 +132,23 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('idis_single_freertos_poll'))} / "
                     f"{fmt(rom('idis_single_freertos_irq'))} B load span)",
                     "tools/check_elf_budgets.py: "
-                    f"targets/edge_ai/arc_diag_node ROM {fmt(rom('arc_diag_node_core0'))} B with the "
-                    "Profile M slot table and ARMv8-M MPU linked",
+                    f"targets/edge_ai/arc_diag_node core0 {fmt(rom('arc_diag_node_core0'))} B / "
+                    f"core1 {fmt(rom('arc_diag_node_core1'))} B with the Profile M slot table and ARMv8-M MPU linked",
                     "tools/check_elf_budgets.py: "
                     f"targets/energy_control/bms_pcs_dualcore core0 {fmt(rom('bms_pcs_dualcore_core0'))} B "
                     f"and core1 {fmt(rom('bms_pcs_dualcore_core1'))} B within budget",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/energy_control/rn8615_dualcore RV32 {fmt(rom('rn8615_dualcore_core0_baremetal'))} / "
+                    f"{fmt(rom('rn8615_dualcore_core0_freertos'))} / "
+                    f"{fmt(rom('rn8615_dualcore_core0_threadx'))} / "
+                    f"{fmt(rom('rn8615_dualcore_core1'))} B load span within budget",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/edge_ai/rnc406_ref RV32 {fmt(rom('rnc406_ref_core0_baremetal'))} / "
+                    f"{fmt(rom('rnc406_ref_core0_freertos'))} / "
+                    f"{fmt(rom('rnc406_ref_core0_threadx'))} / "
+                    f"{fmt(rom('rnc406_ref_core1_baremetal'))} B load span within budget",
+                    "tools/ci_matrix.py check:elf-budgets --json binds this "
+                    "manifest to all 17 measured images (9 ARM + 8 RV32)",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],
@@ -167,7 +191,9 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,692 total sits above the <3,000 SoA "
+                                  "LOC 5,692 + profile object 4,316 = "
+                                  "10,008 total (3 generated files verified) "
+                                  "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "
                                   f"stack {fmt(sg['worst_stack'])} B = "
@@ -308,6 +334,21 @@ def verify(data: object) -> list[str]:
     return errors
 
 
+def measurement_digest(elf_budgets: dict) -> str:
+    """Digest the deterministic budget numbers, not the ELF bytes.
+
+    The linker build-id and temporary object paths make every fresh link a
+    different file, but the measured spans/stack numbers are stable; binding
+    the numbers keeps the CI drift gate honest without failing on a relink.
+    """
+    stable = {name: {key: value for key, value in target.items()
+                     if key != "elf_sha256"}
+              for name, target in elf_budgets.items()}
+    return hashlib.sha256(
+        json.dumps(stable, sort_keys=True,
+                   separators=(",", ":")).encode()).hexdigest()
+
+
 def self_check(seed: dict) -> list[str]:
     cases = []
     bad = copy.deepcopy(seed)
@@ -328,6 +369,18 @@ def self_check(seed: dict) -> list[str]:
             failures.append(f"self-check accepted {name}")
     if verify(seed):
         failures.append("self-check rejected the generated manifest")
+    probe = copy.deepcopy(DEFAULT_ELF_BUDGETS)
+    for target in probe.values():
+        target.setdefault("elf_sha256", "0" * 64)
+    same = copy.deepcopy(probe)
+    for target in same.values():
+        target["elf_sha256"] = "f" * 64
+    if measurement_digest(probe) != measurement_digest(same):
+        failures.append("self-check: ELF digests changed the measurement digest")
+    grown = copy.deepcopy(probe)
+    grown["stategrid_gnu_linkcheck"]["rom_span"] += 1
+    if measurement_digest(probe) == measurement_digest(grown):
+        failures.append("self-check: a rom_span change kept the measurement digest")
     return failures
 
 
@@ -355,12 +408,11 @@ def main() -> int:
         try:
             raw = args.elf_budgets_json.read_bytes()
             elf_budgets = json.loads(raw)["targets"]
-            # Bind the measurement payload, not the provenance line: a fresh
-            # build at a later commit keeps the same digest when nothing moved,
-            # while any measured number or ELF hash still changes it.
-            elf_sha256 = hashlib.sha256(
-                json.dumps(elf_budgets, sort_keys=True,
-                           separators=(",", ":")).encode()).hexdigest()
+            # Bind the deterministic measurement payload: a fresh link keeps
+            # the same digest when no number moved (the ELF build-id is
+            # deliberately excluded), while any measured number still
+            # changes it.
+            elf_sha256 = measurement_digest(elf_budgets)
         except (OSError, KeyError, json.JSONDecodeError) as error:
             print(f"{args.elf_budgets_json}: {error}", file=sys.stderr)
             return 1

@@ -16,7 +16,8 @@ jobs:
       - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build gcc clang minisat default-jre-headless
+          sudo apt-get install -y ninja-build gcc clang minisat default-jre-headless \
+            gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
           python3 -m pip install --user cmake==4.2.1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Check host toolchain
@@ -81,9 +82,15 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/freertos-kernel"
           git clone --depth 1 --branch V11.3.3             https://github.com/FreeRTOS/FreeRTOS-Kernel.git             "$RUNNER_TEMP/freertos-kernel"
+      - name: Checkout ThreadX kernel
+        run: |
+          rm -rf "$RUNNER_TEMP/threadx-6.4.3"
+          git clone --depth 1 --branch v6.4.3.202503_rel             https://github.com/eclipse-threadx/threadx.git             "$RUNNER_TEMP/threadx-6.4.3"
       - name: Run verification
         env:
           FREERTOS_KERNEL_DIR: ${{ runner.temp }}/freertos-kernel
+          THREADX_KERNEL_DIR: ${{ runner.temp }}/threadx-6.4.3
+          HFP_REQUIRE_THREADX: "ON"
         run: ./ci.sh
       - name: Run formal verification
         env:

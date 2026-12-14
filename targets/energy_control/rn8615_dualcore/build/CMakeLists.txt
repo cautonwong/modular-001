@@ -23,12 +23,21 @@ set(FREERTOS_EXT
 
 # ThreadX 6.4.3 ships an xlen-aware RISC-V GNU port; the chip-specific
 # low-level trap/timer glue lives in core0/threadx_trap.S and core0/threadx_port.c.
+# A missing checkout skips only core0_threadx; the other images stay buildable.
 set(THREADX_KERNEL_DIR
     "$ENV{THREADX_KERNEL_DIR}"
     CACHE PATH "ThreadX 6.4.3 checkout")
-if(NOT EXISTS "${THREADX_KERNEL_DIR}/common/src/tx_initialize_kernel_enter.c")
+set(HFP_REQUIRE_THREADX "$ENV{HFP_REQUIRE_THREADX}" CACHE BOOL
+    "Fail configuration when the ThreadX 6.4.3 checkout is missing")
+if(EXISTS "${THREADX_KERNEL_DIR}/common/src/tx_initialize_kernel_enter.c")
+    set(HFP_HAVE_THREADX ON)
+elseif(HFP_REQUIRE_THREADX)
     message(FATAL_ERROR
         "ThreadX 6.4.3 kernel not found. Set THREADX_KERNEL_DIR to a v6.4.3 checkout.")
+else()
+    set(HFP_HAVE_THREADX OFF)
+    message(STATUS
+        "ThreadX 6.4.3 kernel not found at '${THREADX_KERNEL_DIR}'; skipping core0_threadx. Set THREADX_KERNEL_DIR or -DHFP_REQUIRE_THREADX=ON to require it.")
 endif()
 set(THREADX_PORT ${THREADX_KERNEL_DIR}/ports/risc-v64/gnu)
 
@@ -139,23 +148,25 @@ endif()
 # provides the RV32 version. tx_thread_context_restore.S is also overridden:
 # upstream line 263 hardcodes a 240-byte RV64 mepc slot, which reads past the
 # 128-byte RV32 frame.
-file(GLOB THREADX_COMMON_SOURCES CONFIGURE_DEPENDS
-    ${THREADX_KERNEL_DIR}/common/src/*.c)
-add_library(hfp_threadx OBJECT
-    ${THREADX_COMMON_SOURCES}
-    ${THREADX_PORT}/src/tx_thread_context_save.S
-    ${CORE0}/tx_thread_context_restore.S
-    ${THREADX_PORT}/src/tx_thread_interrupt_control.S
-    ${THREADX_PORT}/src/tx_thread_schedule.S
-    ${THREADX_PORT}/src/tx_thread_stack_build.S
-    ${THREADX_PORT}/src/tx_thread_system_return.S
-    ${THREADX_PORT}/src/tx_timer_interrupt.c)
-target_include_directories(hfp_threadx PRIVATE
-    ${THREADX_KERNEL_DIR}/common/inc
-    ${THREADX_PORT}/inc
-    ${CORE0}
-    ${FREESTANDING}/include)
-target_compile_definitions(hfp_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+if(HFP_HAVE_THREADX)
+    file(GLOB THREADX_COMMON_SOURCES CONFIGURE_DEPENDS
+        ${THREADX_KERNEL_DIR}/common/src/*.c)
+    add_library(hfp_threadx OBJECT
+        ${THREADX_COMMON_SOURCES}
+        ${THREADX_PORT}/src/tx_thread_context_save.S
+        ${CORE0}/tx_thread_context_restore.S
+        ${THREADX_PORT}/src/tx_thread_interrupt_control.S
+        ${THREADX_PORT}/src/tx_thread_schedule.S
+        ${THREADX_PORT}/src/tx_thread_stack_build.S
+        ${THREADX_PORT}/src/tx_thread_system_return.S
+        ${THREADX_PORT}/src/tx_timer_interrupt.c)
+    target_include_directories(hfp_threadx PRIVATE
+        ${THREADX_KERNEL_DIR}/common/inc
+        ${THREADX_PORT}/inc
+        ${CORE0}
+        ${FREESTANDING}/include)
+    target_compile_definitions(hfp_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+endif()
 
 hfp_include_view(core0_view domains components infra ${HFP_TARGET_PLANE})
 hfp_include_view(core1_view domains components infra ${HFP_TARGET_PLANE})
@@ -205,31 +216,33 @@ add_custom_command(TARGET core0_freertos POST_BUILD
             ${CMAKE_BINARY_DIR}/core0_freertos.bin
     VERBATIM)
 
-add_executable(core0_threadx
-    ${CORE0}/app_core.c
-    ${CORE0}/entry_threadx.c
-    ${CORE0}/threadx_port.c ${CORE0}/threadx_trap.S)
-target_include_directories(core0_threadx PRIVATE
-    ${HFP_VIEW_core0_view} ${CORE0} ${BOARD} ${SOC}
-    ${THREADX_KERNEL_DIR}/common/inc ${THREADX_PORT}/inc
-    ${FREESTANDING}/include)
-target_compile_definitions(core0_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
-target_link_libraries(core0_threadx PRIVATE
-    hfp_board_core0 hfp_soc_core0 hfp_threadx hfp_freestanding
-    ${HFP_COMPONENT_LIBS} gcc)
-target_link_options(core0_threadx PRIVATE
-    -nostdlib -T ${BOARD}/rn8615_core0.ld
-    -Wl,--gc-sections -Wl,--sort-section=alignment
-    -Wl,-Map=${CMAKE_BINARY_DIR}/core0_threadx.map
-    -Wl,--start-group -lgcc -Wl,--end-group)
-set_target_properties(core0_threadx PROPERTIES SUFFIX ".elf")
-add_custom_command(TARGET core0_threadx POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:core0_threadx>
-            ${CMAKE_BINARY_DIR}/core0_threadx.bin
-    COMMAND python3 ${ROOT}/tools/generators/size_report.py ${CMAKE_NM}
-            $<TARGET_FILE:core0_threadx>
-            ${CMAKE_BINARY_DIR}/core0_threadx.bin
-    VERBATIM)
+if(HFP_HAVE_THREADX)
+    add_executable(core0_threadx
+        ${CORE0}/app_core.c
+        ${CORE0}/entry_threadx.c
+        ${CORE0}/threadx_port.c ${CORE0}/threadx_trap.S)
+    target_include_directories(core0_threadx PRIVATE
+        ${HFP_VIEW_core0_view} ${CORE0} ${BOARD} ${SOC}
+        ${THREADX_KERNEL_DIR}/common/inc ${THREADX_PORT}/inc
+        ${FREESTANDING}/include)
+    target_compile_definitions(core0_threadx PRIVATE TX_INCLUDE_USER_DEFINE_FILE)
+    target_link_libraries(core0_threadx PRIVATE
+        hfp_board_core0 hfp_soc_core0 hfp_threadx hfp_freestanding
+        ${HFP_COMPONENT_LIBS} gcc)
+    target_link_options(core0_threadx PRIVATE
+        -nostdlib -T ${BOARD}/rn8615_core0.ld
+        -Wl,--gc-sections -Wl,--sort-section=alignment
+        -Wl,-Map=${CMAKE_BINARY_DIR}/core0_threadx.map
+        -Wl,--start-group -lgcc -Wl,--end-group)
+    set_target_properties(core0_threadx PROPERTIES SUFFIX ".elf")
+    add_custom_command(TARGET core0_threadx POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:core0_threadx>
+                ${CMAKE_BINARY_DIR}/core0_threadx.bin
+        COMMAND python3 ${ROOT}/tools/generators/size_report.py ${CMAKE_NM}
+                $<TARGET_FILE:core0_threadx>
+                ${CMAKE_BINARY_DIR}/core0_threadx.bin
+        VERBATIM)
+endif()
 
 add_executable(core1 ${CORE1}/main.c ${CORE1}/protection.c)
 target_include_directories(core1 PRIVATE

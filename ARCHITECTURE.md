@@ -25,9 +25,9 @@ product = domains (纯领域) + components (协议/SoA表/对象族/IPC/AI壳/�
 ```mermaid
 flowchart TB
   TGT["targets/<product_line>/<product>/ (1 PCB = 1 目录 · Profile S 或 M · 单核 app/ 或双核 core0+1)"]
-  COMP["components/ (protocol/schemas · profiles · ipc · ai · mod_abi · storage · security · services)"]
+  COMP["components/ (protocol · profiles · ipc · ai · mod_abi · storage · security · services)"]
   DOM["domains/ (common · metering · power_control · telemetry · power_fsm)"]
-  INFRA["infra/ (soc/<v>/<soc> · drivers/<cls>/<chip> · rtos/{freertos,threadx,zephyr,rtems,ucos3,rtthread})"]
+  INFRA["infra/ (soc/<v>/<soc> · drivers/<cls>/<chip> · rtos/overrides)"]
   TP["infra/third_party/ (CMSIS · 六大 RTOS 内核 · NPU 运行时 · Crypto)"]
 
   TGT --> COMP
