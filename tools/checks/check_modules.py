@@ -316,6 +316,39 @@ def self_check():
             print(f"modules self-check failed: {fragment!r} not reported; got "
                   f"{text!r}")
             return False
+    # W6-R2-3: quoted scalars are not empty mappings or lists, a flow empty
+    # depends list cannot be continued as a block, an empty blob path is a
+    # blob error, and the owned/excludes/tests registries are disjoint.
+    for fragment, mutation in [
+        ("build must be a mapping", lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild: \"\"\n")),
+        ("blobs must be a list of standard entries", lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "blobs: \"[]\"\n")),
+        ("list item outside build.depends", lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "  depends: []\n    - nd-third-party\n")),
+        ("blob path must not be empty", lambda root: _write(
+            root, "modules/nd-core/hfp-module.yml",
+            "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
+            "blobs:\n  - path:\n")),
+        ("owned by unit core.one and also excluded", lambda root: _write(
+            root, "tools/module_excludes.txt",
+            "nd-core|components/one/skip.c|host-only\n"
+            "nd-core|components/one/a.c|host-only\n")),
+        ("the three registries must be disjoint", lambda root: _write(
+            root, "tools/module_test_owners.txt",
+            "nd-core|tests/unit/test_one.c\n"
+            "nd-core|components/one/skip.c\n")),
+    ]:
+        text = errors_after(mutation)
+        if fragment not in text:
+            print(f"modules self-check failed: {fragment!r} not reported; got "
+                  f"{text!r}")
+            return False
     print("modules self-check ok: clean tree, 12-module floor, empty index, "
           "cycle, module and unit layer, nd-core -> profiles, used-but-undeclared, "
           "declared-but-unused, coverage orphan, unknown statement and unknown "

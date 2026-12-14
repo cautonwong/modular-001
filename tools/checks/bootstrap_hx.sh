@@ -63,6 +63,9 @@ check() {
 
 install() {
     local built="$1" repin="${2:-}"
+    if [ -n "$repin" ] && [ "$repin" != "--repin" ]; then
+        fail "third argument must be --repin (got: $repin)"
+    fi
     [ -f "$built" ] || { echo "bootstrap_hx: missing $built" >&2; exit 2; }
     local expected actual
     expected="$(manifest_value sha256)"
@@ -83,6 +86,9 @@ install() {
 
 build() {
     local repo="$1" repin="${2:-}"
+    if [ -n "$repin" ] && [ "$repin" != "--repin" ]; then
+        fail "third argument must be --repin (got: $repin)"
+    fi
     [ -d "$repo" ] || { echo "bootstrap_hx: missing $repo" >&2; exit 2; }
     local pinned head
     pinned="$(manifest_value eureka_commit)"
@@ -96,6 +102,10 @@ build() {
     else
         target="$(mktemp -d)"
         created=1
+        # set -e makes every failure path exit; the trap keeps the scratch
+        # target dir from leaking when cargo, install or check fails.
+        cleanup_target="$target"
+        trap 'rm -rf "$cleanup_target"' EXIT
     fi
     local cargo_home="${CARGO_HOME:-$HOME/.cargo}"
     ( cd "$repo/rust/app" && \
@@ -105,6 +115,7 @@ build() {
     install "$target/release/hx" "$repin"
     if [ "$created" = 1 ]; then
         rm -rf "$target"
+        trap - EXIT
     fi
 }
 
@@ -155,7 +166,31 @@ self_check() {
         echo "bootstrap_hx self-check failed: a refused dry-run changed the pin" >&2
         exit 1
     fi
-    echo "bootstrap_hx self-check ok: valid, tampered binary, wrong pin, and a refused install that leaves the binary alone behave" >&2
+    # W6-R2-1(a): the third argument is validated before hashing, so even a
+    # binary that already matches the pin is refused with a stray --dry-run.
+    cp "$binary" "$tmp/matching"
+    if "$tmp/tools/checks/bootstrap_hx.sh" --install "$tmp/matching" --dry-run >/dev/null 2>&1; then
+        echo "bootstrap_hx self-check failed: a matching reinstall with --dry-run was accepted" >&2
+        exit 1
+    fi
+    if ! cmp -s "$manifest" "$tmp/tools/hx_release.txt"; then
+        echo "bootstrap_hx self-check failed: a matching --dry-run changed the pin" >&2
+        exit 1
+    fi
+    # build() validates before touching the checkout, so a missing repo still
+    # reports the argument error.
+    if build_out="$("$tmp/tools/checks/bootstrap_hx.sh" --build "$tmp/missing-repo" --dry-run 2>&1)"; then
+        echo "bootstrap_hx self-check failed: build accepted a third argument" >&2
+        exit 1
+    fi
+    case "$build_out" in
+        *"third argument must be --repin"*) ;;
+        *)
+            echo "bootstrap_hx self-check failed: build checked the repo before the argument: $build_out" >&2
+            exit 1
+            ;;
+    esac
+    echo "bootstrap_hx self-check ok: valid, tampered binary, wrong pin, a refused install that leaves the binary alone, a matching --dry-run install, and the build argument order behave" >&2
 }
 
 command="${1:---check}"

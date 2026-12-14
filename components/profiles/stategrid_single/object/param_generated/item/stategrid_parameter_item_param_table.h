@@ -741,14 +741,22 @@ static inline int nd_sg_parameter_param_lookup(uint16_t id, nd_param_info_t *out
 }
 
 static inline int nd_sg_parameter_param_check(void) {
-    size_t i;
+    size_t i, j;
     uint32_t total = 0u;
     if (ND_SG_PARAMETER_PARAM_RANGE_COUNT == 0u) {
         return -1;
     }
     for (i = 0u; i < ND_SG_PARAMETER_PARAM_RANGE_COUNT; ++i) {
         const nd_param_compact_t *row = &k_sg_parameter_param_rows[i];
+        uint32_t row_bytes;
         if (row->count == 0u || row->len == 0u) {
+            return -1;
+        }
+        row_bytes = (uint32_t)row->count * (uint32_t)row->len + 2u;
+        if ((uint32_t)row->first_id + (uint32_t)row->count > 65536u) {
+            return -1;
+        }
+        if ((uint32_t)row->addr + row_bytes > ND_SG_PARAMETER_PARAM_BLOCK_BYTES) {
             return -1;
         }
         if (i > 0u) {
@@ -758,7 +766,14 @@ static inline int nd_sg_parameter_param_check(void) {
                 return -1;
             }
         }
-        total += (uint32_t)row->count * row->len + 2u;
+        for (j = 0u; j < i; ++j) {
+            uint32_t other = (uint32_t)k_sg_parameter_param_rows[j].addr;
+            uint32_t other_end = other + (uint32_t)k_sg_parameter_param_rows[j].count * (uint32_t)k_sg_parameter_param_rows[j].len + 2u;
+            if (other < (uint32_t)row->addr + row_bytes && (uint32_t)row->addr < other_end) {
+                return -1;
+            }
+        }
+        total += row_bytes;
         if (total > 65535u) {
             return -1;
         }
@@ -771,12 +786,18 @@ static inline int nd_sg_parameter_param_check(void) {
         if (row >= ND_SG_PARAMETER_PARAM_RANGE_COUNT) {
             return -1;
         }
+        if (k_sg_parameter_param_defaults[i].data == NULL) {
+            return -1;
+        }
         if (i > 0u && k_sg_parameter_param_rows[k_sg_parameter_param_defaults[i - 1u].row].first_id >= k_sg_parameter_param_rows[row].first_id) {
             return -1;
         }
     }
-    for (i = 1u; i < ND_SG_PARAMETER_PARAM_INIT_COUNT; ++i) {
-        if (k_sg_parameter_param_init_ranges[i - 1u].last_id >= k_sg_parameter_param_init_ranges[i].first_id) {
+    for (i = 0u; i < ND_SG_PARAMETER_PARAM_INIT_COUNT; ++i) {
+        if (k_sg_parameter_param_init_ranges[i].first_id > k_sg_parameter_param_init_ranges[i].last_id) {
+            return -1;
+        }
+        if (i > 0u && k_sg_parameter_param_init_ranges[i - 1u].last_id >= k_sg_parameter_param_init_ranges[i].first_id) {
             return -1;
         }
     }

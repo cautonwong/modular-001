@@ -283,16 +283,16 @@ def parse_hfp_manifest(path: Path, root: Path = ROOT) -> dict:
             if key == "name":
                 data["name"] = _scalar(value)
             elif key == "build":
-                if _scalar(value):
+                if value.strip():
                     errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative,
                                          number, "build must be a mapping"))
                 else:
                     section = "build"
             elif key == "blobs":
-                inline = _scalar(value)
-                if inline == "[]":
+                raw = value.strip()
+                if raw == "[]":
                     pass
-                elif inline:
+                elif raw:
                     errors.append(_error(HFP_BLOB, relative, number,
                                          "blobs must be a list of standard entries"))
                 else:
@@ -313,12 +313,18 @@ def parse_hfp_manifest(path: Path, root: Path = ROOT) -> dict:
                                      f"unknown build key {key}"))
                 continue
             if key == "depends":
-                list_key = "depends"
                 data["depends"] = []
                 inline = _scalar(value)
-                if inline and inline != "[]":
+                if inline == "[]":
+                    # A flow empty list is complete: block items after it are
+                    # a shape error, not an extension of the list.
+                    list_key = None
+                elif inline:
+                    list_key = None
                     errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative, number,
                                          "build.depends must be a block list"))
+                else:
+                    list_key = "depends"
             else:
                 list_key = None
                 data[key] = _scalar(value)
@@ -334,12 +340,15 @@ def parse_hfp_manifest(path: Path, root: Path = ROOT) -> dict:
                     errors.append(_error(HFP_BLOB, relative, number,
                                          "blob field outside a list entry"))
                     continue
-            key, separator, _ = entry.partition(":")
+            key, separator, value = entry.partition(":")
             key = key.strip()
             blob.append(key)
             if not separator or key not in BLOB_KEYS:
                 errors.append(_error(HFP_BLOB, relative, number,
                                      f"non-standard blob field {key}"))
+            elif key == "path" and not _scalar(value):
+                errors.append(_error(HFP_BLOB, relative, number,
+                                     "blob path must not be empty"))
             continue
         errors.append(_error(HFP_UNSUPPORTED_SHAPE, relative, number,
                              "unsupported YAML shape"))
@@ -585,6 +594,16 @@ def coverage_errors(root: Path = ROOT) -> list[str]:
             errors.append(f"{path}: owned by unit {owned[path]} and exempted "
                           "in tools/module_test_owners.txt; a unit source "
                           "cannot dodge the ratchet as a test fixture")
+            continue
+        if path in owned and path in excludes:
+            errors.append(f"{path}: owned by unit {owned[path]} and also "
+                          "excluded in tools/module_excludes.txt; a unit source "
+                          "cannot also be an exclusion")
+            continue
+        if path in excludes and path in tests:
+            errors.append(f"{path}: excluded in tools/module_excludes.txt and "
+                          "also a test owner in tools/module_test_owners.txt; "
+                          "the three registries must be disjoint")
             continue
         if (path in owned or path in excludes or path in tests
                 or path.startswith("tests/") and path in tests):

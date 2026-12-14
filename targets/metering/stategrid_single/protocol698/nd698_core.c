@@ -655,7 +655,6 @@ int16_t supply_parameter_1_info(void *instance, uint16_t id, uint32_t* addr, uin
     POINTER_EMPTY(offset);
     *offset = ((uint32_t)id - row->first_id) * (uint32_t)row->len;
 
-    *addr = row->addr;
     return 1;
 }
 
@@ -1802,9 +1801,7 @@ int para_init(void *instance )
     uint32_t s_index=0;
     int ret;
     int16_t err=0;
-    const uint8_t *p_data;
-    
-    
+
     v85xxp_clear_watchdog();
     
     err = Check_para_Pro(instance);
