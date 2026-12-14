@@ -81,6 +81,8 @@ static struct fifo_t *uart_rx_fifo[SIM_UART_CHANNELS];
 
 static FILE *uart_tx_file;
 static FILE *uart_tx_hex_file;
+static FILE *uart_plc_tx_file;
+static FILE *uart_ir_tx_file;
 static FILE *relay_log_file;
 static FILE *backlight_log_file;
 static FILE *lcd_log_file;
@@ -857,6 +859,22 @@ int sim_script_open(void)
             return -1;
         }
     }
+    if (g_sim.uart_plc_tx_path != NULL) {
+        uart_plc_tx_file = fopen(g_sim.uart_plc_tx_path, "wb");
+        if (uart_plc_tx_file == NULL) {
+            perror(g_sim.uart_plc_tx_path);
+            sim_script_close();
+            return -1;
+        }
+    }
+    if (g_sim.uart_ir_tx_path != NULL) {
+        uart_ir_tx_file = fopen(g_sim.uart_ir_tx_path, "wb");
+        if (uart_ir_tx_file == NULL) {
+            perror(g_sim.uart_ir_tx_path);
+            sim_script_close();
+            return -1;
+        }
+    }
     if (g_sim.relay_log_path != NULL) {
         relay_log_file = fopen(g_sim.relay_log_path, "w");
         if (relay_log_file == NULL) {
@@ -894,6 +912,14 @@ void sim_script_close(void)
         fclose(uart_tx_hex_file);
         uart_tx_hex_file = NULL;
     }
+    if (uart_plc_tx_file != NULL) {
+        fclose(uart_plc_tx_file);
+        uart_plc_tx_file = NULL;
+    }
+    if (uart_ir_tx_file != NULL) {
+        fclose(uart_ir_tx_file);
+        uart_ir_tx_file = NULL;
+    }
     if (relay_log_file != NULL) {
         fclose(relay_log_file);
         relay_log_file = NULL;
@@ -926,10 +952,36 @@ static void uart_emit(uint8_t byte)
     }
 }
 
+static void uart_emit_channel(uint8_t channel, uint8_t byte)
+{
+    switch (channel) {
+    case UART_RS4851_CHL:
+        uart_emit(byte);
+        break;
+    case UART_MODULE_CHL:
+        if (uart_plc_tx_file != NULL) {
+            fputc(byte, uart_plc_tx_file);
+        }
+        break;
+    case UART_IR_CHL:
+        if (uart_ir_tx_file != NULL) {
+            fputc(byte, uart_ir_tx_file);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 void sim_uart_tx_byte(uint8_t byte, unsigned index)
 {
+    /* `index` is the MCU UART index (ND_UART_*), not the logical channel. */
     if (index == ND_UART_RS4851) {
         uart_emit(byte);
+    } else if (index == ND_UART_MODULE) {
+        uart_emit_channel(UART_MODULE_CHL, byte);
+    } else if (index == ND_UART_IR) {
+        uart_emit_channel(UART_IR_CHL, byte);
     }
 }
 
@@ -944,9 +996,7 @@ void sim_uart_drain(void)
         while (fifoBuf_getUsed(tx) > 0) {
             uint8_t byte = (uint8_t)fifoBuf_getByte(tx);
 
-            if (channel == UART_RS4851_CHL) {
-                uart_emit(byte);
-            }
+            uart_emit_channel(channel, byte);
         }
     }
     if (uart_tx_file != NULL) {
@@ -954,6 +1004,12 @@ void sim_uart_drain(void)
     }
     if (uart_tx_hex_file != NULL) {
         fflush(uart_tx_hex_file);
+    }
+    if (uart_plc_tx_file != NULL) {
+        fflush(uart_plc_tx_file);
+    }
+    if (uart_ir_tx_file != NULL) {
+        fflush(uart_ir_tx_file);
     }
     if (g_sim.verbose) {
         for (uint8_t channel = 0; channel < SIM_UART_CHANNELS; channel++) {

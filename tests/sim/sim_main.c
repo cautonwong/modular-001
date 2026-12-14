@@ -168,6 +168,7 @@ static void usage(const char *program)
     printf("usage: %s [--cycles N] [--eeprom PATH] [--flash PATH] "
            "[--trace PATH] [--scenario PATH] [--start-time "
            "'YYYY-MM-DD HH:MM:SS'] [--uart-tx PATH] [--uart-tx-hex PATH] "
+           "[--uart-plc-tx PATH] [--uart-ir-tx PATH] "
            "[--relay-log PATH] [--backlight-log PATH] [--lcd-log PATH] "
            "[--arena-size BYTES] [--fail-malloc N] [--perf-json PATH] "
            "[--verbose]\n",
@@ -220,6 +221,10 @@ static int parse_args(int argc, char **argv)
             g_sim.uart_tx_path = argv[++i];
         } else if (strcmp(argv[i], "--uart-tx-hex") == 0 && i + 1 < argc) {
             g_sim.uart_tx_hex_path = argv[++i];
+        } else if (strcmp(argv[i], "--uart-plc-tx") == 0 && i + 1 < argc) {
+            g_sim.uart_plc_tx_path = argv[++i];
+        } else if (strcmp(argv[i], "--uart-ir-tx") == 0 && i + 1 < argc) {
+            g_sim.uart_ir_tx_path = argv[++i];
         } else if (strcmp(argv[i], "--relay-log") == 0 && i + 1 < argc) {
             g_sim.relay_log_path = argv[++i];
         } else if (strcmp(argv[i], "--backlight-log") == 0 && i + 1 < argc) {
