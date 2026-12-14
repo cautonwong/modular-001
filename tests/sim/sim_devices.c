@@ -258,10 +258,9 @@ nd_rn8209_t *board_rn8209(stategrid_board_state_t *state)
         sim_rn8209_regs[ND_RN8209_HFCONST] = 0x0DB4u;
         sim_rn8209_regs[ND_RN8209_GPQA] = 0xFFFFu;
         sim_rn8209_regs[ND_RN8209_CIE] = 0x01u;
-        /* 44744312.5 / 1500000 * Fr_K(1.676191) = 50 Hz, so the firmware's
-         * own UFRQ read (Electrical_measurement) reports a 50.00 Hz line
-         * instead of dividing by zero. */
-        sim_rn8209_regs[ND_RN8209_UFREQ] = 1500000u;
+        /* 75,000,000 / 15000 = 5000, i.e. 50.00 Hz at the object scaler -2,
+         * and 15000 fits the 16-bit UFRQ register read. */
+        sim_rn8209_regs[ND_RN8209_UFREQ] = 15000u;
         sim_rn8209 = nd_rn8209_init(&sim_rn8209_storage, &sim_rn8209_config);
     }
     return sim_rn8209;

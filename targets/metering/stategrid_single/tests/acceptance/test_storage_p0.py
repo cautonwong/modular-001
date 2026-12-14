@@ -78,6 +78,27 @@ def _get_frame(piid: int, oad: int) -> str:
     return frame.hex()
 
 
+LAST_N = lambda n: b"\x09" + bytes([n])
+
+
+def _record_request(piid: int, oad: int, rsd: bytes) -> bytes:
+    """GET-Request-Record: 05 | 03 | PIID | OAD | RSD | RCSD-null | time tag."""
+    apdu = bytes([0x05, 0x03, piid]) + oad.to_bytes(4, "big") + rsd + b"\x00" + b"\x00"
+    return protocol.build_frame(apdu, sa=BLANK_SA, ca=0x10, ctrl=0x43)
+
+
+def _apdus(run) -> list[bytes]:
+    return [protocol.parse_frame(frame).apdu for frame in protocol.iter_698_frames(run.uart_tx)]
+
+
+def _record(apdu: bytes) -> tuple[int, bytes]:
+    """Return (record count, record bytes) from a GET-Response-Record."""
+    assert apdu[0] == 0x85 and apdu[1] == 0x03, apdu.hex()
+    position = 8 + apdu[7] * 5
+    assert apdu[position] == 0x01, apdu.hex()
+    return apdu[position + 1], apdu[position + 2 :]
+
+
 def _static_block_ok(image: bytes, base: int) -> bool:
     stored = int.from_bytes(
         image[base + STATIC_CHECKSUM_OFFSET : base + STATIC_CHECKSUM_OFFSET + 4],
@@ -164,8 +185,24 @@ def event_ring_rollover(ctx):
     # cursor wraps and the very first record's slot is overwritten.
     previous = None
     runs = []
-    for _ in range(68):
-        run = ctx.run(cycles=3, seed_eeprom=previous.eeprom if previous else None)
+    for index in range(68):
+        scenario = None
+        cycles = 3
+        if index == 67:
+            # The 68th boot appends sequence 66; read the wrapped ring back
+            # through the real 698 record handler while the wrapped image is
+            # live, so this case is not only Python-side EEPROM inspection.
+            cycles = 9
+            scenario = (
+                f"at 5 uart 0 {_record_request(1, 0x50000200, LAST_N(1)).hex()}\n"
+                f"at 7 uart 0 {_record_request(2, 0x50000200, LAST_N(3)).hex()}\n"
+            )
+        run = ctx.run(
+            cycles=cycles,
+            seed_eeprom=previous.eeprom if previous else None,
+            seed_flash=previous.flash if previous else None,
+            scenario=scenario,
+        )
         assert run.exit_code == 0, f"boot {len(runs)} exited {run.exit_code}"
         previous = run
         runs.append(run)
@@ -197,6 +234,26 @@ def event_ring_rollover(ctx):
         boot_record(65),
         boot_record(66),
     ]
+
+    # 698 readback from the wrapped image. The firmware returns one record per
+    # request and re-renders the timestamp, so tie the protocol answers to the
+    # sequence numbers of the same run's on-disk ring: LAST_N(1) serves the
+    # newest record (66), LAST_N(3) serves the first record of that window
+    # (64), and the blank 0xFFFFFFFF marker is never served.
+    raw_sequences = [
+        int.from_bytes(record.raw[1:5], "big") for record in final.records
+    ]
+    assert raw_sequences == [64, 65, 66], raw_sequences
+    apdus = _apdus(previous)
+    assert len(apdus) == 2, [apdu.hex() for apdu in apdus]
+    count, body = _record(apdus[0])
+    assert count == 1, (count, apdus[0].hex())
+    assert body[0] == 0x06 and body[5] == 0x1C, body.hex()
+    assert int.from_bytes(body[1:5], "big") == raw_sequences[-1], body.hex()
+    count, body = _record(apdus[1])
+    assert count == 1, (count, apdus[1].hex())
+    assert body[0] == 0x06 and body[5] == 0x1C, body.hex()
+    assert int.from_bytes(body[1:5], "big") == raw_sequences[0], body.hex()
 
     region = previous.eeprom[
         storage.INSTANT_FREEZE_REGION_OFFSET : storage.INSTANT_FREEZE_REGION_OFFSET

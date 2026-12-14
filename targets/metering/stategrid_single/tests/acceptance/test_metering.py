@@ -14,6 +14,7 @@ def _read_after_meter(ctx, oad: int, current: int = 5) -> protocol.AxdrValue:
     run = ctx.run(
         cycles=4,
         scenario=(
+            "at 0 chip ok\n"
             f"at 1 meter voltage 220 current {current} power 1000\n"
             f"at 2 uart 0 {request.hex()}\n"
         ),
@@ -108,9 +109,10 @@ def instantaneous_values(ctx):
     # simulator's metrology model from the injected values.
     assert power_factor.tag == protocol.AXDR_LONG, power_factor.tag
     assert power_factor.value == 909, power_factor.value
-    # The RN8209 UFRQ register models a 50.00 Hz line.
+    # 75,000,000 / UFRQ(15000) = 5000 = 50.00 Hz at the object scaler -2,
+    # produced by the real Electrical_measurement UFREQ read.
     assert frequency.tag == protocol.AXDR_LONG_UNSIGNED, frequency.tag
-    assert frequency.value == 50, frequency.value
+    assert frequency.value == 5000, frequency.value
 
     # A second injection proves the power factor is derived: 1000 W over
     # 220 V x 10 A is 0.454, so a hardcoded value would not change.

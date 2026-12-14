@@ -763,7 +763,11 @@ void sim_scenario_apply_stage(const char *name)
             } else {
                 nd_mbase_power_factor(mbase) = 1000;
             }
-            nd_mbase_frequency(mbase) = 50u;
+            /* Electrical_measurement already derived the frequency from the
+             * RN8209 UFRQ register; only cover a zero (chip-fault) reading. */
+            if (nd_mbase_frequency(mbase) == 0u) {
+                nd_mbase_frequency(mbase) = 5000u; /* 50.00 Hz, scaler -2 */
+            }
         }
         if (g_sim.verbose) {
             sim_trace_printf("[sim] meter cycle=%u mask=0x%02x v=%ld i=%ld p=%ld "
