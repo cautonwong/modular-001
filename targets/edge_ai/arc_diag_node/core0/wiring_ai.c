@@ -5,10 +5,10 @@
 #include "components/security/ed25519/include/nd_ed25519.h"
 #include "components/services/ota_verify/ota_verify.h"
 
-/* 224-byte signed model test asset; the C array is generated from
- * models/arc_diag_v1.aim and the acceptance case pins the two byte-for-byte. */
-extern const uint8_t arc_diag_model_asset[];
-extern const uint32_t arc_diag_model_bytes;
+/* The 224-byte signed model test asset declarations live in wiring_ai.h;
+ * the C array is generated from models/arc_diag_v1.aim and the acceptance
+ * case pins the two byte-for-byte; the composition root sees the types
+ * without a file-local extern declaration. */
 
 /* The arena lives in .bss, is caller-owned and is never heap-allocated. The
  * linker map and the ELF budget must show this exact symbol. */

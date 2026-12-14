@@ -12,6 +12,11 @@
 
 extern uint8_t s_npu_tensor_arena[ND_ARC_DIAG_ARENA_BYTES];
 
+/* 224-byte signed model test asset; the C array is generated from
+ * models/arc_diag_v1.aim and the acceptance case pins the two byte-for-byte. */
+extern const uint8_t arc_diag_model_asset[];
+extern const uint32_t arc_diag_model_bytes;
+
 void wiring_ai_model(nd_model_blob_t *blob);
 const uint8_t *wiring_ai_expected_schema(void);
 
