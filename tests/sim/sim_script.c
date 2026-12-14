@@ -720,6 +720,28 @@ void sim_scenario_apply_stage(const char *name)
         if ((event->meter_mask & SIM_METER_TARIFF) != 0) {
             nd_mbase_TOUNo(mbase) = event->meter_tariff;
         }
+        /* Derived measurements follow the injected values through the same
+         * formulas Electrical_measurement uses for the RN8209 path, so PF and
+         * frequency are physically consistent instead of stale chip values. */
+        {
+            float u = (float)nd_mbase_voltage_ac(mbase) / 10.0f;
+            float i = (float)nd_mbase_current_l(mbase) / 1000.0f;
+            float pa = (float)nd_mbase_active_power(mbase) / 10.0f;
+            float pf = 0.0f;
+
+            if ((u != 0.0f) && (i != 0.0f)) {
+                pf = pa / (u * i);
+                if (pf > 1.0f) {
+                    pf = 1.0f;
+                } else if (pf < -1.0f) {
+                    pf = -1.0f;
+                }
+                nd_mbase_power_factor(mbase) = (int32_t)(pf * 1000.0f);
+            } else {
+                nd_mbase_power_factor(mbase) = 1000;
+            }
+            nd_mbase_frequency(mbase) = 50u;
+        }
         if (g_sim.verbose) {
             sim_trace_printf("[sim] meter cycle=%u mask=0x%02x v=%ld i=%ld p=%ld "
                              "const=%lu cal=%u dir=%u tariff=%u",
