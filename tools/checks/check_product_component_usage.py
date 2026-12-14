@@ -76,11 +76,12 @@ def ninja_sources(build_dir):
     compile = {}
     links = []
     for line in logical_lines(path.read_text(encoding="utf-8", errors="replace")):
-        match = re.match(r"build (.+?): (C_COMPILER\S*) (.+)", line)
+        match = re.match(r"build (.+?): (?:C|ASM)_COMPILER\S* (.+)", line)
         if match:
             outputs = match.group(1).split("|")[0].split()
-            inputs = match.group(3).split("|")[0].split()
-            if len(outputs) == 1 and inputs and inputs[0].endswith(".c"):
+            inputs = match.group(2).split("|")[0].split()
+            if (len(outputs) == 1 and inputs
+                    and inputs[0].endswith((".c", ".S", ".s", ".asm"))):
                 compile[outputs[0]] = os.path.normpath(
                     os.path.abspath(build_dir / inputs[0]))
             continue
@@ -230,11 +231,13 @@ def source_claims(index):
             if root.is_file():
                 candidates = [root]
             elif root.is_dir():
-                candidates = sorted(root.rglob("*.c"))
+                candidates = sorted(
+                    list(root.rglob("*.c")) + list(root.rglob("*.S"))
+                    + list(root.rglob("*.s")) + list(root.rglob("*.asm")))
             else:
                 candidates = []
             for source in candidates:
-                if source.suffix == ".c":
+                if source.suffix in (".c", ".S", ".s", ".asm"):
                     raw.setdefault(os.path.normpath(str(source)), set()).add(name)
         for source in product_manifest.unit_sources(component, index):
             delivered.setdefault(os.path.normpath(str(source)), set()).add(name)

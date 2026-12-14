@@ -2,3 +2,10 @@
 # beyond tools/mutable_globals_frozen.txt. Fields are tab separated:
 #   path <TAB> name <TAB> reason <TAB> YYYY-MM-DD <TAB> approved-by
 # An expired exception fails CI. Remove the line and the global when it ends.
+targets/energy_control/rn8615_dualcore/board/board.c	board_shared_ipc	shared AMP blob is the one cross-core POD object	2027-01-31	verifier
+targets/energy_control/rn8615_dualcore/core0/app_core.c	core	composition root owns the one app instance	2027-01-31	verifier
+targets/energy_control/rn8615_dualcore/core0/entry_threadx.c	s_app_task	ThreadX static thread TCB and stack, no kernel heap	2027-01-31	verifier
+targets/energy_control/rn8615_dualcore/core0/freertos_idle.c	idle_stack	FreeRTOS static idle stack, no kernel heap	2027-01-31	verifier
+targets/energy_control/rn8615_dualcore/core0/freertos_idle.c	idle_tcb	FreeRTOS static idle TCB, no kernel heap	2027-01-31	verifier
+targets/energy_control/rn8615_dualcore/core0/entry_freertos.c	freertos_storage	caller-owned static task stack and TCB	2027-01-31	verifier
+targets/energy_control/rn8615_dualcore/core1/main.c	protection	composition root owns the one protection instance	2027-01-31	verifier

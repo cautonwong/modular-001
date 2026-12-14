@@ -178,6 +178,56 @@ def check_target(target: Path) -> list[str]:
     return failures
 
 
+RN8615_CONFIG = {
+    "configTICK_RATE_HZ": "100u",
+    "configUSE_PREEMPTION": "1",
+    "configUSE_TIME_SLICING": "0",
+    "configMAX_PRIORITIES": "5",
+    "configUSE_TASK_NOTIFICATIONS": "0",
+    "configUSE_MUTEXES": "0",
+    "configUSE_TIMERS": "0",
+    "configSUPPORT_DYNAMIC_ALLOCATION": "0",
+    "configSUPPORT_STATIC_ALLOCATION": "1",
+    "configUSE_TICKLESS_IDLE": "0",
+    "configCHECK_FOR_STACK_OVERFLOW": "2",
+    "configCPU_CLOCK_HZ": "32768u",
+    "configMTIME_BASE_ADDRESS": "0",
+    "configMTIMECMP_BASE_ADDRESS": "0",
+}
+RN8615 = ROOT / "targets/energy_control/rn8615_dualcore"
+
+
+def check_rn8615() -> list[str]:
+    """Freeze the dual-core RN8615 FreeRTOS model recorded in section 9."""
+    failures = []
+    config = RN8615 / "core0/FreeRTOSConfig.h"
+    entry = RN8615 / "core0/entry_freertos.c"
+    rel = RN8615.relative_to(ROOT).as_posix()
+    if not config.is_file():
+        return [f"{rel}: missing core0/FreeRTOSConfig.h"]
+    failures += compare(f"{rel}/core0/FreeRTOSConfig.h",
+                        macros(config.read_text(encoding="utf-8")),
+                        RN8615_CONFIG)
+    if not entry.is_file():
+        return failures + [f"{rel}: missing core0/entry_freertos.c"]
+    entry_text = entry.read_text(encoding="utf-8")
+    if ('xTaskCreateStatic(app_task, "app", APP_TASK_STACK_WORDS, NULL,'
+            not in entry_text):
+        failures.append(f"{entry.relative_to(ROOT)}: app task constants drifted")
+    doc = DOC.read_text(encoding="utf-8")
+    if "RN8615 core 0" not in doc:
+        failures.append(f"{DOC.relative_to(ROOT)}: missing RN8615 section")
+    for name, value in RN8615_CONFIG.items():
+        row = f"| `{name}` | {value} |"
+        if row not in doc:
+            failures.append(
+                f"{DOC.relative_to(ROOT)}: missing RN8615 row for {name}")
+    for needle in ("APP_TASK_STACK_WORDS 256u", "priority 3u"):
+        if needle not in doc:
+            failures.append(f"{DOC.relative_to(ROOT)}: missing {needle!r}")
+    return failures
+
+
 def check_doc() -> list[str]:
     if not DOC.is_file():
         return [f"{DOC.relative_to(ROOT)}: missing thread-model record"]
@@ -249,6 +299,7 @@ def main() -> int:
         failures.append("no FreeRTOS target found under targets/*/*/app")
     for target in targets:
         failures += check_target(target)
+    failures += check_rn8615()
     for failure in failures:
         print(f"FAIL {failure}")
     if failures:

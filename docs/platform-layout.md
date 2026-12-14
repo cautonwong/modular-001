@@ -64,6 +64,25 @@ targets/
 
 多 SoC 用 `infra/soc/<vendor>/<soc>` 区分。RTOS 入口与配置放 `targets/<product>/`，需要内核源码补丁时放 `infra/rtos/overrides/<rtos>/`。board 放 `targets/<product>/board`，因为一块 board 对应一个产品。多个产品共享时复制，不设 `infra/boards`。第三方库统一放 `infra/third_party/<vendor>/<library>`，不改上游目录结构。
 
+### 2.1 当前 SoC 包
+
+| 包 | 内核 | 工具链 | 说明 |
+| --- | --- | --- | --- |
+| `infra/soc/v85xxp/v8500` | Cortex-M0 | `arm-none-eabi-gcc` | 存量计量镜像，厂商头在 `vendor/` |
+| `infra/soc/st/stm32u5` | Cortex-M33 | `arm-none-eabi-gcc` | 寄存器级包，板级时钟留在 target |
+| `infra/soc/nxp/mcxn947` | Cortex-M33 | `arm-none-eabi-gcc` | 双核 AMP 参考目标的 SoC 包 |
+| `infra/soc/renergy/rn8615` | RV32IMA（Nuclei N200/N300） | `riscv64-unknown-elf-gcc` | RN831x/RN861x 双核，Core 0/1 用 `ND_RN8615_CORE1` 区分核内别名 |
+
+`targets/energy_control/rn8615_dualcore` 是 RN8615 V2 100pin 参考组合根：
+`build/toolchain` 固定 RISC-V 工具链，`board/` 存引脚、时钟、链接脚本与共享
+SRAM，`core0/` 与 `core1/` 各自链接独立 ELF。该工具链不带 libc，两镜像共用
+target 内的 freestanding shim；ThreadX 6.4.3 用上游 `ports/risc-v64/gnu`
+端口在 RV32 下编译，target 只补 trap/timer 胶水。RN8615 使用 target 自带
+`core0/entry_threadx.c`（静态 `TX_THREAD`，与共享入口相同的静态创建契约）；
+共享 `infra/rtos/threadx` 组件还带 ThreadX Modules 胶水，而 6.4.3 没有
+RV32 GNU 的 Modules 端口，所以不整包选择。内核源码由 `THREADX_KERNEL_DIR`
+指向仓库外 checkout，不伪造内核。
+
 ## 3. 归属规则
 
 判断归属只看两个问题。这段代码是否被多个产品复用。它是否直接依赖具体硬件或 RTOS。

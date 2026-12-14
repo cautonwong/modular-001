@@ -290,3 +290,68 @@ rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 368 B (was measured as 16 B).
 ram_limit = 368
+
+# RN8615 V2 dual-core port: three linked images from one PCB directory.
+# ROM is the measured load span with zero tolerance. The stack gate's root is
+# main because the RISC-V vector section is `.vtable`, not `.isr_vector`; the
+# ram_limit adds a 256 B allowance for the machine-trap entry and nested IRQ
+# frames that the ARM-shaped vector-root scan does not charge.
+[[target]]
+# 2026-12-14 re-pin: the audit P0/P1 fixes (app_init linked, ECLIC 64-byte
+# mtvec, mie.MTIE, ra save, safe mtimecmp) moved the measured ROM.
+name = "rn8615_dualcore_core0_baremetal"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rn8615_dualcore/core0_baremetal.elf"
+bin = "ci-rn8615_dualcore/core0_baremetal.bin"
+map = "ci-rn8615_dualcore/core0_baremetal.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 6952
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 712
+
+[[target]]
+name = "rn8615_dualcore_core0_freertos"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rn8615_dualcore/core0_freertos.elf"
+bin = "ci-rn8615_dualcore/core0_freertos.bin"
+map = "ci-rn8615_dualcore/core0_freertos.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 10480
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 2660
+
+[[target]]
+name = "rn8615_dualcore_core0_threadx"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+task_stack = [
+    { root = "app_task", stack_symbol = "s_app_task" },
+]
+# The trap entry pushes a 32-register frame (32 x 4 B) on the interrupted
+# thread's stack before the port switches to the system stack.
+task_context_frame = 128
+elf = "ci-rn8615_dualcore/core0_threadx.elf"
+bin = "ci-rn8615_dualcore/core0_threadx.bin"
+map = "ci-rn8615_dualcore/core0_threadx.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 10784
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 1964
+
+[[target]]
+name = "rn8615_dualcore_core1"
+objdump = "riscv64-unknown-elf-objdump"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rn8615_dualcore/core1.elf"
+bin = "ci-rn8615_dualcore/core1.bin"
+map = "ci-rn8615_dualcore/core1.map"
+analysis = ["ci-rn8615_dualcore"]
+rom_limit = 7040
+rom_tolerance = 0
+ram_bytes = 81920
+ram_limit = 672

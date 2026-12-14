@@ -124,6 +124,15 @@ def ccache_args() -> list[str]:
     return ["-DCMAKE_C_COMPILER_LAUNCHER=ccache"] if shutil.which("ccache") else []
 
 
+def target_toolchain(target: Path, root: Path) -> Path:
+    """A target may pin its own toolchain in build/toolchain; default ARM."""
+    marker = target / "build" / "toolchain"
+    name = "arm-none-eabi.cmake"
+    if marker.is_file():
+        name = marker.read_text(encoding="utf-8").strip()
+    return root / "cmake/toolchains" / name
+
+
 def configure_build(matrix: Matrix, target: Path, root: Path,
                     build_root: Path, suffix: str = "",
                     defines: tuple[str, ...] = ()) -> Path | None:
@@ -132,10 +141,14 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
     # silently shrinking the firmware worst-case stack; host lanes only.
     configure = ["cmake", "-S", str(cmake_dir(target)), "-B", str(build),
                  "-G", "Ninja",
-                 "-DCMAKE_TOOLCHAIN_FILE=" + str(root / "cmake/toolchains/arm-none-eabi.cmake"),
+                 "-DCMAKE_TOOLCHAIN_FILE=" + str(target_toolchain(target, root)),
                  "-DFREERTOS_KERNEL_DIR=" + os.environ.get(
                      "FREERTOS_KERNEL_DIR",
                      str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]
+    for variable in ("THREADX_KERNEL_DIR", "UCOS3_KERNEL_DIR"):
+        value = os.environ.get(variable)
+        if value:
+            configure.append(f"-D{variable}={value}")
     configure += list(defines)
     if not matrix.run(f"{target.name}:configure{suffix}", configure):
         return None

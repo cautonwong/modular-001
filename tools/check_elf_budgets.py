@@ -40,7 +40,8 @@ BASELINE = ROOT / "tools" / "user_alloc_baseline.txt"
 DEFAULT_RAM_BASE = 0x20000000
 # Cortex-M0 stacks xPSR/PC/LR/R12/R3-R0 on exception entry.
 EXCEPTION_FRAME = 32
-VENDOR_HINTS = ("infra/third_party/", "FreeRTOS-Kernel", "/vendor/", "vendor/")
+VENDOR_HINTS = ("infra/third_party/", "FreeRTOS-Kernel", "threadx",
+                "/vendor/", "vendor/")
 TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a")
 
 
@@ -99,6 +100,7 @@ class Target:
     ignore_ram_sections: list = field(default_factory=list)
     recursion_bounds: list = field(default_factory=list)
     task_context_frame: int = 0
+    objdump: str | None = None
 
 
 OBJDUMP_ROW = re.compile(
@@ -122,7 +124,10 @@ SECTION_W = re.compile(
     r"([0-9a-fA-F]+)")
 
 
-def objdump() -> str:
+def objdump(name: str | None = None) -> str:
+    """Per-target objdump for mixed-ISA build roots, else the ARM default."""
+    if name:
+        return name
     return os.environ.get("OBJDUMP", "arm-none-eabi-objdump")
 
 
@@ -400,11 +405,13 @@ def normalize_source(path: str) -> str:
 def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
     if owner in symbol_map:
         return normalize_source(symbol_map[owner])
-    if "FreeRTOS-Kernel" in owner:
-        return "infra/third_party/freertos/" + os.path.basename(owner)
     path = normalize_source(owner)
     if path.startswith(TOP_LEVEL):
         return re.sub(r"\.(?:obj|o)$", "", path)
+    if "FreeRTOS-Kernel" in owner:
+        return "infra/third_party/freertos/" + os.path.basename(owner)
+    if "threadx" in owner.lower():
+        return "infra/third_party/threadx/" + os.path.basename(owner)
     return None
 
 
@@ -459,7 +466,8 @@ def load_image(target: Target) -> Image:
         raise BudgetError(f"{elf}: missing ELF")
     if not target.map.is_file():
         raise BudgetError(f"{target.map}: missing linker map")
-    dump = subprocess.run([objdump(), "-h", str(elf)], capture_output=True,
+    dumper = objdump(target.objdump)
+    dump = subprocess.run([dumper, "-h", str(elf)], capture_output=True,
                           text=True, errors="replace", check=True)
     sections = parse_objdump_h(dump.stdout)
     if not sections:
@@ -475,7 +483,7 @@ def load_image(target: Target) -> Image:
     symbols = parse_readelf_symbols(symbols_text, section_flags)
     funcs = parse_readelf_funcs(symbols_text)
     disasm = subprocess.run(
-        [objdump(), "-d", "--no-show-raw-insn", str(elf)],
+        [dumper, "-d", "--no-show-raw-insn", str(elf)],
         capture_output=True, text=True, errors="replace", check=True).stdout
     indirect = parse_objdump_d(disasm)
     estimated, estimated_by_addr = parse_disasm_frames(disasm)
@@ -527,7 +535,7 @@ def load_image(target: Target) -> Image:
     legacy = None
     if target.legacy_idis:
         legacy_sections = idis_firmware.elf_sections(str(elf))
-        data_lma = idis_firmware.load_address(objdump(), str(elf), ".data")
+        data_lma = idis_firmware.load_address(dumper, str(elf), ".data")
         legacy = idis_firmware.rom_load_span(legacy_sections, data_lma)
 
     return Image(target.name, sections, intervals, symbols, frames, edges,
@@ -955,6 +963,7 @@ def load_targets(config_path: Path, build_root: Path | None) -> list[Target]:
             ignore_ram_sections=list(entry.get("ignore_ram_sections", [])),
             recursion_bounds=list(entry.get("recursion_bounds", [])),
             task_context_frame=int(entry.get("task_context_frame", 0)),
+            objdump=entry.get("objdump", settings.get("objdump")),
         ))
     if not targets:
         raise BudgetError(f"{config_path}: no [[target]] entries")

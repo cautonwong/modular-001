@@ -136,10 +136,11 @@ def check_socs() -> list[str]:
     families = soc_families()
     if len(families) < 3:
         failures.append(f"only {len(families)} SoC vendors under infra/soc")
-    for vendor in ("v85xxp", "st", "nxp"):
+    for vendor in ("v85xxp", "st", "nxp", "renergy"):
         if vendor not in families:
             failures.append(f"missing SoC family vendor {vendor}")
-    for directory in families.get("st", []) + families.get("nxp", []):
+    for directory in (families.get("st", []) + families.get("nxp", [])
+                      + families.get("renergy", [])):
         for name in missing_primitives(directory):
             failures.append(
                 f"{directory.relative_to(ROOT)}: missing {name}")
