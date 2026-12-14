@@ -31,6 +31,10 @@ void sim_meter_set_adc(uint8_t channel, int32_t value);
 /* Fail every write through the board EEPROM driver; used to drive the
  * storage-fault ACK paths from the acceptance scenario grammar. */
 void sim_eeprom_set_write_fault(int fail);
+/* Mid-write cut: let n EEPROM writes through, drop the next one and freeze the
+ * image; nd_sim_should_stop then ends the run without a graceful save. */
+void sim_eeprom_set_write_cut(int writes_before_cut);
+int sim_eeprom_write_cut_fired(void);
 /* ESAM chip model outcome; `esam ok|deny|fault` in the scenario selects it. */
 enum {
     SIM_ESAM_OK = 0,

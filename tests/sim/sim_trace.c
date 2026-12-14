@@ -97,6 +97,11 @@ unsigned nd_sim_malloc_count(void)
 
 int nd_sim_should_stop(stategrid_context_t *instance)
 {
+    /* A cut write hard-stops the run at the next pass boundary, without the
+     * firmware's graceful power-off save, so the image keeps the torn state. */
+    if (sim_eeprom_write_cut_fired()) {
+        return 1;
+    }
     if (cycle_index >= g_sim.cycles) {
         return 1;
     }

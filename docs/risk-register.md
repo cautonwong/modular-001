@@ -38,7 +38,6 @@
 | ACC-WDG-001 | P1 | hil | 看门狗属于板级/SoC 驱动（`driver_entry.c`、`infra/boot`），孪生以桩替代，由 HIL 验证 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TMR-001 | P1 | firmware_sim | 定时器服务属于基础设施，业务动作由负荷控制/显示用例观察 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RTC-005 | P1 | firmware_sim | 时间设置路径已可用，但 `gs_freeze.c:340` 的回退序列尚未有外部 flash 断言；需要构造跨日冻结后回拨的组合 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-MET-006 | P0 | firmware_sim | 电压/电流/功率已由 ACC-MET-006 覆盖，但功率因数与频率恒为 0，孪生没有对应模型；整行判据未满足 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-008 | P1 | firmware | 保存阈值半边已覆盖；月结只写 10 字节头，结算电能/需量载荷没有持久化或解码路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-010 | P1 | firmware | 在 0xFFFFFFF0 预置后注入 32 脉冲，EEPROM 能量仍为 0xFFFFFFF0，脉冲被 32 位上限保护丢弃；总加/分费率同时进位不成立 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TAR-004 | P1 | product | 产品路径未进固件：legacy 阶梯账单源（`gs_step_bill.c`）在 module-only 迁移中已从树中删除，`domains/power_control/tariff` 只有时段/日历模型，没有阶梯结算实现 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
@@ -61,9 +60,6 @@
 | ACC-RPT-005 | P1 | firmware | 3320 支路因列表 NULL 初始化不可用；2015 跟随块需要 `nd_mb_report_2015_state[channel]` 和上报模式，开盖/关盖探针未产生跟随块 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-006 | P1 | firmware_sim | 没有 PLC 连接/超时模型，也没有 PLC TX 捕获，通信中断/恢复不可观测 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-007 | P1 | firmware_sim | 去重/顺序需要重试时钟和可见上报帧；定时器与 PLC/IR TX 捕获都缺 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-STO-002 | P0 | firmware_sim | 没有在 `mapper_698.c` 的 `auto_parameter_inital` 附近注入参数损坏的缝隙，工厂模式重初始化不可外部观测 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-STO-003 | P0 | firmware_sim | 事件区轮转需要填满 `record_item[]` 管理区；孪生没有 2 秒粒度的批量事件填充激励 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-STO-005 | P0 | firmware_sim | 没有在记录写入与管理器更新之间切断电源的缝隙，掉电一致性不可注入 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-STO-006 | P1 | firmware_sim | 没有向存储 pipeline 投递记录消息的缝隙，消费者存在但无法触发 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RN8615-HIL | P0 | firmware | 无 HIL 台架，RN8615 V2 板级电源、串口、LVD 与继电器极性未实测 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
 | ACC-RN8615-RENODE | P1 | firmware_sim | 无 RN8615/Nuclei Renode 平台模型，无法做指令级仿真 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |

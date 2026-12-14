@@ -34,6 +34,7 @@ enum sim_scenario_kind {
     SIM_SCENARIO_CHIP,
     SIM_SCENARIO_ADC,
     SIM_SCENARIO_EEPROM,
+    SIM_SCENARIO_EEPROM_CUT,
     SIM_SCENARIO_ESAM,
 };
 
@@ -366,12 +367,27 @@ int sim_scenario_load(const char *path)
                                       "esam expects ok|deny|fault");
             }
         } else if (strcmp(token, "eeprom") == 0) {
-            event->kind = SIM_SCENARIO_EEPROM;
             token = next_token(&cursor);
-            if ((token == NULL) || (parse_on_off(token, &event->value) != 0)) {
-                fclose(file);
-                return scenario_error(path, line_number,
-                                      "eeprom write fault expects on|off");
+            if ((token != NULL) && (strcmp(token, "cut") == 0)) {
+                long cut;
+
+                event->kind = SIM_SCENARIO_EEPROM_CUT;
+                token = next_token(&cursor);
+                if ((token == NULL)
+                    || (parse_long_token(token, 0, 1000000, &cut) != 0)) {
+                    fclose(file);
+                    return scenario_error(path, line_number,
+                                          "eeprom cut expects 0..1000000 writes");
+                }
+                event->meter[0] = (int32_t)cut;
+            } else {
+                event->kind = SIM_SCENARIO_EEPROM;
+                if ((token == NULL)
+                    || (parse_on_off(token, &event->value) != 0)) {
+                    fclose(file);
+                    return scenario_error(path, line_number,
+                                          "eeprom expects on|off or cut <n>");
+                }
             }
         } else if (strcmp(token, "pulse") == 0) {
             long count;
@@ -669,6 +685,13 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
             if (g_sim.verbose) {
                 sim_trace_printf("[sim] eeprom write fault %s",
                                  event->value ? "on" : "off");
+            }
+            break;
+        case SIM_SCENARIO_EEPROM_CUT:
+            sim_eeprom_set_write_cut(event->meter[0]);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] eeprom cut after %ld writes",
+                                 (long)event->meter[0]);
             }
             break;
         case SIM_SCENARIO_METER:

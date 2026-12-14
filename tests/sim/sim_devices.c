@@ -17,6 +17,46 @@ void sim_eeprom_set_write_fault(int fail)
     eeprom_write_fault = fail;
 }
 
+/* Mid-write power-cut seam (`eeprom cut <n>`): count EEPROM writes across both
+ * backends, drop the (n+1)th and keep every later write out, so the on-disk
+ * image is exactly what a real power cut would leave. */
+static int eeprom_write_cut = -1;
+static int eeprom_write_cut_fired;
+static unsigned eeprom_write_cut_seen;
+
+void sim_eeprom_set_write_cut(int writes_before_cut)
+{
+    eeprom_write_cut = writes_before_cut;
+    eeprom_write_cut_fired = 0;
+    eeprom_write_cut_seen = 0;
+}
+
+int sim_eeprom_write_cut_fired(void)
+{
+    return eeprom_write_cut_fired;
+}
+
+static int sim_eeprom_write_allowed(uint32_t addr, uint16_t len)
+{
+    if (eeprom_write_cut_fired) {
+        return 0;
+    }
+    if (eeprom_write_cut < 0) {
+        return 1;
+    }
+    if (eeprom_write_cut == 0) {
+        eeprom_write_cut_fired = 1;
+        sim_trace_printf("[sim] eeprom cut after %u writes: drop addr=%u len=%u",
+                         eeprom_write_cut_seen, (unsigned)addr, (unsigned)len);
+        return 0;
+    }
+    sim_trace_printf("[sim] eeprom write %u addr=%u len=%u",
+                     eeprom_write_cut_seen, (unsigned)addr, (unsigned)len);
+    eeprom_write_cut_seen++;
+    eeprom_write_cut--;
+    return 1;
+}
+
 /* board_eeprom.c is replaced in the simulation, but the energy snapshot binds
  * the real nd_eeprom driver in both builds, so the simulation supplies the
  * same device over the file-backed image. */
@@ -26,6 +66,9 @@ static int sim_eeprom_bus_write(void *ctx, uint8_t device, uint16_t addr,
     (void)ctx;
     (void)device;
     if (eeprom_write_fault) {
+        return -1;
+    }
+    if (!sim_eeprom_write_allowed(addr, len)) {
         return -1;
     }
     return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
@@ -88,6 +131,9 @@ int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
 {
     (void)instance;
     if (device_name == RES_DEV_EEPROM) {
+        if (!sim_eeprom_write_allowed(addr, len)) {
+            return -1;
+        }
         return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
     }
     if (device_name == RES_DEV_FLASH) {
