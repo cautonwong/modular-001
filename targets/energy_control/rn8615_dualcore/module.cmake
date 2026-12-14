@@ -13,6 +13,7 @@ hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/r
 hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core0/hfp_rtos_app.h)
 hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core0/main_baremetal.c)
 hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core0/threadx_port.c)
+hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core0/threadx_trap.S)
 hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core0/tx_thread_context_restore.S)
 hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core0/tx_user.h)
 hfp_module_source(target.energy_control.rn8615_dualcore targets/energy_control/rn8615_dualcore/core1/main.c)
