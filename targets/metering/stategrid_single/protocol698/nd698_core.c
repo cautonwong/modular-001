@@ -387,11 +387,11 @@ const  parameter_item_t  parameter_item[] =
     { ResetCount                    , 0x01,  4, 0 }, //复位次数   
     { PDTime_Frez                   , 0x01,  4, 0 }, //最近一次未补冻结的停电时间             
     
-    { Report3320_EnableList         , 0x01 ,     161  , 0                           }, // 3320 上报使能列表  1 + 2*80         
-    { Report3320_OADList1           , 0x01 ,     241  , 0                           }, // 3320 oad上报列表   1 + 4*60     //红外
-    { Report3320_OADList2           , 0x01 ,     241  , 0                           }, // 3320 oad上报列表   1 + 4*60     //rs485-1
-    { Report3320_OADList3           , 0x01 ,     241  , 0                           }, // 3320 oad上报列表   1 + 4*60     //PLC  
-    { Report3320_OADList4           , 0x01 ,     241  , 0                           }, // 3320 oad上报列表   1 + 4*60     //rs485-2
+    { Report3320_EnableList         , 0x01 ,     161  , init_Report3320_empty       }, // 3320 上报使能列表  1 + 2*80
+    { Report3320_OADList1           , 0x01 ,     241  , init_Report3320_empty       }, // 3320 oad上报列表   1 + 4*60     //红外
+    { Report3320_OADList2           , 0x01 ,     241  , init_Report3320_empty       }, // 3320 oad上报列表   1 + 4*60     //rs485-1
+    { Report3320_OADList3           , 0x01 ,     241  , init_Report3320_empty       }, // 3320 oad上报列表   1 + 4*60     //PLC
+    { Report3320_OADList4           , 0x01 ,     241  , init_Report3320_empty       }, // 3320 oad上报列表   1 + 4*60     //rs485-2
     { ActReport_Info                , 0x01 ,     4    , 0                           }, // ----未使用 主动上报 停电下缓存信息  2 + 1 + 1   主动上报标志（2） + 3320上报次数（1）+2015上报次数（1）                                                                                      
     { MinFrez_Sectors               , 0x01 ,     18   , 0                           }, //分钟冻结各方案的扇区偏移 9*2     ram也存一份                                              
     { SecurityMode_En               , 0x01 ,     1    , init_Event_ReportMode_1        }, //安全模式参数使能0-dis   1-en
@@ -2179,6 +2179,10 @@ int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
 
 
 const uint8_t  init_MinuteFreeze_oad[ND_EVENT_OAD_LIST_BYTES]      = { 0x07, U32toBufMSB(0x00100401), U32toBufMSB(0x00200401), U32toBufMSB(0x20000200), U32toBufMSB(0x20010200), U32toBufMSB(0x20010400), U32toBufMSB(0x20040200), U32toBufMSB(0x200A0200) };
+/* Shared empty 3320 report list: the first byte is the entry count (0), so
+ * para_init writes one count byte and stamps a valid 0xA5A5 checksum on all
+ * five 3320 list parameters instead of leaving the EEPROM record blank. */
+const uint8_t  init_Report3320_empty[]                             = { 1, 0x00 };
 const uint8_t  init_HourFreeze_oad[ND_EVENT_OAD_LIST_BYTES]        = { 0x02, U32toBufMSB(0x00100401), U32toBufMSB(0x00200401) };
 const uint8_t  init_DayFreeze_oad[ND_EVENT_OAD_LIST_BYTES]         = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
 const uint8_t  init_BillFreeze_oad[ND_EVENT_OAD_LIST_BYTES]        = { 0x04, U32toBufMSB(0x00000400), U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20310200) };

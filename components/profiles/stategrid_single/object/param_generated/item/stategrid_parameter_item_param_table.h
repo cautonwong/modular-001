@@ -56,7 +56,7 @@ _Static_assert(sizeof(nd_param_info_t) == 16u, "parameter info tuple must be 16 
 #define ND_SG_PARAMETER_PARAM_BLOCK_BYTES (7428u)
 #define ND_SG_PARAMETER_PARAM_ID_CAPACITY  (65536u)
 #define ND_SG_PARAMETER_PARAM_ID_COUNT     (586u)
-#define ND_SG_PARAMETER_PARAM_DEFAULT_COUNT (202u)
+#define ND_SG_PARAMETER_PARAM_DEFAULT_COUNT (207u)
 #define ND_SG_PARAMETER_PARAM_INIT_COUNT    (2u)
 
 /* Default-data side table symbols (sorted, defined by the profile). */
@@ -130,6 +130,7 @@ extern const uint8_t init_PowerOffS_oad[];
 extern const uint8_t init_Produced_Date[];
 extern const uint8_t init_Protocol_List[];
 extern const uint8_t init_Pulse_Width[];
+extern const uint8_t init_Report3320_empty[];
 extern const uint8_t init_ReportRstTime[];
 extern const uint8_t init_Report_channel[];
 extern const uint8_t init_SeasonDay_Para[];
@@ -488,7 +489,7 @@ _Static_assert(sizeof(k_sg_parameter_param_rows) / sizeof(k_sg_parameter_param_r
 /* Default-data side table: a row index into the compact table plus
  * the init symbol. First id and size come from that row.
  */
-static const nd_param_compact_default_t k_sg_parameter_param_defaults[202] = {
+static const nd_param_compact_default_t k_sg_parameter_param_defaults[207] = {
     { 46u, init_MinuteFreeze_oad },
     { 47u, init_HourFreeze_oad },
     { 48u, init_DayFreeze_oad },
@@ -689,6 +690,11 @@ static const nd_param_compact_default_t k_sg_parameter_param_defaults[202] = {
     { 291u, init_Event_ReportMode_1 },
     { 292u, init_SecurityMode_EXData },
     { 298u, init_BeforSet_SeasonT },
+    { 313u, init_Report3320_empty },
+    { 314u, init_Report3320_empty },
+    { 315u, init_Report3320_empty },
+    { 316u, init_Report3320_empty },
+    { 317u, init_Report3320_empty },
     { 319u, init_AuthTime_DL645 },
     { 322u, init_ParaInitFinish_Flag },
 };
