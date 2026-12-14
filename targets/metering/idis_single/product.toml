@@ -72,25 +72,25 @@ order = [
 ]
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 89120
+rom_bytes = 88780
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 89520
+rom_bytes = 89180
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 93500
+rom_bytes = 93180
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 94132
+rom_bytes = 93800
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000

@@ -93,8 +93,8 @@ targets/metering/stategrid_single/app/stategrid_meter_entry.c link_4851 96
 targets/metering/stategrid_single/app/stategrid_meter_entry.c link_plc 97
 targets/metering/stategrid_single/app/stategrid_meter_entry.c link_ir 98
 targets/metering/stategrid_single/app/stategrid_meter_entry.c ctx_645_server 129
-targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 565
-targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 567
+targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 566
+targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 568
 targets/metering/stategrid_single/board/cpu_v85xxp_isr.c Isr_Function 20
 targets/metering/stategrid_single/protocol645/upgrade_645_97.c image_read_id_proc 793
 tests/host/host_main.c parameters 14

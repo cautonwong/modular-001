@@ -243,15 +243,16 @@ static int stategrid_698_apply_effects(stategrid_context_t *instance,
     nd698_effect_t effects[8];
     uint8_t count;
     uint8_t i;
+    int status = 0;
 
     while ((count = nd698_engine_take_effects(link->engine, effects, 8)) > 0) {
         for (i = 0; i < count; i++) {
             if (stategrid_698_apply_effect(instance, &effects[i]) != 0) {
-                return -1;
+                status = -1;
             }
         }
     }
-    return 0;
+    return status;
 }
 
 static void stategrid_698_poll(stategrid_698_link_t *link,
