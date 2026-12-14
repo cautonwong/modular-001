@@ -1,0 +1,17 @@
+# nd-hal-renergy: the Renergy RN8615 dual-core RISC-V SoC package.
+
+hfp_module_unit(soc.renergy_rn8615 platform)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/clock.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/dma.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/dualicore.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/gpio.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/lptim.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/lvd.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/mpu.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/power.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/rn8615_regs.h)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/soc.h)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/startup.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/system.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/uart.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/watchdog.c)

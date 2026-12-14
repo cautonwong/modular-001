@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Check the module-only tree: descriptors, DAG, ownership and coverage.
 
-The twelve module manifests and their `module.cmake` unit lists are the only
+The module manifests and their `module.cmake` unit lists are the only
 delivery boundary. This checker proves the properties the migration relies on:
 
 - R0 descriptor schema: only the three literal statements, known layers, sources
   that exist, one declaration per unit. Metadata is strict for
   `hfp-module.yml` and lenient for an external `zephyr/module.yml`; a module
   root may carry only one.
-- R1 floor: exactly twelve module directories, each with a manifest and a
+- R1 floor: exactly the MODULES module directories, each with a manifest and a
   descriptor, and a non-empty unit index. A tree with zero manifests must fail,
   not pass quietly.
 - R2/R3 module DAG: no cycle, and every `build.depends` edge is one of the
@@ -242,7 +242,7 @@ def self_check():
             root, "modules/nd-core/hfp-module.yml",
             "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
             "  depends:\n    - nd-third-party\n"),
-        "expected 12 manifests": lambda root: (
+        "expected 13 manifests": lambda root: (
             root / "modules/nd-algo-ai-bin/hfp-module.yml").unlink(),
         "not owned by any unit": lambda root: _write(
             root, "components/stray/x.c", ""),
@@ -349,7 +349,7 @@ def self_check():
             print(f"modules self-check failed: {fragment!r} not reported; got "
                   f"{text!r}")
             return False
-    print("modules self-check ok: clean tree, 12-module floor, empty index, "
+    print("modules self-check ok: clean tree, 13-module floor, empty index, "
           "cycle, module and unit layer, nd-core -> profiles, used-but-undeclared, "
           "declared-but-unused, coverage orphan, unknown statement and unknown "
           "reason token all behave; strict HFP codes for unknown key, unknown "

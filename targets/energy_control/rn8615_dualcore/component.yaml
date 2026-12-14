@@ -1,6 +1,0 @@
-name: target.energy_control.rn8615_dualcore
-version: 0.1.0
-layer: product
-paths: [targets/energy_control/rn8615_dualcore]
-dependencies: []
-legacy: false

@@ -4,7 +4,7 @@
 One descriptor per module lives at `modules/<module>/module.cmake`, with its
 Zephyr-standard metadata in `modules/<module>/hfp-module.yml`. A product owns
 its units in `targets/<line>/<product>/module.cmake` and has no module manifest,
-so the module count stays at twelve.
+so a product does not add a module.
 
 `module.cmake` is a literal sublanguage, one statement per line:
 
@@ -68,6 +68,7 @@ MODULES = (
     "nd-hal-v85xxp",
     "nd-hal-st",
     "nd-hal-nxp",
+    "nd-hal-renergy",
     "nd-algo-ai-bin",
 )
 
@@ -84,6 +85,7 @@ ALLOWED = {
     "nd-hal-v85xxp": {"nd-third-party"},
     "nd-hal-st": {"nd-third-party"},
     "nd-hal-nxp": {"nd-third-party"},
+    "nd-hal-renergy": {"nd-third-party"},
     "nd-algo-ai-bin": {"nd-core"},
 }
 
@@ -93,6 +95,7 @@ PRODUCTS = {
     "product-metering-idis": "targets/metering/idis_single",
     "product-energy-bms-pcs": "targets/energy_control/bms_pcs_dualcore",
     "product-edge-arc-diag": "targets/edge_ai/arc_diag_node",
+    "product-energy-rn8615": "targets/energy_control/rn8615_dualcore",
 }
 
 YAML_KEYS = {"name", "build", "blobs"}
