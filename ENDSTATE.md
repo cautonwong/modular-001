@@ -89,7 +89,6 @@ modular-001/
     telemetry/                     # 通用遥测：事件去抖、告警、历史采样环、时钟/电源故障事件
   components/                      # 平面 2：跨领域协议、对象族、IPC、AI 壳、模块 ABI 与异步存储（0 全局）
     protocol/
-      schemas/                     # OAD / DI / OBIS / Modbus / CANopen / IPC / 模块 ABI / 持久化唯一源
       dl698/  dl645/  dlms/        # 计量协议引擎（零 IO、SoA 10B 表、全量 libFuzzer）
       modbus/ iec104/ canopen/     # 工业控制与能源协议组件
     profiles/                      # 可复用行业对象模型（stategrid_single、idis_pack3、bms_j1939 等）
@@ -99,13 +98,13 @@ modular-001/
     storage/                       # 异步非阻塞 byte/sector/journal/snapshot 引擎
     security/                      # 协议安全状态机、防重放与 Ed25519 验签策略
     services/                      # 跨领域服务（push、mbus、maintenance、ota_block）
-  infra/                           # 平面 3：静态硬件与六大 RTOS 具体胶水（零 device_ops、零 boards/）
+  modules/<name>/schemas/          # OAD / DI / OBIS / Modbus / CANopen / IPC / 模块 ABI / 持久化唯一源（按 module 拆根）
+  infra/                           # 平面 3：静态硬件与 RTOS 补丁（零 device_ops、零 boards/）
     soc/<vendor>/<soc>/            # 单/双核/NPU SoC 原语（时钟/DFS、电源域、MPU/PMP、IPCC、DMA、WDT、LVD）
     drivers/<class>/<chip>/        # 非阻塞器件驱动（rn8209、mx25、eeprom、esam、afe、npu/ethos_u 等）
-    rtos/<rtos>/                   # 具体 RTOS 胶水：freertos、threadx(含 Modules)、zephyr(含 Userspace/LLEXT)、rtems、ucos3、rtthread(含 dlmodule)
+    rtos/overrides/                # 仅 RTOS 源码补丁；内核来自 third_party 的外部 checkout，不复制进仓库
     third_party/<vendor>/<lib>/    # 原样上游库（CMSIS、六大 RTOS 内核、TFLM/NPU 运行时、加密库）
   targets/                         # 平面 4：按产品线组织的组合根（1 PCB = 1 目录）
-    host/                          # 主机全功能仿真与 fuzz 入口
     <product_line>/                # 例如 metering/、energy_control/、edge_ai/、comm/
       <product>/
         product.toml               # 唯一配方：Profile S/M、SoC、核配置、RTOS 入口、模块槽与硬预算

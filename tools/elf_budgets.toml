@@ -369,6 +369,7 @@ objdump = "riscv64-unknown-elf-objdump"
 rom_limit = 2452
 rom_tolerance = 0
 ram_bytes = 524288
+ram_limit = 240
 
 [[target]]
 name = "rnc406_ref_core0_freertos"
@@ -388,6 +389,7 @@ objdump = "riscv64-unknown-elf-objdump"
 rom_limit = 6040
 rom_tolerance = 0
 ram_bytes = 524288
+ram_limit = 4216
 
 [[target]]
 name = "rnc406_ref_core0_threadx"
@@ -395,6 +397,9 @@ ignore_ram_sections = [".shared_ipc_sram"]
 task_stack = [
     { root = "app_thread_entry", stack_symbol = "s_app_task" },
 ]
+# The trap entry pushes a 32-register frame (32 x 4 B) on the interrupted
+# thread's stack before the port switches to the system stack.
+task_context_frame = 128
 elf = "ci-rnc406_ref/core0_threadx.elf"
 bin = "ci-rnc406_ref/core0_threadx.bin"
 map = "ci-rnc406_ref/core0_threadx.map"
@@ -403,6 +408,7 @@ objdump = "riscv64-unknown-elf-objdump"
 rom_limit = 6600
 rom_tolerance = 0
 ram_bytes = 524288
+ram_limit = 2768
 
 [[target]]
 name = "rnc406_ref_core1_baremetal"
@@ -415,3 +421,4 @@ objdump = "riscv64-unknown-elf-objdump"
 rom_limit = 2132
 rom_tolerance = 0
 ram_bytes = 507904
+ram_limit = 232

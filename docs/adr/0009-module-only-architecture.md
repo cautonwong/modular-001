@@ -30,7 +30,7 @@
 
 ## 二、终态架构（Module-Only 拓扑与全量资产归属）
 
-### 2.1 Module 清单、依赖、Owner、版本与 CI 归属（初期收敛为 12 个逻辑 Module）
+### 2.1 Module 清单、依赖、Owner、版本与 CI 归属（初期 12 个逻辑 Module；RN8XXX 端口新增 `nd-hal-renergy` 后为 13 个）
 
 全仓删除现有 77 个 `component.yaml`，仅在各 `module` 根目录保留 1 份 **`hfp-module.yml`**：
 - **严格保持纯 Zephyr `module.yml` 标准字段**（`name`、`build.cmake`、`build.kconfig`、`build.depends`、`blobs` 的标准字段 `path/sha256/type/version/license`），不污染标准 schema；`hx` 同时向后兼容读取外部 Zephyr 仓的 `zephyr/module.yml`。
@@ -80,7 +80,7 @@ nd-third-party
 读取。Zephyr 文件中的 `hfp`/`abi`/`unit(s)` 等 HFP 保留键直接失败
 （`ZEPHYR-DESC-HFP-KEY`），malformed `build` 失败（`ZEPHYR-DESC-BUILD`），同一
 module 根同时存在两种描述符失败（`HFP-DESC-CONFLICT`），不回退到宽容解析。外部
-描述符不进入 12 个 module 的 `ALLOWED` 边表。执行者：
+描述符不进入 13 个 module 的 `ALLOWED` 边表。执行者：
 `tools/checks/check_modules.py --self-check`。
 
 ### 2.2 全量受跟踪资产归属表（确保无悬空文件）
@@ -166,7 +166,7 @@ module 根同时存在两种描述符失败（`HFP-DESC-CONFLICT`），不回退
 ### 阶段二：触发式物理拆仓与完整 `hx` 包管理闭环
 
 **启动触发条件（须同时满足）**：
-1. 仓内 12 个逻辑 module DAG 与 `check:modules`（含 5 类负例）全绿；
+1. 仓内 13 个逻辑 module DAG 与 `check:modules`（含 5 类负例）全绿；
 2. State Grid 协议重写/ROM 决策收敛，且 `profiles` 编译期扩展表门禁就位；
 3. 出现真实外部二开消费者、闭源交付需求或拥有独立发版节奏的产品团队。
 

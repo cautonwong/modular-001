@@ -25,20 +25,32 @@ DEFERRED_IDS = ("ADR-0008",)
 # standalone --write stays consistent with the recorded ELFs. The producer is
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
-    "idis_single_baremetal_poll": {"rom_span": 88652},
-    "idis_single_baremetal_irq": {"rom_span": 89052},
-    "idis_single_freertos_poll": {"rom_span": 93052},
-    "idis_single_freertos_irq": {"rom_span": 93672},
+    # ARM Cortex-M images.
+    "idis_single_baremetal_poll": {"rom_span": 88756},
+    "idis_single_baremetal_irq": {"rom_span": 89156},
+    "idis_single_freertos_poll": {"rom_span": 93156},
+    "idis_single_freertos_irq": {"rom_span": 93784},
     "arc_diag_node_core0": {"rom_span": 14700},
+    "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 190060,
+        "rom_span": 189728,
         "static_ram": 24788,
         "worst_stack": 1396,
         "total_ram": 26184,
         "ram_percent": 79.9,
     },
+    # RN8615 RV32 images.
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6952},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 10480},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 10784},
+    "rn8615_dualcore_core1": {"rom_span": 7040},
+    # RNC406 RV32 images.
+    "rnc406_ref_core0_baremetal": {"rom_span": 2364},
+    "rnc406_ref_core0_freertos": {"rom_span": 5940},
+    "rnc406_ref_core0_threadx": {"rom_span": 6380},
+    "rnc406_ref_core1_baremetal": {"rom_span": 2032},
 }
 
 
@@ -111,7 +123,7 @@ def document(elf_budgets: dict | None = None,
             },
             {
                 "id": "G3",
-                "title": "G3 ARM ELF budgets and Profile S link proof",
+                "title": "G3 ARM + RISC-V ELF budgets and Profile S link proof",
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
@@ -120,11 +132,23 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('idis_single_freertos_poll'))} / "
                     f"{fmt(rom('idis_single_freertos_irq'))} B load span)",
                     "tools/check_elf_budgets.py: "
-                    f"targets/edge_ai/arc_diag_node ROM {fmt(rom('arc_diag_node_core0'))} B with the "
-                    "Profile M slot table and ARMv8-M MPU linked",
+                    f"targets/edge_ai/arc_diag_node core0 {fmt(rom('arc_diag_node_core0'))} B / "
+                    f"core1 {fmt(rom('arc_diag_node_core1'))} B with the Profile M slot table and ARMv8-M MPU linked",
                     "tools/check_elf_budgets.py: "
                     f"targets/energy_control/bms_pcs_dualcore core0 {fmt(rom('bms_pcs_dualcore_core0'))} B "
                     f"and core1 {fmt(rom('bms_pcs_dualcore_core1'))} B within budget",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/energy_control/rn8615_dualcore RV32 {fmt(rom('rn8615_dualcore_core0_baremetal'))} / "
+                    f"{fmt(rom('rn8615_dualcore_core0_freertos'))} / "
+                    f"{fmt(rom('rn8615_dualcore_core0_threadx'))} / "
+                    f"{fmt(rom('rn8615_dualcore_core1'))} B load span within budget",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/edge_ai/rnc406_ref RV32 {fmt(rom('rnc406_ref_core0_baremetal'))} / "
+                    f"{fmt(rom('rnc406_ref_core0_freertos'))} / "
+                    f"{fmt(rom('rnc406_ref_core0_threadx'))} / "
+                    f"{fmt(rom('rnc406_ref_core1_baremetal'))} B load span within budget",
+                    "tools/ci_matrix.py check:elf-budgets --json binds this "
+                    "manifest to all 17 measured images (9 ARM + 8 RV32)",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],
@@ -167,7 +191,9 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,692 total sits above the <3,000 SoA "
+                                  "LOC 5,692 + profile object 4,316 = "
+                                  "10,008 total (3 generated files verified) "
+                                  "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "
                                   f"stack {fmt(sg['worst_stack'])} B = "

@@ -68,3 +68,6 @@
 | ACC-RN8615-HIL | P0 | firmware | 无 HIL 台架，RN8615 V2 板级电源、串口、LVD 与继电器极性未实测 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
 | ACC-RN8615-RENODE | P1 | firmware_sim | 无 RN8615/Nuclei Renode 平台模型，无法做指令级仿真 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
 | ACC-RN8615-THREADX | P1 | firmware | core0 ThreadX ELF 已用 GNU RISC-V 端口链接，但任务运行、tick 漂移与 trap 时序无 HIL/Renode 证据 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
+| ACC-RNC406-HIL | P0 | firmware | 无 HIL 台架，RNC406 参考板供电、时钟、串口与调试接口未实测 | defer | 2027-01-31 | - | targets/edge_ai/rnc406_ref/README.md |
+| ACC-RNC406-RENODE | P1 | firmware_sim | 无 RNC406/Nuclei Renode 平台模型，无法做指令级仿真 | defer | 2027-01-31 | - | targets/edge_ai/rnc406_ref/README.md |
+| ACC-RNC406-THREADX | P1 | firmware | core0 ThreadX ELF 已用 GNU RISC-V 端口链接（6,380 B），但任务运行、tick 漂移与 trap 时序无 HIL/Renode 证据 | defer | 2027-01-31 | - | targets/edge_ai/rnc406_ref/README.md |

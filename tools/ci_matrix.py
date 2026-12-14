@@ -124,6 +124,32 @@ def ccache_args() -> list[str]:
     return ["-DCMAKE_C_COMPILER_LAUNCHER=ccache"] if shutil.which("ccache") else []
 
 
+def threadx_kernel_dir(root: Path) -> str:
+    """Resolve the persistent ThreadX 6.4.3 checkout without manual setup.
+
+    Order: THREADX_KERNEL_DIR, then `<main-worktree>/../threadx-6.4.3` beside
+    the main worktree (worktrees share the same git common dir), then the
+    scratch path the SoC branches used. When nothing resolves, the target
+    CMake skips only the ThreadX image unless HFP_REQUIRE_THREADX=ON.
+    """
+    env = os.environ.get("THREADX_KERNEL_DIR", "")
+    if env:
+        return env
+    candidates = []
+    common = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--path-format=absolute",
+         "--git-common-dir"],
+        capture_output=True, text=True, check=False)
+    if common.returncode == 0 and common.stdout.strip():
+        main_worktree = Path(common.stdout.strip()).parent
+        candidates.append(main_worktree.parent / "threadx-6.4.3")
+    candidates.append(Path("/tmp/threadx-6.4.3-rn8xxx"))
+    for candidate in candidates:
+        if (candidate / "common/src/tx_initialize_kernel_enter.c").is_file():
+            return str(candidate)
+    return ""
+
+
 def target_toolchain(target: Path, root: Path) -> Path:
     """A target may pin its own toolchain in build/toolchain; default ARM."""
     marker = target / "build" / "toolchain"
@@ -145,8 +171,9 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
                  "-DFREERTOS_KERNEL_DIR=" + os.environ.get(
                      "FREERTOS_KERNEL_DIR",
                      str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]
-    for variable in ("THREADX_KERNEL_DIR", "UCOS3_KERNEL_DIR"):
-        value = os.environ.get(variable)
+    for variable, value in (
+            ("THREADX_KERNEL_DIR", threadx_kernel_dir(root)),
+            ("UCOS3_KERNEL_DIR", os.environ.get("UCOS3_KERNEL_DIR", ""))):
         if value:
             configure.append(f"-D{variable}={value}")
     configure += list(defines)
@@ -266,33 +293,6 @@ def discover_targets(root: Path) -> list[Path]:
 
 
 def lock_self_check() -> bool:
-    with tempfile.TemporaryDirectory() as temporary:
-        root = Path(temporary)
-        first = acquire_ci_lock(root, quiet=True)
-        if first is None:
-            return False
-        second = acquire_ci_lock(root, quiet=True)
-        if second is not None:
-            second.close()
-            first.close()
-            return False
-        build = root / "build"
-        build.mkdir()
-        build.rmdir()
-        after_wipe = acquire_ci_lock(root, quiet=True)
-        if after_wipe is not None:
-            after_wipe.close()
-            first.close()
-            return False
-        first.close()
-        third = acquire_ci_lock(root, quiet=True)
-        if third is None:
-            return False
-        third.close()
-    return True
-
-
-
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         first = acquire_ci_lock(root, quiet=True)
@@ -537,6 +537,12 @@ def main() -> int:
     ]:
         matrix.check(label, command)
 
+    # A fast libFuzzer smoke keeps tests/fuzz/build.sh link regressions visible
+    # in the default CI; the full 10k-run sweep stays in the GitHub workflow.
+    if shutil.which("clang"):
+        matrix.check("check:fuzz-smoke",
+                     [str(root / "tools/checks/check_fuzz.sh"), "--runs", "10"])
+
     targets = discover_targets(root)
     for target in targets:
         if target_kind(target) in ("skip", "host"):
@@ -635,9 +641,16 @@ def main() -> int:
 
     # Every firmware image and its .su/.ci analysis now exist: the unified
     # ROM / static RAM / call-graph stack gate runs once over all of them.
+    budgets_json = build_root / "elf-budgets.json"
     matrix.check("check:elf-budgets", [
         sys.executable, str(root / "tools/check_elf_budgets.py"),
-        "--build-root", str(build_root)])
+        "--build-root", str(build_root), "--json", str(budgets_json)])
+
+    # status.json must name exactly the numbers measured in this run, so the
+    # checked-in G3 evidence cannot drift from the ELF matrix.
+    matrix.check("check:status-report-budgets", [
+        sys.executable, str(root / "tools/generate_status_report.py"),
+        "--verify", "--elf-budgets-json", str(budgets_json)])
 
     # The link evidence is the build tree, so this runs after the target matrix.
     matrix.check("check:product-link",
