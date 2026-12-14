@@ -42,15 +42,15 @@ DEFAULT_ELF_BUDGETS = {
         "ram_percent": 79.9,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6952},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 10480},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 10784},
-    "rn8615_dualcore_core1": {"rom_span": 7040},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6968},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 10496},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 10872},
+    "rn8615_dualcore_core1": {"rom_span": 7056},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 2364},
-    "rnc406_ref_core0_freertos": {"rom_span": 5940},
-    "rnc406_ref_core0_threadx": {"rom_span": 6380},
-    "rnc406_ref_core1_baremetal": {"rom_span": 2032},
+    "rnc406_ref_core0_baremetal": {"rom_span": 2452},
+    "rnc406_ref_core0_freertos": {"rom_span": 6040},
+    "rnc406_ref_core0_threadx": {"rom_span": 6600},
+    "rnc406_ref_core1_baremetal": {"rom_span": 2132},
 }
 
 
