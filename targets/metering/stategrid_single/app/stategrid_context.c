@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_session.h"
-#include "targets/metering/stategrid_single/app/dl698_record_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_record_port.h"
 
 /* Typed replacements for the legacy pipeline inboxes. Producers append in the
  * first half of a loop pass; the ticks consume one entry per pass, which is

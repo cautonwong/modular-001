@@ -14,7 +14,7 @@ ENTRY(Reset_Handler)
  * POLISH-3 measured 191,632 B, main 191,202 B and POLISH-4 191,782 B.
  * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
  * RAM closure and approves the 128 B LTO toolchain tolerance. */
-__w0_02_rom_budget = 190060;
+__w0_02_rom_budget = 189804;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -60,6 +60,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 190060 B ceiling + 128 B LTO tolerance (190188 B)")
+       "ROM budget exceeded: 189804 B ceiling + 128 B LTO tolerance (189932 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24788 B")

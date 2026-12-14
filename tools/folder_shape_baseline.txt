@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: W4-02 DS-2 adds the shared sticky-error cursor module nd698_wire.{h,c}; it removes the duplicated put/read/access helpers from object, record and report, and the protocol-size total falls. The two files belong to the nd698_* family by component naming.
+# --allow-raise: H6: app/wiring/ groups the five wiring translation units under one intentional prefix; app/protocol/ carries the 21 protocol port files
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/mod_abi/nd_* 5
@@ -74,14 +74,15 @@ targets/metering/idis_single/app/entry_* 2
 targets/metering/idis_single/app/wiring_* 7
 targets/metering/stategrid_single/app/app_* 3
 targets/metering/stategrid_single/app/display/backlight_* 2
-targets/metering/stategrid_single/app/dl645_* 2
-targets/metering/stategrid_single/app/dl698_* 19
+targets/metering/stategrid_single/app/dl698_* 2
 targets/metering/stategrid_single/app/driver_* 2
 targets/metering/stategrid_single/app/meter_* 2
+targets/metering/stategrid_single/app/protocol/dl645_* 2
+targets/metering/stategrid_single/app/protocol/dl698_* 17
+targets/metering/stategrid_single/app/protocol/security_* 2
 targets/metering/stategrid_single/app/record_* 2
 targets/metering/stategrid_single/app/relay_* 5
-targets/metering/stategrid_single/app/security_* 2
 targets/metering/stategrid_single/app/stategrid_* 3
 targets/metering/stategrid_single/app/storage_* 2
 targets/metering/stategrid_single/app/uart_* 2
-targets/metering/stategrid_single/app/wiring_* 5
+targets/metering/stategrid_single/app/wiring/wiring_* 5

@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_security_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_security_port.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -8,7 +8,7 @@
 #include "domains/common/status.h"
 #include "domains/common/security/security_mode.h"
 #include "domains/common/security/security_request.h"
-#include "targets/metering/stategrid_single/app/security_mode_map.h"
+#include "targets/metering/stategrid_single/app/protocol/security_mode_map.h"
 
 /* Channel order used by the meter-base session state. */
 enum {

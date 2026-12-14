@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_report_retry.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_report_retry.h"
 
 static int retry_due(const nd_report_retry_t *state, uint8_t item)
 {

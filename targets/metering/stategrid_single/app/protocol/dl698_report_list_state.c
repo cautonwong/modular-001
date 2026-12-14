@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_report_list_state.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_report_list_state.h"
 
 #include <stddef.h>
 

@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_mapper_compat.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_mapper_compat.h"
 
 #include <time.h>
 

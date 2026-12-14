@@ -4,7 +4,6 @@ nd-core|components/storage/engine/block_memory.c|host-only
 nd-core|components/storage/memory/byte_store.c|not-in-shipping-image
 nd-core|components/storage/memory/file_store.c|not-in-shipping-image
 nd-core|components/storage/memory/parameter_store.c|not-in-shipping-image
-nd-core|infra/soc/v85xxp/v8500/nd_v8500_irq.c|vendor-superset
 nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_adc_tiny.c|vendor-superset
 nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_comp.c|vendor-superset
 nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_crypt.c|vendor-superset

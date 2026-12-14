@@ -341,7 +341,7 @@ target_sources(test_program_list PRIVATE
 )
 
 target_sources(test_security_mode PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/security_mode_map.c
 )
 
 target_sources(test_ota_verify PRIVATE
@@ -349,14 +349,14 @@ target_sources(test_ota_verify PRIVATE
 )
 
 target_sources(test_report_policy PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/dl698_report_policy.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_policy.c
 )
 target_sources(test_report_retry PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/dl698_report_retry.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_retry.c
 )
 
 target_sources(test_security_mode_map PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/security_mode_map.c
 )
 
 target_sources(test_tariff_check_645 PRIVATE
@@ -412,7 +412,7 @@ target_sources(test_nd645_engine PRIVATE
     ${BLADE_ROOT}/components/protocol/dl645/nd645_request.c
 )
 target_sources(test_dl645_object_port_root PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/dl645_object_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl645_object_port.c
 )
 target_sources(test_display_data_port PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/display_data_adapter.c

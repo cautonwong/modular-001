@@ -2213,6 +2213,9 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\infra\soc\v85xxp\v8500\v8500_for_single.c</name>
             </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\infra\soc\v85xxp\v8500\nd_v8500_irq.c</name>
+            </file>
         </group>
         <group>
             <name>dl645</name>
@@ -2766,37 +2769,37 @@
         <name>$PROJ_DIR$\..\app\dl698_parameter_adapter.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_object_port.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_object_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_record_port.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_record_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_connect_security_port.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_connect_security_port.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\dl698_report_adapter.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_report_port.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_report_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_security_port.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_security_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\security_mode_map.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\security_mode_map.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_report_list_state.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_report_list_state.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_report_policy.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_report_policy.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl698_report_retry.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl698_report_retry.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\dl645_object_port.c</name>
+        <name>$PROJ_DIR$\..\app\protocol\dl645_object_port.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\display_data_adapter.c</name>
@@ -2845,13 +2848,13 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_meter_entry.c</name>
-            <name>$PROJ_DIR$\..\app\wiring_power.c</name>
-            <name>$PROJ_DIR$\..\app\wiring_comm.c</name>
-            <name>$PROJ_DIR$\..\app\wiring_metering.c</name>
-            <name>$PROJ_DIR$\..\app\wiring_storage.c</name>
+            <name>$PROJ_DIR$\..\app\wiring\wiring_power.c</name>
+            <name>$PROJ_DIR$\..\app\wiring\wiring_comm.c</name>
+            <name>$PROJ_DIR$\..\app\wiring\wiring_metering.c</name>
+            <name>$PROJ_DIR$\..\app\wiring\wiring_storage.c</name>
     </file>
                 <file>
-                    <name>$PROJ_DIR$\..\app\dl698_mapper_compat.c</name>
+                    <name>$PROJ_DIR$\..\app\protocol\dl698_mapper_compat.c</name>
                 </file>
     <file>
         <name>$PROJ_DIR$\..\..\..\..\domains\common\clock.c</name>

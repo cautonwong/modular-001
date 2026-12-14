@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_connect_security_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.h"
 
 #include <string.h>
 

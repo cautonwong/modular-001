@@ -8,7 +8,7 @@
 #include "components/profiles/stategrid_single/include/dl698_report_port.h"
 #include "components/protocol/dl698/nd_dl698_report_port.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
-#include "targets/metering/stategrid_single/app/dl698_record_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_record_port.h"
 #include "components/protocol/dl698/nd698_engine.h"
 #include "components/protocol/dl698/parameter_port.h"
 #include "targets/metering/stategrid_single/app/display/display_data_port.h"
