@@ -11,5 +11,6 @@ targets/energy_control/rn8615_dualcore/core0/entry_freertos.c	freertos_storage	c
 targets/energy_control/rn8615_dualcore/core1/main.c	protection	composition root owns the one protection instance	2027-01-31	verifier
 targets/edge_ai/rnc406_ref/core0/app_core.c	s_app	composition-root state aggregate; IPC handles and counters, targets/ only	2027-01-31	verifier
 targets/edge_ai/rnc406_ref/core0/entry_freertos.c	s_app_task	FreeRTOS static task TCB and stack (no kernel heap)	2027-01-31	verifier
+targets/edge_ai/rnc406_ref/core0/entry_threadx.c	s_app_task	ThreadX static thread TCB and stack, no kernel heap	2027-01-31	verifier
 targets/edge_ai/rnc406_ref/core0/freertos_port.c	s_idle_task	FreeRTOS static idle TCB and stack	2027-01-31	verifier
 targets/edge_ai/rnc406_ref/core1/protection.c	s_core1	Core1 protection-loop state aggregate, targets/ only	2027-01-31	verifier

@@ -6,8 +6,12 @@
     .globl _start
     .type _start, @function
 _start:
+    csrci   mstatus, 8
     la      sp, _estack
+    .option push
+    .option norelax
     la      gp, __global_pointer$
+    .option pop
     la      t0, _sidata
     la      t1, _sdata
     la      t2, _edata
@@ -36,6 +40,7 @@ _start:
 /* Save the caller-saved registers the C dispatcher may clobber, then let it
  * decode mcause. mret returns to the faulting or interrupted instruction. */
     .section .text.trap
+    .balign 4
     .globl nd_rnc406_trap_entry
     .type nd_rnc406_trap_entry, @function
 nd_rnc406_trap_entry:

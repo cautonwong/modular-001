@@ -51,9 +51,13 @@ def dual_core_contract(ctx):
     assert offset is not None, "board.h has no shared IPC offset"
     assert "BOARD_CORE0_SRAM_BASE    ND_RNC406_CORE0_SRAM_BASE" in board
     assert "BOARD_CORE1_SRAM_BASE    ND_RNC406_CORE1_SRAM_BASE" in board
+    assert ("BOARD_SHARED_IPC_CORE0   (ND_RNC406_CORE0_SRAM_NC_BASE"
+            " + BOARD_SHARED_IPC_OFFSET)") in board
+    assert ("BOARD_SHARED_IPC_CORE1   (ND_RNC406_CORE1_SRAM_NC_BASE"
+            " + BOARD_SHARED_IPC_OFFSET)") in board
     for name, script, origin in (
-            ("core0", core0_ld, "0x180FF000"),
-            ("core1", core1_ld, "0x980FF000")):
+            ("core0", core0_ld, "0x100FF000"),
+            ("core1", core1_ld, "0x900FF000")):
         assert ".shared_ipc_sram" in script, f"{name} linker has no shared section"
         found = re.search(r"SHARED \(rw\)\s*:\s*ORIGIN = (0x[0-9A-Fa-f]+)",
                           script)
@@ -208,6 +212,62 @@ def linked_images(ctx):
     maps = (build / "core0_baremetal.map").read_text(errors="replace")
     assert ".shared_ipc_sram" in maps
     assert "s_shared_ipc" in maps
+
+    objdump = shutil.which("riscv64-unknown-elf-objdump")
+    assert objdump is not None, "riscv64-unknown-elf-objdump is not on PATH"
+
+    def symbols_of(image):
+        text = subprocess.check_output(
+            [nm, "--defined-only", str(build / f"{image}.elf")], text=True)
+        return {fields[2]: int(fields[0], 16)
+                for fields in (line.split() for line in text.splitlines())
+                if len(fields) == 3}
+
+    def disassembly(image):
+        return subprocess.check_output(
+            [objdump, "-d", str(build / f"{image}.elf")], text=True)
+
+    for image in expected:
+        syms = symbols_of(image)
+        if image.startswith("core0_"):
+            assert "app_init" in syms, f"{image}.elf has no app_init"
+        start = disassembly(image).split("<_start>:", 1)[1]
+        start = start.split("\n\n", 1)[0]
+        assert not re.search(r"\b(?:mv\s+gp,\s*gp|addi\s+gp,\s*gp,\s*0)\b",
+                             start), f"{image}.elf: _start relaxed la gp"
+
+    for image, handler in (("core0_baremetal", "nd_rnc406_trap_entry"),
+                           ("core1_baremetal", "nd_rnc406_trap_entry"),
+                           ("core0_threadx", "nd_rnc406_threadx_trap_entry"),
+                           ("core0_freertos", "freertos_risc_v_trap_handler")):
+        address = symbols_of(image).get(handler)
+        assert address is not None, f"{image}.elf has no {handler}"
+        assert address % 4 == 0, f"{image}.elf: {handler} is not 4-byte aligned"
+
+    body = disassembly("core0_threadx").split(
+        "<_tx_initialize_low_level>:", 1)[1].split("\n\n", 1)[0]
+    assert re.search(r"\b(?:sw|sd)\s+ra,", body), "threadx entry drops ra"
+    assert re.search(r"\b(?:lw|ld)\s+ra,", body), "threadx entry never restores ra"
+    assert re.search(r"csr[r]*ci\s+mstatus,\s*8", body), (
+        "threadx entry does not mask mstatus.MIE")
+
+    body = disassembly("core0_threadx").split(
+        "<_tx_thread_no_preempt_restore>:", 1)[1].split("\n\n", 1)[0]
+    assert re.search(r"\blw\s+t0,\s*120\(sp\)", body), (
+        "threadx restore does not reload mepc from the RV32 slot")
+    assert "240(sp)" not in body, "threadx restore still uses the RV64 mepc slot"
+
+    body = disassembly("core0_freertos").split(
+        "<nd_rnc406_freertos_port_init>:", 1)[1].split("\n\n", 1)[0]
+    assert re.search(r"csr[r]*ci\s+mstatus,\s*8", body), (
+        "freertos init does not mask mstatus.MIE")
+    assert re.search(r"csrs\s+mie,", disassembly("core0_freertos")), (
+        "freertos image never enables mie.MTIE")
+
+    body = disassembly("core0_threadx").split(
+        "<nd_rnc406_mtimer_irq_enable>:", 1)[1].split("\n\n", 1)[0]
+    assert re.search(r"csrs\s+mie,", body), (
+        "threadx timer enable does not set mie.MTIE")
 
 
 @case(

@@ -6,7 +6,9 @@ void freertos_risc_v_trap_handler(void);
 void nd_rnc406_freertos_port_init(void)
 {
     /* The RISC-V port does not install mtvec itself; the product must point
-     * it at the kernel trap handler before the scheduler enables MIE. */
+     * it at the kernel trap handler before the scheduler enables MIE. Mask
+     * MIE first: board_init() left the timer armed with MIE set. */
+    __asm volatile("csrci mstatus, 8" ::: "memory");
     __asm volatile("csrw mtvec, %0" : : "r"(freertos_risc_v_trap_handler));
 }
 

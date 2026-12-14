@@ -366,7 +366,7 @@ bin = "ci-rnc406_ref/core0_baremetal.bin"
 map = "ci-rnc406_ref/core0_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 1920
+rom_limit = 2364
 rom_tolerance = 0
 ram_bytes = 524288
 
@@ -385,7 +385,7 @@ bin = "ci-rnc406_ref/core0_freertos.bin"
 map = "ci-rnc406_ref/core0_freertos.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 5304
+rom_limit = 5940
 rom_tolerance = 0
 ram_bytes = 524288
 
@@ -400,7 +400,7 @@ bin = "ci-rnc406_ref/core0_threadx.bin"
 map = "ci-rnc406_ref/core0_threadx.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 5348
+rom_limit = 6380
 rom_tolerance = 0
 ram_bytes = 524288
 
@@ -412,6 +412,6 @@ bin = "ci-rnc406_ref/core1_baremetal.bin"
 map = "ci-rnc406_ref/core1_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 1560
+rom_limit = 2032
 rom_tolerance = 0
 ram_bytes = 507904

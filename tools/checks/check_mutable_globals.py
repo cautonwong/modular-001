@@ -316,7 +316,7 @@ def anonymous_aggregate(stmt: str) -> bool:
 
 def is_prototype(stmt: str) -> bool:
     """True for a function prototype, including one returning a pointer."""
-    head = stmt.split("=", 1)[0]
+    head = strip_braces(stmt.split("=", 1)[0])
     match = re.search(r"\(", head)
     if match is None:
         return False

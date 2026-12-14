@@ -17,6 +17,9 @@ int nd_rnc406_uart_init(uintptr_t base, uint32_t clock_div)
 
 void nd_rnc406_uart_write(uintptr_t base, const uint8_t *data, uint32_t len)
 {
+    if (data == 0) {
+        return;
+    }
     for (uint32_t i = 0u; i < len; i++) {
         uint32_t wait = 0u;
         while ((REG32(UART(base, ND_RNC406_UART_STA))
@@ -47,7 +50,8 @@ int nd_rnc406_uart_read(uintptr_t base, uint8_t *byte)
 void nd_rnc406_uart_irq(uintptr_t base, int rx, int tx)
 {
     uint32_t control = REG32(UART(base, ND_RNC406_UART_CTRL));
-    control &= ~(ND_RNC406_UART_CTRL_RXIE | ND_RNC406_UART_CTRL_TXIE);
+    control &= ~(ND_RNC406_UART_CTRL_RXIE | ND_RNC406_UART_CTRL_TXIE
+                 | ND_RNC406_UART_CTRL_ERRIE);
     if (rx) {
         control |= ND_RNC406_UART_CTRL_RXIE | ND_RNC406_UART_CTRL_ERRIE;
     }

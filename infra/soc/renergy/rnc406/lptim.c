@@ -7,12 +7,13 @@ void nd_rnc406_lptim_start(uint32_t ticks, int periodic)
 {
     uint32_t control = ND_RNC406_LPTIMER_CTRL_IRQEN;
 
+    ticks &= ND_RNC406_LPTIMER_DN_MASK;
     if (ticks == 0u) {
         ticks = 1u;
     }
     REG32(LPT(ND_RNC406_LPTIMER_CTRL)) = 0u;
     REG32(LPT(ND_RNC406_LPTIMER_IF)) = ND_RNC406_LPTIMER_IF_OV;
-    REG32(LPT(ND_RNC406_LPTIMER_DN)) = ticks & ND_RNC406_LPTIMER_DN_MASK;
+    REG32(LPT(ND_RNC406_LPTIMER_DN)) = ticks;
     if (periodic) {
         control |= ND_RNC406_LPTIMER_CTRL_PERIOD;
     }

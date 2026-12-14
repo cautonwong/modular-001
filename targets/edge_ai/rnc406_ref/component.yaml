@@ -1,6 +1,0 @@
-name: target.edge_ai.rnc406_ref
-version: 0.1.0
-layer: product
-paths: [targets/edge_ai/rnc406_ref]
-dependencies: []
-legacy: false

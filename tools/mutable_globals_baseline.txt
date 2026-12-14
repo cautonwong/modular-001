@@ -1,4 +1,4 @@
-# path name line (--allow-raise: RN8615 and RNC406 reference targets: caller-owned static app state, RTOS static task/idle storage and Core1 protection state; all under targets/)
+# path name line (--allow-raise: RNC406 target-owned ThreadX/FreeRTOS static task storage; refresh line numbers after the P0/P1 fixes)
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -50,7 +50,8 @@ targets/edge_ai/arc_diag_node/core0/main.c freertos_storage 8
 targets/edge_ai/arc_diag_node/core0/wiring_ai.c s_npu_tensor_arena 15
 targets/edge_ai/rnc406_ref/core0/app_core.c s_app 10
 targets/edge_ai/rnc406_ref/core0/entry_freertos.c s_app_task 11
-targets/edge_ai/rnc406_ref/core0/freertos_port.c s_idle_task 22
+targets/edge_ai/rnc406_ref/core0/entry_threadx.c s_app_task 8
+targets/edge_ai/rnc406_ref/core0/freertos_port.c s_idle_task 24
 targets/edge_ai/rnc406_ref/core1/protection.c s_core1 11
 targets/energy_control/bms_pcs_dualcore/board/board.c board_shared_ipc 8
 targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 38
@@ -64,14 +65,6 @@ targets/energy_control/rn8615_dualcore/core0/entry_threadx.c s_app_task 13
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_stack 5
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_tcb 6
 targets/energy_control/rn8615_dualcore/core1/main.c protection 10
-tests/host/host_main.c parameters 14
-tests/host/host_main.c weekend 15
-tests/host/host_main.c weekend_fee 16
-tests/host/host_main.c season0 17
-tests/host/host_main.c day0 18
-tests/host/host_main.c records 19
-tests/host/host_main.c energy_memory 82
-tests/host/idis_host_main.c buffer 1134
 targets/metering/idis_single/app/board_ports.c board_buffers 81
 targets/metering/idis_single/app/entry_baremetal.c systick_ticks 11
 targets/metering/idis_single/app/entry_freertos.c app_stack 27
@@ -104,3 +97,11 @@ targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 554
 targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 556
 targets/metering/stategrid_single/board/cpu_v85xxp_isr.c Isr_Function 20
 targets/metering/stategrid_single/protocol645/upgrade_645_97.c image_read_id_proc 793
+tests/host/host_main.c parameters 14
+tests/host/host_main.c weekend 15
+tests/host/host_main.c weekend_fee 16
+tests/host/host_main.c season0 17
+tests/host/host_main.c day0 18
+tests/host/host_main.c records 19
+tests/host/host_main.c energy_memory 82
+tests/host/idis_host_main.c buffer 1134

@@ -106,7 +106,7 @@ file(GLOB THREADX_COMMON_SOURCES CONFIGURE_DEPENDS
 add_library(hfp_threadx OBJECT
     ${THREADX_COMMON_SOURCES}
     ${THREADX_PORT}/src/tx_thread_context_save.S
-    ${THREADX_PORT}/src/tx_thread_context_restore.S
+    ${CORE0}/tx_thread_context_restore.S
     ${THREADX_PORT}/src/tx_thread_interrupt_control.S
     ${THREADX_PORT}/src/tx_thread_schedule.S
     ${THREADX_PORT}/src/tx_thread_stack_build.S

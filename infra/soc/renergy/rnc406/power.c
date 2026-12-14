@@ -52,6 +52,7 @@ int nd_rnc406_power_gate(nd_rnc406_power_domain_t domain, int on)
         | (on ? ND_RNC406_PMU_CMD_POWER_ON : ND_RNC406_PMU_CMD_POWER_OFF);
     REG32(PMU(ND_RNC406_PMU_PWR_CMD_UPD)) =
         (ND_RNC406_PMU_PS_UPDATE << 16) | 1u;
+    REG32(PMU(ND_RNC406_PMU_PASSWORD_CFG)) = 0u;  /* re-lock the PMU */
     for (uint32_t i = 0u; i < PMU_WAIT_LOOPS; i++) {
         if ((REG32(PMU(info.ctrl)) & 0xFFFFu) == 0u
             && (REG32(PMU(info.status)) & 0xFu) == expected) {

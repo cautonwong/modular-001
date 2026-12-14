@@ -9,6 +9,10 @@
     .globl _tx_initialize_low_level
     .type _tx_initialize_low_level, @function
 _tx_initialize_low_level:
+    csrci   mstatus, 8
+    csrw    0x307, zero
+    addi    sp, sp, -16
+    STORE   ra, 0(sp)
     la      t0, _tx_thread_system_stack_ptr
     STORE   sp, 0(t0)
     la      t0, __tx_free_memory_start
@@ -17,6 +21,8 @@ _tx_initialize_low_level:
     la      t0, nd_rnc406_threadx_trap_entry
     csrw    mtvec, t0
     call    nd_rnc406_threadx_port_init
+    LOAD    ra, 0(sp)
+    addi    sp, sp, 16
     ret
     .size _tx_initialize_low_level, .-_tx_initialize_low_level
 
@@ -27,6 +33,7 @@ __tx_free_memory_start:
     .space  64
 
     .section .text
+    .balign 4
     .globl nd_rnc406_threadx_trap_entry
     .type nd_rnc406_threadx_trap_entry, @function
 nd_rnc406_threadx_trap_entry:
