@@ -105,6 +105,86 @@ def memory_map(ctx):
 
 
 @case(
+    "rn8615.pmp-ranges",
+    "the PMP TOR map keeps every peripheral RW and no RX region on the bus",
+    ("rn8615", "soc", "pmp", "security"),
+)
+def pmp_ranges(ctx):
+    root = Path(ctx.harness.root)
+    soc = read(root / "infra/soc/renergy/rn8615/soc.h")
+    regs = read(root / "infra/soc/renergy/rn8615/rn8615_regs.h")
+    mpu = read(root / "infra/soc/renergy/rn8615/mpu.c")
+
+    def value(name):
+        found = require(rf"#define {name}\s+(0x[0-9A-Fa-f]+)u", soc,
+                        f"soc.h has no {name}")
+        return int(found.group(1), 16)
+
+    def window(prefix):
+        return (value(f"ND_RN8615_{prefix}_BASE"),
+                value(f"ND_RN8615_{prefix}_END"))
+
+    # Decode the per-core peripheral bases from the register header. The
+    # macro branches select the core-local aliases; GPIO and the device
+    # window are common to both cores.
+    bases = {0: [], 1: []}
+    section = None
+    for line in regs.splitlines():
+        if line.startswith("#if defined(ND_RN8615_CORE1)"):
+            section = 1
+            continue
+        if line.startswith("#else"):
+            section = 0
+            continue
+        if line.startswith("#endif"):
+            section = None
+            continue
+        found = re.match(r"#define (ND_RN8615_\w+_BASE)\s+(0x[0-9A-Fa-f]+)u",
+                         line)
+        if found is None:
+            continue
+        address = int(found.group(2), 16)
+        if section is None:
+            bases[0].append(address)
+            bases[1].append(address)
+        else:
+            bases[section].append(address)
+
+    def regions(core):
+        prefix = "CORE1" if core else "CORE0"
+        flash_base = value(f"ND_RN8615_{prefix}_FLASH_BASE")
+        ram_base = value(f"ND_RN8615_{prefix}_RAM_BASE")
+        flash = (flash_base,
+                 flash_base + value(f"ND_RN8615_{prefix}_FLASH_BYTES"))
+        ram = (ram_base, ram_base + value(f"ND_RN8615_{prefix}_RAM_BYTES"))
+        periph = window(f"PERIPH_{prefix}")
+        high = window("HIGH_CORE0" if core == 0 else "DEVICE")
+        return flash, [ram, periph, high]
+
+    for core in (0, 1):
+        flash, rw = regions(core)
+        for address in bases[core]:
+            assert not (flash[0] <= address < flash[1]), (
+                f"core{core}: peripheral {address:#x} inside the RX flash")
+            assert any(lo <= address < hi for lo, hi in rw), (
+                f"core{core}: peripheral {address:#x} is not in a RW region")
+
+    core0_flash, core0_rw = regions(0)
+    core1_flash, core1_rw = regions(1)
+    for lo, hi in core0_rw:
+        for other in (core1_flash, core1_rw[0]):
+            assert hi <= other[0] or lo >= other[1], (
+                "core0 PMP window overlaps Core1 memory")
+
+    # The source programs four TOR pairs; only the flash entry is RX.
+    assert "(0x0Du << 8)" in mpu and "(0x0Bu << 24)" in mpu
+    for index in range(8):
+        assert f"csrw pmpaddr{index}" in mpu, (
+            f"mpu.c does not write pmpaddr{index}")
+    assert "csrw pmpcfg0" in mpu and "csrw pmpcfg1" in mpu
+
+
+@case(
     "rn8615.amp-contract",
     "the two images share only the POD AMP blob and a mailbox doorbell",
     ("energy_control", "dual_core", "ipc", "rn8615"),
@@ -254,7 +334,8 @@ def linked_images(ctx):
                            ("core0_threadx", "nd_rn8615_threadx_trap_entry")):
         address = symbols_of(build, image).get(handler)
         assert address is not None, f"{image}.elf has no {handler}"
-        assert address % 4 == 0, f"{image}.elf: {handler} is not 4-byte aligned"
+        assert address % 64 == 0, (
+            f"{image}.elf: {handler} is not 64-byte aligned")
 
     body = disassembly(build, "core0_threadx").split(
         "<_tx_initialize_low_level>:", 1)[1].split("\n\n", 1)[0]

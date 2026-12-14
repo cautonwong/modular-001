@@ -17,6 +17,20 @@
 #define ND_RN8615_CORE1_RAM_BASE   0x90000000u
 #define ND_RN8615_CORE1_RAM_BYTES  0x00014000u
 
+/* PMP windows. Core0 covers the peripheral bus it reaches (0x20000000 and
+ * 0x30000000 apertures plus the generic 0x40000000 window) and a high window
+ * that carries the fixed GPIO alias 0xB0080000 and the SysTimer/ECLIC page.
+ * Core1 covers the 0x40000000 window and its own 0xA0000000/0xB0000000
+ * peripheral apertures in one region; the RAM/flash regions match first. */
+#define ND_RN8615_PERIPH_CORE0_BASE 0x20000000u
+#define ND_RN8615_PERIPH_CORE0_END  0x60000000u
+#define ND_RN8615_PERIPH_CORE1_BASE 0x40000000u
+#define ND_RN8615_PERIPH_CORE1_END  0xC0000000u
+#define ND_RN8615_HIGH_CORE0_BASE   0xB0000000u
+#define ND_RN8615_HIGH_CORE0_END    0xE0100000u
+#define ND_RN8615_DEVICE_BASE       0xE0000000u
+#define ND_RN8615_DEVICE_END        0xE0100000u
+
 /* IRQ IDs from the vendor rn831x_rn861x_mcu.h enumeration. */
 #define ND_RN8615_IRQ_SYSTIMER   7u
 #define ND_RN8615_IRQ_UART0      112u

@@ -242,7 +242,8 @@ def linked_images(ctx):
                            ("core0_freertos", "freertos_risc_v_trap_handler")):
         address = symbols_of(image).get(handler)
         assert address is not None, f"{image}.elf has no {handler}"
-        assert address % 4 == 0, f"{image}.elf: {handler} is not 4-byte aligned"
+        assert address % 64 == 0, (
+            f"{image}.elf: {handler} is not 64-byte aligned")
 
     body = disassembly("core0_threadx").split(
         "<_tx_initialize_low_level>:", 1)[1].split("\n\n", 1)[0]

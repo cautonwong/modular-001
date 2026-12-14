@@ -15,25 +15,25 @@ order = ["ipc.amp", "soc.renergy_rnc406"]
 # Ceilings are provisional until the first measured link; tools/elf_budgets.toml
 # is the gate and product_manifest --check-all keeps the two in sync.
 [budgets.rnc406_ref_core0_baremetal]
-rom_bytes = 2364
+rom_bytes = 2452
 ram_bytes = 524288
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rnc406_ref_core0_freertos]
-rom_bytes = 5940
+rom_bytes = 6040
 ram_bytes = 524288
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rnc406_ref_core0_threadx]
-rom_bytes = 6380
+rom_bytes = 6600
 ram_bytes = 524288
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rnc406_ref_core1_baremetal]
-rom_bytes = 2032
+rom_bytes = 2132
 ram_bytes = 507904
 stack_bytes = 8192
 wcet_us = 1000
