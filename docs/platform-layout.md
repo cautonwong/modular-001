@@ -206,3 +206,22 @@ components:
 - board 文件只描述引脚、器件实例和初始化顺序。校准参数、费率表、对象模型不属于 board。
 - 第三方库暴露的原生类型不穿透到 domain。适配层把它翻译成消费者端口的值对象。
 - 产品线不修改 `infra/soc` 的厂商文件。需要改行为时在 `targets/<product>` 做覆盖。
+
+## 9. 多 SoC / 多 RTOS 矩阵
+
+矩阵由 `tools/checks/check_multi_soc_matrix.py`（静态包形状）和
+`tests/platform`（ARM live 镜像）共同守住；架构、寄存器与 pin 事实见各 SoC
+目录 README。`infra/soc` 的每个包只提供寄存器级原语，board 和产品组合根负责
+板级选择。
+
+| SoC 包 | 内核 | 已链接 runtime | 产品 target | 证据边界 |
+| --- | --- | --- | --- | --- |
+| `infra/soc/v85xxp/v8500` | Cortex-M0 | 裸机、FreeRTOS | `targets/metering/{stategrid_single,idis_single}` | ARM 交叉编译 + 链接断言；无 HIL |
+| `infra/soc/st/stm32u5` | Cortex-M33 | 裸机、ThreadX、uC/OS-III | `tests/platform` | 编译/链接；Renode 模型缺失时 SKIP |
+| `infra/soc/nxp/mcxn947` | Cortex-M33 | 裸机、FreeRTOS | `targets/{energy_control/bms_pcs_dualcore,edge_ai/arc_diag_node}` | 编译/链接；无板无 HIL |
+| `infra/soc/renergy/rnc406` | RV32I 双核 N320 | 裸机、FreeRTOS、ThreadX | `targets/edge_ai/rnc406_ref` | RV32 交叉编译/链接 + 静态验收；无板、无 Renode 模型，HIL 全 pending |
+
+RISC-V 产品在 `build/toolchain` 指定 `cmake/toolchains/riscv64-unknown-elf.cmake`（与 RN8615 共用），
+构建环境用 `RISCV_TOOLCHAIN_DIR` 指向 `riscv64-unknown-elf` GNU 工具链；
+ThreadX 变体用 `THREADX_KERNEL_DIR` 指向 6.4.3 上游 checkout。内核源码不进
+target，芯片相关 low-level 胶水留在 product target 的 `core0/`。

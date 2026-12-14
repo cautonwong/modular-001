@@ -326,6 +326,12 @@ def main() -> int:
                         help="verify the CI lock exclusivity and exit")
     args = parser.parse_args()
     root = args.root.resolve()
+    riscv = os.environ.get("RISCV_TOOLCHAIN_DIR")
+    if riscv and os.path.isdir(os.path.join(riscv, "bin")):
+        # check_elf_budgets selects the RISC-V objdump by name for the
+        # RNC406 images; make the configured toolchain visible to it.
+        os.environ["PATH"] = (os.path.join(riscv, "bin") + os.pathsep
+                              + os.environ.get("PATH", ""))
     if not lock_self_check():
         print("ci: lock self-check failed", file=sys.stderr)
         return 1

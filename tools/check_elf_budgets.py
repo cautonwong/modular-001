@@ -289,6 +289,29 @@ def parse_readelf_funcs(text: str) -> dict[int, str]:
     return names
 
 
+def alias_estimated_frames(text: str, frames: dict, estimated: dict) -> None:
+    """Charge folded aliases with the frame of the symbol they share an
+    address with. GCC folds identical static functions (for example the two
+    IPC barriers) into one body and emits the disassembly under one name; the
+    other alias still appears in the ELF symbol table and in .ci edges."""
+    by_addr = defaultdict(list)
+    for line in text.splitlines():
+        match = SYMBOL_ROW.match(line)
+        if match is None or match.group(3) not in ("FUNC", "OBJECT"):
+            continue
+        by_addr[int(match.group(1), 16)].append(match.group(5))
+    for names in by_addr.values():
+        known = [name for name in names
+                 if name in frames or name in estimated]
+        if not known:
+            continue
+        size = max(frames.get(name, estimated.get(name, 0))
+                   for name in known)
+        for name in names:
+            if name not in frames and name not in estimated:
+                estimated[name] = size
+
+
 def parse_map(text: str,
               writable: set[str] | None = None
               ) -> list[tuple[int, int, str, str]]:
@@ -488,6 +511,7 @@ def load_image(target: Target) -> Image:
     indirect = parse_objdump_d(disasm)
     estimated, estimated_by_addr = parse_disasm_frames(disasm)
     frames, dynamic, edges, labels = load_analysis(target)
+    alias_estimated_frames(symbols_text, frames, estimated)
 
     intervals = parse_map(target.map.read_text(errors="replace"),
                           writable_names)

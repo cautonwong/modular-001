@@ -96,6 +96,7 @@ PRODUCTS = {
     "product-energy-bms-pcs": "targets/energy_control/bms_pcs_dualcore",
     "product-edge-arc-diag": "targets/edge_ai/arc_diag_node",
     "product-energy-rn8615": "targets/energy_control/rn8615_dualcore",
+    "product-edge-rnc406": "targets/edge_ai/rnc406_ref",
 }
 
 YAML_KEYS = {"name", "build", "blobs"}

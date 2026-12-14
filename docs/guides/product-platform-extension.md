@@ -65,6 +65,14 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<头文件>.h)
 5. 在 `product.toml` 的 `[platform]` 选择 `soc = "<vendor>/<soc>"`，并在 `[selection] components` 列出 `soc.<vendor>_<soc>`。
 6. 在 `targets/<product>/app` 和 `board/` 里绑定 `nd_clock_port_t`、`nd_store_t`、`nd_measurement_port_t` 等端口。
 7. 加 host 编译冒烟测试。没有硬件的部分用 fake 端口。
+8. RISC-V SoC（例如 RNC406）：`build/toolchain` 写
+   `cmake/toolchains/riscv64-unknown-elf.cmake`，构建环境设置
+   `RISCV_TOOLCHAIN_DIR` 指向 `riscv64-unknown-elf` GNU 10.2 工具链。SoC 包用
+   `startup.S` 提供 `_start` 和 direct-mode trap entry；芯片相关 ThreadX
+   low-level 胶水（mtvec、mtime、trap 包装）放 product target 的 `core0/`，
+   上游 `ports/risc-v64/gnu` 的上下文代码不整体复制进仓库；`tx_thread_context_restore.S` 因上游 RV64 的 `240(sp)` 槽位必须在 target 的 `core0/` 提供 RV32 覆盖。ThreadX 变体需要
+   `THREADX_KERNEL_DIR` 指向 6.4.3 checkout；`product.toml` 的 `runtimes`
+   允许 `baremetal`、`freertos`、`threadx`。
 
 不要做。不要把 SoC 头文件暴露给 domain 或 components。不要在 `infra/soc` 里写产品业务。
 

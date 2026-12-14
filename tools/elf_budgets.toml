@@ -355,3 +355,63 @@ rom_limit = 7040
 rom_tolerance = 0
 ram_bytes = 81920
 ram_limit = 672
+# RNC406 reference target: one PCB, four images (Core0 bare-metal/FreeRTOS/
+# ThreadX and the bare-metal Core1 protection image). Ceilings are the first
+# measured links on the RV32 GNU 10.2 toolchain; rom_tolerance stays 0.
+[[target]]
+name = "rnc406_ref_core0_baremetal"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rnc406_ref/core0_baremetal.elf"
+bin = "ci-rnc406_ref/core0_baremetal.bin"
+map = "ci-rnc406_ref/core0_baremetal.map"
+analysis = ["ci-rnc406_ref"]
+objdump = "riscv64-unknown-elf-objdump"
+rom_limit = 2364
+rom_tolerance = 0
+ram_bytes = 524288
+
+[[target]]
+name = "rnc406_ref_core0_freertos"
+ignore_ram_sections = [".shared_ipc_sram"]
+task_stack = [
+    { root = "app_task", stack_symbol = "s_app_task" },
+    { root = "prvIdleTask", stack_symbol = "s_idle_task" },
+]
+# The RISC-V port saves 32 registers (128 B) on the task stack before it
+# switches to xISRStack.
+task_context_frame = 128
+elf = "ci-rnc406_ref/core0_freertos.elf"
+bin = "ci-rnc406_ref/core0_freertos.bin"
+map = "ci-rnc406_ref/core0_freertos.map"
+analysis = ["ci-rnc406_ref"]
+objdump = "riscv64-unknown-elf-objdump"
+rom_limit = 5940
+rom_tolerance = 0
+ram_bytes = 524288
+
+[[target]]
+name = "rnc406_ref_core0_threadx"
+ignore_ram_sections = [".shared_ipc_sram"]
+task_stack = [
+    { root = "app_thread_entry", stack_symbol = "s_app_task" },
+]
+elf = "ci-rnc406_ref/core0_threadx.elf"
+bin = "ci-rnc406_ref/core0_threadx.bin"
+map = "ci-rnc406_ref/core0_threadx.map"
+analysis = ["ci-rnc406_ref"]
+objdump = "riscv64-unknown-elf-objdump"
+rom_limit = 6380
+rom_tolerance = 0
+ram_bytes = 524288
+
+[[target]]
+name = "rnc406_ref_core1_baremetal"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-rnc406_ref/core1_baremetal.elf"
+bin = "ci-rnc406_ref/core1_baremetal.bin"
+map = "ci-rnc406_ref/core1_baremetal.map"
+analysis = ["ci-rnc406_ref"]
+objdump = "riscv64-unknown-elf-objdump"
+rom_limit = 2032
+rom_tolerance = 0
+ram_bytes = 507904

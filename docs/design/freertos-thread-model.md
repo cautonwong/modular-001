@@ -210,3 +210,30 @@ RV32 GNU 的 ThreadX Modules 端口（`txm_module_port.h` 缺位）。
 256 B 加 128 B trap 帧记到 1,200 B 的 `s_app_task` 上。无 HIL/Renode 运行
 证据，任务执行与 tick 时序仍为 pending；327 tick 在 32,768 Hz 下约
 9.98 ms，漂移按 HIL 项记录。
+## 11. RNC406 双核 target 的 FreeRTOS 模型（记录，不冻结上表）
+
+`targets/edge_ai/rnc406_ref/core0` 使用上游 FreeRTOS 11.3.3 的 RISC-V 端口，
+是本文的第二个产品模型。它与 IDIS 的冻结表分属不同 target；`check_rtos_model`
+只冻结 `targets/*/*/app/entry_freertos.c` 的 IDIS 入口，本节只记录取值和
+理由，不参与该门禁。
+
+| 配置 | 值 | 理由 |
+| --- | --- | --- |
+| `configTICK_RATE_HZ` | 100 | 10 ms tick，与 mtime 增量 327 对齐 |
+| `configUSE_PREEMPTION` | 1 | 单 app task，保留抢占语义 |
+| `configUSE_TIME_SLICING` | 1 | 只有 app 与 idle 同级时才轮转 |
+| `configMAX_PRIORITIES` | 5 | idle 以上的应用优先级 |
+| `configSUPPORT_STATIC_ALLOCATION` | 1 | 无内核 heap |
+| `configSUPPORT_DYNAMIC_ALLOCATION` | 0 | 无 `pvPortMalloc` 路径 |
+| `configCHECK_FOR_STACK_OVERFLOW` | 2 | 触发即停在 `vApplicationStackOverflowHook` |
+| `configISR_STACK_SIZE_WORDS` | 256 | RISC-V trap 帧转入 `xISRStackTop` |
+| `configMTIME_BASE_ADDRESS` | `0xE0030000` | 手工册 ch08 CLINT 兼容窗口 |
+| `configMTIMECMP_BASE_ADDRESS` | `0xE0030008` | hart0 的 mtimecmp |
+
+任务模型：一个 app task（优先级 3，栈 512 words，静态 `s_app_stack`），一个
+idle task（静态 `s_idle_stack`，`vApplicationGetIdleTaskMemory` 提供）。app
+task 每 10 ms 调一次 `app_tick()`/`app_poll_once()`；跨核交互只走
+`components/ipc/amp` 的 SPSC 环和 GIC doorbell，Core1 不链接任何 RTOS。
+RISC-V 端口在中断入口把 32 个寄存器（128 B）压到任务栈后切到 ISR 栈，
+`tools/elf_budgets.toml` 用 `task_context_frame = 128` 记账。mtime 频率是
+板级设计值 32768 Hz，尚无硅片或 Renode 测量，按 HIL pending 记录。
