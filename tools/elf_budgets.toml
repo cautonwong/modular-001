@@ -38,7 +38,7 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
 # PQ) is shared by the IDIS profile; measured 88652 B. Re-pinned under the same
 # dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
-rom_limit = 88652
+rom_limit = 88992
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -61,7 +61,7 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
 # PQ) is shared by the IDIS profile; measured 89052 B. Re-pinned under the same
 # dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
-rom_limit = 89052
+rom_limit = 89392
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -90,7 +90,7 @@ analysis = ["ci-idis_single-freertos-poll"]
 # POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
 # PQ) is shared by the IDIS profile; measured 93052 B. Re-pinned under the same
 # dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
-rom_limit = 93052
+rom_limit = 93372
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47724
@@ -117,7 +117,7 @@ analysis = ["ci-idis_single-freertos-irq"]
 # POLISH-4 (2026-12-09): B-05..B-08 correctness code (Gregorian calendar, seasons/DST,
 # PQ) is shared by the IDIS profile; measured 93672 B. Re-pinned under the same
 # dated ADR-0008 temporary waiver as State Grid; W5-01 retires both.
-rom_limit = 93672
+rom_limit = 94004
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50276

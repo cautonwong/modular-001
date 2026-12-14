@@ -84,7 +84,7 @@ unsigned bitarithm_bits_set(unsigned v);
 #if ARCH_32_BIT
 static inline uint8_t bitarithm_bits_set_u32(uint32_t v)
 {
-    return bitarithm_bits_set(v);
+    return (uint8_t)bitarithm_bits_set(v);
 }
 #else
 uint8_t bitarithm_bits_set_u32(uint32_t v);
@@ -178,7 +178,7 @@ static inline unsigned bitarithm_test_and_clear(unsigned state, uint8_t *index)
         *index += 1;
         state >>= 1;
     }
-    return state & ~1;
+    return state & ~1u;
 #endif
 }
 

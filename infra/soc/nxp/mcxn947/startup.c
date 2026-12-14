@@ -1,14 +1,5 @@
 #include "soc.h"
 
-extern uint32_t _sidata;
-extern uint32_t _sdata;
-extern uint32_t _edata;
-extern uint32_t _sbss;
-extern uint32_t _ebss;
-extern uint32_t _estack;
-
-extern int main(void);
-
 typedef void (*vector_t)(void);
 
 void Default_Handler(void);

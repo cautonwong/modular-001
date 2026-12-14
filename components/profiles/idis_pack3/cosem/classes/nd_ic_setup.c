@@ -51,8 +51,8 @@ void nd_idis_setup_bind(nd_idis_setup_t *setup, nd_store_t *store,
 
 static uint32_t value_offset(const nd_idis_setup_t *setup, int index)
 {
-    return setup->offset + sizeof(uint32_t)
-         + (uint32_t)index * sizeof(nd_setup_value_t);
+    return setup->offset + (uint32_t)sizeof(uint32_t)
+         + (uint32_t)index * (uint32_t)sizeof(nd_setup_value_t);
 }
 
 static int load_value(const nd_idis_setup_t *setup, int index,

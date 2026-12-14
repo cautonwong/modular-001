@@ -36,8 +36,13 @@ static int8_t write_di(void *ctx, struct context_645_t *link,
             di = (uint32_t)req->rx[0] | ((uint32_t)req->rx[1] << 8)
                  | ((uint32_t)req->rx[2] << 16)
                  | ((uint32_t)req->rx[3] << 24);
-            ND_RECORD_STORAGE_DISCARD(nd_record_storage_trigger_645_record(
-                stategrid_record_storage_port(ctx), di, 0));
+            int record = nd_record_storage_trigger_645_record(
+                stategrid_record_storage_port(ctx), di, 0);
+            /* 1 is the factor-mode/special-DI skip, not a failure; a negative
+             * result is the storage port rejecting the record. */
+            if (record < 0) {
+                return RS_ERR_WR;
+            }
         }
         return result;
     }
