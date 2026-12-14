@@ -1,6 +1,7 @@
 /* RNC406 reference board, Core1 image.
  * Core1 has no private bus space; this flash window is the Core1 remap=0
- * view and the SRAM window is the Core1 cacheable alias of the shared bank.
+ * view and the SRAM window is the Core1 non-cacheable alias of the shared
+ * bank.
  * Both ranges are board assumptions pending the FLASH/SCU allocation
  * registers (G-RNC-003, G-RNC-052). */
 ENTRY(_start)

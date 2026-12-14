@@ -300,6 +300,10 @@ void nd_rnc406_mtimer_set(uint64_t deadline);
 uint64_t nd_rnc406_mtimer_now(void);
 void nd_rnc406_mtimer_irq_enable(int on);
 
+/* GDMA0: one-shot channel-0 memory copy. */
+void nd_rnc406_dma_copy(volatile void *dst, const volatile void *src,
+                        uint32_t bytes);
+
 /* ECLIC and the direct-mode trap dispatcher. */
 void nd_rnc406_irq_enable(unsigned irq, int on);
 void nd_rnc406_irq_global(int on);

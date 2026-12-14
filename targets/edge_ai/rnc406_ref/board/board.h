@@ -10,9 +10,11 @@
 #define BOARD_KEY "rnc406-ref-v0-lqfp64"
 
 /* Board memory partition (physical SRAM is one 1 MiB bank; each core sees
- * it through its own cacheable alias). Core0 owns 0x00000..0x7FFFF,
- * Core1 owns 0x80000..0xFBFFF and 0xFF000..0xFFFFF is the shared IPC bank.
- * Programming the SCU SRAM MPC is a separate gap (G-RNC-052). */
+ * its private window through a cacheable alias and the shared IPC bank
+ * through its non-cacheable alias, Core0 0x100FF000 / Core1 0x900FF000).
+ * Core0 owns 0x00000..0x7FFFF, Core1 owns 0x80000..0xFBFFF and
+ * 0xFF000..0xFFFFF is the shared IPC bank. Programming the SCU SRAM MPC is
+ * a separate gap (G-RNC-052). */
 #define BOARD_CORE0_SRAM_BASE    ND_RNC406_CORE0_SRAM_BASE
 #define BOARD_CORE0_SRAM_BYTES   0x00080000u
 #define BOARD_CORE1_SRAM_BASE    ND_RNC406_CORE1_SRAM_BASE

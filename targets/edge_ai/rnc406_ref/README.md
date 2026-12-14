@@ -31,7 +31,8 @@ without touching the SoC package or the app core.
   timer uses the mtimectl.CLKSRC reset default (0 = RCL 32 kHz, 1 = system
   clock; manual 5.1.2.4), so `BOARD_MTIMER_HZ` is 32768.
 - IPC: one 4 KiB shared-SRAM bank at physical offset `0x000FF000`
-  (Core0 alias `0x180FF000`, Core1 alias `0x980FF000`). Core0 owns SRAM
+  (Core0 non-cacheable alias `0x100FF000`, Core1 non-cacheable alias
+  `0x900FF000`). Core0 owns SRAM
   `0x0..0x7FFFF`, Core1 `0x80000..0xFBFFF`.
 - NPU boundary: clock gate `SYSCTL0.MOD4_CKE.NPU_CKE`, reset
   `MOD4_RST.NPU_RST_REQ`, raw NACC window. NACC control/status bit encodings

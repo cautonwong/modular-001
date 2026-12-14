@@ -40,7 +40,7 @@ _start:
 /* Save the caller-saved registers the C dispatcher may clobber, then let it
  * decode mcause. mret returns to the faulting or interrupted instruction. */
     .section .text.trap
-    .balign 4
+    .balign 64
     .globl nd_rnc406_trap_entry
     .type nd_rnc406_trap_entry, @function
 nd_rnc406_trap_entry:

@@ -33,7 +33,7 @@ __tx_free_memory_start:
     .space  64
 
     .section .text
-    .balign 4
+    .balign 64
     .globl nd_rn8615_threadx_trap_entry
     .type nd_rn8615_threadx_trap_entry, @function
 nd_rn8615_threadx_trap_entry:
