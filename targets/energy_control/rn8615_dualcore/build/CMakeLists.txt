@@ -136,13 +136,15 @@ endif()
 
 # The kernel tree stays outside the repository; the port's
 # tx_initialize_low_level.S is RV64 and is not compiled - threadx_trap.S
-# provides the RV32 version.
+# provides the RV32 version. tx_thread_context_restore.S is also overridden:
+# upstream line 263 hardcodes a 240-byte RV64 mepc slot, which reads past the
+# 128-byte RV32 frame.
 file(GLOB THREADX_COMMON_SOURCES CONFIGURE_DEPENDS
     ${THREADX_KERNEL_DIR}/common/src/*.c)
 add_library(hfp_threadx OBJECT
     ${THREADX_COMMON_SOURCES}
     ${THREADX_PORT}/src/tx_thread_context_save.S
-    ${THREADX_PORT}/src/tx_thread_context_restore.S
+    ${CORE0}/tx_thread_context_restore.S
     ${THREADX_PORT}/src/tx_thread_interrupt_control.S
     ${THREADX_PORT}/src/tx_thread_schedule.S
     ${THREADX_PORT}/src/tx_thread_stack_build.S

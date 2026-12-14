@@ -260,3 +260,23 @@ def linked_images(ctx):
         "<_tx_initialize_low_level>:", 1)[1].split("\n\n", 1)[0]
     assert re.search(r"\b(?:sw|sd)\s+ra,", body), "threadx entry drops ra"
     assert re.search(r"\b(?:lw|ld)\s+ra,", body), "threadx entry never restores ra"
+
+    body = disassembly(build, "core0_threadx").split(
+        "<_tx_thread_no_preempt_restore>:", 1)[1].split("\n\n", 1)[0]
+    assert re.search(r"\blw\s+t0,\s*120\(sp\)", body), (
+        "threadx restore does not reload mepc from the RV32 slot")
+    assert "240(sp)" not in body, "threadx restore still uses the RV64 mepc slot"
+
+    for image, function in (("core0_freertos", "nd_rn8615_freertos_init"),
+                            ("core0_threadx", "_tx_initialize_low_level")):
+        body = disassembly(build, image).split(
+            f"<{function}>:", 1)[1].split("\n\n", 1)[0]
+        assert re.search(r"csr[r]*ci\s+mstatus,\s*8", body), (
+            f"{image}: {function} does not mask mstatus.MIE")
+
+    for image, function in (("core0_freertos", "nd_rn8615_freertos_init"),
+                            ("core0_threadx", "nd_rn8615_threadx_port_init")):
+        body = disassembly(build, image).split(
+            f"<{function}>:", 1)[1].split("\n\n", 1)[0]
+        assert re.search(r"csrs\s+mie,", body), (
+            f"{image}: {function} does not set mie.MTIE")

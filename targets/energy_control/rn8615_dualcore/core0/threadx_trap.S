@@ -9,6 +9,8 @@
     .globl _tx_initialize_low_level
     .type _tx_initialize_low_level, @function
 _tx_initialize_low_level:
+    csrci   mstatus, 8
+    csrw    0x307, zero
     addi    sp, sp, -16
     STORE   ra, 0(sp)
     la      t0, _tx_thread_system_stack_ptr

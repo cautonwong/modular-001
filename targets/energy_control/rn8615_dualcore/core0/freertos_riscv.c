@@ -43,6 +43,9 @@ void nd_rn8615_freertos_init(void)
 {
     uintptr_t handler = (uintptr_t)&freertos_risc_v_trap_handler;
 
+    /* board_init() leaves mstatus.MIE set and the SysTimer armed; mask it
+     * until the port has installed its handler and first task. */
+    __asm volatile("csrci mstatus, 8" ::: "memory");
     __asm volatile("csrw mtvec, %0" : : "r"(handler & ~(uintptr_t)3u));
     __asm volatile("csrw 0x307, zero" ::: "memory");
     __asm volatile("csrs mie, %0" : : "r"(0x80u) : "memory");

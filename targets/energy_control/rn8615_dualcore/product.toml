@@ -41,13 +41,13 @@ stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rn8615_dualcore_core0_freertos]
-rom_bytes = 10472
+rom_bytes = 10480
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rn8615_dualcore_core0_threadx]
-rom_bytes = 10776
+rom_bytes = 10784
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000
