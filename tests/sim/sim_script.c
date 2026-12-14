@@ -34,6 +34,7 @@ enum sim_scenario_kind {
     SIM_SCENARIO_CHIP,
     SIM_SCENARIO_ADC,
     SIM_SCENARIO_EEPROM,
+    SIM_SCENARIO_EEPROM_CUT,
     SIM_SCENARIO_ESAM,
 };
 
@@ -366,12 +367,27 @@ int sim_scenario_load(const char *path)
                                       "esam expects ok|deny|fault");
             }
         } else if (strcmp(token, "eeprom") == 0) {
-            event->kind = SIM_SCENARIO_EEPROM;
             token = next_token(&cursor);
-            if ((token == NULL) || (parse_on_off(token, &event->value) != 0)) {
-                fclose(file);
-                return scenario_error(path, line_number,
-                                      "eeprom write fault expects on|off");
+            if ((token != NULL) && (strcmp(token, "cut") == 0)) {
+                long cut;
+
+                event->kind = SIM_SCENARIO_EEPROM_CUT;
+                token = next_token(&cursor);
+                if ((token == NULL)
+                    || (parse_long_token(token, 0, 1000000, &cut) != 0)) {
+                    fclose(file);
+                    return scenario_error(path, line_number,
+                                          "eeprom cut expects 0..1000000 writes");
+                }
+                event->meter[0] = (int32_t)cut;
+            } else {
+                event->kind = SIM_SCENARIO_EEPROM;
+                if ((token == NULL)
+                    || (parse_on_off(token, &event->value) != 0)) {
+                    fclose(file);
+                    return scenario_error(path, line_number,
+                                          "eeprom expects on|off or cut <n>");
+                }
             }
         } else if (strcmp(token, "pulse") == 0) {
             long count;
@@ -671,6 +687,13 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
                                  event->value ? "on" : "off");
             }
             break;
+        case SIM_SCENARIO_EEPROM_CUT:
+            sim_eeprom_set_write_cut(event->meter[0]);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] eeprom cut after %ld writes",
+                                 (long)event->meter[0]);
+            }
+            break;
         case SIM_SCENARIO_METER:
             /* Applied at the Energy_Pluse_Count stage, after
              * Electrical_measurement has written its own values. */
@@ -719,6 +742,32 @@ void sim_scenario_apply_stage(const char *name)
         }
         if ((event->meter_mask & SIM_METER_TARIFF) != 0) {
             nd_mbase_TOUNo(mbase) = event->meter_tariff;
+        }
+        /* Derived measurements follow the injected values through the same
+         * formulas Electrical_measurement uses for the RN8209 path, so PF and
+         * frequency are physically consistent instead of stale chip values. */
+        {
+            float u = (float)nd_mbase_voltage_ac(mbase) / 10.0f;
+            float i = (float)nd_mbase_current_l(mbase) / 1000.0f;
+            float pa = (float)nd_mbase_active_power(mbase) / 10.0f;
+            float pf = 0.0f;
+
+            if ((u != 0.0f) && (i != 0.0f)) {
+                pf = pa / (u * i);
+                if (pf > 1.0f) {
+                    pf = 1.0f;
+                } else if (pf < -1.0f) {
+                    pf = -1.0f;
+                }
+                nd_mbase_power_factor(mbase) = (int32_t)(pf * 1000.0f);
+            } else {
+                nd_mbase_power_factor(mbase) = 1000;
+            }
+            /* Electrical_measurement already derived the frequency from the
+             * RN8209 UFRQ register; only cover a zero (chip-fault) reading. */
+            if (nd_mbase_frequency(mbase) == 0u) {
+                nd_mbase_frequency(mbase) = 5000u; /* 50.00 Hz, scaler -2 */
+            }
         }
         if (g_sim.verbose) {
             sim_trace_printf("[sim] meter cycle=%u mask=0x%02x v=%ld i=%ld p=%ld "

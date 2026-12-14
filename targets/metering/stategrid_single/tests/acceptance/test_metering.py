@@ -7,14 +7,15 @@ import protocol
 BLANK_SA = b"\xff" * 6
 
 
-def _read_after_meter(ctx, oad: int) -> protocol.AxdrValue:
+def _read_after_meter(ctx, oad: int, current: int = 5) -> protocol.AxdrValue:
     request = protocol.build_frame(
         protocol.get_request(1, oad), sa=BLANK_SA, ca=0x10, ctrl=0x43
     )
     run = ctx.run(
         cycles=4,
         scenario=(
-            "at 1 meter voltage 220 current 5 power 1000\n"
+            "at 0 chip ok\n"
+            f"at 1 meter voltage 220 current {current} power 1000\n"
             f"at 2 uart 0 {request.hex()}\n"
         ),
     )
@@ -85,13 +86,17 @@ def reverse_active_energy(ctx):
 
 @case(
     "ACC-MET-006",
-    "injected voltage, current and power are readable over 698 with their scales",
+    "injected voltage, current and power are readable over 698 with their "
+    "scales, and the derived power factor and 50.00 Hz line frequency follow "
+    "the injected values",
     ("metering", "instantaneous"),
 )
 def instantaneous_values(ctx):
     voltage = _read_after_meter(ctx, 0x20000200).children[0]
     current = _read_after_meter(ctx, 0x20010200).children[0]
     power = _read_after_meter(ctx, 0x20040200)
+    power_factor = _read_after_meter(ctx, 0x200A0200).children[0]
+    frequency = _read_after_meter(ctx, 0x200F0200)
 
     assert voltage.tag == protocol.AXDR_LONG_UNSIGNED
     assert voltage.value == 2200, voltage.value
@@ -100,3 +105,16 @@ def instantaneous_values(ctx):
     assert power.tag == protocol.AXDR_ARRAY and len(power.children) == 2
     assert power.children[0].value == 10000, power.children[0].value
     assert power.children[1].value == 10000, power.children[1].value
+    # 1000 W / (220 V x 5 A) = 0.909 -> 909 milli-units, derived by the
+    # simulator's metrology model from the injected values.
+    assert power_factor.tag == protocol.AXDR_LONG, power_factor.tag
+    assert power_factor.value == 909, power_factor.value
+    # 75,000,000 / UFRQ(15000) = 5000 = 50.00 Hz at the object scaler -2,
+    # produced by the real Electrical_measurement UFREQ read.
+    assert frequency.tag == protocol.AXDR_LONG_UNSIGNED, frequency.tag
+    assert frequency.value == 5000, frequency.value
+
+    # A second injection proves the power factor is derived: 1000 W over
+    # 220 V x 10 A is 0.454, so a hardcoded value would not change.
+    changed = _read_after_meter(ctx, 0x200A0200, current=10)
+    assert changed.children[0].value == 454, changed.children[0].value
