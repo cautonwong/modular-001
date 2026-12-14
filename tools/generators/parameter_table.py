@@ -430,6 +430,28 @@ def parse_rows(body: str, symbols: Symbols, table: str) -> list[Row]:
     return addressed
 
 
+def carve_out(ranges: list[tuple[int, int]],
+              gaps: tuple[tuple[int, int], ...] = PREFIX_DEFAULT_IDS,
+              ) -> list[tuple[int, int]]:
+    """Split inclusive id ranges around gap spans (prefix-default rows)."""
+    result = []
+    for first, last in ranges:
+        pieces = [(first, last)]
+        for gap_first, gap_last in gaps:
+            split = []
+            for lo, hi in pieces:
+                if gap_last < lo or gap_first > hi:
+                    split.append((lo, hi))
+                    continue
+                if lo < gap_first:
+                    split.append((lo, gap_first - 1))
+                if gap_last < hi:
+                    split.append((gap_last + 1, hi))
+            pieces = split
+        result.extend(pieces)
+    return result
+
+
 def direct_ranges(symbols: Symbols, table: str, full: bool) -> list[tuple[int, int]]:
     if full:
         return [FULL_DOMAIN]
@@ -442,20 +464,8 @@ def direct_ranges(symbols: Symbols, table: str, full: bool) -> list[tuple[int, i
                 f"{table}: cannot resolve direct-copy range "
                 f"{start_name}..{end_name} ({start}..{end})"
             )
-        pieces = [(start, end)]
-        for skip_first, skip_last in PREFIX_DEFAULT_IDS:
-            split = []
-            for first, last in pieces:
-                if skip_last < first or skip_first > last:
-                    split.append((first, last))
-                    continue
-                if first < skip_first:
-                    split.append((first, skip_first - 1))
-                if skip_last < last:
-                    split.append((skip_last + 1, last))
-            pieces = split
-        ranges.extend(pieces)
-    return ranges
+        ranges.append((start, end))
+    return carve_out(ranges)
 
 
 def render(name: str, prefix: str, legacy: str, rows: list[Row],
