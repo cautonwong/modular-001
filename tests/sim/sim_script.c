@@ -8,6 +8,7 @@
 #include "cpu_surport.h"
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
+#include "targets/metering/stategrid_single/app/app_entry.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/meter_config.h"
 #include "targets/metering/stategrid_single/board/uart_driver.h"
@@ -36,6 +37,8 @@ enum sim_scenario_kind {
     SIM_SCENARIO_EEPROM,
     SIM_SCENARIO_EEPROM_CUT,
     SIM_SCENARIO_ESAM,
+    SIM_SCENARIO_RECORD,
+    SIM_SCENARIO_RECORD_QUEUE,
 };
 
 enum sim_meter_field {
@@ -81,6 +84,8 @@ static struct fifo_t *uart_rx_fifo[SIM_UART_CHANNELS];
 
 static FILE *uart_tx_file;
 static FILE *uart_tx_hex_file;
+static FILE *uart_plc_tx_file;
+static FILE *uart_ir_tx_file;
 static FILE *relay_log_file;
 static FILE *backlight_log_file;
 static FILE *lcd_log_file;
@@ -545,6 +550,26 @@ int sim_scenario_load(const char *path)
             event->when.tm_min = minute;
             event->when.tm_sec = second;
             cursor = quote + 1;
+        } else if (strcmp(token, "record") == 0) {
+            unsigned long parsed;
+            char *end;
+
+            event->kind = SIM_SCENARIO_RECORD;
+            token = next_token(&cursor);
+            if (token == NULL) {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "record expects a record id");
+            }
+            parsed = strtoul(token, &end, 0);
+            if ((*token == '\0') || (*end != '\0') || (parsed > 0xFFFFul)) {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "record id must be 0..65535");
+            }
+            event->len = (uint16_t)parsed;
+        } else if (strcmp(token, "record_queue") == 0) {
+            event->kind = SIM_SCENARIO_RECORD_QUEUE;
         } else {
             fclose(file);
             return scenario_error(path, line_number, "unknown command");
@@ -697,6 +722,18 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
         case SIM_SCENARIO_METER:
             /* Applied at the Energy_Pluse_Count stage, after
              * Electrical_measurement has written its own values. */
+            break;
+        case SIM_SCENARIO_RECORD:
+            /* The same call the event adapters use: the record id lands on
+             * the firmware record queue and the resource tick consumes it. */
+            stategrid_record_enqueue(instance, event->len);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] record enqueue id=%u", event->len);
+            }
+            break;
+        case SIM_SCENARIO_RECORD_QUEUE:
+            sim_trace_printf("[sim] record-queue used=%u",
+                             (unsigned)fifoBuf_getUsed(instance->records));
             break;
         default:
             break;
@@ -857,6 +894,22 @@ int sim_script_open(void)
             return -1;
         }
     }
+    if (g_sim.uart_plc_tx_path != NULL) {
+        uart_plc_tx_file = fopen(g_sim.uart_plc_tx_path, "wb");
+        if (uart_plc_tx_file == NULL) {
+            perror(g_sim.uart_plc_tx_path);
+            sim_script_close();
+            return -1;
+        }
+    }
+    if (g_sim.uart_ir_tx_path != NULL) {
+        uart_ir_tx_file = fopen(g_sim.uart_ir_tx_path, "wb");
+        if (uart_ir_tx_file == NULL) {
+            perror(g_sim.uart_ir_tx_path);
+            sim_script_close();
+            return -1;
+        }
+    }
     if (g_sim.relay_log_path != NULL) {
         relay_log_file = fopen(g_sim.relay_log_path, "w");
         if (relay_log_file == NULL) {
@@ -894,6 +947,14 @@ void sim_script_close(void)
         fclose(uart_tx_hex_file);
         uart_tx_hex_file = NULL;
     }
+    if (uart_plc_tx_file != NULL) {
+        fclose(uart_plc_tx_file);
+        uart_plc_tx_file = NULL;
+    }
+    if (uart_ir_tx_file != NULL) {
+        fclose(uart_ir_tx_file);
+        uart_ir_tx_file = NULL;
+    }
     if (relay_log_file != NULL) {
         fclose(relay_log_file);
         relay_log_file = NULL;
@@ -926,10 +987,36 @@ static void uart_emit(uint8_t byte)
     }
 }
 
+static void uart_emit_channel(uint8_t channel, uint8_t byte)
+{
+    switch (channel) {
+    case UART_RS4851_CHL:
+        uart_emit(byte);
+        break;
+    case UART_MODULE_CHL:
+        if (uart_plc_tx_file != NULL) {
+            fputc(byte, uart_plc_tx_file);
+        }
+        break;
+    case UART_IR_CHL:
+        if (uart_ir_tx_file != NULL) {
+            fputc(byte, uart_ir_tx_file);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 void sim_uart_tx_byte(uint8_t byte, unsigned index)
 {
+    /* `index` is the MCU UART index (ND_UART_*), not the logical channel. */
     if (index == ND_UART_RS4851) {
         uart_emit(byte);
+    } else if (index == ND_UART_MODULE) {
+        uart_emit_channel(UART_MODULE_CHL, byte);
+    } else if (index == ND_UART_IR) {
+        uart_emit_channel(UART_IR_CHL, byte);
     }
 }
 
@@ -944,9 +1031,7 @@ void sim_uart_drain(void)
         while (fifoBuf_getUsed(tx) > 0) {
             uint8_t byte = (uint8_t)fifoBuf_getByte(tx);
 
-            if (channel == UART_RS4851_CHL) {
-                uart_emit(byte);
-            }
+            uart_emit_channel(channel, byte);
         }
     }
     if (uart_tx_file != NULL) {
@@ -954,6 +1039,12 @@ void sim_uart_drain(void)
     }
     if (uart_tx_hex_file != NULL) {
         fflush(uart_tx_hex_file);
+    }
+    if (uart_plc_tx_file != NULL) {
+        fflush(uart_plc_tx_file);
+    }
+    if (uart_ir_tx_file != NULL) {
+        fflush(uart_ir_tx_file);
     }
     if (g_sim.verbose) {
         for (uint8_t channel = 0; channel < SIM_UART_CHANNELS; channel++) {

@@ -37,7 +37,6 @@
 |---|---|---|---|---|---|---|---|
 | ACC-WDG-001 | P1 | hil | 看门狗属于板级/SoC 驱动（`driver_entry.c`、`infra/boot`），孪生以桩替代，由 HIL 验证 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TMR-001 | P1 | firmware_sim | 定时器服务属于基础设施，业务动作由负荷控制/显示用例观察 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-RTC-005 | P1 | firmware_sim | 时间设置路径已可用，但 `gs_freeze.c:340` 的回退序列尚未有外部 flash 断言；需要构造跨日冻结后回拨的组合 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-008 | P1 | firmware | 保存阈值半边已覆盖；月结只写 10 字节头，结算电能/需量载荷没有持久化或解码路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-MET-010 | P1 | firmware | 在 0xFFFFFFF0 预置后注入 32 脉冲，EEPROM 能量仍为 0xFFFFFFF0，脉冲被 32 位上限保护丢弃；总加/分费率同时进位不成立 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TAR-004 | P1 | product | 产品路径未进固件：legacy 阶梯账单源（`gs_step_bill.c`）在 module-only 迁移中已从树中删除，`domains/power_control/tariff` 只有时段/日历模型，没有阶梯结算实现 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
@@ -45,22 +44,20 @@
 | ACC-TAR-005 | P0 | product | 结算电能未实现：legacy 月结算源（`gs_month_bill.c`）已从树中删除，没有产品路径实现月结；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-FRZ-009 | P0 | firmware | `set_5_Frozen.c` 只处理属性 0x300 的组合写入（capture/period/depth），没有 period-only 写入路径或可验证的周期效果 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-FRZ-010 | P1 | firmware_sim | 存储选择由 `gs_freeze.c:51` 的 `cal_record_size_sectors` 按 MinFrez_Sectors 计算；两方案分钟探针只留下一个可读记录，管理器到区域的映射没有外部观测 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-EVT-010 | P1 | firmware_sim | 主动上报从 PLC 通道发出（`fr_report.c:900` / `fr_report_frames.c:181`），孪生只捕获 RS485-1；没有 PLC 连接模型或 TX 捕获 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-EVT-010 | P1 | firmware | PLC TX 已可捕获（H5）。真实 698 配置（ActiveReport_en=1、Report_channel=PLC、开盖 ReportMode=主动、ReportFlag=全部，均 DAR 0）加真实开盖事件后 `uart_plc_tx` 为空：Report3320_OADList3（参数 1524）无出厂默认（`nd698_core.c` parameter_item 行 data=NULL，默认表不含该行），空镜像校验失败，`stategrid_report_3320_list_add` 的 list_read 失败，事件不进上报列表。预置该条目（count=1、OAD 0x301B0200）后同一场景捕获 4 帧真实 REPORT_Notification（0x88、PLC 通道、列表 0x33200200/0x301B0200、含重试）；缺口在固件初始化/配置路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-EVT-013 | P1 | firmware | 698 编程列表插入要求已连接状态（`mapper_698.c:2937`），CONNECT 依赖 ESAM；645 列表只在认证超时路径插入，普通写 04000402/04000406 返回 D4 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-EVT-017 | P1 | firmware | 供电异常只由 AC 掉电 GPIO 路径的 PowerAbnormalS_status 置位（`driver_entry.c:1079-1125`）；`gs_power_abnormal_event.c` 没有电压/缺相逻辑，孪生没有电参模型 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-LC-003 | P0 | product | 产品配置未启用预付费：没有预付费跳闸/允许的业务路径，只有 698 映射字段（与 ACC-LC-009 同一产品缺口） | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-LC-009 | P1 | product | 产品未启用预付费，仅保留映射字段，无业务路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-698-004 | P0 | firmware | 主动上报走 PLC 通道，孪生只捕获 RS485-1；3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化，空白镜像 GET 0x33200200 返回 DAR 255 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
+| ACC-698-004 | P0 | firmware | 主动上报走 PLC 通道，PLC TX 已可捕获（H5）；阻断在 3320 列表项 Report3320_OADList1..4 在 `mapper_698.c:560-568` 为 NULL 初始化（参数 1524 无出厂数据），空白镜像 GET 0x33200200 返回 DAR 255，事件不入上报列表 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
 | ACC-698-007 | P0 | firmware | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
-| ACC-SEC-005 | P1 | firmware_sim | 红外通道不在孪生观测范围：RS485-1 之外的 TX 未捕获，IR RX 注入触发 SIGSEGV | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-RPT-001 | P1 | firmware_sim | 上报策略 SET 可写，但“选中的通道/对象”需要实际上报帧；PLC TX 未捕获 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-RPT-001 | P1 | firmware | 真实 698 上报策略 SET 均可写（0x43000800/0x43000A00/0x301B0B00/0x301B0800 均 DAR 0），但选中对象来自 3320 运行列表；Report3320_OADList3（参数 1524）无出厂默认（parameter_item data=NULL），空镜像 list_read 失败，事件不入列表，`uart_plc_tx` 为空。预置列表条目后同一配置产生真实 REPORT_Notification，证明通道/对象选择可用；缺口在 3320 列表初始化/配置路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-002 | P1 | firmware | 3320 列表在 `mapper_698.c:560-568` 为 NULL 初始化，校验失败，GET 0x33200200 返回 DAR 255；没有 3320 SET 处理器 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-RPT-003 | P1 | firmware_sim | 重试需要定时器推进（孪生无 `ndv_timer_tick`）和 PLC/IR TX 捕获，两者都没有 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-RPT-004 | P1 | firmware_sim | 上报编码需要实际上报帧；孪生只捕获 RS485-1 TX，PLC/IR 未捕获 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-RPT-003 | P1 | firmware_sim | 重试判据需要先产生上报帧；生产路径阻断于 Report3320_OADList3（参数 1524）无出厂初始化，事件不入列表。预置列表后 `uart_plc_tx` 可见 start+重试帧，但 PLC 对端确认/通道无响应模型仍未建立，重试次数/间隔没有按判据验证 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-RPT-004 | P1 | firmware | 帧编码可用性已由预置 3320 列表后的真实 REPORT_Notification 证明（0x88、列表 0x33200200/0x301B0200），但生产路径无法产生该帧：Report3320_OADList3（参数 1524）无出厂初始化，事件不入上报列表，`uart_plc_tx` 为空 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-005 | P1 | firmware | 3320 支路因列表 NULL 初始化不可用；2015 跟随块需要 `nd_mb_report_2015_state[channel]` 和上报模式，开盖/关盖探针未产生跟随块 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-RPT-006 | P1 | firmware_sim | 没有 PLC 连接/超时模型，也没有 PLC TX 捕获，通信中断/恢复不可观测 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-RPT-007 | P1 | firmware_sim | 去重/顺序需要重试时钟和可见上报帧；定时器与 PLC/IR TX 捕获都缺 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-STO-006 | P1 | firmware_sim | 没有向存储 pipeline 投递记录消息的缝隙，消费者存在但无法触发 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-RPT-006 | P1 | firmware_sim | 没有 PLC 连接/超时模型；且 Report3320_OADList3（参数 1524）无出厂初始化，事件不入上报列表，通信中断/恢复的补报没有可观测帧 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
+| ACC-RPT-007 | P1 | firmware_sim | 去重/顺序判据需要可见上报帧；生产路径因 Report3320_OADList3（参数 1524）无出厂初始化而不产生帧。预置列表后可捕获 start+重试帧，但去重/顺序判据与通道响应模型仍未建立 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RN8615-HIL | P0 | firmware | 无 HIL 台架，RN8615 V2 板级电源、串口、LVD 与继电器极性未实测 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
 | ACC-RN8615-RENODE | P1 | firmware_sim | 无 RN8615/Nuclei Renode 平台模型，无法做指令级仿真 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |
 | ACC-RN8615-THREADX | P1 | firmware | core0 ThreadX ELF 已用 GNU RISC-V 端口链接，但任务运行、tick 漂移与 trap 时序无 HIL/Renode 证据 | defer | 2027-01-31 | - | targets/energy_control/rn8615_dualcore/README.md |

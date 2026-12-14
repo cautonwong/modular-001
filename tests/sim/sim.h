@@ -15,6 +15,8 @@ typedef struct {
     const char *scenario_path;
     const char *uart_tx_path;
     const char *uart_tx_hex_path;
+    const char *uart_plc_tx_path;
+    const char *uart_ir_tx_path;
     const char *relay_log_path;
     const char *backlight_log_path;
     const char *lcd_log_path;
