@@ -275,6 +275,7 @@ nd-core|tests/unit/test_rtc_policy.c
 nd-core|tests/unit/test_rtos_glue.c
 nd-core|tests/unit/test_run_status.c
 nd-core|tests/unit/test_schema_generated.c
+nd-core|tests/unit/test_param_table_check.c
 nd-core|tests/unit/test_sector_store.c
 nd-core|tests/unit/test_sector_store_geometry.c
 nd-core|tests/unit/test_secure_wipe.c

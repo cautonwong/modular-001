@@ -12,6 +12,6 @@ sg_report_eeprom_reads_per_pass = 0.035
 sg_param_lookup_probes_avg = 7.435154
 [crc]
 noise_percent = 35
-dl698_crc16_ns_per_128b = 459.72
+dl698_crc16_ns_per_128b = 763.437
 [visibility]
 sim_wall_ms = 250.649
