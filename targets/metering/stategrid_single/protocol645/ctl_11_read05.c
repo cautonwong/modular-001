@@ -10,7 +10,7 @@
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "ctl_11_rsd_info.h"
-#include "targets/metering/stategrid_single/app/dl698_mapper_compat.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_mapper_compat.h"
 #include "ctl_11_record.h"
 #include "cpu_surport.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"

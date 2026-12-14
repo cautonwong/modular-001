@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl645_object_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl645_object_port.h"
 
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/protocol645/645id_table.h"

@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "targets/metering/stategrid_single/app/dl698_report_policy.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_report_policy.h"
 
 void setUp(void) {}
 void tearDown(void) {}

@@ -7,7 +7,7 @@
 #include "targets/metering/stategrid_single/protocol645/dl645_read.h"
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/protocol/dl645/nd_dl645_object_port.h"
-#include "targets/metering/stategrid_single/app/dl645_object_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl645_object_port.h"
 
 enum call_id {
     C_NONE = 0,

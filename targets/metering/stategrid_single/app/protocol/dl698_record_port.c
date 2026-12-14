@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_record_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_record_port.h"
 
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 

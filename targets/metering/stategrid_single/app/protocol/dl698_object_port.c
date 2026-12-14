@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_object_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_object_port.h"
 
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_object_port.h"

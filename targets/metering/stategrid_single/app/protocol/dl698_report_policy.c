@@ -1,4 +1,4 @@
-#include "targets/metering/stategrid_single/app/dl698_report_policy.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_report_policy.h"
 
 static uint32_t channel_oad(uint16_t channel)
 {

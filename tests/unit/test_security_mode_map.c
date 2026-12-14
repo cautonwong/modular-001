@@ -1,6 +1,6 @@
 #include "unity.h"
 
-#include "targets/metering/stategrid_single/app/security_mode_map.h"
+#include "targets/metering/stategrid_single/app/protocol/security_mode_map.h"
 #include "domains/common/security/security_mode.h"
 
 void setUp(void) {}
