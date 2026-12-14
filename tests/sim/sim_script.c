@@ -8,6 +8,7 @@
 #include "cpu_surport.h"
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
+#include "targets/metering/stategrid_single/app/app_entry.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/meter_config.h"
 #include "targets/metering/stategrid_single/board/uart_driver.h"
@@ -36,6 +37,8 @@ enum sim_scenario_kind {
     SIM_SCENARIO_EEPROM,
     SIM_SCENARIO_EEPROM_CUT,
     SIM_SCENARIO_ESAM,
+    SIM_SCENARIO_RECORD,
+    SIM_SCENARIO_RECORD_QUEUE,
 };
 
 enum sim_meter_field {
@@ -547,6 +550,26 @@ int sim_scenario_load(const char *path)
             event->when.tm_min = minute;
             event->when.tm_sec = second;
             cursor = quote + 1;
+        } else if (strcmp(token, "record") == 0) {
+            unsigned long parsed;
+            char *end;
+
+            event->kind = SIM_SCENARIO_RECORD;
+            token = next_token(&cursor);
+            if (token == NULL) {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "record expects a record id");
+            }
+            parsed = strtoul(token, &end, 0);
+            if ((*token == '\0') || (*end != '\0') || (parsed > 0xFFFFul)) {
+                fclose(file);
+                return scenario_error(path, line_number,
+                                      "record id must be 0..65535");
+            }
+            event->len = (uint16_t)parsed;
+        } else if (strcmp(token, "record_queue") == 0) {
+            event->kind = SIM_SCENARIO_RECORD_QUEUE;
         } else {
             fclose(file);
             return scenario_error(path, line_number, "unknown command");
@@ -699,6 +722,18 @@ void sim_scenario_apply(stategrid_context_t *instance, unsigned cycle)
         case SIM_SCENARIO_METER:
             /* Applied at the Energy_Pluse_Count stage, after
              * Electrical_measurement has written its own values. */
+            break;
+        case SIM_SCENARIO_RECORD:
+            /* The same call the event adapters use: the record id lands on
+             * the firmware record queue and the resource tick consumes it. */
+            stategrid_record_enqueue(instance, event->len);
+            if (g_sim.verbose) {
+                sim_trace_printf("[sim] record enqueue id=%u", event->len);
+            }
+            break;
+        case SIM_SCENARIO_RECORD_QUEUE:
+            sim_trace_printf("[sim] record-queue used=%u",
+                             (unsigned)fifoBuf_getUsed(instance->records));
             break;
         default:
             break;
