@@ -55,7 +55,7 @@ DEFINE = re.compile(
     r"(?:\((?P<args>[^)]*)\))?\s+(?P<body>.*)$")
 IDENT = re.compile(r"[A-Za-z_]\w*")
 FUNCTION_POINTER = re.compile(r"\(\s*\*(?P<const>const\s+)?(?P<name>[A-Za-z_]\w*)")
-ATTRIBUTE = re.compile(r"__attribute__|__declspec")
+ATTRIBUTE = re.compile(r"__attribute__|__declspec|\b_Alignas\b")
 AGGREGATE_KEYWORD = re.compile(r"\b(?:struct|union|enum)\b")
 QUALIFIERS = {"const", "volatile", "static", "inline", "struct", "union",
               "enum", "register", "extern"}
@@ -100,6 +100,13 @@ SELF_CHECK = (
      [("state", 1)]),
     ("static struct __attribute__((packed)) { int x; } packed;",
      [("packed", 1)]),
+    # R2: a parenthesized array dimension and C11 _Alignas are part of the
+    # declarator, not a prototype; misreading them silently exempted globals.
+    ("static uint8_t s_buf[sizeof(int)];", [("s_buf", 1)]),
+    ("static uint8_t s_stack[STACK_SIZE(512)];", [("s_stack", 1)]),
+    ("static _Alignas(16) int s_aligned;", [("s_aligned", 1)]),
+    ("int foo(int x);", []),
+    ("int (*bar(int))(void);", []),
     # two same-named statics in one file stay distinct
     ("void a(void) {\n    static int state;\n}\n"
      "void b(void) {\n    static int state;\n}",
@@ -285,6 +292,21 @@ def strip_attributes(stmt: str) -> str:
         position = end
 
 
+def strip_brackets(stmt: str) -> str:
+    """Drop balanced [...] array dimensions, which may contain parentheses
+    (e.g. s_buf[sizeof(foo)]), so a dimension cannot look like a prototype."""
+    out = []
+    depth = 0
+    for char in stmt:
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            out.append(char)
+    return "".join(out)
+
+
 def fragments(stmt: str) -> list[str]:
     """Split a declaration at top-level commas, including initializers."""
     parts: list[str] = []
@@ -316,7 +338,7 @@ def anonymous_aggregate(stmt: str) -> bool:
 
 def is_prototype(stmt: str) -> bool:
     """True for a function prototype, including one returning a pointer."""
-    head = stmt.split("=", 1)[0]
+    head = strip_brackets(stmt).split("=", 1)[0]
     match = re.search(r"\(", head)
     if match is None:
         return False
@@ -346,8 +368,6 @@ def declared(stmt: str) -> list[tuple[str, str]]:
             if index == 0:
                 base_const = "const" in decl[:pointer.start()].split()
             continue
-        if "(" in decl:
-            continue
         bare = []
         depth = 0
         for char in decl:
@@ -358,6 +378,8 @@ def declared(stmt: str) -> list[tuple[str, str]]:
             elif depth == 0:
                 bare.append(char)
         flat = "".join(bare)
+        if "(" in flat:
+            continue
         tokens = IDENT.findall(flat)
         if any(token in STATEMENT_KEYWORDS for token in tokens):
             continue
