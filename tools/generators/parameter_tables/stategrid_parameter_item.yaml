@@ -11,7 +11,8 @@ layout: compact
 capacity: 65536
 init_direct:
   - {first: 300, last: 466}
-  - {first: 1400, last: 1999}
+  - {first: 1400, last: 1520}
+  - {first: 1526, last: 1999}
 entries:
   - {ids: {first: 170, last: 170}, len: 10}
   - {ids: {first: 171, last: 171}, len: 10}

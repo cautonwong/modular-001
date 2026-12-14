@@ -57,7 +57,7 @@ _Static_assert(sizeof(nd_param_info_t) == 16u, "parameter info tuple must be 16 
 #define ND_SG_PARAMETER_PARAM_ID_CAPACITY  (65536u)
 #define ND_SG_PARAMETER_PARAM_ID_COUNT     (586u)
 #define ND_SG_PARAMETER_PARAM_DEFAULT_COUNT (207u)
-#define ND_SG_PARAMETER_PARAM_INIT_COUNT    (2u)
+#define ND_SG_PARAMETER_PARAM_INIT_COUNT    (3u)
 
 /* Default-data side table symbols (sorted, defined by the profile). */
 extern const uint8_t init_ASCII_AccuracyClass1[];
@@ -700,9 +700,10 @@ static const nd_param_compact_default_t k_sg_parameter_param_defaults[207] = {
 };
 
 /* Direct-copy init ranges; every other default follows the prefix/repeat rule. */
-static const nd_param_init_range_t k_sg_parameter_param_init_ranges[2] = {
+static const nd_param_init_range_t k_sg_parameter_param_init_ranges[3] = {
     { 0x012Cu, 0x01D2u },
-    { 0x0578u, 0x07CFu },
+    { 0x0578u, 0x05F0u },
+    { 0x05F6u, 0x07CFu },
 };
 
 static inline int nd_sg_parameter_param_find(uint16_t id) {

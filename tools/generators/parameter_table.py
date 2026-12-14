@@ -68,6 +68,12 @@ DIRECT_RANGES = (
     ("MinuteFreeze_oad", "ZeroLineErrS_seq"),
     ("__INITFLAG2_Start", "__INITFLAG2_End"),
 )
+# Rows inside a direct-copy range whose factory default is a length-prefixed
+# list (the first byte is the entry count) must use the prefix/repeat rule:
+# copying `row->len` bytes from the short blob would read past it. The five
+# 3320 report lists share `init_Report3320_empty[] = { 1, 0x00 }`, so their
+# default writes one count byte and para_init stamps a valid checksum.
+PREFIX_DEFAULT_IDS = ((1521, 1525),)
 FULL_DOMAIN = (0, 0xFFFF)
 
 
@@ -436,7 +442,19 @@ def direct_ranges(symbols: Symbols, table: str, full: bool) -> list[tuple[int, i
                 f"{table}: cannot resolve direct-copy range "
                 f"{start_name}..{end_name} ({start}..{end})"
             )
-        ranges.append((start, end))
+        pieces = [(start, end)]
+        for skip_first, skip_last in PREFIX_DEFAULT_IDS:
+            split = []
+            for first, last in pieces:
+                if skip_last < first or skip_first > last:
+                    split.append((first, last))
+                    continue
+                if first < skip_first:
+                    split.append((first, skip_first - 1))
+                if skip_last < last:
+                    split.append((skip_last + 1, last))
+            pieces = split
+        ranges.extend(pieces)
     return ranges
 
 
