@@ -1,5 +1,4 @@
 # target/file count
-targets/edge_ai/arc_diag_node/core0/wiring_ai.c 2
 infra/boot/App/Source/common.c 3
 infra/boot/App/Source/main.c 6
 infra/boot/Drivers/Libraries/Lib_Driver/src/lib_adc.c 1
