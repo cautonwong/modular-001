@@ -35,10 +35,12 @@ void nd_rn8615_power_gate(nd_rn8615_gate_t gate, int on)
             *mod0 &= ~mask;
         }
     } else if (bit != 0u) {
+        volatile uint32_t *target =
+            gate == ND_RN8615_GATE_M2M ? mod0 : pmod0;
         if (on) {
-            *pmod0 |= bit;
+            *target |= bit;
         } else {
-            *pmod0 &= ~bit;
+            *target &= ~bit;
         }
     }
     *psw = 0u;

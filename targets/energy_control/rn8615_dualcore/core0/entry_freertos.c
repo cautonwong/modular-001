@@ -34,6 +34,7 @@ static void app_task(void *argument)
 int main(void)
 {
     board_init();
+    app_init();
     nd_rn8615_freertos_init();
     if (xTaskCreateStatic(app_task, "app", APP_TASK_STACK_WORDS, NULL,
                           APP_TASK_PRIORITY, freertos_storage.stack,

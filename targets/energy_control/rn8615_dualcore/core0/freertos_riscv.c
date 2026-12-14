@@ -9,12 +9,24 @@ void vPortSetupTimerInterrupt(void)
 {
     volatile uint32_t *timer = nd_rn8615_reg32(ND_RN8615_SYSTIMER_BASE,
                                                ND_RN8615_MTIMER_LO);
-    uint64_t now = ((uint64_t)timer[1] << 32) | timer[0];
+    volatile uint32_t *cmp = nd_rn8615_reg32(ND_RN8615_SYSTIMER_BASE,
+                                             ND_RN8615_MTIMECMP_LO);
+    uint32_t high;
+    uint32_t low;
+    uint64_t now;
+
+    do {
+        high = timer[1];
+        low = timer[0];
+    } while (high != timer[1]);
+    now = ((uint64_t)high << 32) | low;
 
     pullMachineTimerCompareRegister = (volatile uint64_t *)(uintptr_t)
         (ND_RN8615_SYSTIMER_BASE + ND_RN8615_MTIMECMP_LO);
     ullNextTime = now + uxTimerIncrementsForOneTick;
-    *pullMachineTimerCompareRegister = ullNextTime;
+    cmp[1] = 0xFFFFFFFFu;
+    cmp[0] = (uint32_t)ullNextTime;
+    cmp[1] = (uint32_t)(ullNextTime >> 32);
     ullNextTime += uxTimerIncrementsForOneTick;
 
     /* Non-vector level IRQ: mtvec mode 0 is a plain trap entry, so the
@@ -33,6 +45,7 @@ void nd_rn8615_freertos_init(void)
 
     __asm volatile("csrw mtvec, %0" : : "r"(handler & ~(uintptr_t)3u));
     __asm volatile("csrw 0x307, zero" ::: "memory");
+    __asm volatile("csrs mie, %0" : : "r"(0x80u) : "memory");
 }
 
 /* The port's weak common handlers land here. The console and the AMP

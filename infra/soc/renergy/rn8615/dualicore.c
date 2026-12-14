@@ -17,9 +17,8 @@ int nd_rn8615_core1_release(void)
 
     *psw = ND_RN8615_SYS_PSW_UNLOCK;
     *system_reg(ND_RN8615_SYS_CORE1_CKE) = ND_RN8615_SYS_CORE1_CKE_OPEN;
-    reset = *system_reg(ND_RN8615_SYS_RST_CTRL);
     *system_reg(ND_RN8615_SYS_RST_STOP_CTRL) = 0u;
-    *psw = 0u;
+    reset = *system_reg(ND_RN8615_SYS_RST_CTRL);    *psw = 0u;
     /* The release sequence from docs/evidence 20261124 expects CORE0T1_RST_EN
      * to leave 0x82F3; that field is the observable done condition. */
     return (reset & 0xFFFFu) == 0x82F3u ? -1 : 0;

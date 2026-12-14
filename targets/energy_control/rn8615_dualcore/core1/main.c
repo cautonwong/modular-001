@@ -24,6 +24,7 @@ int main(void)
     nd_amp_ipc_t *ipc = NULL;
     nd_ipc_msg_t message;
     uint32_t last_report = 0u;
+    uint32_t last_kick;
     uint32_t seq = 0u;
     uint32_t spins;
 
@@ -43,17 +44,21 @@ int main(void)
         fail_safe();
     }
     board_console_write("rn8615 core1 ready\r\n");
+    last_kick = board_monotonic_ticks();
 
     for (;;) {
         uint32_t tick;
+        uint32_t now;
         int32_t current;
         int events;
 
         if (nd_rn8615_mailbox_core1_pending() != 0) {
             nd_rn8615_mailbox_core1_ack();
         }
-        if ((board_monotonic_ticks() & 0x3FFu) == 0u) {
+        now = board_monotonic_ticks();
+        if ((uint32_t)(now - last_kick) >= 0x3FFu) {
             board_watchdog_kick();
+            last_kick = now;
         }
         while (nd_amp_core1_recv(ipc, &message) == 1) {
             if (message.kind == BOARD_IPC_POLICY) {

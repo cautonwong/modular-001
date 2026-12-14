@@ -184,7 +184,7 @@ def rtos_and_budgets(ctx):
         assert entry["rom_limit"] < 102400, f"{name} is not under 100 KiB"
         assert entry.get("objdump") == "riscv64-unknown-elf-objdump"
 
-    threadx = read(root / "infra/rtos/threadx/entry_threadx.c")
+    threadx = read(root / "tests/platform/rtos/threadx/entry_threadx.c")
     assert "tx_thread_create" in threadx and "tx_kernel_enter" in threadx
     assert len(threadx.splitlines()) <= 60
     entry = read(target / "core0/entry_threadx.c")
@@ -224,3 +224,39 @@ def linked_images(ctx):
         for symbol in symbols:
             assert re.search(rf"\b{re.escape(symbol)}$", text, re.MULTILINE), (
                 f"{image}.elf has no {symbol}")
+
+    objdump = shutil.which("riscv64-unknown-elf-objdump")
+    assert objdump is not None, "riscv64-unknown-elf-objdump is not on PATH"
+
+    def symbols_of(build, image):
+        text = subprocess.check_output(
+            [nm, "--defined-only", str(build / f"{image}.elf")], text=True)
+        return {fields[2]: int(fields[0], 16)
+                for fields in (line.split() for line in text.splitlines())
+                if len(fields) == 3}
+
+    def disassembly(build, image):
+        return subprocess.check_output(
+            [objdump, "-d", str(build / f"{image}.elf")], text=True)
+
+    for image in expected:
+        syms = symbols_of(build, image)
+        assert syms.get("nd_rn8615_exception_entry", 1) % 64 == 0, (
+            f"{image}.elf: ECLIC mtvec entry is not 64-byte aligned")
+        if image.startswith("core0_"):
+            assert "app_init" in syms, f"{image}.elf has no app_init"
+        start = disassembly(build, image).split("<_start>:", 1)[1]
+        start = start.split("\n\n", 1)[0]
+        assert not re.search(r"\b(?:mv\s+gp,\s*gp|addi\s+gp,\s*gp,\s*0)\b",
+                             start), f"{image}.elf: _start relaxed la gp"
+
+    for image, handler in (("core0_freertos", "freertos_risc_v_trap_handler"),
+                           ("core0_threadx", "nd_rn8615_threadx_trap_entry")):
+        address = symbols_of(build, image).get(handler)
+        assert address is not None, f"{image}.elf has no {handler}"
+        assert address % 4 == 0, f"{image}.elf: {handler} is not 4-byte aligned"
+
+    body = disassembly(build, "core0_threadx").split(
+        "<_tx_initialize_low_level>:", 1)[1].split("\n\n", 1)[0]
+    assert re.search(r"\b(?:sw|sd)\s+ra,", body), "threadx entry drops ra"
+    assert re.search(r"\b(?:lw|ld)\s+ra,", body), "threadx entry never restores ra"

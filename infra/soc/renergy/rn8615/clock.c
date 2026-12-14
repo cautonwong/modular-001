@@ -40,7 +40,9 @@ int nd_rn8615_clock_set_profile(nd_rn8615_clock_profile_t profile)
     if (profile != ND_RN8615_CLOCK_FULL) {
         return -1;
     }
+    *psw = ND_RN8615_SYS_PSW_UNLOCK;
     *div = 0u;
+    *psw = 0u;
     return 0;
 #else
     *psw = ND_RN8615_SYS_PSW_UNLOCK;

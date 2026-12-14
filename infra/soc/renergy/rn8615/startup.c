@@ -10,7 +10,8 @@
 #define ND_RN8615_ISR __attribute__((interrupt("machine"), aligned(4)))
 
 void nd_rn8615_default_isr(void) ND_RN8615_ISR;
-void nd_rn8615_exception_entry(void) ND_RN8615_ISR;
+void nd_rn8615_exception_entry(void)
+    __attribute__((interrupt("machine"), aligned(64)));
 void nd_rn8615_lptim_tick_hook(void);
 
 void nd_rn8615_default_isr(void)
@@ -55,11 +56,17 @@ void nd_rn8615_timer_isr(void)
                                                ND_RN8615_MTIMER_LO);
     volatile uint32_t *cmp = nd_rn8615_reg32(ND_RN8615_SYSTIMER_BASE,
                                              ND_RN8615_MTIMECMP_LO);
-    uint32_t high = timer[1];
-    uint32_t low = timer[0];
-    uint64_t next = ((uint64_t)high << 32) | low;
+    uint32_t high;
+    uint32_t low;
+    uint64_t next;
 
+    do {
+        high = timer[1];
+        low = timer[0];
+    } while (high != timer[1]);
+    next = ((uint64_t)high << 32) | low;
     next += ND_RN8615_SYSTIMER_TICK;
+    cmp[1] = 0xFFFFFFFFu;
     cmp[0] = (uint32_t)next;
     cmp[1] = (uint32_t)(next >> 32);
     nd_rn8615_lptim_tick_hook();
