@@ -11,7 +11,8 @@ layout: compact
 capacity: 65536
 init_direct:
   - {first: 300, last: 466}
-  - {first: 1400, last: 1999}
+  - {first: 1400, last: 1520}
+  - {first: 1526, last: 1999}
 entries:
   - {ids: {first: 170, last: 170}, len: 10}
   - {ids: {first: 171, last: 171}, len: 10}
@@ -239,11 +240,11 @@ entries:
   - {ids: {first: 1516, last: 1516}, len: 18}
   - {ids: {first: 1517, last: 1517}, len: 4}
   - {ids: {first: 1519, last: 1519}, len: 4}
-  - {ids: {first: 1521, last: 1521}, len: 161}
-  - {ids: {first: 1522, last: 1522}, len: 241}
-  - {ids: {first: 1523, last: 1523}, len: 241}
-  - {ids: {first: 1524, last: 1524}, len: 241}
-  - {ids: {first: 1525, last: 1525}, len: 241}
+  - {ids: {first: 1521, last: 1521}, len: 161, default: init_Report3320_empty}
+  - {ids: {first: 1522, last: 1522}, len: 241, default: init_Report3320_empty}
+  - {ids: {first: 1523, last: 1523}, len: 241, default: init_Report3320_empty}
+  - {ids: {first: 1524, last: 1524}, len: 241, default: init_Report3320_empty}
+  - {ids: {first: 1525, last: 1525}, len: 241, default: init_Report3320_empty}
   - {ids: {first: 1526, last: 1526}, len: 4}
   - {ids: {first: 1400, last: 1400}, len: 18}
   - {ids: {first: 1401, last: 1401}, len: 1, default: init_Event_ReportMode_1}

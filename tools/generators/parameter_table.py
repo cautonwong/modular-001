@@ -68,6 +68,12 @@ DIRECT_RANGES = (
     ("MinuteFreeze_oad", "ZeroLineErrS_seq"),
     ("__INITFLAG2_Start", "__INITFLAG2_End"),
 )
+# Rows inside a direct-copy range whose factory default is a length-prefixed
+# list (the first byte is the entry count) must use the prefix/repeat rule:
+# copying `row->len` bytes from the short blob would read past it. The five
+# 3320 report lists share `init_Report3320_empty[] = { 1, 0x00 }`, so their
+# default writes one count byte and para_init stamps a valid checksum.
+PREFIX_DEFAULT_IDS = ((1521, 1525),)
 FULL_DOMAIN = (0, 0xFFFF)
 
 
@@ -424,6 +430,28 @@ def parse_rows(body: str, symbols: Symbols, table: str) -> list[Row]:
     return addressed
 
 
+def carve_out(ranges: list[tuple[int, int]],
+              gaps: tuple[tuple[int, int], ...] = PREFIX_DEFAULT_IDS,
+              ) -> list[tuple[int, int]]:
+    """Split inclusive id ranges around gap spans (prefix-default rows)."""
+    result = []
+    for first, last in ranges:
+        pieces = [(first, last)]
+        for gap_first, gap_last in gaps:
+            split = []
+            for lo, hi in pieces:
+                if gap_last < lo or gap_first > hi:
+                    split.append((lo, hi))
+                    continue
+                if lo < gap_first:
+                    split.append((lo, gap_first - 1))
+                if gap_last < hi:
+                    split.append((gap_last + 1, hi))
+            pieces = split
+        result.extend(pieces)
+    return result
+
+
 def direct_ranges(symbols: Symbols, table: str, full: bool) -> list[tuple[int, int]]:
     if full:
         return [FULL_DOMAIN]
@@ -437,7 +465,7 @@ def direct_ranges(symbols: Symbols, table: str, full: bool) -> list[tuple[int, i
                 f"{start_name}..{end_name} ({start}..{end})"
             )
         ranges.append((start, end))
-    return ranges
+    return carve_out(ranges)
 
 
 def render(name: str, prefix: str, legacy: str, rows: list[Row],

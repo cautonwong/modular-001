@@ -21,6 +21,8 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "generators"))
+from parameter_table import carve_out  # noqa: E402
 
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 ROW = re.compile(r"\{([^{}]*)\}")
@@ -150,12 +152,12 @@ def special_ranges(values: dict[str, object], override: str | None) -> list[tupl
             if start is None or end is None:
                 return None
             ranges.append((start, end))
-        return ranges
+        return carve_out(ranges)
     names = ("MinuteFreeze_oad", "ZeroLineErrS_seq", "__INITFLAG2_Start", "__INITFLAG2_End")
     bounds = [resolve(name, values) for name in names]
     if None in bounds:
         return None
-    return [(bounds[0], bounds[1]), (bounds[2], bounds[3])]
+    return carve_out([(bounds[0], bounds[1]), (bounds[2], bounds[3])])
 
 
 def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
@@ -220,6 +222,8 @@ def self_test() -> int:
         violations, _stats, _skipped = check_rows(rows, refs, json.loads(size_map.read_text()),
                                                   [(0, 1)])
         assert len(violations) == 3, violations
+        assert carve_out([(1500, 1530), (2000, 2005)]) == [
+            (1500, 1520), (1526, 1530), (2000, 2005)], "3320 prefix carve-out drifted"
     print("self-test ok")
     return 0
 

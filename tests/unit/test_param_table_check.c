@@ -84,6 +84,7 @@ const uint8_t init_PowerOffS_oad[1] = { 0u };
 const uint8_t init_Produced_Date[1] = { 0u };
 const uint8_t init_Protocol_List[1] = { 0u };
 const uint8_t init_Pulse_Width[1] = { 0u };
+const uint8_t init_Report3320_empty[1] = { 0u };
 const uint8_t init_ReportRstTime[1] = { 0u };
 const uint8_t init_Report_channel[1] = { 0u };
 const uint8_t init_SeasonDay_Para[1] = { 0u };
