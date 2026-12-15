@@ -58,6 +58,59 @@ static const nd_dl698_esam_port_t fake_port = {
     .report_sign = NULL,
 };
 
+static int ack_confirm_calls;
+static int ack_write_calls;
+static int ack_state_calls;
+
+static int fake_ack_storage(void *ctx,
+                            nd_dl698_report_storage_action_t action,
+                            uint16_t channel, uint8_t *buffer,
+                            uint16_t length)
+{
+    (void)ctx;
+    (void)channel;
+    if (action == ND_DL698_REPORT_STORAGE_READ) {
+        memset(buffer, 0, length);
+        return 0;
+    }
+    ack_write_calls++;
+    return 0;
+}
+
+static int fake_ack_list(void *ctx, nd_dl698_report_list_action_t action,
+                         uint16_t channel, uint32_t oad, uint8_t variants,
+                         nd_dl698_report_list_t *list)
+{
+    (void)ctx;
+    (void)channel;
+    (void)oad;
+    (void)variants;
+    (void)list;
+    if (action == ND_DL698_REPORT_LIST_ACTIVE_CONFIRM) {
+        ack_confirm_calls++;
+        return 1;
+    }
+    return 0;
+}
+
+static int fake_ack_state(void *ctx, nd_dl698_report_state_action_t action,
+                          uint32_t mask, const nd_dl698_report_list_t *list)
+{
+    (void)ctx;
+    (void)mask;
+    (void)list;
+    if (action == ND_DL698_REPORT_STATE_EVENT_OUT) {
+        ack_state_calls++;
+    }
+    return 1;
+}
+
+static const nd_dl698_report_port_t fake_ack_report = {
+    .state = fake_ack_state,
+    .list = fake_ack_list,
+    .storage = fake_ack_storage,
+};
+
 static nd698_engine_t engine;
 static nd698_apdu_work_t work;
 static uint8_t apdu_buf[512];
@@ -246,6 +299,45 @@ static void test_inner_error_of_a_secured_request_is_protected(void)
     TEST_ASSERT_EQUAL_UINT8(sizeof(inner), response[2]);
 }
 
+static void test_wrapped_report_ack_dispatches_to_report_response(void)
+{
+    static const uint8_t report_ack[] = { 0x08, 0x01, 0x01, 0x01,
+                                          0x33, 0x20, 0x02, 0x00 };
+    uint8_t response[64];
+    uint16_t total = 0;
+    uint8_t i;
+
+    ack_confirm_calls = 0;
+    ack_write_calls = 0;
+    ack_state_calls = 0;
+    engine.bind.channel = ND698_CHL_PLC;
+    engine.bind.report_port = &fake_ack_report;
+    apdu_buf[total++] = ND698_SVC_SECURITY_RESPONSE;
+    apdu_buf[total++] = 0x00; /* plaintext */
+    apdu_buf[total++] = (uint8_t)sizeof(report_ack);
+    memcpy(apdu_buf + total, report_ack, sizeof(report_ack));
+    total = (uint16_t)(total + sizeof(report_ack));
+    apdu_buf[total++] = 0x01; /* RN verification */
+    apdu_buf[total++] = 0x10;
+    for (i = 0; i < 16u; i++) {
+        apdu_buf[total++] = i;
+    }
+    engine.apdu_len = total;
+    engine.bind.security_port = &fake_security_port;
+    engine.bind.esam_port = &fake_port;
+    fake_out_len = sizeof(report_ack);
+    fake_mechanism_len = 17;
+    fake_rn_len = 16;
+
+    handle_request(&engine);
+    TEST_ASSERT_EQUAL_INT(
+        0, nd698_engine_take_response(
+               &engine, (nd_mut_span_t){ response, sizeof(response), 0 }));
+    TEST_ASSERT_EQUAL_INT(1, ack_confirm_calls);
+    TEST_ASSERT_EQUAL_INT(1, ack_write_calls);
+    TEST_ASSERT_EQUAL_INT(1, ack_state_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -254,6 +346,7 @@ int main(void)
     RUN_TEST(test_unwrap_bounds_the_inner_apdu_to_the_data_unit);
     RUN_TEST(test_unwrap_rejects_a_frame_with_trailing_bytes);
     RUN_TEST(test_report_ack_is_consumed_without_a_response);
+    RUN_TEST(test_wrapped_report_ack_dispatches_to_report_response);
     RUN_TEST(test_inner_error_of_a_secured_request_is_protected);
     return UNITY_END();
 }

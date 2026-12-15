@@ -369,6 +369,10 @@ static int report_list_add(void *ctxp, uint8_t channel, uint32_t oad,
         && (nd_mb_get_key_state(instance) != 0)) {
         return 0;
     }
+    /* Pending OADs are unique: a repeated event keeps its slot and retry state. */
+    if (nd_report_list_find(list, masked_oad) >= 0) {
+        return 0;
+    }
 
     nd_report_list_insert_front(list, masked_oad);
     rptmode = read_event_report_flag_mode(instance, masked_oad, 1);
