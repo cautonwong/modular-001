@@ -10,6 +10,7 @@ in the guides, not in a design or plan record.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -70,6 +71,58 @@ def strip_internal_links(line: str, path: Path, root: Path) -> str:
 
 def ephemeral_reference(line: str) -> bool:
     return EPHEMERAL.search(line) is not None
+
+
+RETIRED_INSTRUCTIONS = ("application/", "product.yaml", "check_components",
+                        "91-case", "212 B slack", "CMake GLOB")
+INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")
+RULE_FILE = Path(".opencodereview/rule.json")
+
+
+def instruction_failures(root: Path) -> list[str]:
+    """Root instructions must not drift back to retired repo facts."""
+    errors: list[str] = []
+    for name in INSTRUCTION_FILES:
+        path = root / name
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for needle in RETIRED_INSTRUCTIONS:
+            if needle in text:
+                errors.append(f"{name}: retired instruction reference {needle!r}")
+        for target in LINK_TARGET.findall(text):
+            if target.startswith(("http://", "https://", "#", "mailto:")):
+                continue
+            resolved = (path.parent / target.split("#", 1)[0]).resolve()
+            if not resolved.exists():
+                errors.append(f"{name}: broken internal link {target!r}")
+    rules_path = root / RULE_FILE
+    if rules_path.exists():
+        try:
+            data = json.loads(rules_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            errors.append(f"{RULE_FILE}: invalid JSON: {error}")
+            return errors
+        rules = data.get("rules", []) if isinstance(data, dict) else []
+        if not isinstance(rules, list):
+            errors.append(f"{RULE_FILE}: rules must be a list")
+            rules = []
+        for index, rule in enumerate(rules):
+            if not isinstance(rule, dict):
+                errors.append(f"{RULE_FILE}: rule #{index} must be an object")
+                continue
+            pattern = rule.get("path")
+            if not isinstance(pattern, str) or not pattern:
+                errors.append(f"{RULE_FILE}: rule #{index} missing path")
+                continue
+            if not list(root.glob(pattern)):
+                errors.append(f"{RULE_FILE}: rule path {pattern!r} matches nothing")
+            prose = str(rule.get("rule", ""))
+            for needle in RETIRED_INSTRUCTIONS:
+                if needle in prose:
+                    errors.append(
+                        f"{RULE_FILE}: retired instruction reference {needle!r}")
+    return errors
 
 
 def failures(root: Path) -> list[str]:
@@ -145,6 +198,29 @@ def self_check() -> list[str]:
         if len(reported) != 3 or not any(
                 "docs/design/untracked.md" in error for error in reported):
             errors.append("self-check: the untracked record was not caught")
+        (root / "AGENTS.md").write_text(
+            "see docs/design/record-retrieval.md\n", encoding="utf-8")
+        if instruction_failures(root):
+            errors.append("self-check: clean root instructions were rejected")
+        (root / "AGENTS.md").write_text(
+            "see application/ports and [missing](docs/missing.md)\n",
+            encoding="utf-8")
+        reported = instruction_failures(root)
+        if len(reported) != 2:
+            errors.append("self-check: stale instruction text was not caught")
+        (root / "AGENTS.md").write_text("see docs/design/record-retrieval.md\n",
+                                        encoding="utf-8")
+        (root / RULE_FILE).parent.mkdir(parents=True)
+        (root / RULE_FILE).write_text(
+            '{"rules": [{"path": "docs/**", "rule": "ok"}]}\n', encoding="utf-8")
+        if instruction_failures(root):
+            errors.append("self-check: a valid rule path was rejected")
+        (root / RULE_FILE).write_text(
+            '{"rules": [{"path": "application/**", "rule": "product.yaml"}]}\n',
+            encoding="utf-8")
+        reported = instruction_failures(root)
+        if len(reported) != 2:
+            errors.append("self-check: stale rule path was not caught")
     return errors
 
 
@@ -156,7 +232,7 @@ def main() -> int:
     if "--self-check" in sys.argv:
         print("design evidence self-check ok")
         return 0
-    errors = failures(ROOT)
+    errors = failures(ROOT) + instruction_failures(ROOT)
     if errors:
         print("\n".join(errors))
         print("design evidence: FAILED")

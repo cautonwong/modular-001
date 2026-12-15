@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Keep the IDIS ROM budget identical in the linker, checker and docs.
+"""Keep the IDIS ROM budget identical in the linker and docs.
 
 ROM_BYTES in check_idis_firmware.py is the single source of truth. Every
-linker assert, review rule and doc sentence quotes it as "<K> KiB"; this
-check fails when one of them disagrees or still quotes the superseded
-102 or 103 KiB budgets.
+linker assert and doc sentence quotes it as "<K> KiB"; this check fails when
+one of them disagrees or still quotes the superseded 102 or 103 KiB budgets.
 """
 from __future__ import annotations
 
@@ -26,9 +25,6 @@ def markers(k: int) -> dict[Path, tuple[str, ...]]:
     limit = f"product limit is {k} KiB"
     return {
         Path("targets/metering/idis_single/build/idis.ld"): (rom, limit),
-        Path("AGENTS.md"): (f"IDIS 的 {k} KiB 链接断言",
-                            f"ROM 必须小于 {k} KiB"),
-        Path(".opencodereview/rule.json"): (f"IDIS {k} KiB",),
         Path("docs/guides/product-platform-extension.md"): (f"{k} KiB",),
         Path("docs/idis-object-registry.md"): (f"{k} KiB",),
     }
