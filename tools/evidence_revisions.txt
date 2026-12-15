@@ -3,4 +3,4 @@
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
 acceptance-matrix 54 283d7d96b90fac19254a3ed37a7daa1e05fd806706ddbd4f18f41e9bbbdfdf5d
-adapters-rewrite 46 d400b94e0572061bae159936b5593e7cd66e23cf3472a8d8fb9b48560992d03d
+adapters-rewrite 46 850f397257b7541ed38116582fd73ba6743715d5934d9dd9236598589ce699f7 H9 stack fix: drop the duplicate report_event_out call in report_confirm_3011 (response already runs event_out after the loop)

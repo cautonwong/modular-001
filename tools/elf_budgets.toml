@@ -158,7 +158,12 @@ symbols = "stategrid_single-objects.tsv"
 # static RAM 24,788 B and worst-case .ci stack 1,396 B, so RAM+stack stays
 # 26,184 B = 79.9%. The ceiling is not re-pinned; the +28 B stays inside the
 # 128 B tolerance approved for this hotfix.
-rom_limit = 189804
+# H9 (2026-12-15): wiring REPORT-Response (0x08) dispatch and the 3320 list
+# dedup adds 452 B over the H7 189,860 B measurement (ROM 190,312 B); static
+# RAM 24,788 B and stack 1,396 B are unchanged (RAM+stack 26,184 B = 79.9%).
+# The ceiling is raised minimally from 189,804 to 190,184 (+128 tolerance =
+# 190,312 B) and stays inside the W0-02 191,736 B original ceiling.
+rom_limit = 190184
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214
