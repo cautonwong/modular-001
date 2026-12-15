@@ -15,9 +15,11 @@ protocol.parse_frame for the HDLC HCS/FCS checks.
 The factory 3320 lists are empty (para_init writes the 1-byte count=0
 default and stamps the EEPROM checksum), so ACC-698-004 and ACC-RPT-001
 close on real PLC REPORT-Notification frames with only the queued cover OAD.
-ACC-EVT-010 stays blocked on its ACK half: REPORT-Response (0x08) is consumed
-by nd698_engine.c handle_request without calling nd698_report_response, so an
-ACK neither stops retries nor clears the list; the -BLOCKED case pins that.
+ACC-EVT-010 injects a real PLC REPORT-Response (0x08): it stops retries and
+clears the PLC 3320 list; an RS485-1 or general-SA ACK is ignored.
+ACC-RPT-007 proves repeated same-event triggers stay deduplicated with the
+configured retry cadence, and distinct events / re-triggers after ACK keep
+newest-first list order.
 """
 from __future__ import annotations
 
@@ -45,10 +47,17 @@ PLC_CHANNEL_DATA = b"\x01\x01\x51" + PLC_CHANNEL.to_bytes(4, "big")
 RS485_CHANNEL_DATA = b"\x01\x01\x51" + RS485_CHANNEL.to_bytes(4, "big")
 CAPTURE_DATA = b"\x01\x01\x51" + CAPTURE_OAD.to_bytes(4, "big")
 REPORT_RESPONSE = bytes([0x08, 0x01, 0x01, 0x01]) + REPORT_LIST.to_bytes(4, "big")
+SETTIME_REPORT_MODE = 0x30160B00
+SETTIME_REPORT_FLAG = 0x30160800
+SETTIME_CAPTURE = 0x30160300
+SETTIME_EVENT = 0x30160200
+RTC_OAD = 0x40000200
+TIME_DATA = bytes.fromhex("1c07e50b0b000000")
 
 
-def _frame(apdu: bytes) -> bytes:
-    return protocol.build_frame(apdu, sa=BLANK_SA, ca=0x10, ctrl=0x43)
+def _frame(apdu: bytes, sa_type: int = 0) -> bytes:
+    return protocol.build_frame(apdu, sa=BLANK_SA, ca=0x10, ctrl=0x43,
+                                sa_type=sa_type)
 
 
 def _get(piid: int, oad: int) -> bytes:
@@ -76,12 +85,35 @@ def _configure(
     )
 
 
+def _configure_settime() -> str:
+    return (
+        f"at 2 uart 0 {_set(1, SETTIME_REPORT_MODE, MODE_ACTIVE).hex()}\n"
+        f"at 3 uart 0 {_set(2, SETTIME_REPORT_FLAG, FLAG_ALL).hex()}\n"
+        f"at 4 uart 0 {_set(3, SETTIME_CAPTURE, CAPTURE_DATA).hex()}\n"
+    )
+
+
 def _apdus(run) -> list[bytes]:
     return [protocol.parse_frame(frame).apdu for frame in protocol.iter_698_frames(run.uart_tx)]
 
 
 def _plc_frames(run) -> list[protocol.Frame]:
     return [protocol.parse_frame(frame) for frame in protocol.iter_698_frames(run.uart_plc_tx)]
+
+
+def _plc_reports_and_lists(run) -> tuple[list[dict], list[list[int]]]:
+    """Split PLC TX frames into REPORT-Notification payloads and GET lists."""
+    reports = []
+    lists = []
+    for frame in _plc_frames(run):
+        apdu = frame.apdu
+        if apdu[:2] == b"\x10\x00":
+            reports.append(_decode_report(frame))
+        elif apdu[0] == 0x85:
+            assert apdu[1] == 0x01 and apdu[7] == 0x01, apdu.hex()
+            assert int.from_bytes(apdu[3:7], "big") == REPORT_LIST, apdu.hex()
+            lists.append(_list_oads(apdu[8:-2]))
+    return reports, lists
 
 
 def _get_raw(apdu: bytes) -> tuple[int, bytes]:
@@ -293,22 +325,22 @@ def active_report_fresh_meter(ctx):
 
 
 @case(
-    "ACC-EVT-010-BLOCKED",
-    "the cover-open event drives PLC REPORT-Notification frames with three "
-    "retries 10 s apart and only the queued 0x301B0200 OAD, but the row stays "
-    "blocked: a raw REPORT-Response (0x08) on the PLC channel is consumed "
-    "silently without calling nd698_report_response, so retries continue to "
-    "the limit and the 3320 list is not cleared",
-    ("dl698", "report", "events", "blocked"),
+    "ACC-EVT-010",
+    "a real PLC REPORT-Response (0x08) stops the cover-open active report: "
+    "one REPORT-Notification is emitted before the ACK and none after, and "
+    "GET 0x33200200 over PLC returns the empty array; the same ACK on "
+    "RS485-1 or with a general SA address leaves three retries and keeps "
+    "0x301B0200 queued",
+    ("dl698", "report", "events", "ack"),
 )
-def event_report_ack_blocked(ctx):
+def event_report_ack(ctx):
     init = _init(ctx)
     ack = _frame(REPORT_RESPONSE)
     scenario = (
         _configure()
         + "at 8 cover open\n"
-        + f"at 15 uart 1 {ack.hex()}\n"
-        + f"at 50 uart 0 {_get(6, REPORT_LIST).hex()}\n"
+        + f"at 17 uart 1 {ack.hex()}\n"
+        + f"at 50 uart 1 {_get(6, REPORT_LIST).hex()}\n"
     )
     run = ctx.run(
         cycles=55,
@@ -318,20 +350,121 @@ def event_report_ack_blocked(ctx):
     )
     assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
     apdus = _apdus(run)
-    assert len(apdus) == 6, [apdu.hex() for apdu in apdus]
-    for index in range(5):
-        piid, dar = protocol.parse_set_response(apdus[index])
-        assert (piid, dar) == (index + 1, 0), (index, piid, dar)
+    assert len(apdus) == 5, [apdu.hex() for apdu in apdus]
+    for index, apdu in enumerate(apdus):
+        assert protocol.parse_set_response(apdu) == (index + 1, 0)
 
-    frames = _plc_frames(run)
-    assert len(frames) == 3, [frame.raw.hex() for frame in frames]
-    decoded = [_decode_report(frame) for frame in frames]
-    assert [report["piid"] for report in decoded] == [0, 0, 1], decoded
-    for report in decoded:
+    reports, lists = _plc_reports_and_lists(run)
+    assert len(reports) == 1, reports
+    assert reports[0]["piid"] == 0, reports
+    assert reports[0]["oads"] == [COVER_EVENT], reports
+    assert lists == [[]], lists
+
+    negative_frames = (
+        ("RS485-1", "uart 0", _frame(REPORT_RESPONSE)),
+        ("general SA", "uart 1", _frame(REPORT_RESPONSE, sa_type=1)),
+    )
+    for label, port, frame in negative_frames:
+        neg_scenario = (
+            _configure()
+            + "at 8 cover open\n"
+            + f"at 17 {port} {frame.hex()}\n"
+            + f"at 50 uart 1 {_get(6, REPORT_LIST).hex()}\n"
+        )
+        neg = ctx.run(
+            cycles=55,
+            seed_eeprom=init.eeprom,
+            seed_flash=init.flash,
+            scenario=neg_scenario,
+        )
+        assert neg.exit_code == 0, f"{label}: firmware_sim exited {neg.exit_code}"
+        neg_apdus = _apdus(neg)
+        assert len(neg_apdus) == 5, (label, [a.hex() for a in neg_apdus])
+        neg_reports, neg_lists = _plc_reports_and_lists(neg)
+        assert len(neg_reports) == 3, (label, neg_reports)
+        assert [report["piid"] for report in neg_reports] == [0, 0, 1], (
+            label, neg_reports)
+        for report in neg_reports:
+            assert report["oads"] == [COVER_EVENT], (label, report)
+        assert neg_lists == [[COVER_EVENT]], (label, neg_lists)
+
+
+@case(
+    "ACC-RPT-007",
+    "repeated cover start/end/start triggers before ACK leave the PLC 3320 "
+    "list deduplicated at one 0x301B0200 entry while the configured three "
+    "retries (PIID 0,0,1) still fire; distinct cover-open and time-set events "
+    "report newest-first, ACK clears the PLC list, and re-triggering cover "
+    "then time-set after the ACK restores the exact [0x30160200, 0x301B0200] "
+    "order",
+    ("dl698", "report", "dedup", "ordering"),
+)
+def report_dedup_and_ordering(ctx):
+    init = _init(ctx)
+    dedup_scenario = (
+        _configure()
+        + "at 8 cover open\n"
+        + "at 12 cover closed\n"
+        + "at 16 cover open\n"
+        + f"at 50 uart 1 {_get(6, REPORT_LIST).hex()}\n"
+    )
+    dedup = ctx.run(
+        cycles=55,
+        seed_eeprom=init.eeprom,
+        seed_flash=init.flash,
+        scenario=dedup_scenario,
+    )
+    assert dedup.exit_code == 0, f"firmware_sim exited {dedup.exit_code}"
+    dedup_apdus = _apdus(dedup)
+    assert len(dedup_apdus) == 5, [apdu.hex() for apdu in dedup_apdus]
+    for index, apdu in enumerate(dedup_apdus):
+        assert protocol.parse_set_response(apdu) == (index + 1, 0)
+    dedup_reports, dedup_lists = _plc_reports_and_lists(dedup)
+    assert len(dedup_reports) == 3, dedup_reports
+    assert [report["piid"] for report in dedup_reports] == [0, 0, 1], dedup_reports
+    for report in dedup_reports:
         assert report["oads"] == [COVER_EVENT], report
+    assert dedup_lists == [[COVER_EVENT]], dedup_lists
 
-    listed = _list_data(apdus[5])
-    assert listed == [COVER_EVENT], listed
+    ack = _frame(REPORT_RESPONSE)
+    order_scenario = (
+        _configure()
+        + _configure_settime()
+        + "at 8 cover open\n"
+        + f"at 14 uart 0 {_set(9, RTC_OAD, TIME_DATA).hex()}\n"
+        + f"at 20 uart 1 {_get(8, REPORT_LIST).hex()}\n"
+        + f"at 24 uart 1 {ack.hex()}\n"
+        + f"at 28 uart 1 {_get(9, REPORT_LIST).hex()}\n"
+        + "at 30 cover closed\n"
+        + "at 36 cover open\n"
+        + f"at 44 uart 1 {_get(10, REPORT_LIST).hex()}\n"
+        + f"at 48 uart 0 {_set(11, RTC_OAD, TIME_DATA).hex()}\n"
+        + f"at 54 uart 1 {_get(12, REPORT_LIST).hex()}\n"
+    )
+    ordered = ctx.run(
+        cycles=60,
+        seed_eeprom=init.eeprom,
+        seed_flash=init.flash,
+        scenario=order_scenario,
+    )
+    assert ordered.exit_code == 0, f"firmware_sim exited {ordered.exit_code}"
+    ordered_apdus = _apdus(ordered)
+    assert len(ordered_apdus) == 10, [apdu.hex() for apdu in ordered_apdus]
+    for apdu in ordered_apdus:
+        piid, dar = protocol.parse_set_response(apdu)
+        assert dar == 0, (piid, dar)
+    reports, lists = _plc_reports_and_lists(ordered)
+    assert lists == [
+        [SETTIME_EVENT, COVER_EVENT],
+        [],
+        [COVER_EVENT],
+        [SETTIME_EVENT, COVER_EVENT],
+    ], lists
+    assert reports[0]["oads"] == [COVER_EVENT], reports[0]
+    assert any(report["oads"] == [SETTIME_EVENT, COVER_EVENT]
+               for report in reports), reports
+    for report in reports:
+        assert set(report["oads"]) <= {COVER_EVENT, SETTIME_EVENT}, report
 
 
 @case(

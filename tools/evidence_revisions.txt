@@ -2,5 +2,5 @@
 # Written by tools/checks/check_evidence_stale.py --write. A revision bump
 # with unchanged inputs is refused; wrong edits show up as evidence
 # stale. Revisions live in the checker's IDS table.
-acceptance-matrix 53 1b0c3c016e943aae1376840ae055b7d6105b2d059b5d4825a7ebd4da4e99d0a2
-adapters-rewrite 45 c842660c13f8efceafa06dd961602219d6543d5c37de9da6707bec051371fd7b
+acceptance-matrix 54 283d7d96b90fac19254a3ed37a7daa1e05fd806706ddbd4f18f41e9bbbdfdf5d
+adapters-rewrite 46 850f397257b7541ed38116582fd73ba6743715d5934d9dd9236598589ce699f7 H9 stack fix: drop the duplicate report_event_out call in report_confirm_3011 (response already runs event_out after the loop)

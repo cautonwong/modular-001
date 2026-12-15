@@ -521,7 +521,6 @@ static int report_confirm_3011(const nd698_engine_bind_t *bind, uint32_t oad)
     (void)bind->report_port->list(bind->report_ctx,
                                   ND_DL698_REPORT_LIST_CONFIRM_DONE,
                                   ND_DL698_REPORT_CHANNEL_PLC, oad, 0, NULL);
-    report_event_out(bind);
     return 1;
 }
 

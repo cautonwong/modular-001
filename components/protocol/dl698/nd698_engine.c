@@ -297,11 +297,15 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
 
     if (nd698_request_parse((nd_span_t){ work->apdu, engine->apdu_len },
                             offset, engine->now, request) != 0) {
-        inner_error(engine, DAR_HARDWARE_INVALID, security_wrapped,
-                    esam_fields);
+        if (service != ND698_SVC_REPORT_RESPONSE)
+            inner_error(engine, DAR_HARDWARE_INVALID, security_wrapped,
+                        esam_fields);
         return;
     }
     switch (service) {
+    case ND698_SVC_REPORT_RESPONSE:
+        (void)nd698_report_response(&engine->bind, request);
+        return;
     case ND698_SVC_GET_REQUEST:
         if ((request->choice == 2u) || (request->choice == 4u)) {
             prefix++;
@@ -531,10 +535,6 @@ static void handle_request(nd698_engine_t *engine)
     if ((request->service == ND698_SVC_CONNECT_REQUEST)
         || (request->service == ND698_SVC_RELEASE_REQUEST)) {
         handle_session(engine, offset, security_wrapped, &engine->esam_fields);
-        return;
-    }
-    if (request->service == ND698_SVC_REPORT_RESPONSE) {
-        /* Report ack: the legacy gatekeeper consumed it and sent nothing. */
         return;
     }
     handle_inner(engine, offset, security_wrapped, &engine->esam_fields);
