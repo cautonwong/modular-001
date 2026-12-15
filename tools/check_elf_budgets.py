@@ -40,7 +40,7 @@ BASELINE = ROOT / "tools" / "user_alloc_baseline.txt"
 DEFAULT_RAM_BASE = 0x20000000
 # Cortex-M0 stacks xPSR/PC/LR/R12/R3-R0 on exception entry.
 EXCEPTION_FRAME = 32
-VENDOR_HINTS = ("infra/third_party/", "FreeRTOS-Kernel", "threadx",
+VENDOR_HINTS = ("infra/third_party/", "freertos-kernel", "threadx",
                 "/vendor/", "vendor/")
 TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a")
 
@@ -431,7 +431,7 @@ def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
     path = normalize_source(owner)
     if path.startswith(TOP_LEVEL):
         return re.sub(r"\.(?:obj|o)$", "", path)
-    if "FreeRTOS-Kernel" in owner:
+    if "freertos-kernel" in owner.lower():
         return "infra/third_party/freertos/" + os.path.basename(owner)
     if "threadx" in owner.lower():
         return "infra/third_party/threadx/" + os.path.basename(owner)
@@ -439,7 +439,8 @@ def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
 
 
 def is_vendor(source: str) -> bool:
-    return any(hint in source for hint in VENDOR_HINTS)
+    lowered = source.lower()
+    return any(hint in lowered for hint in VENDOR_HINTS)
 
 
 def load_analysis(target: Target) -> tuple[dict, set, dict, dict]:
@@ -1109,6 +1110,14 @@ def self_check() -> int:
     hex_symbols = parse_readelf_symbols(FAKE_SYMBOLS_HEX)
     if hex_symbols != [(0x20000010, 0x100, "clean")]:
         failures.append("hex symbol size was not parsed: " + repr(hex_symbols))
+
+    # GitHub Actions checks FreeRTOS out as lowercase freertos-kernel; vendor
+    # classification must not depend on the checkout's capitalization.
+    lowercase_freertos = "/home/runner/work/_temp/freertos-kernel/tasks.c"
+    if not is_vendor(lowercase_freertos):
+        failures.append("lowercase freertos-kernel path was not vendor")
+    if source_for(lowercase_freertos, {}) != "infra/third_party/freertos/tasks.c":
+        failures.append("lowercase freertos-kernel path was not normalized")
 
     section_flags = parse_readelf_sections(FAKE_SECTIONS)
     in_ccmram = [row for row in parse_readelf_symbols(
