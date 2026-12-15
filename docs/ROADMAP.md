@@ -1,7 +1,7 @@
 # 下一阶段路线图
 
-日期：2026-11-25
-基线：`1287f017`。数字以 `./ci.sh` 和各 checker 的输出为准，本文只记当前值。
+日期：2026-12-15
+基线：`d89e4f56`。数字以 `./ci.sh` 和各 checker 的输出为准，本文只记当前值。
 
 ## 1. 目标
 
@@ -15,35 +15,26 @@
 
 硬约束：只做本地提交，不 push 远端。
 
-## 2. 当前基线（2026-11-25）
+## 2. 当前基线（2026-12-15）
 
-- 58 个组件清单；7 个产品（3 个固件、4 个非固件）；164 个单测文件。
-- `./ci.sh`：166 个 host ctest（164 单测 + 2 仿真）、strict 164；IDIS 验收
-  两个 target 各 16 条；stategrid 验收 143 行 / 109 例。
-- 形式化：6 个 CBMC harness、2 个 Frama-C/Eva harness、4 个 TLA+ spec、
-  6 个 Lean 模块，`formal: ok`。
-- 可变全局 117 条（40 文件，28 在头文件）；product-link 源例外 0 条；
-  reachability 例外 0 条；`shortcut:` 7 条。
-- IDIS ROM（pinned Arm GNU 14.3.rel1，2026-11-25 基线，当时预算 105,472 B）：
-  裸机 POLL 95,344、裸机 IRQ 97,948、FreeRTOS POLL 99,624、
-  FreeRTOS IRQ 102,432；最紧余量 3,040 B。数字是 ROM load span（含 section
-  间对齐填充），等于链接产物的 `.bin` 大小。
-- `check_layers`、`check_components`、`check_platform_boundary` 全 0。
-
-2026-11-27 更新（基线 `8cdf7c30`）：169 个单测文件；host 166→171（164→169
-单测加 2 个仿真），strict 164→169；stategrid 验收 143→144 行 / 109 例；
-CBMC harness 6→7；可变全局 117→114（stategrid 50→47，40 文件，28 在头文件）；
-components 58；product-link 源例外 0（产品级 `selection options:` 选择加全局 accounting
-规则，见 `docs/product-link-audit.md`）；reachability 0；ROM load span
-95,356 / 97,956 / 99,632 / 102,444，按当时预算最紧余量 3,028 B。
-
-2026-12-04 更新（W2-03，基线 `b6775c9f`）：ADR-0006 把 IDIS ROM 预算收紧为
-100 KiB（102,400 B），未裁 IRQ 传输或 Pack3 功能。四个镜像的 ROM load span
-是 87,272 / 87,680 / 91,660 / 92,300 B，最紧余量 10,100 B；RAM 加完整调用图
-最坏栈是 41,548 / 43,092 / 47,724 / 50,276 B，最高 76.7% of 64 KiB。W0-FIX-2
-把 ROM 上限重新钉到 Zephyr SDK 14.3.0 实测值，并按真实 .ci 栈重算。
-2026-12-08 POLISH-1（B-01..B-04 P0 修复）实测 ROM 为
-87,420 / 87,824 / 91,808 / 92,648 B，最紧余量 9,752 B，100 KiB 仍成立。
+- 13 个 module（`modules/*/hfp-module.yml`）、74 个 unit；6 个固件产品
+  （`targets/*/*/product.toml`），无 `component.yaml` 旧清单；184 个
+  `test_*.c` 单测文件。
+- `./ci.sh`：186 个 host ctest（184 单测 + 2 仿真）、strict 184；IDIS 验收
+  17/17；stategrid 验收矩阵 169 行（A=136、X=33，141 个 `@case`）。
+- 形式化：16 个 CBMC harness、18 个变异负例、6 个 TLA+ 模型、6 个 trace
+  replay、9 个 libFuzzer 目标（各 10,000 runs）；0 个 Frama-C/Eva harness、
+  0 个 Lean 模块（ADR-0007 已退役），`formal: ok`。
+- 棘轮：可变全局 106 条（44 文件，28 在头文件）；转换告警 0；unused-result
+  丢弃 0；`infra/boot/` 之外 extern 0 条（13 条 / 6 文件全在 `infra/boot/`）；
+  宽目录 0（84 个前缀族）；product-link 源例外 0 条；reachability 例外 0 条；
+  `shortcut:` 4 条。
+- IDIS ROM（pinned Arm GNU 14.3.rel1，100 KiB / 102,400 B 预算）：
+  裸机 POLL 88,780、裸机 IRQ 89,176、FreeRTOS POLL 93,172、
+  FreeRTOS IRQ 93,796 B；最紧余量 8,604 B（`tools/elf_budgets.toml` 上限
+  88,780 / 89,180 / 93,180 / 93,800 B，含 128 B LTO tolerance）。数字是
+  ROM load span（含 section 间对齐填充），等于链接产物的 `.bin` 大小。
+- `check_layers`、`check_modules`、`check_units`、`check_platform_boundary` 全 0。
 
 ## 3. 已完成（从待办中删除）
 
@@ -66,11 +57,10 @@ components 58；product-link 源例外 0（产品级 `selection options:` 选择
 
 ## 4. P0 近期（守住绿色 + 还债）
 
-1. **烧可变全局：114 → 0。** 分布：stategrid 47、infra 46、host 9、
-   IDIS 5、IDIS FreeRTOS 4、components 3。先从 `application/ports/*.c`
-   的三个 `bound` 标志开始，改为组合根一次性绑定；每批跑
+1. **烧可变全局：106 → 0。** 当前 106 条（44 文件，28 在头文件）；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
-2. **ROM 账。** 按 100 KiB 预算，IRQ 余量 10,344 B，新固件功能先看 IRQ 列；数字以
+2. **ROM 账。** 按 100 KiB 预算，IRQ 上限 93,800 B（余量 4 B；距 100 KiB 硬上限
+   8,604 B），新固件功能先看 IRQ 列；数字以
    `tools/checks/check_idis_firmware.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。
@@ -90,11 +80,9 @@ components 58；product-link 源例外 0（产品级 `selection options:` 选择
 
 1. **HIL 自动化。** ESAM MAC/RN、上报确认、掉电重启、IR 光口、MX25
    wait_ready、释放耗时/WDT 时序；见 `MODULAR-001-HIL-2026-11-20.md`。
-2. **形式化扩面。** CBMC 扩到 645 地址/密码解析，TLA+ 扩到冻结/回补状态机，
-   Lean 扩到循环日志容量。Frama-C Eva 已覆盖两个 store；WP 的 Phase 0 玩具
-   测试（2026-11-23）只在真目标上 valid，假目标全部 Timeout/Unknown，因此
-   drop（`docs/design/wp-decision.md`）；store 契约仍不闭合，能量累加的 WP
-   证明留到 prelude 收窄或 prover 升级后再试。
+2. **形式化扩面。** CBMC 扩到 645 地址/密码解析，TLA+ 扩到冻结/回补状态机。
+   Frama-C/Eva 与 Lean 模块已按 ADR-0007 退役；WP 的 Phase 0 已 drop
+   （`docs/design/wp-decision.md`），当前 CI 只跑 CBMC、TLA+ 与 trace replay。
 3. **性能/功耗预算。** sim 加周期计数、唤醒延迟、`-fstack-usage` 静态栈、
    调度抖动阈值，达标后进 CI 当硬门禁。
 4. **第二个 SoC/板型。** 用真实第二产品验证端口抽象；同时处理 `mbase`
@@ -104,11 +92,9 @@ components 58；product-link 源例外 0（产品级 `selection options:` 选择
 
 - `mbase_control_block_t` 拆分：需明确同意后才启动；当前只做边界隔离。
 - IAR 实编译、HIL：环境不具备。
-- Frama-C WP：Phase 0 已 drop。真目标在 z3 4.8.12、Alt-Ergo 2.0.0/2.6.5、
-  CVC5 1.2.1/1.3.1 上都 valid，但假目标全是 Timeout/Unknown，拿不到 invalid；
-  卡点是 WP 的量化算术 prelude。bundle 带 why3 运行时和 prover 检测数据但不
-  带 prover。不进 CI，当前 CI 只跑 Eva；证据与计数见
-  `docs/design/wp-decision.md`。store 历史证据 26/46（12 Timeout、8 Unknown）。
+- Frama-C WP：Phase 0 已 drop，Frama-C/Eva 与 Lean 模块已按 ADR-0007 退役；
+  当前 CI 只跑 CBMC、TLA+ 与 trace replay。证据与决策见
+  `docs/design/wp-decision.md`。
 - ROM 预算已由 ADR-0006 收紧为 100 KiB（102,400 B），未裁 IRQ 传输或
   Pack3 功能；回退条件见 ADR-0006。
 - 威胁模型：用户决定暂时跳过；光口是唯一物理门禁，前端必须置
