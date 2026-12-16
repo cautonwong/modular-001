@@ -74,7 +74,10 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<头文件>.h)
    上游 `ports/risc-v64/gnu` 的上下文代码不整体复制进仓库；`tx_thread_context_restore.S` 因上游 RV64 的 `240(sp)` 槽位必须在 target 的 `core0/` 提供 RV32 覆盖。ThreadX 变体需要
    `THREADX_KERNEL_DIR` 指向 6.4.3 checkout；RT-Thread 外部内核用
    `RTTHREAD_KERNEL_DIR` 指向 5.1.0 checkout；uC/OS-III 用 `UCOS3_KERNEL_DIR`；
-   Zephyr 用 `ZEPHYR_KERNEL_DIR` 指向含 `.west/config` 的 4.3.0 workspace；
+   Zephyr 用 `ZEPHYR_KERNEL_DIR` 指向含 `.west/config` 的 4.3.0 workspace，
+   本地实构建还需安装 `west` 与 Zephyr Python 依赖，并设置
+   `ZEPHYR_TOOLCHAIN_VARIANT=cross-compile` 和 `CROSS_COMPILE` 指向
+   `arm-zephyr-eabi` 工具链前缀（CI 已设置）；
    `product.toml` 的 `runtimes`
    允许 `baremetal`、`freertos`、`threadx`、`zephyr`、`rtems`、`ucos3`、`rtthread`。
 

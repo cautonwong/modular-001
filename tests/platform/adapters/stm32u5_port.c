@@ -1,5 +1,6 @@
 #include "soc_port.h"
 
+/* Relative include avoids shadowing Zephyr's own <soc.h> in the Zephyr image. */
 #include "../../../infra/soc/st/stm32u5/soc.h"
 
 uint32_t soc_lptim_raw(void)
