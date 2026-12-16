@@ -39,8 +39,31 @@ def cfg_constants(path: Path) -> dict[str, int]:
     return values
 
 
+def negative_count(root: Path) -> int:
+    path = root / "formal" / "cbmc" / "negative" / "cases.txt"
+    return sum(1 for line in path.read_text(encoding="utf-8").splitlines()
+               if line.strip() and not line.lstrip().startswith("#"))
+
+
 def errors_for(text: str, root: Path) -> list[str]:
     errors: list[str] = []
+    cases = negative_count(root)
+    match = re.search(r"（(\d+) 条", text)
+    if match is None:
+        errors.append("the verification guide does not state the mutation "
+                      "negative count")
+    elif int(match.group(1)) != cases:
+        errors.append(
+            f"the verification guide states {match.group(1)} mutation "
+            f"negatives, but cases.txt has {cases}")
+    status_path = root / "status.json"
+    if status_path.is_file():
+        status = status_path.read_text(encoding="utf-8")
+        if f"{cases}/{cases} mutation negatives" not in status:
+            errors.append(
+                "status.json does not record the mutation negative count "
+                f"as {cases}/{cases}")
+
     for path in sorted((root / "formal" / "tla").glob("*.tla")):
         name = f"formal/tla/{path.name}"
         if name not in text:

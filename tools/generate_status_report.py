@@ -156,9 +156,21 @@ def document(elf_budgets: dict | None = None,
                     {
                         "item": "external RTOS kernels",
                         "status": "pending_tool",
-                        "reason": "Zephyr, RTEMS and RT-Thread kernels are "
-                                  "README-only checkouts; FreeRTOS, ThreadX "
-                                  "and uC/OS-III build live",
+                        "reason": "Zephyr, RTEMS, uC/OS-III and RT-Thread kernels are "
+                                  "external checkouts not fetched by CI; their "
+                                  "entries compile against native stubs, while "
+                                  "FreeRTOS and ThreadX build live",
+                    },
+                    {
+                        "item": "ESAM and DLMS end-to-end wiring",
+                        "status": "deferred",
+                        "reason": "stategrid 698 acceptance covers the host ESAM "
+                                  "twin (tests/sim/sim_esam.c); IDIS "
+                                  "idis.dlms-end-to-end runs only the in-memory "
+                                  "nd_idis_dlms_self_check with a hardcoded key "
+                                  "and no ESAM port, transport or APDU crypto/MAC; "
+                                  "IDIS board_esam.c remains deferred by "
+                                  "check_board_esam_deferral.py",
                     },
                 ],
             },
@@ -168,7 +180,7 @@ def document(elf_budgets: dict | None = None,
                 "status": "pass",
                 "evidence": [
                     "tools/check_formal.sh --strict: CBMC 16 harnesses",
-                    "tools/check_formal_negatives.sh --strict: 16/16 "
+                    "tools/check_formal_negatives.sh --strict: 18/18 "
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "

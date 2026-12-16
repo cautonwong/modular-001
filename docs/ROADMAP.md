@@ -22,7 +22,7 @@
   `test_*.c` 单测文件。
 - `./ci.sh`：186 个 host ctest（184 单测 + 2 仿真）、strict 184；IDIS 验收
   17/17；stategrid 验收矩阵 169 行（A=139、X=30，143 个 `@case`）。
-- 形式化：16 个 CBMC harness、16 个变异负例、6 个 TLA+ 模型、6 个 trace
+- 形式化：16 个 CBMC harness、18 个变异负例、6 个 TLA+ 模型、6 个 trace
   replay、9 个 libFuzzer 目标（各 10,000 runs）；0 个 Frama-C/Eva harness、
   0 个 Lean 模块（已退役），`formal: ok`。
 - 棘轮：可变全局 106 条（44 文件，28 在头文件）；转换告警 0；unused-result

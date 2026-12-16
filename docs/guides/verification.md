@@ -193,7 +193,7 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
 | CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片、模块 ABI 指针区间与元数据门禁、GET block transfer 状态机 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（15 条） |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（18 条，见 `formal/cbmc/negative/cases.txt`） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
 | Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | 六个模型全部回放（power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱、block transfer、profile GET）；每模型注入一个 C bug 必失败 |
 
