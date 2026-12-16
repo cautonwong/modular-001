@@ -3,9 +3,9 @@
 
 Three SoC families: v85xxp V8500 (the existing IDIS images), STM32U5 and
 NXP MCXN947. Live RTOS images build when their external kernel checkout is
-present: FreeRTOS on MCXN947, ThreadX on STM32U5 and, when RTTHREAD_KERNEL_DIR
-is set, RT-Thread on STM32U5; uC/OS-III is optional and Zephyr/RTEMS stay
-contract compiles.
+present: FreeRTOS on MCXN947; ThreadX, uC/OS-III and RT-Thread on STM32U5
+(UCOS3_KERNEL_DIR / RTTHREAD_KERNEL_DIR); Zephyr and RTEMS stay contract
+compiles until their kernels are integrated.
 
 The same `domains/common` and `components/core/fifo` sources are compiled
 into every image. The script reads compile_commands.json and fails when the

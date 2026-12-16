@@ -158,6 +158,30 @@ def threadx_kernel_dir(root: Path) -> str:
     return ""
 
 
+def ucos3_kernel_dir(root: Path) -> str:
+    """Resolve the external uC/OS-III 3.08.02 checkout without manual setup.
+
+    Order: UCOS3_KERNEL_DIR, then uC-OS3-3.08.02 beside any registered git
+    worktree (for example <worktrees>/uC-OS3-3.08.02).
+    """
+    env = os.environ.get("UCOS3_KERNEL_DIR", "")
+    if env:
+        return env
+    listed = subprocess.run(
+        ["git", "-C", str(root), "worktree", "list", "--porcelain"],
+        capture_output=True, text=True, check=False)
+    if listed.returncode == 0:
+        for line in listed.stdout.splitlines():
+            if not line.startswith("worktree "):
+                continue
+            parent = Path(line.split(" ", 1)[1]).parent
+            for candidate in (parent / "uC-OS3-3.08.02",
+                              parent / "worktrees/uC-OS3-3.08.02"):
+                if (candidate / "Source/os_core.c").is_file():
+                    return str(candidate)
+    return ""
+
+
 def rtthread_kernel_dir(root: Path) -> str:
     """Resolve the external RT-Thread 5.1.0 checkout without manual setup.
 
@@ -205,7 +229,7 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
                      str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]
     for variable, value in (
             ("THREADX_KERNEL_DIR", threadx_kernel_dir(root)),
-            ("UCOS3_KERNEL_DIR", os.environ.get("UCOS3_KERNEL_DIR", "")),
+            ("UCOS3_KERNEL_DIR", ucos3_kernel_dir(root)),
             ("RTTHREAD_KERNEL_DIR", rtthread_kernel_dir(root))):
         if value:
             configure.append(f"-D{variable}={value}")
@@ -374,6 +398,13 @@ def main() -> int:
     lock = acquire_ci_lock(root)
     if lock is None:
         return 1
+    for variable, resolver in (
+            ("RTTHREAD_KERNEL_DIR", rtthread_kernel_dir),
+            ("UCOS3_KERNEL_DIR", ucos3_kernel_dir)):
+        if not os.environ.get(variable):
+            resolved = resolver(root)
+            if resolved:
+                os.environ[variable] = resolved
     matrix = Matrix(root)
     pin = subprocess.run(
         ["bash", str(root / "tools/checks/bootstrap_hx.sh"), "--check"],

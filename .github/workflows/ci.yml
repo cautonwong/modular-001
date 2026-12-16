@@ -90,11 +90,16 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/rt-thread-5.1.0"
           git clone --depth 1 --branch v5.1.0 https://github.com/RT-Thread/rt-thread.git "$RUNNER_TEMP/rt-thread-5.1.0"
+      - name: Checkout uC/OS-III kernel
+        run: |
+          rm -rf "$RUNNER_TEMP/uC-OS3-3.08.02"
+          git clone --depth 1 --branch v3.08.02 https://github.com/weston-embedded/uC-OS3.git "$RUNNER_TEMP/uC-OS3-3.08.02"
       - name: Run verification
         env:
           FREERTOS_KERNEL_DIR: ${{ runner.temp }}/freertos-kernel
           THREADX_KERNEL_DIR: ${{ runner.temp }}/threadx-6.4.3
           RTTHREAD_KERNEL_DIR: ${{ runner.temp }}/rt-thread-5.1.0
+          UCOS3_KERNEL_DIR: ${{ runner.temp }}/uC-OS3-3.08.02
           HFP_REQUIRE_THREADX: "ON"
         run: ./ci.sh
       - name: Run formal verification
