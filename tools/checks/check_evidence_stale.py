@@ -42,7 +42,7 @@ IDS = {
                      "tests/unit/*adapter*"),
     },
     "acceptance-matrix": {
-        "revision": 55,
+        "revision": 56,
         "patterns": ("docs/firmware-acceptance-matrix.md",
                      "tests/acceptance",
                      "targets/**/tests/**"),

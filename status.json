@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "2d76787a6f9efc32dbc1f88fb57542eef737f7064f7a481279c179f756c9a3b6",
+  "elf_budgets_sha256": "f2a98ce8a970ab05c86db2e63fed7bb122a2b498ae133c0935d44044352ce3bb",
   "endstate": "v0.7",
   "gates": [
     {
@@ -30,10 +30,10 @@
       "evidence": [
         "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (88,780 / 89,176 / 93,172 / 93,796 B load span)",
         "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked",
-        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B and core1 1,832 B within budget",
+        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget",
         "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,968 / 10,496 / 10,872 / 7,056 B load span within budget",
         "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,452 / 6,040 / 6,600 / 2,132 B load span within budget",
-        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 17 measured images (9 ARM + 8 RV32)",
+        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
       ],
       "id": "G3",

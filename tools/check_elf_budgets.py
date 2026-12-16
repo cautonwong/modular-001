@@ -41,7 +41,7 @@ DEFAULT_RAM_BASE = 0x20000000
 # Cortex-M0 stacks xPSR/PC/LR/R12/R3-R0 on exception entry.
 EXCEPTION_FRAME = 32
 VENDOR_HINTS = ("infra/third_party/", "freertos-kernel", "threadx",
-                "/vendor/", "vendor/")
+                "rt-thread", "/vendor/", "vendor/")
 TOOLCHAIN_ARCHIVES = ("libc.a", "libgcc.a")
 
 
@@ -433,6 +433,8 @@ def source_for(owner: str, symbol_map: dict[str, str]) -> str | None:
         return re.sub(r"\.(?:obj|o)$", "", path)
     if "freertos-kernel" in owner.lower():
         return "infra/third_party/freertos/" + os.path.basename(owner)
+    if "rt-thread" in owner.lower():
+        return "infra/third_party/rtthread/" + os.path.basename(owner)
     if "threadx" in owner.lower():
         return "infra/third_party/threadx/" + os.path.basename(owner)
     return None
@@ -1118,6 +1120,11 @@ def self_check() -> int:
         failures.append("lowercase freertos-kernel path was not vendor")
     if source_for(lowercase_freertos, {}) != "infra/third_party/freertos/tasks.c":
         failures.append("lowercase freertos-kernel path was not normalized")
+    rt_thread = "/work/rt-thread-5.1.0/src/thread.c"
+    if not is_vendor(rt_thread):
+        failures.append("rt-thread kernel path was not vendor")
+    if source_for(rt_thread, {}) != "infra/third_party/rtthread/thread.c":
+        failures.append("rt-thread kernel path was not normalized")
 
     section_flags = parse_readelf_sections(FAKE_SECTIONS)
     in_ccmram = [row for row in parse_readelf_symbols(

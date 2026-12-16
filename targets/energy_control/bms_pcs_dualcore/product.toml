@@ -9,7 +9,7 @@ target = "bms_pcs_dualcore"
 
 [platform]
 soc = "nxp/mcxn947"
-runtimes = ["freertos", "baremetal"]
+runtimes = ["freertos", "baremetal", "rtthread"]
 
 [selection]
 domains = [
@@ -43,6 +43,12 @@ order = [
 # validation measure 6,704 B; the ceiling follows the measurement.
 [budgets.bms_pcs_dualcore_core0]
 rom_bytes = 6848
+ram_bytes = 131072
+stack_bytes = 8192
+wcet_us = 2000
+
+[budgets.bms_pcs_dualcore_core0_rtthread]
+rom_bytes = 10496
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000

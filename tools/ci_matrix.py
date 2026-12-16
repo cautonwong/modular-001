@@ -44,6 +44,14 @@ IMAGE_VARIANTS = (
     ("freertos", "poll", ()),
     ("freertos", "irq", IRQ_MODE_DEFINES),
 )
+# Products with more than one core0 runtime build each runtime image in its
+# own configured directory so LTO analysis files stay per-image.
+RUNTIME_VARIANTS = {
+    "bms_pcs_dualcore": (
+        ("", "", ()),
+        ("rtthread", "", ()),
+    ),
+}
 
 # Second host build: warnings are errors and the sanitizers verify runtime
 # bounds and undefined behavior. firmware_sim is excluded because it maps a
@@ -150,6 +158,30 @@ def threadx_kernel_dir(root: Path) -> str:
     return ""
 
 
+def rtthread_kernel_dir(root: Path) -> str:
+    """Resolve the external RT-Thread 5.1.0 checkout without manual setup.
+
+    Order: RTTHREAD_KERNEL_DIR, then rt-thread-5.1.0 beside any registered
+    git worktree (for example <worktrees>/rt-thread-5.1.0).
+    """
+    env = os.environ.get("RTTHREAD_KERNEL_DIR", "")
+    if env:
+        return env
+    listed = subprocess.run(
+        ["git", "-C", str(root), "worktree", "list", "--porcelain"],
+        capture_output=True, text=True, check=False)
+    if listed.returncode == 0:
+        for line in listed.stdout.splitlines():
+            if not line.startswith("worktree "):
+                continue
+            parent = Path(line.split(" ", 1)[1]).parent
+            for candidate in (parent / "rt-thread-5.1.0",
+                              parent / "worktrees/rt-thread-5.1.0"):
+                if (candidate / "src/thread.c").is_file():
+                    return str(candidate)
+    return ""
+
+
 def target_toolchain(target: Path, root: Path) -> Path:
     """A target may pin its own toolchain in build/toolchain; default ARM."""
     marker = target / "build" / "toolchain"
@@ -174,7 +206,7 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
     for variable, value in (
             ("THREADX_KERNEL_DIR", threadx_kernel_dir(root)),
             ("UCOS3_KERNEL_DIR", os.environ.get("UCOS3_KERNEL_DIR", "")),
-            ("RTTHREAD_KERNEL_DIR", os.environ.get("RTTHREAD_KERNEL_DIR", ""))):
+            ("RTTHREAD_KERNEL_DIR", rtthread_kernel_dir(root))):
         if value:
             configure.append(f"-D{variable}={value}")
     configure += list(defines)
@@ -604,17 +636,21 @@ def main() -> int:
         runtime_defines = ()
         if target.name in TRANSPORT_TARGETS:
             runtime_defines = IMAGE_VARIANTS
+        elif target.name in RUNTIME_VARIANTS:
+            runtime_defines = RUNTIME_VARIANTS[target.name]
         else:
             runtime_defines = (("", "", ()),)
         built_any = False
         for runtime, transport, defines in runtime_defines:
             suffix = ""
             if runtime:
-                suffix = f"-{runtime or 'baremetal'}-{transport}"
+                suffix = (f"-{runtime}-{transport}" if transport
+                          else f"-{runtime}")
             variant_defines = list(defines)
             if runtime:
-                variant_defines += [f"-DAPP_RUNTIME={runtime}",
-                                    f"-DND_BOARD_TRANSPORT={transport}"]
+                variant_defines.append(f"-DAPP_RUNTIME={runtime}")
+                if transport:
+                    variant_defines.append(f"-DND_BOARD_TRANSPORT={transport}")
             label = f"{target.name}:{suffix or 'default'}"
             build = configure_build(matrix, target, root, build_root,
                                     suffix=suffix,

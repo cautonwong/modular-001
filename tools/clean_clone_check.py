@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ci_matrix import threadx_kernel_dir
+from ci_matrix import rtthread_kernel_dir, threadx_kernel_dir
 
 
 def export_head(root: Path, dest: Path) -> None:
@@ -67,6 +67,10 @@ def main() -> int:
         if "THREADX_KERNEL_DIR" not in env and threadx:
             env["THREADX_KERNEL_DIR"] = threadx
             print(f"[clean-clone] external ThreadX: {env['THREADX_KERNEL_DIR']}", flush=True)
+        rtthread = rtthread_kernel_dir(root)
+        if "RTTHREAD_KERNEL_DIR" not in env and rtthread:
+            env["RTTHREAD_KERNEL_DIR"] = rtthread
+            print(f"[clean-clone] external RT-Thread: {env['RTTHREAD_KERNEL_DIR']}", flush=True)
         result = subprocess.run(["bash", str(dest / "ci.sh")], cwd=dest, env=env)
         if result.returncode != 0:
             keep = True

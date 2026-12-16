@@ -34,6 +34,7 @@ DEFAULT_ELF_BUDGETS = {
     "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
+    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
     "stategrid_gnu_linkcheck": {
         "rom_span": 189728,
         "static_ram": 24788,
@@ -135,7 +136,8 @@ def document(elf_budgets: dict | None = None,
                     f"targets/edge_ai/arc_diag_node core0 {fmt(rom('arc_diag_node_core0'))} B / "
                     f"core1 {fmt(rom('arc_diag_node_core1'))} B with the Profile M slot table and ARMv8-M MPU linked",
                     "tools/check_elf_budgets.py: "
-                    f"targets/energy_control/bms_pcs_dualcore core0 {fmt(rom('bms_pcs_dualcore_core0'))} B "
+                    f"targets/energy_control/bms_pcs_dualcore core0 {fmt(rom('bms_pcs_dualcore_core0'))} B, "
+                    f"core0_rtthread {fmt(rom('bms_pcs_dualcore_core0_rtthread'))} B "
                     f"and core1 {fmt(rom('bms_pcs_dualcore_core1'))} B within budget",
                     "tools/check_elf_budgets.py: "
                     f"targets/energy_control/rn8615_dualcore RV32 {fmt(rom('rn8615_dualcore_core0_baremetal'))} / "
@@ -148,7 +150,7 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('rnc406_ref_core0_threadx'))} / "
                     f"{fmt(rom('rnc406_ref_core1_baremetal'))} B load span within budget",
                     "tools/ci_matrix.py check:elf-budgets --json binds this "
-                    "manifest to all 17 measured images (9 ARM + 8 RV32)",
+                    "manifest to all 18 measured images (10 ARM + 8 RV32)",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],

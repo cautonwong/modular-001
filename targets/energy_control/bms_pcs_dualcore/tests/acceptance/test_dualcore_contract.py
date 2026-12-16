@@ -65,9 +65,17 @@ def dual_core_contract(ctx):
 
     # Both images are registered in the ELF budget gate with measured limits.
     budgets = read(Path(ctx.harness.root) / "tools/elf_budgets.toml")
-    for name in ("bms_pcs_dualcore_core0", "bms_pcs_dualcore_core1"):
+    for name in ("bms_pcs_dualcore_core0", "bms_pcs_dualcore_core1",
+                 "bms_pcs_dualcore_core0_rtthread"):
         assert f'name = "{name}"' in budgets, f"{name} missing from elf_budgets"
     assert 'rom_tolerance = 0' in budgets
+    recipe = read(root / "product.toml")
+    for runtime in ('"freertos"', '"baremetal"', '"rtthread"'):
+        assert runtime in recipe, f"product.toml runtimes missing {runtime}"
+    for path in ("core0/entry_rtthread.c", "core0/main_rtthread.c",
+                 "core0/rtthread_port.c", "core0/rtthread_entry.h",
+                 "core0/rtconfig.h", "core0/board_clock.h"):
+        assert (root / path).is_file(), f"missing RT-Thread target file {path}"
 
     hold = re.search(r"#define BOARD_HOLDUP_MS (\d+)u", board)
     assert hold is not None and int(hold.group(1)) >= 1, (

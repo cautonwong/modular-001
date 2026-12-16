@@ -207,6 +207,22 @@ ram_bytes = 131072
 ram_limit = 2984
 
 [[target]]
+name = "bms_pcs_dualcore_core0_rtthread"
+ignore_ram_sections = [".shared_ipc_sram"]
+elf = "ci-bms_pcs_dualcore-rtthread/core0_rtthread.elf"
+bin = "ci-bms_pcs_dualcore-rtthread/core0_rtthread.bin"
+map = "ci-bms_pcs_dualcore-rtthread/core0_rtthread.map"
+analysis = ["ci-bms_pcs_dualcore-rtthread"]
+# RT-Thread 5.1.0 cortex-m33 kernel adds 3,648 B of ROM over the FreeRTOS
+# image (6,848 -> 10,496 B); static RAM 2,552 B, worst stack 416 B,
+# RAM+stack 2,968 B. Builds in its own directory (ci-bms_pcs_dualcore-rtthread)
+# so the LTO analysis stays per-image. Ceilings follow the measurement.
+rom_limit = 10496
+rom_tolerance = 0
+ram_bytes = 131072
+ram_limit = 2968
+
+[[target]]
 name = "bms_pcs_dualcore_core1"
 ignore_ram_sections = [".shared_ipc_sram"]
 elf = "ci-bms_pcs_dualcore/core1.elf"
