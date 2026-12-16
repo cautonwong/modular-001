@@ -58,7 +58,7 @@ APP_TASK_PRIORITY`、`APP_TASK_STACK_WORDS 832u`、`WORKER_TASK_STACK_WORDS
 worker 与 app 同优先级是有意的：保存必须相对对象修改原子。`configUSE_TIME_SLICING = 0`
 下同优先级任务不轮转，worker 只能在 app 阻塞后运行；app 在 `vTaskDelayUntil`
 或临界保存等待中阻塞，因此保存期间不会有对象修改，同时 10 ms tick 不再被
-高优先级 worker 推迟。旧模型让 worker 高一级换原子性，ADR-0005 已取代。栈
+高优先级 worker 推迟。旧模型让 worker 高一级换原子性，已被当前模型取代。栈
 大小来自链接期预算，**没有** `uxTaskGetStackHighWaterMark` 实测；溢出检测
 已开（`configCHECK_FOR_STACK_OVERFLOW = 2`，canary，两 lane +72 B），只覆盖
 任务栈，ISR/MSP 栈不在检测范围；high-water 仍是已知缺口（§9.4/§13）。

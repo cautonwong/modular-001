@@ -1,7 +1,7 @@
 # 下一阶段路线图
 
-日期：2026-12-15
-基线：`d89e4f56`。数字以 `./ci.sh` 和各 checker 的输出为准，本文只记当前值。
+日期：2026-12-16
+基线：2026-12-16 当前 `main`。数字以 `./ci.sh` 和各 checker 的输出为准，本文只记当前值。
 
 ## 1. 目标
 
@@ -15,16 +15,16 @@
 
 硬约束：只做本地提交，不 push 远端。
 
-## 2. 当前基线（2026-12-15）
+## 2. 当前基线（2026-12-16）
 
 - 13 个 module（`modules/*/hfp-module.yml`）、74 个 unit；6 个固件产品
   （`targets/*/*/product.toml`），无 `component.yaml` 旧清单；184 个
   `test_*.c` 单测文件。
 - `./ci.sh`：186 个 host ctest（184 单测 + 2 仿真）、strict 184；IDIS 验收
-  17/17；stategrid 验收矩阵 169 行（A=136、X=33，141 个 `@case`）。
-- 形式化：16 个 CBMC harness、18 个变异负例、6 个 TLA+ 模型、6 个 trace
+  17/17；stategrid 验收矩阵 169 行（A=139、X=30，143 个 `@case`）。
+- 形式化：16 个 CBMC harness、16 个变异负例、6 个 TLA+ 模型、6 个 trace
   replay、9 个 libFuzzer 目标（各 10,000 runs）；0 个 Frama-C/Eva harness、
-  0 个 Lean 模块（ADR-0007 已退役），`formal: ok`。
+  0 个 Lean 模块（已退役），`formal: ok`。
 - 棘轮：可变全局 106 条（44 文件，28 在头文件）；转换告警 0；unused-result
   丢弃 0；`infra/boot/` 之外 extern 0 条（13 条 / 6 文件全在 `infra/boot/`）；
   宽目录 0（84 个前缀族）；product-link 源例外 0 条；reachability 例外 0 条；
@@ -79,10 +79,10 @@
 ## 6. P2 远期（可信度与规模）
 
 1. **HIL 自动化。** ESAM MAC/RN、上报确认、掉电重启、IR 光口、MX25
-   wait_ready、释放耗时/WDT 时序；见 `MODULAR-001-HIL-2026-11-20.md`。
+   wait_ready、释放耗时/WDT 时序；见 `status.json` 的 G5 与 `hil` 列表。
 2. **形式化扩面。** CBMC 扩到 645 地址/密码解析，TLA+ 扩到冻结/回补状态机。
-   Frama-C/Eva 与 Lean 模块已按 ADR-0007 退役；WP 的 Phase 0 已 drop
-   （`docs/design/wp-decision.md`），当前 CI 只跑 CBMC、TLA+ 与 trace replay。
+   Frama-C/Eva 与 Lean 模块已退役；WP 的 Phase 0 已 drop，
+   当前 CI 只跑 CBMC、TLA+ 与 trace replay。
 3. **性能/功耗预算。** sim 加周期计数、唤醒延迟、`-fstack-usage` 静态栈、
    调度抖动阈值，达标后进 CI 当硬门禁。
 4. **第二个 SoC/板型。** 用真实第二产品验证端口抽象；同时处理 `mbase`
@@ -92,11 +92,10 @@
 
 - `mbase_control_block_t` 拆分：需明确同意后才启动；当前只做边界隔离。
 - IAR 实编译、HIL：环境不具备。
-- Frama-C WP：Phase 0 已 drop，Frama-C/Eva 与 Lean 模块已按 ADR-0007 退役；
-  当前 CI 只跑 CBMC、TLA+ 与 trace replay。证据与决策见
-  `docs/design/wp-decision.md`。
-- ROM 预算已由 ADR-0006 收紧为 100 KiB（102,400 B），未裁 IRQ 传输或
-  Pack3 功能；回退条件见 ADR-0006。
+- Frama-C WP：Phase 0 已 drop，Frama-C/Eva 与 Lean 模块已退役；
+  当前 CI 只跑 CBMC、TLA+ 与 trace replay。
+- ROM 预算已收紧为 100 KiB（102,400 B），未裁 IRQ 传输或
+  Pack3 功能。
 - 威胁模型：用户决定暂时跳过；光口是唯一物理门禁，前端必须置
   `remote_client=1` 且不得把 release 暴露为 COSEM 方法。
 

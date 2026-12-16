@@ -125,6 +125,45 @@ def instruction_failures(root: Path) -> list[str]:
     return errors
 
 
+DOC_REF = re.compile(r"(?<![\w./-])(docs/[A-Za-z0-9_./-]+\.md)")
+
+
+def link_failures(root: Path) -> list[str]:
+    """Tracked markdown links and docs/ references must resolve in the repo."""
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root, check=True, capture_output=True, text=True)
+    known = {name for name in result.stdout.split("\0") if name}
+    errors: list[str] = []
+    for path in tracked_markdown(root):
+        relative = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), start=1):
+            for match in LINK_TARGET.finditer(line):
+                target = match.group(1).strip()
+                if target.startswith(("http://", "https://", "#", "mailto:")):
+                    continue
+                target = target.split("#", 1)[0]
+                if not target:
+                    continue
+                resolved = (path.parent / target).resolve()
+                try:
+                    ref = resolved.relative_to(root.resolve()).as_posix()
+                except ValueError:
+                    errors.append(
+                        f"{relative}:{number}: broken internal link {match.group(1)!r}")
+                    continue
+                if ref not in known:
+                    errors.append(
+                        f"{relative}:{number}: broken internal link {match.group(1)!r}")
+            for match in DOC_REF.finditer(line):
+                ref = match.group(1)
+                if ref not in known:
+                    errors.append(
+                        f"{relative}:{number}: broken doc reference {ref!r}")
+    return errors
+
+
 def failures(root: Path) -> list[str]:
     errors: list[str] = []
     for path in tracked_markdown(root):
@@ -163,6 +202,8 @@ def self_check() -> list[str]:
         (root / "docs/design").mkdir(parents=True)
         (root / "docs/plans").mkdir(parents=True)
         (root / "targets/board").mkdir(parents=True)
+        (root / "docs/design/record-retrieval.md").write_text(
+            "clean\n", encoding="utf-8")
         (root / "targets/board/README.md").write_text(
             "see docs/design/record-retrieval.md\n", encoding="utf-8")
         (root / "README.md").write_text("see AGENTS.md\n", encoding="utf-8")
@@ -221,6 +262,16 @@ def self_check() -> list[str]:
         reported = instruction_failures(root)
         if len(reported) != 2:
             errors.append("self-check: stale rule path was not caught")
+        if link_failures(root):
+            errors.append("self-check: valid document links were rejected")
+        (root / "docs/design/broken-link.md").write_text(
+            "see [gone](missing.md) and docs/design/missing.md\n",
+            encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+        reported = link_failures(root)
+        if len(reported) != 2:
+            errors.append(
+                f"self-check: broken document links were not caught: {reported!r}")
     return errors
 
 
@@ -232,7 +283,7 @@ def main() -> int:
     if "--self-check" in sys.argv:
         print("design evidence self-check ok")
         return 0
-    errors = failures(ROOT) + instruction_failures(ROOT)
+    errors = failures(ROOT) + instruction_failures(ROOT) + link_failures(ROOT)
     if errors:
         print("\n".join(errors))
         print("design evidence: FAILED")

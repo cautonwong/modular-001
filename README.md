@@ -1,15 +1,15 @@
 # modular-001
 
-`modular-001` 是一个面向智能电表、通信模块及多 SoC、board、RTOS 产品的组件化 C11 单体仓库。项目使用领域驱动的分层架构、消费者定义端口和 target 组合根装配，目标平台以 Cortex-M0 为主，并保留存量设备 EEPROM 布局兼容。
+`modular-001` 是一个面向智能电表、通信模块及多 SoC、board、RTOS 产品的组件化 C11 单体仓库。项目使用领域驱动的分层架构、消费者定义端口和 target 组合根装配，覆盖 Cortex-M0、Cortex-M33 与 RISC-V RV32 平台，并保留存量设备 EEPROM 布局兼容。
 
 ## 当前状态
 
 - 主语言为 C，并包含少量 Python、Assembly、CMake、C++ 和 Go。
 - 已落地领域、应用、协议、服务、基础设施和产品 target 分层。
-- 支持裸机及 FreeRTOS 构建。
-- 当前固件产品是 stategrid 单相表和两个 IDIS IP 电表。host 是仿真 target。
+- 固件产品覆盖 6 个 target：`stategrid_single`、`idis_single`、`bms_pcs_dualcore`、`rn8615_dualcore`、`arc_diag_node`、`rnc406_ref`，分布在 Cortex-M0、Cortex-M33 与 RV32 SoC。
+- 产品运行时由 `product.toml` 声明，当前覆盖裸机、FreeRTOS 与 ThreadX；多 RTOS 平台矩阵另有 uC/OS-III 实构建与 Zephyr、RTEMS、RT-Thread 的入口契约编译。host 是仿真 target。
 - 业务组件和平台组件通过 `product.toml` 选择。
-- 持久化兼容、依赖方向、组件归属、Cortex-M0 编译和固件链接受自动检查约束。
+- 持久化兼容、依赖方向、组件归属、Cortex-M0/Cortex-M33/RV32 编译和固件链接受自动检查约束。
 
 ## 仓库布局
 
@@ -259,10 +259,9 @@ flowchart LR
 补充架构文档：
 
 - [终态与完成判据](ENDSTATE.md)
-- [架构层与依赖规则](docs/architecture.md)
-- [组件化 monorepo 设计](docs/monorepo.md)
-- [平台目录与可见性规范](docs/platform-layout.md)
-- [ROADMAP](docs/ROADMAP.md)
-- [module 与 unit 标准](docs/guides/module-standard.md)
+- [架构与依赖规则](ARCHITECTURE.md)
+- [设备模型与 target 边界](docs/device-model.md)
+- [产品线平台扩展指南](docs/guides/product-platform-extension.md)
 - [端口绑定](docs/guides/port-binding.md)
 - [验证分层](docs/guides/verification.md)
+- [ROADMAP](docs/ROADMAP.md)

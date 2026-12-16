@@ -2,7 +2,7 @@
 
 端口表达业务需要的一个动作。它不是设备驱动模型。仓库里没有 device ops、驱动注册表或运行期设备工厂，也不为"一个版本服务多个产品"设计抽象。一个 board 服务一个产品，产品在构建期选定，组合根直接调用具体实现。
 
-通用规则见 `docs/design/consumer-port.md`。本文以 services 端口为例。端口放在消费者组件里：协议端口在 `components/protocol/<protocol>/`，服务端口在 `components/services/<name>/`，共享能力端口在 `components/core/ports/`。
+通用规则见 `ARCHITECTURE.md` 第 3 节与 `docs/guides/product-platform-extension.md`。本文以 services 端口为例。端口放在消费者组件里：协议端口在 `components/protocol/<protocol>/`，服务端口在 `components/services/<name>/`，共享能力端口在 `components/core/ports/`。
 
 ## 1. 什么时候需要端口
 
@@ -98,7 +98,7 @@ consumer_t *consumer = consumer_create(alloc, target_example_port());
 ## 6. 测试
 
 - 端口消费者把假端口传给构造函数做单元测试，放在 `tests/unit/test_<模块>.c`。
-- 适配层由 target 验收覆盖，见 `docs/guides/acceptance-case.md`。
+- 适配层由 target 验收覆盖，见 `docs/guides/verification.md` 与 `tests/acceptance/README.md`。
 - 断言可观察的返回值，不断言内部调用顺序。
 
 ## 7. 检查清单

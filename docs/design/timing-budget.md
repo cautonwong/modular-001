@@ -62,7 +62,7 @@ CI 的 `check:budgets` 复用这份输出并把 `budget:` 行写进日志。
 
 sim 的循环 pass 是唯一自动时间单位。`tests/sim/sim_trace.c` 把
 `instance->ms` 设成 `cycle_index * 1000`，固件自己从不推进毫秒时基
-（`docs/firmware-sim.md` 的固件侧发现 1）。所以 sim 只能约束 pass 数，不能约束
+（见 `docs/guides/verification.md` 对 `firmware_sim` 的说明）。所以 sim 只能约束 pass 数，不能约束
 毫秒。每秒任务周期数、WCET 和调度抖动要用目标上的 DWT 或逻辑分析仪，列在 HIL
 到期日。
 
@@ -75,9 +75,9 @@ sim 的循环 pass 是唯一自动时间单位。`tests/sim/sim_trace.c` 把
 sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于 PMU 和时钟启动，
 要 HIL 测。
 
-休眠电流在仓库里没有 stategrid 产品数字。`docs/plans/zw6b-ftu-performance.md`
-有 FTU 产品的 ≤200 µA，那是另一个产品，不能搬。sim 的 `cpu_sleep_manage` 是
-空桩（`tests/sim/sim_stubs.c`，`docs/firmware-sim.md` 的覆盖矩阵），测不了电流。
+休眠电流在仓库里没有 stategrid 产品数字。外部 FTU 产品的 ≤200 µA 记录属于
+另一个产品，不能搬。sim 的 `cpu_sleep_manage` 是空桩
+（`tests/sim/sim_stubs.c`），测不了电流。
 目标标 TBD，等产品给数字；当前值标 HIL pending。
 
 ### 3.3 FAILSAFE 掉电安全

@@ -21,8 +21,7 @@ ceilings live in `tools/elf_budgets.toml`.
 ## Board layer
 
 The board is the RN8615 V2 100-pin custom board (`rn8615-v2-100pin`). Pins and
-nets follow `docs/board/schematics/` and the board profile in
-`docs/board-verification-plan.md` section 2:
+nets follow the board profile below:
 
 - Core 0 console UART0: PE01 (RX) / PE02 (TX), AF6, 115200 8N1.
 - Core 1 console UART1: PE04 (RX) / PE05 (TX), AF7, 115200 8N1.

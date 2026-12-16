@@ -148,7 +148,7 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
 - `tests/fuzz/` 和 `tools/checks/check_fuzz.sh`
-  - 八个 libFuzzer target（dl698、dl645、dlms、ESAM、OTA header、模块 header、
+  - 九个 libFuzzer target（dl698、dl645、dlms、ESAM、Modbus、OTA header、模块 header、
     EEPROM/Flash recovery、AI 模型 header）在 ASan+UBSan 下各跑 seed corpus 加
     10000 次变异；任何 crash、leak 或 UB 失败。seed 以文本 hex 提交，raw corpus
     和二进制只落在 `<scratch>`。缺 clang 时打印
@@ -185,8 +185,8 @@ TLA+ 的 jar 从 `TLA2TOOLS`、`formal/tla/tla2tools.jar`、`<scratch>/tla2tools
 或 `/opt/formal/tla2tools.jar` 依次查找，不提交 jar。每个 CBMC stage 钉住
 property 数，CI 用 CBMC 5.12（jammy 包，下载时校验 sha256），版本不符即失败。
 
-Frama-C/Eva 和 Lean 算术模型已按
-[ADR-0007](../adr/0007-formal-verification-consolidation.md) 退役：Eva 的
+Frama-C/Eva 和 Lean 算术模型已按形式化收敛决定
+退役：Eva 的
 store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化到 C 实现。
 退役后 CBMC 是唯一的 C 源码级有界验证器；变异负例保证 proof 不会静默缩小。
 
@@ -394,10 +394,10 @@ host 用例覆盖接受和四种拒绝。变异负例的覆盖边界：每条负
 
 ## 5. 当前边界
 
-- 所有验证是 host GCC + Cortex-M0 交叉编译 + 链接检查；没有 IAR 实编译、
-  真机、HIL 或现场抓包。硬件在环的五项测量按
-  [硬件在环测量清单](hil-measurement.md) 执行；测量结果补进对应产品的记录，
-  不能从仿真推导。
+- 当前自动验证是 host GCC、Cortex-M0/Cortex-M33 与 RISC-V RV32 交叉编译、
+  链接和静态检查；没有 Renode 真跑、IAR 实编译、真机、HIL 或现场抓包。
+  硬件在环的六项测量以 `status.json` 的 G5 与 `hil` 列表为准；测量结果补进
+  对应产品的记录，不能从仿真推导。
 - `host:analyzer` 只覆盖生产库；`host:strict` 覆盖单元测试，不含
   `firmware_sim`；整机仿真和 IDIS host runner 由 `host:sim-san` 用 ASan 和
   UBSan 覆盖。

@@ -1,6 +1,6 @@
 # 记录型数据的检索（策略、实现与门禁）
 
-状态：P-a/P-b/P-c 已实现；P-e 形式化已按 ADR-0007 收敛（Lean/Frama-C 退役，
+状态：P-a/P-b/P-c 已实现；P-e 形式化已收敛（Lean/Frama-C 退役，
 保留 CBMC、TLA+ 与 trace replay）。本文是决定记录，三种策略各自
 单页见 `docs/design/record-strategies/`。
 
@@ -171,8 +171,7 @@ IDIS 的 COSEM profile GET 在 1152 行 PQ 上要扫整环。修改前的成本�
   `nd_cosem_port.c` 的 local-only 脚本表门禁同一写法：pre-established
   （SAP 102）、public（16）、CIP（103）和远程关联一律 access-denied。
   SAP 1 是 management 的证据在 `nd_cosem_port.c` 的 `access_allowed`、
-  `test_idis_access.c` 的 `test_management_sap_can_act` 和
-  `docs/idis/idis-pack3-plan.md` 第 5.2 节的关联表。无 hold 时是 no-op，
+  `test_idis_access.c` 的 `test_management_sap_can_act`。无 hold 时是 no-op，
   不碰任何 ring，也不写 marker。
 - 外部触发（R3-A）：本地光口是出厂固件上的可达传输。`board_uart_init`
   初始化 UART 通道 2（IR，1200 baud，8E1），ISR 把字节写进 `board_ports.c`

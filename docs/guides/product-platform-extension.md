@@ -1,6 +1,6 @@
 # 产品线平台扩展指南
 
-本文面向产品线和平台组。目录归属和可见性规则见 `docs/platform-layout.md`。module 与 unit 的标准形状和模板见 `docs/guides/module-standard.md`，端口绑定见 `docs/guides/port-binding.md`，验收用例见 `docs/guides/acceptance-case.md`。这里只给步骤和检查清单。
+本文面向产品线和平台组。目录归属和可见性规则见 `ARCHITECTURE.md`；module 与 unit 的形状由 `check:modules`/`check:units` 约束；端口绑定见 `docs/guides/port-binding.md`，验收用例见 `tests/acceptance/README.md`。这里只给步骤和检查清单。
 
 扩展按六条轴组织。SoC、Domain、Target、已有 Domain 演进、Protocol、Board。共同规则是显式选择、新代码只进入 `product.toml` 声明的闭包、不复制 target 目录、不在共享层写产品 `#ifdef`、不建 `infra/boards/`。已有产品的字节和行为是兼容性基线。
 
@@ -316,7 +316,7 @@ FREERTOS_KERNEL_DIR=<FreeRTOS 11.3.3 checkout> \
 共享检查。
 
 - `check:modules`。module descriptor 语法、module DAG、source 归属和覆盖、登记表。
-- `check:units`。unit 依赖方向、include 归属和产品选择闭包，规范见 `docs/guides/module-standard.md`。
+- `check:units`。unit 依赖方向、include 归属和产品选择闭包。
 - `check:domain`。domain 契约。
 - `check:rtos`。`entry_<rtos>.c` 和配置齐全，内核未被复制。
 - `check:ids`。IDIS OBIS 常量表。
