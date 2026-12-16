@@ -88,6 +88,7 @@ if(EXISTS "${FREERTOS_KERNEL_DIR}/tasks.c")
     target_include_directories(mcxn947_freertos PRIVATE ${NXP}
         ${ROOT}/tests/platform/rtos/freertos
         ${FREERTOS_KERNEL_DIR}/include ${FR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/config
         ${CMAKE_CURRENT_SOURCE_DIR}/config/freertos)
     set_source_files_properties(
         ${FREERTOS_KERNEL_DIR}/tasks.c ${FREERTOS_KERNEL_DIR}/queue.c
@@ -174,6 +175,7 @@ if(EXISTS "${RTTHREAD_KERNEL_DIR}/src/thread.c")
         ${ROOT}/tests/platform/rtos/rtthread
         ${RTTHREAD_KERNEL_DIR}/include
         ${RTTHREAD_KERNEL_DIR}/libcpu/arm/cortex-m33
+        ${CMAKE_CURRENT_SOURCE_DIR}/config
         ${CMAKE_CURRENT_SOURCE_DIR}/config/rtthread)
     set_source_files_properties(${RTTHREAD_SOURCES} PROPERTIES
         COMPILE_OPTIONS "-w;-std=gnu11;-D__RT_KERNEL_SOURCE__;-D__RT_IPC_SOURCE__")

@@ -83,7 +83,8 @@ def main() -> int:
     ucos3 = Path(os.environ.get(
         "UCOS3_KERNEL_DIR",
         str(ROOT / "infra/third_party/ucos3/uC-OS3-3.08.02")))
-    rtthread = Path(os.environ.get("RTTHREAD_KERNEL_DIR", ""))
+    rtthread_env = os.environ.get("RTTHREAD_KERNEL_DIR", "")
+    rtthread = Path(rtthread_env) if rtthread_env else None
     commanded = ["cmake", "-S", str(ROOT / "tests/platform"), "-B", str(build),
                  "-G", "Ninja",
                  "-DCMAKE_TOOLCHAIN_FILE="
@@ -92,7 +93,7 @@ def main() -> int:
                  f"-DFREERTOS_KERNEL_DIR={freertos}",
                  f"-DTHREADX_KERNEL_DIR={threadx}",
                  f"-DUCOS3_KERNEL_DIR={ucos3}",
-                 f"-DRTTHREAD_KERNEL_DIR={rtthread}"]
+                 f"-DRTTHREAD_KERNEL_DIR={rtthread_env}"]
     if run(commanded) != 0 or run(["cmake", "--build", str(build)]) != 0:
         print("FAIL matrix build")
         return 1
@@ -111,7 +112,9 @@ def main() -> int:
             if rtos == "ucos3" and not (ucos3 / "Source/os_core.c").is_file():
                 print(f"SKIP {name}: uC/OS-III kernel absent")
                 continue
-            if rtos == "rtthread" and not (rtthread / "src/thread.c").is_file():
+            if rtos == "rtthread" and (
+                    rtthread is None
+                    or not (rtthread / "src/thread.c").is_file()):
                 print(f"SKIP {name}: RT-Thread kernel absent")
                 continue
             print(f"FAIL {name}: ELF missing")

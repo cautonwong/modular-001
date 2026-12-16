@@ -1,13 +1,15 @@
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
+#include "board_clock.h"
+
 /* Minimal Cortex-M33 configuration for the platform matrix image. No heap:
  * every task and queue is caller-provided. */
 #define configUSE_PREEMPTION                    1
 #define configUSE_TIME_SLICING                  0
 #define configUSE_IDLE_HOOK                     0
 #define configUSE_TICK_HOOK                     0
-#define configCPU_CLOCK_HZ                      16000000u
+#define configCPU_CLOCK_HZ                      HFP_BOARD_CPU_CLOCK_HZ
 #define configTICK_RATE_HZ                      100u
 #define configMAX_PRIORITIES                    5
 #define configMINIMAL_STACK_SIZE                128
