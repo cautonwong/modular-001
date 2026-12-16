@@ -86,10 +86,15 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/threadx-6.4.3"
           git clone --depth 1 --branch v6.4.3.202503_rel             https://github.com/eclipse-threadx/threadx.git             "$RUNNER_TEMP/threadx-6.4.3"
+      - name: Checkout RT-Thread kernel
+        run: |
+          rm -rf "$RUNNER_TEMP/rt-thread-5.1.0"
+          git clone --depth 1 --branch v5.1.0 https://github.com/RT-Thread/rt-thread.git "$RUNNER_TEMP/rt-thread-5.1.0"
       - name: Run verification
         env:
           FREERTOS_KERNEL_DIR: ${{ runner.temp }}/freertos-kernel
           THREADX_KERNEL_DIR: ${{ runner.temp }}/threadx-6.4.3
+          RTTHREAD_KERNEL_DIR: ${{ runner.temp }}/rt-thread-5.1.0
           HFP_REQUIRE_THREADX: "ON"
         run: ./ci.sh
       - name: Run formal verification

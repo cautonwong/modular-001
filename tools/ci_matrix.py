@@ -173,7 +173,8 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
                      str(root / "infra/third_party/freertos/FreeRTOS-KernelV11.3.3"))]
     for variable, value in (
             ("THREADX_KERNEL_DIR", threadx_kernel_dir(root)),
-            ("UCOS3_KERNEL_DIR", os.environ.get("UCOS3_KERNEL_DIR", ""))):
+            ("UCOS3_KERNEL_DIR", os.environ.get("UCOS3_KERNEL_DIR", "")),
+            ("RTTHREAD_KERNEL_DIR", os.environ.get("RTTHREAD_KERNEL_DIR", ""))):
         if value:
             configure.append(f"-D{variable}={value}")
     configure += list(defines)

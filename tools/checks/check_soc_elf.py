@@ -38,6 +38,8 @@ RTOS_SYMBOLS = {
                 "tx_application_define", "nd_threadx_entry_start"),
     "ucos3": ("OSInit", "OSStart", "OSTaskCreate", "OSSemCreate",
               "OSSemPend", "nd_ucos3_entry_start"),
+    "rtthread": ("rt_thread_init", "rt_thread_startup", "rt_sem_init",
+                 "rt_sem_take", "nd_rtthread_entry_start"),
     "baremetal": (),
 }
 

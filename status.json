@@ -41,7 +41,7 @@
       "sub_items": [
         {
           "item": "external RTOS kernels",
-          "reason": "Zephyr, RTEMS, uC/OS-III and RT-Thread kernels are external checkouts not fetched by CI; their entries compile against native stubs, while FreeRTOS and ThreadX build live",
+          "reason": "Zephyr, RTEMS and uC/OS-III kernels are external checkouts not fetched by CI; their entries compile against native stubs, while FreeRTOS, ThreadX and RT-Thread build live",
           "status": "pending_tool"
         },
         {

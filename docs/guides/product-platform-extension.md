@@ -72,8 +72,9 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<头文件>.h)
    `startup.S` 提供 `_start` 和 direct-mode trap entry；芯片相关 ThreadX
    low-level 胶水（mtvec、mtime、trap 包装）放 product target 的 `core0/`，
    上游 `ports/risc-v64/gnu` 的上下文代码不整体复制进仓库；`tx_thread_context_restore.S` 因上游 RV64 的 `240(sp)` 槽位必须在 target 的 `core0/` 提供 RV32 覆盖。ThreadX 变体需要
-   `THREADX_KERNEL_DIR` 指向 6.4.3 checkout；`product.toml` 的 `runtimes`
-   允许 `baremetal`、`freertos`、`threadx`。
+   `THREADX_KERNEL_DIR` 指向 6.4.3 checkout；RT-Thread 外部内核用
+   `RTTHREAD_KERNEL_DIR` 指向 5.1.0 checkout；`product.toml` 的 `runtimes`
+   允许 `baremetal`、`freertos`、`threadx`、`zephyr`、`rtems`、`ucos3`、`rtthread`。
 
 不要做。不要把 SoC 头文件暴露给 domain 或 components。不要在 `infra/soc` 里写产品业务。
 

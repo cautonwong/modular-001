@@ -2,9 +2,10 @@
 """Build and verify the multi-SoC / multi-RTOS platform matrix.
 
 Three SoC families: v85xxp V8500 (the existing IDIS images), STM32U5 and
-NXP MCXN947. Three live RTOS images (FreeRTOS on MCXN947, ThreadX on STM32U5
-and uC/OS-III on STM32U5) plus contract compiles for Zephyr, RTEMS and
-RT-Thread.
+NXP MCXN947. Live RTOS images build when their external kernel checkout is
+present: FreeRTOS on MCXN947, ThreadX on STM32U5 and, when RTTHREAD_KERNEL_DIR
+is set, RT-Thread on STM32U5; uC/OS-III is optional and Zephyr/RTEMS stay
+contract compiles.
 
 The same `domains/common` and `components/core/fifo` sources are compiled
 into every image. The script reads compile_commands.json and fails when the
@@ -27,6 +28,7 @@ IMAGES = (
     ("mcxn947_freertos", "mcxn947", "freertos", "live"),
     ("stm32u5_threadx", "stm32u5", "threadx", "live"),
     ("stm32u5_ucos3", "stm32u5", "ucos3", "live"),
+    ("stm32u5_rtthread", "stm32u5", "rtthread", "live"),
 )
 CONTRACTS = ("zephyr", "rtems", "rtthread")
 
@@ -81,6 +83,7 @@ def main() -> int:
     ucos3 = Path(os.environ.get(
         "UCOS3_KERNEL_DIR",
         str(ROOT / "infra/third_party/ucos3/uC-OS3-3.08.02")))
+    rtthread = Path(os.environ.get("RTTHREAD_KERNEL_DIR", ""))
     commanded = ["cmake", "-S", str(ROOT / "tests/platform"), "-B", str(build),
                  "-G", "Ninja",
                  "-DCMAKE_TOOLCHAIN_FILE="
@@ -88,7 +91,8 @@ def main() -> int:
                  "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
                  f"-DFREERTOS_KERNEL_DIR={freertos}",
                  f"-DTHREADX_KERNEL_DIR={threadx}",
-                 f"-DUCOS3_KERNEL_DIR={ucos3}"]
+                 f"-DUCOS3_KERNEL_DIR={ucos3}",
+                 f"-DRTTHREAD_KERNEL_DIR={rtthread}"]
     if run(commanded) != 0 or run(["cmake", "--build", str(build)]) != 0:
         print("FAIL matrix build")
         return 1
@@ -106,6 +110,9 @@ def main() -> int:
                 continue
             if rtos == "ucos3" and not (ucos3 / "Source/os_core.c").is_file():
                 print(f"SKIP {name}: uC/OS-III kernel absent")
+                continue
+            if rtos == "rtthread" and not (rtthread / "src/thread.c").is_file():
+                print(f"SKIP {name}: RT-Thread kernel absent")
                 continue
             print(f"FAIL {name}: ELF missing")
             return 1
@@ -148,12 +155,14 @@ def main() -> int:
     if args.strict and renode_status != "pass":
         failures += 1
 
+    live_rtos = sorted({rtos for _n, _s, rtos, _e in expected
+                        if rtos != "baremetal"})
     matrix = {
         "socs": {name: {"elf": str(elf), "soc": soc, "rtos": rtos}
                  for name, soc, rtos, elf in expected},
-        "live_rtos": sorted({rtos for _n, _s, rtos, _e in expected
-                             if rtos != "baremetal"}),
-        "contract_rtos": sorted(CONTRACTS),
+        "live_rtos": live_rtos,
+        "contract_rtos": sorted(rtos for rtos in CONTRACTS
+                                if rtos not in live_rtos),
         "shared_sources": {name: files for name, files in image_targets.items() if files},
         "renode": renode_status,
     }

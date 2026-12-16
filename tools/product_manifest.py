@@ -42,7 +42,7 @@ BUDGET_KEYS = {"rom_bytes", "ram_bytes", "stack_bytes", "wcet_us"}
 # reserves module space; the build turns these into compile definitions.
 MODULE_KEYS = {"max_modules", "slot_flash_base", "slot_flash_bytes",
                "slot_ram_base", "slot_ram_bytes", "mpu_align_bytes"}
-RUNTIMES = {"baremetal", "freertos", "threadx"}
+RUNTIMES = {"baremetal", "freertos", "threadx", "zephyr", "rtems", "ucos3", "rtthread"}
 TRANSPORTS = {"poll", "irq"}
 # Platform components are compiled by the target build from the declared SoC
 # path and the vendor tree; they do not contribute to the component source

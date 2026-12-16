@@ -16,6 +16,7 @@ set(NXP ${ROOT}/infra/soc/nxp/mcxn947)
 set(FREERTOS_KERNEL_DIR "" CACHE PATH "FreeRTOS 11.3.3 checkout")
 set(THREADX_KERNEL_DIR "" CACHE PATH "ThreadX 6.4.3 checkout")
 set(UCOS3_KERNEL_DIR "" CACHE PATH "uC/OS-III 3.08.02 checkout")
+set(RTTHREAD_KERNEL_DIR "$ENV{RTTHREAD_KERNEL_DIR}" CACHE PATH "RT-Thread 5.1.0 checkout")
 
 set(HFP_WARN
     -std=c11 -Wall -Wextra -Werror -Wshadow -Wundef
@@ -141,4 +142,41 @@ if(EXISTS "${UCOS3_KERNEL_DIR}/Source/os_core.c")
         PROPERTIES COMPILE_OPTIONS "-w;-std=gnu11")
 else()
     message(STATUS "uC/OS-III kernel absent: stm32u5_ucos3 SKIP")
+endif()
+
+if(EXISTS "${RTTHREAD_KERNEL_DIR}/src/thread.c")
+    set(RTTHREAD_SOURCES
+        ${RTTHREAD_KERNEL_DIR}/src/clock.c
+        ${RTTHREAD_KERNEL_DIR}/src/components.c
+        ${RTTHREAD_KERNEL_DIR}/src/cpu.c
+        ${RTTHREAD_KERNEL_DIR}/src/idle.c
+        ${RTTHREAD_KERNEL_DIR}/src/ipc.c
+        ${RTTHREAD_KERNEL_DIR}/src/irq.c
+        ${RTTHREAD_KERNEL_DIR}/src/kservice.c
+        ${RTTHREAD_KERNEL_DIR}/src/object.c
+        ${RTTHREAD_KERNEL_DIR}/src/scheduler_comm.c
+        ${RTTHREAD_KERNEL_DIR}/src/scheduler_up.c
+        ${RTTHREAD_KERNEL_DIR}/src/thread.c
+        ${RTTHREAD_KERNEL_DIR}/src/timer.c
+        ${RTTHREAD_KERNEL_DIR}/src/klibc/kstdio.c
+        ${RTTHREAD_KERNEL_DIR}/src/klibc/kstring.c
+        ${RTTHREAD_KERNEL_DIR}/libcpu/arm/cortex-m33/context_gcc.S
+        ${RTTHREAD_KERNEL_DIR}/libcpu/arm/cortex-m33/cpuport.c
+        ${RTTHREAD_KERNEL_DIR}/libcpu/arm/cortex-m33/trustzone.c)
+    hfp_image(stm32u5_rtthread ${ST}/stm32u5.ld
+        ${ST}/clock.c ${ST}/dma.c ${ST}/lptim.c ${ST}/lvd.c ${ST}/mpu.c
+        ${ST}/power.c ${ST}/startup.c ${ST}/system.c ${ST}/watchdog.c
+        ${ADAPTERS}/stm32u5_port.c ${APP}/main_rtthread.c
+        ${ROOT}/tests/platform/rtos/rtthread/entry_rtthread.c
+        ${ROOT}/tests/platform/rtos/rtthread/rtthread_port.c
+        ${RTTHREAD_SOURCES})
+    target_include_directories(stm32u5_rtthread PRIVATE ${ST}
+        ${ROOT}/tests/platform/rtos/rtthread
+        ${RTTHREAD_KERNEL_DIR}/include
+        ${RTTHREAD_KERNEL_DIR}/libcpu/arm/cortex-m33
+        ${CMAKE_CURRENT_SOURCE_DIR}/config/rtthread)
+    set_source_files_properties(${RTTHREAD_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-w;-std=gnu11;-D__RT_KERNEL_SOURCE__;-D__RT_IPC_SOURCE__")
+else()
+    message(STATUS "RT-Thread kernel absent: stm32u5_rtthread SKIP")
 endif()
