@@ -324,7 +324,7 @@ FREERTOS_KERNEL_DIR=<FreeRTOS 11.3.3 checkout> \
 - `check:id-docs`。docs/idis 存在时跑 Blue Book、对象缺口和脚本目标校验；
   缺失时明确跳过。
 - `check:audit`。IDIS 属性、方法和脚本的失败预算。
-- `check:acceptance-matrix`。stategrid 122 行验收矩阵和用例一致性。
+- `check:acceptance-matrix`。stategrid 169 行验收矩阵和用例一致性。
 - `check:layers`。分层方向。
 - `check:target-kernel`。target 里残留的旧 kernel 类型棘轮，当前为 0。
 - `check:platform`。平台边界 baseline。
