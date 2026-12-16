@@ -3,9 +3,9 @@
 
 Three SoC families: v85xxp V8500 (the existing IDIS images), STM32U5 and
 NXP MCXN947. Live RTOS images build when their external kernel checkout is
-present: FreeRTOS on MCXN947; ThreadX, uC/OS-III and RT-Thread on STM32U5
-(UCOS3_KERNEL_DIR / RTTHREAD_KERNEL_DIR); Zephyr and RTEMS stay contract
-compiles until their kernels are integrated.
+present: FreeRTOS on MCXN947; ThreadX, uC/OS-III, RT-Thread and Zephyr on
+STM32U5 (UCOS3_KERNEL_DIR / RTTHREAD_KERNEL_DIR / ZEPHYR_KERNEL_DIR workspace);
+RTEMS stays a contract compile until its kernel is integrated.
 
 The same `domains/common` and `components/core/fifo` sources are compiled
 into every image. The script reads compile_commands.json and fails when the
@@ -14,9 +14,11 @@ shared source set or any shared file digest differs between images.
 from __future__ import annotations
 
 import argparse
+import configparser
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -29,13 +31,15 @@ IMAGES = (
     ("stm32u5_threadx", "stm32u5", "threadx", "live"),
     ("stm32u5_ucos3", "stm32u5", "ucos3", "live"),
     ("stm32u5_rtthread", "stm32u5", "rtthread", "live"),
+    ("stm32u5_zephyr", "stm32u5", "zephyr", "live"),
 )
 CONTRACTS = ("zephyr", "rtems", "rtthread")
 
 
-def run(command: list[str], cwd: Path | None = None) -> int:
+def run(command: list[str], cwd: Path | None = None,
+        env: dict[str, str] | None = None) -> int:
     print("+", " ".join(command), flush=True)
-    return subprocess.run(command, cwd=cwd).returncode
+    return subprocess.run(command, cwd=cwd, env=env).returncode
 
 
 def digest(path: Path) -> str:
@@ -43,26 +47,63 @@ def digest(path: Path) -> str:
 
 
 def shared_sources(build: Path) -> dict[str, dict[str, str]]:
-    compile_commands = json.loads(
-        (build / "compile_commands.json").read_text(encoding="utf-8"))
-    per_target: dict[str, set[str]] = {}
-    for entry in compile_commands:
-        output = entry.get("output", "")
-        marker = "CMakeFiles/"
-        if marker not in output:
+    result: dict[str, dict[str, str]] = {}
+    sources: list[tuple[Path, dict[str, str]]] = [
+        (build / "compile_commands.json", {}),
+        (build / "zephyr/compile_commands.json", {"app": "stm32u5_zephyr"}),
+    ]
+    for path, aliases in sources:
+        if not path.is_file():
             continue
-        target = output.split(marker, 1)[1].split(".dir/", 1)[0]
-        source = Path(entry["file"]).resolve()
-        try:
-            relative = source.relative_to(ROOT).as_posix()
-        except ValueError:
-            continue
-        if relative.startswith(("domains/", "components/")):
-            per_target.setdefault(target, set()).add(relative)
-    result = {}
-    for target, files in per_target.items():
-        result[target] = {name: digest(ROOT / name) for name in sorted(files)}
+        compile_commands = json.loads(path.read_text(encoding="utf-8"))
+        per_target: dict[str, set[str]] = {}
+        for entry in compile_commands:
+            output = entry.get("output", "")
+            marker = "CMakeFiles/"
+            if marker not in output:
+                continue
+            target = output.split(marker, 1)[1].split(".dir/", 1)[0]
+            target = aliases.get(target, target)
+            source = Path(entry["file"]).resolve()
+            try:
+                relative = source.relative_to(ROOT).as_posix()
+            except ValueError:
+                continue
+            if relative.startswith(("domains/", "components/")):
+                per_target.setdefault(target, set()).add(relative)
+        for target, files in per_target.items():
+            result[target] = {name: digest(ROOT / name)
+                              for name in sorted(files)}
     return result
+
+
+def zephyr_workspace() -> Path | None:
+    env = os.environ.get("ZEPHYR_KERNEL_DIR", "")
+    if not env:
+        return None
+    workspace = Path(env).resolve()
+    return workspace if (workspace / ".west/config").is_file() else None
+
+
+def build_zephyr(build: Path, workspace: Path) -> bool:
+    config = configparser.ConfigParser()
+    config.read(workspace / ".west/config")
+    env = os.environ.copy()
+    if "ZEPHYR_BASE" not in env:
+        manifest = config.get("manifest", "path", fallback="")
+        if not manifest:
+            return False
+        env["ZEPHYR_BASE"] = str(workspace / manifest)
+    zbuild = build / "zephyr"
+    if run([sys.executable, "-m", "west", "build", "-b", "b_u585i_iot02a",
+            "-d", str(zbuild), "-s", str(ROOT / "tests/platform/zephyr")],
+           cwd=workspace, env=env) != 0:
+        return False
+    elf = zbuild / "zephyr/zephyr.elf"
+    if not elf.is_file():
+        return False
+    shutil.copy2(elf, build / "stm32u5_zephyr.elf")
+    return True
 
 
 def main() -> int:
@@ -97,6 +138,10 @@ def main() -> int:
     if run(commanded) != 0 or run(["cmake", "--build", str(build)]) != 0:
         print("FAIL matrix build")
         return 1
+    zephyr = zephyr_workspace()
+    if zephyr is not None and not build_zephyr(build, zephyr):
+        print("FAIL matrix build: Zephyr image")
+        return 1
 
     expected = []
     for name, soc, rtos, _kind in IMAGES:
@@ -117,6 +162,9 @@ def main() -> int:
                     or not (rtthread / "src/thread.c").is_file()):
                 print(f"SKIP {name}: RT-Thread kernel absent")
                 continue
+            if rtos == "zephyr" and zephyr is None:
+                print(f"SKIP {name}: Zephyr workspace absent")
+                continue
             print(f"FAIL {name}: ELF missing")
             return 1
         expected.append((name, soc, rtos, elf))
@@ -129,7 +177,7 @@ def main() -> int:
         else:
             print(f"ok {name}: SoC primitives and {rtos} glue linked")
 
-    if args.strict and len(expected) < 5:
+    if args.strict and len(expected) < len(IMAGES):
         print("FAIL strict: not every live RTOS image was built")
         failures += 1
 

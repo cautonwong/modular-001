@@ -158,11 +158,11 @@ def document(elf_budgets: dict | None = None,
                     {
                         "item": "external RTOS kernels",
                         "status": "pending_tool",
-                        "reason": "Zephyr and RTEMS kernels are "
-                                  "external checkouts not fetched by CI; their "
-                                  "entries compile against native stubs, while "
-                                  "FreeRTOS, ThreadX, uC/OS-III and RT-Thread "
-                                  "build live",
+                        "reason": "RTEMS needs an external arm-rtems toolchain "
+                                  "and upstream stm32u5 BSP checkout absent "
+                                  "from CI; its entry compiles against native "
+                                  "stubs, while FreeRTOS, ThreadX, uC/OS-III, "
+                                  "RT-Thread and Zephyr build live",
                     },
                     {
                         "item": "ESAM and DLMS end-to-end wiring",

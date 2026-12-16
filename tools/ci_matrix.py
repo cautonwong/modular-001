@@ -182,6 +182,31 @@ def ucos3_kernel_dir(root: Path) -> str:
     return ""
 
 
+def zephyr_workspace_dir(root: Path) -> str:
+    """Resolve the external Zephyr 4.3.0 workspace without manual setup.
+
+    Order: ZEPHYR_KERNEL_DIR, then zephyr-ws or zephyr-ws-min beside any
+    registered git worktree (for example <worktrees>/zephyr-ws).
+    """
+    env = os.environ.get("ZEPHYR_KERNEL_DIR", "")
+    if env:
+        return env
+    listed = subprocess.run(
+        ["git", "-C", str(root), "worktree", "list", "--porcelain"],
+        capture_output=True, text=True, check=False)
+    if listed.returncode == 0:
+        for line in listed.stdout.splitlines():
+            if not line.startswith("worktree "):
+                continue
+            parent = Path(line.split(" ", 1)[1]).parent
+            for name in ("zephyr-ws", "zephyr-ws-min",
+                         "worktrees/zephyr-ws", "worktrees/zephyr-ws-min"):
+                candidate = parent / name
+                if (candidate / ".west/config").is_file():
+                    return str(candidate)
+    return ""
+
+
 def rtthread_kernel_dir(root: Path) -> str:
     """Resolve the external RT-Thread 5.1.0 checkout without manual setup.
 
@@ -400,7 +425,8 @@ def main() -> int:
         return 1
     for variable, resolver in (
             ("RTTHREAD_KERNEL_DIR", rtthread_kernel_dir),
-            ("UCOS3_KERNEL_DIR", ucos3_kernel_dir)):
+            ("UCOS3_KERNEL_DIR", ucos3_kernel_dir),
+            ("ZEPHYR_KERNEL_DIR", zephyr_workspace_dir)):
         if not os.environ.get(variable):
             resolved = resolver(root)
             if resolved:

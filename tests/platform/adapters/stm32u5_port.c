@@ -1,6 +1,6 @@
 #include "soc_port.h"
 
-#include "soc.h"
+#include "../../../infra/soc/st/stm32u5/soc.h"
 
 uint32_t soc_lptim_raw(void)
 {

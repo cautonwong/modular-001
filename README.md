@@ -7,7 +7,7 @@
 - 主语言为 C，并包含少量 Python、Assembly、CMake、C++ 和 Go。
 - 已落地领域、应用、协议、服务、基础设施和产品 target 分层。
 - 固件产品覆盖 6 个 target：`stategrid_single`、`idis_single`、`bms_pcs_dualcore`、`rn8615_dualcore`、`arc_diag_node`、`rnc406_ref`，分布在 Cortex-M0、Cortex-M33 与 RV32 SoC。
-- 产品运行时由 `product.toml` 声明，当前产品覆盖裸机、FreeRTOS、ThreadX 与 RT-Thread（`bms_pcs_dualcore` core0）；多 RTOS 平台矩阵中 FreeRTOS、ThreadX、uC/OS-III 与 RT-Thread 实构建，Zephyr、RTEMS 目前为入口契约编译。host 是仿真 target。
+- 产品运行时由 `product.toml` 声明，当前产品覆盖裸机、FreeRTOS、ThreadX 与 RT-Thread（`bms_pcs_dualcore` core0）；多 RTOS 平台矩阵中 FreeRTOS、ThreadX、uC/OS-III、RT-Thread 与 Zephyr 实构建，RTEMS 目前为入口契约编译。host 是仿真 target。
 - 业务组件和平台组件通过 `product.toml` 选择。
 - 持久化兼容、依赖方向、组件归属、Cortex-M0/Cortex-M33/RV32 编译和固件链接受自动检查约束。
 

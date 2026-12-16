@@ -18,7 +18,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build gcc clang minisat default-jre-headless \
             gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
-          python3 -m pip install --user cmake==4.2.1
+          python3 -m pip install --user cmake==4.2.1 west==1.5.0 \
+            pyelftools==0.33 anytree==2.13.0 intelhex==2.3.0 ply==3.11 \
+            pykwalify==1.8.0 ruamel.yaml==0.19.1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Check host toolchain
         run: |
@@ -94,12 +96,48 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/uC-OS3-3.08.02"
           git clone --depth 1 --branch v3.08.02 https://github.com/weston-embedded/uC-OS3.git "$RUNNER_TEMP/uC-OS3-3.08.02"
+      - name: Cache Zephyr workspace
+        id: zephyr-workspace
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/zephyr-ws
+          key: zephyr-4.3.0-halstm32-286dd285-cmsis-6
+      - name: Checkout Zephyr workspace
+        if: steps.zephyr-workspace.outputs.cache-hit != 'true'
+        run: |
+          ws="$RUNNER_TEMP/zephyr-ws"
+          rm -rf "$ws"
+          mkdir -p "$ws/.west" "$ws/modules/hal"
+          printf '[manifest]\npath = zephyr-4.3.0\nfile = west.yml\n' > "$ws/.west/config"
+          git clone --depth 1 --branch v4.3.0 https://github.com/zephyrproject-rtos/zephyr.git "$ws/zephyr-4.3.0"
+          clone_module() {
+            name="$1"
+            url="$2"
+            rev="$3"
+            shift 3
+            dir="$ws/modules/hal/$name"
+            git clone -q --filter=blob:none --no-checkout --depth 1 "$url" "$dir"
+            git -C "$dir" fetch -q --depth 1 origin "$rev"
+            git -C "$dir" sparse-checkout init --cone
+            git -C "$dir" sparse-checkout set "$@"
+            git -C "$dir" checkout -q "$rev"
+          }
+          clone_module cmsis https://github.com/zephyrproject-rtos/cmsis.git \
+            512cc7e895e8491696b61f7ba8066b4a182569b8 CMSIS zephyr
+          clone_module cmsis_6 https://github.com/zephyrproject-rtos/CMSIS_6.git \
+            30a859f44ef8ab4dc8f84b03ed586fd16ccf9d74 CMSIS zephyr
+          clone_module stm32 https://github.com/zephyrproject-rtos/hal_stm32.git \
+            286dd285b5bb4fddafdfff27b5405264e5a61bfe \
+            stm32cube/stm32u5xx stm32cube/common_ll dts/st/u5 zephyr lib scripts
       - name: Run verification
         env:
           FREERTOS_KERNEL_DIR: ${{ runner.temp }}/freertos-kernel
           THREADX_KERNEL_DIR: ${{ runner.temp }}/threadx-6.4.3
           RTTHREAD_KERNEL_DIR: ${{ runner.temp }}/rt-thread-5.1.0
           UCOS3_KERNEL_DIR: ${{ runner.temp }}/uC-OS3-3.08.02
+          ZEPHYR_KERNEL_DIR: ${{ runner.temp }}/zephyr-ws
+          ZEPHYR_TOOLCHAIN_VARIANT: cross-compile
+          CROSS_COMPILE: ${{ runner.temp }}/zephyr-sdk-1.0.1/arm-zephyr-eabi/bin/arm-zephyr-eabi-
           HFP_REQUIRE_THREADX: "ON"
         run: ./ci.sh
       - name: Run formal verification

@@ -109,6 +109,7 @@ nd-core|tests/platform/app/main_freertos.c
 nd-core|tests/platform/app/main_rtthread.c
 nd-core|tests/platform/app/main_threadx.c
 nd-core|tests/platform/app/main_ucos3.c
+nd-core|tests/platform/app/main_zephyr.c
 nd-core|tests/platform/app/smoke.c
 nd-core|tests/platform/app/smoke.h
 nd-core|tests/platform/app/soc_port.h

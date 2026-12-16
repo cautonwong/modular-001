@@ -4,8 +4,8 @@
 The working tree can contain untracked files that mask a missing tracked
 file. This exports the committed tree and runs the same CI entry point
 there, so the result depends only on what a fresh clone would get. The
-FreeRTOS/ThreadX kernels are explicit external checkouts, so the working
-tree's paths are forwarded when the environment does not name one.
+external RTOS kernels are explicit checkouts, so the working tree's paths are
+forwarded when the environment does not name one.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_matrix import (rtthread_kernel_dir, threadx_kernel_dir,
-                       ucos3_kernel_dir)
+                       ucos3_kernel_dir, zephyr_workspace_dir)
 
 
 def export_head(root: Path, dest: Path) -> None:
@@ -76,6 +76,10 @@ def main() -> int:
         if "UCOS3_KERNEL_DIR" not in env and ucos3:
             env["UCOS3_KERNEL_DIR"] = ucos3
             print(f"[clean-clone] external uC/OS-III: {env['UCOS3_KERNEL_DIR']}", flush=True)
+        zephyr = zephyr_workspace_dir(root)
+        if "ZEPHYR_KERNEL_DIR" not in env and zephyr:
+            env["ZEPHYR_KERNEL_DIR"] = zephyr
+            print(f"[clean-clone] external Zephyr: {env['ZEPHYR_KERNEL_DIR']}", flush=True)
         result = subprocess.run(["bash", str(dest / "ci.sh")], cwd=dest, env=env)
         if result.returncode != 0:
             keep = True
