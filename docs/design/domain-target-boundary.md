@@ -199,7 +199,7 @@ PY
 ## 5. D3 / D4 / D5 出口
 
 - **D3 纯规则下沉出口**：从 `targets/metering/idis_single/app/wiring_metering.c` 抽出 brownout delta 计数/饱和加法（以及 `brownout_count_pulse` 的槽位 fold 纯规则）到 `domains/common/brownout_delta`；target 只保留测量、pulse store、能量账与硬件存储绑定；不得引入平台/OS 头或改变持久化字节；目标文件 LOC 下降，domain 单测 + IDIS unit/acceptance/ELF 预算全部通过。D3 已完成，见第 7 节。
-- **D4 可变全局清理出口**：以第 3.2 节 32 条 / 10 文件为输入，逐文件分类为“可消除”与“必要静态（RTOS 内核/任务栈/TCB 或组合根静态根存储）”；按文件小批次清理，每批 `mutable_globals_baseline` 净减少、无新增 exception、`domains/` 与 `components/` 保持 0，必要静态条目在台账逐条写理由且总数非增，全量门禁通过。
+- **D4 可变全局清理出口**：以第 3.2 节 32 条 / 10 文件为输入，逐文件分类为“可消除”与“必要静态（RTOS 内核/任务栈/TCB 或组合根静态根存储）”；按文件小批次清理，每批 `mutable_globals_baseline` 净减少、无新增 exception、`domains/` 与 `components/` 保持 0，必要静态条目在台账逐条写理由且总数非增，全量门禁通过。D4 已完成，见第 8 节。
 - **D5 板级受控复制一致性出口**：保留两 target 各自 `board/`、不共享驱动框架；新增静态/契约漂移检查（引脚、时钟、存储布局、启动行为、EEPROM `page_write_ms`/页参数、总线模式），输出 intentional-diff 清单；检查器自检负例通过；两产品构建、验收和 ELF 预算通过，且无 `board_ops` 或运行期分发。
 - D1 只落台账与可复核脚本/命令，不改代码/预算/测试；D2 冻结/漂移门禁已接入，见第 6 节。
 
@@ -240,3 +240,41 @@ PY
 - 调用方：`wiring_metering.c` 调用 `nd_brownout_delta_count_pulse(..., direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u)`；`wiring_power.c` 的 `brownout_seed_live` 调用 `nd_brownout_delta_merge_lanes`，`brownout_recover` 的 energy/journal 绑定保持不变；`wiring_state.h` 删除两条 target 私有规则声明；`test_idis_wiring_power.c` 的替身改为调用 domain API，原 9 用例保留。
 - LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。当时四树 447 files / 87,505 LOC（当前值见 3.1）；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
 - 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 未改 D4/D5 代码；D4/D5 未开始。
+
+## 8. D4 可变全局清理落地状态（已完成）
+
+- 批次与数字（entries/files）：
+
+| 时点 | IDIS | stategrid | 四树合计 | 全仓 |
+| --- | ---: | ---: | ---: | ---: |
+| D4 输入（D1 3.2） | 21 / 6 | 11 / 4 | 32 / 10 | 107 / 45 |
+| 第 1 批（`78f7a522`，IDIS） | 9 / 2 | 11 / 4 | 20 / 6 | 95 / 41 |
+| 第 2 批（`2ea7aeaa`，stategrid） | 9 / 2 | 2 / 1 | 11 / 3 | 86 / 38 |
+
+- `domains/` 与 `components/` 保持 0；`tools/mutable_globals_exceptions.txt` 无新增计量树条目；`tools/mutable_globals_baseline.txt` 全程只有移除和行号漂移。
+- D2 漂移门禁 `MUTABLE_LIMITS` 与自检 fixture 已同步为 stategrid `2/1`、idis `9/2`、profiles `0/0` and `0/0`；`protocol645/upgrade_645_97.c` 的 const 化通过 `domain_target_drift_allowlist.txt` 登记（文件集合/逻辑行未变），D2 扫描输出 `stategrid 2/1, idis 9/2, profiles 0/0 and 0/0`。
+- 32 → 11 逐文件变化：
+  - `idis_single/app/board_ports.c`：`board_buffers` 移入既有 `nd_idis_board_state_t`（flash_sector、uart_fifo、uart_fifo_buffer），`board_ir_read` 接收 board state；1 → 0。
+  - `idis_single/app/entry_baremetal.c`：`systick_ticks` 移入 `idis_power_state_t::systick_ticks`；1 → 0。
+  - `idis_single/app/entry_freertos.c`：`critical_pending`/`save_queue_storage` 移入 `idis_power_state_t`；`save_queue`/`save_done` 改为由静态 queue/semaphore 存储地址派生句柄；`save_queue_buffer`/`save_done_buffer` 与六个任务栈/TCB 保留为必要 FreeRTOS 静态存储（`xTaskCreateStatic`/`xQueueCreateStatic`/`xSemaphoreCreateBinaryStatic` 要求，无 heap）；12 → 8。
+  - `idis_single/app/time_link_instance.c`：`ndv_time_link_instance` 移入 `nd_idis_board_state_t::time_link`，该文件保留 `nd_idis_board_time_link()` 访问器；1 → 0。
+  - `idis_single/app/wiring_state.c`：四个产品状态对象聚合为单一受限根 `idis_root_state_t`，沿用既有 `g_idis_storage_state` 符号（避免新增全局），accessors 不变；4 → 1。
+  - `idis_single/board/board_esam.c`：`esam_storage`/`esam` 移入 `nd_idis_board_state_t`；2 → 0。
+  - `stategrid_single/app/metering_energy_adapter.c`：`state_buffer`/`energy`/`ledger` 移入既有 `stategrid_context_t`（arena 由 `__nd_malloc` 清零），reset 通过 instance；3 → 0。
+  - `stategrid_single/app/stategrid_meter_entry.c`：`link_4851`/`link_plc`/`link_ir` 移入 `stategrid_context_t::dl698_links[3]`，`ctx_645_server` 移入 `dl645_link`；`nd_memory`（RAM arena 根）与 `stategrid_board`（板级/组合根状态）保留为必要静态根；6 → 2。
+  - `stategrid_single/board/cpu_v85xxp_isr.c`：`Isr_Function` 移入既有 `stategrid_board_state_t::isr_table`；1 → 0。
+  - `stategrid_single/protocol645/upgrade_645_97.c`：`image_read_id_proc` 改为 `*const` 行指针表，逻辑行未增，D2 allowlist 已登记；1 → 0。
+- 剩余 11 条逐条理由：
+  - `entry_freertos.c` `app_stack`@28：`app_task` 的 FreeRTOS 静态任务栈（832 words），`xTaskCreateStatic` 必须持有可写静态栈。
+  - `entry_freertos.c` `app_tcb`@29：`app_task` 的 `StaticTask_t` 静态 TCB。
+  - `entry_freertos.c` `worker_stack`@30：`worker_task` 的静态任务栈（512 words）。
+  - `entry_freertos.c` `worker_tcb`@31：`worker_task` 的 `StaticTask_t` 静态 TCB。
+  - `entry_freertos.c` `idle_stack`@32：idle 任务静态栈（`configMINIMAL_STACK_SIZE`），由 `vApplicationGetIdleTaskMemory` 提供。
+  - `entry_freertos.c` `idle_tcb`@33：idle 任务 `StaticTask_t` TCB。
+  - `entry_freertos.c` `save_queue_buffer`@34：`xQueueCreateStatic` 的 `StaticQueue_t` 存储（queue 控制块地址即句柄）。
+  - `entry_freertos.c` `save_done_buffer`@35：`xSemaphoreCreateBinaryStatic` 的 `StaticSemaphore_t` 存储。
+  - `wiring_state.c` `g_idis_storage_state`@5：唯一受限组合根根聚合（comm/metering/storage/power），沿用既有符号避免新增可变全局；被四个 accessor 持久引用。
+  - `stategrid_meter_entry.c` `nd_memory`@559：`__no_init` RAM arena 后备数组，所有实例/资源块从该可写 arena 分配，不能 const。
+  - `stategrid_meter_entry.c` `stategrid_board`@561：唯一板级/组合根状态（硬件驱动状态、显示/队列/时间链路、ISR 表与 app 绑定），不能 const。
+- 持久化字节/布局与 D5 板级行为未改；未迁 profiles、未引入统一驱动模型；D5 未开始。
+- 最终门禁与预算证据：`./ci.sh` 全绿（`== all targets ok ==`；环境：Zephyr workspace + 离线 west/PYTHONPATH + cross-compile 工具链）；host ctest 188/188、strict ASan/UBSan 186/186、IDIS 验收 17/17；IDIS 4 固件 ROM 90,120 / 91,708 / 96,144 / 96,696 B 与 RAM+stack 41,900 / 43,444 / 47,968 / 50,520 B；stategrid ROM 191,652 B（raw limit 191,524 + 128 tolerance）/ static RAM 24,800 B / stack 1,412 B / RAM+stack 26,212 B = 80.0%（2 B ENDSTATE 余量）；`check_elf_budgets.py` 全 18 镜像与 `generate_status_report.py --verify` 通过；`FORMAL_JOBS=2 tools/check_formal.sh --strict` → `formal: ok`（brownout delta 251、pulse header 1863 properties）；evidence revisions `adapters-rewrite 47` / `acceptance-matrix 60`；`user_alloc_baseline.txt` 因 `legacy_energy_store.c energy` 符号消失而清空并同步（0 entries）；`mutable globals ok (86 entries in 38 files, 28 in headers)`；D2 drift 扫描通过（frozen 91 / 24,671；stategrid 2/1、idis 9/2、profiles 0/0 ×2）。首次 `./ci.sh` 仅因上述 `user_alloc_baseline` 旧条目与随之未生成的 `elf-budgets.json` 失败，更新后第二次全量通过。

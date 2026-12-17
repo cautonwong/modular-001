@@ -25,7 +25,7 @@
 - 形式化：16 个 CBMC harness、18 个变异负例、6 个 TLA+ 模型、6 个 trace
   replay、9 个 libFuzzer 目标（各 10,000 runs）；0 个 Frama-C/Eva harness、
   0 个 Lean 模块（已退役），`formal: ok`。
-- 棘轮：可变全局 107 条（45 文件，28 在头文件）；转换告警 0；unused-result
+- 棘轮：可变全局 86 条（38 文件，28 在头文件）；转换告警 0；unused-result
   丢弃 0；`infra/boot/` 之外 extern 0 条（13 条 / 6 文件全在 `infra/boot/`）；
   宽目录 0（84 个前缀族）；product-link 源例外 0 条；reachability 例外 0 条；
   `shortcut:` 4 条。
@@ -58,7 +58,7 @@
 
 ## 4. P0 近期（守住绿色 + 还债）
 
-1. **烧可变全局：107 → 0。** 当前 107 条（45 文件，28 在头文件）；每批跑
+1. **烧可变全局：86 → 0。** 当前 86 条（38 文件，28 在头文件）；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
 2. **ROM 账。** 按 100 KiB 预算，IRQ 有效上限 96,696 B（raw limit 96,568 B +
    128 B LTO tolerance；余量 0 B；距 102,400 B 硬上限 5,704 B），新固件功能先
