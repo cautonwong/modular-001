@@ -62,6 +62,7 @@ nd-profiles-idis|targets/metering/idis_single/tests/unit/test_profile_store.c
 nd-profiles-idis|targets/metering/idis_single/tests/unit/test_profile_store_read_count.c
 nd-profiles-idis|targets/metering/idis_single/tests/unit/test_profile_wear.c
 nd-profiles-idis|targets/metering/idis_single/tests/unit/test_sector_store_window.c
+nd-profiles-idis|targets/metering/idis_single/tests/unit/test_idis_wiring_power.c
 product-metering-stategrid|targets/metering/stategrid_single/tests/unit/metering_energy_harness.h
 product-metering-stategrid|targets/metering/stategrid_single/tests/unit/test_composition_metering.c
 product-metering-stategrid|targets/metering/stategrid_single/tests/unit/test_file_persistence.c
@@ -213,6 +214,7 @@ nd-core|tests/unit/test_freeze_sequence.c
 nd-core|tests/unit/test_freeze_storage.c
 nd-core|tests/unit/test_generic_event.c
 nd-core|tests/unit/test_host_composition.c
+nd-profiles-idis|tests/unit/test_idis_app_core.c
 nd-profiles-idis|tests/unit/test_idis_board_eeprom_state.c
 nd-profiles-idis|tests/unit/test_idis_board_esam_state.c
 nd-profiles-idis|tests/unit/test_idis_board_flash_state.c

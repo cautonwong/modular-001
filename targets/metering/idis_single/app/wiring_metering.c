@@ -208,12 +208,21 @@ void accumulate_energy(void)
             nd_ic_register_activation_tariff(&idis_metering()->objects.activation);
         nd_pulse_store_t *store =
             nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
+        uint32_t generation = nd_pulse_store_journal_generation(store);
         idis_metering()->energy_appends_pending = 1;
         for (uint32_t pulse = 0; pulse < pulses; pulse++) {
             /* Each append programs flash, and FULL commits before retrying. */
             mcu_clear_watchdog();
-            if (nd_idis_energy_pulse(idis_metering()->objects.energy, store, direction,
-                                     tariff) != 0) {
+            int result = nd_idis_energy_pulse(idis_metering()->objects.energy,
+                                              store, direction, tariff);
+            uint32_t next_generation =
+                nd_pulse_store_journal_generation(store);
+            if (next_generation != generation) {
+                /* A FULL commit folded the earlier pulses into a new base. */
+                nd_brownout_delta_init(&idis_storage()->brownout_delta);
+                generation = next_generation;
+            }
+            if (result != 0) {
                 idis_metering()->energy_commit_pending = 1;
             } else {
                 brownout_count_pulse(direction, tariff);

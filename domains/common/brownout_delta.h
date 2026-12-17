@@ -63,4 +63,10 @@ int nd_brownout_delta_decode(const void *bytes, size_t length,
 const nd_brownout_delta_t *nd_brownout_delta_newest(
     const nd_brownout_delta_t *first, const nd_brownout_delta_t *second);
 
+/* tail_rsv[0..3] carries the pulse-store base generation at capture time in
+ * little-endian order. Zero means no recorded checkpoint (legacy record). */
+void nd_brownout_delta_set_base_generation(nd_brownout_delta_t *delta,
+                                           uint32_t generation);
+uint32_t nd_brownout_delta_base_generation(const nd_brownout_delta_t *delta);
+
 #endif

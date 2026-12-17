@@ -765,6 +765,20 @@ static const nd_pulse_store_ops_t journal_ops = {
     .commit = journal_commit,
 };
 
+uint32_t nd_pulse_store_journal_generation(const nd_pulse_store_t *store)
+{
+    nd_pulse_journal_t *journal;
+
+    if (store == NULL || store->ops != &journal_ops || store->ctx == NULL) {
+        return 0u;
+    }
+    journal = (nd_pulse_journal_t *)store->ctx;
+    if (attach(journal) != 0 || journal->has_base == 0u) {
+        return 0u;
+    }
+    return journal->generation;
+}
+
 nd_pulse_status_t nd_pulse_store_append(nd_pulse_store_t *store, uint8_t lane)
 {
     if (store == NULL || store->ops == NULL) {

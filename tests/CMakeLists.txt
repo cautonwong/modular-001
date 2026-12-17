@@ -559,6 +559,24 @@ target_sources(test_idis_board_flash_state PRIVATE
     ${BLADE_ROOT}/targets/metering/idis_single/app/board_ports.c
     ${BLADE_ROOT}/targets/metering/idis_single/board/board_flash.c
 )
+target_sources(test_idis_app_core PRIVATE
+    ${BLADE_ROOT}/targets/metering/idis_single/app/app_core.c
+)
+target_sources(test_idis_wiring_power PRIVATE
+    ${BLADE_ROOT}/targets/metering/idis_single/app/wiring_power.c
+    ${BLADE_ROOT}/targets/metering/idis_single/app/app_core.c
+    ${BLADE_ROOT}/targets/metering/idis_single/app/wiring_state.c
+)
+target_include_directories(test_idis_wiring_power PRIVATE
+    ${BLADE_ROOT}/targets/metering/idis_single/app
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
+)
+target_compile_options(test_idis_wiring_power PRIVATE
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
+)
 target_include_directories(test_idis_board_flash_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500

@@ -112,7 +112,8 @@ echo "== cbmc: brownout delta =="
 if need cbmc; then
     # 128-byte record plus the 8-bit CRC loop; --unwind 130 covers init,
     # seal, decode and the 124-position corruption loop.
-    cbmc_check "brownout delta" 172 \
+    # STEP1 rework: base-generation accessors add 55 properties (172 -> 227).
+    cbmc_check "brownout delta" 227 \
         "$ROOT/formal/cbmc/brownout_delta.c" \
         "$ROOT/domains/common/brownout_delta.c" \
         -I "$ROOT" \
@@ -236,7 +237,8 @@ if need cbmc; then
     # properties (1770 -> 1786); the proof still reports 0 failed.
     # INTERROGATE 2026-12-09 P1-F3: the NOR ahead-media reconciliation adds
     # 42 properties (1786 -> 1828); the proof still reports 0 failed.
-    cbmc_check "pulse header parsers" 1828 \
+    # STEP1 rework: journal-generation query adds 35 properties (1828 -> 1863).
+    cbmc_check "pulse header parsers" 1863 \
         "$ROOT/formal/cbmc/pulse_headers.c" -I "$ROOT" \
         --nondet-static --unwind 16 --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \

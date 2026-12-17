@@ -219,7 +219,10 @@ void board_flash_init(nd_idis_board_state_t *state)
         return;
     }
     (void)board_flash(state);
-    /* Off until the board bus measurement; FreeRTOS also needs a store lock. */
+    /* Decision (step 1): keep the read-through window off until a board bus
+     * measurement exists and a store-level lock covers the second actor.
+     * The FreeRTOS app/worker same-priority discipline serializes storage
+     * access today; do not flip this without landing that lock. */
     nd_sector_store_init(&state->flash_store, state, flash_read, flash_erase,
                          flash_write, BOARD_FLASH_SIZE, BOARD_FLASH_SECTOR,
                          board_buffers.flash_sector, 0);

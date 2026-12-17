@@ -121,6 +121,9 @@ typedef struct {
     uint32_t last_save;
     nd_idis_board_state_t board;
     nd_brownout_delta_t brownout_delta;
+    /* Snapshot handed to the async EEPROM state machine; live pulse counting
+     * keeps mutating brownout_delta while the page write is in flight. */
+    nd_brownout_delta_t brownout_commit;
     nd_eeprom_async_storage_t brownout_storage;
     nd_eeprom_async_t *brownout_op;
     nd_eeprom_t *brownout_dev;
@@ -141,6 +144,12 @@ typedef struct {
     nd_relay_feedback_state_t relay_feedback;
     uint8_t relay_feedback_seconds;
     int battery_low;
+    /* A power-loss critical save waits for the 128 B async delta commit so
+     * the shared EEPROM bus has a single owner. */
+    uint8_t critical_save_deferred;
+    /* Set when EVT_BROWNOUT was posted and cleared by brownout_capture();
+     * while set, no deferred critical save may run before the event handler. */
+    uint8_t brownout_event_pending;
     nd_app_core_t core;
 } idis_power_state_t;
 
@@ -187,7 +196,7 @@ void accumulate_energy(void);
 void accumulate_demand(void);
 uint16_t brownout_count_add(uint16_t current, uint32_t add);
 void brownout_count_pulse(nd_energy_direction_t direction, uint8_t tariff);
-void brownout_seed(void);
+int brownout_seed(void);
 int brownout_capture(void);
 void brownout_step(void);
 void request_critical_save(void);

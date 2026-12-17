@@ -145,6 +145,7 @@ int save_energy_book(void *ctx)
         board_store_port(&idis_storage()->board), EEPROM_ENERGY);
     if (result == 0) {
         idis_metering()->energy_appends_pending = 0;
+        nd_brownout_delta_init(&idis_storage()->brownout_delta);
     }
     mcu_clear_watchdog();
     return result;
@@ -161,6 +162,7 @@ void idis_app_save_critical_now(void)
                nd_pulse_store_port(&idis_storage()->energy_pulse_storage), eeprom,
                EEPROM_ENERGY) == 0) {
         idis_metering()->energy_appends_pending = 0;
+        nd_brownout_delta_init(&idis_storage()->brownout_delta);
     }
     (void)nd_ic_demand_save(idis_metering()->objects.demand, eeprom, EEPROM_DEMAND);
     (void)nd_ic_extended_save(idis_metering()->objects.max_demand, eeprom, EEPROM_MAX_DEMAND);

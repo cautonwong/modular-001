@@ -21,8 +21,13 @@ static int handle_event(nd_app_core_t *core, const nd_rtc_event_t *event)
         core->last_effects = nd_power_fsm_dispatch(
             core->power, &power_event, nd_rtc_events_empty(core->events));
         if ((core->last_effects & ND_POWER_EFFECT_COMMIT_DELTA) != 0u
-            && core->brownout_capture != NULL) {
-            (void)core->brownout_capture();
+            && core->brownout_capture != NULL
+            && core->brownout_capture() == 0) {
+            /* Capture failed before an async job existed; release the FSM
+             * latch so AC restore and the deferred critical save can proceed. */
+            power_event.kind = ND_POWER_EVENT_DELTA_COMMITTED;
+            core->last_effects = nd_power_fsm_dispatch(
+                core->power, &power_event, nd_rtc_events_empty(core->events));
         }
         break;
     case EVT_CLOCK_FAULT:

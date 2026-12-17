@@ -183,16 +183,20 @@ static void test_a_day_of_pulses_and_saves_never_erases(void)
 
 static void test_journal_wrap_commits_exactly_once(void)
 {
+    TEST_ASSERT_EQUAL_UINT32(1u, nd_pulse_store_journal_generation(store));
     for (uint32_t pulse = 0; pulse < LANE_BITS; pulse++) {
         TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_pulse(
                                      book, store, ND_ENERGY_FORWARD, 1u));
     }
     TEST_ASSERT_EQUAL_UINT32(0, block.erase_calls);
 
-    /* The next pulse finds the lane full: one commit, then the retry. */
+    /* The next pulse finds the lane full: one commit, then the retry. The
+     * synchronous FULL auto-commit advances the base generation, which is
+     * the signal the brownout live-delta baseline uses to reset. */
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_pulse(
                                  book, store, ND_ENERGY_FORWARD, 1u));
     TEST_ASSERT_EQUAL_UINT32(1, block.erase_calls);
+    TEST_ASSERT_EQUAL_UINT32(2u, nd_pulse_store_journal_generation(store));
     TEST_ASSERT_EQUAL_UINT32(JOURNAL_BYTES, block.erase_bytes);
     TEST_ASSERT_EQUAL_UINT32(JOURNAL_BYTES / SECTOR_BYTES,
                              block.erase_bytes / SECTOR_BYTES);

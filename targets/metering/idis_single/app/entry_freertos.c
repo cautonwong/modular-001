@@ -38,6 +38,14 @@ static QueueHandle_t save_queue;
 static SemaphoreHandle_t save_done;
 static volatile uint8_t critical_pending;
 
+/* Single app_core timebase producer: the scheduler tick runs in SysTick
+ * context, mirroring the bare-metal SysTick_Handler path. app_task keeps the
+ * legacy ndv_timer_tick call, but never advances the app_core timebase. */
+void vApplicationTickHook(void)
+{
+    app_core_tick_from_isr(idis_app_core());
+}
+
 uint32_t idis_runtime_uptime_seconds(void)
 {
     return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);

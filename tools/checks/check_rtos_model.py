@@ -32,6 +32,7 @@ CONFIG_EXPECTED = {
     "configSUPPORT_DYNAMIC_ALLOCATION": "0",
     "configSUPPORT_STATIC_ALLOCATION": "1",
     "configUSE_TICKLESS_IDLE": "1",
+    "configUSE_TICK_HOOK": "1",
     "configCHECK_FOR_STACK_OVERFLOW": "2",
     "configMAX_SYSCALL_INTERRUPT_PRIORITY": "0xC0u",
 }
@@ -56,6 +57,7 @@ SELF_CHECK_CONFIG = """
 #define configSUPPORT_DYNAMIC_ALLOCATION 0
 #define configSUPPORT_STATIC_ALLOCATION 1
 #define configUSE_TICKLESS_IDLE 1
+#define configUSE_TICK_HOOK 1
 #define configCHECK_FOR_STACK_OVERFLOW 2
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY 0xC0u
 """
@@ -157,6 +159,10 @@ def check_target(target: Path) -> list[str]:
                         macros(config.read_text(encoding="utf-8")),
                         CONFIG_EXPECTED)
     task_text = tasks.read_text(encoding="utf-8")
+    if ("vApplicationTickHook" not in task_text
+            or "app_core_tick_from_isr(idis_app_core())" not in task_text):
+        failures.append(f"{rel}/entry_freertos.c: missing the single "
+                        "app_core timebase producer in vApplicationTickHook")
     failures += compare(f"{rel}/entry_freertos.c", macros(task_text),
                         TASK_EXPECTED)
     failures += app_task_failures(f"{rel}/entry_freertos.c", task_text)

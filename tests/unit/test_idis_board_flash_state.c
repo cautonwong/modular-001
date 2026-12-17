@@ -352,6 +352,7 @@ static void test_store_port_is_bound_to_state(void)
     memset(&state, 0, sizeof(state));
     board_flash_init(&state);
     TEST_ASSERT_NOT_NULL(state.flash);
+    TEST_ASSERT_EQUAL_UINT8(0, state.flash_store.window_enabled);
     TEST_ASSERT_EQUAL_PTR(nd_sector_store_port(&state.flash_store),
                           board_flash_port(&state));
 }

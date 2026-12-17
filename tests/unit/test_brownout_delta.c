@@ -96,6 +96,26 @@ static void test_generation_comparison_wraps(void)
     TEST_ASSERT_EQUAL_PTR(&second, nd_brownout_delta_newest(&first, &second));
 }
 
+static void test_base_generation_round_trip(void)
+{
+    uint8_t bytes[ND_BROWNOUT_DELTA_BYTES];
+    nd_brownout_delta_t decoded;
+
+    fill(&first, 3u, 1u);
+    nd_brownout_delta_set_base_generation(&first, 0x12345678u);
+    nd_brownout_delta_seal(&first);
+    TEST_ASSERT_EQUAL_UINT32(0x12345678u,
+                             nd_brownout_delta_base_generation(&first));
+    memcpy(bytes, &first, sizeof(bytes));
+    TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_decode(bytes, sizeof(bytes),
+                                                      &decoded));
+    TEST_ASSERT_EQUAL_UINT32(0x12345678u,
+                             nd_brownout_delta_base_generation(&decoded));
+    bytes[offsetof(nd_brownout_delta_t, tail_rsv) + 1u] ^= 0x01u;
+    TEST_ASSERT_EQUAL_INT(-1, nd_brownout_delta_decode(bytes, sizeof(bytes),
+                                                       &decoded));
+}
+
 static void test_write_budget_formula(void)
 {
     TEST_ASSERT_EQUAL_UINT32(6u, ND_BROWNOUT_MAX_WRITE_MS(5u, 128u));
@@ -112,6 +132,7 @@ int main(void)
     RUN_TEST(test_crc_rejects_each_payload_change);
     RUN_TEST(test_newest_prefers_the_higher_generation);
     RUN_TEST(test_generation_comparison_wraps);
+    RUN_TEST(test_base_generation_round_trip);
     RUN_TEST(test_write_budget_formula);
     return UNITY_END();
 }

@@ -105,3 +105,26 @@ uint32_t nd_brownout_delta_write_ms(uint32_t page_write_ms,
     }
     return ND_BROWNOUT_MAX_WRITE_MS(page_write_ms, page_bytes);
 }
+
+void nd_brownout_delta_set_base_generation(nd_brownout_delta_t *delta,
+                                           uint32_t generation)
+{
+    if (delta == NULL) {
+        return;
+    }
+    delta->tail_rsv[0] = (uint8_t)generation;
+    delta->tail_rsv[1] = (uint8_t)(generation >> 8);
+    delta->tail_rsv[2] = (uint8_t)(generation >> 16);
+    delta->tail_rsv[3] = (uint8_t)(generation >> 24);
+}
+
+uint32_t nd_brownout_delta_base_generation(const nd_brownout_delta_t *delta)
+{
+    if (delta == NULL) {
+        return 0u;
+    }
+    return (uint32_t)delta->tail_rsv[0]
+           | ((uint32_t)delta->tail_rsv[1] << 8)
+           | ((uint32_t)delta->tail_rsv[2] << 16)
+           | ((uint32_t)delta->tail_rsv[3] << 24);
+}

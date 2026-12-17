@@ -15,7 +15,7 @@ FreeRTOS 共用同一个 `app/`，stategrid 是裸机，不在本文范围。依
 | 上下文 | 做什么 | 约束 |
 | --- | --- | --- |
 | IR UART ISR | 读字节、写 rx FIFO、清标志、给出完成信号量 | 不阻塞、不调用非 ISR-safe API；不碰 flash/EEPROM |
-| 计量/秒中断 | 秒计数、脉冲累计 | 只置状态；持久化在任务里做 |
+| 计量/秒中断 | 秒计数、脉冲累计；`vApplicationTickHook` 更新 `app_core` 时基与事件环 | 只置状态；持久化在任务里做；`app_core_tick_from_isr` 在 SysTick 中是唯一 timebase 生产者 |
 | app task（优先级 3） | 10 ms tick：`app_poll_once`、`idis_app_second_step`、对象读写、维护帧 | 唯一的对象修改者；调度的主循环 |
 | worker task（优先级 3，同 app） | `idis_app_save_critical_now` / `idis_app_save_periodic_now`：EEPROM/flash 持久化 | 只在 app 阻塞时运行；长阻塞（擦除 45–400 ms） |
 | idle | FreeRTOS 空闲 | 不喂狗、不做业务；Tickless Idle 门禁见 §4 |
@@ -38,6 +38,7 @@ worker 与 app 同优先级：worker 只在 app 调用 `vTaskDelayUntil` 或等�
 | `configSUPPORT_DYNAMIC_ALLOCATION` | 0 | 任务、队列和信号量全部静态；不编译内核 heap |
 | `configSUPPORT_STATIC_ALLOCATION` | 1 | `xTaskCreateStatic` + `xSemaphoreCreateBinaryStatic` |
 | `configUSE_TICKLESS_IDLE` | 1 | `active_mask` 全零且环空时进入 Tickless Idle |
+| `configUSE_TICK_HOOK` | 1 | SysTick 钩子调用 `app_core_tick_from_isr`，作为 `app_core` 时基的唯一生产者 |
 | `configCHECK_FOR_STACK_OVERFLOW` | 2 | 上下文切换时查 canary；两 lane +72 B |
 | `configMAX_SYSCALL_INTERRUPT_PRIORITY` | 0xC0u | Cortex-M0 内核临界区上限 |
 
@@ -87,6 +88,85 @@ worker 与 app 同优先级是有意的：保存必须相对对象修改原子�
   不进入 WFI。存储、ESAM、UART TX、NPU/IPC 和 UI 通过
   `nd_power_fsm_hold/release` 投票。
 - 唤醒后仍由 32.768 kHz LSE/LPTIM 单调时基记账；Tickless 不应答校时跳变。
+- 第 1 步起 `configUSE_TICK_HOOK=1`，`vApplicationTickHook` 在 SysTick 中调用
+  `app_core_tick_from_isr(idis_app_core())`；这是 `app_core` 时基与
+  `EVT_LPTIM_TICK` 的唯一生产者。`app_task` 仍调用 `ndv_timer_tick` 维护旧
+  定时器链表，但不再推进 `app_core` 时基。
+
+### 4.1 IDIS 运行时与存储闭环（第 1 步）
+
+- 时基：FreeRTOS `vApplicationTickHook` 在 SysTick 上下文走与裸机相同的
+  `app_core_tick_from_isr`；`brownout_capture/step` 使用的 `app_core_now_ms`
+  因此随 10 ms tick 单调更新，`app_task` 不再是第二个生产者。
+- `EVT_BROWNOUT` 生产者：IDIS 板上真实可触发源是 ANA `VDCINDROP` 状态，由
+  `ac_power_off_monitor()` 在 `on_second` 每秒采样一次；当前没有接 LVD/AC-loss
+  硬件中断。只有 power FSM 处于 `RUN_FULL` 且没有 `brownout_op`/
+  `brownout_event_pending`/`critical_save_deferred` 时，`on_second` 才在 AC
+  采样前执行 `accumulate_energy()` / `accumulate_demand()`；检测到 AC 丢失沿
+  时向 `app_core` 投递 `EVT_BROWNOUT` 后立即返回，不再执行 profile/calendar/
+  scheduler 等 flash 尾部工作；之后 AC 仍丢失的每秒只做 AC 轮询并直接返回
+  （不 drain、不跑尾部），AC 恢复后才恢复尾部。`app_core` 的零 OS power FSM
+  进入 `BROWNOUT_SAVING` 并调用 `brownout_capture()`：把当前 128 B delta 快照
+  到 `brownout_commit`（同时写入当时 pulse-store base generation），从 A/B 槽
+  发起异步 EEPROM 写并持有 `ND_ACTIVE_STORAGE`。检测是每秒轮询，不是瞬时
+  LVD 中断；正常秒的投递延迟调度界 = ≤1 s 轮询周期 + 本秒汇总（≤36 个脉冲/秒
+  的 journal 追加，逐脉冲喂狗；位时序 HIL pending）+ 下一个 app tick
+  （≤10 ms）；本秒汇总仍可能遇到 FULL 自动 commit，见下条边界；HIL 仍需验证
+  20 ms hold-up 内的实际行为。
+- 提交顺序：AC 丢失触发的关键保存置 `critical_save_deferred` 并绑定
+  `brownout_event_pending`：在 `EVT_BROWNOUT` 真正被 app 事件循环消费并由
+  `brownout_capture()` 清除 pending 之前，`brownout_step()` 不会提前执行关键
+  保存（即使 P0 环前面还有 `EVT_CLOCK_FAULT` 等事件，也只在事件处理后顺序
+  推进）。异步 delta 写完成（成功或失败）后 `brownout_step()` 释放 hold、在
+  失败时也投递 `DELTA_COMMITTED` 解锁 FSM，然后 flush 延后的关键保存；周期
+  保存和 pending 能量 commit 在 pending/异步 delta 未完成时让路，避免共用
+  EEPROM 总线并发写。异步 EEPROM 页写时间使用
+  `BOARD_EEPROM_PAGE_WRITE_MS = 5 ms`，由 `meter_config.h` 的静态断言约束。
+- 恢复/去重：live delta 记录“自上次能量 base commit 以来接受的脉冲数”；
+  boot 在 `load_persisted()` 之后由 `brownout_seed()` 读取最新有效 A/B delta，
+  与 pulse-store 当前 base generation 对账：只有 generation 仍相等（之后没有
+  关键保存或其他 commit 把脉冲折进 base）才对每 lane 计算
+  `max(delta - journal_replay, 0)` 的缺失尾部，补入能量账并立即 commit 新
+  base（若缺失尾部为 0，不写新 base，保留 generation 并用 journal replay
+  计数重置 live baseline）；generation 已前进的旧 delta 只保留 generation，
+  不重复计入。没有 delta
+  时 live delta 用当前 journal replay 计数初始化，作为下一次快照的基线；任何
+  成功的能量 base commit 后清空 live delta。不同方向/费率逐 lane 对账，重启
+  后缺失的 buffered 尾脉冲进入能量账且不会重复计数。
+- 存储窗口/锁：见 §5，第 1 步明确保持 sector read-through window 关闭，保留
+  单 actor 的发送点纪律，不新增锁代码，也不开启窗口。
+- FULL 自动 commit 边界（AC 丢失同秒仍可能发生）：AC 丢失沿的那个 `on_second`
+  在采样 AC 前仍处于 `RUN_FULL`，`accumulate_energy()` 里的
+  `nd_idis_energy_pulse` 若遇 `ND_PULSE_FULL`（容量或 marker 槽耗尽），会同步
+  调用 `nd_idis_energy_commit`：`write_base` 把 836 B 能量账 blob（12 B header
+  + 836 B + 4 B CRC = 852 B）写入 EEPROM base 槽（0xE800/0xEC00，5 ms 页写下
+  9 次页写，正常页等待 45 ms；每段最多 8 次重试，页等待理论上界
+  9×8×5 ms = 360 ms；EEPROM 的 1 ms `bus_delay` 每次喂狗，但 I2C 事务本身不
+  喂）；随后 `journal_commit` 擦除并重写 16 KiB flash journal（4×4 KiB 扇区，
+  flash driver 每扇区擦除超时 2000 ms、WREN 等待 1 ms，另写 2 个 16 B header
+  各受 100 ms 页超时约束；`board_flash` 的 `bus_delay` 不喂狗，且同步循环不可
+  抢占）。每次 `accumulate_energy()` 最多触发 1 次该 commit（commit 后 journal
+  容量约 63k bit/方向，远大于 ≤36 脉冲/秒；该次调用方向和费率不变，marker 也
+  只会重写一次），然后重试当前脉冲；因此 AC 丢失同秒的 pre-poll drain 最坏
+  调度界 = ≤36 次 journal 追加 + 最多 1 次 FULL 自动 commit（EEPROM 页等待
+  45 ms 正常 / 360 ms 含重试，加 16 KiB flash 擦写与 2 个 header 程序/校验，
+  驱动理论超时上界 4×2000 ms + 2×100 ms；位模拟 I2C/SPI 实际耗时、擦除耗时和
+  WDT 2 s 风险均 HIL pending）。这个路径可以在 AC 丢失投递之前把最坏耗时推高
+  到远超 ≤1 s+10 ms，当前不能声称落在 20 ms hold-up 内；一旦 FSM 离开
+  `RUN_FULL` 或 brownout 保存 pending/active，上面的 guard 会阻止后续 drain
+  和重复 FULL commit。
+- 最坏耗时/超时边界（第 1 步口径）：AC 检测是 `on_second` 每秒一次；检测到
+  AC 丢失后投递 `EVT_BROWNOUT` 到下一次事件循环由 app tick 驱动（裸机立即，
+  FreeRTOS ≤10 ms），投递前的正常秒汇总以 ≤36 个脉冲/秒 journal 追加计，且
+  AC 丢失同秒还需按上一条叠加最多 1 次 FULL 自动 commit 的 45 ms EEPROM 页
+  等待、16 KiB flash 擦写与驱动超时上界（HIL pending，不能声称 ≤1 s+10 ms
+  或 20 ms hold-up）。异步 delta 为 128 B = 4×32 B MATCH + 1 页 WRITE（等待
+  `page_write_ms=5 ms`，按 10 ms tick 取整）+ 4×32 B VERIFY，EEPROM 最多
+  `ND_EEPROM_WRITE_ATTEMPTS=8` 次重试，按 app tick 估算最坏约 54 个 poll
+  ≈540 ms（位模拟 I2C 的实际总线耗时与看门狗最坏间隔仍需 HIL 验证；WDT
+  周期 2 s）；FreeRTOS 临界保存等待上限仍为 2000 ms（超时返回 -1），未完成
+  保存不能声称已验证。上述是调度/重试上界，不是硬件 hold-up 证明；HIL/IAR
+  继续 pending。
 
 ## 5. 共享资源与所有权
 
@@ -98,6 +178,11 @@ worker 与 app 同优先级是有意的：保存必须相对对象修改原子�
 - 一旦出现第二个存储 actor（查询 worker、block session、开启扇区窗口），
   这个纪律失效；必须先有 store 级锁，再开窗口。见
   `docs/design/record-retrieval.md` §3。
+- **第 1 步决策：保持 sector window 关闭，保留单 actor（app/worker 同优先级
+  阻塞点）纪律，不在本轮开启读写窗口。** 理由：板级总线测量仍属 HIL，且开窗
+  必须同时落地覆盖 EEPROM/flash 读、写、擦除的 store 级锁；本轮没有第二个
+  查询 actor。代码在 `board_flash_init` 显式传 `enable_window=0`，并由
+  `test_idis_board_flash_state` 锁定；未来开窗前先实现锁并更新本决策。
 
 ## 6. 看门狗
 

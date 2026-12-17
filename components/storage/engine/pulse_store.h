@@ -30,4 +30,9 @@ int nd_pulse_store_init(nd_pulse_store_storage_t *storage,
                         const nd_pulse_store_config_t *config);
 nd_pulse_store_t *nd_pulse_store_port(nd_pulse_store_storage_t *storage);
 
+/* Committed base generation of the journal engine; 0 for another engine,
+ * no valid base, or an attach fault. Used by the target's brownout recovery
+ * to detect whether a later commit already folded the delta pulses. */
+uint32_t nd_pulse_store_journal_generation(const nd_pulse_store_t *store);
+
 #endif
