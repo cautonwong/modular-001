@@ -93,8 +93,55 @@ sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于
 保存窗口：`PowerOff_Save_data` 在 `power_tick` 里同步执行，然后
 `ac_power_status` 才变成 `AC_POWER_OFF`。sim 观察到掉电当 pass 就进入低功耗，
 即 0 pass。真实窗口是从掉电检测到最后一个 EEPROM 写完成，取决于 EEPROM 页写
-时间和保持电容；仓库里没有 stategrid 的 hold-up 数字。目标标 TBD，等产品给
-hold-up 时间。
+时间和保持电容；仓库里只有 `meter_config.h` 的 `BOARD_HOLDUP_MS = 20 ms`
+板级假设（未做 HIL 实测）。目标仍标 TBD，等产品给 hold-up 实测时间。
+
+### 3.3.1 stategrid 同步保存、看门狗与掉电窗口梳理（第 1 步）
+
+- 同步路径：`PowerOff_Save_data` 先做 RAM 侧 `nd_demand_adapter_save`，随后
+  `__disable_irq`，依次执行 `Energy_Meter_PowerOFF`（`Energy_Pluse_Count` +
+  `add_pulses`；`metering_energy_add` 仅在 `energy_save_due`/`month_save_due`
+  成立时 `persist` 一次快照，正常 1 s 服务下两方向计数只有一个非零，故最多
+  引入 1 次提交）、显式 `metering_energy_commit`、把 RAM 持久化区
+  `STG_RAM_MBASE_PERSISTENT_SIZE = 512 B`（mbase 偏移 849..1360）镜像写入
+  EEPROM 的 `mbase_block_persistent_eprom`（不是 1600 B；1600 B 是
+  `STG_RAM_MBASE_BLOCK_SIZE`，即 RAM mbase 块总大小），以及可选的 4 B 冻结
+  时间写（仅 `nd_mbase_frz_replenish_end == 0x5A`，参数区绝对地址
+  2048+3964=6012 起 4 B 落在一个 128 B 页内）；`event_poweroff_save` 只
+  清 RAM 标志。
+- 能量快照写：`metering_energy_commit` 经 `legacy_energy_persist` 提交
+  `nd_pulse_snapshot` 记录，记录 = 12 B header + 172 B blob + 4 B CRC = 188 B，
+  分 3 次 `nd_block_program`（header、blob、CRC），EEPROM 驱动按 128 B 页
+  切分（槽 0 在 0xC000、槽 1 在 0xC0BC）：每次提交 4 次页写（header 1 +
+  blob 2 + CRC 1）。`Energy_Meter_PowerOFF` 的额外 persist 加上显式 commit
+  最多 2 次快照提交 = 8 次页写；`mbase_block_persistent_eprom` 从 0x450A 起
+  512 B 跨 5 个 128 B 页（不是旧文档的 13 页），可选 4 B 冻结时间写占 1 页；
+  所以 `PowerOff_Save_data` 最坏页写次数 = 8 + 5 + 1 = 14 次（无额外 persist
+  时 4 + 5 + 1 = 10 次）。
+- 耗时与保持窗口：页写等待按当前 `board_eeprom.c` 未设置 `page_write_ms`
+  的默认 3 ms 计算为 14×3 ms = 42 ms；按 `meter_config.h` 断言采用的 5 ms
+  计算为 14×5 ms = 70 ms，均不含位模拟 I2C 写入/回读的字节传输时间和最多
+  8 次重试。`BOARD_HOLDUP_MS = 20 ms` 只由
+  `ND_BROWNOUT_MAX_WRITE_MS(5 ms, 128 B)` = 6 ms ≤10 ms 的静态断言约束，
+  覆盖 128 B brownout delta，不覆盖上述同步保存；完整同步路径的 42/70 ms
+  仅是页等待下界，实际保持电容、I2C 最坏耗时与重试路径仍是 HIL 待测项，
+  不能标 verified。3 ms 默认与 5 ms 断言的不一致需和预算/ADR 决策一起统一。
+- 看门狗与超时：WDT 周期 2 s；`event_tick` 每 pass 喂一次，EEPROM 同步写
+  包装器在每次 `EEPROM_ASYNC_WAIT` 以 `delay_us(1000)` 轮询，`bus_delay` 每次
+  1 ms 等待调用 `mcu_clear_watchdog()`，所以每个页写等待期间会喂狗；但 I2C
+  写/回读事务本身没有喂狗点，`PowerOff_Save_data` 的阶段边界（关中断后、
+  `Energy_Meter_PowerOFF` 后、`metering_energy_commit` 后、mbase 块写后、
+  冻结时间写后）也没有显式喂狗。最坏未喂狗间隔是一次页的 I2C 事务（含最多
+  8 次写/校验重试）；`nd_eeprom_write_step` 每段最多
+  `ND_EEPROM_WRITE_ATTEMPTS=8` 次，`nd_eeprom_write` 同步包装器只有
+  `guard > 2,000,000` 次循环上限（非时间期限），`PowerOff_Save_data` 没有
+  其他时间超时。补阶段边界喂狗会带来代码增长：GNU link-check 当前 ROM 恰好
+  等于 190,312 B 上限（0 B 余量），此前增加 6 处喂狗 + `page_write_ms` 配置
+  实测 +12 B 超限已回退；本轮不修改 stategrid 代码，仅登记为待处理项，需先
+  做预算/ADR 决策或等量减重。位模拟 I2C 页事务内部的最坏喂狗间隔同样仍需
+  HIL 实测。
+- 本轮不做 IAR 实编译；stategrid GNU 镜像只是 link-check，上述结论是静态
+  路径梳理，运行时/HIL 证据继续 pending。
 
 EEPROM margin 是启动时打印的 `snapshot-region - eeprom-used`，当前 4342 B。
 `stategrid_meter_entry.c` 的 `energy_region_free` 在 `eeprom_used >=
