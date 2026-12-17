@@ -40,27 +40,118 @@ need() {
 # proof. Pinning it makes a dropped check call or harness branch fail instead
 # of silently shrinking what was verified. The mutation negatives prove the
 # remaining properties still witness the faults they are meant to catch.
-cbmc_check() {
-    local name="$1" want="$2"
-    shift 2
-    local log count
-    log="$(mktemp)"
+FORMAL_JOBS="${FORMAL_JOBS:-$(nproc 2>/dev/null || echo 1)}"
+case "$FORMAL_JOBS" in
+    ''|*[!0-9]*|0) FORMAL_JOBS=1 ;;
+esac
+CBMC_TMP="$(mktemp -d)"
+trap 'rm -rf "$CBMC_TMP"' EXIT
+CBMC_IDX=0
+CBMC_ACTIVE=0
+CBMC_NAMES=()
+
+_cbmc_worker() {
+    local dir="$1" name="$2" want="$3"
+    shift 3
+    local log="$dir/cbmc.log" out="$dir/out.log" count
     if ! cbmc "$@" >"$log" 2>&1; then
-        cat "$log"
-        echo "formal: $name: cbmc failed"
-        rm -f "$log"
-        return 1
+        {
+            echo "== cbmc: $name =="
+            cat "$log"
+            echo "formal: $name: cbmc failed"
+        } >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
     count="$(sed -n 's/^\*\* [0-9][0-9]* of \([0-9][0-9]*\) failed.*/\1/p' "$log" | tail -n 1)"
     if [ "$count" != "$want" ]; then
-        tail -n 5 "$log"
-        echo "formal: $name: property count is ${count:-missing}, expected $want; update the expected count in tools/check_formal.sh with the harness change"
-        rm -f "$log"
-        return 1
+        {
+            echo "== cbmc: $name =="
+            tail -n 5 "$log"
+            echo "formal: $name: property count is ${count:-missing}, expected $want; update the expected count in tools/check_formal.sh with the harness change"
+        } >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
-    tail -n 1 "$log"
-    rm -f "$log"
+    {
+        echo "== cbmc: $name =="
+        tail -n 1 "$log"
+    } >"$out"
+    echo "ok" >"$dir/status"
 }
+
+cbmc_check() {
+    local name="$1" want="$2"
+    shift 2
+    local idx="$CBMC_IDX"
+    CBMC_IDX=$((CBMC_IDX + 1))
+    CBMC_NAMES+=("$name")
+    local dir="$CBMC_TMP/$idx"
+    mkdir -p "$dir"
+    _cbmc_worker "$dir" "$name" "$want" "$@" &
+    CBMC_ACTIVE=$((CBMC_ACTIVE + 1))
+    if [ "$CBMC_ACTIVE" -ge "$FORMAL_JOBS" ]; then
+        wait -n || true
+        CBMC_ACTIVE=$((CBMC_ACTIVE - 1))
+    fi
+}
+
+flush_cbmc_checks() {
+    wait
+    local i dir
+    for ((i = 0; i < CBMC_IDX; i++)); do
+        dir="$CBMC_TMP/$i"
+        [ -f "$dir/out.log" ] && cat "$dir/out.log"
+        if [ ! -f "$dir/status" ] || [ "$(cat "$dir/status")" != "ok" ]; then
+            FAILED=1
+        fi
+    done
+}
+
+echo "== cbmc: brownout delta =="
+if need cbmc; then
+    # 128-byte record plus the 8-bit CRC loop; --unwind 130 covers init,
+    # seal, decode and the 124-position corruption loop.
+    cbmc_check "brownout delta" 172 \
+        "$ROOT/formal/cbmc/brownout_delta.c" \
+        "$ROOT/domains/common/brownout_delta.c" \
+        -I "$ROOT" \
+        --unwind 130 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+echo "== cbmc: sector store window and read-modify-write =="
+if need cbmc; then
+    # Two 4-byte sectors in an 8-byte device; --unwind 9 covers the 8-byte
+    # memcpy, the read-modify-write chunk loops and the erase loop.
+    cbmc_check "sector store window and read-modify-write" 1128 \
+        "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domains/common/store.c" \
+        -I "$ROOT" \
+        --nondet-static --unwind 9 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
+echo "== cbmc: profile record slot reader =="
+if need cbmc; then
+    # The seed loop fills 128 bytes per slot; --unwind 129 is the first bound
+    # whose unwinding assertion holds. --unwinding-assertions makes that
+    # bound a checked fact; at 128 the seed_memory loop fails it.
+    # 894 after the W1-02 store growth; POLISH-1 adds the torn-slot guard and
+    # its blank check branches (894 -> 936); the proof still reports 0 failed.
+    # INTERROGATE 2026-12-09 P1-F4: the reset guard reuses the blank check on
+    # a second buffer (936 -> 946); the proof still reports 0 failed.
+    cbmc_check "profile record slot reader" 946 \
+        "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
+        -I "$ROOT" \
+        --nondet-static --unwind 129 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
 
 echo "== cbmc: A-XDR length decoder =="
 if need cbmc; then
@@ -152,24 +243,6 @@ if need cbmc; then
         || FAILED=1
 fi
 
-echo "== cbmc: profile record slot reader =="
-if need cbmc; then
-    # The seed loop fills 128 bytes per slot; --unwind 129 is the first bound
-    # whose unwinding assertion holds. --unwinding-assertions makes that
-    # bound a checked fact; at 128 the seed_memory loop fails it.
-    # 894 after the W1-02 store growth; POLISH-1 adds the torn-slot guard and
-    # its blank check branches (894 -> 936); the proof still reports 0 failed.
-    # INTERROGATE 2026-12-09 P1-F4: the reset guard reuses the blank check on
-    # a second buffer (936 -> 946); the proof still reports 0 failed.
-    cbmc_check "profile record slot reader" 946 \
-        "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
-        -I "$ROOT" \
-        --nondet-static --unwind 129 --unwinding-assertions \
-        --bounds-check --pointer-check \
-        --div-by-zero-check --signed-overflow-check --conversion-check \
-        || FAILED=1
-fi
-
 echo "== cbmc: memory-backed byte store =="
 if need cbmc; then
     # An 8-byte store; --unwind 9 is the first bound whose memcpy and
@@ -177,19 +250,6 @@ if need cbmc; then
     # initialisation adds 7 pointer/write checks (242 -> 249).
     cbmc_check "memory-backed byte store" 249 \
         "$ROOT/formal/cbmc/byte_store.c" "$ROOT/domains/common/store.c" \
-        -I "$ROOT" \
-        --nondet-static --unwind 9 --unwinding-assertions \
-        --bounds-check --pointer-check \
-        --div-by-zero-check --signed-overflow-check --conversion-check \
-        || FAILED=1
-fi
-
-echo "== cbmc: sector store window and read-modify-write =="
-if need cbmc; then
-    # Two 4-byte sectors in an 8-byte device; --unwind 9 covers the 8-byte
-    # memcpy, the read-modify-write chunk loops and the erase loop.
-    cbmc_check "sector store window and read-modify-write" 1128 \
-        "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 9 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -249,20 +309,6 @@ if need cbmc; then
         || FAILED=1
 fi
 
-echo "== cbmc: brownout delta =="
-if need cbmc; then
-    # 128-byte record plus the 8-bit CRC loop; --unwind 130 covers init,
-    # seal, decode and the 124-position corruption loop.
-    cbmc_check "brownout delta" 172 \
-        "$ROOT/formal/cbmc/brownout_delta.c" \
-        "$ROOT/domains/common/brownout_delta.c" \
-        -I "$ROOT" \
-        --unwind 130 --unwinding-assertions \
-        --bounds-check --pointer-check \
-        --div-by-zero-check --signed-overflow-check --conversion-check \
-        || FAILED=1
-fi
-
 echo "== cbmc: AI model header and arena slicing =="
 if need cbmc; then
     # A 128-byte signed model payload and the caller arena size are symbolic;
@@ -292,6 +338,8 @@ if need cbmc; then
         --div-by-zero-check --signed-overflow-check --conversion-check \
         || FAILED=1
 fi
+
+flush_cbmc_checks
 
 # Mutation negatives live in tools/check_formal_negatives.sh; the CI gate runs
 # it next to this script so the proofs keep rejecting injected faults.

@@ -8,6 +8,8 @@ the shell script.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import fcntl
 import os
 import re
@@ -91,6 +93,7 @@ class Matrix:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.failures: list[str] = []
+        self._batch: list[tuple[str, list[str]]] | None = None
 
     def run(self, label: str, command: list[str], cwd: Path | None = None) -> bool:
         print(f"[{label}] {' '.join(command)}", flush=True)
@@ -103,7 +106,39 @@ class Matrix:
         return True
 
     def check(self, label: str, command: list[str]) -> None:
+        if self._batch is not None:
+            self._batch.append((label, command))
+            return
         self.run(label, command)
+
+    @contextmanager
+    def parallel(self, max_workers: int | None = None):
+        self._batch = []
+        try:
+            yield
+        finally:
+            batch = self._batch
+            self._batch = None
+        if not batch:
+            return
+        workers = max_workers or min(4, os.cpu_count() or 1)
+        def _exec(item: tuple[str, list[str]]) -> tuple[str, list[str], int, str]:
+            label, command = item
+            res = subprocess.run(
+                command, cwd=self.root,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            return label, command, res.returncode, res.stdout
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_exec, batch))
+        for label, command, rc, out in results:
+            print(f"[{label}] {' '.join(command)}", flush=True)
+            if out:
+                print(out, end="" if out.endswith("\n") else "\n", flush=True)
+            if rc != 0:
+                self.failures.append(label)
+                print(f"[{label}] FAILED ({rc})", flush=True)
+            else:
+                print(f"[{label}] ok", flush=True)
 
 
 def cmake_dir(path: Path) -> Path | None:
@@ -512,7 +547,12 @@ def main() -> int:
                                      "--stride", "512"])
 
     print("== shared checks ==")
+    # Run stateful/multi-core checks serially; run the read-only static checks in parallel.
     for label, command in [
+    ]:
+        matrix.check(label, command)
+    with matrix.parallel():
+      for label, command in [
         ("check:schema-self", [str(root / ".local/linux-x86_64/bin/hx"),
                                "schema", "self-check"]),
         ("check:schema", [str(root / ".local/linux-x86_64/bin/hx"),
@@ -624,8 +664,8 @@ def main() -> int:
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),
-    ]:
-        matrix.check(label, command)
+      ]:
+          matrix.check(label, command)
 
     # A fast libFuzzer smoke keeps tests/fuzz/build.sh link regressions visible
     # in the default CI; the full 10k-run sweep stays in the GitHub workflow.
